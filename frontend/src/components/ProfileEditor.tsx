@@ -583,9 +583,9 @@ export function ProfileSelect({
             <TooltipContent side="right" className="max-w-sm text-left normal-case tracking-normal">
               <ul className="divide-y divide-cm-contrast/15">
                 {Object.entries(info).map(([key, item]) => (
-                  <li key={key} className={cn("py-1.5 first:pt-0.5 last:pb-0.5", key === value && "font-semibold")}>
-                    <div>{valueLabel(key)} <span className="font-mono opacity-70">· {item.bpm} BPM</span></div>
-                    <div className="opacity-80">{item.description}</div>
+                  <li key={key} className={cn("py-1.5 first:pt-0.5 last:pb-0.5", key === value && "text-cm-cyan")}>
+                    <div><span className="font-semibold">{valueLabel(key)}</span> <span className="font-mono font-normal text-cm-cyan">· {item.bpm} BPM</span></div>
+                    <div className="font-normal opacity-65">{item.description}</div>
                   </li>
                 ))}
               </ul>

@@ -12,7 +12,9 @@
         #startup-detail.hidden = true and #startup-retry.hidden = false;
       - the retry link's navigation to index.html?retry=1 is intercepted and never loaded.
       The CSP (tauri.conf.json) allows no script, font or data: image of the page's own, so every state here is CSS.
-      The symbol is the app's logo-mark.svg (frontend/public); its five equalizer bars are the loading indicator.
+      The symbol is the app's colour logo (logo.png, from frontend/public/logo-color.png) on the turning record the
+      «Σχετικά με το CrateMind» window draws (frontend/src/styles/about.css). The version beside the wordmark is
+      written by scripts/version.py.
     -->
     <style>
       :root {
@@ -24,14 +26,13 @@
         --cyan: oklch(0.82 0.16 205);
         --blue: oklch(0.70 0.17 252);
         --violet: oklch(0.70 0.20 300);
-        --magenta: oklch(0.72 0.23 340);
         --amber: oklch(0.85 0.16 78);
-        --node: oklch(0.95 0.05 205);
+        --contrast: oklch(1 0 0);
         --on-cyan: oklch(0.12 0.028 274);
         --border: oklch(0.82 0.07 250 / 0.13);
         --well: oklch(0.085 0.026 274 / 0.55);
         --foot: oklch(0.10 0.026 274 / 0.34);
-        --glow: 0.85;
+        --glow: 0.42;
         /* The app's glass over its aurora, made opaque: the splash window is transparent, so the desktop sits behind it. */
         --card:
           radial-gradient(130% 70% at 10% -12%, oklch(0.72 0.15 205 / 0.15), transparent 62%),
@@ -43,6 +44,7 @@
         --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
         --sans: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
         --display: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+        --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
         background: transparent;
         color: var(--text);
         font: 15px/1.5 var(--sans);
@@ -59,14 +61,13 @@
         --cyan: oklch(0.48 0.136 236);
         --blue: oklch(0.50 0.25 262);
         --violet: oklch(0.50 0.25 300);
-        --magenta: oklch(0.49 0.235 345);
         --amber: oklch(0.50 0.132 62);
-        --node: oklch(0.48 0.136 236);
+        --contrast: oklch(0.18 0.035 274);
         --on-cyan: oklch(0.99 0.008 274);
         --border: oklch(0.18 0.035 274 / 0.14);
         --well: oklch(0.94 0.016 274 / 0.70);
         --foot: oklch(0.95 0.014 274 / 0.55);
-        --glow: 0.30;
+        --glow: 0.22;
         --card:
           radial-gradient(130% 70% at 10% -12%, oklch(0.80 0.10 220 / 0.30), transparent 62%),
           radial-gradient(100% 66% at 100% -8%, oklch(0.80 0.10 300 / 0.22), transparent 60%),
@@ -107,74 +108,91 @@
         user-select: none;
         animation: rise 360ms var(--ease-out) both;
       }
-      /* The lit top lip of the app's glass, in the brand's two accents. */
-      .card::before {
+      /* The lit lip of the app's glass, in the brand's two accents, travelling round the card's border: a conic
+         gradient on a square larger than the card's diagonal, turned by transform alone and masked down to the 1 px
+         border ring. It starts at the top, where it rests under reduced motion. */
+      .ring {
+        position: absolute;
+        inset: -1px;
+        padding: 1px;
+        border-radius: 25px;
+        overflow: hidden;
+        pointer-events: none;
+        -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+        -webkit-mask-composite: xor;
+        mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+        mask-composite: exclude;
+      }
+      .ring::before {
         content: "";
         position: absolute;
-        top: -1px;
-        left: 22%;
-        right: 22%;
-        height: 1px;
-        background: linear-gradient(90deg, transparent, var(--cyan), var(--violet), transparent);
-        opacity: .75;
+        left: 50%;
+        top: 50%;
+        width: 170%;
+        aspect-ratio: 1;
+        background: conic-gradient(from 65deg, transparent 0 64%, var(--cyan) 77%, var(--violet) 87%, transparent 100%);
+        opacity: .8;
+        transform: translate(-50%, -50%);
+        animation: orbit 9s linear infinite;
       }
-      .stage { padding: 36px 36px 30px; }
+      @keyframes orbit { to { transform: translate(-50%, -50%) rotate(360deg); } }
+      .stage { position: relative; isolation: isolate; overflow: hidden; border-radius: 23px 23px 0 0; padding: 36px 36px 30px; }
 
-      /* ── The symbol ── */
-      .mark { position: relative; width: 132px; height: 132px; margin: 0 auto 16px; }
-      .mark svg { position: absolute; display: block; }
-      .art { inset: 0; width: 100%; height: 100%; overflow: visible; }
+      /* ── The symbol: the colour logo at the About window's size, on its turning record ── */
+      .mark { position: relative; width: 144px; height: 144px; margin: 0 auto 18px; animation: mark-in 720ms var(--ease-out) both; }
+      .mark img { position: absolute; left: 50%; top: 50%; width: 92%; height: 92%; transform: translate(-50%, -50%); -webkit-user-drag: none; }
       /* Its glow, as the app draws it: a blurred copy in a larger box, faded out before that box's edge. */
       .glow {
         position: absolute;
-        inset: -18%;
+        inset: -15%;
         -webkit-mask-image: radial-gradient(closest-side, #000 62%, transparent);
         mask-image: radial-gradient(closest-side, #000 62%, transparent);
       }
-      /* The copy's own box is the whole glow box (a wider viewBox at the same scale), so the blur never meets an edge. */
-      .glow svg { inset: 0; width: 100%; height: 100%; filter: blur(10px); opacity: var(--glow); }
-      .ink { fill: url(#cm-ink); }
-      .node { fill: var(--node); }
-      .node-hot { fill: var(--magenta); }
-      .ink-a { stop-color: var(--cyan); }
-      .ink-b { stop-color: var(--blue); }
-      .ink-c { stop-color: var(--violet); }
-      .ink-d { stop-color: var(--magenta); }
-
-      /* The five equalizer bars of the symbol, as HTML layers so the compositor moves them (an SVG child repaints
-         on the main thread). Each box is the bar's bounding box in the symbol's 1000-unit grid; the polygon keeps the
-         bar's slanted foot fixed while its fill moves, so only the top of the bar rises and falls. */
-      .eq { position: absolute; inset: 0; }
-      .eq span { position: absolute; display: block; }
-      .eq span:nth-child(1) { left: 55.0%; top: 72.4%; width: 5.8%; height: 16.8%; clip-path: polygon(0 0, 100% 0, 100% 93.5%, 0 100%); }
-      .eq span:nth-child(2) { left: 61.9%; top: 66.7%; width: 5.7%; height: 20.4%; clip-path: polygon(0 0, 100% 0, 100% 90.2%, 0 100%); }
-      .eq span:nth-child(3) { left: 68.9%; top: 70.7%; width: 5.3%; height: 13.9%; clip-path: polygon(0 0, 100% 0, 100% 74.8%, 0 100%); }
-      .eq span:nth-child(4) { left: 75.5%; top: 57.5%; width: 5.3%; height: 23.1%; clip-path: polygon(0 0, 100% 0, 100% 78.8%, 0 100%); }
-      .eq span:nth-child(5) { left: 82.1%; top: 61.5%; width: 5.3%; height: 13.6%; clip-path: polygon(0 0, 100% 0, 100% 44.9%, 0 100%); }
-      .eq i {
-        display: block;
-        height: 100%;
-        border-radius: 1px 1px 0 0;
-        background: linear-gradient(var(--cyan), var(--blue));
+      .mark .glow img { width: 71%; height: 71%; filter: blur(8px); opacity: var(--glow); }
+      /* The record: fine grooves around the symbol, fading with distance and before they reach the texts below. */
+      .disc {
+        --m: 144px;
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        z-index: -1;
+        width: calc(var(--m) * 3.2);
+        height: calc(var(--m) * 3.2);
+        transform: translate(-50%, -50%);
+        border-radius: 50%;
+        pointer-events: none;
+        background:
+          radial-gradient(circle at center,
+            transparent calc(var(--m) * 0.78), oklch(from var(--contrast) l c h / 0.16) calc(var(--m) * 0.78 + 1px), transparent calc(var(--m) * 0.78 + 2.5px),
+            transparent calc(var(--m) * 1.02), oklch(from var(--contrast) l c h / 0.14) calc(var(--m) * 1.02 + 1px), transparent calc(var(--m) * 1.02 + 2.5px),
+            transparent calc(var(--m) * 1.34), oklch(from var(--contrast) l c h / 0.12) calc(var(--m) * 1.34 + 1px), transparent calc(var(--m) * 1.34 + 2.5px)),
+          repeating-radial-gradient(circle at center, transparent 0 3px, oklch(from var(--contrast) l c h / 0.085) 3px 4px);
+        --disc-mask: radial-gradient(circle at center, transparent 0 calc(var(--m) * 0.54), #000 calc(var(--m) * 0.6), oklch(0 0 0 / 0.5) calc(var(--m) * 1.0), transparent calc(var(--m) * 1.5));
+        --disc-floor: linear-gradient(to bottom, #000 calc(50% + 120px), transparent calc(50% + 200px));
+        -webkit-mask-image: var(--disc-mask), var(--disc-floor);
+        -webkit-mask-composite: source-in;
+        mask-image: var(--disc-mask), var(--disc-floor);
+        mask-composite: intersect;
+        animation: fade 1100ms ease-out 120ms both;
       }
-      /* A groove at 120 BPM in half time: the low bar kicks once a second, the fourth bar is the offbeat hat half a
-         second later, the other three sway over one, two and three of those beats. Every travel stays above the
-         bar's own foot (the fifth bar's foot is the steepest, so it moves least). */
-      .eq span:nth-child(1) i { animation: eq-kick 1s var(--ease-out) infinite; }
-      .eq span:nth-child(4) i { animation: eq-hat 1s var(--ease-out) -.5s infinite; }
-      .eq span:nth-child(2) i { animation: eq-sway-low 2s ease-in-out -.4s infinite; }
-      .eq span:nth-child(3) i { animation: eq-sway-mid 3s ease-in-out -1.2s infinite; }
-      .eq span:nth-child(5) i { animation: eq-air 1s ease-in-out -.25s infinite; }
-      @keyframes eq-kick { from { transform: translateY(0); } to { transform: translateY(60%); } }
-      @keyframes eq-hat { from { transform: translateY(6%); } to { transform: translateY(58%); } }
-      @keyframes eq-sway-low { 0%, 100% { transform: translateY(8%); } 50% { transform: translateY(50%); } }
-      @keyframes eq-sway-mid { 0%, 100% { transform: translateY(4%); } 50% { transform: translateY(46%); } }
-      @keyframes eq-air { 0%, 100% { transform: translateY(6%); } 25% { transform: translateY(28%); } 50% { transform: translateY(12%); } 75% { transform: translateY(34%); } }
+      /* The light a turning record throws: two opposite wedges, one turn in 24 s (transform only). */
+      .disc::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        background: conic-gradient(from 18deg, transparent 0deg 14deg, oklch(from var(--cyan) l c h / 0.42) 40deg, transparent 68deg 196deg, oklch(from var(--violet) l c h / 0.40) 222deg, transparent 250deg 360deg);
+        animation: spin 24s linear infinite;
+      }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      @keyframes mark-in { from { opacity: 0; transform: scale(.84); } }
 
       /* ── Type ── */
+      /* The wordmark at the About window's size, with the version beside it on the same baseline. */
+      .heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 4px 10px; margin: 0; }
+      .version { color: var(--faint); font: 500 12px/1 var(--mono); letter-spacing: -0.02em; }
       .wordmark {
-        margin: 0;
-        font: 700 27px/1.1 var(--display);
+        font: 800 46px/1 var(--display);
         letter-spacing: -0.035em;
         color: var(--text);
       }
@@ -188,7 +206,7 @@
         }
       }
       .tagline {
-        margin: 6px 0 0;
+        margin: 8px 0 0;
         /* The trailing tracking would push the word off centre. */
         padding-inline-start: .26em;
         color: var(--faint);
@@ -243,10 +261,11 @@
       @keyframes out { from { opacity: 1; visibility: visible; } to { opacity: 0; visibility: hidden; } }
 
       /* ── Failure ── */
-      [data-state="error"] .card::before { background: linear-gradient(90deg, transparent, var(--amber), transparent); }
-      /* The music stops: the meter leaves the record, the symbol steps back and the message and the way out lead. */
+      /* The record stops and the lip turns amber and rests at the top; the symbol steps back and the message and the way out lead. */
+      [data-state="error"] .ring::before { background: conic-gradient(from 65deg, transparent 0 68%, var(--amber) 82%, transparent 96%); animation: none; }
       [data-state="error"] .mark { width: 88px; height: 88px; margin-bottom: 12px; opacity: .45; }
-      [data-state="error"] .eq, [data-state="error"] .glow, [data-state="error"] .foot { display: none; }
+      [data-state="error"] .disc, [data-state="error"] .glow, [data-state="error"] .foot { display: none; }
+      [data-state="error"] .wordmark { font-size: 30px; }
       [data-state="error"] .stage { padding-bottom: 32px; }
       [data-state="error"] #startup-message {
         max-width: 340px;
@@ -293,70 +312,24 @@
 
       @keyframes rise { from { opacity: 0; transform: translateY(8px) scale(.985); } }
       @keyframes fade { from { opacity: 0; } }
-      @keyframes breathe { to { opacity: .45; } }
       @media (prefers-reduced-motion: reduce) {
         .card { animation-name: fade; animation-duration: 240ms; }
-        /* The bars stand still at the symbol's own heights; the meter only breathes. */
-        .eq span:nth-child(n) i { animation: none; }
-        .eq { animation: breathe 1.6s ease-in-out infinite alternate; }
+        /* The record and the lip stand still. */
+        .mark, .disc, .disc::before, .ring::before { animation: none; }
         #startup-retry:not([hidden]) { @starting-style { transform: none; } }
       }
     </style>
   </head>
   <body>
-    <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
-      <defs>
-        <linearGradient id="cm-ink" gradientUnits="userSpaceOnUse" x1="150" y1="90" x2="850" y2="950">
-          <stop offset="0" class="ink-a"/>
-          <stop offset=".42" class="ink-b"/>
-          <stop offset=".74" class="ink-c"/>
-          <stop offset="1" class="ink-d"/>
-        </linearGradient>
-        <!-- frontend/public/logo-mark.svg without its equalizer bars (they are the .eq layers) -->
-        <symbol id="cm-mark" viewBox="0 0 1000 1000">
-          <g class="ink">
-            <path d="M 535 76 C 766 78 953 270 953 510 C 953 750 768 947 523 950 L 523 914 C 747 910 917 729 917 510 C 917 291 745 115 535 112 Z"/>
-            <path d="M 555 171 C 756 167 888 344 860 579 C 873 370 744 202 555 171 Z"/>
-            <path d="M 555 223 C 721 220 835 363 818 545 C 819 377 709 248 555 223 Z"/>
-            <path d="M 555 275 C 685 270 785 383 775 536 C 774 393 677 301 555 275 Z"/>
-            <path d="M 533 355 C 624 351 699 419 699 517 C 699 613 622 680 533 675 L 533 649 C 609 652 672 593 672 517 C 672 438 608 378 533 382 Z"/>
-            <path d="M 618 518 A 41 41 0 1 1 536 518 A 41 41 0 1 1 618 518 Z"/>
-            <path d="M 388.842 257.674 L 259.842 381.674 A 6 6 0 0 0 268.158 390.326 L 397.158 266.326 A 6 6 0 0 0 388.842 257.674 Z"/>
-            <path d="M 389.286 266.712 L 474.286 333.712 A 6 6 0 0 0 481.714 324.288 L 396.714 257.288 A 6 6 0 0 0 389.286 266.712 Z"/>
-            <path d="M 260.443 390.832 L 385.443 482.832 A 6 6 0 0 0 392.557 473.168 L 267.557 381.168 A 6 6 0 0 0 260.443 390.832 Z"/>
-            <path d="M 258.392 383.868 L 193.392 554.868 A 6 6 0 0 0 204.608 559.132 L 269.608 388.132 A 6 6 0 0 0 258.392 383.868 Z"/>
-            <path d="M 383.189 479.493 L 411.189 588.493 A 6 6 0 0 0 422.811 585.507 L 394.811 476.507 A 6 6 0 0 0 383.189 479.493 Z"/>
-            <path d="M 392.464 482.899 L 491.464 412.899 A 6 6 0 0 0 484.536 403.101 L 385.536 473.101 A 6 6 0 0 0 392.464 482.899 Z"/>
-            <path d="M 198.182 562.944 L 416.182 592.944 A 6 6 0 0 0 417.818 581.056 L 199.818 551.056 A 6 6 0 0 0 198.182 562.944 Z"/>
-            <path d="M 194.179 560.572 L 297.179 699.572 A 6 6 0 0 0 306.821 692.428 L 203.821 553.428 A 6 6 0 0 0 194.179 560.572 Z"/>
-            <path d="M 197.302 551.245 L 75.302 587.245 A 6 6 0 0 0 78.698 598.755 L 200.698 562.755 A 6 6 0 0 0 197.302 551.245 Z"/>
-            <path d="M 411.104 588.111 L 437.104 726.111 A 6 6 0 0 0 448.896 723.889 L 422.896 585.889 A 6 6 0 0 0 411.104 588.111 Z"/>
-            <path d="M 300.791 701.877 L 441.791 730.877 A 6 6 0 0 0 444.209 719.123 L 303.209 690.123 A 6 6 0 0 0 300.791 701.877 Z"/>
-            <path d="M 299.2 690.693 L 172.2 757.693 A 6 6 0 0 0 177.8 768.307 L 304.8 701.307 A 6 6 0 0 0 299.2 690.693 Z"/>
-            <path d="M 437.711 727.833 L 482.711 811.833 A 6 6 0 0 0 493.289 806.167 L 448.289 722.167 A 6 6 0 0 0 437.711 727.833 Z"/>
-            <path d="M 439.056 720.479 L 298.056 843.479 A 6 6 0 0 0 305.944 852.521 L 446.944 729.521 A 6 6 0 0 0 439.056 720.479 Z"/>
-            <path fill-rule="evenodd" d="M 522 174 C 522 104 486 55 431 55 C 380 55 341 91 318 131 C 249 125 186 160 169 218 C 164 235 162 249 162 267 C 108 288 68 326 64 372 C 61 400 65 423 78 444 C 38 478 26 520 35 561 C 42 609 74 641 114 648 C 95 685 104 727 135 763 C 164 797 205 818 242 817 C 247 867 286 907 335 929 C 364 942 406 949 443 943 C 489 936 522 901 522 848 Z M 483 174 C 483 129 464 92 431 92 C 397 92 364 116 347 148 C 395 163 432 199 452 246 C 421 203 380 179 336 177 C 281 174 231 197 215 241 C 211 252 209 263 210 275 C 258 266 305 267 353 269 C 287 278 225 277 176 294 C 130 310 99 341 99 376 C 98 396 104 414 116 428 C 146 413 180 402 217 398 C 158 421 120 439 97 466 C 71 493 62 523 71 555 C 77 578 90 599 110 612 C 127 621 144 622 159 615 C 178 607 189 593 198 574 C 191 609 176 632 156 650 C 135 681 141 710 162 737 C 187 770 226 790 263 782 C 279 778 289 774 299 768 C 278 795 276 825 295 852 C 321 887 372 910 419 909 C 458 908 483 886 483 848 Z"/>
-          </g>
-          <g class="node">
-            <path d="M 432 262 A 39 39 0 1 1 354 262 A 39 39 0 1 1 432 262 Z"/>
-            <path d="M 303 386 A 39 39 0 1 1 225 386 A 39 39 0 1 1 303 386 Z"/>
-            <path d="M 414 478 A 25 25 0 1 1 364 478 A 25 25 0 1 1 414 478 Z"/>
-            <path d="M 239 557 A 40 40 0 1 1 159 557 A 40 40 0 1 1 239 557 Z"/>
-            <path d="M 444 587 A 27 27 0 1 1 390 587 A 27 27 0 1 1 444 587 Z"/>
-            <path class="node-hot" d="M 337 696 A 35 35 0 1 1 267 696 A 35 35 0 1 1 337 696 Z"/>
-            <path d="M 481 725 A 38 38 0 1 1 405 725 A 38 38 0 1 1 481 725 Z"/>
-          </g>
-        </symbol>
-      </defs>
-    </svg>
     <main class="card" data-tauri-drag-region="deep" aria-labelledby="startup-title">
+      <div class="ring" aria-hidden="true"></div>
       <div class="stage">
         <div class="mark" aria-hidden="true">
-          <div class="glow"><svg viewBox="-180 -180 1360 1360"><use href="#cm-mark" width="1000" height="1000"/></svg></div>
-          <svg class="art" viewBox="0 0 1000 1000"><use href="#cm-mark"/></svg>
-          <div class="eq"><span><i></i></span><span><i></i></span><span><i></i></span><span><i></i></span><span><i></i></span></div>
+          <span class="disc"></span>
+          <div class="glow"><img src="logo.png" alt="" draggable="false"></div>
+          <img src="logo.png" alt="" draggable="false" width="132" height="132">
         </div>
-        <p class="wordmark">CrateMind</p>
+        <p class="heading"><span class="wordmark">CrateMind</span><span class="version">v0.8.0</span></p>
         <p class="tagline">DJ INTELLIGENCE</p>
         <h1 id="startup-title">Η βιβλιοθήκη σου ετοιμάζεται</h1>
         <p id="startup-message" data-tauri-drag-region="false" role="status" aria-live="polite">Ανοίγουμε τον χώρο για τη μουσική σου…</p>

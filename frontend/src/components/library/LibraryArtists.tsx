@@ -254,7 +254,7 @@ function LibraryArtists({
               const open = result !== null && openId === row.id;
               const cardId = `${listId}-review-${row.id}`;
               return (
-                <li key={row.id} className="[contain-intrinsic-size:auto_40px] [content-visibility:auto]">
+                <li key={row.id} className="border-b border-cm-contrast/8 transition-[border-color] duration-150 [contain-intrinsic-size:auto_41px] [content-visibility:auto] last:border-b-0 hover:border-transparent has-[[aria-current]]:border-transparent">
                   <div
                     className={cn(
                       "flex items-stretch rounded-md transition-[background-color] duration-150",
@@ -267,7 +267,6 @@ function LibraryArtists({
                       type="button"
                       data-artist-row={row.id}
                       aria-current={current || undefined}
-                      title={name}
                       onClick={e => {
                         blurAfterPointer(e);
                         onOpenArtist(name);

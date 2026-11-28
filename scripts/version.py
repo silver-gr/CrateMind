@@ -33,6 +33,8 @@ LOCATIONS: list[tuple[str, str]] = [
         rf'(name = "cratemind-backend"\r?\nversion = ")({SEMVER})(")',
     ),
     ("backend/app/app_factory.py", rf'(FastAPI\(title="CrateMind", version=")({SEMVER})(")'),
+    # The startup splash shows it beside the wordmark (the page can run no script to ask for it).
+    ("native/startup/index.html", rf'(<span class="version">v)({SEMVER})(</span>)'),
 ]
 
 
