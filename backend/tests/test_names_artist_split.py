@@ -125,6 +125,8 @@ def test_why_tells_the_members_and_whether_the_track_is_split(db, runs):
     assert names_show.why(db, solo.id)["artist_split"] is None
     names_decisions.artist_split(db, ep[0].id, "one")
     assert names_show.why(db, ep[4].id)["artist_split"]["split"] is False
+    names_switch.set_on(db, False)
+    assert names_show.why(db, ep[4].id)["artist_split"] is None  # off: the artist pages split nothing
 
 
 # ---------------------------------------------------------------- the run: the digest line, and the engine never sees it

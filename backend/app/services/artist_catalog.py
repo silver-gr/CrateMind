@@ -150,7 +150,8 @@ def joint_members(session: Session) -> dict[int, list[tuple[str, str]]]:
 def split_view(session: Session, row: TrackName) -> dict | None:
     """For a track's «Γιατί αυτό το όνομα»: the artists its folder names (two or more, else None) and whether
     the artist pages count the track for each of them now."""
-    if row.status not in _ACT_STATUSES or not row.folder or row.folder == UNKNOWN_FOLDER:
+    if row.status not in _ACT_STATUSES or not row.folder or row.folder == UNKNOWN_FOLDER \
+            or not names_switch.is_on(session):
         return None
     members = _named(row.folder, _main_acts(row.facts_json))
     if len(members) < 2:

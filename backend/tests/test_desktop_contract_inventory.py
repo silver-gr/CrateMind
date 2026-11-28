@@ -179,7 +179,8 @@ def test_playback_loudness_is_a_separately_owned_followup_for_both_profiles(prof
                               "GET /api/names/status", "POST /api/names/switch", "POST /api/names/run",
                               "GET /api/names/tracks/{str}", "GET /api/names/questions", "GET /api/names/answers",
                               "POST /api/names/answers", "POST /api/names/answers/{str}/undo",
-                              "POST /api/names/tracks/{str}/correct", "POST /api/names/accept",
+                              "POST /api/names/tracks/{str}/correct", "POST /api/names/tracks/{str}/artist-split",
+                              "POST /api/names/accept",
                               "POST /api/names/acknowledge", "GET /api/names/review"}
     assert {additions[k]["verification_owner"] for k in additions if k != key} == {
         "djay_import", "waveform_detail", "waveform_density", "track_downbeat", "facets", "triage", "manual_bpm",
