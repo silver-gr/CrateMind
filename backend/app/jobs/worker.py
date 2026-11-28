@@ -523,12 +523,26 @@ def _run_duplicates(job_id: int) -> None:
             _finish(session, job, "error", error=str(exc))
 
 
+def _artists(n: int) -> str:
+    """«1 καλλιτέχνη», «7 καλλιτέχνες» (the accusative, as the end messages use it)."""
+    return f"{n} {'καλλιτέχνη' if n == 1 else 'καλλιτέχνες'}"
+
+
 def artist_research_message(result: dict) -> str:
-    """The end of an artist research run in Greek: findings, failures with the commonest reason, and why
-    and how much work was left over."""
+    """The end of an artist research run in Greek: findings, failures with the commonest reason, the earlier findings
+    a «research again» run kept, and why and how much work was left over. An ordinary run that found nobody without a
+    finding says so, and how many artists «Νέα έρευνα για όλους» would take."""
+    waiting = result.get("again_waiting")
+    if waiting is not None:
+        text = "Δεν υπάρχει καλλιτέχνης χωρίς εύρημα."
+        if waiting:
+            text += f" Η «Νέα έρευνα για όλους» θα ερευνούσε ξανά {_artists(waiting)}."
+        return text
     text = f"Ευρήματα έτοιμα για έλεγχο: {result['updated']} · αποτυχίες: {result['failed']}"
     if result.get("reason"):
         text += f" (συχνότερος λόγος: {result['reason']})"
+    if result.get("kept"):
+        text += f" · Για {_artists(result['kept'])} κρατήθηκε το προηγούμενο εύρημα"
     left = result["remaining"]
     halt = result.get("halt") or ("limit" if result["stopped"] else None)
     if halt == "stop":

@@ -123,6 +123,29 @@ def test_a_finding_made_with_an_older_genre_list_is_due_again_even_from_the_same
     assert current.id not in seen and confirmed.id not in seen
 
 
+def test_an_ordinary_run_that_finds_nobody_names_the_research_again_button(db, monkeypatch):
+    """The owner's case: «Νέα έρευνα για όλους» left 7 artists with their older finding (their new answers failed the
+    source check), and the ordinary run that followed read «Ευρήματα έτοιμα για έλεγχο: 0 · αποτυχίες: 0»."""
+    for i in range(7):
+        artist(db, f"Kept {i}", state="ready", model="gpt-6-luna")
+    artist(db, "Current", state="ready", model=MODEL)
+    artist(db, "Confirmed", state="confirmed", confirmed=True)
+    monkeypatch.setattr(artist_genre_research, "research_artist", lambda _: pytest.fail("nobody is due"))
+    result = artist_intelligence.enrich_artist_profiles(db)
+    assert result["processed"] == 0 and result["again_waiting"] == 7
+    assert worker.artist_research_message(result) == (
+        "Δεν υπάρχει καλλιτέχνης χωρίς εύρημα. Η «Νέα έρευνα για όλους» θα ερευνούσε ξανά 7 καλλιτέχνες.")
+    assert worker.artist_research_message({**result, "again_waiting": 1}).endswith("ξανά 1 καλλιτέχνη.")
+    assert worker.artist_research_message({**result, "again_waiting": 0}) == "Δεν υπάρχει καλλιτέχνης χωρίς εύρημα."
+    # A run that did find artists keeps the counts line; «research again» never gets the hint.
+    artist(db, "Fresh")
+    monkeypatch.setattr(artist_genre_research, "research_artist", lambda _: candidate())
+    first = artist_intelligence.enrich_artist_profiles(db)
+    assert first["again_waiting"] is None
+    assert worker.artist_research_message(first) == "Ευρήματα έτοιμα για έλεγχο: 1 · αποτυχίες: 0"
+    assert artist_intelligence.enrich_artist_profiles(db, again=True)["again_waiting"] is None
+
+
 def test_normal_force_and_comparison_runs_ignore_the_again_rule(db, monkeypatch):
     artist(db, "Current", state="ready", model=MODEL)
     calls = []
@@ -387,8 +410,11 @@ def test_breaker_stops_when_the_first_calls_all_fail(db, monkeypatch):
         assert result["failed"] == started and result["remaining"] == 17 - started
         assert result["reason"] == "Ο πάροχος απέρριψε το αίτημα (HTTP 400 · invalid_request_error)"
         message = worker.artist_research_message(result)
+        # «Νέα έρευνα για όλους» keeps each failed artist's ready finding and says so; a forced run does not keep it.
+        kept = f" · Για {started} καλλιτέχνες κρατήθηκε το προηγούμενο εύρημα" if mode.get("again") else ""
+        assert result["kept"] == (started if mode.get("again") else 0)
         assert message == (f"Ευρήματα έτοιμα για έλεγχο: 0 · αποτυχίες: {started} (συχνότερος λόγος: Ο πάροχος "
-                           "απέρριψε το αίτημα (HTTP 400 · invalid_request_error)) · Η έρευνα σταμάτησε μόνη της: "
+                           f"απέρριψε το αίτημα (HTTP 400 · invalid_request_error)){kept} · Η έρευνα σταμάτησε μόνη της: "
                            f"οι πρώτες 3 κλήσεις απέτυχαν· δεν ερευνήθηκαν {17 - started} καλλιτέχνες.")
         if mode.get("again"):
             assert {row.id: snapshot(db, row.id) for row in rows} == before

@@ -284,7 +284,7 @@ def enrich_artist_profiles(
 
     queue = deque(artist_ids)
     inflight: dict[Future, _Call] = {}
-    processed = updated = failed = started = answered = 0
+    processed = updated = failed = started = answered = kept = 0
     reasons: Counter[str] = Counter()
     streak_reason, streak = None, 0
     first_failures = 0
@@ -344,6 +344,7 @@ def enrich_artist_profiles(
                 updated += 1
             elif outcome == "failed":
                 failed += 1
+                kept += call.keep_old  # «research again»: the earlier finding stays as it was
             if outcome is not None:
                 answered += 1
                 if outcome == "failed":
@@ -367,8 +368,13 @@ def enrich_artist_profiles(
     if halt is None and started < selected:
         halt = "limit"  # the per-job cap
     remaining = selected - started
+    # An ordinary run that finds nobody without a finding says how many «Νέα έρευνα για όλους» would take.
+    again_waiting = None
+    if selected == 0 and not (force or comparison or again):
+        configured = llm_client.current_config().llm1_model
+        again_waiting = sum(research_again_pending(p, reviews.get(p.id), configured) for p in profiles) if configured else 0
     # `halt` says why work was left over: "stop" (the owner), "breaker" (failures), "limit" (job clock or cap).
-    return {"processed": processed, "updated": updated, "failed": failed,
+    return {"processed": processed, "updated": updated, "failed": failed, "kept": kept, "again_waiting": again_waiting,
             "stopped": remaining > 0, "remaining": remaining, "halt": halt if remaining > 0 else None,
             "reason": reasons.most_common(1)[0][0] if reasons else None,
             "breaker": breaker if remaining > 0 else None}
