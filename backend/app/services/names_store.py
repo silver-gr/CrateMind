@@ -1024,3 +1024,11 @@ def act_key(name: str) -> str:
     """The engine's act key of a name (`names.text.fold`): the artist pages key a folder name by it."""
     from .names import text as T
     return T.fold(name)
+
+
+def folder_of(name: str) -> str:
+    """The artist folder the engine gives one act's name: resolve()'s folder step, repeated exactly (the artist
+    pages find a collaboration folder's members with it; tests/test_artist_catalog_joint.py keeps the two in step)."""
+    from .names import album
+    from .names import text as T
+    return album.folder_name(T.squash((name or "").replace(T.SEP, " & ")))[0]

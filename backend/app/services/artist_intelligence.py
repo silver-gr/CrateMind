@@ -155,7 +155,8 @@ class _Call:
     until: float
 
 
-def _prepare(session: Session, artist_id: int, again: bool, model: str) -> tuple[dict, str, bool] | None:
+def _prepare(session: Session, artist_id: int, again: bool, model: str,
+             joint: dict[int, list[tuple[str, str]]] | None = None) -> tuple[dict, str, bool] | None:
     session.expire_all()
     profile = session.get(ArtistProfile, artist_id)
     review = session.get(ArtistReview, artist_id)
@@ -180,6 +181,18 @@ def _prepare(session: Session, artist_id: int, again: bool, model: str) -> tuple
             Track.artist_normalized == profile.normalized_name, Track.missing == False,
         ).order_by(Track.id).limit(3)
     ).all()
+    if len(examples) < 3:
+        # A collaboration folder's tracks carry its first artist's key: the other artists get them as examples.
+        if joint is None:
+            from .artist_catalog import joint_members  # local: artist_catalog imports this module
+            joint = joint_members(session)
+        have = {t.id for t in examples}
+        more = [tid for tid, members in joint.items() if tid not in have
+                and any(key == profile.normalized_name for key, _ in members)]
+        if more:
+            examples = [*examples, *session.exec(
+                select(Track).where(Track.id.in_(more), Track.missing == False,  # noqa: E712
+                                    ).order_by(Track.id).limit(3 - len(examples))).all()]
     # With «Καθαρά ονόματα» on, the examples carry the shown (clean) names and the key goes without "act:".
     shown = {}
     if names_switch.is_on(session):
@@ -282,6 +295,8 @@ def enrich_artist_profiles(
         session.add(job)
         session.commit()
 
+    from .artist_catalog import joint_members  # local: artist_catalog imports this module
+    joint = joint_members(session)  # once per job: the keys cannot move while a research job runs
     queue = deque(artist_ids)
     inflight: dict[Future, _Call] = {}
     processed = updated = failed = started = answered = kept = 0
@@ -309,7 +324,7 @@ def enrich_artist_profiles(
                 break
             artist_id = queue.popleft()
             started += 1
-            prepared = _prepare(session, artist_id, again, model)
+            prepared = _prepare(session, artist_id, again, model, joint)
             if prepared is None:
                 processed += 1  # confirmed or no longer due meanwhile: counted, so a finished run reads 100%
                 progress()

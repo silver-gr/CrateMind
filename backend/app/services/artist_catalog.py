@@ -6,9 +6,14 @@ has no artist, and a track without a row keeps today's key. With the switch off 
 (`normalize_primary_artist_name`). The two key sets live side by side in `artist_profiles` (a colon never
 appears in today's keys); no profile or review is ever deleted or re-pointed by a switch change. A new key
 gets a copy of one old profile and its review when the two map one to one by majority (`carry_sources`).
+
+A track in a collaboration EP's folder (the engine's rules N12 / N12s) belongs to each artist the folder names
+(`joint_members`): its key is the first one's, and every other member's `track_count` takes it too, so the joint
+name holds no tracks. `track_count` can therefore exceed the tracks that carry the key.
 """
 from __future__ import annotations
 
+import json
 import logging
 import threading
 from collections import Counter, defaultdict
@@ -17,7 +22,7 @@ from typing import NamedTuple
 
 from sqlmodel import Session, select
 
-from ..models import ArtistProfile, ArtistReview, Track, TrackName
+from ..models import ArtistProfile, ArtistReview, NameDecision, Track, TrackName
 from . import names_store, names_switch
 from .artist_intelligence import PLACEHOLDER_ARTISTS
 from .artist_normalizer import normalize_primary_artist_name, primary_artist_name
@@ -26,6 +31,8 @@ logger = logging.getLogger(__name__)
 ACT_PREFIX = "act:"
 UNKNOWN_FOLDER = "Unknown Artist"  # the engine's folder for a track with no artist (names.UNKNOWN_ARTIST)
 _ACT_STATUSES = ("sure", "look", "hand")
+_EP_RULES = {"N12", "N12s"}  # the engine's rules that give a collaboration EP one folder with every name
+_JOIN = " & "
 _PROFILE_COPY = ("aliases_json", "scene_cluster", "primary_subgenre", "secondary_subgenres_json",
                  "typical_bpm_min", "typical_bpm_max", "energy_min", "energy_max", "set_role_hints_json",
                  "confidence_label", "needs_review", "notes", "raw_llm_json", "last_enriched_at")
@@ -80,8 +87,54 @@ def _today(track: Track) -> tuple[str | None, str | None]:
     return normalized, primary_artist_name(track.artist) or track.artist or normalized
 
 
-def _keys(session: Session, tracks: list[Track]) -> dict[int, tuple[str | None, str | None]]:
-    """Track id -> (artist key, spelling for the profile name); today's for every track while the switch is off."""
+def _named(folder: str, names: list[str]) -> list[tuple[str, str]]:
+    """The acts among `names` that `folder` names, as (artist key, spelling), in the folder's order. A name counts
+    only between « & » boundaries (the folder's start or « & » before it, « & » or its end after it)."""
+    found: dict[str, tuple[int, str]] = {}
+    for name in names:
+        spelling = names_store.folder_of(name)
+        act = names_store.act_key(spelling)
+        at = folder.find(spelling) if act else -1
+        while at >= 0:
+            before, after = folder[:at], folder[at + len(spelling):]
+            if (not before or before.endswith(_JOIN)) and (not after or after.startswith(_JOIN)):
+                found.setdefault(ACT_PREFIX + act, (at, spelling))
+                break
+            at = folder.find(spelling, at + 1)
+    return [(key, spelling) for key, (_, spelling) in sorted(found.items(), key=lambda item: item[1][0])]
+
+
+def _main_acts(facts_json: str | None) -> list[str]:
+    try:
+        acts = json.loads(facts_json or "{}").get("acts") or []
+    except (ValueError, AttributeError):
+        return []
+    return [a.get("name") or "" for a in acts if isinstance(a, dict) and a.get("role") in ("primary", "collaborator")]
+
+
+def joint_members(session: Session) -> dict[int, list[tuple[str, str]]]:
+    """Track id -> the (artist key, spelling) of each artist of its collaboration folder, first artist first; a
+    track that is not split is not listed, and nothing is while the switch is off. A track is split when the
+    engine's EP rule made its folder (and it names at least one of the track's main acts). Nothing is stored:
+    the members are read from `track_names`."""
+    if not names_switch.is_on(session):
+        return {}
+    rows = session.exec(select(TrackName.track_id, TrackName.folder, TrackName.rules, TrackName.facts_json).where(
+        TrackName.status.in_(_ACT_STATUSES), TrackName.rules.like("%N12%"))).all()
+    out = {}
+    for track_id, folder, rules, facts_json in rows:
+        if not folder or folder == UNKNOWN_FOLDER or not _EP_RULES & set((rules or "").split()):
+            continue
+        members = _named(folder, _main_acts(facts_json))
+        if members:
+            out[track_id] = members
+    return out
+
+
+def _keys(session: Session, tracks: list[Track], joint: dict[int, list[tuple[str, str]]]
+          ) -> dict[int, tuple[str | None, str | None]]:
+    """Track id -> (artist key, spelling for the profile name); today's for every track while the switch is off.
+    A track of a collaboration folder (`joint`) takes its first member."""
     if not names_switch.is_on(session):
         return {t.id: _today(t) for t in tracks}
     rows = {tid: (status, folder) for tid, status, folder in session.exec(
@@ -97,6 +150,8 @@ def _keys(session: Session, tracks: list[Track]) -> dict[int, tuple[str | None, 
             keys[t.id] = (None, None)  # open or no artist: on /names, no artist page
         elif not act:
             keys[t.id] = _today(t)
+        elif t.id in joint:
+            keys[t.id] = joint[t.id][0]
         else:
             keys[t.id] = (ACT_PREFIX + act, folder)
     return keys
@@ -112,6 +167,20 @@ def _copy(session: Session, source: ArtistProfile, normalized_name: str, canonic
     if review is not None:
         session.add(ArtistReview(artist_id=profile.id, **{f: getattr(review, f) for f in _REVIEW_COPY}))
     return profile
+
+
+def _holds_nothing(session: Session, profile: ArtistProfile) -> bool:
+    return (profile.last_enriched_at is None and not profile.primary_subgenre
+            and session.get(ArtistReview, profile.id) is None)
+
+
+def _fill(session: Session, profile: ArtistProfile, source: ArtistProfile) -> None:
+    """Give a profile that holds nothing `source`'s findings and a copy of its review; `source` stays as it is."""
+    for f in _PROFILE_COPY:
+        setattr(profile, f, getattr(source, f))
+    review = session.get(ArtistReview, source.id)
+    if review is not None:
+        session.add(ArtistReview(artist_id=profile.id, **{f: getattr(review, f) for f in _REVIEW_COPY}))
 
 
 def rebuild_artist_profiles(session: Session) -> dict[str, int]:
@@ -136,7 +205,8 @@ def _rebuild(session: Session) -> dict[str, int]:
         select(Track).where(Track.missing == False)  # noqa: E712
     ).all()
 
-    keys = _keys(session, tracks)
+    joint = joint_members(session)
+    keys = _keys(session, tracks, joint)
     previous = {t.id: t.artist_normalized for t in tracks}
     buckets: dict[str, Counter[str]] = {}
     updated_tracks = 0
@@ -151,6 +221,8 @@ def _rebuild(session: Session) -> dict[str, int]:
         if normalized is None:
             continue
         buckets.setdefault(normalized, Counter())[canonical] += 1
+        for key, spelling in joint.get(track.id, ())[1:]:  # the other artists of a collaboration folder
+            buckets.setdefault(key, Counter())[spelling] += 1
 
     existing = {
         profile.normalized_name: profile
@@ -175,14 +247,21 @@ def _rebuild(session: Session) -> dict[str, int]:
                 existing.pop(profile.normalized_name)
                 profile.normalized_name = normalized_name
                 existing[normalized_name] = profile
-        if profile is None and carry is not None:
+        if carry is not None:
             old = carry.sources.get(normalized_name)
             # An old act key still in use keeps its finding to itself; today's key may be shared with the act.
-            if old is not None and (old not in buckets or not old.startswith(ACT_PREFIX)) and old in existing:
-                existing[normalized_name] = _copy(session, existing[old], normalized_name,
-                                                  names.most_common(1)[0][0], sum(names.values()))
-                carried += 1
-                continue
+            if old is not None and old != normalized_name and (old not in buckets or not old.startswith(ACT_PREFIX)) \
+                    and old in existing:
+                if profile is None:
+                    existing[normalized_name] = _copy(session, existing[old], normalized_name,
+                                                      names.most_common(1)[0][0], sum(names.values()))
+                    carried += 1
+                    continue
+                # An act profile that holds nothing is filled in place (a member of a collaboration folder whose
+                # finding sat on the joint profile); a finding or a review is never overwritten.
+                if normalized_name.startswith(ACT_PREFIX) and _holds_nothing(session, profile):
+                    _fill(session, profile, existing[old])
+                    carried += 1
         if profile is None:
             profile = ArtistProfile(
                 normalized_name=normalized_name,
