@@ -4,6 +4,8 @@
  */
 export {
   LayoutDashboard,
+  MousePointerClick,
+  ListEnd,
   Library as LibraryIcon,
   Tags,
   GitBranch,

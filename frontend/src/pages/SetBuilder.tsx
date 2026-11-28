@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../components/
 import { Input } from "../components/ui/input";
 import { Textarea } from "../components/ui/textarea";
 import { Button } from "../components/ui/button";
+import SpecularButton from "../components/ui/SpecularButton";
 import { sortTracks, type SortState } from "../lib/trackSort";
 import Curve from "../components/Curve";
 import RecommendationCard from "../components/RecommendationCard";
@@ -706,14 +707,15 @@ export default function SetBuilder() {
     return Object.fromEntries(rows.map(row => [row.track.id, isMixable(row.track, sampleRate)]));
   }, [rows]);
 
-  // «Αναπαραγωγή ως μίξη» sits under the set picker; with that panel folded (focus mode, portrait phones) it floats at
-  // the timeline's bottom right so the mix can still be started and stopped.
+  // «Αναπαραγωγή ως μίξη» is a floating button at the timeline's bottom right, above the focus button, whatever panels
+  // are open (the owner's choice of 2026-11-29: a leaner right panel).
   const mixDisabled = setMix === "stopping" || (setMix === "idle" && (rows.length < 2 || setId === null || loadedSetId !== setId || savingOrder));
+  const mixLabel = setMix === "idle" ? MIX_COPY.playAsMix : MIX_COPY.stopMix;
   const mixButton = (
-    <Button type="button" variant="outline" size="sm" onClick={toggleSetMix} disabled={mixDisabled}>
-      {setMix === "idle" ? <Play aria-hidden="true" /> : <X aria-hidden="true" />}
-      {setMix === "idle" ? MIX_COPY.playAsMix : MIX_COPY.stopMix}
-    </Button>
+    <button type="button" onClick={toggleSetMix} disabled={mixDisabled} aria-label={mixLabel} title={mixLabel}
+      className={`pointer-events-auto flex size-10 items-center justify-center rounded-full border shadow-lg surface-menu transition focus-visible:outline-2 focus-visible:outline-cm-cyan motion-safe:active:scale-95 disabled:cursor-default disabled:opacity-40 ${setMix === "idle" ? "border-cm-cyan/40 text-cm-cyan enabled:hover:bg-cm-cyan/12" : "border-cm-rose/50 text-cm-rose enabled:hover:bg-cm-rose/12"}`}>
+      {setMix === "idle" ? <Play aria-hidden="true" className="ml-0.5 size-4" /> : <X aria-hidden="true" className="size-4" />}
+    </button>
   );
 
   // Track menus: candidates and recommendations add to the open set; a set row adds move and remove.
@@ -883,10 +885,9 @@ export default function SetBuilder() {
           </motion.div>
           </div>
           </ActionContextMenu>
-          {/* No footer bar: focus mode is a floating button at the timeline's bottom right, and with the analysis panel
-              folded (focus mode, portrait phones) the mix button floats beside it. */}
-          <div className="pointer-events-none absolute bottom-3 right-4 z-30 flex items-center gap-2">
-            {analysisFolded && <div className="pointer-events-auto rounded-md surface-menu">{mixButton}</div>}
+          {/* No footer bar: the mix button and, under it, focus mode float at the timeline's bottom right. */}
+          <div className="pointer-events-none absolute bottom-3 right-4 z-30 flex flex-col items-center gap-2">
+            {mixButton}
             <button type="button" onClick={() => setFocus(!focused)} aria-pressed={focused}
               aria-label={focused ? "Εμφάνιση panels και πλαϊνής μπάρας" : "Εστίαση στο set: απόκρυψη panels και πλαϊνής μπάρας"}
               title={focused ? "Εμφάνιση panels και πλαϊνής μπάρας" : "Εστίαση στο set"}
@@ -931,7 +932,6 @@ export default function SetBuilder() {
               </Select>
               <SetActions onNew={newSet} onManage={() => setManaging(true)} entries={setEntries} />
             </div>
-            <div className="mt-2">{mixButton}</div>
             {savingOrder && <p role="status" className="mt-1.5 text-[10px] text-cm-faint">Αποθήκευση αλλαγών…</p>}
           </div>
           </ActionContextMenu>
@@ -993,14 +993,14 @@ export default function SetBuilder() {
               }}
               unavailable={{ playing: playingTrackId === null ? "Δεν παίζει track" : "Το track δεν είναι διαθέσιμο", selection: "Επίλεξε track", last: "Το set είναι άδειο" }}
               onChange={selectRecommendationSource} />
-            <Button
-              variant="soft"
+            <SpecularButton
+              size="sm"
               className="mt-3 w-full"
               onClick={recommendNext}
               disabled={setId === null || savingOrder || recommending || loadedSetId !== setId || !activeRecommendationSource}
             >
-              <Waypoints /> {recommending ? "Ανανέωση προτάσεων…" : "Πρότεινε επόμενο track"}
-            </Button>
+              <Waypoints className="h-3.5 w-3.5" /> {recommending ? "Ανανέωση προτάσεων…" : "Πρότεινε επόμενο track"}
+            </SpecularButton>
             {/* What the suggestions follow, with the page's range at the line's end; the pager shows above and below the list. */}
             {(recLabel || recs.length > 0) && (
               <div className="mt-2 flex items-baseline gap-2 text-xs text-cm-muted">
