@@ -1180,3 +1180,55 @@ def test_answered_reading_patterns_are_sure():
     assert resolve(tracks, References(), []).tracks[1].status == "look"
     done = resolve(tracks, References(), answered(("pref:uploader_as_artist", "A")))
     assert (done.tracks[1].artist, done.tracks[1].status) == ("Velkro", "sure")
+
+
+# ---------------------------------------------------------------- ruleset names-9: the streaming spelling wins a tie
+def test_a_vote_tie_goes_to_the_streaming_spelling_only_once_answered():
+    tracks = [t(1, "SaroFenta", "A", album="One"), t(2, "SaroFenta", "B", album="One"),
+              t(3, "SaroFenta", "C", album="Two"), t(4, "Sarofenta", "D", album="Three"),
+              t(5, "Sarofenta", "E", album="Four"),  # 2 votes each; the styled spelling on more tracks
+              t(6, "Velmo4Rin", "F", album="Five"), t(7, "Velmo4rin", "G", album="Six")]
+    refs = References(spotify=(("Sarofenta", 3),), sc_publisher=(("Velmo4rin", 1),))
+    before = resolve(tracks, refs, answered(*OWNER_CASING))
+    assert [before.tracks[i].artist for i in (1, 4, 6)] == ["SaroFenta", "SaroFenta", "Velmo4rin"]  # the track count
+    assert [before.tracks[i].status for i in (4, 5, 6)] == ["look"] * 3  # the tracks written the other way
+    assert not any("C2r" in r.rules for r in before.tracks.values())
+    assert sorted(a["key"] for a in before.acts if a["tie"]) == ["sarofenta", "velmo4rin"]
+    after = resolve(tracks, refs, answered(*OWNER_CASING, ("pref:streaming_spelling_tie", "A")))
+    assert [after.tracks[i].artist for i in (1, 4, 6)] == ["Sarofenta", "Sarofenta", "Velmo4rin"]
+    assert {after.tracks[i].status for i in range(1, 8)} == {"sure"}
+    assert "C2r" in after.tracks[1].rules and "Spotify ή το SoundCloud (δική σου απάντηση)" in after.tracks[1].reason
+    # more votes still win over the streaming spelling, and a tie no streaming service decides is not this rule's
+    clear = resolve(tracks[:4], refs, answered(*OWNER_CASING, ("pref:streaming_spelling_tie", "A")))
+    assert clear.tracks[4].artist == "SaroFenta"
+    alone = resolve(tracks[:5], References(), answered(*OWNER_CASING, ("pref:streaming_spelling_tie", "A")))
+    assert alone.tracks[4].artist == "SaroFenta" and not any(a["tie"] for a in alone.acts)
+    # an answer the engine does not act on is no answer
+    assert _names(resolve(tracks, refs, answered(*OWNER_CASING, ("pref:streaming_spelling_tie", "B")))) == _names(before)
+
+
+def test_the_streaming_tie_question_lists_the_tied_acts_and_stays_once_answered():
+    from app.services.names import questions
+    tracks = [t(1, "Velmo4Rin", "F", album="Five"), t(2, "Velmo4rin", "G", album="Six"), t(3, "Other", "H")]
+    refs = References(sc_publisher=(("Velmo4rin", 1),))
+    for decisions, ids in ((answered(), [1, 2]), (answered(("pref:streaming_spelling_tie", "A")), [1, 2])):
+        asked = [q for q in questions.pattern_questions(resolve(tracks, refs, decisions), tracks, decisions)
+                 if q["scope"] == "pref:streaming_spelling_tie"]
+        assert [q["tracks"] for q in asked] == [ids]
+    assert not [q for q in questions.pattern_questions(resolve(tracks[2:], refs, []), tracks[2:], [])
+                if q["scope"] == "pref:streaming_spelling_tie"]
+
+
+def test_a_pair_answer_the_engine_never_asked_about_joins_the_two_names():
+    # «Der Lumbrek» and «Lumbrek» differ by a whole word, so no question is raised; the owner's answer still counts
+    tracks = [t(1, "Der Lumbrek", "A"), t(2, "Der Lumbrek", "B"), t(3, "Lumbrek Vs Plonkt Vs Ruuli", "C")]
+    apart = resolve(tracks, References(), [])
+    assert (apart.tracks[3].artist, apart.tracks[3].folder) == ("Lumbrek vs Plonkt vs Ruuli", "Lumbrek")
+    assert not [q for q in apart.open_items if q["kind"] == "same_act"] and "N19s" not in apart.tracks[3].rules
+    joined = resolve(tracks, References(), [Decision("same_act", "pair:lumbrek|derlumbrek", "yes")]).tracks[3]
+    assert (joined.artist, joined.folder, joined.status) == ("Der Lumbrek vs Plonkt vs Ruuli", "Der Lumbrek", "sure")
+    assert "N19h" in joined.rules
+
+
+def _names(res):
+    return {i: (r.artist, r.title, r.folder, r.status, r.rules) for i, r in res.tracks.items()}

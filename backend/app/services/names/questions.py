@@ -154,6 +154,12 @@ def pattern_questions(resolution, inputs, decisions) -> list[dict]:
             "Spotify ή στο SoundCloud, αλλιώς με κεφαλαίο το πρώτο γράμμα;", [KEEP, "B=όπως γράφονται στο αρχείο"],
             "Ο κανόνας του πρώτου κεφαλαίου" + _examples(sorted(
                 {a["spelling"] for a in resolution.acts if a["rule"] in ("C3", "C4") and not a["doubt"]}), 12), gen)
+    ties = [a for a in resolution.acts if a["tie"]]
+    pattern("preference", "pref:streaming_spelling_tie",
+            "Δύο γραφές του ίδιου ονόματος έχουν ίσες ψήφους στη βιβλιοθήκη και το Spotify ή το SoundCloud γράφει τη "
+            "μία: κρατιέται αυτή;", ["A=ναι, η γραφή του Spotify ή του SoundCloud", "B=όχι, μένουν για ματιά"],
+            "Χωρίς απάντηση αποφασίζει ο αριθμός των κομματιών και το όνομα μένει για ματιά"
+            + _examples(sorted(a["spelling"] for a in ties), 12), with_acts({a["key"] for a in ties}))
     pattern("preference", "pref:names_in_title_brackets",
             "Ονόματα καλλιτεχνών μέσα στην παρένθεση του remix παίρνουν τη γραφή του καλλιτέχνη: ναι;",
             [KEEP, "B=όπως γράφονται στον τίτλο"], "Κάθε καλλιτέχνης γράφεται παντού με τον ίδιο τρόπο",

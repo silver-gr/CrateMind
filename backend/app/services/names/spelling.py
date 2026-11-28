@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from .text import skeleton
 
@@ -49,6 +49,7 @@ class Style:
     alternating: bool = False  # pref:alternating_case B: «ZaVo», «KoRu» and other irregular capitals as written
     y_only: bool = False       # pref:y_only_capitals B: «YMBQ» keeps its capitals
     asked: str = "U5c U5s U5l"  # the shape questions still open: short part, stylised, look-alike letters
+    streaming_tie: bool = False  # names-9: pref:streaming_spelling_tie A: a vote tie goes to the streaming spelling
 
     @property
     def as_written(self) -> bool:
@@ -326,6 +327,7 @@ class Choice:
     status: str  # sure | look
     doubt: str = ""  # U5 | U7 | ''
     evidence: str = ""
+    tie: bool = False  # names-9: a vote tie the streaming-spelling answer decides (answered or not)
 
 
 def short_capitals(spelling: str) -> bool:
@@ -344,10 +346,13 @@ def _plain_first(s: str, style: Style) -> tuple:
 def _rank(spellings: list[str], votes: Votes, spotify: Counter, publisher: Counter,
           style: Style = DEFAULT_STYLE) -> list[str]:
     # names-6: on a tie of vote units the owner's answer 3 decides before the track count and «fewer capitals»: the
-    # short capital spelling («QOR» 2 : «Qor» 2 → «QOR»); names-8: then the tracks that write each spelling anywhere
-    return sorted(spellings, key=lambda s: (-len(votes.units.get(s, ())), not short_capitals(s), -votes.tracks.get(s, 0),
-                                            -spotify.get(s, 0), -publisher.get(s, 0), -votes.mentions.get(s, 0),
-                                            *_plain_first(s, style), s))
+    # short capital spelling («QOR» 2 : «Qor» 2 → «QOR»); names-8: then the tracks that write each spelling anywhere;
+    # names-9: under pref:streaming_spelling_tie A, Spotify and the SoundCloud publisher decide before the track count
+    def middle(s: str) -> tuple:
+        streams = (-spotify.get(s, 0), -publisher.get(s, 0))
+        return (*streams, -votes.tracks.get(s, 0)) if style.streaming_tie else (-votes.tracks.get(s, 0), *streams)
+    return sorted(spellings, key=lambda s: (-len(votes.units.get(s, ())), not short_capitals(s), *middle(s),
+                                            -votes.mentions.get(s, 0), *_plain_first(s, style), s))
 
 
 def choose(votes: Votes, spotify: Counter, publisher: Counter, decided: str | None = None,
@@ -394,6 +399,15 @@ def choose(votes: Votes, spotify: Counter, publisher: Counter, decided: str | No
             # written, listed once (pattern question «as written or first capital only»)
             return Choice(best, "C2" if votes.units.get(best) else "C3", "look", "U5s", ev)
         rule = "C2"
+        # names-9: a tie of votes that Spotify or the SoundCloud publisher decides once the owner says so
+        # (pref:streaming_spelling_tie A). Unanswered, the track count decides first, as before, and the act is
+        # only marked for the question.
+        first, second = (_rank(ok, votes, spotify, publisher, replace(style, streaming_tie=True)) + [""])[:2]
+        tie = bool(second and votes.units.get(first)) and len(votes.units[first]) == len(votes.units.get(second, ())) \
+            and short_capitals(first) == short_capitals(second) \
+            and (spotify.get(first, 0), publisher.get(first, 0)) > (spotify.get(second, 0), publisher.get(second, 0))
+        if tie and style.streaming_tie:
+            return Choice(best, "N5" if doubt else "C2r", "look" if doubt else "sure", doubt, ev, tie=True)
         if len(ranked) > 1:
             a, b = len(votes.units.get(best, ())), len(votes.units.get(ranked[1], ()))
             if a == b or a < 2 * b:
@@ -411,7 +425,7 @@ def choose(votes: Votes, spotify: Counter, publisher: Counter, decided: str | No
                     "C2t" if votes.mentions.get(best) else "C4")
                 return Choice(best, src, "look", "", "publisher" if publisher.get(best) and not spotify.get(best) else (
                     f"{votes.mentions[best]} κομμάτια" if src == "C2t" else ""))
-        return Choice(best, "N5" if doubt else rule, "look" if doubt else status, doubt, ev)
+        return Choice(best, "N5" if doubt else rule, "look" if doubt else status, doubt, ev, tie=tie)
     refs = [s for s in sorted(set(spotify) | set(publisher)) if acceptable(s, lower_particles, style)
             and skeleton(s) == top]
     if refs:

@@ -263,6 +263,7 @@ def resolve(tracks: Iterable[TrackInput], refs: References | None = None,
     style = SP.Style(short_part=PF.answer(D, "pref:short_part_capitals") == "B",
                      alternating=PF.answer(D, "pref:alternating_case") == "B",
                      y_only=PF.answer(D, "pref:y_only_capitals") == "B",
+                     streaming_tie=PF.answer(D, "pref:streaming_spelling_tie") == "A",
                      asked=" ".join(code for code, scope in (("U5c", "pref:short_part_capitals"),
                                                               ("U5s", "pref:stylised_capitals"),
                                                               ("U5l", "pref:lookalike_letters"))
@@ -698,7 +699,7 @@ def resolve(tracks: Iterable[TrackInput], refs: References | None = None,
         c = chosen[k]
         v = votes.get(k) or SP.Votes()
         row = {"key": k, "spelling": c.spelling, "rule": c.rule, "status": c.status, "doubt": c.doubt,
-               "tracks": used[k],
+               "tracks": used[k], "tie": c.tie,
                "local": " ; ".join(f"{s} ×{len(v.units.get(s, ()))}/{v.tracks.get(s, 0)}"
                                    for s in sorted(v.units, key=lambda s: (-len(v.units[s]), s))),
                "spotify": " ; ".join(f"{s} ×{n}" for s, n in sp_counts.get(k, Counter()).most_common()),
@@ -779,7 +780,7 @@ def _explains(s: Step, fld: str, prev: str) -> bool:
         return _side(s.before, fld) != _side(s.after, fld) and T.fold(_side(s.before, fld)) == T.fold(prev)
     if s.field != fld:
         return False
-    return T.fold(s.before) == T.fold(prev) or s.rule in ("C2", "C2k", "C2s", "C2t", "C3", "C4", "CH", "N5", "N2s", "N2c", "C5", "N15w",
+    return T.fold(s.before) == T.fold(prev) or s.rule in ("C2", "C2k", "C2r", "C2s", "C2t", "C3", "C4", "CH", "N5", "N2s", "N2c", "C5", "N15w",
                                                           "N28", "N30", "N31", "N19h")
 
 

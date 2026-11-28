@@ -27,6 +27,9 @@ ACTS_ON: dict[str, str] = {
     "pref:names_in_title_brackets": "A",    # N28: a name in a remix bracket takes the act's spelling
     "pref:credit_text_from_title": "A",     # D3c: a name-like piece that left the title is kept as a fact
     "pref:soundcloud_publisher": "A",       # N23sc: the SoundCloud publisher names the act
+    # names-9: A: two spellings with the same votes: the one Spotify or the SoundCloud publisher writes (C2r), before
+    # the track count, and the name is settled. Unanswered: the track count first, and the name stays `look`.
+    "pref:streaming_spelling_tie": "A",
 }
 
 # names-8: a reading rule -> the pattern question whose answer A settles it
