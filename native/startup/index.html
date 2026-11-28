@@ -5,176 +5,370 @@
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="dark light">
     <title>CrateMind</title>
+    <!--
+      The startup splash (native/src-tauri/src/lib.rs). The shell drives it from outside:
+      - an initialization script sets <html data-theme="dark|light"> from the stored theme;
+      - on a failed start it sets <body data-state="error">, the texts of #startup-title and #startup-message,
+        #startup-detail.hidden = true and #startup-retry.hidden = false;
+      - the retry link's navigation to index.html?retry=1 is intercepted and never loaded.
+      The CSP (tauri.conf.json) allows no script, font or data: image of the page's own, so every state here is CSS.
+      The symbol is the app's logo-mark.svg (frontend/public); its five equalizer bars are the loading indicator.
+    -->
     <style>
       :root {
         color-scheme: dark;
-        --background: #090b17;
-        --surface: #11172a;
-        --surface-top: #182039;
-        --border: #9dbbdd26;
-        --text: #eef1fa;
-        --muted: #a5aec5;
-        --faint: #78849f;
-        --cyan: #00d5e8;
-        --violet: #af83f7;
-        --lime: #b9e54c;
-        --shadow: #00000066;
-        --ease-out: cubic-bezier(.23, 1, .32, 1);
+        /* Night Void, from frontend/src/index.css */
+        --text: oklch(0.97 0.012 270);
+        --muted: oklch(0.77 0.026 272);
+        --faint: oklch(0.65 0.030 274);
+        --cyan: oklch(0.82 0.16 205);
+        --blue: oklch(0.70 0.17 252);
+        --violet: oklch(0.70 0.20 300);
+        --magenta: oklch(0.72 0.23 340);
+        --amber: oklch(0.85 0.16 78);
+        --node: oklch(0.95 0.05 205);
+        --on-cyan: oklch(0.12 0.028 274);
+        --border: oklch(0.82 0.07 250 / 0.13);
+        --well: oklch(0.085 0.026 274 / 0.55);
+        --foot: oklch(0.10 0.026 274 / 0.34);
+        --glow: 0.85;
+        /* The app's glass over its aurora, made opaque: the splash window is transparent, so the desktop sits behind it. */
+        --card:
+          radial-gradient(130% 70% at 10% -12%, oklch(0.72 0.15 205 / 0.15), transparent 62%),
+          radial-gradient(100% 66% at 100% -8%, oklch(0.62 0.20 300 / 0.13), transparent 60%),
+          radial-gradient(120% 56% at 58% 118%, oklch(0.80 0.18 128 / 0.06), transparent 62%),
+          linear-gradient(oklch(0.185 0.042 274), oklch(0.15 0.036 274));
+        /* Side spread stays inside the 40 px window margin, so the transparent window never cuts a shadow edge. */
+        --elev: inset 0 1px 0 oklch(1 0 0 / 0.08), 0 1px 2px oklch(0 0 0 / 0.30), 0 24px 48px -16px oklch(0.03 0.02 274 / 0.72);
+        --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+        --sans: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+        --display: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
         background: transparent;
         color: var(--text);
-        font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        font: 15px/1.5 var(--sans);
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        text-rendering: optimizeLegibility;
       }
       :root[data-theme="light"] {
         color-scheme: light;
-        --background: #f4f3f0;
-        --surface: #ffffff;
-        --surface-top: #ffffff;
-        --border: #34497826;
-        --text: #202940;
-        --muted: #596782;
-        --faint: #68738a;
-        --cyan: #087e96;
-        --violet: #7951c7;
-        --lime: #809e26;
-        --shadow: #2839561a;
+        /* Solar Void */
+        --text: oklch(0.18 0.035 274);
+        --muted: oklch(0.42 0.032 274);
+        --faint: oklch(0.52 0.030 274);
+        --cyan: oklch(0.48 0.136 236);
+        --blue: oklch(0.50 0.25 262);
+        --violet: oklch(0.50 0.25 300);
+        --magenta: oklch(0.49 0.235 345);
+        --amber: oklch(0.50 0.132 62);
+        --node: oklch(0.48 0.136 236);
+        --on-cyan: oklch(0.99 0.008 274);
+        --border: oklch(0.18 0.035 274 / 0.14);
+        --well: oklch(0.94 0.016 274 / 0.70);
+        --foot: oklch(0.95 0.014 274 / 0.55);
+        --glow: 0.30;
+        --card:
+          radial-gradient(130% 70% at 10% -12%, oklch(0.80 0.10 220 / 0.30), transparent 62%),
+          radial-gradient(100% 66% at 100% -8%, oklch(0.80 0.10 300 / 0.22), transparent 60%),
+          radial-gradient(120% 56% at 58% 118%, oklch(0.90 0.12 128 / 0.22), transparent 62%),
+          linear-gradient(oklch(0.995 0.004 274), oklch(0.975 0.010 274));
+        --elev: inset 0 1px 0 oklch(1 0 0), 0 1px 2px oklch(0.30 0.06 274 / 0.08), 0 24px 48px -18px oklch(0.35 0.10 274 / 0.30);
       }
+      @media (prefers-contrast: more) {
+        :root { --border: oklch(0.82 0.07 250 / 0.30); --faint: var(--muted); }
+        :root[data-theme="light"] { --border: oklch(0.18 0.035 274 / 0.34); --faint: var(--muted); }
+      }
+
       * { box-sizing: border-box; }
       [hidden] { display: none !important; }
       body {
         min-height: 100vh;
         min-height: 100dvh;
         margin: 0;
-        /* Margin only for the card shadow: the splash window is transparent. */
-        padding: 24px 20px 40px;
+        /* Room for the card's own shadow: the splash window is transparent and has no native shadow. */
+        padding: 32px clamp(16px, 7.7vw, 40px);
         display: grid;
         place-items: center;
         overflow: hidden;
-        overflow-wrap: anywhere;
+        overflow-wrap: break-word;
         background: transparent;
       }
-      .startup-panel {
+
+      .card {
         position: relative;
-        isolation: isolate;
         width: 100%;
-        padding: 40px 36px 32px;
+        max-width: 440px;
         border: 1px solid var(--border);
-        border-radius: 28px;
-        background: linear-gradient(145deg, var(--surface-top), var(--surface));
-        box-shadow: 0 1px 0 #ffffff0a inset, 0 24px 80px -32px var(--shadow);
+        border-radius: 24px;
+        background: var(--card);
+        box-shadow: var(--elev);
         text-align: center;
-        animation: reveal 280ms var(--ease-out) both;
+        -webkit-user-select: none;
+        user-select: none;
+        animation: rise 360ms var(--ease-out) both;
       }
-      .startup-panel::before {
+      /* The lit top lip of the app's glass, in the brand's two accents. */
+      .card::before {
         content: "";
         position: absolute;
         top: -1px;
-        left: 25%;
-        right: 25%;
+        left: 22%;
+        right: 22%;
         height: 1px;
         background: linear-gradient(90deg, transparent, var(--cyan), var(--violet), transparent);
-        opacity: .65;
+        opacity: .75;
       }
-      .identity {
-        position: relative;
-        width: 138px;
-        height: 138px;
-        margin: 0 auto 14px;
-        display: grid;
-        place-items: center;
-      }
-      .identity::before {
-        content: "";
+      .stage { padding: 36px 36px 30px; }
+
+      /* ── The symbol ── */
+      .mark { position: relative; width: 132px; height: 132px; margin: 0 auto 16px; }
+      .mark svg { position: absolute; display: block; }
+      .art { inset: 0; width: 100%; height: 100%; overflow: visible; }
+      /* Its glow, as the app draws it: a blurred copy in a larger box, faded out before that box's edge. */
+      .glow {
         position: absolute;
-        inset: 4px;
-        border: 1px solid var(--border);
-        border-radius: 50%;
+        inset: -18%;
+        -webkit-mask-image: radial-gradient(closest-side, #000 62%, transparent);
+        mask-image: radial-gradient(closest-side, #000 62%, transparent);
       }
-      .identity::after {
-        content: "";
-        position: absolute;
-        inset: -7px;
-        border: 1px dashed color-mix(in srgb, var(--cyan) 18%, transparent);
-        border-radius: 50%;
-        transform: rotate(-18deg) scaleY(.83);
-      }
-      .glyph { display: block; width: 118px; height: 118px; object-fit: contain; }
-      .wordmark { margin: 0; font-size: 30px; font-weight: 720; letter-spacing: -.055em; line-height: 1.2; }
-      .tagline { margin: 7px 0 30px; color: var(--faint); font-size: 10px; font-weight: 600; letter-spacing: .22em; }
-      h1 { margin: 0; font-size: 20px; font-weight: 580; letter-spacing: -.025em; line-height: 1.5; }
-      #startup-message { margin: 8px 0 0; max-height: 7em; overflow: auto; color: var(--muted); font-size: 13px; }
-      .activity { margin: 26px auto 22px; width: 204px; }
-      .equalizer { display: flex; justify-content: center; align-items: flex-end; gap: 4px; height: 20px; margin-bottom: 13px; }
-      .equalizer span {
-        width: 3px;
-        height: 18px;
-        border-radius: 3px;
-        background: var(--cyan);
-        transform-origin: center bottom;
-        animation: breathe 1.2s ease-in-out infinite alternate;
-      }
-      .equalizer span:nth-child(2) { background: var(--lime); animation-delay: -.4s; }
-      .equalizer span:nth-child(3) { background: var(--violet); animation-delay: -.8s; }
-      .equalizer span:nth-child(4) { animation-delay: -.2s; }
-      .progress { height: 3px; overflow: hidden; border-radius: 3px; background: var(--border); }
-      .progress::after {
-        content: "";
+      /* The copy's own box is the whole glow box (a wider viewBox at the same scale), so the blur never meets an edge. */
+      .glow svg { inset: 0; width: 100%; height: 100%; filter: blur(10px); opacity: var(--glow); }
+      .ink { fill: url(#cm-ink); }
+      .node { fill: var(--node); }
+      .node-hot { fill: var(--magenta); }
+      .ink-a { stop-color: var(--cyan); }
+      .ink-b { stop-color: var(--blue); }
+      .ink-c { stop-color: var(--violet); }
+      .ink-d { stop-color: var(--magenta); }
+
+      /* The five equalizer bars of the symbol, as HTML layers so the compositor moves them (an SVG child repaints
+         on the main thread). Each box is the bar's bounding box in the symbol's 1000-unit grid; the polygon keeps the
+         bar's slanted foot fixed while its fill moves, so only the top of the bar rises and falls. */
+      .eq { position: absolute; inset: 0; }
+      .eq span { position: absolute; display: block; }
+      .eq span:nth-child(1) { left: 55.0%; top: 72.4%; width: 5.8%; height: 16.8%; clip-path: polygon(0 0, 100% 0, 100% 93.5%, 0 100%); }
+      .eq span:nth-child(2) { left: 61.9%; top: 66.7%; width: 5.7%; height: 20.4%; clip-path: polygon(0 0, 100% 0, 100% 90.2%, 0 100%); }
+      .eq span:nth-child(3) { left: 68.9%; top: 70.7%; width: 5.3%; height: 13.9%; clip-path: polygon(0 0, 100% 0, 100% 74.8%, 0 100%); }
+      .eq span:nth-child(4) { left: 75.5%; top: 57.5%; width: 5.3%; height: 23.1%; clip-path: polygon(0 0, 100% 0, 100% 78.8%, 0 100%); }
+      .eq span:nth-child(5) { left: 82.1%; top: 61.5%; width: 5.3%; height: 13.6%; clip-path: polygon(0 0, 100% 0, 100% 44.9%, 0 100%); }
+      .eq i {
         display: block;
-        width: 34%;
         height: 100%;
-        border-radius: inherit;
-        background: linear-gradient(90deg, var(--cyan), var(--lime), var(--violet));
-        animation: loading 2.4s linear infinite;
+        border-radius: 1px 1px 0 0;
+        background: linear-gradient(var(--cyan), var(--blue));
       }
-      .detail { margin: 0; color: var(--faint); font-size: 11px; line-height: 1.7; }
-      #startup-retry { margin-top: 18px; color: var(--muted); }
-      .retry-link {
-        display: inline-block;
-        padding: 7px 16px;
+      /* A groove at 120 BPM in half time: the low bar kicks once a second, the fourth bar is the offbeat hat half a
+         second later, the other three sway over one, two and three of those beats. Every travel stays above the
+         bar's own foot (the fifth bar's foot is the steepest, so it moves least). */
+      .eq span:nth-child(1) i { animation: eq-kick 1s var(--ease-out) infinite; }
+      .eq span:nth-child(4) i { animation: eq-hat 1s var(--ease-out) -.5s infinite; }
+      .eq span:nth-child(2) i { animation: eq-sway-low 2s ease-in-out -.4s infinite; }
+      .eq span:nth-child(3) i { animation: eq-sway-mid 3s ease-in-out -1.2s infinite; }
+      .eq span:nth-child(5) i { animation: eq-air 1s ease-in-out -.25s infinite; }
+      @keyframes eq-kick { from { transform: translateY(0); } to { transform: translateY(60%); } }
+      @keyframes eq-hat { from { transform: translateY(6%); } to { transform: translateY(58%); } }
+      @keyframes eq-sway-low { 0%, 100% { transform: translateY(8%); } 50% { transform: translateY(50%); } }
+      @keyframes eq-sway-mid { 0%, 100% { transform: translateY(4%); } 50% { transform: translateY(46%); } }
+      @keyframes eq-air { 0%, 100% { transform: translateY(6%); } 25% { transform: translateY(28%); } 50% { transform: translateY(12%); } 75% { transform: translateY(34%); } }
+
+      /* ── Type ── */
+      .wordmark {
+        margin: 0;
+        font: 700 27px/1.1 var(--display);
+        letter-spacing: -0.035em;
+        color: var(--text);
+      }
+      /* The app's page-title ink: text into cyan into violet across the word (static, without the app's glint). */
+      @supports ((-webkit-background-clip: text) or (background-clip: text)) {
+        .wordmark {
+          background: linear-gradient(90deg, var(--text) 0%, var(--text) 28%, color-mix(in oklch, var(--cyan) 72%, var(--text)) 68%, color-mix(in oklch, var(--violet) 82%, var(--text)) 100%);
+          -webkit-background-clip: text;
+          background-clip: text;
+          color: transparent;
+        }
+      }
+      .tagline {
+        margin: 6px 0 0;
+        /* The trailing tracking would push the word off centre. */
+        padding-inline-start: .26em;
+        color: var(--faint);
+        font-size: 10.5px;
+        font-weight: 600;
+        line-height: 1.4;
+        letter-spacing: .26em;
+      }
+      h1 {
+        margin: 26px 0 0;
+        font: 600 17px/1.35 var(--display);
+        letter-spacing: -0.012em;
+        text-wrap: balance;
+      }
+      #startup-message {
+        margin: 6px 0 0;
+        max-height: 7em;
+        overflow: auto;
+        overscroll-behavior: contain;
+        color: var(--muted);
+        font-size: 13.5px;
+        line-height: 1.55;
+        text-wrap: pretty;
+        -webkit-user-select: text;
+        user-select: text;
+      }
+
+      /* ── Footer: what happens next, and why a long start is long ── */
+      .foot {
+        display: grid;
+        padding: 14px 28px 16px;
+        border-top: 1px solid var(--border);
+        border-radius: 0 0 23px 23px;
+        background: var(--foot);
+      }
+      .foot p {
+        grid-area: 1 / 1;
+        align-self: center;
+        margin: 0;
+        color: var(--faint);
+        font-size: 12px;
+        line-height: 1.55;
+        text-wrap: balance;
+      }
+      /* No script can run here, so the wait is told by time alone: after 6 s the reason a start can be long,
+         after 45 s that a failure would show here. Stacked in one cell: the card never changes height. */
+      #startup-detail { animation: out 240ms var(--ease-out) 6s both; }
+      .foot .later { opacity: 0; visibility: hidden; color: var(--muted); }
+      .later-1 { animation: in 400ms var(--ease-out) 6.2s both, out 240ms var(--ease-out) 45s forwards; }
+      .later-2 { animation: in 400ms var(--ease-out) 45.2s both; }
+      @keyframes in { from { opacity: 0; visibility: hidden; } to { opacity: 1; visibility: visible; } }
+      @keyframes out { from { opacity: 1; visibility: visible; } to { opacity: 0; visibility: hidden; } }
+
+      /* ── Failure ── */
+      [data-state="error"] .card::before { background: linear-gradient(90deg, transparent, var(--amber), transparent); }
+      /* The music stops: the meter leaves the record, the symbol steps back and the message and the way out lead. */
+      [data-state="error"] .mark { width: 88px; height: 88px; margin-bottom: 12px; opacity: .45; }
+      [data-state="error"] .eq, [data-state="error"] .glow, [data-state="error"] .foot { display: none; }
+      [data-state="error"] .stage { padding-bottom: 32px; }
+      [data-state="error"] #startup-message {
+        max-width: 340px;
+        max-height: 9.6em;
+        margin: 14px auto 0;
+        padding: 10px 14px;
         border: 1px solid var(--border);
-        border-radius: 10px;
-        background: var(--surface-top);
+        border-radius: 12px;
+        background: var(--well);
         color: var(--text);
         font-size: 13px;
-        font-weight: 580;
+        text-wrap: balance;
+      }
+      #startup-retry { margin-top: 22px; }
+      .retry-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        height: 38px;
+        padding: 0 18px 0 16px;
+        /* Forced-colours mode drops the fill and shadow; this border is what it draws instead. */
+        border: 1px solid transparent;
+        border-radius: 10px;
+        background: var(--cyan);
+        color: var(--on-cyan);
+        font-size: 13.5px;
+        font-weight: 600;
         text-decoration: none;
-        transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out);
+        box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.22), 0 1px 2px oklch(0 0 0 / 0.25);
+        transition: transform 150ms var(--ease-out), background-color 150ms ease;
       }
-      .retry-link:hover { border-color: color-mix(in srgb, var(--cyan) 45%, transparent); }
-      .retry-link:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
-      .retry-hint { margin: 10px 0 0; }
-      [data-state="error"] .activity { display: none; }
-      #startup-retry:not([hidden]), [data-state="error"] #startup-message {
-        transition: opacity 200ms var(--ease-out);
-        @starting-style { opacity: 0; }
+      .retry-link svg { flex: none; }
+      @media (hover: hover) and (pointer: fine) {
+        .retry-link:hover { background: color-mix(in oklch, var(--cyan) 86%, var(--text)); }
       }
-      [data-state="error"] #startup-message { margin-top: 16px; }
-      @keyframes loading { from { transform: translateX(-105%); } to { transform: translateX(300%); } }
-      @keyframes breathe { from { transform: scaleY(.35); opacity: .5; } to { transform: scaleY(1); opacity: 1; } }
-      @keyframes reveal { from { transform: translateY(8px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
-      @keyframes reveal-fade { from { opacity: 0; } to { opacity: 1; } }
+      .retry-link:active { transform: scale(.97); }
+      .retry-link:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+      .retry-hint { margin: 12px 0 0; color: var(--faint); font-size: 12px; line-height: 1.6; }
+      kbd { color: var(--muted); font: inherit; font-weight: 600; white-space: nowrap; }
+      #startup-retry:not([hidden]) {
+        transition: opacity 240ms var(--ease-out), transform 240ms var(--ease-out);
+        @starting-style { opacity: 0; transform: translateY(4px); }
+      }
+
+      @keyframes rise { from { opacity: 0; transform: translateY(8px) scale(.985); } }
+      @keyframes fade { from { opacity: 0; } }
+      @keyframes breathe { to { opacity: .45; } }
       @media (prefers-reduced-motion: reduce) {
-        .startup-panel { animation-name: reveal-fade; animation-duration: 200ms; }
-        .equalizer span, .progress::after { animation: none; }
-        .equalizer span:nth-child(even) { transform: scaleY(.6); }
-        .progress::after { width: 100%; opacity: .65; }
+        .card { animation-name: fade; animation-duration: 240ms; }
+        /* The bars stand still at the symbol's own heights; the meter only breathes. */
+        .eq span:nth-child(n) i { animation: none; }
+        .eq { animation: breathe 1.6s ease-in-out infinite alternate; }
+        #startup-retry:not([hidden]) { @starting-style { transform: none; } }
       }
     </style>
   </head>
   <body>
-    <main class="startup-panel" data-tauri-drag-region="deep" aria-labelledby="startup-title">
-      <div class="identity"><img class="glyph" src="glyph.png" alt="" width="118" height="118"></div>
-      <p class="wordmark">CrateMind</p>
-      <p class="tagline">DJ INTELLIGENCE</p>
-      <h1 id="startup-title">Η βιβλιοθήκη σου ετοιμάζεται</h1>
-      <p id="startup-message" data-tauri-drag-region="false" role="status" aria-live="polite">Ανοίγουμε τον χώρο για τη μουσική σου…</p>
-      <div class="activity" aria-hidden="true">
-        <div class="equalizer"><span></span><span></span><span></span><span></span></div>
-        <div class="progress"></div>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="cm-ink" gradientUnits="userSpaceOnUse" x1="150" y1="90" x2="850" y2="950">
+          <stop offset="0" class="ink-a"/>
+          <stop offset=".42" class="ink-b"/>
+          <stop offset=".74" class="ink-c"/>
+          <stop offset="1" class="ink-d"/>
+        </linearGradient>
+        <!-- frontend/public/logo-mark.svg without its equalizer bars (they are the .eq layers) -->
+        <symbol id="cm-mark" viewBox="0 0 1000 1000">
+          <g class="ink">
+            <path d="M 535 76 C 766 78 953 270 953 510 C 953 750 768 947 523 950 L 523 914 C 747 910 917 729 917 510 C 917 291 745 115 535 112 Z"/>
+            <path d="M 555 171 C 756 167 888 344 860 579 C 873 370 744 202 555 171 Z"/>
+            <path d="M 555 223 C 721 220 835 363 818 545 C 819 377 709 248 555 223 Z"/>
+            <path d="M 555 275 C 685 270 785 383 775 536 C 774 393 677 301 555 275 Z"/>
+            <path d="M 533 355 C 624 351 699 419 699 517 C 699 613 622 680 533 675 L 533 649 C 609 652 672 593 672 517 C 672 438 608 378 533 382 Z"/>
+            <path d="M 618 518 A 41 41 0 1 1 536 518 A 41 41 0 1 1 618 518 Z"/>
+            <path d="M 388.842 257.674 L 259.842 381.674 A 6 6 0 0 0 268.158 390.326 L 397.158 266.326 A 6 6 0 0 0 388.842 257.674 Z"/>
+            <path d="M 389.286 266.712 L 474.286 333.712 A 6 6 0 0 0 481.714 324.288 L 396.714 257.288 A 6 6 0 0 0 389.286 266.712 Z"/>
+            <path d="M 260.443 390.832 L 385.443 482.832 A 6 6 0 0 0 392.557 473.168 L 267.557 381.168 A 6 6 0 0 0 260.443 390.832 Z"/>
+            <path d="M 258.392 383.868 L 193.392 554.868 A 6 6 0 0 0 204.608 559.132 L 269.608 388.132 A 6 6 0 0 0 258.392 383.868 Z"/>
+            <path d="M 383.189 479.493 L 411.189 588.493 A 6 6 0 0 0 422.811 585.507 L 394.811 476.507 A 6 6 0 0 0 383.189 479.493 Z"/>
+            <path d="M 392.464 482.899 L 491.464 412.899 A 6 6 0 0 0 484.536 403.101 L 385.536 473.101 A 6 6 0 0 0 392.464 482.899 Z"/>
+            <path d="M 198.182 562.944 L 416.182 592.944 A 6 6 0 0 0 417.818 581.056 L 199.818 551.056 A 6 6 0 0 0 198.182 562.944 Z"/>
+            <path d="M 194.179 560.572 L 297.179 699.572 A 6 6 0 0 0 306.821 692.428 L 203.821 553.428 A 6 6 0 0 0 194.179 560.572 Z"/>
+            <path d="M 197.302 551.245 L 75.302 587.245 A 6 6 0 0 0 78.698 598.755 L 200.698 562.755 A 6 6 0 0 0 197.302 551.245 Z"/>
+            <path d="M 411.104 588.111 L 437.104 726.111 A 6 6 0 0 0 448.896 723.889 L 422.896 585.889 A 6 6 0 0 0 411.104 588.111 Z"/>
+            <path d="M 300.791 701.877 L 441.791 730.877 A 6 6 0 0 0 444.209 719.123 L 303.209 690.123 A 6 6 0 0 0 300.791 701.877 Z"/>
+            <path d="M 299.2 690.693 L 172.2 757.693 A 6 6 0 0 0 177.8 768.307 L 304.8 701.307 A 6 6 0 0 0 299.2 690.693 Z"/>
+            <path d="M 437.711 727.833 L 482.711 811.833 A 6 6 0 0 0 493.289 806.167 L 448.289 722.167 A 6 6 0 0 0 437.711 727.833 Z"/>
+            <path d="M 439.056 720.479 L 298.056 843.479 A 6 6 0 0 0 305.944 852.521 L 446.944 729.521 A 6 6 0 0 0 439.056 720.479 Z"/>
+            <path fill-rule="evenodd" d="M 522 174 C 522 104 486 55 431 55 C 380 55 341 91 318 131 C 249 125 186 160 169 218 C 164 235 162 249 162 267 C 108 288 68 326 64 372 C 61 400 65 423 78 444 C 38 478 26 520 35 561 C 42 609 74 641 114 648 C 95 685 104 727 135 763 C 164 797 205 818 242 817 C 247 867 286 907 335 929 C 364 942 406 949 443 943 C 489 936 522 901 522 848 Z M 483 174 C 483 129 464 92 431 92 C 397 92 364 116 347 148 C 395 163 432 199 452 246 C 421 203 380 179 336 177 C 281 174 231 197 215 241 C 211 252 209 263 210 275 C 258 266 305 267 353 269 C 287 278 225 277 176 294 C 130 310 99 341 99 376 C 98 396 104 414 116 428 C 146 413 180 402 217 398 C 158 421 120 439 97 466 C 71 493 62 523 71 555 C 77 578 90 599 110 612 C 127 621 144 622 159 615 C 178 607 189 593 198 574 C 191 609 176 632 156 650 C 135 681 141 710 162 737 C 187 770 226 790 263 782 C 279 778 289 774 299 768 C 278 795 276 825 295 852 C 321 887 372 910 419 909 C 458 908 483 886 483 848 Z"/>
+          </g>
+          <g class="node">
+            <path d="M 432 262 A 39 39 0 1 1 354 262 A 39 39 0 1 1 432 262 Z"/>
+            <path d="M 303 386 A 39 39 0 1 1 225 386 A 39 39 0 1 1 303 386 Z"/>
+            <path d="M 414 478 A 25 25 0 1 1 364 478 A 25 25 0 1 1 414 478 Z"/>
+            <path d="M 239 557 A 40 40 0 1 1 159 557 A 40 40 0 1 1 239 557 Z"/>
+            <path d="M 444 587 A 27 27 0 1 1 390 587 A 27 27 0 1 1 444 587 Z"/>
+            <path class="node-hot" d="M 337 696 A 35 35 0 1 1 267 696 A 35 35 0 1 1 337 696 Z"/>
+            <path d="M 481 725 A 38 38 0 1 1 405 725 A 38 38 0 1 1 481 725 Z"/>
+          </g>
+        </symbol>
+      </defs>
+    </svg>
+    <main class="card" data-tauri-drag-region="deep" aria-labelledby="startup-title">
+      <div class="stage">
+        <div class="mark" aria-hidden="true">
+          <div class="glow"><svg viewBox="-180 -180 1360 1360"><use href="#cm-mark" width="1000" height="1000"/></svg></div>
+          <svg class="art" viewBox="0 0 1000 1000"><use href="#cm-mark"/></svg>
+          <div class="eq"><span><i></i></span><span><i></i></span><span><i></i></span><span><i></i></span><span><i></i></span></div>
+        </div>
+        <p class="wordmark">CrateMind</p>
+        <p class="tagline">DJ INTELLIGENCE</p>
+        <h1 id="startup-title">Η βιβλιοθήκη σου ετοιμάζεται</h1>
+        <p id="startup-message" data-tauri-drag-region="false" role="status" aria-live="polite">Ανοίγουμε τον χώρο για τη μουσική σου…</p>
+        <div id="startup-retry" hidden>
+          <a class="retry-link" href="index.html?retry=1"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8"/><path d="M3 3v5h5"/></svg>Επανάληψη εκκίνησης</a>
+          <p class="retry-hint">Για έξοδο, κλείσε το παράθυρο (<kbd>Alt+F4</kbd> ή <kbd>⌘Q</kbd>).</p>
+        </div>
       </div>
-      <p id="startup-detail" class="detail">Το CrateMind θα ανοίξει αυτόματα μόλις είναι έτοιμο.</p>
-      <div id="startup-retry" class="detail" hidden>
-        <a class="retry-link" href="index.html?retry=1">Επανάληψη εκκίνησης</a>
-        <p class="retry-hint">Για έξοδο, κλείσε το παράθυρο (Alt+F4 ή ⌘Q).</p>
+      <div class="foot">
+        <p id="startup-detail">Το CrateMind θα ανοίξει αυτόματα μόλις είναι έτοιμο.</p>
+        <p class="later later-1">Μία φορά τη μέρα, και μετά από ενημέρωση, η εκκίνηση αργεί λίγο: πρώτα κρατάμε αντίγραφο ασφαλείας της βιβλιοθήκης σου.</p>
+        <p class="later later-2">Παίρνει περισσότερο από συνήθως, αλλά συνεχίζει. Αν η εκκίνηση αποτύχει, θα το δεις εδώ, με επιλογή επανάληψης.</p>
       </div>
     </main>
   </body>
