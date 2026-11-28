@@ -1207,6 +1207,19 @@ def test_a_vote_tie_goes_to_the_streaming_spelling_only_once_answered():
     assert _names(resolve(tracks, refs, answered(*OWNER_CASING, ("pref:streaming_spelling_tie", "B")))) == _names(before)
 
 
+def test_a_three_way_vote_tie_two_streaming_spellings_share_is_asked_and_stays_for_a_look():
+    # one vote each; the track count's spelling is not on Spotify, the other two are, equally often
+    tracks = [t(1, "SarOFenta", "A", album="One"), t(2, "SarOFenta", "B", album="One"),
+              t(3, "SarOFenta", "C", album="One"), t(4, "Sarofenta", "D", album="Two"),
+              t(5, "SaroFenta", "E", album="Three")]
+    refs = References(spotify=(("Sarofenta", 1), ("SaroFenta", 1)))
+    before = resolve(tracks, refs, answered(*OWNER_CASING))
+    assert before.tracks[4].artist == "SarOFenta" and [a["tie"] for a in before.acts] == [True]
+    after = resolve(tracks, refs, answered(*OWNER_CASING, ("pref:streaming_spelling_tie", "A")))
+    assert (after.tracks[1].artist, after.tracks[1].status, after.tracks[1].rules) == ("SaroFenta", "look", ("C2r",))
+    assert [a["tie"] for a in after.acts] == [True]
+
+
 def test_the_streaming_tie_question_lists_the_tied_acts_and_stays_once_answered():
     from app.services.names import questions
     tracks = [t(1, "Velmo4Rin", "F", album="Five"), t(2, "Velmo4rin", "G", album="Six"), t(3, "Other", "H")]

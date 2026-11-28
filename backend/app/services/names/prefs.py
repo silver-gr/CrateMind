@@ -5,7 +5,8 @@ answered nothing gets the defaults; which answers a user gave is data the caller
 from __future__ import annotations
 
 # scope -> the answers the engine acts on. «A» is the engine's default reading of each question (answering it only
-# settles the question); a «B» listed here changes what the engine shows.
+# settles the question); a «B» listed here changes what the engine shows. The one exception is
+# pref:streaming_spelling_tie, whose «A» changes the shown spelling of a tied act.
 ACTS_ON: dict[str, str] = {
     "status:none": "A",                     # no artist anywhere: «Unknown Artist»
     "pref:lookalike_letters": "A",          # plain letters when a source writes it so, else as written

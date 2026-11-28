@@ -403,11 +403,17 @@ def choose(votes: Votes, spotify: Counter, publisher: Counter, decided: str | No
         # (pref:streaming_spelling_tie A). Unanswered, the track count decides first, as before, and the act is
         # only marked for the question.
         first, second = (_rank(ok, votes, spotify, publisher, replace(style, streaming_tie=True)) + [""])[:2]
-        tie = bool(second and votes.units.get(first)) and len(votes.units[first]) == len(votes.units.get(second, ())) \
+        clear = bool(second) and len(votes.units.get(first, ())) == len(votes.units.get(second, ())) \
             and short_capitals(first) == short_capitals(second) \
             and (spotify.get(first, 0), publisher.get(first, 0)) > (spotify.get(second, 0), publisher.get(second, 0))
+        # the answer also decides when it only moves the first place (the two orders differ only after the votes, so
+        # a different first spelling has the same votes and more streaming): two streaming spellings then still tie
+        # with each other, and the name stays `look`
+        tie = bool(votes.units.get(first)) and (
+            clear or first != _rank(ok, votes, spotify, publisher, replace(style, streaming_tie=False))[0])
         if tie and style.streaming_tie:
-            return Choice(best, "N5" if doubt else "C2r", "look" if doubt else "sure", doubt, ev, tie=True)
+            settled = clear and not doubt
+            return Choice(best, "N5" if doubt else "C2r", "sure" if settled else "look", doubt, ev, tie=True)
         if len(ranked) > 1:
             a, b = len(votes.units.get(best, ())), len(votes.units.get(ranked[1], ()))
             if a == b or a < 2 * b:
