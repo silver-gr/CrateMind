@@ -25,5 +25,9 @@ export const resetPadBanks = () => { if (banks.A !== "cue" || banks.B !== "cue" 
 export const getPadShift = (): boolean => shift;
 export const setPadShift = (held: boolean) => { if (shift !== held) { shift = held; notify(); } };
 
-export const usePadBank = (deck: DeckId): PadBank => useSyncExternalStore(subscribe, () => banks[deck], () => banks[deck]);
+/** The deck's bank; the cue bank for pads that belong to no deck. */
+export function usePadBank(deck: DeckId | undefined): PadBank {
+  const read = () => (deck ? banks[deck] : "cue");
+  return useSyncExternalStore(subscribe, read, read);
+}
 export const usePadShift = (): boolean => useSyncExternalStore(subscribe, getPadShift, getPadShift);

@@ -1,4 +1,6 @@
 import { PlaybackOptions } from "../components/PlaybackOptions";
+import { PAD_MODE_HELP } from "../lib/bankPads";
+import { PAD_BANK_BUTTON, PAD_BANK_LABEL } from "../lib/padBank";
 import { MasterHostSection } from "../components/MasterHostSection";
 import { CueProbeSection } from "../components/CueProbeSection";
 import BackgroundPicker from "../components/backgrounds/BackgroundPicker";
@@ -857,6 +859,28 @@ function ControllerSettings() {
           </li>
         ))}
       </ul>
+      <div className="px-4 pt-1.5">
+        <details className="group/pads min-w-0">
+          <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-[13px] text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan [&::-webkit-details-marker]:hidden">
+            <ChevronDown aria-hidden className="size-3.5 shrink-0 -rotate-90 text-cm-muted transition-transform group-open/pads:rotate-0 motion-reduce:transition-none" />
+            Ομάδες pads
+          </summary>
+          <div className="pb-1 pl-5">
+            <p className="mt-1 max-w-prose text-xs leading-relaxed text-cm-muted">
+              Τα τέσσερα κουμπιά πάνω από τα pads διαλέγουν τι κάνουν τα οκτώ pads κάθε deck. Τα pads στην οθόνη δείχνουν την ομάδα που είναι ενεργή και κάνουν το ίδιο με κλικ· η ομάδα αλλάζει και με δεξί κλικ σε ένα pad.
+            </p>
+            <ul aria-label="Ομάδες pads" className="mt-2 grid grid-cols-[auto_auto_1fr] gap-x-4 gap-y-1 text-xs">
+              {PAD_MODE_HELP.map(row => (
+                <li key={row.bank} className="contents">
+                  <span className="font-mono text-cm-faint">{PAD_BANK_BUTTON[row.bank]}</span>
+                  <span className="text-cm-text">{PAD_BANK_LABEL[row.bank]}</span>
+                  <span className="text-cm-muted">{row.text}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </details>
+      </div>
       <div className="px-4 pt-1.5">
         <details className="group/midi min-w-0">
           <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-[13px] text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan [&::-webkit-details-marker]:hidden">

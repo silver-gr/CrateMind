@@ -1,18 +1,24 @@
 import { useState } from "react";
 import { cn } from "../lib/cn";
+import { padBankMenuEntries } from "../lib/bankPads";
 import { cuePadMenuEntries } from "../lib/menus/cuePadMenu";
-import type { MenuSource } from "../lib/menus/entries";
+import { SEPARATOR, type MenuSource } from "../lib/menus/entries";
+import { setPadBank, usePadBank } from "../lib/padBank";
+import type { DeckId } from "../lib/player";
 import { Plus, SettingsIcon } from "../lib/icons";
 import type { CuePadSlots } from "../lib/cuePads";
 import { formatClock, suggestionTitle, type CueSuggestion } from "../lib/trackStructure";
 import { CUE_KIND_LABELS, cueColor, CueEditor, formatCueTime, PlayerCues, type CueState } from "./PlayerCues";
 import type { TrackCueKind } from "../lib/types";
+import { BankPads } from "./BankPads";
 import { Button } from "./ui/button";
 import { ActionContextMenu } from "./ui/context-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 
-export function CuePads({ trackId, state, slots, canCapture, canSeek, onCapture, onSeek, onAssign, onCreate, ghosts, onKeep, padKeys, className, compact }: {
+export function CuePads({ deck, trackId, state, slots, canCapture, canSeek, onCapture, onSeek, onAssign, onCreate, ghosts, onKeep, padKeys, className, compact }: {
+  /** The deck these pads belong to: with it, the pads follow the deck's pad bank (the controller's pad-mode buttons). */
+  deck?: DeckId;
   className?: string;
   compact?: boolean;
   trackId: number;
@@ -34,6 +40,7 @@ export function CuePads({ trackId, state, slots, canCapture, canSeek, onCapture,
   // The pad editor opened by «Διαγραφή cue…» starts on its delete confirmation.
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [pendingSlot, setPendingSlot] = useState<number | null>(null);
+  const bank = usePadBank(deck);
   const padAt = (index: number) => {
     const cue = state.cues.find(cue => cue.id === slots[index]) ?? null;
     const ghost = cue ? null : ghosts?.[index] ?? null;
@@ -47,7 +54,7 @@ export function CuePads({ trackId, state, slots, canCapture, canSeek, onCapture,
   const padMenu: MenuSource<number> = {
     entries: index => {
       const { cue, ghost, pending } = padAt(index);
-      return cuePadMenuEntries({
+      const entries = cuePadMenuEntries({
         cue, ghost, pending, canSeek, canCapture: canCapture && state.loaded,
         cues: state.cues.map(item => ({ id: item.id, label: `${CUE_KIND_LABELS[item.kind]} ${formatCueTime(item.position_ms)}${item.label ? ` · ${item.label}` : ""}` })),
         shortcut: padKeys?.() ? String(index + 1) : undefined,
@@ -58,8 +65,12 @@ export function CuePads({ trackId, state, slots, canCapture, canSeek, onCapture,
         settings: () => openEditor(index),
         deleteCue: () => openEditor(index, true),
       });
+      // The other pad banks, for a deck without the controller at hand.
+      return deck ? [...entries, SEPARATOR, { type: "sub", label: "Ομάδα pads", entries: padBankMenuEntries(bank, next => setPadBank(deck, next)) }] : entries;
     },
   };
+  // Any other bank shows what its pads do instead of the cues; the cue bank below is untouched by it.
+  if (deck && bank !== "cue") return <BankPads deck={deck} bank={bank} className={className} compact={compact} />;
   return (
     <div data-player-cues data-cue-pad-bank className={cn("flex h-[128px] max-h-full min-h-0 min-w-[240px] max-w-[664px] flex-[1_1_664px] self-center flex-col", className)}>
       <ActionContextMenu rowSelector="[data-cue-number]" pick={row => Number(row.dataset.cueNumber) - 1} menu={padMenu}>

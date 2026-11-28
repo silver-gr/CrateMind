@@ -1222,7 +1222,7 @@ export default function MiniPlayer({
       {twoDeck && <PitchStrip deck={deck} fx={fx} active={onEngine} className={cn(mirrored ? "order-1" : "order-4", deckRule(mirrored ? "right" : "left"), deckEdgeRule(mirrored ? "left" : "right"))} />}
       {/* The pads take the width the other columns leave (120-380 px), inset 25px from the dock's top and bottom; their block keeps a pad no taller than 1.5x its width. */}
       <div className={cn(twoDeck ? "flex h-full min-h-0 min-w-[120px] max-w-[380px] flex-[1_1_0%] items-center py-[25px]" : "contents", twoDeck && deckRule(mirrored ? "left" : "right"), order.pads)}>
-      <CuePads key={current.id} className={cn(twoDeck && "aspect-[4/3] h-auto max-h-full min-w-0 max-w-none flex-[1_1_0%]")} trackId={current.id} state={cueState} slots={padLayout.slots} compact={twoDeck}
+      <CuePads key={current.id} deck={deck} className={cn(twoDeck && "aspect-[4/3] h-auto max-h-full min-w-0 max-w-none flex-[1_1_0%]")} trackId={current.id} state={cueState} slots={padLayout.slots} compact={twoDeck}
         canCapture={canCapture} canSeek={canSeek} onCapture={captureCue}
         onSeek={positionMs => jumpToCue(positionMs / 1000)} onAssign={padLayout.assign}
         onCreate={async slot => { const cue = await captureCue("cue"); if (cue) padLayout.assign(slot, cue.id); }}
