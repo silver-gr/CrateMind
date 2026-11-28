@@ -141,8 +141,9 @@ def energy_fit(cand_e: Optional[int], target: Optional[int]) -> tuple[float, Opt
 
 # Style: a track's genre on a ladder from chill to psycore; neighbours mix, far rungs rarely do.
 _CHILL = {"chill", "chillout", "chill out", "psychill", "psybient", "downtempo", "ambient", "psy chill"}
+# Psytrance sits on Full-On's rung: the artists it takes over were researched as Full-On, so they score as before.
 STYLE_RUNG = {
-    "Psydub": 0, "Chill": 0, "Prog-psy": 1, "Zenonesque": 1, "Goa Trance": 2, "Full-On": 3,
+    "Psydub": 0, "Chill": 0, "Prog-psy": 1, "Zenonesque": 1, "Goa Trance": 2, "Psytrance": 3, "Full-On": 3,
     "Morning Full-On": 3, "Night Full-On": 4, "Twilight": 4, "Darkpsy": 5, "Forest": 5, "Hi-Tech": 6, "Psycore": 7,
 }
 
@@ -158,11 +159,14 @@ def normalize_style(value: Optional[str]) -> Optional[str]:
 
 def track_style(track: Track, prof: Optional[TrackDJProfile], artist_genre: Optional[str]) -> Optional[str]:
     """The track's own substyle first, then its artist's researched genre, then the file's genre tag."""
-    for value in (prof.psy_substyle if prof else None, artist_genre, track.genre):
+    for value in (prof.psy_substyle if prof else None, artist_genre):
         style = normalize_style(value)
         if style:
             return style
-    return None
+    # A plain «Psytrance» tag (stores tag every substyle «Psy-Trance») says nothing about the style, as before
+    # Psytrance became an artist genre: only a substyle or an artist's genre puts a track on its rung.
+    style = normalize_style(track.genre)
+    return None if style == "Psytrance" else style
 
 
 def style_fit(a: Optional[str], b: Optional[str]) -> tuple[float, Optional[str]]:

@@ -92,7 +92,7 @@ status:approved darkness:7+ not_recent:30
 ### Χαρακτηρισμός tracks
 
 - «Χαρακτηρισμός tracks» (`/tag`), με το πληκτρολόγιο: δίνεις σε κάθε track ενέργεια, ένταση, σκοτεινότητα, μελωδία, ρόλο, κατάσταση, υποείδος και άλλα.
-- Υποείδη psytrance με εύρη BPM και περιγραφές: Goa Trance, Prog-psy, Full-On, Morning/Night Full-On, Twilight, Darkpsy, Forest, Hi-Tech, Psycore, Zenonesque.
+- Υποείδη psytrance με εύρη BPM και περιγραφές: Goa Trance, Psytrance, Prog-psy, Full-On, Morning/Night Full-On, Twilight, Darkpsy, Forest, Hi-Tech, Psycore, Zenonesque.
 - Cues ακρόασης (Entry, Exit, Cue) που ορίζονται την ώρα που ακούς το κομμάτι.
 - Ακρόαση του κομματιού της ουράς στο deck A ή B.
 - Στην ουρά, Option + ψηφίο (Alt στα Windows) γράφει ενέργεια 1–10 ενώ τα σκέτα ψηφία πηγαίνουν στα cues· η ουρά «Παιγμένα χωρίς ενέργεια» δείχνει όσα έπαιξες χωρίς να τα βαθμολογήσεις.

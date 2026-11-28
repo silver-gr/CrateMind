@@ -107,7 +107,8 @@ def research_pending(profile: ArtistProfile, review: ArtistReview | None) -> boo
 
 def research_again_pending(profile: ArtistProfile, review: ArtistReview | None, model: str) -> bool:
     """«Νέα έρευνα για όλους»: an artist the normal run would consider (two tracks or more, a real name, not confirmed)
-    whose stored finding was not made by `model`: another or no model, no ready finding, or an error."""
+    whose stored finding was not made by `model` with today's genre list: another or no model, an older list (or no
+    marker), no ready finding, or an error."""
     if profile.track_count < 2 or profile.normalized_name in PLACEHOLDER_ARTISTS:
         return False
     if review is None:
@@ -115,7 +116,8 @@ def research_again_pending(profile: ArtistProfile, review: ArtistReview | None, 
     if review.confirmed_at is not None or review.state == "confirmed":
         return False
     research = candidate_research(review) if review.state == "ready" else None
-    return not (research is not None and research.get("model") == model)
+    return not (research is not None and research.get("model") == model
+                and research.get("genre_list") == artist_genre_research.GENRE_LIST_VERSION)
 
 
 def _set_review(session: Session, artist_id: int, **values) -> bool:

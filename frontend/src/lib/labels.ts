@@ -76,6 +76,7 @@ const FIELD_LABELS: Record<string, string> = {
 
 const VALUE_LABELS: Record<string, string> = {
   "goa": "Goa Trance",
+  "psytrance": "Psytrance",
   "prog-psy": "Prog-psy",
   "full-on": "Full-On",
   "morning-full-on": "Morning Full-On",

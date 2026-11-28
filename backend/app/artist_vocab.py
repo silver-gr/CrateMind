@@ -4,8 +4,9 @@ from __future__ import annotations
 import re
 
 # The genres artist research may pick, as main or secondary genre, and the manual correction offers.
+# Psytrance (the general, classic style) joined on 2026-11-28: research had been calling such artists Full-On.
 ALLOWED_ARTIST_GENRES = (
-    "Goa Trance", "Prog-psy", "Full-On", "Morning Full-On", "Night Full-On", "Twilight",
+    "Goa Trance", "Psytrance", "Prog-psy", "Full-On", "Morning Full-On", "Night Full-On", "Twilight",
     "Darkpsy", "Forest", "Hi-Tech", "Psycore", "Zenonesque",
 )
 # Genres that can no longer be picked but may be stored (findings, confirmed genres, secondary lists). They still
@@ -15,6 +16,8 @@ KNOWN_ARTIST_GENRES = ALLOWED_ARTIST_GENRES + RETIRED_ARTIST_GENRES
 
 _GENRE_ALIASES = {
     "Goa Trance": ("goa",),
+    # Exact spellings only: "full on psytrance", "dark psytrance" and the like stay with their own genres.
+    "Psytrance": ("psy trance", "psychedelic trance", "regular psytrance", "classic psytrance"),
     "Prog-psy": ("prog psy", "progpsy", "progressive psytrance", "progressive psy"),
     "Full-On": ("fullon", "full on psytrance"),
     "Morning Full-On": ("morning fullon", "morning full on psytrance"),
@@ -64,6 +67,7 @@ def genre_scene_cluster(genre: str | None) -> str:
     """Project precise genres into the existing, broader scene vocabulary."""
     return {
         "Goa Trance": "psytrance (regular)",
+        "Psytrance": "psytrance (regular)",
         "Prog-psy": "progressive psytrance",
         "Full-On": "full-on",
         "Morning Full-On": "full-on",

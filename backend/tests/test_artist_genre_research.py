@@ -36,8 +36,8 @@ def mock_finding(monkeypatch, result, sources=None):
 
 
 @pytest.mark.parametrize("genre", ALLOWED_ARTIST_GENRES)
-def test_all_eleven_genres_are_canonical_and_project_to_existing_scenes(monkeypatch, genre):
-    assert len(ALLOWED_ARTIST_GENRES) == 11 and "Psydub" not in ALLOWED_ARTIST_GENRES
+def test_all_twelve_genres_are_canonical_and_project_to_existing_scenes(monkeypatch, genre):
+    assert len(ALLOWED_ARTIST_GENRES) == 12 and "Psydub" not in ALLOWED_ARTIST_GENRES
     mock_finding(monkeypatch, finding(primary_subgenre=genre))
     candidate = research.research_artist(ARTIST)
     assert candidate["primary_subgenre"] == genre
@@ -63,7 +63,7 @@ def test_spelling_aliases_are_canonicalized(monkeypatch, alias, canonical):
     assert research.research_artist(ARTIST)["primary_subgenre"] == canonical
 
 
-@pytest.mark.parametrize("name", ["Psybient", "Psychill", "Glitch-hop", "Futureprog", "Psytrance", "ambient", None, []])
+@pytest.mark.parametrize("name", ["Psybient", "Psychill", "Glitch-hop", "Futureprog", "Suomi", "ambient", None, []])
 def test_adjacent_styles_are_not_forced_into_controlled_labels(name):
     assert normalize_artist_genre(name) is None
 

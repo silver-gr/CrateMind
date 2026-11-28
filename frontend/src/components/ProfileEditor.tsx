@@ -56,14 +56,16 @@ import {
   Workflow,
 } from "../lib/icons";
 
+// The artist genres in the substyle vocabulary (backend/tests/test_psytrance_genre.py compares them).
 export const SUBSTYLES = [
-  "goa", "prog-psy", "full-on", "morning-full-on", "night-full-on", "twilight",
+  "goa", "psytrance", "prog-psy", "full-on", "morning-full-on", "night-full-on", "twilight",
   "darkpsy", "forest", "hi-tech", "psycore", "zenonesque",
 ];
 
 /** Typical BPM range and a one-line description per substyle, shown in the picker's (i) tooltip. */
 export const SUBSTYLE_INFO: Record<string, { bpm: string; description: string }> = {
   "goa": { bpm: "135–150", description: "Η ρίζα του psytrance: μελωδικά, ψυχεδελικά leads, ανατολίτικες κλίμακες, acid γραμμές." },
+  "psytrance": { bpm: "138–148", description: "Το γενικό, κλασικό psytrance, χωρίς πιο συγκεκριμένο υποείδος." },
   "prog-psy": { bpm: "130–142", description: "Πιο αργό και υπνωτικό: σταδιακό χτίσιμο, groove και βαθύ μπάσο αντί για μεγάλες μελωδίες." },
   "full-on": { bpm: "140–148", description: "Ενεργητικό και μελωδικό: rolling bassline, δυνατά leads, peak χορός." },
   "morning-full-on": { bpm: "140–148", description: "Φωτεινό, ευφορικό full-on για πρωινά set." },

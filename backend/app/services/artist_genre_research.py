@@ -9,6 +9,10 @@ from ..artist_vocab import ALLOWED_ARTIST_GENRES, genre_scene_cluster, normalize
 from . import llm_client
 
 WORKFLOW_VERSION = "artist-genre-research-v1"
+# The genre list a finding was made with, recorded in its research envelope ("genre_list"). A finding without it was
+# made before Psytrance joined the list (2026-11-28). Raise it when the list changes: «Νέα έρευνα για όλους» then redoes
+# every unconfirmed finding made with an older list. WORKFLOW_VERSION stays: it decides which findings are shown.
+GENRE_LIST_VERSION = 2
 GENRE_PROFILE_FIELDS = (
     "scene_cluster", "primary_subgenre", "secondary_subgenres_json", "confidence_label",
     "needs_review", "notes", "raw_llm_json",
@@ -63,6 +67,10 @@ def _system_prompt() -> str:
         f"Allowed primary and secondary labels are exactly: {json.dumps(ALLOWED_ARTIST_GENRES)}. "
         "Treat these as practical overlapping styles, not a rigid hierarchy. In particular, "
         "Forest, Twilight, Night Full-On and Darkpsy are distinct and must not be collapsed; "
+        "Psytrance is the general, classic psytrance: choose it when the sources say only psytrance or "
+        "psychedelic trance, or when the sound is general psytrance with no more specific style. Choose "
+        "Full-On, Morning Full-On or Night Full-On only when the sources or the sound specifically say "
+        "full-on; Full-On is never the default for psytrance. "
         "Psydub, psychill, psybient, ambient and other downtempo styles are outside the list. "
         "Do not force an artist into the list, and never use a style outside it as a secondary "
         "label (mention it in reason instead). If identity is verified but their evidenced main "
@@ -198,7 +206,7 @@ def _research_artist(artist: dict) -> dict:
     )
     finding = _validate(response["result"], payload["artist_id"], response["sources"])
     research = {
-        "workflow": WORKFLOW_VERSION, "status": finding["status"],
+        "workflow": WORKFLOW_VERSION, "genre_list": GENRE_LIST_VERSION, "status": finding["status"],
         "sources": finding["sources"], "outside_genre": finding["outside_genre"],
         "reason": finding["reason"], "model": response["model"],
         "reasoning_effort": response["reasoning_effort"],

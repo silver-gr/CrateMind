@@ -20,9 +20,10 @@ from app.services import artist_genre_research, artist_intelligence, llm_client
 MODEL = "claude-opus-5-5"
 
 
-def candidate(model=MODEL, genre="Forest"):
+def candidate(model=MODEL, genre="Forest", genre_list=artist_genre_research.GENRE_LIST_VERSION):
     research = {
         "workflow": artist_genre_research.WORKFLOW_VERSION, "status": "classified",
+        **({"genre_list": genre_list} if genre_list is not None else {}),
         "sources": [{"url": "https://label.example/artist", "evidence": "Η δισκογραφική γράφει Forest."}],
         "outside_genre": None, "reason": "Εύρημα από τη δισκογραφική.", "reasoning_effort": "high",
         **({"model": model} if model is not None else {}),
@@ -43,13 +44,14 @@ def configured(monkeypatch):
     artist_intelligence._stops.clear()
 
 
-def artist(db, name, *, tracks=2, state=None, model="gpt-6-luna", confirmed=False, error=None):
+def artist(db, name, *, tracks=2, state=None, model="gpt-6-luna", confirmed=False, error=None,
+           genre_list=artist_genre_research.GENRE_LIST_VERSION):
     row = ArtistProfile(normalized_name=name.lower(), canonical_name=name, track_count=tracks)
     db.add(row); db.commit()
     if state is not None:
         db.add(ArtistReview(
             artist_id=row.id, baseline_json='{"baseline": true}', state=state, error=error,
-            candidate_json=json.dumps(candidate(model)) if state in ("ready", "confirmed") else None,
+            candidate_json=json.dumps(candidate(model, genre_list=genre_list)) if state in ("ready", "confirmed") else None,
             confirmed_at=datetime.now(UTC) if confirmed else None,
             updated_at=datetime(2026, 11, 1, tzinfo=UTC),
         ))
@@ -100,6 +102,25 @@ def test_selection_skips_the_current_model_and_never_touches_confirmed(db, monke
     assert artist_intelligence.enrich_artist_profiles(db, again=True)["processed"] == 0 and seen == []
     db.expire_all()
     assert db.get(ArtistReview, confirmed.id).state == "confirmed"
+
+
+def test_a_finding_made_with_an_older_genre_list_is_due_again_even_from_the_same_model(client, db, monkeypatch):
+    """Psytrance joined the list on 2026-11-28: a finding without the list marker (or with an older one) is researched
+    again by the configured model too; it stays shown and confirmable meanwhile, and a confirmed artist is never due."""
+    current = artist(db, "Current", state="ready", model=MODEL)
+    unmarked = artist(db, "Unmarked", state="ready", model=MODEL, genre_list=None)
+    older = artist(db, "Older", state="ready", model=MODEL, genre_list=1)
+    confirmed = artist(db, "Confirmed", state="confirmed", model=MODEL, confirmed=True, genre_list=None)
+    assert client.get("/api/artists/stats").json()["research_again_artists"] == 2
+    listed = {a["canonical_name"]: a for a in client.get("/api/artists").json()}
+    assert listed["Unmarked"]["review"]["candidate"]["primary_subgenre"] == "Forest"
+    assert listed["Unmarked"]["research_pending"] is False  # the ordinary run still skips it
+    assert client.post(f"/api/artists/{unmarked.id}/review", json={"choice": "candidate"}).status_code == 200
+    seen = []
+    monkeypatch.setattr(artist_genre_research, "research_artist", lambda a: seen.append(a["id"]) or candidate())
+    artist_intelligence.enrich_artist_profiles(db, again=True)
+    assert seen == [older.id]
+    assert current.id not in seen and confirmed.id not in seen
 
 
 def test_normal_force_and_comparison_runs_ignore_the_again_rule(db, monkeypatch):

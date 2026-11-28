@@ -2,7 +2,7 @@ import type { ArtistProfile, ArtistResearch } from "./types";
 
 // The genres research may pick and the correction offers; twin of ALLOWED_ARTIST_GENRES in backend/app/artist_vocab.py.
 export const ARTIST_GENRES = [
-  "Goa Trance", "Prog-psy", "Full-On", "Morning Full-On", "Night Full-On", "Twilight",
+  "Goa Trance", "Psytrance", "Prog-psy", "Full-On", "Morning Full-On", "Night Full-On", "Twilight",
   "Darkpsy", "Forest", "Hi-Tech", "Psycore", "Zenonesque",
 ] as const;
 // No longer picked, but a stored one still loads and shows (twin of RETIRED_ARTIST_GENRES).

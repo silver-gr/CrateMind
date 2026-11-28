@@ -100,7 +100,8 @@ test("malformed secondary JSON is harmless and valid genres are deduplicated", (
   }
   const result = getLunaGenreResult(artist({ primary_subgenre: "Forest", research: research(), secondary_subgenres_json: '["Forest",null,"Darkpsy","Darkpsy",123,"OTHER"]' }));
   expect(result?.secondaryGenres).toEqual(["Darkpsy"]);
-  expect(ARTIST_GENRES).toHaveLength(11);
+  expect(ARTIST_GENRES).toHaveLength(12);
+  expect(ARTIST_GENRES).toContain("Psytrance");
   expect(ARTIST_GENRES).not.toContain("Psydub" as never);
 });
 
