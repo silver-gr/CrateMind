@@ -436,7 +436,11 @@ credits such as «Unknown Artist» never count, and nothing is written to the
 tracks, so they stay «Αταξινόμητα» until you rate them. With «Καθαρά ονόματα» on,
 an artist is the artist folder the cleaning chose, so `substyle:`, the
 `artist_*:` fields, «Καλλιτέχνες» and Flow Finder follow those artists; a track
-waiting for an answer, or with no artist, has none until it gets one.
+waiting for an answer, or with no artist, has none until it gets one. A track
+in a collaboration EP's folder («A & B») counts for each of its artists on
+«Καλλιτέχνες» and takes its default genre from the first one; «Είναι ένας
+καλλιτέχνης» / «Είναι δύο καλλιτέχνες» in the track's «Γιατί αυτό το όνομα»
+changes that for the folder, on the artist pages only.
 
 `lufs:` filters by measured whole-track loudness (integrated LUFS, the
 Library's «LUFS» column): `lufs:-10--8` (a range, either order), `lufs:-8+`
