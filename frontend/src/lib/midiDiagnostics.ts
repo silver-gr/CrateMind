@@ -103,6 +103,8 @@ export function describeMidiOutput(o: MidiOutput): string {
   switch (o.kind) {
     case "key": return `Πλήκτρο ${o.shiftKey ? "Shift + " : ""}${o.key}`;
     case "bank": return `Deck ${o.deck} · Ομάδα pads: ${BANK_LABEL[o.bank]}`;
+    case "pair": return `Deck ${o.deck} · Βαθμολογία μετάβασης ${o.rating}/5`;
+    case "set-add": return `Deck ${o.deck} · Προσθήκη στο ενεργό set`;
     case "jump": return `Deck ${o.deck} · ${o.shifted ? "Shift + " : ""}Pad jump ${o.pad + 1}`;
     case "deck": {
       const pad = o.cmd === "pad" || o.cmd === "pad-delete" ? ` ${o.value + 1}` : "";

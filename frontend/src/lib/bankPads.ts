@@ -16,7 +16,8 @@ export const PAD_BANK_SHORT: Record<PadBank, string> = { cue: "Cue", tag: "1–8
 export type BankPadFace = { label: string; caption: string; title: string; off: boolean };
 
 /** What a press sends: a deck command the player already handles, or a jump (lib/jumpPadActions.ts). */
-export type BankPadPress = { kind: "deck"; cmd: "tag" | "status"; value: number } | { kind: "jump"; pad: number; shifted: boolean } | null;
+export type BankPadPress = { kind: "deck"; cmd: "tag" | "status"; value: number } | { kind: "jump"; pad: number; shifted: boolean }
+  | { kind: "pair"; rating: number } | { kind: "set-add" } | null;
 
 const NOTHING = "δεν κάνει τίποτα";
 const withShift = (plain: string, shifted: string) => `${plain} · Shift + pad: ${shifted}`;
@@ -37,9 +38,11 @@ export function bankPadFaces(bank: Exclude<PadBank, "cue">, shifted: boolean, pr
       const [mine, theirs] = shifted ? [other, plain] : [plain, other];
       return { label: String(pad + 1), caption: mine ? axis(mine.label) : "", title: mine ? `${mine.label} · ${shifted ? "χωρίς Shift" : "Shift + pad"}: ${theirs?.label ?? NOTHING}` : NOTHING, off: !mine };
     }
-    const action = shifted ? null : statusBankAction(pad, profile);
-    const plain = statusBankAction(pad, profile)?.label ?? NOTHING;
-    return { label: action ? short(action.label) : "", caption: "", title: shifted ? `${NOTHING} · χωρίς Shift: ${plain}` : withShift(plain, NOTHING), off: !action };
+    const action = statusBankAction(pad, profile);
+    const plain = action?.label ?? NOTHING;
+    const upper = pad < 5 ? `βαθμολογία ${pad + 1}/5 για τη μετάβαση από το προηγούμενο track σε αυτό` : pad === 5 ? "προσθήκη του track στο ενεργό set" : NOTHING;
+    if (shifted) return { label: pad < 5 ? String(pad + 1) : pad === 5 ? "Στο set" : "", caption: pad < 5 ? "μετάβαση" : "", title: `${upper} · χωρίς Shift: ${plain}`, off: pad > 5 };
+    return { label: action ? short(action.label) : "", caption: "", title: withShift(plain, upper), off: !action };
   });
 }
 
@@ -47,7 +50,8 @@ export function bankPadFaces(bank: Exclude<PadBank, "cue">, shifted: boolean, pr
 export function bankPadPress(bank: Exclude<PadBank, "cue">, pad: number, shifted: boolean, profile: LibraryProfile = getPref("libraryProfile")): BankPadPress {
   if (bank === "jump") return { kind: "jump", pad, shifted };
   if (bank === "tag") return tagBankAction(pad + (shifted ? 8 : 0), profile) ? { kind: "deck", cmd: "tag", value: pad + (shifted ? 8 : 0) } : null;
-  return !shifted && statusBankAction(pad, profile) ? { kind: "deck", cmd: "status", value: pad } : null;
+  if (shifted) return pad < 5 ? { kind: "pair", rating: pad + 1 } : pad === 5 ? { kind: "set-add" } : null;
+  return statusBankAction(pad, profile) ? { kind: "deck", cmd: "status", value: pad } : null;
 }
 
 /** «Ομάδα pads»: the four banks as a radio list, each with the controller button that chooses it. */
@@ -59,5 +63,5 @@ export const PAD_MODE_HELP: readonly { bank: PadBank; text: string }[] = [
   { bank: "cue", text: "Τα cue pads: πάτημα για μετάβαση στο cue ή, σε άδειο pad, cue στο τρέχον σημείο· Shift + pad το διαγράφει." },
   { bank: "tag", text: "Pads 1–8: ενέργεια 1–8 για το track του deck· Shift + pad: σκοτεινότητα 1–8." },
   { bank: "jump", text: "Πάνω σειρά: πίσω 32, 16, 8, 4 bars· κάτω σειρά: μπροστά 4, 8, 16, 32 bars, χωρίς να χάνεται το beat. Shift + pad: μέρη του track (αρχή, πρώτο μπάσο, προηγούμενο και επόμενο μέρος, επόμενο drop, επόμενο break, τελευταίο drop, τελευταίο μέρος)." },
-  { bank: "status", text: "Pads 1–7: εγκεκριμένο, BANGER, απόφυγε, ρόλος γέφυρα, κορύφωση, reset, μελωδικό." },
+  { bank: "status", text: "Pads 1–7: εγκεκριμένο, BANGER, απόφυγε, ρόλος γέφυρα, κορύφωση, reset, μελωδικό. Shift + pads 1–5: βαθμολογία 1–5 για τη μετάβαση από το προηγούμενο track σε αυτό του deck· Shift + pad 6: το track του deck στο ενεργό set της Βιβλιοθήκης." },
 ];

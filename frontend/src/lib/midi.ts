@@ -16,6 +16,7 @@ import { getPadBank, resetPadBanks, setPadBank, setPadShift, type PadBank } from
 import { lastPlayingDeck } from "./lastPlayingDeck";
 import type { DeckId } from "./player";
 import { getPref } from "./prefs";
+import { addDeckTrackToActiveSet, ratePreviousTransition } from "./setPads";
 import { STATUS_PAD_KEYS } from "./tagKeys";
 import { toast } from "sonner";
 
@@ -66,6 +67,10 @@ export type MidiOutput =
   | { kind: "bank"; deck: DeckId; bank: PadBank }
   /** A jump-bank pad (0..7): whole bars (`JUMP_BARS`), or with Shift a measured part of the track (lib/jumpPads.ts). */
   | { kind: "jump"; deck: DeckId; pad: number; shifted: boolean }
+  /** Status bank, Shift + pad 1-5: rates (1..5) the transition into the deck's track from the track played before it. */
+  | { kind: "pair"; deck: DeckId; rating: number }
+  /** Status bank, Shift + pad 6: the deck's track goes to the Library's active set. */
+  | { kind: "set-add"; deck: DeckId }
   | { kind: "mixer"; control: "volume"; deck: DeckId; value: number }
   | { kind: "mixer"; control: "crossfader"; value: number }
   | { kind: "mixer"; control: "eq"; deck: DeckId; band: EqBand; value: number }
@@ -173,7 +178,8 @@ function padOutputs(deck: DeckId, d1: number, bank: PadBank, shiftHeld: boolean)
   const shifted = d1 >= 0x1c;
   if (bank === "jump") return [{ kind: "jump", deck, pad, shifted: shifted || shiftHeld }];
   if (bank === "tag") return [{ kind: "deck", deck, cmd: "tag", value: pad + (shifted ? 8 : 0) }];
-  if (bank === "status") return !shifted && pad < STATUS_PAD_KEYS.length ? [{ kind: "deck", deck, cmd: "status", value: pad }] : [];
+  if (bank === "status" && shifted) return pad < 5 ? [{ kind: "pair", deck, rating: pad + 1 }] : pad === 5 ? [{ kind: "set-add", deck }] : [];
+  if (bank === "status") return pad < STATUS_PAD_KEYS.length ? [{ kind: "deck", deck, cmd: "status", value: pad }] : [];
   return [{ kind: "deck", deck, cmd: shifted ? "pad-delete" : "pad", value: pad }];
 }
 
@@ -460,6 +466,13 @@ export function installMidiBridge(): () => void {
           else toggleKeylock(o.deck);
         } else if (o.kind === "bank") {
           setPadBank(o.deck, o.bank);
+        } else if (o.kind === "pair" || o.kind === "set-add") {
+          // Writes, so never behind a dialog (as the tag and status pads).
+          if (!hasOpenSurface()) {
+            bus.flush();
+            if (o.kind === "pair") void ratePreviousTransition(o.deck, o.rating);
+            else void addDeckTrackToActiveSet(o.deck);
+          }
         } else if (o.kind === "jump") {
           // As a cue pad's jump: not guarded by hasOpenSurface. Refused inside while a transition owns the deck.
           bus.flush();

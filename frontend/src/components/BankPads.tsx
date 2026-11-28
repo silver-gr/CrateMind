@@ -7,6 +7,7 @@ import type { MenuSource } from "../lib/menus/entries";
 import type { DeckCommand } from "../lib/midi";
 import { PAD_BANKS, PAD_BANK_BUTTON, PAD_BANK_LABEL, setPadBank, usePadShift, type PadBank } from "../lib/padBank";
 import type { DeckId } from "../lib/player";
+import { addDeckTrackToActiveSet, ratePreviousTransition } from "../lib/setPads";
 import { ActionContextMenu } from "./ui/context-menu";
 
 const ALL_ON: readonly boolean[] = Array(8).fill(true);
@@ -51,10 +52,12 @@ export function BankPads({ deck, bank, className, compact }: { deck: DeckId; ban
   const lights = useJumpLights(deck, shifted, bank === "jump");
   const press = (pad: number, shift: boolean) => {
     const what = bankPadPress(bank, pad, shift);
-    if (!what) return;
+    // Writes are never made behind a dialog (the MIDI bridge's guard); a jump is a seek, as a cue pad's.
+    if (!what || (what.kind !== "jump" && hasOpenSurface())) return;
     if (what.kind === "jump") { pressJumpPad(deck, what.pad, what.shifted); return; }
-    // The command the controller's pad sends, under the MIDI bridge's guard for writes (GUARDED_DECK_COMMANDS): none behind a dialog.
-    if (hasOpenSurface()) return;
+    if (what.kind === "pair") { void ratePreviousTransition(deck, what.rating); return; }
+    if (what.kind === "set-add") { void addDeckTrackToActiveSet(deck); return; }
+    // The command the controller's pad sends.
     window.dispatchEvent(new CustomEvent<DeckCommand>("cratemind:deck", { detail: { deck, cmd: what.cmd, value: what.value } }));
   };
   // A right-click never presses a pad: it offers the banks.

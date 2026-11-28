@@ -40,7 +40,8 @@ describe("what the on-screen pads show and send", () => {
           decodeMidi([0x94, MODE_NOTE[bank], 127], s);
           const [out] = decodeMidi([0x94, 0x14 + pad + (shifted ? 8 : 0), 127], s) as Record<string, unknown>[];
           const press = bankPadPress(bank, pad, shifted, "dj");
-          const sent = !out ? null : out.kind === "jump" ? { kind: "jump", pad: out.pad, shifted: out.shifted } : { kind: "deck", cmd: out.cmd, value: out.value };
+          const sent = !out ? null : out.kind === "jump" ? { kind: "jump", pad: out.pad, shifted: out.shifted }
+            : out.kind === "pair" ? { kind: "pair", rating: out.rating } : out.kind === "set-add" ? { kind: "set-add" } : { kind: "deck", cmd: out.cmd, value: out.value };
           expect(press as unknown).toEqual(sent);
           expect(bankPadFaces(bank, shifted, "dj")[pad].off).toBe(press === null);
         }
@@ -65,6 +66,10 @@ describe("what the on-screen pads show and send", () => {
     expect(status.map(face => face.label)).toEqual(["εγκεκριμένο", "BANGER", "απόφυγε", "γέφυρα", "κορύφωση", "reset", "μελωδικό", ""]);
     expect(status[7].off).toBe(true);
     expect(status[3].title).toStartWith("ρόλος γέφυρα");
+    const upper = bankPadFaces("status", true, "dj");
+    expect(upper.map(face => [face.label, face.off])).toEqual([["1", false], ["2", false], ["3", false], ["4", false], ["5", false], ["Στο set", false], ["", true], ["", true]]);
+    expect(upper[3]).toMatchObject({ caption: "μετάβαση", title: "βαθμολογία 4/5 για τη μετάβαση από το προηγούμενο track σε αυτό · χωρίς Shift: ρόλος γέφυρα" });
+    expect(status[5].title).toBe("ρόλος reset · Shift + pad: προσθήκη του track στο ενεργό set");
     // Therapy has no roles and no weapon: those pads are off, as on the controller.
     expect(bankPadFaces("status", false, "therapy").map(face => face.off)).toEqual([false, true, false, true, true, true, false, true]);
   });

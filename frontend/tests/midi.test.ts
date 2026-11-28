@@ -192,7 +192,14 @@ describe("decodeMidi", () => {
     expect(decodeMidi([0x95, 0x16, 127], s)).toEqual([deck("B", "status", 2)]);
     expect(decodeMidi([0x95, 0x1a, 127], s)).toEqual([deck("B", "status", 6)]);
     expect(decodeMidi([0x95, 0x1b, 127], s)).toEqual([]); // pad 8 has no status key
-    expect(decodeMidi([0x95, 0x1e, 127], s)).toEqual([]); // Shift + pad does nothing there
+    // Shift + pads 1-5 rate the transition into the deck's track, Shift + pad 6 adds it to the active set, 7 and 8 do nothing.
+    expect(decodeMidi([0x95, 0x1c, 127], s)).toEqual([{ kind: "pair", deck: "B", rating: 1 }]);
+    expect(decodeMidi([0x95, 0x1e, 127], s)).toEqual([{ kind: "pair", deck: "B", rating: 3 }]);
+    expect(decodeMidi([0x95, 0x20, 127], s)).toEqual([{ kind: "pair", deck: "B", rating: 5 }]);
+    expect(decodeMidi([0x95, 0x21, 127], s)).toEqual([{ kind: "set-add", deck: "B" }]);
+    expect(decodeMidi([0x95, 0x22, 127], s)).toEqual([]);
+    expect(decodeMidi([0x95, 0x23, 127], s)).toEqual([]);
+    expect(decodeMidi([0x95, 0x1e, 0], s)).not.toEqual([{ kind: "pair", deck: "B", rating: 3 }]); // a release writes nothing
     decodeMidi([0x94, 0x00, 127], s);
     expect(decodeMidi([0x94, 0x1c, 127], s)).toEqual([deck("A", "pad-delete", 0)]); // back on Cue
   });

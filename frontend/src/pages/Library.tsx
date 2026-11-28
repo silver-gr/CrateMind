@@ -1,4 +1,5 @@
 import { preferenceStorage } from "../lib/preferenceStorage";
+import { setActiveSet } from "../lib/activeSet";
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -577,6 +578,8 @@ export default function Library() {
   }, selected?.track.id);
 
   const activeSetTitle = sets.find(set => set.id === activeSetId)?.title ?? null;
+  // The controller's set pad (Shift + SAMPLE pad 6) adds to this set from any page.
+  useEffect(() => { setActiveSet(activeSetId !== null && activeSetTitle !== null ? { id: activeSetId, title: activeSetTitle } : null); }, [activeSetId, activeSetTitle]);
   const [bulkRequest, setBulkRequest] = useState(0);
   const { menu: trackMenu, dialogs: trackMenuDialogs } = useTrackMenu({
     play: playFromTable,
