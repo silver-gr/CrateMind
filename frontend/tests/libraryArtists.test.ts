@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { awaitingReview, filterArtists } from "../src/lib/libraryArtists";
+import { artistGenre, awaitingReview, filterArtists, isConfirmedArtist } from "../src/lib/libraryArtists";
 import type { ArtistProfile, ArtistResearch } from "../src/lib/types";
 
 const research: ArtistResearch = {
@@ -26,6 +26,26 @@ test("awaitingReview is true only for an unconfirmed Luna result", () => {
   expect(awaitingReview(artist(1, "Waiting", "ready"))).toBe(true);
   expect(awaitingReview(artist(2, "Confirmed", "confirmed"))).toBe(false);
   expect(awaitingReview(artist(3, "Plain"))).toBe(false);
+});
+
+test("a genre confirmed before findings had sources still shows, canonical, and the row counts as confirmed", () => {
+  // Fele in the owner's library: confirmed in September, no research envelope, stored as "hi-tech".
+  const fele: ArtistProfile = {
+    id: 9, normalized_name: "fele", canonical_name: "Fele", track_count: 6, needs_review: false, primary_subgenre: "hi-tech",
+    research: null, confirmed: true, confirmed_genre: "Hi-Tech",
+    review: { state: "confirmed", current: { id: 9, normalized_name: "fele", canonical_name: "Fele", track_count: 6, needs_review: false } },
+  };
+  expect(isConfirmedArtist(fele)).toBe(true);
+  expect(awaitingReview(fele)).toBe(false);
+  expect(artistGenre(fele)).toBe("Hi-Tech");
+  expect(artistGenre({ ...fele, confirmed_genre: "Futureprog" })).toBe("Futureprog");
+  // A waiting finding shows its genre; an artist without research shows none and is not confirmed.
+  const waiting = artist(1, "Waiting", "ready");
+  expect(isConfirmedArtist({ ...waiting, confirmed: false })).toBe(false);
+  expect(artistGenre(waiting)).toBe("Forest");
+  expect(artistGenre(artist(3, "Plain"))).toBeNull();
+  expect(isConfirmedArtist(artist(3, "Plain"))).toBe(false);
+  expect(artistGenre(artist(2, "Confirmed", "confirmed"))).toBe("Darkpsy");
 });
 
 test("filterArtists matches names without accents or case and keeps the server order", () => {

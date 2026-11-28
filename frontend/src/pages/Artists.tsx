@@ -22,6 +22,8 @@ import { canAcceptArtistCandidate } from "../components/ArtistResearchEvidence";
 import { ArtistGenreResultCard } from "../components/ArtistGenreResultCard";
 import { ArtistEnrichmentProgress } from "../components/ArtistEnrichmentProgress";
 import { getLunaGenreResult, isUnknownArtist } from "../lib/artistGenreResults";
+import { isConfirmedArtist } from "../lib/libraryArtists";
+import type { ArtistProfile } from "../lib/types";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "../components/ui/PageHeader";
@@ -176,16 +178,16 @@ export default function Artists() {
     }).catch(() => {});
   }, [capabilities.artist_enrichment]);
 
-  const results = useMemo(() => rows.flatMap(artist => {
-    const result = getLunaGenreResult(artist);
-    return result ? [{ artist, result }] : [];
-  }), [rows]);
+  // Every artist with two tracks or more is under exactly one state: confirmed or not. An artist without a research
+  // card (no finding yet, an error, «Unknown Artist», or a genre confirmed before findings had sources) gets a plain one.
+  const entries = useMemo(() => rows.map(artist => ({
+    artist, confirmed: isConfirmedArtist(artist), result: isUnknownArtist(artist) ? null : getLunaGenreResult(artist),
+  })), [rows]);
   const filtered = useMemo(() => {
-    if (view === "needs_review" || view === "unenriched") return results.filter(({ result }) => !result.confirmed);
-    if (view === "confirmed") return results.filter(({ result }) => result.confirmed);
-    return results;
-  }, [results, view]);
-  const unknownArtist = view ? undefined : rows.find(isUnknownArtist);
+    if (view === "needs_review" || view === "unenriched") return entries.filter(entry => !entry.confirmed);
+    if (view === "confirmed") return entries.filter(entry => entry.confirmed);
+    return entries;
+  }, [entries, view]);
 
   // A right-click on a card: the artist's tracks in the Library (as «Βιβλιοθήκη») and the name; the card itself is the review.
   const artistMenu = {
@@ -194,6 +196,8 @@ export default function Artists() {
       copy: text => void copyText(text),
     }),
   };
+
+  const openLibrary = (name: string) => navigate("/library?q=" + encodeURIComponent(`artist:"${name}"`));
 
   const runQuery = (nextQ: string, nextView = view) => {
     const next: Record<string, string> = {};
@@ -276,9 +280,9 @@ export default function Artists() {
           </div>
         ) : <>
           {filtered.length === 0 && (
-            <EmptyState icon={Tags} title={view === "confirmed" ? "Δεν υπάρχουν επιβεβαιωμένα ευρήματα έρευνας" : view === "needs_review" || view === "unenriched" ? "Δεν υπάρχουν ευρήματα έρευνας προς επιβεβαίωση" : "Δεν υπάρχουν ακόμη ευρήματα έρευνας"}>
-              {results.length === 0
-                ? "Οι παλιότερες εκτιμήσεις δεν εμφανίζονται εδώ. Ξεκίνα έρευνα ειδών για νέα ευρήματα με πηγές."
+            <EmptyState icon={Tags} title={view === "confirmed" ? "Δεν υπάρχουν επιβεβαιωμένοι καλλιτέχνες" : view === "needs_review" || view === "unenriched" ? "Δεν υπάρχουν καλλιτέχνες προς επιβεβαίωση" : "Δεν υπάρχουν καλλιτέχνες"}>
+              {rows.length === 0 && !query.trim()
+                ? "Φτιάξε τη λίστα με «Ανανέωση λίστας»."
                 : "Δοκίμασε το φίλτρο Όλα ή άλλαξε την αναζήτηση."}
             </EmptyState>
           )}
@@ -287,27 +291,17 @@ export default function Artists() {
           <ActionContextMenu menu={artistMenu} rowSelector="[data-artist-name]" pick={row => row.dataset.artistName}>
           <div className="grid items-start gap-3" style={{ gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))` }}>
             {dealColumns([
-            ...filtered.map(({ artist, result }) => (
+            ...filtered.map(({ artist, confirmed, result }) => (
               <div key={artist.id} data-artist-name={artist.canonical_name} className="min-w-0">
-              <ArtistGenreResultCard
+              {result ? <ArtistGenreResultCard
                 artist={artist}
                 result={result}
                 disabled={savingReview || therapy}
-                onLibrary={() => navigate("/library?q=" + encodeURIComponent(`artist:"${artist.canonical_name}"`))}
+                onLibrary={() => openLibrary(artist.canonical_name)}
                 onConfirm={(choice, genre) => choose(artist.id, choice, genre)}
-              />
+              /> : <PlainArtistCard artist={artist} confirmed={confirmed} therapy={therapy} onLibrary={() => openLibrary(artist.canonical_name)} />}
               </div>
             )),
-            unknownArtist && <GlassPanel key="unknown-artist" data-artist-name={unknownArtist.canonical_name} strong className="p-4">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0 flex-1">
-                  <h2 className="break-words text-sm font-semibold text-cm-text">{unknownArtist.canonical_name}</h2>
-                  <p className="mt-1 text-xs text-cm-faint">{unknownArtist.track_count.toLocaleString("el-GR")} κομμάτια</p>
-                </div>
-                <Button variant="outline" size="sm" onClick={() => navigate("/library?q=" + encodeURIComponent(`artist:"${unknownArtist.canonical_name}"`))}>Βιβλιοθήκη</Button>
-              </div>
-              <p className="mt-3 text-xs text-cm-muted">Κομμάτια χωρίς αναγνωρισμένο καλλιτέχνη.</p>
-            </GlassPanel>,
             ], columnCount).map((column, index) => (
               <div key={index} className="flex min-w-0 flex-col gap-3">{column}</div>
             ))}
@@ -335,5 +329,28 @@ export default function Artists() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+/** An artist without a research card: «Unknown Artist», a genre confirmed before findings had sources, an error or no
+ *  research yet. Name, tracks, the confirmed genre or why there is no finding, and the way to the Library. */
+function PlainArtistCard({ artist, confirmed, therapy, onLibrary }: { artist: ArtistProfile; confirmed: boolean; therapy: boolean; onLibrary: () => void }) {
+  const genre = therapy ? null : artist.confirmed_genre;
+  const line = isUnknownArtist(artist) ? "Κομμάτια χωρίς αναγνωρισμένο καλλιτέχνη."
+    : confirmed ? (genre ? "Επιβεβαιωμένο · δεν το αλλάζει νέα έρευνα" : "Επιβεβαιωμένο χωρίς είδος")
+    : artist.review?.error ? `Η τελευταία έρευνα απέτυχε: ${artist.review.error}`
+    : "Χωρίς εύρημα έρευνας ακόμη.";
+  return (
+    <GlassPanel strong className="p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <h2 className="break-words text-sm font-semibold text-cm-text">{artist.canonical_name}</h2>
+          <p className="mt-1 text-xs text-cm-faint">{artist.track_count.toLocaleString("el-GR")} {artist.track_count === 1 ? "κομμάτι" : "κομμάτια"}</p>
+        </div>
+        <Button variant="outline" size="sm" onClick={onLibrary}>Βιβλιοθήκη</Button>
+      </div>
+      {confirmed && genre && <p className="mt-4 break-words text-lg font-semibold text-cm-text">{genre}</p>}
+      <p className={confirmed && genre ? "mt-1 text-xs text-cm-cyan" : "mt-3 text-xs text-cm-muted"}>{line}</p>
+    </GlassPanel>
   );
 }

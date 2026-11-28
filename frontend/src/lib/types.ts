@@ -422,6 +422,10 @@ export interface ArtistProfile {
   review?: { state: string; error?: string | null; current: ArtistProfile; candidate?: Partial<ArtistProfile> | null; confirmed_choice?: string | null };
   research?: ArtistResearch | null;
   research_pending?: boolean;
+  /** Confirmed in «Καλλιτέχνες» (the page's and the panel's «Επιβεβαιωμένα»), and the genre confirmed: a known genre
+   *  in its canonical spelling, any other as stored, null when none. Set by every artist route. */
+  confirmed?: boolean;
+  confirmed_genre?: string | null;
   id: number;
   normalized_name: string;
   canonical_name: string;

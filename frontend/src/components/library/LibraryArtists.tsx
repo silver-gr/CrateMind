@@ -7,7 +7,7 @@ import { usePref } from "../../lib/prefs";
 import { cn } from "../../lib/cn";
 import { foldText, tokenizeQuery } from "../../lib/queryGrammar";
 import { getLunaGenreResult } from "../../lib/artistGenreResults";
-import { awaitingReview, filterArtists } from "../../lib/libraryArtists";
+import { artistGenre, awaitingReview, filterArtists } from "../../lib/libraryArtists";
 import { useArtists } from "../../lib/useArtists";
 import { copyText } from "../../lib/clipboard";
 import { artistMenuEntries } from "../../lib/menus/artistMenu";
@@ -65,7 +65,7 @@ function LibraryArtists({
   const waiting = useMemo(() => rows.filter(awaitingReview), [rows]);
   const waitingIds = useMemo(() => new Set(waiting.map(row => row.id)), [waiting]);
   const genres = useMemo(
-    () => new Map(rows.map(row => [row.id, getLunaGenreResult(row)?.primaryGenre ?? null])),
+    () => new Map(rows.map(row => [row.id, artistGenre(row)])),
     [rows],
   );
   const reviewView = review && view === "review";

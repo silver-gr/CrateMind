@@ -35,10 +35,26 @@ def _ensure_idle(session: Session):
 
 
 
+def _confirmed(review: ArtistReview | None) -> bool:
+    return review is not None and (review.confirmed_at is not None or review.state == "confirmed")
+
+
+def confirmed_genre(profile: ArtistProfile, review: ArtistReview | None) -> str | None:
+    """The genre the owner confirmed, whatever the finding's shape (artists confirmed before the research envelope
+    existed have none): a known genre in its canonical spelling ("hi-tech" -> "Hi-Tech"), any other as stored."""
+    if not _confirmed(review):
+        return None
+    value = (profile.primary_subgenre or "").strip()
+    return normalize_artist_genre(value) or value or None
+
+
 def _artist_payload(profile: ArtistProfile, review: ArtistReview | None = None) -> dict:
     item = profile.model_dump(mode="json")
     item["research"] = artist_genre_research.research_info(profile.raw_llm_json)
     item["research_pending"] = artist_intelligence.research_pending(profile, review)
+    # The page's and the panel's two states: confirmed, or not (a waiting finding, an error, or no research yet).
+    item["confirmed"] = _confirmed(review)
+    item["confirmed_genre"] = confirmed_genre(profile, review)
     return item
 
 
