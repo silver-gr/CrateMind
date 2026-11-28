@@ -13,6 +13,7 @@ import type { CuePadSlots } from "../lib/cuePads";
 import type { MenuSource } from "../lib/menus/entries";
 import { pickDeck } from "../lib/menus/deckMenu";
 import { cn } from "../lib/cn";
+import { ArtistLink } from "./ArtistLink";
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${(seconds % 60).toString().padStart(2, "0")}`;
 
@@ -103,7 +104,7 @@ const DECK_EDGE_RULE = {
  *  button in the dock's inner gutter. Used with `deckRule`, which makes the column the positioning parent. */
 export const deckEdgeRule = (side: "left" | "right") => DECK_EDGE_RULE[side];
 
-export function DeckHeader({ deck, mirrored = false, playing = false, track, time, duration, coverSize, transport, status, rating, menu }: {
+export function DeckHeader({ deck, mirrored = false, playing = false, track, time, duration, coverSize, transport, status, rating, menu, onArtist }: {
   deck: "A" | "B";
   /** Deck B: the cover column on the left of the info column, and each row reversed. */
   mirrored?: boolean;
@@ -122,6 +123,8 @@ export function DeckHeader({ deck, mirrored = false, playing = false, track, tim
   rating?: ReactNode;
   /** The deck's right-click menu (`useDeckMenu`). */
   menu?: MenuSource<true>;
+  /** Opens the Library on the track's artist; without it the artist is plain text. */
+  onArtist?: (artist: string) => void;
 }) {
   const label = track.title || track.file_name;
   return (
@@ -157,7 +160,7 @@ export function DeckHeader({ deck, mirrored = false, playing = false, track, tim
         playing && "shadow-[0_0_0_2px_color-mix(in_oklch,var(--deck)_70%,transparent),0_0_14px_color-mix(in_oklch,var(--deck)_40%,transparent)]")} />
       <div className="min-w-0">
         <div className="@container overflow-hidden text-sm font-semibold leading-[1.3] tracking-[-0.01em] text-cm-text" title={label}><span className="cm-marquee">{label}</span></div>
-        <div className="mt-0.5 truncate text-xs text-cm-muted" title={track.artist ?? undefined}>{track.artist}</div>
+        <div className="mt-0.5 truncate text-xs text-cm-muted" title={onArtist ? undefined : track.artist ?? undefined}>{track.artist && <ArtistLink artist={track.artist} onOpen={onArtist} className="max-w-full truncate align-bottom" />}</div>
       </div>
     </div>
     </ActionContextMenu>

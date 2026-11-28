@@ -54,6 +54,8 @@ import { DeckFacts } from "./DeckFacts";
 import { ActionContextMenu } from "./ui/context-menu";
 import { pickDeck } from "../lib/menus/deckMenu";
 import { useDeckMenu } from "../lib/menus/useDeckMenu";
+import { ArtistLink, artistLibraryHref } from "./ArtistLink";
+import { useNavigate } from "react-router-dom";
 import { lastSeconds, timeLeftText } from "../lib/deckFacts";
 import { OverviewHover } from "./OverviewHover";
 import { DeckScrollWaveform } from "./DeckScrollWaveform";
@@ -104,6 +106,9 @@ export default function MiniPlayer({
   const { track: current, token, autoPlay } = slots[deck];
   // Right-click on the deck's header, facts half and (one deck) info, overview and time; not on the scrolling lane or the pads.
   const deckMenu = useDeckMenu(deck, current);
+  // The artist's name on the deck (header, facts half, one-deck info) opens the Library on that artist.
+  const navigate = useNavigate();
+  const openArtist = (artist: string) => navigate(artistLibraryHref(artist));
   const bpm = effectiveBpm(current);
   const gain = useDeckGain(deck);
   // Single-deck mode ignores stored knobs (derived, never mutated), so nothing hidden applies or goes stale.
@@ -1047,7 +1052,7 @@ export default function MiniPlayer({
   // A quiet line in the deck's colour sets the overview apart from the numbers above it; the overview runs from rail to rail.
   // A seek out of a loop ends it inside the engine and a rescued deck gets its loop back there, so the chip asks the engine.
   const factsPortal = twoDeck && view.facts && createPortal(
-    <DeckFacts deck={deck} mirrored={mirrored} track={current} time={time} duration={duration} grid={grid} keyFormat={keyFormat} compact={view.mode === "compact"} menu={deckMenu.menu}
+    <DeckFacts deck={deck} mirrored={mirrored} track={current} time={time} duration={duration} grid={grid} keyFormat={keyFormat} compact={view.mode === "compact"} menu={deckMenu.menu} onArtist={openArtist}
       tempo={deckBpm != null ? deckBpm * (onEngine ? faderRate(fx) : 1) : null} pitch={onEngine ? formatPitchPercent(faderRate(fx)) : null}
       loop={{ beats: loopBeats, on: engineRef.current?.loop != null }}>
       <DeckOverview deck={deck} track={current} time={time} duration={duration} progress={duration > 0 ? time / duration : 0} className="-mx-2 h-[26px] w-[calc(100%+1rem)] shrink-0 before:pointer-events-none before:absolute before:inset-x-0 before:-top-px before:h-px before:bg-[var(--deck)] before:opacity-35"
@@ -1123,7 +1128,7 @@ export default function MiniPlayer({
         <div className="w-full min-w-0 text-center">
           <div className="truncate text-xs font-semibold text-cm-text" title={current.artist ? `${current.artist} — ${label}` : label}>{label}</div>
           <div className="flex items-center justify-center gap-1 truncate text-[10px] text-cm-muted">
-            {current.artist && <span className="truncate">{current.artist}</span>}
+            {current.artist && <ArtistLink artist={current.artist} onOpen={openArtist} className="truncate" />}
             <StatusBadge status={current.personal_status} className="scale-75" />
           </div>
         </div>
@@ -1213,7 +1218,7 @@ export default function MiniPlayer({
       {/* Two-deck, outer edge -> mixer: pads, info column (time left, elapsed, play, Sync, FX), cover with title and artist, pitch fader. All share the dock's top and bottom edges. BPM, key and the overview are in the facts row under the lanes. */}
       {twoDeck && <DeckHeader deck={deck} mirrored={mirrored} playing={playing && !error} track={current}
         time={time} duration={duration} coverSize={coverSize}
-        transport={<>{playButton}{syncButton}</>} status={deckStatus} rating={<DeckRatingStrip deck={deck} mirrored={mirrored} />} menu={deckMenu.menu} />}
+        transport={<>{playButton}{syncButton}</>} status={deckStatus} rating={<DeckRatingStrip deck={deck} mirrored={mirrored} />} onArtist={openArtist} menu={deckMenu.menu} />}
       {twoDeck && <PitchStrip deck={deck} fx={fx} active={onEngine} className={cn(mirrored ? "order-1" : "order-4", deckRule(mirrored ? "right" : "left"), deckEdgeRule(mirrored ? "left" : "right"))} />}
       {/* The pads take the width the other columns leave (120-380 px), inset 25px from the dock's top and bottom; their block keeps a pad no taller than 1.5x its width. */}
       <div className={cn(twoDeck ? "flex h-full min-h-0 min-w-[120px] max-w-[380px] flex-[1_1_0%] items-center py-[25px]" : "contents", twoDeck && deckRule(mirrored ? "left" : "right"), order.pads)}>

@@ -11,6 +11,7 @@ import { usePlayer } from "../lib/player";
 import { useTrackStructure } from "../lib/trackStructureStore";
 import type { Track } from "../lib/types";
 import { cn } from "../lib/cn";
+import { ArtistLink } from "./ArtistLink";
 
 /** The deck's letter at the outer end of its half, in the deck colour. */
 export function FactsLetter({ deck }: { deck: "A" | "B" }) {
@@ -60,7 +61,7 @@ export function FactsCentre() {
  * `children` is the overview under the numbers; `compact` (a window too short for it) keeps the numbers alone. A right-click
  * anywhere on the half, the overview included (a right-click never seeks), opens the deck's `menu`.
  */
-export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo, pitch, grid, loop, keyFormat, compact = false, menu, children }: {
+export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo, pitch, grid, loop, keyFormat, compact = false, menu, onArtist, children }: {
   deck: "A" | "B";
   mirrored?: boolean;
   track: Track;
@@ -77,6 +78,8 @@ export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo
   compact?: boolean;
   /** The deck's right-click menu (`useDeckMenu`). */
   menu?: MenuSource<true>;
+  /** Opens the Library on the track's artist; without it the artist is plain text. */
+  onArtist?: (artist: string) => void;
   children?: ReactNode;
 }) {
   useEffect(() => {
@@ -94,7 +97,7 @@ export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo
         {/* Once the title has dropped out, this takes its room, so the numbers stay beside the playhead. */}
         <span aria-hidden className="hidden min-w-0 flex-1 @max-[600px]/facts:block" />
         <span className={cn("min-w-0 flex-1 truncate text-xs text-cm-muted @max-[600px]/facts:hidden", mirrored && "text-right")} title={track.artist ? `${title} · ${track.artist}` : title}>
-          <span className="font-semibold text-cm-text">{title}</span>{track.artist && ` · ${track.artist}`}
+          <span className="font-semibold text-cm-text">{title}</span>{track.artist && " · "}{track.artist && <ArtistLink artist={track.artist} onOpen={onArtist} />}
         </span>
         <span title={loop.on ? "Τρέχει loop" : "Το μήκος που θα πάρει το επόμενο loop, σε beats"}
           className={cn("shrink-0 rounded-[4px] border px-1.5 font-mono text-[11px] font-bold leading-5 @max-[540px]/facts:hidden",

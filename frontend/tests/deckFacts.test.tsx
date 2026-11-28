@@ -13,6 +13,7 @@ import { buildBeatGrid, type BeatGrid } from "../src/lib/beatGrid";
 import { getDeckTempos, keyRelation, lastSeconds, loopText, nextPart, publishDeckTempo, tempoGapText, timeLeftText } from "../src/lib/deckFacts";
 import type { StructureSection } from "../src/lib/trackStructure";
 import type { Track } from "../src/lib/types";
+import { artistLibraryHref } from "../src/components/ArtistLink";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
@@ -120,7 +121,13 @@ describe("one deck's half of the facts row", () => {
     expect(html).toMatch(/aria-label="Υπόλοιπο χρόνου, Deck A"[^>]*>-4:12</);
     expect(html).toMatch(/aria-label="Tempo, Deck A"[^>]*>145\.0</);
     expect(html).toContain("-0.7%");
-    expect(html).toContain("Συνθετικό</span> · Δοκιμή");
+    expect(html.replace(/<!-- -->/g, "")).toContain("Συνθετικό</span> · <span>Δοκιμή</span>");
+  });
+  test("the artist is plain text by itself and a link to the Library when the player passes onArtist", () => {
+    expect(half()).not.toContain("<button");
+    const html = half({ onArtist: () => {} });
+    expect(html).toMatch(/<button type="button" title="Δοκιμή · εμφάνιση στη Βιβλιοθήκη"[^>]*>Δοκιμή<\/button>/);
+    expect(artistLibraryHref('Ixotul & Flowrest')).toBe("/library?q=" + encodeURIComponent('artist:"Ixotul & Flowrest"'));
   });
   test("deck B is mirrored, so both time-left numbers sit beside the playhead", () => {
     expect(half()).not.toContain("flex-row-reverse");
