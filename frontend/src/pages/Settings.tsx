@@ -612,7 +612,7 @@ export default function Settings() {
             <SettingRow label="Κυματομορφή μεταφοράς">
               <Switch size="sm" checked={showWaveform} onCheckedChange={setShowWaveform} aria-label="Κυματομορφή μεταφοράς" />
             </SettingRow>
-            <SettingRow label="Χρώματα κυματομορφής" help="Στα decks, στις μικρές κυματομορφές και στο παράθυρο μετάβασης. «CrateMind»: βιολετί τα μπάσα, κιτρινοπράσινα τα μεσαία, κεχριμπαρί τα πρίμα. «djay»: κόκκινα τα μπάσα, πράσινα τα μεσαία, μπλε τα πρίμα.">
+            <SettingRow label="Χρώματα κυματομορφής" help="Στα decks, στις μικρές κυματομορφές και στο παράθυρο μετάβασης. «CrateMind»: βιολετί τα μπάσα, πράσινα neon τα μεσαία, κυανά τα πρίμα. «djay»: κόκκινα τα μπάσα, πράσινα τα μεσαία, μπλε τα πρίμα.">
               <ChoiceGroup
                 ariaLabel="Χρώματα κυματομορφής"
                 value={waveformPalette}

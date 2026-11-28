@@ -6,15 +6,12 @@
  * lows, about 0.83), whose saturation says how much one band leads (0.3 broadband … 1 one band) and whose value is the level.
  * This module reads those three back and paints them in the app's own hues, in OKLCH. Nothing is analysed again.
  *
- * The old "theme" map remapped hue to hue along the same wheel, so blue stayed blue, magenta magenta and red rose: on real
- * music, whose stored colours sit between blue and red, it looked the same as the frequency colours (measured on five
- * tracks: a mean hue shift of 7°). This one moves every band (about 95° on the same tracks):
- *   lows (kick, bass) → violet · lows under a little top end → magenta · kick and hats together → rose ·
- *   highs (hats, noise, snare rolls) → amber · highs with mids → yellow · mids (leads, pads, voices) → lime, the yellow
- *   side of chartreuse · mids with lows → blue (the rare stretch between lime and blue crosses green and cyan quickly,
- *   because those are the deck rails' and the playhead's colours).
- * The map runs the other way round the colour wheel than the stored hue, so the two must meet at two hues: they do near
- * stored 0.26 (a rare low-mid mix, green in both) and near 0.90 (a pink-red in both); everywhere else they are far apart.
+ * The map uses the app's own accents (the owner's choice of 2026-11-28, over a first set of violet, lime, amber and rose
+ * that kept away from the playhead's cyan and read as off-theme):
+ *   lows (kick, bass) → violet · kick and hats together → blue · highs (hats, noise, snare rolls) → cyan ·
+ *   highs with mids → teal · mids (leads, pads, voices) → neon green · mids with lows (rare) → a pale lavender, then a
+ *   pale green, so that no strong hue is used for two different mixes.
+ * Lows and kick-with-hats are far from the stored colours (red and magenta there); the mids are green in both settings.
  * The low end is the deepest colour and the mids and highs the lightest, so the bands differ in more than hue. A broadband
  * column (a full drop) loses chroma, toward white on the dark screen and toward ink on the light one.
  */
@@ -42,32 +39,30 @@ export interface PaletteSpec {
 /** Night Void: the app's hues at the strongest chroma sRGB holds. */
 export const CRATEMIND_DARK: PaletteSpec = {
   stops: [
-    [0, .64, .4, 298],      // lows: violet
-    [.18, .68, .4, 255],    // lows + mids: blue
-    [.25, .80, .4, 160],    // (the rare stretch here crosses the rails' cyan and green quickly)
-    [.31, .88, .4, 116],
-    [.40, .89, .4, 108],    // mids: lime, the yellow side of chartreuse
-    [.52, .86, .4, 84],     // mids + highs: yellow
-    [.65, .80, .4, 56],     // highs: amber
-    [.74, .74, .4, 36],     // highs over a little low end: orange
-    [.83, .69, .4, 14],     // highs + lows (kick and hats together): rose
-    [.92, .66, .4, -18],    // lows under a little top end: magenta (342°)
+    [0, .56, .4, 297],      // lows: violet
+    [.20, .92, .03, 297],   // lows + mids (rare): fades to a near white, so no strong hue stands for two mixes
+    [.30, .90, .12, 141],
+    [.40, .88, .4, 141],    // mids: neon green
+    [.525, .87, .4, 172],   // mids + highs: teal
+    [.65, .86, .4, 200],    // highs: cyan
+    [.74, .76, .4, 228],    // highs over a little low end
+    [.83, .66, .4, 258],    // highs + lows (kick and hats together): blue
+    [.92, .59, .4, 282],    // lows under a little top end
   ],
   neutralL: .95, floor: 0,
 };
 /** Solar Void: the same hues at the light theme's ink strength; loud is deep, quiet fades into the paper. */
 export const CRATEMIND_LIGHT: PaletteSpec = {
   stops: [
-    [0, .50, .4, 298],
-    [.18, .54, .4, 255],
-    [.25, .62, .4, 160],
-    [.31, .70, .4, 118],
-    [.40, .72, .4, 110],
-    [.52, .72, .4, 84],
-    [.65, .68, .4, 56],
-    [.74, .63, .4, 36],
-    [.83, .59, .4, 14],
-    [.92, .54, .4, -18],
+    [0, .44, .4, 297],
+    [.20, .56, .03, 297],
+    [.30, .60, .10, 141],
+    [.40, .64, .4, 141],
+    [.525, .62, .4, 172],
+    [.65, .60, .4, 205],
+    [.74, .55, .4, 230],
+    [.83, .50, .4, 258],
+    [.92, .46, .4, 282],
   ],
   neutralL: .42, floor: 226,
 };

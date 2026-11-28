@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
 import { renderDensityTileRGBA, tileKey, tileKeyPrefix } from '../src/lib/deckScroll';
 import { renderOverviewRGBA } from '../src/lib/overviewWaveform';
 import { CRATEMIND_DARK, CRATEMIND_LIGHT, fitChroma, oklchToSrgb, paletteAt, paletteColor, waveformColor, wavePaletteId, type WavePaletteId } from '../src/lib/wavePalette';
@@ -54,21 +55,20 @@ describe("CrateMind's colours", () => {
     expect(fitChroma(.64, .4, 298)).toBeLessThan(.4);   // lowered to fit
     expect(fitChroma(.64, .05, 298)).toBe(.05);
   });
-  test('each band has its own hue: violet lows, lime mids, amber highs, rose where kick and hats meet', () => {
+  test('each band has its own hue: violet lows, neon green mids, cyan highs, blue where kick and hats meet', () => {
     for (const id of ['cratemind-dark', 'cratemind-light'] as const) {
       const hue = (rgb: number[]) => hueOf(waveformColor(rgb[0], rgb[1], rgb[2], id));
       expect(hueGap(hue(LOW), 298)).toBeLessThan(12);
-      expect(hueGap(hue(MID), 109)).toBeLessThan(12);
-      expect(hueGap(hue(HIGH), 56)).toBeLessThan(14);
-      expect(hueGap(hue(KICK_AND_HATS), 14)).toBeLessThan(14);
+      expect(hueGap(hue(MID), 141)).toBeLessThan(12);
+      expect(hueGap(hue(HIGH), 202)).toBeLessThan(14);
+      expect(hueGap(hue(KICK_AND_HATS), 258)).toBeLessThan(14);
       const bands = [LOW, MID, HIGH, KICK_AND_HATS, LOW_MID].map(rgb => waveformColor(rgb[0], rgb[1], rgb[2], id));
       for (let i = 0; i < bands.length; i++) for (let j = i + 1; j < bands.length; j++) expect(distance(bands[i], bands[j])).toBeGreaterThan(.12);
     }
   });
-  test('differ clearly from the frequency colours, on all but two narrow stretches of the stored wheel', () => {
-    // The old theme map moved real music's colours by about 0.04 (OKLab) and 7° of hue: the two settings looked the same.
-    // This map runs the other way round the wheel, so it must meet the stored hue at two points (near stored 0.90 and
-    // 0.26); everywhere else it is far from it.
+  test('differ clearly from the frequency colours on the low end and the top; the mids are green in both', () => {
+    // The first theme map moved real music's colours by about 0.04 (OKLab) and 7° of hue: the two settings looked the same.
+    // Real music sits between the stored lows, highs and their mix (red, blue, magenta there): those must move far.
     const stored = (hue: number) => { const h6 = (hue % 1) * 6, x = 255 * (1 - Math.abs(h6 % 2 - 1));
       return h6 < 1 ? [255, x, 0] : h6 < 2 ? [x, 255, 0] : h6 < 3 ? [0, 255, x] : h6 < 4 ? [0, x, 255] : h6 < 5 ? [x, 0, 255] : [255, 0, x]; };
     for (const id of ['cratemind-dark', 'cratemind-light'] as const) {
@@ -77,22 +77,23 @@ describe("CrateMind's colours", () => {
         const from = stored(i / 400), ours = waveformColor(from[0], from[1], from[2], id);
         if (hueGap(hueOf(from), hueOf(ours)) < 25) near++;
       }
-      expect(near / 400).toBeLessThan(.14);
-      // The band centres: lows, mids, highs, and kick with hats.
-      for (const hue of [0, .02, .4, .65, .7, .83, .97]) {
+      expect(near / 400).toBeLessThan(.3);
+      // The band centres but the mids: lows, highs, and kick with hats.
+      for (const hue of [0, .02, .65, .7, .83, .97]) {
         const from = stored(hue), ours = waveformColor(from[0], from[1], from[2], id);
         expect(hueGap(hueOf(from), hueOf(ours))).toBeGreaterThan(35);
         expect(distance(from, ours)).toBeGreaterThan(.1);
       }
     }
   });
-  test('the bands keep away from the deck rails and playhead (cyan 205°, green 142°) on the dark screen', () => {
-    for (const rgb of [LOW, HIGH, KICK_AND_HATS]) {
-      const hue = hueOf(waveformColor(rgb[0], rgb[1], rgb[2], 'cratemind-dark'));
-      expect(hueGap(hue, 205)).toBeGreaterThan(60);
-      expect(hueGap(hue, 142)).toBeGreaterThan(60);
-    }
-    expect(hueGap(hueOf(waveformColor(MID[0], MID[1], MID[2], 'cratemind-dark')), 205)).toBeGreaterThan(60);
+  test("the bands are the app's own accents: the lows its violet, the highs its cyan (index.css)", () => {
+    // The owner's rule of 2026-11-28: the waveform uses the theme's colours, even where the playhead shares one.
+    const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
+    const accent = (name: string) => Number(css.match(new RegExp(`--cm-${name}: oklch\\([\\d.]+ [\\d.]+ ([\\d.]+)\\)`))![1]);
+    const hue = (rgb: number[]) => hueOf(waveformColor(rgb[0], rgb[1], rgb[2], 'cratemind-dark'));
+    expect(hueGap(hue(LOW), accent('violet'))).toBeLessThan(12);
+    expect(hueGap(hue(HIGH), accent('cyan'))).toBeLessThan(12);
+    for (const rgb of [LOW, MID, HIGH, KICK_AND_HATS]) { const h = hue(rgb); expect(h > 120 && h < 310).toBe(true); }   // green to violet: no red, amber or rose
   });
   test('the map is continuous round the hue circle and every stop fits sRGB', () => {
     for (const spec of [CRATEMIND_DARK, CRATEMIND_LIGHT]) {
