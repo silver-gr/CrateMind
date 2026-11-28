@@ -13,6 +13,7 @@ import {
   rawLines,
   ruleLabel,
   shownArtist,
+  splitLine,
   statusLine,
   undoLabel,
   whyActions,
@@ -174,6 +175,22 @@ describe("the block", () => {
     expect(text).toContain("Ερώτηση Είναι το «Orvane Duo» το ίδιο με το «Orvane Duo Live»;");
     expect(text).toContain("Πριν την τελευταία αλλαγή: Velor Mynt – Glass River (νέα έκδοση κανόνων)");
     expect(text).toContain("χωρίς τα στοιχεία της πηγής, κατ' επιλογή σου");
+  });
+  test("a folder that names two artists: who it counts for, and the button that says otherwise", () => {
+    const found = { folder: "Orvane & Miro Tal", members: ["Orvane", "Miro Tal"], split: true };
+    expect(splitLine(why())).toBeNull();
+    expect(splitLine(why({ artist_split: found, on: false }))).toBeNull();
+    expect(splitLine(why({ artist_split: { ...found, members: ["Orvane"] } }))).toBeNull();
+    expect(splitLine(why({ artist_split: found }))).toEqual(
+      { label: "Καλλιτέχνες", value: "Orvane · Miro Tal", button: "Είναι ένας καλλιτέχνης", next: "one" });
+    expect(splitLine(why({ artist_split: { ...found, split: false } }))).toEqual(
+      { label: "Ένας καλλιτέχνης", value: "Orvane & Miro Tal", button: "Είναι δύο καλλιτέχνες", next: "two" });
+    expect(splitLine(why({ artist_split: { folder: "A & B & C", members: ["A", "B", "C"], split: false } }))?.button)
+      .toBe("Είναι ξεχωριστοί καλλιτέχνες");
+    const html = renderToString(<NameWhyView why={why({ artist_split: found })} />);
+    expect(textOf(html)).toContain("Καλλιτέχνες Orvane · Miro Tal");
+    expect(html).toContain(">Είναι ένας καλλιτέχνης</button>");
+    expect(renderToString(<NameWhyView why={why()} />)).not.toContain("Είναι ένας καλλιτέχνης");
   });
   test("a /canonical correction names its source and offers no undo", () => {
     const text = textOf(renderToString(<NameWhyView why={why({ status: "hand", status_text: "Δική σου διόρθωση", decision: canonicalEdit })} />));

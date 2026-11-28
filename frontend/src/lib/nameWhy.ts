@@ -103,6 +103,22 @@ export function whyActions(why: NameWhy): WhyActions {
   };
 }
 
+export interface SplitLine { label: string; value: string; button: string; next: "one" | "two" }
+
+/** The artists line of a track whose folder names two or more of its artists: who «Καλλιτέχνες» counts it for
+ *  now, and the button that says otherwise. It changes the artist pages only, never a name or a folder. */
+export function splitLine(why: Pick<NameWhy, "on" | "artist_split">): SplitLine | null {
+  const found = why.artist_split;
+  if (!why.on || !found || found.members.length < 2) return null;
+  if (found.split) return { label: "Καλλιτέχνες", value: found.members.join(" · "), button: "Είναι ένας καλλιτέχνης", next: "one" };
+  return {
+    label: "Ένας καλλιτέχνης",
+    value: found.folder,
+    button: found.members.length === 2 ? "Είναι δύο καλλιτέχνες" : "Είναι ξεχωριστοί καλλιτέχνες",
+    next: "two",
+  };
+}
+
 /** The «Αναίρεση» button's words: an accept row undoes the «Εντάξει», a track row the correction. */
 export function undoLabel(why: Pick<NameWhy, "decision">): string {
   return why.decision?.kind === "accept" ? "Αναίρεση του «Εντάξει»" : "Αναίρεση διόρθωσης";

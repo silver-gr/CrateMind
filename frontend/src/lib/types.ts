@@ -742,6 +742,9 @@ export interface NameWhy {
   change: NameWhyChange | null;
   note: string | null;
   ruleset: string;
+  /** A folder that names two or more of the track's artists: who they are, and whether «Καλλιτέχνες» counts
+   *  the track for each of them (`split`) or for the folder as one artist. */
+  artist_split?: { folder: string; members: string[]; split: boolean } | null;
 }
 export interface NameExampleTrack { track_id: number; artist: string; title: string; off_artist: string; off_title: string }
 export interface NameAnswer {

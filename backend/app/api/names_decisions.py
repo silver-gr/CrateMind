@@ -90,6 +90,10 @@ class CorrectIn(BaseModel):
     title: str = Field(max_length=500)
 
 
+class ArtistSplitIn(BaseModel):
+    value: Literal["one", "two"]  # «Είναι ένας καλλιτέχνης» / «Είναι δύο καλλιτέχνες»
+
+
 class AcceptIn(BaseModel):
     track_ids: Optional[list[int]] = None  # None: every unaccepted «Για ματιά» track (of `rule`, when given)
     rule: Optional[str] = None
@@ -171,6 +175,11 @@ def undo_answer(decision_id: int, session: Session = Depends(get_session)):
 @router.post("/tracks/{track_id}/correct", response_model=AnswerOut)
 def correct_track(track_id: int, req: CorrectIn, session: Session = Depends(get_session)):
     return _call(names_decisions.correct, session, track_id, req.artist, req.title)
+
+
+@router.post("/tracks/{track_id}/artist-split", response_model=AnswerOut)
+def split_artist(track_id: int, req: ArtistSplitIn, session: Session = Depends(get_session)):
+    return _call(names_decisions.artist_split, session, track_id, req.value)
 
 
 @router.post("/accept", response_model=CountOut)

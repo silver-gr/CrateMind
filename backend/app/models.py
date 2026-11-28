@@ -473,7 +473,9 @@ class NameDecision(SQLModel, table=True):
 
     `kind` is an engine decision kind (spelling, track, same_act, one_act, not_act, bracket_word, album_credit,
     facts, preference), or `accept` («Εντάξει» for a «Για ματιά» track; `value` is the accepted
-    «artist | title | folder»), or `setting` (the switch and the loose-folder words; never passed to the engine).
+    «artist | title | folder»), or `setting` (the switch and the loose-folder words; never passed to the engine),
+    or `artist_split` (one artist or two for an artist folder: scope `folder:<act key>`, value `one` / `two`;
+    read only by the artist pages, never passed to the engine).
     A one-track row carries `track_id` and an empty `scope` (its scope is built from the id, so a merge that
     re-points the key keeps it); every other row carries `scope` and no `track_id`. Undo sets `revoked_at`; a row
     is never deleted or rewritten. At most one active row per (kind, scope) and per (kind, track)."""

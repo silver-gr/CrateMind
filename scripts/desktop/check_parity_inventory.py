@@ -361,6 +361,8 @@ FOLLOWUP_ROUTES = [{
      "backend/tests/test_names_decisions.py::test_question_and_answer_routes"),
     ("POST", "/api/names/tracks/{track_id}/correct",
      "backend/tests/test_names_decisions.py::test_correction_accept_acknowledge_and_review_routes"),
+    ("POST", "/api/names/tracks/{track_id}/artist-split",
+     "backend/tests/test_names_artist_split.py::test_the_route_answers_and_refuses_in_greek"),
     ("POST", "/api/names/accept",
      "backend/tests/test_names_decisions.py::test_correction_accept_acknowledge_and_review_routes"),
     ("POST", "/api/names/acknowledge",

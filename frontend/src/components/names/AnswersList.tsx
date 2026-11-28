@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { answerDate, clampOffset, focusIndexAfter, nameKindLabel, nameSourceLabel, reachText, REVIEW_PAGE_SIZE, trackLine } from "../../lib/names";
+import { answerDate, clampOffset, focusIndexAfter, nameKindLabel, nameSourceLabel, answerReachText, REVIEW_PAGE_SIZE, trackLine } from "../../lib/names";
 import type { NameAnswer } from "../../lib/types";
 import { EmptyState } from "../ui/EmptyState";
 import { NamesPager } from "./NamesPager";
@@ -56,7 +56,8 @@ export function AnswersList({ answers, busyId, onUndo }: {
                 )}
                 <div className="text-cm-faint">
                   {answerDate(answer.created_at)} · {nameSourceLabel(answer.source)}
-                  {answer.provisional && " · προσωρινή"} · <span className="text-cm-muted">{reachText(answer.reach)}</span>
+                  {answer.provisional && " · προσωρινή"}
+                  {answerReachText(answer) && <> · <span className="text-cm-muted">{answerReachText(answer)}</span></>}
                 </div>
               </div>
               {answer.undoable ? (

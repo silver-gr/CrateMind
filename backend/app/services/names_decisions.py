@@ -171,8 +171,19 @@ def _names(session: Session, ids) -> dict[int, dict]:
 
 
 # ---------------------------------------------------------------- what an answer says, in Greek
-def _value_text(row: NameDecision, item: dict | None) -> str:
+def _folder_text(session: Session | None, scope: str) -> str:
+    """The folder an `artist_split` answer is about, as it is written now («» when no track has it any more)."""
+    if session is not None:
+        for folder in session.exec(select(TrackName.folder).distinct()).all():
+            if folder and names_store.split_scope(folder) == scope:
+                return f"«{folder}»"
+    return "Φάκελος που δεν υπάρχει πια"
+
+
+def _value_text(row: NameDecision, item: dict | None, session: Session | None = None) -> str:
     kind, value, scope = row.kind, row.value or "", row.scope or ""
+    if kind == names_store.ARTIST_SPLIT:
+        return f"{_folder_text(session, scope)}: " + ("δύο καλλιτέχνες" if value == "two" else "ένας καλλιτέχνης")
     if item is not None and kind not in ("track", "accept"):
         options = {o["letter"]: o["text"] for o in _options(item.get("options"))}
         chosen = ""
@@ -223,12 +234,13 @@ def _answer_out(session: Session, row: NameDecision, record: dict | None, index=
                 tracks: dict[int, dict] | None = None) -> dict:
     index = _question_index(record) if index is None else index
     hit = index.get((row.kind, _scope_of(row)))
-    reach = ((record or {}).get("reach") or {}).get(str(row.id))
+    # An artist_split answer changes no name, so it has no «άλλαξε N κομμάτια».
+    reach = None if row.kind == names_store.ARTIST_SPLIT else ((record or {}).get("reach") or {}).get(str(row.id))
     track = None
     if row.track_id is not None:
         track = (tracks if tracks is not None else _names(session, [row.track_id])).get(row.track_id)
     return {"id": row.id, "kind": row.kind, "scope": row.scope or "", "track_id": row.track_id,
-            "value": row.value or "", "text": _value_text(row, hit[1] if hit else None),
+            "value": row.value or "", "text": _value_text(row, hit[1] if hit else None, session),
             "source": row.source or "owner", "provisional": bool(row.provisional),
             "created_at": _iso(row.created_at) or "", "reach": reach if isinstance(reach, int) else None,
             "undoable": row.source != "canonical", "track": track}
@@ -389,6 +401,23 @@ def correct(session: Session, track_id: int, artist: str, title: str) -> dict:
     return _answer_out(session, row, _record())
 
 
+# ---------------------------------------------------------------- one artist or two (the artist pages only)
+def artist_split(session: Session, track_id: int, value: str) -> dict:
+    """POST /api/names/tracks/{id}/artist-split: «Είναι ένας καλλιτέχνης» (`one`) or «Είναι δύο καλλιτέχνες»
+    (`two`) for the artist folder of this track. One row per folder (the previous one revoked), read only by
+    the artist pages (`artist_catalog.joint_members`): no name, folder or status changes. The run it asks for
+    changes no name and ends with the artist rebuild. Returns the new answer (`AnswerOut`)."""
+    if value not in ("one", "two"):
+        raise DecisionError("Άγνωστη επιλογή.")
+    name = session.get(TrackName, track_id)
+    if name is None or name.status not in ("sure", "look", "hand") or not names_store.act_key(name.folder or ""):
+        raise DecisionError("Αυτό το κομμάτι δεν έχει φάκελο καλλιτέχνη.", 404)
+    row = _write(session, names_store.ARTIST_SPLIT, value, scope=names_store.split_scope(name.folder))
+    session.commit()
+    _ask_run(row.id)
+    return _answer_out(session, row, _record())
+
+
 # ---------------------------------------------------------------- «Για ματιά»: the deciding rule and «Εντάξει»
 def _deciding_rules(rows: list[TrackName]) -> dict[int, str]:
     """For each look row, the rule that puts tracks on «Για ματιά» most often in this library: the rule with the
@@ -493,7 +522,7 @@ def _cause_text(session: Session, cause: str | None, record: dict | None) -> str
         if row is None:
             return "Μετά από μια απάντησή σου"
         hit = _question_index(record).get((row.kind, _scope_of(row)))
-        return "Μετά από την απάντησή σου: " + _value_text(row, hit[1] if hit else None)
+        return "Μετά από την απάντησή σου: " + _value_text(row, hit[1] if hit else None, session)
     return {"scan": "Μετά από σάρωση", "links": "Μετά από αλλαγή στις συνδέσεις με τις πηγές",
             "analysis": "Μετά από ανάλυση BPM"}.get(cause, "Άλλη αλλαγή")
 
@@ -600,4 +629,5 @@ def review(session: Session, section: str, *, group: str | None, offset: int, li
             "offset": offset, "limit": limit}
 
 
-__all__ = ["DecisionError", "questions", "answer", "answers", "undo", "correct", "accept", "acknowledge", "review"]
+__all__ = ["DecisionError", "questions", "answer", "answers", "undo", "correct", "artist_split", "accept",
+           "acknowledge", "review"]

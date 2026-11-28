@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import {
   acceptBody, acknowledgeBody, answerInput, answeredLetter, bulkConfirm, clampOffset, correctionInput, defaultTab,
-  doneText, focusIndexAfter, groupsTotal, isNamesTab, nameKindLabel, nameSourceLabel, NAMES_TABS, namesErrorText,
+  answerReachText, doneText, focusIndexAfter, groupsTotal, isNamesTab, nameKindLabel, nameSourceLabel, NAMES_TABS, namesErrorText,
   noticeLines, offLine, questionsInOrder, rangeText, reachText, runBusy, tabCounts, trackLine, tracksText,
 } from "../src/lib/names";
 import type { NameAnswer, NameQuestion, NamesStatus } from "../src/lib/types";
@@ -61,6 +61,9 @@ describe("words", () => {
     expect(reachText(0)).toBe("δεν άλλαξε κανένα κομμάτι");
     expect(reachText(1)).toBe("άλλαξε 1 κομμάτι");
     expect(reachText(61)).toBe("άλλαξε 61 κομμάτια");
+    expect(answerReachText({ kind: "spelling", reach: 61 })).toBe("άλλαξε 61 κομμάτια");
+    expect(answerReachText({ kind: "artist_split", reach: 0 })).toBeNull(); // it changes no name
+    expect(nameKindLabel("artist_split")).toBe("Καλλιτέχνες φακέλου");
   });
 
   test("a track line names an empty artist in Greek, and the switch-off name shows only when it differs", () => {

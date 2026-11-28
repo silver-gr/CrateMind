@@ -20,7 +20,8 @@ ROUTES = {
     ("get", "/api/names/status"), ("post", "/api/names/switch"), ("post", "/api/names/run"),
     ("get", "/api/names/tracks/{track_id}"), ("get", "/api/names/questions"), ("get", "/api/names/answers"),
     ("post", "/api/names/answers"), ("post", "/api/names/answers/{decision_id}/undo"),
-    ("post", "/api/names/tracks/{track_id}/correct"), ("post", "/api/names/accept"),
+    ("post", "/api/names/tracks/{track_id}/correct"), ("post", "/api/names/tracks/{track_id}/artist-split"),
+    ("post", "/api/names/accept"),
     ("post", "/api/names/acknowledge"), ("get", "/api/names/review"),
 }
 

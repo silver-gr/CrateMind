@@ -503,6 +503,9 @@ export const api = {
     req<{ ok: boolean; run: NamesRunState }>(`/names/answers/${decisionId}/undo`, { method: "POST" }),
   correctTrackName: (trackId: number, artist: string, title: string) =>
     req<NameAnswer>(`/names/tracks/${trackId}/correct`, { method: "POST", body: JSON.stringify({ artist, title }) }),
+  /** «Είναι ένας καλλιτέχνης» (`one`) / «Είναι δύο καλλιτέχνες» (`two`) for the track's artist folder. */
+  splitTrackArtist: (trackId: number, value: "one" | "two") =>
+    req<NameAnswer>(`/names/tracks/${trackId}/artist-split`, { method: "POST", body: JSON.stringify({ value }) }),
   acceptNames: (body: { track_ids?: number[]; rule?: string; dry_run?: boolean }) =>
     req<NameCount>("/names/accept", { method: "POST", body: JSON.stringify(body) }),
   acknowledgeNames: (body: { track_ids?: number[]; cause?: string; action?: "ok" | "keep_previous"; dry_run?: boolean }) =>

@@ -142,6 +142,7 @@ class Snapshot:
     # identity library's rows behind it, so the digest covers them without running the projection.
     evidence: dict = field(default_factory=dict)
     basis: str = ""
+    artist_split: tuple = ()  # the active ARTIST_SPLIT answers as (scope, value), sorted
 
 
 @dataclass(frozen=True)
@@ -169,6 +170,10 @@ class _Recording:
 
 
 ENGINE_KINDS = ("spelling", "same_act", "one_act", "not_act", "bracket_word", "album_credit", "facts", "preference")
+# «Είναι ένας καλλιτέχνης» / «Είναι δύο καλλιτέχνες» for one artist folder (value `one` or `two`, scope
+# `split_scope(folder)`). For the artist pages only (artist_catalog.joint_members): never an engine decision, so
+# no name, folder or status follows it. It is in the digest so that the run after it ends `done` and rebuilds.
+ARTIST_SPLIT = "artist_split"
 _TRACKS_SQL = (
     "SELECT id, absolute_path, file_name, artist, title, album, raw_artist, raw_title, raw_album, raw_track_no, "
     "raw_state, bpm, bpm_analyzed, bpm_grid, bpm_consensus, bpm_consensus_sources FROM tracks WHERE missing = 0 "
@@ -424,6 +429,7 @@ def snapshot(session: Session, *, with_off: bool = True) -> Snapshot:
     active = session.exec(select(NameDecision).where(NameDecision.revoked_at.is_(None))
                           .order_by(NameDecision.id)).all()
     decisions, decision_ids, stale, accepted, track_rows = [], {}, [], {}, {}
+    splits = sorted((d.scope, d.value) for d in active if d.kind == ARTIST_SPLIT)
     for d in active:
         if d.kind == "accept" and d.track_id is not None:
             accepted[d.track_id] = d.value
@@ -463,7 +469,7 @@ def snapshot(session: Session, *, with_off: bool = True) -> Snapshot:
 
     snap = Snapshot(inputs=tuple(inputs), references=references, decisions=tuple(decisions),
                     decision_ids=decision_ids, unread=tuple(unread), stale_key_decisions=tuple(stale),
-                    accepted=accepted, cold=identity is None, evidence=evidence,
+                    accepted=accepted, cold=identity is None, evidence=evidence, artist_split=tuple(splits),
                     basis=identity["basis"] if identity else "")
     snap = replace(snap, digest=input_digest(snap))
     return _with_off(session, snap) if with_off else snap
@@ -490,6 +496,7 @@ def input_digest(snap: Snapshot) -> str:
     add(sorted((k, v) for k, v in snap.decision_ids.items()))
     add(sorted(snap.accepted.items()))
     add((snap.unread, snap.stale_key_decisions))
+    add((ARTIST_SPLIT, snap.artist_split))  # always written, also with no answer
     return h.hexdigest()
 
 
@@ -1024,6 +1031,11 @@ def act_key(name: str) -> str:
     """The engine's act key of a name (`names.text.fold`): the artist pages key a folder name by it."""
     from .names import text as T
     return T.fold(name)
+
+
+def split_scope(folder: str) -> str:
+    """The scope of an ARTIST_SPLIT answer: the folder's key, so one row covers every written order."""
+    return "folder:" + act_key(folder)
 
 
 def folder_of(name: str) -> str:

@@ -17,6 +17,7 @@ import {
   rawLines,
   ruleLabel,
   shownArtist,
+  splitLine,
   statusLine,
   undoLabel,
   UNREADABLE_TEXT,
@@ -41,6 +42,8 @@ export interface NameWhyViewProps {
   onSave?: (draft: Draft) => void;
   onUndo?: () => void;
   onAccept?: () => void;
+  /** «Είναι ένας καλλιτέχνης» / «Είναι δύο καλλιτέχνες» for the track's artist folder. */
+  onSplit?: (value: "one" | "two") => void;
 }
 
 function Line({ label, children }: { label: string; children: ReactNode }) {
@@ -53,7 +56,7 @@ function Line({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** The block itself, without loading (tests render it with a hand-made payload). */
-export function NameWhyView({ why, busy = false, draft = null, onDraft, onSave, onUndo, onAccept }: NameWhyViewProps) {
+export function NameWhyView({ why, busy = false, draft = null, onDraft, onSave, onUndo, onAccept, onSplit }: NameWhyViewProps) {
   const correctRef = useRef<HTMLButtonElement>(null);
   const closedByKey = useRef(false);
   useEffect(() => {
@@ -66,6 +69,7 @@ export function NameWhyView({ why, busy = false, draft = null, onDraft, onSave, 
   if (!why.on) return null;
   const actions = whyActions(why);
   const status = statusLine(why);
+  const split = splitLine(why);
   const problem = draft ? correctionProblem(why, draft.artist, draft.title) : null;
   return (
     <section aria-label="Γιατί αυτό το όνομα" className="mt-3 space-y-2 border-t border-cm-border pt-2">
@@ -93,6 +97,15 @@ export function NameWhyView({ why, busy = false, draft = null, onDraft, onSave, 
           ))}
           {why.facts.map((fact, i) => <Line key={`${fact.label}-${i}`} label={fact.label}>{fact.value}</Line>)}
           {why.folder && !why.steps.some(s => fieldLabel(s.field) === FOLDER_LABEL) && <Line label={FOLDER_LABEL}>{why.folder}</Line>}
+          {split && (
+            <div>
+              <dt className="text-cm-faint">{split.label}</dt>
+              <dd className="flex flex-wrap items-center gap-1.5">
+                <span>{split.value}</span>
+                <Button type="button" size="xs" variant="outline" disabled={busy} onClick={() => onSplit?.(split.next)}>{split.button}</Button>
+              </dd>
+            </div>
+          )}
         </dl>
       )}
       {why.raw.state !== null && (
@@ -222,6 +235,7 @@ export function NameWhy({ trackId, onChanged }: { trackId: number; onChanged?: (
             if (id !== undefined) void act(() => api.undoNameAnswer(id), "Αναιρέθηκε.");
           }}
           onAccept={() => void act(() => api.acceptNames({ track_ids: [trackId], dry_run: false }), "Σημειώθηκε ως εντάξει.")}
+          onSplit={value => void act(() => api.splitTrackArtist(trackId, value), "Σημειώθηκε· η λίστα καλλιτεχνών ενημερώνεται σε λίγο.")}
         />
       )}
     </div>

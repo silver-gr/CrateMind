@@ -112,23 +112,51 @@ def _main_acts(facts_json: str | None) -> list[str]:
     return [a.get("name") or "" for a in acts if isinstance(a, dict) and a.get("role") in ("primary", "collaborator")]
 
 
+def _split_answers(session: Session) -> dict[str, str]:
+    """The owner's active «one artist» / «two artists» answers: `names_store.split_scope(folder)` -> one / two."""
+    return dict(session.exec(select(NameDecision.scope, NameDecision.value).where(
+        NameDecision.kind == names_store.ARTIST_SPLIT, NameDecision.revoked_at.is_(None))).all())
+
+
+def _is_split(folder: str, rules: str | None, answers: dict[str, str]) -> bool:
+    """The owner's answer for the folder, else the engine's EP rule (a whole rule id, never a part of one)."""
+    answer = answers.get(names_store.split_scope(folder)) if answers else None
+    return answer == "two" or (answer != "one" and bool(_EP_RULES & set((rules or "").split())))
+
+
 def joint_members(session: Session) -> dict[int, list[tuple[str, str]]]:
     """Track id -> the (artist key, spelling) of each artist of its collaboration folder, first artist first; a
     track that is not split is not listed, and nothing is while the switch is off. A track is split when the
-    engine's EP rule made its folder (and it names at least one of the track's main acts). Nothing is stored:
-    the members are read from `track_names`."""
+    engine's EP rule made its folder or the owner answered «two» for the folder, never when the owner answered
+    «one», and only when the folder names at least one of the track's main acts. Nothing is stored: the members
+    are read from `track_names` and the active answers."""
     if not names_switch.is_on(session):
         return {}
-    rows = session.exec(select(TrackName.track_id, TrackName.folder, TrackName.rules, TrackName.facts_json).where(
-        TrackName.status.in_(_ACT_STATUSES), TrackName.rules.like("%N12%"))).all()
+    answers = _split_answers(session)
+    query = select(TrackName.track_id, TrackName.folder, TrackName.rules, TrackName.facts_json).where(
+        TrackName.status.in_(_ACT_STATUSES))
+    if "two" not in answers.values():
+        query = query.where(TrackName.rules.like("%N12%"))
     out = {}
-    for track_id, folder, rules, facts_json in rows:
-        if not folder or folder == UNKNOWN_FOLDER or not _EP_RULES & set((rules or "").split()):
+    for track_id, folder, rules, facts_json in session.exec(query).all():
+        if not folder or folder == UNKNOWN_FOLDER or not _is_split(folder, rules, answers):
             continue
         members = _named(folder, _main_acts(facts_json))
         if members:
             out[track_id] = members
     return out
+
+
+def split_view(session: Session, row: TrackName) -> dict | None:
+    """For a track's «Γιατί αυτό το όνομα»: the artists its folder names (two or more, else None) and whether
+    the artist pages count the track for each of them now."""
+    if row.status not in _ACT_STATUSES or not row.folder or row.folder == UNKNOWN_FOLDER:
+        return None
+    members = _named(row.folder, _main_acts(row.facts_json))
+    if len(members) < 2:
+        return None
+    return {"folder": row.folder, "members": [spelling for _, spelling in members],
+            "split": _is_split(row.folder, row.rules, _split_answers(session))}
 
 
 def _keys(session: Session, tracks: list[Track], joint: dict[int, list[tuple[str, str]]]

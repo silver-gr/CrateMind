@@ -99,6 +99,12 @@ class WhyChange(BaseModel):
     cause_text: str = ""  # Greek
 
 
+class WhySplit(BaseModel):
+    folder: str  # the artist folder, as written
+    members: list[str]  # the artists it names, in its order (two or more)
+    split: bool  # the artist pages count the track for each member (else for the folder as one artist)
+
+
 class NameWhy(BaseModel):
     track_id: int
     on: bool  # the switch
@@ -119,6 +125,7 @@ class NameWhy(BaseModel):
     decision: Optional[WhyDecision] = None
     change: Optional[WhyChange] = None
     note: Optional[str] = None  # Greek, e.g. «χωρίς τα στοιχεία της πηγής, κατ' επιλογή σου»
+    artist_split: Optional[WhySplit] = None  # a folder that names two or more of the track's artists
     ruleset: str = ""
 
 

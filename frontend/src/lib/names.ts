@@ -49,6 +49,10 @@ export function reachText(reach: number | null): string {
   return reach === 1 ? "άλλαξε 1 κομμάτι" : `άλλαξε ${count(reach)} κομμάτια`;
 }
 
+/** The reach text beside an answer; none for «ένας ή δύο καλλιτέχνες», which changes no name. */
+export const answerReachText = (answer: Pick<NameAnswer, "kind" | "reach">): string | null =>
+  answer.kind === "artist_split" ? null : reachText(answer.reach);
+
 /** «Artist — Title»; an empty artist (status `none`) reads «Άγνωστος καλλιτέχνης». */
 export function trackLine(artist: string | null | undefined, title: string | null | undefined): string {
   const a = (artist ?? "").trim() || UNKNOWN_ARTIST;
@@ -79,6 +83,7 @@ const KIND_LABEL: Record<string, string> = {
   credit: "Συντελεστές",
   pattern: "Προτίμηση",
   track: "Διόρθωση κομματιού",
+  artist_split: "Καλλιτέχνες φακέλου",
   accept: "Εντάξει",
 };
 

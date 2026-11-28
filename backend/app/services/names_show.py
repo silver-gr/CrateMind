@@ -356,6 +356,7 @@ def why(session: Session, track_id: int) -> dict | None:
         },
         "change": change,
         "note": NO_LINKS_NOTE if state in ("kept_local", "rejected") else None,
+        "artist_split": artist_catalog.split_view(session, row),
         "ruleset": row.ruleset,
     })
     return payload
