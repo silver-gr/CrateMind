@@ -146,12 +146,16 @@ describe("Lane T snapshot fields", () => {
 
 describe("loop, pad bank and transition-note flash", () => {
   test("loop is strictly boolean; bank follows the pad bank store; noteFlash is the lit button for NOTE_FLASH_MS", () => {
-    const off = registerDeck("A", () => deck({ loop: true }));
+    const off = registerDeck("A", () => deck({ loop: true, pads: Array(8).fill(true) }));
     const offB = registerDeck("B", () => deck({ loop: "yes" as unknown as boolean }));
     expect([snapshot().A!.loop, snapshot().B!.loop]).toEqual([true, false]);
     expect([snapshot().A!.bank, snapshot().B!.bank]).toEqual([0, 0]);
     setPadBank("A", "tag"); setPadBank("B", "status");
     expect([snapshot().A!.bank, snapshot().B!.bank]).toEqual([1, 2]);
+    setPadBank("A", "jump");
+    expect(snapshot().A!.bank).toBe(3);
+    // In the jump bank the pad lights are the jumps that can be made now: none without a deck transport.
+    expect(snapshot().A!.pads).toEqual(Array(8).fill(false));
     resetPadBanks();
     expect(snapshot().A!.bank).toBe(0);
     expect(snapshot().A!.noteFlash).toBe(0);

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { deckBeatsIndex, getFxRack, resetFxRack } from "../src/lib/fxRack";
 import { resetLastPlayingDeck } from "../src/lib/lastPlayingDeck";
-import { BROWSE_SHIFT_MULTIPLIER, CUE_GAIN_CC, CUE_MIX_CC, GUARDED_DECK_COMMANDS, isDeckCommandBlocked, JOG_FLUSH_MS, JOG_NUDGE_RELEASE_MS, JOG_SECONDS_PER_TICK, JOG_SHIFT_SECONDS_PER_TICK, PITCH_TOP_IS_SLOWER, LOAD_HOLD_MS, PADDLE_HOLD, PADDLE_LATCH, PADDLE_RELEASE, createDeckBus, createJogNudge, createMidiState, decodeMidi, installMidiBridge, nudgeAllowed, type DeckCommand } from "../src/lib/midi";
+import { BROWSE_SHIFT_MULTIPLIER, CUT_GUARD_HOLD_MS, CUT_GUARD_TAIL_MS, isUnhandled, CUE_GAIN_CC, CUE_MIX_CC, GUARDED_DECK_COMMANDS, isDeckCommandBlocked, JOG_FLUSH_MS, JOG_NUDGE_RELEASE_MS, JOG_SECONDS_PER_TICK, JOG_SHIFT_SECONDS_PER_TICK, PITCH_TOP_IS_SLOWER, LOAD_HOLD_MS, PADDLE_HOLD, PADDLE_LATCH, PADDLE_RELEASE, createDeckBus, createJogNudge, createMidiState, decodeMidi, installMidiBridge, nudgeAllowed, type DeckCommand } from "../src/lib/midi";
 import { registerDeckTransport, setTransportOwner, type DeckTransport } from "../src/lib/mix/deckTransport";
 import { getMixer, resetMixer } from "../src/lib/mixer";
 import { resetPrefs, setPref } from "../src/lib/prefs";
@@ -109,7 +109,75 @@ describe("decodeMidi", () => {
     expect(decodeMidi([0x94, 0x02, 127], s)).toEqual([bank("A", "cue")]);
     expect(decodeMidi([0x94, 0x00, 127], s)).toEqual([bank("A", "cue")]);
     expect(decodeMidi([0x94, 0x0d, 0], s)).toEqual([]); // release
-    expect(decodeMidi([0x94, 0x07, 127], s)).toEqual([]); // not a bank we use
+    expect(decodeMidi([0x94, 0x07, 127], s)).toEqual([bank("A", "jump")]); // Fader Cuts
+    expect(decodeMidi([0x90, 0x20, 127], s)).toEqual([]);
+    expect(decodeMidi([0x95, 0x07, 127], s)).toEqual([bank("B", "jump")]); // the same note with Shift held
+    expect(s.bank).toEqual({ A: "jump", B: "jump" });
+    expect(s.cuts).toEqual({ A: true, B: true });
+    expect(decodeMidi([0x95, 0x00, 127], s)).toEqual([bank("B", "cue")]);
+    expect(s.cuts).toEqual({ A: true, B: false });
+    expect(decodeMidi([0x94, 0x03, 127], s)).toEqual([]); // not a mode button
+  });
+
+  test("jump bank pads: 1-8 plain, Shift + pad (1C-23, or Shift held with the plain notes) = the parts layer; a release does nothing", () => {
+    const s = createMidiState();
+    const jump = (d: "A" | "B", pad: number, shifted = false) => ({ kind: "jump", deck: d, pad, shifted });
+    decodeMidi([0x94, 0x07, 127], s);
+    expect(decodeMidi([0x94, 0x14, 127], s)).toEqual([jump("A", 0)]);
+    expect(decodeMidi([0x94, 0x1b, 127], s)).toEqual([jump("A", 7)]);
+    expect(decodeMidi([0x94, 0x1c, 127], s)).toEqual([jump("A", 0, true)]);
+    expect(decodeMidi([0x94, 0x23, 127], s)).toEqual([jump("A", 7, true)]);
+    expect(isUnhandled(decodeMidi([0x94, 0x14, 0], s))).toBe(false);  // note-on with velocity 0
+    expect(decodeMidi([0x84, 0x1b, 0], s)).toEqual([]);               // note-off
+    expect(isUnhandled(decodeMidi([0x84, 0x1b, 0], s))).toBe(false);
+    expect(decodeMidi([0x95, 0x14, 127], s)).toEqual([deck("B", "pad", 0)]); // B is still on Cue
+    decodeMidi([0x90, 0x20, 127], s); // Shift down
+    expect(decodeMidi([0x94, 0x16, 127], s)).toEqual([jump("A", 2, true)]);
+    expect(decodeMidi([0x95, 0x16, 127], s)).toEqual([deck("B", "pad", 2)]); // the cue bank reads the note only, as before
+    decodeMidi([0x90, 0x20, 0], s);
+    expect(decodeMidi([0x94, 0x16, 127], s)).toEqual([jump("A", 2)]);
+    expect(decodeMidi([0x94, 0x16, 127], s, tag)).toEqual([k("3", "Digit3")]); // /tag keeps its keys
+  });
+
+  test("in the cue, tag and status banks a pad release is still an unknown message, as before", () => {
+    const s = createMidiState();
+    for (const mode of [0x00, 0x0d, 0x0b]) {
+      decodeMidi([0x94, mode, 127], s);
+      expect(isUnhandled(decodeMidi([0x94, 0x14, 0], s))).toBe(true);
+      expect(isUnhandled(decodeMidi([0x84, 0x14, 0], s))).toBe(true);
+    }
+  });
+
+  test("FADER CUTS mode: crossfader messages are dropped while a pad is held there and shortly after, never otherwise", () => {
+    const s = createMidiState();
+    const at = (now: number) => ({ tagRoute: false, now });
+    const xf = (now: number) => decodeMidi([0xbf, 0x08, 127], s, at(now));
+    const moved = [{ kind: "mixer", control: "crossfader", value: 1 }];
+    expect(xf(0)).toEqual(moved);
+    decodeMidi([0x94, 0x14, 127], s, at(10)); // a cue-bank pad: no guard
+    expect(xf(20)).toEqual(moved);
+    decodeMidi([0x94, 0x07, 127], s, at(30));
+    expect(xf(40)).toEqual(moved); // the mode alone drops nothing
+    decodeMidi([0x94, 0x15, 127], s, at(1000));
+    expect(xf(1010)).toEqual([]);
+    expect(isUnhandled(xf(1010))).toBe(false);
+    decodeMidi([0x94, 0x16, 127], s, at(1100));
+    decodeMidi([0x84, 0x15, 0], s, at(1200));
+    expect(xf(1300)).toEqual([]); // pad 3 is still held
+    decodeMidi([0x94, 0x1e, 0], s, at(1400)); // let go as its Shift note: the same pad
+    expect(xf(1400 + CUT_GUARD_TAIL_MS - 1)).toEqual([]);
+    expect(xf(1400 + CUT_GUARD_TAIL_MS)).toEqual(moved);
+    // A release that never arrives cannot switch the crossfader off.
+    decodeMidi([0x94, 0x14, 127], s, at(5000));
+    expect(xf(5000 + CUT_GUARD_HOLD_MS - 1)).toEqual([]);
+    expect(xf(5000 + CUT_GUARD_HOLD_MS)).toEqual(moved);
+    // Leaving the mode forgets the held pads; on /tag the guard still follows the controller's own mode.
+    decodeMidi([0x94, 0x14, 127], s, at(20000));
+    decodeMidi([0x94, 0x00, 127], s, at(20010));
+    expect(xf(20020)).toEqual(moved);
+    decodeMidi([0x95, 0x07, 127], s, at(30000));
+    decodeMidi([0x95, 0x14, 127], s, { tagRoute: true, now: 30010 });
+    expect(xf(30020)).toEqual([]);
   });
 
   test("tag bank pads: 1-8 = energy 0-7, Shift + pad = darkness 8-15; status bank pads 0-6; the other deck is unaffected", () => {

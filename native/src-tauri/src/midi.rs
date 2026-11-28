@@ -23,6 +23,8 @@ const RAW_MAX: usize = 8 * 1024; // raw eval result, rejected before queuing
 const JSON_MAX: usize = 4 * 1024;
 const LED_ON: u8 = 0x7F;
 const LED_DIM: u8 = 0x01;
+// The Fader Cuts mode button, lit. Mixxx's script: "for \"fader cuts\" 0x09 works better than 0x7F for some reason (0x7F turns the other lamps to a bit brighter)".
+const LED_CUTS: u8 = 0x09;
 const RANGE_PCT_DEFAULT: u8 = 8; // the pitch-range LED (90+ch 0E) shows the span in percent
 // Returns a primitive string and never throws; wry JSON-encodes it, so the callback receives a JSON string literal.
 const SNAPSHOT_JS: &str = r#"(()=>{try{const f=window.__cratemindDecks;const s=typeof f==="function"?JSON.stringify(f()):"";return typeof s==="string"?s:""}catch(e){return ""}})()"#;
@@ -87,7 +89,7 @@ const PITCH_SCREEN_SIGN: i32 = 1;
 
 fn deck(raw: RawDeck) -> Deck {
     let rate = if raw.rate.is_finite() { raw.rate.clamp(0.5, 1.5) } else { 1.0 };
-    Deck { playing: raw.playing, bpm_x100: clamp_u32(raw.bpm * rate * 100.0, 99_900.0), pitch_x10000: ((rate - 1.0) * 10_000.0).round() as i32 * PITCH_SCREEN_SIGN, keylock: raw.keylock, pos_ms: clamp_u32(raw.position_ms, 86_400_000.0), dur_ms: clamp_u32(raw.duration_ms, 86_400_000.0), pads: raw.pads, level: raw.level.clamp(0.0, 1.0), bar_phase: raw.bar_phase.clamp(-1.0, 1.0), cue_set: raw.cue_set, range_pct: if raw.range_pct.is_finite() { raw.range_pct.clamp(1.0, 100.0).round() as u8 } else { RANGE_PCT_DEFAULT }, sync_flash: raw.sync_flash, loop_on: raw.loop_on, bank: if raw.bank.is_finite() { raw.bank.clamp(0.0, 2.0).round() as u8 } else { 0 }, note_flash: if raw.note_flash.is_finite() { raw.note_flash.clamp(0.0, 3.0).round() as u8 } else { 0 } }
+    Deck { playing: raw.playing, bpm_x100: clamp_u32(raw.bpm * rate * 100.0, 99_900.0), pitch_x10000: ((rate - 1.0) * 10_000.0).round() as i32 * PITCH_SCREEN_SIGN, keylock: raw.keylock, pos_ms: clamp_u32(raw.position_ms, 86_400_000.0), dur_ms: clamp_u32(raw.duration_ms, 86_400_000.0), pads: raw.pads, level: raw.level.clamp(0.0, 1.0), bar_phase: raw.bar_phase.clamp(-1.0, 1.0), cue_set: raw.cue_set, range_pct: if raw.range_pct.is_finite() { raw.range_pct.clamp(1.0, 100.0).round() as u8 } else { RANGE_PCT_DEFAULT }, sync_flash: raw.sync_flash, loop_on: raw.loop_on, bank: if raw.bank.is_finite() { raw.bank.clamp(0.0, 3.0).round() as u8 } else { 0 }, note_flash: if raw.note_flash.is_finite() { raw.note_flash.clamp(0.0, 3.0).round() as u8 } else { 0 } }
 }
 
 // `raw` is what the eval callback received: a JSON string literal containing the snapshot JSON.
@@ -134,8 +136,10 @@ fn deck_messages(ch: u8, deck: Option<&Deck>, tag_route: bool) -> Vec<Vec<u8>> {
     ];
     let kl = if d.keylock { LED_ON } else { 0x00 };
     m.extend([vec![0x80 + ch, 0x0D, kl], vec![0x90 + ch, 0x0D, kl], vec![0x90 + ch, 0x0E, deck.map_or(RANGE_PCT_DEFAULT, |d| d.range_pct)]]);
-    // Pad modes: Auto Loop (0D) = tag bank, Sampler (0B) = status bank; the other mode buttons stay dim.
-    m.extend([(0x0D, d.bank == 1), (0x07, false), (0x0B, d.bank == 2), (0x0F, false), (0x02, false)].map(|(c, on)| vec![0x94 + ch, c, led(on && deck.is_some())]));
+    // Pad modes: Auto Loop (0D) = tag bank, Fader Cuts (07) = jump bank, Sampler (0B) = status bank; the Shift variants stay dim.
+    // In the jump bank the page reports in `pads` which jumps can be made now, so the pad lights below need nothing more.
+    m.extend([(0x0D, d.bank == 1), (0x0B, d.bank == 2), (0x0F, false), (0x02, false)].map(|(c, on)| vec![0x94 + ch, c, led(on && deck.is_some())]));
+    m.push(vec![0x94 + ch, 0x07, if d.bank == 3 && deck.is_some() { LED_CUTS } else { LED_DIM }]);
     // Transition-note buttons: FX unit 1 select is 98 00-02, unit 2 is 99 03-05; the pressed one flashes.
     m.extend((0..3u8).map(|i| vec![0x98 + ch, ch * 3 + i, led(d.note_flash == i + 1)]));
     m.extend((0..8u8).map(|i| vec![0x94 + ch, 0x14 + i, led(d.pads[i as usize] && !tag_route)]));
@@ -496,12 +500,20 @@ mod tests {
         let cue = msgs(Deck { loop_on: true, ..loaded() }, 1);
         assert!(cue.contains(&vec![0x95, 0x40, 0x7F]) && cue.contains(&vec![0x95, 0x00, 0x7F]) && cue.contains(&vec![0x95, 0x0D, 0x01]) && cue.contains(&vec![0x95, 0x0B, 0x01]));
         assert!(msgs(loaded(), 1).contains(&vec![0x95, 0x40, 0x01]));
-        // Tag bank lights Auto Loop (0D), status bank lights Sampler (0B); Cue dims; the other mode buttons never light.
+        // Tag bank lights Auto Loop (0D), status bank lights Sampler (0B); Cue dims; the Shift variants never light.
         let tag = msgs(Deck { bank: 1, ..loaded() }, 0);
         assert!(tag.contains(&vec![0x94, 0x0D, 0x7F]) && tag.contains(&vec![0x94, 0x00, 0x01]) && tag.contains(&vec![0x94, 0x0B, 0x01]));
         let status = msgs(Deck { bank: 2, ..loaded() }, 0);
         assert!(status.contains(&vec![0x94, 0x0B, 0x7F]) && status.contains(&vec![0x94, 0x0D, 0x01]) && status.contains(&vec![0x94, 0x00, 0x01]));
         for m in [&tag, &status] { assert!([0x07, 0x0F, 0x02].iter().all(|c| m.contains(&vec![0x94, *c, 0x01]))); }
+        // Jump bank lights Fader Cuts (07) at Mixxx's 0x09 and nothing else; its pads light from `pads` like the cue pads.
+        let jump = msgs(Deck { bank: 3, pads: [false, false, true, true, true, true, false, false], ..loaded() }, 1);
+        assert!(jump.contains(&vec![0x95, 0x07, 0x09]) && [0x00, 0x0D, 0x0B, 0x0F, 0x02].iter().all(|c| jump.contains(&vec![0x95, *c, 0x01])));
+        assert!(jump.contains(&vec![0x95, 0x14, 0x01]) && jump.contains(&vec![0x95, 0x16, 0x7F]) && jump.contains(&vec![0x95, 0x19, 0x7F]) && jump.contains(&vec![0x95, 0x1B, 0x01]));
+        assert!(deck_messages(1, Some(&Deck { bank: 3, ..loaded() }), true).contains(&vec![0x95, 0x16, 0x01]), "/tag keeps the pads dim");
+        let mut fb = Feedback::default();
+        fb.changed(msgs(loaded(), 0));
+        assert_eq!(fb.changed(msgs(Deck { bank: 3, ..loaded() }, 0)), vec![vec![0x94, 0x00, 0x01], vec![0x94, 0x07, 0x09]]);
         // An unloaded deck shows no mode, whatever the defaults are.
         let none = deck_messages(0, None, false);
         assert!([0x00, 0x0D, 0x0B, 0x40].iter().all(|c| none.contains(&vec![0x94, *c, 0x01])));
@@ -525,7 +537,7 @@ mod tests {
         let a = parse(DECK).unwrap().decks[0].clone().unwrap();
         assert_eq!((a.loop_on, a.bank, a.note_flash), (true, 1, 2));
         let bank = |v: &str| parse(&DECK.replace(r#""bank":1"#, &format!(r#""bank":{v}"#))).unwrap().decks[0].clone().unwrap().bank;
-        assert_eq!((bank("0"), bank("2"), bank("7"), bank("-3"), bank("1.4")), (0, 2, 2, 0, 1));
+        assert_eq!((bank("0"), bank("2"), bank("3"), bank("7"), bank("-3"), bank("1.4")), (0, 2, 3, 3, 0, 1));
         let flash = |v: &str| parse(&DECK.replace(r#""noteFlash":2"#, &format!(r#""noteFlash":{v}"#))).unwrap().decks[0].clone().unwrap().note_flash;
         assert_eq!((flash("0"), flash("3"), flash("9")), (0, 3, 3));
         assert!(parse(&DECK.replace(r#""loop":true"#, r#""loop":1"#)).is_none(), "non-bool loop");

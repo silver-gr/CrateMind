@@ -94,7 +94,7 @@ const MIXER_LABEL: Record<MixerControl, string> = {
   volume: "Ένταση", crossfader: "Crossfader", eq: "EQ", filter: "Φίλτρο", pitch: "Pitch fader", trim: "Trim", master: "Master",
   cueGain: "Ένταση ακουστικών", cueMix: "Μίξη ακουστικών", bend: "Bend", nudge: "Jog nudge", keylock: "Key lock",
 };
-const BANK_LABEL: Record<PadBank, string> = { cue: "Cue", tag: "Βαθμολόγηση", status: "Κατάσταση" };
+const BANK_LABEL: Record<PadBank, string> = { cue: "Cue", tag: "Βαθμολόγηση", jump: "Jump", status: "Κατάσταση" };
 const EQ_LABEL = { hi: "HI", mid: "MID", lo: "LOW" } as const;
 const sign = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 
@@ -103,6 +103,7 @@ export function describeMidiOutput(o: MidiOutput): string {
   switch (o.kind) {
     case "key": return `Πλήκτρο ${o.shiftKey ? "Shift + " : ""}${o.key}`;
     case "bank": return `Deck ${o.deck} · Ομάδα pads: ${BANK_LABEL[o.bank]}`;
+    case "jump": return `Deck ${o.deck} · ${o.shifted ? "Shift + " : ""}Pad jump ${o.pad + 1}`;
     case "deck": {
       const pad = o.cmd === "pad" || o.cmd === "pad-delete" ? ` ${o.value + 1}` : "";
       return o.cmd === "note" ? `${DECK_CMD_LABEL.note} (FX ${o.deck === "A" ? 1 : 2})` : `Deck ${o.deck} · ${DECK_CMD_LABEL[o.cmd]}${pad}`;

@@ -11,7 +11,8 @@ import { setFxPickerPeek } from "./fxPickerPeek";
 import { deckLayerWarningDue, describeMidiOutputs, noteRawMidi, noteUnhandledMidi, rawMidiLogOn } from "./midiDiagnostics";
 import { deckTransportOf, transportOwnerOf } from "./mix/deckTransport";
 import { ccToBipolar, getMixer, releaseBends, setCrossfader, setDeckBend, setDeckEq, setDeckFilter, setDeckPitchFromController, setDeckTrim, setCueGain, setCueMix, setMasterGain, setMidiConnected, setMixerVolume, toggleKeylock, type EqBand } from "./mixer";
-import { resetPadBanks, setPadBank, type PadBank } from "./padBank";
+import { pressJumpPad } from "./jumpPadActions";
+import { getPadBank, resetPadBanks, setPadBank, setPadShift, type PadBank } from "./padBank";
 import { lastPlayingDeck } from "./lastPlayingDeck";
 import type { DeckId } from "./player";
 import { getPref } from "./prefs";
@@ -63,6 +64,8 @@ export type MidiOutput =
   | { kind: "action"; action: MidiAction }
   | ({ kind: "deck" } & DeckCommand)
   | { kind: "bank"; deck: DeckId; bank: PadBank }
+  /** A jump-bank pad (0..7): whole bars (`JUMP_BARS`), or with Shift a measured part of the track (lib/jumpPads.ts). */
+  | { kind: "jump"; deck: DeckId; pad: number; shifted: boolean }
   | { kind: "mixer"; control: "volume"; deck: DeckId; value: number }
   | { kind: "mixer"; control: "crossfader"; value: number }
   | { kind: "mixer"; control: "eq"; deck: DeckId; band: EqBand; value: number }
@@ -86,10 +89,13 @@ export type MidiOutput =
  * `loadPressedAt`: press time per Load button, decided on release (tap = load, hold = add to set).
  * `pitchMsb`: last coarse byte of the 14-bit pitch fader per deck; null until seen and after disconnect.
  * `paddle`: last FX paddle position per deck; null until seen and after disconnect (the first value is only a baseline).
+ * `cuts`: the controller's own pad mode is FADER CUTS on that deck, as far as its mode buttons have said. `cutPads`: the
+ * pads held there (one bit each), `cutPressedAt` the last press and `cutGuardUntil` the tail after the last release (ms clock).
  */
 export type MidiState = {
   shift: boolean; loadPressedAt: Record<DeckId, number | null>; pitchMsb: Record<DeckId, number | null>; bank: Record<DeckId, PadBank>;
   paddle: Record<DeckId, PaddlePosition | null>;
+  cuts: Record<DeckId, boolean>; cutPads: Record<DeckId, number>; cutPressedAt: number; cutGuardUntil: number;
 };
 /**
  * `tagRoute`: on /tag the pads keep their v1 meaning (digits / tagging letters). `now`: ms clock.
@@ -100,6 +106,7 @@ export type MidiState = {
 export type MidiContext = { tagRoute: boolean; now: number; nudge?: (deck: DeckId) => boolean; fxPick?: boolean };
 export const createMidiState = (): MidiState => ({
   shift: false, loadPressedAt: { A: null, B: null }, pitchMsb: { A: null, B: null }, bank: { A: "cue", B: "cue" }, paddle: { A: null, B: null },
+  cuts: { A: false, B: false }, cutPads: { A: 0, B: 0 }, cutPressedAt: 0, cutGuardUntil: 0,
 });
 const EQ_CC: Record<number, EqBand> = { 0x17: "hi", 0x18: "mid", 0x19: "lo" };
 /** Load held at least this long (ms) adds to the set instead of loading the deck. */
@@ -139,15 +146,32 @@ export const CUE_MIX_CC = 0x0d;
 const delta7 = (v: number) => (v >= 64 ? v - 128 : v);
 const key = (k: string, code: string, shiftKey = false): MidiOutput => ({ kind: "key", key: k, code, shiftKey });
 const deckOf = (ch: number): DeckId => (ch === 0 ? "A" : "B");
-/** Pad mode buttons (9(4+n)): Cue 00 / Shift 02, Auto Loop 0D (tag bank), Sampler 0B / Shift 0F (status bank). */
-const PAD_MODE_NOTES: Record<number, PadBank> = { 0x00: "cue", 0x02: "cue", 0x0d: "tag", 0x0b: "status", 0x0f: "status" };
+/** Pad mode buttons (9(4+n)): Cue 00 / Shift 02, Auto Loop 0D (tag bank), Fader Cuts 07 (jump bank), Sampler 0B / Shift 0F
+ * (status bank). Auto Loop and Fader Cuts send the same note with Shift (Mixxx's script: "The mixer doesn't consider these
+ * to have shift"). */
+const PAD_MODE_NOTES: Record<number, PadBank> = { 0x00: "cue", 0x02: "cue", 0x0d: "tag", 0x07: "jump", 0x0b: "status", 0x0f: "status" };
+export const FADER_CUTS_NOTE = 0x07;
+/**
+ * In its FADER CUTS mode the controller itself does something with the pads: Mixxx's script says "fadercut pads are
+ * controlled by hardware of firmware in this mode" and "they rapidly move the crossfader ... releasing it causes the GUI
+ * crossfader to return to the position of physical crossfader". Whether those moves arrive here as crossfader messages
+ * (BF 08) is unconfirmed on the hardware; in case they do, crossfader messages are dropped while a pad is held in that mode
+ * (for at most CUT_GUARD_HOLD_MS after the last press, so a missed release cannot switch the crossfader off) and for
+ * CUT_GUARD_TAIL_MS after the last pad is let go.
+ */
+export const CUT_GUARD_HOLD_MS = 5000;
+export const CUT_GUARD_TAIL_MS = 300;
+const cutGuarded = (state: MidiState, now: number) =>
+  now < state.cutGuardUntil || ((state.cutPads.A | state.cutPads.B) !== 0 && now - state.cutPressedAt < CUT_GUARD_HOLD_MS);
 /** Auto Loop row (9(4+n)) with Shift variants in the comment: 40 on/off (41), 34 half (36 loop in), 35 double (37 loop out). */
 const LOOP_NOTES: Record<number, DeckCommand["cmd"]> = { 0x40: "loop-toggle", 0x34: "loop-half", 0x35: "loop-double", 0x36: "loop-in", 0x37: "loop-out" };
 
-/** A pad press off /tag: what it does depends on the deck's pad bank. Shift + pad is d1 >= 0x1C. */
-function padOutputs(deck: DeckId, d1: number, bank: PadBank): MidiOutput[] {
+/** A pad press off /tag: what it does depends on the deck's pad bank. Shift + pad is d1 >= 0x1C. In the jump bank the Shift
+ * button's own state counts too: whether the pads change their notes with Shift in FADER CUTS mode is unconfirmed. */
+function padOutputs(deck: DeckId, d1: number, bank: PadBank, shiftHeld: boolean): MidiOutput[] {
   const pad = (d1 - 0x14) % 8;
   const shifted = d1 >= 0x1c;
+  if (bank === "jump") return [{ kind: "jump", deck, pad, shifted: shifted || shiftHeld }];
   if (bank === "tag") return [{ kind: "deck", deck, cmd: "tag", value: pad + (shifted ? 8 : 0) }];
   if (bank === "status") return !shifted && pad < STATUS_PAD_KEYS.length ? [{ kind: "deck", deck, cmd: "status", value: pad }] : [];
   return [{ kind: "deck", deck, cmd: shifted ? "pad-delete" : "pad", value: pad }];
@@ -175,18 +199,30 @@ export function decodeMidi(
   if (press && (status === 0x90 || status === 0x91) && d1 === 0x00) {
     return [{ kind: "deck", deck: deckOf(ch), cmd: "toggle", value: 0 }];
   }
+  // Pads in the controller's FADER CUTS mode: which are held (see cutGuarded). A release there is handled and does nothing.
+  if ((status === 0x94 || status === 0x95 || status === 0x84 || status === 0x85) && d1 >= 0x14 && d1 <= 0x23 && state.cuts[deckOf(ch - 4)]) {
+    const bit = 1 << ((d1 - 0x14) % 8);
+    if (press) { state.cutPads[deckOf(ch - 4)] |= bit; state.cutPressedAt = ctx.now; }
+    else {
+      state.cutPads[deckOf(ch - 4)] &= ~bit;
+      if ((state.cutPads.A | state.cutPads.B) === 0) state.cutGuardUntil = ctx.now + CUT_GUARD_TAIL_MS;
+      return [];
+    }
+  }
   if (press && status === 0x94 && d1 >= 0x14 && d1 <= 0x23) {
-    if (!ctx.tagRoute) return padOutputs("A", d1, state.bank.A);
+    if (!ctx.tagRoute) return padOutputs("A", d1, state.bank.A, state.shift);
     const n = ((d1 - 0x14) % 8) + 1;
     return [key(String(n), `Digit${n}`, d1 >= 0x1c)];
   }
   if (press && status === 0x95 && d1 >= 0x14 && d1 <= (ctx.tagRoute ? 0x1a : 0x23)) {
-    if (!ctx.tagRoute) return padOutputs("B", d1, state.bank.B);
+    if (!ctx.tagRoute) return padOutputs("B", d1, state.bank.B, state.shift);
     const k = STATUS_PAD_KEYS[d1 - 0x14];
     return [key(k, `Key${k.toUpperCase()}`)];
   }
   if (press && (status === 0x94 || status === 0x95) && PAD_MODE_NOTES[d1]) {
     state.bank[deckOf(ch - 4)] = PAD_MODE_NOTES[d1];
+    state.cuts[deckOf(ch - 4)] = d1 === FADER_CUTS_NOTE;
+    state.cutPads[deckOf(ch - 4)] = 0;
     return [{ kind: "bank", deck: deckOf(ch - 4), bank: PAD_MODE_NOTES[d1] }];
   }
   if (press && (status === 0x94 || status === 0x95) && LOOP_NOTES[d1]) return [{ kind: "deck", deck: deckOf(ch - 4), cmd: LOOP_NOTES[d1], value: 0 }];
@@ -241,6 +277,7 @@ export function decodeMidi(
     return [];
   }
   if (status === 0xbf && d1 === 0x08) {
+    if (cutGuarded(state, ctx.now)) return [];
     return [{ kind: "mixer", control: "crossfader", value: d2 / 63.5 - 1 }];
   }
   // Cue: 01, or 05 with Shift (hardware capture). Either release ends a preview, so Shift pressed mid-hold can't strand it.
@@ -388,7 +425,10 @@ export function installMidiBridge(): () => void {
     for (const m of detail) {
       if (!Array.isArray(m) || m.length !== 3 || !m.every((n) => Number.isInteger(n) && n >= 0 && n <= 255)) continue;
       const msg = m as [number, number, number];
+      // The on-screen switch may have changed a bank since the last message.
+      state.bank.A = getPadBank("A"); state.bank.B = getPadBank("B");
       const outputs = decodeMidi(msg, state, ctx);
+      setPadShift(state.shift);
       // The FX pickers a Shift + BEATS step opened close as soon as Shift is up (a no-op while they are closed).
       if (!state.shift) setFxPickerPeek(null);
       if (rawMidiLogOn()) noteRawMidi(msg, describeMidiOutputs(outputs, isUnhandled(outputs), msg));
@@ -420,6 +460,10 @@ export function installMidiBridge(): () => void {
           else toggleKeylock(o.deck);
         } else if (o.kind === "bank") {
           setPadBank(o.deck, o.bank);
+        } else if (o.kind === "jump") {
+          // As a cue pad's jump: not guarded by hasOpenSurface. Refused inside while a transition owns the deck.
+          bus.flush();
+          pressJumpPad(o.deck, o.pad, o.shifted);
         } else if (o.kind === "fxrack") {
           // Not guarded by hasOpenSurface: a held effect must always be able to end.
           if (o.control === "paddle") paddle(o.deck, o.value);
@@ -443,6 +487,7 @@ export function installMidiBridge(): () => void {
       // A held nudge goes now, even when setMidiConnected(false) below finds the controller already counted as gone.
       nudge.release("A"); nudge.release("B");
       state.pitchMsb = { A: null, B: null }; state.bank = { A: "cue", B: "cue" }; state.paddle = { A: null, B: null };
+      state.shift = false; state.cuts = { A: false, B: false }; state.cutPads = { A: 0, B: 0 }; state.cutGuardUntil = 0;
       resetPadBanks();
       knobs.reset();
       controllerDisconnected();

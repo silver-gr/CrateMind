@@ -1,10 +1,11 @@
 import { getMixer } from "./mixer";
-import { PAD_BANK_CODE, getPadBank } from "./padBank";
+import { jumpPadLights } from "./jumpPadActions";
+import { PAD_BANK_CODE, getPadBank, getPadShift } from "./padBank";
 
 // Page snapshot polled by the desktop host (~20 Hz) to drive controller feedback.
 // Keys are a contract with native/src-tauri: emit exactly these, numbers only.
 // `cueSet`: a main cue is set. `rangePct`: pitch fader span in percent. `syncFlash`: the Sync LED, lit while the deck's Sync lock is on (the key keeps its name: it is a contract).
-// `loop`: a loop is active. `bank`: pad mode (0 cue, 1 tag, 2 status). `noteFlash`: 0, or 1..3 = the transition-note button just pressed (see flashNote).
+// `loop`: a loop is active. `bank`: pad mode (0 cue, 1 tag, 2 status, 3 jump). `pads`: lit pads: the cue pads that hold a cue, and in the jump bank the jumps that can be made now (the Shift layer while Shift is held). `noteFlash`: 0, or 1..3 = the transition-note button just pressed (see flashNote).
 export type DeckTelemetry = { playing: boolean; bpm: number; positionMs: number; durationMs: number; pads: boolean[]; level: number; barPhase: number; rate: number; keylock: boolean; cueSet: boolean; rangePct: number; syncFlash: boolean; loop: boolean; bank: number; noteFlash: number };
 /** What a deck's getter reports; the flashes and the pad bank are added here from their stores. */
 export type DeckTelemetryInput = Omit<DeckTelemetry, "syncFlash" | "bank" | "noteFlash">;
@@ -33,14 +34,16 @@ function read(deck: DeckKey): DeckTelemetry | null {
   try {
     const d = getters[deck]?.();
     if (!d) return null;
+    const bank = getPadBank(deck);
+    const lit = bank === "jump" ? jumpPadLights(deck, getPadShift()) : d.pads;
     return {
       playing: d.playing === true, bpm: Math.max(0, finite(d.bpm)),
       positionMs: Math.max(0, finite(d.positionMs)), durationMs: Math.max(0, finite(d.durationMs)),
-      pads: Array.from({ length: 8 }, (_, i) => d.pads?.[i] === true),
+      pads: Array.from({ length: 8 }, (_, i) => lit?.[i] === true),
       level: Math.max(0, Math.min(1, finite(d.level))),
       rate: Number.isFinite(d.rate) && d.rate > 0 ? d.rate : 1, keylock: d.keylock === true,
       cueSet: d.cueSet === true, syncFlash: getMixer().syncLock === deck,
-      loop: d.loop === true, bank: PAD_BANK_CODE[getPadBank(deck)], noteFlash: flashNow() < noteFlashUntil ? noteFlashIndex : 0,
+      loop: d.loop === true, bank: PAD_BANK_CODE[bank], noteFlash: flashNow() < noteFlashUntil ? noteFlashIndex : 0,
       rangePct: Number.isFinite(d.rangePct) ? Math.max(1, Math.min(100, Math.round(d.rangePct))) : 8,
       barPhase: typeof d.barPhase === "number" && Number.isFinite(d.barPhase) ? Math.max(-1, Math.min(1, d.barPhase)) : -1,
     };
