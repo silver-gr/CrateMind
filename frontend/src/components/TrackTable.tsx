@@ -375,7 +375,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
         ref={parentRef}
         className={cn(
           // Full: no scroll-fade mask, as a masked ancestor stops the sticky header's backdrop blur (rows would show through its glass).
-          "min-h-0 min-w-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]",
+          "min-h-0 min-w-0 flex-1 overflow-y-scroll [scrollbar-gutter:stable]",
           compact ? "scroll-fade-y overflow-x-hidden" : "overflow-x-auto",
         )}
       >

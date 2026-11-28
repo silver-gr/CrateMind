@@ -78,8 +78,10 @@ import type {
   SetTransition,
   Track,
 } from "../lib/types";
-import SpecularButton from "../components/ui/SpecularButton";
 
+
+/** Where a side panel's fold chevron sits while the panel is open: the right end of its caption row, taking no room of its own. */
+const PANEL_FOLD_AT = "right-2 top-2.5";
 
 const transitionsByPair = (list: SetTransition[]) =>
   Object.fromEntries(list.map(t => [pairKey(t.from_track_id, t.to_track_id), t]));
@@ -704,8 +706,8 @@ export default function SetBuilder() {
     return Object.fromEntries(rows.map(row => [row.track.id, isMixable(row.track, sampleRate)]));
   }, [rows]);
 
-  // «Αναπαραγωγή ως μίξη» sits under the set picker; with that panel folded (focus mode, portrait phones) it moves to
-  // the timeline footer so the mix can still be started and stopped.
+  // «Αναπαραγωγή ως μίξη» sits under the set picker; with that panel folded (focus mode, portrait phones) it floats at
+  // the timeline's bottom right so the mix can still be started and stopped.
   const mixDisabled = setMix === "stopping" || (setMix === "idle" && (rows.length < 2 || setId === null || loadedSetId !== setId || savingOrder));
   const mixButton = (
     <Button type="button" variant="outline" size="sm" onClick={toggleSetMix} disabled={mixDisabled}>
@@ -790,11 +792,11 @@ export default function SetBuilder() {
           <button type="button" onClick={() => setCandidatesFolded(!candidatesFolded)} aria-expanded={!candidatesFolded}
             aria-label={candidatesFolded ? "Εμφάνιση υποψηφίων tracks" : "Απόκρυψη υποψηφίων tracks"}
             title={candidatesFolded ? "Εμφάνιση υποψηφίων tracks" : "Απόκρυψη υποψηφίων tracks"}
-            className="absolute right-0.5 top-0.5 z-40 flex size-5 items-center justify-center rounded text-cm-muted transition hover:bg-cm-cyan/10 hover:text-cm-cyan focus-visible:outline-2 focus-visible:outline-cm-cyan motion-safe:active:scale-95 after:absolute after:-inset-1.5">
+            className={`absolute z-40 flex size-5 items-center justify-center rounded text-cm-muted transition hover:bg-cm-cyan/10 hover:text-cm-cyan focus-visible:outline-2 focus-visible:outline-cm-cyan motion-safe:active:scale-95 after:absolute after:-inset-1.5 ${candidatesFolded ? "right-0.5 top-0.5" : PANEL_FOLD_AT}`}>
             {candidatesFolded ? <ChevronRight className="size-3.5" /> : <ChevronLeft className="size-3.5" />}
           </button>
           {!candidatesFolded && (<>
-          <div className="border-b border-cm-contrast/10 p-3 pr-7">
+          <div className="border-b border-cm-contrast/10 p-3">
             <SectionHeader>Υποψήφια tracks</SectionHeader>
             <div className="relative">
               <Search className="pointer-events-none absolute z-10 left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-cm-faint" />
@@ -835,7 +837,7 @@ export default function SetBuilder() {
         </PageLeftRail>
 
         {/* timeline */}
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="relative flex min-w-0 flex-1 flex-col">
           <ActionContextMenu menu={timelineMenu} rowSelector="[data-set-position],[data-set-connector]"
             pick={row => {
               // A connector belongs to the row card just before it.
@@ -845,7 +847,7 @@ export default function SetBuilder() {
               return card === row ? { first: rows[i].position } : i + 1 < rows.length ? { second: i } : null;
             }}>
           <div className={`flex min-h-0 flex-1 flex-col ${BROWSE_FOCUS_CLASS}`} {...setBrowse.bind}>
-          <motion.div ref={timelineRef} layoutScroll className="scroll-fade-y min-h-0 flex-1 overflow-auto" aria-busy={savingOrder}>
+          <motion.div ref={timelineRef} layoutScroll className="scroll-fade-y min-h-0 flex-1 overflow-auto pb-14" aria-busy={savingOrder}>
             <SetTimeline
               key={setId}
               rows={loadedSetId === setId ? rows : []}
@@ -881,15 +883,14 @@ export default function SetBuilder() {
           </motion.div>
           </div>
           </ActionContextMenu>
-          <div className="flex flex-wrap items-center gap-2 border-t border-cm-contrast/10 p-2">
-            <SpecularButton onClick={markPlayed} disabled={setId === null} size="sm">
-              <Play className="h-3 w-3" /> Σήμανση set ως παιγμένο
-            </SpecularButton>
-            {analysisFolded && mixButton}
+          {/* No footer bar: focus mode is a floating button at the timeline's bottom right, and with the analysis panel
+              folded (focus mode, portrait phones) the mix button floats beside it. */}
+          <div className="pointer-events-none absolute bottom-3 right-4 z-30 flex items-center gap-2">
+            {analysisFolded && <div className="pointer-events-auto rounded-md surface-menu">{mixButton}</div>}
             <button type="button" onClick={() => setFocus(!focused)} aria-pressed={focused}
               aria-label={focused ? "Εμφάνιση panels και πλαϊνής μπάρας" : "Εστίαση στο set: απόκρυψη panels και πλαϊνής μπάρας"}
               title={focused ? "Εμφάνιση panels και πλαϊνής μπάρας" : "Εστίαση στο set"}
-              className="ml-auto flex size-8 items-center justify-center rounded-lg text-cm-muted transition hover:bg-cm-cyan/10 hover:text-cm-cyan focus-visible:outline-2 focus-visible:outline-cm-cyan motion-safe:active:scale-95">
+              className="pointer-events-auto flex size-10 items-center justify-center rounded-full border border-cm-contrast/12 text-cm-muted shadow-lg surface-menu transition hover:border-cm-cyan/40 hover:text-cm-cyan focus-visible:outline-2 focus-visible:outline-cm-cyan motion-safe:active:scale-95">
               {focused ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
             </button>
           </div>
@@ -904,7 +905,7 @@ export default function SetBuilder() {
           <button type="button" onClick={() => setAnalysisFolded(!analysisFolded)} aria-expanded={!analysisFolded}
             aria-label={analysisFolded ? "Εμφάνιση panel ανάλυσης" : "Απόκρυψη panel ανάλυσης"}
             title={analysisFolded ? "Εμφάνιση panel ανάλυσης" : "Απόκρυψη panel ανάλυσης"}
-            className="absolute left-0.5 top-0.5 z-40 flex size-5 items-center justify-center rounded text-cm-muted transition hover:bg-cm-cyan/10 hover:text-cm-cyan focus-visible:outline-2 focus-visible:outline-cm-cyan motion-safe:active:scale-95 after:absolute after:-inset-1.5">
+            className={`absolute z-40 flex size-5 items-center justify-center rounded text-cm-muted transition hover:bg-cm-cyan/10 hover:text-cm-cyan focus-visible:outline-2 focus-visible:outline-cm-cyan motion-safe:active:scale-95 after:absolute after:-inset-1.5 ${analysisFolded ? "left-0.5 top-0.5" : PANEL_FOLD_AT}`}>
             {analysisFolded ? <ChevronLeft className="size-3.5" /> : <ChevronRight className="size-3.5" />}
           </button>
           {!analysisFolded && (<>
@@ -916,7 +917,7 @@ export default function SetBuilder() {
             {...rightHandleProps}
           />
           <ActionContextMenu menu={{ entries: () => setEntries }} pick={() => (setId !== null && loadedSetId === setId ? setId : null)}>
-          <div className="panel-head-edge shrink-0 p-3 pl-7" data-set-controls>
+          <div className="panel-head-edge shrink-0 p-3" data-set-controls>
             <div className="mb-1.5 micro-label text-cm-faint">Επιλεγμένο set</div>
             <div className="flex min-w-0 items-center gap-2">
               <Select value={setId !== null ? String(setId) : ""}

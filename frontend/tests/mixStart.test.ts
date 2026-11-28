@@ -226,10 +226,12 @@ describe("Set Builder wiring", () => {
     expect(src).toContain("MIX_COPY.stopMix");
   });
 
-  test("with the analysis panel folded (focus mode, portrait phones) the mix button moves to the timeline footer", () => {
-    const footer = src.indexOf("Σήμανση set ως παιγμένο");
+  test("with the analysis panel folded (focus mode, portrait phones) the mix button floats at the timeline's bottom right; there is no footer bar", () => {
+    const timeline = src.indexOf("{/* timeline */}");
     const panel = src.indexOf("data-set-controls");
-    expect(src.slice(footer, src.indexOf("{/* analysis + recommendations */}"))).toContain("{analysisFolded && mixButton}");
+    expect(src.slice(timeline, src.indexOf("{/* analysis + recommendations"))).toMatch(/\{analysisFolded && <div[^>]*>\{mixButton\}<\/div>\}/);
+    // «Σήμανση set ως παιγμένο» lives only in the set's menus now (the owner's choice of 2026-11-29).
+    expect(src).not.toContain("Σήμανση set ως παιγμένο");
     expect(src.slice(panel, src.indexOf("<aside", panel))).toContain("{mixButton}");
   });
 });

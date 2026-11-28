@@ -189,6 +189,8 @@
   --cm-contrast: oklch(1 0 0);
   --cm-scroll-thumb: oklch(1 0 0 / 0.14);
   --cm-scroll-thumb-hi: oklch(1 0 0 / 0.26);
+  --cm-scroll-line: oklch(1 0 0 / 0.09);
+  --cm-scroll-gutter: oklch(1 0 0 / 0.025);
   --cm-aurora-static:
     radial-gradient(60rem 40rem at 18% -10%, oklch(0.72 0.15 205 / 0.16), transparent 62%),
     radial-gradient(48rem 36rem at 92% 10%, oklch(0.62 0.20 300 / 0.12), transparent 60%),
@@ -300,6 +302,8 @@
   --cm-contrast: oklch(0.18 0.035 274);
   --cm-scroll-thumb: oklch(0.18 0.035 274 / 0.20);
   --cm-scroll-thumb-hi: oklch(0.18 0.035 274 / 0.34);
+  --cm-scroll-line: oklch(0.18 0.035 274 / 0.12);
+  --cm-scroll-gutter: oklch(0.18 0.035 274 / 0.03);
   --cm-aurora-static:
     radial-gradient(60rem 40rem at 18% -10%, oklch(0.80 0.10 220 / 0.32), transparent 62%),
     radial-gradient(48rem 36rem at 92% 10%, oklch(0.80 0.10 300 / 0.24), transparent 60%),
@@ -712,6 +716,10 @@ body {
 [data-scrolling] { --cm-scrolling: 1; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+/* A vertical scrollbar's 10 px read as a gutter of their own: a hairline on the inner edge and a faint tint, so a list
+   that stops short of its panel's edge does not look cut off at random. (Scrollbar parts take no backdrop-filter.)
+   The track table keeps its scrollbar always on (`overflow-y-scroll`), so the line is there with few rows too. */
+::-webkit-scrollbar-track:vertical { border-left: 1px solid var(--cm-scroll-line); background: var(--cm-scroll-gutter); }
 ::-webkit-scrollbar-thumb {
   background-color: var(--cm-scroll-thumb);
   border: 3px solid transparent;
