@@ -144,6 +144,10 @@ def test_an_ordinary_run_that_finds_nobody_names_the_research_again_button(db, m
     assert first["again_waiting"] is None
     assert worker.artist_research_message(first) == "Ευρήματα έτοιμα για έλεγχο: 1 · αποτυχίες: 0"
     assert artist_intelligence.enrich_artist_profiles(db, again=True)["again_waiting"] is None
+    # A «research again» run that selects nobody never gets the hint either.
+    monkeypatch.setattr(artist_genre_research, "research_artist", lambda _: pytest.fail("nobody is due"))
+    empty = artist_intelligence.enrich_artist_profiles(db, again=True)
+    assert empty["processed"] == 0 and empty["again_waiting"] is None
 
 
 def test_normal_force_and_comparison_runs_ignore_the_again_rule(db, monkeypatch):

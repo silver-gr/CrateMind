@@ -347,7 +347,7 @@ export default function Artists() {
 function PlainArtistCard({ artist, confirmed, therapy, onLibrary }: { artist: ArtistProfile; confirmed: boolean; therapy: boolean; onLibrary: () => void }) {
   const genre = therapy ? null : artist.confirmed_genre;
   const line = isUnknownArtist(artist) ? "Κομμάτια χωρίς αναγνωρισμένο καλλιτέχνη."
-    : confirmed ? (genre ? "Επιβεβαιωμένο · δεν το αλλάζει νέα έρευνα" : "Επιβεβαιωμένο χωρίς είδος")
+    : confirmed ? (artist.confirmed_genre ? "Επιβεβαιωμένο · δεν το αλλάζει νέα έρευνα" : "Επιβεβαιωμένο χωρίς είδος")
     : artist.review?.error ? `Η τελευταία έρευνα απέτυχε: ${artist.review.error}`
     : "Χωρίς εύρημα έρευνας ακόμη.";
   return (

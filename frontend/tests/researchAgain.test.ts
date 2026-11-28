@@ -28,7 +28,7 @@ test("the dialog states count, model, duration, the confirmed rule, the keep-old
   expect(text).toContain("μένει το παλιό");
   expect(text).toContain("να τη διακόψεις");
   expect(text).toContain("να τη συνεχίσεις αργότερα");
-  expect(text).toContain("παλιότερη λίστα ειδών (πριν μπει το Psytrance), ακόμη κι αν το έκανε το ίδιο μοντέλο");
+  expect(text).toContain("Ο αριθμός περιλαμβάνει και όσους έχουν εύρημα με την παλιότερη λίστα ειδών (πριν μπει το Psytrance), ακόμη κι αν το έκανε το ίδιο μοντέλο");
   expect(text).not.toMatch(/Luna/);
   expect(researchAgainDialog(1, "m").lines[0]).toBe("1 καλλιτέχνης θα ερευνηθεί ξανά με το μοντέλο «m».");
   expect(researchAgainDialog(1234, "m").lines[0]).toStartWith("1.234 καλλιτέχνες");

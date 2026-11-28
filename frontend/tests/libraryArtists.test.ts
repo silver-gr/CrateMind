@@ -91,3 +91,13 @@ test("the counts live in the pills, and «1 κομμάτι» reads its own list 
   expect(panel).toContain("useArtists({ enabled: active, oneTrack: true })");
   expect(hook).toContain("min_track_count: 1, max_track_count: 1, limit: 5000");
 });
+
+test("a one-track artist shows only a confirmed genre, and therapy hides a confirmed genre without denying it", () => {
+  const page = readFileSync(new URL("../src/pages/Artists.tsx", import.meta.url), "utf8");
+  const panel = readFileSync(new URL("../src/components/library/LibraryArtists.tsx", import.meta.url), "utf8");
+  // The panel's «1 κομμάτι» rows never take a waiting finding's genre (artistGenre would), as the page's list.
+  expect(panel).toContain("...single.rows.map(row => [row.id, row.confirmed_genre ?? null] as const)");
+  expect(panel).not.toContain("[...rows, ...single.rows].map(row => [row.id, artistGenre(row)])");
+  // The plain card's line follows the stored genre; therapy only hides the genre itself.
+  expect(page).toContain("confirmed ? (artist.confirmed_genre ? ");
+});

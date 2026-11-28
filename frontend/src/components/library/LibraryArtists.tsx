@@ -69,8 +69,12 @@ function LibraryArtists({
 
   const waiting = useMemo(() => rows.filter(awaitingReview), [rows]);
   const waitingIds = useMemo(() => new Set(waiting.map(row => row.id)), [waiting]);
+  // A one-track artist is never researched: only a confirmed genre is shown, as on the page.
   const genres = useMemo(
-    () => new Map([...rows, ...single.rows].map(row => [row.id, artistGenre(row)])),
+    () => new Map([
+      ...rows.map(row => [row.id, artistGenre(row)] as const),
+      ...single.rows.map(row => [row.id, row.confirmed_genre ?? null] as const),
+    ]),
     [rows, single.rows],
   );
   const confirmedRows = useMemo(() => rows.filter(isConfirmedArtist), [rows]);

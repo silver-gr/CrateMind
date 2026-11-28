@@ -141,7 +141,8 @@ def energy_fit(cand_e: Optional[int], target: Optional[int]) -> tuple[float, Opt
 
 # Style: a track's genre on a ladder from chill to psycore; neighbours mix, far rungs rarely do.
 _CHILL = {"chill", "chillout", "chill out", "psychill", "psybient", "downtempo", "ambient", "psy chill"}
-# Psytrance sits on Full-On's rung: the artists it takes over were researched as Full-On, so they score as before.
+# Psytrance sits on Full-On's rung: the artists it takes over were researched as Full-On, so they stay on that rung
+# (against Full-On they now score as a near style rather than an exact match).
 STYLE_RUNG = {
     "Psydub": 0, "Chill": 0, "Prog-psy": 1, "Zenonesque": 1, "Goa Trance": 2, "Psytrance": 3, "Full-On": 3,
     "Morning Full-On": 3, "Night Full-On": 4, "Twilight": 4, "Darkpsy": 5, "Forest": 5, "Hi-Tech": 6, "Psycore": 7,
