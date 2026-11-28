@@ -14,6 +14,7 @@ import { useMediaQuery } from "../lib/useMediaQuery";
 import { dealColumns } from "../lib/masonry";
 import { copyText } from "../lib/clipboard";
 import { artistMenuEntries } from "../lib/menus/artistMenu";
+import type { MenuSource } from "../lib/menus/entries";
 import { ActionContextMenu } from "../components/ui/context-menu";
 import { GlassPanel } from "../components/ui/GlassPanel";
 import { SmartChip } from "../components/ui/SmartChip";
@@ -34,7 +35,9 @@ const PRESETS = [
   { label: "Όλα", view: "" },
   { label: "Προς επιβεβαίωση", view: "needs_review" },
   { label: "Επιβεβαιωμένα", view: "confirmed" },
-];
+  // The artists with one track: listed only, never researched or counted in the other pills.
+  { label: "1 κομμάτι", view: "one_track" },
+] as const;
 
 export default function Artists() {
   const capabilities = useCapabilities();
@@ -66,6 +69,7 @@ export default function Artists() {
   const view = params.get("view") ?? "";
 
   const { rows, loading, load } = useArtists({ enabled: true, q: query, toastOnError: true });
+  const single = useArtists({ enabled: true, q: query, oneTrack: true });
 
   useEffect(() => {
     setQuery(params.get("q") ?? "");
@@ -104,7 +108,7 @@ export default function Artists() {
     try {
       await api.rebuildArtists();
       toast.success("Η λίστα καλλιτεχνών ενημερώθηκε");
-      await load();
+      await Promise.all([load(), single.load()]);
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -183,21 +187,25 @@ export default function Artists() {
   const entries = useMemo(() => rows.map(artist => ({
     artist, confirmed: isConfirmedArtist(artist), result: isUnknownArtist(artist) ? null : getLunaGenreResult(artist),
   })), [rows]);
-  const filtered = useMemo(() => {
-    if (view === "needs_review" || view === "unenriched") return entries.filter(entry => !entry.confirmed);
-    if (view === "confirmed") return entries.filter(entry => entry.confirmed);
-    return entries;
-  }, [entries, view]);
+  const unconfirmed = useMemo(() => entries.filter(entry => !entry.confirmed), [entries]);
+  const confirmedEntries = useMemo(() => entries.filter(entry => entry.confirmed), [entries]);
+  const oneTrack = view === "one_track";
+  const filtered = view === "needs_review" || view === "unenriched" ? unconfirmed
+    : view === "confirmed" ? confirmedEntries : oneTrack ? [] : entries;
+  const counts: Record<string, number | null> = {
+    "": entries.length, needs_review: unconfirmed.length, confirmed: confirmedEntries.length,
+    one_track: single.loaded && !single.error ? single.rows.length : null,
+  };
+
+  const openLibrary = (name: string) => navigate("/library?q=" + encodeURIComponent(`artist:"${name}"`));
 
   // A right-click on a card: the artist's tracks in the Library (as «Βιβλιοθήκη») and the name; the card itself is the review.
   const artistMenu = {
     entries: (name: string) => artistMenuEntries(name, {
-      openTracks: () => navigate("/library?q=" + encodeURIComponent(`artist:"${name}"`)),
+      openTracks: () => openLibrary(name),
       copy: text => void copyText(text),
     }),
   };
-
-  const openLibrary = (name: string) => navigate("/library?q=" + encodeURIComponent(`artist:"${name}"`));
 
   const runQuery = (nextQ: string, nextView = view) => {
     const next: Record<string, string> = {};
@@ -211,7 +219,6 @@ export default function Artists() {
       <PageHeader
         icon={UserRound}
         title="Καλλιτέχνες"
-        count={filtered.length}
         subtitle={therapy ? undefined : "Ευρήματα έρευνας ειδών με πηγές από το web."}
         actions={
           <>
@@ -264,6 +271,7 @@ export default function Artists() {
               onClick={() => runQuery(query, preset.view)}
             >
               {preset.label}
+              {!loading && counts[preset.view] !== null && <span className="font-mono tabular-nums">{counts[preset.view]!.toLocaleString("el-GR")}</span>}
             </SmartChip>
           ))}
           {query.trim() &&
@@ -274,10 +282,12 @@ export default function Artists() {
             ))}
         </div>
 
-        {loading ? (
+        {(oneTrack ? !single.loaded : loading) ? (
           <div className="flex items-center justify-center py-20">
             <Loader2 className="h-6 w-6 animate-spin text-cm-faint" />
           </div>
+        ) : oneTrack ? (
+          <OneTrackArtists rows={single.rows} error={single.error} therapy={therapy} onLibrary={openLibrary} menu={artistMenu} />
         ) : <>
           {filtered.length === 0 && (
             <EmptyState icon={Tags} title={view === "confirmed" ? "Δεν υπάρχουν επιβεβαιωμένοι καλλιτέχνες" : view === "needs_review" || view === "unenriched" ? "Δεν υπάρχουν καλλιτέχνες προς επιβεβαίωση" : "Δεν υπάρχουν καλλιτέχνες"}>
@@ -352,5 +362,37 @@ function PlainArtistCard({ artist, confirmed, therapy, onLibrary }: { artist: Ar
       {confirmed && genre && <p className="mt-4 break-words text-lg font-semibold text-cm-text">{genre}</p>}
       <p className={confirmed && genre ? "mt-1 text-xs text-cm-cyan" : "mt-3 text-xs text-cm-muted"}>{line}</p>
     </GlassPanel>
+  );
+}
+
+/** «1 κομμάτι»: the artists with one track, a plain list (name, the one track, a genre once confirmed), never researched.
+ *  Each row opens the artist in the Library; rows off screen skip layout (`content-visibility`), as in the panel. */
+function OneTrackArtists({ rows, error, therapy, onLibrary, menu }: {
+  rows: ArtistProfile[]; error: string | null; therapy: boolean; onLibrary: (name: string) => void;
+  menu: MenuSource<string>;
+}) {
+  if (error) return <EmptyState icon={Tags} title="Δεν φορτώθηκαν οι καλλιτέχνες με ένα κομμάτι">{error}</EmptyState>;
+  if (rows.length === 0) return <EmptyState icon={Tags} title="Δεν υπάρχουν καλλιτέχνες με ένα κομμάτι">Δοκίμασε το φίλτρο Όλα ή άλλαξε την αναζήτηση.</EmptyState>;
+  return (
+    <ActionContextMenu menu={menu} rowSelector="[data-artist-name]" pick={row => row.dataset.artistName}>
+      <GlassPanel strong className="p-2">
+        <ul aria-label="Καλλιτέχνες με ένα κομμάτι" className="space-y-px">
+          {rows.map(row => {
+            const genre = therapy ? null : row.confirmed_genre;
+            return (
+              <li key={row.id} className="[contain-intrinsic-size:auto_40px] [content-visibility:auto]">
+                <button type="button" data-artist-name={row.canonical_name} title={`${row.canonical_name} στη Βιβλιοθήκη`}
+                  onClick={() => onLibrary(row.canonical_name)}
+                  className="flex min-h-9 w-full cursor-pointer items-center gap-3 rounded-md px-2.5 py-1.5 text-left transition-[background-color] duration-150 hover:bg-cm-contrast/5 active:bg-cm-contrast/8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cm-cyan/60">
+                  <span className="min-w-0 flex-1 truncate text-[13px] leading-5 font-medium text-cm-text">{row.canonical_name}</span>
+                  {genre && <span className="max-w-[40%] shrink-0 truncate text-xs text-cm-muted">{genre}</span>}
+                  <span className="shrink-0 font-mono text-[11px] tabular-nums text-cm-faint">1 κομμάτι</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </GlassPanel>
+    </ActionContextMenu>
   );
 }

@@ -6,6 +6,8 @@ from __future__ import annotations
 import json
 from datetime import UTC, datetime
 
+import pytest
+
 from app.models import ArtistProfile, ArtistReview
 
 # The shape of the owner's September confirmations: no "research" envelope anywhere.
@@ -44,3 +46,23 @@ def test_a_confirmed_artist_without_a_research_envelope_shows_its_genre(client, 
     db.expire_all()
     assert db.get(ArtistProfile, rows["Fele"]["id"]).primary_subgenre == "hi-tech"
     assert client.get(f"/api/artists/{rows['Fele']['id']}").json()["confirmed_genre"] == "Hi-Tech"
+
+
+def test_the_one_track_list_holds_only_artists_with_one_track_and_stays_out_of_research(client, db, monkeypatch):
+    from app.services import artist_genre_research, artist_intelligence
+
+    _artist(db, "Two", tracks=2)
+    once = _artist(db, "Once", tracks=1, genre="forest", state="confirmed", confirmed_at=datetime(2026, 9, 1, tzinfo=UTC))
+    _artist(db, "Plain Once", tracks=1)
+    _artist(db, "Gone", tracks=0)  # the inactive key set of «Καθαρά ονόματα»
+    single = client.get("/api/artists", params={"min_track_count": 1, "max_track_count": 1, "limit": 5000}).json()
+    assert sorted(a["canonical_name"] for a in single) == ["Once", "Plain Once"]
+    assert {a["canonical_name"]: a["confirmed_genre"] for a in single} == {"Once": "Forest", "Plain Once": None}
+    assert [a["canonical_name"] for a in client.get("/api/artists", params={"min_track_count": 2}).json()] == ["Two"]
+    assert client.get("/api/artists", params={"q": "plain", "min_track_count": 1, "max_track_count": 1}).json()[0]["canonical_name"] == "Plain Once"
+    stats = client.get("/api/artists/stats").json()
+    assert stats["total_artists"] == 1 and stats["unenriched_artists"] == 1
+    seen = []
+    monkeypatch.setattr(artist_genre_research, "research_artist", lambda a: seen.append(a["id"]) or pytest.fail("fake"))
+    artist_intelligence.enrich_artist_profiles(db, profile_ids=[once.id])
+    assert seen == []

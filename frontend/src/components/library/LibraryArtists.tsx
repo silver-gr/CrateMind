@@ -7,7 +7,7 @@ import { usePref } from "../../lib/prefs";
 import { cn } from "../../lib/cn";
 import { foldText, tokenizeQuery } from "../../lib/queryGrammar";
 import { getLunaGenreResult } from "../../lib/artistGenreResults";
-import { artistGenre, awaitingReview, filterArtists } from "../../lib/libraryArtists";
+import { artistGenre, awaitingReview, filterArtists, isConfirmedArtist } from "../../lib/libraryArtists";
 import { useArtists } from "../../lib/useArtists";
 import { copyText } from "../../lib/clipboard";
 import { artistMenuEntries } from "../../lib/menus/artistMenu";
@@ -33,7 +33,8 @@ function blurAfterPointer(event: MouseEvent<HTMLElement>) {
 }
 
 /**
- * The Library «Καλλιτέχνες» tab: the artist list (two tracks or more) filtered on the client.
+ * The Library «Καλλιτέχνες» tab: the artist list (two tracks or more) filtered on the client, by state
+ * («Προς επιβεβαίωση», «Επιβεβαιωμένα») or as the artists with one track («1 κομμάτι», never researched).
  * A row runs `artist:"…"` in the Library through `onOpenArtist`; the current artist is marked.
  * With artist research on (and not in therapy), a row whose research finding waits for confirmation
  * opens the full page's review card under it. Rebuild and research stay on `/artists`.
@@ -51,9 +52,13 @@ function LibraryArtists({
   const [profile] = usePref("libraryProfile");
   const therapy = profile === "therapy";
   const review = capabilities.artist_enrichment && !therapy;
-  const { rows, loading, loaded, error, load } = useArtists({ enabled: active });
+  const main = useArtists({ enabled: active });
+  const single = useArtists({ enabled: active, oneTrack: true });
   const [search, setSearch] = useState("");
-  const [view, setView] = useState<"all" | "review">("all");
+  const [view, setView] = useState<"all" | "review" | "confirmed" | "one">("all");
+  // «1 κομμάτι» reads its own list; the other views read the main one. The header always counts the main list.
+  const { rows, loaded, error } = main;
+  const list = view === "one" ? single : main;
   const [openId, setOpenId] = useState<number | null>(null);
   const [savingReview, setSavingReview] = useState(false);
   const listId = useId();
@@ -65,13 +70,15 @@ function LibraryArtists({
   const waiting = useMemo(() => rows.filter(awaitingReview), [rows]);
   const waitingIds = useMemo(() => new Set(waiting.map(row => row.id)), [waiting]);
   const genres = useMemo(
-    () => new Map(rows.map(row => [row.id, artistGenre(row)])),
-    [rows],
+    () => new Map([...rows, ...single.rows].map(row => [row.id, artistGenre(row)])),
+    [rows, single.rows],
   );
-  const reviewView = review && view === "review";
+  const confirmedRows = useMemo(() => rows.filter(isConfirmedArtist), [rows]);
+  const unconfirmedRows = useMemo(() => rows.filter(row => !isConfirmedArtist(row)), [rows]);
+  const stateView = review && (view === "review" || view === "confirmed") ? view : null;
   const shown = useMemo(
-    () => filterArtists(reviewView ? waiting : rows, search),
-    [reviewView, waiting, rows, search],
+    () => filterArtists(view === "one" ? single.rows : stateView === "review" ? unconfirmedRows : stateView === "confirmed" ? confirmedRows : rows, search),
+    [view, stateView, single.rows, unconfirmedRows, confirmedRows, rows, search],
   );
 
   // The positive `artist:` values of the applied query, folded as facetTokenActive does (once per query, not per row).
@@ -113,7 +120,7 @@ function LibraryArtists({
       const at = shown.findIndex(r => r.id === row.id);
       refocus.current = [row.id, ...shown.slice(at + 1, at + 2).map(r => r.id)];
       setOpenId(null);
-      await load();
+      await main.load();
       toast.success("Η επιλογή επιβεβαιώθηκε");
     } finally {
       // A failure is shown inside the card (it catches the rejection).
@@ -161,19 +168,23 @@ function LibraryArtists({
               }
             }}
             aria-label="Αναζήτηση καλλιτέχνη"
-            aria-controls={loaded && shown.length > 0 ? listId : undefined}
+            aria-controls={list.loaded && shown.length > 0 ? listId : undefined}
             placeholder="Αναζήτηση καλλιτέχνη…"
             className="h-8 pl-8 text-xs md:text-xs"
           />
         </div>
-        {review && loaded && !error && (
+        {loaded && !error && (
           <div role="group" aria-label="Προβολή" className="flex flex-wrap gap-1.5">
-            <SmartChip tone={view === "all" ? "cyan" : "muted"} active={view === "all"} pressed={view === "all"} onClick={() => setView("all")} className="h-6 px-2 py-0 text-[11px]">
-              Όλοι
-            </SmartChip>
-            <SmartChip tone={view === "review" ? "cyan" : "muted"} active={view === "review"} pressed={view === "review"} onClick={() => setView("review")} className="h-6 px-2 py-0 text-[11px]">
-              Προς επιβεβαίωση <span className="font-mono tabular-nums">{waiting.length.toLocaleString("el-GR")}</span>
-            </SmartChip>
+            {/* «Όλοι» has no count: the total is the line above. */}
+            {([
+              ["all", "Όλοι", null],
+              ...(review ? [["review", "Προς επιβεβαίωση", unconfirmedRows.length], ["confirmed", "Επιβεβαιωμένα", confirmedRows.length]] as const : []),
+              ["one", "1 κομμάτι", single.loaded && !single.error ? single.rows.length : null],
+            ] as const).map(([id, label, count]) => (
+              <SmartChip key={id} tone={view === id ? "cyan" : "muted"} active={view === id} pressed={view === id} onClick={() => setView(id)} className="h-6 px-2 py-0 text-[11px]">
+                {label}{count !== null && <> <span className="font-mono tabular-nums">{count.toLocaleString("el-GR")}</span></>}
+              </SmartChip>
+            ))}
           </div>
         )}
         <p role="status" className="sr-only">
@@ -181,11 +192,11 @@ function LibraryArtists({
         </p>
       </div>
 
-      {error && (
+      {list.error && (
         <div role="alert" className="mx-3 mt-2 flex shrink-0 items-start gap-2 rounded-lg border border-cm-amber/25 bg-cm-amber/8 px-2.5 py-2 text-xs text-cm-text">
           <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-cm-amber" />
           <span className="min-w-0 flex-1 text-pretty">Δεν φορτώθηκε η λίστα καλλιτεχνών.</span>
-          <Button type="button" variant="outline" size="xs" onClick={() => void load()}>
+          <Button type="button" variant="outline" size="xs" onClick={() => void list.load()}>
             <RotateCcw aria-hidden="true" />
             Δοκίμασε ξανά
           </Button>
@@ -193,7 +204,7 @@ function LibraryArtists({
       )}
 
       <div className="scroll-fade-y min-h-0 flex-1 overflow-y-auto overscroll-contain pt-1.5 pr-2 pl-3 pb-[calc(0.75rem+var(--cm-dock-clearance,0px))]">
-        {(!loaded || (loading && rows.length === 0)) && !error ? (
+        {(!list.loaded || (list.loading && list.rows.length === 0)) && !list.error ? (
           <div role="status" className="space-y-1 px-1 pt-1">
             <span className="sr-only">Φόρτωση καλλιτεχνών…</span>
             {Array.from({ length: 8 }, (_, i) => (
@@ -206,7 +217,7 @@ function LibraryArtists({
               </div>
             ))}
           </div>
-        ) : error && rows.length === 0 ? null : rows.length === 0 ? (
+        ) : list.error && list.rows.length === 0 ? null : rows.length === 0 && view !== "one" ? (
           <EmptyState icon={UserRound} title="Δεν υπάρχει ακόμη λίστα καλλιτεχνών" className="mx-1 mt-1 px-4 py-8">
             Φτιάξε τη λίστα στην{" "}
             <Link to="/artists" className={cn("rounded-sm text-cm-cyan underline-offset-2 hover:underline", FOCUS)}>
@@ -216,8 +227,10 @@ function LibraryArtists({
           </EmptyState>
         ) : shown.length === 0 ? (
           <EmptyState
-            icon={reviewView && !trimmed ? UserRound : Search}
-            title={trimmed ? `Κανένας καλλιτέχνης για «${trimmed}»` : "Κανένας καλλιτέχνης προς επιβεβαίωση"}
+            icon={trimmed ? Search : UserRound}
+            title={trimmed ? `Κανένας καλλιτέχνης για «${trimmed}»`
+              : view === "one" ? "Κανένας καλλιτέχνης με ένα κομμάτι"
+              : stateView === "confirmed" ? "Κανένας επιβεβαιωμένος καλλιτέχνης" : "Κανένας καλλιτέχνης προς επιβεβαίωση"}
             className="mx-1 mt-1 px-4 py-8 break-words"
             action={trimmed ? (
               <Button type="button" variant="outline" size="xs" onClick={() => setSearch("")}>

@@ -64,6 +64,8 @@ def list_artists(
     confidence_label: str | None = None,
     needs_review: bool | None = None,
     min_track_count: int = 0,
+    # «1 κομμάτι»: min_track_count=1&max_track_count=1 lists the artists with one track (never researched).
+    max_track_count: int | None = None,
     limit: int = Query(200, le=5000),
     offset: int = 0,
     session: Session = Depends(get_session),
@@ -81,6 +83,8 @@ def list_artists(
         stmt = stmt.where(ArtistProfile.needs_review == needs_review)
     if min_track_count > 0:
         stmt = stmt.where(ArtistProfile.track_count >= min_track_count)
+    if max_track_count is not None:
+        stmt = stmt.where(ArtistProfile.track_count <= max_track_count)
 
     rows = session.exec(
         stmt.order_by(ArtistProfile.track_count.desc(), ArtistProfile.canonical_name)

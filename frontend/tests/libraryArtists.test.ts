@@ -75,3 +75,19 @@ test("the tab hooks latch their first load: a later enabled: false never refetch
   }
   expect(readFileSync(new URL("../src/lib/useArtists.ts", import.meta.url), "utf8")).toContain("}, [started, load]);");
 });
+
+test("the counts live in the pills, and «1 κομμάτι» reads its own list in both places", () => {
+  const page = readFileSync(new URL("../src/pages/Artists.tsx", import.meta.url), "utf8");
+  const panel = readFileSync(new URL("../src/components/library/LibraryArtists.tsx", import.meta.url), "utf8");
+  const hook = readFileSync(new URL("../src/lib/useArtists.ts", import.meta.url), "utf8");
+  // The heading's count chip is gone; every pill on the page carries its count.
+  expect(page).not.toMatch(/title="Καλλιτέχνες"\s*count=/);
+  for (const label of ["Όλα", "Προς επιβεβαίωση", "Επιβεβαιωμένα", "1 κομμάτι"]) expect(page).toContain(`label: "${label}"`);
+  expect(page).toContain("useArtists({ enabled: true, q: query, oneTrack: true })");
+  // The panel: «Όλοι» without a count (the total is the line above), the two states and «1 κομμάτι» with one.
+  expect(panel).toContain('["all", "Όλοι", null]');
+  expect(panel).toContain('["review", "Προς επιβεβαίωση", unconfirmedRows.length], ["confirmed", "Επιβεβαιωμένα", confirmedRows.length]');
+  expect(panel).toContain('["one", "1 κομμάτι",');
+  expect(panel).toContain("useArtists({ enabled: active, oneTrack: true })");
+  expect(hook).toContain("min_track_count: 1, max_track_count: 1, limit: 5000");
+});

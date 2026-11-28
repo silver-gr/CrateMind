@@ -221,6 +221,7 @@ export const api = {
     confidence_label?: string;
     needs_review?: boolean;
     min_track_count?: number;
+    max_track_count?: number;
     limit?: number;
     offset?: number;
   }) => {
@@ -229,6 +230,7 @@ export const api = {
     if (opts?.confidence_label) params.set("confidence_label", opts.confidence_label);
     if (typeof opts?.needs_review === "boolean") params.set("needs_review", String(opts.needs_review));
     if (typeof opts?.min_track_count === "number") params.set("min_track_count", String(opts.min_track_count));
+    if (typeof opts?.max_track_count === "number") params.set("max_track_count", String(opts.max_track_count));
     if (typeof opts?.limit === "number") params.set("limit", String(opts.limit));
     if (typeof opts?.offset === "number") params.set("offset", String(opts.offset));
     const qs = params.toString();

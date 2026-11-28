@@ -4,11 +4,11 @@ import { api } from "./api";
 import type { ArtistProfile } from "./types";
 
 /**
- * The artist list (two tracks or more) behind the «Καλλιτέχνες» page and the Library tab.
- * The first `enabled: true` starts the load; after that the list stays until unmount and reloads
- * whenever `q` changes, whatever `enabled` does. The caller owns `q` (the hook never reads the URL).
+ * The artist list (two tracks or more; with `oneTrack`, the artists with exactly one track, «1 κομμάτι») behind the
+ * «Καλλιτέχνες» page and the Library tab. The first `enabled: true` starts the load; after that the list stays until
+ * unmount and reloads whenever `q` changes, whatever `enabled` does. The caller owns `q` (the hook never reads the URL).
  */
-export function useArtists({ enabled, q, toastOnError = false }: { enabled: boolean; q?: string; toastOnError?: boolean }) {
+export function useArtists({ enabled, q, toastOnError = false, oneTrack = false }: { enabled: boolean; q?: string; toastOnError?: boolean; oneTrack?: boolean }) {
   const [started, setStarted] = useState(enabled);
   if (enabled && !started) setStarted(true);
   const [rows, setRows] = useState<ArtistProfile[]>([]);
@@ -27,7 +27,9 @@ export function useArtists({ enabled, q, toastOnError = false }: { enabled: bool
     setLoading(true);
     setError(null);
     try {
-      const data = await api.listArtists({ q: q || undefined, min_track_count: 2, limit: 5000 });
+      const data = await api.listArtists(oneTrack
+        ? { q: q || undefined, min_track_count: 1, max_track_count: 1, limit: 5000 }
+        : { q: q || undefined, min_track_count: 2, limit: 5000 });
       if (id === requestId.current && mounted.current) setRows(data);
     } catch (e) {
       if (id === requestId.current && mounted.current) {
@@ -40,7 +42,7 @@ export function useArtists({ enabled, q, toastOnError = false }: { enabled: bool
         setLoaded(true);
       }
     }
-  }, [q, toastOnError]);
+  }, [q, toastOnError, oneTrack]);
 
   useEffect(() => {
     if (started) void load();
