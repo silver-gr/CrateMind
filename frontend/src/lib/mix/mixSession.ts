@@ -4,7 +4,7 @@
 import { useSyncExternalStore } from "react";
 import { barSeconds, snapToBar } from "../beatGrid";
 import type { DeckId, DeckSlots, LoadOptions } from "../player";
-import { getPref } from "../prefs";
+import { getCrossfaderCurve } from "../mixer";
 import { MIX_COPY } from "../transitions/copy";
 import { isDeckPlayable } from "../transitions/mixable";
 import { planTransition, type LaneInput, type TransitionPlan } from "../transitions/planner";
@@ -405,7 +405,7 @@ export function runConductor(deps: ConductorDeps): Conductor {
     const m = deps.getMixer();
     if (!m.midiConnected) deps.setCrossfader(0);
     // «Crossfader» «Ανενεργό» in Settings: its position cuts nothing, so it need not be centred.
-    const xf = m.midiConnected && getPref("crossfaderCurve") !== "off" ? m.crossfader : 0;
+    const xf = m.midiConnected && getCrossfaderCurve() !== "off" ? m.crossfader : 0;
     if (m.volume.A === 0 || m.volume.B === 0 || Math.abs(xf) > 0.05) deps.toast("Για τη μίξη: ανέβασε τα faders και των δύο decks και κέντραρε το crossfader");
     deps.announce(s.mode === "preview" ? "Η προεπισκόπηση ξεκίνησε" : "Η μίξη ξεκίνησε");
   }

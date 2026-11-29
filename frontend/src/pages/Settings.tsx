@@ -43,7 +43,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { usePref } from "../lib/prefs";
-import { setStartPitchRange } from "../lib/mixer";
+import { setCrossfaderCurve, setStartPitchRange } from "../lib/mixer";
 import { preferenceStorage } from "../lib/preferenceStorage";
 import { followAnalysisJob } from "../lib/bpmUpdates";
 import {
@@ -114,7 +114,7 @@ export default function Settings() {
   const [autoplayOnSelect, setAutoplayOnSelect] = usePref("autoplayOnSelect");
   const [cueSuggestions, setCueSuggestions] = usePref("cueSuggestions");
   const [deckRating, setDeckRating] = usePref("deckRating");
-  const [crossfaderCurve, setCrossfaderCurve] = usePref("crossfaderCurve");
+  const [crossfaderCurve, setCrossfaderCurvePref] = usePref("crossfaderCurve");
   const [pitchRange, setPitchRange] = usePref("pitchRange");
   const [resetOnLoad, setResetOnLoad] = usePref("resetOnLoad");
   const [loadStartPoint, setLoadStartPoint] = usePref("loadStartPoint");
@@ -505,7 +505,7 @@ export default function Settings() {
                 <ChoiceGroup
                   ariaLabel="Crossfader"
                   value={crossfaderCurve}
-                  onChange={setCrossfaderCurve}
+                  onChange={v => { setCrossfaderCurvePref(v); setCrossfaderCurve(v); }}
                   options={[{ value: "smooth", label: "Ομαλό" }, { value: "cut", label: "Απότομο" }, { value: "off", label: "Ανενεργό" }]}
                 />
               </SettingRow>

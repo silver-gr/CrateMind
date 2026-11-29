@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import {
   CUT_TRAVEL, NEUTRAL_FX, PITCH_RANGE, crossfaderGain, cycleRange, deckGain, getMixer, resetDeckTone, resetMixer, setDeckEq, setDeckFilter,
-  setDeckKeylock, setDeckPitch, setDeckRangePitch, setDeckTrim, setMixerVolume, setStartPitchRange, type MixerState,
+  setCrossfaderCurve, setDeckKeylock, setDeckPitch, setDeckRangePitch, setDeckTrim, setMixerVolume, setStartPitchRange, type MixerState,
 } from "../src/lib/mixer";
 import { afterLoad, loadStartSeconds, resetsOnLoad, seekWhenLoaded } from "../src/lib/loadSettings";
 import { buildBeatGrid, type BeatGrid } from "../src/lib/beatGrid";
@@ -50,6 +50,16 @@ describe("«Crossfader»", () => {
       expect(crossfaderGain("B", xf, "off")).toBe(1);
     }
     expect(deckGain("B", mix(-1, 1, 0.5), "off")).toBeCloseTo(0.25);
+  });
+  test("the setting reaches deckGain through the mixer; main.tsx applies it at start", () => {
+    resetMixer();
+    setCrossfaderCurve("off");
+    expect(deckGain("B", mix(-1))).toBe(1);
+    resetMixer();
+    expect(deckGain("B", mix(-1))).toBe(0);
+    const main = read("../src/main.tsx");
+    expect(main.indexOf('setCrossfaderCurve(getPref("crossfaderCurve"))')).toBeGreaterThan(main.indexOf("await loadPreferences()"));
+    expect(read("../src/lib/mixer.ts")).not.toMatch(/^import \{[^}]*\} from "\.\/prefs"/m); // types only: no window listener in the audio engine's imports
   });
   test("a non-finite position is silent, as before", () => {
     expect(crossfaderGain("A", Number.NaN, "smooth")).toBe(0);

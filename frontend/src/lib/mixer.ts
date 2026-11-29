@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import type { DeckId } from "./player";
-import { getPref, usePref, type CrossfaderCurve, type StartPitchRange } from "./prefs";
+// Types only: prefs registers a window listener when it loads, and the audio engine (so the desktop bootstrap) imports this file.
+import type { CrossfaderCurve, StartPitchRange } from "./prefs";
 
 export type EqBand = "hi" | "mid" | "lo";
 /** Per-deck tone and tempo. Knobs and the fader are -1..1 (0 = flat / 100 %); `bend.since` is the press time in ms. */
@@ -49,10 +50,17 @@ export const useMidiConnected = () => useSyncExternalStore(subscribe, () => stat
 /** Immutable slice, replaced only when that deck's fx change. */
 export const useDeckFx = (deck: DeckId) => useSyncExternalStore(subscribe, () => state.fx[deck], () => state.fx[deck]);
 export const useSyncLock = () => useSyncExternalStore(subscribe, () => state.syncLock, () => state.syncLock);
-export const useDeckGain = (deck: DeckId) => {
-  const [curve] = usePref("crossfaderCurve"); // a change in Settings re-renders the deck with the new law
-  return useSyncExternalStore(subscribe, () => deckGain(deck, state, curve), () => deckGain(deck, state, curve));
-};
+export const useDeckGain = (deck: DeckId) => useSyncExternalStore(subscribe, () => deckGain(deck, state), () => deckGain(deck, state));
+
+// «Crossfader» (Settings › Decks): set by main.tsx once the preferences load and by Settings on a change. Kept beside the
+// store, not in MixerState, so the store's shape and deck rescue stay as they were; a change notifies like a store update.
+let xfCurve: CrossfaderCurve = "smooth";
+export const getCrossfaderCurve = () => xfCurve;
+export function setCrossfaderCurve(curve: CrossfaderCurve) {
+  if (curve === xfCurve) return;
+  xfCurve = curve;
+  listeners.forEach(listener => listener());
+}
 
 export function setMixerVolume(deck: DeckId, value: number) {
   update({ ...state, volume: { ...state.volume, [deck]: clamp(value, 0, 1) } });
@@ -194,6 +202,7 @@ export function setStartPitchRange(pct: StartPitchRange) {
 export function resetMixer() {
   resetPickup();
   untouched = NEUTRAL_FX;
+  xfCurve = "smooth";
   update(initialMixer());
 }
 
@@ -211,8 +220,8 @@ export function crossfaderGain(deck: DeckId, xf: number, curve: CrossfaderCurve)
   return clamp(curve === "cut" ? x / CUT_TRAVEL : x, 0, 1);
 }
 
-/** Squared fader taper times the crossfader's gain under the «Crossfader» setting (read per call when not passed). */
-export function deckGain(deck: DeckId, s: MixerState, curve: CrossfaderCurve = getPref("crossfaderCurve")): number {
+/** Squared fader taper times the crossfader's gain under the «Crossfader» setting (the current one when not passed). */
+export function deckGain(deck: DeckId, s: MixerState, curve: CrossfaderCurve = xfCurve): number {
   return s.volume[deck] ** 2 * s.master ** 2 * crossfaderGain(deck, s.crossfader, curve);
 }
 
