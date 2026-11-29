@@ -52,6 +52,8 @@ import { ANALYSIS_FINISHED, BPM_UPDATED, applyBpmFields, queryHasBpmFilter, type
 import { sortTracks, type SortKey } from "../lib/trackSort";
 import { hasSortToken, librarySideBySide, totalDurationLabel } from "../lib/libraryExtras";
 import { PageLeftRail, PageRail, PageRailContext, SIDE_PANEL_WIDTH, useLeftRailShown } from "../lib/pageRail";
+import { panelToggleLabel, usePagePanel } from "../lib/pagePanels";
+import { PanelToggle } from "../components/ui/PanelToggle";
 import { useSessionPlays } from "../lib/useSessionPlays";
 import { beginBlankFetch, blankList, rememberBlankScroll, storeBlankList } from "../lib/libraryListCache";
 import { PROFILE_UPDATED, patchTrackProfile, type ProfileUpdatedDetail } from "../lib/fastRating";
@@ -167,7 +169,13 @@ export default function Library() {
     max: 500,
     storageKey: "cm:library-sidebar-width",
     reverse: true,
+    onClick: () => setPref("libraryInspectorHidden", true),
   });
+  // The top bar's buttons show and hide the two panels; the inspector's state is a preference like the side panel's.
+  const [inspectorHidden, setInspectorHidden] = usePref("libraryInspectorHidden");
+  usePagePanel("left", "Φίλτρα, καλλιτέχνες και ιστορικό", "φίλτρων", facetPanel.open,
+    () => { const now = getPref("libraryFacetPanel"); setPref("libraryFacetPanel", { ...now, open: !now.open }); });
+  usePagePanel("right", "Κομμάτι, crates και sets", "στοιχείων κομματιού", !inspectorHidden, () => setInspectorHidden(!inspectorHidden));
 
   // Wide enough, the inspector sits beside the table in the shell's right rail (so beside a dock in the page column it runs to
   // the window's bottom, as in Set Builder); narrower, it stacks under the table in the page. The page's own width leaves out a
@@ -841,18 +849,20 @@ export default function Library() {
         style={{ "--library-sidebar-width": `${rightPanelWidth}px` } as CSSProperties}
         className={cn("relative min-w-0 shrink-0 gap-0 border-cm-border", wide
           ? "h-full w-[var(--library-sidebar-width)] border-l bg-cm-bg/30 light:bg-transparent"
-          : "border-t")}
+          : "border-t", inspectorHidden && "hidden")}
       >
         <ResizeHandle
           orientation="vertical"
           isDragging={isRightDragging}
           ariaLabel="Αλλαγή πλάτους δεξιού panel"
           className={cn("absolute inset-y-0 -left-1.5 z-30", wide ? "flex" : "hidden")}
+          collapse={{ side: "left" }}
           {...rightHandleProps}
         />
         {/* Above the aside, not inside it: the aside's scroll-fade-y mask would fade a sticky list. */}
-        <div className="panel-head-edge shrink-0 px-4 py-2.5">
-          <PanelTabs tabs={SIDEBAR_TABS} value={tab} ariaLabel="Καρτέλες εργαλείων" />
+        <div className="panel-head-edge flex shrink-0 items-center gap-1.5 py-2.5 pl-4 pr-2">
+          <div className="min-w-0 flex-1"><PanelTabs tabs={SIDEBAR_TABS} value={tab} ariaLabel="Καρτέλες εργαλείων" /></div>
+          <PanelToggle side="right" label={panelToggleLabel("στοιχείων κομματιού", true)} onToggle={() => setInspectorHidden(true)} />
         </div>
         <aside
           ref={inspectorRef}

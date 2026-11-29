@@ -1,8 +1,10 @@
 import { preferenceStorage } from "../../lib/preferenceStorage";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { NavLink, useLocation } from "react-router-dom";
-import { openSettingsFromClick } from "../../lib/settingsWindow";
+import { isMacPlatform, openSettingsFromClick } from "../../lib/settingsWindow";
+import { isSidebarShortcut, setSidebarCollapsed as setCollapsed, sidebarShortcutText, sidebarToggleLabel, toggleSidebar, useSidebarCollapsed } from "../../lib/sidebarState";
+import { PanelToggle, TipWithKey } from "../ui/PanelToggle";
 import { motion } from "motion/react";
 import { useCapabilities, visibleNavGroups } from "../../lib/capabilities";
 import { usePref } from "../../lib/prefs";
@@ -21,8 +23,6 @@ import {
   BarChart3,
   Boxes,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   Disc3,
   GitBranch,
   Hash,
@@ -90,7 +90,6 @@ const GROUPS: Group[] = [
   },
 ];
 
-const STORAGE_KEY = "cm:sidebar-collapsed";
 /**
  * The sidebar's width, also its narrowest: 150 px under the old 330 would cut the longest labels. On one line, border
  * included, «Χαρακτηρισμός tracks» needs 225 px and «Χάρτης συναισθήματος» (therapy profile) 234, so that row runs 1 px
@@ -308,7 +307,7 @@ function IslandButton({
 }: {
   onClick: () => void;
   label: string;
-  tip: string;
+  tip: ReactNode;
   icon: typeof LayoutDashboard;
   side?: TipSide;
 }) {
@@ -325,23 +324,6 @@ function IslandButton({
         </button>
       </TooltipTrigger>
       <TooltipContent side={side}>{tip}</TooltipContent>
-    </Tooltip>
-  );
-}
-
-/** The small chevron at the top of the sidebar (top right) and of the rail: folds the sidebar, or opens it again. */
-function EdgeChevron({ collapse, onClick }: { collapse: boolean; onClick: () => void }) {
-  const label = collapse ? "Σύμπτυξη πλαϊνής μπάρας" : "Ανάπτυξη πλαϊνής μπάρας";
-  const Icon = collapse ? ChevronLeft : ChevronRight;
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button type="button" onClick={onClick} aria-label={label} aria-expanded={collapse}
-          className="flex size-6 shrink-0 items-center justify-center rounded-md text-cm-muted transition hover:bg-cm-contrast/10 hover:text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan motion-safe:active:scale-95">
-          <Icon className="size-3.5" aria-hidden />
-        </button>
-      </TooltipTrigger>
-      <TooltipContent side="right">{label}</TooltipContent>
     </Tooltip>
   );
 }
@@ -374,10 +356,11 @@ export default function Sidebar({ onFloating }: { onFloating?: (floating: boolea
       items: group.items.map(item => item.to === "/energy-maps" ? { ...item, label: energyMapTitle(profile) } : item),
     } : group);
 
-  const [collapsed, setCollapsed] = useState(() => {
-    if (typeof window === "undefined") return false;
-    return preferenceStorage.getItem(STORAGE_KEY) === "1";
-  });
+  // One flag for every control that folds the sidebar (lib/sidebarState.ts): this header's button, the handle's click, the top
+  // bar's button, Cmd+B and Set Builder's «Εστίαση στο set».
+  const collapsed = useSidebarCollapsed();
+  const mac = isMacPlatform();
+  const shortcut = sidebarShortcutText(mac);
 
   const [collectionsExpanded, setCollectionsExpanded] = useState(() => {
     if (typeof window === "undefined") return false;
@@ -418,21 +401,21 @@ export default function Sidebar({ onFloating }: { onFloating?: (floating: boolea
     min: SIDEBAR_WIDTH,
     max: SIDEBAR_MAX_WIDTH,
     storageKey: "cm:sidebar-width",
+    // A click on the handle folds the sidebar; a drag resizes it.
+    onClick: () => setCollapsed(true),
   });
 
+  // Cmd+B (Mac) / Ctrl+B folds and unfolds it, in text fields too: the app has no rich text, so no field wants the key for
+  // bold. No native menu item owns it (native/src-tauri/src/lib.rs), so the page handles it in every host.
   useEffect(() => {
-    preferenceStorage.setItem(STORAGE_KEY, collapsed ? "1" : "0");
-  }, [collapsed]);
-
-  // Pages can fold/unfold the sidebar (Set Builder «Εστίαση στο set»).
-  useEffect(() => {
-    const onRequest = (e: Event) => {
-      const detail = (e as CustomEvent<{ collapsed: boolean }>).detail;
-      if (detail && typeof detail.collapsed === "boolean") setCollapsed(detail.collapsed);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || !isSidebarShortcut(event, mac)) return;
+      event.preventDefault();
+      toggleSidebar();
     };
-    window.addEventListener("cratemind:sidebar-collapse", onRequest);
-    return () => window.removeEventListener("cratemind:sidebar-collapse", onRequest);
-  }, []);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [mac]);
 
   const [collapseStyle] = usePref("sidebarCollapseStyle");
   const rail = collapsed && collapseStyle === "rail";
@@ -481,7 +464,7 @@ export default function Sidebar({ onFloating }: { onFloating?: (floating: boolea
         className="relative flex shrink-0 flex-col items-center overflow-hidden border-r border-cm-contrast/8 bg-cm-bg-2/40 backdrop-blur-xl"
       >
         <span className="cm-rail-in mt-1.5 flex shrink-0" style={cascade()}>
-          <EdgeChevron collapse={false} onClick={() => setCollapsed(false)} />
+          <PanelToggle side="left" label={sidebarToggleLabel(true)} shortcut={shortcut} tooltipSide="right" onToggle={() => setCollapsed(false)} />
         </span>
         <NavLink to="/dashboard" tabIndex={-1} aria-hidden="true" className="cm-rail-in mt-1 block h-9 w-10 shrink-0" style={cascade()}>
           <BrandMark />
@@ -526,7 +509,7 @@ export default function Sidebar({ onFloating }: { onFloating?: (floating: boolea
           <IslandButton
             onClick={() => setCollapsed(false)}
             label="Ανάπτυξη πλαϊνής μπάρας"
-            tip="Ανάπτυξη πλαϊνής μπάρας"
+            tip={<TipWithKey shortcut={shortcut}>Ανάπτυξη πλαϊνής μπάρας</TipWithKey>}
             icon={PanelLeft}
           />
         </div>
@@ -547,12 +530,13 @@ export default function Sidebar({ onFloating }: { onFloating?: (floating: boolea
         isDragging={isDragging}
         ariaLabel="Αλλαγή πλάτους αριστερής μπάρας"
         className="absolute -right-1.5 top-0 bottom-0 z-30"
+        collapse={{ side: "right", shortcut }}
         {...handleProps}
       />
       <div className="shrink-0 px-3 pt-1.5">
-        {/* Top right, above the logo: the only way to fold the sidebar by hand (the nav runs to the bottom). */}
+        {/* The sidebar's header: its hide button at the top right, above the logo (the nav runs to the bottom). */}
         <div className="flex justify-end">
-          <EdgeChevron collapse onClick={() => setCollapsed(true)} />
+          <PanelToggle side="left" label={sidebarToggleLabel(false)} shortcut={shortcut} tooltipSide="right" onToggle={() => setCollapsed(true)} />
         </div>
         {/* Brand block scales with the window height so short windows keep more nav rows (270:70 wordmark ratio kept). Every
             size is 0.64 of the 330 px sidebar's, so at its widest the wordmark keeps its 30 px from the sidebar's edges. */}

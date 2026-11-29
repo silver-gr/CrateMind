@@ -81,7 +81,10 @@ describe("the bar over the title strip", () => {
     expect(right.length).toBeLessThan(bar.length);
     const bg = right.indexOf('<BackgroundSettingsButton className="@max-[1240px]/topbar:hidden" />');
     const theme = right.indexOf('<ThemeToggle tooltipSide="bottom" className={cn(barIcon, "@max-[1180px]/topbar:hidden")} />');
-    const clock = right.indexOf("@max-[800px]/topbar:hidden\">{clock}");
+    // 840, not 800: the right panel's button stands 30 px left of the clock, and a recording's REC (centre + half the 168 px
+    // meter chip + 12 + 228) must still clear it: W - 82 > W / 2 + 324 from 812 px.
+    const clock = right.indexOf("@max-[840px]/topbar:hidden\">{clock}");
+    expect(840 - 82).toBeGreaterThan(840 / 2 + 84 + 12 + 228);
     expect(bg).toBeGreaterThan(-1);
     expect(theme).toBeGreaterThan(bg);
     expect(clock).toBeGreaterThan(theme);
@@ -89,6 +92,32 @@ describe("the bar over the title strip", () => {
     const controls = read("../src/components/layout/AppearanceControls.tsx");
     expect(controls).toMatch(/export const barIcon = "pointer-events-auto flex size-6 /);
     expect(controls).toContain('<PopoverContent side="bottom" align="end" sideOffset={2} collisionPadding={8} className="w-72');
+  });
+  test("the panel buttons: the sidebar's first after the corner, the page's left panel beside it, its right panel first on the right", () => {
+    const row = bar.slice(bar.indexOf('<div className={cn("relative flex h-full items-center gap-1.5"'));
+    const sidebarButton = row.indexOf("<SidebarBarToggle />");
+    const left = row.indexOf('<PagePanelBarToggle side="left" />');
+    const status = row.indexOf("{desktop && <ControllerStatus />}");
+    expect(sidebarButton).toBeGreaterThan(-1);
+    expect(left).toBeGreaterThan(sidebarButton);
+    expect(status).toBeGreaterThan(left);
+    const right = row.slice(row.indexOf('<div className="ml-auto flex items-center gap-1.5">'));
+    expect(right.indexOf('<PagePanelBarToggle side="right" />')).toBeGreaterThan(-1);
+    expect(right.indexOf('<PagePanelBarToggle side="right" />')).toBeLessThan(right.indexOf("<BackgroundSettingsButton"));
+    // A page without a panel shows no button for it; the sidebar's is always there.
+    expect(bar).toContain("if (!panel) return null;");
+    // They take the pointer back like every bar button (24 px, the shared panel button), and say their state.
+    expect(bar.match(/className="pointer-events-auto" \/>/g)).toHaveLength(2);
+    expect(bar).toContain('title="Πλαϊνή μπάρα" label={sidebarToggleLabel(collapsed)} pressed={!collapsed}');
+    expect(bar).toContain("title={panel.title} label={panelToggleLabel(panel.name, panel.shown)} pressed={panel.shown}");
+    expect(read("../src/components/ui/PanelToggle.tsx")).toMatch(/export const panelToggleButton = "flex size-6 shrink-0 /);
+  });
+  test("the panel buttons never drop out as the window narrows: a hidden panel takes no room, so they are how it comes back", () => {
+    const toggles = bar.slice(bar.indexOf("function SidebarBarToggle"), bar.indexOf("/**\n * The top bar, in every host"));
+    expect(toggles.length).toBeGreaterThan(100);
+    expect(toggles).not.toContain("topbar:hidden");
+    expect(toggles).not.toContain("topbar:sr-only");
+    for (const use of ["<SidebarBarToggle />", '<PagePanelBarToggle side="left" />', '<PagePanelBarToggle side="right" />']) expect(bar).toContain(use);
   });
   test("once dropped, the theme and the background stay in reach from the palette and Settings", () => {
     const palette = read("../src/components/CommandPalette.tsx");

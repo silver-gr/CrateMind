@@ -1,12 +1,23 @@
 import type { HTMLAttributes } from "react";
 import { cn } from "../../lib/cn";
+import { TipWithKey } from "./PanelToggle";
+import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
 
 export interface ResizeHandleProps extends HTMLAttributes<HTMLDivElement> {
   orientation: "vertical" | "horizontal";
   isDragging?: boolean;
   onDoubleClick?: () => void;
   ariaLabel?: string;
+  /**
+   * A side panel's handle: a click folds the panel and a drag resizes it (the press is told apart in useResizable's `onClick`).
+   * The tooltip then says both, on the side given, with the shortcut when the panel has one (the app sidebar's Cmd+B).
+   */
+  collapse?: { side: "left" | "right"; shortcut?: string };
 }
+
+/** The two lines of a collapsing handle's tooltip. */
+export const HANDLE_CLICK_TIP = "Κλικ για σύμπτυξη";
+export const HANDLE_DRAG_TIP = "Σύρε για αλλαγή πλάτους";
 
 /**
  * Visual drag handle for resizing sidebars and panels.
@@ -19,17 +30,18 @@ export function ResizeHandle({
   isDragging = false,
   className,
   ariaLabel = "Αλλαγή μεγέθους",
+  collapse,
   ...props
 }: ResizeHandleProps) {
   const isVertical = orientation === "vertical";
 
-  return (
+  const handle = (
     <div
       role="separator"
       tabIndex={0}
       aria-orientation={orientation}
       aria-label={ariaLabel}
-      title="Σύρετε για αλλαγή μεγέθους · διπλό κλικ για επαναφορά"
+      title={collapse ? undefined : "Σύρετε για αλλαγή μεγέθους · διπλό κλικ για επαναφορά"}
       className={cn(
         "group flex touch-none select-none items-center justify-center transition-colors focus-visible:outline-none",
         isVertical ? "w-3 cursor-col-resize" : "h-3 cursor-row-resize",
@@ -59,6 +71,17 @@ export function ResizeHandle({
         )}
       />
     </div>
+  );
+  if (!collapse) return handle;
+  // Nothing while a drag runs: the bubble would trail the handle.
+  return (
+    <Tooltip open={isDragging ? false : undefined}>
+      <TooltipTrigger asChild>{handle}</TooltipTrigger>
+      <TooltipContent side={collapse.side}>
+        <TipWithKey shortcut={collapse.shortcut}>{HANDLE_CLICK_TIP}</TipWithKey>
+        <span className="block whitespace-nowrap text-cm-muted">{HANDLE_DRAG_TIP}</span>
+      </TooltipContent>
+    </Tooltip>
   );
 }
 

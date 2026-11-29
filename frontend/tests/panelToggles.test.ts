@@ -1,0 +1,143 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { CLICK_SLOP_PX, pressIsClick } from "../src/lib/useResizable";
+import { claimPagePanel, pagePanelsSnapshot, panelToggleLabel, reportPagePanel, togglePagePanel } from "../src/lib/pagePanels";
+import { isSidebarShortcut, sidebarShortcutText, sidebarToggleLabel } from "../src/lib/sidebarState";
+import { HANDLE_CLICK_TIP, HANDLE_DRAG_TIP } from "../src/components/ui/ResizeHandle";
+
+const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
+const key = (over: Partial<Parameters<typeof isSidebarShortcut>[0]>) =>
+  ({ key: "b", code: "KeyB", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, repeat: false, ...over });
+
+describe("a resize handle's press: a click folds the panel, a drag resizes it", () => {
+  test("a press that travels at most 4 px is a click; farther, either way, it is a drag", () => {
+    expect(CLICK_SLOP_PX).toBe(4);
+    for (const travel of [0, 1, 4, -4]) expect(pressIsClick(travel)).toBe(true);
+    for (const travel of [5, -5, 40]) expect(pressIsClick(travel)).toBe(false);
+  });
+  test("inside the slop nothing resizes, the release runs the click and stores no size; the farthest point counts, not the last", () => {
+    const hook = read("../src/lib/useResizable.ts");
+    expect(hook).toContain("travel = Math.max(travel, Math.abs(currentCoord - startCoord));");
+    expect(hook).toContain("if (click.current && pressIsClick(travel)) return;");
+    expect(hook).toContain("if (click.current && pressIsClick(travel)) { click.current(); return; }");
+    // A handle without a click behaves as before: every move resizes and a double-click resets.
+    expect(hook).toContain("onDoubleClick: clickable ? NO_RESET : reset,");
+    // Enter on the focused handle still resets a clickable one.
+    expect(hook).toContain('else if (e.key === "Enter") next = initial;');
+  });
+  test("the tooltip's two lines, with the shortcut on the app sidebar's handle only", () => {
+    expect(HANDLE_CLICK_TIP).toBe("Κλικ για σύμπτυξη");
+    expect(HANDLE_DRAG_TIP).toBe("Σύρε για αλλαγή πλάτους");
+    const handle = read("../src/components/ui/ResizeHandle.tsx");
+    // The app's own tooltip, never a second system; a plain handle keeps its native title.
+    expect(handle).toContain('import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";');
+    expect(handle).toContain('title={collapse ? undefined : "Σύρετε για αλλαγή μεγέθους · διπλό κλικ για επαναφορά"}');
+    expect(handle).toContain("<Tooltip open={isDragging ? false : undefined}>");
+    const users = ["../src/components/layout/Sidebar.tsx", "../src/components/library/LibrarySidePanel.tsx", "../src/pages/Library.tsx", "../src/pages/SetBuilder.tsx", "../src/pages/TaggingQueue.tsx"];
+    const withShortcut = users.filter(path => /collapse=\{\{ side: "(left|right)", shortcut \}\}/.test(read(path)));
+    expect(withShortcut).toEqual(["../src/components/layout/Sidebar.tsx"]);
+    for (const path of users) expect(read(path), path).toMatch(/collapse=\{\{ side: "(left|right)"/);
+    // The dock's and the lanes' horizontal handles, and the player's own, do not fold anything.
+    for (const path of ["../src/components/DeckDock.tsx", "../src/components/DeckViewSlot.tsx", "../src/components/MiniPlayer.tsx", "../src/components/layout/AppShell.tsx"]) {
+      expect(read(path), path).not.toContain("collapse={{");
+      expect(read(path), path).not.toMatch(/useResizable\(\{[^}]*onClick/);
+    }
+  });
+  test("every side panel's handle hides its own panel", () => {
+    expect(read("../src/pages/SetBuilder.tsx")).toContain('onClick: () => setPref("setsAnalysisFolded", true),');
+    expect(read("../src/pages/SetBuilder.tsx")).toContain('onClick: () => setPref("setsCandidatesFolded", true),');
+    expect(read("../src/pages/Library.tsx")).toContain('onClick: () => setPref("libraryInspectorHidden", true),');
+    expect(read("../src/pages/TaggingQueue.tsx")).toContain('onClick: () => setPref("tagPanelHidden", true),');
+    expect(read("../src/components/library/LibrarySidePanel.tsx")).toContain('onClick: () => setPref("libraryFacetPanel", { ...getPref("libraryFacetPanel"), open: false }),');
+  });
+});
+
+describe("Cmd+B folds and unfolds the sidebar", () => {
+  test("Cmd+B on a Mac, Ctrl+B elsewhere, on the B key whatever the layout types", () => {
+    expect(isSidebarShortcut(key({ metaKey: true }), true)).toBe(true);
+    expect(isSidebarShortcut(key({ ctrlKey: true }), false)).toBe(true);
+    expect(isSidebarShortcut(key({ metaKey: true, key: "β" }), true)).toBe(true); // Greek layout
+    expect(isSidebarShortcut({ key: "B", metaKey: true, ctrlKey: false, altKey: false, shiftKey: false }, true)).toBe(true);
+    // The other platform's modifier, both, or none.
+    expect(isSidebarShortcut(key({ ctrlKey: true }), true)).toBe(false);
+    expect(isSidebarShortcut(key({ metaKey: true }), false)).toBe(false);
+    expect(isSidebarShortcut(key({ metaKey: true, ctrlKey: true }), true)).toBe(false);
+    expect(isSidebarShortcut(key({}), true)).toBe(false);
+    // Shift, Alt, a held key, another key.
+    expect(isSidebarShortcut(key({ metaKey: true, shiftKey: true }), true)).toBe(false);
+    expect(isSidebarShortcut(key({ metaKey: true, altKey: true }), true)).toBe(false);
+    expect(isSidebarShortcut(key({ metaKey: true, repeat: true }), true)).toBe(false);
+    expect(isSidebarShortcut(key({ metaKey: true, key: "v", code: "KeyV" }), true)).toBe(false);
+  });
+  test("the tooltips and the shortcuts sheet show it", () => {
+    expect(sidebarShortcutText(true)).toBe("⌘B");
+    expect(sidebarShortcutText(false)).toBe("Ctrl+B");
+    expect(sidebarToggleLabel(false)).toBe("Σύμπτυξη πλαϊνής μπάρας");
+    expect(sidebarToggleLabel(true)).toBe("Ανάπτυξη πλαϊνής μπάρας");
+    expect(read("../src/components/ShortcutsDialog.tsx")).toContain('<KeyboardHint keys={["⌘", "B"]} label="Πλαϊνή μπάρα: σύμπτυξη / ανάπτυξη" />');
+  });
+});
+
+describe("a page tells the top bar which side panels it has", () => {
+  test("a claimed side shows its state, toggles through the page, and empties when the page leaves", () => {
+    expect(pagePanelsSnapshot()).toEqual({ left: null, right: null });
+    let shown = true;
+    const release = claimPagePanel("left", () => { shown = !shown; reportPagePanel("left", { title: "Υποψήφια tracks", name: "υποψηφίων tracks", shown }); });
+    reportPagePanel("left", { title: "Υποψήφια tracks", name: "υποψηφίων tracks", shown });
+    expect(pagePanelsSnapshot().left).toEqual({ title: "Υποψήφια tracks", name: "υποψηφίων tracks", shown: true });
+    expect(pagePanelsSnapshot().right).toBeNull();
+    togglePagePanel("left");
+    expect(pagePanelsSnapshot().left?.shown).toBe(false);
+    togglePagePanel("right"); // a page without that panel: nothing
+    // An equal report keeps the same object, so the bar does not render again.
+    const before = pagePanelsSnapshot();
+    reportPagePanel("left", { title: "Υποψήφια tracks", name: "υποψηφίων tracks", shown: false });
+    expect(pagePanelsSnapshot()).toBe(before);
+    release();
+    expect(pagePanelsSnapshot()).toEqual({ left: null, right: null });
+  });
+  test("the next page's claim is not undone by the last page's release", () => {
+    const releaseOld = claimPagePanel("right", () => {});
+    claimPagePanel("right", () => {});
+    reportPagePanel("right", { title: "Επιλεγμένο set", name: "επιλεγμένου set", shown: true });
+    releaseOld();
+    expect(pagePanelsSnapshot().right?.title).toBe("Επιλεγμένο set");
+  });
+  test("the tooltips name the panel", () => {
+    expect(panelToggleLabel("φίλτρων", true)).toBe("Απόκρυψη φίλτρων");
+    expect(panelToggleLabel("υποψηφίων tracks", false)).toBe("Εμφάνιση υποψηφίων tracks");
+  });
+  test("each page's panels: the Library and Set Builder both sides, the tagging page its right panel, and no other page", () => {
+    const sides = (path: string) => [...read(path).matchAll(/usePagePanel\("(left|right)"/g)].map(match => match[1]);
+    expect(sides("../src/pages/Library.tsx")).toEqual(["left", "right"]);
+    expect(sides("../src/pages/SetBuilder.tsx")).toEqual(["left", "right"]);
+    expect(sides("../src/pages/TaggingQueue.tsx")).toEqual(["right"]);
+    for (const page of ["../src/pages/Dashboard.tsx", "../src/pages/Glossary.tsx", "../src/pages/Settings.tsx"]) expect(sides(page)).toEqual([]);
+  });
+  test("a hidden panel takes no room: no folded strip is left, and its content stays mounted", () => {
+    const sets = read("../src/pages/SetBuilder.tsx");
+    expect(sets).not.toContain("w-6 bg-cm-bg-2/40");
+    expect(sets).toContain('${candidatesFolded ? "hidden" : "flex"}');
+    expect(sets).toContain('${analysisFolded ? "hidden" : "flex"}');
+    expect(sets).toContain("<PageLeftRail empty={candidatesFolded}>");
+    expect(sets).not.toContain("{!candidatesFolded && (");
+    expect(sets).not.toContain("{!analysisFolded && (");
+    expect(read("../src/pages/TaggingQueue.tsx")).toContain('${panelHidden ? "hidden" : "flex"}');
+    expect(read("../src/pages/Library.tsx")).toContain(': "border-t", inspectorHidden && "hidden")}');
+    const prefs = read("../src/lib/prefs.ts");
+    expect(prefs).toContain("libraryInspectorHidden: false,");
+    expect(prefs).toContain("tagPanelHidden: false,");
+  });
+  test("each panel's own header holds its hide button, named after the panel", () => {
+    expect(read("../src/pages/SetBuilder.tsx")).toContain('<PanelToggle side="left" label={panelToggleLabel("υποψηφίων tracks", true)}');
+    expect(read("../src/pages/SetBuilder.tsx")).toContain('<PanelToggle side="right" label={panelToggleLabel("επιλεγμένου set", true)}');
+    expect(read("../src/components/library/LibrarySidePanel.tsx")).toContain('<PanelToggle side="left" label={panelToggleLabel("φίλτρων", true)}');
+    expect(read("../src/pages/Library.tsx")).toContain('<PanelToggle side="right" label={panelToggleLabel("στοιχείων κομματιού", true)}');
+    expect(read("../src/pages/TaggingQueue.tsx")).toContain('<PanelToggle side="right" label={panelToggleLabel("πλαϊνού panel", true)}');
+    // One button for all of them: the app's tooltip, a 24 px target, a panel glyph per side.
+    const button = read("../src/components/ui/PanelToggle.tsx");
+    expect(button).toMatch(/export const panelToggleButton = "flex size-6 shrink-0 /);
+    expect(button).toContain("const Icon = side === \"left\" ? PanelLeft : PanelRight;");
+    expect(button).toContain("aria-label={title ?? label} aria-pressed={pressed}");
+  });
+});

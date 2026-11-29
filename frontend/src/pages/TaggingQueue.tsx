@@ -13,7 +13,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { cn } from "../lib/cn";
 import { formatKey, keyColor, type KeyFormat, fallbackKey } from "../lib/camelot";
-import { getPref, usePref } from "../lib/prefs";
+import { getPref, setPref, usePref } from "../lib/prefs";
 import { isTypingTarget } from "../lib/keyboardGuard";
 import { axisLabel, editorStatus, fieldLabel, statusLabel, statusValues, valueLabel, writesOnlyShownStatus } from "../lib/labels";
 import { hasPlaybackKeyOwner, usePlayer, useTwoDeck, type DeckId } from "../lib/player";
@@ -43,6 +43,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "../components/ui/popove
 import { Textarea } from "../components/ui/textarea";
 import { useResizable } from "../lib/useResizable";
 import { PageRail, SIDE_PANEL_WIDTH } from "../lib/pageRail";
+import { panelToggleLabel, usePagePanel } from "../lib/pagePanels";
+import { PanelToggle } from "../components/ui/PanelToggle";
 import { ResizeHandle } from "../components/ui/ResizeHandle";
 import {
   Activity,
@@ -227,7 +229,11 @@ export default function TaggingQueue() {
     max: 560,
     storageKey: "cm:tagging-sidebar-width",
     reverse: true,
+    onClick: () => setPref("tagPanelHidden", true),
   });
+  // The right panel hides from its own button and its handle, and shows again from the top bar.
+  const [panelHidden, setPanelHidden] = usePref("tagPanelHidden");
+  usePagePanel("right", "Πληκτρολόγιο και στοιχεία κομματιού", "πλαϊνού panel", !panelHidden, () => setPanelHidden(!panelHidden));
 
   // Pages of QUEUE_PAGE by keyset (after = last loaded id), so tagging that shrinks
   // the queue never skips a track. Shuffle loads every page first, then shuffles once.
@@ -895,13 +901,15 @@ export default function TaggingQueue() {
         <PageRail>
         <div
           style={{ width: `${rightPanelWidth}px` }}
-          className="relative shrink-0 flex flex-col min-h-0 border-l border-cm-contrast/10 bg-cm-bg-2/40"
+          className={`relative shrink-0 flex-col min-h-0 border-l border-cm-contrast/10 bg-cm-bg-2/40 ${panelHidden ? "hidden" : "flex"}`}
         >
+          <PanelToggle side="right" label={panelToggleLabel("πλαϊνού panel", true)} onToggle={() => setPanelHidden(true)} className="absolute right-2 top-2 z-40" />
           <ResizeHandle
             orientation="vertical"
             isDragging={isRightDragging}
             ariaLabel="Αλλαγή πλάτους δεξιού panel"
             className="absolute -left-1.5 inset-y-0 z-30"
+            collapse={{ side: "left" }}
             {...rightHandleProps}
           />
           <aside className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4">

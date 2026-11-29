@@ -36,6 +36,9 @@ import { SectionHeader } from "../components/ui/SectionHeader";
 import { ResizeHandle } from "../components/ui/ResizeHandle";
 import { useResizable } from "../lib/useResizable";
 import { LEFT_PANEL_WIDTH, PageLeftRail, PageRail, SIDE_PANEL_WIDTH } from "../lib/pageRail";
+import { panelToggleLabel, usePagePanel } from "../lib/pagePanels";
+import { setSidebarCollapsed } from "../lib/sidebarState";
+import { PanelToggle } from "../components/ui/PanelToggle";
 import { api } from "../lib/api";
 import { PLAY_LOGGED } from "../lib/playHistory";
 import { useSetTrackAddition } from "../lib/useSetTrackAddition";
@@ -47,8 +50,8 @@ import { canonicalCamelot, KEY_WHEEL_SOURCE_LABELS, resolveKeyWheelSource, type 
 import { recommendationSourceIsCurrent, recommendationSourceKey, recommendationSourceRequest, resolveRecommendationSource, type RecommendationSource } from "../lib/recommendationSource";
 import type { LucideIcon } from "lucide-react";
 import { setKeyStats, formatSetBpmRange } from "../lib/setStats";
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock, Gauge, KeyRound, ListMusic, Maximize2, Minimize2, Play, Search, Waypoints, X } from "../lib/icons";
-import { usePref } from "../lib/prefs";
+import { ChevronDown, ChevronUp, Clock, Gauge, KeyRound, ListMusic, Maximize2, Minimize2, Play, Search, Waypoints, X } from "../lib/icons";
+import { setPref, usePref } from "../lib/prefs";
 import { usePlayer, type DeckId } from "../lib/player";
 import { playbackContext } from "../lib/playbackAudio";
 import { isDeckPlayable, isMixable } from "../lib/transitions/mixable";
@@ -81,8 +84,8 @@ import type {
 } from "../lib/types";
 
 
-/** Where a side panel's fold chevron sits while the panel is open: the right end of its caption row, taking no room of its own. */
-const PANEL_FOLD_AT = "right-2 top-2.5";
+/** Where a side panel's hide button sits: the right end of its caption row, taking no room of its own. */
+const PANEL_FOLD_AT = "absolute right-2 top-2 z-40";
 
 const transitionsByPair = (list: SetTransition[]) =>
   Object.fromEntries(list.map(t => [pairKey(t.from_track_id, t.to_track_id), t]));
@@ -146,6 +149,7 @@ export default function SetBuilder() {
     max: 500,
     storageKey: "cm:setbuilder-sidebar-width",
     reverse: true,
+    onClick: () => setPref("setsAnalysisFolded", true),
   });
 
   const {
@@ -159,6 +163,7 @@ export default function SetBuilder() {
     max: 600,
     storageKey: "cm:setbuilder-candidates-width",
     reverse: false,
+    onClick: () => setPref("setsCandidatesFolded", true),
   });
   const [recs, setRecs] = useState<Recommendation[]>([]);
   const [recPage, setRecPage] = useState(1);
@@ -674,8 +679,11 @@ export default function SetBuilder() {
   const setFocus = useCallback((on: boolean) => {
     setCandidatesFolded(on);
     setAnalysisFolded(on);
-    window.dispatchEvent(new CustomEvent("cratemind:sidebar-collapse", { detail: { collapsed: on } }));
+    setSidebarCollapsed(on);
   }, [setCandidatesFolded, setAnalysisFolded]);
+  // The top bar's buttons show and hide the two panels (a hidden panel takes no room: it comes back from there).
+  usePagePanel("left", "Υποψήφια tracks", "υποψηφίων tracks", !candidatesFolded, () => setCandidatesFolded(!candidatesFolded));
+  usePagePanel("right", "Επιλεγμένο set", "επιλεγμένου set", !analysisFolded, () => setAnalysisFolded(!analysisFolded));
   // A portrait phone starts focused so the set list gets the whole width.
   const autoFocused = useRef(false);
   useEffect(() => {
@@ -786,18 +794,12 @@ export default function SetBuilder() {
       {/* body */}
       <div className="flex min-h-0 flex-1">
         {/* candidates: without a sidebar column, in the shell's left column, from under the top bar down */}
-        <PageLeftRail>
+        <PageLeftRail empty={candidatesFolded}>
         <div
-          style={{ width: candidatesFolded ? undefined : `${candidatesWidth}px` }}
-          className={`relative flex shrink-0 flex-col border-r border-cm-contrast/10 ${candidatesFolded ? "w-6 bg-cm-bg-2/40" : ""}`}
+          style={{ width: `${candidatesWidth}px` }}
+          className={`relative shrink-0 flex-col border-r border-cm-contrast/10 ${candidatesFolded ? "hidden" : "flex"}`}
         >
-          <button type="button" onClick={() => setCandidatesFolded(!candidatesFolded)} aria-expanded={!candidatesFolded}
-            aria-label={candidatesFolded ? "Εμφάνιση υποψηφίων tracks" : "Απόκρυψη υποψηφίων tracks"}
-            title={candidatesFolded ? "Εμφάνιση υποψηφίων tracks" : "Απόκρυψη υποψηφίων tracks"}
-            className={`absolute z-40 flex size-5 items-center justify-center rounded text-cm-muted transition hover:bg-cm-cyan/10 hover:text-cm-cyan focus-visible:outline-2 focus-visible:outline-cm-cyan motion-safe:active:scale-95 after:absolute after:-inset-1.5 ${candidatesFolded ? "right-0.5 top-0.5" : PANEL_FOLD_AT}`}>
-            {candidatesFolded ? <ChevronRight className="size-3.5" /> : <ChevronLeft className="size-3.5" />}
-          </button>
-          {!candidatesFolded && (<>
+          <PanelToggle side="left" label={panelToggleLabel("υποψηφίων tracks", true)} onToggle={() => setCandidatesFolded(true)} className={PANEL_FOLD_AT} />
           <div className="border-b border-cm-contrast/10 p-3">
             <SectionHeader>Υποψήφια tracks</SectionHeader>
             <div className="relative">
@@ -832,9 +834,9 @@ export default function SetBuilder() {
             isDragging={isCandidatesDragging}
             ariaLabel="Αλλαγή πλάτους υποψηφίων tracks"
             className="absolute -right-1.5 inset-y-0 z-30"
+            collapse={{ side: "right" }}
             {...candidatesHandleProps}
           />
-          </>)}
         </div>
         </PageLeftRail>
 
@@ -900,21 +902,16 @@ export default function SetBuilder() {
         {/* analysis + recommendations: in the shell's right rail, so beside a dock in the page column it runs to the window's bottom */}
         <PageRail>
         <div
-          style={{ width: analysisFolded ? undefined : `${rightPanelWidth}px` }}
-          className={`relative shrink-0 flex flex-col h-full border-l border-cm-contrast/10 ${analysisFolded ? "w-6 bg-cm-bg-2/40" : ""}`}
+          style={{ width: `${rightPanelWidth}px` }}
+          className={`relative shrink-0 flex-col h-full border-l border-cm-contrast/10 ${analysisFolded ? "hidden" : "flex"}`}
         >
-          <button type="button" onClick={() => setAnalysisFolded(!analysisFolded)} aria-expanded={!analysisFolded}
-            aria-label={analysisFolded ? "Εμφάνιση panel ανάλυσης" : "Απόκρυψη panel ανάλυσης"}
-            title={analysisFolded ? "Εμφάνιση panel ανάλυσης" : "Απόκρυψη panel ανάλυσης"}
-            className={`absolute z-40 flex size-5 items-center justify-center rounded text-cm-muted transition hover:bg-cm-cyan/10 hover:text-cm-cyan focus-visible:outline-2 focus-visible:outline-cm-cyan motion-safe:active:scale-95 after:absolute after:-inset-1.5 ${analysisFolded ? "left-0.5 top-0.5" : PANEL_FOLD_AT}`}>
-            {analysisFolded ? <ChevronLeft className="size-3.5" /> : <ChevronRight className="size-3.5" />}
-          </button>
-          {!analysisFolded && (<>
+          <PanelToggle side="right" label={panelToggleLabel("επιλεγμένου set", true)} onToggle={() => setAnalysisFolded(true)} className={PANEL_FOLD_AT} />
           <ResizeHandle
             orientation="vertical"
             isDragging={isRightDragging}
             ariaLabel="Αλλαγή πλάτους panel ανάλυσης"
             className="absolute -left-1.5 inset-y-0 z-30"
+            collapse={{ side: "left" }}
             {...rightHandleProps}
           />
           <ActionContextMenu menu={{ entries: () => setEntries }} pick={() => (setId !== null && loadedSetId === setId ? setId : null)}>
@@ -1064,7 +1061,6 @@ export default function SetBuilder() {
             )}
           </GlassPanel>
         </aside>
-          </>)}
         </div>
         </PageRail>
       </div>

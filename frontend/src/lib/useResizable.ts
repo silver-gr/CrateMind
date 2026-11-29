@@ -14,6 +14,23 @@ export interface UseResizableOptions {
    * or bottom-docked players (drag handle is on top).
    */
   reverse?: boolean;
+  /**
+   * A press on the handle that ends without moving more than CLICK_SLOP_PX is a click: the size stays as it was and this runs
+   * (a side panel folds). With it the double-click reset is given up, as the first click already hides the handle; Enter on
+   * the focused handle still resets the size.
+   */
+  onClick?: () => void;
+}
+
+/** A clickable handle's double-click: nothing (the first click already folded the panel). */
+const NO_RESET = () => {};
+
+/** How far a press may travel and still be a click. */
+export const CLICK_SLOP_PX = 4;
+
+/** Whether a press that travelled `travel` px (its farthest point from the start, either way) was a click, not a drag. */
+export function pressIsClick(travel: number): boolean {
+  return Math.abs(travel) <= CLICK_SLOP_PX;
 }
 
 export function useResizable({
@@ -23,7 +40,11 @@ export function useResizable({
   max,
   storageKey,
   reverse = false,
+  onClick,
 }: UseResizableOptions) {
+  const click = useRef(onClick);
+  click.current = onClick;
+  const clickable = Boolean(onClick);
   const [size, setSize] = useState<number>(() => {
     if (typeof window === "undefined" || !storageKey) return initial;
     try {
@@ -77,9 +98,13 @@ export function useResizable({
       document.body.style.userSelect = "none";
 
       let latestSize = startSize;
+      // The farthest the press went from its start: within the slop it resizes nothing, and its release is a click.
+      let travel = 0;
 
       function onPointerMove(ev: PointerEvent) {
         const currentCoord = direction === "horizontal" ? ev.clientX : ev.clientY;
+        travel = Math.max(travel, Math.abs(currentCoord - startCoord));
+        if (click.current && pressIsClick(travel)) return;
         const delta = (currentCoord - startCoord) * (reverse ? -1 : 1);
         const clamped = Math.round(Math.max(min, Math.min(max, startSize + delta)));
         latestSize = clamped;
@@ -92,6 +117,7 @@ export function useResizable({
         document.body.style.cursor = "";
         document.body.style.userSelect = "";
         setIsDragging(false);
+        if (click.current && pressIsClick(travel)) { click.current(); return; }
         persist(latestSize);
       }
 
@@ -132,7 +158,7 @@ export function useResizable({
     reset,
     handleProps: {
       onPointerDown,
-      onDoubleClick: reset,
+      onDoubleClick: clickable ? NO_RESET : reset,
       onKeyDown,
       "aria-valuenow": size,
       "aria-valuemin": min,

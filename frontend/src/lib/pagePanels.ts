@@ -1,0 +1,61 @@
+/**
+ * The side panels of the page that is open, for the top bar's show/hide buttons (components/layout/TopBar.tsx). A page says
+ * which panels it has and whether each shows (`usePagePanel`); the bar reads that and asks for a toggle. The page keeps the
+ * state (a preference, as before): nothing here mounts, moves or remounts a panel. A page without a panel registers nothing,
+ * so the bar shows no button for it.
+ */
+import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
+
+export type PanelSide = "left" | "right";
+/** `title` names the panel («Υποψήφια tracks»); `name` is what follows «Απόκρυψη» / «Εμφάνιση» («υποψηφίων tracks»). */
+export type PagePanel = { title: string; name: string; shown: boolean };
+export type PagePanels = { left: PagePanel | null; right: PagePanel | null };
+
+let panels: PagePanels = { left: null, right: null };
+const toggles: Record<PanelSide, (() => void) | null> = { left: null, right: null };
+const listeners = new Set<() => void>();
+
+function publish(side: PanelSide, panel: PagePanel | null) {
+  const now = panels[side];
+  if (now === panel || (now && panel && now.title === panel.title && now.name === panel.name && now.shown === panel.shown)) return;
+  panels = { ...panels, [side]: panel };
+  listeners.forEach(listener => listener());
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+
+const EMPTY: PagePanels = { left: null, right: null };
+export const usePagePanels = () => useSyncExternalStore(subscribe, () => panels, () => EMPTY);
+
+/** Show or hide the open page's panel on that side; nothing happens on a page without one. */
+export const togglePagePanel = (side: PanelSide) => toggles[side]?.();
+
+/** «Απόκρυψη φίλτρων» / «Εμφάνιση φίλτρων»: the tooltip of every button that shows or hides a panel. */
+export const panelToggleLabel = (name: string, shown: boolean) => `${shown ? "Απόκρυψη" : "Εμφάνιση"} ${name}`;
+
+/** A page takes a side while it is mounted; the returned function gives it back (unless the next page already took it). */
+export function claimPagePanel(side: PanelSide, toggle: () => void): () => void {
+  toggles[side] = toggle;
+  return () => {
+    if (toggles[side] !== toggle) return;
+    toggles[side] = null;
+    publish(side, null);
+  };
+}
+
+/** What the page's panel on that side is called and whether it shows now. */
+export const reportPagePanel = (side: PanelSide, panel: PagePanel) => publish(side, panel);
+
+/** A page's side panel, told to the top bar while the page is mounted. `toggle` flips the page's own state. */
+export function usePagePanel(side: PanelSide, title: string, name: string, shown: boolean, toggle: () => void): void {
+  const latest = useRef(toggle);
+  latest.current = toggle;
+  useLayoutEffect(() => claimPagePanel(side, () => latest.current()), [side]);
+  useLayoutEffect(() => { reportPagePanel(side, { title, name, shown }); }, [side, title, name, shown]);
+}
+
+/** For tests: what the store holds. */
+export const pagePanelsSnapshot = () => panels;

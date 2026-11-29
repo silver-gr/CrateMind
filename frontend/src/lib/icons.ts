@@ -83,6 +83,7 @@ export {
   ChevronLeft,
   ChevronRight,
   PanelLeft,
+  PanelRight,
   Eye,
   Wrench,
   Info,

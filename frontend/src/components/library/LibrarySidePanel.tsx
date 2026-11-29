@@ -8,6 +8,8 @@ import { getPref, isLibraryPanelTab, setPref, type LibraryPanelTab } from "../..
 import { useResizable } from "../../lib/useResizable";
 import { HistoryIcon, UserRound, SlidersHorizontal } from "../../lib/icons";
 import { LEFT_PANEL_WIDTH } from "../../lib/pageRail";
+import { panelToggleLabel } from "../../lib/pagePanels";
+import { PanelToggle } from "../ui/PanelToggle";
 import type { MenuSource } from "../../lib/menus/entries";
 import type { Track } from "../../lib/types";
 import { PanelTabs } from "./PanelTabs";
@@ -50,11 +52,14 @@ export function LibrarySidePanel({ railed = false, open, tab, draft, applied, on
   const panelRef = useRef<HTMLElement>(null);
   const { size, isDragging, handleProps } = useResizable({
     direction: "horizontal",
-    // «Καλλιτέχνες» needs (W − 31) / 3 − 12 ≥ 75 px in the tab row, so 296 is the narrowest unclipped width.
+    // The tab row is W − 51 px (the panel's border and padding, and the hide button at the row's end); «Καλλιτέχνες» needs
+    // (W − 57) / 3 − 12 ≥ 75 px there, so 318 is the narrowest unclipped width (296 before the button).
     initial: LEFT_PANEL_WIDTH,
-    min: 296,
+    min: 318,
     max: 440,
     storageKey: "cm:library-panel-width",
+    // A click on the handle hides the panel; a drag resizes it.
+    onClick: () => setPref("libraryFacetPanel", { ...getPref("libraryFacetPanel"), open: false }),
   });
 
   // Overlay only: Escape closes the panel unless something else (a menu, a select, a dialog or drawer) owns it.
@@ -85,7 +90,7 @@ export function LibrarySidePanel({ railed = false, open, tab, draft, applied, on
         railed
           ? "relative w-[var(--library-panel-width)] bg-cm-bg-2/40"
           : ["absolute inset-y-0 left-0 z-30 w-[min(var(--library-panel-width),calc(100%-48px))] bg-cm-bg shadow-xl",
-            "lg:relative lg:z-auto lg:w-[max(296px,min(var(--library-panel-width),calc(100%-16rem)))] lg:bg-cm-bg-2/40 lg:shadow-none"],
+            "lg:relative lg:z-auto lg:w-[max(318px,min(var(--library-panel-width),calc(100%-16rem)))] lg:bg-cm-bg-2/40 lg:shadow-none"],
       )}
     >
       <Tabs
@@ -95,8 +100,11 @@ export function LibrarySidePanel({ railed = false, open, tab, draft, applied, on
         }}
         className="min-h-0 flex-1 gap-0"
       >
-        <div className="shrink-0 border-b border-cm-border px-3 py-2.5">
-          <PanelTabs tabs={LIBRARY_PANEL_TAB_LABELS} value={tab} ariaLabel="Καρτέλες πλαϊνής στήλης" />
+        {/* The panel's header: its tabs, and the hide button at the row's end. */}
+        <div className="flex shrink-0 items-center gap-1.5 border-b border-cm-border py-2.5 pl-3 pr-2">
+          <div className="min-w-0 flex-1"><PanelTabs tabs={LIBRARY_PANEL_TAB_LABELS} value={tab} ariaLabel="Καρτέλες πλαϊνής στήλης" /></div>
+          <PanelToggle side="left" label={panelToggleLabel("φίλτρων", true)}
+            onToggle={() => setPref("libraryFacetPanel", { ...getPref("libraryFacetPanel"), open: false })} />
         </div>
         {/* Each tab starts with a focusable control, so its tabpanel is not a (ringless) tab stop of its own. */}
         <TabsContent value="filters" forceMount tabIndex={-1} className="flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden">
@@ -114,6 +122,7 @@ export function LibrarySidePanel({ railed = false, open, tab, draft, applied, on
         isDragging={isDragging}
         ariaLabel="Αλλαγή πλάτους πλαϊνής στήλης"
         className={cn("absolute inset-y-0 -right-1.5 z-30", railed ? "flex" : "hidden lg:flex")}
+        collapse={{ side: "right" }}
         {...handleProps}
       />
     </aside>

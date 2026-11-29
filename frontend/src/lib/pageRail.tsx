@@ -6,7 +6,8 @@ import { createPortal } from "react-dom";
  *  they hold editors and need the room. A width the user dragged is kept. */
 export const SIDE_PANEL_WIDTH = 384;
 /** The default width of every page's LEFT panel (the Library's «Φίλτρα / Καλλιτέχνες / Ιστορικό», Set Builder's candidates): narrower,
- *  and still wide enough for the tab icons (see PanelTabs). */
+ *  with the tab labels whole. Since the Library panel's hide button stands at the end of its tab row (2026-11-29), its tab
+ *  icons show from a 331 px panel, no longer at this width (see PanelTabs). */
 export const LEFT_PANEL_WIDTH = 320;
 
 export const PageRailContext = createContext<HTMLElement | null>(null);

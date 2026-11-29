@@ -30,33 +30,48 @@ describe("collapsed sidebar style", () => {
     expect(block).not.toContain("createPortal");
     expect(block).toMatch(/overflow-y-auto/);
     expect(block).toContain('side="right"');
-    expect(block).toContain("<EdgeChevron collapse={false} onClick={() => setCollapsed(false)} />");
+    expect(block).toContain('<PanelToggle side="left" label={sidebarToggleLabel(true)} shortcut={shortcut} tooltipSide="right" onToggle={() => setCollapsed(false)} />');
     // The dock stays the other branch, unchanged.
     expect(sidebar.slice(end)).toContain("createPortal(island, document.body)");
   });
 
-  test("the «Σύμπτυξη» row is gone: a small chevron at the top right, above the logo, folds the sidebar", () => {
+  test("the sidebar's header holds its hide button (a panel glyph with a tooltip and the shortcut), at the top right above the logo", () => {
     const expanded = sidebar.slice(sidebar.indexOf("// Expanded → full sidebar"));
     expect(expanded).not.toContain(">Σύμπτυξη</span>");
-    const chevron = expanded.indexOf('<div className="flex justify-end">\n          <EdgeChevron collapse onClick={() => setCollapsed(true)} />');
-    expect(chevron).toBeGreaterThan(-1);
-    expect(chevron).toBeLessThan(expanded.indexOf("<BrandMark />"));
-    // Nothing is left under the nav list.
+    const button = expanded.indexOf('<div className="flex justify-end">\n          <PanelToggle side="left" label={sidebarToggleLabel(false)} shortcut={shortcut} tooltipSide="right" onToggle={() => setCollapsed(true)} />');
+    expect(button).toBeGreaterThan(-1);
+    expect(button).toBeLessThan(expanded.indexOf("<BrandMark />"));
+    // Nothing is left under the nav list, and the small chevron of 2026-11-27 is gone.
     expect(expanded).toContain("</motion.nav>\n    </aside>");
-    // Same name as the old row, now also its tooltip; the rail's twin opens it again.
-    expect(sidebar).toContain('const label = collapse ? "Σύμπτυξη πλαϊνής μπάρας" : "Ανάπτυξη πλαϊνής μπάρας";');
-    expect(sidebar).toContain('<TooltipContent side="right">{label}</TooltipContent>');
+    expect(sidebar).not.toContain("EdgeChevron");
+    // Same words as the Settings option; the rail's twin and the floating bar's button open it again.
+    expect(read("../src/lib/sidebarState.ts")).toContain('(isCollapsed ? "Ανάπτυξη πλαϊνής μπάρας" : "Σύμπτυξη πλαϊνής μπάρας")');
   });
 
-  test("the rail opens from the same chevron at its top, with search under the mark; the floating bar keeps its button", () => {
+  test("the rail opens from the same button at its top, with search under the mark; the floating bar keeps its button", () => {
     const rail = sidebar.slice(sidebar.indexOf("if (rail) {"), sidebar.indexOf("// Collapsed → floating island nav bar"));
-    const chevron = rail.indexOf("<EdgeChevron collapse={false}");
-    expect(chevron).toBeGreaterThan(-1);
-    expect(chevron).toBeLessThan(rail.indexOf("<BrandMark />"));
+    const button = rail.indexOf('<PanelToggle side="left" label={sidebarToggleLabel(true)}');
+    expect(button).toBeGreaterThan(-1);
+    expect(button).toBeLessThan(rail.indexOf("<BrandMark />"));
     expect(rail.indexOf('label="Αναζήτηση (⌘K)"')).toBeLessThan(rail.indexOf("<nav"));
     expect(rail.slice(rail.indexOf("</nav>"))).not.toContain("IslandButton");
     const island = sidebar.slice(sidebar.indexOf("// Collapsed → floating island nav bar"), sidebar.indexOf("// Expanded → full sidebar"));
-    expect(island).toMatch(/label="Ανάπτυξη πλαϊνής μπάρας"\s+tip="Ανάπτυξη πλαϊνής μπάρας"\s+icon=\{PanelLeft\}/);
+    expect(island).toMatch(/label="Ανάπτυξη πλαϊνής μπάρας"\s+tip=\{<TipWithKey shortcut=\{shortcut\}>Ανάπτυξη πλαϊνής μπάρας<\/TipWithKey>\}\s+icon=\{PanelLeft\}/);
+  });
+
+  test("one flag folds the sidebar for every control: the header button, the handle's click, the top bar, Cmd+B and Set Builder's focus", () => {
+    expect(sidebar).toContain("const collapsed = useSidebarCollapsed();");
+    expect(sidebar).not.toContain("cratemind:sidebar-collapse");
+    expect(sidebar).toMatch(/storageKey: "cm:sidebar-width",\s+\/\/ A click on the handle folds the sidebar; a drag resizes it\.\s+onClick: \(\) => setCollapsed\(true\),/);
+    expect(sidebar).toContain('collapse={{ side: "right", shortcut }}');
+    expect(sidebar).toMatch(/if \(event\.defaultPrevented \|\| !isSidebarShortcut\(event, mac\)\) return;\s+event\.preventDefault\(\);\s+toggleSidebar\(\);/);
+    expect(read("../src/pages/SetBuilder.tsx")).toContain("setSidebarCollapsed(on);");
+    expect(read("../src/components/layout/TopBar.tsx")).toContain("onToggle={toggleSidebar}");
+    // Folded, it is still the owner's choice in Settings: the floating bar or the icon rail.
+    expect(sidebar).toContain('const rail = collapsed && collapseStyle === "rail";');
+    expect(sidebar).toContain('const dock = collapsed && collapseStyle === "dock";');
+    // No native menu item owns the key, so the page handles it in every host.
+    expect(read("../../native/src-tauri/src/lib.rs")).not.toMatch(/CmdOrCtrl\+B"/);
   });
 
   test("collapsing morphs the width and cascades the icons, and both respect reduced motion", () => {
