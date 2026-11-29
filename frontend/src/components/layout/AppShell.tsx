@@ -211,7 +211,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
           offset={{ bottom: totalHeight + 16, right: 16 }}
           mobileOffset={{ bottom: totalHeight + 16, right: 16, left: 16 }}
           // The widest a toast may get; each toast is as wide as its text needs (see `toast` below), centred in this.
-          style={{ "--width": "min(880px, calc(100vw - 2rem))" } as CSSProperties}
+          // pointer-events: a modal dialog (Settings) sets `none` on <body>, which toasts would inherit: their X and
+          // actions stay clickable over it (SettingsDialog lets a click on a toast through without closing).
+          style={{ "--width": "min(880px, calc(100vw - 2rem))", pointerEvents: "auto" } as CSSProperties}
           toastOptions={{
             unstyled: true,
             closeButtonAriaLabel: "Κλείσιμο",

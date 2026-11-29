@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { Glob } from "bun";
 import { resolveSettingsTarget } from "../src/lib/settingsSections";
 import { NAMES_SETTINGS_HREF } from "../src/lib/names";
 import { SCAN_SECTION_HREF } from "../src/lib/namesSettings";
@@ -162,19 +163,24 @@ describe("one window, mounted once", () => {
   });
 
   test("no in-app entry point follows a link into Settings any more", () => {
-    const sources = [
-      "../src/components/layout/TopBar.tsx",
-      "../src/components/NamesSettings.tsx",
-      "../src/pages/Names.tsx",
-      "../src/pages/KeyHarmony.tsx",
-    ];
-    for (const path of sources) {
-      const text = read(path);
+    // Every source file: a new <Link> or navigate() into /settings anywhere would leave the page behind.
+    const root = new URL("../src/", import.meta.url).pathname;
+    const files = [...new Glob("**/*.{ts,tsx}").scanSync(root)];
+    expect(files.length).toBeGreaterThan(100);
+    for (const path of files) {
+      const text = readFileSync(root + path, "utf8");
       expect(text, path).not.toMatch(/navigate\(["'`]\/settings/);
       expect(text, path).not.toMatch(/<Link[^>]*to=\{?["'`]?(\/settings|NAMES_SETTINGS_HREF|SCAN_SECTION_HREF)/);
     }
     const sidebar = read("../src/components/layout/Sidebar.tsx");
     expect(sidebar.match(/openSettingsFromClick\(event, (item\.to|to)\)/g)?.length).toBe(2);
     expect(read("../src/components/CommandPalette.tsx")).toContain("if (!openSettingsHref(to)) navigate(to);");
+  });
+
+  test("a toast over the window stays clickable and a click on it does not close the window", () => {
+    // A modal Radix dialog sets pointer-events: none on <body>; sonner's toaster would inherit it.
+    expect(read("../src/components/layout/AppShell.tsx")).toMatch(/<Toaster[\s\S]*?style=\{\{[^}]*pointerEvents: "auto"/);
+    const dialog = read("../src/components/SettingsDialog.tsx");
+    expect(dialog).toMatch(/onInteractOutside=\{event => \{[\s\S]*?closest\("\[data-sonner-toaster\]"\)\) event\.preventDefault\(\)/);
   });
 });

@@ -15,9 +15,18 @@
   // preferences enter this probe; the existing fixture-only Rust gate owns access.
   const backgroundIds=['soft-aurora','scanner','grainient','grainient-aurora','threads','particles','aurora','prismatic-burst','faulty-terminal','iridescence'];
   let backgroundDeadline=budgetDeadline;
-  const backgroundPicker=()=>Array.from(document.querySelectorAll('main [role="combobox"][aria-label="Φόντο εφαρμογής"]')).find(node=>node.offsetParent!==null);
-  const selectBackground=async(value)=>{
+  // Settings is a modal window (components/SettingsDialog.tsx, portalled outside <main>); its picker is in «Εμφάνιση».
+  const settingsWindow=()=>Array.from(document.querySelectorAll('[role="dialog"][data-state="open"]')).find(node=>Array.from(node.querySelectorAll('h1')).some(h1=>h1.textContent.includes('Ρυθμίσεις')));
+  const backgroundPicker=()=>Array.from(settingsWindow()?.querySelectorAll('[role="combobox"][aria-label="Φόντο εφαρμογής"]')||[]).find(node=>node.offsetParent!==null);
+  const showAppearance=async()=>{
+    if(backgroundPicker())return;
+    const tab=Array.from(settingsWindow()?.querySelectorAll('[role="tab"]')||[]).find(node=>node.textContent.includes('Εμφάνιση'));
+    // Radix tabs select on mousedown, not on click.
+    tab?.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true,button:0}));
     await wait(()=>backgroundPicker(),3000);
+  };
+  const selectBackground=async(value)=>{
+    await showAppearance();
     const picker=backgroundPicker();if(!picker)throw Error('Settings background picker is unavailable');
     picker.click();
     await wait(()=>Array.from(document.querySelectorAll('[role="option"][data-background-option]')).some(node=>node.dataset.backgroundOption===value),3000);
@@ -302,7 +311,8 @@
       source.disconnect();limiter.disconnect();
       return {module_path:moduleUrl.pathname,sample_rate:rate,frames:rendered.length,input_peak:inputPeak,output_peak:peak,ceiling,stereo_ratio_max_error:stereoError,sample_peak_verified:true,true_peak_verified:false};
     });
-    await probe('settings_greek',async()=>{await navigate('/settings');await wait(()=>Array.from(document.querySelectorAll('h1')).some(node=>node.textContent.includes('Ρυθμίσεις')));return document.body.innerText.slice(0,1600)});
+    await probe('settings_greek',async()=>{await navigate('/settings');await wait(()=>settingsWindow());return settingsWindow().innerText.slice(0,1600)});
+    await showAppearance().catch(()=>{});
     const originalTheme=document.documentElement.dataset.theme;
     const originalBackground=backgroundPicker()?.dataset.backgroundValue||'soft-aurora';
     // Reserve media time even if every new renderer fails to initialize.

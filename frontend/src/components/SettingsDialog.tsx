@@ -113,6 +113,11 @@ export default function SettingsDialog() {
               returnFocus.current = null;
               if (back?.isConnected) back.focus({ preventScroll: true });
             }}
+            onInteractOutside={event => {
+              // A toast over the window (a scan's or a backup's result) is closed or acted on, never a click outside.
+              const at = event.target;
+              if (at instanceof Element && at.closest("[data-sonner-toaster]")) event.preventDefault();
+            }}
             onEscapeKeyDown={event => {
               // Escape in a search that holds text clears it (Settings' own handler) and keeps the window open.
               const field = event.target;
