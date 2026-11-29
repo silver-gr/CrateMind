@@ -5,7 +5,10 @@ import {
   CUT_TRAVEL, NEUTRAL_FX, PITCH_RANGE, crossfaderGain, cycleRange, deckGain, getMixer, resetDeckTone, resetMixer, setDeckEq, setDeckFilter,
   setDeckKeylock, setDeckPitch, setDeckRangePitch, setDeckTrim, setMixerVolume, setStartPitchRange, type MixerState,
 } from "../src/lib/mixer";
-import { afterLoad, resetsOnLoad } from "../src/lib/loadSettings";
+import { afterLoad, loadStartSeconds, resetsOnLoad, seekWhenLoaded } from "../src/lib/loadSettings";
+import { buildBeatGrid, type BeatGrid } from "../src/lib/beatGrid";
+import { registerDeckTransport, setTransportOwner, type DeckTransport } from "../src/lib/mix/deckTransport";
+import type { BeatGridDto, TrackCue } from "../src/lib/types";
 import { getFxRack } from "../src/lib/fxRack";
 import type { Track } from "../src/lib/types";
 import { DEFAULT_PREFS } from "../src/lib/prefs";
@@ -142,5 +145,93 @@ describe("«Μηδενισμός EQ, FILTER και FX στη φόρτωση»", 
     expect(read("../src/lib/mix/mixStart.ts").match(/placed: true/g)?.length).toBe(4);
     expect(read("../src/lib/mix/mixSession.ts")).toContain("{ play: false, placed: true }");
     expect(read("../src/pages/PhraseFinder.tsx")).toContain("placed: seconds != null");
+  });
+});
+
+describe("«Σημείο εκκίνησης στη φόρτωση»", () => {
+  const cue = (position_ms: number, kind: TrackCue["kind"] = "cue") => ({ id: position_ms, position_ms, kind }) as TrackCue;
+  const steady = (anchor_s: number, bpm = 120) => buildBeatGrid({ bpm, straight: true, anchor_s, source: "cratemind" } as BeatGridDto, bpm, null);
+  test("the default is the file's start, which is 0 whatever the track holds", () => {
+    expect(DEFAULT_PREFS.loadStartPoint).toBe("file");
+    expect(loadStartSeconds("file", [cue(12_000)], steady(1.1), 120)).toBe(0);
+  });
+  test("first cue: the earliest entry or plain cue, never an exit cue; none: the start", () => {
+    expect(loadStartSeconds("cue", [cue(64_000), cue(16_500, "entry"), cue(8_000, "exit")], null, null)).toBe(16.5);
+    expect(loadStartSeconds("cue", [cue(8_000, "exit")], null, null)).toBe(0);
+    expect(loadStartSeconds("cue", [], null, null)).toBe(0);
+  });
+  test("first beat: the first beat at or after 0:00 of a grid Sync trusts", () => {
+    expect(loadStartSeconds("beat", [], steady(1.1), 120)).toBeCloseTo(0.1); // beats every 0.5 s through 1.1 s
+    expect(loadStartSeconds("beat", [], steady(-0.01), 120)).toBe(0); // a few ms early counts as 0:00
+    const list: BeatGrid = { kind: "list", times: [7.25, 7.75, 8.25, 8.75, 9.25], downIndex: 0, estimated: false, overridden: false };
+    expect(loadStartSeconds("beat", [], list, 120)).toBeCloseTo(7.25); // a beat list: its first beat
+  });
+  test("first beat: no trusted grid (none, a plain estimate, a grid the tempo contradicts) is the start", () => {
+    expect(loadStartSeconds("beat", [], null, 120)).toBe(0);
+    expect(loadStartSeconds("beat", [], buildBeatGrid(null, 120, 3.3), 120)).toBe(0);
+    expect(loadStartSeconds("beat", [], steady(1.1, 120), 140)).toBe(0);
+    expect(loadStartSeconds("beat", [], buildBeatGrid(null, 120, 3.3, 3.3), 120)).toBeCloseTo(0.3); // estimate + the user's downbeat
+  });
+
+  // A fake deck: its source turns ready and fires loadedmetadata, as MiniPlayer's do.
+  function fakeDeck(trackId: number) {
+    const media = Object.assign(new EventTarget(), { error: null }) as unknown as DeckTransport["media"];
+    const deck = { trackId, ready: false, position: 0, seeks: [] as number[] };
+    const off = registerDeckTransport("B", () => ({
+      trackId: deck.trackId, ready: deck.ready, media, position: () => deck.position, seekTo: (s: number) => { deck.seeks.push(s); },
+    }) as DeckTransport);
+    const loaded = () => { deck.ready = true; media!.dispatchEvent(new Event("loadedmetadata")); };
+    return { deck, loaded, off };
+  }
+  const settle = () => new Promise(resolve => setTimeout(resolve, 5));
+  test("the deck is moved there when its new source is loaded", async () => {
+    const { deck, loaded, off } = fakeDeck(1);
+    seekWhenLoaded("B", 2, Promise.resolve(32));
+    await settle();
+    deck.trackId = 2;
+    await settle();
+    loaded();
+    expect(deck.seeks).toEqual([32]);
+    off();
+  });
+  test("a deck that already moved on, a transition's deck and a newer load are never jumped", async () => {
+    const moved = fakeDeck(1);
+    seekWhenLoaded("B", 2, Promise.resolve(32));
+    moved.deck.trackId = 2; moved.deck.position = 4;
+    await settle();
+    moved.loaded();
+    expect(moved.deck.seeks).toEqual([]);
+    moved.off();
+
+    const owned = fakeDeck(1);
+    seekWhenLoaded("B", 2, Promise.resolve(32));
+    setTransportOwner("B", "transition");
+    owned.deck.trackId = 2;
+    await settle();
+    owned.loaded();
+    setTransportOwner("B", null);
+    expect(owned.deck.seeks).toEqual([]);
+    owned.off();
+
+    const replaced = fakeDeck(1);
+    seekWhenLoaded("B", 2, Promise.resolve(32));
+    afterLoad("B", { id: 3 } as Track, true); // a later load (here deck rescue's) ends the wait
+    replaced.deck.trackId = 2;
+    await settle();
+    replaced.loaded();
+    expect(replaced.deck.seeks).toEqual([]);
+    replaced.off();
+  });
+  test("the same track loaded again waits for the reload instead of seeking the old source", async () => {
+    const { deck, loaded, off } = fakeDeck(2);
+    deck.ready = true;
+    seekWhenLoaded("B", 2, Promise.resolve(16));
+    await settle();
+    expect(deck.seeks).toEqual([]);
+    deck.ready = false;
+    await settle();
+    loaded();
+    expect(deck.seeks).toEqual([16]);
+    off();
   });
 });

@@ -1,13 +1,18 @@
 // What a track load does to its deck under Settings › Decks › «Φόρτωση». player.load calls `afterLoad` on every load;
 // a placed load (deck rescue, a set mix or preview, Phrase Finder's seek: the caller positions the deck itself) and a deck
 // a transition or a set mix owns are left alone.
+import { api } from "./api";
+import { beatPosition, buildBeatGrid, gridBpm, timeAtBeat, type BeatGrid } from "./beatGrid";
 import { release } from "./fxRack";
-import { transportOwnerOf } from "./mix/deckTransport";
+import type { MediaLike } from "./media";
+import { deckTransportOf, transportOwnerOf } from "./mix/deckTransport";
 import { getMixSession } from "./mix/mixSession";
 import { resetDeckTone } from "./mixer";
 import type { DeckId } from "./player";
-import { getPref } from "./prefs";
-import type { Track } from "./types";
+import { getPref, type LoadStartPoint } from "./prefs";
+import { quantizeGrid } from "./quantize";
+import { effectiveBpm } from "./tempo";
+import type { Track, TrackCue } from "./types";
 
 export type LoadContext = { placed: boolean; owned: boolean; mixing: boolean };
 
@@ -16,11 +21,94 @@ export function resetsOnLoad(on: boolean, ctx: LoadContext): boolean {
   return on && !ctx.placed && !ctx.owned && !ctx.mixing;
 }
 
+/** A beat this close before 0:00 (a djay anchor a few ms early) counts as at 0:00. */
+const BEAT_SLACK_S = 0.02;
+
+/**
+ * Pure: where a loaded track starts, in seconds; 0 when the setting is «Αρχή αρχείου» or the track has no such point.
+ * "cue": the earliest saved cue (entry or plain; an exit cue is where a track ends, never a start). "beat": the first beat
+ * at or after 0:00 of the grid Sync would trust (`quantizeGrid`, with the deck's own tempo), on a beat list its first beat.
+ */
+export function loadStartSeconds(mode: LoadStartPoint, cues: readonly TrackCue[], grid: BeatGrid | null, bpm: number | null): number {
+  if (mode === "cue") {
+    const first = Math.min(...cues.filter(cue => cue.kind !== "exit").map(cue => cue.position_ms));
+    return Number.isFinite(first) && first > 0 ? first / 1000 : 0;
+  }
+  if (mode === "beat") {
+    const g = quantizeGrid(grid, gridBpm(grid, bpm) ?? bpm);
+    if (!g) return 0;
+    const from = g.kind === "list" ? Math.max(0, g.times[0]) : 0;
+    return Math.max(0, timeAtBeat(g, Math.ceil(beatPosition(g, from - BEAT_SLACK_S))));
+  }
+  return 0;
+}
+
+/** The start point from the server, built the way the deck builds its grid (MiniPlayer: grid, entry cue, user downbeat). */
+async function fetchStart(mode: LoadStartPoint, track: Track): Promise<number> {
+  const bpm = effectiveBpm(track);
+  const cues = await api.getTrackCues(track.id).catch(() => [] as TrackCue[]);
+  if (mode !== "beat") return loadStartSeconds(mode, cues, null, bpm);
+  const [dto, downbeat] = await Promise.all([
+    api.getBeatGrid(track.id).catch(() => null),
+    api.getTrackDownbeat(track.id).then(r => r.downbeat_s, () => null),
+  ]);
+  const entry = cues.find(cue => cue.kind === "entry")?.position_ms;
+  return loadStartSeconds("beat", cues, buildBeatGrid(dto, bpm, entry != null ? entry / 1000 : null, downbeat), bpm);
+}
+
+const POLL_MS = 100;
+const POLL_MAX_MS = 60_000;
+/** A deck already further in than this was moved or started by someone: it is never jumped. */
+const UNMOVED_S = 0.25;
+const loads: Record<DeckId, number> = { A: 0, B: 0 };
+
+/**
+ * Seeks the deck to `start` once its new source is loaded, like deck rescue: on the source's `loadedmetadata`, which the
+ * engine fires before it starts a play pressed during the decode, so an autoplay load starts there rather than jumping.
+ * Gives up on a newer load, an owner, an error or after a minute; never moves a deck that has moved on.
+ */
+export function seekWhenLoaded(deck: DeckId, trackId: number, start: Promise<number>) {
+  const gen = loads[deck];
+  const started = Date.now();
+  let target: number | null = null;
+  let heard: MediaLike | null = null;
+  let over = false;
+  // The same track loaded again: the old source still reads ready until the deck reloads it, so wait for the reload.
+  let fresh = deckTransportOf(deck)?.trackId !== trackId;
+  const onMeta = () => { fresh = true; tick(); };
+  const finish = () => {
+    over = true;
+    clearInterval(timer);
+    heard?.removeEventListener("loadedmetadata", onMeta);
+  };
+  function tick() {
+    if (over) return;
+    const t = deckTransportOf(deck);
+    const ours = t?.trackId === trackId;
+    if (gen !== loads[deck] || transportOwnerOf(deck) || (ours && t.media?.error) || Date.now() - started > POLL_MAX_MS || target === 0) { finish(); return; }
+    if (t?.media && t.media !== heard) { // the media changes when the engine falls back to the element
+      heard?.removeEventListener("loadedmetadata", onMeta);
+      heard = t.media;
+      heard.addEventListener("loadedmetadata", onMeta);
+    }
+    if (!ours || !t.ready) { fresh = true; return; }
+    if (target === null || !fresh) return;
+    if (t.position() <= UNMOVED_S) t.seekTo(target);
+    finish();
+  }
+  const timer = setInterval(tick, POLL_MS);
+  start.then(s => { target = s; tick(); }, () => { target = 0; tick(); });
+  setTimeout(tick, 0);
+}
+
 /** Called by player.load after a load went through. */
-export function afterLoad(deck: DeckId, _track: Track, placed: boolean): void {
+export function afterLoad(deck: DeckId, track: Track, placed: boolean): void {
+  loads[deck] += 1; // any load, placed or not, ends a start-point wait of an earlier one
   const ctx: LoadContext = { placed, owned: transportOwnerOf(deck) !== null, mixing: getMixSession().status !== "idle" };
   if (resetsOnLoad(getPref("resetOnLoad"), ctx)) {
     resetDeckTone(deck);
     release(deck, true); // the FX host also turns a deck's effect off on every track change; this does it at the load itself
   }
+  const mode = getPref("loadStartPoint");
+  if (mode !== "file" && !ctx.placed && !ctx.owned && !ctx.mixing) seekWhenLoaded(deck, track.id, fetchStart(mode, track));
 }

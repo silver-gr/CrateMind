@@ -21,6 +21,8 @@ export type LibraryPanelTab = "filters" | "artists" | "history";
 export type CrossfaderCurve = "smooth" | "cut" | "off";
 /** «Εύρος pitch fader» in Settings › Decks: a deck's pitch fader span at the start of a session, in percent (lib/mixer.ts PITCH_RANGES). */
 export type StartPitchRange = "8" | "16" | "50";
+/** «Σημείο εκκίνησης στη φόρτωση» in Settings › Decks: the file's start (today), the earliest saved cue, or the first beat (lib/loadSettings.ts). */
+export type LoadStartPoint = "file" | "cue" | "beat";
 export const LIBRARY_PANEL_TABS: readonly LibraryPanelTab[] = ["filters", "artists", "history"];
 export function isLibraryPanelTab(value: unknown): value is LibraryPanelTab {
   return LIBRARY_PANEL_TABS.includes(value as LibraryPanelTab);
@@ -74,6 +76,7 @@ export interface Prefs {
   deckRating: boolean; // «Γρήγορη βαθμολογία»: the decks show status, energy and darkness controls (components/DeckRatingStrip.tsx)
   crossfaderCurve: CrossfaderCurve; // «Crossfader»: the hand-moved crossfader's gain law (lib/mixer.ts crossfaderGain); transitions never use it
   pitchRange: StartPitchRange; // «Εύρος pitch fader»: the span of a deck nobody has touched since the start (lib/mixer.ts setStartPitchRange)
+  loadStartPoint: LoadStartPoint; // «Σημείο εκκίνησης στη φόρτωση»: where a loaded track starts (lib/loadSettings.ts loadStartSeconds)
   resetOnLoad: boolean; // «Μηδενισμός EQ, FILTER και FX στη φόρτωση»: a load sets the deck's HIGH, MID, LOW and FILTER to neutral and its FX off (lib/loadSettings.ts)
 }
 
@@ -125,6 +128,7 @@ export const DEFAULT_PREFS: Prefs = {
   deckRating: false,
   crossfaderCurve: "smooth",
   pitchRange: "8",
+  loadStartPoint: "file",
   resetOnLoad: false,
 };
 
