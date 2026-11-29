@@ -120,7 +120,7 @@ export default function Glossary() {
 
   return (
     <div ref={scrollRef} className="scroll-fade-b h-full overflow-y-auto">
-      <PageHeader sticky icon={BookOpen} title="Λεξικό όρων" count={query ? `${terms.length} από ${GLOSSARY.length}` : GLOSSARY.length}
+      <PageHeader sticky icon={BookOpen} title="Λεξικό όρων" count={query ? `${terms.length} από ${GLOSSARY.length}` : null}
         subtitle="Οι όροι που χρησιμοποιεί η εφαρμογή, με απλά λόγια: τι είναι, τι ακούς και τι κάνεις γι' αυτό εδώ."
         className="px-4 sm:px-6" />
       <div className="flex items-start">
@@ -179,7 +179,7 @@ export default function Glossary() {
               {PARTS.map(p => (
                 <div key={p.key}>
                   <dt className="text-xs font-medium text-cm-cyan">{p.label}</dt>
-                  <dd className="mt-0.5 text-pretty text-cm-text/90"><Prose text={t[p.key]} /></dd>
+                  <dd className="mt-0.5 whitespace-pre-line text-pretty text-cm-text/90"><Prose text={t[p.key]} /></dd>
                 </div>
               ))}
             </dl>
