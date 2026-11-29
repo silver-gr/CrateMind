@@ -535,11 +535,9 @@ export default function Sidebar({ onFloating }: { onFloating?: (floating: boolea
         collapse={{ side: "right", shortcut }}
         {...handleProps}
       />
-      <div className="shrink-0 px-3 pt-1.5">
-        {/* The sidebar's header: its hide button at the top right, above the logo (the nav runs to the bottom). */}
-        <div className="flex justify-end">
-          <PanelToggle side="left" label={sidebarToggleLabel(false)} shortcut={shortcut} tooltipSide="right" onToggle={() => setCollapsed(true)} />
-        </div>
+      {/* No hide button of its own: the top bar's sidebar button sits right above (the owner's choice, 2026-11-29), and a
+          click on the resize handle and Cmd+B fold it too. */}
+      <div className="shrink-0 px-3 pt-3">
         {/* Brand block scales with the window height so short windows keep more nav rows (270:70 wordmark ratio kept). Every
             size is 0.64 of the 330 px sidebar's, so at its widest the wordmark keeps its 30 px from the sidebar's edges. */}
         <div className="mb-3 flex flex-col items-center gap-2">

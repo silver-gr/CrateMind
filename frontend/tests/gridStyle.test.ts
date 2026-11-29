@@ -64,9 +64,12 @@ describe("waveform panel toggles", () => {
     expect(slot).toContain("data-deck-spine");
     expect(slot).toMatch(/<div data-deck-spine[^>]*onPointerDown=\{e => e\.stopPropagation\(\)\}/);
     expect(pill).toContain('aria-label="Διαφανές πάνελ κυματομορφών"');
-    expect(pill).toContain('title="Διαφανές πάνελ κυματομορφών"');
+    expect(pill).toContain('<TooltipContent side={tipSide}>Διαφανές πάνελ κυματομορφών</TooltipContent>');
     expect(pill).toContain('aria-label="Έντονο beatgrid"');
-    expect(pill).toContain('title="Έντονο beatgrid"');
+    expect(pill).toContain('<TooltipContent side={tipSide}>Έντονο beatgrid</TooltipContent>');
+    // The app's tooltip, never a native title, on the fold button too.
+    expect(slot).not.toMatch(/title=\{collapsed|title="Διαφανές|title="Έντονο/);
+    expect(slot).toContain('<TooltipContent side={tipSide}>{collapsed ? "Εμφάνιση κυματομορφών" : "Απόκρυψη κυματομορφών"}</TooltipContent>');
     expect(pill).toContain("aria-pressed={translucent}");
     expect(pill).toContain("aria-pressed={strongGrid}");
     expect(slot.match(/data-waveform-view-toggles/g)?.length).toBe(1);

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { ResizeHandle } from "./ui/ResizeHandle";
+import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { FactsCentre, FactsLetter } from "./DeckFacts";
 import { useResizable } from "../lib/useResizable";
 import { WAVE_DEFAULT_HEIGHT, WAVE_MAX_HEIGHT, WAVE_MIN_HEIGHT, deckViewHeight, deckViewMode, setDeckView } from "../lib/deckView";
@@ -88,6 +89,8 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
 
   // The centre cell sits exactly under the playhead, so the screen's centre axis lands on it. stopPropagation keeps clicks from seeking.
   // Between the two decks' inner rails it is a cell of its own: the same glass with the backdrop's colours pushed up.
+  // Its buttons' tooltips open away from the lanes: under the row when the screen is on top, over it when at the bottom.
+  const tipSide = position === "top" ? "bottom" : "top";
   const centre = (
     <div data-deck-spine onPointerDown={e => e.stopPropagation()} className={cn("relative flex w-[132px] shrink-0 flex-col items-center py-[2px]", factsGlass, "backdrop-saturate-200")}>
       {/* The row's bottom line runs on under the centre, from deck A's colour to deck B's. */}
@@ -96,16 +99,32 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
       <FactsCentre />
       {mode !== "compact" && (
         <div className="flex h-[26px] shrink-0 items-center gap-1">
-          <button type="button" onClick={() => setCollapsed(!collapsed)} aria-expanded={!collapsed} className={cn(spineBtn, "text-cm-muted")}
-            aria-label={collapsed ? "Εμφάνιση κυματομορφών" : "Απόκρυψη κυματομορφών"} title={collapsed ? "Εμφάνιση κυματομορφών" : "Απόκρυψη κυματομορφών"}>
-            {(position === "top") !== collapsed ? <ChevronUp className="size-3.5" aria-hidden="true" /> : <ChevronDown className="size-3.5" aria-hidden="true" />}
-          </button>
+          {/* The app's tooltip on these three, away from the lanes (never a native title). */}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button type="button" onClick={() => setCollapsed(!collapsed)} aria-expanded={!collapsed} className={cn(spineBtn, "text-cm-muted")}
+                aria-label={collapsed ? "Εμφάνιση κυματομορφών" : "Απόκρυψη κυματομορφών"}>
+                {(position === "top") !== collapsed ? <ChevronUp className="size-3.5" aria-hidden="true" /> : <ChevronDown className="size-3.5" aria-hidden="true" />}
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side={tipSide}>{collapsed ? "Εμφάνιση κυματομορφών" : "Απόκρυψη κυματομορφών"}</TooltipContent>
+          </Tooltip>
           {mode === "full" && (
             <div data-waveform-view-toggles className="flex items-center gap-1">
-              <button type="button" className={cn(spineBtn, translucent ? "bg-cm-cyan/18 text-cm-cyan" : "text-cm-muted")} aria-pressed={translucent}
-                aria-label="Διαφανές πάνελ κυματομορφών" title="Διαφανές πάνελ κυματομορφών" onClick={() => setTranslucent(!translucent)}><Blend className="size-3" aria-hidden="true" /></button>
-              <button type="button" className={cn(spineBtn, strongGrid ? "bg-cm-cyan/18 text-cm-cyan" : "text-cm-muted")} aria-pressed={strongGrid}
-                aria-label="Έντονο beatgrid" title="Έντονο beatgrid" onClick={() => setStrongGrid(!strongGrid)}><Columns3 className="size-3" aria-hidden="true" /></button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button type="button" className={cn(spineBtn, translucent ? "bg-cm-cyan/18 text-cm-cyan" : "text-cm-muted")} aria-pressed={translucent}
+                    aria-label="Διαφανές πάνελ κυματομορφών" onClick={() => setTranslucent(!translucent)}><Blend className="size-3" aria-hidden="true" /></button>
+                </TooltipTrigger>
+                <TooltipContent side={tipSide}>Διαφανές πάνελ κυματομορφών</TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button type="button" className={cn(spineBtn, strongGrid ? "bg-cm-cyan/18 text-cm-cyan" : "text-cm-muted")} aria-pressed={strongGrid}
+                    aria-label="Έντονο beatgrid" onClick={() => setStrongGrid(!strongGrid)}><Columns3 className="size-3" aria-hidden="true" /></button>
+                </TooltipTrigger>
+                <TooltipContent side={tipSide}>Έντονο beatgrid</TooltipContent>
+              </Tooltip>
             </div>
           )}
         </div>

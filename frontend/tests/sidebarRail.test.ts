@@ -35,12 +35,12 @@ describe("collapsed sidebar style", () => {
     expect(sidebar.slice(end)).toContain("createPortal(island, document.body)");
   });
 
-  test("the sidebar's header holds its hide button (a panel glyph with a tooltip and the shortcut), at the top right above the logo", () => {
+  test("the full sidebar has no hide button of its own: the top bar's button, the handle's click and Cmd+B fold it", () => {
     const expanded = sidebar.slice(sidebar.indexOf("// Expanded → full sidebar"));
     expect(expanded).not.toContain(">Σύμπτυξη</span>");
-    const button = expanded.indexOf('<div className="flex justify-end">\n          <PanelToggle side="left" label={sidebarToggleLabel(false)} shortcut={shortcut} tooltipSide="right" onToggle={() => setCollapsed(true)} />');
-    expect(button).toBeGreaterThan(-1);
-    expect(button).toBeLessThan(expanded.indexOf("<BrandMark />"));
+    expect(expanded).not.toContain("<PanelToggle");
+    expect(sidebar).toContain("onClick: () => setCollapsed(true),");
+    expect(read("../src/components/layout/TopBar.tsx")).toContain("onToggle={toggleSidebar}");
     // Nothing is left under the nav list, and the small chevron of 2026-11-27 is gone.
     expect(expanded).toContain("</motion.nav>\n    </aside>");
     expect(sidebar).not.toContain("EdgeChevron");
