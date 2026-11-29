@@ -11,7 +11,8 @@ import { registerDeckTransport, setTransportOwner, type DeckTransport } from "..
 import type { BeatGridDto, TrackCue } from "../src/lib/types";
 import { getFxRack } from "../src/lib/fxRack";
 import type { Track } from "../src/lib/types";
-import { DEFAULT_PREFS } from "../src/lib/prefs";
+import { DEFAULT_PREFS, setPref } from "../src/lib/prefs";
+import { SETTINGS_SECTIONS, matchSettingsSections } from "../src/lib/settingsSections";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 const mix = (crossfader: number, a = 1, b = 1): MixerState => ({ volume: { A: a, B: b }, crossfader, midiConnected: false, fx: { A: NEUTRAL_FX, B: NEUTRAL_FX }, master: 1, cueGain: 0.5, cueMix: 0.5, syncLock: null });
@@ -128,9 +129,22 @@ describe("«Μηδενισμός EQ, FILTER και FX στη φόρτωση»", 
     setDeckFilter("A", 0.4);
     const mixer = getMixer();
     const fx = getFxRack();
-    afterLoad("A", { id: 1 } as Track, false);
+    afterLoad("A", { id: 1 } as Track, undefined);
     expect(getMixer()).toBe(mixer);
     expect(getFxRack()).toBe(fx);
+  });
+  test("on, a plain load and Phrase Finder's load at a point reset; deck rescue and a set mix's loads do not", () => {
+    setPref("resetOnLoad", true);
+    try {
+      for (const [placed, resets] of [[undefined, true], ["seek", true], ["deck", false]] as const) {
+        resetMixer();
+        setDeckEq("A", "hi", 0.5);
+        afterLoad("A", { id: 1 } as Track, placed);
+        expect(getMixer().fx.A.eq.hi, String(placed)).toBe(resets ? 0 : 0.5);
+      }
+    } finally {
+      setPref("resetOnLoad", false);
+    }
   });
   test("the reset sets HIGH, MID, LOW and FILTER to neutral and nothing else", () => {
     setDeckEq("B", "hi", 0.5); setDeckEq("B", "mid", -0.3); setDeckEq("B", "lo", -1); setDeckFilter("B", -0.6);
@@ -151,10 +165,10 @@ describe("«Μηδενισμός EQ, FILTER και FX στη φόρτωση»", 
     expect(read("../src/lib/loadSettings.ts")).not.toContain("midi");
   });
   test("every caller that places the deck itself says so", () => {
-    expect(read("../src/lib/useDeckRescue.ts")).toContain("{ play: false, placed: true }");
-    expect(read("../src/lib/mix/mixStart.ts").match(/placed: true/g)?.length).toBe(4);
-    expect(read("../src/lib/mix/mixSession.ts")).toContain("{ play: false, placed: true }");
-    expect(read("../src/pages/PhraseFinder.tsx")).toContain("placed: seconds != null");
+    expect(read("../src/lib/useDeckRescue.ts")).toContain('{ play: false, placed: "deck" }');
+    expect(read("../src/lib/mix/mixStart.ts").match(/placed: "deck"/g)?.length).toBe(4);
+    expect(read("../src/lib/mix/mixSession.ts")).toContain('{ play: false, placed: "deck" }');
+    expect(read("../src/pages/PhraseFinder.tsx")).toContain('placed: seconds != null ? "seek" : undefined');
   });
 });
 
@@ -225,7 +239,7 @@ describe("«Σημείο εκκίνησης στη φόρτωση»", () => {
 
     const replaced = fakeDeck(1);
     seekWhenLoaded("B", 2, Promise.resolve(32));
-    afterLoad("B", { id: 3 } as Track, true); // a later load (here deck rescue's) ends the wait
+    afterLoad("B", { id: 3 } as Track, "deck"); // a later load (here deck rescue's) ends the wait
     replaced.deck.trackId = 2;
     await settle();
     replaced.loaded();
@@ -244,4 +258,10 @@ describe("«Σημείο εκκίνησης στη φόρτωση»", () => {
     expect(deck.seeks).toEqual([16]);
     off();
   });
+});
+
+test("the section search finds every new row in «Decks»", () => {
+  for (const q of ["crossfader", "απότομο", "εύρος pitch", "μηδενισμός", "σημείο εκκίνησης", "πρώτο beat"]) {
+    expect(matchSettingsSections(SETTINGS_SECTIONS, q).map(section => section.id), q).toContain("decks");
+  }
 });

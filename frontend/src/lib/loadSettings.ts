@@ -1,6 +1,6 @@
-// What a track load does to its deck under Settings › Decks › «Φόρτωση». player.load calls `afterLoad` on every load;
-// a placed load (deck rescue, a set mix or preview, Phrase Finder's seek: the caller positions the deck itself) and a deck
-// a transition or a set mix owns are left alone.
+// What a track load does to its deck under Settings › Decks › «Φόρτωση». player.load calls `afterLoad` on every load.
+// A load placed "deck" (deck rescue, a set mix or preview), a deck a transition owns and any load while a set mix runs are
+// left alone; a load placed "seek" (Phrase Finder at a point) gets the reset but no start point.
 import { api } from "./api";
 import { beatPosition, buildBeatGrid, gridBpm, timeAtBeat, type BeatGrid } from "./beatGrid";
 import { release } from "./fxRack";
@@ -8,7 +8,7 @@ import type { MediaLike } from "./media";
 import { deckTransportOf, transportOwnerOf } from "./mix/deckTransport";
 import { getMixSession } from "./mix/mixSession";
 import { resetDeckTone } from "./mixer";
-import type { DeckId } from "./player";
+import type { DeckId, LoadOptions } from "./player";
 import { getPref, type LoadStartPoint } from "./prefs";
 import { quantizeGrid } from "./quantize";
 import { effectiveBpm } from "./tempo";
@@ -102,13 +102,13 @@ export function seekWhenLoaded(deck: DeckId, trackId: number, start: Promise<num
 }
 
 /** Called by player.load after a load went through. */
-export function afterLoad(deck: DeckId, track: Track, placed: boolean): void {
+export function afterLoad(deck: DeckId, track: Track, placed: LoadOptions["placed"]): void {
   loads[deck] += 1; // any load, placed or not, ends a start-point wait of an earlier one
-  const ctx: LoadContext = { placed, owned: transportOwnerOf(deck) !== null, mixing: getMixSession().status !== "idle" };
+  const ctx: LoadContext = { placed: placed === "deck", owned: transportOwnerOf(deck) !== null, mixing: getMixSession().status !== "idle" };
   if (resetsOnLoad(getPref("resetOnLoad"), ctx)) {
     resetDeckTone(deck);
     release(deck, true); // the FX host also turns a deck's effect off on every track change; this does it at the load itself
   }
   const mode = getPref("loadStartPoint");
-  if (mode !== "file" && !ctx.placed && !ctx.owned && !ctx.mixing) seekWhenLoaded(deck, track.id, fetchStart(mode, track));
+  if (mode !== "file" && placed === undefined && !ctx.owned && !ctx.mixing) seekWhenLoaded(deck, track.id, fetchStart(mode, track));
 }

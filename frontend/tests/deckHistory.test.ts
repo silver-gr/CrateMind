@@ -88,7 +88,7 @@ describe("deck history source contracts", () => {
 
   test("PlayerProvider's load records every committed deck load", () => {
     const load = player.slice(player.indexOf("const load = ("), player.indexOf("const playRouted"));
-    expect(load).toMatch(/commit\(next\);\s*rememberDeckLoad\(track\.id, deck\);\s*afterLoad\(deck, track, opts\.placed \?\? false\);\s*return true;/);
+    expect(load).toMatch(/commit\(next\);\s*rememberDeckLoad\(track\.id, deck\);\s*afterLoad\(deck, track, opts\.placed\);\s*return true;/);
   });
 
   test("MiniPlayer does not record loads itself", () => {
