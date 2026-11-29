@@ -19,6 +19,8 @@ export type FxRackPrefs = { A: FxRackDeckPrefs; B: FxRackDeckPrefs; favourites: 
 export type LibraryPanelTab = "filters" | "artists" | "history";
 /** «Crossfader» in Settings › Decks: "smooth" = today's law, "cut" = a scratch cut, "off" = both decks always at full gain (lib/mixer.ts crossfaderGain). */
 export type CrossfaderCurve = "smooth" | "cut" | "off";
+/** «Εύρος pitch fader» in Settings › Decks: a deck's pitch fader span at the start of a session, in percent (lib/mixer.ts PITCH_RANGES). */
+export type StartPitchRange = "8" | "16" | "50";
 export const LIBRARY_PANEL_TABS: readonly LibraryPanelTab[] = ["filters", "artists", "history"];
 export function isLibraryPanelTab(value: unknown): value is LibraryPanelTab {
   return LIBRARY_PANEL_TABS.includes(value as LibraryPanelTab);
@@ -71,6 +73,7 @@ export interface Prefs {
   fxButtonPresets: string[] | null; // the six FX buttons' effects (preset ids, wire order); null = the printed names' defaults
   deckRating: boolean; // «Γρήγορη βαθμολογία»: the decks show status, energy and darkness controls (components/DeckRatingStrip.tsx)
   crossfaderCurve: CrossfaderCurve; // «Crossfader»: the hand-moved crossfader's gain law (lib/mixer.ts crossfaderGain); transitions never use it
+  pitchRange: StartPitchRange; // «Εύρος pitch fader»: the span of a deck nobody has touched since the start (lib/mixer.ts setStartPitchRange)
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -120,6 +123,7 @@ export const DEFAULT_PREFS: Prefs = {
   fxButtonPresets: null,
   deckRating: false,
   crossfaderCurve: "smooth",
+  pitchRange: "8",
 };
 
 /**

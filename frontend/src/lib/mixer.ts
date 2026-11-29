@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type { DeckId } from "./player";
-import { getPref, usePref, type CrossfaderCurve } from "./prefs";
+import { getPref, usePref, type CrossfaderCurve, type StartPitchRange } from "./prefs";
 
 export type EqBand = "hi" | "mid" | "lo";
 /** Per-deck tone and tempo. Knobs and the fader are -1..1 (0 = flat / 100 %); `bend.since` is the press time in ms. */
@@ -170,9 +170,24 @@ export function resetPickup() {
   for (const d of ["A", "B"] as const) { pickup[d] = null; lastCtl[d] = null; }
   lockCtl = null;
 }
+// The fx both decks share from the start until one is touched (any real change replaces a deck's object).
+let untouched: DeckFx = NEUTRAL_FX;
+/**
+ * «Εύρος pitch fader» (Settings › Decks; main.tsx at start, Settings on a change): the pitch range of every deck nobody has
+ * touched since the start. A deck whose fader, range, Sync or rescue changed anything keeps its own. An unknown value is ignored.
+ */
+export function setStartPitchRange(pct: StartPitchRange) {
+  const range = PITCH_RANGES.find(r => Math.round(r * 100) === Number(pct));
+  if (range === undefined || range === untouched.range) return;
+  const start = range === NEUTRAL_FX.range ? NEUTRAL_FX : { ...NEUTRAL_FX, range };
+  const fx = { A: state.fx.A === untouched ? start : state.fx.A, B: state.fx.B === untouched ? start : state.fx.B };
+  untouched = start;
+  if (fx.A !== state.fx.A || fx.B !== state.fx.B) update({ ...state, fx });
+}
 /** Test hook: restore the initial mixer. */
 export function resetMixer() {
   resetPickup();
+  untouched = NEUTRAL_FX;
   update(initialMixer());
 }
 

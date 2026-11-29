@@ -43,6 +43,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { usePref } from "../lib/prefs";
+import { setStartPitchRange } from "../lib/mixer";
 import { preferenceStorage } from "../lib/preferenceStorage";
 import { followAnalysisJob } from "../lib/bpmUpdates";
 import {
@@ -114,6 +115,7 @@ export default function Settings() {
   const [cueSuggestions, setCueSuggestions] = usePref("cueSuggestions");
   const [deckRating, setDeckRating] = usePref("deckRating");
   const [crossfaderCurve, setCrossfaderCurve] = usePref("crossfaderCurve");
+  const [pitchRange, setPitchRange] = usePref("pitchRange");
   const [exportConfirm, setExportConfirm] = usePref("exportConfirm");
   const [showWaveform, setShowWaveform] = usePref("showWaveform");
   const [keyFormat, setKeyFormat] = usePref("keyFormat");
@@ -486,6 +488,17 @@ export default function Settings() {
                   value={crossfaderCurve}
                   onChange={setCrossfaderCurve}
                   options={[{ value: "smooth", label: "Ομαλό" }, { value: "cut", label: "Απότομο" }, { value: "off", label: "Ανενεργό" }]}
+                />
+              </SettingRow>
+              <SettingRow
+                label="Εύρος pitch fader"
+                help="Το εύρος με το οποίο ξεκινά κάθε deck. Το κουμπί εύρους, στην οθόνη ή στον controller, το αλλάζει ανά deck όπως πριν."
+              >
+                <ChoiceGroup
+                  ariaLabel="Εύρος pitch fader"
+                  value={pitchRange}
+                  onChange={v => { setPitchRange(v); setStartPitchRange(v); }}
+                  options={[{ value: "8", label: "±8%" }, { value: "16", label: "±16%" }, { value: "50", label: "±50%" }]}
                 />
               </SettingRow>
             </SettingsCard>

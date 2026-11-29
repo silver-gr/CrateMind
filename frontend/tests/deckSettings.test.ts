@@ -1,7 +1,10 @@
 // The deck and mixer settings of Settings › Decks: each one's pure function, and that the defaults are today's behaviour.
-import { describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { CUT_TRAVEL, NEUTRAL_FX, crossfaderGain, deckGain, type MixerState } from "../src/lib/mixer";
+import {
+  CUT_TRAVEL, NEUTRAL_FX, PITCH_RANGE, crossfaderGain, cycleRange, deckGain, getMixer, resetMixer, setDeckPitch, setDeckRangePitch,
+  setStartPitchRange, type MixerState,
+} from "../src/lib/mixer";
 import { DEFAULT_PREFS } from "../src/lib/prefs";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -53,5 +56,42 @@ describe("«Crossfader»", () => {
     const dock = read("../src/components/DeckDock.tsx");
     expect(dock).toContain('const xfOff = xfCurve === "off";');
     expect(dock).toContain("disabled={xfOff}");
+  });
+});
+
+describe("«Εύρος pitch fader»", () => {
+  beforeEach(resetMixer);
+  test("the default is ±8%, and applying it leaves the start mixer exactly as before", () => {
+    expect(DEFAULT_PREFS.pitchRange).toBe("8");
+    expect(PITCH_RANGE).toBe(0.08);
+    const before = getMixer();
+    setStartPitchRange(DEFAULT_PREFS.pitchRange);
+    expect(getMixer()).toBe(before);
+    expect(getMixer().fx.A).toBe(NEUTRAL_FX);
+  });
+  test("an untouched deck starts at the chosen span, and the range button still cycles from there", () => {
+    setStartPitchRange("16");
+    expect(getMixer().fx.A.range).toBe(0.16);
+    expect(getMixer().fx.B.range).toBe(0.16);
+    expect(getMixer().fx.A.pitch).toBe(0);
+    expect(cycleRange(getMixer().fx.A)?.range).toBe(0.5);
+    setStartPitchRange("50");
+    expect(getMixer().fx.B.range).toBe(0.5);
+    setStartPitchRange("8");
+    expect(getMixer().fx.A).toBe(NEUTRAL_FX);
+  });
+  test("a deck that was touched keeps its own range; an unknown value changes nothing", () => {
+    setDeckPitch("A", 0.25);
+    setDeckRangePitch("B", 0.5, 0); // the range button, Sync or deck rescue
+    setStartPitchRange("16");
+    expect(getMixer().fx.A.range).toBe(0.08);
+    expect(getMixer().fx.B.range).toBe(0.5);
+    const before = getMixer();
+    setStartPitchRange("12" as never);
+    expect(getMixer()).toBe(before);
+  });
+  test("main.tsx applies it once the preferences are loaded", () => {
+    const main = read("../src/main.tsx");
+    expect(main.indexOf('setStartPitchRange(getPref("pitchRange"))')).toBeGreaterThan(main.indexOf("await loadPreferences()"));
   });
 });

@@ -9,6 +9,7 @@ import { loadPreferences, preferenceStorage } from "./lib/preferenceStorage";
 import { applyTheme, getTheme } from "./lib/theme";
 import { getPref, moveOldDefaultBackground } from "./lib/prefs";
 import { installMidiBridge } from "./lib/midi";
+import { setStartPitchRange } from "./lib/mixer";
 import { installScrollFades } from "./lib/scrollFades";
 import { installScrollGlow } from "./lib/scrollGlow";
 import "./lib/pwa"; // SW registration + early beforeinstallprompt capture
@@ -40,6 +41,7 @@ async function bootstrap() {
     applyTheme(getTheme());
     // In-app «Μειωμένη κίνηση» before the first render, so CSS and layout effects already see it (AppShell keeps it in sync).
     document.documentElement.toggleAttribute("data-reduce-motion", getPref("reduceMotion"));
+    setStartPitchRange(getPref("pitchRange")); // «Εύρος pitch fader»: the decks start with the chosen span
     if (isDesktopRuntime()) {
       interceptExternalLinks(message => toast.error(message));
       window.addEventListener("pagehide", () => { void preferenceStorage.flush().catch(() => {}); });

@@ -99,6 +99,7 @@ Deck and mixer rules added on 2026-11-26 (each switch is off by default, and wit
 Deck settings added on 2026-11-29 (Settings › Decks, `frontend/tests/deckSettings.test.ts`; each one's default is the behaviour before it, and must stay so):
 
 - **«Crossfader»** (`Prefs.crossfaderCurve`): `crossfaderGain` in `lib/mixer.ts` is the hand-moved crossfader's law, «Ομαλό» (today's), «Απότομο» (full gain a tenth of the travel from the silent end, `CUT_TRAVEL`) or «Ανενεργό» (always full; the on-screen slider is disabled and a set mix stops asking to centre it). `deckGain` reads the setting per call. Transitions never touch the crossfader (they shape the engine's own volume stage), so they keep their law under every choice.
+- **«Εύρος pitch fader»** (`Prefs.pitchRange`, "8" | "16" | "50"): `setStartPitchRange` in `lib/mixer.ts` (main.tsx after the preferences load, and Settings on a change) gives the span to every deck whose fx is still the shared start object; any real change to a deck (fader, range button, Sync, rescue) makes it that deck's own, which the setting never overwrites. "8" leaves the store exactly as before (`NEUTRAL_FX`).
 
 Deck layout rules added on 2026-11-27 (stages 1 and 2 of `.omc/plans/2026-11-26-deck-layout.md`):
 
