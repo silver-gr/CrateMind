@@ -220,6 +220,12 @@ export function crossfaderGain(deck: DeckId, xf: number, curve: CrossfaderCurve)
   return clamp(curve === "cut" ? x / CUT_TRAVEL : x, 0, 1);
 }
 
+/** How far off centre the crossfader may stand before a set mix asks to centre it: «Ομαλό» as before, «Απότομο» while
+ *  both decks are still at full gain, «Ανενεργό» anywhere. */
+export function mixCentreRoom(curve: CrossfaderCurve): number {
+  return curve === "off" ? Infinity : curve === "cut" ? 1 - CUT_TRAVEL : 0.05;
+}
+
 /** Squared fader taper times the crossfader's gain under the «Crossfader» setting (the current one when not passed). */
 export function deckGain(deck: DeckId, s: MixerState, curve: CrossfaderCurve = xfCurve): number {
   return s.volume[deck] ** 2 * s.master ** 2 * crossfaderGain(deck, s.crossfader, curve);

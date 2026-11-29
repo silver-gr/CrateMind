@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import {
-  CUT_TRAVEL, NEUTRAL_FX, PITCH_RANGE, crossfaderGain, cycleRange, deckGain, getMixer, resetDeckTone, resetMixer, setDeckEq, setDeckFilter,
+  CUT_TRAVEL, NEUTRAL_FX, PITCH_RANGE, crossfaderGain, cycleRange, deckGain, getMixer, mixCentreRoom, resetDeckTone, resetMixer, setDeckEq, setDeckFilter,
   setCrossfaderCurve, setDeckKeylock, setDeckPitch, setDeckRangePitch, setDeckTrim, setMixerVolume, setStartPitchRange, type MixerState,
 } from "../src/lib/mixer";
 import { afterLoad, loadStartSeconds, resetsOnLoad, seekWhenLoaded } from "../src/lib/loadSettings";
@@ -17,8 +17,16 @@ function idleDecks() {
   setTransportOwner("B", null);
   if (getMixSession().status !== "idle") { dispatchMix({ type: "stop", reason: "test" }); dispatchMix({ type: "stopped" }); }
 }
+/** A set mix that has started loading its decks. */
+function startMix() {
+  const tracks = [{ id: 1, extension: "mp3" }, { id: 2, extension: "mp3" }] as Track[];
+  dispatchMix({ type: "start", id: 999, mode: "set", setId: 1, setTitle: "", tracks, transitions: [], startIndex: 0, restore: null });
+  expect(getMixSession().status).not.toBe("idle");
+}
 import type { BeatGridDto, TrackCue } from "../src/lib/types";
-import { getFxRack } from "../src/lib/fxRack";
+import { api } from "../src/lib/api";
+import type { LoadOptions } from "../src/lib/player";
+import { engage, getFxRack, resetFxRack, setAvailable } from "../src/lib/fxRack";
 import type { Track } from "../src/lib/types";
 import { DEFAULT_PREFS, setPref } from "../src/lib/prefs";
 import { SETTINGS_SECTIONS, matchSettingsSections } from "../src/lib/settingsSections";
@@ -82,6 +90,13 @@ describe("«Crossfader»", () => {
     const dock = read("../src/components/DeckDock.tsx");
     expect(dock).toContain('const xfOff = xfCurve === "off";');
     expect(dock).toContain("disabled={xfOff}");
+  });
+  test("a set mix asks to centre the crossfader only where a deck would be cut: as before for «Ομαλό»", () => {
+    expect(mixCentreRoom("smooth")).toBe(0.05);
+    const room = mixCentreRoom("cut");
+    for (const xf of [-room, room]) for (const d of ["A", "B"] as const) expect(crossfaderGain(d, xf, "cut")).toBeCloseTo(1, 9);
+    expect(crossfaderGain("A", room + 0.01, "cut")).toBeLessThan(1);
+    expect(mixCentreRoom("off")).toBe(Infinity);
   });
 });
 
@@ -152,6 +167,38 @@ describe("«Μηδενισμός EQ, FILTER και FX στη φόρτωση»", 
         expect(getMixer().fx.A.eq.hi, String(placed)).toBe(resets ? 0 : 0.5);
       }
     } finally {
+      setPref("resetOnLoad", false);
+    }
+  });
+  test("on, a load onto a deck a transition owns or while a set mix runs does not reset", () => {
+    setPref("resetOnLoad", true);
+    try {
+      setDeckEq("A", "hi", 0.5);
+      setTransportOwner("A", "transition");
+      afterLoad("A", { id: 1 } as Track, undefined);
+      setTransportOwner("A", null);
+      expect(getMixer().fx.A.eq.hi).toBe(0.5);
+      startMix();
+      afterLoad("A", { id: 1 } as Track, undefined);
+      expect(getMixer().fx.A.eq.hi).toBe(0.5);
+    } finally {
+      setPref("resetOnLoad", false);
+    }
+  });
+  test("on, the same track loaded again turns the FX off here; a new track is left to the FX host's own release", () => {
+    setPref("resetOnLoad", true);
+    const off = registerDeckTransport("A", () => ({ trackId: 1 }) as DeckTransport);
+    try {
+      setAvailable(true);
+      engage("A", "latch");
+      afterLoad("A", { id: 2 } as Track, undefined);
+      expect(getFxRack().decks.A.on).toBe(true);
+      afterLoad("A", { id: 1 } as Track, undefined);
+      expect(getFxRack().decks.A.on).toBe(false);
+      expect(read("../src/lib/fxRackHost.ts")).toContain("if (!first) releaseNow(unit.deck);");
+    } finally {
+      off();
+      resetFxRack();
       setPref("resetOnLoad", false);
     }
   });
@@ -255,6 +302,35 @@ describe("«Σημείο εκκίνησης στη φόρτωση»", () => {
     replaced.loaded();
     expect(replaced.deck.seeks).toEqual([]);
     replaced.off();
+  });
+  test("through player.load's afterLoad: a plain load seeks; deck rescue, a set mix, a load at a point, an owned deck and a running mix never do", async () => {
+    const getTrackCues = api.getTrackCues;
+    api.getTrackCues = async () => [cue(16_000)];
+    setPref("loadStartPoint", "cue");
+    try {
+      const run = async (setUp: () => void, placed: LoadOptions["placed"], after: () => void) => {
+        idleDecks();
+        const { deck, loaded, off } = fakeDeck(1);
+        setUp();
+        afterLoad("B", { id: 2 } as Track, placed);
+        after(); // the owner or the mix is gone before the deck loads, so only afterLoad's own check keeps the seek away
+        deck.trackId = 2;
+        await settle();
+        loaded();
+        await settle();
+        off();
+        return deck.seeks;
+      };
+      const none = () => {};
+      expect(await run(none, undefined, none)).toEqual([16]);
+      expect(await run(none, "deck", none)).toEqual([]);
+      expect(await run(none, "seek", none)).toEqual([]);
+      expect(await run(() => setTransportOwner("B", "transition"), undefined, () => setTransportOwner("B", null))).toEqual([]);
+      expect(await run(startMix, undefined, idleDecks)).toEqual([]);
+    } finally {
+      api.getTrackCues = getTrackCues;
+      setPref("loadStartPoint", "file");
+    }
   });
   test("the same track loaded again waits for the reload instead of seeking the old source", async () => {
     const { deck, loaded, off } = fakeDeck(2);

@@ -107,7 +107,9 @@ export function afterLoad(deck: DeckId, track: Track, placed: LoadOptions["place
   const ctx: LoadContext = { placed: placed === "deck", owned: transportOwnerOf(deck) !== null, mixing: getMixSession().status !== "idle" };
   if (resetsOnLoad(getPref("resetOnLoad"), ctx)) {
     resetDeckTone(deck);
-    release(deck, true); // the FX host also turns a deck's effect off on every track change; this does it at the load itself
+    // A new track: the FX host turns the effect off itself, as a host release (an exit's dry comes back at once, not on the
+    // next bar). The same track loaded again is no track change to the host, so that one is released here.
+    if (deckTransportOf(deck)?.trackId === track.id) release(deck, true);
   }
   const mode = getPref("loadStartPoint");
   if (mode !== "file" && placed === undefined && !ctx.owned && !ctx.mixing) seekWhenLoaded(deck, track.id, fetchStart(mode, track));
