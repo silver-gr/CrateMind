@@ -663,6 +663,13 @@ body {
 }
 
 /* ── Equalizer (MiniPlayer playing state) ─────────────────────────────────── */
+/* Set Builder's list-focus glow (BROWSE_FOCUS_CLASS): in, a short hold, then out for good. */
+@keyframes cm-browse-focus {
+  0% { opacity: 0; }
+  12% { opacity: 1; }
+  50% { opacity: 1; }
+  100% { opacity: 0; }
+}
 @keyframes cm-eq {
   0%, 100% { transform: scaleY(0.35); }
   50%      { transform: scaleY(1); }
