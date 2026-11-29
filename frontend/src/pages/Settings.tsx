@@ -826,8 +826,10 @@ export default function Settings() {
   // The modal window's body (components/SettingsDialog.tsx holds the dialog): a content-sized glass panel, toolbar on
   // top, anchored under the top edge so the toolbar never moves when a section changes height. It scrolls inside
   // itself when a section is taller than the room. The outer box spans the window and lets clicks reach the backdrop.
+  // The box begins under the top bar, so its bottom padding adds the bar's height: a section that fills the room
+  // leaves the same gap to the window's top and bottom edges.
   return (
-    <div className="cm-settings-page flex h-full min-h-0 flex-col items-center px-4 pt-[clamp(8px,4dvh,40px)] pb-4 text-sm">
+    <div className="cm-settings-page flex h-full min-h-0 flex-col items-center px-4 pt-[clamp(8px,4dvh,40px)] pb-[calc(clamp(8px,4dvh,40px)+var(--cm-titlebar-height))] text-sm">
       <TabsPrimitive.Root
         value={section.id}
         onValueChange={value => selectSection(value)}
@@ -838,10 +840,10 @@ export default function Settings() {
             <DialogPrimitive.Title asChild>
               <h1 className="cm-title-sheen text-[15px] leading-6 font-semibold tracking-tight">Ρυθμίσεις</h1>
             </DialogPrimitive.Title>
-            {/* While a search finds nothing, its answer takes the subtitle's place, so nothing below it moves. */}
+            {/* While a search finds nothing, its answer shows beside the title, so nothing below it moves. */}
             {searching && matched.length === 0
               ? <p aria-hidden className="min-w-0 truncate text-xs text-cm-amber">Καμία ρύθμιση για «{query.trim()}».</p>
-              : <p className="hidden min-w-0 truncate text-xs text-cm-faint sm:block">Όλα παραμένουν τοπικά.</p>}
+              : null}
             <label className="cm-settings-search relative ml-auto flex w-52 max-w-[45%] shrink-0 items-center">
               <span className="sr-only">Αναζήτηση ρυθμίσεων</span>
               <Search aria-hidden className="pointer-events-none absolute left-2.5 size-3.5 text-cm-faint" />

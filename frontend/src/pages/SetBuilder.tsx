@@ -993,14 +993,17 @@ export default function SetBuilder() {
               }}
               unavailable={{ playing: playingTrackId === null ? "Δεν παίζει track" : "Το track δεν είναι διαθέσιμο", selection: "Επίλεξε track", last: "Το set είναι άδειο" }}
               onChange={selectRecommendationSource} />
-            <SpecularButton
-              size="sm"
-              className="mt-3 w-full"
-              onClick={recommendNext}
-              disabled={setId === null || savingOrder || recommending || loadedSetId !== setId || !activeRecommendationSource}
-            >
-              <Waypoints className="h-3.5 w-3.5" /> {recommending ? "Ανανέωση προτάσεων…" : "Πρότεινε επόμενο track"}
-            </SpecularButton>
+            {/* The button's own stylesheet sets its margin, so the gap under the source options is this wrapper's. */}
+            <div className="mt-3">
+              <SpecularButton
+                size="sm"
+                className="w-full"
+                onClick={recommendNext}
+                disabled={setId === null || savingOrder || recommending || loadedSetId !== setId || !activeRecommendationSource}
+              >
+                <Waypoints className="h-3.5 w-3.5" /> {recommending ? "Ανανέωση προτάσεων…" : "Πρότεινε επόμενο track"}
+              </SpecularButton>
+            </div>
             {/* What the suggestions follow, with the page's range at the line's end; the pager shows above and below the list. */}
             {(recLabel || recs.length > 0) && (
               <div className="mt-2 flex items-baseline gap-2 text-xs text-cm-muted">
@@ -1010,13 +1013,13 @@ export default function SetBuilder() {
             )}
             {recs.length > 0 && <Pager page={shownRecPage} pageCount={pageCountFor(recs.length)} onPage={setRecPage} className="mt-2 w-full justify-center" />}
             <ActionContextMenu menu={trackMenu} rowSelector="[data-track-id]" pick={(row): TrackMenuSubject => ({ kind: "ref", id: Number(row.dataset.trackId) })}>
-            <div ref={recsListRef} className="mt-3 scroll-mt-4 space-y-2" aria-busy={recommending}>
+            <div ref={recsListRef} className={recs.length === 0 && !recommending && !recLabel ? undefined : "mt-3 scroll-mt-4 space-y-2"} aria-busy={recommending}>
               {recs.length === 0 ? (
-                <div className="text-[11px] text-cm-faint">
-                  {recommending ? "Ανανέωση προτάσεων…" : recLabel
-                    ? "Δεν υπάρχουν διαθέσιμες προτάσεις. Δοκίμασε ξανά."
-                    : "Τρέξε πρόταση για να δεις επόμενα tracks."}
-                </div>
+                (recommending || recLabel) && (
+                  <div className="text-[11px] text-cm-faint">
+                    {recommending ? "Ανανέωση προτάσεων…" : "Δεν υπάρχουν διαθέσιμες προτάσεις. Δοκίμασε ξανά."}
+                  </div>
+                )
               ) : (
                 pageSlice(recs, shownRecPage).map(r => (
                   <RecommendationCard key={r.track_id} rec={r} onAdd={add} onDeck={loadRecOnDeck} />

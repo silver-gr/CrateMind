@@ -4,9 +4,10 @@ import { usePref } from "../../lib/prefs";
 import { Switch } from "../ui/switch";
 
 /**
- * A group of settings in the Settings window: a small bold heading with a hairline running to the right edge, an
- * optional line under it, then its rows. No card of its own: the window is the surface. Rows indent 16 px under the
- * heading (`px-4`), and so do free paragraphs passed as children.
+ * A group of settings in the Settings window: a small bold heading (with an optional action at its right and a line
+ * under it), then its rows in a rounded, bordered box with a hairline between them. Anything else passed as a child
+ * (a free paragraph, a list, a block of controls) is a row of the box too: it brings its own side padding (`px-4`) and
+ * the box gives it the rows' 12 px above and below.
  */
 export function SettingsCard({
   id,
@@ -26,14 +27,13 @@ export function SettingsCard({
   return (
     <section id={id} className={cn("min-w-0 scroll-mt-3", className)}>
       {(title || action) && (
-        <div className="flex min-h-6 items-center gap-3 pb-1">
-          {title && <h2 data-settings-heading className="shrink-0 text-[13px] leading-5 font-semibold text-cm-text transition-colors duration-500">{title}</h2>}
-          <span aria-hidden className="h-px min-w-4 flex-1 bg-cm-border" />
+        <div className="flex min-h-6 items-center justify-between gap-3 px-1 pb-1.5">
+          {title && <h2 data-settings-heading className="min-w-0 text-[13px] leading-5 font-semibold text-cm-text transition-colors duration-500">{title}</h2>}
           {action}
         </div>
       )}
-      {description && <p className="max-w-[68ch] px-4 pb-1 text-xs leading-relaxed text-pretty text-cm-muted">{description}</p>}
-      <div className="flex min-w-0 flex-col">{children}</div>
+      {description && <p className="max-w-[68ch] px-1 pb-2 text-xs leading-relaxed text-pretty text-cm-muted">{description}</p>}
+      <div className="flex min-w-0 flex-col divide-y divide-cm-border overflow-hidden rounded-xl border border-cm-border bg-cm-contrast/[0.03] [&>*:not([data-setting-row])]:py-3">{children}</div>
     </section>
   );
 }
@@ -42,10 +42,14 @@ const HELP = "max-w-[68ch] text-xs leading-relaxed text-pretty text-cm-muted";
 
 function useRowPadding() {
   const [density] = usePref("density");
-  return density === "compact" ? "py-1" : "py-1.5";
+  return density === "compact" ? "py-2" : "py-3";
 }
 
-/** One setting, djay-style: its label, then its control on the same line (wrapping under it when narrow), help below. */
+/**
+ * One setting: its label at the left and its control at the right edge of the same line (the control drops under the
+ * label, still at the right, when the two do not fit), then the help under them. The help runs under the control too,
+ * so a long explanation never becomes a narrow column beside a wide control.
+ */
 export function SettingRow({
   label,
   help,
@@ -59,10 +63,10 @@ export function SettingRow({
 }) {
   const padding = useRowPadding();
   return (
-    <div className={cn("min-w-0 px-4", padding, className)}>
-      <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1.5">
-        <div className="min-w-0 text-[13px] leading-5 text-cm-text">{label}</div>
-        {children && <div className="flex min-w-0 flex-wrap items-center gap-2">{children}</div>}
+    <div data-setting-row className={cn("min-w-0 px-4", padding, className)}>
+      <div className="flex min-h-8 flex-wrap items-center gap-x-6 gap-y-1.5">
+        <div className="min-w-0 text-[13px] leading-5 font-medium text-cm-text">{label}</div>
+        {children && <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">{children}</div>}
       </div>
       {help && <div className={cn("mt-0.5", HELP)}>{help}</div>}
     </div>
@@ -93,7 +97,7 @@ export function SettingToggle({
   const id = useId();
   const padding = useRowPadding();
   return (
-    <div className={cn("flex min-w-0 items-start gap-2.5 px-4", padding, className)}>
+    <div data-setting-row className={cn("flex min-w-0 items-start gap-2.5 px-4", padding, className)}>
       <Switch
         id={id}
         size="sm"
@@ -104,7 +108,7 @@ export function SettingToggle({
         aria-label={ariaLabel ?? (typeof label === "string" ? label : undefined)}
       />
       <div className="min-w-0">
-        <label htmlFor={id} className={cn("text-[13px] leading-5 text-cm-text", disabled ? "cursor-default" : "cursor-pointer")}>
+        <label htmlFor={id} className={cn("text-[13px] leading-5 font-medium text-cm-text", disabled ? "cursor-default" : "cursor-pointer")}>
           {label}
         </label>
         {help && <div className={cn("mt-0.5", HELP)}>{help}</div>}
