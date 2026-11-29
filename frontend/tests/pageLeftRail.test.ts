@@ -26,7 +26,7 @@ describe("a page's left panel as the main sidebar", () => {
     expect(rail).toContain("const toRail = Boolean(rail?.shown) && !inline;");
     expect(rail).toContain("const target = toRail ? host : slot.current;");
     // `shown` is the sidebar's floating state and nothing else: the full sidebar and the icon rail keep the panels in the page.
-    expect(shell).toContain("const leftRail = useMemo(() => (leftHost ? { host: leftHost, shown: floatingSidebar } : null), [leftHost, floatingSidebar]);");
+    expect(shell).toContain("const leftRail = useMemo(() => (leftHost ? { host: leftHost, shown: floatingSidebar, occupy: setLeftOccupied } : null), [leftHost, floatingSidebar]);");
     expect(sidebar).toContain('const dock = collapsed && collapseStyle === "dock";');
     expect(sidebar).toContain("useLayoutEffect(() => { onFloating?.(dock); }, [dock, onFloating]);");
   });
@@ -40,6 +40,16 @@ describe("a page's left panel as the main sidebar", () => {
     expect(shell.indexOf("<Sidebar key={profile}")).toBeLessThan(shell.indexOf("data-page-left-rail"));
   });
 
+  test("the left column is display: none unless a page's panel stands in it (WebKit kept a left panel's width on the empty host)", () => {
+    // Measured in a WKWebView on 2026-11-29: after Set Builder's folded 24 px candidates strip left the column, the empty host
+    // stayed 24 px wide on every page (Chromium laid it out again); `display: none` and back gives 0. So the shell never
+    // relies on the empty host collapsing: a panel says it is there, and takes that back when it hides or unmounts.
+    expect(shell).toContain("const [leftOccupied, setLeftOccupied] = useState(false);");
+    expect(shell).toContain('<div ref={leftRailHost} data-page-left-rail className={cn("min-h-0 bg-cm-bg/30 light:bg-transparent", leftOccupied ? "flex" : "hidden")} />');
+    expect(rail).toContain("const occupied = toRail && !empty;");
+    expect(rail).toMatch(/if \(!occupy \|\| !occupied\) return;\s+occupy\(true\);\s+return \(\) => occupy\(false\);/);
+  });
+
   test("only the Library and Set Builder have a left panel; other pages show no left column in the floating state", () => {
     expect(library.match(/<PageLeftRail\b/g)).toHaveLength(1);
     expect(setBuilder.match(/<PageLeftRail\b/g)).toHaveLength(1);
@@ -50,7 +60,7 @@ describe("a page's left panel as the main sidebar", () => {
 
   test("the Library rails its side panel only side by side and where the panel is static (lg); narrower it stays in the page", () => {
     expect(library).toContain("const leftRailed = leftRailShown && wide && panelStatic;");
-    expect(library).toContain("<PageLeftRail inline={!leftRailed}>");
+    expect(library).toContain("<PageLeftRail inline={!leftRailed} empty={!facetPanel.open}>");
     expect(library).toContain("railed={leftRailed}");
     // The 896 px switch counts a railed left panel back into the page, so the panel's move never flips the layout.
     expect(library).toContain('const leftOut = left?.closest("[data-page-left-rail]") ? left.getBoundingClientRect().width : 0;');

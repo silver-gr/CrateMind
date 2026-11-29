@@ -131,7 +131,10 @@ export default function AppShell({ children }: { children: ReactNode }) {
   });
   const leftRailHost = useCallback((host: HTMLDivElement | null) => { if (host && leftHost && leftHost.parentElement !== host) host.appendChild(leftHost); }, [leftHost]);
   const [floatingSidebar, setFloatingSidebar] = useState(false);
-  const leftRail = useMemo(() => (leftHost ? { host: leftHost, shown: floatingSidebar } : null), [leftHost, floatingSidebar]);
+  // Whether a page's panel stands in the left column now. The column is `display: none` without one: WebKit keeps the last
+  // panel's width on the empty host (lib/pageRail.tsx).
+  const [leftOccupied, setLeftOccupied] = useState(false);
+  const leftRail = useMemo(() => (leftHost ? { host: leftHost, shown: floatingSidebar, occupy: setLeftOccupied } : null), [leftHost, floatingSidebar]);
   // Both side columns run from under the top bar, beside the top deck panel and the page; each runs on to the window's bottom
   // when the dock leaves it room (dockSides), else it ends above the bottom panel, the mix strip and the dock.
   const leftRows = sides === "both" || sides === "left" ? "[grid-row:1/6]" : "[grid-row:1/3]";
@@ -172,7 +175,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <div ref={leftRef} className={cn("relative z-30 flex min-h-0 [grid-column:1]", leftRows)}>
             <Sidebar key={profile} onFloating={setFloatingSidebar} />
             {/* On the page's ground (as under <main>), so a left panel looks as it did in the page. */}
-            <div ref={leftRailHost} data-page-left-rail className="flex min-h-0 bg-cm-bg/30 light:bg-transparent" />
+            <div ref={leftRailHost} data-page-left-rail className={cn("min-h-0 bg-cm-bg/30 light:bg-transparent", leftOccupied ? "flex" : "hidden")} />
           </div>
           {/* Between the side columns (over the rail too in a narrow column): the lanes, and so the playhead, centre on the width left. */}
           {twoDeck && deckViewPosition === "top" && <div className={cn("min-w-0 [grid-row:1]", railTop ? "[grid-column:2]" : "[grid-column:2/4]")}><DeckViewSlot dockHeight={stackHeight} onHeight={IGNORE_PANEL_HEIGHT} position="top" /></div>}

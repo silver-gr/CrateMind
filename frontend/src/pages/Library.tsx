@@ -792,7 +792,7 @@ export default function Library() {
         </div>
         <div className={cn("relative flex", wide ? "min-h-0 flex-1" : "h-[min(55dvh,28rem)] min-h-48")}>
         {/* Without a sidebar column and side by side: in the shell's left column, from under the top bar down. */}
-        <PageLeftRail inline={!leftRailed}>
+        <PageLeftRail inline={!leftRailed} empty={!facetPanel.open}>
         <LibrarySidePanel
           railed={leftRailed}
           open={facetPanel.open}

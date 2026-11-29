@@ -25,9 +25,11 @@ export function PageRail({ children, inline = false }: { children: ReactNode; in
 /**
  * The shell's left column for a page's left panel: `host` is one element for the app's lifetime, in the sidebar's grid column;
  * `shown` is true only while no app sidebar column is shown (the floating bar), the one state in which a page's left panel takes
- * that column. Null outside the shell.
+ * that column. `occupy` tells the shell whether a panel stands in the column now: the shell hides the empty column
+ * (`display: none`), because WebKit keeps the last panel's width on the empty host after the panel's box is taken out (a 24 px
+ * strip down the window's left edge, 2026-11-29; Chromium lays it out again). Null outside the shell.
  */
-export type PageLeftRailValue = { host: HTMLElement; shown: boolean };
+export type PageLeftRailValue = { host: HTMLElement; shown: boolean; occupy?: (occupied: boolean) => void };
 export const PageLeftRailContext = createContext<PageLeftRailValue | null>(null);
 
 /** Whether a page's left panel may take the shell's left column now (no app sidebar column is shown). */
@@ -41,9 +43,9 @@ export function useLeftRailShown(): boolean {
  * between full, icon rail and floating bar never remounts the panel (its lists, fetches and state stay); only scroll positions
  * inside it start over, as with any moved element. The box and its place in the page are `display: contents`, so the panel lays
  * out as a child of the page's own row. It goes to the left column while the shell shows no sidebar column and `inline` is false;
- * outside the shell it renders in place.
+ * outside the shell it renders in place. `empty` says the panel shows nothing now (hidden), so the column is not held for it.
  */
-export function PageLeftRail({ children, inline = false }: { children: ReactNode; inline?: boolean }) {
+export function PageLeftRail({ children, inline = false, empty = false }: { children: ReactNode; inline?: boolean; empty?: boolean }) {
   const rail = useContext(PageLeftRailContext);
   const [box] = useState(() => {
     if (typeof document === "undefined") return null;
@@ -60,6 +62,13 @@ export function PageLeftRail({ children, inline = false }: { children: ReactNode
     if (target && box.parentElement !== target) target.appendChild(box);
   }, [box, host, toRail]);
   useLayoutEffect(() => () => box?.remove(), [box]);
+  const occupy = rail?.occupy;
+  const occupied = toRail && !empty;
+  useLayoutEffect(() => {
+    if (!occupy || !occupied) return;
+    occupy(true);
+    return () => occupy(false);
+  }, [occupy, occupied]);
   if (!rail || !box) return children;
   return <><div ref={slot} className="contents" />{createPortal(children, box)}</>;
 }
