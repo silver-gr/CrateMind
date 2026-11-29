@@ -1,34 +1,51 @@
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { cn } from "../../lib/cn";
 import { usePref } from "../../lib/prefs";
-import { GlassPanel } from "../ui/GlassPanel";
+import { Switch } from "../ui/switch";
 
-/** A glass card of setting rows, with an optional micro-label title and a right-aligned action. */
+/**
+ * A group of settings in the Settings window: a small bold heading with a hairline running to the right edge, an
+ * optional line under it, then its rows. No card of its own: the window is the surface. Rows indent 16 px under the
+ * heading (`px-4`), and so do free paragraphs passed as children.
+ */
 export function SettingsCard({
+  id,
   title,
+  description,
   action,
   children,
   className,
 }: {
+  id?: string;
   title?: ReactNode;
+  description?: ReactNode;
   action?: ReactNode;
   children: ReactNode;
   className?: string;
 }) {
   return (
-    <GlassPanel className={cn("min-w-0 overflow-hidden", className)}>
+    <section id={id} className={cn("min-w-0 scroll-mt-3", className)}>
       {(title || action) && (
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 pb-1 pt-4">
-          {title && <h3 className="micro-label text-cm-faint">{title}</h3>}
+        <div className="flex min-h-6 items-center gap-3 pb-1">
+          {title && <h2 data-settings-heading className="shrink-0 text-[13px] leading-5 font-semibold text-cm-text transition-colors duration-500">{title}</h2>}
+          <span aria-hidden className="h-px min-w-4 flex-1 bg-cm-border" />
           {action}
         </div>
       )}
-      <div className="divide-y divide-cm-line/10">{children}</div>
-    </GlassPanel>
+      {description && <p className="max-w-[68ch] px-4 pb-1 text-xs leading-relaxed text-pretty text-cm-muted">{description}</p>}
+      <div className="flex min-w-0 flex-col">{children}</div>
+    </section>
   );
 }
 
-/** One setting: label and help text on the left, its control on the right (stacks when narrow). */
+const HELP = "max-w-[68ch] text-xs leading-relaxed text-pretty text-cm-muted";
+
+function useRowPadding() {
+  const [density] = usePref("density");
+  return density === "compact" ? "py-1" : "py-1.5";
+}
+
+/** One setting, djay-style: its label, then its control on the same line (wrapping under it when narrow), help below. */
 export function SettingRow({
   label,
   help,
@@ -40,14 +57,58 @@ export function SettingRow({
   children?: ReactNode;
   className?: string;
 }) {
-  const [density] = usePref("density");
+  const padding = useRowPadding();
   return (
-    <div className={cn("flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4", density === "compact" ? "py-2.5" : "py-3.5", className)}>
-      <div className="min-w-0 flex-[1_1_16rem]">
-        <p className="text-sm font-medium text-cm-text">{label}</p>
-        {help && <p className="mt-0.5 max-w-prose text-xs leading-relaxed text-cm-muted">{help}</p>}
+    <div className={cn("min-w-0 px-4", padding, className)}>
+      <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1.5">
+        <div className="min-w-0 text-[13px] leading-5 text-cm-text">{label}</div>
+        {children && <div className="flex min-w-0 flex-wrap items-center gap-2">{children}</div>}
       </div>
-      {children && <div className="flex min-w-0 flex-wrap items-center gap-2">{children}</div>}
+      {help && <div className={cn("mt-0.5", HELP)}>{help}</div>}
+    </div>
+  );
+}
+
+/**
+ * An on/off setting, djay-style: the switch first, its label beside it (the label toggles it too), help under the
+ * label. `ariaLabel` defaults to a text label.
+ */
+export function SettingToggle({
+  label,
+  help,
+  checked,
+  onCheckedChange,
+  disabled,
+  ariaLabel,
+  className,
+}: {
+  label: ReactNode;
+  help?: ReactNode;
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+  disabled?: boolean;
+  ariaLabel?: string;
+  className?: string;
+}) {
+  const id = useId();
+  const padding = useRowPadding();
+  return (
+    <div className={cn("flex min-w-0 items-start gap-2.5 px-4", padding, className)}>
+      <Switch
+        id={id}
+        size="sm"
+        className="mt-[3px]"
+        checked={checked}
+        disabled={disabled}
+        onCheckedChange={onCheckedChange}
+        aria-label={ariaLabel ?? (typeof label === "string" ? label : undefined)}
+      />
+      <div className="min-w-0">
+        <label htmlFor={id} className={cn("text-[13px] leading-5 text-cm-text", disabled ? "cursor-default" : "cursor-pointer")}>
+          {label}
+        </label>
+        {help && <div className={cn("mt-0.5", HELP)}>{help}</div>}
+      </div>
     </div>
   );
 }

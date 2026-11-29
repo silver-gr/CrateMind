@@ -3,7 +3,6 @@ import { toast } from "sonner";
 import { api } from "../lib/api";
 import { apiMessage, notifyFacetsChanged, useFacets } from "../lib/facets";
 import type { Facet, FacetValue } from "../lib/types";
-import { GlassPanel } from "./ui/GlassPanel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -38,7 +37,7 @@ export function needsForce(error: unknown): boolean {
     && (error as { code?: unknown }).code !== "dataset_busy";
 }
 
-/** Settings > «Λεξιλόγια»: user vocabularies (facets) and their values. */
+/** Settings › «Metadata» › «Λεξιλόγια»: user vocabularies (facets) and their values. */
 export function VocabularySettings() {
   const { facets, loaded } = useFacets();
   const [busy, setBusy] = useState(false);
@@ -90,8 +89,8 @@ export function VocabularySettings() {
   }
 
   return (
-    <GlassPanel className="space-y-4 p-4">
-      <div className="flex flex-wrap items-center justify-end gap-3">
+    <div className="space-y-3 px-4 py-1.5">
+      <div className="flex flex-wrap items-center gap-3">
         <Button variant="outline" size="sm" disabled={busy} onClick={() => void loadPreset()}>
           Φόρτωση προτεινόμενου λεξιλογίου (μουσικοθεραπεία)
         </Button>
@@ -101,7 +100,7 @@ export function VocabularySettings() {
         <p className="text-xs text-cm-faint">Δεν υπάρχει λεξιλόγιο ακόμη. Φτιάξε ένα ή φόρτωσε το προτεινόμενο.</p>
       )}
 
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3">
         {facets.map(facet => (
           <FacetCard key={facet.id} facet={facet} busy={busy} write={write} />
         ))}
@@ -139,7 +138,7 @@ export function VocabularySettings() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </GlassPanel>
+    </div>
   );
 }
 
@@ -181,7 +180,7 @@ function FacetCard({
   }
 
   return (
-    <div className="space-y-3 rounded-lg border border-cm-line/20 p-3">
+    <div className="space-y-3 rounded-lg border border-cm-border p-3">
       <div className="flex items-center gap-2">
         <Input
           aria-label="Όνομα λεξιλογίου"

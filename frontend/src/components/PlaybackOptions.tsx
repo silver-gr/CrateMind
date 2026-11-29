@@ -4,6 +4,7 @@ import { unlockPlaybackAudio } from "../lib/playbackAudio";
 import { Switch } from "./ui/switch";
 import { MAXIMIZER_BUILT } from "../lib/audio/maximizer";
 import { MaximizerControls } from "./MaximizerControls";
+import { SettingToggle } from "./settings/SettingRow";
 
 const AUTO_GAIN_HELP = "Εξισορροπεί την ένταση μεταξύ tracks. Η πρώτη μέτρηση αποθηκεύεται για την επόμενη ακρόαση.";
 const LIMITER_HELP = "Περιορίζει τις κορυφές της έντασης κατά την αναπαραγωγή.";
@@ -37,25 +38,14 @@ export function PlaybackOptions({ status, wide = false }: { status?: string; wid
       </div>
     );
   }
+  // Settings › «Ήχος»: the window's own switch-first rows (SettingToggle), inside its «Ένταση ακρόασης» group.
   return (
-    <div className="space-y-3">
-      <label className="flex cursor-pointer items-start justify-between gap-3">
-        <span className="min-w-0">
-          <span className="block text-xs font-medium text-cm-text">Auto Gain</span>
-          <span className="mt-1 block text-[11px] leading-relaxed text-cm-muted">{AUTO_GAIN_HELP}</span>
-        </span>
-        <Switch size="sm" className="mt-0.5" checked={autoGain} onCheckedChange={value => change(value, setAutoGain)} aria-label="Auto Gain" />
-      </label>
-      <label className="flex cursor-pointer items-start justify-between gap-3">
-        <span className="min-w-0">
-          <span className="block text-xs font-medium text-cm-text">Audio Limiter</span>
-          <span className="mt-1 block text-[11px] leading-relaxed text-cm-muted">{LIMITER_HELP}</span>
-        </span>
-        <Switch size="sm" className="mt-0.5" checked={limiter} onCheckedChange={value => change(value, setLimiter)} aria-label="Audio Limiter" />
-      </label>
-      {MAXIMIZER_BUILT && <MaximizerControls />}
-      {status && <p role="status" className="text-[11px] leading-relaxed text-cm-muted">{status}</p>}
-      <p className="text-[10px] leading-relaxed text-cm-faint">Μόνο για ακρόαση · τα αρχεία και τα tags δεν αλλάζουν.</p>
-    </div>
+    <>
+      <SettingToggle label="Auto Gain" help={AUTO_GAIN_HELP} checked={autoGain} onCheckedChange={value => change(value, setAutoGain)} />
+      <SettingToggle label="Audio Limiter" help={LIMITER_HELP} checked={limiter} onCheckedChange={value => change(value, setLimiter)} />
+      {MAXIMIZER_BUILT && <div className="px-4 py-1.5"><MaximizerControls /></div>}
+      {status && <p role="status" className="px-4 py-1 text-xs leading-relaxed text-cm-muted">{status}</p>}
+      <p className="px-4 py-1 text-[11px] leading-relaxed text-cm-faint">Μόνο για ακρόαση · τα αρχεία και τα tags δεν αλλάζουν.</p>
+    </>
   );
 }

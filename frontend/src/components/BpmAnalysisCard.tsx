@@ -8,7 +8,6 @@ import type {
   Job,
 } from "../lib/types";
 import { cn } from "../lib/cn";
-import { GlassPanel } from "./ui/GlassPanel";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -106,7 +105,7 @@ export function BpmAnalysisCard({ job, busy, canAnalyze, onRunAnalyze }: Props) 
       const result = await api.retryBpmFailures();
       toast.success(
         result.reccobeats_reset
-          ? `${result.reccobeats_reset} αποτυχίες ReccoBeats είναι έτοιμες για retry`
+          ? `${result.reccobeats_reset} αποτυχίες ReccoBeats είναι έτοιμες για νέα δοκιμή`
           : "Δεν υπάρχουν αποτυχίες ReccoBeats",
       );
       await loadSummary();
@@ -148,7 +147,7 @@ export function BpmAnalysisCard({ job, busy, canAnalyze, onRunAnalyze }: Props) 
 
   return (
     <>
-      <GlassPanel className="col-span-full min-w-0 overflow-hidden p-0">
+      <div className="@container min-w-0 overflow-hidden rounded-xl border border-cm-border bg-cm-contrast/[0.02]">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-cm-contrast/8 px-4 py-3">
           <div className="flex items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-cm-cyan/20 bg-cm-cyan/10">
@@ -212,7 +211,7 @@ export function BpmAnalysisCard({ job, busy, canAnalyze, onRunAnalyze }: Props) 
           </div>
         </div>
 
-        <div className="grid grid-cols-[190px_1fr_260px] divide-x divide-cm-contrast/8">
+        <div className="grid grid-cols-1 divide-y divide-cm-contrast/8 @[48rem]:grid-cols-[150px_1fr_220px] @[48rem]:divide-x @[48rem]:divide-y-0">
           <div className="flex flex-col justify-center px-4 py-4">
             <span className="text-[10px] uppercase tracking-[0.14em] text-cm-faint">
               Για έλεγχο
@@ -255,7 +254,7 @@ export function BpmAnalysisCard({ job, busy, canAnalyze, onRunAnalyze }: Props) 
                 {metric(summary?.reccobeats_analyzed)}
                 {summary?.reccobeats_failed ? (
                   <span className="ml-1 text-cm-rose">
-                    / {summary.reccobeats_failed} fail
+                    / {summary.reccobeats_failed} αποτυχίες
                   </span>
                 ) : null}
               </span>
@@ -266,7 +265,7 @@ export function BpmAnalysisCard({ job, busy, canAnalyze, onRunAnalyze }: Props) 
                 GetSongBPM
               </span>
               <span className="font-mono tabular-nums text-cm-faint">
-                {metric(summary?.getsongbpm_matches)} matches · bulk off
+                {metric(summary?.getsongbpm_matches)} αντιστοιχίσεις · μαζικά κλειστό
               </span>
             </div>
             <Button
@@ -277,7 +276,7 @@ export function BpmAnalysisCard({ job, busy, canAnalyze, onRunAnalyze }: Props) 
               className="h-7 w-full justify-start gap-1.5 px-0 text-[11px] text-cm-faint hover:bg-transparent hover:text-cm-cyan"
             >
               <RefreshCw className="h-3 w-3" />
-              Retry provider failures
+              Νέα δοκιμή όσων απέτυχαν
             </Button>
           </div>
         </div>
@@ -290,7 +289,7 @@ export function BpmAnalysisCard({ job, busy, canAnalyze, onRunAnalyze }: Props) 
             />
           </div>
         )}
-      </GlassPanel>
+      </div>
 
       <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
         <SheetContent className="w-full p-0 sm:max-w-[760px]">

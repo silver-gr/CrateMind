@@ -26,3 +26,40 @@
   .cm-stagger > * { animation: none; }
 }
 :root[data-reduce-motion] .cm-stagger > * { animation: none; }
+
+/* Settings (pages/Settings.tsx): a page that reads as a window. The page is a size container so the window can give up
+   its title row (the h1 stays for screen readers) and the search when the page column is short: the two-deck dock
+   leaves as little as 240 px there. */
+.cm-settings-page {
+  container: settings-page / size;
+}
+@container settings-page (max-height: 380px) {
+  .cm-settings-page { padding-block: 8px; }
+  .cm-settings-titlebar {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .cm-settings-search { display: none; }
+}
+
+/* A section change fades the new content in, opacity only and short: the toolbar is pressed often, and the arrow keys
+   walk it. Nothing under reduced motion, the OS setting or the app's own. */
+@keyframes cm-settings-in {
+  from { opacity: 0; }
+}
+.cm-settings-panel {
+  animation: cm-settings-in 140ms var(--ease-out) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cm-settings-panel { animation: none; }
+}
+:root[data-reduce-motion] .cm-settings-panel { animation: none; }
+
+/* The group a link landed on: its heading lights up and fades back (the heading's own colour transition). */
+[data-landed] [data-settings-heading] {
+  color: var(--cm-cyan);
+}

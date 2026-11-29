@@ -1,144 +1,133 @@
-/** Settings page navigation: topic groups, sections and the sidebar search. */
-
-export type SettingsGroupId = "app" | "library" | "analysis" | "audio" | "system";
+/** Settings window navigation: the toolbar's sections, the groups inside them that links land on, and the search. */
 
 export type SettingsSectionId =
   | "general"
   | "appearance"
-  | "folders"
-  | "scan"
-  | "names"
-  | "vocabularies"
+  | "decks"
+  | "audio"
+  | "library"
   | "analysis"
-  | "djay"
-  | "llm"
-  | "playback"
-  | "waveforms"
-  | "backup"
-  | "status";
+  | "metadata"
+  | "system";
 
 export interface SettingsSection {
   id: SettingsSectionId;
-  group: SettingsGroupId;
+  /** Short: it sits under an icon in the toolbar. */
   label: string;
-  description: string;
   /** Extra search words: the settings the section holds. */
   keywords: string;
 }
 
-export const SETTINGS_GROUPS: readonly { id: SettingsGroupId; label: string }[] = [
-  { id: "app", label: "Εφαρμογή" },
-  { id: "library", label: "Βιβλιοθήκη" },
-  { id: "analysis", label: "Ανάλυση" },
-  { id: "audio", label: "Ήχος" },
-  { id: "system", label: "Σύστημα" },
-];
-
 export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   {
     id: "general",
-    group: "app",
     label: "Γενικά",
-    description: "Προφίλ χρήσης, προεπιλεγμένη ουρά για τον «Χαρακτηρισμό tracks» και μορφή κλειδιού.",
     keywords: "προφίλ χρήσης dj μουσικοθεραπεία προεπιλεγμένη ουρά χαρακτηρισμός tracks tagging μορφή κλειδιού camelot επιβεβαίωση export",
   },
   {
     id: "appearance",
-    group: "app",
     label: "Εμφάνιση",
-    description: "Θέμα, φόντο και πυκνότητα της διεπαφής.",
-    keywords: "θέμα νυχτερινό κενό ηλιακό φως night solar φόντο πυκνότητα μειωμένη κίνηση σύμπτυξη πλαϊνής μπάρας",
+    keywords: "θέμα νυχτερινό κενό ηλιακό φως night solar φόντο πυκνότητα μειωμένη κίνηση σύμπτυξη πλαϊνής μπάρας κυματομορφή κυματομορφές μεταφοράς χρώματα συχνότητες θέση decks eq",
   },
   {
-    id: "folders",
-    group: "library",
-    label: "Φάκελοι μουσικής",
-    description: "Οι φάκελοι που σαρώνει το CrateMind. Τα αρχεία μένουν στη θέση τους και δεν αλλάζουν.",
-    keywords: "φάκελος βιβλιοθήκη library roots αντιστοίχιση συσκευή εύρος bpm",
+    id: "decks",
+    label: "Decks",
+    keywords: "αυτόματη αναπαραγωγή επιλογής προτεινόμενα cues δομή pads γρήγορη βαθμολογία ενέργεια σκοτεινότητα controller midi jog nudge bend κουμπιά fx εφέ μηνύματα χωρίς αντιστοίχιση καταγραφή όλων των μηνυμάτων",
   },
   {
-    id: "scan",
-    group: "library",
-    label: "Σάρωση",
-    description: "Βρίσκει νέα, αλλαγμένα και μετακινημένα αρχεία στους φακέλους μουσικής.",
-    keywords: "σάρωση scan έλεγχος αλλαγών πλήρης υποφάκελος fingerprint fpcalc διπλότυπα",
+    id: "audio",
+    label: "Ήχος",
+    keywords: "ένταση ακρόασης auto gain audio limiter maximizer οροφή lufs plugin vst3 master εγγραφή set wav aac ακουστικά έξοδος mixtrack διαγνωστικό",
   },
   {
-    id: "names",
-    group: "library",
-    label: "Καθαρά ονόματα",
-    description: "Καθαρά ονόματα καλλιτεχνών και τίτλων σε όλη την εφαρμογή. Τα αρχεία και τα tags τους δεν αλλάζουν.",
-    keywords: "καθαρά ονόματα καθαρισμός ονομάτων καλλιτέχνης τίτλος σίγουρα για ματιά για απόφαση χωρίς καλλιτέχνη δική σου διόρθωση άλλαξαν διακόπτης ενημέρωση ονομάτων tags",
-  },
-  {
-    id: "vocabularies",
-    group: "library",
-    label: "Λεξιλόγια",
-    description: "Δικές σου κατηγορίες με τιμές (π.χ. «Θεραπευτικός στόχος: χαλάρωση»). Αποθηκεύονται μόνο στο CrateMind· τα αρχεία ήχου δεν αλλάζουν.",
-    keywords: "λεξιλόγιο κατηγορίες τιμές πολλαπλή επιλογή",
+    id: "library",
+    label: "Βιβλιοθήκη",
+    keywords: "φάκελος φάκελοι μουσικής library roots αντιστοίχιση συσκευή εύρος bpm σάρωση scan έλεγχος αλλαγών πλήρης υποφάκελος fingerprint fpcalc διπλότυπα μετακινημένα",
   },
   {
     id: "analysis",
-    group: "analysis",
-    label: "BPM & Key",
-    description: "Τοπική ανάλυση tempo και τονικότητας. Κάθε ανάλυση φτιάχνει και το beatgrid του CrateMind.",
-    keywords: "ανάλυση επανανάλυση bpm key τονικότητα εύρος ffmpeg ffprobe consensus διαφορές",
+    label: "Ανάλυση",
+    keywords: "ανάλυση επανανάλυση bpm key τονικότητα εύρος ffmpeg ffprobe consensus διαφορές beatgrid djay import εισαγωγή αφαίρεση llm ai τεχνητή νοημοσύνη μοντέλο endpoint διεύθυνση κλειδί api key effort σκέψη openai έρευνα καλλιτεχνών δοκιμή σύνδεσης",
   },
   {
-    id: "djay",
-    group: "analysis",
-    label: "Beatgrid από djay",
-    description: "Το beatgrid του djay Pro χρησιμοποιείται όταν το beatgrid του CrateMind δεν είναι αρκετά σίγουρο.",
-    keywords: "beatgrid djay import εισαγωγή αφαίρεση",
+    id: "metadata",
+    label: "Metadata",
+    keywords: "καθαρά ονόματα καθαρισμός ονομάτων καλλιτέχνης τίτλος σίγουρα για ματιά για απόφαση χωρίς καλλιτέχνη δική σου διόρθωση άλλαξαν διακόπτης ενημέρωση ονομάτων tags λεξιλόγιο λεξιλόγια κατηγορίες τιμές πολλαπλή επιλογή",
   },
   {
-    id: "llm",
-    group: "analysis",
-    label: "Μοντέλο AI",
-    description: "Το μοντέλο που κάνει την έρευνα καλλιτεχνών: διεύθυνση, όνομα, επίπεδο σκέψης και κλειδί API.",
-    keywords: "llm ai τεχνητή νοημοσύνη μοντέλο endpoint διεύθυνση κλειδί api key effort σκέψη openai έρευνα καλλιτεχνών δοκιμή σύνδεσης",
-  },
-  {
-    id: "playback",
-    group: "audio",
-    label: "Αναπαραγωγή",
-    description: "Επεξεργασία μόνο για ακρόαση. Τα αρχεία και τα tags δεν αλλάζουν.",
-    keywords: "auto gain audio limiter maximizer ένταση οροφή lufs αυτόματη αναπαραγωγή plugin vst3 master",
-  },
-  {
-    id: "waveforms",
-    group: "audio",
-    label: "Κυματομορφές",
-    description: "Πώς φαίνονται οι κυματομορφές στη μπάρα αναπαραγωγής και στα decks.",
-    keywords: "κυματομορφή μεταφοράς χρώματα συχνότητες θέση decks",
-  },
-  {
-    id: "backup",
-    group: "system",
-    label: "Backup & μεταφορά",
-    description: "Αντίγραφα της βιβλιοθήκης και μεταφορά σε άλλη συσκευή.",
-    keywords: "backup αντίγραφο αντίγραφα ασφαλείας κρατιούνται ημέρες μέρες χώρος json metadata μεταφορά άλλη συσκευή ανταλλαγή διαδρομές output",
-  },
-  {
-    id: "status",
-    group: "system",
-    label: "Κατάσταση συστήματος",
-    description: "Τα εργαλεία, η βάση δεδομένων και η τελευταία εργασία.",
-    keywords: "κατάσταση υγεία βάση δεδομένων τελευταία εργασία ffprobe fpcalc controller midi μηνύματα χωρίς αντιστοίχιση καταγραφή όλων των μηνυμάτων jog nudge bend σχετικά έκδοση άδεια συντελεστές",
+    id: "system",
+    label: "Σύστημα",
+    keywords: "backup αντίγραφο αντίγραφα ασφαλείας κρατιούνται ημέρες μέρες χώρος json μεταφορά άλλη συσκευή ανταλλαγή διαδρομές output κατάσταση υγεία βάση δεδομένων τελευταία εργασία ffprobe fpcalc σχετικά έκδοση άδεια συντελεστές λεξικό όρων",
   },
 ];
+
+/**
+ * A group inside a section. Its id is also an older section id, so `?section=scan` (and every link written before the
+ * window) opens «Βιβλιοθήκη» on its «Σάρωση» group.
+ */
+export interface SettingsAnchor {
+  id: string;
+  section: SettingsSectionId;
+  /** The group's heading, as the window shows it. */
+  label: string;
+}
+
+export const SETTINGS_ANCHORS: readonly SettingsAnchor[] = [
+  { id: "waveforms", section: "appearance", label: "Κυματομορφές" },
+  { id: "controller", section: "decks", label: "Controller" },
+  { id: "playback", section: "audio", label: "Ένταση ακρόασης" },
+  { id: "recording", section: "audio", label: "Εγγραφή" },
+  { id: "folders", section: "library", label: "Φάκελοι μουσικής" },
+  { id: "scan", section: "library", label: "Σάρωση" },
+  { id: "djay", section: "analysis", label: "Beatgrid από djay" },
+  { id: "llm", section: "analysis", label: "Μοντέλο AI" },
+  { id: "names", section: "metadata", label: "Καθαρά ονόματα" },
+  { id: "vocabularies", section: "metadata", label: "Λεξιλόγια" },
+  { id: "backup", section: "system", label: "Backup" },
+  { id: "status", section: "system", label: "Κατάσταση" },
+];
+
+/** The DOM id of a group, for links and scrolling. */
+export function anchorDomId(anchor: string): string {
+  return `settings-${anchor}`;
+}
+
+/** What `?section=` asks for: a section, or an older id (now a group) and the section that holds it. */
+export function resolveSettingsTarget(requested: string | null): { section: SettingsSectionId | null; anchor: string | null } {
+  if (!requested) return { section: null, anchor: null };
+  const section = SETTINGS_SECTIONS.find(item => item.id === requested);
+  if (section) return { section: section.id, anchor: null };
+  const anchor = SETTINGS_ANCHORS.find(item => item.id === requested);
+  return anchor ? { section: anchor.section, anchor: anchor.id } : { section: null, anchor: null };
+}
 
 /** Case- and accent-insensitive text for search: «Εμφάνιση» and «εμφανιση» match, and ς equals σ. */
 export function normalizeSearch(text: string): string {
   return text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/ς/g, "σ").trim();
 }
 
-/** Sections whose label or keywords contain every word of the query. */
+function words(query: string): string[] {
+  return normalizeSearch(query).split(/\s+/).filter(Boolean);
+}
+
+function hasEvery(text: string, terms: string[]): boolean {
+  const haystack = normalizeSearch(text);
+  return terms.every(term => haystack.includes(term));
+}
+
+/** Sections whose label, group headings or keywords contain every word of the query. */
 export function matchSettingsSections<T extends SettingsSection>(sections: readonly T[], query: string): T[] {
-  const terms = normalizeSearch(query).split(/\s+/).filter(Boolean);
+  const terms = words(query);
   if (terms.length === 0) return [...sections];
   return sections.filter(section => {
-    const haystack = normalizeSearch(`${section.label} ${section.keywords}`);
-    return terms.every(term => haystack.includes(term));
+    const groups = SETTINGS_ANCHORS.filter(anchor => anchor.section === section.id).map(anchor => anchor.label).join(" ");
+    return hasEvery(`${section.label} ${groups} ${section.keywords}`, terms);
   });
+}
+
+/** The group of `section` whose heading holds every word of the query, for search to scroll to; null when none does. */
+export function matchSettingsAnchor(section: SettingsSectionId, query: string): SettingsAnchor | null {
+  const terms = words(query);
+  if (terms.length === 0) return null;
+  return SETTINGS_ANCHORS.find(anchor => anchor.section === section && hasEvery(anchor.label, terms)) ?? null;
 }

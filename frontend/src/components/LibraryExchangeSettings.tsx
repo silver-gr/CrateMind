@@ -5,7 +5,7 @@ import { stopMediaPlayback } from "../lib/desktopRuntime";
 import { preferenceStorage } from "../lib/preferenceStorage";
 import { usePlayer } from "../lib/player";
 import { Button } from "./ui/button";
-import { GlassPanel } from "./ui/GlassPanel";
+import { SettingsCard } from "./settings/SettingRow";
 
 const statuses = { ready: "Έτοιμο για εισαγωγή", replay: "Το στιγμιότυπο έχει ήδη εφαρμοστεί",
   stale: "Παλαιότερο στιγμιότυπο", conflict: "Υπάρχουν διαφορετικές αλλαγές στις δύο βιβλιοθήκες" };
@@ -56,9 +56,11 @@ export function LibraryExchangeSettings({ desktop }: { desktop: boolean }) {
     } finally { setBusy(false); }
   }
 
-  return <GlassPanel className="space-y-3 p-4">
-    <h2 className="font-semibold text-cm-text">Μεταφορά πλήρους βιβλιοθήκης</h2>
-    <p className="max-w-3xl text-xs text-cm-muted">Συνέχισε σε άλλη συσκευή με τις ίδιες συλλογές, σημειώσεις, cues και αποφάσεις. Μετέφερε το αρχείο ανταλλαγής πριν δουλέψεις στην άλλη βιβλιοθήκη. Τα αρχεία ήχου και οι ρυθμίσεις συσκευής μεταφέρονται χωριστά.</p>
+  // A group of the Settings window (Settings › «Σύστημα»).
+  return <SettingsCard
+    title="Μεταφορά πλήρους βιβλιοθήκης"
+    description="Συνέχισε σε άλλη συσκευή με τις ίδιες συλλογές, σημειώσεις, cues και αποφάσεις. Μετέφερε το αρχείο ανταλλαγής πριν δουλέψεις στην άλλη βιβλιοθήκη. Τα αρχεία ήχου και οι ρυθμίσεις συσκευής μεταφέρονται χωριστά."
+  ><div className="space-y-3 px-4 py-1.5">
     <div className="flex flex-wrap items-center gap-3">
       <Button variant="outline" size="sm" disabled={busy || applying} onClick={() => void exportLibrary()}>Εξαγωγή για άλλη συσκευή</Button>
       <label className="text-sm text-cm-text">
@@ -74,7 +76,7 @@ export function LibraryExchangeSettings({ desktop }: { desktop: boolean }) {
     {error && <p role="alert" className="text-sm text-cm-rose">{error}</p>}
     {message && <p role="status" className="break-all text-sm text-cm-cyan">{message}</p>}
     {applying && <p role="status" className="text-sm text-cm-cyan">Η εφαρμογή κλείνει για να εφαρμόσει τη βιβλιοθήκη και θα ανοίξει ξανά αυτόματα…</p>}
-    {preview && !applying && <div className="space-y-3 rounded-lg border border-cm-line/20 p-3">
+    {preview && !applying && <div className="space-y-3 rounded-lg border border-cm-border p-3">
       <h3 className="text-sm font-medium text-cm-text">{statuses[preview.status]}</h3>
       <p className="text-xs text-cm-muted">{preview.reason}</p>
       <p className="break-all text-xs text-cm-muted">Στιγμιότυπο: {preview.manifest.snapshot_id}</p>
@@ -105,5 +107,5 @@ export function LibraryExchangeSettings({ desktop }: { desktop: boolean }) {
       <Button variant="ghost" size="sm" disabled={busy} onClick={() => { setPreview(null); setConfirmed(false); }}>Ακύρωση εισαγωγής</Button>
       <p className="text-xs text-cm-muted">Η προεπισκόπηση ισχύει για δέκα λεπτά. Αν αλλάξει η βιβλιοθήκη, έλεγξε ξανά το αρχείο.</p>
     </div>}
-  </GlassPanel>;
+  </div></SettingsCard>;
 }

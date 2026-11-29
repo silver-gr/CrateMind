@@ -1,5 +1,5 @@
-/** Settings > «Καθαρά ονόματα»: the switch, the counts per status, unread tracks and the names job.
- *  Mounted by pages/Settings.tsx (section `names`). The rules live in lib/namesSettings.ts. */
+/** Settings › «Metadata» › «Καθαρά ονόματα»: the switch, the counts per status, unread tracks and the names job.
+ *  Mounted by pages/Settings.tsx (section `metadata`, group `names`). The rules live in lib/namesSettings.ts. */
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { clearBlankList } from "../lib/libraryListCache";
@@ -20,9 +20,8 @@ import {
 } from "../lib/namesSettings";
 import type { NamesStatus } from "../lib/types";
 import { GlossaryLink } from "./GlossaryLink";
-import { SettingRow, SettingsCard } from "./settings/SettingRow";
+import { SettingRow, SettingsCard, SettingToggle } from "./settings/SettingRow";
 import { Button } from "./ui/button";
-import { Switch } from "./ui/switch";
 
 export function NamesSettings() {
   const [status, setStatus] = useState<NamesStatus | null>(null);
@@ -58,8 +57,8 @@ export function NamesSettings() {
     } finally { setBusy(false); }
   }
 
-  if (loadError) return <SettingsCard><p role="alert" className="px-4 py-3 text-xs text-cm-rose">{loadError}</p></SettingsCard>;
-  if (!status) return <SettingsCard><p role="status" className="px-4 py-3 text-xs text-cm-muted">Φόρτωση…</p></SettingsCard>;
+  if (loadError) return <SettingsCard title="Καθαρά ονόματα"><p role="alert" className="px-4 py-1.5 text-xs text-cm-rose">{loadError}</p></SettingsCard>;
+  if (!status) return <SettingsCard title="Καθαρά ονόματα"><p role="status" className="px-4 py-1.5 text-xs text-cm-muted">Φόρτωση…</p></SettingsCard>;
   return (
     <NamesSettingsView
       status={status}
@@ -91,47 +90,41 @@ export function NamesSettingsView({
   const running = runText(status.run);
   const lastRun = lastRunText(status.last_run, status.ruleset);
   return (
-    <div className="flex flex-col gap-4">
-      <SettingsCard title="Διακόπτης" action={<GlossaryLink id="clean-names" />}>
-        <SettingRow
-          label="Καθαρά ονόματα"
-          help={
-            <>
-              Καθαρά ονόματα καλλιτεχνών και τίτλων στη Βιβλιοθήκη, στα sets, στο ιστορικό και στην αναζήτηση. Τα αρχεία
-              και τα tags τους δεν αλλάζουν ποτέ· κλειστός, όλα είναι όπως πριν. Ένα deck κρατά τα ονόματα που φόρτωσε ως
-              την επόμενη φόρτωση. Με τον διακόπτη ανοιχτό, και η λίστα «Καλλιτέχνες» ακολουθεί τα καθαρά ονόματα: ένας
-              καλλιτέχνης ανά φάκελο.
-              {toggle.reason && (
-                <span className="mt-1 block text-cm-amber">
-                  {toggle.reason} <Link to={SCAN_SECTION_HREF} className="underline underline-offset-2">Άνοιγμα σάρωσης</Link>
-                </span>
-              )}
-            </>
-          }
-        >
-          <Switch
-            size="sm"
-            checked={toggle.checked}
-            disabled={toggle.disabled}
-            onCheckedChange={onSwitch}
-            aria-label="Καθαρά ονόματα"
-          />
-        </SettingRow>
-        {error && <p role="alert" className="px-4 py-3 text-xs text-cm-rose">{error}</p>}
-      </SettingsCard>
+    <SettingsCard title="Καθαρά ονόματα" action={<GlossaryLink id="clean-names" />}>
+      <SettingToggle
+        label="Καθαρά ονόματα"
+        help={
+          <>
+            Καθαρά ονόματα καλλιτεχνών και τίτλων στη Βιβλιοθήκη, στα sets, στο ιστορικό και στην αναζήτηση. Τα αρχεία
+            και τα tags τους δεν αλλάζουν ποτέ· κλειστός, όλα είναι όπως πριν. Ένα deck κρατά τα ονόματα που φόρτωσε ως
+            την επόμενη φόρτωση. Με τον διακόπτη ανοιχτό, και η λίστα «Καλλιτέχνες» ακολουθεί τα καθαρά ονόματα: ένας
+            καλλιτέχνης ανά φάκελο.
+            {toggle.reason && (
+              <span className="mt-1 block text-cm-amber">
+                {toggle.reason} <Link to={SCAN_SECTION_HREF} className="underline underline-offset-2">Άνοιγμα σάρωσης</Link>
+              </span>
+            )}
+          </>
+        }
+        checked={toggle.checked}
+        disabled={toggle.disabled}
+        onCheckedChange={onSwitch}
+      />
+      {error && <p role="alert" className="px-4 py-1.5 text-xs text-cm-rose">{error}</p>}
 
-      <SettingsCard title="Κομμάτια">
-        <ul className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-6 gap-y-1.5 px-4 py-3 text-sm">
+      <div className="px-4 pt-2 pb-1.5">
+        <p className="pb-1 text-xs text-cm-muted">Κομμάτια</p>
+        <ul className="grid w-fit min-w-56 grid-cols-[minmax(0,1fr)_auto] gap-x-10 gap-y-1 text-[13px]">
           {countRows(status).map(row => (
             <li key={row.status} className="contents">
-              <span className="text-cm-muted">{row.label}</span>
+              <span className="text-cm-text">{row.label}</span>
               {row.count > 0
-                ? <Link to={row.href} className="text-right font-mono tabular-nums text-cm-text underline-offset-2 hover:underline">{row.count.toLocaleString("el-GR")}</Link>
-                : <span className="text-right font-mono tabular-nums text-cm-faint">0</span>}
+                ? <Link to={row.href} className="text-right font-mono text-xs leading-5 tabular-nums text-cm-text underline-offset-2 hover:underline">{row.count.toLocaleString("el-GR")}</Link>
+                : <span className="text-right font-mono text-xs leading-5 tabular-nums text-cm-faint">0</span>}
             </li>
           ))}
         </ul>
-        <div className="space-y-1.5 px-4 py-3 text-xs">
+        <div className="mt-2 space-y-1 text-xs">
           {changes.href
             ? <Link to={changes.href} className="block text-cm-cyan underline-offset-2 hover:underline">{changes.text}</Link>
             : <p className="text-cm-muted">{changes.text}</p>}
@@ -146,25 +139,23 @@ export function NamesSettingsView({
             </p>
           )}
         </div>
-      </SettingsCard>
+      </div>
 
-      <SettingsCard>
-        <SettingRow
-          label="Ενημέρωση ονομάτων"
-          help="Υπολογίζει ξανά τα ονόματα τώρα. Με ανοιχτό τον διακόπτη γίνεται και μόνη της, μετά από κάθε σάρωση, ανάλυση ή απάντησή σου."
-        >
-          <Button type="button" variant="outline" size="sm" disabled={!canRunNow(status, busy)} onClick={onRun}>
-            Ενημέρωση ονομάτων
-          </Button>
-        </SettingRow>
-        {(running || lastRun || status.refusal_text) && (
-          <div className="space-y-1.5 px-4 py-3 text-xs">
-            {running && <p role="status" className="text-cm-cyan">{running}</p>}
-            {status.refusal_text && <p role="alert" className="text-cm-amber">{status.refusal_text}</p>}
-            {lastRun && <p className="text-cm-muted">{lastRun}</p>}
-          </div>
-        )}
-      </SettingsCard>
-    </div>
+      <SettingRow
+        label="Ενημέρωση ονομάτων"
+        help="Υπολογίζει ξανά τα ονόματα τώρα. Με ανοιχτό τον διακόπτη γίνεται και μόνη της, μετά από κάθε σάρωση, ανάλυση ή απάντησή σου."
+      >
+        <Button type="button" variant="outline" size="sm" disabled={!canRunNow(status, busy)} onClick={onRun}>
+          Ενημέρωση ονομάτων
+        </Button>
+      </SettingRow>
+      {(running || lastRun || status.refusal_text) && (
+        <div className="space-y-1 px-4 py-1.5 text-xs">
+          {running && <p role="status" className="text-cm-cyan">{running}</p>}
+          {status.refusal_text && <p role="alert" className="text-cm-amber">{status.refusal_text}</p>}
+          {lastRun && <p className="text-cm-muted">{lastRun}</p>}
+        </div>
+      )}
+    </SettingsCard>
   );
 }

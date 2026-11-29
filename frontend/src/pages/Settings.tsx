@@ -2,8 +2,9 @@ import { PlaybackOptions } from "../components/PlaybackOptions";
 import { MasterHostSection } from "../components/MasterHostSection";
 import { CueProbeSection } from "../components/CueProbeSection";
 import BackgroundPicker from "../components/backgrounds/BackgroundPicker";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { Tabs as TabsPrimitive } from "radix-ui";
 import { toast } from "sonner";
 import { hasProviderWorkflows, useCapabilities } from "../lib/capabilities";
 import { isDesktopRuntime } from "../lib/desktopRuntime";
@@ -17,7 +18,6 @@ import { jobKindLabel, jobStatusLabel, TASK_RESULT_TOAST, translateJobError, tra
 import { SmartChip } from "../components/ui/SmartChip";
 import { Gauge } from "../components/ui/Gauge";
 import { IntelRow } from "../components/ui/IntelRow";
-import { PageTransition } from "../components/ui/PageTransition";
 import { BpmAnalysisCard } from "../components/BpmAnalysisCard";
 import { AnalysisStopRow, ReanalyzeButton } from "../components/AnalysisRunControls";
 import { wasStopped } from "../lib/analysisRun";
@@ -27,10 +27,9 @@ import { LibraryExchangeSettings } from "../components/LibraryExchangeSettings";
 import { VocabularySettings } from "../components/VocabularySettings";
 import { LlmSettings } from "../components/LlmSettings";
 import { NamesSettings } from "../components/NamesSettings";
-import { SettingsNav } from "../components/settings/SettingsNav";
-import { ChoiceGroup, SettingRow, SettingsCard } from "../components/settings/SettingRow";
+import { SettingsToolbar, type SectionMark } from "../components/settings/SettingsToolbar";
+import { ChoiceGroup, SettingRow, SettingsCard, SettingToggle } from "../components/settings/SettingRow";
 import { Button } from "@/components/ui/button";
-import { PageHeader } from "../components/ui/PageHeader";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
@@ -53,7 +52,14 @@ import {
   TEMPO_RANGE_LABELS,
   type DjRangeKey,
 } from "../lib/tempoRanges";
-import { SETTINGS_GROUPS, SETTINGS_SECTIONS, type SettingsSectionId } from "../lib/settingsSections";
+import {
+  anchorDomId,
+  matchSettingsAnchor,
+  matchSettingsSections,
+  resolveSettingsTarget,
+  SETTINGS_SECTIONS,
+  type SettingsSectionId,
+} from "../lib/settingsSections";
 import { useTheme } from "../lib/theme";
 import { clearRawMidi, clearUnhandledMidi, formatUnhandled, setRawMidiLog, useRawMidiLog, useUnhandledMidi } from "../lib/midiDiagnostics";
 import { FX_BUTTON_LABELS, fxButtonPresets } from "../lib/fxButtons";
@@ -65,8 +71,8 @@ import {
   CheckCircle2,
   TriangleAlert,
   CircleDot,
-  SettingsIcon,
   Scan,
+  Search,
   AudioWaveform,
   ShieldCheck,
   ChevronDown,
@@ -77,12 +83,8 @@ import SpecularButton from "../components/ui/SpecularButton";
 const BACKUP_KEEP_KEY = "cratemind-backup-keep";
 const BACKUP_KEEP_DAYS = ["1", "2", "3", "4", "5", "6", "7"];
 
-const STATUS_TEXT = {
-  chartreuse: "text-cm-chartreuse",
-  cyan: "text-cm-cyan",
-  amber: "text-cm-amber",
-  rose: "text-cm-rose",
-} as const;
+/** How long a linked group's heading stays lit after the window lands on it. */
+const LANDING_FLASH_MS = 1400;
 
 export default function Settings() {
   const capabilities = useCapabilities();
@@ -266,21 +268,71 @@ export default function Settings() {
         : healthScore >= 2
           ? "amber"
           : "rose";
+  // The toolbar marks «Σύστημα» once health has answered and something is wrong.
+  const marks: Partial<Record<SettingsSectionId, SectionMark>> | undefined = health && problems > 0
+    ? { system: { tone: problems === 1 ? "amber" : "rose", label: `Σύστημα: ${systemLabel}` } }
+    : undefined;
 
-  // ── sections: the sidebar's selection lives in ?section= so it survives reloads and can be linked ──
-  const sections = SETTINGS_SECTIONS.filter(section =>
-    section.id === "analysis" ? capabilities.analysis || hasProviderWorkflows(capabilities)
-      : section.id === "djay" ? libraryProfile === "dj"
-        : true);
-  const section = sections.find(item => item.id === params.get("section")) ?? sections[0];
-  const groupLabel = SETTINGS_GROUPS.find(group => group.id === section.group)?.label;
-  function selectSection(id: SettingsSectionId) {
+  // ── sections: the toolbar's selection lives in ?section= so it survives reloads and can be linked. An older section
+  // id (`scan`, `names`, `llm`, …) is now a group: the window opens its section and lands on it. ──
+  const target = resolveSettingsTarget(params.get("section"));
+  const section = SETTINGS_SECTIONS.find(item => item.id === target.section) ?? SETTINGS_SECTIONS[0];
+  const [landing, setLanding] = useState(0);
+  function selectSection(id: string) {
     setParams(previous => {
       const next = new URLSearchParams(previous);
       next.set("section", id);
       return next;
     }, { replace: true });
+    setLanding(count => count + 1);
   }
+
+  // Search: sections that do not match dim (they stay reachable); Enter opens the first match, on its matching group.
+  const [query, setQuery] = useState("");
+  const matched = useMemo(() => matchSettingsSections(SETTINGS_SECTIONS, query), [query]);
+  const searching = query.trim() !== "";
+  const dimmed = useMemo(
+    () => searching ? new Set(SETTINGS_SECTIONS.filter(item => !matched.includes(item)).map(item => item.id)) : undefined,
+    [searching, matched],
+  );
+  function openFirstMatch() {
+    const first = matched[0];
+    if (!first) return;
+    selectSection(matchSettingsAnchor(first.id, query)?.id ?? first.id);
+  }
+
+  // Land on a linked group: scroll the window's own panel (never the page around it), keep it in place while the
+  // section's lists load above it, until the user scrolls, and light its heading for a moment.
+  const panelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const panel = panelRef.current;
+    const anchor = target.anchor;
+    if (!panel || !anchor) return;
+    const group = document.getElementById(anchorDomId(anchor));
+    if (!group) return;
+    const place = () => {
+      panel.scrollTop += group.getBoundingClientRect().top - panel.getBoundingClientRect().top - 12;
+    };
+    place();
+    group.setAttribute("data-landed", "");
+    const unflash = window.setTimeout(() => group.removeAttribute("data-landed"), LANDING_FLASH_MS);
+    const follow = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
+    if (follow && panel.firstElementChild) follow.observe(panel.firstElementChild);
+    const stop = () => follow?.disconnect();
+    const settle = window.setTimeout(stop, 1500);
+    panel.addEventListener("wheel", stop, { once: true, passive: true });
+    panel.addEventListener("pointerdown", stop, { once: true });
+    panel.addEventListener("keydown", stop, { once: true });
+    return () => {
+      stop();
+      window.clearTimeout(settle);
+      window.clearTimeout(unflash);
+      group.removeAttribute("data-landed");
+      panel.removeEventListener("wheel", stop);
+      panel.removeEventListener("pointerdown", stop);
+      panel.removeEventListener("keydown", stop);
+    };
+  }, [target.anchor, section.id, landing]);
 
   const connectionNote = connection === "retrying"
     ? "Η σύνδεση διακόπηκε. Γίνεται νέα προσπάθεια· η εργασία μπορεί να συνεχίζεται."
@@ -290,83 +342,52 @@ export default function Settings() {
   const jobState = job == null ? "" : stopped ? "Διακόπηκε" : jobStatusLabel(job.status);
   const showRootRanges = capabilities.analysis && !therapy;
 
-  const statusFooter = (
-    <button
-      type="button"
-      onClick={() => selectSection("status")}
-      className="glass flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors duration-150 hover:border-cm-border-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan/60"
-    >
-      <span aria-hidden="true" className={cn("h-2 w-2 shrink-0 rounded-full bg-current", STATUS_TEXT[gaugeTone])} />
-      <span className="min-w-0">
-        <span className="block text-xs font-medium text-cm-text">Σύστημα: <span className={STATUS_TEXT[gaugeTone]}>{systemLabel}</span></span>
-        <span className="block truncate text-[11px] text-cm-muted">
-          {connection !== "connected"
-            ? "Σύνδεση με την εργασία…"
-            : job
-              ? <>{jobKindLabel(job.kind)}: <span className={jobTone}>{jobState}</span></>
-              : "Καμία πρόσφατη εργασία"}
-        </span>
-      </span>
-    </button>
-  );
-
   function renderSection() {
     switch (section.id) {
       case "general":
         return (
-          <SettingsCard>
-            <SettingRow
-              label="Προφίλ χρήσης"
-              help="Το DJ ενεργοποιεί το beatgrid από djay και τα εύρη BPM ανά φάκελο. Η μουσικοθεραπεία αναλύει σε εύρος 40–240 BPM."
-            >
-              <ChoiceGroup
-                ariaLabel="Προφίλ χρήσης"
-                value={libraryProfile}
-                onChange={setLibraryProfile}
-                options={[{ value: "dj", label: "DJ" }, { value: "therapy", label: "Μουσικοθεραπεία" }]}
-              />
-            </SettingRow>
-            <SettingRow label="Προεπιλεγμένη ουρά">
-              <ChoiceGroup
-                ariaLabel="Προεπιλεγμένη ουρά"
-                value={defaultQueue}
-                onChange={setDefaultQueue}
-                options={[
-                  { value: "untagged", label: "Χωρίς χαρακτηρισμό" },
-                  { value: "testing", label: "Δοκιμή" },
-                  { value: "", label: "Όλα" },
-                ]}
-              />
-            </SettingRow>
-            <SettingRow label="Μορφή κλειδιού" help="Για tracklist και player. Camelot: 8A · μουσικό: Am.">
-              <ChoiceGroup
-                ariaLabel="Μορφή κλειδιού"
-                value={keyFormat}
-                onChange={setKeyFormat}
-                options={[
-                  { value: "camelot", label: "Camelot" },
-                  { value: "musical", label: "Μουσικό" },
-                  { value: "both", label: "Και τα δύο" },
-                ]}
-              />
-            </SettingRow>
-            <SettingRow label="Επιβεβαίωση πριν export">
-              <Switch size="sm" checked={exportConfirm} onCheckedChange={setExportConfirm} aria-label="Επιβεβαίωση πριν export" />
-            </SettingRow>
-            <SettingRow label="Μορφή εγγραφής set"
-              help="WAV: χωρίς απώλειες, ~17 MB/λεπτό. AAC: ~1,9 MB/λεπτό στα 256 kbps, ~1 MB/λεπτό στα 128 kbps. Η εγγραφή γράφεται πρώτα ως WAV και γίνεται AAC όταν σταματήσει· το WAV σβήνεται μόνο αν η μετατροπή πετύχει.">
-              <ChoiceGroup
-                ariaLabel="Μορφή εγγραφής set"
-                value={recordingFormat}
-                onChange={setRecordingFormat}
-                options={[
-                  { value: "wav", label: "WAV" },
-                  { value: "aac256", label: "AAC 256 kbps" },
-                  { value: "aac128", label: "AAC 128 kbps" },
-                ]}
-              />
-            </SettingRow>
-          </SettingsCard>
+          <>
+            <SettingsCard title="Ροή εργασίας">
+              <SettingRow
+                label="Προφίλ χρήσης"
+                help="Το DJ ενεργοποιεί το beatgrid από djay και τα εύρη BPM ανά φάκελο. Η μουσικοθεραπεία αναλύει σε εύρος 40–240 BPM."
+              >
+                <ChoiceGroup
+                  ariaLabel="Προφίλ χρήσης"
+                  value={libraryProfile}
+                  onChange={setLibraryProfile}
+                  options={[{ value: "dj", label: "DJ" }, { value: "therapy", label: "Μουσικοθεραπεία" }]}
+                />
+              </SettingRow>
+              <SettingRow label="Προεπιλεγμένη ουρά" help="Η ουρά με την οποία ανοίγει ο «Χαρακτηρισμός tracks».">
+                <ChoiceGroup
+                  ariaLabel="Προεπιλεγμένη ουρά"
+                  value={defaultQueue}
+                  onChange={setDefaultQueue}
+                  options={[
+                    { value: "untagged", label: "Χωρίς χαρακτηρισμό" },
+                    { value: "testing", label: "Δοκιμή" },
+                    { value: "", label: "Όλα" },
+                  ]}
+                />
+              </SettingRow>
+              <SettingToggle label="Επιβεβαίωση πριν export" checked={exportConfirm} onCheckedChange={setExportConfirm} />
+            </SettingsCard>
+            <SettingsCard title="Κλειδί">
+              <SettingRow label="Μορφή κλειδιού" help="Για tracklist και player. Camelot: 8A · μουσικό: Am.">
+                <ChoiceGroup
+                  ariaLabel="Μορφή κλειδιού"
+                  value={keyFormat}
+                  onChange={setKeyFormat}
+                  options={[
+                    { value: "camelot", label: "Camelot" },
+                    { value: "musical", label: "Μουσικό" },
+                    { value: "both", label: "Και τα δύο" },
+                  ]}
+                />
+              </SettingRow>
+            </SettingsCard>
+          </>
         );
 
       case "appearance":
@@ -402,54 +423,125 @@ export default function Settings() {
                   options={[{ value: "dock", label: "Αιωρούμενη μπάρα" }, { value: "rail", label: "Στενή πλαϊνή μπάρα" }]}
                 />
               </SettingRow>
-              <SettingRow label="Μειωμένη κίνηση">
-                <Switch size="sm" checked={reduceMotion} onCheckedChange={setReduceMotion} aria-label="Μειωμένη κίνηση" />
+              <SettingToggle label="Μειωμένη κίνηση" checked={reduceMotion} onCheckedChange={setReduceMotion} />
+            </SettingsCard>
+            <SettingsCard id={anchorDomId("waveforms")} title="Κυματομορφές" description="Πώς φαίνονται οι κυματομορφές στη μπάρα αναπαραγωγής και στα decks.">
+              <SettingToggle label="Κυματομορφή μεταφοράς" checked={showWaveform} onCheckedChange={setShowWaveform} />
+              <SettingRow label="Χρώματα κυματομορφής" help="Στα decks, στις μικρές κυματομορφές και στο παράθυρο μετάβασης. «CrateMind»: βιολετί τα μπάσα, πράσινα neon τα μεσαία, κυανά τα πρίμα. «djay»: κόκκινα τα μπάσα, πράσινα τα μεσαία, μπλε τα πρίμα.">
+                <ChoiceGroup
+                  ariaLabel="Χρώματα κυματομορφής"
+                  value={waveformPalette}
+                  onChange={setWaveformPalette}
+                  options={[{ value: "theme", label: "CrateMind" }, { value: "frequency", label: "djay (συχνότητες)" }]}
+                />
+              </SettingRow>
+              <SettingToggle
+                label="Η κυματομορφή ακολουθεί το EQ"
+                help="Στις μεγάλες κυματομορφές των δύο decks: όσο χαμηλώνεις LOW, MID ή HIGH, το χρώμα αυτής της ζώνης σβήνει και η κυματομορφή ξεθωριάζει. Το σχήμα της δεν αλλάζει."
+                checked={waveformFollowEq}
+                onCheckedChange={setWaveformFollowEq}
+              />
+              <SettingRow label="Θέση κυματομορφών decks" help="Σε λειτουργία δύο decks.">
+                <ChoiceGroup
+                  ariaLabel="Θέση κυματομορφών decks"
+                  value={deckViewPosition}
+                  onChange={setDeckViewPosition}
+                  options={[{ value: "top", label: "Πάνω" }, { value: "bottom", label: "Κάτω, πάνω από τα decks" }]}
+                />
               </SettingRow>
             </SettingsCard>
           </>
         );
 
-      case "folders":
+      case "decks":
         return (
           <>
-            {capabilities.native_dialogs && <DesktopLibrarySettings connectedRoots={roots} />}
-            <SettingsCard title="Συνδεδεμένοι φάκελοι">
-              {roots.length > 0 ? (
-                roots.map(root => (
-                  <SettingRow key={root} label={<span className="break-all font-mono text-xs">{root}</span>}>
-                    {showRootRanges && (
-                      <Select value={isDjRangeKey(tempoRangeByRoot[root]) ? tempoRangeByRoot[root] : "default"} onValueChange={value => setRootRange(root, value)}>
-                        <SelectTrigger size="sm" className="w-[190px] max-w-full text-xs" aria-label={`Εύρος BPM για ${root}`}>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="default">Όπως η προεπιλογή</SelectItem>
-                          {DJ_RANGE_KEYS.map(key => (
-                            <SelectItem key={key} value={key}>{TEMPO_RANGE_LABELS[key]}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    )}
-                  </SettingRow>
-                ))
-              ) : (
-                <p className="px-4 py-3.5 text-xs text-cm-muted">
-                  {capabilities.native_dialogs ? "Πρόσθεσε ή αντιστοίχισε έναν φάκελο μουσικής παραπάνω." : <>Δεν έχουν οριστεί library roots. Βάλε{" "}
-                    <code className="rounded bg-cm-contrast/5 px-1 font-mono">CRATEMIND_LIBRARY_ROOTS</code> στο{" "}
-                    <code className="rounded bg-cm-contrast/5 px-1 font-mono">backend/.env</code> και κάνε restart το backend.</>}
-                </p>
-              )}
-              {roots.length > 0 && showRootRanges && (
-                <p className="px-4 py-3 text-xs text-cm-muted">Το εύρος BPM ανά φάκελο ισχύει για νέες αναλύσεις των tracks του.</p>
-              )}
+            <SettingsCard title="Φόρτωση">
+              <SettingToggle label="Αυτόματη αναπαραγωγή επιλογής" checked={autoplayOnSelect} onCheckedChange={setAutoplayOnSelect} />
             </SettingsCard>
+            <SettingsCard title="Cues και βαθμολογία">
+              <SettingToggle
+                label="Προτεινόμενα cues από τη δομή"
+                help="Σε κομμάτια με καθαρή δομή, τα άδεια pads 5–8 δείχνουν προτάσεις: Πρώτο μπάσο, Break, Πριν το drop, Τέλος μπάσου. Πάτημα: η αναπαραγωγή πηγαίνει εκεί· τίποτα δεν αποθηκεύεται μέχρι να πατήσεις «Κράτα ως cue» στις ρυθμίσεις του pad."
+                checked={cueSuggestions}
+                onCheckedChange={setCueSuggestions}
+              />
+              <SettingToggle
+                label="Γρήγορη βαθμολογία στα decks"
+                help="Με δύο decks, κάτω από το FX κάθε deck: η κατάσταση και δύο μπάρες, «Ενέργεια» και «Σκοτεινότητα»· με ένα deck, οι δύο μπάρες κάτω από τον τίτλο. Ένα κλικ στη μπάρα γράφει την τιμή κάτω από τον δείκτη (1 αριστερά, 10 δεξιά)· το μήνυμα δείχνει την παλιά και τη νέα τιμή και έχει «Αναίρεση» για 6 δευτερόλεπτα."
+                checked={deckRating}
+                onCheckedChange={setDeckRating}
+              />
+            </SettingsCard>
+            {isDesktopRuntime() && <ControllerSettings />}
           </>
         );
 
-      case "scan":
+      case "audio":
         return (
           <>
-            <SettingsCard>
+            <SettingsCard id={anchorDomId("playback")} title="Ένταση ακρόασης">
+              <PlaybackOptions />
+              <div className="px-4">
+                <MasterHostSection />
+              </div>
+            </SettingsCard>
+            <SettingsCard id={anchorDomId("recording")} title="Εγγραφή">
+              <SettingRow label="Μορφή εγγραφής set"
+                help="WAV: χωρίς απώλειες, ~17 MB/λεπτό. AAC: ~1,9 MB/λεπτό στα 256 kbps, ~1 MB/λεπτό στα 128 kbps. Η εγγραφή γράφεται πρώτα ως WAV και γίνεται AAC όταν σταματήσει· το WAV σβήνεται μόνο αν η μετατροπή πετύχει.">
+                <ChoiceGroup
+                  ariaLabel="Μορφή εγγραφής set"
+                  value={recordingFormat}
+                  onChange={setRecordingFormat}
+                  options={[
+                    { value: "wav", label: "WAV" },
+                    { value: "aac256", label: "AAC 256 kbps" },
+                    { value: "aac128", label: "AAC 128 kbps" },
+                  ]}
+                />
+              </SettingRow>
+            </SettingsCard>
+            <CueProbeSection />
+          </>
+        );
+
+      case "library":
+        return (
+          <>
+            <div id={anchorDomId("folders")} className="flex scroll-mt-3 flex-col gap-5">
+              {capabilities.native_dialogs && <DesktopLibrarySettings connectedRoots={roots} />}
+              <SettingsCard title="Συνδεδεμένοι φάκελοι" description="Οι φάκελοι που σαρώνει το CrateMind. Τα αρχεία μένουν στη θέση τους και δεν αλλάζουν.">
+                {roots.length > 0 ? (
+                  roots.map(root => (
+                    <SettingRow key={root} label={<span className="break-all font-mono text-xs">{root}</span>}>
+                      {showRootRanges && (
+                        <Select value={isDjRangeKey(tempoRangeByRoot[root]) ? tempoRangeByRoot[root] : "default"} onValueChange={value => setRootRange(root, value)}>
+                          <SelectTrigger size="sm" className="w-[190px] max-w-full text-xs" aria-label={`Εύρος BPM για ${root}`}>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="default">Όπως η προεπιλογή</SelectItem>
+                            {DJ_RANGE_KEYS.map(key => (
+                              <SelectItem key={key} value={key}>{TEMPO_RANGE_LABELS[key]}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    </SettingRow>
+                  ))
+                ) : (
+                  <p className="px-4 py-1.5 text-xs text-cm-muted">
+                    {capabilities.native_dialogs ? "Πρόσθεσε ή αντιστοίχισε έναν φάκελο μουσικής παραπάνω." : <>Δεν έχουν οριστεί library roots. Βάλε{" "}
+                      <code className="rounded bg-cm-contrast/5 px-1 font-mono">CRATEMIND_LIBRARY_ROOTS</code> στο{" "}
+                      <code className="rounded bg-cm-contrast/5 px-1 font-mono">backend/.env</code> και κάνε restart το backend.</>}
+                  </p>
+                )}
+                {roots.length > 0 && showRootRanges && (
+                  <p className="px-4 pt-0.5 pb-1 text-xs text-cm-muted">Το εύρος BPM ανά φάκελο ισχύει για νέες αναλύσεις των tracks του.</p>
+                )}
+              </SettingsCard>
+            </div>
+            <SettingsCard id={anchorDomId("scan")} title="Σάρωση" description="Βρίσκει νέα, αλλαγμένα και μετακινημένα αρχεία στους φακέλους μουσικής.">
               <SettingRow
                 label="Τρόπος σάρωσης"
                 help="Ο έλεγχος αλλαγών διαβάζει metadata μόνο για νέα ή τροποποιημένα αρχεία, με βάση όνομα, μέγεθος και ημερομηνία. Η πλήρης σάρωση ανανεώνει τα metadata όλων."
@@ -472,18 +564,18 @@ export default function Settings() {
                   className="h-8 w-72 max-w-full text-xs"
                 />
               </SettingRow>
-              <div className="flex flex-wrap items-center justify-between gap-3 bg-cm-contrast/[0.025] px-4 py-3.5">
-                <p className="flex items-center gap-2 text-xs text-cm-muted">
-                  <ShieldCheck className="h-4 w-4 shrink-0 text-cm-chartreuse" />
-                  Τα αρχεία ήχου δεν τροποποιούνται.
-                </p>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 pt-2 pb-1.5">
                 <SpecularButton onClick={() => runScan()} disabled={busy || roots.length === 0} size="sm">
                   {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Scan className="h-3.5 w-3.5" />}
                   {busy ? "Εργασία…" : scanMode === "delta" ? "Έλεγχος αλλαγών" : "Πλήρης σάρωση"}
                 </SpecularButton>
+                <p className="flex items-center gap-1.5 text-xs text-cm-muted">
+                  <ShieldCheck aria-hidden className="h-3.5 w-3.5 shrink-0 text-cm-chartreuse" />
+                  Τα αρχεία ήχου δεν τροποποιούνται.
+                </p>
               </div>
               {heldBack.length > 0 && (
-                <div role="status" className="space-y-2 border-t border-cm-amber/20 bg-cm-amber/[0.06] px-4 py-3.5 text-xs">
+                <div role="status" className="mx-4 my-1.5 space-y-2 rounded-lg border border-cm-amber/25 bg-cm-amber/[0.06] px-3 py-2.5 text-xs">
                   <p className="font-medium text-cm-amber">Η τελευταία σάρωση δεν σημείωσε tracks ότι λείπουν, για προστασία:</p>
                   {heldBack.map(warning => <p key={warning} className="break-words text-cm-text">{warning}</p>)}
                   <p className="text-cm-muted">
@@ -503,8 +595,6 @@ export default function Settings() {
                   <Button asChild variant="outline" size="sm"><Link to="/duplicates">Έλεγχος</Link></Button>
                 </SettingRow>
               )}
-            </SettingsCard>
-            <SettingsCard>
               <SettingRow label="Fingerprint" help="Ακουστικά αποτυπώματα Chromaprint για τον εντοπισμό διπλότυπων. Χρειάζεται το fpcalc.">
                 <SmartChip tone={hasFpcalc ? "cyan" : "muted"} icon={hasFpcalc ? CheckCircle2 : CircleDot}>
                   fpcalc {hasFpcalc ? "βρέθηκε" : "προαιρετικό"}
@@ -518,14 +608,11 @@ export default function Settings() {
           </>
         );
 
-      case "vocabularies":
-        return <VocabularySettings />;
-
       case "analysis":
         return (
           <>
             {capabilities.analysis && (
-              <SettingsCard>
+              <SettingsCard title="BPM & Key" description="Τοπική ανάλυση tempo και τονικότητας. Κάθε ανάλυση φτιάχνει και το beatgrid του CrateMind.">
                 <SettingRow label="Εργαλεία" help="Εντοπίζονται αυτόματα. Η εφαρμογή για υπολογιστή τα έχει ενσωματωμένα.">
                   <SmartChip tone={hasFfmpeg ? "cyan" : "rose"} icon={hasFfmpeg ? CheckCircle2 : TriangleAlert}>
                     ffmpeg {hasFfmpeg ? "βρέθηκε" : "λείπει"}
@@ -559,15 +646,15 @@ export default function Settings() {
                   label="Εκτέλεση ανάλυσης"
                   help="Μόνο νέα: αρχεία χωρίς προηγούμενη προσπάθεια ανάλυσης, και μέτρηση LUFS όσων tracks δεν έχουν μετρηθεί ακόμη. Η επανανάλυση επεξεργάζεται ξανά όλη τη βιβλιοθήκη, εκτός από όσα αρχεία σημειώθηκαν ως απόντα."
                 >
-                  <ReanalyzeButton disabled={busy || !hasFfmpeg} onConfirm={() => runAnalyze(true)} />
                   <SpecularButton onClick={() => runAnalyze(false)} disabled={busy || !hasFfmpeg} size="sm">
                     {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <AudioWaveform className="h-3.5 w-3.5" />}
                     BPM + Key · μόνο νέα
                   </SpecularButton>
+                  <ReanalyzeButton disabled={busy || !hasFfmpeg} onConfirm={() => runAnalyze(true)} />
                 </SettingRow>
                 <AnalysisStopRow job={job} />
                 {!hasFfmpeg && (
-                  <p role="status" className="px-4 py-3 text-xs text-cm-rose">
+                  <p role="status" className="px-4 py-1.5 text-xs text-cm-rose">
                     {isDesktopRuntime() ? "Λείπει το ενσωματωμένο ffmpeg· επανεγκατάστησε το CrateMind." : "Δεν βρέθηκε το ffmpeg στο PATH."}
                   </p>
                 )}
@@ -576,68 +663,41 @@ export default function Settings() {
             {hasProviderWorkflows(capabilities) && (
               <BpmAnalysisCard job={job} busy={busy} canAnalyze={hasFfmpeg} onRunAnalyze={() => runAnalyze(false)} />
             )}
+            {libraryProfile === "dj" && (
+              <SettingsCard
+                id={anchorDomId("djay")}
+                title="Beatgrid από djay"
+                description="Το beatgrid του djay Pro χρησιμοποιείται όταν το beatgrid του CrateMind δεν είναι αρκετά σίγουρο."
+              >
+                <DjayBeatgridCard job={job} busy={busy} onStarted={followJob} />
+              </SettingsCard>
+            )}
+            <div id={anchorDomId("llm")} className="scroll-mt-3">
+              <LlmSettings />
+            </div>
           </>
         );
 
-      case "djay":
-        return <DjayBeatgridCard job={job} busy={busy} onStarted={followJob} />;
-
-      case "playback":
+      case "metadata":
         return (
           <>
-            <SettingsCard title="Ένταση ακρόασης">
-              <div className="px-4 pb-4 pt-2">
-                <PlaybackOptions />
-                <MasterHostSection />
-              </div>
+            <div id={anchorDomId("names")} className="scroll-mt-3">
+              <NamesSettings />
+            </div>
+            <SettingsCard
+              id={anchorDomId("vocabularies")}
+              title="Λεξιλόγια"
+              description="Δικές σου κατηγορίες με τιμές (π.χ. «Θεραπευτικός στόχος: χαλάρωση»). Αποθηκεύονται μόνο στο CrateMind· τα αρχεία ήχου δεν αλλάζουν."
+            >
+              <VocabularySettings />
             </SettingsCard>
-            <SettingsCard>
-              <SettingRow label="Αυτόματη αναπαραγωγή επιλογής">
-                <Switch size="sm" checked={autoplayOnSelect} onCheckedChange={setAutoplayOnSelect} aria-label="Αυτόματη αναπαραγωγή επιλογής" />
-              </SettingRow>
-              <SettingRow label="Προτεινόμενα cues από τη δομή" help="Σε κομμάτια με καθαρή δομή, τα άδεια pads 5–8 δείχνουν προτάσεις: Πρώτο μπάσο, Break, Πριν το drop, Τέλος μπάσου. Πάτημα: η αναπαραγωγή πηγαίνει εκεί· τίποτα δεν αποθηκεύεται μέχρι να πατήσεις «Κράτα ως cue» στις ρυθμίσεις του pad.">
-                <Switch size="sm" checked={cueSuggestions} onCheckedChange={setCueSuggestions} aria-label="Προτεινόμενα cues από τη δομή" />
-              </SettingRow>
-              <SettingRow label="Γρήγορη βαθμολογία στα decks" help="Με δύο decks, κάτω από το FX κάθε deck: η κατάσταση και δύο μπάρες, «Ενέργεια» και «Σκοτεινότητα»· με ένα deck, οι δύο μπάρες κάτω από τον τίτλο. Ένα κλικ στη μπάρα γράφει την τιμή κάτω από τον δείκτη (1 αριστερά, 10 δεξιά)· το μήνυμα δείχνει την παλιά και τη νέα τιμή και έχει «Αναίρεση» για 6 δευτερόλεπτα.">
-                <Switch size="sm" checked={deckRating} onCheckedChange={setDeckRating} aria-label="Γρήγορη βαθμολογία στα decks" />
-              </SettingRow>
-            </SettingsCard>
-            <CueProbeSection />
           </>
         );
 
-      case "waveforms":
-        return (
-          <SettingsCard>
-            <SettingRow label="Κυματομορφή μεταφοράς">
-              <Switch size="sm" checked={showWaveform} onCheckedChange={setShowWaveform} aria-label="Κυματομορφή μεταφοράς" />
-            </SettingRow>
-            <SettingRow label="Χρώματα κυματομορφής" help="Στα decks, στις μικρές κυματομορφές και στο παράθυρο μετάβασης. «CrateMind»: βιολετί τα μπάσα, πράσινα neon τα μεσαία, κυανά τα πρίμα. «djay»: κόκκινα τα μπάσα, πράσινα τα μεσαία, μπλε τα πρίμα.">
-              <ChoiceGroup
-                ariaLabel="Χρώματα κυματομορφής"
-                value={waveformPalette}
-                onChange={setWaveformPalette}
-                options={[{ value: "theme", label: "CrateMind" }, { value: "frequency", label: "djay (συχνότητες)" }]}
-              />
-            </SettingRow>
-            <SettingRow label="Η κυματομορφή ακολουθεί το EQ" help="Στις μεγάλες κυματομορφές των δύο decks: όσο χαμηλώνεις LOW, MID ή HIGH, το χρώμα αυτής της ζώνης σβήνει και η κυματομορφή ξεθωριάζει. Το σχήμα της δεν αλλάζει.">
-              <Switch size="sm" checked={waveformFollowEq} onCheckedChange={setWaveformFollowEq} aria-label="Η κυματομορφή ακολουθεί το EQ" />
-            </SettingRow>
-            <SettingRow label="Θέση κυματομορφών decks" help="Σε λειτουργία δύο decks.">
-              <ChoiceGroup
-                ariaLabel="Θέση κυματομορφών decks"
-                value={deckViewPosition}
-                onChange={setDeckViewPosition}
-                options={[{ value: "top", label: "Πάνω" }, { value: "bottom", label: "Κάτω, πάνω από τα decks" }]}
-              />
-            </SettingRow>
-          </SettingsCard>
-        );
-
-      case "backup":
+      case "system":
         return (
           <>
-            <SettingsCard>
+            <SettingsCard id={anchorDomId("backup")} title="Backup">
               <SettingRow
                 label={capabilities.complete_backup ? "Πλήρες backup" : "Εξαγωγή metadata"}
                 help={capabilities.complete_backup
@@ -670,51 +730,37 @@ export default function Settings() {
               )}
             </SettingsCard>
             {capabilities.library_exchange && <LibraryExchangeSettings desktop={!!capabilities.native_dialogs} />}
+            <SettingsCard id={anchorDomId("status")} title="Κατάσταση">
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-1.5">
+                <Gauge value={gaugeValue} size={88} tone={gaugeTone} label={gaugeLabel} sub="Σύστημα" />
+                <div className="grid min-w-0 flex-[1_1_15rem] grid-cols-2 gap-x-6">
+                  <IntelRow className="py-1" label="ffprobe" value={hFfprobe ? "OK" : "—"} tone={hFfprobe ? "cyan" : "rose"} />
+                  <IntelRow className="py-1" label="fpcalc" value={hFpcalc ? "OK" : "—"} tone={hFpcalc ? "chartreuse" : "muted"} />
+                  <IntelRow className="py-1" label="Βάση Δεδομένων" value={hDb ? "OK" : "—"} tone={hDb ? "cyan" : "rose"} />
+                  <IntelRow className="py-1" label="Βιβλιοθήκη" value={hRoots ? String(roots.length) : "—"} tone={hRoots ? "chartreuse" : "amber"} />
+                </div>
+              </div>
+              {connection !== "connected" && <p role="status" className="px-4 py-1.5 text-xs text-cm-amber">{connectionNote}</p>}
+              {job ? (
+                <SettingRow label={<>Τελευταία εργασία: <span className="text-cm-muted">{jobKindLabel(job.kind)}</span></>}>
+                  <Badge variant="outline" className={cn("border-transparent px-1.5 py-0 text-[11px] font-medium", jobTone)}>
+                    {jobState}
+                  </Badge>
+                </SettingRow>
+              ) : (
+                connection === "connected" && <p className="px-4 py-1.5 text-xs text-cm-muted">Δεν υπάρχει πρόσφατη εργασία.</p>
+              )}
+            </SettingsCard>
             {(dbPath || outputDir || backupDir) && (
               <SettingsCard title="Διαδρομές">
-                <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 px-4 pb-4 pt-2 text-xs">
+                <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-1.5 px-4 py-1.5 text-xs">
                   {dbPath && <><dt className="text-cm-muted">Βάση δεδομένων</dt><dd className="break-all font-mono text-cm-text">{dbPath}</dd></>}
                   {outputDir && <><dt className="text-cm-muted">Φάκελος export</dt><dd className="break-all font-mono text-cm-text">{outputDir}</dd></>}
                   {backupDir && <><dt className="text-cm-muted">Φάκελος backup</dt><dd className="break-all font-mono text-cm-text">{backupDir}</dd></>}
                 </dl>
               </SettingsCard>
             )}
-          </>
-        );
-
-      case "llm":
-        return <LlmSettings />;
-
-      case "names":
-        return <NamesSettings />;
-
-      case "status":
-        return (
-          <>
-            <SettingsCard>
-              <div className="flex flex-wrap items-center gap-x-8 gap-y-4 p-5">
-                <Gauge value={gaugeValue} size={112} tone={gaugeTone} label={gaugeLabel} sub="Σύστημα" />
-                <div className="min-w-0 flex-[1_1_16rem] space-y-1">
-                  <IntelRow label="ffprobe" value={hFfprobe ? "OK" : "—"} tone={hFfprobe ? "cyan" : "rose"} />
-                  <IntelRow label="fpcalc" value={hFpcalc ? "OK" : "—"} tone={hFpcalc ? "chartreuse" : "muted"} />
-                  <IntelRow label="Βάση Δεδομένων" value={hDb ? "OK" : "—"} tone={hDb ? "cyan" : "rose"} />
-                  <IntelRow label="Βιβλιοθήκη" value={hRoots ? String(roots.length) : "—"} tone={hRoots ? "chartreuse" : "amber"} />
-                </div>
-              </div>
-            </SettingsCard>
-            <SettingsCard title="Τελευταία εργασία">
-              {connection !== "connected" && <p role="status" className="px-4 py-3 text-xs text-cm-amber">{connectionNote}</p>}
-              {job ? (
-                <SettingRow label={jobKindLabel(job.kind)}>
-                  <Badge variant="outline" className={cn("border-transparent px-1.5 py-0 text-[11px] font-medium", jobTone)}>
-                    {jobState}
-                  </Badge>
-                </SettingRow>
-              ) : (
-                connection === "connected" && <p className="px-4 py-3 text-xs text-cm-muted">Δεν υπάρχει πρόσφατη εργασία.</p>
-              )}
-            </SettingsCard>
-            <SettingsCard>
+            <SettingsCard title="Σχετικά">
               <SettingRow
                 label="Σχετικά με το CrateMind"
                 help={`${APP_VERSION ? `Έκδοση ${APP_VERSION}. ` : ""}Συντελεστές, άδεια και σύνδεσμοι.`}
@@ -725,61 +771,85 @@ export default function Settings() {
                 <Button asChild variant="outline" size="sm"><Link to="/glossary">Άνοιγμα</Link></Button>
               </SettingRow>
             </SettingsCard>
-            {isDesktopRuntime() && <UnhandledMidiCard />}
           </>
         );
     }
   }
 
+  // A page that reads as a window: a content-sized glass panel, toolbar on top, anchored under the top edge so the
+  // toolbar never moves when a section changes height. It scrolls inside itself when a section is taller than the room.
   return (
-    <div className="flex h-full flex-col text-sm">
-      <PageHeader
-        icon={SettingsIcon}
-        title="Ρυθμίσεις"
-        subtitle="Διαμόρφωσε το CrateMind ανάλογα με τη ροή σου. Όλα παραμένουν τοπικά."
-      />
-      <div className="@container min-h-0 flex-1">
-        <div className="flex h-full flex-col @[52rem]:flex-row">
-          <SettingsNav sections={sections} current={section.id} onSelect={selectSection} footer={statusFooter} />
-          <div key={section.id} className="scroll-fade-y min-h-0 min-w-0 flex-1 overflow-auto">
-            <PageTransition>
-              <section aria-labelledby="settings-section-title" className="flex max-w-[880px] flex-col gap-4 p-6">
-                <header className="mb-1 space-y-1.5">
-                  {groupLabel && <p className="micro-label text-cm-faint">{groupLabel}</p>}
-                  <h2 id="settings-section-title" className="text-xl font-semibold tracking-tight text-cm-text">{section.label}</h2>
-                  <p className="max-w-prose text-sm text-cm-muted">{section.description}</p>
-                </header>
-                {renderSection()}
-              </section>
-            </PageTransition>
+    <div className="cm-settings-page flex h-full min-h-0 flex-col items-center px-4 py-4 text-sm">
+      <TabsPrimitive.Root
+        value={section.id}
+        onValueChange={value => selectSection(value)}
+        className="glass-strong flex max-h-full min-h-0 w-full max-w-[720px] flex-col overflow-hidden rounded-2xl"
+      >
+        <header className="shrink-0 border-b border-cm-border">
+          <div className="cm-settings-titlebar flex min-h-11 items-center gap-3 px-4 pt-2.5">
+            <h1 className="cm-title-sheen text-[15px] leading-6 font-semibold tracking-tight">Ρυθμίσεις</h1>
+            {/* While a search finds nothing, its answer takes the subtitle's place, so nothing below it moves. */}
+            {searching && matched.length === 0
+              ? <p aria-hidden className="min-w-0 truncate text-xs text-cm-amber">Καμία ρύθμιση για «{query.trim()}».</p>
+              : <p className="hidden min-w-0 truncate text-xs text-cm-faint sm:block">Όλα παραμένουν τοπικά.</p>}
+            <label className="cm-settings-search relative ml-auto flex w-52 max-w-[45%] shrink-0 items-center">
+              <span className="sr-only">Αναζήτηση ρυθμίσεων</span>
+              <Search aria-hidden className="pointer-events-none absolute left-2.5 size-3.5 text-cm-faint" />
+              <Input
+                type="search"
+                value={query}
+                onChange={event => setQuery(event.target.value)}
+                onKeyDown={event => {
+                  if (event.key === "Enter") { event.preventDefault(); openFirstMatch(); }
+                  if (event.key === "Escape" && query) { event.preventDefault(); event.stopPropagation(); setQuery(""); }
+                }}
+                placeholder="Αναζήτηση"
+                className="h-7 pl-8 text-xs"
+              />
+            </label>
+            <span role="status" className="sr-only">
+              {searching ? (matched.length === 0 ? `Καμία ρύθμιση για «${query.trim()}».` : `${matched.length} ενότητες ταιριάζουν.`) : ""}
+            </span>
           </div>
-        </div>
-      </div>
+          <SettingsToolbar sections={SETTINGS_SECTIONS} current={section.id} dimmed={dimmed} marks={marks} />
+        </header>
+        <TabsPrimitive.Content
+          key={section.id}
+          ref={panelRef}
+          value={section.id}
+          className="scroll-fade-y min-h-0 shrink overflow-y-auto overscroll-contain outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan/40 focus-visible:ring-inset"
+        >
+          <div className="cm-settings-panel flex flex-col gap-5 px-5 pt-4 pb-5">
+            {renderSection()}
+          </div>
+        </TabsPrimitive.Content>
+      </TabsPrimitive.Root>
     </div>
   );
 }
 
-/** Controller diagnostics (desktop only): the MIDI messages CrateMind received but does not use, newest first, and the raw log. */
-function UnhandledMidiCard() {
+/** Controller settings and diagnostics (desktop only): two switches, the FX buttons' effects, and the MIDI messages
+ *  CrateMind received but does not use, newest first, with the raw log. */
+function ControllerSettings() {
   const entries = useUnhandledMidi();
   const [jogNudge, setJogNudge] = usePref("jogNudge");
   const [fxPick, setFxPick] = usePref("fxButtonsPickEffect");
   const [fxSaved] = usePref("fxButtonPresets");
   return (
-    <SettingsCard title="Controller">
-      <SettingRow
+    <SettingsCard id={anchorDomId("controller")} title="Controller">
+      <SettingToggle
         label="Jog nudge όταν παίζει το deck"
         help="Όσο ένα deck παίζει, το γύρισμα του jog ανεβάζει ή κατεβάζει λίγο το tempo για όσο γυρίζει, όπως τα κουμπιά bend, αντί να μετακινεί τη θέση. Σε σταματημένο deck, και με Shift, το jog μετακινεί τη θέση όπως πριν."
-      >
-        <Switch size="sm" checked={jogNudge} onCheckedChange={setJogNudge} aria-label="Jog nudge όταν παίζει το deck" />
-      </SettingRow>
-      <SettingRow
+        checked={jogNudge}
+        onCheckedChange={setJogNudge}
+      />
+      <SettingToggle
         label="Τα κουμπιά FX διαλέγουν εφέ"
         help="Κάθε ένα από τα έξι κουμπιά FX βάζει το εφέ του σε ένα deck: σε αυτό που έπαιξε τελευταίο, αλλιώς σε αυτό που άναψε τελευταίο το FX του. Το άλλο deck κρατά το δικό του εφέ. Shift + κουμπί αποθηκεύει σε αυτό το εφέ που έχει τώρα εκείνο το deck. Όσο είναι κλειστό, τα κουμπιά γράφουν σημειώσεις μετάβασης, όπως πριν. Shift + Beats αλλάζει εφέ με τη σειρά της λίστας, στο ίδιο deck, πάντα."
-      >
-        <Switch size="sm" checked={fxPick} onCheckedChange={setFxPick} aria-label="Τα κουμπιά FX διαλέγουν εφέ" />
-      </SettingRow>
-      <ul aria-label="Εφέ των κουμπιών FX" className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5 px-4 py-3 text-xs">
+        checked={fxPick}
+        onCheckedChange={setFxPick}
+      />
+      <ul aria-label="Εφέ των κουμπιών FX" className="grid w-fit grid-cols-[auto_auto_auto_auto] gap-x-4 gap-y-0.5 pt-0.5 pr-4 pb-1.5 pl-[50px] text-xs">
         {fxButtonPresets(fxSaved).map((id, i) => (
           <li key={FX_BUTTON_LABELS[i]} className="contents">
             <span className="font-mono text-cm-faint">{FX_BUTTON_LABELS[i]}</span>
@@ -787,31 +857,33 @@ function UnhandledMidiCard() {
           </li>
         ))}
       </ul>
-      <div className="px-4 py-3">
+      <div className="px-4 pt-1.5">
         <details className="group/midi min-w-0">
-          <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-sm font-medium text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan [&::-webkit-details-marker]:hidden">
-            <ChevronDown aria-hidden className="size-3.5 shrink-0 -rotate-90 transition-transform group-open/midi:rotate-0 motion-reduce:transition-none" />
+          <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-[13px] text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan [&::-webkit-details-marker]:hidden">
+            <ChevronDown aria-hidden className="size-3.5 shrink-0 -rotate-90 text-cm-muted transition-transform group-open/midi:rotate-0 motion-reduce:transition-none" />
             Μηνύματα χωρίς αντιστοίχιση
             <span className="ml-auto font-mono text-xs tabular-nums text-cm-faint">{entries.length}</span>
           </summary>
-          <p className="mt-1 max-w-prose text-xs leading-relaxed text-cm-muted">
-            Κουμπιά και knobs του controller που το CrateMind δεν χρησιμοποιεί ακόμα. Κρατιούνται μόνο όσο είναι ανοιχτή η εφαρμογή.
-          </p>
-          {entries.length > 0 ? (
-            <ol className="mt-2 space-y-0.5 text-xs">
-              {entries.map(e => (
-                <li key={`${e.status}-${e.d1}`} className="flex justify-between gap-4">
-                  <span className="font-mono tabular-nums text-cm-text">{formatUnhandled(e)}</span>
-                  <span className="tabular-nums text-cm-faint">{new Date(e.at).toLocaleTimeString("el-GR")}</span>
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <p className="mt-2 text-xs text-cm-faint">Κανένα μήνυμα ακόμα.</p>
-          )}
-          <Button variant="outline" size="sm" className="mt-3" disabled={entries.length === 0} onClick={clearUnhandledMidi}>
-            Καθαρισμός
-          </Button>
+          <div className="pb-1 pl-5">
+            <p className="mt-1 max-w-prose text-xs leading-relaxed text-cm-muted">
+              Κουμπιά και knobs του controller που το CrateMind δεν χρησιμοποιεί ακόμα. Κρατιούνται μόνο όσο είναι ανοιχτή η εφαρμογή.
+            </p>
+            {entries.length > 0 ? (
+              <ol className="mt-2 space-y-0.5 text-xs">
+                {entries.map(e => (
+                  <li key={`${e.status}-${e.d1}`} className="flex justify-between gap-4">
+                    <span className="font-mono tabular-nums text-cm-text">{formatUnhandled(e)}</span>
+                    <span className="tabular-nums text-cm-faint">{new Date(e.at).toLocaleTimeString("el-GR")}</span>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="mt-2 text-xs text-cm-faint">Κανένα μήνυμα ακόμα.</p>
+            )}
+            <Button variant="outline" size="sm" className="mt-2" disabled={entries.length === 0} onClick={clearUnhandledMidi}>
+              Καθαρισμός
+            </Button>
+          </div>
         </details>
       </div>
       <RawMidiLogSection />
@@ -823,39 +895,41 @@ function UnhandledMidiCard() {
 function RawMidiLogSection() {
   const { on, entries } = useRawMidiLog();
   return (
-    <div className="px-4 py-3">
+    <div className="px-4">
       <details className="group/raw min-w-0">
-        <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-sm font-medium text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan [&::-webkit-details-marker]:hidden">
-          <ChevronDown aria-hidden className="size-3.5 shrink-0 -rotate-90 transition-transform group-open/raw:rotate-0 motion-reduce:transition-none" />
+        <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-[13px] text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan [&::-webkit-details-marker]:hidden">
+          <ChevronDown aria-hidden className="size-3.5 shrink-0 -rotate-90 text-cm-muted transition-transform group-open/raw:rotate-0 motion-reduce:transition-none" />
           Καταγραφή όλων των μηνυμάτων
           <span className="ml-auto font-mono text-xs tabular-nums text-cm-faint">{on ? `ενεργή · ${entries.length}` : entries.length}</span>
         </summary>
-        <p className="mt-1 max-w-prose text-xs leading-relaxed text-cm-muted">
-          Για έλεγχο της αντιστοίχισης: άναψέ τη, πάτα ένα κουμπί ή γύρισε ένα knob, και δες τι έστειλε ο controller και τι έκανε
-          το CrateMind. Σβήνει σε κάθε εκκίνηση και κρατιέται μόνο όσο είναι ανοιχτή η εφαρμογή.
-        </p>
-        <div className="mt-2 flex items-center gap-2 text-xs text-cm-text">
-          <Switch size="sm" checked={on} onCheckedChange={setRawMidiLog} aria-label="Καταγραφή όλων των μηνυμάτων" />
-          {on ? "Καταγράφει" : "Ανενεργή"}
+        <div className="pb-1 pl-5">
+          <p className="mt-1 max-w-prose text-xs leading-relaxed text-cm-muted">
+            Για έλεγχο της αντιστοίχισης: άναψέ τη, πάτα ένα κουμπί ή γύρισε ένα knob, και δες τι έστειλε ο controller και τι έκανε
+            το CrateMind. Σβήνει σε κάθε εκκίνηση και κρατιέται μόνο όσο είναι ανοιχτή η εφαρμογή.
+          </p>
+          <div className="mt-2 flex items-center gap-2 text-xs text-cm-text">
+            <Switch size="sm" checked={on} onCheckedChange={setRawMidiLog} aria-label="Καταγραφή όλων των μηνυμάτων" />
+            {on ? "Καταγράφει" : "Ανενεργή"}
+          </div>
+          {entries.length > 0 ? (
+            <ol className="mt-2 max-h-72 space-y-0.5 overflow-y-auto text-xs">
+              {entries.map((e, i) => (
+                <li key={i} className="flex justify-between gap-4">
+                  <span className="min-w-0">
+                    <span className="font-mono tabular-nums text-cm-text">{formatUnhandled(e)}</span>
+                    <span className="ml-2 text-cm-muted">{e.what}</span>
+                  </span>
+                  <span className="shrink-0 tabular-nums text-cm-faint">{new Date(e.at).toLocaleTimeString("el-GR")}</span>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="mt-2 text-xs text-cm-faint">Κανένα μήνυμα ακόμα.</p>
+          )}
+          <Button variant="outline" size="sm" className="mt-2" disabled={entries.length === 0} onClick={clearRawMidi}>
+            Καθαρισμός
+          </Button>
         </div>
-        {entries.length > 0 ? (
-          <ol className="mt-2 max-h-72 space-y-0.5 overflow-y-auto text-xs">
-            {entries.map((e, i) => (
-              <li key={i} className="flex justify-between gap-4">
-                <span className="min-w-0">
-                  <span className="font-mono tabular-nums text-cm-text">{formatUnhandled(e)}</span>
-                  <span className="ml-2 text-cm-muted">{e.what}</span>
-                </span>
-                <span className="shrink-0 tabular-nums text-cm-faint">{new Date(e.at).toLocaleTimeString("el-GR")}</span>
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <p className="mt-2 text-xs text-cm-faint">Κανένα μήνυμα ακόμα.</p>
-        )}
-        <Button variant="outline" size="sm" className="mt-3" disabled={entries.length === 0} onClick={clearRawMidi}>
-          Καθαρισμός
-        </Button>
       </details>
     </div>
   );

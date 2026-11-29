@@ -214,7 +214,7 @@ export async function startRecording({ twoDeck = true }: { twoDeck?: boolean } =
   if (!ctx) return;
   // While the decks go through the VST3 plugins the bus carries nothing: the take would be silent.
   if (masterHostInUse()) {
-    toast.error("Η εγγραφή δεν ξεκινά όσο ο ήχος περνά από plugins VST3· σταμάτησέ τα πρώτα στις Ρυθμίσεις → Αναπαραγωγή.");
+    toast.error("Η εγγραφή δεν ξεκινά όσο ο ήχος περνά από plugins VST3· σταμάτησέ τα πρώτα στις Ρυθμίσεις → Ήχος.");
     return;
   }
   publish({ status: "starting" });

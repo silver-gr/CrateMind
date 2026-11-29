@@ -223,7 +223,7 @@ export function MasterHostSection() {
   }
 
   return (
-    <div className="mt-4 space-y-3 border-t border-cm-line pt-4">
+    <div className="mt-2 space-y-3 border-t border-cm-border pt-3">
       <div>
         <span className="block text-xs font-medium text-cm-text">Plugins VST3 στα decks και στο master (πειραματικό)</span>
         <span className="mt-1 block text-[11px] leading-relaxed text-cm-muted">

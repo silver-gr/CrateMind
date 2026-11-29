@@ -511,7 +511,7 @@ describe("VST3 slots host", () => {
     const { a, b, input } = bus();
     const out = output();
     recordingSpy.mockRestore(); // the recorder's real state from here on
-    const refused = "Η εγγραφή δεν ξεκινά όσο ο ήχος περνά από plugins VST3· σταμάτησέ τα πρώτα στις Ρυθμίσεις → Αναπαραγωγή.";
+    const refused = "Η εγγραφή δεν ξεκινά όσο ο ήχος περνά από plugins VST3· σταμάτησέ τα πρώτα στις Ρυθμίσεις → Ήχος.";
     const starting = host.startMasterHost(paths);
     await recorder.startRecording(); // "starting"
     expect(recorder.recordingActive()).toBe(false);

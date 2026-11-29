@@ -24,7 +24,7 @@ export interface ResearchAgainDialog {
 
 export function researchAgainDialog(count: number, model: string | null | undefined): ResearchAgainDialog {
   const name = model?.trim();
-  if (!name) return { canStart: false, lines: ["Δεν έχει ρυθμιστεί μοντέλο AI. Όρισέ το στις Ρυθμίσεις («Μοντέλο AI»)."] };
+  if (!name) return { canStart: false, lines: ["Δεν έχει ρυθμιστεί μοντέλο AI. Όρισέ το στις Ρυθμίσεις › Ανάλυση, «Μοντέλο AI»."] };
   if (count <= 0) {
     return { canStart: false, lines: [`Όλοι οι καλλιτέχνες έχουν ήδη εύρημα από το «${name}» με την τωρινή λίστα ειδών. Δεν μένει κανείς για νέα έρευνα.`] };
   }

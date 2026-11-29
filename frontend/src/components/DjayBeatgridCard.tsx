@@ -3,7 +3,6 @@ import { toast } from "sonner";
 import { api } from "../lib/api";
 import type { DjayImportStatus, Job } from "../lib/types";
 import { clearBeatGridCache } from "../lib/beatGrid";
-import { GlassPanel } from "./ui/GlassPanel";
 import { Button } from "@/components/ui/button";
 import { Loader2 } from "../lib/icons";
 import SpecularButton from "./ui/SpecularButton";
@@ -78,7 +77,7 @@ export function DjayBeatgridCard({ job, busy, onStarted }: { job: Job | null; bu
   const jobError = djayJob?.status === "error" ? djayJob.error : null;
 
   return (
-    <GlassPanel className="p-4">
+    <div className="px-4 py-1.5">
       <p className="mb-3 text-xs text-cm-muted">
         Κλείσε το djay για πλήρως συνεπές import. Το CrateMind μόνο διαβάζει τα αρχεία του djay και δεν γράφει ποτέ σε αυτά.
       </p>
@@ -109,7 +108,7 @@ export function DjayBeatgridCard({ job, busy, onStarted }: { job: Job | null; bu
           {djayJob.processed}{djayJob.total ? ` / ${djayJob.total}` : ""}{djayJob.message ? ` · ${djayJob.message}` : ""}
         </p>
       )}
-      {(error || jobError) && <p className="mb-3 text-xs text-cm-red">{(error || jobError)!.replace(/^\d{3}: /, "")}</p>}
+      {(error || jobError) && <p className="mb-3 text-xs text-cm-rose">{(error || jobError)!.replace(/^\d{3}: /, "")}</p>}
       {report ? (
         <>
           <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs">
@@ -144,6 +143,6 @@ export function DjayBeatgridCard({ job, busy, onStarted }: { job: Job | null; bu
       ) : (
         <p className="text-xs text-cm-faint">Δεν υπάρχει ακόμη αναφορά import.</p>
       )}
-    </GlassPanel>
+    </div>
   );
 }

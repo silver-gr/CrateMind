@@ -22,7 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-/** Settings > «Μοντέλο AI»: endpoint, model, effort and a write-only API key. */
+/** Settings › «Ανάλυση» › «Μοντέλο AI»: endpoint, model, effort and a write-only API key. */
 export function LlmSettings() {
   const [view, setView] = useState<LlmSettingsView | null>(null);
   const [form, setForm] = useState<LlmForm | null>(null);
@@ -47,8 +47,8 @@ export function LlmSettings() {
     setConfirmDelete(false);
   }
 
-  if (loadError) return <SettingsCard><p role="alert" className="px-4 py-3 text-xs text-cm-rose">{loadError}</p></SettingsCard>;
-  if (!view || !form) return <SettingsCard><p className="px-4 py-3 text-xs text-cm-muted">Φόρτωση…</p></SettingsCard>;
+  if (loadError) return <SettingsCard title="Μοντέλο AI"><p role="alert" className="px-4 py-1.5 text-xs text-cm-rose">{loadError}</p></SettingsCard>;
+  if (!view || !form) return <SettingsCard title="Μοντέλο AI"><p className="px-4 py-1.5 text-xs text-cm-muted">Φόρτωση…</p></SettingsCard>;
 
   const set = (field: LlmField, value: string) => { setForm({ ...form, [field]: value }); setTest(null); };
   const fromEnv = (field: LlmField) => view.sources[field] === "env";
@@ -105,11 +105,11 @@ export function LlmSettings() {
 
   return (
     <form
-      className="flex flex-col gap-4"
+      className="flex flex-col gap-2"
       autoComplete="off"
       onSubmit={event => { event.preventDefault(); void save(); }}
     >
-      <SettingsCard title="Σύνδεση">
+      <SettingsCard title="Μοντέλο AI" description="Το μοντέλο που κάνει την έρευνα καλλιτεχνών: διεύθυνση, όνομα, επίπεδο σκέψης και κλειδί API.">
         <SettingRow
           label="Διεύθυνση (endpoint)"
           help={<>Πάροχος συμβατός με OpenAI, π.χ. https://api.openai.com/v1. Η έρευνα καλλιτεχνών χρησιμοποιεί το /responses με αναζήτηση στο web.{note("base_url")}</>}
@@ -205,7 +205,7 @@ export function LlmSettings() {
           </Button>
         </SettingRow>
         {test && (
-          <p role="status" className={cn("px-4 py-3 text-xs", test.ok ? (test.model_listed === false ? "text-cm-amber" : "text-cm-chartreuse") : "text-cm-rose")}>
+          <p role="status" className={cn("px-4 py-1.5 text-xs", test.ok ? (test.model_listed === false ? "text-cm-amber" : "text-cm-chartreuse") : "text-cm-rose")}>
             {test.message}
           </p>
         )}
