@@ -38,6 +38,12 @@ fn show_splash(window: &tauri::WebviewWindow) -> tauri::Result<()> {
     window.hide()
 }
 const SPLASH_SIZE: (f64, f64) = (520.0, 640.0);
+// The large splash (an 800 x 850 card, native/startup/index.html), used when the screen's work area has room for it.
+const SPLASH_SIZE_LARGE: (f64, f64) = (880.0, 930.0);
+// `work` is a monitor's work area in logical units (x, y, width, height); an unknown screen gets the small splash.
+fn splash_size(work: Option<(f64, f64, f64, f64)>) -> (f64, f64) {
+    match work { Some(w) if w.2 >= SPLASH_SIZE_LARGE.0 && w.3 >= SPLASH_SIZE_LARGE.1 => SPLASH_SIZE_LARGE, _ => SPLASH_SIZE }
+}
 // Splash placement: centred over the saved main rect, clamped inside the work area (all logical units).
 fn splash_origin(saved: (f64, f64, f64, f64), size: (f64, f64), work: (f64, f64, f64, f64)) -> (f64, f64) {
     let place = |pos: f64, extent: f64, own: f64, w_pos: f64, w_extent: f64| {
@@ -299,9 +305,31 @@ pub fn run() {
             }
             let splash_theme = theme_script;
             let nav_host = host.clone();
+            let spot = geometry.as_ref().and_then(|value| {
+                let monitors = app.available_monitors().ok()?;
+                // Monitor and saved geometry are physical in their own scale; compare and place in logical units.
+                monitors.iter().find_map(|m| {
+                    let k = m.scale_factor();
+                    let (p, s, w) = (m.position(), m.size(), m.work_area());
+                    let logical = |x: f64, y: f64, width: f64, height: f64| (x / k, y / k, width / k, height / k);
+                    let (mx, my, mw, mh) = logical(p.x as f64, p.y as f64, s.width as f64, s.height as f64);
+                    let saved = logical(value.x as f64, value.y as f64, value.width as f64, value.height as f64);
+                    let (cx, cy) = (saved.0 + saved.2 / 2.0, saved.1 + saved.3 / 2.0);
+                    if cx < mx || cx >= mx + mw || cy < my || cy >= my + mh { return None; }
+                    let work = logical(w.position.x as f64, w.position.y as f64, w.size.width as f64, w.size.height as f64);
+                    Some((saved, work))
+                })
+            });
+            // No saved window: the splash is centred on the primary monitor, so that screen decides its size.
+            let splash_dims = splash_size(spot.map(|(_, work)| work).or_else(|| {
+                let m = app.primary_monitor().ok().flatten()?;
+                let (k, w) = (m.scale_factor(), m.work_area());
+                Some((w.position.x as f64 / k, w.position.y as f64 / k, w.size.width as f64 / k, w.size.height as f64 / k))
+            }));
+            let placed = spot.map(|(saved, work)| splash_origin(saved, splash_dims, work));
             let splash = WebviewWindowBuilder::new(app, "splash", WebviewUrl::App("index.html".into()))
                 .title("CrateMind").visible(false).decorations(false).transparent(true).shadow(false).resizable(false)
-                .inner_size(SPLASH_SIZE.0, SPLASH_SIZE.1).devtools(false)
+                .inner_size(splash_dims.0, splash_dims.1).devtools(false)
                 .initialization_script(splash_theme)
                 .initialization_script(key_script)
                 .on_navigation(move |url| if security::is_retry_request(url) { nav_host.retry.store(true, Ordering::Release); false } else { security::is_startup_document(url) })
@@ -318,21 +346,6 @@ pub fn run() {
                     }
                 })
                 .build()?;
-            let placed = geometry.as_ref().and_then(|value| {
-                let monitors = app.available_monitors().ok()?;
-                // Monitor and saved geometry are physical in their own scale; compare and place in logical units.
-                monitors.iter().find_map(|m| {
-                    let k = m.scale_factor();
-                    let (p, s, w) = (m.position(), m.size(), m.work_area());
-                    let logical = |x: f64, y: f64, width: f64, height: f64| (x / k, y / k, width / k, height / k);
-                    let (mx, my, mw, mh) = logical(p.x as f64, p.y as f64, s.width as f64, s.height as f64);
-                    let saved = logical(value.x as f64, value.y as f64, value.width as f64, value.height as f64);
-                    let (cx, cy) = (saved.0 + saved.2 / 2.0, saved.1 + saved.3 / 2.0);
-                    if cx < mx || cx >= mx + mw || cy < my || cy >= my + mh { return None; }
-                    let work = logical(w.position.x as f64, w.position.y as f64, w.size.width as f64, w.size.height as f64);
-                    Some(splash_origin(saved, SPLASH_SIZE, work))
-                })
-            });
             if let Some((x, y)) = placed { let _ = splash.set_position(tauri::LogicalPosition::new(x, y)); } else { let _ = splash.center(); }
             #[cfg(target_os = "macos")]
             let was_fullscreen = AtomicBool::new(false);
@@ -505,7 +518,7 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::splash_origin;
+    use super::{splash_origin, splash_size, SPLASH_SIZE, SPLASH_SIZE_LARGE};
     #[test]
     fn splash_is_centred_then_clamped_inside_work_area() {
         let work = (0.0, 25.0, 1440.0, 875.0);
@@ -514,6 +527,15 @@ mod tests {
         assert_eq!(splash_origin((-900.0, -400.0, 1000.0, 700.0), size, work), (0.0, 25.0));
         assert_eq!(splash_origin((1300.0, 700.0, 1000.0, 700.0), size, work), (920.0, 300.0));
         assert_eq!(splash_origin((0.0, 0.0, 100.0, 100.0), (2000.0, 2000.0), work), (0.0, 25.0));
+    }
+    #[test]
+    fn splash_is_large_only_where_the_work_area_holds_it() {
+        assert_eq!(splash_size(Some((0.0, 25.0, 2560.0, 1415.0))), SPLASH_SIZE_LARGE);
+        assert_eq!(splash_size(Some((0.0, 0.0, 880.0, 930.0))), SPLASH_SIZE_LARGE);
+        assert_eq!(splash_size(Some((0.0, 25.0, 1440.0, 875.0))), SPLASH_SIZE);
+        assert_eq!(splash_size(Some((0.0, 0.0, 1536.0, 816.0))), SPLASH_SIZE);
+        assert_eq!(splash_size(Some((0.0, 0.0, 800.0, 1400.0))), SPLASH_SIZE);
+        assert_eq!(splash_size(None), SPLASH_SIZE);
     }
     #[test]
     fn splash_is_placed_on_negative_origin_monitor() {

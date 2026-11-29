@@ -310,6 +310,27 @@
         @starting-style { opacity: 0; transform: translateY(4px); }
       }
 
+      /* ── The large splash ──
+         The shell opens an 880 x 930 window when the screen's work area has room for it (SPLASH_SIZE_LARGE in
+         native/src-tauri/src/lib.rs), else the 520 x 640 one, which keeps every size above. Here the card is
+         800 x 850 and the symbol, wordmark, version and tagline are 1.5 times their size; the status texts grow a
+         little with them. A failed start keeps the small card, centred in the larger window. */
+      @media (min-width: 860px) and (min-height: 900px) {
+        body:not([data-state="error"]) .card { max-width: 800px; min-height: 850px; display: flex; flex-direction: column; }
+        body:not([data-state="error"]) .stage { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 48px 56px 40px; }
+        body:not([data-state="error"]) .mark { width: 216px; height: 216px; margin: 0 0 27px; }
+        body:not([data-state="error"]) .mark .glow img { filter: blur(12px); }
+        body:not([data-state="error"]) .disc { --m: 216px; --disc-floor: linear-gradient(to bottom, #000 calc(50% + 180px), transparent calc(50% + 300px)); }
+        body:not([data-state="error"]) .heading { gap: 6px 15px; }
+        body:not([data-state="error"]) .wordmark { font-size: 69px; }
+        body:not([data-state="error"]) .version { font-size: 18px; }
+        body:not([data-state="error"]) .tagline { margin-top: 12px; font-size: 15.75px; }
+        body:not([data-state="error"]) h1 { margin-top: 40px; font-size: 20px; }
+        body:not([data-state="error"]) #startup-message { margin-top: 8px; font-size: 15px; }
+        body:not([data-state="error"]) .foot { padding: 18px 40px 20px; }
+        body:not([data-state="error"]) .foot p { font-size: 13.5px; }
+      }
+
       @keyframes rise { from { opacity: 0; transform: translateY(8px) scale(.985); } }
       @keyframes fade { from { opacity: 0; } }
       @media (prefers-reduced-motion: reduce) {
