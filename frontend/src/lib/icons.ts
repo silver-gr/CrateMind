@@ -82,8 +82,6 @@ export {
   Copy,
   ChevronLeft,
   ChevronRight,
-  PanelLeft,
-  PanelRight,
   Eye,
   Wrench,
   Info,
@@ -110,3 +108,5 @@ export {
   BookOpen,
   Pencil,
 } from "lucide-react";
+// Our own two (lib/panelIcons.tsx), under the names the pack used.
+export { PanelLeft, PanelRight } from "./panelIcons";

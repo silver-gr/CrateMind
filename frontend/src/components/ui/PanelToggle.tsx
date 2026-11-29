@@ -5,7 +5,7 @@ import { Kbd } from "./KeyboardHint";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
 
 /** The 24 px icon button of a panel's own header (hover, press and focus as the top bar's icon buttons). */
-export const panelToggleButton = "flex size-6 shrink-0 items-center justify-center rounded-md text-cm-muted transition hover:bg-cm-contrast/10 hover:text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan motion-safe:active:scale-[0.94] [&_svg]:size-3.5";
+export const panelToggleButton = "flex size-6 shrink-0 items-center justify-center rounded-md text-cm-muted transition hover:bg-cm-contrast/10 hover:text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan motion-safe:active:scale-[0.94] [&_svg]:size-4";
 
 /** A tooltip's line with its shortcut after it. */
 export function TipWithKey({ children, shortcut }: { children: ReactNode; shortcut?: string }) {
