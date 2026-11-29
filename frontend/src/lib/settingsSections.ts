@@ -32,7 +32,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   {
     id: "decks",
     label: "Decks",
-    keywords: "αυτόματη αναπαραγωγή επιλογής προτεινόμενα cues δομή pads γρήγορη βαθμολογία ενέργεια σκοτεινότητα controller midi jog nudge bend κουμπιά fx εφέ μηνύματα χωρίς αντιστοίχιση καταγραφή όλων των μηνυμάτων",
+    keywords: "mixer crossfader καμπύλη ομαλό απότομο ανενεργό αυτόματη αναπαραγωγή επιλογής προτεινόμενα cues δομή pads γρήγορη βαθμολογία ενέργεια σκοτεινότητα controller midi jog nudge bend κουμπιά fx εφέ μηνύματα χωρίς αντιστοίχιση καταγραφή όλων των μηνυμάτων",
   },
   {
     id: "audio",

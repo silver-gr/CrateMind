@@ -17,6 +17,8 @@ export type FxRackDeckPrefs = { preset: string; amount: number; beats: Record<st
 export type FxRackPrefs = { A: FxRackDeckPrefs; B: FxRackDeckPrefs; favourites: string[]; phraseRelease: { A: boolean; B: boolean } };
 /** The Library side panel's tabs: «Φίλτρα», «Καλλιτέχνες», «Ιστορικό». */
 export type LibraryPanelTab = "filters" | "artists" | "history";
+/** «Crossfader» in Settings › Decks: "smooth" = today's law, "cut" = a scratch cut, "off" = both decks always at full gain (lib/mixer.ts crossfaderGain). */
+export type CrossfaderCurve = "smooth" | "cut" | "off";
 export const LIBRARY_PANEL_TABS: readonly LibraryPanelTab[] = ["filters", "artists", "history"];
 export function isLibraryPanelTab(value: unknown): value is LibraryPanelTab {
   return LIBRARY_PANEL_TABS.includes(value as LibraryPanelTab);
@@ -68,6 +70,7 @@ export interface Prefs {
   fxButtonsPickEffect: boolean; // «Τα κουμπιά FX διαλέγουν εφέ»: the six FX buttons set an effect on both decks instead of a transition note (lib/fxButtons.ts)
   fxButtonPresets: string[] | null; // the six FX buttons' effects (preset ids, wire order); null = the printed names' defaults
   deckRating: boolean; // «Γρήγορη βαθμολογία»: the decks show status, energy and darkness controls (components/DeckRatingStrip.tsx)
+  crossfaderCurve: CrossfaderCurve; // «Crossfader»: the hand-moved crossfader's gain law (lib/mixer.ts crossfaderGain); transitions never use it
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -116,6 +119,7 @@ export const DEFAULT_PREFS: Prefs = {
   fxButtonsPickEffect: false,
   fxButtonPresets: null,
   deckRating: false,
+  crossfaderCurve: "smooth",
 };
 
 /**

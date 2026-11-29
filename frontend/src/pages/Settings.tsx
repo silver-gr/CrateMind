@@ -113,6 +113,7 @@ export default function Settings() {
   const [autoplayOnSelect, setAutoplayOnSelect] = usePref("autoplayOnSelect");
   const [cueSuggestions, setCueSuggestions] = usePref("cueSuggestions");
   const [deckRating, setDeckRating] = usePref("deckRating");
+  const [crossfaderCurve, setCrossfaderCurve] = usePref("crossfaderCurve");
   const [exportConfirm, setExportConfirm] = usePref("exportConfirm");
   const [showWaveform, setShowWaveform] = usePref("showWaveform");
   const [keyFormat, setKeyFormat] = usePref("keyFormat");
@@ -474,6 +475,19 @@ export default function Settings() {
                 checked={deckRating}
                 onCheckedChange={setDeckRating}
               />
+            </SettingsCard>
+            <SettingsCard title="Mixer">
+              <SettingRow
+                label="Crossfader"
+                help="Ομαλό: στη μέση ακούγονται και τα δύο decks ολόκληρα. Απότομο: κάθε deck φτάνει σε όλη του την ένταση μόλις ο crossfader φύγει λίγο από την άκρη του άλλου deck. Ανενεργό: ο crossfader δεν κόβει κανένα deck, ούτε από την οθόνη ούτε από τον controller· οι μεταβάσεις γίνονται με τα faders και το EQ. Οι αυτόματες μεταβάσεις δεν επηρεάζονται."
+              >
+                <ChoiceGroup
+                  ariaLabel="Crossfader"
+                  value={crossfaderCurve}
+                  onChange={setCrossfaderCurve}
+                  options={[{ value: "smooth", label: "Ομαλό" }, { value: "cut", label: "Απότομο" }, { value: "off", label: "Ανενεργό" }]}
+                />
+              </SettingRow>
             </SettingsCard>
             {isDesktopRuntime() && <ControllerSettings />}
           </>

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type { DeckId } from "./player";
+import { getPref, usePref, type CrossfaderCurve } from "./prefs";
 
 export type EqBand = "hi" | "mid" | "lo";
 /** Per-deck tone and tempo. Knobs and the fader are -1..1 (0 = flat / 100 %); `bend.since` is the press time in ms. */
@@ -48,7 +49,10 @@ export const useMidiConnected = () => useSyncExternalStore(subscribe, () => stat
 /** Immutable slice, replaced only when that deck's fx change. */
 export const useDeckFx = (deck: DeckId) => useSyncExternalStore(subscribe, () => state.fx[deck], () => state.fx[deck]);
 export const useSyncLock = () => useSyncExternalStore(subscribe, () => state.syncLock, () => state.syncLock);
-export const useDeckGain = (deck: DeckId) => useSyncExternalStore(subscribe, () => deckGain(deck, state), () => deckGain(deck, state));
+export const useDeckGain = (deck: DeckId) => {
+  const [curve] = usePref("crossfaderCurve"); // a change in Settings re-renders the deck with the new law
+  return useSyncExternalStore(subscribe, () => deckGain(deck, state, curve), () => deckGain(deck, state, curve));
+};
 
 export function setMixerVolume(deck: DeckId, value: number) {
   update({ ...state, volume: { ...state.volume, [deck]: clamp(value, 0, 1) } });
@@ -172,10 +176,23 @@ export function resetMixer() {
   update(initialMixer());
 }
 
-/** Squared fader taper times a crossfader that leaves both decks at full gain in the centre. */
-export function deckGain(deck: DeckId, s: MixerState): number {
-  const x = deck === "A" ? 1 - s.crossfader : 1 + s.crossfader;
-  return s.volume[deck] ** 2 * s.master ** 2 * clamp(x, 0, 1);
+/** «Απότομο»: the share of the crossfader's -1..1 travel over which a deck comes up to full gain (a tenth). */
+export const CUT_TRAVEL = 0.2;
+/**
+ * One deck's crossfader gain, 0..1, at position `xf` (-1 = Deck A's end, 1 = Deck B's). "smooth" (the default): both decks
+ * at full gain in the centre, each fading linearly to silence over the half towards the other end. "cut": a deck is
+ * silent only at the other deck's end and at full gain a tenth of the travel away from it. "off": always full gain.
+ * Only the hand-moved crossfader goes through this: transitions shape the decks' own volume stage, never the crossfader.
+ */
+export function crossfaderGain(deck: DeckId, xf: number, curve: CrossfaderCurve): number {
+  if (curve === "off") return 1;
+  const x = deck === "A" ? 1 - xf : 1 + xf; // 0 at the deck's silent end, 2 at its own end
+  return clamp(curve === "cut" ? x / CUT_TRAVEL : x, 0, 1);
+}
+
+/** Squared fader taper times the crossfader's gain under the «Crossfader» setting (read per call when not passed). */
+export function deckGain(deck: DeckId, s: MixerState, curve: CrossfaderCurve = getPref("crossfaderCurve")): number {
+  return s.volume[deck] ** 2 * s.master ** 2 * crossfaderGain(deck, s.crossfader, curve);
 }
 
 /** Trim knob -1..1 -> -12..+12 dB. */

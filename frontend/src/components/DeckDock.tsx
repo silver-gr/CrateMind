@@ -98,6 +98,9 @@ function QuantizeChip() {
  */
 function MixerStrip() {
   const mixer = useMixer();
+  // «Crossfader» «Ανενεργό» (Settings › Decks): the slider is disabled (and so dimmed), and its position cuts nothing.
+  const [xfCurve] = usePref("crossfaderCurve");
+  const xfOff = xfCurve === "off";
   return (
     // No side borders: the decks draw their own inner edges and round off beside the mixer.
     <div className="cm-mixer-enter relative z-10 grid w-[250px] shrink-0 grid-cols-[46px_minmax(0,1fr)_46px] grid-rows-[auto_minmax(0,1fr)_auto] gap-x-1 gap-y-1 px-1.5 py-1">
@@ -118,10 +121,11 @@ function MixerStrip() {
         <Channel deck="A" volume={mixer.volume.A} />
         <Channel deck="B" volume={mixer.volume.B} mirrored />
       </div>
-      <div className={`flex h-5 items-center px-1 [grid-area:3/2] ${hTicks}`}>
-        <Slider min={-1} max={1} step={0.01} value={[mixer.crossfader]}
-          onValueChange={([v]) => setCrossfader(v)} onDoubleClick={() => setCrossfader(0)}
-          className={`${faderClass} cm-fader-bipolar cm-fader-xfade`} aria-label="Crossfader" aria-valuetext={mixer.crossfader.toFixed(2)} />
+      <div className={`flex h-5 items-center px-1 [grid-area:3/2] ${hTicks}`}
+        title={xfOff ? "Ο crossfader είναι ανενεργός (Ρυθμίσεις › Decks)" : undefined}>
+        <Slider min={-1} max={1} step={0.01} value={[mixer.crossfader]} disabled={xfOff}
+          onValueChange={([v]) => setCrossfader(v)} onDoubleClick={() => { if (!xfOff) setCrossfader(0); }}
+          className={`${faderClass} cm-fader-bipolar cm-fader-xfade`} aria-label="Crossfader" aria-valuetext={xfOff ? "Ανενεργός" : mixer.crossfader.toFixed(2)} />
       </div>
       <KnobColumn deck="B" area="[grid-area:1/3/4/4]" />
     </div>
