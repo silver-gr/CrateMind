@@ -172,7 +172,7 @@ def _names(session: Session, ids) -> dict[int, dict]:
 
 # ---------------------------------------------------------------- what an answer says, in Greek
 def _folder_text(session: Session | None, scope: str) -> str:
-    """The folder an `artist_split` answer is about, as it is written now («» when no track has it any more)."""
+    """The folder an `artist_split` answer is about, as it is written now («Φάκελος που δεν υπάρχει πια» when no track has it any more)."""
     if session is not None:
         for folder in session.exec(select(TrackName.folder).distinct()).all():
             if folder and names_store.split_scope(folder) == scope:
