@@ -8,6 +8,15 @@ import {
 import { afterLoad, loadStartSeconds, resetsOnLoad, seekWhenLoaded } from "../src/lib/loadSettings";
 import { buildBeatGrid, type BeatGrid } from "../src/lib/beatGrid";
 import { registerDeckTransport, setTransportOwner, type DeckTransport } from "../src/lib/mix/deckTransport";
+import { dispatchMix, getMixSession } from "../src/lib/mix/mixSession";
+
+/** Other test files leave a set mix or a transition owner behind in this shared process: start from an idle deck. */
+function idleDecks() {
+  resetMixer();
+  setTransportOwner("A", null);
+  setTransportOwner("B", null);
+  if (getMixSession().status !== "idle") { dispatchMix({ type: "stop", reason: "test" }); dispatchMix({ type: "stopped" }); }
+}
 import type { BeatGridDto, TrackCue } from "../src/lib/types";
 import { getFxRack } from "../src/lib/fxRack";
 import type { Track } from "../src/lib/types";
@@ -114,7 +123,7 @@ describe("«Εύρος pitch fader»", () => {
 });
 
 describe("«Μηδενισμός EQ, FILTER και FX στη φόρτωση»", () => {
-  beforeEach(resetMixer);
+  beforeEach(idleDecks);
   const free = { placed: false, owned: false, mixing: false };
   test("off by default; on, only a load nobody places or owns resets", () => {
     expect(DEFAULT_PREFS.resetOnLoad).toBe(false);
@@ -137,7 +146,7 @@ describe("«Μηδενισμός EQ, FILTER και FX στη φόρτωση»", 
     setPref("resetOnLoad", true);
     try {
       for (const [placed, resets] of [[undefined, true], ["seek", true], ["deck", false]] as const) {
-        resetMixer();
+        idleDecks();
         setDeckEq("A", "hi", 0.5);
         afterLoad("A", { id: 1 } as Track, placed);
         expect(getMixer().fx.A.eq.hi, String(placed)).toBe(resets ? 0 : 0.5);
@@ -173,6 +182,7 @@ describe("«Μηδενισμός EQ, FILTER και FX στη φόρτωση»", 
 });
 
 describe("«Σημείο εκκίνησης στη φόρτωση»", () => {
+  beforeEach(idleDecks);
   const cue = (position_ms: number, kind: TrackCue["kind"] = "cue") => ({ id: position_ms, position_ms, kind }) as TrackCue;
   const steady = (anchor_s: number, bpm = 120) => buildBeatGrid({ bpm, straight: true, anchor_s, source: "cratemind" } as BeatGridDto, bpm, null);
   test("the default is the file's start, which is 0 whatever the track holds", () => {
