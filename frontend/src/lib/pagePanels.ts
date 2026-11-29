@@ -5,11 +5,16 @@
  * so the bar shows no button for it.
  */
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import type { LucideIcon } from "lucide-react";
 import { isMacPlatform } from "./settingsWindow";
 
 export type PanelSide = "left" | "right";
-/** `title` names the panel («Υποψήφια tracks»); `name` is what follows «Απόκρυψη» / «Εμφάνιση» («υποψηφίων tracks»). */
-export type PagePanel = { title: string; name: string; shown: boolean };
+/**
+ * `title` names the panel («Υποψήφια tracks»); `name` is what follows «Απόκρυψη» / «Εμφάνιση» («υποψηφίων tracks»). `icon` is the
+ * glyph of its top-bar button, when the panel has one of its own (the Library's left panel shows its open tab's): without it
+ * the button is the side's panel glyph, which beside the sidebar's own would read as the same button twice.
+ */
+export type PagePanel = { title: string; name: string; shown: boolean; icon?: LucideIcon };
 export type PagePanels = { left: PagePanel | null; right: PagePanel | null };
 
 let panels: PagePanels = { left: null, right: null };
@@ -18,7 +23,7 @@ const listeners = new Set<() => void>();
 
 function publish(side: PanelSide, panel: PagePanel | null) {
   const now = panels[side];
-  if (now === panel || (now && panel && now.title === panel.title && now.name === panel.name && now.shown === panel.shown)) return;
+  if (now === panel || (now && panel && now.title === panel.title && now.name === panel.name && now.shown === panel.shown && now.icon === panel.icon)) return;
   panels = { ...panels, [side]: panel };
   listeners.forEach(listener => listener());
 }
@@ -51,11 +56,11 @@ export function claimPagePanel(side: PanelSide, toggle: () => void): () => void 
 export const reportPagePanel = (side: PanelSide, panel: PagePanel) => publish(side, panel);
 
 /** A page's side panel, told to the top bar while the page is mounted. `toggle` flips the page's own state. */
-export function usePagePanel(side: PanelSide, title: string, name: string, shown: boolean, toggle: () => void): void {
+export function usePagePanel(side: PanelSide, title: string, name: string, shown: boolean, toggle: () => void, icon?: LucideIcon): void {
   const latest = useRef(toggle);
   latest.current = toggle;
   useLayoutEffect(() => claimPagePanel(side, () => latest.current()), [side]);
-  useLayoutEffect(() => { reportPagePanel(side, { title, name, shown }); }, [side, title, name, shown]);
+  useLayoutEffect(() => { reportPagePanel(side, { title, name, shown, icon }); }, [side, title, name, shown, icon]);
 }
 
 type KeyLike = { key: string; code?: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; repeat?: boolean };

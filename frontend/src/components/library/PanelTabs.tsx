@@ -7,7 +7,7 @@ import { TabsList } from "@/components/ui/tabs";
  * Radix `Tabs` root. A pointer activation blurs the tab, so Space, J/K and the cue keys keep working
  * (keyboardGuard suppresses them while a tab has focus); a keyboard activation keeps the focus.
  * The active tab is the only tab stop (the list itself is not one), so Tab never lands on a stale tab.
- * A tab's icon shows from a 17.5rem row (the inspector at any width; the side panel, whose row also holds its hide button, from 331 px), where the triggers are tighter and their text 11 px so «Καλλιτέχνες»
+ * A tab's icon shows from a 17.5rem row (a 320 px panel), where the triggers are tighter and their text 11 px so «Καλλιτέχνες»
  * still fits; from 20rem they take their usual size. Narrower, a panel keeps its labels whole without icons.
  */
 export function PanelTabs<T extends string>({ tabs, value, ariaLabel }: {

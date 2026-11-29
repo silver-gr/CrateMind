@@ -36,9 +36,8 @@ import { SectionHeader } from "../components/ui/SectionHeader";
 import { ResizeHandle } from "../components/ui/ResizeHandle";
 import { useResizable } from "../lib/useResizable";
 import { LEFT_PANEL_WIDTH, PageLeftRail, PageRail, SIDE_PANEL_WIDTH } from "../lib/pageRail";
-import { RIGHT_PANEL_KEY, panelToggleLabel, usePagePanel } from "../lib/pagePanels";
+import { RIGHT_PANEL_KEY, usePagePanel } from "../lib/pagePanels";
 import { setSidebarCollapsed } from "../lib/sidebarState";
-import { PanelToggle } from "../components/ui/PanelToggle";
 import { api } from "../lib/api";
 import { PLAY_LOGGED } from "../lib/playHistory";
 import { useSetTrackAddition } from "../lib/useSetTrackAddition";
@@ -50,7 +49,7 @@ import { canonicalCamelot, KEY_WHEEL_SOURCE_LABELS, resolveKeyWheelSource, type 
 import { recommendationSourceIsCurrent, recommendationSourceKey, recommendationSourceRequest, resolveRecommendationSource, type RecommendationSource } from "../lib/recommendationSource";
 import type { LucideIcon } from "lucide-react";
 import { setKeyStats, formatSetBpmRange } from "../lib/setStats";
-import { ChevronDown, ChevronUp, Clock, Gauge, KeyRound, ListMusic, Maximize2, Minimize2, Play, Search, Waypoints, X } from "../lib/icons";
+import { ChevronDown, ChevronUp, Clock, Gauge, KeyRound, LibraryIcon, ListMusic, Maximize2, Minimize2, Play, Search, Waypoints, X } from "../lib/icons";
 import { setPref, usePref } from "../lib/prefs";
 import { usePlayer, type DeckId } from "../lib/player";
 import { playbackContext } from "../lib/playbackAudio";
@@ -83,9 +82,6 @@ import type {
   Track,
 } from "../lib/types";
 
-
-/** Where a side panel's hide button sits: the right end of its caption row, taking no room of its own. */
-const PANEL_FOLD_AT = "absolute right-2 top-2 z-40";
 
 const transitionsByPair = (list: SetTransition[]) =>
   Object.fromEntries(list.map(t => [pairKey(t.from_track_id, t.to_track_id), t]));
@@ -682,7 +678,7 @@ export default function SetBuilder() {
     setSidebarCollapsed(on);
   }, [setCandidatesFolded, setAnalysisFolded]);
   // The top bar's buttons show and hide the two panels (a hidden panel takes no room: it comes back from there).
-  usePagePanel("left", "Υποψήφια tracks", "υποψηφίων tracks", !candidatesFolded, () => setCandidatesFolded(!candidatesFolded));
+  usePagePanel("left", "Υποψήφια tracks", "υποψηφίων tracks", !candidatesFolded, () => setCandidatesFolded(!candidatesFolded), LibraryIcon);
   usePagePanel("right", "Επιλεγμένο set", "επιλεγμένου set", !analysisFolded, () => setAnalysisFolded(!analysisFolded));
   // A portrait phone starts focused so the set list gets the whole width.
   const autoFocused = useRef(false);
@@ -799,7 +795,6 @@ export default function SetBuilder() {
           style={{ width: `${candidatesWidth}px` }}
           className={`relative shrink-0 flex-col border-r border-cm-contrast/10 ${candidatesFolded ? "hidden" : "flex"}`}
         >
-          <PanelToggle side="left" label={panelToggleLabel("υποψηφίων tracks", true)} onToggle={() => setCandidatesFolded(true)} className={PANEL_FOLD_AT} />
           <div className="border-b border-cm-contrast/10 p-3">
             <SectionHeader>Υποψήφια tracks</SectionHeader>
             <div className="relative">
@@ -905,7 +900,6 @@ export default function SetBuilder() {
           style={{ width: `${rightPanelWidth}px` }}
           className={`relative shrink-0 flex-col h-full border-l border-cm-contrast/10 ${analysisFolded ? "hidden" : "flex"}`}
         >
-          <PanelToggle side="right" label={panelToggleLabel("επιλεγμένου set", true)} shortcut={RIGHT_PANEL_KEY} onToggle={() => setAnalysisFolded(true)} className={PANEL_FOLD_AT} />
           <ResizeHandle
             orientation="vertical"
             isDragging={isRightDragging}

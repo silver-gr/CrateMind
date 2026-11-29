@@ -40,7 +40,7 @@ fn show_splash(window: &tauri::WebviewWindow) -> tauri::Result<()> {
 const SPLASH_SIZE: (f64, f64) = (520.0, 640.0);
 // TEMPORARY (the owner, 2026-11-29, while the new splash is being looked at): the splash stays up at least this long on
 // every launch, however fast the backend starts. Remove this constant, SPLASH_SHOWN and the wait in the hand-off when told.
-const SPLASH_MIN_SHOW: Duration = Duration::from_secs(5);
+const SPLASH_MIN_SHOW: Duration = Duration::from_secs(7);
 static SPLASH_SHOWN: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
 // How long the launch splash must still stay up (zero once SPLASH_MIN_SHOW has passed, or when it was never shown).
 fn splash_wait(shown: Option<std::time::Instant>, now: std::time::Instant) -> Duration {

@@ -53,8 +53,7 @@ import { ANALYSIS_FINISHED, BPM_UPDATED, applyBpmFields, queryHasBpmFilter, type
 import { sortTracks, type SortKey } from "../lib/trackSort";
 import { hasSortToken, librarySideBySide, totalDurationLabel } from "../lib/libraryExtras";
 import { PageLeftRail, PageRail, PageRailContext, SIDE_PANEL_WIDTH, useLeftRailShown } from "../lib/pageRail";
-import { RIGHT_PANEL_KEY, panelToggleLabel, usePagePanel } from "../lib/pagePanels";
-import { PanelToggle } from "../components/ui/PanelToggle";
+import { RIGHT_PANEL_KEY, usePagePanel } from "../lib/pagePanels";
 import { useSessionPlays } from "../lib/useSessionPlays";
 import { beginBlankFetch, blankList, rememberBlankScroll, storeBlankList } from "../lib/libraryListCache";
 import { PROFILE_UPDATED, patchTrackProfile, type ProfileUpdatedDetail } from "../lib/fastRating";
@@ -174,8 +173,10 @@ export default function Library() {
   });
   // The top bar's buttons show and hide the two panels; the inspector's state is a preference like the side panel's.
   const [inspectorHidden, setInspectorHidden] = usePref("libraryInspectorHidden");
+  // The left panel's top-bar button wears the open tab's glyph (filters, artists or history), so it follows the tab.
   usePagePanel("left", "Φίλτρα, καλλιτέχνες και ιστορικό", "φίλτρων", facetPanel.open,
-    () => { const now = getPref("libraryFacetPanel"); setPref("libraryFacetPanel", { ...now, open: !now.open }); });
+    () => { const now = getPref("libraryFacetPanel"); setPref("libraryFacetPanel", { ...now, open: !now.open }); },
+    LIBRARY_PANEL_TAB_LABELS.find(item => item.value === facetPanel.tab)?.icon);
   usePagePanel("right", "Κομμάτι, crates και sets", "στοιχείων κομματιού", !inspectorHidden, () => setInspectorHidden(!inspectorHidden));
 
   // Wide enough, the inspector sits beside the table in the shell's right rail (so beside a dock in the page column it runs to
@@ -864,9 +865,8 @@ export default function Library() {
           {...rightHandleProps}
         />
         {/* Above the aside, not inside it: the aside's scroll-fade-y mask would fade a sticky list. */}
-        <div className="panel-head-edge flex shrink-0 items-center gap-1.5 py-2.5 pl-4 pr-2">
-          <div className="min-w-0 flex-1"><PanelTabs tabs={SIDEBAR_TABS} value={tab} ariaLabel="Καρτέλες εργαλείων" /></div>
-          <PanelToggle side="right" label={panelToggleLabel("στοιχείων κομματιού", true)} shortcut={RIGHT_PANEL_KEY} onToggle={() => setInspectorHidden(true)} />
+        <div className="panel-head-edge shrink-0 px-4 py-2.5">
+          <PanelTabs tabs={SIDEBAR_TABS} value={tab} ariaLabel="Καρτέλες εργαλείων" />
         </div>
         <aside
           ref={inspectorRef}

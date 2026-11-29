@@ -134,7 +134,7 @@ function SidebarBarToggle() {
 function PagePanelBarToggle({ side, className }: { side: PanelSide; className?: string }) {
   const panel = usePagePanels()[side];
   if (!panel) return null;
-  return <PanelToggle side={side} title={panel.title} label={panelToggleLabel(panel.name, panel.shown)} pressed={panel.shown}
+  return <PanelToggle side={side} icon={panel.icon} title={panel.title} label={panelToggleLabel(panel.name, panel.shown)} pressed={panel.shown}
     shortcut={side === "right" ? RIGHT_PANEL_KEY : undefined}
     onToggle={() => togglePagePanel(side)} className={cn("pointer-events-auto", className)} />;
 }

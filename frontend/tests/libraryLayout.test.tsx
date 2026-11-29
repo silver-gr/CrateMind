@@ -95,7 +95,7 @@ test("the inspector's tabs read «Κομμάτι», «Crates» and «Sets», eac
   for (const icon of ["SlidersHorizontal", "UserRound", "HistoryIcon"]) expect(panel).toContain(`icon: ${icon} }`);
   const tabs = [{ value: "a", label: "Κομμάτι", icon: Plus }, { value: "b", label: "Crates" }];
   const html = renderToStaticMarkup(<Tabs value="a"><PanelTabs tabs={tabs} value="a" ariaLabel="Δοκιμή" /></Tabs>);
-  // The icon shows from a 17.5rem row (a 331 px side panel, whose row also holds its hide button) with tighter, smaller triggers; from 20rem the triggers take their usual size.
+  // The icon shows from a 17.5rem row (a 320 px side panel) with tighter, smaller triggers; from 20rem the triggers take their usual size.
   expect(html.match(/<svg/g)).toHaveLength(1);
   expect(html).toContain("hidden size-[11px] shrink-0 @min-[17.5rem]/panel-tabs:block @min-[20rem]/panel-tabs:size-3");
 });

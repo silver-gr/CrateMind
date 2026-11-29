@@ -131,6 +131,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
   });
   const leftRailHost = useCallback((host: HTMLDivElement | null) => { if (host && leftHost && leftHost.parentElement !== host) host.appendChild(leftHost); }, [leftHost]);
   const [floatingSidebar, setFloatingSidebar] = useState(false);
+  // How far over the dock a toast sits: 16 px, or clear of the floating nav bar (12 px gap + about 46 px + 10 px) while it shows.
+  const toastLift = floatingSidebar ? 68 : 16;
   // Whether a page's panel stands in the left column now. The column is `display: none` without one: WebKit keeps the last
   // panel's width on the empty host (lib/pageRail.tsx).
   const [leftOccupied, setLeftOccupied] = useState(false);
@@ -211,8 +213,10 @@ export default function AppShell({ children }: { children: ReactNode }) {
           theme={theme}
           position="bottom-center"
           // Toasts time out; a task's outcome (TASK_RESULT_TOAST) stays until closed with the X.
-          offset={{ bottom: totalHeight + 16, right: 16 }}
-          mobileOffset={{ bottom: totalHeight + 16, right: 16, left: 16 }}
+          // Above the dock, and above the floating nav bar while the sidebar is folded to it (it stands 12 px over the
+          // dock and is about 46 px tall).
+          offset={{ bottom: totalHeight + toastLift, right: 16 }}
+          mobileOffset={{ bottom: totalHeight + toastLift, right: 16, left: 16 }}
           // The widest a toast may get; each toast is as wide as its text needs (see `toast` below), centred in this.
           // pointer-events: a modal dialog (Settings) sets `none` on <body>, which toasts would inherit: their X and
           // actions stay clickable over it (SettingsDialog lets a click on a toast through without closing).

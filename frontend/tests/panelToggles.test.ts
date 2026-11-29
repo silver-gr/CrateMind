@@ -146,17 +146,26 @@ describe("a page tells the top bar which side panels it has", () => {
     expect(library).toContain('if (tabParam === "crates" || tabParam === "sets") { setTab(tabParam); setPref("libraryInspectorHidden", false); }');
     expect(library).toContain("if (inspectorHidden) flushSync(() => setInspectorHidden(false));");
   });
-  test("each panel's own header holds its hide button, named after the panel", () => {
-    expect(read("../src/pages/SetBuilder.tsx")).toContain('<PanelToggle side="left" label={panelToggleLabel("υποψηφίων tracks", true)}');
-    expect(read("../src/pages/SetBuilder.tsx")).toContain('<PanelToggle side="right" label={panelToggleLabel("επιλεγμένου set", true)}');
-    expect(read("../src/components/library/LibrarySidePanel.tsx")).toContain('<PanelToggle side="left" label={panelToggleLabel("φίλτρων", true)}');
-    expect(read("../src/pages/Library.tsx")).toContain('<PanelToggle side="right" label={panelToggleLabel("στοιχείων κομματιού", true)}');
-    expect(read("../src/pages/TaggingQueue.tsx")).toContain('<PanelToggle side="right" label={panelToggleLabel("πλαϊνού panel", true)}');
-    // One button for all of them: the app's tooltip, a 24 px target, a panel glyph per side.
+  test("no panel has a hide button in its own header (the owner, 2026-11-29): the top bar's buttons show and hide them", () => {
+    for (const path of ["../src/pages/SetBuilder.tsx", "../src/components/library/LibrarySidePanel.tsx", "../src/pages/Library.tsx", "../src/pages/TaggingQueue.tsx"]) {
+      expect(read(path)).not.toContain("<PanelToggle");
+    }
+    // One button for the top bar and the rail: the app's tooltip, a 24 px target, the side's panel glyph or the panel's own.
     const button = read("../src/components/ui/PanelToggle.tsx");
     expect(button).toMatch(/export const panelToggleButton = "flex size-6 shrink-0 /);
-    expect(button).toContain("const Icon = side === \"left\" ? PanelLeft : PanelRight;");
+    expect(button).toContain("const Icon = icon ?? (side === \"left\" ? PanelLeft : PanelRight);");
     expect(button).toContain("aria-label={title ?? label} aria-pressed={pressed}");
+    // A shown panel's glyph is cyan on no fill; a hidden one's is muted.
+    expect(button).toContain('className={cn(panelToggleButton, pressed && "text-cm-cyan hover:text-cm-cyan", className)}');
+    expect(button).not.toContain("bg-cm-contrast/8 text-cm-text");
+  });
+  test("a left panel wears its own glyph beside the sidebar's: the Library's open tab, Set Builder's library mark", () => {
+    const library = read("../src/pages/Library.tsx");
+    expect(library).toContain("LIBRARY_PANEL_TAB_LABELS.find(item => item.value === facetPanel.tab)?.icon);");
+    expect(read("../src/pages/SetBuilder.tsx")).toContain("() => setCandidatesFolded(!candidatesFolded), LibraryIcon);");
+    expect(read("../src/components/layout/TopBar.tsx")).toContain("<PanelToggle side={side} icon={panel.icon} title={panel.title}");
+    // The store republishes when only the glyph changes (a tab change in the Library's left panel).
+    expect(read("../src/lib/pagePanels.ts")).toContain("now.shown === panel.shown && now.icon === panel.icon)");
   });
 });
 

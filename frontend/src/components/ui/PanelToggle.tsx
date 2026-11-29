@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { LucideIcon } from "lucide-react";
 import { cn } from "../../lib/cn";
 import { PanelLeft, PanelRight } from "../../lib/icons";
 import { Kbd } from "./KeyboardHint";
@@ -13,13 +14,15 @@ export function TipWithKey({ children, shortcut }: { children: ReactNode; shortc
 }
 
 /**
- * The button that shows or hides a side panel: in the panel's own header (it hides), in the top bar and on the sidebar's rail
- * (it shows and hides). One glyph per side, whatever the state, as a window's sidebar button. `label` is the tooltip and the
+ * The button that shows or hides a side panel: in the top bar and on the sidebar's rail. One glyph per side (or the panel's
+ * own `icon`), whatever the state; in the top bar a shown panel's glyph is cyan on no fill, a hidden one's muted. `label` is the tooltip and the
  * accessible name («Απόκρυψη φίλτρων»); with `pressed` (the top bar) the name is the panel's `title` and the state is
  * aria-pressed, so the name does not change with the state.
  */
-export function PanelToggle({ side, label, title, pressed, shortcut, onToggle, tooltipSide = "bottom", className }: {
+export function PanelToggle({ side, icon, label, title, pressed, shortcut, onToggle, tooltipSide = "bottom", className }: {
   side: "left" | "right";
+  /** The panel's own glyph in place of the side's panel glyph. */
+  icon?: LucideIcon;
   label: string;
   title?: string;
   pressed?: boolean;
@@ -28,14 +31,14 @@ export function PanelToggle({ side, label, title, pressed, shortcut, onToggle, t
   tooltipSide?: "top" | "right" | "bottom" | "left";
   className?: string;
 }) {
-  const Icon = side === "left" ? PanelLeft : PanelRight;
+  const Icon = icon ?? (side === "left" ? PanelLeft : PanelRight);
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <button type="button" onClick={onToggle} aria-label={title ?? label} aria-pressed={pressed}
           aria-keyshortcuts={shortcut ? (shortcut.startsWith("⌘") ? `Meta+${shortcut.slice(1)}` : shortcut.replace("Ctrl", "Control")) : undefined}
           data-panel-toggle={side}
-          className={cn(panelToggleButton, pressed && "bg-cm-contrast/8 text-cm-text", className)}>
+          className={cn(panelToggleButton, pressed && "text-cm-cyan hover:text-cm-cyan", className)}>
           <Icon aria-hidden />
         </button>
       </TooltipTrigger>
