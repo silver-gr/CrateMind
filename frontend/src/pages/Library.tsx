@@ -53,7 +53,7 @@ import { ANALYSIS_FINISHED, BPM_UPDATED, applyBpmFields, queryHasBpmFilter, type
 import { sortTracks, type SortKey } from "../lib/trackSort";
 import { hasSortToken, librarySideBySide, totalDurationLabel } from "../lib/libraryExtras";
 import { PageLeftRail, PageRail, PageRailContext, SIDE_PANEL_WIDTH, useLeftRailShown } from "../lib/pageRail";
-import { panelToggleLabel, usePagePanel } from "../lib/pagePanels";
+import { RIGHT_PANEL_KEY, panelToggleLabel, usePagePanel } from "../lib/pagePanels";
 import { PanelToggle } from "../components/ui/PanelToggle";
 import { useSessionPlays } from "../lib/useSessionPlays";
 import { beginBlankFetch, blankList, rememberBlankScroll, storeBlankList } from "../lib/libraryListCache";
@@ -860,13 +860,13 @@ export default function Library() {
           isDragging={isRightDragging}
           ariaLabel="Αλλαγή πλάτους δεξιού panel"
           className={cn("absolute inset-y-0 -left-1.5 z-30", wide ? "flex" : "hidden")}
-          collapse={{ side: "left" }}
+          collapse={{ side: "left", shortcut: RIGHT_PANEL_KEY }}
           {...rightHandleProps}
         />
         {/* Above the aside, not inside it: the aside's scroll-fade-y mask would fade a sticky list. */}
         <div className="panel-head-edge flex shrink-0 items-center gap-1.5 py-2.5 pl-4 pr-2">
           <div className="min-w-0 flex-1"><PanelTabs tabs={SIDEBAR_TABS} value={tab} ariaLabel="Καρτέλες εργαλείων" /></div>
-          <PanelToggle side="right" label={panelToggleLabel("στοιχείων κομματιού", true)} onToggle={() => setInspectorHidden(true)} />
+          <PanelToggle side="right" label={panelToggleLabel("στοιχείων κομματιού", true)} shortcut={RIGHT_PANEL_KEY} onToggle={() => setInspectorHidden(true)} />
         </div>
         <aside
           ref={inspectorRef}

@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { CLICK_SLOP_PX, pressIsClick } from "../src/lib/useResizable";
 import { claimPagePanel, pagePanelsSnapshot, panelToggleLabel, reportPagePanel, togglePagePanel } from "../src/lib/pagePanels";
 import { isSidebarShortcut, sidebarShortcutText, sidebarToggleLabel } from "../src/lib/sidebarState";
-import { HANDLE_CLICK_TIP, HANDLE_DRAG_TIP } from "../src/components/ui/ResizeHandle";
+import { HANDLE_CLICK_TIP, HANDLE_DRAG_TIP, HANDLE_RESET_TIP } from "../src/components/ui/ResizeHandle";
+import { isRightPanelShortcut, rightPanelShortcutText } from "../src/lib/pagePanels";
 
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
 const key = (over: Partial<Parameters<typeof isSidebarShortcut>[0]>) =>
@@ -20,24 +21,29 @@ describe("a resize handle's press: a click folds the panel, a drag resizes it", 
     expect(hook).toContain("travel = Math.max(travel, Math.abs(currentCoord - startCoord));");
     expect(hook).toContain("if (clickAction && pressIsClick(travel)) return;");
     expect(hook).toContain("if (clickAction && pressIsClick(travel)) { clickAction(); return; }");
-    // A Control-press (the Mac's right-click) never hides the panel.
-    expect(hook).toContain("const clickAction = e.ctrlKey ? null : click.current;");
+    // A right-click or a Control-press (the Mac's right-click) starts no drag and never hides the panel: it resets the size.
+    expect(hook).toContain("if (e.button !== 0 || e.ctrlKey) return;");
+    expect(hook).toMatch(/const onContextMenu = useCallback\(\s*\(e: ReactMouseEvent\) => \{\s*e\.preventDefault\(\);\s*e\.stopPropagation\(\);\s*reset\(\);/);
+    expect(hook).toMatch(/onDoubleClick: clickable \? NO_RESET : reset,\s*onContextMenu,/);
     // A handle without a click behaves as before: every move resizes and a double-click resets.
     expect(hook).toContain("onDoubleClick: clickable ? NO_RESET : reset,");
     // Enter on the focused handle still resets a clickable one.
     expect(hook).toContain('else if (e.key === "Enter") next = initial;');
   });
-  test("the tooltip's two lines, with the shortcut on the app sidebar's handle only", () => {
+  test("the tooltip's lines, with Cmd+B on the app sidebar's handle and Cmd+. on the right panels' handles", () => {
     expect(HANDLE_CLICK_TIP).toBe("Κλικ για σύμπτυξη");
     expect(HANDLE_DRAG_TIP).toBe("Σύρε για αλλαγή πλάτους");
+    expect(HANDLE_RESET_TIP).toBe("Δεξί κλικ για αρχικό πλάτος");
     const handle = read("../src/components/ui/ResizeHandle.tsx");
     // The app's own tooltip, never a second system; a plain handle keeps its native title.
     expect(handle).toContain('import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";');
-    expect(handle).toContain('title={collapse ? undefined : "Σύρετε για αλλαγή μεγέθους · διπλό κλικ για επαναφορά"}');
+    expect(handle).toContain('title={collapse ? undefined : "Σύρετε για αλλαγή μεγέθους · διπλό ή δεξί κλικ για επαναφορά"}');
     expect(handle).toContain("<Tooltip open={isDragging ? false : undefined}>");
     const users = ["../src/components/layout/Sidebar.tsx", "../src/components/library/LibrarySidePanel.tsx", "../src/pages/Library.tsx", "../src/pages/SetBuilder.tsx", "../src/pages/TaggingQueue.tsx"];
     const withShortcut = users.filter(path => /collapse=\{\{ side: "(left|right)", shortcut \}\}/.test(read(path)));
     expect(withShortcut).toEqual(["../src/components/layout/Sidebar.tsx"]);
+    const withRightKey = users.filter(path => read(path).includes('collapse={{ side: "left", shortcut: RIGHT_PANEL_KEY }}'));
+    expect(withRightKey).toEqual(["../src/pages/Library.tsx", "../src/pages/SetBuilder.tsx", "../src/pages/TaggingQueue.tsx"]);
     for (const path of users) expect(read(path), path).toMatch(/collapse=\{\{ side: "(left|right)"/);
     // The dock's and the lanes' horizontal handles, and the player's own, do not fold anything.
     for (const path of ["../src/components/DeckDock.tsx", "../src/components/DeckViewSlot.tsx", "../src/components/MiniPlayer.tsx", "../src/components/layout/AppShell.tsx"]) {
@@ -153,3 +159,30 @@ describe("a page tells the top bar which side panels it has", () => {
     expect(button).toContain("aria-label={title ?? label} aria-pressed={pressed}");
   });
 });
+
+describe("the right panel's shortcut", () => {
+  const dot = (over: Partial<{ key: string; code: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; repeat: boolean }>) =>
+    ({ key: ".", code: "Period", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, repeat: false, ...over });
+  test("Cmd+. on a Mac, Ctrl+. elsewhere, on the full-stop key, once per press", () => {
+    expect(isRightPanelShortcut(dot({ metaKey: true }), true)).toBe(true);
+    expect(isRightPanelShortcut(dot({ ctrlKey: true }), false)).toBe(true);
+    expect(isRightPanelShortcut({ key: ".", metaKey: true, ctrlKey: false, altKey: false, shiftKey: false }, true)).toBe(true);
+    expect(isRightPanelShortcut(dot({ ctrlKey: true }), true)).toBe(false);
+    expect(isRightPanelShortcut(dot({ metaKey: true }), false)).toBe(false);
+    expect(isRightPanelShortcut(dot({ metaKey: true, shiftKey: true }), true)).toBe(false);
+    expect(isRightPanelShortcut(dot({ metaKey: true, repeat: true }), true)).toBe(false);
+    expect(isRightPanelShortcut(dot({ metaKey: true, key: ",", code: "Comma" }), true)).toBe(false);
+    expect(rightPanelShortcutText(true)).toBe("⌘.");
+    expect(rightPanelShortcutText(false)).toBe("Ctrl+.");
+  });
+  test("the top bar handles it: only on a page with a right panel, never behind a dialog", () => {
+    const bar = read("../src/components/layout/TopBar.tsx");
+    expect(bar).toContain("if (event.defaultPrevented || !isRightPanelShortcut(event, mac) || hasOpenSurface() || !pagePanelsSnapshot().right) return;");
+    expect(bar).toMatch(/event\.preventDefault\(\);\s*togglePagePanel\("right"\);/);
+    expect(bar).toMatch(/export default function TopBar\(\) \{\s*useRightPanelShortcut\(\);/);
+    // No native menu item owns the key, so the page sees it in every host.
+    expect(read("../../native/src-tauri/src/lib.rs")).not.toMatch(/CmdOrCtrl\+\./);
+    expect(read("../src/components/ShortcutsDialog.tsx")).toContain('<KeyboardHint keys={["⌘", "."]} label="Δεξί panel: απόκρυψη / εμφάνιση" />');
+  });
+});
+

@@ -36,7 +36,7 @@ import { SectionHeader } from "../components/ui/SectionHeader";
 import { ResizeHandle } from "../components/ui/ResizeHandle";
 import { useResizable } from "../lib/useResizable";
 import { LEFT_PANEL_WIDTH, PageLeftRail, PageRail, SIDE_PANEL_WIDTH } from "../lib/pageRail";
-import { panelToggleLabel, usePagePanel } from "../lib/pagePanels";
+import { RIGHT_PANEL_KEY, panelToggleLabel, usePagePanel } from "../lib/pagePanels";
 import { setSidebarCollapsed } from "../lib/sidebarState";
 import { PanelToggle } from "../components/ui/PanelToggle";
 import { api } from "../lib/api";
@@ -905,13 +905,13 @@ export default function SetBuilder() {
           style={{ width: `${rightPanelWidth}px` }}
           className={`relative shrink-0 flex-col h-full border-l border-cm-contrast/10 ${analysisFolded ? "hidden" : "flex"}`}
         >
-          <PanelToggle side="right" label={panelToggleLabel("επιλεγμένου set", true)} onToggle={() => setAnalysisFolded(true)} className={PANEL_FOLD_AT} />
+          <PanelToggle side="right" label={panelToggleLabel("επιλεγμένου set", true)} shortcut={RIGHT_PANEL_KEY} onToggle={() => setAnalysisFolded(true)} className={PANEL_FOLD_AT} />
           <ResizeHandle
             orientation="vertical"
             isDragging={isRightDragging}
             ariaLabel="Αλλαγή πλάτους panel ανάλυσης"
             className="absolute -left-1.5 inset-y-0 z-30"
-            collapse={{ side: "left" }}
+            collapse={{ side: "left", shortcut: RIGHT_PANEL_KEY }}
             {...rightHandleProps}
           />
           <ActionContextMenu menu={{ entries: () => setEntries }} pick={() => (setId !== null && loadedSetId === setId ? setId : null)}>

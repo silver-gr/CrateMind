@@ -33,7 +33,7 @@ export function PanelToggle({ side, label, title, pressed, shortcut, onToggle, t
     <Tooltip>
       <TooltipTrigger asChild>
         <button type="button" onClick={onToggle} aria-label={title ?? label} aria-pressed={pressed}
-          aria-keyshortcuts={shortcut ? (shortcut.startsWith("⌘") ? "Meta+B" : "Control+B") : undefined}
+          aria-keyshortcuts={shortcut ? (shortcut.startsWith("⌘") ? `Meta+${shortcut.slice(1)}` : shortcut.replace("Ctrl", "Control")) : undefined}
           data-panel-toggle={side}
           className={cn(panelToggleButton, pressed && "bg-cm-contrast/8 text-cm-text", className)}>
           <Icon aria-hidden />

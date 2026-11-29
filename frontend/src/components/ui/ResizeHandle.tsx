@@ -10,7 +10,8 @@ export interface ResizeHandleProps extends HTMLAttributes<HTMLDivElement> {
   ariaLabel?: string;
   /**
    * A side panel's handle: a click folds the panel and a drag resizes it (the press is told apart in useResizable's `onClick`).
-   * The tooltip then says both, on the side given, with the shortcut when the panel has one (the app sidebar's Cmd+B).
+   * The tooltip then says both and the right-click reset, on the side given, with the shortcut when the panel has one (the
+   * app sidebar's Cmd+B, a page's right panel's Cmd+.).
    */
   collapse?: { side: "left" | "right"; shortcut?: string };
 }
@@ -18,6 +19,7 @@ export interface ResizeHandleProps extends HTMLAttributes<HTMLDivElement> {
 /** The two lines of a collapsing handle's tooltip. */
 export const HANDLE_CLICK_TIP = "Κλικ για σύμπτυξη";
 export const HANDLE_DRAG_TIP = "Σύρε για αλλαγή πλάτους";
+export const HANDLE_RESET_TIP = "Δεξί κλικ για αρχικό πλάτος";
 
 /**
  * Visual drag handle for resizing sidebars and panels.
@@ -41,7 +43,7 @@ export function ResizeHandle({
       tabIndex={0}
       aria-orientation={orientation}
       aria-label={ariaLabel}
-      title={collapse ? undefined : "Σύρετε για αλλαγή μεγέθους · διπλό κλικ για επαναφορά"}
+      title={collapse ? undefined : "Σύρετε για αλλαγή μεγέθους · διπλό ή δεξί κλικ για επαναφορά"}
       className={cn(
         "group flex touch-none select-none items-center justify-center transition-colors focus-visible:outline-none",
         isVertical ? "w-3 cursor-col-resize" : "h-3 cursor-row-resize",
@@ -80,6 +82,7 @@ export function ResizeHandle({
       <TooltipContent side={collapse.side}>
         <TipWithKey shortcut={collapse.shortcut}>{HANDLE_CLICK_TIP}</TipWithKey>
         <span className="block whitespace-nowrap text-cm-muted">{HANDLE_DRAG_TIP}</span>
+        <span className="block whitespace-nowrap text-cm-muted">{HANDLE_RESET_TIP}</span>
       </TooltipContent>
     </Tooltip>
   );

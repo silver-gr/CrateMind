@@ -5,6 +5,7 @@
  * so the bar shows no button for it.
  */
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { isMacPlatform } from "./settingsWindow";
 
 export type PanelSide = "left" | "right";
 /** `title` names the panel («Υποψήφια tracks»); `name` is what follows «Απόκρυψη» / «Εμφάνιση» («υποψηφίων tracks»). */
@@ -56,6 +57,20 @@ export function usePagePanel(side: PanelSide, title: string, name: string, shown
   useLayoutEffect(() => claimPagePanel(side, () => latest.current()), [side]);
   useLayoutEffect(() => { reportPagePanel(side, { title, name, shown }); }, [side, title, name, shown]);
 }
+
+type KeyLike = { key: string; code?: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; repeat?: boolean };
+
+/** Cmd+. on a Mac, Ctrl+. elsewhere: shows or hides the open page's right panel (`code` keeps it on the full-stop key). */
+export function isRightPanelShortcut(event: KeyLike, mac: boolean): boolean {
+  if (event.repeat || event.altKey || event.shiftKey) return false;
+  if (mac ? !event.metaKey || event.ctrlKey : !event.ctrlKey || event.metaKey) return false;
+  return event.code === "Period" || (event.code === undefined && event.key === ".");
+}
+
+/** The shortcut as the tooltips and the shortcuts sheet show it. */
+export const rightPanelShortcutText = (mac: boolean) => (mac ? "⌘." : "Ctrl+.");
+/** The same, for this machine: the right panels' header buttons and handles show it. */
+export const RIGHT_PANEL_KEY = rightPanelShortcutText(isMacPlatform());
 
 /** For tests: what the store holds. */
 export const pagePanelsSnapshot = () => panels;

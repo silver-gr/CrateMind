@@ -1,6 +1,6 @@
 import { preferenceStorage } from "./preferenceStorage";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
 
 export interface UseResizableOptions {
   direction: "horizontal" | "vertical";
@@ -16,8 +16,8 @@ export interface UseResizableOptions {
   reverse?: boolean;
   /**
    * A press on the handle that ends without moving more than CLICK_SLOP_PX is a click: the size stays as it was and this runs
-   * (a side panel folds). With it the double-click reset is given up, as the first click already hides the handle; Enter on
-   * the focused handle still resets the size.
+   * (a side panel folds). With it the double-click reset is given up, as the first click already hides the handle; a
+   * right-click on the handle (every handle, clickable or not) and Enter on the focused handle reset the size.
    */
   onClick?: () => void;
 }
@@ -84,8 +84,9 @@ export function useResizable({
 
   const onPointerDown = useCallback(
     (e: ReactPointerEvent) => {
-      // Primary button only
-      if (e.button !== 0) return;
+      // A plain primary press only: a right-click or a Control-press (the Mac's right-click) resets the size instead
+      // (onContextMenu below), so it must start no drag whose release would store the old size over the reset.
+      if (e.button !== 0 || e.ctrlKey) return;
       e.preventDefault();
       e.stopPropagation();
 
@@ -98,8 +99,7 @@ export function useResizable({
       document.body.style.userSelect = "none";
 
       let latestSize = startSize;
-      // A Control-press is the Mac's right-click: it can still drag, but its release never hides the panel.
-      const clickAction = e.ctrlKey ? null : click.current;
+      const clickAction = click.current;
       // The farthest the press went from its start: within the slop it resizes nothing, and its release is a click.
       let travel = 0;
 
@@ -148,6 +148,17 @@ export function useResizable({
     [direction, reverse, min, max, initial, persist],
   );
 
+  // A right-click on the handle puts the size back to its default (what a double-click did before a click came to fold
+  // side panels). It never reaches a context menu around the handle.
+  const onContextMenu = useCallback(
+    (e: ReactMouseEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      reset();
+    },
+    [reset],
+  );
+
   // Sync back to storage whenever size changes externally if needed
   useEffect(() => {
     sizeRef.current = size;
@@ -161,6 +172,7 @@ export function useResizable({
     handleProps: {
       onPointerDown,
       onDoubleClick: clickable ? NO_RESET : reset,
+      onContextMenu,
       onKeyDown,
       "aria-valuenow": size,
       "aria-valuemin": min,

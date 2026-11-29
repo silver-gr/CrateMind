@@ -43,7 +43,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "../components/ui/popove
 import { Textarea } from "../components/ui/textarea";
 import { useResizable } from "../lib/useResizable";
 import { PageRail, SIDE_PANEL_WIDTH } from "../lib/pageRail";
-import { panelToggleLabel, usePagePanel } from "../lib/pagePanels";
+import { RIGHT_PANEL_KEY, panelToggleLabel, usePagePanel } from "../lib/pagePanels";
 import { PanelToggle } from "../components/ui/PanelToggle";
 import { ResizeHandle } from "../components/ui/ResizeHandle";
 import {
@@ -908,7 +908,7 @@ export default function TaggingQueue() {
             isDragging={isRightDragging}
             ariaLabel="Αλλαγή πλάτους δεξιού panel"
             className="absolute -left-1.5 inset-y-0 z-30"
-            collapse={{ side: "left" }}
+            collapse={{ side: "left", shortcut: RIGHT_PANEL_KEY }}
             {...rightHandleProps}
           />
           <aside className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4">
@@ -917,7 +917,7 @@ export default function TaggingQueue() {
               {/* The panel's first caption row holds its hide button, pulled into the row's height. */}
               <div className="mb-3 flex items-center justify-between gap-2 micro-label text-cm-faint">
                 Πληκτρολόγιο
-                <PanelToggle side="right" label={panelToggleLabel("πλαϊνού panel", true)} onToggle={() => setPanelHidden(true)} className="-my-1.5 -mr-1.5" />
+                <PanelToggle side="right" label={panelToggleLabel("πλαϊνού panel", true)} shortcut={RIGHT_PANEL_KEY} onToggle={() => setPanelHidden(true)} className="-my-1.5 -mr-1.5" />
               </div>
               <div className="flex flex-col gap-3">
                 {queueShortcuts().map((group) => (

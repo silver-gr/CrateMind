@@ -12,7 +12,8 @@ import { barChip, TopBarRecord } from "../RecordingControls";
 import { ThemeToggle } from "../ui/ThemeToggle";
 import { BackgroundSettingsButton, LoudnessBarButton, barIcon } from "./AppearanceControls";
 import { isMacPlatform, openSettings } from "../../lib/settingsWindow";
-import { panelToggleLabel, togglePagePanel, usePagePanels, type PanelSide } from "../../lib/pagePanels";
+import { hasOpenSurface } from "../../lib/keyboardGuard";
+import { RIGHT_PANEL_KEY, isRightPanelShortcut, pagePanelsSnapshot, panelToggleLabel, togglePagePanel, usePagePanels, type PanelSide } from "../../lib/pagePanels";
 import { sidebarShortcutText, sidebarToggleLabel, toggleSidebar, useSidebarCollapsed } from "../../lib/sidebarState";
 import { PanelToggle } from "../ui/PanelToggle";
 
@@ -134,7 +135,26 @@ function PagePanelBarToggle({ side, className }: { side: PanelSide; className?: 
   const panel = usePagePanels()[side];
   if (!panel) return null;
   return <PanelToggle side={side} title={panel.title} label={panelToggleLabel(panel.name, panel.shown)} pressed={panel.shown}
+    shortcut={side === "right" ? RIGHT_PANEL_KEY : undefined}
     onToggle={() => togglePagePanel(side)} className={cn("pointer-events-auto", className)} />;
+}
+
+/**
+ * Cmd+. (Mac) / Ctrl+. shows and hides the open page's right panel, in text fields too. On a page without one the key is
+ * left alone, and so it is while a dialog or menu is open (as Cmd+B). Handled in the page in every host: no native menu
+ * item owns it.
+ */
+function useRightPanelShortcut() {
+  useEffect(() => {
+    const mac = isMacPlatform();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || !isRightPanelShortcut(event, mac) || hasOpenSurface() || !pagePanelsSnapshot().right) return;
+      event.preventDefault();
+      togglePagePanel("right");
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
 }
 
 /**
@@ -150,6 +170,7 @@ function PagePanelBarToggle({ side, className }: { side: PanelSide; className?: 
  * (`traffic_light_position` in native/src-tauri/src/lib.rs).
  */
 export default function TopBar() {
+  useRightPanelShortcut();
   const host = useMarker();
   const mac = host === "overlay";
   const windows = host === "custom";
