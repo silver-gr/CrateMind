@@ -39,6 +39,8 @@
           radial-gradient(100% 66% at 100% -8%, oklch(0.62 0.20 300 / 0.13), transparent 60%),
           radial-gradient(120% 56% at 58% 118%, oklch(0.80 0.18 128 / 0.06), transparent 62%),
           linear-gradient(oklch(0.185 0.042 274), oklch(0.15 0.036 274));
+        /* What lies under the 1 px border ring (the card's own base colour). */
+        --card-floor: linear-gradient(oklch(0.17 0.04 274), oklch(0.17 0.04 274));
         /* Side spread stays inside the 40 px window margin, so the transparent window never cuts a shadow edge. */
         --elev: inset 0 1px 0 oklch(1 0 0 / 0.08), 0 1px 2px oklch(0 0 0 / 0.30), 0 24px 48px -16px oklch(0.03 0.02 274 / 0.72);
         --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -73,6 +75,7 @@
           radial-gradient(100% 66% at 100% -8%, oklch(0.80 0.10 300 / 0.22), transparent 60%),
           radial-gradient(120% 56% at 58% 118%, oklch(0.90 0.12 128 / 0.22), transparent 62%),
           linear-gradient(oklch(0.995 0.004 274), oklch(0.975 0.010 274));
+        --card-floor: linear-gradient(oklch(0.985 0.007 274), oklch(0.985 0.007 274));
         --elev: inset 0 1px 0 oklch(1 0 0), 0 1px 2px oklch(0.30 0.06 274 / 0.08), 0 24px 48px -18px oklch(0.35 0.10 274 / 0.30);
       }
       @media (prefers-contrast: more) {
@@ -95,47 +98,34 @@
         background: transparent;
       }
 
+      /* The angle of the lit lip on the card's border. Registered, so it can be animated without a script. */
+      @property --ring-angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
       .card {
+        --ring-1: var(--cyan);
+        --ring-2: var(--violet);
         position: relative;
         width: 100%;
         max-width: 440px;
-        border: 1px solid var(--border);
+        /* The border is drawn by the background: the card's own layers stop at the padding edge, and under the 1 px
+           border run a conic gradient (the app's hairline all round, the lit lip of the brand's two accents travelling
+           along it) and the card's base colour. No mask and no rotating layer: a square larger than the card, turned
+           under a mask, flashed in WebKit once the large splash made it wider than a layer tile (2026-11-29). */
+        border: 1px solid transparent;
         border-radius: 24px;
-        background: var(--card);
+        background-image:
+          var(--card),
+          conic-gradient(from calc(65deg + var(--ring-angle)), var(--border) 0 64%, oklch(from var(--ring-1) l c h / 0.8) 77%, oklch(from var(--ring-2) l c h / 0.8) 87%, var(--border) 100%),
+          var(--card-floor);
+        background-origin: padding-box, padding-box, padding-box, padding-box, border-box, border-box;
+        background-clip: padding-box, padding-box, padding-box, padding-box, border-box, border-box;
         box-shadow: var(--elev);
         text-align: center;
         -webkit-user-select: none;
         user-select: none;
-        animation: rise 360ms var(--ease-out) both;
+        /* The lip starts at the top, where it rests under reduced motion and where @property is not supported. */
+        animation: rise 360ms var(--ease-out) both, orbit 9s linear infinite;
       }
-      /* The lit lip of the app's glass, in the brand's two accents, travelling round the card's border: a conic
-         gradient on a square larger than the card's diagonal, turned by transform alone and masked down to the 1 px
-         border ring. It starts at the top, where it rests under reduced motion. */
-      .ring {
-        position: absolute;
-        inset: -1px;
-        padding: 1px;
-        border-radius: 25px;
-        overflow: hidden;
-        pointer-events: none;
-        -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-        -webkit-mask-composite: xor;
-        mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-        mask-composite: exclude;
-      }
-      .ring::before {
-        content: "";
-        position: absolute;
-        left: 50%;
-        top: 50%;
-        width: 170%;
-        aspect-ratio: 1;
-        background: conic-gradient(from 65deg, transparent 0 64%, var(--cyan) 77%, var(--violet) 87%, transparent 100%);
-        opacity: .8;
-        transform: translate(-50%, -50%);
-        animation: orbit 9s linear infinite;
-      }
-      @keyframes orbit { to { transform: translate(-50%, -50%) rotate(360deg); } }
+      @keyframes orbit { to { --ring-angle: 360deg; } }
       .stage { position: relative; isolation: isolate; overflow: hidden; border-radius: 23px 23px 0 0; padding: 36px 36px 30px; }
 
       /* ── The symbol: the colour logo at the About window's size, on its turning record ── */
@@ -262,7 +252,7 @@
 
       /* ── Failure ── */
       /* The record stops and the lip turns amber and rests at the top; the symbol steps back and the message and the way out lead. */
-      [data-state="error"] .ring::before { background: conic-gradient(from 65deg, transparent 0 68%, var(--amber) 82%, transparent 96%); animation: none; }
+      [data-state="error"] .card { --ring-1: var(--amber); --ring-2: var(--amber); animation: none; }
       [data-state="error"] .mark { width: 88px; height: 88px; margin-bottom: 12px; opacity: .45; }
       [data-state="error"] .disc, [data-state="error"] .glow, [data-state="error"] .foot { display: none; }
       [data-state="error"] .wordmark { font-size: 30px; }
@@ -336,14 +326,13 @@
       @media (prefers-reduced-motion: reduce) {
         .card { animation-name: fade; animation-duration: 240ms; }
         /* The record and the lip stand still. */
-        .mark, .disc, .disc::before, .ring::before { animation: none; }
+        .mark, .disc, .disc::before { animation: none; }
         #startup-retry:not([hidden]) { @starting-style { transform: none; } }
       }
     </style>
   </head>
   <body>
     <main class="card" data-tauri-drag-region="deep" aria-labelledby="startup-title">
-      <div class="ring" aria-hidden="true"></div>
       <div class="stage">
         <div class="mark" aria-hidden="true">
           <span class="disc"></span>

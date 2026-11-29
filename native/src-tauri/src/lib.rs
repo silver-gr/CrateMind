@@ -38,6 +38,14 @@ fn show_splash(window: &tauri::WebviewWindow) -> tauri::Result<()> {
     window.hide()
 }
 const SPLASH_SIZE: (f64, f64) = (520.0, 640.0);
+// TEMPORARY (the owner, 2026-11-29, while the new splash is being looked at): the splash stays up at least this long on
+// every launch, however fast the backend starts. Remove this constant, SPLASH_SHOWN and the wait in the hand-off when told.
+const SPLASH_MIN_SHOW: Duration = Duration::from_secs(5);
+static SPLASH_SHOWN: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+// How long the launch splash must still stay up (zero once SPLASH_MIN_SHOW has passed, or when it was never shown).
+fn splash_wait(shown: Option<std::time::Instant>, now: std::time::Instant) -> Duration {
+    shown.map_or(Duration::ZERO, |at| SPLASH_MIN_SHOW.saturating_sub(now.saturating_duration_since(at)))
+}
 // The large splash (an 800 x 850 card, native/startup/index.html), used when the screen's work area has room for it.
 const SPLASH_SIZE_LARGE: (f64, f64) = (880.0, 930.0);
 // `work` is a monitor's work area in logical units (x, y, width, height); an unknown screen gets the small splash.
@@ -275,8 +283,20 @@ pub fn run() {
                             let _ = window.eval(host_script());
                             // First backend load of this cycle: hand off from the splash to main.
                             if !page_loaded.swap(true, Ordering::AcqRel) {
-                                let _ = window.show(); let _ = window.set_focus();
-                                if let Some(splash) = window.app_handle().get_webview_window("splash") { let _ = splash.hide(); }
+                                let hand_off = |window: &tauri::WebviewWindow| {
+                                    let _ = window.show(); let _ = window.set_focus();
+                                    if let Some(splash) = window.app_handle().get_webview_window("splash") { let _ = splash.hide(); }
+                                };
+                                // TEMPORARY: see SPLASH_MIN_SHOW. After the wait, hand off only if this load still stands
+                                // (no quit, and no failure that put the splash back in charge meanwhile).
+                                let wait = splash_wait(SPLASH_SHOWN.get().copied(), std::time::Instant::now());
+                                if wait.is_zero() { hand_off(&window); } else {
+                                    let (window, still_loaded) = (window.clone(), page_loaded.clone());
+                                    std::thread::spawn(move || {
+                                        std::thread::sleep(wait);
+                                        if still_loaded.load(Ordering::Acquire) && !window.state::<Arc<Host>>().stop.load(Ordering::Acquire) { hand_off(&window); }
+                                    });
+                                }
                             }
                         }
                     }
@@ -379,6 +399,7 @@ pub fn run() {
             });
             // Main stays hidden until the backend page loads; the splash card covers startup.
             splash.show()?;
+            let _ = SPLASH_SHOWN.set(std::time::Instant::now());
             let midi_thread = midi::spawn(window.clone(), host.stop.clone(), navigation.clone(), loaded.clone());
             // Experimental VST3 master host: one loopback listener for the whole run; its port goes into every init record.
             #[cfg(target_os = "macos")]
@@ -530,7 +551,17 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::{menu_script, splash_origin, splash_size, SPLASH_SIZE, SPLASH_SIZE_LARGE};
+    use super::{menu_script, splash_origin, splash_size, splash_wait, SPLASH_MIN_SHOW, SPLASH_SIZE, SPLASH_SIZE_LARGE};
+    use std::time::{Duration, Instant};
+    #[test]
+    fn the_launch_splash_stays_up_for_its_minimum_time() {
+        let shown = Instant::now();
+        assert_eq!(splash_wait(Some(shown), shown), SPLASH_MIN_SHOW);
+        assert_eq!(splash_wait(Some(shown), shown + Duration::from_secs(2)), SPLASH_MIN_SHOW - Duration::from_secs(2));
+        assert_eq!(splash_wait(Some(shown), shown + SPLASH_MIN_SHOW), Duration::ZERO);
+        assert_eq!(splash_wait(Some(shown), shown + Duration::from_secs(60)), Duration::ZERO);
+        assert_eq!(splash_wait(None, shown), Duration::ZERO);
+    }
     #[test]
     fn menu_items_ask_the_page_and_never_load_it() {
         assert_eq!(menu_script("about").as_deref(), Some("window.dispatchEvent(new Event('cm:about'))"));
