@@ -598,7 +598,9 @@ export default function TaggingQueue() {
       />
 
       <div className="flex min-h-0 flex-1">
-        <main className="scroll-fade-y flex min-w-0 flex-1 flex-col gap-5 overflow-y-auto p-6">
+        <main className="scroll-fade-y min-w-0 flex-1 overflow-y-auto p-6">
+          {/* At most 1,200 px wide and centred: on a wide screen the card and the grids stretched too far. */}
+          <div className="mx-auto flex min-h-full w-full max-w-[1200px] flex-col gap-5">
           <div className="flex flex-wrap items-center gap-2">
             {filters.map((f) => (
               <SmartChip
@@ -895,6 +897,7 @@ export default function TaggingQueue() {
               Δεν μένει track για χαρακτηρισμό εδώ.
             </EmptyState>
           )}
+          </div>
         </main>
 
         {/* in the shell's right rail, so beside a dock in the page column it runs to the window's bottom */}
