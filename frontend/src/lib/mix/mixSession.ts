@@ -422,7 +422,7 @@ export function runConductor(deps: ConductorDeps): Conductor {
         else if (exp.token === TO_LOAD && requested[d] !== exp.trackId) {
           const entry = s.queue.find(q => q.trackId === exp.trackId);
           requested[d] = exp.trackId;
-          if (entry) deps.load(d, entry.track, { play: false });
+          if (entry) deps.load(d, entry.track, { play: false, placed: true });
         }
         continue;
       }

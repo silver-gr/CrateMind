@@ -2,9 +2,12 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import {
-  CUT_TRAVEL, NEUTRAL_FX, PITCH_RANGE, crossfaderGain, cycleRange, deckGain, getMixer, resetMixer, setDeckPitch, setDeckRangePitch,
-  setStartPitchRange, type MixerState,
+  CUT_TRAVEL, NEUTRAL_FX, PITCH_RANGE, crossfaderGain, cycleRange, deckGain, getMixer, resetDeckTone, resetMixer, setDeckEq, setDeckFilter,
+  setDeckKeylock, setDeckPitch, setDeckRangePitch, setDeckTrim, setMixerVolume, setStartPitchRange, type MixerState,
 } from "../src/lib/mixer";
+import { afterLoad, resetsOnLoad } from "../src/lib/loadSettings";
+import { getFxRack } from "../src/lib/fxRack";
+import type { Track } from "../src/lib/types";
 import { DEFAULT_PREFS } from "../src/lib/prefs";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -93,5 +96,51 @@ describe("«Εύρος pitch fader»", () => {
   test("main.tsx applies it once the preferences are loaded", () => {
     const main = read("../src/main.tsx");
     expect(main.indexOf('setStartPitchRange(getPref("pitchRange"))')).toBeGreaterThan(main.indexOf("await loadPreferences()"));
+  });
+});
+
+describe("«Μηδενισμός EQ, FILTER και FX στη φόρτωση»", () => {
+  beforeEach(resetMixer);
+  const free = { placed: false, owned: false, mixing: false };
+  test("off by default; on, only a load nobody places or owns resets", () => {
+    expect(DEFAULT_PREFS.resetOnLoad).toBe(false);
+    expect(resetsOnLoad(false, free)).toBe(false);
+    expect(resetsOnLoad(true, free)).toBe(true);
+    expect(resetsOnLoad(true, { ...free, placed: true })).toBe(false); // deck rescue, a set mix or preview, Phrase Finder's seek
+    expect(resetsOnLoad(true, { ...free, owned: true })).toBe(false); // a running transition
+    expect(resetsOnLoad(true, { ...free, mixing: true })).toBe(false); // a set mix
+  });
+  test("with the default prefs a load leaves the mixer and the FX exactly as they were", () => {
+    setDeckEq("A", "lo", -1);
+    setDeckFilter("A", 0.4);
+    const mixer = getMixer();
+    const fx = getFxRack();
+    afterLoad("A", { id: 1 } as Track, false);
+    expect(getMixer()).toBe(mixer);
+    expect(getFxRack()).toBe(fx);
+  });
+  test("the reset sets HIGH, MID, LOW and FILTER to neutral and nothing else", () => {
+    setDeckEq("B", "hi", 0.5); setDeckEq("B", "mid", -0.3); setDeckEq("B", "lo", -1); setDeckFilter("B", -0.6);
+    setDeckTrim("B", 0.25); setDeckPitch("B", 0.1); setDeckRangePitch("B", 0.16, 0.1); setDeckKeylock("B", true); setMixerVolume("B", 0.7);
+    const before = getMixer();
+    resetDeckTone("B");
+    const after = getMixer();
+    expect(after.fx.B).toEqual({ ...before.fx.B, eq: { hi: 0, mid: 0, lo: 0 }, filter: 0 });
+    expect(after.fx.A).toBe(before.fx.A);
+    expect(after.volume).toEqual(before.volume);
+    resetDeckTone("B"); // already neutral: no update at all
+    expect(getMixer()).toBe(after);
+  });
+  test("the controller's knobs are absolute: nothing re-applies a knob at the reset, its next move takes over", () => {
+    const midi = read("../src/lib/midi.ts");
+    expect(midi).toContain('else if (o.control === "eq") setDeckEq(o.deck, o.band, o.value);');
+    expect(midi).toContain('else if (o.control === "filter") setDeckFilter(o.deck, o.value);');
+    expect(read("../src/lib/loadSettings.ts")).not.toContain("midi");
+  });
+  test("every caller that places the deck itself says so", () => {
+    expect(read("../src/lib/useDeckRescue.ts")).toContain("{ play: false, placed: true }");
+    expect(read("../src/lib/mix/mixStart.ts").match(/placed: true/g)?.length).toBe(4);
+    expect(read("../src/lib/mix/mixSession.ts")).toContain("{ play: false, placed: true }");
+    expect(read("../src/pages/PhraseFinder.tsx")).toContain("placed: seconds != null");
   });
 });

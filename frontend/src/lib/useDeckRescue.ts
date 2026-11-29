@@ -115,7 +115,7 @@ export function useDeckRescue() {
       void unlockPlaybackAudio().catch(() => {});
       // Read now, not when the prompt was built: the controller reports itself up to 2 s after the page loads.
       applyMixer(snapshot, decks, getMixer().midiConnected);
-      for (const d of decks) loadRef.current(d.deck, d.track, { play: false });
+      for (const d of decks) loadRef.current(d.deck, d.track, { play: false, placed: true });
       let open = decks.length;
       const done = () => { if (--open === 0) w.restoring = false; };
       // A track the decks refuse (AIFF) never loads a source: nothing to wait for.

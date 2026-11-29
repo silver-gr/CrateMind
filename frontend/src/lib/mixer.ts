@@ -128,6 +128,12 @@ export function setDeckPitchFromController(deck: DeckId, value: number) {
   }
   patchFx(deck, { pitch: v });
 }
+/** «Μηδενισμός EQ, FILTER και FX στη φόρτωση» (lib/loadSettings.ts): HIGH, MID, LOW and FILTER to neutral. TRIM, the faders,
+ *  the pitch fader and key lock stay. A controller knob is absolute: it takes over at its own position on its next move. */
+export function resetDeckTone(deck: DeckId) {
+  const { eq, filter } = state.fx[deck];
+  if (filter !== 0 || eq.hi !== 0 || eq.mid !== 0 || eq.lo !== 0) patchFx(deck, { eq: NEUTRAL_FX.eq, filter: 0 });
+}
 export function setDeckTrim(deck: DeckId, value: number) {
   if (Number.isFinite(value)) patchFx(deck, { trim: clamp(value, -1, 1) });
 }

@@ -116,6 +116,7 @@ export default function Settings() {
   const [deckRating, setDeckRating] = usePref("deckRating");
   const [crossfaderCurve, setCrossfaderCurve] = usePref("crossfaderCurve");
   const [pitchRange, setPitchRange] = usePref("pitchRange");
+  const [resetOnLoad, setResetOnLoad] = usePref("resetOnLoad");
   const [exportConfirm, setExportConfirm] = usePref("exportConfirm");
   const [showWaveform, setShowWaveform] = usePref("showWaveform");
   const [keyFormat, setKeyFormat] = usePref("keyFormat");
@@ -463,6 +464,12 @@ export default function Settings() {
           <>
             <SettingsCard title="Φόρτωση">
               <SettingToggle label="Αυτόματη αναπαραγωγή επιλογής" checked={autoplayOnSelect} onCheckedChange={setAutoplayOnSelect} />
+              <SettingToggle
+                label="Μηδενισμός EQ, FILTER και FX στη φόρτωση"
+                help="Όταν φορτώνεις track σε ένα deck, τα HIGH, MID, LOW και FILTER του γυρίζουν στη μέση και το FX του σβήνει· το TRIM, τα faders και το pitch μένουν. Όχι στην επαναφορά των decks ούτε σε μίξη set. Η εφαρμογή δεν μπορεί να γυρίσει τα knobs του controller: μόλις κουνήσεις ένα, ο ήχος πάει εκεί που δείχνει το knob. Με controller, λοιπόν, σβήνει κυρίως το FX και ό,τι είχες ρυθμίσει στην οθόνη."
+                checked={resetOnLoad}
+                onCheckedChange={setResetOnLoad}
+              />
             </SettingsCard>
             <SettingsCard title="Cues και βαθμολογία">
               <SettingToggle

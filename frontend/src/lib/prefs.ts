@@ -74,6 +74,7 @@ export interface Prefs {
   deckRating: boolean; // «Γρήγορη βαθμολογία»: the decks show status, energy and darkness controls (components/DeckRatingStrip.tsx)
   crossfaderCurve: CrossfaderCurve; // «Crossfader»: the hand-moved crossfader's gain law (lib/mixer.ts crossfaderGain); transitions never use it
   pitchRange: StartPitchRange; // «Εύρος pitch fader»: the span of a deck nobody has touched since the start (lib/mixer.ts setStartPitchRange)
+  resetOnLoad: boolean; // «Μηδενισμός EQ, FILTER και FX στη φόρτωση»: a load sets the deck's HIGH, MID, LOW and FILTER to neutral and its FX off (lib/loadSettings.ts)
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -124,6 +125,7 @@ export const DEFAULT_PREFS: Prefs = {
   deckRating: false,
   crossfaderCurve: "smooth",
   pitchRange: "8",
+  resetOnLoad: false,
 };
 
 /**

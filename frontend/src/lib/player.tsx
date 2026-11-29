@@ -10,11 +10,14 @@ import { toast } from "sonner";
 import type { MediaLike } from "./media";
 import { getMixer, isTwoDeck, useMidiConnected } from "./mixer";
 import { noteDeckPlaying } from "./lastPlayingDeck";
+import { afterLoad } from "./loadSettings";
 
 export type DeckId = "A" | "B";
 export type DeckSlot = { track: Track | null; token: number; autoPlay: boolean };
 export type DeckSlots = Record<DeckId, DeckSlot>;
-export type LoadOptions = { play?: boolean; ifIdle?: boolean };
+/** `placed`: the caller positions the deck itself (deck rescue, a set mix or preview, Phrase Finder's seek), so the load
+ *  settings of Settings › Decks leave it alone (lib/loadSettings.ts). */
+export type LoadOptions = { play?: boolean; ifIdle?: boolean; placed?: boolean };
 
 export const emptySlots = (): DeckSlots => ({
   A: { track: null, token: 0, autoPlay: true },
@@ -159,6 +162,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }
     commit(next);
     rememberDeckLoad(track.id, deck);
+    afterLoad(deck, track, opts.placed ?? false);
     return true;
   };
   const playRouted = (track: Track) => {

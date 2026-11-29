@@ -101,7 +101,7 @@ export default function PhraseFinder() {
   function loadOnDeck(deck: DeckId, track: Track, seconds?: number) {
     const transport = deckTransportOf(deck);
     if (seconds != null && transport?.trackId === track.id && transport.ready && !transport.playing) { transport.seekTo(seconds); return; }
-    if (!load(deck, track, { play: false, ifIdle: true })) { toast(`Το Deck ${deck} παίζει — δεν φορτώθηκε`); return; }
+    if (!load(deck, track, { play: false, ifIdle: true, placed: seconds != null })) { toast(`Το Deck ${deck} παίζει — δεν φορτώθηκε`); return; }
     if (seconds != null) seekWhenReady(deck, track.id, seconds);
   }
 

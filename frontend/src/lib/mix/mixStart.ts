@@ -49,8 +49,8 @@ const restoreOf = (mixer: PreviewDeps["mixer"]): MixSession["restore"] => {
 /** Preview one transition on the decks: the outgoing track on A, the incoming on B, both paused; the conductor seeks
  *  A to 4 bars before the window, plays it and arms the transition. Not tied to a set (set edits never reach it). */
 export function startTransitionPreview(deps: PreviewDeps, input: { from: Track; to: Track; transition: SetTransition }): void {
-  deps.load("B", input.to, { play: false });
-  deps.load("A", input.from, { play: false });
+  deps.load("B", input.to, { play: false, placed: true });
+  deps.load("A", input.from, { play: false, placed: true });
   deps.unlock();
   startMixSession({
     mode: "preview", setId: null, setTitle: "", tracks: [input.from, input.to], transitions: [input.transition], startIndex: 0,
@@ -72,8 +72,8 @@ export function startSetMix(
     return;
   }
   if (skipped.length) deps.toast(skippedUnplayable(skipped.map(t => t.title || t.file_name)));
-  deps.load("B", second, { play: false });
-  deps.load("A", first, { play: true });
+  deps.load("B", second, { play: false, placed: true });
+  deps.load("A", first, { play: true, placed: true });
   startMixSession({
     mode: "set", setId: input.setId, setTitle: input.setTitle, tracks: input.tracks, transitions: input.transitions, startIndex: 0,
     restore: restoreOf(deps.mixer),
