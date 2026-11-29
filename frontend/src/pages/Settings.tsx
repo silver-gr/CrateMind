@@ -510,7 +510,7 @@ export default function Settings() {
               </SettingRow>
               <SettingRow
                 label="Εύρος pitch fader"
-                help="Το εύρος με το οποίο ξεκινά κάθε deck. Το κουμπί εύρους, στην οθόνη ή στον controller, το αλλάζει ανά deck όπως πριν."
+                help="Το εύρος με το οποίο ξεκινά κάθε deck. Το κουμπί εύρους του controller το αλλάζει ανά deck όπως πριν."
               >
                 <ChoiceGroup
                   ariaLabel="Εύρος pitch fader"
