@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
+import { SettingsLink } from "../components/SettingsLink";
 import { toast } from "sonner";
 import { api } from "../lib/api";
 import {
@@ -210,12 +211,12 @@ function Notices({ status }: { status: NamesStatus | null }) {
             {line.text.endsWith(SETTINGS_WORD + ".") ? (
               <>
                 {line.text.slice(0, -(SETTINGS_WORD.length + 1))}
-                <Link to={NAMES_SETTINGS_HREF} className="text-cm-cyan underline-offset-4 hover:underline">{SETTINGS_WORD}</Link>.
+                <SettingsLink to={NAMES_SETTINGS_HREF} className="text-cm-cyan underline-offset-4 hover:underline">{SETTINGS_WORD}</SettingsLink>.
               </>
             ) : (
               <>
                 {line.text}{" "}
-                <Link to={NAMES_SETTINGS_HREF} className="text-cm-cyan underline-offset-4 hover:underline">{SETTINGS_WORD}</Link>
+                <SettingsLink to={NAMES_SETTINGS_HREF} className="text-cm-cyan underline-offset-4 hover:underline">{SETTINGS_WORD}</SettingsLink>
               </>
             )}
           </span>
@@ -244,7 +245,7 @@ function QuestionsSection({ list, hasRun, intro, empty, busyQuestion, busyUndo, 
     return (
       <EmptyState icon={Info} title="Δεν έχει γίνει ακόμη ενημέρωση ονομάτων">
         Οι ερωτήσεις βγαίνουν από την ενημέρωση ονομάτων. Τρέξε την από τις{" "}
-        <Link to={NAMES_SETTINGS_HREF} className="text-cm-cyan underline-offset-4 hover:underline">Ρυθμίσεις</Link>.
+        <SettingsLink to={NAMES_SETTINGS_HREF} className="text-cm-cyan underline-offset-4 hover:underline">Ρυθμίσεις</SettingsLink>.
       </EmptyState>
     );
   }

@@ -2,6 +2,7 @@
  *  Mounted by pages/Settings.tsx (section `metadata`, group `names`). The rules live in lib/namesSettings.ts. */
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { SettingsLink } from "./SettingsLink";
 import { clearBlankList } from "../lib/libraryListCache";
 import { api } from "../lib/api";
 import { apiMessage } from "../lib/facets";
@@ -101,7 +102,7 @@ export function NamesSettingsView({
             καλλιτέχνης ανά φάκελο.
             {toggle.reason && (
               <span className="mt-1 block text-cm-amber">
-                {toggle.reason} <Link to={SCAN_SECTION_HREF} className="underline underline-offset-2">Άνοιγμα σάρωσης</Link>
+                {toggle.reason} <SettingsLink to={SCAN_SECTION_HREF} className="underline underline-offset-2">Άνοιγμα σάρωσης</SettingsLink>
               </span>
             )}
           </>
@@ -130,7 +131,7 @@ export function NamesSettingsView({
             : <p className="text-cm-muted">{changes.text}</p>}
           {status.unread > 0 && !toggle.reason && (
             <p className="text-cm-amber">
-              {unreadText(status.unread)}: <Link to={SCAN_SECTION_HREF} className="underline underline-offset-2">κάνε σάρωση</Link>
+              {unreadText(status.unread)}: <SettingsLink to={SCAN_SECTION_HREF} className="underline underline-offset-2">κάνε σάρωση</SettingsLink>
             </p>
           )}
           {status.unreadable > 0 && (

@@ -27,9 +27,9 @@
 }
 :root[data-reduce-motion] .cm-stagger > * { animation: none; }
 
-/* Settings (pages/Settings.tsx): a page that reads as a window. The page is a size container so the window can give up
-   its title row (the h1 stays for screen readers) and the search when the page column is short: the two-deck dock
-   leaves as little as 240 px there. */
+/* Settings (pages/Settings.tsx, inside the modal of components/SettingsDialog.tsx): the box that spans the window under
+   the top bar is a size container, so the window can give up its title row (the h1 stays for screen readers) and the
+   search when the window is very short. */
 .cm-settings-page {
   container: settings-page / size;
 }

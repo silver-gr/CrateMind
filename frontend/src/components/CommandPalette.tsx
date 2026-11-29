@@ -31,6 +31,7 @@ import {
   CommandSeparator,
 } from "./ui/command";
 import { Kbd } from "./ui/KeyboardHint";
+import { openSettingsHref } from "../lib/settingsWindow";
 import {
   Archive,
   UserRound,
@@ -209,7 +210,8 @@ export default function CommandPalette() {
 
   function go(to: string) {
     setOpen(false);
-    navigate(to);
+    // «Ρυθμίσεις» and «Επιλογή φόντου» open the Settings window over the page instead of leaving it.
+    if (!openSettingsHref(to)) navigate(to);
   }
 
   return (

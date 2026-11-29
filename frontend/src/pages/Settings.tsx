@@ -5,8 +5,8 @@ import { MasterHostSection } from "../components/MasterHostSection";
 import { CueProbeSection } from "../components/CueProbeSection";
 import BackgroundPicker from "../components/backgrounds/BackgroundPicker";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { Tabs as TabsPrimitive } from "radix-ui";
+import { Link } from "react-router-dom";
+import { Dialog as DialogPrimitive, Tabs as TabsPrimitive } from "radix-ui";
 import { toast } from "sonner";
 import { hasProviderWorkflows, useCapabilities } from "../lib/capabilities";
 import { isDesktopRuntime } from "../lib/desktopRuntime";
@@ -63,6 +63,7 @@ import {
   SETTINGS_SECTIONS,
   type SettingsSectionId,
 } from "../lib/settingsSections";
+import { useSettingsTarget } from "../lib/settingsWindow";
 import { useTheme } from "../lib/theme";
 import { clearRawMidi, clearUnhandledMidi, formatUnhandled, setRawMidiLog, useRawMidiLog, useUnhandledMidi } from "../lib/midiDiagnostics";
 import { FX_BUTTON_LABELS, fxButtonPresets } from "../lib/fxButtons";
@@ -79,6 +80,7 @@ import {
   AudioWaveform,
   ShieldCheck,
   ChevronDown,
+  X,
 } from "../lib/icons";
 import SpecularButton from "../components/ui/SpecularButton";
 
@@ -104,7 +106,7 @@ export default function Settings() {
   const scanMissing = scanMissingCount(lastScan);
   const [scanMode, setScanMode] = useState<"delta" | "full">("delta");
   const [scanFolder, setScanFolder] = useState("");
-  const [params, setParams] = useSearchParams();
+  const [requested, setRequested] = useSettingsTarget();
 
   // ── per-device preferences, applied live ────────────────────────────────
   const [density, setDensity] = usePref("density");
@@ -280,17 +282,14 @@ export default function Settings() {
     ? { system: { tone: problems === 1 ? "amber" : "rose", label: `Σύστημα: ${systemLabel}` } }
     : undefined;
 
-  // ── sections: the toolbar's selection lives in ?section= so it survives reloads and can be linked. An older section
-  // id (`scan`, `names`, `llm`, …) is now a group: the window opens its section and lands on it. ──
-  const target = resolveSettingsTarget(params.get("section"));
+  // ── sections: the selection lives in the window (components/SettingsDialog.tsx), never in the address of the page
+  // behind; openSettings(id) and `/settings?section=` ask for one. An older section id (`scan`, `names`, `llm`, …) is
+  // now a group: the window opens its section and lands on it. ──
+  const target = resolveSettingsTarget(requested);
   const section = SETTINGS_SECTIONS.find(item => item.id === target.section) ?? SETTINGS_SECTIONS[0];
   const [landing, setLanding] = useState(0);
   function selectSection(id: string) {
-    setParams(previous => {
-      const next = new URLSearchParams(previous);
-      next.set("section", id);
-      return next;
-    }, { replace: true });
+    setRequested(id);
     setLanding(count => count + 1);
   }
 
@@ -824,18 +823,21 @@ export default function Settings() {
     }
   }
 
-  // A page that reads as a window: a content-sized glass panel, toolbar on top, anchored under the top edge so the
-  // toolbar never moves when a section changes height. It scrolls inside itself when a section is taller than the room.
+  // The modal window's body (components/SettingsDialog.tsx holds the dialog): a content-sized glass panel, toolbar on
+  // top, anchored under the top edge so the toolbar never moves when a section changes height. It scrolls inside
+  // itself when a section is taller than the room. The outer box spans the window and lets clicks reach the backdrop.
   return (
-    <div className="cm-settings-page flex h-full min-h-0 flex-col items-center px-4 py-4 text-sm">
+    <div className="cm-settings-page flex h-full min-h-0 flex-col items-center px-4 pt-[clamp(8px,4dvh,40px)] pb-4 text-sm">
       <TabsPrimitive.Root
         value={section.id}
         onValueChange={value => selectSection(value)}
-        className="glass-strong flex max-h-full min-h-0 w-full max-w-[720px] flex-col overflow-hidden rounded-2xl"
+        className="glass-strong pointer-events-auto flex max-h-full min-h-0 w-full max-w-[720px] flex-col overflow-hidden rounded-2xl shadow-2xl shadow-black/30"
       >
         <header className="shrink-0 border-b border-cm-border">
           <div className="cm-settings-titlebar flex min-h-11 items-center gap-3 px-4 pt-2.5">
-            <h1 className="cm-title-sheen text-[15px] leading-6 font-semibold tracking-tight">Ρυθμίσεις</h1>
+            <DialogPrimitive.Title asChild>
+              <h1 className="cm-title-sheen text-[15px] leading-6 font-semibold tracking-tight">Ρυθμίσεις</h1>
+            </DialogPrimitive.Title>
             {/* While a search finds nothing, its answer takes the subtitle's place, so nothing below it moves. */}
             {searching && matched.length === 0
               ? <p aria-hidden className="min-w-0 truncate text-xs text-cm-amber">Καμία ρύθμιση για «{query.trim()}».</p>
@@ -858,6 +860,10 @@ export default function Settings() {
             <span role="status" className="sr-only">
               {searching ? (matched.length === 0 ? `Καμία ρύθμιση για «${query.trim()}».` : `${matched.length} ενότητες ταιριάζουν.`) : ""}
             </span>
+            <DialogPrimitive.Close className="-mr-1.5 grid size-7 shrink-0 place-items-center rounded-lg text-cm-muted transition-[background-color,color] duration-150 hover:bg-cm-contrast/8 hover:text-cm-text focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+              <X aria-hidden className="size-4" />
+              <span className="sr-only">Κλείσιμο</span>
+            </DialogPrimitive.Close>
           </div>
           <SettingsToolbar sections={SETTINGS_SECTIONS} current={section.id} dimmed={dimmed} marks={marks} />
         </header>

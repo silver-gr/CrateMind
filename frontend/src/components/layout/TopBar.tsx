@@ -1,5 +1,4 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { useNavigate } from "react-router-dom";
 import { api } from "../../lib/api";
 import { followAnalysisJob } from "../../lib/bpmUpdates";
 import { cn } from "../../lib/cn";
@@ -12,6 +11,7 @@ import type { Job } from "../../lib/types";
 import { barChip, TopBarRecord } from "../RecordingControls";
 import { ThemeToggle } from "../ui/ThemeToggle";
 import { BackgroundSettingsButton, LoudnessBarButton, barIcon } from "./AppearanceControls";
+import { openSettings } from "../../lib/settingsWindow";
 
 /** The native host's mark: macOS windowed "overlay", macOS full screen "fullscreen", Windows "custom"; the web runner has none. */
 const marker = () => (typeof document === "undefined" ? undefined : document.documentElement.dataset.nativeTitlebar);
@@ -105,10 +105,9 @@ function ControllerStatus() {
 
 /** Waiting for the decks reads calmer: muted number, the progress line in a faint grey instead of cyan. */
 function AnalysisChip({ state }: { state: AnalysisState }) {
-  const navigate = useNavigate();
   const { value, label } = analysisChipText(state);
   return (
-    <button type="button" aria-label={label} title={label} onClick={() => navigate("/settings?section=analysis")}
+    <button type="button" aria-label={label} title={label} onClick={() => openSettings("analysis")}
       data-waiting={state.waiting || undefined}
       className={cn(barChip, "relative overflow-hidden hover:text-cm-text")}>
       <span className="@max-[1200px]/topbar:hidden">Ανάλυση</span>

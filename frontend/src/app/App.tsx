@@ -4,6 +4,7 @@ import { CapabilitiesProvider, canAccessRoute, useCapabilities } from "../lib/ca
 import AppShell from "../components/layout/AppShell";
 import { PageTransition } from "../components/ui/PageTransition";
 import { ProfileChooser } from "../components/ProfileChooser";
+import { SettingsRoute } from "../components/SettingsDialog";
 import { usePref } from "../lib/prefs";
 
 const CollectionProvenance = lazy(() => import("../pages/CollectionProvenance"));
@@ -15,7 +16,6 @@ const Dashboard = lazy(() => import("../pages/Dashboard"));
 const Duplicates = lazy(() => import("../pages/Duplicates"));
 const Library = lazy(() => import("../pages/Library"));
 const SetBuilder = lazy(() => import("../pages/SetBuilder"));
-const Settings = lazy(() => import("../pages/Settings"));
 const TaggingQueue = lazy(() => import("../pages/TaggingQueue"));
 const Artists = lazy(() => import("../pages/Artists"));
 const EnergyMaps = lazy(() => import("../pages/EnergyMaps"));
@@ -59,7 +59,7 @@ function AppContent() {
             <Route path="/tag-cloud" element={<TagCloud />} />
             <Route path="/phrase-finder" element={<PhraseFinder />} />
             <Route path="/duplicates" element={<Duplicates />} />
-            <Route path="/settings" element={<Settings />} />
+            <Route path="/settings" element={<SettingsRoute />} />
             <Route path="/glossary" element={<Glossary />} />
             <Route path="/names" element={<Names />} />
           </Routes> : (

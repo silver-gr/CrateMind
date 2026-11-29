@@ -57,6 +57,22 @@ fn titlebar_script(fullscreen: bool) -> &'static str {
 }
 // «Σχετικά με το CrateMind»: the page listens for this event (frontend lib/appInfo.ts); the startup document ignores it.
 const ABOUT_JS: &str = "window.dispatchEvent(new Event('cm:about'))";
+// «Ρυθμίσεις…» (Cmd+,): opens the page's Settings window, or closes it when it is open (frontend lib/settingsWindow.ts).
+const SETTINGS_JS: &str = "window.dispatchEvent(new CustomEvent('cm:settings',{detail:{toggle:true}}))";
+// What a menu item asks the page. Never a full page load (`window.navigate`): that would throw away the Library's
+// list, the background and every page's state, and stop a playing deck. The screens route inside the app through
+// the page's router (frontend lib/settingsWindow.ts onNavigateRequest); the startup document has no listener, so
+// before the app's page has loaded every item does nothing, as «Σχετικά» always did.
+fn menu_script(id: &str) -> Option<String> {
+    match id {
+        "about" => Some(ABOUT_JS.to_string()),
+        "nav:settings" => Some(SETTINGS_JS.to_string()),
+        _ => id.strip_prefix("nav:").map(|route| {
+            let path = serde_json::to_string(&format!("/{route}")).unwrap();
+            format!("window.dispatchEvent(new CustomEvent('cm:navigate',{{detail:{path}}}))")
+        }),
+    }
+}
 // The About window shows where the app runs; only the shell knows the CPU (the macOS WebView reports Intel on every Mac).
 fn host_script() -> String {
     format!("document.documentElement.dataset.nativeHost='{} {}'", std::env::consts::OS, std::env::consts::ARCH)
@@ -217,15 +233,11 @@ pub fn run() {
             let startup_background = if startup_theme == "light" { tauri::window::Color(244, 243, 240, 255) } else { tauri::window::Color(9, 11, 23, 255) };
             #[cfg(not(windows))]
             app.set_menu(menu(app.handle())?)?;
-            let nav_for_menu = navigation.clone();
             let menu_data = data.clone();
             app.on_menu_event(move |app, event| {
                 if event.id().as_ref() == "retry" { app.state::<Arc<Host>>().retry.store(true, Ordering::Release); }
-                if event.id().as_ref() == "about" { if let Some(window) = app.get_webview_window("main") { let _ = window.eval(ABOUT_JS); } }
                 if event.id().as_ref() == "quit" { if let Some(window) = app.get_webview_window("main") { request_quit(window, app.state::<Arc<Host>>().inner().clone(), menu_data.clone()); } }
-                if let Some(route) = event.id().as_ref().strip_prefix("nav:") {
-                    if let Some(origin) = nav_for_menu.lock().ok().and_then(|g| g.clone()) { if let Some(window) = app.get_webview_window("main") { if let Ok(url) = origin.join(route) { let _ = window.navigate(url); } } }
-                }
+                if let Some(script) = menu_script(event.id().as_ref()) { if let Some(window) = app.get_webview_window("main") { let _ = window.eval(script); } }
             });
             let nav_hook = navigation.clone();
             let page_origin = navigation.clone();
@@ -518,7 +530,16 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::{splash_origin, splash_size, SPLASH_SIZE, SPLASH_SIZE_LARGE};
+    use super::{menu_script, splash_origin, splash_size, SPLASH_SIZE, SPLASH_SIZE_LARGE};
+    #[test]
+    fn menu_items_ask_the_page_and_never_load_it() {
+        assert_eq!(menu_script("about").as_deref(), Some("window.dispatchEvent(new Event('cm:about'))"));
+        assert_eq!(menu_script("nav:settings").as_deref(), Some("window.dispatchEvent(new CustomEvent('cm:settings',{detail:{toggle:true}}))"));
+        assert_eq!(menu_script("nav:library").as_deref(), Some(r#"window.dispatchEvent(new CustomEvent('cm:navigate',{detail:"/library"}))"#));
+        assert_eq!(menu_script("nav:energy-maps").as_deref(), Some(r#"window.dispatchEvent(new CustomEvent('cm:navigate',{detail:"/energy-maps"}))"#));
+        for id in ["retry", "quit", "unknown"] { assert_eq!(menu_script(id), None, "{id}"); }
+        for id in ["about", "nav:settings", "nav:library", "nav:crates"] { assert!(!menu_script(id).unwrap().contains("navigate(")); }
+    }
     #[test]
     fn splash_is_centred_then_clamped_inside_work_area() {
         let work = (0.0, 25.0, 1440.0, 875.0);

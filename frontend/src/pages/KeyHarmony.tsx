@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { SettingsLink } from "../components/SettingsLink";
 import { api } from "../lib/api";
 import type { KeyStats } from "../lib/types";
 import { GlassPanel } from "../components/ui/GlassPanel";
@@ -143,7 +144,7 @@ export default function KeyHarmony() {
               </GlassPanel>
             ) : stats && stats.keyed === 0 ? (
               <EmptyState icon={KeyRound} title={stats.total === 0 ? "Η βιβλιοθήκη είναι κενή" : "Δεν βρέθηκαν αναγνωρίσιμα keys"} action={
-                <Link to="/settings" className={buttonVariants({ variant: "outline" })}>Άνοιγμα ρυθμίσεων</Link>
+                <SettingsLink to={stats.total === 0 ? "/settings?section=folders" : "/settings?section=analysis"} className={buttonVariants({ variant: "outline" })}>Άνοιγμα ρυθμίσεων</SettingsLink>
               }>
                 {stats.total === 0
                   ? "Πρόσθεσε τη βιβλιοθήκη σου από τις ρυθμίσεις για να εξερευνήσεις τα keys της."

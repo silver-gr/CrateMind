@@ -2,6 +2,7 @@ import { preferenceStorage } from "../../lib/preferenceStorage";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { NavLink, useLocation } from "react-router-dom";
+import { openSettingsFromClick } from "../../lib/settingsWindow";
 import { motion } from "motion/react";
 import { useCapabilities, visibleNavGroups } from "../../lib/capabilities";
 import { usePref } from "../../lib/prefs";
@@ -122,7 +123,8 @@ function NavItem({
       <div className="group/row relative flex items-center">
         <NavLink
           to={item.to}
-          onClick={onSelect}
+          // «Ρυθμίσεις» opens the Settings window over the page; the link stays for a new tab and the native QA.
+          onClick={event => { if (!openSettingsFromClick(event, item.to)) onSelect?.(); }}
           className={({ isActive }) =>
             cn(
               "group relative flex flex-1 items-center gap-2.5 rounded-xl px-3 py-2 text-sm transition-[background-color,color,box-shadow] duration-150",
@@ -285,6 +287,7 @@ function IslandItem({ to, label, icon: Icon, side = "top" }: Item & { side?: Tip
       <TooltipTrigger asChild>
         <NavLink
           to={to}
+          onClick={event => openSettingsFromClick(event, to)}
           aria-label={label}
           className={cn(footerIconButtonClass, "aria-[current=page]:bg-cm-cyan/15 aria-[current=page]:text-cm-cyan")}
         >

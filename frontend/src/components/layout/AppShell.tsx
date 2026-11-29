@@ -11,6 +11,7 @@ import { combinedPlayerHeight } from "../../lib/deckView";
 import CommandPalette from "../CommandPalette";
 import ShortcutsDialog from "../ShortcutsDialog";
 import AboutDialog from "../AboutDialog";
+import SettingsDialog from "../SettingsDialog";
 import InstallPrompt from "../InstallPrompt";
 import Sidebar from "./Sidebar";
 import WindowControls from "./WindowControls";
@@ -160,6 +161,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
         <CommandPalette key={profile} />
         <ShortcutsDialog />
         <AboutDialog />
+        {/* Not keyed by profile: the profile switch lives inside it. */}
+        <SettingsDialog />
         <InstallPrompt />
 
         {/* sidebar or a page's left panel | top deck panel over the page | right rail, over the bottom panel, the mix strip and the dock.
