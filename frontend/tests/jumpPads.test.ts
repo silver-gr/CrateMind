@@ -138,6 +138,16 @@ describe("jump pads on a deck", () => {
     expect(jumpPadLights("B", true)).toEqual(Array(8).fill(false));
     expect(seeks).toEqual([]);
   });
+  test("a looping deck: the bar pads are dark and keep the loop, a part jump is still a cue jump", () => {
+    const engine = { loop: { start: 40, end: 48 }, landsAt: () => 5, positionAt: () => 44 };
+    const seeks = mount({ engine: engine as never, onEngine: true, playing: true });
+    expect(jumpPadLights("A", false)).toEqual(Array(8).fill(false));
+    expect(pressJumpPad("A", 4, false)).toBe(false);
+    expect(seeks).toEqual([]);
+    engine.loop = null as never; // the loop let go: the bar pads work again
+    expect(pressJumpPad("A", 4, false)).toBe(true);
+    expect(seeks).toEqual([52]);
+  });
   test("no BPM and no grid: nothing", () => {
     const seeks = mount({ grid: null, bpm: null });
     expect(jumpPadLights("A", false)).toEqual(Array(8).fill(false));

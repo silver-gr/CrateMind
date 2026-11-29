@@ -126,6 +126,16 @@ describe("the pad grid follows the deck's bank", () => {
     expect(source).toMatch(/if \(event\.ctrlKey\) return;\s*press\(/);
     expect(source).toContain("if (!event.ctrlKey) setPadBank(deck, item)");
   });
+  test("a dark pad is dimmed but never a disabled button, so Shift + click reaches its other layer", () => {
+    setPadBank("A", "status");
+    const html = pads({ deck: "A" });
+    expect(html).not.toMatch(/<button[^>]* disabled/);
+    expect(html.match(/aria-disabled="true"/g)).toHaveLength(1); // pad 8 has no plain action in the DJ profile
+    expect(bankPadPress("status", 7, false, "dj")).toBeNull();
+    // Therapy's pad 2 is off in the plain layer and rates a transition with Shift.
+    expect(bankPadFaces("status", false, "therapy")[1].off).toBe(true);
+    expect(bankPadPress("status", 1, true, "therapy")).toEqual({ kind: "pair", rating: 2 });
+  });
   test("the cue pads' box classes are the bank pads' too, so the dock's constants hold", () => {
     const cue = readFileSync(new URL("../src/components/CuePads.tsx", import.meta.url), "utf8");
     const bank = readFileSync(new URL("../src/components/BankPads.tsx", import.meta.url), "utf8");

@@ -10,10 +10,15 @@ import { peekTrackStructure } from "./trackStructureStore";
 
 type Reading = { deck: DeckTransport; from: number; targets: (number | null)[] };
 
-/** The deck's eight landing points right now; null while it has no ready track or a transition owns it. */
+/**
+ * The deck's eight landing points right now; null while it has no ready track or a transition owns it. The bar jumps are
+ * also null while the deck loops: the engine's seek ends a loop the target lies outside, so a bar pad would drop the loop.
+ * A part jump leaves a loop as a cue jump does.
+ */
 function read(id: DeckId, shifted: boolean): Reading | null {
   const deck = deckTransportOf(id);
   if (!deck || deck.trackId === null || !deck.ready || transportOwnerOf(id) !== null) return null;
+  if (!shifted && deck.onEngine && deck.engine?.loop) return null;
   // A seek on a playing engine takes effect a moment ahead: the jump is measured from the playhead at that moment.
   const engine = deck.playing && deck.onEngine ? deck.engine : null;
   const from = engine ? engine.positionAt(engine.landsAt()) : deck.position();

@@ -71,13 +71,14 @@ export function BankPads({ deck, bank, className, compact }: { deck: DeckId; ban
             const dead = face.off || !lights[pad];
             return (
               <div key={pad} data-bank-pad={pad} className={cn("relative isolate min-w-0 rounded-lg border border-cm-line/30 bg-cm-panel-2 shadow-[0_3px_0_var(--color-cm-panel),0_5px_9px_#0002] transition-opacity", compact && "@container/pad", dead ? "opacity-40" : "hover:border-cm-cyan/50")}>
-                <button type="button" disabled={dead} title={face.title} aria-label={`Pad ${pad + 1}: ${face.title}`}
+                <button type="button" aria-disabled={dead} title={face.title} aria-label={`Pad ${pad + 1}: ${face.title}`}
                   onClick={event => {
-                    // A Control-click is the Mac's right-click: it opens the menu and never presses the pad.
+                    // A Control-click is the Mac's right-click: it opens the menu and never presses the pad. A dark pad
+                    // stays a live button (a press that can do nothing does nothing), so Shift + click reaches its other layer.
                     if (event.ctrlKey) return;
                     press(pad, shifted || event.shiftKey);
                   }}
-                  className="flex h-full min-h-0 w-full min-w-0 flex-col items-start justify-between rounded-lg p-1.5 text-cm-text outline-none transition-transform duration-100 ease-out active:translate-y-0.5 active:duration-0 focus-visible:ring-2 focus-visible:ring-cm-cyan disabled:cursor-default">
+                  className={cn("flex h-full min-h-0 w-full min-w-0 flex-col items-start justify-between rounded-lg p-1.5 text-cm-text outline-none transition-transform duration-100 ease-out focus-visible:ring-2 focus-visible:ring-cm-cyan", dead ? "cursor-default" : "active:translate-y-0.5 active:duration-0")}>
                   <span className="text-[9px] font-bold leading-none text-cm-faint">{pad + 1}</span>
                   <span className="flex w-full min-w-0 flex-col items-start gap-px leading-none">
                     <span className={cn("max-w-full truncate font-semibold tabular-nums", compact ? (face.label.length > 4 ? "text-[clamp(8px,17cqw,11px)]" : "text-[clamp(11px,30cqw,19px)]") : (face.label.length > 4 ? "text-[11px]" : "text-base"))}>{face.label}</span>
