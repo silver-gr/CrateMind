@@ -64,7 +64,7 @@ describe("collapsed sidebar style", () => {
     expect(sidebar).not.toContain("cratemind:sidebar-collapse");
     expect(sidebar).toMatch(/storageKey: "cm:sidebar-width",\s+\/\/ A click on the handle folds the sidebar; a drag resizes it\.\s+onClick: \(\) => setCollapsed\(true\),/);
     expect(sidebar).toContain('collapse={{ side: "right", shortcut }}');
-    expect(sidebar).toMatch(/if \(event\.defaultPrevented \|\| !isSidebarShortcut\(event, mac\)\) return;\s+event\.preventDefault\(\);\s+toggleSidebar\(\);/);
+    expect(sidebar).toMatch(/if \(event\.defaultPrevented \|\| !isSidebarShortcut\(event, mac\) \|\| hasOpenSurface\(\)\) return;\s+event\.preventDefault\(\);\s+toggleSidebar\(\);/);
     expect(read("../src/pages/SetBuilder.tsx")).toContain("setSidebarCollapsed(on);");
     expect(read("../src/components/layout/TopBar.tsx")).toContain("onToggle={toggleSidebar}");
     // Folded, it is still the owner's choice in Settings: the floating bar or the icon rail.

@@ -903,7 +903,6 @@ export default function TaggingQueue() {
           style={{ width: `${rightPanelWidth}px` }}
           className={`relative shrink-0 flex-col min-h-0 border-l border-cm-contrast/10 bg-cm-bg-2/40 ${panelHidden ? "hidden" : "flex"}`}
         >
-          <PanelToggle side="right" label={panelToggleLabel("πλαϊνού panel", true)} onToggle={() => setPanelHidden(true)} className="absolute right-2 top-2 z-40" />
           <ResizeHandle
             orientation="vertical"
             isDragging={isRightDragging}
@@ -915,7 +914,11 @@ export default function TaggingQueue() {
           <aside className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4">
             <div className="my-auto flex shrink-0 flex-col gap-4">
             <GlassPanel className="p-4">
-              <div className="mb-3 micro-label text-cm-faint">Πληκτρολόγιο</div>
+              {/* The panel's first caption row holds its hide button, pulled into the row's height. */}
+              <div className="mb-3 flex items-center justify-between gap-2 micro-label text-cm-faint">
+                Πληκτρολόγιο
+                <PanelToggle side="right" label={panelToggleLabel("πλαϊνού panel", true)} onToggle={() => setPanelHidden(true)} className="-my-1.5 -mr-1.5" />
+              </div>
               <div className="flex flex-col gap-3">
                 {queueShortcuts().map((group) => (
                   <div key={group.section}>

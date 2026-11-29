@@ -1,6 +1,7 @@
 import { preferenceStorage } from "../lib/preferenceStorage";
 import { setActiveSet } from "../lib/activeSet";
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { flushSync } from "react-dom";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import TrackTable, { type TrackTableHandle } from "../components/TrackTable";
@@ -248,11 +249,12 @@ export default function Library() {
   }, []);
 
   // ?tab=crates|sets (palette, dashboard, old /crates and /playlists links) opens that tab, then leaves the URL;
-  // `q` stays, so stripping never refetches. Works again while already on /library.
+  // `q` stays, so stripping never refetches. Works again while already on /library. A hidden inspector is shown, or the link
+  // would land on nothing.
   const tabParam = params.get("tab");
   useEffect(() => {
     if (tabParam === null) return;
-    if (tabParam === "crates" || tabParam === "sets") setTab(tabParam);
+    if (tabParam === "crates" || tabParam === "sets") { setTab(tabParam); setPref("libraryInspectorHidden", false); }
     setParams(current => {
       const next = new URLSearchParams(current);
       next.delete("tab");
@@ -738,6 +740,8 @@ export default function Library() {
               <Button type="button" variant="outline" size="sm" className={cn("h-7 px-2 text-xs", wide && "hidden")}
                 aria-controls="library-inspector" title="Μετάβαση στο κομμάτι κάτω από τη λίστα"
                 onClick={() => {
+                  // Shown first, so there is something to scroll to.
+                  if (inspectorHidden) flushSync(() => setInspectorHidden(false));
                   inspectorRef.current?.scrollIntoView({ block: "start" });
                   inspectorRef.current?.focus({ preventScroll: true });
                 }}>

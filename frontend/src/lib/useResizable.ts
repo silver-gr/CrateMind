@@ -98,13 +98,15 @@ export function useResizable({
       document.body.style.userSelect = "none";
 
       let latestSize = startSize;
+      // A Control-press is the Mac's right-click: it can still drag, but its release never hides the panel.
+      const clickAction = e.ctrlKey ? null : click.current;
       // The farthest the press went from its start: within the slop it resizes nothing, and its release is a click.
       let travel = 0;
 
       function onPointerMove(ev: PointerEvent) {
         const currentCoord = direction === "horizontal" ? ev.clientX : ev.clientY;
         travel = Math.max(travel, Math.abs(currentCoord - startCoord));
-        if (click.current && pressIsClick(travel)) return;
+        if (clickAction && pressIsClick(travel)) return;
         const delta = (currentCoord - startCoord) * (reverse ? -1 : 1);
         const clamped = Math.round(Math.max(min, Math.min(max, startSize + delta)));
         latestSize = clamped;
@@ -117,7 +119,7 @@ export function useResizable({
         document.body.style.cursor = "";
         document.body.style.userSelect = "";
         setIsDragging(false);
-        if (click.current && pressIsClick(travel)) { click.current(); return; }
+        if (clickAction && pressIsClick(travel)) { clickAction(); return; }
         persist(latestSize);
       }
 

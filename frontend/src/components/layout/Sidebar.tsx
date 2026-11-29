@@ -18,6 +18,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { Kbd } from "../ui/KeyboardHint";
 import { footerIconButtonClass } from "../../lib/footerControlStyles";
 import { useResizable } from "../../lib/useResizable";
+import { hasOpenSurface } from "../../lib/keyboardGuard";
 import {
   AudioWaveform,
   BarChart3,
@@ -406,10 +407,11 @@ export default function Sidebar({ onFloating }: { onFloating?: (floating: boolea
   });
 
   // Cmd+B (Mac) / Ctrl+B folds and unfolds it, in text fields too: the app has no rich text, so no field wants the key for
-  // bold. No native menu item owns it (native/src-tauri/src/lib.rs), so the page handles it in every host.
+  // bold. No native menu item owns it (native/src-tauri/src/lib.rs), so the page handles it in every host. Not while a dialog
+  // or menu is open (Settings included): the floating bar would paint over the modal's backdrop and take its clicks.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || !isSidebarShortcut(event, mac)) return;
+      if (event.defaultPrevented || !isSidebarShortcut(event, mac) || hasOpenSurface()) return;
       event.preventDefault();
       toggleSidebar();
     };

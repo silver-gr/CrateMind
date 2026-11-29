@@ -130,11 +130,11 @@ function SidebarBarToggle() {
 }
 
 /** The open page's panel on that side: nothing on a page without one. */
-function PagePanelBarToggle({ side }: { side: PanelSide }) {
+function PagePanelBarToggle({ side, className }: { side: PanelSide; className?: string }) {
   const panel = usePagePanels()[side];
   if (!panel) return null;
   return <PanelToggle side={side} title={panel.title} label={panelToggleLabel(panel.name, panel.shown)} pressed={panel.shown}
-    onToggle={() => togglePagePanel(side)} className="pointer-events-auto" />;
+    onToggle={() => togglePagePanel(side)} className={cn("pointer-events-auto", className)} />;
 }
 
 /**
@@ -142,7 +142,8 @@ function PagePanelBarToggle({ side }: { side: PanelSide }) {
  * tech. The layer ignores the pointer except on its buttons, so every empty stretch still drags the window and a double-click
  * still zooms it. Left: the sidebar's show/hide button and, on a page with a left panel, that panel's; then controller status and
  * a running analysis. Centre, on the window's centre line: «Ένταση ακρόασης» with
- * the master meter, and REC to its right. Right: the page's right panel button (on a page with one), the background and theme buttons, then the clock. The
+ * the master meter, and REC to its right. Right: the page's right panel button (on a page with one; on Windows under
+ * 1,320 px it stands after the left buttons, clear of a recording's REC), the background and theme buttons, then the clock. The
  * three panel buttons never drop out as the window narrows: a hidden panel takes no room, so they are how it comes back. The corners stay clear for the macOS traffic lights (windowed) and
  * the Windows caption buttons; macOS full screen and the web runner have neither, so the bar starts 12 px in. Every item is
  * centred in the 32 px strip (16 px down); on windowed macOS the shell moves the traffic lights down to that line too
@@ -151,6 +152,7 @@ function PagePanelBarToggle({ side }: { side: PanelSide }) {
 export default function TopBar() {
   const host = useMarker();
   const mac = host === "overlay";
+  const windows = host === "custom";
   const desktop = isDesktopRuntime();
   const twoDeck = useTwoDeck();
   const outside = useOutsideMaster(twoDeck);
@@ -161,6 +163,9 @@ export default function TopBar() {
       <div className={cn("relative flex h-full items-center gap-1.5", mac ? "pl-[88px] pr-3" : host === "custom" ? "pl-3 pr-[150px]" : "px-3")}>
         <SidebarBarToggle />
         <PagePanelBarToggle side="left" />
+        {/* Windows under 1,320 px: the right panel's button stands here, because between the 150 px caption corner and a
+            recording's REC there is no room for it on the right (and a press there would arm REC's stop). */}
+        {windows && <PagePanelBarToggle side="right" className="hidden @max-[1320px]/topbar:flex" />}
         {desktop && <ControllerStatus />}
         {analysis !== null && <AnalysisChip state={analysis} />}
         <div className="absolute inset-y-0 left-1/2 flex -translate-x-1/2 items-center @max-[700px]/topbar:static @max-[700px]/topbar:ml-1.5 @max-[700px]/topbar:translate-x-0">
@@ -170,15 +175,15 @@ export default function TopBar() {
             <div className="absolute left-full top-1/2 ml-3 -translate-y-1/2"><TopBarRecord outside={outside} /></div>
           </div>
         </div>
-        {/* Right: the page's right panel button (never dropped), then the background, the theme and the clock, dropping out in
+        {/* Right: the page's right panel button (never dropped; on Windows under 1,320 px it stands with the left buttons), then the background, the theme and the clock, dropping out in
             that order as the window narrows. The clock goes under 840 px (800 before the panel button): with the button's
-            30 px beside it, a recording's 228 px REC would reach it in a window under 812 px. Settings and the palette keep
-            the background and the theme. */}
+            30 px beside it, a recording's 228 px REC would reach it in a window under 812 px; on Windows, whose 150 px corner
+            pushes it inwards, under 1,100 px. Settings and the palette keep the background and the theme. */}
         <div className="ml-auto flex items-center gap-1.5">
-          <PagePanelBarToggle side="right" />
+          <PagePanelBarToggle side="right" className={windows ? "@max-[1320px]/topbar:hidden" : undefined} />
           <BackgroundSettingsButton className="@max-[1240px]/topbar:hidden" />
           <ThemeToggle tooltipSide="bottom" className={cn(barIcon, "@max-[1180px]/topbar:hidden")} />
-          <span className="ml-1 font-mono text-xs font-medium tabular-nums text-cm-muted @max-[840px]/topbar:hidden">{clock}</span>
+          <span className={cn("ml-1 font-mono text-xs font-medium tabular-nums text-cm-muted", windows ? "@max-[1100px]/topbar:hidden" : "@max-[840px]/topbar:hidden")}>{clock}</span>
         </div>
       </div>
     </div>

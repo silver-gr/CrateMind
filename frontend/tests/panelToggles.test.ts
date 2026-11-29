@@ -18,8 +18,10 @@ describe("a resize handle's press: a click folds the panel, a drag resizes it", 
   test("inside the slop nothing resizes, the release runs the click and stores no size; the farthest point counts, not the last", () => {
     const hook = read("../src/lib/useResizable.ts");
     expect(hook).toContain("travel = Math.max(travel, Math.abs(currentCoord - startCoord));");
-    expect(hook).toContain("if (click.current && pressIsClick(travel)) return;");
-    expect(hook).toContain("if (click.current && pressIsClick(travel)) { click.current(); return; }");
+    expect(hook).toContain("if (clickAction && pressIsClick(travel)) return;");
+    expect(hook).toContain("if (clickAction && pressIsClick(travel)) { clickAction(); return; }");
+    // A Control-press (the Mac's right-click) never hides the panel.
+    expect(hook).toContain("const clickAction = e.ctrlKey ? null : click.current;");
     // A handle without a click behaves as before: every move resizes and a double-click resets.
     expect(hook).toContain("onDoubleClick: clickable ? NO_RESET : reset,");
     // Enter on the focused handle still resets a clickable one.
@@ -68,6 +70,11 @@ describe("Cmd+B folds and unfolds the sidebar", () => {
     expect(isSidebarShortcut(key({ metaKey: true, altKey: true }), true)).toBe(false);
     expect(isSidebarShortcut(key({ metaKey: true, repeat: true }), true)).toBe(false);
     expect(isSidebarShortcut(key({ metaKey: true, key: "v", code: "KeyV" }), true)).toBe(false);
+  });
+  test("it does nothing while a dialog or menu is open, so the floating bar never lands over Settings' backdrop", () => {
+    const sidebar = read("../src/components/layout/Sidebar.tsx");
+    expect(sidebar).toContain("if (event.defaultPrevented || !isSidebarShortcut(event, mac) || hasOpenSurface()) return;");
+    expect(sidebar).toContain('import { hasOpenSurface } from "../../lib/keyboardGuard";');
   });
   test("the tooltips and the shortcuts sheet show it", () => {
     expect(sidebarShortcutText(true)).toBe("⌘B");
@@ -127,6 +134,11 @@ describe("a page tells the top bar which side panels it has", () => {
     const prefs = read("../src/lib/prefs.ts");
     expect(prefs).toContain("libraryInspectorHidden: false,");
     expect(prefs).toContain("tagPanelHidden: false,");
+  });
+  test("a link into the Library's inspector (?tab=crates|sets) and the narrow «Κομμάτι» button show a hidden inspector", () => {
+    const library = read("../src/pages/Library.tsx");
+    expect(library).toContain('if (tabParam === "crates" || tabParam === "sets") { setTab(tabParam); setPref("libraryInspectorHidden", false); }');
+    expect(library).toContain("if (inspectorHidden) flushSync(() => setInspectorHidden(false));");
   });
   test("each panel's own header holds its hide button, named after the panel", () => {
     expect(read("../src/pages/SetBuilder.tsx")).toContain('<PanelToggle side="left" label={panelToggleLabel("υποψηφίων tracks", true)}');
