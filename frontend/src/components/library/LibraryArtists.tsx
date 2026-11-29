@@ -186,7 +186,7 @@ function LibraryArtists({
               ["one", "1 κομμάτι", single.loaded && !single.error ? single.rows.length : null],
             ] as const).map(([id, label, count]) => (
               <SmartChip key={id} tone={view === id ? "cyan" : "muted"} active={view === id} pressed={view === id} onClick={() => setView(id)} className="h-6 px-2 py-0 text-[11px]">
-                {label}{count !== null && <> <span className="font-mono tabular-nums">{count.toLocaleString("el-GR")}</span></>}
+                {label}{count !== null && <> <span className="font-mono font-bold tabular-nums">({count.toLocaleString("el-GR")})</span></>}
               </SmartChip>
             ))}
           </div>

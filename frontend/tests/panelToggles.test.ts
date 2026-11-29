@@ -155,8 +155,8 @@ describe("a page tells the top bar which side panels it has", () => {
     expect(button).toMatch(/export const panelToggleButton = "flex size-6 shrink-0 /);
     expect(button).toContain("const Icon = icon ?? (side === \"left\" ? PanelLeft : PanelRight);");
     expect(button).toContain("aria-label={title ?? label} aria-pressed={pressed}");
-    // A shown panel's glyph is cyan on no fill; a hidden one's is muted.
-    expect(button).toContain('className={cn(panelToggleButton, pressed && "text-cm-cyan hover:text-cm-cyan", className)}');
+    // A shown panel's glyph is cyan on a cyan tint; a hidden one's is muted on no fill.
+    expect(button).toContain('className={cn(panelToggleButton, pressed && "bg-cm-cyan/15 text-cm-cyan hover:bg-cm-cyan/25 hover:text-cm-cyan", className)}');
     expect(button).not.toContain("bg-cm-contrast/8 text-cm-text");
   });
   test("a left panel wears its own glyph beside the sidebar's: the Library's open tab, Set Builder's library mark", () => {

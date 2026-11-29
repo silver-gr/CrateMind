@@ -271,7 +271,7 @@ export default function Artists() {
               onClick={() => runQuery(query, preset.view)}
             >
               {preset.label}
-              {!loading && counts[preset.view] !== null && <span className="font-mono tabular-nums">{counts[preset.view]!.toLocaleString("el-GR")}</span>}
+              {!loading && counts[preset.view] !== null && <span className="font-mono font-bold tabular-nums">({counts[preset.view]!.toLocaleString("el-GR")})</span>}
             </SmartChip>
           ))}
           {query.trim() &&

@@ -15,7 +15,7 @@ export function TipWithKey({ children, shortcut }: { children: ReactNode; shortc
 
 /**
  * The button that shows or hides a side panel: in the top bar and on the sidebar's rail. One glyph per side (or the panel's
- * own `icon`), whatever the state; in the top bar a shown panel's glyph is cyan on no fill, a hidden one's muted. `label` is the tooltip and the
+ * own `icon`), whatever the state; in the top bar a shown panel's glyph is cyan on a cyan tint, a hidden one's muted on no fill. `label` is the tooltip and the
  * accessible name («Απόκρυψη φίλτρων»); with `pressed` (the top bar) the name is the panel's `title` and the state is
  * aria-pressed, so the name does not change with the state.
  */
@@ -38,7 +38,7 @@ export function PanelToggle({ side, icon, label, title, pressed, shortcut, onTog
         <button type="button" onClick={onToggle} aria-label={title ?? label} aria-pressed={pressed}
           aria-keyshortcuts={shortcut ? (shortcut.startsWith("⌘") ? `Meta+${shortcut.slice(1)}` : shortcut.replace("Ctrl", "Control")) : undefined}
           data-panel-toggle={side}
-          className={cn(panelToggleButton, pressed && "text-cm-cyan hover:text-cm-cyan", className)}>
+          className={cn(panelToggleButton, pressed && "bg-cm-cyan/15 text-cm-cyan hover:bg-cm-cyan/25 hover:text-cm-cyan", className)}>
           <Icon aria-hidden />
         </button>
       </TooltipTrigger>
