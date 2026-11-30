@@ -110,8 +110,11 @@ test("inside Tip a popover trigger shows its open look through aria-expanded: it
   const controls = read("components/layout/AppearanceControls.tsx");
   expect(controls).toMatch(/export const barIcon = "[^"]*aria-expanded:bg-cm-cyan\/12 aria-expanded:text-cm-cyan[^"]*"/);
   expect(controls).toContain("aria-expanded:border-cm-cyan/40");
+  const picker = read("components/FxRackPicker.tsx");
+  expect(picker).toContain("aria-expanded:border-[color-mix(in_oklch,var(--deck)_60%,transparent)] aria-expanded:text-cm-text");
+  expect(picker).toContain("group-aria-expanded/fxp:text-[var(--deck)]");
   // Every trigger that nests in a Tip: none may key a class on data-state.
-  for (const file of ["components/layout/AppearanceControls.tsx", "components/DeckRatingStrip.tsx"]) {
+  for (const file of ["components/layout/AppearanceControls.tsx", "components/FxRackPicker.tsx", "components/DeckRatingStrip.tsx"]) {
     expect(read(file)).not.toContain("data-[state=open]");
   }
 });
