@@ -5,16 +5,21 @@ import { Tooltip as TooltipPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/cn"
 
+/** Whether a provider stands above: Radix throws for a tooltip without one, and `Tip` sits in shared chips and buttons. */
+const InProvider = React.createContext(false)
+
 function TooltipProvider({
   delayDuration = 0,
   ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Provider>) {
   return (
-    <TooltipPrimitive.Provider
-      data-slot="tooltip-provider"
-      delayDuration={delayDuration}
-      {...props}
-    />
+    <InProvider.Provider value={true}>
+      <TooltipPrimitive.Provider
+        data-slot="tooltip-provider"
+        delayDuration={delayDuration}
+        {...props}
+      />
+    </InProvider.Provider>
   )
 }
 
@@ -56,8 +61,37 @@ function TooltipContent({
 }
 
 /**
- * A fast bubble for text the user should not miss: a caveat, a warning, a control that has no effect yet.
- * A plain name or a detail that can wait stays a native `title`. The child must be one element that takes a ref.
+ * The app's bubble for a control's name or a detail that can wait, at the provider's delay (300 ms in the shell), so a
+ * pointer passing over a row of buttons opens nothing. No `text`, no bubble. The child must be one element that takes a
+ * ref and spreads its props (a popover trigger nests inside: Tip > PopoverTrigger asChild > button). A native `title`
+ * stays only on truncated text, on buttons a sweeping pointer crosses (the track table's rows, the pads) and on a
+ * disabled button, which gets no pointer events for a bubble. Rendered outside the shell's provider (a page on its own,
+ * a test) it brings its own, with the shell's delay. A plain string is also the trigger's `data-tip`, since the bubble
+ * is in the page only while open: tests and the native QA read the text there.
+ */
+function Tip({
+  text,
+  side = "top",
+  children,
+}: {
+  text: React.ReactNode
+  side?: React.ComponentProps<typeof TooltipPrimitive.Content>["side"]
+  children: React.ReactElement
+}) {
+  const provided = React.useContext(InProvider)
+  if (!text) return children
+  const tip = (
+    <Tooltip>
+      <TooltipTrigger asChild data-tip={typeof text === "string" ? text : undefined}>{children}</TooltipTrigger>
+      <TooltipContent side={side}>{text}</TooltipContent>
+    </Tooltip>
+  )
+  return provided ? tip : <TooltipProvider delayDuration={300}>{tip}</TooltipProvider>
+}
+
+/**
+ * `Tip` without the wait (80 ms), for text the user should not miss: a caveat, a warning, a control that has no effect
+ * yet. The child must be one element that takes a ref.
  */
 function Hint({
   text,
@@ -76,4 +110,4 @@ function Hint({
   )
 }
 
-export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider, Hint }
+export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider, Hint, Tip }

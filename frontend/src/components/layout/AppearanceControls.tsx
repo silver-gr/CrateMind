@@ -11,6 +11,7 @@ import { barChip } from "../RecordingControls";
 import { GlossaryLink } from "../GlossaryLink";
 import BackgroundPicker from "../backgrounds/BackgroundPicker";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
+import { Tip } from "../ui/tooltip";
 
 /** What is on, for the button's name and its cyan dot. */
 function useProcessing() {
@@ -66,8 +67,9 @@ export function LoudnessBarButton({ outside }: { outside: boolean }) {
   const [width, setWidth] = useState(0);
   return (
     <Popover open={open} onOpenChange={next => { if (next) setWidth(button.current?.offsetWidth ?? 0); setOpen(next); }}>
+      <Tip side="bottom" text="Ένταση ακρόασης">
       <PopoverTrigger asChild>
-        <button ref={button} type="button" aria-label={`Ένταση ακρόασης · ${label}`} title="Ένταση ακρόασης"
+        <button ref={button} type="button" aria-label={`Ένταση ακρόασης · ${label}`}
           className={cn(barChip, "gap-2 bg-cm-contrast/5 px-1.5 hover:bg-cm-contrast/10 data-[state=open]:border-cm-cyan/40")}>
           <span className="relative flex size-4 shrink-0 items-center justify-center text-cm-text">
             <Volume2 className="size-3.5" />
@@ -81,6 +83,7 @@ export function LoudnessBarButton({ outside }: { outside: boolean }) {
           )}
         </button>
       </PopoverTrigger>
+      </Tip>
       {/* Bottom-end, moved left by the button's width: the popover's right edge meets the button's left edge. */}
       <PopoverContent side="bottom" align="end" alignOffset={width} sideOffset={2} collisionPadding={8}
         className={cn("max-w-[calc(100vw-1rem)] p-3", MAXIMIZER_BUILT ? "w-[780px]" : "w-[500px]")}>
@@ -91,17 +94,19 @@ export function LoudnessBarButton({ outside }: { outside: boolean }) {
 }
 
 /** The top bar's icon buttons (theme, background): as tall as its chips, a lit square while their popover is open. */
-export const barIcon = "pointer-events-auto flex size-6 shrink-0 items-center justify-center rounded-md text-cm-muted transition hover:bg-cm-contrast/10 hover:text-cm-text active:scale-[0.94] focus-visible:outline-2 focus-visible:outline-cm-cyan data-[state=open]:bg-cm-cyan/12 data-[state=open]:text-cm-cyan [&_svg]:size-3.5";
+export const barIcon = "pointer-events-auto flex size-6 shrink-0 items-center justify-center rounded-md text-cm-muted transition hover:bg-cm-contrast/10 hover:text-cm-text motion-safe:active:scale-[0.94] focus-visible:outline-2 focus-visible:outline-cm-cyan data-[state=open]:bg-cm-cyan/12 data-[state=open]:text-cm-cyan [&_svg]:size-4";
 
 /** «Επιλογή φόντου» in the top bar, right of the centre: the popover hangs under the bar from the button's right edge. */
 export function BackgroundSettingsButton({ className }: { className?: string }) {
   return (
     <Popover>
-      <PopoverTrigger asChild>
-        <button type="button" aria-label="Επιλογή φόντου" title="Επιλογή φόντου" className={cn(barIcon, className)}>
-          <ImageIcon aria-hidden />
-        </button>
-      </PopoverTrigger>
+      <Tip side="bottom" text="Επιλογή φόντου">
+        <PopoverTrigger asChild>
+          <button type="button" aria-label="Επιλογή φόντου" className={cn(barIcon, className)}>
+            <ImageIcon aria-hidden />
+          </button>
+        </PopoverTrigger>
+      </Tip>
       <PopoverContent side="bottom" align="end" sideOffset={2} collisionPadding={8} className="w-72 max-w-[calc(100vw-1rem)]">
         <BackgroundPicker />
         <p className="mt-2 text-[11px] text-cm-muted">Προσαρμόζεται στο θέμα της εφαρμογής. Η μειωμένη κίνηση κρατά το φόντο στατικό.</p>

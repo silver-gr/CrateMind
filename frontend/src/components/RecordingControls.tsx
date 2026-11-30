@@ -1,6 +1,6 @@
 import { useRef, type MouseEvent, type PointerEvent } from "react";
 import { CLIP_ADVICE, pressStop, startRecording, useRecording, type RecordingState } from "../lib/recorder";
-import { Hint } from "./ui/tooltip";
+import { Hint, Tip } from "./ui/tooltip";
 import { formatElapsed } from "../lib/recordingCore";
 import { unlockPlaybackAudio } from "../lib/playbackAudio";
 import { useTwoDeck } from "../lib/player";
@@ -60,10 +60,12 @@ export function TopBarRecord({ outside }: { outside: boolean }) {
   if (!live) {
     const label = outside ? "Εγγραφή set: δεν ξεκινά όσο το κομμάτι παίζει εκτός master" : startLabel(state, format);
     return (
-      <button type="button" aria-label={label} title={label} disabled={state.status === "starting"} {...startClick}
-        className={cn(barChip, "font-bold tracking-wider hover:text-cm-text disabled:opacity-60", outside && "opacity-45")}>
-        {dot(false)}REC
-      </button>
+      <Tip side="bottom" text={label}>
+        <button type="button" aria-label={label} disabled={state.status === "starting"} {...startClick}
+          className={cn(barChip, "font-bold tracking-wider hover:text-cm-text disabled:opacity-60", outside && "opacity-45")}>
+          {dot(false)}REC
+        </button>
+      </Tip>
     );
   }
   const label = stopLabel(state);
@@ -77,11 +79,13 @@ export function TopBarRecord({ outside }: { outside: boolean }) {
           <span className="pointer-events-auto whitespace-nowrap font-semibold text-cm-amber">· ψαλίδισμα</span>
         </Hint>
       )}
-      <button type="button" disabled={state.status === "stopping"} aria-label={label} title={label} {...stopClick}
-        className={cn("pointer-events-auto ml-auto flex h-[18px] w-[4.5rem] shrink-0 items-center justify-center rounded-[4px] text-[10px] font-semibold transition focus-visible:outline-2 focus-visible:outline-cm-cyan disabled:opacity-60",
-          state.armed ? "bg-cm-rose text-white" : "bg-cm-contrast/8 text-cm-text hover:bg-cm-rose/15")}>
-        {state.status === "stopping" ? "Αποθήκευση…" : state.armed ? "Σίγουρα;" : "Διακοπή"}
-      </button>
+      <Tip side="bottom" text={label}>
+        <button type="button" disabled={state.status === "stopping"} aria-label={label} {...stopClick}
+          className={cn("pointer-events-auto ml-auto flex h-[18px] w-[4.5rem] shrink-0 items-center justify-center rounded-[4px] text-[10px] font-semibold transition focus-visible:outline-2 focus-visible:outline-cm-cyan disabled:opacity-60",
+            state.armed ? "bg-cm-rose text-white" : "bg-cm-contrast/8 text-cm-text hover:bg-cm-rose/15")}>
+          {state.status === "stopping" ? "Αποθήκευση…" : state.armed ? "Σίγουρα;" : "Διακοπή"}
+        </button>
+      </Tip>
     </div>
   );
 }

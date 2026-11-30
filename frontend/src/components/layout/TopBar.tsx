@@ -16,6 +16,7 @@ import { hasOpenSurface } from "../../lib/keyboardGuard";
 import { RIGHT_PANEL_KEY, isRightPanelShortcut, pagePanelsSnapshot, panelToggleLabel, togglePagePanel, usePagePanels, type PanelSide } from "../../lib/pagePanels";
 import { sidebarShortcutText, sidebarToggleLabel, toggleSidebar, useSidebarCollapsed } from "../../lib/sidebarState";
 import { PanelToggle } from "../ui/PanelToggle";
+import { Tip } from "../ui/tooltip";
 
 /** The native host's mark: macOS windowed "overlay", macOS full screen "fullscreen", Windows "custom"; the web runner has none. */
 const marker = () => (typeof document === "undefined" ? undefined : document.documentElement.dataset.nativeTitlebar);
@@ -111,7 +112,8 @@ function ControllerStatus() {
 function AnalysisChip({ state }: { state: AnalysisState }) {
   const { value, label } = analysisChipText(state);
   return (
-    <button type="button" aria-label={label} title={label} onClick={() => openSettings("analysis")}
+    <Tip side="bottom" text={label}>
+    <button type="button" aria-label={label} onClick={() => openSettings("analysis")}
       data-waiting={state.waiting || undefined}
       className={cn(barChip, "relative overflow-hidden hover:text-cm-text")}>
       <span className="@max-[1200px]/topbar:hidden">Ανάλυση</span>
@@ -120,6 +122,7 @@ function AnalysisChip({ state }: { state: AnalysisState }) {
         <span className={cn("block h-full", state.waiting ? "bg-cm-contrast/30" : "bg-cm-cyan")} style={{ width: `${state.percent}%` }} />
       </span>
     </button>
+    </Tip>
   );
 }
 

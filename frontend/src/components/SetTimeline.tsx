@@ -22,6 +22,7 @@ import { Segmented } from "./ui/Segmented";
 import { SmartChip } from "./ui/SmartChip";
 import { StatusBadge } from "./ui/StatusBadge";
 import { endTrackDrag, startTrackDrag } from "../lib/trackDrag";
+import { Tip } from "./ui/tooltip";
 
 interface Props {
   rows: SetTrackRow[];
@@ -212,12 +213,12 @@ export default function SetTimeline({
               data-set-position={row.position} data-playing={playing || undefined} data-selected={selected || undefined} className={cn("glass focus-within:ring-1 focus-within:ring-cm-cyan/50 flex items-center gap-2.5 rounded-xl border px-2.5 py-2 transition-colors hover:border-cm-cyan/25 hover:bg-black/[0.02] dark:hover:bg-white/[0.03] data-[playing=true]:border-cm-cyan/25 data-[playing=true]:bg-black/[0.02] dark:data-[playing=true]:bg-white/[0.03] data-[selected=true]:border-cm-cyan/50", selected ? "border-cm-cyan/50 bg-cm-cyan/12 shadow-[inset_2px_0_0_var(--color-cm-cyan)]" : !playing && "border-black/10 dark:border-white/5")}>
               {/* drag handle + position */}
               <div className="flex shrink-0 items-center gap-1.5">
+                <Tip text="Σύρε για αλλαγή θέσης ή χρησιμοποίησε τα βέλη">
                 <button
                   type="button"
                   data-reorder-grip
                   disabled={disabled}
                   aria-label={`Αλλαγή θέσης: ${row.track.title || row.track.file_name}`}
-                  title="Σύρε για αλλαγή θέσης ή χρησιμοποίησε τα βέλη"
                   style={{ touchAction: "none" }}
                   onPointerDown={(event) => {
                     if (!disabled && event.isPrimary && event.button === 0) controls.start(event);
@@ -233,6 +234,7 @@ export default function SetTimeline({
                     <span aria-hidden key={k} className="h-[3px] w-[3px] rounded-full bg-cm-faint/50" />
                   ))}
                 </button>
+                </Tip>
                 <span className="grid h-5 w-5 place-items-center rounded-md bg-cm-cyan/10 font-mono text-[11px] tabular-nums text-cm-cyan/80">
                   {i + 1}
                 </span>
@@ -241,15 +243,16 @@ export default function SetTimeline({
               {/* decorative gradient tile — CrateMind stores no artwork */}
               <Artwork seed={row.track.id} className="h-9 w-9" />
 
+              <Tip text="Ακρόαση">
               <button
                 onClick={() => onPlay(row.track)}
-                title="Ακρόαση"
                 aria-label="Ακρόαση track"
                         data-playback-toggle
                 className={cn("flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full transition hover:bg-cm-cyan/20 hover:text-cm-cyan", playing ? "bg-cm-cyan/20 text-cm-cyan shadow-[0_0_12px_var(--color-cm-cyan)]" : "bg-cm-contrast/8 text-cm-muted")}
               >
                 <Play className="ml-0.5 h-3 w-3" />
               </button>
+              </Tip>
 
               <div className="min-w-0 flex-1">
                 {onSelect ? (

@@ -6,6 +6,7 @@ import { CHIP } from "../../lib/tones";
 import { MIX_COPY, describeAuto, presetLabel } from "../../lib/transitions/copy";
 import type { SetTransition } from "../../lib/transitions/types";
 import { Badge } from "../ui/badge";
+import { Tip } from "../ui/tooltip";
 
 interface Props {
   transition: SetTransition;
@@ -36,12 +37,12 @@ export function TransitionPill({ transition, mixable, playable = true, onEdit, o
   return (
     <span className="inline-flex items-center gap-1">
       {onPreview && (
+        <Tip text={MIX_COPY.previewTransition}>
         <button
           type="button"
           onClick={onPreview}
           disabled={!mixable || !playable}
           aria-label={MIX_COPY.previewTransition}
-          title={MIX_COPY.previewTransition}
           className={cn(
             // 20 px glyph, 32 px hit area via the pseudo-element.
             "relative grid h-5 w-5 shrink-0 cursor-pointer place-items-center rounded-full bg-cm-cyan/12 text-cm-cyan before:absolute before:-inset-1.5 before:content-['']",
@@ -52,7 +53,10 @@ export function TransitionPill({ transition, mixable, playable = true, onEdit, o
         >
           <Play aria-hidden="true" className="ml-px h-2.5 w-2.5" />
         </button>
+        </Tip>
       )}
+      {/* A pill that cannot open keeps the native title: a disabled button gets no pointer events for the bubble. */}
+      <Tip text={onEdit ? title : undefined}>
       <Badge asChild variant="outline" className={cn("cursor-pointer px-2 py-0.5 transition-[filter,scale] duration-150 ease-out hover:brightness-125 active:scale-[0.97] motion-reduce:active:scale-100 disabled:cursor-default", CHIP[tone])}>
         <button
           type="button"
@@ -60,13 +64,14 @@ export function TransitionPill({ transition, mixable, playable = true, onEdit, o
           data-persisted={transition.persisted || undefined}
           onClick={onEdit}
           disabled={!onEdit}
-          title={title}
+          title={onEdit ? undefined : title}
           aria-label={`${MIX_COPY.editorTitle}: ${label}`}
         >
           <Icon aria-hidden="true" className="h-3 w-3" />
           {label}
         </button>
       </Badge>
+      </Tip>
     </span>
   );
 }

@@ -3,6 +3,7 @@ import { Badge } from "./badge";
 import { cn } from "../../lib/cn";
 import type { ChipTone } from "../../lib/queryChips";
 import { CHIP } from "../../lib/tones";
+import { Tip } from "./tooltip";
 
 /** A chosen chip whose tone is "muted": cyan text on the cyan tint. */
 export const ACTIVE_MUTED = "border-cm-cyan/50 bg-cm-cyan/15 text-cm-cyan";
@@ -27,7 +28,7 @@ export function SmartChip({
   pressed?: boolean;
   onClick?: () => void;
   title?: string;
-  /** Unavailable but still focusable, so its `title` explains why (`aria-disabled`; the click still reaches `onClick`). */
+  /** Unavailable but still focusable, so its `title` (the app's tooltip, never a native one) explains why (`aria-disabled`; the click still reaches `onClick`). */
   ariaDisabled?: boolean;
   className?: string;
 }) {
@@ -49,16 +50,20 @@ export function SmartChip({
 
   if (onClick) {
     return (
-      <Badge asChild variant="outline" className={cls}>
-        <button type="button" onClick={onClick} title={title} aria-pressed={pressed ?? active} aria-disabled={ariaDisabled || undefined}>
-          {content}
-        </button>
-      </Badge>
+      <Tip text={title}>
+        <Badge asChild variant="outline" className={cls}>
+          <button type="button" onClick={onClick} aria-pressed={pressed ?? active} aria-disabled={ariaDisabled || undefined}>
+            {content}
+          </button>
+        </Badge>
+      </Tip>
     );
   }
   return (
-    <Badge variant="outline" className={cls} title={title}>
-      {content}
-    </Badge>
+    <Tip text={title}>
+      <Badge variant="outline" className={cls}>
+        {content}
+      </Badge>
+    </Tip>
   );
 }

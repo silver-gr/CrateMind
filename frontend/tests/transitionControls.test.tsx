@@ -61,12 +61,12 @@ describe("TransitionPresets: the hand presets", () => {
   afterEach(() => resetFxRack());
 
   test("each says what it does; without the FX rack «Έξοδος με echo» says it plays as a plain cut", () => {
-    expect(chip(PRESET_LABELS.echo_out)).toContain(`title="${CONTROL_COPY.echoOut}"`);
-    expect(chip(PRESET_LABELS.long_blend)).toContain(`title="${CONTROL_COPY.longBlend}"`);
-    expect(chip(PRESET_LABELS.lull_drop)).toContain(`title="${CONTROL_COPY.lullDrop}"`);
-    expect(chip(PRESET_LABELS.band_by_band)).toContain(`title="${CONTROL_COPY.bandByBand}"`);
+    expect(chip(PRESET_LABELS.echo_out)).toContain(`data-tip="${CONTROL_COPY.echoOut}"`);
+    expect(chip(PRESET_LABELS.long_blend)).toContain(`data-tip="${CONTROL_COPY.longBlend}"`);
+    expect(chip(PRESET_LABELS.lull_drop)).toContain(`data-tip="${CONTROL_COPY.lullDrop}"`);
+    expect(chip(PRESET_LABELS.band_by_band)).toContain(`data-tip="${CONTROL_COPY.bandByBand}"`);
     setAvailable(false);
-    expect(chip(PRESET_LABELS.echo_out)).toContain(`title="${CONTROL_COPY.echoNoFx}"`);
+    expect(chip(PRESET_LABELS.echo_out)).toContain(`data-tip="${CONTROL_COPY.echoNoFx}"`);
     expect(chip(PRESET_LABELS.echo_out)).not.toContain("disabled");
     expect(CONTROL_COPY.echoNoFx).toContain("απλό cut");
   });
@@ -80,7 +80,7 @@ describe("TransitionPresets: Auto on a saved row", () => {
     };
     const locked = chip(renderToStaticMarkup(<TransitionPresets value="melt" onChange={noop} autoLocked />));
     expect(locked).toContain('aria-disabled="true"');
-    expect(locked).toContain(`title="${CONTROL_COPY.autoLocked}"`);
+    expect(locked).toContain(`data-tip="${CONTROL_COPY.autoLocked}"`);
     expect(locked).not.toContain('disabled=""');
     expect(CONTROL_COPY.autoLocked).toContain("«Επαναφορά σε Αυτόματο»");
     expect(chip(renderToStaticMarkup(<TransitionPresets value="melt" onChange={noop} />))).not.toContain("aria-disabled");
@@ -250,7 +250,7 @@ describe("TransitionLength: the stretch chip beside the rate", () => {
   test("shown with its tooltip when the pair has one, absent otherwise", () => {
     const html = render(stretchChip(0.12, { preset: "blend", tempo_match: true }));
     expect(html).toContain("Stretch 12 %");
-    expect(html).toContain('title="Το επόμενο track αλλάζει tempo κατά 12 % για να ταιριάξει"');
+    expect(html).toContain('data-tip="Το επόμενο track αλλάζει tempo κατά 12 % για να ταιριάξει"');
     expect(render(null)).not.toContain("Stretch");
   });
 });

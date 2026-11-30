@@ -25,6 +25,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Archive, AudioWaveform, Pin, Star, Trash2, Save, Loader2, Wrench } from "../../lib/icons";
+import { Tip } from "../ui/tooltip";
 
 function sortSearches(list: SavedSearch[]): SavedSearch[] {
   return [...list].sort((a, b) => {
@@ -172,7 +173,7 @@ export default function LibraryCrates({
         disabled={!canSave}
         onClick={onSave}
         title={canSave ? undefined : "Γράψε πρώτα μια αναζήτηση"}
-        className="w-full gap-1.5 border-cm-cyan/25 bg-cm-cyan/12 font-medium text-cm-cyan hover:bg-cm-cyan/20 hover:text-cm-cyan disabled:opacity-40"
+        className="w-full gap-1.5 border-cm-cyan/25 bg-cm-cyan/12 font-medium text-cm-cyan hover:bg-cm-cyan/20 hover:text-cm-cyan disabled:pointer-events-auto disabled:cursor-not-allowed disabled:opacity-40"
       >
         <Save className="h-3.5 w-3.5" />
         Αποθήκευση αναζήτησης ως crate
@@ -396,10 +397,10 @@ function CrateCard({ s, onOpen, onPin, mainCrateId, onToggleMain, onEdit, onAnal
         className="mt-auto flex items-center gap-2 border-t border-cm-contrast/8 pt-2.5"
         onClick={(e) => e.stopPropagation()}
       >
+        <Tip text={s.pinned ? "Αφαίρεση pin" : "Καρφίτσωμα"}>
         <button
           type="button"
           onClick={onPin}
-          title={s.pinned ? "Αφαίρεση pin" : "Καρφίτσωμα"}
           aria-label={`Καρφίτσωμα: ${s.name}`}
           aria-pressed={s.pinned}
           className={`relative flex size-8 items-center justify-center rounded-lg transition-[background-color,color,scale] duration-150 motion-safe:active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 after:absolute after:-inset-1.5 focus-visible:ring-cm-cyan/60 ${
@@ -410,10 +411,11 @@ function CrateCard({ s, onOpen, onPin, mainCrateId, onToggleMain, onEdit, onAnal
         >
           <Pin className="size-4" />
         </button>
+        </Tip>
+        <Tip text={mainCrateId === s.id ? "Κύριο crate — πάτα για αφαίρεση" : "Ορισμός ως κύριο crate"}>
         <button
           type="button"
           onClick={onToggleMain}
-          title={mainCrateId === s.id ? "Κύριο crate — πάτα για αφαίρεση" : "Ορισμός ως κύριο crate"}
           aria-label={mainCrateId === s.id ? "Κύριο crate" : "Ορισμός ως κύριο crate"}
           aria-pressed={mainCrateId === s.id}
           className={`relative flex size-8 items-center justify-center rounded-lg transition-[background-color,color,scale] duration-150 motion-safe:active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 after:absolute after:-inset-1.5 focus-visible:ring-cm-cyan/60 ${
@@ -424,35 +426,39 @@ function CrateCard({ s, onOpen, onPin, mainCrateId, onToggleMain, onEdit, onAnal
         >
           <Star className={`size-4 ${mainCrateId === s.id ? "fill-current" : ""}`} />
         </button>
+        </Tip>
+        <Tip text="Επεξεργασία">
         <button
           type="button"
           onClick={onEdit}
-          title="Επεξεργασία"
           aria-label={`Επεξεργασία: ${s.name}`}
           className="relative flex size-8 items-center justify-center rounded-lg transition-[background-color,color,scale] duration-150 motion-safe:active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 after:absolute after:-inset-1.5 text-cm-faint hover:bg-cm-contrast/8 hover:text-cm-text focus-visible:ring-cm-cyan/60"
         >
           <Wrench className="size-4" />
         </button>
+        </Tip>
         {onAnalyze && (
+          <Tip text="Ανάλυση BPM">
           <button
             type="button"
             onClick={onAnalyze}
-            title="Ανάλυση BPM"
             aria-label={`Ανάλυση BPM για ${s.name}`}
             className="relative flex size-8 items-center justify-center rounded-lg transition-[background-color,color,scale] duration-150 motion-safe:active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 after:absolute after:-inset-1.5 text-cm-faint hover:bg-cm-contrast/8 hover:text-cm-text focus-visible:ring-cm-cyan/60"
           >
             <AudioWaveform className="size-4" />
           </button>
+          </Tip>
         )}
+        <Tip text="Διαγραφή">
         <button
           type="button"
           onClick={onDelete}
-          title="Διαγραφή"
           aria-label={`Διαγραφή: ${s.name}`}
           className="relative flex size-8 items-center justify-center rounded-lg transition-[background-color,color,scale] duration-150 motion-safe:active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 after:absolute after:-inset-1.5 ml-auto text-cm-faint hover:bg-cm-rose/12 hover:text-cm-rose focus-visible:ring-cm-rose/60"
         >
           <Trash2 className="size-4" />
         </button>
+        </Tip>
       </div>
     </GlassCard>
   );

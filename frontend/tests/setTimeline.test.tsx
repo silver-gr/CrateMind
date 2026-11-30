@@ -128,7 +128,7 @@ test("a persisted named preset shows its Greek name on the pill", () => {
   const pill = pillOf(html);
   expect(pill).toContain("Ανάμειξη");
   expect(pill).not.toContain("Αυτόματο");
-  expect(pill).toContain('title="Αποθηκευμένη μετάβαση"');
+  expect(pill).toContain('data-tip="Αποθηκευμένη μετάβαση"');
   expect(pill).toContain('aria-label="Επεξεργασία μετάβασης: Ανάμειξη"');
   expect(userFacing(pill)).not.toContain("blend");
 });
@@ -137,7 +137,7 @@ test("an Auto row shows the resolved preset and explains the choice in its title
   const html = renderPills(transition({ resolved_preset: "slam", bars: 1, reasons: ["bpm_out_of_range", "key_clash"] }));
   const pill = pillOf(html);
   expect(pill).toContain("Αυτόματο · Κόψιμο");
-  expect(pill).toContain(`title="${describeAuto(["bpm_out_of_range", "key_clash"])}"`);
+  expect(pill).toContain(`data-tip="${describeAuto(["bpm_out_of_range", "key_clash"])}"`);
   expect(pill).toContain("BPM εκτός εύρους pitch");
   expect(userFacing(pill)).not.toContain("bpm_out_of_range");
   expect(userFacing(pill)).not.toContain("slam");
@@ -185,7 +185,7 @@ test("a pair with a track the decks cannot play (AIFF) says so instead of «χω
   const pill = pillOf(html);
   expect(pill).toContain(MIX_COPY.unplayable);
   expect(pill).not.toContain("χωρίς μίξη");
-  expect(pill).toContain(`title="${MIX_COPY.unplayableHint}"`);
+  expect(pill).toContain(`data-tip="${MIX_COPY.unplayableHint}"`);
   expect(pill).toContain("text-cm-rose");
   expect(previewOf(html)).toContain('disabled=""');
 });

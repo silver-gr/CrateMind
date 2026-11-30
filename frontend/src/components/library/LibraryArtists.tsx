@@ -21,6 +21,7 @@ import { Skeleton } from "../ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ArrowRight, ChevronDown, UserRound, RotateCcw, Search, TriangleAlert } from "../../lib/icons";
+import { Tip } from "../ui/tooltip";
 
 const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cm-cyan/60";
 
@@ -140,9 +141,9 @@ function LibraryArtists({
         <p className="min-w-0 flex-1 truncate font-mono text-[11px] tabular-nums text-cm-muted">
           {loaded && !error ? artistsLabel(rows.length) : null}
         </p>
+        <Tip text="Άνοιγμα της σελίδας «Καλλιτέχνες»">
         <Link
           to="/artists"
-          title="Άνοιγμα της σελίδας «Καλλιτέχνες»"
           className={cn(
             "inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-1.5 text-[11px] font-medium text-cm-muted transition-[background-color,color] duration-150 hover:bg-cm-contrast/6 hover:text-cm-text active:bg-cm-contrast/10",
             FOCUS,
@@ -151,6 +152,7 @@ function LibraryArtists({
           Πλήρης σελίδα
           <ArrowRight aria-hidden="true" className="size-3" />
         </Link>
+        </Tip>
       </div>
       <div className="panel-head-edge shrink-0 space-y-2 px-3 pt-2.5 pb-2.5">
         <div className="relative">

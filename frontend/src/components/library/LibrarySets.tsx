@@ -15,6 +15,7 @@ import { EmptyState } from "../ui/EmptyState";
 import { Button } from "@/components/ui/button";
 import { cn } from "../../lib/cn";
 import { Calendar, CheckCircle2, Download, ListMusic, Loader2, Music4, Plus } from "../../lib/icons";
+import { Tip } from "../ui/tooltip";
 
 function fmtDate(d?: string | null): string | null {
   if (!d) return null;
@@ -156,11 +157,11 @@ export default function LibrarySets({
                       <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-cm-faint">{s.notes}</p>
                     )}
                   </div>
+                  <Tip text={active ? "Ενεργό set — πάτα για αφαίρεση" : "Ορισμός ως ενεργό set"}>
                   <button
                     type="button"
                     aria-pressed={active}
                     onClick={() => onActiveSetChange(active ? null : s.id)}
-                    title={active ? "Ενεργό set — πάτα για αφαίρεση" : "Ορισμός ως ενεργό set"}
                     aria-label={`Ενεργό set: ${s.title}`}
                     className={cn(
                       "relative inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border px-2 text-[11px] font-medium transition-[background-color,border-color,color,scale] duration-150 motion-safe:active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-violet/60 after:absolute after:-inset-1",
@@ -172,31 +173,33 @@ export default function LibrarySets({
                     {active && <CheckCircle2 className="h-3 w-3" aria-hidden="true" />}
                     Ενεργό
                   </button>
+                  </Tip>
                 </div>
 
                 <div className="flex items-center gap-1.5 border-t border-cm-contrast/8 pt-2.5">
                   <Download className="mr-0.5 h-3.5 w-3.5 shrink-0 text-cm-faint" aria-label="Export" />
                   {EXPORT_FMTS.map(({ fmt, label }) => (
+                    <Tip key={fmt} text={`Export ως ${label}`}>
                     <button
-                      key={fmt}
                       type="button"
                       disabled={exporting === s.id}
                       onClick={() => handleExport(s, fmt)}
-                      title={`Export ως ${label}`}
                       className="relative flex h-7 min-w-10 items-center justify-center rounded-lg border border-cm-contrast/10 bg-cm-contrast/5 px-1.5 font-mono text-[11px] text-cm-muted transition-[background-color,border-color,color,scale] duration-150 hover:border-cm-violet/30 hover:bg-cm-violet/12 hover:text-cm-violet motion-safe:active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-violet/60 disabled:cursor-not-allowed disabled:opacity-40 after:absolute after:inset-x-0 after:-inset-y-1.5"
                     >
                       {exporting === s.id ? <Loader2 className="h-3 w-3 animate-spin" /> : label}
                     </button>
+                    </Tip>
                   ))}
+                  <Tip text="Άνοιγμα στο Set Builder">
                   <button
                     type="button"
                     onClick={() => navigate(`/sets?id=${s.id}`)}
-                    title="Άνοιγμα στο Set Builder"
                     aria-label={`Άνοιγμα στο Set Builder: ${s.title}`}
                     className="relative ml-auto flex size-7 items-center justify-center rounded-lg text-cm-faint transition-[background-color,color,scale] duration-150 hover:bg-cm-contrast/8 hover:text-cm-text motion-safe:active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-violet/60 after:absolute after:-inset-1.5"
                   >
                     <ListMusic className="size-4" />
                   </button>
+                  </Tip>
                 </div>
               </GlassCard>
             );

@@ -222,7 +222,7 @@ export default function PhraseFinder() {
                                 onClick={() => loadOnDeck("A", selected, point.time_s)}>→ A</Button>
                               <Button type="button" size="xs" variant="outline" title={`Φόρτωση στο Deck B στο ${formatClock(point.time_s)}`} aria-label={`${point.label} ${formatClock(point.time_s)}: φόρτωση στο Deck B`}
                                 onClick={() => loadOnDeck("B", selected, point.time_s)}>→ B</Button>
-                              <Button type="button" size="xs" variant="ghost" disabled={saved} title={saved ? "Υπάρχει ήδη cue εδώ" : "Αποθήκευση ως cue (μόνο στο CrateMind)"}
+                              <Button type="button" size="xs" variant="ghost" disabled={saved} title={saved ? "Υπάρχει ήδη cue εδώ" : "Αποθήκευση ως cue (μόνο στο CrateMind)"} className="disabled:pointer-events-auto disabled:cursor-not-allowed"
                                 aria-label={`${point.label} ${formatClock(point.time_s)}: αποθήκευση ως cue`} onClick={() => saveCue(selected, point.time_s, point.label)}>{saved ? "Cue ✓" : "+ Cue"}</Button>
                             </li>
                           );
