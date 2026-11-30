@@ -30,6 +30,7 @@ import { LibraryExchangeSettings } from "../components/LibraryExchangeSettings";
 import { VocabularySettings } from "../components/VocabularySettings";
 import { LlmSettings } from "../components/LlmSettings";
 import { NamesSettings } from "../components/NamesSettings";
+import { OldFieldConversions } from "../components/OldFieldConversions";
 import { SettingsToolbar, type SectionMark } from "../components/settings/SettingsToolbar";
 import { ChoiceGroup, SettingRow, SettingsCard, SettingToggle } from "../components/settings/SettingRow";
 import { Button } from "@/components/ui/button";
@@ -737,6 +738,7 @@ export default function Settings() {
             >
               <VocabularySettings />
             </SettingsCard>
+            {libraryProfile === "dj" && <OldFieldConversions />}
           </>
         );
 

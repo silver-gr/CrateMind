@@ -820,3 +820,53 @@ export interface NameReview {
   limit: number;
 }
 export interface NameCount { count: number; dry_run: boolean }
+
+// Optional conversions from old profile fields (backend api/taste_conversions.py; Settings › «Metadata» › «Παλιά πεδία»)
+export type TasteConversionKind = "intensity_energy" | "break_character" | "bridge_role";
+/** One «Διάλειμμα» word and the vocabulary value it becomes; `missing` when the vocabulary has no such value. */
+export interface TasteConversionPart { source: string; target: string; count: number; missing: boolean }
+export interface TasteConversion {
+  kind: TasteConversionKind;
+  /** Tracks a run would write now. */
+  count: number;
+  blocked: "no_vocabulary" | null;
+  vocabulary_label: string | null;
+  source_count: number;
+  parts: TasteConversionPart[];
+}
+/** A run that was not undone. `undo_count` values are still as the run wrote them; `kept` changed since. */
+export interface TasteConversionBatch {
+  id: number;
+  kind: TasteConversionKind;
+  created_at: string;
+  count: number;
+  undo_count: number;
+  kept: number;
+}
+export interface TasteConversionsOverview { conversions: TasteConversion[]; batches: TasteConversionBatch[] }
+/** `expected` is the count the DJ confirmed; a real call without it is refused. */
+export interface TasteConversionRequest { profile: "dj" | "therapy"; dry_run?: boolean; expected?: number }
+export interface TasteConversionChange { track_id: number; value: number | string | null }
+export interface TasteConversionRun {
+  kind: TasteConversionKind;
+  dry_run: boolean;
+  count: number;
+  parts: TasteConversionPart[];
+  written: number;
+  batch_id: number | null;
+  backup: string | null;
+  /** The profile field written; null is the vocabulary. */
+  field: "energy" | "set_role" | null;
+  changes: TasteConversionChange[];
+}
+export interface TasteConversionUndo {
+  batch_id: number;
+  kind: TasteConversionKind;
+  dry_run: boolean;
+  count: number;
+  kept: number;
+  cleared: number;
+  backup: string | null;
+  field: "energy" | "set_role" | null;
+  changes: TasteConversionChange[];
+}

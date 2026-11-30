@@ -9,6 +9,7 @@ import {
 } from '../src/lib/settingsSections';
 import { NAMES_SETTINGS_HREF } from '../src/lib/names';
 import { SCAN_SECTION_HREF } from '../src/lib/namesSettings';
+import { OLD_FIELDS_SETTINGS_HREF } from '../src/lib/tasteConversions';
 
 const ids = (query: string) => matchSettingsSections(SETTINGS_SECTIONS, query).map(section => section.id);
 const sectionOf = (href: string) => resolveSettingsTarget(new URLSearchParams(href.split('?')[1]).get('section'));
@@ -28,6 +29,7 @@ describe('settings sections', () => {
     expect(resolveSettingsTarget('scan')).toEqual({ section: 'library', anchor: 'scan' });
     expect(resolveSettingsTarget('names')).toEqual({ section: 'metadata', anchor: 'names' });
     expect(resolveSettingsTarget('llm')).toEqual({ section: 'analysis', anchor: 'llm' });
+    expect(resolveSettingsTarget('old-fields')).toEqual({ section: 'metadata', anchor: 'old-fields' });
     expect(resolveSettingsTarget('analysis')).toEqual({ section: 'analysis', anchor: null });
     expect(resolveSettingsTarget('appearance')).toEqual({ section: 'appearance', anchor: null });
     expect(resolveSettingsTarget('nothing')).toEqual({ section: null, anchor: null });
@@ -37,6 +39,7 @@ describe('settings sections', () => {
   test('the links other pages write land on the right group', () => {
     expect(sectionOf(NAMES_SETTINGS_HREF)).toEqual({ section: 'metadata', anchor: 'names' });
     expect(sectionOf(SCAN_SECTION_HREF)).toEqual({ section: 'library', anchor: 'scan' });
+    expect(sectionOf(OLD_FIELDS_SETTINGS_HREF)).toEqual({ section: 'metadata', anchor: 'old-fields' });
   });
 
   test('normalizeSearch drops Greek accents, case and final sigma', () => {

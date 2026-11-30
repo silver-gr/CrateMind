@@ -60,6 +60,11 @@ import type {
   TrackCueCreate,
   TrackCueUpdate,
   SoundCloudTrackDetail,
+  TasteConversionKind,
+  TasteConversionRequest,
+  TasteConversionRun,
+  TasteConversionUndo,
+  TasteConversionsOverview,
 } from "./types";
 import type { SetTransition, TransitionParams } from "./transitions/types";
 import type { CarriedTransition } from "./transitions/carry";
@@ -491,6 +496,14 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+
+  // Optional conversions from old profile fields (backend api/taste_conversions.py). A real call needs the count
+  // the DJ confirmed (`expected`); the caller announces what was written (lib/tasteConversions.ts).
+  tasteConversions: () => req<TasteConversionsOverview>("/taste-conversions"),
+  runTasteConversion: (kind: TasteConversionKind, body: TasteConversionRequest) =>
+    req<TasteConversionRun>(`/taste-conversions/${kind}`, { method: "POST", body: JSON.stringify(body) }),
+  undoTasteConversion: (batchId: number, body: TasteConversionRequest) =>
+    req<TasteConversionUndo>(`/taste-conversions/batches/${batchId}/undo`, { method: "POST", body: JSON.stringify(body) }),
 
   // «Καθαρά ονόματα», stage 1 (backend api/names_status.py)
   namesStatus: () => req<NamesStatus>("/names/status"),

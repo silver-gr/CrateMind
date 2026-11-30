@@ -52,7 +52,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   {
     id: "metadata",
     label: "Metadata",
-    keywords: "καθαρά ονόματα καθαρισμός ονομάτων καλλιτέχνης τίτλος σίγουρα για ματιά για απόφαση χωρίς καλλιτέχνη δική σου διόρθωση άλλαξαν διακόπτης ενημέρωση ονομάτων tags λεξιλόγιο λεξιλόγια κατηγορίες τιμές πολλαπλή επιλογή",
+    keywords: "καθαρά ονόματα καθαρισμός ονομάτων καλλιτέχνης τίτλος σίγουρα για ματιά για απόφαση χωρίς καλλιτέχνη δική σου διόρθωση άλλαξαν διακόπτης ενημέρωση ονομάτων tags λεξιλόγιο λεξιλόγια κατηγορίες τιμές πολλαπλή επιλογή παλιά πεδία μετατροπή αντιγραφή ένταση ενέργεια διάλειμμα χαρακτήρας ρόλος μετάβασης γέφυρα",
   },
   {
     id: "system",
@@ -83,6 +83,7 @@ export const SETTINGS_ANCHORS: readonly SettingsAnchor[] = [
   { id: "llm", section: "analysis", label: "Μοντέλο AI" },
   { id: "names", section: "metadata", label: "Καθαρά ονόματα" },
   { id: "vocabularies", section: "metadata", label: "Λεξιλόγια" },
+  { id: "old-fields", section: "metadata", label: "Παλιά πεδία" },
   { id: "backup", section: "system", label: "Backup" },
   { id: "status", section: "system", label: "Κατάσταση" },
 ];
