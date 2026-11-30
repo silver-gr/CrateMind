@@ -69,7 +69,22 @@ function TooltipContent({
  * a test) it brings its own, with the shell's delay. A plain string is also the trigger's `data-tip`, since the bubble
  * is in the page only while open: tests and the native QA read the text there. A bubble that comes and goes with a
  * state takes `off` and a constant `text`: dropping the text would remount the child (a held button, a fader).
+ * A menu or popover that closes hands focus back to its trigger, and Radix opens a tooltip on focus: with the pointer
+ * elsewhere no leave would ever close it. So the bubble opens only under the pointer or on a focus that Tab brought
+ * (`mayOpen`). `:focus-visible` cannot tell: Chromium matches it on the focus a menu hands back after a mouse pick.
+ * The trigger's `data-state` is the tooltip's, so a nested popover trigger styles its open look with `aria-expanded`.
  */
+/** Whether the last key or pointer press was Tab: the one way focus reaches a control whose name the user has not seen. */
+let tabbed = false
+if (typeof document !== "undefined") {
+  document.addEventListener("keydown", event => { tabbed = event.key === "Tab" }, true)
+  document.addEventListener("pointerdown", () => { tabbed = false }, true)
+}
+
+export function mayOpen(trigger: Pick<Element, "matches"> | null, byTab = tabbed): boolean {
+  return !trigger || byTab || trigger.matches(":hover")
+}
+
 function Tip({
   text,
   side = "top",
@@ -83,10 +98,11 @@ function Tip({
 }) {
   const provided = React.useContext(InProvider)
   const [open, setOpen] = React.useState(false)
+  const trigger = React.useRef<HTMLButtonElement>(null)
   if (!text) return children
   const tip = (
-    <Tooltip open={open && !off} onOpenChange={setOpen}>
-      <TooltipTrigger asChild data-tip={typeof text === "string" && !off ? text : undefined}>{children}</TooltipTrigger>
+    <Tooltip open={open && !off} onOpenChange={next => setOpen(next && mayOpen(trigger.current))}>
+      <TooltipTrigger ref={trigger} asChild data-tip={typeof text === "string" && !off ? text : undefined}>{children}</TooltipTrigger>
       <TooltipContent side={side}>{text}</TooltipContent>
     </Tooltip>
   )

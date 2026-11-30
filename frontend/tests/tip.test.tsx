@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { SmartChip } from "../src/components/ui/SmartChip";
-import { Tip } from "../src/components/ui/tooltip";
+import { mayOpen, Tip } from "../src/components/ui/tooltip";
 
 const read = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
 
@@ -91,4 +91,33 @@ test("the player's Sync, eject and volume buttons use the app's tooltip; Sync of
   expect(player).toContain('title={!onEngine ? "Φόρτωσε ξανά το track για Sync" : undefined}');
   expect(player).toContain('<Tip text="Αφαίρεση track">');
   expect(player).toContain("<Tip text={`Ένταση ${Math.round(volume * 100)}%`}>");
+});
+
+test("a bubble opens only under the pointer or on a focus Tab brought, never on the focus a closing menu hands back", () => {
+  const trigger = (...on: string[]) => ({ matches: (selector: string) => on.includes(selector) });
+  expect(mayOpen(trigger(), false)).toBe(false);
+  // Chromium matches :focus-visible on the focus a menu returns after a mouse pick, so it opens nothing.
+  expect(mayOpen(trigger(":focus-visible"), false)).toBe(false);
+  expect(mayOpen(trigger(":hover"), false)).toBe(true);
+  expect(mayOpen(trigger(), true)).toBe(true);
+  expect(mayOpen(null, false)).toBe(true);
+  const tip = read("components/ui/tooltip.tsx");
+  expect(tip).toContain("onOpenChange={next => setOpen(next && mayOpen(trigger.current))}");
+  expect(tip).toContain("<TooltipTrigger ref={trigger} asChild");
+});
+
+test("inside Tip a popover trigger shows its open look through aria-expanded: its data-state is the tooltip's", () => {
+  const controls = read("components/layout/AppearanceControls.tsx");
+  expect(controls).toMatch(/export const barIcon = "[^"]*aria-expanded:bg-cm-cyan\/12 aria-expanded:text-cm-cyan[^"]*"/);
+  expect(controls).toContain("aria-expanded:border-cm-cyan/40");
+  // Every trigger that nests in a Tip: none may key a class on data-state.
+  for (const file of ["components/layout/AppearanceControls.tsx", "components/DeckRatingStrip.tsx"]) {
+    expect(read(file)).not.toContain("data-[state=open]");
+  }
+});
+
+test("the history session's save button keeps the reason it is off as a native title", () => {
+  const history = read("components/library/LibraryHistory.tsx");
+  expect(history).toContain('<Tip text="Αποθήκευση ως set" off={partial}>');
+  expect(history).toContain('title={partial ? "Φόρτωσε παλιότερα για όλο το session" : undefined}');
 });

@@ -177,8 +177,8 @@ function SessionItem({ session, open, onToggle, partial, busy, rowProps, onSave 
           <span className="min-w-0 flex-1 truncate text-[11px] text-cm-muted" title={count}>{count}</span>
           <span className="shrink-0 font-mono text-[11px] tabular-nums text-cm-muted">{formatSetDuration((session.endMs - session.startMs) / 1000)}</span>
         </button>
-        <Tip text={partial ? "Φόρτωσε παλιότερα για όλο το session" : "Αποθήκευση ως set"}>
-        <button type="button" disabled={busy || partial} aria-describedby={partial ? hintId : undefined}
+        <Tip text="Αποθήκευση ως set" off={partial}>
+        <button type="button" disabled={busy || partial} title={partial ? "Φόρτωσε παλιότερα για όλο το session" : undefined} aria-describedby={partial ? hintId : undefined}
           aria-label={`Αποθήκευση ως set: ${span}`}
           onClick={event => { blurAfterPointer(event); onSave(); }} onKeyUp={keepSpace}
           className={cn("grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-cm-faint transition-[background-color,color,scale] duration-150 hover:bg-cm-cyan/10 hover:text-cm-text motion-safe:enabled:active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-40", FOCUS)}>
