@@ -69,8 +69,11 @@ cd backend && uv run pytest
    **Memory Crates**. Click a card to open those tracks.
 3. **Library** → search (field syntax + FTS), tag via the profile panel, pick an
    *Active set* and add results to it, or **Save as crate** to pin a search.
-4. **«Χαρακτηρισμός tracks»** (`/tag`) → rapid keyboard rating of tracks with no taste values yet («Χωρίς χαρακτηρισμό», search token `untagged`). Option + digit (Alt on Windows) writes
-   energy 1–10 while the plain digits jump to cues; the queue «Παιγμένα χωρίς ενέργεια»
+4. **«Χαρακτηρισμός tracks»** (`/tag`) → rapid keyboard rating of tracks with no taste values yet («Χωρίς χαρακτηρισμό», search token `untagged`). In the DJ profile keys 1–5 give the energy band
+   («ηρεμία», «ζέσταμα», «ροή», «ώθηση», «αιχμή») and Shift + 1–5 the darkness band; M is melody «μελωδικό» and
+   Shift + M «υφή»; O, B, R, L give the role («άνοιγμα», «γέφυρα», «ανάσα», «κλείσιμο»); W, A, X the status.
+   Keys 6–0 write nothing. While a deck holds a track, Option + 1–5 (Alt on Windows) writes
+   the energy band while the plain digits jump to cues; the queue «Παιγμένα χωρίς ενέργεια»
    (`no_energy -never_played`) lists played tracks without an energy. With «Γρήγορη βαθμολογία στα decks»
    on (Settings, off by default) the decks rate status, energy and darkness with one click.
 5. **Duplicates** → review and resolve duplicate groups (never auto-deletes). Besides identical files and

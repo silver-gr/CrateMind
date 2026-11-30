@@ -212,6 +212,19 @@ describe("decodeMidi", () => {
     expect(decodeMidi([0x95, 0x14, 127], s, tag)).toEqual([k("a", "KeyA")]);
   });
 
+  test("/tag: deck B's pads send the profile's status keys (pad 5 «O» and pad 7 «L» for a DJ, pad 7 «M» in therapy)", () => {
+    try {
+      setPref("libraryProfile", "dj");
+      const s = createMidiState();
+      expect([0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1a].map(note => decodeMidi([0x95, note, 127], s, tag)))
+        .toEqual(["a", "w", "x", "b", "o", "r", "l"].map(key => [k(key, `Key${key.toUpperCase()}`)]));
+      expect(decodeMidi([0x95, 0x1b, 127], s, tag)).toEqual([]); // pad 8 is free
+      setPref("libraryProfile", "therapy");
+      expect(decodeMidi([0x95, 0x1a, 127], s, tag)).toEqual([k("m", "KeyM")]);
+      expect(decodeMidi([0x95, 0x18, 127], s, tag)).toEqual([k("p", "KeyP")]);
+    } finally { resetPrefs(); }
+  });
+
   test("loop row: 40 on/off, 34 half, 35 double, Shift 36 loop in / 37 loop out, 41 unused", () => {
     const s = createMidiState();
     expect(decodeMidi([0x94, 0x40, 127], s)).toEqual([deck("A", "loop-toggle")]);

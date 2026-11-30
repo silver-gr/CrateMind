@@ -1,30 +1,34 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import {
-  STATUS_PAD_KEYS, bandAction, cuePadKeysEnabled, digitFromEvent, isCueJumpKey, optionDigitAction, optionKeyName, queueShortcuts, statusBankAction,
-  tagBankAction, tagKeyAction, undoPatch, writeLabel, writeTagAction, type TagWriteIo,
+  STATUS_PAD_KEYS, THERAPY_STATUS_PAD_KEYS, bandAction, cuePadKeysEnabled, digitFromEvent, isCueJumpKey, optionDigitAction, optionKeyName, queueShortcuts,
+  ratingBankPad, roleAction, statusBankAction, statusPadKeys, tagBankAction, tagKeyAction, undoPatch, writeLabel, writeTagAction, type TagWriteIo,
 } from "../src/lib/tagKeys";
 
 describe("tagKeyAction (the /tag key table)", () => {
-  test("digits are energy, Shift + digit is darkness, 0 is 10", () => {
-    expect(tagKeyAction("3", false)).toEqual({ patch: { energy: 3 }, label: "ενέργεια 3", optimistic: false });
-    expect(tagKeyAction("3", true)).toEqual({ patch: { darkness: 3 }, label: "σκοτεινότητα 3", optimistic: false });
-    expect(tagKeyAction("0", false)?.patch).toEqual({ energy: 10 });
-    expect(tagKeyAction("0", true)?.patch).toEqual({ darkness: 10 });
+  test("1-5 are the energy bands, Shift + 1-5 the darkness bands; 6-9 and 0 write nothing", () => {
+    expect(tagKeyAction("3", false, "dj")).toEqual({ patch: { energy: 6 }, label: "ενέργεια ροή", optimistic: false });
+    expect(tagKeyAction("3", true, "dj")).toEqual({ patch: { darkness: 6 }, label: "σκοτεινότητα αρκετό", optimistic: false });
+    expect(["1", "2", "3", "4", "5"].map(key => tagKeyAction(key, false, "dj")?.patch.energy)).toEqual([2, 4, 6, 8, 10]);
+    expect(["1", "2", "3", "4", "5"].map(key => tagKeyAction(key, true, "dj")?.patch.darkness)).toEqual([2, 4, 6, 8, 10]);
+    for (const key of ["6", "7", "8", "9", "0"]) for (const shift of [false, true]) expect(tagKeyAction(key, shift, "dj")).toBeNull();
+    expect(tagKeyAction("3", false)).toEqual(tagKeyAction("3", false, "dj")); // the DJ profile is the default
   });
 
-  test("letters map to the same patches and labels /tag used, with optimistic merging only for roles and statuses", () => {
-    const table: Record<string, [object, string, boolean]> = {
-      m: [{ melody: 8 }, "μελωδικό", false],
-      b: [{ set_role: "bridge" }, "ρόλος γέφυρα", true], p: [{ set_role: "peak" }, "ρόλος κορύφωση", true], r: [{ set_role: "reset" }, "ρόλος reset", true],
-      l: [{ set_role: "closer" }, "ρόλος κλείσιμο", true],
-      w: [{ personal_status: "weapon" }, "BANGER", true], a: [{ personal_status: "approved" }, "εγκεκριμένο", true], x: [{ personal_status: "avoid" }, "απόφυγε", true],
+  test("letters: M and Shift + M melody, O B R L the four roles, W A X the statuses; P is retired", () => {
+    expect(tagKeyAction("m", false, "dj")).toEqual({ patch: { melody: 8 }, label: "μελωδία μελωδικό", optimistic: false });
+    expect(tagKeyAction("M", true, "dj")).toEqual({ patch: { melody: 2 }, label: "μελωδία υφή", optimistic: false });
+    const table: Record<string, [object, string]> = {
+      o: [{ set_role: "opener" }, "ρόλος άνοιγμα"], b: [{ set_role: "bridge" }, "ρόλος γέφυρα"], r: [{ set_role: "reset" }, "ρόλος ανάσα"],
+      l: [{ set_role: "closer" }, "ρόλος κλείσιμο"],
+      w: [{ personal_status: "weapon" }, "BANGER"], a: [{ personal_status: "approved" }, "εγκεκριμένο"], x: [{ personal_status: "avoid" }, "απόφυγε"],
     };
-    for (const [key, [patch, label, optimistic]] of Object.entries(table)) {
-      expect(tagKeyAction(key, false)).toEqual({ patch, label, optimistic });
-      expect(tagKeyAction(key.toUpperCase(), true)).toEqual({ patch, label, optimistic }); // the old switch lower-cased the key
+    for (const [key, [patch, label]] of Object.entries(table)) {
+      expect(tagKeyAction(key, false, "dj")).toEqual({ patch, label, optimistic: true });
+      expect(tagKeyAction(key.toUpperCase(), true, "dj")).toEqual({ patch, label, optimistic: true });
     }
-    for (const key of ["j", "k", "z", "Enter", " ", "ArrowLeft"]) expect(tagKeyAction(key, false)).toBeNull();
+    for (const key of ["o", "b", "r", "l"]) expect(tagKeyAction(key, false, "dj")).toEqual(roleAction(table[key][0] && (table[key][0] as { set_role: string }).set_role));
+    for (const key of ["p", "P", "j", "k", "z", "Enter", " ", "ArrowLeft"]) expect(tagKeyAction(key, false, "dj")).toBeNull();
   });
 
   test("the cue-jump guard: 1-8 without Shift while a deck owns playback keys", () => {
@@ -39,17 +43,33 @@ describe("tagKeyAction (the /tag key table)", () => {
 });
 
 describe("bank pads", () => {
-  test("tag bank: pads 0-7 energy 1-8, 8-15 darkness 1-8, nothing else", () => {
-    for (let pad = 0; pad < 8; pad++) {
-      expect(tagBankAction(pad)?.patch).toEqual({ energy: pad + 1 });
-      expect(tagBankAction(pad + 8)?.patch).toEqual({ darkness: pad + 1 });
-    }
-    expect([tagBankAction(-1), tagBankAction(16), tagBankAction(1.5)]).toEqual([null, null, null]);
+  test("rating bank (DJ): pads 1-5 energy, 6-8 melody, Shift + 1-5 darkness, Shift + 6-8 the statuses", () => {
+    const row = (from: number) => Array.from({ length: 8 }, (_, i) => ratingBankPad(from + i, "dj")!);
+    expect(row(0).map(pad => pad.action.patch)).toEqual([
+      { energy: 2 }, { energy: 4 }, { energy: 6 }, { energy: 8 }, { energy: 10 }, { melody: 2 }, { melody: 5 }, { melody: 8 },
+    ]);
+    expect(row(0).map(pad => pad.label)).toEqual(["ηρεμία", "ζέσταμα", "ροή", "ώθηση", "αιχμή", "υφή", "μοτίβα", "μελωδικό"]);
+    expect(row(0).map(pad => pad.caption)).toEqual([...Array(5).fill("ενέργεια"), ...Array(3).fill("μελωδία")]);
+    expect(row(8).map(pad => pad.action.patch)).toEqual([
+      { darkness: 2 }, { darkness: 4 }, { darkness: 6 }, { darkness: 8 }, { darkness: 10 },
+      { personal_status: "approved" }, { personal_status: "weapon" }, { personal_status: "avoid" },
+    ]);
+    expect(row(8).map(pad => pad.label)).toEqual(["καθόλου", "λίγο", "αρκετό", "πολύ", "βαθύ σκοτάδι", "εγκεκριμένο", "BANGER", "απόφυγε"]);
+    expect(row(8).map(pad => pad.caption)).toEqual([...Array(5).fill("σκοτεινότητα"), ...Array(3).fill("κατάσταση")]);
+    for (let pad = 0; pad < 16; pad++) expect(tagBankAction(pad, "dj")).toEqual(ratingBankPad(pad, "dj")!.action);
+    // The pads write what the keys write.
+    expect(tagBankAction(4, "dj")).toEqual(tagKeyAction("5", false, "dj"));
+    expect(tagBankAction(7, "dj")).toEqual(tagKeyAction("m", false, "dj"));
+    expect(tagBankAction(14, "dj")).toEqual(tagKeyAction("w", false, "dj"));
+    expect([tagBankAction(-1), tagBankAction(16), tagBankAction(1.5), ratingBankPad(16, "dj")]).toEqual([null, null, null, null]);
   });
 
-  test("status bank: pads 0-6 are a w x b p r m, the same as the /tag keys", () => {
-    expect(STATUS_PAD_KEYS).toEqual(["a", "w", "x", "b", "p", "r", "m"]);
-    STATUS_PAD_KEYS.forEach((key, pad) => expect(statusBankAction(pad)).toEqual(tagKeyAction(key, false)));
+  test("status bank: pads 0-6 are a w x b o r l, the same as the /tag keys", () => {
+    expect(STATUS_PAD_KEYS).toEqual(["a", "w", "x", "b", "o", "r", "l"]);
+    expect(statusPadKeys("dj")).toBe(STATUS_PAD_KEYS);
+    STATUS_PAD_KEYS.forEach((key, pad) => expect(statusBankAction(pad, "dj")).toEqual(tagKeyAction(key, false, "dj")));
+    expect(STATUS_PAD_KEYS.map((_, pad) => statusBankAction(pad, "dj")?.label)).toEqual(
+      ["εγκεκριμένο", "BANGER", "απόφυγε", "ρόλος γέφυρα", "ρόλος άνοιγμα", "ρόλος ανάσα", "ρόλος κλείσιμο"]);
     expect([statusBankAction(7), statusBankAction(-1)]).toEqual([null, null]);
   });
 });
@@ -69,8 +89,8 @@ describe("writeTagAction", () => {
 
   test("writes the energy to the track held at the press, confirms with a toast and announces the profile update", async () => {
     const { out, log } = io();
-    expect(await writeTagAction(tagBankAction(4), out)).toBe(true);
-    expect(log).toEqual([["update", 7, { energy: 5 }], ["ok", "Song: ενέργεια 5"], ["emit", 7]]);
+    expect(await writeTagAction(tagBankAction(3, "dj"), out, "dj")).toBe(true);
+    expect(log).toEqual([["update", 7, { energy: 8 }], ["ok", "Song: ενέργεια ώθηση"], ["emit", 7]]);
   });
 
   test("the track is snapshotted before the write: a deck reloaded mid-request still reports the original id", async () => {
@@ -183,8 +203,8 @@ describe("fast rating writes («ζέσταμα → ροή» and «Αναίρεσ
 
   test("without shown values (the pad banks) nothing changes: a plain confirmation and no undo", async () => {
     const { out, log, undos } = io();
-    await writeTagAction(tagBankAction(4), out);
-    expect(log).toEqual([["update", 7, { energy: 5 }], ["ok", "Song: ενέργεια 5"], ["emit", 7, { energy: 5 }]]);
+    await writeTagAction(tagBankAction(4, "dj"), out, "dj");
+    expect(log).toEqual([["update", 7, { energy: 10 }], ["ok", "Song: ενέργεια αιχμή"], ["emit", 7, { energy: 10 }]]);
     expect(undos).toEqual([]);
   });
 });
@@ -193,10 +213,14 @@ describe("/tag Option + digit", () => {
   const ev = (over: Partial<Parameters<typeof optionDigitAction>[0]>) =>
     ({ key: "¡", code: "Digit1", altKey: true, ctrlKey: false, metaKey: false, shiftKey: false, ...over });
 
-  test("Option + digit is energy 1–10 from the physical key (the Mac types «¡» for Option + 1)", () => {
-    expect(optionDigitAction(ev({}))?.patch).toEqual({ energy: 1 });
-    expect(optionDigitAction(ev({ key: "º", code: "Digit0" }))?.patch).toEqual({ energy: 10 });
-    expect(optionDigitAction(ev({ key: "8", code: "Numpad8" }))?.label).toBe("ενέργεια 8");
+  test("Option + 1–5 is the energy band from the physical key (the Mac types «¡» for Option + 1); 6–0 write nothing", () => {
+    expect(optionDigitAction(ev({}), "dj")?.patch).toEqual({ energy: 2 });
+    expect(optionDigitAction(ev({ key: "5", code: "Numpad5" }), "dj")?.label).toBe("ενέργεια αιχμή");
+    expect(optionDigitAction(ev({ key: "º", code: "Digit0" }), "dj")).toBeNull();
+    expect(optionDigitAction(ev({ key: "8", code: "Numpad8" }), "dj")).toBeNull();
+    // Therapy keeps its ten steps.
+    expect(optionDigitAction(ev({ key: "º", code: "Digit0" }), "therapy")?.patch).toEqual({ energy: 10 });
+    expect(optionDigitAction(ev({ key: "8", code: "Numpad8" }), "therapy")?.label).toBe("διέγερση 8");
   });
 
   test("Ctrl + Alt (AltGr), Cmd, Shift, no Alt or a letter write nothing", () => {
@@ -219,15 +243,23 @@ describe("therapy profile keys", () => {
     expect(tagKeyAction("3", true, "therapy")).toEqual({ patch: { valence: 3 }, label: "συναισθηματικό σθένος 3", optimistic: false });
     expect(tagKeyAction("0", false, "therapy")?.patch).toEqual({ energy: 10 });
     expect(tagKeyAction("0", true, "therapy")?.patch).toEqual({ valence: 10 });
-    for (const key of ["b", "l", "p", "r", "w"]) expect(tagKeyAction(key, false, "therapy")).toBeNull();
-    for (const key of ["a", "x", "m"]) expect(tagKeyAction(key, false, "therapy")).toEqual(tagKeyAction(key, false, "dj"));
+    for (const key of ["b", "l", "o", "p", "r", "w"]) expect(tagKeyAction(key, false, "therapy")).toBeNull();
+    for (const key of ["a", "x"]) expect(tagKeyAction(key, false, "therapy")).toEqual(tagKeyAction(key, false, "dj"));
+    for (const shift of [false, true]) expect(tagKeyAction("m", shift, "therapy")).toEqual({ patch: { melody: 8 }, label: "μελωδικό", optimistic: false });
   });
 
   test("pad banks follow the profile", () => {
     expect(tagBankAction(8, "therapy")?.patch).toEqual({ valence: 1 });
     expect(tagBankAction(0, "therapy")?.patch).toEqual({ energy: 1 });
-    expect(statusBankAction(3, "therapy")).toBeNull();
-    expect(statusBankAction(0, "therapy")).toEqual(tagKeyAction("a", false, "therapy"));
+    for (let pad = 0; pad < 8; pad++) {
+      expect(tagBankAction(pad, "therapy")?.patch).toEqual({ energy: pad + 1 });
+      expect(tagBankAction(pad + 8, "therapy")?.patch).toEqual({ valence: pad + 1 });
+      expect(ratingBankPad(pad, "therapy")).toMatchObject({ label: String(pad + 1), caption: "διέγερση" });
+    }
+    expect(THERAPY_STATUS_PAD_KEYS).toEqual(["a", "w", "x", "b", "p", "r", "m"]);
+    expect(statusPadKeys("therapy")).toBe(THERAPY_STATUS_PAD_KEYS);
+    THERAPY_STATUS_PAD_KEYS.forEach((key, pad) => expect(statusBankAction(pad, "therapy")).toEqual(tagKeyAction(key, false, "therapy")));
+    expect(THERAPY_STATUS_PAD_KEYS.map((_, pad) => statusBankAction(pad, "therapy")?.label ?? null)).toEqual(["εγκεκριμένο", null, "απόφυγε", null, null, null, "μελωδικό"]);
   });
 
   test("cue-jump digits are off in therapy", () => {
@@ -252,10 +284,11 @@ describe("queueShortcuts", () => {
       { keys: ["1–8"], label: "μετάβαση στα cue pads, όσο ένα deck έχει track" },
     ] },
     { section: "Βαθμολογία", rows: [
-      { keys: ["1–9", "0"], label: "ενέργεια 1–10 (1–8 μόνο όσο κανένα deck δεν έχει track)" },
-      { keys: ["Option", "1–0"], label: "ενέργεια 1–10, και με track σε deck" },
-      { keys: ["Shift", "1–0"], label: "σκοτεινότητα 1–10" },
-      { keys: ["M"], label: "μελωδικό" },
+      { keys: ["1–5"], label: "ενέργεια: ηρεμία, ζέσταμα, ροή, ώθηση, αιχμή (μόνο όσο κανένα deck δεν έχει track)" },
+      { keys: ["Option", "1–5"], label: "ενέργεια, και με track σε deck" },
+      { keys: ["Shift", "1–5"], label: "σκοτεινότητα: καθόλου, λίγο, αρκετό, πολύ, βαθύ σκοτάδι" },
+      { keys: ["M"], label: "μελωδία: μελωδικό" },
+      { keys: ["Shift", "M"], label: "μελωδία: υφή" },
     ] },
     { section: "Κατάσταση", rows: [
       { keys: ["W"], label: "banger" },
@@ -263,9 +296,9 @@ describe("queueShortcuts", () => {
       { keys: ["X"], label: "απόφυγε" },
     ] },
     { section: "Ρόλος", rows: [
+      { keys: ["O"], label: "άνοιγμα" },
       { keys: ["B"], label: "γέφυρα" },
-      { keys: ["P"], label: "κορύφωση" },
-      { keys: ["R"], label: "reset" },
+      { keys: ["R"], label: "ανάσα" },
       { keys: ["L"], label: "κλείσιμο" },
     ] },
     { section: "Πλοήγηση", rows: [
@@ -274,7 +307,7 @@ describe("queueShortcuts", () => {
     ] },
   ];
 
-  test("the DJ table, with Option + digit and «L»; «Alt» outside a Mac", () => {
+  test("the DJ table, with Option + 1–5 and the four role keys; «Alt» outside a Mac", () => {
     expect(queueShortcuts("dj", "Option")).toEqual(DJ);
     expect(optionKeyName("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)")).toBe("Option");
     expect(optionKeyName("Mozilla/5.0 (Windows NT 10.0; Win64; x64)")).toBe("Alt");

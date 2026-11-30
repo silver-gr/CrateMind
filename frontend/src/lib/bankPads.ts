@@ -4,10 +4,10 @@ import { JUMP_BARS, JUMP_BAR_LABELS, PART_JUMP_LABELS, PART_JUMP_TITLES, jumpBar
 import type { MenuEntry } from "./menus/entries";
 import { PAD_BANKS, PAD_BANK_BUTTON, PAD_BANK_LABEL, type PadBank } from "./padBank";
 import { getPref, type LibraryProfile } from "./prefs";
-import { statusBankAction, tagBankAction } from "./tagKeys";
+import { ratingBankPad, statusBankAction } from "./tagKeys";
 
 /** The short name on the on-screen switch, in the order of the controller's four mode buttons. */
-export const PAD_BANK_SHORT: Record<PadBank, string> = { cue: "Cue", tag: "1–8", jump: "Jump", status: "Κατ." };
+export const PAD_BANK_SHORT: Record<PadBank, string> = { cue: "Cue", tag: "Βαθμ.", jump: "Jump", status: "Κατ." };
 
 /**
  * One pad's face. `label`: the large text; `caption`: a small line under it; `title`: the tooltip (what the pad does, and
@@ -21,7 +21,6 @@ export type BankPadPress = { kind: "deck"; cmd: "tag" | "status"; value: number 
 
 const NOTHING = "δεν κάνει τίποτα";
 const withShift = (plain: string, shifted: string) => `${plain} · Shift + pad: ${shifted}`;
-const axis = (label: string) => label.replace(/\s\d+$/, "");
 const short = (label: string) => label.replace(/^ρόλος\s+/, "");
 
 /** The eight faces of `bank` (never the cue bank) in its plain layer, or with `shifted` its Shift layer. */
@@ -34,9 +33,10 @@ export function bankPadFaces(bank: Exclude<PadBank, "cue">, shifted: boolean, pr
         : { label: JUMP_BAR_LABELS[pad], caption: "bars", title: withShift(bars, PART_JUMP_TITLES[pad]), off: false };
     }
     if (bank === "tag") {
-      const [plain, other] = [tagBankAction(pad, profile), tagBankAction(pad + 8, profile)];
+      const [plain, other] = [ratingBankPad(pad, profile), ratingBankPad(pad + 8, profile)];
       const [mine, theirs] = shifted ? [other, plain] : [plain, other];
-      return { label: String(pad + 1), caption: mine ? axis(mine.label) : "", title: mine ? `${mine.label} · ${shifted ? "χωρίς Shift" : "Shift + pad"}: ${theirs?.label ?? NOTHING}` : NOTHING, off: !mine };
+      const name = (face: typeof mine) => face ? `${face.caption} ${face.label}` : NOTHING;
+      return { label: mine?.label ?? "", caption: mine?.caption ?? "", title: mine ? `${name(mine)} · ${shifted ? "χωρίς Shift" : "Shift + pad"}: ${name(theirs)}` : NOTHING, off: !mine };
     }
     const action = statusBankAction(pad, profile);
     const plain = action?.label ?? NOTHING;
@@ -49,7 +49,7 @@ export function bankPadFaces(bank: Exclude<PadBank, "cue">, shifted: boolean, pr
 /** What pad `pad` (0..7) of `bank` sends when pressed, exactly as `padOutputs` in lib/midi.ts decodes the hardware pad. */
 export function bankPadPress(bank: Exclude<PadBank, "cue">, pad: number, shifted: boolean, profile: LibraryProfile = getPref("libraryProfile")): BankPadPress {
   if (bank === "jump") return { kind: "jump", pad, shifted };
-  if (bank === "tag") return tagBankAction(pad + (shifted ? 8 : 0), profile) ? { kind: "deck", cmd: "tag", value: pad + (shifted ? 8 : 0) } : null;
+  if (bank === "tag") return ratingBankPad(pad + (shifted ? 8 : 0), profile) ? { kind: "deck", cmd: "tag", value: pad + (shifted ? 8 : 0) } : null;
   if (shifted) return pad < 5 ? { kind: "pair", rating: pad + 1 } : pad === 5 ? { kind: "set-add" } : null;
   return statusBankAction(pad, profile) ? { kind: "deck", cmd: "status", value: pad } : null;
 }
@@ -61,7 +61,7 @@ export const padBankMenuEntries = (current: PadBank, choose: (bank: PadBank) => 
 /** The controller help's «Ομάδες pads» (Settings): one row per pad-mode button. */
 export const PAD_MODE_HELP: readonly { bank: PadBank; text: string }[] = [
   { bank: "cue", text: "Τα cue pads: πάτημα για μετάβαση στο cue ή, σε άδειο pad, cue στο τρέχον σημείο· Shift + pad το διαγράφει." },
-  { bank: "tag", text: "Pads 1–8: ενέργεια 1–8 για το track του deck· Shift + pad: σκοτεινότητα 1–8." },
+  { bank: "tag", text: "Pads 1–5: ενέργεια (ηρεμία, ζέσταμα, ροή, ώθηση, αιχμή)· pads 6–8: μελωδία (υφή, μοτίβα, μελωδικό). Shift + pads 1–5: σκοτεινότητα (καθόλου έως βαθύ σκοτάδι)· Shift + pads 6–8: εγκεκριμένο, BANGER, απόφυγε." },
   { bank: "jump", text: "Πάνω σειρά: πίσω 32, 16, 8, 4 bars· κάτω σειρά: μπροστά 4, 8, 16, 32 bars, χωρίς να χάνεται το beat. Shift + pad: μέρη του track (αρχή, πρώτο μπάσο, προηγούμενο και επόμενο μέρος, επόμενο drop, επόμενο break, τελευταίο drop, τελευταίο μέρος)." },
-  { bank: "status", text: "Pads 1–7: εγκεκριμένο, BANGER, απόφυγε, ρόλος γέφυρα, κορύφωση, reset, μελωδικό. Shift + pads 1–5: βαθμολογία 1–5 για τη μετάβαση από το προηγούμενο track σε αυτό του deck· Shift + pad 6: το track του deck στο ενεργό set της Βιβλιοθήκης." },
+  { bank: "status", text: "Pads 1–7: εγκεκριμένο, BANGER, απόφυγε, ρόλος γέφυρα, άνοιγμα, ανάσα, κλείσιμο. Shift + pads 1–5: βαθμολογία 1–5 για τη μετάβαση από το προηγούμενο track σε αυτό του deck· Shift + pad 6: το track του deck στο ενεργό set της Βιβλιοθήκης." },
 ];

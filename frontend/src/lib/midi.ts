@@ -17,7 +17,7 @@ import { lastPlayingDeck } from "./lastPlayingDeck";
 import type { DeckId } from "./player";
 import { getPref } from "./prefs";
 import { addDeckTrackToActiveSet, ratePreviousTransition } from "./setPads";
-import { STATUS_PAD_KEYS } from "./tagKeys";
+import { STATUS_PAD_KEYS, statusPadKeys } from "./tagKeys";
 import { toast } from "sonner";
 
 export type MidiAction =
@@ -27,7 +27,8 @@ export type MidiAction =
 /**
  * `cue`: value 0 = Cue, 1 = Shift + Cue. `cue-release`: either button let go. `pad-delete`: Shift + pad (value = pad).
  * `sync`: one-shot tempo match. `range`: Shift + bend -, cycles the pitch range.
- * `tag`: tag bank pad (0..7 = energy 1..8, 8..15 = darkness 1..8). `status`: status bank pad (0..6 = a w x b p r m).
+ * `tag`: rating bank pad 0..15 (8..15 = Shift + pad), written as `ratingBankPad` in lib/tagKeys.ts says. `status`: status bank
+ * pad 0..6, the keys of `statusPadKeys` there.
  * `note`: transition note from FX select 1..3 (value 0..2 = good / ok / clash; the deck is only the unit it came from).
  * `loop-*`: Auto Loop row on/off, 1/2, x2, and Shift + 1/2 / x2 = loop in / out.
  */
@@ -222,7 +223,8 @@ export function decodeMidi(
   }
   if (press && status === 0x95 && d1 >= 0x14 && d1 <= (ctx.tagRoute ? 0x1a : 0x23)) {
     if (!ctx.tagRoute) return padOutputs("B", d1, state.bank.B, state.shift);
-    const k = STATUS_PAD_KEYS[d1 - 0x14];
+    // The profile's own list (both hold seven keys), so therapy keeps «M» on pad 7.
+    const k = statusPadKeys()[d1 - 0x14];
     return [key(k, `Key${k.toUpperCase()}`)];
   }
   if (press && (status === 0x94 || status === 0x95) && PAD_MODE_NOTES[d1]) {

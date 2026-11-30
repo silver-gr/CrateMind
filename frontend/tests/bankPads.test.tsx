@@ -57,21 +57,31 @@ describe("what the on-screen pads show and send", () => {
     expect(parts.map(face => face.label)).toEqual([...PART_JUMP_LABELS]);
     expect(parts[1].title).toContain("χωρίς Shift: 16 bars πίσω");
   });
-  test("tag faces are 1-8 with the axis under them; status faces are the status names, pad 8 off", () => {
+  test("rating faces are the band names with the field under them; status faces are the status and role names, pad 8 off", () => {
     const energy = bankPadFaces("tag", false, "dj");
-    expect(energy.map(face => face.label)).toEqual(["1", "2", "3", "4", "5", "6", "7", "8"]);
-    expect(energy[2]).toMatchObject({ caption: "ενέργεια", title: "ενέργεια 3 · Shift + pad: σκοτεινότητα 3", off: false });
-    expect(bankPadFaces("tag", true, "dj")[2]).toMatchObject({ caption: "σκοτεινότητα", title: "σκοτεινότητα 3 · χωρίς Shift: ενέργεια 3" });
+    expect(energy.map(face => face.label)).toEqual(["ηρεμία", "ζέσταμα", "ροή", "ώθηση", "αιχμή", "υφή", "μοτίβα", "μελωδικό"]);
+    expect(energy.map(face => face.off)).toEqual(Array(8).fill(false));
+    expect(energy[2]).toMatchObject({ caption: "ενέργεια", title: "ενέργεια ροή · Shift + pad: σκοτεινότητα αρκετό", off: false });
+    expect(energy[6]).toMatchObject({ caption: "μελωδία", title: "μελωδία μοτίβα · Shift + pad: κατάσταση BANGER" });
+    const upper = bankPadFaces("tag", true, "dj");
+    expect(upper.map(face => face.label)).toEqual(["καθόλου", "λίγο", "αρκετό", "πολύ", "βαθύ σκοτάδι", "εγκεκριμένο", "BANGER", "απόφυγε"]);
+    expect(upper[2]).toMatchObject({ caption: "σκοτεινότητα", title: "σκοτεινότητα αρκετό · χωρίς Shift: ενέργεια ροή" });
+    expect(upper[5]).toMatchObject({ caption: "κατάσταση", title: "κατάσταση εγκεκριμένο · χωρίς Shift: μελωδία υφή", off: false });
+    // Therapy keeps its digits: arousal, and valence with Shift.
+    const arousal = bankPadFaces("tag", false, "therapy");
+    expect(arousal.map(face => face.label)).toEqual(["1", "2", "3", "4", "5", "6", "7", "8"]);
+    expect(arousal[2]).toMatchObject({ caption: "διέγερση", title: "διέγερση 3 · Shift + pad: συναισθηματικό σθένος 3", off: false });
     const status = bankPadFaces("status", false, "dj");
-    expect(status.map(face => face.label)).toEqual(["εγκεκριμένο", "BANGER", "απόφυγε", "γέφυρα", "κορύφωση", "reset", "μελωδικό", ""]);
+    expect(status.map(face => face.label)).toEqual(["εγκεκριμένο", "BANGER", "απόφυγε", "γέφυρα", "άνοιγμα", "ανάσα", "κλείσιμο", ""]);
     expect(status[7].off).toBe(true);
     expect(status[3].title).toStartWith("ρόλος γέφυρα");
-    const upper = bankPadFaces("status", true, "dj");
-    expect(upper.map(face => [face.label, face.off])).toEqual([["1", false], ["2", false], ["3", false], ["4", false], ["5", false], ["Στο set", false], ["", true], ["", true]]);
-    expect(upper[3]).toMatchObject({ caption: "μετάβαση", title: "βαθμολογία 4/5 για τη μετάβαση από το προηγούμενο track σε αυτό · χωρίς Shift: ρόλος γέφυρα" });
-    expect(status[5].title).toBe("ρόλος reset · Shift + pad: προσθήκη του track στο ενεργό set");
+    const pair = bankPadFaces("status", true, "dj");
+    expect(pair.map(face => [face.label, face.off])).toEqual([["1", false], ["2", false], ["3", false], ["4", false], ["5", false], ["Στο set", false], ["", true], ["", true]]);
+    expect(pair[3]).toMatchObject({ caption: "μετάβαση", title: "βαθμολογία 4/5 για τη μετάβαση από το προηγούμενο track σε αυτό · χωρίς Shift: ρόλος γέφυρα" });
+    expect(status[5].title).toBe("ρόλος ανάσα · Shift + pad: προσθήκη του track στο ενεργό set");
     // Therapy has no roles and no weapon: those pads are off, as on the controller.
     expect(bankPadFaces("status", false, "therapy").map(face => face.off)).toEqual([false, true, false, true, true, true, false, true]);
+    expect(bankPadFaces("status", false, "therapy")[6].label).toBe("μελωδικό");
   });
   test("no face shows an internal key or an English reason", () => {
     for (const bank of OTHER) for (const shifted of [false, true]) for (const face of bankPadFaces(bank, shifted, "dj")) {
@@ -88,6 +98,14 @@ describe("what the on-screen pads show and send", () => {
   test("the controller help has one row per pad mode", () => {
     expect(PAD_MODE_HELP.map(row => row.bank)).toEqual([...PAD_BANKS]);
     for (const row of PAD_MODE_HELP) expect(row.text.length).toBeGreaterThan(20);
+    const help = (bank: PadBank) => PAD_MODE_HELP.find(row => row.bank === bank)!.text;
+    expect(help("tag")).toBe("Pads 1–5: ενέργεια (ηρεμία, ζέσταμα, ροή, ώθηση, αιχμή)· pads 6–8: μελωδία (υφή, μοτίβα, μελωδικό). Shift + pads 1–5: σκοτεινότητα (καθόλου έως βαθύ σκοτάδι)· Shift + pads 6–8: εγκεκριμένο, BANGER, απόφυγε.");
+    expect(help("status")).toStartWith("Pads 1–7: εγκεκριμένο, BANGER, απόφυγε, ρόλος γέφυρα, άνοιγμα, ανάσα, κλείσιμο. Shift + pads 1–5: βαθμολογία 1–5");
+    // The help's names are the pads' own faces.
+    const middle = new Set(["λίγο", "αρκετό", "πολύ"]); // «καθόλου έως βαθύ σκοτάδι» names the ends only
+    for (const shifted of [false, true]) for (const face of bankPadFaces("tag", shifted, "dj")) if (!middle.has(face.label)) expect(help("tag")).toContain(face.label);
+    for (const face of bankPadFaces("status", false, "dj")) expect(help("status")).toContain(face.label);
+    expect(PAD_BANK_SHORT.tag).toBe("Βαθμ.");
     const settings = readFileSync(new URL("../src/pages/Settings.tsx", import.meta.url), "utf8");
     expect(settings).toContain("PAD_MODE_HELP.map");
   });

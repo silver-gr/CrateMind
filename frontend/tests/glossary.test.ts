@@ -8,6 +8,8 @@ import { readFileSync } from "node:fs";
 import { NAME_STATUSES, NAME_STATUS_COUNT_LABEL, NAMES_TOKENS, UNKNOWN_ARTIST } from "../src/lib/namesLabels";
 import { SETTINGS_ANCHORS, SETTINGS_SECTIONS } from "../src/lib/settingsSections";
 import { statusLabel } from "../src/lib/labels";
+import { PAD_BANK_LABEL } from "../src/lib/padBank";
+import { STATUS_PAD_KEYS, optionKeyName, queueShortcuts, ratingBankPad, statusBankAction } from "../src/lib/tagKeys";
 import {
   BANDS, BAND_SCALES, FLOOR_RISK_LABEL, RISK_WEIRDNESS_MIN, SCALE_MEANING, STATUS_MEANING, bandCount, bandRange,
 } from "../src/lib/tasteProfile";
@@ -77,6 +79,33 @@ describe("the taste profile's entries", () => {
     expect(byId("floor-risk").term).toBe(FLOOR_RISK_LABEL);
     expect(byId("floor-risk").hear).toContain(`«Ιδιορρυθμία» ${RISK_WEIRDNESS_MIN} ή πάνω`);
     expect(byId("floor-risk").act).toContain("`risky`");
+  });
+
+  test("the five rated entries name their keys and pads, as the key table and the pad help do", () => {
+    const rows = queueShortcuts("dj", optionKeyName()).flatMap(section => section.rows);
+    const keysOf = (label: string) => rows.filter(row => row.label.startsWith(label)).map(row => row.keys.join(" + "));
+    expect(keysOf("ενέργεια")).toEqual(["1–5", `${optionKeyName()} + 1–5`]);
+    expect(byId("energy").act).toContain(`Πλήκτρα 1–5 στο «Χαρακτηρισμός tracks» (${optionKeyName()} + 1–5 όσο ένα deck έχει track)· pads 1–5 της «${PAD_BANK_LABEL.tag}».`);
+    expect(keysOf("σκοτεινότητα")).toEqual(["Shift + 1–5"]);
+    expect(byId("darkness").act).toContain(`Shift + 1–5· Shift + pads 1–5 της «${PAD_BANK_LABEL.tag}».`);
+    expect(keysOf("μελωδία")).toEqual(["M", "Shift + M"]);
+    expect(byId("melody").act).toContain(`M για μελωδικό, Shift + M για υφή· pads 6–8 της «${PAD_BANK_LABEL.tag}».`);
+    expect(rows.filter(row => ["banger", "εγκεκριμένο", "απόφυγε"].includes(row.label)).map(row => row.keys[0])).toEqual(["W", "A", "X"]);
+    expect(byId("status").act).toContain(`Πλήκτρα W, A, X· στον controller pads 1–3 της ομάδας «${PAD_BANK_LABEL.status}» ή Shift + pads 6–8 της «${PAD_BANK_LABEL.tag}».`);
+    const roles = queueShortcuts("dj").find(section => section.section === "Ρόλος")!.rows;
+    expect(roles.map(row => row.keys[0])).toEqual(["O", "B", "R", "L"]);
+    // The pads the entries name are the pads that write those values.
+    expect(STATUS_PAD_KEYS.slice(3)).toEqual(["b", "o", "r", "l"]);
+    expect(byId("set-role").act).toContain(`Πλήκτρα O, B, R, L· pads 4–7 της ομάδας «${PAD_BANK_LABEL.status}» (${[3, 4, 5, 6].map(pad => statusBankAction(pad, "dj")!.label.replace("ρόλος ", "")).join(", ")}).`);
+    for (let pad = 0; pad < 5; pad++) {
+      expect(Object.keys(ratingBankPad(pad, "dj")!.action.patch)).toEqual(["energy"]);
+      expect(Object.keys(ratingBankPad(pad + 8, "dj")!.action.patch)).toEqual(["darkness"]);
+    }
+    for (let pad = 5; pad < 8; pad++) {
+      expect(Object.keys(ratingBankPad(pad, "dj")!.action.patch)).toEqual(["melody"]);
+      expect(Object.keys(ratingBankPad(pad + 8, "dj")!.action.patch)).toEqual(["personal_status"]);
+    }
+    for (let pad = 0; pad < 3; pad++) expect(Object.keys(statusBankAction(pad, "dj")!.patch)).toEqual(["personal_status"]);
   });
 
   test("no entry shows a stored word outside search syntax", () => {

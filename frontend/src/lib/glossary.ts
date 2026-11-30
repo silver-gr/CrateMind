@@ -6,6 +6,7 @@
 import { statusLabel } from "./labels";
 import type { LibraryProfile } from "./prefs";
 import { normalizeSearch } from "./settingsSections";
+import { optionKeyName } from "./tagKeys";
 import {
   BANDS, FLOOR_RISK_LABEL, FLOOR_RISK_MEANING, OLD_ROLE_LABEL, RISK_WEIRDNESS_MIN, ROLE_FIELD_MEANING, ROLE_LABEL,
   ROLE_MEANING, ROLE_VALUES, SCALE_MEANING, STATUS_FIELD_MEANING, STATUS_MEANING, VOICE_FIELD_MEANING, VOICE_LABEL,
@@ -35,13 +36,13 @@ const MAX_SENTENCE = " Όσο το «MAX» είναι ανοιχτό, κάνει
 // is written once and the controls, their tooltips and these entries cannot drift apart.
 const lines = (rows: readonly { name: string; meaning: string }[]) => rows.map(row => `${row.name}: ${row.meaning}`).join("\n");
 
-function bandTerm(id: BandScale, term: string, aka: string, see: string[]): GlossaryTerm {
+function bandTerm(id: BandScale, term: string, aka: string, see: string[], keys: string): GlossaryTerm {
   const ranges = BANDS[id].map((band, i) => `«${band.name}» ${bandRange(id, i + 1).join("–")}`).join(", ");
   return {
     id, term, aka, see, djOnly: true,
     what: SCALE_MEANING[id],
     hear: lines(BANDS[id]),
-    act: `Πάτα μια ζώνη για να τη δώσεις και ξανά τη φωτισμένη για να την καθαρίσεις. Μια τιμή που έδωσες παλιότερα στην κλίμακα 1–10 διαβάζεται στη ζώνη της (${ranges}) και δεν ξαναγράφεται.`,
+    act: `Πάτα μια ζώνη για να τη δώσεις και ξανά τη φωτισμένη για να την καθαρίσεις. Μια τιμή που έδωσες παλιότερα στην κλίμακα 1–10 διαβάζεται στη ζώνη της (${ranges}) και δεν ξαναγράφεται. ${keys}`,
   };
 }
 
@@ -53,12 +54,15 @@ const TASTE_TERMS: readonly GlossaryTerm[] = [
     djOnly: true,
     what: STATUS_FIELD_MEANING,
     hear: lines(STATUS_VALUES.map(status => ({ name: statusLabel(status, "dj"), meaning: STATUS_MEANING[status] }))),
-    act: "Τη διαλέγεις στο «Κομμάτι» της Βιβλιοθήκης, στο «Χαρακτηρισμός tracks» και, με τη «Γρήγορη βαθμολογία», κάτω από κάθε deck. Οι προτάσεις για το επόμενο track προτιμούν τα εγκεκριμένα και τα bangers και δεν δείχνουν ποτέ τα αποσυρμένα και τα «απόφυγε».",
+    act: "Τη διαλέγεις στο «Κομμάτι» της Βιβλιοθήκης, στο «Χαρακτηρισμός tracks» και, με τη «Γρήγορη βαθμολογία», κάτω από κάθε deck. Οι προτάσεις για το επόμενο track προτιμούν τα εγκεκριμένα και τα bangers και δεν δείχνουν ποτέ τα αποσυρμένα και τα «απόφυγε». Πλήκτρα W, A, X· στον controller pads 1–3 της ομάδας «Κατάσταση» ή Shift + pads 6–8 της «Βαθμολόγηση».",
     see: ["energy", "floor-risk"],
   },
-  bandTerm("energy", "Ενέργεια", "energy ηρεμία ζέσταμα ροή ώθηση αιχμή ζώνη βαθμολογία", ["darkness", "melody", "set-role"]),
-  bandTerm("darkness", "Σκοτεινότητα", "darkness σκοτάδι σκοτεινό φωτεινό πρωινό νυχτερινό ζώνη", ["energy", "melody"]),
-  bandTerm("melody", "Μελωδία", "melody μελωδικό υφή μοτίβα τονικό ζώνη", ["energy", "darkness"]),
+  bandTerm("energy", "Ενέργεια", "energy ηρεμία ζέσταμα ροή ώθηση αιχμή ζώνη βαθμολογία", ["darkness", "melody", "set-role"],
+    `Πλήκτρα 1–5 στο «Χαρακτηρισμός tracks» (${optionKeyName()} + 1–5 όσο ένα deck έχει track)· pads 1–5 της «Βαθμολόγηση».`),
+  bandTerm("darkness", "Σκοτεινότητα", "darkness σκοτάδι σκοτεινό φωτεινό πρωινό νυχτερινό ζώνη", ["energy", "melody"],
+    "Shift + 1–5· Shift + pads 1–5 της «Βαθμολόγηση»."),
+  bandTerm("melody", "Μελωδία", "melody μελωδικό υφή μοτίβα τονικό ζώνη", ["energy", "darkness"],
+    "M για μελωδικό, Shift + M για υφή· pads 6–8 της «Βαθμολόγηση»."),
   {
     id: "set-role",
     term: "Ρόλος στο set",
@@ -66,7 +70,7 @@ const TASTE_TERMS: readonly GlossaryTerm[] = [
     djOnly: true,
     what: ROLE_FIELD_MEANING,
     hear: lines(ROLE_VALUES.map(role => ({ name: ROLE_LABEL[role], meaning: ROLE_MEANING[role] }))),
-    act: `Πάτα ένα ρόλο για να τον δώσεις και ξανά για να τον βγάλεις. Οι παλιοί ρόλοι «${OLD_ROLE_LABEL.peak}», «${OLD_ROLE_LABEL.builder}» και «${OLD_ROLE_LABEL.afterhours}» μένουν στα tracks που τους έχουν και βρίσκονται με την αναζήτηση (\`role:peak\`), αλλά δεν προσφέρονται πια.`,
+    act: `Πάτα ένα ρόλο για να τον δώσεις και ξανά για να τον βγάλεις. Οι παλιοί ρόλοι «${OLD_ROLE_LABEL.peak}», «${OLD_ROLE_LABEL.builder}» και «${OLD_ROLE_LABEL.afterhours}» μένουν στα tracks που τους έχουν και βρίσκονται με την αναζήτηση (\`role:peak\`), αλλά δεν προσφέρονται πια. Πλήκτρα O, B, R, L· pads 4–7 της ομάδας «Κατάσταση» (γέφυρα, άνοιγμα, ανάσα, κλείσιμο).`,
     see: ["energy"],
   },
   {

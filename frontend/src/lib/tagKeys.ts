@@ -34,8 +34,15 @@ export function roleAction(code: string | null): TagKeyAction {
   return { patch: { set_role: code }, label: code ? `ρόλος ${valueLabel(code)}` : "ρόλος χωρίς τιμή", optimistic: true };
 }
 
-/** Status/role bank: pad 1..7 sends these keys (the same letters /tag uses, in the controller's order). */
-export const STATUS_PAD_KEYS = ["a", "w", "x", "b", "p", "r", "m"] as const;
+/**
+ * Status bank, DJ profile: pads 1..7 send these keys (the same letters /tag uses): approved, banger, avoid, then the
+ * roles bridge, opener, breather, closer. Pad 8 is free.
+ */
+export const STATUS_PAD_KEYS = ["a", "w", "x", "b", "o", "r", "l"] as const;
+/** Therapy's status bank, as it always was: only pads 1, 3 and 7 act there (approved, avoid, melodic). */
+export const THERAPY_STATUS_PAD_KEYS = ["a", "w", "x", "b", "p", "r", "m"] as const;
+export const statusPadKeys = (profile: LibraryProfile = getPref("libraryProfile")): readonly string[] =>
+  profile === "therapy" ? THERAPY_STATUS_PAD_KEYS : STATUS_PAD_KEYS;
 
 /** Cue-pad digits exist only in the DJ profile; in therapy the digits rate the track. */
 export const cuePadKeysEnabled = (profile: LibraryProfile = getPref("libraryProfile")): boolean => profile === "dj";
@@ -55,34 +62,40 @@ export function digitFromEvent(e: { key: string; code?: string }): string | null
 }
 
 /** Letters that only mean something in the DJ profile (roles and "weapon"). */
-const DJ_ONLY_KEYS = new Set(["b", "l", "p", "r", "w"]);
+const DJ_ONLY_KEYS = new Set(["b", "l", "o", "p", "r", "w"]);
+
+const STATUS_KEYS: Record<string, TagKeyAction> = {
+  w: { patch: { personal_status: "weapon" }, label: "BANGER", optimistic: true },
+  a: { patch: { personal_status: "approved" }, label: "εγκεκριμένο", optimistic: true },
+  x: { patch: { personal_status: "avoid" }, label: "απόφυγε", optimistic: true },
+};
+const ROLE_KEYS: Record<string, string> = { o: "opener", b: "bridge", r: "reset", l: "closer" };
 
 /**
- * What a /tag key writes: digits = energy (Shift = darkness, 0 = 10), letters = melody / role / status.
- * In therapy digits = arousal (energy), Shift = valence, and role/weapon keys are off.
+ * What a /tag key writes. DJ profile: 1-5 = the energy band (Shift = the darkness band), 6-9 and 0 nothing; M = melody
+ * «μελωδικό» (Shift + M = «υφή»); O, B, R, L = the role; W, A, X = the status. A key always writes its band's value and
+ * never clears. In therapy digits = arousal 1-10 (0 = 10), Shift = valence, M = melody 8, and role/weapon keys are off.
  */
 export function tagKeyAction(key: string, shiftKey: boolean, profile: LibraryProfile = getPref("libraryProfile")): TagKeyAction | null {
-  if (/^[0-9]$/.test(key)) {
-    const val = key === "0" ? 10 : Number(key);
-    const axis = shiftKey ? (profile === "therapy" ? "valence" : "darkness") : "energy";
-    return { patch: { [axis]: val }, label: `${fieldLabel(axis, profile)} ${val}`, optimistic: false };
+  const letter = key.toLowerCase();
+  if (profile === "therapy") {
+    if (/^[0-9]$/.test(key)) {
+      const val = key === "0" ? 10 : Number(key);
+      const axis = shiftKey ? "valence" : "energy";
+      return { patch: { [axis]: val }, label: `${fieldLabel(axis, profile)} ${val}`, optimistic: false };
+    }
+    if (DJ_ONLY_KEYS.has(letter)) return null;
+    if (letter === "m") return { patch: { melody: 8 }, label: "μελωδικό", optimistic: false };
+    return STATUS_KEYS[letter] ?? null;
   }
-  if (profile === "therapy" && DJ_ONLY_KEYS.has(key.toLowerCase())) return null;
-  switch (key.toLowerCase()) {
-    case "m": return { patch: { melody: 8 }, label: "μελωδικό", optimistic: false };
-    case "b": return { patch: { set_role: "bridge" }, label: "ρόλος γέφυρα", optimistic: true };
-    case "p": return { patch: { set_role: "peak" }, label: "ρόλος κορύφωση", optimistic: true };
-    case "r": return { patch: { set_role: "reset" }, label: "ρόλος reset", optimistic: true };
-    case "l": return { patch: { set_role: "closer" }, label: "ρόλος κλείσιμο", optimistic: true };
-    case "w": return { patch: { personal_status: "weapon" }, label: "BANGER", optimistic: true };
-    case "a": return { patch: { personal_status: "approved" }, label: "εγκεκριμένο", optimistic: true };
-    case "x": return { patch: { personal_status: "avoid" }, label: "απόφυγε", optimistic: true };
-    default: return null;
-  }
+  if (/^[0-9]$/.test(key)) return /^[1-5]$/.test(key) ? bandAction(shiftKey ? "darkness" : "energy", Number(key), profile) : null;
+  if (letter === "m") return bandAction("melody", shiftKey ? 1 : 3, profile);
+  if (ROLE_KEYS[letter]) return roleAction(ROLE_KEYS[letter]);
+  return STATUS_KEYS[letter] ?? null;
 }
 
 /**
- * /tag's Option + digit (Alt on Windows): energy 1..10 even while a loaded deck keeps the plain digits for its cue pads.
+ * /tag's Option + digit (Alt on Windows): the energy band 1..5 (therapy: arousal 1..10) even while a loaded deck keeps the plain digits for its cue pads.
  * Alt must come without Ctrl (AltGr arrives as Ctrl + Alt), Cmd or Shift; anything else gives null.
  */
 export function optionDigitAction(
@@ -98,13 +111,42 @@ export function optionDigitAction(
 export const optionKeyName = (userAgent: string = typeof navigator === "undefined" ? "" : navigator.userAgent): string =>
   /Mac OS X|Macintosh/i.test(userAgent) ? "Option" : "Alt";
 
-/** Tag bank pads: 0..7 = energy 1..8, 8..15 (Shift + pad) = darkness 1..8 (valence in therapy). */
-export const tagBankAction = (pad: number, profile: LibraryProfile = getPref("libraryProfile")): TagKeyAction | null =>
-  Number.isInteger(pad) && pad >= 0 && pad < 16 ? tagKeyAction(String((pad % 8) + 1), pad >= 8, profile) : null;
+export type RatingBankPad = { action: TagKeyAction; /** The pad's face. */ label: string; /** The field it writes. */ caption: string };
 
-/** Status bank pads 0..6 = a w x b p r m (role and weapon pads do nothing in therapy). */
-export const statusBankAction = (pad: number, profile: LibraryProfile = getPref("libraryProfile")): TagKeyAction | null =>
-  Number.isInteger(pad) && pad >= 0 && pad < STATUS_PAD_KEYS.length ? tagKeyAction(STATUS_PAD_KEYS[pad], false, profile) : null;
+const RATING_STATUS_KEYS = ["a", "w", "x"] as const;
+
+/**
+ * The rating bank (AUTO LOOP), pad 0..15 (8..15 = Shift + pad). DJ profile: pads 1-5 the energy bands, pads 6-8 the
+ * melody bands, Shift + pads 1-5 the darkness bands, Shift + pads 6-8 approved, banger, avoid: the whole fast path on
+ * one bank. Therapy: pads 1-8 arousal 1-8, Shift + pad valence 1-8, as it always was.
+ */
+export function ratingBankPad(pad: number, profile: LibraryProfile = getPref("libraryProfile")): RatingBankPad | null {
+  if (!Number.isInteger(pad) || pad < 0 || pad >= 16) return null;
+  const [slot, shifted] = [pad % 8, pad >= 8];
+  if (profile === "therapy") {
+    const action = tagKeyAction(String(slot + 1), shifted, profile);
+    return action && { action, label: String(slot + 1), caption: action.label.replace(/\s\d+$/, "") };
+  }
+  if (slot < 5 || !shifted) {
+    const scale: BandScale = slot >= 5 ? "melody" : shifted ? "darkness" : "energy";
+    const band = slot >= 5 ? slot - 4 : slot + 1;
+    return { action: bandAction(scale, band, profile), label: BANDS[scale][band - 1].name, caption: fieldLabel(scale, profile) };
+  }
+  const action = STATUS_KEYS[RATING_STATUS_KEYS[slot - 5]];
+  return { action, label: action.label, caption: "κατάσταση" };
+}
+
+/** What rating-bank pad 0..15 writes (see ratingBankPad). */
+export const tagBankAction = (pad: number, profile: LibraryProfile = getPref("libraryProfile")): TagKeyAction | null =>
+  ratingBankPad(pad, profile)?.action ?? null;
+
+/** Status bank pads 0..6 = the keys of statusPadKeys (role and weapon pads do nothing in therapy). */
+export const statusBankAction = (pad: number, profile: LibraryProfile = getPref("libraryProfile")): TagKeyAction | null => {
+  const keys = statusPadKeys(profile);
+  return Number.isInteger(pad) && pad >= 0 && pad < keys.length ? tagKeyAction(keys[pad], false, profile) : null;
+};
+
+const bandNames = (scale: BandScale) => BANDS[scale].map(band => band.name).join(", ");
 
 export type ShortcutSection = { section: string; rows: { keys: string[]; label: string }[] };
 
@@ -127,22 +169,18 @@ export function queueShortcuts(profile: LibraryProfile = getPref("libraryProfile
   return [
     { ...listen, rows: [...listen.rows, { keys: ["1–8"], label: "μετάβαση στα cue pads, όσο ένα deck έχει track" }] },
     { section: "Βαθμολογία", rows: [
-      { keys: ["1–9", "0"], label: "ενέργεια 1–10 (1–8 μόνο όσο κανένα deck δεν έχει track)" },
-      { keys: [alt, "1–0"], label: "ενέργεια 1–10, και με track σε deck" },
-      { keys: ["Shift", "1–0"], label: "σκοτεινότητα 1–10" },
-      { keys: ["M"], label: "μελωδικό" },
+      { keys: ["1–5"], label: `ενέργεια: ${bandNames("energy")} (μόνο όσο κανένα deck δεν έχει track)` },
+      { keys: [alt, "1–5"], label: "ενέργεια, και με track σε deck" },
+      { keys: ["Shift", "1–5"], label: `σκοτεινότητα: ${bandNames("darkness")}` },
+      { keys: ["M"], label: `μελωδία: ${BANDS.melody[2].name}` },
+      { keys: ["Shift", "M"], label: `μελωδία: ${BANDS.melody[0].name}` },
     ] },
     { section: "Κατάσταση", rows: [
       { keys: ["W"], label: "banger" },
       { keys: ["A"], label: "εγκεκριμένο" },
       { keys: ["X"], label: "απόφυγε" },
     ] },
-    { section: "Ρόλος", rows: [
-      { keys: ["B"], label: "γέφυρα" },
-      { keys: ["P"], label: "κορύφωση" },
-      { keys: ["R"], label: "reset" },
-      { keys: ["L"], label: "κλείσιμο" },
-    ] },
+    { section: "Ρόλος", rows: Object.entries(ROLE_KEYS).map(([key, code]) => ({ keys: [key.toUpperCase()], label: valueLabel(code) })) },
     navigate,
   ];
 }
