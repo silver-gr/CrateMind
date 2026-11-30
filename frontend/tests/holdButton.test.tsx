@@ -4,6 +4,7 @@ import type { ReactElement } from "react";
 import { renderToString } from "react-dom/server";
 import { HOLD_ARM_MS, HOLD_DRIFT_PX, HOLD_IDLE, HOLD_TAP_MS, HoldButton, driftedOff, holdStep, isAssistClick, startsHold, type HoldEvent, type HoldState } from "../src/components/ui/HoldButton";
 import { TooltipProvider } from "../src/components/ui/tooltip";
+import { suppressPlaybackShortcut } from "../src/lib/keyboardGuard";
 import { Trash2 } from "../src/lib/icons";
 
 const SOURCE = readFileSync(new URL("../src/components/ui/HoldButton.tsx", import.meta.url), "utf8");
@@ -142,6 +143,22 @@ describe("markup", () => {
     expect(out).toContain(`<span id="${id}" class="sr-only">Κράτα πατημένο για διαγραφή</span>`);
     expect(out).toContain('<span class="sr-only" aria-live="polite"></span>');
     expect(out).not.toContain("Πάτησε ξανά"); // read only once armed
+  });
+  test("the deck's Space and Enter shortcuts leave it alone: it carries the hold marker the keyboard guard reads", () => {
+    const tag = button().match(/<button[^>]*>/)![0];
+    expect(tag).toContain('data-hold-key=""');
+    // The focused button as the guard sees it: a selector matches only an attribute the rendered tag really has.
+    const el = { tagName: "BUTTON", isContentEditable: false, closest: (selector: string) => (/^\[([\w-]+)\]$/.test(selector) && tag.includes(` ${selector.slice(1, -1)}=`) ? el : null) };
+    expect(suppressPlaybackShortcut(el as unknown as EventTarget, "Space")).toBe(true);
+    expect(suppressPlaybackShortcut(el as unknown as EventTarget, "Enter")).toBe(true);
+    const plain = { ...el, closest: () => null };
+    expect(suppressPlaybackShortcut(plain as unknown as EventTarget, "Space")).toBe(false); // an ordinary button: Space is the transport's
+  });
+  test("the button clips nothing: only the fill's own box does, so a caller's larger hit area stays whole", () => {
+    const out = button({ className: "after:absolute after:-inset-1.5" });
+    const tag = out.match(/<button[^>]*>/)![0];
+    expect(tag).not.toContain("overflow-hidden");
+    expect(out).toMatch(/<span aria-hidden="true" class="[^"]*overflow-hidden rounded-\[inherit\][^"]*"><span /);
   });
   test("the hint and the live region sit outside the button, so they are not part of its name", () => {
     const out = button();

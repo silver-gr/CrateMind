@@ -3,10 +3,11 @@
  * License: MIT + Commons Clause; see src/components/backgrounds/REACT_BITS_LICENSE.txt (public/licenses/react-bits.txt).
  * CrateMind: built on our buttonVariants; the fill is one CSS transition and one timer (no frame loop, wave, glow or
  * done label); Greek hint in our tooltip; a screen reader's click arms it and a second one confirms; a right-click
- * never starts a hold. The gesture rules (tap, 10 px drift, cancel on blur or a hidden tab, key hold) are upstream's.
+ * never starts a hold; `data-hold-key` keeps the deck's Space and Enter shortcuts off it. The gesture rules (tap, 10 px drift, cancel on blur or a hidden tab, key hold) are upstream's.
  *
  * Never use it for an action that must run inside the user's gesture (a deck load, the audio unlock): it confirms
- * from a timer, outside the press.
+ * from a timer, outside the press. It renders two sr-only spans after the button, so the button is not the last
+ * child of its row: check a row that styles its last child (or uses space-x) before putting one in it.
  */
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
@@ -179,6 +180,11 @@ export function HoldButton({
   };
   dispatchRef.current = dispatch;
 
+  // Disabled or busy from outside while it is held: the hold is dropped, so its timer never confirms.
+  useEffect(() => {
+    if (off) dispatchRef.current({ type: "blur" });
+  }, [off]);
+
   // Upstream's cancels: the window loses focus or the tab is hidden while the button is held.
   useEffect(() => {
     if (state.phase !== "holding") return undefined;
@@ -229,23 +235,26 @@ export function HoldButton({
 
   const fill = state.phase === "holding" || state.phase === "done" || busy;
   const icon = size === "icon-xs" || size === "icon-sm";
+  const hintShown = hovered || tapped;
   return (
     <>
-      <Tooltip open={hovered || tapped} onOpenChange={setHovered}>
+      <Tooltip open={hintShown} onOpenChange={setHovered}>
         <TooltipTrigger asChild>
           <button
             type="button"
             data-slot="hold-button"
+            data-hold-key=""
             data-phase={state.phase}
             data-fill={fill ? "" : undefined}
             aria-label={ariaLabel}
-            aria-describedby={hintId}
+            // While the tooltip is open Radix adds its own description id, so ours would read the hint twice.
+            aria-describedby={hintShown ? undefined : hintId}
             aria-busy={busy || undefined}
             aria-disabled={busy || undefined}
             disabled={disabled}
             className={cn(
               buttonVariants({ variant, size }),
-              "relative isolate touch-manipulation overflow-hidden select-none",
+              "relative isolate touch-manipulation select-none",
               variant !== "destructive" && INK[tone],
               ARMED[tone],
               className,
@@ -273,17 +282,19 @@ export function HoldButton({
             }}
           >
             {/* The fill: one span scaled from the left for as long as the hold lasts, eased back on release.
-                Under reduced motion it fades in over the same time instead of sweeping. */}
+                Under reduced motion it fades in over the same time instead of sweeping. Its own box clips it to
+                the button's corners, so the button itself clips nothing (a caller's larger hit area stays whole). */}
+            <span aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit]">
             <span
-              aria-hidden="true"
               data-fill={fill ? "" : undefined}
               style={{ "--cm-hold": `${holdMs}ms` } as CSSProperties}
               className={cn(
-                "pointer-events-none absolute inset-0 -z-10 origin-left scale-x-0 [transition:scale_200ms_var(--ease-out)] data-[fill]:scale-x-100 data-[fill]:[transition:scale_var(--cm-hold)_linear]",
+                "absolute inset-0 origin-left scale-x-0 [transition:scale_200ms_var(--ease-out)] data-[fill]:scale-x-100 data-[fill]:[transition:scale_var(--cm-hold)_linear]",
                 "motion-reduce:scale-x-100 motion-reduce:opacity-0 motion-reduce:[transition:opacity_200ms_ease] motion-reduce:data-[fill]:opacity-100 motion-reduce:data-[fill]:[transition:opacity_var(--cm-hold)_linear]",
                 variant === "destructive" ? "bg-white/25" : FILL[tone],
               )}
             />
+            </span>
             {busy && <Loader2 className="motion-safe:animate-spin" aria-hidden="true" />}
             {!(busy && icon) && children}
           </button>
