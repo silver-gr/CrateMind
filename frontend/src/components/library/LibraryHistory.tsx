@@ -206,7 +206,7 @@ function PlayRow({ play, keyFormat, selectedId, onSelect, onPlay }: RowProps & {
   return (
     <li data-play-id={play.id} draggable={!track.missing} onDragStart={event => startTrackDrag(event, track)} onDragEnd={endTrackDrag}
       className={cn("group/play flex items-stretch rounded-md transition-colors duration-150",
-        selected ? "bg-cm-cyan/12 shadow-[inset_2px_0_0_var(--color-cm-cyan)]" : "hover:bg-cm-contrast/5")}>
+        selected ? "row-current" : "hover:bg-cm-contrast/5")}>
       <button type="button" data-playback-toggle title="Αναπαραγωγή" aria-label={`${start} · Αναπαραγωγή: ${name}`}
         onClick={event => { blurAfterPointer(event); onPlay(track); }} onKeyUp={keepSpace}
         className={cn("group/pb grid h-10 w-11 shrink-0 cursor-pointer place-items-center rounded-md text-cm-muted hover:text-cm-cyan", FOCUS)}>

@@ -1,10 +1,9 @@
 import { useState, type ReactNode } from "react";
 import { PageHeader } from "../components/ui/PageHeader";
-import { GlassPanel } from "../components/ui/GlassPanel";
 import { EmptyState } from "../components/ui/EmptyState";
 import { Button } from "../components/ui/button";
 import { KeyLabel } from "../components/ui/KeyBadge";
-import { formatKey, fallbackKey } from "../lib/camelot";
+import { formatKey, fallbackKey, keyColor } from "../lib/camelot";
 import { cn } from "../lib/cn";
 import { HistoryIcon, ListMusic, Play, Trash2 } from "../lib/icons";
 import { usePlayer } from "../lib/player";
@@ -14,6 +13,7 @@ import {
 import { usePref } from "../lib/prefs";
 import { formatSetDuration } from "../lib/setDuration";
 import { effectiveBpm } from "../lib/tempo";
+import { bpmColor } from "../lib/bpmColor";
 import { formatClock } from "../lib/trackStructure";
 import { usePlayHistoryList } from "../lib/usePlayHistoryList";
 import { ActionContextMenu } from "../components/ui/context-menu";
@@ -85,20 +85,23 @@ export default function PlayHistory() {
             )}
           </div>
         ) : (
-          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-5 pb-4 sm:px-6 lg:flex-row lg:overflow-hidden">
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
             <ActionContextMenu menu={sessionMenu} rowSelector="[data-session-key]" pick={row => sessions.find(s => s.key === Number(row.dataset.sessionKey))}>
-            <nav aria-label="Sessions" className="shrink-0 lg:min-h-0 lg:w-72 lg:overflow-y-auto lg:pb-24">
+            {/* The sessions are a full-height panel like the Library's left panel: a hairline and a fading scroll. */}
+            <nav aria-label="Sessions" className="flex shrink-0 flex-col border-b border-cm-border bg-cm-bg-2/40 lg:min-h-0 lg:w-72 lg:border-r lg:border-b-0">
+              <div className="scroll-fade-y px-3 pt-4 pb-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pb-24">
               <SessionList sessions={sessions} selectedKey={selected.key} onSelect={setSelectedKey} />
               {hasMore && (
                 <Button type="button" size="sm" variant="ghost" className="mt-2 w-full" disabled={loadingMore} onClick={() => void loadOlder()}>
                   {loadingMore ? "Φόρτωση…" : "Φόρτωσε παλιότερα"}
                 </Button>
               )}
+              </div>
             </nav>
             </ActionContextMenu>
 
-            <GlassPanel className="min-w-0 flex-1 p-5 lg:min-h-0 lg:overflow-y-auto">
-              <div className="mb-4 flex flex-wrap items-start gap-3">
+            <section aria-label="Session" className="flex min-w-0 flex-1 flex-col lg:min-h-0">
+              <div className="panel-head-edge flex shrink-0 flex-wrap items-center gap-3 px-4 py-2.5 sm:px-6">
                 <div className="min-w-0 flex-1">
                   <h2 className="text-base font-semibold text-cm-text">{dayLabel(selected.startMs)}</h2>
                   <p className="text-sm text-cm-muted tabular-nums">
@@ -123,6 +126,7 @@ export default function PlayHistory() {
                 )}
               </div>
 
+              <div className="scroll-fade-y px-4 pt-2 pb-4 sm:px-6 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pb-24">
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[640px] text-sm">
                   <thead>
@@ -151,11 +155,11 @@ export default function PlayHistory() {
                             <span className="block truncate font-medium text-cm-text" title={trackName(play)}>{trackName(play)}</span>
                             <span className="block truncate text-xs text-cm-muted">{play.track.artist || "—"}</span>
                           </td>
-                          <td className="py-2 pr-3 text-right tabular-nums text-cm-text">{bpm != null ? bpm.toFixed(bpm % 1 ? 1 : 0) : "—"}</td>
-                          <td className="py-2 pr-3 text-cm-text"><KeyLabel track={play.track} format={keyFormat} /></td>
-                          <td className="py-2 pr-3 tabular-nums text-cm-text">{clock(playStartMs(play))}</td>
-                          <td className="py-2 pr-3 tabular-nums text-cm-muted">{timed ? clock(playEndMs(play)) : "—"}</td>
-                          <td className="py-2 pr-3 text-right tabular-nums text-cm-muted">{timed && play.played_seconds != null ? formatClock(play.played_seconds) : "—"}</td>
+                          <td className="py-2 pr-3 text-right font-mono text-xs tabular-nums text-cm-muted" style={{ color: bpmColor(bpm) }}>{bpm != null ? bpm.toFixed(bpm % 1 ? 1 : 0) : "—"}</td>
+                          <td className="py-2 pr-3 font-mono text-xs text-cm-muted" style={{ color: keyColor(formatKey(play.track.key_text, fallbackKey(play.track))) }}><KeyLabel track={play.track} format={keyFormat} /></td>
+                          <td className="py-2 pr-3 font-mono text-xs tabular-nums text-cm-text">{clock(playStartMs(play))}</td>
+                          <td className="py-2 pr-3 font-mono text-xs tabular-nums text-cm-muted">{timed ? clock(playEndMs(play)) : "—"}</td>
+                          <td className="py-2 pr-3 text-right font-mono text-xs tabular-nums text-cm-muted">{timed && play.played_seconds != null ? formatClock(play.played_seconds) : "—"}</td>
                           <td className="py-2 pr-3 whitespace-nowrap text-xs text-cm-muted">{playSourceLabel(play)}</td>
                           <td className="py-2 whitespace-nowrap text-right">
                             <Button type="button" size="icon-xs" variant="ghost" title="Αναπαραγωγή" aria-label={`Αναπαραγωγή: ${trackName(play)}`}
@@ -170,7 +174,8 @@ export default function PlayHistory() {
                   </ActionContextMenu>
                 </table>
               </div>
-            </GlassPanel>
+              </div>
+            </section>
           </div>
         )}
     </div>
@@ -195,8 +200,8 @@ function SessionList({ sessions, selectedKey, onSelect }: { sessions: PlaySessio
             {day.sessions.map(session => (
               <li key={session.key} data-session-key={session.key}>
                 <button type="button" onClick={() => onSelect(session.key)} aria-pressed={session.key === selectedKey}
-                  className={cn("flex w-full items-baseline gap-3 rounded-lg border px-3 py-2 text-left outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-cm-cyan",
-                    session.key === selectedKey ? "border-cm-cyan/40 bg-cm-cyan/8" : "border-transparent hover:bg-cm-contrast/5")}>
+                  className={cn("flex w-full items-baseline gap-3 rounded-md px-3 py-2 text-left outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-cm-cyan",
+                    session.key === selectedKey ? "row-current" : "hover:bg-cm-contrast/5")}>
                   <span className="font-mono text-sm font-medium text-cm-text tabular-nums">{clock(session.startMs)}</span>
                   <span className="min-w-0 flex-1 truncate text-xs text-cm-muted">{tracksLabel(session.plays.length)}</span>
                   <span className="text-xs text-cm-faint tabular-nums">{formatSetDuration((session.endMs - session.startMs) / 1000)}</span>

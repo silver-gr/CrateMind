@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "../components/ui/PageHeader";
 import { GlossaryLink } from "../components/GlossaryLink";
-import { GlassPanel } from "../components/ui/GlassPanel";
 import { EmptyState } from "../components/ui/EmptyState";
 import { Input } from "../components/ui/input";
 import { Button } from "../components/ui/button";
@@ -122,8 +121,8 @@ export default function PhraseFinder() {
       <PageHeader icon={AudioWaveform} title="Phrase Finder" count={tracks ? `${measured} από ${tracks.length} με δομή` : null}
         subtitle="Πού αλλάζει κάθε κομμάτι: μέρη με και χωρίς μπάσο, και φράσεις των 8 bars μετρημένες από εκεί που μπαίνει το μπάσο."
         actions={<GlossaryLink id="phrase" />} className="px-4 sm:px-6" />
-      <div className="flex min-h-0 flex-1 flex-col gap-4 px-4 pt-5 pb-4 sm:px-6 lg:flex-row">
-        <section aria-label="Κομμάτια" className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+        <section aria-label="Κομμάτια" className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 px-4 pt-5 pb-4 sm:px-6">
           <label className="relative block">
             <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-cm-muted" />
             <Input value={query} onChange={e => setQuery(e.target.value)} placeholder="Αναζήτηση, όπως στη Βιβλιοθήκη (π.χ. bpm:145-150 status:approved)"
@@ -143,8 +142,8 @@ export default function PhraseFinder() {
                     return (
                       <li key={track.id} data-track-id={track.id}>
                         <button type="button" onClick={() => setSelectedId(track.id)} aria-pressed={track.id === selectedId}
-                          className={cn("grid w-full grid-cols-[minmax(0,1fr)_minmax(160px,45%)] items-center gap-4 rounded-lg border px-3 py-2 text-left outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-cm-cyan",
-                            track.id === selectedId ? "border-cm-cyan/40 bg-cm-cyan/8" : "border-transparent hover:bg-cm-contrast/5")}>
+                          className={cn("grid w-full grid-cols-[minmax(0,1fr)_minmax(160px,45%)] items-center gap-4 rounded-md px-3 py-2 text-left outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-cm-cyan",
+                            track.id === selectedId ? "row-current" : "hover:bg-cm-contrast/5")}>
                           <span className="min-w-0">
                             <span className="block truncate text-sm font-medium text-cm-text">{track.title || track.file_name}</span>
                             <span className="block truncate text-xs text-cm-muted">{[track.artist, bpm != null ? `${bpm.toFixed(bpm % 1 ? 1 : 0)} BPM` : null].filter(Boolean).join(" · ")}</span>
@@ -165,14 +164,17 @@ export default function PhraseFinder() {
           </div>
         </section>
 
-        <GlassPanel className="min-h-0 shrink-0 overflow-y-auto p-5 lg:w-[460px] xl:w-[540px]">
+        {/* A full-height panel like the Library's and Set Builder's: a hairline, a fixed head and a fading scroll. */}
+        <section aria-label="Δομή κομματιού" className="flex min-h-0 shrink-0 flex-col border-t border-cm-border bg-cm-bg-2/40 lg:w-[460px] lg:border-t-0 lg:border-l xl:w-[540px]">
           {!selected ? (
+            <div className="min-h-0 flex-1 overflow-y-auto p-4">
             <EmptyState icon={AudioWaveform} title="Διάλεξε κομμάτι">
               Δες τα μέρη του, τις φράσεις του και τα σημεία όπου αξίζει να μπεις ή να βγεις.
             </EmptyState>
+            </div>
           ) : (
-            <div className="space-y-5">
-              <div className="flex items-start gap-3">
+            <>
+              <div className="panel-head-edge flex shrink-0 items-center gap-3 px-4 py-2.5">
                 <div className="min-w-0 flex-1">
                   <h2 className="truncate text-base font-semibold text-cm-text" title={selected.title || selected.file_name}>{selected.title || selected.file_name}</h2>
                   <p className="truncate text-sm text-cm-muted">{selected.artist}</p>
@@ -180,6 +182,7 @@ export default function PhraseFinder() {
                 <Button type="button" size="sm" variant="outline" onClick={() => loadOnDeck("A", selected)}>→ Deck A</Button>
                 <Button type="button" size="sm" variant="outline" onClick={() => loadOnDeck("B", selected)}>→ Deck B</Button>
               </div>
+              <div className="scroll-fade-y min-h-0 flex-1 space-y-5 overflow-y-auto p-4">
               {!shown ? <LoadingLine label="Φόρτωση δομής…" className="py-6" />
                 : !shown.structure ? (
                   <EmptyState icon={AudioWaveform} title="Χωρίς δομή">
@@ -232,9 +235,10 @@ export default function PhraseFinder() {
                     </div>
                   </>
                 )}
-            </div>
+              </div>
+            </>
           )}
-        </GlassPanel>
+        </section>
       </div>
     </div>
   );

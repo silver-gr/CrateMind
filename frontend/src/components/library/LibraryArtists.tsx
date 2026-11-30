@@ -261,7 +261,7 @@ function LibraryArtists({
                     className={cn(
                       "flex items-stretch rounded-md transition-[background-color] duration-150",
                       current
-                        ? "bg-cm-cyan/12 shadow-[inset_2px_0_0_var(--color-cm-cyan)]"
+                        ? "row-current"
                         : "hover:bg-cm-contrast/5",
                     )}
                   >

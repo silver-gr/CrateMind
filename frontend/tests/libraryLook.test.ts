@@ -1,0 +1,38 @@
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+
+const read = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
+
+test("the chosen row is one recipe: a cyan tint with a 2 px bar on the left, never a border box", () => {
+  const css = read("index.css").match(/@utility row-current \{([^}]+)\}/)?.[1].replace(/\s+/g, " ").trim();
+  expect(css).toBe("background-color: color-mix(in oklab, var(--color-cm-cyan) 12%, transparent); box-shadow: inset 2px 0 0 var(--color-cm-cyan);");
+  for (const file of ["components/library/LibraryHistory.tsx", "components/library/LibraryArtists.tsx", "pages/PlayHistory.tsx", "pages/PhraseFinder.tsx"]) {
+    const text = read(file);
+    expect(text).toContain('"row-current"');
+    expect(text).not.toContain("border-cm-cyan/40 bg-cm-cyan/8");
+    expect(text).not.toContain("shadow-[inset_2px_0_0_var(--color-cm-cyan)]");
+  }
+});
+
+test("Phrase Finder's detail and /history's sessions are full-height panels with a hairline, a head edge and a fading scroll", () => {
+  const phrase = read("pages/PhraseFinder.tsx");
+  expect(phrase).not.toContain("GlassPanel");
+  expect(phrase).toContain("border-cm-border bg-cm-bg-2/40 lg:w-[460px] lg:border-t-0 lg:border-l xl:w-[540px]");
+  expect(phrase).toContain('<div className="panel-head-edge flex shrink-0 items-center gap-3 px-4 py-2.5">');
+  expect(phrase).toContain('<div className="scroll-fade-y min-h-0 flex-1 space-y-5 overflow-y-auto p-4">');
+  const history = read("pages/PlayHistory.tsx");
+  expect(history).not.toContain("GlassPanel");
+  expect(history).toContain("border-cm-border bg-cm-bg-2/40 lg:min-h-0 lg:w-72 lg:border-r lg:border-b-0");
+  expect(history).toContain("panel-head-edge flex shrink-0 flex-wrap items-center gap-3");
+  // The head edge stays outside the masked scroller, or its shadow would fade with the list.
+  expect(history.indexOf("panel-head-edge")).toBeLessThan(history.indexOf('<div className="scroll-fade-y px-4 pt-2'));
+});
+
+test("/history shows BPM and key as every other list does: mono, in the BPM colour and the harmonic colour", () => {
+  const history = read("pages/PlayHistory.tsx");
+  expect(history).toContain('font-mono text-xs tabular-nums text-cm-muted" style={{ color: bpmColor(bpm) }}');
+  expect(history).toContain("style={{ color: keyColor(formatKey(play.track.key_text, fallbackKey(play.track))) }}><KeyLabel");
+  const table = read("components/TrackTable.tsx");
+  expect(table).toContain("style={{ color: bpmColor(effectiveBpm(t)) }}");
+  expect(table).toContain("const harmonicColor = keyColor(formatKey(t.key_text, fallbackKey(t)));");
+});
