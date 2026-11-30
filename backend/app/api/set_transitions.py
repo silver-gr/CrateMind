@@ -37,7 +37,7 @@ def _set_or_404(session: Session, set_id: int) -> DJSet:
 def _hints(prof: TrackDJProfile | None) -> ProfileHints | None:
     if prof is None:
         return None
-    return ProfileHints(prof.transition_role, prof.can_cut_into, prof.can_cut_out_of)
+    return ProfileHints(prof.can_cut_into, prof.can_cut_out_of)
 
 
 def _resolve(session: Session, a: Track, b: Track, dj: bool = True):

@@ -63,7 +63,7 @@ def test_list_returns_auto_for_unsaved_pairs(client, three):
     assert [(r["from_track_id"], r["to_track_id"]) for r in rows] == [(a, b), (b, c)]
     expected = [
         resolve_auto(PairInput(140.0, 141.0, "9A", "9A", None, None)),
-        resolve_auto(PairInput(141.0, 160.0, "9A", "3B", None, ProfileHints("safe_blend", None, None))),
+        resolve_auto(PairInput(141.0, 160.0, "9A", "3B", None, ProfileHints(None, None))),
     ]
     for row, want in zip(rows, expected):
         assert row["persisted"] is False and row["id"] is None and row["updated_at"] is None
@@ -75,8 +75,9 @@ def test_list_returns_auto_for_unsaved_pairs(client, three):
         assert (row["bars"], row["volume_curve"], row["eq_curve"], row["filter_curve"], row["loop_beats"],
                 row["tempo_match"]) == (want.bars, want.volume_curve, want.eq_curve, want.filter_curve,
                                         want.loop_beats, want.tempo_match)
-    assert [r["resolved_preset"] for r in rows] == ["blend", "blend"]
-    assert "profile_blend" in rows[1]["reasons"]
+    # c carries the older transition_role "safe_blend": Auto no longer reads it, so the clash with a far BPM fades
+    assert [r["resolved_preset"] for r in rows] == ["blend", "fade"]
+    assert rows[1]["reasons"] == ["key_clash", "bpm_far"]
     assert client.get("/api/sets/9999/transitions").status_code == 404
 
 

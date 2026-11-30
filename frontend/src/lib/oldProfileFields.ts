@@ -30,18 +30,11 @@ type Row = {
 const text = (value: string) => valueLabel(value);
 
 // Exactly what still changes a result: the floor-risk rule, the recommender's bridge bonus while the track has no role
-// (recommender.bridge_role) and Auto's preset (both transition_role), and Auto's reason line (the cut switches).
-// Nothing reads the tempo-bridge number any more.
-const lower = (stored: string | null | undefined) => roleParts(stored).map(part => part.toLowerCase());
-
+// (recommender.bridge_role, the one word of transition_role anything still reads) and Auto's reason line (the cut
+// switches). Nothing reads the tempo-bridge number, and Auto no longer reads safe_blend / dramatic_cut.
 function transitionRoleCounts(value: string, profile: Partial<Profile>): string | null {
-  const parts = lower(value);
-  const clauses: string[] = [];
-  if (parts.includes("bridge") && roleParts(profile.set_role).length === 0) {
-    clauses.push("μετρά ως «γέφυρα» στις προτάσεις, όσο το track δεν έχει ρόλο");
-  }
-  if (parts.includes("safe_blend") || parts.includes("dramatic_cut")) clauses.push("μετρά στην επιλογή του Αυτόματου");
-  return clauses.length ? clauses.join(" · ") : null;
+  const isBridge = roleParts(value).some(part => part.toLowerCase() === "bridge");
+  return isBridge && roleParts(profile.set_role).length === 0 ? "μετρά ως «γέφυρα» στις προτάσεις, όσο το track δεν έχει ρόλο" : null;
 }
 
 const ROWS: Row[] = [

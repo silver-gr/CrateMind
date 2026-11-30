@@ -25,8 +25,8 @@ def _pair(from_bpm=140.0, to_bpm=141.0, from_key="9A", to_key="9A", from_profile
                      from_melody=melodies[0], to_melody=melodies[1])
 
 
-def _hints(role=None, cut_into=None, cut_out_of=None) -> ProfileHints:
-    return ProfileHints(transition_role=role, can_cut_into=cut_into, can_cut_out_of=cut_out_of)
+def _hints(cut_into=None, cut_out_of=None) -> ProfileHints:
+    return ProfileHints(can_cut_into=cut_into, can_cut_out_of=cut_out_of)
 
 
 # --- tempo_match_rate: the incoming deck's rate, from/to folded into [0.7071, 1.4142) ---
@@ -166,23 +166,29 @@ def test_texture_never_reaches_the_tempo_first_answers():
     assert (r.preset, r.reasons) == ("slam", ("bpm_out_of_range", "key_clash"))
 
 
-def test_dramatic_cut_profile_slams():
-    r = st.resolve_auto(_pair(140, 142, "9A", "3B", from_profile=_hints("dramatic_cut")))
-    assert (r.preset, r.bars, r.tempo_match) == ("slam", 1, True)
-    assert "profile_cut" in r.reasons
+def test_a_transition_role_no_longer_changes_the_preset():
+    """`transition_role` (safe_blend, dramatic_cut: no screen sets it) used to pick a blend or a slam over a
+    key clash. The resolver no longer takes it at all: the pair resolves from tempo, key and «Μελωδία»."""
+    assert not hasattr(ProfileHints(None, None), "transition_role")
+    assert "profile_blend" not in st.REASON_CODES
+    r = st.resolve_auto(_pair(140, 142, "9A", "3B", from_profile=_hints(), to_profile=_hints()))
+    assert (r.preset, r.bars, r.tempo_match, r.reasons) == ("fade", 4, True, ("key_clash", "bpm_close"))
+    r = st.resolve_auto(_pair(140, 150, "9A", "3B", from_profile=_hints(), to_profile=_hints()))
+    assert (r.preset, r.reasons) == ("fade", ("key_clash", "bpm_far"))
 
 
-def test_safe_blend_profile_overrides_key_clash():
-    r = st.resolve_auto(_pair(140, 142, "9A", "3B", to_profile=_hints("peak,safe_blend")))
-    assert (r.preset, r.bars) == ("blend", 8)
-    assert "profile_blend" in r.reasons
+def test_what_a_blend_needs_is_a_good_key_or_two_texture_tracks():
+    """What `safe_blend` once said by hand, the key or «Μελωδία» now says."""
+    assert st.resolve_auto(_pair(140, 142, "9A", "3B")).preset == "fade"
+    assert st.resolve_auto(_pair(140, 142, "9A", "10A")).preset == "blend"
+    assert st.resolve_auto(_pair(140, 142, "9A", "3B", melodies=(2, 2))).preset == "blend"
 
 
-def test_profile_roles_match_case_insensitively():
-    r = st.resolve_auto(_pair(140, 142, "9A", "3B", to_profile=_hints(" Peak, Safe_Blend ")))
-    assert (r.preset, "profile_blend" in r.reasons) == ("blend", True)
-    r = st.resolve_auto(_pair(140, 142, "9A", "3B", from_profile=_hints("DRAMATIC_CUT")))
-    assert r.preset == "slam"
+def test_a_slam_comes_only_from_a_tempo_out_of_range():
+    for pair in (_pair(140, 142, "9A", "3B"), _pair(140, 150, "9A", "3B"), _pair(140, 150, None, None),
+                 _pair(140, 142, "9A", "3B", from_profile=_hints(True, True), to_profile=_hints(True, True))):
+        assert st.resolve_auto(pair).preset != "slam"
+    assert st.resolve_auto(_pair(98, 160, "9A", "3B")).preset == "slam"
 
 
 def test_can_cut_flags_never_force_a_slam():
@@ -206,9 +212,9 @@ def test_missing_bpm_fades_without_tempo_match():
 
 def test_reasons_are_known_codes():
     pairs = [_pair(), _pair(98, 160), _pair(140, 142, "9A", "3B"), _pair(None, None, None, None),
-             _pair(140, 142, "9A", "3B", from_profile=_hints("dramatic_cut", True, True)),
-             _pair(140, 142, "9A", "3B", melodies=(2, 2)), _pair(140, 150, None, "3B", melodies=(2, 2)),
-             _pair(140, 150, "9A", "3B", from_profile=_hints("safe_blend"), melodies=(2, 2))]
+             _pair(140, 142, "9A", "3B", from_profile=_hints(True, True)),
+             _pair(98, 160, "9A", "3B", from_profile=_hints(True, True)),
+             _pair(140, 142, "9A", "3B", melodies=(2, 2)), _pair(140, 150, None, "3B", melodies=(2, 2))]
     for pair in pairs:
         assert set(st.resolve_auto(pair).reasons) <= set(st.REASON_CODES)
 

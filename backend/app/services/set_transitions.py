@@ -1,8 +1,8 @@
 """Set-transition vocabulary and the transparent «Αυτόματο» (Auto) resolver.
 
 Pure functions only: no database access, no audio. The resolver picks a named
-preset for an ordered pair of tracks from BPM, key and the DJ profile, and
-returns machine reason codes (the frontend maps them to Greek copy).
+preset for an ordered pair of tracks from BPM, key and the two tracks' «Μελωδία»,
+and returns machine reason codes (the frontend maps them to Greek copy).
 
 Desktop API process rule: stdlib + the recommender's key helper and the taste
 profile's band test only (no numpy).
@@ -35,8 +35,7 @@ MAX_RATE_DEVIATION = 0.16   # the incoming deck's pitch range
 CLOSE_RATE_DEVIATION = 0.03
 
 REASON_CODES = ("same_key", "adjacent_key", "relative_key", "key_clash", "key_unknown", "texture_pair",
-                "bpm_close", "bpm_far", "bpm_out_of_range", "bpm_unknown", "profile_cut",
-                "profile_blend")
+                "bpm_close", "bpm_far", "bpm_out_of_range", "bpm_unknown", "profile_cut")
 
 _FOLD_LO, _FOLD_HI = math.sqrt(0.5), math.sqrt(2.0)
 
@@ -68,7 +67,8 @@ PRESETS: dict[str, PresetSpec] = {
 
 @dataclass(frozen=True)
 class ProfileHints:
-    transition_role: str | None
+    """The two cut switches of a track's profile. They never choose a preset: a yes only adds
+    ``profile_cut`` to a slam Auto chose anyway. (``transition_role`` is no longer read here.)"""
     can_cut_into: bool | None
     can_cut_out_of: bool | None
 
@@ -149,14 +149,6 @@ def _key_reason(from_key: str | None, to_key: str | None) -> tuple[float, str]:
     return score, "key_clash"
 
 
-def _roles(*profiles: ProfileHints | None) -> set[str]:
-    roles: set[str] = set()
-    for p in profiles:
-        if p and p.transition_role:
-            roles.update(r.strip().lower() for r in p.transition_role.split(",") if r.strip())
-    return roles
-
-
 def resolve_auto(pair: PairInput) -> Resolved:
     """Pick the Auto preset for a pair; ``Resolved.preset`` is the resolved name."""
     key_score, key_reason = _key_reason(pair.from_key, pair.to_key)
@@ -190,11 +182,6 @@ def resolve_auto(pair: PairInput) -> Resolved:
     if good_key and bpm_reason == "bpm_close":
         return materialise("blend", (*key_reasons, bpm_reason))
 
-    roles = _roles(pair.from_profile, pair.to_profile)
-    if "safe_blend" in roles:
-        return materialise("blend", ("profile_blend", *key_reasons, bpm_reason))
-    if "dramatic_cut" in roles:
-        return slam("profile_cut", *key_reasons, bpm_reason, tempo_match=True)
     if good_key:
         return materialise("afterglow", (*key_reasons, bpm_reason))
     return materialise("fade", (key_reason, bpm_reason))
