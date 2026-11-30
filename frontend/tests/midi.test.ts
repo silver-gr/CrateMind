@@ -294,6 +294,9 @@ describe("decodeMidi", () => {
     expect(decodeMidi([0x94, 0x1c, 127], s)).toEqual([deck("A", "pad-delete", 0)]);
     expect(decodeMidi([0x95, 0x1f, 127], s)).toEqual([deck("B", "pad-delete", 3)]);
     expect(decodeMidi([0x94, 0x1c, 127], s, tag)).toEqual([k("1", "Digit1", true)]);
+    // On /tag deck A follows the rating bank: pads 6-8 are the melody digits and, for a DJ, Shift + pads 6-8 are A, W, X.
+    expect([0x19, 0x1a, 0x1b].map(note => decodeMidi([0x94, note, 127], s, tag))).toEqual([[k("6", "Digit6")], [k("7", "Digit7")], [k("8", "Digit8")]]);
+    expect([0x21, 0x22, 0x23].map(note => decodeMidi([0x94, note, 127], s, tag))).toEqual([[k("a", "KeyA")], [k("w", "KeyW")], [k("x", "KeyX")]]);
     expect(decodeMidi([0x95, 0x1c, 127], s, tag)).toEqual([]);
   });
 

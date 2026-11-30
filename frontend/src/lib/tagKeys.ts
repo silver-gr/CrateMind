@@ -75,9 +75,9 @@ const statusKey = (letter: string): TagKeyAction | null =>
   STATUS_KEYS[letter] ? { ...STATUS_KEYS[letter], patch: { ...STATUS_KEYS[letter].patch } } : null;
 
 /**
- * What a /tag key writes. DJ profile: 1-5 = the energy band (Shift = the darkness band), 6-9 and 0 nothing; M = melody
- * «μελωδικό» (Shift + M = «υφή»); O, B, R, L = the role; W, A, X = the status. A key always writes its band's value and
- * never clears. In therapy digits = arousal 1-10 (0 = 10), Shift = valence, M = melody 8, and role/weapon keys are off.
+ * What a /tag key writes. DJ profile: 1-5 = the energy band (Shift = the darkness band), 6-8 = the melody band (Shift
+ * + 6-8, 9 and 0 nothing), as the rating bank's pads; M = melody «μελωδικό» (Shift + M = «υφή»); O, B, R, L = the role;
+ * W, A, X = the status. A key always writes its band's value and never clears. In therapy digits = arousal 1-10 (0 = 10), Shift = valence, M = melody 8, and role/weapon keys are off.
  */
 export function tagKeyAction(key: string, shiftKey: boolean, profile: LibraryProfile = getPref("libraryProfile")): TagKeyAction | null {
   const letter = key.toLowerCase();
@@ -91,14 +91,15 @@ export function tagKeyAction(key: string, shiftKey: boolean, profile: LibraryPro
     if (letter === "m") return { patch: { melody: 8 }, label: "μελωδικό", optimistic: false };
     return statusKey(letter);
   }
-  if (/^[0-9]$/.test(key)) return /^[1-5]$/.test(key) ? bandAction(shiftKey ? "darkness" : "energy", Number(key), profile) : null;
+  if (/^[1-5]$/.test(key)) return bandAction(shiftKey ? "darkness" : "energy", Number(key), profile);
+  if (/^[0-9]$/.test(key)) return /^[6-8]$/.test(key) && !shiftKey ? bandAction("melody", Number(key) - 5, profile) : null;
   if (letter === "m") return bandAction("melody", shiftKey ? 1 : 3, profile);
   if (ROLE_KEYS[letter]) return roleAction(ROLE_KEYS[letter]);
   return statusKey(letter);
 }
 
 /**
- * /tag's Option + digit (Alt on Windows): the energy band 1..5 (therapy: arousal 1..10) even while a loaded deck keeps the plain digits for its cue pads.
+ * /tag's Option + digit (Alt on Windows): the energy band 1..5 or the melody band 6..8 (therapy: arousal 1..10) even while a loaded deck keeps the plain digits for its cue pads.
  * Alt must come without Ctrl (AltGr arrives as Ctrl + Alt), Cmd or Shift; anything else gives null.
  */
 export function optionDigitAction(
@@ -139,6 +140,20 @@ export function ratingBankPad(pad: number, profile: LibraryProfile = getPref("li
   return { action, label: action.label, caption: "κατάσταση" };
 }
 
+/**
+ * The key a deck A pad 0..15 (8..15 = Shift + pad) sends on /tag, where pads press keys: its digit, with Shift for the
+ * upper layer, and for a DJ the letters A, W, X for Shift + pads 6-8. So `tagKeyAction` of it is `ratingBankPad`'s
+ * action for every pad, and the page's own key handler makes the write.
+ */
+export function tagRoutePadKey(pad: number, profile: LibraryProfile = getPref("libraryProfile")): { key: string; code: string; shiftKey: boolean } {
+  const [slot, shifted] = [pad % 8, pad >= 8];
+  if (profile === "dj" && shifted && slot >= 5) {
+    const letter = RATING_STATUS_KEYS[slot - 5];
+    return { key: letter, code: `Key${letter.toUpperCase()}`, shiftKey: false };
+  }
+  return { key: String(slot + 1), code: `Digit${slot + 1}`, shiftKey: shifted };
+}
+
 /** What rating-bank pad 0..15 writes (see ratingBankPad). */
 export const tagBankAction = (pad: number, profile: LibraryProfile = getPref("libraryProfile")): TagKeyAction | null =>
   ratingBankPad(pad, profile)?.action ?? null;
@@ -173,7 +188,8 @@ export function queueShortcuts(profile: LibraryProfile = getPref("libraryProfile
     { ...listen, rows: [...listen.rows, { keys: ["1–8"], label: "μετάβαση στα cue pads, όσο ένα deck έχει track" }] },
     { section: "Βαθμολογία", rows: [
       { keys: ["1–5"], label: `ενέργεια: ${bandNames("energy")} (μόνο όσο κανένα deck δεν έχει track)` },
-      { keys: [alt, "1–5"], label: "ενέργεια, και με track σε deck" },
+      { keys: ["6–8"], label: `μελωδία: ${bandNames("melody")} (μόνο όσο κανένα deck δεν έχει track)` },
+      { keys: [alt, "1–8"], label: "ενέργεια ή μελωδία, και με track σε deck" },
       { keys: ["Shift", "1–5"], label: `σκοτεινότητα: ${bandNames("darkness")}` },
       { keys: ["M"], label: `μελωδία: ${BANDS.melody[2].name}` },
       { keys: ["Shift", "M"], label: `μελωδία: ${BANDS.melody[0].name}` },

@@ -17,7 +17,7 @@ import { lastPlayingDeck } from "./lastPlayingDeck";
 import type { DeckId } from "./player";
 import { getPref } from "./prefs";
 import { addDeckTrackToActiveSet, ratePreviousTransition } from "./setPads";
-import { STATUS_PAD_KEYS, statusPadKeys } from "./tagKeys";
+import { STATUS_PAD_KEYS, statusPadKeys, tagRoutePadKey } from "./tagKeys";
 import { toast } from "sonner";
 
 export type MidiAction =
@@ -218,8 +218,9 @@ export function decodeMidi(
   }
   if (press && status === 0x94 && d1 >= 0x14 && d1 <= 0x23) {
     if (!ctx.tagRoute) return padOutputs("A", d1, state.bank.A, state.shift);
-    const n = ((d1 - 0x14) % 8) + 1;
-    return [key(String(n), `Digit${n}`, d1 >= 0x1c)];
+    // The rating bank's layout through /tag's keys (a DJ's Shift + pads 6-8 are A, W, X).
+    const pad = tagRoutePadKey(d1 - 0x14);
+    return [key(pad.key, pad.code, pad.shiftKey)];
   }
   if (press && status === 0x95 && d1 >= 0x14 && d1 <= (ctx.tagRoute ? 0x1a : 0x23)) {
     if (!ctx.tagRoute) return padOutputs("B", d1, state.bank.B, state.shift);

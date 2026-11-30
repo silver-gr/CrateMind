@@ -62,7 +62,7 @@ const TASTE_TERMS: readonly GlossaryTerm[] = [
   bandTerm("darkness", "Σκοτεινότητα", "darkness σκοτάδι σκοτεινό φωτεινό πρωινό νυχτερινό ζώνη", ["energy", "melody"],
     "Shift + 1–5· Shift + pads 1–5 της «Βαθμολόγηση»."),
   bandTerm("melody", "Μελωδία", "melody μελωδικό υφή μοτίβα τονικό ζώνη", ["energy", "darkness"],
-    "M για μελωδικό, Shift + M για υφή· pads 6–8 της «Βαθμολόγηση»."),
+    `Πλήκτρα 6–8 στο «Χαρακτηρισμός tracks» (${optionKeyName()} + 6–8 όσο ένα deck έχει track), M για μελωδικό, Shift + M για υφή· pads 6–8 της «Βαθμολόγηση».`),
   {
     id: "set-role",
     term: "Ρόλος στο set",

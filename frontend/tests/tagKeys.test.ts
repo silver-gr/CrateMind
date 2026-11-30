@@ -2,16 +2,19 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import {
   STATUS_PAD_KEYS, THERAPY_STATUS_PAD_KEYS, bandAction, cuePadKeysEnabled, digitFromEvent, isCueJumpKey, optionDigitAction, optionKeyName, queueShortcuts,
-  ratingBankPad, roleAction, statusBankAction, statusPadKeys, tagBankAction, tagKeyAction, undoPatch, writeLabel, writeTagAction, type TagWriteIo,
+  ratingBankPad, roleAction, statusBankAction, statusPadKeys, tagBankAction, tagKeyAction, tagRoutePadKey, undoPatch, writeLabel, writeTagAction, type TagWriteIo,
 } from "../src/lib/tagKeys";
 
 describe("tagKeyAction (the /tag key table)", () => {
-  test("1-5 are the energy bands, Shift + 1-5 the darkness bands; 6-9 and 0 write nothing", () => {
+  test("1-5 are the energy bands, Shift + 1-5 the darkness bands, 6-8 the melody bands; Shift + 6-8, 9 and 0 write nothing", () => {
     expect(tagKeyAction("3", false, "dj")).toEqual({ patch: { energy: 6 }, label: "ενέργεια ροή", optimistic: false });
     expect(tagKeyAction("3", true, "dj")).toEqual({ patch: { darkness: 6 }, label: "σκοτεινότητα αρκετό", optimistic: false });
     expect(["1", "2", "3", "4", "5"].map(key => tagKeyAction(key, false, "dj")?.patch.energy)).toEqual([2, 4, 6, 8, 10]);
     expect(["1", "2", "3", "4", "5"].map(key => tagKeyAction(key, true, "dj")?.patch.darkness)).toEqual([2, 4, 6, 8, 10]);
-    for (const key of ["6", "7", "8", "9", "0"]) for (const shift of [false, true]) expect(tagKeyAction(key, shift, "dj")).toBeNull();
+    expect(["6", "7", "8"].map(key => tagKeyAction(key, false, "dj"))).toEqual([1, 2, 3].map(band => bandAction("melody", band, "dj")));
+    expect(["6", "7", "8"].map(key => tagKeyAction(key, false, "dj")?.patch.melody)).toEqual([2, 5, 8]);
+    for (const key of ["6", "7", "8"]) expect(tagKeyAction(key, true, "dj")).toBeNull();
+    for (const key of ["9", "0"]) for (const shift of [false, true]) expect(tagKeyAction(key, shift, "dj")).toBeNull();
     expect(tagKeyAction("3", false)).toEqual(tagKeyAction("3", false, "dj")); // the DJ profile is the default
   });
 
@@ -209,15 +212,35 @@ describe("fast rating writes («ζέσταμα → ροή» and «Αναίρεσ
   });
 });
 
+describe("deck A's pads on /tag", () => {
+  test("for a DJ each pad's key writes what the rating bank's pad writes, all sixteen", () => {
+    for (let pad = 0; pad < 16; pad++) {
+      const sent = tagRoutePadKey(pad, "dj");
+      expect(tagKeyAction(sent.key, sent.shiftKey, "dj")).toEqual(ratingBankPad(pad, "dj")!.action);
+    }
+    expect(tagRoutePadKey(6, "dj")).toEqual({ key: "7", code: "Digit7", shiftKey: false });
+    expect([13, 14, 15].map(pad => tagRoutePadKey(pad, "dj").code)).toEqual(["KeyA", "KeyW", "KeyX"]);
+  });
+
+  test("therapy keeps its digits, with Shift for valence", () => {
+    for (let pad = 0; pad < 16; pad++) {
+      const sent = tagRoutePadKey(pad, "therapy");
+      expect(sent).toEqual({ key: String((pad % 8) + 1), code: `Digit${(pad % 8) + 1}`, shiftKey: pad >= 8 });
+      expect(tagKeyAction(sent.key, sent.shiftKey, "therapy")).toEqual(ratingBankPad(pad, "therapy")!.action);
+    }
+  });
+});
+
 describe("/tag Option + digit", () => {
   const ev = (over: Partial<Parameters<typeof optionDigitAction>[0]>) =>
     ({ key: "¡", code: "Digit1", altKey: true, ctrlKey: false, metaKey: false, shiftKey: false, ...over });
 
-  test("Option + 1–5 is the energy band from the physical key (the Mac types «¡» for Option + 1); 6–0 write nothing", () => {
+  test("Option + 1–5 is the energy band from the physical key (the Mac types «¡» for Option + 1), Option + 6–8 the melody band; 9 and 0 write nothing", () => {
     expect(optionDigitAction(ev({}), "dj")?.patch).toEqual({ energy: 2 });
     expect(optionDigitAction(ev({ key: "5", code: "Numpad5" }), "dj")?.label).toBe("ενέργεια αιχμή");
     expect(optionDigitAction(ev({ key: "º", code: "Digit0" }), "dj")).toBeNull();
-    expect(optionDigitAction(ev({ key: "8", code: "Numpad8" }), "dj")).toBeNull();
+    expect(optionDigitAction(ev({ key: "8", code: "Numpad8" }), "dj")?.label).toBe("μελωδία μελωδικό");
+    expect(optionDigitAction(ev({ key: "9", code: "Digit9" }), "dj")).toBeNull();
     // Therapy keeps its ten steps.
     expect(optionDigitAction(ev({ key: "º", code: "Digit0" }), "therapy")?.patch).toEqual({ energy: 10 });
     expect(optionDigitAction(ev({ key: "8", code: "Numpad8" }), "therapy")?.label).toBe("διέγερση 8");
@@ -285,7 +308,8 @@ describe("queueShortcuts", () => {
     ] },
     { section: "Βαθμολογία", rows: [
       { keys: ["1–5"], label: "ενέργεια: ηρεμία, ζέσταμα, ροή, ώθηση, αιχμή (μόνο όσο κανένα deck δεν έχει track)" },
-      { keys: ["Option", "1–5"], label: "ενέργεια, και με track σε deck" },
+      { keys: ["6–8"], label: "μελωδία: υφή, μοτίβα, μελωδικό (μόνο όσο κανένα deck δεν έχει track)" },
+      { keys: ["Option", "1–8"], label: "ενέργεια ή μελωδία, και με track σε deck" },
       { keys: ["Shift", "1–5"], label: "σκοτεινότητα: καθόλου, λίγο, αρκετό, πολύ, βαθύ σκοτάδι" },
       { keys: ["M"], label: "μελωδία: μελωδικό" },
       { keys: ["Shift", "M"], label: "μελωδία: υφή" },
@@ -307,7 +331,7 @@ describe("queueShortcuts", () => {
     ] },
   ];
 
-  test("the DJ table, with Option + 1–5 and the four role keys; «Alt» outside a Mac", () => {
+  test("the DJ table, with Option + 1–8 and the four role keys; «Alt» outside a Mac", () => {
     expect(queueShortcuts("dj", "Option")).toEqual(DJ);
     expect(optionKeyName("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)")).toBe("Option");
     expect(optionKeyName("Mozilla/5.0 (Windows NT 10.0; Win64; x64)")).toBe("Alt");

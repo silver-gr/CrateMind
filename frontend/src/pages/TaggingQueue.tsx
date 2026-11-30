@@ -451,7 +451,7 @@ export default function TaggingQueue() {
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.defaultPrevented || e.isComposing || isTypingTarget(e.target)) return;
-      // Option + digit (Alt on Windows) writes energy (the band 1–5; therapy 1–10) even while the plain digits jump to a loaded deck's cues.
+      // Option + digit (Alt on Windows) writes energy (the band 1–5; a DJ's 6–8 the melody band; therapy 1–10) even while the plain digits jump to a loaded deck's cues.
       if (e.altKey) {
         const energy = optionDigitAction(e);
         if (energy && current) { apply(energy.patch, energy.label); e.preventDefault(); }
