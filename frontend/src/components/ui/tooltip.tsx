@@ -67,22 +67,26 @@ function TooltipContent({
  * stays only on truncated text, on buttons a sweeping pointer crosses (the track table's rows, the pads) and on a
  * disabled button, which gets no pointer events for a bubble. Rendered outside the shell's provider (a page on its own,
  * a test) it brings its own, with the shell's delay. A plain string is also the trigger's `data-tip`, since the bubble
- * is in the page only while open: tests and the native QA read the text there.
+ * is in the page only while open: tests and the native QA read the text there. A bubble that comes and goes with a
+ * state takes `off` and a constant `text`: dropping the text would remount the child (a held button, a fader).
  */
 function Tip({
   text,
   side = "top",
+  off = false,
   children,
 }: {
   text: React.ReactNode
   side?: React.ComponentProps<typeof TooltipPrimitive.Content>["side"]
+  off?: boolean
   children: React.ReactElement
 }) {
   const provided = React.useContext(InProvider)
+  const [open, setOpen] = React.useState(false)
   if (!text) return children
   const tip = (
-    <Tooltip>
-      <TooltipTrigger asChild data-tip={typeof text === "string" ? text : undefined}>{children}</TooltipTrigger>
+    <Tooltip open={open && !off} onOpenChange={setOpen}>
+      <TooltipTrigger asChild data-tip={typeof text === "string" && !off ? text : undefined}>{children}</TooltipTrigger>
       <TooltipContent side={side}>{text}</TooltipContent>
     </Tooltip>
   )

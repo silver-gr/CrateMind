@@ -9,6 +9,7 @@ import { PAD_BANKS, PAD_BANK_BUTTON, PAD_BANK_LABEL, setPadBank, usePadShift, ty
 import type { DeckId } from "../lib/player";
 import { addDeckTrackToActiveSet, ratePreviousTransition } from "../lib/setPads";
 import { ActionContextMenu } from "./ui/context-menu";
+import { Tip } from "./ui/tooltip";
 
 const ALL_ON: readonly boolean[] = Array(8).fill(true);
 
@@ -30,12 +31,14 @@ function PadBankSwitch({ deck, bank, shifted }: { deck: DeckId; bank: PadBank; s
   return (
     <div role="radiogroup" aria-label={`Ομάδα pads του Deck ${deck}`} data-pad-bank-switch className="flex h-4 shrink-0 gap-px overflow-hidden rounded-md border border-cm-line/25 bg-cm-panel-2 text-[9px] font-semibold leading-none">
       {PAD_BANKS.map(item => (
-        <button key={item} type="button" role="radio" aria-checked={item === bank} title={`${PAD_BANK_LABEL[item]} · κουμπί ${PAD_BANK_BUTTON[item]} στον controller`}
+        <Tip key={item} text={`${PAD_BANK_LABEL[item]} · κουμπί ${PAD_BANK_BUTTON[item]} στον controller`}>
+        <button type="button" role="radio" aria-checked={item === bank}
           onClick={event => { if (!event.ctrlKey) setPadBank(deck, item); }}
           className={cn("min-w-0 flex-1 truncate px-0.5 outline-none transition-colors focus-visible:ring-1 focus-visible:ring-cm-cyan",
             item === bank ? "bg-cm-cyan/20 text-cm-text" : "text-cm-muted hover:text-cm-text")}>
           {PAD_BANK_SHORT[item]}{item === bank && shifted ? " ⇧" : ""}
         </button>
+        </Tip>
       ))}
     </div>
   );

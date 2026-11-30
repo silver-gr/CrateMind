@@ -67,7 +67,7 @@ export function LoudnessBarButton({ outside }: { outside: boolean }) {
   const [width, setWidth] = useState(0);
   return (
     <Popover open={open} onOpenChange={next => { if (next) setWidth(button.current?.offsetWidth ?? 0); setOpen(next); }}>
-      <Tip side="bottom" text="Ένταση ακρόασης">
+      <Tip side="bottom" text="Ένταση ακρόασης" off={open}>
       <PopoverTrigger asChild>
         <button ref={button} type="button" aria-label={`Ένταση ακρόασης · ${label}`}
           className={cn(barChip, "gap-2 bg-cm-contrast/5 px-1.5 hover:bg-cm-contrast/10 data-[state=open]:border-cm-cyan/40")}>

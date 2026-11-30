@@ -9,6 +9,7 @@ import { beatsLabel, beatsNote, beatsValue, needsBpm, presetById } from "../lib/
 import { effectiveBpm } from "../lib/tempo";
 import type { DeckId } from "../lib/player";
 import type { Track } from "../lib/types";
+import { Tip } from "./ui/tooltip";
 
 /** A press shorter than this latches the effect; a longer one was a hold and releases on let-go. */
 const LATCH_MS = 250;
@@ -53,7 +54,9 @@ function FxButton({ deck, on, held, releasing, disabled, title }: { deck: DeckId
   useEffect(() => { if (disabled) cancelRef.current(); }, [disabled]);
   const hold = (code: string) => code === "Space" || code === "Enter";
   return (
-    <button type="button" data-hold-key disabled={disabled} aria-pressed={on} aria-label={`Εφέ, Deck ${deck}`} title={title}
+    // Off, the reason stays a native title: a disabled button gets no pointer events for the bubble.
+    <Tip text={title}>
+    <button type="button" data-hold-key disabled={disabled} aria-pressed={on} aria-label={`Εφέ, Deck ${deck}`} title={disabled ? title : undefined}
       onPointerDown={e => { if (e.button !== 0) return; e.currentTarget.setPointerCapture(e.pointerId); down(); }}
       onPointerUp={up} onPointerCancel={cancel} onLostPointerCapture={cancel} onBlur={cancel}
       onKeyDown={e => { if (hold(e.code)) { e.preventDefault(); if (!e.repeat) down(); } }}
@@ -66,6 +69,7 @@ function FxButton({ deck, on, held, releasing, disabled, title }: { deck: DeckId
         on && releasing && "border-dashed")}>
       FX
     </button>
+    </Tip>
   );
 }
 
@@ -78,7 +82,8 @@ function BeatsStepper({ deck, presetId, index }: { deck: DeckId; presetId: strin
   const name = value === null ? "Αυτό το εφέ δεν έχει beats" : `Beats εφέ: ${label} (${beatsNote(value)})`;
   return (
     <>
-      <div role="group" aria-label={name} title={name} className={cn("flex h-8 shrink-0 items-stretch overflow-hidden @max-[230px]/deckinfo:hidden", shell)}>
+      <Tip text={name}>
+      <div role="group" aria-label={name} className={cn("flex h-8 shrink-0 items-stretch overflow-hidden @max-[230px]/deckinfo:hidden", shell)}>
         <button type="button" aria-label="Λιγότερα beats" disabled={value === null || index <= 0} onClick={() => stepBeats(deck, -1)} className={stepClass}>
           <ChevronLeft aria-hidden className="size-3.5" />
         </button>
@@ -87,10 +92,13 @@ function BeatsStepper({ deck, presetId, index }: { deck: DeckId; presetId: strin
           <ChevronRight aria-hidden className="size-3.5" />
         </button>
       </div>
-      <button type="button" aria-label={name} title={name} disabled={value === null} onClick={() => setBeats(deck, (index + 1) % count)}
+      </Tip>
+      <Tip text={name}>
+      <button type="button" aria-label={name} title={value === null ? name : undefined} disabled={value === null} onClick={() => setBeats(deck, (index + 1) % count)}
         className={cn("hidden h-8 min-w-8 shrink-0 items-center justify-center px-1 font-mono text-[11px] font-semibold tabular-nums text-cm-text outline-none select-none @max-[230px]/deckinfo:flex focus-visible:ring-2 focus-visible:ring-cm-cyan disabled:text-cm-faint enabled:active:bg-cm-contrast/12 motion-safe:transition-colors motion-safe:duration-150", shell)}>
         {label}
       </button>
+      </Tip>
     </>
   );
 }

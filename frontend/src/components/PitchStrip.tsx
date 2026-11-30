@@ -3,6 +3,7 @@ import { Slider } from "./ui/slider";
 import { cn } from "@/lib/cn";
 import { faderRate, formatPitchPercent, setDeckBend, setDeckPitch, type DeckFx } from "../lib/mixer";
 import type { DeckId } from "../lib/player";
+import { Tip } from "./ui/tooltip";
 
 const REPLAY_HINT = "Φόρτωσε ξανά το track για pitch/key lock";
 const btnClass = "flex h-6 w-full items-center justify-center rounded-md border border-cm-line/20 bg-cm-contrast/5 font-mono text-xs leading-none text-cm-muted select-none touch-none hover:bg-cm-cyan/10 hover:text-cm-cyan focus-visible:outline-2 focus-visible:outline-cm-cyan cursor-pointer active:bg-cm-cyan/20 disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/10";
@@ -22,7 +23,8 @@ function BendButton({ deck, dir, disabled }: { deck: DeckId; dir: -1 | 1; disabl
   useEffect(() => { if (disabled) releaseRef.current(); }, [disabled]);
   const sign = dir < 0 ? "−" : "+";
   return (
-    <button type="button" data-hold-key disabled={disabled} title={disabled ? REPLAY_HINT : `Bend ${sign}`}
+    <Tip text={`Bend ${sign}`}>
+    <button type="button" data-hold-key disabled={disabled} title={disabled ? REPLAY_HINT : undefined}
       aria-label={`Bend ${sign} Deck ${deck}`} className={btnClass}
       onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); press(); }}
       onPointerUp={release} onBlur={release} onPointerCancel={release} onPointerLeave={release} onLostPointerCapture={release}
@@ -30,6 +32,7 @@ function BendButton({ deck, dir, disabled }: { deck: DeckId; dir: -1 | 1; disabl
       onKeyUp={e => { if (e.code === "Space" || e.code === "Enter") { e.preventDefault(); release(); } }}>
       {sign}
     </button>
+    </Tip>
   );
 }
 

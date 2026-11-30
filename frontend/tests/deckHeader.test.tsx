@@ -127,7 +127,7 @@ describe('deck FX row', () => {
     const html = fx();
     expect(html).toContain('aria-label="Επιλογή εφέ, Deck B: Polyrhythmic Delay"');
     expect(button(html)).toContain('aria-pressed="false"');
-    expect(button(html)).toContain('title="Κλικ: μένει ανοιχτό · Κράτημα: μόνο όσο το κρατάς"');
+    expect(button(html)).toContain('data-tip="Κλικ: μένει ανοιχτό · Κράτημα: μόνο όσο το κρατάς"');
     expect(button(html)).toContain('data-hold-key');
     expect(html).toContain('aria-label="Beats εφέ: 3/4·1 (3:4)"');
     expect(html).toContain('aria-label="Περισσότερα beats"');
@@ -152,7 +152,7 @@ describe('deck FX row', () => {
     release('B');
     const releasing = button(fx());
     expect(releasing).toContain('border-dashed');
-    expect(releasing).toContain('title="Σβήνει στην επόμενη φράση"');
+    expect(releasing).toContain('data-tip="Σβήνει στην επόμενη φράση"');
     expect(fx()).not.toContain('Ακούγεται ακόμα η ουρά του εφέ');
     setNodeState('B', { engaged: true, tail: true });
     expect(fx()).toContain('aria-label="Ακούγεται ακόμα η ουρά του εφέ"');

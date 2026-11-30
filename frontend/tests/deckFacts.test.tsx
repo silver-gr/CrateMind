@@ -150,8 +150,9 @@ describe("one deck's half of the facts row", () => {
   test("rose means only the last 30 seconds; a running loop lights its chip in the deck colour", () => {
     expect(half()).not.toContain("text-cm-rose");
     expect(half({ time: 455 })).toMatch(/aria-label="Υπόλοιπο χρόνου, Deck A"[^>]*text-cm-rose[^>]*>-0:25</);
-    expect(half()).toMatch(/title="Το μήκος που θα πάρει το επόμενο loop, σε beats"[^>]*text-cm-faint/);
-    expect(half({ loop: { beats: 8, on: true } })).toMatch(/title="Τρέχει loop"[^>]*var\(--deck\)[^>]*>LOOP 8</);
+    // The explanation is the app's tooltip now: its text is the chip's `data-tip`, after the classes.
+    expect(half()).toMatch(/text-cm-faint[^>]*data-tip="Το μήκος που θα πάρει το επόμενο loop, σε beats"/);
+    expect(half({ loop: { beats: 8, on: true } })).toMatch(/var\(--deck\)[^>]*data-tip="Τρέχει loop"[^>]*>LOOP 8</);
   });
   test("a deck that cannot change its tempo shows no pitch, and one without a BPM a dash", () => {
     const html = half({ tempo: null, pitch: null });

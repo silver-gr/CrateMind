@@ -9,6 +9,7 @@ import { selectPreset, setPhraseRelease, toggleFavourite, useFxRackStore } from 
 import { FX_FAMILIES, needsBpm, presetById, presetsOfFamily } from "../lib/fxRack/presets";
 import type { FxPreset } from "../lib/fxRack/types";
 import type { DeckId } from "../lib/player";
+import { Tip } from "./ui/tooltip";
 
 const FAV = "fav:";
 const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase().replace(/ς/g, "σ");
@@ -123,13 +124,15 @@ export function FxRackPicker({ deck, mirrored, presetId, noBpm, disabled }: { de
   const name = presetById(presetId)?.name ?? "";
   return (
     <Popover open={open || peek} onOpenChange={next => { setOpen(next && !peek); if (!next) setFxPickerPeek(null); }}>
+      <Tip text={name} off={open || peek}>
       <PopoverTrigger asChild>
-        <button type="button" disabled={disabled} aria-label={`Επιλογή εφέ, Deck ${deck}: ${name}`} title={name}
+        <button type="button" disabled={disabled} aria-label={`Επιλογή εφέ, Deck ${deck}: ${name}`}
           className="group/fxp flex h-8 min-w-0 flex-1 items-center gap-1 rounded-lg border border-cm-line/30 bg-cm-contrast/8 pl-2.5 pr-1.5 text-left text-xs font-medium text-cm-text/90 outline-none select-none focus-visible:ring-2 focus-visible:ring-cm-cyan disabled:opacity-40 motion-safe:transition-[color,background-color,border-color,scale] motion-safe:duration-150 ease-out enabled:hover:border-cm-line/50 enabled:hover:text-cm-text motion-safe:enabled:active:scale-[0.98] data-[state=open]:border-[color-mix(in_oklch,var(--deck)_60%,transparent)] data-[state=open]:text-cm-text">
           <span className="min-w-0 flex-1 truncate">{name}</span>
           <ChevronDown aria-hidden className="size-3.5 shrink-0 text-cm-muted group-data-[state=open]/fxp:text-[var(--deck)]" />
         </button>
       </PopoverTrigger>
+      </Tip>
       {/* Portalled outside the deck, so it sets the deck colour itself. */}
       <PopoverContent side="top" align={mirrored ? "end" : "start"} collisionPadding={12} className="w-80 overflow-hidden p-0"
         onOpenAutoFocus={e => { if (peek) e.preventDefault(); }} onCloseAutoFocus={e => { if (peeked.current) e.preventDefault(); }}

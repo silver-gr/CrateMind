@@ -12,6 +12,7 @@ import { useTrackStructure } from "../lib/trackStructureStore";
 import type { Track } from "../lib/types";
 import { cn } from "../lib/cn";
 import { ArtistLink } from "./ArtistLink";
+import { Tip } from "./ui/tooltip";
 
 /** The deck's letter at the outer end of its half, in the deck colour. */
 export function FactsLetter({ deck }: { deck: "A" | "B" }) {
@@ -39,10 +40,12 @@ export function FactsCentre() {
   return (
     <div className="flex h-[30px] shrink-0 flex-col items-center justify-center gap-1 whitespace-nowrap font-mono text-[10px] font-bold leading-none">
       {keys && (
-        <span className="text-cm-text/85" title={keys.fit ? "Τα δύο keys ταιριάζουν" : "Τα δύο keys δεν ταιριάζουν"}>
+        <Tip side="bottom" text={keys.fit ? "Τα δύο keys ταιριάζουν" : "Τα δύο keys δεν ταιριάζουν"}>
+        <span className="text-cm-text/85">
           KEY <span className={keys.fit ? "text-emerald-400 light:text-emerald-700" : "text-cm-rose"}>{keys.fit ? "✓" : "✕"}</span> {keys.a} · {keys.b}
           <span className="sr-only">{keys.fit ? " (ταιριάζουν)" : " (δεν ταιριάζουν)"}</span>
         </span>
+        </Tip>
       )}
       {follower
         ? <span style={{ "--deck": follower === "A" ? "var(--cm-deck-a)" : "var(--cm-deck-b)" } as CSSProperties} className={cn("font-sans", deckInk)}>{follower} ακολουθεί {follower === "A" ? "B" : "A"}</span>
@@ -99,16 +102,20 @@ export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo
         <span className={cn("min-w-0 flex-1 truncate text-xs text-cm-muted @max-[600px]/facts:hidden", mirrored && "text-right")} title={track.artist ? `${title} · ${track.artist}` : title}>
           <span className="font-semibold text-cm-text">{title}</span>{track.artist && " · "}{track.artist && <ArtistLink artist={track.artist} onOpen={onArtist} />}
         </span>
-        <span title={loop.on ? "Τρέχει loop" : "Το μήκος που θα πάρει το επόμενο loop, σε beats"}
+        <Tip side="bottom" text={loop.on ? "Τρέχει loop" : "Το μήκος που θα πάρει το επόμενο loop, σε beats"}>
+        <span
           className={cn("shrink-0 rounded-[4px] border px-1.5 font-mono text-[11px] font-bold leading-5 @max-[540px]/facts:hidden",
             loop.on ? cn("border-[color-mix(in_oklch,var(--deck)_60%,transparent)] bg-[color-mix(in_oklch,var(--deck)_18%,transparent)]", deckInk) : "border-cm-line/20 text-cm-faint dark:border-white/10")}>
           {loopText(loop.beats)}
         </span>
+        </Tip>
         {part && (
-          <span className="flex shrink-0 items-baseline gap-1.5 tabular-nums" title="Bars μέχρι το επόμενο μέρος του κομματιού">
+          <Tip side="bottom" text="Bars μέχρι το επόμενο μέρος του κομματιού">
+          <span className="flex shrink-0 items-baseline gap-1.5 tabular-nums">
             <span className={cn("font-mono text-2xl font-bold leading-none tracking-[-0.02em]", part.bars <= NEXT_PART_SOON_BARS ? "text-cm-amber" : deckInk)}>{part.bars}</span>
             <span className="text-xs font-medium text-cm-muted">bars<span className="@max-[470px]/facts:hidden"> → {part.to}</span></span>
           </span>
+          </Tip>
         )}
         <span className="flex shrink-0 items-baseline gap-1.5 font-mono tabular-nums">
           <span role="group" aria-label={`Tempo, Deck ${deck}`} className="text-xl font-bold leading-none text-cm-text">{tempo != null ? tempo.toFixed(1) : "—"}</span>

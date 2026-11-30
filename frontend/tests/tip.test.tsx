@@ -59,3 +59,28 @@ test("the Library's side-panel icon buttons and the set rows' grip and play use 
     }
   }
 });
+
+test("Tip with `off` keeps the child mounted in the same place and shows no text", () => {
+  const on = renderToStaticMarkup(<Tip text="Ανενεργός" off={false}><div>x</div></Tip>);
+  const off = renderToStaticMarkup(<Tip text="Ανενεργός" off><div>x</div></Tip>);
+  expect(on).toContain('data-tip="Ανενεργός"');
+  expect(off).toContain('data-slot="tooltip-trigger"');
+  expect(off).not.toContain("data-tip");
+});
+
+test("the deck and mixer controls use the app's tooltip; a disabled one keeps its reason as a native title", () => {
+  expect(read("components/DeckDock.tsx")).toContain('<Tip text={label}>');
+  expect(read("components/DeckDock.tsx")).toContain('<Tip off={!xfOff} text="Ο crossfader είναι ανενεργός (Ρυθμίσεις › Decks)">');
+  const fx = read("components/FxRackRow.tsx");
+  expect(fx).toContain("<Tip text={title}>");
+  expect(fx).toContain("title={disabled ? title : undefined}");
+  expect(fx.match(/<Tip text=\{name\}>/g)).toHaveLength(2);
+  expect(read("components/FxRackPicker.tsx")).toContain("<Tip text={name} off={open || peek}>");
+  const pitch = read("components/PitchStrip.tsx");
+  expect(pitch).toContain("<Tip text={`Bend ${sign}`}>");
+  expect(pitch).toContain("title={disabled ? REPLAY_HINT : undefined}");
+  expect(read("components/BankPads.tsx")).toContain("<Tip key={item} text={`${PAD_BANK_LABEL[item]} · κουμπί ${PAD_BANK_BUTTON[item]} στον controller`}>");
+  // The pads themselves are hit at speed: they keep the native title.
+  expect(read("components/BankPads.tsx")).toContain("title={face.title}");
+  expect(read("components/DeckRatingStrip.tsx")).toContain('<Tip text="Κατάσταση">');
+});

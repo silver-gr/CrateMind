@@ -3,7 +3,7 @@ import MiniPlayer, { type MiniPlayerProps } from "./MiniPlayer";
 import { ResizeHandle } from "./ui/ResizeHandle";
 import { Knob } from "./ui/Knob";
 import { KNOB_ID } from "../lib/knobFlash";
-import { Hint } from "./ui/tooltip";
+import { Hint, Tip } from "./ui/tooltip";
 import { Slider } from "./ui/slider";
 import { VuMeter } from "./ui/VuMeter";
 import { usePref } from "../lib/prefs";
@@ -81,12 +81,14 @@ function QuantizeChip() {
   const [on, setOn] = usePref("quantize");
   const label = `Quantize · ${on ? "ενεργό" : "ανενεργό"}: τα loop και τα hot cue πέφτουν πάνω στα beats, όπου το track έχει αξιόπιστο beatgrid`;
   return (
-    <button type="button" aria-pressed={on} aria-label={label} title={label} onClick={() => setOn(!on)}
+    <Tip text={label}>
+    <button type="button" aria-pressed={on} aria-label={label} onClick={() => setOn(!on)}
       className={`flex h-4 w-5 shrink-0 items-center justify-center rounded-sm border text-[9px] font-bold transition focus-visible:outline-2 focus-visible:outline-cm-cyan ${on
         ? "border-cm-cyan/50 bg-cm-cyan/10 text-cm-cyan"
         : "border-cm-line/20 text-cm-muted hover:text-cm-text dark:border-white/10"}`}>
       Q
     </button>
+    </Tip>
   );
 }
 
@@ -121,12 +123,13 @@ function MixerStrip() {
         <Channel deck="A" volume={mixer.volume.A} />
         <Channel deck="B" volume={mixer.volume.B} mirrored />
       </div>
-      <div className={`flex h-5 items-center px-1 [grid-area:3/2] ${hTicks}`}
-        title={xfOff ? "Ο crossfader είναι ανενεργός (Ρυθμίσεις › Decks)" : undefined}>
+      <Tip off={!xfOff} text="Ο crossfader είναι ανενεργός (Ρυθμίσεις › Decks)">
+      <div className={`flex h-5 items-center px-1 [grid-area:3/2] ${hTicks}`}>
         <Slider min={-1} max={1} step={0.01} value={[mixer.crossfader]} disabled={xfOff}
           onValueChange={([v]) => setCrossfader(v)} onDoubleClick={() => { if (!xfOff) setCrossfader(0); }}
           className={`${faderClass} cm-fader-bipolar cm-fader-xfade`} aria-label="Crossfader" aria-valuetext={xfOff ? "Ανενεργός" : mixer.crossfader.toFixed(2)} />
       </div>
+      </Tip>
       <KnobColumn deck="B" area="[grid-area:1/3/4/4]" />
     </div>
   );
