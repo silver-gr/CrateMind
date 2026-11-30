@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api } from "../lib/api";
 import { apiMessage, notifyFacetsChanged, useFacets } from "../lib/facets";
+import { usePref } from "../lib/prefs";
 import type { Facet, FacetValue } from "../lib/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -40,6 +41,8 @@ export function needsForce(error: unknown): boolean {
 /** Settings › «Metadata» › «Λεξιλόγια»: user vocabularies (facets) and their values. */
 export function VocabularySettings() {
   const { facets, loaded } = useFacets();
+  // Read live: the profile is switched in this same window, which stays mounted.
+  const [profile] = usePref("libraryProfile");
   const [busy, setBusy] = useState(false);
   const [newLabel, setNewLabel] = useState("");
   const [newMulti, setNewMulti] = useState(true);
@@ -75,10 +78,10 @@ export function VocabularySettings() {
     if (await write(() => api.createFacet({ label, multi: newMulti }))) setNewLabel("");
   }
 
-  async function loadPreset() {
+  async function loadPreset(name: "therapy" | "dj") {
     setBusy(true);
     try {
-      const result = await api.loadFacetPreset("therapy");
+      const result = await api.loadFacetPreset(name);
       notifyFacetsChanged();
       toast.success(presetLoadedText(result.created_facets, result.created_values));
     } catch (error) {
@@ -91,9 +94,14 @@ export function VocabularySettings() {
   return (
     <div className="space-y-3 px-4 py-1.5">
       <div className="flex flex-wrap items-center gap-3">
-        <Button variant="outline" size="sm" disabled={busy} onClick={() => void loadPreset()}>
+        <Button variant="outline" size="sm" disabled={busy} onClick={() => void loadPreset("therapy")}>
           Φόρτωση προτεινόμενου λεξιλογίου (μουσικοθεραπεία)
         </Button>
+        {profile === "dj" && (
+          <Button variant="outline" size="sm" disabled={busy} onClick={() => void loadPreset("dj")}>
+            Φόρτωση λεξιλογίου DJ («Χαρακτήρας»)
+          </Button>
+        )}
       </div>
 
       {loaded && facets.length === 0 && (

@@ -36,4 +36,14 @@ THERAPY_PRESET: list[dict] = [
     ]},
 ]
 
-PRESETS: dict[str, list[dict]] = {"therapy": THERAPY_PRESET}
+# The DJ profile's optional vocabulary: words a sub-genre does not already give. Nothing scores them;
+# they are filters, bulk-edit values, /tag queues and a CSV column like any other vocabulary.
+# `character` is not a reserved search key (facets.reserved_keys); keep it so.
+DJ_PRESET: list[dict] = [
+    {"key": "character", "label": "Χαρακτήρας", "multi": True, "values": [
+        "υπνωτικό", "παιχνιδιάρικο", "ανατολίτικο", "οργανικό", "τελετουργικό", "μελωδικό break",
+        "κινηματογραφικό break", "fakeout",
+    ]},
+]
+
+PRESETS: dict[str, list[dict]] = {"therapy": THERAPY_PRESET, "dj": DJ_PRESET}

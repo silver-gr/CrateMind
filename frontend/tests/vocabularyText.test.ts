@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { api } from "../src/lib/api";
 import { needsForce, presetLoadedText, rewrittenSearchesText } from "../src/components/VocabularySettings";
 
@@ -34,5 +35,25 @@ describe("force-delete confirmation", () => {
     const error = await failWith({ detail: "Η βιβλιοθήκη ετοιμάζεται για μεταφορά. Δοκίμασε ξανά σε λίγο.", code: "dataset_busy" });
     expect(needsForce(error)).toBe(false);
     expect((error as Error).message).toBe("409: Η βιβλιοθήκη ετοιμάζεται για μεταφορά. Δοκίμασε ξανά σε λίγο.");
+  });
+});
+
+describe("the vocabulary presets' buttons", () => {
+  const source = readFileSync(new URL("../src/components/VocabularySettings.tsx", import.meta.url), "utf8");
+
+  test("therapy's button is as it was, and the DJ vocabulary is offered only in the DJ profile", () => {
+    expect(source).toContain(`<Button variant="outline" size="sm" disabled={busy} onClick={() => void loadPreset("therapy")}>
+          Φόρτωση προτεινόμενου λεξιλογίου (μουσικοθεραπεία)
+        </Button>`);
+    expect(source).toMatch(/\{profile === "dj" && \(\s+<Button variant="outline" size="sm" disabled=\{busy\} onClick=\{\(\) => void loadPreset\("dj"\)\}>\s+Φόρτωση λεξιλογίου DJ \(«Χαρακτήρας»\)\s+<\/Button>\s+\)\}/);
+    expect(source.match(/loadPreset\("dj"\)/g)).toHaveLength(1);
+    expect(source).toContain("const result = await api.loadFacetPreset(name);");
+    expect(source).toContain('const [profile] = usePref("libraryProfile");');
+  });
+
+  test("both presets end in the same toast and tell the filters to reload", () => {
+    const body = source.slice(source.indexOf("async function loadPreset"), source.indexOf("return (", source.indexOf("async function loadPreset")));
+    expect(body).toContain("notifyFacetsChanged();");
+    expect(body).toContain("toast.success(presetLoadedText(result.created_facets, result.created_values));");
   });
 });

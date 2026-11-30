@@ -55,6 +55,35 @@ def test_preset_seed_is_idempotent_and_additive(db):
     assert len(db.exec(select(Facet)).all()) == 8
 
 
+def test_dj_preset_seeds_the_character_vocabulary_once(db):
+    from app.services.facet_presets import DJ_PRESET, PRESETS
+
+    assert set(PRESETS) == {"therapy", "dj"}
+    assert "character" not in facets.reserved_keys()
+    own = Tag(name="character:fakeout")  # an uncategorised tag of the same name is adopted, not doubled
+    db.add(own)
+    db.commit()
+    assert facets.seed_preset(db, "dj") == {"created_facets": 1, "created_values": 7, "adopted_tags": 1}
+    character = facets.get_by_key(db, "character")
+    assert (character.label, character.multi) == ("Χαρακτήρας", True)
+    assert db.get(Tag, own.id).category == "character"
+    names = [tag.name.removeprefix("character:") for tag in db.exec(select(Tag).where(Tag.category == "character")).all()]
+    assert sorted(names) == sorted(DJ_PRESET[0]["values"])
+    assert len(names) == 8
+    assert facets.seed_preset(db, "dj") == {"created_facets": 0, "created_values": 0, "adopted_tags": 0}
+    assert len(db.exec(select(Facet)).all()) == 1  # therapy's vocabularies are not part of it
+    with pytest.raises(FacetError) as error:
+        facets.seed_preset(db, "club")
+    assert error.value.code == "not_found"
+
+
+def test_the_preset_route_serves_the_dj_vocabulary(client):
+    r = client.post("/api/facets/presets/dj")
+    assert r.status_code == 200, r.text
+    assert r.json()["created_facets"] == 1 and r.json()["created_values"] == 8
+    assert client.post("/api/facets/presets/club").status_code == 404
+
+
 def test_seed_adopts_uncategorised_tag_and_errors_on_foreign_category(db):
     own = Tag(name="purpose:χαλάρωση")
     db.add(own)
