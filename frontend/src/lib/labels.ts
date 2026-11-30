@@ -234,6 +234,44 @@ export function identityAnchorLabel(anchor: { method?: string; status?: string }
   return IDENTITY_ANCHOR[anchor.method ?? ""] ?? "υπάρχουσα απόφαση";
 }
 
+/** The fallback of `identityConflictLabel`, for a code this file does not know yet. */
+export const IDENTITY_CONFLICT_OTHER = "Άλλη διαφορά";
+const IDENTITY_CONFLICT: Record<string, string> = {
+  human_rejection: "Την έχεις απορρίψει ως διαφορετική ηχογράφηση",
+  historical_rejection: "Παλαιότερη απόρριψη",
+  previously_rejected: "Παλαιότερη απόρριψη",
+  contradictory_isrc: "Διαφορετικό ISRC",
+  version_mismatch: "Διαφορετική έκδοση",
+  remixer_mismatch: "Διαφορετικός remixer",
+  duration_conflict: "Διαφορετική διάρκεια",
+  media_type_conflict: "Διαφορετικό είδος υλικού",
+  non_music_identity: "Δεν είναι μουσικό κομμάτι",
+  supplemental_artist_contradicts_primary: "Ο επιπλέον καλλιτέχνης δεν ταιριάζει με τον κύριο",
+  artist_conflict: "Διαφορετικός καλλιτέχνης",
+  inactive_asset: "Παλιά ή αποσυρμένη τοπική εγγραφή",
+};
+
+/** Why two records cannot be, or were not, linked: the backend's conflict code in Greek, never the code itself.
+ *  The codes come from `score_candidate` (identity_matching.py) and `comparison` (manual_identity.py);
+ *  tests/identityLabels.test.ts reads both files and fails on a code without a label here. */
+export function identityConflictLabel(code: string): string {
+  return IDENTITY_CONFLICT[code] ?? IDENTITY_CONFLICT_OTHER;
+}
+
+/** The fallback of `identityReasonLabel`. */
+export const IDENTITY_REASON_OTHER = "Χρειάζεται ο δικός σου έλεγχος.";
+const IDENTITY_REASON: Record<string, string> = {
+  "Near-tied source representations already share one recording.": "Οι κοντινές προτάσεις ανήκουν ήδη στην ίδια ηχογράφηση.",
+  "Near-tied candidates require human review.": "Υπάρχουν πολλές κοντινές προτάσεις· χρειάζεται ο δικός σου έλεγχος.",
+  "Automatic confidence/margin criteria were not met; human review is allowed.":
+    "Η βαθμολογία δεν έφτασε για αυτόματη σύνδεση· μπορείς να τη συνδέσεις εσύ.",
+};
+
+/** Why a pair was left for a hand decision (`automatic_reasons` of the comparison), in Greek. */
+export function identityReasonLabel(reason: string): string {
+  return IDENTITY_REASON[reason] ?? IDENTITY_REASON_OTHER;
+}
+
 export function translateDuplicateReason(reason: string): string {
   return reason
     .replace(/^exact: identical quick_hash$/i, "ακριβές: ίδιο quick_hash")
@@ -267,6 +305,21 @@ const API_ERROR_LABELS: Record<string, string> = {
   "markdown export requires set_id": "Το export Markdown χρειάζεται ένα set",
   "provide tag_id or name": "Διάλεξε ένα tag ή γράψε όνομα",
   "artist comparison not found.": "Η σύγκριση καλλιτέχνη δεν βρέθηκε",
+  // Hand links between two records (manual_identity.py) and their catalog mirror (identity_sync.py).
+  "unknown source identity": "Η εγγραφή δεν βρέθηκε στη βιβλιοθήκη",
+  "comparison changed. refresh before confirming.": "Η σύγκριση άλλαξε στο μεταξύ. Πάτησε «Ανανέωση σύγκρισης» και δοκίμασε ξανά",
+  "comparison changed; refresh.": "Η σύγκριση άλλαξε στο μεταξύ. Πάτησε «Ανανέωση σύγκρισης» και δοκίμασε ξανά",
+  "an isrc override applies only to a contradictory_isrc conflict.": "Η αιτιολόγηση χρειάζεται μόνο όταν οι πηγές έχουν διαφορετικό ISRC",
+  "choose which existing metadata to display; identity and metadata are separate.": "Διάλεξε ποια στοιχεία θα εμφανίζονται στη βιβλιοθήκη",
+  "undo the accepted identity edge before rejecting it.": "Οι δύο πηγές είναι ήδη συνδεδεμένες. Αναίρεσε πρώτα τη σύνδεση",
+  "this control only undoes manual identity links created here.": "Αυτή η σύνδεση δεν αναιρείται από εδώ",
+  "identity decision saved; catalog mirror failed. retry to reconcile the pending decision.":
+    "Η απόφαση αποθηκεύτηκε, αλλά ο κατάλογος δεν ενημερώθηκε ακόμα. Θα ενημερωθεί στην επόμενη σύνδεση ή σάρωση",
+  "catalog mirror saved; identity acknowledgment failed. retry to reconcile the pending decision.":
+    "Η απόφαση αποθηκεύτηκε, αλλά η ενημέρωση δεν έκλεισε ακόμα. Θα κλείσει στην επόμενη σύνδεση ή σάρωση",
+  "the accepted soundcloud source observation is unavailable.": "Τα αποθηκευμένα στοιχεία της εγγραφής SoundCloud δεν είναι διαθέσιμα",
+  "the identity decision changed before its catalog mirror completed. refresh the comparison.":
+    "Η απόφαση άλλαξε στο μεταξύ. Πάτησε «Ανανέωση σύγκρισης» και δοκίμασε ξανά",
   "new finding is not ready.": "Το νέο εύρημα δεν είναι έτοιμο ακόμα",
   "enter a substyle.": "Γράψε ένα substyle",
   "configure llm1 before enriching artists.": "Ρύθμισε πρώτα το μοντέλο στις Ρυθμίσεις › Ανάλυση › «Μοντέλο AI»",
@@ -302,6 +355,11 @@ export function translateApiError(status: number, detail: string): string {
   const provider = /^(\S+) is enabled but \S+ is missing\.$/i.exec(text);
   if (provider) return `Το ${provider[1]} είναι ενεργό, αλλά λείπει το κλειδί του`;
   if (/^Artist enrichment job \d+ is already active\.$/i.test(text)) return "Τρέχει ήδη εμπλουτισμός καλλιτεχνών";
+  // A refused link lists its blocks as «id ↔ id: code», joined by «; » (manual_identity.link).
+  const blocks = text.split("; ").map((block) => /^\S+ ↔ \S+: (\w+)$/.exec(block)?.[1] ?? (/^Retired or historical asset\b/.test(block) ? "inactive_asset" : null));
+  if (blocks.length > 0 && blocks.every((code) => code !== null)) {
+    return ["Η σύνδεση δεν γίνεται", ...new Set(blocks.map((code) => identityConflictLabel(code as string)))].join(" · ");
+  }
   return API_STATUS_LABELS[status] ?? (status >= 500 ? "Σφάλμα της υπηρεσίας" : "Το αίτημα απέτυχε");
 }
 

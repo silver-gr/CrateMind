@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { hasProviderWorkflows, useCapabilities } from "../lib/capabilities";
 import { mayChangeIdentity, mayOfferLink } from "../lib/desktopRuntime";
+import { API_UNREACHABLE, identityConflictLabel, identityReasonLabel, translateApiError } from "../lib/labels";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Textarea } from "./ui/textarea";
@@ -35,7 +36,7 @@ type Comparison = {
   token: string;
   groups: Source[][];
   hard_blocks: string[];
-  hard_block_details?: { conflict: string }[];
+  hard_block_details?: { conflict: string; left_id?: string; right_id?: string }[];
   automatic_reasons: string[];
   metadata_choices: MetadataChoice[];
   recommended_metadata_id?: string | null;
@@ -48,12 +49,18 @@ const SUGGESTIONS = 8;
 const named = (artist: string | null | undefined, title: string) => `${artist && artist !== "null" ? artist : "Άγνωστος καλλιτέχνης"} — ${title}`;
 
 async function request<T>(path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
-  const response = await fetch("/api/identity/" + path, {
-    signal,
-    ...(body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}),
-  });
-  const data = await response.json();
-  if (!response.ok) throw Error(typeof data.detail === "string" ? data.detail : data.detail?.message || "Αποτυχία αιτήματος");
+  let response: Response;
+  try {
+    response = await fetch("/api/identity/" + path, {
+      signal,
+      ...(body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}),
+    });
+  } catch (error) {
+    throw (error as Error).name === "AbortError" ? error : new Error(API_UNREACHABLE);
+  }
+  const data = await response.json().catch(() => ({}));
+  // The backend's refusals are partly English: known ones map to Greek, Greek ones pass through.
+  if (!response.ok) throw new Error(translateApiError(response.status, typeof data.detail === "string" ? data.detail : ""));
   return data;
 }
 
@@ -313,7 +320,7 @@ export function IdentityLinker({
               ) : (
                 <fieldset className="space-y-2">
                   <legend className="mb-2 text-sm font-medium">Ποια στοιχεία να εμφανίζονται στη βιβλιοθήκη;</legend>
-                  {comparison.metadata_choices.map((choice) => (
+                  {comparison.metadata_choices.map((choice, i) => (
                     <label key={choice.recording_id} className="flex items-start gap-2 text-sm">
                       <input
                         className="mt-1"
@@ -324,6 +331,8 @@ export function IdentityLinker({
                         onChange={() => setPreferred(choice.recording_id)}
                       />
                       <span>
+                        {/* Which side's name this is: two choices can read alike once an artist is missing. */}
+                        <span className="text-cm-muted">{sources[comparison.groups[i]?.[0]?.service ?? ""] ?? "Πηγή"} · </span>
                         {named(choice.artist, choice.title)}
                         {choice.release && <span className="block text-xs text-cm-muted">{choice.release}</span>}
                         {choice.version && <span className="block text-xs text-cm-muted">{choice.version}</span>}
@@ -341,8 +350,15 @@ export function IdentityLinker({
                       {source.path ? ` · ${source.path}` : ""}
                     </p>
                   ))}
-                  {[...comparison.automatic_reasons, ...comparison.hard_blocks].map((reason, i) => (
-                    <p key={i}>{reason}</p>
+                  {[
+                    ...new Set([
+                      ...comparison.automatic_reasons.map(identityReasonLabel),
+                      ...(comparison.hard_block_details ?? []).map(
+                        (block) => (block.left_id && block.right_id ? `${block.left_id} ↔ ${block.right_id}: ` : "") + identityConflictLabel(block.conflict),
+                      ),
+                    ]),
+                  ].map((reason) => (
+                    <p key={reason}>{reason}</p>
                   ))}
                 </div>
               </details>

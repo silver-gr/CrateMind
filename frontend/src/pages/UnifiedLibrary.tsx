@@ -19,7 +19,7 @@ import { REVIEW_STATUS, shownStatus } from "../lib/automaticLinks";
 import { Layers } from "../lib/icons";
 import { EmptyState } from "../components/ui/EmptyState";
 import { cn } from "../lib/cn";
-import { identityAnchorLabel } from "../lib/labels";
+import { identityAnchorLabel, identityConflictLabel } from "../lib/labels";
 import type { ChipTone } from "../lib/queryChips";
 import type { SoundCloudTrackDetail } from "../lib/types";
 
@@ -658,7 +658,7 @@ export default function UnifiedLibrary() {
                         </p>
                         {c.evidence.isrc_equal && <p>Κοινό ISRC</p>}
                         {c.evidence.anchor && <p>Υπάρχον στοιχείο: {identityAnchorLabel(c.evidence.anchor)}</p>}
-                        {c.evidence.conflicts.length > 0 && <p className="text-cm-rose">{c.evidence.conflicts.join(" · ")}</p>}
+                        {c.evidence.conflicts.length > 0 && <p className="text-cm-rose">{[...new Set(c.evidence.conflicts.map(identityConflictLabel))].join(" · ")}</p>}
                         {c.evidence.near_tie_review && <p>Πολλές κοντινές προτάσεις· χρειάζεται έλεγχος έκδοσης.</p>}
                         <IdentityLinker
                           entityId={detail.id}
