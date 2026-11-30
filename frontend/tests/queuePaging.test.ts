@@ -19,11 +19,12 @@ describe("queue filters", () => {
     ]);
   });
 
-  test("DJ keeps its bridge and blend queues and its wording", () => {
+  test("DJ keeps its bridge queue and its wording; «Μεγάλο blend» read a retired field and is gone", () => {
     const dj = queueFilters([purpose], "dj");
     expect(dj).toContainEqual({ label: "Δοκιμή", q: "testing" });
     expect(dj).toContainEqual({ label: "Υποψήφιες γέφυρες", q: "role:bridge" });
-    expect(dj).toContainEqual({ label: "Μεγάλο blend", q: "tolerance:huge" });
+    expect(dj.map(f => f.label)).not.toContain("Μεγάλο blend");
+    expect(dj.map(f => f.q).join(" ")).not.toContain("tolerance");
     expect(dj).toContainEqual({ label: "Χωρίς Θεραπευτικός στόχος", q: "-purpose:*" });
     expect(queueFilters([], "therapy").map(f => f.q)).toEqual(["", "untagged", "testing", "status:unknown"]);
   });

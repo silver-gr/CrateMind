@@ -127,7 +127,28 @@ describe("profile copy", () => {
       { label: "Δεν παίχτηκαν ακόμη", q: "never_played" },
     ]);
     const dj = libraryPresets("dj");
-    expect(dj.map(p => p.q)).toContain("weapons");
+    expect(dj).toEqual([
+      { label: "Όλα", q: "" },
+      { label: "Χωρίς χαρακτηρισμό", q: "untagged" },
+      { label: "Εγκεκριμένα", q: "approved" },
+      { label: "Bangers", q: "weapons" },
+      { label: "Γέφυρα", q: "role:bridge" },
+      { label: "Κορύφωση", q: "energy:9+ OR role:peak" },
+      { label: "Ρίσκο", q: "risky" },
+      { label: "Πρωινά", q: "darkness:0-2 melody:7+" },
+      { label: "Νυχτερινά", q: "darkness:5-8" },
+      { label: "Βαθιά νύχτα", q: "darkness:9+" },
+      { label: "Για άνοιγμα", q: "role:opener" },
+      { label: "Για κλείσιμο", q: "role:closer" },
+      { label: "Χωρίς play 30η", q: "not_recent:30" },
+      { label: "Ξεχασμένα εγκεκριμένα", q: "status:approved not_recent:90" },
+      { label: "Αποσυρμένα για ξανά", q: "status:retired not_recent:180" },
+      { label: "Δεν παίχτηκαν ποτέ", q: "never_played" },
+      { label: "Bangers για γέφυρα κορύφωσης", q: "status:approved darkness:7+ energy:8+ bpm:150-160 role:bridge break:long not_recent:30", flagship: true },
+    ]);
+    // No preset reads a field the editors no longer ask for.
+    expect(dj.map(p => p.q).join(" ")).not.toMatch(/tolerance|dramatic|weirdness|confidence|intensity/);
+    expect(libraryPlaceholder("dj")).toBe("Αναζήτηση — π.χ. energy:7-10 darkness:5-8 role:bridge bpm:148-155 status:approved");
     expect(dj.filter(p => p.flagship).map(p => p.label)).toEqual(["Bangers για γέφυρα κορύφωσης"]);
     expect(source("pages/Library.tsx")).toContain("libraryPresets().map(");
     expect(source("pages/Library.tsx")).not.toContain("const PRESETS");

@@ -5,7 +5,7 @@ import { getPref, type LibraryProfile } from "./prefs";
 export function libraryPlaceholder(profile: LibraryProfile = getPref("libraryProfile")): string {
   return profile === "therapy"
     ? "Αναζήτηση τίτλου, καλλιτέχνη ή σκοπού — π.χ. χαλάρωση Χατζιδάκις"
-    : "Αναζήτηση — π.χ. energy:7-9 darkness:6-10 role:peak bpm:148-155 status:approved";
+    : "Αναζήτηση — π.χ. energy:7-10 darkness:5-8 role:bridge bpm:148-155 status:approved";
 }
 
 export function quickPresets(profile: LibraryProfile = getPref("libraryProfile")): { q: string; label: string }[] {
@@ -43,15 +43,22 @@ export function libraryPresets(profile: LibraryProfile = getPref("libraryProfile
       { label: "Εγκεκριμένα", q: "approved" },
       { label: "Bangers", q: "weapons" },
       { label: "Γέφυρα", q: "role:bridge" },
-      { label: "Κορύφωση", q: "role:peak" },
-      { label: "Ρίσκο", q: "weirdness:7+" },
-      { label: "Δραματικά", q: "dramatic" },
+      // An older «κορύφωση» role still counts beside the top energy band.
+      { label: "Κορύφωση", q: "energy:9+ OR role:peak" },
+      { label: "Ρίσκο", q: "risky" },
+      // Ready filters in place of a time-of-day field. 0, not 1: a stored 0 reads «καθόλου» and must be found.
+      { label: "Πρωινά", q: "darkness:0-2 melody:7+" },
+      { label: "Νυχτερινά", q: "darkness:5-8" },
+      { label: "Βαθιά νύχτα", q: "darkness:9+" },
+      { label: "Για άνοιγμα", q: "role:opener" },
+      { label: "Για κλείσιμο", q: "role:closer" },
       { label: "Χωρίς play 30η", q: "not_recent:30" },
       { label: "Ξεχασμένα εγκεκριμένα", q: "status:approved not_recent:90" },
+      { label: "Αποσυρμένα για ξανά", q: "status:retired not_recent:180" },
       { label: "Δεν παίχτηκαν ποτέ", q: "never_played" },
       {
         label: "Bangers για γέφυρα κορύφωσης",
-        q: "status:approved darkness:7+ energy:8+ bpm:150-160 role:bridge break:long tolerance:huge not_recent:30 dramatic",
+        q: "status:approved darkness:7+ energy:8+ bpm:150-160 role:bridge break:long not_recent:30",
         flagship: true,
       },
     ];

@@ -76,7 +76,6 @@ import {
   Spline,
   Sun,
   Tags,
-  Waves,
   Zap,
 } from "../lib/icons";
 import SpecularButton from "../components/ui/SpecularButton";
@@ -96,7 +95,6 @@ const FILTER_ICONS: Record<string, ComponentType<{ className?: string }>> = {
   testing: Headphones,
   "status:unknown": Eye,
   "role:bridge": GitBranch,
-  "tolerance:huge": Waves,
 };
 
 /** «Χαρακτηρισμένα x / y» is shown for queues that shrink as tracks get their values. */

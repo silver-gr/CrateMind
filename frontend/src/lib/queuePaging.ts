@@ -21,7 +21,6 @@ export function queueFilters(facets: readonly Facet[], profile: LibraryProfile =
     { label: "Για έλεγχο", q: "status:unknown" },
     ...(therapy ? [] : [
       { label: "Υποψήφιες γέφυρες", q: "role:bridge" },
-      { label: "Μεγάλο blend", q: "tolerance:huge" },
       // Played tracks that still have no energy: the catch-up for the decks' fast rating.
       { label: "Παιγμένα χωρίς ενέργεια", q: "no_energy -never_played" },
     ]),

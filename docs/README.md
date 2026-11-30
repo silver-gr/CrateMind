@@ -393,8 +393,8 @@ the desktop app bundles them.
 The Library search box accepts field filters plus free text, e.g.:
 
 ```
-energy:7-9 darkness:6-10 role:peak bpm:148-155 status:approved
-substyle:hitech weirdness:7+ confidence:4+
+energy:7-10 darkness:5-8 role:bridge bpm:148-155 status:approved
+substyle:hitech risky vocal:vocal
 mandragora status:approved -retired
 ```
 
@@ -420,11 +420,22 @@ vocal:none|samples|vocal   «Φωνή»: no voice, speech or samples, a sung or 
 ```
 
 The flagship query — approved, dark, high-energy 150–160 bridge tracks with a
-long breakdown, survive a big BPM jump, not played recently:
+long breakdown, not played recently:
 
 ```
-status:approved darkness:7+ energy:8+ bpm:150-160 role:bridge break:long tolerance:huge not_recent:30 dramatic
+status:approved darkness:7+ energy:8+ bpm:150-160 role:bridge break:long not_recent:30
 ```
+
+Energy and darkness are stored 1–10 and shown in five bands (1–2, 3–4, 5–6, 7–8, 9–10; a stored 0 reads in the
+lowest), and melody in three (1–3, 4–6, 7–10), so a band is a range: `energy:7-8` is «ώθηση», `darkness:9+` is
+«βαθύ σκοτάδι», `melody:0-3` is «υφή». The roles offered are `role:opener`, `role:bridge`, `role:reset` («ανάσα») and
+`role:closer`. The DJ profile's ready filters are plain queries you can edit: «Πρωινά» `darkness:0-2 melody:7+`,
+«Νυχτερινά» `darkness:5-8`, «Βαθιά νύχτα» `darkness:9+`, «Για άνοιγμα» `role:opener`, «Για κλείσιμο» `role:closer`,
+«Κορύφωση» `energy:9+ OR role:peak`, «Αποσυρμένα για ξανά» `status:retired not_recent:180`.
+
+Tokens of fields the editors no longer ask for still work on stored values: `tolerance:`, `dramatic`,
+`can_cut_into`, `weirdness:`, `confidence:`, `intensity:`, `break:`, `transition:`, and the older roles
+`role:peak`, `role:builder`, `role:afterhours`.
 
 The word `risky` is the token above and no longer free text, as with `approved` or `dramatic`.
 

@@ -696,7 +696,7 @@ export default function Library() {
                   onClear={() => runQuery("")}
                   wrapperClassName="min-w-0 flex-1"
                   title={"Ημερομηνίες: added:30, created:60, added:30-60 ή added:2026-09-01..2026-09-30 (UTC).\n"
-                    + "OR ανάμεσα σε δύο όρους: ταιριάζει ο ένας ή ο άλλος (π.χ. energy:8-9 OR role:peak). key:8A,9A: οποιοδήποτε από αυτά τα κλειδιά. "
+                    + "OR ανάμεσα σε δύο όρους: ταιριάζει ο ένας ή ο άλλος (π.χ. energy:9-10 OR role:opener). key:8A,9A: οποιοδήποτε από αυτά τα κλειδιά. "
                     + "plays:0 / plays:5+: πόσες φορές παίχτηκε. sort:bpm ταξινομεί, sort:-bpm ανάποδα· limit:20 κρατά τα πρώτα 20."}
                   placeholder={libraryPlaceholder()}
                   className="min-w-0 flex-1 border-none bg-transparent p-0 text-sm text-ellipsis text-cm-text shadow-none ring-0 placeholder:text-cm-faint focus-visible:ring-0"
