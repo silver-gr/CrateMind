@@ -81,7 +81,8 @@ describe("energyMapAxes", () => {
 
   test("DJ keeps its legend copy; the page title follows the profile", () => {
     const axes = energyMapAxes("dj");
-    expect(axes.cols.legend).toBe("← χαμηλή ένταση · υψηλή ένταση →");
+    expect(axes.cols.label).toBe("Ενέργεια");
+    expect(axes.cols.legend).toBe("← χαμηλή ενέργεια · υψηλή ενέργεια →");
     expect(axes.rows.legend).toBe("↑ βαθύ σκοτάδι");
     expect(energyMapTitle("dj")).toBe("Energy Maps");
     expect(energyMapTitle("therapy")).toBe("Χάρτης συναισθήματος");
@@ -118,6 +119,14 @@ describe("EnergyMaps source contract", () => {
     expect(therapy).not.toMatch(/Library|import\/scan/);
     expect(therapy).toContain("Κλικ σε μπάρα → Βιβλιοθήκη φιλτραρισμένη σε αυτή τη διέγερση.");
     expect(therapy).toContain("Κάνε σάρωση ή εισαγωγή");
+  });
+
+  test("the DJ copy says «ενέργεια» for energy, never «ένταση»", () => {
+    const dj = page.slice(page.indexOf("  dj: {"), page.indexOf("  therapy: {"));
+    expect(dj.length).toBeGreaterThan(100);
+    expect(dj).not.toMatch(/[έΈ]ντασ/);
+    expect(dj).not.toMatch(/Library|import\/scan/);
+    expect(dj).toContain("Κατανομή ενέργειας");
   });
 
   test("the sidebar takes the map's title from the profile", () => {

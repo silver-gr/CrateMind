@@ -33,7 +33,7 @@ export function energyMapAxes(profile: LibraryProfile): EnergyMapAxes {
     };
   }
   return {
-    cols: { field: "energy", label: "Ένταση", legend: "← χαμηλή ένταση · υψηλή ένταση →", ...tasteAxis("energy", false) },
+    cols: { field: "energy", label: axisLabel("energy", "dj"), legend: "← χαμηλή ενέργεια · υψηλή ενέργεια →", ...tasteAxis("energy", false) },
     rows: { field: "darkness", label: "Σκοτάδι", legend: "↑ βαθύ σκοτάδι", ...tasteAxis("darkness", true) },
     cellQuery: (c, r) => `energy:${c[0]}-${c[1]} darkness:${r[0]}-${r[1]}`,
   };
