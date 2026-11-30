@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
+import { bigFace } from "../src/components/BankPads";
 import { CuePads } from "../src/components/CuePads";
 import type { CueState } from "../src/components/PlayerCues";
 import { PAD_BANK_SHORT, PAD_MODE_HELP, bankPadFaces, bankPadPress, padBankMenuEntries } from "../src/lib/bankPads";
@@ -83,6 +84,15 @@ describe("what the on-screen pads show and send", () => {
     expect(bankPadFaces("status", false, "therapy").map(face => face.off)).toEqual([false, true, false, true, true, true, false, true]);
     expect(bankPadFaces("status", false, "therapy")[6].label).toBe("μελωδικό");
   });
+  test("only a number takes the large face; every word, short ones included, is the 11 px size", () => {
+    for (const label of [...JUMP_BAR_LABELS, "1", "8"]) expect(bigFace(label)).toBe(true);
+    const words = [...bankPadFaces("tag", false, "dj"), ...bankPadFaces("tag", true, "dj"), ...bankPadFaces("status", false, "dj")]
+      .map(face => face.label).filter(Boolean);
+    expect(words).toContain("ροή");
+    expect(words).toContain("υφή");
+    for (const label of [...words, ...PART_JUMP_LABELS]) expect(bigFace(label)).toBe(false);
+  });
+
   test("no face shows an internal key or an English reason", () => {
     for (const bank of OTHER) for (const shifted of [false, true]) for (const face of bankPadFaces(bank, shifted, "dj")) {
       expect(`${face.label} ${face.caption} ${face.title}`).not.toMatch(/undefined|null|set_role|personal_status|weapon|approved/);

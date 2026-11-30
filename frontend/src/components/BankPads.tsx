@@ -44,6 +44,9 @@ function PadBankSwitch({ deck, bank, shifted }: { deck: DeckId; bank: PadBank; s
   );
 }
 
+/** Only a number («−32», «+8», therapy's 1-8) takes the large size; a word («ροή», «υφή», «Αρχή») is 11 px like its neighbours, whatever its length. */
+export const bigFace = (label: string): boolean => /^[−+-]?\d+$/.test(label);
+
 /**
  * The pad grid of a deck whose pad bank is not Cue: what the eight pads do there (jumps, ratings, statuses), with the
  * bank switch above them. A click does what the hardware pad does; Shift + click, or the controller's Shift held, is the
@@ -84,7 +87,7 @@ export function BankPads({ deck, bank, className, compact }: { deck: DeckId; ban
                   className={cn("flex h-full min-h-0 w-full min-w-0 flex-col items-start justify-between rounded-lg p-1.5 text-cm-text outline-none transition-transform duration-100 ease-out focus-visible:ring-2 focus-visible:ring-cm-cyan", dead ? "cursor-default" : "active:translate-y-0.5 active:duration-0")}>
                   <span className="text-[9px] font-bold leading-none text-cm-faint">{pad + 1}</span>
                   <span className="flex w-full min-w-0 flex-col items-start gap-px leading-none">
-                    <span className={cn("max-w-full truncate font-semibold tabular-nums", compact ? (face.label.length > 4 ? "text-[clamp(8px,17cqw,11px)]" : "text-[clamp(11px,30cqw,19px)]") : (face.label.length > 4 ? "text-[11px]" : "text-base"))}>{face.label}</span>
+                    <span className={cn("max-w-full truncate font-semibold tabular-nums", compact ? (bigFace(face.label) ? "text-[clamp(11px,30cqw,19px)]" : "text-[clamp(8px,17cqw,11px)]") : (bigFace(face.label) ? "text-base" : "text-[11px]"))}>{face.label}</span>
                     {face.caption && <span className={cn("max-w-full truncate text-cm-muted", compact ? "text-[clamp(7px,15cqw,9px)]" : "text-[9px]")}>{face.caption}</span>}
                   </span>
                 </button>
