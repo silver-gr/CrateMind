@@ -71,7 +71,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useAutoAnimate } from "@formkit/auto-animate/react";
+import { useListMotion } from "../lib/useListMotion";
 import type {
   DJSet,
   PairNote,
@@ -668,7 +668,7 @@ export default function SetBuilder() {
     }
   }
 
-  const [recsParent] = useAutoAnimate<HTMLDivElement>();
+  const recsParent = useListMotion<HTMLDivElement>();
   const recsList = useRef<HTMLDivElement | null>(null);
   const recsListRef = useCallback((node: HTMLDivElement | null) => { recsList.current = node; recsParent(node); }, [recsParent]);
   const [candidatesFolded, setCandidatesFolded] = usePref("setsCandidatesFolded");

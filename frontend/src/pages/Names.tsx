@@ -18,6 +18,7 @@ import { AnswersList } from "../components/names/AnswersList";
 import { NamesPager } from "../components/names/NamesPager";
 import { Info, Loader2, Pencil, TriangleAlert } from "../lib/icons";
 import { LoadingLine } from "../components/ui/LoadingLine";
+import { useListMotion } from "../lib/useListMotion";
 
 const POLL_MS = 1500;
 
@@ -241,6 +242,8 @@ function QuestionsSection({ list, hasRun, intro, empty, busyQuestion, busyUndo, 
   const ordered = questionsInOrder(list);
   const start = clampOffset(offset, ordered.length, QUESTIONS_PAGE_SIZE);
   const page = ordered.slice(start, start + QUESTIONS_PAGE_SIZE);
+  // An answered card slides to its new place (answered questions go last) and the next one slides up.
+  const cards = useListMotion<HTMLDivElement>();
 
   if (!hasRun) {
     return (
@@ -256,7 +259,7 @@ function QuestionsSection({ list, hasRun, intro, empty, busyQuestion, busyUndo, 
       {ordered.length === 0 ? (
         <EmptyState icon={Info} title={empty} />
       ) : (
-        <div className="space-y-3">
+        <div key={start} ref={cards} className="space-y-3">
           {page.map(question => (
             <QuestionCard
               key={question.id}

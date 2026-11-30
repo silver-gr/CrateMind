@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useAutoAnimate } from "@formkit/auto-animate/react";
+import { useListMotion } from "../lib/useListMotion";
 import { toast } from "sonner";
 import { api } from "../lib/api";
 import { TASK_RESULT_TOAST, translateDuplicateReason, translateJobError, translateJobMessage } from "../lib/labels";
@@ -171,7 +171,7 @@ export default function Duplicates() {
   const [groups, setGroups] = useState<DuplicateGroup[]>([]);
   const [moved, setMoved] = useState<MovedTracks | null>(null);
   const [scanning, setScanning] = useState(false);
-  const [animateRef] = useAutoAnimate<HTMLDivElement>();
+  const animateRef = useListMotion<HTMLDivElement>();
 
   const loadGroups = useCallback(() => api.listDuplicates().then(setGroups, () => {}), []);
   // Each list shows as it arrives: the moved-track pass decodes fingerprints and can take seconds.

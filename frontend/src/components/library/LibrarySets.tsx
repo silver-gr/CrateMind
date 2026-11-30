@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useAutoAnimate } from "@formkit/auto-animate/react";
+import { useListMotion } from "../../lib/useListMotion";
 import { toast } from "sonner";
 import { api } from "../../lib/api";
 import { apiMessage } from "../../lib/facets";
@@ -60,7 +60,7 @@ export default function LibrarySets({
   const [deleting, setDeleting] = useState<{ id: number; title: string; trackCount: number } | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [renaming, setRenaming] = useState<DJSet | null>(null);
-  const [listRef] = useAutoAnimate<HTMLDivElement>();
+  const listRef = useListMotion<HTMLDivElement>();
 
   async function handleExport(s: DJSet, fmt: SetExportFormat) {
     setExporting(s.id);

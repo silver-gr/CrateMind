@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "./ui/input";
 import { Button } from "./ui/button";
 import { LoadingLine } from "./ui/LoadingLine";
+import { useListMotion } from "../lib/useListMotion";
 
 interface Props {
   open: boolean;
@@ -42,6 +43,8 @@ export default function ManageSetsDialog({ open, onOpenChange, openSetId, onChan
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const cancelButton = useRef<HTMLButtonElement>(null);
+  // A deleted set fades out and the rows under it slide up; a new filter or order swaps the list at once (its key).
+  const rows = useListMotion<HTMLUListElement>();
 
   async function load() {
     try {
@@ -127,7 +130,7 @@ export default function ManageSetsDialog({ open, onOpenChange, openSetId, onChan
             {sets === null ? <LoadingLine label="Φόρτωση sets…" className="py-6" />
               : !shown.length ? <p className="p-4 text-sm text-cm-faint">{sets.length ? "Κανένα set δεν ταιριάζει στο φίλτρο." : "Δεν υπάρχουν sets."}</p>
                 : (
-                  <ul className="divide-y divide-cm-contrast/8">
+                  <ul key={`${filter}|${sort.key}|${sort.desc}`} ref={rows} className="divide-y divide-cm-contrast/8">
                     {shown.map(set => (
                       <li key={set.id} className="flex items-center gap-3 px-3 py-2 hover:bg-cm-contrast/[0.03]">
                         <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">

@@ -14,7 +14,7 @@ import {
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useReveal } from "../lib/useReveal";
-import { useAutoAnimate } from "@formkit/auto-animate/react";
+import { useListMotion } from "../lib/useListMotion";
 import { useCapabilities } from "../lib/capabilities";
 import { api } from "../lib/api";
 import { apiMessage, notifyFacetsChanged, useFacets } from "../lib/facets";
@@ -298,7 +298,7 @@ export default function Dashboard() {
   const [artistStats,  setArtistStats]  = useState<ArtistStats | null>(null);
 
   const containerRef = useRef<HTMLDivElement>(null);
-  const [crateGrid]  = useAutoAnimate();
+  const crateGrid = useListMotion<HTMLDivElement>();
 
   // The hero's crates load on their own, so it never waits on (or dies with) the count fan-out.
   const [cratesError, setCratesError] = useState(false);

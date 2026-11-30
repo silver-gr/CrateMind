@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { PageHeader } from "../components/ui/PageHeader";
 import { GlassPanel } from "../components/ui/GlassPanel";
 import { EmptyState } from "../components/ui/EmptyState";
@@ -22,6 +22,7 @@ import { useTrackMenu, type TrackMenuSubject } from "../lib/menus/useTrackMenu";
 import { sessionMenuEntries } from "../lib/menus/historyMenu";
 import type { PlayHistoryEntry } from "../lib/types";
 import { LoadingLine } from "../components/ui/LoadingLine";
+import { useListMotion } from "../lib/useListMotion";
 
 export default function PlayHistory() {
   const { playRouted } = usePlayer();
@@ -176,6 +177,12 @@ export default function PlayHistory() {
   );
 }
 
+/** One day's sessions: a deleted session fades out and the ones under it slide up. */
+function DaySessions({ children }: { children: ReactNode }) {
+  const ref = useListMotion<HTMLUListElement>();
+  return <ul ref={ref} className="space-y-1">{children}</ul>;
+}
+
 /** Sessions under day headers, newest first. */
 function SessionList({ sessions, selectedKey, onSelect }: { sessions: PlaySession[]; selectedKey: number; onSelect: (key: number) => void }) {
   const days = groupSessionDays(sessions);
@@ -184,7 +191,7 @@ function SessionList({ sessions, selectedKey, onSelect }: { sessions: PlaySessio
       {days.map(day => (
         <section key={day.label} aria-label={day.label}>
           <h3 className="mb-1.5 px-1 text-xs font-semibold tracking-wide text-cm-muted uppercase">{day.label}</h3>
-          <ul className="space-y-1">
+          <DaySessions>
             {day.sessions.map(session => (
               <li key={session.key} data-session-key={session.key}>
                 <button type="button" onClick={() => onSelect(session.key)} aria-pressed={session.key === selectedKey}
@@ -196,7 +203,7 @@ function SessionList({ sessions, selectedKey, onSelect }: { sessions: PlaySessio
                 </button>
               </li>
             ))}
-          </ul>
+          </DaySessions>
         </section>
       ))}
     </div>

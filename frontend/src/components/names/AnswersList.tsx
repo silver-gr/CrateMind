@@ -1,10 +1,11 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { answerDate, clampOffset, focusIndexAfter, nameKindLabel, nameSourceLabel, answerReachText, REVIEW_PAGE_SIZE, trackLine } from "../../lib/names";
 import type { NameAnswer } from "../../lib/types";
 import { EmptyState } from "../ui/EmptyState";
 import { NamesPager } from "./NamesPager";
+import { useListMotion } from "../../lib/useListMotion";
 import { BookOpen, RotateCcw } from "../../lib/icons";
 
 /** «Οι απαντήσεις σου»: every active answer, correction and «Εντάξει», newest first, with its date, source and
@@ -21,6 +22,9 @@ export function AnswersList({ answers, busyId, onUndo }: {
   const focusAfter = useRef<number | null>(null);
   const start = clampOffset(offset, answers.length, REVIEW_PAGE_SIZE);
   const page = answers.slice(start, start + REVIEW_PAGE_SIZE);
+  // An undone answer fades out and the rows under it slide up.
+  const motion = useListMotion<HTMLUListElement>();
+  const setList = useCallback((node: HTMLUListElement | null) => { listRef.current = node; motion(node); }, [motion]);
 
   useLayoutEffect(() => {
     if (focusAfter.current == null) return;
@@ -40,7 +44,7 @@ export function AnswersList({ answers, busyId, onUndo }: {
       {answers.length === 0 ? (
         <EmptyState icon={BookOpen} title="Δεν έχεις δώσει ακόμη απάντηση" />
       ) : (
-        <ul ref={listRef} aria-label="Οι απαντήσεις σου" className="space-y-1.5">
+        <ul key={start} ref={setList} aria-label="Οι απαντήσεις σου" className="space-y-1.5">
           {page.map((answer, i) => (
             <li key={answer.id} data-answer-id={answer.id}
               className="grid grid-cols-[1fr_auto] items-start gap-x-4 rounded-xl border border-cm-contrast/8 bg-cm-contrast/[0.02] px-3 py-2">

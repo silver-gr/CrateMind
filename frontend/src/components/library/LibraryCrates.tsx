@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useAutoAnimate } from "@formkit/auto-animate/react";
+import { useListMotion } from "../../lib/useListMotion";
 import { toast } from "sonner";
 import { api } from "../../lib/api";
 import type { SavedSearch } from "../../lib/types";
@@ -72,17 +72,8 @@ export default function LibraryCrates({
   const [analyzeOpen, setAnalyzeOpen] = useState(false);
 
   // Separate refs so each section animates its own items
-  const [pinnedRef] = useAutoAnimate<HTMLDivElement>();
-  const [unpinnedRef] = useAutoAnimate<HTMLDivElement>();
-  // One-time staggered rise when the crates first arrive; dropped after 700ms so
-  // later inserts/removals stay with auto-animate.
-  const [entered, setEntered] = useState(false);
-  const hasCrates = searches.length > 0;
-  useEffect(() => {
-    if (!hasCrates || entered) return;
-    const t = window.setTimeout(() => setEntered(true), 700);
-    return () => window.clearTimeout(t);
-  }, [hasCrates, entered]);
+  const pinnedRef = useListMotion<HTMLDivElement>();
+  const unpinnedRef = useListMotion<HTMLDivElement>();
 
   const load = useCallback(async () => {
     try {
@@ -202,7 +193,7 @@ export default function LibraryCrates({
               >
                 Καρφιτσωμένα
               </SectionHeader>
-              <div className={`grid gap-2${entered ? "" : " cm-stagger"}`} ref={pinnedRef}>
+              <div className="grid gap-2" ref={pinnedRef}>
                 {pinned.map((s) => (
                   <CrateCard
                     key={s.id}
@@ -232,7 +223,7 @@ export default function LibraryCrates({
                   Υπόλοιπα
                 </SectionHeader>
               )}
-              <div className={`grid gap-2${entered ? "" : " cm-stagger"}`} ref={unpinnedRef}>
+              <div className="grid gap-2" ref={unpinnedRef}>
                 {unpinned.map((s) => (
                   <CrateCard
                     key={s.id}
