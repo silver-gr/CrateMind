@@ -1,0 +1,67 @@
+import { describe, expect, test } from "bun:test";
+import { existsSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import {
+  BAND_SCALES, BAND_VALUES, bandCount, bandOf, bandQuery, bandRange, bandValue, type BandScale,
+} from "../src/lib/tasteProfile";
+
+// The same file backend/tests/test_taste_profile.py feeds its side.
+const VECTORS_PATH = fileURLToPath(new URL("../../backend/tests/taste_profile_vectors.json", import.meta.url));
+if (!existsSync(VECTORS_PATH)) {
+  throw new Error(`UNKNOWN: the shared vectors file is missing (${VECTORS_PATH}); the twin cannot be compared`);
+}
+const VECTORS = JSON.parse(readFileSync(VECTORS_PATH, "utf8"));
+
+describe("taste bands, against the backend's vectors", () => {
+  test("the vectors cover every scale", () => {
+    expect(Object.keys(VECTORS.bands).sort()).toEqual([...BAND_SCALES].sort());
+  });
+
+  for (const scale of BAND_SCALES) {
+    const { values, read } = VECTORS.bands[scale] as { values: number[]; read: Record<string, number | null> };
+
+    test(`${scale}: a stored value reads in its band`, () => {
+      expect(Object.keys(read).length).toBe(12);
+      for (const [key, band] of Object.entries(read)) {
+        expect([key, bandOf(scale, key === "null" ? null : Number(key))]).toEqual([key, band]);
+      }
+      expect(bandOf(scale, undefined)).toBeNull();
+      expect(bandOf(scale, Number.NaN)).toBeNull();
+    });
+
+    test(`${scale}: a press stores the band's value`, () => {
+      expect([...BAND_VALUES[scale]]).toEqual(values);
+      expect(bandCount(scale)).toBe(values.length);
+      values.forEach((value, i) => {
+        expect(bandValue(scale, i + 1)).toBe(value);
+        expect(bandOf(scale, value)).toBe(i + 1);
+      });
+      expect(() => bandValue(scale, 0)).toThrow();
+      expect(() => bandValue(scale, values.length + 1)).toThrow();
+    });
+
+    test(`${scale}: every stored value from 0 to 10 lies in exactly one band's range`, () => {
+      const seen: number[] = [];
+      for (let band = 1; band <= bandCount(scale); band++) {
+        const [lo, hi] = bandRange(scale, band);
+        for (let value = lo; value <= hi; value++) {
+          expect(bandOf(scale, value)).toBe(band);
+          seen.push(value);
+        }
+      }
+      expect(seen).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    });
+  }
+
+  test("values outside the scale read in the end bands", () => {
+    expect(bandOf("energy", -3)).toBe(1);
+    expect(bandOf("energy", 14)).toBe(5);
+    expect(bandOf("melody", 14)).toBe(3);
+  });
+
+  test("a band's search term starts at 0 for the lowest band", () => {
+    expect(bandQuery("energy", 1)).toBe("energy:0-2");
+    expect(bandQuery("darkness", 5)).toBe("darkness:9-10");
+    expect(bandQuery("melody" as BandScale, 2)).toBe("melody:4-6");
+  });
+});
