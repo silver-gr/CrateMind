@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Mapping, Optional
 
 import numpy as np
-from sqlalchemy import and_, func, not_, or_
+from sqlalchemy import and_, func, or_
 from scipy import signal
 from sqlmodel import Session, select
 from ..config import get_settings
@@ -658,8 +658,9 @@ def _unscored_grid():
     """An own current grid a deck is served (confident, with an anchor) that holds no bar-line score:
     one measured before the score was stored (2026-11-27). The only-new grid phase measures it again,
     once: whatever a measurement stores no longer matches (a grid found carries its score, "no grid"
-    has no anchor), and a failed decode stores nothing, so it is tried again like any other. The
-    coalesces keep it from ever being NULL, so `not_()` of it is safe."""
+    has no anchor), and a failed decode stores nothing, so it is tried again like any other. It is
+    measured in its own octave (`detect_grids`), so a ×½ or ×2 pressed since keeps its grid. The
+    coalesces keep it from ever being NULL, so `detect_grids` reads it as true or false."""
     grid = TrackBeatgrid
     return and_(grid.source == beatgrid_detect.SOURCE, grid.source_version == beatgrid_detect.VERSION,
                 grid.anchor_s.is_not(None), func.coalesce(grid.bpm, 0) > 0,
@@ -750,15 +751,16 @@ def _structure_of(bands: Optional[np.ndarray], bpm: Optional[float], anchor_s: O
     return None if structure is None else replace(structure, bpm=round(bpm * factor, 2))
 
 
-def _grid_for(path: str, duration: float | None, hint_bpm: float | None,
+def _grid_for(path: str, duration: float | None, hint_bpm: float | None, octave_bpm: float | None = None,
               ) -> tuple[Optional[beatgrid_detect.GridResult], Optional[track_structure.Structure] | Exception]:
     """One file's grid and, along it, its structure (one read-only decode, one transform).
     (None, None): nothing to fit. A structure that fails comes back as its exception, so the grid
-    is still stored. Runs on a pool thread."""
+    is still stored. `octave_bpm`: a stored grid's tempo, which then chooses the grid's octave in
+    place of the hint; the structure still folds onto the hint. Runs on a pool thread."""
     if duration is not None and not beatgrid_detect.MIN_SECONDS <= duration <= beatgrid_detect.MAX_SECONDS:
         return None, None  # known too short or too long: do not decode it at all
     audio = decode_audio(path, seconds=beatgrid_detect.MAX_SECONDS + 1, lead_in=mp3_timing.lead_in_shift(path))
-    grid, bands = beatgrid_detect.detect_with_bands(audio, hint_bpm)
+    grid, bands = beatgrid_detect.detect_with_bands(audio, octave_bpm or hint_bpm)
     if grid is None:
         return None, None
     # The beats as the row will hold them (float32), so reading the structure back from a stored grid gives the same one.
@@ -835,11 +837,12 @@ def detect_grids(session, track_ids: list[int], *, force: bool = False, job=None
         return {"grids": 0, "grids_failed": 0, "structures": 0, "structures_failed": 0}
     tracks = session.exec(select(Track).where(ids_in(Track.id, track_ids))).all()
     # A row not marked with the deck's time zero is one _off_timeline_grids found off it: measured again,
-    # and so is a served grid without its bar-line score.
-    current = {} if force else {row.track_id: row for row in session.exec(select(TrackBeatgrid).where(
+    # and so is a served grid without its bar-line score, in its own octave (`refill`: its tempo).
+    rows = [] if force else session.exec(select(TrackBeatgrid, _unscored_grid()).where(
         ids_in(TrackBeatgrid.track_id, track_ids), TrackBeatgrid.source == beatgrid_detect.SOURCE,
-        TrackBeatgrid.source_version == beatgrid_detect.VERSION, TrackBeatgrid.source_uuid == mp3_timing.TIMELINE,
-        not_(_unscored_grid()))).all()}
+        TrackBeatgrid.source_version == beatgrid_detect.VERSION, TrackBeatgrid.source_uuid == mp3_timing.TIMELINE)).all()
+    current = {row.track_id: row for row, unscored in rows if not unscored}
+    refill = {row.track_id: row.bpm for row, unscored in rows if unscored}
     after_decks = _after_decks(session, job)
     with _pool() as ex:
         futures = {}
@@ -849,7 +852,9 @@ def detect_grids(session, track_ids: list[int], *, force: bool = False, job=None
                 continue                                    # its folder is switched off: left as it is
             if row is None:
                 # The octave hint leaves the stored grid tempo out, so a rebuild never feeds on its own result.
-                futures[ex.submit(after_decks(_grid_for), path, t.duration, effective_bpm(t, include_grid=False))] = (t.id, True)
+                # A grid measured again for its score keeps its octave, as a ×½ or ×2 keeps the grid.
+                args = (path, t.duration, effective_bpm(t, include_grid=False)) + ((refill[t.id],) if t.id in refill else ())
+                futures[ex.submit(after_decks(_grid_for), *args)] = (t.id, True)
             elif row.anchor_s is None or not row.bpm or (row.confidence or 0) < beatgrid_detect.MIN_CONFIDENCE:
                 _store_structure(session, t.id, None)       # no grid a deck would use: nothing to decode
             else:

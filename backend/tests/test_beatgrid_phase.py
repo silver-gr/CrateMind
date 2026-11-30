@@ -24,11 +24,11 @@ def no_loudness_phase(monkeypatch):
 
 @pytest.fixture
 def grid_calls(monkeypatch):
-    """Stub the per-file detection; record (path, duration, hint)."""
+    """Stub the per-file detection; record (path, duration, hint), plus the octave when one is passed."""
     calls = []
 
-    def fake(path, duration, hint):
-        calls.append((path, duration, hint))
+    def fake(path, duration, hint, *octave):
+        calls.append((path, duration, hint, *octave))
         if "broken" in path:
             raise RuntimeError("decode failed")
         return (None, None) if "ambient" in path else (GRID, STRUCTURE if "phrased" in path else None)
@@ -567,6 +567,30 @@ def test_an_unscored_grid_that_gives_no_grid_now_is_not_measured_for_ever(db, gr
     assert aa._grid_targets(db, force=False, track_ids=None, limit=None) == [broken.id]
     aa.analyze_all(db, only_unprocessed=True, local_only=True)
     assert [c[0] for c in grid_calls] == ["/lib/broken.wav"]                    # tried again, as any failed decode
+
+
+def test_an_unscored_grid_keeps_its_octave_after_a_half_or_double(db, grid_calls):
+    """A ×2 pressed since the grid was measured: the grid is measured again in its own octave (115, as a ×½ or
+    ×2 keeps the grid), while the structure folds onto the track's tempo (230). A grid that is not refilled
+    gets no octave of its own."""
+    track = _current(db, "/lib/doubled.wav", **{**SERVED, "bpm": 115.0})
+    track.bpm_consensus, track.bpm_consensus_sources = 230.0, "manual:double"
+    db.add(track); db.commit()
+    new = Track(absolute_path="/lib/fresh.wav", bpm_analyzed=128.0)
+    db.add(new); db.commit()
+    aa.detect_grids(db, [track.id, new.id])
+    assert sorted(grid_calls) == [("/lib/doubled.wav", None, 230.0, 115.0), ("/lib/fresh.wav", None, 128.0)]
+
+
+def test_the_stored_octave_chooses_the_grid_and_the_hint_folds_the_structure(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(aa, "decode_audio", lambda *a, **k: np.zeros(bd.SAMPLE_RATE * 40, np.float32))
+    monkeypatch.setattr(bd, "detect_with_bands", lambda audio, hint: seen.update(detector=hint) or (GRID, np.ones((4, 10))))
+    monkeypatch.setattr(aa, "_structure_of", lambda *a: seen.update(structure=a[-1]) or STRUCTURE)
+    assert aa._grid_for("/doubled.wav", 40.0, 280.0, 140.0) == (GRID, STRUCTURE)
+    assert seen == {"detector": 140.0, "structure": 280.0}
+    assert aa._grid_for("/fresh.wav", 40.0, 280.0) == (GRID, STRUCTURE)
+    assert seen == {"detector": 280.0, "structure": 280.0}
 
 
 def test_the_route_serves_the_bar_line_confidence_of_the_grid_it_serves(client):
