@@ -26,6 +26,7 @@ The track's taste profile is rebuilt around what a DJ can rate in four presses a
 
 ### Added
 
+- **«Ενέργεια» over Set Builder's suggestions** — a switch between the source and «Πρότεινε επόμενο track»: «Ελεύθερα», «Κράτα», «Ανέβα», «Κατέβα». It says where the energy of the next track should go against the last one (the same band, one up, one down) and counts only when both tracks have an energy rating and their styles are the same or next to each other; «Κατέβα» also favours tracks whose role is «ανάσα». It starts on «Ελεύθερα» on every visit, where suggestions are exactly as before, and a change asks the showing suggestions again. Bridge suggestions follow it too. DJ profile only.
 - **Named bands with meanings** — «Ενέργεια»: «ηρεμία», «ζέσταμα», «ροή», «ώθηση», «αιχμή», each by what the track does to a floor already dancing to its style. «Σκοτεινότητα»: «καθόλου», «λίγο», «αρκετό», «πολύ», «βαθύ σκοτάδι» (how much dark; a light track and a neutral one are both «καθόλου»). «Μελωδία»: «υφή», «μοτίβα», «μελωδικό» (how much tonal content, the bassline included). Each band's meaning is in its tooltip.
 - **«Λεξικό όρων» explains the profile** — seven new entries in the DJ profile: «Κατάσταση» with the meaning of each status, «Ενέργεια», «Σκοτεινότητα», «Μελωδία», «Ρόλος στο set», «Φωνή» and «Ρίσκο για το floor»; the first five name their keys and pads.
 - **A way to clear a rating** — a press on the lit band takes the rating away, with «Αναίρεση». Keys, pads and the bulk editor never clear.

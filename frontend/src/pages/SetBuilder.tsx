@@ -13,6 +13,8 @@ import Curve from "../components/Curve";
 import RecommendationCard from "../components/RecommendationCard";
 import RepeatedArtists from "../components/RepeatedArtists";
 import SetChecks from "../components/SetChecks";
+import EnergyDirectionControl from "../components/EnergyDirectionControl";
+import { withDirection, type EnergyDirection } from "../lib/energyDirection";
 import { bandOf } from "../lib/tasteProfile";
 import SetStoryPanel from "../components/SetStoryPanel";
 import { refillSetRecommendations, sameRecommendationEndpoints } from "../lib/setRecommendations";
@@ -173,6 +175,11 @@ export default function SetBuilder() {
   const [recommending, setRecommending] = useState(false);
   const recRequest = useRef(0);
   const recContext = useRef<{ setId: number; body: Record<string, unknown>; source: RecommendationSource | null } | null>(null);
+  // «Ενέργεια» over the suggestions (DJ profile). Not a preference: every visit starts on «Ελεύθερα», today's results.
+  const [direction, setDirection] = useState<EnergyDirection>("free");
+  const directionRef = useRef(direction);
+  directionRef.current = direction;
+  const directionNow = (): EnergyDirection => (libraryProfile === "dj" ? directionRef.current : "free");
   const pendingRecommendationTail = useRef<{ setId: number; trackId: number } | null>(null);
   const [pairNotes, setPairNotes] = useState<Record<string, PairNote>>({});
   const [transitions, setTransitions] = useState<Record<string, SetTransition>>({});
@@ -461,7 +468,7 @@ export default function SetBuilder() {
               ? { source: "last" as const, track: { id: trackId, title: addedTrack?.title ?? null, file_name: addedTrack && "file_name" in addedTrack ? addedTrack.file_name : String(trackId) } }
               : context.source;
             if (source?.source === "last") pendingRecommendationTail.current = { setId: id, trackId };
-            const nextContext = { setId: id, source, body: source ? recommendationSourceRequest(source) : context.body };
+            const nextContext = { setId: id, source, body: withDirection(source ? recommendationSourceRequest(source) : context.body, directionNow()) };
             recContext.current = nextContext;
             if (source) setRecLabel(recommendationLabel(source));
             // Same endpoints (bridge, selection): keep the survivors in place; a moved last track starts over.
@@ -589,7 +596,7 @@ export default function SetBuilder() {
     if (setId === null || orderPending.current || loadedSetId !== setId || !activeRecommendationSource) return;
     setRecLabel(recommendationLabel(activeRecommendationSource));
     setRecs([]);
-    const context = { setId, body: recommendationSourceRequest(activeRecommendationSource), source: activeRecommendationSource };
+    const context = { setId, body: withDirection(recommendationSourceRequest(activeRecommendationSource), directionNow()), source: activeRecommendationSource };
     recContext.current = context;
     await requestRecommendations(context, new Set(rows.map(row => row.track.id)));
   }
@@ -598,16 +605,27 @@ export default function SetBuilder() {
     const a = rows[i].track;
     const b = rows[i + 1].track;
     setRecLabel(`Γέφυρα: ${a.title || a.file_name} → ${b.title || b.file_name}`);
-    const body = {
+    const body = withDirection({
       after_track_id: a.id,
       before_track_id: b.id,
       need_bridge: true,
       limit: RECS_LIMIT,
-    };
+    }, directionNow());
     const context = { setId, body, source: null };
     recContext.current = context;
     setRecs([]);
     await requestRecommendations(context, new Set(rows.map(row => row.track.id)));
+  }
+  /** A new direction asks the showing suggestions' question again, from page 1. */
+  function changeDirection(next: EnergyDirection) {
+    setDirection(next);
+    directionRef.current = next;
+    const context = recContext.current;
+    if (!context || setId === null || context.setId !== setId || orderPending.current || loadedSetId !== setId
+      || !recommendationContextIsCurrent(context)) return;
+    const nextContext = { ...context, body: withDirection(context.body, directionNow()) };
+    recContext.current = nextContext;
+    void requestRecommendations(nextContext, new Set(rows.map(row => row.track.id)));
   }
 
   function addPairNote(i: number) {
@@ -1005,6 +1023,7 @@ export default function SetBuilder() {
               }}
               unavailable={{ playing: playingTrackId === null ? "Δεν παίζει track" : "Το track δεν είναι διαθέσιμο", selection: "Επίλεξε track", last: "Το set είναι άδειο" }}
               onChange={selectRecommendationSource} />
+            {libraryProfile === "dj" && <EnergyDirectionControl className="mt-3" value={direction} onChange={changeDirection} />}
             {/* The button's own stylesheet sets its margin, so the gap under the source options is this wrapper's. */}
             <div className="mt-3">
               <SpecularButton

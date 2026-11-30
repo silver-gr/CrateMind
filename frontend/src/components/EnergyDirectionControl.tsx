@@ -1,0 +1,24 @@
+import { ChoiceSwitch } from "@/components/ui/ChoiceSwitch";
+import { Tip } from "@/components/ui/tooltip";
+import { ENERGY_DIRECTIONS, ENERGY_DIRECTION_LABEL, type EnergyDirection } from "../lib/energyDirection";
+
+const OPTIONS = ENERGY_DIRECTIONS.map(value => ({ value, label: ENERGY_DIRECTION_LABEL[value] }));
+
+export const ENERGY_DIRECTION_TIP = "Πού να πάει η ενέργεια στο επόμενο track, σε σχέση με το τελευταίο. Μετρά μόνο όταν και τα δύο tracks έχουν ενέργεια και το είδος τους είναι ίδιο ή διπλανό· το «Κατέβα» προτιμά και τα tracks με ρόλο «ανάσα».";
+
+/** «Ενέργεια» over Set Builder's suggestions (DJ profile): «Ελεύθερα · Κράτα · Ανέβα · Κατέβα». The page holds the choice. */
+export default function EnergyDirectionControl({ value, onChange, disabled, className }: {
+  value: EnergyDirection;
+  onChange: (direction: EnergyDirection) => void;
+  disabled?: boolean;
+  className?: string;
+}) {
+  return (
+    <div className={`flex flex-wrap items-center gap-x-2 gap-y-1 ${className ?? ""}`}>
+      <Tip text={ENERGY_DIRECTION_TIP}>
+        <span className="micro-caption text-cm-faint">Ενέργεια</span>
+      </Tip>
+      <ChoiceSwitch<EnergyDirection> value={value} options={OPTIONS} onChange={onChange} ariaLabel="Κατεύθυνση ενέργειας" size="xs" disabled={disabled} />
+    </div>
+  );
+}

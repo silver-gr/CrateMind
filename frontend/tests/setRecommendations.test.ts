@@ -23,6 +23,14 @@ test("an exhausted candidate pool stays short instead of inventing replacements"
   expect(refillSetRecommendations([], [rec(3), rec(4)], new Set(), 1)).toEqual([rec(3)]);
 });
 
+test("another energy direction is a new question; none is «Ελεύθερα»", () => {
+  const body = { after_track_id: 1, limit: 96 };
+  expect(sameRecommendationEndpoints(body, { ...body, energy_direction: "up" })).toBe(false);
+  expect(sameRecommendationEndpoints({ ...body, energy_direction: "up" }, { ...body, energy_direction: "down" })).toBe(false);
+  expect(sameRecommendationEndpoints({ ...body, energy_direction: "up" }, { ...body, energy_direction: "up" })).toBe(true);
+  expect(sameRecommendationEndpoints(body, { ...body, energy_direction: "free" })).toBe(true);
+});
+
 test("a refresh keeps survivors only while both endpoints stay the same", () => {
   expect(sameRecommendationEndpoints({ after_track_id: 1, limit: 96 }, { after_track_id: 1, limit: 96 })).toBe(true);
   expect(sameRecommendationEndpoints({ after_track_id: 1, before_track_id: 2 }, { after_track_id: 1, before_track_id: 2 })).toBe(true);
