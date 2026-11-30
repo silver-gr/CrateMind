@@ -353,3 +353,101 @@ def test_the_breather_role_rises_only_when_the_dj_asks_to_come_down(db):
     assert bridge[breather.id]["score"] == bridge[plain.id]["score"] + 4
     assert bridge[two_roles.id]["reasons"][-2:] == ["+ bridge candidate", "+ breather role"]
     assert bridge[two_roles.id]["score"] == bridge[plain.id]["score"] + 10
+
+
+def test_energy_fit_counts_bands():
+    assert recommender.energy_fit(4, 4) == (8.0, "energy band on target: 4")
+    assert recommender.energy_fit(3, 4) == (5.0, "energy band near: 3 vs 4")
+    assert recommender.energy_fit(5, 4) == (5.0, "energy band near: 5 vs 4")
+    assert recommender.energy_fit(2, 4) == (1.0, "energy band ok: 2 vs 4")
+    assert recommender.energy_fit(1, 4) == (-3.0, "energy band off: 1 vs 4")
+    assert recommender.energy_fit(1, 5) == (-3.0, "energy band off: 1 vs 5")
+    assert recommender.energy_fit(None, 4) == recommender.energy_fit(4, None) == (0.0, None)
+    assert recommender.ENERGY_STEP == {"hold": 0, "up": 1, "down": -1}
+
+
+def _energy_library(db):
+    tracks = {
+        "a": _track(db, "/a.wav", psy_substyle="Full-On", energy=6),                  # band 3 «ροή»
+        "same": _track(db, "/same.wav", psy_substyle="Full-On", energy=5),            # band 3
+        "above": _track(db, "/above.wav", psy_substyle="Full-On", energy=8),          # band 4
+        "below": _track(db, "/below.wav", psy_substyle="Full-On", energy=4),          # band 2
+        "top": _track(db, "/top.wav", psy_substyle="Full-On", energy=10),             # band 5
+        "bottom": _track(db, "/bottom.wav", psy_substyle="Full-On", energy=1),        # band 1
+        "unrated": _track(db, "/unrated.wav", psy_substyle="Full-On"),
+        "next_rung": _track(db, "/night.wav", psy_substyle="Night Full-On", energy=6),
+        "two_rungs": _track(db, "/prog.wav", psy_substyle="Prog-psy", energy=6),
+        "no_style": _track(db, "/nostyle.wav", energy=6),
+    }
+    return tracks
+
+
+def _energy_reasons(db, tracks, direction, a="a", dj=True) -> dict[str, tuple[float, str | None]]:
+    """name -> (points against the same request on «Ελεύθερα», the energy reason or None)."""
+    free = _rows(db, recommender.build_context(db, tracks[a], recent_days=None, dj=dj))
+    rows = _rows(db, recommender.build_context(db, tracks[a], recent_days=None, dj=dj, energy_direction=direction))
+    out = {}
+    for name, track in tracks.items():
+        if track.id not in rows:
+            continue
+        row, base = rows[track.id], free[track.id]
+        extra = [reason for reason in row["reasons"] if reason not in base["reasons"]]
+        assert len(extra) <= 1 and row["match"] == base["match"]  # the direction never moves the match
+        out[name] = (round(row["score"] - base["score"], 2), extra[0] if extra else None)
+    return out
+
+
+def test_the_energy_direction_aims_one_band_from_track_a(db):
+    tracks = _energy_library(db)
+    free = _rows(db, recommender.build_context(db, tracks["a"], recent_days=None, energy_direction="free"))
+    assert not any("energy" in reason for row in free.values() for reason in row["reasons"])
+
+    hold = _energy_reasons(db, tracks, "hold")
+    assert hold["same"] == (8.0, "+ energy band on target: 3")
+    assert hold["above"] == (5.0, "+ energy band near: 4 vs 3")
+    assert hold["below"] == (5.0, "+ energy band near: 2 vs 3")
+    assert hold["top"] == (1.0, "+ energy band ok: 5 vs 3")
+    assert hold["bottom"] == (1.0, "+ energy band ok: 1 vs 3")
+    up = _energy_reasons(db, tracks, "up")
+    assert up["above"] == (8.0, "+ energy band on target: 4")
+    assert up["same"] == (5.0, "+ energy band near: 3 vs 4")
+    assert up["top"] == (5.0, "+ energy band near: 5 vs 4")
+    assert up["below"] == (1.0, "+ energy band ok: 2 vs 4")
+    assert up["bottom"] == (-3.0, "- energy band off: 1 vs 4")
+    down = _energy_reasons(db, tracks, "down")
+    assert down["below"] == (8.0, "+ energy band on target: 2")
+    assert down["top"] == (-3.0, "- energy band off: 5 vs 2")
+
+    # the gate: both tracks rated, both styles known, and the same rung or one apart
+    for answer in (hold, up, down):
+        assert answer["unrated"] == answer["two_rungs"] == answer["no_style"] == (0.0, None)
+    assert hold["next_rung"] == (8.0, "+ energy band on target: 3")
+
+
+def test_the_energy_target_stays_inside_the_scale(db):
+    tracks = _energy_library(db)
+    assert _energy_reasons(db, tracks, "up", a="top")["above"] == (5.0, "+ energy band near: 4 vs 5")
+    assert _energy_reasons(db, tracks, "up", a="top")["same"] == (1.0, "+ energy band ok: 3 vs 5")
+    assert _energy_reasons(db, tracks, "down", a="bottom")["below"] == (5.0, "+ energy band near: 2 vs 1")
+    assert _energy_reasons(db, tracks, "down", a="bottom")["top"] == (-3.0, "- energy band off: 5 vs 1")
+
+
+def test_no_energy_term_without_track_as_rating_or_style_or_in_therapy(db):
+    tracks = _energy_library(db)
+    for a in ("unrated", "no_style"):  # Track A has no energy / no style
+        for direction in ("hold", "up", "down"):
+            assert set(_energy_reasons(db, tracks, direction, a=a).values()) == {(0.0, None)}
+    for direction in ("hold", "up", "down"):
+        assert set(_energy_reasons(db, tracks, direction, dj=False).values()) == {(0.0, None)}
+
+
+def test_a_target_energy_compares_bands_with_no_gate(db):
+    """`target_energy` is an API field no screen sends; a direction, when there is one, takes its place."""
+    tracks = _energy_library(db)
+    rows = _rows(db, recommender.Context(target_bpm=150, target_energy=7))  # band 4
+    assert "+ energy band on target: 4" in rows[tracks["above"].id]["reasons"]
+    assert "+ energy band near: 3 vs 4" in rows[tracks["no_style"].id]["reasons"]
+    assert "- energy band off: 1 vs 4" in rows[tracks["bottom"].id]["reasons"]
+    assert not any("energy" in reason for reason in rows[tracks["unrated"].id]["reasons"])
+    ctx = recommender.build_context(db, tracks["a"], recent_days=None, target_energy=10, energy_direction="hold")
+    assert "+ energy band on target: 3" in _rows(db, ctx)[tracks["same"].id]["reasons"]

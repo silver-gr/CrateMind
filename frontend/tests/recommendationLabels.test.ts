@@ -9,8 +9,8 @@ test("recommendation tempo explanations display whole BPM values", () => {
 });
 
 test("rounding tempo does not round unrelated recommendation values", () => {
-  expect(translateRecommendationReason("+ energy on target: 7.5"))
-    .toBe("+ ενέργεια στον στόχο: 7.5");
+  expect(translateRecommendationReason("+ energy band on target: 4"))
+    .toBe("+ ενέργεια στον στόχο: ώθηση");
   expect(translateRecommendationReason("+ bridge candidate")).toBe("+ υποψήφια γέφυρα");
 });
 
@@ -92,4 +92,17 @@ test("a darkness step names its two bands in Greek", () => {
 
 test("the breather role's reason reads in Greek", () => {
   expect(translateRecommendationReason("+ breather role")).toBe("+ ρόλος «ανάσα»");
+});
+
+test("the energy fit names its bands in Greek", () => {
+  expect(translateRecommendationReason("+ energy band on target: 4")).toBe("+ ενέργεια στον στόχο: ώθηση");
+  expect(translateRecommendationReason("+ energy band near: 3 vs 4")).toBe("+ ενέργεια κοντά: ροή (στόχος ώθηση)");
+  expect(translateRecommendationReason("+ energy band ok: 2 vs 4")).toBe("+ ενέργεια οκ: ζέσταμα (στόχος ώθηση)");
+  expect(translateRecommendationReason("- energy band off: 1 vs 5")).toBe("- ενέργεια εκτός: ηρεμία (στόχος αιχμή)");
+  for (const fit of ["near", "ok", "off"]) {
+    for (let band = 1; band <= 5; band++) {
+      expect(translateRecommendationReason(`+ energy band ${fit}: ${band} vs 3`)).not.toMatch(/energy|band|vs|\d/);
+      expect(translateRecommendationReason(`+ energy band on target: ${band}`)).not.toMatch(/energy|band|target|\d/);
+    }
+  }
 });

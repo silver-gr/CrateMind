@@ -165,6 +165,9 @@ export function jobKindLabel(kind?: string | null): string {
   return JOB_KIND_LABELS[kind] ?? valueLabel(kind);
 }
 
+const ENERGY_FIT: Record<string, string> = { near: "κοντά", ok: "οκ", off: "εκτός" };
+const energyBand = (band: string) => BANDS.energy[Number(band) - 1].name;
+
 export function translateRecommendationReason(reason: string): string {
   const prefix = reason.match(/^([+-]\s*)/)?.[1] ?? "";
   const body = reason.slice(prefix.length);
@@ -197,10 +200,10 @@ export function translateRecommendationReason(reason: string): string {
     .replace(/^BPM near: (.+)$/i, "BPM κοντά: $1")
     .replace(/^BPM reachable: (.+)$/i, "BPM εφικτό: $1")
     .replace(/^BPM far: (.+)$/i, "BPM μακριά: $1")
-    .replace(/^energy on target: (.+)$/i, "ενέργεια στον στόχο: $1")
-    .replace(/^energy near: (.+)$/i, "ενέργεια κοντά: $1")
-    .replace(/^energy ok: (.+)$/i, "ενέργεια οκ: $1")
-    .replace(/^energy off: (.+)$/i, "ενέργεια εκτός: $1")
+    // The energy fit names bands (1-5): the candidate's, and the target the direction or the request set.
+    .replace(/^energy band on target: ([1-5])$/i, (_, target: string) => `ενέργεια στον στόχο: ${energyBand(target)}`)
+    .replace(/^energy band (near|ok|off): ([1-5]) vs ([1-5])$/i, (_, fit: string, band: string, target: string) =>
+      `ενέργεια ${ENERGY_FIT[fit.toLowerCase()]}: ${energyBand(band)} (στόχος ${energyBand(target)})`)
     .replace(/^darkness step ([1-5])->([1-5])$/i, (_, from: string, to: string) =>
       `άλμα σκοτεινότητας: ${BANDS.darkness[Number(from) - 1].name} → ${BANDS.darkness[Number(to) - 1].name}`)
     .replace(/^role match: (.+)$/i, "ταιριαστός ρόλος: $1")

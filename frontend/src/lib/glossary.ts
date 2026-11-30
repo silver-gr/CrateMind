@@ -38,6 +38,7 @@ const lines = (rows: readonly { name: string; meaning: string }[]) => rows.map(r
 
 // What reads each band scale in suggestions and «Αυτόματο» (DJ profile; services/recommender.py, set_transitions.py).
 const BAND_READERS: Partial<Record<BandScale, string>> = {
+  energy: "Στο Set Builder, η «Ενέργεια» στις προτάσεις (Κράτα, Ανέβα, Κατέβα) προτιμά την ίδια ζώνη, μία πάνω ή μία κάτω από το τελευταίο track, μόνο όταν και τα δύο έχουν ενέργεια και είδος ίδιο ή διπλανό.",
   darkness: "Στις προτάσεις, ένα track δύο ή περισσότερες ζώνες πιο φωτεινό ή πιο σκοτεινό από το προηγούμενο χάνει λίγο.",
   melody: "Στις προτάσεις, όταν και τα δύο tracks είναι «υφή» το key μετρά λίγο, και λίγο λιγότερο όταν είναι «υφή» το ένα. Το «Αυτόματο» αναμειγνύει δύο tracks «υφή» ακόμη κι αν τα κλειδιά τους δεν ταιριάζουν.",
 };

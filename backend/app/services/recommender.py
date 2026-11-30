@@ -22,7 +22,7 @@ from ..models import (
     ArtistProfile, DuplicateGroup, DuplicateGroupTrack, PlayEvent, Track, TrackDJProfile, TrackPairNote,
 )
 from .musical_key import effective_key as effective_key_text, own_key_first, to_camelot as normalized_camelot
-from .taste_profile import band_of, role_parts
+from .taste_profile import BAND_VALUES, band_of, role_parts
 from .tempo import bpm_source, effective_bpm
 
 @dataclass
@@ -138,17 +138,25 @@ def bpm_fit(cand_bpm: Optional[float], target: Optional[float]) -> tuple[float, 
     return score, f"BPM {word}: {target:g}->{cand_bpm:g}"
 
 
-def energy_fit(cand_e: Optional[int], target: Optional[int]) -> tuple[float, Optional[str]]:
-    if cand_e is None or target is None:
+# Set Builder's «Ενέργεια» direction: how many bands above or below Track A's the target sits («Κράτα», «Ανέβα»,
+# «Κατέβα»). "free" («Ελεύθερα») has no target, so no energy term.
+ENERGY_STEP = {"hold": 0, "up": 1, "down": -1}
+
+
+def energy_fit(cand_band: Optional[int], target_band: Optional[int]) -> tuple[float, Optional[str]]:
+    """Energy fit in band units: the target band 8, one band away 5, two 1, three or more -3. The four steps the
+    fit always had on points (each now one band, the smallest step a DJ can rate). Not measurable by the eval:
+    no past set records the direction the DJ wanted; the weights are judged in use."""
+    if cand_band is None or target_band is None:
         return 0.0, None
-    diff = abs(cand_e - target)
+    diff = abs(cand_band - target_band)
     if diff == 0:
-        return 8.0, f"energy on target: {target}"
+        return 8.0, f"energy band on target: {target_band}"
     if diff == 1:
-        return 5.0, f"energy near: {cand_e} vs {target}"
+        return 5.0, f"energy band near: {cand_band} vs {target_band}"
     if diff == 2:
-        return 1.0, f"energy ok: {cand_e} vs {target}"
-    return -3.0, f"energy off: {cand_e} vs {target}"
+        return 1.0, f"energy band ok: {cand_band} vs {target_band}"
+    return -3.0, f"energy band off: {cand_band} vs {target_band}"
 
 
 # Style: a track's genre on a ladder from chill to psycore; neighbours mix, far rungs rarely do.
@@ -271,6 +279,23 @@ def darkness_step(a: Optional[int], b: Optional[int]) -> tuple[float, Optional[s
     return -DARKNESS_STEP_PENALTY, f"darkness step {band_a}->{band_b}"
 
 
+def energy_target(ctx: Context, cand_energy: Optional[int], style: Optional[str]) -> Optional[int]:
+    """The energy band a candidate is compared with, or None for no energy term.
+
+    With a direction (DJ profile): Track A's band moved by the direction and kept inside the scale, only when A
+    and the candidate both have an energy rating and their styles are known and on the same rung or one apart,
+    because «Ενέργεια» is rated against the track's own style and two styles further apart do not share a scale.
+    Without one: the band of `target_energy` (an API field no screen sends), with no gate."""
+    if ctx.dj and ctx.energy_direction in ENERGY_STEP:
+        band = band_of("energy", ctx.previous_profile.energy if ctx.previous_profile else None)
+        if band is None or cand_energy is None or ctx.previous_style is None or style is None:
+            return None
+        if abs(STYLE_RUNG[ctx.previous_style] - STYLE_RUNG[style]) > 1:
+            return None
+        return min(len(BAND_VALUES["energy"]), max(1, band + ENERGY_STEP[ctx.energy_direction]))
+    return band_of("energy", ctx.target_energy)
+
+
 def _signed(score: float, text: str) -> str:
     return ("- " if score < 0 else "+ ") + text
 
@@ -364,8 +389,9 @@ def _score(track: Track, prof: Optional[TrackDJProfile], ctx: Context,
             if r:
                 reasons.append(_signed(s, "→ into B " + r))
 
+    # rank only, as before: the direction is the DJ's choice for the set, not musical fit between two tracks
     energy = prof.energy if prof else None
-    s, r = energy_fit(energy, ctx.target_energy)
+    s, r = energy_fit(band_of("energy", energy), energy_target(ctx, energy, style))
     score += s * w.energy
     if r:
         reasons.append(_signed(s, r))
