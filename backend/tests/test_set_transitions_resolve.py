@@ -19,9 +19,10 @@ def _in_range(rate: float) -> bool:
 
 
 def _pair(from_bpm=140.0, to_bpm=141.0, from_key="9A", to_key="9A", from_profile=None,
-          to_profile=None) -> PairInput:
+          to_profile=None, melodies=(None, None)) -> PairInput:
     return PairInput(from_bpm=from_bpm, to_bpm=to_bpm, from_key=from_key, to_key=to_key,
-                     from_profile=from_profile, to_profile=to_profile)
+                     from_profile=from_profile, to_profile=to_profile,
+                     from_melody=melodies[0], to_melody=melodies[1])
 
 
 def _hints(role=None, cut_into=None, cut_out_of=None) -> ProfileHints:
@@ -122,6 +123,49 @@ def test_good_key_far_bpm_afterglow():
     assert {"same_key", "bpm_far"} <= set(r.reasons)
 
 
+# --- «Μελωδία»: two «υφή» tracks are a safe key (stored 0-3; both sides must be rated) ---
+
+def test_two_texture_tracks_blend_over_a_key_clash():
+    r = st.resolve_auto(_pair(140, 141, "9A", "3B", melodies=(2, 3)))
+    assert (r.preset, r.bars, r.tempo_match) == ("blend", 8, True)
+    assert r.reasons == ("key_clash", "texture_pair", "bpm_close")
+    assert st.resolve_auto(_pair(140, 141, "9A", "3B")).preset == "fade"  # the same pair, unrated
+
+
+def test_two_texture_tracks_with_a_far_bpm_get_the_afterglow():
+    r = st.resolve_auto(_pair(140, 147, "9A", "3B", melodies=(0, 2)))
+    assert (r.preset, r.bars) == ("afterglow", 8)
+    assert r.reasons == ("key_clash", "texture_pair", "bpm_far")
+
+
+def test_two_texture_tracks_blend_with_an_unknown_key():
+    r = st.resolve_auto(_pair(140, 141, None, "9A", melodies=(1, 1)))
+    assert r.preset == "blend"
+    assert r.reasons == ("key_unknown", "texture_pair", "bpm_close")
+
+
+def test_one_texture_side_or_an_unrated_side_resolves_as_before():
+    for melodies in ((2, None), (None, 2), (2, 5), (8, 2), (4, 4), (None, None)):
+        r = st.resolve_auto(_pair(140, 141, "9A", "3B", melodies=melodies))
+        assert (r.preset, r.reasons) == ("fade", ("key_clash", "bpm_close")), melodies
+        r = st.resolve_auto(_pair(140, 147, None, None, melodies=melodies))
+        assert (r.preset, r.reasons) == ("fade", ("key_unknown", "bpm_far")), melodies
+
+
+def test_a_good_key_gets_no_texture_code():
+    r = st.resolve_auto(_pair(140, 141, "9A", "9A", melodies=(2, 2)))
+    assert (r.preset, r.reasons) == ("blend", ("same_key", "bpm_close"))
+    r = st.resolve_auto(_pair(140, 147, "9A", "10A", melodies=(2, 2)))
+    assert (r.preset, r.reasons) == ("afterglow", ("adjacent_key", "bpm_far"))
+
+
+def test_texture_never_reaches_the_tempo_first_answers():
+    r = st.resolve_auto(_pair(None, 140, "9A", "3B", melodies=(2, 2)))
+    assert (r.preset, r.reasons) == ("fade", ("bpm_unknown", "key_clash"))
+    r = st.resolve_auto(_pair(98, 160, "9A", "3B", melodies=(2, 2)))
+    assert (r.preset, r.reasons) == ("slam", ("bpm_out_of_range", "key_clash"))
+
+
 def test_dramatic_cut_profile_slams():
     r = st.resolve_auto(_pair(140, 142, "9A", "3B", from_profile=_hints("dramatic_cut")))
     assert (r.preset, r.bars, r.tempo_match) == ("slam", 1, True)
@@ -162,7 +206,9 @@ def test_missing_bpm_fades_without_tempo_match():
 
 def test_reasons_are_known_codes():
     pairs = [_pair(), _pair(98, 160), _pair(140, 142, "9A", "3B"), _pair(None, None, None, None),
-             _pair(140, 142, "9A", "3B", from_profile=_hints("dramatic_cut", True, True))]
+             _pair(140, 142, "9A", "3B", from_profile=_hints("dramatic_cut", True, True)),
+             _pair(140, 142, "9A", "3B", melodies=(2, 2)), _pair(140, 150, None, "3B", melodies=(2, 2)),
+             _pair(140, 150, "9A", "3B", from_profile=_hints("safe_blend"), melodies=(2, 2))]
     for pair in pairs:
         assert set(st.resolve_auto(pair).reasons) <= set(st.REASON_CODES)
 

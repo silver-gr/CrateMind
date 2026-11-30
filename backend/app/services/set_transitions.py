@@ -4,7 +4,8 @@ Pure functions only: no database access, no audio. The resolver picks a named
 preset for an ordered pair of tracks from BPM, key and the DJ profile, and
 returns machine reason codes (the frontend maps them to Greek copy).
 
-Desktop API process rule: stdlib + recommender key helpers only (no numpy).
+Desktop API process rule: stdlib + the recommender's key helper and the taste
+profile's band test only (no numpy).
 """
 from __future__ import annotations
 
@@ -13,6 +14,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from .recommender import key_fit
+from .taste_profile import texture_pair
 
 # "echo_out", "long_blend", "lull_drop" and "band_by_band" (and the curves "echo_out", "lull_drop",
 # "bass_swap_staged", "band_by_band") are chosen by hand in the editor: the frontend holds their specs
@@ -32,7 +34,7 @@ BARS_MIN, BARS_MAX = 1, 32
 MAX_RATE_DEVIATION = 0.16   # the incoming deck's pitch range
 CLOSE_RATE_DEVIATION = 0.03
 
-REASON_CODES = ("same_key", "adjacent_key", "relative_key", "key_clash", "key_unknown",
+REASON_CODES = ("same_key", "adjacent_key", "relative_key", "key_clash", "key_unknown", "texture_pair",
                 "bpm_close", "bpm_far", "bpm_out_of_range", "bpm_unknown", "profile_cut",
                 "profile_blend")
 
@@ -159,6 +161,11 @@ def resolve_auto(pair: PairInput) -> Resolved:
     """Pick the Auto preset for a pair; ``Resolved.preset`` is the resolved name."""
     key_score, key_reason = _key_reason(pair.from_key, pair.to_key)
     good_key = key_score >= 6
+    # Two «υφή» tracks (noises, percussion, a one-note bass) blend whatever their keys: the key is safe.
+    # Both sides must be rated «υφή»; a key that is already good gets no extra code.
+    key_reasons: tuple[str, ...] = (key_reason,)
+    if not good_key and texture_pair(pair.from_melody, pair.to_melody):
+        good_key, key_reasons = True, (key_reason, "texture_pair")
 
     try:
         rate: float | None = tempo_match_rate(pair.from_bpm or 0.0, pair.to_bpm or 0.0)
@@ -181,13 +188,13 @@ def resolve_auto(pair: PairInput) -> Resolved:
 
     bpm_reason = "bpm_close" if deviation <= CLOSE_RATE_DEVIATION else "bpm_far"
     if good_key and bpm_reason == "bpm_close":
-        return materialise("blend", (key_reason, bpm_reason))
+        return materialise("blend", (*key_reasons, bpm_reason))
 
     roles = _roles(pair.from_profile, pair.to_profile)
     if "safe_blend" in roles:
-        return materialise("blend", ("profile_blend", key_reason, bpm_reason))
+        return materialise("blend", ("profile_blend", *key_reasons, bpm_reason))
     if "dramatic_cut" in roles:
-        return slam("profile_cut", key_reason, bpm_reason, tempo_match=True)
+        return slam("profile_cut", *key_reasons, bpm_reason, tempo_match=True)
     if good_key:
-        return materialise("afterglow", (key_reason, bpm_reason))
+        return materialise("afterglow", (*key_reasons, bpm_reason))
     return materialise("fade", (key_reason, bpm_reason))

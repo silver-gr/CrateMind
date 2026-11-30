@@ -93,6 +93,34 @@ def test_both_routes_take_the_library_profile(client, three):
     assert client.post(url, params={"profile": "DJ"}, json=_body(a, b, preset="auto")).status_code == 422
 
 
+def test_two_texture_neighbours_blend_in_the_dj_profile_only(client):
+    """«Μελωδία» reaches Auto only in the DJ profile: therapy rates it on ten steps with another meaning."""
+    a = _track(bpm=140.0, key_text="9A", duration=300.0)
+    b = _track(bpm=141.0, key_text="3B", duration=300.0)
+    c = _track(bpm=141.0, key_text="9A", duration=300.0)
+    with Session(_engine()) as session:
+        for track_id, melody in ((a, 2), (b, 3), (c, 8)):
+            session.add(TrackDJProfile(track_id=track_id, melody=melody))
+        session.commit()
+    set_id = _set(client, [a, b, c])
+    url = f"/api/sets/{set_id}/transitions"
+    rows = _list(client, set_id)
+    assert [r["resolved_preset"] for r in rows] == ["blend", "fade"]  # b -> c: only one side is «υφή»
+    assert rows[0]["reasons"] == ["key_clash", "texture_pair", "bpm_close"]
+    assert rows[1]["reasons"] == ["key_clash", "bpm_close"]
+    therapy = client.get(url, params={"profile": "therapy"}).json()["transitions"]
+    assert [r["resolved_preset"] for r in therapy] == ["fade", "fade"]
+    assert therapy[0]["reasons"] == ["key_clash", "bpm_close"]
+    # a saved Auto row is resolved again on every read, so it follows the ratings too
+    saved = client.post(url, json=_body(a, b, preset="auto", out_anchor_s=200.0))
+    assert (saved.json()["resolved_preset"], saved.json()["out_anchor_s"]) == ("blend", 200.0)
+    assert client.post(url, params={"profile": "therapy"}, json=_body(a, b, preset="auto")).json()["resolved_preset"] == "fade"
+    with Session(_engine()) as session:
+        session.get(TrackDJProfile, b).melody = 5
+        session.commit()
+    assert _list(client, set_id)[0]["resolved_preset"] == "fade"
+
+
 def test_saved_auto_keeps_resolved_preset(client, three):
     set_id, (a, b, _c) = three
     url = f"/api/sets/{set_id}/transitions"

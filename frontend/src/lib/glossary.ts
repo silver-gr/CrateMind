@@ -38,7 +38,7 @@ const lines = (rows: readonly { name: string; meaning: string }[]) => rows.map(r
 
 // What reads each band scale in suggestions and «Αυτόματο» (DJ profile; services/recommender.py, set_transitions.py).
 const BAND_READERS: Partial<Record<BandScale, string>> = {
-  melody: "Στις προτάσεις, όταν και τα δύο tracks είναι «υφή» το key μετρά λίγο, και λίγο λιγότερο όταν είναι «υφή» το ένα.",
+  melody: "Στις προτάσεις, όταν και τα δύο tracks είναι «υφή» το key μετρά λίγο, και λίγο λιγότερο όταν είναι «υφή» το ένα. Το «Αυτόματο» αναμειγνύει δύο tracks «υφή» ακόμη κι αν τα κλειδιά τους δεν ταιριάζουν.",
 };
 
 function bandTerm(id: BandScale, term: string, aka: string, see: string[], keys: string): GlossaryTerm {

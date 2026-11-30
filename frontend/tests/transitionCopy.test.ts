@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { existsSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import {
   EDITOR_COPY, EQ_LABELS, FILTER_LABELS, LOOP_LABELS, MIX_COPY, PRESET_LABELS, REASON_LABELS, VOLUME_LABELS,
   STRUCTURE_COPY, describeAuto, loopLabel, presetLabel, reasonLabel, skippedUnplayable, stretchChip, structureHint,
@@ -41,6 +43,25 @@ describe("transition copy", () => {
     expectGreek(EQ_LABELS, EQ_CURVES);
     expectGreek(FILTER_LABELS, FILTER_CURVES);
     expectGreek(REASON_LABELS, REASON_CODES);
+  });
+
+  test("every reason code the backend's Auto can answer with is a frontend code, so it has its Greek", () => {
+    // The backend's list (services/set_transitions.py REASON_CODES), read from the Python file.
+    const path = fileURLToPath(new URL("../../backend/app/services/set_transitions.py", import.meta.url));
+    if (!existsSync(path)) throw new Error(`UNKNOWN: ${path} is missing; the two reason lists cannot be compared`);
+    const tuple = readFileSync(path, "utf8").match(/^REASON_CODES = \(([^)]*)\)/m)?.[1];
+    if (!tuple) throw new Error("UNKNOWN: REASON_CODES was not found in set_transitions.py");
+    const backend = [...tuple.matchAll(/"([a-z_]+)"/g)].map(match => match[1]);
+    expect(backend.length).toBeGreaterThanOrEqual(10);
+    expect(backend).toContain("texture_pair");
+    for (const code of backend) expect(REASON_CODES as readonly string[]).toContain(code);
+    // the frontend's list starts with the backend's, in its order, then holds the planner's own
+    expect(REASON_CODES.slice(0, backend.length) as readonly string[]).toEqual(backend);
+  });
+
+  test("the «υφή» reason reads between the key and the tempo", () => {
+    expect(describeAuto(["key_clash", "texture_pair", "bpm_close"])).toBe("ασύμβατα κλειδιά · και τα δύο «υφή» · κοντινό BPM");
+    expect(describeAuto(["key_unknown", "texture_pair", "bpm_far"])).toBe("άγνωστο κλειδί · και τα δύο «υφή» · μακρινό BPM");
   });
 
   test("preset names are Greek words, not English with a Greek accent", () => {

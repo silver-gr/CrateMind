@@ -32,7 +32,7 @@ export const FILTER_LABELS: Record<FilterCurve, string> = {
 
 export const REASON_LABELS: Record<ReasonCode, string> = {
   same_key: "ίδιο κλειδί", adjacent_key: "γειτονικό κλειδί", relative_key: "σχετικό κλειδί", key_clash: "ασύμβατα κλειδιά",
-  key_unknown: "άγνωστο κλειδί", bpm_close: "κοντινό BPM", bpm_far: "μακρινό BPM", bpm_out_of_range: "BPM εκτός εύρους pitch",
+  key_unknown: "άγνωστο κλειδί", texture_pair: "και τα δύο «υφή»", bpm_close: "κοντινό BPM", bpm_far: "μακρινό BPM", bpm_out_of_range: "BPM εκτός εύρους pitch",
   bpm_unknown: "άγνωστο BPM", profile_cut: "το προφίλ επιτρέπει cut", profile_blend: "το προφίλ ζητά ανάμειξη",
   no_grid: "χωρίς beatgrid", no_room: "δεν χωρά παράθυρο", exit_cue: "από το exit cue", entry_cue: "στο entry cue",
   grid_estimated: "εκτιμώμενο grid", structure_out: "έξοδος από τη δομή", structure_in: "είσοδος από τη δομή",
