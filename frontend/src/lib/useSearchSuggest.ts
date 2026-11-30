@@ -114,25 +114,25 @@ export function useSearchSuggest(options: SearchSuggestOptions) {
 
 export type SearchSuggest = ReturnType<typeof useSearchSuggest>;
 
-// The last answer of GET /artists/names, kept while the app runs: a later visit starts with it while its own read runs.
+// The last answer of GET /artists/names, kept while the app runs: a later focus starts with it while its own read runs.
 let keptNames: ArtistEntry[] | null = null;
 
-/** The artist names of the suggestions: one light read per page visit, asked for on the field's first focus. */
+/** The artist names of the suggestions: one light read each time the field takes the focus (never per keystroke),
+ *  so a names switch, a list refresh or a scan made while the page stayed open shows on the next focus. */
 export function useArtistNames(): { entries: ArtistEntry[] | null; request(): void } {
   const [entries, setEntries] = useState<ArtistEntry[] | null>(keptNames);
-  const asked = useRef(false);
+  const asking = useRef(false);
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const request = useCallback(() => {
-    if (asked.current) return;
-    asked.current = true;
+    if (asking.current) return;
+    asking.current = true;
     api.artistNames().then(rows => {
       keptNames = artistEntries(rows);
       if (mounted.current) setEntries(keptNames);
     }).catch(() => {
-      // No toast: without the names the list simply offers no artists. The next focus asks again.
-      asked.current = false;
-    });
+      // No toast: without the names the list simply offers no artists, or keeps the last ones.
+    }).finally(() => { asking.current = false; });
   }, []);
   return { entries, request };
 }

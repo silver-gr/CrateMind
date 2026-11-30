@@ -137,7 +137,7 @@ def artist_names(session: Session = Depends(get_session)) -> list[dict]:
     """Every artist with at least one track, as its shown name and the profile's own track count (a collaboration
     EP's members included: never a count by `artist_normalized`), most tracks first. Read-only and light on purpose:
     no review or research JSON. Its callers are the search suggestions of the Library and of the «Καλλιτέχνες»
-    page, which fetch it once per visit, never per keystroke."""
+    page, which fetch it when the field takes the focus, never per keystroke."""
     rows = session.exec(
         select(ArtistProfile.canonical_name, ArtistProfile.track_count)
         .where(ArtistProfile.track_count >= 1)

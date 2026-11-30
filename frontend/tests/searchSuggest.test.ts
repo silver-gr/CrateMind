@@ -176,6 +176,30 @@ test("a track pick writes the artist and the quoted title", () => {
   expect(trackPick("jung| sort:-bpm", 'Jungle "Walk" Remix', "Astrix")).toEqual({ query: 'artist:"Astrix" "Jungle" sort:-bpm', caret: 24 });
 });
 
+test("a track pick writes the artist as the file's row holds it, not as the list shows it", () => {
+  const shown = { id: 37, title: "Halo Rise", artist: "Halo, Drift", original_artist: "Halo ◉ Drift" } as unknown as Track;
+  const noStored = { id: 38, title: "Inside Title", artist: "From Title", original_artist: null } as unknown as Track;
+  const entries = trackEntries([shown, noStored, track(39, "Halo Plain", "Halo")])!;
+  expect(entries.map(e => e.stored)).toEqual(["Halo ◉ Drift", "", undefined]);
+  const [plain, rise] = librarySuggestions("status:approved halo", 20, null, entries);
+  expect(plain).toMatchObject({ title: "Halo Plain", artist: "Halo" });
+  expect(rise).toMatchObject({ id: 37, title: "Halo Rise", artist: "Halo, Drift" }); // the row still reads as the list does
+  expect(applyPick("status:approved halo", rise).query).toBe('status:approved artist:"Halo ◉ Drift" "Halo Rise"');
+  expect(applyPick("status:approved halo", plain).query).toBe('status:approved artist:"Halo" "Halo Plain"');
+  // No stored artist (the shown one was read out of the title): artist: could not match it, so only the title is written.
+  const [inside] = librarySuggestions("inside", 6, null, entries);
+  expect(applyPick("inside", inside).query).toBe('"Inside Title"');
+});
+
+test("a shorter phrase of the typed words matches only at the start of a name or of a word", () => {
+  const list = artists(["Vapor Trail", 3], ["Ástra Nova", 40], ["Forest Kin (Psytrance)", 30], ["Trail Mix", 1]);
+  const songs = tracks([1, "Vapor Trail", "Nova & Pulse"], [2, "Astral Trip", "Other"]);
+  const pick = (marked: string) => { const { query, caret } = at(marked); return names(librarySuggestions(query, caret, list, songs)); };
+  expect(pick("vapor tr|")).toEqual(["Vapor Trail", "Trail Mix", "Vapor Trail", "Astral Trip"]);
+  // One typed word is the whole run: it still matches inside a word.
+  expect(pick("tr|")).toEqual(["Trail Mix", "Vapor Trail", "Ástra Nova", "Forest Kin (Psytrance)", "Astral Trip", "Vapor Trail"]);
+});
+
 test("a picked name survives the query grammar, and every other token stays", () => {
   const before = 'energy:7-9 -retired "old phrase" xx sort:-bpm';
   for (const name of ["1200 Micrograms", "Ajja & Cosmo", "S.U.N. Project", "-Minus-", "Name: With Colon", "O'Reilly", "Σ' αγαπώ", "(Parentheses) Name", 'Mr "Black"', "OR"]) {

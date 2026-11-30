@@ -237,7 +237,7 @@ export const api = {
     const qs = params.toString();
     return req<ArtistProfile[]>(`/artists${qs ? `?${qs}` : ""}`);
   },
-  /** Every artist with a track, most tracks first: the search suggestions' names (one light read per page visit). */
+  /** Every artist with a track, most tracks first: the search suggestions' names (one light read per focus of the field). */
   artistNames: () => req<ArtistName[]>("/artists/names"),
   getArtist: (id: number) => req<ArtistProfile>(`/artists/${id}`),
   compareArtists: () => req<{job: Job; snapshot: string}>("/artists/compare", {method: "POST", body: "{}"}),

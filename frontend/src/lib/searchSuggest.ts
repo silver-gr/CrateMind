@@ -15,11 +15,13 @@ export const MIN_NEEDLE = 2;
 export const RUN_WORDS = 4;
 
 export interface ArtistEntry { name: string; count: number; loose: string }
-export interface TrackEntry { id: number; title: string; artist: string; loose: string }
+/** `stored` is the artist as the file's row holds it, when the list row says so: the spelling `artist:` always matches
+ *  (the shown one can differ: «A ◉ B» is shown as «A, B»). */
+export interface TrackEntry { id: number; title: string; artist: string; stored?: string; loose: string }
 /** `from`/`to` is the span of the query a pick replaces; `needle` is the folded text that matched, for the mark. */
 export type Suggestion =
   | { kind: "artist"; name: string; count: number; needle: string; from: number; to: number }
-  | { kind: "track"; id: number; title: string; artist: string; needle: string; from: number; to: number };
+  | { kind: "track"; id: number; title: string; artist: string; stored?: string; needle: string; from: number; to: number };
 
 const NOT_WORD = /[^\p{L}\p{N}\s]/gu;
 const HAS_WORD = /[\p{L}\p{N}]/u;
@@ -103,7 +105,10 @@ export function trackEntries(rows: readonly Track[] | null): readonly TrackEntry
     const artist = (row.artist ?? "").trim();
     const key = `${loose}\n${foldText(artist)}`;
     const seen = byName.get(key);
-    if (!seen || row.id < seen.id) byName.set(key, { id: row.id, title, artist, loose });
+    if (seen && seen.id <= row.id) continue;
+    const entry: TrackEntry = { id: row.id, title, artist, loose };
+    if (row.original_artist !== undefined) entry.stored = (row.original_artist ?? "").trim();
+    byName.set(key, entry);
   }
   const out = [...byName.values()];
   trackMemo.set(rows, out);
@@ -170,7 +175,7 @@ function trackBefore(a: Ranked<TrackEntry>, b: Ranked<TrackEntry>): boolean {
 const artistRow = (r: Ranked<ArtistEntry>, to: number): Suggestion =>
   ({ kind: "artist", name: r.entry.name, count: r.entry.count, needle: r.needle, from: r.from, to });
 const trackRow = (r: Ranked<TrackEntry>, to: number): Suggestion =>
-  ({ kind: "track", id: r.entry.id, title: r.entry.title, artist: r.entry.artist, needle: r.needle, from: r.from, to });
+  ({ kind: "track", id: r.entry.id, title: r.entry.title, artist: r.entry.artist, stored: r.entry.stored, needle: r.needle, from: r.from, to });
 
 /** The Library's list for the word at the caret: artists first, then tracks, at most `SUGGEST_LIMIT` rows. */
 export function librarySuggestions(
@@ -181,7 +186,8 @@ export function librarySuggestions(
   const last = looseFold(run[run.length - 1].text);
   if (!last) return [];
   // Every suffix of the run is a phrase, longest first. One that starts with a word of punctuation only («& co»)
-  // is the next shorter phrase and is left to it.
+  // is the next shorter phrase and is left to it. A phrase shorter than the whole run must start a name or a word:
+  // in «vapor tr» the «tr» alone never matches inside «Ástra».
   const phrases: { needle: string; words: number; from: number }[] = [];
   for (let i = 0; i < run.length; i++) {
     if (!looseFold(run[i].text)) continue;
@@ -196,7 +202,7 @@ export function librarySuggestions(
       if (!entry.loose.includes(last)) continue;
       for (const phrase of phrases) {
         const match = bestMatch(entry.loose, phrase.needle);
-        if (match) { top.offer({ entry, words: phrase.words, tier: match.tier, needle: phrase.needle, from: phrase.from }); break; }
+        if (match && (phrase === phrases[0] || match.tier < 2)) { top.offer({ entry, words: phrase.words, tier: match.tier, needle: phrase.needle, from: phrase.from }); break; }
       }
     }
     return top;
@@ -227,13 +233,13 @@ const isOr = (t: QueryToken) => !t.field && !t.neg && !t.quoted && t.value === "
 
 /**
  * The query after a pick, and where the caret goes (right after what was inserted). The matched words become
- * `artist:"Name"`, or `artist:"Name" "Title"` for a track (the language has no title field; the artist token is left
- * out for a track without a shown artist). With an artist token inserted, every other positive `artist:` token that
+ * `artist:"Name"`, or `artist:"Name" "Title"` for a track (the language has no title field). A track's artist token
+ * holds the stored spelling when the row gave one, else the shown one, and is left out for a track without one. With an artist token inserted, every other positive `artist:` token that
  * is not next to an OR is dropped: two of them AND together and would show only collaborations (the «Καλλιτέχνες»
  * tab's one-artist rule). Every other token stays byte for byte; tokens are joined by single spaces.
  */
 export function applyPick(query: string, pick: Suggestion): { query: string; caret: number } {
-  const artist = quotable(pick.kind === "artist" ? pick.name : pick.artist);
+  const artist = quotable(pick.kind === "artist" ? pick.name : pick.stored ?? pick.artist);
   const title = pick.kind === "track" ? quotable(pick.title) : null;
   const inserted = [artist !== null ? `artist:"${artist}"` : null, title !== null ? `"${title}"` : null]
     .filter(part => part !== null).join(" ");

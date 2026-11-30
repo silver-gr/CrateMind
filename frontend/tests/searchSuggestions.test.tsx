@@ -89,7 +89,7 @@ test("the two query bars keep their own Enter and gain the list without a new li
   expect(artists).toContain('aria-label="Αναζήτηση καλλιτέχνη"');
   expect(artists).toMatch(/if \(suggest\.onKeyDown\(e\)\) return;\s*if \(e\.key === "Enter"\) runQuery\(query\);/);
   for (const page of [library, artists]) expect(page).not.toContain("cmdk");
-  // The names are read once per visit, on the field's focus; nothing in the suggestions' code asks for a track list.
+  // The names are read on the field's focus, never on a keystroke; nothing in the suggestions' code asks for a track list.
   const hooks = read("lib/useSearchSuggest.ts");
   expect(hooks.match(/api\.\w+/g)).toEqual(["api.artistNames"]);
   expect(read("lib/searchSuggest.ts")).not.toMatch(/\bapi\b|fetch\(/);
