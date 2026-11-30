@@ -94,3 +94,18 @@ test("the two query bars keep their own Enter and gain the list without a new li
   expect(hooks.match(/api\.\w+/g)).toEqual(["api.artistNames"]);
   expect(read("lib/searchSuggest.ts")).not.toMatch(/\bapi\b|fetch\(/);
 });
+
+test("the Library panel's artist search offers the same names; a pick is the row clicked, and Enter stays its own", () => {
+  const panel = read("components/library/LibraryArtists.tsx");
+  expect(panel).toContain('<SuggestionsAnchor suggest={suggest} label="Προτάσεις καλλιτεχνών">');
+  expect(panel).toContain("compute: value => artistSuggestions(value, artistNames.entries)");
+  expect(panel).toContain("{...suggest.inputProps}");
+  expect(panel).toContain("onChange={e => { setSearch(e.target.value); suggest.onInput(e); }}");
+  // The list's keys first; Enter with no row highlighted and the second Escape are the field's own, as before.
+  expect(panel).toMatch(/if \(suggest\.onKeyDown\(e\)\) return;\s*if \(e\.key === "Enter"\) \{\s*const first = shown\[0\];/);
+  // A pick never toggles the artist off: it opens the tracks only when the artist is not the current one.
+  expect(panel).toContain("if (!isCurrent(pick.name)) onOpenArtist(pick.name);");
+  expect(panel).toContain('setView(pick.count === 1 ? "one" : "all");');
+  // While the suggestions are open the field controls them, else the panel's own filtered list.
+  expect(panel).toContain("aria-controls={suggest.open ? suggest.listId : list.loaded && shown.length > 0 ? listId : undefined}");
+});

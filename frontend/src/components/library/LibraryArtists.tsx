@@ -9,6 +9,9 @@ import { foldText, tokenizeQuery } from "../../lib/queryGrammar";
 import { getLunaGenreResult } from "../../lib/artistGenreResults";
 import { artistGenre, awaitingReview, filterArtists, isConfirmedArtist } from "../../lib/libraryArtists";
 import { useArtists } from "../../lib/useArtists";
+import { artistSuggestions } from "../../lib/searchSuggest";
+import { useArtistNames, useSearchSuggest } from "../../lib/useSearchSuggest";
+import { SuggestionsAnchor } from "../SearchSuggestions";
 import { copyText } from "../../lib/clipboard";
 import { artistMenuEntries } from "../../lib/menus/artistMenu";
 import { ActionContextMenu } from "../ui/context-menu";
@@ -64,7 +67,6 @@ function LibraryArtists({
   const [savingReview, setSavingReview] = useState(false);
   const listId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
-  const searchRef = useRef<HTMLInputElement>(null);
   // After a confirmed genre the card (and in «Προς επιβεβαίωση» the row) unmounts: focus goes to the row, else the next one.
   const refocus = useRef<number[] | null>(null);
 
@@ -95,6 +97,23 @@ function LibraryArtists({
   );
   const isCurrent = (name: string) => currentArtists.has(foldText(name));
 
+  // Suggestions under the search, as on the «Καλλιτέχνες» page: every artist's name, read when the field takes the
+  // focus. A pick is the artist's row clicked: the search and the view show the row, and the Library shows the tracks.
+  const artistNames = useArtistNames();
+  const suggest = useSearchSuggest({
+    compute: value => artistSuggestions(value, artistNames.entries),
+    onFocus: artistNames.request,
+    onPick: pick => {
+      if (pick.kind !== "artist") return;
+      setSearch(pick.name);
+      setView(pick.count === 1 ? "one" : "all");
+      if (!isCurrent(pick.name)) onOpenArtist(pick.name);
+      return pick.name.length;
+    },
+  });
+  const refreshSuggestions = suggest.refresh;
+  useEffect(() => refreshSuggestions(), [artistNames.entries, refreshSuggestions]);
+
   useEffect(() => {
     const ids = refocus.current;
     if (!ids) return;
@@ -104,7 +123,7 @@ function LibraryArtists({
     const target = ids
       .map(id => rootRef.current?.querySelector<HTMLElement>(`[data-artist-row="${id}"]`))
       .find(el => el != null);
-    (target ?? searchRef.current)?.focus();
+    (target ?? suggest.inputRef.current)?.focus();
   }, [shown]);
 
   // A right-click on a row: its click, the review card's toggle while a result waits, and the name.
@@ -155,13 +174,16 @@ function LibraryArtists({
         </Tip>
       </div>
       <div className="panel-head-edge shrink-0 space-y-2 px-3 pt-2.5 pb-2.5">
+        <SuggestionsAnchor suggest={suggest} label="Προτάσεις καλλιτεχνών">
         <SearchField
             size="sm"
-            ref={searchRef}
+            ref={suggest.inputRef}
+            {...suggest.inputProps}
             type="search"
             value={search}
-            onChange={e => setSearch(e.target.value)}
+            onChange={e => { setSearch(e.target.value); suggest.onInput(e); }}
             onKeyDown={e => {
+              if (suggest.onKeyDown(e)) return;
               if (e.key === "Enter") {
                 const first = shown[0];
                 if (first && !isCurrent(first.canonical_name)) onOpenArtist(first.canonical_name);
@@ -173,10 +195,11 @@ function LibraryArtists({
               }
             }}
             aria-label="Αναζήτηση καλλιτέχνη"
-            aria-controls={list.loaded && shown.length > 0 ? listId : undefined}
+            aria-controls={suggest.open ? suggest.listId : list.loaded && shown.length > 0 ? listId : undefined}
             placeholder="Αναζήτηση καλλιτέχνη…"
             className="text-xs md:text-xs"
           />
+        </SuggestionsAnchor>
         {loaded && !error && (
           <div role="group" aria-label="Προβολή" className="flex flex-wrap gap-1.5">
             {/* «Όλοι» has no count: the total is the line above. */}
