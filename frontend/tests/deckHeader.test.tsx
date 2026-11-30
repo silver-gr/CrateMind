@@ -4,7 +4,8 @@ import { renderToString } from 'react-dom/server';
 import { DeckHeader, DeckOverview } from '../src/components/DeckHeader';
 import { FxRackPanel, fxPresetFilter } from '../src/components/FxRackPicker';
 import { Knob, knobArc } from '../src/components/ui/Knob';
-import { engage, release, resetFxRack, selectPreset, setAvailable, setNodeState } from '../src/lib/fxRack';
+import { engage, release, resetFxRack, selectPreset, setAvailable, setNodeState, setSlider } from '../src/lib/fxRack';
+import { presetById } from '../src/lib/fxRack/presets';
 import type { Track, TrackCue } from '../src/lib/types';
 
 const track: Track = { id: 503, absolute_path: '/synthetic/track.wav', file_name: 'track.wav', extension: 'wav', title: 'Συνθετικό', missing: false, play_count: 0 };
@@ -167,6 +168,86 @@ describe('deck FX row', () => {
     setAvailable(false);
     expect(button(fx())).toContain('disabled=""');
     expect(button(fx())).toContain('title="Τα εφέ δεν είναι διαθέσιμα."');
+  });
+
+  const at = (html: string, label: string) => html.indexOf(`aria-label="${label}`);
+  const sliderTag = (html: string, name: string) => html.match(new RegExp(`<div role="slider"[^>]+aria-label="${name}, Deck B"[^>]*>`))?.[0] ?? '';
+
+  test('an effect without a length shows its slider in BEATS\' place, at its mark until it is moved', () => {
+    selectPreset('B', 'lowpass');
+    const html = fx();
+    const tag = sliderTag(html, 'Αιχμή');
+    expect(tag).toContain('aria-valuetext="+12 dB"');
+    expect(tag).toContain('aria-valuemin="0" aria-valuemax="100" aria-valuenow="84"');
+    expect(tag).toContain('data-orientation="horizontal"');
+    expect(tag).toContain('class="cm-fader relative h-9 w-full ');
+    // Its parts take no pointer events: the fill is removed under the pointer at the mark, which would lose the leave.
+    expect(tag).toContain('span]:pointer-events-none"');
+    expect(html).toContain('>ΑΙΧΜΗ</span>');
+    expect(html).toContain(`data-tip="${presetById('lowpass')!.slider!.line} Διπλό κλικ: πίσω στο σημάδι."`);
+    expect(html).toContain('<div class="min-w-0 flex-[0_1_132px]"><div class="flex w-full min-w-0 flex-col items-center"');
+    expect(html).not.toContain('Λιγότερα beats');
+    expect(html).not.toContain('Αυτό το εφέ δεν έχει beats');
+    // At the mark there is no fill: only the slot, the mark and the cap.
+    expect(html).not.toContain('data-slot="slider-range" class="absolute top-1/2 h-1');
+    expect(html.split('data-slider-mark').length).toBe(2);
+    const order = ['Επιλογή εφέ, Deck B', 'Εφέ, Deck B', 'Αιχμή, Deck B', 'Ποσότητα εφέ, Deck B'].map(label => at(html, label));
+    expect(order.every((x, i) => x > -1 && (i === 0 || x > order[i - 1]))).toBe(true);
+    // The row keeps its own classes and WET's value.
+    expect(html).toContain('class="flex h-12 min-w-0 items-center gap-1.5"');
+    expect(html).toContain('aria-valuetext="70 %"');
+
+    setSlider('B', 1);
+    const moved = fx();
+    expect(sliderTag(moved, 'Αιχμή')).toContain('aria-valuetext="+15 dB"');
+    expect(sliderTag(moved, 'Αιχμή')).toContain('aria-valuenow="100"');
+    expect(moved).toContain('data-slot="slider-range" class="absolute top-1/2 h-1');
+  });
+
+  test('every effect without a length but Reverse has the slider, with its own name', () => {
+    const names: Record<string, string> = { lowpass: 'ΑΙΧΜΗ', highpass: 'ΑΙΧΜΗ', bandpass: 'ΕΥΡΟΣ', 'noise-sweep': 'ΕΥΡΟΣ', 'bit-crusher': 'ΚΑΤΕΒΑΣΜΑ', lofi: 'ΘΑΜΠΩΜΑ', 'noise-layer': 'ΟΥΡΑ', grinder: 'ΑΝΟΙΓΜΑ' };
+    for (const [id, name] of Object.entries(names)) {
+      selectPreset('B', id);
+      const html = fx();
+      expect(html).toContain(`>${name}</span>`);
+      expect(html).toContain('flex-[0_1_132px]');
+      expect(html.split('role="slider"').length).toBe(3); // the slider and WET
+    }
+  });
+
+  test('an effect with a length keeps BEATS and shows its slider between BEATS and WET, hidden on a narrow deck', () => {
+    selectPreset('B', 'echo');
+    const html = fx();
+    expect(sliderTag(html, 'Χρώμα')).toContain('aria-valuetext="9 kHz"');
+    expect(html).toContain('>ΧΡΩΜΑ</span>');
+    expect(html).toContain('<div class="min-w-0 flex-[0_1_78px] @max-[184px]/deckinfo:hidden">');
+    const order = ['Εφέ, Deck B', 'Λιγότερα beats', 'Χρώμα, Deck B', 'Ποσότητα εφέ, Deck B'].map(label => at(html, label));
+    expect(order.every((x, i) => x > -1 && (i === 0 || x > order[i - 1]))).toBe(true);
+    for (const [id, label] of [['reverb', 'Χρώμα'], ['gate', 'Άνοιγμα'], ['auto-filter', 'Αιχμή']] as const) {
+      selectPreset('B', id);
+      const other = fx();
+      expect(sliderTag(other, label)).not.toBe('');
+      expect(other).toContain('aria-label="Λιγότερα beats"');
+      expect(other).toContain('flex-[0_1_78px] @max-[184px]/deckinfo:hidden');
+    }
+  });
+
+  test('Reverse and an effect with a fixed length render the row as before: no slider but WET', () => {
+    for (const id of ['reverse', 'polyrhythmic-delay', 'flanger', 'roll']) {
+      selectPreset('B', id);
+      const html = fx();
+      expect(html.split('role="slider"').length).toBe(2);
+      expect(html).not.toContain('cm-fader');
+      expect(html).toContain('aria-label="Λιγότερα beats"');
+    }
+    selectPreset('B', 'reverse');
+    expect(fx()).toContain('aria-label="Αυτό το εφέ δεν έχει beats"');
+  });
+
+  test('the slider is inert and dimmed while the effects are unavailable', () => {
+    selectPreset('B', 'lowpass');
+    setAvailable(false);
+    expect(fx()).toContain('<div inert="" class="min-w-0 flex-[0_1_132px] opacity-40">');
   });
 });
 

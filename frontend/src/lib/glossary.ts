@@ -221,6 +221,15 @@ const BASE_TERMS: readonly GlossaryTerm[] = [
     see: ["eq", "crossfader"],
   },
   {
+    id: "resonance",
+    term: "Αιχμή (resonance)",
+    aka: "resonance ρεζονάνς αιχμή φίλτρου q σφύριγμα",
+    what: "Μια ενίσχυση ακριβώς στη συχνότητα όπου κόβει ένα φίλτρο. Στα εφέ Lowpass, Highpass και Auto Filter τη ρυθμίζει ο slider «Αιχμή» στη σειρά εφέ.",
+    hear: "Χωρίς αιχμή το φίλτρο κόβει καθαρά. Με πολλή αιχμή σφυρίζει εκεί που κόβει, και το σφύριγμα ανεβαίνει ή κατεβαίνει όσο γυρίζεις το WET.",
+    act: "Σύρε τον slider, ή γύρισε το BEATS του controller στο Lowpass και στο Highpass. Το σημάδι πάνω στη γραμμή είναι η αρχική θέση, όπου το εφέ ακούγεται όπως πάντα: διπλό κλικ σε φέρνει πίσω εκεί.",
+    see: ["filter", "eq"],
+  },
+  {
     id: "crossfader",
     term: "Crossfader",
     aka: "κροσφέιντερ μίξη decks",

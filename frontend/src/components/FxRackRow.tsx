@@ -2,8 +2,9 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Knob } from "./ui/Knob";
 import { FxRackPicker } from "./FxRackPicker";
+import { FxParamSlider } from "./FxParamSlider";
 import { cn } from "@/lib/cn";
-import { deckBeatsIndex, engage, getFxRack, latchHeld, release, saveFxRackNow, setAmount, setBeats, stepBeats, subscribe, useFxRackDeck } from "../lib/fxRack";
+import { deckBeatsIndex, deckSlider, engage, getFxRack, latchHeld, release, saveFxRackNow, setAmount, setBeats, stepBeats, subscribe, useFxRackDeck } from "../lib/fxRack";
 import { KNOB_ID } from "../lib/knobFlash";
 import { beatsLabel, beatsNote, beatsValue, needsBpm, presetById } from "../lib/fxRack/presets";
 import { effectiveBpm } from "../lib/tempo";
@@ -105,9 +106,12 @@ function BeatsStepper({ deck, presetId, index }: { deck: DeckId; presetId: strin
 
 /**
  * One deck's FX rows under the remaining time: the preset picker on a line of its own (the info column's width, 248 px on a
- * roomy deck) under a hairline, then the FX button, BEATS and the WET knob together at the cover's side. The second line is 48 px
- * high: the 36 px WET knob with its name under it. Reads and writes only the fxRack store. States are static colour changes, so
- * the rows never move or resize.
+ * roomy deck) under a hairline, then the FX button, BEATS and the WET knob together at the cover's side. An effect without a
+ * length shows its slider in BEATS' place (up to 132 px, shrinking with the column; Reverse has none and keeps «—»); an effect
+ * that has both keeps BEATS and shows its slider between BEATS and WET (78 px, gone under a 184 px column, where the 56 px it
+ * needs are not there; the row says nothing in its place). The second line is 48 px high: the 36 px WET knob with its name
+ * under it, and the slider's 36 px track with its name on the same line. Reads and writes only the fxRack store. States are
+ * static colour changes, so the rows never move or resize.
  */
 export function FxRackRow({ deck, mirrored, track }: { deck: DeckId; mirrored: boolean; track: Track }) {
   const d = useFxRackDeck(deck);
@@ -115,6 +119,14 @@ export function FxRackRow({ deck, mirrored, track }: { deck: DeckId; mirrored: b
   const preset = presetById(d.preset);
   const noBpm = effectiveBpm(track) == null;
   const blocked = !!preset && noBpm && needsBpm(preset);
+  const slider = preset?.slider;
+  // `key`: another effect is another slider, so a drag never carries over. Saved at once on let-go, as WET.
+  const sliderBox = slider && (
+    <div inert={!available} onPointerUp={saveFxRackNow} onKeyUp={saveFxRackNow}
+      className={cn("min-w-0", slider.place === "stepper" ? "flex-[0_1_132px]" : "flex-[0_1_78px] @max-[184px]/deckinfo:hidden", !available && "opacity-40")}>
+      <FxParamSlider key={d.preset} deck={deck} slider={slider} s={deckSlider(d)} controlId={slider.place === "stepper" ? KNOB_ID.fxSlider(deck) : undefined} />
+    </div>
+  );
   const title = !available ? UNAVAILABLE : blocked && !d.on ? NEEDS_BPM : d.releasing ? "Σβήνει στην επόμενη φράση" : FX_TITLE;
   return (
     <div role="group" aria-label={`Εφέ Deck ${deck}`} className="flex min-w-0 shrink-0 flex-col gap-2">
@@ -123,7 +135,7 @@ export function FxRackRow({ deck, mirrored, track }: { deck: DeckId; mirrored: b
         <FxRackPicker deck={deck} mirrored={mirrored} presetId={d.preset} noBpm={noBpm} disabled={!available} />
       </div>
       <div className={cn("flex h-12 min-w-0 items-center gap-1.5", mirrored && "flex-row-reverse")}>
-        {/* The spare width sits at the deck's outer side, so FX, BEATS and WET stand together beside the cover. */}
+        {/* The spare width sits at the deck's outer side, so FX, BEATS (or the slider) and WET stand together beside the cover. */}
         <span aria-hidden className="min-w-0 flex-1" />
         <span className="relative shrink-0">
           {/* Pressable while on even without a BPM, so a running effect can always be turned off. */}
@@ -131,7 +143,8 @@ export function FxRackRow({ deck, mirrored, track }: { deck: DeckId; mirrored: b
           {d.tail && <span role="img" aria-label="Ακούγεται ακόμα η ουρά του εφέ" title="Ακούγεται ακόμα η ουρά του εφέ"
             className={cn("pointer-events-none absolute -top-[3px] size-1.5 rounded-full bg-[var(--deck)]", mirrored ? "-left-[3px]" : "-right-[3px]")} />}
         </span>
-        <BeatsStepper deck={deck} presetId={d.preset} index={deckBeatsIndex(d)} />
+        {slider?.place === "stepper" ? sliderBox : <BeatsStepper deck={deck} presetId={d.preset} index={deckBeatsIndex(d)} />}
+        {slider?.place === "beside" && sliderBox}
         {/* Saved at once when the knob is let go (pointer or key); otherwise the store saves after 500 ms idle. */}
         <div inert={!available} onPointerUp={saveFxRackNow} onKeyUp={saveFxRackNow} className={cn("shrink-0 [--cm-knob:36px]", !available && "opacity-40")}>
           <Knob unipolar label="WET" controlId={KNOB_ID.fxWet(deck)} ariaLabel={`Ποσότητα εφέ, Deck ${deck}`} value={d.amount * 2 - 1}

@@ -15,12 +15,21 @@ export const KNOB_ID = {
   cueGain: "cueGain",
   cueMix: "cueMix",
   fxWet: (deck: DeckId) => `fxWet:${deck}`,
+  /** The slider that stands in BEATS' place on that deck's effect (FxParamSlider); the BEATS encoder moves it. */
+  fxSlider: (deck: DeckId) => `fxSlider:${deck}`,
 } as const;
 
 /** The knob a decoded MIDI output turns and the value it sends, or null when it turns no on-screen knob. `fxDeck` is the
- * deck the shared Wet/Dry knob acts on now (none: it turns nothing); `key` names the physical knob when it is not the id. */
-export function knobMove(o: MidiOutput, fxDeck: DeckId | null = null): { id: string; value: number; key?: string } | null {
-  if (o.kind === "fxrack") return o.control === "amount" && fxDeck ? { id: KNOB_ID.fxWet(fxDeck), value: o.value, key: "fxWet" } : null;
+ * deck the shared Wet/Dry knob and the BEATS encoder act on now (none: they turn nothing); `key` names the physical knob
+ * when it is not the id. A BEATS click is `relative`: the encoder has no position, so every click is a move. It names the
+ * deck's slider in BEATS' place; on an effect that keeps its stepper nothing listens there. */
+export function knobMove(o: MidiOutput, fxDeck: DeckId | null = null): { id: string; value: number; key?: string; relative?: true } | null {
+  if (o.kind === "fxrack") {
+    if (!fxDeck) return null;
+    if (o.control === "amount") return { id: KNOB_ID.fxWet(fxDeck), value: o.value, key: "fxWet" };
+    if (o.control === "beats") return { id: KNOB_ID.fxSlider(fxDeck), value: o.value, relative: true };
+    return null;
+  }
   if (o.kind !== "mixer") return null;
   if (o.control === "eq") return { id: KNOB_ID.eq(o.deck, o.band), value: o.value };
   if (o.control === "trim" || o.control === "filter") return { id: KNOB_ID[o.control](o.deck), value: o.value };
@@ -46,7 +55,8 @@ export function onKnobMove(id: string, fn: () => void): () => void {
 
 /**
  * The bridge's side: announces a knob when the controller sends it a new value. The first value of each knob after a connect
- * (the position dump) is only its baseline, so connecting the controller flashes nothing; `reset` on disconnect.
+ * (the position dump) is only its baseline, so connecting the controller flashes nothing; `reset` on disconnect. A
+ * relative encoder (BEATS) sends no dump, so each of its clicks is announced.
  */
 export function createKnobMoves(announce: (id: string) => void = announceKnob, fxDeck: () => DeckId | null = () => null) {
   const last = new Map<string, number>(); // per physical knob, so a change of the Wet/Dry knob's deck is no new baseline
@@ -54,6 +64,7 @@ export function createKnobMoves(announce: (id: string) => void = announceKnob, f
     note(o: MidiOutput) {
       const move = knobMove(o, fxDeck());
       if (!move) return;
+      if (move.relative) { announce(move.id); return; }
       const key = move.key ?? move.id;
       const prev = last.get(key);
       last.set(key, move.value);

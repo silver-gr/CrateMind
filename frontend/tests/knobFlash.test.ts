@@ -37,7 +37,7 @@ describe("which knob a controller message turns", () => {
     expect(knobMove(decode([0xb8, 0x04, 64])[0], "B")).toEqual({ id: KNOB_ID.fxWet("B"), value: 64 / 127, key: "fxWet" });
     expect(knobMove(decode([0xb8, 0x04, 64])[0])).toBeNull(); // no deck to act on: it turns no on-screen knob
   });
-  test("faders, the jog, buttons and the Beats encoder turn no knob", () => {
+  test("faders, the jog, buttons and the Beats encoder with no deck turn no knob", () => {
     for (const msg of [[0xb0, 0x1c, 64], [0xbf, 0x08, 64], [0xbe, 0x23, 64], [0xb0, 0x06, 1], [0x90, 0x00, 127], [0xb8, 0x05, 1]] as [number, number, number][]) {
       for (const o of decode(msg)) expect(knobMove(o)).toBeNull();
     }
@@ -72,6 +72,44 @@ describe("the bridge announces a knob only when the controller moves it", () => 
     deck = "B";
     moves.note(wet(0.4)); // the same physical knob moved again: Deck B's WET shows at once
     expect(seen).toEqual(["fxWet:A", "fxWet:B"]);
+  });
+});
+
+describe("the BEATS encoder and the slider in BEATS' place", () => {
+  test("a click names the slider of the deck it acts on; with Shift (next effect) or without a deck it names nothing", () => {
+    expect(knobMove(decode([0xb8, 0x05, 1])[0], "A")).toEqual({ id: KNOB_ID.fxSlider("A"), value: 1, relative: true });
+    expect(knobMove(decode([0xb8, 0x05, 127])[0], "B")).toEqual({ id: KNOB_ID.fxSlider("B"), value: -1, relative: true });
+    expect(knobMove(decode([0xb8, 0x05, 1])[0])).toBeNull();
+    const shifted = createMidiState();
+    decodeMidi([0x90, 0x20, 127], shifted);
+    const step = decodeMidi([0xb8, 0x05, 1], shifted);
+    expect(step).toEqual([{ kind: "fxrack", control: "step", value: 1 }]);
+    expect(knobMove(step[0], "A")).toBeNull();
+    expect(decode([0xb9, 0x05, 1])).toEqual([]); // the twin message stays unused
+  });
+  test("every click is announced, the first one too: a relative encoder has no baseline", () => {
+    const seen: string[] = [];
+    let deck: "A" | "B" | null = "A";
+    const moves = createKnobMoves(id => seen.push(id), () => deck);
+    const state = createMidiState();
+    for (const msg of [[0xb8, 0x05, 1], [0xb8, 0x05, 1], [0xb8, 0x05, 127]] as [number, number, number][]) decodeMidi(msg, state).forEach(o => moves.note(o));
+    expect(seen).toEqual(["fxSlider:A", "fxSlider:A", "fxSlider:A"]);
+    deck = null;
+    decodeMidi([0xb8, 0x05, 1], state).forEach(o => moves.note(o));
+    deck = "B";
+    decodeMidi([0x90, 0x20, 127], state).forEach(o => moves.note(o));
+    decodeMidi([0xb8, 0x05, 1], state).forEach(o => moves.note(o)); // Shift + BEATS: the next effect, no pill
+    expect(seen).toHaveLength(3);
+  });
+  test("the slider's pill shows for a second after the last click; WET's does not", () => {
+    const clock = fakeTimers();
+    const shown: string[] = [];
+    const stops = [KNOB_ID.fxSlider("A"), KNOB_ID.fxWet("A"), KNOB_ID.fxSlider("B")].map(id => watchKnobFlash(id, on => shown.push(`${id}:${on}`), clock.timers));
+    createKnobMoves(undefined, () => "A").note({ kind: "fxrack", control: "beats", value: 1 });
+    expect(shown).toEqual(["fxSlider:A:true"]);
+    clock.advance(KNOB_FLASH_MS);
+    expect(shown).toEqual(["fxSlider:A:true", "fxSlider:A:false"]);
+    stops.forEach(s => s());
   });
 });
 
