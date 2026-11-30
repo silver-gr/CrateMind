@@ -88,7 +88,7 @@ export const GATE_HINT: Record<MixGate, string> = {
 };
 export const UNKNOWN_HINT: Record<UnknownReason, string> = {
   unmeasured: "Το κομμάτι δεν έχει αναλυθεί ακόμα. Τρέξε «BPM + Key · μόνο νέα» στις Ρυθμίσεις.",
-  unscored: "Το grid μετρήθηκε πριν το CrateMind αρχίσει να ελέγχει ποιο beat είναι το 1 του bar. Όρισε το downbeat, ή τρέξε «Επανανάλυση» στις Ρυθμίσεις.",
+  unscored: "Το grid μετρήθηκε πριν το CrateMind αρχίσει να ελέγχει ποιο beat είναι το 1 του bar. Όρισε το downbeat, ή τρέξε «BPM + Key · μόνο νέα» στις Ρυθμίσεις.",
   failed: "Τα μετρημένα στοιχεία του κομματιού δεν διαβάστηκαν.",
 };
 export const BREAK_UNSURE_HINT = "Χωρίς σίγουρη δομή το CrateMind δεν ξέρει τα breaks.";

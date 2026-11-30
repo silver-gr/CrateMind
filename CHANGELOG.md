@@ -19,7 +19,7 @@ The track's taste profile is rebuilt around what a DJ can rate in four presses a
 > - **On «Χαρακτηρισμός tracks», keys 9, 0 and P do nothing in the DJ profile.** Energy is 1–5, darkness Shift + 1–5, and 6–8 are now the melody bands.
 > - **The controller's AUTO LOOP and SAMPLE pads write other things than before** (see Changed). The new pad layout is not yet tried on the controller.
 > - **The search word `risky` is now a filter,** as `approved` is, and no longer free text.
-> - **«Mix» can read «άγνωστο»:** a track that is not analysed yet, or whose grid was measured before 27 November (before CrateMind checked the first beat of the bar). Such a grid is not in the queue «Χρειάζονται downbeat» either; your own downbeat or «Επανανάλυση» settles it.
+> - **«Mix» can read «άγνωστο»:** a track that is not analysed yet, or whose grid was measured before 27 November (before CrateMind checked the first beat of the bar). Such a grid is not in the queue «Χρειάζονται downbeat» either. Run «BPM + Key · μόνο νέα» once: it measures those grids again and fills the check, so it reads each such track's audio once (on a library analysed before 27 November that is nearly every track; BPM, key and the grids themselves stay as they are). Tracks whose first beat of the bar turns out to be a guess then join the queue. Your own downbeat also settles a track.
 > - **The therapy profile is unchanged:** its editor, sliders, keys, pads and vocabulary are as they were.
 > - **An older version on the same library:** the profile has no new column, so 0.9.0 still opens the library and exchange files go both ways. It shows the old editors, a track whose role is «άνοιγμα» reads there as «opener», and it does not show «Φωνή» or «Ρίσκο για το floor».
 

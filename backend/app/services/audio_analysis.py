@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Mapping, Optional
 
 import numpy as np
-from sqlalchemy import and_, func, or_
+from sqlalchemy import and_, func, not_, or_
 from scipy import signal
 from sqlmodel import Session, select
 from ..config import get_settings
@@ -633,8 +633,8 @@ _CONSENSUS_COLUMNS = ["bpm_consensus", "bpm_consensus_sources", "bpm_needs_revie
 
 def _grid_targets(session, *, force: bool, track_ids: list[int] | None, limit: int | None) -> list[int]:
     """Tracks that need CrateMind's own beat grid or their structure: none stored for the current
-    version of either, or a structure measured in a tempo octave the track's BPM no longer has. Its
-    own selection, so a backlog never re-runs BPM, key or providers."""
+    version of either, a structure measured in a tempo octave the track's BPM no longer has, or a
+    grid without its bar-line score. Its own selection, so a backlog never re-runs BPM, key or providers."""
     stmt = select(Track.id).where(Track.missing == False)  # noqa: E712
     if track_ids is not None:
         stmt = stmt.where(ids_in(Track.id, track_ids))
@@ -645,12 +645,25 @@ def _grid_targets(session, *, force: bool, track_ids: list[int] | None, limit: i
         )
         structure = select(TrackStructure.track_id).where(TrackStructure.version == track_structure.VERSION)
         stmt = stmt.where(or_(Track.id.not_in(grid), Track.id.not_in(structure),
+                              Track.id.in_(select(TrackBeatgrid.track_id).where(_unscored_grid())),
                               ids_in(Track.id, _off_octave_structures(session)),
                               ids_in(Track.id, _off_timeline_grids(session, track_ids))))
     stmt = stmt.order_by(Track.id)
     if limit is not None:
         stmt = stmt.limit(limit)
     return list(session.exec(stmt).all())
+
+
+def _unscored_grid():
+    """An own current grid a deck is served (confident, with an anchor) that holds no bar-line score:
+    one measured before the score was stored (2026-11-27). The only-new grid phase measures it again,
+    once: whatever a measurement stores no longer matches (a grid found carries its score, "no grid"
+    has no anchor), and a failed decode stores nothing, so it is tried again like any other. The
+    coalesces keep it from ever being NULL, so `not_()` of it is safe."""
+    grid = TrackBeatgrid
+    return and_(grid.source == beatgrid_detect.SOURCE, grid.source_version == beatgrid_detect.VERSION,
+                grid.anchor_s.is_not(None), func.coalesce(grid.bpm, 0) > 0,
+                func.coalesce(grid.confidence, 0) >= beatgrid_detect.MIN_CONFIDENCE, grid.downbeat_confidence.is_(None))
 
 
 def _off_octave_structures(session) -> list[int]:
@@ -813,17 +826,20 @@ def _store_structure(session, track_id: int, structure: Optional[track_structure
 
 def detect_grids(session, track_ids: list[int], *, force: bool = False, job=None, done: int = 0) -> dict:
     """Detect and store CrateMind's beat grid and the structure along it for `track_ids`. A track
-    whose grid is current keeps it and only gets its structure. Touches only track_beatgrids rows
+    whose grid is current keeps it and only gets its structure; a grid without its bar-line score
+    (`_unscored_grid`) is not current. Touches only track_beatgrids rows
     with source "cratemind" and track_structures. A file that fails to decode stores nothing and is
     tried again next run."""
     made = failed = structures = structures_failed = 0
     if not track_ids or stop_requested():
         return {"grids": 0, "grids_failed": 0, "structures": 0, "structures_failed": 0}
     tracks = session.exec(select(Track).where(ids_in(Track.id, track_ids))).all()
-    # A row not marked with the deck's time zero is one _off_timeline_grids found off it: measured again.
+    # A row not marked with the deck's time zero is one _off_timeline_grids found off it: measured again,
+    # and so is a served grid without its bar-line score.
     current = {} if force else {row.track_id: row for row in session.exec(select(TrackBeatgrid).where(
         ids_in(TrackBeatgrid.track_id, track_ids), TrackBeatgrid.source == beatgrid_detect.SOURCE,
-        TrackBeatgrid.source_version == beatgrid_detect.VERSION, TrackBeatgrid.source_uuid == mp3_timing.TIMELINE)).all()}
+        TrackBeatgrid.source_version == beatgrid_detect.VERSION, TrackBeatgrid.source_uuid == mp3_timing.TIMELINE,
+        not_(_unscored_grid()))).all()}
     after_decks = _after_decks(session, job)
     with _pool() as ex:
         futures = {}

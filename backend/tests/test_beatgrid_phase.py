@@ -166,7 +166,7 @@ def test_a_stored_grid_only_gets_its_structure(db, monkeypatch):
     for track in tracks.values():
         db.add(track)
     db.commit()
-    own = dict(source=bd.SOURCE, source_version=bd.VERSION, imported_at=stamp)
+    own = dict(source=bd.SOURCE, source_version=bd.VERSION, imported_at=stamp, downbeat_confidence=0.6)   # scored: kept
     db.add(TrackBeatgrid(track_id=tracks["steady"].id, bpm=140.0, straight=True, anchor_s=0.25, confidence=0.97, **own))
     db.add(TrackBeatgrid(track_id=tracks["listed"].id, bpm=139.5, straight=False, anchor_s=0.88, confidence=0.9,
                          beats=np.asarray([0.02, 0.45, 0.88], dtype="<f4").tobytes(), first_downbeat_index=2, **own))
@@ -331,7 +331,7 @@ def test_pressing_half_or_double_re_reads_the_structure_only(db, monkeypatch):
     stamp = datetime(2026, 11, 14, tzinfo=UTC)
     track = Track(absolute_path="/doubled.wav", analyzed_at=stamp, bpm_analyzed=140.0, bpm_grid=140.0)
     db.add(track); db.commit()
-    db.add(TrackBeatgrid(track_id=track.id, bpm=140.0, straight=True, anchor_s=0.25, confidence=0.97,
+    db.add(TrackBeatgrid(track_id=track.id, bpm=140.0, straight=True, anchor_s=0.25, confidence=0.97, downbeat_confidence=0.6,
                          source=bd.SOURCE, source_version=bd.VERSION, imported_at=stamp)); db.commit()
 
     aa.analyze_all(db, only_unprocessed=True, local_only=True)
@@ -517,17 +517,56 @@ def test_the_bar_line_confidence_is_stored_with_the_grid_and_cleared_with_it(db)
     assert _own(db, track).downbeat_confidence is None
 
 
-def test_an_only_new_run_fills_it_for_new_grids_and_leaves_old_rows_alone(db, grid_calls):
-    old, new = Track(absolute_path="/lib/old.wav"), Track(absolute_path="/lib/new.wav")
-    db.add(old); db.add(new); db.commit()
-    db.add(TrackBeatgrid(track_id=old.id, source=bd.SOURCE, source_version=bd.VERSION, source_uuid=aa.mp3_timing.TIMELINE,
-                         bpm=140.0, straight=True, anchor_s=0.25, confidence=0.95, first_downbeat_index=0))
-    db.add(TrackStructure(track_id=old.id, version=ts.VERSION, quality=None, data=None))
+def _current(db, path, **grid):
+    """A track with a current own row (on the deck's time zero) and a current structure: nothing else selects it."""
+    track = Track(absolute_path=path)
+    db.add(track); db.commit()
+    db.add(TrackBeatgrid(track_id=track.id, source=bd.SOURCE, source_version=bd.VERSION, source_uuid=aa.mp3_timing.TIMELINE,
+                         **{"straight": True, **grid}))
+    db.add(TrackStructure(track_id=track.id, version=ts.VERSION, quality=None, data=None))
     db.commit()
+    return track
+
+
+SERVED = dict(bpm=140.0, anchor_s=0.25, confidence=0.95, first_downbeat_index=0)
+
+
+def test_an_only_new_run_measures_an_unscored_grid_again_once(db, grid_calls):
+    """A confident grid from before the score existed: the only-new run measures the grid itself again (the
+    fixture fails a structure-only read), and the scored row is then left alone."""
+    old = _current(db, "/lib/old.wav", **SERVED)
+    scored = _current(db, "/lib/scored.wav", **SERVED, downbeat_confidence=0.3)
+    weak = _current(db, "/lib/weak.wav", **{**SERVED, "confidence": bd.MIN_CONFIDENCE - 0.01})   # not a served grid
+    none = _current(db, "/lib/none.wav", confidence=0.0)                        # "no grid", remembered
+    db.add(TrackBeatgrid(track_id=scored.id, source="djay", bpm=140.0, straight=True, anchor_s=0.1, confidence=0.99))
+    db.commit()                                                                 # a djay row never has a score
+    new = Track(absolute_path="/lib/new.wav")
+    db.add(new); db.commit()
+
+    assert aa._grid_targets(db, force=False, track_ids=None, limit=None) == [old.id, new.id]
     aa.analyze_all(db, only_unprocessed=True, local_only=True)
-    assert [c[0] for c in grid_calls] == ["/lib/new.wav"]                      # no forced re-analysis
-    assert _own(db, old).downbeat_confidence is None                            # filled only when measured again
-    assert _own(db, new).downbeat_confidence == 0.6
+    assert sorted(c[0] for c in grid_calls) == ["/lib/new.wav", "/lib/old.wav"]
+    assert _own(db, old).downbeat_confidence == 0.6 and _own(db, new).downbeat_confidence == 0.6
+    assert _own(db, scored).downbeat_confidence == 0.3
+    assert _own(db, weak).downbeat_confidence is None and _own(db, none).downbeat_confidence is None
+
+    grid_calls.clear()
+    assert aa._grid_targets(db, force=False, track_ids=None, limit=None) == []
+    aa.analyze_all(db, only_unprocessed=True, local_only=True)
+    assert grid_calls == []                                                     # once
+
+
+def test_an_unscored_grid_that_gives_no_grid_now_is_not_measured_for_ever(db, grid_calls):
+    ambient, broken = _current(db, "/lib/ambient.wav", **SERVED), _current(db, "/lib/broken.wav", **SERVED)
+    result = aa.analyze_all(db, only_unprocessed=True, local_only=True)
+    assert result["grids"] == 0 and result["grids_failed"] == 1
+    row = _own(db, ambient)                                                     # no grid found now: stored as such
+    assert (row.anchor_s, row.confidence, row.downbeat_confidence) == (None, 0.0, None)
+    assert _own(db, broken).anchor_s == 0.25                                    # a failed decode stores nothing
+    grid_calls.clear()
+    assert aa._grid_targets(db, force=False, track_ids=None, limit=None) == [broken.id]
+    aa.analyze_all(db, only_unprocessed=True, local_only=True)
+    assert [c[0] for c in grid_calls] == ["/lib/broken.wav"]                    # tried again, as any failed decode
 
 
 def test_the_route_serves_the_bar_line_confidence_of_the_grid_it_serves(client):

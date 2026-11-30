@@ -140,7 +140,7 @@ def test_only_grids_off_the_decks_time_zero_are_measured_again(db, tmp_path, mon
         tracks[name] = track = Track(absolute_path=str(path), analyzed_at=stamp, bpm_analyzed=145.0)
         db.add(track); db.commit()
         db.add(TrackBeatgrid(track_id=track.id, source=bd.SOURCE, source_version=bd.VERSION, bpm=145.0, straight=True,
-                             anchor_s=0.31, confidence=0.97, imported_at=stamp))
+                             anchor_s=0.31, confidence=0.97, downbeat_confidence=0.5, imported_at=stamp))
         db.add(TrackStructure(track_id=track.id, version=ts.VERSION, data='{"bpm": 145.0}'))
     db.commit()
 

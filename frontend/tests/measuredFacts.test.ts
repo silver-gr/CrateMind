@@ -130,6 +130,9 @@ describe("the texts", () => {
     }
     expect(readinessLines({ state: "loading" })).toBeNull();
     expect(new Set(Object.values(UNKNOWN_HINT)).size).toBe(3);
+    // The only-new run fills a missing bar-line score (audio_analysis._unscored_grid): the hint names that run.
+    expect(UNKNOWN_HINT.unscored).toContain("«BPM + Key · μόνο νέα»");
+    expect(UNKNOWN_HINT.unscored).not.toContain("Επανανάλυση");
   });
   test("the rows of «Στοιχεία κομματιού»: one per line, the label on the first", () => {
     expect(measuredRailRows({ state: "missing", gates: ["downbeat", "structure"] }, { state: "bars", bars: 32, start_s: 100 })).toEqual([
