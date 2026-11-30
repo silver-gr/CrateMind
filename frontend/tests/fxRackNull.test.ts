@@ -14,7 +14,7 @@ import { createSlicer } from "../src/lib/fxRack/slicer";
 import { FxRackEngine as BaseEngine } from "./fxRackBase/core";
 import { FX_PRESETS as BASE_PRESETS } from "./fxRackBase/presets";
 import { createSlicer as baseCreateSlicer } from "./fxRackBase/slicer";
-import { WALK_SECONDS, kicks, onQ, pink, render, sameBits, wetWalk } from "./fxRackRig";
+import { TRACK, WALK_SECONDS, kicks, onQ, pink, render, sameBits, straightClock, wetWalk, type RigEvent } from "./fxRackRig";
 
 /** SHA-256 of each file of the copy (`git show e592d776:frontend/src/lib/fxRack/<name>.ts`). */
 const BASE_SHA256: Record<string, string> = {
@@ -88,4 +88,80 @@ describe("the rack sounds as on e592d776", () => {
     expect(frame).toBeGreaterThanOrEqual(onQ(1.25 * fs));
     expect(frame).toBeLessThan(onQ(1.25 * fs) + 128);
   });
+});
+
+describe("a slider at its mark", () => {
+  const withSlider = FX_PRESETS.filter(p => p.slider);
+
+  test("the new messages at the mark change nothing", () => {
+    const fs = 48000, [xl, xr] = input(fs);
+    const differing: unknown[] = [];
+    for (const p of withSlider) {
+      const beats = p.beats?.def ?? 0;
+      const live = render(FxRackEngine, createSlicer, fs, xl, xr,
+        wetWalk(fs, { id: p.id, beats, slider: 0 }, [{ at: onQ(1 * fs), msg: { t: "slider", value: 0 } }]));
+      const base = render(BaseEngine, baseCreateSlicer, fs, xl, xr, wetWalk(fs, { id: p.id, beats }));
+      const frame = Math.max(sameBits(live.l, base.l), sameBits(live.r, base.r));
+      if (frame !== -1) differing.push({ id: p.id, frame });
+    }
+    expect(withSlider).toHaveLength(17);
+    expect(differing).toEqual([]);
+  });
+
+  test("the comparison bites: a slider a millionth off its mark gives other bits", () => {
+    const fs = 48000, [xl, xr] = input(fs);
+    const live = render(FxRackEngine, createSlicer, fs, xl, xr, wetWalk(fs, { id: "lowpass", beats: 0, slider: 1e-6 }));
+    const base = render(BaseEngine, baseCreateSlicer, fs, xl, xr, wetWalk(fs, { id: "lowpass", beats: 0 }));
+    expect(sameBits(live.l, base.l)).toBeGreaterThanOrEqual(onQ(0.75 * fs));
+  });
+
+  test("a slider message does nothing to an effect without a slider", () => {
+    const fs = 48000, [xl, xr] = input(fs);
+    for (const id of ["flanger", "reverse", "roll", "euphoria", "pulse-verb", "noise-gate"]) {
+      const beats = FX_PRESETS.find(p => p.id === id)!.beats?.def ?? 0;
+      const live = render(FxRackEngine, createSlicer, fs, xl, xr,
+        wetWalk(fs, { id, beats, slider: 0.7 }, [{ at: onQ(1 * fs), msg: { t: "slider", value: -1 } }]));
+      const base = render(BaseEngine, baseCreateSlicer, fs, xl, xr, wetWalk(fs, { id, beats }));
+      expect({ id, frame: Math.max(sameBits(live.l, base.l), sameBits(live.r, base.r)) }).toEqual({ id, frame: -1 });
+    }
+  });
+
+  // A voice slot is reused: whatever a moved slider left in its blocks must be gone when the next effect starts there.
+  // Effect A plays with its slider at an end and is released; by 15.4 s its tail is asleep (the tail cap is 32 beats);
+  // effect B then plays at its mark and must equal e592d776's engine, which played A at its mark.
+  // Left out on purpose: reverb → reverb and bit-crusher → bit-crusher differ for some tens of milliseconds, because
+  // e592d776's engine already carries history from one voice to the next in a slot (the plate's modulation phase runs on
+  // with every frame a reverb voice lived, and Bit Crusher's post low-pass starts its 15 ms glide from where the slot's
+  // last crusher left it). A moved slider changes how long the earlier voice rang or where it left that filter, exactly
+  // as another WET amount does today.
+  test("a moved slider leaves nothing behind in its voice slot", () => {
+    const fs = 48000, frames = onQ(17 * fs), at = (s: number) => onQ(s * fs);
+    const k = kicks(fs, frames), xl = pink(frames, 21).map((v, i) => v + k[i]), xr = pink(frames, 22).map((v, i) => v + k[i]);
+    const def = (id: string) => FX_PRESETS.find(p => p.id === id)!.beats?.def ?? 0;
+    const pairs: [string, number, string][] = [
+      ["gate", -1, "simple-gate"], ["lowpass", 1, "highpass"], ["echo", -1, "echo"], ["noise-sweep", 1, "noise-sweep"],
+      ["grinder", 1, "gate"],
+    ];
+    for (const [a, s, b] of pairs) {
+      const stream = (slider: number | undefined, back: boolean): RigEvent[] => [
+        { at: 0, msg: straightClock(fs) },
+        { at: 0, msg: TRACK },
+        { at: 0, msg: { t: "preset", id: a, beats: def(a), ...(slider === undefined ? {} : { slider }) }, amount: 1 },
+        { at: at(0.1), msg: { t: "engage", lag: 0 } },
+        { at: at(0.9), msg: { t: "release", atBeat: null } },
+        ...(back ? [{ at: at(1), msg: { t: "slider", value: 0 } }] : []),
+        { at: at(15.4), msg: { t: "preset", id: b, beats: def(b) } },
+        { at: at(15.5), msg: { t: "engage", lag: 0 } },
+      ];
+      const live = render(FxRackEngine, createSlicer, fs, xl, xr, stream(s, true));
+      const base = render(BaseEngine, baseCreateSlicer, fs, xl, xr, stream(undefined, false));
+      const from = at(15.4);
+      // The slider did move A, and nothing of A sounds when B starts.
+      expect({ a, moved: sameBits(live.l.subarray(0, at(1)), base.l.subarray(0, at(1))) !== -1 }).toEqual({ a, moved: true });
+      expect({ a, silent: sameBits(live.l.subarray(at(15.3), from), xl.subarray(at(15.3), from)) }).toEqual({ a, silent: -1 });
+      const frame = Math.max(sameBits(live.l.subarray(from), base.l.subarray(from)), sameBits(live.r.subarray(from), base.r.subarray(from)));
+      expect({ a, b, frame }).toEqual({ a, b, frame: -1 });
+      expect({ b, sounded: sameBits(live.l.subarray(from), xl.subarray(from)) !== -1 }).toEqual({ b, sounded: true });
+    }
+  }, 120000);
 });

@@ -7,6 +7,7 @@ import {
 } from "./blocks";
 import { NodeClock } from "./clock";
 import { SLICE_GATE_PATTERNS, curveValue, keyHz, presetById } from "./presets";
+import { bpNoiseLevel, forkSlider, glideSlider, sliderOffsetOf, sliderValue } from "./slider";
 import {
   CaptureRing, type BeatsRef, type BeatsValue, type CreateSlicer, type Curve, type CurveInputs, type DelaySend,
   type FilterParams, type FxFromNode, type FxPreset, type FxRackParamValues, type FxReleaseMsg, type FxToNode,
@@ -256,6 +257,9 @@ class Voice {
   readonly kill = new Ramp();
   private readonly v: CurveInputs = { a: 0, m: 0, rho: 0, t: 0 };
   private readonly ctx: BlockContext;
+  private s = 0;
+  private sTarget = 0;
+  private fork: { work: FxPreset; write: (value: number) => void } | null = null;
   // Smoothed per-quantum gains (start of the next quantum).
   private kPrev = 0;
   private mixPrev = 0;
@@ -318,8 +322,20 @@ class Voice {
     this.ctx.beats = this.beats;
   }
 
-  start(p: FxPreset, beatsIndex: number, fadeFrames: number, beat: number, lagFrames: number, clock: QuantumClock, order: number, seed: number): void {
+  /** The slider's offset for the voice's preset (0 = the preset as it is); a move glides there. */
+  setSlider(value: number): void {
+    if (!this.preset?.slider) return;
+    this.sTarget = value;
+    if (value !== 0 && !this.fork) this.fork = forkSlider(this.preset);
+  }
+
+  start(p: FxPreset, beatsIndex: number, fadeFrames: number, beat: number, lagFrames: number, clock: QuantumClock, order: number, seed: number, slider = 0): void {
     this.preset = p;
+    this.fork = null;
+    this.s = this.sTarget = 0;
+    this.setSlider(slider);
+    this.s = this.sTarget;
+    if (this.s !== 0) this.fork!.write(sliderValue(p.slider!, this.s));
     this.order = order;
     this.state = ACTIVE;
     this.setBeats(beatsIndex);
@@ -471,7 +487,11 @@ class Voice {
     e: FxRackEngine, n: number, q: QuantumClock, a: number, fader: number, inL: Float32Array, inR: Float32Array,
     run: Float32Array, insL: Float32Array, insR: Float32Array, wetL: Float32Array, wetR: Float32Array, dry: Float32Array,
   ): number {
-    const p = this.preset!, ctx = this.ctx, v = this.v, fs = this.fs;
+    if (this.s !== this.sTarget) {
+      this.s = glideSlider(this.preset!.slider!, this.s, this.sTarget, n, this.fs);
+      if (this.s !== 0) this.fork!.write(sliderValue(this.preset!.slider!, this.s));
+    }
+    const p = this.s === 0 ? this.preset! : this.fork!.work, ctx = this.ctx, v = this.v, fs = this.fs;
     ctx.fpb = q.framesPerBeat > 0 ? q.framesPerBeat : fs / 2;
     ctx.rootPc = e.rootPc;
     ctx.keyRate = e.keylock ? 1 : e.clock.rate;
@@ -683,7 +703,11 @@ class Voice {
         g.useFlanger = !!gp.flanger;
         if (gp.flanger) setupShort(g.flanger, gp.flanger, v, ctx);
         g.process(this.tL, this.tR, n, q, inL, inR);
-        const level = curveValue(gp.level, v) * fader;
+        let level = curveValue(gp.level, v) * fader;
+        if (gp.levelQ !== undefined) {
+          const f0 = gf![0];
+          level *= bpNoiseLevel(f0.q === undefined ? 0.7071 : curveValue(f0.q, v), gp.levelQ, filterHz(f0, v, ctx), fs);
+        }
         if (snap) this.genPrev[j] = level;
         const lS = (level - this.genPrev[j]) / n;
         let lv = this.genPrev[j];
@@ -802,6 +826,7 @@ export class FxRackEngine {
   private readonly voices: Voice[] = [];
   private preset: FxPreset | null = null;
   private beatsIndex = 0;
+  private slider = 0;
   /** A start waiting for a free slot, and a release posted for it meanwhile (a Φ target). */
   private pendingStart: { lag: number; fade: number; engage: boolean; release: number | null } | null = null;
   /** A release target posted while a seek clock is pending: it belongs to the post-seek B, so it waits for that clock. */
@@ -879,11 +904,19 @@ export class FxRackEngine {
         const changed = p !== this.preset;
         this.preset = p;
         this.beatsIndex = msg.beats;
+        this.slider = sliderOffsetOf(msg.slider);
         if (!active) return;
         if (changed) this.startVoice(0, 0.02 * this.fs, true);
-        else active.changeBeats(msg.beats, this.clock.beat);
+        else {
+          active.changeBeats(msg.beats, this.clock.beat);
+          active.setSlider(this.slider);
+        }
         break;
       }
+      case "slider":
+        this.slider = sliderOffsetOf(msg.value);
+        this.active()?.setSlider(this.slider);
+        break;
       case "engage": {
         this.heldRelease = null;
         const active = this.active();
@@ -950,7 +983,7 @@ export class FxRackEngine {
     // B counts from here on an untrusted grid (a switch keeps the running count).
     if (s.engage) this.clock.markEngage();
     this.seed = (Math.imul(this.seed, 1664525) + 1013904223) | 0;
-    slot.start(this.preset, this.beatsIndex, s.fade, this.clock.beat, s.lag, this.clock.q, ++this.order, this.seed);
+    slot.start(this.preset, this.beatsIndex, s.fade, this.clock.beat, s.lag, this.clock.q, ++this.order, this.seed, this.slider);
     if (s.release !== null) slot.release(s.release, this.clock.beat, this.clock.q.framesPerBeat, this.clock.q.playing);
   }
 

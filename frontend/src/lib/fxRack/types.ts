@@ -40,14 +40,19 @@ export type FxClockMsg = {
 };
 /** Track key and key lock: rootHz = root × (keylock ? 1 : rate); `rootPc` is the pitch class 0..11 (C = 0), null when unknown. Resets the capture ring and returns an exit's dry, unless `keep` (same track: only the key or key lock changed). */
 export type FxTrackMsg = { t: "track"; rootPc: number | null; minor: boolean; keylock: boolean; keep?: boolean };
-/** Selected preset and its BEATS choice, as an index into `preset.beats.options` (0 when the preset has none). */
-export type FxPresetMsg = { t: "preset"; id: string; beats: number };
+/**
+ * Selected preset, its BEATS choice (an index into `preset.beats.options`, 0 when it has none) and its slider's offset
+ * from the mark (−1..1; absent = 0, the preset as it is).
+ */
+export type FxPresetMsg = { t: "preset"; id: string; beats: number; slider?: number };
+/** The selected preset's slider moved: its offset from the mark, −1..1. The active voice glides there. */
+export type FxSliderMsg = { t: "slider"; value: number };
 /** Engage the selected preset; `lag` = baseLatency + outputLatency in seconds (0 when unknown). */
 export type FxEngageMsg = { t: "engage"; lag: number };
 /** Release: null = now, a number = at that B (also a Φ ramp's end), "bar" = the node's next multiple of 4 (untrusted grids). */
 export type FxReleaseMsg = { t: "release"; atBeat: number | "bar" | null };
 /** Everything the host posts to the node. Amount and fader travel as AudioParams, not messages. */
-export type FxToNode = FxClockMsg | FxTrackMsg | FxPresetMsg | FxEngageMsg | FxReleaseMsg;
+export type FxToNode = FxClockMsg | FxTrackMsg | FxPresetMsg | FxSliderMsg | FxEngageMsg | FxReleaseMsg;
 
 /** Node -> host: `ready` once rendering, `state` on change, `fault` after it has reset itself to dry. */
 export type FxFromNode = { t: "ready" } | { t: "state"; engaged: boolean; tail: boolean } | { t: "fault" };
@@ -210,6 +215,11 @@ export type GeneratorParams = {
   gate?: GateParams;
   flanger?: ShortDelayParams;
   reverb?: { t60Beats: number; wet: number };
+  /**
+   * Only on a slider's work copy (Noise Sweep): the band-pass Q `level` is right for; at another Q the level follows the
+   * noise that passes (`bpNoiseLevel`). No preset declares it.
+   */
+  levelQ?: number;
 };
 
 /** Release (Rel): T tails ring, B stop at the next step, C cut on the beat or line, X crossfade now (or over the fade). */
@@ -225,6 +235,39 @@ export type ReleaseSpec = {
 
 /** Exits (14–17): the dry falls to 0 over `overBeats` from the next beat. */
 export type ExitSpec = { overBeats: BeatsRef };
+
+/** Keys and array indices into a preset's data, e.g. ["ins", "filters", 0, "q", "to"]. */
+export type SliderPath = readonly (string | number)[];
+/**
+ * How a slider's value reads: a filter's peak in dB, a band's width in octaves, «ως N kHz» (where a WET sweep ends), a
+ * frequency, milliseconds, a gate's open share, or its own place on the track as brightness.
+ */
+export type FxSliderUnit = "peak" | "octaves" | "toHz" | "hz" | "ms" | "open" | "bright";
+/**
+ * A preset's slider (lib/fxRack/slider.ts): one number of the preset's own data, moved along a track from `lo` through
+ * its mark `rest` to `hi`. At the mark the preset plays exactly as its data says.
+ */
+export type FxSlider = {
+  /** Greek, sentence case («Αιχμή»); the row prints it with `sliderLabel`. */
+  name: string;
+  /** Greek text of the bubble. */
+  line: string;
+  /** "stepper": in BEATS' place, on a preset without BEATS, and the BEATS knob moves it. "beside": beside BEATS, no controller knob. */
+  place: "stepper" | "beside";
+  /** The number it moves. */
+  path: SliderPath;
+  /** The value at the left end. It may be greater than `hi`: the track runs left to right whatever the numbers do. */
+  lo: number;
+  /** The value at the mark: the preset's own value at `path`, filled in by presets.ts `row()`, never by hand. */
+  rest: number;
+  /** The value at the right end. */
+  hi: number;
+  /** "log": geometric along the track; "lin": even. */
+  scale: "lin" | "log";
+  unit: FxSliderUnit;
+  /** Noise Sweep: the generator's level follows the band's width, so the slider changes the colour and not the loudness. */
+  noiseLevel?: true;
+};
 
 /** Family ids, in picker order. */
 export type FxFamilyId =
@@ -260,6 +303,8 @@ export type FxPreset = {
   delay?: DelaySend;
   reverb?: ReverbSend;
   gens?: GeneratorParams[];
+  /** A slider in BEATS' place or beside BEATS (lib/fxRack/slider.ts). */
+  slider?: FxSlider;
 };
 
 // ---- Shared by the core and the slicer ----

@@ -758,6 +758,8 @@ export class Gate {
   invert = false;
   readonly pattern = new Uint8Array(16);
   private depthCur = 0;
+  /** The duty the last quantum ended on; NaN after a reset, so a new voice starts on its own duty. */
+  private dutyCur = Number.NaN;
   private gL = 1;
   private gR = 1;
   private tL = 1;
@@ -776,6 +778,7 @@ export class Gate {
   reset(): void {
     this.gL = this.gR = 1;
     this.depthCur = this.depth;
+    this.dutyCur = Number.NaN;
     this.nextBeat = Number.NaN;
     this.jumpLeft = 0;
   }
@@ -786,7 +789,7 @@ export class Gate {
   }
 
   /** The gain at step position `pos` (in cycles) into tL/tR; h and hp are the half edges in cycle units. */
-  private target(pos: number, depth: number, h: number, hp: number): void {
+  private target(pos: number, depth: number, duty: number, h: number, hp: number): void {
     const shape = this.shape;
     const u = pos - Math.floor(pos);
     if (shape === 3) {
@@ -802,7 +805,7 @@ export class Gate {
     }
     let s: number;
     if (shape === 0) {
-      const d = this.duty;
+      const d = duty;
       if (h > 0 && u < h) s = 1 - rcStep(u / h);
       else if (h > 0 && u > 1 - h) s = 1 - rcStep((u - 1) / h);
       else if (u < d - h) s = 0;
@@ -834,23 +837,25 @@ export class Gate {
     const atkFrames = Math.max(1, (this.attackMs * this.fs) / 1000);
     const maxStep = shape === 4 ? 1 / atkFrames : shape === 1 ? 2 : 2 / edgeFrames;
     // Half the edge in step-phase units, kept inside each state.
-    const h = Math.min((0.5 * edgeFrames * Math.abs(bpf)) / cycle, 0.5 * Math.min(this.duty, 1 - this.duty));
+    const d1 = this.duty, d0 = Number.isNaN(this.dutyCur) ? d1 : this.dutyCur;
+    const h = Math.min((0.5 * edgeFrames * Math.abs(bpf)) / cycle, 0.5 * Math.min(d0, 1 - d0, d1, 1 - d1));
     const hp = Math.min((0.5 * edgeFrames * Math.abs(bpf)) / cycle, 0.25);
     // A seek or re-phase: the old phase runs on and crossfades to the new one over one edge (raised cosine).
     if (clock.jumped && !Number.isNaN(this.nextBeat)) {
       this.oldBeat = this.nextBeat;
       this.jumpLen = this.jumpLeft = Math.ceil(edgeFrames);
     }
-    let depth = this.depthCur;
-    const dStep = (this.depth - depth) / n;
+    let depth = this.depthCur, duty = d0;
+    const dStep = (this.depth - depth) / n, uStep = (d1 - d0) / n;
     let gL = this.gL, gR = this.gR;
     for (let i = 0; i < n; i++) {
       depth += dStep;
-      this.target((clock.beat + i * bpf) / cycle, depth, h, hp);
+      duty += uStep;
+      this.target((clock.beat + i * bpf) / cycle, depth, duty, h, hp);
       let tL = this.tL, tR = this.tR;
       if (this.jumpLeft > 0) {
         const c = 0.5 - 0.5 * Math.cos((Math.PI * (this.jumpLen - --this.jumpLeft)) / this.jumpLen);
-        this.target((this.oldBeat + i * bpf) / cycle, depth, h, hp);
+        this.target((this.oldBeat + i * bpf) / cycle, depth, duty, h, hp);
         tL = this.tL + c * (tL - this.tL);
         tR = this.tR + c * (tR - this.tR);
       }
@@ -864,6 +869,7 @@ export class Gate {
     this.gL = gL;
     this.gR = gR;
     this.depthCur = this.depth;
+    this.dutyCur = this.duty;
   }
 }
 

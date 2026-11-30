@@ -76,6 +76,32 @@ export function kicks(fs: number, frames: number): Float32Array {
 export const sine = (fs: number, hz: number, frames: number, amp = 0.5) =>
   Float32Array.from({ length: frames }, (_, i) => amp * Math.sin((2 * Math.PI * hz * i) / fs));
 
+/** A Hann-windowed tone burst of `ms` at `hz`, placed at `at` in a buffer of `frames`. */
+export function burst(fs: number, hz: number, ms: number, amp: number, at: number, frames: number): Float32Array {
+  const x = new Float32Array(frames), len = Math.round((ms * fs) / 1000);
+  for (let i = 0; i < len; i++) x[at + i] = amp * Math.sin((2 * Math.PI * hz * i) / fs) * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / len));
+  return x;
+}
+
+/** Cross-correlation of `ref` (its `len` samples from `at`) against y: the best lag within [lo, hi], parabolic-refined. */
+export function bestLag(y: ArrayLike<number>, ref: ArrayLike<number>, at: number, len: number, lo: number, hi: number): { lag: number; value: number } {
+  let best = -Infinity, bestK = lo;
+  const corr = (k: number) => {
+    let s = 0;
+    for (let i = 0; i < len; i++) s += ref[at + i] * y[at + i + k];
+    return s;
+  };
+  for (let k = lo; k <= hi; k++) {
+    const c = corr(k);
+    if (c > best) {
+      best = c;
+      bestK = k;
+    }
+  }
+  const a = corr(bestK - 1), b = best, c = corr(bestK + 1), den = a - 2 * b + c;
+  return { lag: bestK + (den !== 0 ? (0.5 * (a - c)) / den : 0), value: best };
+}
+
 /** The amplitude of `hz` in y over [from, to) (a single-bin Fourier sum; pick a span of whole periods). */
 export function toneAmp(y: ArrayLike<number>, fs: number, hz: number, from: number, to: number): number {
   let re = 0, im = 0;

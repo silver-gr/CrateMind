@@ -1,7 +1,9 @@
 // The §3 preset table as data: the single source for the UI, the store and the worklet core. The numbers are starting
 // points; the owner tunes them by ear, one edit here per change.
+import { qOfOctaves, readPath } from "./slider";
 import type {
-  BeatsSpec, BeatsValue, Curve, CurveInputs, FxFamilyId, FxPreset, GateParams, KeyTune, ReleaseSpec, ShortDelayParams,
+  BeatsSpec, BeatsValue, Curve, CurveInputs, FxFamilyId, FxPreset, FxSlider, GateParams, KeyTune, ReleaseSpec,
+  ShortDelayParams, SliderPath,
 } from "./types";
 
 // ---- Curve shorthands ----
@@ -45,21 +47,51 @@ export const SCRAMBLE_TABLES: Readonly<Record<number, readonly (readonly number[
   16: [[0, 5, 2, 7, 4, 1, 6, 3, 8, 13, 10, 15, 12, 9, 14, 11], [8, 1, 10, 3, 12, 5, 14, 7, 0, 9, 2, 11, 4, 13, 6, 15]],
 };
 
-type Row = Omit<FxPreset, "phrase" | "key" | "noBpm" | "macro" | "star"> & { star?: 0 | 1 | 2; flags?: string };
-/** Flags: P phrase release, K key, ∅ no BPM, M macro. */
-const row = ({ star = 0, flags = "", ...r }: Row): FxPreset => ({
-  ...r, star, phrase: flags.includes("P"), key: flags.includes("K"), noBpm: flags.includes("∅"), macro: flags.includes("M"),
-});
+type SliderSpec = Omit<FxSlider, "rest">;
+type Row = Omit<FxPreset, "phrase" | "key" | "noBpm" | "macro" | "star" | "slider"> & { star?: 0 | 1 | 2; flags?: string; slider?: SliderSpec };
+/** Flags: P phrase release, K key, ∅ no BPM, M macro. A slider's mark is read from the row's own data at its path. */
+const row = ({ star = 0, flags = "", slider, ...r }: Row): FxPreset => {
+  const p: FxPreset = {
+    ...r, star, phrase: flags.includes("P"), key: flags.includes("K"), noBpm: flags.includes("∅"), macro: flags.includes("M"),
+  };
+  if (slider) p.slider = { ...slider, rest: readPath(p, slider.path) as number };
+  return p;
+};
+
+// ---- Sliders: the ranges are starting points for the owner's ear; the mark is always the row's own value ----
+const PEAK = "Πόσο σφυρίζει το φίλτρο εκεί που κόβει. Αριστερά καθαρό, δεξιά κουδουνίζει.";
+const GATE_OPEN = "Πόσο μένει ανοιχτό το gate σε κάθε βήμα. Αριστερά κοφτό, δεξιά σχεδόν ανοιχτό.";
+/** «Αιχμή»: the Q a sweep reaches at full WET (a curve's end) or a filter's fixed Q: 0.7 (clean) to 5.6 (+15 dB). */
+const peak = (place: FxSlider["place"], path: SliderPath, line = PEAK): SliderSpec =>
+  ({ name: "Αιχμή", line, place, path, lo: 0.7, hi: 5.6, scale: "log", unit: "peak" });
+/** «Εύρος»: a band-pass Q, from 0.2 octave wide (left; the filter clamps Q at 8) to `octaves` wide (right). */
+const width = (octaves: number, path: SliderPath, line: string, noiseLevel?: true): SliderSpec =>
+  ({ name: "Εύρος", line, place: "stepper", path, lo: qOfOctaves(0.2), hi: qOfOctaves(octaves), scale: "log", unit: "octaves", ...(noiseLevel && { noiseLevel }) });
+/** «Άνοιγμα»: a square gate's open share of each step, 15 % to 85 %. */
+const opening = (place: FxSlider["place"], line = GATE_OPEN): SliderSpec =>
+  ({ name: "Άνοιγμα", line, place, path: ["ins", "gate", "duty"], lo: 0.15, hi: 0.85, scale: "lin", unit: "open" });
+/** «Χρώμα» of an echo: its loop's low-pass (loop[1]), 1 kHz (dark) to 12 kHz. */
+const ECHO_COLOUR: SliderSpec = {
+  name: "Χρώμα", line: "Πόσο σκοτεινές γίνονται οι επαναλήψεις, για να κάθονται κάτω από τη μουσική. Αριστερά σκοτεινές, δεξιά φωτεινές.",
+  place: "beside", path: ["delay", "loop", 1, "hz"], lo: 1000, hi: 12000, scale: "log", unit: "hz",
+};
+/** «Χρώμα» of a room: the plate's damping, 0.9 (dark) to 0 (bright). */
+const ROOM_COLOUR: SliderSpec = {
+  name: "Χρώμα", line: "Σκοτεινός ή φωτεινός χώρος. Αριστερά σκοτεινός, δεξιά φωτεινός.",
+  place: "beside", path: ["reverb", "damp"], lo: 0.9, hi: 0, scale: "lin", unit: "bright",
+};
 
 /** All 66 presets in table order. */
 export const FX_PRESETS: readonly FxPreset[] = [
   // Βασικά
   row({ n: 1, id: "echo", name: "Echo", line: "Ηχώ συγχρονισμένη στο beat", family: "basic", star: 1,
     beats: opts([1 / 4, 1 / 3, 1 / 2, 3 / 4, 1, 1.5, 2], 3), release: T,
-    delay: { mode: "digital", timeBeats: "beats", fb: L(0.25, 0.78), loop: [{ type: "hp", hz: 150 }, { type: "lp", hz: 9000 }], drive: 1.2, send: send(0.85) } }),
+    delay: { mode: "digital", timeBeats: "beats", fb: L(0.25, 0.78), loop: [{ type: "hp", hz: 150 }, { type: "lp", hz: 9000 }], drive: 1.2, send: send(0.85) },
+    slider: ECHO_COLOUR }),
   row({ n: 2, id: "reverb", name: "Reverb", line: "Αντήχηση χώρου", family: "basic", star: 1,
     beats: opts([2, 4, 8, 16], 1), release: T,
-    reverb: { t60Beats: "beats", send: send(0.75), inHp: L(80, 350), damp: 0.35, size: 1 } }),
+    reverb: { t60Beats: "beats", send: send(0.75), inHp: L(80, 350), damp: 0.35, size: 1 },
+    slider: ROOM_COLOUR }),
   row({ n: 3, id: "flanger", name: "Flanger", line: "Jet σάρωση", family: "basic", star: 1,
     beats: opts([1, 2, 4, 8, 16], 3), release: T,
     ins: { shortDelay: { ms: 6, lfo: { shape: "triangle", lo: 0.3, periodBeats: "beats", depth: L(0.5, 1) }, fb: L(0.45, 0.88), mix: 0.5 } } }),
@@ -68,10 +100,13 @@ export const FX_PRESETS: readonly FxPreset[] = [
     ins: { filters: [{ type: "phaser", stages: 6, lo: 250, hi: 4000, fb: L(0.2, 0.7), periodBeats: "beats", mix: 0.5 }] } }),
   row({ n: 5, id: "bit-crusher", name: "Bit Crusher", line: "Τραχύς ψηφιακός ήχος", family: "basic", flags: "∅",
     beats: null, release: X,
-    ins: { crusher: { bits: L(16, 3), rateHz: E(48000, 1500), postLp: 0.45 } } }),
+    ins: { crusher: { bits: L(16, 3), rateHz: E(48000, 1500), postLp: 0.45 } },
+    slider: { name: "Κατέβασμα", line: "Πόσο χαμηλά πέφτει ο ρυθμός δειγμάτων με το WET στο τέρμα. Πιο χαμηλά σημαίνει και πιο θαμπό.",
+      place: "stepper", path: ["ins", "crusher", "rateHz", "to"], lo: 12000, hi: 800, scale: "log", unit: "toHz" } }),
   row({ n: 6, id: "gate", name: "Gate", line: "Trance gate", family: "basic", star: 1, flags: "P",
     beats: opts([1 / 8, 1 / 4, 1 / 3, 1 / 2], 1), release: B,
-    ins: { gate: square("beats", L(0, 1)) } }),
+    ins: { gate: square("beats", L(0, 1)) },
+    slider: opening("beside") }),
   row({ n: 7, id: "alarm", name: "Alarm", line: "Δύο τόνοι συναγερμού", family: "basic", flags: "K",
     beats: opts([1 / 2, 1], 0), release: { kind: "X", fadeBeats: 0.5 },
     gens: [{ source: { kind: "tones", hz: 880, key: { lo: 700, hi: 1400 }, interval: 7, q: 2, stepBeats: "beats" }, level: send(0.3) }] }),
@@ -80,10 +115,12 @@ export const FX_PRESETS: readonly FxPreset[] = [
   row({ n: 8, id: "dub-echo", name: "Dub Echo", line: "Σκοτεινή ηχώ που κρατάει", family: "reverb-echo",
     beats: opts([1 / 2, 3 / 4, 1, 1.5], 1), release: T,
     delay: { mode: "tape", timeBeats: "beats", fb: L(0.45, 0.92), loop: [{ type: "hp", hz: 350 }, { type: "lp", hz: 2500 }], drive: 2,
-      wow: { hz: 0.6, ms: 1 }, slewMs: 150, send: send(0.85) } }),
+      wow: { hz: 0.6, ms: 1 }, slewMs: 150, send: send(0.85) },
+    slider: ECHO_COLOUR }),
   row({ n: 9, id: "ping-pong-delay", name: "Ping-Pong Delay", line: "Ηχώ αριστερά-δεξιά", family: "reverb-echo", star: 1,
     beats: opts([1 / 4, 1 / 3, 1 / 2, 3 / 4, 1], 3), release: T,
-    delay: { mode: "pingpong", timeBeats: "beats", fb: L(0.3, 0.82), loop: [{ type: "hp", hz: 200 }, { type: "lp", hz: 7000 }], send: send(0.85) } }),
+    delay: { mode: "pingpong", timeBeats: "beats", fb: L(0.3, 0.82), loop: [{ type: "hp", hz: 200 }, { type: "lp", hz: 7000 }], send: send(0.85) },
+    slider: ECHO_COLOUR }),
   row({ n: 10, id: "polyrhythmic-delay", name: "Polyrhythmic Delay", line: "Δύο ηχώ, η καθεμία σε άλλο ρυθμό", family: "reverb-echo", star: 2,
     beats: opts([[3 / 4, 1], [3 / 4, 1 / 2], [1 / 3, 1 / 2], [3 / 4, 1.25], [1.25, 1]], 0), release: T,
     delay: { mode: "dual", timeBeats: "beats", fb: L(0.3, 0.78), cross: 0.15, pan: [-0.7, 0.7],
@@ -91,10 +128,12 @@ export const FX_PRESETS: readonly FxPreset[] = [
   row({ n: 11, id: "tape-echo", name: "Tape Echo", line: "Ηχώ ταινίας", family: "reverb-echo",
     beats: opts([1 / 2, 3 / 4, 1], 0), release: T,
     delay: { mode: "tape", timeBeats: "beats", fb: L(0.3, 0.85), drive: L(1, 3), loop: [{ type: "hp", hz: 120 }, { type: "lp", hz: 4500 }],
-      wow: { hz: 0.8, ms: 1.5 }, flutter: { hz: 7, ms: 0.15 }, slewMs: 80, send: send(0.8) } }),
+      wow: { hz: 0.8, ms: 1.5 }, flutter: { hz: 7, ms: 0.15 }, slewMs: 80, send: send(0.8) },
+    slider: ECHO_COLOUR }),
   row({ n: 12, id: "complex-reverb", name: "Complex Reverb", line: "Βαθύ, πλούσιο reverb", family: "reverb-echo",
     beats: opts([4, 8, 16, 32], 1), release: T,
-    reverb: { t60Beats: "beats", size: 1.3, preDelayBeats: 0.25, mod: 2, damp: 0.25, inHp: L(100, 400), send: send(0.7) } }),
+    reverb: { t60Beats: "beats", size: 1.3, preDelayBeats: 0.25, mod: 2, damp: 0.25, inHp: L(100, 400), send: send(0.7) },
+    slider: ROOM_COLOUR }),
   row({ n: 13, id: "shimmer", name: "Shimmer", line: "Λαμπερό reverb μια οκτάβα πάνω", family: "reverb-echo",
     beats: opts([8, 16, 32], 1), release: T,
     reverb: { t60Beats: "beats", shimmer: L(0.15, 0.35), inHp: 400, damp: 0.1, send: send(0.65) } }),
@@ -116,7 +155,8 @@ export const FX_PRESETS: readonly FxPreset[] = [
   // Θόρυβος & Sweep
   row({ n: 18, id: "noise-sweep", name: "Noise Sweep", line: "Θόρυβος με φίλτρο που ανεβαίνει", family: "noise", star: 1, flags: "∅",
     beats: null, release: { kind: "X", fadeMs: 200 },
-    gens: [{ source: { kind: "noise" }, level: L(0, 0.25), filters: [{ type: "bp", hz: E(200, 12000), q: 1.5 }] }] }),
+    gens: [{ source: { kind: "noise" }, level: L(0, 0.25), filters: [{ type: "bp", hz: E(200, 12000), q: 1.5 }] }],
+    slider: width(2.5, ["gens", 0, "filters", 0, "q"], "Πόσο φαρδιά είναι η ζώνη του θορύβου. Αριστερά σφυρίζει σαν αέρας, δεξιά γεμάτο whoosh.", true) }),
   row({ n: 19, id: "noise-gate", name: "Noise Gate", line: "Θόρυβος κομμένος στο beat", family: "noise",
     beats: opts([1 / 8, 1 / 4, 1 / 2], 1), release: B,
     gens: [{ source: { kind: "noise" }, level: L(0, 0.25), filters: [{ type: "hp", hz: 2000 }], gate: square("beats", 1) }] }),
@@ -126,7 +166,9 @@ export const FX_PRESETS: readonly FxPreset[] = [
       gate: { shape: "pump", stepBeats: "beats", depth: 1, tauBeats: 0.25, attackMs: 1, invert: true } }] }),
   row({ n: 21, id: "noise-layer", name: "Noise Layer", line: "Θόρυβος που ακολουθεί τα χτυπήματα", family: "noise", flags: "∅",
     beats: null, release: X,
-    gens: [{ source: { kind: "noise" }, level: L(0, 0.5), filters: [{ type: "hp", hz: 3000 }], follow: { attackMs: 1, releaseMs: 40 } }] }),
+    gens: [{ source: { kind: "noise" }, level: L(0, 0.5), filters: [{ type: "hp", hz: 3000 }], follow: { attackMs: 1, releaseMs: 40 } }],
+    slider: { name: "Ουρά", line: "Πόσο κρατάει ο θόρυβος μετά από κάθε χτύπημα. Αριστερά ένα τικ, δεξιά συνεχές σφύριγμα.",
+      place: "stepper", path: ["gens", 0, "follow", "releaseMs"], lo: 10, hi: 300, scale: "log", unit: "ms" } }),
   row({ n: 22, id: "clap-layer", name: "Clap Layer", line: "Συνθετικό clap στο ρυθμό", family: "noise",
     beats: opts([{ hits: "2&4" }, { hits: "every" }, { hits: "off" }], 0), release: T,
     gens: [{ source: { kind: "clap", bursts: 3, gapMs: 10, tailMs: 120, hz: 1200 }, level: L(0, 1.4), rms: true, hits: "beats" }] }),
@@ -197,24 +239,31 @@ export const FX_PRESETS: readonly FxPreset[] = [
   // Φίλτρα
   row({ n: 36, id: "lowpass", name: "Lowpass", line: "Κόβει τα ψηλά", family: "filters", flags: "∅",
     beats: null, release: { kind: "X", fadeMs: 50 },
-    ins: { filters: [{ type: "lp", hz: E(20000, 150), q: L(0.7, 4) }] } }),
+    ins: { filters: [{ type: "lp", hz: E(20000, 150), q: L(0.7, 4) }] },
+    slider: peak("stepper", ["ins", "filters", 0, "q", "to"]) }),
   row({ n: 37, id: "highpass", name: "Highpass", line: "Κόβει τα χαμηλά για build-up", family: "filters", star: 1, flags: "P∅",
     beats: null, release: X,
-    ins: { filters: [{ type: "hp", hz: E(20, 2500), q: L(0.7, 3) }] } }),
+    ins: { filters: [{ type: "hp", hz: E(20, 2500), q: L(0.7, 3) }] },
+    slider: peak("stepper", ["ins", "filters", 0, "q", "to"]) }),
   row({ n: 38, id: "bandpass", name: "Bandpass", line: "Μόνο τα μεσαία", family: "filters", flags: "∅",
     beats: null, release: X,
-    ins: { filters: [{ type: "bp", hz: E(150, 6000), q: 2.5 }] } }),
+    ins: { filters: [{ type: "bp", hz: E(150, 6000), q: 2.5 }] },
+    slider: width(1.9, ["ins", "filters", 0, "q"], "Πόσο φαρδιά είναι η ζώνη που ακούγεται. Αριστερά στενή σαν τηλέφωνο, δεξιά φαρδιά.") }),
   row({ n: 39, id: "auto-filter", name: "Auto Filter", line: "Φίλτρο που κινείται στο beat", family: "filters", star: 1,
     beats: opts([1 / 4, 1 / 2, 1, 2, 4, 8], 3), release: X,
-    ins: { filters: [{ type: "lp", hz: E(800, 12000), q: 2.5, lfo: { shape: "sine", lo: 400, periodBeats: "beats" } }] } }),
+    ins: { filters: [{ type: "lp", hz: E(800, 12000), q: 2.5, lfo: { shape: "sine", lo: 400, periodBeats: "beats" } }] },
+    slider: peak("beside", ["ins", "filters", 0, "q"], "Πόσο σφυρίζει το φίλτρο που κινείται. Αριστερά καθαρό, δεξιά κουδουνίζει.") }),
   row({ n: 40, id: "lofi", name: "LoFi", line: "Παλιός, θαμπός ήχος", family: "filters", flags: "∅",
     beats: null, release: X,
-    ins: { crusher: { bits: L(12, 6), rateHz: E(16000, 4000) }, filters: [{ type: "lp", hz: E(12000, 3500) }, { type: "hp", hz: L(20, 250) }] } }),
+    ins: { crusher: { bits: L(12, 6), rateHz: E(16000, 4000) }, filters: [{ type: "lp", hz: E(12000, 3500) }, { type: "hp", hz: L(20, 250) }] },
+    slider: { name: "Θάμπωμα", line: "Πόσο θαμπός γίνεται ο ήχος με το WET στο τέρμα, από λίγο φθαρμένος ως μικρό ραδιόφωνο.",
+      place: "stepper", path: ["ins", "filters", 0, "hz", "to"], lo: 8000, hi: 1500, scale: "log", unit: "toHz" } }),
 
   // Κοψίματα
   row({ n: 41, id: "simple-gate", name: "Simple Gate", line: "Απλό gate στο beat", family: "cuts", flags: "P",
     beats: opts([1 / 4, 1 / 2, 1], 1), release: B,
-    ins: { gate: square("beats", L(0, 1), 1) } }),
+    ins: { gate: square("beats", L(0, 1), 1) },
+    slider: opening("beside") }),
   row({ n: 42, id: "tremolo-gate", name: "Tremolo Gate", line: "Ομαλό tremolo", family: "cuts",
     beats: opts([1 / 4, 1 / 3, 1 / 2, 1], 0), release: B,
     ins: { gate: { shape: "sine", stepBeats: "beats", depth: L(0, 1) } } }),
@@ -293,7 +342,8 @@ export const FX_PRESETS: readonly FxPreset[] = [
   row({ n: 62, id: "grinder", name: "Grinder", line: "Gate, crusher και stutter μαζί", family: "resonance",
     beats: null, release: B,
     ins: { slicer: { prog: "roll", sizeBeats: 1 / 16, steps: [13, 16] }, gate: square(1 / 4, L(0, 1)),
-      crusher: { bits: L(10, 4), rateHz: E(24000, 3000) } } }),
+      crusher: { bits: L(10, 4), rateHz: E(24000, 3000) } },
+    slider: opening("stepper", "Πόσο μένει ανοιχτό το gate σε κάθε τέταρτο του beat. Αριστερά κοφτό, δεξιά σχεδόν ανοιχτό.") }),
   row({ n: 63, id: "vortex-echo", name: "Vortex Echo", line: "Echo με φίλτρο που σαρώνει", family: "resonance",
     beats: opts([2, 4, 8], 1), release: T,
     delay: { mode: "digital", timeBeats: 3 / 4, fb: L(0.5, 0.85),
