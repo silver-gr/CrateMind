@@ -13,6 +13,7 @@ import Curve from "../components/Curve";
 import RecommendationCard from "../components/RecommendationCard";
 import RepeatedArtists from "../components/RepeatedArtists";
 import SetChecks from "../components/SetChecks";
+import { bandOf } from "../lib/tasteProfile";
 import SetStoryPanel from "../components/SetStoryPanel";
 import { refillSetRecommendations, sameRecommendationEndpoints } from "../lib/setRecommendations";
 import { RECS_LIMIT, clampPage, pageCountFor, pageRangeLabel, pageSlice } from "../lib/paging";
@@ -942,10 +943,23 @@ export default function SetBuilder() {
             <SectionHeader>Καμπύλη ενέργειας</SectionHeader>
             {analysis ? (
               <div className="space-y-3">
-                <Curve values={analysis.energy_curve} min={0} max={10} color="var(--color-cm-chartreuse)" height={64} />
+                {/* DJ: the curves plot bands (1–5), and the energy line breaks where the style moves more than one rung. Therapy: the raw values. */}
+                {libraryProfile === "dj" ? (
+                  <Curve values={analysis.energy_curve.map(value => bandOf("energy", value))} min={1} max={5} breaks={analysis.style_breaks}
+                    color="var(--color-cm-chartreuse)" height={64} />
+                ) : (
+                  <Curve values={analysis.energy_curve} min={0} max={10} color="var(--color-cm-chartreuse)" height={64} />
+                )}
+                {libraryProfile === "dj" && (analysis.style_breaks?.length ?? 0) > 0 && (
+                  <p className="text-[11px] text-cm-faint">Η γραμμή σπάει όπου το είδος αλλάζει πάνω από ένα σκαλί: η ενέργεια βαθμολογείται μέσα στο είδος κάθε track.</p>
+                )}
                 <div className="grid grid-cols-2 gap-3">
                   <Curve label="BPM" values={analysis.bpm_curve} color="var(--color-cm-blue)" height={28} />
-                  <Curve label="Σκοτεινότητα" values={analysis.darkness_curve} min={0} max={10} color="var(--color-cm-violet)" height={28} />
+                  {libraryProfile === "dj" ? (
+                    <Curve label="Σκοτεινότητα" values={analysis.darkness_curve.map(value => bandOf("darkness", value))} min={1} max={5} color="var(--color-cm-violet)" height={28} />
+                  ) : (
+                    <Curve label="Σκοτεινότητα" values={analysis.darkness_curve} min={0} max={10} color="var(--color-cm-violet)" height={28} />
+                  )}
                 </div>
               </div>
             ) : (

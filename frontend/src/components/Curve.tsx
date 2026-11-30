@@ -7,6 +7,8 @@ interface Props {
   color?: string;
   label?: string;
   height?: number;
+  /** Indexes into `values` where the line breaks: a new run starts at the first observed point at or after one. */
+  breaks?: number[];
 }
 
 export default function Curve({
@@ -16,6 +18,7 @@ export default function Curve({
   color = "var(--color-cm-cyan)",
   label,
   height = 36,
+  breaks,
 }: Props) {
   const rawId = useId();
   const gid = `curve-${rawId.replace(/:/g, "")}`;
@@ -46,12 +49,24 @@ export default function Curve({
     x: ((index - firstIndex) / indexSpan) * w,
     y: height - ((value - lo) / span) * height,
   }));
-  if (coords.length === 1) coords.push({ ...coords[0], x: w });
-
-  const line = coords.map((p) => `${p.x},${p.y}`).join(" ");
-  const firstX = coords[0].x;
-  const lastX = coords[coords.length - 1].x;
-  const area = `${line} ${lastX},${height} ${firstX},${height}`;
+  // Runs of points drawn as one line each. Without a break there is one run, drawn exactly as before.
+  const runs: { x: number; y: number }[][] = [];
+  observed.forEach(({ index }, i) => {
+    const previous = i > 0 ? observed[i - 1].index : -1;
+    if (i === 0 || breaks?.some(b => previous < b && b <= index)) runs.push([]);
+    runs[runs.length - 1].push(coords[i]);
+  });
+  for (const run of runs) {
+    if (run.length > 1) continue;
+    // A lone point: the whole width when it is the only one, else a short flat mark centred on it.
+    const [point] = run;
+    if (runs.length === 1) run.push({ ...point, x: w });
+    else run.splice(0, 1, { ...point, x: Math.max(0, point.x - 1) }, { ...point, x: Math.min(w, point.x + 1) });
+  }
+  const shapes = runs.map(run => {
+    const line = run.map((p) => `${p.x},${p.y}`).join(" ");
+    return { line, area: `${line} ${run[run.length - 1].x},${height} ${run[0].x},${height}` };
+  });
 
   return (
     <div className="w-full min-w-0">
@@ -80,8 +95,10 @@ export default function Curve({
             <stop offset="100%" stopColor={color} stopOpacity={0} />
           </linearGradient>
         </defs>
-        <polygon points={area} fill={`url(#${gid})`} stroke="none" />
-        <polyline points={line} fill="none" stroke={color} strokeWidth={1.5} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+        {shapes.map(({ area }) => <polygon key={`a${area}`} points={area} fill={`url(#${gid})`} stroke="none" />)}
+        {shapes.map(({ line }) => (
+          <polyline key={`l${line}`} points={line} fill="none" stroke={color} strokeWidth={1.5} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+        ))}
       </svg>
     </div>
   );

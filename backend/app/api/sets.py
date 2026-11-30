@@ -250,9 +250,18 @@ def analysis(set_id: int, session: Session = Depends(get_session)):
     risky, not_approved, transition_warnings = [], [], []
     total_duration = 0.0
     prev = None
+    # Where the style moves more than one rung of the style ladder: energy is rated inside a track's own style,
+    # so the page breaks the energy line there. A row with no known style neither breaks nor resets the comparison.
+    style_breaks: list[int] = []
+    last_rung = None
 
-    for link, tr in rows:
+    for index, (link, tr) in enumerate(rows):
         prof = session.get(TrackDJProfile, tr.id)
+        rung = recommender.STYLE_RUNG.get(recommender.style_of(session, tr))
+        if rung is not None:
+            if last_rung is not None and abs(rung - last_rung) > 1:
+                style_breaks.append(index)
+            last_rung = rung
         total_duration += tr.duration or 0
         bpm_curve.append(effective_bpm(tr))
         energy_curve.append(prof.energy if prof else None)
@@ -302,6 +311,7 @@ def analysis(set_id: int, session: Session = Depends(get_session)):
         "risky_tracks": risky,
         "not_approved": not_approved,
         "transition_warnings": transition_warnings,
+        "style_breaks": style_breaks,
     }
 
 

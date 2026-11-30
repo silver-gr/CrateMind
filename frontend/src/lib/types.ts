@@ -554,6 +554,8 @@ export interface SetAnalysis {
     kind: string; from_position: number; to_position: number; message: string;
     from_bpm?: number; to_bpm?: number; artist?: string;
   }[];
+  /** Indexes into the curves where the style moves more than one rung of the style ladder. */
+  style_breaks: number[];
 }
 
 export interface Recommendation {

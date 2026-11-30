@@ -1,8 +1,13 @@
 """The set analysis's risk list and transition warnings (GET /sets/{id}/analysis)."""
 from __future__ import annotations
 
+from itertools import count
+
 from app.api.sets import analysis
+
 from app.models import DJSet, SetTrack, Track, TrackDJProfile
+
+_PATHS = count()
 
 
 def _set(db, tracks: list[tuple[dict, dict | None]], positions: list[int] | None = None) -> tuple[int, list[int]]:
@@ -10,8 +15,8 @@ def _set(db, tracks: list[tuple[dict, dict | None]], positions: list[int] | None
     dj_set = DJSet(title="Set")
     db.add(dj_set)
     rows = []
-    for index, (fields, _) in enumerate(tracks):
-        row = Track(absolute_path=f"/t{index}.wav", **fields)
+    for fields, _ in tracks:
+        row = Track(absolute_path=f"/t{next(_PATHS)}.wav", **fields)
         db.add(row)
         rows.append(row)
     db.commit()
@@ -70,3 +75,28 @@ def test_an_ordinary_set_has_no_risk_and_no_warning(db):
                           ({"artist": "Two", "bpm": 146}, {"personal_status": "weapon", "vocal_density": "vocal"})])
     result = analysis(set_id, db)
     assert result["risky_tracks"] == [] and result["transition_warnings"] == []
+
+
+def _styles(db, styles: list[str | None]) -> list[int]:
+    set_id, _ = _set(db, [({"title": str(i)}, None if style is None else {"psy_substyle": style}) for i, style in enumerate(styles)])
+    return analysis(set_id, db)["style_breaks"]
+
+
+def test_the_energy_line_breaks_where_the_style_moves_more_than_one_rung(db):
+    from app.services.recommender import STYLE_RUNG
+
+    assert (STYLE_RUNG["Prog-psy"], STYLE_RUNG["Full-On"], STYLE_RUNG["Night Full-On"]) == (1, 3, 4)
+    assert _styles(db, ["Prog-psy", "Full-On"]) == [1]
+
+
+def test_one_rung_is_no_break(db):
+    assert _styles(db, ["Full-On", "Night Full-On", "Full-On", "Goa Trance"]) == []
+
+
+def test_a_row_without_a_style_neither_breaks_nor_resets_the_comparison(db):
+    assert _styles(db, ["Prog-psy", None, "Full-On"]) == [2]
+    assert _styles(db, [None, "Prog-psy", None, "Zenonesque", "Hi-Tech"]) == [4]
+
+
+def test_no_styles_no_breaks(db):
+    assert _styles(db, [None, None, None]) == []
