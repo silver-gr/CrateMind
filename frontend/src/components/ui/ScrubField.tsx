@@ -2,12 +2,13 @@
  * https://github.com/DavidHDev/react-bits/blob/8252a56864a29d98e990b88e7c45bb0ddb81a124/src/ts-tailwind/Micro/ScrubField/ScrubField.tsx
  * License: MIT + Commons Clause; see src/components/backgrounds/REACT_BITS_LICENSE.txt (public/licenses/react-bits.txt).
  * CrateMind: controlled only, no motion import (values clamp at the ends: no rubber-band, lean or spring), our Input's
- * box and tokens, open-ended ranges, caller format/parse (cue times), «,» accepted as the decimal mark, Greek hint.
+ * box and tokens, open-ended ranges, caller format/parse (cue times), «,» accepted as the decimal mark, Greek hint; text that is no value stays in the
+ * field and is reported (upstream puts the old value back).
  * The drag rules (pointer capture, 3 px slop, click to type, Shift/Option rebasing, Escape restores) are upstream's.
  */
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
-import { Hint } from "./tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
 
 export type ScrubFieldSize = "xs" | "sm" | "md" | "lg";
 export interface ScrubModifiers { shiftKey: boolean; altKey: boolean }
@@ -34,12 +35,6 @@ export function decimalsOf(n: number): number {
 }
 
 const tidy = (v: number, decimals: number) => Number(v.toFixed(Math.min(MAX_DECIMALS, decimals)));
-
-/** The nearest multiple of `step`, without binary-fraction dust (0.1 + 0.2 is 0.3). */
-export function roundToStep(v: number, step: number): number {
-  if (!(step > 0) || !Number.isFinite(v)) return v;
-  return tidy(Math.round(v / step) * step, decimalsOf(step));
-}
 
 export function clampRange(v: number, min?: number, max?: number): number {
   if (typeof min === "number" && v < min) return min;
@@ -93,6 +88,22 @@ export function formatDecimal(v: number, step: number, fine: number | null = nul
   return v.toFixed(Math.min(MAX_DECIMALS, base + (fine === null ? 0 : decimalsOf(fine))) || Math.min(MAX_DECIMALS, decimalsOf(v)));
 }
 
+export type DraftOutcome = { kind: "none" } | { kind: "invalid"; text: string } | { kind: "value"; value: number };
+
+/** What blur or Enter does with the text in the field: nothing typed (or the field emptied) is no change, text
+ *  that parses is the value (clamped), and anything else is invalid: it stays in the field and the caller is told. */
+export function draftOutcome(draft: string | null, parse: (text: string) => number | null, min?: number, max?: number): DraftOutcome {
+  if (draft === null || draft.trim() === "") return { kind: "none" };
+  const typed = parse(draft);
+  return typed === null ? { kind: "invalid", text: draft } : { kind: "value", value: clampRange(typed, min, max) };
+}
+
+/** Whether a press on the field may start a drag: a plain primary press on a field that is not being typed in.
+ *  A right-click or Control-click is the context menu's; a press while typing places the caret. */
+export function startsScrub(e: { button: number; ctrlKey: boolean }, field: { disabled: boolean; focused: boolean; dragging: boolean }): boolean {
+  return !field.disabled && !field.dragging && !field.focused && e.button === 0 && !e.ctrlKey;
+}
+
 /** Where the value sits in its range (0..1), or null when either end is open: then no fill is drawn. */
 export function fillShare(value: number, min?: number, max?: number): number | null {
   if (typeof min !== "number" || typeof max !== "number" || !Number.isFinite(min) || !Number.isFinite(max) || max <= min) return null;
@@ -113,8 +124,11 @@ export interface ScrubFieldProps {
   /** Pixels of drag per step. */
   pxPerStep?: number;
   format?: (value: number) => string;
-  /** null = not a value (the field is marked invalid while it shows, and goes back on blur). */
+  /** null = not a value: the text stays in the field, marked invalid, and `onInvalid` is told on blur or Enter. */
   parse?: (text: string) => number | null;
+  /** Blur or Enter found text that is not a value (the text), or that text is gone again (null). The value has not
+   *  changed while the text is there, so a save beside the field must refuse with its own message. */
+  onInvalid?: (text: string | null) => void;
   /** The Greek aria-valuetext («16 bars»); the default is the formatted value and the suffix. */
   valueText?: (value: number) => string;
   /** Shown inside the field at its left, and the input's label. Without it pass `aria-label`. */
@@ -122,7 +136,8 @@ export interface ScrubFieldProps {
   "aria-label"?: string;
   "aria-describedby"?: string;
   suffix?: string;
-  /** A Greek tooltip, «Σύρε ή γράψε τιμή · Shift ×10 · Option ×0,1». */
+  /** A Greek tooltip, «Σύρε ή γράψε τιμή · Shift ×10 · Option ×0,1»; also the input's description. It closes
+   *  for the length of a press, so it never covers the drag's delta pill. */
   hint?: string;
   size?: ScrubFieldSize;
   disabled?: boolean;
@@ -138,7 +153,8 @@ interface Drag { id: number; x: number; start: number; mult: number; moved: bool
 /**
  * A number field you can drag sideways, type in, or step with the arrow keys (Shift coarse, Option fine,
  * PageUp/PageDown coarse, Home/End to the ends). A plain click puts the caret in it. Escape during a drag puts
- * the old value back. Enter takes a typed value (and, with nothing typed, is left to the form around it).
+ * the old value back. Enter takes a typed value and is then left to the form around it, so one Enter saves; text
+ * that is no value keeps Enter and stays in the field, marked invalid, until it is fixed or Escape drops it.
  */
 export function ScrubField({
   value,
@@ -152,6 +168,7 @@ export function ScrubField({
   pxPerStep = 4,
   format,
   parse = parseDecimal,
+  onInvalid,
   valueText,
   label,
   "aria-label": ariaLabel,
@@ -166,6 +183,8 @@ export function ScrubField({
 }: ScrubFieldProps) {
   const ownId = useId();
   const id = idProp ?? ownId;
+  const hintId = useId();
+  const [hintOpen, setHintOpen] = useState(false);
   const [draft, setDraft] = useState<string | null>(null);
   const [focused, setFocused] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -177,6 +196,23 @@ export function ScrubField({
   const endRef = useRef<(cancel?: boolean) => void>(() => {});
   const escRef = useRef<((e: globalThis.KeyboardEvent) => void) | null>(null);
   if (!drag.current) live.current = value;
+  const invalidRef = useRef(onInvalid);
+  invalidRef.current = onInvalid;
+  const reported = useRef(false);
+  const badDraft = draftOutcome(draft, parse).kind === "invalid";
+
+  // The caller hears once that the text it was told about is gone (fixed, dropped, or replaced by a new value).
+  useEffect(() => {
+    if (!reported.current || badDraft) return;
+    reported.current = false;
+    invalidRef.current?.(null);
+  }, [badDraft]);
+
+  // Text left in a field nobody is typing in belongs to the old value: a new value from outside replaces it.
+  useEffect(() => {
+    if (!focused) setDraft(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
 
   const show = format ?? ((v: number) => formatDecimal(v, step, fine));
   const steps: ScrubSteps = { step, coarse, fine, min, max };
@@ -209,9 +245,10 @@ export function ScrubField({
   }, []);
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    // A right-click or Control-click is the context menu's; a press while typing places the caret.
-    if (disabled || drag.current || e.button !== 0 || e.ctrlKey || focused) return;
+    if (!startsScrub(e, { disabled, focused, dragging: drag.current !== null })) return;
+    // preventDefault keeps Radix's own pointerdown (which would close the hint) from running: close it here.
     if (e.pointerType !== "touch") e.preventDefault();
+    setHintOpen(false);
     movedRef.current = false;
     drag.current = {
       id: e.pointerId,
@@ -261,15 +298,19 @@ export function ScrubField({
     }
   };
 
-  const takeDraft = (): boolean => {
-    if (draft === null) return false;
-    const typed = parse(draft);
+  const takeDraft = (): DraftOutcome["kind"] => {
+    const out = draftOutcome(draft, parse, min, max);
+    if (out.kind === "invalid") {
+      reported.current = true;
+      onInvalid?.(out.text);
+      return out.kind;
+    }
     setDraft(null);
-    if (typed === null) return false;
-    const next = clampRange(typed, min, max);
-    emit(next);
-    onCommit?.(next);
-    return true;
+    if (out.kind === "value") {
+      emit(out.value);
+      onCommit?.(out.value);
+    }
+    return out.kind;
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -281,8 +322,8 @@ export function ScrubField({
       emit(next);
       onCommit?.(next);
     } else if (e.key === "Enter") {
-      if (draft !== null) e.preventDefault(); // a typed value is taken first; a second Enter is the form's
-      takeDraft();
+      // A typed value is taken and the same Enter goes on to the form; text that is no value keeps it here.
+      if (takeDraft() === "invalid") e.preventDefault();
     } else if (e.key === "Escape") {
       setDraft(null);
     }
@@ -290,7 +331,6 @@ export function ScrubField({
 
   const share = fillShare(value, min, max);
   const atLimit = dragging && ((typeof min === "number" && value <= min) || (typeof max === "number" && value >= max));
-  const badDraft = draft !== null && parse(draft) === null;
   const field = (
     <div
       data-slot="scrub-field"
@@ -332,7 +372,7 @@ export function ScrubField({
         autoComplete="off"
         spellCheck={false}
         aria-label={ariaLabel}
-        aria-describedby={describedBy}
+        aria-describedby={[describedBy, hint ? hintId : null].filter(Boolean).join(" ") || undefined}
         aria-valuenow={value}
         aria-valuemin={min}
         aria-valuemax={max}
@@ -354,7 +394,14 @@ export function ScrubField({
         aria-hidden="true"
         className="pointer-events-none absolute -top-1.5 left-0 z-10 rounded-full border border-cm-cyan/30 bg-cm-panel-2 px-1.5 py-0.5 font-mono text-[11px] leading-[1.4] whitespace-nowrap text-cm-cyan tabular-nums opacity-0 [translate:0_-100%] [transition:opacity_125ms_var(--ease-out)] group-data-[dragging]:opacity-100"
       />
+      {hint && <span id={hintId} className="sr-only">{hint}</span>}
     </div>
   );
-  return hint ? <Hint text={hint}>{field}</Hint> : field;
+  if (!hint) return field;
+  return (
+    <Tooltip delayDuration={80} open={hintOpen && !dragging} onOpenChange={setHintOpen}>
+      <TooltipTrigger asChild>{field}</TooltipTrigger>
+      <TooltipContent>{hint}</TooltipContent>
+    </Tooltip>
+  );
 }

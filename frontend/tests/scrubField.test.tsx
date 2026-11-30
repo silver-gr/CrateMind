@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import type { ReactElement } from "react";
 import { renderToString } from "react-dom/server";
-import { SCRUB_SLOP_PX, ScrubField, clampRange, decimalsOf, dragValue, fillShare, formatDecimal, keyStep, parseDecimal, roundToStep, scrubMultiplier, type ScrubSteps } from "../src/components/ui/ScrubField";
+import { SCRUB_SLOP_PX, SCRUB_TOUCH_SLOP_PX, ScrubField, clampRange, decimalsOf, dragValue, draftOutcome, fillShare, formatDecimal, keyStep, parseDecimal, scrubMultiplier, startsScrub, type ScrubSteps } from "../src/components/ui/ScrubField";
 import { TooltipProvider } from "../src/components/ui/tooltip";
 import { formatCueTime } from "../src/components/PlayerCues";
 
@@ -10,6 +10,11 @@ const SOURCE = readFileSync(new URL("../src/components/ui/ScrubField.tsx", impor
 const html = (node: ReactElement) => renderToString(<TooltipProvider>{node}</TooltipProvider>);
 const field = (props: Partial<Parameters<typeof ScrubField>[0]> = {}) => html(<ScrubField value={16} onChange={() => {}} aria-label="Μήκος" {...props} />);
 const attr = (out: string, name: string) => out.match(new RegExp(`<input[^>]* ${name}="([^"]*)"`))?.[1];
+/** A strict m:ss.SSS parser, standing in for the cue form's own (PlayerCues does not export it). */
+const parseCueTime = (text: string): number | null => {
+  const m = /^(\d+):([0-5]\d)\.(\d{3})$/.exec(text.trim());
+  return m ? Number(m[1]) * 60_000 + Number(m[2]) * 1000 + Number(m[3]) : null;
+};
 const NONE = { shiftKey: false, altKey: false };
 const SHIFT = { shiftKey: true, altKey: false };
 const ALT = { shiftKey: false, altKey: true };
@@ -19,14 +24,6 @@ const CUE: ScrubSteps = { step: 100, coarse: 10, fine: 0.1, min: 0 };
 describe("steps and rounding", () => {
   test("decimals of a step", () => {
     expect([1, 0.5, 0.01, 100, 1e-7].map(decimalsOf)).toEqual([0, 1, 2, 0, 6]);
-  });
-  test("the nearest step, without binary dust", () => {
-    expect(roundToStep(0.1 + 0.2, 0.1)).toBe(0.3);
-    expect(roundToStep(7.26, 0.5)).toBe(7.5);
-    expect(roundToStep(149, 100)).toBe(100);
-    expect(roundToStep(150, 100)).toBe(200);
-    expect(roundToStep(-0.74, 0.5)).toBe(-0.5);
-    expect(roundToStep(3.3, 0)).toBe(3.3); // no step: left alone
   });
   test("clamping, with either end open", () => {
     expect(clampRange(5, 0, 10)).toBe(5);
@@ -71,14 +68,18 @@ describe("dragging", () => {
     expect(dragValue(1, 12, { step: 0.1, pxPerStep: 4, mult: 0.1 })).toBe(1.03);
     expect(dragValue(0.25, 4, { step: 1, pxPerStep: 4 })).toBe(1.25); // an off-step start keeps its offset
   });
-  test("a press under the slop is a click that focuses the input, not a drag", () => {
+  test("the slop is 3 px (8 for a touch)", () => {
     expect(SCRUB_SLOP_PX).toBe(3);
-    expect(SOURCE).toContain("if (!g.moved) { inputRef.current?.focus(); return; }");
-    expect(SOURCE).toContain("Math.abs(e.clientX - g.x) < g.slop");
+    expect(SCRUB_TOUCH_SLOP_PX).toBe(8);
   });
-  test("a right-click or Control-click never starts a drag, and Escape mid-drag puts the old value back", () => {
-    expect(SOURCE).toContain("e.button !== 0 || e.ctrlKey");
-    expect(SOURCE).toContain("if (cancel) { emit(g.before); return; }");
+  test("only a plain primary press on a resting field starts a drag", () => {
+    const rest = { disabled: false, focused: false, dragging: false };
+    expect(startsScrub({ button: 0, ctrlKey: false }, rest)).toBe(true);
+    expect(startsScrub({ button: 2, ctrlKey: false }, rest)).toBe(false); // right-click: the context menu's
+    expect(startsScrub({ button: 0, ctrlKey: true }, rest)).toBe(false); // the Mac's right-click
+    expect(startsScrub({ button: 0, ctrlKey: false }, { ...rest, focused: true })).toBe(false); // typing: the press places the caret
+    expect(startsScrub({ button: 0, ctrlKey: false }, { ...rest, disabled: true })).toBe(false);
+    expect(startsScrub({ button: 0, ctrlKey: false }, { ...rest, dragging: true })).toBe(false);
   });
 });
 
@@ -136,9 +137,17 @@ describe("typing", () => {
     expect(formatDecimal(0.31, 0.1, 0.1)).toBe("0.31");
     expect(formatDecimal(2.5, 1)).toBe("2.5"); // a typed half in a whole-number field is shown as typed
   });
-  test("Enter takes a typed value and leaves an untouched field to the form; blur takes it too", () => {
-    expect(SOURCE).toContain('if (draft !== null) e.preventDefault();');
-    expect(SOURCE).toContain("onBlur={() => { setFocused(false); takeDraft(); }}");
+  test("blur or Enter: nothing typed is no change, a typed value is taken and clamped", () => {
+    expect(draftOutcome(null, parseDecimal)).toEqual({ kind: "none" });
+    expect(draftOutcome("  ", parseDecimal)).toEqual({ kind: "none" }); // an emptied field goes back to its value
+    expect(draftOutcome("0,5", parseDecimal)).toEqual({ kind: "value", value: 0.5 });
+    expect(draftOutcome("40", parseDecimal, 1, 32)).toEqual({ kind: "value", value: 32 });
+    expect(draftOutcome("1:02.350", parseCueTime, 0)).toEqual({ kind: "value", value: 62_350 });
+  });
+  test("text that is no value is never dropped silently: it is invalid, with the text for the caller", () => {
+    expect(draftOutcome("abc", parseDecimal, 1, 32)).toEqual({ kind: "invalid", text: "abc" });
+    expect(parseCueTime("1:5.2")).toBeNull();
+    expect(draftOutcome("1:5.2", parseCueTime, 0)).toEqual({ kind: "invalid", text: "1:5.2" });
   });
 });
 
@@ -189,6 +198,14 @@ describe("markup", () => {
     expect(attr(out, "value")).toBe("1:02.350");
     expect(attr(out, "aria-valuenow")).toBe("62350");
     expect(attr(out, "aria-valuetext")).toBe("1:02.350");
+  });
+  test("the hint is also the input's description, beside the caller's own", () => {
+    const out = field({ hint: "Σύρε ή γράψε τιμή", "aria-describedby": "why" });
+    const ids = attr(out, "aria-describedby")!.split(" ");
+    expect(ids[0]).toBe("why");
+    expect(out).toContain(`<span id="${ids[1]}" class="sr-only">Σύρε ή γράψε τιμή</span>`);
+    expect(field()).not.toContain("aria-describedby");
+    expect(field()).not.toContain("sr-only");
   });
   test("disabled and invalid reach the input", () => {
     expect(field({ disabled: true })).toMatch(/<input[^>]* disabled=""/);
