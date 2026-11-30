@@ -14,7 +14,7 @@ const { ANALYSIS_DECK_PAUSE, AnalysisChip, analysisChipText, analysisPercent, an
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
 describe("top bar readouts", () => {
-  test("the analysis chip is a 12 px ring with the share done, then the percent; no line under it and no end state", () => {
+  test("the analysis chip is a 12 px ring with the share done, the word and the percent; no line under it and no end state", () => {
     const chip = (state: { percent: number; waiting: boolean }) => renderToString(createElement(AnalysisChip, { state }));
     const running = chip({ percent: 41, waiting: false });
     expect(running).toContain('data-slot="status-mark"');
@@ -23,16 +23,17 @@ describe("top bar readouts", () => {
     expect(running).not.toContain("data-spinning"); // determinate: nothing turns
     expect(running).not.toContain('role="img"'); // the button's own name says it once
     expect(running).toContain("σε εξέλιξη: 41%");
-    expect(running).toMatch(/<span class="[^"]*@max-\[1200px\]\/topbar:hidden[^"]*">41%<\/span>/);
+    // The word goes under 1,200 px, as before the ring; the percent shows at every width.
+    expect(running).toContain('<span class="@max-[1200px]/topbar:hidden">Ανάλυση</span>');
+    expect(running).toMatch(/<span class="whitespace-nowrap font-mono tabular-nums text-cm-text">41%<\/span>/);
     expect(running).toContain("text-cm-cyan");
     const waiting = chip({ percent: 41, waiting: true });
     expect(waiting).toMatch(/data-slot="status-mark"[^>]*class="[^"]*text-cm-muted/);
     expect(waiting).not.toMatch(/data-slot="status-mark"[^>]*class="[^"]*text-cm-cyan/);
     expect(waiting).toContain("41% · παύση");
     const bar = read("../src/components/layout/TopBar.tsx");
-    // The ring took the place of the word and of the 2 px line, so the chip is narrower than before in both tiers.
+    // The ring took the place of the 2 px line only.
     expect(bar).not.toContain("h-0.5");
-    expect(bar).not.toContain('<span className="@max-[1200px]/topbar:hidden">Ανάλυση</span>');
     expect(bar).toContain("{analysis !== null && <AnalysisChip state={analysis} />}"); // gone with the job
     for (const status of ["done", "failed", "cancelled"]) expect(bar).not.toContain(`status="${status}"`);
   });

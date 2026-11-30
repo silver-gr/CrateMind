@@ -110,9 +110,8 @@ function ControllerStatus() {
 }
 
 /**
- * A 12 px ring with the share done, then the percent; under 1,200 px the ring alone (the tooltip and the name keep the
- * number). Waiting for the decks reads calmer: ring and number muted. The ring took the place of the word «Ανάλυση»
- * and of the 2 px line, so the chip is narrower than it was in both tiers: keep it so (the bar's items are measured).
+ * A 12 px ring with the share done, then «Ανάλυση» (dropped under 1,200 px, as before) and the percent at every
+ * width. Waiting for the decks reads calmer: ring and number muted. The ring took the place of the 2 px line only.
  * It unmounts with the job, so it never shows an end state.
  */
 export function AnalysisChip({ state }: { state: AnalysisState }) {
@@ -123,7 +122,8 @@ export function AnalysisChip({ state }: { state: AnalysisState }) {
       data-waiting={state.waiting || undefined}
       className={cn(barChip, "hover:text-cm-text")}>
       <StatusMark size={12} status="running" progress={state.percent / 100} srText="" className={state.waiting ? "text-cm-muted" : undefined} />
-      <span className={cn("whitespace-nowrap font-mono tabular-nums @max-[1200px]/topbar:hidden", state.waiting ? "text-cm-muted" : "text-cm-text")}>{value}</span>
+      <span className="@max-[1200px]/topbar:hidden">Ανάλυση</span>
+      <span className={cn("whitespace-nowrap font-mono tabular-nums", state.waiting ? "text-cm-muted" : "text-cm-text")}>{value}</span>
     </button>
     </Tip>
   );
