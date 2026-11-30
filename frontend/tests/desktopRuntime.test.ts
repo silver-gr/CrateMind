@@ -1,17 +1,50 @@
 import { afterEach, expect, test } from "bun:test";
-import { mayChangeIdentity, nativeAction } from "../src/lib/desktopRuntime";
+import { mayChangeIdentity, mayOfferLink, nativeAction } from "../src/lib/desktopRuntime";
 import { canApplyExchange, type ExchangePreview } from "../src/lib/libraryExchange";
 import { api } from "../src/lib/api";
 
 const originalFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = originalFetch; });
 
-test("desktop identity choices use resolved entity services and require both local sides", () => {
-  expect(mayChangeIdentity(false, [{ service: "local" }, { service: "local" }])).toBe(true);
-  for (const services of [["local", "soundcloud"], ["spotify", "local"], ["local"], []]) {
-    expect(mayChangeIdentity(false, services.map(service => ({ service })))).toBe(false);
+test("desktop identity choices use resolved entity services and need a local file on one side", () => {
+  const may = (web: boolean, services: string[]) => mayChangeIdentity(web, services.map(service => ({ service })));
+  for (const services of [["local", "local"], ["local", "soundcloud"], ["spotify", "local"]]) expect(may(false, services)).toBe(true);
+  for (const services of [["soundcloud", "spotify"], ["spotify", "spotify"], ["local"], []]) expect(may(false, services)).toBe(false);
+  // A service the page could not resolve is not a local file.
+  expect(may(false, ["", "soundcloud"])).toBe(false);
+  expect(may(true, ["spotify", "soundcloud"])).toBe(true);
+});
+
+test("the desktop rule and the backend guard answer the same shared cases", async () => {
+  const file = Bun.file(import.meta.dir + "/../../backend/tests/fixtures/identity_local_side.json");
+  const { cases } = await file.json() as { cases: { services: string[]; allowed: boolean }[] };
+  expect(cases.length).toBeGreaterThanOrEqual(10);
+  for (const item of cases) {
+    expect([item.services, mayChangeIdentity(false, item.services.map(service => ({ service })))]).toEqual([item.services, item.allowed]);
   }
-  expect(mayChangeIdentity(true, [{ service: "spotify" }, { service: "local" }])).toBe(true);
+  // The backend side reads the same file in tests/test_desktop_profile.py::test_local_side_rule_matches_the_shared_cases.
+  const backend = await Bun.file(import.meta.dir + "/../../backend/tests/test_desktop_profile.py").text();
+  expect(backend).toContain("fixtures/identity_local_side.json");
+});
+
+test("the desktop link button needs a local file: the record itself or the candidate beside it", () => {
+  expect(mayOfferLink(false, "local")).toBe(true);
+  expect(mayOfferLink(false, "local", "soundcloud")).toBe(true);
+  expect(mayOfferLink(false, "spotify", "local")).toBe(true);
+  expect(mayOfferLink(false, "soundcloud")).toBe(false);
+  expect(mayOfferLink(false, "soundcloud", "spotify")).toBe(false);
+  expect(mayOfferLink(false, undefined)).toBe(false);
+  expect(mayOfferLink(true, "soundcloud", "spotify")).toBe(true);
+  expect(mayOfferLink(true, undefined)).toBe(true);
+});
+
+test("the link dialog searches every stored source and filters by the shared rule on both runtimes", async () => {
+  const text = await Bun.file(import.meta.dir + "/../src/components/IdentityLinker.tsx").text();
+  expect(text).toContain('mode: "recordings", service: ""');
+  expect(text).not.toContain("Σύνδεση με άλλο τοπικό αρχείο");
+  expect(text).not.toMatch(/providerWorkflows \|\| row\.service === "local"/);
+  expect(text).toContain("mayOfferLink(providerWorkflows, entityService, targetId ? targetService : undefined)");
+  expect(text).toContain("Η σύνδεση δύο εγγραφών παρόχων γίνεται στη web εφαρμογή.");
 });
 
 test("native actions use the authenticated HTTP bridge and preserve canceled dialogs", async () => {

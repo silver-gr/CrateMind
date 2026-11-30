@@ -14,7 +14,8 @@ The new Tauri desktop build reuses this Python backend. See
 [desktop operations](TAURI_DESKTOP_OPERATIONS.md) for self-contained builds,
 safe enrollment, folder mapping and complete two-way handoff. Desktop computes
 BPM/key locally; the BPM review and SoundCloud/Spotify processing remain
-web-owned. The legacy Deno application and
+web-owned, except that a local file can be linked by hand with a SoundCloud or
+Spotify record already stored in the library (nothing is fetched). The legacy Deno application and
 its `desktop/` source were retired on 2026-10-29. The shared backend retains its
 bounded importer for existing Deno libraries; implementation tests use generated
 fixtures and do not migrate the live library.

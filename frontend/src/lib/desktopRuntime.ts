@@ -24,8 +24,18 @@ export function stopMediaPlayback(): void {
   });
 }
 
+/** May a hand link, rejection or undo be made between these two stored records? The web runner: always. The
+ *  desktop app: two records, at least one of them a local file (two SoundCloud or Spotify records stay with the web
+ *  app). Its backend twin is `require_local_side` / `local_side_allowed` in backend/app/api/identity.py; both sides
+ *  read backend/tests/fixtures/identity_local_side.json. */
 export function mayChangeIdentity(providerWorkflows: boolean, sources: { service: string }[]): boolean {
-  return providerWorkflows || (sources.length === 2 && sources.every(source => source.service === "local"));
+  return providerWorkflows || (sources.length === 2 && sources.some(source => source.service === "local"));
+}
+
+/** Does the link button show? On desktop it needs a local file on one side: the record itself (then any stored
+ *  record can be searched for) or, for a remote record, the candidate it would be compared with. */
+export function mayOfferLink(providerWorkflows: boolean, entityService?: string, targetService?: string): boolean {
+  return providerWorkflows || entityService === "local" || targetService === "local";
 }
 
 /** `timeoutMs` gives up waiting on the page's side (the native side may still finish). */

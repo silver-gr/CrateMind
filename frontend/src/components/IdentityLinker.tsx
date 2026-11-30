@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { hasProviderWorkflows, useCapabilities } from "../lib/capabilities";
-import { mayChangeIdentity } from "../lib/desktopRuntime";
+import { mayChangeIdentity, mayOfferLink } from "../lib/desktopRuntime";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Textarea } from "./ui/textarea";
@@ -11,6 +11,8 @@ type Source = {
   service: string;
   title: string;
   artist: string;
+  /** The record's own artist (a search row's `artist` is the shown one, which can be empty). */
+  source_artist?: string | null;
   recording_id: string;
   duration_ms: number | null;
   path?: string;
@@ -39,7 +41,11 @@ type Comparison = {
   recommended_metadata_id?: string | null;
   isrc_override?: { allowed: boolean };
 };
+type Suggestion = { other_id: string; other_title: string; other_artist: string; other_service: string; score: number };
 const sources: Record<string, string> = { local: "Τοπικό αρχείο", spotify: "Spotify", soundcloud: "SoundCloud" };
+/** How many of the record's own candidates the dialog offers before a search. */
+const SUGGESTIONS = 8;
+const named = (artist: string | null | undefined, title: string) => `${artist && artist !== "null" ? artist : "Άγνωστος καλλιτέχνης"} — ${title}`;
 
 async function request<T>(path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const response = await fetch("/api/identity/" + path, {
@@ -68,6 +74,7 @@ export function IdentityLinker({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [rows, setRows] = useState<Source[]>([]);
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [comparison, setComparison] = useState<Comparison | null>(null);
   const [preferred, setPreferred] = useState("");
   const [overrideReason, setOverrideReason] = useState("");
@@ -82,12 +89,7 @@ export function IdentityLinker({
     const timer = setTimeout(() => {
       request<{ items: Source[] }>(
         "items?" +
-          new URLSearchParams({
-            q: query,
-            mode: providerWorkflows ? "recordings" : "sources",
-            service: providerWorkflows ? "" : "local",
-            limit: "30",
-          }),
+          new URLSearchParams({ q: query, mode: "recordings", service: "", limit: "30" }),
         undefined,
         abort.signal,
       )
@@ -100,7 +102,20 @@ export function IdentityLinker({
       abort.abort();
       clearTimeout(timer);
     };
-  }, [query, open, comparison, comparing, targetId, providerWorkflows]);
+  }, [query, open, comparison, comparing, targetId]);
+
+  // The record's own candidates, best first: what the dialog offers before anything is typed.
+  useEffect(() => {
+    if (!open || targetId) return;
+    const abort = new AbortController();
+    request<{ candidates: Suggestion[]; representations: { id: string }[] }>("item?" + new URLSearchParams({ id: entityId }), undefined, abort.signal)
+      .then((detail) => {
+        const linked = new Set(detail.representations.map((r) => r.id));
+        setSuggestions(detail.candidates.filter((c) => !linked.has(c.other_id)));
+      })
+      .catch(() => setSuggestions([])); // the search below still works without them
+    return () => abort.abort();
+  }, [open, targetId, entityId]);
 
   async function compare(id: string) {
     const sequence = ++comparisonRequest.current;
@@ -160,7 +175,9 @@ export function IdentityLinker({
     : [];
   const comparisonAllowed = mayChangeIdentity(providerWorkflows, selectedSources);
 
-  if (!providerWorkflows && (entityService !== "local" || (targetId && targetService !== "local"))) return null;
+  if (!mayOfferLink(providerWorkflows, entityService, targetId ? targetService : undefined)) return null;
+  const linkable = (service: string) => mayChangeIdentity(providerWorkflows, [{ service: entityService ?? "" }, { service }]);
+  const offered = query.trim() ? [] : suggestions.filter((c) => linkable(c.other_service)).slice(0, SUGGESTIONS);
 
   return (
     <>
@@ -172,11 +189,12 @@ export function IdentityLinker({
           setError("");
           setComparison(null);
           setRows([]);
+          setSuggestions([]);
           setOverrideReason("");
           if (targetId) void compare(targetId);
         }}
       >
-        {targetId ? "Σύγκριση & σύνδεση" : providerWorkflows ? "Σύνδεση με άλλη πηγή" : "Σύνδεση με άλλο τοπικό αρχείο"}
+        {targetId ? "Σύγκριση & σύνδεση" : "Σύνδεση με άλλη πηγή"}
       </Button>
       <Dialog open={open} onOpenChange={changeOpen}>
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
@@ -212,18 +230,33 @@ export function IdentityLinker({
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder="Τίτλος ή καλλιτέχνης…"
                   />
-                  {rows
-                    .filter((row) => row.id !== entityId && (providerWorkflows || row.service === "local"))
-                    .map((row) => (
-                      <Button
-                        key={row.id}
-                        className="h-auto justify-start whitespace-normal"
-                        variant="outline"
-                        onClick={() => void compare(row.id)}
-                      >
-                        {row.artist} — {row.title}
-                      </Button>
-                    ))}
+                  {offered.length > 0 && <p className="micro-caption text-cm-faint">Προτάσεις</p>}
+                  {offered.map((c) => (
+                    <Button
+                      key={c.other_id}
+                      className="h-auto justify-start whitespace-normal text-left"
+                      variant="outline"
+                      onClick={() => void compare(c.other_id)}
+                    >
+                      <span className="min-w-0 flex-1">
+                        {sources[c.other_service] || c.other_service} · {named(c.other_artist, c.other_title || c.other_id)}
+                      </span>
+                      <span className="shrink-0 font-mono text-[11px] tabular-nums text-cm-muted">{Math.round(c.score)}/100</span>
+                    </Button>
+                  ))}
+                  {offered.length === 0 &&
+                    rows
+                      .filter((row) => row.id !== entityId && linkable(row.service))
+                      .map((row) => (
+                        <Button
+                          key={row.id}
+                          className="h-auto justify-start whitespace-normal text-left"
+                          variant="outline"
+                          onClick={() => void compare(row.id)}
+                        >
+                          {sources[row.service] || row.service} · {named(row.artist || row.source_artist, row.title)}
+                        </Button>
+                      ))}
                 </>
               )}
             </>
@@ -235,9 +268,7 @@ export function IdentityLinker({
                     {group.map((source) => (
                       <div key={source.id} className="space-y-2 text-sm">
                         <p className="text-xs font-medium text-cm-muted">{sources[source.service] || source.service}</p>
-                        <strong className="block">
-                          {source.artist} — {source.title}
-                        </strong>
+                        <strong className="block">{named(source.artist, source.title)}</strong>
                         <p>
                           {source.duration_ms == null ? "Άγνωστη διάρκεια" : `${(source.duration_ms / 1000).toFixed(2)} s`} ·{" "}
                           {source.versions.join(", ") || "Χωρίς ένδειξη διαφορετικής έκδοσης"}
@@ -277,9 +308,7 @@ export function IdentityLinker({
               {comparison.recommended_metadata_id && selectedMetadata ? (
                 <p className="text-sm text-cm-muted">
                   Εμφάνιση ως{" "}
-                  <strong className="text-cm-text">
-                    {selectedMetadata.artist} — {selectedMetadata.title}
-                  </strong>
+                  <strong className="text-cm-text">{named(selectedMetadata.artist, selectedMetadata.title)}</strong>
                 </p>
               ) : (
                 <fieldset className="space-y-2">
@@ -295,7 +324,7 @@ export function IdentityLinker({
                         onChange={() => setPreferred(choice.recording_id)}
                       />
                       <span>
-                        {choice.artist} — {choice.title}
+                        {named(choice.artist, choice.title)}
                         {choice.release && <span className="block text-xs text-cm-muted">{choice.release}</span>}
                         {choice.version && <span className="block text-xs text-cm-muted">{choice.version}</span>}
                       </span>
@@ -327,7 +356,7 @@ export function IdentityLinker({
                   </Button>
                 </div>
               ) : (
-                <p className="text-sm text-cm-muted">Οι συνδέσεις με παρόχους ελέγχονται στη web εφαρμογή.</p>
+                <p className="text-sm text-cm-muted">Η σύνδεση δύο εγγραφών παρόχων γίνεται στη web εφαρμογή.</p>
               )}
             </>
           )}
