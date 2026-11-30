@@ -657,7 +657,8 @@ describe("installMidiBridge jog nudge", () => {
     resetMixer();
   });
 
-  test("off by default: a turn on a playing deck seeks as before, leaves the bend alone and never reads the deck", async () => {
+  test("switched off: a turn on a playing deck seeks as before, leaves the bend alone and never reads the deck", async () => {
+    setPref("jogNudge", false); // on by default since 2026-11-30
     let reads = 0;
     unregister();
     unregister = registerDeckTransport("A", () => { reads++; return transportA as DeckTransport; });

@@ -196,7 +196,7 @@ export default function MiniPlayer({
   // Live view for the controller-feedback snapshot; the getter reads refs so registration doesn't churn.
   const telemetryRef = useRef({ current, cues: cueState.cues, slots: padLayout.slots, loading, seeking, fx });
   telemetryRef.current = { current, cues: cueState.cues, slots: padLayout.slots, loading, seeking, fx };
-  // Suggested cues on empty pads («Προτεινόμενα cues από τη δομή», off by default: then always none).
+  // Suggested cues on empty pads («Προτεινόμενα cues από τη δομή», on by default; off: always none).
   const padGhosts = usePadGhosts(current?.id ?? null, grid, duration, padLayout.slots, cueState.cues, cueState.loaded && !cueState.loading && !cueState.error);
   const padGhostsRef = useRef(padGhosts);
   padGhostsRef.current = padGhosts;

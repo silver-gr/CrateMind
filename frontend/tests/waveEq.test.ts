@@ -251,9 +251,9 @@ describe('the colour row of a lane tile', () => {
   });
 });
 
-describe('the setting is off by default and the lane keeps its own path', () => {
+describe('the setting is on by default and, switched off, the lane keeps its own path', () => {
   const lane = readFileSync(new URL('../src/components/DeckScrollWaveform.tsx', import.meta.url), 'utf8');
-  test('off by default', () => { expect(DEFAULT_PREFS.waveformFollowEq).toBe(false); });
+  test('on by default (since 2026-11-30)', () => { expect(DEFAULT_PREFS.waveformFollowEq).toBe(true); });
   test('tiles are still coloured by renderDensityTileRGBA; the EQ is read and tiles marked only with the setting on', () => {
     expect(lane).toContain('renderDensityTileRGBA(L.detail, density, L.palette)');
     expect(lane).toContain('eqDeck: followEq ? eqDeck : undefined');

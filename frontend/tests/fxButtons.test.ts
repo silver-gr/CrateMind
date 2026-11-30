@@ -210,6 +210,7 @@ describe("bridge", () => {
   });
 
   test("switch off: a button sends its transition note and leaves the effects alone", () => {
+    setPref("fxButtonsPickEffect", false); // on by default since 2026-11-30
     both("reverb");
     midi([0x99, 0x04, 0x7f]);
     expect(notes).toEqual([{ kind: "deck", deck: "B", cmd: "note", value: 1 }]);

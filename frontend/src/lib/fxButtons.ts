@@ -1,4 +1,4 @@
-// The controller's six FX buttons as effect pickers («Τα κουμπιά FX διαλέγουν εφέ», off by default: off, they are the
+// The controller's six FX buttons as effect pickers («Τα κουμπιά FX διαλέγουν εφέ», on by default: off, they are the
 // transition-note buttons), and Shift + BEATS stepping through the effect list. A button and a step both act on ONE
 // deck (`stepDeck`: the last playing deck, else the deck whose FX was last turned on, else none), so the other deck's
 // effect is never lost to the controller. Both go through the same store call and the same rules as each deck's
