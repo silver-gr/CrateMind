@@ -15,7 +15,7 @@ export type StatusMarkSize = 12 | 14 | 16;
 export const INDETERMINATE_ARC = 0.3;
 
 export interface StatusMarkGeometry {
-  /** The solid ring's stroke-dashoffset on a path of length 1: 1 = nothing drawn, 0 = the whole ring. */
+  /** The share of the solid ring left undrawn: 1 = nothing drawn, 0 = the whole ring. */
   offset: number;
   /** True only while the job runs with no known progress: the one state in which anything keeps moving. */
   spinning: boolean;
@@ -68,7 +68,8 @@ export interface StatusMarkProps {
   status: StatusMarkStatus;
   /** 0..1, used only while running; null or undefined = not known (the arc travels). */
   progress?: number | null;
-  /** The whole state in Greek for screen readers, built by the caller («Σάρωση: Τρέχει, 41%»). */
+  /** The whole state in Greek for screen readers, built by the caller («Σάρωση: Τρέχει, 41%»). Pass "" when the
+   *  text beside the mark already says it all: the drawing is then decoration, hidden from screen readers. */
   srText: string;
   /** Visible text beside the mark, in the mark's colour. With it the drawing is hidden from screen readers and
    *  `srText` is read first, so pass a `srText` that says what the label does not. */
@@ -85,7 +86,11 @@ export function StatusMark({ status, progress, srText, label, size = 14, classNa
   const { offset, spinning, glyph } = markGeometry(status, progress);
   const stroke = size === 12 ? 2.5 : 2;
   const r = 10 - stroke / 2;
+  // Dashes in user units, as upstream does: WebKit's pathLength on a circle is not relied on.
+  const around = 2 * Math.PI * r;
+  const units = (share: number) => Number((share * around).toFixed(3));
   const labelled = label !== undefined && label !== null && label !== false;
+  const named = !labelled && srText !== "";
   const solid = status === "running" || status === "done" || status === "failed";
   const ring = { cx: 12, cy: 12, r, transform: "rotate(-90 12 12)", strokeWidth: stroke };
   return (
@@ -99,9 +104,9 @@ export function StatusMark({ status, progress, srText, label, size = 14, classNa
         width={size}
         height={size}
         className="shrink-0 overflow-visible"
-        role={labelled ? undefined : "img"}
-        aria-label={labelled ? undefined : srText}
-        aria-hidden={labelled || undefined}
+        role={named ? "img" : undefined}
+        aria-label={named ? srText : undefined}
+        aria-hidden={!named || undefined}
       >
         {/* The track under a running arc, and the faint fill of a finished job. */}
         <circle
@@ -113,8 +118,8 @@ export function StatusMark({ status, progress, srText, label, size = 14, classNa
         {/* Eight still dashes: waiting, or stopped before the end. */}
         <circle
           {...ring}
-          pathLength={8}
-          className="fill-none stroke-current [stroke-dasharray:0.3_0.7] [stroke-linecap:round] [transition:opacity_200ms_ease]"
+          strokeDasharray={`${units(0.3 / 8)} ${units(0.7 / 8)}`}
+          className="fill-none stroke-current [stroke-linecap:round] [transition:opacity_200ms_ease]"
           opacity={solid ? 0 : 0.55}
         />
         {/* The solid ring. Its group turns only while the progress is not known, and never under reduced motion. */}
@@ -124,9 +129,9 @@ export function StatusMark({ status, progress, srText, label, size = 14, classNa
         >
           <circle
             {...ring}
-            pathLength={1}
-            className="fill-none stroke-current [stroke-dasharray:1_1] [stroke-linecap:round] [transition:stroke-dashoffset_300ms_var(--ease-out),opacity_200ms_ease] motion-reduce:[transition:opacity_200ms_ease]"
-            strokeDashoffset={offset}
+            strokeDasharray={`${units(1)} ${units(1)}`}
+            className="fill-none stroke-current [stroke-linecap:round] [transition:stroke-dashoffset_300ms_var(--ease-out),opacity_200ms_ease] motion-reduce:[transition:opacity_200ms_ease]"
+            strokeDashoffset={units(offset)}
             opacity={solid && offset < 1 ? 1 : 0}
           />
         </g>
@@ -134,7 +139,7 @@ export function StatusMark({ status, progress, srText, label, size = 14, classNa
           <path key={name} d={GLYPH_PATH[name]} pathLength={1} strokeWidth={stroke} data-glyph={name} data-on={glyph === name ? "" : undefined} className={GLYPH} />
         ))}
       </svg>
-      {labelled && <span className="sr-only">{srText} </span>}
+      {labelled && srText !== "" && <span className="sr-only">{srText} </span>}
       {labelled && <span>{label}</span>}
     </span>
   );

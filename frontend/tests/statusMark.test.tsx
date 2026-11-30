@@ -49,6 +49,13 @@ describe("markup", () => {
     expect(html).not.toContain("sr-only");
     expect(html).not.toContain("aria-hidden");
   });
+  test("with no text of its own the drawing is decoration: hidden, never an unnamed image", () => {
+    const html = mark({ srText: "" });
+    expect(html).toMatch(/<svg[^>]*aria-hidden="true"/);
+    expect(html).not.toContain('role="img"');
+    expect(html).not.toContain("aria-label");
+    expect(mark({ srText: "", label: "Τρέχει" })).not.toContain("sr-only");
+  });
   test("with a label the drawing is hidden and the text is read before the label", () => {
     const html = mark({ status: "done", label: "Ολοκληρώθηκε", srText: "Σάρωση:" });
     expect(html).toContain('aria-hidden="true"');
@@ -64,7 +71,11 @@ describe("markup", () => {
     }
   });
   test("the ring's offset and the lit glyph follow the state", () => {
-    expect(mark({ progress: 0.25 })).toContain('stroke-dashoffset="0.75"');
+    const around = 2 * Math.PI * 9; // r = 10 minus half the 2 px stroke; dashes are in user units, no pathLength
+    expect(mark({ progress: 0.25 })).toContain(`stroke-dashoffset="${(0.75 * around).toFixed(3)}"`);
+    expect(mark({ progress: 0.25 })).toContain(`stroke-dasharray="${around.toFixed(3)} ${around.toFixed(3)}"`);
+    expect(mark({ status: "done" })).toContain('stroke-dashoffset="0"');
+    expect(mark().match(/<circle[^>]*>/g)!.join("")).not.toMatch(/pathLength/i);
     expect(on(mark({ progress: 0.25 }))).toEqual([]);
     expect(on(mark({ status: "done" }))).toEqual(["check"]);
     expect(on(mark({ status: "failed" }))).toEqual(["cross"]);
