@@ -6,7 +6,7 @@ const playback = await import("../src/lib/playbackAudio");
 const transportModule = await import("../src/lib/mix/deckTransport");
 const { toast } = await import("sonner");
 const { deckInput } = await import("../src/lib/audio/masterBus");
-const { engage, getFxRack, paddle, release, resetFxRack, selectPreset, setAmount, setBeats, setPhraseRelease } = await import("../src/lib/fxRack");
+const { engage, getFxRack, paddle, release, resetFxRack, selectPreset, setAmount, setBeats, setPhraseRelease, setSlider } = await import("../src/lib/fxRack");
 const { resetPrefs } = await import("../src/lib/prefs");
 const { setDeckKeylock } = await import("../src/lib/mixer");
 const { FX_RACK_NODE_OPTIONS, FX_RACK_PROCESSOR } = await import("../src/lib/fxRack/types");
@@ -173,6 +173,71 @@ describe("loading and binding", () => {
     expect(racks).toHaveLength(0);
     expect(getFxRack().available).toBe(false);
     expect(errors).toEqual(["Τα εφέ δεν είναι διαθέσιμα."]);
+  });
+});
+
+describe("slider", () => {
+  test("at the mark the host posts what it always posted; a move posts one slider message; a preset carries its offset", async () => {
+    const engine = new FakeEngine();
+    transports.A = transport(engine);
+    transports.B = transport(new FakeEngine());
+    await started("slider");
+    const [a, b] = racks;
+    selectPreset("A", "lowpass");
+    expect(a.last("preset")).toEqual({ t: "preset", id: "lowpass", beats: 0 });
+    expect("slider" in a.last("preset")).toBe(false);
+    const amount = a.parameters.get("amount")!.value, fader = a.parameters.get("fader")!.value;
+    let n = a.sent.length;
+    setSlider("A", 0.5);
+    expect(a.sent.slice(n)).toEqual([{ t: "slider", value: 0.5 }]);
+    n = a.sent.length;
+    setSlider("A", 0.5);
+    setSlider("A", Number.NaN);
+    expect(a.sent.slice(n)).toEqual([]);
+    setSlider("A", -1);
+    expect(a.sent.slice(n)).toEqual([{ t: "slider", value: -1 }]);
+    // Another effect's own (unmoved) slider: a plain preset message, no slider message.
+    n = a.sent.length;
+    selectPreset("A", "highpass");
+    expect(a.sent.slice(n)).toEqual([{ t: "preset", id: "highpass", beats: 0 }]);
+    // Back: the preset message carries the stored offset, in one message.
+    n = a.sent.length;
+    selectPreset("A", "lowpass");
+    expect(a.sent.slice(n)).toEqual([{ t: "preset", id: "lowpass", beats: 0, slider: -1 }]);
+    // Back onto the mark: the node is told 0, and the next preset message is plain again.
+    n = a.sent.length;
+    setSlider("A", 0);
+    expect(a.sent.slice(n)).toEqual([{ t: "slider", value: 0 }]);
+    selectPreset("A", "echo");
+    selectPreset("A", "lowpass");
+    expect(a.last("preset")).toEqual({ t: "preset", id: "lowpass", beats: 0 });
+    // A slider beside BEATS: a BEATS change carries it in the preset message; a move alone is a slider message.
+    selectPreset("A", "echo");
+    setSlider("A", 0.25);
+    n = a.sent.length;
+    setBeats("A", 1);
+    expect(a.sent.slice(n)).toEqual([{ t: "preset", id: "echo", beats: 1, slider: 0.25 }]);
+    // It moves with the effect on, and neither a move nor the engage adds anything else.
+    engage("A", "latch");
+    n = a.sent.length;
+    setSlider("A", 0.3);
+    expect(a.sent.slice(n)).toEqual([{ t: "slider", value: 0.3 }]);
+    // The amount and the fader are never touched, and the other deck hears nothing.
+    expect(a.parameters.get("amount")!.value).toBe(amount);
+    expect(a.parameters.get("fader")!.value).toBe(fader);
+    expect(b.of("slider")).toEqual([]);
+    expect(b.of("preset")).toEqual([{ t: "preset", id: "polyrhythmic-delay", beats: 0 }]);
+  });
+
+  test("a rack that starts with a stored offset tells the node with its first preset message", async () => {
+    selectPreset("A", "bandpass");
+    setSlider("A", -0.4);
+    transports.A = transport(new FakeEngine());
+    await started("slider-start");
+    const [a, b] = racks;
+    expect(a.of("preset")).toEqual([{ t: "preset", id: "bandpass", beats: 0, slider: -0.4 }]);
+    expect(b.of("preset")).toEqual([{ t: "preset", id: "polyrhythmic-delay", beats: 0 }]);
+    expect(a.of("slider")).toEqual([]);
   });
 });
 

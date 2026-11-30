@@ -2,10 +2,13 @@ import { useSyncExternalStore } from "react";
 import type { DeckId } from "./player";
 import { getPref, setPref, type FxRackDeckPrefs, type FxRackPrefs } from "./prefs";
 import { DEFAULT_AMOUNT, DEFAULT_FAVOURITES, DEFAULT_PRESET_ID, beatsIndex, presetById } from "./fxRack/presets";
+import { sliderStep } from "./fxRack/slider";
 
 /** One deck's rack: preset id, amount 0..1, BEATS index per preset id (default entries omitted), and the live flags. */
 export type FxRackDeck = {
   preset: string; amount: number; beats: Record<string, number>;
+  /** Slider offset per preset id, −1..1 from the mark (lib/fxRack/slider.ts); presets at their mark are omitted. */
+  sliders: Record<string, number>;
   /** Effect on; `held` while a hold (FX button or paddle) keeps it on; `releasing` while a latched release waits for the phrase line. */
   on: boolean; held: boolean; releasing: boolean;
   /** The node still rings a tail. */
@@ -35,7 +38,14 @@ function deckFromPrefs(raw: unknown): FxRackDeck {
       if (p?.beats && typeof index === "number" && beatsIndex(p, index) === index && index !== p.beats.def) beats[id] = index;
     }
   }
-  return { preset, amount, beats, on: false, held: false, releasing: false, tail: false };
+  // Anything but a real offset of a preset that has a slider reads as the mark: dropped, never clamped.
+  const sliders: Record<string, number> = {};
+  if (isRecord(o.sliders)) {
+    for (const [id, s] of Object.entries(o.sliders)) {
+      if (presetById(id)?.slider && typeof s === "number" && Number.isFinite(s) && s >= -1 && s <= 1 && s !== 0) sliders[id] = s;
+    }
+  }
+  return { preset, amount, beats, sliders, on: false, held: false, releasing: false, tail: false };
 }
 
 /** The store from saved prefs: unknown ids fall back to the defaults and values are clamped; `null` is the first run. */
@@ -53,7 +63,10 @@ export function fxRackFromPrefs(saved: FxRackPrefs | null): FxRackState {
   };
 }
 
-const deckPrefs = (d: FxRackDeck): FxRackDeckPrefs => ({ preset: d.preset, amount: d.amount, beats: { ...d.beats } });
+/** A deck that never moved a slider saves exactly as before sliders existed. */
+const deckPrefs = (d: FxRackDeck): FxRackDeckPrefs => ({
+  preset: d.preset, amount: d.amount, beats: { ...d.beats }, ...(Object.keys(d.sliders).length > 0 ? { sliders: { ...d.sliders } } : {}),
+});
 const toPrefs = (s: FxRackState): FxRackPrefs => ({
   A: deckPrefs(s.decks.A), B: deckPrefs(s.decks.B), favourites: [...s.favourites], phraseRelease: { ...s.phraseRelease },
 });
@@ -131,6 +144,32 @@ export function stepBeats(deck: DeckId, dir: number) {
   if (step) setBeats(deck, deckBeatsIndex(current().decks[deck]) + step);
 }
 
+/** The slider's offset in effect for a deck's selected preset: 0 at its mark, and for a preset without a slider. */
+export function deckSlider(d: FxRackDeck): number {
+  return presetById(d.preset)?.slider ? d.sliders[d.preset] ?? 0 : 0;
+}
+/**
+ * Moves the slider of the deck's preset to offset `value` (−1..1 from its mark, clamped; within 1e-9 of the mark it is
+ * the mark). Each preset keeps its own offset on each deck, as it keeps its BEATS choice. A preset without a slider
+ * ignores it.
+ */
+export function setSlider(deck: DeckId, value: number) {
+  const d = current().decks[deck];
+  if (!presetById(d.preset)?.slider || !Number.isFinite(value)) return;
+  const s = Math.abs(value) < 1e-9 ? 0 : clamp(value, -1, 1);
+  if (s === deckSlider(d)) return;
+  const sliders = { ...d.sliders };
+  if (s === 0) delete sliders[d.preset];
+  else sliders[d.preset] = s;
+  patchDeck(deck, { sliders }, true);
+}
+/** One step of the slider (1/40 of its track) up (1) or down (-1), stopping on its mark and at the ends. */
+export function stepSlider(deck: DeckId, dir: number) {
+  const d = current().decks[deck];
+  const sp = presetById(d.preset)?.slider, step = Math.sign(dir);
+  if (sp && step) setSlider(deck, sliderStep(sp, deckSlider(d), step));
+}
+
 /** The deck whose effect was last turned on (FX button or paddle, screen or controller); null until one has been. */
 let lastFxDeck: DeckId | null = null;
 export const getLastFxDeck = () => lastFxDeck;
@@ -185,10 +224,14 @@ export function paddle(deck: DeckId, value: 0 | 1 | 2) {
 export function controllerAmount(value: number, deck: DeckId | null) {
   if (deck) setAmount(deck, value);
 }
-/** The one Beats encoder steps that same one deck, one step per tick in the sign of `delta`. */
+/**
+ * The one Beats encoder acts on that same one deck, one step per tick in the sign of `delta`: the BEATS choice, or the
+ * slider when it stands in BEATS' place (an effect without a length). A slider beside BEATS has no controller knob.
+ */
 export function controllerBeats(delta: number, deck: DeckId | null) {
   if (!Number.isFinite(delta) || !delta || !deck) return;
-  stepBeats(deck, delta);
+  if (presetById(current().decks[deck].preset)?.slider?.place === "stepper") stepSlider(deck, delta);
+  else stepBeats(deck, delta);
 }
 /** Window blur or controller disconnect: ends holds only, never latches. */
 export function releaseHeld() {

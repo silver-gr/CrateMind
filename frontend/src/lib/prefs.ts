@@ -12,7 +12,11 @@ import type { DjRangeKey } from "./tempoRanges";
 
 export type LibraryProfile = "dj" | "therapy";
 /** One deck's saved effect: preset id, amount 0..1, and BEATS indexes by preset id (non-default entries only). */
-export type FxRackDeckPrefs = { preset: string; amount: number; beats: Record<string, number> };
+export type FxRackDeckPrefs = {
+  preset: string; amount: number; beats: Record<string, number>;
+  /** Slider offsets per preset id (−1..1 from the mark), only those off the mark; absent in racks saved before sliders. */
+  sliders?: Record<string, number>;
+};
 /** Saved deck FX rack (fxRack.ts sanitises it on read). */
 export type FxRackPrefs = { A: FxRackDeckPrefs; B: FxRackDeckPrefs; favourites: string[]; phraseRelease: { A: boolean; B: boolean } };
 /** The Library side panel's tabs: «Φίλτρα», «Καλλιτέχνες», «Ιστορικό». */

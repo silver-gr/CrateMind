@@ -132,8 +132,9 @@ export const PADDLE_HOLD = 2;
 export type PaddlePosition = typeof PADDLE_RELEASE | typeof PADDLE_LATCH | typeof PADDLE_HOLD;
 export const FX_WET_DRY_CC = 0x04;
 /** BEATS sends B8 05 and, beside it on every turn, B9 05 (the owner's raw log, 2026-11-27, with and without Shift: the two
- * always come as a pair). Only B8 05 is read: the beat length, or with the decoder's Shift state (90/91 20) on, the next or
- * previous effect. B9 05 is known and unused, or every turn would act twice. */
+ * always come as a pair). Only B8 05 is read: the beat length (or, on an effect with a slider in BEATS' place, that slider:
+ * the store decides, `controllerBeats`), or with the decoder's Shift state (90/91 20) on, the next or previous effect.
+ * B9 05 is known and unused, or every turn would act twice. */
 export const FX_BEATS_CC = 0x05;
 /**
  * The six FX buttons as [status, note], in printed order HPF, LPF, FLANGER, ECHO, REVERB, PHASER (fxButtons.ts labels).

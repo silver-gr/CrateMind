@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, jest, test } from "bun:test";
 import {
-  SAVE_IDLE_MS, controllerAmount, controllerBeats, controllerDisconnected, deckBeatsIndex, engage,
+  SAVE_IDLE_MS, controllerAmount, controllerBeats, controllerDisconnected, deckBeatsIndex, deckSlider, engage,
   fxRackFromPrefs, getFxRack, latchHeld, paddle, release, releaseHeld, resetFxRack, saveFxRackNow, selectPreset,
-  setAmount, setAvailable, setBeats, setNodeState, setPhraseRelease, stepBeats, subscribe, toggleFavourite,
+  setAmount, setAvailable, setBeats, setNodeState, setPhraseRelease, setSlider, stepBeats, stepSlider, subscribe,
+  toggleFavourite,
 } from "../src/lib/fxRack";
-import { DEFAULT_FAVOURITES } from "../src/lib/fxRack/presets";
+import { DEFAULT_FAVOURITES, FX_PRESETS, presetById } from "../src/lib/fxRack/presets";
+import { sliderRestX, sliderStep, sliderX } from "../src/lib/fxRack/slider";
 import { getPref, resetPrefs, setPref, type FxRackPrefs } from "../src/lib/prefs";
 
 const deck = (d: "A" | "B") => getFxRack().decks[d];
@@ -22,7 +24,7 @@ describe("state and prefs", () => {
   test("first run: Polyrhythmic Delay on both decks at 0.7, default favourites, phrase release on", () => {
     const s = getFxRack();
     for (const d of ["A", "B"] as const) {
-      expect(s.decks[d]).toEqual({ preset: "polyrhythmic-delay", amount: 0.7, beats: {}, on: false, held: false, releasing: false, tail: false });
+      expect(s.decks[d]).toEqual({ preset: "polyrhythmic-delay", amount: 0.7, beats: {}, sliders: {}, on: false, held: false, releasing: false, tail: false });
     }
     expect(s.favourites).toEqual([...DEFAULT_FAVOURITES]);
     expect(s.phraseRelease).toEqual({ A: true, B: true });
@@ -115,6 +117,118 @@ describe("state and prefs", () => {
     expect(deck("A").beats).toEqual({ echo: 0 });
     selectPreset("A", "nope");
     expect(deck("A").preset).toBe("bit-crusher");
+  });
+
+  test("a stored slider that is not a real offset of an effect with a slider reads as the mark", () => {
+    const saved = {
+      A: { preset: "lowpass", amount: 0.5, beats: {},
+        sliders: { lowpass: 0.5, echo: -1, highpass: 0, bandpass: 1.5, lofi: -1.0001, roll: 0.3, reverse: 0.3, nope: 0.2, grinder: "0.4", gate: Number.NaN, reverb: Infinity, "noise-layer": null, "bit-crusher": [0.2] } },
+      B: { preset: "echo", amount: 0.5, beats: {}, sliders: "x" },
+      favourites: [], phraseRelease: { A: true, B: true },
+    } as unknown as FxRackPrefs;
+    const s = fxRackFromPrefs(saved);
+    // Out of range is dropped, never clamped: a value this file's writer could not have written means the mark.
+    expect(s.decks.A.sliders).toEqual({ lowpass: 0.5, echo: -1 });
+    expect(s.decks.B.sliders).toEqual({});
+    expect(deckSlider(s.decks.A)).toBe(0.5);
+    expect(deckSlider(s.decks.B)).toBe(0);
+    expect(deckSlider({ ...s.decks.A, preset: "echo" })).toBe(-1);
+    expect(deckSlider({ ...s.decks.A, preset: "highpass" })).toBe(0);
+    // A preset without a slider reads 0 whatever the record holds.
+    expect(deckSlider({ ...s.decks.A, preset: "roll", sliders: { roll: 0.3 } })).toBe(0);
+  });
+
+  test("a rack saved before sliders loads with every slider at its mark and saves back as it was", () => {
+    jest.useFakeTimers();
+    const old: FxRackPrefs = {
+      A: { preset: "lowpass", amount: 0.4, beats: { echo: 5 } }, B: { preset: "gate", amount: 1, beats: {} },
+      favourites: ["echo", "lowpass"], phraseRelease: { A: true, B: false },
+    };
+    setPref("fxRack", JSON.parse(JSON.stringify(old)));
+    resetFxRack();
+    for (const d of ["A", "B"] as const) {
+      expect(deck(d).sliders).toEqual({});
+      for (const p of FX_PRESETS) expect(deckSlider({ ...deck(d), preset: p.id })).toBe(0);
+    }
+    // Any save of an untouched rack writes the old shape: no `sliders` key at all.
+    setAmount("A", 0.9);
+    setAmount("A", 0.4);
+    jest.advanceTimersByTime(SAVE_IDLE_MS);
+    expect(JSON.stringify(getPref("fxRack"))).toBe(JSON.stringify(old));
+    // A slider moved and put back on its mark leaves no trace either.
+    setSlider("A", 0.5);
+    jest.advanceTimersByTime(SAVE_IDLE_MS);
+    expect(getPref("fxRack")?.A).toEqual({ preset: "lowpass", amount: 0.4, beats: { echo: 5 }, sliders: { lowpass: 0.5 } });
+    expect("sliders" in getPref("fxRack")!.B).toBe(false);
+    setSlider("A", 0);
+    jest.advanceTimersByTime(SAVE_IDLE_MS);
+    expect(JSON.stringify(getPref("fxRack"))).toBe(JSON.stringify(old));
+  });
+
+  test("each effect keeps its own slider on each deck; a move is clamped and saved; the mark is not stored", () => {
+    jest.useFakeTimers();
+    selectPreset("A", "lowpass");
+    setSlider("A", 0.5);
+    selectPreset("A", "echo");
+    expect(deckSlider(deck("A"))).toBe(0);
+    setSlider("A", -0.25);
+    selectPreset("B", "lowpass");
+    expect(deckSlider(deck("B"))).toBe(0);
+    setSlider("B", -3);
+    expect(deck("A").sliders).toEqual({ lowpass: 0.5, echo: -0.25 });
+    expect(deck("B").sliders).toEqual({ lowpass: -1 });
+    selectPreset("A", "lowpass");
+    expect(deckSlider(deck("A"))).toBe(0.5);
+    setSlider("A", 7);
+    expect(deckSlider(deck("A"))).toBe(1);
+    // Not a number: ignored. A hair off the mark is the mark, and its entry goes.
+    for (const bad of [Number.NaN, Infinity, -Infinity]) setSlider("A", bad);
+    expect(deckSlider(deck("A"))).toBe(1);
+    setSlider("A", 1e-12);
+    expect(deckSlider(deck("A"))).toBe(0);
+    expect(deck("A").sliders).toEqual({ echo: -0.25 });
+    // A preset without a slider ignores it (Reverse keeps «—»; Roll has BEATS only).
+    for (const id of ["reverse", "roll", "polyrhythmic-delay"]) {
+      selectPreset("A", id);
+      const before = deck("A");
+      setSlider("A", 0.5);
+      stepSlider("A", 1);
+      expect(deck("A")).toBe(before);
+    }
+    jest.advanceTimersByTime(SAVE_IDLE_MS);
+    expect(getPref("fxRack")?.A.sliders).toEqual({ echo: -0.25 });
+    expect(getPref("fxRack")?.B.sliders).toEqual({ lowpass: -1 });
+    // The same position again changes nothing and schedules no save.
+    selectPreset("A", "echo");
+    jest.advanceTimersByTime(SAVE_IDLE_MS);
+    const same = deck("A");
+    setSlider("A", -0.25);
+    expect(deck("A")).toBe(same);
+    expect(jest.getTimerCount()).toBe(0);
+    // The effect being on or off plays no part, and a move never turns it on.
+    setSlider("A", 0.1);
+    expect(deck("A").on).toBe(false);
+  });
+
+  test("a step is 1/40 of the track in the sign of the direction and stops on the mark", () => {
+    selectPreset("A", "highpass");
+    const sp = presetById("highpass")!.slider!;
+    stepSlider("A", 1);
+    expect(deckSlider(deck("A"))).toBe(sliderStep(sp, 0, 1));
+    expect(sliderX(sp, deckSlider(deck("A"))) - sliderRestX(sp)).toBeCloseTo(1 / 40, 12);
+    stepSlider("A", -5);
+    expect(deckSlider(deck("A"))).toBe(0);
+    stepSlider("A", 0);
+    expect(deckSlider(deck("A"))).toBe(0);
+    stepSlider("A", -1);
+    expect(sliderX(sp, deckSlider(deck("A"))) - sliderRestX(sp)).toBeCloseTo(-1 / 40, 12);
+    setSlider("A", 0.5 * sliderStep(sp, 0, -1));
+    stepSlider("A", 1);
+    expect(deckSlider(deck("A"))).toBe(0);
+    expect(deck("A").sliders).toEqual({});
+    setSlider("A", 1);
+    stepSlider("A", 1);
+    expect(deckSlider(deck("A"))).toBe(1);
   });
 
   test("favourites toggle; unknown ids are ignored", () => {
@@ -293,5 +407,55 @@ describe("controller", () => {
     controllerBeats(0, "A");
     controllerBeats(1, null);
     expect([deckBeatsIndex(deck("A")), deckBeatsIndex(deck("B"))]).toEqual([2, before]);
+  });
+
+  test("Beats moves the slider in BEATS' place by 1/40 of its track, BEATS elsewhere", () => {
+    const lp = presetById("lowpass")!.slider!;
+    selectPreset("A", "lowpass");
+    selectPreset("B", "lowpass");
+    controllerBeats(1, "A");
+    expect(deckSlider(deck("A"))).toBe(sliderStep(lp, 0, 1));
+    expect(deckSlider(deck("A"))).toBeCloseTo(0.1545, 4);
+    expect(deckSlider(deck("B"))).toBe(0);
+    expect(deck("A").beats).toEqual({});
+    // A bigger delta is still one click; down past the mark stops on it, then goes below.
+    controllerBeats(-3, "A");
+    expect(deckSlider(deck("A"))).toBe(0);
+    controllerBeats(-1, "A");
+    expect(deckSlider(deck("A"))).toBe(sliderStep(lp, 0, -1));
+    expect(deckSlider(deck("A"))).toBeLessThan(0);
+    // 41 clicks take Lowpass from one end to the other: 40 steps and the stop on the mark.
+    setSlider("A", -1);
+    let clicks = 0;
+    for (; deckSlider(deck("A")) < 1 && clicks < 100; clicks++) controllerBeats(1, "A");
+    expect(clicks).toBe(41);
+    // Every effect whose BEATS place holds the slider takes the knob; it works with the effect on, too.
+    for (const p of FX_PRESETS.filter(x => x.slider?.place === "stepper")) {
+      selectPreset("B", p.id);
+      engage("B", "latch");
+      controllerBeats(1, "B");
+      expect({ id: p.id, s: deckSlider(deck("B")) }).toEqual({ id: p.id, s: sliderStep(p.slider!, 0, 1) });
+      controllerBeats(-1, "B");
+      expect(deckSlider(deck("B"))).toBe(0);
+      release("B", true);
+    }
+    // A slider beside BEATS has no controller knob: the knob keeps stepping the length.
+    for (const p of FX_PRESETS.filter(x => x.slider?.place === "beside")) {
+      selectPreset("A", p.id);
+      const index = deckBeatsIndex(deck("A"));
+      controllerBeats(index === 0 ? 1 : -1, "A");
+      expect({ id: p.id, moved: deckBeatsIndex(deck("A")) !== index, s: deckSlider(deck("A")) }).toEqual({ id: p.id, moved: true, s: 0 });
+    }
+    // Reverse has neither, and no deck means nothing.
+    selectPreset("A", "reverse");
+    const reverse = deck("A");
+    controllerBeats(1, "A");
+    expect(deck("A")).toBe(reverse);
+    selectPreset("A", "lowpass");
+    const before = deck("A");
+    controllerBeats(1, null);
+    controllerBeats(Number.NaN, "A");
+    controllerBeats(0, "A");
+    expect(deck("A")).toBe(before);
   });
 });

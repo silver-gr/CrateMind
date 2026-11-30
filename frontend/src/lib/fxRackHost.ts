@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { deckInput } from "./audio/masterBus";
 import type { Anchor, EngineLoop } from "./audio/stretchDeck";
 import type { BeatGrid } from "./beatGrid";
-import { deckBeatsIndex, getFxRack, release, setAvailable, setNodeState, subscribe, type FxRackDeck } from "./fxRack";
+import { deckBeatsIndex, deckSlider, getFxRack, release, setAvailable, setNodeState, subscribe, type FxRackDeck } from "./fxRack";
 import { beatsValue, needsBpm, presetById } from "./fxRack/presets";
 import type { FxFromNode, FxToNode } from "./fxRack/types";
 import {
@@ -158,8 +158,10 @@ function syncClock(unit: Unit): DeckBeat | null {
   return t.bpm == null ? null : { grid: null, trusted: false, position: 0, wrap: 0, playing: t.playing, looping: false };
 }
 
+/** The preset with its BEATS choice and, only when it is off its mark, its slider: at the mark the message is as it always was. */
 function postPreset(unit: Unit, d: FxRackDeck) {
-  post(unit, { t: "preset", id: d.preset, beats: deckBeatsIndex(d) });
+  const slider = deckSlider(d);
+  post(unit, slider === 0 ? { t: "preset", id: d.preset, beats: deckBeatsIndex(d) } : { t: "preset", id: d.preset, beats: deckBeatsIndex(d), slider });
 }
 
 function postPhi(unit: Unit) {
@@ -176,6 +178,7 @@ function follow(unit: Unit) {
   if (d.amount !== prev.amount) unit.amount.value = d.amount;
   const switched = d.preset !== prev.preset || deckBeatsIndex(d) !== deckBeatsIndex(prev);
   if (switched) postPreset(unit, d);
+  else if (deckSlider(d) !== deckSlider(prev)) post(unit, { t: "slider", value: deckSlider(d) });
   if (d.on && (!prev.on || (prev.releasing && !d.releasing))) {
     // A controller paddle bypasses the disabled FX button: a tempo preset on a BPM-less deck never reaches the node.
     const p = presetById(d.preset);
