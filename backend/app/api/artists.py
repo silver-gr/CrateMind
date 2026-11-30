@@ -132,6 +132,20 @@ def artist_stats(session: Session = Depends(get_session)) -> ArtistStatsResponse
     )
 
 
+@router.get("/names")
+def artist_names(session: Session = Depends(get_session)) -> list[dict]:
+    """Every artist with at least one track, as its shown name and the profile's own track count (a collaboration
+    EP's members included: never a count by `artist_normalized`), most tracks first. Read-only and light on purpose:
+    no review or research JSON. Its callers are the search suggestions of the Library and of the «Καλλιτέχνες»
+    page, which fetch it once per visit, never per keystroke."""
+    rows = session.exec(
+        select(ArtistProfile.canonical_name, ArtistProfile.track_count)
+        .where(ArtistProfile.track_count >= 1)
+        .order_by(ArtistProfile.track_count.desc(), ArtistProfile.canonical_name)
+    ).all()
+    return [{"name": name.strip(), "track_count": int(count)} for name, count in rows if name and name.strip()]
+
+
 @router.post("/rebuild")
 def rebuild_artists(session: Session = Depends(get_session)):
     with _mutation_lock:

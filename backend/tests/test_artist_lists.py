@@ -66,3 +66,17 @@ def test_the_one_track_list_holds_only_artists_with_one_track_and_stays_out_of_r
     monkeypatch.setattr(artist_genre_research, "research_artist", lambda a: seen.append(a["id"]) or pytest.fail("fake"))
     artist_intelligence.enrich_artist_profiles(db, profile_ids=[once.id])
     assert seen == []
+
+
+def test_names_route_lists_every_artist_with_a_track_most_first(client, db):
+    many = _artist(db, "Many", tracks=9, genre="forest", state="ready", candidate=OLD_CANDIDATE)
+    _artist(db, "Two", tracks=2)
+    _artist(db, "Ajja & Cosmo", tracks=2)
+    _artist(db, "Once", tracks=1)
+    _artist(db, "Gone", tracks=0)  # the inactive key set of «Καθαρά ονόματα»
+    assert client.get("/api/artists/names").json() == [
+        {"name": "Many", "track_count": 9}, {"name": "Ajja & Cosmo", "track_count": 2},
+        {"name": "Two", "track_count": 2}, {"name": "Once", "track_count": 1}]
+    # The route is declared before /{artist_id}, which still answers.
+    one = client.get(f"/api/artists/{many.id}")
+    assert one.status_code == 200 and one.json()["canonical_name"] == "Many"

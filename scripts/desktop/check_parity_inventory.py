@@ -369,7 +369,16 @@ FOLLOWUP_ROUTES = [{
      "backend/tests/test_names_decisions.py::test_correction_accept_acknowledge_and_review_routes"),
     ("GET", "/api/names/review",
      "backend/tests/test_names_decisions.py::test_correction_accept_acknowledge_and_review_routes"),
-)]
+)] + [{
+    # The search suggestions of the Library and the «Καλλιτέχνες» page: the artist profiles' names and track
+    # counts. Reads only; no audio file, tag or djay file.
+    "method": "GET",
+    "path": "/api/artists/names",
+    "profiles": ["web", "desktop-core"],
+    "desktop_guard": "read_source_cache_only",
+    "verification_owner": "search_suggestions",
+    "oracle": "backend/tests/test_artist_lists.py::test_names_route_lists_every_artist_with_a_track_most_first",
+}]
 # Separately authorized changes to a captured route's desktop disposition. They
 # are applied to copies by effective_routes(); the historical capture keeps its
 # original classification.
