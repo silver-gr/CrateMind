@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { identityRequest } from './CompletenessControls';
 import { BentoSpotlight } from './ui/BentoSpotlight';
 import { MetricCard } from './ui/MetricCard';
@@ -27,9 +28,9 @@ export default function CompletenessSummary({ metrics }: { metrics: Completeness
       <MetricCard className="bento-card" loading={metrics === null} value={metrics?.local_missing_files ?? '…'} label="Μη διαθέσιμες τοπικές ομάδες" tone="amber" />
       <MetricCard className="bento-card" loading={metrics === null} value={metrics?.in_recovery_queue ?? '…'} label="Προς απόκτηση" tone="violet" />
       <div className="col-span-2 flex items-center justify-center">
-        <a href="/recovery" className="flex w-full max-w-[300px] items-center justify-center rounded-xl border border-cm-cyan/25 bg-cm-cyan/12 px-3 py-2 text-sm font-medium text-cm-cyan transition hover:border-cm-cyan/40 hover:bg-cm-cyan/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan/50">
+        <Link to="/recovery" className="flex w-full max-w-[300px] items-center justify-center rounded-xl border border-cm-cyan/25 bg-cm-cyan/12 px-3 py-2 text-sm font-medium text-cm-cyan transition hover:border-cm-cyan/40 hover:bg-cm-cyan/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan/50">
           Πληρότητα βιβλιοθήκης →
-        </a>
+        </Link>
       </div>
     </BentoSpotlight>
     </section>

@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { CapabilitiesProvider, canAccessRoute, useCapabilities } from "../lib/capabilities";
 import AppShell from "../components/layout/AppShell";
 import { PageTransition } from "../components/ui/PageTransition";
@@ -65,7 +65,7 @@ function AppContent() {
           </Routes> : (
             <div className="p-6 text-sm text-cm-text">
               <p>Αυτή η σελίδα δεν είναι διαθέσιμη σε αυτό το προφίλ ή σε αυτή την εγκατάσταση.</p>
-              <a href="/library" className="mt-3 inline-block text-cm-cyan">Άνοιγμα βιβλιοθήκης</a>
+              <Link to="/library" className="mt-3 inline-block text-cm-cyan">Άνοιγμα βιβλιοθήκης</Link>
             </div>
           )}
         </Suspense>

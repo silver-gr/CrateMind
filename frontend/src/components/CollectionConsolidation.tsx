@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { collectionAccountLabel } from "../lib/collectionLabels";
 import { invalidateCollectionOptions } from "../lib/collectionOptions";
 import { useEffect, useState, useRef } from "react";
@@ -98,9 +99,9 @@ export function CollectionSources({
         <p className="text-sm">
           Αρχική παρατήρηση — εκπροσωπείται στην καθημερινή βιβλιοθήκη από:{" "}
           {data.representative_ids.map((r) => (
-            <a className="mr-3 text-cm-cyan underline-offset-2 hover:underline" key={r} href={route(r)}>
+            <Link className="mr-3 text-cm-cyan underline-offset-2 hover:underline" key={r} to={route(r)}>
               Άνοιγμα αντιπροσώπου
-            </a>
+            </Link>
           ))}
         </p>
       )}
@@ -111,9 +112,9 @@ export function CollectionSources({
         </p>
         {data.sources.map((s) => (
           <div className="my-2 border-t border-cm-border pt-2" key={s.id}>
-            <a className="text-cm-cyan underline-offset-2 hover:underline" href={route(s.id, true)}>
+            <Link className="text-cm-cyan underline-offset-2 hover:underline" to={route(s.id, true)}>
               {s.name}
-            </a>
+            </Link>
             <p className="text-xs text-cm-muted">{context(s)}</p>
             <details className="text-xs text-cm-muted">
               <summary>Αρχικά ονόματα, σημειώσεις & στοιχεία πηγής</summary>
@@ -228,9 +229,9 @@ function DecisionCardContent({ group, onChanged }: { group: Group; onChanged: ()
       <ul>
         {sources.map((s) => (
           <li key={s.id} className="my-2 text-sm">
-            <a href={route(s.id, true)} className="text-cm-cyan underline-offset-2 hover:underline">
+            <Link to={route(s.id, true)} className="text-cm-cyan underline-offset-2 hover:underline">
               {s.name}
-            </a>
+            </Link>
             <p className="text-xs text-cm-muted">{context(s)}</p>
             <details className="text-xs text-cm-muted">
               <summary>Αρχικά ονόματα, σημειώσεις & στοιχεία πηγής</summary>
@@ -288,24 +289,24 @@ function DecisionCardContent({ group, onChanged }: { group: Group; onChanged: ()
                     {d.source.map((p) => (
                       <p key={"s" + p.position}>
                         Πηγή #{p.position + 1}: {p.artist || "Άγνωστος καλλιτέχνης"} —{" "}
-                        <a
+                        <Link
                           className="text-cm-cyan underline-offset-2 hover:underline"
-                          href={`/canonical?id=${encodeURIComponent(p.recording_id)}`}
+                          to={`/canonical?id=${encodeURIComponent(p.recording_id)}`}
                         >
                           {p.title || p.recording_id}
-                        </a>{" "}
+                        </Link>{" "}
                         · {p.added_at || "χωρίς ημερομηνία"}
                       </p>
                     ))}
                     {d.destination.map((p) => (
                       <p key={"d" + p.position}>
                         Επιλογή #{p.position + 1}: {p.artist || "Άγνωστος καλλιτέχνης"} —{" "}
-                        <a
+                        <Link
                           className="text-cm-cyan underline-offset-2 hover:underline"
-                          href={`/canonical?id=${encodeURIComponent(p.recording_id)}`}
+                          to={`/canonical?id=${encodeURIComponent(p.recording_id)}`}
                         >
                           {p.title || p.recording_id}
-                        </a>{" "}
+                        </Link>{" "}
                         · {p.added_at || "χωρίς ημερομηνία"}
                       </p>
                     ))}

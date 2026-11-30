@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Switch } from "../components/ui/switch";
@@ -86,19 +86,19 @@ export function CollectionLineagePanel({
       <ul className="divide-y divide-cm-border">
         {data?.items.slice(0, 6).map((r) => (
           <li key={r.id}>
-            <a href={`/provenance?id=${r.id}`} className="flex items-center gap-2 py-1.5 text-xs transition-colors hover:text-cm-cyan">
+            <Link to={`/provenance?id=${r.id}`} className="flex items-center gap-2 py-1.5 text-xs transition-colors hover:text-cm-cyan">
               <span className="min-w-0 flex-1">
                 {r.source.name} <span className="text-cm-faint">{r.relation === "exact_copy_of" ? "≡" : "→"}</span> {r.destination.name}
                 <span className="text-cm-muted"> · {relations[r.relation]}</span>
               </span>
               <RelationStatus status={r.status} />
-            </a>
+            </Link>
           </li>
         ))}
       </ul>
-      <a href={`/provenance?collection=${encodeURIComponent(id)}`} className={cn("inline-block pt-1 text-xs", LINK)}>
+      <Link to={`/provenance?collection=${encodeURIComponent(id)}`} className={cn("inline-block pt-1 text-xs", LINK)}>
         Όλες οι σχέσεις και στοιχεία
-      </a>
+      </Link>
     </Container>
   );
 }
@@ -189,9 +189,9 @@ export default function CollectionProvenance() {
         <div key={p.position} className="flex gap-2">
           <span className="w-7 shrink-0 text-right font-mono text-[11px] tabular-nums text-cm-faint">{p.position + 1}</span>
           <div className="min-w-0">
-            <a href={`/canonical?id=${encodeURIComponent(p.recording_id)}`} className="transition-colors hover:text-cm-cyan">
+            <Link to={`/canonical?id=${encodeURIComponent(p.recording_id)}`} className="transition-colors hover:text-cm-cyan">
               {p.artist} — {p.title}
-            </a>
+            </Link>
             <p className="text-xs text-cm-faint">{p.added_at ? fmtDate(p.added_at) : "Ημερομηνία μη διαθέσιμη"}</p>
           </div>
         </div>
@@ -226,10 +226,10 @@ export default function CollectionProvenance() {
             <ul className="divide-y divide-cm-border">
               {history.observations.map((o) => (
                 <li key={`${o.id}:${o.position}`} className="flex flex-wrap items-baseline gap-x-2 py-1.5 text-sm">
-                  <a className="transition-colors hover:text-cm-cyan" href={`/collections?id=${encodeURIComponent(o.id)}`}>
+                  <Link className="transition-colors hover:text-cm-cyan" to={`/collections?id=${encodeURIComponent(o.id)}`}>
                     {o.kind === "likes" ? "♥ " : ""}
                     {serviceLabel(o.service)} · {o.name}
-                  </a>
+                  </Link>
                   <span className="text-xs text-cm-muted">
                     θέση {o.position + 1} · {o.added_at ? fmtDate(o.added_at) : "άγνωστη ημερομηνία"}
                   </span>
@@ -237,10 +237,10 @@ export default function CollectionProvenance() {
               ))}
             </ul>
             {history.accepted_relationships.map((r) => (
-              <a className={cn("block text-xs", LINK)} key={r.id} href={`/provenance?id=${r.id}`}>
+              <Link className={cn("block text-xs", LINK)} key={r.id} to={`/provenance?id=${r.id}`}>
                 {history.observations.find((o) => o.id === r.source_id)?.name} {r.relation === "exact_copy_of" ? "≡" : "→"}{" "}
                 {history.observations.find((o) => o.id === r.destination_id)?.name} · {relations[r.relation]}
-              </a>
+              </Link>
             ))}
           </section>
         )}

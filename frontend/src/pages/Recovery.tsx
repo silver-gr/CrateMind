@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Input } from "../components/ui/input";
 import { Button } from "../components/ui/button";
 import CollectionPicker from "../components/CollectionPicker";
@@ -350,9 +350,9 @@ export default function Recovery() {
               <li key={r.recording_id} className="space-y-2 px-4 py-3">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">
-                    <a href={`/canonical?id=${encodeURIComponent(r.recording_id)}`} className="text-sm transition-colors hover:text-cm-cyan">
+                    <Link to={`/canonical?id=${encodeURIComponent(r.recording_id)}`} className="text-sm transition-colors hover:text-cm-cyan">
                       {r.artist || "Άγνωστος καλλιτέχνης"} — {r.title || "Χωρίς τίτλο"}
-                    </a>
+                    </Link>
                     <p className="mt-0.5 text-xs text-cm-muted">
                       {availabilityLabels[r.availability.state]} ·{" "}
                       <span className="tabular-nums">
@@ -384,11 +384,11 @@ export default function Recovery() {
                         : ""}
                     </p>
                     {r.local_candidate_evidence.items.map((c, i) => (
-                      <a key={`${c.local_entity_id}:${i}`} className={cn("block", LINK)} href={c.review_url}>
+                      <Link key={`${c.local_entity_id}:${i}`} className={cn("block", LINK)} to={c.review_url}>
                         Έλεγχος: {c.artist} — {c.title} · {candidateClasses[c.class] ?? "υποψήφιο"} · {Math.round(c.score)}/100
                         {c.guarded ? " · περιορισμός" : ""}
                         {c.block_reason ? ` · ${blockReasons[c.block_reason] ?? "άλλος περιορισμός"}` : ""}
-                      </a>
+                      </Link>
                     ))}
                   </div>
                 )}
@@ -410,9 +410,9 @@ export default function Recovery() {
                 {Boolean(r.dj_personal_statuses?.length) && (
                   <p className="text-xs text-cm-muted">DJ κατάσταση: {r.dj_personal_statuses!.map((v) => statusLabel(v)).join(", ")}</p>
                 )}
-                <a href={`/provenance?recording=${encodeURIComponent(r.recording_id)}`} className={cn("inline-block text-xs", LINK)}>
+                <Link to={`/provenance?recording=${encodeURIComponent(r.recording_id)}`} className={cn("inline-block text-xs", LINK)}>
                   Γνωστές παρατηρήσεις και προέλευση
-                </a>
+                </Link>
               </li>
             ))}
           </ul>

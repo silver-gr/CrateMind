@@ -1,6 +1,6 @@
 import { hasProviderWorkflows, useCapabilities } from "../lib/capabilities";
 import { IdentityLinker } from "../components/IdentityLinker";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronsUpDown } from "lucide-react";
 import { Button } from "../components/ui/button";
@@ -14,6 +14,7 @@ import { SoundCloudCard } from "../components/SoundCloudCard";
 import { AutomaticLinks } from "../components/collections/AutomaticLinks";
 import { LINK, PAGE, PAGE_SHELL, PANEL, PANEL_BAR, PageHeader, Pager, Pill, SERVICE_LABELS as sources, fmt } from "../components/collections/kit";
 import { api } from "../lib/api";
+import { isDesktopRuntime } from "../lib/desktopRuntime";
 import { REVIEW_STATUS, shownStatus } from "../lib/automaticLinks";
 import { Layers } from "../lib/icons";
 import { cn } from "../lib/cn";
@@ -282,10 +283,14 @@ export default function UnifiedLibrary() {
         icon={Layers}
         title="Ενοποιημένη βιβλιοθήκη"
         actions={
-          providerWorkflows && (
-            <a href="/api/identity/calibration" className={cn("text-sm", LINK)}>
-              Έλεγχος αντιστοιχίσεων · δείγμα 90 προτάσεων
-            </a>
+          // A raw HTML report: it opens outside the app's window. The desktop backend answers only its own
+          // webview (session cookie), so the system browser could not load it there.
+          providerWorkflows && !isDesktopRuntime() && (
+            <Button asChild variant="outline" size="sm">
+              <a href="/api/identity/calibration" target="_blank" rel="noreferrer">
+                Έλεγχος αντιστοιχίσεων · δείγμα 90 προτάσεων
+              </a>
+            </Button>
           )
         }
       >
@@ -571,12 +576,12 @@ export default function UnifiedLibrary() {
                       candidates={localDetail.soundcloud_candidates}
                       fallbackSeed={localDetail.track.id}
                     />
-                    <a
+                    <Link
                       className={cn("mt-2 block text-xs", LINK)}
-                      href={`/library?q=${encodeURIComponent(localDetail.track.title || localDetail.track.file_name)}`}
+                      to={`/library?q=${encodeURIComponent(localDetail.track.title || localDetail.track.file_name)}`}
                     >
                       Άνοιγμα στην υπάρχουσα βιβλιοθήκη και στον έλεγχο SoundCloud
-                    </a>
+                    </Link>
                   </section>
                 )}
                 <section>

@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter } from "react-router-dom";
 import CanonicalTrackCard from "../src/components/CanonicalTrackCard";
 import { InspectorSection } from "../src/components/InspectorSection";
 import { TrackNotes } from "../src/components/TrackNotes";
@@ -84,10 +85,11 @@ test("embedded source context shows one link per source and keeps extra statisti
   };
 
   for (const snapshot of [soundcloud, { ...soundcloud, counter_source_id: "soundcloud:7", track: { ...soundcloud.track, urn: undefined } }]) {
-    const html = renderToStaticMarkup(<>
+    // The card's two in-app links are router links, so it renders inside a router, as in the app.
+    const html = renderToStaticMarkup(<MemoryRouter>
       <CanonicalTrackCard value={canonical} soundcloud={snapshot} />
       <SoundCloudCard embedded soundcloud={snapshot} candidates={[]} fallbackSeed={9} />
-    </>);
+    </MemoryRouter>);
     const defaultContent = html.replace(/<details\b[\s\S]*?<\/details>/g, "");
     const playbackCount = new Intl.NumberFormat("el-GR").format(12345);
 

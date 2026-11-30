@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { availabilityLabels } from "./CompletenessControls";
 import { serviceLabel } from "./collections/kit";
 import type { SoundCloudConfirmedMetadata } from "../lib/types";
@@ -35,12 +36,12 @@ export default function CanonicalTrackCard({ value, soundcloud }: {
         <p className="text-cm-muted">{availabilityLabels[value.availability.state]}</p>
       )}
       <div className="flex flex-wrap gap-x-3 gap-y-1">
-        <a className="text-cm-cyan underline underline-offset-2" href={`/canonical?id=${encodeURIComponent(value.recording_id)}`}>
+        <Link className="text-cm-cyan underline underline-offset-2" to={`/canonical?id=${encodeURIComponent(value.recording_id)}`}>
           Συλλογές (<NumberCount value={collectionCount} />)
-        </a>
-        <a className="text-cm-cyan underline underline-offset-2" href={`/provenance?recording=${encodeURIComponent(value.recording_id)}`}>
+        </Link>
+        <Link className="text-cm-cyan underline underline-offset-2" to={`/provenance?recording=${encodeURIComponent(value.recording_id)}`}>
           Προέλευση
-        </a>
+        </Link>
       </div>
       {otherProviders.length > 0 && (
         <details className="text-cm-muted">

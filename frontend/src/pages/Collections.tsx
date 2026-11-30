@@ -13,7 +13,7 @@ import { CollectionLineagePanel } from "./CollectionProvenance";
 import CollectionAlgebra from "../components/CollectionAlgebra";
 import { Choice, ProviderCounts, type Recording } from "../components/CompletenessControls";
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "../components/ui/select";
@@ -502,9 +502,9 @@ export default function Collections() {
                         <Switch size="sm" checked={unique} onCheckedChange={setUnique} />
                         Μόνο σε αυτή τη συλλογή
                       </label>
-                      <a className={cn("text-xs", LINK)} href={`/recovery?collection=${encodeURIComponent(detail.id)}`}>
+                      <Link className={cn("text-xs", LINK)} to={`/recovery?collection=${encodeURIComponent(detail.id)}`}>
                         Ανάκτηση ελλείψεων
-                      </a>
+                      </Link>
                     </div>
                     <Button
                       variant="outline"
@@ -545,12 +545,12 @@ export default function Collections() {
                           <li key={e.position} className="grid grid-cols-[2rem_minmax(0,1fr)_auto] items-start gap-3 py-3">
                             <span className="pt-0.5 text-right font-mono text-[11px] tabular-nums text-cm-faint">{e.position + 1}</span>
                             <div className="min-w-0">
-                              <a
+                              <Link
                                 className="text-sm transition-colors hover:text-cm-cyan"
-                                href={`/canonical?id=${encodeURIComponent(e.recording_id)}`}
+                                to={`/canonical?id=${encodeURIComponent(e.recording_id)}`}
                               >
                                 {e.artist || "Άγνωστος καλλιτέχνης"} — {e.title || e.source_title || "Μη διαθέσιμο κομμάτι"}
-                              </a>
+                              </Link>
                               <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs">
                                 <span className={e.availability === "playable_local" ? "text-cm-chartreuse" : "text-cm-muted"}>
                                   {availability[e.availability] || "Ανεπίλυτο"} · {fmt(e.collection_count)} πηγές /{" "}

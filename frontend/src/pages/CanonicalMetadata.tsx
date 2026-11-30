@@ -1,7 +1,7 @@
 import { hasProviderWorkflows, useCapabilities } from "../lib/capabilities";
 import { IdentityLinker, UndoIdentity } from "../components/IdentityLinker";
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
@@ -218,9 +218,9 @@ export default function CanonicalMetadata() {
         icon={SlidersHorizontal}
         title="Κανονικά μεταδεδομένα"
         actions={
-          <a href="/library" className={cn("text-sm", LINK)}>
-            Βιβλιοθήκη
-          </a>
+          <Button asChild variant="outline" size="sm">
+            <Link to="/library">Βιβλιοθήκη</Link>
+          </Button>
         }
       >
         Η προτιμώμενη ταυτότητα της μουσικής σου. Τα αρχικά στοιχεία διατηρούνται· τα αρχεία ήχου δεν αλλάζουν.
