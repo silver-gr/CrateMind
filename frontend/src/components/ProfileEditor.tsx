@@ -7,10 +7,8 @@ import { api } from "../lib/api";
 import { PLAY_LOGGED } from "../lib/playHistory";
 import { cn } from "../lib/cn";
 import { usePlayer } from "../lib/player";
-import { SET_ROLES } from "../lib/types";
 import type { Facet, FacetValue, Profile, SoundCloudTrackDetail } from "../lib/types";
-import type { ChipTone } from "../lib/queryChips";
-import { editorStatus, statusLabel, statusValues, valueLabel, writesOnlyShownStatus } from "../lib/labels";
+import { editorStatus, statusLabel, statusValues, writesOnlyShownStatus } from "../lib/labels";
 import { apiMessage, notifyFacetsChanged, tagDisplayName, useFacets } from "../lib/facets";
 import { changedProfileFields, numFields, type NumField } from "../lib/profileFields";
 import { getPref } from "../lib/prefs";
@@ -24,22 +22,13 @@ import { InspectorSection } from "./InspectorSection";
 import { SoundCloudCard } from "./SoundCloudCard";
 import CanonicalTrackCard from "./CanonicalTrackCard";
 import { TrackNotes } from "./TrackNotes";
-import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
-import { Info } from "../lib/icons";
+import { DjRatingPanel, STATUS_TONE } from "./DjRatingPanel";
 import { usePref } from "../lib/prefs";
-import { formatKey, keyColor, fallbackKey, ownKeyFirst } from "../lib/camelot";
+import { keyColor, fallbackKey, keySourceText } from "../lib/camelot";
 import { bpmColor } from "../lib/bpmColor";
 import { BpmOctaveButtons } from "./BpmOctaveButtons";
 import { effectiveBpm, bpmSource, bpmDescription } from "../lib/tempo";
 import { Slider } from "@/components/ui/slider";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import SpecularButton from "./ui/SpecularButton";
 import { NameWhy } from "./NameWhy";
@@ -86,20 +75,13 @@ export const TOLERANCES = [
   "native", "can_push_up", "can_push_down", "do_not_warp", "huge",
 ];
 
+export { ProfileSelect } from "./ProfileSelect";
+
 export const BOOL_FIELDS: { key: keyof Profile; label: string }[] = [
   { key: "dramatic_transition_candidate", label: "δραματικό" },
   { key: "can_cut_into", label: "δέχεται cut-in" },
   { key: "can_cut_out_of", label: "βγαίνει με cut-out" },
 ];
-
-const STATUS_TONE: Record<string, ChipTone> = {
-  unknown: "muted",
-  testing: "blue",
-  approved: "cyan",
-  weapon: "chartreuse",
-  retired: "muted",
-  avoid: "rose",
-};
 
 const countFormat = new Intl.NumberFormat("el-GR");
 
@@ -118,6 +100,7 @@ export default function ProfileEditor({
   onAddToSet?: () => void;
   onLoadDeck?: (deck: "A" | "B") => void;
   onReviewSoundCloud?: () => void;
+  /** Where therapy's «Αποθήκευση προφίλ» is portalled; the DJ profile has no save button. */
   footerTarget?: HTMLElement | null;
   /** The Library's «Flow Finder» drawer (DJ profile): a button among the track's own, with this track as track A. */
   flowFinder?: { open: boolean; controls: string; onToggle(): void; buttonRef: Ref<HTMLButtonElement> };
@@ -137,7 +120,6 @@ export default function ProfileEditor({
   // The page remounts on a profile switch, so reading the pref here is enough.
   const therapy = getPref("libraryProfile") === "therapy";
   const { play } = usePlayer();
-  const artistSubstyle = detail.track.artist_substyle;
   const bpm = effectiveBpm(detail.track);
   const tempoSource = bpmSource(detail.track);
   const axes = numFields();
@@ -189,12 +171,6 @@ export default function ProfileEditor({
       setFacetBusy(false);
     }
   }
-
-  const substyleOptions = draft.psy_substyle && !SUBSTYLES.includes(draft.psy_substyle)
-    ? [draft.psy_substyle, ...SUBSTYLES]
-    : SUBSTYLES;
-
-  const transitionSummary = [valueLabel(draft.set_role), valueLabel(draft.psy_substyle || artistSubstyle)].filter(Boolean).join(" · ");
 
   function renderAxis(field: NumField) {
     const value = draft[field.key] as number | undefined;
@@ -273,15 +249,7 @@ export default function ProfileEditor({
           <span
             className="min-w-0 max-w-full wrap-anywhere rounded-md border border-cm-contrast/10 bg-cm-contrast/5 px-2 py-0.5 text-cm-muted"
             style={{ color: keyColor(detail.track.key_text, fallbackKey(detail.track)) }}
-            title={
-              detail.track.key_text
-                ? "Key από tag αρχείου"
-                : detail.track.key_djay?.trim() && !(ownKeyFirst(detail.track) && detail.track.key_analyzed?.trim())
-                  ? "Key από την ανάλυση του djay"
-                  : detail.track.key_analyzed
-                    ? `Ανάλυση ήχου${detail.track.key_analyzed_confidence ? ` · ${Math.round(detail.track.key_analyzed_confidence * 100)}% εμπιστοσύνη` : ""}`
-                    : undefined
-            }
+            title={keySourceText(detail.track)}
           >
             <KeyLabel track={detail.track} format={keyFormat} />
           </span>
@@ -378,87 +346,46 @@ export default function ProfileEditor({
 
 
 
-      <GlassPanel className="min-w-0 space-y-3 p-3">
-        <div>
-          <SectionHeader className="mb-2">Αξιολόγηση κομματιού</SectionHeader>
-          <fieldset>
-            <legend className="mb-1.5 text-xs text-cm-muted">Κατάσταση</legend>
-            <div className="flex flex-wrap gap-1.5">
-              {statusValues().map((s) => (
-                <SmartChip
-                  key={s}
-                  tone={STATUS_TONE[s] ?? "muted"}
-                  active={editorStatus(draft.personal_status) === s}
-                  pressed={editorStatus(draft.personal_status) === s}
-                  onClick={() => quickStatus(s)}
-                >
-                  {statusLabel(s)}
-                </SmartChip>
-              ))}
+      {/* The DJ profile rates in its own panel, whose rows save at once (no draft, no save button); therapy keeps the
+          sliders and «Αποθήκευση προφίλ». */}
+      {therapy ? (
+        <GlassPanel className="min-w-0 space-y-3 p-3">
+          <div>
+            <SectionHeader className="mb-2">Αξιολόγηση κομματιού</SectionHeader>
+            <fieldset>
+              <legend className="mb-1.5 text-xs text-cm-muted">Κατάσταση</legend>
+              <div className="flex flex-wrap gap-1.5">
+                {statusValues().map((s) => (
+                  <SmartChip
+                    key={s}
+                    tone={STATUS_TONE[s] ?? "muted"}
+                    active={editorStatus(draft.personal_status) === s}
+                    pressed={editorStatus(draft.personal_status) === s}
+                    onClick={() => quickStatus(s)}
+                  >
+                    {statusLabel(s)}
+                  </SmartChip>
+                ))}
+              </div>
+            </fieldset>
+            <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
+              {axes.slice(0, 4).map(renderAxis)}
             </div>
-          </fieldset>
-          <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
-            {axes.slice(0, 4).map(renderAxis)}
           </div>
-        </div>
-        <TrackNotes track={detail.track} notes={draft.notes ?? ""} onChange={(notes) => set({ notes })} />
-      </GlassPanel>
+          <TrackNotes track={detail.track} notes={draft.notes ?? ""} onChange={(notes) => set({ notes })} />
+        </GlassPanel>
+      ) : (
+        <DjRatingPanel detail={detail} substyles={SUBSTYLES} substyleInfo={SUBSTYLE_INFO} />
+      )}
 
       <GlassPanel className="min-w-0 divide-y divide-cm-line/15">
-        {secondaryAxes.length > 0 && (
+        {therapy && secondaryAxes.length > 0 && (
           <InspectorSection title="Λεπτομέρειες αξιολόγησης" description={secondaryAxes.map((field) => field.label).join(" · ")}>
             <div className="grid grid-cols-2 gap-x-4 gap-y-3">
               {secondaryAxes.map(renderAxis)}
             </div>
           </InspectorSection>
         )}
-
-        {/* TRANSITION PROFILE — selects + cut/dramatic toggles (DJ only) */}
-        {!therapy && <InspectorSection title="Προφίλ μετάβασης" description={transitionSummary || "Ρόλος, υποείδος και ανοχή BPM"}>
-          <div className="grid grid-cols-2 items-end gap-3">
-            <ProfileSelect
-              label="Ρόλος στο set"
-              value={draft.set_role ?? ""}
-              options={SET_ROLES}
-              onChange={(v) => set({ set_role: v })}
-            />
-            <ProfileSelect
-              label="Υποείδος"
-              value={draft.psy_substyle ?? ""}
-              options={substyleOptions}
-              info={SUBSTYLE_INFO}
-              placeholder={artistSubstyle ? `${valueLabel(artistSubstyle)} · από καλλιτέχνη` : undefined}
-              onChange={(v) => set({ psy_substyle: v })}
-            />
-            <ProfileSelect
-              label="Διάλειμμα"
-              value={draft.breakdown_profile ?? ""}
-              options={BREAKDOWNS}
-              onChange={(v) => set({ breakdown_profile: v })}
-            />
-            <ProfileSelect
-              label="Ανοχή σε άλμα BPM"
-              value={draft.bpm_jump_tolerance ?? ""}
-              options={TOLERANCES}
-              onChange={(v) => set({ bpm_jump_tolerance: v })}
-            />
-          </div>
-
-          <div className="mt-4 space-y-2.5">
-            {BOOL_FIELDS.map((b) => (
-              <label
-                key={b.key}
-                className="flex cursor-pointer items-center justify-between gap-3"
-              >
-                <span className="text-xs text-cm-muted">{b.label}</span>
-                <Switch
-                  checked={Boolean(draft[b.key])}
-                  onCheckedChange={(c) => set({ [b.key]: c } as Partial<Profile>)}
-                />
-              </label>
-            ))}
-          </div>
-        </InspectorSection>}
 
         {/* MEMORY — play history + log a play */}
         <InspectorSection
@@ -552,84 +479,8 @@ export default function ProfileEditor({
 
       </GlassPanel>
 
-      {footerTarget ? createPortal(saveAction, footerTarget) : <div className="pt-1">{saveAction}</div>}
+      {therapy && (footerTarget ? createPortal(saveAction, footerTarget) : <div className="pt-1">{saveAction}</div>)}
     </div>
-  );
-}
-
-export function ProfileSelect({
-  label,
-  value,
-  options,
-  onChange,
-  info,
-  format = valueLabel,
-  placeholder = "—",
-}: {
-  label: string;
-  value: string;
-  options: string[];
-  onChange: (v: string) => void;
-  /** Shown while no option is chosen (e.g. the confirmed artist genre a track falls back to). */
-  placeholder?: string;
-  /** Option text; defaults to valueLabel. */
-  format?: (v: string) => string;
-  /** Optional per-option BPM range + description, listed in an (i) tooltip next to the label. */
-  info?: Record<string, { bpm: string; description: string }>;
-}) {
-  return (
-    <label className="block min-w-0">
-      <div className="mb-1 flex items-center gap-1 micro-caption text-cm-faint">
-        <span className="min-w-0 wrap-anywhere">{label}</span>
-        {info && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <span tabIndex={0} role="img" aria-label={`${label}: BPM και περιγραφές`} className="inline-flex cursor-help text-cm-faint hover:text-cm-text">
-                <Info className="h-3 w-3" />
-              </span>
-            </TooltipTrigger>
-            <TooltipContent side="right" className="max-w-sm text-left normal-case tracking-normal">
-              <ul className="divide-y divide-cm-contrast/15">
-                {Object.entries(info).map(([key, item]) => (
-                  <li key={key} className={cn("py-1.5 first:pt-0.5 last:pb-0.5", key === value && "text-cm-cyan")}>
-                    <div><span className="font-semibold">{valueLabel(key)}</span> <span className="font-mono font-normal text-cm-cyan">· {item.bpm} BPM</span></div>
-                    <div className="font-normal opacity-65">{item.description}</div>
-                  </li>
-                ))}
-              </ul>
-            </TooltipContent>
-          </Tooltip>
-        )}
-      </div>
-      <Select value={value} onValueChange={onChange}>
-        <SelectTrigger className="w-full min-w-0 text-sm text-cm-text focus-visible:border-cm-cyan/40 focus-visible:ring-cm-cyan/30 [&>[data-slot=select-value]]:min-w-0">
-          <SelectValue placeholder={placeholder} />
-        </SelectTrigger>
-        <SelectContent>
-          {options.map((o) => (
-            <SelectItem
-              key={o}
-              value={o}
-              leading={info?.[o] && (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <span role="img" aria-label={`${valueLabel(o)}: ${info[o].bpm} BPM. ${info[o].description}`} className="inline-flex cursor-help text-cm-faint hover:text-cm-text">
-                      <Info className="h-3 w-3" />
-                    </span>
-                  </TooltipTrigger>
-                  <TooltipContent side="right" className="max-w-xs text-left">
-                    <div className="font-semibold">{valueLabel(o)} <span className="font-mono font-normal opacity-70">· {info[o].bpm} BPM</span></div>
-                    <div className="opacity-80">{info[o].description}</div>
-                  </TooltipContent>
-                </Tooltip>
-              )}
-            >
-              {format(o)}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </label>
   );
 }
 

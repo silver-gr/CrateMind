@@ -911,7 +911,7 @@ export default function Library() {
                 <ProfileEditor
                   key={selected.track.id}
                   detail={selected}
-                  footerTarget={profileFooter}
+                  footerTarget={isDj ? null : profileFooter}
                   onSaved={async () => {
                     const id = selected.track.id;
                     notifyFacetsChanged(); // the facet counts follow a profile edit, as the rows do
@@ -961,7 +961,7 @@ export default function Library() {
           </TabsContent>
         </aside>
         {/* Outside the scroll mask: reserves space instead of covering editor fields. */}
-        <div ref={setProfileFooter} hidden={!selected || tab !== "track"} role="group" aria-label="Αποθήκευση προφίλ"
+        <div ref={setProfileFooter} hidden={!selected || tab !== "track" || isDj} role="group" aria-label="Αποθήκευση προφίλ"
           className="shrink-0 border-t border-cm-border bg-cm-bg-2/40 px-4 py-3 backdrop-blur-xl" />
       </Tabs>
       </PageRail>

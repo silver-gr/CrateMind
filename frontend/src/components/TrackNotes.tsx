@@ -2,20 +2,27 @@ import type { Track } from "../lib/types";
 import { SectionHeader } from "./ui/SectionHeader";
 import { Textarea } from "./ui/textarea";
 
-export function TrackNotes({ track, notes, onChange }: {
+export function TrackNotes({ track, notes, onChange, onBlur, plain = false }: {
   track: Pick<Track, "comment" | "metadata_comments">;
   notes: string;
   onChange: (notes: string) => void;
+  /** Leaving the field (the DJ inspector saves the notes then). */
+  onBlur?: () => void;
+  /** Inside a group that has its own head: a field caption instead of the section head, and no rule above. */
+  plain?: boolean;
 }) {
   const sourceComments = track.metadata_comments ?? [];
   return (
-    <section className="space-y-3 border-t border-cm-line/20 pt-3">
+    <section className={plain ? "space-y-3" : "space-y-3 border-t border-cm-line/20 pt-3"}>
       <div>
-        <SectionHeader>Προσωπικές σημειώσεις</SectionHeader>
+        {plain
+          ? <p className="mb-1.5 micro-caption text-cm-faint">Προσωπικές σημειώσεις</p>
+          : <SectionHeader>Προσωπικές σημειώσεις</SectionHeader>}
         <Textarea
           aria-label="Προσωπικές σημειώσεις"
           value={notes}
           onChange={(event) => onChange(event.target.value)}
+          onBlur={onBlur}
           rows={3}
           placeholder="Ιδέες για το set, cue points, σημεία προσοχής…"
           className="resize-none text-sm leading-relaxed text-cm-text placeholder:text-cm-faint focus-visible:border-cm-cyan/40 focus-visible:ring-cm-cyan/20"

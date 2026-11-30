@@ -122,6 +122,15 @@ export function fallbackKey(track?: KeySources | null): string | null {
   return ownKeyFirst(track) ? own || djay : djay || own;
 }
 
+/** Where the shown key comes from, for a tooltip or a line of text; undefined for a track without a key. */
+export function keySourceText(track: KeySources): string | undefined {
+  if (track.key_text) return "Key από tag αρχείου";
+  if (track.key_djay?.trim() && !(ownKeyFirst(track) && track.key_analyzed?.trim())) return "Key από την ανάλυση του djay";
+  if (!track.key_analyzed) return undefined;
+  const confidence = track.key_analyzed_confidence;
+  return `Ανάλυση ήχου${confidence ? ` · ${Math.round(confidence * 100)}% εμπιστοσύνη` : ""}`;
+}
+
 /** Whether the shown key is the last resort: CrateMind's own key below the confidence limit (or from an
  * uncalibrated method), shown only because the track has no key tag and no djay key. Display only. */
 export function uncertainKey(track?: KeySources | null): boolean {

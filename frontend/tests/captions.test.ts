@@ -16,7 +16,7 @@ test("the field caption is the track table's column head: 10 px, semibold, upper
 });
 
 test("labels above a field, a value, a stat or a column use micro-caption", () => {
-  for (const file of ["components/FacetEditor.tsx", "components/ProfileEditor.tsx", "pages/SetBuilder.tsx", "components/RecommendationCard.tsx",
+  for (const file of ["components/FacetEditor.tsx", "components/ProfileSelect.tsx", "components/DjRatingPanel.tsx", "pages/SetBuilder.tsx", "components/RecommendationCard.tsx",
     "pages/PlayHistory.tsx", "components/BulkTagBar.tsx"]) {
     expect(read(file)).toContain("micro-caption text-cm-faint");
   }

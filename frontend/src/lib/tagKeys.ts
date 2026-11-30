@@ -1,7 +1,7 @@
 // The tagging key table shared by the /tag page and the controller's pad banks (Auto Loop / Sampler modes).
 // One mapping, so a pad press writes exactly what the same key writes on /tag.
 import { api } from "./api";
-import { fieldLabel, writesOnlyShownStatus } from "./labels";
+import { fieldLabel, valueLabel, writesOnlyShownStatus } from "./labels";
 import { getPref, type LibraryProfile } from "./prefs";
 import { BANDS, BAND_SCALES, bandOf, bandValue, type BandScale } from "./tasteProfile";
 import type { Profile } from "./types";
@@ -24,6 +24,14 @@ export function bandAction(scale: BandScale, band: number | null, profile: Libra
     label: band == null ? `${name} χωρίς τιμή` : `${name} ${BANDS[scale][band - 1].name}`,
     optimistic: false,
   };
+}
+
+/**
+ * A role chosen in an editor: one value that replaces the whole stored one (a comma list and an older role included);
+ * `null` takes the role away.
+ */
+export function roleAction(code: string | null): TagKeyAction {
+  return { patch: { set_role: code }, label: code ? `ρόλος ${valueLabel(code)}` : "ρόλος χωρίς τιμή", optimistic: true };
 }
 
 /** Status/role bank: pad 1..7 sends these keys (the same letters /tag uses, in the controller's order). */

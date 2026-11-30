@@ -1,0 +1,134 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { renderToString } from "react-dom/server";
+import { MemoryRouter } from "react-router-dom";
+import { DjRatingPanel, rolePress, shownValues } from "../src/components/DjRatingPanel";
+import { TooltipProvider } from "../src/components/ui/tooltip";
+import { bandAction, roleAction } from "../src/lib/tagKeys";
+import { STATUS_MEANING } from "../src/lib/tasteProfile";
+import type { Profile, SoundCloudTrackDetail } from "../src/lib/types";
+
+const source = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
+
+function detail(profile: Partial<Profile> | null, track: Record<string, unknown> = {}): SoundCloudTrackDetail {
+  return {
+    track: {
+      id: 7, file_name: "song.mp3", absolute_path: "/fixture/song.mp3", extension: ".mp3", title: "Song",
+      play_count: 0, missing: false, bpm: 145, key_text: "8A", ...track,
+    },
+    profile: profile ? { track_id: 7, ...profile } : null,
+    tags: [],
+  } as unknown as SoundCloudTrackDetail;
+}
+
+const render = (profile: Partial<Profile> | null, track?: Record<string, unknown>) => renderToString(
+  <MemoryRouter>
+    <TooltipProvider>
+      <DjRatingPanel detail={detail(profile, track)} substyles={["goa", "forest"]} />
+    </TooltipProvider>
+  </MemoryRouter>,
+);
+
+const chip = (html: string, label: string) => html.match(new RegExp(`<button[^>]*>(?:<!-- -->)?${label}(?:<!-- -->)?</button>`))?.[0] ?? "";
+
+describe("the DJ inspector's rating panel", () => {
+  test("four groups in order, with no save button and none of the retired controls", () => {
+    const html = render({ personal_status: "approved", energy: 7, darkness: 4, melody: 2 });
+    const heads = ["Γρήγορη βαθμολογία", "Ρόλος και υποείδος", "Προαιρετικά", "Μετρημένα"].map(head => html.indexOf(`>${head}</h3>`));
+    expect(heads.every(at => at >= 0)).toBe(true);
+    expect([...heads].sort((a, b) => a - b)).toEqual(heads);
+    for (const gone of ["Αποθήκευση προφίλ", "Ιδιορρυθμία", "Ανοχή σε άλμα BPM", "Προφίλ μετάβασης", "Διάλειμμα", "Σιγουριά", "Mixability", "Χάος", "Ένταση"]) {
+      expect(html).not.toContain(gone);
+    }
+    expect(html).toContain("Τι σημαίνει;");
+    expect(html.match(/Τι σημαίνει;/g)).toHaveLength(1);
+  });
+
+  test("six status chips with their meanings, the stored one pressed; no status reads «άγνωστο»", () => {
+    const html = render({ personal_status: "approved" });
+    for (const [status, label] of [["unknown", "άγνωστο"], ["testing", "δοκιμή"], ["approved", "εγκεκριμένο"], ["weapon", "banger"], ["retired", "αποσυρμένο"], ["avoid", "απόφυγε"]]) {
+      const button = chip(html, label);
+      expect(button).toContain(`data-tip="${STATUS_MEANING[status]}"`);
+      expect(button).toContain(`aria-pressed="${status === "approved"}"`);
+    }
+    expect(chip(render(null), "άγνωστο")).toContain('aria-pressed="true"');
+  });
+
+  test("three labelled band meters; an older value reads in its band with the stored number", () => {
+    const html = render({ energy: 7, darkness: 0, melody: 8 });
+    expect(html).toContain("ώθηση · αποθηκευμένη τιμή 7");
+    expect(html).toContain('aria-label="Ενέργεια: ώθηση" aria-pressed="true"');
+    expect(html).toContain("καθόλου · αποθηκευμένη τιμή 0");
+    expect(html).toContain('aria-label="Σκοτεινότητα: καθόλου" aria-pressed="true"');
+    expect(html).toContain('aria-label="Μελωδία: μελωδικό" aria-pressed="true"');
+    expect(html.match(/aria-label="Ενέργεια: [^"]+" aria-pressed/g)).toHaveLength(5);
+    expect(html.match(/aria-label="Σκοτεινότητα: [^"]+" aria-pressed/g)).toHaveLength(5);
+    expect(html.match(/aria-label="Μελωδία: [^"]+" aria-pressed/g)).toHaveLength(3);
+  });
+
+  test("four role chips; an older stored role lights none and is printed as «Παλιός ρόλος»", () => {
+    const reset = render({ set_role: "reset" });
+    for (const label of ["άνοιγμα", "γέφυρα", "ανάσα", "κλείσιμο"]) {
+      expect(chip(reset, label)).toContain(`aria-pressed="${label === "ανάσα"}"`);
+    }
+    expect(reset).not.toContain("Παλιός ρόλος");
+    const peak = render({ set_role: "peak" });
+    expect(["άνοιγμα", "γέφυρα", "ανάσα", "κλείσιμο"].every(label => chip(peak, label).includes('aria-pressed="false"'))).toBe(true);
+    expect(peak).toMatch(/Παλιός ρόλος: (<!-- -->)?κορύφωση/);
+    expect(peak).not.toContain(">κορύφωση</button>");
+    const both = render({ set_role: "bridge,peak" });
+    expect(chip(both, "γέφυρα")).toContain('aria-pressed="true"');
+    expect(both).toMatch(/Παλιός ρόλος: (<!-- -->)?κορύφωση/);
+  });
+
+  test("a role press: the lit role is taken away, another replaces the whole stored value", () => {
+    expect(rolePress("bridge", "bridge")).toEqual(roleAction(null));
+    expect(rolePress("bridge,peak", "bridge").patch).toEqual({ set_role: null });
+    expect(rolePress("bridge,peak", "closer")).toEqual({ patch: { set_role: "closer" }, label: "ρόλος κλείσιμο", optimistic: true });
+    expect(rolePress(null, "reset").label).toBe("ρόλος ανάσα");
+    expect(rolePress("peak", "opener").label).toBe("ρόλος άνοιγμα");
+    expect(roleAction(null).label).toBe("ρόλος χωρίς τιμή");
+  });
+
+  test("the undo values are the pressed fields as shown, empty when the track has none", () => {
+    expect(shownValues({ energy: 7, darkness: 3 }, bandAction("energy", 3, "dj"))).toEqual({ energy: 7 });
+    expect(shownValues(null, bandAction("energy", 3, "dj"))).toEqual({ energy: null });
+    expect(shownValues({ set_role: "peak" }, roleAction("opener"))).toEqual({ set_role: "peak" });
+  });
+
+  test("«Μετρημένα» shows what is already measured: BPM, key with its source, LUFS only when measured", () => {
+    const html = render({}, { loudness_lufs: -8.26 });
+    expect(html).toMatch(/145(<!-- -->)? · (<!-- -->)?BPM από tag αρχείου/);
+    expect(html).toContain("Key από tag αρχείου");
+    expect(html).toContain("-8.3");
+    const bare = render({}, { bpm: null, key_text: null });
+    expect(bare).toContain("χωρίς BPM");
+    expect(bare).not.toContain(">LUFS<");
+  });
+
+  test("the sub-genre shows the artist's confirmed genre as a placeholder, never as the track's value", () => {
+    expect(render({}, { artist_substyle: "forest" })).toContain("Forest · από καλλιτέχνη");
+  });
+});
+
+describe("source contracts", () => {
+  const editor = source("components/ProfileEditor.tsx");
+  const panel = source("components/DjRatingPanel.tsx");
+
+  test("the DJ panel writes through writeRating and never reloads the list", () => {
+    expect(panel).toContain("writeRating(action, target, shownValues(profile, action), \"dj\")");
+    expect(panel).not.toContain("onSaved");
+    expect(panel).not.toContain("api.updateProfile");
+  });
+
+  test("therapy keeps its sliders, «Λεπτομέρειες αξιολόγησης» and the save button; the DJ profile has neither", () => {
+    expect(editor).toMatch(/\{therapy \? \([\s\S]*?Αξιολόγηση κομματιού[\s\S]*?\) : \(\s*<DjRatingPanel /);
+    expect(editor).toContain('{therapy && secondaryAxes.length > 0 && (');
+    expect(editor).toContain('<InspectorSection title="Λεπτομέρειες αξιολόγησης"');
+    expect(editor).toContain("{therapy && (footerTarget ? createPortal(saveAction, footerTarget)");
+    expect(editor).not.toContain("Προφίλ μετάβασης");
+    const library = source("pages/Library.tsx");
+    expect(library).toContain('hidden={!selected || tab !== "track" || isDj}');
+    expect(library).toContain("footerTarget={isDj ? null : profileFooter}");
+  });
+});

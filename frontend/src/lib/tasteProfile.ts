@@ -162,6 +162,14 @@ export function roleParts(stored: string | null | undefined): string[] {
   return (stored ?? "").split(",").map(part => part.trim()).filter(Boolean);
 }
 
+/** The stored roles no control offers any more, in Greek («κορύφωση»); null when every stored role is an offered one. */
+export function oldRoleText(stored: string | null | undefined): string | null {
+  const old = roleParts(stored).filter(part => !(ROLE_VALUES as readonly string[]).includes(part));
+  return old.length ? old.map(part => OLD_ROLE_LABEL[part as OldRoleValue] ?? part).join(", ") : null;
+}
+
+export const OLD_ROLE_MEANING = "Δεν προσφέρεται πια. Μένει στο track και στην αναζήτηση· ένας νέος ρόλος τον αντικαθιστά.";
+
 export const VOICE_FIELD_MEANING = "Αν το track έχει φωνή. Προαιρετικό.";
 
 export const VOICE_LABEL: Record<VoiceValue, string> = {
