@@ -30,7 +30,7 @@ from ..schemas import (
     SetReorder,
     SetTrackAdd,
 )
-from ..services import audit, recommender
+from ..services import audit, recommender, taste_profile
 from ..services.recommender import effective_bpm, effective_key
 from ..services.set_story import StoryRow, read_story
 from ..services.sql_ids import ids_in
@@ -262,26 +262,34 @@ def analysis(set_id: int, session: Session = Depends(get_session)):
         if shown_artist:
             artists[shown_artist] = artists.get(shown_artist, 0) + 1
         status = prof.personal_status if prof else "unknown"
-        if status in ("retired", "avoid") or (prof and (prof.weirdness or 0) >= 8):
+        # Why a track is on the risk list: its status, else the floor-risk rule (the switch, or an old
+        # «Ιδιορρυθμία» while the switch was never set). The page writes the Greek (lib/setChecks.ts).
+        reason = status if status in ("retired", "avoid") else ("floor" if taste_profile.floor_risk(prof) else None)
+        if reason:
             risky.append({"position": link.position, "track_id": tr.id,
-                          "label": f"{shown_artist} - {shown_title}"})
+                          "label": f"{shown_artist} - {shown_title}", "reason": reason})
         if status not in ("approved", "weapon"):
             not_approved.append({"position": link.position, "track_id": tr.id,
                                  "label": f"{shown_artist} - {shown_title}"})
         if prev is not None:
-            ptr, pprof = prev
+            plink, ptr, pprof = prev
+            # The previous row's own position: positions can have gaps, so never `link.position - 1`.
+            between = {"from_position": plink.position, "to_position": link.position}
             pbpm, cbpm = effective_bpm(ptr), effective_bpm(tr)
             if pbpm and cbpm and abs(pbpm - cbpm) > 8:
                 transition_warnings.append({
-                    "from_position": link.position - 1,
+                    **between, "kind": "bpm_jump", "from_bpm": pbpm, "to_bpm": cbpm,
                     "message": f"BPM jump {pbpm:g}->{cbpm:g}",
                 })
             if display[ptr.id]["artist"] and shown_artist and display[ptr.id]["artist"] == shown_artist:
                 transition_warnings.append({
-                    "from_position": link.position - 1,
+                    **between, "kind": "same_artist", "artist": shown_artist,
                     "message": f"same artist back-to-back: {shown_artist}",
                 })
-        prev = (tr, prof)
+            # A note about order only: the value says a track has a voice, not where it sings.
+            if pprof and prof and pprof.vocal_density == "vocal" and prof.vocal_density == "vocal":
+                transition_warnings.append({**between, "kind": "two_vocals", "message": "two vocal tracks in a row"})
+        prev = (link, tr, prof)
 
     repeated = {a: c for a, c in artists.items() if c > 1}
     return {

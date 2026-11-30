@@ -546,9 +546,14 @@ export interface SetAnalysis {
   energy_curve: (number | null)[];
   darkness_curve: (number | null)[];
   repeated_artists: Record<string, number>;
-  risky_tracks: { position: number; track_id: number; label: string }[];
+  /** Why each is a risk: its status, or the floor-risk rule (the switch, or an old «Ιδιορρυθμία»). Greek in lib/setChecks.ts. */
+  risky_tracks: { position: number; track_id: number; label: string; reason: "retired" | "avoid" | "floor" }[];
   not_approved: { position: number; track_id: number; label: string }[];
-  transition_warnings: { from_position: number; message: string }[];
+  /** One per neighbouring pair and kind; positions are the two rows' own. `message` is English and never shown. */
+  transition_warnings: {
+    kind: string; from_position: number; to_position: number; message: string;
+    from_bpm?: number; to_bpm?: number; artist?: string;
+  }[];
 }
 
 export interface Recommendation {

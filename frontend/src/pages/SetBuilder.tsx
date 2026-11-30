@@ -12,6 +12,7 @@ import { sortTracks, type SortState } from "../lib/trackSort";
 import Curve from "../components/Curve";
 import RecommendationCard from "../components/RecommendationCard";
 import RepeatedArtists from "../components/RepeatedArtists";
+import SetChecks from "../components/SetChecks";
 import SetStoryPanel from "../components/SetStoryPanel";
 import { refillSetRecommendations, sameRecommendationEndpoints } from "../lib/setRecommendations";
 import { RECS_LIMIT, clampPage, pageCountFor, pageRangeLabel, pageSlice } from "../lib/paging";
@@ -674,6 +675,13 @@ export default function SetBuilder() {
   const recsListRef = useCallback((node: HTMLDivElement | null) => { recsList.current = node; recsParent(node); }, [recsParent]);
   const [candidatesFolded, setCandidatesFolded] = usePref("setsCandidatesFolded");
   const [analysisFolded, setAnalysisFolded] = usePref("setsAnalysisFolded");
+  const [libraryProfile] = usePref("libraryProfile");
+  // Scrolls to a timeline row and focuses it: the key path, the risk list and the warnings all land the same way.
+  const jumpToRow = (position: number) => {
+    const row = timelineRef.current?.querySelector<HTMLElement>(`[data-set-position="${position}"]`);
+    row?.scrollIntoView({ block: "center", behavior: "auto" });
+    row?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
+  };
   const focused = candidatesFolded && analysisFolded;
   // «Εστίαση στο set»: one tap folds/unfolds both side panels and the sidebar.
   const setFocus = useCallback((on: boolean) => {
@@ -957,13 +965,11 @@ export default function SetBuilder() {
               </div>
 
               <SetKeyPath key={setId} rows={rows} disabled={savingOrder}
-                onJump={position => {
-                  const row = timelineRef.current?.querySelector<HTMLElement>(`[data-set-position="${position}"]`);
-                  row?.scrollIntoView({ block: "center", behavior: "auto" });
-                  row?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
-                }} />
+                onJump={jumpToRow} />
 
               <RepeatedArtists artists={analysis.repeated_artists} />
+
+              {libraryProfile === "dj" && <SetChecks analysis={analysis} rows={rows} onJump={jumpToRow} />}
 
               {analysis.not_approved.length > 0 && (
                 <div className="mt-3 text-[11px] text-cm-faint">

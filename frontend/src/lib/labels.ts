@@ -216,12 +216,6 @@ export function translateRecommendationReason(reason: string): string {
   return `${prefix}${translated}`;
 }
 
-export function translateSetWarning(message: string): string {
-  return message
-    .replace(/^BPM jump (.+)$/i, "άλμα BPM $1")
-    .replace(/^same artist back-to-back: (.+)$/i, "ίδιος καλλιτέχνης στη σειρά: $1");
-}
-
 const IDENTITY_ANCHOR: Record<string, string> = {
   manual_identity_confirmation: "χειροκίνητη επιβεβαίωση",
   existing_manual_review: "προηγούμενος χειροκίνητος έλεγχος",
