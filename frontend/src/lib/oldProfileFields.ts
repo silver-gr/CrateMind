@@ -29,9 +29,21 @@ type Row = {
 
 const text = (value: string) => valueLabel(value);
 
-// In stage 1 no reader is removed, so this is exactly what still changes a result: the floor-risk rule, the
-// recommender's bridge bonus and Auto's preset (transition_role), Auto's reason line (the cut switches) and the
-// tempo-bridge score added to every suggestion.
+// Exactly what still changes a result: the floor-risk rule, the recommender's bridge bonus while the track has no role
+// (recommender.bridge_role) and Auto's preset (both transition_role), and Auto's reason line (the cut switches).
+// Nothing reads the tempo-bridge number any more.
+const lower = (stored: string | null | undefined) => roleParts(stored).map(part => part.toLowerCase());
+
+function transitionRoleCounts(value: string, profile: Partial<Profile>): string | null {
+  const parts = lower(value);
+  const clauses: string[] = [];
+  if (parts.includes("bridge") && roleParts(profile.set_role).length === 0) {
+    clauses.push("μετρά ως «γέφυρα» στις προτάσεις, όσο το track δεν έχει ρόλο");
+  }
+  if (parts.includes("safe_blend") || parts.includes("dramatic_cut")) clauses.push("μετρά στην επιλογή του Αυτόματου");
+  return clauses.length ? clauses.join(" · ") : null;
+}
+
 const ROWS: Row[] = [
   { key: "intensity", label: "Ένταση" },
   { key: "chaos_level", label: "Χάος" },
@@ -47,9 +59,8 @@ const ROWS: Row[] = [
   { key: "can_cut_out_of", label: "Βγαίνει με cut-out", text: yesNo,
     counts: (value: boolean) => (value ? "δίνει στο Αυτόματο τον λόγο «το προφίλ επιτρέπει cut»" : null) },
   { key: "transition_role", label: "Ρόλος μετάβασης", text: (value: string) => roleParts(value).map(valueLabel).join(", "),
-    counts: () => "μετρά στις προτάσεις και στην επιλογή του Αυτόματου" },
-  { key: "tempo_bridge_score", label: "Γέφυρα tempo",
-    counts: (value: number) => (value ? "μετρά σε κάθε πρόταση" : null) },
+    counts: transitionRoleCounts },
+  { key: "tempo_bridge_score", label: "Γέφυρα tempo" },
   { key: "groove_type", label: "Groove", text },
   { key: "drop_profile", label: "Drop", text },
   { key: "bassline_type", label: "Bassline", text },

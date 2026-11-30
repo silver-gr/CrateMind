@@ -4,6 +4,10 @@ Not "AI". A clear weighted scorer that always shows WHY a track was suggested.
 Every candidate returns a list of positive/negative reason strings, a `match`
 (0-100, musical fit only: tempo, key, style) and the rank score that also weighs
 status, transition notes and recent plays.
+
+The readers of a DJ rating (the taste profile's stage 3) act only in the DJ
+library profile (`Context.dj`) and never on a track without the rating: a
+missing rating is not a penalty.
 """
 from __future__ import annotations
 
@@ -18,6 +22,7 @@ from ..models import (
     ArtistProfile, DuplicateGroup, DuplicateGroupTrack, PlayEvent, Track, TrackDJProfile, TrackPairNote,
 )
 from .musical_key import effective_key as effective_key_text, own_key_first, to_camelot as normalized_camelot
+from .taste_profile import role_parts
 from .tempo import bpm_source, effective_bpm
 
 @dataclass
@@ -190,6 +195,29 @@ def style_fit(a: Optional[str], b: Optional[str]) -> tuple[float, Optional[str]]
     return 0.0, None  # two or more rungs apart: no bonus (a penalty measured worse)
 
 
+# Points a bridge request (a Track B to lead into) adds to a track the DJ marked «γέφυρα». Measured 2026-11-30
+# on a copy of a backup (787 bridge triples of 16 sets; a next-track request never has the bonus): against the
+# hidden reader it replaces, 6 gives bridge hit@12 57 = 57, hit@48 134 -> 135, hit@96 203 -> 202 and MRR
+# 0.0326 -> 0.0332; 386 triples lose 1 to 5 places to the marked tracks. Only 9 triples have a «γέφυρα» middle
+# track (8 of them rise, none falls), under the 20 a benefit verdict needs, so whether it helps is UNKNOWN.
+BRIDGE_ROLE_BONUS = 6.0
+
+
+def _roles(value: Optional[str]) -> set[str]:
+    return {part.lower() for part in role_parts(value)}
+
+
+def bridge_role(prof: Optional[TrackDJProfile], dj: bool = True) -> bool:
+    """Whether the track is marked as a bridge: «γέφυρα» among its roles (`set_role`, DJ profile). The older
+    `transition_role` (no screen sets it) counts only while the track has no role at all, and in therapy,
+    where `set_role` is never read."""
+    if prof is None:
+        return False
+    if dj and _roles(prof.set_role):
+        return "bridge" in _roles(prof.set_role)
+    return "bridge" in _roles(prof.transition_role)
+
+
 def _signed(score: float, text: str) -> str:
     return ("- " if score < 0 else "+ ") + text
 
@@ -283,13 +311,10 @@ def _score(track: Track, prof: Optional[TrackDJProfile], ctx: Context,
     status = prof.personal_status if prof else "unknown"
     score += {"weapon": 12, "approved": 8, "testing": 2}.get(status, 0)
 
-    if ctx.need_bridge and prof and prof.transition_role and "bridge" in prof.transition_role.lower():
-        score += 10
+    # rank only, not the match: a role is the DJ's intent for the track, not musical fit between two tracks
+    if ctx.need_bridge and bridge_role(prof, ctx.dj):
+        score += BRIDGE_ROLE_BONUS
         reasons.append("+ bridge candidate")
-
-    if prof and prof.tempo_bridge_score:
-        score += prof.tempo_bridge_score * 0.5
-        reasons.append(f"+ tempo bridge score {prof.tempo_bridge_score}")
 
     if track.id in ctx.recently_played_ids:
         score -= 8

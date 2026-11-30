@@ -70,7 +70,7 @@ const TASTE_TERMS: readonly GlossaryTerm[] = [
     djOnly: true,
     what: ROLE_FIELD_MEANING,
     hear: lines(ROLE_VALUES.map(role => ({ name: ROLE_LABEL[role], meaning: ROLE_MEANING[role] }))),
-    act: `Πάτα ένα ρόλο για να τον δώσεις και ξανά για να τον βγάλεις. Οι παλιοί ρόλοι «${OLD_ROLE_LABEL.peak}», «${OLD_ROLE_LABEL.builder}» και «${OLD_ROLE_LABEL.afterhours}» μένουν στα tracks που τους έχουν και βρίσκονται με την αναζήτηση (\`role:peak\`), αλλά δεν προσφέρονται πια. Πλήκτρα O, B, R, L· pads 4–7 της ομάδας «Κατάσταση» (γέφυρα, άνοιγμα, ανάσα, κλείσιμο).`,
+    act: `Πάτα ένα ρόλο για να τον δώσεις και ξανά για να τον βγάλεις. Όταν ζητάς γέφυρα ανάμεσα σε δύο tracks, ένα track με ρόλο «γέφυρα» ανεβαίνει λίγο στις προτάσεις. Οι παλιοί ρόλοι «${OLD_ROLE_LABEL.peak}», «${OLD_ROLE_LABEL.builder}» και «${OLD_ROLE_LABEL.afterhours}» μένουν στα tracks που τους έχουν και βρίσκονται με την αναζήτηση (\`role:peak\`), αλλά δεν προσφέρονται πια. Πλήκτρα O, B, R, L· pads 4–7 της ομάδας «Κατάσταση» (γέφυρα, άνοιγμα, ανάσα, κλείσιμο).`,
     see: ["energy"],
   },
   {

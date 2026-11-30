@@ -53,15 +53,26 @@ describe("oldProfileFields", () => {
     expect(counts({ weirdness: 8, crowd_risk: "ok" }, "weirdness")).toBeNull();
     expect(counts({ weirdness: 8, crowd_risk: "risky" }, "weirdness")).toBeNull();
     expect(counts({ weirdness: 5 }, "weirdness")).toBeNull();
-    expect(counts({ transition_role: "safe_blend" }, "transition_role")).toBe("μετρά στις προτάσεις και στην επιλογή του Αυτόματου");
-    expect(counts({ transition_role: "bridge" }, "transition_role")).not.toBeNull();
+    // Ρόλος μετάβασης: a bridge only while the track has no role (the recommender's rule), and Auto's two words.
+    expect(counts({ transition_role: "safe_blend" }, "transition_role")).toBe("μετρά στην επιλογή του Αυτόματου");
+    expect(counts({ transition_role: "DRAMATIC_CUT" }, "transition_role")).toBe("μετρά στην επιλογή του Αυτόματου");
+    expect(counts({ transition_role: "bridge" }, "transition_role")).toBe("μετρά ως «γέφυρα» στις προτάσεις, όσο το track δεν έχει ρόλο");
+    expect(counts({ transition_role: "Bridge", set_role: "" }, "transition_role")).toBe("μετρά ως «γέφυρα» στις προτάσεις, όσο το track δεν έχει ρόλο");
+    expect(counts({ transition_role: "bridge", set_role: "closer" }, "transition_role")).toBeNull();
+    expect(counts({ transition_role: "bridge", set_role: "peak" }, "transition_role")).toBeNull();
+    expect(counts({ transition_role: "bridge, safe_blend" }, "transition_role"))
+      .toBe("μετρά ως «γέφυρα» στις προτάσεις, όσο το track δεν έχει ρόλο · μετρά στην επιλογή του Αυτόματου");
+    expect(counts({ transition_role: "bridge,safe_blend", set_role: "reset" }, "transition_role")).toBe("μετρά στην επιλογή του Αυτόματου");
+    expect(counts({ transition_role: "tempo_bridge" }, "transition_role")).toBeNull();
     expect(counts({ can_cut_into: true }, "can_cut_into")).toContain("το προφίλ επιτρέπει cut");
     expect(counts({ can_cut_into: false }, "can_cut_into")).toBeNull();
     expect(counts({ can_cut_out_of: true }, "can_cut_out_of")).toContain("το προφίλ επιτρέπει cut");
-    expect(counts({ tempo_bridge_score: 2 }, "tempo_bridge_score")).toBe("μετρά σε κάθε πρόταση");
+    // Γέφυρα tempo: nothing reads the number any more, so the row stays and offers no «Καθάρισμα».
+    expect(counts({ tempo_bridge_score: 2 }, "tempo_bridge_score")).toBeNull();
     expect(counts({ tempo_bridge_score: 0 }, "tempo_bridge_score")).toBeNull();
+    expect(oldProfileFields({ tempo_bridge_score: 2 }).map(field => field.label)).toEqual(["Γέφυρα tempo"]);
     const counting = oldProfileFields(EVERY).filter(field => field.counts).map(field => field.key);
-    expect(counting).toEqual(["weirdness", "can_cut_into", "transition_role", "tempo_bridge_score"]);
+    expect(counting).toEqual(["weirdness", "can_cut_into", "transition_role"]);
   });
 
   test("a clear writes that one field to empty, never to «όχι»", () => {
@@ -85,7 +96,7 @@ describe("the «Παλιά πεδία» box", () => {
     expect(html.match(/<li /g)).toHaveLength(20);
     expect(html.match(/aria-label="Καθάρισμα: ([^"]+)"/g)).toEqual([
       'aria-label="Καθάρισμα: Ιδιορρυθμία"', 'aria-label="Καθάρισμα: Δέχεται cut-in"',
-      'aria-label="Καθάρισμα: Ρόλος μετάβασης"', 'aria-label="Καθάρισμα: Γέφυρα tempo"',
+      'aria-label="Καθάρισμα: Ρόλος μετάβασης"',
     ]);
     for (const key of Object.keys(EVERY)) expect(html).not.toContain(key);
   });

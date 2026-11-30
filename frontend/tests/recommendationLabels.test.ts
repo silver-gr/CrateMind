@@ -11,8 +11,7 @@ test("recommendation tempo explanations display whole BPM values", () => {
 test("rounding tempo does not round unrelated recommendation values", () => {
   expect(translateRecommendationReason("+ energy on target: 7.5"))
     .toBe("+ ενέργεια στον στόχο: 7.5");
-  expect(translateRecommendationReason("+ tempo bridge score 0.75"))
-    .toBe("+ score γέφυρας tempo 0.75");
+  expect(translateRecommendationReason("+ bridge candidate")).toBe("+ υποψήφια γέφυρα");
 });
 
 test("a failed new-track analysis reads fully in Greek in the scan message", () => {

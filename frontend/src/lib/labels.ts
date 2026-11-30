@@ -203,7 +203,6 @@ export function translateRecommendationReason(reason: string): string {
     .replace(/^approved$/i, "εγκεκριμένο")
     .replace(/^testing$/i, "δοκιμή")
     .replace(/^bridge candidate$/i, "υποψήφια γέφυρα")
-    .replace(/^tempo bridge score (.+)$/i, "score γέφυρας tempo $1")
     .replace(/^played recently$/i, "παίχτηκε πρόσφατα")
     .replace(/^fresh \(never played\)$/i, "φρέσκο, δεν παίχτηκε ποτέ")
     .replace(/^weirdness (.+) > max (.+)$/i, "ιδιορρυθμία $1 > μέγιστο $2")

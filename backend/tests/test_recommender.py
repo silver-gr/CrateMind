@@ -155,3 +155,46 @@ def test_an_uncertain_key_on_track_a_counts_less_too(db):
     assert ctx.previous_key_weight == 0.5
     row = next(r for r in recommender.recommend(db, ctx) if r["track_id"] == cand.id)
     assert "+ key match 8a (uncertain key)" in row["reasons"]
+
+
+def _rows(db, ctx) -> dict[int, dict]:
+    return {r["track_id"]: r for r in recommender.recommend(db, ctx)}
+
+
+def _same_as(row: dict, base: dict) -> bool:
+    return (row["score"], row["match"], row["reasons"]) == (base["score"], base["match"], base["reasons"])
+
+
+# --- the taste profile's readers (stage 3): DJ profile only, and never on a track without the rating ---
+
+def test_the_bridge_bonus_reads_the_role_and_only_in_a_bridge_request(db):
+    a = _track(db, "/a.wav", bpm=140)
+    b = _track(db, "/b.wav", bpm=148)
+    plain = _track(db, "/plain.wav", bpm=144)
+    bridge = _track(db, "/bridge.wav", bpm=144, set_role="bridge")
+    two_roles = _track(db, "/two.wav", bpm=144, set_role="reset, Bridge")
+    old_only = _track(db, "/old.wav", bpm=144, transition_role="safe_blend,Bridge")
+    other_role = _track(db, "/closer.wav", bpm=144, set_role="closer", transition_role="bridge")
+    old_number = _track(db, "/number.wav", bpm=144, tempo_bridge_score=5)
+    not_the_word = _track(db, "/word.wav", bpm=144, transition_role="tempo_bridge")
+
+    rows = _rows(db, recommender.build_context(db, a, b, recent_days=None))
+    base = rows[plain.id]
+    for track in (bridge, two_roles, old_only):
+        assert rows[track.id]["score"] == base["score"] + recommender.BRIDGE_ROLE_BONUS == base["score"] + 6
+        assert rows[track.id]["reasons"] == base["reasons"] + ["+ bridge candidate"]
+        assert rows[track.id]["match"] == base["match"]  # a role is intent, not musical fit
+    # a track with another role is not a bridge whatever the older column says; the old number adds nothing
+    for track in (other_role, old_number, not_the_word):
+        assert _same_as(rows[track.id], base), track.absolute_path
+
+    # a next-track request (no Track B) never gives it
+    rows = _rows(db, recommender.build_context(db, a, recent_days=None))
+    assert all(_same_as(row, rows[plain.id]) for row in rows.values() if row["track_id"] != b.id)
+
+    # therapy never reads the role; the older column counts there as it did
+    rows = _rows(db, recommender.build_context(db, a, b, recent_days=None, dj=False))
+    for track in (bridge, two_roles, old_number, not_the_word):
+        assert _same_as(rows[track.id], rows[plain.id]), track.absolute_path
+    for track in (old_only, other_role):
+        assert rows[track.id]["score"] == rows[plain.id]["score"] + 6
