@@ -95,5 +95,43 @@
   "floor_risk_values": [
     "risky",
     "ok"
+  ],
+  "risk_weirdness_min": 7,
+  "floor_risk": [
+    {
+      "crowd_risk": null,
+      "weirdness": 7,
+      "risky": true
+    },
+    {
+      "crowd_risk": null,
+      "weirdness": 6,
+      "risky": false
+    },
+    {
+      "crowd_risk": "ok",
+      "weirdness": 9,
+      "risky": false
+    },
+    {
+      "crowd_risk": "risky",
+      "weirdness": null,
+      "risky": true
+    },
+    {
+      "crowd_risk": "high",
+      "weirdness": 8,
+      "risky": true
+    },
+    {
+      "crowd_risk": "",
+      "weirdness": 10,
+      "risky": true
+    },
+    {
+      "crowd_risk": null,
+      "weirdness": null,
+      "risky": false
+    }
   ]
 }

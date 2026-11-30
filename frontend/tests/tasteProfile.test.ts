@@ -3,9 +3,10 @@ import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
   BAND_SCALES, BAND_VALUES, FLOOR_RISK_VALUES, OLD_ROLE_VALUES, ROLE_VALUES, VOICE_VALUES,
-  bandCount, bandOf, bandQuery, bandRange, bandValue, type BandScale,
+  RISK_WEIRDNESS_MIN, bandCount, bandOf, bandQuery, bandRange, bandValue, floorRisk, floorRiskFromWeirdness, type BandScale,
 } from "../src/lib/tasteProfile";
 import { STATUS_VALUES } from "../src/lib/types";
+import { parseQueryChips } from "../src/lib/queryChips";
 
 // The same file backend/tests/test_taste_profile.py feeds its side.
 const VECTORS_PATH = fileURLToPath(new URL("../../backend/tests/taste_profile_vectors.json", import.meta.url));
@@ -75,5 +76,29 @@ describe("the profile's word lists, against the backend's", () => {
     expect([...OLD_ROLE_VALUES]).toEqual(VECTORS.old_roles);
     expect([...VOICE_VALUES]).toEqual(VECTORS.voices);
     expect([...FLOOR_RISK_VALUES]).toEqual(VECTORS.floor_risk_values);
+  });
+});
+
+describe("«Ρίσκο για το floor», against the backend's vectors", () => {
+  test("the switch wins once set; before that an old weirdness counts", () => {
+    expect(RISK_WEIRDNESS_MIN).toBe(VECTORS.risk_weirdness_min);
+    expect(VECTORS.floor_risk.length).toBeGreaterThanOrEqual(7);
+    for (const row of VECTORS.floor_risk) expect([row, floorRisk(row)]).toEqual([row, row.risky]);
+    expect(floorRisk(null)).toBe(false);
+    expect(floorRisk({})).toBe(false);
+  });
+
+  test("the inherited mark shows only while the switch was never set", () => {
+    expect(floorRiskFromWeirdness({ crowd_risk: null, weirdness: 7 })).toBe(true);
+    expect(floorRiskFromWeirdness({ crowd_risk: "high", weirdness: 8 })).toBe(true);
+    expect(floorRiskFromWeirdness({ crowd_risk: "risky", weirdness: 9 })).toBe(false);
+    expect(floorRiskFromWeirdness({ crowd_risk: "ok", weirdness: 9 })).toBe(false);
+    expect(floorRiskFromWeirdness({ crowd_risk: null, weirdness: 6 })).toBe(false);
+    expect(floorRiskFromWeirdness(undefined)).toBe(false);
+  });
+
+  test("the search token has a Greek chip, negated too", () => {
+    expect(parseQueryChips("risky").map(c => c.label)).toEqual(["ρίσκο για το floor"]);
+    expect(parseQueryChips("-risky").map(c => c.label)).toEqual(["όχι ρίσκο για το floor"]);
   });
 });

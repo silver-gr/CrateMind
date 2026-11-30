@@ -307,6 +307,8 @@ _BARE_TOKENS: dict[str, Any] = {
     "dramatic_transition_candidate": _flag(TrackDJProfile.dramatic_transition_candidate == True),  # noqa: E712
     "can_cut_into": _flag(TrackDJProfile.can_cut_into == True),  # noqa: E712
     "can_cut_out_of": _flag(TrackDJProfile.can_cut_out_of == True),  # noqa: E712
+    # «Ρίσκο για το floor»: the switch, or an old weirdness while the switch was never set. Not retired or avoid.
+    "risky": _flag(taste_profile.risky_criterion()),
 }
 _BARE_TOKENS.update({s: _flag(TrackDJProfile.personal_status == s) for s in _STATUS_VALUES if s not in _BARE_TOKENS})
 

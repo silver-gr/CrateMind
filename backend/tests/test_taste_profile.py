@@ -58,3 +58,14 @@ def test_role_parts_splits_a_stored_list():
     assert taste_profile.role_parts(None) == []
     assert taste_profile.role_parts("") == []
     assert taste_profile.role_parts(" bridge , opener,") == ["bridge", "opener"]
+
+
+def test_floor_risk_follows_the_shared_vectors():
+    from app.models import TrackDJProfile
+
+    assert taste_profile.RISK_WEIRDNESS_MIN == VECTORS["risk_weirdness_min"]
+    assert len(VECTORS["floor_risk"]) >= 7
+    for row in VECTORS["floor_risk"]:
+        prof = TrackDJProfile(track_id=1, crowd_risk=row["crowd_risk"], weirdness=row["weirdness"])
+        assert taste_profile.floor_risk(prof) is row["risky"], row
+    assert taste_profile.floor_risk(None) is False

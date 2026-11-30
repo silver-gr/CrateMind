@@ -413,6 +413,10 @@ no_energy            energy is empty (also with no profile yet); -no_energy: has
 dramatic             dramatic_transition_candidate flag set
 can_cut_into / can_cut_out_of   cut-point flags
 tolerance:huge       bpm_jump_tolerance contains "huge"
+risky                «Ρίσκο για το floor» is on, or an old weirdness of 7 or more while the
+                     switch was never set (status:retired and status:avoid are separate)
+crowd:risky|ok       what the «Ρίσκο για το floor» switch stores (on / turned off)
+vocal:none|samples|vocal   «Φωνή»: no voice, speech or samples, a sung or chanted voice
 ```
 
 The flagship query — approved, dark, high-energy 150–160 bridge tracks with a
@@ -421,6 +425,8 @@ long breakdown, survive a big BPM jump, not played recently:
 ```
 status:approved darkness:7+ energy:8+ bpm:150-160 role:bridge break:long tolerance:huge not_recent:30 dramatic
 ```
+
+The word `risky` is the token above and no longer free text, as with `approved` or `dramatic`.
 
 Recency tokens depend on logged plays (the **▶ played** button in the profile
 panel, or `POST /tracks/{id}/play`).

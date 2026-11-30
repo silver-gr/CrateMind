@@ -68,3 +68,23 @@ export const FLOOR_RISK_VALUES = ["risky", "ok"] as const;
 export type RoleValue = (typeof ROLE_VALUES)[number];
 export type OldRoleValue = (typeof OLD_ROLE_VALUES)[number];
 export type VoiceValue = (typeof VOICE_VALUES)[number];
+
+// --- «Ρίσκο για το floor» (twin of floor_risk in taste_profile.py) ---
+
+/** An old «Ιδιορρυθμία» this high counts as risk while the switch was never set. */
+export const RISK_WEIRDNESS_MIN = 7;
+
+type RiskFields = { crowd_risk?: string | null; weirdness?: number | null };
+
+const switchSet = (p: RiskFields) => (FLOOR_RISK_VALUES as readonly string[]).includes(p.crowd_risk ?? "");
+
+/** True only when the switch was never set and an old «Ιδιορρυθμία» counts as risk: the switch shows it as inherited. */
+export function floorRiskFromWeirdness(p: RiskFields | null | undefined): boolean {
+  return !!p && !switchSet(p) && (p.weirdness ?? 0) >= RISK_WEIRDNESS_MIN;
+}
+
+/** Whether a track counts as a risk for the floor: the switch when it was ever set, else the old «Ιδιορρυθμία». */
+export function floorRisk(p: RiskFields | null | undefined): boolean {
+  if (!p) return false;
+  return switchSet(p) ? p.crowd_risk === "risky" : floorRiskFromWeirdness(p);
+}

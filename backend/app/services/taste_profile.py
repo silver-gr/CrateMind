@@ -9,14 +9,14 @@ Twin: ``frontend/src/lib/tasteProfile.ts``. Both sides are fed
 ``backend/tests/taste_profile_vectors.json``; keep them in step.
 
 The module also holds the lists a profile's words come from and the check the
-profile routes run before a write (``profile_value_error``).
+profile routes run before a write (``profile_value_error``), and the floor-risk
+rule (``floor_risk`` for one profile, ``risky_criterion`` for a search).
 """
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from sqlalchemy import and_, func, or_
 
-if TYPE_CHECKING:
-    from ..models import TrackDJProfile
+from ..models import TrackDJProfile
 
 BAND_SCALES = ("energy", "darkness", "melody")
 BAND_VALUES = {"energy": (2, 4, 6, 8, 10), "darkness": (2, 4, 6, 8, 10), "melody": (2, 5, 8)}
@@ -79,3 +79,30 @@ def profile_value_error(current: TrackDJProfile | None, data: dict) -> str | Non
         if data["crowd_risk"] not in FLOOR_RISK_VALUES:
             return "Το «Ρίσκο για το floor» είναι μόνο ναι ή όχι."
     return None
+
+
+# --- «Ρίσκο για το floor» -----------------------------------------------------
+
+RISK_WEIRDNESS_MIN = 7
+
+
+def floor_risk(prof: TrackDJProfile | None) -> bool:
+    """Whether a track counts as a risk for the floor: the switch when it was ever
+    set, else an old «Ιδιορρυθμία» of RISK_WEIRDNESS_MIN or more. A stored word
+    outside the switch's two counts as never set. Status plays no part."""
+    if prof is None:
+        return False
+    if prof.crowd_risk in FLOOR_RISK_VALUES:
+        return prof.crowd_risk == "risky"
+    return (prof.weirdness or 0) >= RISK_WEIRDNESS_MIN
+
+
+def risky_criterion():
+    """``floor_risk`` as a search criterion (the bare token ``risky``)."""
+    return or_(
+        TrackDJProfile.crowd_risk == "risky",
+        and_(
+            func.coalesce(TrackDJProfile.crowd_risk, "").not_in(FLOOR_RISK_VALUES),
+            TrackDJProfile.weirdness >= RISK_WEIRDNESS_MIN,
+        ),
+    )

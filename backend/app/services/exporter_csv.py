@@ -15,6 +15,7 @@ _COLUMNS = [
     "key_text", "duration", "energy", "intensity", "darkness", "valence", "melody",
     "weirdness", "mixability", "confidence", "set_role", "transition_role",
     "psy_substyle", "personal_status", "absolute_path", "effective_bpm", "bpm_source",
+    "vocal_density", "crowd_risk",  # added last, so no older column moved
 ]
 
 

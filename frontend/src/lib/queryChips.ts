@@ -45,6 +45,7 @@ const BARE: Record<string, { label: string; tone: ChipTone }> = {
   can_cut_into: { label: "δέχεται cut-in", tone: "cyan" },
   can_cut_out_of: { label: "βγαίνει με cut-out", tone: "cyan" },
   testing: { label: "δοκιμή", tone: "blue" },
+  risky: { label: "ρίσκο για το floor", tone: "rose" },
 };
 
 // `sort:` fields (lib/libraryExtras.ts SORT_FIELDS) that have no label of their own in labels.ts.
