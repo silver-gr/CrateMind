@@ -1,5 +1,5 @@
 import { getPref, type LibraryProfile } from "./prefs";
-import { OLD_ROLE_LABEL, ROLE_LABEL } from "./tasteProfile";
+import { BANDS, OLD_ROLE_LABEL, ROLE_LABEL } from "./tasteProfile";
 import { STATUS_VALUES } from "./types";
 
 export type Axis = "energy" | "darkness" | "valence";
@@ -201,6 +201,8 @@ export function translateRecommendationReason(reason: string): string {
     .replace(/^energy near: (.+)$/i, "ενέργεια κοντά: $1")
     .replace(/^energy ok: (.+)$/i, "ενέργεια οκ: $1")
     .replace(/^energy off: (.+)$/i, "ενέργεια εκτός: $1")
+    .replace(/^darkness step ([1-5])->([1-5])$/i, (_, from: string, to: string) =>
+      `άλμα σκοτεινότητας: ${BANDS.darkness[Number(from) - 1].name} → ${BANDS.darkness[Number(to) - 1].name}`)
     .replace(/^role match: (.+)$/i, "ταιριαστός ρόλος: $1")
     .replace(/^weapon$/i, "banger")
     .replace(/^approved$/i, "εγκεκριμένο")

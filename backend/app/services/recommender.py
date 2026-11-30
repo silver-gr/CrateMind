@@ -246,6 +246,24 @@ def _key_leg(ctx: Context, other: Optional[TrackDJProfile], prof: Optional[Track
     return melody_key_factor(other.melody, prof.melody)
 
 
+# Points a candidate loses when its «Σκοτεινότητα» is two or more bands from the track before it (or, in a
+# bridge, from Track B): one value for any such step, the size of one key clash. Measured 2026-11-30 on a copy
+# of a backup (801 next pairs, 787 bridge triples): every hit count and the MRR stay where they were. No replayed
+# pair is a step of two bands (15 next pairs have darkness on both tracks), so the real next track never takes
+# the penalty there: the 16 pairs and 27 triples that rise a few places only show other candidates falling, and
+# whether the term helps is UNKNOWN.
+DARKNESS_STEP_PENALTY = 3.0
+
+
+def darkness_step(a: Optional[int], b: Optional[int]) -> tuple[float, Optional[str]]:
+    """The penalty and its reason for going from stored darkness `a` to `b`; nothing when either is unrated
+    or they are fewer than two bands apart. Darkness is one scale across all styles, so no style gate."""
+    band_a, band_b = band_of("darkness", a), band_of("darkness", b)
+    if band_a is None or band_b is None or abs(band_a - band_b) < 2:
+        return 0.0, None
+    return -DARKNESS_STEP_PENALTY, f"darkness step {band_a}->{band_b}"
+
+
 def _signed(score: float, text: str) -> str:
     return ("- " if score < 0 else "+ ") + text
 
@@ -309,6 +327,13 @@ def _score(track: Track, prof: Optional[TrackDJProfile], ctx: Context,
         reasons.append(_signed(s, r))
     if ctx.previous_style:
         axes.append((8.0, _credit(s, 8.0, style is not None)))
+    # rank only, not the match: darkness is mood, not musical fit
+    darkness = prof.darkness if prof else None
+    if ctx.dj and ctx.previous_profile:
+        s, r = darkness_step(ctx.previous_profile.darkness, darkness)
+        score += s
+        if r:
+            reasons.append(_signed(s, r))
 
     # bridge: the candidate must also LEAD INTO Track B (key and style per leg)
     if ctx.is_bridge:
@@ -326,6 +351,11 @@ def _score(track: Track, prof: Optional[TrackDJProfile], ctx: Context,
             reasons.append(_signed(s, "→ into B " + r))
         if ctx.next_style:
             axes.append((8.0, _credit(s, 8.0, style is not None)))
+        if ctx.dj and ctx.next_profile:
+            s, r = darkness_step(darkness, ctx.next_profile.darkness)
+            score += s
+            if r:
+                reasons.append(_signed(s, "→ into B " + r))
 
     energy = prof.energy if prof else None
     s, r = energy_fit(energy, ctx.target_energy)

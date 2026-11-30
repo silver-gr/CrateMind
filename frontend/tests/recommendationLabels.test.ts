@@ -78,3 +78,14 @@ test("the «υφή» note on a key reason reads in Greek, alone and after an unc
     }
   }
 });
+
+test("a darkness step names its two bands in Greek", () => {
+  expect(translateRecommendationReason("- darkness step 2->4")).toBe("- άλμα σκοτεινότητας: λίγο → πολύ");
+  expect(translateRecommendationReason("- darkness step 5->1")).toBe("- άλμα σκοτεινότητας: βαθύ σκοτάδι → καθόλου");
+  expect(translateRecommendationReason("- → into B darkness step 1->3")).toBe("- → προς B άλμα σκοτεινότητας: καθόλου → αρκετό");
+  for (let from = 1; from <= 5; from++) {
+    for (let to = 1; to <= 5; to++) {
+      expect(translateRecommendationReason(`- darkness step ${from}->${to}`)).not.toMatch(/darkness|step|->|\d/);
+    }
+  }
+});

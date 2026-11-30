@@ -272,3 +272,55 @@ def test_the_bridge_leg_into_a_texture_b_weighs_its_own_key(db):
     assert rows[texture.id]["reasons"][1:] == ["- key clash 8a->2b", "- → into B key clash 2b->8a (texture: both)"]
     assert round(rows[texture.id]["score"] - rows[unrated.id]["score"], 2) == 2.25  # -0.75 for -3 on the leg into B
     assert rows[texture.id]["match"] > rows[unrated.id]["match"]
+
+
+def test_darkness_step_is_one_penalty_from_two_bands_apart():
+    penalty = recommender.DARKNESS_STEP_PENALTY
+    assert penalty == 3.0
+    assert recommender.darkness_step(4, 4) == recommender.darkness_step(4, 6) == recommender.darkness_step(3, 2) == (0.0, None)
+    assert recommender.darkness_step(4, 8) == (-penalty, "darkness step 2->4")
+    assert recommender.darkness_step(8, 3) == (-penalty, "darkness step 4->2")
+    assert recommender.darkness_step(0, 10) == (-penalty, "darkness step 1->5")  # four bands cost what two do
+    assert recommender.darkness_step(2, 5) == (-penalty, "darkness step 1->3")
+    for a, b in ((None, 10), (10, None), (None, None)):
+        assert recommender.darkness_step(a, b) == (0.0, None)
+
+
+def test_a_darkness_step_costs_a_rated_candidate_and_never_an_unrated_one(db):
+    a = _track(db, "/a.wav", darkness=4)
+    unrated = _track(db, "/unrated.wav")
+    same = _track(db, "/same.wav", darkness=3)
+    one = _track(db, "/one.wav", darkness=6)
+    darker = _track(db, "/darker.wav", darkness=8)
+    darkest = _track(db, "/darkest.wav", darkness=10)
+    rows = _rows(db, recommender.build_context(db, a, recent_days=None))
+    base = rows[unrated.id]
+    assert base["reasons"] == ["+ BPM close: 150->150"] and base["score"] == 10.0
+    for track in (same, one):
+        assert _same_as(rows[track.id], base), track.absolute_path
+    for track, bands in ((darker, "2->4"), (darkest, "2->5")):
+        assert rows[track.id]["score"] == base["score"] - 3
+        assert rows[track.id]["reasons"] == base["reasons"] + [f"- darkness step {bands}"]
+        assert rows[track.id]["match"] == base["match"]  # mood, not musical fit
+    # an unrated Track A, and a therapy library, take no step
+    for ctx in (recommender.build_context(db, unrated, recent_days=None),
+                recommender.build_context(db, a, recent_days=None, dj=False)):
+        rows = _rows(db, ctx)
+        assert all(not any("darkness" in reason for reason in row["reasons"]) for row in rows.values())
+        assert rows[darkest.id]["score"] == rows[same.id]["score"] == 10.0
+
+
+def test_a_bridge_counts_the_darkness_step_on_each_leg(db):
+    a = _track(db, "/a.wav", darkness=10)
+    b = _track(db, "/b.wav", darkness=9)
+    unrated_a = _track(db, "/a2.wav")
+    light = _track(db, "/light.wav", darkness=2)
+    near = _track(db, "/near.wav", darkness=8)
+    plain = _track(db, "/plain.wav")
+    rows = _rows(db, recommender.build_context(db, a, b, recent_days=None))
+    assert _same_as(rows[near.id], rows[plain.id])
+    assert rows[light.id]["score"] == rows[plain.id]["score"] - 6
+    assert rows[light.id]["reasons"] == rows[plain.id]["reasons"] + ["- darkness step 5->1", "- → into B darkness step 1->5"]
+    rows = _rows(db, recommender.build_context(db, unrated_a, b, recent_days=None))
+    assert rows[light.id]["score"] == rows[plain.id]["score"] - 3
+    assert rows[light.id]["reasons"] == rows[plain.id]["reasons"] + ["- → into B darkness step 1->5"]
