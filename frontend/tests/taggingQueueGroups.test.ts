@@ -42,6 +42,20 @@ describe("«Χαρακτηρισμός tracks» in the DJ profile", () => {
     expect(page).toContain("const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);");
   });
 
+  test("the inspector's group heads: role and sub-genre together on the left, the right column is «Προαιρετικά»", () => {
+    const dj = djColumn();
+    const at = [dj.indexOf("{GROUP_LABEL.fast}"), dj.indexOf('label="Όλες οι καταστάσεις"'), dj.indexOf('bandPanel("melody"'), dj.indexOf("{GROUP_LABEL.role}"), dj.indexOf("roleActions("), dj.indexOf('<ProfileSelect label="Υποείδος"')];
+    expect(at.every(index => index >= 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    // The right column: therapy's status panel, or for a DJ the head of the optional group over voice, vocabularies, tags, notes and old fields.
+    const right = page.slice(page.indexOf("{therapy ? <GlassPanel"), page.indexOf("<OldProfileFields"));
+    expect(right).toContain('</GlassPanel> : <h2 className="micro-label text-cm-faint">{GROUP_LABEL.optional}</h2>}');
+    expect(["Φωνή και ρίσκο", "Λεξιλόγια", "Tags", "Σημειώσεις"].every(head => right.includes(head))).toBe(true);
+    expect(page.match(/<ProfileSelect label="Υποείδος"/g)).toHaveLength(1);
+    // The facts rail lists tags, plays, status and role beside BPM and key, so it is not headed «Μετρημένα».
+    expect(page).not.toContain("GROUP_LABEL.measured");
+  });
+
   test("the retired controls are gone from the DJ page", () => {
     for (const gone of ["Κορύφωση", "Δραματικό", "Μεγάλο blend", "Προφίλ μετάβασης", "Ανοχή σε άλμα BPM", "Διάλειμμα", "BOOL_FIELDS", "SET_ROLES", "bpm_jump_tolerance", "dramatic_transition_candidate"]) {
       expect(page).not.toContain(gone);
@@ -50,7 +64,7 @@ describe("«Χαρακτηρισμός tracks» in the DJ profile", () => {
     expect(djColumn()).not.toContain("Σιγουριά");
     expect(djColumn()).not.toContain("numFields()");
     expect(page.split("Σιγουριά").length - 1).toBe(1);
-    expect(page).toContain('{therapy ? "Κατάσταση" : "Υποείδος και κατάσταση"}');
+    expect(page).not.toContain("Υποείδος και κατάσταση");
   });
 
   test("therapy keeps its three status actions and its ten-step meters", () => {

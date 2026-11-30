@@ -881,21 +881,26 @@ export default function TaggingQueue() {
                 })}
               </div>
               </> : <>
-              {/* The DJ profile's fast path: status, then energy, darkness and melody in bands, then the role. */}
+              {/* The DJ profile's fast path: status, then energy, darkness and melody in bands; then the role and the sub-genre. */}
               <h2 className="micro-label text-cm-faint">{GROUP_LABEL.fast}</h2>
               <div>
                 <div className="mb-1.5 micro-caption text-cm-faint">Κατάσταση</div>
                 <div className="grid grid-cols-2 gap-2.5 @[22rem]:grid-cols-4">
                   {profileActions(false).map(actionButton)}
                 </div>
+                {/* The four buttons are the keys' statuses; the list holds all of them. */}
+                <GlassPanel className="mt-2.5 p-4">
+                  <ProfileSelect label="Όλες οι καταστάσεις" value={editorStatus(profile?.personal_status)} options={statusValues()} format={v=>statusLabel(v)} onChange={v=>rate({personal_status:v},statusLabel(v))}/>
+                </GlassPanel>
               </div>
               <div className="grid grid-cols-1 gap-4">
                 {bandPanel("energy", Zap, "text-cm-chartreuse")}
                 {bandPanel("darkness", Moon, "text-cm-violet")}
                 {bandPanel("melody", Music2, "text-cm-cyan")}
               </div>
-              <h2 className="micro-label text-cm-faint">Ρόλος στο set</h2>
+              <h2 className="micro-label text-cm-faint">{GROUP_LABEL.role}</h2>
               <div>
+                <div className="mb-1.5 micro-caption text-cm-faint">Ρόλος στο set</div>
                 <div className="grid grid-cols-2 gap-2.5 @[22rem]:grid-cols-4">
                   {roleActions(shown("set_role") as string | null | undefined).map(actionButton)}
                 </div>
@@ -905,19 +910,20 @@ export default function TaggingQueue() {
                   </Tip>
                 )}
               </div>
+              <GlassPanel className="p-4">
+                <ProfileSelect label="Υποείδος" value={profile?.psy_substyle??''} placeholder={current?.artist_substyle ? `${valueLabel(current.artist_substyle)} · από καλλιτέχνη` : undefined} options={profile?.psy_substyle&&!SUBSTYLES.includes(profile.psy_substyle)?[profile.psy_substyle,...SUBSTYLES]:SUBSTYLES} info={SUBSTYLE_INFO} onChange={v=>rate({psy_substyle:v},valueLabel(v))}/>
+              </GlassPanel>
               </>}
                 </div>
 
                 <div className="min-w-0 space-y-4">
-                  <GlassPanel className="space-y-4 p-4">
-                    <h2 className="micro-label text-cm-faint">{therapy ? "Κατάσταση" : "Υποείδος και κατάσταση"}</h2>
+                  {/* Therapy keeps its status panel; a DJ's status and sub-genre sit in their groups on the left, and this column is «Προαιρετικά». */}
+                  {therapy ? <GlassPanel className="space-y-4 p-4">
+                    <h2 className="micro-label text-cm-faint">Κατάσταση</h2>
                     <div className="grid grid-cols-2 gap-3">
                       <ProfileSelect label="Κατάσταση" value={editorStatus(profile?.personal_status)} options={statusValues()} format={v=>statusLabel(v)} onChange={v=>rate({personal_status:v},statusLabel(v))}/>
-                      {!therapy && <>
-                      <ProfileSelect label="Υποείδος" value={profile?.psy_substyle??''} placeholder={current?.artist_substyle ? `${valueLabel(current.artist_substyle)} · από καλλιτέχνη` : undefined} options={profile?.psy_substyle&&!SUBSTYLES.includes(profile.psy_substyle)?[profile.psy_substyle,...SUBSTYLES]:SUBSTYLES} info={SUBSTYLE_INFO} onChange={v=>rate({psy_substyle:v},valueLabel(v))}/>
-                      </>}
                     </div>
-                  </GlassPanel>
+                  </GlassPanel> : <h2 className="micro-label text-cm-faint">{GROUP_LABEL.optional}</h2>}
                   {!therapy && <GlassPanel className="space-y-3 p-4">
                     <h2 className="micro-label text-cm-faint">Φωνή και ρίσκο</h2>
                     <VoiceChips value={profile?.track_id === current.id ? profile.vocal_density : null} onWrite={action => rate(action.patch, action.label)} />
