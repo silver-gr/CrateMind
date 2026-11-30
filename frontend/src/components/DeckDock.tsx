@@ -145,7 +145,7 @@ export default function DeckDock({ height, isDragging, handleProps, collapsed = 
         <ResizeHandle orientation="horizontal" isDragging={isDragging} ariaLabel="Αλλαγή ύψους player"
           className="absolute -top-1.5 inset-x-0 z-40" {...handleProps} />
       )}
-      <div className="min-w-0 flex-1">
+      <div className="cm-deck-enter-a min-w-0 flex-1">
         <MiniPlayer deck="A" height={height} isDragging={isDragging} handleProps={twoDeck ? undefined : handleProps} />
       </div>
       {twoDeck && <MixerStrip />}

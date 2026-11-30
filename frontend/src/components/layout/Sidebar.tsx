@@ -1,5 +1,5 @@
 import { preferenceStorage } from "../../lib/preferenceStorage";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { NavLink, useLocation } from "react-router-dom";
 import { isMacPlatform, openSettingsFromClick } from "../../lib/settingsWindow";
@@ -334,16 +334,8 @@ const RailDivider = () => <span aria-hidden className="my-1 h-px w-5 shrink-0 bg
 
 /** The collapsed icon rail (Ρυθμίσεις > «Σύμπτυξη πλαϊνής μπάρας» = «Στενή πλαϊνή μπάρα»). */
 export const RAIL_WIDTH = 56;
-/** Width morph between the full sidebar and the rail; the rail icons then cascade in (index.css cm-rail-in). */
-export const RAIL_MORPH_MS = 300;
-const RAIL_EASE = "var(--ease-drawer)";
-
-/** The OS setting or the in-app «Μειωμένη κίνηση» (data-reduce-motion on <html>, set in main.tsx/AppShell). */
-function prefersReducedMotion(): boolean {
-  if (typeof document !== "undefined" && document.documentElement.hasAttribute("data-reduce-motion")) return true;
-  return typeof window !== "undefined" && typeof window.matchMedia === "function"
-    && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
+/** The floating bar's entrance: it fades in and rises 8 px (a fixed overlay, so nothing is laid out again). */
+const ISLAND_ENTER = "motion-safe:transition-[opacity,translate] motion-safe:duration-(--cm-dur-fast) ease-out motion-safe:starting:opacity-0 motion-safe:starting:translate-y-2";
 
 /** `onFloating` hears whether the sidebar shows no column of its own (the floating bar), so a page's left panel can take its place. */
 export default function Sidebar({ onFloating }: { onFloating?: (floating: boolean) => void } = {}) {
@@ -431,47 +423,21 @@ export default function Sidebar({ onFloating }: { onFloating?: (floating: boolea
     root.setProperty("--cm-dock-clearance", "4rem");
     return () => { root.removeProperty("--cm-dock-clearance"); };
   }, [dock]);
-  // Collapsing to the rail (or expanding from it) morphs the aside's width from the old size to the new one.
-  // `morph` is the width to render while animating; null means "no animation, use the resting width".
-  const [morph, setMorph] = useState<{ width: number; animate: boolean } | null>(null);
-  const wasRail = useRef(rail);
-  useLayoutEffect(() => {
-    if (wasRail.current === rail) return;
-    wasRail.current = rail;
-    if (collapseStyle !== "rail" || prefersReducedMotion()) return;
-    const from = rail ? width : RAIL_WIDTH;
-    const to = rail ? RAIL_WIDTH : width;
-    setMorph({ width: from, animate: false });
-    // Two frames: paint the starting width first, then transition to the target.
-    // In a throttled (background) window the frames can come after the timeout; they must not bring the morph width back.
-    let raf2 = 0, finished = false;
-    const raf1 = requestAnimationFrame(() => { raf2 = requestAnimationFrame(() => { if (!finished) setMorph({ width: to, animate: true }); }); });
-    const done = window.setTimeout(() => { finished = true; setMorph(null); }, RAIL_MORPH_MS + 60);
-    return () => { cancelAnimationFrame(raf1); cancelAnimationFrame(raf2); window.clearTimeout(done); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rail]);
-  const morphStyle = (resting: number) => ({
-    width: `${morph?.width ?? resting}px`,
-    transition: morph?.animate ? `width ${RAIL_MORPH_MS}ms ${RAIL_EASE}` : undefined,
-  });
-
   // Collapsed + «Στενή πλαϊνή μπάρα» → an attached, scrollable icon rail on the left edge.
   if (rail) {
-    let n = 0;
-    const cascade = () => ({ animationDelay: `${80 + 14 * n++}ms` });
     return (
       <aside
         aria-label="Πλαϊνή μπάρα"
-        style={morphStyle(RAIL_WIDTH)}
+        style={{ width: RAIL_WIDTH }}
         className="relative flex shrink-0 flex-col items-center overflow-hidden border-r border-cm-contrast/8 bg-cm-bg-2/40 backdrop-blur-xl"
       >
-        <span className="cm-rail-in mt-1.5 flex shrink-0" style={cascade()}>
+        <span className="cm-rail-in mt-1.5 flex shrink-0">
           <PanelToggle side="left" label={sidebarToggleLabel(true)} shortcut={shortcut} tooltipSide="right" onToggle={() => setCollapsed(false)} />
         </span>
-        <NavLink to="/dashboard" tabIndex={-1} aria-hidden="true" className="cm-rail-in mt-1 block h-9 w-10 shrink-0" style={cascade()}>
+        <NavLink to="/dashboard" tabIndex={-1} aria-hidden="true" className="cm-rail-in mt-1 block h-9 w-10 shrink-0">
           <BrandMark />
         </NavLink>
-        <span className="cm-rail-in mt-1 flex shrink-0" style={cascade()}>
+        <span className="cm-rail-in mt-1 flex shrink-0">
           <IslandButton onClick={openPalette} label="Αναζήτηση (⌘K)" tip="Αναζήτηση · ⌘K" icon={Search} side="right" />
         </span>
         <RailDivider />
@@ -479,7 +445,7 @@ export default function Sidebar({ onFloating }: { onFloating?: (floating: boolea
           {groups.flatMap((g, gi) => [
             ...(gi > 0 ? [<RailDivider key={`d${gi}`} />] : []),
             ...g.items.map((it) => (
-              <span key={it.to} className="cm-rail-in" style={cascade()}>
+              <span key={it.to} className="cm-rail-in">
                 <IslandItem {...it} side="right" />
               </span>
             )),
@@ -496,7 +462,7 @@ export default function Sidebar({ onFloating }: { onFloating?: (floating: boolea
         style={{ bottom: "calc(var(--cm-player-height, 64px) + 12px)" }}
         className="pointer-events-none fixed inset-x-0 z-50 flex justify-center px-3"
       >
-        <div className="pointer-events-auto flex max-w-[calc(100vw-1.5rem)] items-center gap-1 overflow-x-auto rounded-2xl border border-cm-contrast/10 bg-cm-bg-2/85 px-2 py-1.5 shadow-cm-3 backdrop-blur-xl">
+        <div className={cn("pointer-events-auto flex max-w-[calc(100vw-1.5rem)] items-center gap-1 overflow-x-auto rounded-2xl border border-cm-contrast/10 bg-cm-bg-2/85 px-2 py-1.5 shadow-cm-3 backdrop-blur-xl", ISLAND_ENTER)}>
           <NavLink to="/dashboard" tabIndex={-1} aria-hidden="true" className="block h-8 w-9 shrink-0">
             <BrandMark />
           </NavLink>
@@ -524,8 +490,8 @@ export default function Sidebar({ onFloating }: { onFloating?: (floating: boolea
   // Expanded → full sidebar with resizable width.
   return (
     <aside
-      style={morphStyle(width)}
-      className={cn("relative flex shrink-0 flex-col border-r border-cm-contrast/8 bg-cm-bg-2/40 backdrop-blur-xl", morph && "overflow-hidden")}
+      style={{ width }}
+      className="relative flex shrink-0 flex-col border-r border-cm-contrast/8 bg-cm-bg-2/40 backdrop-blur-xl"
     >
       <ResizeHandle
         orientation="vertical"

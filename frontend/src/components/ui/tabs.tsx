@@ -5,6 +5,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { Tabs as TabsPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/cn"
+import { FADE_IN } from "@/lib/fadeIn"
 
 function Tabs({
   className,
@@ -82,7 +83,7 @@ function TabsContent({
   return (
     <TabsPrimitive.Content
       data-slot="tabs-content"
-      className={cn("flex-1 outline-none", className)}
+      className={cn("flex-1 outline-none", FADE_IN, className)}
       {...props}
     />
   )

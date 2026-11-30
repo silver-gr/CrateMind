@@ -37,17 +37,19 @@
 .cm-deck-lane { background: linear-gradient(to right, color-mix(in oklch, var(--deck) 12%, transparent), transparent 22%); }
 .cm-deck-lane-empty { background-image: repeating-linear-gradient(to right, color-mix(in oklch, var(--cm-contrast) 6%, transparent) 0 1px, transparent 1px 40px); }
 
-/* ── Deck B / mixer entrance (mount only; no exit animation) ─────────────── */
-.cm-deck-enter {
+/* ── Deck / mixer entrance (on mount and when the dock is shown again; no exit animation).
+   Deck B comes in from the right and Deck A (-a) from the left. ── */
+.cm-deck-enter, .cm-deck-enter-a {
   transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
-  @starting-style { opacity: 0; transform: translateX(12px); }
 }
+.cm-deck-enter { @starting-style { opacity: 0; transform: translateX(12px); } }
+.cm-deck-enter-a { @starting-style { opacity: 0; transform: translateX(-12px); } }
 .cm-mixer-enter {
   transition: opacity 150ms var(--ease-out);
   @starting-style { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cm-deck-enter {
+  .cm-deck-enter, .cm-deck-enter-a {
     transition: opacity 120ms var(--ease-out);
     @starting-style { opacity: 0; transform: none; }
   }

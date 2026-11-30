@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "../../lib/cn";
+import { FADE_IN } from "../../lib/fadeIn";
 import { ChevronDown } from "../../lib/icons";
 import { LIBRARY_TOOLBAR_TABS, type LibraryToolbarTab } from "../../lib/libraryToolbar";
 import { NumberCount } from "../ui/NumberCount";
@@ -80,7 +81,7 @@ export function LibraryToolbarTabPanels({ open, panels, keepMounted }: {
           id={toolbarPanelId(tab)}
           aria-label={LIBRARY_TOOLBAR_TAB_LABELS[tab].label}
           hidden={open !== tab}
-          className="mt-2 flex min-h-11 items-center rounded-lg border border-cm-border bg-cm-contrast/[0.03] py-2 pr-2 pl-3 [&>*]:min-w-0 [&>*]:flex-1"
+          className={cn("mt-2 flex min-h-11 items-center rounded-lg border border-cm-border bg-cm-contrast/[0.03] py-2 pr-2 pl-3 [&>*]:min-w-0 [&>*]:flex-1", FADE_IN)}
         >
           {panels[tab]}
         </section>

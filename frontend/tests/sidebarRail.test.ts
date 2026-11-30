@@ -74,21 +74,27 @@ describe("collapsed sidebar style", () => {
     expect(read("../../native/src-tauri/src/lib.rs")).not.toMatch(/CmdOrCtrl\+B"/);
   });
 
-  test("collapsing morphs the width and cascades the icons, and both respect reduced motion", () => {
-    expect(sidebar).toMatch(/transition: morph\?\.animate \? `width \$\{RAIL_MORPH_MS\}ms/);
-    expect(sidebar).toContain("prefersReducedMotion()");
-    expect(sidebar).toContain('className="cm-rail-in"');
-    expect(css).toMatch(/@keyframes cm-rail-in/);
-    expect(css).toMatch(/prefers-reduced-motion: reduce\) \{\s*\.cm-rail-in \{ animation: none; \}/);
+  // The sidebar's column sits beside the top deck panel: a width animated there resizes both scrolling lanes
+  // on every frame, and each resize clears their tiles. So the column changes in one step.
+  test("folding to the rail changes the column in one step: no width morph, no cascade", () => {
+    expect(sidebar).not.toMatch(/morph|RAIL_MORPH_MS|cascade|animationDelay|requestAnimationFrame/);
+    expect(sidebar).not.toMatch(/transition: [^\n]*width/);
+    expect(sidebar).toContain("style={{ width: RAIL_WIDTH }}");
+    expect(sidebar).toContain("style={{ width }}");
   });
 
-  test("the morph is short and the in-app reduced-motion pref skips it", () => {
-    expect(sidebar).toContain("export const RAIL_MORPH_MS = 300;");
-    expect(sidebar).toContain("--ease-drawer");
-    expect(sidebar).toContain('document.documentElement.hasAttribute("data-reduce-motion")');
-    expect(css).toMatch(/\.cm-rail-in \{ animation: cm-rail-in 280ms var\(--ease-out\) both; \}/);
+  test("the rail's items fade in together, with no transform or blur, and reduced motion skips the fade", () => {
+    expect(sidebar).toContain('className="cm-rail-in"');
+    expect(css).toMatch(/@keyframes cm-rail-in \{\s*from \{ opacity: 0; \}\s*\}/);
+    expect(css).toMatch(/\.cm-rail-in \{ animation: cm-rail-in var\(--cm-dur-fast\) var\(--ease-out\) both; \}/);
+    expect(css).toMatch(/prefers-reduced-motion: reduce\) \{\s*\.cm-rail-in \{ animation: none; \}/);
     const shellCss = read("../src/styles/shell.css");
     expect(shellCss).toContain(":root[data-reduce-motion] .cm-rail-in { animation: none; }");
+  });
+
+  test("the floating bar fades in and rises 8 px, on its own fixed pill", () => {
+    expect(sidebar).toContain('const ISLAND_ENTER = "motion-safe:transition-[opacity,translate] motion-safe:duration-(--cm-dur-fast) ease-out motion-safe:starting:opacity-0 motion-safe:starting:translate-y-2";');
+    expect(sidebar).toMatch(/shadow-cm-3 backdrop-blur-xl", ISLAND_ENTER\)\}>/);
   });
 
   test("«Ένταση ακρόασης» left the sidebar's three places for the top bar", () => {
