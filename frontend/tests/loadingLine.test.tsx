@@ -26,6 +26,9 @@ test("pages and panels wait with the loading line, each with its own label", () 
     ["pages/PhraseFinder.tsx", '<LoadingLine label="Φόρτωση δομής…"'],
     ["pages/PlayHistory.tsx", '<LoadingLine label="Φόρτωση ιστορικού…"'],
     ["pages/Names.tsx", "<LoadingLine />"],
+    // The two Settings blocks show no one-line card first, so the window grows once.
+    ["components/NamesSettings.tsx", "if (!status) return <LoadingLine />;"],
+    ["components/LlmSettings.tsx", "if (!view || !form) return <LoadingLine />;"],
     ["pages/KeyHarmony.tsx", '<LoadingLine label="Φόρτωση κατανομής keys…" />'],
     ["components/ManageSetsDialog.tsx", '<LoadingLine label="Φόρτωση sets…"'],
     ["components/TrackTable.tsx", '<LoadingLine label="Φόρτωση tracks…" />'],

@@ -18,6 +18,7 @@ import {
 } from "../lib/llmSettings";
 import { cn } from "../lib/cn";
 import { SettingRow, SettingsCard } from "./settings/SettingRow";
+import { LoadingLine } from "./ui/LoadingLine";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -48,7 +49,8 @@ export function LlmSettings() {
   }
 
   if (loadError) return <SettingsCard title="Μοντέλο AI"><p role="alert" className="px-4 py-1.5 text-xs text-cm-rose">{loadError}</p></SettingsCard>;
-  if (!view || !form) return <SettingsCard title="Μοντέλο AI"><p className="px-4 py-1.5 text-xs text-cm-muted">Φόρτωση…</p></SettingsCard>;
+  // No short card first: the line is invisible for 200 ms, so a local answer shows the whole block at once.
+  if (!view || !form) return <LoadingLine />;
 
   const set = (field: LlmField, value: string) => { setForm({ ...form, [field]: value }); setTest(null); };
   const fromEnv = (field: LlmField) => view.sources[field] === "env";

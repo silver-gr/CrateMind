@@ -22,6 +22,7 @@ import {
 import type { NamesStatus } from "../lib/types";
 import { GlossaryLink } from "./GlossaryLink";
 import { SettingRow, SettingsCard, SettingToggle } from "./settings/SettingRow";
+import { LoadingLine } from "./ui/LoadingLine";
 import { Button } from "./ui/button";
 
 export function NamesSettings() {
@@ -59,7 +60,8 @@ export function NamesSettings() {
   }
 
   if (loadError) return <SettingsCard title="Καθαρά ονόματα"><p role="alert" className="px-4 py-1.5 text-xs text-cm-rose">{loadError}</p></SettingsCard>;
-  if (!status) return <SettingsCard title="Καθαρά ονόματα"><p role="status" className="px-4 py-1.5 text-xs text-cm-muted">Φόρτωση…</p></SettingsCard>;
+  // No short card first: the line is invisible for 200 ms, so a local answer shows the whole block at once.
+  if (!status) return <LoadingLine />;
   return (
     <NamesSettingsView
       status={status}
