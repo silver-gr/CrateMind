@@ -209,7 +209,9 @@ def test_conversion_routes_count_write_and_refuse(client, tmp_path):
     assert _profile(ids["bridge_null"]).set_role == "bridge" and _profile(ids["bridge_peak"]).set_role == "peak"
 
     done = _run(client, "break_character")
-    assert (done["written"], done["field"], done["changes"]) == (2, None, [])
+    assert (done["written"], done["field"]) == (2, None)
+    # The vocabulary names its tracks too: the page tells the Library whose tags to read again.
+    assert sorted(change["track_id"] for change in done["changes"]) == sorted([ids["melodic"], ids["cinematic"]])
     with Session(_engine()) as session:
         assert _values_of(session, ids["melodic"]) == ["μελωδικό break"]
         assert _values_of(session, ids["cinematic"]) == ["κινηματογραφικό break"]
@@ -313,7 +315,8 @@ def test_break_conversion_writes_vocabulary_values_and_reindexes(client):
         assert f'"tags_added": [{value_id}]' in row.after_json and f'"batch": {done["batch_id"]}' in row.after_json
     undone = client.post(f"/api/taste-conversions/batches/{done['batch_id']}/undo", json={**DJ, "expected": 1})
     assert undone.status_code == 200, undone.text
-    assert (undone.json()["cleared"], undone.json()["field"], undone.json()["changes"]) == (1, None, [])
+    assert (undone.json()["cleared"], undone.json()["field"]) == (1, None)
+    assert undone.json()["changes"] == [{"track_id": track_id, "value": None}]
     with Session(_engine()) as session:
         assert session.get(TrackTag, (track_id, value_id)) is None
         assert search.search(session, "κινηματογραφικό") == []

@@ -8,7 +8,8 @@ export const OLD_FIELDS_SETTINGS_HREF = "/settings?section=old-fields";
 
 /** The old fields a conversion reads; «Παλιά πεδία» on a track that holds one points to the block. */
 export const CONVERTIBLE_OLD_FIELDS: readonly (keyof Profile)[] = ["intensity", "breakdown_profile", "transition_role"];
-export const OLD_FIELDS_LINK = "Αντιγραφή στα νέα πεδία, από τις Ρυθμίσεις";
+/** A pointer, not a promise: the track may hold a value no conversion takes (an «Ένταση» 0, «σύντομο break»). */
+export const OLD_FIELDS_LINK = "Μετατροπές παλιών πεδίων, στις Ρυθμίσεις";
 
 export const CARD_TITLE = "Παλιά πεδία";
 export const CARD_DESCRIPTION =
@@ -140,11 +141,17 @@ export function backupLine(path: string): string {
 
 /**
  * What the page announces after a write or an undo so the Library, the decks, Set Builder and /tag follow: one profile
- * patch per track for a profile field, or "facets" when vocabulary values changed (facet lists, counts, the list cache).
+ * patch per track for a profile field, or "facets" when vocabulary values changed (facet lists, counts, the list cache;
+ * `tagTrackIds` then names the tracks whose tags an open inspector reads again).
  */
 export function conversionPatches(result: { field: "energy" | "set_role" | null; changes: TasteConversionChange[] }):
   { trackId: number; patch: Partial<Profile> }[] | "facets" {
   const field = result.field;
   if (field === null) return "facets";
   return result.changes.map(change => ({ trackId: change.track_id, patch: { [field]: change.value } as Partial<Profile> }));
+}
+
+/** The tracks whose vocabulary values a run or an undo changed; none for a profile field (its patches say it all). */
+export function tagTrackIds(result: { field: "energy" | "set_role" | null; changes: TasteConversionChange[] }): number[] {
+  return result.field === null ? result.changes.map(change => change.track_id) : [];
 }

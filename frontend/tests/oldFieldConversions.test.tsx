@@ -3,7 +3,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
-import { OldFieldConversionsView, type ConversionResults } from "../src/components/OldFieldConversions";
+import { OldFieldConversions, OldFieldConversionsView, type ConversionResults } from "../src/components/OldFieldConversions";
+import { TRACK_TAGS_CHANGED, announceTrackTags } from "../src/lib/profileUpdates";
+import { tagTrackIds } from "../src/lib/tasteConversions";
 import type { TasteConversionsOverview } from "../src/lib/types";
 
 const PARTS = [
@@ -38,7 +40,6 @@ const count = (html: string, text: string) => html.split(text).length - 1;
 describe("Settings › Metadata › «Παλιά πεδία»", () => {
   test("three rows, each with its count and a button only when there is something to copy", () => {
     const html = render(overview());
-    expect(html).toContain('id="settings-old-fields"');
     expect(html).toContain("Παλιά πεδία");
     expect(html).toContain("Ένταση → Ενέργεια");
     expect(html).toContain("Διάλειμμα → Χαρακτήρας");
@@ -129,5 +130,33 @@ describe("Settings › Metadata › «Παλιά πεδία»", () => {
     const component = readFileSync(join(import.meta.dir, "../src/components/OldFieldConversions.tsx"), "utf8");
     expect(component).toContain('const DJ = { profile: "dj" } as const;');
     expect(component).not.toContain("HoldButton");
+  });
+
+  test("the anchor Settings lands on is in the page before the overview has loaded", () => {
+    // renderToString runs no effect, so this is the first render: the overview is still null.
+    const html = renderToString(<MemoryRouter><OldFieldConversions /></MemoryRouter>);
+    expect(html.split('id="settings-old-fields"')).toHaveLength(2);
+    expect(html).toContain("scroll-mt-3");
+    expect(html).not.toContain("Ένταση → Ενέργεια");
+    // One anchor only: the card inside it carries no id of its own.
+    expect(render(overview())).not.toContain("settings-old-fields");
+  });
+
+  test("a vocabulary run or undo tells the Library whose tags to read again", () => {
+    const heard: number[][] = [];
+    const target = new EventTarget();
+    target.addEventListener(TRACK_TAGS_CHANGED, event => heard.push((event as CustomEvent<{ trackIds: number[] }>).detail.trackIds));
+    announceTrackTags(tagTrackIds({ field: null, changes: [{ track_id: 4, value: 31 }, { track_id: 9, value: null }] }), target);
+    announceTrackTags(tagTrackIds({ field: "energy", changes: [{ track_id: 4, value: 7 }] }), target); // its patches say it all
+    announceTrackTags(tagTrackIds({ field: null, changes: [] }), target);
+    expect(heard).toEqual([[4, 9]]);
+    const page = readFileSync(join(import.meta.dir, "../src/components/OldFieldConversions.tsx"), "utf8");
+    expect(page).toContain("announceTrackTags(tagTrackIds(result))");
+    // Library.tsx does not load under bun test: its source must listen and read the selected track again.
+    const library = readFileSync(join(import.meta.dir, "../src/pages/Library.tsx"), "utf8");
+    const handler = library.slice(library.indexOf("function onTrackTags"), library.indexOf("removeEventListener(TRACK_TAGS_CHANGED"));
+    expect(handler).toContain("api.getTrack(id)");
+    expect(handler).toContain("tags: detail.tags");
+    expect(handler).toContain("addEventListener(TRACK_TAGS_CHANGED, onTrackTags)");
   });
 });

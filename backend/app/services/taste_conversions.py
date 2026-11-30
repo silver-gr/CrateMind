@@ -304,7 +304,7 @@ def run(session: Session, kind: str, *, dry_run: bool, expected: int | None = No
             else:
                 change = _write_profile(session, track_id, FIELD[kind], value)
                 before, after = change["before"], dict(change["after"])
-                changes.append({"track_id": track_id, "value": value})
+            changes.append({"track_id": track_id, "value": value})  # for the vocabulary: the value's tag id
             audit.log(session, ACTION, "track", track_id, before, {**after, "batch": header.id}, commit=False)
         session.commit()
     except BaseException:
@@ -384,7 +384,7 @@ def undo(session: Session, batch_id: int, *, dry_run: bool, expected: int | None
             else:
                 change = _write_profile(session, track_id, key, prior)
                 before, after = change["before"], dict(change["after"])
-                changes.append({"track_id": track_id, "value": prior})
+            changes.append({"track_id": track_id, "value": prior})  # for the vocabulary: None, the value is gone
             audit.log(session, UNDO_ACTION, "track", track_id, before, {**after, "batch": batch_id}, commit=False)
         session.commit()
     except BaseException:

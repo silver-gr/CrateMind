@@ -60,6 +60,7 @@ import { RIGHT_PANEL_KEY, usePagePanel } from "../lib/pagePanels";
 import { useSessionPlays } from "../lib/useSessionPlays";
 import { beginBlankFetch, blankList, rememberBlankScroll, storeBlankList } from "../lib/libraryListCache";
 import { PROFILE_UPDATED, patchTrackProfile, type ProfileUpdatedDetail } from "../lib/fastRating";
+import { TRACK_TAGS_CHANGED, type TrackTagsChangedDetail } from "../lib/profileUpdates";
 import { GROUP_KEYS, flattenGroups, groupTracks, stepVisible, type GroupKey } from "../lib/libraryGrouping";
 import { axisLabel } from "../lib/labels";
 import { announceProfile } from "../lib/profileUpdates";
@@ -135,6 +136,8 @@ export default function Library() {
   const [tracks, setTracks] = useState<Track[]>(() => blankList(appliedQuery)?.rows ?? []);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set());
   const [selected, setSelected] = useState<SoundCloudTrackDetail | null>(null);
+  const selectedIdRef = useRef<number | null>(null);
+  selectedIdRef.current = selected?.track.id ?? null;
   const [selectionLoading, setSelectionLoading] = useState(false);
   const [profileFooter, setProfileFooter] = useState<HTMLDivElement | null>(null);
   const selectionRequest = useRef(0);
@@ -332,6 +335,21 @@ export default function Library() {
     }
     window.addEventListener(PROFILE_UPDATED, onProfileUpdated);
     return () => window.removeEventListener(PROFILE_UPDATED, onProfileUpdated);
+  }, []);
+
+  // Vocabulary values written from Settings (a conversion from old fields, or its undo): the side card's tags follow.
+  useEffect(() => {
+    function onTrackTags(e: Event) {
+      const ids = (e as CustomEvent<TrackTagsChangedDetail>).detail?.trackIds;
+      const id = selectedIdRef.current;
+      if (id === null || !ids?.includes(id)) return;
+      void api.getTrack(id).then(
+        detail => setSelected(current => (current?.track.id === id ? { ...current, tags: detail.tags } : current)),
+        () => {},
+      );
+    }
+    window.addEventListener(TRACK_TAGS_CHANGED, onTrackTags);
+    return () => window.removeEventListener(TRACK_TAGS_CHANGED, onTrackTags);
   }, []);
 
   // A finished analysis (also one started from Crates, or before this page mounted) reloads the current query quietly.

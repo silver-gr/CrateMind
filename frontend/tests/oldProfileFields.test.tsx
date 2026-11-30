@@ -91,7 +91,7 @@ describe("the «Παλιά πεδία» box", () => {
   });
 
   test("a track that holds a field a conversion reads points to the conversions in Settings", () => {
-    const link = "Αντιγραφή στα νέα πεδία, από τις Ρυθμίσεις";
+    const link = "Μετατροπές παλιών πεδίων, στις Ρυθμίσεις";
     for (const profile of [{ intensity: 6 }, { breakdown_profile: "cinematic" }, { transition_role: "bridge" }] as Partial<Profile>[]) {
       const html = renderToString(<OldProfileFields profile={profile} onWrite={() => {}} />);
       expect(html.split(link)).toHaveLength(2);

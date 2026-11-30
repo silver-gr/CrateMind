@@ -2,14 +2,14 @@
  *  api/taste_conversions.py). DJ profile only: pages/Settings.tsx mounts it under `libraryProfile === "dj"`.
  *  Every press counts first (a dry run), the dialog names what will be written, and only its button writes.
  *  The words live in lib/tasteConversions.ts. */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { api } from "../lib/api";
 import { FACETS_CHANGED, apiMessage, notifyFacetsChanged } from "../lib/facets";
 import { Loader2 } from "../lib/icons";
 import { TASK_RESULT_TOAST } from "../lib/labels";
 import { answerDate } from "../lib/names";
-import { announceProfile } from "../lib/profileUpdates";
+import { announceProfile, announceTrackTags } from "../lib/profileUpdates";
 import { anchorDomId } from "../lib/settingsSections";
 import {
   BATCH_NOTHING_LEFT,
@@ -30,6 +30,7 @@ import {
   rowLabel,
   runConfirm,
   runTitle,
+  tagTrackIds,
   tracksText,
   undoConfirm,
   undoTitle,
@@ -53,8 +54,10 @@ type Pending =
 
 function announce(result: Parameters<typeof conversionPatches>[0]): void {
   const patches = conversionPatches(result);
-  if (patches === "facets") notifyFacetsChanged();
-  else for (const { trackId, patch } of patches) announceProfile(trackId, patch);
+  if (patches === "facets") {
+    notifyFacetsChanged();
+    announceTrackTags(tagTrackIds(result)); // the Library's open inspector reads the track's tags again
+  } else for (const { trackId, patch } of patches) announceProfile(trackId, patch);
 }
 
 export function OldFieldConversions() {
@@ -161,28 +164,38 @@ export function OldFieldConversions() {
     }
   }
 
-  if (loadError && !overview) {
-    return <SettingsCard id={anchorDomId("old-fields")} title={CARD_TITLE}><p role="alert" className="px-4 py-1.5 text-xs text-cm-rose">{loadError}</p></SettingsCard>;
+  return <OldFieldsAnchor>{body()}</OldFieldsAnchor>;
+
+  function body() {
+    if (loadError && !overview) {
+      return <SettingsCard title={CARD_TITLE}><p role="alert" className="px-4 py-1.5 text-xs text-cm-rose">{loadError}</p></SettingsCard>;
+    }
+    // No short card first: the line is invisible for 200 ms, so a local answer shows the whole block at once.
+    if (!overview) return <LoadingLine />;
+    return (
+      <>
+        <OldFieldConversionsView
+          overview={overview}
+          busy={busy}
+          results={results}
+          onRun={conversion => void startRun(conversion)}
+          onUndo={batch => void startUndo(batch)}
+        />
+        <BulkConfirmDialog
+          confirm={pending?.text ?? null}
+          busy={writing}
+          onCancel={() => setPending(null)}
+          onConfirm={() => void confirm()}
+        />
+      </>
+    );
   }
-  // No short card first: the line is invisible for 200 ms, so a local answer shows the whole block at once.
-  if (!overview) return <LoadingLine />;
-  return (
-    <>
-      <OldFieldConversionsView
-        overview={overview}
-        busy={busy}
-        results={results}
-        onRun={conversion => void startRun(conversion)}
-        onUndo={batch => void startUndo(batch)}
-      />
-      <BulkConfirmDialog
-        confirm={pending?.text ?? null}
-        busy={writing}
-        onCancel={() => setPending(null)}
-        onConfirm={() => void confirm()}
-      />
-    </>
-  );
+}
+
+/** The block's anchor, in the page from the first render (loading and error included): Settings looks for it once,
+ *  when the window opens on `?section=old-fields`, and gives up if it is not there. */
+export function OldFieldsAnchor({ children }: { children: ReactNode }) {
+  return <div id={anchorDomId("old-fields")} className="scroll-mt-3">{children}</div>;
 }
 
 /** The card for one overview; separate from the fetching so it renders in tests. */
@@ -200,7 +213,7 @@ export function OldFieldConversionsView({
   onUndo: (batch: TasteConversionBatch) => void;
 }) {
   return (
-    <SettingsCard id={anchorDomId("old-fields")} title={CARD_TITLE} description={CARD_DESCRIPTION}>
+    <SettingsCard title={CARD_TITLE} description={CARD_DESCRIPTION}>
       {overview.conversions.map(conversion => {
         const blocked = blockedNote(conversion);
         const batches = overview.batches.filter(batch => batch.kind === conversion.kind);
