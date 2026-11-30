@@ -47,7 +47,8 @@ const deckColour = (deck: DeckId) => ({ "--deck": deck === "A" ? "var(--cm-deck-
  */
 function KnobColumn({ deck, area }: { deck: DeckId; area: string }) {
   const fx = useDeckFx(deck);
-  const label = "-mt-[3px] -mb-px [@container(max-height:130px)]:hidden";
+  // The names are 10 px in the row's old 13 px line, so «FILTER» sits inside the 46 px column and no row moves.
+  const label = "-mt-[3px] -mb-px text-[10px] leading-[13px] [@container(max-height:130px)]:hidden";
   return (
     <div role="group" aria-label={`Mixer Deck ${deck}`} style={deckColour(deck)}
       className={`${area} flex min-h-0 w-[46px] flex-col items-center justify-between rounded-md bg-cm-panel/40 pb-0.5 ring-1 ring-inset ring-cm-line/15 [container-type:size] [--cm-knob:clamp(16px,calc((100cqh-45px)/5),36px)] dark:ring-white/8`}>
@@ -111,12 +112,12 @@ function MixerStrip() {
       <div className="flex items-center justify-between [grid-area:1/2] [--cm-knob:21px]">
         <Hint text={`Ένταση ακουστικών. ${CUE_HINT}`}><div className="opacity-60">
           <Knob unipolar label="CUE GAIN" controlId={KNOB_ID.cueGain} ariaLabel={`Ένταση ακουστικών (${CUE_HINT})`} value={mixer.cueGain * 2 - 1} valueText={cueGainText}
-            labelClassName="-mt-[3px]" onChange={v => setCueGain((v + 1) / 2)} />
+            labelClassName="-mt-[3px] text-[10px] leading-[13px]" onChange={v => setCueGain((v + 1) / 2)} />
         </div></Hint>
         <QuantizeChip />
         <Hint text={`Μείξη cue και master στα ακουστικά. ${CUE_HINT}`}><div className="opacity-60">
           <Knob label="CUE MIX" controlId={KNOB_ID.cueMix} ariaLabel={`Μείξη ακουστικών (${CUE_HINT})`} value={mixer.cueMix * 2 - 1} valueText={cueMixText}
-            labelClassName="-mt-[3px]" onChange={v => setCueMix((v + 1) / 2)} />
+            labelClassName="-mt-[3px] text-[10px] leading-[13px]" onChange={v => setCueMix((v + 1) / 2)} />
         </div></Hint>
       </div>
       <div className="flex min-h-0 justify-between [grid-area:2/2]">

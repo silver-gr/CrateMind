@@ -41,13 +41,13 @@ export function PitchStrip({ deck, fx, active, className }: { deck: DeckId; fx: 
   const pitchText = formatPitchPercent(faderRate(fx));
   return (
     <div className={cn("flex h-full w-12 shrink-0 flex-col items-center gap-1.5 py-2", className)} title={active ? undefined : REPLAY_HINT}>
-      <span className="font-mono text-[11px] leading-none text-cm-muted">±{Math.round(fx.range * 100)}%</span>
+      <span className="font-mono text-[12px] leading-none text-cm-muted">±{Math.round(fx.range * 100)}%</span>
       <Slider orientation="vertical" min={-1} max={1} step={0.005} value={[fx.pitch]} disabled={!active}
         onValueChange={([v]) => setDeckPitch(deck, v)} onDoubleClick={() => setDeckPitch(deck, 0)}
         className="cm-fader cm-fader-bipolar min-h-0 flex-1 cursor-pointer data-[orientation=vertical]:min-h-0"
         aria-label={`Pitch Deck ${deck}`} aria-valuetext={pitchText} />
       {/* The readout lights up once the deck runs off its original tempo. */}
-      <span className={cn("font-mono text-[10px] leading-none tabular-nums", pitchText === "0.0%" ? "text-cm-text" : "text-[var(--deck,var(--cm-cyan))]")}>{pitchText}</span>
+      <span className={cn("font-mono text-[12px] leading-none tabular-nums", pitchText === "0.0%" ? "text-cm-text" : "text-[var(--deck,var(--cm-cyan))]")}>{pitchText}</span>
       <div className="flex w-full gap-0.5">
         <BendButton deck={deck} dir={-1} disabled={!active} />
         <BendButton deck={deck} dir={1} disabled={!active} />
