@@ -42,7 +42,7 @@ export function FacetEditor({
     <div className="space-y-3">
       {facets.map(facet => (
         <div key={facet.id}>
-          <div className="mb-1.5 text-[11px] font-medium uppercase tracking-wider text-cm-faint">{facet.label}</div>
+          <div className="mb-1.5 micro-caption text-cm-faint">{facet.label}</div>
           <div
             role={facet.multi ? "group" : "radiogroup"}
             aria-label={facet.label}

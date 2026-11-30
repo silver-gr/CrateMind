@@ -143,6 +143,8 @@ Python: simple modules with focused service functions and FastAPI routers. Prefe
 
 TypeScript React function components. Page components use PascalCase filenames, shared helpers use camelCase, and route-level data types belong in `frontend/src/lib/types.ts` unless they are local to one component.
 
+Small type has two caption styles and one card-title style (`frontend/tests/captions.test.ts`): a section or group head is `micro-label` (11 px, 0.14em; `SectionHeader`, panel heads, day labels, a folding group's name), a label above a field, value, stat or table column is `micro-caption text-cm-faint` (10 px, 0.05em, the track table's column head), and a card title under a section head is `text-[13px] leading-5 font-semibold text-cm-text`. Do not hand-set a third caption; `StatusBadge` and the deck's hardware labels keep their own.
+
 All user-facing UI copy must be in Greek: labels, buttons, headings, tooltips, toasts, error messages and report text. Use English only when no Greek word is a good match, such as `beatgrid`, `downbeat`, `BPM`, `M3U8`, `tag` or `export`. Never show internal keys or English reason codes (`non_straight`, `missing`) to the user; map them to Greek text.
 
 ## Testing Guidelines

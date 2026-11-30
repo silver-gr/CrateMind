@@ -80,7 +80,7 @@ export default function RecommendationCard({ rec, onAdd, onPlay, onDeck }: Props
           <div className="font-mono text-xl font-bold leading-none tabular-nums text-cm-cyan">
             {rec.match != null ? `${Math.round(rec.match)}%` : "—"}
           </div>
-          <div className="mt-0.5 text-[9px] font-semibold uppercase tracking-wider text-cm-faint">ταίριασμα</div>
+          <div className="mt-0.5 micro-caption text-cm-faint">ταίριασμα</div>
         </div>
       </div>
 
@@ -122,7 +122,7 @@ export default function RecommendationCard({ rec, onAdd, onPlay, onDeck }: Props
       <div className="mt-2 flex flex-wrap items-center justify-end gap-x-2 gap-y-1.5">
         {rec.energy != null && (
           <div className="mr-auto flex items-center gap-2">
-            <span className="text-[9px] font-semibold uppercase tracking-wider text-cm-faint">{axisLabel("energy")}</span>
+            <span className="micro-caption text-cm-faint">{axisLabel("energy")}</span>
             <Segmented value={rec.energy} max={10} ramp="energy" className="w-28" ariaLabel={axisLabel("energy")} />
           </div>
         )}

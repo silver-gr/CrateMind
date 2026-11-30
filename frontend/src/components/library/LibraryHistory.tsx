@@ -132,7 +132,7 @@ function LibraryHistory({ active, selectedId, onSelect, onSetSaved, trackMenu }:
             {groupSessionDays(sessions).map((day, i) => (
               <div key={day.label}>
                 {/* Not sticky: the list's scroll-fade mask would fade a pinned day label and stop its glass from blurring the rows. */}
-                <h3 id={`${dayId}-${i}`} className="px-2 pt-3 pb-1 text-[11px] font-medium tracking-wider text-cm-muted uppercase">{day.label}</h3>
+                <h3 id={`${dayId}-${i}`} className="px-2 pt-3 pb-1 micro-label text-cm-muted">{day.label}</h3>
                 <ul aria-labelledby={`${dayId}-${i}`} className="space-y-0.5">
                   {day.sessions.map(session => (
                     <SessionItem key={session.key} session={session} open={isOpen(session)} onToggle={() => toggle(session)}

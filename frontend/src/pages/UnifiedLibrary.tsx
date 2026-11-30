@@ -312,7 +312,7 @@ export default function UnifiedLibrary() {
         )}
         <section className={cn(PANEL, "space-y-3 p-4")}>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-sm font-medium">Συλλογές με διατηρημένη σειρά</h2>
+            <h2 className="text-[13px] leading-5 font-semibold text-cm-text">Συλλογές με διατηρημένη σειρά</h2>
             <button className={cn("text-sm", LINK)} onClick={() => setCollectionId(summary?.proof_collection_id || "")}>
               Άνοιγμα συλλογής CrateMind
             </button>

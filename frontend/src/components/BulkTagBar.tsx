@@ -180,10 +180,10 @@ export function BulkTagBar({
             : <p className="text-xs text-cm-faint">Δεν υπάρχουν λεξιλόγια ακόμη. Φτιάξε ένα από τις Ρυθμίσεις.</p>}
           <div className="grid grid-cols-2 gap-3">
             {axes.map(axis => (
-              <label key={axis} className="block space-y-1 text-[11px] font-medium uppercase tracking-wider text-cm-faint">
+              <label key={axis} className="block space-y-1 micro-caption text-cm-faint">
                 {axisLabel(axis)}
                 <Select value={profile[axis] != null ? String(profile[axis]) : "none"} onValueChange={v => setAxis(axis, v)} disabled={busy}>
-                  <SelectTrigger size="sm" className="w-full text-xs" aria-label={axisLabel(axis)}>
+                  <SelectTrigger size="sm" className="w-full text-xs font-medium" aria-label={axisLabel(axis)}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

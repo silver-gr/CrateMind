@@ -126,7 +126,7 @@ export default function PlayHistory() {
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[640px] text-sm">
                   <thead>
-                    <tr className="border-b border-cm-contrast/10 text-left text-[11px] font-semibold tracking-wide text-cm-muted uppercase">
+                    <tr className="border-b border-cm-contrast/10 text-left micro-caption text-cm-faint">
                       <th scope="col" className="w-8 py-2 pr-2 font-semibold">#</th>
                       <th scope="col" className="py-2 pr-3 font-semibold">Κομμάτι</th>
                       <th scope="col" className="py-2 pr-3 text-right font-semibold">BPM</th>
@@ -190,7 +190,7 @@ function SessionList({ sessions, selectedKey, onSelect }: { sessions: PlaySessio
     <div className="space-y-4">
       {days.map(day => (
         <section key={day.label} aria-label={day.label}>
-          <h3 className="mb-1.5 px-1 text-xs font-semibold tracking-wide text-cm-muted uppercase">{day.label}</h3>
+          <h3 className="mb-1.5 px-1 micro-label text-cm-muted">{day.label}</h3>
           <DaySessions>
             {day.sessions.map(session => (
               <li key={session.key} data-session-key={session.key}>

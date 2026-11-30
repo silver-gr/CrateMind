@@ -505,13 +505,23 @@ body {
   --tw-ring-color: var(--cm-focus);
 }
 
-/* Section heads (SectionHeader, panel and card heads): one size, weight and tracking everywhere.
-   Colour stays with the caller (usually text-cm-faint). Labels inside controls keep 10px + tracking-wider. */
+/* Two caption styles, and no third. A section or group head (SectionHeader, panel and card heads, day labels,
+   a folding group's name) is `micro-label`. A label above a field, a value, a stat or a table column is
+   `micro-caption text-cm-faint`. Colour stays with the caller (usually text-cm-faint). A card title under a section
+   head is `text-[13px] leading-5 font-semibold text-cm-text`. StatusBadge and the deck's hardware labels keep their own. */
 @utility micro-label {
   font-size: 11px;
   line-height: 1rem;
   font-weight: 600;
   letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+@utility micro-caption {
+  font-size: 10px;
+  line-height: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
 }
 

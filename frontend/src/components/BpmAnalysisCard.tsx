@@ -155,7 +155,7 @@ export function BpmAnalysisCard({ job, busy, canAnalyze, onRunAnalyze }: Props) 
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="font-semibold text-cm-text">Ανάλυση BPM</h2>
+                <h2 className="text-[13px] leading-5 font-semibold text-cm-text">Ανάλυση BPM</h2>
                 <Badge
                   variant="outline"
                   className="border-cm-chartreuse/20 bg-cm-chartreuse/8 text-[10px] text-cm-chartreuse"

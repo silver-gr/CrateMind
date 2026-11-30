@@ -207,7 +207,7 @@ export default function PhraseFinder() {
                       )}
                     </div>
                     <div>
-                      <h3 className="mb-2 text-xs font-semibold tracking-wide text-cm-muted uppercase">Σημεία μίξης</h3>
+                      <h3 className="mb-2 micro-label text-cm-faint">Σημεία μίξης</h3>
                       <ul className="divide-y divide-cm-contrast/8">
                         {padMixPoints(mixPoints(shown.structure.sections), suggestions).map(point => {
                           const saved = shown.cues.some(cue => Math.abs(cue.position_ms / 1000 - point.time_s) <= SAME_CUE_S);

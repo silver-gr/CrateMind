@@ -571,7 +571,7 @@ export function ProfileSelect({
 }) {
   return (
     <label className="block min-w-0">
-      <div className="mb-1 flex items-center gap-1 text-[11px] font-medium uppercase tracking-wider text-cm-faint">
+      <div className="mb-1 flex items-center gap-1 micro-caption text-cm-faint">
         <span className="min-w-0 wrap-anywhere">{label}</span>
         {info && (
           <Tooltip>

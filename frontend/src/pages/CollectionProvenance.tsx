@@ -212,7 +212,7 @@ export default function CollectionProvenance() {
         )}
         {history && (
           <section className={cn(PANEL, "space-y-2 p-4")}>
-            <h2 className="text-sm font-medium">Ιστορικό γνωστών παρατηρήσεων</h2>
+            <h2 className="text-[13px] leading-5 font-semibold text-cm-text">Ιστορικό γνωστών παρατηρήσεων</h2>
             <p className="text-sm">
               {availabilityLabels[history.availability.state]} ·{" "}
               <span className="tabular-nums">

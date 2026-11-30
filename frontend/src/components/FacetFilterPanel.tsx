@@ -93,7 +93,7 @@ function Section({ id, title, open, onToggle, children }: {
         aria-expanded={open}
         aria-controls={bodyId}
         onClick={onToggle}
-        className="flex w-full cursor-pointer items-center gap-1.5 rounded px-1 py-1 text-left text-[11px] font-medium uppercase tracking-wider text-cm-faint hover:text-cm-text"
+        className="flex w-full cursor-pointer items-center gap-1.5 rounded px-1 py-1 text-left micro-label text-cm-faint hover:text-cm-text"
       >
         <ChevronDown aria-hidden="true" className={cn("h-3 w-3 shrink-0 transition-transform", !open && "-rotate-90")} />
         <span className="min-w-0 truncate">{title}</span>
