@@ -8,7 +8,7 @@
  */
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
-import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
+import { OwnTooltips, Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
 
 export type ScrubFieldSize = "xs" | "sm" | "md" | "lg";
 export interface ScrubModifiers { shiftKey: boolean; altKey: boolean }
@@ -245,7 +245,9 @@ export function ScrubField({
   }, []);
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    if (!startsScrub(e, { disabled, focused, dragging: drag.current !== null })) return;
+    // A disabled <fieldset> around the field disables the input but not this box: ask the input itself.
+    const off = disabled || inputRef.current?.matches(":disabled") === true;
+    if (!startsScrub(e, { disabled: off, focused, dragging: drag.current !== null })) return;
     // preventDefault keeps Radix's own pointerdown (which would close the hint) from running: close it here.
     if (e.pointerType !== "touch") e.preventDefault();
     setHintOpen(false);
@@ -399,9 +401,11 @@ export function ScrubField({
   );
   if (!hint) return field;
   return (
-    <Tooltip delayDuration={80} open={hintOpen && !dragging} onOpenChange={setHintOpen}>
-      <TooltipTrigger asChild>{field}</TooltipTrigger>
-      <TooltipContent>{hint}</TooltipContent>
-    </Tooltip>
+    <OwnTooltips>
+      <Tooltip delayDuration={80} open={hintOpen && !dragging} onOpenChange={setHintOpen}>
+        <TooltipTrigger asChild>{field}</TooltipTrigger>
+        <TooltipContent>{hint}</TooltipContent>
+      </Tooltip>
+    </OwnTooltips>
   );
 }

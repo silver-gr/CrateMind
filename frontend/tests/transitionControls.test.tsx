@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { TransitionLength, BAR_PRESETS, barOptions, formatRate } from "../src/components/transitions/TransitionLength";
+import { TransitionLength, formatRate } from "../src/components/transitions/TransitionLength";
 import { TransitionOverview, overviewLayout, overviewViewport, clampViewCenter } from "../src/components/transitions/TransitionOverview";
 import { TransitionParams, PARAM_FIELDS, loopOptions } from "../src/components/transitions/TransitionParams";
 import { TransitionPresets, PRESET_ORDER } from "../src/components/transitions/TransitionPresets";
@@ -125,10 +125,8 @@ describe("TransitionParams", () => {
 });
 
 describe("TransitionLength", () => {
-  test("bar presets and options keep a non-preset length selectable", () => {
-    expect([...BAR_PRESETS]).toEqual([1, 2, 4, 8, 16, 32]);
-    expect(barOptions(8)).toEqual([1, 2, 4, 8, 16, 32]);
-    expect(barOptions(5)).toEqual([1, 2, 4, 5, 8, 16, 32]);
+  // The length field itself (it replaced the list of bar presets) is pinned in tests/scrubSites.test.tsx.
+  test("the rate reads as Greek percent text", () => {
     expect(formatRate(0.9524)).toBe("95,2 %");
     expect(formatRate(1)).toBe("100,0 %");
     expect(formatRate(null)).toBe("—");

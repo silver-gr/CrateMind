@@ -2,22 +2,36 @@ import { useId, type ReactNode } from "react";
 import { cn } from "../../lib/cn";
 import { ChevronLeft, ChevronRight } from "../../lib/icons";
 import { CONTROL_COPY, MIX_COPY, type StretchChip } from "../../lib/transitions/copy";
-import { BAR_STEPS, barsLabel } from "../../lib/transitions/dualWaveform";
+import { barsLabel } from "../../lib/transitions/dualWaveform";
 import { BARS_MAX, BARS_MIN } from "../../lib/transitions/types";
 import { Button } from "../ui/button";
 import { SmartChip } from "../ui/SmartChip";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
+import { ScrubField, parseDecimal } from "../ui/ScrubField";
 import { Switch } from "../ui/switch";
 
 type Dir = 1 | -1;
 type Unit = "bar" | "beat";
 
-export const BAR_PRESETS = BAR_STEPS;
-
-/** The preset lengths plus the current one, so a length reached with ±1 bar or a drag stays selectable. */
-export function barOptions(bars: number): number[] {
-  return [...new Set([...BAR_PRESETS, bars])].filter(b => b >= BARS_MIN && b <= BARS_MAX).sort((a, b) => a - b);
+/** A typed length is whole bars: «12» or «12 bars»; «7,6» is 8. Anything else is no length. */
+export function parseBars(text: string): number | null {
+  const n = parseDecimal(text.replace(/\s*bars?\s*$/i, ""));
+  return n === null ? null : Math.round(n);
 }
+
+/** The length field: every whole length from 1 to 32 bars. The arrows move a bar, Shift (and PageUp/PageDown) four,
+ *  a sideways drag a bar every 8 px, Home and End go to the ends; Option does nothing (no part bars). */
+export const BARS_FIELD = {
+  min: BARS_MIN,
+  max: BARS_MAX,
+  step: 1,
+  coarse: 4,
+  fine: null,
+  pxPerStep: 8,
+  format: (bars: number) => String(bars),
+  parse: parseBars,
+  valueText: barsLabel,
+  hint: CONTROL_COPY.barsHint,
+} as const;
 
 /** The incoming deck's playback rate as Greek percent text: 0.9524 → «95,2 %». */
 export const formatRate = (rate: number | null) =>
@@ -43,7 +57,9 @@ const Section = ({ label, children }: { label: string; children: ReactNode }) =>
 
 /**
  * Window length, window and incoming-offset nudges, tempo match. Every drag on the waveform has a single-pointer
- * alternative here (WCAG 2.5.7): ±1 bar reaches every length 1..32, the nudges move by a bar or a beat.
+ * alternative here (WCAG 2.5.7): ±1 bar reaches every length 1..32, the nudges move by a bar or a beat. The length
+ * itself is a field to drag or type in (it replaced the 1/2/4/8/16/32 list on 2026-11-30); it shows a stored length
+ * as it is.
  */
 export function TransitionLength({ bars, onBars, onNudgeWindow, onNudgeIn, tempoMatch, onTempoMatch, rateText, stretch, flags }: {
   bars: number;
@@ -65,14 +81,8 @@ export function TransitionLength({ bars, onBars, onNudgeWindow, onNudgeIn, tempo
     <div className="flex flex-col gap-2.5">
       <Section label={CONTROL_COPY.length}>
         <Nudge label={CONTROL_COPY.barsLess} disabled={bars <= BARS_MIN} onClick={() => onBars(Math.max(BARS_MIN, bars - 1))}>−1 bar</Nudge>
-        <Select value={String(bars)} onValueChange={v => onBars(Number(v))}>
-          <SelectTrigger size="sm" aria-label={CONTROL_COPY.bars} className="min-w-0 flex-[1.4] font-mono text-xs tabular-nums">
-            <SelectValue>{barsLabel(bars)}</SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            {barOptions(bars).map(b => <SelectItem key={b} value={String(b)} className="font-mono tabular-nums">{barsLabel(b)}</SelectItem>)}
-          </SelectContent>
-        </Select>
+        <ScrubField {...BARS_FIELD} value={bars} onChange={onBars} aria-label={CONTROL_COPY.bars}
+          suffix={bars === 1 ? "bar" : "bars"} className="w-auto min-w-0 flex-[1.4] text-xs" />
         <Nudge label={CONTROL_COPY.barsMore} disabled={bars >= BARS_MAX} onClick={() => onBars(Math.min(BARS_MAX, bars + 1))}>+1 bar</Nudge>
       </Section>
       <Section label={CONTROL_COPY.window}>

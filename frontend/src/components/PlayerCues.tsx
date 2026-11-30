@@ -8,6 +8,7 @@ import type { TrackCue, TrackCueKind, TrackCueUpdate } from "../lib/types";
 import { Button } from "./ui/button";
 import { HoldButton } from "./ui/HoldButton";
 import { Input } from "./ui/input";
+import { ScrubField } from "./ui/ScrubField";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 
@@ -64,12 +65,27 @@ export function formatCueTime(positionMs: number): string {
 }
 
 // Parse milliseconds as integers: 1:02.1 is 62,100ms, never a rounded float.
-function parseCueTime(value: string): number | null {
+export function parseCueTime(value: string): number | null {
   const match = /^(\d+):([0-5]\d)\.(\d{1,3})$/.exec(value);
   if (!match) return null;
   const ms = Number(match[1]) * 60_000 + Number(match[2]) * 1000 + Number(match[3].padEnd(3, "0"));
   return Number.isSafeInteger(ms) && ms >= 0 ? ms : null;
 }
+
+const CUE_TIME_FORMAT = "Γράψε χρόνο στη μορφή m:ss.SSS, π.χ. 1:02.350.";
+
+/** The cue editor's time field, in milliseconds: the arrows move 0,1 s, Shift a second, Option 10 ms, and so does a
+ *  sideways drag (4 px a step). It has no upper end: the form does not know the track's length, as before. */
+export const CUE_TIME_FIELD = {
+  min: 0,
+  step: 100,
+  coarse: 10,
+  fine: 0.1,
+  pxPerStep: 4,
+  format: formatCueTime,
+  parse: parseCueTime,
+  hint: "Σύρε ή γράψε χρόνο · βέλη ±0,1 s · Shift ±1 s · Option ±10 ms",
+} as const;
 
 function CueGlyph({ kind, className }: { kind: TrackCueKind; className?: string }) {
   const Icon = kind === "entry" ? SkipBack : kind === "exit" ? SkipForward : Pin;
@@ -96,28 +112,23 @@ function CueEditForm({ cue, ordinal, state, onClose }: { cue: TrackCue; ordinal:
   const initialCue = useRef(cue).current;
   const [label, setLabel] = useState(initialCue.label ?? "");
   const [kind, setKind] = useState(initialCue.kind);
-  const [timestamp, setTimestamp] = useState(formatCueTime(initialCue.position_ms));
+  // The time in milliseconds. Dragging, the arrows and a typed m:ss.SSS change only this: «Αποθήκευση» writes it.
+  const [positionMs, setPositionMs] = useState(initialCue.position_ms);
+  // Enter in the field takes the typed time and submits in one key press: the save reads the time from here.
+  const position = useRef(initialCue.position_ms);
+  // The field holds text that is no time (it keeps it and says so on blur or Enter): the save refuses.
+  const [badTime, setBadTime] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const submitting = useRef(false);
   const pending = state.pendingCueIds.has(cue.id);
 
-  function adjust(delta: number) {
-    const ms = parseCueTime(timestamp);
-    if (ms === null || !Number.isSafeInteger(ms + delta)) {
-      setError("Γράψε χρόνο στη μορφή m:ss.SSS, π.χ. 1:02.350.");
-      return;
-    }
-    setTimestamp(formatCueTime(Math.max(0, ms + delta)));
-    setError(null);
-  }
-
   async function save() {
     if (submitting.current || pending) return;
-    const position_ms = parseCueTime(timestamp);
-    if (position_ms === null) {
-      setError("Γράψε χρόνο στη μορφή m:ss.SSS, π.χ. 1:02.350.");
+    if (badTime) {
+      setError(CUE_TIME_FORMAT);
       return;
     }
+    const position_ms = position.current;
     const changes: TrackCueUpdate = {};
     if (position_ms !== initialCue.position_ms) changes.position_ms = position_ms;
     if (kind !== initialCue.kind) changes.kind = kind;
@@ -164,22 +175,17 @@ function CueEditForm({ cue, ordinal, state, onClose }: { cue: TrackCue; ordinal:
         </div>
         <div className="space-y-1">
           <label className="text-xs text-cm-muted" htmlFor={`${id}-time`}>Χρόνος m:ss.SSS</label>
-          <Input
+          <ScrubField
+            {...CUE_TIME_FIELD}
             id={`${id}-time`}
-            value={timestamp}
+            value={positionMs}
             disabled={pending}
-            onChange={(event) => { setTimestamp(event.target.value); setError(null); }}
-            className="h-8 font-mono text-xs tabular-nums"
-            autoComplete="off"
-            spellCheck={false}
-            aria-invalid={parseCueTime(timestamp) === null}
+            onChange={(ms) => { position.current = ms; setPositionMs(ms); setError(null); }}
+            onInvalid={(text) => { setBadTime(text !== null); setError(text !== null ? CUE_TIME_FORMAT : null); }}
+            className="w-full text-xs"
             aria-describedby={error ? `${id}-error` : undefined}
           />
         </div>
-      </div>
-      <div className="flex justify-end gap-1">
-        <Button type="button" variant="outline" size="xs" disabled={pending} onClick={() => adjust(-100)} aria-label="Μετακίνηση cue 0,1 δευτερόλεπτο νωρίτερα">−0.1s</Button>
-        <Button type="button" variant="outline" size="xs" disabled={pending} onClick={() => adjust(100)} aria-label="Μετακίνηση cue 0,1 δευτερόλεπτο αργότερα">+0.1s</Button>
       </div>
       <div className="space-y-1">
         <label className="text-xs text-cm-muted" htmlFor={`${id}-label`}>Ετικέτα (προαιρετική)</label>
