@@ -36,6 +36,7 @@ import { useTrackCues } from "../lib/trackCues";
 import { Slider } from "./ui/slider";
 import { PitchStrip } from "./PitchStrip";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
+import { Tip } from "./ui/tooltip";
 import { usePlaybackProcessing } from "../lib/usePlaybackProcessing";
 import { deckGraphLevel, disposePlayback, hasPlaybackGraph, playbackContext, resetLimiter, setPlaybackTone, setPlaybackTrim, setPlaybackVolume } from "../lib/playbackAudio";
 import { elementMedia, type MediaLike } from "../lib/media";
@@ -1027,14 +1028,17 @@ export default function MiniPlayer({
   );
   // Sync sits with the transport, lit in the deck colour while this deck is locked to the other one (the controller's LED does the same).
   const syncNote = locked ? foldNote(syncFold) : null;
+  // Its explanation is the app's bubble; off the engine the button is disabled, so the reason stays a native title.
   const syncButton = (
+    <Tip text={syncNote ? syncNote.title : "Sync: κλειδώνει tempo και beats στο άλλο deck. Ξαναπάτα για να το αφήσεις."}>
     <button type="button" disabled={!onEngine} onClick={syncDeck} aria-label={`Sync Deck ${deck}${syncNote ? ` ${syncNote.label}` : ""}`} aria-pressed={locked}
-      title={!onEngine ? "Φόρτωσε ξανά το track για Sync" : syncNote ? syncNote.title : "Sync: κλειδώνει tempo και beats στο άλλο deck. Ξαναπάτα για να το αφήσεις."}
+      title={!onEngine ? "Φόρτωσε ξανά το track για Sync" : undefined}
       className={cn("flex h-8 shrink-0 items-center rounded-lg border px-2.5 font-mono text-[11px] font-semibold tracking-[0.06em] outline-none @max-[260px]/deckinfo:px-2 @max-[215px]/deckinfo:px-1.5 transition-[color,background-color,border-color,scale] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-cm-cyan disabled:opacity-40 motion-safe:enabled:active:scale-[0.96]",
         locked ? "border-[color-mix(in_oklch,var(--deck)_60%,transparent)] bg-[color-mix(in_oklch,var(--deck)_24%,transparent)] text-[var(--deck)]"
           : "border-cm-line/30 bg-cm-contrast/8 text-cm-text/85 enabled:hover:border-cm-line/50 enabled:hover:text-cm-text")}>
       SYNC{syncNote && <span className="ml-1">{syncNote.label}</span>}
     </button>
+    </Tip>
   );
   // Two-deck panel: this deck's scrolling lane goes into its lane of the shared screen.
   const lanePortal = twoDeck && view.wave && view.mode === "full" && createPortal(
@@ -1105,10 +1109,12 @@ export default function MiniPlayer({
           <span className={cn("flex size-5 items-center justify-center rounded-md font-mono text-[10px] font-semibold ring-1 ring-inset transition-colors duration-200",
             playing && !error ? (deck === "A" ? "bg-cm-deck-a/20 text-cm-deck-a ring-cm-deck-a/45" : "bg-cm-deck-b/20 text-cm-deck-b ring-cm-deck-b/45") : "bg-cm-line/5 text-cm-muted ring-cm-line/15")}>{deck}</span>
         )}
-        <button type="button" onClick={() => eject(deck)} aria-label={`Αφαίρεση track από το Deck ${deck}`} title="Αφαίρεση track"
+        <Tip text="Αφαίρεση track">
+        <button type="button" onClick={() => eject(deck)} aria-label={`Αφαίρεση track από το Deck ${deck}`}
           className="flex size-5 items-center justify-center rounded-md text-cm-muted transition motion-safe:active:scale-95 duration-100 ease-out hover:bg-cm-cyan/10 hover:text-cm-cyan focus-visible:outline-2 focus-visible:outline-cm-cyan cursor-pointer">
           <Eject className="size-3.5" />
         </button>
+        </Tip>
       </div>
 
       <div data-player-layout className={cn("mx-auto flex h-full w-full max-w-[1800px] min-w-0", twoDeck ? "items-stretch gap-3" : "items-center gap-2 md:gap-3 lg:gap-4", mirrored && !twoDeck && "flex-row-reverse", twoDeck && (mirrored ? "justify-start" : "justify-end"))}>
@@ -1191,12 +1197,14 @@ export default function MiniPlayer({
       {/* Volume and BPM/key badges adapt to this deck's available width. */}
       {!twoDeck && <div className="flex w-[108px] shrink-0 flex-col-reverse items-center gap-3 @max-4xl/player:w-[86px]">
         {!twoDeck && <Popover>
+          <Tip text={`Ένταση ${Math.round(volume * 100)}%`}>
           <PopoverTrigger asChild>
-            <button data-playback-shortcuts type="button" aria-label="Έλεγχος έντασης" title={`Ένταση ${Math.round(volume * 100)}%`}
+            <button data-playback-shortcuts type="button" aria-label="Έλεγχος έντασης"
               className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-cm-muted transition hover:bg-cm-cyan/10 hover:text-cm-cyan focus-visible:outline-2 focus-visible:outline-cm-cyan cursor-pointer">
               {volume > 0 ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
             </button>
           </PopoverTrigger>
+          </Tip>
           <PopoverContent side="top" align="center" aria-label="Ένταση ήχου" className="flex w-14 flex-col items-center gap-2 rounded-lg p-3">
             <Slider orientation="vertical" min={0} max={1} step={0.01} value={[volume]}
               onValueChange={([value]) => changeVolume(value)}

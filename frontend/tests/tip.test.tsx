@@ -84,3 +84,11 @@ test("the deck and mixer controls use the app's tooltip; a disabled one keeps it
   expect(read("components/BankPads.tsx")).toContain("title={face.title}");
   expect(read("components/DeckRatingStrip.tsx")).toContain('<Tip text="Κατάσταση">');
 });
+
+test("the player's Sync, eject and volume buttons use the app's tooltip; Sync off the engine keeps its native reason", () => {
+  const player = read("components/MiniPlayer.tsx");
+  expect(player).toContain('<Tip text={syncNote ? syncNote.title : "Sync: κλειδώνει tempo και beats στο άλλο deck. Ξαναπάτα για να το αφήσεις."}>');
+  expect(player).toContain('title={!onEngine ? "Φόρτωσε ξανά το track για Sync" : undefined}');
+  expect(player).toContain('<Tip text="Αφαίρεση track">');
+  expect(player).toContain("<Tip text={`Ένταση ${Math.round(volume * 100)}%`}>");
+});
