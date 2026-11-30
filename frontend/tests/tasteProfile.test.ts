@@ -1,7 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import * as taste from "../src/lib/tasteProfile";
+import { valueLabel, fieldLabel } from "../src/lib/labels";
 import {
+  BANDS, FLOOR_RISK_MEANING, GROUP_LABEL, OLD_ROLE_LABEL, ROLE_LABEL, ROLE_MEANING, SCALE_MEANING, STATUS_MEANING,
+  VOICE_LABEL, VOICE_MEANING, bandCaption, bandName, floorRiskInheritedText, roleParts, voiceChip,
   BAND_SCALES, BAND_VALUES, FLOOR_RISK_VALUES, OLD_ROLE_VALUES, ROLE_VALUES, VOICE_VALUES,
   RISK_WEIRDNESS_MIN, bandCount, bandOf, bandQuery, bandRange, bandValue, floorRisk, floorRiskFromWeirdness, type BandScale,
 } from "../src/lib/tasteProfile";
@@ -100,5 +104,88 @@ describe("«Ρίσκο για το floor», against the backend's vectors", () =
   test("the search token has a Greek chip, negated too", () => {
     expect(parseQueryChips("risky").map(c => c.label)).toEqual(["ρίσκο για το floor"]);
     expect(parseQueryChips("-risky").map(c => c.label)).toEqual(["όχι ρίσκο για το floor"]);
+  });
+});
+
+describe("the taste profile's words", () => {
+  test("every band has a name and a meaning: five, five and three", () => {
+    expect(BAND_SCALES.map(scale => BANDS[scale].length)).toEqual([5, 5, 3]);
+    for (const scale of BAND_SCALES) {
+      expect(BANDS[scale].length).toBe(bandCount(scale));
+      expect(SCALE_MEANING[scale].trim()).not.toBe("");
+      const names = BANDS[scale].map(band => band.name);
+      expect(new Set(names).size).toBe(names.length);
+      for (const band of BANDS[scale]) {
+        expect(band.name.trim()).not.toBe("");
+        expect(band.meaning.trim().length).toBeGreaterThan(10);
+      }
+    }
+    expect(BANDS.energy.map(b => b.name)).toEqual(["ηρεμία", "ζέσταμα", "ροή", "ώθηση", "αιχμή"]);
+    expect(BANDS.darkness.map(b => b.name)).toEqual(["καθόλου", "λίγο", "αρκετό", "πολύ", "βαθύ σκοτάδι"]);
+    expect(BANDS.melody.map(b => b.name)).toEqual(["υφή", "μοτίβα", "μελωδικό"]);
+  });
+
+  test("every status, role and voice value has its words", () => {
+    for (const status of STATUS_VALUES) expect(STATUS_MEANING[status].trim()).not.toBe("");
+    expect(Object.keys(STATUS_MEANING).sort()).toEqual([...STATUS_VALUES].sort());
+    expect(Object.keys(ROLE_LABEL)).toEqual([...ROLE_VALUES]);
+    expect(Object.keys(ROLE_MEANING)).toEqual([...ROLE_VALUES]);
+    expect(Object.keys(OLD_ROLE_LABEL)).toEqual([...OLD_ROLE_VALUES]);
+    expect(Object.keys(VOICE_LABEL)).toEqual([...VOICE_VALUES]);
+    expect(Object.keys(VOICE_MEANING)).toEqual([...VOICE_VALUES]);
+    expect(ROLE_LABEL).toEqual({ opener: "άνοιγμα", bridge: "γέφυρα", reset: "ανάσα", closer: "κλείσιμο" });
+    expect(Object.values(GROUP_LABEL)).toEqual(["Γρήγορη βαθμολογία", "Ρόλος και υποείδος", "Προαιρετικά", "Μετρημένα"]);
+  });
+
+  test("no line of copy shows an internal key", () => {
+    const texts: string[] = [];
+    const collect = (value: unknown) => {
+      if (typeof value === "string") texts.push(value);
+      else if (Array.isArray(value)) value.forEach(collect);
+      else if (value && typeof value === "object") Object.values(value).forEach(collect);
+    };
+    for (const [name, value] of Object.entries(taste)) {
+      if (/(_VALUES|^BAND_SCALES)$/.test(name) || typeof value === "function") continue; // the stored words themselves
+      collect(value);
+    }
+    texts.push(floorRiskInheritedText(8), bandCaption("energy", 7), bandCaption("melody", null), FLOOR_RISK_MEANING);
+    expect(texts.length).toBeGreaterThan(50);
+    for (const text of texts) {
+      expect(text).not.toMatch(/\b(opener|weapon|closer|bridge|reset|set_role|crowd_risk|vocal_density|risky|undefined|null)\b/);
+    }
+  });
+
+  test("a value reads as its band's name; an older value that is not the band's own is shown beside it", () => {
+    expect(bandName("energy", 7)).toBe("ώθηση");
+    expect(bandName("energy", 0)).toBe("ηρεμία");
+    expect(bandName("melody", 5)).toBe("μοτίβα");
+    expect(bandName("darkness", null)).toBeNull();
+    expect(bandName("darkness", undefined)).toBeNull();
+    expect(bandCaption("energy", null)).toBe("—");
+    expect(bandCaption("energy", undefined)).toBe("—");
+    expect(bandCaption("energy", 8)).toBe("ώθηση");
+    expect(bandCaption("energy", 7)).toBe("ώθηση · αποθηκευμένη τιμή 7");
+    expect(bandCaption("darkness", 0)).toBe("καθόλου · αποθηκευμένη τιμή 0");
+    expect(bandCaption("melody", 8)).toBe("μελωδικό");
+    expect(bandCaption("melody", 10)).toBe("μελωδικό · αποθηκευμένη τιμή 10");
+  });
+
+  test("a stored role list splits as the backend splits it; the voice chip shows only a voice", () => {
+    expect(roleParts(null)).toEqual([]);
+    expect(roleParts("")).toEqual([]);
+    expect(roleParts(" bridge , opener,")).toEqual(["bridge", "opener"]);
+    expect(voiceChip("vocal")).toBe("φωνητικό");
+    expect(voiceChip("samples")).toBe("ομιλία");
+    for (const voice of ["none", "", null, undefined, "dense"]) expect(voiceChip(voice)).toBeNull();
+    expect(floorRiskInheritedText(8)).toBe("Μετρά ως ρίσκο από την παλιά «Ιδιορρυθμία» (8), μέχρι να διαλέξεις.");
+  });
+
+  test("labels.ts reads the role words from here: «reset» is «ανάσα»", () => {
+    expect(valueLabel("reset")).toBe("ανάσα");
+    expect(valueLabel("opener")).toBe("άνοιγμα");
+    expect(["bridge", "closer", "peak", "builder", "afterhours"].map(v => valueLabel(v))).toEqual(["γέφυρα", "κλείσιμο", "κορύφωση", "χτίσιμο", "afterhours"]);
+    expect(valueLabel("safe_blend")).toBe("ασφαλές blend");
+    expect(valueLabel("dramatic_cut")).toBe("δραματικό cut");
+    expect(["vocal", "crowd", "transition", "substyle"].map(f => fieldLabel(f, "dj"))).toEqual(["φωνή", "ρίσκο για το floor", "ρόλος μετάβασης", "υποείδος"]);
   });
 });

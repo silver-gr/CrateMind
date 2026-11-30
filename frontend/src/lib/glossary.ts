@@ -3,7 +3,15 @@
 // mixer in lib/mixer.ts, the limiters in lib/audio/masterBus.ts, the transition chips in lib/transitions/planner.ts, the
 // meter's peak hold in lib/masterMeter.ts, the facts row in lib/deckFacts.ts).
 // Text between backticks is search syntax, shown as code. `id` is the anchor other pages link to (/glossary#lufs).
+import { statusLabel } from "./labels";
+import type { LibraryProfile } from "./prefs";
 import { normalizeSearch } from "./settingsSections";
+import {
+  BANDS, FLOOR_RISK_LABEL, FLOOR_RISK_MEANING, OLD_ROLE_LABEL, RISK_WEIRDNESS_MIN, ROLE_FIELD_MEANING, ROLE_LABEL,
+  ROLE_MEANING, ROLE_VALUES, SCALE_MEANING, STATUS_FIELD_MEANING, STATUS_MEANING, VOICE_FIELD_MEANING, VOICE_LABEL,
+  VOICE_MEANING, VOICE_VALUES, bandRange, type BandScale,
+} from "./tasteProfile";
+import { STATUS_VALUES } from "./types";
 
 export interface GlossaryTerm {
   id: string;
@@ -16,13 +24,74 @@ export interface GlossaryTerm {
   act: string;
   /** Related entries, by id. */
   see?: string[];
+  /** A term of the DJ profile only: left out of the therapy profile's glossary. */
+  djOnly?: true;
 }
 
 // The «MAX» sentence of the safety limiter's entry; it and the Maximizer entry exist only where the Maximizer is built in.
 const MAX_SENTENCE = " Όσο το «MAX» είναι ανοιχτό, κάνει αυτό τη δουλειά του limiter ασφαλείας.";
 
-/** Every entry, the Maximizer's included. The page shows glossaryFor(MAXIMIZER_BUILT). */
-export const GLOSSARY_ALL: readonly GlossaryTerm[] = [
+// The taste profile's entries (DJ profile only). Their words come from lib/tasteProfile.ts, so a band's name or meaning
+// is written once and the controls, their tooltips and these entries cannot drift apart.
+const lines = (rows: readonly { name: string; meaning: string }[]) => rows.map(row => `${row.name}: ${row.meaning}`).join("\n");
+
+function bandTerm(id: BandScale, term: string, aka: string, see: string[]): GlossaryTerm {
+  const ranges = BANDS[id].map((band, i) => `«${band.name}» ${bandRange(id, i + 1).join("–")}`).join(", ");
+  return {
+    id, term, aka, see, djOnly: true,
+    what: SCALE_MEANING[id],
+    hear: lines(BANDS[id]),
+    act: `Πάτα μια ζώνη για να τη δώσεις και ξανά τη φωτισμένη για να την καθαρίσεις. Μια τιμή που έδωσες παλιότερα στην κλίμακα 1–10 διαβάζεται στη ζώνη της (${ranges}) και δεν ξαναγράφεται.`,
+  };
+}
+
+const TASTE_TERMS: readonly GlossaryTerm[] = [
+  {
+    id: "status",
+    term: "Κατάσταση",
+    aka: "status banger εγκεκριμένο δοκιμή αποσυρμένο απόφυγε άγνωστο",
+    djOnly: true,
+    what: STATUS_FIELD_MEANING,
+    hear: lines(STATUS_VALUES.map(status => ({ name: statusLabel(status, "dj"), meaning: STATUS_MEANING[status] }))),
+    act: "Τη διαλέγεις στο «Κομμάτι» της Βιβλιοθήκης, στο «Χαρακτηρισμός tracks» και, με τη «Γρήγορη βαθμολογία», κάτω από κάθε deck. Οι προτάσεις για το επόμενο track προτιμούν τα εγκεκριμένα και τα bangers και δεν δείχνουν ποτέ τα αποσυρμένα και τα «απόφυγε».",
+    see: ["energy", "floor-risk"],
+  },
+  bandTerm("energy", "Ενέργεια", "energy ηρεμία ζέσταμα ροή ώθηση αιχμή ζώνη βαθμολογία", ["darkness", "melody", "set-role"]),
+  bandTerm("darkness", "Σκοτεινότητα", "darkness σκοτάδι σκοτεινό φωτεινό πρωινό νυχτερινό ζώνη", ["energy", "melody"]),
+  bandTerm("melody", "Μελωδία", "melody μελωδικό υφή μοτίβα τονικό ζώνη", ["energy", "darkness"]),
+  {
+    id: "set-role",
+    term: "Ρόλος στο set",
+    aka: "role ρόλος άνοιγμα γέφυρα ανάσα κλείσιμο opener bridge closer",
+    djOnly: true,
+    what: ROLE_FIELD_MEANING,
+    hear: lines(ROLE_VALUES.map(role => ({ name: ROLE_LABEL[role], meaning: ROLE_MEANING[role] }))),
+    act: `Πάτα ένα ρόλο για να τον δώσεις και ξανά για να τον βγάλεις. Οι παλιοί ρόλοι «${OLD_ROLE_LABEL.peak}», «${OLD_ROLE_LABEL.builder}» και «${OLD_ROLE_LABEL.afterhours}» μένουν στα tracks που τους έχουν και βρίσκονται με την αναζήτηση (\`role:peak\`), αλλά δεν προσφέρονται πια.`,
+    see: ["energy"],
+  },
+  {
+    id: "voice",
+    term: "Φωνή",
+    aka: "vocal φωνητικό φωνητικά ομιλία samples χωρίς φωνή",
+    djOnly: true,
+    what: VOICE_FIELD_MEANING,
+    hear: lines(VOICE_VALUES.map(voice => ({ name: VOICE_LABEL[voice], meaning: VOICE_MEANING[voice] }))),
+    act: "Τη διαλέγεις στα «Προαιρετικά». Η αναζήτηση `vocal:vocal` βρίσκει τα φωνητικά.",
+    see: ["floor-risk"],
+  },
+  {
+    id: "floor-risk",
+    term: FLOOR_RISK_LABEL,
+    aka: "risky ρίσκο ιδιορρυθμία κοινό floor",
+    djOnly: true,
+    what: FLOOR_RISK_MEANING,
+    hear: `Αν δεν έχεις πατήσει ποτέ τον διακόπτη, μια παλιά «Ιδιορρυθμία» ${RISK_WEIRDNESS_MIN} ή πάνω μετρά ως ρίσκο. Μόλις τον πατήσεις, προς οποιαδήποτε πλευρά, μετρά μόνο ο διακόπτης.`,
+    act: "Η αναζήτηση `risky` και το έτοιμο φίλτρο «Ρίσκο» βρίσκουν αυτά τα tracks· τα αποσυρμένα και τα «απόφυγε» βρίσκονται με το `status:`.",
+    see: ["status", "voice"],
+  },
+];
+
+const BASE_TERMS: readonly GlossaryTerm[] = [
   {
     id: "db",
     term: "dB (ντεσιμπέλ)",
@@ -266,11 +335,16 @@ export const GLOSSARY_ALL: readonly GlossaryTerm[] = [
   },
 ];
 
-/** The entries for a build: without the Maximizer (every CI and release build), its entry, its «Δες επίσης» links and
- *  the «MAX» sentence are left out. */
-export function glossaryFor(maximizer: boolean): readonly GlossaryTerm[] {
-  if (maximizer) return GLOSSARY_ALL;
-  return GLOSSARY_ALL.filter(t => t.id !== "maximizer").map(t => ({
+/** Every entry, the Maximizer's and the DJ profile's included. The page shows glossaryFor(MAXIMIZER_BUILT, profile). */
+export const GLOSSARY_ALL: readonly GlossaryTerm[] = [...BASE_TERMS, ...TASTE_TERMS];
+
+/** The entries for a build and a profile: without the Maximizer (every CI and release build), its entry, its
+ *  «Δες επίσης» links and the «MAX» sentence are left out; in therapy, so are the DJ taste profile's entries
+ *  (they cross-reference only each other). */
+export function glossaryFor(maximizer: boolean, profile: LibraryProfile = "dj"): readonly GlossaryTerm[] {
+  const all = profile === "therapy" ? GLOSSARY_ALL.filter(t => !t.djOnly) : GLOSSARY_ALL;
+  if (maximizer) return all;
+  return all.filter(t => t.id !== "maximizer").map(t => ({
     ...t,
     act: t.act.replace(MAX_SENTENCE, ""),
     see: t.see?.filter(id => id !== "maximizer"),

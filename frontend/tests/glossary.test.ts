@@ -7,9 +7,86 @@ import { PEAK_HOLD_MS } from "../src/lib/masterMeter";
 import { readFileSync } from "node:fs";
 import { NAME_STATUSES, NAME_STATUS_COUNT_LABEL, NAMES_TOKENS, UNKNOWN_ARTIST } from "../src/lib/namesLabels";
 import { SETTINGS_ANCHORS, SETTINGS_SECTIONS } from "../src/lib/settingsSections";
+import { statusLabel } from "../src/lib/labels";
+import {
+  BANDS, BAND_SCALES, FLOOR_RISK_LABEL, RISK_WEIRDNESS_MIN, SCALE_MEANING, STATUS_MEANING, bandCount, bandRange,
+} from "../src/lib/tasteProfile";
+import { STATUS_VALUES } from "../src/lib/types";
 
 const byId = (id: string) => GLOSSARY.find(t => t.id === id)!;
 const text = (id: string) => { const t = byId(id); return `${t.what} ${t.hear} ${t.act}`.replace(/−/g, "-"); };
+
+describe("the taste profile's entries", () => {
+  const TASTE_IDS = ["status", "energy", "darkness", "melody", "set-role", "voice", "floor-risk"];
+
+  test("the seven are in the DJ profile's glossary and absent from therapy's", () => {
+    for (const maximizer of [true, false]) {
+      const dj = glossaryFor(maximizer, "dj").map(t => t.id);
+      const therapy = glossaryFor(maximizer, "therapy").map(t => t.id);
+      for (const id of TASTE_IDS) {
+        expect(dj).toContain(id);
+        expect(therapy).not.toContain(id);
+      }
+      expect(dj.length - therapy.length).toBe(TASTE_IDS.length);
+      expect(glossaryFor(maximizer).map(t => t.id)).toEqual(dj); // the DJ profile is the default
+    }
+    expect(GLOSSARY.filter(t => t.djOnly).map(t => t.id)).toEqual(TASTE_IDS);
+  });
+
+  test("anchors and cross-references hold in both profiles", () => {
+    for (const profile of ["dj", "therapy"] as const) for (const maximizer of [true, false]) {
+      const terms = glossaryFor(maximizer, profile);
+      const ids = terms.map(t => t.id);
+      expect(new Set(ids).size).toBe(ids.length);
+      for (const id of ids) expect(id).toMatch(/^[a-z][a-z0-9-]*$/);
+      for (const t of terms) for (const id of t.see ?? []) {
+        expect(ids).toContain(id);
+        expect(id).not.toBe(t.id);
+      }
+    }
+    // a DJ-only entry is linked only from DJ-only entries, so therapy never loses a link
+    for (const t of GLOSSARY) if (!t.djOnly) for (const id of t.see ?? []) expect(TASTE_IDS).not.toContain(id);
+  });
+
+  test("each scale's entry names its bands with their meanings and their stored ranges", () => {
+    for (const scale of BAND_SCALES) {
+      const entry = byId(scale);
+      expect(entry.what).toBe(SCALE_MEANING[scale]);
+      expect(entry.hear.split("\n")).toHaveLength(bandCount(scale));
+      BANDS[scale].forEach((band, i) => {
+        expect(entry.hear).toContain(`${band.name}: ${band.meaning}`);
+        expect(entry.act).toContain(`«${band.name}» ${bandRange(scale, i + 1).join("–")}`);
+      });
+    }
+    expect(byId("energy").act).toContain("«ηρεμία» 0–2, «ζέσταμα» 3–4, «ροή» 5–6, «ώθηση» 7–8, «αιχμή» 9–10");
+    expect(byId("melody").act).toContain("«υφή» 0–3, «μοτίβα» 4–6, «μελωδικό» 7–10");
+  });
+
+  test("the status entry names all six statuses, the role entry the four roles and the three older ones", () => {
+    const status = byId("status").hear;
+    for (const label of ["άγνωστο", "δοκιμή", "εγκεκριμένο", "banger", "αποσυρμένο", "απόφυγε"]) expect(status).toContain(`${label}: `);
+    expect(status.split("\n")).toHaveLength(STATUS_VALUES.length);
+    for (const value of STATUS_VALUES) expect(status).toContain(`${statusLabel(value, "dj")}: ${STATUS_MEANING[value]}`);
+    const role = byId("set-role");
+    for (const label of ["άνοιγμα", "γέφυρα", "ανάσα", "κλείσιμο"]) expect(role.hear).toContain(`${label}: `);
+    for (const label of ["κορύφωση", "χτίσιμο", "afterhours"]) expect(role.act).toContain(`«${label}»`);
+    for (const label of ["χωρίς φωνή", "ομιλία / samples", "φωνητικό"]) expect(byId("voice").hear).toContain(`${label}: `);
+  });
+
+  test("the floor-risk entry gives the code's threshold and the search token", () => {
+    expect(byId("floor-risk").term).toBe(FLOOR_RISK_LABEL);
+    expect(byId("floor-risk").hear).toContain(`«Ιδιορρυθμία» ${RISK_WEIRDNESS_MIN} ή πάνω`);
+    expect(byId("floor-risk").act).toContain("`risky`");
+  });
+
+  test("no entry shows a stored word outside search syntax", () => {
+    for (const id of TASTE_IDS) {
+      const t = byId(id);
+      const prose = `${t.term} ${t.what} ${t.hear} ${t.act}`.split("`").filter((_, i) => i % 2 === 0).join(" ");
+      expect(prose).not.toMatch(/\b(opener|weapon|closer|set_role|crowd_risk|vocal_density|personal_status|undefined|null)\b/);
+    }
+  });
+});
 
 describe("glossary", () => {
   test("every term has a name and all three parts", () => {

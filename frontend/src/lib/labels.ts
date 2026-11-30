@@ -1,4 +1,5 @@
 import { getPref, type LibraryProfile } from "./prefs";
+import { OLD_ROLE_LABEL, ROLE_LABEL } from "./tasteProfile";
 import { STATUS_VALUES } from "./types";
 
 export type Axis = "energy" | "darkness" | "valence";
@@ -61,6 +62,10 @@ const FIELD_LABELS: Record<string, string> = {
   mixability: "mixability",
   confidence: "σιγουριά",
   role: "ρόλος",
+  vocal: "φωνή",
+  crowd: "ρίσκο για το floor",
+  transition: "ρόλος μετάβασης",
+  substyle: "υποείδος",
   break: "break",
   tolerance: "ανοχή",
   status: "κατάσταση",
@@ -99,13 +104,13 @@ const VALUE_LABELS: Record<string, string> = {
   can_cut_into: "δέχεται cut-in",
   can_cut_out_of: "βγαίνει με cut-out",
   testing: "δοκιμή",
-  bridge: "γέφυρα",
-  peak: "κορύφωση",
-  reset: "reset",
-  builder: "χτίσιμο",
-  closer: "κλείσιμο",
+  // «Ρόλος στο set»: the four offered and the three older ones, written once in tasteProfile.ts.
+  ...ROLE_LABEL,
+  ...OLD_ROLE_LABEL,
   afterglow: "afterglow",
-  afterhours: "afterhours",
+  // transition_role: no screen sets it; shown among a track's older fields.
+  safe_blend: "ασφαλές blend",
+  dramatic_cut: "δραματικό cut",
   native: "φυσικό",
   can_push_up: "ανεβαίνει",
   can_push_down: "κατεβαίνει",

@@ -88,3 +88,127 @@ export function floorRisk(p: RiskFields | null | undefined): boolean {
   if (!p) return false;
   return switchSet(p) ? p.crowd_risk === "risky" : floorRiskFromWeirdness(p);
 }
+
+// --- the words: band names and one-line meanings (informal singular) ---
+// The one place they are written: the controls, the tooltips and «Λεξικό όρων» all read them from here.
+// This file must not import labels.ts (labels.ts builds its role labels from here).
+
+export type Band = { name: string; meaning: string };
+
+export const BANDS: Record<BandScale, readonly Band[]> = {
+  energy: [
+    { name: "ηρεμία", meaning: "Αφήνει το floor να ξεκουραστεί ή να σταματήσει: εισαγωγή χωρίς beat, interlude, track σε μισό tempo. Σπάνιο στα χορευτικά." },
+    { name: "ζέσταμα", meaning: "Κρατά το floor σε κίνηση χωρίς να το σπρώχνει· πιο μαλακό απ' ό,τι είναι συνήθως το είδος του." },
+    { name: "ροή", meaning: "Η σταθερή ορμή του είδους του· μπορείς να την κρατήσεις μια ώρα." },
+    { name: "ώθηση", meaning: "Ανεβάζει το floor πάνω από αυτό το σταθερό επίπεδο." },
+    { name: "αιχμή", meaning: "Το πιο σκληρό που φτάνει το είδος του· ένα set έχει λίγα τέτοια." },
+  ],
+  darkness: [
+    { name: "καθόλου", meaning: "Τίποτα σκοτεινό: φωτεινό, ζεστό ή απλώς ουδέτερο." },
+    { name: "λίγο", meaning: "Μια σοβαρή ή σφιγμένη άκρη, αλλά όχι σκοτεινό track." },
+    { name: "αρκετό", meaning: "Καθαρά σκοτεινό: στριμμένο, νυχτερινό." },
+    { name: "πολύ", meaning: "Σκοτεινό από την αρχή ως το τέλος: βαρύ, απειλητικό." },
+    { name: "βαθύ σκοτάδι", meaning: "Ψυχρό, δαιμονικό, σαν ταινία τρόμου." },
+  ],
+  melody: [
+    { name: "υφή", meaning: "Μπάσο μίας νότας και χωρίς τονικά pads ή leads: θόρυβοι, κρουστά, FX. Το key σχεδόν δεν μετρά." },
+    { name: "μοτίβα", meaning: "Λίγα τονικά μέρη: μπάσο που κινείται ανάμεσα σε νότες, σύντομα riffs, ένα pad πού και πού." },
+    { name: "μελωδικό", meaning: "Μελωδία, συγχορδίες ή μπάσο που περπατά πάνω σε νότες κρατούν το track. Το key μετρά." },
+  ],
+};
+
+export const SCALE_MEANING: Record<BandScale, string> = {
+  energy: "Τι κάνει το track σε ένα floor που ήδη χορεύει στο είδος του. Βαθμολόγησέ το σε σχέση με το είδος του, όχι με όλη τη βιβλιοθήκη.",
+  darkness: "Πόσο σκοτάδι έχει το track, στην ίδια κλίμακα για όλα τα είδη. Το «καθόλου» καλύπτει και το φωτεινό και το ουδέτερο.",
+  melody: "Πόσο τονικό υλικό έχει το track: μελωδίες, συγχορδίες και μπάσο που αλλάζει νότες.",
+};
+
+export const STATUS_FIELD_MEANING = "Πόσο δοκιμασμένο είναι το track για σένα.";
+
+/** One line per status (types.ts STATUS_VALUES). */
+export const STATUS_MEANING: Record<string, string> = {
+  unknown: "Δεν το έχεις κρίνει ακόμη.",
+  testing: "Το διάλεξες για να το δοκιμάσεις σε set.",
+  approved: "Δουλεύει, το παίζεις.",
+  weapon: "Δοκιμασμένο, ανεβάζει κάθε floor.",
+  retired: "Δούλεψε κάποτε, το ξεκουράζεις για τώρα.",
+  avoid: "Δεν δουλεύει, μην το παίξεις.",
+};
+
+export const ROLE_FIELD_MEANING = "Μόνο για track με ειδική δουλειά, που η ενέργεια δεν τη λέει. Ένα συνηθισμένο track μένει χωρίς ρόλο.";
+
+export const ROLE_LABEL: Record<RoleValue, string> = {
+  opener: "άνοιγμα",
+  bridge: "γέφυρα",
+  reset: "ανάσα",
+  closer: "κλείσιμο",
+};
+
+export const ROLE_MEANING: Record<RoleValue, string> = {
+  opener: "Ξεκινά ένα set: αφήνει χώρο, έχει μακριά είσοδο.",
+  bridge: "Περνά ένα set από ένα είδος, tempo ή διάθεση σε άλλο.",
+  reset: "Σχεδιασμένη ανάσα μετά από κορύφωση· το floor μένει.",
+  closer: "Κλείνει ένα set.",
+};
+
+export const OLD_ROLE_LABEL: Record<OldRoleValue, string> = {
+  peak: "κορύφωση",
+  builder: "χτίσιμο",
+  afterhours: "afterhours",
+};
+
+/** The roles in a stored `set_role` (a comma-separated list). Twin of role_parts in taste_profile.py. */
+export function roleParts(stored: string | null | undefined): string[] {
+  return (stored ?? "").split(",").map(part => part.trim()).filter(Boolean);
+}
+
+export const VOICE_FIELD_MEANING = "Αν το track έχει φωνή. Προαιρετικό.";
+
+export const VOICE_LABEL: Record<VoiceValue, string> = {
+  none: "χωρίς φωνή",
+  samples: "ομιλία / samples",
+  vocal: "φωνητικό",
+};
+
+export const VOICE_MEANING: Record<VoiceValue, string> = {
+  none: "Καθόλου φωνή.",
+  samples: "Ομιλία ή samples από ταινίες.",
+  vocal: "Μια φωνή που τραγουδά ή ψέλνει κρατά το track.",
+};
+
+/** The short chip a set row or a recommendation card shows for a voice; nothing for «χωρίς φωνή», no value or an old word. */
+export function voiceChip(voice: string | null | undefined): string | null {
+  if (voice === "vocal") return "φωνητικό";
+  if (voice === "samples") return "ομιλία";
+  return null;
+}
+
+export const FLOOR_RISK_LABEL = "Ρίσκο για το floor";
+export const FLOOR_RISK_MEANING = "Μπορεί να χωρίσει ή να αδειάσει ένα floor· το παίζεις μόνο για το σωστό κοινό.";
+
+/** Beside the switch while it was never set and an old «Ιδιορρυθμία» counts (floorRiskFromWeirdness). */
+export function floorRiskInheritedText(weirdness: number): string {
+  return `Μετρά ως ρίσκο από την παλιά «Ιδιορρυθμία» (${weirdness}), μέχρι να διαλέξεις.`;
+}
+
+/** The editors' four groups. */
+export const GROUP_LABEL = {
+  fast: "Γρήγορη βαθμολογία",
+  role: "Ρόλος και υποείδος",
+  optional: "Προαιρετικά",
+  measured: "Μετρημένα",
+} as const;
+
+/** The name of the band a stored value reads in; null for no rating. */
+export function bandName(scale: BandScale, value: number | null | undefined): string | null {
+  const band = bandOf(scale, value);
+  return band == null ? null : BANDS[scale][band - 1].name;
+}
+
+/** What a meter says for a value: «—», the band's name, or the name with an older stored value that is not the band's own. */
+export function bandCaption(scale: BandScale, value: number | null | undefined): string {
+  const band = bandOf(scale, value);
+  if (band == null || value == null) return "—";
+  const name = BANDS[scale][band - 1].name;
+  return value === bandValue(scale, band) ? name : `${name} · αποθηκευμένη τιμή ${value}`;
+}

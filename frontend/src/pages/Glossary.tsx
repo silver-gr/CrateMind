@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { EmptyState } from "../components/ui/EmptyState";
 import { GlassPanel } from "../components/ui/GlassPanel";
@@ -9,9 +9,8 @@ import { MAXIMIZER_BUILT } from "../lib/audio/maximizer";
 import { filterGlossary, glossaryFor } from "../lib/glossary";
 import { GLOSSARY_RAIL_WIDTH, glossaryRailed, termInView } from "../lib/glossaryContents";
 import { BookOpen, Search } from "../lib/icons";
+import { usePref } from "../lib/prefs";
 
-// Without the Maximizer (every CI and release build) its entry and every mention of «MAX» are left out.
-const GLOSSARY = glossaryFor(MAXIMIZER_BUILT);
 
 const PARTS = [
   { key: "what", label: "Τι είναι" },
@@ -37,6 +36,10 @@ function TermSearch({ query, onChange, compact }: { query: string; onChange: (va
 
 export default function Glossary() {
   const location = useLocation();
+  // Without the Maximizer (every CI and release build) its entry and every mention of «MAX» are left out;
+  // the DJ taste profile's terms are left out of the therapy profile.
+  const [profile] = usePref("libraryProfile");
+  const GLOSSARY = useMemo(() => glossaryFor(MAXIMIZER_BUILT, profile), [profile]);
   const [query, setQuery] = useState("");
   const queryRef = useRef(query);
   queryRef.current = query;

@@ -423,7 +423,7 @@ export default function ProfileEditor({
               onChange={(v) => set({ set_role: v })}
             />
             <ProfileSelect
-              label="Υποείδος psy"
+              label="Υποείδος"
               value={draft.psy_substyle ?? ""}
               options={substyleOptions}
               info={SUBSTYLE_INFO}
