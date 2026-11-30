@@ -10,7 +10,7 @@ import { cn } from "@/lib/cn";
 
 export type ChoiceTone = "cyan" | "violet" | "rose";
 export type ChoiceSwitchSize = "xs" | "sm";
-export interface ChoiceOption<T extends string> { value: T; label: ReactNode; tone?: ChoiceTone }
+export interface ChoiceOption<T extends string> { value: T; label: ReactNode; tone?: ChoiceTone; /** This option alone cannot be picked. */ disabled?: boolean }
 
 /** A button's place inside the group, as offsetLeft/offsetTop/offsetWidth/offsetHeight give it. */
 export interface ChoiceBox { left: number; top: number; width: number; height: number }
@@ -118,9 +118,10 @@ export function ChoiceSwitch<T extends string>({ value, options, onChange, ariaL
         <span
           aria-hidden="true"
           data-instant={thumb.slide ? undefined : ""}
+          data-disabled={disabled || options[index]?.disabled ? "" : undefined}
           style={{ left: thumb.left, right: thumb.right, top: thumb.top, height: thumb.height, "--cs-l": `${thumb.leftDelayMs}ms`, "--cs-r": `${thumb.rightDelayMs}ms` } as CSSProperties}
           className={cn(
-            "pointer-events-none absolute rounded-md [transition:left_180ms_var(--ease-out)_var(--cs-l),right_180ms_var(--ease-out)_var(--cs-r),background-color_120ms_ease,box-shadow_120ms_ease] data-[instant]:[transition:none] motion-reduce:[transition:none]",
+            "pointer-events-none absolute rounded-md data-[disabled]:opacity-50 [transition:left_180ms_var(--ease-out)_var(--cs-l),right_180ms_var(--ease-out)_var(--cs-r),background-color_120ms_ease,box-shadow_120ms_ease] data-[instant]:[transition:none] motion-reduce:[transition:none]",
             LIT_THUMB[tone],
           )}
         />
@@ -130,7 +131,7 @@ export function ChoiceSwitch<T extends string>({ value, options, onChange, ariaL
           key={option.value}
           type="button"
           aria-pressed={value === option.value}
-          disabled={disabled}
+          disabled={disabled || option.disabled}
           onClick={() => onChange(option.value)}
           className={cn(
             "relative cursor-pointer rounded-md text-xs font-medium text-cm-muted duration-(--cm-dur-fast) hover:text-cm-text focus-visible:ring-2 focus-visible:ring-cm-cyan/60 focus-visible:outline-none disabled:pointer-events-none",

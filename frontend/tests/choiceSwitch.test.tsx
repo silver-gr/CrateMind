@@ -69,8 +69,12 @@ describe("markup", () => {
     expect(html).not.toContain("<span");
     expect(html).toContain("aria-pressed:bg-cm-cyan/14");
   });
-  test("disabled reaches every button", () => {
+  test("disabled reaches every button; one option can be disabled alone", () => {
     expect(group({ disabled: true }).match(/disabled=""/g)!.length).toBe(3);
+    const one = group({ options: [OPTIONS[0], OPTIONS[1], { ...OPTIONS[2], disabled: true }] });
+    expect(one.match(/disabled=""/g)!.length).toBe(1);
+    expect(one).toMatch(/<button[^>]* disabled=""[^>]*>Ανενεργό/);
+    expect(SOURCE).toContain("data-[disabled]:opacity-50"); // the lit box dims with its disabled button
   });
   test("two sizes: 28 px like ChoiceGroup (wrapping), 24 px like the bulk bar", () => {
     expect(group()).toContain("h-7");
