@@ -837,7 +837,12 @@ export class Gate {
     const atkFrames = Math.max(1, (this.attackMs * this.fs) / 1000);
     const maxStep = shape === 4 ? 1 / atkFrames : shape === 1 ? 2 : 2 / edgeFrames;
     // Half the edge in step-phase units, kept inside each state.
-    const d1 = this.duty, d0 = Number.isNaN(this.dutyCur) ? d1 : this.dutyCur;
+    // A duty change moves at most a quarter as fast as the step's own phase, so the closing edge it moves toward stays
+    // inside the slew limit below (4/π of a full edge's top slope); the rest follows in the next quanta. With a
+    // stopped clock nothing sweeps the edge, so the change is taken whole.
+    const d0 = Number.isNaN(this.dutyCur) ? this.duty : this.dutyCur;
+    const dMax = bpf === 0 ? 1 : (0.25 * n * Math.abs(bpf)) / cycle;
+    const d1 = Math.abs(this.duty - d0) <= dMax ? this.duty : d0 + Math.sign(this.duty - d0) * dMax;
     const h = Math.min((0.5 * edgeFrames * Math.abs(bpf)) / cycle, 0.5 * Math.min(d0, 1 - d0, d1, 1 - d1));
     const hp = Math.min((0.5 * edgeFrames * Math.abs(bpf)) / cycle, 0.25);
     // A seek or re-phase: the old phase runs on and crossfades to the new one over one edge (raised cosine).
@@ -869,7 +874,7 @@ export class Gate {
     this.gL = gL;
     this.gR = gR;
     this.depthCur = this.depth;
-    this.dutyCur = this.duty;
+    this.dutyCur = d1;
   }
 }
 

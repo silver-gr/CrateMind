@@ -9,8 +9,8 @@ export const fpbOf = (fs: number, bpm = BPM) => (fs * 60) / bpm;
 export const onQ = (frame: number) => Math.round(frame / N) * N;
 
 /** A straight 145 BPM clock from frame 0 (B = 0 there), on a trusted grid. */
-export const straightClock = (fs: number) => ({
-  t: "clock" as const, validFrom: 0, playing: true, knots: [0, 0, fpbOf(fs) * 1e6, 1e6], bpm: BPM, rate: 1, trusted: true, seek: false,
+export const straightClock = (fs: number, bpm = BPM) => ({
+  t: "clock" as const, validFrom: 0, playing: true, knots: [0, 0, fpbOf(fs, bpm) * 1e6, 1e6], bpm, rate: 1, trusted: true, seek: false,
 });
 
 /** Seeded PRNG (mulberry32) in [0, 1). */

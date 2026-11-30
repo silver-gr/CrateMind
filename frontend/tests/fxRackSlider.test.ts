@@ -31,12 +31,12 @@ afterAll(() => {
 
 /** Renders `id` engaged from frame 0 at WET `a` with its slider at offset `s` (in the preset message). */
 function play(
-  fs: number, id: string, o: { a?: number; s?: number; beats?: number }, xl: Float32Array, xr: Float32Array = xl,
+  fs: number, id: string, o: { a?: number; s?: number; beats?: number; bpm?: number }, xl: Float32Array, xr: Float32Array = xl,
   extra: RigEvent[] = [],
 ) {
   const p = presetById(id)!;
   return render(FxRackEngine, createSlicer, fs, xl, xr, [
-    { at: 0, msg: straightClock(fs) },
+    { at: 0, msg: straightClock(fs, o.bpm) },
     { at: 0, msg: TRACK },
     { at: 0, msg: { t: "preset", id, beats: o.beats ?? p.beats?.def ?? 0, slider: o.s ?? 0 }, amount: o.a ?? 1 },
     { at: 0, msg: { t: "engage", lag: 0 } },
@@ -611,6 +611,31 @@ describe("moving a slider", () => {
       }
     }
     measured.moveVsSteadyD2 = out;
+  }, 120000);
+
+  test("a fast «Άνοιγμα» move on a long gate step does not click: Home and a return from the right end", () => {
+    // A long step moves its closing edge slowly, so a duty gliding toward it at full speed used to squeeze the edge
+    // into the gate's slew limit (a straight 1 ms ramp with a corner). Several move times, so one lands on an edge.
+    const out: Record<string, number> = {};
+    const cases = [
+      { id: "simple-gate", beats: 2, bpms: [118, 128, 145] }, // 1 beat
+      { id: "gate", beats: 3, bpms: [118] }, // 1/2 beat
+    ];
+    for (const fs of [44100, 48000, 96000]) for (const c of cases) for (const bpm of c.bpms) {
+      const fpb = fpbOf(fs, bpm), at = (beat: number) => onQ(beat * fpb), span = Math.round(0.7 * fs);
+      const x = sine(fs, 440, at(8), 0.4), dry = maxD2(x), o = { a: 1, beats: c.beats, bpm };
+      const steady = [-1, 0, 1].map(s => maxD2(play(fs, c.id, { ...o, s }, x).l, at(2), at(8)));
+      const bound = 2 * Math.max(dry, ...steady);
+      let worst = 0;
+      for (const [from, to] of [[0, -1], [1, 0]]) for (let k = 0; k < 7; k++) {
+        const t = at(4 + k / 7);
+        const { l, r } = play(fs, c.id, { ...o, s: from }, x, x, [{ at: t, msg: { t: "slider", value: to } }]);
+        worst = Math.max(worst, maxD2(l, t, t + span), maxD2(r, t, t + span));
+      }
+      expect({ fs, id: c.id, bpm, click: worst > bound }).toEqual({ fs, id: c.id, bpm, click: false });
+      out[`${fs} ${c.id} ${bpm}`] = +(worst / bound * 2).toFixed(2);
+    }
+    measured.fastOpeningMoveVsSteadyD2 = out;
   }, 120000);
 
   test("after a move back to the mark the effect plays the preset itself again", () => {
