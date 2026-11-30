@@ -6,8 +6,8 @@ import { usePref } from "../lib/prefs";
 import type { ChipTone } from "../lib/queryChips";
 import { bandAction, roleAction, type TagKeyAction } from "../lib/tagKeys";
 import {
-  GROUP_LABEL, OLD_ROLE_MEANING, ROLE_FIELD_MEANING, ROLE_LABEL, ROLE_MEANING, ROLE_VALUES, SCALE_MEANING,
-  STATUS_FIELD_MEANING, STATUS_MEANING, bandCaption, oldRoleText, roleParts, type BandScale,
+  FLOOR_RISK_VALUES, GROUP_LABEL, OLD_ROLE_MEANING, ROLE_FIELD_MEANING, ROLE_LABEL, ROLE_MEANING, ROLE_VALUES, SCALE_MEANING,
+  STATUS_FIELD_MEANING, STATUS_MEANING, VOICE_VALUES, bandCaption, oldRoleText, roleParts, type BandScale,
 } from "../lib/tasteProfile";
 import { bpmDescription, effectiveBpm } from "../lib/tempo";
 import type { Profile, SoundCloudTrackDetail } from "../lib/types";
@@ -46,6 +46,18 @@ export function shownValues(profile: Partial<Profile> | null | undefined, action
   return out as Partial<Profile>;
 }
 
+/**
+ * Whether the values an action replaces could be written back: the server refuses a role, voice or floor-risk word
+ * outside its list unless it is the stored one, so replacing an older word cannot be undone and gets no «Αναίρεση».
+ */
+export function restorable(profile: Partial<Profile> | null | undefined, action: TagKeyAction): boolean {
+  const offered = (value: string | null | undefined, list: readonly string[]) => !value || list.includes(value);
+  if ("set_role" in action.patch && oldRoleText(profile?.set_role)) return false;
+  if ("vocal_density" in action.patch && !offered(profile?.vocal_density, VOICE_VALUES)) return false;
+  if ("crowd_risk" in action.patch && !offered(profile?.crowd_risk, FLOOR_RISK_VALUES)) return false;
+  return true;
+}
+
 const HEAD = "micro-label text-cm-faint";
 const CAPTION = "micro-caption text-cm-faint";
 
@@ -80,7 +92,9 @@ export function DjRatingPanel({ detail, substyles, substyleInfo }: {
   useEffect(() => { setNotes(storedNotes); }, [track.id, storedNotes]);
 
   const target = { id: track.id, title: track.title || track.file_name };
-  const write = (action: TagKeyAction) => { void writeRating(action, target, shownValues(profile, action), "dj"); };
+  const write = (action: TagKeyAction) => {
+    void writeRating(action, target, restorable(profile, action) ? shownValues(profile, action) : undefined, "dj");
+  };
 
   const status = profile?.personal_status || "unknown";
   const roles = roleParts(profile?.set_role);

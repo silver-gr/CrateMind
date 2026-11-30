@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
-import { DjRatingPanel, rolePress, shownValues } from "../src/components/DjRatingPanel";
+import { DjRatingPanel, restorable, rolePress, shownValues } from "../src/components/DjRatingPanel";
+import { floorRiskAction, voiceAction } from "../src/lib/fastRating";
 import { TooltipProvider } from "../src/components/ui/tooltip";
 import { bandAction, roleAction } from "../src/lib/tagKeys";
 import { STATUS_MEANING } from "../src/lib/tasteProfile";
@@ -96,6 +97,19 @@ describe("the DJ inspector's rating panel", () => {
     expect(shownValues({ set_role: "peak" }, roleAction("opener"))).toEqual({ set_role: "peak" });
   });
 
+  test("replacing an older word gets no «Αναίρεση»: the server would refuse to write it back", () => {
+    expect(restorable({ set_role: "peak" }, roleAction("opener"))).toBe(false);
+    expect(restorable({ set_role: "bridge,peak" }, roleAction(null))).toBe(false);
+    expect(restorable({ set_role: "bridge" }, roleAction("closer"))).toBe(true);
+    expect(restorable(null, roleAction("closer"))).toBe(true);
+    expect(restorable({ vocal_density: "loud" }, voiceAction("vocal"))).toBe(false);
+    expect(restorable({ vocal_density: "samples" }, voiceAction(null))).toBe(true);
+    expect(restorable({ crowd_risk: "maybe" }, floorRiskAction(true))).toBe(false);
+    expect(restorable({ crowd_risk: "ok" }, floorRiskAction(true))).toBe(true);
+    // An older role on the track does not take the undo from another field's write.
+    expect(restorable({ set_role: "peak", energy: 7 }, bandAction("energy", 3, "dj"))).toBe(true);
+  });
+
   test("«Μετρημένα» shows what is already measured: BPM, key with its source, LUFS only when measured", () => {
     const html = render({}, { loudness_lufs: -8.26 });
     expect(html).toMatch(/145(<!-- -->)? · (<!-- -->)?BPM από tag αρχείου/);
@@ -116,7 +130,7 @@ describe("source contracts", () => {
   const panel = source("components/DjRatingPanel.tsx");
 
   test("the DJ panel writes through writeRating and never reloads the list", () => {
-    expect(panel).toContain("writeRating(action, target, shownValues(profile, action), \"dj\")");
+    expect(panel).toContain("void writeRating(action, target, restorable(profile, action) ? shownValues(profile, action) : undefined, \"dj\");");
     expect(panel).not.toContain("onSaved");
     expect(panel).not.toContain("api.updateProfile");
   });
