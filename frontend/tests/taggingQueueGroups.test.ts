@@ -38,6 +38,8 @@ describe("«Χαρακτηρισμός tracks» in the DJ profile", () => {
     expect(roles.match(/code: "(\w+)"/g)).toEqual(['code: "opener"', 'code: "bridge"', 'code: "reset"', 'code: "closer"']);
     expect(page).toContain("const action = roleAction(on ? null : code);");
     expect(page).toContain("label: capital(ROLE_LABEL[code])");
+    // Greek upper-casing by locale drops the accent («Ανοιγμα»); the plain one keeps it.
+    expect(page).toContain("const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);");
   });
 
   test("the retired controls are gone from the DJ page", () => {

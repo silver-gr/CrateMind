@@ -198,7 +198,7 @@ export function groupTracks(sorted: readonly Track[], key: Exclude<GroupKey, "no
 }
 
 /** Header + track rows for the table; collapsed groups contribute their header only. */
-const capitalize = (label: string) => label.charAt(0).toLocaleUpperCase("el") + label.slice(1);
+const capitalize = (label: string) => label.charAt(0).toUpperCase() + label.slice(1);
 
 export function flattenGroups(groups: readonly TrackGroup[], collapsed: ReadonlySet<string>): FlatGroups {
   const view: Track[] = [];

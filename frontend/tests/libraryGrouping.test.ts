@@ -153,6 +153,11 @@ describe("flattenGroups", () => {
     for (const row of flat.rows) if (row.kind === "track") expect(flat.view[row.index]).toBeDefined();
   });
 
+  test("a header's first letter keeps its accent («άνοιγμα» reads «Άνοιγμα»)", () => {
+    const flat = flattenGroups([{ id: "o", label: "άνοιγμα", tracks: [track(1)] }], new Set());
+    expect(flat.rows[0]).toMatchObject({ kind: "header", label: "Άνοιγμα" });
+  });
+
   test("all collapsed still lists every header", () => {
     const flat = flattenGroups(groups, new Set(["a", "b", "c"]));
     expect(flat.view).toEqual([]);

@@ -143,7 +143,7 @@ const ROLE_ACTIONS: { code: RoleValue; tone: ChipTone; icon: ComponentType<{ cla
   { code: "closer", tone: "amber", icon: LogOut, hint: "L" },
 ];
 
-const capital = (text: string) => text.charAt(0).toLocaleUpperCase("el") + text.slice(1);
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** The role buttons for a stored `set_role`: a lit one's press writes no role, any other replaces the whole value. */
 function roleActions(stored: string | null | undefined): Action[] {
