@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { BandMeter } from "./ui/BandMeter";
 import { Segmented } from "./ui/Segmented";
 import { StatusBadge } from "./ui/StatusBadge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuEntries, DropdownMenuTrigger } from "./ui/dropdown-menu";
@@ -9,7 +10,7 @@ import { axisLabel, editorStatus, type Axis } from "../lib/labels";
 import type { MenuEntry } from "../lib/menus/entries";
 import { usePlayer, type DeckId } from "../lib/player";
 import { usePref } from "../lib/prefs";
-import type { TagKeyAction } from "../lib/tagKeys";
+import { bandAction, type TagKeyAction } from "../lib/tagKeys";
 import type { Profile, Track } from "../lib/types";
 import { Tip } from "./ui/tooltip";
 
@@ -41,8 +42,8 @@ function useShownProfile(track: Track | null): { shown: Shown; known: boolean } 
 /**
  * «Γρήγορη βαθμολογία» (Prefs.deckRating, off by default): a deck's status, energy and darkness (valence in therapy), set
  * with one click while the track plays. Each meter takes the value from the pointer's x over its whole 12 px row
- * (`Segmented`); an empty field shows a hollow outline. Writes go through `writeTagAction`, the pad banks' path, with
- * «6 → 8» and «Αναίρεση» in the toast, and the loaded track shows the new value without a refetch. `withStatus` adds the
+ * (five bands in the DJ profile, `BandMeter`; ten steps in therapy, `Segmented`); an empty field shows a hollow outline.
+ * Writes go through `writeTagAction`, the pad banks' path, with «ζέσταμα → ροή» («6 → 8» in therapy) and «Αναίρεση» in the toast, and the loaded track shows the new value without a refetch. `withStatus` adds the
  * status menu (the two-deck dock has no status badge; the single deck keeps its badge and right-click menu instead).
  * Nothing renders with the switch off or on an empty deck.
  */
@@ -63,6 +64,16 @@ export function DeckRatingStrip({ deck, mirrored = false, withStatus = true, cla
 
   const meter = (axis: Axis) => {
     const value = shown[axis];
+    const hollow = value == null && "px-0.5 outline outline-1 -outline-offset-1 outline-cm-line/40";
+    // The DJ profile rates in bands (a press on the lit band clears); therapy keeps its ten steps.
+    if (libraryProfile === "dj" && axis !== "valence") {
+      return (
+        <BandMeter key={axis} scale={axis} layout="meter" value={value} label={axisLabel(axis, libraryProfile)}
+          ariaLabel={`${axisLabel(axis, libraryProfile)}, Deck ${deck}`} tipSide="top"
+          onChange={band => write(bandAction(axis, band, "dj"))}
+          className={cn("h-3 w-full rounded-full", hollow)} />
+      );
+    }
     return (
       <Segmented key={axis} value={value} max={10} ramp={axis === "energy" ? "energy" : "darkness"}
         ariaLabel={`${axisLabel(axis, libraryProfile)}, Deck ${deck}`} title={ratingTitle(axis, value, libraryProfile)}

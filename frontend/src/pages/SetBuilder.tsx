@@ -61,7 +61,7 @@ import { setBuilderModal } from "../lib/transitions/editorState";
 import { afterSetMutation, createSecondPress, shouldRequireSecondPress, startSetMix, startTransitionPreview, useSetMixState } from "../lib/mix/mixStart";
 import { getMixSession, stopMixSession } from "../lib/mix/mixSession";
 import { getMixer } from "../lib/mixer";
-import { PROFILE_UPDATED, patchRowsProfile, ratingAction, writeRating, type ProfileUpdatedDetail } from "../lib/fastRating";
+import { PROFILE_UPDATED, patchRowsProfile, writeRating, type ProfileUpdatedDetail } from "../lib/fastRating";
 import { unlockPlaybackAudio } from "../lib/playbackAudio";
 import { MIX_COPY } from "../lib/transitions/copy";
 import { TransitionEditorDialog } from "../components/transitions/TransitionEditorDialog";
@@ -869,7 +869,7 @@ export default function SetBuilder() {
               elsewhere={elsewhere}
               onUseCarried={offer => { if (setId !== null) applyCarry(setId, offer, { save: api.saveSetTransition, announce: () => window.dispatchEvent(new Event("cratemind:set-transition")) })
                 .then(() => toast.success("Η μετάβαση αντιγράφηκε σε αυτό το set"), () => toast.error("Δεν ήταν δυνατή η αντιγραφή της μετάβασης")); }}
-              onRateEnergy={(row, value) => { void writeRating(ratingAction("energy", value), { id: row.track.id, title: row.track.title || row.track.file_name }, { energy: row.profile?.energy ?? null }); }}
+              onRateEnergy={(row, action) => { void writeRating(action, { id: row.track.id, title: row.track.title || row.track.file_name }, { energy: row.profile?.energy ?? null }); }}
               rowAction={track => (
                 <AddToOtherSetMenu track={track} sets={sets} currentSetId={setId} disabled={savingOrder}
                   addToSet={addToSet} onSetCreated={() => {

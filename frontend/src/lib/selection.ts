@@ -84,7 +84,7 @@ export function switchMode(pending: ReadonlySet<number>, facets: readonly Facet[
 }
 
 /** What the bulk edit will do, for the confirmation: «Προσθήκη:»/«Αφαίρεση:» with the values, then each axis. */
-export function changeSummary(mode: "add" | "remove", values: readonly string[], axes: readonly (readonly [string, number])[]): string {
+export function changeSummary(mode: "add" | "remove", values: readonly string[], axes: readonly (readonly [string, string | number])[]): string {
   const parts: string[] = [];
   if (values.length) parts.push(`${mode === "add" ? "Προσθήκη" : "Αφαίρεση"}: ${values.join(", ")}.`);
   for (const [label, value] of axes) parts.push(`${label}: ${value}.`);

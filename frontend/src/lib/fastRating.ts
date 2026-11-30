@@ -2,10 +2,11 @@
 // the Set Builder's energy column write through `writeTagAction` (lib/tagKeys.ts), the same path as the pad banks.
 import { toast } from "sonner";
 import { api } from "./api";
-import { axisLabel, statusLabel, statusValues, type Axis } from "./labels";
+import { axisLabel, fieldLabel, statusLabel, statusValues, type Axis } from "./labels";
 import { getPref, type LibraryProfile } from "./prefs";
 import { announceProfile } from "./profileUpdates";
-import { tagKeyAction, writeTagAction, type TagKeyAction } from "./tagKeys";
+import { bandCaption } from "./tasteProfile";
+import { writeTagAction, type TagKeyAction } from "./tagKeys";
 import type { Profile, SetTrackRow, Track } from "./types";
 
 export { PROFILE_UPDATED, announceProfile, type ProfileUpdatedDetail } from "./profileUpdates";
@@ -56,10 +57,10 @@ export function ratingAxes(profile: LibraryProfile = getPref("libraryProfile")):
   return ["energy", profile === "therapy" ? "valence" : "darkness"];
 }
 
-/** One click on a meter: the same action as the digit key for that value (10 is «0»). */
+/** One click on a ten-step meter (therapy's): the value itself. The DJ meters write bands through `bandAction`. */
 export function ratingAction(axis: Axis, value: number, profile: LibraryProfile = getPref("libraryProfile")): TagKeyAction | null {
   if (!Number.isInteger(value) || value < 1 || value > 10) return null;
-  return tagKeyAction(value === 10 ? "0" : String(value), axis !== "energy", profile);
+  return { patch: { [axis]: value }, label: `${fieldLabel(axis, profile)} ${value}`, optimistic: false };
 }
 
 /** The deck's status menu: the editor's statuses with «unknown» last, named «Καμία». */
@@ -74,8 +75,9 @@ export function statusAction(status: string, profile: LibraryProfile = getPref("
   return { patch: { personal_status: status }, label, optimistic: true };
 }
 
-/** A meter's tooltip: «Ενέργεια 8», or «Ενέργεια: χωρίς τιμή». */
+/** A meter's tooltip: «Ενέργεια: ώθηση» in the DJ profile (bands), «Διέγερση 8» in therapy, or «…: χωρίς τιμή». */
 export function ratingTitle(axis: Axis, value: number | null | undefined, profile: LibraryProfile = getPref("libraryProfile")): string {
+  if (value != null && profile === "dj" && axis !== "valence") return `${axisLabel(axis, profile)}: ${bandCaption(axis, value)}`;
   return value == null ? `${axisLabel(axis, profile)}: χωρίς τιμή` : `${axisLabel(axis, profile)} ${value}`;
 }
 

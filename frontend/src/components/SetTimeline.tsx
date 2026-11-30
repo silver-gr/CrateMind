@@ -3,6 +3,9 @@ import { effectiveBpm } from "../lib/tempo";
 import { fallbackKey, uncertainKey } from "../lib/camelot";
 import { bpmColor } from "../lib/bpmColor";
 import { axisLabel } from "../lib/labels";
+import { ratingAction } from "../lib/fastRating";
+import { usePref, type LibraryProfile } from "../lib/prefs";
+import { bandAction, type TagKeyAction } from "../lib/tagKeys";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Reorder, useDragControls, useReducedMotion, type DragControls } from "motion/react";
 import { ChevronDown, ChevronUp, Link2, ListMusic, Play, Split, X } from "../lib/icons";
@@ -16,6 +19,7 @@ import { tempoDeviation } from "../lib/transitions/planner";
 import { carryChip, carryOffers, type CarriedTransition } from "../lib/transitions/carry";
 import { TransitionPill } from "./transitions/TransitionPill";
 import { Artwork } from "./ui/Artwork";
+import { BandMeter } from "./ui/BandMeter";
 import { KeyBadge } from "./ui/KeyBadge";
 import { EmptyState } from "./ui/EmptyState";
 import { Segmented } from "./ui/Segmented";
@@ -52,8 +56,13 @@ interface Props {
   onUseCarried?: (offer: CarriedTransition) => void;
   /** Extra per-row control before the remove button («Προσθήκη σε άλλο set»). */
   rowAction?: (track: Track) => ReactNode;
-  /** One click on the row's energy meter (absent: the meter only shows the value). */
-  onRateEnergy?: (row: SetTrackRow, value: number) => void;
+  /**
+   * One click on the row's energy meter (absent: the meter only shows the value): the write to make, a band in the DJ
+   * profile (null band = clear) and one of ten steps in therapy.
+   */
+  onRateEnergy?: (row: SetTrackRow, action: TagKeyAction | null) => void;
+  /** The library profile; the stored preference when absent. */
+  profile?: LibraryProfile;
 }
 
 /**
@@ -124,7 +133,10 @@ export default function SetTimeline({
   onUseCarried,
   rowAction,
   onRateEnergy,
+  profile,
 }: Props) {
+  const [storedProfile] = usePref("libraryProfile");
+  const libraryProfile = profile ?? storedProfile;
   const reduce = useReducedMotion();
   const offers = carryOffers(transitions ?? {}, elsewhere ?? []);
   const [localOrder, setLocalOrder] = useState<SetTrackRow[]>(rows);
@@ -274,9 +286,15 @@ export default function SetTimeline({
 
               {/* Fixed metadata columns stay aligned across every track. */}
               <div className="hidden w-20 shrink-0 text-center md:block" data-set-column="energy" data-no-track-drag={onRateEnergy ? "" : undefined}>
-                <Segmented value={row.profile?.energy} max={10} ramp="energy" className={cn("w-full", onRateEnergy && "h-3")} ariaLabel={axisLabel("energy")}
-                  title={onRateEnergy ? `${axisLabel("energy")} ${row.profile?.energy ?? "—"} · κλικ για βαθμολογία` : undefined}
-                  onChange={onRateEnergy ? (value) => onRateEnergy(row, value) : undefined} />
+                {libraryProfile === "dj" ? (
+                  <BandMeter scale="energy" layout="meter" nativeTitle value={row.profile?.energy} label={axisLabel("energy", "dj")}
+                    className={cn("w-full", onRateEnergy && "h-3")}
+                    onChange={onRateEnergy ? (band) => onRateEnergy(row, bandAction("energy", band, "dj")) : undefined} />
+                ) : (
+                  <Segmented value={row.profile?.energy} max={10} ramp="energy" className={cn("w-full", onRateEnergy && "h-3")} ariaLabel={axisLabel("energy", libraryProfile)}
+                    title={onRateEnergy ? `${axisLabel("energy", libraryProfile)} ${row.profile?.energy ?? "—"} · κλικ για βαθμολογία` : undefined}
+                    onChange={onRateEnergy ? (value) => onRateEnergy(row, ratingAction("energy", value, libraryProfile)) : undefined} />
+                )}
               </div>
               <div className="hidden w-14 shrink-0 flex-col items-start font-mono text-[11px] leading-tight text-cm-muted sm:flex" data-set-column="tempo-duration">
                 <span style={{color: bpmColor(curBpm)}} className="tabular-nums">{curBpm?.toFixed(0) ?? "—"}</span>

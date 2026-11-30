@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import {
-  STATUS_PAD_KEYS, cuePadKeysEnabled, digitFromEvent, isCueJumpKey, optionDigitAction, optionKeyName, queueShortcuts, statusBankAction,
+  STATUS_PAD_KEYS, bandAction, cuePadKeysEnabled, digitFromEvent, isCueJumpKey, optionDigitAction, optionKeyName, queueShortcuts, statusBankAction,
   tagBankAction, tagKeyAction, undoPatch, writeLabel, writeTagAction, type TagWriteIo,
 } from "../src/lib/tagKeys";
 
@@ -110,7 +110,7 @@ describe("writeTagAction", () => {
   });
 });
 
-describe("fast rating writes («6 → 8» and «Αναίρεση»)", () => {
+describe("fast rating writes («ζέσταμα → ροή» and «Αναίρεση»)", () => {
   function io(values?: TagWriteIo extends { track: () => infer T } ? NonNullable<T>["values"] : never) {
     const log: unknown[][] = [];
     const undos: (() => void)[] = [];
@@ -127,10 +127,20 @@ describe("fast rating writes («6 → 8» and «Αναίρεση»)", () => {
     return { out, log, undos };
   }
 
-  test("a write over a value names both numbers and its undo writes the old value back", async () => {
+  test("a band press stores the band's value and is named by the band; null clears the rating", () => {
+    expect(bandAction("energy", 3, "dj")).toEqual({ patch: { energy: 6 }, label: "ενέργεια ροή", optimistic: false });
+    expect(bandAction("energy", 5, "dj").patch).toEqual({ energy: 10 });
+    expect(bandAction("darkness", 5, "dj")).toEqual({ patch: { darkness: 10 }, label: "σκοτεινότητα βαθύ σκοτάδι", optimistic: false });
+    expect(bandAction("melody", 1, "dj")).toEqual({ patch: { melody: 2 }, label: "μελωδία υφή", optimistic: false });
+    expect(bandAction("melody", 3, "dj").patch).toEqual({ melody: 8 });
+    expect(bandAction("energy", null, "dj")).toEqual({ patch: { energy: null }, label: "ενέργεια χωρίς τιμή", optimistic: false });
+    expect(() => bandAction("melody", 4, "dj")).toThrow();
+  });
+
+  test("a write over a value names both bands and its undo writes the old value back", async () => {
     const { out, log, undos } = io({ energy: 6, darkness: 3 });
-    expect(await writeTagAction(tagKeyAction("8", false), out)).toBe(true);
-    expect(log).toEqual([["update", 7, { energy: 8 }], ["undo-toast", "Song: ενέργεια 6 → 8"], ["emit", 7, { energy: 8 }]]);
+    expect(await writeTagAction(bandAction("energy", 4, "dj"), out, "dj")).toBe(true);
+    expect(log).toEqual([["update", 7, { energy: 8 }], ["undo-toast", "Song: ενέργεια ροή → ώθηση"], ["emit", 7, { energy: 8 }]]);
     undos[0]();
     await Bun.sleep(0);
     expect(log.slice(3)).toEqual([["update", 7, { energy: 6 }], ["ok", "Song: αναιρέθηκε"], ["emit", 7, { energy: 6 }]]);
@@ -142,19 +152,33 @@ describe("fast rating writes («6 → 8» and «Αναίρεση»)", () => {
     expect(undoPatch({ personal_status: "approved" }, { personal_status: null })).toEqual({ personal_status: "unknown" });
     expect(undoPatch({ personal_status: "unknown" }, { personal_status: "weapon" })).toEqual({ personal_status: "weapon" });
     const { out, log } = io({ energy: null });
-    await writeTagAction(tagKeyAction("0", false), out);
-    expect(log[1]).toEqual(["undo-toast", "Song: ενέργεια 10"]);
+    await writeTagAction(bandAction("energy", 5, "dj"), out, "dj");
+    expect(log[1]).toEqual(["undo-toast", "Song: ενέργεια αιχμή"]);
+    // A clear is undone to the value it removed, whatever it was (an older 7 is put back as 7).
+    const cleared = io({ energy: 7 });
+    await writeTagAction(bandAction("energy", null, "dj"), cleared.out, "dj");
+    expect(cleared.log.slice(0, 2)).toEqual([["update", 7, { energy: null }], ["undo-toast", "Song: ενέργεια χωρίς τιμή"]]);
+    cleared.undos[0]();
+    await Bun.sleep(0);
+    expect(cleared.log[3]).toEqual(["update", 7, { energy: 7 }]);
   });
 
-  test("the label names a replaced number only; the same value again writes without an undo", async () => {
-    expect(writeLabel(tagKeyAction("4", true)!, { darkness: 9 })).toBe("σκοτεινότητα 9 → 4");
-    expect(writeLabel(tagKeyAction("4", true)!, { darkness: null })).toBe("σκοτεινότητα 4");
-    expect(writeLabel(tagKeyAction("4", true)!)).toBe("σκοτεινότητα 4");
+  test("the label names a replaced band only (a number in therapy); the same value again writes without an undo", async () => {
+    expect(writeLabel(bandAction("energy", 3, "dj"), { energy: 4 }, "dj")).toBe("ενέργεια ζέσταμα → ροή");
+    expect(writeLabel(bandAction("darkness", 2, "dj"), { darkness: 9 }, "dj")).toBe("σκοτεινότητα βαθύ σκοτάδι → λίγο");
+    expect(writeLabel(bandAction("melody", 3, "dj"), { melody: 0 }, "dj")).toBe("μελωδία υφή → μελωδικό");
+    // The same band: an older 7 pressed to «ώθηση» stores 8 and reads as the band alone.
+    expect(writeLabel(bandAction("energy", 4, "dj"), { energy: 7 }, "dj")).toBe("ενέργεια ώθηση");
+    expect(writeLabel(bandAction("darkness", 2, "dj"), { darkness: null }, "dj")).toBe("σκοτεινότητα λίγο");
+    expect(writeLabel(bandAction("darkness", 2, "dj"), undefined, "dj")).toBe("σκοτεινότητα λίγο");
+    expect(writeLabel(bandAction("energy", null, "dj"), { energy: 6 }, "dj")).toBe("ενέργεια χωρίς τιμή");
     expect(writeLabel(tagKeyAction("a", false)!, { personal_status: "testing" })).toBe("εγκεκριμένο");
-    expect(writeLabel(tagKeyAction("4", false, "therapy")!, { energy: 2 }, "therapy")).toBe("διέγερση 2 → 4");
+    // Therapy keeps its ten steps and its numbers.
+    expect(writeLabel({ patch: { energy: 4 }, label: "διέγερση 4", optimistic: false }, { energy: 2 }, "therapy")).toBe("διέγερση 2 → 4");
+    expect(writeLabel({ patch: { valence: 8 }, label: "σθένος 8", optimistic: false }, { valence: 6 }, "dj")).toBe("σθένος 6 → 8");
     const { out, log } = io({ energy: 6 });
-    await writeTagAction(tagKeyAction("6", false), out);
-    expect(log[1]).toEqual(["ok", "Song: ενέργεια 6"]);
+    await writeTagAction(bandAction("energy", 3, "dj"), out, "dj");
+    expect(log[1]).toEqual(["ok", "Song: ενέργεια ροή"]);
   });
 
   test("without shown values (the pad banks) nothing changes: a plain confirmation and no undo", async () => {

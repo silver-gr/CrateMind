@@ -51,12 +51,13 @@ describe("Segmented reads the pointer's x over the whole meter", () => {
 });
 
 describe("deck strip actions", () => {
-  test("energy and darkness (valence in therapy), each click the digit key's action", () => {
+  test("energy and darkness (valence in therapy); a ten-step click writes the value itself", () => {
     expect(ratingAxes("dj")).toEqual(["energy", "darkness"]);
     expect(ratingAxes("therapy")).toEqual(["energy", "valence"]);
     expect(ratingAction("energy", 8, "dj")).toEqual({ patch: { energy: 8 }, label: "ενέργεια 8", optimistic: false });
     expect(ratingAction("darkness", 10, "dj")?.patch).toEqual({ darkness: 10 });
-    expect(ratingAction("valence", 3, "therapy")?.patch).toEqual({ valence: 3 });
+    expect(ratingAction("valence", 3, "therapy")).toEqual({ patch: { valence: 3 }, label: "συναισθηματικό σθένος 3", optimistic: false });
+    expect(ratingAction("energy", 10, "therapy")).toEqual({ patch: { energy: 10 }, label: "διέγερση 10", optimistic: false });
     expect([ratingAction("energy", 0), ratingAction("energy", 11), ratingAction("energy", 2.5)]).toEqual([null, null, null]);
   });
 
@@ -70,7 +71,10 @@ describe("deck strip actions", () => {
   });
 
   test("tooltips name the field, with or without a value", () => {
-    expect(ratingTitle("energy", 7, "dj")).toBe("Ενέργεια 7");
+    expect(ratingTitle("energy", 7, "dj")).toBe("Ενέργεια: ώθηση · αποθηκευμένη τιμή 7");
+    expect(ratingTitle("darkness", 10, "dj")).toBe("Σκοτεινότητα: βαθύ σκοτάδι");
+    expect(ratingTitle("energy", 7, "therapy")).toBe("Διέγερση 7");
+    expect(ratingTitle("valence", 4, "therapy")).toBe("Συναισθηματικό σθένος 4");
     expect(ratingTitle("darkness", null, "dj")).toBe("Σκοτεινότητα: χωρίς τιμή");
   });
 

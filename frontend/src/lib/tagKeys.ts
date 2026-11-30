@@ -3,6 +3,7 @@
 import { api } from "./api";
 import { fieldLabel, writesOnlyShownStatus } from "./labels";
 import { getPref, type LibraryProfile } from "./prefs";
+import { BANDS, BAND_SCALES, bandOf, bandValue, type BandScale } from "./tasteProfile";
 import type { Profile } from "./types";
 
 export type TagKeyAction = {
@@ -11,6 +12,19 @@ export type TagKeyAction = {
   /** /tag also merges the patch into its on-screen profile at once (roles and statuses); energy, darkness and melody just save. */
   optimistic: boolean;
 };
+
+/**
+ * A press on a band of a DJ meter: stores the band's value («ενέργεια ροή»); `null` clears the rating («ενέργεια χωρίς
+ * τιμή»). Keys and pads never clear.
+ */
+export function bandAction(scale: BandScale, band: number | null, profile: LibraryProfile = getPref("libraryProfile")): TagKeyAction {
+  const name = fieldLabel(scale, profile);
+  return {
+    patch: { [scale]: band == null ? null : bandValue(scale, band) },
+    label: band == null ? `${name} χωρίς τιμή` : `${name} ${BANDS[scale][band - 1].name}`,
+    optimistic: false,
+  };
+}
 
 /** Status/role bank: pad 1..7 sends these keys (the same letters /tag uses, in the controller's order). */
 export const STATUS_PAD_KEYS = ["a", "w", "x", "b", "p", "r", "m"] as const;
@@ -158,7 +172,10 @@ export function undoPatch(patch: Partial<Profile>, before: Partial<Profile>): Pa
   return out as Partial<Profile>;
 }
 
-/** The toast's text: a number that replaced another one reads «ενέργεια 6 → 8»; anything else is the action's label. */
+/**
+ * The toast's text. In the DJ profile a band that replaced another reads «ενέργεια ζέσταμα → ροή» (a press inside the
+ * same band, or a clear, is the action's label); in therapy a number that replaced another reads «διέγερση 6 → 8».
+ */
 export function writeLabel(action: TagKeyAction, before?: Partial<Profile>, profile: LibraryProfile = getPref("libraryProfile")): string {
   const keys = Object.keys(action.patch) as (keyof Profile)[];
   if (!before || keys.length !== 1) return action.label;
@@ -166,6 +183,13 @@ export function writeLabel(action: TagKeyAction, before?: Partial<Profile>, prof
   const old = before[key];
   const next = action.patch[key];
   if (typeof old !== "number" || typeof next !== "number" || old === next) return action.label;
+  if (profile === "dj" && (BAND_SCALES as readonly string[]).includes(key)) {
+    const scale = key as BandScale;
+    const from = bandOf(scale, old);
+    const to = bandOf(scale, next);
+    if (from == null || to == null || from === to) return action.label;
+    return `${fieldLabel(key, profile)} ${BANDS[scale][from - 1].name} → ${BANDS[scale][to - 1].name}`;
+  }
   return `${fieldLabel(key, profile)} ${old} → ${next}`;
 }
 

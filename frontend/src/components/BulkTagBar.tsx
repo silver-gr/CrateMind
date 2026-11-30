@@ -4,6 +4,7 @@ import { api } from "../lib/api";
 import { apiMessage, notifyFacetsChanged, useFacets } from "../lib/facets";
 import { axisLabel, type Axis } from "../lib/labels";
 import { getPref } from "../lib/prefs";
+import { BANDS, bandCaption, bandValue, type BandScale } from "../lib/tasteProfile";
 import { buildBatchRequest, bulkFacets, changeSummary, confirmText, switchMode, withDryRun, type BatchScope } from "../lib/selection";
 import type { BatchEditRequest, Facet, FacetValue, Profile } from "../lib/types";
 import { AnalyzeBpmDialog } from "./AnalyzeBpmDialog";
@@ -22,6 +23,20 @@ import {
 } from "@/components/ui/dialog";
 
 const SCALE = Array.from({ length: 10 }, (_, i) => String(i + 1));
+
+/**
+ * The values an axis offers: the five band names in the DJ profile, each storing its band's value (2, 4, 6, 8, 10), and
+ * 1–10 in therapy. A bulk edit sets a rating; it does not clear one.
+ */
+export function bulkAxisOptions(axis: Axis, dj: boolean): { value: string; label: string }[] {
+  if (!dj || axis === "valence") return SCALE.map(value => ({ value, label: value }));
+  return BANDS[axis].map((band, i) => ({ value: String(bandValue(axis, i + 1)), label: band.name }));
+}
+
+/** How the confirmation names an axis value: the band's name in the DJ profile, the number in therapy. */
+export function bulkAxisText(axis: Axis, value: number, dj: boolean): string | number {
+  return dj && axis !== "valence" ? bandCaption(axis as BandScale, value) : value;
+}
 
 /**
  * Library bulk bar: add or remove vocabulary values (and optionally set the
@@ -46,7 +61,8 @@ export function BulkTagBar({
 }) {
   const { facets } = useFacets();
   // The page remounts on a profile switch, so reading the pref here is enough.
-  const axes: Axis[] = getPref("libraryProfile") === "therapy" ? ["energy", "valence"] : ["energy", "darkness"];
+  const dj = getPref("libraryProfile") === "dj";
+  const axes: Axis[] = dj ? ["energy", "darkness"] : ["energy", "valence"];
   const [scope, setScope] = useState<BatchScope>("selected");
   const [mode, setMode] = useState<"add" | "remove">("add");
   const [pending, setPending] = useState<Set<number>>(new Set());
@@ -101,7 +117,7 @@ export function BulkTagBar({
     try {
       const result = await api.batchEdit(request);
       const values = facets.flatMap(f => f.values.filter(v => pending.has(v.id)).map(v => v.value));
-      const axisChanges = axes.filter(axis => profile[axis] != null).map(axis => [axisLabel(axis), profile[axis] as number] as const);
+      const axisChanges = axes.filter(axis => profile[axis] != null).map(axis => [axisLabel(axis), bulkAxisText(axis, profile[axis] as number, dj)] as const);
       setPreview({ request, text: `${changeSummary(mode, values, axisChanges)} ${confirmText(result)}` });
     } catch (error) {
       toast.error(apiMessage(error));
@@ -176,7 +192,7 @@ export function BulkTagBar({
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="none">Χωρίς αλλαγή</SelectItem>
-                    {SCALE.map(v => <SelectItem key={v} value={v}>{v}</SelectItem>)}
+                    {bulkAxisOptions(axis, dj).map(option => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </label>

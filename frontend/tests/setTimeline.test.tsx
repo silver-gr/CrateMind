@@ -207,10 +207,32 @@ test("the energy meter rates only with onRateEnergy, and then carries the no-dra
       onBridge={noop} onAddPairNote={noop} onRateEnergy={noop} />,
   );
   expect(rated.match(/data-set-column="energy" data-no-track-drag=""/g)).toHaveLength(2);
-  expect(rated.match(/aria-label="Ενέργεια \d+"/g)).toHaveLength(20);
+  // The DJ profile rates in five bands, each a button named by its band.
+  expect(rated.match(/aria-label="Ενέργεια: [^"]+" aria-pressed/g)).toHaveLength(10);
+  expect(rated).toContain('aria-label="Ενέργεια: αιχμή"');
+  expect(rated).not.toMatch(/aria-label="Ενέργεια \d+"/);
   const plain = render();
   expect(plain).not.toContain("data-no-track-drag");
-  expect(plain).not.toMatch(/aria-label="Ενέργεια \d+"/);
+  expect(plain).not.toMatch(/aria-label="Ενέργεια: [^"]+" aria-pressed/);
+  expect(plain.match(/role="meter"[^>]*aria-valuetext="χωρίς τιμή"/g)).toHaveLength(2);
+});
+
+test("the energy meter: a band press gives the band's write in the DJ profile, therapy keeps ten steps", () => {
+  const noop = () => {};
+  // What a press writes is BandMeter's press rule and bandAction, each tested on its own (bandMeter, tagKeys tests).
+  const one: SetTrackRow[] = [{ ...rows[0], profile: { track_id: 7, energy: 7 } as SetTrackRow["profile"] }];
+  const tree = (profile: "dj" | "therapy") => (
+    <SetTimeline rows={one} pairNotes={{}} onReorder={noop} onMove={noop} onRemove={noop} onPlay={noop}
+      onBridge={noop} onAddPairNote={noop} profile={profile} onRateEnergy={noop} />
+  );
+  const dj = renderToString(tree("dj"));
+  // A stored 7 reads in «ώθηση» and is not rewritten.
+  expect(dj).toMatch(/aria-label="Ενέργεια: ώθηση" aria-pressed="true"/);
+  expect(dj).toContain("ώθηση · αποθηκευμένη τιμή 7");
+  const therapy = renderToString(tree("therapy"));
+  expect(therapy.match(/aria-label="Διέγερση \d+"/g)).toHaveLength(10);
+  expect(therapy).not.toContain("ώθηση");
+  expect(therapy).toContain("Διέγερση 7 · κλικ για βαθμολογία");
 });
 
 test("an unsaved pair that another set has tuned shows «Ρυθμισμένη στο set «…»» and «Χρήση»; a saved pair does not", () => {

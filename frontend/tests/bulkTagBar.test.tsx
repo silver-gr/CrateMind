@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
-import { BulkTagBar } from "../src/components/BulkTagBar";
+import { BulkTagBar, bulkAxisOptions, bulkAxisText } from "../src/components/BulkTagBar";
 import { preferenceStorage } from "../src/lib/preferenceStorage";
 import { bulkFacets, changeSummary, keepOnePerSingleFacet, switchMode } from "../src/lib/selection";
 import type { Facet } from "../src/lib/types";
@@ -25,6 +25,22 @@ describe("bulk bar accessibility", () => {
     expect(changeSummary("add", ["χαλάρωση", "ύπνος"], [])).toBe("Προσθήκη: χαλάρωση, ύπνος.");
     expect(changeSummary("remove", ["χαλάρωση"], [["Διέγερση", 3]])).toBe("Αφαίρεση: χαλάρωση. Διέγερση: 3.");
     expect(changeSummary("remove", [], [["Διέγερση", 3], ["Συναισθηματικό σθένος", 7]])).toBe("Διέγερση: 3. Συναισθηματικό σθένος: 7.");
+    expect(changeSummary("add", [], [["Ενέργεια", "ροή"], ["Σκοτεινότητα", "βαθύ σκοτάδι"]])).toBe("Ενέργεια: ροή. Σκοτεινότητα: βαθύ σκοτάδι.");
+  });
+
+  test("the DJ profile offers the five bands, each storing its band's value; therapy keeps 1–10", () => {
+    expect(bulkAxisOptions("energy", true)).toEqual([
+      { value: "2", label: "ηρεμία" }, { value: "4", label: "ζέσταμα" }, { value: "6", label: "ροή" },
+      { value: "8", label: "ώθηση" }, { value: "10", label: "αιχμή" },
+    ]);
+    expect(bulkAxisOptions("darkness", true).map(option => option.value)).toEqual(["2", "4", "6", "8", "10"]);
+    expect(bulkAxisOptions("darkness", true)[4].label).toBe("βαθύ σκοτάδι");
+    const ten = Array.from({ length: 10 }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }));
+    expect(bulkAxisOptions("energy", false)).toEqual(ten);
+    expect(bulkAxisOptions("valence", false)).toEqual(ten);
+    expect(bulkAxisText("energy", 6, true)).toBe("ροή");
+    expect(bulkAxisText("energy", 6, false)).toBe(6);
+    expect(bulkAxisText("valence", 3, false)).toBe(3);
   });
 });
 

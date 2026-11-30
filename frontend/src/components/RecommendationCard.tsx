@@ -7,7 +7,10 @@ import type { ChipTone } from "../lib/queryChips";
 import { CHIP } from "../lib/tones";
 import type { DeckId } from "../lib/player";
 import type { Recommendation } from "../lib/types";
+import { getPref } from "../lib/prefs";
+import { bandName } from "../lib/tasteProfile";
 import { Artwork } from "./ui/Artwork";
+import { BandMeter } from "./ui/BandMeter";
 import { GlassCard } from "./ui/GlassCard";
 import { Segmented } from "./ui/Segmented";
 import { SmartChip } from "./ui/SmartChip";
@@ -63,6 +66,8 @@ const DECK_BUTTON: Record<DeckId, string> = {
 export default function RecommendationCard({ rec, onAdd, onPlay, onDeck }: Props) {
   const cam = toCamelot(rec.key);
   const keyCode = cam ? camelotCode(cam) : rec.key || null;
+  // The pages that show the card remount on a profile switch, so reading the pref here is enough.
+  const dj = getPref("libraryProfile") === "dj";
 
   return (
     <GlassCard spotlight className="p-3" data-track-id={rec.track_id}>
@@ -123,7 +128,10 @@ export default function RecommendationCard({ rec, onAdd, onPlay, onDeck }: Props
         {rec.energy != null && (
           <div className="mr-auto flex items-center gap-2">
             <span className="micro-caption text-cm-faint">{axisLabel("energy")}</span>
-            <Segmented value={rec.energy} max={10} ramp="energy" className="w-28" ariaLabel={axisLabel("energy")} />
+            {dj ? <>
+              <BandMeter scale="energy" value={rec.energy} label={axisLabel("energy")} className="w-28" />
+              <span className="text-[11px] text-cm-muted">{bandName("energy", rec.energy)}</span>
+            </> : <Segmented value={rec.energy} max={10} ramp="energy" className="w-28" ariaLabel={axisLabel("energy")} />}
           </div>
         )}
         <div data-rec-actions className="flex items-center gap-1">
