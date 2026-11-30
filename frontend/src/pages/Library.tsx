@@ -766,7 +766,6 @@ export default function Library() {
                     icon={preset.flagship ? Flame : undefined}
                     active={query.trim() === preset.q.trim()}
                     onClick={() => runQuery(preset.q)}
-                    className={preset.flagship ? "glow-chartreuse" : undefined}
                   >
                     {preset.label}
                   </SmartChip>

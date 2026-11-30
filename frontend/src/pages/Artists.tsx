@@ -266,7 +266,7 @@ export default function Artists() {
           {PRESETS.map((preset) => (
             <SmartChip
               key={preset.label}
-              tone={preset.view ? "cyan" : "muted"}
+              tone="muted"
               active={view === preset.view}
               onClick={() => runQuery(query, preset.view)}
             >

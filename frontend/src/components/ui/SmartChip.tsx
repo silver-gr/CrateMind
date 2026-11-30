@@ -4,6 +4,9 @@ import { cn } from "../../lib/cn";
 import type { ChipTone } from "../../lib/queryChips";
 import { CHIP } from "../../lib/tones";
 
+/** A chosen chip whose tone is "muted": cyan text on the cyan tint. */
+export const ACTIVE_MUTED = "border-cm-cyan/50 bg-cm-cyan/15 text-cm-cyan";
+
 /** Tinted pill (shadcn Badge base). Clickable (button) when `onClick` is set, else a static span. */
 export function SmartChip({
   children,
@@ -20,7 +23,7 @@ export function SmartChip({
   tone?: ChipTone;
   icon?: ComponentType<{ className?: string }>;
   active?: boolean;
-  /** Toggle state for assistive tech (`aria-pressed`) when the chip is a button. */
+  /** Toggle state for assistive tech (`aria-pressed`) when the chip is a button; `active` when left out. */
   pressed?: boolean;
   onClick?: () => void;
   title?: string;
@@ -30,9 +33,10 @@ export function SmartChip({
 }) {
   const cls = cn(
     "px-2.5 py-1",
-    CHIP[tone],
-    active && "ring-1 ring-current/45 shadow-[0_0_12px_-4px_currentColor]",
-    onClick && !ariaDisabled && "cursor-pointer transition-[border-color,background-color,box-shadow,scale] duration-150 hover:border-current/50 motion-safe:active:scale-[0.96]",
+    // On: a muted chip turns cyan (the top bar's panel buttons' tint); a coloured one keeps its colour, filled
+    // deeper. A ring, never a glow: a glow is for what is live, not for what is merely on.
+    active ? cn(tone === "muted" ? ACTIVE_MUTED : [CHIP[tone], "border-current/50 bg-current/20"], "ring-1 ring-current/45") : CHIP[tone],
+    onClick && !ariaDisabled && "cursor-pointer transition-[color,border-color,background-color,box-shadow,scale] duration-150 hover:border-current/50 motion-safe:active:scale-[0.96]",
     ariaDisabled && "cursor-not-allowed opacity-50",
     className,
   );
@@ -46,7 +50,7 @@ export function SmartChip({
   if (onClick) {
     return (
       <Badge asChild variant="outline" className={cls}>
-        <button type="button" onClick={onClick} title={title} aria-pressed={pressed} aria-disabled={ariaDisabled || undefined}>
+        <button type="button" onClick={onClick} title={title} aria-pressed={pressed ?? active} aria-disabled={ariaDisabled || undefined}>
           {content}
         </button>
       </Badge>

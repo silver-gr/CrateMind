@@ -185,7 +185,7 @@ function LibraryArtists({
               ...(review ? [["review", "Προς επιβεβαίωση", unconfirmedRows.length], ["confirmed", "Επιβεβαιωμένα", confirmedRows.length]] as const : []),
               ["one", "1 κομμάτι", single.loaded && !single.error ? single.rows.length : null],
             ] as const).map(([id, label, count]) => (
-              <SmartChip key={id} tone={view === id ? "cyan" : "muted"} active={view === id} pressed={view === id} onClick={() => setView(id)} className="h-6 px-2 py-0 text-[11px]">
+              <SmartChip key={id} tone="muted" active={view === id} onClick={() => setView(id)} className="h-6 px-2 py-0 text-[11px]">
                 {label}{count !== null && <> <span className="font-mono font-bold tabular-nums">({count.toLocaleString("el-GR")})</span></>}
               </SmartChip>
             ))}

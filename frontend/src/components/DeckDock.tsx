@@ -83,7 +83,7 @@ function QuantizeChip() {
   return (
     <button type="button" aria-pressed={on} aria-label={label} title={label} onClick={() => setOn(!on)}
       className={`flex h-4 w-5 shrink-0 items-center justify-center rounded-sm border text-[9px] font-bold transition focus-visible:outline-2 focus-visible:outline-cm-cyan ${on
-        ? "border-cm-cyan/50 bg-cm-cyan/10 text-cm-cyan shadow-[0_0_8px_-3px_var(--color-cm-cyan)]"
+        ? "border-cm-cyan/50 bg-cm-cyan/10 text-cm-cyan"
         : "border-cm-line/20 text-cm-muted hover:text-cm-text dark:border-white/10"}`}>
       Q
     </button>

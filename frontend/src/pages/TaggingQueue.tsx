@@ -604,7 +604,7 @@ export default function TaggingQueue() {
             {filters.map((f) => (
               <SmartChip
                 key={f.q}
-                tone={queue === f.q ? "cyan" : "muted"}
+                tone="muted"
                 icon={FILTER_ICONS[f.q] ?? Tags}
                 active={queue === f.q}
                 onClick={() => setQueue(f.q)}
@@ -614,7 +614,7 @@ export default function TaggingQueue() {
             ))}
             <span className="mx-1 h-4 w-px bg-cm-contrast/10" />
             <SmartChip
-              tone={shuffle ? "cyan" : "muted"}
+              tone="muted"
               icon={Shuffle}
               active={shuffle}
               onClick={() => setShuffle((s) => !s)}

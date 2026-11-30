@@ -625,7 +625,7 @@ export default function Dashboard() {
                         variant="soft"
                         onClick={handlePlayHero}
                         disabled={!cratesLoaded}
-                        className="glow-chartreuse border-cm-chartreuse/35 bg-cm-chartreuse/12 text-cm-chartreuse hover:border-cm-chartreuse/55 hover:bg-cm-chartreuse/20"
+                        className="border-cm-chartreuse/35 bg-cm-chartreuse/12 text-cm-chartreuse hover:border-cm-chartreuse/55 hover:bg-cm-chartreuse/20"
                       >
                         <Play className="fill-current" />
                         Ακρόαση

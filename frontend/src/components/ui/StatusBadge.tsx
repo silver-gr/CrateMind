@@ -33,7 +33,6 @@ export function StatusBadge({
       className={cn(
         "rounded-md px-1.5 text-[10px] font-semibold uppercase tracking-wide",
         CHIP[s.tone],
-        s.tone === "chartreuse" && "glow-chartreuse",
         className,
       )}
     >
