@@ -30,6 +30,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../components/ui/dialog";
 import { Loader2, RotateCcw, UserRound, Search, Tags, Wrench } from "../lib/icons";
+import { LoadingLine } from "../components/ui/LoadingLine";
 
 const PRESETS = [
   { label: "Όλα", view: "" },
@@ -283,9 +284,7 @@ export default function Artists() {
         </div>
 
         {(oneTrack ? !single.loaded : loading) ? (
-          <div className="flex items-center justify-center py-20">
-            <Loader2 className="h-6 w-6 animate-spin text-cm-faint" />
-          </div>
+          <LoadingLine label="Φόρτωση καλλιτεχνών…" className="py-20" />
         ) : oneTrack ? (
           <OneTrackArtists rows={single.rows} error={single.error} therapy={therapy} onLibrary={openLibrary} menu={artistMenu} />
         ) : <>

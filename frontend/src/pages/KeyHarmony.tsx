@@ -15,6 +15,7 @@ import { KeyWheel } from "../components/ui/KeyWheel";
 import { ALL_CAMELOT, CAMELOT_TO_MUSICAL, toCamelot, camelotCode, keyColor, neighbors } from "../lib/camelot";
 import { cn } from "../lib/cn";
 import { KeyRound, ArrowRight, Compass, Music2, RefreshCw, TriangleAlert } from "../lib/icons";
+import { LoadingLine } from "../components/ui/LoadingLine";
 
 const fmt = (n: number) => n.toLocaleString("el-GR");
 const libraryUrl = (code: string) => `/library?q=${encodeURIComponent(`key:${code}`)}`;
@@ -139,9 +140,7 @@ export default function KeyHarmony() {
             </div>
 
             {loading ? (
-              <GlassPanel className="flex min-h-80 items-center justify-center p-6" role="status">
-                <p className="text-sm text-cm-muted">Φόρτωση κατανομής keys…</p>
-              </GlassPanel>
+              <LoadingLine label="Φόρτωση κατανομής keys…" />
             ) : stats && stats.keyed === 0 ? (
               <EmptyState icon={KeyRound} title={stats.total === 0 ? "Η βιβλιοθήκη είναι κενή" : "Δεν βρέθηκαν αναγνωρίσιμα keys"} action={
                 <SettingsLink to={stats.total === 0 ? "/settings?section=folders" : "/settings?section=analysis"} className={buttonVariants({ variant: "outline" })}>Άνοιγμα ρυθμίσεων</SettingsLink>

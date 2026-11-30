@@ -7,8 +7,8 @@ export function CatalogLoading({title, description = "Ανάγνωση κομμ�
             {/* 250x250 Animated Deck / Celestial Turntable Element */}
             <div className="relative flex h-[250px] w-[250px] shrink-0 items-center justify-center">
               {/* Ambient atmospheric glow */}
-              <div className="pointer-events-none absolute inset-4 rounded-full bg-cm-cyan/15 blur-2xl animate-pulse [animation-duration:3s]" />
-              <div className="pointer-events-none absolute inset-10 rounded-full bg-cm-violet/12 blur-xl animate-pulse [animation-duration:4s]" />
+              <div className="pointer-events-none absolute inset-4 rounded-full bg-cm-cyan/15 blur-2xl motion-safe:animate-pulse [animation-duration:3s]" />
+              <div className="pointer-events-none absolute inset-10 rounded-full bg-cm-violet/12 blur-xl motion-safe:animate-pulse [animation-duration:4s]" />
 
               <svg viewBox="0 0 250 250" className="h-full w-full pointer-events-none">
                 <defs>
@@ -36,8 +36,8 @@ export function CatalogLoading({title, description = "Ανάγνωση κομμ�
                     strokeDasharray="4 8"
                     className="opacity-35"
                   />
-                  <circle cx="125" cy="7" r="3.5" fill="var(--color-cm-cyan)" className="animate-pulse" />
-                  <circle cx="125" cy="243" r="2.5" fill="var(--color-cm-violet)" className="animate-pulse" />
+                  <circle cx="125" cy="7" r="3.5" fill="var(--color-cm-cyan)" className="motion-safe:animate-pulse" />
+                  <circle cx="125" cy="243" r="2.5" fill="var(--color-cm-violet)" className="motion-safe:animate-pulse" />
                 </g>
 
                 {/* Counter-rotating elliptical orbit ring */}
@@ -52,8 +52,8 @@ export function CatalogLoading({title, description = "Ανάγνωση κομμ�
                     strokeWidth="0.9"
                     className="opacity-30"
                   />
-                  <circle cx="235" cy="125" r="3" fill="var(--color-cm-violet)" className="animate-pulse" />
-                  <circle cx="15" cy="125" r="2.5" fill="var(--color-cm-cyan)" className="animate-pulse" />
+                  <circle cx="235" cy="125" r="3" fill="var(--color-cm-violet)" className="motion-safe:animate-pulse" />
+                  <circle cx="15" cy="125" r="2.5" fill="var(--color-cm-cyan)" className="motion-safe:animate-pulse" />
                 </g>
 
                 {/* Diagonal orbit ring */}
@@ -106,7 +106,7 @@ export function CatalogLoading({title, description = "Ανάγνωση κομμ�
 
               {/* Center spinning disc icon */}
               <div className="pointer-events-none absolute flex h-14 w-14 items-center justify-center">
-                <Disc3 className="h-8 w-8 text-white/90 animate-spin [animation-duration:3s]" />
+                <Disc3 className="h-8 w-8 text-white/90 motion-safe:animate-spin [animation-duration:3s]" />
               </div>
             </div>
 

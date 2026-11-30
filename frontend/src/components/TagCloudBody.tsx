@@ -9,7 +9,8 @@ import { GlassPanel } from "./ui/GlassPanel";
 import { SectionHeader } from "./ui/SectionHeader";
 import { EmptyState } from "./ui/EmptyState";
 import { SmartChip } from "./ui/SmartChip";
-import { Loader2, Tags } from "../lib/icons";
+import { Tags } from "../lib/icons";
+import { LoadingLine } from "./ui/LoadingLine";
 
 /**
  * Tone palette used for category colour assignment — cosmetic only.
@@ -71,9 +72,7 @@ export function TagCloudBody({
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-20">
-        <Loader2 className="h-6 w-6 animate-spin text-cm-faint" />
-      </div>
+      <LoadingLine label="Φόρτωση ετικετών…" className="py-20" />
     );
   }
 

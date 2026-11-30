@@ -21,6 +21,7 @@ import { effectiveBpm } from "../lib/tempo";
 import { useDownbeat } from "../lib/trackDownbeat";
 import { cueSuggestions, formatClock, mixPoints, padMixPoints, STRUCTURE_SURE, structureDuration, structureSummary, type StructureSummary, type TrackStructure } from "../lib/trackStructure";
 import type { Track, TrackCue } from "../lib/types";
+import { LoadingLine } from "../components/ui/LoadingLine";
 
 const LIST_SIZE = 100;
 /** A saved cue this close (seconds) to a mix point is that point. */
@@ -129,7 +130,7 @@ export default function PhraseFinder() {
               aria-label="Αναζήτηση κομματιών" className="pl-9" />
           </label>
           <div className="scroll-fade-b min-h-0 flex-1 overflow-y-auto pb-24" aria-busy={tracks === null}>
-            {tracks === null ? <p role="status" className="py-8 text-center text-sm text-cm-muted">Φόρτωση…</p>
+            {tracks === null ? <LoadingLine label="Φόρτωση κομματιών…" className="py-8" />
               : failed ? <EmptyState icon={Search} title="Δεν φορτώθηκαν τα κομμάτια">Έλεγξε την αναζήτηση και δοκίμασε ξανά.</EmptyState>
               : tracks.length === 0 ? <EmptyState icon={Search} title="Κανένα κομμάτι">Καμία αντιστοιχία με την αναζήτηση.</EmptyState>
               : (
@@ -179,7 +180,7 @@ export default function PhraseFinder() {
                 <Button type="button" size="sm" variant="outline" onClick={() => loadOnDeck("A", selected)}>→ Deck A</Button>
                 <Button type="button" size="sm" variant="outline" onClick={() => loadOnDeck("B", selected)}>→ Deck B</Button>
               </div>
-              {!shown ? <p role="status" className="py-6 text-center text-sm text-cm-muted">Φόρτωση δομής…</p>
+              {!shown ? <LoadingLine label="Φόρτωση δομής…" className="py-6" />
                 : !shown.structure ? (
                   <EmptyState icon={AudioWaveform} title="Χωρίς δομή">
                     Είτε δεν έχει μετρηθεί ακόμα (τρέξε «BPM + Key · μόνο νέα» στις Ρυθμίσεις), είτε το μπάσο του δεν ξεχωρίζει καθαρά σε μέρη, είτε δεν έχει βέβαιο beatgrid.

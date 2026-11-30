@@ -13,6 +13,7 @@ import RenameSetDialog from "./RenameSetDialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog";
 import { Input } from "./ui/input";
 import { Button } from "./ui/button";
+import { LoadingLine } from "./ui/LoadingLine";
 
 interface Props {
   open: boolean;
@@ -123,7 +124,7 @@ export default function ManageSetsDialog({ open, onOpenChange, openSetId, onChan
             <span className="ml-auto text-cm-faint" aria-live="polite">{chosen.length ? `Επιλεγμένα: ${chosen.length}` : ""}</span>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto rounded-lg border border-cm-contrast/10">
-            {sets === null ? <p className="p-4 text-sm text-cm-faint">Φόρτωση…</p>
+            {sets === null ? <LoadingLine label="Φόρτωση sets…" className="py-6" />
               : !shown.length ? <p className="p-4 text-sm text-cm-faint">{sets.length ? "Κανένα set δεν ταιριάζει στο φίλτρο." : "Δεν υπάρχουν sets."}</p>
                 : (
                   <ul className="divide-y divide-cm-contrast/8">

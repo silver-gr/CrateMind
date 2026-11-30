@@ -189,6 +189,9 @@ describe("TrackTable while a search runs", () => {
   test.each([[true, "Φόρτωση tracks…"], [false, "Φόρτωση βιβλιοθήκης…"]])("shows the turntable only on a cold load: compact=%s", (compact, title) => {
     const html = render({ compact, loading: true, tracks: [] });
     expect(html).toContain(title);
+    // The side column waits with the one calm line; only the Library's own table keeps the turntable.
+    expect(html.includes("cm-eq-bar")).toBe(!compact);
+    expect(html.includes("delay-200 fill-mode-backwards")).toBe(compact);
     expect(html).not.toContain('role="rowgroup" class="transition-opacity');
     expect(render({ compact, tracks: [] })).toContain("Δεν βρέθηκαν tracks");
   });

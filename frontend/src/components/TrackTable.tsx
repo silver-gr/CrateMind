@@ -25,6 +25,7 @@ import { rangeSelect } from "../lib/selection";
 import { endTrackDrag, startTrackDrag } from "../lib/trackDrag";
 import { ActionContextMenu } from "./ui/context-menu";
 import { eitherMenu, type MenuSource } from "../lib/menus/entries";
+import { LoadingLine } from "./ui/LoadingLine";
 
 /**
  * Shared by Library `variant="full"` and SetBuilder `variant="compact"`.
@@ -388,7 +389,8 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
 
         {/* The turntable only on a cold load: while a search runs, the rows it will replace stay on screen. */}
         {loading && rowCount === 0 ? (
-          <CatalogLoading title={compact ? "Φόρτωση tracks…" : "Φόρτωση βιβλιοθήκης…"} />
+          // A side column gets the one calm line; only the Library's own cold load keeps the turntable.
+          compact ? <LoadingLine label="Φόρτωση tracks…" /> : <CatalogLoading title="Φόρτωση βιβλιοθήκης…" />
         ) : rowCount === 0 ? (
           <EmptyState icon={ListFilter} title="Δεν βρέθηκαν tracks" className="m-4">
             Τρέξε scan από τις Ρυθμίσεις ή χαλάρωσε το φίλτρο.

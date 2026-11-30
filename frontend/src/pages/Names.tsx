@@ -17,6 +17,7 @@ import { ReviewList } from "../components/names/ReviewList";
 import { AnswersList } from "../components/names/AnswersList";
 import { NamesPager } from "../components/names/NamesPager";
 import { Info, Loader2, Pencil, TriangleAlert } from "../lib/icons";
+import { LoadingLine } from "../components/ui/LoadingLine";
 
 const POLL_MS = 1500;
 
@@ -137,7 +138,7 @@ export default function Names() {
           <Notices status={status} />
           {loadError && <p role="alert" className="mb-3 text-xs text-cm-rose">{loadError}</p>}
           {!loaded && !loadError ? (
-            <p className="text-xs text-cm-muted"><Loader2 className="mr-1.5 inline size-3.5 animate-spin" />Φόρτωση…</p>
+            <LoadingLine />
           ) : (
             <GlassPanel className="p-4">
             <Tabs value={tab} onValueChange={selectTab}>

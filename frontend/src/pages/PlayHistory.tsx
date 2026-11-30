@@ -21,6 +21,7 @@ import { mapMenu } from "../lib/menus/entries";
 import { useTrackMenu, type TrackMenuSubject } from "../lib/menus/useTrackMenu";
 import { sessionMenuEntries } from "../lib/menus/historyMenu";
 import type { PlayHistoryEntry } from "../lib/types";
+import { LoadingLine } from "../components/ui/LoadingLine";
 
 export default function PlayHistory() {
   const { playRouted } = usePlayer();
@@ -68,7 +69,7 @@ export default function PlayHistory() {
       <PageHeader icon={HistoryIcon} title="Ιστορικό" count={plays ? playsLabel(plays.length, hasMore) : null}
         subtitle="Ό,τι ακούστηκε πραγματικά στα decks, ομαδοποιημένο σε sessions (νέο session μετά από 30′ σιωπής)."
         className="px-4 sm:px-6" />
-      {plays === null && !failed ? <p role="status" className="py-8 text-center text-sm text-cm-muted">Φόρτωση…</p>
+      {plays === null && !failed ? <LoadingLine label="Φόρτωση ιστορικού…" className="py-8" />
         : failed && plays === null ? (
           <div className="p-4 sm:p-6"><EmptyState icon={HistoryIcon} title="Δεν φορτώθηκε το ιστορικό">Δοκίμασε ξανά σε λίγο.</EmptyState></div>
         ) : !selected ? (

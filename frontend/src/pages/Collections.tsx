@@ -1,4 +1,4 @@
-import { CatalogLoading } from "../components/ui/CatalogLoading";
+import { LoadingLine } from "../components/ui/LoadingLine";
 import { collectionOriginLabel, relationshipLabels } from "../lib/collectionLabels";
 import { invalidateCollectionOptions } from "../lib/collectionOptions";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../components/ui/tabs";
@@ -388,7 +388,7 @@ export default function Collections() {
             </div>
             <div className="overflow-x-auto" aria-busy={listLoading}>
               {listLoading ? (
-                <CatalogLoading title="Φόρτωση συλλογών…" description="Ανάκτηση συλλογών και τοπικής διαθεσιμότητας…" />
+                <LoadingLine label="Φόρτωση συλλογών…" />
               ) : (
                 groups.map((group) => (
                   <section key={group.label} aria-label={group.label}>
@@ -412,7 +412,7 @@ export default function Collections() {
           </section>
           <section className={cn(PANEL, "min-w-0 space-y-4 p-4")}>
             {detailLoading ? (
-              <CatalogLoading title="Φόρτωση συλλογής…" description="Ανάκτηση κομματιών και προέλευσης…" />
+              <LoadingLine label="Φόρτωση συλλογής…" />
             ) : !detail ? (
               <p className="text-sm text-cm-muted">Επιλέξτε συλλογή για περιεχόμενα και τοπική διαθεσιμότητα.</p>
             ) : (
