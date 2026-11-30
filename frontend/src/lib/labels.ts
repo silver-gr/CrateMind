@@ -43,11 +43,9 @@ export function writesOnlyShownStatus(
 
 const STATUS_LABELS: Record<string, string> = {
   unknown: "άγνωστο",
-  needs_review: "έλεγχος",
   testing: "δοκιμή",
   approved: "εγκεκριμένο",
   weapon: "banger",
-  overplayed: "πολυπαιγμένο",
   retired: "αποσυρμένο",
   avoid: "απόφυγε",
 };

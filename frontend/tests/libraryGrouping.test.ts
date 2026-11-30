@@ -22,7 +22,7 @@ describe("groupTracks", () => {
       track(6, { personal_status: "overplayed" }),
     ];
     expect(shape(groupTracks(sorted, "status", ctx()))).toEqual([
-      ["banger", [3]], ["δοκιμή", [1]], ["άγνωστο", [2, 4]], ["απόφυγε", [5]], ["πολυπαιγμένο", [6]],
+      ["banger", [3]], ["δοκιμή", [1]], ["άγνωστο", [2, 4]], ["απόφυγε", [5]], ["overplayed", [6]], // a word no list offers any more reads as stored
     ]);
   });
 

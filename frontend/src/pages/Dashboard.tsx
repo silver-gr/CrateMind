@@ -125,7 +125,7 @@ const QUEUES: Queue[] = [
     label: "Bangers",
     query: "weapons",
     to: "/library?q=weapons",
-    hint: "δοκιμασμένα, υψηλή σιγουριά",
+    hint: "δοκιμασμένα",
     icon: Trophy,
     tone: "chartreuse",
   },

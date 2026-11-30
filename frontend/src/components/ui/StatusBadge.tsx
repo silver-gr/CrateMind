@@ -6,11 +6,9 @@ import { CHIP } from "../../lib/tones";
 
 const STATUS: Record<string, { tone: ChipTone }> = {
   unknown: { tone: "muted" },
-  needs_review: { tone: "amber" },
   testing: { tone: "blue" },
   approved: { tone: "cyan" },
   weapon: { tone: "chartreuse" },
-  overplayed: { tone: "amber" },
   retired: { tone: "muted" },
   avoid: { tone: "rose" },
 };
