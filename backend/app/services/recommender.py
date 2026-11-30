@@ -203,6 +203,13 @@ def style_fit(a: Optional[str], b: Optional[str]) -> tuple[float, Optional[str]]
 BRIDGE_ROLE_BONUS = 6.0
 
 
+# Points a track the DJ marked «ανάσα» (`set_role` reset: a planned breather after a peak) gains when the DJ
+# asks suggestions to come down (`energy_direction` "down"). Half the role-match bonus, under an approved
+# status. Not measurable: no past set records the direction the DJ wanted, so the eval never sends one
+# (2026-11-30: its ranks are byte-identical with and without this term). A first value, judged in use.
+RESET_ROLE_BONUS = 4.0
+
+
 def _roles(value: Optional[str]) -> set[str]:
     return {part.lower() for part in role_parts(value)}
 
@@ -376,6 +383,11 @@ def _score(track: Track, prof: Optional[TrackDJProfile], ctx: Context,
     if ctx.need_bridge and bridge_role(prof, ctx.dj):
         score += BRIDGE_ROLE_BONUS
         reasons.append("+ bridge candidate")
+
+    # the role is the DJ's own mark for a planned breather, so no energy condition; rank only, as the bridge role
+    if ctx.dj and ctx.energy_direction == "down" and prof and "reset" in _roles(prof.set_role):
+        score += RESET_ROLE_BONUS
+        reasons.append("+ breather role")
 
     if track.id in ctx.recently_played_ids:
         score -= 8

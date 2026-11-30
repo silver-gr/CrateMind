@@ -324,3 +324,32 @@ def test_a_bridge_counts_the_darkness_step_on_each_leg(db):
     rows = _rows(db, recommender.build_context(db, unrated_a, b, recent_days=None))
     assert rows[light.id]["score"] == rows[plain.id]["score"] - 3
     assert rows[light.id]["reasons"] == rows[plain.id]["reasons"] + ["- → into B darkness step 1->5"]
+
+
+def test_the_breather_role_rises_only_when_the_dj_asks_to_come_down(db):
+    a = _track(db, "/a.wav")
+    b = _track(db, "/b.wav")
+    plain = _track(db, "/plain.wav")
+    breather = _track(db, "/breather.wav", set_role="reset")
+    two_roles = _track(db, "/two.wav", set_role="Bridge, Reset")
+    closer = _track(db, "/closer.wav", set_role="closer")
+    assert recommender.RESET_ROLE_BONUS == 4.0
+
+    def rows(direction, before=None, dj=True):
+        return _rows(db, recommender.build_context(db, a, before, recent_days=None, dj=dj, energy_direction=direction))
+
+    down = rows("down")
+    for track in (breather, two_roles):
+        assert down[track.id]["score"] == down[plain.id]["score"] + 4
+        assert down[track.id]["reasons"] == down[plain.id]["reasons"] + ["+ breather role"]
+        assert down[track.id]["match"] == down[plain.id]["match"]  # a role is intent, not musical fit
+    assert _same_as(down[closer.id], down[plain.id])
+    # any other direction, and a therapy library: nothing
+    for answer in (rows("free"), rows("hold"), rows("up"), rows("down", dj=False)):
+        for track in (breather, two_roles, closer):
+            assert _same_as(answer[track.id], answer[plain.id]), track.absolute_path
+    # a bridge request that comes down gives it too, beside the bridge role's own bonus
+    bridge = rows("down", before=b)
+    assert bridge[breather.id]["score"] == bridge[plain.id]["score"] + 4
+    assert bridge[two_roles.id]["reasons"][-2:] == ["+ bridge candidate", "+ breather role"]
+    assert bridge[two_roles.id]["score"] == bridge[plain.id]["score"] + 10

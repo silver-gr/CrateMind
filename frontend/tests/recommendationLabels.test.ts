@@ -89,3 +89,7 @@ test("a darkness step names its two bands in Greek", () => {
     }
   }
 });
+
+test("the breather role's reason reads in Greek", () => {
+  expect(translateRecommendationReason("+ breather role")).toBe("+ ρόλος «ανάσα»");
+});
