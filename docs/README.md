@@ -428,7 +428,7 @@ The flagship query — approved, dark, high-energy 150–160 bridge tracks with 
 long breakdown, not played recently:
 
 ```
-status:approved darkness:7+ energy:8+ bpm:150-160 role:bridge break:long not_recent:30
+status:approved darkness:7+ energy:7+ bpm:150-160 role:bridge break:long not_recent:30
 ```
 
 Energy and darkness are stored 1–10 and shown in five bands (1–2, 3–4, 5–6, 7–8, 9–10; a stored 0 reads in the

@@ -58,7 +58,7 @@ export function libraryPresets(profile: LibraryProfile = getPref("libraryProfile
       { label: "Δεν παίχτηκαν ποτέ", q: "never_played" },
       {
         label: "Bangers για γέφυρα κορύφωσης",
-        q: "status:approved darkness:7+ energy:8+ bpm:150-160 role:bridge break:long not_recent:30",
+        q: "status:approved darkness:7+ energy:7+ bpm:150-160 role:bridge break:long not_recent:30",
         flagship: true,
       },
     ];
