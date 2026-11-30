@@ -46,7 +46,8 @@ test("a disabled button that explains why keeps its pointer events, so its title
 
 test("the Library's side-panel icon buttons and the set rows' grip and play use the app's tooltip", () => {
   for (const [file, texts] of [
-    ["components/library/LibraryCrates.tsx", ['"Επεξεργασία"', '"Ανάλυση BPM"', '"Διαγραφή"']],
+    // The crate's trash button is a HoldButton, whose own bubble carries its hint (tests/holdSites.test.tsx).
+    ["components/library/LibraryCrates.tsx", ['"Επεξεργασία"', '"Ανάλυση BPM"']],
     ["components/library/LibrarySets.tsx", ['"Άνοιγμα στο Set Builder"']],
     ["components/library/LibraryHistory.tsx", ['"Άνοιγμα της σελίδας «Ιστορικό»"']],
     ["components/library/LibraryArtists.tsx", ['"Άνοιγμα της σελίδας «Καλλιτέχνες»"']],

@@ -9,7 +9,7 @@ export interface SessionMenuContext {
   saveAsSet(): void;
   fold?: { open: boolean; toggle(): void };
   openPage?(): void;
-  /** Shows the page's own «Διαγραφή όλου του session;» confirmation. */
+  /** Selects the session and goes to the page's hold-to-delete button; it never deletes by itself. */
   remove?(): void;
 }
 

@@ -6,6 +6,7 @@ import type { CuePadSlots } from "../lib/cuePads";
 import type { useTrackCues } from "../lib/trackCues";
 import type { TrackCue, TrackCueKind, TrackCueUpdate } from "../lib/types";
 import { Button } from "./ui/button";
+import { HoldButton } from "./ui/HoldButton";
 import { Input } from "./ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
@@ -196,7 +197,25 @@ function CueEditForm({ cue, ordinal, state, onClose }: { cue: TrackCue; ordinal:
   );
 }
 
-/** «Να διαγραφεί το …;» with «Άκυρο» and «Διαγραφή», shared by the cue list and the pad editor. */
+/** Deletes the cue with its toasts; answers the failure's message, or null when the cue is gone. */
+async function deleteCue(state: CueState, cueId: number): Promise<string | null> {
+  const notification = toast.loading("Διαγραφή cue…");
+  try {
+    await state.deleteCue(cueId);
+    toast.success("Το cue διαγράφηκε", { id: notification });
+    return null;
+  } catch (failure) {
+    const message = errorMessage(failure);
+    toast.error(message, { id: notification });
+    return message;
+  }
+}
+
+/** What a cue row's trash button says on hover and after a quick tap. */
+export const CUE_DELETE_HINT = "Κράτα πατημένο για διαγραφή του cue";
+
+/** «Να διαγραφεί το …;» with «Άκυρο» and «Διαγραφή»: the pad menu's «Διαγραφή cue…» (a menu entry cannot be held).
+ *  The cue list's own trash button is held instead and never shows this. */
 function CueDeleteConfirm({ cue, ordinal, state, onCancel, onDeleted }: { cue: TrackCue; ordinal: number; state: CueState; onCancel: () => void; onDeleted?: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const submitting = useRef(false);
@@ -206,18 +225,10 @@ function CueDeleteConfirm({ cue, ordinal, state, onCancel, onDeleted }: { cue: T
     if (submitting.current || pending) return;
     submitting.current = true;
     setError(null);
-    const notification = toast.loading("Διαγραφή cue…");
-    try {
-      await state.deleteCue(cue.id);
-      toast.success("Το cue διαγράφηκε", { id: notification });
-      onDeleted?.();
-    } catch (failure) {
-      const message = errorMessage(failure);
-      setError(message);
-      toast.error(message, { id: notification });
-    } finally {
-      submitting.current = false;
-    }
+    const message = await deleteCue(state, cue.id);
+    submitting.current = false;
+    if (message === null) onDeleted?.();
+    else setError(message);
   }
 
   return (
@@ -236,7 +247,7 @@ function CueDeleteConfirm({ cue, ordinal, state, onCancel, onDeleted }: { cue: T
 }
 
 function CueRow({ cue, ordinal, colorClass, state, canSeek, onSeek }: { cue: TrackCue; ordinal: number; colorClass: string; state: CueState; canSeek: boolean; onSeek: (positionMs: number) => void }) {
-  const [mode, setMode] = useState<"view" | "edit" | "delete">("view");
+  const [mode, setMode] = useState<"view" | "edit">("view");
   const editButton = useRef<HTMLButtonElement>(null);
   const previousMode = useRef(mode);
   const pending = state.pendingCueIds.has(cue.id);
@@ -268,10 +279,13 @@ function CueRow({ cue, ordinal, colorClass, state, canSeek, onSeek }: { cue: Tra
           </span>
         </button>
         <Button ref={editButton} variant="ghost" size="xs" disabled={pending} onClick={() => setMode(mode === "edit" ? "view" : "edit")} aria-label={`Επεξεργασία ${cueDescription(cue, ordinal)}`}>Αλλαγή</Button>
-        <Button variant="ghost" size="icon-xs" disabled={pending} onClick={() => setMode("delete")} title="Διαγραφή cue" aria-label={`Διαγραφή ${cueDescription(cue, ordinal)}`}><Trash2 className="size-3 text-cm-muted" /></Button>
+        {/* Held for a second, in the old button's 24 px box: no confirmation opens under the row. */}
+        <HoldButton size="icon-xs" disabled={pending} className="text-cm-muted" hint={CUE_DELETE_HINT} armedText="Πάτησε ξανά για διαγραφή του cue"
+          aria-label={`Διαγραφή ${cueDescription(cue, ordinal)}`} onConfirm={() => void deleteCue(state, cue.id)}>
+          <Trash2 className="size-3" />
+        </HoldButton>
       </div>
       {mode === "edit" && <CueEditor cue={cue} ordinal={ordinal} state={state} onClose={() => setMode("view")} />}
-      {mode === "delete" && <CueDeleteConfirm cue={cue} ordinal={ordinal} state={state} onCancel={() => setMode("view")} />}
     </li>
   );
 }

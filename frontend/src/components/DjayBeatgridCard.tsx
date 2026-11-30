@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { api } from "../lib/api";
 import type { DjayImportStatus, Job } from "../lib/types";
 import { clearBeatGridCache } from "../lib/beatGrid";
-import { Button } from "@/components/ui/button";
+import { HoldButton } from "@/components/ui/HoldButton";
 import { Loader2 } from "../lib/icons";
 import SpecularButton from "./ui/SpecularButton";
 
@@ -33,11 +33,13 @@ const REASONS: Record<string, string> = {
   beats: "μη έγκυρα beats",
 };
 
+/** What «Αφαίρεση beatgrid djay» says on hover and after a quick tap. */
+export const DJAY_REMOVE_HINT = "Κράτα πατημένο για αφαίρεση όλων των beatgrid djay";
+
 /** «Beatgrid από djay»: read-only import of djay's beatgrids; job state comes from the Settings poller. */
 export function DjayBeatgridCard({ job, busy, onStarted }: { job: Job | null; busy: boolean; onStarted: (job: Job) => void }) {
   const [status, setStatus] = useState<DjayImportStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState(false);
   const [showSamples, setShowSamples] = useState(false);
 
@@ -61,7 +63,7 @@ export function DjayBeatgridCard({ job, busy, onStarted }: { job: Job | null; bu
   }
 
   async function remove() {
-    setPending(true); setError(null); setConfirming(false);
+    setPending(true); setError(null);
     try {
       const { removed } = await api.removeDjayBeatgrids();
       clearBeatGridCache();
@@ -91,17 +93,10 @@ export function DjayBeatgridCard({ job, busy, onStarted }: { job: Job | null; bu
         <SpecularButton size="sm" disabled={disabled} onClick={run}>
           {running && <Loader2 className="h-3 w-3 animate-spin" />}Εισαγωγή beatgrid
         </SpecularButton>
-        {confirming ? (
-          <>
-            <span className="text-xs text-cm-muted">Να αφαιρεθούν όλα τα beatgrid djay;</span>
-            <Button size="sm" variant="destructive" disabled={disabled} onClick={remove}>Επιβεβαίωση</Button>
-            <Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>Άκυρο</Button>
-          </>
-        ) : (
-          <Button size="sm" variant="ghost" disabled={disabled || !status?.grids} onClick={() => setConfirming(true)}>
-            Αφαίρεση beatgrid djay
-          </Button>
-        )}
+        <HoldButton size="sm" variant="ghost" disabled={disabled || !status?.grids}
+          hint={DJAY_REMOVE_HINT} armedText="Πάτησε ξανά για αφαίρεση όλων των beatgrid djay" onConfirm={() => void remove()}>
+          Αφαίρεση beatgrid djay
+        </HoldButton>
       </div>
       {running && djayJob && (
         <p className="mb-3 text-xs text-cm-muted">

@@ -110,6 +110,15 @@ function Tip({
 }
 
 /**
+ * For a control that renders its own `Tooltip` (HoldButton, ScrubField): outside the shell's provider (a page on its
+ * own, a test) it brings one, with the shell's delay, as `Tip` does.
+ */
+function OwnTooltips({ children }: { children: React.ReactNode }) {
+  const provided = React.useContext(InProvider)
+  return provided ? children : <TooltipProvider delayDuration={300}>{children}</TooltipProvider>
+}
+
+/**
  * `Tip` without the wait (80 ms), for text the user should not miss: a caveat, a warning, a control that has no effect
  * yet. The child must be one element that takes a ref.
  */
@@ -130,4 +139,4 @@ function Hint({
   )
 }
 
-export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider, Hint, Tip }
+export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider, Hint, Tip, OwnTooltips }

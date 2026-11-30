@@ -1,7 +1,8 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { PageHeader } from "../components/ui/PageHeader";
 import { EmptyState } from "../components/ui/EmptyState";
 import { Button } from "../components/ui/button";
+import { HoldButton } from "../components/ui/HoldButton";
 import { KeyLabel } from "../components/ui/KeyBadge";
 import { formatKey, fallbackKey, keyColor } from "../lib/camelot";
 import { cn } from "../lib/cn";
@@ -24,12 +25,17 @@ import type { PlayHistoryEntry } from "../lib/types";
 import { LoadingLine } from "../components/ui/LoadingLine";
 import { useListMotion } from "../lib/useListMotion";
 
+/** What «Διαγραφή session» says on hover, on focus and after a quick tap. */
+export const SESSION_DELETE_HINT = "Κράτα πατημένο για διαγραφή όλου του session";
+/** The context menu holds the focus until it has closed; the delete button takes it after that. */
+const MENU_CLOSE_MS = 300;
+
 export default function PlayHistory() {
   const { playRouted } = usePlayer();
   const [keyFormat] = usePref("keyFormat");
   const { plays, sessions, hasMore, failed, loadingMore, busy, loadOlder, remove: removePlays, saveAsSet } = usePlayHistoryList({ enabled: true });
   const [selectedKey, setSelectedKey] = useState<number | null>(null);
-  const [confirmKey, setConfirmKey] = useState<number | null>(null);
+  const deleteButton = useRef<HTMLButtonElement>(null);
 
   // By membership: a session's key (its first play) changes when that play is deleted or older plays load.
   const selected = sessions.find(s => s.plays.some(play => play.id === selectedKey)) ?? sessions[0] ?? null;
@@ -43,7 +49,6 @@ export default function PlayHistory() {
     const survivor = selected?.plays.find(play => !gone.has(play.id))?.id ?? null;
     if (!(await removePlays(ids, message))) return;
     if (hit) setSelectedKey(survivor);
-    setConfirmKey(null);
   }
 
   // A play's menu: the track menu, then the row's own delete (as its trash button: no confirmation).
@@ -54,13 +59,14 @@ export default function PlayHistory() {
     id: play.track.id,
     placeItems: [{ type: "item", icon: Trash2, label: "Διαγραφή από το ιστορικό", danger: true, disabled: busy, onSelect: () => void remove([play.id], "Η εγγραφή διαγράφηκε") }],
   }));
-  // A session in the list: save, or select it and show its own delete confirmation.
+  // A session in the list: save, or select it and go to its hold-to-delete button. A menu entry cannot be held, so
+  // it never deletes: the focus (once the closing menu has let go of it) shows the button's hint.
   const sessionMenu = {
     entries: (session: PlaySession) => sessionMenuEntries({
       partial: hasMore && session === sessions[sessions.length - 1],
       busy,
       saveAsSet: () => void saveAsSet(session),
-      remove: () => { setSelectedKey(session.key); setConfirmKey(session.key); },
+      remove: () => { setSelectedKey(session.key); window.setTimeout(() => deleteButton.current?.focus(), MENU_CLOSE_MS); },
     }),
   };
 
@@ -112,18 +118,11 @@ export default function PlayHistory() {
                 <Button type="button" size="sm" variant="soft" disabled={busy || partial} onClick={() => void saveAsSet(selected)}>
                   <ListMusic />Αποθήκευση ως set
                 </Button>
-                {confirmKey === selected.key ? (
-                  <span className="flex items-center gap-2">
-                    <span className="text-xs text-cm-muted">Διαγραφή όλου του session;</span>
-                    <Button type="button" size="sm" variant="destructive" disabled={busy}
-                      onClick={() => void remove(selected.plays.map(play => play.id), "Το session διαγράφηκε")}>Επιβεβαίωση</Button>
-                    <Button type="button" size="sm" variant="ghost" onClick={() => setConfirmKey(null)}>Άκυρο</Button>
-                  </span>
-                ) : (
-                  <Button type="button" size="sm" variant="ghost" disabled={busy || partial} onClick={() => setConfirmKey(selected.key)}>
-                    <Trash2 />Διαγραφή session
-                  </Button>
-                )}
+                <HoldButton ref={deleteButton} size="sm" variant="ghost" disabled={busy || partial}
+                  hint={SESSION_DELETE_HINT} armedText="Πάτησε ξανά για διαγραφή όλου του session"
+                  onConfirm={() => void remove(selected.plays.map(play => play.id), "Το session διαγράφηκε")}>
+                  <Trash2 />Διαγραφή session
+                </HoldButton>
               </div>
 
               <div className="scroll-fade-y px-4 pt-2 pb-4 sm:px-6 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pb-24">

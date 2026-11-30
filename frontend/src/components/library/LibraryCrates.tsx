@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/dialog";
 import { Archive, AudioWaveform, Pin, Star, Trash2, Save, Loader2, Wrench } from "../../lib/icons";
 import { Tip } from "../ui/tooltip";
+import { HoldButton } from "../ui/HoldButton";
 
 function sortSearches(list: SavedSearch[]): SavedSearch[] {
   return [...list].sort((a, b) => {
@@ -327,6 +328,9 @@ interface CrateCardProps {
   onDelete: () => void;
 }
 
+/** What the crate card's trash button says on hover and after a quick tap. */
+export const CRATE_DELETE_HINT = "Κράτα πατημένο για διαγραφή του crate";
+
 function CrateCard({ s, onOpen, onPin, mainCrateId, onToggleMain, onEdit, onAnalyze, onDelete }: CrateCardProps) {
   const { facets } = useFacets();
   const chips = parseQueryChips(s.query, facets);
@@ -440,16 +444,17 @@ function CrateCard({ s, onOpen, onPin, mainCrateId, onToggleMain, onEdit, onAnal
           </button>
           </Tip>
         )}
-        <Tip text="Διαγραφή">
-        <button
-          type="button"
-          onClick={onDelete}
+        {/* Held for a second instead of one click: a crate's delete has no undo. The same 32 px box and rose hover. */}
+        <HoldButton
+          size="icon-sm"
+          onConfirm={onDelete}
+          hint={CRATE_DELETE_HINT}
+          armedText="Πάτησε ξανά για διαγραφή του crate"
           aria-label={`Διαγραφή: ${s.name}`}
-          className="relative flex size-8 items-center justify-center rounded-lg transition-[background-color,color,scale] duration-150 motion-safe:active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 after:absolute after:-inset-1.5 ml-auto text-cm-faint hover:bg-cm-rose/12 hover:text-cm-rose focus-visible:ring-cm-rose/60"
+          className="ml-auto rounded-lg text-cm-faint after:absolute after:-inset-1.5 hover:bg-cm-rose/12 hover:text-cm-rose focus-visible:ring-2 focus-visible:ring-cm-rose/60"
         >
           <Trash2 className="size-4" />
-        </button>
-        </Tip>
+        </HoldButton>
       </div>
     </GlassCard>
   );

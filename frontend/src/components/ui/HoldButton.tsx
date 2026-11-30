@@ -9,11 +9,11 @@
  * from a timer, outside the press. It renders two sr-only spans after the button, so the button is not the last
  * child of its row: check a row that styles its last child (or uses space-x) before putting one in it.
  */
-import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref } from "react";
 import { cn } from "@/lib/cn";
 import { Loader2 } from "@/lib/icons";
 import { buttonVariants } from "./button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
+import { OwnTooltips, Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
 
 /** A press shorter than this is a tap: nothing is confirmed and the hint shows. */
 export const HOLD_TAP_MS = 250;
@@ -122,6 +122,8 @@ export interface HoldButtonProps {
   disabled?: boolean;
   "aria-label"?: string;
   className?: string;
+  /** The button itself, for a caller that leads the user to it (a menu entry that cannot be held focuses it). */
+  ref?: Ref<HTMLButtonElement>;
 }
 
 const FILL: Record<HoldButtonTone, string> = { rose: "bg-cm-rose/25", cyan: "bg-cm-cyan/15" };
@@ -146,6 +148,7 @@ export function HoldButton({
   disabled = false,
   "aria-label": ariaLabel,
   className,
+  ref,
 }: HoldButtonProps) {
   const [state, setState] = useState<HoldState>(HOLD_IDLE);
   const [hovered, setHovered] = useState(false);
@@ -237,10 +240,11 @@ export function HoldButton({
   const icon = size === "icon-xs" || size === "icon-sm";
   const hintShown = hovered || tapped;
   return (
-    <>
+    <OwnTooltips>
       <Tooltip open={hintShown} onOpenChange={setHovered}>
         <TooltipTrigger asChild>
           <button
+            ref={ref}
             type="button"
             data-slot="hold-button"
             data-hold-key=""
@@ -304,6 +308,6 @@ export function HoldButton({
       {/* Outside the button, so neither becomes part of its name. */}
       <span id={hintId} className="sr-only">{hint}</span>
       <span className="sr-only" aria-live="polite">{state.phase === "armed" ? armedText : ""}</span>
-    </>
+    </OwnTooltips>
   );
 }

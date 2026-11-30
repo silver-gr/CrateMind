@@ -20,8 +20,12 @@ import { cn } from "../lib/cn";
 import { SettingRow, SettingsCard } from "./settings/SettingRow";
 import { LoadingLine } from "./ui/LoadingLine";
 import { Button } from "@/components/ui/button";
+import { HoldButton } from "@/components/ui/HoldButton";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
+/** What the stored key's «Διαγραφή» says on hover and after a quick tap. */
+export const KEY_DELETE_HINT = "Κράτα πατημένο για διαγραφή του κλειδιού";
 
 /** Settings › «Ανάλυση» › «Μοντέλο AI»: endpoint, model, effort and a write-only API key. */
 export function LlmSettings() {
@@ -29,7 +33,6 @@ export function LlmSettings() {
   const [form, setForm] = useState<LlmForm | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [editingKey, setEditingKey] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState<"save" | "delete" | "test" | null>(null);
   const [test, setTest] = useState<LlmTestResult | null>(null);
 
@@ -45,7 +48,6 @@ export function LlmSettings() {
     setView(next);
     setForm(formFromView(next));
     setEditingKey(false);
-    setConfirmDelete(false);
   }
 
   if (loadError) return <SettingsCard title="Μοντέλο AI"><p role="alert" className="px-4 py-1.5 text-xs text-cm-rose">{loadError}</p></SettingsCard>;
@@ -183,13 +185,11 @@ export function LlmSettings() {
           ) : !fromEnv("api_key") && (
             <>
               <Button type="button" variant="outline" size="sm" onClick={() => setEditingKey(true)}>Αλλαγή</Button>
-              {confirmDelete ? (
-                <Button type="button" variant="destructive" size="sm" disabled={busy !== null} onClick={() => void removeKey()}>
-                  Επιβεβαίωση διαγραφής
-                </Button>
-              ) : (
-                <Button type="button" variant="outline" size="sm" onClick={() => setConfirmDelete(true)}>Διαγραφή</Button>
-              )}
+              <HoldButton variant="outline" size="sm" busy={busy === "delete"} disabled={busy !== null && busy !== "delete"}
+                aria-label="Διαγραφή του κλειδιού API" hint={KEY_DELETE_HINT} armedText="Πάτησε ξανά για διαγραφή του κλειδιού"
+                onConfirm={() => void removeKey()}>
+                Διαγραφή
+              </HoldButton>
             </>
           )}
         </SettingRow>
