@@ -118,7 +118,7 @@ export default function PlayHistory() {
                 <Button type="button" size="sm" variant="soft" disabled={busy || partial} onClick={() => void saveAsSet(selected)}>
                   <ListMusic />Αποθήκευση ως set
                 </Button>
-                <HoldButton ref={deleteButton} size="sm" variant="ghost" disabled={busy || partial}
+                <HoldButton key={selected.key} ref={deleteButton} size="sm" variant="ghost" disabled={busy || partial}
                   hint={SESSION_DELETE_HINT} armedText="Πάτησε ξανά για διαγραφή όλου του session"
                   onConfirm={() => void remove(selected.plays.map(play => play.id), "Το session διαγράφηκε")}>
                   <Trash2 />Διαγραφή session

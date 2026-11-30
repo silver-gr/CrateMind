@@ -72,6 +72,8 @@ describe("the five held deletes", () => {
     expect(tag(SITES.crate)).toContain('size="icon-sm"');   // 32 px, as the card's other action buttons
     expect(tag(SITES.crate)).toMatch(/ml-auto .*hover:bg-cm-rose\/12 hover:text-cm-rose/);
     expect(tag(SITES.session)).toMatch(/size="sm" variant="ghost"/);
+    // Tied to its session: another selection remounts it, so an armed click or a running hold never reaches that one.
+    expect(tag(SITES.session)).toContain("<HoldButton key={selected.key} ");
     expect(tag(SITES.djay)).toMatch(/size="sm" variant="ghost"/);
     expect(tag(SITES.key)).toMatch(/variant="outline" size="sm"/);
     expect(tag(SITES.cue)).toContain('size="icon-xs"');
