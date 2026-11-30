@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
 import { renderToString } from 'react-dom/server';
 import { DeckHeader, DeckOverview } from '../src/components/DeckHeader';
 import { FxRackPanel, fxPresetFilter } from '../src/components/FxRackPicker';
@@ -226,6 +227,22 @@ describe('FX picker', () => {
     expect(item('Echo')).toContain('Χρειάζεται BPM');
     expect(item('Reverse')).toContain('data-disabled="false"');
     expect(item('Reverse')).not.toContain('Χρειάζεται BPM');
+  });
+
+  test('a blocked effect that a button holds shortens its reason to «BPM» beside the button chip', () => {
+    const html = renderToString(<FxRackPanel deck="A" presetId="echo" noBpm buttons={['highpass', 'lowpass', 'flanger', 'echo', 'reverb', 'phaser']} onPick={() => {}} />);
+    const item = (name: string) => items(html).find(chunk => chunk.includes(`>${name}<`)) ?? '';
+    expect(item('Echo')).toContain('title="Χρειάζεται BPM"');
+    expect(item('Echo')).toContain('>BPM</span>');
+    expect(item('Echo')).toContain('>ECHO<');
+    expect(item('Dub Echo')).toContain('>Χρειάζεται BPM</span>');   // no button holds it: the full reason
+    expect(item('Highpass')).not.toContain('BPM');
+  });
+
+  test('a peeked list keeps the button chips and has no button menu to open', () => {
+    const src = readFileSync(new URL('../src/components/FxRackPicker.tsx', import.meta.url), 'utf8');
+    expect(src).toContain('assignable={!peek}');
+    expect(src).toContain('assignable={assignable && buttons !== null}');
   });
 
   test('search folds accents, case and final sigma, and needs every word', () => {

@@ -86,7 +86,8 @@ export function FxPresetList({ presetId, noBpm, buttons = null, assignable = fal
           </span>
           <span className="block truncate text-xs leading-4 text-cm-muted">{p.line}</span>
         </span>
-        {blocked && <span className="shrink-0 rounded border border-cm-line/30 px-1 font-mono text-[10px] leading-4 text-cm-muted">Χρειάζεται BPM</span>}
+        {/* Beside a button chip the reason shortens to «BPM», so the name keeps its room in the 320 px list. */}
+        {blocked && <span title={marks.length > 0 ? "Χρειάζεται BPM" : undefined} className="shrink-0 rounded border border-cm-line/30 px-1 font-mono text-[10px] leading-4 text-cm-muted">{marks.length > 0 ? "BPM" : "Χρειάζεται BPM"}</span>}
         {/* The controller button or buttons that hold this effect, by their printed names. */}
         {marks.length > 0 && <span aria-hidden title={`${marks.length > 1 ? "Κουμπιά" : "Κουμπί"} FX ${marks.join(", ")} του controller`}
           className="shrink-0 rounded border border-cm-line/30 px-1 font-mono text-[10px] leading-4 text-cm-muted">{marks.join("·")}</span>}
@@ -105,7 +106,12 @@ export function FxPresetList({ presetId, noBpm, buttons = null, assignable = fal
 
   const isFav = favourites.includes(presetId);
   const menu: MenuSource<string> | undefined = assignable && buttons
-    ? { entries: id => fxButtonMenuEntries(id, buttons, setFxButtonPreset) } : undefined;
+    ? {
+      entries: id => fxButtonMenuEntries(id, buttons, setFxButtonPreset),
+      // A pointer-opened menu leaves focus on <body> when it closes: hand it back to the search field (after the
+      // menu has let go of its focus trap), so the arrows move the list's highlight again.
+      onOpenChange: open => { if (!open) requestAnimationFrame(() => listRef.current?.closest("[cmdk-root]")?.querySelector<HTMLElement>("[cmdk-input]")?.focus()); },
+    } : undefined;
   return (
     <Command filter={fxPresetFilter} defaultValue={isFav ? FAV + presetId : presetId} loop onKeyDown={onKeyDown}>
       <CommandInput value={search} onValueChange={setSearch} aria-label="Αναζήτηση εφέ" placeholder="Αναζήτηση εφέ…" />
@@ -129,14 +135,15 @@ export function FxPresetList({ presetId, noBpm, buttons = null, assignable = fal
   );
 }
 
-/** A deck's picker contents: the effect list and the deck's phrase-release switch under it. */
-export function FxRackPanel({ deck, presetId, noBpm, onPick, buttons = null }: {
-  deck: DeckId; presetId: string; noBpm: boolean; onPick: () => void; buttons?: readonly string[] | null;
+/** A deck's picker contents: the effect list and the deck's phrase-release switch under it. `assignable` false (a
+ * Shift + BEATS peek, which goes when Shift is let go) keeps the button chips and drops the right-click menu. */
+export function FxRackPanel({ deck, presetId, noBpm, onPick, buttons = null, assignable = true }: {
+  deck: DeckId; presetId: string; noBpm: boolean; onPick: () => void; buttons?: readonly string[] | null; assignable?: boolean;
 }) {
   const { phraseRelease } = useFxRackStore();
   const switchId = useId();
   return (
-    <FxPresetList presetId={presetId} noBpm={noBpm} buttons={buttons} assignable={buttons !== null} onChoose={id => { selectPreset(deck, id); onPick(); }}>
+    <FxPresetList presetId={presetId} noBpm={noBpm} buttons={buttons} assignable={assignable && buttons !== null} onChoose={id => { selectPreset(deck, id); onPick(); }}>
       <div className="flex items-center gap-3 border-t border-cm-border px-3 py-2.5">
         <label htmlFor={switchId} className="min-w-0 flex-1 cursor-pointer">
           <span className="block text-xs font-medium text-cm-text">Σταμάτημα στη φράση</span>
@@ -174,7 +181,7 @@ export function FxRackPicker({ deck, mirrored, presetId, noBpm, disabled }: { de
       <PopoverContent side="top" align={mirrored ? "end" : "start"} collisionPadding={12} className="w-80 overflow-hidden p-0"
         onOpenAutoFocus={e => { if (peek) e.preventDefault(); }} onCloseAutoFocus={e => { if (peeked.current) e.preventDefault(); }}
         style={{ "--deck": deck === "A" ? "var(--cm-deck-a)" : "var(--cm-deck-b)" } as CSSProperties}>
-        <FxRackPanel key={peek ? presetId : "own"} deck={deck} presetId={presetId} noBpm={noBpm} buttons={pickerFxButtons(isDesktopRuntime(), fxPick, fxSaved)} onPick={() => { setOpen(false); setFxPickerPeek(null); }} />
+        <FxRackPanel key={peek ? presetId : "own"} deck={deck} presetId={presetId} noBpm={noBpm} buttons={pickerFxButtons(isDesktopRuntime(), fxPick, fxSaved)} assignable={!peek} onPick={() => { setOpen(false); setFxPickerPeek(null); }} />
       </PopoverContent>
     </Popover>
   );
