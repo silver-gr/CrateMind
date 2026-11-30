@@ -198,3 +198,77 @@ def test_the_bridge_bonus_reads_the_role_and_only_in_a_bridge_request(db):
         assert _same_as(rows[track.id], rows[plain.id]), track.absolute_path
     for track in (old_only, other_role):
         assert rows[track.id]["score"] == rows[plain.id]["score"] + 6
+
+
+def test_melody_key_factor_needs_both_ratings_and_one_texture_side():
+    both, one = recommender.TEXTURE_KEY_BOTH, recommender.TEXTURE_KEY_ONE
+    assert (both, one) == (0.25, 0.75) and both < one <= 1  # never above 1: no key term grows
+    for a, b, want in ((None, 2, 1.0), (2, None, 1.0), (None, None, 1.0), (2, 2, both), (0, 3, both), (2, 5, one),
+                       (8, 3, one), (3, 4, one), (5, 8, 1.0), (4, 4, 1.0), (10, 10, 1.0)):
+        assert recommender.melody_key_factor(a, b)[0] == want, (a, b)
+        assert recommender.melody_key_factor(b, a)[0] == want, (b, a)
+    assert recommender.melody_key_factor(2, 1)[1] == " (texture: both)"
+    assert recommender.melody_key_factor(2, 9)[1] == " (texture: one)"
+    assert recommender.melody_key_factor(2, None)[1] == recommender.melody_key_factor(6, 9)[1] == ""
+
+
+def test_the_key_counts_less_between_texture_tracks_and_an_unrated_track_scores_as_before(db):
+    a = _track(db, "/a.wav", key="8A", melody=2)
+    unrated_clash = _track(db, "/unrated-clash.wav", key="2B")
+    texture_clash = _track(db, "/texture-clash.wav", key="2B", melody=2)
+    melodic_clash = _track(db, "/melodic-clash.wav", key="2B", melody=8)
+    unrated_match = _track(db, "/unrated-match.wav", key="8A")
+    texture_match = _track(db, "/texture-match.wav", key="8A", melody=3)
+    motif_match = _track(db, "/motif-match.wav", key="8A", melody=5)
+    unrated_keyless = _track(db, "/unrated-keyless.wav")
+    texture_keyless = _track(db, "/texture-keyless.wav", melody=1)
+    unsure_texture = _own_key(db, "/unsure-texture.wav", "8A", 0.4)
+    db.add(TrackDJProfile(track_id=unsure_texture.id, melody=2))
+    db.commit()
+    rows = _rows(db, recommender.build_context(db, a, recent_days=None))
+
+    def got(track):
+        row = rows[track.id]
+        return row["score"], row["match"], row["reasons"][1:]  # every candidate has the same tempo line
+
+    # the unrated candidates: exactly the numbers they had before «Μελωδία» was read
+    assert got(unrated_clash) == (7.0, 50, ["- key clash 8a->2b"])
+    assert got(unrated_match) == (20.0, 100, ["+ key match 8a"])
+    assert got(unrated_keyless) == (10.0, 62, [])
+    # both «υφή»: a quarter of the key term, and a quarter of its share of the match
+    assert got(texture_clash) == (9.25, 80, ["- key clash 8a->2b (texture: both)"])
+    assert got(texture_match) == (12.5, 100, ["+ key match 8a (texture: both)"])
+    assert got(texture_keyless) == (10.0, 85, [])
+    assert got(unsure_texture) == (11.0, 100, ["+ key match 8a (uncertain key) (texture: both)"])
+    # one «υφή» and the other rated: three quarters
+    assert got(melodic_clash) == (7.75, 57, ["- key clash 8a->2b (texture: one)"])
+    assert got(motif_match) == (17.5, 100, ["+ key match 8a (texture: one)"])
+
+    # therapy rates «Μελωδία» on ten steps with another meaning: nothing is read
+    therapy = _rows(db, recommender.build_context(db, a, recent_days=None, dj=False))
+    for rated, unrated in ((texture_clash, unrated_clash), (melodic_clash, unrated_clash), (texture_match, unrated_match),
+                           (motif_match, unrated_match), (texture_keyless, unrated_keyless)):
+        assert _same_as(therapy[rated.id], rows[unrated.id]), rated.absolute_path
+
+
+def test_no_texture_side_or_an_unrated_track_a_leaves_the_key_alone(db):
+    melodic_a = _track(db, "/a.wav", key="8A", melody=8)
+    cand = _track(db, "/c.wav", key="2B", melody=5)
+    row = _rows(db, recommender.build_context(db, melodic_a, recent_days=None))[cand.id]
+    assert (row["score"], row["match"], row["reasons"][1]) == (7.0, 50, "- key clash 8a->2b")
+    unrated_a = _track(db, "/a2.wav", key="8A")
+    texture = _track(db, "/t.wav", key="2B", melody=2)
+    row = _rows(db, recommender.build_context(db, unrated_a, recent_days=None))[texture.id]
+    assert (row["score"], row["match"], row["reasons"][1]) == (7.0, 50, "- key clash 8a->2b")
+
+
+def test_the_bridge_leg_into_a_texture_b_weighs_its_own_key(db):
+    a = _track(db, "/a.wav", key="8A")
+    b = _track(db, "/b.wav", key="8A", melody=2)
+    texture = _track(db, "/t.wav", key="2B", melody=1)
+    unrated = _track(db, "/u.wav", key="2B")
+    rows = _rows(db, recommender.build_context(db, a, b, recent_days=None))
+    assert rows[unrated.id]["reasons"][1:] == ["- key clash 8a->2b", "- → into B key clash 2b->8a"]
+    assert rows[texture.id]["reasons"][1:] == ["- key clash 8a->2b", "- → into B key clash 2b->8a (texture: both)"]
+    assert round(rows[texture.id]["score"] - rows[unrated.id]["score"], 2) == 2.25  # -0.75 for -3 on the leg into B
+    assert rows[texture.id]["match"] > rows[unrated.id]["match"]

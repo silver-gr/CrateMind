@@ -22,7 +22,7 @@ from ..models import (
     ArtistProfile, DuplicateGroup, DuplicateGroupTrack, PlayEvent, Track, TrackDJProfile, TrackPairNote,
 )
 from .musical_key import effective_key as effective_key_text, own_key_first, to_camelot as normalized_camelot
-from .taste_profile import role_parts
+from .taste_profile import band_of, role_parts
 from .tempo import bpm_source, effective_bpm
 
 @dataclass
@@ -218,6 +218,34 @@ def bridge_role(prof: Optional[TrackDJProfile], dj: bool = True) -> bool:
     return "bridge" in _roles(prof.transition_role)
 
 
+# «Μελωδία» weighs the key: what the key term of a pair, and its share of the match, are multiplied by when
+# both tracks are «υφή» (the lowest melody band: noises, percussion, a one-note bass) and when one of them is.
+# Never above 1, so no key term grows. Measured 2026-11-30 on a copy of a backup (801 next pairs, 787 bridge
+# triples): every hit count and the MRR stay where they were (next 0.0353, bridge 0.0332); 5 pairs and 4 triples
+# move one to four places. No replayed pair has «Μελωδία» on both tracks (42 tracks are rated, 2 of them «υφή»),
+# so whether it helps is UNKNOWN there; the factors are first values, judged in use.
+TEXTURE_KEY_BOTH = 0.25
+TEXTURE_KEY_ONE = 0.75
+
+
+def melody_key_factor(a: Optional[int], b: Optional[int]) -> tuple[float, str]:
+    """How much the key counts between two tracks with these stored melodies, and the reason's suffix.
+    An unrated side leaves the key as it is (1.0)."""
+    band_a, band_b = band_of("melody", a), band_of("melody", b)
+    if band_a is None or band_b is None or (band_a != 1 and band_b != 1):
+        return 1.0, ""
+    if band_a == 1 and band_b == 1:
+        return TEXTURE_KEY_BOTH, " (texture: both)"
+    return TEXTURE_KEY_ONE, " (texture: one)"
+
+
+def _key_leg(ctx: Context, other: Optional[TrackDJProfile], prof: Optional[TrackDJProfile]) -> tuple[float, str]:
+    """`melody_key_factor` for the candidate and A (or B); 1.0 outside the DJ profile."""
+    if not ctx.dj or other is None or prof is None:
+        return 1.0, ""
+    return melody_key_factor(other.melody, prof.melody)
+
+
 def _signed(score: float, text: str) -> str:
     return ("- " if score < 0 else "+ ") + text
 
@@ -265,14 +293,16 @@ def _score(track: Track, prof: Optional[TrackDJProfile], ctx: Context,
             axes.append((10.0, _credit(s, 10.0, cand_bpm is not None)))
 
     # an uncertain key (the candidate's, or A's / B's) counts less, in the score and in the match
+    # ... and so does the key between two «υφή» tracks (the key axis is musical fit, so the match follows)
     cand_key_weight = key_weight(track)
     s, r = key_fit(ctx.previous_key, cand_key)
     trust = cand_key_weight * ctx.previous_key_weight if r else 1.0
-    score += s * trust * w.key
+    texture, note = _key_leg(ctx, ctx.previous_profile, prof)
+    score += s * trust * texture * w.key
     if r:
-        reasons.append(_signed(s, r + (" (uncertain key)" if trust < 1 else "")))
+        reasons.append(_signed(s, r + (" (uncertain key)" if trust < 1 else "") + note))
     if to_camelot(ctx.previous_key):
-        axes.append((10.0 * trust, _credit(s, 10.0, to_camelot(cand_key) is not None)))
+        axes.append((10.0 * trust * texture, _credit(s, 10.0, to_camelot(cand_key) is not None)))
     s, r = style_fit(ctx.previous_style, style)
     score += s
     if r:
@@ -284,11 +314,12 @@ def _score(track: Track, prof: Optional[TrackDJProfile], ctx: Context,
     if ctx.is_bridge:
         s, r = key_fit(cand_key, ctx.next_key)
         trust = cand_key_weight * ctx.next_key_weight if r else 1.0
-        score += s * trust * w.key
+        texture, note = _key_leg(ctx, ctx.next_profile, prof)
+        score += s * trust * texture * w.key
         if r:
-            reasons.append(_signed(s, "→ into B " + r + (" (uncertain key)" if trust < 1 else "")))
+            reasons.append(_signed(s, "→ into B " + r + (" (uncertain key)" if trust < 1 else "") + note))
         if to_camelot(ctx.next_key):
-            axes.append((10.0 * trust, _credit(s, 10.0, to_camelot(cand_key) is not None)))
+            axes.append((10.0 * trust * texture, _credit(s, 10.0, to_camelot(cand_key) is not None)))
         s, r = style_fit(style, ctx.next_style)
         score += s
         if r:

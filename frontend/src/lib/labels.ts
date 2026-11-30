@@ -181,7 +181,10 @@ export function translateRecommendationReason(reason: string): string {
     // A half or double tempo match: translate the plain reason, then say at which tempo it fits.
     .replace(/^(BPM [^:]+) at (half|double) tempo: (.+)$/i, (_, fit: string, fold: string, path: string) =>
       `${fit}: ${path} (στο ${fold.toLowerCase() === "half" ? "μισό" : "διπλό"} tempo)`)
-    .replace(/^(key .+) \(uncertain key\)$/i, "$1 (αβέβαιο key)")
+    // «Μελωδία» weighs the key (the suffix follows any uncertain-key note, so both can stand on one line).
+    .replace(/^(key .+) \(texture: both\)$/i, "$1 (και τα δύο «υφή»: το key μετρά λίγο)")
+    .replace(/^(key .+) \(texture: one\)$/i, "$1 (το ένα «υφή»: το key μετρά λιγότερο)")
+    .replace(/^(key .+?) \(uncertain key\)( \(.+\))?$/i, "$1 (αβέβαιο key)$2")
     .replace(/^key match (.+)$/i, "ταιριαστό key $1")
     .replace(/^key adjacent (.+)$/i, "γειτονικό key $1")
     .replace(/^key relative (.+)$/i, "σχετικό key $1")

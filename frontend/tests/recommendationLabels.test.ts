@@ -59,3 +59,22 @@ test("a half or double tempo match and an uncertain key are explained in Greek",
   expect(translateRecommendationReason("- → into B key clash 8a->2b (uncertain key)"))
     .toMatch(/σύγκρουση key 8A→2B \(αβέβαιο key\)$/);
 });
+
+test("the «υφή» note on a key reason reads in Greek, alone and after an uncertain key", () => {
+  expect(translateRecommendationReason("- key clash 8a->2b (texture: both)"))
+    .toBe("- σύγκρουση key 8A→2B (και τα δύο «υφή»: το key μετρά λίγο)");
+  expect(translateRecommendationReason("+ key match 8a (texture: one)"))
+    .toBe("+ ταιριαστό key 8A (το ένα «υφή»: το key μετρά λιγότερο)");
+  expect(translateRecommendationReason("+ key match 8a (uncertain key) (texture: both)"))
+    .toBe("+ ταιριαστό key 8A (αβέβαιο key) (και τα δύο «υφή»: το key μετρά λίγο)");
+  expect(translateRecommendationReason("- → into B key clash 8a->2b (texture: one)"))
+    .toBe("- → προς B σύγκρουση key 8A→2B (το ένα «υφή»: το key μετρά λιγότερο)");
+  expect(translateRecommendationReason("+ key adjacent 8a->9a (uncertain key) (texture: one)"))
+    .toBe("+ γειτονικό key 8A→9A (αβέβαιο key) (το ένα «υφή»: το key μετρά λιγότερο)");
+  // every line the scorer can write is fully Greek: no English word is left
+  for (const fit of ["match 8a", "adjacent 8a->9a", "relative 8a->8b", "clash 8a->2b"]) {
+    for (const suffix of ["", " (uncertain key)", " (texture: both)", " (texture: one)", " (uncertain key) (texture: both)", " (uncertain key) (texture: one)"]) {
+      expect(translateRecommendationReason(`+ key ${fit}${suffix}`)).not.toMatch(/texture|uncertain|match|adjacent|relative|clash/);
+    }
+  }
+});

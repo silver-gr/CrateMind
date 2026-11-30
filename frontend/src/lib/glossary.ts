@@ -36,13 +36,18 @@ const MAX_SENTENCE = " Όσο το «MAX» είναι ανοιχτό, κάνει
 // is written once and the controls, their tooltips and these entries cannot drift apart.
 const lines = (rows: readonly { name: string; meaning: string }[]) => rows.map(row => `${row.name}: ${row.meaning}`).join("\n");
 
+// What reads each band scale in suggestions and «Αυτόματο» (DJ profile; services/recommender.py, set_transitions.py).
+const BAND_READERS: Partial<Record<BandScale, string>> = {
+  melody: "Στις προτάσεις, όταν και τα δύο tracks είναι «υφή» το key μετρά λίγο, και λίγο λιγότερο όταν είναι «υφή» το ένα.",
+};
+
 function bandTerm(id: BandScale, term: string, aka: string, see: string[], keys: string): GlossaryTerm {
   const ranges = BANDS[id].map((band, i) => `«${band.name}» ${bandRange(id, i + 1).join("–")}`).join(", ");
   return {
     id, term, aka, see, djOnly: true,
     what: SCALE_MEANING[id],
     hear: lines(BANDS[id]),
-    act: `Πάτα μια ζώνη για να τη δώσεις και ξανά τη φωτισμένη για να την καθαρίσεις. Μια τιμή που έδωσες παλιότερα στην κλίμακα 1–10 διαβάζεται στη ζώνη της (${ranges}) και δεν ξαναγράφεται. ${keys}`,
+    act: `Πάτα μια ζώνη για να τη δώσεις και ξανά τη φωτισμένη για να την καθαρίσεις. Μια τιμή που έδωσες παλιότερα στην κλίμακα 1–10 διαβάζεται στη ζώνη της (${ranges}) και δεν ξαναγράφεται. ${BAND_READERS[id] ? `${BAND_READERS[id]} ` : ""}${keys}`,
   };
 }
 
