@@ -80,6 +80,24 @@ export function tileDest(index: number, tileSec: number, position: number, centr
 export const timeColumn = (time: number, position: number, centreDevX: number, pxPerSecDev: number) =>
   Math.round(centreDevX + (time - position) * pxPerSecDev);
 
+/** The loop band's strengths on the lane: a translucent fill in the playhead's cyan, and a stronger line at each end. */
+export const LOOP_BAND_FILL = 0.24;
+export const LOOP_BAND_EDGE = 0.85;
+
+/**
+ * Where a deck's loop lies on its lane, in device pixels: the columns `timeColumn` gives its start and end (the ones beat lines
+ * and cues at those times are drawn in), clipped to the lane. A loop narrower than a pixel is still one column wide. `startEdge`
+ * and `endEdge` say whether that end is on the lane (an end scrolled off gets no edge line). Null when no part of it shows.
+ * The scale is `viewPxPerSec`, which the pitch plays no part in, so the band is as wide at any rate.
+ */
+export function loopBand(loop: { start: number; end: number }, position: number, centreDevX: number, pxPerSecDev: number, widthDev: number): { x: number; w: number; startEdge: boolean; endEdge: boolean } | null {
+  const a = timeColumn(loop.start, position, centreDevX, pxPerSecDev);
+  const b = Math.max(a + 1, timeColumn(loop.end, position, centreDevX, pxPerSecDev));
+  const x = Math.max(0, a), right = Math.min(widthDev, b);
+  if (!(right > x)) return null;
+  return { x, w: right - x, startEdge: a >= 0, endEdge: b <= widthDev };
+}
+
 /** True when a beat line is drawn in the playhead's own column, so exactly one drawn position per beat counts. */
 export const isOnBeat = (grid: BeatGrid, position: number, centreDevX: number, pxPerSecDev: number) =>
   beatsInRange(grid, position - 1 / pxPerSecDev, position + 1 / pxPerSecDev)

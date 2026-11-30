@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "rea
 import { acquireDetailWaveform, type DetailWaveform } from "../lib/detailWaveform";
 import { BAR_LINE_GUESS_HINT, barLineUncertain, beatsInRange, downbeatAfter, type BeatGrid } from "../lib/beatGrid";
 import { useDownbeat } from "../lib/trackDownbeat";
-import { barLabelEvery, barLabelVisible, clampZoom, createVisualShift, evictLru, isOnBeat, isPhraseDownbeat, renderDensityTileRGBA, tileBytes, tileDensity, tileDest, tileKey, tileKeyPrefix, tileSeconds, tilesNeeded, timeColumn, viewPxPerSec, zoomByWheel, TILE_WIDTH_PX, TILE_BYTE_CEILING } from "../lib/deckScroll";
+import { barLabelEvery, barLabelVisible, clampZoom, createVisualShift, evictLru, isOnBeat, isPhraseDownbeat, loopBand, renderDensityTileRGBA, tileBytes, tileDensity, tileDest, tileKey, tileKeyPrefix, tileSeconds, tilesNeeded, timeColumn, viewPxPerSec, zoomByWheel, TILE_WIDTH_PX, TILE_BYTE_CEILING, LOOP_BAND_FILL, LOOP_BAND_EDGE } from "../lib/deckScroll";
 import { DensityTileQueue, DENSITY_MIN_PPS, DENSITY_MAX_PPS, DENSITY_MAX_HEIGHT, type DensityRequest } from "../lib/waveformDensity";
 import { usePref, setPref } from "../lib/prefs";
 import { wavePaletteId } from "../lib/wavePalette";
@@ -22,8 +22,11 @@ import { useTrackStructure } from "../lib/trackStructureStore";
 
 const NO_MARKS: SectionMark[] = [];
 
-/** `cueing`: paused or jogging, when the playhead lights green on a beat so a scrub lands on it. */
-export interface DeckPlayback { position: number; rate: number; cueing?: boolean }
+/**
+ * `cueing`: paused or jogging, when the playhead lights green on a beat so a scrub lands on it.
+ * `loop`: the loop the deck's engine runs now (track seconds), drawn as a band on the lane; null or absent without one.
+ */
+export interface DeckPlayback { position: number; rate: number; cueing?: boolean; loop?: { start: number; end: number } | null }
 
 const PLAYHEAD = "var(--cm-playhead)";
 const PLAYHEAD_ON_BEAT = "var(--cm-deck-b)";
@@ -139,8 +142,26 @@ export function DeckScrollWaveform({ trackId, revision, bpm, grid, cues, cueSlot
       const stage = transportOwnerOf(L.eqDeck) !== null || (e.playingSince > 0 && now - e.playingSince > 500);
       e.key = laneEqKey(L.eqDeck, stage ? L.eqEngine?.current ?? null : null);
     } else eqLane.current.key = null;
+    // The loop band is drawn here, every frame, over the tiles: it is never part of a tile or of a tile's key. Without a loop this is one check.
+    const band = play.loop ? loopBand(play.loop, play.position, cx, pxView * dpr, el.width) : null;
     if (L.detail) drawTiles(ctx, L.detail, play.position, pxView, cx, dpr, h, half);
+    if (band) {
+      // The fill lies over the waveform and under the grid, so beat lines, bar numbers and cues keep their full strength.
+      ctx.fillStyle = color(PLAYHEAD);
+      ctx.globalAlpha = LOOP_BAND_FILL;
+      ctx.fillRect(band.x, 0, band.w, el.height);
+      ctx.globalAlpha = 1;
+    }
     if (L.grid) drawBeats(ctx, L.grid, t0, t1, play.position, pxView, cx, w, dpr, h);
+    if (band) {
+      // Its two ends: one CSS pixel each, inside the band, over the beat line a quantized loop starts and ends on; cues and the playhead come after.
+      const edge = Math.min(band.w, Math.max(1, Math.round(dpr)));
+      ctx.fillStyle = color(PLAYHEAD);
+      ctx.globalAlpha = LOOP_BAND_EDGE;
+      if (band.startEdge) ctx.fillRect(band.x, 0, edge, el.height);
+      if (band.endEdge && (band.w > edge || !band.startEdge)) ctx.fillRect(band.x + band.w - edge, 0, edge, el.height);
+      ctx.globalAlpha = 1;
+    }
     for (const cue of L.cues) {
       const t = cue.position_ms / 1000;
       if (t < t0 || t > t1) continue;
