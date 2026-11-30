@@ -386,7 +386,24 @@ FOLLOWUP_ROUTES = [{
     "desktop_guard": "read_source_cache_only",
     "verification_owner": "search_suggestions",
     "oracle": "backend/tests/test_artist_lists.py::test_names_route_lists_every_artist_with_a_track_most_first",
-}]
+}] + [{
+    # Stage 4 of the taste profile: three opt-in copies from retired profile fields into empty new ones,
+    # counted, backed up, undone as a batch. Catalog rows only (track_dj_profile, track_tags, audit_log)
+    # plus a bundle in the backup folder; no audio file, tag or djay file.
+    "method": method,
+    "path": path,
+    "profiles": ["web", "desktop-core"],
+    "desktop_guard": "read_source_cache_only" if method == "GET" else "allow_shared",
+    "verification_owner": "taste_conversions",
+    "oracle": oracle,
+} for method, path, oracle in (
+    ("GET", "/api/taste-conversions",
+     "backend/tests/test_taste_conversions.py::test_conversion_routes_count_write_and_refuse"),
+    ("POST", "/api/taste-conversions/{kind}",
+     "backend/tests/test_taste_conversions.py::test_conversion_routes_count_write_and_refuse"),
+    ("POST", "/api/taste-conversions/batches/{batch_id}/undo",
+     "backend/tests/test_taste_conversions.py::test_undo_restores_exactly_and_keeps_later_changes"),
+)]
 # Separately authorized changes to a captured route's desktop disposition. They
 # are applied to copies by effective_routes(); the historical capture keeps its
 # original classification.
