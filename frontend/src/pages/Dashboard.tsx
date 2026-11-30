@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
   type ComponentType,
+  type ReactNode,
 } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -185,6 +186,33 @@ const ENERGY_TONES: ChipTone[] = [
   "blue", "blue", "cyan", "cyan", "chartreuse",
   "chartreuse", "amber", "amber", "magenta", "rose",
 ];
+
+/** A crate card's icon button: the Library crate cards' recipe (32 px, soft fill on hover, cyan focus ring). */
+const CRATE_BUTTON = "grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg transition-[background-color,color,opacity,scale] duration-150 motion-safe:active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan/60";
+const CRATE_BUTTON_IDLE = "text-cm-faint hover:bg-cm-contrast/8 hover:text-cm-text";
+/** Pinned, or the main crate: the amber tint. */
+const CRATE_BUTTON_ON = "bg-cm-amber/12 text-cm-amber hover:bg-cm-amber/20 hover:text-cm-amber";
+
+/**
+ * The hero's electric frame: drawn only while the pointer or the keyboard focus is on the card, at the decks' 30
+ * frames a second. At rest it is faded out and its loop is stopped. The state lives here, so a hover never renders
+ * the page again.
+ */
+function HeroFrame({ children }: { children: ReactNode }) {
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  return (
+    <div
+      onPointerEnter={() => setHovered(true)}
+      onPointerLeave={() => setHovered(false)}
+      // Keyboard focus only: a button clicked with the mouse must not keep the frame on after the pointer leaves.
+      onFocus={(e) => setFocused(e.target.matches(":focus-visible"))}
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false); }}
+    >
+      <ElectricFrame maxFps={30} active={hovered || focused}>{children}</ElectricFrame>
+    </div>
+  );
+}
 
 export default function Dashboard() {
   const capabilities = useCapabilities();
@@ -538,13 +566,8 @@ export default function Dashboard() {
           {tiles.map((t) => (
             <div key={t.key} data-reveal className="bento-card rounded-2xl">
               <MetricCard
-                value={t.key === "tracks" || t.key === "weapons" ? (
-                  <Shiny
-                    text={typeof t.value === "number" ? t.value.toLocaleString("el-GR") : t.value}
-                    color={`var(--color-cm-${t.tone})`}
-                    shineColor="var(--cm-sheen)"
-                  />
-                ) : t.value}
+                value={t.value}
+                countId={`dashboard:tile:${t.key}`}
                 label={t.label}
                 icon={t.icon}
                 tone={t.tone}
@@ -578,7 +601,7 @@ export default function Dashboard() {
 
             {/* Hero — the main crate ─────────────────────────────────────── */}
             {!therapy && (
-            <ElectricFrame>
+            <HeroFrame>
             <GlassPanel strong className="relative overflow-hidden p-0">
               <div
                 aria-hidden
@@ -589,13 +612,14 @@ export default function Dashboard() {
                 <div className="flex min-w-0 flex-1 flex-col justify-between">
                   <div>
                     <Shiny
+                      once
                       text="Κύριο crate"
                       className="micro-label"
                       color="var(--color-cm-chartreuse)"
                       shineColor="var(--color-cm-text)"
                     />
                     <h2 className="mt-1 truncate text-xl font-bold leading-tight">
-                      {cratesLoaded ? <Shiny text={hero.name} shineColor="var(--color-cm-cyan)" /> : "…"}
+                      {cratesLoaded ? <Shiny once text={hero.name} shineColor="var(--color-cm-cyan)" /> : "…"}
                     </h2>
                     {cratesLoaded && heroChips.length > 0 && (
                       <div className="mt-1.5 flex flex-wrap gap-1">
@@ -616,7 +640,7 @@ export default function Dashboard() {
                   </div>
                   <div className="mt-3 flex items-center gap-3">
                     <span className="text-3xl font-bold leading-none tabular-nums text-cm-chartreuse">
-                      {cratesLoaded && hero.count !== null ? <AnimatedNumber value={hero.count} /> : "…"}
+                      {cratesLoaded && hero.count !== null ? <AnimatedNumber value={hero.count} id={`dashboard:crate:${hero.id ?? "hero"}`} /> : "…"}
                     </span>
                     <span className="text-xs text-cm-muted">tracks</span>
                     <div className="ml-auto flex items-center gap-2">
@@ -644,7 +668,7 @@ export default function Dashboard() {
                 </div>
               </div>
             </GlassPanel>
-            </ElectricFrame>
+            </HeroFrame>
             )}
 
             {/* Συνέχεια — deck loads, logged plays and the newest set, as a masonry ── */}
@@ -766,13 +790,13 @@ export default function Dashboard() {
                           onClick={(e) => handlePinCrate(c, e)}
                           title="Ξεκαρφίτσωσε"
                           aria-label={`Ξεκαρφίτσωσε: ${c.name}`}
-                          className="grid h-6 w-6 shrink-0 place-items-center rounded text-cm-amber transition hover:text-cm-text cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cm-contrast/20"
+                          className={cn(CRATE_BUTTON, CRATE_BUTTON_ON)}
                         >
-                          <Pin className="h-3.5 w-3.5" />
+                          <Pin className="size-4" />
                         </button>
                       </div>
                       <div className="text-2xl font-bold tabular-nums text-cm-text">
-                        <AnimatedNumber value={c.count} />
+                        <AnimatedNumber value={c.count} id={`dashboard:crate:${c.id}`} />
                       </div>
                     </GlassCard>
                   ))}
@@ -817,47 +841,44 @@ export default function Dashboard() {
                         <span className="line-clamp-2 flex-1 text-sm font-semibold leading-snug text-cm-text">
                           {c.name}
                         </span>
-                        <div className="flex shrink-0 items-center gap-1">
+                        <div className="flex shrink-0 items-center gap-0.5">
                           <button
                             onClick={(e) => handleMainCrate(c, e)}
                             title={mainCrateId === c.id ? "Κύριο crate — πάτα για αφαίρεση" : "Ορισμός ως κύριο crate"}
                             aria-label={mainCrateId === c.id ? "Κύριο crate" : "Ορισμός ως κύριο crate"}
                             aria-pressed={mainCrateId === c.id}
                             className={cn(
-                              "grid h-6 w-6 place-items-center rounded transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan/60",
+                              CRATE_BUTTON,
                               mainCrateId === c.id
-                                ? "text-cm-amber hover:text-cm-text"
-                                : "text-cm-muted opacity-0 hover:text-cm-text group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100",
+                                ? CRATE_BUTTON_ON
+                                : cn(CRATE_BUTTON_IDLE, "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100"),
                             )}
                           >
-                            <Star className={cn("h-3.5 w-3.5", mainCrateId === c.id && "fill-current")} />
+                            <Star className={cn("size-4", mainCrateId === c.id && "fill-current")} />
                           </button>
-                        <div className="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+                        <div className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
                           <button
                             onClick={(e) => handlePinCrate(c, e)}
                             title={c.pinned ? "Ξεκαρφίτσωσε" : "Καρφίτσωσε"}
                             aria-label={`${c.pinned ? "Ξεκαρφίτσωσε" : "Καρφίτσωσε"}: ${c.name}`}
                             aria-pressed={c.pinned}
-                            className={cn(
-                              "grid h-6 w-6 place-items-center rounded text-cm-muted transition hover:text-cm-text cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cm-contrast/20",
-                              c.pinned && "text-cm-amber opacity-100",
-                            )}
+                            className={cn(CRATE_BUTTON, c.pinned ? CRATE_BUTTON_ON : CRATE_BUTTON_IDLE)}
                           >
-                            <Pin className="h-3.5 w-3.5" />
+                            <Pin className="size-4" />
                           </button>
                           <button
                             onClick={(e) => handleDeleteCrate(c.id, e)}
                             title="Διαγραφή"
                             aria-label={`Διαγραφή: ${c.name}`}
-                            className="grid h-6 w-6 place-items-center rounded text-cm-muted transition hover:text-cm-rose cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cm-contrast/20"
+                            className={cn(CRATE_BUTTON, "text-cm-faint hover:bg-cm-rose/12 hover:text-cm-rose focus-visible:ring-cm-rose/60")}
                           >
-                            <Trash2 className="h-3.5 w-3.5" />
+                            <Trash2 className="size-4" />
                           </button>
                         </div>
                         </div>
                       </div>
                       <div className="text-2xl font-bold tabular-nums text-cm-text">
-                        <AnimatedNumber value={c.count} />
+                        <AnimatedNumber value={c.count} id={`dashboard:crate:${c.id}`} />
                       </div>
                       {c.query && (
                         <div className="flex min-w-0 flex-wrap gap-1">
@@ -894,7 +915,7 @@ export default function Dashboard() {
                       <div className="text-sm font-medium text-cm-text">{card.label}</div>
                     </div>
                     <div className="mt-2 text-2xl font-bold tabular-nums text-cm-text">
-                      {artistStats ? <AnimatedNumber value={artistStats[card.key] ?? 0} /> : "…"}
+                      {artistStats ? <AnimatedNumber value={artistStats[card.key] ?? 0} id={`dashboard:artists:${card.key}`} /> : "…"}
                     </div>
                     <div className="mt-1 text-xs text-cm-faint">{card.hint}</div>
                   </GlassCard>

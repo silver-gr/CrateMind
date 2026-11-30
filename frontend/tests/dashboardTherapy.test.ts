@@ -71,7 +71,7 @@ describe("Dashboard source contract", () => {
 
   test("therapy renders no «Bangers»: tiles filtered, hero and IntelRow guarded", () => {
     expect(page).toMatch(/const tiles = therapy \? therapyStats\(TILES\) : TILES;/);
-    expect(page).toMatch(/\{!therapy && \(\s*<ElectricFrame>/);
+    expect(page).toMatch(/\{!therapy && \(\s*<HeroFrame>/);
     expect(page).toMatch(/\{!therapy && \(\s*<IntelRow\s+label="Bangers \/ σύνολο"/);
     expect(page).toMatch(/\{!therapy && \(\s*<Button[\s\S]{0,200}?libraryHref\(hero\.query\)[\s\S]{0,600}?Κύριο Crate/);
   });

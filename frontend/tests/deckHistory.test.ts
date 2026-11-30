@@ -150,7 +150,9 @@ describe("deck history source contracts", () => {
 
   test("the dashboard star shows on hover or focus, unless it marks the main crate", () => {
     const star = dashboard.slice(dashboard.indexOf("onClick={(e) => handleMainCrate(c, e)}"), dashboard.indexOf("<Star "));
-    expect(star).toMatch(/\? "text-cm-amber hover:text-cm-text"/);
+    // The main crate's star is always shown, in the amber tint (CRATE_BUTTON_ON).
+    expect(star).toMatch(/\? CRATE_BUTTON_ON\s*: cn\(CRATE_BUTTON_IDLE,/);
+    expect(dashboard).toContain('const CRATE_BUTTON_ON = "bg-cm-amber/12 text-cm-amber hover:bg-cm-amber/20 hover:text-cm-amber"');
     expect(star).toContain("opacity-0");
     expect(star).toContain("group-hover:opacity-100");
     expect(star).toContain("group-focus-within:opacity-100");

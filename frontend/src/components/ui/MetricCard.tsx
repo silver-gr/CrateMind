@@ -17,6 +17,7 @@ export function MetricCard({
   className,
   animate = true,
   loading = false,
+  countId,
 }: {
   value: ReactNode;
   loading?: boolean;
@@ -29,6 +30,8 @@ export function MetricCard({
   className?: string;
   /** Count-up the value when it is a number (default true). Strings render as-is. */
   animate?: boolean;
+  /** Remembers the number while the app runs (`AnimatedNumber`'s `id`): a return to the page counts only a change. */
+  countId?: string;
 }) {
   const Comp: "button" | "div" = onClick ? "button" : "div";
   return (
@@ -51,7 +54,7 @@ export function MetricCard({
       />
       <div className="relative flex items-start justify-between gap-2">
         <div className={cn("text-4xl font-bold tabular-nums leading-none tracking-[-0.03em]", TEXT[tone])}>
-          {loading ? <Skeleton aria-label="Φόρτωση αριθμού" className="h-9 w-24 bg-cm-line/15" /> : animate && typeof value === "number" ? <AnimatedNumber value={value} /> : value}
+          {loading ? <Skeleton aria-label="Φόρτωση αριθμού" className="h-9 w-24 bg-cm-line/15" /> : animate && typeof value === "number" ? <AnimatedNumber value={value} id={countId} /> : value}
         </div>
         {Icon && (
           <span aria-hidden className={cn("grid size-7 shrink-0 place-items-center rounded-md bg-current/10 ring-1 ring-current/25 ring-inset", TEXT[tone])}>
