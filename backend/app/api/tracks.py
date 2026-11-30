@@ -20,6 +20,7 @@ from ..models import (
     SoundCloudTrack,
     Tag,
     Track,
+    TrackBeatgrid,
     TrackCue,
     TrackDJProfile,
     TrackDownbeat,
@@ -28,7 +29,7 @@ from ..models import (
     TrackTag,
 )
 from ..schemas import BatchProfileUpdate, CueCreate, CueResponse, CueUpdate, DownbeatSet, PlayLog, ProfileUpdate
-from ..services import audit, search, soundcloud, streaming, taste_profile
+from ..services import audit, beatgrid_detect, search, soundcloud, streaming, taste_profile
 from ..services.artist_intelligence import confirmed_substyles
 from ..services.bpm_consensus import _refresh_consensus
 from ..services.sql_ids import ids_in
@@ -379,6 +380,17 @@ def get_structure(track_id: int, session: Session = Depends(get_session)):
     if row is None or row.data is None:
         raise HTTPException(404, "structure not found")
     return {"track_id": track_id, "version": row.version, "quality": row.quality, **json.loads(row.data)}
+
+
+@router.get("/{track_id}/grid-measured")
+def get_grid_measured(track_id: int, session: Session = Depends(get_session)):
+    """Whether the analysis has measured this track's own beat grid: it has a CrateMind grid row, with a grid in it or
+    without (a row with no anchor records that none could be made). The grid and structure routes answer 404 both for a
+    track never measured and for one measured without a result; «Μετρημένα» needs to tell the two apart."""
+    _cue_track(session, track_id)
+    row = session.exec(select(TrackBeatgrid.id).where(
+        TrackBeatgrid.track_id == track_id, TrackBeatgrid.source == beatgrid_detect.SOURCE)).first()
+    return {"measured": row is not None}
 
 
 class BpmOctave(BaseModel):

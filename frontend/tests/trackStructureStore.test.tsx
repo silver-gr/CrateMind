@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { renderToString } from "react-dom/server";
 import { api } from "../src/lib/api";
-import { clearStructureCache, peekTrackStructure, requestStructureSummaries, useStructureSummaries, useTrackStructure } from "../src/lib/trackStructureStore";
+import { clearStructureCache, peekTrackStructure, requestStructureSummaries, useStructureSummaries, useTrackStructure, useTrackStructureState } from "../src/lib/trackStructureStore";
 import { StructureStrip } from "../src/components/StructureStrip";
 import { TooltipProvider } from "../src/components/ui/tooltip";
 import type { StructureSection, StructureSummary, TrackStructure } from "../src/lib/trackStructure";
@@ -67,6 +67,22 @@ describe("a full structure outside React", () => {
     expect(peekTrackStructure(6)).toBeNull();                   // none (or a failed request): not asked again
     expect(renderToString(<One id={5} />)).toContain("yes");
     expect(calls).toEqual([5, 6]);
+  });
+  test("the tri-state hook tells loading (undefined) from none (null); the decks' hook answers null for both", async () => {
+    const full: TrackStructure = { track_id: 5, version: 1, quality: 0.9, sections, anchors: [51.4], phrases: [51.4] };
+    api.getTrackStructure = async id => { if (id !== 5) throw new Error("404"); return full; };
+    function State({ id }: { id: number | null }) {
+      const value = useTrackStructureState(id);
+      return <span>{value === undefined ? "loading" : value ? "yes" : "none"}</span>;
+    }
+    expect(renderToString(<State id={5} />)).toContain("loading");
+    expect(renderToString(<One id={5} />)).toContain("none");
+    expect(renderToString(<State id={null} />)).toContain("none");
+    peekTrackStructure(5); peekTrackStructure(6);
+    await settle();
+    expect(renderToString(<State id={5} />)).toContain("yes");
+    expect(renderToString(<State id={6} />)).toContain("none");
+    expect(renderToString(<One id={5} />)).toContain("yes");
   });
 });
 

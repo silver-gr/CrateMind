@@ -39,6 +39,8 @@ import { KeyboardHint, Kbd } from "../components/ui/KeyboardHint";
 import { BandMeter } from "../components/ui/BandMeter";
 import { Segmented } from "../components/ui/Segmented";
 import { Tip } from "../components/ui/tooltip";
+import { measuredRailRows } from "../lib/measuredFacts";
+import { useMeasuredFacts } from "../lib/useMeasuredFacts";
 import { SmartChip } from "../components/ui/SmartChip";
 import { TrackWaveform } from "../components/ui/TrackWaveform";
 import { Button } from "../components/ui/button";
@@ -187,11 +189,13 @@ function fmtDate(s?: string | null): string {
 }
 
 /** Real, non-fabricated facts about the current track (Track + fetched Profile). */
-function trackFacts(t: Track, p: Profile | null, keyFormat: KeyFormat, therapy = false): { label: string; value: string; tone: ChipTone; color?: string }[] {
-  const rows: { label: string; value: string; tone: ChipTone; color?: string }[] = [];
+type FactRow = { key?: string; label: string; value: string; tone: ChipTone; color?: string; hint?: string; busy?: boolean };
+function trackFacts(t: Track, p: Profile | null, keyFormat: KeyFormat, therapy = false, extra: FactRow[] = []): FactRow[] {
+  const rows: FactRow[] = [];
   const bpm = effectiveBpm(t);
   if (bpm != null) rows.push({ label: "BPM", value: bpm.toFixed(0), tone: "blue", color: bpmColor(bpm) });
   if (t.key_text || fallbackKey(t)) rows.push({ label: "Key", value: formatKey(t.key_text, fallbackKey(t), keyFormat), tone: "violet", color: keyColor(t.key_text, fallbackKey(t)) });
+  rows.push(...extra);   // the measured facts, right after the measured tempo and key
   if (t.genre) rows.push({ label: "Είδος", value: t.genre, tone: "cyan" });
   if (t.duration != null) rows.push({ label: "Διάρκεια", value: fmtDur(t.duration), tone: "cyan" });
   if (t.year != null) rows.push({ label: "Έτος", value: String(t.year), tone: "muted" });
@@ -319,6 +323,9 @@ export default function TaggingQueue() {
 
   const current = tracks[idx];
   const currentBpm = effectiveBpm(current);
+  // The measured facts («Mix», «Μεγαλύτερο break») of the track on screen; therapy's page is unchanged.
+  const measuredFacts = useMeasuredFacts(therapy ? null : current ?? null);
+  const measuredRows = therapy ? [] : measuredRailRows(measuredFacts.readiness, measuredFacts.longest);
   const currentId = current?.id;
   const currentIdRef = useRef(currentId);
   currentIdRef.current = currentId;
@@ -1011,8 +1018,10 @@ export default function TaggingQueue() {
                   Στοιχεία κομματιού
                 </div>
                 <div className="divide-y divide-cm-contrast/6">
-                  {trackFacts(current, profile, keyFormat, therapy).map((f) => (
-                    <IntelRow key={f.label} label={f.label} value={f.value} tone={f.tone} valueColor={f.color} />
+                  {trackFacts(current, profile, keyFormat, therapy, measuredRows).map((f) => (
+                    <Tip key={f.key ?? f.label} text={f.hint} side="left">
+                      <div aria-busy={f.busy || undefined}><IntelRow label={f.label} value={f.value} tone={f.tone} valueColor={f.color} /></div>
+                    </Tip>
                   ))}
                 </div>
               </GlassPanel>

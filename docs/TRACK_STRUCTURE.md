@@ -204,6 +204,8 @@ With the switch off every plan is what it was before (`frontend/tests/transition
 
 ## Known gaps
 
+The taste profile shows the longest break of a sure structure as «Μεγαλύτερο break ≈ N bars» (`longestBreak` in `frontend/src/lib/measuredFacts.ts`); the break words and the cut points wait for a listening check, because of the gaps below.
+
 - Music without a kick and bass pattern (ambient, some downtempo): the low end does not split, no structure.
 - A kick roll right before the drop: one beat early is corrected (step 10), two or more beats early is not.
 - A build-up is found only in the low end, against the bass after it and the track's usual bass: one that moves like its drop there (the drop adds only hats, claps or a lead) stays bass, and so does one with no entrance after it (no stop, and no dip on the bar line). «Πρώτο μπάσο» then still sits on it.

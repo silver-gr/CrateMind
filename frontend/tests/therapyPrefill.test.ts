@@ -8,6 +8,6 @@ describe("therapy hides DJ-only facts", () => {
   test("the «Ρόλος» fact row is DJ only", () => {
     const text = source("pages/TaggingQueue.tsx");
     expect(text.includes('if (role && !therapy) rows.push({ label: "Ρόλος"')).toBe(true);
-    expect(text.includes("trackFacts(current, profile, keyFormat, therapy)")).toBe(true);
+    expect(text.includes("trackFacts(current, profile, keyFormat, therapy, measuredRows)")).toBe(true);
   });
 });

@@ -76,6 +76,10 @@ cd backend && uv run pytest
    the energy band and Option + 6–8 the melody band while the plain digits jump to cues; the queue «Παιγμένα χωρίς ενέργεια»
    (`no_energy -never_played`) lists played tracks without an energy. With «Γρήγορη βαθμολογία στα decks»
    on (Settings, off by default) the decks rate status, energy and darkness with one click.
+   «Στοιχεία κομματιού» there, and «Μετρημένα» in the Library inspector, show two facts nobody rates: «Mix»
+   («Έτοιμο για mix», or what is missing: «Χρειάζεται downbeat», «Αβέβαιο grid», «Αβέβαιη δομή») and
+   «Μεγαλύτερο break» («≈ 32 bars», from the measured structure, which hears only the bass). A fact that
+   cannot be measured reads «άγνωστο».
 5. **Duplicates** → review and resolve duplicate groups (never auto-deletes). Besides identical files and
    same artist/title at a similar length, it finds the same recording by audio fingerprint when the titles
    match: a preview of a full track, «&»/«vs»/«feat» credit spellings, «Unknown Artist» copies. A remix, edit

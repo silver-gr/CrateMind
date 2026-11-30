@@ -56,6 +56,18 @@ describe("«Χαρακτηρισμός tracks» in the DJ profile", () => {
     expect(page).not.toContain("GROUP_LABEL.measured");
   });
 
+  test("the measured facts stand in «Στοιχεία κομματιού» right after the key, for the DJ profile only", () => {
+    expect(page).toContain("const measuredFacts = useMeasuredFacts(therapy ? null : current ?? null);");
+    expect(page).toContain("const measuredRows = therapy ? [] : measuredRailRows(measuredFacts.readiness, measuredFacts.longest);");
+    expect(page).toContain("trackFacts(current, profile, keyFormat, therapy, measuredRows)");
+    const facts = page.slice(page.indexOf("function trackFacts"), page.indexOf("export default function TaggingQueue"));
+    const at = [facts.indexOf('label: "Key"'), facts.indexOf("rows.push(...extra)"), facts.indexOf('label: "Είδος"')];
+    expect(at.every(index => index >= 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    // A row with a hint says it in the app's bubble.
+    expect(page).toContain('<Tip key={f.key ?? f.label} text={f.hint} side="left">');
+  });
+
   test("the retired controls are gone from the DJ page", () => {
     for (const gone of ["Κορύφωση", "Δραματικό", "Μεγάλο blend", "Προφίλ μετάβασης", "Ανοχή σε άλμα BPM", "Διάλειμμα", "BOOL_FIELDS", "SET_ROLES", "bpm_jump_tolerance", "dramatic_transition_candidate"]) {
       expect(page).not.toContain(gone);

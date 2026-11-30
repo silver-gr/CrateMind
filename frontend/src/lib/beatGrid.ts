@@ -195,6 +195,12 @@ export function barLineUncertain(grid: BeatGrid | null): boolean {
     && grid.barConfidence != null && grid.barConfidence < BAR_LINE_CONFIDENCE_MIN;
 }
 
+/** CrateMind's own stored grid with no bar-line score and no downbeat from the user: measured before the score was stored
+ * (2026-11-27), so nothing says whether its bar line is right. The deck shows no «?» for it; «Έτοιμο για mix» does not count it as checked. */
+export function barLineUnscored(grid: BeatGrid | null): boolean {
+  return grid != null && !grid.estimated && !grid.overridden && grid.source === "cratemind" && grid.barConfidence == null;
+}
+
 /** A grid whose beats can be trusted: stored, or an estimate the user gave a downbeat. */
 const trusted = (grid: BeatGrid) => !grid.estimated || grid.overridden;
 
@@ -280,8 +286,8 @@ const dtoCache = new Map<number, BeatGridDto | null>();
 /** Forget cached grids so decks pick up an import/removal on their next load. */
 export function clearBeatGridCache(): void { dtoCache.clear(); }
 
-/** The stored beat grid for a track (null: none, or still loading). Found grids are cached per track id; a failed request counts as none. */
-export function useBeatGridDto(trackId: number | null): BeatGridDto | null {
+/** The stored beat grid for a track: undefined while loading, null when it has none. Found grids are cached per track id; a failed request counts as none. */
+export function useBeatGridDtoState(trackId: number | null): BeatGridDto | null | undefined {
   const [state, setState] = useState<{ id: number; dto: BeatGridDto | null } | null>(null);
   // An analysis builds or replaces grids: a deck that stays loaded asks again when one finishes.
   const [stale, setStale] = useState(0);
@@ -300,5 +306,10 @@ export function useBeatGridDto(trackId: number | null): BeatGridDto | null {
     return () => { active = false; };
   }, [trackId, stale]);
   if (trackId == null) return null;
-  return dtoCache.get(trackId) ?? (state?.id === trackId ? state.dto : null);
+  return dtoCache.get(trackId) ?? (state?.id === trackId ? state.dto : undefined);
+}
+
+/** The same for the decks: null while loading too. */
+export function useBeatGridDto(trackId: number | null): BeatGridDto | null {
+  return useBeatGridDtoState(trackId) ?? null;
 }

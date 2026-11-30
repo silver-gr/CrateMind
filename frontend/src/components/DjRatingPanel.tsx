@@ -12,6 +12,7 @@ import {
 import { bpmDescription, effectiveBpm } from "../lib/tempo";
 import type { Profile, SoundCloudTrackDetail } from "../lib/types";
 import { GlossaryLink } from "./GlossaryLink";
+import { MeasuredFactRows } from "./MeasuredFacts";
 import { OldProfileFields } from "./OldProfileFields";
 import { ProfileSelect } from "./ProfileSelect";
 import { FloorRiskSwitch, VoiceChips } from "./TasteOptional";
@@ -192,6 +193,7 @@ export function DjRatingPanel({ detail, substyles, substyleInfo }: {
               <dd className="font-mono tabular-nums text-cm-text">{track.loudness_lufs.toFixed(1)}</dd>
             </div>
           )}
+          <MeasuredFactRows track={track} />
         </dl>
       </Group>
     </GlassPanel>

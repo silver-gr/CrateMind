@@ -184,6 +184,8 @@ export const api = {
     try { return await req<BeatGridDto>(`/tracks/${id}/beatgrid`); }
     catch (cause) { if (cause instanceof Error && cause.message.startsWith("404:")) return null; throw cause; }
   },
+  /** Whether the analysis measured the track's own grid (with a grid or without): the grid route answers 404 for both "never" and "none". */
+  getGridMeasured: (id: number) => req<{ measured: boolean }>(`/tracks/${id}/grid-measured`),
   /** The user's marked downbeat (CrateMind-owned phase reference), or null. */
   getTrackDownbeat: (id: number) => req<{ downbeat_s: number | null }>(`/tracks/${id}/downbeat`),
   setTrackDownbeat: (id: number, downbeat_s: number) =>

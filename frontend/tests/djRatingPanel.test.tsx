@@ -122,6 +122,17 @@ describe("the DJ inspector's rating panel", () => {
     expect(bare).not.toContain(">LUFS<");
   });
 
+  test("«Μετρημένα» ends with «Mix» and «Μεγαλύτερο break», empty until their reads land", () => {
+    const html = render({}, { loudness_lufs: -8.26 });
+    const measured = html.slice(html.indexOf(">Μετρημένα</h3>"));
+    const at = [">BPM<", ">Key<", ">LUFS<", ">Mix<", ">Μεγαλύτερο break<"].map(label => measured.indexOf(label));
+    expect(at.every(index => index >= 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    expect(measured.match(/aria-busy="true"/g)).toHaveLength(2);   // a server render has read nothing yet
+    expect(measured).not.toContain("Έτοιμο για mix");
+    expect(source("components/DjRatingPanel.tsx")).toContain("<MeasuredFactRows track={track} />");
+  });
+
   test("the sub-genre shows the artist's confirmed genre as a placeholder, never as the track's value", () => {
     expect(render({}, { artist_substyle: "forest" })).toContain("Forest · από καλλιτέχνη");
   });

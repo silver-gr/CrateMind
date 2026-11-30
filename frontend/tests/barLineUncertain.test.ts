@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { BAR_LINE_CONFIDENCE_MIN, barLineUncertain, beatsInRange, buildBeatGrid, gridBarPhase } from '../src/lib/beatGrid';
+import { BAR_LINE_CONFIDENCE_MIN, barLineUncertain, barLineUnscored, beatsInRange, buildBeatGrid, gridBarPhase } from '../src/lib/beatGrid';
 import { barsBetween } from '../src/lib/barsFromPlayhead';
 import type { BeatGridDto } from '../src/lib/types';
 
@@ -22,6 +22,16 @@ describe('bar line uncertain', () => {
     expect(barLineUncertain(buildBeatGrid(own(0.3, { source: 'djay' }), 120, 0))).toBe(false);
     expect(barLineUncertain(buildBeatGrid(null, 120, 0))).toBe(false);
     expect(barLineUncertain(null)).toBe(false);
+  });
+  test("unscored: CrateMind's own grid with no bar-line score and no downbeat from the user", () => {
+    expect(barLineUnscored(buildBeatGrid(own(null), 120, 0))).toBe(true);
+    expect(barLineUnscored(buildBeatGrid(own(undefined), 120, 0))).toBe(true);
+    expect(barLineUnscored(buildBeatGrid(own(null), 120, 0, 3))).toBe(false);          // the user's downbeat settles it
+    expect(barLineUnscored(buildBeatGrid(own(0.3), 120, 0))).toBe(false);              // scored: a guess, not unscored
+    expect(barLineUnscored(buildBeatGrid(own(0.9), 120, 0))).toBe(false);
+    expect(barLineUnscored(buildBeatGrid(own(null, { source: 'djay' }), 120, 0))).toBe(false);
+    expect(barLineUnscored(buildBeatGrid(null, 120, 0))).toBe(false);                  // an estimate
+    expect(barLineUnscored(null)).toBe(false);
   });
   test("a beat list of CrateMind's is marked the same way", () => {
     const list = own(0.3, { straight: false, beats: [1, 1.5, 2, 2.5, 3, 3.5], first_downbeat_index: 1 });

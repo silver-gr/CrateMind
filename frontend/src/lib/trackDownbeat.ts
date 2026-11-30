@@ -2,7 +2,8 @@ import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { api } from "./api";
 
-interface DownbeatSnapshot { value: number | null; ready: boolean }
+/** `failed`: the last read did not land (it is tried again on the next load of the track). */
+interface DownbeatSnapshot { value: number | null; ready: boolean; failed: boolean }
 
 interface DownbeatStore {
   trackId: number;
@@ -16,7 +17,7 @@ interface DownbeatStore {
 }
 
 const stores = new Map<number, DownbeatStore>();
-const emptySnapshot: DownbeatSnapshot = { value: null, ready: false };
+const emptySnapshot: DownbeatSnapshot = { value: null, ready: false, failed: false };
 
 function storeFor(trackId: number): DownbeatStore {
   let store = stores.get(trackId);
@@ -36,8 +37,8 @@ function load(store: DownbeatStore) {
   if (store.snapshot.ready || store.loading) return;
   store.loading = true;
   api.getTrackDownbeat(store.trackId)
-    .then(r => { if (!store.snapshot.ready) { store.saved = r.downbeat_s; publish(store, { value: r.downbeat_s, ready: true }); } })
-    .catch(() => { /* stays not ready (buttons disabled); retried on the next load of this track */ })
+    .then(r => { if (!store.snapshot.ready) { store.saved = r.downbeat_s; publish(store, { value: r.downbeat_s, ready: true, failed: false }); } })
+    .catch(() => { if (!store.snapshot.ready) publish(store, { failed: true }); /* stays not ready (buttons disabled); retried on the next load of this track */ })
     .finally(() => { store.loading = false; });
 }
 

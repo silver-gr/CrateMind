@@ -115,6 +115,14 @@ FOLLOWUP_ROUTES = [{
     "verification_owner": "track_structure",
     "oracle": "backend/tests/test_track_structure.py::test_structure_routes_serve_stored_rows_only",
 }, {
+    # Read-only: whether CrateMind's own track_beatgrids row exists for the track (measured, with or without a grid).
+    "method": "GET",
+    "path": "/api/tracks/{track_id}/grid-measured",
+    "profiles": ["web", "desktop-core"],
+    "desktop_guard": "read_source_cache_only",
+    "verification_owner": "measured_facts",
+    "oracle": "backend/tests/test_measured_facts.py::test_grid_measured_route_tells_never_measured_from_no_grid",
+}, {
     # Manual «×½ / ×2» fix: writes only the CrateMind consensus columns plus an
     # audit row; never tags, audio or djay data.
     "method": "POST",
