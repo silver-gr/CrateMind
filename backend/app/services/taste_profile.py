@@ -6,7 +6,8 @@ lowest band. A press stores the band's value (2, 4, 6, 8, 10; melody 2, 5, 8),
 and a value already stored is never rewritten.
 
 Twin: ``frontend/src/lib/tasteProfile.ts``. Both sides are fed
-``backend/tests/taste_profile_vectors.json``; keep them in step.
+``backend/tests/taste_profile_vectors.json`` (and ``melody_texture_vectors.json``
+for ``texture_pair``); keep them in step.
 
 The module also holds the lists a profile's words come from and the check the
 profile routes run before a write (``profile_value_error``), and the floor-risk
@@ -40,6 +41,12 @@ def band_value(scale: str, band: int) -> int:
     if not 1 <= band <= len(values):
         raise ValueError(f"{scale} has no band {band}")
     return values[band - 1]
+
+
+def texture_pair(a: int | None, b: int | None) -> bool:
+    """Whether two stored «Μελωδία» values are both «υφή» (band 1). An unrated side is never a pair.
+    Twin ``texturePair``; both sides are fed ``backend/tests/melody_texture_vectors.json``."""
+    return band_of("melody", a) == 1 and band_of("melody", b) == 1
 
 
 # --- the profile's words -----------------------------------------------------

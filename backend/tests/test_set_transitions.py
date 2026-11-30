@@ -80,6 +80,19 @@ def test_list_returns_auto_for_unsaved_pairs(client, three):
     assert client.get("/api/sets/9999/transitions").status_code == 404
 
 
+def test_both_routes_take_the_library_profile(client, three):
+    set_id, (a, b, _c) = three
+    url = f"/api/sets/{set_id}/transitions"
+    plain = _list(client, set_id)
+    for profile in ("dj", "therapy"):
+        assert client.get(url, params={"profile": profile}).json()["transitions"] == plain
+    for profile in ("dj", "therapy"):
+        saved = client.post(url, params={"profile": profile}, json=_body(a, b, preset="auto"))
+        assert saved.status_code == 200 and saved.json()["resolved_preset"] == "blend"
+    assert client.get(url, params={"profile": "other"}).status_code == 422
+    assert client.post(url, params={"profile": "DJ"}, json=_body(a, b, preset="auto")).status_code == 422
+
+
 def test_saved_auto_keeps_resolved_preset(client, three):
     set_id, (a, b, _c) = three
     url = f"/api/sets/{set_id}/transitions"

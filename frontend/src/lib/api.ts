@@ -15,6 +15,7 @@ import type {
   NamesStatus,
 } from "./types";
 import { API_UNREACHABLE, translateApiError } from "./labels";
+import { getPref } from "./prefs";
 import { announceProfile } from "./profileUpdates";
 import { DEFAULT_DJ_RANGE, isTempoRangeKey, validRootRanges, type DjRangeKey, type TempoRangeKey } from "./tempoRanges";
 import type {
@@ -100,6 +101,12 @@ async function send(path: string, init?: RequestInit): Promise<Response> {
     throw cause;
   }
 }
+
+// The recommender and the «Αυτόματο» resolver read some DJ ratings (services/recommender.py, set_transitions.py).
+// A therapy library says so, and no such reader acts; a DJ request stays byte for byte what it was.
+const isTherapy = () => getPref("libraryProfile") === "therapy";
+const profileField = (): { profile?: "therapy" } => (isTherapy() ? { profile: "therapy" } : {});
+const profileQuery = () => (isTherapy() ? "?profile=therapy" : "");
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await send(path, {
@@ -428,12 +435,12 @@ export const api = {
   setStory: (setId: number) => req<{ reading: SetStoryReading }>(`/sets/${setId}/story`).then(body => body.reading),
   /** One transition per adjacent pair, in set order (a saved row or the Auto resolution). */
   getSetTransitions: (setId: number) =>
-    req<{ transitions: SetTransition[] }>(`/sets/${setId}/transitions`).then(body => body.transitions),
+    req<{ transitions: SetTransition[] }>(`/sets/${setId}/transitions${profileQuery()}`).then(body => body.transitions),
   /** Per neighbouring pair, the newest tuned transition another set holds for it (read-only). */
   getSetTransitionsElsewhere: (setId: number) =>
     req<{ pairs: CarriedTransition[] }>(`/sets/${setId}/transitions/elsewhere`).then(body => body.pairs),
   saveSetTransition: (setId: number, body: TransitionParams & { from_track_id: number; to_track_id: number }) =>
-    req<SetTransition>(`/sets/${setId}/transitions`, { method: "POST", body: JSON.stringify(body) }),
+    req<SetTransition>(`/sets/${setId}/transitions${profileQuery()}`, { method: "POST", body: JSON.stringify(body) }),
   deleteSetTransition: (setId: number, fromTrackId: number, toTrackId: number) =>
     req<{ removed: boolean }>(`/sets/${setId}/transitions/${fromTrackId}/${toTrackId}`, { method: "DELETE" }),
   recommendNext: (
@@ -442,12 +449,12 @@ export const api = {
   ) =>
     req<Recommendation[]>(`/sets/${setId}/recommend-next`, {
       method: "POST",
-      body: JSON.stringify(body),
+      body: JSON.stringify({ ...body, ...profileField() }),
     }),
 
   /** Set-less next-track / bridge suggestions (Flow Finder). */
   recommend: (body: { after_track_id: number; before_track_id?: number; limit?: number }) =>
-    req<Recommendation[]>("/recommend", { method: "POST", body: JSON.stringify(body) }),
+    req<Recommendation[]>("/recommend", { method: "POST", body: JSON.stringify({ ...body, ...profileField() }) }),
 
   // play history
   /** Newest first; `beforeId` is a keyset cursor (a play id; 404 when that play is gone). */

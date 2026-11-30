@@ -126,3 +126,19 @@ def test_recommend_route_needs_no_set_and_caps_at_96(client):
     assert client.post("/api/recommend", json={"after_track_id": a, "limit": 97}).status_code == 422
     assert client.get("/api/sets").status_code == 200 and not any(
         s["title"] == "Flow scratch" for s in client.get("/api/sets").json())
+
+
+def test_recommend_route_takes_the_library_profile_and_an_energy_direction(client):
+    a = _client_track(absolute_path="/a.wav", bpm=150)
+    _client_track(absolute_path="/c.wav", bpm=151)
+    plain = client.post("/api/recommend", json={"after_track_id": a}).json()
+    for extra in ({"profile": "therapy"}, {"profile": "dj", "energy_direction": "down"},
+                  {"energy_direction": "free"}, {"energy_direction": "hold"}, {"energy_direction": "up"}):
+        answer = client.post("/api/recommend", json={"after_track_id": a, **extra})
+        assert answer.status_code == 200 and answer.json() == plain, extra  # unrated tracks: nothing moves
+    set_id = client.post("/api/sets", json={"title": "S"}).json()["id"]
+    assert client.post(f"/api/sets/{set_id}/recommend-next",
+                       json={"after_track_id": a, "profile": "therapy", "energy_direction": "up"}).status_code == 200
+    for bad in ({"profile": "DJ"}, {"profile": "other"}, {"energy_direction": "sideways"}, {"energy_direction": ""}):
+        assert client.post("/api/recommend", json={"after_track_id": a, **bad}).status_code == 422, bad
+        assert client.post(f"/api/sets/{set_id}/recommend-next", json={"after_track_id": a, **bad}).status_code == 422, bad

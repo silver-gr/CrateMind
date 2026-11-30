@@ -3,7 +3,7 @@
  * Storage stays 1–10; a stored 0 reads as the lowest band and a stored value is never rewritten.
  *
  * Twin of backend/app/services/taste_profile.py. Both sides are fed
- * backend/tests/taste_profile_vectors.json; keep them in step.
+ * backend/tests/taste_profile_vectors.json (and melody_texture_vectors.json for `texturePair`); keep them in step.
  */
 
 export type BandScale = "energy" | "darkness" | "melody";
@@ -33,6 +33,14 @@ export function bandOf(scale: BandScale, value: number | null | undefined): numb
   const tops = BAND_TOPS[scale];
   const at = tops.findIndex((top) => value <= top);
   return at < 0 ? tops.length : at + 1;
+}
+
+/**
+ * Whether two stored «Μελωδία» values are both «υφή» (band 1). An unrated side is never a pair.
+ * Twin of `texture_pair`; both sides are fed backend/tests/melody_texture_vectors.json.
+ */
+export function texturePair(a: number | null | undefined, b: number | null | undefined): boolean {
+  return bandOf("melody", a) === 1 && bandOf("melody", b) === 1;
 }
 
 /** What a press on a band stores. */

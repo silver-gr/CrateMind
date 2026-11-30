@@ -79,6 +79,9 @@ class PairInput:
     to_key: str | None
     from_profile: ProfileHints | None
     to_profile: ProfileHints | None
+    # The two tracks' stored «Μελωδία» (None = unrated). The route fills them in the DJ profile only.
+    from_melody: int | None = None
+    to_melody: int | None = None
 
 
 @dataclass(frozen=True)

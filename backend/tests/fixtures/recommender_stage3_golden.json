@@ -1,0 +1,3590 @@
+{
+ "A": {
+  "bridge|dj|down": [
+   [
+    15,
+    62.73,
+    76,
+    [
+     "+ BPM between A and B: 145->148->150",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Twilight",
+     "+ → into B key match 9a",
+     "+ → into B style near Twilight->Night Full-On",
+     "+ noted this→B worked: blend 5/5"
+    ]
+   ],
+   [
+    13,
+    49.19,
+    73,
+    [
+     "+ BPM between A and B: 145->146->150",
+     "+ key match 8a",
+     "+ style near Full-On->Morning Full-On",
+     "+ → into B key adjacent 8a->9a",
+     "+ → into B style near Morning Full-On->Night Full-On",
+     "+ noted A→this worked: 4/5"
+    ]
+   ],
+   [
+    3,
+    48.64,
+    73,
+    [
+     "+ BPM between A and B: 145->145->150",
+     "+ key match 8a",
+     "+ style match Full-On",
+     "+ → into B key adjacent 8a->9a",
+     "+ → into B style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    4,
+    47.19,
+    77,
+    [
+     "+ BPM between A and B: 145->146->150",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Night Full-On",
+     "+ → into B key match 9a",
+     "+ → into B style match Night Full-On"
+    ]
+   ],
+   [
+    14,
+    39.19,
+    77,
+    [
+     "+ BPM between A and B: 145->146->150",
+     "+ key match 8a",
+     "+ style match Full-On",
+     "+ → into B key adjacent 8a->9a",
+     "+ → into B style near Full-On->Night Full-On",
+     "- σημειώθηκε ότι η μετάβαση A→αυτό δεν δούλεψε"
+    ]
+   ],
+   [
+    8,
+    30.73,
+    66,
+    [
+     "+ BPM between A and B: 145->147->150",
+     "+ key match 8a",
+     "+ → into B key adjacent 8a->9a"
+    ]
+   ],
+   [
+    9,
+    28.53,
+    59,
+    [
+     "+ BPM between A and B: 145->147->150",
+     "+ key match 8a (uncertain key)",
+     "+ → into B key adjacent 8a->9a (uncertain key)"
+    ]
+   ],
+   [
+    5,
+    21.73,
+    39,
+    [
+     "+ BPM between A and B: 145->148->150",
+     "+ key relative 8a->8b",
+     "- → into B key clash 8b->9a",
+     "+ → into B style near Darkpsy->Night Full-On"
+    ]
+   ],
+   [
+    7,
+    21.14,
+    52,
+    [
+     "+ BPM between A and B at half tempo: 145->290->150",
+     "+ key adjacent 8a->9a",
+     "+ → into B key match 9a"
+    ]
+   ],
+   [
+    12,
+    17.0,
+    51,
+    [
+     "+ key match 8a",
+     "+ → into B key adjacent 8a->9a"
+    ]
+   ],
+   [
+    11,
+    13.0,
+    35,
+    [
+     "- BPM off the A-B path: 145->160->150",
+     "+ style match Full-On",
+     "+ → into B style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    10,
+    8.79,
+    34,
+    [
+     "+ BPM between A and B: 145->149->150",
+     "- key clash 8a->3b (uncertain key)",
+     "- → into B key clash 3b->9a (uncertain key)"
+    ]
+   ],
+   [
+    6,
+    -2.44,
+    5,
+    [
+     "+ BPM between A and B: 145->152->150",
+     "- key clash 8a->2b",
+     "- → into B key clash 2b->9a"
+    ]
+   ]
+  ],
+  "bridge|dj|free": [
+   [
+    15,
+    62.73,
+    76,
+    [
+     "+ BPM between A and B: 145->148->150",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Twilight",
+     "+ → into B key match 9a",
+     "+ → into B style near Twilight->Night Full-On",
+     "+ noted this→B worked: blend 5/5"
+    ]
+   ],
+   [
+    13,
+    49.19,
+    73,
+    [
+     "+ BPM between A and B: 145->146->150",
+     "+ key match 8a",
+     "+ style near Full-On->Morning Full-On",
+     "+ → into B key adjacent 8a->9a",
+     "+ → into B style near Morning Full-On->Night Full-On",
+     "+ noted A→this worked: 4/5"
+    ]
+   ],
+   [
+    3,
+    48.64,
+    73,
+    [
+     "+ BPM between A and B: 145->145->150",
+     "+ key match 8a",
+     "+ style match Full-On",
+     "+ → into B key adjacent 8a->9a",
+     "+ → into B style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    4,
+    47.19,
+    77,
+    [
+     "+ BPM between A and B: 145->146->150",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Night Full-On",
+     "+ → into B key match 9a",
+     "+ → into B style match Night Full-On"
+    ]
+   ],
+   [
+    14,
+    39.19,
+    77,
+    [
+     "+ BPM between A and B: 145->146->150",
+     "+ key match 8a",
+     "+ style match Full-On",
+     "+ → into B key adjacent 8a->9a",
+     "+ → into B style near Full-On->Night Full-On",
+     "- σημειώθηκε ότι η μετάβαση A→αυτό δεν δούλεψε"
+    ]
+   ],
+   [
+    8,
+    30.73,
+    66,
+    [
+     "+ BPM between A and B: 145->147->150",
+     "+ key match 8a",
+     "+ → into B key adjacent 8a->9a"
+    ]
+   ],
+   [
+    9,
+    28.53,
+    59,
+    [
+     "+ BPM between A and B: 145->147->150",
+     "+ key match 8a (uncertain key)",
+     "+ → into B key adjacent 8a->9a (uncertain key)"
+    ]
+   ],
+   [
+    5,
+    21.73,
+    39,
+    [
+     "+ BPM between A and B: 145->148->150",
+     "+ key relative 8a->8b",
+     "- → into B key clash 8b->9a",
+     "+ → into B style near Darkpsy->Night Full-On"
+    ]
+   ],
+   [
+    7,
+    21.14,
+    52,
+    [
+     "+ BPM between A and B at half tempo: 145->290->150",
+     "+ key adjacent 8a->9a",
+     "+ → into B key match 9a"
+    ]
+   ],
+   [
+    12,
+    17.0,
+    51,
+    [
+     "+ key match 8a",
+     "+ → into B key adjacent 8a->9a"
+    ]
+   ],
+   [
+    11,
+    13.0,
+    35,
+    [
+     "- BPM off the A-B path: 145->160->150",
+     "+ style match Full-On",
+     "+ → into B style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    10,
+    8.79,
+    34,
+    [
+     "+ BPM between A and B: 145->149->150",
+     "- key clash 8a->3b (uncertain key)",
+     "- → into B key clash 3b->9a (uncertain key)"
+    ]
+   ],
+   [
+    6,
+    -2.44,
+    5,
+    [
+     "+ BPM between A and B: 145->152->150",
+     "- key clash 8a->2b",
+     "- → into B key clash 2b->9a"
+    ]
+   ]
+  ],
+  "bridge|dj|hold": [
+   [
+    15,
+    62.73,
+    76,
+    [
+     "+ BPM between A and B: 145->148->150",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Twilight",
+     "+ → into B key match 9a",
+     "+ → into B style near Twilight->Night Full-On",
+     "+ noted this→B worked: blend 5/5"
+    ]
+   ],
+   [
+    13,
+    49.19,
+    73,
+    [
+     "+ BPM between A and B: 145->146->150",
+     "+ key match 8a",
+     "+ style near Full-On->Morning Full-On",
+     "+ → into B key adjacent 8a->9a",
+     "+ → into B style near Morning Full-On->Night Full-On",
+     "+ noted A→this worked: 4/5"
+    ]
+   ],
+   [
+    3,
+    48.64,
+    73,
+    [
+     "+ BPM between A and B: 145->145->150",
+     "+ key match 8a",
+     "+ style match Full-On",
+     "+ → into B key adjacent 8a->9a",
+     "+ → into B style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    4,
+    47.19,
+    77,
+    [
+     "+ BPM between A and B: 145->146->150",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Night Full-On",
+     "+ → into B key match 9a",
+     "+ → into B style match Night Full-On"
+    ]
+   ],
+   [
+    14,
+    39.19,
+    77,
+    [
+     "+ BPM between A and B: 145->146->150",
+     "+ key match 8a",
+     "+ style match Full-On",
+     "+ → into B key adjacent 8a->9a",
+     "+ → into B style near Full-On->Night Full-On",
+     "- σημειώθηκε ότι η μετάβαση A→αυτό δεν δούλεψε"
+    ]
+   ],
+   [
+    8,
+    30.73,
+    66,
+    [
+     "+ BPM between A and B: 145->147->150",
+     "+ key match 8a",
+     "+ → into B key adjacent 8a->9a"
+    ]
+   ],
+   [
+    9,
+    28.53,
+    59,
+    [
+     "+ BPM between A and B: 145->147->150",
+     "+ key match 8a (uncertain key)",
+     "+ → into B key adjacent 8a->9a (uncertain key)"
+    ]
+   ],
+   [
+    5,
+    21.73,
+    39,
+    [
+     "+ BPM between A and B: 145->148->150",
+     "+ key relative 8a->8b",
+     "- → into B key clash 8b->9a",
+     "+ → into B style near Darkpsy->Night Full-On"
+    ]
+   ],
+   [
+    7,
+    21.14,
+    52,
+    [
+     "+ BPM between A and B at half tempo: 145->290->150",
+     "+ key adjacent 8a->9a",
+     "+ → into B key match 9a"
+    ]
+   ],
+   [
+    12,
+    17.0,
+    51,
+    [
+     "+ key match 8a",
+     "+ → into B key adjacent 8a->9a"
+    ]
+   ],
+   [
+    11,
+    13.0,
+    35,
+    [
+     "- BPM off the A-B path: 145->160->150",
+     "+ style match Full-On",
+     "+ → into B style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    10,
+    8.79,
+    34,
+    [
+     "+ BPM between A and B: 145->149->150",
+     "- key clash 8a->3b (uncertain key)",
+     "- → into B key clash 3b->9a (uncertain key)"
+    ]
+   ],
+   [
+    6,
+    -2.44,
+    5,
+    [
+     "+ BPM between A and B: 145->152->150",
+     "- key clash 8a->2b",
+     "- → into B key clash 2b->9a"
+    ]
+   ]
+  ],
+  "bridge|dj|up": [
+   [
+    15,
+    62.73,
+    76,
+    [
+     "+ BPM between A and B: 145->148->150",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Twilight",
+     "+ → into B key match 9a",
+     "+ → into B style near Twilight->Night Full-On",
+     "+ noted this→B worked: blend 5/5"
+    ]
+   ],
+   [
+    13,
+    49.19,
+    73,
+    [
+     "+ BPM between A and B: 145->146->150",
+     "+ key match 8a",
+     "+ style near Full-On->Morning Full-On",
+     "+ → into B key adjacent 8a->9a",
+     "+ → into B style near Morning Full-On->Night Full-On",
+     "+ noted A→this worked: 4/5"
+    ]
+   ],
+   [
+    3,
+    48.64,
+    73,
+    [
+     "+ BPM between A and B: 145->145->150",
+     "+ key match 8a",
+     "+ style match Full-On",
+     "+ → into B key adjacent 8a->9a",
+     "+ → into B style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    4,
+    47.19,
+    77,
+    [
+     "+ BPM between A and B: 145->146->150",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Night Full-On",
+     "+ → into B key match 9a",
+     "+ → into B style match Night Full-On"
+    ]
+   ],
+   [
+    14,
+    39.19,
+    77,
+    [
+     "+ BPM between A and B: 145->146->150",
+     "+ key match 8a",
+     "+ style match Full-On",
+     "+ → into B key adjacent 8a->9a",
+     "+ → into B style near Full-On->Night Full-On",
+     "- σημειώθηκε ότι η μετάβαση A→αυτό δεν δούλεψε"
+    ]
+   ],
+   [
+    8,
+    30.73,
+    66,
+    [
+     "+ BPM between A and B: 145->147->150",
+     "+ key match 8a",
+     "+ → into B key adjacent 8a->9a"
+    ]
+   ],
+   [
+    9,
+    28.53,
+    59,
+    [
+     "+ BPM between A and B: 145->147->150",
+     "+ key match 8a (uncertain key)",
+     "+ → into B key adjacent 8a->9a (uncertain key)"
+    ]
+   ],
+   [
+    5,
+    21.73,
+    39,
+    [
+     "+ BPM between A and B: 145->148->150",
+     "+ key relative 8a->8b",
+     "- → into B key clash 8b->9a",
+     "+ → into B style near Darkpsy->Night Full-On"
+    ]
+   ],
+   [
+    7,
+    21.14,
+    52,
+    [
+     "+ BPM between A and B at half tempo: 145->290->150",
+     "+ key adjacent 8a->9a",
+     "+ → into B key match 9a"
+    ]
+   ],
+   [
+    12,
+    17.0,
+    51,
+    [
+     "+ key match 8a",
+     "+ → into B key adjacent 8a->9a"
+    ]
+   ],
+   [
+    11,
+    13.0,
+    35,
+    [
+     "- BPM off the A-B path: 145->160->150",
+     "+ style match Full-On",
+     "+ → into B style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    10,
+    8.79,
+    34,
+    [
+     "+ BPM between A and B: 145->149->150",
+     "- key clash 8a->3b (uncertain key)",
+     "- → into B key clash 3b->9a (uncertain key)"
+    ]
+   ],
+   [
+    6,
+    -2.44,
+    5,
+    [
+     "+ BPM between A and B: 145->152->150",
+     "- key clash 8a->2b",
+     "- → into B key clash 2b->9a"
+    ]
+   ]
+  ],
+  "bridge|therapy|down": [
+   [
+    15,
+    62.73,
+    76,
+    [
+     "+ BPM between A and B: 145->148->150",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Twilight",
+     "+ → into B key match 9a",
+     "+ → into B style near Twilight->Night Full-On",
+     "+ noted this→B worked: blend 5/5"
+    ]
+   ],
+   [
+    13,
+    49.19,
+    73,
+    [
+     "+ BPM between A and B: 145->146->150",
+     "+ key match 8a",
+     "+ style near Full-On->Morning Full-On",
+     "+ → into B key adjacent 8a->9a",
+     "+ → into B style near Morning Full-On->Night Full-On",
+     "+ noted A→this worked: 4/5"
+    ]
+   ],
+   [
+    3,
+    48.64,
+    73,
+    [
+     "+ BPM between A and B: 145->145->150",
+     "+ key match 8a",
+     "+ style match Full-On",
+     "+ → into B key adjacent 8a->9a",
+     "+ → into B style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    4,
+    47.19,
+    77,
+    [
+     "+ BPM between A and B: 145->146->150",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Night Full-On",
+     "+ → into B key match 9a",
+     "+ → into B style match Night Full-On"
+    ]
+   ],
+   [
+    14,
+    39.19,
+    77,
+    [
+     "+ BPM between A and B: 145->146->150",
+     "+ key match 8a",
+     "+ style match Full-On",
+     "+ → into B key adjacent 8a->9a",
+     "+ → into B style near Full-On->Night Full-On",
+     "- σημειώθηκε ότι η μετάβαση A→αυτό δεν δούλεψε"
+    ]
+   ],
+   [
+    8,
+    30.73,
+    66,
+    [
+     "+ BPM between A and B: 145->147->150",
+     "+ key match 8a",
+     "+ → into B key adjacent 8a->9a"
+    ]
+   ],
+   [
+    9,
+    28.53,
+    59,
+    [
+     "+ BPM between A and B: 145->147->150",
+     "+ key match 8a (uncertain key)",
+     "+ → into B key adjacent 8a->9a (uncertain key)"
+    ]
+   ],
+   [
+    5,
+    21.73,
+    39,
+    [
+     "+ BPM between A and B: 145->148->150",
+     "+ key relative 8a->8b",
+     "- → into B key clash 8b->9a",
+     "+ → into B style near Darkpsy->Night Full-On"
+    ]
+   ],
+   [
+    7,
+    21.14,
+    52,
+    [
+     "+ BPM between A and B at half tempo: 145->290->150",
+     "+ key adjacent 8a->9a",
+     "+ → into B key match 9a"
+    ]
+   ],
+   [
+    12,
+    17.0,
+    51,
+    [
+     "+ key match 8a",
+     "+ → into B key adjacent 8a->9a"
+    ]
+   ],
+   [
+    11,
+    13.0,
+    35,
+    [
+     "- BPM off the A-B path: 145->160->150",
+     "+ style match Full-On",
+     "+ → into B style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    10,
+    8.79,
+    34,
+    [
+     "+ BPM between A and B: 145->149->150",
+     "- key clash 8a->3b (uncertain key)",
+     "- → into B key clash 3b->9a (uncertain key)"
+    ]
+   ],
+   [
+    6,
+    -2.44,
+    5,
+    [
+     "+ BPM between A and B: 145->152->150",
+     "- key clash 8a->2b",
+     "- → into B key clash 2b->9a"
+    ]
+   ]
+  ],
+  "bridge|therapy|free": [
+   [
+    15,
+    62.73,
+    76,
+    [
+     "+ BPM between A and B: 145->148->150",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Twilight",
+     "+ → into B key match 9a",
+     "+ → into B style near Twilight->Night Full-On",
+     "+ noted this→B worked: blend 5/5"
+    ]
+   ],
+   [
+    13,
+    49.19,
+    73,
+    [
+     "+ BPM between A and B: 145->146->150",
+     "+ key match 8a",
+     "+ style near Full-On->Morning Full-On",
+     "+ → into B key adjacent 8a->9a",
+     "+ → into B style near Morning Full-On->Night Full-On",
+     "+ noted A→this worked: 4/5"
+    ]
+   ],
+   [
+    3,
+    48.64,
+    73,
+    [
+     "+ BPM between A and B: 145->145->150",
+     "+ key match 8a",
+     "+ style match Full-On",
+     "+ → into B key adjacent 8a->9a",
+     "+ → into B style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    4,
+    47.19,
+    77,
+    [
+     "+ BPM between A and B: 145->146->150",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Night Full-On",
+     "+ → into B key match 9a",
+     "+ → into B style match Night Full-On"
+    ]
+   ],
+   [
+    14,
+    39.19,
+    77,
+    [
+     "+ BPM between A and B: 145->146->150",
+     "+ key match 8a",
+     "+ style match Full-On",
+     "+ → into B key adjacent 8a->9a",
+     "+ → into B style near Full-On->Night Full-On",
+     "- σημειώθηκε ότι η μετάβαση A→αυτό δεν δούλεψε"
+    ]
+   ],
+   [
+    8,
+    30.73,
+    66,
+    [
+     "+ BPM between A and B: 145->147->150",
+     "+ key match 8a",
+     "+ → into B key adjacent 8a->9a"
+    ]
+   ],
+   [
+    9,
+    28.53,
+    59,
+    [
+     "+ BPM between A and B: 145->147->150",
+     "+ key match 8a (uncertain key)",
+     "+ → into B key adjacent 8a->9a (uncertain key)"
+    ]
+   ],
+   [
+    5,
+    21.73,
+    39,
+    [
+     "+ BPM between A and B: 145->148->150",
+     "+ key relative 8a->8b",
+     "- → into B key clash 8b->9a",
+     "+ → into B style near Darkpsy->Night Full-On"
+    ]
+   ],
+   [
+    7,
+    21.14,
+    52,
+    [
+     "+ BPM between A and B at half tempo: 145->290->150",
+     "+ key adjacent 8a->9a",
+     "+ → into B key match 9a"
+    ]
+   ],
+   [
+    12,
+    17.0,
+    51,
+    [
+     "+ key match 8a",
+     "+ → into B key adjacent 8a->9a"
+    ]
+   ],
+   [
+    11,
+    13.0,
+    35,
+    [
+     "- BPM off the A-B path: 145->160->150",
+     "+ style match Full-On",
+     "+ → into B style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    10,
+    8.79,
+    34,
+    [
+     "+ BPM between A and B: 145->149->150",
+     "- key clash 8a->3b (uncertain key)",
+     "- → into B key clash 3b->9a (uncertain key)"
+    ]
+   ],
+   [
+    6,
+    -2.44,
+    5,
+    [
+     "+ BPM between A and B: 145->152->150",
+     "- key clash 8a->2b",
+     "- → into B key clash 2b->9a"
+    ]
+   ]
+  ],
+  "bridge|therapy|hold": [
+   [
+    15,
+    62.73,
+    76,
+    [
+     "+ BPM between A and B: 145->148->150",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Twilight",
+     "+ → into B key match 9a",
+     "+ → into B style near Twilight->Night Full-On",
+     "+ noted this→B worked: blend 5/5"
+    ]
+   ],
+   [
+    13,
+    49.19,
+    73,
+    [
+     "+ BPM between A and B: 145->146->150",
+     "+ key match 8a",
+     "+ style near Full-On->Morning Full-On",
+     "+ → into B key adjacent 8a->9a",
+     "+ → into B style near Morning Full-On->Night Full-On",
+     "+ noted A→this worked: 4/5"
+    ]
+   ],
+   [
+    3,
+    48.64,
+    73,
+    [
+     "+ BPM between A and B: 145->145->150",
+     "+ key match 8a",
+     "+ style match Full-On",
+     "+ → into B key adjacent 8a->9a",
+     "+ → into B style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    4,
+    47.19,
+    77,
+    [
+     "+ BPM between A and B: 145->146->150",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Night Full-On",
+     "+ → into B key match 9a",
+     "+ → into B style match Night Full-On"
+    ]
+   ],
+   [
+    14,
+    39.19,
+    77,
+    [
+     "+ BPM between A and B: 145->146->150",
+     "+ key match 8a",
+     "+ style match Full-On",
+     "+ → into B key adjacent 8a->9a",
+     "+ → into B style near Full-On->Night Full-On",
+     "- σημειώθηκε ότι η μετάβαση A→αυτό δεν δούλεψε"
+    ]
+   ],
+   [
+    8,
+    30.73,
+    66,
+    [
+     "+ BPM between A and B: 145->147->150",
+     "+ key match 8a",
+     "+ → into B key adjacent 8a->9a"
+    ]
+   ],
+   [
+    9,
+    28.53,
+    59,
+    [
+     "+ BPM between A and B: 145->147->150",
+     "+ key match 8a (uncertain key)",
+     "+ → into B key adjacent 8a->9a (uncertain key)"
+    ]
+   ],
+   [
+    5,
+    21.73,
+    39,
+    [
+     "+ BPM between A and B: 145->148->150",
+     "+ key relative 8a->8b",
+     "- → into B key clash 8b->9a",
+     "+ → into B style near Darkpsy->Night Full-On"
+    ]
+   ],
+   [
+    7,
+    21.14,
+    52,
+    [
+     "+ BPM between A and B at half tempo: 145->290->150",
+     "+ key adjacent 8a->9a",
+     "+ → into B key match 9a"
+    ]
+   ],
+   [
+    12,
+    17.0,
+    51,
+    [
+     "+ key match 8a",
+     "+ → into B key adjacent 8a->9a"
+    ]
+   ],
+   [
+    11,
+    13.0,
+    35,
+    [
+     "- BPM off the A-B path: 145->160->150",
+     "+ style match Full-On",
+     "+ → into B style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    10,
+    8.79,
+    34,
+    [
+     "+ BPM between A and B: 145->149->150",
+     "- key clash 8a->3b (uncertain key)",
+     "- → into B key clash 3b->9a (uncertain key)"
+    ]
+   ],
+   [
+    6,
+    -2.44,
+    5,
+    [
+     "+ BPM between A and B: 145->152->150",
+     "- key clash 8a->2b",
+     "- → into B key clash 2b->9a"
+    ]
+   ]
+  ],
+  "bridge|therapy|up": [
+   [
+    15,
+    62.73,
+    76,
+    [
+     "+ BPM between A and B: 145->148->150",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Twilight",
+     "+ → into B key match 9a",
+     "+ → into B style near Twilight->Night Full-On",
+     "+ noted this→B worked: blend 5/5"
+    ]
+   ],
+   [
+    13,
+    49.19,
+    73,
+    [
+     "+ BPM between A and B: 145->146->150",
+     "+ key match 8a",
+     "+ style near Full-On->Morning Full-On",
+     "+ → into B key adjacent 8a->9a",
+     "+ → into B style near Morning Full-On->Night Full-On",
+     "+ noted A→this worked: 4/5"
+    ]
+   ],
+   [
+    3,
+    48.64,
+    73,
+    [
+     "+ BPM between A and B: 145->145->150",
+     "+ key match 8a",
+     "+ style match Full-On",
+     "+ → into B key adjacent 8a->9a",
+     "+ → into B style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    4,
+    47.19,
+    77,
+    [
+     "+ BPM between A and B: 145->146->150",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Night Full-On",
+     "+ → into B key match 9a",
+     "+ → into B style match Night Full-On"
+    ]
+   ],
+   [
+    14,
+    39.19,
+    77,
+    [
+     "+ BPM between A and B: 145->146->150",
+     "+ key match 8a",
+     "+ style match Full-On",
+     "+ → into B key adjacent 8a->9a",
+     "+ → into B style near Full-On->Night Full-On",
+     "- σημειώθηκε ότι η μετάβαση A→αυτό δεν δούλεψε"
+    ]
+   ],
+   [
+    8,
+    30.73,
+    66,
+    [
+     "+ BPM between A and B: 145->147->150",
+     "+ key match 8a",
+     "+ → into B key adjacent 8a->9a"
+    ]
+   ],
+   [
+    9,
+    28.53,
+    59,
+    [
+     "+ BPM between A and B: 145->147->150",
+     "+ key match 8a (uncertain key)",
+     "+ → into B key adjacent 8a->9a (uncertain key)"
+    ]
+   ],
+   [
+    5,
+    21.73,
+    39,
+    [
+     "+ BPM between A and B: 145->148->150",
+     "+ key relative 8a->8b",
+     "- → into B key clash 8b->9a",
+     "+ → into B style near Darkpsy->Night Full-On"
+    ]
+   ],
+   [
+    7,
+    21.14,
+    52,
+    [
+     "+ BPM between A and B at half tempo: 145->290->150",
+     "+ key adjacent 8a->9a",
+     "+ → into B key match 9a"
+    ]
+   ],
+   [
+    12,
+    17.0,
+    51,
+    [
+     "+ key match 8a",
+     "+ → into B key adjacent 8a->9a"
+    ]
+   ],
+   [
+    11,
+    13.0,
+    35,
+    [
+     "- BPM off the A-B path: 145->160->150",
+     "+ style match Full-On",
+     "+ → into B style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    10,
+    8.79,
+    34,
+    [
+     "+ BPM between A and B: 145->149->150",
+     "- key clash 8a->3b (uncertain key)",
+     "- → into B key clash 3b->9a (uncertain key)"
+    ]
+   ],
+   [
+    6,
+    -2.44,
+    5,
+    [
+     "+ BPM between A and B: 145->152->150",
+     "- key clash 8a->2b",
+     "- → into B key clash 2b->9a"
+    ]
+   ]
+  ],
+  "next|dj|down": [
+   [
+    3,
+    40.0,
+    100,
+    [
+     "+ BPM close: 145->145",
+     "+ key match 8a",
+     "+ style match Full-On"
+    ]
+   ],
+   [
+    13,
+    36.28,
+    87,
+    [
+     "+ BPM close: 145->146",
+     "+ key match 8a",
+     "+ style near Full-On->Morning Full-On",
+     "+ noted A→this worked: 4/5"
+    ]
+   ],
+   [
+    15,
+    26.83,
+    53,
+    [
+     "+ BPM near: 145->148",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Twilight"
+    ]
+   ],
+   [
+    14,
+    26.28,
+    94,
+    [
+     "+ BPM close: 145->146",
+     "+ key match 8a",
+     "+ style match Full-On",
+     "- σημειώθηκε ότι η μετάβαση A→αυτό δεν δούλεψε"
+    ]
+   ],
+   [
+    4,
+    26.28,
+    65,
+    [
+     "+ BPM close: 145->146",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    2,
+    19.38,
+    41,
+    [
+     "+ BPM reachable: 145->150",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    9,
+    18.55,
+    57,
+    [
+     "+ BPM near: 145->147",
+     "+ key match 8a (uncertain key)"
+    ]
+   ],
+   [
+    8,
+    16.55,
+    66,
+    [
+     "+ BPM near: 145->147",
+     "+ key match 8a"
+    ]
+   ],
+   [
+    7,
+    14.0,
+    57,
+    [
+     "+ BPM close at half tempo: 145->290",
+     "+ key adjacent 8a->9a"
+    ]
+   ],
+   [
+    5,
+    12.83,
+    39,
+    [
+     "+ BPM near: 145->148",
+     "+ key relative 8a->8b"
+    ]
+   ],
+   [
+    11,
+    12.0,
+    38,
+    [
+     "- BPM far: 145->160",
+     "+ style match Full-On"
+    ]
+   ],
+   [
+    12,
+    10.0,
+    52,
+    [
+     "+ key match 8a"
+    ]
+   ],
+   [
+    10,
+    1.9,
+    23,
+    [
+     "+ BPM reachable: 145->149",
+     "- key clash 8a->3b (uncertain key)"
+    ]
+   ],
+   [
+    6,
+    -5.07,
+    0,
+    [
+     "- BPM far: 145->152",
+     "- key clash 8a->2b"
+    ]
+   ]
+  ],
+  "next|dj|free": [
+   [
+    3,
+    40.0,
+    100,
+    [
+     "+ BPM close: 145->145",
+     "+ key match 8a",
+     "+ style match Full-On"
+    ]
+   ],
+   [
+    13,
+    36.28,
+    87,
+    [
+     "+ BPM close: 145->146",
+     "+ key match 8a",
+     "+ style near Full-On->Morning Full-On",
+     "+ noted A→this worked: 4/5"
+    ]
+   ],
+   [
+    15,
+    26.83,
+    53,
+    [
+     "+ BPM near: 145->148",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Twilight"
+    ]
+   ],
+   [
+    14,
+    26.28,
+    94,
+    [
+     "+ BPM close: 145->146",
+     "+ key match 8a",
+     "+ style match Full-On",
+     "- σημειώθηκε ότι η μετάβαση A→αυτό δεν δούλεψε"
+    ]
+   ],
+   [
+    4,
+    26.28,
+    65,
+    [
+     "+ BPM close: 145->146",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    2,
+    19.38,
+    41,
+    [
+     "+ BPM reachable: 145->150",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    9,
+    18.55,
+    57,
+    [
+     "+ BPM near: 145->147",
+     "+ key match 8a (uncertain key)"
+    ]
+   ],
+   [
+    8,
+    16.55,
+    66,
+    [
+     "+ BPM near: 145->147",
+     "+ key match 8a"
+    ]
+   ],
+   [
+    7,
+    14.0,
+    57,
+    [
+     "+ BPM close at half tempo: 145->290",
+     "+ key adjacent 8a->9a"
+    ]
+   ],
+   [
+    5,
+    12.83,
+    39,
+    [
+     "+ BPM near: 145->148",
+     "+ key relative 8a->8b"
+    ]
+   ],
+   [
+    11,
+    12.0,
+    38,
+    [
+     "- BPM far: 145->160",
+     "+ style match Full-On"
+    ]
+   ],
+   [
+    12,
+    10.0,
+    52,
+    [
+     "+ key match 8a"
+    ]
+   ],
+   [
+    10,
+    1.9,
+    23,
+    [
+     "+ BPM reachable: 145->149",
+     "- key clash 8a->3b (uncertain key)"
+    ]
+   ],
+   [
+    6,
+    -5.07,
+    0,
+    [
+     "- BPM far: 145->152",
+     "- key clash 8a->2b"
+    ]
+   ]
+  ],
+  "next|dj|hold": [
+   [
+    3,
+    40.0,
+    100,
+    [
+     "+ BPM close: 145->145",
+     "+ key match 8a",
+     "+ style match Full-On"
+    ]
+   ],
+   [
+    13,
+    36.28,
+    87,
+    [
+     "+ BPM close: 145->146",
+     "+ key match 8a",
+     "+ style near Full-On->Morning Full-On",
+     "+ noted A→this worked: 4/5"
+    ]
+   ],
+   [
+    15,
+    26.83,
+    53,
+    [
+     "+ BPM near: 145->148",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Twilight"
+    ]
+   ],
+   [
+    14,
+    26.28,
+    94,
+    [
+     "+ BPM close: 145->146",
+     "+ key match 8a",
+     "+ style match Full-On",
+     "- σημειώθηκε ότι η μετάβαση A→αυτό δεν δούλεψε"
+    ]
+   ],
+   [
+    4,
+    26.28,
+    65,
+    [
+     "+ BPM close: 145->146",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    2,
+    19.38,
+    41,
+    [
+     "+ BPM reachable: 145->150",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    9,
+    18.55,
+    57,
+    [
+     "+ BPM near: 145->147",
+     "+ key match 8a (uncertain key)"
+    ]
+   ],
+   [
+    8,
+    16.55,
+    66,
+    [
+     "+ BPM near: 145->147",
+     "+ key match 8a"
+    ]
+   ],
+   [
+    7,
+    14.0,
+    57,
+    [
+     "+ BPM close at half tempo: 145->290",
+     "+ key adjacent 8a->9a"
+    ]
+   ],
+   [
+    5,
+    12.83,
+    39,
+    [
+     "+ BPM near: 145->148",
+     "+ key relative 8a->8b"
+    ]
+   ],
+   [
+    11,
+    12.0,
+    38,
+    [
+     "- BPM far: 145->160",
+     "+ style match Full-On"
+    ]
+   ],
+   [
+    12,
+    10.0,
+    52,
+    [
+     "+ key match 8a"
+    ]
+   ],
+   [
+    10,
+    1.9,
+    23,
+    [
+     "+ BPM reachable: 145->149",
+     "- key clash 8a->3b (uncertain key)"
+    ]
+   ],
+   [
+    6,
+    -5.07,
+    0,
+    [
+     "- BPM far: 145->152",
+     "- key clash 8a->2b"
+    ]
+   ]
+  ],
+  "next|dj|up": [
+   [
+    3,
+    40.0,
+    100,
+    [
+     "+ BPM close: 145->145",
+     "+ key match 8a",
+     "+ style match Full-On"
+    ]
+   ],
+   [
+    13,
+    36.28,
+    87,
+    [
+     "+ BPM close: 145->146",
+     "+ key match 8a",
+     "+ style near Full-On->Morning Full-On",
+     "+ noted A→this worked: 4/5"
+    ]
+   ],
+   [
+    15,
+    26.83,
+    53,
+    [
+     "+ BPM near: 145->148",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Twilight"
+    ]
+   ],
+   [
+    14,
+    26.28,
+    94,
+    [
+     "+ BPM close: 145->146",
+     "+ key match 8a",
+     "+ style match Full-On",
+     "- σημειώθηκε ότι η μετάβαση A→αυτό δεν δούλεψε"
+    ]
+   ],
+   [
+    4,
+    26.28,
+    65,
+    [
+     "+ BPM close: 145->146",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    2,
+    19.38,
+    41,
+    [
+     "+ BPM reachable: 145->150",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    9,
+    18.55,
+    57,
+    [
+     "+ BPM near: 145->147",
+     "+ key match 8a (uncertain key)"
+    ]
+   ],
+   [
+    8,
+    16.55,
+    66,
+    [
+     "+ BPM near: 145->147",
+     "+ key match 8a"
+    ]
+   ],
+   [
+    7,
+    14.0,
+    57,
+    [
+     "+ BPM close at half tempo: 145->290",
+     "+ key adjacent 8a->9a"
+    ]
+   ],
+   [
+    5,
+    12.83,
+    39,
+    [
+     "+ BPM near: 145->148",
+     "+ key relative 8a->8b"
+    ]
+   ],
+   [
+    11,
+    12.0,
+    38,
+    [
+     "- BPM far: 145->160",
+     "+ style match Full-On"
+    ]
+   ],
+   [
+    12,
+    10.0,
+    52,
+    [
+     "+ key match 8a"
+    ]
+   ],
+   [
+    10,
+    1.9,
+    23,
+    [
+     "+ BPM reachable: 145->149",
+     "- key clash 8a->3b (uncertain key)"
+    ]
+   ],
+   [
+    6,
+    -5.07,
+    0,
+    [
+     "- BPM far: 145->152",
+     "- key clash 8a->2b"
+    ]
+   ]
+  ],
+  "next|therapy|down": [
+   [
+    3,
+    40.0,
+    100,
+    [
+     "+ BPM close: 145->145",
+     "+ key match 8a",
+     "+ style match Full-On"
+    ]
+   ],
+   [
+    13,
+    36.28,
+    87,
+    [
+     "+ BPM close: 145->146",
+     "+ key match 8a",
+     "+ style near Full-On->Morning Full-On",
+     "+ noted A→this worked: 4/5"
+    ]
+   ],
+   [
+    15,
+    26.83,
+    53,
+    [
+     "+ BPM near: 145->148",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Twilight"
+    ]
+   ],
+   [
+    14,
+    26.28,
+    94,
+    [
+     "+ BPM close: 145->146",
+     "+ key match 8a",
+     "+ style match Full-On",
+     "- σημειώθηκε ότι η μετάβαση A→αυτό δεν δούλεψε"
+    ]
+   ],
+   [
+    4,
+    26.28,
+    65,
+    [
+     "+ BPM close: 145->146",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    2,
+    19.38,
+    41,
+    [
+     "+ BPM reachable: 145->150",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    9,
+    18.55,
+    57,
+    [
+     "+ BPM near: 145->147",
+     "+ key match 8a (uncertain key)"
+    ]
+   ],
+   [
+    8,
+    16.55,
+    66,
+    [
+     "+ BPM near: 145->147",
+     "+ key match 8a"
+    ]
+   ],
+   [
+    7,
+    14.0,
+    57,
+    [
+     "+ BPM close at half tempo: 145->290",
+     "+ key adjacent 8a->9a"
+    ]
+   ],
+   [
+    5,
+    12.83,
+    39,
+    [
+     "+ BPM near: 145->148",
+     "+ key relative 8a->8b"
+    ]
+   ],
+   [
+    11,
+    12.0,
+    38,
+    [
+     "- BPM far: 145->160",
+     "+ style match Full-On"
+    ]
+   ],
+   [
+    12,
+    10.0,
+    52,
+    [
+     "+ key match 8a"
+    ]
+   ],
+   [
+    10,
+    1.9,
+    23,
+    [
+     "+ BPM reachable: 145->149",
+     "- key clash 8a->3b (uncertain key)"
+    ]
+   ],
+   [
+    6,
+    -5.07,
+    0,
+    [
+     "- BPM far: 145->152",
+     "- key clash 8a->2b"
+    ]
+   ]
+  ],
+  "next|therapy|free": [
+   [
+    3,
+    40.0,
+    100,
+    [
+     "+ BPM close: 145->145",
+     "+ key match 8a",
+     "+ style match Full-On"
+    ]
+   ],
+   [
+    13,
+    36.28,
+    87,
+    [
+     "+ BPM close: 145->146",
+     "+ key match 8a",
+     "+ style near Full-On->Morning Full-On",
+     "+ noted A→this worked: 4/5"
+    ]
+   ],
+   [
+    15,
+    26.83,
+    53,
+    [
+     "+ BPM near: 145->148",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Twilight"
+    ]
+   ],
+   [
+    14,
+    26.28,
+    94,
+    [
+     "+ BPM close: 145->146",
+     "+ key match 8a",
+     "+ style match Full-On",
+     "- σημειώθηκε ότι η μετάβαση A→αυτό δεν δούλεψε"
+    ]
+   ],
+   [
+    4,
+    26.28,
+    65,
+    [
+     "+ BPM close: 145->146",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    2,
+    19.38,
+    41,
+    [
+     "+ BPM reachable: 145->150",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    9,
+    18.55,
+    57,
+    [
+     "+ BPM near: 145->147",
+     "+ key match 8a (uncertain key)"
+    ]
+   ],
+   [
+    8,
+    16.55,
+    66,
+    [
+     "+ BPM near: 145->147",
+     "+ key match 8a"
+    ]
+   ],
+   [
+    7,
+    14.0,
+    57,
+    [
+     "+ BPM close at half tempo: 145->290",
+     "+ key adjacent 8a->9a"
+    ]
+   ],
+   [
+    5,
+    12.83,
+    39,
+    [
+     "+ BPM near: 145->148",
+     "+ key relative 8a->8b"
+    ]
+   ],
+   [
+    11,
+    12.0,
+    38,
+    [
+     "- BPM far: 145->160",
+     "+ style match Full-On"
+    ]
+   ],
+   [
+    12,
+    10.0,
+    52,
+    [
+     "+ key match 8a"
+    ]
+   ],
+   [
+    10,
+    1.9,
+    23,
+    [
+     "+ BPM reachable: 145->149",
+     "- key clash 8a->3b (uncertain key)"
+    ]
+   ],
+   [
+    6,
+    -5.07,
+    0,
+    [
+     "- BPM far: 145->152",
+     "- key clash 8a->2b"
+    ]
+   ]
+  ],
+  "next|therapy|hold": [
+   [
+    3,
+    40.0,
+    100,
+    [
+     "+ BPM close: 145->145",
+     "+ key match 8a",
+     "+ style match Full-On"
+    ]
+   ],
+   [
+    13,
+    36.28,
+    87,
+    [
+     "+ BPM close: 145->146",
+     "+ key match 8a",
+     "+ style near Full-On->Morning Full-On",
+     "+ noted A→this worked: 4/5"
+    ]
+   ],
+   [
+    15,
+    26.83,
+    53,
+    [
+     "+ BPM near: 145->148",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Twilight"
+    ]
+   ],
+   [
+    14,
+    26.28,
+    94,
+    [
+     "+ BPM close: 145->146",
+     "+ key match 8a",
+     "+ style match Full-On",
+     "- σημειώθηκε ότι η μετάβαση A→αυτό δεν δούλεψε"
+    ]
+   ],
+   [
+    4,
+    26.28,
+    65,
+    [
+     "+ BPM close: 145->146",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    2,
+    19.38,
+    41,
+    [
+     "+ BPM reachable: 145->150",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    9,
+    18.55,
+    57,
+    [
+     "+ BPM near: 145->147",
+     "+ key match 8a (uncertain key)"
+    ]
+   ],
+   [
+    8,
+    16.55,
+    66,
+    [
+     "+ BPM near: 145->147",
+     "+ key match 8a"
+    ]
+   ],
+   [
+    7,
+    14.0,
+    57,
+    [
+     "+ BPM close at half tempo: 145->290",
+     "+ key adjacent 8a->9a"
+    ]
+   ],
+   [
+    5,
+    12.83,
+    39,
+    [
+     "+ BPM near: 145->148",
+     "+ key relative 8a->8b"
+    ]
+   ],
+   [
+    11,
+    12.0,
+    38,
+    [
+     "- BPM far: 145->160",
+     "+ style match Full-On"
+    ]
+   ],
+   [
+    12,
+    10.0,
+    52,
+    [
+     "+ key match 8a"
+    ]
+   ],
+   [
+    10,
+    1.9,
+    23,
+    [
+     "+ BPM reachable: 145->149",
+     "- key clash 8a->3b (uncertain key)"
+    ]
+   ],
+   [
+    6,
+    -5.07,
+    0,
+    [
+     "- BPM far: 145->152",
+     "- key clash 8a->2b"
+    ]
+   ]
+  ],
+  "next|therapy|up": [
+   [
+    3,
+    40.0,
+    100,
+    [
+     "+ BPM close: 145->145",
+     "+ key match 8a",
+     "+ style match Full-On"
+    ]
+   ],
+   [
+    13,
+    36.28,
+    87,
+    [
+     "+ BPM close: 145->146",
+     "+ key match 8a",
+     "+ style near Full-On->Morning Full-On",
+     "+ noted A→this worked: 4/5"
+    ]
+   ],
+   [
+    15,
+    26.83,
+    53,
+    [
+     "+ BPM near: 145->148",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Twilight"
+    ]
+   ],
+   [
+    14,
+    26.28,
+    94,
+    [
+     "+ BPM close: 145->146",
+     "+ key match 8a",
+     "+ style match Full-On",
+     "- σημειώθηκε ότι η μετάβαση A→αυτό δεν δούλεψε"
+    ]
+   ],
+   [
+    4,
+    26.28,
+    65,
+    [
+     "+ BPM close: 145->146",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    2,
+    19.38,
+    41,
+    [
+     "+ BPM reachable: 145->150",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    9,
+    18.55,
+    57,
+    [
+     "+ BPM near: 145->147",
+     "+ key match 8a (uncertain key)"
+    ]
+   ],
+   [
+    8,
+    16.55,
+    66,
+    [
+     "+ BPM near: 145->147",
+     "+ key match 8a"
+    ]
+   ],
+   [
+    7,
+    14.0,
+    57,
+    [
+     "+ BPM close at half tempo: 145->290",
+     "+ key adjacent 8a->9a"
+    ]
+   ],
+   [
+    5,
+    12.83,
+    39,
+    [
+     "+ BPM near: 145->148",
+     "+ key relative 8a->8b"
+    ]
+   ],
+   [
+    11,
+    12.0,
+    38,
+    [
+     "- BPM far: 145->160",
+     "+ style match Full-On"
+    ]
+   ],
+   [
+    12,
+    10.0,
+    52,
+    [
+     "+ key match 8a"
+    ]
+   ],
+   [
+    10,
+    1.9,
+    23,
+    [
+     "+ BPM reachable: 145->149",
+     "- key clash 8a->3b (uncertain key)"
+    ]
+   ],
+   [
+    6,
+    -5.07,
+    0,
+    [
+     "- BPM far: 145->152",
+     "- key clash 8a->2b"
+    ]
+   ]
+  ]
+ },
+ "B": {
+  "bridge|therapy|down": [
+   [
+    15,
+    62.73,
+    76,
+    [
+     "+ BPM between A and B: 145->148->150",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Twilight",
+     "+ → into B key match 9a",
+     "+ → into B style near Twilight->Night Full-On",
+     "+ noted this→B worked: blend 5/5"
+    ]
+   ],
+   [
+    13,
+    49.19,
+    73,
+    [
+     "+ BPM between A and B: 145->146->150",
+     "+ key match 8a",
+     "+ style near Full-On->Morning Full-On",
+     "+ → into B key adjacent 8a->9a",
+     "+ → into B style near Morning Full-On->Night Full-On",
+     "+ noted A→this worked: 4/5"
+    ]
+   ],
+   [
+    3,
+    48.64,
+    73,
+    [
+     "+ BPM between A and B: 145->145->150",
+     "+ key match 8a",
+     "+ style match Full-On",
+     "+ → into B key adjacent 8a->9a",
+     "+ → into B style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    4,
+    47.19,
+    77,
+    [
+     "+ BPM between A and B: 145->146->150",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Night Full-On",
+     "+ → into B key match 9a",
+     "+ → into B style match Night Full-On"
+    ]
+   ],
+   [
+    14,
+    39.19,
+    77,
+    [
+     "+ BPM between A and B: 145->146->150",
+     "+ key match 8a",
+     "+ style match Full-On",
+     "+ → into B key adjacent 8a->9a",
+     "+ → into B style near Full-On->Night Full-On",
+     "- σημειώθηκε ότι η μετάβαση A→αυτό δεν δούλεψε"
+    ]
+   ],
+   [
+    8,
+    30.73,
+    66,
+    [
+     "+ BPM between A and B: 145->147->150",
+     "+ key match 8a",
+     "+ → into B key adjacent 8a->9a"
+    ]
+   ],
+   [
+    9,
+    28.53,
+    59,
+    [
+     "+ BPM between A and B: 145->147->150",
+     "+ key match 8a (uncertain key)",
+     "+ → into B key adjacent 8a->9a (uncertain key)"
+    ]
+   ],
+   [
+    5,
+    21.73,
+    39,
+    [
+     "+ BPM between A and B: 145->148->150",
+     "+ key relative 8a->8b",
+     "- → into B key clash 8b->9a",
+     "+ → into B style near Darkpsy->Night Full-On"
+    ]
+   ],
+   [
+    7,
+    21.14,
+    52,
+    [
+     "+ BPM between A and B at half tempo: 145->290->150",
+     "+ key adjacent 8a->9a",
+     "+ → into B key match 9a"
+    ]
+   ],
+   [
+    12,
+    17.0,
+    51,
+    [
+     "+ key match 8a",
+     "+ → into B key adjacent 8a->9a"
+    ]
+   ],
+   [
+    11,
+    13.0,
+    35,
+    [
+     "- BPM off the A-B path: 145->160->150",
+     "+ style match Full-On",
+     "+ → into B style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    10,
+    8.79,
+    34,
+    [
+     "+ BPM between A and B: 145->149->150",
+     "- key clash 8a->3b (uncertain key)",
+     "- → into B key clash 3b->9a (uncertain key)"
+    ]
+   ],
+   [
+    6,
+    -2.44,
+    5,
+    [
+     "+ BPM between A and B: 145->152->150",
+     "- key clash 8a->2b",
+     "- → into B key clash 2b->9a"
+    ]
+   ]
+  ],
+  "bridge|therapy|free": [
+   [
+    15,
+    62.73,
+    76,
+    [
+     "+ BPM between A and B: 145->148->150",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Twilight",
+     "+ → into B key match 9a",
+     "+ → into B style near Twilight->Night Full-On",
+     "+ noted this→B worked: blend 5/5"
+    ]
+   ],
+   [
+    13,
+    49.19,
+    73,
+    [
+     "+ BPM between A and B: 145->146->150",
+     "+ key match 8a",
+     "+ style near Full-On->Morning Full-On",
+     "+ → into B key adjacent 8a->9a",
+     "+ → into B style near Morning Full-On->Night Full-On",
+     "+ noted A→this worked: 4/5"
+    ]
+   ],
+   [
+    3,
+    48.64,
+    73,
+    [
+     "+ BPM between A and B: 145->145->150",
+     "+ key match 8a",
+     "+ style match Full-On",
+     "+ → into B key adjacent 8a->9a",
+     "+ → into B style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    4,
+    47.19,
+    77,
+    [
+     "+ BPM between A and B: 145->146->150",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Night Full-On",
+     "+ → into B key match 9a",
+     "+ → into B style match Night Full-On"
+    ]
+   ],
+   [
+    14,
+    39.19,
+    77,
+    [
+     "+ BPM between A and B: 145->146->150",
+     "+ key match 8a",
+     "+ style match Full-On",
+     "+ → into B key adjacent 8a->9a",
+     "+ → into B style near Full-On->Night Full-On",
+     "- σημειώθηκε ότι η μετάβαση A→αυτό δεν δούλεψε"
+    ]
+   ],
+   [
+    8,
+    30.73,
+    66,
+    [
+     "+ BPM between A and B: 145->147->150",
+     "+ key match 8a",
+     "+ → into B key adjacent 8a->9a"
+    ]
+   ],
+   [
+    9,
+    28.53,
+    59,
+    [
+     "+ BPM between A and B: 145->147->150",
+     "+ key match 8a (uncertain key)",
+     "+ → into B key adjacent 8a->9a (uncertain key)"
+    ]
+   ],
+   [
+    5,
+    21.73,
+    39,
+    [
+     "+ BPM between A and B: 145->148->150",
+     "+ key relative 8a->8b",
+     "- → into B key clash 8b->9a",
+     "+ → into B style near Darkpsy->Night Full-On"
+    ]
+   ],
+   [
+    7,
+    21.14,
+    52,
+    [
+     "+ BPM between A and B at half tempo: 145->290->150",
+     "+ key adjacent 8a->9a",
+     "+ → into B key match 9a"
+    ]
+   ],
+   [
+    12,
+    17.0,
+    51,
+    [
+     "+ key match 8a",
+     "+ → into B key adjacent 8a->9a"
+    ]
+   ],
+   [
+    11,
+    13.0,
+    35,
+    [
+     "- BPM off the A-B path: 145->160->150",
+     "+ style match Full-On",
+     "+ → into B style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    10,
+    8.79,
+    34,
+    [
+     "+ BPM between A and B: 145->149->150",
+     "- key clash 8a->3b (uncertain key)",
+     "- → into B key clash 3b->9a (uncertain key)"
+    ]
+   ],
+   [
+    6,
+    -2.44,
+    5,
+    [
+     "+ BPM between A and B: 145->152->150",
+     "- key clash 8a->2b",
+     "- → into B key clash 2b->9a"
+    ]
+   ]
+  ],
+  "bridge|therapy|hold": [
+   [
+    15,
+    62.73,
+    76,
+    [
+     "+ BPM between A and B: 145->148->150",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Twilight",
+     "+ → into B key match 9a",
+     "+ → into B style near Twilight->Night Full-On",
+     "+ noted this→B worked: blend 5/5"
+    ]
+   ],
+   [
+    13,
+    49.19,
+    73,
+    [
+     "+ BPM between A and B: 145->146->150",
+     "+ key match 8a",
+     "+ style near Full-On->Morning Full-On",
+     "+ → into B key adjacent 8a->9a",
+     "+ → into B style near Morning Full-On->Night Full-On",
+     "+ noted A→this worked: 4/5"
+    ]
+   ],
+   [
+    3,
+    48.64,
+    73,
+    [
+     "+ BPM between A and B: 145->145->150",
+     "+ key match 8a",
+     "+ style match Full-On",
+     "+ → into B key adjacent 8a->9a",
+     "+ → into B style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    4,
+    47.19,
+    77,
+    [
+     "+ BPM between A and B: 145->146->150",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Night Full-On",
+     "+ → into B key match 9a",
+     "+ → into B style match Night Full-On"
+    ]
+   ],
+   [
+    14,
+    39.19,
+    77,
+    [
+     "+ BPM between A and B: 145->146->150",
+     "+ key match 8a",
+     "+ style match Full-On",
+     "+ → into B key adjacent 8a->9a",
+     "+ → into B style near Full-On->Night Full-On",
+     "- σημειώθηκε ότι η μετάβαση A→αυτό δεν δούλεψε"
+    ]
+   ],
+   [
+    8,
+    30.73,
+    66,
+    [
+     "+ BPM between A and B: 145->147->150",
+     "+ key match 8a",
+     "+ → into B key adjacent 8a->9a"
+    ]
+   ],
+   [
+    9,
+    28.53,
+    59,
+    [
+     "+ BPM between A and B: 145->147->150",
+     "+ key match 8a (uncertain key)",
+     "+ → into B key adjacent 8a->9a (uncertain key)"
+    ]
+   ],
+   [
+    5,
+    21.73,
+    39,
+    [
+     "+ BPM between A and B: 145->148->150",
+     "+ key relative 8a->8b",
+     "- → into B key clash 8b->9a",
+     "+ → into B style near Darkpsy->Night Full-On"
+    ]
+   ],
+   [
+    7,
+    21.14,
+    52,
+    [
+     "+ BPM between A and B at half tempo: 145->290->150",
+     "+ key adjacent 8a->9a",
+     "+ → into B key match 9a"
+    ]
+   ],
+   [
+    12,
+    17.0,
+    51,
+    [
+     "+ key match 8a",
+     "+ → into B key adjacent 8a->9a"
+    ]
+   ],
+   [
+    11,
+    13.0,
+    35,
+    [
+     "- BPM off the A-B path: 145->160->150",
+     "+ style match Full-On",
+     "+ → into B style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    10,
+    8.79,
+    34,
+    [
+     "+ BPM between A and B: 145->149->150",
+     "- key clash 8a->3b (uncertain key)",
+     "- → into B key clash 3b->9a (uncertain key)"
+    ]
+   ],
+   [
+    6,
+    -2.44,
+    5,
+    [
+     "+ BPM between A and B: 145->152->150",
+     "- key clash 8a->2b",
+     "- → into B key clash 2b->9a"
+    ]
+   ]
+  ],
+  "bridge|therapy|up": [
+   [
+    15,
+    62.73,
+    76,
+    [
+     "+ BPM between A and B: 145->148->150",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Twilight",
+     "+ → into B key match 9a",
+     "+ → into B style near Twilight->Night Full-On",
+     "+ noted this→B worked: blend 5/5"
+    ]
+   ],
+   [
+    13,
+    49.19,
+    73,
+    [
+     "+ BPM between A and B: 145->146->150",
+     "+ key match 8a",
+     "+ style near Full-On->Morning Full-On",
+     "+ → into B key adjacent 8a->9a",
+     "+ → into B style near Morning Full-On->Night Full-On",
+     "+ noted A→this worked: 4/5"
+    ]
+   ],
+   [
+    3,
+    48.64,
+    73,
+    [
+     "+ BPM between A and B: 145->145->150",
+     "+ key match 8a",
+     "+ style match Full-On",
+     "+ → into B key adjacent 8a->9a",
+     "+ → into B style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    4,
+    47.19,
+    77,
+    [
+     "+ BPM between A and B: 145->146->150",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Night Full-On",
+     "+ → into B key match 9a",
+     "+ → into B style match Night Full-On"
+    ]
+   ],
+   [
+    14,
+    39.19,
+    77,
+    [
+     "+ BPM between A and B: 145->146->150",
+     "+ key match 8a",
+     "+ style match Full-On",
+     "+ → into B key adjacent 8a->9a",
+     "+ → into B style near Full-On->Night Full-On",
+     "- σημειώθηκε ότι η μετάβαση A→αυτό δεν δούλεψε"
+    ]
+   ],
+   [
+    8,
+    30.73,
+    66,
+    [
+     "+ BPM between A and B: 145->147->150",
+     "+ key match 8a",
+     "+ → into B key adjacent 8a->9a"
+    ]
+   ],
+   [
+    9,
+    28.53,
+    59,
+    [
+     "+ BPM between A and B: 145->147->150",
+     "+ key match 8a (uncertain key)",
+     "+ → into B key adjacent 8a->9a (uncertain key)"
+    ]
+   ],
+   [
+    5,
+    21.73,
+    39,
+    [
+     "+ BPM between A and B: 145->148->150",
+     "+ key relative 8a->8b",
+     "- → into B key clash 8b->9a",
+     "+ → into B style near Darkpsy->Night Full-On"
+    ]
+   ],
+   [
+    7,
+    21.14,
+    52,
+    [
+     "+ BPM between A and B at half tempo: 145->290->150",
+     "+ key adjacent 8a->9a",
+     "+ → into B key match 9a"
+    ]
+   ],
+   [
+    12,
+    17.0,
+    51,
+    [
+     "+ key match 8a",
+     "+ → into B key adjacent 8a->9a"
+    ]
+   ],
+   [
+    11,
+    13.0,
+    35,
+    [
+     "- BPM off the A-B path: 145->160->150",
+     "+ style match Full-On",
+     "+ → into B style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    10,
+    8.79,
+    34,
+    [
+     "+ BPM between A and B: 145->149->150",
+     "- key clash 8a->3b (uncertain key)",
+     "- → into B key clash 3b->9a (uncertain key)"
+    ]
+   ],
+   [
+    6,
+    -2.44,
+    5,
+    [
+     "+ BPM between A and B: 145->152->150",
+     "- key clash 8a->2b",
+     "- → into B key clash 2b->9a"
+    ]
+   ]
+  ],
+  "next|therapy|down": [
+   [
+    3,
+    40.0,
+    100,
+    [
+     "+ BPM close: 145->145",
+     "+ key match 8a",
+     "+ style match Full-On"
+    ]
+   ],
+   [
+    13,
+    36.28,
+    87,
+    [
+     "+ BPM close: 145->146",
+     "+ key match 8a",
+     "+ style near Full-On->Morning Full-On",
+     "+ noted A→this worked: 4/5"
+    ]
+   ],
+   [
+    15,
+    26.83,
+    53,
+    [
+     "+ BPM near: 145->148",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Twilight"
+    ]
+   ],
+   [
+    14,
+    26.28,
+    94,
+    [
+     "+ BPM close: 145->146",
+     "+ key match 8a",
+     "+ style match Full-On",
+     "- σημειώθηκε ότι η μετάβαση A→αυτό δεν δούλεψε"
+    ]
+   ],
+   [
+    4,
+    26.28,
+    65,
+    [
+     "+ BPM close: 145->146",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    2,
+    19.38,
+    41,
+    [
+     "+ BPM reachable: 145->150",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    9,
+    18.55,
+    57,
+    [
+     "+ BPM near: 145->147",
+     "+ key match 8a (uncertain key)"
+    ]
+   ],
+   [
+    8,
+    16.55,
+    66,
+    [
+     "+ BPM near: 145->147",
+     "+ key match 8a"
+    ]
+   ],
+   [
+    7,
+    14.0,
+    57,
+    [
+     "+ BPM close at half tempo: 145->290",
+     "+ key adjacent 8a->9a"
+    ]
+   ],
+   [
+    5,
+    12.83,
+    39,
+    [
+     "+ BPM near: 145->148",
+     "+ key relative 8a->8b"
+    ]
+   ],
+   [
+    11,
+    12.0,
+    38,
+    [
+     "- BPM far: 145->160",
+     "+ style match Full-On"
+    ]
+   ],
+   [
+    12,
+    10.0,
+    52,
+    [
+     "+ key match 8a"
+    ]
+   ],
+   [
+    10,
+    1.9,
+    23,
+    [
+     "+ BPM reachable: 145->149",
+     "- key clash 8a->3b (uncertain key)"
+    ]
+   ],
+   [
+    6,
+    -5.07,
+    0,
+    [
+     "- BPM far: 145->152",
+     "- key clash 8a->2b"
+    ]
+   ]
+  ],
+  "next|therapy|free": [
+   [
+    3,
+    40.0,
+    100,
+    [
+     "+ BPM close: 145->145",
+     "+ key match 8a",
+     "+ style match Full-On"
+    ]
+   ],
+   [
+    13,
+    36.28,
+    87,
+    [
+     "+ BPM close: 145->146",
+     "+ key match 8a",
+     "+ style near Full-On->Morning Full-On",
+     "+ noted A→this worked: 4/5"
+    ]
+   ],
+   [
+    15,
+    26.83,
+    53,
+    [
+     "+ BPM near: 145->148",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Twilight"
+    ]
+   ],
+   [
+    14,
+    26.28,
+    94,
+    [
+     "+ BPM close: 145->146",
+     "+ key match 8a",
+     "+ style match Full-On",
+     "- σημειώθηκε ότι η μετάβαση A→αυτό δεν δούλεψε"
+    ]
+   ],
+   [
+    4,
+    26.28,
+    65,
+    [
+     "+ BPM close: 145->146",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    2,
+    19.38,
+    41,
+    [
+     "+ BPM reachable: 145->150",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    9,
+    18.55,
+    57,
+    [
+     "+ BPM near: 145->147",
+     "+ key match 8a (uncertain key)"
+    ]
+   ],
+   [
+    8,
+    16.55,
+    66,
+    [
+     "+ BPM near: 145->147",
+     "+ key match 8a"
+    ]
+   ],
+   [
+    7,
+    14.0,
+    57,
+    [
+     "+ BPM close at half tempo: 145->290",
+     "+ key adjacent 8a->9a"
+    ]
+   ],
+   [
+    5,
+    12.83,
+    39,
+    [
+     "+ BPM near: 145->148",
+     "+ key relative 8a->8b"
+    ]
+   ],
+   [
+    11,
+    12.0,
+    38,
+    [
+     "- BPM far: 145->160",
+     "+ style match Full-On"
+    ]
+   ],
+   [
+    12,
+    10.0,
+    52,
+    [
+     "+ key match 8a"
+    ]
+   ],
+   [
+    10,
+    1.9,
+    23,
+    [
+     "+ BPM reachable: 145->149",
+     "- key clash 8a->3b (uncertain key)"
+    ]
+   ],
+   [
+    6,
+    -5.07,
+    0,
+    [
+     "- BPM far: 145->152",
+     "- key clash 8a->2b"
+    ]
+   ]
+  ],
+  "next|therapy|hold": [
+   [
+    3,
+    40.0,
+    100,
+    [
+     "+ BPM close: 145->145",
+     "+ key match 8a",
+     "+ style match Full-On"
+    ]
+   ],
+   [
+    13,
+    36.28,
+    87,
+    [
+     "+ BPM close: 145->146",
+     "+ key match 8a",
+     "+ style near Full-On->Morning Full-On",
+     "+ noted A→this worked: 4/5"
+    ]
+   ],
+   [
+    15,
+    26.83,
+    53,
+    [
+     "+ BPM near: 145->148",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Twilight"
+    ]
+   ],
+   [
+    14,
+    26.28,
+    94,
+    [
+     "+ BPM close: 145->146",
+     "+ key match 8a",
+     "+ style match Full-On",
+     "- σημειώθηκε ότι η μετάβαση A→αυτό δεν δούλεψε"
+    ]
+   ],
+   [
+    4,
+    26.28,
+    65,
+    [
+     "+ BPM close: 145->146",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    2,
+    19.38,
+    41,
+    [
+     "+ BPM reachable: 145->150",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    9,
+    18.55,
+    57,
+    [
+     "+ BPM near: 145->147",
+     "+ key match 8a (uncertain key)"
+    ]
+   ],
+   [
+    8,
+    16.55,
+    66,
+    [
+     "+ BPM near: 145->147",
+     "+ key match 8a"
+    ]
+   ],
+   [
+    7,
+    14.0,
+    57,
+    [
+     "+ BPM close at half tempo: 145->290",
+     "+ key adjacent 8a->9a"
+    ]
+   ],
+   [
+    5,
+    12.83,
+    39,
+    [
+     "+ BPM near: 145->148",
+     "+ key relative 8a->8b"
+    ]
+   ],
+   [
+    11,
+    12.0,
+    38,
+    [
+     "- BPM far: 145->160",
+     "+ style match Full-On"
+    ]
+   ],
+   [
+    12,
+    10.0,
+    52,
+    [
+     "+ key match 8a"
+    ]
+   ],
+   [
+    10,
+    1.9,
+    23,
+    [
+     "+ BPM reachable: 145->149",
+     "- key clash 8a->3b (uncertain key)"
+    ]
+   ],
+   [
+    6,
+    -5.07,
+    0,
+    [
+     "- BPM far: 145->152",
+     "- key clash 8a->2b"
+    ]
+   ]
+  ],
+  "next|therapy|up": [
+   [
+    3,
+    40.0,
+    100,
+    [
+     "+ BPM close: 145->145",
+     "+ key match 8a",
+     "+ style match Full-On"
+    ]
+   ],
+   [
+    13,
+    36.28,
+    87,
+    [
+     "+ BPM close: 145->146",
+     "+ key match 8a",
+     "+ style near Full-On->Morning Full-On",
+     "+ noted A→this worked: 4/5"
+    ]
+   ],
+   [
+    15,
+    26.83,
+    53,
+    [
+     "+ BPM near: 145->148",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Twilight"
+    ]
+   ],
+   [
+    14,
+    26.28,
+    94,
+    [
+     "+ BPM close: 145->146",
+     "+ key match 8a",
+     "+ style match Full-On",
+     "- σημειώθηκε ότι η μετάβαση A→αυτό δεν δούλεψε"
+    ]
+   ],
+   [
+    4,
+    26.28,
+    65,
+    [
+     "+ BPM close: 145->146",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    2,
+    19.38,
+    41,
+    [
+     "+ BPM reachable: 145->150",
+     "+ key adjacent 8a->9a",
+     "+ style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    9,
+    18.55,
+    57,
+    [
+     "+ BPM near: 145->147",
+     "+ key match 8a (uncertain key)"
+    ]
+   ],
+   [
+    8,
+    16.55,
+    66,
+    [
+     "+ BPM near: 145->147",
+     "+ key match 8a"
+    ]
+   ],
+   [
+    7,
+    14.0,
+    57,
+    [
+     "+ BPM close at half tempo: 145->290",
+     "+ key adjacent 8a->9a"
+    ]
+   ],
+   [
+    5,
+    12.83,
+    39,
+    [
+     "+ BPM near: 145->148",
+     "+ key relative 8a->8b"
+    ]
+   ],
+   [
+    11,
+    12.0,
+    38,
+    [
+     "- BPM far: 145->160",
+     "+ style match Full-On"
+    ]
+   ],
+   [
+    12,
+    10.0,
+    52,
+    [
+     "+ key match 8a"
+    ]
+   ],
+   [
+    10,
+    1.9,
+    23,
+    [
+     "+ BPM reachable: 145->149",
+     "- key clash 8a->3b (uncertain key)"
+    ]
+   ],
+   [
+    6,
+    -5.07,
+    0,
+    [
+     "- BPM far: 145->152",
+     "- key clash 8a->2b"
+    ]
+   ]
+  ]
+ },
+ "C": {
+  "bridge|dj|free": [
+   [
+    11,
+    49.72,
+    98,
+    [
+     "+ BPM between A and B: 145->146->148",
+     "+ key match 8a",
+     "+ style match Full-On",
+     "+ → into B key match 8a",
+     "+ → into B style match Full-On"
+    ]
+   ],
+   [
+    3,
+    47.16,
+    94,
+    [
+     "+ BPM between A and B: 145->145->148",
+     "+ key match 8a",
+     "+ style match Full-On",
+     "+ → into B key match 8a",
+     "+ → into B style match Full-On"
+    ]
+   ],
+   [
+    4,
+    47.16,
+    94,
+    [
+     "+ BPM between A and B: 145->145->148",
+     "+ key match 8a",
+     "+ style match Full-On",
+     "+ → into B key match 8a",
+     "+ → into B style match Full-On"
+    ]
+   ],
+   [
+    5,
+    47.16,
+    94,
+    [
+     "+ BPM between A and B: 145->145->148",
+     "+ key match 8a",
+     "+ style match Full-On",
+     "+ → into B key match 8a",
+     "+ → into B style match Full-On"
+    ]
+   ],
+   [
+    6,
+    39.72,
+    76,
+    [
+     "+ BPM between A and B: 145->146->148",
+     "+ key match 8a",
+     "+ style near Full-On->Night Full-On",
+     "+ → into B key match 8a",
+     "+ → into B style near Night Full-On->Full-On"
+    ]
+   ],
+   [
+    7,
+    39.72,
+    76,
+    [
+     "+ BPM between A and B: 145->146->148",
+     "+ key match 8a",
+     "+ style near Full-On->Night Full-On",
+     "+ → into B key match 8a",
+     "+ → into B style near Night Full-On->Full-On"
+    ]
+   ],
+   [
+    10,
+    33.72,
+    72,
+    [
+     "+ BPM between A and B: 145->146->148",
+     "+ key match 8a",
+     "+ → into B key match 8a"
+    ]
+   ],
+   [
+    8,
+    33.72,
+    63,
+    [
+     "+ BPM between A and B: 145->147->148",
+     "+ key match 8a",
+     "+ → into B key match 8a"
+    ]
+   ],
+   [
+    9,
+    33.72,
+    63,
+    [
+     "+ BPM between A and B: 145->147->148",
+     "+ key match 8a",
+     "+ → into B key match 8a"
+    ]
+   ],
+   [
+    12,
+    33.72,
+    63,
+    [
+     "+ BPM between A and B: 145->146->148",
+     "+ key match 8a",
+     "+ → into B key match 8a"
+    ]
+   ]
+  ],
+  "next|dj|free": [
+   [
+    3,
+    28.0,
+    100,
+    [
+     "+ BPM close: 145->145",
+     "+ key match 8a",
+     "+ style match Full-On"
+    ]
+   ],
+   [
+    4,
+    28.0,
+    100,
+    [
+     "+ BPM close: 145->145",
+     "+ key match 8a",
+     "+ style match Full-On"
+    ]
+   ],
+   [
+    5,
+    28.0,
+    100,
+    [
+     "+ BPM close: 145->145",
+     "+ key match 8a",
+     "+ style match Full-On"
+    ]
+   ],
+   [
+    11,
+    26.28,
+    94,
+    [
+     "+ BPM close: 145->146",
+     "+ key match 8a",
+     "+ style match Full-On"
+    ]
+   ],
+   [
+    2,
+    22.83,
+    82,
+    [
+     "+ BPM near: 145->148",
+     "+ key match 8a",
+     "+ style match Full-On"
+    ]
+   ],
+   [
+    6,
+    21.28,
+    76,
+    [
+     "+ BPM close: 145->146",
+     "+ key match 8a",
+     "+ style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    7,
+    21.28,
+    76,
+    [
+     "+ BPM close: 145->146",
+     "+ key match 8a",
+     "+ style near Full-On->Night Full-On"
+    ]
+   ],
+   [
+    10,
+    18.28,
+    72,
+    [
+     "+ BPM close: 145->146",
+     "+ key match 8a"
+    ]
+   ],
+   [
+    12,
+    18.28,
+    65,
+    [
+     "+ BPM close: 145->146",
+     "+ key match 8a"
+    ]
+   ],
+   [
+    8,
+    16.55,
+    59,
+    [
+     "+ BPM near: 145->147",
+     "+ key match 8a"
+    ]
+   ],
+   [
+    9,
+    16.55,
+    59,
+    [
+     "+ BPM near: 145->147",
+     "+ key match 8a"
+    ]
+   ]
+  ]
+ }
+}

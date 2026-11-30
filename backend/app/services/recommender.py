@@ -52,6 +52,13 @@ class Context:
     # how far A's and B's keys can be trusted (key_weight; filled by build_context)
     previous_key_weight: float = 1.0
     next_key_weight: float = 1.0
+    # The request's library profile: False is therapy, where no reader of a DJ rating acts.
+    dj: bool = True
+    # Set Builder's «Ενέργεια» direction: "free", "hold", "up" or "down".
+    energy_direction: str = "free"
+    # A's and B's profile rows, for the readers that compare a candidate's rating with theirs.
+    previous_profile: Optional[TrackDJProfile] = None
+    next_profile: Optional[TrackDJProfile] = None
 
     @property
     def is_bridge(self) -> bool:
@@ -369,7 +376,7 @@ def build_context(session: Session, after: Optional[Track], before: Optional[Tra
                   exclude_ids=(), target_bpm: Optional[float] = None, target_energy: Optional[int] = None,
                   target_role: Optional[str] = None, max_weirdness: Optional[int] = None,
                   approved_only: bool = False, need_bridge: bool = False,
-                  recent_days: Optional[int] = 30) -> Context:
+                  recent_days: Optional[int] = 30, dj: bool = True, energy_direction: str = "free") -> Context:
     """The one context both routes (and the offline evaluation) score with. Without an explicit
     target_bpm the scorer aims at A's tempo, or the A-B midpoint in bridge mode."""
     recent: set[int] = set()
@@ -395,6 +402,10 @@ def build_context(session: Session, after: Optional[Track], before: Optional[Tra
         next_style=style_of(session, before),
         previous_key_weight=key_weight(after) if after else 1.0,
         next_key_weight=key_weight(before) if before else 1.0,
+        dj=dj,
+        energy_direction=energy_direction,
+        previous_profile=session.get(TrackDJProfile, after.id) if after else None,
+        next_profile=session.get(TrackDJProfile, before.id) if before else None,
     )
 
 

@@ -206,6 +206,11 @@ class RecommendQuery(BaseModel):
     approved_only: bool = False
     need_bridge: bool = False
     limit: int = Field(20, ge=1, le=96)  # the UIs page 96 suggestions 12 at a time
+    # The library profile the request comes from: in "therapy" no rating reader of the DJ profile acts
+    # (therapy rates «Μελωδία» on ten steps and has no darkness or role control).
+    profile: Literal["dj", "therapy"] = "dj"
+    # Set Builder's «Ενέργεια» direction; "free" («Ελεύθερα») scores exactly as a request without it.
+    energy_direction: Literal["free", "hold", "up", "down"] = "free"
 
 
 class SavedSearchCreate(BaseModel):

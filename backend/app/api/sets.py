@@ -374,6 +374,7 @@ def _recommend(session: Session, req: RecommendQuery, after, before, exclude_ids
         session, after, before, exclude_ids=exclude_ids, target_bpm=req.target_bpm,
         target_energy=req.target_energy, target_role=req.target_role, max_weirdness=req.max_weirdness,
         approved_only=req.approved_only, need_bridge=req.need_bridge,
+        dj=req.profile == "dj", energy_direction=req.energy_direction,
     )
     return recommender.recommend(session, ctx, limit=req.limit)
 

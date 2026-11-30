@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from itertools import pairwise
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session, select
@@ -33,19 +34,23 @@ def _set_or_404(session: Session, set_id: int) -> DJSet:
     return dj_set
 
 
-def _hints(session: Session, track_id: int) -> ProfileHints | None:
-    prof = session.get(TrackDJProfile, track_id)
+def _hints(prof: TrackDJProfile | None) -> ProfileHints | None:
     if prof is None:
         return None
     return ProfileHints(prof.transition_role, prof.can_cut_into, prof.can_cut_out_of)
 
 
-def _resolve(session: Session, a: Track, b: Track):
+def _resolve(session: Session, a: Track, b: Track, dj: bool = True):
+    """The Auto resolution of a pair. ``dj`` is the request's library profile: the two tracks' «Μελωδία»
+    reach the resolver only in the DJ profile (therapy rates it on ten steps, with another meaning)."""
+    pa, pb = session.get(TrackDJProfile, a.id), session.get(TrackDJProfile, b.id)
     return resolve_auto(PairInput(effective_bpm(a), effective_bpm(b), effective_key(a), effective_key(b),
-                                  _hints(session, a.id), _hints(session, b.id)))
+                                  _hints(pa), _hints(pb),
+                                  from_melody=pa.melody if dj and pa else None,
+                                  to_melody=pb.melody if dj and pb else None))
 
 
-def _out(session: Session, set_id: int, a: Track, b: Track, row: SetTransition | None) -> dict:
+def _out(session: Session, set_id: int, a: Track, b: Track, row: SetTransition | None, dj: bool = True) -> dict:
     """A saved row as stored, or the Auto resolution for an unsaved pair.
 
     A saved Auto row keeps only its anchors: curves, bars, loop and tempo
@@ -53,7 +58,7 @@ def _out(session: Session, set_id: int, a: Track, b: Track, row: SetTransition |
     ``resolved_preset`` (Decision 6c).
     """
     if row is None or row.preset == "auto":
-        resolved = _resolve(session, a, b)
+        resolved = _resolve(session, a, b, dj)
         resolved_preset, reasons = resolved.preset, list(resolved.reasons)
         values = {"preset": "auto", "bars": resolved.bars, "volume_curve": resolved.volume_curve,
                   "eq_curve": resolved.eq_curve, "filter_curve": resolved.filter_curve,
@@ -83,12 +88,12 @@ def _row(session: Session, set_id: int, from_id: int, to_id: int) -> SetTransiti
 
 
 @router.get("/sets/{set_id}/transitions")
-def list_transitions(set_id: int, session: Session = Depends(get_session)):
+def list_transitions(set_id: int, profile: Literal["dj", "therapy"] = "dj", session: Session = Depends(get_session)):
     _set_or_404(session, set_id)
     ordered = [track for _link, track in _ordered_tracks(session, set_id)]
     saved = {(r.from_track_id, r.to_track_id): r for r in session.exec(
         select(SetTransition).where(SetTransition.set_id == set_id)).all()}
-    return {"transitions": [_out(session, set_id, a, b, saved.get((a.id, b.id)))
+    return {"transitions": [_out(session, set_id, a, b, saved.get((a.id, b.id)), profile == "dj")
                             for a, b in pairwise(ordered)]}
 
 
@@ -127,7 +132,8 @@ def transitions_elsewhere(set_id: int, session: Session = Depends(get_session)):
 
 
 @router.post("/sets/{set_id}/transitions")
-def save_transition(set_id: int, req: SetTransitionIn, session: Session = Depends(get_session)):
+def save_transition(set_id: int, req: SetTransitionIn, profile: Literal["dj", "therapy"] = "dj",
+                    session: Session = Depends(get_session)):
     _set_or_404(session, set_id)
     members = {track.id: track for _link, track in _ordered_tracks(session, set_id)}
     a, b = members.get(req.from_track_id), members.get(req.to_track_id)
@@ -151,7 +157,7 @@ def save_transition(set_id: int, req: SetTransitionIn, session: Session = Depend
     audit.log(session, "set_transition_update", "set_transition", row.id, before, _snapshot(row), commit=False)
     session.commit()
     session.refresh(row)
-    return _out(session, set_id, a, b, row)
+    return _out(session, set_id, a, b, row, profile == "dj")
 
 
 @router.delete("/sets/{set_id}/transitions/{from_track_id}/{to_track_id}")
