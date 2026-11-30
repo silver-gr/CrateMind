@@ -114,6 +114,54 @@ def test_reclassified_analyze_route_is_an_overlay_not_a_baseline_edit():
     assert baseline == original
 
 
+IDENTITY_DECISION_ROUTES = ["POST /api/identity/confirm-identity", "POST /api/identity/reject-identity",
+                            "POST /api/identity/undo-identity"]
+
+
+def test_reclassified_identity_guards_are_an_overlay_not_a_baseline_edit():
+    baseline, acceptance = documents()
+    original = deepcopy(baseline)
+    guards = lambda routes: {inventory.route_key(route): route["desktop_guard"] for route in routes}
+    revoke = "POST /api/identity/canonical/revoke-identity"
+    captured, effective = guards(baseline["routes"]), guards(inventory.effective_routes(baseline))
+    assert [captured[key] for key in IDENTITY_DECISION_ROUTES] == ["local_pair_only"] * 3
+    assert [effective[key] for key in IDENTITY_DECISION_ROUTES] == ["local_file_side"] * 3
+    assert captured[revoke] == effective[revoke] == "local_pair_only"
+    # Nothing else moves, no route is deferred or retained by it, and the capture is as it was.
+    assert {key for key in captured if captured[key] != effective[key]} - {"POST /api/scan/analyze"} == set(IDENTITY_DECISION_ROUTES)
+    assert "local_file_side" not in baseline["guard_semantics"] and "local_file_side" in inventory.ADDED_GUARD_SEMANTICS
+    assert inventory.validate_inventory(baseline, acceptance)["deferred_routes"] == 11
+    assert baseline == original
+
+
+@pytest.mark.parametrize("change", ["from_guard", "absent", "deferred", "owner", "oracle", "authorized", "guard",
+                                    "acceptance"])
+def test_guard_reclassification_requires_captured_guard_owner_oracle_and_authorization(monkeypatch, change):
+    baseline, acceptance = documents()
+    reclassified = deepcopy(inventory.RECLASSIFIED_GUARDS)
+    if change == "from_guard":
+        reclassified[0]["from_guard"] = "allow_shared"
+    elif change == "absent":
+        reclassified[0]["path"] = "/api/identity/confirm-everything"
+    elif change == "deferred":
+        reclassified[0].update(path="/api/soundcloud/sync", from_guard="web_only")
+    elif change == "owner":
+        reclassified[0]["verification_owner"] = ""
+    elif change == "oracle":
+        reclassified[0]["oracle"] = "backend/tests/test_desktop_profile.py::test_does_not_exist"
+    elif change == "authorized":
+        reclassified[0].pop("authorized")
+    elif change == "guard":
+        reclassified[0]["desktop_guard"] = "anything_goes"
+    elif change == "acceptance":
+        # The acceptance fixture must name the new guard too, or the two documents disagree.
+        next(route for route in acceptance["routes"]
+             if inventory.route_key(route) == IDENTITY_DECISION_ROUTES[0])["desktop_guard"] = "local_pair_only"
+    monkeypatch.setattr(inventory, "RECLASSIFIED_GUARDS", reclassified)
+    with pytest.raises(ValueError):
+        inventory.validate_inventory(baseline, acceptance)
+
+
 def test_desktop_runtime_without_the_analyze_route_is_reported_missing():
     baseline, _ = documents()
     retained = [route for route in inventory.effective_routes(baseline)

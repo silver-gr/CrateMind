@@ -113,14 +113,16 @@
       "pending": "Task 11: compare web/desktop statuses, payloads, ordering and durable side effects on identical fixture copies; Task 17: installed UI acceptance."
     },
     "identity_decisions": {
-      "acceptance": "Explicit confirm/reject/undo/revoke permits local/local only; retain accepted/rejected history and human metadata.",
+      "acceptance": "Explicit confirm/reject/undo permits a local file with a stored local or remote record, never two remote records; revoke stays local/local; retain accepted/rejected history and human metadata.",
       "oracles": [
         "backend/tests/test_manual_identity.py::test_manual_ambiguous_link_idempotency_and_undo_preserve_later_metadata",
         "backend/tests/test_manual_identity.py::test_rejection_and_stale_guards",
-        "backend/tests/test_desktop_contract_inventory.py::test_generated_identity_decisions_survive_reopen"
+        "backend/tests/test_desktop_contract_inventory.py::test_generated_identity_decisions_survive_reopen",
+        "backend/tests/test_desktop_profile.py::test_desktop_links_a_local_file_with_a_stored_remote_record",
+        "backend/tests/test_desktop_profile.py::test_provider_pair_guard_resolves_real_services"
       ],
       "oracle_scope": "partial",
-      "pending": "Tasks 2/11: real-row local/provider guard tests for every mutation; existing service oracle includes web provider pairs, not desktop authority."
+      "pending": "Task 11: web/desktop differential on identical fixture copies; Task 17: the link, rejection and undo of a local file with a stored remote record seen in the installed desktop window (2026-11-30: API oracle and a browser against a desktop-core backend only)."
     },
     "asset_lifecycle": {
       "acceptance": "Retire/restore only local assets; preserve source audio and require current survivor identity.",
@@ -631,7 +633,7 @@
     {
       "method": "POST",
       "path": "/api/identity/confirm-identity",
-      "desktop_guard": "local_pair_only",
+      "desktop_guard": "local_file_side",
       "behavior": "identity_decisions",
       "verification_owner": "Task 11"
     },
@@ -694,7 +696,7 @@
     {
       "method": "POST",
       "path": "/api/identity/reject-identity",
-      "desktop_guard": "local_pair_only",
+      "desktop_guard": "local_file_side",
       "behavior": "identity_decisions",
       "verification_owner": "Task 11"
     },
@@ -715,7 +717,7 @@
     {
       "method": "POST",
       "path": "/api/identity/undo-identity",
-      "desktop_guard": "local_pair_only",
+      "desktop_guard": "local_file_side",
       "behavior": "identity_decisions",
       "verification_owner": "Task 11"
     },
@@ -1192,7 +1194,7 @@
         "identity_decisions"
       ],
       "verification_owner": "Tasks 7/17",
-      "acceptance": "Review stored canonical metadata/patterns; expose only local identity mutations."
+      "acceptance": "Review stored canonical metadata/patterns; expose identity mutations only for a local file with a record already stored (never two remote records, no provider request)."
     },
     "/unified": {
       "source": "frontend/src/pages/UnifiedLibrary.tsx",
@@ -1203,7 +1205,7 @@
         "asset_lifecycle"
       ],
       "verification_owner": "Tasks 7/17",
-      "acceptance": "Browse all stored sources and local links; hide provider decisions/calibration link."
+      "acceptance": "Browse all stored sources; link, reject or undo a local file with a stored local or remote record; hide provider review, links between two remote records and the calibration link."
     },
     "/library": {
       "source": "frontend/src/pages/Library.tsx",

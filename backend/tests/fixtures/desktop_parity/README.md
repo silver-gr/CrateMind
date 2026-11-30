@@ -47,6 +47,12 @@ and is retained on desktop since 2026-11-02 (local BPM/key analysis without
 providers), leaving 11 deferred routes. The `/api/analysis/bpm/*` BPM review
 stays web-only behind the `provider_workflows` capability.
 
+Guard changes on retained routes live in `RECLASSIFIED_GUARDS` the same way.
+Since 2026-11-30 confirm-identity, reject-identity and undo-identity carry
+`local_file_side` (a local file with a record already stored, never two remote
+records, no provider request); `canonical/revoke-identity` keeps
+`local_pair_only`, and the deferred count is unchanged.
+
 Runtime discovery uses a child process with temporary catalog/identity/output/
 backup/library paths, `.env` loading disabled and outbound socket connections
 blocked. It imports the app but never enters its lifespan or calls handlers. This

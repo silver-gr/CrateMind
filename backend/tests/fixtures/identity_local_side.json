@@ -1,0 +1,17 @@
+{
+  "note": "One rule, two sides: local_side_allowed (backend/app/api/identity.py) and mayChangeIdentity(false, …) (frontend/src/lib/desktopRuntime.ts). The services are the stored ones of the two records of a hand link, rejection or undo in the desktop app.",
+  "cases": [
+    {"services": ["local", "local"], "allowed": true},
+    {"services": ["local", "soundcloud"], "allowed": true},
+    {"services": ["soundcloud", "local"], "allowed": true},
+    {"services": ["local", "spotify"], "allowed": true},
+    {"services": ["spotify", "local"], "allowed": true},
+    {"services": ["soundcloud", "spotify"], "allowed": false},
+    {"services": ["spotify", "spotify"], "allowed": false},
+    {"services": ["soundcloud", "soundcloud"], "allowed": false},
+    {"services": ["local"], "allowed": false},
+    {"services": ["soundcloud"], "allowed": false},
+    {"services": [], "allowed": false},
+    {"services": ["local", "local", "soundcloud"], "allowed": false}
+  ]
+}

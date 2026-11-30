@@ -11,17 +11,41 @@ router = APIRouter(prefix='/identity', tags=['identity'])
 CALIBRATION_DIR = Path(__file__).resolve().parents[3] / 'reconciliation' / 'identity'
 
 
-def require_local_pair(left_id: str, right_id: str) -> None:
-    if get_runtime_profile() is not RuntimeProfile.DESKTOP_CORE:
-        return
+def _stored_services(left_id: str, right_id: str) -> dict[str, str]:
+    """Both records' services as the identity library stores them; an id or a prefix is never trusted."""
     try:
         with identity_library.connect() as db:
             rows = db.execute("SELECT id, service FROM entities WHERE id IN (?, ?)",
                               (left_id, right_id)).fetchall()
     except sqlite3.Error as exc:
         raise HTTPException(503, 'Η ενοποιημένη βιβλιοθήκη δεν είναι διαθέσιμη.') from exc
-    services = {row['id']: row['service'] for row in rows}
+    return {row['id']: row['service'] for row in rows}
+
+
+def require_local_pair(left_id: str, right_id: str) -> None:
+    """Desktop: both records are local files (canonical/revoke-identity)."""
+    if get_runtime_profile() is not RuntimeProfile.DESKTOP_CORE:
+        return
+    services = _stored_services(left_id, right_id)
     if any(services.get(entity_id) != 'local' for entity_id in (left_id, right_id)):
+        from ..runtime_errors import WebWorkflowRequired
+        raise WebWorkflowRequired()
+
+
+def local_side_allowed(services) -> bool:
+    """Two stored records, at least one of them a local file. Its frontend twin is `mayChangeIdentity` in
+    frontend/src/lib/desktopRuntime.ts; both read tests/fixtures/identity_local_side.json."""
+    services = list(services)
+    return len(services) == 2 and 'local' in services
+
+
+def require_local_side(left_id: str, right_id: str) -> None:
+    """Desktop: a hand link, rejection or undo takes two records already in the identity library, at least one of
+    them a local file. Two remote records, an unknown id and the same id twice stay web-only. Nothing is fetched:
+    the SoundCloud mirror row is built from the stored observation."""
+    if get_runtime_profile() is not RuntimeProfile.DESKTOP_CORE:
+        return
+    if not local_side_allowed(_stored_services(left_id, right_id).values()):
         from ..runtime_errors import WebWorkflowRequired
         raise WebWorkflowRequired()
 
@@ -334,7 +358,7 @@ def compare_identity(left_id: str, right_id: str):
 
 @router.post('/confirm-identity')
 def confirm_identity(req: IdentityLinkDecision):
-    require_local_pair(req.left_id, req.right_id)
+    require_local_side(req.left_id, req.right_id)
     result = write_links(manual_identity.link,req.left_id,req.right_id,req.token,req.metadata_from,req.isrc_override_reason)
     _replay_identity_mirrors()
     return result
@@ -358,12 +382,12 @@ def _replay_identity_mirrors():
 
 @router.post('/reject-identity')
 def reject_identity(req: IdentityLinkDecision):
-    require_local_pair(req.left_id, req.right_id)
+    require_local_side(req.left_id, req.right_id)
     return write_links(manual_identity.reject,req.left_id,req.right_id,req.token)
 
 @router.post('/undo-identity')
 def undo_identity(req: RevokeDecision):
-    require_local_pair(req.left_id, req.right_id)
+    require_local_side(req.left_id, req.right_id)
     result = write_links(manual_identity.undo,req.left_id,req.right_id)
     _replay_identity_mirrors()
     return result

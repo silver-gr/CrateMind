@@ -393,6 +393,31 @@ RECLASSIFIED_ROUTES = [{
     "oracle": "backend/tests/test_desktop_analysis.py::test_desktop_analyze_route_starts_a_job",
     "authorized": "user, 2026-11-02",
 }]
+# Separately authorized changes to a captured, retained route's desktop guard. Like
+# the dispositions above they are applied to copies only; the capture keeps the
+# guard it recorded, and the deferred count is not touched.
+ADDED_GUARD_SEMANTICS = {
+    "local_file_side": (
+        "Resolve both entity services from the current identity database; allow an explicit link, reject or "
+        "undo when both records are stored and at least one is a local file; two remote records stay "
+        "web-only; no provider request."),
+}
+RECLASSIFIED_GUARDS = [{
+    # A hand link between a local file and a SoundCloud or Spotify record already
+    # in the identity library; revoke-identity keeps local_pair_only.
+    "method": "POST",
+    "path": path,
+    "from_guard": "local_pair_only",
+    "desktop_guard": "local_file_side",
+    "verification_owner": "desktop_remote_links",
+    "oracle": ("backend/tests/test_desktop_profile.py::"
+               "test_desktop_links_a_local_file_with_a_stored_remote_record"),
+    "authorized": "user, 2026-11-30",
+} for path in (
+    "/api/identity/confirm-identity",
+    "/api/identity/reject-identity",
+    "/api/identity/undo-identity",
+)]
 
 
 def route_key(route: dict) -> str:
@@ -456,6 +481,17 @@ def effective_routes(baseline: dict, root: Path = ROOT) -> list[dict]:
         validate_oracle(change["oracle"], root)
         route.update(desktop_disposition=change["desktop_disposition"],
                      desktop_guard=change["desktop_guard"])
+    for key, change in keyed(RECLASSIFIED_GUARDS, "reclassified guard").items():
+        route = by_key.get(key)
+        if (route is None or route["desktop_disposition"] != "retain_shared_implementation"
+                or route["desktop_guard"] != change["from_guard"]):
+            raise ValueError(f"Guard reclassification does not match the captured route: {key}")
+        if not change.get("verification_owner") or not change.get("authorized"):
+            raise ValueError(f"Unowned or unauthorized guard reclassification: {key}")
+        if change["desktop_guard"] not in ADDED_GUARD_SEMANTICS:
+            raise ValueError(f"Guard reclassification names an undescribed guard: {key}")
+        validate_oracle(change["oracle"], root)
+        route.update(desktop_guard=change["desktop_guard"])
     return routes
 
 
@@ -481,7 +517,7 @@ def validate_inventory(baseline: dict, acceptance: dict, root: Path = ROOT) -> d
             raise ValueError(f"Unknown disposition: {key}")
         deferred += not retained
         guard = route["desktop_guard"]
-        if guard not in baseline["guard_semantics"]:
+        if guard not in baseline["guard_semantics"] and guard not in ADDED_GUARD_SEMANTICS:
             raise ValueError(f"Unclassified guard: {key}")
         if (not retained) != (guard == "web_only"):
             raise ValueError(f"Disposition/guard mismatch: {key}")
