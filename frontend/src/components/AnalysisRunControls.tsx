@@ -7,6 +7,8 @@ import { Loader2, RefreshCw } from "../lib/icons";
 import { Button } from "./ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog";
 import { SettingRow } from "./settings/SettingRow";
+import { StatusMark } from "./ui/StatusMark";
+import { jobShare } from "../lib/jobMark";
 
 /** «Επανανάλυση» with a confirmation that says what a full run does; focus starts on «Ακύρωση». */
 export function ReanalyzeButton({ disabled, onConfirm }: { disabled: boolean; onConfirm: () => void }) {
@@ -81,7 +83,7 @@ export function AnalysisStopRow({ job }: { job: Job | null }) {
 
   return (
     <SettingRow
-      label="Ανάλυση σε εξέλιξη"
+      label={<span className="inline-flex items-center gap-2"><StatusMark status="running" progress={jobShare(job)} srText="" />Ανάλυση σε εξέλιξη</span>}
       help={`Πρόοδος: ${analysisProgress(job)}. Η «Διακοπή» τη σταματά μόλις τελειώσουν τα tracks που αναλύονται τώρα· όσα έχουν τελειώσει κρατιούνται.`}
     >
       <Button variant="outline" size="sm" disabled={stopping === job.id} onClick={stop}>

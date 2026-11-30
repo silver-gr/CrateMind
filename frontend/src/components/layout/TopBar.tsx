@@ -9,6 +9,7 @@ import { useTwoDeck } from "../../lib/player";
 import { useOutsideMaster } from "../../lib/recorder";
 import type { Job } from "../../lib/types";
 import { barChip, TopBarRecord } from "../RecordingControls";
+import { StatusMark } from "../ui/StatusMark";
 import { ThemeToggle } from "../ui/ThemeToggle";
 import { BackgroundSettingsButton, LoudnessBarButton, barIcon } from "./AppearanceControls";
 import { isMacPlatform, openSettings } from "../../lib/settingsWindow";
@@ -108,19 +109,21 @@ function ControllerStatus() {
   );
 }
 
-/** Waiting for the decks reads calmer: muted number, the progress line in a faint grey instead of cyan. */
-function AnalysisChip({ state }: { state: AnalysisState }) {
+/**
+ * A 12 px ring with the share done, then the percent; under 1,200 px the ring alone (the tooltip and the name keep the
+ * number). Waiting for the decks reads calmer: ring and number muted. The ring took the place of the word «Ανάλυση»
+ * and of the 2 px line, so the chip is narrower than it was in both tiers: keep it so (the bar's items are measured).
+ * It unmounts with the job, so it never shows an end state.
+ */
+export function AnalysisChip({ state }: { state: AnalysisState }) {
   const { value, label } = analysisChipText(state);
   return (
     <Tip side="bottom" text={label}>
     <button type="button" aria-label={label} onClick={() => openSettings("analysis")}
       data-waiting={state.waiting || undefined}
-      className={cn(barChip, "relative overflow-hidden hover:text-cm-text")}>
-      <span className="@max-[1200px]/topbar:hidden">Ανάλυση</span>
-      <span className={cn("whitespace-nowrap font-mono tabular-nums", state.waiting ? "text-cm-muted" : "text-cm-text")}>{value}</span>
-      <span aria-hidden className="absolute inset-x-0 bottom-0 h-0.5 bg-cm-contrast/10">
-        <span className={cn("block h-full", state.waiting ? "bg-cm-contrast/30" : "bg-cm-cyan")} style={{ width: `${state.percent}%` }} />
-      </span>
+      className={cn(barChip, "hover:text-cm-text")}>
+      <StatusMark size={12} status="running" progress={state.percent / 100} srText="" className={state.waiting ? "text-cm-muted" : undefined} />
+      <span className={cn("whitespace-nowrap font-mono tabular-nums @max-[1200px]/topbar:hidden", state.waiting ? "text-cm-muted" : "text-cm-text")}>{value}</span>
     </button>
     </Tip>
   );

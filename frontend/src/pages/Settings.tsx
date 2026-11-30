@@ -23,6 +23,8 @@ import { IntelRow } from "../components/ui/IntelRow";
 import { BpmAnalysisCard } from "../components/BpmAnalysisCard";
 import { AnalysisStopRow, ReanalyzeButton } from "../components/AnalysisRunControls";
 import { wasStopped } from "../lib/analysisRun";
+import { jobMark, jobPercentText } from "../lib/jobMark";
+import { StatusMark } from "../components/ui/StatusMark";
 import { DjayBeatgridCard } from "../components/DjayBeatgridCard";
 import { DesktopLibrarySettings } from "../components/DesktopLibrarySettings";
 import { LibraryExchangeSettings } from "../components/LibraryExchangeSettings";
@@ -344,7 +346,7 @@ export default function Settings() {
     ? "Η σύνδεση διακόπηκε. Γίνεται νέα προσπάθεια· η εργασία μπορεί να συνεχίζεται."
     : "Σύνδεση με την τρέχουσα εργασία…";
   const stopped = job != null && wasStopped(job);
-  const jobTone = job?.status === "done" && !stopped ? "text-cm-chartreuse" : job?.status === "error" ? "text-cm-rose" : "text-cm-amber";
+  const jobPercent = job == null ? null : jobPercentText(job);
   const jobState = job == null ? "" : stopped ? "Διακόπηκε" : jobStatusLabel(job.status);
   const showRootRanges = capabilities.analysis && !therapy;
 
@@ -790,9 +792,9 @@ export default function Settings() {
               {connection !== "connected" && <p role="status" className="px-4 py-1.5 text-xs text-cm-amber">{connectionNote}</p>}
               {job ? (
                 <SettingRow label={<>Τελευταία εργασία: <span className="text-cm-muted">{jobKindLabel(job.kind)}</span></>}>
-                  <Badge variant="outline" className={cn("border-transparent px-1.5 py-0 text-[11px] font-medium", jobTone)}>
-                    {jobState}
-                  </Badge>
+                  {/* The word stays; a running job also shows its share, in the ring and as a number. */}
+                  <StatusMark {...jobMark(job)} srText="" label={jobPercent ? `${jobState} · ${jobPercent}` : jobState}
+                    className="text-[11px] font-medium tabular-nums" />
                 </SettingRow>
               ) : (
                 connection === "connected" && <p className="px-4 py-1.5 text-xs text-cm-muted">Δεν υπάρχει πρόσφατη εργασία.</p>

@@ -24,6 +24,7 @@ import { GlossaryLink } from "./GlossaryLink";
 import { SettingRow, SettingsCard, SettingToggle } from "./settings/SettingRow";
 import { LoadingLine } from "./ui/LoadingLine";
 import { Button } from "./ui/button";
+import { StatusMark } from "./ui/StatusMark";
 
 export function NamesSettings() {
   const [status, setStatus] = useState<NamesStatus | null>(null);
@@ -154,7 +155,13 @@ export function NamesSettingsView({
       </SettingRow>
       {(running || lastRun || status.refusal_text) && (
         <div className="space-y-1 px-4 py-1.5 text-xs">
-          {running && <p role="status" className="text-cm-cyan">{running}</p>}
+          {running && (
+            <p role="status" className="text-cm-cyan">
+              {/* Queued: still dashes. Running: the arc turns (never under reduced motion). The words say the rest. */}
+              <StatusMark size={12} status={status.run.state === "running" ? "running" : "pending"} srText="" className="mr-1.5 -mt-px" />
+              {running}
+            </p>
+          )}
           {status.refusal_text && <p role="alert" className="text-cm-amber">{status.refusal_text}</p>}
           {lastRun && <p className="text-cm-muted">{lastRun}</p>}
         </div>

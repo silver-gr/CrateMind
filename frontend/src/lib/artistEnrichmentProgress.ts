@@ -1,3 +1,4 @@
+import type { StatusMarkStatus } from "../components/ui/StatusMark";
 import type { Job } from "./types";
 
 /** Backend datetimes without an offset are UTC, regardless of the browser locale. */
@@ -17,6 +18,18 @@ export function jobCreatedAtMs(value: string | undefined): number | null {
 export function currentResearchArtist(message?: string | null): string | null {
   // Only strip the final progress suffix; parentheses may be part of an artist's name.
   return message?.match(/^Έρευνα είδους:\s*(.+?)\s+\(\d+\/\d+\)\s*$/)?.[1].trim() || null;
+}
+
+/**
+ * The research line's StatusMark, from the same facts as its words: a job that ended "done" at 100% is done, "done"
+ * short of 100% was stopped (the owner, the breaker or the job clock), and an error is a failure at any percent.
+ * While it prepares (no total yet) or the connection is being retried the progress is not known.
+ */
+export function researchMark(job: Pick<Job, "status">, progress: { percent: number | null; total: number | null }, retrying: boolean): { status: StatusMarkStatus; progress: number | null } {
+  if (job.status === "done") return { status: progress.percent === 100 ? "done" : "cancelled", progress: null };
+  if (job.status === "error") return { status: "failed", progress: null };
+  if (retrying || job.status === "pending" || progress.total === null || progress.percent === null) return { status: "running", progress: null };
+  return { status: "running", progress: progress.percent / 100 };
 }
 
 export function artistEnrichmentProgress(job: Job, now = Date.now()) {

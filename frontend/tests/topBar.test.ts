@@ -1,5 +1,7 @@
 import { describe, expect, mock, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
 // Vite supplies these emitted module URLs in-app; the Maximizer flag and stand-in engine match tests/masterHost.test.ts, which
 // shares this process and expects a build that has the Maximizer whichever file loads the audio modules first.
 mock.module("../src/lib/audio/peak-limiter.worklet.js?worker&url", () => ({ default: "/test/peak-limiter.worklet.js" }));
@@ -7,11 +9,33 @@ mock.module("../src/lib/audio/master-tap.worklet.js?worker&url", () => ({ defaul
 mock.module("../src/lib/audio/masterTap.worker.ts?worker&url", () => ({ default: "/test/masterTap.worker.js" }));
 (globalThis as { __MAXIMIZER__?: boolean }).__MAXIMIZER__ = true;
 mock.module("virtual:maximizer-engine", () => ({ loadMaximizer: async () => new ArrayBuffer(8), createMaximizer: () => { throw new Error("not stubbed"); } }));
-const { ANALYSIS_DECK_PAUSE, analysisChipText, analysisPercent, analysisState, clockText } = await import("../src/components/layout/TopBar");
+const { ANALYSIS_DECK_PAUSE, AnalysisChip, analysisChipText, analysisPercent, analysisState, clockText } = await import("../src/components/layout/TopBar");
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
 describe("top bar readouts", () => {
+  test("the analysis chip is a 12 px ring with the share done, then the percent; no line under it and no end state", () => {
+    const chip = (state: { percent: number; waiting: boolean }) => renderToString(createElement(AnalysisChip, { state }));
+    const running = chip({ percent: 41, waiting: false });
+    expect(running).toContain('data-slot="status-mark"');
+    expect(running).toContain('data-status="running"');
+    expect(running).toMatch(/<svg[^>]*width="12"[^>]*aria-hidden="true"/);
+    expect(running).not.toContain("data-spinning"); // determinate: nothing turns
+    expect(running).not.toContain('role="img"'); // the button's own name says it once
+    expect(running).toContain("σε εξέλιξη: 41%");
+    expect(running).toMatch(/<span class="[^"]*@max-\[1200px\]\/topbar:hidden[^"]*">41%<\/span>/);
+    expect(running).toContain("text-cm-cyan");
+    const waiting = chip({ percent: 41, waiting: true });
+    expect(waiting).toMatch(/data-slot="status-mark"[^>]*class="[^"]*text-cm-muted/);
+    expect(waiting).not.toMatch(/data-slot="status-mark"[^>]*class="[^"]*text-cm-cyan/);
+    expect(waiting).toContain("41% · παύση");
+    const bar = read("../src/components/layout/TopBar.tsx");
+    // The ring took the place of the word and of the 2 px line, so the chip is narrower than before in both tiers.
+    expect(bar).not.toContain("h-0.5");
+    expect(bar).not.toContain('<span className="@max-[1200px]/topbar:hidden">Ανάλυση</span>');
+    expect(bar).toContain("{analysis !== null && <AnalysisChip state={analysis} />}"); // gone with the job
+    for (const status of ["done", "failed", "cancelled"]) expect(bar).not.toContain(`status="${status}"`);
+  });
   test("the analysis chip shows only while a BPM / key analysis is pending or running", () => {
     expect(analysisPercent({ kind: "analyze", status: "running", processed: 41, total: 100 })).toBe(41);
     expect(analysisPercent({ kind: "analyze", status: "running", processed: 2, total: 3 })).toBe(66);

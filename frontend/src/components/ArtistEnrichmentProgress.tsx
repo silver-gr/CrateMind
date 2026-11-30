@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import type { Job } from "../lib/types";
 import type { JobConnection } from "../lib/jobPolling";
-import { artistEnrichmentProgress } from "../lib/artistEnrichmentProgress";
+import { artistEnrichmentProgress, researchMark } from "../lib/artistEnrichmentProgress";
+import { StatusMark } from "./ui/StatusMark";
 
 export function ArtistEnrichmentProgress({ job, connection }: { job: Job; connection: JobConnection }) {
   const [now, setNow] = useState(Date.now);
@@ -28,7 +29,11 @@ export function ArtistEnrichmentProgress({ job, connection }: { job: Job; connec
   const description = parts.join(" · ");
   return (
     <div className="min-w-0 w-full max-w-xl space-y-1.5 sm:w-auto sm:flex-1">
-      <p role="status" aria-live="polite" aria-atomic="true" className="break-words text-xs tabular-nums text-cm-muted">{description}</p>
+      <p role="status" aria-live="polite" aria-atomic="true" className="break-words text-xs tabular-nums text-cm-muted">
+        {/* Decoration: the words beside it say the same, so the line is announced once. */}
+        <StatusMark size={12} {...researchMark(job, progress, retrying)} srText="" className="mr-1.5 -mt-px" />
+        {description}
+      </p>
       <div
         role="progressbar"
         aria-label="Πρόοδος έρευνας ειδών"

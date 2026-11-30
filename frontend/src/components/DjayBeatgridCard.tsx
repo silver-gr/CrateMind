@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
+import { StatusMark } from "./ui/StatusMark";
+import { jobShare } from "../lib/jobMark";
 import { toast } from "sonner";
 import { api } from "../lib/api";
 import type { DjayImportStatus, Job } from "../lib/types";
@@ -99,7 +101,8 @@ export function DjayBeatgridCard({ job, busy, onStarted }: { job: Job | null; bu
         </HoldButton>
       </div>
       {running && djayJob && (
-        <p className="mb-3 text-xs text-cm-muted">
+        <p className="mb-3 text-xs tabular-nums text-cm-muted">
+          <StatusMark size={12} status="running" progress={jobShare(djayJob)} srText="" className="mr-1.5 -mt-px" />
           {djayJob.processed}{djayJob.total ? ` / ${djayJob.total}` : ""}{djayJob.message ? ` · ${djayJob.message}` : ""}
         </p>
       )}
