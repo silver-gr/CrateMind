@@ -553,6 +553,8 @@ export interface SetAnalysis {
   transition_warnings: {
     kind: string; from_position: number; to_position: number; message: string;
     from_bpm?: number; to_bpm?: number; artist?: string;
+    /** `noted_clash`: the 1 or 2 of the newest pair note for this order. */
+    rating?: number;
   }[];
   /** Indexes into the curves where the style moves more than one rung of the style ladder. */
   style_breaks: number[];

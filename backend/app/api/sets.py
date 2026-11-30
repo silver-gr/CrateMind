@@ -254,6 +254,16 @@ def analysis(set_id: int, session: Session = Depends(get_session)):
     # so the page breaks the energy line there. A row with no known style neither breaks nor resets the comparison.
     style_breaks: list[int] = []
     last_rung = None
+    # The newest note (highest id) per ordered pair inside the set, the recommender's rule: a rating of 1 or 2 on
+    # it is a noted clash (`recommender._note_delta` subtracts from 2 down). A note the other way round says nothing
+    # about this order.
+    in_set = sorted({tr.id for _, tr in rows})
+    newest_rating: dict[tuple[int, int], int | None] = {}
+    if in_set:
+        for note in session.exec(select(TrackPairNote).where(
+                ids_in(TrackPairNote.from_track_id, in_set), ids_in(TrackPairNote.to_track_id, in_set),
+        ).order_by(TrackPairNote.id)).all():
+            newest_rating[(note.from_track_id, note.to_track_id)] = note.rating
 
     for index, (link, tr) in enumerate(rows):
         prof = session.get(TrackDJProfile, tr.id)
@@ -298,6 +308,12 @@ def analysis(set_id: int, session: Session = Depends(get_session)):
             # A note about order only: the value says a track has a voice, not where it sings.
             if pprof and prof and pprof.vocal_density == "vocal" and prof.vocal_density == "vocal":
                 transition_warnings.append({**between, "kind": "two_vocals", "message": "two vocal tracks in a row"})
+            # Display only: the recommender already takes points from such a pair.
+            rating = newest_rating.get((ptr.id, tr.id))
+            if rating is not None and rating <= 2:
+                transition_warnings.append({
+                    **between, "kind": "noted_clash", "rating": rating, "message": f"noted clash {rating}/5",
+                })
         prev = (link, tr, prof)
 
     repeated = {a: c for a, c in artists.items() if c > 1}

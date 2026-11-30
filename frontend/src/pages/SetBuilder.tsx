@@ -316,10 +316,15 @@ export default function SetBuilder() {
     return () => window.removeEventListener(PROFILE_UPDATED, onProfileUpdated);
   }, []);
 
-  // A transition note was rated from the controller: reload the pair notes so it shows live.
+  // A transition note was rated from the controller: reload the pair notes so it shows live, and the open set's
+  // analysis, whose «Σημειωμένο clash» warning follows the note.
   useEffect(() => {
     let alive = true;
-    const reload = () => { api.listAllPairNotes().then(notes => { if (alive) setPairNotes(newestPairNotes(notes)); }).catch(() => {}); };
+    const reload = () => {
+      api.listAllPairNotes().then(notes => { if (alive) setPairNotes(newestPairNotes(notes)); }).catch(() => {});
+      const id = activeSetId.current;
+      if (id !== null) api.setAnalysis(id).then(next => { if (alive && activeSetId.current === id) setAnalysis(next); }).catch(() => {});
+    };
     window.addEventListener("cratemind:pair-note", reload);
     return () => { alive = false; window.removeEventListener("cratemind:pair-note", reload); };
   }, []);

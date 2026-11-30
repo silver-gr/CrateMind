@@ -17,6 +17,7 @@ export function warningText(warning: SetWarning): string | null {
         ? `Άλμα BPM ${Math.round(warning.from_bpm)} → ${Math.round(warning.to_bpm)}` : null;
     case "same_artist": return warning.artist ? `Ο ίδιος καλλιτέχνης στη σειρά: ${warning.artist}` : null;
     case "two_vocals": return "Δύο φωνητικά στη σειρά";
+    case "noted_clash": return typeof warning.rating === "number" ? `Σημειωμένο clash (${warning.rating}/5)` : null;
     default: return null;
   }
 }

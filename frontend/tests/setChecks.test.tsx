@@ -18,6 +18,18 @@ describe("the set's risk list and warnings, in Greek", () => {
     expect(warningText(warning({ from_bpm: 145, to_bpm: 156.4 }))).toBe("Άλμα BPM 145 → 156");
     expect(warningText(warning({ kind: "same_artist", artist: "One" }))).toBe("Ο ίδιος καλλιτέχνης στη σειρά: One");
     expect(warningText(warning({ kind: "two_vocals" }))).toBe("Δύο φωνητικά στη σειρά");
+    expect(warningText(warning({ kind: "noted_clash", rating: 1 }))).toBe("Σημειωμένο clash (1/5)");
+    expect(warningText(warning({ kind: "noted_clash", rating: 2 }))).toBe("Σημειωμένο clash (2/5)");
+    expect(warningText(warning({ kind: "noted_clash" }))).toBeNull(); // a server that sent no rating
+    expect(warningLines({ transition_warnings: [warning({ kind: "noted_clash", rating: 2, from_position: 2, to_position: 5, message: "noted clash 2/5" })] }, [0, 2, 5]))
+      .toEqual([{ position: 5, from: 2, to: 3, text: "Σημειωμένο clash (2/5)" }]);
+  });
+
+  test("a pair note rated from the controller reloads the open set's analysis too", () => {
+    const page = readFileSync(new URL("../src/pages/SetBuilder.tsx", import.meta.url), "utf8");
+    const listener = page.slice(page.indexOf("// A transition note was rated from the controller"), page.indexOf('window.removeEventListener("cratemind:pair-note", reload)'));
+    expect(listener).toContain("api.listAllPairNotes()");
+    expect(listener).toContain("if (id !== null) api.setAnalysis(id).then(next => { if (alive && activeSetId.current === id) setAnalysis(next); })");
   });
 
   test("an unknown reason or kind, or a warning without its numbers, is never shown and never falls back to English", () => {
