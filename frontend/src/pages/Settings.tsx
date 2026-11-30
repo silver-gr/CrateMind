@@ -15,7 +15,6 @@ import { api } from "../lib/api";
 import type { Job } from "../lib/types";
 import { pollJob, type JobConnection } from "../lib/jobPolling";
 import { heldBackRoots, scanHeldBack, scanMissingCount } from "../lib/relink";
-import { cn } from "../lib/cn";
 import { jobKindLabel, jobStatusLabel, TASK_RESULT_TOAST, translateJobError, translateJobMessage } from "../lib/labels";
 import { SmartChip } from "../components/ui/SmartChip";
 import { Gauge } from "../components/ui/Gauge";
@@ -35,7 +34,6 @@ import { SettingsToolbar, type SectionMark } from "../components/settings/Settin
 import { ChoiceGroup, SettingRow, SettingsCard, SettingToggle } from "../components/settings/SettingRow";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import {
   Select,
