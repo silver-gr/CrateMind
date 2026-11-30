@@ -2,23 +2,59 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { energyMapAxes, energyMapTitle } from "../src/lib/energyMapAxes";
 import { axisLabel } from "../src/lib/labels";
+import { bandBarQuery, bandBars, roleBars } from "../src/lib/tasteProfile";
 
 const BANDS: [number, number][] = [[1, 2], [3, 4], [5, 6], [7, 8], [9, 10]];
 const HIGH_TO_LOW = [...BANDS].reverse();
+// The DJ profile's bands: the first starts at 0, so a stored 0 (it reads in the lowest band) is counted.
+const DJ_BANDS: [number, number][] = [[0, 2], [3, 4], [5, 6], [7, 8], [9, 10]];
 const source = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
 
 describe("energyMapAxes", () => {
-  test("DJ cell queries for all 25 band pairs equal the old energy × darkness strings", () => {
+  test("DJ cell queries for all 25 band pairs are energy × darkness over the taste bands, the lowest from 0", () => {
     const axes = energyMapAxes("dj");
     expect(axes.cols.field).toBe("energy");
     expect(axes.rows.field).toBe("darkness");
-    expect(axes.cols.bands).toEqual(BANDS);
-    expect(axes.rows.bands).toEqual(HIGH_TO_LOW);
-    for (const d of BANDS) {
-      for (const e of BANDS) {
+    expect(axes.cols.bands).toEqual(DJ_BANDS);
+    expect(axes.rows.bands).toEqual([...DJ_BANDS].reverse());
+    for (const d of DJ_BANDS) {
+      for (const e of DJ_BANDS) {
         expect(axes.cellQuery(e, d)).toBe(`energy:${e[0]}-${e[1]} darkness:${d[0]}-${d[1]}`);
       }
     }
+    expect(axes.cellQuery(axes.cols.bands[0], axes.rows.bands[4])).toBe("energy:0-2 darkness:0-2");
+    expect(axes.cellQuery(axes.cols.bands[4], axes.rows.bands[0])).toBe("energy:9-10 darkness:9-10");
+  });
+
+  test("the DJ axes name their bands in display order; therapy's have no names", () => {
+    const axes = energyMapAxes("dj");
+    expect(axes.cols.names).toEqual(["ηρεμία", "ζέσταμα", "ροή", "ώθηση", "αιχμή"]);
+    expect(axes.rows.names).toEqual(["βαθύ σκοτάδι", "πολύ", "αρκετό", "λίγο", "καθόλου"]);
+    const therapy = energyMapAxes("therapy");
+    expect(therapy.cols.names).toBeUndefined();
+    expect(therapy.rows.names).toBeUndefined();
+  });
+
+  test("histogram bars: a band's name, count and search; a label maps back to its search", () => {
+    expect(bandBars("energy", [3, 0, 5, 1, 2])).toEqual([
+      { label: "ηρεμία", value: 3, query: "energy:0-2" }, { label: "ζέσταμα", value: 0, query: "energy:3-4" },
+      { label: "ροή", value: 5, query: "energy:5-6" }, { label: "ώθηση", value: 1, query: "energy:7-8" },
+      { label: "αιχμή", value: 2, query: "energy:9-10" },
+    ]);
+    expect(bandBars("darkness", []).map(bar => bar.value)).toEqual([0, 0, 0, 0, 0]);
+    expect(bandBarQuery("darkness", "βαθύ σκοτάδι")).toBe("darkness:9-10");
+    expect(bandBarQuery("darkness", "καθόλου")).toBe("darkness:0-2");
+    expect(bandBarQuery("energy", "7")).toBeNull();
+  });
+
+  test("role bars: the four offered roles in Greek, an older role only when it has tracks", () => {
+    expect(roleBars({})).toEqual([
+      { label: "άνοιγμα", value: 0, code: "opener" }, { label: "γέφυρα", value: 0, code: "bridge" },
+      { label: "ανάσα", value: 0, code: "reset" }, { label: "κλείσιμο", value: 0, code: "closer" },
+    ]);
+    const bars = roleBars({ bridge: 4, peak: 2, builder: 0, afterhours: 1 });
+    expect(bars.map(bar => bar.label)).toEqual(["άνοιγμα", "γέφυρα", "ανάσα", "κλείσιμο", "κορύφωση", "afterhours"]);
+    expect(bars.find(bar => bar.label === "κορύφωση")).toEqual({ label: "κορύφωση", value: 2, code: "peak" });
   });
 
   test("therapy maps valence (cols) by arousal (rows, high to low)", () => {
@@ -57,6 +93,19 @@ describe("EnergyMaps source contract", () => {
 
   test("the reveal runs once on mount: no key", () => {
     expect(page).toMatch(/useReveal\(containerRef\);/);
+  });
+
+  test("the role bars are labelled in Greek, and the page's own «Library» word is gone", () => {
+    expect(page).toContain("roleBars(roles)");
+    expect(page).not.toMatch(/label: r\.code/);
+    expect(page).not.toContain("Κλικ → Library");
+  });
+
+  test("therapy keeps its ten-step counts; the DJ histograms count the bands", () => {
+    expect(page).toContain("Array.from({ length: 10 }, (_, i) => `energy:${i + 1}`)");
+    expect(page).toContain("Array.from({ length: 10 }, (_, i) => `valence:${i + 1}`)");
+    expect(page).toContain('bandQuery("energy", i + 1)');
+    expect(page).toContain('bandQuery("darkness", i + 1)');
   });
 
   test("therapy skips the role: count calls and keeps the 25 grid calls on cellQuery", () => {

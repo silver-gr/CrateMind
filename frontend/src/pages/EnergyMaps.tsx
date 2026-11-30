@@ -5,6 +5,8 @@ import { PageHeader } from "../components/ui/PageHeader";
 import { api } from "../lib/api";
 import { energyMapAxes, energyMapTitle, type EnergyMapAxes } from "../lib/energyMapAxes";
 import { usePref } from "../lib/prefs";
+import { cn } from "../lib/cn";
+import { BANDS, OLD_ROLE_VALUES, ROLE_VALUES, bandBarQuery, bandBars, bandQuery, roleBars } from "../lib/tasteProfile";
 import { GlassPanel } from "../components/ui/GlassPanel";
 import { MetricCard } from "../components/ui/MetricCard";
 import { SectionHeader } from "../components/ui/SectionHeader";
@@ -35,15 +37,17 @@ const DARK_TONES: ChipTone[] = [
   "violet", "violet", "magenta", "magenta", "rose",
 ];
 
-// Set-role buckets (English DJ terms by convention). Counted via `role:<code>`.
-const ROLES: { code: string; tone: ChipTone }[] = [
-  { code: "builder", tone: "blue" },
-  { code: "bridge", tone: "cyan" },
-  { code: "peak", tone: "chartreuse" },
-  { code: "reset", tone: "violet" },
-  { code: "closer", tone: "magenta" },
-  { code: "afterhours", tone: "amber" },
-];
+// The DJ profile's five bands, low → high.
+const ENERGY_BAND_TONES: ChipTone[] = ["blue", "cyan", "chartreuse", "amber", "rose"];
+const DARK_BAND_TONES: ChipTone[] = ["cyan", "blue", "violet", "magenta", "rose"];
+
+// Set-role buckets, counted via `role:<code>`: the four offered roles, then the three older ones a track may still
+// carry (a bar for an older role shows only when it has tracks).
+const ROLE_TONES: Record<string, ChipTone> = {
+  opener: "blue", bridge: "cyan", reset: "violet", closer: "magenta",
+  peak: "chartreuse", builder: "amber", afterhours: "rose",
+};
+const ROLES: { code: string }[] = [...ROLE_VALUES, ...OLD_ROLE_VALUES].map((code) => ({ code }));
 
 // Page copy per profile. DJ: energy × darkness; therapy: arousal × valence (the second axis is valence).
 const COPY = {
@@ -80,7 +84,10 @@ export default function EnergyMaps() {
   const therapy = profile === "therapy";
   const copy = COPY[profile];
   const axes = useMemo(() => energyMapAxes(profile), [profile]);
-  const secondField = therapy ? "valence" : "darkness"; // the second histogram
+  const bandGo = (scale: "energy" | "darkness") => (label: string) => {
+    const q = bandBarQuery(scale, label);
+    if (q) go(q);
+  };
 
   const [energy, setEnergy] = useState<number[]>([]);
   const [second, setSecond] = useState<number[]>([]);
@@ -96,17 +103,16 @@ export default function EnergyMaps() {
     setLoading(true);
     // Exact bucket counts — NOT a sampled list. Each call is `/tracks/count`.
     const [energyData, secondData, roleEntries, untaggedR, totalR] = await Promise.all([
+      // Therapy counts its ten steps; the DJ profile its five bands (the first from 0, so a stored 0 is counted).
       Promise.all(
-        Array.from({ length: 10 }, (_, i) =>
-          api.trackCount(`energy:${i + 1}`).then((r) => r.count).catch(() => 0),
-        ),
+        (therapy ? Array.from({ length: 10 }, (_, i) => `energy:${i + 1}`) : BANDS.energy.map((_, i) => bandQuery("energy", i + 1)))
+          .map((q) => api.trackCount(q).then((r) => r.count).catch(() => 0)),
       ),
       Promise.all(
-        Array.from({ length: 10 }, (_, i) =>
-          api.trackCount(`${secondField}:${i + 1}`).then((r) => r.count).catch(() => 0),
-        ),
+        (therapy ? Array.from({ length: 10 }, (_, i) => `valence:${i + 1}`) : BANDS.darkness.map((_, i) => bandQuery("darkness", i + 1)))
+          .map((q) => api.trackCount(q).then((r) => r.count).catch(() => 0)),
       ),
-      // Therapy has no set roles: skip the 6 role counts.
+      // Therapy has no set roles: skip the role counts.
       therapy ? Promise.resolve([]) : Promise.all(
         ROLES.map(async (r) => {
           const count = await api.trackCount(`role:${r.code}`).then((x) => x.count).catch(() => 0);
@@ -138,7 +144,7 @@ export default function EnergyMaps() {
     setTotal(totalR);
     setGrid(gridData);
     setLoading(false);
-  }, [axes, secondField, therapy]);
+  }, [axes, therapy]);
 
   useEffect(() => {
     load();
@@ -203,9 +209,11 @@ export default function EnergyMaps() {
                   <div className="h-[140px] animate-pulse rounded-xl bg-cm-contrast/[0.03]" />
                 ) : (
                   <Bars
-                    data={energy.map((c, i) => ({ label: String(i + 1), value: c, tone: ENERGY_TONES[i] }))}
+                    data={therapy
+                      ? energy.map((c, i) => ({ label: String(i + 1), value: c, tone: ENERGY_TONES[i] }))
+                      : bandBars("energy", energy).map((bar, i) => ({ label: bar.label, value: bar.value, tone: ENERGY_BAND_TONES[i] }))}
                     height={140}
-                    onSelect={(lbl) => go(`energy:${lbl}`)}
+                    onSelect={therapy ? (lbl) => go(`energy:${lbl}`) : bandGo("energy")}
                     className="w-full"
                   />
                 )}
@@ -220,9 +228,11 @@ export default function EnergyMaps() {
                   <div className="h-[140px] animate-pulse rounded-xl bg-cm-contrast/[0.03]" />
                 ) : (
                   <Bars
-                    data={second.map((c, i) => ({ label: String(i + 1), value: c, tone: DARK_TONES[i] }))}
+                    data={therapy
+                      ? second.map((c, i) => ({ label: String(i + 1), value: c, tone: DARK_TONES[i] }))
+                      : bandBars("darkness", second).map((bar, i) => ({ label: bar.label, value: bar.value, tone: DARK_BAND_TONES[i] }))}
                     height={140}
-                    onSelect={(lbl) => go(`${secondField}:${lbl}`)}
+                    onSelect={therapy ? (lbl) => go(`valence:${lbl}`) : bandGo("darkness")}
                     className="w-full"
                   />
                 )}
@@ -240,13 +250,16 @@ export default function EnergyMaps() {
                   <div className="h-[130px] animate-pulse rounded-xl bg-cm-contrast/[0.03]" />
                 ) : (
                   <Bars
-                    data={ROLES.map((r) => ({ label: r.code, value: roles[r.code] ?? 0, tone: r.tone }))}
+                    data={roleBars(roles).map((bar) => ({ label: bar.label, value: bar.value, tone: ROLE_TONES[bar.code] }))}
                     height={130}
-                    onSelect={(lbl) => go(`role:${lbl}`)}
+                    onSelect={(lbl) => {
+                      const bar = roleBars(roles).find((r) => r.label === lbl);
+                      if (bar) go(`role:${bar.code}`);
+                    }}
                     className="w-full"
                   />
                 )}
-                <p className="mt-2 text-[11px] text-cm-faint">Κλικ → Library με <span className="font-mono">role:&lt;ρόλος&gt;</span>.</p>
+                <p className="mt-2 text-[11px] text-cm-faint">Κλικ → Βιβλιοθήκη με <span className="font-mono">role:&lt;ρόλος&gt;</span>.</p>
               </GlassPanel>}
 
               <GlassPanel className="p-5" data-reveal>
@@ -285,6 +298,9 @@ function MapGrid({
   const { cols, rows } = axes;
   const colWord = cols.label.toLocaleLowerCase("el");
   const rowWord = rows.label.toLocaleLowerCase("el");
+  // The DJ axes name their bands; therapy's show the numbers.
+  const colText = (band: [number, number], i: number) => cols.names?.[i] ?? `${band[0]}–${band[1]}`;
+  const rowText = (band: [number, number], i: number) => rows.names?.[i] ?? `${band[0]}–${band[1]}`;
   return (
     <div className="space-y-2">
       <div
@@ -296,16 +312,18 @@ function MapGrid({
         {/* corner */}
         <div aria-hidden />
         {/* column band headers */}
-        {cols.bands.map((c) => (
-          <div key={`eh-${c[0]}`} className="pb-0.5 text-center font-mono text-[9px] text-cm-faint">
-            {c[0]}–{c[1]}
+        {cols.bands.map((c, cIdx) => (
+          <div key={`eh-${c[0]}`} title={cols.names ? `${cols.label} ${c[0]}–${c[1]}` : undefined}
+            className={cn("pb-0.5 text-center text-[9px] text-cm-faint", cols.names ? "truncate" : "font-mono")}>
+            {colText(c, cIdx)}
           </div>
         ))}
 
         {rows.bands.map((r, rIdx) => (
           <FragmentRow key={`row-${r[0]}`}>
-            <div className="flex items-center justify-end pr-1 font-mono text-[9px] text-cm-faint">
-              {r[0]}–{r[1]}
+            <div title={rows.names ? `${rows.label} ${r[0]}–${r[1]}` : undefined}
+              className={cn("flex items-center justify-end pr-1 text-right text-[9px] leading-tight text-cm-faint", rows.names ? "max-w-16" : "font-mono")}>
+              {rowText(r, rIdx)}
             </div>
             {cols.bands.map((c, cIdx) => {
               const count = grid[rIdx]?.[cIdx] ?? 0;
@@ -317,8 +335,10 @@ function MapGrid({
                   key={`c-${r[0]}-${c[0]}`}
                   type="button"
                   onClick={() => onSelect(axes.cellQuery(c, r))}
-                  title={`${colWord} ${c[0]}–${c[1]} · ${rowWord} ${r[0]}–${r[1]} → ${count} tracks`}
-                  aria-label={`${cols.label} ${c[0]} έως ${c[1]}, ${rowWord} ${r[0]} έως ${r[1]}: ${count} tracks`}
+                  title={`${colWord} ${colText(c, cIdx)} · ${rowWord} ${rowText(r, rIdx)} → ${count} tracks`}
+                  aria-label={cols.names && rows.names
+                    ? `${cols.label} ${cols.names[cIdx]}, ${rowWord} ${rows.names[rIdx]}: ${count} tracks`
+                    : `${cols.label} ${c[0]} έως ${c[1]}, ${rowWord} ${r[0]} έως ${r[1]}: ${count} tracks`}
                   className="grid aspect-square place-items-center rounded-md border border-white/10 font-mono text-xs tabular-nums text-white/90 transition hover:brightness-150 hover:border-cm-cyan/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan/50"
                   style={{ background: fill }}
                 >

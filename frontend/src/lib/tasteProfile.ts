@@ -205,6 +205,28 @@ export function bandName(scale: BandScale, value: number | null | undefined): st
   return band == null ? null : BANDS[scale][band - 1].name;
 }
 
+/** One bar per band for a histogram: the band's name, its count and the search that finds its tracks. */
+export function bandBars(scale: BandScale, counts: readonly number[]): { label: string; value: number; query: string }[] {
+  return BANDS[scale].map((band, i) => ({ label: band.name, value: counts[i] ?? 0, query: bandQuery(scale, i + 1) }));
+}
+
+/** The search behind a bar's label (a band's name); null for a label that is no band. */
+export function bandBarQuery(scale: BandScale, label: string): string | null {
+  const at = BANDS[scale].findIndex(band => band.name === label);
+  return at < 0 ? null : bandQuery(scale, at + 1);
+}
+
+/**
+ * One bar per role for a histogram of `role:<code>` counts: every offered role, an older one only when it has tracks.
+ * Labels are the Greek names; `code` is what the search takes.
+ */
+export function roleBars(counts: Readonly<Record<string, number>>): { label: string; value: number; code: string }[] {
+  const offered = ROLE_VALUES.map(code => ({ label: ROLE_LABEL[code], value: counts[code] ?? 0, code: code as string }));
+  const old = OLD_ROLE_VALUES.filter(code => (counts[code] ?? 0) > 0)
+    .map(code => ({ label: OLD_ROLE_LABEL[code], value: counts[code], code: code as string }));
+  return [...offered, ...old];
+}
+
 /** What a meter says for a value: «—», the band's name, or the name with an older stored value that is not the band's own. */
 export function bandCaption(scale: BandScale, value: number | null | undefined): string {
   const band = bandOf(scale, value);

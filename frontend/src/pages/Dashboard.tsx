@@ -61,6 +61,7 @@ import { usePref } from "../lib/prefs";
 import { quickLists, therapyStats } from "../lib/dashboardTherapy";
 import { progressLine } from "../lib/queuePaging";
 import { TASK_RESULT_TOAST } from "../lib/labels";
+import { BANDS, bandBarQuery, bandBars, bandQuery } from "../lib/tasteProfile";
 import {
   Flame,
   Music2,
@@ -186,6 +187,8 @@ const ENERGY_TONES: ChipTone[] = [
   "blue", "blue", "cyan", "cyan", "chartreuse",
   "chartreuse", "amber", "amber", "magenta", "rose",
 ];
+/** The DJ profile's five energy bands, «ηρεμία» → «αιχμή». */
+const ENERGY_BAND_TONES: ChipTone[] = ["blue", "cyan", "chartreuse", "amber", "rose"];
 
 /** A crate card's icon button: the Library crate cards' recipe (32 px, soft fill on hover, cyan focus ring). */
 const CRATE_BUTTON = "grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg transition-[background-color,color,opacity,scale] duration-150 motion-safe:active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan/60";
@@ -361,11 +364,13 @@ export default function Dashboard() {
     setDupes((await api.listDuplicates()).length);
     setArtistStats(await api.artistStats().catch(() => null));
 
-    // Intelligence panel — energy histogram (energy:1..10), key coverage.
+    // Intelligence panel — energy histogram, key coverage. The DJ profile counts its five bands (the first from 0, so a
+    // stored 0 is counted); therapy counts energy:1..10.
+    const energyQueries = therapy
+      ? Array.from({ length: 10 }, (_, i) => `energy:${i + 1}`)
+      : BANDS.energy.map((_, i) => bandQuery("energy", i + 1));
     const energyData = await Promise.all(
-      Array.from({ length: 10 }, (_, i) =>
-        api.trackCount(`energy:${i + 1}`).then((r) => r.count).catch(() => 0),
-      ),
+      energyQueries.map((q) => api.trackCount(q).then((r) => r.count).catch(() => 0)),
     );
     setEnergyCounts(energyData);
 
@@ -997,16 +1002,28 @@ export default function Dashboard() {
                   <p className="mb-2 micro-label text-cm-faint">
                     {therapy ? "Διέγερση" : "Ισορροπία ενέργειας"}
                   </p>
-                  <Bars
-                    data={energyCounts.map((c, i) => ({
-                      label: String(i + 1),
-                      value: c,
-                      tone: ENERGY_TONES[i],
-                    }))}
-                    height={68}
-                    onSelect={(lbl) => nav(`/library?q=energy:${lbl}`)}
-                    className="w-full"
-                  />
+                  {therapy ? (
+                    <Bars
+                      data={energyCounts.map((c, i) => ({
+                        label: String(i + 1),
+                        value: c,
+                        tone: ENERGY_TONES[i],
+                      }))}
+                      height={68}
+                      onSelect={(lbl) => nav(`/library?q=energy:${lbl}`)}
+                      className="w-full"
+                    />
+                  ) : (
+                    <Bars
+                      data={bandBars("energy", energyCounts).map((bar, i) => ({ label: bar.label, value: bar.value, tone: ENERGY_BAND_TONES[i] }))}
+                      height={68}
+                      onSelect={(lbl) => {
+                        const q = bandBarQuery("energy", lbl);
+                        if (q) nav(`/library?q=${encodeURIComponent(q)}`);
+                      }}
+                      className="w-full"
+                    />
+                  )}
                 </>
               )}
             </GlassPanel>
