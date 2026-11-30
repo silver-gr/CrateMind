@@ -16,7 +16,8 @@ export default function EnergyDirectionControl({ value, onChange, disabled, clas
   return (
     <div className={`flex flex-wrap items-center gap-x-2 gap-y-1 ${className ?? ""}`}>
       <Tip text={ENERGY_DIRECTION_TIP}>
-        <span className="micro-caption text-cm-faint">Ενέργεια</span>
+        {/* A tab stop, so that the explanation also opens from the keyboard. */}
+        <span tabIndex={0} className="micro-caption rounded-sm text-cm-faint focus-visible:ring-2 focus-visible:ring-cm-cyan/60 focus-visible:outline-none">Ενέργεια</span>
       </Tip>
       <ChoiceSwitch<EnergyDirection> value={value} options={OPTIONS} onChange={onChange} ariaLabel="Κατεύθυνση ενέργειας" size="xs" disabled={disabled} />
     </div>

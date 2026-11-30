@@ -49,6 +49,7 @@ describe("«Ενέργεια» over the suggestions", () => {
     expect(buttons(free).map(b => /aria-pressed="true"/.test(b))).toEqual([true, false, false, false]);
     expect(buttons(html("down")).map(b => /aria-pressed="true"/.test(b))).toEqual([false, false, false, true]);
     expect(free).toContain(">Ενέργεια<");
+    expect(free).toMatch(/<span[^>]*tabindex="0"[^>]*>Ενέργεια</);  // the explanation opens from the keyboard too
     expect(free).toContain(`data-tip="${ENERGY_DIRECTION_TIP.replace(/"/g, "&quot;")}"`);
     for (const word of ["free", "hold", "up", "down"]) expect(free.replace(/<[^>]*>/g, "")).not.toContain(word);
     expect(Object.keys(ENERGY_DIRECTION_LABEL)).toEqual([...ENERGY_DIRECTIONS]);
