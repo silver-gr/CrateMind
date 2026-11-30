@@ -20,3 +20,20 @@ export function numFields(profile: LibraryProfile = getPref("libraryProfile")): 
     ? [energy, { key: "valence", label: axisLabel("valence", profile), min: 1, max: 10 }, intensity, ...rest]
     : [energy, intensity, { key: "darkness", label: axisLabel("darkness", profile), max: 10 }, ...rest];
 }
+
+/**
+ * The fields of an editor's draft that differ from the profile it was loaded with: what a save sends.
+ * A field emptied over a stored value is included (as null); a missing field and null are equal;
+ * fields only the loaded profile has are left alone.
+ */
+const NEVER_SENT: ReadonlySet<string> = new Set(["track_id", "updated_at"]);  // the row's own, served with the profile
+
+export function changedProfileFields(draft: Partial<Profile>, base: Partial<Profile> | null): Partial<Profile> {
+  const changed: Record<string, unknown> = {};
+  for (const key of Object.keys(draft) as (keyof Profile)[]) {
+    if (NEVER_SENT.has(key)) continue;
+    const next = draft[key] ?? null;
+    if (next !== (base?.[key] ?? null)) changed[key] = next;
+  }
+  return changed as Partial<Profile>;
+}

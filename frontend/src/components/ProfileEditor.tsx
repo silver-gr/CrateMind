@@ -12,7 +12,7 @@ import type { Facet, FacetValue, Profile, SoundCloudTrackDetail } from "../lib/t
 import type { ChipTone } from "../lib/queryChips";
 import { editorStatus, statusLabel, statusValues, valueLabel, writesOnlyShownStatus } from "../lib/labels";
 import { apiMessage, notifyFacetsChanged, tagDisplayName, useFacets } from "../lib/facets";
-import { numFields, type NumField } from "../lib/profileFields";
+import { changedProfileFields, numFields, type NumField } from "../lib/profileFields";
 import { getPref } from "../lib/prefs";
 import { FacetEditor } from "./FacetEditor";
 import { Artwork } from "./ui/Artwork";
@@ -125,6 +125,10 @@ export default function ProfileEditor({
   const capabilities = useCapabilities();
   const [keyFormat] = usePref("keyFormat");
   const [draft, setDraft] = useState<Partial<Profile>>(detail.profile ?? {});
+  // The profile as it was loaded with this track. A save sends only what differs from it: the Library
+  // patches detail.profile when a deck or a pad writes, and a diff against that would send the
+  // editor's older value back over the deck's write.
+  const [base, setBase] = useState<Partial<Profile>>(detail.profile ?? {});
   const [saving, setSaving] = useState(false);
   const [newTag, setNewTag] = useState("");
   const [facetBusy, setFacetBusy] = useState(false);
@@ -144,14 +148,18 @@ export default function ProfileEditor({
 
   useEffect(() => {
     setDraft(detail.profile ?? {});
+    setBase(detail.profile ?? {});
   }, [detail.track.id]);
 
   const set = (patch: Partial<Profile>) => setDraft((d) => ({ ...d, ...patch }));
 
   async function save(patch?: Partial<Profile>): Promise<boolean> {
+    const body = patch ?? changedProfileFields(draft, base);
+    if (Object.keys(body).length === 0) return true;  // nothing changed: no request
     setSaving(true);
     try {
-      await api.updateProfile(detail.track.id, patch ?? draft);
+      await api.updateProfile(detail.track.id, body);
+      setBase((b) => ({ ...b, ...body }));
       await onSaved();
       return true;
     } catch (error) {

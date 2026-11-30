@@ -1,0 +1,48 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { changedProfileFields } from "../src/lib/profileFields";
+import type { Profile } from "../src/lib/types";
+
+const loaded = { track_id: 7, updated_at: "2026-01-01T00:00:00", energy: 6, darkness: 4, set_role: "peak", notes: null } as unknown as Partial<Profile>;
+
+describe("what the track inspector sends on a save", () => {
+  test("an unchanged draft sends nothing", () => {
+    expect(changedProfileFields({ ...loaded }, loaded)).toEqual({});
+  });
+
+  test("one moved slider sends only that field", () => {
+    expect(changedProfileFields({ ...loaded, energy: 8 }, loaded)).toEqual({ energy: 8 });
+  });
+
+  test("a field emptied over a stored value is sent as null", () => {
+    expect(changedProfileFields({ ...loaded, set_role: null } as Partial<Profile>, loaded)).toEqual({ set_role: null });
+    expect(changedProfileFields({ ...loaded, darkness: undefined }, loaded)).toEqual({ darkness: null });
+  });
+
+  test("a missing field and null are the same", () => {
+    expect(changedProfileFields({ ...loaded, notes: undefined }, loaded)).toEqual({});
+    expect(changedProfileFields({ melody: null } as Partial<Profile>, loaded)).toEqual({});
+  });
+
+  test("the row's id and timestamp are never sent", () => {
+    const draft = { ...loaded, track_id: 9, updated_at: "later", energy: 2 } as unknown as Partial<Profile>;
+    expect(changedProfileFields(draft, loaded)).toEqual({ energy: 2 });
+  });
+
+  test("fields only the loaded profile has are left alone", () => {
+    expect(changedProfileFields({ energy: 6 }, loaded)).toEqual({});
+  });
+
+  test("a track with no profile yet sends every value the draft holds", () => {
+    expect(changedProfileFields({ energy: 4, notes: "" } as Partial<Profile>, null)).toEqual({ energy: 4, notes: "" });
+  });
+
+  test("the editor's save diffs against the profile it loaded", () => {
+    const editor = readFileSync(new URL("../src/components/ProfileEditor.tsx", import.meta.url), "utf8");
+    expect(editor).toContain("const body = patch ?? changedProfileFields(draft, base);");
+    expect(editor).toContain("await api.updateProfile(detail.track.id, body);");
+    expect(editor).not.toContain("patch ?? draft)");
+    // the baseline moves only with the track, never with the latest props
+    expect(editor).toMatch(/setDraft\(detail\.profile \?\? \{\}\);\s+setBase\(detail\.profile \?\? \{\}\);\s+\}, \[detail\.track\.id\]\);/);
+  });
+});
