@@ -1,8 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { renderToString } from "react-dom/server";
+import { renderToString as renderMarkup } from "react-dom/server";
+import { MemoryRouter } from "react-router-dom";
+import type { ReactElement } from "react";
 import { OldProfileFields } from "../src/components/OldProfileFields";
 import { clearOldField, oldProfileFields } from "../src/lib/oldProfileFields";
 import type { Profile } from "../src/lib/types";
+
+// The box links into Settings, so it renders inside a router, as it does in the app.
+const renderToString = (element: ReactElement) => renderMarkup(<MemoryRouter>{element}</MemoryRouter>);
 
 const EVERY: Partial<Profile> = {
   intensity: 6, chaos_level: 3, mixability: 4, confidence: 5, weirdness: 8, breakdown_profile: "long melodic break",
@@ -83,5 +88,18 @@ describe("the «Παλιά πεδία» box", () => {
       'aria-label="Καθάρισμα: Ρόλος μετάβασης"', 'aria-label="Καθάρισμα: Γέφυρα tempo"',
     ]);
     for (const key of Object.keys(EVERY)) expect(html).not.toContain(key);
+  });
+
+  test("a track that holds a field a conversion reads points to the conversions in Settings", () => {
+    const link = "Αντιγραφή στα νέα πεδία, από τις Ρυθμίσεις";
+    for (const profile of [{ intensity: 6 }, { breakdown_profile: "cinematic" }, { transition_role: "bridge" }] as Partial<Profile>[]) {
+      const html = renderToString(<OldProfileFields profile={profile} onWrite={() => {}} />);
+      expect(html.split(link)).toHaveLength(2);
+      expect(html).toContain('href="/settings?section=old-fields"');
+    }
+    const other = renderToString(<OldProfileFields profile={{ chaos_level: 3, weirdness: 8 }} onWrite={() => {}} />);
+    expect(other).toContain("Χάος");
+    expect(other).not.toContain(link);
+    expect(other).not.toContain("section=old-fields");
   });
 });

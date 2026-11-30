@@ -1,6 +1,8 @@
 import { OLD_FIELDS_NOTE, OLD_FIELDS_TITLE, clearOldField, oldProfileFields } from "../lib/oldProfileFields";
+import { CONVERTIBLE_OLD_FIELDS, OLD_FIELDS_LINK, OLD_FIELDS_SETTINGS_HREF } from "../lib/tasteConversions";
 import type { TagKeyAction } from "../lib/tagKeys";
 import type { Profile } from "../lib/types";
+import { SettingsLink } from "./SettingsLink";
 import { Button } from "./ui/button";
 
 /**
@@ -18,6 +20,9 @@ export function OldProfileFields({ profile, onWrite }: {
     <div data-old-fields>
       <h3 className="micro-label text-cm-faint">{OLD_FIELDS_TITLE}</h3>
       <p className="mt-1 text-[11px] leading-snug text-cm-faint">{OLD_FIELDS_NOTE}</p>
+      {fields.some(field => CONVERTIBLE_OLD_FIELDS.includes(field.key)) && (
+        <SettingsLink to={OLD_FIELDS_SETTINGS_HREF} className="mt-1 inline-block text-[11px] text-cm-cyan underline-offset-2 hover:underline">{OLD_FIELDS_LINK}</SettingsLink>
+      )}
       <ul className="mt-2 divide-y divide-cm-border rounded-lg border border-cm-border">
         {fields.map(field => (
           <li key={field.key} className="flex items-center gap-3 px-2.5 py-1.5">

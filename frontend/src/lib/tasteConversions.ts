@@ -6,6 +6,10 @@ import type { Profile, TasteConversion, TasteConversionBatch, TasteConversionCha
 /** Where the block lives; `SettingsLink` opens the Settings window on it. */
 export const OLD_FIELDS_SETTINGS_HREF = "/settings?section=old-fields";
 
+/** The old fields a conversion reads; «Παλιά πεδία» on a track that holds one points to the block. */
+export const CONVERTIBLE_OLD_FIELDS: readonly (keyof Profile)[] = ["intensity", "breakdown_profile", "transition_role"];
+export const OLD_FIELDS_LINK = "Αντιγραφή στα νέα πεδία, από τις Ρυθμίσεις";
+
 export const CARD_TITLE = "Παλιά πεδία";
 export const CARD_DESCRIPTION =
   "Πεδία που η εφαρμογή δεν ζητά πια. Οι τιμές τους μένουν αποθηκευμένες, φαίνονται σε κάθε κομμάτι κάτω από «Παλιά πεδία» και βρίσκονται με την αναζήτηση. Τρεις από αυτές μπορείς να τις αντιγράψεις σε νέα πεδία, μία μετατροπή τη φορά: γράφεται μόνο όπου το νέο πεδίο είναι άδειο, και η παλιά τιμή μένει όπως είναι.";
