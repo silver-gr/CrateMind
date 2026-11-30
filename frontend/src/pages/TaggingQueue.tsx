@@ -2,6 +2,8 @@ import { effectiveBpm } from "../lib/tempo";
 import { bpmColor } from "../lib/bpmColor";
 import { SUBSTYLES, SUBSTYLE_INFO, ProfileSelect } from "../components/ProfileEditor";
 import { FacetEditor } from "../components/FacetEditor";
+import { OldProfileFields } from "../components/OldProfileFields";
+import { oldProfileFields } from "../lib/oldProfileFields";
 import { numFields } from "../lib/profileFields";
 import { apiMessage, notifyFacetsChanged, tagDisplayName, useFacets } from "../lib/facets";
 import { toast } from "sonner";
@@ -943,6 +945,11 @@ export default function TaggingQueue() {
                 </p>
               </GlassPanel>
             )}
+                  {!therapy && oldProfileFields(profile?.track_id === current.id ? profile : null).length > 0 && (
+                    <GlassPanel className="p-4">
+                      <OldProfileFields profile={profile} onWrite={action => rate(action.patch, action.label)} />
+                    </GlassPanel>
+                  )}
                 </div>
               </div>
             </>

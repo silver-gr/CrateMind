@@ -12,6 +12,7 @@ import {
 import { bpmDescription, effectiveBpm } from "../lib/tempo";
 import type { Profile, SoundCloudTrackDetail } from "../lib/types";
 import { GlossaryLink } from "./GlossaryLink";
+import { OldProfileFields } from "./OldProfileFields";
 import { ProfileSelect } from "./ProfileSelect";
 import { TrackNotes } from "./TrackNotes";
 import { BandMeter } from "./ui/BandMeter";
@@ -150,6 +151,7 @@ export function DjRatingPanel({ detail, substyles, substyleInfo }: {
       <Group title={GROUP_LABEL.optional}>
         <TrackNotes track={track} notes={notes} onChange={setNotes} plain
           onBlur={() => { if (notes !== storedNotes) write({ patch: { notes: notes || null }, label: "σημειώσεις", optimistic: false }); }} />
+        <OldProfileFields profile={profile} onWrite={write} />
       </Group>
 
       <Group title={GROUP_LABEL.measured}>
