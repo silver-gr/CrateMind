@@ -30,6 +30,16 @@ describe("recommendation card", () => {
     expect(html).toContain('<span class="font-semibold tabular-nums">Hi-Tech</span>');
     expect(body).not.toContain("+ γειτονικό");
   });
+  test("a key reason with the «υφή» note keeps its Camelot move as the bold value and the whole note after it", () => {
+    const reasons = ["+ key relative 8a->8b (texture: one)", "- → into B key clash 3b->8b (uncertain key) (texture: both)"];
+    const html = renderToString(<RecommendationCard rec={rec({ reasons })} onAdd={() => {}} />).replace(/<!-- -->/g, "");
+    const body = text(html);
+    expect(body).toContain("+σχετικό key 8A→8B (το ένα «υφή»: το key μετρά λιγότερο)");
+    expect(body).toContain("−→ προς B σύγκρουση key 3B→8B (αβέβαιο key) (και τα δύο «υφή»: το key μετρά λίγο)");
+    expect(html).toContain('<span class="font-semibold tabular-nums">8A→8B</span>');
+    expect(html).toContain('<span class="font-semibold tabular-nums">3B→8B</span>');
+    expect(html).not.toMatch(/font-semibold tabular-nums">το key/);
+  });
   test("the energy meter shares the actions' line; the actions keep the line's end with or without it", () => {
     const html = renderToString(<RecommendationCard rec={rec()} onAdd={() => {}} />);
     expect(html.indexOf('aria-label="Ενέργεια"')).toBeLessThan(html.indexOf("στο set"));
