@@ -110,6 +110,10 @@ const CELL_CLASS = "min-w-0 truncate px-3 text-center";
 const COMPACT_HEAD_CLASS = "px-1 text-[10px] font-semibold uppercase tracking-wider text-cm-faint";
 const COMPACT_CELL_CLASS = "min-w-0 truncate px-1";
 const HEADER_HEIGHT = 36;
+/** What a search is about to replace stays on screen while it runs, and dims only when the answer takes
+ *  longer than 200 ms (the delay belongs to the dimmed state, so the new rows show at once). */
+export const STALE_FADE = "transition-opacity duration-(--cm-dur-fast) ease-out";
+export const STALE_DIM = "opacity-60 delay-200";
 const GRID_BORDER_L = "border-l border-cm-contrast/8";
 
 /** Full-variant column descriptor — drives the grid template + header row in lockstep. */
@@ -378,17 +382,19 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
           "min-h-0 min-w-0 flex-1 overflow-y-scroll [scrollbar-gutter:stable]",
           compact ? "scroll-fade-y overflow-x-hidden" : "overflow-x-auto",
         )}
+        aria-busy={loading}
       >
         {!compact && header}
 
-        {loading ? (
+        {/* The turntable only on a cold load: while a search runs, the rows it will replace stay on screen. */}
+        {loading && rowCount === 0 ? (
           <CatalogLoading title={compact ? "Φόρτωση tracks…" : "Φόρτωση βιβλιοθήκης…"} />
         ) : rowCount === 0 ? (
           <EmptyState icon={ListFilter} title="Δεν βρέθηκαν tracks" className="m-4">
             Τρέξε scan από τις Ρυθμίσεις ή χαλάρωσε το φίλτρο.
           </EmptyState>
         ) : (
-          <div role="rowgroup" style={{ height: virtualizer.getTotalSize(), width: "100%", minWidth: compact ? undefined : fullWidth, position: "relative" }}>
+          <div role="rowgroup" className={cn(STALE_FADE, loading && STALE_DIM)} style={{ height: virtualizer.getTotalSize(), width: "100%", minWidth: compact ? undefined : fullWidth, position: "relative" }}>
             {virtualizer.getVirtualItems().map((vi) => {
               const row = rows?.[vi.index];
               if (row?.kind === "header") {

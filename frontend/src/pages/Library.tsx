@@ -4,7 +4,7 @@ import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, u
 import { flushSync } from "react-dom";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import TrackTable, { type TrackTableHandle } from "../components/TrackTable";
+import TrackTable, { STALE_DIM, STALE_FADE, type TrackTableHandle } from "../components/TrackTable";
 import ProfileEditor from "../components/ProfileEditor";
 import SoundCloudReviewDrawer from "../components/SoundCloudReviewDrawer";
 import { LibraryTools } from "../components/LibraryTools";
@@ -709,8 +709,10 @@ export default function Library() {
               onToggle={next => setToolbarTab(toggleToolbarTab(toolbarTab, next))} />
             <div className={cn("ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1.5",
               wide ? "@max-[39rem]/toolbar:basis-full" : "@max-[45rem]/toolbar:basis-full")}>
-              <span role="status" aria-label="Σύνολο κομματιών" className="whitespace-nowrap text-[11px] text-cm-muted">
-                {loading ? "Φόρτωση…" : <><NumberCount value={tracks.length} /> κομμάτια · {totalDurationLabel(totalSeconds)}</>}
+              {/* While a search runs the last count stays (dimmed like the rows it counts); «Φόρτωση…» only on a cold load. */}
+              <span role="status" aria-label="Σύνολο κομματιών" aria-busy={loading}
+                className={cn("whitespace-nowrap text-[11px] text-cm-muted", STALE_FADE, loading && STALE_DIM)}>
+                {loading && tracks.length === 0 ? "Φόρτωση…" : <><NumberCount value={tracks.length} /> κομμάτια · {totalDurationLabel(totalSeconds)}</>}
               </span>
               {serverSorted && (
                 <span className="whitespace-nowrap text-[11px] text-cm-muted" title="Η σειρά ορίζεται από το sort: στην αναζήτηση">

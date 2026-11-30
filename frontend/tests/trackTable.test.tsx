@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { renderToString } from "react-dom/server";
 import * as virtual from "@tanstack/react-virtual";
+import { readFileSync } from "node:fs";
 import TrackTable from "../src/components/TrackTable";
 import { preferenceStorage } from "../src/lib/preferenceStorage";
 import { formatKey, keyColor } from "../src/lib/camelot";
@@ -21,7 +22,7 @@ let virtualizerSpy: ReturnType<typeof spyOn> | undefined;
 let storageSpy: ReturnType<typeof spyOn> | undefined;
 
 function render({ compact = true, play = true, add = true, addDisabled = false, tracks = [fixture], visibility = null as Record<string, boolean> | null,
-  selectedId = undefined as number | undefined, selectedIds = undefined as Set<number> | undefined } = {}) {
+  selectedId = undefined as number | undefined, selectedIds = undefined as Set<number> | undefined, loading = false } = {}) {
   // SSR does not measure a viewport; provide visible rows without changing the
   // table's sizing/column implementation or touching a real browser or library.
   virtualizerSpy = spyOn(virtual, "useVirtualizer").mockImplementation((options: any) => ({
@@ -37,7 +38,7 @@ function render({ compact = true, play = true, add = true, addDisabled = false, 
       ? JSON.stringify({ version: 2, widths: { bpm: 88 }, visibility }) : null);
   return renderToString(<TrackTable tracks={tracks} variant={compact ? "compact" : "full"}
     addDisabled={addDisabled} onSelect={() => {}} onPlay={play ? () => {} : undefined} onAdd={add ? () => {} : undefined}
-    sortKey="key" sortDir="asc" onSort={() => {}} selectedId={selectedId}
+    sortKey="key" sortDir="asc" onSort={() => {}} selectedId={selectedId} loading={loading}
     {...(selectedIds ? { selectedIds, onSelectionChange: () => {} } : {})} />);
 }
 
@@ -165,5 +166,39 @@ describe("TrackTable candidate panel layout", () => {
     expect(rows[1]).toContain("border-cm-cyan/10");   // a run of checked rows reads as one block
     expect(rows[3]).toContain("bg-cm-contrast/[0.025]"); // zebra untouched
     expect(rows[2]).not.toContain("bg-cm-cyan");
+  });
+});
+
+describe("TrackTable while a search runs", () => {
+  test.each([true, false])("keeps the rows it has on screen, dimmed after a delay: compact=%s", compact => {
+    const html = render({ compact, loading: true });
+    expect(html).not.toContain("Φόρτωση");
+    expect(html).toContain(fixture.title!);
+    expect(html).toContain('aria-busy="true"');
+    // Only the rows dim (never the scroller, whose sticky glass header must stay crisp), and only after 200 ms.
+    expect(html).toMatch(/role="rowgroup" class="transition-opacity duration-\(--cm-dur-fast\) ease-out opacity-60 delay-200"/);
+  });
+
+  test("rows that are not waiting carry no dim and no delay", () => {
+    const html = render();
+    expect(html).toContain('aria-busy="false"');
+    expect(html).toMatch(/role="rowgroup" class="transition-opacity duration-\(--cm-dur-fast\) ease-out"/);
+    expect(html).not.toContain("opacity-60 delay-200");
+  });
+
+  test.each([[true, "Φόρτωση tracks…"], [false, "Φόρτωση βιβλιοθήκης…"]])("shows the turntable only on a cold load: compact=%s", (compact, title) => {
+    const html = render({ compact, loading: true, tracks: [] });
+    expect(html).toContain(title);
+    expect(html).not.toContain('role="rowgroup" class="transition-opacity');
+    expect(render({ compact, tracks: [] })).toContain("Δεν βρέθηκαν tracks");
+  });
+
+  test("the Library's count line keeps the last count, and Set Builder lets only the latest answer land", () => {
+    const library = readFileSync(new URL("../src/pages/Library.tsx", import.meta.url), "utf8");
+    expect(library).toContain('{loading && tracks.length === 0 ? "Φόρτωση…" : <>');
+    expect(library).toContain('className={cn("whitespace-nowrap text-[11px] text-cm-muted", STALE_FADE, loading && STALE_DIM)}');
+    const sets = readFileSync(new URL("../src/pages/SetBuilder.tsx", import.meta.url), "utf8");
+    expect(sets).toContain(".then(found => { if (request === candidatesRequest.current) setCandidates(found); })");
+    expect(sets).toContain(".finally(() => { if (request === candidatesRequest.current) setCandidatesLoading(false); })");
   });
 });

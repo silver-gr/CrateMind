@@ -348,12 +348,15 @@ export default function SetBuilder() {
     }
   }, [setId, loadSet]);
   useEffect(() => () => { ++recRequest.current; recContext.current = null; }, []);
+  // One request per keystroke: only the latest answer may land, since the rows of the one before stay on screen.
+  const candidatesRequest = useRef(0);
   useEffect(() => {
+    const request = ++candidatesRequest.current;
     setCandidatesLoading(true);
     api
       .listTracks(query)
-      .then(setCandidates)
-      .finally(() => setCandidatesLoading(false));
+      .then(found => { if (request === candidatesRequest.current) setCandidates(found); })
+      .finally(() => { if (request === candidatesRequest.current) setCandidatesLoading(false); });
   }, [query]);
 
   // Active set is driven through the URL so deep links and the switcher agree.
