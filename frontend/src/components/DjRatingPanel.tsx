@@ -61,9 +61,10 @@ export function restorable(profile: Partial<Profile> | null | undefined, action:
 const HEAD = "micro-label text-cm-faint";
 const CAPTION = "micro-caption text-cm-faint";
 
-function Group({ title, first = false, children }: { title: string; first?: boolean; children: ReactNode }) {
+/** Every group starts under a hairline, the first too, so the panel's own head does not read as one heading with it. */
+function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section aria-label={title} className={first ? "space-y-3" : "space-y-3 border-t border-cm-line/20 pt-3"}>
+    <section aria-label={title} className="space-y-3 border-t border-cm-line/20 pt-3">
       <h3 className={HEAD}>{title}</h3>
       {children}
     </section>
@@ -121,7 +122,7 @@ export function DjRatingPanel({ detail, substyles, substyleInfo }: {
     <GlassPanel className="min-w-0 space-y-4 p-3">
       <SectionHeader className="mb-0" right={<GlossaryLink id="energy" />}>Αξιολόγηση κομματιού</SectionHeader>
 
-      <Group title={GROUP_LABEL.fast} first>
+      <Group title={GROUP_LABEL.fast}>
         <div>
           <Tip text={STATUS_FIELD_MEANING}><span className={CAPTION}>Κατάσταση</span></Tip>
           <div role="group" aria-label="Κατάσταση" className="mt-1.5 flex flex-wrap gap-1.5">

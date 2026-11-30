@@ -38,6 +38,8 @@ describe("the DJ inspector's rating panel", () => {
     const heads = ["Γρήγορη βαθμολογία", "Ρόλος και υποείδος", "Προαιρετικά", "Μετρημένα"].map(head => html.indexOf(`>${head}</h3>`));
     expect(heads.every(at => at >= 0)).toBe(true);
     expect([...heads].sort((a, b) => a - b)).toEqual(heads);
+    // Each group, the first too, starts under a hairline: the panel's head and «Γρήγορη βαθμολογία» never touch.
+    expect(html.match(/<section aria-label="[^"]+" class="space-y-3 border-t border-cm-line\/20 pt-3">/g)).toHaveLength(4);
     for (const gone of ["Αποθήκευση προφίλ", "Ιδιορρυθμία", "Ανοχή σε άλμα BPM", "Προφίλ μετάβασης", "Διάλειμμα", "Σιγουριά", "Mixability", "Χάος", "Ένταση"]) {
       expect(html).not.toContain(gone);
     }
