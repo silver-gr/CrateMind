@@ -450,6 +450,7 @@ def recommend(session: Session, ctx: Context, limit: int = 20) -> list[dict]:
             "key_is_analyzed": not (track.key_text and track.key_text.strip()) and bool(effective_key(track)),
             "energy": prof.energy if prof else None,
             "set_role": prof.set_role if prof else None,
+            "vocal_density": prof.vocal_density if prof else None,  # shown as a chip; nothing scores it
             "personal_status": status,
             "style": style,
             "bpm_delta_pct": round((fold_bpm(bpm, ctx.previous_bpm) - ctx.previous_bpm) / ctx.previous_bpm * 100, 1)

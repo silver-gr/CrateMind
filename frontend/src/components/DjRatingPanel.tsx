@@ -14,6 +14,7 @@ import type { Profile, SoundCloudTrackDetail } from "../lib/types";
 import { GlossaryLink } from "./GlossaryLink";
 import { OldProfileFields } from "./OldProfileFields";
 import { ProfileSelect } from "./ProfileSelect";
+import { FloorRiskSwitch, VoiceChips } from "./TasteOptional";
 import { TrackNotes } from "./TrackNotes";
 import { BandMeter } from "./ui/BandMeter";
 import { GlassPanel } from "./ui/GlassPanel";
@@ -149,6 +150,8 @@ export function DjRatingPanel({ detail, substyles, substyleInfo }: {
       </Group>
 
       <Group title={GROUP_LABEL.optional}>
+        <VoiceChips value={profile?.vocal_density} onWrite={write} />
+        <FloorRiskSwitch profile={profile} onWrite={write} />
         <TrackNotes track={track} notes={notes} onChange={setNotes} plain
           onBlur={() => { if (notes !== storedNotes) write({ patch: { notes: notes || null }, label: "σημειώσεις", optimistic: false }); }} />
         <OldProfileFields profile={profile} onWrite={write} />

@@ -561,6 +561,8 @@ export interface Recommendation {
   key_is_analyzed?: boolean;
   energy?: number | null;
   set_role?: string | null;
+  /** «Φωνή», for the card's chip only. */
+  vocal_density?: string | null;
   personal_status: string;
   score: number;
   /** Absolute musical fit 0–100 (tempo, key, style); null when nothing is comparable. */

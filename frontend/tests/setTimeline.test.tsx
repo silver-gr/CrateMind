@@ -235,6 +235,20 @@ test("the energy meter: a band press gives the band's write in the DJ profile, t
   expect(therapy).toContain("Διέγερση 7 · κλικ για βαθμολογία");
 });
 
+test("a set row shows a voice chip for «φωνητικό» and «ομιλία» in the DJ profile only", () => {
+  const noop = () => {};
+  const row = (vocal_density: string | null): SetTrackRow[] => [{ ...rows[0], profile: { track_id: 7, vocal_density } as SetTrackRow["profile"] }];
+  const html = (voice: string | null, profile: "dj" | "therapy" = "dj") => renderToString(
+    <SetTimeline rows={row(voice)} pairNotes={{}} onReorder={noop} onMove={noop} onRemove={noop} onPlay={noop}
+      onBridge={noop} onAddPairNote={noop} profile={profile} />,
+  );
+  expect(html("vocal")).toContain(">φωνητικό<");
+  expect(html("samples")).toContain(">ομιλία<");
+  expect(html("none")).not.toMatch(/φωνητικό|ομιλία/);
+  expect(html(null)).not.toMatch(/φωνητικό|ομιλία/);
+  expect(html("vocal", "therapy")).not.toContain("φωνητικό");
+});
+
 test("an unsaved pair that another set has tuned shows «Ρυθμισμένη στο set «…»» and «Χρήση»; a saved pair does not", () => {
   const noop = () => {};
   const offer = {

@@ -5,7 +5,7 @@ import { api } from "./api";
 import { axisLabel, fieldLabel, statusLabel, statusValues, type Axis } from "./labels";
 import { getPref, type LibraryProfile } from "./prefs";
 import { announceProfile } from "./profileUpdates";
-import { bandCaption } from "./tasteProfile";
+import { VOICE_LABEL, bandCaption, type VoiceValue } from "./tasteProfile";
 import { writeTagAction, type TagKeyAction } from "./tagKeys";
 import type { Profile, SetTrackRow, Track } from "./types";
 
@@ -73,6 +73,16 @@ export function statusChoices(profile: LibraryProfile = getPref("libraryProfile"
 export function statusAction(status: string, profile: LibraryProfile = getPref("libraryProfile")): TagKeyAction {
   const label = status === "unknown" ? "καμία κατάσταση" : status === "weapon" && profile === "dj" ? "BANGER" : statusLabel(status, profile);
   return { patch: { personal_status: status }, label, optimistic: true };
+}
+
+/** «Φωνή»: one of the three values, or `null` to take it away. */
+export function voiceAction(voice: VoiceValue | null): TagKeyAction {
+  return { patch: { vocal_density: voice }, label: voice ? `φωνή: ${VOICE_LABEL[voice]}` : "φωνή χωρίς τιμή", optimistic: false };
+}
+
+/** The «Ρίσκο για το floor» switch: on stores "risky", off stores "ok" (never empty: empty means not judged). */
+export function floorRiskAction(on: boolean): TagKeyAction {
+  return { patch: { crowd_risk: on ? "risky" : "ok" }, label: on ? "ρίσκο για το floor" : "χωρίς ρίσκο για το floor", optimistic: false };
 }
 
 /** A meter's tooltip: «Ενέργεια: ώθηση» in the DJ profile (bands), «Διέγερση 8» in therapy, or «…: χωρίς τιμή». */

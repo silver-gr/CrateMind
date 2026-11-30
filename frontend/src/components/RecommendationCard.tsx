@@ -15,6 +15,7 @@ import { GlassCard } from "./ui/GlassCard";
 import { Segmented } from "./ui/Segmented";
 import { SmartChip } from "./ui/SmartChip";
 import { StatusBadge } from "./ui/StatusBadge";
+import { VoiceTag } from "./TasteOptional";
 
 /** Color a single recommendation reason: positives glow chartreuse, negatives warm to amber. */
 function reasonTone(reason: string): ChipTone {
@@ -104,6 +105,7 @@ export default function RecommendationCard({ rec, onAdd, onPlay, onDeck }: Props
         {rec.style && (
           <SmartChip tone="blue" className="px-1.5 py-0 text-[10px]">{rec.style}</SmartChip>
         )}
+        {dj && <VoiceTag voice={rec.vocal_density} />}
         <StatusBadge status={rec.personal_status} />
       </div>
 

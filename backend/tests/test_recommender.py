@@ -25,6 +25,18 @@ def test_weapon_outranks_unknown(db):
     assert ranked[0]["score"] > ranked[1]["score"]
 
 
+def test_results_carry_the_voice_for_display_and_it_scores_nothing(db):
+    _track(db, "/vocal.wav", bpm=150, energy=8, personal_status="approved", vocal_density="vocal")
+    _track(db, "/plain.wav", bpm=150, energy=8, personal_status="approved")
+    _track(db, "/bare.wav", bpm=150)
+    ranked = recommender.recommend(db, recommender.Context(target_bpm=150, target_energy=8))
+    voices = sorted((r["vocal_density"] or "") for r in ranked)
+    assert voices == ["", "", "vocal"]
+    rated = [r for r in ranked if r["personal_status"] == "approved"]
+    assert len(rated) == 2 and rated[0]["score"] == rated[1]["score"]
+    assert rated[0]["reasons"] == rated[1]["reasons"]
+
+
 def test_retired_excluded(db):
     _track(db, "/retired.wav", personal_status="retired")
     _track(db, "/ok.wav", personal_status="approved")

@@ -3,6 +3,7 @@ import { bpmColor } from "../lib/bpmColor";
 import { SUBSTYLES, SUBSTYLE_INFO, ProfileSelect } from "../components/ProfileEditor";
 import { FacetEditor } from "../components/FacetEditor";
 import { OldProfileFields } from "../components/OldProfileFields";
+import { FloorRiskSwitch, VoiceChips } from "../components/TasteOptional";
 import { oldProfileFields } from "../lib/oldProfileFields";
 import { numFields } from "../lib/profileFields";
 import { apiMessage, notifyFacetsChanged, tagDisplayName, useFacets } from "../lib/facets";
@@ -919,6 +920,11 @@ export default function TaggingQueue() {
                       </>}
                     </div>
                   </GlassPanel>
+                  {!therapy && <GlassPanel className="space-y-3 p-4">
+                    <h2 className="micro-label text-cm-faint">Φωνή και ρίσκο</h2>
+                    <VoiceChips value={profile?.track_id === current.id ? profile.vocal_density : null} onWrite={action => rate(action.patch, action.label)} />
+                    <FloorRiskSwitch profile={profile?.track_id === current.id ? profile : null} onWrite={action => rate(action.patch, action.label)} />
+                  </GlassPanel>}
                   {facets.length > 0 && <GlassPanel className="space-y-3 p-4">
                     <h2 className="micro-label text-cm-faint">Λεξιλόγια</h2>
                     <FacetEditor facets={facets} selected={new Set(trackTags.map(t => t.id))} onToggle={(facet, value, next) => void toggleFacet(facet, value, next)} disabled={facetBusy} />

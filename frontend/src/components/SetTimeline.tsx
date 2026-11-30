@@ -18,6 +18,7 @@ import { isDeckPlayable } from "../lib/transitions/mixable";
 import { tempoDeviation } from "../lib/transitions/planner";
 import { carryChip, carryOffers, type CarriedTransition } from "../lib/transitions/carry";
 import { TransitionPill } from "./transitions/TransitionPill";
+import { VoiceTag } from "./TasteOptional";
 import { Artwork } from "./ui/Artwork";
 import { BandMeter } from "./ui/BandMeter";
 import { KeyBadge } from "./ui/KeyBadge";
@@ -280,7 +281,8 @@ export default function SetTimeline({
                 </>}
               </div>
 
-              <div className="shrink-0">
+              <div className="flex shrink-0 items-center gap-1.5">
+                {libraryProfile === "dj" && <VoiceTag voice={row.profile?.vocal_density} />}
                 <StatusBadge status={row.profile?.personal_status} />
               </div>
 
