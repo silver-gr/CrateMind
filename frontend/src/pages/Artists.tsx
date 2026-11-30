@@ -31,6 +31,9 @@ import { PageHeader } from "../components/ui/PageHeader";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../components/ui/dialog";
 import { Loader2, RotateCcw, UserRound, Search, Tags, Wrench } from "../lib/icons";
 import { LoadingLine } from "../components/ui/LoadingLine";
+import { artistSuggestions } from "../lib/searchSuggest";
+import { useArtistNames, useSearchSuggest } from "../lib/useSearchSuggest";
+import { SuggestionsAnchor } from "../components/SearchSuggestions";
 
 const PRESETS = [
   { label: "Όλα", view: "" },
@@ -215,6 +218,23 @@ export default function Artists() {
     setParams(next);
   };
 
+  // Suggestions under the search: every artist's name, read once on the field's first focus (the cards are the server's
+  // filtered rows, so they cannot be the source). A pick shows that artist's card: the view becomes «Όλα», or «1 κομμάτι».
+  const artistNames = useArtistNames();
+  const suggest = useSearchSuggest({
+    compute: value => artistSuggestions(value, artistNames.entries),
+    onFocus: artistNames.request,
+    onPick: pick => {
+      if (pick.kind !== "artist") return;
+      setQuery(pick.name);
+      runQuery(pick.name, pick.count === 1 ? "one_track" : "");
+      return pick.name.length;
+    },
+  });
+
+  const refreshSuggestions = suggest.refresh;
+  useEffect(() => refreshSuggestions(), [artistNames.entries, refreshSuggestions]);
+
   return (
     <div className="flex h-full flex-col">
       <PageHeader
@@ -248,12 +268,17 @@ export default function Artists() {
       <div className="min-h-0 flex-1 overflow-auto px-6 py-5 scroll-fade-y">
 
         <div className="mb-4 flex gap-2">
+          <SuggestionsAnchor suggest={suggest} label="Προτάσεις καλλιτεχνών">
           <div className="glass flex h-9 flex-1 items-center gap-2 rounded-xl px-3 transition-[border-color,box-shadow] duration-(--cm-dur-fast) ease-out focus-within:border-cm-cyan/50 focus-within:ring-[3px] focus-within:ring-cm-cyan/15">
             <Search className="h-4 w-4 shrink-0 text-cm-faint" />
             <Input
+              ref={suggest.inputRef}
+              {...suggest.inputProps}
+              aria-label="Αναζήτηση καλλιτέχνη"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => { setQuery(e.target.value); suggest.onInput(e); }}
               onKeyDown={(e) => {
+                if (suggest.onKeyDown(e)) return;
                 if (e.key === "Enter") runQuery(query);
               }}
               placeholder="Αναζήτηση καλλιτέχνη…"
@@ -261,6 +286,7 @@ export default function Artists() {
               className="border-none bg-transparent p-0 text-sm text-cm-text shadow-none ring-0 placeholder:text-cm-faint focus-visible:ring-0"
             />
           </div>
+          </SuggestionsAnchor>
         </div>
 
         <div className="mb-4 flex flex-wrap gap-1.5">

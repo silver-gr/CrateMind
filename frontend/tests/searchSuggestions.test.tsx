@@ -1,0 +1,96 @@
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { renderToStaticMarkup } from "react-dom/server";
+import { SuggestionListbox } from "../src/components/SearchSuggestions";
+import { comboboxAttrs, type Suggestion } from "../src/lib/searchSuggest";
+
+const read = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
+const none = () => {};
+
+const OPTIONS: Suggestion[] = [
+  { kind: "artist", name: "Astrix", count: 44, needle: "astr", from: 0, to: 4 },
+  { kind: "artist", name: "Master Astro", count: 1, needle: "astr", from: 0, to: 4 },
+  { kind: "track", id: 7, title: "Dark Astral Journey", artist: "Someone", needle: "astr", from: 0, to: 4 },
+  { kind: "track", id: 8, title: "Astral <b>", artist: "", needle: "astr", from: 0, to: 4 },
+];
+const list = (grouped: boolean, active: number) => renderToStaticMarkup(
+  <SuggestionListbox id="l" label="Προτάσεις αναζήτησης" grouped={grouped} options={OPTIONS} active={active} onActive={none} onLeave={none} onPick={none} />,
+);
+
+test("the grouped list is a listbox of two named groups whose options carry the highlight", () => {
+  const html = list(true, 1);
+  expect(html).toMatch(/^<div role="listbox" id="l" aria-label="Προτάσεις αναζήτησης">/);
+  expect(html.match(/role="group"/g)).toHaveLength(2);
+  expect(html).toContain('<div role="group" aria-labelledby="l-artist"><div id="l-artist" role="presentation" class="micro-label px-2 pt-1.5 pb-1 text-cm-faint">Καλλιτέχνες</div>');
+  expect(html).toContain('<div role="group" aria-labelledby="l-track"><div id="l-track" role="presentation" class="micro-label px-2 pt-1.5 pb-1 text-cm-faint">Κομμάτια</div>');
+  expect([...html.matchAll(/role="option" id="(l-\d)" aria-selected="(true|false)"/g)].map(m => [m[1], m[2]]))
+    .toEqual([["l-0", "false"], ["l-1", "true"], ["l-2", "false"], ["l-3", "false"]]);
+  // Artists come before tracks in the markup, as in the options: the arrows walk the list top to bottom.
+  expect(html.indexOf('id="l-1"')).toBeLessThan(html.indexOf('id="l-track"'));
+  expect(html).toContain('<mark class="bg-transparent font-semibold text-cm-cyan">Astr</mark>ix');
+  expect(html).toContain('Master <mark class="bg-transparent font-semibold text-cm-cyan">Astr</mark>o');
+  expect(html).toContain('44<span class="sr-only"> κομμάτια</span>');
+  expect(html).toContain('1<span class="sr-only"> κομμάτι</span>');
+  expect(html).toContain('<span class="max-w-[45%] shrink-0 truncate text-xs text-cm-muted">Someone</span>');
+  expect(html.match(/text-cm-muted/g)).toHaveLength(1); // a track without a shown artist has no artist cell
+  expect(html).toContain("&lt;b&gt;");
+  // The highlight is aria-selected only, and nothing here is an open surface.
+  expect(html).toContain("aria-selected:bg-(--cm-hover)");
+  expect(html).not.toContain("data-state");
+  expect(html).not.toContain("menu-item");
+  expect(html).not.toContain("hover:");
+});
+
+test("with nothing highlighted no option is selected, and a single list has no groups", () => {
+  expect(list(true, -1)).not.toContain('aria-selected="true"');
+  const html = list(false, 0);
+  expect(html).not.toContain('role="group"');
+  expect(html).not.toContain("Καλλιτέχνες");
+  expect(html).toMatch(/^<div role="listbox" id="l" aria-label="Προτάσεις αναζήτησης"><div role="option" id="l-0" aria-selected="true"/);
+  expect(html.match(/role="option"/g)).toHaveLength(4);
+});
+
+test("the field is a combobox that points at the list only while it is open", () => {
+  const closed = renderToStaticMarkup(<input {...comboboxAttrs(false, "l", -1)} />);
+  expect(closed).toContain('role="combobox"');
+  expect(closed).toContain('aria-autocomplete="list"');
+  expect(closed).toContain('aria-expanded="false"');
+  expect(closed).toContain('autoComplete="off"');
+  expect(closed).not.toContain("aria-controls");
+  expect(closed).not.toContain("aria-activedescendant");
+  expect(renderToStaticMarkup(<input {...comboboxAttrs(false, "l", 2)} />)).not.toContain("aria-activedescendant");
+  const open = renderToStaticMarkup(<input {...comboboxAttrs(true, "l", 2)} />);
+  expect(open).toContain('aria-expanded="true"');
+  expect(open).toContain('aria-controls="l"');
+  expect(open).toContain('aria-activedescendant="l-2"');
+  expect(renderToStaticMarkup(<input {...comboboxAttrs(true, "l", -1)} />)).not.toContain("aria-activedescendant");
+});
+
+test("the list never takes the focus, is not an open surface and closes at once", () => {
+  const source = read("components/SearchSuggestions.tsx");
+  for (const prop of ['role="presentation"', "onOpenAutoFocus={stay}", "onCloseAutoFocus={stay}", "onEscapeKeyDown={stay}", "onMouseDown={stay}"]) expect(source).toContain(prop);
+  expect(source).toContain("FADE_IN");
+  expect(source).not.toContain("ui/popover");
+  expect(source).not.toMatch(/animate-(in|out)/);
+  // hasOpenSurface matches an open dialog, menu or listbox by data-state: the list must stay out of it.
+  expect(read("lib/keyboardGuard.ts")).toContain('[data-state="open"][role="listbox"]');
+});
+
+test("the two query bars keep their own Enter and gain the list without a new list fetch", () => {
+  const library = read("pages/Library.tsx");
+  expect(library).toMatch(/onSubmit=\{\(e\) => \{\s*e\.preventDefault\(\);\s*runQuery\(query\);\s*\}\}/);
+  expect(library).toContain('<SuggestionsAnchor suggest={suggest} label="Προτάσεις αναζήτησης" grouped>');
+  expect(library).toContain("{...suggest.inputProps}");
+  expect(library).toContain("onKeyDown={suggest.onKeyDown}");
+  expect(library).toContain("onChange={(e) => { setQuery(e.target.value); suggest.onInput(e); }}");
+  expect(library.match(/api\.listTracks\(/g)).toHaveLength(1);
+  const artists = read("pages/Artists.tsx");
+  expect(artists).toContain('<SuggestionsAnchor suggest={suggest} label="Προτάσεις καλλιτεχνών">');
+  expect(artists).toContain('aria-label="Αναζήτηση καλλιτέχνη"');
+  expect(artists).toMatch(/if \(suggest\.onKeyDown\(e\)\) return;\s*if \(e\.key === "Enter"\) runQuery\(query\);/);
+  for (const page of [library, artists]) expect(page).not.toContain("cmdk");
+  // The names are read once per visit, on the field's focus; nothing in the suggestions' code asks for a track list.
+  const hooks = read("lib/useSearchSuggest.ts");
+  expect(hooks.match(/api\.\w+/g)).toEqual(["api.artistNames"]);
+  expect(read("lib/searchSuggest.ts")).not.toMatch(/\bapi\b|fetch\(/);
+});

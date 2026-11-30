@@ -44,6 +44,9 @@ import { libraryPlaceholder, libraryPresets } from "../lib/profileCopy";
 import { getPref, isLibraryPanelTab, setPref, usePref, type LibraryPanelTab } from "../lib/prefs";
 import { toggleToolbarTab } from "../lib/libraryToolbar";
 import { facetTokenActive, toggleFieldValue } from "../lib/queryGrammar";
+import { applyPick, librarySuggestions, trackEntries } from "../lib/searchSuggest";
+import { useArtistNames, useSearchSuggest } from "../lib/useSearchSuggest";
+import { SuggestionsAnchor } from "../components/SearchSuggestions";
 import { mapMenu } from "../lib/menus/entries";
 import { useTrackMenu, type TrackMenuSubject } from "../lib/menus/useTrackMenu";
 import { columnMenuEntries } from "../lib/menus/columnMenu";
@@ -412,6 +415,24 @@ export default function Library() {
     void select(id);
   }, [select]);
 
+  // Suggestions under the search: artists (one light read of names on the field's first focus) and tracks (the blank list
+  // already in memory, indexed once per rows array). They never fetch the blank list, and a keystroke only scans what is here.
+  const artistNames = useArtistNames();
+  const suggest = useSearchSuggest({
+    compute: (value, caret) => librarySuggestions(value, caret, artistNames.entries, trackEntries(blankList()?.rows ?? null)),
+    onFocus: () => { artistNames.request(); trackEntries(blankList()?.rows ?? null); },
+    onPick: pick => {
+      const next = applyPick(query, pick);
+      setQuery(next.query);
+      runQuery(next.query);
+      if (pick.kind === "track") selectFromUser(pick.id);
+      return next.caret;
+    },
+  });
+
+  const refreshSuggestions = suggest.refresh;
+  useEffect(() => refreshSuggestions(), [artistNames.entries, refreshSuggestions]);
+
   const playFromTable = (track: Track) => {
     void select(track.id);
     play(track);
@@ -662,12 +683,16 @@ export default function Library() {
               }}
               className="@container/search min-w-[min(100%,13.75rem)] flex-[1_1_13.75rem]"
             >
+              <SuggestionsAnchor suggest={suggest} label="Προτάσεις αναζήτησης" grouped>
               <div className="glass flex h-9 items-center gap-2 rounded-xl px-3 transition-[border-color,box-shadow] duration-150 focus-within:border-cm-cyan/50 focus-within:ring-[3px] focus-within:ring-cm-cyan/15">
                 <Search className="h-4 w-4 shrink-0 text-cm-faint" />
                 <Input
+                  ref={suggest.inputRef}
+                  {...suggest.inputProps}
                   aria-label="Αναζήτηση στη βιβλιοθήκη"
                   value={query}
-                  onChange={(e) => setQuery(e.target.value)}
+                  onChange={(e) => { setQuery(e.target.value); suggest.onInput(e); }}
+                  onKeyDown={suggest.onKeyDown}
                   onClear={() => runQuery("")}
                   wrapperClassName="min-w-0 flex-1"
                   title={"Ημερομηνίες: added:30, created:60, added:30-60 ή added:2026-09-01..2026-09-30 (UTC).\n"
@@ -687,6 +712,7 @@ export default function Library() {
                   </div>
                 )}
               </div>
+              </SuggestionsAnchor>
             </form>
             <DeckMatchChips query={appliedQuery} onApply={runQuery} />
             <div role="group" aria-label="Πλαϊνή στήλη" className="inline-flex shrink-0">

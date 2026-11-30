@@ -1,0 +1,125 @@
+import type { ReactElement, ReactNode } from "react";
+import { Popover as PopoverPrimitive } from "radix-ui";
+import { cn } from "../lib/cn";
+import { FADE_IN } from "../lib/fadeIn";
+import { Music2, UserRound } from "../lib/icons";
+import { markRange, optionId, type Suggestion } from "../lib/searchSuggest";
+import type { SearchSuggest } from "../lib/useSearchSuggest";
+
+const stay = (e: { preventDefault(): void }) => e.preventDefault();
+
+/** The suggestions of a query bar, under it. Focus stays in the field: the list never opens, closes or moves it, and
+ *  the field handles Escape itself. It is NOT an open surface for `hasOpenSurface` (Radix's content is
+ *  role="presentation", and the listbox carries no data-state): the focused field already holds back the deck keys,
+ *  and counting the list would newly stop the controller's pads, Cmd+B and Cmd+. while typing. No animation classes:
+ *  it opens with the app's fade and is gone at once on close. */
+export function SuggestionsAnchor({ suggest, label, grouped = false, children }: {
+  suggest: SearchSuggest;
+  /** The listbox's own name; the field keeps its label. */
+  label: string;
+  grouped?: boolean;
+  /** The query bar's box, unchanged: the list hangs from it. */
+  children: ReactElement;
+}) {
+  const count = suggest.options.length;
+  return (
+    <PopoverPrimitive.Root open={suggest.open} onOpenChange={open => { if (!open) suggest.close(); }}>
+      <PopoverPrimitive.Anchor asChild>{children}</PopoverPrimitive.Anchor>
+      <span role="status" className="sr-only">{suggest.open ? (count === 1 ? "1 πρόταση" : `${count} προτάσεις`) : ""}</span>
+      <PopoverPrimitive.Portal>
+        <PopoverPrimitive.Content
+          role="presentation"
+          side="bottom"
+          align="start"
+          sideOffset={6}
+          collisionPadding={12}
+          onOpenAutoFocus={stay}
+          onCloseAutoFocus={stay}
+          onEscapeKeyDown={stay}
+          onMouseDown={stay}
+          className={cn(
+            "z-50 max-h-[min(22rem,var(--radix-popover-content-available-height))] w-(--radix-popover-trigger-width) max-w-xl min-w-72 overflow-y-auto overscroll-contain rounded-xl border surface-menu p-1.5 outline-hidden",
+            FADE_IN,
+          )}
+        >
+          <SuggestionListbox id={suggest.listId} label={label} grouped={grouped} options={suggest.options} active={suggest.active}
+            onActive={suggest.setActive} onLeave={suggest.leave} onPick={suggest.pick} />
+        </PopoverPrimitive.Content>
+      </PopoverPrimitive.Portal>
+    </PopoverPrimitive.Root>
+  );
+}
+
+function Marked({ text, needle }: { text: string; needle: string }) {
+  const range = markRange(text, needle);
+  if (!range) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, range[0])}
+      <mark className="bg-transparent font-semibold text-cm-cyan">{text.slice(range[0], range[1])}</mark>
+      {text.slice(range[1])}
+    </>
+  );
+}
+
+const GROUPS = [{ kind: "artist", title: "Καλλιτέχνες" }, { kind: "track", title: "Κομμάτια" }] as const;
+
+/** The list itself: pure markup. The highlighted row is `aria-selected` only (no hover style), so the row that looks
+ *  chosen is always the row Enter picks. */
+export function SuggestionListbox({ id, label, grouped, options, active, onActive, onLeave, onPick }: {
+  id: string;
+  label: string;
+  grouped: boolean;
+  options: readonly Suggestion[];
+  active: number;
+  onActive(index: number): void;
+  onLeave(): void;
+  onPick(index: number): void;
+}) {
+  const row = (option: Suggestion, index: number): ReactNode => (
+    <div
+      key={optionId(id, index)}
+      role="option"
+      id={optionId(id, index)}
+      aria-selected={index === active}
+      // A list that appears under a resting pointer highlights nothing: only a real move chooses a row.
+      onPointerMove={e => { if (e.pointerType !== "mouse" || e.movementX !== 0 || e.movementY !== 0) onActive(index); }}
+      onClick={() => onPick(index)}
+      className="flex min-h-8 cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-[13px] leading-5 text-cm-text select-none aria-selected:bg-(--cm-hover)"
+    >
+      {option.kind === "artist" ? (
+        <>
+          <UserRound aria-hidden="true" className="size-3.5 shrink-0 text-cm-faint" />
+          <span className="min-w-0 flex-1 truncate"><Marked text={option.name} needle={option.needle} /></span>
+          <span className="shrink-0 font-mono text-[11px] text-cm-faint tabular-nums">
+            {option.count}<span className="sr-only">{option.count === 1 ? " κομμάτι" : " κομμάτια"}</span>
+          </span>
+        </>
+      ) : (
+        <>
+          <Music2 aria-hidden="true" className="size-3.5 shrink-0 text-cm-faint" />
+          <span className="min-w-0 flex-1 truncate"><Marked text={option.title} needle={option.needle} /></span>
+          {option.artist && <span className="max-w-[45%] shrink-0 truncate text-xs text-cm-muted">{option.artist}</span>}
+        </>
+      )}
+    </div>
+  );
+  const indexed = options.map((option, index) => ({ option, index }));
+  return (
+    <div role="listbox" id={id} aria-label={label} onPointerLeave={onLeave}>
+      {grouped
+        ? GROUPS.map(group => {
+          const rows = indexed.filter(item => item.option.kind === group.kind);
+          if (!rows.length) return null;
+          const headId = `${id}-${group.kind}`;
+          return (
+            <div key={group.kind} role="group" aria-labelledby={headId}>
+              <div id={headId} role="presentation" className="micro-label px-2 pt-1.5 pb-1 text-cm-faint">{group.title}</div>
+              {rows.map(item => row(item.option, item.index))}
+            </div>
+          );
+        })
+        : indexed.map(item => row(item.option, item.index))}
+    </div>
+  );
+}

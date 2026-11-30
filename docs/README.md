@@ -530,6 +530,10 @@ Free text and quoting:
   Apostrophes are literal, so `Σ' αγαπώ` works as typed. Punctuation-only
   terms are ignored.
 - String fields (`artist:`, `genre:`, …) are accent- and case-insensitive too.
+- While you type a plain word, a list under the search offers matching artists
+  and tracks: ↓/↑ choose, Enter or a click applies (an artist becomes
+  `artist:"Name"`, a track `artist:"Name" "Title"`), Escape closes the list.
+  Enter with nothing chosen searches exactly as typed.
 
 Vocabularies, valence and folders:
 
