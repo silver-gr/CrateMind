@@ -245,7 +245,7 @@ export default function Artists() {
           </>
         }
       />
-      <div className="min-h-0 flex-1 overflow-auto p-5 scroll-fade-y">
+      <div className="min-h-0 flex-1 overflow-auto px-6 py-5 scroll-fade-y">
 
         <div className="mb-4 flex gap-2">
           <div className="glass flex flex-1 items-center gap-2 rounded-xl px-3 py-2">

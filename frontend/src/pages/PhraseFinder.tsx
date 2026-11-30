@@ -122,7 +122,7 @@ export default function PhraseFinder() {
       <PageHeader icon={AudioWaveform} title="Phrase Finder" count={tracks ? `${measured} από ${tracks.length} με δομή` : null}
         subtitle="Πού αλλάζει κάθε κομμάτι: μέρη με και χωρίς μπάσο, και φράσεις των 8 bars μετρημένες από εκεί που μπαίνει το μπάσο."
         actions={<GlossaryLink id="phrase" />} className="px-4 sm:px-6" />
-      <div className="flex min-h-0 flex-1 flex-col gap-4 px-4 pt-4 pb-4 sm:px-6 lg:flex-row">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 px-4 pt-5 pb-4 sm:px-6 lg:flex-row">
         <section aria-label="Κομμάτια" className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
           <label className="relative block">
             <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-cm-muted" />

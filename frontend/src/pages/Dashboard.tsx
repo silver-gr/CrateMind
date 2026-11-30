@@ -714,8 +714,9 @@ export default function Dashboard() {
                       </ul>
                     )}
                   </GlassCard>,
-                  <GlassCard key="set" className="flex min-w-0 flex-col gap-2 p-4">
-                    <h3 className="mb-1 text-[13px] font-semibold text-cm-text">Τελευταίο set</h3>
+                  <GlassCard key="set" className="min-w-0 py-3">
+                    <h3 className="mb-1 px-4 text-[13px] font-semibold text-cm-text">Τελευταίο set</h3>
+                    <div className="flex flex-col gap-2 px-4 py-2">
                     {setsError ? (
                       <p role="alert" className="text-sm text-cm-rose">Δεν ήταν δυνατή η φόρτωση των sets.</p>
                     ) : lastSet === undefined ? (
@@ -736,6 +737,7 @@ export default function Dashboard() {
                         </Button>
                       </>
                     )}
+                    </div>
                   </GlassCard>,
                 ], continueColumns).map((column, index) => (
                   <div key={index} className="flex min-w-0 flex-col gap-3">{column}</div>

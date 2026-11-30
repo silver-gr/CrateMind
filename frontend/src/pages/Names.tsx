@@ -134,7 +134,7 @@ export default function Names() {
           </span>
         ) : undefined}
       />
-      <div className="min-h-0 flex-1 overflow-auto p-5 scroll-fade-y">
+      <div className="min-h-0 flex-1 overflow-auto px-6 py-5 scroll-fade-y">
         <div className="mx-auto max-w-4xl">
           <Notices status={status} />
           {loadError && <p role="alert" className="mb-3 text-xs text-cm-rose">{loadError}</p>}

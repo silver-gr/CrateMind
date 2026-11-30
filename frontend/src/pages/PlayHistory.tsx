@@ -85,7 +85,7 @@ export default function PlayHistory() {
             )}
           </div>
         ) : (
-          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-4 pb-4 sm:px-6 lg:flex-row lg:overflow-hidden">
+          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-5 pb-4 sm:px-6 lg:flex-row lg:overflow-hidden">
             <ActionContextMenu menu={sessionMenu} rowSelector="[data-session-key]" pick={row => sessions.find(s => s.key === Number(row.dataset.sessionKey))}>
             <nav aria-label="Sessions" className="shrink-0 lg:min-h-0 lg:w-72 lg:overflow-y-auto lg:pb-24">
               <SessionList sessions={sessions} selectedKey={selected.key} onSelect={setSelectedKey} />

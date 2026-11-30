@@ -165,7 +165,7 @@ export default function KeyHarmony() {
                   </div>
                 </GlassPanel>
                 <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
-                  <GlassPanel strong className="min-w-0 p-4 sm:p-6">
+                  <GlassPanel strong className="min-w-0 p-4 sm:p-5">
                     <SectionHeader right={<span className="text-xs text-cm-muted">{fmt(distinct)} από 24 keys</span>}>Τροχός Camelot</SectionHeader>
                     <p id="wheel-instructions" className="mb-4 text-sm text-cm-muted">
                       Διάλεξε key για να δεις τα tracks και τους αρμονικούς γείτονές του.

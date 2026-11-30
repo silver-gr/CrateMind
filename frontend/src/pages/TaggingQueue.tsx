@@ -769,8 +769,8 @@ export default function TaggingQueue() {
                 })}
               </div>
 
-              <div className="grid grid-cols-1 gap-3">
-                <GlassPanel className="p-3">
+              <div className="grid grid-cols-1 gap-4">
+                <GlassPanel className="p-4">
                   <div className="mb-2 flex items-center justify-between">
                     <span className="flex items-center gap-1.5 micro-label text-cm-faint">
                       <Zap className="h-3 w-3 text-cm-chartreuse" />
@@ -786,7 +786,7 @@ export default function TaggingQueue() {
                   />
                 </GlassPanel>
 
-                {therapy ? <GlassPanel className="p-3">
+                {therapy ? <GlassPanel className="p-4">
                   <div className="mb-2 flex items-center justify-between">
                     <span className="flex items-center gap-1.5 micro-label text-cm-faint">
                       <Sun className="h-3 w-3 text-cm-cyan" />
@@ -800,7 +800,7 @@ export default function TaggingQueue() {
                     ariaLabel={fieldLabel("valence")}
                     onChange={(v) => rate({ valence: v }, `${fieldLabel("valence")} ${v}`)}
                   />
-                </GlassPanel> : <GlassPanel className="p-3">
+                </GlassPanel> : <GlassPanel className="p-4">
                   <div className="mb-2 flex items-center justify-between">
                     <span className="flex items-center gap-1.5 micro-label text-cm-faint">
                       <Moon className="h-3 w-3 text-cm-violet" />
@@ -816,7 +816,7 @@ export default function TaggingQueue() {
                   />
                 </GlassPanel>}
 
-                <GlassPanel className="p-3">
+                <GlassPanel className="p-4">
                   <div className="mb-2 flex items-center justify-between">
                     <span className="flex items-center gap-1.5 micro-label text-cm-faint">
                       <ShieldCheck className="h-3 w-3 text-cm-amber" />
@@ -835,7 +835,7 @@ export default function TaggingQueue() {
                 {numFields().filter(f=>!['energy','darkness','valence','confidence'].includes(f.key)).map(f=>{
                   const Icon = RATING_ICONS[f.key] ?? Activity;
                   return (
-                  <GlassPanel key={f.key} className="p-3">
+                  <GlassPanel key={f.key} className="p-4">
                     <div className="mb-2 flex items-center justify-between">
                       <span className="flex items-center gap-1.5 micro-label text-cm-faint"><Icon className="h-3 w-3 text-cm-cyan"/>{f.label}</span>
                       <span className="font-mono text-xs tabular-nums text-cm-text">{(profile?.[f.key] as number | undefined) ?? '—'}</span>
