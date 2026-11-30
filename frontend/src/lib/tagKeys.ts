@@ -70,6 +70,9 @@ const STATUS_KEYS: Record<string, TagKeyAction> = {
   x: { patch: { personal_status: "avoid" }, label: "απόφυγε", optimistic: true },
 };
 const ROLE_KEYS: Record<string, string> = { o: "opener", b: "bridge", r: "reset", l: "closer" };
+/** A fresh action per press, as the callers always got. */
+const statusKey = (letter: string): TagKeyAction | null =>
+  STATUS_KEYS[letter] ? { ...STATUS_KEYS[letter], patch: { ...STATUS_KEYS[letter].patch } } : null;
 
 /**
  * What a /tag key writes. DJ profile: 1-5 = the energy band (Shift = the darkness band), 6-9 and 0 nothing; M = melody
@@ -86,12 +89,12 @@ export function tagKeyAction(key: string, shiftKey: boolean, profile: LibraryPro
     }
     if (DJ_ONLY_KEYS.has(letter)) return null;
     if (letter === "m") return { patch: { melody: 8 }, label: "μελωδικό", optimistic: false };
-    return STATUS_KEYS[letter] ?? null;
+    return statusKey(letter);
   }
   if (/^[0-9]$/.test(key)) return /^[1-5]$/.test(key) ? bandAction(shiftKey ? "darkness" : "energy", Number(key), profile) : null;
   if (letter === "m") return bandAction("melody", shiftKey ? 1 : 3, profile);
   if (ROLE_KEYS[letter]) return roleAction(ROLE_KEYS[letter]);
-  return STATUS_KEYS[letter] ?? null;
+  return statusKey(letter);
 }
 
 /**
@@ -132,7 +135,7 @@ export function ratingBankPad(pad: number, profile: LibraryProfile = getPref("li
     const band = slot >= 5 ? slot - 4 : slot + 1;
     return { action: bandAction(scale, band, profile), label: BANDS[scale][band - 1].name, caption: fieldLabel(scale, profile) };
   }
-  const action = STATUS_KEYS[RATING_STATUS_KEYS[slot - 5]];
+  const action = statusKey(RATING_STATUS_KEYS[slot - 5])!;
   return { action, label: action.label, caption: "κατάσταση" };
 }
 
