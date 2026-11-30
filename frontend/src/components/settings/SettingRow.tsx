@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from "react";
 import { cn } from "../../lib/cn";
 import { usePref } from "../../lib/prefs";
+import { ChoiceSwitch } from "../ui/ChoiceSwitch";
 import { Switch } from "../ui/switch";
 
 /**
@@ -117,7 +118,11 @@ export function SettingToggle({
   );
 }
 
-/** Segmented choice for a setting with two or three options; the pressed option is lit in cyan. */
+/**
+ * Segmented choice for a setting with two or more options; the pressed option is lit in cyan, and the lit box slides
+ * to the option picked (`ChoiceSwitch`). In a window too narrow for one line the options wrap and each lights in
+ * place, with no sliding box.
+ */
 export function ChoiceGroup<T extends string>({
   value,
   options,
@@ -131,20 +136,5 @@ export function ChoiceGroup<T extends string>({
   ariaLabel: string;
   disabled?: boolean;
 }) {
-  return (
-    <div role="group" aria-label={ariaLabel} className="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-lg border surface-field p-0.5">
-      {options.map(option => (
-        <button
-          key={option.value}
-          type="button"
-          aria-pressed={value === option.value}
-          disabled={disabled}
-          onClick={() => onChange(option.value)}
-          className="h-7 cursor-pointer rounded-md px-3 text-xs font-medium text-cm-muted transition-[background-color,color,box-shadow] duration-150 hover:text-cm-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan/60 disabled:pointer-events-none disabled:opacity-50 aria-pressed:bg-cm-cyan/14 aria-pressed:text-cm-cyan aria-pressed:shadow-[inset_0_0_0_1px_oklch(from_var(--cm-cyan)_l_c_h/0.3)]"
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
-  );
+  return <ChoiceSwitch value={value} options={options} onChange={onChange} ariaLabel={ariaLabel} disabled={disabled} size="sm" />;
 }

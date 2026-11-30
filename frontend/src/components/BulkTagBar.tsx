@@ -9,6 +9,7 @@ import type { BatchEditRequest, Facet, FacetValue, Profile } from "../lib/types"
 import { AnalyzeBpmDialog } from "./AnalyzeBpmDialog";
 import { FacetEditor } from "./FacetEditor";
 import { Button } from "@/components/ui/button";
+import { ChoiceSwitch } from "@/components/ui/ChoiceSwitch";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
@@ -21,15 +22,6 @@ import {
 } from "@/components/ui/dialog";
 
 const SCALE = Array.from({ length: 10 }, (_, i) => String(i + 1));
-
-/* Segmented scope/mode controls: one field-coloured track, the pressed segment lit in its accent. */
-const SEG_GROUP = "inline-flex items-center rounded-lg border surface-field p-0.5";
-const SEG = "h-6 cursor-pointer rounded-md px-2.5 text-xs font-medium text-cm-muted transition-[background-color,color,box-shadow] duration-150 hover:text-cm-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan/60 disabled:pointer-events-none disabled:opacity-40";
-const SEG_ON = {
-  cyan: "aria-pressed:bg-cm-cyan/14 aria-pressed:text-cm-cyan aria-pressed:shadow-[inset_0_0_0_1px_oklch(from_var(--cm-cyan)_l_c_h/0.3)]",
-  violet: "aria-pressed:bg-cm-violet/14 aria-pressed:text-cm-violet aria-pressed:shadow-[inset_0_0_0_1px_oklch(from_var(--cm-violet)_l_c_h/0.3)]",
-  rose: "aria-pressed:bg-cm-rose/14 aria-pressed:text-cm-rose aria-pressed:shadow-[inset_0_0_0_1px_oklch(from_var(--cm-rose)_l_c_h/0.3)]",
-} as const;
 
 /**
  * Library bulk bar: add or remove vocabulary values (and optionally set the
@@ -140,34 +132,30 @@ export function BulkTagBar({
   return (
     <div role="group" className="flex flex-wrap items-center gap-2 text-xs" aria-label="Μαζική αλλαγή">
       <span className="micro-label text-cm-faint">Μαζική αλλαγή</span>
-      <div role="group" aria-label="Εύρος αλλαγής" className={SEG_GROUP}>
-        <button
-          type="button"
-          aria-pressed={effectiveScope === "selected"}
-          disabled={selectedIds.size === 0 || busy}
-          onClick={() => setScope("selected")}
-          className={`${SEG} ${SEG_ON.cyan}`}
-        >
-          Επιλεγμένα ({selectedIds.size.toLocaleString("el-GR")})
-        </button>
-        <button
-          type="button"
-          aria-pressed={effectiveScope === "all"}
-          disabled={busy}
-          onClick={() => setScope("all")}
-          className={`${SEG} ${SEG_ON.cyan}`}
-        >
-          Όλα τα αποτελέσματα ({allCount === null ? "…" : allCount.toLocaleString("el-GR")})
-        </button>
-      </div>
-      <div role="group" aria-label="Τύπος αλλαγής" className={SEG_GROUP}>
-        <button type="button" aria-pressed={mode === "add"} disabled={busy} onClick={() => chooseMode("add")} className={`${SEG} ${SEG_ON.violet}`}>
-          Προσθήκη τιμών
-        </button>
-        <button type="button" aria-pressed={mode === "remove"} disabled={busy} onClick={() => chooseMode("remove")} className={`${SEG} ${SEG_ON.rose}`}>
-          Αφαίρεση τιμών
-        </button>
-      </div>
+      {/* The lit box slides between the options. The editor stays mounted while its section is closed: the switch
+          measures itself again when the section shows, so the box is in place without a slide. */}
+      <ChoiceSwitch<BatchScope>
+        size="xs"
+        ariaLabel="Εύρος αλλαγής"
+        value={effectiveScope}
+        onChange={setScope}
+        disabled={busy}
+        options={[
+          { value: "selected", label: `Επιλεγμένα (${selectedIds.size.toLocaleString("el-GR")})`, disabled: selectedIds.size === 0 },
+          { value: "all", label: `Όλα τα αποτελέσματα (${allCount === null ? "…" : allCount.toLocaleString("el-GR")})` },
+        ]}
+      />
+      <ChoiceSwitch<"add" | "remove">
+        size="xs"
+        ariaLabel="Τύπος αλλαγής"
+        value={mode}
+        onChange={chooseMode}
+        disabled={busy}
+        options={[
+          { value: "add", label: "Προσθήκη τιμών", tone: "violet" },
+          { value: "remove", label: "Αφαίρεση τιμών", tone: "rose" },
+        ]}
+      />
       <Popover>
         <PopoverTrigger asChild>
           <Button type="button" variant="outline" size="sm" className="h-7 px-2 text-xs" disabled={busy}>
