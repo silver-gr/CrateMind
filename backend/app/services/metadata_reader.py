@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -220,6 +221,12 @@ def _sanitize_inferred_title(title: str, gentle: bool = False) -> tuple[str | No
     return value, bpm_hint, album_hint
 
 
+# Memoised: the display rules below read nothing but their arguments, and one list build asks for the same few thousand
+# strings a couple of million times (4 s of regular expressions per `GET /tracks` on a 4,400-track library).
+_DISPLAY_CACHE = 131072
+
+
+@lru_cache(maxsize=_DISPLAY_CACHE)
 def display_title_hints(title: str | None, tidy: bool = True) -> tuple[str, float | None]:
     """Remove explicit metadata wrappers without discarding meaningful title numbers.
 
@@ -367,6 +374,7 @@ def _gap(match: re.Match[str], joiner: str) -> str:
     return joiner if inside else " "
 
 
+@lru_cache(maxsize=_DISPLAY_CACHE)
 def _tidy(value: str, joiner: str = " - ") -> str:
     """D1, D2, D8 and D9, shared by titles and artists (joiner ", " for artists)."""
     value = _DECOR_GAP_RE.sub(joiner, value)
@@ -379,6 +387,7 @@ def _tidy(value: str, joiner: str = " - ") -> str:
     return _WHITESPACE.sub(" ", value).strip()
 
 
+@lru_cache(maxsize=_DISPLAY_CACHE)
 def tidy_display_title(title: str | None) -> str:
     """The display rules for a title: D0, D1, D3, D4, D5, then D2, D8 and D9 on what they leave."""
     original = (title or "").strip()
@@ -390,6 +399,7 @@ def tidy_display_title(title: str | None) -> str:
     return _tidy(value) or original
 
 
+@lru_cache(maxsize=_DISPLAY_CACHE)
 def display_artist_hints(artist: str | None) -> str:
     """The shown artist: D0, D10, D1, D2, D11, D8 and D9 (display only, like display_title_hints)."""
     original = (artist or "").strip()
@@ -404,10 +414,16 @@ def display_artist_hints(artist: str | None) -> str:
 
 def display_title_comments(title: str | None) -> list[dict[str, str]]:
     """Keep useful stripped annotations as comments, not as personal notes."""
+    # A fresh list of fresh dicts every time: callers add their own keys to them.
+    return [dict(comment) for comment in _title_comments(title)]
+
+
+@lru_cache(maxsize=_DISPLAY_CACHE)
+def _title_comments(title: str | None) -> tuple[tuple[tuple[str, str], ...], ...]:
     value = unicodedata.normalize("NFKC", title or "").strip()
     if not value or display_title_hints(value)[0] == value:
-        return []
-    comments = []
+        return ()
+    comments: list[dict[str, str]] = []
     while value:
         suffix = _DISPLAY_SUFFIX_RE.search(value)
         chunk = _TRAILING_CHUNK_RE.match(value) if suffix is None else None
@@ -432,7 +448,7 @@ def display_title_comments(title: str | None) -> list[dict[str, str]]:
         if comment and comment not in comments:
             comments.append(comment)
         value = base
-    return comments
+    return tuple(tuple(comment.items()) for comment in comments)
 
 
 def looks_like_label_name(value: str | None) -> bool:

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import math
+import threading
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
@@ -117,6 +118,34 @@ def _list_payload(session: Session, tracks: list[Track]) -> list[dict]:
     return overlay(out, session)
 
 
+# The blank list (no query, from the top) as rendered bytes, with the stamp it was built under. The Library asks for it
+# on every visit, and building it costs seconds of Python on a few thousand tracks, during which every other request
+# crawls; while nothing was written to the catalog or the identity library the same bytes are the answer.
+_BLANK_LOCK = threading.Lock()
+_blank_list: tuple[tuple, bytes] | None = None
+
+
+def _blank_list_body(session: Session, limit: int, build) -> bytes | None:
+    """The stored blank list for `limit`, built now if a write came since; None when that cannot be told."""
+    global _blank_list
+    from ..services.canonical_library import catalog_session_matches
+    from ..services.library_stamp import library_stamp
+
+    # A session on another database (a test's own engine) is not what the stamp watches.
+    stamp = library_stamp() if catalog_session_matches(session) else None
+    if stamp is None:
+        return None
+    key = (stamp, limit)
+    # One build at a time: a second caller waits and takes the first one's bytes. The stamp is read before the build,
+    # so a write that lands during it leaves bytes filed under the older stamp, and the next call builds again.
+    with _BLANK_LOCK:
+        if _blank_list is not None and _blank_list[0] == key:
+            return _blank_list[1]
+        body = JSONResponse(build()).body
+        _blank_list = (key, body)
+        return body
+
+
 @router.get("")
 def list_tracks(
     q: str | None = None,
@@ -138,12 +167,19 @@ def list_tracks(
     if q:
         tracks = search.search(session, q, limit=limit, offset=offset, after=cursor)
     else:
-        stmt = select(Track).order_by(*search.QUEUE_ORDER).offset(offset)
-        if cursor is not None:
-            stmt = stmt.where(search.after_position(cursor))
-        if limit > 0:
-            stmt = stmt.limit(limit)
-        tracks = list(session.exec(stmt).all())
+        def blank() -> list[Track]:
+            stmt = select(Track).order_by(*search.QUEUE_ORDER).offset(offset)
+            if cursor is not None:
+                stmt = stmt.where(search.after_position(cursor))
+            if limit > 0:
+                stmt = stmt.limit(limit)
+            return list(session.exec(stmt).all())
+
+        if offset == 0 and cursor is None:
+            body = _blank_list_body(session, limit, lambda: _list_payload(session, blank()))
+            if body is not None:
+                return Response(body, media_type="application/json")
+        tracks = blank()
     # The rows are JSON values already (model_dump(mode="json") plus the overlay's plain fields), so FastAPI's second
     # pass through jsonable_encoder (about 0.3 s on 4,700 rows) is skipped; JSONResponse renders them the same way.
     return JSONResponse(_list_payload(session, tracks))
