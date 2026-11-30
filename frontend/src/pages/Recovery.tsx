@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Input } from "../components/ui/input";
+import { SearchField } from "../components/ui/SearchField";
 import { Button } from "../components/ui/button";
 import CollectionPicker from "../components/CollectionPicker";
 import { collectionAccountLabel } from "../lib/collectionLabels";
@@ -241,7 +242,7 @@ export default function Recovery() {
               </label>
             )}
           </div>
-          <Input
+          <SearchField
             aria-label="Αναζήτηση ηχογραφήσεων"
             value={q}
             onChange={(e) => setQ(e.target.value)}

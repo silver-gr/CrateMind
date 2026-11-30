@@ -16,6 +16,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
+import { SearchField } from "../components/ui/SearchField";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "../components/ui/select";
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogHeader } from "../components/ui/dialog";
 
@@ -315,7 +316,7 @@ export default function Collections() {
         )}
         <ConsolidationReview onChanged={changed} />
         <div className="flex flex-wrap items-center gap-3">
-          <Input
+          <SearchField
             aria-label="Αναζήτηση συλλογών"
             value={q}
             onChange={(e) => {

@@ -248,7 +248,7 @@ export default function Artists() {
       <div className="min-h-0 flex-1 overflow-auto px-6 py-5 scroll-fade-y">
 
         <div className="mb-4 flex gap-2">
-          <div className="glass flex flex-1 items-center gap-2 rounded-xl px-3 py-2">
+          <div className="glass flex h-9 flex-1 items-center gap-2 rounded-xl px-3 transition-[border-color,box-shadow] duration-(--cm-dur-fast) ease-out focus-within:border-cm-cyan/50 focus-within:ring-[3px] focus-within:ring-cm-cyan/15">
             <Search className="h-4 w-4 shrink-0 text-cm-faint" />
             <Input
               value={query}

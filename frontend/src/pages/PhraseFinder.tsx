@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { PageHeader } from "../components/ui/PageHeader";
 import { GlossaryLink } from "../components/GlossaryLink";
 import { EmptyState } from "../components/ui/EmptyState";
-import { Input } from "../components/ui/input";
+import { SearchField } from "../components/ui/SearchField";
 import { Button } from "../components/ui/button";
 import { StructureMap } from "../components/StructureMap";
 import { ActionContextMenu } from "../components/ui/context-menu";
@@ -123,11 +123,8 @@ export default function PhraseFinder() {
         actions={<GlossaryLink id="phrase" />} className="px-4 sm:px-6" />
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <section aria-label="Κομμάτια" className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 px-4 pt-5 pb-4 sm:px-6">
-          <label className="relative block">
-            <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-cm-muted" />
-            <Input value={query} onChange={e => setQuery(e.target.value)} placeholder="Αναζήτηση, όπως στη Βιβλιοθήκη (π.χ. bpm:145-150 status:approved)"
-              aria-label="Αναζήτηση κομματιών" className="pl-9" />
-          </label>
+          <SearchField value={query} onChange={e => setQuery(e.target.value)} placeholder="Αναζήτηση, όπως στη Βιβλιοθήκη (π.χ. bpm:145-150 status:approved)"
+            aria-label="Αναζήτηση κομματιών" />
           <div className="scroll-fade-b min-h-0 flex-1 overflow-y-auto pb-24" aria-busy={tracks === null}>
             {tracks === null ? <LoadingLine label="Φόρτωση κομματιών…" className="py-8" />
               : failed ? <EmptyState icon={Search} title="Δεν φορτώθηκαν τα κομμάτια">Έλεγξε την αναζήτηση και δοκίμασε ξανά.</EmptyState>

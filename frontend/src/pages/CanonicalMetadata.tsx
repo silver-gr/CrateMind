@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
+import { SearchField } from "../components/ui/SearchField";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { SectionHeader } from "../components/ui/SectionHeader";
 import { LINK, PAGE, PAGE_SHELL, PANEL, PANEL_BAR, PageHeader, Pager, Pill, fmt, serviceLabel } from "../components/collections/kit";
@@ -237,7 +238,7 @@ export default function CanonicalMetadata() {
           </p>
         )}
         <div className="flex flex-wrap items-center gap-3">
-          <Input
+          <SearchField
             aria-label="Αναζήτηση κανονικών μεταδεδομένων"
             placeholder="Καλλιτέχνης ή τίτλος…"
             wrapperClassName="min-w-52 flex-1"
@@ -312,7 +313,7 @@ export default function CanonicalMetadata() {
         <details className={cn(PANEL, "p-4")}>
           <summary className="text-sm font-medium">Καλλιτέχνες και ρόλοι</summary>
           <div className="mt-3 flex flex-wrap gap-3">
-            <Input
+            <SearchField
               aria-label="Αναζήτηση καλλιτέχνη"
               wrapperClassName="w-64"
               value={artistQuery}

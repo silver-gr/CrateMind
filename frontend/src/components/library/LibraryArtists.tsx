@@ -19,7 +19,7 @@ import { EmptyState } from "../ui/EmptyState";
 import { SmartChip } from "../ui/SmartChip";
 import { Skeleton } from "../ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { SearchField } from "@/components/ui/SearchField";
 import { ArrowRight, ChevronDown, UserRound, RotateCcw, Search, TriangleAlert } from "../../lib/icons";
 import { Tip } from "../ui/tooltip";
 
@@ -155,9 +155,8 @@ function LibraryArtists({
         </Tip>
       </div>
       <div className="panel-head-edge shrink-0 space-y-2 px-3 pt-2.5 pb-2.5">
-        <div className="relative">
-          <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-2.5 z-10 size-3.5 -translate-y-1/2 text-cm-faint" />
-          <Input
+        <SearchField
+            size="sm"
             ref={searchRef}
             type="search"
             value={search}
@@ -176,9 +175,8 @@ function LibraryArtists({
             aria-label="Αναζήτηση καλλιτέχνη"
             aria-controls={list.loaded && shown.length > 0 ? listId : undefined}
             placeholder="Αναζήτηση καλλιτέχνη…"
-            className="h-8 pl-8 text-xs md:text-xs"
+            className="text-xs md:text-xs"
           />
-        </div>
         {loaded && !error && (
           <div role="group" aria-label="Προβολή" className="flex flex-wrap gap-1.5">
             {/* «Όλοι» has no count: the total is the line above. */}

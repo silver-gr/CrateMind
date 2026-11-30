@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../components/ui/dialog";
 import { Input } from "../components/ui/input";
+import { SearchField } from "../components/ui/SearchField";
 import { Textarea } from "../components/ui/textarea";
 import { Button } from "../components/ui/button";
 import SpecularButton from "../components/ui/SpecularButton";
@@ -49,7 +50,7 @@ import { canonicalCamelot, KEY_WHEEL_SOURCE_LABELS, resolveKeyWheelSource, type 
 import { recommendationSourceIsCurrent, recommendationSourceKey, recommendationSourceRequest, resolveRecommendationSource, type RecommendationSource } from "../lib/recommendationSource";
 import type { LucideIcon } from "lucide-react";
 import { setKeyStats, formatSetBpmRange } from "../lib/setStats";
-import { ChevronDown, ChevronUp, Clock, Gauge, KeyRound, LibraryIcon, ListMusic, Maximize2, Minimize2, Play, Search, Waypoints, X } from "../lib/icons";
+import { ChevronDown, ChevronUp, Clock, Gauge, KeyRound, LibraryIcon, ListMusic, Maximize2, Minimize2, Play, Waypoints, X } from "../lib/icons";
 import { setPref, usePref } from "../lib/prefs";
 import { usePlayer, type DeckId } from "../lib/player";
 import { playbackContext } from "../lib/playbackAudio";
@@ -800,15 +801,12 @@ export default function SetBuilder() {
         >
           <div className="border-b border-cm-contrast/10 p-3">
             <SectionHeader>Υποψήφια tracks</SectionHeader>
-            <div className="relative">
-              <Search className="pointer-events-none absolute z-10 left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-cm-faint" />
-              <Input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="φίλτρο υποψηφίων…"
-                className="h-8 w-full pl-8 text-sm"
-              />
-            </div>
+            <SearchField
+              size="sm"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="φίλτρο υποψηφίων…"
+            />
           </div>
           <div className={`min-h-0 flex-1 ${BROWSE_FOCUS_CLASS}`} {...candidateBrowse.bind}>
             <TrackTable

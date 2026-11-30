@@ -59,7 +59,7 @@ function ClearFieldButton({ onClear, multiline = false, label }: {
       aria-label={description}
       title={description}
       className={cn(
-        "absolute right-1 flex size-7 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring peer-disabled:hidden",
+        "absolute right-1.5 flex size-6 items-center justify-center rounded-md text-cm-faint transition-colors hover:bg-cm-contrast/10 hover:text-cm-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring peer-disabled:hidden",
         multiline ? "top-1" : "top-1/2 -translate-y-1/2",
       )}
       onMouseDown={(event) => event.preventDefault()}
@@ -69,7 +69,7 @@ function ClearFieldButton({ onClear, multiline = false, label }: {
         onClear()
       }}
     >
-      <X aria-hidden="true" className="size-4" />
+      <X aria-hidden="true" className="size-3.5" />
     </button>
   )
 }

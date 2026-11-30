@@ -4,7 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronsUpDown } from "lucide-react";
 import { Button } from "../components/ui/button";
-import { Input } from "../components/ui/input";
+import { SearchField } from "../components/ui/SearchField";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "../components/ui/popover";
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "../components/ui/command";
@@ -453,7 +453,7 @@ export default function UnifiedLibrary() {
               <TabsTrigger value="automatic">Αυτόματες συνδέσεις</TabsTrigger>
             </TabsList>
           </Tabs>
-          <Input
+          <SearchField
             aria-label="Αναζήτηση ταυτότητας"
             placeholder="Τίτλος, καλλιτέχνης ή ID…"
             wrapperClassName={cn("min-w-60 flex-1", automatic && "hidden")}

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { Link, useLocation } from "react-router-dom";
 import { EmptyState } from "../components/ui/EmptyState";
 import { GlassPanel } from "../components/ui/GlassPanel";
-import { Input } from "../components/ui/input";
+import { SearchField } from "../components/ui/SearchField";
 import { PageHeader } from "../components/ui/PageHeader";
 import { cn } from "../lib/cn";
 import { MAXIMIZER_BUILT } from "../lib/audio/maximizer";
@@ -28,13 +28,10 @@ function Prose({ text }: { text: string }) {
   return <>{text.split("`").map((part, i) => i % 2 ? <code key={i} className="rounded bg-cm-contrast/8 px-1 font-mono text-[0.92em] text-cm-text">{part}</code> : part)}</>;
 }
 
-function SearchField({ query, onChange, compact }: { query: string; onChange: (value: string) => void; compact?: boolean }) {
+function TermSearch({ query, onChange, compact }: { query: string; onChange: (value: string) => void; compact?: boolean }) {
   return (
-    <label className="relative block">
-      <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-cm-muted" />
-      <Input value={query} onChange={e => onChange(e.target.value)} placeholder={compact ? "Φίλτρο όρων" : "Αναζήτηση όρου (π.χ. LUFS, μπάσα, Sync)"}
-        aria-label="Αναζήτηση όρου" className={cn("pl-9", compact && "h-8 text-sm")} />
-    </label>
+    <SearchField size={compact ? "sm" : undefined} value={query} onChange={e => onChange(e.target.value)}
+      placeholder={compact ? "Φίλτρο όρων" : "Αναζήτηση όρου (π.χ. LUFS, μπάσα, Sync)"} aria-label="Αναζήτηση όρου" />
   );
 }
 
@@ -128,7 +125,7 @@ export default function Glossary() {
           <aside aria-label="Περιεχόμενα" style={{ width: `${GLOSSARY_RAIL_WIDTH}px`, top: `${frame.top}px`, height: `${frame.height}px` }}
             className="sticky flex min-h-0 shrink-0 flex-col border-r border-cm-contrast/10 bg-cm-bg-2/40">
             <div className="shrink-0 border-b border-cm-contrast/8 p-3">
-              <SearchField query={query} onChange={setQuery} compact />
+              <TermSearch query={query} onChange={setQuery} compact />
             </div>
             {/* The list ends with room to scroll its last terms clear of the floating navigation bar. */}
             <nav ref={contentsRef} aria-label="Περιεχόμενα λεξικού" className="scroll-fade-y relative min-h-0 flex-1 overflow-y-auto p-2 pb-20">
@@ -156,7 +153,7 @@ export default function Glossary() {
       <div className="mx-auto max-w-4xl space-y-4 px-4 pt-5 pb-28 sm:px-6 @4xl/glossary:max-w-[60rem]">
         {!railed && (
           <>
-            <SearchField query={query} onChange={setQuery} />
+            <TermSearch query={query} onChange={setQuery} />
             {terms.length > 0 && (
               <nav aria-label="Περιεχόμενα λεξικού" className="flex flex-wrap gap-1.5">
                 {terms.map(t => (
