@@ -29,7 +29,7 @@ from sqlalchemy import (
 from sqlmodel import Session, select
 
 from ..models import ArtistProfile, Tag, Track, TrackDJProfile, TrackTag
-from . import facets, names_show
+from . import facets, names_show, taste_profile
 from .artist_intelligence import confirmed_substyles
 from .canonical_library import search_ids
 from .musical_key import to_camelot
@@ -70,7 +70,7 @@ _STR_FIELDS: dict[str, tuple[str, str, str]] = {
 }
 
 # bare boolean tokens
-_STATUS_VALUES = {"unknown", "testing", "approved", "weapon", "retired", "avoid"}
+_STATUS_VALUES = set(taste_profile.STATUS_VALUES)
 
 
 def _parse_numeric(col: Any, raw: str):

@@ -64,15 +64,20 @@ class CueResponse(BaseModel):
 
 
 class ProfileUpdate(BaseModel):
-    """Partial DJ-profile update. Only provided fields are written."""
-    energy: Optional[int] = None
-    intensity: Optional[int] = None
-    darkness: Optional[int] = None
-    melody: Optional[int] = None
-    weirdness: Optional[int] = None
-    mixability: Optional[int] = None
-    confidence: Optional[int] = None
-    chaos_level: Optional[int] = None
+    """Partial DJ-profile update. Only provided fields are written.
+
+    The ratings are range-checked 0-10, never "band values only": a stored 0 and
+    every older 1-10 value stay legal, and therapy writes all ten steps. The
+    words (status, role, voice, floor risk) are checked against their lists by
+    ``taste_profile.profile_value_error`` in the routes, which knows the stored value."""
+    energy: Optional[int] = Field(default=None, ge=0, le=10)
+    intensity: Optional[int] = Field(default=None, ge=0, le=10)
+    darkness: Optional[int] = Field(default=None, ge=0, le=10)
+    melody: Optional[int] = Field(default=None, ge=0, le=10)
+    weirdness: Optional[int] = Field(default=None, ge=0, le=10)
+    mixability: Optional[int] = Field(default=None, ge=0, le=10)
+    confidence: Optional[int] = Field(default=None, ge=0, le=10)
+    chaos_level: Optional[int] = Field(default=None, ge=0, le=10)
     valence: Optional[int] = Field(default=None, ge=1, le=10)
     set_role: Optional[str] = None
     transition_role: Optional[str] = None
@@ -87,7 +92,7 @@ class ProfileUpdate(BaseModel):
     ritual_factor: Optional[str] = None
     crowd_risk: Optional[str] = None
     personal_status: Optional[str] = None
-    tempo_bridge_score: Optional[int] = None
+    tempo_bridge_score: Optional[int] = None  # unchecked: no scale was ever defined for it
     bpm_jump_tolerance: Optional[str] = None
     can_cut_into: Optional[bool] = None
     can_cut_out_of: Optional[bool] = None

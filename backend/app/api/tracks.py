@@ -28,7 +28,7 @@ from ..models import (
     TrackTag,
 )
 from ..schemas import BatchProfileUpdate, CueCreate, CueResponse, CueUpdate, DownbeatSet, PlayLog, ProfileUpdate
-from ..services import audit, search, soundcloud, streaming
+from ..services import audit, search, soundcloud, streaming, taste_profile
 from ..services.artist_intelligence import confirmed_substyles
 from ..services.bpm_consensus import _refresh_consensus
 from ..services.sql_ids import ids_in
@@ -629,6 +629,13 @@ def get_track_artwork(track_id: int, session: Session = Depends(get_session)):
     return get_track_artwork_response(session, track_id)
 
 
+def _check_profile_values(stored: TrackDJProfile | None, data: dict) -> None:
+    """Refuse a status, role, voice or floor-risk word outside its list, unless it is the stored one."""
+    error = taste_profile.profile_value_error(stored, data)
+    if error:
+        raise HTTPException(422, error)
+
+
 def _apply_profile(session: Session, track_id: int, update: ProfileUpdate, *, bulk: bool = False):
     """Write a partial profile. With ``bulk=True`` it only applies the fields
     and returns ``{"before", "after"}`` for the changed ones (None when nothing
@@ -641,6 +648,7 @@ def _apply_profile(session: Session, track_id: int, update: ProfileUpdate, *, bu
     if prof is None:
         prof = TrackDJProfile(track_id=track_id)
     data = update.model_dump(exclude_unset=True)
+    _check_profile_values(prof if before is not None else None, data)
     for k, v in data.items():
         setattr(prof, k, v)
     prof.updated_at = datetime.now(UTC)
@@ -654,6 +662,7 @@ def _apply_profile(session: Session, track_id: int, update: ProfileUpdate, *, bu
 def _apply_profile_fields(session: Session, track_id: int, update: ProfileUpdate) -> dict | None:
     prof = session.get(TrackDJProfile, track_id)
     data = update.model_dump(exclude_unset=True)
+    _check_profile_values(prof, data)
     current = prof or TrackDJProfile(track_id=track_id)
     before, after = {}, {}
     for key, value in data.items():

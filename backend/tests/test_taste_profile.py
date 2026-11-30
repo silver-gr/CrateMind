@@ -38,3 +38,23 @@ def test_values_outside_the_scale_read_in_the_end_bands():
     assert taste_profile.band_of("energy", -3) == 1
     assert taste_profile.band_of("energy", 14) == 5
     assert taste_profile.band_of("melody", 14) == 3
+
+
+def test_the_word_lists_are_the_shared_ones():
+    assert list(taste_profile.STATUS_VALUES) == VECTORS["statuses"]
+    assert list(taste_profile.ROLE_VALUES) == VECTORS["roles"]
+    assert list(taste_profile.OLD_ROLE_VALUES) == VECTORS["old_roles"]
+    assert list(taste_profile.VOICE_VALUES) == VECTORS["voices"]
+    assert list(taste_profile.FLOOR_RISK_VALUES) == VECTORS["floor_risk_values"]
+
+
+def test_search_reads_the_same_status_list():
+    from app.services import search
+
+    assert search._STATUS_VALUES == set(taste_profile.STATUS_VALUES)
+
+
+def test_role_parts_splits_a_stored_list():
+    assert taste_profile.role_parts(None) == []
+    assert taste_profile.role_parts("") == []
+    assert taste_profile.role_parts(" bridge , opener,") == ["bridge", "opener"]

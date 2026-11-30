@@ -2,8 +2,10 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
-  BAND_SCALES, BAND_VALUES, bandCount, bandOf, bandQuery, bandRange, bandValue, type BandScale,
+  BAND_SCALES, BAND_VALUES, FLOOR_RISK_VALUES, OLD_ROLE_VALUES, ROLE_VALUES, VOICE_VALUES,
+  bandCount, bandOf, bandQuery, bandRange, bandValue, type BandScale,
 } from "../src/lib/tasteProfile";
+import { STATUS_VALUES } from "../src/lib/types";
 
 // The same file backend/tests/test_taste_profile.py feeds its side.
 const VECTORS_PATH = fileURLToPath(new URL("../../backend/tests/taste_profile_vectors.json", import.meta.url));
@@ -63,5 +65,15 @@ describe("taste bands, against the backend's vectors", () => {
     expect(bandQuery("energy", 1)).toBe("energy:0-2");
     expect(bandQuery("darkness", 5)).toBe("darkness:9-10");
     expect(bandQuery("melody" as BandScale, 2)).toBe("melody:4-6");
+  });
+});
+
+describe("the profile's word lists, against the backend's", () => {
+  test("status, roles, old roles, voice and floor risk are the server's lists", () => {
+    expect([...STATUS_VALUES]).toEqual(VECTORS.statuses);
+    expect([...ROLE_VALUES]).toEqual(VECTORS.roles);
+    expect([...OLD_ROLE_VALUES]).toEqual(VECTORS.old_roles);
+    expect([...VOICE_VALUES]).toEqual(VECTORS.voices);
+    expect([...FLOOR_RISK_VALUES]).toEqual(VECTORS.floor_risk_values);
   });
 });

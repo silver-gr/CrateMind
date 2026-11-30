@@ -67,5 +67,33 @@
         "10": 3
       }
     }
-  }
+  },
+  "statuses": [
+    "unknown",
+    "testing",
+    "approved",
+    "weapon",
+    "retired",
+    "avoid"
+  ],
+  "roles": [
+    "opener",
+    "bridge",
+    "reset",
+    "closer"
+  ],
+  "old_roles": [
+    "peak",
+    "builder",
+    "afterhours"
+  ],
+  "voices": [
+    "none",
+    "samples",
+    "vocal"
+  ],
+  "floor_risk_values": [
+    "risky",
+    "ok"
+  ]
 }

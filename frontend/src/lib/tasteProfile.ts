@@ -54,3 +54,17 @@ export function bandQuery(scale: BandScale, band: number): string {
   const [lo, hi] = bandRange(scale, band);
   return `${scale}:${lo}-${hi}`;
 }
+
+// --- the profile's words (twins of taste_profile.py; the status list is STATUS_VALUES in types.ts) ---
+
+/** The roles a control offers. */
+export const ROLE_VALUES = ["opener", "bridge", "reset", "closer"] as const;
+/** Roles kept on a track that has one: shown and searchable, never offered. */
+export const OLD_ROLE_VALUES = ["peak", "builder", "afterhours"] as const;
+export const VOICE_VALUES = ["none", "samples", "vocal"] as const;
+/** What the «Ρίσκο για το floor» switch stores: on, and turned off. Empty means not judged. */
+export const FLOOR_RISK_VALUES = ["risky", "ok"] as const;
+
+export type RoleValue = (typeof ROLE_VALUES)[number];
+export type OldRoleValue = (typeof OLD_ROLE_VALUES)[number];
+export type VoiceValue = (typeof VOICE_VALUES)[number];

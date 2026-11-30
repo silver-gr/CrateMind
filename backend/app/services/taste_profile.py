@@ -7,8 +7,16 @@ and a value already stored is never rewritten.
 
 Twin: ``frontend/src/lib/tasteProfile.ts``. Both sides are fed
 ``backend/tests/taste_profile_vectors.json``; keep them in step.
+
+The module also holds the lists a profile's words come from and the check the
+profile routes run before a write (``profile_value_error``).
 """
 from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from ..models import TrackDJProfile
 
 BAND_SCALES = ("energy", "darkness", "melody")
 BAND_VALUES = {"energy": (2, 4, 6, 8, 10), "darkness": (2, 4, 6, 8, 10), "melody": (2, 5, 8)}
@@ -32,3 +40,42 @@ def band_value(scale: str, band: int) -> int:
     if not 1 <= band <= len(values):
         raise ValueError(f"{scale} has no band {band}")
     return values[band - 1]
+
+
+# --- the profile's words -----------------------------------------------------
+
+STATUS_VALUES = ("unknown", "testing", "approved", "weapon", "retired", "avoid")
+ROLE_VALUES = ("opener", "bridge", "reset", "closer")       # offered
+OLD_ROLE_VALUES = ("peak", "builder", "afterhours")         # kept on a track that has one, never offered
+VOICE_VALUES = ("none", "samples", "vocal")
+FLOOR_RISK_VALUES = ("risky", "ok")
+
+
+def role_parts(value: str | None) -> list[str]:
+    """The roles in a stored ``set_role`` (a comma-separated list)."""
+    return [part.strip() for part in (value or "").split(",") if part.strip()]
+
+
+def profile_value_error(current: TrackDJProfile | None, data: dict) -> str | None:
+    """Why a profile write is refused (the owner's Greek), or None.
+
+    Only the keys in ``data`` are checked, and a value equal to the stored one
+    always passes, so a track that carries an older word can still be saved.
+    """
+    def unchanged(key: str) -> bool:
+        return current is not None and getattr(current, key) == data[key]
+
+    if "personal_status" in data and not unchanged("personal_status"):
+        # None and "" are refused too: the column is NOT NULL.
+        if data["personal_status"] not in STATUS_VALUES:
+            return "Η κατάσταση δεν είναι μία από τις επιλογές."
+    if "set_role" in data and data["set_role"] and not unchanged("set_role"):
+        if any(part not in ROLE_VALUES for part in role_parts(data["set_role"])):
+            return "Ο ρόλος πρέπει να είναι ένας από τους: άνοιγμα, γέφυρα, ανάσα, κλείσιμο."
+    if "vocal_density" in data and data["vocal_density"] and not unchanged("vocal_density"):
+        if data["vocal_density"] not in VOICE_VALUES:
+            return "Η «Φωνή» δέχεται μόνο: χωρίς φωνή, ομιλία / samples, φωνητικό."
+    if "crowd_risk" in data and data["crowd_risk"] and not unchanged("crowd_risk"):
+        if data["crowd_risk"] not in FLOOR_RISK_VALUES:
+            return "Το «Ρίσκο για το floor» είναι μόνο ναι ή όχι."
+    return None
