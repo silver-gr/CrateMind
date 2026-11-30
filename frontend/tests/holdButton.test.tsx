@@ -191,6 +191,10 @@ describe("markup", () => {
     expect(out).toContain('aria-disabled="true"');
     expect(out).toContain('data-fill=""');
     expect(out).toContain("animate-spin");
+    // A labelled button keeps its width: the spinner lies over the label, which stays in the layout unseen.
+    expect(out).toMatch(/<svg[^>]*class="[^"]*absolute[^"]*"/);
+    expect(out).toContain('<span class="invisible contents">');
+    expect(button({ busy: true, size: "icon-sm" })).not.toContain("invisible");
     expect(out).not.toMatch(/<button[^>]* disabled=""/);
     expect(button({ disabled: true })).toMatch(/<button[^>]* disabled=""/);
   });

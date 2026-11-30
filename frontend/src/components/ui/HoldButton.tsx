@@ -299,8 +299,9 @@ export function HoldButton({
               )}
             />
             </span>
-            {busy && <Loader2 className="motion-safe:animate-spin" aria-hidden="true" />}
-            {!(busy && icon) && children}
+            {/* Busy: the spinner lies over the label, which keeps its room, so the button's width never changes. */}
+            {busy && <Loader2 className={cn("motion-safe:animate-spin", !icon && "absolute")} aria-hidden="true" />}
+            {busy ? !icon && <span className="invisible contents">{children}</span> : children}
           </button>
         </TooltipTrigger>
         <TooltipContent>{hint}</TooltipContent>
