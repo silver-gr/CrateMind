@@ -25,6 +25,17 @@ export function tokenizeQuery(query: string | null | undefined): QueryToken[] {
   return tokens;
 }
 
+/** The tokens of `tokenizeQuery` with their place in the query: `query.slice(start, end)` is the token as typed. */
+export function tokenRanges(query: string): { token: QueryToken; start: number; end: number }[] {
+  return [...query.matchAll(TOKEN)].map(m => {
+    const quoted = m[3] !== undefined;
+    return {
+      token: { neg: m[1] !== undefined, field: m[2] ?? null, value: quoted ? m[3] : m[4], quoted },
+      start: m.index, end: m.index + m[0].length,
+    };
+  });
+}
+
 export function serializeTokens(tokens: readonly QueryToken[]): string {
   return tokens
     .map((t) => {

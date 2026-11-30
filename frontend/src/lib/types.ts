@@ -418,6 +418,9 @@ export interface ArtistResearch {
   reasoning_effort: string;
 }
 
+/** GET /artists/names: a shown artist name and its profile's track count (search suggestions). */
+export interface ArtistName { name: string; track_count: number }
+
 export interface ArtistProfile {
   review?: { state: string; error?: string | null; current: ArtistProfile; candidate?: Partial<ArtistProfile> | null; confirmed_choice?: string | null };
   research?: ArtistResearch | null;

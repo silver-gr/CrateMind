@@ -18,6 +18,7 @@ import { API_UNREACHABLE, translateApiError } from "./labels";
 import { announceProfile } from "./profileUpdates";
 import { DEFAULT_DJ_RANGE, isTempoRangeKey, validRootRanges, type DjRangeKey, type TempoRangeKey } from "./tempoRanges";
 import type {
+  ArtistName,
   ArtistProfile,
   ArtistStats,
   BpmAnalysisSummary,
@@ -236,6 +237,8 @@ export const api = {
     const qs = params.toString();
     return req<ArtistProfile[]>(`/artists${qs ? `?${qs}` : ""}`);
   },
+  /** Every artist with a track, most tracks first: the search suggestions' names (one light read per page visit). */
+  artistNames: () => req<ArtistName[]>("/artists/names"),
   getArtist: (id: number) => req<ArtistProfile>(`/artists/${id}`),
   compareArtists: () => req<{job: Job; snapshot: string}>("/artists/compare", {method: "POST", body: "{}"}),
   artistComparisonStatus: () => req<Job | null>("/artists/comparison-status"),
