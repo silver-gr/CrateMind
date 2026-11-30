@@ -23,6 +23,28 @@ export function fxButtonPresets(saved: unknown = getPref("fxButtonPresets")): st
   return DEFAULT_FX_BUTTON_PRESETS.map((def, i) => (typeof list[i] === "string" && presetById(list[i]) ? list[i] : def));
 }
 
+/** The buttons (0..5, printed order) whose effect is `id`; an effect may sit on several. */
+export const buttonsHolding = (presets: readonly string[], id: string): number[] => presets.flatMap((p, i) => (p === id ? [i] : []));
+
+/** Sets `id` on `button` (0..5): Settings, the deck list's «Βάλε στο κουμπί FX» and Shift + button all write here, so
+ * every view agrees at once. False, and nothing written, for a button out of range, an unknown id, or the effect it
+ * already holds. Another button may hold the same effect. */
+export function setFxButtonPreset(button: number, id: string): boolean {
+  if (!Number.isInteger(button) || button < 0 || button >= FX_BUTTON_LABELS.length || !presetById(id)) return false;
+  const next = fxButtonPresets();
+  if (next[button] === id) return false;
+  next[button] = id;
+  setPref("fxButtonPresets", next);
+  return true;
+}
+/** Back to the effect its printed name says (DEFAULT_FX_BUTTON_PRESETS); false when it already holds it. */
+export const resetFxButton = (button: number): boolean => setFxButtonPreset(button, DEFAULT_FX_BUTTON_PRESETS[button] ?? "");
+
+/** What each deck's effect list marks and offers: the six assignments on desktop with «Τα κουμπιά FX διαλέγουν εφέ»
+ * on, else null (no controller, or the buttons write transition notes). */
+export const pickerFxButtons = (desktop: boolean, pickOn: boolean, saved: unknown): string[] | null =>
+  desktop && pickOn ? fxButtonPresets(saved) : null;
+
 /** What a deck's picker would say: "empty" (no track: no picker, any effect is kept for the next track), "bpm" or "none". */
 export type DeckTempo = "empty" | "bpm" | "none";
 export type DeckTempoOf = (deck: DeckId) => DeckTempo;
@@ -94,9 +116,7 @@ export function stepEffect(dir: -1 | 1, tempoOf: DeckTempoOf, deck: DeckId | nul
 export function storeOnButton(button: number, deck: DeckId | null = null): string | null {
   if (!Number.isInteger(button) || button < 0 || button >= FX_BUTTON_LABELS.length) return null;
   const id = deck ? effectOn(deck) : controllerEffect();
-  const next = fxButtonPresets();
-  next[button] = id;
-  setPref("fxButtonPresets", next);
+  setFxButtonPreset(button, id);
   return id;
 }
 

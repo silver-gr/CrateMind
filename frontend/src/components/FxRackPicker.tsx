@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { fxPickerPeek, setFxPickerPeek, subscribeFxPickerPeek } from "../lib/fxPickerPeek";
 import { ChevronDown, Star } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
@@ -10,6 +10,12 @@ import { FX_FAMILIES, needsBpm, presetById, presetsOfFamily } from "../lib/fxRac
 import type { FxPreset } from "../lib/fxRack/types";
 import type { DeckId } from "../lib/player";
 import { Tip } from "./ui/tooltip";
+import { ActionContextMenu } from "./ui/context-menu";
+import { usePref } from "../lib/prefs";
+import { isDesktopRuntime } from "../lib/desktopRuntime";
+import type { MenuSource } from "../lib/menus/entries";
+import { fxButtonMenuEntries } from "../lib/menus/fxButtonMenu";
+import { FX_BUTTON_LABELS, buttonsHolding, pickerFxButtons, setFxButtonPreset } from "../lib/fxButtons";
 
 const FAV = "fav:";
 const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase().replace(/ς/g, "σ");
@@ -22,15 +28,22 @@ export function fxPresetFilter(value: string, search: string, keywords?: string[
 
 const familyLabel = (p: FxPreset) => FX_FAMILIES.find(f => f.id === p.family)?.label ?? "";
 
+/** The deck's FX row sits inside the deck menu's area, and React carries this portalled list's right-click up to it:
+ * stop it at the list, so only the button menu opens (Radix's trigger runs on the same element after this). */
+const stopMenuBubble = (e: MouseEvent) => e.stopPropagation();
+
 /**
- * The picker's contents: a search over every preset, «Αγαπημένα» first (hidden while searching), then the families,
- * and the deck's phrase-release switch. cmdk keeps focus in the search field, so Ctrl+D stars the highlighted item.
+ * The effect list: a search over every preset, «Αγαπημένα» first (hidden while searching), then the families, and
+ * `children` under the list. cmdk keeps focus in the search field, so Ctrl+D stars the highlighted item. `buttons`
+ * (the six FX buttons' effects) marks each effect with the printed name of the button or buttons that hold it;
+ * `assignable` adds the right-click «Βάλε στο κουμπί FX». With `buttons` null the list is as it was before the marks.
  */
-export function FxRackPanel({ deck, presetId, noBpm, onPick }: { deck: DeckId; presetId: string; noBpm: boolean; onPick: () => void }) {
-  const { favourites, phraseRelease } = useFxRackStore();
+export function FxPresetList({ presetId, noBpm, buttons = null, assignable = false, onChoose, children }: {
+  presetId: string; noBpm: boolean; buttons?: readonly string[] | null; assignable?: boolean; onChoose: (id: string) => void; children?: ReactNode;
+}) {
+  const { favourites } = useFxRackStore();
   const [search, setSearch] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
-  const switchId = useId();
   const showFavourites = !search.trim() && favourites.length > 0;
 
   // Open on the current preset, centred in the list. Wait one frame: until floating-ui places the popover, the list has
@@ -60,18 +73,23 @@ export function FxRackPanel({ deck, presetId, noBpm, onPick }: { deck: DeckId; p
     const blocked = noBpm && needsBpm(p);
     const fav = favourites.includes(p.id);
     const current = p.id === presetId;
+    const marks = buttons ? buttonsHolding(buttons, p.id).map(i => FX_BUTTON_LABELS[i]) : [];
     return (
-      <CommandItem key={value} value={value} keywords={[p.name, familyLabel(p), p.line]} disabled={blocked}
-        title="Ctrl+D: αγαπημένο" onSelect={() => { selectPreset(deck, p.id); onPick(); }} className="group/fx items-center gap-2 py-1.5 pr-1">
+      <CommandItem key={value} value={value} data-fx-id={p.id} keywords={[p.name, familyLabel(p), p.line]} disabled={blocked}
+        title="Ctrl+D: αγαπημένο" onSelect={() => onChoose(p.id)} className="group/fx items-center gap-2 py-1.5 pr-1">
         {/* The deck's current preset: a dot in the deck colour; the slot stays for every row so the names line up. */}
         <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", current ? "bg-[var(--deck)]" : "bg-transparent")} />
         <span className="min-w-0 flex-1">
           <span className={cn("block truncate text-[13px] font-medium leading-5", current && "text-[var(--deck)]")}>
             {p.name}{current && <span className="sr-only"> (επιλεγμένο)</span>}{fav && <span className="sr-only"> (αγαπημένο)</span>}
+            {marks.length > 0 && <span className="sr-only">{` (${marks.length > 1 ? "κουμπιά" : "κουμπί"} FX ${marks.join(", ")})`}</span>}
           </span>
           <span className="block truncate text-xs leading-4 text-cm-muted">{p.line}</span>
         </span>
         {blocked && <span className="shrink-0 rounded border border-cm-line/30 px-1 font-mono text-[10px] leading-4 text-cm-muted">Χρειάζεται BPM</span>}
+        {/* The controller button or buttons that hold this effect, by their printed names. */}
+        {marks.length > 0 && <span aria-hidden title={`${marks.length > 1 ? "Κουμπιά" : "Κουμπί"} FX ${marks.join(", ")} του controller`}
+          className="shrink-0 rounded border border-cm-line/30 px-1 font-mono text-[10px] leading-4 text-cm-muted">{marks.join("·")}</span>}
         {/* Pointer only (cmdk keeps focus in the field): the keyboard uses Ctrl+D, and the option's text carries the state,
             so the button is hidden from screen readers. Clickable even on a disabled item. */}
         <button type="button" tabIndex={-1} aria-hidden aria-pressed={fav} aria-label={fav ? "Αφαίρεση από τα αγαπημένα" : "Στα αγαπημένα"}
@@ -86,10 +104,13 @@ export function FxRackPanel({ deck, presetId, noBpm, onPick }: { deck: DeckId; p
   };
 
   const isFav = favourites.includes(presetId);
+  const menu: MenuSource<string> | undefined = assignable && buttons
+    ? { entries: id => fxButtonMenuEntries(id, buttons, setFxButtonPreset) } : undefined;
   return (
     <Command filter={fxPresetFilter} defaultValue={isFav ? FAV + presetId : presetId} loop onKeyDown={onKeyDown}>
       <CommandInput value={search} onValueChange={setSearch} aria-label="Αναζήτηση εφέ" placeholder="Αναζήτηση εφέ…" />
-      <CommandList ref={listRef} className="max-h-[min(420px,calc(var(--radix-popover-content-available-height)-104px))]">
+      <ActionContextMenu rowSelector="[data-fx-id]" pick={row => { const id = row.dataset.fxId; return id && presetById(id) ? id : null; }} menu={menu}>
+      <CommandList ref={listRef} onContextMenu={menu ? stopMenuBubble : undefined} className="max-h-[min(420px,calc(var(--radix-popover-content-available-height)-104px))]">
         <CommandEmpty>Δεν βρέθηκε εφέ.</CommandEmpty>
         {showFavourites && (
           <CommandGroup heading="Αγαπημένα">
@@ -102,6 +123,20 @@ export function FxRackPanel({ deck, presetId, noBpm, onPick }: { deck: DeckId; p
           </CommandGroup>
         ))}
       </CommandList>
+      </ActionContextMenu>
+      {children}
+    </Command>
+  );
+}
+
+/** A deck's picker contents: the effect list and the deck's phrase-release switch under it. */
+export function FxRackPanel({ deck, presetId, noBpm, onPick, buttons = null }: {
+  deck: DeckId; presetId: string; noBpm: boolean; onPick: () => void; buttons?: readonly string[] | null;
+}) {
+  const { phraseRelease } = useFxRackStore();
+  const switchId = useId();
+  return (
+    <FxPresetList presetId={presetId} noBpm={noBpm} buttons={buttons} assignable={buttons !== null} onChoose={id => { selectPreset(deck, id); onPick(); }}>
       <div className="flex items-center gap-3 border-t border-cm-border px-3 py-2.5">
         <label htmlFor={switchId} className="min-w-0 flex-1 cursor-pointer">
           <span className="block text-xs font-medium text-cm-text">Σταμάτημα στη φράση</span>
@@ -109,7 +144,7 @@ export function FxRackPanel({ deck, presetId, noBpm, onPick }: { deck: DeckId; p
         </label>
         <Switch id={switchId} size="sm" checked={phraseRelease[deck]} onCheckedChange={on => setPhraseRelease(deck, on)} />
       </div>
-    </Command>
+    </FxPresetList>
   );
 }
 
@@ -121,6 +156,8 @@ export function FxRackPicker({ deck, mirrored, presetId, noBpm, disabled }: { de
   const peek = useSyncExternalStore(subscribeFxPickerPeek, fxPickerPeek, () => null) === deck && !disabled && !open;
   const peeked = useRef(false);
   if (peek) peeked.current = true; else if (!open) peeked.current = false;
+  const [fxPick] = usePref("fxButtonsPickEffect");
+  const [fxSaved] = usePref("fxButtonPresets");
   const name = presetById(presetId)?.name ?? "";
   return (
     <Popover open={open || peek} onOpenChange={next => { setOpen(next && !peek); if (!next) setFxPickerPeek(null); }}>
@@ -137,7 +174,7 @@ export function FxRackPicker({ deck, mirrored, presetId, noBpm, disabled }: { de
       <PopoverContent side="top" align={mirrored ? "end" : "start"} collisionPadding={12} className="w-80 overflow-hidden p-0"
         onOpenAutoFocus={e => { if (peek) e.preventDefault(); }} onCloseAutoFocus={e => { if (peeked.current) e.preventDefault(); }}
         style={{ "--deck": deck === "A" ? "var(--cm-deck-a)" : "var(--cm-deck-b)" } as CSSProperties}>
-        <FxRackPanel key={peek ? presetId : "own"} deck={deck} presetId={presetId} noBpm={noBpm} onPick={() => { setOpen(false); setFxPickerPeek(null); }} />
+        <FxRackPanel key={peek ? presetId : "own"} deck={deck} presetId={presetId} noBpm={noBpm} buttons={pickerFxButtons(isDesktopRuntime(), fxPick, fxSaved)} onPick={() => { setOpen(false); setFxPickerPeek(null); }} />
       </PopoverContent>
     </Popover>
   );

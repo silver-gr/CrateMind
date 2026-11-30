@@ -66,8 +66,7 @@ import {
 import { useSettingsTarget } from "../lib/settingsWindow";
 import { useTheme } from "../lib/theme";
 import { clearRawMidi, clearUnhandledMidi, formatUnhandled, setRawMidiLog, useRawMidiLog, useUnhandledMidi } from "../lib/midiDiagnostics";
-import { FX_BUTTON_LABELS, fxButtonPresets } from "../lib/fxButtons";
-import { presetById } from "../lib/fxRack/presets";
+import { FxButtonRows } from "../components/FxButtonSettings";
 import {
   Activity,
   Download,
@@ -890,7 +889,6 @@ function ControllerSettings() {
   const entries = useUnhandledMidi();
   const [jogNudge, setJogNudge] = usePref("jogNudge");
   const [fxPick, setFxPick] = usePref("fxButtonsPickEffect");
-  const [fxSaved] = usePref("fxButtonPresets");
   return (
     <SettingsCard id={anchorDomId("controller")} title="Controller">
       <SettingToggle
@@ -901,18 +899,11 @@ function ControllerSettings() {
       />
       <SettingToggle
         label="Τα κουμπιά FX διαλέγουν εφέ"
-        help="Κάθε ένα από τα έξι κουμπιά FX βάζει το εφέ του σε ένα deck: σε αυτό που έπαιξε τελευταίο, αλλιώς σε αυτό που άναψε τελευταίο το FX του. Το άλλο deck κρατά το δικό του εφέ. Shift + κουμπί αποθηκεύει σε αυτό το εφέ που έχει τώρα εκείνο το deck. Όσο είναι κλειστό, τα κουμπιά γράφουν σημειώσεις μετάβασης, όπως πριν. Shift + Beats αλλάζει εφέ με τη σειρά της λίστας, στο ίδιο deck, πάντα."
+        help="Κάθε ένα από τα έξι κουμπιά FX βάζει το εφέ του σε ένα deck: σε αυτό που έπαιξε τελευταίο, αλλιώς σε αυτό που άναψε τελευταίο το FX του. Το άλλο deck κρατά το δικό του εφέ. Το εφέ κάθε κουμπιού το διαλέγεις εδώ από κάτω, με δεξί κλικ σε ένα εφέ στη λίστα του deck, ή με Shift + κουμπί, που του δίνει το εφέ που έχει τώρα εκείνο το deck. Όσο είναι κλειστό, τα κουμπιά γράφουν σημειώσεις μετάβασης, όπως πριν. Shift + Beats αλλάζει εφέ με τη σειρά της λίστας, στο ίδιο deck, πάντα."
         checked={fxPick}
         onCheckedChange={setFxPick}
       />
-      <ul aria-label="Εφέ των κουμπιών FX" className="grid w-fit grid-cols-[auto_auto_auto_auto] gap-x-4 gap-y-0.5 pt-0.5 pr-4 pb-1.5 pl-[50px] text-xs">
-        {fxButtonPresets(fxSaved).map((id, i) => (
-          <li key={FX_BUTTON_LABELS[i]} className="contents">
-            <span className="font-mono text-cm-faint">{FX_BUTTON_LABELS[i]}</span>
-            <span className="text-cm-text">{presetById(id)?.name ?? id}</span>
-          </li>
-        ))}
-      </ul>
+      <FxButtonRows />
       <div className="px-4 pt-1.5">
         <details className="group/pads min-w-0">
           <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-[13px] text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan [&::-webkit-details-marker]:hidden">

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
-  DEFAULT_FX_BUTTON_PRESETS, FX_BUTTON_LABELS, canTake, controllerEffect, fxButtonPresets, pickEffect, resetFxButtons,
-  stepDeck, stepEffect, storeOnButton, type DeckTempo,
+  DEFAULT_FX_BUTTON_PRESETS, FX_BUTTON_LABELS, buttonsHolding, canTake, controllerEffect, fxButtonPresets, pickEffect,
+  pickerFxButtons, resetFxButton, resetFxButtons, setFxButtonPreset, stepDeck, stepEffect, storeOnButton, type DeckTempo,
 } from "../src/lib/fxButtons";
 import { engage, getFxRack, resetFxRack, selectPreset, setAvailable } from "../src/lib/fxRack";
 import { FX_PRESETS, presetById } from "../src/lib/fxRack/presets";
@@ -27,6 +27,59 @@ afterEach(() => {
   resetFxRack();
   resetFxButtons();
   resetPrefs();
+});
+
+describe("assigning", () => {
+  test("a button takes an effect; the same effect again writes nothing", () => {
+    expect(setFxButtonPreset(3, "roll")).toBe(true);
+    expect(fxButtonPresets()).toEqual(["highpass", "lowpass", "flanger", "roll", "reverb", "phaser"]);
+    const stored = getPref("fxButtonPresets");
+    expect(stored).toEqual(["highpass", "lowpass", "flanger", "roll", "reverb", "phaser"]);
+    expect(setFxButtonPreset(3, "roll")).toBe(false);
+    expect(getPref("fxButtonPresets")).toBe(stored); // the same array: no write
+  });
+
+  test("two buttons may hold one effect, and buttonsHolding names them all", () => {
+    expect(setFxButtonPreset(0, "echo")).toBe(true);
+    expect(buttonsHolding(fxButtonPresets(), "echo")).toEqual([0, 3]);
+    expect(buttonsHolding(fxButtonPresets(), "roll")).toEqual([]);
+    expect(buttonsHolding(fxButtonPresets(), "highpass")).toEqual([]);
+  });
+
+  test("an unknown effect and a button that does not exist are refused, and nothing is written", () => {
+    expect(setFxButtonPreset(0, "nope")).toBe(false);
+    for (const button of [-1, 6, 1.5, NaN]) expect(setFxButtonPreset(button, "roll")).toBe(false);
+    expect(getPref("fxButtonPresets")).toBeNull();
+  });
+
+  test("a write repairs unknown stored entries to their defaults", () => {
+    setPref("fxButtonPresets", ["nope", 3] as never);
+    expect(setFxButtonPreset(1, "roll")).toBe(true);
+    expect(getPref("fxButtonPresets")).toEqual(["highpass", "roll", "flanger", "echo", "reverb", "phaser"]);
+  });
+
+  test("reset puts a button back to its printed name's effect", () => {
+    setFxButtonPreset(4, "roll");
+    expect(resetFxButton(4)).toBe(true);
+    expect(fxButtonPresets()[4]).toBe("reverb");
+    expect(resetFxButton(4)).toBe(false);
+    expect(resetFxButton(6)).toBe(false);
+  });
+
+  test("the deck lists show the buttons only on desktop with the switch on", () => {
+    expect(pickerFxButtons(true, true, null)).toEqual([...DEFAULT_FX_BUTTON_PRESETS]);
+    expect(pickerFxButtons(false, true, ["roll"])).toBeNull();
+    expect(pickerFxButtons(true, false, ["roll"])).toBeNull();
+    expect(pickerFxButtons(true, true, ["roll"])).toEqual(["roll", "lowpass", "flanger", "echo", "reverb", "phaser"]);
+  });
+
+  test("Shift + button and a screen assignment write the same list", () => {
+    selectPreset("A", "roll");
+    expect(storeOnButton(0, "A")).toBe("roll");
+    setFxButtonPreset(5, "echo");
+    expect(storeOnButton(0, "A")).toBe("roll"); // already there: still answers the effect, for the toast
+    expect(fxButtonPresets()).toEqual(["roll", "lowpass", "flanger", "echo", "reverb", "echo"]);
+  });
 });
 
 describe("decode", () => {

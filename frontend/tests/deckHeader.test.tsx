@@ -197,6 +197,26 @@ describe('FX picker', () => {
     expect(html).toContain('Σταμάτημα στη φράση');
     expect(html).toContain('Όταν το κλείνεις, σβήνει στην επόμενη γραμμή φράσης.');
     expect(html).not.toContain('Χρειάζεται BPM');
+    // Without the six buttons' effects (the web runner, or the switch off) the list carries no button marks.
+    expect(html).not.toContain('κουμπί FX');
+    expect(html).not.toContain('κουμπιά FX');
+  });
+
+  test('with the six buttons\' effects, each effect names the button or buttons that hold it', () => {
+    const html = renderToString(<FxRackPanel deck="A" presetId="echo" noBpm={false} buttons={['highpass', 'echo', 'flanger', 'echo', 'reverb', 'phaser']} onPick={() => {}} />);
+    const all = items(html);
+    expect(all).toHaveLength(76);
+    // Every row carries its effect's id (written before the cmdk attributes): the right-click menu reads it.
+    expect(html.split('data-fx-id="')).toHaveLength(77);
+    expect(html).toContain('data-fx-id="echo"');
+    const item = (name: string) => all.find(chunk => chunk.includes(`>${name}<`)) ?? '';
+    expect(item('Echo')).toContain('>LPF·ECHO<');
+    expect(item('Echo')).toContain('<span class="sr-only"> (κουμπιά FX LPF, ECHO)</span>');
+    expect(item('Echo')).toContain('title="Κουμπιά FX LPF, ECHO του controller"');
+    expect(item('Highpass')).toContain('>HPF<');
+    expect(item('Highpass')).toContain('<span class="sr-only"> (κουμπί FX HPF)</span>');
+    expect(item('Lowpass')).not.toContain('κουμπ');
+    expect(item('Lowpass')).not.toContain('Κουμπ');
   });
 
   test('a BPM-less track disables the tempo presets and says why', () => {
