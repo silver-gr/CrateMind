@@ -6,6 +6,56 @@ CrateMind stays at 0.x while the desktop app is a preview.
 
 ---
 
+## [Unreleased] — taste profile in bands
+
+The track's taste profile is rebuilt around what a DJ can rate in four presses and what the app reads. «Ενέργεια» and «Σκοτεινότητα» are rated in five named bands and «Μελωδία» in three, each with a one-line meaning on the control and in «Λεξικό όρων»; «Ενέργεια» is judged against the track's own style. The editors show four groups (the fast path, role and sub-genre, optional, measured) and every row saves at once. The controls nothing read are gone from the editors and their stored values stay in sight under «Παλιά πεδία». Two optional controls are new, «Φωνή» and «Ρίσκο για το floor», and Set Builder shows the set's risk list and its warnings for the first time. Suggestions, «Αυτόματο» transitions and every score work exactly as before: this version changes words, bands and layout only.
+
+> **After updating:** nothing in the library is converted, rounded or cleared, and no scan or analysis is needed.
+>
+> - **A rating you entered before reads in its band:** energy and darkness 1–2, 3–4, 5–6, 7–8, 9–10; melody 1–3, 4–6, 7–10. A stored 0 reads as the lowest band. The number stays as it is until you press a band, which stores 2, 4, 6, 8 or 10 (melody 2, 5 or 8).
+> - **An older energy rating may read a band high or low:** it was entered without a definition, most likely across the whole library, and energy is now judged inside the track's style. The app cannot tell an old rating from a new one; correct a track with one press when it comes up.
+> - **The fields that left the editors stay stored and searchable** («Ένταση», «Ιδιορρυθμία», «Χάος», «Mixability», «Σιγουριά», «Διάλειμμα», «Ανοχή σε άλμα BPM», the three transition switches) and show under «Παλιά πεδία» on a track that has a value. The few that still change a suggestion or an automatic transition have «Καθάρισμα» beside them.
+> - **The roles «κορύφωση», «χτίσιμο» and «afterhours» are no longer offered.** A track that has one keeps it, shows it as «Παλιός ρόλος» and is found by `role:peak`, `role:builder`, `role:afterhours`.
+> - **On «Χαρακτηρισμός tracks», keys 6–0 and P do nothing in the DJ profile.** Energy is 1–5, darkness Shift + 1–5.
+> - **The controller's AUTO LOOP and SAMPLE pads write other things than before** (see Changed). The new pad layout is not yet tried on the controller.
+> - **The search word `risky` is now a filter,** as `approved` is, and no longer free text.
+> - **The therapy profile is unchanged:** its editor, sliders, keys, pads and vocabulary are as they were.
+> - **An older version on the same library:** the profile has no new column, so 0.9.0 still opens the library and exchange files go both ways. It shows the old editors, a track whose role is «άνοιγμα» reads there as «opener», and it does not show «Φωνή» or «Ρίσκο για το floor».
+
+### Added
+
+- **Named bands with meanings** — «Ενέργεια»: «ηρεμία», «ζέσταμα», «ροή», «ώθηση», «αιχμή», each by what the track does to a floor already dancing to its style. «Σκοτεινότητα»: «καθόλου», «λίγο», «αρκετό», «πολύ», «βαθύ σκοτάδι» (how much dark; a light track and a neutral one are both «καθόλου»). «Μελωδία»: «υφή», «μοτίβα», «μελωδικό» (how much tonal content, the bassline included). Each band's meaning is in its tooltip.
+- **«Λεξικό όρων» explains the profile** — seven new entries in the DJ profile: «Κατάσταση» with the meaning of each status, «Ενέργεια», «Σκοτεινότητα», «Μελωδία», «Ρόλος στο set», «Φωνή» and «Ρίσκο για το floor»; the first five name their keys and pads.
+- **A way to clear a rating** — a press on the lit band takes the rating away, with «Αναίρεση». Keys, pads and the bulk editor never clear.
+- **«Φωνή»** — optional: «χωρίς φωνή», «ομιλία / samples» or «φωνητικό». A set row and a suggestion card show a chip for the last two, `vocal:` finds them, and Set Builder notes «Δύο φωνητικά στη σειρά».
+- **«Ρίσκο για το floor»** — one optional switch for a track that can split or clear a floor. The search word `risky` and the ready filter «Ρίσκο» find these tracks; an old «Ιδιορρυθμία» of 7 or more counts as risk until you press the switch either way.
+- **The set's risk list and warnings** — Set Builder's «Στατιστικά set» lists under «Ρίσκο» the tracks that are «αποσυρμένο», «απόφυγε» or a risk for the floor, and under «Μεταβάσεις» the neighbours with a BPM jump over 8 («Άλμα BPM 145 → 156»), the same artist in a row or two vocal tracks in a row. A click goes to the track. The app computed these before and showed them nowhere.
+- **«Παλιά πεδία»** — in the inspector and on «Χαρακτηρισμός tracks», a box with the stored values of the fields that left the editors, in Greek, with «Καθάρισμα» on those that still count.
+- **The role «άνοιγμα»** — beside «γέφυρα», «ανάσα» and «κλείσιμο», with the key O.
+- **Ready filters** — «Πρωινά», «Νυχτερινά», «Βαθιά νύχτα», «Για άνοιγμα», «Για κλείσιμο» and «Αποσυρμένα για ξανά» in the Library's «Έτοιμα φίλτρα». Each is a plain query you can see and edit.
+- **A DJ vocabulary, «Χαρακτήρας»** — «Ρυθμίσεις» › «Metadata» › «Λεξιλόγια» has a button that loads eight optional words («υπνωτικό», «παιχνιδιάρικο», «ανατολίτικο», «οργανικό», «τελετουργικό», «μελωδικό break», «κινηματογραφικό break», «fakeout»). Nothing scores them.
+- **Two CSV columns** — the CSV export ends with `vocal_density` and `crowd_risk`; no existing column moved.
+
+### Changed
+
+- **Five bands on every DJ meter** — the deck's fast rating, Set Builder's energy column, the suggestion card and the bulk editor rate in bands, and a write names them («ενέργεια ζέσταμα → ροή»). The Dashboard's «Ισορροπία ενέργειας» and the Energy maps count in five bars, a click on a bar opens its range in the Library, and a stored 0 is now counted.
+- **The inspector's DJ profile in four groups** — «Γρήγορη βαθμολογία» (status, energy, darkness, melody), «Ρόλος και υποείδος», «Προαιρετικά» and «Μετρημένα» (BPM, key and its source, LUFS). Every row saves at once and there is no save button; a write over a value offers «Αναίρεση». «Χαρακτηρισμός tracks» has the same groups.
+- **Keys on «Χαρακτηρισμός tracks»** — 1–5 give the energy band and Shift + 1–5 the darkness band; M is «μελωδικό» and Shift + M «υφή»; O, B, R, L give the role; W, A, X the status. Option + 1–5 (Alt on Windows) still rates energy while a deck holds a track.
+- **The whole fast path on one pad mode** — AUTO LOOP («Βαθμολόγηση»): pads 1–5 energy, pads 6–8 melody, Shift + pads 1–5 darkness, Shift + pads 6–8 «εγκεκριμένο», «banger», «απόφυγε». The pads can now write the top of each scale. SAMPLE («Κατάσταση»): pads 1–3 as before, then «γέφυρα», «άνοιγμα» (was «κορύφωση»), «ανάσα» and «κλείσιμο» (was «μελωδικό»). The pads on screen show the band and role names. Not yet tried on the controller.
+- **The set's curves in bands, broken at a change of style** — in Set Builder the energy and darkness curves plot the bands, and the energy line breaks wherever the style moves more than one step on the style ladder, since energy is rated inside each track's style.
+- **Words** — «reset» is «ανάσα», «Υποείδος psy» is «Υποείδος», and the Energy maps say «Ενέργεια» where they said «Ένταση». Search chips show band names («ενέργεια ώθηση», «σκοτεινότητα έως αρκετό»).
+- **Presets and queues that read retired fields** — «Κορύφωση» is `energy:9+ OR role:peak`, «Ρίσκο» is `risky`, and «Δραματικά» and the queue «Μεγάλο blend» are gone.
+- **The inspector sends only what changed** — a value a deck or a pad wrote meanwhile is no longer overwritten by a later save.
+- **The server checks profile values** — a rating outside 0–10, or a status, role, voice or risk word outside its list, is refused with a message in Greek; a word already stored on the track is always accepted back.
+
+### Fixed
+
+- **A profile saved without a status** answered with a server error; it is now refused with a clear message.
+- **The Dashboard's «Bangers»** said «υψηλή σιγουριά», a field no longer rated; it reads «δοκιμασμένα».
+- **Two status labels no list offered** («έλεγχος», «πολυπαιγμένο») are gone.
+
+---
+
 ## [0.9.0] - 2026-11-29 — Settings as a window, side panels shown and hidden from the top bar, jump pads and pad modes on screen, deck settings for the crossfader, pitch range and loading, and collaboration EPs counted for each artist
 
 «Ρυθμίσεις» is now a window that opens over the page you are on, with eight sections on a toolbar, and nothing behind it reloads. The sidebar and every page's side panels show and hide from buttons in the top bar, from a click on their border and from two shortcuts, and a hidden panel takes no room. The controller's FADER CUTS mode becomes jump pads that move a deck by bars or to the track's parts, Shift + the SAMPLE pads rate the last transition and add the deck's track to a set, and the pads on screen show and do what each pad mode does. «Ρυθμίσεις» › «Decks» gains four settings: the crossfader's curve, the pitch fader's range, a reset of EQ, FILTER and FX on load, and where a loaded track starts. With «Καθαρά ονόματα» on, a collaboration EP's tracks count for each of its artists instead of making the pair an artist of its own. Artist research can pick Psytrance, the artist lists show every artist under one state with its count, the «CrateMind» waveform colours are repainted in the app's own accents, the Set Builder's mix and focus buttons float over the set list, and the startup window is redrawn and larger.

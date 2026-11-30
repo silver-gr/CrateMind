@@ -74,9 +74,9 @@
 Παραδείγματα αναζήτησης:
 
 ```
-energy:7-9 darkness:6-10 role:peak bpm:148-155 status:approved
+energy:7+ darkness:5+ bpm:148-155 status:approved
 ```
-Κομμάτια υψηλής ενέργειας και σκοτεινά, για την κορύφωση του set, 148–155 BPM, ήδη εγκεκριμένα.
+Κομμάτια με ενέργεια «ώθηση» ή «αιχμή» και σκοτεινά («αρκετό» και πάνω), 148–155 BPM, ήδη εγκεκριμένα.
 
 ```
 mandragora status:approved -retired

@@ -84,8 +84,10 @@ cd backend && uv run pytest
    Each group suggests a copy to keep, with the reason. «Μετακινημένα κομμάτια» pairs a missing track
    that holds your work with a present one that is the same recording (same fingerprint, length within
    3 s); only a pair you confirm is merged, and no file is touched.
-6. **Set Builder** → assemble a set, see BPM/energy/darkness curves and
-   transition warnings, ask for the next track *or* a **bridge between** two
+6. **Set Builder** → assemble a set, see BPM/energy/darkness curves (energy and darkness in bands; the
+   energy line breaks where the style moves more than one rung, because energy is rated inside a track's own
+   style), the risk list («Ρίσκο»: retired, avoid, «Ρίσκο για το floor») and
+   transition warnings («Μεταβάσεις»: a BPM jump over 8, the same artist in a row, two vocal tracks in a row), ask for the next track *or* a **bridge between** two
    adjacent tracks (recommendations show every reason, including transition
    pair-note memory), record pair notes, **Mark set played**, and export. The
    «…» menu renames or deletes the set and opens «Διαχείριση sets…» (rename one,
