@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { SectionHeader } from "../components/ui/SectionHeader";
 import { LINK, PAGE, PAGE_SHELL, PANEL, PANEL_BAR, PageHeader, Pager, Pill, fmt, serviceLabel } from "../components/collections/kit";
 import { SlidersHorizontal } from "../lib/icons";
+import { EmptyState } from "../components/ui/EmptyState";
 import { cn } from "../lib/cn";
 import { isAutomaticMethod } from "../lib/automaticLinks";
 
@@ -302,7 +303,7 @@ export default function CanonicalMetadata() {
               {selectedPattern.measured_precision !== null ? `(${(selectedPattern.measured_precision * 100).toFixed(1)}%)` : ""}
             </p>
             <p className="text-xs text-cm-muted">
-              Αυτή είναι συμφωνία πηγών, όχι εκτίμηση πιθανότητας. Ελέγξτε και αποδεχτείτε 10 παραδείγματα πριν τη μαζική εφαρμογή. Τυχόν
+              Αυτή είναι συμφωνία πηγών, όχι εκτίμηση πιθανότητας. Έλεγξε και αποδέξου 10 παραδείγματα πριν τη μαζική εφαρμογή. Τυχόν
               απόρριψη ή διατήρηση τοπικών σταματά τη μαζική εφαρμογή.
             </p>
             <Button variant="outline" size="sm" disabled={busy} onClick={bulk}>
@@ -373,7 +374,7 @@ export default function CanonicalMetadata() {
           </section>
           <section className={cn(PANEL, "min-w-0 space-y-5 p-4")}>
             {!detail ? (
-              <p className="text-sm text-cm-muted">Επιλέξτε εγγραφή για πρόταση και στοιχεία.</p>
+              <EmptyState icon={SlidersHorizontal} title="Διάλεξε εγγραφή" className="border-none bg-none py-16">Θα δεις την πρόταση και τα στοιχεία της.</EmptyState>
             ) : (
               <>
                 <div className="rounded-xl border border-cm-cyan/20 bg-cm-cyan/5 p-3">

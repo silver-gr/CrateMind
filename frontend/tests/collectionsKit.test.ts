@@ -15,7 +15,7 @@ describe("Collections screens", () => {
   test("provider keys and relationship keys never reach the screen raw", () => {
     expect(serviceLabel("soundcloud")).toBe("SoundCloud");
     expect(serviceLabel("mystery")).toBe("Πηγή");
-    expect(relationshipLabels(["owned", "private"])).toBe("Δική σας · Ιδιωτική");
+    expect(relationshipLabels(["owned", "private"])).toBe("Δική σου · Ιδιωτική");
     expect(relationshipLabels(["not_a_known_key"])).toBe("");
   });
 

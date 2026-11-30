@@ -6,7 +6,7 @@ export function collectionAccountLabel(service: string, account?: string | numbe
 
 /** Provider relationship keys from a collection's provenance; unknown keys are left out rather than shown raw. */
 const RELATIONSHIPS: Record<string, string> = {
-  owned: "Δική σας",
+  owned: "Δική σου",
   private: "Ιδιωτική",
   public: "Δημόσια",
   saved: "Αποθηκευμένη",

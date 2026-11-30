@@ -6,6 +6,7 @@ import { Switch } from "../components/ui/switch";
 import { Choice, identityRequest, availabilityLabels } from "../components/CompletenessControls";
 import { LINK, PAGE, PAGE_SHELL, PANEL, PANEL_BAR, PageHeader, Pager, Pill, fmt, fmtDate, serviceLabel } from "../components/collections/kit";
 import { GitBranch } from "../lib/icons";
+import { EmptyState } from "../components/ui/EmptyState";
 import { cn } from "../lib/cn";
 import type { ChipTone } from "../lib/queryChips";
 export const relations: Record<string, string> = {
@@ -372,7 +373,7 @@ export default function CollectionProvenance() {
                   ))}
               </>
             ) : (
-              <p className="text-sm text-cm-muted">Επιλέξτε σχέση για τεκμήρια, διαφορές και αντιστοιχία θέσεων.</p>
+              <EmptyState icon={GitBranch} title="Διάλεξε σχέση" className="border-none bg-none py-16">Θα δεις τεκμήρια, διαφορές και αντιστοιχία θέσεων.</EmptyState>
             )}
           </section>
         </div>

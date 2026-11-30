@@ -15,6 +15,7 @@ import {
 } from "../components/CompletenessControls";
 import { PAGE, PAGE_SHELL, PANEL, PANEL_BAR, PageHeader, Pager, fmt, serviceLabel, LINK } from "../components/collections/kit";
 import { ShieldCheck } from "../lib/icons";
+import { MetricCard } from "../components/ui/MetricCard";
 import { cn } from "../lib/cn";
 import { statusLabel } from "../lib/labels";
 const PAGE_SIZE = 50;
@@ -187,18 +188,15 @@ export default function Recovery() {
       <div className={PAGE}>
         <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           {Object.entries(metrics).map(([key, [label, value]]) => (
-            <button
+            <MetricCard
               key={key}
-              type="button"
-              className={cn(PANEL, "group p-4 text-left transition duration-200 hover:-translate-y-0.5 hover:border-cm-cyan/30")}
+              className="w-full"
+              loading={!data}
+              value={data ? fmt(data.metrics[key]) : ""}
+              label={label}
               title={metricHints[key]}
               onClick={() => metric(value)}
-            >
-              <span className="block text-2xl font-semibold tabular-nums leading-none">
-                {data ? fmt(data.metrics[key]) : <span className="text-cm-faint">—</span>}
-              </span>
-              <span className="mt-2 block text-xs text-cm-muted transition-colors group-hover:text-cm-text">{label}</span>
-            </button>
+            />
           ))}
         </div>
         <section className={cn(PANEL, "space-y-3 p-4")}>

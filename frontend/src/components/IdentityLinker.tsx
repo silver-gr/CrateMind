@@ -182,7 +182,7 @@ export function IdentityLinker({
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>Είναι η ίδια ηχογράφηση;</DialogTitle>
-            <DialogDescription>Συγκρίνετε έκδοση, διάρκεια και πηγές. Η σύνδεση μπορεί να αναιρεθεί από το ιστορικό.</DialogDescription>
+            <DialogDescription>Σύγκρινε έκδοση, διάρκεια και πηγές. Η σύνδεση μπορεί να αναιρεθεί από το ιστορικό.</DialogDescription>
           </DialogHeader>
           {error && (
             <div className="space-y-2">
@@ -260,7 +260,7 @@ export function IdentityLinker({
               {override ? (
                 <div className="space-y-2 rounded-lg border border-cm-amber/30 p-3">
                   <p className="text-sm">
-                    Οι πηγές έχουν διαφορετικό ISRC. Αν επαληθεύσατε ότι είναι η ίδια έκδοση, καταγράψτε την αιτία της σύνδεσης.
+                    Οι πηγές έχουν διαφορετικό ISRC. Αν επαλήθευσες ότι είναι η ίδια έκδοση, γράψε την αιτία της σύνδεσης.
                   </p>
                   <Textarea
                     aria-label="Τεκμηρίωση σύνδεσης παρά τη διαφορά ISRC"
@@ -271,7 +271,7 @@ export function IdentityLinker({
                 </div>
               ) : comparison.hard_blocks.length > 0 ? (
                 <p role="alert" className="text-sm text-cm-rose">
-                  Υπάρχει σύγκρουση έκδοσης, προηγούμενη απόρριψη ή παλιά τοπική εγγραφή. Επιλέξτε τη σωστή πηγή πριν από τη σύνδεση.
+                  Υπάρχει σύγκρουση έκδοσης, προηγούμενη απόρριψη ή παλιά τοπική εγγραφή. Διάλεξε τη σωστή πηγή πριν από τη σύνδεση.
                 </p>
               ) : null}
               {comparison.recommended_metadata_id && selectedMetadata ? (

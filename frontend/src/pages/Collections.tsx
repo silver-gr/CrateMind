@@ -5,6 +5,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "../components/ui/tabs"
 import { usePlayer } from "../lib/player";
 import { api } from "../lib/api";
 import { Disc3, Play, Plus } from "../lib/icons";
+import { EmptyState } from "../components/ui/EmptyState";
 import { cn } from "../lib/cn";
 import { LINK, PAGE, PAGE_SHELL, PANEL, PANEL_BAR, PageHeader, Pager, fmt } from "../components/collections/kit";
 import { Switch } from "../components/ui/switch";
@@ -415,7 +416,7 @@ export default function Collections() {
             {detailLoading ? (
               <LoadingLine label="Φόρτωση συλλογής…" />
             ) : !detail ? (
-              <p className="text-sm text-cm-muted">Επιλέξτε συλλογή για περιεχόμενα και τοπική διαθεσιμότητα.</p>
+              <EmptyState icon={Disc3} title="Διάλεξε συλλογή" className="border-none bg-none py-16">Θα δεις τα περιεχόμενά της και τι από αυτά υπάρχει τοπικά.</EmptyState>
             ) : (
               <>
                 <header className="space-y-2">
@@ -596,7 +597,7 @@ export default function Collections() {
                         ))}
                     </ol>
                     {!detail.entries.length && (
-                      <p className="text-sm text-cm-muted">Η συλλογή είναι κενή. Αναζητήστε ένα κομμάτι για να το προσθέσετε.</p>
+                      <p className="text-sm text-cm-muted">Η συλλογή είναι κενή. Ψάξε ένα κομμάτι για να το προσθέσεις.</p>
                     )}
                   </TabsContent>
                 </Tabs>

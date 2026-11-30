@@ -17,6 +17,7 @@ import { api } from "../lib/api";
 import { isDesktopRuntime } from "../lib/desktopRuntime";
 import { REVIEW_STATUS, shownStatus } from "../lib/automaticLinks";
 import { Layers } from "../lib/icons";
+import { EmptyState } from "../components/ui/EmptyState";
 import { cn } from "../lib/cn";
 import { identityAnchorLabel } from "../lib/labels";
 import type { ChipTone } from "../lib/queryChips";
@@ -332,7 +333,7 @@ export default function UnifiedLibrary() {
                         const c = collections.find((c) => c.id === collectionId);
                         return c ? `${sources[c.service]} · ${c.name} (${fmt(c.track_count)})` : "Συλλογή";
                       })()
-                    : `Επιλέξτε συλλογή (${fmt(collections.length)})`}
+                    : `Διάλεξε συλλογή (${fmt(collections.length)})`}
                 </span>
                 <ChevronsUpDown className="size-4 shrink-0 opacity-50" />
               </Button>
@@ -553,7 +554,7 @@ export default function UnifiedLibrary() {
           </section>
           <section className={cn(PANEL, "space-y-5 p-4")}>
             {!detail ? (
-              <p className="text-sm text-cm-muted">Επιλέξτε ένα κομμάτι για αρχεία, πηγές, συλλογές και στοιχεία συμφωνίας.</p>
+              <EmptyState icon={Layers} title="Διάλεξε κομμάτι" className="border-none bg-none py-16">Θα δεις αρχεία, πηγές, συλλογές και στοιχεία συμφωνίας.</EmptyState>
             ) : (
               <>
                 <div className="space-y-1.5">

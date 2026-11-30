@@ -151,8 +151,8 @@ export function AutomaticLinks({ onChanged }: { onChanged: () => void }) {
         </div>
         <p className="text-xs text-cm-muted">
           {kind === "link"
-            ? "Τοπικά αρχεία που το CrateMind συνέδεσε μόνο του με την εγγραφή τους στο Spotify ή στο SoundCloud. Πρώτα εμφανίζονται όσες συνδέσεις βασίστηκαν μόνο στον τίτλο. Αν μια σύνδεση είναι λάθος, πατήστε «Αναίρεση»."
-            : "Εγγραφές του Spotify και του SoundCloud που είναι το ίδιο κομμάτι και μετρούν πλέον ως μία ηχογράφηση. Αν δύο εγγραφές δεν είναι το ίδιο κομμάτι, πατήστε «Αναίρεση»."}
+            ? "Τοπικά αρχεία που το CrateMind συνέδεσε μόνο του με την εγγραφή τους στο Spotify ή στο SoundCloud. Πρώτα εμφανίζονται όσες συνδέσεις βασίστηκαν μόνο στον τίτλο. Αν μια σύνδεση είναι λάθος, πάτησε «Αναίρεση»."
+            : "Εγγραφές του Spotify και του SoundCloud που είναι το ίδιο κομμάτι και μετρούν πλέον ως μία ηχογράφηση. Αν δύο εγγραφές δεν είναι το ίδιο κομμάτι, πάτησε «Αναίρεση»."}
         </p>
         {/* A whole batch is undone only by reconciliation/auto_link.py --undo-batch, with the app closed and a verified backup. */}
         {data.batches.map((batch) => (

@@ -215,7 +215,7 @@ export function ReviewList({ section, reloadKey, onChanged }: {
         <ul ref={listRef} aria-label={HEADING[section]} className="space-y-1.5">
           {items.map((row, index) => (
             <li key={row.track_id} data-name-row={row.track_id}
-              className="rounded-xl border border-cm-contrast/8 bg-cm-contrast/[0.02] px-3 py-2">
+              className="rounded-lg border border-cm-contrast/8 bg-cm-contrast/[0.02] px-3 py-2">
               <ReviewRowBody row={row} section={section} />
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {section === "look" && !row.accepted && (

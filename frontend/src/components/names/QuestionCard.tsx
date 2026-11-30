@@ -23,7 +23,7 @@ export function QuestionCard({ question, busy, onAnswer, onUndo }: {
 
   return (
     <article aria-labelledby={headingId} data-question-id={question.id}
-      className="rounded-xl border border-cm-contrast/8 bg-cm-contrast/[0.02] p-4">
+      className="rounded-lg border border-cm-contrast/8 bg-cm-contrast/[0.02] p-4">
       <h3 id={headingId} className="text-sm leading-relaxed font-medium text-pretty text-cm-text">{question.question}</h3>
       <p className="mt-1 text-xs text-cm-muted">Αφορά {tracksText(question.track_count)}</p>
 

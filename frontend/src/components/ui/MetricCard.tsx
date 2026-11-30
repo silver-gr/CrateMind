@@ -15,6 +15,7 @@ export function MetricCard({
   onClick,
   footer,
   className,
+  title,
   animate = true,
   loading = false,
   countId,
@@ -28,6 +29,8 @@ export function MetricCard({
   onClick?: () => void;
   footer?: ReactNode;
   className?: string;
+  /** A longer explanation as the card's native tooltip, for a card too small to print it. */
+  title?: string;
   /** Count-up the value when it is a number (default true). Strings render as-is. */
   animate?: boolean;
   /** Remembers the number while the app runs (`AnimatedNumber`'s `id`): a return to the page counts only a change. */
@@ -37,6 +40,7 @@ export function MetricCard({
   return (
     <Comp
       onClick={onClick}
+      title={title}
       aria-busy={loading}
       className={cn(
         "glass group relative block overflow-hidden rounded-2xl p-4 text-left",

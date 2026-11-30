@@ -106,12 +106,12 @@ function MovedTracksSection({ moved, reload }: { moved: MovedTracks; reload: () 
         </p>
       ) : (
         <ActionContextMenu menu={pairMenu} rowSelector="[data-pair-key]" pick={row => pairs.find(pair => pairKey(pair) === row.dataset.pairKey)}>
-        <div className="space-y-1.5">
+        <div className="divide-y divide-cm-border overflow-hidden rounded-lg border border-cm-border bg-cm-contrast/[0.03]">
           {pairs.map(pair => (
             <div
               key={pairKey(pair)}
               data-pair-key={pairKey(pair)}
-              className="grid grid-cols-[1fr_auto] items-center gap-x-4 rounded-xl border border-cm-contrast/8 bg-cm-contrast/[0.02] px-3 py-2"
+              className="grid grid-cols-[1fr_auto] items-center gap-x-4 px-3 py-2"
             >
               <div className="min-w-0 space-y-1.5">
                 <MovedRow label="Παλιό (λείπει)" track={pair.old} />
@@ -122,20 +122,20 @@ function MovedTracksSection({ moved, reload }: { moved: MovedTracks; reload: () 
                   onClick={() => confirm([pair])}
                   disabled={merging}
                   variant="outline"
-                  size="sm"
-                  className="h-auto gap-1.5 border-cm-chartreuse/25 bg-cm-chartreuse/12 px-2.5 py-1 text-xs font-medium text-cm-chartreuse hover:bg-cm-chartreuse/20 hover:text-cm-chartreuse"
+                  size="xs"
+                  className="border-cm-chartreuse/25 bg-cm-chartreuse/12 font-medium text-cm-chartreuse hover:bg-cm-chartreuse/20 hover:text-cm-chartreuse"
                 >
-                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  <CheckCircle2 />
                   Είναι το ίδιο
                 </Button>
                 <Button
                   onClick={() => setAnswers([...declined, pairKey(pair)])}
                   disabled={merging}
                   variant="outline"
-                  size="sm"
-                  className="h-auto gap-1.5 border-cm-contrast/10 bg-cm-contrast/5 px-2.5 py-1 text-xs font-medium text-cm-muted hover:bg-cm-contrast/10 hover:text-cm-muted"
+                  size="xs"
+                  className="border-cm-contrast/10 bg-cm-contrast/5 font-medium text-cm-muted hover:bg-cm-contrast/10 hover:text-cm-muted"
                 >
-                  <Ban className="h-3.5 w-3.5" />
+                  <Ban />
                   Όχι
                 </Button>
               </div>
@@ -146,8 +146,8 @@ function MovedTracksSection({ moved, reload }: { moved: MovedTracks; reload: () 
       )}
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-cm-muted">
         {pairs.length > 1 && (
-          <Button onClick={() => confirm(pairs)} disabled={merging} variant="outline" size="sm" className="h-auto px-2.5 py-1 text-xs">
-            {merging ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
+          <Button onClick={() => confirm(pairs)} disabled={merging} variant="outline" size="sm">
+            {merging ? <Loader2 className="animate-spin" /> : <CheckCircle2 />}
             Επιβεβαίωση και των {count(pairs.length)}
           </Button>
         )}
@@ -250,13 +250,13 @@ export default function Duplicates() {
             {groups.map((g) => (
               <GlassPanel key={g.id} data-group-id={g.id} className="p-4">
                 <SectionHeader>{g.reason ? translateDuplicateReason(g.reason) : "Πιθανό διπλότυπο"}</SectionHeader>
-                <div className="space-y-1.5">
+                <div className="divide-y divide-cm-border overflow-hidden rounded-lg border border-cm-border bg-cm-contrast/[0.03]">
                   {g.tracks.map((t) => (
                     <div
                       key={t.track_id}
                       data-track-id={t.track_id}
                       data-group-id={g.id}
-                      className="grid grid-cols-[1fr_auto] items-center gap-x-4 rounded-xl border border-cm-contrast/8 bg-cm-contrast/[0.02] px-3 py-2"
+                      className="grid grid-cols-[1fr_auto] items-center gap-x-4 px-3 py-2"
                     >
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
@@ -284,10 +284,10 @@ export default function Duplicates() {
                       <Button
                         onClick={() => resolve(g, t.track_id, "resolved")}
                         variant="outline"
-                        size="sm"
-                        className="h-auto gap-1.5 border-cm-chartreuse/25 bg-cm-chartreuse/12 px-2.5 py-1 text-xs font-medium text-cm-chartreuse hover:bg-cm-chartreuse/20 hover:text-cm-chartreuse"
+                        size="xs"
+                        className="border-cm-chartreuse/25 bg-cm-chartreuse/12 font-medium text-cm-chartreuse hover:bg-cm-chartreuse/20 hover:text-cm-chartreuse"
                       >
-                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        <CheckCircle2 />
                         master + επίλυση
                       </Button>
                     </div>
@@ -298,9 +298,9 @@ export default function Duplicates() {
                     onClick={() => resolve(g, null, "ignored")}
                     variant="outline"
                     size="sm"
-                    className="h-auto gap-1.5 border-cm-contrast/10 bg-cm-contrast/5 px-2.5 py-1 text-xs font-medium text-cm-muted hover:bg-cm-contrast/10 hover:text-cm-muted"
+                    className="border-cm-contrast/10 bg-cm-contrast/5 font-medium text-cm-muted hover:bg-cm-contrast/10 hover:text-cm-muted"
                   >
-                    <Ban className="h-3.5 w-3.5" />
+                    <Ban />
                     Δεν είναι διπλότυπο (αγνόηση)
                   </Button>
                 </div>

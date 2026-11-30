@@ -271,7 +271,7 @@ function DecisionCardContent({ group, onChanged }: { group: Group; onChanged: ()
       </div>
       {preview && (
         <>
-          <p className="text-xs text-cm-amber">Ελέγξτε τις διαφορές πριν επιλέξετε περιεχόμενο και σειρά.</p>
+          <p className="text-xs text-cm-amber">Έλεγξε τις διαφορές πριν διαλέξεις περιεχόμενο και σειρά.</p>
           {preview.comparisons.map((c) => (
             <details key={c.source_id}>
               <summary>
@@ -364,7 +364,7 @@ function ConsolidationReviewContent({ onChanged }: { onChanged: () => void }) {
   return (
     <div className="mt-3 space-y-3">
       <p className="text-sm text-cm-muted">
-        {groups.filter((g) => g.state === "needs_review").length} ομάδες με κοινό περιεχόμενο. Ανοίξτε μία για σύγκριση.
+        {groups.filter((g) => g.state === "needs_review").length} ομάδες με κοινό περιεχόμενο. Άνοιξε μία για σύγκριση.
       </p>
       <Input
         aria-label="Αναζήτηση ομάδων ενοποίησης"
