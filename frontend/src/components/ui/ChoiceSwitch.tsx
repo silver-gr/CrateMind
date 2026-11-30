@@ -1,0 +1,148 @@
+/** React Bits / David Haz. Motion borrowed from 8252a56864a29d98e990b88e7c45bb0ddb81a124 (retrieved 2026-11-30).
+ * https://github.com/DavidHDev/react-bits/blob/8252a56864a29d98e990b88e7c45bb0ddb81a124/src/ts-tailwind/Micro/RubberSegment/RubberSegment.tsx
+ * License: MIT + Commons Clause; see src/components/backgrounds/REACT_BITS_LICENSE.txt (public/licenses/react-bits.txt).
+ * CrateMind: only RubberSegment's two-edge travel is taken (the leading edge moves first, the trailing edge follows),
+ * as two CSS transitions with no overshoot. The control itself is our ChoiceGroup: toggle buttons, tokens, wrapping.
+ * No drag, flick, rubber-band, squash, label copy or motion import.
+ */
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { cn } from "@/lib/cn";
+
+export type ChoiceTone = "cyan" | "violet" | "rose";
+export type ChoiceSwitchSize = "xs" | "sm";
+export interface ChoiceOption<T extends string> { value: T; label: ReactNode; tone?: ChoiceTone }
+
+/** A button's place inside the group, as offsetLeft/offsetTop/offsetWidth/offsetHeight give it. */
+export interface ChoiceBox { left: number; top: number; width: number; height: number }
+
+/** How long each edge of the lit box travels, and how long the trailing edge waits (upstream's lead and trail). */
+export const THUMB_TRAVEL_MS = 180;
+export const THUMB_TRAIL_MS = 40;
+
+/** Which edge starts at once and which waits: the edge on the side the box travels to leads. */
+export function thumbTransition(from: Pick<ChoiceBox, "left" | "width"> | null, to: Pick<ChoiceBox, "left" | "width">): { leftDelayMs: number; rightDelayMs: number } {
+  if (!from) return { leftDelayMs: 0, rightDelayMs: 0 };
+  const travel = to.left + to.width / 2 - (from.left + from.width / 2);
+  if (travel > 0) return { leftDelayMs: THUMB_TRAIL_MS, rightDelayMs: 0 };
+  if (travel < 0) return { leftDelayMs: 0, rightDelayMs: THUMB_TRAIL_MS };
+  return { leftDelayMs: 0, rightDelayMs: 0 };
+}
+
+/** True when the buttons no longer sit on one line: then there is no sliding box, each button lights in place. */
+export function wraps(tops: readonly number[]): boolean {
+  return tops.some(top => top !== tops[0]);
+}
+
+/** The lit box's inset inside a group `groupWidth` wide, or null when the button is not laid out (a hidden section). */
+export function thumbInset(box: ChoiceBox | null, groupWidth: number): { left: number; right: number; top: number; height: number } | null {
+  if (!box || box.width <= 0 || box.height <= 0) return null;
+  return { left: box.left, right: Math.max(0, groupWidth - box.left - box.width), top: box.top, height: box.height };
+}
+
+const GROUP: Record<ChoiceSwitchSize, string> = {
+  xs: "relative inline-flex items-center rounded-lg border surface-field p-0.5",
+  sm: "relative inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-lg border surface-field p-0.5",
+};
+const BUTTON: Record<ChoiceSwitchSize, string> = {
+  xs: "h-6 px-2.5 disabled:opacity-40",
+  sm: "h-7 px-3 disabled:opacity-50",
+};
+const INK: Record<ChoiceTone, string> = { cyan: "aria-pressed:text-cm-cyan", violet: "aria-pressed:text-cm-violet", rose: "aria-pressed:text-cm-rose" };
+/* The lit look, on the pressed button itself while there is no sliding box (first paint, a wrapped group). */
+const LIT_PRESSED: Record<ChoiceTone, string> = {
+  cyan: "aria-pressed:bg-cm-cyan/14 aria-pressed:shadow-[inset_0_0_0_1px_oklch(from_var(--cm-cyan)_l_c_h/0.3)]",
+  violet: "aria-pressed:bg-cm-violet/14 aria-pressed:shadow-[inset_0_0_0_1px_oklch(from_var(--cm-violet)_l_c_h/0.3)]",
+  rose: "aria-pressed:bg-cm-rose/14 aria-pressed:shadow-[inset_0_0_0_1px_oklch(from_var(--cm-rose)_l_c_h/0.3)]",
+};
+const LIT_THUMB: Record<ChoiceTone, string> = {
+  cyan: "bg-cm-cyan/14 shadow-[inset_0_0_0_1px_oklch(from_var(--cm-cyan)_l_c_h/0.3)]",
+  violet: "bg-cm-violet/14 shadow-[inset_0_0_0_1px_oklch(from_var(--cm-violet)_l_c_h/0.3)]",
+  rose: "bg-cm-rose/14 shadow-[inset_0_0_0_1px_oklch(from_var(--cm-rose)_l_c_h/0.3)]",
+};
+
+interface Thumb { left: number; right: number; top: number; height: number; leftDelayMs: number; rightDelayMs: number; slide: boolean }
+
+export interface ChoiceSwitchProps<T extends string> {
+  value: T;
+  options: readonly ChoiceOption<T>[];
+  onChange: (value: T) => void;
+  ariaLabel: string;
+  disabled?: boolean;
+  /** xs: 24 px buttons (the bulk bar); sm: 28 px (Settings' ChoiceGroup). */
+  size?: ChoiceSwitchSize;
+  className?: string;
+}
+
+/**
+ * ChoiceGroup with a lit box that slides to the option picked (about 0.2 s, the leading edge first). It reads and
+ * works exactly as ChoiceGroup: toggle buttons in a group. Under reduced motion, on first paint and after a resize
+ * the box jumps; while the buttons wrap onto two lines each lights in place, as ChoiceGroup does.
+ */
+export function ChoiceSwitch<T extends string>({ value, options, onChange, ariaLabel, disabled, size = "sm", className }: ChoiceSwitchProps<T>) {
+  const groupRef = useRef<HTMLDivElement>(null);
+  const last = useRef<{ box: ChoiceBox; value: T } | null>(null);
+  const [thumb, setThumb] = useState<Thumb | null>(null);
+  const index = options.findIndex(option => option.value === value);
+  const tone = options[index]?.tone ?? "cyan";
+
+  useLayoutEffect(() => {
+    const group = groupRef.current;
+    if (!group) return undefined;
+    const place = () => {
+      const buttons = [...group.querySelectorAll<HTMLButtonElement>(":scope > button")];
+      const button = buttons[index];
+      const box = button ? { left: button.offsetLeft, top: button.offsetTop, width: button.offsetWidth, height: button.offsetHeight } : null;
+      const inset = wraps(buttons.map(b => b.offsetTop)) ? null : thumbInset(box, group.clientWidth);
+      if (!inset || !box) {
+        last.current = null;
+        setThumb(null);
+        return;
+      }
+      // Only a change of value slides; a new size or a first placement jumps.
+      const slide = last.current !== null && last.current.value !== value;
+      const delays = thumbTransition(slide ? last.current!.box : null, box);
+      last.current = { box, value };
+      setThumb(prev => (prev && prev.left === inset.left && prev.right === inset.right && prev.top === inset.top && prev.height === inset.height ? prev : { ...inset, ...delays, slide }));
+    };
+    place();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(place);
+    observer.observe(group);
+    for (const button of group.querySelectorAll(":scope > button")) observer.observe(button);
+    return () => observer.disconnect();
+  }, [index, value, options.length]);
+
+  return (
+    <div ref={groupRef} role="group" aria-label={ariaLabel} data-slot="choice-switch" data-thumb={thumb ? "" : undefined} className={cn(GROUP[size], className)}>
+      {thumb && (
+        <span
+          aria-hidden="true"
+          data-instant={thumb.slide ? undefined : ""}
+          style={{ left: thumb.left, right: thumb.right, top: thumb.top, height: thumb.height, "--cs-l": `${thumb.leftDelayMs}ms`, "--cs-r": `${thumb.rightDelayMs}ms` } as CSSProperties}
+          className={cn(
+            "pointer-events-none absolute rounded-md [transition:left_180ms_var(--ease-out)_var(--cs-l),right_180ms_var(--ease-out)_var(--cs-r),background-color_120ms_ease,box-shadow_120ms_ease] data-[instant]:[transition:none] motion-reduce:[transition:none]",
+            LIT_THUMB[tone],
+          )}
+        />
+      )}
+      {options.map(option => (
+        <button
+          key={option.value}
+          type="button"
+          aria-pressed={value === option.value}
+          disabled={disabled}
+          onClick={() => onChange(option.value)}
+          className={cn(
+            "relative cursor-pointer rounded-md text-xs font-medium text-cm-muted duration-(--cm-dur-fast) hover:text-cm-text focus-visible:ring-2 focus-visible:ring-cm-cyan/60 focus-visible:outline-none disabled:pointer-events-none",
+            BUTTON[size],
+            INK[option.tone ?? "cyan"],
+            // With the box in place only the text colour eases: the button's own lit look goes at once, so the two never overlap.
+            thumb ? "transition-[color]" : cn("transition-[background-color,color,box-shadow]", LIT_PRESSED[option.tone ?? "cyan"]),
+          )}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}
