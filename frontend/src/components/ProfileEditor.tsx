@@ -67,21 +67,7 @@ export const SUBSTYLE_INFO: Record<string, { bpm: string; description: string }>
   "zenonesque": { bpm: "125–140", description: "Minimal και groovy: funky μπάσα, λεπτομερείς υφές (από το ύφος της Zenon Records)." },
 };
 
-export const BREAKDOWNS = [
-  "no break", "short break", "long melodic break", "fakeout", "cinematic",
-];
-
-export const TOLERANCES = [
-  "native", "can_push_up", "can_push_down", "do_not_warp", "huge",
-];
-
 export { ProfileSelect } from "./ProfileSelect";
-
-export const BOOL_FIELDS: { key: keyof Profile; label: string }[] = [
-  { key: "dramatic_transition_candidate", label: "δραματικό" },
-  { key: "can_cut_into", label: "δέχεται cut-in" },
-  { key: "can_cut_out_of", label: "βγαίνει με cut-out" },
-];
 
 const countFormat = new Intl.NumberFormat("el-GR");
 

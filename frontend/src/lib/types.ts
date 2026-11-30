@@ -640,10 +640,6 @@ export const STATUS_VALUES = [
   "unknown", "testing", "approved", "weapon", "retired", "avoid",
 ];
 
-export const SET_ROLES = [
-  "builder", "bridge", "peak", "reset", "closer", "afterhours",
-];
-
 /** One automatic link (local file ↔ remote record) or fold (two remote records) from GET /identity/automatic-links. */
 export interface AutomaticLinkRow {
   left_id: string;

@@ -4,6 +4,8 @@
  */
 export {
   LayoutDashboard,
+  LogIn,
+  LogOut,
   MousePointerClick,
   ListEnd,
   Library as LibraryIcon,
