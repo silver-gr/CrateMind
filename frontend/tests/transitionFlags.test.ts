@@ -124,6 +124,16 @@ describe("keyClashBars", () => {
     expect(keyClashBars(key("8A"), unsure, params())).toBeNull();
     expect(keyClashBars(key("8A"), key("3B"), params({ preset: "none" }))).toBeNull();
   });
+  test("two «υφή» tracks are never flagged; one «υφή» side, or a side without a rating, is flagged as before", () => {
+    const rated = (key_text: string, melody: number | null) => ({ key_text, melody });
+    for (const [a, b] of [[2, 2], [0, 3], [3, 1]]) expect(keyClashBars(rated("8A", a), rated("3B", b), params())).toBeNull();
+    expect(keyClashBars(rated("8A", 2), rated("3B", 5), params())).toBe(16);
+    expect(keyClashBars(rated("8A", 8), rated("3B", 2), params())).toBe(16);
+    expect(keyClashBars(rated("8A", 2), rated("3B", null), params())).toBe(16);
+    expect(keyClashBars(rated("8A", 2), key("3B"), params())).toBe(16);
+    expect(keyClashBars(rated("8A", 5), rated("3B", 8), params())).toBe(16);
+    expect(transitionFlags(OUT, IN, rated("8A", 2), rated("3B", 2), params(), win({ outStartS: 160, inStartS: 40 })).keyBars).toBeNull();
+  });
 });
 
 describe("transitionFlags and its chips", () => {

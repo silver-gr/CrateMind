@@ -235,6 +235,25 @@ test("the energy meter: a band press gives the band's write in the DJ profile, t
   expect(therapy).toContain("Διέγερση 7 · κλικ για βαθμολογία");
 });
 
+test("«Απότομη αλλαγή τονικότητας»: not between two «υφή» rows in the DJ profile; therapy and one «υφή» side keep it", () => {
+  const keyed = (melodies: [number | null, number | null]): SetTrackRow[] => pair.map((row, i) => ({
+    ...row, track: { ...row.track, key_text: i ? "3B" : "8A" }, profile: { track_id: row.track.id, melody: melodies[i] } as SetTrackRow["profile"],
+  }));
+  const long = transition({ persisted: true, preset: "custom", bars: 16, eq_curve: "none" });
+  const noop = () => {};
+  const html = (melodies: [number | null, number | null], profile: "dj" | "therapy" = "dj") => renderToString(
+    <SetTimeline rows={keyed(melodies)} pairNotes={{}} onReorder={noop} onMove={noop} onRemove={noop} onPlay={noop}
+      onBridge={noop} onAddPairNote={noop} transitions={{ [pairKey(7, 8)]: long }} mixable={{ 7: true, 8: true }}
+      onEditTransition={noop} onPreviewTransition={noop} profile={profile} />,
+  );
+  const flag = "Απότομη αλλαγή τονικότητας";
+  expect(html([null, null])).toContain(flag);
+  expect(html([2, 2])).not.toContain(flag);
+  expect(html([2, 5])).toContain(flag);
+  expect(html([2, null])).toContain(flag);
+  expect(html([2, 2], "therapy")).toContain(flag);
+});
+
 test("a set row shows a voice chip for «φωνητικό» and «ομιλία» in the DJ profile only", () => {
   const noop = () => {};
   const row = (vocal_density: string | null): SetTrackRow[] => [{ ...rows[0], profile: { track_id: 7, vocal_density } as SetTrackRow["profile"] }];

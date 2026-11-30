@@ -2,6 +2,7 @@
 // data it trusts (a sure structure, phrase lines on the grid, a certain key); when that is missing it flags nothing.
 import { barSeconds, timeAfterBars, type BeatGrid } from "../beatGrid";
 import { fallbackKey, isCompatible, toCamelot, uncertainKey, type Camelot, type KeySources } from "../camelot";
+import { texturePair } from "../tasteProfile";
 import { STRUCTURE_SURE, type StructureSection, type TrackStructure } from "../trackStructure";
 import { eqAt, filterAt, volumeAt } from "./curves";
 import type { TransitionParams } from "./types";
@@ -100,10 +101,12 @@ function sureKey(track: KeySources): Camelot | null {
 /**
  * «Απότομη αλλαγή τονικότητας»: the keys are not compatible on the Camelot wheel (the recommender's key fit) and both
  * tracks' mids are heard together for more than KEY_FLAG_BARS bars of a `bars`-bar window; null otherwise or without
- * two certain keys. Needs no grid, so the set list can show it from the saved parameters.
+ * two certain keys. Needs no grid, so the set list can show it from the saved parameters. Never between two tracks rated
+ * «υφή» (`melody`, which the callers pass only in the DJ profile): with no melody in either, the keys do not clash by ear.
+ * One «υφή» side keeps the flag.
  */
 export function keyClashBars(from: KeySources, to: KeySources, p: FlagParams, bars: number = p.bars): number | null {
-  if (!mixes(p, bars)) return null;
+  if (!mixes(p, bars) || texturePair(from.melody, to.melody)) return null;
   const a = sureKey(from), b = sureKey(to);
   if (!a || !b || isCompatible(a, b)) return null;
   const together = beatsHeard(p, bars).filter(x => x.outMids && x.inMids).length / 4;

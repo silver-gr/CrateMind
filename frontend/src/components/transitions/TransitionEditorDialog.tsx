@@ -106,6 +106,8 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
   const grids = out.grid && inn.grid ? { out: out.grid, in: inn.grid } : null;
   // «Χρονισμός από τη δομή»: one preference for every transition, not part of this draft.
   const [timing, setTiming] = usePref("transitionStructureTiming");
+  // Two «υφή» tracks get no key-change flag, in the DJ profile only.
+  const dj = usePref("libraryProfile")[0] === "dj";
 
   const resolved = useMemo(() => {
     if (!grids) return null;
@@ -402,7 +404,8 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
                   rateText={formatRate(p.tempo_match ? rateIn : 1)}
                   stretch={grids && stretchChip(tempoDeviation(60 / beatOf(grids.out, outStartS), 60 / beatOf(grids.in, inStartS)), p)}
                   flags={grids && !cut ? flagChips(transitionFlags({ grid: grids.out, structure: out.structure }, { grid: grids.in, structure: inn.structure },
-                    from.track, to.track, p, { outStartS, inStartS, bars, rateIn })) : undefined}
+                    dj ? { ...from.track, melody: from.profile?.melody } : from.track,
+                    dj ? { ...to.track, melody: to.profile?.melody } : to.track, p, { outStartS, inStartS, bars, rateIn })) : undefined}
                 />
               </fieldset>
               {/* Outside the fieldset: a global switch stays usable on a «Χωρίς μετάβαση» pair. */}

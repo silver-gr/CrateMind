@@ -2,6 +2,7 @@
 import { camelotCode, fallbackKey, neighbors, toCamelot } from "./camelot";
 import { playStartMs } from "./playHistory";
 import { serializeTokens, tokenizeQuery, type QueryToken } from "./queryGrammar";
+import { bandOf, bandQuery } from "./tasteProfile";
 import { effectiveBpm } from "./tempo";
 import type { PlayHistoryEntry, Track } from "./types";
 
@@ -16,45 +17,84 @@ export function hasSortToken(query: string): boolean {
   return tokenizeQuery(query).some(t => t.field?.toLowerCase() === "sort" && SORT_FIELDS.has(t.value.toLowerCase().replace(/^-+/, "")));
 }
 
+/** What finds the «υφή» tracks; the second half of the deck chip's key term for a «υφή» deck track. */
+const TEXTURE_QUERY = bandQuery("melody", 1);
+
 /** Search terms for tracks that mix with `track`: a tempo within about 6 % and a compatible Camelot key
- * (the same, one step either way, the relative major/minor). Empty when the track has neither. */
-export function deckMatchTerms(track: Track): string[] {
+ * (the same, one step either way, the relative major/minor). Empty when the track has neither.
+ * In the DJ profile (`dj`), a deck track rated «υφή» asks for a compatible key or a «υφή» track, as ONE term
+ * (`key:… OR melody:0-3`; the search reads `a b OR c` as a and (b or c)): a key matters little between two of them. */
+export function deckMatchTerms(track: Track, dj = true): string[] {
   const terms: string[] = [];
   const bpm = effectiveBpm(track);
   if (bpm) terms.push(`bpm:${Math.floor(bpm * 0.94)}-${Math.ceil(bpm * 1.06)}`);
   const key = toCamelot((track.key_text?.trim() || fallbackKey(track))?.replace(/^~/, "").trim());
-  if (key) terms.push(`key:${[key, ...neighbors(key)].map(camelotCode).join(",")}`);
+  if (key) {
+    const keys = `key:${[key, ...neighbors(key)].map(camelotCode).join(",")}`;
+    terms.push(dj && bandOf("melody", track.melody) === 1 ? `${keys} OR ${TEXTURE_QUERY}` : keys);
+  }
   return terms;
 }
 
-const termSet = (query: string) => new Set(tokenizeQuery(query).map(t => serializeTokens([t])));
+const text = (t: QueryToken) => serializeTokens([t]);
+/** A term as its tokens' texts: one for a plain term, several for a run such as `key:… OR melody:0-3`. */
+const termRun = (term: string) => tokenizeQuery(term).map(text);
+/** Whether a deck chip's «υφή» run (`key:… OR melody:0-3`) starts at `i`. */
+const deckRunAt = (texts: readonly string[], i: number) =>
+  /^key:/i.test(texts[i]) && texts[i + 1] === "OR" && texts[i + 2] === TEXTURE_QUERY;
+/** Where `run` stands in `texts`, token after token. A plain term is not found in the key of a «υφή» run: that key
+ * belongs to the run, and taking it alone would leave the run's `melody:0-3` behind. */
+function runStarts(texts: readonly string[], run: readonly string[]): number[] {
+  const starts: number[] = [];
+  for (let i = 0; i + run.length <= texts.length; i++) {
+    if (run.every((r, k) => texts[i + k] === r) && !(run.length === 1 && deckRunAt(texts, i))) starts.push(i);
+  }
+  return starts;
+}
 
 export function termsActive(query: string, terms: readonly string[]): boolean {
-  const present = termSet(query);
-  return terms.length > 0 && terms.every(term => present.has(term));
+  const texts = tokenizeQuery(query).map(text);
+  return terms.length > 0 && terms.every(term => runStarts(texts, termRun(term)).length > 0);
 }
 
 const isOr = (t: QueryToken) => !t.field && !t.neg && !t.quoted && t.value === "OR";
 
 /** Removes the terms when they are all there; otherwise adds them in place of any positive filter on a `replace` field
  * (`bpm:` / `key:` by default, for the deck-match chips; none for a tag chip). A removed term takes one `OR` next to it
- * along, so the OR never joins two other terms. */
+ * along, so the OR never joins two other terms. A term that holds an OR (the deck chip's `key:… OR melody:0-3`) is a
+ * run: it is there only token after token, and it goes as a whole; adding a `key:` term also takes an earlier such run
+ * out as a whole, and never a `melody:0-3` that stands anywhere else. */
 export function toggleTerms(query: string, terms: readonly string[], replace: readonly string[] = ["bpm", "key"]): string {
   const active = termsActive(query, terms);
-  const removed = (t: QueryToken) => active
-    ? terms.includes(serializeTokens([t]))
-    : !t.neg && replace.includes(t.field?.toLowerCase() ?? "");
+  const tokens = tokenizeQuery(query);
+  const texts = tokens.map(text);
+  const replaced = (t: QueryToken) => !t.neg && replace.includes(t.field?.toLowerCase() ?? "");
+  // How many tokens go from each place: 1 for a plain term, the run's length for a run.
+  const spans = new Map<number, number>();
+  if (active) {
+    for (const term of terms) {
+      const run = termRun(term);
+      for (const at of runStarts(texts, run)) spans.set(at, Math.max(spans.get(at) ?? 0, run.length));
+    }
+  } else {
+    tokens.forEach((t, i) => {
+      if (!replaced(t)) return;
+      spans.set(i, deckRunAt(texts, i) && isOr(tokens[i + 1]) ? 3 : 1);
+    });
+  }
   const kept: QueryToken[] = [];
   let dropNextOr = false;
-  for (const t of tokenizeQuery(query)) {
-    if (removed(t)) {
+  for (let i = 0; i < tokens.length; i++) {
+    const span = spans.get(i);
+    if (span) {
       if (kept.length && isOr(kept[kept.length - 1])) kept.pop();
       else dropNextOr = true;
-    } else if (dropNextOr && isOr(t)) {
+      i += span - 1;
+    } else if (dropNextOr && isOr(tokens[i])) {
       dropNextOr = false;
     } else {
       dropNextOr = false;
-      kept.push(t);
+      kept.push(tokens[i]);
     }
   }
   return serializeTokens(active ? kept : [...kept, ...tokenizeQuery(terms.join(" "))]);

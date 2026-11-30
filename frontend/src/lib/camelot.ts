@@ -101,6 +101,8 @@ export type KeySources = {
   key_analyzed?: string | null;
   key_analyzed_confidence?: number | null;
   key_analyzed_method?: string | null;
+  /** The stored «Μελωδία» rating, given only in the DJ profile: two «υφή» tracks get no key-change flag. */
+  melody?: number | null;
 };
 
 // Mirrors OWN_KEY_MIN_CONFIDENCE and CALIBRATED_KEY_METHODS in backend/app/services/musical_key.py.

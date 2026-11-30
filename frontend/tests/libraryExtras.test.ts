@@ -13,6 +13,51 @@ describe("deck match terms", () => {
     expect(deckMatchTerms(track({ bpm: 143, key_text: "Am" }))).toEqual(["bpm:134-152", "key:8A,9A,7A,8B"]);
   });
 
+  const tex = ["bpm:134-152", "key:8A,9A,7A,8B OR melody:0-3"];
+
+  test("a «υφή» deck track asks for a compatible key or a «υφή» track, as one term, in the DJ profile only", () => {
+    expect(deckMatchTerms(track({ bpm: 143, key_text: "Am", melody: 2 }))).toEqual(tex);
+    expect(deckMatchTerms(track({ bpm: 143, key_text: "Am", melody: 0 }))).toEqual(tex);
+    for (const melody of [5, 8, null]) {
+      expect(deckMatchTerms(track({ bpm: 143, key_text: "Am", melody }))).toEqual(["bpm:134-152", "key:8A,9A,7A,8B"]);
+    }
+    expect(deckMatchTerms(track({ bpm: 143, key_text: "Am", melody: 2 }), false)).toEqual(["bpm:134-152", "key:8A,9A,7A,8B"]);
+    // Without a key there is nothing to widen.
+    expect(deckMatchTerms(track({ bpm: 143, melody: 2 }))).toEqual(["bpm:134-152"]);
+  });
+
+  test("the «υφή» term is added, found and removed as a whole run", () => {
+    const on = toggleTerms("energy:8-9", tex);
+    expect(on).toBe("energy:8-9 bpm:134-152 key:8A,9A,7A,8B OR melody:0-3");
+    expect(termsActive(on, tex)).toBe(true);
+    expect(toggleTerms(on, tex)).toBe("energy:8-9");
+    // The run's tokens apart, or in another order, are not the chip.
+    expect(termsActive("bpm:134-152 key:8A,9A,7A,8B melody:0-3", tex)).toBe(false);
+    expect(termsActive("bpm:134-152 melody:0-3 OR key:8A,9A,7A,8B", tex)).toBe(false);
+    // The plain chip is not lit by the «υφή» one's query, whose key belongs to the run; its click replaces the run.
+    const plain = ["bpm:134-152", "key:8A,9A,7A,8B"];
+    expect(termsActive(on, plain)).toBe(false);
+    expect(toggleTerms(on, plain)).toBe("energy:8-9 bpm:134-152 key:8A,9A,7A,8B");
+  });
+
+  test("another deck's chip takes an earlier «υφή» run out as a whole", () => {
+    expect(toggleTerms("bpm:134-152 key:8A,9A,7A,8B OR melody:0-3", ["bpm:140-155", "key:1A,2A,12A,1B"]))
+      .toBe("bpm:140-155 key:1A,2A,12A,1B");
+    expect(toggleTerms("role:peak bpm:134-152 key:8A,9A,7A,8B OR melody:0-3 energy:8", ["bpm:140-155", "key:1A,2A,12A,1B OR melody:0-3"]))
+      .toBe("role:peak energy:8 bpm:140-155 key:1A,2A,12A,1B OR melody:0-3");
+  });
+
+  test("a melody:0-3 typed elsewhere is never touched", () => {
+    const on = toggleTerms("melody:0-3 role:bridge", tex);
+    expect(on).toBe("melody:0-3 role:bridge bpm:134-152 key:8A,9A,7A,8B OR melody:0-3");
+    expect(toggleTerms(on, tex)).toBe("melody:0-3 role:bridge");
+    expect(toggleTerms("melody:0-3 role:bridge key:1A", ["key:2A"])).toBe("melody:0-3 role:bridge key:2A");
+  });
+
+  test("a run between two other OR terms leaves one OR behind", () => {
+    expect(toggleTerms("role:peak OR key:8A,9A,7A,8B OR melody:0-3 OR energy:9 bpm:134-152", tex)).toBe("role:peak OR energy:9");
+  });
+
   test("the fallback key and the wheel wrap", () => {
     expect(deckMatchTerms(track({ key_djay: "12B" }))).toEqual(["key:12B,1B,11B,12A"]);
   });

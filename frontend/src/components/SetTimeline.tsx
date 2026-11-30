@@ -206,7 +206,11 @@ export default function SetTimeline({
           curBpm != null && nextBpm != null ? Math.round(nextBpm - curBpm) : null;
         const stretch = transition && curBpm != null && nextBpm != null ? stretchChip(tempoDeviation(curBpm, nextBpm), transition) : null;
         // The list has no grids or structures, so only the key check (it needs the keys and the saved curves) shows here.
-        const flags = transition && next ? flagChips({ keyBars: keyClashBars(row.track, next.track, transition) }) : [];
+        // The melody goes in only in the DJ profile: two «υφή» neighbours get no key flag there.
+        const dj = libraryProfile === "dj";
+        const flags = transition && next ? flagChips({ keyBars: keyClashBars(
+          dj ? { ...row.track, melody: row.profile?.melody } : row.track,
+          dj ? { ...next.track, melody: next.profile?.melody } : next.track, transition) }) : [];
 
         return (
           <TimelineItem
