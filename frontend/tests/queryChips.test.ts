@@ -41,6 +41,10 @@ describe("query chips name the DJ profile's bands", () => {
     ]);
   });
 
+  test("the measured queue's token reads in Greek, negated too", () => {
+    expect(labels("needs_downbeat -needs_downbeat", "dj")).toEqual(["χρειάζεται downbeat", "όχι χρειάζεται downbeat"]);
+  });
+
   test("a typed token of a retired field still shows what it means", () => {
     expect(labels("tolerance:huge dramatic weirdness:7+ break:long", "dj")).toEqual(["ανοχή μεγάλο", "δραματικό", "ιδιορρυθμία ≥ 7", "long break"]);
   });

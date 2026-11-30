@@ -24,6 +24,14 @@ describe("queue filters", () => {
     expect(dj).toContainEqual({ label: "Δοκιμή", q: "testing" });
     expect(dj).toContainEqual({ label: "Υποψήφιες γέφυρες", q: "role:bridge" });
     expect(dj.map(f => f.label)).not.toContain("Μεγάλο blend");
+    // «Χρειάζονται downbeat» stands after the fast-rating catch-up, in the DJ profile only; it is not a progress queue.
+    expect(dj.map(f => f.q).slice(4, 7)).toEqual(["role:bridge", "no_energy -never_played", "needs_downbeat"]);
+    expect(dj).toContainEqual({ label: "Χρειάζονται downbeat", q: "needs_downbeat" });
+    expect(queueFilters([purpose], "therapy").map(f => f.q)).not.toContain("needs_downbeat");
+    const page = readFileSync(new URL("../src/pages/TaggingQueue.tsx", import.meta.url), "utf8");
+    expect(page).toContain("needs_downbeat: AudioWaveform,");
+    expect(page).toContain("const PROGRESS_QUEUE = /^(untagged|-[a-z][a-z0-9_]*:\\*)$/;");
+    expect(/^(untagged|-[a-z][a-z0-9_]*:\*)$/.test("needs_downbeat")).toBe(false);
     expect(dj.map(f => f.q).join(" ")).not.toContain("tolerance");
     expect(dj).toContainEqual({ label: "Χωρίς Θεραπευτικός στόχος", q: "-purpose:*" });
     expect(queueFilters([], "therapy").map(f => f.q)).toEqual(["", "untagged", "testing", "status:unknown"]);

@@ -19,7 +19,7 @@ The track's taste profile is rebuilt around what a DJ can rate in four presses a
 > - **On «Χαρακτηρισμός tracks», keys 9, 0 and P do nothing in the DJ profile.** Energy is 1–5, darkness Shift + 1–5, and 6–8 are now the melody bands.
 > - **The controller's AUTO LOOP and SAMPLE pads write other things than before** (see Changed). The new pad layout is not yet tried on the controller.
 > - **The search word `risky` is now a filter,** as `approved` is, and no longer free text.
-> - **«Mix» can read «άγνωστο»:** a track that is not analysed yet, or whose grid was measured before 27 November (before CrateMind checked the first beat of the bar). Your own downbeat or «Επανανάλυση» settles it.
+> - **«Mix» can read «άγνωστο»:** a track that is not analysed yet, or whose grid was measured before 27 November (before CrateMind checked the first beat of the bar). Such a grid is not in the queue «Χρειάζονται downbeat» either; your own downbeat or «Επανανάλυση» settles it.
 > - **The therapy profile is unchanged:** its editor, sliders, keys, pads and vocabulary are as they were.
 > - **An older version on the same library:** the profile has no new column, so 0.9.0 still opens the library and exchange files go both ways. It shows the old editors, a track whose role is «άνοιγμα» reads there as «opener», and it does not show «Φωνή» or «Ρίσκο για το floor».
 
@@ -37,6 +37,7 @@ The track's taste profile is rebuilt around what a DJ can rate in four presses a
 - **A DJ vocabulary, «Χαρακτήρας»** — «Ρυθμίσεις» › «Metadata» › «Λεξιλόγια» has a button that loads eight optional words («υπνωτικό», «παιχνιδιάρικο», «ανατολίτικο», «οργανικό», «τελετουργικό», «μελωδικό break», «κινηματογραφικό break», «fakeout»). Nothing scores them.
 - **Two CSV columns** — the CSV export ends with `vocal_density` and `crowd_risk`; no existing column moved.
 - **«Έτοιμο για mix»** — «Μετρημένα» in the inspector and «Στοιχεία κομματιού» on «Χαρακτηρισμός tracks» say whether a track is ready for a mix, by the checks the decks already make: a grid Sync trusts, a first beat of the bar that CrateMind knows or you set, and a sure structure. Otherwise they say what is missing: «Χρειάζεται downbeat», «Αβέβαιο grid», «Αβέβαιη δομή».
+- **The queue «Χρειάζονται downbeat»** — on «Χαρακτηρισμός tracks», the tracks whose CrateMind grid does not know which beat is the first of the bar and that have no downbeat from you: the one fix you make by hand. The search word `needs_downbeat` finds the same tracks.
 - **«Μεγαλύτερο break»** — the longest break of the measured structure in bars, with «≈» because the structure hears only the bass; «άγνωστο» without a sure structure.
 
 ### Changed

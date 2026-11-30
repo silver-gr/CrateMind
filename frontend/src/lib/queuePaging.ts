@@ -23,6 +23,8 @@ export function queueFilters(facets: readonly Facet[], profile: LibraryProfile =
       { label: "Υποψήφιες γέφυρες", q: "role:bridge" },
       // Played tracks that still have no energy: the catch-up for the decks' fast rating.
       { label: "Παιγμένα χωρίς ενέργεια", q: "no_energy -never_played" },
+      // The one fix a DJ makes by hand for a mix: CrateMind's own grid is guessing the bar line and no downbeat is set.
+      { label: "Χρειάζονται downbeat", q: "needs_downbeat" },
     ]),
     ...facets.map(facet => ({ label: `Χωρίς ${facet.label}`, q: `-${facet.key}:*` })),
   ];

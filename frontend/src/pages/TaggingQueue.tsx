@@ -53,6 +53,7 @@ import { RIGHT_PANEL_KEY, usePagePanel } from "../lib/pagePanels";
 import { ResizeHandle } from "../components/ui/ResizeHandle";
 import {
   Activity,
+  AudioWaveform,
   Ban,
   CheckCircle2,
   ChevronDown,
@@ -97,6 +98,7 @@ const FILTER_ICONS: Record<string, ComponentType<{ className?: string }>> = {
   testing: Headphones,
   "status:unknown": Eye,
   "role:bridge": GitBranch,
+  needs_downbeat: AudioWaveform,
 };
 
 /** «Χαρακτηρισμένα x / y» is shown for queues that shrink as tracks get their values. */

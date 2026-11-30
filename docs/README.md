@@ -79,7 +79,8 @@ cd backend && uv run pytest
    «Στοιχεία κομματιού» there, and «Μετρημένα» in the Library inspector, show two facts nobody rates: «Mix»
    («Έτοιμο για mix», or what is missing: «Χρειάζεται downbeat», «Αβέβαιο grid», «Αβέβαιη δομή») and
    «Μεγαλύτερο break» («≈ 32 bars», from the measured structure, which hears only the bass). A fact that
-   cannot be measured reads «άγνωστο».
+   cannot be measured reads «άγνωστο». The queue «Χρειάζονται downbeat» (`needs_downbeat`) lists the tracks
+   whose «Mix» says «Χρειάζεται downbeat».
 5. **Duplicates** → review and resolve duplicate groups (never auto-deletes). Besides identical files and
    same artist/title at a similar length, it finds the same recording by audio fingerprint when the titles
    match: a preview of a full track, «&»/«vs»/«feat» credit spellings, «Unknown Artist» copies. A remix, edit
@@ -419,6 +420,7 @@ played_recently:14   played within the last 14 days
 never_played         play_count == 0
 untagged             no taste values yet («Χωρίς χαρακτηρισμό»: no profile row)
 no_energy            energy is empty (also with no profile yet); -no_energy: has an energy
+needs_downbeat       CrateMind's own grid is guessing the first beat of the bar and you set no downbeat
 dramatic             dramatic_transition_candidate flag set
 can_cut_into / can_cut_out_of   cut-point flags
 tolerance:huge       bpm_jump_tolerance contains "huge"

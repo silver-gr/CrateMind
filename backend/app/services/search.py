@@ -28,8 +28,8 @@ from sqlalchemy import (
 )
 from sqlmodel import Session, select
 
-from ..models import ArtistProfile, Tag, Track, TrackDJProfile, TrackTag
-from . import facets, names_show, taste_profile
+from ..models import ArtistProfile, Tag, Track, TrackBeatgrid, TrackDJProfile, TrackDownbeat, TrackTag
+from . import beatgrid_detect, facets, names_show, taste_profile
 from .artist_intelligence import confirmed_substyles
 from .canonical_library import search_ids
 from .musical_key import to_camelot
@@ -295,6 +295,22 @@ def _flag(crit):
     return lambda neg: _negate(crit, neg)
 
 
+def _needs_downbeat():
+    """«Χρειάζεται downbeat»: the grid the beatgrid route serves is CrateMind's own, its bar line is a guess
+    (a stored `downbeat_confidence` under BAR_LINE_SURE; a row with no score never matches) and the user set no
+    downbeat. The served row is chosen as `api/djay.py get_track_beatgrid` chooses it: a confident own grid, unless
+    it is from before beat lists and djay has a flexible grid. `bpm > 0` is the frontend's `buildBeatGrid` check.
+    Two subqueries over track_beatgrids and one over track_downbeats; no JSON and no structure is read."""
+    grid = TrackBeatgrid
+    djay_flexible = select(grid.track_id).where(
+        grid.source == "djay", grid.edited == False, grid.anchor_s.is_not(None), grid.straight == False)  # noqa: E712
+    guessed = select(grid.track_id).where(
+        grid.source == beatgrid_detect.SOURCE, grid.anchor_s.is_not(None), grid.bpm > 0,
+        grid.confidence >= beatgrid_detect.MIN_CONFIDENCE, grid.downbeat_confidence < beatgrid_detect.BAR_LINE_SURE,
+        or_(grid.source_version >= beatgrid_detect.LISTS_SINCE, grid.track_id.not_in(djay_flexible)))
+    return and_(Track.id.in_(guessed), Track.id.not_in(select(TrackDownbeat.track_id)))
+
+
 _BARE_TOKENS: dict[str, Any] = {
     "untagged": lambda neg: None if neg else TrackDJProfile.track_id.is_(None),
     "weapons": _flag(TrackDJProfile.personal_status == "weapon"),
@@ -309,6 +325,8 @@ _BARE_TOKENS: dict[str, Any] = {
     "can_cut_out_of": _flag(TrackDJProfile.can_cut_out_of == True),  # noqa: E712
     # «Ρίσκο για το floor»: the switch, or an old weirdness while the switch was never set. Not retired or avoid.
     "risky": _flag(taste_profile.risky_criterion()),
+    # The /tag queue «Χρειάζονται downbeat»: the same tracks whose «Mix» row says «Χρειάζεται downbeat».
+    "needs_downbeat": _flag(_needs_downbeat()),
 }
 _BARE_TOKENS.update({s: _flag(TrackDJProfile.personal_status == s) for s in _STATUS_VALUES if s not in _BARE_TOKENS})
 

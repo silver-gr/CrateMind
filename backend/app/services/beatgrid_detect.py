@@ -32,6 +32,9 @@ SOURCE = "cratemind"             # TrackBeatgrid.source for grids detected here
 VERSION = 3                      # TrackBeatgrid.source_version: bump when the method changes
 LISTS_SINCE = 2                  # from this version on a track with sections gets a beat list
 MIN_CONFIDENCE = 0.8             # below this the grid does not explain enough of the track
+# Below this `downbeat_confidence` the bar line is a guess (the other three beats together outweigh the chosen one).
+# The frontend's BAR_LINE_CONFIDENCE_MIN (lib/beatGrid.ts) is the same number: frontend/tests/barLineTwin.test.ts compares them.
+BAR_LINE_SURE = 0.5
 
 _BLOCK_FRAMES = 1024
 _WIN_BEATS = 32
