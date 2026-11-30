@@ -238,7 +238,7 @@ def test_the_key_counts_less_between_texture_tracks_and_an_unrated_track_scores_
     # both «υφή»: a quarter of the key term, and a quarter of its share of the match
     assert got(texture_clash) == (9.25, 80, ["- key clash 8a->2b (texture: both)"])
     assert got(texture_match) == (12.5, 100, ["+ key match 8a (texture: both)"])
-    assert got(texture_keyless) == (10.0, 85, [])
+    assert got(texture_keyless) == (10.0, 62, [])  # no key reason is printed, so the match does not move either
     assert got(unsure_texture) == (11.0, 100, ["+ key match 8a (uncertain key) (texture: both)"])
     # one «υφή» and the other rated: three quarters
     assert got(melodic_clash) == (7.75, 57, ["- key clash 8a->2b (texture: one)"])

@@ -344,10 +344,11 @@ def _score(track: Track, prof: Optional[TrackDJProfile], ctx: Context,
 
     # an uncertain key (the candidate's, or A's / B's) counts less, in the score and in the match
     # ... and so does the key between two «υφή» tracks (the key axis is musical fit, so the match follows)
+    # (both only beside a printed key reason: a candidate without a key keeps its match, as no line would say why)
     cand_key_weight = key_weight(track)
     s, r = key_fit(ctx.previous_key, cand_key)
     trust = cand_key_weight * ctx.previous_key_weight if r else 1.0
-    texture, note = _key_leg(ctx, ctx.previous_profile, prof)
+    texture, note = _key_leg(ctx, ctx.previous_profile, prof) if r else (1.0, "")
     score += s * trust * texture * w.key
     if r:
         reasons.append(_signed(s, r + (" (uncertain key)" if trust < 1 else "") + note))
@@ -371,7 +372,7 @@ def _score(track: Track, prof: Optional[TrackDJProfile], ctx: Context,
     if ctx.is_bridge:
         s, r = key_fit(cand_key, ctx.next_key)
         trust = cand_key_weight * ctx.next_key_weight if r else 1.0
-        texture, note = _key_leg(ctx, ctx.next_profile, prof)
+        texture, note = _key_leg(ctx, ctx.next_profile, prof) if r else (1.0, "")
         score += s * trust * texture * w.key
         if r:
             reasons.append(_signed(s, "→ into B " + r + (" (uncertain key)" if trust < 1 else "") + note))
