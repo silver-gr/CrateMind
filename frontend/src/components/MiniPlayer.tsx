@@ -559,6 +559,8 @@ export default function MiniPlayer({
     else if (engine.setLoop(plan.loop.start, plan.loop.end)) loopBeatsRef.current = plan.beats;
     else toast("Loop: δεν χωράει στο track.");
     setLoopBeats(loopBeatsRef.current); setLooping(engine.loop !== null);
+    // A loop moved on a paused deck changes no state above, so nothing would draw the lane's band again.
+    deckDrawRef.current?.();
   }
   // Pitch features need the stretch engine; an element deck is pinned at rate 1.
   function pitchEngineReady(): boolean {
@@ -1050,7 +1052,8 @@ export default function MiniPlayer({
         const rate = a.playbackRate || 1;
         const position = jogRef.current?.target
           ?? displayPosition(a.currentTime, COMPENSATE_OUTPUT_LATENCY ? playbackContext()?.outputLatency ?? 0 : 0, rate);
-        return { position, rate, cueing: a.paused || jogRef.current != null };
+        // The loop the engine runs (the deck's own, a rescued one or a transition's): the lane draws it as a band.
+        return { position, rate, cueing: a.paused || jogRef.current != null, loop: (a === engineRef.current && engineRef.current.loop) || null };
       }} />, view.wave);
   // This deck's half of the facts row under the lanes (numbers over its overview), into its own slot: a sibling of the lane's portal.
   // A quiet line in the deck's colour sets the overview apart from the numbers above it; the overview runs from rail to rail.
