@@ -733,7 +733,7 @@ export default function Library() {
             the view toggle's words, under 51rem the section names shorten, under 42rem the chips read «Deck A», under 39rem (45rem
             with the stacked layout's «Κομμάτι» button) the right-hand group takes a line of its own; only under about 30rem does the
             first row wrap. */}
-        <div ref={toolbarRef} className="@container/toolbar border-b border-cm-border bg-cm-bg-2/40 p-3">
+        <div ref={toolbarRef} className="@container/toolbar bg-cm-bg-2/40 p-3">
           <div className="flex flex-wrap items-center gap-2">
             <form
               onSubmit={(e) => {

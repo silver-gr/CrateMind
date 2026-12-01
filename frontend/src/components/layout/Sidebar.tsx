@@ -465,7 +465,7 @@ export default function Sidebar({ onFloating }: { onFloating?: (floating: boolea
         style={{ bottom: "var(--cm-player-height, 64px)" }}
         className="pointer-events-none fixed inset-x-0 z-50 flex justify-center px-3"
       >
-        <div className={cn("pointer-events-auto flex max-w-[calc(100vw-1.5rem)] items-center gap-1 overflow-x-auto rounded-t-2xl border border-b-0 border-cm-contrast/10 bg-cm-bg-2/85 px-2 py-1.5 shadow-cm-3 backdrop-blur-xl", ISLAND_ENTER)}>
+        <div className={cn("pointer-events-auto flex max-w-[calc(100vw-1.5rem)] items-center gap-1 overflow-x-auto rounded-2xl border border-cm-contrast/10 bg-cm-bg-2/85 px-2 py-1.5 shadow-cm-3 backdrop-blur-xl", ISLAND_ENTER)}>
           <NavLink to="/dashboard" tabIndex={-1} aria-hidden="true" className="block h-8 w-9 shrink-0">
             <BrandMark />
           </NavLink>
