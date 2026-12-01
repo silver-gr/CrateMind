@@ -277,7 +277,7 @@ function LibraryArtists({
               const open = result !== null && openId === row.id;
               const cardId = `${listId}-review-${row.id}`;
               return (
-                <li key={row.id} className="border-b border-cm-contrast/8 transition-[border-color] duration-150 [contain-intrinsic-size:auto_41px] [content-visibility:auto] last:border-b-0 hover:border-transparent has-[[aria-current]]:border-transparent has-[+li:hover]:border-transparent has-[+li_[aria-current]]:border-transparent">
+                <li key={row.id} className="border-b border-cm-contrast/8 transition-[border-color] duration-150 [contain-intrinsic-size:auto_37px] [content-visibility:auto] last:border-b-0 hover:border-transparent has-[[aria-current]]:border-transparent has-[+li:hover]:border-transparent has-[+li_[aria-current]]:border-transparent">
                   <div
                     className={cn(
                       "flex items-stretch rounded-md transition-[background-color] duration-150",
@@ -299,22 +299,20 @@ function LibraryArtists({
                         FOCUS,
                       )}
                     >
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[13px] leading-5 font-medium text-cm-text">
-                          {name}
-                        </span>
-                        {genre && (
-                          <span className={cn("block truncate text-[11px] leading-4", pending ? "text-cm-faint" : "text-cm-muted")}>
-                            {genre}
-                          </span>
-                        )}
+                      <span className="min-w-0 flex-1 truncate text-[13px] leading-5 font-medium text-cm-text">
+                        {name}
                       </span>
+                      {genre && (
+                        <span className={cn("max-w-[45%] shrink-0 truncate text-right text-[11px] leading-4", pending ? "text-cm-faint" : "text-cm-muted")}>
+                          {genre}
+                        </span>
+                      )}
                       {pending && (
                         <span title="Προς επιβεβαίωση" className="size-1.5 shrink-0 rounded-full bg-cm-amber">
                           <span className="sr-only">Προς επιβεβαίωση</span>
                         </span>
                       )}
-                      <span className="shrink-0 font-mono text-[11px] tabular-nums text-cm-faint">
+                      <span className="min-w-6 shrink-0 text-right font-mono text-[11px] tabular-nums text-cm-faint">
                         {row.track_count.toLocaleString("el-GR")}
                         <span className="sr-only"> κομμάτια</span>
                       </span>
