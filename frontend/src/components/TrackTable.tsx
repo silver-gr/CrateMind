@@ -274,7 +274,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
   // The column header: sticky inside the full table's scroller, whose glass blurs the rows passing under it (so that scroller has
   // no fade mask); above the compact table's scroller, which then carries the scroll fade (no horizontal scroll to follow there).
   const header = (
-    <div role="rowgroup" data-table-head style={{ minWidth: compact ? undefined : fullWidth }} className={cn("group/head h-9 min-w-0 bg-cm-glass-strong", compact ? "panel-head-edge" : "sticky top-0 z-20 border-b border-cm-contrast/10 backdrop-blur-xl")}>
+    <div role="rowgroup" data-table-head style={{ minWidth: compact ? undefined : fullWidth }} className={cn("group/head h-9 min-w-0", compact ? "" : "sticky top-0 z-20 border-b border-cm-contrast/10 bg-cm-glass-strong backdrop-blur-xl")}>
       <div role="row" className={cn("grid h-full items-center", compact && "pl-2")} style={{ gridTemplateColumns }}>
         {compact
           ? compactHeaders.map((h, i) => {
@@ -376,7 +376,14 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
       {!compact && <span aria-hidden data-table-top className="pointer-events-none absolute inset-x-0 top-0 z-30 h-4 rounded-t-2xl border-x border-t border-cm-border" />}
       {/* The header keeps clear of the rows' scrollbar by its known width (10 px, index.css ::-webkit-scrollbar): the app's
           WebKit reserved a wider gutter for `scrollbar-gutter: stable` here, which put the captions 5 px left of their columns. */}
-      {compact && <div data-compact-head className="shrink-0 pr-[10px]">{header}</div>}
+      {/* The wrapper paints the caption row's glass, edge and shadow over the panel's full width and is round at the top,
+          with a hairline cap that follows the corners (as the full table's `data-table-top`). */}
+      {compact && (
+        <div data-compact-head className="panel-head-edge shrink-0 rounded-t-2xl bg-cm-glass-strong pr-[10px]">
+          <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-4 rounded-t-2xl border-x border-t border-cm-border" />
+          {header}
+        </div>
+      )}
       {/* scroll viewport; one menu for all rows (found by data-track-index) and column headers (data-column-id) */}
       <ActionContextMenu menu={eitherMenu(rowMenu, headerMenu)} rowSelector="[data-track-index],[data-column-id]"
         pick={row => {

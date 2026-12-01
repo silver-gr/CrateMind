@@ -45,7 +45,7 @@ describe("a page's left panel as the main sidebar", () => {
     // stayed 24 px wide on every page (Chromium laid it out again); `display: none` and back gives 0. So the shell never
     // relies on the empty host collapsing: a panel says it is there, and takes that back when it hides or unmounts.
     expect(shell).toContain("const [leftOccupied, setLeftOccupied] = useState(false);");
-    expect(shell).toContain('<div ref={leftRailHost} data-page-left-rail className={cn("min-h-0 bg-cm-bg/30 light:bg-transparent", leftOccupied ? "flex" : "hidden")} />');
+    expect(shell).toContain('<div ref={leftRailHost} data-page-left-rail className={cn("min-h-0 rounded-t-2xl bg-cm-bg/30 light:bg-transparent [&>*>*>*]:rounded-t-2xl", leftOccupied ? "flex" : "hidden")} />');
     expect(rail).toContain("const occupied = toRail && !empty;");
     expect(rail).toMatch(/if \(!occupy \|\| !occupied\) return;\s+occupy\(true\);\s+return \(\) => occupy\(false\);/);
   });

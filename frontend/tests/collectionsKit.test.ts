@@ -38,7 +38,7 @@ describe("Collections screens", () => {
     const table = source("components/TrackTable.tsx");
     // The full table's header is sticky glass inside an unmasked scroller; only the compact table, whose header sits above
     // its scroller, fades.
-    expect(table).toContain('"sticky top-0 z-20 border-b border-cm-contrast/10 backdrop-blur-xl"');
+    expect(table).toContain('"sticky top-0 z-20 border-b border-cm-contrast/10 bg-cm-glass-strong backdrop-blur-xl"');
     expect(table).toContain('compact ? "scroll-fade-y overflow-x-hidden" : "overflow-x-auto"');
     expect(table.match(/scroll-fade-y/g)).toHaveLength(1);
   });
