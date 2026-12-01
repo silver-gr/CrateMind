@@ -32,6 +32,7 @@ import { QUEUE_PAGE, appendPage, hasMorePages, patchQueueRow, progressLine, queu
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { Artwork } from "../components/ui/Artwork";
 import { EmptyState } from "../components/ui/EmptyState";
+import { EmptyLibraryGate } from "../components/EmptyLibrary";
 import { GlassPanel } from "../components/ui/GlassPanel";
 import { IntelRow } from "../components/ui/IntelRow";
 import { KeyLabel } from "../components/ui/KeyBadge";
@@ -591,6 +592,13 @@ export default function TaggingQueue() {
     );
   };
 
+  // Celebrate only a queue confirmed empty after a write on this page (flash), never a cold load or a load in flight.
+  const emptyQueue = (
+    <EmptyState icon={CheckCircle2} title="Άδεια ουρά" celebrate={flash !== "" && (queueTotal === 0 || (tracks.length > 0 && !current))} className="w-full">
+      Δεν μένει track για χαρακτηρισμό εδώ.
+    </EmptyState>
+  );
+
   return (
     <div className="flex h-full flex-col" {...browse.bind}>
       {trackMenuDialogs}
@@ -972,12 +980,10 @@ export default function TaggingQueue() {
                 </div>
               </div>
             </>
-          ) : (
-            // Celebrate only a queue confirmed empty after a write on this page (flash), never a cold load or a load in flight.
-            <EmptyState icon={CheckCircle2} title="Άδεια ουρά" celebrate={flash !== "" && (queueTotal === 0 || (tracks.length > 0 && !current))} className="w-full">
-              Δεν μένει track για χαρακτηρισμό εδώ.
-            </EmptyState>
-          )}
+          ) : queueTotal === 0 ? (
+            // A queue confirmed empty: in an empty library it says how to add music, never «all done».
+            <EmptyLibraryGate className="w-full">{emptyQueue}</EmptyLibraryGate>
+          ) : emptyQueue}
           </div>
         </main>
 

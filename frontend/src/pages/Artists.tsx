@@ -19,6 +19,7 @@ import { ActionContextMenu } from "../components/ui/context-menu";
 import { GlassPanel } from "../components/ui/GlassPanel";
 import { SmartChip } from "../components/ui/SmartChip";
 import { EmptyState } from "../components/ui/EmptyState";
+import { EmptyLibraryGate } from "../components/EmptyLibrary";
 import { canAcceptArtistCandidate } from "../components/ArtistResearchEvidence";
 import { ArtistGenreResultCard } from "../components/ArtistGenreResultCard";
 import { ArtistEnrichmentProgress } from "../components/ArtistEnrichmentProgress";
@@ -314,13 +315,16 @@ export default function Artists() {
         ) : oneTrack ? (
           <OneTrackArtists rows={single.rows} error={single.error} therapy={therapy} onLibrary={openLibrary} menu={artistMenu} />
         ) : <>
-          {filtered.length === 0 && (
+          {filtered.length === 0 && (rows.length === 0 && !query.trim() ? (
+            // No artist at all: an empty library says how to add music; a library with tracks needs its list built.
+            <EmptyLibraryGate>
+              <EmptyState icon={Tags} title="Δεν υπάρχουν καλλιτέχνες">Φτιάξε τη λίστα με «Ανανέωση λίστας».</EmptyState>
+            </EmptyLibraryGate>
+          ) : (
             <EmptyState icon={Tags} title={view === "confirmed" ? "Δεν υπάρχουν επιβεβαιωμένοι καλλιτέχνες" : view === "needs_review" || view === "unenriched" ? "Δεν υπάρχουν καλλιτέχνες προς επιβεβαίωση" : "Δεν υπάρχουν καλλιτέχνες"}>
-              {rows.length === 0 && !query.trim()
-                ? "Φτιάξε τη λίστα με «Ανανέωση λίστας»."
-                : "Δοκίμασε το φίλτρο Όλα ή άλλαξε την αναζήτηση."}
+              Δοκίμασε το φίλτρο Όλα ή άλλαξε την αναζήτηση.
             </EmptyState>
-          )}
+          ))}
           {/* Masonry without CSS columns: WebKit misplaces glass (backdrop-filter) cards inside multi-column layout.
               Cards are dealt left to right into independent column stacks. */}
           <ActionContextMenu menu={artistMenu} rowSelector="[data-artist-name]" pick={row => row.dataset.artistName}>

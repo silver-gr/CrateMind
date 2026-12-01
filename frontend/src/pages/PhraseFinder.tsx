@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { PageHeader } from "../components/ui/PageHeader";
 import { GlossaryLink } from "../components/GlossaryLink";
 import { EmptyState } from "../components/ui/EmptyState";
+import { EmptyLibraryGate } from "../components/EmptyLibrary";
 import { SearchField } from "../components/ui/SearchField";
 import { Button } from "../components/ui/button";
 import { StructureMap } from "../components/StructureMap";
@@ -130,7 +131,12 @@ export default function PhraseFinder() {
           <div className="scroll-fade-b min-h-0 flex-1 overflow-y-auto pb-24" aria-busy={tracks === null}>
             {tracks === null ? <LoadingLine label="Φόρτωση κομματιών…" className="py-8" />
               : failed ? <EmptyState icon={Search} title="Δεν φορτώθηκαν τα κομμάτια">Έλεγξε την αναζήτηση και δοκίμασε ξανά.</EmptyState>
-              : tracks.length === 0 ? <EmptyState icon={Search} title="Κανένα κομμάτι">Καμία αντιστοιχία με την αναζήτηση.</EmptyState>
+              : tracks.length === 0 ? (
+                // An empty library says how to add music; with tracks in it, the search matched nothing.
+                <EmptyLibraryGate>
+                  <EmptyState icon={Search} title="Κανένα κομμάτι">Κανένα κομμάτι δεν ταιριάζει με την αναζήτηση. Άλλαξέ τη ή σβήσε τη.</EmptyState>
+                </EmptyLibraryGate>
+              )
               : (
                 <ActionContextMenu menu={trackMenu} rowSelector="[data-track-id]"
                   pick={row => tracks.find(t => t.id === Number(row.dataset.trackId))}>

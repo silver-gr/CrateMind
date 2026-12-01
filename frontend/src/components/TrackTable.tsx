@@ -13,6 +13,7 @@ import { isKeyGroupEnd, type SortKey } from "../lib/trackSort";
 import type { GroupRow } from "../lib/libraryGrouping";
 import { Artwork } from "./ui/Artwork";
 import { CatalogLoading } from "./ui/CatalogLoading";
+import { EmptyLibraryGate } from "./EmptyLibrary";
 import { EmptyState } from "./ui/EmptyState";
 import { StatusBadge } from "./ui/StatusBadge";
 import { KeyLabel } from "./ui/KeyBadge";
@@ -392,9 +393,12 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
           // A side column gets the one calm line; only the Library's own cold load keeps the turntable.
           compact ? <LoadingLine label="Φόρτωση tracks…" /> : <CatalogLoading title="Φόρτωση βιβλιοθήκης…" />
         ) : rowCount === 0 ? (
-          <EmptyState icon={ListFilter} title="Δεν βρέθηκαν tracks" className="m-4">
-            Τρέξε scan από τις Ρυθμίσεις ή χαλάρωσε το φίλτρο.
-          </EmptyState>
+          // An empty library says how to add music; with tracks in the library, no row means the filter matched nothing.
+          <EmptyLibraryGate className="m-4">
+            <EmptyState icon={ListFilter} title="Δεν βρέθηκαν tracks" className="m-4">
+              Κανένα track δεν ταιριάζει εδώ. Χαλάρωσε το φίλτρο ή άλλαξε την αναζήτηση.
+            </EmptyState>
+          </EmptyLibraryGate>
         ) : (
           <div role="rowgroup" className={cn(STALE_FADE, loading && STALE_DIM)} style={{ height: virtualizer.getTotalSize(), width: "100%", minWidth: compact ? undefined : fullWidth, position: "relative" }}>
             {virtualizer.getVirtualItems().map((vi) => {

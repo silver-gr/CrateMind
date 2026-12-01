@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import TrackTable from "../src/components/TrackTable";
 import { preferenceStorage } from "../src/lib/preferenceStorage";
 import { formatKey, keyColor } from "../src/lib/camelot";
+import { forgetLibraryState, refreshLibraryState } from "../src/lib/libraryState";
 import type { Track } from "../src/lib/types";
 
 const fixture: Track = {
@@ -186,14 +187,25 @@ describe("TrackTable while a search runs", () => {
     expect(html).not.toContain("opacity-60 delay-200");
   });
 
-  test.each([[true, "Φόρτωση tracks…"], [false, "Φόρτωση βιβλιοθήκης…"]])("shows the turntable only on a cold load: compact=%s", (compact, title) => {
+  test.each([[true, "Φόρτωση tracks…"], [false, "Φόρτωση βιβλιοθήκης…"]])("shows the turntable only on a cold load: compact=%s", async (compact, title) => {
     const html = render({ compact, loading: true, tracks: [] });
     expect(html).toContain(title);
     // The side column waits with the one calm line; only the Library's own table keeps the turntable.
     expect(html.includes("cm-eq-bar")).toBe(!compact);
     expect(html.includes("delay-200 fill-mode-backwards")).toBe(compact);
     expect(html).not.toContain('role="rowgroup" class="transition-opacity');
-    expect(render({ compact, tracks: [] })).toContain("Δεν βρέθηκαν tracks");
+    // No rows in a library that has tracks: the filter matched nothing. In an empty library: how to add music.
+    await refreshLibraryState(async () => ({ configured: 1, connected: 1, tracks: 12, job: null }));
+    const filtered = render({ compact, tracks: [] });
+    expect(filtered).toContain("Δεν βρέθηκαν tracks");
+    expect(filtered).toContain("Χαλάρωσε το φίλτρο ή άλλαξε την αναζήτηση.");
+    expect(filtered).not.toContain("Η βιβλιοθήκη σου είναι άδεια");
+    await refreshLibraryState(async () => ({ configured: 0, connected: 0, tracks: 0, job: null }));
+    const empty = render({ compact, tracks: [] });
+    expect(empty).toContain("Η βιβλιοθήκη σου είναι άδεια");
+    expect(empty).toContain("Πρόσθεσε τη μουσική σου");
+    expect(empty).not.toContain("Δεν βρέθηκαν tracks");
+    forgetLibraryState();
   });
 
   test("the Library's count line keeps the last count, and Set Builder lets only the latest answer land", () => {

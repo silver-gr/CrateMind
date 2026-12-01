@@ -10,6 +10,7 @@ import {
 import type { NameAnswer, NameQuestion, NameQuestions, NamesStatus } from "../lib/types";
 import { PageHeader } from "../components/ui/PageHeader";
 import { EmptyState } from "../components/ui/EmptyState";
+import { EmptyLibraryGate } from "../components/EmptyLibrary";
 import { GlassPanel } from "../components/ui/GlassPanel";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { QuestionCard } from "../components/names/QuestionCard";
@@ -247,10 +248,13 @@ function QuestionsSection({ list, hasRun, intro, empty, busyQuestion, busyUndo, 
 
   if (!hasRun) {
     return (
-      <EmptyState icon={Info} title="Δεν έχει γίνει ακόμη ενημέρωση ονομάτων">
-        Οι ερωτήσεις βγαίνουν από την ενημέρωση ονομάτων. Τρέξε την από τις{" "}
-        <SettingsLink to={NAMES_SETTINGS_HREF} className="text-cm-cyan underline-offset-4 hover:underline">Ρυθμίσεις</SettingsLink>.
-      </EmptyState>
+      // An empty library has no names to clean yet: it says how to add music first.
+      <EmptyLibraryGate>
+        <EmptyState icon={Info} title="Δεν έχει γίνει ακόμη ενημέρωση ονομάτων">
+          Οι ερωτήσεις βγαίνουν από την ενημέρωση ονομάτων. Τρέξε την από τις{" "}
+          <SettingsLink to={NAMES_SETTINGS_HREF} className="text-cm-cyan underline-offset-4 hover:underline">Ρυθμίσεις</SettingsLink>.
+        </EmptyState>
+      </EmptyLibraryGate>
     );
   }
   return (

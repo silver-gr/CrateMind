@@ -50,6 +50,7 @@ import { ElectricFrame } from "../components/ui/ElectricFrame";
 import { SmartChip } from "../components/ui/SmartChip";
 import { SectionHeader } from "../components/ui/SectionHeader";
 import { EmptyState } from "../components/ui/EmptyState";
+import { EmptyLibraryGate } from "../components/EmptyLibrary";
 import { Separator } from "../components/ui/separator";
 import { IntelRow } from "../components/ui/IntelRow";
 import { Artwork } from "../components/ui/Artwork";
@@ -384,9 +385,10 @@ export default function Dashboard() {
     setKeyed(keyCounts.reduce((a, b) => a + b, 0));
   }, [therapy, loadCrates]);
 
+  // Again when a scan or an analysis ends, so the counts of a first scan arrive without leaving the page.
   useEffect(() => {
     load();
-  }, [load]);
+  }, [load, analysisTick]);
 
   useReveal(containerRef);
 
@@ -398,14 +400,15 @@ export default function Dashboard() {
   const approvedRatio = total > 0 ? (stats["approved"] ?? 0) / total           : 0;
   const weaponsRatio  = total > 0 ? (stats["weapons"]  ?? 0) / total           : 0;
 
-  // 6-tile stat strip: Tracks / characterised / not characterised / Weapons / Approved / Crates.
+  // 6-tile stat strip: Tracks / characterised / not characterised / Weapons / Approved / Crates. «…» only while a
+  // count is still loading: an empty library reads 0, never a tile that looks as if it never finished.
   const TILES: { key: string; label: string; value: number | string; tone: ChipTone; icon: IconType }[] = [
     { key: "tracks",   label: "Tracks",    value: stats["tracks"]  ?? "…",                     tone: "cyan",        icon: Music2       },
-    { key: "tagged",   label: "Χαρακτηρισμένα", value: total > 0 ? total - untaggedCt : "…",         tone: "chartreuse",  icon: CheckCircle2 },
+    { key: "tagged",   label: "Χαρακτηρισμένα", value: stats["tracks"] !== undefined ? total - untaggedCt : "…", tone: "chartreuse",  icon: CheckCircle2 },
     { key: "untagged", label: "Χωρίς χαρακτηρισμό", value: stats["untagged"] ?? "…",                    tone: "blue",        icon: Tags         },
     { key: "weapons",  label: "Bangers",      value: stats["weapons"]  ?? "…",                    tone: "amber",       icon: Trophy       },
     { key: "approved", label: "Εγκεκριμένα",value: stats["approved"] ?? "…",                   tone: "chartreuse",  icon: CheckCircle2 },
-    { key: "crates",   label: "Crates",    value: crates.length > 0 ? crates.length : "…",      tone: "violet",      icon: Boxes        },
+    { key: "crates",   label: "Crates",    value: cratesLoaded ? crates.length : "…",           tone: "violet",      icon: Boxes        },
   ];
   const tiles = therapy ? therapyStats(TILES) : TILES;
 
@@ -530,6 +533,9 @@ export default function Dashboard() {
       />
 
       <div className="space-y-6 px-6 pt-5 pb-10">
+
+        {/* An empty library: how to add music, before a page of zeros (nothing for a library with tracks). */}
+        {stats["tracks"] === 0 && <EmptyLibraryGate>{null}</EmptyLibraryGate>}
 
         {/* ── Quick search + pinned crates ─────────────────────────────────── */}
         <section data-reveal className="space-y-2.5">

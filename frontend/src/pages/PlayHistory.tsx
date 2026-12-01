@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { PageHeader } from "../components/ui/PageHeader";
 import { EmptyState } from "../components/ui/EmptyState";
+import { EmptyLibraryGate } from "../components/EmptyLibrary";
 import { Button } from "../components/ui/button";
 import { HoldButton } from "../components/ui/HoldButton";
 import { KeyLabel } from "../components/ui/KeyBadge";
@@ -81,9 +82,12 @@ export default function PlayHistory() {
           <div className="p-4 sm:p-6"><EmptyState icon={HistoryIcon} title="Δεν φορτώθηκε το ιστορικό">Δοκίμασε ξανά σε λίγο.</EmptyState></div>
         ) : !selected ? (
           <div className="p-4 sm:p-6">
-            <EmptyState icon={HistoryIcon} title="Κανένα κομμάτι ακόμα">
-              Ό,τι παίζει σε ένα deck για 30″ καταγράφεται εδώ, εκτός από όσα ακούς στον «Χαρακτηρισμό tracks».
-            </EmptyState>
+            {/* Nothing played yet: in an empty library the first thing to do is to add music. */}
+            <EmptyLibraryGate>
+              <EmptyState icon={HistoryIcon} title="Κανένα κομμάτι ακόμα">
+                Ό,τι παίζει σε ένα deck για 30″ καταγράφεται εδώ, εκτός από όσα ακούς στον «Χαρακτηρισμό tracks».
+              </EmptyState>
+            </EmptyLibraryGate>
             {hasMore && (
               <Button type="button" size="sm" variant="ghost" className="mx-auto mt-2 flex" disabled={loadingMore} onClick={() => void loadOlder()}>
                 {loadingMore ? "Φόρτωση…" : "Φόρτωσε παλιότερα"}

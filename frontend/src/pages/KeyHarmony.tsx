@@ -7,6 +7,7 @@ import { GlassPanel } from "../components/ui/GlassPanel";
 import { MetricCard } from "../components/ui/MetricCard";
 import { SectionHeader } from "../components/ui/SectionHeader";
 import { EmptyState } from "../components/ui/EmptyState";
+import { EmptyLibraryGate } from "../components/EmptyLibrary";
 import { Button, buttonVariants } from "../components/ui/button";
 import { PageHeader } from "../components/ui/PageHeader";
 import { GlossaryLink } from "../components/GlossaryLink";
@@ -141,13 +142,20 @@ export default function KeyHarmony() {
 
             {loading ? (
               <LoadingLine label="Φόρτωση κατανομής keys…" />
+            ) : stats && stats.total === 0 ? (
+              // No track at all: how to add music. (The older words stay for a state that could not be read.)
+              <EmptyLibraryGate>
+                <EmptyState icon={KeyRound} title="Η βιβλιοθήκη είναι κενή" action={
+                  <SettingsLink to="/settings?section=folders" className={buttonVariants({ variant: "outline" })}>Άνοιγμα ρυθμίσεων</SettingsLink>
+                }>
+                  Πρόσθεσε τη βιβλιοθήκη σου από τις ρυθμίσεις για να εξερευνήσεις τα keys της.
+                </EmptyState>
+              </EmptyLibraryGate>
             ) : stats && stats.keyed === 0 ? (
-              <EmptyState icon={KeyRound} title={stats.total === 0 ? "Η βιβλιοθήκη είναι κενή" : "Δεν βρέθηκαν αναγνωρίσιμα keys"} action={
-                <SettingsLink to={stats.total === 0 ? "/settings?section=folders" : "/settings?section=analysis"} className={buttonVariants({ variant: "outline" })}>Άνοιγμα ρυθμίσεων</SettingsLink>
+              <EmptyState icon={KeyRound} title="Δεν βρέθηκαν αναγνωρίσιμα keys" action={
+                <SettingsLink to="/settings?section=analysis" className={buttonVariants({ variant: "outline" })}>Άνοιγμα ρυθμίσεων</SettingsLink>
               }>
-                {stats.total === 0
-                  ? "Πρόσθεσε τη βιβλιοθήκη σου από τις ρυθμίσεις για να εξερευνήσεις τα keys της."
-                  : `Διαβάζουμε key από τα metadata ή την ανάλυση ήχου. Χωρίς key: ${fmt(stats.missing)} tracks. Μη αναγνωρίσιμες τιμές: ${fmt(stats.unrecognized)}. Μπορείς να ξεκινήσεις ανάλυση από τις ρυθμίσεις.`}
+                {`Διαβάζουμε key από τα metadata ή την ανάλυση ήχου. Χωρίς key: ${fmt(stats.missing)} tracks. Μη αναγνωρίσιμες τιμές: ${fmt(stats.unrecognized)}. Μπορείς να ξεκινήσεις ανάλυση από τις ρυθμίσεις.`}
               </EmptyState>
             ) : stats && (
               <>

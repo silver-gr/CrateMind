@@ -11,6 +11,7 @@ import { GlassPanel } from "../components/ui/GlassPanel";
 import { MetricCard } from "../components/ui/MetricCard";
 import { SectionHeader } from "../components/ui/SectionHeader";
 import { EmptyState } from "../components/ui/EmptyState";
+import { EmptyLibraryGate } from "../components/EmptyLibrary";
 import { Gauge, Bars } from "../components/ui/Gauge";
 import type { ChipTone } from "../lib/queryChips";
 import {
@@ -175,9 +176,12 @@ export default function EnergyMaps() {
 
       <div className="space-y-6 px-6 pt-5 pb-10">
         {empty ? (
-          <EmptyState icon={BarChart3} title="Κενή βιβλιοθήκη">
-            {copy.empty}
-          </EmptyState>
+          // No track at all: how to add music. (The page's own words stay for a state that could not be read.)
+          <EmptyLibraryGate>
+            <EmptyState icon={BarChart3} title="Κενή βιβλιοθήκη">
+              {copy.empty}
+            </EmptyState>
+          </EmptyLibraryGate>
         ) : (
           <>
             {/* Stat strip */}

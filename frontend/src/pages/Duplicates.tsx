@@ -9,6 +9,7 @@ import { GlassPanel } from "../components/ui/GlassPanel";
 import { SectionHeader } from "../components/ui/SectionHeader";
 import { PageHeader } from "../components/ui/PageHeader";
 import { EmptyState } from "../components/ui/EmptyState";
+import { EmptyLibraryGate } from "../components/EmptyLibrary";
 import { Button } from "@/components/ui/button";
 import { ActionContextMenu } from "../components/ui/context-menu";
 import { useTrackMenu, type TrackMenuSubject } from "../lib/menus/useTrackMenu";
@@ -241,9 +242,12 @@ export default function Duplicates() {
       <div className="min-h-0 flex-1 overflow-auto px-6 py-5 scroll-fade-y">
         {moved && <MovedTracksSection moved={moved} reload={load} />}
         {groups.length === 0 ? (
-          <EmptyState icon={Boxes} title="Δεν υπάρχουν ομάδες διπλοτύπων">
-            Τρέξε εντοπισμό για scan της βιβλιοθήκης.
-          </EmptyState>
+          // An empty library says how to add music; with tracks in it, the search for duplicates has found none or has not run.
+          <EmptyLibraryGate>
+            <EmptyState icon={Boxes} title="Δεν υπάρχουν ομάδες διπλοτύπων">
+              Πάτησε «Εντοπισμός» για να ψάξει το CrateMind διπλότυπα στη βιβλιοθήκη σου.
+            </EmptyState>
+          </EmptyLibraryGate>
         ) : (
           <ActionContextMenu menu={menu} rowSelector="[data-group-id]" pick={pick}>
           <div className="max-w-5xl space-y-4" ref={animateRef}>
