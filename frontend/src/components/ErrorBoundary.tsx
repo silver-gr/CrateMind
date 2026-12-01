@@ -49,6 +49,8 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidUpdate(previous: Props) {
+    // The reset of an error boundary: guarded by the error and a changed key, so it renders once more and stops.
+    // oxlint-disable-next-line react/no-did-update-set-state
     if (this.state.error && previous.resetKey !== this.props.resetKey) this.setState({ error: null, report: "" });
   }
 
