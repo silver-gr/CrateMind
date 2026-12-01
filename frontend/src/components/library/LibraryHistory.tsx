@@ -81,7 +81,9 @@ function LibraryHistory({ active, selectedId, onSelect, onSetSaved, trackMenu }:
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="panel-head-edge flex h-10 shrink-0 items-center gap-2 px-3">
+      <div className="panel-head-edge flex h-10 shrink-0 items-center gap-2 border-b-0 px-3">
+        {/* The list under this head starts under a cap that is round at both ends, in place of a straight hairline (as «Καλλιτέχνες»). */}
+        <span aria-hidden data-list-top className="pointer-events-none absolute inset-x-0 top-full h-4 rounded-t-2xl border-x border-t border-cm-border" />
         <p className="min-w-0 flex-1 truncate font-mono text-[11px] tabular-nums text-cm-muted">
           {plays ? playsLabel(plays.length, hasMore) : null}
         </p>

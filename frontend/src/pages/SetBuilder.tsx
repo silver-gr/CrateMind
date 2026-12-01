@@ -857,7 +857,8 @@ export default function SetBuilder() {
           style={{ width: `${candidatesWidth}px` }}
           className={`relative shrink-0 flex-col border-r border-cm-contrast/10 ${candidatesFolded ? "hidden" : "flex"}`}
         >
-          <div className="border-b border-cm-contrast/10 p-3">
+          {/* No line under this block: the list's caption row below is round at the top and draws its own edge. */}
+          <div className="p-3">
             <SectionHeader>Υποψήφια tracks</SectionHeader>
             <SearchField
               size="sm"

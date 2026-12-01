@@ -255,7 +255,9 @@ export function FacetFilterView({ facets, counts, draft, profile, collapsed, onT
   const clearable = hasPanelTokens(draft, facets, specs, tagQueries);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="panel-head-edge flex shrink-0 justify-end px-3 pt-2 pb-1.5">
+      <div className="panel-head-edge flex shrink-0 justify-end border-b-0 px-3 pt-2 pb-1.5">
+        {/* The list under this head starts under a cap that is round at both ends, in place of a straight hairline (as «Καλλιτέχνες»). */}
+        <span aria-hidden data-list-top className="pointer-events-none absolute inset-x-0 top-full h-4 rounded-t-2xl border-x border-t border-cm-border" />
         {/* aria-disabled, not `disabled`: clearing empties the panel, and a natively disabled button would drop focus. */}
         <button
           type="button"
