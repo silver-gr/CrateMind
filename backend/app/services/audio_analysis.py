@@ -659,7 +659,7 @@ def _unscored_grid():
     one measured before the score was stored (2026-11-27). The only-new grid phase measures it again,
     once: whatever a measurement stores no longer matches (a grid found carries its score, "no grid"
     has no anchor), and a failed decode stores nothing, so it is tried again like any other. It is
-    measured with the hint `refill_octave` chooses, so it comes out as the grid it was. The
+    measured with the hint `refill_octave` chooses, so on the library measured it came out as the grid it was. The
     coalesces keep it from ever being NULL, so `detect_grids` reads it as true or false."""
     grid = TrackBeatgrid
     return and_(grid.source == beatgrid_detect.SOURCE, grid.source_version == beatgrid_detect.VERSION,
@@ -671,7 +671,8 @@ def refill_octave(grid_bpm: Optional[float], hint_bpm: Optional[float]) -> Optio
     """The detector's octave hint for a grid measured again only for its bar-line score, when it must
     differ from the track's tempo without the grid (`hint_bpm`, the hint of the first measurement):
     the stored grid tempo, only where `hint_bpm` lies in another octave (a ×½ or ×2 pressed since,
-    or a corrected tag); else None, and the detector takes `hint_bpm` as it did the first time.
+    a corrected tag, or an exact 3:4 tie); else None, and the detector takes `hint_bpm` as a first
+    measurement does. A track with no tempo without the grid gets no hint; none was in the library measured.
     Both halves are measured on one library of 4,278 such grids (2026-11-30 and 2026-12-01):
     - the stored tempo as the hint for every refill changed 7 grids that the plain hint reproduces
       byte for byte (6 beat lists, whose `bpm` is a summary, and a steady grid whose stored tempo

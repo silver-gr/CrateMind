@@ -591,7 +591,9 @@ def test_an_unscored_grid_is_measured_with_the_tracks_own_tempo_unless_that_is_a
 SAME_OCTAVE = [(140.0, 140.04), (220.0, 221.0), (199.0, 199.0), (205.0, 180.0), (185.0, 185.9), (136.0, 136.0),
                (186.0, 186.0)]
 # A ×½ or ×2 pressed (or a tag corrected) since the grid was measured: the plain hint would move the grid.
-OFF_OCTAVE = [(115.0, 230.0), (140.0, 70.0), (87.5, 175.0), (148.0, 74.0), (72.0, 144.6), (150.0, 37.5)]
+# (200.0, 150.0) is an exact 3:4 tie: fold_bpm takes the lower octave on a tie, so it counts as off-octave (one such grid
+# was in the measured library and came back identical on the stored tempo).
+OFF_OCTAVE = [(115.0, 230.0), (140.0, 70.0), (87.5, 175.0), (148.0, 74.0), (72.0, 144.6), (150.0, 37.5), (200.0, 150.0)]
 
 
 @pytest.mark.parametrize("grid_bpm, hint", SAME_OCTAVE)
