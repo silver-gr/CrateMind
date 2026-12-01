@@ -36,9 +36,6 @@ export interface Prefs {
   density: "comfortable" | "compact";
   reduceMotion: boolean; // user override on top of OS setting
   defaultQueue: "untagged" | "testing" | "";
-  autoplayOnSelect: boolean;
-  exportConfirm: boolean;
-  showWaveform: boolean; // cosmetic transport waveform
   keyFormat: "camelot" | "musical" | "both";
   autoGain: boolean;
   audioLimiter: boolean;
@@ -90,9 +87,6 @@ export const DEFAULT_PREFS: Prefs = {
   density: "comfortable",
   reduceMotion: false,
   defaultQueue: "untagged",
-  autoplayOnSelect: false,
-  exportConfirm: true,
-  showWaveform: true,
   keyFormat: "camelot",
   autoGain: true,
   audioLimiter: false,

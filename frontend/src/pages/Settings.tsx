@@ -118,15 +118,12 @@ export default function Settings() {
   const [reduceMotion, setReduceMotion] = usePref("reduceMotion");
   const [defaultQueue, setDefaultQueue] = usePref("defaultQueue");
   const [libraryProfile, setLibraryProfile] = usePref("libraryProfile");
-  const [autoplayOnSelect, setAutoplayOnSelect] = usePref("autoplayOnSelect");
   const [cueSuggestions, setCueSuggestions] = usePref("cueSuggestions");
   const [deckRating, setDeckRating] = usePref("deckRating");
   const [crossfaderCurve, setCrossfaderCurvePref] = usePref("crossfaderCurve");
   const [pitchRange, setPitchRange] = usePref("pitchRange");
   const [resetOnLoad, setResetOnLoad] = usePref("resetOnLoad");
   const [loadStartPoint, setLoadStartPoint] = usePref("loadStartPoint");
-  const [exportConfirm, setExportConfirm] = usePref("exportConfirm");
-  const [showWaveform, setShowWaveform] = usePref("showWaveform");
   const [keyFormat, setKeyFormat] = usePref("keyFormat");
   const [recordingFormat, setRecordingFormat] = usePref("recordingFormat");
   const [waveformPalette, setWaveformPalette] = usePref("waveformPalette");
@@ -378,7 +375,6 @@ export default function Settings() {
                   ]}
                 />
               </SettingRow>
-              <SettingToggle label="Επιβεβαίωση πριν export" className="flex-row-reverse justify-between" checked={exportConfirm} onCheckedChange={setExportConfirm} />
             </SettingsCard>
             <SettingsCard title="Κλειδί">
               <SettingRow label="Μορφή κλειδιού" help="Για tracklist και player. Camelot: 8A · μουσικό: Am.">
@@ -449,7 +445,6 @@ export default function Settings() {
                   options={[{ value: "top", label: "Πάνω" }, { value: "bottom", label: "Κάτω, πάνω από τα decks" }]}
                 />
               </SettingRow>
-              <SettingToggle label="Κυματομορφή μεταφοράς" checked={showWaveform} onCheckedChange={setShowWaveform} />
               <SettingToggle
                 label="Η κυματομορφή ακολουθεί το EQ"
                 help="Στις μεγάλες κυματομορφές των δύο decks: όσο χαμηλώνεις LOW, MID ή HIGH, το χρώμα αυτής της ζώνης σβήνει και η κυματομορφή ξεθωριάζει. Το σχήμα της δεν αλλάζει."
@@ -475,7 +470,6 @@ export default function Settings() {
                   options={[{ value: "file", label: "Αρχή αρχείου" }, { value: "cue", label: "Πρώτο cue" }, { value: "beat", label: "Πρώτο beat" }]}
                 />
               </SettingRow>
-              <SettingToggle label="Αυτόματη αναπαραγωγή επιλογής" checked={autoplayOnSelect} onCheckedChange={setAutoplayOnSelect} />
               <SettingToggle
                 label="Μηδενισμός EQ, FILTER και FX στη φόρτωση"
                 help="Όταν φορτώνεις track σε ένα deck, τα HIGH, MID, LOW και FILTER του γυρίζουν στη μέση και το FX του σβήνει· το TRIM, τα faders και το pitch μένουν. Όχι στην επαναφορά των decks ούτε σε μίξη set. Η εφαρμογή δεν μπορεί να γυρίσει τα knobs του controller: μόλις κουνήσεις ένα, ο ήχος πάει εκεί που δείχνει το knob. Με controller, λοιπόν, σβήνει κυρίως το FX και ό,τι είχες ρυθμίσει στην οθόνη."
