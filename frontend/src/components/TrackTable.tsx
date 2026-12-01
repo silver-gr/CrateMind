@@ -367,7 +367,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
   );
 
   return (
-    <div role="table" aria-rowcount={rowCount} className={cn("flex h-full min-w-0 flex-col overflow-hidden", compact && "w-full max-w-full")}>
+    <div role="table" aria-rowcount={rowCount} className={cn("flex h-full min-w-0 flex-col overflow-hidden", compact ? "w-full max-w-full" : "rounded-t-2xl")}>
       {compact && <div className="shrink-0 overflow-y-hidden [scrollbar-gutter:stable]">{header}</div>}
       {/* scroll viewport; one menu for all rows (found by data-track-index) and column headers (data-column-id) */}
       <ActionContextMenu menu={eitherMenu(rowMenu, headerMenu)} rowSelector="[data-track-index],[data-column-id]"

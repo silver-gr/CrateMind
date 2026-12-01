@@ -62,7 +62,7 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
   const lane = (deck: "A" | "B") => (
     <div ref={deck === "A" ? waveA : waveB} data-deck-lane={deck} style={{ ...deckVar(deck), height: `${laneHeight}px` }}
       className={cn("cm-deck-lane relative overflow-hidden [&:has(>[data-deck-scroll-waveform])>[data-deck-empty]]:hidden", deck === "B" && "shadow-[inset_0_1px_0_var(--cm-wave-seam)]")}>
-      <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 z-10 w-[3px] bg-[var(--deck)] shadow-[0_0_10px_var(--deck)]" />
+      <span aria-hidden data-deck-lane-rail className={cn("pointer-events-none absolute inset-0 z-10 border-l-[3px] border-[var(--deck)] shadow-[inset_8px_0_10px_-8px_var(--deck)]", deck === "A" ? "rounded-tl-2xl" : "rounded-bl-2xl")} />
       {/* The seam between the two lanes is lane A's bottom edge, in deck A's colour and as quiet as the facts row's top line. */}
       {deck === "A" && <span aria-hidden data-deck-lane-seam className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-px bg-[var(--deck)] opacity-60" />}
       {/* The letters sit at the seam between the lanes (A's at its bottom, B's at its top), away from the facts row's own letter under lane B. */}
@@ -79,9 +79,11 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
   const facts = (deck: "A" | "B") => (
     <div ref={deck === "A" ? factsA : factsB} data-deck-facts={deck} style={factsVar(deck)}
       className={cn("@container/facts relative flex min-w-0 flex-1 px-[11px] py-[2px] [&:has(>[data-deck-facts-half])>[data-deck-facts-empty]]:hidden", factsGlass, deck === "A" && "overflow-hidden rounded-bl-2xl")}>
-      <span aria-hidden className={cn("pointer-events-none absolute inset-y-0 left-0 w-[3px] bg-[var(--deck)] shadow-[0_0_10px_var(--deck)]", deck === "A" && "opacity-45")} />
+      {deck === "A"
+        ? <span aria-hidden data-deck-facts-curve className="pointer-events-none absolute inset-0 rounded-bl-2xl border-b-2 border-l-[3px] border-[var(--deck)] opacity-50 shadow-[inset_8px_0_10px_-8px_var(--deck),inset_0_-8px_10px_-8px_var(--deck)]" />
+        : <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-[3px] bg-[var(--deck)] shadow-[0_0_10px_var(--deck)]" />}
       <span aria-hidden className={cn("pointer-events-none absolute inset-y-0 right-0 w-[3px] bg-[var(--deck)] shadow-[0_0_10px_var(--deck)]", deck === "B" && "opacity-45")} />
-      <span aria-hidden data-deck-facts-base className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[var(--deck)] shadow-[0_0_10px_var(--deck)] opacity-50" />
+      {deck === "B" && <span aria-hidden data-deck-facts-base className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[var(--deck)] shadow-[0_0_10px_var(--deck)] opacity-50" />}
       {/* The top line (lane B's bottom edge) is quieter than the rest of the frame: one pixel, no glow. */}
       <span aria-hidden data-deck-facts-top className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[var(--deck)] opacity-60" />
       {/* An empty deck's letter sits where a loaded one's does: at the centre side of its half. */}
@@ -144,7 +146,7 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
       )}
       {mode === "full" && (
         // «Διαφανές πάνελ κυματομορφών» only ever affects this screen, which exists only in full mode, where its toggle is visible.
-        <div data-deck-screen className={cn("relative shrink-0 overflow-hidden rounded-l-2xl", translucent ? "bg-[var(--cm-wave-bg-translucent)]" : "bg-[var(--cm-wave-bg)]")}>
+        <div data-deck-screen className={cn("relative shrink-0 overflow-hidden rounded-l-2xl rounded-tr-2xl", translucent ? "bg-[var(--cm-wave-bg-translucent)]" : "bg-[var(--cm-wave-bg)]")}>
           {lane("A")}
           {lane("B")}
           {/* Top edge: the same hairline as the seam above the facts row used to be. Lane B's bottom edge is the facts row's top line. */}
