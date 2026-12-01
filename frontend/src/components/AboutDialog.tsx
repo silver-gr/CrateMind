@@ -7,7 +7,9 @@ import { BrandMark } from "./layout/Sidebar";
 import { api } from "../lib/api";
 import { APP_COMMIT, APP_VERSION, onAboutRequest, runtimeLabel } from "../lib/appInfo";
 import { MAXIMIZER_BUILT } from "../lib/audio/maximizer";
-import { isDesktopRuntime } from "../lib/desktopRuntime";
+import { isDesktopRuntime, LOGS_HELP, openLogsFolder } from "../lib/desktopRuntime";
+import { toast } from "sonner";
+import { Tip } from "./ui/tooltip";
 import { cn } from "../lib/cn";
 import { Activity, ArrowUpRight, Boxes, KeyRound, Layers, ShieldCheck, SlidersHorizontal, Waypoints, X } from "../lib/icons";
 
@@ -316,6 +318,14 @@ function AboutBody() {
       <footer className="cm-about-rise shrink-0 space-y-2 border-t border-cm-border bg-cm-bg/25 px-(--about-pad) pb-3.5 pt-3" style={rise(4)}>
         <nav aria-label="Σύνδεσμοι" className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
           {LINKS.map(link => <ExternalLink key={link.href} href={link.href}>{link.label}</ExternalLink>)}
+          {isDesktopRuntime() && (
+            <Tip text={LOGS_HELP}>
+              <button type="button" onClick={() => { openLogsFolder().catch(error => toast.error((error as Error).message)); }}
+                className="rounded-sm text-xs font-medium text-cm-muted transition-colors duration-150 hover:text-cm-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cm-cyan">
+                Φάκελος logs
+              </button>
+            </Tip>
+          )}
         </nav>
         <p className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 font-mono text-[11px] text-cm-faint">
           <span className="select-text">{build}</span>

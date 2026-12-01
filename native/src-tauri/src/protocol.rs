@@ -58,6 +58,9 @@ pub enum BackendEvent {
     },
     #[serde(rename = "SHUTDOWN_COMPLETE")]
     ShutdownComplete { protocol_version: u8 },
+    /// The backend will not start, and says why in Greek (the splash shows it instead of an exit code).
+    #[serde(rename = "START_FAILED")]
+    StartFailed { protocol_version: u8, message: String },
 }
 pub fn parse_event(line: &[u8]) -> Result<BackendEvent, String> {
     if line.len() > MAX_RECORD {
@@ -79,6 +82,13 @@ mod tests {
     fn rejects_unbounded_and_unknown_records() {
         assert!(parse_event(&vec![b' '; MAX_RECORD + 1]).is_err());
         assert!(parse_event(br#"{"type":"EXEC","command":"x"}"#).is_err());
+    }
+    #[test]
+    fn a_start_failure_carries_its_reason() {
+        match parse_event("{\"type\":\"START_FAILED\",\"protocol_version\":1,\"message\":\"Η βιβλιοθήκη δεν άνοιξε\"}".as_bytes()) {
+            Ok(BackendEvent::StartFailed { protocol_version: 1, message }) => assert_eq!(message, "Η βιβλιοθήκη δεν άνοιξε"),
+            other => panic!("{other:?}"),
+        }
     }
     #[test]
     fn ids_cannot_be_paths_or_arguments() {

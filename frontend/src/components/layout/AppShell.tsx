@@ -39,6 +39,7 @@ import { useFxRack } from "../../lib/useFxRack";
 import { usePlayHistory } from "../../lib/usePlayHistory";
 import { useDeckRescue } from "../../lib/useDeckRescue";
 import { useRestoreOutcome } from "../../lib/useRestoreOutcome";
+import { useLaunchBackupWarning } from "../../lib/launchNotice";
 import { installNativeMenuGuard } from "../../lib/nativeContextMenu";
 import PwaTitlebar from "./PwaTitlebar";
 import TopBar from "./TopBar";
@@ -56,6 +57,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
   usePlayHistory();
   useDeckRescue();
   useRestoreOutcome();
+  // The library opened without today's launch backup (backend db.py LaunchBackupFailed): say why, until closed.
+  useLaunchBackupWarning();
   // Desktop app: no webview menu («Reload») outside CrateMind's own menus and text.
   useEffect(() => installNativeMenuGuard(), []);
   const single = useResizable({

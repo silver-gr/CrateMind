@@ -306,15 +306,96 @@ def backup_on_launch() -> Path | None:
             reclaim_backups(root, _settings.backup_keep, bundle)
             timings["prune"] = time.perf_counter() - mark
     if bundle is None:
-        bundle = create_backup(
-            _settings.db_file, _settings.backup_path, keep=_settings.backup_keep,
-            reuse=False, migration_revision=STARTUP_MIGRATION_REVISION, timings=timings,
-            # Settings' list of kept backups says which copy was taken ahead of a schema upgrade.
-            origin="upgrade" if reason == "schema_pending" else "launch",
-        )
+        try:
+            bundle = create_backup(
+                _settings.db_file, _settings.backup_path, keep=_settings.backup_keep,
+                reuse=False, migration_revision=STARTUP_MIGRATION_REVISION, timings=timings,
+                # Settings' list of kept backups says which copy was taken ahead of a schema upgrade.
+                origin="upgrade" if reason == "schema_pending" else "launch",
+            )
+        except Exception as exc:
+            raise LaunchBackupFailed(reason, exc) from exc
         reason = f"new:{reason}"
     launch_phase.update(backup=reason, **{k: timings.get(k, 0.0) for k in ("copy", "verify", "prune")})
     return bundle
+
+
+# ---- When the launch backup cannot be made -----------------------------------
+
+# Decision 11 of the v1.0 audit (2026-12-01), the recommended answer: when the daily launch backup cannot be made, the
+# library still opens and the page says why (`/api/health` › `launch_backup_warning`). It never opens without one before
+# a library upgrade (a schema or data migration could be pending) or when the library file is damaged; the splash then
+# says why in words. The owner may still overrule this: False refuses to open on every failed launch backup, as before.
+OPEN_WITHOUT_DAILY_BACKUP = True
+
+
+class LaunchBackupFailed(Exception):
+    """`backup_on_launch` could not make the bundle it decided on; `reason` is `_launch_skip_reason`'s cause."""
+
+    def __init__(self, reason: str, cause: BaseException):
+        super().__init__(f"launch backup failed ({reason}): {type(cause).__name__}: {cause}")
+        self.reason, self.cause = reason, cause
+
+
+class LaunchRefused(RuntimeError):
+    """The library must not open; the message is the Greek sentence the splash shows."""
+
+
+def _launch_backup_cause(cause: BaseException) -> tuple[str, str]:
+    """('space' | 'damaged' | 'other', a Greek phrase) for why the bundle was not made."""
+    import errno
+    import re
+    text = str(cause)
+    if (isinstance(cause, ValueError) and "integrity check failed" in text) or (
+            isinstance(cause, sqlite3.DatabaseError) and not isinstance(cause, sqlite3.OperationalError)):
+        return "damaged", "το αρχείο της βιβλιοθήκης φαίνεται κατεστραμμένο"
+    if (isinstance(cause, OSError) and (cause.errno == errno.ENOSPC or "Insufficient free space" in text)) or (
+            isinstance(cause, sqlite3.OperationalError) and "disk is full" in text):
+        need = re.search(r"need (\d+) bytes", text)
+        if need:
+            megabytes = max(1, round(int(need.group(1)) / (1024 * 1024)))
+            return "space", f"ο δίσκος δεν έχει αρκετό ελεύθερο χώρο (χρειάζονται περίπου {megabytes} MB)"
+        return "space", "ο δίσκος δεν έχει αρκετό ελεύθερο χώρο"
+    return "other", "ο φάκελος των αντιγράφων ασφαλείας δεν ήταν διαθέσιμος για εγγραφή"
+
+
+def launch_backup_decision(error: LaunchBackupFailed, catalog: Path) -> str:
+    """The Greek warning to open with, or raise `LaunchRefused` with the reason the library must not open."""
+    kind, cause = _launch_backup_cause(error.cause)
+    if kind == "damaged":
+        raise LaunchRefused(
+            f"Η βιβλιοθήκη δεν άνοιξε: {cause}. Δεν άλλαξε τίποτα. Τα προηγούμενα αντίγραφα ασφαλείας "
+            "βρίσκονται στον φάκελο backups της εφαρμογής.")
+    if _upgrade_pending(error.reason, catalog):
+        raise LaunchRefused(
+            "Η βιβλιοθήκη χρειάζεται αναβάθμιση για αυτή την έκδοση, και πριν από κάθε αναβάθμιση γίνεται αντίγραφο "
+            f"ασφαλείας. Το αντίγραφο δεν έγινε: {cause}. Δεν άλλαξε τίποτα. "
+            + ("Ελευθέρωσε χώρο και πάτησε «Επανάληψη εκκίνησης»." if kind == "space"
+               else "Πάτησε «Επανάληψη εκκίνησης»."))
+    if not OPEN_WITHOUT_DAILY_BACKUP:
+        raise LaunchRefused(f"Το σημερινό αντίγραφο ασφαλείας δεν έγινε: {cause}. Πάτησε «Επανάληψη εκκίνησης».")
+    kept = ("Δεν υπάρχει ακόμη κανένα αντίγραφο ασφαλείας της. " if error.reason == "no_bundle"
+            else "Τα προηγούμενα αντίγραφα μένουν όπως ήταν. ")
+    return (f"{cause[0].upper()}{cause[1:]}. Η βιβλιοθήκη άνοιξε κανονικά, χωρίς νέο αντίγραφο. {kept}"
+            + ("Ελευθέρωσε χώρο και άνοιξε ξανά την εφαρμογή για να γίνει." if kind == "space"
+               else "Άνοιξε ξανά την εφαρμογή για να δοκιμάσει πάλι."))
+
+
+def _upgrade_pending(reason: str, catalog: Path) -> bool:
+    """Could this launch change the library (a schema or a data migration)? Any doubt counts as yes."""
+    if reason in {"schema_pending", "revision"}:
+        return True
+    from .services.backup import _AUTO_IDENTITY, _sources, verify_backup
+    try:
+        sources = _sources(catalog, _AUTO_IDENTITY)
+        if schema_pending(sources["catalog"], sources.get("identity")):
+            return True
+        # `_launch_skip_reason` stops at a stale bundle before it compares the revision.
+        root = Path(_settings.backup_path).expanduser().resolve()
+        bundles = [b for b in sorted(root.glob("cratemind-*")) if b.is_dir() and not b.is_symlink()]
+        return bool(bundles) and verify_backup(bundles[-1], deep=False).get("migration_revision") != STARTUP_MIGRATION_REVISION
+    except (OSError, ValueError, KeyError, TypeError, sqlite3.Error):
+        return True
 
 
 # ---- FTS maintenance -------------------------------------------------------

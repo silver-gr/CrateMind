@@ -175,6 +175,15 @@ def main(argv=None) -> int:
             protocol.emit("HELPER_RESULT", ok=False, error=str(exc))
         else:
             print("Η υπηρεσία CrateMind δεν ξεκίνησε: " + str(exc), file=sys.stderr)
+            # The splash shows this instead of an exit code; English text stays in the log only.
+            import errno
+            reason = ("ο δίσκος είναι γεμάτος" if isinstance(exc, OSError) and exc.errno == errno.ENOSPC
+                      else str(exc).rstrip(". ") if any("\u0370" <= ch <= "\u03ff" for ch in str(exc)) else "")
+            try:
+                protocol.emit("START_FAILED", message=f"Η υπηρεσία CrateMind δεν ξεκίνησε: {reason}." if reason
+                              else "Η υπηρεσία CrateMind δεν ξεκίνησε. Η αιτία είναι γραμμένη στο αρχείο καταγραφής.")
+            except (OSError, ValueError):
+                pass
         return 1
 
 

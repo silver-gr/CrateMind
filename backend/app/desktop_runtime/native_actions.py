@@ -61,6 +61,12 @@ def native_action(req: NativeAction, request: Request):
         if path.is_symlink() or not path.is_dir():
             raise HTTPException(404, "Δεν βρέθηκε ο φάκελος του αντιγράφου ασφαλείας.")
         arguments = {"path": str(path)}
+    elif req.action == "reveal_path" and set(arguments) == {"logs"}:
+        # «Άνοιγμα φακέλου logs»: the app's own log folder, with the main log selected once it exists.
+        if arguments["logs"] is not True:
+            raise HTTPException(422, "Μη έγκυρες παράμετροι.")
+        logs = request.app.state.desktop_paths.app_data / "logs"
+        arguments = {"path": str((logs / "cratemind.log") if (logs / "cratemind.log").is_file() else logs)}
     elif req.action == "reveal_path":
         # The renderer identifies a library asset; it cannot supply an OS path.
         if set(arguments) != {"track_id"} or type(arguments["track_id"]) is not int:

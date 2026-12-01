@@ -20,10 +20,21 @@ def unavailable():
     })
 
 
+def _tell_parent_start_failed(app: FastAPI, message: str) -> None:
+    """The desktop shell shows `message` on its splash instead of an exit code (protocol START_FAILED)."""
+    protocol = getattr(app.state, "parent_protocol", None)
+    if protocol is not None:
+        try:
+            protocol.emit("START_FAILED", message=message)
+        except (OSError, ValueError):
+            pass
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     from .config import get_settings
-    from .db import backup_on_launch, get_engine, init_db, launch_phase, migrate_fts_index
+    from .db import (LaunchBackupFailed, LaunchRefused, backup_on_launch, get_engine, init_db, launch_backup_decision,
+                     launch_phase, migrate_fts_index)
     from .jobs.worker import recover_orphan_jobs
     from .services.dataset_access import DatasetLease
     from sqlmodel import Session
@@ -59,7 +70,17 @@ async def lifespan(app: FastAPI):
                 lease = stack.enter_context(DatasetLease.acquire(settings.dataset_root, "service"))
                 app.state.dataset_lease = lease
             if settings.db_file.is_file():
-                backup_on_launch()  # before additive startup migrations
+                try:
+                    backup_on_launch()  # before additive startup migrations
+                except LaunchBackupFailed as failed:
+                    # db.OPEN_WITHOUT_DAILY_BACKUP: open with a warning, or refuse with the reason in words.
+                    print(f"CrateMind: {failed}", file=sys.stderr, flush=True)
+                    try:
+                        launch_phase["backup_warning"] = launch_backup_decision(failed, settings.db_file)
+                    except LaunchRefused as refused:
+                        _tell_parent_start_failed(app, str(refused))
+                        raise
+                    launch_phase["backup"] = f"failed:{failed.reason}"
         mark = time.perf_counter()
         init_db()
         if settings.dataset_root:
@@ -197,9 +218,12 @@ def _build_app(profile: RuntimeProfile) -> FastAPI:
         @app.get("/api/health")
         def health():
             s = get_settings()
+            from .db import launch_phase
             return {"status": "ok", "library_roots": [str(r) for r in s.roots],
                     "ffprobe": bool(s.ffprobe), "fpcalc": bool(s.fpcalc),
-                    "ffmpeg": bool(s.ffmpeg), "db": str(s.db_file)}
+                    "ffmpeg": bool(s.ffmpeg), "db": str(s.db_file),
+                    # Greek: why this launch opened without its daily backup (db.launch_backup_decision), else null.
+                    "launch_backup_warning": launch_phase.get("backup_warning")}
 
         @app.get("/api/settings")
         def read_settings():

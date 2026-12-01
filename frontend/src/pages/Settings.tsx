@@ -9,7 +9,7 @@ import { Link } from "react-router-dom";
 import { Dialog as DialogPrimitive, Tabs as TabsPrimitive } from "radix-ui";
 import { toast } from "sonner";
 import { hasProviderWorkflows, useCapabilities } from "../lib/capabilities";
-import { isDesktopRuntime } from "../lib/desktopRuntime";
+import { isDesktopRuntime, LOGS_HELP, openLogsFolder } from "../lib/desktopRuntime";
 import { APP_VERSION, openAbout } from "../lib/appInfo";
 import { api } from "../lib/api";
 import type { Job } from "../lib/types";
@@ -817,6 +817,13 @@ export default function Settings() {
               <SettingRow label="Λεξικό όρων" help="Οι όροι της εφαρμογής με απλά λόγια: dB, LUFS, limiter, EQ, Sync, Camelot και άλλοι.">
                 <Button asChild variant="outline" size="sm"><Link to="/glossary">Άνοιγμα</Link></Button>
               </SettingRow>
+              {isDesktopRuntime() && (
+                <SettingRow label="Αρχείο καταγραφής" help={LOGS_HELP}>
+                  <Button variant="outline" size="sm" onClick={() => { openLogsFolder().catch(error => toast.error((error as Error).message)); }}>
+                    Άνοιγμα φακέλου logs
+                  </Button>
+                </SettingRow>
+              )}
             </SettingsCard>
           </>
         );

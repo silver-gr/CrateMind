@@ -1,4 +1,5 @@
 use crate::{
+    applog,
     process_tree::OwnedProcess,
     protocol::{self, BackendEvent, DesktopInit, Paths},
 };
@@ -120,10 +121,11 @@ fn spawn(init: &DesktopInit, arguments: &[&str]) -> Result<RunningBackend, Strin
             let mut chunk = Vec::new();
             match reader.by_ref().take(4096).read_until(b'\n', &mut chunk) {
                 Ok(0) | Err(_) => break,
-                Ok(_) => eprint!(
-                    "{}",
-                    String::from_utf8_lossy(&chunk).replace(&redacted_secret, "[redacted]")
-                ),
+                Ok(_) => {
+                    let text = String::from_utf8_lossy(&chunk).replace(&redacted_secret, "[redacted]");
+                    eprint!("{text}");
+                    applog::line("backend", &text);
+                }
             }
         }
     });
@@ -154,6 +156,12 @@ impl RunningBackend {
                 return Err("Η εκκίνηση ακυρώθηκε".into());
             }
             if let Some(code) = running.process.exited().map_err(|e| e.to_string())? {
+                // Its stdout ends with the exit, so the reader thread hands over any last record and then hangs up.
+                while let Ok(event) = running.events.recv_timeout(Duration::from_millis(500)) {
+                    if let Ok(BackendEvent::StartFailed { message, .. }) = event {
+                        return Err(message);
+                    }
+                }
                 return Err(format!("Η υπηρεσία σταμάτησε κατά την εκκίνηση ({code})"));
             }
             match running.events.recv_timeout(Duration::from_millis(100)) {
@@ -168,6 +176,14 @@ impl RunningBackend {
                 {
                     running.origin = url::Url::parse(&format!("http://127.0.0.1:{port}/")).unwrap();
                     bound = true;
+                }
+                Ok(Ok(BackendEvent::StartFailed { message, .. })) => {
+                    // Let it close its databases and the dataset lease on its own before the drop ends it.
+                    let deadline = Instant::now() + Duration::from_secs(5);
+                    while Instant::now() < deadline && !running.exited() {
+                        thread::sleep(Duration::from_millis(40));
+                    }
+                    return Err(message);
                 }
                 Ok(_) => return Err("Μη έγκυρη απάντηση εκκίνησης υπηρεσίας".into()),
                 Err(mpsc::RecvTimeoutError::Disconnected) => {

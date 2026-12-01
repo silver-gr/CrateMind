@@ -1,3 +1,4 @@
+pub mod applog;
 #[cfg(target_os = "macos")]
 pub mod master_host;
 pub mod midi;
@@ -84,10 +85,15 @@ fn host_script() -> String {
     format!("document.documentElement.dataset.nativeHost='{} {}'", std::env::consts::OS, std::env::consts::ARCH)
 }
 fn diagnostic(window: &tauri::WebviewWindow, allowed: &security::AllowedOrigin, message: &str) {
-    eprintln!("CrateMind startup diagnostic: {message}");
+    applog::note(&format!("CrateMind startup diagnostic: {message}"));
     if window.state::<Arc<Host>>().stop.load(Ordering::Acquire) { return; }
     *allowed.lock().unwrap() = None;
-    *window.state::<Diagnostic>().0.lock().unwrap() = Some(message.into());
+    // The splash names the log file, which a stranger can send (the app's own «Άνοιγμα φακέλου logs» needs the app open).
+    let shown = match storage::app_data(window.app_handle()) {
+        Ok(data) => format!("{message}\n\nΛεπτομέρειες στο αρχείο καταγραφής:\n{}", applog::path(&data).display()),
+        Err(_) => message.to_string(),
+    };
+    *window.state::<Diagnostic>().0.lock().unwrap() = Some(shown);
     // Only the bundled document receives diagnostic markup (evaluated by the splash's page-load hook); JSON quoting prevents script interpolation.
     let _ = show_splash(window);
 }
@@ -224,6 +230,8 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _, _| { let main = app.get_webview_window("main"); let splash = app.get_webview_window("splash"); let target = if splash.as_ref().is_some_and(|w| w.is_visible().unwrap_or(false)) { splash } else { main }; if let Some(window) = target { let _ = window.unminimize(); let _ = window.show(); let _ = window.set_focus(); } }))
         .setup(move |app| {
             let data = storage::app_data(app.handle()).map_err(std::io::Error::other)?;
+            applog::init(&data);
+            applog::note(&format!("CrateMind {} start ({} {})", env!("CARGO_PKG_VERSION"), std::env::consts::OS, std::env::consts::ARCH));
             #[cfg(windows)]
             updates::spawn_check(&data);
             let resources = app.path().resource_dir()?;
@@ -360,7 +368,7 @@ pub fn run() {
                             let _ = window.eval(format!("document.body.dataset.state='error';document.getElementById('startup-title').textContent='Η εκκίνηση δεν ολοκληρώθηκε';document.getElementById('startup-message').textContent={text};document.getElementById('startup-detail').hidden=true;document.getElementById('startup-retry').hidden=false"));
                         }
                         startup_page_loaded.store(true, Ordering::Release);
-                        eprintln!("CrateMind startup phase: loading-document-ready");
+                        applog::note("CrateMind startup phase: loading-document-ready");
                     }
                 })
                 .build()?;
@@ -425,14 +433,14 @@ pub fn run() {
                         while !host.retry.swap(false, Ordering::AcqRel) && !host.stop.load(Ordering::Acquire) { std::thread::sleep(Duration::from_millis(100)); }
                         continue;
                     }
-                    eprintln!("CrateMind startup phase: backend-start");
+                    applog::note("CrateMind startup phase: backend-start");
                     let mut running = match supervisor::RunningBackend::start(config()) {
                         Ok(value) => value,
                         Err(error) => { diagnostic(&window, &loop_origin, &error); while !host.retry.swap(false, Ordering::AcqRel) && !host.stop.load(Ordering::Acquire) { std::thread::sleep(Duration::from_millis(100)); } continue; }
                     };
-                    eprintln!("CrateMind startup phase: backend-ready");
+                    applog::note("CrateMind startup phase: backend-ready");
                     let startup = security::install_cookie(&window, &running.origin, &running.init.cookie_name(), &running.init.session_secret).and_then(|_| {
-                        eprintln!("CrateMind startup phase: cookie-confirmed");
+                        applog::note("CrateMind startup phase: cookie-confirmed");
                         // Runtime ACL additions last until exit; the navigation hook
                         // continues to admit only this launch's authenticated origin.
                         window.app_handle().add_capability(security::window_drag_capability(Some(&running.origin))?).map_err(|error| error.to_string())?;
@@ -448,7 +456,7 @@ pub fn run() {
                     while !host.stop.load(Ordering::Acquire) {
                         if host.retry.swap(false, Ordering::AcqRel) { restart = true; break; }
                         if qa_enabled && !qa_started && loaded.load(Ordering::Acquire) {
-                            eprintln!("CrateMind startup phase: native-qa");
+                            applog::note("CrateMind startup phase: native-qa");
                             qa_started = true;
                             let qa_window=window.clone();let qa_data=data.clone();let qa_host=host.clone();
                             std::thread::spawn(move||{

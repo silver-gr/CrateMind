@@ -197,3 +197,20 @@ def test_init_record_master_host_port_is_optional_and_an_int_in_range(tmp_path):
     for bad in (True, "5123", 0, 65536, 5123.0):
         with pytest.raises(ValueError):
             load_desktop_init(init_record(tmp_path, master_host_port=bad))
+
+
+def test_logs_folder_is_chosen_by_the_backend_with_the_log_selected_once_it_exists(tmp_path):
+    from types import SimpleNamespace
+    c, protocol = client()
+    c.app.state.desktop_paths = SimpleNamespace(app_data=tmp_path)
+    (tmp_path / "logs").mkdir()
+    assert c.post("/api/desktop/native-actions", json={"action": "reveal_path", "arguments": {"logs": True}}).status_code == 200
+    (tmp_path / "logs" / "cratemind.log").write_text("x")
+    assert c.post("/api/desktop/native-actions", json={"action": "reveal_path", "arguments": {"logs": True}}).status_code == 200
+    assert protocol.calls == [("reveal_path", {"path": str(tmp_path / "logs")}),
+                              ("reveal_path", {"path": str(tmp_path / "logs" / "cratemind.log")})]
+    for arguments in ({"logs": False}, {"logs": "/etc"}, {"logs": True, "path": "/etc"}):
+        response = c.post("/api/desktop/native-actions", json={"action": "reveal_path", "arguments": arguments})
+        assert response.status_code == 422, arguments
+    assert len(protocol.calls) == 2
+
