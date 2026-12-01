@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { isKeyGroupEnd, sortTracks } from "../src/lib/trackSort";
+import { isBpmGroupEnd, isKeyGroupEnd, sortTracks } from "../src/lib/trackSort";
 import type { Track } from "../src/lib/types";
 
 function track(id: number, bpm?: number | null, bpm_analyzed?: number | null): Track {
@@ -121,6 +121,17 @@ describe("Track key sorting", () => {
     // A final visible row can be a group end when the next group is offscreen.
     expect(isKeyGroupEnd(descending[2], descending[3], "key")).toBe(true);
     expect(isKeyGroupEnd(descending[3], undefined, "key")).toBe(false);
+  });
+
+  test("sorted by BPM, a line closes each 5 BPM band, on the tempo the cell shows", () => {
+    const at = (id: number, bpm: number | null) => ({ ...keyedTrack(id, "2A"), bpm });
+    const sorted = sortTracks([at(1, 174.4), at(2, 174.6), at(3, 170), at(4, 179), at(5, 180), at(6, null)], { key: "bpm", dir: "asc" });
+    expect(sorted.map(t => t.id)).toEqual([3, 1, 2, 4, 5, 6]);
+    // 170 and 174.4 (shown 174) share 170–174; 174.6 is shown as 175; a track without a tempo is its own run.
+    expect(sorted.map((t, i) => isBpmGroupEnd(t, sorted[i + 1], "bpm"))).toEqual([false, true, false, true, true, false]);
+    for (const sortKey of ["key", "title", undefined] as const) {
+      expect(sorted.some((t, i) => isBpmGroupEnd(t, sorted[i + 1], sortKey))).toBe(false);
+    }
   });
 
   test("BPM sorting stays purely numeric and never creates key dividers", () => {

@@ -9,7 +9,7 @@ import { useStructureSummaries } from "../lib/trackStructureStore";
 import { cn } from "../lib/cn";
 import { ChevronDown, ChevronRight, ChevronUp, ListFilter, Play, Plus, ThumbsUp } from "../lib/icons";
 import type { SoundCloudListTrack, Track } from "../lib/types";
-import { isKeyGroupEnd, type SortKey } from "../lib/trackSort";
+import { isBpmGroupEnd, isKeyGroupEnd, type SortKey } from "../lib/trackSort";
 import type { GroupRow } from "../lib/libraryGrouping";
 import { Artwork } from "./ui/Artwork";
 import { CatalogLoading } from "./ui/CatalogLoading";
@@ -446,6 +446,8 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
               // A compact row's BPM and Key make way for its play and add buttons while it is hovered or selected.
               const underActions = selected ? "opacity-0" : "transition-opacity duration-150 group-hover/row:opacity-0";
               const keyGroupEnd = !rows && isKeyGroupEnd(t, tracks[index + 1], sortKey);
+              // Sorted by BPM, the same line closes each 5 BPM band (the bands of «Ομαδοποίηση: BPM»).
+              const bpmGroupEnd = !rows && isBpmGroupEnd(t, tracks[index + 1], sortKey);
               const harmonicColor = keyColor(formatKey(t.key_text, fallbackKey(t)));
               return (
                 <div
@@ -453,6 +455,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                   key={t.id}
                   data-track-index={index}
                   data-key-group-end={keyGroupEnd || undefined}
+                  data-bpm-group-end={bpmGroupEnd || undefined}
                   onClick={() => onSelect(t.id)}
                   // Drag onto Deck A/B to load it.
                   draggable={!t.missing}
@@ -470,7 +473,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                   className={cn(
                     "group/row grid cursor-pointer items-center border-b text-sm transition-colors duration-150",
                     compact && "pl-2", // the candidates panel's text lines up with its search field
-                    keyGroupEnd
+                    keyGroupEnd || bpmGroupEnd
                       ? "border-cm-cyan/30 dark:border-cm-cyan/35"
                       // Checked rows share a tinted divider, so a run of them reads as one block.
                       : checked ? "border-cm-cyan/10" : "border-cm-contrast/6",

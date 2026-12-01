@@ -6,8 +6,7 @@
 import { formatKey, type KeyFormat, fallbackKey } from "./camelot";
 import { axisLabel, statusLabel, valueLabel } from "./labels";
 import type { LibraryProfile } from "./prefs";
-import { effectiveBpm } from "./tempo";
-import { STATUS_RANK, keyOrder } from "./trackSort";
+import { STATUS_RANK, bpmBand, keyOrder } from "./trackSort";
 import type { SearchMembership, Track } from "./types";
 
 export type GroupKey =
@@ -170,10 +169,9 @@ export function groupTracks(sorted: readonly Track[], key: Exclude<GroupKey, "no
       }, byText);
     case "bpm":
       return bucketize(sorted, t => {
-        const bpm = effectiveBpm(t);
-        if (bpm === null) return null;
         // Band the rounded tempo, the value the BPM cell shows.
-        const band = Math.floor(Math.round(bpm) / 5) * 5;
+        const band = bpmBand(t);
+        if (band === null) return null;
         return { id: `bpm:${band}`, label: `${band}–${band + 4}`, rank: band };
       }, byNumber(1));
     case "key":

@@ -55,6 +55,17 @@ export function isKeyGroupEnd(track: Track, nextTrack: Track | undefined, sortKe
   return sortKey === "key" && nextTrack !== undefined && keyOrder(track) !== keyOrder(nextTrack);
 }
 
+/** The 5 BPM band of a track's shown tempo (170 for 170–174), the bands of «Ομαδοποίηση: BPM»; null without a tempo. */
+export function bpmBand(track: Track): number | null {
+  const bpm = effectiveBpm(track);
+  return bpm === null ? null : Math.floor(Math.round(bpm) / 5) * 5;
+}
+
+/** In a list sorted by BPM, the last row of its 5 BPM band (the next row is in another band, or has no tempo). */
+export function isBpmGroupEnd(track: Track, nextTrack: Track | undefined, sortKey?: SortKey): boolean {
+  return sortKey === "bpm" && nextTrack !== undefined && bpmBand(track) !== bpmBand(nextTrack);
+}
+
 function cellValue(t: Track, key: SortKey): number | string | null {
   switch (key) {
     case "title":
