@@ -43,9 +43,9 @@ describe("facet tag names and queries", () => {
     expect(groups.at(-1)?.tags.map(t => t.id)).toEqual([5]);
   });
 
-  test("apiMessage strips the HTTP status prefix", () => {
-    expect(apiMessage(new Error("409: μήνυμα"))).toBe("μήνυμα");
-    expect(apiMessage("409: μήνυμα")).toBe("μήνυμα");
+  test("apiMessage passes the server's message through (req adds no HTTP status)", () => {
+    expect(apiMessage(new Error("μήνυμα"))).toBe("μήνυμα");
+    expect(apiMessage("μήνυμα")).toBe("μήνυμα");
   });
 });
 

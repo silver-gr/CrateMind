@@ -1,5 +1,6 @@
 import { Component, useState, type ErrorInfo, type ReactNode } from "react";
 import { APP_COMMIT, APP_VERSION } from "../lib/appInfo";
+import { isDesktopRuntime } from "../lib/desktopRuntime";
 import { Copy, RotateCcw, TriangleAlert } from "../lib/icons";
 import { Button } from "./ui/button";
 import { EmptyState } from "./ui/EmptyState";
@@ -84,7 +85,11 @@ function ReportText({ report }: { report: string }) {
   );
 }
 
-export function PageErrorView({ report, onRetry }: { report: string; onRetry: () => void }) {
+export function PageErrorView({ report, onRetry, desktop = isDesktopRuntime() }: {
+  report: string; onRetry: () => void;
+  /** Only the desktop app has «Άνοιγμα φακέλου logs» (Settings shows it there alone). */
+  desktop?: boolean;
+}) {
   return (
     <div className="flex h-full min-h-0 flex-col items-center overflow-auto px-6 py-5">
       <EmptyState icon={TriangleAlert} title="Αυτή η σελίδα σταμάτησε από σφάλμα" className="w-full max-w-2xl"
@@ -94,7 +99,7 @@ export function PageErrorView({ report, onRetry }: { report: string; onRetry: ()
         </div>}>
         <p className="max-w-md text-sm text-cm-muted">
           Τα decks, ο mixer και οι άλλες σελίδες δουλεύουν κανονικά. Αν το σφάλμα επαναλαμβάνεται, αντίγραψε το κείμενό του
-          και στείλ' το μαζί με το αρχείο καταγραφής (Ρυθμίσεις › Σύστημα › «Άνοιγμα φακέλου logs»).
+          και στείλ' το{desktop ? " μαζί με το αρχείο καταγραφής (Ρυθμίσεις › Σύστημα › «Άνοιγμα φακέλου logs»)" : ""}.
         </p>
       </EmptyState>
       <div className="mt-3 flex w-full justify-center"><ReportText report={report} /></div>

@@ -49,10 +49,9 @@ export function groupTags(tags: readonly Tag[], facets: readonly Facet[]): TagGr
   return groups;
 }
 
-/** The server's Greek message without the `409: ` status prefix that `req` adds. */
+/** The server's Greek message (`req` already leaves out the HTTP status). */
 export function apiMessage(error: unknown): string {
-  const text = error instanceof Error ? error.message : String(error);
-  return text.replace(/^\d{3}: /, "");
+  return error instanceof Error ? error.message : String(error);
 }
 
 export function notifyFacetsChanged(): void {

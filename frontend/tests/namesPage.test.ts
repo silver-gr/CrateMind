@@ -88,7 +88,7 @@ describe("words", () => {
   });
 
   test("an api error loses its status prefix", () => {
-    expect(namesErrorText(new Error("409: Η απάντηση αναιρείται στη σελίδα ταυτότητας"))).toBe("Η απάντηση αναιρείται στη σελίδα ταυτότητας");
+    expect(namesErrorText(new Error("Η απάντηση αναιρείται στη σελίδα ταυτότητας"))).toBe("Η απάντηση αναιρείται στη σελίδα ταυτότητας");
     expect(namesErrorText(new Error(""))).toBe("Το αίτημα απέτυχε");
   });
 });

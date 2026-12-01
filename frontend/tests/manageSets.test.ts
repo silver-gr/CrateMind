@@ -37,7 +37,7 @@ describe("bulk delete", () => {
     const calls: number[] = [];
     const result = await deleteSetsOneByOne([{ id: 1, title: "A" }, { id: 2, title: "B" }, { id: 3, title: "C" }], async id => {
       calls.push(id);
-      if (id === 2) throw new Error("404: Το set δεν βρέθηκε");
+      if (id === 2) throw new Error("Το set δεν βρέθηκε"); // `req` gives the server's message without its status
     });
     expect(calls).toEqual([1, 2, 3]);
     expect(result.deleted.map(s => s.id)).toEqual([1, 3]);

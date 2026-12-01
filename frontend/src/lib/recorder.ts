@@ -100,7 +100,7 @@ export function useOutsideMaster(twoDeck: boolean): boolean {
 /** The backend's Greek detail; a timeout or a browser error in English becomes a Greek line. */
 function messageOf(error: unknown): string {
   if (error instanceof DOMException && (error.name === "TimeoutError" || error.name === "AbortError")) return "ο server της εφαρμογής δεν απαντά";
-  const text = (error instanceof Error ? error.message : String(error)).replace(/^\d{3}: /, "");
+  const text = error instanceof Error ? error.message : String(error);
   return /[\u0370-\u03ff]/.test(text) ? text : "απρόσμενο σφάλμα";
 }
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));

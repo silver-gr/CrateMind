@@ -218,10 +218,9 @@ export function correctionInput(artist: string, title: string): { artist: string
   return a && t ? { artist: a, title: t } : null;
 }
 
-/** An error from `api` without its «409: » prefix (its text is already Greek). */
+/** An error from `api` (its text is already Greek), or a Greek line when it has none. */
 export function namesErrorText(error: unknown): string {
-  const text = error instanceof Error ? error.message : String(error);
-  return text.replace(/^\d{3}: /, "") || "Το αίτημα απέτυχε";
+  return (error instanceof Error ? error.message : String(error)) || "Το αίτημα απέτυχε";
 }
 
 /** Settings' section of the feature (the switch and «Ενημέρωση ονομάτων» live there). */

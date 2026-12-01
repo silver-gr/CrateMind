@@ -25,11 +25,15 @@ describe("error boundary", () => {
   });
 
   test("the page view says the decks keep playing, offers a retry and the error text", () => {
-    const html = renderToStaticMarkup(<PageErrorView report="TypeError: x" onRetry={() => {}} />);
+    const html = renderToStaticMarkup(<PageErrorView report="TypeError: x" onRetry={() => {}} desktop />);
     for (const text of ["Αυτή η σελίδα σταμάτησε από σφάλμα", "Τα decks, ο mixer και οι άλλες σελίδες δουλεύουν κανονικά",
       "Δοκίμασε ξανά", "Αντιγραφή σφάλματος", "Κείμενο σφάλματος", "TypeError: x", "«Άνοιγμα φακέλου logs»"]) {
       expect(html).toContain(text);
     }
+    // The web runner has no «Άνοιγμα φακέλου logs» in Settings, so the page does not point to it there.
+    const web = renderToStaticMarkup(<PageErrorView report="TypeError: x" onRetry={() => {}} desktop={false} />);
+    expect(web).toContain("αντίγραψε το κείμενό του και στείλ&#x27; το.");
+    expect(web).not.toContain("φακέλου logs");
     const root = renderToStaticMarkup(<RootErrorView report="TypeError: y" />);
     for (const text of ['role="alert"', "Το CrateMind σταμάτησε από σφάλμα", "Επαναφόρτωση", "Αντιγραφή σφάλματος"]) {
       expect(root).toContain(text);

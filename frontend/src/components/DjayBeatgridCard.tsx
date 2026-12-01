@@ -106,7 +106,7 @@ export function DjayBeatgridCard({ job, busy, onStarted }: { job: Job | null; bu
           {djayJob.processed}{djayJob.total ? ` / ${djayJob.total}` : ""}{djayJob.message ? ` · ${djayJob.message}` : ""}
         </p>
       )}
-      {(error || jobError) && <p className="mb-3 text-xs text-cm-rose">{(error || jobError)!.replace(/^\d{3}: /, "")}</p>}
+      {(error || jobError) && <p className="mb-3 text-xs text-cm-rose">{error || jobError}</p>}
       {report ? (
         <>
           <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs">
