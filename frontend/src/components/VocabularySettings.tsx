@@ -6,6 +6,9 @@ import { errorStatus } from "../lib/labels";
 import { usePref } from "../lib/prefs";
 import type { Facet, FacetValue } from "../lib/types";
 import { Button } from "@/components/ui/button";
+import { HoldButton } from "@/components/ui/HoldButton";
+import { Tip } from "@/components/ui/tooltip";
+import { Pencil, Trash2 } from "../lib/icons";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -110,7 +113,7 @@ export function VocabularySettings() {
 
       <div className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3">
         {facets.map(facet => (
-          <FacetCard key={facet.id} facet={facet} busy={busy} write={write} />
+          <FacetCard key={facet.id} facet={facet} busy={busy} write={write} ask={(message, run) => setConfirm({ message, run })} />
         ))}
       </div>
 
@@ -142,7 +145,11 @@ export function VocabularySettings() {
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setConfirm(null)}>Ακύρωση</Button>
-            <Button variant="destructive" disabled={busy} onClick={() => void confirmForced()}>Επιβεβαίωση</Button>
+            {/* Held for a second, as every delete without an undo. */}
+            <HoldButton variant="destructive" disabled={busy} hint="Κράτα πατημένο για διαγραφή" armedText="Πάτησε ξανά για διαγραφή"
+              onConfirm={() => void confirmForced()}>
+              <Trash2 className="size-3.5" />Διαγραφή
+            </HoldButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -150,14 +157,26 @@ export function VocabularySettings() {
   );
 }
 
+/** A delete button's rose outline, at rest too. */
+const DELETE_OUTLINE = "border-cm-rose/45 text-cm-rose hover:border-cm-rose/70 hover:bg-cm-rose/12 hover:text-cm-rose";
+
+/** The dialog's words for a vocabulary no track uses (with tracks, the server's 409 writes them). */
+export function unusedFacetText(label: string, values: number): string {
+  const count = values === 0 ? "Δεν έχει τιμές" : values === 1 ? "Έχει 1 τιμή" : `Έχει ${values.toLocaleString("el-GR")} τιμές`;
+  return `Διαγραφή του λεξιλογίου «${label}»; ${count} και δεν το χρησιμοποιεί κανένα κομμάτι.`;
+}
+
 function FacetCard({
   facet,
   busy,
   write,
+  ask,
 }: {
   facet: Facet;
   busy: boolean;
   write: (action: () => Promise<unknown>, forced?: () => Promise<unknown>) => Promise<boolean>;
+  /** Opens the delete dialog with these words; its held button runs the action. */
+  ask: (message: string, run: () => Promise<unknown>) => void;
 }) {
   const [label, setLabel] = useState(facet.label);
   const [newValue, setNewValue] = useState("");
@@ -200,13 +219,21 @@ function FacetCard({
           onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); }}
           className="h-8 text-sm"
         />
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={busy}
-          className="text-cm-rose"
-          onClick={() => void write(() => api.deleteFacet(facet.id), () => api.deleteFacet(facet.id, true))}
-        >Διαγραφή</Button>
+        {/* Always through the dialog, whose button is held: with tracks the server's 409 brings its own count; an unused
+            vocabulary would otherwise be gone on this one click. */}
+        <Tip text="Διαγραφή λεξιλογίου…">
+          <Button
+            variant="outline"
+            size="icon-sm"
+            disabled={busy}
+            aria-label={`Διαγραφή λεξιλογίου: ${facet.label}`}
+            className={DELETE_OUTLINE}
+            onClick={() => {
+              if (facet.values.some(value => value.count > 0)) void write(() => api.deleteFacet(facet.id), () => api.deleteFacet(facet.id, true));
+              else ask(unusedFacetText(facet.label, facet.values.length), () => api.deleteFacet(facet.id));
+            }}
+          ><Trash2 /></Button>
+        </Tip>
       </div>
       <label className="flex items-center justify-between gap-2 text-xs text-cm-muted">
         Πολλαπλή επιλογή
@@ -238,20 +265,26 @@ function FacetCard({
               <span className="min-w-0 flex-1 truncate text-cm-text">{value.value}</span>
             )}
             <span className="shrink-0 font-mono text-[10px] tabular-nums text-cm-faint">{tracksText(value.count)}</span>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-6 px-1.5 text-[11px]"
+            <Tip text="Μετονομασία">
+              <Button
+                variant="outline"
+                size="icon-xs"
+                disabled={busy}
+                aria-label={`Μετονομασία τιμής: ${value.value}`}
+                onClick={() => setRenaming({ id: value.id, text: value.value })}
+              ><Pencil /></Button>
+            </Tip>
+            {/* Held for a second: a value's delete has no undo. A value some tracks hold still asks in the dialog. */}
+            <HoldButton
+              variant="outline"
+              size="icon-xs"
               disabled={busy}
-              onClick={() => setRenaming({ id: value.id, text: value.value })}
-            >Μετονομασία</Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-6 px-1.5 text-[11px] text-cm-rose"
-              disabled={busy}
-              onClick={() => void write(() => api.deleteFacetValue(value.id), () => api.deleteFacetValue(value.id, true))}
-            >Διαγραφή</Button>
+              hint="Κράτα πατημένο για διαγραφή της τιμής"
+              armedText="Πάτησε ξανά για διαγραφή της τιμής"
+              aria-label={`Διαγραφή τιμής: ${value.value}`}
+              className={DELETE_OUTLINE}
+              onConfirm={() => void write(() => api.deleteFacetValue(value.id), () => api.deleteFacetValue(value.id, true))}
+            ><Trash2 /></HoldButton>
           </li>
         ))}
       </ul>

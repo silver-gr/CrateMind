@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { api } from "../src/lib/api";
 import { errorStatus } from "../src/lib/labels";
-import { needsForce, presetLoadedText, rewrittenSearchesText } from "../src/components/VocabularySettings";
+import { needsForce, presetLoadedText, rewrittenSearchesText, unusedFacetText } from "../src/components/VocabularySettings";
 
 describe("vocabulary toasts", () => {
   test("preset load agrees in number and says when nothing was added", () => {
@@ -58,5 +58,21 @@ describe("the vocabulary presets' buttons", () => {
     const body = source.slice(source.indexOf("async function loadPreset"), source.indexOf("return (", source.indexOf("async function loadPreset")));
     expect(body).toContain("notifyFacetsChanged();");
     expect(body).toContain("toast.success(presetLoadedText(result.created_facets, result.created_values));");
+  });
+});
+
+describe("deleting from «Λεξιλόγια» (2026-12-01: icon buttons, every delete held)", () => {
+  const source = readFileSync(new URL("../src/components/VocabularySettings.tsx", import.meta.url), "utf8");
+
+  test("an unused vocabulary still asks first, in Greek, with its number of values", () => {
+    expect(unusedFacetText("Χαρακτήρας", 8)).toBe("Διαγραφή του λεξιλογίου «Χαρακτήρας»; Έχει 8 τιμές και δεν το χρησιμοποιεί κανένα κομμάτι.");
+    expect(unusedFacetText("Α", 1)).toContain("Έχει 1 τιμή και");
+    expect(unusedFacetText("Α", 0)).toContain("Δεν έχει τιμές και");
+  });
+  test("a value's delete and the dialog's delete are held buttons; no delete acts on one click", () => {
+    expect(source.match(/<HoldButton/g)).toHaveLength(2);
+    // The vocabulary's own trash button only opens the dialog or asks the server, which answers 409 when tracks hold it.
+    expect(source).toContain("else ask(unusedFacetText(facet.label, facet.values.length), () => api.deleteFacet(facet.id));");
+    expect(source).not.toMatch(/<Button[^>]*onClick=\{\(\) => void write\(\(\) => api\.deleteFacet/);
   });
 });
