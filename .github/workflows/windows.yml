@@ -7,26 +7,34 @@ on:
 permissions:
   contents: read
 jobs:
+  # The same checks as every push to main (backend, frontend, the shell's Rust tests and clippy,
+  # licences); the release job below publishes nothing unless they pass on the tagged commit.
+  checks:
+    uses: ./.github/workflows/checks.yml
   windows-x64:
     runs-on: windows-latest
     env:
       # Pin a month-end autobuild: FFmpeg-Builds deletes daily builds after about two weeks but keeps each month's last one.
       FFMPEG_URL: https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-10-31-12-59/ffmpeg-n8.1.3-27-g8dca1586f4-win64-lgpl-8.1.zip
       FPCALC_URL: https://github.com/acoustid/chromaprint/releases/download/v1.5.1/chromaprint-fpcalc-1.5.1-windows-x86_64.zip
+      # SHA-256 of the two archives, recorded on 2026-12-01 (ffmpeg's also matches the digest GitHub
+      # publishes for the asset). A changed archive stops the build: check it, then record the new hash.
+      FFMPEG_SHA256: d4c2a42673917b4a97104a3e9f082729a9730796b98664e37c0b7eba6c6c613d
+      FPCALC_SHA256: 36b478e16aa69f757f376645db0d436073a42c0097b6bb2677109e7835b59bbc
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: '3.13'
       - name: Check tag matches version files and changelog
         if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
         run: python scripts/version.py check "$GITHUB_REF_NAME"
-      - uses: astral-sh/setup-uv@v6
-      - uses: oven-sh/setup-bun@v2
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: '1.4.5'
-      - uses: dtolnay/rust-toolchain@master
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master on 2026-12-01
         with:
           toolchain: '1.100.0'
           targets: x86_64-pc-windows-msvc
@@ -50,6 +58,10 @@ jobs:
           New-Item -ItemType Directory -Force build/win-tools/ffmpeg, build/win-tools/fpcalc, build/win-tools/licenses | Out-Null
           Invoke-WebRequest $env:FFMPEG_URL -OutFile build/win-tools/ffmpeg.zip
           Invoke-WebRequest $env:FPCALC_URL -OutFile build/win-tools/fpcalc.zip
+          foreach ($pair in @(@('build/win-tools/ffmpeg.zip', $env:FFMPEG_SHA256), @('build/win-tools/fpcalc.zip', $env:FPCALC_SHA256))) {
+            $actual = (Get-FileHash $pair[0] -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -ne $pair[1]) { throw "$($pair[0]) has SHA-256 $actual, expected $($pair[1])" }
+          }
           Expand-Archive build/win-tools/ffmpeg.zip -DestinationPath build/win-tools/ffmpeg
           Expand-Archive build/win-tools/fpcalc.zip -DestinationPath build/win-tools/fpcalc
           foreach ($pair in @(@('ffmpeg', 'ffmpeg.exe'), @('ffmpeg', 'ffprobe.exe'), @('fpcalc', 'fpcalc.exe'))) {
@@ -82,7 +94,7 @@ jobs:
         run: |
           bun install --frozen-lockfile
           python ../scripts/desktop/build_native.py --preview
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
           dotnet-version: '8.0.x'
       # One-click Setup.exe plus the update feed (full package + releases.win.json) that
@@ -99,7 +111,7 @@ jobs:
             --framework webview2 --outputDir build/velopack/out
           # Fails the step if the installer or either update-feed file is missing.
           ls -la build/velopack/out/*-Setup.exe build/velopack/out/*-full.nupkg build/velopack/out/releases.win.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: cratemind-windows-x64
           if-no-files-found: error
@@ -109,28 +121,31 @@ jobs:
             build/velopack/out/releases.win.json
   macos-arm64:
     runs-on: macos-15
-    env:
-      MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
-      MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
-      APPLE_ID: ${{ secrets.APPLE_ID }}
-      APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
-      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    # The signing secrets are given only to the two steps that use them (certificate import,
+    # notarization), never to the job, so no other step or action sees them.
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Check tag matches version files and changelog
         if: startsWith(github.ref, 'refs/tags/v')
         run: python3 scripts/version.py check "$GITHUB_REF_NAME"
-      # A release must be notarized; branch dry runs fall back to an ad-hoc DMG.
-      - name: Require signing secrets for a release
-        if: startsWith(github.ref, 'refs/tags/v') && (env.MACOS_CERTIFICATE_P12 == '' || env.APPLE_ID == '')
+      # A release must be notarized; branch dry runs fall back to an ad-hoc DMG. Only whether each
+      # secret is set reaches this step, never its value.
+      - name: Signing secrets present
+        id: signing
+        env:
+          HAS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE_P12 != '' }}
+          HAS_NOTARY: ${{ secrets.APPLE_ID != '' }}
         run: |
-          echo "::error::A v* tag needs the Developer ID and notarization secrets (see docs/TAURI_DESKTOP_OPERATIONS.md)."
-          exit 1
-      - uses: astral-sh/setup-uv@v6
-      - uses: oven-sh/setup-bun@v2
+          echo "certificate=$HAS_CERTIFICATE" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]] && { [ "$HAS_CERTIFICATE" != true ] || [ "$HAS_NOTARY" != true ]; }; then
+            echo "::error::A v* tag needs the Developer ID and notarization secrets (see docs/TAURI_DESKTOP_OPERATIONS.md)."
+            exit 1
+          fi
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: '1.4.5'
-      - uses: dtolnay/rust-toolchain@master
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master on 2026-12-01
         with:
           toolchain: '1.100.0'
       - name: Python desktop environment
@@ -152,7 +167,10 @@ jobs:
           python3 scripts/desktop/verify_bundle.py --artifact native/src-tauri/resources
           python3 scripts/desktop/smoke_installed.py --artifact native/src-tauri/resources
       - name: Import the Developer ID certificate
-        if: env.MACOS_CERTIFICATE_P12 != ''
+        if: steps.signing.outputs.certificate == 'true'
+        env:
+          MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
         run: |
           keychain="$RUNNER_TEMP/signing.keychain-db"; password="$(uuidgen)"
           security create-keychain -p "$password" "$keychain"
@@ -186,6 +204,10 @@ jobs:
           hdiutil create -volname "CrateMind Preview" -srcfolder build/dmg -fs HFS+ -format UDZO -ov build/CrateMind.Preview-mac-arm64.dmg
       - name: Sign, notarize and staple the DMG
         if: env.CRATEMIND_MACOS_SIGN_IDENTITY != ''
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           dmg=build/CrateMind.Preview-mac-arm64.dmg
           codesign --force --sign "$CRATEMIND_MACOS_SIGN_IDENTITY" --timestamp "$dmg"
@@ -200,32 +222,41 @@ jobs:
           xcrun stapler staple "$dmg"
           xcrun stapler validate "$dmg"
           spctl --assess --type open --context context:primary-signature -vv "$dmg"
-      - uses: actions/upload-artifact@v4
+      - name: Remove the signing keychain
+        if: always() && steps.signing.outputs.certificate == 'true'
+        run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: cratemind-macos-arm64
           if-no-files-found: error
           path: build/CrateMind.Preview-mac-arm64.dmg
   release:
-    needs: [windows-x64, macos-arm64]
+    needs: [checks, windows-x64, macos-arm64]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: cratemind-*
           path: dist
           merge-multiple: true
+      # A tag with a pre-release (v1.0.0-rc.1) becomes a GitHub pre-release. Installed Windows apps
+      # never see it: updates.rs reads the feed with GithubSource::new(FEED, None, false), and with
+      # prerelease false Velopack drops every release marked as a pre-release before it reads any
+      # releases.win.json. Never edit such a release into a full one: every install would take it.
       - name: Publish GitHub Release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           python3 scripts/version.py notes "${GITHUB_REF_NAME#v}" > notes.md
+          kind=()
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then kind=(--prerelease); fi
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" dist/* --clobber
           else
-            gh release create "$GITHUB_REF_NAME" dist/* --title "CrateMind ${GITHUB_REF_NAME}" --notes-file notes.md --verify-tag
+            gh release create "$GITHUB_REF_NAME" dist/* --title "CrateMind ${GITHUB_REF_NAME}" --notes-file notes.md --verify-tag "${kind[@]}"
           fi

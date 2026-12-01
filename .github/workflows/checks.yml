@@ -1,33 +1,37 @@
 name: Tests and contracts
 on:
   workflow_dispatch:
+  # windows.yml runs these checks on windows-build and on every v* tag, and publishes a release
+  # only after they pass.
+  workflow_call:
   push:
     branches: [main]
     paths:
       - 'backend/**'
       - 'frontend/**'
       - 'scripts/**'
-      - 'native/src-tauri/Cargo.*'
+      - 'native/**'
       - '.github/workflows/checks.yml'
   pull_request:
     paths:
       - 'backend/**'
       - 'frontend/**'
       - 'scripts/**'
-      - 'native/src-tauri/Cargo.*'
+      - 'native/**'
       - '.github/workflows/checks.yml'
 permissions:
   contents: read
 concurrency:
-  group: checks-${{ github.ref }}
+  # The workflow name keeps a run called from windows.yml apart from a push run on the same ref.
+  group: checks-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   backend:
     # macOS matches the machine the suite is developed on.
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
       - name: Media tools the waveform and loudness tests decode with
         run: brew install ffmpeg chromaprint
       - name: Backend tests
@@ -35,6 +39,9 @@ jobs:
         run: |
           uv sync --locked --python 3.13.18
           uv run pytest
+      - name: Ruff (the correctness rules in pyproject.toml)
+        working-directory: backend
+        run: uv run ruff check app tests
       - name: Schema contract and route parity
         working-directory: backend
         run: |
@@ -43,8 +50,8 @@ jobs:
   frontend:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: '1.4.5'
       - name: Frontend tests and type check
@@ -53,16 +60,35 @@ jobs:
           bun install --frozen-lockfile
           bun test
           bun run build
-  licences:
-    # macOS, like the desktop bundle: its wheels, and Homebrew's ffmpeg as desktop.yml stages it.
+      - name: Lint (the correctness rules in .oxlintrc.json)
+        working-directory: frontend
+        run: bun run lint:js
+  native:
+    # The desktop shell's own tests: unit tests, the backend start-up handshake and process-tree
+    # tests, and clippy with warnings denied (clean on 2026-12-01).
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master on 2026-12-01
+        with:
+          toolchain: '1.100.0'
+          components: clippy
+      - name: Clippy
+        working-directory: native/src-tauri
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Rust tests
+        working-directory: native/src-tauri
+        run: cargo test --locked
+  licences:
+    # macOS, like the desktop bundle: its wheels, and Homebrew's ffmpeg as the release build stages it.
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: '1.4.5'
-      - uses: dtolnay/rust-toolchain@master
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master on 2026-12-01
         with:
           toolchain: '1.100.0'
       - name: What the bundle is made from

@@ -1,5 +1,8 @@
 name: Dependency vulnerabilities
-# Reports only: known vulnerabilities in the lockfiles go to the job summary and never fail the run.
+# Known vulnerabilities in the lockfiles go to the job summary, and the run turns red when there are
+# any (or when the scan could not run), so a finding is never hidden behind a green tick.
+# Findings that cannot reach the shipped app are listed, with the reason, in
+# native/src-tauri/osv-scanner.toml (read for Cargo.lock only).
 on:
   workflow_dispatch:
   schedule:
@@ -10,18 +13,19 @@ jobs:
   osv-scanner:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
       - name: Scan the lockfiles
         id: scan
-        # osv-scanner exits non-zero when it finds something; that must not fail the run.
+        # osv-scanner exits 1 when it finds something; the summary is written first, the last step
+        # then fails the run.
         continue-on-error: true
         uses: google/osv-scanner-action/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
         with:
           scan-args: |-
             --format=markdown
-            --output=osv-results.md
+            --output-file=osv-results.md
             --lockfile=backend/uv.lock
             --lockfile=frontend/bun.lock
             --lockfile=native/bun.lock
@@ -42,3 +46,12 @@ jobs:
               echo "The scan did not finish, so nothing was checked: see the log of the step \"Scan the lockfiles\"."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Fail the run on a finding or a scan that did not finish
+        if: steps.scan.outcome != 'success'
+        run: |
+          if [ -s osv-results.md ]; then
+            echo "::error::Known vulnerabilities in the lockfiles: see this run's summary."
+          else
+            echo "::error::The scan did not finish, so nothing was checked."
+          fi
+          exit 1

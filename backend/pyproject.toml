@@ -42,7 +42,12 @@ exclude-newer-package = { certifi = "2026-11-28T00:00:00Z", pyyaml = "2026-11-28
 
 [tool.ruff]
 line-length = 100
-target-version = "py311"
+target-version = "py312"
+
+[tool.ruff.lint]
+# Correctness only (syntax errors, undefined names, broken comparisons and returns), run in CI.
+# It passes as the code stands; widen it only after the code passes the wider set.
+select = ["E9", "F63", "F7", "F82", "PLE"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

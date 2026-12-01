@@ -47,7 +47,7 @@ bun test tests
 bun run build
 bun run build:desktop
 cd ..
-CARGO_BUILD_JOBS=1 CARGO_BUILD_WARNINGS=deny cargo clippy --locked --manifest-path native/src-tauri/Cargo.toml --all-targets
+CARGO_BUILD_JOBS=1 cargo clippy --locked --manifest-path native/src-tauri/Cargo.toml --all-targets -- -D warnings
 CARGO_BUILD_JOBS=1 cargo test --locked --manifest-path native/src-tauri/Cargo.toml
 backend/.venv/bin/python scripts/desktop/check_parity_inventory.py --runtime desktop-core
 backend/.venv/bin/python scripts/desktop/generate_schema_contract.py --check
@@ -76,7 +76,7 @@ vpk pack --packId CrateMind.Preview --packVersion "$(python scripts/version.py s
 
 ## macOS release DMG
 
-The same workflow builds `CrateMind.Preview-mac-arm64.dmg` on a `macos-15` runner (the `desktop.yml` recipe, then `build:preview`, then `hdiutil`) and the tag release uploads it next to the Windows files. With a Developer ID certificate in the job, `build_native.py` signs every nested binary, framework and the app with that identity, a secure timestamp and the hardened runtime (`native/src-tauri/macos-entitlements.plist` adds JIT and library-loading exceptions for the PyInstaller backend's numba/llvmlite). The DMG is then signed, notarized with `notarytool`, stapled and checked with `spctl`. Without the secrets, a push to `windows-build` still produces an ad-hoc DMG for a dry run; a `v*` tag fails instead of shipping it.
+The same workflow builds `CrateMind.Preview-mac-arm64.dmg` on a `macos-15` runner (the same recipe as the Windows job, then `build:preview`, then `hdiutil`) and the tag release uploads it next to the Windows files. With a Developer ID certificate in the job, `build_native.py` signs every nested binary, framework and the app with that identity, a secure timestamp and the hardened runtime (`native/src-tauri/macos-entitlements.plist` adds JIT and library-loading exceptions for the PyInstaller backend's numba/llvmlite). The DMG is then signed, notarized with `notarytool`, stapled and checked with `spctl`. Without the secrets, a push to `windows-build` still produces an ad-hoc DMG for a dry run; a `v*` tag fails instead of shipping it.
 
 Repository secrets (Settings → Secrets and variables → Actions):
 
@@ -165,7 +165,7 @@ the user's live library. Windows, Linux, Intel Mac, distribution signing/notariz
 
 ## Playback leveling and limiting
 
-Auto Gain and Audio Limiter are optional per-device preferences, off by default. They are available in Settings → «Ήχος» and the player audio-settings popover. Both web and desktop use the same implementation. These controls change playback only; source audio files and tags are unchanged.
+Auto Gain and Audio Limiter are optional per-device preferences; Auto Gain is on by default since 2026-11-30, the Limiter is off by default. They are available in Settings → «Ήχος» and the player audio-settings popover. Both web and desktop use the same implementation. These controls change playback only; source audio files and tags are unchanged.
 
 Auto Gain uses the track's integrated loudness and true peak, measured once with the existing FFmpeg tool (`ebur128` filter, read-only) and stored on the track (`loudness_lufs`, `loudness_peak_db`, `loudness_measured_at`; also the Library «LUFS» column and the `lufs:` search field). The analysis job's last phase measures every unmeasured track; a track played before that is measured on demand. A rescan that finds a different duration clears the measurement (a tag edit never changes it). The JSON files of earlier versions in `cache/playback-loudness` are no longer read. The target is −18 LUFS, gain is bounded to −24…+12 dB and capped by −1 dB true-peak headroom; a true peak above +6 dBTP is not believed and is ignored, a track at or below the −18 LUFS target is never turned down, and a measurement above 0 LUFS is served as unavailable (0 dB). Silence is never boosted. One measurement runs at a time; stale selected-track requests are canceled in the renderer and responses cannot change a newer track's gain.
 

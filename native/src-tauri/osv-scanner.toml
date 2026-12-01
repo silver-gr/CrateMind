@@ -1,0 +1,44 @@
+# Read by the weekly scan (.github/workflows/osv-scanner.yml) for Cargo.lock only. Each entry was
+# checked on 2026-12-01 against this lockfile (cargo tree --target all) and does not reach the
+# macOS or Windows app; the dates make each one come back for a look. Everything not listed here
+# turns the weekly run red.
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2024-0429"
+effectiveUntil = 2027-06-01
+reason = "glib 0.18 comes only with the Linux GTK stack (muda, tao); no Linux build is made or shipped."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2024-0370"
+effectiveUntil = 2027-06-01
+reason = "proc-macro-error: unmaintained notice for a compile-time macro of the Linux GTK stack."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0371"
+effectiveUntil = 2027-06-01
+reason = "zbus_names: unmaintained notice; D-Bus is used only on Linux (rfd, single-instance)."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0370"
+effectiveUntil = 2027-06-01
+reason = "zvariant: unmaintained notice; D-Bus is used only on Linux (rfd, single-instance)."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0372"
+effectiveUntil = 2027-06-01
+reason = "zvariant_derive: unmaintained notice for a compile-time macro of the Linux D-Bus stack."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2024-0388"
+effectiveUntil = 2027-06-01
+reason = "derivative: unmaintained notice for a compile-time macro used by velopack; nothing of it runs."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0543"
+effectiveUntil = 2027-06-01
+reason = "chrono: unmaintained notice; listed in Cargo.lock but compiled for no target (cargo tree finds no path)."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0594"
+effectiveUntil = 2027-06-01
+reason = "cookie: the repeated nonces are in private (encrypted) cookies, behind the crate's 'private' feature, which tauri does not turn on."

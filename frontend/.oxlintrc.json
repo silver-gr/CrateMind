@@ -1,0 +1,16 @@
+{
+  "plugins": ["react", "typescript"],
+  "categories": { "correctness": "error" },
+  "rules": {
+    "react-hooks/rules-of-hooks": "error",
+    "react-hooks/exhaustive-deps": "off",
+    "react/refs": "off",
+    "react/set-state-in-effect": "off",
+    "react/immutability": "off",
+    "react/purity": "off",
+    "react/incompatible-library": "off",
+    "no-unused-vars": "off",
+    "no-cond-assign": "off"
+  },
+  "ignorePatterns": ["src/lib/audio/vendor/**"]
+}
