@@ -85,20 +85,73 @@ def test_a_full_disk_opens_the_library_and_says_why(tmp_path, monkeypatch, profi
     assert _bundles(root) == first  # nothing published, nothing pruned
 
 
-def test_a_first_launch_without_space_says_there_is_no_backup_yet(tmp_path, monkeypatch):
+def test_a_first_launch_without_space_is_refused_since_no_backup_exists_yet(tmp_path, monkeypatch):
+    # With no bundle nothing records which startup migration the library last ran under, so an upgrade can't be ruled out.
+    import app.db as dbmod
     dataset = initialize_empty(tmp_path / "data")
     _little_space(monkeypatch)
-    with _launch(monkeypatch, dataset.dataset_root, "desktop-core") as (client, phase, root):
+    parent = FakeParent()
+    with pytest.raises(dbmod.LaunchRefused) as refused:
+        with _launch(monkeypatch, dataset.dataset_root, "desktop-core", parent) as (_, _, root):
+            pass
+    message = str(refused.value)
+    assert message.startswith("Η βιβλιοθήκη δεν άνοιξε: δεν υπάρχει ακόμη κανένα αντίγραφο ασφαλείας της, και το πρώτο "
+                              "δεν έγινε: ο δίσκος δεν έχει αρκετό ελεύθερο χώρο")
+    assert message.endswith("Ελευθέρωσε χώρο και πάτησε «Επανάληψη εκκίνησης».")
+    assert parent.records == [("START_FAILED", {"message": message})]
+
+
+def _stale_bundle(monkeypatch, dataset_root: Path) -> Path:
+    """One good launch, then its bundle made a day old: the next launch must make a new one."""
+    import json
+    with _launch(monkeypatch, dataset_root, "web") as (_, _, root):
+        pass
+    manifest = _bundles(root)[0] / "manifest.json"
+    data = json.loads(manifest.read_text())
+    data["created_at"] = "2020-01-01T00:00:00+00:00"
+    manifest.write_text(json.dumps(data))
+    return root
+
+
+@pytest.mark.parametrize("error", [sqlite3.OperationalError("disk I/O error"),
+                                   sqlite3.OperationalError("unable to open database file"),
+                                   RuntimeError("something new")])
+def test_an_unknown_cause_is_refused_and_never_blamed_on_the_backup_folder(tmp_path, monkeypatch, error):
+    import app.db as dbmod
+    dataset = initialize_empty(tmp_path / "data")
+    _stale_bundle(monkeypatch, dataset.dataset_root)
+
+    def fails(*args, **kwargs):
+        raise error
+    monkeypatch.setattr("app.services.backup.create_backup", fails)
+    parent = FakeParent()
+    with pytest.raises(dbmod.LaunchRefused) as refused:
+        with _launch(monkeypatch, dataset.dataset_root, "desktop-core", parent):
+            pass
+    message = str(refused.value)
+    assert message.startswith("Η βιβλιοθήκη δεν άνοιξε: το αντίγραφο ασφαλείας της εκκίνησης δεν έγινε")
+    assert "Η αιτία είναι γραμμένη στο αρχείο καταγραφής." in message and "φάκελος" not in message
+    assert parent.records == [("START_FAILED", {"message": message})]
+
+
+def test_an_unwritable_backup_folder_opens_with_its_reason(tmp_path, monkeypatch):
+    dataset = initialize_empty(tmp_path / "data")
+    root = _stale_bundle(monkeypatch, dataset.dataset_root)
+
+    def unwritable(*args, **kwargs):
+        raise PermissionError(errno.EACCES, "Permission denied", str(root / ".cratemind-pending-x"))
+    monkeypatch.setattr("app.services.backup.create_backup", unwritable)
+    with _launch(monkeypatch, dataset.dataset_root, "web") as (client, phase, _):
         warning = client.get("/api/health").json()["launch_backup_warning"]
-    assert phase["backup"] == "failed:no_bundle"
-    assert "Δεν υπάρχει ακόμη κανένα αντίγραφο ασφαλείας της." in warning
-    assert _bundles(root) == []
+    assert phase["backup"] == "failed:stale"
+    assert warning.startswith("Ο φάκελος των αντιγράφων ασφαλείας δεν ήταν διαθέσιμος για εγγραφή. Η βιβλιοθήκη άνοιξε")
 
 
 @pytest.mark.parametrize("profile", PROFILES)
 def test_a_pending_upgrade_never_runs_without_its_backup(tmp_path, monkeypatch, profile):
     import app.db as dbmod
     dataset = initialize_empty(tmp_path / "data")
+    _stale_bundle(monkeypatch, dataset.dataset_root)
     _little_space(monkeypatch)
     monkeypatch.setattr(dbmod, "schema_pending", lambda *a: True)
     parent = FakeParent()
@@ -145,6 +198,7 @@ def test_a_damaged_library_is_refused_with_the_reason(tmp_path, monkeypatch):
 def test_the_owner_can_turn_the_rule_back_to_refusing(tmp_path, monkeypatch):
     import app.db as dbmod
     dataset = initialize_empty(tmp_path / "data")
+    _stale_bundle(monkeypatch, dataset.dataset_root)
     _little_space(monkeypatch)
     monkeypatch.setattr(dbmod, "OPEN_WITHOUT_DAILY_BACKUP", False)
     with pytest.raises(dbmod.LaunchRefused, match="^Το σημερινό αντίγραφο ασφαλείας δεν έγινε: ο δίσκος"):
@@ -159,13 +213,22 @@ def test_the_owner_can_turn_the_rule_back_to_refusing(tmp_path, monkeypatch):
     (sqlite3.DatabaseError("database disk image is malformed"), "damaged"),
     (sqlite3.DatabaseError("file is not a database"), "damaged"),
     (ValueError("SQLite integrity check failed: identity.sqlite: []"), "damaged"),
-    (sqlite3.OperationalError("database is locked"), "other"),
-    (OSError("Backup directory is in use by another writer"), "other"),
-    (PermissionError(errno.EACCES, "Permission denied"), "other"),
+    (OSError("Backup directory is in use by another writer"), "busy"),
+    (PermissionError(errno.EACCES, "Permission denied", "ROOT/.cratemind-pending-1"), "backup_root"),
+    (OSError(errno.EROFS, "Read-only file system", "ROOT/.backup.lock"), "backup_root"),
+    (PermissionError(errno.EACCES, "Permission denied", "ELSEWHERE/catalog.sqlite"), "unknown"),
+    (PermissionError(errno.EACCES, "Permission denied"), "unknown"),
+    (sqlite3.OperationalError("disk I/O error"), "unknown"),
+    (sqlite3.OperationalError("unable to open database file"), "unknown"),
+    (sqlite3.OperationalError("database is locked"), "unknown"),
+    (FileNotFoundError(errno.ENOENT, "No such file or directory", "ROOT/x"), "unknown"),
 ])
-def test_causes_are_told_apart_in_greek(cause, kind):
+def test_causes_are_told_apart_in_greek(tmp_path, cause, kind):
     import app.db as dbmod
-    found, phrase = dbmod._launch_backup_cause(cause)
+    root = tmp_path / "backups"
+    if isinstance(cause, OSError) and cause.filename:
+        cause.filename = cause.filename.replace("ROOT", str(root)).replace("ELSEWHERE", str(tmp_path / "data"))
+    found, phrase = dbmod._launch_backup_cause(cause, root.resolve())
     assert found == kind
     assert all(not ch.isascii() or not ch.isalpha() or ch in "MB" for ch in phrase), phrase  # Greek only
     if "104857600" in str(cause):
