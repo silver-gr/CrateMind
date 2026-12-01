@@ -235,7 +235,7 @@ export default function Duplicates() {
         actions={
           <Button onClick={runScan} disabled={scanning} variant="soft" size="sm">
             {scanning ? <Loader2 className="animate-spin" /> : <Crosshair />}
-            {scanning ? "Scan…" : "Εντοπισμός"}
+            {scanning ? "Εντοπισμός…" : "Εντοπισμός"}
           </Button>
         }
       />

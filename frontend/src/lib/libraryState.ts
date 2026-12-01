@@ -74,17 +74,18 @@ export function refreshLibraryState(read: () => Promise<LibraryState> = readLibr
   return request;
 }
 
-/** Something changed the library (a scan started or ended): the next page that asks reads again. */
+/** Something changed the library (a scan started or ended): the next page that asks reads again. A page that is
+ *  showing the state keeps the last answer until the new one arrives, so its empty text never blinks. */
 export function forgetLibraryState(): void {
   generation += 1;
   inFlight = null;
-  publish(undefined);
   if (listeners.size > 0) void refreshLibraryState();
+  else cached = undefined;
 }
 
 if (typeof window !== "undefined") window.addEventListener(ANALYSIS_FINISHED, forgetLibraryState);
 
-function subscribe(listener: () => void): () => void {
+export function subscribeLibraryState(listener: () => void): () => void {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
 }
@@ -94,7 +95,7 @@ function subscribe(listener: () => void): () => void {
  * answer is read again each time a page mounts with it (the last answer shows meanwhile, so nothing flickers).
  */
 export function useLibraryState(): LibraryState | null | undefined {
-  const state = useSyncExternalStore(subscribe, peekLibraryState, peekLibraryState);
+  const state = useSyncExternalStore(subscribeLibraryState, peekLibraryState, peekLibraryState);
   useEffect(() => {
     const known = peekLibraryState();
     if (!known || libraryKind(known) !== "ready") void refreshLibraryState();

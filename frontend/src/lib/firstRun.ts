@@ -112,10 +112,11 @@ export function beginFirstRun(): void {
   emit();
 }
 
-/** Open the step from an empty page. With `scan`, it starts a scan as soon as it shows («Σάρωση τώρα»). */
+/** Open the step from an empty page. With `scan`, it starts a scan as soon as it shows («Σάρωση τώρα»). The range of
+ *  a first start that failed is kept, so the scan never falls back to the app's default range. */
 export function openFirstRun(scan = false): void {
   load();
-  if (scan) store({ stage: "scan" });
+  if (scan) store(record?.range ? { stage: "scan", range: record.range } : { stage: "scan" });
   open = true;
   emit();
 }
@@ -134,10 +135,31 @@ export function disarmFirstRunScan(): void {
   emit();
 }
 
-/** The scan was started (or «Αργότερα»): nothing is left to carry, so the step never opens by itself again. */
-export function settleFirstRun(): void {
+/**
+ * Save the first run's folders. The save restarts the app, so the scan is asked for first and that request is on
+ * disk (the awaited flush) before the PATCH; `stop` silences the decks before the restart. A flush or a save that
+ * fails goes back to the question and throws, so nothing is armed for a restart that will not come.
+ */
+export async function saveFirstFolders(
+  roots: Parameters<typeof api.patchDesktopConfig>[0], range: DjRangeKey | undefined, stop: () => void,
+): Promise<void> {
+  armFirstRunScan(range);
+  try {
+    await preferenceStorage.flush();
+    stop();
+    await api.patchDesktopConfig(roots);
+  } catch (reason) {
+    disarmFirstRunScan();
+    throw reason;
+  }
+}
+
+/** The step never opens by itself again. `started`: the backend took the scan and the range is written, so nothing
+ *  is left to carry. Otherwise («Αργότερα», also after a start that failed) a chosen range stays for «Σάρωση τώρα». */
+export function settleFirstRun(started = false): void {
   load();
-  if (record?.stage !== "closed") store({ stage: "closed" });
+  const range = started ? undefined : record?.range;
+  if (record?.stage !== "closed" || (started && record.range)) store(range ? { stage: "closed", range } : { stage: "closed" });
   emit();
 }
 
@@ -192,7 +214,7 @@ export function startFirstScan(): Promise<Job> {
       if (next !== current) setPref("tempoRangeByRoot", next);
     }
     const job = await api.startScan(undefined, "delta", { tempoRange: activeTempoRange(), rootRanges: activeRootRanges() });
-    settleFirstRun();
+    settleFirstRun(true);
     forgetLibraryState();
     followAnalysisJob(job, api.scanStatus);
     return job;

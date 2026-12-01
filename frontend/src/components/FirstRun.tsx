@@ -6,14 +6,13 @@ import { isDesktopRuntime, nativeAction, newLibraryRoot, stopMediaPlayback, type
 import { apiMessage } from "../lib/facets";
 import {
   analysingCount,
-  armFirstRunScan,
   closeFirstRun,
-  disarmFirstRunScan,
   FIRST_RUN_RANGE,
   firstRunRecord,
   firstRunView,
   firstScanLine,
   firstScanPhase,
+  saveFirstFolders,
   scanAdded,
   startFirstScan,
 } from "../lib/firstRun";
@@ -21,7 +20,6 @@ import { Folder, ShieldCheck } from "../lib/icons";
 import { jobMark, jobPercentText } from "../lib/jobMark";
 import { pollJob } from "../lib/jobPolling";
 import { jobActive, refreshLibraryState, useLibraryState } from "../lib/libraryState";
-import { preferenceStorage } from "../lib/preferenceStorage";
 import { usePref } from "../lib/prefs";
 import { TEMPO_RANGE_LABELS, type DjRangeKey } from "../lib/tempoRanges";
 import type { Job } from "../lib/types";
@@ -92,13 +90,9 @@ export function ChooseFolder() {
     if (!config || picked.length === 0) return;
     setBusy(true); setError("");
     try {
-      armFirstRunScan(dj ? range : undefined);
-      await preferenceStorage.flush();
-      stopMediaPlayback();
-      await api.patchDesktopConfig([...config.library_roots, ...picked.map(newLibraryRoot)]);
+      await saveFirstFolders([...config.library_roots, ...picked.map(newLibraryRoot)], dj ? range : undefined, stopMediaPlayback);
       setRestarting(true);
     } catch (reason) {
-      disarmFirstRunScan();
       setError(apiMessage(reason));
       setBusy(false);
     }
@@ -197,14 +191,16 @@ function Unplugged() {
 export function ScanProgress({ autoStart, running }: { autoStart: boolean; running: Job | null }) {
   const navigate = useNavigate();
   const [job, setJob] = useState<Job | null>(running);
-  const [starting, setStarting] = useState(autoStart);
+  // Decided once, when the panel opens: a scan that already runs is followed, never started a second time.
+  const [auto] = useState(autoStart && !running);
+  const [starting, setStarting] = useState(auto);
   const [error, setError] = useState("");
 
   const start = useCallback(() => {
     setStarting(true); setError("");
     startFirstScan().then(setJob, reason => setError(apiMessage(reason))).finally(() => setStarting(false));
   }, []);
-  useEffect(() => { if (autoStart) start(); }, [autoStart, start]);
+  useEffect(() => { if (auto) start(); }, [auto, start]);
 
   const jobId = job?.id;
   useEffect(() => {
@@ -278,8 +274,10 @@ export function ScanProgress({ autoStart, running }: { autoStart: boolean; runni
           </li>
         </ol>
         <p className="text-xs leading-relaxed text-cm-muted">
-          Άφησε το CrateMind ανοιχτό μέχρι να τελειώσει. Αν το κλείσεις νωρίτερα, τα κομμάτια μένουν στη βιβλιοθήκη και η
-          ανάλυση συνεχίζεται από Ρυθμίσεις › «Ανάλυση» › «BPM + Key · μόνο νέα». Την πρόοδο τη βλέπεις και στις{" "}
+          Άφησε το CrateMind ανοιχτό μέχρι να τελειώσει. Αν το κλείσεις νωρίτερα, όσα κομμάτια βρέθηκαν μένουν στη
+          βιβλιοθήκη: τα υπόλοιπα του φακέλου μπαίνουν με το «Έλεγχος αλλαγών» στις{" "}
+          <SettingsLink to="/settings?section=scan" className="text-cm-cyan hover:underline">Ρυθμίσεις › «Βιβλιοθήκη»</SettingsLink>{" "}
+          και η ανάλυση συνεχίζεται από Ρυθμίσεις › «Ανάλυση» › «BPM + Key · μόνο νέα». Την πρόοδο τη βλέπεις και στις{" "}
           <SettingsLink to="/settings?section=status" className="text-cm-cyan hover:underline">Ρυθμίσεις › «Σύστημα»</SettingsLink>.
         </p>
         <p className="flex items-center gap-1.5 text-xs text-cm-muted">
@@ -316,8 +314,12 @@ export function FirstRun() {
   // The stage as it was when the step opened: «scan» means start one now. (Arming the scan just before the restart
   // must not switch this page to the scan's panel, so the stage is not followed live.)
   const [autoStart] = useState(() => firstRunRecord()?.stage === "scan");
-  const [scanning, setScanning] = useState(autoStart);
-  const view = firstRunView(scanning, library, desktop);
+  // A scan that was asked for starts only on a fresh read of the library: a library that has tracks by now closes
+  // the step instead (a leftover stage), and a scan that already runs is followed.
+  const [fresh, setFresh] = useState(!autoStart);
+  useEffect(() => { if (autoStart) void refreshLibraryState().then(() => setFresh(true)); }, [autoStart]);
+  const [scanning, setScanning] = useState(false);
+  const view = firstRunView(scanning, fresh ? library : undefined, desktop);
 
   useEffect(() => { if (view === "scan") setScanning(true); }, [view]);
   useEffect(() => { if (view === "none") closeFirstRun(true); }, [view]);

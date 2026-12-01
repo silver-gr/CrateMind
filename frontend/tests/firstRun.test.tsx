@@ -23,6 +23,8 @@ import {
   rangesForFirstScan,
   scanAdded,
   resetFirstRunForTests,
+  saveFirstFolders,
+  settleFirstRun,
   startFirstScan,
 } from "../src/lib/firstRun";
 import { forgetLibraryState, libraryKind, readLibraryState, type LibraryState } from "../src/lib/libraryState";
@@ -157,6 +159,27 @@ describe("the first-run step's stage", () => {
     expect(firstRunView(true, undefined, true)).toBe("scan");
   });
 
+  test("a range chosen before a start that failed is kept by «Σάρωση τώρα» and by «Αργότερα», and dropped once a scan was taken", () => {
+    armFirstRunScan("mixed");
+    // The automatic start failed and the user left; later an empty page's «Σάρωση τώρα» opens the step again.
+    closeFirstRun();
+    openFirstRun(true);
+    expect(firstRunRecord()).toEqual({ stage: "scan", range: "mixed" });
+    // «Αργότερα» on the error panel, then «Σάρωση τώρα» at a later launch.
+    closeFirstRun(true);
+    expect(JSON.parse(stored.get(FIRST_RUN_KEY)!)).toEqual({ stage: "closed", range: "mixed" });
+    resetFirstRunForTests();
+    expect(firstRunOpen()).toBe(false);
+    openFirstRun(true);
+    expect(firstRunRecord()).toEqual({ stage: "scan", range: "mixed" });
+    // The backend took the scan (the range is on the folder by then): nothing is carried any more.
+    settleFirstRun(true);
+    expect(JSON.parse(stored.get(FIRST_RUN_KEY)!)).toEqual({ stage: "closed" });
+    // Without a range «Σάρωση τώρα» stores none.
+    openFirstRun(true);
+    expect(firstRunRecord()).toEqual({ stage: "scan" });
+  });
+
   test("the key is one the desktop preference file accepts", () => {
     // preferenceStorage.load() refuses any key outside this pattern, and the whole file with it.
     expect(FIRST_RUN_KEY).toMatch(/^(cratemind|cm:)/);
@@ -251,6 +274,49 @@ describe("starting the first scan", () => {
       expect(firstRunRecord()).toEqual({ stage: "scan" });
     } finally {
       settings.mockRestore(); started.mockRestore();
+    }
+  });
+});
+
+describe("saving the first folder", () => {
+  const roots = [{ root_key: "k", logical_prefix: "/Users/x/Music", logical_flavor: "posix" as const, local_prefix: "/Users/x/Music", enabled: true }];
+
+  test("the scan is asked for and on disk before playback stops and the folder is saved", async () => {
+    const calls: string[] = [];
+    const flush = spyOn(preferenceStorage, "flush").mockImplementation(async () => {
+      // Awaited: the save must not start before this resolves.
+      await new Promise(resolve => setTimeout(resolve, 5));
+      calls.push(`flush ${stored.get(FIRST_RUN_KEY)}`);
+    });
+    const patch = spyOn(api, "patchDesktopConfig").mockImplementation(async sent => {
+      calls.push("patch");
+      return { version: 1, revision: "r", library_roots: sent };
+    });
+    try {
+      await saveFirstFolders(roots, "slow", () => { calls.push("stop"); });
+      expect(calls).toEqual(['flush {"stage":"scan","range":"slow"}', "stop", "patch"]);
+      expect(patch.mock.calls[0]).toEqual([roots]);
+      expect(firstRunRecord()).toEqual({ stage: "scan", range: "slow" });
+    } finally {
+      flush.mockRestore(); patch.mockRestore();
+    }
+  });
+
+  test("a save the backend refused goes back to the question, and a failed flush never reaches the save", async () => {
+    const flush = spyOn(preferenceStorage, "flush").mockResolvedValue(undefined);
+    const patch = spyOn(api, "patchDesktopConfig").mockRejectedValue(new Error("409: Η ρύθμιση άλλαξε αλλού."));
+    let stopped = 0;
+    try {
+      await expect(saveFirstFolders(roots, "mixed", () => { stopped += 1; })).rejects.toThrow("Η ρύθμιση άλλαξε αλλού");
+      expect(JSON.parse(stored.get(FIRST_RUN_KEY)!)).toEqual({ stage: "ask" });
+      patch.mockClear();
+      flush.mockRejectedValue(new Error("Δεν ήταν δυνατή η αποθήκευση των προτιμήσεων."));
+      await expect(saveFirstFolders(roots, "mixed", () => { stopped += 1; })).rejects.toThrow("αποθήκευση των προτιμήσεων");
+      expect(patch).not.toHaveBeenCalled();
+      expect(stopped).toBe(1);
+      expect(firstRunRecord()).toEqual({ stage: "ask" });
+    } finally {
+      flush.mockRestore(); patch.mockRestore();
     }
   });
 });
@@ -364,6 +430,9 @@ describe("the step's screens", () => {
     expect(html).toContain("Σε μεγάλη βιβλιοθήκη κρατά ώρες");
     expect(html).toContain("Δεν χρειάζεται να περιμένεις.");
     expect(html).toContain("«BPM + Key · μόνο νέα»");
+    // A quit during the walk leaves files outside: the panel says how the rest come in.
+    expect(html).toContain("τα υπόλοιπα του φακέλου μπαίνουν με το «Έλεγχος αλλαγών»");
+    expect(html).toContain('href="/settings?section=scan"');
     expect(html).toContain("Τα αρχεία ήχου δεν τροποποιούνται.");
     expect(html).toContain(">Άνοιγμα βιβλιοθήκης</button>");
     const none = inRouter(<ScanProgress autoStart={false} running={job({ status: "done", message: "added 0, updated 0, unchanged 0, missing 0, skipped duplicates 0" })} />);
@@ -375,8 +444,9 @@ describe("the step's screens", () => {
     expect(idle).toContain(">Έναρξη σάρωσης</button>");
   });
 
-  test("the «BPM + Key · μόνο νέα» button the panel names exists in Settings", () => {
+  test("the two buttons the panel names exist in Settings", () => {
     expect(read("pages/Settings.tsx")).toContain("BPM + Key · μόνο νέα");
+    expect(read("pages/Settings.tsx")).toContain('"Έλεγχος αλλαγών"');
   });
 
   test("the app shows the step in the pages' place, after the first-launch question", () => {
@@ -389,15 +459,23 @@ describe("the step's screens", () => {
     for (const file of ["lib/prefs.ts", "main.tsx", "components/layout/AppShell.tsx"]) expect(read(file)).not.toContain("beginFirstRun");
   });
 
-  test("the folder is saved with the same record Settings writes, and the scan is armed before the restart", () => {
+  test("the folder is saved with the same record Settings writes, through the one armed save", () => {
     const step = read("components/FirstRun.tsx");
     const settings = read("components/DesktopLibrarySettings.tsx");
-    expect(step).toContain("picked.map(newLibraryRoot)");
     expect(settings).toContain("selected.value.map(newLibraryRoot)");
-    const begin = step.slice(step.indexOf("async function begin()"), step.indexOf("const off = busy || restarting;"));
-    const order = ["armFirstRunScan(", "await preferenceStorage.flush();", "stopMediaPlayback();", "await api.patchDesktopConfig("].map(text => begin.indexOf(text));
-    expect(order.every(at => at > 0)).toBe(true);
-    expect([...order].sort((a, b) => a - b)).toEqual(order);
-    expect(begin).toContain("disarmFirstRunScan();");
+    expect(step).toContain("await saveFirstFolders([...config.library_roots, ...picked.map(newLibraryRoot)], dj ? range : undefined, stopMediaPlayback);");
+    // Nothing else in the step saves the folders.
+    expect(step).not.toContain("patchDesktopConfig");
+  });
+
+  test("a leftover scan stage waits for a fresh read, and a scan that already runs is never started again", () => {
+    // No DOM here, so effects cannot run: these pin the two lines the behaviour hangs on (not the behaviour itself).
+    const step = read("components/FirstRun.tsx");
+    expect(step).toContain("const [fresh, setFresh] = useState(!autoStart);");
+    expect(step).toContain("firstRunView(scanning, fresh ? library : undefined, desktop)");
+    expect(step).toContain("const [auto] = useState(autoStart && !running);");
+    expect(step).toContain("useEffect(() => { if (auto) start(); }, [auto, start]);");
+    // On that fresh read a library with tracks shows nothing, and the step closes itself.
+    expect(firstRunView(false, lib({ configured: 1, connected: 1, tracks: 2000 }), true)).toBe("none");
   });
 });

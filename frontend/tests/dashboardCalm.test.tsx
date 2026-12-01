@@ -69,10 +69,9 @@ test("a crate card deletes only after a held press, as the Library's crate cards
   expect(tag).not.toContain("holdMs");
   // No one-click delete is left on a card (the right-click menu's «Διαγραφή» is another matter).
   expect(page).not.toContain("onClick={(e) => handleDeleteCrate(");
-  // The hint is the Library card's, word for word.
-  const hint = (source: string) => source.match(/const CRATE_DELETE_HINT = "([^"]+)"/)?.[1];
-  expect(hint(page)).toBe("Κράτα πατημένο για διαγραφή του crate");
-  expect(hint(page)).toBe(hint(read("components/library/LibraryCrates.tsx")));
+  // The hint is the Library card's own constant, not a second copy.
+  expect(page).toContain('import { CRATE_DELETE_HINT } from "../components/library/LibraryCrates";');
+  expect(page).not.toContain("const CRATE_DELETE_HINT");
   // The held button's own click must not reach the card, which opens the crate.
   const before = page.slice(0, at);
   expect(before.slice(before.lastIndexOf("<span"))).toContain('<span className="contents" onClick={(e) => e.stopPropagation()}>');

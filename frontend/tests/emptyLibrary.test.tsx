@@ -1,9 +1,9 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import { emptyLibraryCopy, EmptyLibraryGate, EmptyLibraryNotice } from "../src/components/EmptyLibrary";
-import { forgetLibraryState, peekLibraryState, refreshLibraryState, type LibraryState } from "../src/lib/libraryState";
+import { forgetLibraryState, peekLibraryState, refreshLibraryState, subscribeLibraryState, type LibraryState } from "../src/lib/libraryState";
 import type { Job } from "../src/lib/types";
 
 const read = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
@@ -70,6 +70,36 @@ describe("what an empty page says", () => {
     expect(page).toContain('value: cratesLoaded ? crates.length : "…"');
     expect(page).not.toContain('crates.length > 0 ? crates.length : "…"');
     expect(page).toContain('{stats["tracks"] === 0 && <EmptyLibraryGate>{null}</EmptyLibraryGate>}');
-    expect(page).toContain("}, [load, analysisTick]);");
+    // Only a library that read empty reloads its counts at a scan's end; one with tracks keeps today's cost.
+    expect(page).toContain("readEmpty.current = stats[\"tracks\"] === 0;");
+    expect(page).toContain("if (analysisTick > 0 && readEmpty.current) load();");
+    expect(page).not.toContain("}, [load, analysisTick]);");
+  });
+
+  test("a page that shows the state keeps the last answer while it is read again; with no page it is forgotten", async () => {
+    const api = await import("../src/lib/api");
+    const known = lib({ configured: 1, connected: 1, tracks: 12 });
+    await refreshLibraryState(async () => known);
+    // The re-read a mounted page triggers (never answered here, so the kept value is what a page would show meanwhile).
+    const settings = spyOn(api.api, "settings").mockReturnValue(new Promise(() => {}));
+    const count = spyOn(api.api, "trackCount").mockReturnValue(new Promise(() => {}));
+    let told = 0;
+    const off = subscribeLibraryState(() => { told += 1; });
+    try {
+      forgetLibraryState();
+      expect(peekLibraryState()).toBe(known);
+      expect(told).toBe(0);
+      expect(settings).toHaveBeenCalledTimes(1);
+    } finally {
+      off();
+      settings.mockRestore(); count.mockRestore();
+    }
+    forgetLibraryState();
+    expect(peekLibraryState()).toBeUndefined();
+  });
+
+  test("the Duplicates button is Greek while it runs", () => {
+    expect(read("pages/Duplicates.tsx")).not.toContain("Scan…");
+    expect(read("pages/Duplicates.tsx")).toContain('{scanning ? "Εντοπισμός…" : "Εντοπισμός"}');
   });
 });
