@@ -1,7 +1,7 @@
 import { RECENT_LIST_CAP } from "../lib/libraryLimit";
 import TrackTable from "../components/TrackTable";
 import { useTrackMenu } from "../lib/menus/useTrackMenu";
-import { crateMenuEntries } from "../lib/menus/crateMenu";
+import { crateDeleteLabel, crateMenuEntries, focusCrateDelete } from "../lib/menus/crateMenu";
 import { ActionContextMenu } from "../components/ui/context-menu";
 import { sortTracks, type SortState } from "../lib/trackSort";
 import CompletenessSummary, { useCompletenessMetrics } from '../components/CompletenessSummary';
@@ -492,7 +492,7 @@ export default function Dashboard() {
       open: crate => nav(libraryHref(crate.query)),
       pin: crate => handlePinCrate(crate),
       toggleMain: crate => handleMainCrate(crate),
-      remove: crate => handleDeleteCrate(crate.id),
+      remove: focusCrateDelete,
     }),
   };
   const pickCrate = (row: HTMLElement) => crates.find(c => c.id === Number(row.dataset.crateId));
@@ -905,7 +905,7 @@ export default function Dashboard() {
                               onConfirm={() => handleDeleteCrate(c.id)}
                               hint={CRATE_DELETE_HINT}
                               armedText="Πάτησε ξανά για διαγραφή του crate"
-                              aria-label={`Διαγραφή: ${c.name}`}
+                              aria-label={crateDeleteLabel(c.name)}
                               className="rounded-lg text-cm-faint hover:bg-cm-rose/12 hover:text-cm-rose focus-visible:ring-2 focus-visible:ring-cm-rose/60"
                             >
                               <Trash2 className="size-4" />

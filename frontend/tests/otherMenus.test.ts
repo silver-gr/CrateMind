@@ -82,14 +82,14 @@ describe("crate menu", () => {
 
   test("the Crates tab shows every item; delete is last and rose", () => {
     expect(labels(crateMenuEntries(crate(), ctx()))).toEqual([
-      "Άνοιγμα", "Καρφίτσωμα", "Κύριο crate", "—", "Επεξεργασία…", "Ανάλυση BPM…", "—", "Διαγραφή crate",
+      "Άνοιγμα", "Καρφίτσωμα", "Κύριο crate", "—", "Επεξεργασία…", "Ανάλυση BPM…", "—", "Διαγραφή crate…",
     ]);
-    expect(find(crateMenuEntries(crate(), ctx()), "Διαγραφή crate")).toMatchObject({ danger: true });
+    expect(find(crateMenuEntries(crate(), ctx()), "Διαγραφή crate…")).toMatchObject({ danger: true });
   });
 
   test("the Dashboard has no edit or analysis; a pinned crate offers unpin; the main crate is checked", () => {
     const entries = crateMenuEntries(crate({ pinned: true }), ctx({ edit: undefined, analyze: undefined, mainCrateId: 4 }));
-    expect(labels(entries)).toEqual(["Άνοιγμα", "Ξεκαρφίτσωμα", "Κύριο crate", "—", "Διαγραφή crate"]);
+    expect(labels(entries)).toEqual(["Άνοιγμα", "Ξεκαρφίτσωμα", "Κύριο crate", "—", "Διαγραφή crate…"]);
     expect(find(entries, "Κύριο crate")).toMatchObject({ type: "check", checked: true });
   });
 

@@ -8,7 +8,7 @@ import { useFacets } from "../../lib/facets";
 import { useCapabilities } from "../../lib/capabilities";
 import { usePref } from "../../lib/prefs";
 import { toggleMainCrate } from "../../lib/dashboardStart";
-import { crateMenuEntries } from "../../lib/menus/crateMenu";
+import { crateDeleteLabel, crateMenuEntries, focusCrateDelete } from "../../lib/menus/crateMenu";
 import { AnalyzeBpmDialog } from "../AnalyzeBpmDialog";
 import { ActionContextMenu } from "../ui/context-menu";
 import { GlassCard } from "../ui/GlassCard";
@@ -149,7 +149,7 @@ export default function LibraryCrates({
       toggleMain: crate => setMainCrateId(toggleMainCrate(mainCrateId, crate.id)),
       edit: openEdit,
       analyze: canAnalyze ? openAnalyze : undefined,
-      remove: crate => void handleDelete(crate),
+      remove: focusCrateDelete,
     }),
   };
 
@@ -450,7 +450,7 @@ function CrateCard({ s, onOpen, onPin, mainCrateId, onToggleMain, onEdit, onAnal
           onConfirm={onDelete}
           hint={CRATE_DELETE_HINT}
           armedText="Πάτησε ξανά για διαγραφή του crate"
-          aria-label={`Διαγραφή: ${s.name}`}
+          aria-label={crateDeleteLabel(s.name)}
           className="ml-auto rounded-lg text-cm-faint after:absolute after:-inset-1.5 hover:bg-cm-rose/12 hover:text-cm-rose focus-visible:ring-2 focus-visible:ring-cm-rose/60"
         >
           <Trash2 className="size-4" />
