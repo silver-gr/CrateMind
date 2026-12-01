@@ -2,9 +2,14 @@
 """Single source of truth for the CrateMind version.
 
     python3 scripts/version.py show
-    python3 scripts/version.py set X.Y.Z
-    python3 scripts/version.py check [v]X.Y.Z
-    python3 scripts/version.py notes X.Y.Z
+    python3 scripts/version.py set X.Y.Z[-rc.N]
+    python3 scripts/version.py check [v]X.Y.Z[-rc.N]
+    python3 scripts/version.py notes X.Y.Z[-rc.N]
+
+A release candidate is X.Y.Z-rc.N (also -alpha.N / -beta.N). Python's packaging rules spell it
+differently, so backend/pyproject.toml and backend/uv.lock hold the PEP 440 form (1.0.0rc1, the
+spelling uv writes) and every other place holds the SemVer form. A tag with a pre-release
+publishes a GitHub pre-release, which installed Windows apps never read (see windows.yml).
 """
 
 from __future__ import annotations
@@ -15,7 +20,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SEMVER = r"\d+\.\d+\.\d+"
+SEMVER = r"\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?"
+PEP440 = r"\d+\.\d+\.\d+(?:(?:a|b|rc)\d+)?"
+_PEP440_TAG = {"alpha": "a", "beta": "b", "rc": "rc"}
 
 # (relative path, regex with groups (prefix)(version)(suffix) matching exactly one place)
 LOCATIONS: list[tuple[str, str]] = [
@@ -27,10 +34,10 @@ LOCATIONS: list[tuple[str, str]] = [
         "native/src-tauri/Cargo.lock",
         rf'(name = "cratemind-native"\r?\nversion = ")({SEMVER})(")',
     ),
-    ("backend/pyproject.toml", rf'(\[project\]\r?\n(?:(?!\[).*\n)*?version = ")({SEMVER})(")'),
+    ("backend/pyproject.toml", rf'(\[project\]\r?\n(?:(?!\[).*\n)*?version = ")({PEP440})(")'),
     (
         "backend/uv.lock",
-        rf'(name = "cratemind-backend"\r?\nversion = ")({SEMVER})(")',
+        rf'(name = "cratemind-backend"\r?\nversion = ")({PEP440})(")',
     ),
     ("backend/app/app_factory.py", rf'(FastAPI\(title="CrateMind", version=")({SEMVER})(")'),
     # The startup splash shows it beside the wordmark (the page can run no script to ask for it).
@@ -38,8 +45,35 @@ LOCATIONS: list[tuple[str, str]] = [
 ]
 
 
+# The Python packaging files, which hold the PEP 440 spelling of a pre-release.
+PYTHON_LOCATIONS = {"backend/pyproject.toml", "backend/uv.lock"}
+
+
 def _compile(pattern: str) -> re.Pattern[str]:
     return re.compile(pattern, re.MULTILINE)
+
+
+def to_pep440(version: str) -> str:
+    """1.0.0-rc.1 -> 1.0.0rc1; a plain X.Y.Z is unchanged."""
+    match = re.fullmatch(r"(\d+\.\d+\.\d+)(?:-(alpha|beta|rc)\.(\d+))?", version)
+    if match is None:
+        raise ValueError(version)
+    core, tag, number = match.groups()
+    return core if tag is None else f"{core}{_PEP440_TAG[tag]}{int(number)}"
+
+
+def from_pep440(version: str) -> str:
+    """1.0.0rc1 -> 1.0.0-rc.1; anything else is returned as it is."""
+    match = re.fullmatch(r"(\d+\.\d+\.\d+)(?:(a|b|rc)(\d+))?", version)
+    if match is None:
+        return version
+    core, tag, number = match.groups()
+    names = {short: long for long, short in _PEP440_TAG.items()}
+    return core if tag is None else f"{core}-{names[tag]}.{number}"
+
+
+def spelled_for(rel: str, version: str) -> str:
+    return to_pep440(version) if rel in PYTHON_LOCATIONS else version
 
 
 def read_versions() -> dict[str, str]:
@@ -50,7 +84,8 @@ def read_versions() -> dict[str, str]:
         if len(matches) != 1:
             found[rel] = f"<{len(matches)} matches>"
         else:
-            found[rel] = matches[0][1]
+            value = matches[0][1]
+            found[rel] = from_pep440(value) if rel in PYTHON_LOCATIONS else value
     return found
 
 
@@ -78,7 +113,7 @@ def cmd_show(_: argparse.Namespace) -> int:
 def cmd_set(args: argparse.Namespace) -> int:
     version = args.version
     if not re.fullmatch(SEMVER, version):
-        print(f"Invalid version {version!r}: expected X.Y.Z", file=sys.stderr)
+        print(f"Invalid version {version!r}: expected X.Y.Z or X.Y.Z-rc.N", file=sys.stderr)
         return 1
     # Validate every location before writing anything.
     new_texts: dict[str, str] = {}
@@ -89,7 +124,8 @@ def cmd_set(args: argparse.Namespace) -> int:
         if len(regex.findall(text)) != 1:
             print(f"{rel}: expected exactly one version match", file=sys.stderr)
             return 1
-        new_texts[rel] = regex.sub(lambda m: m.group(1) + version + m.group(3), text, count=1)
+        spelled = spelled_for(rel, version)
+        new_texts[rel] = regex.sub(lambda m: m.group(1) + spelled + m.group(3), text, count=1)
     for rel, text in new_texts.items():
         (ROOT / rel).write_bytes(text.encode("utf-8"))
     found = read_versions()
@@ -107,7 +143,7 @@ def changelog_path(args: argparse.Namespace) -> Path:
 def cmd_check(args: argparse.Namespace) -> int:
     version = args.version.removeprefix("v")
     if not re.fullmatch(SEMVER, version):
-        print(f"Invalid version {args.version!r}: expected [v]X.Y.Z", file=sys.stderr)
+        print(f"Invalid version {args.version!r}: expected [v]X.Y.Z or [v]X.Y.Z-rc.N", file=sys.stderr)
         return 1
     found = read_versions()
     bad = {rel: v for rel, v in found.items() if v != version}
