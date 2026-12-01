@@ -64,6 +64,7 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
       className={cn("cm-deck-lane relative overflow-hidden [&:has(>[data-deck-scroll-waveform])>[data-deck-empty]]:hidden", deck === "B" && "shadow-[inset_0_1px_0_var(--cm-wave-seam)]")}>
       <span aria-hidden data-deck-lane-rail className={cn("pointer-events-none absolute left-0 z-10 w-[3px] bg-[var(--deck)] shadow-[0_0_10px_var(--deck)]", deck === "A" ? "bottom-0 top-4" : "bottom-4 top-0")} />
       <span aria-hidden data-deck-lane-rail-corner className={cn("pointer-events-none absolute left-0 z-10 size-4 border-l-[3px] border-[var(--deck)] [filter:drop-shadow(0_0_5px_var(--deck))]", deck === "A" ? "top-0 rounded-tl-2xl border-t-[3px]" : "bottom-0 rounded-bl-2xl border-b-[3px]")} />
+      <span aria-hidden data-deck-lane-rail-tail className={cn("pointer-events-none absolute left-4 z-10 h-[3px] w-10 bg-[var(--deck)]", deck === "A" ? "top-0 [clip-path:polygon(0_0,100%_0,0_100%)]" : "bottom-0 [clip-path:polygon(0_0,0_100%,100%_100%)]")} />
       {/* The seam between the two lanes is lane A's bottom edge, in deck A's colour and as quiet as the facts row's top line. */}
       {deck === "A" && <span aria-hidden data-deck-lane-seam className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-px bg-[var(--deck)] opacity-60" />}
       {/* The letters sit at the seam between the lanes (A's at its bottom, B's at its top), away from the facts row's own letter under lane B. */}
@@ -82,9 +83,9 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
       className={cn("@container/facts relative flex min-w-0 flex-1 px-[11px] py-[2px] [&:has(>[data-deck-facts-half])>[data-deck-facts-empty]]:hidden", factsGlass, deck === "A" && "overflow-hidden rounded-bl-2xl")}>
       {deck === "A"
         ? <span aria-hidden data-deck-facts-curve className="pointer-events-none absolute inset-0 z-20 rounded-bl-2xl border-b-2 border-l-[3px] border-[var(--deck)] opacity-50 shadow-[inset_8px_0_10px_-8px_var(--deck),inset_0_-8px_10px_-8px_var(--deck)]" />
-        : <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-[3px] bg-[var(--deck)] shadow-[0_0_10px_var(--deck)]" />}
-      <span aria-hidden className={cn("pointer-events-none absolute inset-y-0 right-0 w-[3px] bg-[var(--deck)] shadow-[0_0_10px_var(--deck)]", deck === "B" && "opacity-45")} />
-      {deck === "B" && <span aria-hidden data-deck-facts-base className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[var(--deck)] shadow-[0_0_10px_var(--deck)] opacity-50" />}
+        : <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-[3px] bg-[var(--deck)] shadow-[0_0_10px_var(--deck)] z-20" />}
+      <span aria-hidden className={cn("pointer-events-none absolute inset-y-0 right-0 w-[3px] bg-[var(--deck)] shadow-[0_0_10px_var(--deck)] z-20", deck === "B" && "opacity-45")} />
+      {deck === "B" && <span aria-hidden data-deck-facts-base className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[var(--deck)] shadow-[0_0_10px_var(--deck)] opacity-50 z-20" />}
       {/* The top line (lane B's bottom edge) is quieter than the rest of the frame: one pixel, no glow. */}
       <span aria-hidden data-deck-facts-top className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[var(--deck)] opacity-60" />
       {/* An empty deck's letter sits where a loaded one's does: at the centre side of its half. */}
