@@ -247,8 +247,12 @@ export default function TopBar() {
   const { analysis, scan } = useRunningJobChips();
   const clock = useClock();
   return (
-    <div data-top-bar className="@container/topbar pointer-events-none fixed inset-x-0 top-0 z-50 h-[var(--cm-titlebar-height)] select-none">
-      <div className={cn("relative flex h-full items-center gap-1.5", mac ? "pl-[88px] pr-3" : host === "custom" ? "pl-3 pr-[150px]" : "px-3")}>
+    <div data-top-bar className="pointer-events-none fixed inset-x-0 top-0 z-50 h-[var(--cm-titlebar-height)] select-none">
+      {/* The bar's content is laid out for the old 32 px strip and drawn 1.25 times larger, to fill the 40 px one: a box of 80% of
+          the width and height, scaled from the top left corner. Icons, text and chips grow together, and since this box is the size
+          container, every width breakpoint below moves with it (1,240 px here is 1,550 px of window). The corner paddings are in
+          this box's own pixels: 75 is 94 px of window (the macOS traffic lights), 120 is 150 px (the Windows caption buttons). */}
+      <div data-top-bar-content className={cn("@container/topbar relative flex h-[80%] w-[80%] origin-top-left scale-125 items-center gap-1.5", mac ? "pl-[75px] pr-3" : host === "custom" ? "pl-3 pr-[120px]" : "px-3")}>
         <SidebarBarToggle />
         <PagePanelBarToggle side="left" />
         {/* Windows under 1,320 px: the right panel's button stands here, because between the 150 px caption corner and a

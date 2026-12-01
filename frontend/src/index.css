@@ -451,10 +451,10 @@ body {
   border-color: var(--cm-border);
 }
 
-/* The 32 px strip under the top bar (layout/TopBar.tsx), in every host: the desktop windows, macOS full screen and
+/* The 40 px strip under the top bar (layout/TopBar.tsx), in every host: the desktop windows, macOS full screen and
    the web runner. Native hosts add a marker: macOS "overlay" (native traffic lights), Windows "custom" (borderless
    window, page-drawn caption buttons); the bar keeps their corners clear while the decorative backdrop extends behind. */
-:root { --cm-titlebar-height: 32px; }
+:root { --cm-titlebar-height: 40px; }
 [data-native-titlebar-strip] {
   position: relative;
   z-index: 40;

@@ -131,7 +131,7 @@
       const marker=document.documentElement.dataset.nativeTitlebar;
       if((marker!=='overlay'&&marker!=='custom')||!strip||!main)throw Error('Native title bar marker/strip is missing');
       const rect=strip.getBoundingClientRect();const mainRect=main.getBoundingClientRect();
-      if(!strip.hasAttribute('data-tauri-drag-region')||Math.abs(rect.height-32)>1||Math.abs(rect.top)>1||Math.abs(rect.width-innerWidth)>1||mainRect.top<rect.bottom-1)throw Error('Native overlay does not reserve the full-width 32px drag region');
+      if(!strip.hasAttribute('data-tauri-drag-region')||Math.abs(rect.height-40)>1||Math.abs(rect.top)>1||Math.abs(rect.width-innerWidth)>1||mainRect.top<rect.bottom-1)throw Error('Native overlay does not reserve the full-width 32px drag region');
       let captionButtons=null;
       if(marker==='custom'){
         const group=document.querySelector('[role="group"][aria-label="Έλεγχοι παραθύρου"]');

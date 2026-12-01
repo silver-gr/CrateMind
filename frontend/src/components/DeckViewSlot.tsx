@@ -3,7 +3,7 @@ import { ResizeHandle } from "./ui/ResizeHandle";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { FactsCentre, FactsLetter } from "./DeckFacts";
 import { useResizable } from "../lib/useResizable";
-import { WAVE_DEFAULT_HEIGHT, WAVE_MAX_HEIGHT, WAVE_MIN_HEIGHT, deckViewHeight, deckViewMode, setDeckView } from "../lib/deckView";
+import { WAVE_DEFAULT_HEIGHT, WAVE_MAX_HEIGHT, WAVE_MIN_HEIGHT, deckViewHeight, deckViewMode, fittedWaveHeight, setDeckView } from "../lib/deckView";
 import { usePref } from "../lib/prefs";
 import { Blend, ChevronDown, ChevronUp, Columns3 } from "../lib/icons";
 import { cn } from "../lib/cn";
@@ -44,9 +44,11 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
   const waveB = useCallback((el: HTMLElement | null) => setDeckView({ waveB: el }), []);
   const factsA = useCallback((el: HTMLElement | null) => setDeckView({ factsA: el }), []);
   const factsB = useCallback((el: HTMLElement | null) => setDeckView({ factsB: el }), []);
-  const fit = deckViewMode(windowHeight, dockHeight, wave.size);
+  // A short window shows smaller lanes than the stored height before it folds them away.
+  const laneHeight = fittedWaveHeight(windowHeight, dockHeight, wave.size);
+  const fit = deckViewMode(windowHeight, dockHeight, laneHeight);
   const mode = collapsed && fit === "full" ? "headers" : fit;
-  const height = deckViewHeight(mode, wave.size);
+  const height = deckViewHeight(mode, laneHeight);
   useEffect(() => { onHeight(height); }, [height, onHeight]);
   useEffect(() => { setDeckView({ mode }); }, [mode]);
   // Only the mode here: when «deckViewPosition» changes, this (old) panel's cleanup runs after the new panel's ref callbacks,
@@ -58,7 +60,7 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
   // Both lanes must keep identical widths so their px per beat match (viewPxPerSec uses the lane width): the rail, chip and empty grid are
   // absolutely positioned overlays and never take layout width. The empty placeholder hides once the deck portals its waveform in.
   const lane = (deck: "A" | "B") => (
-    <div ref={deck === "A" ? waveA : waveB} data-deck-lane={deck} style={{ ...deckVar(deck), height: `${wave.size}px` }}
+    <div ref={deck === "A" ? waveA : waveB} data-deck-lane={deck} style={{ ...deckVar(deck), height: `${laneHeight}px` }}
       className={cn("cm-deck-lane relative overflow-hidden [&:has(>[data-deck-scroll-waveform])>[data-deck-empty]]:hidden", deck === "B" && "shadow-[inset_0_1px_0_var(--cm-wave-seam)]")}>
       <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 z-10 w-[3px] bg-[var(--deck)] shadow-[0_0_10px_var(--deck)]" />
       {/* The seam between the two lanes is lane A's bottom edge, in deck A's colour and as quiet as the facts row's top line. */}

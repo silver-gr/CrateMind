@@ -73,17 +73,17 @@ describe("the bar over the title strip", () => {
     expect(shell).not.toContain("RecordingPill");
     expect(read("../src/components/RecordingControls.tsx")).not.toContain("RecordingPill");
   });
-  test("the strip is 32 px in every host: the desktop windows, macOS full screen and the web runner", () => {
-    expect(css).toContain(":root { --cm-titlebar-height: 32px; }");
+  test("the strip is 40 px in every host: the desktop windows, macOS full screen and the web runner", () => {
+    expect(css).toContain(":root { --cm-titlebar-height: 40px; }");
     expect(css.match(/--cm-titlebar-height:/g)).toHaveLength(1);
     expect(css).not.toMatch(/\[data-native-titlebar-strip\] \{\s*display: none;/);
     // The deck panel counts the bar when it decides whether the lanes fit.
     expect(read("../src/lib/deckView.ts")).toContain("chrome = TOP_BAR_HEIGHT");
   });
-  test("the layer ignores the pointer, keeps 32 px and keeps each host's corners clear", () => {
+  test("the layer ignores the pointer, keeps 40 px and keeps each host's corners clear", () => {
     expect(bar).toContain("pointer-events-none fixed inset-x-0 top-0 z-50 h-[var(--cm-titlebar-height)]");
     // macOS windowed: the traffic lights; Windows: the caption buttons; full screen and the web runner: 12 px each side.
-    expect(bar).toContain('mac ? "pl-[88px] pr-3" : host === "custom" ? "pl-3 pr-[150px]" : "px-3"');
+    expect(bar).toContain('mac ? "pl-[75px] pr-3" : host === "custom" ? "pl-3 pr-[120px]" : "px-3"');
     expect(bar).toContain('const mac = host === "overlay";');
     // The controller status is plain text that drags the window.
     expect(bar).toMatch(/barChip, "pointer-events-none border-transparent/);
@@ -93,7 +93,7 @@ describe("the bar over the title strip", () => {
     expect(bar).not.toContain("pb-1");
     expect(bar).toContain('"absolute inset-y-0 left-1/2 flex -translate-x-1/2 items-center');
     // Centre 16 pt below the top (wry's inset: 16 + 14 - 6 - 8), 7 pt in as before.
-    expect(read("../../native/src-tauri/src/lib.rs")).toContain(".traffic_light_position(tauri::LogicalPosition::new(7.0, 14.0))");
+    expect(read("../../native/src-tauri/src/lib.rs")).toContain(".traffic_light_position(tauri::LogicalPosition::new(13.0, 18.0))");
   });
   test("an installed PWA keeps its own title band above the bar", () => {
     const pwa = read("../src/components/layout/PwaTitlebar.css");
@@ -120,7 +120,7 @@ describe("the bar over the title strip", () => {
     expect(controls).toContain('<PopoverContent side="bottom" align="end" sideOffset={2} collisionPadding={8} className="w-72');
   });
   test("the panel buttons: the sidebar's first after the corner, the page's left panel beside it, its right panel first on the right", () => {
-    const row = bar.slice(bar.indexOf('<div className={cn("relative flex h-full items-center gap-1.5"'));
+    const row = bar.slice(bar.indexOf('<div data-top-bar-content className={cn("@container/topbar relative flex h-[80%] w-[80%] origin-top-left scale-125 items-center gap-1.5"'));
     const sidebarButton = row.indexOf("<SidebarBarToggle />");
     const left = row.indexOf('<PagePanelBarToggle side="left" />');
     const status = row.indexOf("{desktop && <ControllerStatus />}");
@@ -141,7 +141,7 @@ describe("the bar over the title strip", () => {
   });
   test("on Windows under 1,320 px the right panel's button stands with the left ones, clear of a recording's REC", () => {
     // Measured in Chromium with the Windows host's 150 px corner: REC's stop covered the button anywhere under about 1,300 px.
-    const row = bar.slice(bar.indexOf('<div className={cn("relative flex h-full items-center gap-1.5"'));
+    const row = bar.slice(bar.indexOf('<div data-top-bar-content className={cn("@container/topbar relative flex h-[80%] w-[80%] origin-top-left scale-125 items-center gap-1.5"'));
     const leftTwin = row.indexOf('{windows && <PagePanelBarToggle side="right" className="hidden @max-[1320px]/topbar:flex" />}');
     expect(leftTwin).toBeGreaterThan(row.indexOf('<PagePanelBarToggle side="left" />'));
     expect(leftTwin).toBeLessThan(row.indexOf("{desktop && <ControllerStatus />}"));

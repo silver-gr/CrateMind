@@ -2,14 +2,15 @@ import { useSyncExternalStore } from "react";
 import type { DeckId } from "./player";
 
 export const WAVE_MIN_HEIGHT = 48;
-export const WAVE_MAX_HEIGHT = 128;
-export const WAVE_DEFAULT_HEIGHT = 72;
+/** The tallest lane, and since 2026-12-01 also the default (the owner's choice: resizing is mostly to make it smaller): 2 x 130 + 60 = 320. */
+export const WAVE_MAX_HEIGHT = 130;
+export const WAVE_DEFAULT_HEIGHT = 130;
 /** The facts row under the waveforms: each deck's numbers (30 px) over its overview (26 px), 2 px above and below. */
 export const DECK_BAR_HEIGHT = 60;
 /** The same row in a window too short for the overviews: the numbers alone. */
 export const DECK_BAR_COMPACT_HEIGHT = 34;
-/** The top bar over the window's first 32 px, in every host. */
-export const TOP_BAR_HEIGHT = 32;
+/** The top bar over the window's first 40 px, in every host. */
+export const TOP_BAR_HEIGHT = 40;
 /** The routed page always keeps at least this much height. */
 export const MAIN_MIN_HEIGHT = 240;
 
@@ -27,6 +28,16 @@ export function deckViewHeight(mode: DeckViewMode, waveHeight: number): number {
 export function deckViewMode(windowHeight: number, dockHeight: number, waveHeight: number, chrome = TOP_BAR_HEIGHT): DeckViewMode {
   const room = windowHeight - dockHeight - chrome - MAIN_MIN_HEIGHT;
   return (["full", "headers", "compact"] as const).find(mode => room >= deckViewHeight(mode, waveHeight)) ?? "hidden";
+}
+
+/**
+ * The lane height to show: the wanted one, or less when the window is too short for it (down to the smallest lane), so a tall
+ * default never folds the lanes away in a window that still has room for smaller ones. Below that it stays the wanted height,
+ * and `deckViewMode` then folds the panel as before.
+ */
+export function fittedWaveHeight(windowHeight: number, dockHeight: number, wanted: number, chrome = TOP_BAR_HEIGHT): number {
+  const room = Math.floor((windowHeight - dockHeight - chrome - MAIN_MIN_HEIGHT - DECK_BAR_HEIGHT) / 2);
+  return room >= wanted || room < WAVE_MIN_HEIGHT ? wanted : room;
 }
 
 /** What feeds `--cm-player-height` and the Toaster offset: the dock plus the panel. */
