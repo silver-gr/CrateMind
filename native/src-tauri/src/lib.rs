@@ -138,6 +138,47 @@ fn request_quit(window: tauri::WebviewWindow, host: Arc<Host>, data: PathBuf) {
         QUIT_CHECK.store(false, Ordering::Release);
     });
 }
+// «Οθόνες» lists the pages this install and profile have: the page sends the sidebar's list once it loads
+// (`set_menu_screens`, frontend lib/nativeMenu.ts). Until then, the pages every install has in either profile.
+#[cfg_attr(windows, allow(dead_code))]
+const SCREENS_ID: &str = "screens";
+#[cfg_attr(windows, allow(dead_code))]
+const BASE_SCREENS: [(&str, &str); 10] = [
+    ("dashboard", "Πίνακας"),
+    ("library", "Βιβλιοθήκη"),
+    ("tag", "Χαρακτηρισμός tracks"),
+    ("sets", "Χτίσιμο set"),
+    ("duplicates", "Διπλότυπα"),
+    ("names", "Καθαρισμός ονομάτων"),
+    ("artists", "Καλλιτέχνες"),
+    ("history", "Ιστορικό"),
+    ("glossary", "Λεξικό όρων"),
+    ("settings", "Ρυθμίσεις"),
+];
+const MAX_MENU_SCREENS: usize = 40;
+// The page's list, checked again here (the backend checked it too): in-app routes and short printable names only.
+fn menu_screens(arguments: &serde_json::Value) -> Result<Vec<(String, String)>, String> {
+    native_actions::strict_keys(arguments, &["screens"])?;
+    let invalid = || "Μη έγκυρες οθόνες μενού".to_string();
+    let list = arguments.get("screens").and_then(|v| v.as_array()).filter(|l| l.len() <= MAX_MENU_SCREENS).ok_or_else(invalid)?;
+    let mut screens: Vec<(String, String)> = Vec::new();
+    for entry in list {
+        native_actions::strict_keys(entry, &["route", "label"])?;
+        let route = entry.get("route").and_then(|v| v.as_str()).filter(|r| (1..=32).contains(&r.len()) && r.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')).ok_or_else(invalid)?;
+        let label = entry.get("label").and_then(|v| v.as_str()).filter(|l| (1..=64).contains(&l.chars().count()) && !l.chars().any(char::is_control)).ok_or_else(invalid)?;
+        if !screens.iter().any(|(known, _)| known == route) { screens.push((route.into(), label.into())); }
+    }
+    Ok(screens)
+}
+#[cfg(not(windows))]
+fn set_menu_screens(app: &tauri::AppHandle, screens: &[(String, String)]) -> tauri::Result<()> {
+    let Some(submenu) = app.menu().and_then(|menu| menu.get(SCREENS_ID)).and_then(|kind| kind.as_submenu().cloned()) else { return Ok(()) };
+    for item in submenu.items()? { submenu.remove(&item)?; }
+    for (route, label) in screens {
+        submenu.append(&MenuItem::with_id(app, format!("nav:{route}"), label, true, None::<&str>)?)?;
+    }
+    Ok(())
+}
 // Windows has no native menu: its screens live in the sidebar and command palette.
 #[cfg(not(windows))]
 fn menu(app: &tauri::AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
@@ -177,36 +218,9 @@ fn menu(app: &tauri::AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
             &PredefinedMenuItem::select_all(app, Some("Επιλογή όλων"))?,
         ],
     )?;
-    let screens = Submenu::new(app, "Οθόνες", true)?;
-    for (path, name) in [
-        ("dashboard", "Πίνακας"),
-        ("library", "Βιβλιοθήκη"),
-        ("artists", "Καλλιτέχνες"),
-        ("crates", "Crates"),
-        ("playlists", "Playlists"),
-        ("tag", "Χαρακτηρισμός tracks"),
-        ("sets", "Χτίσιμο set"),
-        ("history", "Ιστορικό"),
-        ("flow", "Flow Finder"),
-        ("energy-maps", "Energy Maps"),
-        ("key-harmony", "Key & Harmony"),
-        ("tag-cloud", "Tag Cloud"),
-        ("phrase-finder", "Phrase Finder"),
-        ("duplicates", "Διπλότυπα"),
-        ("unified", "Ενοποιημένη βιβλιοθήκη"),
-        ("canonical", "Canonical metadata"),
-        ("collections", "Συλλογές"),
-        ("provenance", "Προέλευση"),
-        ("recovery", "Ανάκτηση"),
-        ("settings", "Ρυθμίσεις"),
-    ] {
-        screens.append(&MenuItem::with_id(
-            app,
-            format!("nav:{path}"),
-            name,
-            true,
-            None::<&str>,
-        )?)?;
+    let screens = Submenu::with_id(app, SCREENS_ID, "Οθόνες", true)?;
+    for (path, name) in BASE_SCREENS {
+        screens.append(&MenuItem::with_id(app, format!("nav:{path}"), name, true, None::<&str>)?)?;
     }
     // macOS adds its own window items (Fill, Center, Move & Resize, the window list) to the submenu with this id.
     let window = Submenu::with_id_and_items(
@@ -479,6 +493,16 @@ pub fn run() {
                                     reply(Err("Το plugin master υπάρχει μόνο στο macOS.".into()));
                                     continue;
                                 }
+                                if action == "set_menu_screens" {
+                                    // Answered at once and never focuses the window; Windows has no menu bar, so nothing to change there.
+                                    let result = menu_screens(&arguments).and_then(|_screens| {
+                                        #[cfg(not(windows))]
+                                        set_menu_screens(window.app_handle(), &_screens).map_err(|e| e.to_string())?;
+                                        Ok((false, serde_json::Value::Null))
+                                    });
+                                    let _ = running.send(&native_actions::result_record(&id, result));
+                                    continue;
+                                }
                                 if action == "restart_for_config" {
                                     let result = native_actions::strict_keys(&arguments, &["revision"]).and_then(|_| arguments.get("revision").filter(|v| v.as_u64().is_some_and(|n| n>0) || v.as_str().is_some_and(protocol::valid_id)).map(|_|()).ok_or("Μη έγκυρη έκδοση ρυθμίσεων".into()));
                                     if result.is_ok() { restart = true; break; }
@@ -544,7 +568,7 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::{menu_script, splash_origin, splash_size, startup_url_for, SPLASH_SIZE, SPLASH_SIZE_LARGE};
+    use super::{menu_screens, menu_script, splash_origin, splash_size, startup_url_for, BASE_SCREENS, SPLASH_SIZE, SPLASH_SIZE_LARGE};
     use crate::security;
     #[test]
     fn the_startup_page_address_is_the_one_each_platform_serves() {
@@ -554,6 +578,24 @@ mod tests {
             assert!(security::is_startup_document(&startup_url_for(windows)), "{windows}");
             assert!(!security::is_retry_request(&startup_url_for(windows)), "{windows}");
         }
+    }
+    #[test]
+    fn the_screens_menu_takes_only_in_app_routes_and_short_names() {
+        let ok = serde_json::json!({"screens": [{"route": "library", "label": "Βιβλιοθήκη"}, {"route": "energy-maps", "label": "Χάρτης συναισθήματος"}, {"route": "library", "label": "x"}]});
+        assert_eq!(menu_screens(&ok).unwrap(), vec![("library".into(), "Βιβλιοθήκη".into()), ("energy-maps".into(), "Χάρτης συναισθήματος".into())]);
+        for bad in [
+            serde_json::json!({"screens": [{"route": "/library", "label": "x"}]}),
+            serde_json::json!({"screens": [{"route": "library?tab=crates", "label": "x"}]}),
+            serde_json::json!({"screens": [{"route": "Library", "label": "x"}]}),
+            serde_json::json!({"screens": [{"route": "library", "label": ""}]}),
+            serde_json::json!({"screens": [{"route": "library", "label": "a\nb"}]}),
+            serde_json::json!({"screens": [{"route": "library", "label": "x", "url": "https://x"}]}),
+            serde_json::json!({"screens": "library"}),
+            serde_json::json!({"screens": [], "extra": 1}),
+            serde_json::json!({"screens": vec![serde_json::json!({"route": "a", "label": "a"}); 41]}),
+        ] { assert!(menu_screens(&bad).is_err(), "{bad}"); }
+        // Every route the menu can hold is one `menu_script` turns into an in-app navigation, never a page load.
+        for (route, _) in BASE_SCREENS { assert!(menu_script(&format!("nav:{route}")).unwrap().contains("cm:")); }
     }
     #[test]
     fn menu_items_ask_the_page_and_never_load_it() {

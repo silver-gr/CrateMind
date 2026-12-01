@@ -214,3 +214,24 @@ def test_logs_folder_is_chosen_by_the_backend_with_the_log_selected_once_it_exis
         assert response.status_code == 422, arguments
     assert len(protocol.calls) == 2
 
+
+def test_menu_screens_reach_the_shell_only_as_in_app_routes_with_short_names():
+    c, protocol = client()
+    screens = [{"route": "library", "label": "Βιβλιοθήκη"}, {"route": "energy-maps", "label": "Χάρτης συναισθήματος"}]
+    ok = c.post("/api/desktop/native-actions", json={"action": "set_menu_screens", "arguments": {"screens": screens}})
+    assert ok.status_code == 200
+    assert protocol.calls == [("set_menu_screens", {"screens": screens})]
+    for arguments in (
+        {}, {"screens": "library"}, {"screens": screens, "x": 1},
+        {"screens": [{"route": "/library", "label": "x"}]},
+        {"screens": [{"route": "library?tab=crates", "label": "x"}]},
+        {"screens": [{"route": "Library", "label": "x"}]},
+        {"screens": [{"route": "library", "label": ""}]},
+        {"screens": [{"route": "library", "label": "a\nb"}]},
+        {"screens": [{"route": "library", "label": "x" * 65}]},
+        {"screens": [{"route": "library", "label": "x", "url": "https://x"}]},
+        {"screens": [{"route": "a", "label": "a"}] * 41},
+    ):
+        response = c.post("/api/desktop/native-actions", json={"action": "set_menu_screens", "arguments": arguments})
+        assert response.status_code == 422, arguments
+    assert len(protocol.calls) == 1

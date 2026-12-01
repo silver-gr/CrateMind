@@ -24,7 +24,8 @@ export function newLibraryRoot(path: string): LibraryRoot {
 }
 export type NativeResult<T> = { canceled: boolean; value?: T };
 export type NativeAction = "pick_library_roots" | "pick_export_dir" | "reveal_path" | "open_external"
-  | "master_host_scan" | "master_host_start" | "master_host_stop" | "master_host_editor" | "master_host_bypass";
+  | "master_host_scan" | "master_host_start" | "master_host_stop" | "master_host_editor" | "master_host_bypass"
+  | "set_menu_screens";
 
 export const LOGS_HELP = "Τι έκανε η εφαρμογή και τα σφάλματά της, το πολύ 4 MB. Αν κάτι πάει στραβά, στείλε το αρχείο cratemind.log μαζί με μια περιγραφή. Δεν περιέχει κλειδιά ή κωδικούς, μόνο ονόματα αρχείων όπου ένα σφάλμα τα αναφέρει.";
 

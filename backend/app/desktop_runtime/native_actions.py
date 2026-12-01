@@ -1,6 +1,7 @@
 """Small authenticated HTTP bridge to fixed native actions; no generic shell."""
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -19,6 +20,16 @@ def _host_slot(value) -> bool:
 
 def _plugin_path(value) -> bool:
     return type(value) is str and 0 < len(value) <= 4096 and value.lower().endswith(".vst3")
+
+
+MAX_MENU_SCREENS = 40
+_MENU_ROUTE = re.compile(r"[a-z0-9-]{1,32}")
+
+
+def _menu_screen(value) -> bool:
+    return (type(value) is dict and set(value) == {"route", "label"} and type(value["route"]) is str
+            and _MENU_ROUTE.fullmatch(value["route"]) is not None and type(value["label"]) is str
+            and 0 < len(value["label"]) <= 64 and value["label"].isprintable())
 
 
 class NativeAction(BaseModel):
@@ -86,6 +97,12 @@ def native_action(req: NativeAction, request: Request):
             except OSError as exc:
                 raise HTTPException(409, "Ο φάκελος του κομματιού δεν είναι διαθέσιμος.") from exc
         arguments = {"path": str(Path(path).resolve())}
+    elif req.action == "set_menu_screens":
+        # The macOS «Οθόνες» menu: the sidebar's pages (frontend lib/nativeMenu.ts); the shell checks them again.
+        screens = arguments.get("screens")
+        if (set(arguments) != {"screens"} or type(screens) is not list or len(screens) > MAX_MENU_SCREENS
+                or not all(_menu_screen(screen) for screen in screens)):
+            raise HTTPException(422, "Μη έγκυρες οθόνες μενού.")
     elif req.action in {"master_host_scan", "master_host_stop"}:
         if arguments:
             raise HTTPException(422, "Μη έγκυρες παράμετροι plugin.")

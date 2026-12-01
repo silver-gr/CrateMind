@@ -8,6 +8,7 @@ import { PanelToggle, TipWithKey } from "../ui/PanelToggle";
 import { motion } from "motion/react";
 import { useCapabilities, visibleNavGroups } from "../../lib/capabilities";
 import { usePref } from "../../lib/prefs";
+import { menuScreens, useNativeMenuScreens } from "../../lib/nativeMenu";
 import { toolsHeading } from "../../lib/profileCopy";
 import { energyMapTitle } from "../../lib/energyMapAxes";
 import { cn } from "../../lib/cn";
@@ -348,6 +349,8 @@ export default function Sidebar({ onFloating }: { onFloating?: (floating: boolea
       heading: toolsHeading(profile),
       items: group.items.map(item => item.to === "/energy-maps" ? { ...item, label: energyMapTitle(profile) } : item),
     } : group);
+  // The macOS «Οθόνες» menu offers the same pages, under the same names (lib/nativeMenu.ts).
+  useNativeMenuScreens(menuScreens(groups));
 
   // One flag for every control that folds the sidebar (lib/sidebarState.ts): this header's button, the handle's click, the top
   // bar's button, Cmd+B and Set Builder's «Εστίαση στο set».
