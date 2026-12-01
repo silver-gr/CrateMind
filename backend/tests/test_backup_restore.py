@@ -307,6 +307,47 @@ def test_a_failure_after_the_pointer_moved_is_never_reported_as_unchanged(librar
     assert not (root / restore.INTENT).exists()
 
 
+def test_a_bundle_from_before_an_upgrade_is_upgraded_on_its_private_copy(tmp_path):
+    root = tmp_path / "app-data"
+    dataset = exchange.initialize_empty(root)
+    _add_tag(root, "πριν")
+    with closing(sqlite3.connect(dataset.catalog_path)) as db, db:
+        db.execute("DROP TABLE track_cues")  # the library as an older build left it
+    older = _bundle(root, origin="upgrade")
+    exchange._schema_initialize(dataset.catalog_path, None)  # today's build upgraded the open library
+    _add_tag(root, "μετά")
+
+    restore.request(root, older.name)
+    assert restore.carry_out_pending(root)["ok"] is True
+    after = resolve_active_dataset(root)
+    with closing(sqlite3.connect(after.catalog_path)) as db:
+        assert db.execute("SELECT count(*) FROM track_cues").fetchone()[0] == 0  # the table is there again
+    assert _tags(after.catalog_path) == {"πριν"}
+    # The bundle itself was not written to: it still passes its own checksum.
+    backup.verify_backup(older)
+
+
+def test_no_room_on_the_disk_refuses_before_anything_is_written(library, monkeypatch):
+    from collections import namedtuple
+
+    root, old = library
+    bundles = _bundles(root)
+    usage = namedtuple("usage", "total used free")
+    monkeypatch.setattr(backup.shutil, "disk_usage", lambda _path: usage(10**9, 10**9, 1024))
+    with pytest.raises(restore.RestoreError) as refused:
+        restore.request(root, old.name)
+    assert refused.value.status == 507 and refused.value.detail == restore.NO_SPACE
+    assert _bundles(root) == bundles and restore.pending(root) is None
+    # The same at start-up, for a disk that filled after the request.
+    monkeypatch.undo()
+    before = resolve_active_dataset(root)
+    restore.request(root, old.name)
+    monkeypatch.setattr(backup.shutil, "disk_usage", lambda _path: usage(10**9, 10**9, 1024))
+    result = restore.carry_out_pending(root)
+    assert result["ok"] is False and result["reason"] == restore.NO_SPACE
+    assert resolve_active_dataset(root) == before and _generations(root) == [before.generation]
+
+
 # ---- the pair: catalog and identity library -------------------------------------------------------------------
 
 def _install_identity(root: Path, recording: str) -> None:
