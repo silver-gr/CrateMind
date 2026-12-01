@@ -125,6 +125,11 @@ def start(destinations, sample_rate: int) -> dict:
         raise RecordingError(409, "Δεν βρέθηκε ελεύθερο όνομα αρχείου για την εγγραφή.")
 
 
+def active() -> bool:
+    """Is a set recording being written right now?"""
+    return _session is not None
+
+
 def _current(rid: str) -> _Session:
     if _session is None or _session.id != rid:
         raise RecordingError(404, "Η εγγραφή δεν είναι ενεργή.")

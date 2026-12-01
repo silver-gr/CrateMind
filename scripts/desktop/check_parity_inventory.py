@@ -432,7 +432,25 @@ FOLLOWUP_ROUTES = [{
     "desktop_guard": "read_source_cache_only" if method == "GET" else "allow_shared",
     "verification_owner": "library_removal",
     "oracle": "backend/tests/test_library_removal.py::test_removal_routes_count_write_and_refuse",
-} for method in ("GET", "POST")]
+} for method in ("GET", "POST")] + [{
+    # Settings › «Αντίγραφα ασφαλείας»: the kept backup bundles and restoring one. The desktop app only:
+    # the web runner registers the three routes and answers 501 on each. A request reads the library, writes
+    # a bundle, a pin and an intent file in the dataset root; the swap itself is made by the next start
+    # (services/restore.py), never while a database is open. No audio file, tag or djay file.
+    "method": method,
+    "path": path,
+    "profiles": ["web", "desktop-core"],
+    "desktop_guard": "read_source_cache_only" if method == "GET" else "allow_shared",
+    "verification_owner": "backup_restore",
+    "oracle": oracle,
+} for method, path, oracle in (
+    ("GET", "/api/backups",
+     "backend/tests/test_backup_restore.py::test_backup_routes_list_request_restore_and_report"),
+    ("POST", "/api/backups/{name}/restore",
+     "backend/tests/test_backup_restore.py::test_backup_routes_list_request_restore_and_report"),
+    ("DELETE", "/api/backups/outcome",
+     "backend/tests/test_backup_restore.py::test_the_web_runner_answers_501"),
+)]
 # Separately authorized changes to a captured route's desktop disposition. They
 # are applied to copies by effective_routes(); the historical capture keeps its
 # original classification.

@@ -309,6 +309,8 @@ def backup_on_launch() -> Path | None:
         bundle = create_backup(
             _settings.db_file, _settings.backup_path, keep=_settings.backup_keep,
             reuse=False, migration_revision=STARTUP_MIGRATION_REVISION, timings=timings,
+            # Settings' list of kept backups says which copy was taken ahead of a schema upgrade.
+            origin="upgrade" if reason == "schema_pending" else "launch",
         )
         reason = f"new:{reason}"
     launch_phase.update(backup=reason, **{k: timings.get(k, 0.0) for k in ("copy", "verify", "prune")})

@@ -249,13 +249,36 @@ def _remove_pending(root: Path) -> None:
             shutil.rmtree(leftover, ignore_errors=True)
 
 
+# One bundle name a root's prune never deletes and never counts: the copy taken before the last restore
+# (services/restore.py writes it). Only the launch backups' folder ever holds this file.
+PIN_FILE = "pinned.json"
+
+
+def pinned_bundle(root: Path) -> str | None:
+    """The pinned bundle's directory name, or None without a pin. A pin file that cannot be read raises
+    OSError, so a damaged file stops the prune instead of letting it delete the pinned copy."""
+    path = Path(root) / PIN_FILE
+    if not path.exists():
+        return None
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+        name = value["bundle"]
+        if value.get("version") != 1 or not isinstance(name, str):
+            raise ValueError("unsupported pin")
+    except (ValueError, KeyError, TypeError, AttributeError) as exc:
+        raise OSError(f"Unreadable backup pin: {path.name}") from exc
+    return name
+
+
 def _prune(root: Path, keep: int, protected: Path | None = None) -> None:
     """Keep the newest `keep` complete local bundles (shallow check). `protected`
-    is never deleted and counts within the `keep` budget. Caller holds the root lock."""
+    is never deleted and counts within the `keep` budget; the pinned bundle is never
+    deleted and stays outside it. Caller holds the root lock."""
     protected = Path(protected).resolve() if protected is not None else None
+    pinned = pinned_bundle(root)
     complete = []
     for bundle in sorted(root.glob("cratemind-*")):
-        if not bundle.is_dir() or bundle.is_symlink():
+        if not bundle.is_dir() or bundle.is_symlink() or bundle.name == pinned:
             continue
         try:
             verify_backup(bundle, deep=False)
@@ -281,14 +304,16 @@ def reclaim_backups(root: Path, keep: int | None, protected: Path) -> None:
 def create_backup(
     catalog_path: Path, backup_dir: Path, *, identity_path=_AUTO_IDENTITY,
     keep: int | None = 10, reuse: bool = True, migration_revision: int | None = None,
-    timings: dict | None = None,
+    timings: dict | None = None, origin: str | None = None,
 ) -> Path:
     """Publish a verified catalog/identity bundle atomically; reuse unchanged state.
 
     No prior bundle is pruned before successful publication. Explicit identity
     paths must exist; an absent default sibling is the supported legacy mode.
     The root lock is held from staging through publish and prune. `timings`, if
-    given, receives copy/verify/prune seconds.
+    given, receives copy/verify/prune seconds. `origin` (what asked for the copy:
+    "launch", "upgrade", "conversion", "removal", "pre_restore") is written into a
+    new bundle's manifest for Settings' list; a reused bundle keeps its own.
     """
     root = Path(backup_dir).expanduser().resolve()
     root.mkdir(parents=True, exist_ok=True)
@@ -318,7 +343,7 @@ def create_backup(
                 spent["verify"] += time.perf_counter() - mark
             if result is None:
                 result = _snapshot(root, sources, signatures, previous_bundles,
-                                   migration_revision, spent)
+                                   migration_revision, spent, origin)
         mark = time.perf_counter()
         reclaim_backups(root, keep, result)
         spent["prune"] += time.perf_counter() - mark
@@ -327,7 +352,7 @@ def create_backup(
     return result
 
 
-def _snapshot(root, sources, signatures, previous_bundles, migration_revision, spent) -> Path:
+def _snapshot(root, sources, signatures, previous_bundles, migration_revision, spent, origin=None) -> Path:
     mark = time.perf_counter()
     sizes = []
     for path in sources.values():
@@ -356,6 +381,8 @@ def _snapshot(root, sources, signatures, previous_bundles, migration_revision, s
                     "identity_installed": "identity" in sources}
         if migration_revision is not None:
             manifest["migration_revision"] = migration_revision
+        if origin is not None:
+            manifest["origin"] = origin
         manifest_path = staging / "manifest.json"
         manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
         _fsync(manifest_path)

@@ -128,6 +128,9 @@ def create_app(profile: RuntimeProfile | None = None, *, dataset_lease=None) -> 
             own_lease = True
             try:
                 recover_exchange_intent(raw.dataset_root)
+                # A restore asked for in the desktop app is made by whichever runner opens the dataset next.
+                from .services.restore import carry_out_pending
+                carry_out_pending(raw.dataset_root)
                 get_settings.cache_clear()
             except BaseException:
                 dataset_lease.release()
@@ -152,7 +155,8 @@ def create_app(profile: RuntimeProfile | None = None, *, dataset_lease=None) -> 
 def _build_app(profile: RuntimeProfile) -> FastAPI:
     with runtime_profile(profile):
         from .config import get_settings
-        from .api import (artists, deck_rescue, djay, duplicates, export, facets, history, identity, library_removal,
+        from .api import (artists, backups, deck_rescue, djay, duplicates, export, facets, history, identity,
+                          library_removal,
                           llm_settings, names_decisions, names_status, recordings, scan, searches, set_transitions,
                           sets, tags, taste_conversions, tracks)
 
@@ -179,7 +183,7 @@ def _build_app(profile: RuntimeProfile) -> FastAPI:
                 app.add_api_route(path, unavailable, methods=[method])
         for module in (scan, tracks, tags, facets, duplicates, sets, set_transitions, searches, export, artists,
                        identity, djay, history, recordings, deck_rescue, llm_settings, names_status, names_decisions,
-                       taste_conversions, library_removal):
+                       taste_conversions, library_removal, backups):
             if profile is RuntimeProfile.DESKTOP_CORE:
                 from fastapi import APIRouter
                 router = APIRouter()

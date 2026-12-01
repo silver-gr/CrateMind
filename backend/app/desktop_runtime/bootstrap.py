@@ -36,6 +36,9 @@ def run_server(init: dict, protocol) -> int:
     paths = resolve_desktop_paths(init)
     with DatasetLease.acquire(paths.app_data, "desktop-service") as lease:
         recover_exchange_intent(paths.app_data)
+        # A requested backup restore is made here: under the lease, before anything opens a database.
+        from ..services.restore import carry_out_pending
+        carry_out_pending(paths.app_data)
         initialize_empty(paths.app_data, lease=lease)
         configure_environment(init, paths)
         from .server import bind_loopback, create_desktop_app

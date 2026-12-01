@@ -50,6 +50,17 @@ def native_action(req: NativeAction, request: Request):
         if path.is_symlink() or not path.is_file():
             raise HTTPException(404, "Δεν βρέθηκε το αρχείο της εγγραφής.")
         arguments = {"path": str(path)}
+    elif req.action == "reveal_path" and set(arguments) == {"backup"}:
+        # A kept backup bundle, by its directory name in the backups folder; never a path from the renderer.
+        from ..config import get_settings
+        from ..services.restore import BUNDLE_NAME
+        name = arguments["backup"]
+        if type(name) is not str or not BUNDLE_NAME.fullmatch(name):
+            raise HTTPException(422, "Μη έγκυρο όνομα αντιγράφου ασφαλείας.")
+        path = get_settings().backup_path.resolve() / name
+        if path.is_symlink() or not path.is_dir():
+            raise HTTPException(404, "Δεν βρέθηκε ο φάκελος του αντιγράφου ασφαλείας.")
+        arguments = {"path": str(path)}
     elif req.action == "reveal_path":
         # The renderer identifies a library asset; it cannot supply an OS path.
         if set(arguments) != {"track_id"} or type(arguments["track_id"]) is not int:
