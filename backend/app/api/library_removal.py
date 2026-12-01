@@ -28,6 +28,7 @@ class RemovalRequest(BaseModel):
     deck_track_ids: list[int] = Field(default_factory=list, max_length=4)  # what the page has loaded on its decks
     dry_run: bool = False
     expected: int | None = Field(default=None, ge=0)              # the count the user confirmed
+    digest: str | None = Field(default=None, max_length=64)       # the dry run's `digest`: which tracks that count was
 
 
 @router.get("")
@@ -55,7 +56,7 @@ def remove(req: RemovalRequest, session: Session = Depends(get_session)):
     try:
         result = library_removal.run(
             session, req.scope, root_key=req.root_key, track_ids=req.track_ids,
-            deck_track_ids=req.deck_track_ids, dry_run=req.dry_run, expected=req.expected,
+            deck_track_ids=req.deck_track_ids, dry_run=req.dry_run, expected=req.expected, digest=req.digest,
         )
     except RemovalError as error:
         raise HTTPException(error.status, error.message) from error

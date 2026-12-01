@@ -29,6 +29,7 @@ artist research) and for a track the page says is loaded on a deck.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import sqlite3
@@ -84,6 +85,8 @@ JOB_RUNNING = ("Τρέχει σάρωση, ανάλυση ή άλλη εργασ
 FOLDER_ACTIVE = ("Ο φάκελος είναι ενεργός. Απενεργοποίησέ τον πρώτα από τους «Φακέλους μουσικής», αλλιώς η επόμενη "
                  "σάρωση θα ξαναπεράσει τα κομμάτια του.")
 FOLDER_UNKNOWN = "Ο φάκελος δεν βρέθηκε στις ρυθμίσεις."
+UNKNOWN_DATA = ("Η βιβλιοθήκη έχει δεδομένα κομματιών που αυτή η έκδοση δεν ξέρει να αφαιρέσει. Δεν αφαιρέθηκε τίποτα· "
+                "ενημέρωσε το CrateMind και δοκίμασε ξανά.")
 IDENTITY_FAILED = ("Τα κομμάτια αφαιρέθηκαν, αλλά ο συγχρονισμός των ταυτοτήτων απέτυχε. Τρέξε μια σάρωση για να "
                    "ολοκληρωθεί.")
 
@@ -103,6 +106,11 @@ def _changed(count: int) -> RemovalError:
     return RemovalError(
         409, f"Από τη μέτρηση άλλαξαν τα κομμάτια (τώρα {_tracks_text(count)}). Δεν αφαιρέθηκε τίποτα· δες τον νέο αριθμό.",
     )
+
+
+def _digest(ids) -> str:
+    """Which tracks a count stands for: the same number of other tracks is not what the user confirmed."""
+    return hashlib.sha256(json.dumps(sorted(ids)).encode()).hexdigest()[:16]
 
 
 def _ids(ids) -> dict:
@@ -185,8 +193,8 @@ def _track_refs(session: Session) -> set[tuple[str, str]]:
 def _require_known_references(session: Session) -> None:
     unknown = sorted(_track_refs(session) - set(RULES))
     if unknown:
-        names = ", ".join(f"{table}.{column}" for table, column in unknown)
-        raise RemovalError(500, f"Η αφαίρεση δεν ξέρει τι να κάνει με δεδομένα της βιβλιοθήκης ({names}). Δεν αφαιρέθηκε τίποτα.")
+        logger.error("library_removal_unknown_references %s", ", ".join(f"{table}.{column}" for table, column in unknown))
+        raise RemovalError(500, UNKNOWN_DATA)
 
 
 def _count(session: Session, sql: str, ids) -> int:
@@ -267,10 +275,12 @@ def _require_off_decks(session: Session, ids: list[int], deck_track_ids: list[in
     row = session.execute(text("SELECT artist, title, file_name FROM tracks WHERE id = :id"), {"id": loaded[0]}).first()
     title = (row[1] or row[2] or "") if row else ""
     name = f"{row[0]} – {title}" if row and row[0] else title
-    more = "" if len(loaded) == 1 else f" και {_tracks_text(len(loaded) - 1)} ακόμη"
-    raise RemovalError(
-        409, f"Το «{name}»{more} είναι φορτωμένο σε deck. Βγάλε το από το deck και δοκίμασε ξανά· δεν αφαιρέθηκε τίποτα.",
-    )
+    if len(loaded) == 1:
+        message = f"Το «{name}» είναι φορτωμένο σε deck. Βγάλε το από το deck και δοκίμασε ξανά· δεν αφαιρέθηκε τίποτα."
+    else:
+        message = (f"Το «{name}» και {_tracks_text(len(loaded) - 1)} ακόμη είναι φορτωμένα σε decks. Βγάλε τα από τα decks "
+                   "και δοκίμασε ξανά· δεν αφαιρέθηκε τίποτα.")
+    raise RemovalError(409, message)
 
 
 # --- backup and the write lock --------------------------------------------------------
@@ -449,7 +459,8 @@ def overview(session: Session) -> dict:
 
 
 def run(session: Session, scope: str, *, root_key: str | None = None, track_ids: list[int] | None = None,
-        deck_track_ids: list[int] | None = None, dry_run: bool, expected: int | None = None) -> dict:
+        deck_track_ids: list[int] | None = None, dry_run: bool, expected: int | None = None,
+        digest: str | None = None) -> dict:
     from ..jobs import worker
 
     if scope not in SCOPES:
@@ -463,10 +474,10 @@ def run(session: Session, scope: str, *, root_key: str | None = None, track_ids:
         ids = [row[0] for row in selected]
         _require_off_decks(session, ids, decks)
         result = {**_summary(session, scope, selected), "dry_run": dry_run, "removed": 0, "batch_id": None,
-                  "backup": None, "track_ids": [], "set_ids": [], "warning": None}
+                  "backup": None, "track_ids": [], "set_ids": [], "warning": None, "digest": _digest(ids)}
         if dry_run:
             return result
-        if len(ids) != expected:
+        if len(ids) != expected or (digest is not None and digest != _digest(ids)):
             raise _changed(len(ids))
         if not ids:
             return result  # nothing to remove: no backup, no batch
@@ -476,7 +487,7 @@ def run(session: Session, scope: str, *, root_key: str | None = None, track_ids:
             _begin(session)
             selected = _select(session, scope, root_key, track_ids)
             ids = [row[0] for row in selected]
-            if len(ids) != expected:
+            if len(ids) != expected or (digest is not None and digest != _digest(ids)):
                 raise _changed(len(ids))
             _require_off_decks(session, ids, decks)
             summary = _summary(session, scope, selected)

@@ -149,7 +149,9 @@ def test_an_unknown_reference_refuses_before_anything_is_counted(db):
     db.commit()
     with pytest.raises(library_removal.RemovalError) as refused:
         library_removal.run(db, "missing", dry_run=True)
-    assert refused.value.status == 500 and "later_feature.track_id" in refused.value.message
+    # Greek for the user, with no table or column name on screen (those go to the log).
+    assert refused.value.status == 500 and refused.value.message == library_removal.UNKNOWN_DATA
+    assert "later_feature" not in refused.value.message and "track_id" not in refused.value.message
     assert db.get(Track, kept) is not None
 
 
@@ -310,6 +312,26 @@ def test_a_different_count_writes_nothing_and_takes_no_backup(db, tmp_path):
     assert library_removal.run(db, "missing", dry_run=False, expected=2)["track_ids"] == [first, second]
 
 
+def test_the_same_count_of_other_tracks_writes_nothing(db, tmp_path):
+    back, stays = _track(db, "back", missing=True), _track(db, "stays", missing=True)
+    later = _track(db, "later")
+    dry = library_removal.run(db, "missing", dry_run=True)
+    assert dry["count"] == 2 and dry["digest"]
+    # Before the user confirms, a scan finds one file again and misses another: still two, but not the two counted.
+    db.execute(text("UPDATE tracks SET missing = 0 WHERE id = :id"), {"id": back})
+    db.execute(text("UPDATE tracks SET missing = 1 WHERE id = :id"), {"id": later})
+    db.commit()
+    before = _state(db)
+    with pytest.raises(library_removal.RemovalError) as refused:
+        library_removal.run(db, "missing", dry_run=False, expected=2, digest=dry["digest"])
+    assert refused.value.status == 409
+    assert _state(db) == before and _bundles(tmp_path) == []
+    fresh = library_removal.run(db, "missing", dry_run=True)
+    assert fresh["digest"] != dry["digest"]
+    done = library_removal.run(db, "missing", dry_run=False, expected=2, digest=fresh["digest"])
+    assert done["track_ids"] == [stays, later] and db.get(Track, back) is not None
+
+
 def test_nothing_to_remove_takes_no_backup_and_no_batch(db, tmp_path):
     _track(db, "present")
     before = _state(db)
@@ -461,7 +483,7 @@ def test_it_refuses_a_track_that_is_loaded_on_a_deck(db):
         assert "«artist loaded – title loaded» είναι φορτωμένο σε deck" in refused.value.message
     with pytest.raises(library_removal.RemovalError) as refused:
         library_removal.run(db, "missing", deck_track_ids=[loaded, also], dry_run=True)
-    assert "και 1 κομμάτι ακόμη" in refused.value.message
+    assert "και 1 κομμάτι ακόμη είναι φορτωμένα σε decks. Βγάλε τα από τα decks" in refused.value.message
     assert _state(db) == before
     assert library_removal.run(db, "missing", deck_track_ids=[free], dry_run=False, expected=2)["removed"] == 2
 
@@ -564,7 +586,9 @@ def test_removal_routes_count_write_and_refuse(client, tmp_path):
     assert stale.status_code == 409 and "Δεν αφαιρέθηκε τίποτα" in stale.json()["detail"]
     assert len(client.get("/api/tracks").json()) == 2
 
-    done = client.post(URL, json={"scope": "missing", "expected": 1}).json()
+    other = client.post(URL, json={"scope": "missing", "expected": 1, "digest": "0" * 16})  # one track, not the counted one
+    assert other.status_code == 409 and len(client.get("/api/tracks").json()) == 2
+    done = client.post(URL, json={"scope": "missing", "expected": 1, "digest": dry["digest"]}).json()
     assert (done["removed"], done["track_ids"], done["set_ids"]) == (1, [gone], [set_id])
     assert Path(done["backup"]).is_dir() and Path(done["backup"]).parent == tmp_path / "bk"
 
