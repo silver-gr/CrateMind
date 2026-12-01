@@ -70,7 +70,7 @@ def test_key_stats_endpoint_and_library_filters_agree(client):
     stats = response.json()
     assert {k: v for k, v in stats.items() if k != "counts"} == {
         "total": 10, "keyed": 6, "missing": 2, "unrecognized": 2,
-        "metadata": 3, "djay": 1, "analyzed": 2,
+        "metadata": 3, "djay": 1, "traktor": 0, "analyzed": 2,
     }
     assert len(stats["counts"]) == 24
     assert stats["counts"]["8A"] == 3
@@ -138,3 +138,17 @@ def test_a_confident_own_key_goes_ahead_of_djay_but_never_ahead_of_a_tag(db):
     assert {t.absolute_path for t in search.search(db, "key:9A")} == {"/unsure.wav"}
     stats = musical_key.key_stats(db)
     assert (stats["analyzed"], stats["djay"], stats["counts"]["8B"], stats["counts"]["9A"]) == (1, 1, 1, 1)
+
+
+def test_two_analyses_that_agree_outrank_a_sure_own_key(db):
+    """djay and Traktor agree, so their key is shown over a confident own key, everywhere a key is read."""
+    from app.services import key_detect, musical_key
+
+    track = _own("/agree.wav", 0.95, key_detect.METHOD, key_traktor="E minor")
+    db.add_all([track, _own("/alone.wav", 0.95, key_detect.METHOD)])
+    db.commit()
+    assert recommender.effective_key(track) == "E minor" and recommender.key_weight(track) == 1.0
+    assert {t.absolute_path for t in search.search(db, "key:9A")} == {"/agree.wav"}
+    assert {t.absolute_path for t in search.search(db, "key:8B")} == {"/alone.wav"}
+    stats = musical_key.key_stats(db)
+    assert (stats["djay"], stats["analyzed"], stats["traktor"]) == (1, 1, 0)

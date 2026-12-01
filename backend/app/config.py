@@ -58,6 +58,8 @@ class Settings(BaseSettings):
     allowed_hosts: str = ""
     djay_library: str = ""
     djay_metadata: str = ""
+    # Traktor's collection.nml; empty = the newest "Traktor <version>" folder under ~/Documents/Native Instruments.
+    traktor_collection: str = ""
 
     # ----- derived helpers -----
 

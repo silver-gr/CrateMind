@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from dataclasses import dataclass
 
 from sqlalchemy import and_, case, func
 from sqlmodel import Session, select
@@ -46,56 +47,101 @@ def to_camelot(value: str | None) -> str | None:
     return f"{number}{'A' if minor else 'B'}"
 
 
-# CrateMind's own key goes ahead of djay's when it is at least this confident. Measured 2026-11-18
-# (docs/KEY_DETECTION.md): where the two differ, ours is right far more often from 0.7 up and djay's
-# is right more often below it, on tracks labelled by people and on the library alike.
+# CrateMind's own key is "sure" from this confidence up. Measured 2026-11-18 (docs/KEY_DETECTION.md): where it
+# and djay's differ, ours is right far more often from 0.7 up and djay's below it. With Traktor's key as a third
+# source it no longer outranks two apps that agree (2026-12-01); it decides only between two keys that differ.
 OWN_KEY_MIN_CONFIDENCE = 0.7
 # Key methods whose confidence is a calibrated probability. A new key_detect.METHOD belongs here only
 # after its confidence was measured (a test keeps the current one listed).
 CALIBRATED_KEY_METHODS = frozenset({"cqt-octave-trained-v2"})
+# How much a marked key from djay or Traktor counts in the recommender's key fit (measured 2026-12-01: 31% to
+# 45% of such keys were right on human-labelled excerpts). A marked key of CrateMind's own counts by its confidence.
+APP_KEY_WEIGHT = 0.4
 
 
 def own_key_first(confidence: float | None, method: str | None) -> bool:
+    """Whether CrateMind's own key is "sure": a calibrated method and a confidence of at least 0.7."""
     return method in CALIBRATED_KEY_METHODS and confidence is not None and confidence >= OWN_KEY_MIN_CONFIDENCE
 
 
+@dataclass(frozen=True)
+class ShownKey:
+    """The key a track shows (stripped, as stored, or None), where it comes from ("metadata", "analyzed", "djay",
+    "traktor"; None without a key) and whether it carries the uncertain mark."""
+    key: str | None
+    source: str | None
+    uncertain: bool
+
+
+def resolve_key(tag: str | None, djay: str | None, analyzed: str | None, confidence: float | None = None,
+                method: str | None = None, traktor: str | None = None) -> ShownKey:
+    """Which key a track shows (decided by measurement, 2026-12-01: .omc/research/traktor-key-2026-12-01).
+
+    A nonblank key tag wins, including an unrecognised one, with no mark. Otherwise of CrateMind's own key (O),
+    djay's (D) and Traktor's (T): two that agree (same Camelot code, so notation and flats or sharps do not
+    matter; a key that does not parse agrees with nothing) are shown with no mark, O's spelling first, then D's.
+    All three differ: Traktor's, marked. Two that differ: O when sure (`own_key_first`), else the app's key, and
+    Traktor's between djay and Traktor; marked. One alone: shown, marked only when it is O and O is not sure.
+    Frontend `resolveKey` in lib/camelot.ts must stay in step (backend/tests/fixtures/twins/key_vectors.json)."""
+    if tag and tag.strip():
+        return ShownKey(tag.strip(), "metadata", False)
+    present = {name: value.strip() for name, value in (("analyzed", analyzed), ("djay", djay), ("traktor", traktor))
+               if value and value.strip()}
+    if not present:
+        return ShownKey(None, None, False)
+    codes = {name: to_camelot(value) for name, value in present.items()}
+    names = list(present)
+    for i, first in enumerate(names):
+        if codes[first] is not None and any(codes[first] == codes[other] for other in names[i + 1:]):
+            return ShownKey(present[first], first, False)
+    sure = own_key_first(confidence, method)
+    if len(present) == 1:
+        return ShownKey(present[names[0]], names[0], names[0] == "analyzed" and not sure)
+    if len(present) == 3 or "analyzed" not in present:
+        pick = "traktor"
+    else:
+        pick = "analyzed" if sure else next(name for name in names if name != "analyzed")
+    return ShownKey(present[pick], pick, True)
+
+
 def effective_key(tag: str | None, djay: str | None, analyzed: str | None,
-                  confidence: float | None = None, method: str | None = None) -> str | None:
-    """Nonblank embedded metadata wins, including unrecognized metadata. Then CrateMind's own key
-    when it is confident (`own_key_first`), then djay's key, then CrateMind's own key at any
-    confidence. Frontend `fallbackKey` in lib/camelot.ts must stay in step."""
-    order = (tag, analyzed, djay) if own_key_first(confidence, method) else (tag, djay, analyzed)
-    return next((value.strip() for value in order if value and value.strip()), None)
+                  confidence: float | None = None, method: str | None = None, traktor: str | None = None) -> str | None:
+    """The shown key's text (`resolve_key`)."""
+    return resolve_key(tag, djay, analyzed, confidence, method, traktor).key
 
 
 def normalized_effective_key(tag: str | None, djay: str | None, analyzed: str | None,
-                             confidence: float | None = None, method: str | None = None) -> str | None:
-    return to_camelot(effective_key(tag, djay, analyzed, confidence, method))
+                             confidence: float | None = None, method: str | None = None,
+                             traktor: str | None = None) -> str | None:
+    """The shown key as a Camelot code; registered as the SQL function `cratemind_key` (db.py), so search's
+    `key:` field, its key sort and the Library's key all come from `resolve_key` itself."""
+    return to_camelot(effective_key(tag, djay, analyzed, confidence, method, traktor))
 
 
 def key_stats(session: Session) -> dict:
-    """One grouped query; preserve the distinction between absent and unknown."""
+    """One grouped query; preserve the distinction between absent and unknown. `source` counts whose spelling
+    is shown (`resolve_key`)."""
     result = {
         "total": 0, "keyed": 0, "missing": 0, "unrecognized": 0,
-        "metadata": 0, "djay": 0, "analyzed": 0, "counts": dict.fromkeys(ALL_CAMELOT, 0),
+        "metadata": 0, "djay": 0, "traktor": 0, "analyzed": 0, "counts": dict.fromkeys(ALL_CAMELOT, 0),
     }
     own_first = case(
         (and_(Track.key_analyzed_method.in_(CALIBRATED_KEY_METHODS),
               Track.key_analyzed_confidence >= OWN_KEY_MIN_CONFIDENCE), 1), else_=0)
     groups = session.exec(
-        select(Track.key_text, Track.key_djay, Track.key_analyzed, own_first, func.count())
-        .group_by(Track.key_text, Track.key_djay, Track.key_analyzed, own_first)
+        select(Track.key_text, Track.key_djay, Track.key_analyzed, Track.key_traktor, own_first, func.count())
+        .group_by(Track.key_text, Track.key_djay, Track.key_analyzed, Track.key_traktor, own_first)
     ).all()
-    for tag, djay, analyzed, own, count in groups:
+    sure_method = next(iter(CALIBRATED_KEY_METHODS))
+    for tag, djay, analyzed, traktor, own, count in groups:
         result["total"] += count
-        ordered = (("metadata", tag), ("analyzed", analyzed), ("djay", djay)) if own else (
-            ("metadata", tag), ("djay", djay), ("analyzed", analyzed))
-        source, raw = next(((name, value.strip()) for name, value in ordered if value and value.strip()), (None, None))
-        code = to_camelot(raw)
+        shown = resolve_key(tag, djay, analyzed, OWN_KEY_MIN_CONFIDENCE if own else None,
+                            sure_method if own else None, traktor)
+        code = to_camelot(shown.key)
         if code is None:
-            result["missing" if raw is None else "unrecognized"] += count
+            result["missing" if shown.key is None else "unrecognized"] += count
             continue
         result["keyed"] += count
         result["counts"][code] += count
-        result[source] += count
+        result[shown.source] += count
     return result

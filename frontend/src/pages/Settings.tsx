@@ -26,6 +26,7 @@ import { wasStopped } from "../lib/analysisRun";
 import { jobMark, jobPercentText } from "../lib/jobMark";
 import { StatusMark } from "../components/ui/StatusMark";
 import { DjayBeatgridCard } from "../components/DjayBeatgridCard";
+import { TraktorKeyCard } from "../components/TraktorKeyCard";
 import { DesktopLibrarySettings } from "../components/DesktopLibrarySettings";
 import { LibraryRemovalSettings } from "../components/LibraryRemovalSettings";
 import { LibraryExchangeSettings } from "../components/LibraryExchangeSettings";
@@ -719,6 +720,15 @@ export default function Settings() {
                 description="Το beatgrid του djay Pro χρησιμοποιείται όταν το beatgrid του CrateMind δεν είναι αρκετά σίγουρο."
               >
                 <DjayBeatgridCard job={job} busy={busy} onStarted={followJob} />
+              </SettingsCard>
+            )}
+            {libraryProfile === "dj" && (
+              <SettingsCard
+                id={anchorDomId("traktor")}
+                title="Εισαγωγή από Traktor · key"
+                description="Διαβάζει μόνο τη συλλογή του Traktor και δεν γράφει ποτέ σε αυτήν· φέρνει το key όσων tracks έχει ήδη αναλύσει το Traktor."
+              >
+                <TraktorKeyCard busy={busy} />
               </SettingsCard>
             )}
             <div id={anchorDomId("llm")} className="scroll-mt-3">

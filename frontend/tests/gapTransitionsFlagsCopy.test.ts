@@ -38,9 +38,10 @@ describe("«Απότομη αλλαγή τονικότητας»: which key the 
   test.each<[string, KeySources, number | null]>([
     ["a blank tag falls back to djay's key", { key_text: "   ", key_djay: "3B" }, 16],
     ["the tag beats djay's key", { key_text: "8A", key_djay: "3B" }, null],
-    ["a confident own key beats djay's key", { key_djay: "8A", key_analyzed: "3B", key_analyzed_confidence: 0.9, key_analyzed_method: trained }, 16],
+    ["a confident own key that djay contradicts is marked, so not trusted", { key_djay: "8A", key_analyzed: "3B", key_analyzed_confidence: 0.9, key_analyzed_method: trained }, null],
+    ["djay and Traktor agreeing outrank a confident own key", { key_djay: "3B", key_traktor: "C# major", key_analyzed: "8A", key_analyzed_confidence: 0.9, key_analyzed_method: trained }, 16],
     ["an own key at exactly 0.7 is confident", { key_analyzed: "3B", key_analyzed_confidence: 0.7, key_analyzed_method: trained }, 16],
-    ["below 0.7 djay's key wins", { key_djay: "8A", key_analyzed: "3B", key_analyzed_confidence: 0.69, key_analyzed_method: trained }, null],
+    ["below 0.7 djay's key is shown, marked", { key_djay: "8A", key_analyzed: "3B", key_analyzed_confidence: 0.69, key_analyzed_method: trained }, null],
     ["an uncalibrated own key alone is unsure", { key_analyzed: "3B", key_analyzed_confidence: 0.99, key_analyzed_method: "old-method" }, null],
     ["a guessed djay key is unsure", { key_djay: "~3B" }, null],
     ["nothing at all", {}, null],

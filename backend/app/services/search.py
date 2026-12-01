@@ -160,6 +160,7 @@ def _key_col():
     """The resolved key as the Library shows it, as a Camelot code (or NULL)."""
     return func.cratemind_key(
         Track.key_text, Track.key_djay, Track.key_analyzed, Track.key_analyzed_confidence, Track.key_analyzed_method,
+        Track.key_traktor,
     )
 
 

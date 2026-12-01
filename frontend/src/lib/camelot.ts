@@ -98,6 +98,7 @@ export const CAMELOT_TO_MUSICAL: Record<string, string> = {
 export type KeySources = {
   key_text?: string | null;
   key_djay?: string | null;
+  key_traktor?: string | null;
   key_analyzed?: string | null;
   key_analyzed_confidence?: number | null;
   key_analyzed_method?: string | null;
@@ -109,35 +110,85 @@ export type KeySources = {
 const OWN_KEY_MIN_CONFIDENCE = 0.7;
 const CALIBRATED_KEY_METHODS = new Set(["cqt-octave-trained-v2"]);
 
-/** Whether CrateMind's own key goes ahead of djay's: only when its confidence is a measured probability and high enough. */
+/** Whether CrateMind's own key is "sure": its confidence is a measured probability and high enough. */
 export function ownKeyFirst(track?: KeySources | null): boolean {
   return !!track && CALIBRATED_KEY_METHODS.has(track.key_analyzed_method ?? "")
     && (track.key_analyzed_confidence ?? 0) >= OWN_KEY_MIN_CONFIDENCE;
 }
 
-/** The key a track uses when it has no key tag: CrateMind's own key when it is confident, else djay's key,
- * else CrateMind's own at any confidence. Pass it as the `analyzed` argument beside `key_text`; together they
- * resolve like `effective_key` in backend/app/services/musical_key.py (keep the two in step). */
+export type KeySource = "metadata" | "analyzed" | "djay" | "traktor";
+export type ShownKey = {
+  key: string | null;
+  source: KeySource | null;
+  uncertain: boolean;
+  /** The analyses whose key is the shown one (two or three when they agree; one when it is shown alone or marked). */
+  agree: KeySource[];
+};
+
+/** Which key a track shows: a key tag (no mark); else the key two of CrateMind's own, djay's and Traktor's agree on
+ * (no mark); all three differ: Traktor's, marked; two that differ: CrateMind's when sure, else the app's (Traktor's
+ * between djay and Traktor), marked; one alone: shown, marked only when it is CrateMind's and not sure. Mirrors
+ * `resolve_key` in backend/app/services/musical_key.py; both read backend/tests/fixtures/twins/key_vectors.json. */
+export function resolveKey(track?: KeySources | null): ShownKey {
+  const tag = track?.key_text?.trim();
+  if (tag) return { key: tag, source: "metadata", uncertain: false, agree: ["metadata"] };
+  const present: [KeySource, string][] = [];
+  for (const [source, value] of [["analyzed", track?.key_analyzed], ["djay", track?.key_djay], ["traktor", track?.key_traktor]] as const) {
+    if (value?.trim()) present.push([source, value.trim()]);
+  }
+  if (present.length === 0) return { key: null, source: null, uncertain: false, agree: [] };
+  const code = (value: string) => { const cam = toCamelot(value); return cam ? camelotCode(cam) : null; };
+  for (let i = 0; i < present.length; i++) {
+    const own = code(present[i][1]);
+    const agree = present.filter(([, value]) => own !== null && code(value) === own).map(([source]) => source);
+    if (agree.length > 1) return { key: present[i][1], source: present[i][0], uncertain: false, agree };
+  }
+  const sure = ownKeyFirst(track);
+  const value = (source: KeySource) => present.find(([name]) => name === source)?.[1] ?? null;
+  const shown = (source: KeySource, uncertain: boolean): ShownKey => ({ key: value(source), source, uncertain, agree: [source] });
+  if (present.length === 1) return shown(present[0][0], present[0][0] === "analyzed" && !sure);
+  if (present.length === 3 || !value("analyzed")) return shown("traktor", true);
+  return shown(sure ? "analyzed" : present.find(([name]) => name !== "analyzed")![0], true);
+}
+
+/** The key a track uses when it has no key tag (`resolveKey` without the tag). Pass it as the `analyzed` argument
+ * beside `key_text`; together they resolve like `resolve_key` in backend/app/services/musical_key.py. */
 export function fallbackKey(track?: KeySources | null): string | null {
-  const own = track?.key_analyzed?.trim() || null;
-  const djay = track?.key_djay?.trim() || null;
-  return ownKeyFirst(track) ? own || djay : djay || own;
+  return resolveKey(track ? { ...track, key_text: null } : track).key;
+}
+
+const SOURCE_NAME: Record<Exclude<KeySource, "metadata">, string> = { analyzed: "CrateMind", djay: "djay", traktor: "Traktor" };
+
+function names(sources: KeySource[]): string {
+  const words = sources.map(source => SOURCE_NAME[source as Exclude<KeySource, "metadata">]);
+  return words.length > 1 ? `${words.slice(0, -1).join(", ")} και ${words[words.length - 1]}` : words[0];
 }
 
 /** Where the shown key comes from, for a tooltip or a line of text; undefined for a track without a key. */
 export function keySourceText(track: KeySources): string | undefined {
-  if (track.key_text) return "Key από tag αρχείου";
-  if (track.key_djay?.trim() && !(ownKeyFirst(track) && track.key_analyzed?.trim())) return "Key από την ανάλυση του djay";
-  if (!track.key_analyzed) return undefined;
+  const shown = resolveKey(track);
+  if (!shown.source) return undefined;
+  if (shown.source === "metadata") return "Key από tag αρχείου";
   const confidence = track.key_analyzed_confidence;
-  return `Ανάλυση ήχου${confidence ? ` · ${Math.round(confidence * 100)}% εμπιστοσύνη` : ""}`;
+  const own = `Ανάλυση ήχου${confidence ? ` · ${Math.round(confidence * 100)}% εμπιστοσύνη` : ""}`;
+  if (shown.agree.length > 1) return `Συμφωνούν ${names(shown.agree)}`;
+  const present = (["analyzed", "djay", "traktor"] as const).filter(source => hasKey(track, source));
+  if (present.length > 1) {
+    return `Δεν συμφωνούν ${names([...present])}· δείχνει το key του ${SOURCE_NAME[shown.source]}`
+      + (shown.source === "analyzed" && confidence ? ` (${Math.round(confidence * 100)}% εμπιστοσύνη)` : "");
+  }
+  return shown.source === "analyzed" ? own : `Key από την ανάλυση του ${SOURCE_NAME[shown.source]}`;
 }
 
-/** Whether the shown key is the last resort: CrateMind's own key below the confidence limit (or from an
- * uncalibrated method), shown only because the track has no key tag and no djay key. Display only. */
+function hasKey(track: KeySources, source: Exclude<KeySource, "metadata">): boolean {
+  const value = { analyzed: track.key_analyzed, djay: track.key_djay, traktor: track.key_traktor }[source];
+  return !!value?.trim();
+}
+
+/** Whether the shown key carries the uncertain mark (`resolveKey`): the analyses disagree, or CrateMind's own key
+ * alone is not sure. Display only; the recommender counts such a key less. */
 export function uncertainKey(track?: KeySources | null): boolean {
-  return !!track && !track.key_text?.trim() && !track.key_djay?.trim() && !!track.key_analyzed?.trim()
-    && !ownKeyFirst(track);
+  return resolveKey(track).uncertain;
 }
 
 /** A track key's root pitch class (C = 0) and mode, resolved like formatKey: `key_text`, else the fallback key, a leading `~` stripped. */

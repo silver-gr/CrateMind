@@ -34,7 +34,7 @@ def get_engine():
             from .services.text_fold import fold_text
 
             dbapi_connection.create_function(
-                "cratemind_key", 5, normalized_effective_key, deterministic=True,
+                "cratemind_key", 6, normalized_effective_key, deterministic=True,
             )
             dbapi_connection.create_function(
                 "cratemind_fold", 1, lambda value: None if value is None else fold_text(value),
@@ -134,6 +134,7 @@ def ensure_track_columns() -> None:
         "bpm_needs_review": "BOOLEAN",
         "bpm_grid": "REAL",
         "key_djay": "TEXT",
+        "key_traktor": "TEXT",
         "cyanite_track_id": "TEXT",
         "cyanite_status": "TEXT",
         "bpm_cyanite": "REAL",

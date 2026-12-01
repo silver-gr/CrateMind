@@ -47,7 +47,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   {
     id: "analysis",
     label: "Ανάλυση",
-    keywords: "ανάλυση επανανάλυση bpm key τονικότητα εύρος ffmpeg ffprobe consensus διαφορές beatgrid djay import εισαγωγή αφαίρεση llm ai τεχνητή νοημοσύνη μοντέλο endpoint διεύθυνση κλειδί api key effort σκέψη openai έρευνα καλλιτεχνών δοκιμή σύνδεσης",
+    keywords: "ανάλυση επανανάλυση bpm key τονικότητα εύρος ffmpeg ffprobe consensus διαφορές beatgrid djay traktor import εισαγωγή αφαίρεση llm ai τεχνητή νοημοσύνη μοντέλο endpoint διεύθυνση κλειδί api key effort σκέψη openai έρευνα καλλιτεχνών δοκιμή σύνδεσης",
   },
   {
     id: "metadata",
@@ -81,6 +81,7 @@ export const SETTINGS_ANCHORS: readonly SettingsAnchor[] = [
   { id: "scan", section: "library", label: "Σάρωση" },
   { id: "removal", section: "library", label: "Αφαίρεση από τη βιβλιοθήκη" },
   { id: "djay", section: "analysis", label: "Εισαγωγή από djay · beatgrid και key" },
+  { id: "traktor", section: "analysis", label: "Εισαγωγή από Traktor · key" },
   { id: "llm", section: "analysis", label: "Μοντέλο AI" },
   { id: "names", section: "metadata", label: "Καθαρά ονόματα" },
   { id: "vocabularies", section: "metadata", label: "Λεξιλόγια" },

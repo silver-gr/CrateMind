@@ -4,12 +4,18 @@ CrateMind estimates each track's musical key from the audio. The code is `backen
 
 ## Which key a track shows
 
-1. A key tag in the file.
-2. CrateMind's own key, when its confidence is at least 0.7.
-3. djay's key, when djay's analysis was imported (`tracks.key_djay`, kept in step with the djay rows on import, on removal and at start-up).
-4. CrateMind's own key at any confidence.
+A key tag in the file wins, with no mark. Otherwise up to three analyses have a key: CrateMind's own (`tracks.key_analyzed`), djay's (`tracks.key_djay`, kept in step with the djay rows on import, on removal and at start-up) and Traktor's (`tracks.key_traktor`, read by «Εισαγωγή από Traktor · key» from a private copy of Traktor's `collection.nml`). CrateMind's own key is *sure* when its confidence is at least 0.7 and its method's confidence was measured (`CALIBRATED_KEY_METHODS`).
 
-The order lives in `services/musical_key.py` (`effective_key`, `OWN_KEY_MIN_CONFIDENCE`) and `frontend/src/lib/camelot.ts` (`fallbackKey`); keep the two in step. The profile editor's tooltip names the source. Step 2 applies only to keys from a method whose confidence was measured (`CALIBRATED_KEY_METHODS`); a key from the older method always comes after djay's.
+1. Two analyses agree (same Camelot code, whatever the notation): that key, with no mark. djay and Traktor agreeing outrank a differing own key, sure or not.
+2. All three differ: Traktor's key, with the uncertain mark.
+3. Two analyses differ: CrateMind's key when it is sure, else the app's key (Traktor's between djay and Traktor), with the mark.
+4. One analysis alone: its key, with the mark only when it is CrateMind's and not sure.
+
+The rule lives in `services/musical_key.py` (`resolve_key`; the SQL function `cratemind_key` behind `key:` and the key sort calls it) and `frontend/src/lib/camelot.ts` (`resolveKey`, `fallbackKey`, `uncertainKey`); both read `backend/tests/fixtures/twins/key_vectors.json`. The recommender counts a key without the mark fully, a marked key of CrateMind's by its confidence, and a marked djay or Traktor key by `APP_KEY_WEIGHT` (0.4). The track card's tooltip names the analyses that agree, or says that none agree and whose key is shown.
+
+**Why two of three (2026-12-01).** On 471 GiantSteps+ excerpts labelled by people (`.omc/research/traktor-key-2026-12-01/agreement_rule.py`), the order below scored 75.8%, this rule 79.0%, and the keys it shows without the mark were right on 83.0%. A sure own key placed before the vote scored 77.3%: two apps that agree are right more often than a confident own key that differs from them. Where all three differ (36 excerpts), Traktor was right on 11, CrateMind on 8 and djay on 7.
+
+Before 2026-12-01 the order was: the tag, CrateMind's own key when sure, djay's key, CrateMind's own key at any confidence (the only key with the mark).
 
 **Why 0.7.** djay and CrateMind were compared on tracks with a known key (2026-11-18). Where the two give different keys:
 

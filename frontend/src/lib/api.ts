@@ -41,6 +41,7 @@ import type {
   FolderCount,
   Job,
   DjayImportStatus,
+  TraktorImportReport,
   KeyStats,
   PairNote,
   PlayHistoryEntry,
@@ -342,6 +343,7 @@ export const api = {
   getDjayImport: () => req<DjayImportStatus>("/import/djay"),
   startDjayImport: () => req<Job>("/import/djay", { method: "POST", body: "{}" }),
   removeDjayBeatgrids: () => req<{ removed: number }>("/import/djay", { method: "DELETE" }),
+  importTraktorKeys: () => req<TraktorImportReport>("/import/traktor", { method: "POST", body: "{}" }),
   startDuplicateScan: () => req<Job>("/scan/duplicates", { method: "POST", body: "{}" }),
   startFingerprint: () => req<Job>("/scan/fingerprint", { method: "POST", body: "{}" }),
   startAnalyze: (opts?: Omit<AnalyzeOptions, "dryRun">) =>

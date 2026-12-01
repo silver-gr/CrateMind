@@ -3,7 +3,7 @@ import { cn } from "../../lib/cn";
 import { CircleAlert } from "../../lib/icons";
 import { Tip } from "./tooltip";
 
-export const UNCERTAIN_KEY_TITLE = "Αβέβαιο key: μόνο από την ανάλυση του CrateMind, χωρίς αρκετή βεβαιότητα";
+export const UNCERTAIN_KEY_TITLE = "Αβέβαιο key: οι αναλύσεις διαφωνούν, ή υπάρχει μόνο η ανάλυση του CrateMind χωρίς αρκετή βεβαιότητα";
 
 export function KeyBadge({ keyText, analyzed, uncertain, className }: {
   keyText?: string | null;

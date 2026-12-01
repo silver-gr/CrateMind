@@ -71,8 +71,11 @@ class Track(SQLModel, table=True):
     key_analyzed_confidence: Optional[float] = None
     key_analyzed_method: Optional[str] = None  # audio_analysis.KEY_METHOD that produced key_analyzed
     # djay's key for the track ("A minor"), mirrored from its djay track_beatgrids row by
-    # djay_import.sync_djay_keys; used after a key tag and before key_analyzed.
+    # djay_import.sync_djay_keys; one of the three keys musical_key.resolve_key weighs after a key tag.
     key_djay: Optional[str] = None
+    # Traktor's key for the track (same notation as key_djay), read from a private copy of Traktor's
+    # collection.nml by traktor_import.run_import; the third key musical_key.resolve_key weighs.
+    key_traktor: Optional[str] = None
     analyzed_at: Optional[datetime] = None
     analysis_error: Optional[str] = None
     bpm_essentia: Optional[float] = None

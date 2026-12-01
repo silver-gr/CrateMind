@@ -7,8 +7,21 @@ export interface KeyStats {
   unrecognized: number;
   metadata: number;
   djay: number;
+  traktor: number;
   analyzed: number;
   counts: Record<string, number>;
+}
+
+/** What «Εισαγωγή key» from Traktor did (backend/app/services/traktor_import.py COUNTS). */
+export interface TraktorImportReport {
+  entries: number;
+  matched: number;
+  added: number;
+  updated: number;
+  unchanged: number;
+  without_key: number;
+  no_entry: number;
+  collection: string;
 }
 
 export interface TrackCueCreate {
@@ -86,6 +99,8 @@ export interface Track {
   key_analyzed_confidence?: number | null;
   key_analyzed_method?: string | null;
   key_djay?: string | null;
+  /** Traktor's key, read from its collection by «Εισαγωγή από Traktor · key». */
+  key_traktor?: string | null;
   /** Whole-track integrated loudness (LUFS) and true peak (dBTP); null until measured (or silent). */
   loudness_lufs?: number | null;
   loudness_peak_db?: number | null;

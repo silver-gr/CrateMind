@@ -128,8 +128,19 @@ def _own_key(db, path, key, confidence, **extra) -> Track:
 def test_key_weight_follows_the_resolved_key_order(db):
     assert recommender.key_weight(_track(db, "/tag.wav", key="8A")) == 1.0
     assert recommender.key_weight(_own_key(db, "/sure.wav", "8A", 0.9)) == 1.0
-    assert recommender.key_weight(_own_key(db, "/djay.wav", "8A", 0.4, key_djay="9A")) == 1.0
+    assert recommender.key_weight(_own_key(db, "/agree.wav", "8A", 0.4, key_djay="A minor")) == 1.0
+    assert recommender.key_weight(_own_key(db, "/djay.wav", "8A", 0.4, key_djay="9A")) == recommender.APP_KEY_WEIGHT
+    assert recommender.key_weight(_own_key(db, "/sure-djay.wav", "8A", 0.9, key_djay="9A")) == 0.9
+    assert recommender.key_weight(_own_key(db, "/apps.wav", "8A", 0.4, key_djay="9A", key_traktor="E minor")) == 1.0
     assert recommender.key_weight(_own_key(db, "/unsure.wav", "8A", 0.4)) == 0.4
+
+
+def test_a_marked_app_key_counts_less_and_says_so(db):
+    a = _track(db, "/a.wav", key="8A")
+    marked = _own_key(db, "/marked.wav", "2B", 0.4, key_djay="8A")       # two keys that differ: djay's, marked
+    row = next(r for r in recommender.recommend(db, recommender.build_context(db, a)) if r["track_id"] == marked.id)
+    assert row["key"] == "8A"
+    assert "+ key match 8a (uncertain key)" in row["reasons"]
 
 
 def test_uncertain_key_counts_less_and_says_so(db):

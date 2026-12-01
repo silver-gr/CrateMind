@@ -6,7 +6,7 @@ const method = "cqt-octave-trained-v2";
 const track = (confidence: number | null, m: string | null) =>
   ({ key_djay: "E minor", key_analyzed: "C major", key_analyzed_confidence: confidence, key_analyzed_method: m });
 
-test("a confident own key goes ahead of djay's, like effective_key in the backend", () => {
+test("between two keys that differ, a confident own key goes ahead of djay's, like resolve_key in the backend", () => {
   expect(fallbackKey(track(0.7, method))).toBe("C major");
   expect(fallbackKey(track(0.69, method))).toBe("E minor");
   expect(fallbackKey(track(0.99, null))).toBe("E minor");
@@ -21,7 +21,7 @@ test("each source falls back to the other, and nothing gives null", () => {
   expect(fallbackKey(null)).toBeNull();
 });
 
-test("only an own key below the limit (or from an uncalibrated method), with no tag or djay key, is uncertain", () => {
+test("an own key alone below the limit (or from an uncalibrated method) is uncertain, and so are keys that differ", () => {
   const own = (confidence: number | null, m: string | null) =>
     ({ key_analyzed: "C major", key_analyzed_confidence: confidence, key_analyzed_method: m });
   expect(uncertainKey(own(0.7, method))).toBe(false);
@@ -29,7 +29,10 @@ test("only an own key below the limit (or from an uncalibrated method), with no 
   expect(uncertainKey(own(0.99, null))).toBe(true);
   expect(uncertainKey(own(0.99, "something-else"))).toBe(true);
   expect(uncertainKey({ ...own(0.3, method), key_text: "Am" })).toBe(false);
-  expect(uncertainKey({ ...own(0.3, method), key_djay: "E minor" })).toBe(false);
+  expect(uncertainKey({ ...own(0.3, method), key_djay: "E minor" })).toBe(true);
+  expect(uncertainKey({ ...own(0.9, method), key_djay: "E minor" })).toBe(true);
+  expect(uncertainKey({ ...own(0.3, method), key_djay: "C" })).toBe(false);
+  expect(uncertainKey({ ...own(0.3, method), key_djay: "E minor", key_traktor: "Em" })).toBe(false);
   expect(uncertainKey({ ...own(0.3, method), key_djay: " " })).toBe(true);
   expect(uncertainKey({ key_djay: "E minor" })).toBe(false);
   expect(uncertainKey({})).toBe(false);

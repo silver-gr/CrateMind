@@ -21,7 +21,7 @@ from ..artist_vocab import normalize_artist_genre
 from ..models import (
     ArtistProfile, DuplicateGroup, DuplicateGroupTrack, PlayEvent, Track, TrackDJProfile, TrackPairNote,
 )
-from .musical_key import effective_key as effective_key_text, own_key_first, to_camelot as normalized_camelot
+from .musical_key import APP_KEY_WEIGHT, resolve_key, to_camelot as normalized_camelot
 from .taste_profile import BAND_VALUES, band_of, role_parts
 from .tempo import bpm_source, effective_bpm
 
@@ -75,19 +75,25 @@ def to_camelot(key_text: Optional[str]) -> Optional[str]:
     return code.lower() if code else None
 
 
+def _shown_key(track: Track):
+    return resolve_key(track.key_text, track.key_djay, track.key_analyzed, track.key_analyzed_confidence,
+                       track.key_analyzed_method, track.key_traktor)
+
+
 def effective_key(track: Track) -> Optional[str]:
-    """Tag key when present, else our own key when confident, else djay's, else our own (musical_key.effective_key)."""
-    return effective_key_text(track.key_text, track.key_djay, track.key_analyzed,
-                              track.key_analyzed_confidence, track.key_analyzed_method)
+    """The key the track shows (musical_key.resolve_key: a tag, else the key two of three analyses agree on, ...)."""
+    return _shown_key(track).key
 
 
 def key_weight(track: Track) -> float:
-    """How much a track's key counts in key fit: fully for a tag key, CrateMind's own confident key or
-    djay's key. CrateMind's own key as the last resort (the one the UI dims with «?») counts by its confidence."""
-    if (track.key_text and track.key_text.strip()) or (track.key_djay and track.key_djay.strip()) \
-            or own_key_first(track.key_analyzed_confidence, track.key_analyzed_method):
+    """How much a track's key counts in key fit: fully for a key shown without the uncertain mark. A marked key
+    counts by its confidence when it is CrateMind's own, and by APP_KEY_WEIGHT when it is djay's or Traktor's."""
+    shown = _shown_key(track)
+    if not shown.uncertain:
         return 1.0
-    return min(1.0, max(0.0, track.key_analyzed_confidence or 0.0))
+    if shown.source == "analyzed":
+        return min(1.0, max(0.0, track.key_analyzed_confidence or 0.0))
+    return APP_KEY_WEIGHT
 
 
 def key_fit(prev: Optional[str], cand: Optional[str]) -> tuple[float, Optional[str]]:
