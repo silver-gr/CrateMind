@@ -76,7 +76,7 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
   // It is a size container, so a narrow half drops items by its own width. An empty deck shows its letter alone.
   const facts = (deck: "A" | "B") => (
     <div ref={deck === "A" ? factsA : factsB} data-deck-facts={deck} style={factsVar(deck)}
-      className={cn("@container/facts relative flex min-w-0 flex-1 px-[11px] py-[2px] [&:has(>[data-deck-facts-half])>[data-deck-facts-empty]]:hidden", factsGlass)}>
+      className={cn("@container/facts relative flex min-w-0 flex-1 px-[11px] py-[2px] [&:has(>[data-deck-facts-half])>[data-deck-facts-empty]]:hidden", factsGlass, deck === "A" && "overflow-hidden rounded-bl-2xl")}>
       <span aria-hidden className={cn("pointer-events-none absolute inset-y-0 left-0 w-[3px] bg-[var(--deck)] shadow-[0_0_10px_var(--deck)]", deck === "A" && "opacity-45")} />
       <span aria-hidden className={cn("pointer-events-none absolute inset-y-0 right-0 w-[3px] bg-[var(--deck)] shadow-[0_0_10px_var(--deck)]", deck === "B" && "opacity-45")} />
       <span aria-hidden data-deck-facts-base className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[var(--deck)] shadow-[0_0_10px_var(--deck)] opacity-50" />
@@ -142,7 +142,7 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
       )}
       {mode === "full" && (
         // «Διαφανές πάνελ κυματομορφών» only ever affects this screen, which exists only in full mode, where its toggle is visible.
-        <div data-deck-screen className={cn("relative shrink-0", translucent ? "bg-[var(--cm-wave-bg-translucent)]" : "bg-[var(--cm-wave-bg)]")}>
+        <div data-deck-screen className={cn("relative shrink-0 overflow-hidden rounded-l-2xl", translucent ? "bg-[var(--cm-wave-bg-translucent)]" : "bg-[var(--cm-wave-bg)]")}>
           {lane("A")}
           {lane("B")}
           {/* Top edge: the same hairline as the seam above the facts row used to be. Lane B's bottom edge is the facts row's top line. */}

@@ -917,10 +917,11 @@ export default function MiniPlayer({
   const dockBase =
     "@container/player flex items-center justify-center gap-2 border-t border-cm-contrast/8 bg-cm-bg-2/35 dark:bg-cm-bg-2/50 py-2 backdrop-blur-xl";
   // Two decks: the inner top corner rounds off beside the mixer, and the deck badge sits in that wider inner gutter.
+  // The outer top corner rounds too (the dock's own top corners, 16 px like the other major surfaces).
   const frame = !twoDeck ? "px-3 md:px-6"
     // The outer edges are inset alike (the pads start 25 px down, under the dock's collapse button in deck B's corner).
-    : mirrored ? "rounded-tl-xl border-l pl-7 pr-4"
-    : "rounded-tr-xl border-r pr-7 pl-4";
+    : mirrored ? "rounded-tl-xl rounded-tr-2xl border-l pl-7 pr-4"
+    : "rounded-tr-xl rounded-tl-2xl border-r pr-7 pl-4";
 
   const isTall = dockHeight >= 90;
   const isDeck = dockHeight >= 120;

@@ -190,7 +190,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <main ref={mainRef} className="min-h-0 min-w-0 overflow-hidden bg-cm-bg/30 [grid-area:2/2] light:bg-transparent">
             <PageRailContext.Provider value={rail}><PageLeftRailContext.Provider value={leftRail}>{children}</PageLeftRailContext.Provider></PageRailContext.Provider>
           </main>
-          <div ref={railHost} data-page-rail className={cn("flex min-h-0 [grid-column:3]", railRows)} />
+          <div ref={railHost} data-page-rail className={cn("flex min-h-0 [grid-column:3] [&>*>*]:rounded-t-2xl", railRows)} />
 
           {twoDeck && deckViewPosition === "bottom" && <div className={cn("min-w-0 [grid-row:3]", under)}><DeckViewSlot dockHeight={stackHeight} onHeight={setPanelHeight} position="bottom" /></div>}
 
