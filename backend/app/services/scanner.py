@@ -101,7 +101,9 @@ def _walk_audio_root(root: Path, errors: list, seen: set, kept: tuple[Path, ...]
     if not root.is_dir():
         raise OSError("root unavailable or not a directory")
     for directory, dirs, files in os.walk(root, onerror=errors.append):
-        dirs[:] = [name for name in dirs if not _hidden(name)]      # never entered: no file of theirs is new
+        # Never entered: no file of theirs is new, and one that cannot be listed (a drive's «System Volume
+        # Information», an unreadable .Spotlight-V100) no longer keeps the root from checking for missing files.
+        dirs[:] = [name for name in dirs if not _hidden(name)]
         # Do not infer absence beneath symlink directories we don't visit.
         if any((Path(directory) / name).is_symlink() for name in dirs):
             errors.append(OSError("symlink directory not traversed"))
@@ -604,7 +606,8 @@ def scan(
 
     try:
         replay_mirror_intents(session)
-        stats["identity"] = sync_session(session, rederive_unchanged=mode != "delta")
+        # A stopped scan syncs what it read and re-derives nothing else, so «Διακοπή» ends soon; the next full scan does.
+        stats["identity"] = sync_session(session, rederive_unchanged=mode != "delta" and not stats.get("stopped"))
     except Exception as exc:
         session.rollback()
         raise RuntimeError(f"Catalog scan saved; identity synchronization failed: {exc}") from exc

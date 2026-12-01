@@ -96,8 +96,8 @@ describe("«Διακοπή» on a scan", () => {
     expect(scanMissingCount(message)).toBe(0);
     expect(translateJobMessage(message)).toBe(
       "Διακόπηκε η σάρωση στην ανάλυση των νέων tracks (βήμα 3 από 8). Όσα αναλύθηκαν κρατήθηκαν. Ό,τι έμεινε από την ανάλυση το συμπληρώνει το «BPM + Key · μόνο νέα» · Προστέθηκαν: 2, Ενημερώθηκαν: 0, Αμετάβλητα: 5, Λείπουν: 0, Παραλείφθηκαν διπλότυπα: 0, Αναλύθηκαν: 1, Αποτυχίες ανάλυσης: 0; /Volumes/X: δεν ελέγχθηκε για αρχεία που λείπουν (ο φάκελος ή ο δίσκος δεν είναι συνδεδεμένος)");
-    const walked = "Διακόπηκε η σάρωση στα 300 αρχεία. Όσα διαβάστηκαν κρατήθηκαν και κανένα track δεν σημειώθηκε ότι λείπει. Τρέξε ξανά τη σάρωση για τα υπόλοιπα · added 4, updated 0, unchanged 296, missing 0, skipped duplicates 0";
-    expect(translateJobMessage(walked)).toEndWith("για τα υπόλοιπα · Προστέθηκαν: 4, Ενημερώθηκαν: 0, Αμετάβλητα: 296, Λείπουν: 0, Παραλείφθηκαν διπλότυπα: 0");
+    const walked = "Διακόπηκε η σάρωση στα 300 αρχεία. Όσα διαβάστηκαν κρατήθηκαν και κανένα track δεν σημειώθηκε ότι λείπει. Τρέξε ξανά τη σάρωση για τα υπόλοιπα. Ό,τι έμεινε από την ανάλυση το συμπληρώνει το «BPM + Key · μόνο νέα» · added 4, updated 0, unchanged 296, missing 0, skipped duplicates 0";
+    expect(translateJobMessage(walked)).toEndWith("το «BPM + Key · μόνο νέα» · Προστέθηκαν: 4, Ενημερώθηκαν: 0, Αμετάβλητα: 296, Λείπουν: 0, Παραλείφθηκαν διπλότυπα: 0");
   });
 });
 
@@ -116,6 +116,8 @@ describe("a music folder that is away", () => {
   test("the backend's Greek parts pass through whole", () => {
     const away = "; /Volumes/USB: ο φάκελος δεν είναι διαθέσιμος και 12 tracks έμειναν χωρίς ανάλυση (σύνδεσε τον δίσκο και τρέξε «BPM + Key · μόνο νέα»)";
     expect(translateJobMessage(`analyzed 3, failed 12, loudness 3${away}`)).toBe(`Αναλύθηκαν: 3, Απέτυχαν: 12, Μέτρηση LUFS: 3${away}`);
+    const odd = "; 3 tracks έμειναν χωρίς ανάλυση γιατί η διαδρομή του αρχείου δεν βρέθηκε μέσα στους φακέλους μουσικής (δες τους στις Ρυθμίσεις)";
+    expect(translateJobMessage(`analyzed 3, failed 0${away}${odd}`)).toBe(`Αναλύθηκαν: 3, Απέτυχαν: 0${away}${odd}`);
     const scan = "; /Volumes/USB: ο φάκελος δεν είναι συνδεδεμένος και δεν σαρώθηκε";
     expect(translateJobMessage(`added 0, updated 0, unchanged 3, missing 0, skipped duplicates 0${scan}`)).toEndWith(scan);
     const worker = read("../../backend/app/jobs/worker.py");

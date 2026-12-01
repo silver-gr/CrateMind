@@ -408,6 +408,9 @@ def _away_note(result: dict) -> str:
     if len(away) > 3:
         left = sum(count for _folder, count in away[3:])
         parts.append(f"; άλλοι {len(away) - 3} φάκελοι δεν είναι διαθέσιμοι ({left} tracks χωρίς ανάλυση)")
+    if odd := result.get("unresolved"):                    # no folder is away: nothing to connect
+        parts.append("; " + ("1 track έμεινε" if odd == 1 else f"{odd} tracks έμειναν") + " χωρίς ανάλυση γιατί η διαδρομή"
+                     " του αρχείου δεν βρέθηκε μέσα στους φακέλους μουσικής (δες τους στις Ρυθμίσεις)")
     return "".join(parts)
 
 
@@ -470,7 +473,7 @@ def _run_scan(job_id: int, roots: Optional[list[str]], mode: str = "full", tempo
         if stats.get("stopped") or (added_ids and _scan_stop.is_set()):
             # Nothing was marked missing by a walk that did not finish; the new tracks wait for «μόνο νέα».
             stopped = (f"{SCAN_STOPPED} στα {stats['scanned']} αρχεία. Όσα διαβάστηκαν κρατήθηκαν και κανένα track δεν"
-                       " σημειώθηκε ότι λείπει. Τρέξε ξανά τη σάρωση για τα υπόλοιπα" if stats.get("stopped")
+                       f" σημειώθηκε ότι λείπει. Τρέξε ξανά τη σάρωση για τα υπόλοιπα. {_RESUME}" if stats.get("stopped")
                        else f"{SCAN_STOPPED} πριν από την ανάλυση των νέων tracks. {_RESUME}")
         elif added_ids:
             try:

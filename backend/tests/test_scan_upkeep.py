@@ -133,6 +133,49 @@ def test_the_mass_missing_guard_still_counts_hidden_known_tracks(db, tmp_path, m
 
 # ── «Διακοπή» on a scan ─────────────────────────────────────────────────────────────────────────────────────────
 
+def test_a_hidden_folder_that_cannot_be_listed_no_longer_holds_back_the_missing_check(db, tmp_path, monkeypatch):
+    """A behaviour change for libraries from before the rule: the walk used to enter .Spotlight-V100 or «System
+    Volume Information», fail to list it, and so never check that root for missing files. Both sides are pinned."""
+    lib = tmp_path / "lib"
+    _build(lib, ["a.wav", "b.wav"])
+    scanner.scan(db, [lib])
+    locked = lib / ".Spotlight-V100"
+    locked.mkdir()
+    (lib / "a.wav").unlink()
+    locked.chmod(0)
+    try:
+        try:
+            list(locked.iterdir())
+        except PermissionError:
+            pass
+        else:
+            pytest.skip("UNKNOWN: this user can list a folder without permissions, so the case cannot be built")
+        with monkeypatch.context() as patch:                # the walk as it was: the root establishes no absence
+            patch.setattr(scanner, "_hidden", lambda name: False)
+            old = scanner.scan(db, [lib], mode="delta")
+        assert old["missing"] == 0 and any("missing-file detection skipped" in w for w in old["warnings"])
+        stats = scanner.scan(db, [lib], mode="delta")
+    finally:
+        locked.chmod(0o700)
+    assert stats["missing"] == 1 and stats["warnings"] == []
+    db.expire_all()
+    assert _names(db, missing=True) == ["a.wav"] and _names(db, missing=False) == ["b.wav"]
+
+
+def test_a_stopped_full_scan_re_derives_no_unchanged_identity(db, tmp_path, monkeypatch):
+    from app.services import identity_sync
+
+    lib = tmp_path / "lib"
+    _build(lib, ["a.wav", "b.wav"])
+    asked = []
+    monkeypatch.setattr(identity_sync, "sync_session", lambda _s, **kwargs: asked.append(kwargs["rederive_unchanged"]) or {})
+    monkeypatch.setattr(identity_sync, "replay_mirror_intents", lambda _s: None)
+    scanner.scan(db, [lib], mode="full")
+    scanner.scan(db, [lib], mode="full", stop=lambda: True)
+    scanner.scan(db, [lib], mode="delta")
+    assert asked == [True, False, False]
+
+
 def test_a_stopped_walk_keeps_what_it_read_and_marks_nothing_missing(db, tmp_path):
     lib = tmp_path / "lib"
     _build(lib, [f"{n:02}.wav" for n in range(6)])
@@ -185,6 +228,8 @@ def test_a_scan_stopped_in_its_walk_skips_the_analysis_and_says_so(db, monkeypat
     job, seen = _scan_job(db, monkeypatch, {**BASE, "stopped": True}, never)
     assert job.status == "done" and job.error is None
     assert job.message.startswith("Διακόπηκε η σάρωση στα 7 αρχεία. Όσα διαβάστηκαν κρατήθηκαν")
+    # the next scan analyses only what it adds itself: the tracks this walk added wait for «μόνο νέα»
+    assert "Τρέξε ξανά τη σάρωση για τα υπόλοιπα. Ό,τι έμεινε από την ανάλυση το συμπληρώνει το «BPM + Key · μόνο νέα» · " in job.message
     assert " · added 2, updated 0, unchanged 5, missing 0, skipped duplicates 0" in job.message
     assert callable(seen["stop"]) and seen["stop"]() is False      # the flag is cleared when the job ends
 
@@ -317,6 +362,31 @@ def test_the_end_of_an_analysis_names_the_folders_that_were_away():
     many = worker._away_note({"unreachable": {f"/f{n}": n + 1 for n in range(5)}})
     assert many.count("; ") == 4 and many.endswith("; άλλοι 2 φάκελοι δεν είναι διαθέσιμοι (3 tracks χωρίς ανάλυση)")
     assert all("; " not in part for part in many.split("; "))
+    odd = worker._away_note({"unreachable": {"/Volumes/USB": 2}, "unresolved": 3})
+    assert odd.endswith("; 3 tracks έμειναν χωρίς ανάλυση γιατί η διαδρομή του αρχείου δεν βρέθηκε μέσα στους"
+                        " φακέλους μουσικής (δες τους στις Ρυθμίσεις)") and odd.count("σύνδεσε τον δίσκο") == 1
+    assert worker._away_note({"unresolved": 1}).startswith("; 1 track έμεινε χωρίς ανάλυση γιατί")
+
+
+@pytest.mark.parametrize("state, logical, away", [
+    ("disconnected", "/Volumes/USB", True), ("unmapped", "/Volumes/USB", True),      # a whole music folder is away
+    ("ambiguous_case", "/Volumes/USB/a/Track.mp3", False), ("outside_root", "/Volumes/USB/a/Track.mp3", False),
+    ("unmapped", "/Volumes/USB/a/Track.mp3", False), ("disabled", "/Volumes/USB", None),
+])
+def test_only_a_folder_that_is_away_is_named_as_away(monkeypatch, state, logical, away):
+    from types import SimpleNamespace
+
+    from app.services import audio_analysis
+
+    def resolve(path, mappings=None):
+        raise paths.PathResolutionError(logical, state)
+
+    monkeypatch.setattr(paths, "resolve_source_path", resolve)
+    monkeypatch.setattr(audio_analysis, "_away", {})
+    monkeypatch.setattr(audio_analysis, "_unresolved", set())
+    assert audio_analysis._source_path(SimpleNamespace(id=7, absolute_path="/Volumes/USB/a/Track.mp3")) is None
+    assert audio_analysis._away == ({"/Volumes/USB": {7}} if away else {})
+    assert audio_analysis._unresolved == ({7} if away is False else set())
 
 
 def test_an_analysis_job_ends_with_the_folder_that_was_away(db, monkeypatch):

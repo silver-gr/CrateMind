@@ -171,6 +171,9 @@ def stop_requested() -> bool:
 # Folders whose files this run could not reach -> the tracks left as they were. Filled by every phase, read once
 # at the end of analyze_all (`unreachable` in its result); the analysis runs alone in its own process.
 _away: dict[str, set[int]] = {}
+# Tracks left as they were because their path leads to no single file although no folder is away (two files
+# that differ only in case, a path outside its folder, a path no music folder covers): `unresolved` in the result.
+_unresolved: set[int] = set()
 
 
 def _note_away(track_id: int, folder: str) -> None:
@@ -210,10 +213,13 @@ def _source_path(track, note: bool = True) -> Optional[str]:
     try:
         return str(resolve_source_path(track.absolute_path))
     except PathResolutionError as exc:
-        if exc.state != "disabled" and note:
-            path, root = track.absolute_path, exc.logical_path
-            inside = len(root) < len(path) and path.startswith(root)
-            _note_away(track.id, root if inside else path[:max(path.rfind("/"), path.rfind("\\"))] or path)
+        path, root = track.absolute_path, exc.logical_path
+        if not note or exc.state == "disabled":
+            pass
+        elif exc.state in ("disconnected", "unmapped") and len(root) < len(path) and path.startswith(root):
+            _note_away(track.id, root)                      # a whole music folder: its drive or its mapping is away
+        else:
+            _unresolved.add(track.id)                       # this one path; no drive to connect
         return None
 
 
@@ -1079,6 +1085,7 @@ def analyze_all(
 
     get_range(tempo_range)  # an unknown window fails before any work
     _away.clear()
+    _unresolved.clear()
     settings = get_settings()
     essentia_ready = not local_only and settings.essentia_enabled
     reccobeats_ready = not local_only and settings.reccobeats_enabled
@@ -1500,6 +1507,7 @@ def analyze_all(
         "cyanite_skipped": cyanite_skipped,
         "stopped": stop_requested(),
         "unreachable": {folder: len(ids) for folder, ids in _away.items()},
+        "unresolved": len(_unresolved),
     }
 
 
