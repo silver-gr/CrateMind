@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { api } from "../lib/api";
-import { analysisProgress, canStopAnalysis, reanalysisDuration } from "../lib/analysisRun";
+import { analysisProgress, canStopAnalysis, canStopScan, reanalysisDuration, scanPhase } from "../lib/analysisRun";
+import { DECK_PAUSE, jobSecondsLeft, timeLeftText } from "../lib/jobRun";
 import type { Job } from "../lib/types";
 import { Loader2, RefreshCw } from "../lib/icons";
 import { Button } from "./ui/button";
@@ -84,7 +85,51 @@ export function AnalysisStopRow({ job }: { job: Job | null }) {
   return (
     <SettingRow
       label={<span className="inline-flex items-center gap-2"><StatusMark status="running" progress={jobShare(job)} srText="" />Ανάλυση σε εξέλιξη</span>}
-      help={`Πρόοδος: ${analysisProgress(job)}. Η «Διακοπή» τη σταματά μόλις τελειώσουν τα tracks που αναλύονται τώρα· όσα έχουν τελειώσει κρατιούνται.`}
+      help={`Πρόοδος: ${analysisProgress(job)}${leftNote(job)}. Η «Διακοπή» τη σταματά μόλις τελειώσουν τα tracks που αναλύονται τώρα· όσα έχουν τελειώσει κρατιούνται.`}
+    >
+      <Button variant="outline" size="sm" disabled={stopping === job.id} onClick={stop}>
+        {stopping === job.id ? <><Loader2 className="h-3.5 w-3.5 animate-spin" />Σταματά…</> : "Διακοπή"}
+      </Button>
+    </SettingRow>
+  );
+}
+
+/** «, απομένουν περίπου 25 λεπτά» when the top bar's watch of this job has an estimate (lib/jobRun.ts); else nothing. */
+function leftNote(job: Job): string {
+  const left = timeLeftText(jobSecondsLeft(job.id));
+  return left ? `, ${left}` : "";
+}
+
+/** What a running scan is doing, in one sentence (the walk has no total, so it shows the files read and no estimate). */
+export function scanProgressText(job: Pick<Job, "id" | "processed" | "total" | "message">, left: string | null = null): string {
+  if (scanPhase(job) === "walk") {
+    return job.processed > 0 ? `Διαβάζει τους φακέλους: ${job.processed.toLocaleString("el-GR")} αρχεία ως τώρα.` : "Διαβάζει τους φακέλους.";
+  }
+  if (job.message === DECK_PAUSE) return `Η ανάλυση των νέων tracks περιμένει όσο παίζουν τα decks (${analysisProgress(job)}).`;
+  return `Αναλύει τα νέα tracks: ${analysisProgress(job)}${left ? `, ${left}` : ""}.`;
+}
+
+/** Progress and «Διακοπή» while a scan runs (its walk, or the analysis of the tracks it added); nothing otherwise. */
+export function ScanStopRow({ job }: { job: Job | null }) {
+  const [stopping, setStopping] = useState<number | null>(null);
+  if (!job || !canStopScan(job)) return null;
+  const current = job;
+
+  async function stop() {
+    setStopping(current.id);
+    try {
+      await api.stopScan(current.id);
+    } catch (error) {
+      setStopping(null);
+      toast.error((error as Error).message);
+    }
+  }
+
+  const walking = scanPhase(job) === "walk";
+  return (
+    <SettingRow
+      label={<span className="inline-flex items-center gap-2"><StatusMark status="running" progress={walking ? null : jobShare(job)} srText="" />Σάρωση σε εξέλιξη</span>}
+      help={`${scanProgressText(job, timeLeftText(jobSecondsLeft(job.id)))} Η «Διακοπή» κρατά όσα διαβάστηκαν και αναλύθηκαν ως τώρα· κανένα track δεν σημειώνεται ότι λείπει από σάρωση που δεν τελείωσε, και τα υπόλοιπα τα παίρνει η επόμενη σάρωση ή το «BPM + Key · μόνο νέα».`}
     >
       <Button variant="outline" size="sm" disabled={stopping === job.id} onClick={stop}>
         {stopping === job.id ? <><Loader2 className="h-3.5 w-3.5 animate-spin" />Σταματά…</> : "Διακοπή"}

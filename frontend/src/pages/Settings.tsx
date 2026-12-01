@@ -15,12 +15,13 @@ import { api } from "../lib/api";
 import type { Job } from "../lib/types";
 import { pollJob, type JobConnection } from "../lib/jobPolling";
 import { heldBackRoots, scanHeldBack, scanMissingCount } from "../lib/relink";
-import { jobKindLabel, jobStatusLabel, TASK_RESULT_TOAST, translateJobError, translateJobMessage } from "../lib/labels";
+import { jobKindLabel, jobStatusLabel } from "../lib/labels";
 import { SmartChip } from "../components/ui/SmartChip";
 import { Gauge } from "../components/ui/Gauge";
 import { IntelRow } from "../components/ui/IntelRow";
 import { BpmAnalysisCard } from "../components/BpmAnalysisCard";
-import { AnalysisStopRow, ReanalyzeButton } from "../components/AnalysisRunControls";
+import { AnalysisStopRow, ReanalyzeButton, ScanStopRow } from "../components/AnalysisRunControls";
+import { announceJobEnd } from "../lib/jobRun";
 import { wasStopped } from "../lib/analysisRun";
 import { jobMark, jobPercentText } from "../lib/jobMark";
 import { StatusMark } from "../components/ui/StatusMark";
@@ -179,11 +180,7 @@ export default function Settings() {
       if (controller.signal.aborted) return;
       if (!terminal) { setJob(null); return; }
       if (!observedActive) return;
-      if (terminal.status === "error") {
-        toast.error(translateJobError(terminal.error, `${jobKindLabel(terminal.kind)}: Απέτυχε`), TASK_RESULT_TOAST);
-      } else {
-        (wasStopped(terminal) ? toast.info : toast.success)(terminal.message ? translateJobMessage(terminal.message) : `${jobKindLabel(terminal.kind)}: Ολοκληρώθηκε`, TASK_RESULT_TOAST);
-      }
+      announceJobEnd(terminal);  // one toast per job, also when the Library or the palette started it (lib/jobRun.ts)
     });
     return () => controller.abort();
   }, [pollTarget]);
@@ -621,6 +618,7 @@ export default function Settings() {
                   Τα αρχεία ήχου δεν τροποποιούνται.
                 </p>
               </div>
+              <ScanStopRow job={job} />
               {heldBack.length > 0 && (
                 <div role="status" className="mx-4 my-1.5 space-y-2 rounded-lg border border-cm-amber/25 bg-cm-amber/[0.06] px-3 py-2.5 text-xs">
                   <p className="font-medium text-cm-amber">Η τελευταία σάρωση δεν σημείωσε tracks ότι λείπουν, για προστασία:</p>

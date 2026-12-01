@@ -32,6 +32,7 @@ import {
 } from "./ui/command";
 import { Kbd } from "./ui/KeyboardHint";
 import { openSettingsHref } from "../lib/settingsWindow";
+import { scanForNewMusic } from "../lib/jobRun";
 import {
   Archive,
   UserRound,
@@ -52,6 +53,7 @@ import {
   ListMusic,
   Moon,
   Music4,
+  Scan,
   SettingsIcon,
   Sun,
   Tags,
@@ -242,6 +244,14 @@ export default function CommandPalette() {
           <CommandItem value="Λεξικό όρων" keywords={["βοήθεια", "όροι", "εξηγήσεις", "LUFS", "limiter", "Sync", "Camelot"]} onSelect={() => go("/glossary")}>
             <BookOpen className="h-4 w-4" />
             <span>Λεξικό όρων</span>
+          </CommandItem>
+        </CommandGroup>
+        <CommandSeparator />
+        <CommandGroup heading="Βιβλιοθήκη">
+          <CommandItem value="Σάρωση για νέα μουσική" keywords={["scan", "νέα", "μουσική", "φάκελος", "έλεγχος αλλαγών", "προσθήκη"]}
+            onSelect={() => { setOpen(false); void scanForNewMusic(); }}>
+            <Scan className="h-4 w-4" />
+            <span>Σάρωση για νέα μουσική</span>
           </CommandItem>
         </CommandGroup>
         <CommandSeparator />

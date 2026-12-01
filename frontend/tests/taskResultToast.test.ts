@@ -16,7 +16,6 @@ describe("toast lifetimes", () => {
 
   test("every task outcome uses it: jobs in Ρυθμίσεις, BPM dialog, duplicates, artist research, backup import", () => {
     for (const [file, outcomes] of [
-      ["../src/pages/Settings.tsx", 2],
       ["../src/components/AnalyzeBpmDialog.tsx", 2],
       ["../src/pages/Duplicates.tsx", 2],
       ["../src/pages/Artists.tsx", 2],
@@ -24,5 +23,10 @@ describe("toast lifetimes", () => {
     ] as const) {
       expect(read(file).match(/TASK_RESULT_TOAST,?\s*\)/g)?.length ?? 0, file).toBe(outcomes);
     }
+    // Ρυθμίσεις, the Library's scan button and the palette share one announcer (and one toast id per job).
+    expect(read("../src/pages/Settings.tsx")).toContain("announceJobEnd(terminal);");
+    const run = read("../src/lib/jobRun.ts");
+    expect(run).toContain("const options = { ...TASK_RESULT_TOAST, id: jobToastId(job.id) };");
+    expect(run.match(/\)\(.*, options\);|, options\);/g)?.length).toBe(2);              // the error and the outcome
   });
 });

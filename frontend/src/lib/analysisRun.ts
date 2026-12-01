@@ -19,6 +19,16 @@ export function canStopAnalysis(job: Pick<Job, "kind" | "status"> | null): boole
   return job?.kind === "analyze" && job.status === "running";
 }
 
+/** A scan that «Διακοπή» can stop: its walk, or the analysis of the tracks it added. */
+export function canStopScan(job: Pick<Job, "kind" | "status"> | null): boolean {
+  return job?.kind === "scan" && job.status === "running";
+}
+
+/** Where a running scan is: reading the folders (no total yet), or analysing the tracks it added. */
+export function scanPhase(job: Pick<Job, "total">): "walk" | "analysis" {
+  return (job.total ?? 0) > 0 ? "analysis" : "walk";
+}
+
 /** Steps across every phase (first pass, grid, key, LUFS), not tracks: a full run counts about 3 per track. */
 export function analysisProgress(job: Pick<Job, "processed" | "total">): string {
   return `${job.processed.toLocaleString("el-GR")} από ${(job.total ?? 0).toLocaleString("el-GR")} βήματα`;

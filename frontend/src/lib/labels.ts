@@ -388,7 +388,18 @@ export function translateJobError(error: string | null | undefined, fallback: st
   return /[\u0370-\u03ff]/.test(error) ? error : fallback;
 }
 
+/** Why a scan could not check a folder for missing files, from the scanner's own (English) cause; "" when not known. */
+function scanSkipCause(cause: string): string {
+  return /not mounted|unavailable or not a directory|disconnected/i.test(cause) ? " (ο φάκελος ή ο δίσκος δεν είναι συνδεδεμένος)"
+    : /no such file|not found/i.test(cause) ? " (ο φάκελος δεν βρέθηκε)"
+    : /unmapped/i.test(cause) ? " (δεν έχει οριστεί φάκελος σε αυτή τη συσκευή)"
+    : /permission|not permitted/i.test(cause) ? " (δεν υπάρχει άδεια πρόσβασης)" : "";
+}
+
 export function translateJobMessage(message: string): string {
+  // A scan that «Διακοπή» stopped: a Greek head (worker.py SCAN_STOPPED …), then " · " and the usual counts.
+  const stoppedScan = /^(Διακόπηκε η σάρωση.*?) · (added \d+,.*)$/s.exec(message);
+  if (stoppedScan) return `${stoppedScan[1]} · ${translateJobMessage(stoppedScan[2])}`;
   // Scan warnings follow the counts as "; <warning>" parts; the anchored summaries below read the counts without them.
   const cut = message.indexOf("; ");
   if (cut > 0) return translateJobMessage(message.slice(0, cut)) + translateJobMessage(message.slice(cut));
@@ -417,8 +428,9 @@ export function translateJobMessage(message: string): string {
       : count === "1" ? "Βρέθηκε 1 ομάδα διπλοτύπων" : `Βρέθηκαν ${count} ομάδες διπλοτύπων`)
     .replace(/^matched (\d+), added (\d+), updated (\d+), unchanged (\d+)$/i, "Αντιστοιχίστηκαν: $1, Προστέθηκαν: $2, Ενημερώθηκαν: $3, Αμετάβλητα: $4")
     // Scan warnings: "; <root>: missing-file detection skipped (<OS error>)". The OS text is English, so only a known cause is kept.
-    .replace(/; (.+?): missing-file detection skipped \(([^)]*)\)/gi, (_match, root: string, cause: string) =>
-      `; ${root}: δεν ελέγχθηκε για αρχεία που λείπουν${/no such file|not found/i.test(cause) ? " (ο φάκελος δεν βρέθηκε)" : /permission|not permitted/i.test(cause) ? " (δεν υπάρχει άδεια πρόσβασης)" : ""}`)
+    // The cause runs to the part's last ")": a path error's own text holds brackets («… (disconnected): /path»).
+    .replace(/; (.+?): missing-file detection skipped \((.*?)\)(?=; | \(|$)/gi, (_match, root: string, cause: string) =>
+      `; ${root}: δεν ελέγχθηκε για αρχεία που λείπουν${scanSkipCause(cause)}`)
     .replace(/ \(artist rebuild failed: .*\)/i, " (η ενημέρωση των καλλιτεχνών απέτυχε)")
     .replace(
       /^analyzed (\d+), failed (\d+), essentia (\d+), validation failed (\d+), disagreements (\d+), reccobeats (\d+), reccobeats failed (\d+), getsongbpm (\d+), getsongbpm failed (\d+), consensus (\d+), review (\d+), cyanite submitted (\d+), cyanite finished (\d+), cyanite failed (\d+), cyanite skipped (\d+)$/i,

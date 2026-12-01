@@ -1,4 +1,5 @@
-import { ListFilter, Plus, Radio, RotateCcw, Save } from "../lib/icons";
+import { ListFilter, Plus, Radio, RotateCcw, Save, Scan } from "../lib/icons";
+import { scanForNewMusic, useRunningJob } from "../lib/jobRun";
 import { LIBRARY_COLUMNS, columnLabel } from "../lib/tablePreferences";
 import type { DJSet } from "../lib/types";
 import { tablePreferenceStore, useTablePreferences } from "../lib/useTablePreferences";
@@ -10,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 /** The section's buttons at the size of «Μαζική επεξεργασία»'s (28 px, 12 px text), so the toolbar's sections share one row height. */
 const TOOL = "h-7 px-2 text-xs";
 
-/** «Εργαλεία βιβλιοθήκης», the body of the Library toolbar's third section: the active set, crates, SoundCloud review, columns. */
+/** «Εργαλεία βιβλιοθήκης», the body of the Library toolbar's third section: the scan for new music, the active set, crates, SoundCloud review, columns. */
 export function LibraryTools({
   sets,
   activeSetId,
@@ -31,8 +32,16 @@ export function LibraryTools({
   onReviewSoundCloud?: () => void;
 }) {
   const preferences = useTablePreferences();
+  const job = useRunningJob();
   return (
     <div className="flex flex-wrap items-center gap-2">
+      {/* The «Μόνο αλλαγές» scan of Settings, where the music is looked at: its progress and «Διακοπή» are in the top bar's chip. */}
+      <Button type="button" variant="outline" size="sm" className={`${TOOL} disabled:pointer-events-auto disabled:cursor-not-allowed`}
+        disabled={job !== null}
+        title={job !== null ? "Τρέχει ήδη μια εργασία· περίμενε να τελειώσει" : "Βρίσκει νέα, αλλαγμένα και μετακινημένα αρχεία στους φακέλους μουσικής. Τα αρχεία ήχου δεν αλλάζουν"}
+        onClick={() => void scanForNewMusic()}>
+        <Scan aria-hidden="true" /> Σάρωση για νέα μουσική
+      </Button>
       <label htmlFor="library-active-set" className="text-xs text-cm-faint">Ενεργό set</label>
       <Select
         value={activeSetId === null ? "none" : String(activeSetId)}

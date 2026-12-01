@@ -52,6 +52,7 @@ import { useTrackMenu, type TrackMenuSubject } from "../lib/menus/useTrackMenu";
 import { columnMenuEntries } from "../lib/menus/columnMenu";
 import { tablePreferenceStore, useTablePreferences } from "../lib/useTablePreferences";
 import { cn } from "../lib/cn";
+import { AnalysisWaitingLine } from "../components/library/AnalysisWaitingLine";
 import { ANALYSIS_FINISHED, BPM_UPDATED, applyBpmFields, queryHasBpmFilter, type BpmUpdatedDetail } from "../lib/bpmUpdates";
 import { sortTracks, type SortKey } from "../lib/trackSort";
 import { hasSortToken, librarySideBySide, totalDurationLabel } from "../lib/libraryExtras";
@@ -859,6 +860,7 @@ export default function Library() {
 
           {error && <div className="mt-2 text-xs text-cm-rose">{error}</div>}
           {cut && <p role="note" data-list-cut className="mt-2 text-xs leading-5 text-cm-muted">{cutNotice(tracks.length, total, appliedQuery)}</p>}
+          {capabilities.analysis && <AnalysisWaitingLine />}
         </div>
         <div className={cn("relative flex", wide ? "min-h-0 flex-1" : "h-[min(55dvh,28rem)] min-h-48")}>
         {/* Without a sidebar column and side by side: in the shell's left column, from under the top bar down. */}

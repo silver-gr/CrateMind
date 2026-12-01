@@ -8,6 +8,8 @@ import { useMidiConnected } from "../../lib/mixer";
 import { useTwoDeck } from "../../lib/player";
 import { useOutsideMaster } from "../../lib/recorder";
 import type { Job } from "../../lib/types";
+import { scanPhase } from "../../lib/analysisRun";
+import { DECK_PAUSE, JOB_STARTED, observeJob, setRunningJob, timeLeftText } from "../../lib/jobRun";
 import { barChip, TopBarRecord } from "../RecordingControls";
 import { StatusMark } from "../ui/StatusMark";
 import { ThemeToggle } from "../ui/ThemeToggle";
@@ -36,10 +38,11 @@ export function analysisPercent(job: Pick<Job, "kind" | "status" | "processed" |
 
 /** The job row's message while `analyze_all` holds tracks back because a deck plays (PLAYBACK_PAUSE_MESSAGE in
  * backend/app/services/audio_analysis.py, the line the Settings job card shows). */
-export const ANALYSIS_DECK_PAUSE = "Σε παύση όσο παίζει ένα deck";
+export const ANALYSIS_DECK_PAUSE = DECK_PAUSE;
 
-/** The chip's state: its percent, and whether the analysis is waiting for the decks; null while no analysis runs. */
-export type AnalysisState = { percent: number; waiting: boolean };
+/** The chip's state: its percent, and whether the analysis is waiting for the decks; null while no analysis runs.
+ * `left` is the time-left text when one can be given (lib/jobRun.ts `observeJob`), for the tooltip only. */
+export type AnalysisState = { percent: number; waiting: boolean; left?: string | null };
 
 export function analysisState(job: Pick<Job, "kind" | "status" | "processed" | "total" | "message"> | null): AnalysisState | null {
   const percent = analysisPercent(job);
@@ -47,10 +50,38 @@ export function analysisState(job: Pick<Job, "kind" | "status" | "processed" | "
 }
 
 /** The chip's visible text after «Ανάλυση», and its tooltip. */
-export function analysisChipText({ percent, waiting }: AnalysisState): { value: string; label: string } {
+export function analysisChipText({ percent, waiting, left }: AnalysisState): { value: string; label: string } {
   return waiting
     ? { value: `${percent}% · παύση`, label: `Η ανάλυση BPM και key περιμένει όσο παίζουν τα decks (${percent}%). Συνεχίζει μόλις σταματήσουν. Άνοιγμα της ανάλυσης στις Ρυθμίσεις` }
-    : { value: `${percent}%`, label: `Ανάλυση BPM και key σε εξέλιξη: ${percent}%. Άνοιγμα της ανάλυσης στις Ρυθμίσεις` };
+    : { value: `${percent}%`, label: `Ανάλυση BPM και key σε εξέλιξη: ${percent}%${left ? `, ${left}` : ""}. Άνοιγμα της ανάλυσης στις Ρυθμίσεις` };
+}
+
+/**
+ * A running scan's chip: while it reads the folders, the files read so far (no total exists, so no percent and no
+ * estimate); while it analyses the tracks it added, the percent of that analysis. null while no scan runs.
+ */
+export type ScanState = { files: number; percent: number | null; waiting: boolean; left?: string | null };
+
+export function scanState(job: Pick<Job, "kind" | "status" | "processed" | "total" | "message"> | null): ScanState | null {
+  if (job?.kind !== "scan" || (job.status !== "running" && job.status !== "pending")) return null;
+  const analysing = scanPhase(job) === "analysis";
+  return {
+    files: analysing ? 0 : job.processed,
+    percent: analysing ? Math.min(100, Math.floor((job.processed / (job.total as number)) * 100)) : null,
+    waiting: job.message === ANALYSIS_DECK_PAUSE,
+  };
+}
+
+/** The scan chip's visible text after «Σάρωση», and its tooltip. */
+export function scanChipText({ files, percent, waiting, left }: ScanState): { value: string; label: string } {
+  const open = "Άνοιγμα της σάρωσης στις Ρυθμίσεις, όπου μπορείς και να τη σταματήσεις";
+  if (percent === null) {
+    const count = files.toLocaleString("el-GR");
+    return { value: files > 0 ? count : "…", label: `Σάρωση σε εξέλιξη${files > 0 ? `: ${count} αρχεία ως τώρα` : ""}. ${open}` };
+  }
+  return waiting
+    ? { value: `${percent}% · παύση`, label: `Η ανάλυση των νέων tracks περιμένει όσο παίζουν τα decks (${percent}%). Συνεχίζει μόλις σταματήσουν. ${open}` }
+    : { value: `${percent}%`, label: `Η σάρωση αναλύει τα νέα tracks: ${percent}%${left ? `, ${left}` : ""}. ${open}` };
 }
 
 /** «23:14»: 24-hour, as the Greek default. */
@@ -58,25 +89,37 @@ export const clockText = (date: Date) => `${date.getHours().toString().padStart(
 
 const POLL_MS = 3000;
 
-/** The running analysis, asked every few seconds while the window is visible. */
-function useRunningAnalysis(): AnalysisState | null {
-  const [state, setState] = useState<AnalysisState | null>(null);
+type Chips = { analysis: AnalysisState | null; scan: ScanState | null };
+const sameChip = (a: AnalysisState | ScanState | null, b: AnalysisState | ScanState | null) =>
+  a?.percent === b?.percent && a?.waiting === b?.waiting && a?.left === b?.left && (a as ScanState | null)?.files === (b as ScanState | null)?.files;
+
+/** The running analysis or scan, asked every few seconds while the window is visible, and at once when a page starts a
+ * job (JOB_STARTED). The same answer feeds the running-job store and the time-left estimate (lib/jobRun.ts). */
+function useRunningJobChips(): Chips {
+  const [state, setState] = useState<Chips>({ analysis: null, scan: null });
   useEffect(() => {
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const poll = () => {
-      timer = setTimeout(poll, POLL_MS);
-      if (document.visibilityState !== "visible") return;
+    const ask = () => {
       api.scanStatus().then(job => {
         if (!alive) return;
         // Every running scan or analysis, wherever it started, ends in ANALYSIS_FINISHED (the Library's cache follows it).
         if (job) followAnalysisJob(job, api.scanStatus);
-        const next = analysisState(job);
-        setState(now => (now?.percent === next?.percent && now?.waiting === next?.waiting ? now : next));
+        setRunningJob(job);
+        const left = timeLeftText(observeJob(job));
+        const analysis = analysisState(job);
+        const scan = scanState(job);
+        const next: Chips = { analysis: analysis && { ...analysis, left }, scan: scan && { ...scan, left } };
+        setState(now => (sameChip(now.analysis, next.analysis) && sameChip(now.scan, next.scan) ? now : next));
       }, () => {});
     };
+    const poll = () => {
+      timer = setTimeout(poll, POLL_MS);
+      if (document.visibilityState === "visible") ask();
+    };
     poll();
-    return () => { alive = false; clearTimeout(timer); };
+    window.addEventListener(JOB_STARTED, ask);
+    return () => { alive = false; clearTimeout(timer); window.removeEventListener(JOB_STARTED, ask); };
   }, []);
   return state;
 }
@@ -123,6 +166,24 @@ export function AnalysisChip({ state }: { state: AnalysisState }) {
       className={cn(barChip, "hover:text-cm-text")}>
       <StatusMark size={12} status="running" progress={state.percent / 100} srText="" className={state.waiting ? "text-cm-muted" : undefined} />
       <span className="@max-[1200px]/topbar:hidden">Ανάλυση</span>
+      <span className={cn("whitespace-nowrap font-mono tabular-nums", state.waiting ? "text-cm-muted" : "text-cm-text")}>{value}</span>
+    </button>
+    </Tip>
+  );
+}
+
+/** A running scan, in the analysis chip's place and shape (only one of the two jobs runs at a time): the ring turns
+ * while the folders are read, since a walk has no total, and shows the share done while the new tracks are analysed.
+ * It opens the scan in Settings, where «Διακοπή» is. */
+export function ScanChip({ state }: { state: ScanState }) {
+  const { value, label } = scanChipText(state);
+  return (
+    <Tip side="bottom" text={label}>
+    <button type="button" aria-label={label} onClick={() => openSettings("scan")}
+      data-waiting={state.waiting || undefined}
+      className={cn(barChip, "hover:text-cm-text")}>
+      <StatusMark size={12} status="running" progress={state.percent === null ? null : state.percent / 100} srText="" className={state.waiting ? "text-cm-muted" : undefined} />
+      <span className="@max-[1200px]/topbar:hidden">Σάρωση</span>
       <span className={cn("whitespace-nowrap font-mono tabular-nums", state.waiting ? "text-cm-muted" : "text-cm-text")}>{value}</span>
     </button>
     </Tip>
@@ -183,7 +244,7 @@ export default function TopBar() {
   const desktop = isDesktopRuntime();
   const twoDeck = useTwoDeck();
   const outside = useOutsideMaster(twoDeck);
-  const analysis = useRunningAnalysis();
+  const { analysis, scan } = useRunningJobChips();
   const clock = useClock();
   return (
     <div data-top-bar className="@container/topbar pointer-events-none fixed inset-x-0 top-0 z-50 h-[var(--cm-titlebar-height)] select-none">
@@ -195,6 +256,7 @@ export default function TopBar() {
         {windows && <PagePanelBarToggle side="right" className="hidden @max-[1320px]/topbar:flex" />}
         {desktop && <ControllerStatus />}
         {analysis !== null && <AnalysisChip state={analysis} />}
+        {scan !== null && <ScanChip state={scan} />}
         <div className="absolute inset-y-0 left-1/2 flex -translate-x-1/2 items-center @max-[700px]/topbar:static @max-[700px]/topbar:ml-1.5 @max-[700px]/topbar:translate-x-0">
           <div className="relative flex items-center">
             <LoudnessBarButton outside={outside} />
