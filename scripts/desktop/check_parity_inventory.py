@@ -286,6 +286,24 @@ FOLLOWUP_ROUTES = [{
     "verification_owner": "analysis_stop",
     "oracle": "backend/tests/test_analysis_stop.py::test_stop_route_asks_only_the_running_analysis_to_stop",
 }] + [{
+    # «Διακοπή» of a running scan: sets an in-memory flag the walk reads before each file, and touches the
+    # stop file of its new-track analysis child. What was read stays saved and a walk that did not finish
+    # marks nothing missing. No audio, tags or djay files.
+    "method": "POST",
+    "path": "/api/scan/{job_id}/stop",
+    "profiles": ["web", "desktop-core"],
+    "desktop_guard": "allow_shared",
+    "verification_owner": "scan_stop",
+    "oracle": "backend/tests/test_scan_upkeep.py::test_stop_route_asks_only_the_running_scan_to_stop",
+}, {
+    # How many tracks wait for «BPM + Key · μόνο νέα»: one count over the catalog; reads no file, stores nothing.
+    "method": "GET",
+    "path": "/api/scan/analysis-pending",
+    "profiles": ["web", "desktop-core"],
+    "desktop_guard": "read_source_cache_only",
+    "verification_owner": "analysis_pending",
+    "oracle": "backend/tests/test_scan_upkeep.py::test_pending_route_and_its_cost_on_a_large_library",
+}] + [{
     # «Διακοπή» of a running artist research job: sets an in-memory flag; the job starts no
     # new provider call and keeps what came back. Writes nothing itself. No audio, tags or djay files.
     "method": "POST",

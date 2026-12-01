@@ -208,8 +208,10 @@ def test_local_only_uses_primary_analysis_without_optional_engines(
     assert decoded == ['/local.wav']
 
 
-def test_scoped_local_analysis_persists_failure_without_retry(db, monkeypatch):
-    track = Track(absolute_path='/bad.wav', bpm=132, key_text='C major')
+def test_scoped_local_analysis_persists_failure_without_retry(db, monkeypatch, tmp_path):
+    bad = tmp_path / 'bad.wav'                      # the file is there and will not decode: recorded, not retried
+    bad.write_bytes(b'not audio')
+    track = Track(absolute_path=str(bad), bpm=132, key_text='C major')
     db.add(track)
     db.commit()
     calls = []
@@ -231,7 +233,7 @@ def test_scoped_local_analysis_persists_failure_without_retry(db, monkeypatch):
     assert track.bpm_analyzed is None
     assert track.key_analyzed is None
     assert aa.analyze_all(db, track_ids=[track.id], local_only=True)['failed'] == 0
-    assert calls == ['/bad.wav']
+    assert calls == [str(bad)]
 
 
 def test_refined_psytrance_tempos():

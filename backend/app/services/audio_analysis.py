@@ -50,6 +50,7 @@ except Exception as exc:  # pragma: no cover
 
 from ..models import Job, Track, TrackBeatgrid, TrackStructure
 from . import beatgrid_detect, key_detect, mp3_timing, playback_loudness, track_structure
+from .analysis_pending import unscored_grid as _unscored_grid  # one definition: the Library's count reads it too
 from .bpm_consensus import (  # noqa: F401  re-exported for existing callers
     HALF_TEMPO_THRESHOLD,
     _corrected_bpm,
@@ -88,6 +89,7 @@ class AnalysisResult:
     bpm_essentia: Optional[float] = None
     bpm_essentia_confidence: Optional[float] = None
     essentia_error: Optional[str] = None
+    away: Optional[str] = None  # the decode failed and the file is not there: the folder that is away (_away_folder)
 
 
 def _workers() -> int:
@@ -166,16 +168,52 @@ def stop_requested() -> bool:
     return _stop_file is not None and _stop_file.exists()
 
 
-def _source_path(track) -> Optional[str]:
-    """The track's file, or None when its music folder is switched off in Settings: such a track is left as it
-    is and is not an error. Any other path problem (drive not connected, folder not mapped) still stops the run."""
+# Folders whose files this run could not reach -> the tracks left as they were. Filled by every phase, read once
+# at the end of analyze_all (`unreachable` in its result); the analysis runs alone in its own process.
+_away: dict[str, set[int]] = {}
+
+
+def _note_away(track_id: int, folder: str) -> None:
+    _away.setdefault(folder, set()).add(track_id)
+
+
+def _away_folder(path: str) -> Optional[str]:
+    """None while the file is there. Else the part of its path that went away: the topmost folder that does
+    not exist (an unplugged drive), or the file's own folder when only the file is gone."""
+    file = Path(path)
+    try:
+        if file.is_file():
+            return None
+    except OSError:
+        pass
+    gone = file
+    for parent in file.parents:
+        if parent.exists():
+            break
+        gone = parent
+    return str(file.parent if gone == file else gone)
+
+
+def _note_gone(track_id: int, path: Optional[str]) -> None:
+    """A phase could not read `path`: when the file is not there, its folder is noted as away."""
+    folder = _away_folder(path) if path else None
+    if folder:
+        _note_away(track_id, folder)
+
+
+def _source_path(track, note: bool = True) -> Optional[str]:
+    """The track's file, or None when it cannot be reached: its music folder is switched off in Settings, or is
+    away (drive not connected, folder not set on this device). Such a track is left exactly as it is, never
+    marked as analysed, and is not an error; a folder that is away is noted (`note`) and named when the run ends."""
     from .library_paths import PathResolutionError, resolve_source_path
 
     try:
         return str(resolve_source_path(track.absolute_path))
     except PathResolutionError as exc:
-        if exc.state != "disabled":
-            raise
+        if exc.state != "disabled" and note:
+            path, root = track.absolute_path, exc.logical_path
+            inside = len(root) < len(path) and path.startswith(root)
+            _note_away(track.id, root if inside else path[:max(path.rfind("/"), path.rfind("\\"))] or path)
         return None
 
 
@@ -597,6 +635,7 @@ def analyze_file(
         except Exception as exc:
             logger.warning("audio_decode_failed path=%r error=%s", path, exc)
             res.error = f"decode: {exc}"
+            res.away = _away_folder(path)
         else:
             logger.debug("analysis_file stage=decode-done samples=%s", audio.size)
             try:
@@ -654,19 +693,6 @@ def _grid_targets(session, *, force: bool, track_ids: list[int] | None, limit: i
     return list(session.exec(stmt).all())
 
 
-def _unscored_grid():
-    """An own current grid a deck is served (confident, with an anchor) that holds no bar-line score:
-    one measured before the score was stored (2026-11-27). The only-new grid phase measures it again,
-    once: whatever a measurement stores no longer matches (a grid found carries its score, "no grid"
-    has no anchor), and a failed decode stores nothing, so it is tried again like any other. It is
-    measured with the hint `refill_octave` chooses, so on the library measured it came out as the grid it was. The
-    coalesces keep it from ever being NULL, so `detect_grids` reads it as true or false."""
-    grid = TrackBeatgrid
-    return and_(grid.source == beatgrid_detect.SOURCE, grid.source_version == beatgrid_detect.VERSION,
-                grid.anchor_s.is_not(None), func.coalesce(grid.bpm, 0) > 0,
-                func.coalesce(grid.confidence, 0) >= beatgrid_detect.MIN_CONFIDENCE, grid.downbeat_confidence.is_(None))
-
-
 def refill_octave(grid_bpm: Optional[float], hint_bpm: Optional[float]) -> Optional[float]:
     """The detector's octave hint for a grid measured again only for its bar-line score, when it must
     differ from the track's tempo without the grid (`hint_bpm`, the hint of the first measurement):
@@ -718,8 +744,8 @@ def _off_timeline_grids(session, track_ids: list[int] | None) -> list[int]:
 
     def path_of(track) -> Optional[str]:
         try:
-            return _source_path(track)
-        except Exception:  # noqa: BLE001  drive not connected: the grid phase reports it if it needs the file
+            return _source_path(track, note=False)  # the grid phase notes a folder that is away if it needs the file
+        except Exception:  # noqa: BLE001
             return None
 
     def shift_of(path: Optional[str]) -> Optional[int]:
@@ -865,11 +891,12 @@ def detect_grids(session, track_ids: list[int], *, force: bool = False, job=None
     refill = {row.track_id: row.bpm for row, unscored in rows if unscored}
     after_decks = _after_decks(session, job)
     with _pool() as ex:
-        futures = {}
+        futures, paths = {}, {}
         for t in tracks:
             path, row = _source_path(t), current.get(t.id)
+            paths[t.id] = path
             if path is None:
-                continue                                    # its folder is switched off: left as it is
+                continue                                    # its folder is switched off or away: left as it is
             if row is None:
                 # The octave hint leaves the stored grid tempo out, so a rebuild never feeds on its own result.
                 # A grid measured again for its score gets that same hint, or its own octave when the hint left it.
@@ -894,6 +921,7 @@ def detect_grids(session, track_ids: list[int], *, force: bool = False, job=None
                 result = finished.result()
             except Exception as exc:  # noqa: BLE001  one bad file never stops the run
                 logger.warning("%s track_id=%s error=%s", "beatgrid_failed" if with_grid else "structure_failed", track_id, exc)
+                _note_gone(track_id, paths.get(track_id))
                 failed += with_grid
                 structures_failed += not with_grid
             else:
@@ -949,10 +977,11 @@ def detect_keys(session, track_ids: list[int], *, job=None, done: int = 0) -> di
     tracks = {t.id: t for t in session.exec(select(Track).where(ids_in(Track.id, track_ids))).all()}
     after_decks = _after_decks(session, job)
     with _pool() as ex:
-        futures = {}
+        futures, paths = {}, {}
         for t in tracks.values():
-            if (path := _source_path(t)) is not None:       # a switched-off folder's track is left as it is
+            if (path := _source_path(t)) is not None:       # a track of a folder that is switched off or away is left as it is
                 futures[ex.submit(after_decks(_key_for), path)] = t.id
+                paths[t.id] = path
         for count, finished in enumerate(_completed(futures), start=1 + len(tracks) - len(futures)):
             child_diagnostics.progress()
             track = tracks[futures[finished]]
@@ -960,6 +989,7 @@ def detect_keys(session, track_ids: list[int], *, job=None, done: int = 0) -> di
                 key, confidence = finished.result()
             except Exception as exc:  # noqa: BLE001  one bad file never stops the run
                 logger.warning("key_failed track_id=%s error=%s", track.id, exc)
+                _note_gone(track.id, paths.get(track.id))
                 failed += 1
             else:
                 track.key_analyzed, track.key_analyzed_confidence = key, confidence
@@ -996,12 +1026,12 @@ def detect_loudness(session, track_ids: list[int], *, job=None, done: int = 0) -
     tracks = {t.id: t for t in session.exec(select(Track).where(ids_in(Track.id, track_ids))).all()}
     after_decks = _after_decks(session, job)
     with _pool() as ex:
-        futures = {}
+        futures, paths = {}, {}
         for t in tracks.values():
             try:
-                path = _source_path(t)
+                path = paths[t.id] = _source_path(t)
                 if path is None:
-                    done += 1                               # its folder is switched off: left as it is, not a failure
+                    done += 1                               # its folder is switched off or away: left as it is, not a failure
                     continue
                 futures[ex.submit(after_decks(playback_loudness.measure_file), path)] = t.id
             except Exception as exc:  # noqa: BLE001  a path that does not resolve here skips only that track
@@ -1015,6 +1045,7 @@ def detect_loudness(session, track_ids: list[int], *, job=None, done: int = 0) -
                 value = finished.result()
             except Exception as exc:  # noqa: BLE001  one bad file never stops the run
                 logger.warning("loudness_failed track_id=%s error=%s", track.id, exc)
+                _note_gone(track.id, paths.get(track.id))
                 failed += 1
             else:
                 playback_loudness.store(track, value)
@@ -1047,6 +1078,7 @@ def analyze_all(
     from .library_paths import resolve_source_path
 
     get_range(tempo_range)  # an unknown window fails before any work
+    _away.clear()
     settings = get_settings()
     essentia_ready = not local_only and settings.essentia_enabled
     reccobeats_ready = not local_only and settings.reccobeats_enabled
@@ -1149,7 +1181,7 @@ def analyze_all(
             if run_primary or run_essentia:
                 path = _source_path(track)
                 if path is None:
-                    locally_processed.add(track.id)         # its folder is switched off: left as it is, and done
+                    locally_processed.add(track.id)         # its folder is switched off or away: left as it is, and done
                     continue
                 window = get_range(resolve_track_range(path, tempo_range, root_ranges or {}))
                 future = ex.submit(
@@ -1166,11 +1198,15 @@ def analyze_all(
             res = done.result()
             t = by_id[tid]
             now = datetime.now(UTC)
-            if ran_primary and t.analyzed_at is not None and (res.error or "").startswith("decode:"):
+            if ran_primary and (t.analyzed_at is not None or res.away) and (res.error or "").startswith("decode:"):
                 # The file could not be read this time (drive unplugged, file gone): keep the last
                 # BPM and key, as the grid, key and loudness phases do; the next forced run tries again.
+                # A track never analysed whose file is not there stays never analysed, so «μόνο νέα»
+                # takes it again once the drive is back; a file that is there and will not decode is done.
                 t.analysis_error = res.error
                 failed += 1
+                if res.away:
+                    _note_away(t.id, res.away)
             elif ran_primary:
                 t.bpm_analyzed = res.bpm
                 t.bpm_analyzed_raw = res.bpm_raw
@@ -1463,6 +1499,7 @@ def analyze_all(
         "cyanite_failed": cyanite_failed,
         "cyanite_skipped": cyanite_skipped,
         "stopped": stop_requested(),
+        "unreachable": {folder: len(ids) for folder, ids in _away.items()},
     }
 
 

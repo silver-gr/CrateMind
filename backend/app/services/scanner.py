@@ -18,7 +18,7 @@ import re
 import stat
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
 
 from sqlalchemy import text
 from sqlmodel import Session, select
@@ -68,15 +68,46 @@ def _require_mounted_volume(root: Path) -> None:
         raise OSError(f"library volume is not mounted: {volume}")
 
 
-def _walk_audio_root(root: Path, errors: list, seen: set):
+# Folders a system keeps on a drive; with every name that starts with a dot they are never walked.
+_SYSTEM_NAMES = {"$recycle.bin", "system volume information"}
+
+
+def _hidden(name: str) -> bool:
+    """A hidden or system file or folder name: «._» side files, .Trashes, .Spotlight-V100, $RECYCLE.BIN, …"""
+    return name.startswith(".") or name.casefold() in _SYSTEM_NAMES
+
+
+def _known_hidden(tracks, roots: list[Path]) -> dict[Path, list[Path]]:
+    """Per root, the files of known rows that the walk would now leave out (a hidden part below the root):
+    a scan from before the rule took them. They are looked up one by one, so the rule never turns a known
+    track into a missing one; such a row is marked missing only when its file is really gone."""
+    kept: dict[Path, list[Path]] = {root: [] for root in roots}
+    for track in tracks:
+        if not any(_hidden(part) for part in re.split(r"[\\/]", track.absolute_path)):
+            continue                                        # the cheap test first: no path is resolved for the rest
+        try:
+            local = resolve_source_path(track.absolute_path)
+        except OSError:
+            continue                                        # its folder is away or off: no root is walked for it
+        for root in roots:
+            if local.is_relative_to(root) and any(_hidden(part) for part in local.relative_to(root).parts):
+                kept[root].append(local)
+                break
+    return kept
+
+
+def _walk_audio_root(root: Path, errors: list, seen: set, kept: tuple[Path, ...] | list[Path] = ()):
     _require_mounted_volume(root)
     if not root.is_dir():
         raise OSError("root unavailable or not a directory")
     for directory, dirs, files in os.walk(root, onerror=errors.append):
+        dirs[:] = [name for name in dirs if not _hidden(name)]      # never entered: no file of theirs is new
         # Do not infer absence beneath symlink directories we don't visit.
         if any((Path(directory) / name).is_symlink() for name in dirs):
             errors.append(OSError("symlink directory not traversed"))
         for name in files:
+            if _hidden(name):
+                continue
             path = Path(directory) / name
             if path.is_symlink() and not path.resolve().is_relative_to(root.resolve()):
                 errors.append(OSError(f"audio symlink escapes library root: {path}"))
@@ -88,15 +119,30 @@ def _walk_audio_root(root: Path, errors: list, seen: set):
                 continue
             seen.add(str(path))
             yield root, path, stamp
+    for path in kept:                                       # known rows in a hidden place (see _known_hidden)
+        if str(path) in seen:
+            continue
+        try:
+            path.lstat()
+        except (FileNotFoundError, NotADirectoryError):
+            continue                                        # really gone: the row is marked missing as any other
+        except OSError as exc:
+            errors.append(exc)                              # cannot tell: this root establishes no absence
+            continue
+        stamp = _accessible_audio(path, errors)
+        if stamp is not None:
+            seen.add(str(path))
+            yield root, path, stamp
 
 
-def _iter_delta_audio(roots: list[Path], complete: list[Path], warnings: list[str]):
+def _iter_delta_audio(roots: list[Path], complete: list[Path], warnings: list[str],
+                      kept: dict[Path, list[Path]] | None = None):
     """Only complete, readable traversals may establish that a file is absent."""
     seen = set()
     for root in roots:
         errors = []
         try:
-            yield from _walk_audio_root(root, errors, seen)
+            yield from _walk_audio_root(root, errors, seen, (kept or {}).get(root, ()))
             _require_mounted_volume(root)
         except OSError as exc:
             errors.append(exc)
@@ -458,7 +504,11 @@ def scan(
     job: Optional[Job] = None,
     mode: str = "full",
     allow_mass_missing: bool = False,
+    stop: Optional[Callable[[], bool]] = None,
 ) -> dict:
+    """`stop` is asked before every file («Διακοπή»): once it says yes the walk ends, what was read stays
+    saved, and nothing is marked missing or merged as moved, since a walk that did not finish cannot say
+    that a file is gone (`stats["stopped"]`). The identity sync still runs, so the two databases agree."""
     stats = {"scanned": 0, "added": 0, "updated": 0, "unchanged": 0, "missing": 0,
              "skipped_duplicates": 0, "merged_moved": 0, "added_track_ids": []}
     if mode not in {"full", "delta"}:
@@ -483,11 +533,14 @@ def scan(
     if len(existing_by_key) != len(existing_by_path):
         raise ValueError("Η βιβλιοθήκη περιέχει αμφίσημες διαδρομές για την πλατφόρμα προέλευσης.")
     duplicate_index: CandidateIndex | None = None
-    iterator = _iter_delta_audio(roots, complete, warnings)
+    iterator = _iter_delta_audio(roots, complete, warnings, _known_hidden(existing_by_path.values(), roots))
     seen_paths: dict[str, Path] = {}  # row path -> the file walked for it
     now = datetime.now(UTC)
 
     for root, path, st in iterator:
+        if stop is not None and stop():
+            stats["stopped"] = True
+            break
         abspath = logical_source_path(path)
         stats["scanned"] += 1
 
@@ -533,10 +586,11 @@ def scan(
                 session.commit()
 
     # mark missing: rows under the scanned roots not seen this pass
-    safe_roots = complete
-    stats["missing"] += _mark_missing(session, safe_roots, seen_paths, warnings,
-                                      set(stats["added_track_ids"]), allow_mass_missing)
-    stats["merged_moved"] = _merge_moved(session)
+    if not stats.get("stopped"):
+        safe_roots = complete
+        stats["missing"] += _mark_missing(session, safe_roots, seen_paths, warnings,
+                                          set(stats["added_track_ids"]), allow_mass_missing)
+        stats["merged_moved"] = _merge_moved(session)
 
     if job is not None:
         _record_progress(session, job, stats["scanned"])

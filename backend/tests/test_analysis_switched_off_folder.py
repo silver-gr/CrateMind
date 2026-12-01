@@ -75,7 +75,7 @@ def test_the_first_pass_and_the_key_phase_leave_it_too(db, folders, monkeypatch)
     assert by_path["/music/old-key.mp3"].key_analyzed == "8A"
 
 
-def test_a_drive_that_is_not_connected_still_stops_the_run_and_drops_the_queued_tracks(db, folders, monkeypatch):
+def test_a_phase_that_fails_drops_the_queued_tracks(db, folders, monkeypatch):
     started = []
 
     def slow(path, duration, hint):
@@ -83,17 +83,55 @@ def test_a_drive_that_is_not_connected_still_stops_the_run_and_drops_the_queued_
         time.sleep(0.05)
         return (GRID, None)
 
+    def source_path(track, note=True):
+        if track.absolute_path == "/music/broken":
+            raise RuntimeError("the phase itself fails")
+        return track.absolute_path
+
     monkeypatch.setattr(aa, "_grid_for", slow)
+    monkeypatch.setattr(aa, "_source_path", source_path)
     monkeypatch.setattr(aa, "_workers", lambda: 1)
     for n in range(20):
         _track(db, f"/music/{n:02}.mp3")
-    _track(db, "/unplugged/last.mp3")
+    _track(db, "/music/broken")
     db.commit()
     ids = [t.id for t in db.exec(select(Track).order_by(Track.id)).all()]
 
-    with pytest.raises(PathResolutionError):
+    with pytest.raises(RuntimeError):
         aa.detect_grids(db, ids)
     assert len(started) < 10            # the 20 queued tracks were not all worked through after the failure
+
+
+def test_a_drive_that_is_not_connected_no_longer_stops_the_run_and_is_named(db, folders, monkeypatch):
+    """Every phase leaves the unplugged drive's tracks exactly as they are and does the rest; the run's
+    result says which folder was away and how many tracks wait for it."""
+    analysed, gridded, keyed = [], [], []
+    monkeypatch.setattr(aa, "analyze_file", lambda path, **_: analysed.append(path) or aa.AnalysisResult(bpm=140.0, key="8A"))
+    monkeypatch.setattr(aa, "_grid_for", lambda path, *a: gridded.append(path) or (GRID, None))
+    monkeypatch.setattr(aa, "_key_for", lambda path: keyed.append(path) or ("8A", 0.9))
+    old = dict(analyzed_at=datetime(2026, 9, 1, tzinfo=UTC), bpm_analyzed=140.0, key_analyzed="5A", key_analyzed_method="old-method")
+    _track(db, "/music/new.mp3")
+    _track(db, "/unplugged/new.mp3")
+    _track(db, "/music/old-key.mp3", **old)
+    _track(db, "/unplugged/old-key.mp3", **old)
+    db.commit()
+
+    result = aa.analyze_all(db, local_only=True, only_unprocessed=True)
+
+    assert analysed == ["/music/new.mp3"]
+    assert sorted(gridded) == ["/music/new.mp3", "/music/old-key.mp3"]
+    assert keyed == ["/music/old-key.mp3"]
+    assert sorted(folders) == ["/music/new.mp3", "/music/old-key.mp3"]
+    assert result["unreachable"] == {"/unplugged": 2}
+    assert (result["failed"], result["grids_failed"], result["keys_failed"], result["loudness_failed"]) == (0, 0, 0, 0)
+    by_path = {t.absolute_path: t for t in db.exec(select(Track)).all()}
+    away = by_path["/unplugged/new.mp3"]
+    assert away.analyzed_at is None and away.analysis_error is None and away.loudness_measured_at is None
+    assert by_path["/unplugged/old-key.mp3"].key_analyzed == "5A"
+    assert db.exec(select(TrackBeatgrid).where(TrackBeatgrid.track_id == away.id)).first() is None
+
+    # A later run that reaches every file reports no folder (the note does not outlive its run).
+    assert aa.analyze_all(db, local_only=True, only_unprocessed=True, track_ids=[by_path["/music/new.mp3"].id])["unreachable"] == {}
 
 
 def test_the_loudness_phase_leaves_a_switched_off_folders_track_and_counts_it_done(db, folders, monkeypatch):

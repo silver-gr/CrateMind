@@ -11,6 +11,7 @@ from ..db import get_session
 from ..jobs import worker
 from ..models import Job, Track
 from ..schemas import AnalyzeRequest, ScanRequest
+from ..services import analysis_pending
 from ..services.bulk_edit import _scope_ids
 from ..services.sql_ids import ids_in
 
@@ -42,6 +43,9 @@ def start_scan(req: ScanRequest, session: Session = Depends(get_session)):
         settings = get_settings()
         roots = req.roots or [str(r) for r in settings.roots]
         if not roots:
+            if settings.away_roots:  # folders are set, none is reachable: say which, not "no folder set"
+                raise HTTPException(400, "Κανένας φάκελος μουσικής δεν είναι συνδεδεμένος: "
+                                    + ", ".join(settings.away_roots) + ". Σύνδεσε τον δίσκο και δοκίμασε ξανά.")
             raise HTTPException(400, "No library roots configured. Set CRATEMIND_LIBRARY_ROOTS.")
         job = worker.create_job(session, "scan")
         worker.start_scan(job.id, req.roots, mode=req.mode,
@@ -143,6 +147,24 @@ def stop_analyze(job_id: int, session: Session = Depends(get_session)):
     if job.kind != "analyze" or not worker.request_analysis_stop(job_id):
         raise HTTPException(409, "Αυτή η εργασία δεν είναι ανάλυση σε εξέλιξη.")
     return job
+
+
+@router.post("/{job_id}/stop")
+def stop_scan(job_id: int, session: Session = Depends(get_session)):
+    """Ask a running scan to stop: the walk ends before its next file and the analysis of its new tracks after
+    the tracks it is on. What was read and analysed stays saved, and a walk that did not finish marks nothing missing."""
+    job = session.get(Job, job_id)
+    if job is None:
+        raise HTTPException(404, "Η εργασία δεν βρέθηκε.")
+    if job.kind != "scan" or not worker.request_scan_stop(job_id):
+        raise HTTPException(409, "Αυτή η εργασία δεν είναι σάρωση σε εξέλιξη.")
+    return job
+
+
+@router.get("/analysis-pending")
+def analysis_pending_count(session: Session = Depends(get_session)):
+    """How many tracks wait for work «BPM + Key · μόνο νέα» would do (services/analysis_pending.py): a count, read-only."""
+    return analysis_pending.pending(session)
 
 
 @router.post("/duplicates")

@@ -103,6 +103,36 @@ class Settings(BaseSettings):
         return out
 
     @property
+    def away_roots(self) -> list[str]:
+        """Music folders that are set and switched on but not reachable now (drive not connected, no folder
+        given on this device), as the device names them: the ones `roots` leaves out, so a scan can say which.
+        Empty without folder mappings, where `roots` keeps every folder and the scanner reports it itself."""
+        if not (self.dataset_root or self.path_mappings_file):
+            return []
+        from .services.library_paths import PathResolutionError, _connected, load_path_mappings, resolve_source_path
+        mappings = load_path_mappings(self)
+        if self.scan_roots:
+            away = []
+            for logical in self.scan_roots:
+                try:
+                    if not resolve_source_path(logical, mappings).is_dir():
+                        away.append(logical)
+                except PathResolutionError as error:
+                    if error.state != "disabled":
+                        away.append(logical)
+                except OSError:
+                    away.append(logical)
+            return away
+        away = []
+        for mapping in mappings:
+            try:
+                _connected(mapping)
+            except PathResolutionError as error:
+                if error.state != "disabled":
+                    away.append(mapping.local_prefix or mapping.logical_prefix)
+        return away
+
+    @property
     def cors_list(self) -> list[str]:
         return [c.strip() for c in self.cors_origins.split(",") if c.strip()]
 

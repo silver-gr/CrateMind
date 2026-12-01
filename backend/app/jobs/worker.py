@@ -9,6 +9,7 @@ import json
 import logging
 import os
 import tempfile
+from contextlib import contextmanager
 from contextvars import copy_context
 import multiprocessing as mp
 import multiprocessing.connection as mp_connection
@@ -37,6 +38,11 @@ _analysis_engine: Engine | None = None
 _analysis_reservation = None
 _analysis_plan_path: str | None = None
 _scan_analysis_process: mp.Process | None = None
+# The running scan «Διακοπή» can stop: its job, its stop flag (read by the walk), and the plan file of its
+# new-track analysis child while that runs. All under _ANALYSIS_LOCK.
+_scan_job: tuple[str, int] | None = None
+_scan_stop = threading.Event()
+_scan_plan_path: str | None = None
 # How long a stopped analysis may finish the tracks it is on before its child is terminated.
 STOP_GRACE_S = 20.0
 
@@ -282,6 +288,9 @@ def _send_scan_analysis(connection, job_id: int, plan_path: str) -> None:
     logger.info("scan_analysis_child stage=setup-done job_id=%s", job_id)
     try:
         plan = read_analysis_plan(plan_path)
+        from ..services import audio_analysis
+
+        audio_analysis.stop_on_file(stop_file(plan_path))  # the scan's «Διακοπή» (request_scan_stop)
         track_ids = plan["track_ids"]
         logger.info("scan_analysis_child stage=ids-read job_id=%s tracks=%s", job_id, len(track_ids))
         result = _analyze_scan_tracks(job_id, track_ids, plan["tempo_range"], plan["root_ranges"])
@@ -341,6 +350,7 @@ def _analyze_scan_additions(job_id: int, track_ids: list[int], tempo_range: str 
     # Keep the spawn payload constant-size: on Windows, start() writes it to a
     # ~4 KB pipe that only the child drains, so a large list could block start()
     # forever if the child dies first. The child reads (and deletes) this file.
+    global _scan_plan_path
     plan_path = write_analysis_plan({"tempo_range": tempo_range, "root_ranges": root_ranges or {},
                                     "track_ids": track_ids, "scoped": False})
     context = mp.get_context("spawn")
@@ -352,6 +362,9 @@ def _analyze_scan_additions(job_id: int, track_ids: list[int], tempo_range: str 
         process.start()  # outside _ANALYSIS_LOCK, so shutdown never waits on it
         with _ANALYSIS_LOCK:
             _scan_analysis_process = process
+            _scan_plan_path = plan_path
+            if _scan_stop.is_set():  # «Διακοπή» came while the child was starting
+                stop_file(plan_path).touch()
         sender.close()
         # stop_analysis_processes() terminates the child, which fires its sentinel.
         response = _receive_from_child(receiver, process)
@@ -370,12 +383,53 @@ def _analyze_scan_additions(job_id: int, track_ids: list[int], tempo_range: str 
         with _ANALYSIS_LOCK:
             if _scan_analysis_process is process:
                 _scan_analysis_process = None
+            _scan_plan_path = None
+            stop_file(plan_path).unlink(missing_ok=True)  # under the lock, so a stop request cannot leave it behind
+
+
+SCAN_STOPPED = "Διακόπηκε η σάρωση"  # the frontend reads a message that starts with «Διακόπηκε» as a stopped job
+
+
+_RESUME = "Ό,τι έμεινε από την ανάλυση το συμπληρώνει το «BPM + Key · μόνο νέα»"
+
+
+def _stopped_in_analysis(job: Job) -> str:
+    return (f"{SCAN_STOPPED} στην ανάλυση των νέων tracks (βήμα {job.processed} από {job.total}). "
+            f"Όσα αναλύθηκαν κρατήθηκαν. {_RESUME}")
+
+
+def _away_note(result: dict) -> str:
+    """Job-message parts ("; …", like the scan's warnings) for the folders whose files an analysis could not
+    reach: which folder, how many tracks were left as they were, and what to do. Greek; never holds "; " inside."""
+    away = sorted((result.get("unreachable") or {}).items(), key=lambda item: -item[1])
+    parts = [f"; {folder}: ο φάκελος δεν είναι διαθέσιμος και "
+             + ("1 track έμεινε" if count == 1 else f"{count} tracks έμειναν")
+             + " χωρίς ανάλυση (σύνδεσε τον δίσκο και τρέξε «BPM + Key · μόνο νέα»)" for folder, count in away[:3]]
+    if len(away) > 3:
+        left = sum(count for _folder, count in away[3:])
+        parts.append(f"; άλλοι {len(away) - 3} φάκελοι δεν είναι διαθέσιμοι ({left} tracks χωρίς ανάλυση)")
+    return "".join(parts)
+
+
+@contextmanager
+def _stoppable_scan(job_id: int):
+    """While it is open, `request_scan_stop(job_id)` reaches this scan; the flag never outlives the job."""
+    global _scan_job
+    with _ANALYSIS_LOCK:
+        _scan_job = _job_key(job_id)
+        _scan_stop.clear()
+    try:
+        yield
+    finally:
+        with _ANALYSIS_LOCK:
+            _scan_job = None
+            _scan_stop.clear()
 
 
 def _run_scan(job_id: int, roots: Optional[list[str]], mode: str = "full", tempo_range: str = "psy",
               root_ranges: dict[str, str] | None = None, allow_mass_missing: bool = False) -> None:
     settings = get_settings()
-    with Session(get_engine()) as session:
+    with _stoppable_scan(job_id), Session(get_engine()) as session:
         job = session.get(Job, job_id)
         if job is None:
             return
@@ -385,8 +439,12 @@ def _run_scan(job_id: int, roots: Optional[list[str]], mode: str = "full", tempo
         session.commit()
         try:
             root_paths = [Path(r) for r in roots] if roots else settings.roots
+            # A music folder that is set but not reachable is left out of `settings.roots`: say which, not nothing.
+            away = [] if roots else [f"{root}: ο φάκελος δεν είναι συνδεδεμένος και δεν σαρώθηκε" for root in settings.away_roots]
             stats = scanner.scan(session, root_paths, settings.ffprobe, job, mode=mode,
-                                 allow_mass_missing=allow_mass_missing)
+                                 allow_mass_missing=allow_mass_missing, stop=_scan_stop.is_set)
+            if away:
+                stats["warnings"] = away + list(stats.get("warnings") or [])
         except Exception as exc:  # noqa: BLE001 - surface scan failure to the job row
             session.rollback()
             _finish(session, job, "error", error=str(exc))
@@ -408,7 +466,13 @@ def _run_scan(job_id: int, roots: Optional[list[str]], mode: str = "full", tempo
             msg += f" (artist rebuild failed: {exc})"
 
         added_ids = stats.get("added_track_ids", [])
-        if added_ids:
+        stopped = ""
+        if stats.get("stopped") or (added_ids and _scan_stop.is_set()):
+            # Nothing was marked missing by a walk that did not finish; the new tracks wait for «μόνο νέα».
+            stopped = (f"{SCAN_STOPPED} στα {stats['scanned']} αρχεία. Όσα διαβάστηκαν κρατήθηκαν και κανένα track δεν"
+                       " σημειώθηκε ότι λείπει. Τρέξε ξανά τη σάρωση για τα υπόλοιπα" if stats.get("stopped")
+                       else f"{SCAN_STOPPED} πριν από την ανάλυση των νέων tracks. {_RESUME}")
+        elif added_ids:
             try:
                 job.message = f"analyzing {len(added_ids)} new tracks"
                 job.total = len(added_ids)
@@ -419,14 +483,25 @@ def _run_scan(job_id: int, roots: Optional[list[str]], mode: str = "full", tempo
                 # overlap it. DSP stays outside the API server process.
                 result = _analyze_scan_additions(job_id, added_ids, tempo_range, root_ranges)
                 msg += f", analyzed {result['analyzed']}, analysis failed {result['failed']}{_grid_note(result)}"
+                msg += _away_note(result)
+                if result.get("stopped"):
+                    session.refresh(job)
+                    stopped = _stopped_in_analysis(job)
             except Exception:  # imported tracks remain committed
                 session.rollback()
-                # The detail stays in the log; the job message is shown in the UI.
-                logger.exception("scan_analysis_failed job_id=%s", job_id)
-                msg += " (new-track analysis failed)"
+                if _scan_stop.is_set():  # its child was terminated after the grace period
+                    session.refresh(job)
+                    stopped = _stopped_in_analysis(job)
+                else:
+                    # The detail stays in the log; the job message is shown in the UI.
+                    logger.exception("scan_analysis_failed job_id=%s", job_id)
+                    msg += " (new-track analysis failed)"
         # Warnings go last: the Settings page reads each "; " part whole (frontend/src/lib/relink.ts).
         if stats.get("warnings"):
             msg += "; " + "; ".join(stats["warnings"])
+        if stopped:
+            # The Greek head, then " · added …": the frontend translates the counts after it as usual (labels.ts).
+            msg = f"{stopped} · {msg}"
         _finish(session, job, "done", msg)
         _queue_names("scan")
 
@@ -479,7 +554,8 @@ def _run_analyze(job_id: int, force: bool, limit: Optional[int], plan_path: Opti
                 _finish(session, job, "done", stopped_message(job))
                 return
             if local_only:
-                _finish(session, job, "done", f"analyzed {result['analyzed']}, failed {result['failed']}{_grid_note(result)}")
+                _finish(session, job, "done",
+                        f"analyzed {result['analyzed']}, failed {result['failed']}{_grid_note(result)}{_away_note(result)}")
                 return
             _finish(
                 session,
@@ -499,7 +575,7 @@ def _run_analyze(job_id: int, force: bool, limit: Optional[int], plan_path: Opti
                     f"cyanite submitted {result['cyanite_submitted']}, "
                     f"cyanite finished {result['cyanite_finished']}, "
                     f"cyanite failed {result['cyanite_failed']}, "
-                    f"cyanite skipped {result['cyanite_skipped']}{_grid_note(result)}"
+                    f"cyanite skipped {result['cyanite_skipped']}{_grid_note(result)}{_away_note(result)}"
                 ),
             )
         except Exception as exc:  # noqa: BLE001
@@ -724,6 +800,29 @@ def request_analysis_stop(job_id: int) -> bool:
             process.terminate()
 
     threading.Thread(target=force, daemon=True, name="analysis-stop").start()
+    return True
+
+
+def request_scan_stop(job_id: int) -> bool:
+    """Ask the running scan `job_id` to stop: the walk ends before its next file, and its new-track analysis after
+    the tracks it is on (terminated STOP_GRACE_S later if still running). What was read and analysed stays saved.
+    False when it is not the running scan."""
+    with _ANALYSIS_LOCK:
+        if _scan_job != _job_key(job_id):
+            return False
+        _scan_stop.set()
+        process, plan_path = _scan_analysis_process, _scan_plan_path
+        if process is None or plan_path is None or not process.is_alive():
+            return True
+        stop_file(plan_path).touch()
+
+    def force():
+        process.join(STOP_GRACE_S)
+        if process.is_alive():
+            logger.warning("scan_analysis_stop_forced job_id=%s", job_id)
+            process.terminate()
+
+    threading.Thread(target=force, daemon=True, name="scan-stop").start()
     return True
 
 
