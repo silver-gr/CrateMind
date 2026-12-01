@@ -17,6 +17,7 @@ import { EmptyLibraryGate } from "./EmptyLibrary";
 import { EmptyState } from "./ui/EmptyState";
 import { StatusBadge } from "./ui/StatusBadge";
 import { KeyLabel, KeyPill } from "./ui/KeyBadge";
+import { ColumnsButton } from "./library/ColumnsButton";
 import { usePref } from "../lib/prefs";
 import { keyColor, formatKey, fallbackKey } from "../lib/camelot";
 import { valueLabel } from "../lib/labels";
@@ -270,7 +271,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
   // The column header: sticky inside the full table's scroller, whose glass blurs the rows passing under it (so that scroller has
   // no fade mask); above the compact table's scroller, which then carries the scroll fade (no horizontal scroll to follow there).
   const header = (
-    <div role="rowgroup" style={{ minWidth: compact ? undefined : fullWidth }} className={cn("group/head h-9 min-w-0 bg-cm-glass-strong", compact ? "panel-head-edge" : "sticky top-0 z-20 border-b border-cm-contrast/10 backdrop-blur-xl")}>
+    <div role="rowgroup" data-table-head style={{ minWidth: compact ? undefined : fullWidth }} className={cn("group/head h-9 min-w-0 bg-cm-glass-strong", compact ? "panel-head-edge" : "sticky top-0 z-20 border-b border-cm-contrast/10 backdrop-blur-xl")}>
       <div role="row" className={cn("grid h-full items-center", compact && "pl-2")} style={{ gridTemplateColumns }}>
         {compact
           ? compactHeaders.map((h, i) => {
@@ -367,7 +368,8 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
   );
 
   return (
-    <div role="table" aria-rowcount={rowCount} className={cn("flex h-full min-w-0 flex-col overflow-hidden", compact ? "w-full max-w-full" : "relative rounded-t-2xl")}>
+    <div role="table" aria-rowcount={rowCount} className={cn("flex h-full min-w-0 flex-col overflow-hidden", compact ? "w-full max-w-full" : "relative rounded-t-2xl [&:has([data-table-head]:hover)_[data-columns-button]]:opacity-100")}>
+      {!compact && <ColumnsButton className="absolute right-3.5 top-1.5 z-30 bg-cm-bg-2/80 opacity-0 backdrop-blur-sm transition-opacity hover:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100" />}
       {!compact && <span aria-hidden data-table-top className="pointer-events-none absolute inset-x-0 top-0 z-30 h-4 rounded-t-2xl border-x border-t border-cm-border" />}
       {compact && <div className="shrink-0 overflow-y-hidden [scrollbar-gutter:stable]">{header}</div>}
       {/* scroll viewport; one menu for all rows (found by data-track-index) and column headers (data-column-id) */}

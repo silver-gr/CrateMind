@@ -66,7 +66,7 @@ export interface Prefs {
   tempoRangeByRoot: Record<string, DjRangeKey>; // per music folder (listed root string) BPM window, DJ profile only
   libraryFacetPanel: { open: boolean; collapsed: string[]; tab: LibraryPanelTab }; // Library side panel: shown, the folded «Φίλτρα» sections, and its tab
   libraryGroupBy: GroupKey; // Library «Ομαδοποίηση»: the track list split into collapsible sections
-  libraryToolbarTab: LibraryToolbarTab | null; // Library toolbar: the open section («Έτοιμα φίλτρα», «Μαζική επεξεργασία», «Εργαλεία βιβλιοθήκης»), null = all closed
+  libraryToolbarTab: LibraryToolbarTab | null; // Library toolbar: the open section («Έτοιμα φίλτρα», «Μαζική επεξεργασία»), null = all closed
   mainCrateId: number | null; // the dashboard hero's «Κύριο crate» (a saved search id); null shows «Bangers»
   recentDeckLoads: { id: number; deck: "A" | "B"; at: number }[]; // dashboard «Φορτώθηκαν πρόσφατα», newest first (deckHistory.ts)
   fxRack: FxRackPrefs | null; // deck FX rack (fxRack.ts); null until first saved, which means the first-run defaults

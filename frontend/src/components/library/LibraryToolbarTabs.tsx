@@ -9,7 +9,6 @@ import { NumberCount } from "../ui/NumberCount";
 export const LIBRARY_TOOLBAR_TAB_LABELS: Record<LibraryToolbarTab, { label: string; short: string }> = {
   presets: { label: "Έτοιμα φίλτρα", short: "Έτοιμα" },
   bulk: { label: "Μαζική επεξεργασία", short: "Μαζική" },
-  tools: { label: "Εργαλεία βιβλιοθήκης", short: "Εργαλεία" },
 };
 
 export const toolbarPanelId = (tab: LibraryToolbarTab) => `library-toolbar-${tab}`;

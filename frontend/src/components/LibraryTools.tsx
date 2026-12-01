@@ -1,17 +1,14 @@
-import { ListFilter, Plus, Radio, RotateCcw, Save, Scan } from "../lib/icons";
+import { Plus, Radio, Save, Scan } from "../lib/icons";
 import { scanForNewMusic, useRunningJob } from "../lib/jobRun";
-import { LIBRARY_COLUMNS, columnLabel } from "../lib/tablePreferences";
 import type { DJSet } from "../lib/types";
-import { tablePreferenceStore, useTablePreferences } from "../lib/useTablePreferences";
 import { Button } from "./ui/button";
 import { NumberCount } from "./ui/NumberCount";
-import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 
 /** The section's buttons at the size of «Μαζική επεξεργασία»'s (28 px, 12 px text), so the toolbar's sections share one row height. */
 const TOOL = "h-7 px-2 text-xs";
 
-/** «Εργαλεία βιβλιοθήκης», the body of the Library toolbar's third section: the scan for new music, the active set, crates, SoundCloud review, columns. */
+/** The library tools, shown under the bulk editor in the toolbar's «Μαζική επεξεργασία» section (their own section until 2026-12-01): the scan for new music, the active set, crates, SoundCloud review. The column list is the arrow at the end of the table's caption row. */
 export function LibraryTools({
   sets,
   activeSetId,
@@ -31,7 +28,6 @@ export function LibraryTools({
   pendingSoundCloud: number;
   onReviewSoundCloud?: () => void;
 }) {
-  const preferences = useTablePreferences();
   const job = useRunningJob();
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -69,31 +65,6 @@ export function LibraryTools({
           </span>
         </Button>
       )}
-      <Popover>
-        <PopoverTrigger asChild>
-          <Button type="button" variant="outline" size="sm" className={TOOL}>
-            <ListFilter aria-hidden="true" /> Στήλες
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent align="end" className="w-64 p-3" aria-label="Εμφάνιση στηλών βιβλιοθήκης">
-          <p className="mb-2 text-sm font-medium">Στήλες βιβλιοθήκης</p>
-          <div className="max-h-[min(60vh,26rem)] overflow-y-auto">
-            {LIBRARY_COLUMNS.map(column => (
-              <label key={column.id} className="flex cursor-pointer items-center gap-2 rounded px-1 py-1.5 text-xs hover:bg-cm-line/5 dark:hover:bg-white/5">
-                <input type="checkbox" className="size-3.5 accent-cm-cyan" checked={preferences.visibility[column.id]}
-                  disabled={column.id === "track"}
-                  onChange={event => tablePreferenceStore.setVisible(column.id, event.target.checked)} />
-                {columnLabel(column)}
-              </label>
-            ))}
-          </div>
-        </PopoverContent>
-      </Popover>
-      <Button type="button" variant="outline" size="sm" className={TOOL}
-        title="Επαναφορά πλάτους στηλών · οι επιλογές εμφάνισης διατηρούνται"
-        onClick={() => tablePreferenceStore.resetWidths()}>
-        <RotateCcw aria-hidden="true" /> Επαναφορά μεγεθών
-      </Button>
     </div>
   );
 }

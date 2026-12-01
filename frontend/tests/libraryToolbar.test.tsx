@@ -10,8 +10,10 @@ const noop = () => {};
 test("one section open at a time: a heading opens its own, closes the open one, and closes itself", () => {
   expect(toggleToolbarTab(null, "presets")).toBe("presets");
   expect(toggleToolbarTab("presets", "bulk")).toBe("bulk");
-  expect(toggleToolbarTab("bulk", "tools")).toBe("tools");
-  expect(toggleToolbarTab("tools", "tools")).toBeNull();
+  expect(toggleToolbarTab("bulk", "presets")).toBe("presets");
+  expect(toggleToolbarTab("bulk", "bulk")).toBeNull();
+  // Two sections since 2026-12-01: the library tools moved under the bulk editor, and a stored «tools» reads as all closed.
+  expect(LIBRARY_TOOLBAR_TABS).toEqual(["presets", "bulk"]);
   for (const tab of LIBRARY_TOOLBAR_TABS) expect(toggleToolbarTab(tab, tab)).toBeNull();
 });
 
@@ -22,12 +24,13 @@ test("the open section is remembered as a pref; anything unknown reads as all cl
 });
 
 test("the headings are disclosure buttons; only the open one points at its body", () => {
-  const html = renderToStaticMarkup(<LibraryToolbarTabHeadings open="tools" onToggle={noop} selectedCount={0} />);
+  const html = renderToStaticMarkup(<LibraryToolbarTabHeadings open="bulk" onToggle={noop} selectedCount={0} />);
   expect(html.match(/aria-expanded="true"/g)).toHaveLength(1);
-  expect(html.match(/aria-expanded="false"/g)).toHaveLength(2);
-  expect(html).toMatch(/aria-expanded="true" aria-controls="library-toolbar-tools"/);
+  expect(html.match(/aria-expanded="false"/g)).toHaveLength(1);
+  expect(html).toMatch(/aria-expanded="true" aria-controls="library-toolbar-bulk"/);
   expect(html.match(/aria-controls=/g)).toHaveLength(1);
-  for (const label of ["Έτοιμα φίλτρα", "Μαζική επεξεργασία", "Εργαλεία βιβλιοθήκης"]) expect(html).toContain(label);
+  for (const label of ["Έτοιμα φίλτρα", "Μαζική επεξεργασία"]) expect(html).toContain(label);
+  expect(html).not.toContain("Εργαλεία βιβλιοθήκης");
   // No checked rows, no count.
   expect(html).not.toContain("επιλεγμένα");
 });
@@ -43,18 +46,17 @@ test("checked rows show their count on «Μαζική επεξεργασία», 
 });
 
 test("the bodies share one place: the open one shows, the bulk editor stays mounted while closed, the rest unmount", () => {
-  const panels = { presets: <p>προεπιλογές</p>, bulk: <p>μαζική</p>, tools: <p>εργαλεία</p> };
+  const panels = { presets: <p>προεπιλογές</p>, bulk: <p>μαζική</p> };
   const closed = renderToStaticMarkup(<LibraryToolbarTabPanels open={null} panels={panels} keepMounted={["bulk"]} />);
   expect(closed).toContain("μαζική");
   expect(closed).toMatch(/<section id="library-toolbar-bulk"[^>]*hidden=""/);
   expect(closed).not.toContain("προεπιλογές");
-  expect(closed).not.toContain("εργαλεία");
 
-  const tools = renderToStaticMarkup(<LibraryToolbarTabPanels open="tools" panels={panels} keepMounted={["bulk"]} />);
-  expect(tools).toMatch(/<section id="library-toolbar-tools" aria-label="Εργαλεία βιβλιοθήκης" class="[^"]*">/);
-  expect(tools).not.toMatch(/<section id="library-toolbar-tools"[^>]*hidden/);
-  expect(tools).toMatch(/<section id="library-toolbar-bulk"[^>]*hidden=""/);
-  expect(tools).not.toContain("προεπιλογές");
+  const presets = renderToStaticMarkup(<LibraryToolbarTabPanels open="presets" panels={panels} keepMounted={["bulk"]} />);
+  expect(presets).toMatch(/<section id="library-toolbar-presets" aria-label="Έτοιμα φίλτρα" class="[^"]*">/);
+  expect(presets).not.toMatch(/<section id="library-toolbar-presets"[^>]*hidden/);
+  expect(presets).toMatch(/<section id="library-toolbar-bulk"[^>]*hidden=""/);
+  expect(presets).toContain("προεπιλογές");
 });
 
 test("the Library keeps one toolbar state and opens «Μαζική επεξεργασία» from the track menu", () => {

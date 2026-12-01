@@ -17,15 +17,15 @@ const toolsProps = {
   pendingSoundCloud: 7,
 };
 
-test("«Εργαλεία βιβλιοθήκης» is a plain section body, independent of any selected track", () => {
+test("the library tools are a plain row, independent of any selected track; the column controls left for the caption row", () => {
   const html = renderToStaticMarkup(<LibraryTools {...toolsProps} />);
 
   expect(html).not.toContain("<details");
   expect(html).toContain("Ενεργό set");
   expect(html).toContain("Νέο set");
   expect(html).toMatch(/<button[^>]*\sdisabled=""[^>]*>.*Αποθήκευση ως crate/);
-  expect(html).toContain("Στήλες");
-  expect(html).toContain("Επαναφορά μεγεθών");
+  expect(html).not.toContain("Στήλες");
+  expect(html).not.toContain("Επαναφορά μεγεθών");
   expect(html).not.toContain("Έλεγχος SoundCloud");
 });
 

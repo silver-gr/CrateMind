@@ -226,13 +226,9 @@ export default function ProfileEditor({
         </div>
 
         <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5 font-mono text-xs">
-          <span
-            className="rounded-md border border-cm-contrast/10 bg-cm-contrast/5 px-2 py-0.5 text-cm-muted"
-            style={{ color: bpmColor(bpm) }}
-            title={bpmDescription(detail.track)}
-          >
-            {bpm != null ? `${bpm.toFixed(0)} BPM` : "χωρίς BPM"}
-          </span>
+          {bpm != null && bpmColor(bpm)
+            ? <span data-bpm-pill style={{ backgroundColor: bpmColor(bpm) }} title={bpmDescription(detail.track)} className="rounded-md px-2 font-bold leading-[22px] tabular-nums text-black/85 light:text-white">{bpm.toFixed(0)} BPM</span>
+            : <span className="rounded-md border border-cm-contrast/10 bg-cm-contrast/5 px-2 py-0.5 text-cm-muted" title={bpmDescription(detail.track)}>χωρίς BPM</span>}
           <BpmOctaveButtons track={detail.track} />
           {keyColor(detail.track.key_text, fallbackKey(detail.track))
             ? <KeyPill track={detail.track} format={keyFormat} title={keySourceText(detail.track)} className="rounded-md px-2 leading-[22px]" />
@@ -249,7 +245,7 @@ export default function ProfileEditor({
         {/* Provenance indicator when BPM or Key originates from algorithmic audio analysis */}
         {((tempoSource != null && tempoSource !== "metadata") ||
           (!detail.track.key_text && fallbackKey(detail.track))) && (
-          <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-cm-faint">
+          <div className="mt-1.5 flex items-center justify-center gap-1.5 text-center text-[11px] text-cm-faint">
             <span className="inline-block size-1.5 shrink-0 rounded-full bg-cm-cyan/70" />
             <span>
               Προέλευση: <span className="text-cm-text">{tempoSource && tempoSource !== "metadata" && tempoSource !== "local" ? bpmDescription(detail.track) : "Ανάλυση ήχου"}</span>

@@ -862,6 +862,7 @@ export default function Library() {
             ),
             // Mounted while closed: the bulk draft and its pending confirmation survive a section switch.
             bulk: (
+              <div className="flex flex-col gap-2">
               <BulkTagBar
                 canAnalyze={capabilities.analysis}
                 scopeSelectedRequest={bulkRequest}
@@ -874,8 +875,7 @@ export default function Library() {
                   if (selected) await select(selected.track.id);
                 }}
               />
-            ),
-            tools: (
+              <div className="border-t border-cm-border/60 pt-2">
               <LibraryTools
                 sets={sets}
                 activeSetId={activeSetId}
@@ -886,6 +886,8 @@ export default function Library() {
                 pendingSoundCloud={soundCloudSummary?.pending_candidates ?? 0}
                 onReviewSoundCloud={providerWorkflows ? () => setSoundCloudReviewOpen(true) : undefined}
               />
+              </div>
+              </div>
             ),
           }} />
 
