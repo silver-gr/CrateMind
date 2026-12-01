@@ -53,6 +53,27 @@ test("the crate cards' buttons are the Library's: 32 px, a soft fill on hover, a
   expect(page).toMatch(/const CRATE_BUTTON = "grid size-8 [^"]*rounded-lg [^"]*focus-visible:ring-2 focus-visible:ring-cm-cyan\/60"/);
   expect(page).toContain('const CRATE_BUTTON_IDLE = "text-cm-faint hover:bg-cm-contrast/8 hover:text-cm-text"');
   expect(page).toContain('const CRATE_BUTTON_ON = "bg-cm-amber/12 text-cm-amber hover:bg-cm-amber/20 hover:text-cm-amber"');
-  expect(page.match(/className=\{cn\(\s*CRATE_BUTTON\b/g)).toHaveLength(4);
+  // Pin, main and unpin; the delete is a HoldButton in the same 32 px box (tests/firstRun.test.tsx).
+  expect(page.match(/className=\{cn\(\s*CRATE_BUTTON\b/g)).toHaveLength(3);
   expect(page).not.toContain("grid h-6 w-6");
+});
+
+test("a crate card deletes only after a held press, as the Library's crate cards do, for the default second", () => {
+  const at = page.indexOf("<HoldButton");
+  const tag = at < 0 ? "" : page.slice(at, page.indexOf(">\n", at) + 1);
+  expect(page.match(/<HoldButton\b/g)).toHaveLength(1);
+  expect(tag).toContain('size="icon-sm"');
+  expect(tag).toContain("onConfirm={() => handleDeleteCrate(c.id)}");
+  expect(tag).toContain("hint={CRATE_DELETE_HINT}");
+  expect(tag).toContain('armedText="Πάτησε ξανά για διαγραφή του crate"');
+  expect(tag).not.toContain("holdMs");
+  // No one-click delete is left on a card (the right-click menu's «Διαγραφή» is another matter).
+  expect(page).not.toContain("onClick={(e) => handleDeleteCrate(");
+  // The hint is the Library card's, word for word.
+  const hint = (source: string) => source.match(/const CRATE_DELETE_HINT = "([^"]+)"/)?.[1];
+  expect(hint(page)).toBe("Κράτα πατημένο για διαγραφή του crate");
+  expect(hint(page)).toBe(hint(read("components/library/LibraryCrates.tsx")));
+  // The held button's own click must not reach the card, which opens the crate.
+  const before = page.slice(0, at);
+  expect(before.slice(before.lastIndexOf("<span"))).toContain('<span className="contents" onClick={(e) => e.stopPropagation()}>');
 });

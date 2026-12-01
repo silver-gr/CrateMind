@@ -51,6 +51,7 @@ import { SmartChip } from "../components/ui/SmartChip";
 import { SectionHeader } from "../components/ui/SectionHeader";
 import { EmptyState } from "../components/ui/EmptyState";
 import { EmptyLibraryGate } from "../components/EmptyLibrary";
+import { HoldButton } from "../components/ui/HoldButton";
 import { Separator } from "../components/ui/separator";
 import { IntelRow } from "../components/ui/IntelRow";
 import { Artwork } from "../components/ui/Artwork";
@@ -195,6 +196,8 @@ const ENERGY_BAND_TONES: ChipTone[] = ["blue", "cyan", "chartreuse", "amber", "r
 /** A crate card's icon button: the Library crate cards' recipe (32 px, soft fill on hover, cyan focus ring). */
 const CRATE_BUTTON = "grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg transition-[background-color,color,opacity,scale] duration-150 motion-safe:active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan/60";
 const CRATE_BUTTON_IDLE = "text-cm-faint hover:bg-cm-contrast/8 hover:text-cm-text";
+/** The crate cards' held delete says what goes, in the Library crate cards' words (components/library/LibraryCrates.tsx). */
+const CRATE_DELETE_HINT = "Κράτα πατημένο για διαγραφή του crate";
 /** Pinned, or the main crate: the amber tint. */
 const CRATE_BUTTON_ON = "bg-cm-amber/12 text-cm-amber hover:bg-cm-amber/20 hover:text-cm-amber";
 
@@ -453,8 +456,7 @@ export default function Dashboard() {
       toast.error("Σφάλμα αναπαραγωγής");
     }
   };
-  const handleDeleteCrate = (id: number, e?: React.MouseEvent) => {
-    e?.stopPropagation();
+  const handleDeleteCrate = (id: number) => {
     api.deleteSearch(id).then(() => {
       if (mainCrateId === id) setMainCrateId(null);
       return load();
@@ -883,14 +885,20 @@ export default function Dashboard() {
                           >
                             <Pin className="size-4" />
                           </button>
-                          <button
-                            onClick={(e) => handleDeleteCrate(c.id, e)}
-                            title="Διαγραφή"
-                            aria-label={`Διαγραφή: ${c.name}`}
-                            className={cn(CRATE_BUTTON, "text-cm-faint hover:bg-cm-rose/12 hover:text-cm-rose focus-visible:ring-cm-rose/60")}
-                          >
-                            <Trash2 className="size-4" />
-                          </button>
+                          {/* Held for a second, as on the Library's crate cards: a crate's delete has no undo. Its click
+                              must not reach the card, which opens the crate. */}
+                          <span className="contents" onClick={(e) => e.stopPropagation()}>
+                            <HoldButton
+                              size="icon-sm"
+                              onConfirm={() => handleDeleteCrate(c.id)}
+                              hint={CRATE_DELETE_HINT}
+                              armedText="Πάτησε ξανά για διαγραφή του crate"
+                              aria-label={`Διαγραφή: ${c.name}`}
+                              className="rounded-lg text-cm-faint hover:bg-cm-rose/12 hover:text-cm-rose focus-visible:ring-2 focus-visible:ring-cm-rose/60"
+                            >
+                              <Trash2 className="size-4" />
+                            </HoldButton>
+                          </span>
                         </div>
                         </div>
                       </div>
