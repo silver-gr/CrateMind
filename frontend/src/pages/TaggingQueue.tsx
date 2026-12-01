@@ -215,7 +215,8 @@ function trackFacts(t: Track, p: Profile | null, keyFormat: KeyFormat, therapy =
 
 export default function TaggingQueue() {
   const [keyFormat] = usePref("keyFormat");
-  const [queue, setQueue] = useState("untagged");
+  // The queue the page opens on is Settings › «Προεπιλεγμένη ουρά» («Χωρίς χαρακτηρισμό» unless changed).
+  const [queue, setQueue] = useState<string>(() => getPref("defaultQueue"));
   const [folder, setFolder] = useState("");
   const [folders, setFolders] = useState<FolderCount[]>([]);
   const [shuffle, setShuffle] = useState(false);
