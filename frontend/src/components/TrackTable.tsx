@@ -18,7 +18,7 @@ import { EmptyState } from "./ui/EmptyState";
 import { StatusBadge } from "./ui/StatusBadge";
 import { KeyLabel } from "./ui/KeyBadge";
 import { usePref } from "../lib/prefs";
-import { keyColor, formatKey, fallbackKey } from "../lib/camelot";
+import { keyColor, formatKey, fallbackKey, uncertainKey } from "../lib/camelot";
 import { valueLabel } from "../lib/labels";
 import { LIBRARY_COLUMNS, MAX_COLUMN_WIDTH, clampColumnWidth, columnLabel, columnMinWidth, type LibraryColumnId } from "../lib/tablePreferences";
 import { tablePreferenceStore, useTablePreferences } from "../lib/useTablePreferences";
@@ -117,6 +117,9 @@ const HEADER_HEIGHT = 36;
 export const STALE_FADE = "transition-opacity duration-(--cm-dur-fast) ease-out";
 export const STALE_DIM = "opacity-60 delay-200";
 const GRID_BORDER_L = "border-l border-cm-contrast/8";
+// The key as a pill filled with the key's colour (keyColor), dark text on it; the light theme's deeper colours take white text.
+// An uncertain key dims the whole pill, so its «?» stays as readable as the code ([&>span]: KeyLabel's own dimming is undone).
+const KEY_PILL = "inline-block rounded-[5px] px-1.5 text-[11px] font-bold leading-[18px] text-black/85 light:text-white [&>span]:opacity-100";
 
 /** Full-variant column descriptor — drives the grid template + header row in lockstep. */
 interface ColMeta {
@@ -270,7 +273,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
   // The column header: sticky inside the full table's scroller, whose glass blurs the rows passing under it (so that scroller has
   // no fade mask); above the compact table's scroller, which then carries the scroll fade (no horizontal scroll to follow there).
   const header = (
-    <div role="rowgroup" style={{ minWidth: compact ? undefined : fullWidth }} className={cn("h-9 min-w-0 bg-cm-glass-strong", compact ? "panel-head-edge" : "sticky top-0 z-20 border-b border-cm-contrast/10 backdrop-blur-xl")}>
+    <div role="rowgroup" style={{ minWidth: compact ? undefined : fullWidth }} className={cn("group/head h-9 min-w-0 bg-cm-glass-strong", compact ? "panel-head-edge" : "sticky top-0 z-20 border-b border-cm-contrast/10 backdrop-blur-xl")}>
       <div role="row" className={cn("grid h-full items-center", compact && "pl-2")} style={{ gridTemplateColumns }}>
         {compact
           ? compactHeaders.map((h, i) => {
@@ -356,7 +359,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                       title="Σύρε για αλλαγή πλάτους · διπλό κλικ για επαναφορά"
                       className="group absolute right-0 top-0 z-10 flex h-full w-3 translate-x-1/2 cursor-col-resize touch-none select-none items-center justify-center"
                     >
-                      <span className="h-4 w-px bg-cm-contrast/20 transition-colors group-hover:h-full group-hover:w-0.5 group-hover:bg-cm-cyan" />
+                      <span className="h-4 w-px bg-cm-contrast/20 opacity-0 transition-[opacity,background-color] group-hover/head:opacity-100 group-focus-visible:opacity-100 group-hover:h-full group-hover:w-0.5 group-hover:bg-cm-cyan" />
                     </div>
                   )}
                 </div>
@@ -570,7 +573,9 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                           {effectiveBpm(t)?.toFixed(0) ?? "—"}
                         </div>
                       );
-                      case "key": return <div key={id} role="cell" style={{ color: harmonicColor }} className={cn(compact ? COMPACT_CELL_CLASS : CELL_CLASS, compact ? "text-center" : "text-left", "font-mono text-cm-muted", compactActions && underActions)}><KeyLabel track={t} format={keyFormat} /></div>;
+                      case "key": return compact || !harmonicColor
+                        ? <div key={id} role="cell" style={{ color: harmonicColor }} className={cn(compact ? COMPACT_CELL_CLASS : CELL_CLASS, compact ? "text-center" : "text-left", "font-mono text-cm-muted", compactActions && underActions)}><KeyLabel track={t} format={keyFormat} /></div>
+                        : <div key={id} role="cell" className={cn(CELL_CLASS, "text-left font-mono")}><span data-key-pill style={{ backgroundColor: harmonicColor }} className={cn(KEY_PILL, uncertainKey(t) && "opacity-60")}><KeyLabel track={t} format={keyFormat} /></span></div>;
                       case "loudness": return (
                         <div key={id} role="cell" title={loudnessTitle(t)} className={cn(CELL_CLASS, "px-1.5 font-mono text-[11px] tabular-nums text-cm-muted")}>
                           {t.loudness_lufs != null ? fmtDb(t.loudness_lufs) : "—"}

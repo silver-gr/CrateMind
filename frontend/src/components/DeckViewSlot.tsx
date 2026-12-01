@@ -80,14 +80,14 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
   // It is a size container, so a narrow half drops items by its own width. An empty deck shows its letter alone.
   const facts = (deck: "A" | "B") => (
     <div ref={deck === "A" ? factsA : factsB} data-deck-facts={deck} style={factsVar(deck)}
-      className={cn("@container/facts relative flex min-w-0 flex-1 px-[11px] py-[2px] [&:has(>[data-deck-facts-half])>[data-deck-facts-empty]]:hidden", factsGlass, deck === "A" && "overflow-hidden rounded-bl-2xl")}>
+      className={cn("@container/facts relative flex min-w-0 flex-1 px-[11px] py-[2px] [&:has(>[data-deck-facts-half])>[data-deck-facts-empty]]:hidden", factsGlass, deck === "A" && "overflow-hidden rounded-l-2xl")}>
       {deck === "A"
-        ? <span aria-hidden data-deck-facts-curve className="pointer-events-none absolute inset-0 z-20 rounded-bl-2xl border-b-2 border-l-[3px] border-[var(--deck)] opacity-50 shadow-[inset_8px_0_10px_-8px_var(--deck),inset_0_-8px_10px_-8px_var(--deck)]" />
+        ? <span aria-hidden data-deck-facts-curve className="pointer-events-none absolute inset-0 z-20 rounded-l-2xl border-b-2 border-l-[3px] border-t border-[var(--deck)] opacity-50 shadow-[inset_8px_0_10px_-8px_var(--deck),inset_0_-8px_10px_-8px_var(--deck)]" />
         : <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-[3px] bg-[var(--deck)] shadow-[0_0_10px_var(--deck)] z-20" />}
       <span aria-hidden className={cn("pointer-events-none absolute inset-y-0 right-0 w-[3px] bg-[var(--deck)] shadow-[0_0_10px_var(--deck)] z-20", deck === "B" && "opacity-45")} />
       {deck === "B" && <span aria-hidden data-deck-facts-base className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[var(--deck)] shadow-[0_0_10px_var(--deck)] opacity-50 z-20" />}
       {/* The top line (lane B's bottom edge) is quieter than the rest of the frame: one pixel, no glow. */}
-      <span aria-hidden data-deck-facts-top className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[var(--deck)] opacity-60" />
+      {deck === "B" && <span aria-hidden data-deck-facts-top className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[var(--deck)] opacity-60" />}
       {/* An empty deck's letter sits where a loaded one's does: at the centre side of its half. */}
       <span data-deck-facts-empty className={cn("flex h-[30px] flex-1 items-center", deck === "A" && "justify-end")}><FactsLetter deck={deck} /></span>
     </div>
@@ -158,7 +158,7 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
           <span aria-hidden className="pointer-events-none absolute bottom-0 left-1/2 z-20 -translate-x-1/2 border-x-[5px] border-b-[6px] border-x-transparent border-b-[var(--cm-playhead)]" />
         </div>
       )}
-      <div data-deck-facts-row className={cn("flex min-h-0 flex-1", mode === "full" && "shadow-[inset_0_1px_0_var(--cm-wave-seam)]")}>
+      <div data-deck-facts-row className="flex min-h-0 flex-1">
         {facts("A")}
         {centre}
         {facts("B")}
