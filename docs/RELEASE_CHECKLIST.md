@@ -1,0 +1,69 @@
+# Release checklist
+
+The gate used for 0.10.0, written down, plus the release-candidate step. A push or a tag needs the owner's OK every time.
+
+## 0. Before
+
+- Nothing new goes in after the release candidate: fixes only.
+- Read the owner's to-validate list (below) and say which items are still untried; the changelog names them.
+- The weekly vulnerability scan (`Dependency vulnerabilities`) is green, or each finding in its summary is explained. Exceptions that cannot reach the app are in `native/src-tauri/osv-scanner.toml`, each with its reason and a review date.
+- The Developer ID certificate expires on 2027-12-07: renew it before that date, or tags stop building.
+
+## 1. Release candidate (`X.Y.Z-rc.N`)
+
+1. `python3 scripts/version.py set 1.0.0-rc.1` (the Python files get `1.0.0rc1`, the rest `1.0.0-rc.1`).
+2. `CHANGELOG.md`: a `## [1.0.0-rc.1] - YYYY-MM-DD — headline` entry (the tag check and the release notes read it).
+3. Commit `Release 1.0.0-rc.1`, run the local gates (section 3) on that commit.
+4. Push `main` and `main:windows-build`; wait until both runs are green (`Tests and contracts`, and `Desktop builds`, which runs the same checks again).
+5. Annotated tag: `git tag -a v1.0.0-rc.1 -m "CrateMind 1.0.0-rc.1"`; push the tag. The tag run publishes a **GitHub pre-release** only after its checks job and both builds pass.
+6. Check on the release page: it says «Pre-release», and «Latest» still points at the previous stable release.
+7. Why installed apps do not take it: `native/src-tauri/src/updates.rs` reads the feed with `GithubSource::new(FEED, None, false)`; with `false` Velopack drops every release marked as a pre-release before it reads any `releases.win.json`. Never edit an rc release into a full release: every Windows install would take it on its next launch.
+8. Velopack reads only the 10 newest releases. Keep the rcs between two stable releases to a few, or the stable feed falls out of that window and installed apps see no update.
+9. Replace the notes with the Greek version (`gh release edit v1.0.0-rc.1 --notes-file …`, laid out like the stable notes, with a first line saying it is a candidate for testing).
+10. Try the candidate (section 4) for a few days. A fix means a new rc (`-rc.2`), through the same steps.
+
+## 2. Final release (`X.Y.Z`)
+
+1. `python3 scripts/version.py set 1.0.0`; `CHANGELOG.md`: `## [1.0.0] - YYYY-MM-DD — headline`.
+2. Commit `Release 1.0.0`, run the local gates on that commit.
+3. Push `main` and `main:windows-build`; both runs green.
+4. `git tag -a v1.0.0 -m "CrateMind 1.0.0"`; push the tag; the tag run is green.
+5. On the release page: not a pre-release, marked «Latest», with the DMG, the Setup.exe, the full `.nupkg` and `releases.win.json`.
+6. Replace the notes with the Greek version (`gh release edit v1.0.0 --notes-file …`): summary, update notes, «Νέα» / «Αλλαγές» / «Διορθώσεις», «Αρχεία». Never mark it as a pre-release afterwards: installed Windows apps would stop seeing it.
+7. Rebuild the owner's Mac app from the tag (app closed, no job running).
+
+## 3. Local gates (on the release commit, in a clean worktree)
+
+```sh
+cd backend
+uv run pytest
+uv run ruff check app tests
+uv run python ../scripts/desktop/generate_schema_contract.py --check
+uv run python ../scripts/desktop/check_parity_inventory.py
+cd ../frontend
+bun test
+bun run build
+bun run lint:js
+cd ../native/src-tauri
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+cd ../..
+python3 scripts/third_party_licenses.py --check
+python3 scripts/version.py check v1.0.0      # the tag about to be made
+```
+
+CI runs all of these again, but the local run is the one that can still change the commit.
+
+## 4. What to try before the final tag
+
+On the files strangers download, not on a local build:
+
+- Mac: download the DMG from the release page, drag the app to Applications, open it (Gatekeeper must not warn beyond the usual first-open prompt), add a test folder, visit every page in the sidebar, play two decks, close and open again.
+- Windows (if a Windows tester is available): install `Setup.exe` on a machine with no CrateMind, open it, add a folder, close it, open it again; then check `%AppData%\gr.x3lixi.cratemind.preview\logs\updates.log`.
+- The owner's to-validate list: the items marked untried for this release (controller pads and jog nudge, the screens seen only in a browser, Cmd+. and full screen, the light theme's meters, «Μεταφορά πλήρους βιβλιοθήκης» on a copy, artist research with a public provider key).
+- The library opens with everything in place after the update (ratings, cues, sets), and a backup bundle was made before any schema change.
+
+## 5. After
+
+- Note the release in the project's release record: what shipped untried, what is open.
+- Watch the issues and the next weekly vulnerability run.

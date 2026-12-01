@@ -282,6 +282,7 @@ bun run dev                     # http://localhost:5173, προωθεί το /ap
 
 | Αρχείο | Περιεχόμενο |
 |---|---|
+| [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md) | Τι υπόσχεται η 1.x: η βιβλιοθήκη, τα πακέτα μεταφοράς και οι ρυθμίσεις σου ανοίγουν σε κάθε επόμενη 1.x |
 | [`docs/README.md`](docs/README.md) | Ροή εργασίας, cues ακρόασης, Memory Crates, καθαρά ονόματα και πλήρης σύνταξη αναζήτησης (στα αγγλικά, εν μέρει παλιά) |
 | [`docs/TAURI_DESKTOP_OPERATIONS.md`](docs/TAURI_DESKTOP_OPERATIONS.md) | Build και έλεγχοι της desktop εφαρμογής, μεταφορά δεδομένων web |
 | [`docs/BEATGRID_DETECTION.md`](docs/BEATGRID_DETECTION.md) | Το beatgrid του CrateMind: μέθοδος, μετρημένη ακρίβεια, όρια (στα αγγλικά) |
