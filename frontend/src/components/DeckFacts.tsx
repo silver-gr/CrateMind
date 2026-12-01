@@ -1,8 +1,9 @@
 import { useEffect, type CSSProperties, type ReactNode } from "react";
-import { KeyLabel } from "./ui/KeyBadge";
+import { UNCERTAIN_KEY_TITLE } from "./ui/KeyBadge";
+import { CircleAlert } from "../lib/icons";
 import { ActionContextMenu } from "./ui/context-menu";
 import type { BeatGrid } from "../lib/beatGrid";
-import { fallbackKey, keyColor, type KeyFormat } from "../lib/camelot";
+import { fallbackKey, formatKey, keyColor, uncertainKey, type KeyFormat } from "../lib/camelot";
 import { NEXT_PART_SOON_BARS, keyRelation, lastSeconds, loopText, nextPart, publishDeckTempo, tempoGapText, timeLeftText, useDeckTempos } from "../lib/deckFacts";
 import type { MenuSource } from "../lib/menus/entries";
 import { pickDeck } from "../lib/menus/deckMenu";
@@ -123,7 +124,15 @@ export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo
         </span>
         <span className="flex h-6 shrink-0 -translate-y-px items-center rounded-md border border-cm-line/20 px-1.5 font-mono text-lg font-bold leading-none text-cm-muted"
           style={color ? { color, borderColor: `color-mix(in oklch, ${color} 40%, transparent)`, backgroundColor: `color-mix(in oklch, ${color} 12%, transparent)` } : undefined}>
-          <KeyLabel track={track} format={keyFormat} />
+          {formatKey(track.key_text, fallbackKey(track), keyFormat)}
+          {/* An uncertain key: a warning icon whose bubble says why (every chip here is outlined, so the outline cannot say it). */}
+          {uncertainKey(track) && (
+            <Tip side="bottom" text={UNCERTAIN_KEY_TITLE}>
+              <span data-key-unsure tabIndex={0} aria-label={UNCERTAIN_KEY_TITLE} className="ml-1 flex items-center text-cm-amber focus-visible:outline-2 focus-visible:outline-cm-cyan">
+                <CircleAlert aria-hidden="true" className="size-3.5" />
+              </span>
+            </Tip>
+          )}
         </span>
         <span role="group" aria-label={`Υπόλοιπο χρόνου, Deck ${deck}`} className={cn("shrink-0 font-mono text-[28px] font-bold leading-none tracking-[-0.03em] tabular-nums", lastSeconds(duration, time) ? "text-cm-rose" : "text-cm-text")}>
           {timeLeftText(duration, time)}

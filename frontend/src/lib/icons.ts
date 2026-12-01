@@ -31,6 +31,7 @@ export {
   Link2,
   Split,
   TriangleAlert,
+  CircleAlert,
   X,
   Plus,
   ChevronUp,
