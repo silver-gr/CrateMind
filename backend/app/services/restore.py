@@ -10,7 +10,9 @@ Two steps, on purpose:
 
 `request()` runs while the app is open. It deep-verifies the chosen bundle, takes a fresh verified bundle of the
 library as it is now, pins that one (`backup.PIN_FILE`: the prune never deletes or counts it, until a later restore
-moves the pin) and writes `restore-intent.json` beside `active.json`. It changes nothing in the library.
+moves the pin) and writes `restore-intent.json` beside `active.json`. It changes nothing in the library. Until the
+swap is made the earlier pin and the chosen bundle are held too (the pin's "held" names), and a restore that is not
+made puts the earlier pin back, so only a restore that happened ends the protection of the copy before it.
 
 `carry_out_pending()` runs at the next start, under the dataset lease and before anything opens a database, so no
 handle of this process is on the files (the stamp watchers, the engine) and Windows has nothing locked. It never
@@ -162,18 +164,44 @@ def clear_outcome(root: Path) -> None:
     (Path(root) / OUTCOME).unlink(missing_ok=True)
 
 
-def _pin(backups: Path, name: str) -> None:
+def pin_unreadable(root: Path) -> bool:
+    """The pin file is damaged: no prune deletes anything until it is removed or a restore rewrites it."""
+    try:
+        pinned_bundle(_backups(Path(root)))
+    except OSError:
+        return True
+    return False
+
+
+def _pin(backups: Path, name: str | None, held: tuple = ()) -> None:
+    """Pin `name` (None: no pin). `held` are kept from the prune as well, until the pin is next written."""
     with backup_root_lock(backups):
-        _atomic_json(backups / PIN_FILE, {"version": 1, "bundle": name, "reason": "pre_restore"})
+        if name is None:
+            (backups / PIN_FILE).unlink(missing_ok=True)
+            return
+        also = sorted({other for other in held if isinstance(other, str) and other != name})
+        _atomic_json(backups / PIN_FILE, {"version": 1, "bundle": name, "reason": "pre_restore",
+                                          **({"held": also} if also else {})})
 
 
-def _keep_present(root: Path, dataset: ActiveDataset) -> Path:
+def _pin_back(backups: Path, intent: dict) -> None:
+    """A restore that was not made: the pin is the one from before its request again."""
+    previous = intent.get("previous_pin")
+    if "previous_pin" not in intent or not (previous is None or (isinstance(previous, str) and BUNDLE_NAME.fullmatch(previous))):
+        return
+    try:
+        _pin(backups, previous)
+    except OSError as error:  # the held names then stay protected, which deletes nothing
+        print(f"CrateMind restore: the pin was not put back ({type(error).__name__}).", file=sys.stderr, flush=True)
+
+
+def _keep_present(root: Path, dataset: ActiveDataset, held: tuple = ()) -> Path:
     """A deep-verified bundle of the library as it is now, pinned. An unchanged library reuses its newest bundle."""
     backups = _backups(root)
     try:
         kept = create_backup(dataset.catalog_path, backups, identity_path=dataset.identity_path,
                              keep=None, reuse=True, origin="pre_restore")
-        _pin(backups, kept.name)
+        _pin(backups, kept.name, held)
     except OSError as error:
         raise RestoreError(507 if str(error).startswith("Insufficient free space") else 503,
                            NO_SPACE if str(error).startswith("Insufficient free space") else NO_COPY) from error
@@ -205,10 +233,16 @@ def request(root: Path, name: str) -> dict:
     dataset = resolve_active_dataset(root)
     manifest = _verified(bundle)
     _room(root, manifest)
-    kept = _keep_present(root, dataset)
+    previous = _pinned(_backups(root))
+    kept = _keep_present(root, dataset, (previous, bundle.name))
+    try:
+        _room(root, manifest)  # again: the copy of today took room the start-up needs for the swap
+    except RestoreError:
+        _pin_back(_backups(root), {"previous_pin": previous})
+        raise
     _atomic_json(root / INTENT, {
         "version": 1, "bundle": bundle.name, "bundle_created_at": manifest["created_at"],
-        "generation": dataset.generation, "kept": kept.name,
+        "generation": dataset.generation, "kept": kept.name, "previous_pin": previous,
         "requested_at": datetime.now(UTC).isoformat(),
     })
     return pending(root)
@@ -235,6 +269,11 @@ def _carry_files(old: Path, new: Path) -> list[str]:
 def _finish(root: Path, intent: dict, dataset: ActiveDataset) -> dict:
     """After the pointer moved: carry the other files over, then remove the old databases the pinned bundle holds."""
     old = root / "datasets" / str(intent.get("generation"))
+    try:
+        if isinstance(intent.get("kept"), str):
+            _pin(_backups(root), intent["kept"])  # the restore is made: nothing else is held any more
+    except OSError:
+        pass  # the held names stay protected, which deletes nothing
     left: list[str] = []
     whole = False  # True once the old folder holds nothing of the user's any more
     try:
@@ -292,7 +331,10 @@ def _carry_out(root: Path, intent: dict) -> dict:
     manifest = _verified(bundle)
     _room(root, manifest)
     # Again, at the last moment: whatever was written after the request is in the copy the user can go back to.
-    kept = _keep_present(root, dataset)
+    kept = _keep_present(root, dataset, (intent.get("previous_pin"), bundle.name))
+    for leftover in (root / "datasets").glob(".cratemind-restore-*"):  # the staging copy of a start that was killed
+        if leftover.is_dir() and not leftover.is_symlink():
+            shutil.rmtree(leftover, ignore_errors=True)
     generation = uuid.uuid4().hex
     directory = root / "datasets" / generation
     intent = {**intent, "new_generation": generation, "kept": kept.name}
@@ -357,6 +399,7 @@ def carry_out_pending(root: Path | str) -> dict | None:
                   "bundle_created_at": latest.get("bundle_created_at"), "kept": latest.get("kept"), "left": [],
                   "old_folder": str(root / "datasets" / str(latest.get("generation")))}
     if "ok" not in result:
+        _pin_back(_backups(root), intent)
         result = {"version": 1, "ok": False, "at": datetime.now(UTC).isoformat(), "bundle": intent.get("bundle"),
                   "bundle_created_at": intent.get("bundle_created_at"), "kept": intent.get("kept"), **result}
     try:

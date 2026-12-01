@@ -8,6 +8,7 @@ import {
   JSON_EXPORT_LABEL,
   KEPT_NOTE,
   LIST_EMPTY,
+  PIN_UNREADABLE,
   RESTARTING,
   RESTART_BY_HAND,
   backupDate,
@@ -40,7 +41,7 @@ function overview(patch: Partial<BackupsOverview> = {}): BackupsOverview {
       bundle(),
       bundle({ name: "cratemind-20261129T060000000000Z", created_at: "2026-11-29T06:00:00+00:00", origin: null, tracks: null }),
     ],
-    folder: "/data/backups", identity: true, pending: null, outcome: null, ...patch,
+    folder: "/data/backups", identity: true, pending: null, outcome: null, pin_unreadable: false, ...patch,
   };
 }
 
@@ -85,7 +86,12 @@ describe("«Επαναφορά…»: the dialog says what happens and what this 
     );
     const all = text.paragraphs.join(" ");
     for (const word of ["cues", "downbeats", "beatgrids", "sets", "crates", "ιστορικό"]) expect(all).toContain(word);
-    expect(all).toContain("Δεν αλλάζουν: τα αρχεία μουσικής, οι φάκελοι μουσικής, οι ρυθμίσεις, οι εξαγωγές και οι εγγραφές σου.");
+    // Exact: the «Καθαρά ονόματα» switch is a row of the catalog (names_switch.py), so it goes back with the bundle.
+    expect(all).toContain("Δεν αλλάζουν: τα αρχεία μουσικής, οι φάκελοι μουσικής, οι εξαγωγές, οι εγγραφές σου και οι ρυθμίσεις "
+      + "(εκτός από τον διακόπτη «Καθαρά ονόματα», που γυρίζει μαζί με τη βιβλιοθήκη).");
+    expect(read("../backend/app/services/names_switch.py")).toContain('KIND = "setting"');
+    // The kept copy's protection has an end, and the dialog names it as the list's note does.
+    expect(all).toContain("να κρατιούνται, μέχρι την επόμενη επαναφορά:");
     expect(all).toContain("το CrateMind κλείνει και ανοίγει ξανά");
     expect(text.button).toBe("Επαναφορά και επανεκκίνηση");
   });
@@ -155,6 +161,13 @@ describe("Settings › «Σύστημα» › «Αντίγραφα ασφαλε�
     expect(html).toContain(LIST_EMPTY);
     expect(html).not.toContain("Επαναφορά…");
     expect(html).not.toContain("Άνοιγμα φακέλου");
+  });
+
+  test("a damaged pin file is said, since no old copy is deleted while it stands", () => {
+    expect(render(overview())).not.toContain(PIN_UNREADABLE);
+    const html = render(overview({ pin_unreadable: true }));
+    expect(html).toContain(PIN_UNREADABLE);
+    expect(html).toContain('role="alert"');
   });
 
   test("while a restore waits or the app restarts, no second one can be asked for", () => {

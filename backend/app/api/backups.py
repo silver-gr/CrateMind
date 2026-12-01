@@ -45,6 +45,7 @@ def list_backups():
         "identity": resolve_active_dataset(root).identity_path is not None,
         "pending": restore.pending(root),
         "outcome": restore.outcome(root),
+        "pin_unreadable": restore.pin_unreadable(root),
     }
 
 

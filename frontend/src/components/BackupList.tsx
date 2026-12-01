@@ -3,6 +3,7 @@ import {
   KEPT_NOTE,
   LIST_EMPTY,
   LIST_HELP,
+  PIN_UNREADABLE,
   RESTARTING,
   RESTART_BY_HAND,
   backupDate,
@@ -36,6 +37,7 @@ export function BackupListView({ overview, restart = null, onAsk, onReveal }: {
         help={
           <>
             {overview.backups.length > 0 ? LIST_HELP : LIST_EMPTY}
+            {overview.pin_unreadable && <span role="alert" className="mt-1.5 block text-cm-amber">{PIN_UNREADABLE}</span>}
             {status && <span role="status" className="mt-1.5 block text-cm-cyan">{status}</span>}
           </>
         }

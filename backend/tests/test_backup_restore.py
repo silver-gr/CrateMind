@@ -348,6 +348,82 @@ def test_no_room_on_the_disk_refuses_before_anything_is_written(library, monkeyp
     assert resolve_active_dataset(root) == before and _generations(root) == [before.generation]
 
 
+def _folder_bytes(folder: Path) -> int:
+    return sum(path.stat().st_size for path in folder.rglob("*") if path.is_file())
+
+
+def test_the_copy_of_today_must_leave_room_for_the_swap(library, monkeypatch):
+    """Room for the bundle alone is not enough: the copy of today is written first, and the start needs room after it."""
+    from collections import namedtuple
+
+    root, old = library
+    bundles = _bundles(root)
+    usage = namedtuple("usage", "total used free")
+    size = sum(record["size"] for record in backup.verify_backup(old)["databases"].values())
+    # A disk with just over (bundle + reserve) free, on which every byte written to the backups folder is spent.
+    start = _folder_bytes(root / "backups") + size + 64 * 1024 * 1024 + 16384
+    monkeypatch.setattr(backup.shutil, "disk_usage",
+                        lambda _path: usage(10**12, 0, start - _folder_bytes(root / "backups")))
+    with pytest.raises(restore.RestoreError) as refused:
+        restore.request(root, old.name)
+    assert refused.value.status == 507 and refused.value.detail == restore.NO_SPACE
+    assert len(_bundles(root)) == len(bundles) + 1  # the copy was made: the refusal is the check after it
+    assert restore.pending(root) is None and restore.carry_out_pending(root) is None
+    assert backup.pinned_bundle(root / "backups") is None  # and that copy is an ordinary bundle again
+    assert _tags(resolve_active_dataset(root).catalog_path) == {"πριν", "μετά"}
+
+
+def test_a_restore_that_is_not_made_keeps_the_earlier_kept_copy(library, monkeypatch):
+    from collections import namedtuple
+
+    root, old = library
+    first = restore.request(root, old.name)["kept"]
+    assert restore.carry_out_pending(root)["ok"] is True
+    _add_tag(root, "ξανά")
+    second = restore.request(root, old.name)["kept"]
+    assert second != first and backup.pinned_bundles(root / "backups") == [second, *sorted({first, old.name})]
+    usage = namedtuple("usage", "total used free")
+    monkeypatch.setattr(backup.shutil, "disk_usage", lambda _path: usage(10**9, 10**9, 1024))
+    assert restore.carry_out_pending(root)["ok"] is False
+    monkeypatch.undo()
+    assert backup.pinned_bundles(root / "backups") == [first]  # the last restore that happened is still the first
+    dataset = resolve_active_dataset(root)
+    _add_tag(root, "μέρα")
+    newest = backup.create_backup(dataset.catalog_path, root / "backups", identity_path=None, keep=1, reuse=False)
+    assert _bundles(root) == sorted([first, newest.name])
+
+
+def test_the_bundle_to_restore_is_held_until_the_start(library):
+    root, old = library
+    kept = restore.request(root, old.name)["kept"]
+    dataset = resolve_active_dataset(root)
+    _add_tag(root, "ενδιάμεσα")  # a conversion before the restart: its own bundle, pruned down to one
+    backup.create_backup(dataset.catalog_path, root / "backups", identity_path=None, keep=1, reuse=False)
+    assert {old.name, kept} <= set(_bundles(root))
+    result = restore.carry_out_pending(root)
+    assert result["ok"] is True and _tags(resolve_active_dataset(root).catalog_path) == {"πριν"}
+    assert backup.pinned_bundles(root / "backups") == [result["kept"]]  # made: nothing else is held
+
+
+def test_a_killed_start_leaves_no_staging_copy_behind(library):
+    root, old = library
+    staging = root / "datasets" / ".cratemind-restore-killed"
+    staging.mkdir()
+    (staging / "catalog.sqlite").write_bytes(b"half a copy")
+    restore.request(root, old.name)
+    assert restore.carry_out_pending(root)["ok"] is True
+    assert _generations(root) == [resolve_active_dataset(root).generation]
+
+
+def test_an_unreadable_pin_is_reported(library):
+    root, _old = library
+    assert restore.pin_unreadable(root) is False
+    (root / "backups" / backup.PIN_FILE).write_text("{not json", encoding="utf-8")
+    assert restore.pin_unreadable(root) is True
+    (root / "backups" / backup.PIN_FILE).write_text('{"version": 1, "bundle": "x", "held": [3]}', encoding="utf-8")
+    assert restore.pin_unreadable(root) is True
+
+
 # ---- the pair: catalog and identity library -------------------------------------------------------------------
 
 def _install_identity(root: Path, recording: str) -> None:
@@ -522,6 +598,7 @@ def test_backup_routes_list_request_restore_and_report(tmp_path, monkeypatch):
         assert client.post("/api/tags", json={"name": "μετά"}).status_code == 200
         listed = client.get("/api/backups").json()
         assert listed["pending"] is None and listed["outcome"] is None and listed["identity"] is False
+        assert listed["pin_unreadable"] is False
         assert listed["folder"] == str(root / "backups")
         assert old.name in [item["name"] for item in listed["backups"]]
         assert {"name", "created_at", "origin", "size", "tracks", "identity", "kept"} == set(listed["backups"][0])

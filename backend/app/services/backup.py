@@ -249,36 +249,43 @@ def _remove_pending(root: Path) -> None:
             shutil.rmtree(leftover, ignore_errors=True)
 
 
-# One bundle name a root's prune never deletes and never counts: the copy taken before the last restore
-# (services/restore.py writes it). Only the launch backups' folder ever holds this file.
+# The bundle names a root's prune never deletes and never counts: the copy taken before the last restore
+# (services/restore.py writes it), and, while a requested restore waits for its start, the names in "held"
+# (the earlier pin and the bundle to restore). Only the launch backups' folder ever holds this file.
 PIN_FILE = "pinned.json"
 
 
-def pinned_bundle(root: Path) -> str | None:
-    """The pinned bundle's directory name, or None without a pin. A pin file that cannot be read raises
-    OSError, so a damaged file stops the prune instead of letting it delete the pinned copy."""
+def pinned_bundles(root: Path) -> list[str]:
+    """The pinned bundle's directory name first, then the held ones; empty without a pin. A pin file that
+    cannot be read raises OSError, so a damaged file stops the prune instead of letting it delete a pinned copy."""
     path = Path(root) / PIN_FILE
     if not path.exists():
-        return None
+        return []
     try:
         value = json.loads(path.read_text(encoding="utf-8"))
-        name = value["bundle"]
-        if value.get("version") != 1 or not isinstance(name, str):
+        names = [value["bundle"], *value.get("held", [])]
+        if value.get("version") != 1 or not all(isinstance(name, str) for name in names):
             raise ValueError("unsupported pin")
     except (ValueError, KeyError, TypeError, AttributeError) as exc:
         raise OSError(f"Unreadable backup pin: {path.name}") from exc
-    return name
+    return names
+
+
+def pinned_bundle(root: Path) -> str | None:
+    """The copy taken before the last restore, or None without a pin."""
+    names = pinned_bundles(root)
+    return names[0] if names else None
 
 
 def _prune(root: Path, keep: int, protected: Path | None = None) -> None:
     """Keep the newest `keep` complete local bundles (shallow check). `protected`
-    is never deleted and counts within the `keep` budget; the pinned bundle is never
+    is never deleted and counts within the `keep` budget; a pinned or held bundle is never
     deleted and stays outside it. Caller holds the root lock."""
     protected = Path(protected).resolve() if protected is not None else None
-    pinned = pinned_bundle(root)
+    pinned = set(pinned_bundles(root))
     complete = []
     for bundle in sorted(root.glob("cratemind-*")):
-        if not bundle.is_dir() or bundle.is_symlink() or bundle.name == pinned:
+        if not bundle.is_dir() or bundle.is_symlink() or bundle.name in pinned:
             continue
         try:
             verify_backup(bundle, deep=False)
