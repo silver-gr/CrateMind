@@ -30,3 +30,23 @@ export function KeyLabel({ track, format }: { track: KeySources; format?: KeyFor
   if (!uncertainKey(track)) return <>{code}</>;
   return <span className="opacity-55" title={UNCERTAIN_KEY_TITLE}>{code}?</span>;
 }
+
+/** The pill's look: filled with the key's colour, dark text on it; the light theme's deeper key colours take white text. */
+const KEY_PILL = "inline-block rounded-[5px] px-1.5 font-mono text-xs font-bold leading-[19px] text-black/85 light:text-white";
+
+/**
+ * A track's key as a pill filled with the key's own colour (keyColor), or null when the track has no key the wheel knows
+ * (the caller then shows its plain text). An uncertain key keeps its «?» and dims the whole pill, so the text stays readable.
+ * Used by the track tables and the inspector's track card; the facts row keeps its own outlined chip.
+ */
+export function KeyPill({ track, format, className, title }: { track: KeySources; format?: KeyFormat; className?: string; title?: string }) {
+  const color = keyColor(formatKey(track.key_text, fallbackKey(track)));
+  if (!color) return null;
+  const uncertain = uncertainKey(track);
+  return (
+    <span data-key-pill style={{ backgroundColor: color }} title={title ?? (uncertain ? UNCERTAIN_KEY_TITLE : undefined)}
+      className={cn(KEY_PILL, uncertain && "opacity-60", className)}>
+      {formatKey(track.key_text, fallbackKey(track), format)}{uncertain && "?"}
+    </span>
+  );
+}

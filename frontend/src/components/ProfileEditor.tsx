@@ -17,7 +17,7 @@ import { Artwork } from "./ui/Artwork";
 import { GlassPanel } from "./ui/GlassPanel";
 import { SectionHeader } from "./ui/SectionHeader";
 import { SmartChip } from "./ui/SmartChip";
-import { KeyLabel } from "./ui/KeyBadge";
+import { KeyLabel, KeyPill } from "./ui/KeyBadge";
 import { InspectorSection } from "./InspectorSection";
 import { SoundCloudCard } from "./SoundCloudCard";
 import CanonicalTrackCard from "./CanonicalTrackCard";
@@ -234,13 +234,13 @@ export default function ProfileEditor({
             {bpm != null ? `${bpm.toFixed(0)} BPM` : "χωρίς BPM"}
           </span>
           <BpmOctaveButtons track={detail.track} />
-          <span
-            className="min-w-0 max-w-full wrap-anywhere rounded-md border border-cm-contrast/10 bg-cm-contrast/5 px-2 py-0.5 text-cm-muted"
-            style={{ color: keyColor(detail.track.key_text, fallbackKey(detail.track)) }}
-            title={keySourceText(detail.track)}
-          >
-            <KeyLabel track={detail.track} format={keyFormat} />
-          </span>
+          {keyColor(detail.track.key_text, fallbackKey(detail.track))
+            ? <KeyPill track={detail.track} format={keyFormat} title={keySourceText(detail.track)} className="rounded-md px-2 leading-[22px]" />
+            : (
+              <span className="min-w-0 max-w-full wrap-anywhere rounded-md border border-cm-contrast/10 bg-cm-contrast/5 px-2 py-0.5 text-cm-muted" title={keySourceText(detail.track)}>
+                <KeyLabel track={detail.track} format={keyFormat} />
+              </span>
+            )}
           <span className="min-w-0 max-w-full wrap-anywhere rounded-md border border-cm-contrast/10 bg-cm-contrast/5 px-2 py-0.5 text-cm-muted">
             {detail.track.genre || "χωρίς είδος"}
           </span>

@@ -16,9 +16,9 @@ import { CatalogLoading } from "./ui/CatalogLoading";
 import { EmptyLibraryGate } from "./EmptyLibrary";
 import { EmptyState } from "./ui/EmptyState";
 import { StatusBadge } from "./ui/StatusBadge";
-import { KeyLabel } from "./ui/KeyBadge";
+import { KeyLabel, KeyPill } from "./ui/KeyBadge";
 import { usePref } from "../lib/prefs";
-import { keyColor, formatKey, fallbackKey, uncertainKey } from "../lib/camelot";
+import { keyColor, formatKey, fallbackKey } from "../lib/camelot";
 import { valueLabel } from "../lib/labels";
 import { LIBRARY_COLUMNS, MAX_COLUMN_WIDTH, clampColumnWidth, columnLabel, columnMinWidth, type LibraryColumnId } from "../lib/tablePreferences";
 import { tablePreferenceStore, useTablePreferences } from "../lib/useTablePreferences";
@@ -117,9 +117,6 @@ const HEADER_HEIGHT = 36;
 export const STALE_FADE = "transition-opacity duration-(--cm-dur-fast) ease-out";
 export const STALE_DIM = "opacity-60 delay-200";
 const GRID_BORDER_L = "border-l border-cm-contrast/8";
-// The key as a pill filled with the key's colour (keyColor), dark text on it; the light theme's deeper colours take white text.
-// An uncertain key dims the whole pill, so its «?» stays as readable as the code ([&>span]: KeyLabel's own dimming is undone).
-const KEY_PILL = "inline-block rounded-[5px] px-1.5 text-xs font-bold leading-[19px] text-black/85 light:text-white [&>span]:opacity-100";
 
 /** Full-variant column descriptor — drives the grid template + header row in lockstep. */
 interface ColMeta {
@@ -573,9 +570,9 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                           {effectiveBpm(t)?.toFixed(0) ?? "—"}
                         </div>
                       );
-                      case "key": return compact || !harmonicColor
-                        ? <div key={id} role="cell" style={{ color: harmonicColor }} className={cn(compact ? COMPACT_CELL_CLASS : CELL_CLASS, compact ? "text-center" : "text-left", "font-mono text-cm-muted", compactActions && underActions)}><KeyLabel track={t} format={keyFormat} /></div>
-                        : <div key={id} role="cell" className={cn(CELL_CLASS, "text-left font-mono")}><span data-key-pill style={{ backgroundColor: harmonicColor }} className={cn(KEY_PILL, uncertainKey(t) && "opacity-60")}><KeyLabel track={t} format={keyFormat} /></span></div>;
+                      case "key": return harmonicColor
+                        ? <div key={id} role="cell" className={cn(compact ? COMPACT_CELL_CLASS : CELL_CLASS, compact ? "text-center" : "text-left", compactActions && underActions)}><KeyPill track={t} format={keyFormat} className={compact ? "px-1 text-[11px] leading-[17px]" : undefined} /></div>
+                        : <div key={id} role="cell" className={cn(compact ? COMPACT_CELL_CLASS : CELL_CLASS, compact ? "text-center" : "text-left", "font-mono text-cm-muted", compactActions && underActions)}><KeyLabel track={t} format={keyFormat} /></div>;
                       case "loudness": return (
                         <div key={id} role="cell" title={loudnessTitle(t)} className={cn(CELL_CLASS, "px-1.5 font-mono text-[11px] tabular-nums text-cm-muted")}>
                           {t.loudness_lufs != null ? fmtDb(t.loudness_lufs) : "—"}

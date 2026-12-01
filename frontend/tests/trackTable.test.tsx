@@ -101,7 +101,7 @@ describe("TrackTable candidate panel layout", () => {
     const headers = html.match(/<div[^>]*role="columnheader"[^>]*>.*?<\/div>/g) ?? [];
     const cells = html.match(/<div[^>]*role="cell"[^>]*>.*?<\/div>/g) ?? [];
     expect(headers.find(header => header.includes("Κατάσταση"))).toContain("justify-center text-center");
-    expect(headers.find(header => header.includes("BPM"))).toContain("justify-start text-left");
+    expect(headers.find(header => header.includes("BPM"))).toContain("justify-center text-center");
     expect(cells.some(cell => cell.includes("ποτέ"))).toBe(false);
     expect(html).toContain("Μελωδία");
     expect(html).toContain("Ιδιορρυθμία");
