@@ -533,7 +533,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                       case "track": return compact ? (
                         <div key={id} role="cell" className={cn(COMPACT_CELL_CLASS, "min-w-0")}>
                           <div className="truncate text-cm-text">{t.title || t.file_name}</div>
-                          <div className="truncate text-[10px] text-cm-faint">{t.artist || "—"}</div>
+                          <div className="truncate text-[11px] text-cm-faint">{t.artist || "—"}</div>
                         </div>
                       ) : (
                         <div key={id} role="cell" className="flex min-w-0 items-center gap-2.5 px-3">

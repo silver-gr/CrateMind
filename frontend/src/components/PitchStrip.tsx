@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Slider } from "./ui/slider";
 import { cn } from "@/lib/cn";
-import { faderRate, formatPitchPercent, setDeckBend, setDeckPitch, type DeckFx } from "../lib/mixer";
+import { faderRate, formatPitchPercent, setDeckBend, setDeckPitch, toggleKeylock, type DeckFx } from "../lib/mixer";
 import type { DeckId } from "../lib/player";
 import { Tip } from "./ui/tooltip";
 
@@ -52,8 +52,17 @@ export function PitchStrip({ deck, fx, active, className }: { deck: DeckId; fx: 
         <BendButton deck={deck} dir={-1} disabled={!active} />
         <BendButton deck={deck} dir={1} disabled={!active} />
       </div>
-      {/* Only while key lock is on, so the fader has its place the rest of the time. */}
-      {active && fx.keylock && <span className="rounded bg-[color-mix(in_oklch,var(--deck,var(--cm-cyan))_15%,transparent)] px-1 font-mono text-[9px] font-semibold leading-4 text-[var(--deck,var(--cm-cyan))]">KEY</span>}
+      {/* Key lock, the controller's Shift + Sync: lit while on. A Control-click is the deck menu's, never a press. */}
+      <Tip side="top" text={fx.keylock ? "Key lock: το pitch αλλάζει μόνο το tempo, το key μένει" : "Key lock: κράτα το key όταν αλλάζεις tempo"}>
+        <button type="button" aria-pressed={fx.keylock} aria-label={`Key lock, Deck ${deck}`} disabled={!active}
+          onClick={e => { if (!e.ctrlKey) toggleKeylock(deck); }}
+          className={cn("w-full cursor-pointer rounded font-mono text-[9px] font-semibold leading-4 transition-colors focus-visible:outline-2 focus-visible:outline-cm-cyan disabled:cursor-not-allowed disabled:opacity-40",
+            fx.keylock
+              ? "bg-[color-mix(in_oklch,var(--deck,var(--cm-cyan))_15%,transparent)] text-[var(--deck,var(--cm-cyan))]"
+              : "text-cm-faint hover:bg-cm-contrast/8 hover:text-cm-text")}>
+          KEY
+        </button>
+      </Tip>
     </div>
   );
 }

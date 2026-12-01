@@ -124,7 +124,9 @@ describe("one deck's half of the facts row", () => {
     expect(html.replace(/<!-- -->/g, "")).toContain("Συνθετικό</span> · <span>Δοκιμή</span>");
   });
   test("the artist is plain text by itself and a link to the Library when the player passes onArtist", () => {
-    expect(half()).not.toContain("<button");
+    // The loop's three buttons are the row's only buttons then.
+    expect(half()).not.toMatch(/<button[^>]*>Δοκιμή/);
+    expect(half().match(/<button/g)).toHaveLength(3);
     const html = half({ onArtist: () => {} });
     expect(html).toMatch(/<button type="button" title="Δοκιμή · εμφάνιση στη Βιβλιοθήκη"[^>]*>Δοκιμή<\/button>/);
     expect(artistLibraryHref('Ixotul & Flowrest')).toBe("/library?q=" + encodeURIComponent('artist:"Ixotul & Flowrest"'));
@@ -138,7 +140,8 @@ describe("one deck's half of the facts row", () => {
   test("a narrow half drops title, LOOP, the part's name and the pitch, in that order; the main numbers have no drop", () => {
     const html = half();
     expect(html).toMatch(/@max-\[600px\]\/facts:hidden[^>]*title="Συνθετικό · Δοκιμή"/);
-    expect(html).toMatch(/@max-\[540px\]\/facts:hidden[^>]*>LOOP 4</);
+    // The loop's group (÷2, the chip, ×2) drops out as one.
+    expect(html).toMatch(/aria-label="Loop, Deck A" class="[^"]*@max-\[540px\]\/facts:hidden[^>]*>.*>LOOP 4</);
     expect(html).toMatch(/@max-\[380px\]\/facts:hidden[^>]*>-0\.7%</);
     expect(read("../src/components/DeckFacts.tsx")).toContain('<span className="@max-[470px]/facts:hidden"> → {part.to}</span>');
     for (const label of ['aria-label="Υπόλοιπο χρόνου, Deck A"', 'aria-label="Tempo, Deck A"']) {
@@ -151,8 +154,10 @@ describe("one deck's half of the facts row", () => {
     expect(half()).not.toContain("text-cm-rose");
     expect(half({ time: 455 })).toMatch(/aria-label="Υπόλοιπο χρόνου, Deck A"[^>]*text-cm-rose[^>]*>-0:25</);
     // The explanation is the app's tooltip now: its text is the chip's `data-tip`, after the classes.
-    expect(half()).toMatch(/text-cm-faint[^>]*data-tip="Το μήκος που θα πάρει το επόμενο loop, σε beats"/);
-    expect(half({ loop: { beats: 8, on: true } })).toMatch(/var\(--deck\)[^>]*data-tip="Τρέχει loop"[^>]*>LOOP 8</);
+    // The chip is the loop's on/off button since 2026-12-01, with ÷2 and ×2 beside it.
+    expect(half()).toMatch(/<button[^>]*aria-pressed="false"[^>]*text-cm-faint[^>]*data-tip="Πάτησε για loop με αυτό το μήκος, σε beats"[^>]*>LOOP 4</);
+    expect(half({ loop: { beats: 8, on: true } })).toMatch(/<button[^>]*aria-pressed="true"[^>]*var\(--deck\)[^>]*data-tip="Τρέχει loop · πάτησε για έξοδο"[^>]*>LOOP 8</);
+    expect(half()).toMatch(/aria-label="Μισό μήκος loop, Deck A"[^>]*>÷2<.*aria-label="Διπλό μήκος loop, Deck A"[^>]*>×2</);
   });
   test("a deck that cannot change its tempo shows no pitch, and one without a BPM a dash", () => {
     const html = half({ tempo: null, pitch: null });

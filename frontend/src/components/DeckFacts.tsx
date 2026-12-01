@@ -1,4 +1,4 @@
-import { useEffect, type CSSProperties, type ReactNode } from "react";
+import { useEffect, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { UNCERTAIN_KEY_TITLE } from "./ui/KeyBadge";
 import { CircleAlert } from "../lib/icons";
 import { ActionContextMenu } from "./ui/context-menu";
@@ -8,7 +8,8 @@ import { NEXT_PART_SOON_BARS, keyRelation, lastSeconds, loopText, nextPart, publ
 import type { MenuSource } from "../lib/menus/entries";
 import { pickDeck } from "../lib/menus/deckMenu";
 import { useSyncLock } from "../lib/mixer";
-import { usePlayer } from "../lib/player";
+import type { DeckCommand } from "../lib/midi";
+import { usePlayer, type DeckId } from "../lib/player";
 import { useTrackStructure } from "../lib/trackStructureStore";
 import type { Track } from "../lib/types";
 import { cn } from "../lib/cn";
@@ -24,6 +25,25 @@ export function FactsLetter({ deck }: { deck: "A" | "B" }) {
 
 // Coloured numbers on the white Solar Void glass: the deck colour, darkened until it reads as ink.
 const deckInk = "text-[var(--deck)] light:brightness-[0.62]";
+
+type LoopCmd = "loop-toggle" | "loop-half" | "loop-double";
+
+/** A loop button sends the deck the command the controller's button sends. A Control-click is the deck menu's, never a press. */
+function sendLoop(e: MouseEvent, deck: DeckId, cmd: LoopCmd) {
+  if (e.ctrlKey) return;
+  window.dispatchEvent(new CustomEvent<DeckCommand>("cratemind:deck", { detail: { deck, cmd, value: 0 } }));
+}
+
+function LoopStep({ deck, cmd, text, tip }: { deck: DeckId; cmd: LoopCmd; text: string; tip: string }) {
+  return (
+    <Tip side="bottom" text={tip}>
+      <button type="button" aria-label={`${tip}, Deck ${deck}`} onClick={e => sendLoop(e, deck, cmd)}
+        className="h-5 w-5 shrink-0 cursor-pointer rounded-[4px] font-mono text-[10px] font-bold leading-5 text-cm-faint transition-colors hover:bg-cm-contrast/8 hover:text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan">
+        {text}
+      </button>
+    </Tip>
+  );
+}
 
 const deckKey = (track: Track | null) => track?.key_text?.trim() || fallbackKey(track);
 
@@ -103,13 +123,18 @@ export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo
         <span className={cn("min-w-0 flex-1 truncate text-xs text-cm-muted @max-[600px]/facts:hidden", mirrored && "text-right")} title={track.artist ? `${title} · ${track.artist}` : title}>
           <span className="font-semibold text-cm-text">{title}</span>{track.artist && " · "}{track.artist && <ArtistLink artist={track.artist} onOpen={onArtist} />}
         </span>
-        <Tip side="bottom" text={loop.on ? "Τρέχει loop" : "Το μήκος που θα πάρει το επόμενο loop, σε beats"}>
-        <span
-          className={cn("shrink-0 rounded-[4px] border px-1.5 font-mono text-[11px] font-bold leading-5 @max-[540px]/facts:hidden",
-            loop.on ? cn("border-[color-mix(in_oklch,var(--deck)_60%,transparent)] bg-[color-mix(in_oklch,var(--deck)_18%,transparent)]", deckInk) : "border-cm-line/20 text-cm-faint dark:border-white/10")}>
-          {loopText(loop.beats)}
+        {/* The loop's controls: what the controller's AUTO LOOP row does (on or off, half, double), for a deck without one. */}
+        <span role="group" aria-label={`Loop, Deck ${deck}`} className="flex shrink-0 items-center gap-0.5 @max-[540px]/facts:hidden">
+          <LoopStep deck={deck} cmd="loop-half" text="÷2" tip="Μισό μήκος loop" />
+          <Tip side="bottom" text={loop.on ? "Τρέχει loop · πάτησε για έξοδο" : "Πάτησε για loop με αυτό το μήκος, σε beats"}>
+          <button type="button" aria-pressed={loop.on} onClick={e => sendLoop(e, deck, "loop-toggle")}
+            className={cn("shrink-0 cursor-pointer rounded-[4px] border px-1.5 font-mono text-[11px] font-bold leading-5 transition-colors focus-visible:outline-2 focus-visible:outline-cm-cyan",
+              loop.on ? cn("border-[color-mix(in_oklch,var(--deck)_60%,transparent)] bg-[color-mix(in_oklch,var(--deck)_18%,transparent)]", deckInk) : "border-cm-line/20 text-cm-faint hover:border-cm-line/40 hover:text-cm-text dark:border-white/10 dark:hover:border-white/25")}>
+            {loopText(loop.beats)}
+          </button>
+          </Tip>
+          <LoopStep deck={deck} cmd="loop-double" text="×2" tip="Διπλό μήκος loop" />
         </span>
-        </Tip>
         {part && (
           <Tip side="bottom" text="Bars μέχρι το επόμενο μέρος του κομματιού">
           <span className="flex shrink-0 items-baseline gap-1.5 tabular-nums">
