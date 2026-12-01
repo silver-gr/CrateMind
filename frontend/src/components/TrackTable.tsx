@@ -19,6 +19,7 @@ import { StatusBadge } from "./ui/StatusBadge";
 import { KeyLabel, KeyPill } from "./ui/KeyBadge";
 import { ColumnsButton } from "./library/ColumnsButton";
 import { usePref } from "../lib/prefs";
+import { columnOffered, noteSoundCloud } from "../lib/soundcloudSeen";
 import { keyColor, formatKey, fallbackKey } from "../lib/camelot";
 import { valueLabel } from "../lib/labels";
 import { LIBRARY_COLUMNS, MAX_COLUMN_WIDTH, clampColumnWidth, columnLabel, columnMinWidth, type LibraryColumnId } from "../lib/tablePreferences";
@@ -156,6 +157,8 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
   const [resizePreview, setResizePreview] = useState<{ id: LibraryColumnId; width: number } | null>(null);
   const resizeCleanup = useRef<((unmount?: boolean) => void) | null>(null);
   useEffect(() => () => { resizeCleanup.current?.(true); }, []);
+  const [hasSoundCloud] = usePref("hasSoundCloud");
+  useEffect(() => { noteSoundCloud(tracks); }, [tracks]);
 
   const rowCount = rows ? rows.length : tracks.length;
   // Grouped: the row that shows each `tracks` index, for scrollToIndex.
@@ -239,7 +242,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
   }
 
   const FULL_COLS: ColMeta[] = [
-    ...LIBRARY_COLUMNS.filter(column => preferences.visibility[column.id]).map(column => ({
+    ...LIBRARY_COLUMNS.filter(column => preferences.visibility[column.id] && columnOffered(column.id, hasSoundCloud)).map(column => ({
       ...column,
       label: columnLabel(column),
       size: resizePreview?.id === column.id ? resizePreview.width : preferences.widths[column.id],

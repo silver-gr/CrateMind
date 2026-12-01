@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { isDesktopRuntime } from "../lib/desktopRuntime";
+import { usePref } from "../lib/prefs";
 import type {
   SoundCloudCandidate,
   SoundCloudConfirmedMetadata,
@@ -179,6 +180,7 @@ export function SoundCloudCard({
   fallbackSeed: number;
   onReview?: () => void;
 }) {
+  const [hasSoundCloud] = usePref("hasSoundCloud");
   const bestCandidate = useMemo(
     () => candidates.filter((candidate) => candidate.status === "pending")
       .sort((a, b) => b.score - a.score)[0],
@@ -186,6 +188,7 @@ export function SoundCloudCard({
   );
 
   if (embedded && !soundcloud) {
+    if (!hasSoundCloud) return null; // a library with no SoundCloud record at all says nothing about it
     return (
       <div className="flex items-center gap-1.5 text-xs text-cm-muted">
         <Radio aria-hidden="true" className="h-4 w-4 shrink-0 text-cm-faint" />

@@ -2,6 +2,8 @@ import { ChevronDown, RotateCcw } from "../../lib/icons";
 import { LIBRARY_COLUMNS, columnLabel } from "../../lib/tablePreferences";
 import { tablePreferenceStore, useTablePreferences } from "../../lib/useTablePreferences";
 import { cn } from "../../lib/cn";
+import { usePref } from "../../lib/prefs";
+import { columnOffered } from "../../lib/soundcloudSeen";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 
 /**
@@ -11,6 +13,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
  */
 export function ColumnsButton({ className }: { className?: string }) {
   const preferences = useTablePreferences();
+  const [hasSoundCloud] = usePref("hasSoundCloud");
   return (
     <div data-columns-button className={cn("flex items-center gap-0.5 rounded-md", className)}>
       <button type="button" aria-label="Επαναφορά μεγεθών στηλών" title="Επαναφορά πλάτους στηλών · οι επιλογές εμφάνισης διατηρούνται"
@@ -27,7 +30,7 @@ export function ColumnsButton({ className }: { className?: string }) {
         <PopoverContent align="end" className="w-64 p-3" aria-label="Εμφάνιση στηλών βιβλιοθήκης">
           <p className="mb-2 text-sm font-medium">Στήλες βιβλιοθήκης</p>
           <div className="max-h-[min(60vh,26rem)] overflow-y-auto">
-            {LIBRARY_COLUMNS.map(column => (
+            {LIBRARY_COLUMNS.filter(column => columnOffered(column.id, hasSoundCloud)).map(column => (
               <label key={column.id} className="flex cursor-pointer items-center gap-2 rounded px-1 py-1.5 text-xs hover:bg-cm-line/5 dark:hover:bg-white/5">
                 <input type="checkbox" className="size-3.5 accent-cm-cyan" checked={preferences.visibility[column.id]}
                   disabled={column.id === "track"}
