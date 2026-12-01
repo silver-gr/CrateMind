@@ -369,6 +369,18 @@ export function translateApiError(status: number, detail: string): string {
   return API_STATUS_LABELS[status] ?? (status >= 500 ? "Σφάλμα της υπηρεσίας" : "Το αίτημα απέτυχε");
 }
 
+/** An error from the backend: its message is the Greek text a person reads, never with an HTTP status in front;
+ *  the status rides along for code that tells errors apart (errorStatus). */
+export function apiError(status: number, message: string, code?: string): Error & { status: number; code?: string } {
+  return Object.assign(new Error(message), { status }, code ? { code } : {});
+}
+
+/** The HTTP status of an error `api` threw (apiError), or undefined for any other error. */
+export function errorStatus(error: unknown): number | undefined {
+  const status = (error as { status?: unknown } | null)?.status;
+  return error instanceof Error && typeof status === "number" ? status : undefined;
+}
+
 /** A task's outcome (scan, fingerprint, analysis, duplicates, research, backup import) stays on screen until closed:
  *  the user may be on another screen, minimised or away while it runs. Every other toast times out. */
 export const TASK_RESULT_TOAST = { duration: Infinity, closeButton: true } as const;

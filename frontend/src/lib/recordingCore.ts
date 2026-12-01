@@ -33,6 +33,7 @@ export function formatElapsed(seconds: number): string {
  */
 export function isFatal(error: unknown): boolean {
   if ((error as { code?: unknown } | null)?.code === "dataset_busy") return false;
-  const status = Number(/^(\d{3}):/.exec(error instanceof Error ? error.message : "")?.[1]);
+  // The status `api` puts on its errors (labels.ts apiError); read here directly so this file stays free of imports.
+  const status = error instanceof Error ? Number((error as { status?: unknown }).status) : 0;
   return status >= 400 && status < 500;
 }

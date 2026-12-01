@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { apiError } from "../src/lib/labels";
 import { DECK_HISTORY_CAP, collectDeckTracks, recordDeckLoad, relativeTime, type DeckLoad } from "../src/lib/deckHistory";
 import { continueColumnCount } from "../src/lib/dashboardStart";
 import { DEFAULT_PREFS } from "../src/lib/prefs";
@@ -52,17 +53,17 @@ describe("recordDeckLoad", () => {
 
 describe("collectDeckTracks", () => {
   const ok = (id: number): PromiseSettledResult<{ track: { id: number } }> => ({ status: "fulfilled", value: { track: { id } } });
-  const fail = (message: string): PromiseSettledResult<{ track: { id: number } }> => ({ status: "rejected", reason: new Error(message) });
+  const fail = (reason: Error): PromiseSettledResult<{ track: { id: number } }> => ({ status: "rejected", reason });
 
   test("skips deleted tracks (404) without an error", () => {
-    const { found, failed } = collectDeckTracks([ok(1), fail("404: Not Found"), ok(3)]);
+    const { found, failed } = collectDeckTracks([ok(1), fail(apiError(404, "Δεν βρέθηκε")), ok(3)]);
     expect([...found.keys()]).toEqual([1, 3]);
     expect(failed).toBe(false);
   });
 
   test("any other failure is an error, not «nothing loaded yet»", () => {
-    expect(collectDeckTracks([fail("500: Internal Server Error")]).failed).toBe(true);
-    expect(collectDeckTracks([ok(1), fail("Failed to fetch")]).failed).toBe(true);
+    expect(collectDeckTracks([fail(apiError(500, "Σφάλμα της υπηρεσίας"))]).failed).toBe(true);
+    expect(collectDeckTracks([ok(1), fail(new Error("Failed to fetch"))]).failed).toBe(true);
   });
 });
 

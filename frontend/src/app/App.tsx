@@ -7,6 +7,7 @@ import { FirstRun } from "../components/FirstRun";
 import { ProfileChooser } from "../components/ProfileChooser";
 import { SettingsRoute } from "../components/SettingsDialog";
 import { useFirstRunOpen } from "../lib/firstRun";
+import { ErrorBoundary } from "../components/ErrorBoundary";
 import { usePref } from "../lib/prefs";
 
 const CollectionProvenance = lazy(() => import("../pages/CollectionProvenance"));
@@ -39,6 +40,8 @@ function AppContent() {
   // AppShell is never keyed: it holds the deck dock and its players, so playback survives the switch.
   return (
     <AppShell>
+      {/* A display error inside the page stays inside it: the shell, the dock and its decks keep running and playing. */}
+      <ErrorBoundary scope="page" resetKey={`${profile}:${location.pathname}`}>
       {!profileChosen ? <ProfileChooser /> : firstRun ? <FirstRun /> : <PageTransition key={`${profile}:${location.pathname}`}>
         <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Φόρτωση...</div>}>
           {canAccessRoute(capabilities, location.pathname, profile) ? <Routes location={location}>
@@ -74,6 +77,7 @@ function AppContent() {
           )}
         </Suspense>
       </PageTransition>}
+      </ErrorBoundary>
     </AppShell>
   );
 }

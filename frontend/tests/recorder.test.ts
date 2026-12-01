@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { formatElapsed, isFatal, joinBlocks, takeBatch } from "../src/lib/recordingCore";
+import { apiError } from "../src/lib/labels";
 
 describe("recorder helpers", () => {
   test("joinBlocks keeps order and length", () => {
@@ -17,13 +18,15 @@ describe("recorder helpers", () => {
   });
 
   test("only a 4xx ends the recording; network and 5xx errors are retried", () => {
-    expect(isFatal(new Error("409: Ο δίσκος σχεδόν γέμισε"))).toBe(true);
-    expect(isFatal(new Error("404: Η εγγραφή δεν είναι ενεργή."))).toBe(true);
-    expect(isFatal(new Error("500: Σφάλμα της υπηρεσίας"))).toBe(false);
+    expect(isFatal(apiError(409, "Ο δίσκος σχεδόν γέμισε"))).toBe(true);
+    expect(isFatal(apiError(404, "Η εγγραφή δεν είναι ενεργή."))).toBe(true);
+    expect(isFatal(apiError(500, "Σφάλμα της υπηρεσίας"))).toBe(false);
+    // The status lives on the error, never in its text.
+    expect(isFatal(new Error("409: Ο δίσκος σχεδόν γέμισε"))).toBe(false);
     expect(isFatal(new Error("Ο server δεν απαντά"))).toBe(false);
     expect(isFatal("x")).toBe(false);
     // Maintenance holds the library for a moment: retried, not the end of the set.
-    expect(isFatal(Object.assign(new Error("409: Η βιβλιοθήκη είναι απασχολημένη"), { code: "dataset_busy" }))).toBe(false);
+    expect(isFatal(apiError(409, "Η βιβλιοθήκη είναι απασχολημένη", "dataset_busy"))).toBe(false);
     expect(isFatal(new DOMException("signal timed out", "TimeoutError"))).toBe(false);
   });
 

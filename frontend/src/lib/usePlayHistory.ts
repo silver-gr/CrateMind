@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
 import { api } from "./api";
+import { errorStatus } from "./labels";
 import { deckGain, getMixer, isTwoDeck } from "./mixer";
 import { deckPlayback, usePlayer } from "./player";
 import {
@@ -50,7 +51,7 @@ export function usePlayHistory() {
         track_id: action.trackId, ended_at: iso(action.endedAt), played_seconds: action.playedSeconds,
       }).then(() => { if (action.reason !== "heartbeat") notify(); }, cause => {
         // A 404: the row was deleted while playing. Other errors (dataset_busy…) wait for the next update.
-        if (cause instanceof Error && cause.message.startsWith("404:")) kill(action.key, cause);
+        if (errorStatus(cause) === 404) kill(action.key, cause);
       }));
     }
 

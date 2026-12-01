@@ -1,3 +1,4 @@
+import { errorStatus } from "./labels";
 import { getPref, setPref } from "./prefs";
 
 /** One deck load, kept per device in the prefs blob (`recentDeckLoads`). */
@@ -37,7 +38,7 @@ export function collectDeckTracks<T extends { id: number }>(
   let failed = false;
   for (const r of results) {
     if (r.status === "fulfilled") found.set(r.value.track.id, r.value.track);
-    else if (!(r.reason instanceof Error && r.reason.message.startsWith("404:"))) failed = true;
+    else if (errorStatus(r.reason) !== 404) failed = true;
   }
   return { found, failed };
 }

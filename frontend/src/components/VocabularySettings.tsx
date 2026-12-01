@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api } from "../lib/api";
 import { apiMessage, notifyFacetsChanged, useFacets } from "../lib/facets";
+import { errorStatus } from "../lib/labels";
 import { usePref } from "../lib/prefs";
 import type { Facet, FacetValue } from "../lib/types";
 import { Button } from "@/components/ui/button";
@@ -34,8 +35,7 @@ export function rewrittenSearchesText(n: number): string {
 
 /** A 409 from a facet delete asks for confirmation; the busy-dataset 409 from any write does not. */
 export function needsForce(error: unknown): boolean {
-  return error instanceof Error && error.message.startsWith("409:")
-    && (error as { code?: unknown }).code !== "dataset_busy";
+  return errorStatus(error) === 409 && (error as { code?: unknown }).code !== "dataset_busy";
 }
 
 /** Settings › «Metadata» › «Λεξιλόγια»: user vocabularies (facets) and their values. */

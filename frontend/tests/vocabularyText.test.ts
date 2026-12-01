@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { api } from "../src/lib/api";
+import { errorStatus } from "../src/lib/labels";
 import { needsForce, presetLoadedText, rewrittenSearchesText } from "../src/components/VocabularySettings";
 
 describe("vocabulary toasts", () => {
@@ -34,7 +35,9 @@ describe("force-delete confirmation", () => {
   test("a busy dataset never opens the force-delete dialog", async () => {
     const error = await failWith({ detail: "Η βιβλιοθήκη ετοιμάζεται για μεταφορά. Δοκίμασε ξανά σε λίγο.", code: "dataset_busy" });
     expect(needsForce(error)).toBe(false);
-    expect((error as Error).message).toBe("409: Η βιβλιοθήκη ετοιμάζεται για μεταφορά. Δοκίμασε ξανά σε λίγο.");
+    // The person reads the Greek text alone; the status rides on the error (labels.ts apiError).
+    expect((error as Error).message).toBe("Η βιβλιοθήκη ετοιμάζεται για μεταφορά. Δοκίμασε ξανά σε λίγο.");
+    expect(errorStatus(error)).toBe(409);
   });
 });
 

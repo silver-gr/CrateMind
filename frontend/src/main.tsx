@@ -2,6 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import App from "./app/App";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { PlayerProvider } from "./lib/player";
 import { toast } from "sonner";
 import { isDesktopRuntime, interceptExternalLinks } from "./lib/desktopRuntime";
@@ -49,12 +50,15 @@ async function bootstrap() {
     }
     ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
+    {/* Last resort: an error outside a page (the shell, the dock) shows a message with «Επαναφόρτωση», never an empty window. */}
+    <ErrorBoundary scope="root">
     <BrowserRouter>
       <PlayerProvider>
         <App />
         <PreferenceWriteNotice />
       </PlayerProvider>
     </BrowserRouter>
+    </ErrorBoundary>
   </React.StrictMode>
     );
   } catch (error) {

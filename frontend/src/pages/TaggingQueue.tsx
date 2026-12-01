@@ -16,7 +16,7 @@ import { cn } from "../lib/cn";
 import { formatKey, keyColor, type KeyFormat, fallbackKey } from "../lib/camelot";
 import { getPref, setPref, usePref } from "../lib/prefs";
 import { isTypingTarget } from "../lib/keyboardGuard";
-import { axisLabel, editorStatus, fieldLabel, statusLabel, statusValues, valueLabel, writesOnlyShownStatus } from "../lib/labels";
+import { axisLabel, editorStatus, errorStatus, fieldLabel, statusLabel, statusValues, valueLabel, writesOnlyShownStatus } from "../lib/labels";
 import { hasPlaybackKeyOwner, usePlayer, useTwoDeck, type DeckId } from "../lib/player";
 import { useBrowseList } from "../lib/browseTarget";
 import { bandAction, digitFromEvent, isCueJumpKey, optionDigitAction, queueShortcuts, roleAction, tagKeyAction } from "../lib/tagKeys";
@@ -307,7 +307,7 @@ export default function TaggingQueue() {
       })
       .catch(e => {
         if (generation !== loadGeneration.current) return;
-        const cursorGone = e instanceof Error && e.message.startsWith("404:");
+        const cursorGone = errorStatus(e) === 404;
         if (cursorGone) {
           toast(apiMessage(e));
           void load(query, false);

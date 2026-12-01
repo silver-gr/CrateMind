@@ -111,7 +111,7 @@ describe("a bulk edit", () => {
     await api.batchEdit({ track_ids: [7], add_tag_ids: [3], dry_run: false });
     expect(calls.map(c => c.method)).toEqual(["POST", "POST"]);
     backend([], true);
-    await expect(api.batchEdit({ track_ids: [7], profile: { energy: 1 }, dry_run: false })).rejects.toThrow("422");
+    await expect(api.batchEdit({ track_ids: [7], profile: { energy: 1 }, dry_run: false })).rejects.toMatchObject({ status: 422 });
     expect(events).toEqual([]);
     expect(slots.A.track).toEqual(track(7));
   });

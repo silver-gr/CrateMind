@@ -5,6 +5,7 @@ import { Glob } from "bun";
 import { describeSetStory, storyMinutes, type SetStoryReading, type StoryChapter } from "../src/lib/setStory";
 import { filterGlossary, GLOSSARY_ALL, glossaryFor, glossaryHref } from "../src/lib/glossary";
 import { formatElapsed, isFatal, joinBlocks, takeBatch } from "../src/lib/recordingCore";
+import { apiError } from "../src/lib/labels";
 
 function chapter(over: Partial<StoryChapter> = {}): StoryChapter {
   return {
@@ -143,15 +144,17 @@ describe("recorder helpers: boundaries", () => {
   });
 
   test.each([
-    ["400: Λάθος αίτημα", true],
-    ["499: x", true],
-    ["399: x", false],
-    ["500: x", false],
-    ["Σφάλμα 409: x", false],
-    ["4000: x", false],
-    ["", false],
-  ])("isFatal(Error(%p)) is %p", (message, fatal) => {
-    expect(isFatal(new Error(message))).toBe(fatal);
+    [400, true],
+    [499, true],
+    [399, false],
+    [500, false],
+    [4000, false],
+  ])("isFatal(apiError(%p)) is %p", (status, fatal) => {
+    expect(isFatal(apiError(status, "x"))).toBe(fatal);
+  });
+
+  test("isFatal reads the status, never a number in the text", () => {
+    for (const message of ["400: Λάθος αίτημα", "Σφάλμα 409: x", ""]) expect(isFatal(new Error(message))).toBe(false);
   });
 
   test("isFatal never throws on odd values", () => {

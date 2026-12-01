@@ -15,7 +15,7 @@ import type {
   NamesRunState,
   NamesStatus,
 } from "./types";
-import { API_UNREACHABLE, translateApiError } from "./labels";
+import { API_UNREACHABLE, apiError, errorStatus, translateApiError } from "./labels";
 import { getPref } from "./prefs";
 import { announceProfile } from "./profileUpdates";
 import { DEFAULT_DJ_RANGE, isTempoRangeKey, validRootRanges, type DjRangeKey, type TempoRangeKey } from "./tempoRanges";
@@ -129,8 +129,9 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {
       /* ignore */
     }
-    // `code` (e.g. dataset_busy) lets a caller tell same-status errors apart.
-    throw Object.assign(new Error(`${res.status}: ${translateApiError(res.status, detail)}`), code ? { code } : {});
+    // The message is the Greek text alone (it is shown as is); `status` and `code` (e.g. dataset_busy) let a caller
+    // tell errors apart (errorStatus in labels.ts).
+    throw apiError(res.status, translateApiError(res.status, detail), code);
   }
   if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
@@ -141,7 +142,7 @@ async function reqBuffer(path: string, opts: { etag?: string | null; signal?: Ab
   Promise<{ status: 200; data: ArrayBuffer; etag: string | null } | { status: 304 }> {
   const res = await send(path, { signal: opts.signal, headers: opts.etag ? { "If-None-Match": opts.etag } : undefined });
   if (res.status === 304) return { status: 304 };
-  if (!res.ok) throw new Error(`${res.status}: ${translateApiError(res.status, res.statusText)}`);
+  if (!res.ok) throw apiError(res.status, translateApiError(res.status, res.statusText));
   return { status: 200, data: await res.arrayBuffer(), etag: res.headers.get("ETag") };
 }
 
@@ -198,7 +199,7 @@ export const api = {
   /** The stored beat grid, or null when the track has none (404). */
   getBeatGrid: async (id: number): Promise<BeatGridDto | null> => {
     try { return await req<BeatGridDto>(`/tracks/${id}/beatgrid`); }
-    catch (cause) { if (cause instanceof Error && cause.message.startsWith("404:")) return null; throw cause; }
+    catch (cause) { if (errorStatus(cause) === 404) return null; throw cause; }
   },
   /** Whether the analysis measured the track's own grid (with a grid or without): the grid route answers 404 for both "never" and "none". */
   getGridMeasured: (id: number) => req<{ measured: boolean }>(`/tracks/${id}/grid-measured`),
