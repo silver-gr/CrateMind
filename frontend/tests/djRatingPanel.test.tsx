@@ -30,7 +30,7 @@ const render = (profile: Partial<Profile> | null, track?: Record<string, unknown
   </MemoryRouter>,
 );
 
-const chip = (html: string, label: string) => html.match(new RegExp(`<button[^>]*>(?:<!-- -->)?${label}(?:<!-- -->)?</button>`))?.[0] ?? "";
+const chip = (html: string, label: string) => html.match(new RegExp(`<button[^>]*>(?:<svg[^>]*>(?:(?!</svg>).)*</svg>)?(?:<!-- -->)?${label}(?:<!-- -->)?</button>`))?.[0] ?? "";
 
 describe("the DJ inspector's rating panel", () => {
   test("four groups in order, with no save button and none of the retired controls", () => {

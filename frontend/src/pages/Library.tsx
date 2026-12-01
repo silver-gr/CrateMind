@@ -792,6 +792,17 @@ export default function Library() {
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
             <LibraryToolbarTabHeadings open={toolbarTab} selectedCount={selectedIds.size}
               onToggle={next => setToolbarTab(toggleToolbarTab(toolbarTab, next))} />
+            {/* The library tools: always shown beside the headings (their own section until 2026-12-01). */}
+            <LibraryTools
+              sets={sets}
+              activeSetId={activeSetId}
+              onActiveSetChange={setActiveSetId}
+              onCreateSet={newSetForCrate}
+              canSaveCrate={Boolean(query.trim())}
+              onSaveCrate={saveCrate}
+              pendingSoundCloud={soundCloudSummary?.pending_candidates ?? 0}
+              onReviewSoundCloud={providerWorkflows ? () => setSoundCloudReviewOpen(true) : undefined}
+            />
             <div className={cn("ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1.5",
               wide ? "@max-[39rem]/toolbar:basis-full" : "@max-[45rem]/toolbar:basis-full")}>
               {/* While a search runs the last count stays (dimmed like the rows it counts); «Φόρτωση…» only on a cold load. */}
@@ -862,7 +873,6 @@ export default function Library() {
             ),
             // Mounted while closed: the bulk draft and its pending confirmation survive a section switch.
             bulk: (
-              <div className="flex flex-col gap-2">
               <BulkTagBar
                 canAnalyze={capabilities.analysis}
                 scopeSelectedRequest={bulkRequest}
@@ -875,19 +885,6 @@ export default function Library() {
                   if (selected) await select(selected.track.id);
                 }}
               />
-              <div className="border-t border-cm-border/60 pt-2">
-              <LibraryTools
-                sets={sets}
-                activeSetId={activeSetId}
-                onActiveSetChange={setActiveSetId}
-                onCreateSet={newSetForCrate}
-                canSaveCrate={Boolean(query.trim())}
-                onSaveCrate={saveCrate}
-                pendingSoundCloud={soundCloudSummary?.pending_candidates ?? 0}
-                onReviewSoundCloud={providerWorkflows ? () => setSoundCloudReviewOpen(true) : undefined}
-              />
-              </div>
-              </div>
             ),
           }} />
 

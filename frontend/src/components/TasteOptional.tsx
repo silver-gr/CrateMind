@@ -6,6 +6,7 @@ import {
 } from "../lib/tasteProfile";
 import type { Profile } from "../lib/types";
 import { SmartChip } from "./ui/SmartChip";
+import { VOICE_TONE } from "../lib/roleLook";
 import { Switch } from "./ui/switch";
 import { Tip } from "./ui/tooltip";
 
@@ -19,9 +20,9 @@ export function VoiceChips({ value, onWrite }: { value: string | null | undefine
   return (
     <div>
       <Tip text={VOICE_FIELD_MEANING}><span className="micro-caption text-cm-faint">Φωνή</span></Tip>
-      <div role="group" aria-label="Φωνή" className="mt-1.5 flex flex-wrap gap-1.5">
+      <div role="group" aria-label="Φωνή" className="mt-1.5 flex flex-wrap justify-center gap-1.5">
         {VOICE_VALUES.map(voice => (
-          <SmartChip key={voice} tone="violet" active={value === voice} pressed={value === voice}
+          <SmartChip key={voice} tone={VOICE_TONE[voice]} active={value === voice} pressed={value === voice}
             title={VOICE_MEANING[voice]} onClick={() => onWrite(voicePress(value, voice))}>
             {VOICE_LABEL[voice]}
           </SmartChip>
@@ -58,6 +59,6 @@ export function VoiceTag({ voice }: { voice: string | null | undefined }) {
   const text = voiceChip(voice);
   if (!text) return null;
   return (
-    <SmartChip tone="violet" title={VOICE_MEANING[voice as VoiceValue]} className="px-1.5 py-0 text-[10px]">{text}</SmartChip>
+    <SmartChip tone={VOICE_TONE[voice as VoiceValue] ?? "violet"} title={VOICE_MEANING[voice as VoiceValue]} className="px-1.5 py-0 text-[10px]">{text}</SmartChip>
   );
 }

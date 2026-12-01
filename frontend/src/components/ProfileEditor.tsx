@@ -362,7 +362,7 @@ export default function ProfileEditor({
         <DjRatingPanel detail={detail} substyles={SUBSTYLES} substyleInfo={SUBSTYLE_INFO} />
       )}
 
-      <GlassPanel className="min-w-0 divide-y divide-cm-line/15">
+      <GlassPanel className="min-w-0 divide-y divide-cm-line/15 [&>details:has(>summary:hover)]:border-transparent [&>details:has(+details>summary:hover)]:border-transparent [&>details:has(>summary:hover)+details]:border-transparent">
         {therapy && secondaryAxes.length > 0 && (
           <InspectorSection title="Λεπτομέρειες αξιολόγησης" description={secondaryAxes.map((field) => field.label).join(" · ")}>
             <div className="grid grid-cols-2 gap-x-4 gap-y-3">

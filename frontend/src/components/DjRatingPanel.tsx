@@ -22,6 +22,7 @@ import { GlassPanel } from "./ui/GlassPanel";
 import { KeyLabel } from "./ui/KeyBadge";
 import { SectionHeader } from "./ui/SectionHeader";
 import { SmartChip } from "./ui/SmartChip";
+import { ROLE_LOOK } from "../lib/roleLook";
 import { Tip } from "./ui/tooltip";
 
 export const STATUS_TONE: Record<string, ChipTone> = {
@@ -126,7 +127,7 @@ export function DjRatingPanel({ detail, substyles, substyleInfo }: {
       <Group title={GROUP_LABEL.fast}>
         <div>
           <Tip text={STATUS_FIELD_MEANING}><span className={CAPTION}>Κατάσταση</span></Tip>
-          <div role="group" aria-label="Κατάσταση" className="mt-1.5 flex flex-wrap gap-1.5">
+          <div role="group" aria-label="Κατάσταση" className="mt-1.5 flex flex-wrap justify-center gap-1.5">
             {statusValues("dj").map(s => (
               <SmartChip key={s} tone={STATUS_TONE[s] ?? "muted"} active={status === s} pressed={status === s}
                 title={STATUS_MEANING[s]} onClick={() => { if (status !== s) write(statusAction(s, "dj")); }}>
@@ -141,9 +142,9 @@ export function DjRatingPanel({ detail, substyles, substyleInfo }: {
       <Group title={GROUP_LABEL.role}>
         <div>
           <Tip text={ROLE_FIELD_MEANING}><span className={CAPTION}>Ρόλος στο set</span></Tip>
-          <div role="group" aria-label="Ρόλος στο set" className="mt-1.5 flex flex-wrap gap-1.5">
+          <div role="group" aria-label="Ρόλος στο set" className="mt-1.5 flex flex-wrap justify-center gap-1.5">
             {ROLE_VALUES.map(code => (
-              <SmartChip key={code} tone="blue" active={roles.includes(code)} pressed={roles.includes(code)}
+              <SmartChip key={code} tone={ROLE_LOOK[code].tone} icon={ROLE_LOOK[code].icon} className="w-[98px] justify-center" active={roles.includes(code)} pressed={roles.includes(code)}
                 title={ROLE_MEANING[code]} onClick={() => write(rolePress(profile?.set_role, code))}>
                 {ROLE_LABEL[code]}
               </SmartChip>

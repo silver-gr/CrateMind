@@ -147,7 +147,6 @@ export function BulkTagBar({
 
   return (
     <div role="group" className="flex flex-wrap items-center gap-2 text-xs" aria-label="Μαζική αλλαγή">
-      <span className="micro-label text-cm-faint">Μαζική αλλαγή</span>
       {/* The lit box slides between the options. The editor stays mounted while its section is closed: the switch
           measures itself again when the section shows, so the box is in place without a slide. */}
       <ChoiceSwitch<BatchScope>
