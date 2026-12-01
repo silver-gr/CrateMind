@@ -234,27 +234,41 @@ def _carry_files(old: Path, new: Path) -> list[str]:
 
 def _finish(root: Path, intent: dict, dataset: ActiveDataset) -> dict:
     """After the pointer moved: carry the other files over, then remove the old databases the pinned bundle holds."""
-    old = root / "datasets" / str(intent["generation"])
+    old = root / "datasets" / str(intent.get("generation"))
     left: list[str] = []
-    if old.is_dir() and old.resolve() != dataset.generation_dir:
-        left = _carry_files(old, dataset.generation_dir)
-        kept = _backups(root) / str(intent.get("kept"))
-        try:
-            verify_backup(kept, deep=False)
-            safe = not left
-        except (OSError, ValueError, KeyError, TypeError):
-            safe = False
-        if safe:
-            for entry in old.iterdir():
-                if _NOT_CARRIED.fullmatch(entry.name) and entry.is_file():
-                    entry.unlink(missing_ok=True)
+    whole = False  # True once the old folder holds nothing of the user's any more
+    try:
+        if old.is_dir() and old.resolve() != dataset.generation_dir:
+            left = _carry_files(old, dataset.generation_dir)
             try:
-                old.rmdir()
-            except OSError:
-                pass  # something unexpected is still inside: it stays
+                verify_backup(_backups(root) / str(intent.get("kept")), deep=False)
+                whole = not left
+            except (OSError, ValueError, KeyError, TypeError):
+                pass  # without the kept copy the old databases are the only one: they stay
+            if whole:
+                for entry in old.iterdir():
+                    if _NOT_CARRIED.fullmatch(entry.name) and entry.is_file():
+                        entry.unlink(missing_ok=True)
+                try:
+                    old.rmdir()
+                except OSError:
+                    pass  # something unexpected is still inside: it stays
+        else:
+            whole = True
+    except OSError as error:
+        # The restore itself is made (the pointer moved); only the tidying stopped. Nothing is deleted on this path.
+        print(f"CrateMind restore: the old folder was not tidied ({type(error).__name__}).", file=sys.stderr, flush=True)
+        whole = False
     return {"version": 1, "ok": True, "at": datetime.now(UTC).isoformat(), "bundle": intent.get("bundle"),
             "bundle_created_at": intent.get("bundle_created_at"), "kept": intent.get("kept"),
-            "left": left, "old_folder": str(old) if left else None}
+            "left": left, "old_folder": str(old) if left or (not whole and old.is_dir() and not _only_databases(old)) else None}
+
+
+def _only_databases(folder: Path) -> bool:
+    try:
+        return all(_NOT_CARRIED.fullmatch(entry.name) for entry in folder.iterdir())
+    except OSError:
+        return False
 
 
 def _carry_out(root: Path, intent: dict) -> dict:
@@ -308,6 +322,14 @@ def _carry_out(root: Path, intent: dict) -> dict:
     return _finish(root, intent, resolve_active_dataset(root))
 
 
+def _pointer_moved(root: Path, marker: Path) -> bool:
+    started = (_read(marker) or {}).get("new_generation")
+    try:
+        return isinstance(started, str) and resolve_active_dataset(root).generation == started
+    except DatasetConfigurationError:
+        return False
+
+
 def carry_out_pending(root: Path | str) -> dict | None:
     """Carry out a requested restore. The caller holds the dataset lease and has opened no database yet.
 
@@ -328,6 +350,12 @@ def carry_out_pending(root: Path | str) -> dict | None:
     except Exception as error:  # the start must go on whatever failed
         print(f"CrateMind restore failed: {type(error).__name__}: {error}", file=sys.stderr, flush=True)
         result = {"reason": FAILED}
+    if "ok" not in result and _pointer_moved(root, marker):
+        # Never "the library is as it was" once the restored generation is the open one.
+        latest = _read(marker) or intent
+        result = {"version": 1, "ok": True, "at": datetime.now(UTC).isoformat(), "bundle": latest.get("bundle"),
+                  "bundle_created_at": latest.get("bundle_created_at"), "kept": latest.get("kept"), "left": [],
+                  "old_folder": str(root / "datasets" / str(latest.get("generation")))}
     if "ok" not in result:
         result = {"version": 1, "ok": False, "at": datetime.now(UTC).isoformat(), "bundle": intent.get("bundle"),
                   "bundle_created_at": intent.get("bundle_created_at"), "kept": intent.get("kept"), **result}

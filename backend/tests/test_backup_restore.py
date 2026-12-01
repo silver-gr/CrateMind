@@ -278,6 +278,35 @@ def test_a_file_that_cannot_be_moved_keeps_the_old_folder_whole(library, monkeyp
     assert _tags(resolve_active_dataset(root).catalog_path) == {"πριν"}
 
 
+def test_a_bundle_put_back_into_the_folder_is_listed_and_restores(library, tmp_path):
+    """A copy the user kept elsewhere (the JSON export's `.bundles` folder holds the same kind of bundle)."""
+    root, _old = library
+    dataset = resolve_active_dataset(root)
+    elsewhere = backup.create_backup(dataset.catalog_path, tmp_path / "export.json.bundles", identity_path=None, keep=None)
+    _add_tag(root, "τρίτο")
+    shutil.copytree(elsewhere, root / "backups" / elsewhere.name)
+    assert elsewhere.name in [item["name"] for item in restore.list_bundles(root)]
+    restore.request(root, elsewhere.name)
+    assert restore.carry_out_pending(root)["ok"] is True
+    assert _tags(resolve_active_dataset(root).catalog_path) == {"πριν", "μετά"}
+
+
+def test_a_failure_after_the_pointer_moved_is_never_reported_as_unchanged(library, monkeypatch):
+    root, old = library
+    before = resolve_active_dataset(root)
+    restore.request(root, old.name)
+
+    def broken(*_args):
+        raise RuntimeError("unexpected")
+    monkeypatch.setattr(restore, "_finish", broken)
+    result = restore.carry_out_pending(root)
+    # The restored library is the open one, so the outcome says so and points at the folder that was not tidied.
+    assert result["ok"] is True and result["old_folder"] == str(before.generation_dir)
+    assert _tags(resolve_active_dataset(root).catalog_path) == {"πριν"}
+    assert (before.generation_dir / "exports" / "CrateMind set.wav").is_file() and before.catalog_path.is_file()
+    assert not (root / restore.INTENT).exists()
+
+
 # ---- the pair: catalog and identity library -------------------------------------------------------------------
 
 def _install_identity(root: Path, recording: str) -> None:
