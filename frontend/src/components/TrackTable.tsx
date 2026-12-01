@@ -274,7 +274,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
       <div role="row" className={cn("grid h-full items-center", compact && "pl-2")} style={{ gridTemplateColumns }}>
         {compact
           ? compactHeaders.map((h, i) => {
-              const isDivider = h === "BPM";
+              const isDivider = h === "BPM" || h === "Key";
               return (
                 <div
                   key={i}
@@ -310,7 +310,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                   className={cn(
                     HEAD_CLASS,
                     "relative h-full min-w-0 flex items-center",
-                    ["track", "key"].includes(c.id) ? "justify-start text-left" : "justify-center text-center",
+                    c.id === "track" ? "justify-start text-left" : "justify-center text-center",
                     isDivider && GRID_BORDER_L,
                   )}
                 >
@@ -570,9 +570,11 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                           {effectiveBpm(t)?.toFixed(0) ?? "—"}
                         </div>
                       );
-                      case "key": return harmonicColor
-                        ? <div key={id} role="cell" className={cn(compact ? COMPACT_CELL_CLASS : CELL_CLASS, compact ? "text-center" : "text-left", compactActions && underActions)}><KeyPill track={t} format={keyFormat} className={compact ? "px-1 text-[11px] leading-[17px]" : undefined} /></div>
-                        : <div key={id} role="cell" className={cn(compact ? COMPACT_CELL_CLASS : CELL_CLASS, compact ? "text-center" : "text-left", "font-mono text-cm-muted", compactActions && underActions)}><KeyLabel track={t} format={keyFormat} /></div>;
+                      case "key": return (
+                        <div key={id} role="cell" className={cn(compact ? COMPACT_CELL_CLASS : CELL_CLASS, "flex h-full items-center justify-center text-center", compact && GRID_BORDER_L, !harmonicColor && "font-mono text-cm-muted", compactActions && underActions)}>
+                          {harmonicColor ? <KeyPill track={t} format={keyFormat} className={compact ? "px-1" : undefined} /> : <KeyLabel track={t} format={keyFormat} />}
+                        </div>
+                      );
                       case "loudness": return (
                         <div key={id} role="cell" title={loudnessTitle(t)} className={cn(CELL_CLASS, "px-1.5 font-mono text-[11px] tabular-nums text-cm-muted")}>
                           {t.loudness_lufs != null ? fmtDb(t.loudness_lufs) : "—"}

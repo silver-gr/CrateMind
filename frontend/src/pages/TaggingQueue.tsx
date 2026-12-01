@@ -25,7 +25,6 @@ import type { ChipTone } from "../lib/queryChips";
 import type { Facet, FacetValue, FolderCount, Profile, Track, Tag } from "../lib/types";
 import { BPM_UPDATED, type BpmUpdatedDetail } from "../lib/bpmUpdates";
 import { announceProfile, type ProfileUpdatedDetail } from "../lib/fastRating";
-import { BpmOctaveButtons } from "../components/BpmOctaveButtons";
 import { ActionContextMenu } from "../components/ui/context-menu";
 import { useTrackMenu, type TrackMenuSubject } from "../lib/menus/useTrackMenu";
 import { QUEUE_PAGE, appendPage, hasMorePages, patchQueueRow, progressLine, queueCounts, queueRowFields, queueFilters, queueQuery, queryableFolder, shouldFetchNextPage } from "../lib/queuePaging";
@@ -35,7 +34,7 @@ import { EmptyState } from "../components/ui/EmptyState";
 import { EmptyLibraryGate } from "../components/EmptyLibrary";
 import { GlassPanel } from "../components/ui/GlassPanel";
 import { IntelRow } from "../components/ui/IntelRow";
-import { KeyLabel } from "../components/ui/KeyBadge";
+import { KeyLabel, KeyPill } from "../components/ui/KeyBadge";
 import { KeyboardHint, Kbd } from "../components/ui/KeyboardHint";
 import { BandMeter } from "../components/ui/BandMeter";
 import { Segmented } from "../components/ui/Segmented";
@@ -758,14 +757,14 @@ export default function TaggingQueue() {
                     {current.album && <div className="mt-0.5 truncate text-sm text-cm-faint">{current.album}</div>}
 
                     <div className="mt-3 flex flex-wrap items-center gap-2 font-mono">
-                      <SmartChip tone="muted" icon={Activity}>
-                        <span style={{color: bpmColor(currentBpm)}}>{currentBpm != null ? `${currentBpm.toFixed(0)} BPM` : "χωρίς BPM"}</span>
-                      </SmartChip>
-                      <BpmOctaveButtons track={current} />
-                      <SmartChip tone="muted" icon={Music2}>
-                        <span style={{ color: keyColor(current.key_text, fallbackKey(current)) }}>{(current.key_text || fallbackKey(current)) ? <KeyLabel track={current} format={keyFormat} /> : "χωρίς key"}</span>
-                      </SmartChip>
-                      <SmartChip tone="muted">{current.extension.replace(/^\./, "").toUpperCase()}</SmartChip>
+                      {/* BPM and key as pills filled with their own colour (the Library table's key look); ×½ / ×2 and the file
+                          format are not shown here (the deck menu's «BPM» and the Library inspector keep ×½ / ×2). */}
+                      {currentBpm != null && bpmColor(currentBpm)
+                        ? <span data-bpm-pill style={{ backgroundColor: bpmColor(currentBpm) }} className="rounded-md px-2 text-[13px] font-bold leading-6 tabular-nums text-black/85 light:text-white">{currentBpm.toFixed(0)} BPM</span>
+                        : <SmartChip tone="muted">χωρίς BPM</SmartChip>}
+                      {keyColor(current.key_text, fallbackKey(current))
+                        ? <KeyPill track={current} format={keyFormat} className="rounded-md px-2 text-[13px] leading-6" />
+                        : <SmartChip tone="muted">{(current.key_text || fallbackKey(current)) ? <KeyLabel track={current} format={keyFormat} /> : "χωρίς key"}</SmartChip>}
                     </div>
                   </div>
 

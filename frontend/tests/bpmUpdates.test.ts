@@ -105,8 +105,8 @@ describe("source contracts", () => {
     expect(mini.match(/<BpmOctaveButtons/g)).toHaveLength(1);
   });
 
-  test("the tagging queue and the Library card render the buttons", () => {
-    expect(source("pages/TaggingQueue.tsx")).toContain("<BpmOctaveButtons");
+  test("the Library card renders the buttons; the tagging queue's header no longer does (the owner's choice, 2026-12-01)", () => {
+    expect(source("pages/TaggingQueue.tsx")).not.toContain("<BpmOctaveButtons");
     expect(source("components/ProfileEditor.tsx")).toContain("<BpmOctaveButtons");
   });
 

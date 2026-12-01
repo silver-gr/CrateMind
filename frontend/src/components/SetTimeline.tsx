@@ -1,6 +1,6 @@
 import { cn } from "../lib/cn";
 import { effectiveBpm } from "../lib/tempo";
-import { fallbackKey, uncertainKey } from "../lib/camelot";
+import { fallbackKey, formatKey, keyColor, uncertainKey } from "../lib/camelot";
 import { bpmColor } from "../lib/bpmColor";
 import { axisLabel } from "../lib/labels";
 import { ratingAction } from "../lib/fastRating";
@@ -21,7 +21,7 @@ import { TransitionPill } from "./transitions/TransitionPill";
 import { VoiceTag } from "./TasteOptional";
 import { Artwork } from "./ui/Artwork";
 import { BandMeter } from "./ui/BandMeter";
-import { KeyBadge } from "./ui/KeyBadge";
+import { KeyBadge, KeyPill } from "./ui/KeyBadge";
 import { EmptyState } from "./ui/EmptyState";
 import { Segmented } from "./ui/Segmented";
 import { SmartChip } from "./ui/SmartChip";
@@ -303,11 +303,13 @@ export default function SetTimeline({
                 )}
               </div>
               <div className="hidden w-14 shrink-0 flex-col items-start font-mono text-[11px] leading-tight text-cm-muted sm:flex" data-set-column="tempo-duration">
-                <span style={{color: bpmColor(curBpm)}} className="tabular-nums">{curBpm?.toFixed(0) ?? "—"}</span>
+                <span style={{color: bpmColor(curBpm)}} className="text-sm font-semibold leading-tight tabular-nums">{curBpm?.toFixed(0) ?? "—"}</span>
                 <span className="text-cm-faint tabular-nums">{fmtDur(row.track.duration)}</span>
               </div>
               <div className="hidden w-12 shrink-0 justify-start sm:flex" data-set-column="key">
-                <KeyBadge keyText={row.track.key_text} analyzed={fallbackKey(row.track)} uncertain={uncertainKey(row.track)} className="max-w-full" />
+                {keyColor(formatKey(row.track.key_text, fallbackKey(row.track)))
+                  ? <KeyPill track={row.track} className="text-[13px] leading-5" />
+                  : <KeyBadge keyText={row.track.key_text} analyzed={fallbackKey(row.track)} uncertain={uncertainKey(row.track)} className="max-w-full" />}
               </div>
 
               <div className="flex w-4 shrink-0 flex-col">
