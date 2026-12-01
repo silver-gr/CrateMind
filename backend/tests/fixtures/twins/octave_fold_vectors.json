@@ -1,0 +1,101 @@
+{
+ "about": "A stored grid's tempo moved by whole octaves onto the track's resolved BPM. structure_tempo: services/track_structure.py tempo_factor (one octave at most, backend/tests/test_octave_fold_twin.py); deck_tempo: the deck's foldPeriod in lib/beatGrid.ts (up to two octaves, frontend/tests/octaveFoldTwin.test.ts). Within one octave the two must be equal. \"nan\" and \"inf\" stand for the non-finite numbers.",
+ "vectors": [
+  {
+   "grid_bpm": 140,
+   "bpm": 35,
+   "structure_tempo": 140,
+   "deck_tempo": 35
+  },
+  {
+   "grid_bpm": 140,
+   "bpm": 70,
+   "structure_tempo": 70,
+   "deck_tempo": 70
+  },
+  {
+   "grid_bpm": 140,
+   "bpm": 280,
+   "structure_tempo": 280,
+   "deck_tempo": 280
+  },
+  {
+   "grid_bpm": 140,
+   "bpm": 560,
+   "structure_tempo": 140,
+   "deck_tempo": 560
+  },
+  {
+   "grid_bpm": 140,
+   "bpm": 72,
+   "structure_tempo": 70,
+   "deck_tempo": 70
+  },
+  {
+   "grid_bpm": 140,
+   "bpm": 72.2,
+   "structure_tempo": 140,
+   "deck_tempo": 140
+  },
+  {
+   "grid_bpm": 140.5,
+   "bpm": 140,
+   "structure_tempo": 140.5,
+   "deck_tempo": 140.5
+  },
+  {
+   "grid_bpm": 140,
+   "bpm": 105,
+   "structure_tempo": 140,
+   "deck_tempo": 140
+  },
+  {
+   "grid_bpm": 87,
+   "bpm": 174,
+   "structure_tempo": 174,
+   "deck_tempo": 174
+  },
+  {
+   "grid_bpm": 174,
+   "bpm": 87,
+   "structure_tempo": 87,
+   "deck_tempo": 87
+  },
+  {
+   "grid_bpm": 128,
+   "bpm": 128.4,
+   "structure_tempo": 128,
+   "deck_tempo": 128
+  },
+  {
+   "grid_bpm": 140,
+   "bpm": null,
+   "structure_tempo": 140,
+   "deck_tempo": 140
+  },
+  {
+   "grid_bpm": 140,
+   "bpm": "nan",
+   "structure_tempo": 140,
+   "deck_tempo": 140
+  },
+  {
+   "grid_bpm": 140,
+   "bpm": 0,
+   "structure_tempo": 140,
+   "deck_tempo": 140
+  },
+  {
+   "grid_bpm": 140,
+   "bpm": -70,
+   "structure_tempo": 140,
+   "deck_tempo": 140
+  },
+  {
+   "grid_bpm": 140,
+   "bpm": "inf",
+   "structure_tempo": 140,
+   "deck_tempo": 140
+  }
+ ]
+}

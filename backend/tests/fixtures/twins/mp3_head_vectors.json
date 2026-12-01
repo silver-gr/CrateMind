@@ -1,0 +1,267 @@
+{
+ "about": "File heads built from parts (hex bytes, or a run of zero bytes). Both readers walk back-to-back ID3v2 tags (footer flag included) and test for a Layer III frame header where they end. lead_in_shift: services/mp3_timing.py (backend/tests/test_mp3_timing_twin.py, written to a .mp3 file); junk_before_audio: lib/audio/mp3Junk.ts (frontend/tests/mp3JunkTwin.test.ts). A frame right after the tags gives a shift and no junk; stray bytes before two frames in a row give no shift and junk.",
+ "vectors": [
+  {
+   "name": "one ID3v2 tag, then frames",
+   "parts": [
+    {
+     "hex": "49443304000000000014"
+    },
+    {
+     "zeros": 20
+    },
+    {
+     "hex": "fffb9064"
+    },
+    {
+     "zeros": 413
+    },
+    {
+     "hex": "fffb9064"
+    },
+    {
+     "zeros": 413
+    }
+   ],
+   "lead_in_shift": 529,
+   "junk_before_audio": false
+  },
+  {
+   "name": "two ID3v2 tags back to back, then frames",
+   "parts": [
+    {
+     "hex": "49443304000000000005"
+    },
+    {
+     "zeros": 5
+    },
+    {
+     "hex": "49443303000000000007"
+    },
+    {
+     "zeros": 7
+    },
+    {
+     "hex": "fffb9064"
+    },
+    {
+     "zeros": 413
+    },
+    {
+     "hex": "fffb9064"
+    },
+    {
+     "zeros": 413
+    }
+   ],
+   "lead_in_shift": 529,
+   "junk_before_audio": false
+  },
+  {
+   "name": "a tag with the footer flag, then frames",
+   "parts": [
+    {
+     "hex": "49443304001000000014"
+    },
+    {
+     "zeros": 20
+    },
+    {
+     "hex": "33444904001000000014"
+    },
+    {
+     "hex": "fffb9064"
+    },
+    {
+     "zeros": 413
+    },
+    {
+     "hex": "fffb9064"
+    },
+    {
+     "zeros": 413
+    }
+   ],
+   "lead_in_shift": 529,
+   "junk_before_audio": false
+  },
+  {
+   "name": "a tag, stray bytes, then two frames",
+   "parts": [
+    {
+     "hex": "49443304000000000014"
+    },
+    {
+     "zeros": 20
+    },
+    {
+     "zeros": 300
+    },
+    {
+     "hex": "fffb9064"
+    },
+    {
+     "zeros": 413
+    },
+    {
+     "hex": "fffb9064"
+    },
+    {
+     "zeros": 413
+    }
+   ],
+   "lead_in_shift": 0,
+   "junk_before_audio": true
+  },
+  {
+   "name": "a tag, stray bytes, one frame, stray bytes",
+   "parts": [
+    {
+     "hex": "49443304000000000014"
+    },
+    {
+     "zeros": 20
+    },
+    {
+     "zeros": 300
+    },
+    {
+     "hex": "fffb9064"
+    },
+    {
+     "zeros": 413
+    },
+    {
+     "zeros": 600
+    }
+   ],
+   "lead_in_shift": 0,
+   "junk_before_audio": false
+  },
+  {
+   "name": "no tag, frames from the first byte",
+   "parts": [
+    {
+     "hex": "fffb9064"
+    },
+    {
+     "zeros": 413
+    },
+    {
+     "hex": "fffb9064"
+    },
+    {
+     "zeros": 413
+    }
+   ],
+   "lead_in_shift": 529,
+   "junk_before_audio": false
+  },
+  {
+   "name": "a tag, a header with bitrate index 15, then two frames",
+   "parts": [
+    {
+     "hex": "49443304000000000014"
+    },
+    {
+     "zeros": 20
+    },
+    {
+     "hex": "fffbf064"
+    },
+    {
+     "zeros": 296
+    },
+    {
+     "hex": "fffb9064"
+    },
+    {
+     "zeros": 413
+    },
+    {
+     "hex": "fffb9064"
+    },
+    {
+     "zeros": 413
+    }
+   ],
+   "lead_in_shift": 0,
+   "junk_before_audio": true
+  },
+  {
+   "name": "a tag, a Layer II header, then two frames",
+   "parts": [
+    {
+     "hex": "49443304000000000014"
+    },
+    {
+     "zeros": 20
+    },
+    {
+     "hex": "fffd9064"
+    },
+    {
+     "zeros": 296
+    },
+    {
+     "hex": "fffb9064"
+    },
+    {
+     "zeros": 413
+    },
+    {
+     "hex": "fffb9064"
+    },
+    {
+     "zeros": 413
+    }
+   ],
+   "lead_in_shift": 0,
+   "junk_before_audio": true
+  },
+  {
+   "name": "a tag, a header of the reserved MPEG version, then two frames",
+   "parts": [
+    {
+     "hex": "49443304000000000014"
+    },
+    {
+     "zeros": 20
+    },
+    {
+     "hex": "ffeb9064"
+    },
+    {
+     "zeros": 296
+    },
+    {
+     "hex": "fffb9064"
+    },
+    {
+     "zeros": 413
+    },
+    {
+     "hex": "fffb9064"
+    },
+    {
+     "zeros": 413
+    }
+   ],
+   "lead_in_shift": 0,
+   "junk_before_audio": true
+  },
+  {
+   "name": "a tag and nothing after it",
+   "parts": [
+    {
+     "hex": "49443304000000000014"
+    },
+    {
+     "zeros": 20
+    }
+   ],
+   "lead_in_shift": 0,
+   "junk_before_audio": false
+  }
+ ]
+}

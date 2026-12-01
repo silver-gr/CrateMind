@@ -1,0 +1,231 @@
+{
+ "about": "The BPM a track resolves to and where it comes from. Read by backend/tests/test_tempo_twin.py (services/tempo.py) and frontend/tests/tempoTwin.test.ts (lib/tempo.ts). \"nan\" and \"inf\" stand for the non-finite numbers. \"hint\": \"title\" is a BPM written in the title, 146: the backend reads it from the title \"Song (146 BPM)\", the frontend gets it as display_bpm_hint 146 with basis title_annotation.",
+ "vectors": [
+  {
+   "track": {
+    "bpm": 150,
+    "bpm_analyzed": 145
+   },
+   "bpm": 150,
+   "source": "metadata"
+  },
+  {
+   "track": {
+    "bpm": 0,
+    "bpm_analyzed": 145
+   },
+   "bpm": 145,
+   "source": "local"
+  },
+  {
+   "track": {
+    "bpm": -150,
+    "bpm_analyzed": 145
+   },
+   "bpm": 145,
+   "source": "local"
+  },
+  {
+   "track": {
+    "bpm": "nan",
+    "bpm_analyzed": 145
+   },
+   "bpm": 145,
+   "source": "local"
+  },
+  {
+   "track": {
+    "bpm": "inf",
+    "bpm_analyzed": 145
+   },
+   "bpm": 145,
+   "source": "local"
+  },
+  {
+   "track": {
+    "bpm_consensus": 148,
+    "bpm_analyzed": 145
+   },
+   "bpm": 148,
+   "source": "consensus"
+  },
+  {
+   "track": {
+    "bpm_consensus": 148,
+    "bpm_consensus_sources": "local+essentia",
+    "bpm_analyzed": 145
+   },
+   "bpm": 148,
+   "source": "local+essentia"
+  },
+  {
+   "track": {
+    "bpm": 150,
+    "bpm_consensus": 148,
+    "bpm_consensus_sources": "manual:essentia"
+   },
+   "bpm": 148,
+   "source": "manual:essentia"
+  },
+  {
+   "track": {
+    "bpm": 150,
+    "bpm_consensus": 0,
+    "bpm_consensus_sources": "manual:essentia"
+   },
+   "bpm": 150,
+   "source": "metadata"
+  },
+  {
+   "track": {
+    "bpm": 145,
+    "bpm_consensus": 72.5,
+    "bpm_consensus_sources": "manual:octave"
+   },
+   "bpm": 72.5,
+   "source": "manual:octave"
+  },
+  {
+   "track": {
+    "bpm_analyzed": 190,
+    "bpm_consensus": 95,
+    "bpm_consensus_sources": "manual:octave"
+   },
+   "bpm": 95,
+   "source": "manual:octave"
+  },
+  {
+   "track": {
+    "bpm": 150,
+    "bpm_consensus": 148,
+    "bpm_consensus_sources": "local+essentia"
+   },
+   "bpm": 150,
+   "source": "metadata"
+  },
+  {
+   "track": {
+    "bpm": 0,
+    "bpm_consensus": -1,
+    "bpm_analyzed": "inf"
+   },
+   "bpm": null,
+   "source": null
+  },
+  {
+   "track": {
+    "bpm": 350
+   },
+   "bpm": 350,
+   "source": "metadata"
+  },
+  {
+   "track": {
+    "bpm_grid": 146.0,
+    "bpm_consensus": 145.19,
+    "bpm_consensus_sources": "local+reccobeats",
+    "bpm_analyzed": 146.02
+   },
+   "bpm": 146,
+   "source": "grid"
+  },
+  {
+   "track": {
+    "bpm_grid": 146.0,
+    "bpm_analyzed": 145.9
+   },
+   "bpm": 146,
+   "source": "grid"
+  },
+  {
+   "track": {
+    "bpm_grid": 146.0
+   },
+   "bpm": 146,
+   "source": "grid"
+  },
+  {
+   "track": {
+    "bpm_grid": 146.0,
+    "bpm": 150,
+    "bpm_consensus": 73.0,
+    "bpm_consensus_sources": "manual:octave"
+   },
+   "bpm": 73,
+   "source": "manual:octave"
+  },
+  {
+   "track": {
+    "bpm_grid": 149.7,
+    "bpm": 150
+   },
+   "bpm": 149.7,
+   "source": "grid"
+  },
+  {
+   "track": {
+    "bpm_grid": 219.0,
+    "bpm": 146
+   },
+   "bpm": 146,
+   "source": "metadata"
+  },
+  {
+   "track": {
+    "bpm_grid": 219.0,
+    "hint": "title"
+   },
+   "bpm": 146,
+   "source": "metadata:title_annotation"
+  },
+  {
+   "track": {
+    "bpm_grid": 132.0,
+    "bpm_analyzed": 176.0
+   },
+   "bpm": 132,
+   "source": "grid"
+  },
+  {
+   "track": {
+    "bpm_grid": 132.0,
+    "bpm_consensus": 176.0,
+    "bpm_consensus_sources": "metadata"
+   },
+   "bpm": 132,
+   "source": "grid"
+  },
+  {
+   "track": {
+    "bpm_grid": 92.5,
+    "bpm": 185
+   },
+   "bpm": 185,
+   "source": "grid"
+  },
+  {
+   "track": {
+    "bpm_grid": 68.0,
+    "bpm_analyzed": 272.0
+   },
+   "bpm": 272,
+   "source": "grid"
+  },
+  {
+   "track": {
+    "bpm_grid": 0,
+    "bpm_analyzed": 145
+   },
+   "bpm": 145,
+   "source": "local"
+  },
+  {
+   "track": {
+    "bpm_grid": "nan",
+    "bpm": 150
+   },
+   "bpm": 150,
+   "source": "metadata"
+  }
+ ]
+}
