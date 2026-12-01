@@ -928,7 +928,7 @@ export default function SetBuilder() {
               elsewhere={elsewhere}
               onUseCarried={offer => { if (setId !== null) applyCarry(setId, offer, { save: api.saveSetTransition, announce: () => window.dispatchEvent(new Event("cratemind:set-transition")) })
                 .then(() => toast.success("Η μετάβαση αντιγράφηκε σε αυτό το set"), () => toast.error("Δεν ήταν δυνατή η αντιγραφή της μετάβασης")); }}
-              onRateEnergy={(row, action) => { void writeRating(action, { id: row.track.id, title: row.track.title || row.track.file_name }, { energy: row.profile?.energy ?? null }); }}
+              onRateEnergy={(row, action) => { void writeRating(action, { id: row.track.id, title: row.track.title || row.track.file_name }, { energy: row.profile?.energy ?? null, darkness: row.profile?.darkness ?? null, melody: row.profile?.melody ?? null }); }}
               rowAction={track => (
                 <AddToOtherSetMenu track={track} sets={sets} currentSetId={setId} disabled={savingOrder}
                   addToSet={addToSet} onSetCreated={() => {

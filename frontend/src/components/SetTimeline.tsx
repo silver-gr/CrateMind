@@ -296,8 +296,8 @@ export default function SetTimeline({
               </div>
 
               {/* Fixed metadata columns stay aligned across every track. */}
-              {/* The DJ profile's three ratings, each in its own column behind its icon: energy can be rated here, darkness and
-                  melody are shown (and drop out first in a narrow row). Therapy keeps its one ten-step meter. */}
+              {/* The DJ profile's three ratings, each in its own column behind its icon: all three can be rated here when the page
+                  passes `onRateEnergy` (its name is older than the other two); darkness and melody drop out first in a narrow row. Therapy keeps its one ten-step meter. */}
               {libraryProfile === "dj" ? (<>
                 <div className="hidden w-24 shrink-0 items-center gap-1.5 md:flex" data-set-column="energy" data-no-track-drag={onRateEnergy ? "" : undefined}>
                   <Zap aria-hidden="true" className="size-3.5 shrink-0 text-cm-chartreuse" />
@@ -305,13 +305,17 @@ export default function SetTimeline({
                     className={cn("min-w-0 flex-1", onRateEnergy && "h-3")}
                     onChange={onRateEnergy ? (band) => onRateEnergy(row, bandAction("energy", band, "dj")) : undefined} />
                 </div>
-                <div className="hidden w-24 shrink-0 items-center gap-1.5 lg:flex" data-set-column="darkness">
+                <div className="hidden w-24 shrink-0 items-center gap-1.5 lg:flex" data-set-column="darkness" data-no-track-drag={onRateEnergy ? "" : undefined}>
                   <Moon aria-hidden="true" className="size-3.5 shrink-0 text-cm-violet" />
-                  <BandMeter scale="darkness" layout="meter" nativeTitle value={row.profile?.darkness} label={axisLabel("darkness", "dj")} className="min-w-0 flex-1" />
+                  <BandMeter scale="darkness" layout="meter" nativeTitle value={row.profile?.darkness} label={axisLabel("darkness", "dj")}
+                    className={cn("min-w-0 flex-1", onRateEnergy && "h-3")}
+                    onChange={onRateEnergy ? (band) => onRateEnergy(row, bandAction("darkness", band, "dj")) : undefined} />
                 </div>
-                <div className="hidden w-20 shrink-0 items-center gap-1.5 lg:flex" data-set-column="melody">
+                <div className="hidden w-20 shrink-0 items-center gap-1.5 lg:flex" data-set-column="melody" data-no-track-drag={onRateEnergy ? "" : undefined}>
                   <Music2 aria-hidden="true" className="size-3.5 shrink-0 text-cm-cyan" />
-                  <BandMeter scale="melody" layout="meter" nativeTitle value={row.profile?.melody} label="Μελωδία" className="min-w-0 flex-1" />
+                  <BandMeter scale="melody" layout="meter" nativeTitle value={row.profile?.melody} label="Μελωδία"
+                    className={cn("min-w-0 flex-1", onRateEnergy && "h-3")}
+                    onChange={onRateEnergy ? (band) => onRateEnergy(row, bandAction("melody", band, "dj")) : undefined} />
                 </div>
               </>) : (
                 <div className="hidden w-20 shrink-0 text-center md:block" data-set-column="energy" data-no-track-drag={onRateEnergy ? "" : undefined}>
@@ -321,7 +325,7 @@ export default function SetTimeline({
                 </div>
               )}
               <div className="hidden w-[68px] shrink-0 flex-col items-start font-mono text-[11px] leading-tight text-cm-muted sm:flex" data-set-column="tempo-duration">
-                <span className="whitespace-nowrap"><span style={{color: bpmColor(curBpm)}} className="text-[13px] font-semibold leading-tight tabular-nums">{curBpm?.toFixed(0) ?? "—"}</span>{curBpm != null && <span className="text-[10px] text-cm-text"> BPM</span>}</span>
+                <span className="whitespace-nowrap"><span style={{color: bpmColor(curBpm)}} className="text-[13px] font-semibold leading-tight tabular-nums">{curBpm?.toFixed(0) ?? "—"}</span>{curBpm != null && <span className="ml-[3px] text-[10px] text-cm-text">BPM</span>}</span>
                 <span className="text-xs text-cm-text tabular-nums">{fmtDur(row.track.duration)}</span>
               </div>
               <div className="hidden w-12 shrink-0 justify-start sm:flex" data-set-column="key">
