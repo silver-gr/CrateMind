@@ -119,7 +119,7 @@ export const STALE_DIM = "opacity-60 delay-200";
 const GRID_BORDER_L = "border-l border-cm-contrast/8";
 // The key as a pill filled with the key's colour (keyColor), dark text on it; the light theme's deeper colours take white text.
 // An uncertain key dims the whole pill, so its «?» stays as readable as the code ([&>span]: KeyLabel's own dimming is undone).
-const KEY_PILL = "inline-block rounded-[5px] px-1.5 text-[11px] font-bold leading-[18px] text-black/85 light:text-white [&>span]:opacity-100";
+const KEY_PILL = "inline-block rounded-[5px] px-1.5 text-xs font-bold leading-[19px] text-black/85 light:text-white [&>span]:opacity-100";
 
 /** Full-variant column descriptor — drives the grid template + header row in lockstep. */
 interface ColMeta {
@@ -313,7 +313,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                   className={cn(
                     HEAD_CLASS,
                     "relative h-full min-w-0 flex items-center",
-                    ["track", "bpm", "key"].includes(c.id) ? "justify-start text-left" : "justify-center text-center",
+                    ["track", "key"].includes(c.id) ? "justify-start text-left" : "justify-center text-center",
                     isDivider && GRID_BORDER_L,
                   )}
                 >
@@ -569,7 +569,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                       );
                       case "bpm": return (
                         <div key={id} role="cell" style={{ color: bpmColor(effectiveBpm(t)) }} title={bpmDescription(t)}
-                          className={cn(compact ? COMPACT_CELL_CLASS : CELL_CLASS, "flex h-full items-center font-mono tabular-nums text-cm-muted", compact ? "justify-center text-center" : "text-left", GRID_BORDER_L, compactActions && underActions)}>
+                          className={cn(compact ? COMPACT_CELL_CLASS : CELL_CLASS, "flex h-full items-center justify-center text-center font-mono tabular-nums text-cm-muted", !compact && "text-[13px]", GRID_BORDER_L, compactActions && underActions)}>
                           {effectiveBpm(t)?.toFixed(0) ?? "—"}
                         </div>
                       );
