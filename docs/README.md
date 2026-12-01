@@ -604,5 +604,12 @@ matches every track. End a folder with `/` to stop `Relax` matching
   (last N kept, `CRATEMIND_BACKUP_KEEP`).
 - Exports only ever write into the output folder; they never overwrite source
   files unless you pass `overwrite=true`.
-- All taste metadata lives in `data/cratemind.sqlite`; back it up via the
-  JSON-backup export for a portable canonical copy.
+- The desktop app restores a kept launch backup from Settings › «Σύστημα» ›
+  «Αντίγραφα ασφαλείας» › «Επαναφορά…»: it verifies the bundle, keeps a copy of
+  the present library that no prune deletes, restarts, and makes the swap at
+  start-up before the database is opened. A restore that cannot be made leaves
+  the library as it was and says why on the next start.
+- «Εξαγωγή metadata (JSON)» writes a JSON file for other tools and for
+  «Εισαγωγή metadata». It holds no cues, downbeats, beatgrids or crates, so it
+  is not a full backup; the full copy is the `.bundles` folder written beside
+  it, the same kind of bundle as the launch backups.

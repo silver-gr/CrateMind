@@ -29,6 +29,8 @@ import { DjayBeatgridCard } from "../components/DjayBeatgridCard";
 import { DesktopLibrarySettings } from "../components/DesktopLibrarySettings";
 import { LibraryRemovalSettings } from "../components/LibraryRemovalSettings";
 import { LibraryExchangeSettings } from "../components/LibraryExchangeSettings";
+import { BackupRestoreSettings } from "../components/BackupRestoreSettings";
+import { JSON_EXPORT_LABEL, jsonExportHelp } from "../lib/backups";
 import { VocabularySettings } from "../components/VocabularySettings";
 import { LlmSettings } from "../components/LlmSettings";
 import { NamesSettings } from "../components/NamesSettings";
@@ -240,7 +242,7 @@ export default function Settings() {
   async function backup() {
     try {
       const r = await api.exportArtifact("json-backup", { overwrite: true });
-      toast.success(`Το backup γράφτηκε → ${r.path}`);
+      toast.success(`Η εξαγωγή γράφτηκε → ${r.path}`);
     } catch (e) {
       toast.error((e as Error).message);
     }
@@ -745,18 +747,7 @@ export default function Settings() {
       case "system":
         return (
           <>
-            <SettingsCard id={anchorDomId("backup")} title="Backup">
-              <SettingRow
-                label={capabilities.complete_backup ? "Πλήρες backup" : "Εξαγωγή metadata"}
-                help={capabilities.complete_backup
-                  ? "Κράτησε το JSON μαζί με τον συνοδευτικό φάκελο για πλήρη επαναφορά της βιβλιοθήκης."
-                  : "Εξάγονται τα metadata. Η πλήρης επαναφορά της ενοποιημένης βιβλιοθήκης δεν υποστηρίζεται σε αυτή την εγκατάσταση."}
-              >
-                <SpecularButton onClick={backup} size="sm">
-                  <Download className="h-3.5 w-3.5" />
-                  {capabilities.complete_backup ? "Πλήρες backup" : "Εξαγωγή metadata (JSON)"}
-                </SpecularButton>
-              </SettingRow>
+            <SettingsCard id={anchorDomId("backup")} title="Αντίγραφα ασφαλείας">
               {isDesktopRuntime() && (
                 <SettingRow
                   label="Αντίγραφα ασφαλείας που κρατιούνται"
@@ -776,6 +767,14 @@ export default function Settings() {
                   </Select>
                 </SettingRow>
               )}
+              {isDesktopRuntime() && <BackupRestoreSettings />}
+              {/* Not a backup: the JSON has no cues, downbeats, beatgrids or crates. Its name and help say so. */}
+              <SettingRow label={JSON_EXPORT_LABEL} help={jsonExportHelp(isDesktopRuntime())}>
+                <SpecularButton onClick={backup} size="sm">
+                  <Download className="h-3.5 w-3.5" />
+                  Εξαγωγή JSON
+                </SpecularButton>
+              </SettingRow>
             </SettingsCard>
             {capabilities.library_exchange && <LibraryExchangeSettings desktop={!!capabilities.native_dialogs} />}
             <SettingsCard id={anchorDomId("status")} title="Κατάσταση">

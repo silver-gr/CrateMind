@@ -45,7 +45,7 @@ export function setMenuEntries(a: SetMenuActions): MenuEntry[] {
     {
       type: "sub", icon: Download, label: "Εξαγωγή", disabled: busy,
       entries: SET_EXPORTS.map(({ fmt, label }): MenuEntry => ({
-        type: "item", label: fmt === "json-backup" ? "JSON (αντίγραφο ασφαλείας)" : label, onSelect: () => a.exportAs(fmt),
+        type: "item", label: fmt === "json-backup" ? "JSON (metadata βιβλιοθήκης)" : label, onSelect: () => a.exportAs(fmt),
       })),
     },
     { type: "item", icon: Pencil, label: "Μετονομασία…", disabled: busy, onSelect: a.rename },

@@ -57,7 +57,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   {
     id: "system",
     label: "Σύστημα",
-    keywords: "backup αντίγραφο αντίγραφα ασφαλείας κρατιούνται ημέρες μέρες χώρος json μεταφορά άλλη συσκευή ανταλλαγή διαδρομές output κατάσταση υγεία βάση δεδομένων τελευταία εργασία ffprobe fpcalc σχετικά έκδοση άδεια συντελεστές λεξικό όρων",
+    keywords: "backup αντίγραφο αντίγραφα ασφαλείας κρατιούνται επαναφορά επαναφέρω ημέρες μέρες χώρος json εξαγωγή metadata μεταφορά άλλη συσκευή ανταλλαγή διαδρομές output κατάσταση υγεία βάση δεδομένων τελευταία εργασία ffprobe fpcalc σχετικά έκδοση άδεια συντελεστές λεξικό όρων",
   },
 ];
 
@@ -85,7 +85,7 @@ export const SETTINGS_ANCHORS: readonly SettingsAnchor[] = [
   { id: "names", section: "metadata", label: "Καθαρά ονόματα" },
   { id: "vocabularies", section: "metadata", label: "Λεξιλόγια" },
   { id: "old-fields", section: "metadata", label: "Παλιά πεδία" },
-  { id: "backup", section: "system", label: "Backup" },
+  { id: "backup", section: "system", label: "Αντίγραφα ασφαλείας" },
   { id: "status", section: "system", label: "Κατάσταση" },
 ];
 

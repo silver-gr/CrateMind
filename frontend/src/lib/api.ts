@@ -3,6 +3,7 @@ import type { DesktopConfig, LibraryRoot } from "./desktopRuntime";
 import type { ExchangePreview, ExchangeExport } from "./libraryExchange";
 import type { SetStoryReading } from "./setStory";
 import type { LlmSettingsView, LlmTestResult } from "./llmSettings";
+import type { BackupsOverview, RestoreRequested } from "./backups";
 import type {
   NameAnswer,
   NameAnswerInput,
@@ -509,6 +510,12 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+
+  // Settings › «Αντίγραφα ασφαλείας» (backend api/backups.py; desktop only, 501 on the web runner). The restore
+  // request changes nothing: the next start makes the swap.
+  backups: () => req<BackupsOverview>("/backups"),
+  restoreBackup: (name: string) => req<RestoreRequested>(`/backups/${encodeURIComponent(name)}/restore`, { method: "POST" }),
+  dismissRestoreOutcome: () => req<{ ok: boolean }>("/backups/outcome", { method: "DELETE" }),
 
   // Optional conversions from old profile fields (backend api/taste_conversions.py). A real call needs the count
   // the DJ confirmed (`expected`); the caller announces what was written (lib/tasteConversions.ts).

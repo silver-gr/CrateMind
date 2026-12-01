@@ -38,6 +38,7 @@ import { useMasterHostWatcher } from "../../lib/masterHost";
 import { useFxRack } from "../../lib/useFxRack";
 import { usePlayHistory } from "../../lib/usePlayHistory";
 import { useDeckRescue } from "../../lib/useDeckRescue";
+import { useRestoreOutcome } from "../../lib/useRestoreOutcome";
 import { installNativeMenuGuard } from "../../lib/nativeContextMenu";
 import PwaTitlebar from "./PwaTitlebar";
 import TopBar from "./TopBar";
@@ -54,6 +55,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   useFxRack(twoDeck);
   usePlayHistory();
   useDeckRescue();
+  useRestoreOutcome();
   // Desktop app: no webview menu («Reload») outside CrateMind's own menus and text.
   useEffect(() => installNativeMenuGuard(), []);
   const single = useResizable({
