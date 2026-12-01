@@ -42,6 +42,8 @@ export interface TrackMenuContext {
   edit?(track: Track): void;
   setStatus?(track: Track, status: string): void;
   bpm?(track: Track, action: BpmFactor | "reset"): void;
+  /** The same change for every track of a selection that can take it. */
+  bpmMany?(tracks: Track[], action: BpmFactor | "reset"): void;
   analyze?(tracks: Track[]): void;
   flowFinder?(track: Track): void;
   openArtist?(artist: string): void;
@@ -172,13 +174,24 @@ export function trackMenuEntries(track: Track, ctx: TrackMenuContext, placeItems
 
 /** Right-click on a checked row while two or more are checked: the menu acts on all of them, in table order. */
 export function selectionMenuEntries(tracks: Track[], ctx: TrackMenuContext): MenuEntry[] {
-  const { analyze, bulkEdit, clearSelection, remove } = ctx;
+  const { analyze, bpmMany, bulkEdit, clearSelection, remove } = ctx;
+  const withBpm = tracks.some(track => effectiveBpm(track) != null);
+  const byHand = tracks.some(track => !!track.bpm_consensus_sources?.startsWith("manual:"));
   return tidy([
     { type: "label", label: `${tracks.length.toLocaleString("el-GR")} επιλεγμένα κομμάτια` },
     ownSetEntry(tracks, ctx),
     setsEntry(tracks, ctx),
     SEPARATOR,
     bulkEdit && { type: "item", icon: Layers, label: "Μαζική επεξεργασία…", onSelect: bulkEdit },
+    bpmMany && {
+      type: "sub", icon: Gauge, label: "BPM",
+      entries: tidy([
+        { type: "label", label: "Μόνο στο CrateMind, όχι στα tags ή στο djay" },
+        { type: "item", label: "Μισό BPM (×½)", ...disabledBy(!withBpm && MENU_REASONS.noBpm), onSelect: () => bpmMany(tracks, 0.5) },
+        { type: "item", label: "Διπλό BPM (×2)", ...disabledBy(!withBpm && MENU_REASONS.noBpm), onSelect: () => bpmMany(tracks, 2) },
+        byHand && { type: "item", label: "Επαναφορά αυτόματου BPM", onSelect: () => bpmMany(tracks, "reset") },
+      ]),
+    },
     analyze && { type: "item", icon: Activity, label: "Ανάλυση BPM…", onSelect: () => analyze(tracks) },
     SEPARATOR,
     { type: "item", icon: Copy, label: "Αντιγραφή λίστας", onSelect: () => ctx.copy(tracks.map(trackLine).join("\n")) },

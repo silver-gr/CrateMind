@@ -54,6 +54,39 @@ export function changeBpm(track: Track, action: Action, onDone?: () => void): vo
   send(request).then(result => announce(result, request)).then(() => onDone?.(), error => { toast.error(apiMessage(error)); });
 }
 
+/** The tracks of a selection one press can change: ×½ and ×2 need a BPM, a reset a BPM set by hand. */
+export function bpmTargets(tracks: readonly Track[], action: Action): Track[] {
+  return tracks.filter(track => action === "reset" ? !!track.bpm_consensus_sources?.startsWith("manual:") : effectiveBpm(track) != null);
+}
+
+const MANY_LABEL: Record<string, string> = { "0.5": "Μισό BPM (×½)", "2": "Διπλό BPM (×2)", reset: "Επαναφορά αυτόματου BPM" };
+
+/**
+ * ×½, ×2 or a reset for a whole selection (the selection menu; v1.0 audit, should 32): one request per track, in turn, the
+ * same route as the single change, then ONE toast with the counts and one «Αναίρεση» for all of them.
+ */
+export async function changeBpmMany(tracks: readonly Track[], action: Action, onDone?: (ids: number[]) => void): Promise<void> {
+  const requests = bpmTargets(tracks, action).map(track => requestFor(track, action));
+  const done: Request[] = [];
+  let failed = 0;
+  for (const request of requests) {
+    try { publish(await send(request)); done.push(request); }
+    catch { failed += 1; }
+  }
+  const skipped = tracks.length - requests.length;
+  const notes = [
+    failed > 0 ? `Δεν άλλαξαν ${failed.toLocaleString("el-GR")} (σφάλμα).` : null,
+    skipped > 0 ? `${skipped.toLocaleString("el-GR")} ${action === "reset" ? "δεν είχαν BPM με το χέρι" : "δεν έχουν BPM"}.` : null,
+    action === "reset" ? null : "Αποθηκεύτηκε μόνο στο CrateMind, όχι στα tags ή στο djay.",
+  ].filter(Boolean).join(" ");
+  if (done.length === 0) { toast.error(`${MANY_LABEL[String(action)]}: δεν άλλαξε κανένα κομμάτι.`, { description: notes || undefined }); return; }
+  toast(`${MANY_LABEL[String(action)]} σε ${done.length.toLocaleString("el-GR")} ${done.length === 1 ? "κομμάτι" : "κομμάτια"}`, {
+    description: notes || undefined,
+    action: action === "reset" ? undefined : { label: "Αναίρεση", onClick: () => done.forEach(undo) },
+  });
+  onDone?.(done.map(request => request.trackId));
+}
+
 /** «×½ / ×2» and «Επαναφορά BPM» for one track: deck, «Χαρακτηρισμός tracks» and the Library card. */
 export function BpmOctaveButtons({ track, compact = false }: { track: Track; compact?: boolean }) {
   const [busy, setBusy] = useState(false);

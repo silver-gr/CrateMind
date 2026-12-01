@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { AnalyzeBpmDialog } from "../../components/AnalyzeBpmDialog";
-import { changeBpm } from "../../components/BpmOctaveButtons";
+import { changeBpm, changeBpmMany } from "../../components/BpmOctaveButtons";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../../components/ui/dialog";
 import { Input } from "../../components/ui/input";
@@ -161,6 +161,7 @@ export function useTrackMenu(options: TrackMenuOptions): {
         }),
         // The place shows the new BPM (Set Builder reloads its set).
         bpm: (track, action) => changeBpm(track, action, () => live.current.options.onChanged?.([track.id])),
+        bpmMany: (tracks, action) => void changeBpmMany(tracks, action, ids => live.current.options.onChanged?.(ids)),
         analyze: capabilities.analysis ? tracks => { setAnalyzeIds(tracks.map(track => track.id)); setAnalyzeOpen(true); } : undefined,
         flowFinder: o.flowFinder,
         openArtist: o.openArtist ?? (artist => navigate("/library?q=" + encodeURIComponent(`artist:"${artist}"`))),
