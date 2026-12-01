@@ -29,7 +29,13 @@ struct Host {
     retry: AtomicBool,
 }
 struct Diagnostic(Mutex<Option<String>>);
-fn startup_url() -> tauri::Url { tauri::Url::parse("tauri://localhost/index.html").unwrap() }
+// The bundled startup page. Tauri serves it at tauri://localhost on macOS and Linux but at http://tauri.localhost on
+// Windows: WebView2 gets a navigate's address unchanged (wry rewrites only the first one), so the tauri:// form would go
+// nowhere there on every restart after the first (security.rs accepts both forms).
+fn startup_url_for(windows: bool) -> tauri::Url {
+    tauri::Url::parse(if windows { "http://tauri.localhost/index.html" } else { "tauri://localhost/index.html" }).unwrap()
+}
+fn startup_url() -> tauri::Url { startup_url_for(cfg!(windows)) }
 // Unload the app page in main (stops audio), hide it, and show the reset splash card.
 fn show_splash(window: &tauri::WebviewWindow) -> tauri::Result<()> {
     window.navigate(startup_url())?;
@@ -530,7 +536,17 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::{menu_script, splash_origin, splash_size, SPLASH_SIZE, SPLASH_SIZE_LARGE};
+    use super::{menu_script, splash_origin, splash_size, startup_url_for, SPLASH_SIZE, SPLASH_SIZE_LARGE};
+    use crate::security;
+    #[test]
+    fn the_startup_page_address_is_the_one_each_platform_serves() {
+        assert_eq!(startup_url_for(false).as_str(), "tauri://localhost/index.html");
+        assert_eq!(startup_url_for(true).as_str(), "http://tauri.localhost/index.html");
+        for windows in [false, true] {
+            assert!(security::is_startup_document(&startup_url_for(windows)), "{windows}");
+            assert!(!security::is_retry_request(&startup_url_for(windows)), "{windows}");
+        }
+    }
     #[test]
     fn menu_items_ask_the_page_and_never_load_it() {
         assert_eq!(menu_script("about").as_deref(), Some("window.dispatchEvent(new Event('cm:about'))"));
