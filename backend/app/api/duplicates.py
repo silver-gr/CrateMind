@@ -47,6 +47,7 @@ def list_duplicates(status: str = "needs_review", session: Session = Depends(get
                 "bpm": effective_bpm(tr),
                 "extension": tr.extension,
                 "absolute_path": tr.absolute_path,
+                "missing": bool(tr.missing),
             })
         # A suggestion only: nothing is preselected, and no file is ever deleted.
         out.append({"id": g.id, "reason": g.reason, "status": g.status, "tracks": members,

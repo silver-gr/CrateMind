@@ -25,6 +25,15 @@ def _artwork_cache_dir() -> Path:
     return d
 
 
+def forget(track_ids) -> None:
+    """Drop CrateMind's own cached covers of tracks whose records are gone (the cache is keyed by track id, and an
+    id can be given out again). Only files in the cache folder, named by an integer id; never an audio file."""
+    cache_dir = _artwork_cache_dir()
+    for track_id in track_ids:
+        for suffix in ("jpg", "png", "none"):
+            (cache_dir / f"{int(track_id)}.{suffix}").unlink(missing_ok=True)
+
+
 def extract_embedded_artwork(audio_path: str) -> Optional[Tuple[bytes, str]]:
     """Extract embedded artwork bytes and MIME type from an audio file using mutagen.
 

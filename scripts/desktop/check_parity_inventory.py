@@ -421,7 +421,18 @@ FOLLOWUP_ROUTES = [{
      "backend/tests/test_taste_conversions.py::test_conversion_routes_count_write_and_refuse"),
     ("POST", "/api/taste-conversions/batches/{batch_id}/undo",
      "backend/tests/test_taste_conversions.py::test_undo_restores_exactly_and_keeps_later_changes"),
-)]
+)] + [{
+    # «Αφαίρεση από τη βιβλιοθήκη»: removes track records (missing tracks, a switched-off folder's tracks, a
+    # selection) with every catalog row that names them, counted first, after a verified bundle in the backup
+    # folder, with audit rows; retires their local observations in the identity library. No audio file is
+    # opened, moved or deleted.
+    "method": method,
+    "path": "/api/library-removal",
+    "profiles": ["web", "desktop-core"],
+    "desktop_guard": "read_source_cache_only" if method == "GET" else "allow_shared",
+    "verification_owner": "library_removal",
+    "oracle": "backend/tests/test_library_removal.py::test_removal_routes_count_write_and_refuse",
+} for method in ("GET", "POST")]
 # Separately authorized changes to a captured route's desktop disposition. They
 # are applied to copies by effective_routes(); the historical capture keeps its
 # original classification.
