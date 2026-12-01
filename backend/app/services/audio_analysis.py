@@ -659,12 +659,31 @@ def _unscored_grid():
     one measured before the score was stored (2026-11-27). The only-new grid phase measures it again,
     once: whatever a measurement stores no longer matches (a grid found carries its score, "no grid"
     has no anchor), and a failed decode stores nothing, so it is tried again like any other. It is
-    measured in its own octave (`detect_grids`), so a ×½ or ×2 pressed since keeps its grid. The
+    measured with the hint `refill_octave` chooses, so it comes out as the grid it was. The
     coalesces keep it from ever being NULL, so `detect_grids` reads it as true or false."""
     grid = TrackBeatgrid
     return and_(grid.source == beatgrid_detect.SOURCE, grid.source_version == beatgrid_detect.VERSION,
                 grid.anchor_s.is_not(None), func.coalesce(grid.bpm, 0) > 0,
                 func.coalesce(grid.confidence, 0) >= beatgrid_detect.MIN_CONFIDENCE, grid.downbeat_confidence.is_(None))
+
+
+def refill_octave(grid_bpm: Optional[float], hint_bpm: Optional[float]) -> Optional[float]:
+    """The detector's octave hint for a grid measured again only for its bar-line score, when it must
+    differ from the track's tempo without the grid (`hint_bpm`, the hint of the first measurement):
+    the stored grid tempo, only where `hint_bpm` lies in another octave (a ×½ or ×2 pressed since,
+    or a corrected tag); else None, and the detector takes `hint_bpm` as it did the first time.
+    Both halves are measured on one library of 4,278 such grids (2026-11-30 and 2026-12-01):
+    - the stored tempo as the hint for every refill changed 7 grids that the plain hint reproduces
+      byte for byte (6 beat lists, whose `bpm` is a summary, and a steady grid whose stored tempo
+      is a hair off its hint), so the stored tempo is not a safe hint in general;
+    - the plain hint moved 4 of 5 grids tried whose track tempo is an octave off the grid (56 such
+      tracks), and the stored tempo kept all 56.
+    With this rule a full run on a copy of that library gave all 4,278 grids back byte for byte
+    (56 on the stored tempo). Re-measure on every grid, not a sample, before changing it."""
+    if not grid_bpm or not hint_bpm or grid_bpm <= 0 or hint_bpm <= 0:
+        return None
+    off_octave = abs(beatgrid_detect.fold_bpm(grid_bpm, hint_bpm) - grid_bpm) / grid_bpm > 0.01
+    return grid_bpm if off_octave else None
 
 
 def _off_octave_structures(session) -> list[int]:
@@ -755,8 +774,8 @@ def _grid_for(path: str, duration: float | None, hint_bpm: float | None, octave_
               ) -> tuple[Optional[beatgrid_detect.GridResult], Optional[track_structure.Structure] | Exception]:
     """One file's grid and, along it, its structure (one read-only decode, one transform).
     (None, None): nothing to fit. A structure that fails comes back as its exception, so the grid
-    is still stored. `octave_bpm`: a stored grid's tempo, which then chooses the grid's octave in
-    place of the hint; the structure still folds onto the hint. Runs on a pool thread."""
+    is still stored. `octave_bpm`: a stored grid's tempo that `refill_octave` picked, which then chooses
+    the grid's octave in place of the hint; the structure still folds onto the hint. Runs on a pool thread."""
     if duration is not None and not beatgrid_detect.MIN_SECONDS <= duration <= beatgrid_detect.MAX_SECONDS:
         return None, None  # known too short or too long: do not decode it at all
     audio = decode_audio(path, seconds=beatgrid_detect.MAX_SECONDS + 1, lead_in=mp3_timing.lead_in_shift(path))
@@ -837,7 +856,7 @@ def detect_grids(session, track_ids: list[int], *, force: bool = False, job=None
         return {"grids": 0, "grids_failed": 0, "structures": 0, "structures_failed": 0}
     tracks = session.exec(select(Track).where(ids_in(Track.id, track_ids))).all()
     # A row not marked with the deck's time zero is one _off_timeline_grids found off it: measured again,
-    # and so is a served grid without its bar-line score, in its own octave (`refill`: its tempo).
+    # and so is a served grid without its bar-line score, with the hint `refill_octave` gives (`refill`: its tempo).
     rows = [] if force else session.exec(select(TrackBeatgrid, _unscored_grid()).where(
         ids_in(TrackBeatgrid.track_id, track_ids), TrackBeatgrid.source == beatgrid_detect.SOURCE,
         TrackBeatgrid.source_version == beatgrid_detect.VERSION, TrackBeatgrid.source_uuid == mp3_timing.TIMELINE)).all()
@@ -852,9 +871,10 @@ def detect_grids(session, track_ids: list[int], *, force: bool = False, job=None
                 continue                                    # its folder is switched off: left as it is
             if row is None:
                 # The octave hint leaves the stored grid tempo out, so a rebuild never feeds on its own result.
-                # A grid measured again for its score keeps its octave, as a ×½ or ×2 keeps the grid.
-                args = (path, t.duration, effective_bpm(t, include_grid=False)) + ((refill[t.id],) if t.id in refill else ())
-                futures[ex.submit(after_decks(_grid_for), *args)] = (t.id, True)
+                # A grid measured again for its score gets that same hint, or its own octave when the hint left it.
+                hint = effective_bpm(t, include_grid=False)
+                octave = refill_octave(refill.get(t.id), hint)
+                futures[ex.submit(after_decks(_grid_for), path, t.duration, hint, *((octave,) if octave else ()))] = (t.id, True)
             elif row.anchor_s is None or not row.bpm or (row.confidence or 0) < beatgrid_detect.MIN_CONFIDENCE:
                 _store_structure(session, t.id, None)       # no grid a deck would use: nothing to decode
             else:

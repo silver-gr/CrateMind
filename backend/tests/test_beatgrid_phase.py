@@ -569,17 +569,46 @@ def test_an_unscored_grid_that_gives_no_grid_now_is_not_measured_for_ever(db, gr
     assert [c[0] for c in grid_calls] == ["/lib/broken.wav"]                    # tried again, as any failed decode
 
 
-def test_an_unscored_grid_keeps_its_octave_after_a_half_or_double(db, grid_calls):
+def test_an_unscored_grid_is_measured_with_the_tracks_own_tempo_unless_that_is_another_octave(db, grid_calls):
     """A ×2 pressed since the grid was measured: the grid is measured again in its own octave (115, as a ×½ or
-    ×2 keeps the grid), while the structure folds onto the track's tempo (230). A grid that is not refilled
-    gets no octave of its own."""
+    ×2 keeps the grid), while the structure folds onto the track's tempo (230). A refill whose tempo is in the
+    grid's octave gets the hint its first measurement had and no octave, and so does a grid that is not refilled."""
     track = _current(db, "/lib/doubled.wav", **{**SERVED, "bpm": 115.0})
     track.bpm_consensus, track.bpm_consensus_sources = 230.0, "manual:double"
     db.add(track); db.commit()
+    near = _current(db, "/lib/near.wav", **{**SERVED, "bpm": 205.0})          # a beat list's summary tempo
+    near.bpm_analyzed = 180.02
+    db.add(near); db.commit()
     new = Track(absolute_path="/lib/fresh.wav", bpm_analyzed=128.0)
     db.add(new); db.commit()
-    aa.detect_grids(db, [track.id, new.id])
-    assert sorted(grid_calls) == [("/lib/doubled.wav", None, 230.0, 115.0), ("/lib/fresh.wav", None, 128.0)]
+    aa.detect_grids(db, [track.id, near.id, new.id])
+    assert sorted(grid_calls) == [("/lib/doubled.wav", None, 230.0, 115.0), ("/lib/fresh.wav", None, 128.0),
+                                  ("/lib/near.wav", None, 180.02)]
+
+
+# (stored grid tempo, the track's tempo without the grid) of the seven grids an owner's run changed on
+# 2026-12-01 while the stored tempo was the hint; the plain hint reproduces each one byte for byte.
+SAME_OCTAVE = [(140.0, 140.04), (220.0, 221.0), (199.0, 199.0), (205.0, 180.0), (185.0, 185.9), (136.0, 136.0),
+               (186.0, 186.0)]
+# A ×½ or ×2 pressed (or a tag corrected) since the grid was measured: the plain hint would move the grid.
+OFF_OCTAVE = [(115.0, 230.0), (140.0, 70.0), (87.5, 175.0), (148.0, 74.0), (72.0, 144.6), (150.0, 37.5)]
+
+
+@pytest.mark.parametrize("grid_bpm, hint", SAME_OCTAVE)
+def test_a_refill_in_the_tracks_octave_takes_no_octave_of_its_own(grid_bpm, hint):
+    assert aa.refill_octave(grid_bpm, hint) is None
+
+
+@pytest.mark.parametrize("grid_bpm, hint", OFF_OCTAVE)
+def test_a_refill_an_octave_off_the_tracks_tempo_keeps_the_stored_octave(grid_bpm, hint):
+    assert aa.refill_octave(grid_bpm, hint) == grid_bpm
+
+
+def test_a_refill_without_a_tempo_or_a_stored_tempo_takes_no_octave():
+    assert aa.refill_octave(140.0, None) is None and aa.refill_octave(140.0, 0.0) is None
+    assert aa.refill_octave(None, 140.0) is None and aa.refill_octave(0.0, 140.0) is None
+    assert aa.refill_octave(140.0, 141.3) is None and aa.refill_octave(140.0, 139.0) is None    # same octave, off by under 1%
+    assert aa.refill_octave(140.0, 110.0) is None and aa.refill_octave(140.0, 190.0) is None    # no octave is nearer
 
 
 def test_the_stored_octave_chooses_the_grid_and_the_hint_folds_the_structure(monkeypatch):
