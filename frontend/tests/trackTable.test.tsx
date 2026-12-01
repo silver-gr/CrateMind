@@ -55,8 +55,10 @@ describe("TrackTable candidate panel layout", () => {
     expect(html.match(/overflow-x-hidden/g)).toHaveLength(1);
     // The compact header sits above the scroller (so the scroller can carry the scroll fade without fading or un-blurring a
     // sticky header): both reserve the same stable gutter, and the panel never scrolls sideways, so their columns line up.
-    expect(html.match(/\[scrollbar-gutter:stable\]/g)).toHaveLength(2);
-    expect(html).toContain("shrink-0 overflow-y-hidden [scrollbar-gutter:stable]");
+    // The rows' scroller reserves its scrollbar; the header above it stays clear by the scrollbar's known 10 px (the app's
+    // WebKit reserved a wider gutter for scrollbar-gutter on the header, which shifted the captions off their columns).
+    expect(html.match(/\[scrollbar-gutter:stable\]/g)).toHaveLength(1);
+    expect(html).toContain('data-compact-head="" class="shrink-0 pr-[10px]"');
     expect(html).not.toContain("sticky top-0");
     expect(html).toContain("scroll-fade-y overflow-x-hidden");
     expect(html.indexOf('role="columnheader"')).toBeLessThan(html.indexOf("scroll-fade-y"));

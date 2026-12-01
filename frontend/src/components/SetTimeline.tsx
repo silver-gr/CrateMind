@@ -296,29 +296,30 @@ export default function SetTimeline({
               </div>
 
               {/* Fixed metadata columns stay aligned across every track. */}
-              <div className={cn("hidden shrink-0 text-center", libraryProfile === "dj" ? "w-24 flex-col justify-center gap-1 md:flex" : "w-20 md:block")} data-set-column="energy" data-no-track-drag={onRateEnergy ? "" : undefined}>
-                {libraryProfile === "dj" ? (<>
-                  {/* The three ratings, each behind its icon: energy can be rated here, darkness and melody are shown. */}
-                  <span className="flex items-center gap-1">
-                    <Zap aria-hidden="true" className="size-3 shrink-0 text-cm-chartreuse" />
-                    <BandMeter scale="energy" layout="meter" nativeTitle value={row.profile?.energy} label={axisLabel("energy", "dj")}
-                      className={cn("min-w-0 flex-1", onRateEnergy && "h-3")}
-                      onChange={onRateEnergy ? (band) => onRateEnergy(row, bandAction("energy", band, "dj")) : undefined} />
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <Moon aria-hidden="true" className="size-3 shrink-0 text-cm-violet" />
-                    <BandMeter scale="darkness" layout="meter" nativeTitle value={row.profile?.darkness} label={axisLabel("darkness", "dj")} className="min-w-0 flex-1" />
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <Music2 aria-hidden="true" className="size-3 shrink-0 text-cm-cyan" />
-                    <BandMeter scale="melody" layout="meter" nativeTitle value={row.profile?.melody} label="Μελωδία" className="min-w-0 flex-1" />
-                  </span>
-                </>) : (
+              {/* The DJ profile's three ratings, each in its own column behind its icon: energy can be rated here, darkness and
+                  melody are shown (and drop out first in a narrow row). Therapy keeps its one ten-step meter. */}
+              {libraryProfile === "dj" ? (<>
+                <div className="hidden w-24 shrink-0 items-center gap-1.5 md:flex" data-set-column="energy" data-no-track-drag={onRateEnergy ? "" : undefined}>
+                  <Zap aria-hidden="true" className="size-3.5 shrink-0 text-cm-chartreuse" />
+                  <BandMeter scale="energy" layout="meter" nativeTitle value={row.profile?.energy} label={axisLabel("energy", "dj")}
+                    className={cn("min-w-0 flex-1", onRateEnergy && "h-3")}
+                    onChange={onRateEnergy ? (band) => onRateEnergy(row, bandAction("energy", band, "dj")) : undefined} />
+                </div>
+                <div className="hidden w-24 shrink-0 items-center gap-1.5 lg:flex" data-set-column="darkness">
+                  <Moon aria-hidden="true" className="size-3.5 shrink-0 text-cm-violet" />
+                  <BandMeter scale="darkness" layout="meter" nativeTitle value={row.profile?.darkness} label={axisLabel("darkness", "dj")} className="min-w-0 flex-1" />
+                </div>
+                <div className="hidden w-20 shrink-0 items-center gap-1.5 lg:flex" data-set-column="melody">
+                  <Music2 aria-hidden="true" className="size-3.5 shrink-0 text-cm-cyan" />
+                  <BandMeter scale="melody" layout="meter" nativeTitle value={row.profile?.melody} label="Μελωδία" className="min-w-0 flex-1" />
+                </div>
+              </>) : (
+                <div className="hidden w-20 shrink-0 text-center md:block" data-set-column="energy" data-no-track-drag={onRateEnergy ? "" : undefined}>
                   <Segmented value={row.profile?.energy} max={10} ramp="energy" className={cn("w-full", onRateEnergy && "h-3")} ariaLabel={axisLabel("energy", libraryProfile)}
-                    title={onRateEnergy ? `${axisLabel("energy", libraryProfile)} ${row.profile?.energy ?? "—"} · κλικ για βαθμολογία` : undefined}
-                    onChange={onRateEnergy ? (value) => onRateEnergy(row, ratingAction("energy", value, libraryProfile)) : undefined} />
-                )}
-              </div>
+                      title={onRateEnergy ? `${axisLabel("energy", libraryProfile)} ${row.profile?.energy ?? "—"} · κλικ για βαθμολογία` : undefined}
+                      onChange={onRateEnergy ? (value) => onRateEnergy(row, ratingAction("energy", value, libraryProfile)) : undefined} />
+                </div>
+              )}
               <div className="hidden w-[68px] shrink-0 flex-col items-start font-mono text-[11px] leading-tight text-cm-muted sm:flex" data-set-column="tempo-duration">
                 <span className="whitespace-nowrap"><span style={{color: bpmColor(curBpm)}} className="text-[13px] font-semibold leading-tight tabular-nums">{curBpm?.toFixed(0) ?? "—"}</span>{curBpm != null && <span className="text-[10px] text-cm-text"> BPM</span>}</span>
                 <span className="text-xs text-cm-text tabular-nums">{fmtDur(row.track.duration)}</span>

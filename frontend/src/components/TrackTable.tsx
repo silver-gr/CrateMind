@@ -371,7 +371,9 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
     <div role="table" aria-rowcount={rowCount} className={cn("flex h-full min-w-0 flex-col overflow-hidden", compact ? "w-full max-w-full" : "relative rounded-t-2xl [&:has([data-table-head]:hover)_[data-columns-button]]:opacity-100")}>
       {!compact && <ColumnsButton className="absolute right-3.5 top-1.5 z-30 bg-cm-bg-2/80 opacity-0 backdrop-blur-sm transition-opacity hover:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100" />}
       {!compact && <span aria-hidden data-table-top className="pointer-events-none absolute inset-x-0 top-0 z-30 h-4 rounded-t-2xl border-x border-t border-cm-border" />}
-      {compact && <div className="shrink-0 overflow-y-hidden [scrollbar-gutter:stable]">{header}</div>}
+      {/* The header keeps clear of the rows' scrollbar by its known width (10 px, index.css ::-webkit-scrollbar): the app's
+          WebKit reserved a wider gutter for `scrollbar-gutter: stable` here, which put the captions 5 px left of their columns. */}
+      {compact && <div data-compact-head className="shrink-0 pr-[10px]">{header}</div>}
       {/* scroll viewport; one menu for all rows (found by data-track-index) and column headers (data-column-id) */}
       <ActionContextMenu menu={eitherMenu(rowMenu, headerMenu)} rowSelector="[data-track-index],[data-column-id]"
         pick={row => {
