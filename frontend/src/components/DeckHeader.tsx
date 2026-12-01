@@ -156,7 +156,7 @@ export function DeckHeader({ deck, mirrored = false, playing = false, track, tim
         playing ring and glow spill past the cover's edges; the title and artist clip and truncate on their own. */}
     <ActionContextMenu pick={pickDeck} menu={menu}>
     <div data-deck-cover={deck} style={{ width: `clamp(64px, 20cqw - 36px, ${coverSize}px)` }} className={cn("flex h-full min-h-0 shrink-0 flex-col justify-center gap-2 @max-[540px]/player:hidden", mirrored ? "order-2" : "order-3")}>
-      <Artwork seed={track.id} trackId={track.id} className={cn("aspect-square w-full shrink-0 rounded-xl object-cover outline outline-1 -outline-offset-1 outline-cm-contrast/10 transition-shadow duration-200",
+      <Artwork seed={track.id} trackId={track.id} revision={track.modified_time} className={cn("aspect-square w-full shrink-0 rounded-xl object-cover outline outline-1 -outline-offset-1 outline-cm-contrast/10 transition-shadow duration-200",
         playing && "shadow-[0_0_0_2px_color-mix(in_oklch,var(--deck)_70%,transparent),0_0_14px_color-mix(in_oklch,var(--deck)_40%,transparent)]")} />
       <div className="min-w-0">
         <div className="@container overflow-hidden text-sm font-semibold leading-[1.3] tracking-[-0.01em] text-cm-text" title={label}><span className="cm-marquee">{label}</span></div>

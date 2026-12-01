@@ -16,6 +16,17 @@ const HUES = [205, 252, 300, 340, 128, 78, 18]; // cm cyan/blue/violet/magenta/c
 const failedArtworkIds = new Set<number>();
 const loadedArtworkIds = new Set<number>();
 
+/** Tracks left the library: their ids can be given to other files, whose covers must be asked for again. */
+export function forgetArtwork(trackIds: readonly number[]): void {
+  for (const id of trackIds) { failedArtworkIds.delete(id); loadedArtworkIds.delete(id); }
+}
+
+/** The cover's address. The response is cached as immutable for a week, so `revision` (the file's modified time, as
+ * the detail waveform uses it) is part of the address: another file under the same track id never shows this cover. */
+export function artworkSrc(trackId: number, revision?: number | null): string {
+  return revision == null ? `/api/tracks/${trackId}/artwork` : `/api/tracks/${trackId}/artwork?v=${revision}`;
+}
+
 function hash(seed: string | number): number {
   const s = String(seed);
   let h = 2166136261;
@@ -29,6 +40,8 @@ function hash(seed: string | number): number {
 export interface ArtworkProps {
   seed: string | number;
   trackId?: number;
+  /** The track's `modified_time`; see `artworkSrc`. */
+  revision?: number | null;
   delayMs?: number;
   className?: string;
   circle?: boolean;
@@ -39,6 +52,7 @@ export interface ArtworkProps {
 export function Artwork({
   seed,
   trackId: explicitTrackId,
+  revision,
   delayMs = 0,
   className,
   circle = false,
@@ -114,7 +128,7 @@ export function Artwork({
       {/* Real artwork img if available */}
       {shouldRenderImg && (
         <img
-          src={`/api/tracks/${trackId}/artwork`}
+          src={artworkSrc(trackId, revision)}
           alt={alt}
           loading="lazy"
           decoding="async"

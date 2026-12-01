@@ -11,6 +11,8 @@ import { useTrackStructureState } from "./trackStructureStore";
 import type { Track } from "./types";
 
 const measuredCache = new Map<number, boolean>();
+/** Tracks left the library: their ids can be given to other files. */
+export function forgetGridMeasured(trackIds: readonly number[]): void { for (const id of trackIds) measuredCache.delete(id); }
 
 /** Whether the analysis measured the track's own grid: undefined while loading, null when the read failed (asked again on the next track load). */
 export function useGridMeasured(trackId: number | null): boolean | null | undefined {

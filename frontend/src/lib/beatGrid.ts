@@ -285,6 +285,8 @@ const dtoCache = new Map<number, BeatGridDto | null>();
 
 /** Forget cached grids so decks pick up an import/removal on their next load. */
 export function clearBeatGridCache(): void { dtoCache.clear(); }
+/** Tracks left the library: only their grids go (a loaded deck's grid stays), since their ids can be given out again. */
+export function forgetBeatGrids(trackIds: readonly number[]): void { for (const id of trackIds) dtoCache.delete(id); }
 
 /** The stored beat grid for a track: undefined while loading, null when it has none. Found grids are cached per track id; a failed request counts as none. */
 export function useBeatGridDtoState(trackId: number | null): BeatGridDto | null | undefined {

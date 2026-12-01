@@ -28,6 +28,9 @@ function storeFor(trackId: number): DownbeatStore {
   return store;
 }
 
+/** Tracks left the library: their ids can be given to other files, so nothing kept under them may be shown again. */
+export function forgetDownbeats(trackIds: readonly number[]): void { for (const id of trackIds) stores.delete(id); }
+
 function publish(store: DownbeatStore, patch: Partial<DownbeatSnapshot>) {
   store.snapshot = { ...store.snapshot, ...patch };
   store.listeners.forEach(listener => listener());

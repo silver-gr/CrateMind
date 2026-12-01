@@ -174,7 +174,9 @@ describe("the one flow", () => {
 
   test("counts first, writes only the confirmed count, and names the decks' tracks on both calls", () => {
     expect(hook).toContain("api.removeFromLibrary(body(subject, { dry_run: true }))");
-    expect(hook).toContain("api.removeFromLibrary(body(pending.subject, { expected: pending.expected }))");
+    // The count and which tracks it stood for (the dry run's digest): the same number of other tracks is refused.
+    expect(hook).toContain("setPending({ subject, expected: dry.count, digest: dry.digest, text:");
+    expect(hook).toContain("api.removeFromLibrary(body(pending.subject, { expected: pending.expected, digest: pending.digest }))");
     expect(hook).toContain("deck_track_ids: decks");
     expect(hook).toContain("[A.track?.id, B.track?.id]");
     // An empty count opens no dialog; a refusal is the backend's own Greek, without its status code.

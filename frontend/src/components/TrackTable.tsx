@@ -529,7 +529,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                         </div>
                       ) : (
                         <div key={id} role="cell" className="flex min-w-0 items-center gap-2.5 px-3">
-                          <Artwork seed={t.id} trackId={t.id} delayMs={150} className="h-8 w-8" glyph={false} />
+                          <Artwork seed={t.id} trackId={t.id} revision={t.modified_time} delayMs={150} className="h-8 w-8" glyph={false} />
                           <div className="min-w-0">
                             <div className="truncate text-cm-text">
                               {playedIds?.has(t.id) && (

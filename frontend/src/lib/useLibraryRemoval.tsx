@@ -19,6 +19,7 @@ import {
   type RemovalSubject,
 } from "./libraryRemoval";
 import { usePlayer } from "./player";
+import { followRemovalInMix, forgetRemovedTracks } from "./removedTracks";
 import type { LibraryRemovalRequest, LibraryRemovalResult, LibraryRemovalScope } from "./types";
 
 function scopeOf(subject: RemovalSubject): LibraryRemovalScope {
@@ -41,11 +42,11 @@ export function useLibraryRemoval(onRemoved?: (result: LibraryRemovalResult) => 
   const { slots } = usePlayer();
   const [counting, setCounting] = useState(false);
   const [writing, setWriting] = useState(false);
-  const [pending, setPending] = useState<{ subject: RemovalSubject; expected: number; text: RemovalConfirm } | null>(null);
+  const [pending, setPending] = useState<{ subject: RemovalSubject; expected: number; digest: string; text: RemovalConfirm } | null>(null);
   const live = useRef({ slots, onRemoved });
   live.current = { slots, onRemoved };
 
-  const body = useCallback((subject: RemovalSubject, rest: Pick<LibraryRemovalRequest, "dry_run" | "expected">): LibraryRemovalRequest => {
+  const body = useCallback((subject: RemovalSubject, rest: Pick<LibraryRemovalRequest, "dry_run" | "expected" | "digest">): LibraryRemovalRequest => {
     const { A, B } = live.current.slots;
     const decks = [A.track?.id, B.track?.id].filter((id): id is number => id != null);
     return { ...scopeOf(subject), deck_track_ids: decks, ...rest };
@@ -56,7 +57,7 @@ export function useLibraryRemoval(onRemoved?: (result: LibraryRemovalResult) => 
     try {
       const dry = await api.removeFromLibrary(body(subject, { dry_run: true }));
       if (dry.count === 0) toast.info(NOTHING_TO_REMOVE);
-      else setPending({ subject, expected: dry.count, text: removalConfirm(subject, dry) });
+      else setPending({ subject, expected: dry.count, digest: dry.digest, text: removalConfirm(subject, dry) });
     } catch (reason) {
       toast.error(apiMessage(reason));
     } finally {
@@ -68,11 +69,13 @@ export function useLibraryRemoval(onRemoved?: (result: LibraryRemovalResult) => 
     if (!pending) return;
     setWriting(true);
     try {
-      const done = await api.removeFromLibrary(body(pending.subject, { expected: pending.expected }));
+      const done = await api.removeFromLibrary(body(pending.subject, { expected: pending.expected, digest: pending.digest }));
       if (done.removed === 0) {
         toast.info(NOTHING_REMOVED);
       } else {
+        forgetRemovedTracks(done.track_ids);
         announceTracksRemoved(done.track_ids, done.set_ids);
+        void followRemovalInMix(done.set_ids);
         notifyFacetsChanged(); // the filter panels' counts and the tag lists
         toast.success(removedTitle(done.removed), { description: done.backup ? backupLine(done.backup) : undefined, ...TASK_RESULT_TOAST });
         if (done.warning) toast.warning(done.warning, TASK_RESULT_TOAST);

@@ -67,7 +67,7 @@ function useLaneData(track: Track) {
 function LaneHeader({ label, track, bpm, tone }: { label: string; track: Track; bpm: number | null; tone: "out" | "in" }) {
   return (
     <div className="flex min-w-0 items-center gap-2.5">
-      <Artwork seed={track.id} className="size-8 shrink-0 rounded-md" />
+      <Artwork seed={track.id} revision={track.modified_time} className="size-8 shrink-0 rounded-md" />
       <div className="min-w-0 flex-1">
         <div className={cn("text-[10px] font-semibold uppercase tracking-wider", tone === "out" ? "text-cm-faint" : "text-cm-cyan/80")}>{label}</div>
         <div className="truncate text-[13px] leading-snug">

@@ -51,6 +51,9 @@ function storeFor(trackId: number): CueStore {
   return store;
 }
 
+/** Tracks left the library: their ids can be given to other files, so nothing kept under them may be shown again. */
+export function forgetTrackCues(trackIds: readonly number[]): void { for (const id of trackIds) stores.delete(id); }
+
 function publish(store: CueStore, patch: Partial<CueSnapshot>) {
   store.snapshot = { ...store.snapshot, ...patch };
   store.listeners.forEach((listener) => listener());

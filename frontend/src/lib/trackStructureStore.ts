@@ -74,3 +74,8 @@ export function peekTrackStructure(trackId: number): TrackStructure | null | und
 /** An analysis measures structures: forget what is cached, so rows and decks on screen ask again. */
 export function clearStructureCache(): void { summaries.clear(); structures.clear(); queued.clear(); notify(); }
 if (typeof window !== "undefined") window.addEventListener(ANALYSIS_FINISHED, clearStructureCache);
+/** Tracks left the library: their ids can be given to other files, so what is known under them goes. */
+export function forgetStructures(trackIds: readonly number[]): void {
+  for (const id of trackIds) { summaries.delete(id); structures.delete(id); queued.delete(id); }
+  notify();
+}

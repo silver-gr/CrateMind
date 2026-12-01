@@ -258,7 +258,7 @@ export default function SetTimeline({
               </div>
 
               {/* decorative gradient tile — CrateMind stores no artwork */}
-              <Artwork seed={row.track.id} className="h-9 w-9" />
+              <Artwork seed={row.track.id} revision={row.track.modified_time} className="h-9 w-9" />
 
               <Tip text="Ακρόαση">
               <button

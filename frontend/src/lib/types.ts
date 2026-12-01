@@ -874,6 +874,8 @@ export type LibraryRemovalRequest = LibraryRemovalScope & {
   dry_run?: boolean;
   /** The count the user confirmed; a real call without it is refused. */
   expected?: number;
+  /** The dry run's `digest`: the same count of other tracks is refused too. */
+  digest?: string;
 };
 /** What goes with the tracks, as counts. Empty when no track is named. */
 export interface LibraryRemovalLost {
@@ -906,6 +908,8 @@ export interface LibraryRemovalResult {
   backup: string | null;
   track_ids: number[];
   set_ids: number[];
+  /** Which tracks `count` stands for; sent back with `expected`. */
+  digest: string;
   /** Greek; the removal stands, something that follows it did not finish. */
   warning: string | null;
 }
