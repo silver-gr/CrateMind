@@ -1,5 +1,6 @@
-import { useSyncExternalStore } from "react";
+import { createElement, useSyncExternalStore } from "react";
 import { toast } from "sonner";
+import { CountText } from "../components/ui/CountText";
 import { api } from "./api";
 import { wasStopped } from "./analysisRun";
 import { followAnalysisJob } from "./bpmUpdates";
@@ -91,7 +92,11 @@ export const jobToastId = (jobId: number) => `job-${jobId}`;
 export function announceJobEnd(job: Pick<Job, "id" | "kind" | "status" | "message" | "error">): void {
   const options = { ...TASK_RESULT_TOAST, id: jobToastId(job.id) };
   if (job.status === "error") toast.error(translateJobError(job.error, `${jobKindLabel(job.kind)}: Απέτυχε`), options);
-  else (wasStopped(job) ? toast.info : toast.success)(job.message ? translateJobMessage(job.message) : `${jobKindLabel(job.kind)}: Ολοκληρώθηκε`, options);
+  else {
+    const text = job.message ? translateJobMessage(job.message) : `${jobKindLabel(job.kind)}: Ολοκληρώθηκε`;
+    // The djay import's result is a line of counts: its numbers stand out, as in the Traktor import's toast.
+    (wasStopped(job) ? toast.info : toast.success)(job.kind === "djay_import" && job.message ? createElement(CountText, { text }) : text, options);
+  }
 }
 
 /** Follow a job started here to its end, wherever the user goes meanwhile, and say how it ended. */

@@ -78,6 +78,14 @@ FOLLOWUP_ROUTES = [{
     "verification_owner": "djay_import",
     "oracle": "backend/tests/test_djay_import.py::test_remove_deletes_only_djay_rows_and_is_rejected_while_busy",
 }, {
+    # The Settings card's last report and count: catalog reads only, Traktor's folder is not looked for.
+    "method": "GET",
+    "path": "/api/import/traktor",
+    "profiles": ["web", "desktop-core"],
+    "desktop_guard": "read_source_cache_only",
+    "verification_owner": "traktor_import",
+    "oracle": "backend/tests/test_traktor_import.py::test_route_imports_keys_and_is_refused_while_busy",
+}, {
     # Writes only tracks.key_traktor (and one audit row); Traktor's collection.nml is only
     # ever read from a private copy, never written, moved or locked.
     "method": "POST",

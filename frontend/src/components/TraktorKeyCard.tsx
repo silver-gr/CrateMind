@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api } from "../lib/api";
+import { cn } from "../lib/cn";
 import { ANALYSIS_FINISHED } from "../lib/bpmUpdates";
-import { Loader2 } from "../lib/icons";
-import type { TraktorImportReport } from "../lib/types";
+import { Download, Loader2 } from "../lib/icons";
+import type { TraktorImportReport, TraktorImportStatus } from "../lib/types";
+import { COUNT_NUMBER, CountCell } from "./ui/CountText";
 import SpecularButton from "./ui/SpecularButton";
 
 /** The toast's Greek counts of one import: each number bold and coloured, amber on what Traktor could not give. */
@@ -22,17 +24,32 @@ export function TraktorImportSummary({ report }: { report: TraktorImportReport }
       {parts.map(([label, count, gap], i) => (
         <span key={label}>
           {i > 0 && " · "}{label}{" "}
-          <b className={`font-bold tabular-nums ${gap && count > 0 ? "text-cm-amber" : "text-cm-cyan"}`}>{count.toLocaleString("el-GR")}</b>
+          <b className={gap && count > 0 ? "font-bold tabular-nums text-cm-amber" : COUNT_NUMBER}>{count.toLocaleString("el-GR")}</b>
         </span>
       ))}
     </span>
   );
 }
 
+/** The card's rows for the last import, in the toast's order and words. */
+const COUNTS: [keyof TraktorImportReport, string][] = [
+  ["matched", "Ταίριαξαν"],
+  ["added", "Νέα key"],
+  ["updated", "Αλλαγμένα"],
+  ["unchanged", "Ίδια"],
+  ["without_key", "Χωρίς key στο Traktor"],
+  ["no_entry", "Δεν είναι στη συλλογή του Traktor"],
+];
+
 /** «Εισαγωγή από Traktor · key»: reads Traktor's keys from a private copy of its collection (tracks.key_traktor). */
 export function TraktorKeyCard({ busy }: { busy: boolean }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<TraktorImportStatus | null>(null);
+
+  // A failed read shows nothing: the card still imports.
+  const refresh = useCallback(() => api.getTraktorImport().then(setStatus).catch(() => {}), []);
+  useEffect(() => { void refresh(); }, [refresh]);
 
   async function run() {
     setPending(true); setError(null);
@@ -42,17 +59,37 @@ export function TraktorKeyCard({ busy }: { busy: boolean }) {
       // The shown key may have moved: every view that keeps keys reads them again.
       if (report.added + report.updated > 0) window.dispatchEvent(new Event(ANALYSIS_FINISHED));
     } catch (e) { setError((e as Error).message); }
-    finally { setPending(false); }
+    finally { setPending(false); void refresh(); }
   }
+
+  const report = status?.report ?? null;
 
   return (
     <div className="px-4 py-1.5">
-      <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
+      {report && <div className="mb-3 break-all font-mono text-[10px] text-cm-faint">{report.collection}</div>}
+      <div className={cn("mb-3 flex flex-wrap items-center justify-end gap-2 border-b border-cm-border pb-3", report && "border-t pt-3")}>
         <SpecularButton size="sm" disabled={busy || pending} onClick={run}>
-          {pending && <Loader2 className="h-3 w-3 animate-spin" />}Εισαγωγή key
+          {pending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download aria-hidden="true" className="h-3 w-3" />}Εισαγωγή key
         </SpecularButton>
       </div>
       {error && <p className="mb-3 text-xs text-cm-rose">{error}</p>}
+      {report ? (
+        <>
+          <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs">
+            {COUNTS.map(([key, label]) => (
+              <div key={key} className="flex items-baseline justify-between gap-2">
+                <span className="whitespace-nowrap text-cm-muted">{label}</span>
+                <CountCell value={report[key] as number} />
+              </div>
+            ))}
+          </div>
+          <p className="mt-2 mb-3 text-[10px] text-cm-faint">
+            {status?.report_at ? new Date(status.report_at).toLocaleString("el-GR") : ""} · tracks με key από Traktor: {(status?.keys ?? 0).toLocaleString("el-GR")}
+          </p>
+        </>
+      ) : status && (
+        <p className="mb-3 text-xs text-cm-faint">Δεν έχει γίνει ακόμη εισαγωγή από Traktor.</p>
+      )}
     </div>
   );
 }

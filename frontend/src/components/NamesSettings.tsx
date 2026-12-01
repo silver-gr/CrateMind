@@ -123,7 +123,7 @@ export function NamesSettingsView({
             <li key={row.status} className="flex min-w-0 items-baseline justify-between gap-3">
               <span className="text-cm-text">{row.label}</span>
               {row.count > 0
-                ? <Link to={row.href} className="text-right font-mono text-xs leading-5 tabular-nums text-cm-text underline-offset-2 hover:underline">{row.count.toLocaleString("el-GR")}</Link>
+                ? <Link to={row.href} className="text-right font-mono text-xs leading-5 font-bold tabular-nums text-cm-cyan underline-offset-2 hover:underline">{row.count.toLocaleString("el-GR")}</Link>
                 : <span className="text-right font-mono text-xs leading-5 tabular-nums text-cm-faint">0</span>}
             </li>
           ))}

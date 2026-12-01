@@ -126,6 +126,7 @@ def test_route_imports_keys_and_is_refused_while_busy(client, tmp_path, monkeypa
     from app.jobs import worker
     from app.models import AuditLog
 
+    assert client.get("/api/import/traktor").json() == {"report": None, "report_at": None, "keys": 0}
     missing = client.post("/api/import/traktor")
     assert missing.status_code == 400 and "Δεν βρέθηκε η συλλογή του Traktor" in missing.json()["detail"]
     nml = _collection(tmp_path / "collection.nml", _entry("Drive", "/:Music/:", "One.mp3", 21))
@@ -142,6 +143,8 @@ def test_route_imports_keys_and_is_refused_while_busy(client, tmp_path, monkeypa
         worker._starting_jobs.clear()
     report = client.post("/api/import/traktor").json()
     assert (report["matched"], report["added"], report["collection"]) == (1, 1, str(nml))
+    status = client.get("/api/import/traktor").json()
+    assert (status["report"], status["keys"], bool(status["report_at"])) == (report, 1, True)
     with Session(get_engine()) as session:
         assert session.exec(select(Track.key_traktor)).one() == "A minor"
         assert session.exec(select(AuditLog.action).where(AuditLog.action == "traktor_import")).one()

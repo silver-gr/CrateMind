@@ -24,6 +24,13 @@ export interface TraktorImportReport {
   collection: string;
 }
 
+export interface TraktorImportStatus {
+  report: TraktorImportReport | null;
+  report_at: string | null;
+  /** Tracks that hold a Traktor key now. */
+  keys: number;
+}
+
 export interface TrackCueCreate {
   position_ms: number;
   kind: TrackCueKind;

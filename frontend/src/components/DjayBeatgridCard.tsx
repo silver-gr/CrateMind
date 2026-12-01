@@ -6,7 +6,8 @@ import { api } from "../lib/api";
 import type { DjayImportStatus, Job } from "../lib/types";
 import { clearBeatGridCache } from "../lib/beatGrid";
 import { HoldButton } from "@/components/ui/HoldButton";
-import { Loader2 } from "../lib/icons";
+import { Download, Loader2 } from "../lib/icons";
+import { CountCell } from "./ui/CountText";
 import SpecularButton from "./ui/SpecularButton";
 
 const COUNTS: [string, string][] = [
@@ -91,9 +92,9 @@ export function DjayBeatgridCard({ job, busy, onStarted }: { job: Job | null; bu
           <div className="break-all">{status.sources.metadata}</div>
         </div>
       )}
-      <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
+      <div className="mb-3 flex flex-wrap items-center justify-end gap-2 border-y border-cm-border py-3">
         <SpecularButton size="sm" disabled={disabled} onClick={run}>
-          {running && <Loader2 className="h-3 w-3 animate-spin" />}Εισαγωγή beatgrid
+          {running ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download aria-hidden="true" className="h-3 w-3" />}Εισαγωγή beatgrid &amp; key
         </SpecularButton>
         <HoldButton size="sm" variant="destructive" disabled={disabled || !status?.grids}
           hint={DJAY_REMOVE_HINT} armedText="Πάτησε ξανά για αφαίρεση όλων των beatgrid djay" onConfirm={() => void remove()}>
@@ -113,7 +114,7 @@ export function DjayBeatgridCard({ job, busy, onStarted }: { job: Job | null; bu
             {COUNTS.map(([key, label]) => (
               <div key={key} className="flex items-baseline justify-between gap-2">
                 <span className="whitespace-nowrap text-cm-muted">{label}</span>
-                <span className="font-mono text-cm-text">{report[key as keyof typeof report] as number}</span>
+                <CountCell value={report[key as keyof typeof report] as number} />
               </div>
             ))}
           </div>
