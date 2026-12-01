@@ -3,6 +3,10 @@ import { toast } from "sonner";
 import { api } from "./api";
 import type { ArtistProfile } from "./types";
 
+// `limit <= 0` asks the server for every artist: the page's counts and lists are of all of them, never the first N.
+// Measured on a made-up library of 60,000 tracks (7,164 artists with two tracks or more, 1,838 with one).
+const ALL_ARTISTS = 0;
+
 /**
  * The artist list (two tracks or more; with `oneTrack`, the artists with exactly one track, «1 κομμάτι») behind the
  * «Καλλιτέχνες» page and the Library tab. The first `enabled: true` starts the load; after that the list stays until
@@ -28,8 +32,8 @@ export function useArtists({ enabled, q, toastOnError = false, oneTrack = false 
     setError(null);
     try {
       const data = await api.listArtists(oneTrack
-        ? { q: q || undefined, min_track_count: 1, max_track_count: 1, limit: 5000 }
-        : { q: q || undefined, min_track_count: 2, limit: 5000 });
+        ? { q: q || undefined, min_track_count: 1, max_track_count: 1, limit: ALL_ARTISTS }
+        : { q: q || undefined, min_track_count: 2, limit: ALL_ARTISTS });
       if (id === requestId.current && mounted.current) setRows(data);
     } catch (e) {
       if (id === requestId.current && mounted.current) {

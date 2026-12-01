@@ -1,3 +1,4 @@
+import { firstRowsNote } from "../lib/libraryLimit";
 import { useCallback, useEffect, useState, useMemo, useRef } from "react";
 import { motion } from "motion/react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -100,6 +101,9 @@ function Stat({ label, value, icon: Icon }: { label: string; value: string | num
   );
 }
 
+// How many candidates one search brings; the panel says so when the list stops there.
+const CANDIDATES_LIMIT = 300;
+
 export default function SetBuilder() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
@@ -121,6 +125,7 @@ export default function SetBuilder() {
   const [candidates, setCandidates] = useState<Track[]>([]);
   const [candidatesLoading, setCandidatesLoading] = useState(false);
   const [candidateSort, setCandidateSort] = useState<SortState | null>(null);
+  const candidatesNote = firstRowsNote(candidates.length, CANDIDATES_LIMIT);
   const sortedCandidates = useMemo(() => sortTracks(candidates, candidateSort), [candidates, candidateSort]);
   // "transition" opens the transition editor for the pair starting at `index`; "new"/"pair" open the form dialog.
   const [dialog, setDialog] = useState<{ kind: "new" } | { kind: "pair"; from: Track; to: Track; setId: number | null } | { kind: "transition"; index: number } | null>(null);
@@ -369,7 +374,7 @@ export default function SetBuilder() {
     const request = ++candidatesRequest.current;
     setCandidatesLoading(true);
     api
-      .listTracks(query)
+      .listTracks(query, CANDIDATES_LIMIT)
       .then(found => { if (request === candidatesRequest.current) setCandidates(found); })
       .finally(() => { if (request === candidatesRequest.current) setCandidatesLoading(false); });
   }, [query]);
@@ -839,6 +844,7 @@ export default function SetBuilder() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="φίλτρο υποψηφίων…"
             />
+            {candidatesNote && <p role="note" className="mt-2 text-[11px] leading-4 text-cm-muted">{candidatesNote}</p>}
           </div>
           <div className={`min-h-0 flex-1 ${BROWSE_FOCUS_CLASS}`} {...candidateBrowse.bind}>
             <TrackTable

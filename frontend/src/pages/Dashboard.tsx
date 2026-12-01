@@ -1,3 +1,4 @@
+import { RECENT_LIST_CAP } from "../lib/libraryLimit";
 import TrackTable from "../components/TrackTable";
 import { useTrackMenu } from "../lib/menus/useTrackMenu";
 import { crateMenuEntries } from "../lib/menus/crateMenu";
@@ -217,6 +218,9 @@ function HeroFrame({ children }: { children: ReactNode }) {
   );
 }
 
+// The newest first and at most RECENT_LIST_CAP: a library scanned this month would otherwise send every track it holds.
+const RECENT_QUERY = "added:30 sort:-added";
+
 export default function Dashboard() {
   const capabilities = useCapabilities();
   const completeness = useCompletenessMetrics(capabilities.identity);
@@ -251,14 +255,14 @@ export default function Dashboard() {
   const [recentSort, setRecentSort] = useState<SortState>({key: "added", dir: "desc"});
   useEffect(() => {
     let active = true;
-    api.listTracks("added:30", 0).then(rows => { if (active) setRecentTracks(rows); })
+    api.listTracks(RECENT_QUERY, RECENT_LIST_CAP).then(rows => { if (active) setRecentTracks(rows); })
       .catch(() => { if (active) setRecentError("Δεν ήταν δυνατή η φόρτωση των πρόσφατων tracks."); })
       .finally(() => { if (active) setRecentLoading(false); });
     return () => { active = false; };
   }, []);
   const { trackRows: recentMenu, dialogs: trackMenuDialogs } = useTrackMenu({
     play,
-    onChanged: () => { api.listTracks("added:30", 0).then(setRecentTracks).catch(() => {}); },
+    onChanged: () => { api.listTracks(RECENT_QUERY, RECENT_LIST_CAP).then(setRecentTracks).catch(() => {}); },
   });
   // «Συνέχεια»: the last played tracks and the newest set (undefined while loading).
   const [plays, setPlays] = useState<Track[] | null>(null);
@@ -937,7 +941,9 @@ export default function Dashboard() {
               >
                 Πρόσφατα
               </SectionHeader>
-              <p className="mb-3 text-xs text-cm-muted">Προστέθηκαν στη βιβλιοθήκη τις τελευταίες 30 ημέρες.</p>
+              <p className="mb-3 text-xs text-cm-muted">{recentTracks.length >= RECENT_LIST_CAP
+                ? `Τα ${RECENT_LIST_CAP} πιο πρόσφατα από όσα προστέθηκαν στη βιβλιοθήκη τις τελευταίες 30 ημέρες.`
+                : "Προστέθηκαν στη βιβλιοθήκη τις τελευταίες 30 ημέρες."}</p>
               {recentError ? <p role="alert" className="text-sm text-cm-rose">{recentError}</p> : !recentLoading && recentTracks.length === 0 ? (
                 <EmptyState title="Δεν προστέθηκαν tracks τις τελευταίες 30 ημέρες" />
               ) : (

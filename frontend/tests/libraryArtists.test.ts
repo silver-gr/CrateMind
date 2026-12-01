@@ -89,7 +89,7 @@ test("the counts live in the pills, and «1 κομμάτι» reads its own list 
   expect(panel).toContain('["review", "Προς επιβεβαίωση", unconfirmedRows.length], ["confirmed", "Επιβεβαιωμένα", confirmedRows.length]');
   expect(panel).toContain('["one", "1 κομμάτι",');
   expect(panel).toContain("useArtists({ enabled: active, oneTrack: true })");
-  expect(hook).toContain("min_track_count: 1, max_track_count: 1, limit: 5000");
+  expect(hook).toContain("min_track_count: 1, max_track_count: 1, limit: ALL_ARTISTS");
 });
 
 test("a one-track artist shows only a confirmed genre, and therapy hides a confirmed genre without denying it", () => {

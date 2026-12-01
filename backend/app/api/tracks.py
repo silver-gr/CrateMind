@@ -147,10 +147,17 @@ def _blank_list_body(session: Session, limit: int, build) -> bytes | None:
         return body
 
 
+# The most rows one list request may ask for by number. The Library asks for exactly this many and says so when the
+# library holds more (frontend/src/lib/libraryLimit.ts LIBRARY_LIST_CAP, compared by tests/libraryLimit.test.ts). Measured on
+# made-up libraries (scripts/synthetic_library.py): a build costs about 0.2 ms and 3 KB a row, so 20,000 rows are about 4 s
+# and 59 MB, and 60,000 were 15 to 57 s, 177 MB and 1.4 GB of this process's memory.
+LIST_LIMIT_MAX = 20000
+
+
 @router.get("")
 def list_tracks(
     q: str | None = None,
-    limit: int = Query(200, le=10000),
+    limit: int = Query(200, le=LIST_LIMIT_MAX),
     offset: int = 0,
     after: int | None = None,
     session: Session = Depends(get_session),

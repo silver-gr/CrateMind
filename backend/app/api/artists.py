@@ -86,12 +86,14 @@ def list_artists(
     if max_track_count is not None:
         stmt = stmt.where(ArtistProfile.track_count <= max_track_count)
 
-    rows = session.exec(
-        stmt.order_by(ArtistProfile.track_count.desc(), ArtistProfile.canonical_name)
-        .limit(limit)
-        .offset(offset)
-    ).all()
-    reviews = {r.artist_id: r for r in session.exec(select(ArtistReview).where(ArtistReview.artist_id.in_([p.id for p in rows]))).all()}
+    # `limit <= 0` is the whole list, as on GET /tracks: the artist pages ask for it, so no artist is left out.
+    stmt = stmt.order_by(ArtistProfile.track_count.desc(), ArtistProfile.canonical_name).offset(offset)
+    rows = session.exec(stmt.limit(limit) if limit > 0 else stmt).all()
+    # A long id list would pass SQLite's bound-parameter limit: past a few hundred rows, read every review.
+    wanted = select(ArtistReview)
+    if len(rows) <= 500:
+        wanted = wanted.where(ArtistReview.artist_id.in_([p.id for p in rows]))
+    reviews = {r.artist_id: r for r in session.exec(wanted).all()}
     payload = []
     for row in rows:
         review = reviews.get(row.id)

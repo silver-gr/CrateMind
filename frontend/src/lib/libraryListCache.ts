@@ -1,5 +1,5 @@
 // The Library's blank-query list, kept in memory for the app's lifetime, so a return to the page shows its rows at once
-// while a background refresh runs (`GET /api/tracks?limit=10000` takes seconds). Only the blank query is cached: a `sort:`
+// while a background refresh runs (`GET /api/tracks` for the blank list takes seconds). Only the blank query is cached: a `sort:`
 // or `limit:` token is a query, and every query is fetched. The cache follows the window events while the Library is
 // unmounted: a profile write or a manual BPM patches its row; a finished analysis or scan and a facets change mark it stale
 // (the rows stay; the next mount refreshes them, as every mount does). A failed refresh never stores anything.
@@ -9,7 +9,9 @@ import { patchTrackProfile } from "./fastRating";
 import { PROFILE_UPDATED, type ProfileUpdatedDetail } from "./profileUpdates";
 import type { Track } from "./types";
 
-export type BlankList = { rows: Track[]; at: number; stale: boolean; scrollTop?: number };
+/** `total`: how many tracks the library holds when the rows stop at the list cap (lib/libraryLimit.ts); null = the list
+ * was cut and the count could not be read; undefined = the rows are all of it. */
+export type BlankList = { rows: Track[]; at: number; stale: boolean; scrollTop?: number; total?: number | null };
 type RowPatch = (row: Track) => Track;
 
 let blank: (BlankList & { ticket: number }) | null = null;
@@ -24,7 +26,7 @@ let droppedAt = 0;
 
 /** The cached rows of the blank query, or null; never an answer for any other query. */
 export function blankList(query = ""): BlankList | null {
-  return query === "" && blank ? { rows: blank.rows, at: blank.at, stale: blank.stale, scrollTop: blank.scrollTop } : null;
+  return query === "" && blank ? { rows: blank.rows, at: blank.at, stale: blank.stale, scrollTop: blank.scrollTop, total: blank.total } : null;
 }
 
 /** A ticket for a blank-query fetch; pass it to `storeBlankList` with the answer. */
@@ -35,11 +37,11 @@ export function beginBlankFetch(): number {
 /** Stores a fetched blank list and returns the rows to show: the patches written since the fetch began applied again,
  * so an older answer never undoes a newer write. An answer older than the stored one, or than a patch the log no longer
  * holds (a bulk edit of more than 500 tracks during the fetch), is not stored. */
-export function storeBlankList(rows: Track[], ticket = beginBlankFetch()): Track[] {
+export function storeBlankList(rows: Track[], ticket = beginBlankFetch(), total?: number | null): Track[] {
   let out = rows;
   for (const patch of patches) if (patch.at > ticket) out = patchRows(out, patch.id, patch.fn);
   if ((blank && blank.ticket > ticket) || ticket < droppedAt) return out;
-  blank = { rows: out, at: Date.now(), stale: staleAt > ticket, ticket, scrollTop: blank?.scrollTop };
+  blank = { rows: out, at: Date.now(), stale: staleAt > ticket, ticket, scrollTop: blank?.scrollTop, total };
   return out;
 }
 

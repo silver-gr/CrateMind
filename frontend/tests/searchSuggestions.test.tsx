@@ -83,7 +83,9 @@ test("the two query bars keep their own Enter and gain the list without a new li
   expect(library).toContain("{...suggest.inputProps}");
   expect(library).toContain("onKeyDown={suggest.onKeyDown}");
   expect(library).toContain("onChange={(e) => { setQuery(e.target.value); suggest.onInput(e); }}");
-  expect(library.match(/api\.listTracks\(/g)).toHaveLength(1);
+  // One list request in the page, made through the cap (lib/libraryLimit.ts); the suggestions add none.
+  expect(library.match(/api\.listTracks\b/g)).toHaveLength(1);
+  expect(library.match(/loadCapped\(/g)).toHaveLength(1);
   const artists = read("pages/Artists.tsx");
   expect(artists).toContain('<SuggestionsAnchor suggest={suggest} label="Προτάσεις καλλιτεχνών">');
   expect(artists).toContain('aria-label="Αναζήτηση καλλιτέχνη"');

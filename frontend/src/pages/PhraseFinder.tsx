@@ -1,3 +1,4 @@
+import { firstRowsNote } from "../lib/libraryLimit";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "../components/ui/PageHeader";
@@ -125,6 +126,7 @@ export default function PhraseFinder() {
         <section aria-label="Κομμάτια" className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 px-4 pt-5 pb-4 sm:px-6">
           <SearchField value={query} onChange={e => setQuery(e.target.value)} placeholder="Αναζήτηση, όπως στη Βιβλιοθήκη (π.χ. bpm:145-150 status:approved)"
             aria-label="Αναζήτηση κομματιών" />
+          {tracks && firstRowsNote(tracks.length, LIST_SIZE) && <p role="note" className="text-[11px] leading-4 text-cm-muted">{firstRowsNote(tracks.length, LIST_SIZE)}</p>}
           <div className="scroll-fade-b min-h-0 flex-1 overflow-y-auto pb-24" aria-busy={tracks === null}>
             {tracks === null ? <LoadingLine label="Φόρτωση κομματιών…" className="py-8" />
               : failed ? <EmptyState icon={Search} title="Δεν φορτώθηκαν τα κομμάτια">Έλεγξε την αναζήτηση και δοκίμασε ξανά.</EmptyState>

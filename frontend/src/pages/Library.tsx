@@ -59,6 +59,7 @@ import { PageLeftRail, PageRail, PageRailContext, SIDE_PANEL_WIDTH, useLeftRailS
 import { RIGHT_PANEL_KEY, usePagePanel } from "../lib/pagePanels";
 import { useSessionPlays } from "../lib/useSessionPlays";
 import { beginBlankFetch, blankList, rememberBlankScroll, storeBlankList } from "../lib/libraryListCache";
+import { countLabel, cutNotice, isCut, loadCapped } from "../lib/libraryLimit";
 import { PROFILE_UPDATED, patchTrackProfile, type ProfileUpdatedDetail } from "../lib/fastRating";
 import { TRACK_TAGS_CHANGED, type TrackTagsChangedDetail } from "../lib/profileUpdates";
 import { GROUP_KEYS, flattenGroups, groupTracks, stepVisible, type GroupKey } from "../lib/libraryGrouping";
@@ -134,6 +135,11 @@ export default function Library() {
   const { facets } = useFacets();
   // A return to the blank list shows the cached rows at once; the mount effect refreshes them in the background.
   const [tracks, setTracks] = useState<Track[]>(() => blankList(appliedQuery)?.rows ?? []);
+  // How many tracks match in all; more than the rows when the list stopped at its cap (null: cut, count unknown).
+  const [total, setTotal] = useState<number | null>(() => {
+    const cached = blankList(appliedQuery);
+    return cached?.total === undefined ? cached?.rows.length ?? 0 : cached.total;
+  });
   const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set());
   const [selected, setSelected] = useState<SoundCloudTrackDetail | null>(null);
   const selectedIdRef = useRef<number | null>(null);
@@ -220,10 +226,11 @@ export default function Library() {
     setError(null);
     try {
       const ticket = q === "" ? beginBlankFetch() : 0;
-      const fetched = await api.listTracks(q, 10000);
+      // At most LIBRARY_LIST_CAP rows; a bigger library is counted, so the page can say how many it is not showing.
+      const fetched = await loadCapped(q, api.listTracks, api.trackCount);
       // The blank list is cached even when this page has left; a failed refresh keeps the rows and shows the error line.
-      const rows = q === "" ? storeBlankList(fetched, ticket) : fetched;
-      if (request === listRequest.current) setTracks(rows);
+      const rows = q === "" ? storeBlankList(fetched.rows, ticket, fetched.total) : fetched.rows;
+      if (request === listRequest.current) { setTracks(rows); setTotal(fetched.total); }
     } catch (e) {
       if (request === listRequest.current) setError((e as Error).message);
     } finally {
@@ -236,7 +243,7 @@ export default function Library() {
     setQuery(appliedQuery);
     setSelectedIds(new Set());
     const cached = blankList(appliedQuery);
-    if (cached) { setTracks(cached.rows); setLoading(false); }
+    if (cached) { setTracks(cached.rows); setTotal(cached.total === undefined ? cached.rows.length : cached.total); setLoading(false); }
     load(appliedQuery, cached !== null);
   }, [appliedQuery, load]);
 
@@ -460,6 +467,8 @@ export default function Library() {
   // A `sort:` token orders the rows on the server; the column headers then step aside.
   const serverSorted = hasSortToken(appliedQuery);
   const sorted = useMemo(() => (serverSorted ? tracks : sortTracks(tracks, sort)), [tracks, sort, serverSorted]);
+  // The rows stop at the list cap while the library (or the search) holds more: the count line and a note say so.
+  const cut = tracks.length > 0 && isCut(tracks.length, total);
   const totalSeconds = useMemo(() => tracks.reduce((sum, t) => sum + (t.duration ?? 0), 0), [tracks]);
   const groups = useMemo(() => {
     if (groupBy === "none" || (groupBy === "crates" && membership === null)) return null;
@@ -756,7 +765,9 @@ export default function Library() {
               {/* While a search runs the last count stays (dimmed like the rows it counts); «Φόρτωση…» only on a cold load. */}
               <span role="status" aria-label="Σύνολο κομματιών" aria-busy={loading}
                 className={cn("whitespace-nowrap text-[11px] text-cm-muted", STALE_FADE, loading && STALE_DIM)}>
-                {loading && tracks.length === 0 ? "Φόρτωση…" : <><NumberCount value={tracks.length} /> κομμάτια · {totalDurationLabel(totalSeconds)}</>}
+                {loading && tracks.length === 0 ? "Φόρτωση…" : <>{cut
+                  ? <span className="tabular-nums text-cm-amber">{countLabel(tracks.length, total)}</span>
+                  : <><NumberCount value={tracks.length} /> κομμάτια · {totalDurationLabel(totalSeconds)}</>}</>}
               </span>
               {serverSorted && (
                 <span className="whitespace-nowrap text-[11px] text-cm-muted" title="Η σειρά ορίζεται από το sort: στην αναζήτηση">
@@ -847,6 +858,7 @@ export default function Library() {
           }} />
 
           {error && <div className="mt-2 text-xs text-cm-rose">{error}</div>}
+          {cut && <p role="note" data-list-cut className="mt-2 text-xs leading-5 text-cm-muted">{cutNotice(tracks.length, total, appliedQuery)}</p>}
         </div>
         <div className={cn("relative flex", wide ? "min-h-0 flex-1" : "h-[min(55dvh,28rem)] min-h-48")}>
         {/* Without a sidebar column and side by side: in the shell's left column, from under the top bar down. */}
