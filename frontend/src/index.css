@@ -489,6 +489,14 @@ body {
     &[data-state="checked"], &[aria-pressed="true"], &[aria-selected="true"] {
       color: var(--cm-cyan);
     }
+
+    /* A destructive entry keeps its rose text under the pointer and lights in rose, never in the neutral hover. */
+    &[data-danger] {
+      &:hover, &:focus-visible, &[data-highlighted] {
+        background: color-mix(in oklab, var(--color-cm-rose) 14%, transparent);
+        color: var(--color-cm-rose);
+      }
+    }
   }
 }
 

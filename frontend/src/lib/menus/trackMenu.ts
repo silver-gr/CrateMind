@@ -164,7 +164,7 @@ export function trackMenuEntries(track: Track, ctx: TrackMenuContext, placeItems
       ],
     },
     SEPARATOR,
-    remove && { type: "item", icon: Trash2, label: REMOVE_ITEM, onSelect: () => remove([track]) },
+    remove && { type: "item", icon: Trash2, label: REMOVE_ITEM, danger: true, onSelect: () => remove([track]) },
     SEPARATOR,
     ...placeItems,
   ]);
@@ -183,7 +183,7 @@ export function selectionMenuEntries(tracks: Track[], ctx: TrackMenuContext): Me
     SEPARATOR,
     { type: "item", icon: Copy, label: "Αντιγραφή λίστας", onSelect: () => ctx.copy(tracks.map(trackLine).join("\n")) },
     SEPARATOR,
-    remove && { type: "item", icon: Trash2, label: REMOVE_ITEM, onSelect: () => remove(tracks) },
+    remove && { type: "item", icon: Trash2, label: REMOVE_ITEM, danger: true, onSelect: () => remove(tracks) },
     SEPARATOR,
     clearSelection && { type: "item", icon: X, label: "Καθαρισμός επιλογής", onSelect: clearSelection },
   ]);
