@@ -35,7 +35,7 @@ Filesystem evidence:
 
 - **373 recorded file paths are absent inside accessible parent directories.**
 - **5 parent paths are themselves absent.**
-- All affected paths refer to `/Volumes/6937130292`, which is present, mounted and readable during the check.
+- All affected paths refer to the music drive, which is present, mounted and readable during the check.
 - Observed unavailable/unmounted roots: **0**. Permission failures: **0**. Unclassified filesystem failures: **0** in this dataset.
 - **135 rows**, including **all 25 stored missing flags**, have an alternative path with the same saved file size and existing sampled SHA256 signature. These are strong stale-path/renamed-or-copied-file leads, not full-file hash proof and not accepted path repairs.
 - For the other **243 rows**, the reason the path became stale/absent remains unknown. No whole-library absence claim is made.

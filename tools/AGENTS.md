@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Guidance for coding agents working in `/Users/silver/Projects/Music-ReORG`.
+Guidance for coding agents working in the Music-ReORG workspace these scripts came from (run them from its root).
 
 ## Project Overview
 

@@ -12,8 +12,8 @@ from pathlib import Path
 from typing import Any
 
 
-DEFAULT_MEDIA_ROOT = Path("/Users/silver/Projects/Music-ReORG/Media")
-DEFAULT_DB_PATH = Path("/Users/silver/Projects/Music-ReORG/media_catalog.sqlite")
+DEFAULT_MEDIA_ROOT = Path("Media")
+DEFAULT_DB_PATH = Path("media_catalog.sqlite")
 AUDIO_EXTENSIONS = {"mp3", "m4a", "wav", "flac", "aac", "aiff", "alac", "ogg", "opus"}
 
 

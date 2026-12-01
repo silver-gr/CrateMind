@@ -89,8 +89,8 @@ The 545 authoritative local↔SC decisions and 714 corroborated SC↔Spotify ISR
 Run:
 
 ```sh
-/Users/silver/venv/bin/python reconciliation/build_identity.py
-/Users/silver/venv/bin/python reconciliation/calibrate_identity.py --gold reconciliation/identity/calibration_gold.json
+python3 reconciliation/build_identity.py
+python3 reconciliation/calibrate_identity.py --gold reconciliation/identity/calibration_gold.json
 ```
 
 No audio retagging/moves, remote mutations, original playlist membership changes or production decision edits were performed. Review JSON exports are separate artifacts, not identity decisions.

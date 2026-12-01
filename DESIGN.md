@@ -1,7 +1,7 @@
 # CrateMind — Design System ("Psy Void Neon")
 
 > **Specification & Visual Truth File (`DESIGN.md`)**  
-> Πηγές Αλήθειας: [docs/README.md](file:///Volumes/6937130292/Projects/CrateMind/docs/README.md), [docs/ROADMAP_AND_IDEAS.md](file:///Volumes/6937130292/Projects/CrateMind/docs/ROADMAP_AND_IDEAS.md), [frontend/src/index.css](file:///Volumes/6937130292/Projects/CrateMind/frontend/src/index.css), [frontend/src/components/](file:///Volumes/6937130292/Projects/CrateMind/frontend/src/components/), [frontend/src/lib/](file:///Volumes/6937130292/Projects/CrateMind/frontend/src/lib/)  
+> Πηγές Αλήθειας: [docs/README.md](docs/README.md), [docs/ROADMAP_AND_IDEAS.md](docs/ROADMAP_AND_IDEAS.md), [frontend/src/index.css](frontend/src/index.css), [frontend/src/components/](frontend/src/components/), [frontend/src/lib/](frontend/src/lib/)  
 > Τεχνολογικό Stack: React + Tailwind CSS v4 + shadcn/ui + OKLCH Colors + Framer Motion / GSAP
 
 ---
@@ -54,13 +54,13 @@
 - **Μόνιμα Σκοτεινό Cockpit (`color-scheme: dark`):** Δεν υπάρχει light mode. Η διεπαφή προσομοιώνει ένα επαγγελματικό DJ booth / sci-fi cockpit με σκοτεινό υπόβαθρο βαθύ ιντιγκο/βιολετί.
 - **Glassmorphism & Βάθος:** Ημιδιαφανείς επιφάνειες με `backdrop-filter: blur(14px) saturate(1.3)`, λεπτά περιγράμματα hairline (`1px solid oklch(... / 0.14)`), και εσωτερικά highlights (`inset`).
 - **Aurora Glows & Accents:** Φωτεινές ανταύγειες νέον (Cyan, Chartreuse, Violet, Magenta, Amber, Rose) σε χρωματικό χώρο OKLCH για μέγιστη καθαρότητα και αρμονική αντίθεση.
-- **Spotlights & Electric Borders:** Διαδραστικά εφέ φωτισμού που ακολουθούν τον κέρσορα ([`BentoSpotlight`](file:///Volumes/6937130292/Projects/CrateMind/frontend/src/components/ui/BentoSpotlight.tsx), [`GlassCard`](file:///Volumes/6937130292/Projects/CrateMind/frontend/src/components/ui/GlassCard.tsx)) και ηλεκτρικά περιγράμματα canvas procedural noise ([`ElectricBorder`](file:///Volumes/6937130292/Projects/CrateMind/frontend/src/components/ElectricBorder.tsx)).
+- **Spotlights & Electric Borders:** Διαδραστικά εφέ φωτισμού που ακολουθούν τον κέρσορα ([`BentoSpotlight`](frontend/src/components/ui/BentoSpotlight.tsx), [`GlassCard`](frontend/src/components/ui/GlassCard.tsx)) και ηλεκτρικά περιγράμματα canvas procedural noise ([`ElectricBorder`](frontend/src/components/ElectricBorder.tsx)).
 
 ---
 
 ## 4. Color Tokens & Theme Architecture
 
-Όλα τα χρώματα ορίζονται στο [frontend/src/index.css](file:///Volumes/6937130292/Projects/CrateMind/frontend/src/index.css) με χρήση `oklch()`.
+Όλα τα χρώματα ορίζονται στο [frontend/src/index.css](frontend/src/index.css) με χρήση `oklch()`.
 
 ### Επιφάνειες (Surfaces) — Void Palette
 | Token | OKLCH Τιμή | Ρόλος & Χρήση |
@@ -174,20 +174,20 @@ flowchart TD
   - *Διπλότυπα* (Duplicates review)
 
 ### 3. The Match Review Comparison Desk
-- **Μορφή:** Side-by-side γραφείο σύγκρισης ([SoundCloudReviewDrawer.tsx](file:///Volumes/6937130292/Projects/CrateMind/frontend/src/components/SoundCloudReviewDrawer.tsx)).
+- **Μορφή:** Side-by-side γραφείο σύγκρισης ([SoundCloudReviewDrawer.tsx](frontend/src/components/SoundCloudReviewDrawer.tsx)).
 - **Στοιχεία:** Τοπικό αρχείο & raw tags vs Υποψήφιος τίτλος/uploader/διάρκεια, διαφορά διάρκειας (`duration delta`), version tokens (remix, extended, live), και λόγοι πρότασης.
 - **Ενέργειες:** Γρήγορη αποδοχή (`accept`), απόρριψη (`reject`), παράλειψη (`skip`). Ακρόαση τοπικού ήχου και link στην αυθεντική σελίδα της υπηρεσίας.
 
 ### 4. The Drag-and-Drop Set Timeline (Set Builder)
-- **Μορφή:** Κάθετη σειριακή χρονική λωρίδα με Framer Motion Reorder ([SetTimeline.tsx](file:///Volumes/6937130292/Projects/CrateMind/frontend/src/components/SetTimeline.tsx)).
+- **Μορφή:** Κάθετη σειριακή χρονική λωρίδα με Framer Motion Reorder ([SetTimeline.tsx](frontend/src/components/SetTimeline.tsx)).
 - **Μεταβάσεις:**
   - Δείκτες απόκλισης BPM μεταξύ γειτονικών κομματιών (`Δ BPM`, chip tone: `chartreuse` για <=3, `cyan` για <=8, `amber` για >8).
   - Κουμπί **Bridge Finder (Γέφυρα)** ανάμεσα σε δύο tracks.
   - Pair Notes Memory (καταγραφή σημειώσεων επιτυχημένης μετάβασης).
-- **Καμπύλες:** SVG sparklines εξέλιξης σε πραγματικό χρόνο για **BPM**, **Ενέργεια** και **Σκοτεινότητα** ([Curve.tsx](file:///Volumes/6937130292/Projects/CrateMind/frontend/src/components/Curve.tsx)).
+- **Καμπύλες:** SVG sparklines εξέλιξης σε πραγματικό χρόνο για **BPM**, **Ενέργεια** και **Σκοτεινότητα** ([Curve.tsx](frontend/src/components/Curve.tsx)).
 
 ### 5. Collection Algebra & Family Browser
-- **Πράξεις Συνόλων ([CollectionAlgebra.tsx](file:///Volumes/6937130292/Projects/CrateMind/frontend/src/components/CollectionAlgebra.tsx)):**
+- **Πράξεις Συνόλων ([CollectionAlgebra.tsx](frontend/src/components/CollectionAlgebra.tsx)):**
   - `union` → **Ένωση**
   - `intersection` → **Τομή**
   - `difference` → **Αριστερή μείον δεξιά**

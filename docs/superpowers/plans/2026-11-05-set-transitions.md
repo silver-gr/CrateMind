@@ -189,13 +189,13 @@ The decks are loaded by the **caller inside the click gesture** (`load("B", next
 
 ### Task 0a (immediate, user request 2026-11-05 20:44): HTTPS for the live web app over Tailscale
 
-**Why:** the user reaches the running app from a phone at `http://100.96.64.14:5173` and gets «Η σύνδεση δεν είναι ασφαλής»; there is no certificate (Vite serves plain HTTP), and PWA install needs a secure context. The tailnet already has HTTPS certificates (`CertDomains: mac-mini.tail676d13.ts.net`) and `tailscale serve` already proxies two other services (443 → :9003, 8445 → :4317).
+**Why:** the user reaches the running app from a phone at `http://<tailscale-ip>:5173` and gets «Η σύνδεση δεν είναι ασφαλής»; there is no certificate (Vite serves plain HTTP), and PWA install needs a secure context. The tailnet already has HTTPS certificates (`CertDomains: <mac>.<tailnet>.ts.net`) and `tailscale serve` already proxies two other services (443 → :9003, 8445 → :4317).
 
-**Files:** Modify `frontend/vite.config.ts` only: `server.allowedHosts` gains `"mac-mini.tail676d13.ts.net"` (keep the ngrok entry). Vite restarts itself on the config change (brief HMR reconnect; the dev server process is not killed).
+**Files:** Modify `frontend/vite.config.ts` only: `server.allowedHosts` gains `"<mac>.<tailnet>.ts.net"` (keep the ngrok entry). Vite restarts itself on the config change (brief HMR reconnect; the dev server process is not killed).
 
 - [ ] **Step 1:** Add the hostname to `allowedHosts`. (Also done on the `set-transitions` branch so it survives the merge; the live checkout gets it immediately on `main` as an uncommitted edit until the user commits or the branch merges — state this to the user.)
 - [ ] **Step 2:** `tailscale serve --bg --https=8446 http://127.0.0.1:5173` (adds a persistent mapping; reversible with `tailscale serve --https=8446 off`). Do NOT touch the existing 443/8445 mappings.
-- [ ] **Step 3:** Verify from this Mac: `curl -sI https://mac-mini.tail676d13.ts.net:8446/ | head -1` → `HTTP/2 200`, and `curl -s https://mac-mini.tail676d13.ts.net:8446/manifest.webmanifest | head -c 200` returns the manifest; tell the user to open `https://mac-mini.tail676d13.ts.net:8446` on the phone and use the browser's «Install app» / «Add to Home screen».
+- [ ] **Step 3:** Verify from this Mac: `curl -sI https://<mac>.<tailnet>.ts.net:8446/ | head -1` → `HTTP/2 200`, and `curl -s https://<mac>.<tailnet>.ts.net:8446/manifest.webmanifest | head -c 200` returns the manifest; tell the user to open `https://<mac>.<tailnet>.ts.net:8446` on the phone and use the browser's «Install app» / «Add to Home screen».
 - [ ] **Step 4:** If the phone still refuses: check that Tailscale on the phone uses MagicDNS (Settings → DNS) and that the tailnet's HTTPS is enabled in the admin console; a cert for a port other than 443 is still the same valid cert.
 
 ### Task 0: Branch, plan copy, second QA environment

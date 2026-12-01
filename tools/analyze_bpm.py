@@ -17,7 +17,7 @@ except Exception:
     librosa = None
 
 
-DEFAULT_DB_PATH = Path("/Users/silver/Projects/Music-ReORG/media_catalog.sqlite")
+DEFAULT_DB_PATH = Path("media_catalog.sqlite")
 SAMPLE_RATE = 22050
 HOP_LENGTH = 512
 WINDOW_SECONDS = 120

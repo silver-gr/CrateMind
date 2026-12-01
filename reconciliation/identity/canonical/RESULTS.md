@@ -51,7 +51,7 @@ Examples and complete evidence are in `results.json` and the review UI. One veri
 - Source entity observations, original candidate rows, collections and memberships match pre-change hashes. SQLite integrity and foreign-key checks pass.
 - Existing Vite native-config warning and Starlette/httpx deprecation remain.
 - Canonical DB: `backend/data/identity.sqlite` (additive tables). Main file catalog: `backend/data/cratemind.sqlite` (unchanged by this implementation).
-- Pre-change backup: `/Volumes/6937130292/Projects/Music-ReORG/CrateMind/reconciliation/identity/canonical/before-20260915T134210Z.sqlite`
+- Pre-change backup: `reconciliation/identity/canonical/before-20260915T134210Z.sqlite`
 - Metrics/pattern examples: `reconciliation/identity/canonical/results.json`.
 - Test evidence: `reconciliation/identity/canonical/tests.xml`; browser captures: `review.png`, `library.png`.
 - Runner: `reconciliation/promote_canonical.py`; progress: `reconciliation/CANONICAL_TODO.md`.

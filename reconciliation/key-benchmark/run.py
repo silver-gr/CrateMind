@@ -12,8 +12,8 @@ import numpy as np
 import librosa
 import essentia.standard as es
 OUT=Path(__file__).parent
-SOURCE=Path('/Users/silver/Projects/Music-Library/djay_cratemind_tracks.csv')
-DB=Path('/Volumes/6937130292/Projects/CrateMind/backend/data/cratemind.sqlite')
+SOURCE=OUT/'djay_cratemind_tracks.csv'  # a copy placed beside this script
+DB=OUT/'cratemind.sqlite'  # a copy of a retired catalog, placed beside this script
 MAJOR={0:8,1:3,2:10,3:5,4:12,5:7,6:2,7:9,8:4,9:11,10:6,11:1}
 PCS={'C':0,'C#':1,'Db':1,'D':2,'D#':3,'Eb':3,'E':4,'F':5,'F#':6,'Gb':6,'G':7,'G#':8,'Ab':8,'A':9,'A#':10,'Bb':10,'B':11}
 NOTES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B']

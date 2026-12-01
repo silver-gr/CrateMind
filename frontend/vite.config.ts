@@ -1,4 +1,4 @@
-import { defineConfig, searchForWorkspaceRoot } from "vite";
+import { defineConfig, loadEnv, searchForWorkspaceRoot } from "vite";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -14,7 +14,10 @@ const maximizerEngine = path.join(frontendRoot, "private/maximizer/index.ts");
 const hasMaximizer = existsSync(maximizerEngine);
 
 // Public names this dev server is opened under (ngrok, Tailscale): exact hostnames, also trusted by the /api proxy.
-const fronts = ["subdivine-luisa-tidally.ngrok-free.dev", "mac-mini.tail676d13.ts.net"];
+// CRATEMIND_DEV_FRONTS, comma-separated, from the environment or frontend/.env.local (see .env.example).
+// The names matter only to the dev server, so the development files are read whatever the mode.
+const fronts = (loadEnv("development", frontendRoot, "CRATEMIND_DEV_").CRATEMIND_DEV_FRONTS ?? "")
+  .split(",").map((name) => name.trim()).filter(Boolean);
 const apiTarget = process.env.CRATEMIND_API_TARGET ?? "http://localhost:8000";
 
 // The About window shows the version and, when the build runs inside a git checkout, the commit it was built from

@@ -1,6 +1,6 @@
 # CrateMind Tauri Desktop Migration — Design
 
-Implementation follow-up: [local preview validation](../../TAURI_MIGRATION_VALIDATION.md).
+Implementation follow-up: [desktop operations](../../TAURI_DESKTOP_OPERATIONS.md).
 The design status below records the original planning baseline.
 
 Date: 2026-10-27

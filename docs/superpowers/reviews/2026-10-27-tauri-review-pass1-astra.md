@@ -2,7 +2,7 @@
 
 Reviewer model: GPT-6 Astra
 Reasoning effort: high
-Project: existing CrateMind repository at /Users/silver/Projects/CrateMind
+Project: existing CrateMind repository
 Reviewed: 2026-10-27
 Scope: planning artifacts against current owning sources; no application changes, plan edits, database operations, builds or runtime validation.
 Verdict: changes required before execution.
@@ -13,7 +13,7 @@ The shared Python core, explicit analysis/provider deferrals, serial handoff, sa
 
 ### B1 — P1: Define how the existing web runner selects the imported generation
 
-**Evidence.** The [design](/Users/silver/Projects/CrateMind/docs/superpowers/specs/2026-10-27-tauri-desktop-migration-design.md:185) imports into a new directory and atomically switches active.json; Task 15's CLI uses --data-dir and intentionally avoids hot-swapping the web engines. However, [config.py](/Users/silver/Projects/CrateMind/backend/app/config.py:20) selects a fixed db_path, and [db.py](/Users/silver/Projects/CrateMind/backend/app/db.py:13) captures configuration at import time. Neither reads active.json. [identity_library.database_path](/Users/silver/Projects/CrateMind/backend/app/services/identity_library.py:13) also lets CRATEMIND_IDENTITY_DB_PATH override the catalog's sibling, potentially retaining the old identity database. Task 15 does not assign a web startup/configuration adapter.
+**Evidence.** The [design](docs/superpowers/specs/2026-10-27-tauri-desktop-migration-design.md:185) imports into a new directory and atomically switches active.json; Task 15's CLI uses --data-dir and intentionally avoids hot-swapping the web engines. However, [config.py](backend/app/config.py:20) selects a fixed db_path, and [db.py](backend/app/db.py:13) captures configuration at import time. Neither reads active.json. [identity_library.database_path](backend/app/services/identity_library.py:13) also lets CRATEMIND_IDENTITY_DB_PATH override the catalog's sibling, potentially retaining the old identity database. Task 15 does not assign a web startup/configuration adapter.
 
 **Consequence.** A stopped CLI import can validate and publish successfully while the normal documented web command restarts against the old catalog, or pairs the new catalog with the old explicit identity database. The planned fixture round trip alone would not prove the real web workflow.
 
@@ -23,7 +23,7 @@ The shared Python core, explicit analysis/provider deferrals, serial handoff, sa
 
 ### B2 — P1: Specify one exchange exclusion boundary covering complete operations, not only SQLite transactions or job submission
 
-**Evidence.** The [design](/Users/silver/Projects/CrateMind/docs/superpowers/specs/2026-10-27-tauri-desktop-migration-design.md:179) requires writer admission paused through publication/baseline update, but no task defines its shared interface or all participants. The existing [submission_lock](/Users/silver/Projects/CrateMind/backend/app/jobs/worker.py:31) protects job dispatch only. Ordinary profile/cue routes use SQLModel sessions, while [write_canonical](/Users/silver/Projects/CrateMind/backend/app/api/identity.py:106) opens its own SQLite connection. [scanner.py](/Users/silver/Projects/CrateMind/backend/app/services/scanner.py:382) deliberately commits the catalog before synchronizing the identity database. [create_backup](/Users/silver/Projects/CrateMind/backend/app/services/backup.py:193) obtains paired SQLite write reservations internally; those reservations cannot identify a logical operation paused between its catalog and identity commits. Task 15 requires stopped-writer enforcement without defining a process ownership mechanism.
+**Evidence.** The [design](docs/superpowers/specs/2026-10-27-tauri-desktop-migration-design.md:179) requires writer admission paused through publication/baseline update, but no task defines its shared interface or all participants. The existing [submission_lock](backend/app/jobs/worker.py:31) protects job dispatch only. Ordinary profile/cue routes use SQLModel sessions, while [write_canonical](backend/app/api/identity.py:106) opens its own SQLite connection. [scanner.py](backend/app/services/scanner.py:382) deliberately commits the catalog before synchronizing the identity database. [create_backup](backend/app/services/backup.py:193) obtains paired SQLite write reservations internally; those reservations cannot identify a logical operation paused between its catalog and identity commits. Task 15 requires stopped-writer enforcement without defining a process ownership mechanism.
 
 **Consequence.** An implementation that pauses job submission or merely wraps create_backup can capture a split logical operation, allow an HTTP mutation during baseline advancement, or accept a supposedly stopped import while an idle web process still owns old engines. Nesting the existing quiesce_writers around create_backup would also reacquire write reservations on separate connections.
 
@@ -33,7 +33,7 @@ The shared Python core, explicit analysis/provider deferrals, serial handoff, sa
 
 ### B3 — P1: Calibration is a deferred provider-review workflow and dataset-specific output, not a generic packaged asset
 
-**Evidence.** The route baseline retains GET /api/identity/calibration. Tasks 3 and 18 explicitly package calibration JSON/HTML. Yet [identity.py](/Users/silver/Projects/CrateMind/backend/app/api/identity.py:57) loads generated reconciliation files and validates projection_build_at against the active library. [calibrate_identity.py](/Users/silver/Projects/CrateMind/reconciliation/calibrate_identity.py:245) reads the developer's catalog/identity databases and embeds source metadata, collection examples and provider candidates in those reports. Its [renderer](/Users/silver/Projects/CrateMind/reconciliation/calibrate_identity.py:155) includes human provider-match verdicts and review-label export. [UnifiedLibrary.tsx](/Users/silver/Projects/CrateMind/frontend/src/pages/UnifiedLibrary.tsx:100) exposes that review link. This conflicts with the user's deferral of all Spotify/SoundCloud matching/provider-review workflows.
+**Evidence.** The route baseline retains GET /api/identity/calibration. Tasks 3 and 18 explicitly package calibration JSON/HTML. Yet [identity.py](backend/app/api/identity.py:57) loads generated reconciliation files and validates projection_build_at against the active library. [calibrate_identity.py](reconciliation/calibrate_identity.py:245) reads the developer's catalog/identity databases and embeds source metadata, collection examples and provider candidates in those reports. Its [renderer](reconciliation/calibrate_identity.py:155) includes human provider-match verdicts and review-label export. [UnifiedLibrary.tsx](frontend/src/pages/UnifiedLibrary.tsx:100) exposes that review link. This conflicts with the user's deferral of all Spotify/SoundCloud matching/provider-review workflows.
 
 **Consequence.** Following the plan literally packages private library-derived reports, displays stale material for another dataset or yields a permanent 503, and retains a provider-review workflow the user deferred.
 
@@ -43,7 +43,7 @@ The shared Python core, explicit analysis/provider deferrals, serial handoff, sa
 
 ### B4 — P2: Path mapping must cover exported playable paths
 
-**Evidence.** [Task 10](/Users/silver/Projects/CrateMind/docs/superpowers/plans/2026-10-27-tauri-desktop-migration.md:194) lists playback/scanning/analysis filesystem consumers but omits exporter_m3u. The [current M3U exporter](/Users/silver/Projects/CrateMind/backend/app/services/exporter_m3u.py:19) writes Track.absolute_path verbatim. Under the plan this becomes the preserved logical/source-device path.
+**Evidence.** [Task 10](docs/superpowers/plans/2026-10-27-tauri-desktop-migration.md:194) lists playback/scanning/analysis filesystem consumers but omits exporter_m3u. The [current M3U exporter](backend/app/services/exporter_m3u.py:19) writes Track.absolute_path verbatim. Under the plan this becomes the preserved logical/source-device path.
 
 **Consequence.** Audio can play correctly inside desktop on machine B while an exported DJ set still references machine A's mount path. This breaks a retained user workflow on the exact cross-device scenario the mapping feature supports.
 
@@ -55,7 +55,7 @@ The shared Python core, explicit analysis/provider deferrals, serial handoff, sa
 
 ### S1 — P2: Disable desktop service-worker registration, not just the install prompt
 
-**Evidence.** Task 7 makes PWA install prompts web-only, but [main.tsx](/Users/silver/Projects/CrateMind/frontend/src/main.tsx:6) imports PWA registration unconditionally and [pwa.ts](/Users/silver/Projects/CrateMind/frontend/src/lib/pwa.ts:33) registers in every production build. [sw.js](/Users/silver/Projects/CrateMind/frontend/public/sw.js:6) adds an independent shell cache and navigation fallback. API requests already bypass this cache.
+**Evidence.** Task 7 makes PWA install prompts web-only, but [main.tsx](frontend/src/main.tsx:6) imports PWA registration unconditionally and [pwa.ts](frontend/src/lib/pwa.ts:33) registers in every production build. [sw.js](frontend/public/sw.js:6) adds an independent shell cache and navigation fallback. API requests already bypass this cache.
 
 **Consequence.** Desktop gains a redundant persisted cache for ephemeral ports and an extra stale-shell/recovery path during restart or upgrade.
 
@@ -87,7 +87,7 @@ The shared Python core, explicit analysis/provider deferrals, serial handoff, sa
 
 ### I1 — P2: Complete the preference and early-theme inventory
 
-**Evidence.** Task 8 names prefs, Library, TrackTable and Sidebar, but [theme.ts](/Users/silver/Projects/CrateMind/frontend/src/lib/theme.ts:15), [useResizable.ts](/Users/silver/Projects/CrateMind/frontend/src/lib/useResizable.ts:26) and the [inline theme bootstrap](/Users/silver/Projects/CrateMind/frontend/index.html:15) also read/write localStorage. The design's CSP audit mentions styles/fonts but does not explicitly reconcile that inline script.
+**Evidence.** Task 8 names prefs, Library, TrackTable and Sidebar, but [theme.ts](frontend/src/lib/theme.ts:15), [useResizable.ts](frontend/src/lib/useResizable.ts:26) and the [inline theme bootstrap](frontend/index.html:15) also read/write localStorage. The design's CSP audit mentions styles/fonts but does not explicitly reconcile that inline script.
 
 **Consequence.** Theme and resized panels can reset on a port change, and CSP may block the prepaint theme logic.
 
@@ -97,7 +97,7 @@ The shared Python core, explicit analysis/provider deferrals, serial handoff, sa
 
 ### I2 — P2: Keep media caches scoped to the active dataset generation
 
-**Evidence.** The proposed app-data layout puts cache outside datasets. Existing [artwork.py](/Users/silver/Projects/CrateMind/backend/app/services/artwork.py:21) currently isolates cache by catalog parent and then keys artwork/negative entries only by track ID. Moving that to a single shared desktop cache would remove the current dataset isolation.
+**Evidence.** The proposed app-data layout puts cache outside datasets. Existing [artwork.py](backend/app/services/artwork.py:21) currently isolates cache by catalog parent and then keys artwork/negative entries only by track ID. Moving that to a single shared desktop cache would remove the current dataset isolation.
 
 **Consequence.** Adoption, unrelated-library replacement or rollback can show another dataset's artwork or suppress extraction because its track ID has an old .none entry. Waveform source signatures reduce this risk for waveforms but do not fix artwork.
 
@@ -107,7 +107,7 @@ The shared Python core, explicit analysis/provider deferrals, serial handoff, sa
 
 ### I3 — P2: Include hostile export destinations in the existing source-audio safety gate
 
-**Evidence.** The plan promises exports stay outside source libraries. [export._dest](/Users/silver/Projects/CrateMind/backend/app/api/export.py:34) simply joins a configured directory and filename, and [ExportRequest](/Users/silver/Projects/CrateMind/backend/app/schemas.py:164) has no filename confinement. Native export-directory selection adds another way to choose a source directory.
+**Evidence.** The plan promises exports stay outside source libraries. [export._dest](backend/app/api/export.py:34) simply joins a configured directory and filename, and [ExportRequest](backend/app/schemas.py:164) has no filename confinement. Native export-directory selection adds another way to choose a source directory.
 
 **Consequence.** Happy-path bytes/mtime checks do not prove the stated invariant for absolute names, traversal, symlinks or a source-root destination.
 

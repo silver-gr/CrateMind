@@ -39,8 +39,9 @@ In web mode the backend answers only to `localhost`, `127.0.0.1`, `::1` and the 
 `CRATEMIND_CORS_ORIGINS`, and refuses a write (POST/PUT/PATCH/DELETE) whose `Origin` is another website;
 requests without an `Origin` (curl, scripts) pass. To reach the backend itself under another name or IP,
 set `CRATEMIND_ALLOWED_HOSTS` in `.env` (comma-separated exact hostnames, no port, no wildcards).
-To open the dev frontend under another name (Tailscale, ngrok), add it to `fronts` in
-`frontend/vite.config.ts`: the `/api` proxy then vouches for writes from that page.
+To open the dev frontend under another name (Tailscale, ngrok), list it in `CRATEMIND_DEV_FRONTS`
+(comma-separated hostnames, in the environment or in `frontend/.env.local`; see `.env.example`):
+the `/api` proxy then vouches for writes from that page.
 
 ### Frontend
 

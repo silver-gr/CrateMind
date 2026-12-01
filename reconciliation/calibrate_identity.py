@@ -237,7 +237,7 @@ def results_markdown(report, summary, baseline):
               '- `calibration_review.json` / `calibration.html`: the 90-pair review artifact and working review interface. Stale reports are blocked when the projection build changes.',
               '- `calibration_gold.json`: frozen benchmark IDs and decision groups. `calibration_baseline*`: before-change evidence.',
               '- `results.json`, `source_preservation.json`, `calibration_validation.json`, `calibration_tests.xml`, `calibration_browser.json`: counts, preservation and verification evidence.',
-              '', 'Run:', '', '```sh', '/Users/silver/venv/bin/python reconciliation/build_identity.py', '/Users/silver/venv/bin/python reconciliation/calibrate_identity.py --gold reconciliation/identity/calibration_gold.json', '```', '',
+              '', 'Run:', '', '```sh', 'python3 reconciliation/build_identity.py', 'python3 reconciliation/calibrate_identity.py --gold reconciliation/identity/calibration_gold.json', '```', '',
               'No audio retagging/moves, remote mutations, original playlist membership changes or production decision edits were performed. Review JSON exports are separate artifacts, not identity decisions.']
     return '\n'.join(lines)+'\n'
 

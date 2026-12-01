@@ -2,7 +2,7 @@
 
 The everyday library is **727 collections**, down from **1013** by **286 (28.2%)**. This is the live default, not a preview. Unresolved survivors are not claimed to be proven distinct.
 
-The authoritative execution brief was implemented first. `/Volumes/6937130292/Projects/CrateMind/docs/CONSOLIDATION_DESIGN.md` arrived during the work and was read and checked before completion. Its named cases and boundaries agree with the implementation.
+The authoritative execution brief was implemented first. `docs/CONSOLIDATION_DESIGN.md` arrived during the work and was read and checked before completion. Its named cases and boundaries agree with the implementation.
 
 ## Accounting
 
@@ -55,8 +55,8 @@ Each applied decision has a stable ID, baseline hashes, selected source/name/ord
 **Batch undo command** (provided, not run on production):
 
 ```sh
-cd /Volumes/6937130292/Projects/CrateMind
-/Users/silver/venv/bin/python reconciliation/consolidate_collections.py undo --batch collection-consolidation-v1
+cd <repository>
+python3 reconciliation/consolidate_collections.py undo --batch collection-consolidation-v1
 ```
 
 The SQLite backup is evidence and emergency recovery material; normal undo never restores the entire backup over later edits.
@@ -74,19 +74,19 @@ The SQLite backup is evidence and emergency recovery material; normal undo never
 
 ## Implementation paths
 
-- `/Volumes/6937130292/Projects/CrateMind/backend/app/services/collection_consolidation.py`: presentation decisions, bindings/dispositions, shared resolver, exact application, grouped review, restore/undo.
-- `/Volumes/6937130292/Projects/CrateMind/backend/app/services/library_collections.py`: existing native copy reuse and resolved browser.
-- `/Volumes/6937130292/Projects/CrateMind/backend/app/services/identity_library.py`: default selectors/counts/memberships.
-- `/Volumes/6937130292/Projects/CrateMind/backend/app/services/library_completeness.py`: active membership/filter projection, source evidence retained.
-- `/Volumes/6937130292/Projects/CrateMind/backend/app/services/collection_lineage.py`: excludes generated wrappers from raw observation counts; existing family meaning retained.
-- `/Volumes/6937130292/Projects/CrateMind/backend/app/services/provider_resolution.py`: active membership display with raw source memberships retained separately.
-- `/Volumes/6937130292/Projects/CrateMind/backend/app/api/identity.py`: shared read routes and local review/history/undo endpoints.
-- `/Volumes/6937130292/Projects/CrateMind/frontend/src/components/CollectionConsolidation.tsx`: review/source history inside existing Collections.
-- `/Volumes/6937130292/Projects/CrateMind/frontend/src/pages/Collections.tsx`, `/Volumes/6937130292/Projects/CrateMind/frontend/src/pages/UnifiedLibrary.tsx`, `/Volumes/6937130292/Projects/CrateMind/frontend/src/components/CollectionPicker.tsx`, `/Volumes/6937130292/Projects/CrateMind/frontend/src/components/CompletenessSummary.tsx`: default browsing, alias-aware selection and active count.
-- `/Volumes/6937130292/Projects/CrateMind/backend/tests/test_collection_consolidation.py`: focused regression cases.
-- `/Volumes/6937130292/Projects/CrateMind/reconciliation/consolidate_collections.py`, `/Volumes/6937130292/Projects/CrateMind/reconciliation/validate_consolidation.py`, `/Volumes/6937130292/Projects/CrateMind/reconciliation/browser_consolidation.py`: reproducible execution/verification.
+- `backend/app/services/collection_consolidation.py`: presentation decisions, bindings/dispositions, shared resolver, exact application, grouped review, restore/undo.
+- `backend/app/services/library_collections.py`: existing native copy reuse and resolved browser.
+- `backend/app/services/identity_library.py`: default selectors/counts/memberships.
+- `backend/app/services/library_completeness.py`: active membership/filter projection, source evidence retained.
+- `backend/app/services/collection_lineage.py`: excludes generated wrappers from raw observation counts; existing family meaning retained.
+- `backend/app/services/provider_resolution.py`: active membership display with raw source memberships retained separately.
+- `backend/app/api/identity.py`: shared read routes and local review/history/undo endpoints.
+- `frontend/src/components/CollectionConsolidation.tsx`: review/source history inside existing Collections.
+- `frontend/src/pages/Collections.tsx`, `frontend/src/pages/UnifiedLibrary.tsx`, `frontend/src/components/CollectionPicker.tsx`, `frontend/src/components/CompletenessSummary.tsx`: default browsing, alias-aware selection and active count.
+- `backend/tests/test_collection_consolidation.py`: focused regression cases.
+- `reconciliation/consolidate_collections.py`, `reconciliation/validate_consolidation.py`, `reconciliation/browser_consolidation.py`: reproducible execution/verification.
 
-All outputs are in `/Volumes/6937130292/Projects/CrateMind/reconciliation/identity/consolidation`: `before.sqlite`, `before.json`, `primary-before.json`, `manifest.json`, `validation.json`, test/build/browser evidence and isolated trial files. Unrelated working-tree edits were left in place.
+All outputs are in `reconciliation/identity/consolidation`: `before.sqlite`, `before.json`, `primary-before.json`, `manifest.json`, `validation.json`, test/build/browser evidence and isolated trial files. Unrelated working-tree edits were left in place.
 
 ## Remaining grouped content decisions
 

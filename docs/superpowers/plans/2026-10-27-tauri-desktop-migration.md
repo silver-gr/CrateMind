@@ -1,6 +1,6 @@
 # CrateMind Tauri Desktop Migration Implementation Plan
 
-Implementation follow-up: [local preview validation and remaining release gates](../../TAURI_MIGRATION_VALIDATION.md).
+Implementation follow-up: [desktop operations](../../TAURI_DESKTOP_OPERATIONS.md).
 The checklist below preserves the original acceptance contract; the linked report
 distinguishes completed implementation checks from unverified release/platform gates.
 
