@@ -27,6 +27,7 @@ import { jobMark, jobPercentText } from "../lib/jobMark";
 import { StatusMark } from "../components/ui/StatusMark";
 import { DjayBeatgridCard } from "../components/DjayBeatgridCard";
 import { DesktopLibrarySettings } from "../components/DesktopLibrarySettings";
+import { LibraryRemovalSettings } from "../components/LibraryRemovalSettings";
 import { LibraryExchangeSettings } from "../components/LibraryExchangeSettings";
 import { VocabularySettings } from "../components/VocabularySettings";
 import { LlmSettings } from "../components/LlmSettings";
@@ -650,6 +651,7 @@ export default function Settings() {
                 </Button>
               </SettingRow>
             </SettingsCard>
+            <LibraryRemovalSettings />
           </>
         );
 

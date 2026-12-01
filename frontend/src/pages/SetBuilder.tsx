@@ -67,6 +67,7 @@ import { afterSetMutation, createSecondPress, shouldRequireSecondPress, startSet
 import { getMixSession, stopMixSession } from "../lib/mix/mixSession";
 import { getMixer } from "../lib/mixer";
 import { PROFILE_UPDATED, patchRowsProfile, writeRating, type ProfileUpdatedDetail } from "../lib/fastRating";
+import { TRACKS_REMOVED, type TracksRemovedDetail } from "../lib/libraryRemoval";
 import { unlockPlaybackAudio } from "../lib/playbackAudio";
 import { MIX_COPY } from "../lib/transitions/copy";
 import { TransitionEditorDialog } from "../components/transitions/TransitionEditorDialog";
@@ -320,6 +321,26 @@ export default function SetBuilder() {
     window.addEventListener(PROFILE_UPDATED, onProfileUpdated);
     return () => window.removeEventListener(PROFILE_UPDATED, onProfileUpdated);
   }, []);
+
+  // Tracks were removed from the library while this page is open (Settings is a window over it): the candidates drop
+  // them, the open set is read again without their rows, and a running mix of it follows the rows that are left.
+  useEffect(() => {
+    function onTracksRemoved(e: Event) {
+      const detail = (e as CustomEvent<TracksRemovedDetail>).detail;
+      if (!detail) return;
+      const gone = new Set(detail.trackIds);
+      setCandidates(current => current.filter(track => !gone.has(track.id)));
+      const id = activeSetId.current;
+      if (id === null) return;
+      loadSet(id).then(fresh => {
+        if (fresh?.transitions && detail.setIds.includes(id)) {
+          afterSetMutation({ ok: true, setId: id, tracks: fresh.tracks, transitions: fresh.transitions });
+        }
+      }).catch(() => {});
+    }
+    window.addEventListener(TRACKS_REMOVED, onTracksRemoved);
+    return () => window.removeEventListener(TRACKS_REMOVED, onTracksRemoved);
+  }, [loadSet]);
 
   // A transition note was rated from the controller: reload the pair notes so it shows live, and the open set's
   // analysis, whose «Σημειωμένο clash» warning follows the note.

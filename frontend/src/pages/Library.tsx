@@ -48,6 +48,7 @@ import { applyPick, librarySuggestions, trackEntries } from "../lib/searchSugges
 import { useArtistNames, useSearchSuggest } from "../lib/useSearchSuggest";
 import { SuggestionsAnchor } from "../components/SearchSuggestions";
 import { mapMenu } from "../lib/menus/entries";
+import { trackLine } from "../lib/menus/trackMenu";
 import { useTrackMenu, type TrackMenuSubject } from "../lib/menus/useTrackMenu";
 import { columnMenuEntries } from "../lib/menus/columnMenu";
 import { tablePreferenceStore, useTablePreferences } from "../lib/useTablePreferences";
@@ -61,6 +62,8 @@ import { RIGHT_PANEL_KEY, usePagePanel } from "../lib/pagePanels";
 import { useSessionPlays } from "../lib/useSessionPlays";
 import { beginBlankFetch, blankList, rememberBlankScroll, storeBlankList } from "../lib/libraryListCache";
 import { countLabel, cutNotice, isCut, loadCapped } from "../lib/libraryLimit";
+import { TRACKS_REMOVED, type TracksRemovedDetail } from "../lib/libraryRemoval";
+import { useLibraryRemoval } from "../lib/useLibraryRemoval";
 import { PROFILE_UPDATED, patchTrackProfile, type ProfileUpdatedDetail } from "../lib/fastRating";
 import { TRACK_TAGS_CHANGED, type TrackTagsChangedDetail } from "../lib/profileUpdates";
 import { GROUP_KEYS, flattenGroups, groupTracks, stepVisible, type GroupKey } from "../lib/libraryGrouping";
@@ -370,6 +373,28 @@ export default function Library() {
     return () => window.removeEventListener(ANALYSIS_FINISHED, onAnalysisFinished);
   }, [params, load, bumpMembership]);
 
+  // Tracks removed from the library (this page's menu, Settings, Duplicates): their rows, checks and side card go at
+  // once, then the current query, the crate bins and the sets are read again.
+  useEffect(() => {
+    function onTracksRemoved(e: Event) {
+      const detail = (e as CustomEvent<TracksRemovedDetail>).detail;
+      if (!detail) return;
+      const gone = new Set(detail.trackIds);
+      setTracks(rows => rows.filter(row => !gone.has(row.id)));
+      setSelectedIds(current => new Set([...current].filter(id => !gone.has(id))));
+      if (selectedIdRef.current !== null && gone.has(selectedIdRef.current)) {
+        selectionRequest.current += 1; // a detail still on its way belongs to a track that is gone
+        setSelected(null);
+        setSelectionLoading(false);
+      }
+      bumpMembership();
+      refreshSets();
+      void load(params.get("q") ?? "", true);
+    }
+    window.addEventListener(TRACKS_REMOVED, onTracksRemoved);
+    return () => window.removeEventListener(TRACKS_REMOVED, onTracksRemoved);
+  }, [params, load, bumpMembership, refreshSets]);
+
   // «Crates» grouping: fetched when chosen and on every membership revision. Until the first answer the list
   // stays ungrouped; a refetch keeps the previous membership on screen, and a stale answer never wins.
   const wantsMembership = groupBy === "crates";
@@ -641,6 +666,8 @@ export default function Library() {
   // The controller's set pad (Shift + SAMPLE pad 6) adds to this set from any page.
   useEffect(() => { setActiveSet(activeSetId !== null && activeSetTitle !== null ? { id: activeSetId, title: activeSetTitle } : null); }, [activeSetId, activeSetTitle]);
   const [bulkRequest, setBulkRequest] = useState(0);
+  // «Αφαίρεση από τη βιβλιοθήκη…» for the menu's track or the checked selection; the page follows TRACKS_REMOVED.
+  const removal = useLibraryRemoval();
   const { menu: trackMenu, dialogs: trackMenuDialogs } = useTrackMenu({
     play: playFromTable,
     ownSet: { id: activeSetId, title: activeSetTitle, add: list => void addTracksToActiveSet(list) },
@@ -663,6 +690,9 @@ export default function Library() {
       toolbarRef.current?.scrollIntoView({ block: "nearest" });
     },
     clearSelection: () => setSelectedIds(new Set()),
+    remove: list => void removal.request({
+      scope: "tracks", track_ids: list.map(track => track.id), name: list.length === 1 ? trackLine(list[0]) : undefined,
+    }),
   });
   // A checked row while two or more are checked acts on the whole selection, in table order; any other row on itself.
   const tableOrder = grouped ? grouped.order : sorted;
@@ -692,6 +722,7 @@ export default function Library() {
     <>
       {duplicateDialog}
       {trackMenuDialogs}
+      {removal.dialog}
       <div ref={pageRef} className="@container relative h-full min-w-0 overflow-hidden">
       <div className={cn("flex h-full", wide ? "flex-row overflow-hidden" : "flex-col overflow-y-auto")}>
       <div className={cn("flex min-w-0 shrink-0 flex-col", wide && "min-h-0 flex-1")}>

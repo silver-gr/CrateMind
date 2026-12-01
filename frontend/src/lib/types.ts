@@ -596,6 +596,8 @@ export interface DuplicateGroup {
     bpm?: number | null;
     extension: string;
     absolute_path: string;
+    /** The last scan did not find the file. */
+    missing?: boolean;
   }[];
   /** A suggestion only; `reason` is a key for `keeperReasonLabel`. */
   suggested_keep?: { track_id: number; reason: string } | null;
@@ -860,6 +862,57 @@ export interface TasteConversionRun {
   /** The profile field written; null is the vocabulary. */
   field: "energy" | "set_role" | null;
   changes: TasteConversionChange[];
+}
+/** «Αφαίρεση από τη βιβλιοθήκη» (backend services/library_removal.py): records only, never a file. */
+export type LibraryRemovalScope =
+  | { scope: "missing" }
+  | { scope: "folder"; root_key: string }
+  | { scope: "tracks"; track_ids: number[] };
+export type LibraryRemovalRequest = LibraryRemovalScope & {
+  /** The tracks loaded on this page's decks: a removal that names one is refused. */
+  deck_track_ids: number[];
+  dry_run?: boolean;
+  /** The count the user confirmed; a real call without it is refused. */
+  expected?: number;
+};
+/** What goes with the tracks, as counts. Empty when no track is named. */
+export interface LibraryRemovalLost {
+  rated: number;
+  tagged: number;
+  with_cues: number;
+  with_downbeat: number;
+  with_grid: number;
+  in_sets: number;
+  set_rows: number;
+  sets: number;
+  transitions: number;
+  pair_notes: number;
+  plays: number;
+  played: number;
+  name_answers: number;
+  source_links: number;
+}
+export interface LibraryRemovalResult {
+  scope: "missing" | "folder" | "tracks";
+  dry_run: boolean;
+  count: number;
+  /** How many of them are marked as missing. */
+  missing: number;
+  /** How many still have their file inside a music folder that is switched on: the next scan lists them again. */
+  returning: number;
+  lost: Partial<LibraryRemovalLost>;
+  removed: number;
+  batch_id: number | null;
+  backup: string | null;
+  track_ids: number[];
+  set_ids: number[];
+  /** Greek; the removal stands, something that follows it did not finish. */
+  warning: string | null;
+}
+export interface LibraryRemovalOverview {
+  missing: number;
+  /** Music folders that are switched off, each with the tracks the library still holds for it. */
+  folders: { root_key: string; path: string; count: number }[];
 }
 export interface TasteConversionUndo {
   batch_id: number;

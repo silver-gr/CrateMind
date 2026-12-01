@@ -2,10 +2,12 @@
 // while a background refresh runs (`GET /api/tracks` for the blank list takes seconds). Only the blank query is cached: a `sort:`
 // or `limit:` token is a query, and every query is fetched. The cache follows the window events while the Library is
 // unmounted: a profile write or a manual BPM patches its row; a finished analysis or scan and a facets change mark it stale
-// (the rows stay; the next mount refreshes them, as every mount does). A failed refresh never stores anything.
+// (the rows stay; the next mount refreshes them, as every mount does); removed tracks leave the rows at once. A failed
+// refresh never stores anything.
 import { ANALYSIS_FINISHED, BPM_UPDATED, applyBpmFields, type BpmUpdatedDetail } from "./bpmUpdates";
 import { FACETS_CHANGED } from "./facets";
 import { patchTrackProfile } from "./fastRating";
+import { TRACKS_REMOVED, type TracksRemovedDetail } from "./libraryRemoval";
 import { PROFILE_UPDATED, type ProfileUpdatedDetail } from "./profileUpdates";
 import type { Track } from "./types";
 
@@ -60,6 +62,14 @@ export function markBlankListStale(): void {
   if (blank) blank = { ...blank, stale: true };
 }
 
+/** Drops removed tracks from the cached rows and marks the list stale, so an answer fetched before the removal is
+ * never taken as fresh. */
+export function dropBlankRows(trackIds: readonly number[]): void {
+  const gone = new Set(trackIds);
+  if (blank) blank = { ...blank, rows: blank.rows.filter(row => !gone.has(row.id)) };
+  markBlankListStale();
+}
+
 /** The table's scroll offset when the Library left the blank list; restored once on the next mount. */
 export function rememberBlankScroll(scrollTop: number): void {
   if (blank) blank = { ...blank, scrollTop };
@@ -92,15 +102,21 @@ export function attachBlankListListeners(target: EventTarget): () => void {
     const detail = (e as CustomEvent<BpmUpdatedDetail>).detail;
     if (detail) patchBlankRow(detail.trackId, row => applyBpmFields(row, detail.fields));
   };
+  const onRemoved = (e: Event) => {
+    const detail = (e as CustomEvent<TracksRemovedDetail>).detail;
+    if (detail) dropBlankRows(detail.trackIds);
+  };
   target.addEventListener(PROFILE_UPDATED, onProfile);
   target.addEventListener(BPM_UPDATED, onBpm);
   target.addEventListener(ANALYSIS_FINISHED, markBlankListStale);
   target.addEventListener(FACETS_CHANGED, markBlankListStale);
+  target.addEventListener(TRACKS_REMOVED, onRemoved);
   return () => {
     target.removeEventListener(PROFILE_UPDATED, onProfile);
     target.removeEventListener(BPM_UPDATED, onBpm);
     target.removeEventListener(ANALYSIS_FINISHED, markBlankListStale);
     target.removeEventListener(FACETS_CHANGED, markBlankListStale);
+    target.removeEventListener(TRACKS_REMOVED, onRemoved);
   };
 }
 

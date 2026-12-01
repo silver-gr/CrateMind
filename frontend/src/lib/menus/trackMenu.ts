@@ -1,5 +1,6 @@
-import { Activity, CircleDot, Copy, Disc3, Folder, Gauge, Layers, ListMusic, UserRound, Play, Plus, SlidersHorizontal, Workflow, X } from "../icons";
+import { Activity, CircleDot, Copy, Disc3, Folder, Gauge, Layers, ListMusic, Trash2, UserRound, Play, Plus, SlidersHorizontal, Workflow, X } from "../icons";
 import { editorStatus, statusLabel, statusValues } from "../labels";
+import { REMOVE_ITEM } from "../libraryRemoval";
 import type { BpmFactor } from "../bpmUpdates";
 import type { DeckId } from "../player";
 import type { LibraryProfile } from "../prefs";
@@ -48,6 +49,8 @@ export interface TrackMenuContext {
   copy(text: string): void;
   bulkEdit?(): void;
   clearSelection?(): void;
+  /** «Αφαίρεση από τη βιβλιοθήκη…»: the tracks' records, never their files; its dialog counts and asks first. */
+  remove?(tracks: Track[]): void;
 }
 
 export const MENU_REASONS = {
@@ -106,7 +109,7 @@ function setsEntry(tracks: Track[], ctx: TrackMenuContext): MenuEntry {
 export function trackMenuEntries(track: Track, ctx: TrackMenuContext, placeItems: MaybeEntry[] = []): MenuEntry[] {
   const missing = track.missing && MENU_REASONS.missing;
   const mix = ctx.mixRunning && MENU_REASONS.mix;
-  const { play, load, setStatus, bpm, analyze, flowFinder, openArtist, reveal, edit } = ctx;
+  const { play, load, setStatus, bpm, analyze, flowFinder, openArtist, reveal, edit, remove } = ctx;
   const hasBpm = effectiveBpm(track) != null;
   const shown = editorStatus(track.personal_status, ctx.profile);
   const artist = track.artist?.trim() ?? "";
@@ -161,13 +164,15 @@ export function trackMenuEntries(track: Track, ctx: TrackMenuContext, placeItems
       ],
     },
     SEPARATOR,
+    remove && { type: "item", icon: Trash2, label: REMOVE_ITEM, onSelect: () => remove([track]) },
+    SEPARATOR,
     ...placeItems,
   ]);
 }
 
 /** Right-click on a checked row while two or more are checked: the menu acts on all of them, in table order. */
 export function selectionMenuEntries(tracks: Track[], ctx: TrackMenuContext): MenuEntry[] {
-  const { analyze, bulkEdit, clearSelection } = ctx;
+  const { analyze, bulkEdit, clearSelection, remove } = ctx;
   return tidy([
     { type: "label", label: `${tracks.length.toLocaleString("el-GR")} επιλεγμένα κομμάτια` },
     ownSetEntry(tracks, ctx),
@@ -177,6 +182,8 @@ export function selectionMenuEntries(tracks: Track[], ctx: TrackMenuContext): Me
     analyze && { type: "item", icon: Activity, label: "Ανάλυση BPM…", onSelect: () => analyze(tracks) },
     SEPARATOR,
     { type: "item", icon: Copy, label: "Αντιγραφή λίστας", onSelect: () => ctx.copy(tracks.map(trackLine).join("\n")) },
+    SEPARATOR,
+    remove && { type: "item", icon: Trash2, label: REMOVE_ITEM, onSelect: () => remove(tracks) },
     SEPARATOR,
     clearSelection && { type: "item", icon: X, label: "Καθαρισμός επιλογής", onSelect: clearSelection },
   ]);

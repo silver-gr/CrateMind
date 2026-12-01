@@ -17,6 +17,7 @@ export function deckMenuEntries(deck: DeckId, track: Track, ctx: TrackMenuContex
   const { load } = ctx;
   const trackItems = trackMenuEntries(track, {
     ...ctx, play: undefined, load: undefined, addToOwnSet: undefined, edit: undefined, analyze: undefined, flowFinder: undefined,
+    remove: undefined, // a loaded track cannot be removed from the library
   });
   const reason = (track.missing && MENU_REASONS.missing) || (ctx.mixRunning && MENU_REASONS.mix) || (ctx.deckPlaying[other] && MENU_REASONS.playing) || undefined;
   return tidy([

@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api } from "../lib/api";
 import { nativeAction, newLibraryRoot, stopMediaPlayback, type DesktopConfig, type LibraryRoot } from "../lib/desktopRuntime";
+import { TRACKS_REMOVED, tracksText } from "../lib/libraryRemoval";
+import { useLibraryRemoval } from "../lib/useLibraryRemoval";
 import { preferenceStorage } from "../lib/preferenceStorage";
 import { Button } from "./ui/button";
 import { SettingsCard } from "./settings/SettingRow";
@@ -10,6 +12,21 @@ export function DesktopLibrarySettings({ connectedRoots }: { connectedRoots: str
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [restarting, setRestarting] = useState(false);
+  // How many tracks the library still holds for each switched-off folder (by root_key); they stay listed and do not
+  // play, so the folder's row offers to remove them (records only, lib/useLibraryRemoval.tsx).
+  const [heldTracks, setHeldTracks] = useState<Record<string, number>>({});
+  const removal = useLibraryRemoval();
+  const loadHeld = useCallback(() => {
+    api.libraryRemoval().then(
+      overview => setHeldTracks(Object.fromEntries(overview.folders.map(folder => [folder.root_key, folder.count]))),
+      () => {}, // the rows stay as they are; the button simply does not show
+    );
+  }, []);
+  useEffect(() => {
+    loadHeld();
+    window.addEventListener(TRACKS_REMOVED, loadHeld);
+    return () => window.removeEventListener(TRACKS_REMOVED, loadHeld);
+  }, [loadHeld]);
 
   useEffect(() => {
     let active = true;
@@ -60,15 +77,22 @@ export function DesktopLibrarySettings({ connectedRoots }: { connectedRoots: str
       {config?.library_roots.map(root => {
         const status = !root.enabled ? "Ανενεργός" : !root.local_prefix ? "Χωρίς αντιστοίχιση"
           : connectedRoots.some(path => path === root.local_prefix || path.replace(/\\/g, "/").startsWith(root.local_prefix!.replace(/\\/g, "/").replace(/\/$/, "") + "/")) ? "Συνδεδεμένος" : "Μη συνδεδεμένος";
+        const held = root.enabled ? 0 : heldTracks[root.root_key] ?? 0;
         return <li key={root.root_key} className="flex flex-wrap items-center gap-3 py-2">
           <div className="min-w-0 flex-1">
             <p className="break-all font-mono text-xs text-cm-text">{root.logical_prefix}</p>
             <p className="mt-1 break-all text-xs text-cm-muted">{status}{root.local_prefix ? ` · ${root.local_prefix}` : ""}</p>
+            {held > 0 && <p className="mt-1 text-xs text-cm-amber">
+              {held === 1 ? "1 κομμάτι του μένει στη βιβλιοθήκη και δεν παίζει." : `${tracksText(held)} του μένουν στη βιβλιοθήκη και δεν παίζουν.`}
+            </p>}
           </div>
+          {held > 0 && <Button variant="outline" size="sm" disabled={busy || restarting || removal.busy}
+            onClick={() => void removal.request({ scope: "folder", root_key: root.root_key, path: root.logical_prefix })}>Αφαίρεση κομματιών…</Button>}
           <Button variant="outline" size="sm" disabled={busy || restarting} onClick={() => void choose(root)}>Αντιστοίχιση φακέλου</Button>
           <Button variant="ghost" size="sm" disabled={busy || restarting} onClick={() => void toggle(root)}>{root.enabled ? "Απενεργοποίηση" : "Ενεργοποίηση"}</Button>
         </li>;
       })}
     </ul>
+    {removal.dialog}
   </div></SettingsCard>;
 }

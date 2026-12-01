@@ -58,6 +58,8 @@ export interface TrackMenuOptions {
   onChanged?(ids: number[]): void;
   bulkEdit?(): void;
   clearSelection?(): void;
+  /** «Αφαίρεση από τη βιβλιοθήκη…» (lib/useLibraryRemoval.tsx); a place that does not pass it does not offer it. */
+  remove?(tracks: Track[]): void;
 }
 
 const mixRunning = () => {
@@ -168,6 +170,7 @@ export function useTrackMenu(options: TrackMenuOptions): {
         copy: text => void copyText(text),
         bulkEdit: o.bulkEdit,
         clearSelection: o.clearSelection,
+        remove: o.remove,
       };
     };
     return {

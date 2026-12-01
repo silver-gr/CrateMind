@@ -18,7 +18,9 @@ import { duplicateGroupMenuEntries, movedPairMenuEntries } from "../lib/menus/du
 import { useCapabilities } from "../lib/capabilities";
 import { copyText } from "../lib/clipboard";
 import { nativeAction } from "../lib/desktopRuntime";
-import { Boxes, CheckCircle2, Ban, Loader2, Crosshair } from "../lib/icons";
+import { Boxes, CheckCircle2, Ban, Loader2, Crosshair, Trash2 } from "../lib/icons";
+import { REMOVE_ITEM } from "../lib/libraryRemoval";
+import { useLibraryRemoval } from "../lib/useLibraryRemoval";
 
 function fmtDur(s?: number | null) {
   if (!s) return "--:--";
@@ -200,12 +202,34 @@ export default function Duplicates() {
     load();
   }
 
+  // «Αφαίρεση από τη βιβλιοθήκη…» for a copy's record (never its file); both lists are read again after it.
+  const removal = useLibraryRemoval(load);
+  type Copy = DuplicateGroup["tracks"][number];
+  const copyName = (t: Copy) => (t.artist && t.title ? `${t.artist} – ${t.title}` : t.title || t.artist || t.absolute_path);
+  const removeCopy = (t: Copy) => void removal.request({ scope: "tracks", track_ids: [t.track_id], name: copyName(t) });
+
   async function resolve(g: DuplicateGroup, masterId: number | null, status: string) {
     await api.resolveDuplicate(g.id, {
       status,
       master_track_id: masterId ?? undefined,
     });
     void loadGroups();
+    // The decision is recorded, and the other copies' records stay in the library: offer to remove them.
+    const others = masterId === null ? [] : g.tracks.filter(t => t.track_id !== masterId);
+    if (status === "resolved" && others.length > 0) {
+      toast.success("Η ομάδα σημειώθηκε ως λυμένη", {
+        description: others.length === 1
+          ? "Η εγγραφή του άλλου αντιγράφου μένει στη βιβλιοθήκη."
+          : `Οι εγγραφές των άλλων ${others.length.toLocaleString("el-GR")} αντιγράφων μένουν στη βιβλιοθήκη.`,
+        duration: 15000,
+        action: {
+          label: others.length === 1 ? "Αφαίρεσή της…" : "Αφαίρεσή τους…",
+          onClick: () => void removal.request({
+            scope: "tracks", track_ids: others.map(t => t.track_id), name: others.length === 1 ? copyName(others[0]) : undefined,
+          }),
+        },
+      });
+    }
   }
 
   // A group's track: the track menu (loaded on open), then «master + επίλυση» as its button. The group itself: «αγνόηση».
@@ -220,18 +244,22 @@ export default function Duplicates() {
     return { first: {
       kind: "ref",
       id,
-      placeItems: [{ type: "item", icon: CheckCircle2, label: "Ορισμός ως master και επίλυση", onSelect: () => void resolve(group, id, "resolved") }],
+      placeItems: [
+        { type: "item", icon: CheckCircle2, label: "Ορισμός ως master και επίλυση", onSelect: () => void resolve(group, id, "resolved") },
+        { type: "item", icon: Trash2, label: REMOVE_ITEM, onSelect: () => { const copy = group.tracks.find(t => t.track_id === id); if (copy) removeCopy(copy); } },
+      ],
     } };
   }
 
   return (
     <div className="flex h-full flex-col">
       {trackMenuDialogs}
+      {removal.dialog}
       <PageHeader
         icon={Boxes}
         title="Έλεγχος διπλοτύπων"
         count={`${groups.length.toLocaleString("el-GR")} ομάδες`}
-        subtitle="Τα αρχεία δεν διαγράφονται ούτε μετακινούνται. Διάλεξε master copy και σημείωσε την ομάδα ως λυμένη — το CrateMind καταγράφει μόνο την απόφαση."
+        subtitle="Τα αρχεία δεν διαγράφονται ούτε μετακινούνται. Διάλεξε master copy και σημείωσε την ομάδα ως λυμένη — το CrateMind καταγράφει μόνο την απόφαση. Με «Αφαίρεση…» φεύγει από τη βιβλιοθήκη η εγγραφή ενός αντιγράφου που δεν θέλεις, ποτέ το αρχείο του."
         actions={
           <Button onClick={runScan} disabled={scanning} variant="soft" size="sm">
             {scanning ? <Loader2 className="animate-spin" /> : <Crosshair />}
@@ -274,6 +302,11 @@ export default function Duplicates() {
                             <span className="font-mono text-xs tabular-nums text-cm-cyan">{t.bpm.toFixed(0)} BPM</span>
                           ) : null}
                           <span className="font-mono text-[11px] uppercase tracking-wide text-cm-faint">{t.extension}</span>
+                          {t.missing && (
+                            <span className="rounded-full border border-cm-amber/25 bg-cm-amber/10 px-2 py-0.5 text-[11px] text-cm-amber">
+                              λείπει το αρχείο
+                            </span>
+                          )}
                           {g.suggested_keep?.track_id === t.track_id && (
                             <span className="rounded-full border border-cm-cyan/25 bg-cm-cyan/10 px-2 py-0.5 text-[11px] text-cm-cyan">
                               Προτεινόμενο για κράτημα
@@ -285,15 +318,27 @@ export default function Duplicates() {
                           {t.absolute_path}
                         </div>
                       </div>
-                      <Button
-                        onClick={() => resolve(g, t.track_id, "resolved")}
-                        variant="outline"
-                        size="xs"
-                        className="border-cm-chartreuse/25 bg-cm-chartreuse/12 font-medium text-cm-chartreuse hover:bg-cm-chartreuse/20 hover:text-cm-chartreuse"
-                      >
-                        <CheckCircle2 />
-                        master + επίλυση
-                      </Button>
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          onClick={() => resolve(g, t.track_id, "resolved")}
+                          variant="outline"
+                          size="xs"
+                          className="border-cm-chartreuse/25 bg-cm-chartreuse/12 font-medium text-cm-chartreuse hover:bg-cm-chartreuse/20 hover:text-cm-chartreuse"
+                        >
+                          <CheckCircle2 />
+                          master + επίλυση
+                        </Button>
+                        <Button
+                          onClick={() => removeCopy(t)}
+                          disabled={removal.busy}
+                          variant="outline"
+                          size="xs"
+                          className="border-cm-contrast/10 bg-cm-contrast/5 font-medium text-cm-muted hover:bg-cm-contrast/10 hover:text-cm-muted"
+                        >
+                          <Trash2 />
+                          Αφαίρεση…
+                        </Button>
+                      </div>
                     </div>
                   ))}
                 </div>

@@ -1,0 +1,98 @@
+// «Αφαίρεση από τη βιβλιοθήκη», one flow for every place that offers it (the Library's track and selection menus,
+// Settings › «Βιβλιοθήκη», Duplicates): count first (a dry run), a dialog that names what goes with the tracks, then
+// the write for exactly that count. Records only; the backend never touches a file. The words live in
+// lib/libraryRemoval.ts.
+import { useCallback, useRef, useState, type ReactNode } from "react";
+import { toast } from "sonner";
+import { BulkConfirmDialog } from "../components/names/BulkConfirmDialog";
+import { api } from "./api";
+import { apiMessage, notifyFacetsChanged } from "./facets";
+import { TASK_RESULT_TOAST } from "./labels";
+import {
+  NOTHING_REMOVED,
+  NOTHING_TO_REMOVE,
+  announceTracksRemoved,
+  backupLine,
+  removalConfirm,
+  removedTitle,
+  type RemovalConfirm,
+  type RemovalSubject,
+} from "./libraryRemoval";
+import { usePlayer } from "./player";
+import type { LibraryRemovalRequest, LibraryRemovalResult, LibraryRemovalScope } from "./types";
+
+function scopeOf(subject: RemovalSubject): LibraryRemovalScope {
+  if (subject.scope === "folder") return { scope: "folder", root_key: subject.root_key };
+  if (subject.scope === "tracks") return { scope: "tracks", track_ids: subject.track_ids };
+  return { scope: "missing" };
+}
+
+export interface LibraryRemoval {
+  /** Counts what `subject` would remove and opens the dialog; a refusal or an empty count is a toast. */
+  request(subject: RemovalSubject): Promise<void>;
+  /** True while a count or a write is on its way. */
+  busy: boolean;
+  /** Render once in the place that calls `request`. */
+  dialog: ReactNode;
+}
+
+/** `onRemoved` runs after a write that removed something, once the pages were told (TRACKS_REMOVED). */
+export function useLibraryRemoval(onRemoved?: (result: LibraryRemovalResult) => void): LibraryRemoval {
+  const { slots } = usePlayer();
+  const [counting, setCounting] = useState(false);
+  const [writing, setWriting] = useState(false);
+  const [pending, setPending] = useState<{ subject: RemovalSubject; expected: number; text: RemovalConfirm } | null>(null);
+  const live = useRef({ slots, onRemoved });
+  live.current = { slots, onRemoved };
+
+  const body = useCallback((subject: RemovalSubject, rest: Pick<LibraryRemovalRequest, "dry_run" | "expected">): LibraryRemovalRequest => {
+    const { A, B } = live.current.slots;
+    const decks = [A.track?.id, B.track?.id].filter((id): id is number => id != null);
+    return { ...scopeOf(subject), deck_track_ids: decks, ...rest };
+  }, []);
+
+  const request = useCallback(async (subject: RemovalSubject) => {
+    setCounting(true);
+    try {
+      const dry = await api.removeFromLibrary(body(subject, { dry_run: true }));
+      if (dry.count === 0) toast.info(NOTHING_TO_REMOVE);
+      else setPending({ subject, expected: dry.count, text: removalConfirm(subject, dry) });
+    } catch (reason) {
+      toast.error(apiMessage(reason));
+    } finally {
+      setCounting(false);
+    }
+  }, [body]);
+
+  async function confirm() {
+    if (!pending) return;
+    setWriting(true);
+    try {
+      const done = await api.removeFromLibrary(body(pending.subject, { expected: pending.expected }));
+      if (done.removed === 0) {
+        toast.info(NOTHING_REMOVED);
+      } else {
+        announceTracksRemoved(done.track_ids, done.set_ids);
+        notifyFacetsChanged(); // the filter panels' counts and the tag lists
+        toast.success(removedTitle(done.removed), { description: done.backup ? backupLine(done.backup) : undefined, ...TASK_RESULT_TOAST });
+        if (done.warning) toast.warning(done.warning, TASK_RESULT_TOAST);
+        live.current.onRemoved?.(done);
+      }
+    } catch (reason) {
+      toast.error(apiMessage(reason));
+    } finally {
+      setWriting(false);
+      setPending(null);
+    }
+  }
+
+  const dialog = (
+    <BulkConfirmDialog
+      confirm={pending?.text ?? null}
+      busy={writing}
+      onCancel={() => setPending(null)}
+      onConfirm={() => void confirm()}
+    />
+  );
+  return { request, busy: counting || writing, dialog };
+}

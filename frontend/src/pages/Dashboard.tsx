@@ -29,6 +29,7 @@ import { bpmColor } from "../lib/bpmColor";
 import { collectDeckTracks, relativeTime } from "../lib/deckHistory";
 import { dealColumns } from "../lib/masonry";
 import { ANALYSIS_FINISHED, BPM_UPDATED, applyBpmFields, type BpmUpdatedDetail } from "../lib/bpmUpdates";
+import { TRACKS_REMOVED } from "../lib/libraryRemoval";
 import { libraryPlaceholder } from "../lib/profileCopy";
 import {
   ATTENTION_QUERIES,
@@ -397,6 +398,12 @@ export default function Dashboard() {
   useEffect(() => {
     if (analysisTick > 0 && readEmpty.current) load();
   }, [analysisTick, load]);
+  // Tracks removed from the library while this page is open (Settings is a window over it): every count is read again.
+  useEffect(() => {
+    const reload = () => { void load(); };
+    window.addEventListener(TRACKS_REMOVED, reload);
+    return () => window.removeEventListener(TRACKS_REMOVED, reload);
+  }, [load]);
 
   useReveal(containerRef);
 

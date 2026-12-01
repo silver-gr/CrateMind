@@ -65,6 +65,9 @@ import type {
   TasteConversionRequest,
   TasteConversionRun,
   TasteConversionUndo,
+  LibraryRemovalOverview,
+  LibraryRemovalRequest,
+  LibraryRemovalResult,
   TasteConversionsOverview,
 } from "./types";
 import type { SetTransition, TransitionParams } from "./transitions/types";
@@ -514,6 +517,12 @@ export const api = {
     req<TasteConversionRun>(`/taste-conversions/${kind}`, { method: "POST", body: JSON.stringify(body) }),
   undoTasteConversion: (batchId: number, body: TasteConversionRequest) =>
     req<TasteConversionUndo>(`/taste-conversions/batches/${batchId}/undo`, { method: "POST", body: JSON.stringify(body) }),
+
+  // «Αφαίρεση από τη βιβλιοθήκη» (backend api/library_removal.py): records only. A call with `dry_run` counts; a real
+  // call writes only the count the user confirmed (`expected`), after a backup; the caller announces what went.
+  libraryRemoval: () => req<LibraryRemovalOverview>("/library-removal"),
+  removeFromLibrary: (body: LibraryRemovalRequest) =>
+    req<LibraryRemovalResult>("/library-removal", { method: "POST", body: JSON.stringify(body) }),
 
   // «Καθαρά ονόματα», stage 1 (backend api/names_status.py)
   namesStatus: () => req<NamesStatus>("/names/status"),

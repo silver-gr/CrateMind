@@ -42,7 +42,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   {
     id: "library",
     label: "Βιβλιοθήκη",
-    keywords: "φάκελος φάκελοι μουσικής library roots αντιστοίχιση συσκευή εύρος bpm σάρωση scan έλεγχος αλλαγών πλήρης υποφάκελος fingerprint fpcalc διπλότυπα μετακινημένα",
+    keywords: "φάκελος φάκελοι μουσικής library roots αντιστοίχιση συσκευή εύρος bpm σάρωση scan έλεγχος αλλαγών πλήρης υποφάκελος fingerprint fpcalc διπλότυπα μετακινημένα αφαίρεση κομμάτια που λείπουν σβήσιμο διαγραφή ανενεργός",
   },
   {
     id: "analysis",
@@ -79,6 +79,7 @@ export const SETTINGS_ANCHORS: readonly SettingsAnchor[] = [
   { id: "recording", section: "audio", label: "Εγγραφή" },
   { id: "folders", section: "library", label: "Φάκελοι μουσικής" },
   { id: "scan", section: "library", label: "Σάρωση" },
+  { id: "removal", section: "library", label: "Αφαίρεση από τη βιβλιοθήκη" },
   { id: "djay", section: "analysis", label: "Beatgrid από djay" },
   { id: "llm", section: "analysis", label: "Μοντέλο AI" },
   { id: "names", section: "metadata", label: "Καθαρά ονόματα" },
