@@ -296,7 +296,7 @@ def _backup(session: Session):
     try:
         bundle = create_backup(
             settings.db_file, settings.backup_path, keep=settings.backup_keep, reuse=True,
-            migration_revision=dbmod.STARTUP_MIGRATION_REVISION,
+            migration_revision=dbmod.STARTUP_MIGRATION_REVISION, origin="removal",
         )
         verify_backup(bundle)
     except (OSError, ValueError, sqlite3.Error) as error:
