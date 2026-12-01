@@ -33,13 +33,13 @@ export function SettingsCard({
           {action}
         </div>
       )}
-      {description && <p className="max-w-[68ch] px-1 pb-2 text-xs leading-relaxed text-pretty text-cm-muted">{description}</p>}
+      {description && <p className="px-1 pb-2 text-xs leading-relaxed text-pretty text-cm-muted">{description}</p>}
       <div className="flex min-w-0 flex-col divide-y divide-cm-border overflow-hidden rounded-xl border border-cm-border bg-cm-contrast/[0.03] [&>*:not([data-setting-row])]:py-3">{children}</div>
     </section>
   );
 }
 
-const HELP = "max-w-[68ch] text-xs leading-relaxed text-pretty text-cm-muted";
+const HELP = "text-xs leading-relaxed text-pretty text-cm-muted";
 
 function useRowPadding() {
   const [density] = usePref("density");

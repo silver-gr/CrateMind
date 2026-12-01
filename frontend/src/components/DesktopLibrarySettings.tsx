@@ -6,6 +6,7 @@ import { useLibraryRemoval } from "../lib/useLibraryRemoval";
 import { preferenceStorage } from "../lib/preferenceStorage";
 import { Button } from "./ui/button";
 import { SettingsCard } from "./settings/SettingRow";
+import { cn } from "../lib/cn";
 
 export function DesktopLibrarySettings({ connectedRoots }: { connectedRoots: string[] }) {
   const [config, setConfig] = useState<DesktopConfig | null>(null);
@@ -89,7 +90,7 @@ export function DesktopLibrarySettings({ connectedRoots }: { connectedRoots: str
           {held > 0 && <Button variant="outline" size="sm" disabled={busy || restarting || removal.busy}
             onClick={() => void removal.request({ scope: "folder", root_key: root.root_key, path: root.logical_prefix })}>Αφαίρεση κομματιών…</Button>}
           <Button variant="outline" size="sm" disabled={busy || restarting} onClick={() => void choose(root)}>Αντιστοίχιση φακέλου</Button>
-          <Button variant="outline" size="sm" className={root.enabled ? "text-cm-muted" : "border-cm-cyan/40 text-cm-cyan"} disabled={busy || restarting} onClick={() => void toggle(root)}>{root.enabled ? "Απενεργοποίηση" : "Ενεργοποίηση"}</Button>
+          <Button variant="outline" size="sm" className={cn("w-[136px]", root.enabled ? "text-cm-muted" : "border-cm-cyan/40 text-cm-cyan")} disabled={busy || restarting} onClick={() => void toggle(root)}>{root.enabled ? "Απενεργοποίηση" : "Ενεργοποίηση"}</Button>
         </li>;
       })}
     </ul>

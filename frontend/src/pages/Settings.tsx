@@ -463,7 +463,6 @@ export default function Settings() {
         return (
           <>
             <SettingsCard title="Φόρτωση">
-              <SettingToggle label="Αυτόματη αναπαραγωγή επιλογής" checked={autoplayOnSelect} onCheckedChange={setAutoplayOnSelect} />
               <SettingRow
                 label="Σημείο εκκίνησης στη φόρτωση"
                 help="Πού στέκεται ένα track μόλις φορτωθεί σε deck. «Πρώτο cue»: το νωρίτερο αποθηκευμένο cue (όχι το Exit). «Πρώτο beat»: το πρώτο beat του beatgrid, μόνο σε beatgrid που εμπιστεύεται και το Sync. Χωρίς τέτοιο σημείο, η αρχή του αρχείου. Δεν ισχύει στην επαναφορά των decks ούτε σε μίξη set, και δεν μετακινεί deck που έχει ήδη προχωρήσει."
@@ -475,6 +474,7 @@ export default function Settings() {
                   options={[{ value: "file", label: "Αρχή αρχείου" }, { value: "cue", label: "Πρώτο cue" }, { value: "beat", label: "Πρώτο beat" }]}
                 />
               </SettingRow>
+              <SettingToggle label="Αυτόματη αναπαραγωγή επιλογής" checked={autoplayOnSelect} onCheckedChange={setAutoplayOnSelect} />
               <SettingToggle
                 label="Μηδενισμός EQ, FILTER και FX στη φόρτωση"
                 help="Όταν φορτώνεις track σε ένα deck, τα HIGH, MID, LOW και FILTER του γυρίζουν στη μέση και το FX του σβήνει· το TRIM, τα faders και το pitch μένουν. Όχι στην επαναφορά των decks ούτε σε μίξη set. Η εφαρμογή δεν μπορεί να γυρίσει τα knobs του controller: μόλις κουνήσεις ένα, ο ήχος πάει εκεί που δείχνει το knob. Με controller, λοιπόν, σβήνει κυρίως το FX και ό,τι είχες ρυθμίσει στην οθόνη."
