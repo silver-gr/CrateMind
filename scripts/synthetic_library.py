@@ -42,6 +42,7 @@ def env_for(folder: Path) -> dict[str, str]:
         "CRATEMIND_BACKUP_DIR": str(folder / "backups"), "CRATEMIND_OUTPUT_DIR": str(folder / "exports"),
         "CRATEMIND_DJAY_LIBRARY": str(folder / "no-djay" / "MediaLibrary.db"),
         "CRATEMIND_DJAY_METADATA": str(folder / "no-djay" / "Metadata"),
+        "CRATEMIND_TRAKTOR_COLLECTION": str(folder / "no-traktor" / "collection.nml"),
     }
 
 
