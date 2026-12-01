@@ -80,7 +80,7 @@ export const SETTINGS_ANCHORS: readonly SettingsAnchor[] = [
   { id: "folders", section: "library", label: "Φάκελοι μουσικής" },
   { id: "scan", section: "library", label: "Σάρωση" },
   { id: "removal", section: "library", label: "Αφαίρεση από τη βιβλιοθήκη" },
-  { id: "djay", section: "analysis", label: "Beatgrid από djay" },
+  { id: "djay", section: "analysis", label: "Εισαγωγή από djay · beatgrid και key" },
   { id: "llm", section: "analysis", label: "Μοντέλο AI" },
   { id: "names", section: "metadata", label: "Καθαρά ονόματα" },
   { id: "vocabularies", section: "metadata", label: "Λεξιλόγια" },

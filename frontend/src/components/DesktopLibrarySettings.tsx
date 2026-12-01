@@ -89,7 +89,7 @@ export function DesktopLibrarySettings({ connectedRoots }: { connectedRoots: str
           {held > 0 && <Button variant="outline" size="sm" disabled={busy || restarting || removal.busy}
             onClick={() => void removal.request({ scope: "folder", root_key: root.root_key, path: root.logical_prefix })}>Αφαίρεση κομματιών…</Button>}
           <Button variant="outline" size="sm" disabled={busy || restarting} onClick={() => void choose(root)}>Αντιστοίχιση φακέλου</Button>
-          <Button variant="ghost" size="sm" disabled={busy || restarting} onClick={() => void toggle(root)}>{root.enabled ? "Απενεργοποίηση" : "Ενεργοποίηση"}</Button>
+          <Button variant="outline" size="sm" className={root.enabled ? "text-cm-muted" : "border-cm-cyan/40 text-cm-cyan"} disabled={busy || restarting} onClick={() => void toggle(root)}>{root.enabled ? "Απενεργοποίηση" : "Ενεργοποίηση"}</Button>
         </li>;
       })}
     </ul>

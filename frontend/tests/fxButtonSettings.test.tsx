@@ -9,8 +9,8 @@ afterEach(resetPrefs);
 
 const rows = () => renderToString(<FxButtonRows />);
 const count = (html: string, part: string) => html.split(part).length - 1;
-// Each chunk is one «Επαναφορά» button's opening tag.
-const resets = (html: string) => html.split(">Επαναφορά</button>").slice(0, -1).map(chunk => chunk.slice(chunk.lastIndexOf("<button")));
+// Each entry is one «Επαναφορά» button's opening tag (an icon button named by its aria-label since 2026-12-01).
+const resets = (html: string) => html.match(/<button[^>]*aria-label="Επαναφορά"[^>]*>/g) ?? [];
 
 describe("Settings › Controller: the six FX buttons", () => {
   test("one row per printed button, in order, each with its effect and a reset that is off at the default", () => {

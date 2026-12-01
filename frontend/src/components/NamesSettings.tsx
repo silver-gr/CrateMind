@@ -118,9 +118,9 @@ export function NamesSettingsView({
 
       <div className="px-4 pt-2 pb-1.5">
         <p className="pb-1 text-xs text-cm-muted">Κομμάτια</p>
-        <ul className="grid w-fit min-w-56 grid-cols-[minmax(0,1fr)_auto] gap-x-10 gap-y-1 text-[13px]">
+        <ul className="grid w-full grid-cols-3 gap-x-8 gap-y-1 text-[13px]">
           {countRows(status).map(row => (
-            <li key={row.status} className="contents">
+            <li key={row.status} className="flex min-w-0 items-baseline justify-between gap-3">
               <span className="text-cm-text">{row.label}</span>
               {row.count > 0
                 ? <Link to={row.href} className="text-right font-mono text-xs leading-5 tabular-nums text-cm-text underline-offset-2 hover:underline">{row.count.toLocaleString("el-GR")}</Link>

@@ -8,6 +8,7 @@ import { FxPresetList } from "./FxRackPicker";
 import { DEFAULT_FX_BUTTON_PRESETS, FX_BUTTON_LABELS, fxButtonPresets, resetFxButton, setFxButtonPreset } from "../lib/fxButtons";
 import { presetById } from "../lib/fxRack/presets";
 import { usePref } from "../lib/prefs";
+import { RotateCcw } from "../lib/icons";
 
 /**
  * The six FX buttons' effects in Settings › Decks › Controller: one row per printed button, the deck picker's list, and
@@ -42,7 +43,7 @@ function FxButtonRow({ button, presets }: { button: number; presets: readonly st
         </PopoverContent>
       </Popover>
       <Tip text={`Πίσω στο «${presetById(def)?.name ?? def}»`} off={isDefault}>
-        <Button variant="outline" size="xs" disabled={isDefault} onClick={() => resetFxButton(button)}>Επαναφορά</Button>
+        <Button variant="outline" size="xs" className="w-6 px-0" aria-label="Επαναφορά" disabled={isDefault} onClick={() => resetFxButton(button)}><RotateCcw aria-hidden="true" className="size-3.5" /></Button>
       </Tip>
     </SettingRow>
   );

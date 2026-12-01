@@ -377,7 +377,7 @@ export default function Settings() {
                   ]}
                 />
               </SettingRow>
-              <SettingToggle label="Επιβεβαίωση πριν export" checked={exportConfirm} onCheckedChange={setExportConfirm} />
+              <SettingToggle label="Επιβεβαίωση πριν export" className="flex-row-reverse justify-between" checked={exportConfirm} onCheckedChange={setExportConfirm} />
             </SettingsCard>
             <SettingsCard title="Κλειδί">
               <SettingRow label="Μορφή κλειδιού" help="Για tracklist και player. Camelot: 8A · μουσικό: Am.">
@@ -411,6 +411,7 @@ export default function Settings() {
               <SettingRow label="Φόντο" help="Προσαρμόζεται στο θέμα της εφαρμογής. Η μειωμένη κίνηση κρατά το φόντο στατικό.">
                 <BackgroundPicker compact hideLabel />
               </SettingRow>
+              <SettingToggle label="Μειωμένη κίνηση" checked={reduceMotion} onCheckedChange={setReduceMotion} />
             </SettingsCard>
             <SettingsCard title="Διάταξη">
               <SettingRow label="Πυκνότητα">
@@ -429,10 +430,8 @@ export default function Settings() {
                   options={[{ value: "dock", label: "Αιωρούμενη μπάρα" }, { value: "rail", label: "Στενή πλαϊνή μπάρα" }]}
                 />
               </SettingRow>
-              <SettingToggle label="Μειωμένη κίνηση" checked={reduceMotion} onCheckedChange={setReduceMotion} />
             </SettingsCard>
             <SettingsCard id={anchorDomId("waveforms")} title="Κυματομορφές" description="Πώς φαίνονται οι κυματομορφές στη μπάρα αναπαραγωγής και στα decks.">
-              <SettingToggle label="Κυματομορφή μεταφοράς" checked={showWaveform} onCheckedChange={setShowWaveform} />
               <SettingRow label="Χρώματα κυματομορφής" help="Στα decks, στις μικρές κυματομορφές και στο παράθυρο μετάβασης. «CrateMind»: βιολετί τα μπάσα, πράσινα neon τα μεσαία, κυανά τα πρίμα. «djay»: κόκκινα τα μπάσα, πράσινα τα μεσαία, μπλε τα πρίμα.">
                 <ChoiceGroup
                   ariaLabel="Χρώματα κυματομορφής"
@@ -441,12 +440,6 @@ export default function Settings() {
                   options={[{ value: "theme", label: "CrateMind" }, { value: "frequency", label: "djay (συχνότητες)" }]}
                 />
               </SettingRow>
-              <SettingToggle
-                label="Η κυματομορφή ακολουθεί το EQ"
-                help="Στις μεγάλες κυματομορφές των δύο decks: όσο χαμηλώνεις LOW, MID ή HIGH, το χρώμα αυτής της ζώνης σβήνει και η κυματομορφή ξεθωριάζει. Το σχήμα της δεν αλλάζει."
-                checked={waveformFollowEq}
-                onCheckedChange={setWaveformFollowEq}
-              />
               <SettingRow label="Θέση κυματομορφών decks" help="Σε λειτουργία δύο decks.">
                 <ChoiceGroup
                   ariaLabel="Θέση κυματομορφών decks"
@@ -455,6 +448,13 @@ export default function Settings() {
                   options={[{ value: "top", label: "Πάνω" }, { value: "bottom", label: "Κάτω, πάνω από τα decks" }]}
                 />
               </SettingRow>
+              <SettingToggle label="Κυματομορφή μεταφοράς" checked={showWaveform} onCheckedChange={setShowWaveform} />
+              <SettingToggle
+                label="Η κυματομορφή ακολουθεί το EQ"
+                help="Στις μεγάλες κυματομορφές των δύο decks: όσο χαμηλώνεις LOW, MID ή HIGH, το χρώμα αυτής της ζώνης σβήνει και η κυματομορφή ξεθωριάζει. Το σχήμα της δεν αλλάζει."
+                checked={waveformFollowEq}
+                onCheckedChange={setWaveformFollowEq}
+              />
             </SettingsCard>
           </>
         );
@@ -611,15 +611,15 @@ export default function Settings() {
                   className="h-8 w-72 max-w-full text-xs"
                 />
               </SettingRow>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 pt-2 pb-1.5">
-                <SpecularButton onClick={() => runScan()} disabled={busy || roots.length === 0} size="sm">
-                  {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Scan className="h-3.5 w-3.5" />}
-                  {busy ? "Εργασία…" : scanMode === "delta" ? "Έλεγχος αλλαγών" : "Πλήρης σάρωση"}
-                </SpecularButton>
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 pt-2 pb-1.5">
                 <p className="flex items-center gap-1.5 text-xs text-cm-muted">
                   <ShieldCheck aria-hidden className="h-3.5 w-3.5 shrink-0 text-cm-chartreuse" />
                   Τα αρχεία ήχου δεν τροποποιούνται.
                 </p>
+                <SpecularButton onClick={() => runScan()} disabled={busy || roots.length === 0} size="sm">
+                  {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Scan className="h-3.5 w-3.5" />}
+                  {busy ? "Εργασία…" : scanMode === "delta" ? "Έλεγχος αλλαγών" : "Πλήρης σάρωση"}
+                </SpecularButton>
               </div>
               <ScanStopRow job={job} />
               {heldBack.length > 0 && (
@@ -715,7 +715,7 @@ export default function Settings() {
             {libraryProfile === "dj" && (
               <SettingsCard
                 id={anchorDomId("djay")}
-                title="Beatgrid από djay"
+                title="Εισαγωγή από djay · beatgrid και key"
                 description="Το beatgrid του djay Pro χρησιμοποιείται όταν το beatgrid του CrateMind δεν είναι αρκετά σίγουρο."
               >
                 <DjayBeatgridCard job={job} busy={busy} onStarted={followJob} />

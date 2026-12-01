@@ -115,7 +115,7 @@ export function VocabularySettings() {
       </div>
 
       <form
-        className="flex flex-wrap items-center gap-3"
+        className="flex items-center gap-3"
         onSubmit={event => { event.preventDefault(); void createFacet(); }}
       >
         <Input
@@ -125,13 +125,13 @@ export function VocabularySettings() {
           maxLength={80}
           disabled={busy}
           onChange={event => setNewLabel(event.target.value)}
-          className="w-64"
+          wrapperClassName="min-w-0 flex-1"
         />
-        <label className="flex items-center gap-2 text-xs text-cm-muted">
+        <label className="flex shrink-0 items-center gap-2 whitespace-nowrap text-xs text-cm-muted">
           <Switch size="sm" checked={newMulti} onCheckedChange={setNewMulti} aria-label="Πολλαπλή επιλογή" />
           Πολλαπλή επιλογή
         </label>
-        <Button type="submit" size="sm" disabled={busy || !newLabel.trim()}>Νέο λεξιλόγιο</Button>
+        <Button type="submit" size="sm" className="shrink-0" disabled={busy || !newLabel.trim()}>Νέο λεξιλόγιο</Button>
       </form>
 
       <Dialog open={confirm !== null} onOpenChange={open => { if (!open) setConfirm(null); }}>

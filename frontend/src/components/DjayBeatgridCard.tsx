@@ -38,7 +38,7 @@ const REASONS: Record<string, string> = {
 /** What «Αφαίρεση beatgrid djay» says on hover and after a quick tap. */
 export const DJAY_REMOVE_HINT = "Κράτα πατημένο για αφαίρεση όλων των beatgrid djay";
 
-/** «Beatgrid από djay»: read-only import of djay's beatgrids; job state comes from the Settings poller. */
+/** «Εισαγωγή από djay · beatgrid και key»: read-only import of djay's beatgrids and, with them, its keys (tracks.key_djay); job state comes from the Settings poller. */
 export function DjayBeatgridCard({ job, busy, onStarted }: { job: Job | null; busy: boolean; onStarted: (job: Job) => void }) {
   const [status, setStatus] = useState<DjayImportStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -91,11 +91,11 @@ export function DjayBeatgridCard({ job, busy, onStarted }: { job: Job | null; bu
           <div className="break-all">{status.sources.metadata}</div>
         </div>
       )}
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+      <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
         <SpecularButton size="sm" disabled={disabled} onClick={run}>
           {running && <Loader2 className="h-3 w-3 animate-spin" />}Εισαγωγή beatgrid
         </SpecularButton>
-        <HoldButton size="sm" variant="ghost" disabled={disabled || !status?.grids}
+        <HoldButton size="sm" variant="destructive" disabled={disabled || !status?.grids}
           hint={DJAY_REMOVE_HINT} armedText="Πάτησε ξανά για αφαίρεση όλων των beatgrid djay" onConfirm={() => void remove()}>
           Αφαίρεση beatgrid djay
         </HoldButton>
