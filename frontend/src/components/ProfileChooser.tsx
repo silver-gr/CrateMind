@@ -1,3 +1,4 @@
+import { beginFirstRun } from "../lib/firstRun";
 import { setPref, type LibraryProfile } from "../lib/prefs";
 import { GlassPanel } from "./ui/GlassPanel";
 
@@ -10,10 +11,12 @@ const OPTIONS: { profile: LibraryProfile; title: string; text: string }[] = [
   },
 ];
 
-/** First-launch question. The answer can be changed later in Ρυθμίσεις > «Προφίλ χρήσης». */
+/** First-launch question. The answer can be changed later in Ρυθμίσεις > «Προφίλ χρήσης». The first-run step
+ *  («Πρόσθεσε τη μουσική σου») follows it; only this question ever starts that step by itself. */
 export function ProfileChooser() {
   function choose(profile: LibraryProfile) {
     setPref("libraryProfile", profile);
+    beginFirstRun();
     setPref("profileChosen", true);
   }
 

@@ -3,8 +3,10 @@ import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { CapabilitiesProvider, canAccessRoute, useCapabilities } from "../lib/capabilities";
 import AppShell from "../components/layout/AppShell";
 import { PageTransition } from "../components/ui/PageTransition";
+import { FirstRun } from "../components/FirstRun";
 import { ProfileChooser } from "../components/ProfileChooser";
 import { SettingsRoute } from "../components/SettingsDialog";
+import { useFirstRunOpen } from "../lib/firstRun";
 import { usePref } from "../lib/prefs";
 
 const CollectionProvenance = lazy(() => import("../pages/CollectionProvenance"));
@@ -31,11 +33,13 @@ function AppContent() {
   const capabilities = useCapabilities();
   const [profile] = usePref("libraryProfile");
   const [profileChosen] = usePref("profileChosen");
+  // The first-run step («Πρόσθεσε τη μουσική σου») takes the pages' place while it is open (lib/firstRun.ts).
+  const firstRun = useFirstRunOpen();
   // The routed subtree remounts on a profile switch (label helpers read the pref per call).
   // AppShell is never keyed: it holds the deck dock and its players, so playback survives the switch.
   return (
     <AppShell>
-      {!profileChosen ? <ProfileChooser /> : <PageTransition key={`${profile}:${location.pathname}`}>
+      {!profileChosen ? <ProfileChooser /> : firstRun ? <FirstRun /> : <PageTransition key={`${profile}:${location.pathname}`}>
         <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Φόρτωση...</div>}>
           {canAccessRoute(capabilities, location.pathname, profile) ? <Routes location={location}>
             <Route path="/" element={<Navigate to="/dashboard" replace />} />

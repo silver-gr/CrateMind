@@ -13,6 +13,15 @@ export type LibraryRoot = {
   enabled: boolean;
 };
 export type DesktopConfig = { version: 1; revision: string; library_roots: LibraryRoot[] };
+
+/** A folder the user just picked on this device, as a new music folder of the library. */
+export function newLibraryRoot(path: string): LibraryRoot {
+  return {
+    root_key: crypto.randomUUID(), logical_prefix: path,
+    logical_flavor: /^[a-z]:[\\/]|^\\\\/i.test(path) ? "windows" : "posix",
+    local_prefix: path, enabled: true,
+  };
+}
 export type NativeResult<T> = { canceled: boolean; value?: T };
 export type NativeAction = "pick_library_roots" | "pick_export_dir" | "reveal_path" | "open_external"
   | "master_host_scan" | "master_host_start" | "master_host_stop" | "master_host_editor" | "master_host_bypass";

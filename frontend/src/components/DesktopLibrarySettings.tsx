@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../lib/api";
-import { nativeAction, stopMediaPlayback, type DesktopConfig, type LibraryRoot } from "../lib/desktopRuntime";
+import { nativeAction, newLibraryRoot, stopMediaPlayback, type DesktopConfig, type LibraryRoot } from "../lib/desktopRuntime";
 import { preferenceStorage } from "../lib/preferenceStorage";
 import { Button } from "./ui/button";
 import { SettingsCard } from "./settings/SettingRow";
@@ -33,11 +33,7 @@ export function DesktopLibrarySettings({ connectedRoots }: { connectedRoots: str
       if (root && selected.value.length !== 1) throw new Error("Για την αντιστοίχιση επίλεξε έναν φάκελο.");
       const roots = root ? config.library_roots.map(item => item.root_key === root.root_key
         ? { ...item, local_prefix: selected.value![0], enabled: true } : item)
-        : [...config.library_roots, ...selected.value.map((path): LibraryRoot => ({
-          root_key: crypto.randomUUID(), logical_prefix: path,
-          logical_flavor: /^[a-z]:[\\/]|^\\\\/i.test(path) ? "windows" : "posix",
-          local_prefix: path, enabled: true,
-        }))];
+        : [...config.library_roots, ...selected.value.map(newLibraryRoot)];
       await save(roots);
     } catch (reason) { setError((reason as Error).message); }
     finally { setBusy(false); }
