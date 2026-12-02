@@ -83,8 +83,6 @@ function LibraryHistory({ active, selectedId, onSelect, onSetSaved, trackMenu }:
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="panel-head-edge flex h-10 shrink-0 items-center gap-2 border-b-0 px-3">
-        {/* The list under this head starts under a cap that is round at both ends, in place of a straight hairline (as «Καλλιτέχνες»). */}
-        <span aria-hidden data-list-top className="pointer-events-none absolute inset-x-0 top-full z-20 h-4 rounded-t-2xl border-x border-t border-cm-border" />
         <p className="min-w-0 flex-1 truncate font-mono text-[11px] tabular-nums text-cm-muted">
           {plays ? playsLabel(plays.length, hasMore) : null}
         </p>
@@ -107,11 +105,13 @@ function LibraryHistory({ active, selectedId, onSelect, onSetSaved, trackMenu }:
         </div>
       )}
 
+      {/* The list's top edge is a cap that is round at both ends, in place of the head's straight hairline (as «Καλλιτέχνες»). */}
+      <div className="relative flex min-h-0 flex-1 flex-col">
+      <span aria-hidden data-list-top className="pointer-events-none absolute inset-x-0 top-0 z-10 h-4 rounded-t-2xl border-x border-t border-cm-border" />
       <ActionContextMenu menu={menu} rowSelector="[data-play-id],[data-session-key]" pick={pick}>
-      {/* No scroll-fade mask: a masked scroller would fade sticky day headers and break their backdrop blur (as TrackTable). */}
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[calc(0.75rem+var(--cm-dock-clearance,0px))]">
+      <div className="scroll-fade-y min-h-0 flex-1 overflow-y-auto overscroll-contain pt-1 pr-2 pl-3 pb-[calc(0.75rem+var(--cm-dock-clearance,0px))]">
         {plays === null && !failed ? (
-          <div role="status" className="space-y-1 px-3 pt-2">
+          <div role="status" className="space-y-1 pt-2">
             <span className="sr-only">Φόρτωση ιστορικού…</span>
             {Array.from({ length: 6 }, (_, i) => (
               <div key={i} aria-hidden="true" className="flex h-11 items-center gap-2 px-2">
@@ -125,31 +125,33 @@ function LibraryHistory({ active, selectedId, onSelect, onSetSaved, trackMenu }:
             ))}
           </div>
         ) : plays === null ? null : sessions.length === 0 ? (
-          <div className="px-3">
+          <>
             <EmptyState icon={HistoryIcon} title="Κανένα κομμάτι ακόμα" className="mt-2 px-4 py-8">
               Ό,τι παίζει σε ένα deck για 30″ καταγράφεται εδώ, εκτός από όσα ακούς στον «Χαρακτηρισμό tracks».
             </EmptyState>
             {loadOlderButton}
-          </div>
+          </>
         ) : (
           <>
             {groupSessionDays(sessions).map((day, i) => (
-              <section key={day.label} aria-labelledby={`${dayId}-${i}`}>
-                <h3 id={`${dayId}-${i}`}
-                  className="sticky top-0 z-10 border-b border-cm-contrast/8 bg-cm-glass-strong/95 px-4 py-2 backdrop-blur-xl micro-label text-cm-muted">{day.label}</h3>
-                <ul className="divide-y divide-cm-contrast/8 px-2 py-1">
+              <div key={day.label}>
+                {/* Not sticky: the list's scroll-fade mask would fade a pinned day label and stop its glass from blurring the rows. */}
+                <h3 id={`${dayId}-${i}`} className="px-2 pt-3 pb-1 micro-label text-cm-muted">{day.label}</h3>
+                <ul aria-labelledby={`${dayId}-${i}`}
+                  className="[&>li:not(:first-child)]:border-t [&>li:not(:first-child)]:border-cm-contrast/8 [&>li:has(>[data-session-key]:hover)]:border-t-transparent [&>li:has(>[data-session-key]:hover)+li]:border-t-transparent">
                   {day.sessions.map(session => (
                     <SessionItem key={session.key} session={session} open={isOpen(session)} onToggle={() => toggle(session)}
                       partial={hasMore && session === oldest} rowProps={{ keyFormat, selectedId, onSelect, onPlay: playRouted }} />
                   ))}
                 </ul>
-              </section>
+              </div>
             ))}
-            <div className="px-3">{loadOlderButton}</div>
+            {loadOlderButton}
           </>
         )}
       </div>
       </ActionContextMenu>
+      </div>
     </div>
   );
 }
@@ -185,7 +187,7 @@ function SessionItem({ session, open, onToggle, partial, rowProps }: {
       {partial && <p className="px-2 pb-1 pl-7 text-[11px] text-cm-faint">Φόρτωσε παλιότερα για όλο το session.</p>}
       {open && (
         <ul id={listId} aria-label={`Session ${span}`}
-          className="mt-1 mb-1.5 ml-2.5 divide-y divide-cm-contrast/6 border-l-2 border-cm-cyan/20 pl-1">
+          className="mt-1 mb-1.5 ml-2.5 border-l-2 border-cm-cyan/20 pl-1 [&>li:not(:first-child)]:border-t [&>li:not(:first-child)]:border-cm-contrast/6 [&>li:hover]:border-t-transparent [&>li:hover+li]:border-t-transparent [&>li[data-selected]]:border-t-transparent [&>li[data-selected]+li]:border-t-transparent">
           {session.plays.map(play => <PlayRow key={play.id} play={play} {...rowProps} />)}
         </ul>
       )}
@@ -202,8 +204,8 @@ function PlayRow({ play, keyFormat, selectedId, onSelect, onPlay }: RowProps & {
   const harmonicColor = keyColor(formatKey(track.key_text, fallbackKey(track)));
   const heard = play.deck == null ? playSourceLabel(play) : play.played_seconds != null ? formatClock(play.played_seconds) : "—";
   return (
-    <li data-play-id={play.id} draggable={!track.missing} onDragStart={event => startTrackDrag(event, track)} onDragEnd={endTrackDrag}
-      className={cn("group/play flex items-stretch transition-colors duration-150",
+    <li data-play-id={play.id} data-selected={selected || undefined} draggable={!track.missing} onDragStart={event => startTrackDrag(event, track)} onDragEnd={endTrackDrag}
+      className={cn("group/play flex items-stretch rounded-md transition-colors duration-150",
         selected ? "row-current" : "hover:bg-cm-contrast/5")}>
       <button type="button" data-playback-toggle title="Αναπαραγωγή" aria-label={`${start} · Αναπαραγωγή: ${name}`}
         onClick={event => { blurAfterPointer(event); onPlay(track); }} onKeyUp={keepSpace}

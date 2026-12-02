@@ -4,15 +4,20 @@ import { readFileSync } from "node:fs";
 const history = readFileSync(new URL("../src/components/library/LibraryHistory.tsx", import.meta.url), "utf8");
 
 describe("LibraryHistory panel layout", () => {
-  test("day headers stick to the top of an unmasked scroller", () => {
-    expect(history).not.toContain("scroll-fade-y");
-    expect(history).toContain("sticky top-0 z-10");
+  test("uses scroll-fade-y with the rounded top cap and non-sticky day headers", () => {
+    expect(history).toContain("scroll-fade-y");
+    expect(history).toContain("data-list-top");
+    expect(history).toContain("rounded-t-2xl border-x border-t border-cm-border");
     expect(history).toContain('micro-label text-cm-muted">{day.label}');
+    expect(history).not.toContain("sticky top-0");
   });
 
-  test("sessions and play rows have dividers, and inline save-as-set button is removed while context menu remains", () => {
-    expect(history).toContain('className="divide-y divide-cm-contrast/8');
-    expect(history).toContain("divide-y divide-cm-contrast/6");
+  test("sessions and play rows have dividers that hide around hovered/selected entries, play rows have rounded corners, and inline save-as-set button stays removed", () => {
+    expect(history).toContain("[&>li:not(:first-child)]:border-t [&>li:not(:first-child)]:border-cm-contrast/8");
+    expect(history).toContain("[&>li:has(>[data-session-key]:hover)]:border-t-transparent [&>li:has(>[data-session-key]:hover)+li]:border-t-transparent");
+    expect(history).toContain("[&>li:not(:first-child)]:border-t [&>li:not(:first-child)]:border-cm-contrast/6");
+    expect(history).toContain("[&>li:hover]:border-t-transparent [&>li:hover+li]:border-t-transparent");
+    expect(history).toContain("group/play flex items-stretch rounded-md");
     expect(history).not.toContain("ListMusic");
     expect(history).not.toContain("Αποθήκευση ως set:");
     expect(history).toContain("saveAsSet: () => void saveSession(session)");
