@@ -11,6 +11,7 @@ import { LibraryTools } from "../components/LibraryTools";
 import { BulkTagBar } from "../components/BulkTagBar";
 import { SmartChip } from "../components/ui/SmartChip";
 import { EmptyState } from "../components/ui/EmptyState";
+import { GlassPanel } from "../components/ui/GlassPanel";
 import { ResizeHandle } from "../components/ui/ResizeHandle";
 import { Kbd } from "../components/ui/KeyboardHint";
 import { NumberCount } from "../components/ui/NumberCount";
@@ -941,9 +942,11 @@ export default function Library() {
         value={tab}
         onValueChange={value => setTab(value as SidebarTab)}
         style={{ "--library-sidebar-width": `${rightPanelWidth}px` } as CSSProperties}
-        className={cn("relative min-w-0 shrink-0 gap-0 border-cm-border", wide
-          ? "h-full w-[var(--library-sidebar-width)] border-l bg-cm-bg/30 light:bg-transparent"
-          : "border-t", inspectorHidden && "hidden")}
+        // Side by side the cards are the panel (the owner, 2026-12-02): no frame, fill or padding around them; the
+        // tabs are a card of their own that stays put above the scrolling ones.
+        className={cn("relative min-w-0 shrink-0 border-cm-border", wide
+          ? "h-full w-[var(--library-sidebar-width)] gap-3"
+          : "gap-0 border-t", inspectorHidden && "hidden")}
       >
         <ResizeHandle
           orientation="vertical"
@@ -954,7 +957,7 @@ export default function Library() {
           {...rightHandleProps}
         />
         {/* Above the aside, not inside it: the aside's scroll-fade-y mask would fade a sticky list. */}
-        <div className="panel-head-edge shrink-0 px-4 py-2.5">
+        <div data-rail-head className={cn("shrink-0 px-4 py-2.5", wide ? "glass-strong rounded-2xl" : "panel-head-edge")}>
           <PanelTabs tabs={SIDEBAR_TABS} value={tab} ariaLabel="Καρτέλες εργαλείων" />
         </div>
         <aside
@@ -964,7 +967,7 @@ export default function Library() {
           tabIndex={-1}
           data-at-top="true"
           onScroll={(e) => markScrollEdges(e.currentTarget)}
-          className={cn("scroll-fade-y min-w-0 p-4", wide && "min-h-0 flex-1 overflow-y-auto")}
+          className={cn("scroll-fade-y min-w-0", wide ? "min-h-0 flex-1 overflow-y-auto" : "p-4")}
         >
           {/* forceMount: the editor's unsaved draft and a crate's running analysis dialog survive a tab switch. */}
           <TabsContent value="track" forceMount className="data-[state=inactive]:hidden">
@@ -994,15 +997,18 @@ export default function Library() {
                   flowFinder={isDj ? { open: drawer === "flow", controls: "library-flow-drawer", onToggle: () => toggleDrawer("flow"), buttonRef: flowButtonRef } : undefined}
                 />
               ) : selectionLoading ? (
-                <p role="status" className="py-6 text-center text-sm text-cm-muted">Φόρτωση track…</p>
+                <GlassPanel className="p-4"><p role="status" className="py-6 text-center text-sm text-cm-muted">Φόρτωση track…</p></GlassPanel>
               ) : (
-                <EmptyState icon={Search} title="Δεν έχει επιλεγεί track" className="mt-6">
-                  Διάλεξε track για να επεξεργαστείς το DJ προφίλ του.
-                </EmptyState>
+                <GlassPanel className="p-4">
+                  <EmptyState icon={Search} title="Δεν έχει επιλεγεί track">
+                    Διάλεξε track για να επεξεργαστείς το DJ προφίλ του.
+                  </EmptyState>
+                </GlassPanel>
               )}
             </div>
           </TabsContent>
           <TabsContent value="crates" forceMount className="data-[state=inactive]:hidden">
+            <GlassPanel className="p-3">
             <LibraryCrates
               active={tab === "crates"}
               revision={crateRevision}
@@ -1011,8 +1017,10 @@ export default function Library() {
               onSave={saveCrate}
               onChanged={bumpMembership}
             />
+            </GlassPanel>
           </TabsContent>
           <TabsContent value="sets" forceMount className="data-[state=inactive]:hidden">
+            <GlassPanel className="p-3">
             <LibrarySets
               sets={sets}
               activeSetId={activeSetId}
@@ -1020,11 +1028,12 @@ export default function Library() {
               onCreateSet={newSetForCrate}
               onSetsChanged={refreshSets}
             />
+            </GlassPanel>
           </TabsContent>
         </aside>
         {/* Outside the scroll mask: reserves space instead of covering editor fields. */}
         <div ref={setProfileFooter} hidden={!selected || tab !== "track" || isDj} role="group" aria-label="Αποθήκευση προφίλ"
-          className="shrink-0 border-t border-cm-border bg-cm-bg-2/40 px-4 py-3 backdrop-blur-xl" />
+          className={cn("shrink-0 px-4 py-3", wide ? "glass-strong rounded-2xl" : "border-t border-cm-border bg-cm-bg-2/40 backdrop-blur-xl")} />
       </Tabs>
       </PageRail>
       </div>

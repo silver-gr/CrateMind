@@ -136,7 +136,7 @@ describe("a page tells the top bar which side panels it has", () => {
     expect(sets).not.toContain("{!candidatesFolded && (");
     expect(sets).not.toContain("{!analysisFolded && (");
     expect(read("../src/pages/TaggingQueue.tsx")).toContain('${panelHidden ? "hidden" : "flex"}');
-    expect(read("../src/pages/Library.tsx")).toContain(': "border-t", inspectorHidden && "hidden")}');
+    expect(read("../src/pages/Library.tsx")).toContain(': "gap-0 border-t", inspectorHidden && "hidden")}');
     const prefs = read("../src/lib/prefs.ts");
     expect(prefs).toContain("libraryInspectorHidden: false,");
     expect(prefs).toContain("tagPanelHidden: false,");

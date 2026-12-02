@@ -991,7 +991,7 @@ export default function TaggingQueue() {
         <PageRail>
         <div
           style={{ width: `${rightPanelWidth}px` }}
-          className={`relative shrink-0 flex-col min-h-0 border-l border-cm-contrast/10 bg-cm-bg-2/40 ${panelHidden ? "hidden" : "flex"}`}
+          className={`relative shrink-0 flex-col min-h-0 ${panelHidden ? "hidden" : "flex"}`}
         >
           <ResizeHandle
             orientation="vertical"
@@ -1001,8 +1001,10 @@ export default function TaggingQueue() {
             collapse={{ side: "left", shortcut: RIGHT_PANEL_KEY }}
             {...rightHandleProps}
           />
-          <aside className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4">
-            <div className="my-auto flex shrink-0 flex-col gap-4">
+          {/* The cards are the panel (the owner, 2026-12-02): no frame, fill or padding around them, from the top,
+              with the app's background under the last one. */}
+          <aside data-rail-cards className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+            <div className="flex shrink-0 flex-col gap-3">
             <GlassPanel className="p-4">
               <div className="mb-3 micro-label text-cm-faint">Πληκτρολόγιο</div>
               <div className="flex flex-col gap-3">

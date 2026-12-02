@@ -960,7 +960,7 @@ export default function SetBuilder() {
         <PageRail>
         <div
           style={{ width: `${rightPanelWidth}px` }}
-          className={`relative shrink-0 flex-col h-full border-l border-cm-contrast/10 ${analysisFolded ? "hidden" : "flex"}`}
+          className={`relative shrink-0 flex-col h-full gap-3 ${analysisFolded ? "hidden" : "flex"}`}
         >
           <ResizeHandle
             orientation="vertical"
@@ -971,7 +971,9 @@ export default function SetBuilder() {
             {...rightHandleProps}
           />
           <ActionContextMenu menu={{ entries: () => setEntries }} pick={() => (setId !== null && loadedSetId === setId ? setId : null)}>
-          <div className="panel-head-edge shrink-0 p-3" data-set-controls>
+          {/* The cards are the panel (the owner, 2026-12-02): the set picker is a card that stays put, the rest scroll
+              under it edge to edge, with no frame or padding around them. */}
+          <div className="glass-strong shrink-0 rounded-2xl p-3" data-set-controls data-rail-head>
             <div className="mb-1.5 micro-label text-cm-faint">Επιλεγμένο set</div>
             <div className="flex min-w-0 items-center gap-2">
               <Select value={setId !== null ? String(setId) : ""}
@@ -988,7 +990,7 @@ export default function SetBuilder() {
             {savingOrder && <p role="status" className="mt-1.5 text-[10px] text-cm-faint">Αποθήκευση αλλαγών…</p>}
           </div>
           </ActionContextMenu>
-          <aside className="scroll-fade-y min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+          <aside data-rail-cards className="scroll-fade-y min-h-0 flex-1 space-y-3 overflow-y-auto">
           <SetStoryPanel setId={loadedSetId} refreshKey={analysis} />
           {/* set energy curve */}
           <GlassPanel className="p-4">
