@@ -96,6 +96,10 @@ export function VocabularySettings() {
 
   return (
     <div className="space-y-3 px-4 py-1.5">
+      {loaded && facets.length === 0 && (
+        <p className="text-xs text-cm-faint">Δεν υπάρχει λεξιλόγιο ακόμη. Φτιάξε ένα ή φόρτωσε το προτεινόμενο.</p>
+      )}
+
       <div className="flex flex-wrap items-center gap-3">
         <Button variant="outline" size="sm" disabled={busy} onClick={() => void loadPreset("therapy")}>
           Φόρτωση προτεινόμενου λεξιλογίου (μουσικοθεραπεία)
@@ -107,11 +111,11 @@ export function VocabularySettings() {
         )}
       </div>
 
-      {loaded && facets.length === 0 && (
-        <p className="text-xs text-cm-faint">Δεν υπάρχει λεξιλόγιο ακόμη. Φτιάξε ένα ή φόρτωσε το προτεινόμενο.</p>
-      )}
-
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3">
+      {/* The vocabularies sit between two hairlines that run to the section's edges: one under the preset buttons, one
+          above the new-vocabulary fields. With no vocabulary there is one line between the two. */}
+      <div data-facet-cards className={facets.length > 0
+        ? "-mx-4 grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3 border-y border-cm-border px-4 py-3"
+        : "-mx-4 border-t border-cm-border"}>
         {facets.map(facet => (
           <FacetCard key={facet.id} facet={facet} busy={busy} write={write} ask={(message, run) => setConfirm({ message, run })} />
         ))}
