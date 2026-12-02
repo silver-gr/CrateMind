@@ -43,11 +43,11 @@ function useStillClick(action: () => void) {
   };
 }
 
-export const barChip = "pointer-events-auto flex h-6 shrink-0 items-center gap-1.5 rounded-md border border-cm-line/20 px-2 text-[11px] font-semibold text-cm-muted transition dark:border-white/10 focus-visible:outline-2 focus-visible:outline-cm-cyan";
+export const barChip = "pointer-events-auto flex h-6 shrink-0 items-center gap-1.5 rounded-md border border-cm-line/20 px-2 text-[13.75px] font-semibold text-cm-muted transition dark:border-white/10 focus-visible:outline-2 focus-visible:outline-cm-cyan";
 
 /**
  * REC in the top bar, right of the meter. Idle: «● REC». Recording: «● REC 12:04», amber «· ψαλίδισμα» on clipping and
- * «Διακοπή» (then «Σίγουρα;», then «Αποθήκευση…»), at a fixed 228 px so the stop button never moves between two presses; it
+ * «Διακοπή» (then «Σίγουρα;», then «Αποθήκευση…»), at a fixed 285 px so the stop button never moves between two presses; it
  * grows to the right, so the meter never moves. Dim while a single deck plays outside the master bus: a press refuses.
  */
 export function TopBarRecord({ outside }: { outside: boolean }) {
@@ -71,7 +71,7 @@ export function TopBarRecord({ outside }: { outside: boolean }) {
   const label = stopLabel(state);
   return (
     <div role="status" aria-live="off"
-      className={cn(barChip, "pointer-events-none w-[228px] border-cm-rose/60 bg-cm-rose/10 pr-0.5 font-bold text-cm-rose tabular-nums shadow-[0_0_8px_-3px_var(--color-cm-rose)] dark:border-cm-rose/60")}>
+      className={cn(barChip, "pointer-events-none w-[285px] border-cm-rose/60 bg-cm-rose/10 pr-0.5 font-bold text-cm-rose tabular-nums shadow-[0_0_8px_-3px_var(--color-cm-rose)] dark:border-cm-rose/60")}>
       {dot(true)}
       <span className="whitespace-nowrap tracking-wider">REC {formatElapsed(state.seconds)}</span>
       {state.clipped > 0 && (
@@ -81,7 +81,7 @@ export function TopBarRecord({ outside }: { outside: boolean }) {
       )}
       <Tip side="bottom" text={label}>
         <button type="button" disabled={state.status === "stopping"} aria-label={label} {...stopClick}
-          className={cn("pointer-events-auto ml-auto flex h-[18px] w-[4.5rem] shrink-0 items-center justify-center rounded-[4px] text-[10px] font-semibold transition focus-visible:outline-2 focus-visible:outline-cm-cyan disabled:opacity-60",
+          className={cn("pointer-events-auto ml-auto flex h-[22px] w-[90px] shrink-0 items-center justify-center rounded-[5px] text-[12.5px] font-semibold transition focus-visible:outline-2 focus-visible:outline-cm-cyan disabled:opacity-60",
             state.armed ? "bg-cm-rose text-white" : "bg-cm-contrast/8 text-cm-text hover:bg-cm-rose/15")}>
           {state.status === "stopping" ? "Αποθήκευση…" : state.armed ? "Σίγουρα;" : "Διακοπή"}
         </button>

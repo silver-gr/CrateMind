@@ -70,14 +70,14 @@ export function LoudnessBarButton({ outside }: { outside: boolean }) {
       <Tip side="bottom" text="Ένταση ακρόασης" off={open}>
       <PopoverTrigger asChild>
         <button ref={button} type="button" aria-label={`Ένταση ακρόασης · ${label}`}
-          className={cn(barChip, "gap-2 bg-cm-contrast/5 px-1.5 hover:bg-cm-contrast/10 aria-expanded:border-cm-cyan/40")}>
+          className={cn(barChip, "gap-[10px] bg-cm-contrast/5 px-[7px] hover:bg-cm-contrast/10 aria-expanded:border-cm-cyan/40")}>
           <span className="relative flex size-4 shrink-0 items-center justify-center text-cm-text">
             <Volume2 className="size-3.5" />
             {any && <span aria-hidden className={cn(activeDot, "-right-0.5 -top-0.5 size-1.5")} />}
           </span>
-          <MasterMeterBar live outside={outside} className="w-40 @max-[1000px]/topbar:w-24" />
+          <MasterMeterBar live outside={outside} row={6} segment={5} className="w-40 @max-[1250px]/topbar:w-24" />
           {maximizer && (
-            <span className="flex h-4 shrink-0 items-center gap-1 rounded-[3px] border border-cm-cyan/50 bg-cm-cyan/10 px-1 font-mono text-[10px] font-bold leading-none text-cm-cyan">
+            <span className="flex h-4 w-[70px] shrink-0 items-center justify-center gap-[5px] rounded-[4px] border border-cm-cyan/50 bg-cm-cyan/10 px-1 font-mono text-[12.5px] font-bold leading-none text-cm-cyan">
               MAX<MaximizerReductionBar className="w-6" />
             </span>
           )}

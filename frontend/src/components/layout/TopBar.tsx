@@ -145,7 +145,7 @@ function ControllerStatus() {
   return (
     <div className={cn(barChip, "pointer-events-none border-transparent px-1 dark:border-transparent")}>
       <Grid3x3 aria-hidden className={cn("size-3.5", connected ? "text-cm-cyan" : "text-cm-faint")} />
-      <span className={cn("whitespace-nowrap @max-[1000px]/topbar:sr-only", connected ? "text-cm-text" : "text-cm-faint")}>
+      <span className={cn("whitespace-nowrap @max-[1250px]/topbar:sr-only", connected ? "text-cm-text" : "text-cm-faint")}>
         {connected ? "Mixtrack" : "Κανένα controller"}
       </span>
     </div>
@@ -153,7 +153,7 @@ function ControllerStatus() {
 }
 
 /**
- * A 12 px ring with the share done, then «Ανάλυση» (dropped under 1,200 px, as before) and the percent at every
+ * A 15 px ring with the share done, then «Ανάλυση» (dropped under 1,500 px, as before) and the percent at every
  * width. Waiting for the decks reads calmer: ring and number muted. The ring took the place of the 2 px line only.
  * It unmounts with the job, so it never shows an end state.
  */
@@ -164,8 +164,8 @@ export function AnalysisChip({ state }: { state: AnalysisState }) {
     <button type="button" aria-label={label} onClick={() => openSettings("analysis")}
       data-waiting={state.waiting || undefined}
       className={cn(barChip, "hover:text-cm-text")}>
-      <StatusMark size={12} status="running" progress={state.percent / 100} srText="" className={state.waiting ? "text-cm-muted" : undefined} />
-      <span className="@max-[1200px]/topbar:hidden">Ανάλυση</span>
+      <StatusMark size={15} status="running" progress={state.percent / 100} srText="" className={state.waiting ? "text-cm-muted" : undefined} />
+      <span className="@max-[1500px]/topbar:hidden">Ανάλυση</span>
       <span className={cn("whitespace-nowrap font-mono tabular-nums", state.waiting ? "text-cm-muted" : "text-cm-text")}>{value}</span>
     </button>
     </Tip>
@@ -182,8 +182,8 @@ export function ScanChip({ state }: { state: ScanState }) {
     <button type="button" aria-label={label} onClick={() => openSettings("scan")}
       data-waiting={state.waiting || undefined}
       className={cn(barChip, "hover:text-cm-text")}>
-      <StatusMark size={12} status="running" progress={state.percent === null ? null : state.percent / 100} srText="" className={state.waiting ? "text-cm-muted" : undefined} />
-      <span className="@max-[1200px]/topbar:hidden">Σάρωση</span>
+      <StatusMark size={15} status="running" progress={state.percent === null ? null : state.percent / 100} srText="" className={state.waiting ? "text-cm-muted" : undefined} />
+      <span className="@max-[1500px]/topbar:hidden">Σάρωση</span>
       <span className={cn("whitespace-nowrap font-mono tabular-nums", state.waiting ? "text-cm-muted" : "text-cm-text")}>{value}</span>
     </button>
     </Tip>
@@ -225,15 +225,15 @@ function useRightPanelShortcut() {
 }
 
 /**
- * The top bar, in every host: a layer drawn over the 32 px title strip, which stays bare, drag-only and hidden from assistive
+ * The top bar, in every host: a layer drawn over the 40 px title strip, which stays bare, drag-only and hidden from assistive
  * tech. The layer ignores the pointer except on its buttons, so every empty stretch still drags the window and a double-click
  * still zooms it. Left: the sidebar's show/hide button and, on a page with a left panel, that panel's; then controller status and
  * a running analysis. Centre, on the window's centre line: «Ένταση ακρόασης» with
  * the master meter, and REC to its right. Right: the page's right panel button (on a page with one; on Windows under
- * 1,320 px it stands after the left buttons, clear of a recording's REC), the background and theme buttons, then the clock. The
+ * 1,650 px it stands after the left buttons, clear of a recording's REC), the background and theme buttons, then the clock. The
  * three panel buttons never drop out as the window narrows: a hidden panel takes no room, so they are how it comes back. The corners stay clear for the macOS traffic lights (windowed) and
- * the Windows caption buttons; macOS full screen and the web runner have neither, so the bar starts 12 px in. Every item is
- * centred in the 32 px strip (16 px down); on windowed macOS the shell moves the traffic lights down to that line too
+ * the Windows caption buttons; macOS full screen and the web runner have neither, so the bar starts 15 px in. Every item is
+ * centred in the 40 px strip (20 px down); on windowed macOS the shell moves the traffic lights down to that line too
  * (`traffic_light_position` in native/src-tauri/src/lib.rs).
  */
 export default function TopBar() {
@@ -248,35 +248,36 @@ export default function TopBar() {
   const clock = useClock();
   return (
     <div data-top-bar className="pointer-events-none fixed inset-x-0 top-0 z-50 h-[var(--cm-titlebar-height)] select-none">
-      {/* The bar's content is laid out for the old 32 px strip and drawn 1.25 times larger, to fill the 40 px one: a box of 80% of
-          the width and height, scaled from the top left corner. Icons, text and chips grow together, and since this box is the size
-          container, every width breakpoint below moves with it (1,240 px here is 1,550 px of window). The corner paddings are in
-          this box's own pixels: 75 is 94 px of window (the macOS traffic lights), 120 is 150 px (the Windows caption buttons). */}
-      <div data-top-bar-content className={cn("@container/topbar relative flex h-[80%] w-[80%] origin-top-left scale-125 items-center gap-1.5", mac ? "pl-[75px] pr-3" : host === "custom" ? "pl-3 pr-[120px]" : "px-3")}>
+      {/* The bar's content is laid out at its real size: 1.25 times the old 32 px strip's, through Tailwind's spacing unit
+          (`--spacing` is 5 px here, 4 px elsewhere), with the px sizes below written at their final value. No transform: a scale
+          put every edge at 1.25 px per px, which softened the text and the borders and made the meter's 1 px gaps uneven
+          (fixed 2026-12-02). This box is the size container; its width is the window's less the padding, so every breakpoint
+          below is in window pixels. The corner paddings are the macOS traffic lights (94) and the Windows caption buttons (150). */}
+      <div data-top-bar-content className={cn("@container/topbar relative flex h-full w-full items-center gap-1.5 [--spacing:0.3125rem]", mac ? "pl-[94px] pr-3" : host === "custom" ? "pl-3 pr-[150px]" : "px-3")}>
         <SidebarBarToggle />
         <PagePanelBarToggle side="left" />
-        {/* Windows under 1,320 px: the right panel's button stands here, because between the 150 px caption corner and a
+        {/* Windows under 1,650 px: the right panel's button stands here, because between the 150 px caption corner and a
             recording's REC there is no room for it on the right (and a press there would arm REC's stop). */}
-        {windows && <PagePanelBarToggle side="right" className="hidden @max-[1320px]/topbar:flex" />}
+        {windows && <PagePanelBarToggle side="right" className="hidden @max-[1650px]/topbar:flex" />}
         {desktop && <ControllerStatus />}
         {analysis !== null && <AnalysisChip state={analysis} />}
         {scan !== null && <ScanChip state={scan} />}
-        <div className="absolute inset-y-0 left-1/2 flex -translate-x-1/2 items-center @max-[700px]/topbar:static @max-[700px]/topbar:ml-1.5 @max-[700px]/topbar:translate-x-0">
+        <div className="absolute inset-0 flex items-center justify-center @max-[875px]/topbar:static @max-[875px]/topbar:ml-1.5">
           <div className="relative flex items-center">
             <LoudnessBarButton outside={outside} />
             {/* Grows to the right, so the meter never moves. */}
-            <div className="absolute left-full top-1/2 ml-3 -translate-y-1/2"><TopBarRecord outside={outside} /></div>
+            <div className="absolute inset-y-0 left-full ml-3 flex items-center"><TopBarRecord outside={outside} /></div>
           </div>
         </div>
-        {/* Right: the page's right panel button (never dropped; on Windows under 1,320 px it stands with the left buttons), then the background, the theme and the clock, dropping out in
-            that order as the window narrows. The clock goes under 840 px (800 before the panel button): with the button's
-            30 px beside it, a recording's 228 px REC would reach it in a window under 812 px; on Windows, whose 150 px corner
-            pushes it inwards, under 1,100 px. Settings and the palette keep the background and the theme. */}
+        {/* Right: the page's right panel button (never dropped; on Windows under 1,650 px it stands with the left buttons), then the background, the theme and the clock, dropping out in
+            that order as the window narrows. The clock goes under 1,050 px (1,000 before the panel button): with the button's
+            37.5 px beside it, a recording's 285 px REC would reach it in a window under 1,015 px; on Windows, whose 150 px corner
+            pushes it inwards, under 1,375 px. Settings and the palette keep the background and the theme. */}
         <div className="ml-auto flex items-center gap-1.5">
-          <PagePanelBarToggle side="right" className={windows ? "@max-[1320px]/topbar:hidden" : undefined} />
-          <BackgroundSettingsButton className="@max-[1240px]/topbar:hidden" />
-          <ThemeToggle tooltipSide="bottom" className={cn(barIcon, "@max-[1180px]/topbar:hidden")} />
-          <span className={cn("ml-1 font-mono text-xs font-medium tabular-nums text-cm-muted", windows ? "@max-[1100px]/topbar:hidden" : "@max-[840px]/topbar:hidden")}>{clock}</span>
+          <PagePanelBarToggle side="right" className={windows ? "@max-[1650px]/topbar:hidden" : undefined} />
+          <BackgroundSettingsButton className="@max-[1550px]/topbar:hidden" />
+          <ThemeToggle tooltipSide="bottom" className={cn(barIcon, "@max-[1475px]/topbar:hidden")} />
+          <span className={cn("ml-1 font-mono text-[15px] font-medium tabular-nums text-cm-muted", windows ? "@max-[1375px]/topbar:hidden" : "@max-[1050px]/topbar:hidden")}>{clock}</span>
         </div>
       </div>
     </div>

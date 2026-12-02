@@ -14,17 +14,17 @@ const { ANALYSIS_DECK_PAUSE, AnalysisChip, analysisChipText, analysisPercent, an
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
 describe("top bar readouts", () => {
-  test("the analysis chip is a 12 px ring with the share done, the word and the percent; no line under it and no end state", () => {
+  test("the analysis chip is a 15 px ring with the share done, the word and the percent; no line under it and no end state", () => {
     const chip = (state: { percent: number; waiting: boolean }) => renderToString(createElement(AnalysisChip, { state }));
     const running = chip({ percent: 41, waiting: false });
     expect(running).toContain('data-slot="status-mark"');
     expect(running).toContain('data-status="running"');
-    expect(running).toMatch(/<svg[^>]*width="12"[^>]*aria-hidden="true"/);
+    expect(running).toMatch(/<svg[^>]*width="15"[^>]*aria-hidden="true"/);
     expect(running).not.toContain("data-spinning"); // determinate: nothing turns
     expect(running).not.toContain('role="img"'); // the button's own name says it once
     expect(running).toContain("σε εξέλιξη: 41%");
-    // The word goes under 1,200 px, as before the ring; the percent shows at every width.
-    expect(running).toContain('<span class="@max-[1200px]/topbar:hidden">Ανάλυση</span>');
+    // The word goes under 1,500 px, as before the ring; the percent shows at every width.
+    expect(running).toContain('<span class="@max-[1500px]/topbar:hidden">Ανάλυση</span>');
     expect(running).toMatch(/<span class="whitespace-nowrap font-mono tabular-nums text-cm-text">41%<\/span>/);
     expect(running).toContain("text-cm-cyan");
     const waiting = chip({ percent: 41, waiting: true });
@@ -82,8 +82,8 @@ describe("the bar over the title strip", () => {
   });
   test("the layer ignores the pointer, keeps 40 px and keeps each host's corners clear", () => {
     expect(bar).toContain("pointer-events-none fixed inset-x-0 top-0 z-50 h-[var(--cm-titlebar-height)]");
-    // macOS windowed: the traffic lights; Windows: the caption buttons; full screen and the web runner: 12 px each side.
-    expect(bar).toContain('mac ? "pl-[75px] pr-3" : host === "custom" ? "pl-3 pr-[120px]" : "px-3"');
+    // macOS windowed: the traffic lights; Windows: the caption buttons; full screen and the web runner: 15 px each side.
+    expect(bar).toContain('mac ? "pl-[94px] pr-3" : host === "custom" ? "pl-3 pr-[150px]" : "px-3"');
     expect(bar).toContain('const mac = host === "overlay";');
     // The controller status is plain text that drags the window.
     expect(bar).toMatch(/barChip, "pointer-events-none border-transparent/);
@@ -91,7 +91,7 @@ describe("the bar over the title strip", () => {
   test("every item sits on the strip's middle, and on windowed macOS the traffic lights are moved down to it", () => {
     // No host lifts the items: the meter chip has the same air above and below.
     expect(bar).not.toContain("pb-1");
-    expect(bar).toContain('"absolute inset-y-0 left-1/2 flex -translate-x-1/2 items-center');
+    expect(bar).toContain('"absolute inset-0 flex items-center justify-center');
     // Centre 16 pt below the top (wry's inset: 16 + 14 - 6 - 8), 7 pt in as before.
     expect(read("../../native/src-tauri/src/lib.rs")).toContain(".traffic_light_position(tauri::LogicalPosition::new(13.0, 18.0))");
   });
@@ -104,13 +104,13 @@ describe("the bar over the title strip", () => {
   test("right of the centre: the background and theme buttons, then the clock, dropping out in that order", () => {
     const right = bar.slice(bar.indexOf('<div className="ml-auto flex items-center gap-1.5">'));
     expect(right.length).toBeLessThan(bar.length);
-    const bg = right.indexOf('<BackgroundSettingsButton className="@max-[1240px]/topbar:hidden" />');
-    const theme = right.indexOf('<ThemeToggle tooltipSide="bottom" className={cn(barIcon, "@max-[1180px]/topbar:hidden")} />');
-    // 840, not 800: the right panel's button stands 30 px left of the clock, and a recording's REC (centre + half the 168 px
-    // meter chip + 12 + 228) must still clear it: W - 82 > W / 2 + 324 from 812 px.
-    // On Windows the 150 px corner pushes the right group in: measured, a recording's REC reaches the clock under 1,100 px.
-    const clock = right.indexOf('windows ? "@max-[1100px]/topbar:hidden" : "@max-[840px]/topbar:hidden")}>{clock}');
-    expect(840 - 82).toBeGreaterThan(840 / 2 + 84 + 12 + 228);
+    const bg = right.indexOf('<BackgroundSettingsButton className="@max-[1550px]/topbar:hidden" />');
+    const theme = right.indexOf('<ThemeToggle tooltipSide="bottom" className={cn(barIcon, "@max-[1475px]/topbar:hidden")} />');
+    // 1,050, not 1,000: the right panel's button stands 37.5 px left of the clock, and a recording's REC (centre + half the 210 px
+    // meter chip + 15 + 285) must still clear it: W - 102.5 > W / 2 + 405 from 1,015 px.
+    // On Windows the 150 px corner pushes the right group in: a recording's REC reaches the clock under 1,375 px (1,100 before the bar grew).
+    const clock = right.indexOf('windows ? "@max-[1375px]/topbar:hidden" : "@max-[1050px]/topbar:hidden")}>{clock}');
+    expect(1050 - 102.5).toBeGreaterThan(1050 / 2 + 105 + 15 + 285);
     expect(bg).toBeGreaterThan(-1);
     expect(theme).toBeGreaterThan(bg);
     expect(clock).toBeGreaterThan(theme);
@@ -120,7 +120,7 @@ describe("the bar over the title strip", () => {
     expect(controls).toContain('<PopoverContent side="bottom" align="end" sideOffset={2} collisionPadding={8} className="w-72');
   });
   test("the panel buttons: the sidebar's first after the corner, the page's left panel beside it, its right panel first on the right", () => {
-    const row = bar.slice(bar.indexOf('<div data-top-bar-content className={cn("@container/topbar relative flex h-[80%] w-[80%] origin-top-left scale-125 items-center gap-1.5"'));
+    const row = bar.slice(bar.indexOf('<div data-top-bar-content className={cn("@container/topbar relative flex h-full w-full items-center gap-1.5 [--spacing:0.3125rem]"'));
     const sidebarButton = row.indexOf("<SidebarBarToggle />");
     const left = row.indexOf('<PagePanelBarToggle side="left" />');
     const status = row.indexOf("{desktop && <ControllerStatus />}");
@@ -139,13 +139,13 @@ describe("the bar over the title strip", () => {
     expect(bar).toContain("title={panel.title} label={panelToggleLabel(panel.name, panel.shown)} pressed={panel.shown}");
     expect(read("../src/components/ui/PanelToggle.tsx")).toMatch(/export const panelToggleButton = "flex size-6 shrink-0 /);
   });
-  test("on Windows under 1,320 px the right panel's button stands with the left ones, clear of a recording's REC", () => {
-    // Measured in Chromium with the Windows host's 150 px corner: REC's stop covered the button anywhere under about 1,300 px.
-    const row = bar.slice(bar.indexOf('<div data-top-bar-content className={cn("@container/topbar relative flex h-[80%] w-[80%] origin-top-left scale-125 items-center gap-1.5"'));
-    const leftTwin = row.indexOf('{windows && <PagePanelBarToggle side="right" className="hidden @max-[1320px]/topbar:flex" />}');
+  test("on Windows under 1,650 px the right panel's button stands with the left ones, clear of a recording's REC", () => {
+    // Measured in Chromium with the Windows host's 150 px corner: REC's stop covered the button anywhere under about 1,625 px.
+    const row = bar.slice(bar.indexOf('<div data-top-bar-content className={cn("@container/topbar relative flex h-full w-full items-center gap-1.5 [--spacing:0.3125rem]"'));
+    const leftTwin = row.indexOf('{windows && <PagePanelBarToggle side="right" className="hidden @max-[1650px]/topbar:flex" />}');
     expect(leftTwin).toBeGreaterThan(row.indexOf('<PagePanelBarToggle side="left" />'));
     expect(leftTwin).toBeLessThan(row.indexOf("{desktop && <ControllerStatus />}"));
-    expect(row).toContain('<PagePanelBarToggle side="right" className={windows ? "@max-[1320px]/topbar:hidden" : undefined} />');
+    expect(row).toContain('<PagePanelBarToggle side="right" className={windows ? "@max-[1650px]/topbar:hidden" : undefined} />');
     expect(bar).toContain('const windows = host === "custom";');
   });
   test("the panel buttons never drop out as the window narrows: a hidden panel takes no room, so they are how it comes back", () => {
@@ -156,8 +156,8 @@ describe("the bar over the title strip", () => {
     for (const use of ["<SidebarBarToggle />", '<PagePanelBarToggle side="left" />', '<PagePanelBarToggle side="right" className={windows']) expect(bar).toContain(use);
     // The right panel's only hide is the Windows move: its two places split at the same width, so exactly one shows.
     expect(bar.match(/topbar:hidden" : undefined} \/>/g)).toHaveLength(1);
-    expect(bar).toContain('windows ? "@max-[1320px]/topbar:hidden" : undefined');
-    expect(bar).toContain('className="hidden @max-[1320px]/topbar:flex"');
+    expect(bar).toContain('windows ? "@max-[1650px]/topbar:hidden" : undefined');
+    expect(bar).toContain('className="hidden @max-[1650px]/topbar:flex"');
   });
   test("once dropped, the theme and the background stay in reach from the palette and Settings", () => {
     const palette = read("../src/components/CommandPalette.tsx");
@@ -167,8 +167,17 @@ describe("the bar over the title strip", () => {
     expect(settings).toContain('ariaLabel="Θέμα εμφάνισης"');
     expect(settings).toContain("<BackgroundPicker compact hideLabel />");
   });
+  test("no transform, so text, borders and the meter's gaps land on whole pixels", () => {
+    // The old 1.25 scale put every edge at 1.25 px per px: soft text, and 1 px meter gaps that came out 1 or 2 px wide.
+    for (const banned of ["scale-125", "origin-top-left", "-translate-x-1/2", "-translate-y-1/2"]) expect(bar).not.toContain(banned);
+    expect(bar).toContain("[--spacing:0.3125rem]");
+    const meter = read("../src/components/MasterMeter.tsx");
+    expect(meter).toContain("const barSegments = (period: number)");
+    expect(meter).toContain("background: barSegments(segment)");
+    expect(read("../src/components/layout/AppearanceControls.tsx")).toContain("row={6} segment={5} className=\"w-40");
+  });
   test("buttons take the pointer back; REC keeps its width while recording", () => {
     expect(read("../src/components/RecordingControls.tsx")).toContain('export const barChip = "pointer-events-auto');
-    expect(read("../src/components/RecordingControls.tsx")).toContain("w-[228px]");
+    expect(read("../src/components/RecordingControls.tsx")).toContain("w-[285px]");
   });
 });

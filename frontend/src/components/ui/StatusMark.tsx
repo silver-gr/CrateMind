@@ -9,7 +9,7 @@ import { cn } from "@/lib/cn";
 
 export type StatusMarkStatus = "pending" | "running" | "done" | "failed" | "cancelled";
 export type StatusMarkGlyph = "none" | "check" | "cross" | "bar";
-export type StatusMarkSize = 12 | 14 | 16;
+export type StatusMarkSize = 12 | 14 | 15 | 16;
 
 /** The share of the ring the travelling arc covers while a running job has no known progress. */
 export const INDETERMINATE_ARC = 0.3;
@@ -84,7 +84,7 @@ export interface StatusMarkProps {
  */
 export function StatusMark({ status, progress, srText, label, size = 14, className }: StatusMarkProps) {
   const { offset, spinning, glyph } = markGeometry(status, progress);
-  const stroke = size === 12 ? 2.5 : 2;
+  const stroke = size === 12 || size === 15 ? 2.5 : 2;
   const r = 10 - stroke / 2;
   // Dashes in user units, as upstream does: WebKit's pathLength on a circle is not relied on.
   const around = 2 * Math.PI * r;
