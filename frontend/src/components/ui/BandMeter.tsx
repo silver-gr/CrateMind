@@ -14,8 +14,8 @@ export function bandPress(scale: BandScale, value: number | null | undefined, ba
 
 function fillColor(scale: BandScale, i: number, count: number): string {
   const t = count > 1 ? i / (count - 1) : 0;
-  if (scale === "energy") return `oklch(0.85 0.17 ${205 - 77 * t})`; // cyan→chartreuse, as Segmented's ramp
-  if (scale === "darkness") return `oklch(0.70 0.19 ${252 + 48 * t})`; // blue→violet
+  if (scale === "energy") return `oklch(var(--cm-meter-ramp1) ${205 - 77 * t})`; // cyan→chartreuse, as Segmented's ramp; lightness per theme (index.css)
+  if (scale === "darkness") return `oklch(var(--cm-meter-ramp2) ${252 + 48 * t})`; // blue→violet
   return "var(--color-cm-chartreuse)";
 }
 

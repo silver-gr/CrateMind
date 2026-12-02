@@ -333,7 +333,9 @@ function MapGrid({
               const count = grid[rIdx]?.[cIdx] ?? 0;
               const intensity = count / gridMax;
               const hue = 200 + cIdx * 22; // cyan → violet across the columns
-              const fill = `oklch(${(0.34 + 0.22 * intensity).toFixed(3)} ${(0.06 + 0.13 * intensity).toFixed(3)} ${hue} / ${(0.18 + 0.62 * intensity).toFixed(3)})`;
+              // Lightness and opacity come from the theme (index.css): a dark cell that brightens with its count in the
+              // dark theme, a pale cell that deepens in the light one, each with its own ink.
+              const fill = `oklch(calc(var(--cm-heat-l0) + var(--cm-heat-l1) * ${intensity.toFixed(3)}) ${(0.06 + 0.13 * intensity).toFixed(3)} ${hue} / calc(var(--cm-heat-a0) + var(--cm-heat-a1) * ${intensity.toFixed(3)}))`;
               return (
                 <button
                   key={`c-${r[0]}-${c[0]}`}
@@ -343,7 +345,7 @@ function MapGrid({
                   aria-label={cols.names && rows.names
                     ? `${cols.label} ${cols.names[cIdx]}, ${rowWord} ${rows.names[rIdx]}: ${count} tracks`
                     : `${cols.label} ${c[0]} έως ${c[1]}, ${rowWord} ${r[0]} έως ${r[1]}: ${count} tracks`}
-                  className="grid aspect-square place-items-center rounded-md border border-white/10 font-mono text-xs tabular-nums text-white/90 transition hover:brightness-150 hover:border-cm-cyan/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan/50"
+                  className="grid aspect-square place-items-center rounded-md border border-[var(--cm-heat-line)] font-mono text-xs tabular-nums text-[var(--cm-heat-ink)] transition hover:brightness-150 light:hover:brightness-95 hover:border-cm-cyan/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan/50"
                   style={{ background: fill }}
                 >
                   {count > 0 ? count : ""}

@@ -42,8 +42,8 @@ export function Segmented({
 
   function fillColor(i: number): string {
     const t = max > 1 ? i / (max - 1) : 0;
-    if (ramp === "energy") return `oklch(0.85 0.17 ${205 - 77 * t})`; // cyan→chartreuse
-    if (ramp === "darkness") return `oklch(0.70 0.19 ${252 + 48 * t})`; // blue→violet
+    if (ramp === "energy") return `oklch(var(--cm-meter-ramp1) ${205 - 77 * t})`; // cyan→chartreuse; lightness per theme (index.css)
+    if (ramp === "darkness") return `oklch(var(--cm-meter-ramp2) ${252 + 48 * t})`; // blue→violet
     return `var(--color-cm-${tone})`;
   }
 
