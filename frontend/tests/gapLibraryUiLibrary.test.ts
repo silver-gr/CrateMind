@@ -1,10 +1,11 @@
 // Test gaps (2026-11-27) for the Library's pure helpers: the `sort:` mirror of the backend, the deck-match chips,
 // list totals, session plays, the relink review's stored answers and the track menu's own-set label.
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import {
   deckMatchTerms, hasSortToken, SORT_FIELDS, sessionPlayedIds, termsActive, toggleTerms, totalDurationLabel,
 } from "../src/lib/libraryExtras";
-import { heldBackRoots, loadDeclined, saveDeclined, scanHeldBack, scanMissingCount } from "../src/lib/relink";
+import { DECLINED_MAX, heldBackRoots, loadDeclined, saveDeclined, scanHeldBack, scanMissingCount } from "../src/lib/relink";
 import { trackLine, trackMenuEntries, type TrackMenuContext } from "../src/lib/menus/trackMenu";
 import { eitherMenu, type MenuEntry } from "../src/lib/menus/entries";
 import type { PlayHistoryEntry, Track } from "../src/lib/types";
@@ -178,6 +179,19 @@ describe("relink: the declined answers in storage", () => {
   ] as const)("stored %p reads as %p", (raw, expected) => {
     store.set("cratemind-relink-declined", raw);
     expect(loadDeclined()).toEqual([...expected]);
+  });
+
+  test("only the newest answers are kept, so the stored preference stays under its size limit", () => {
+    const many = Array.from({ length: DECLINED_MAX + 200 }, (_, i) => `${100000 + i}:${200000 + i}`);
+    saveDeclined(many);
+    expect(loadDeclined()).toEqual(many.slice(-DECLINED_MAX));
+    expect(store.get("cratemind-relink-declined")!.length).toBeLessThan(32768);
+  });
+
+  test("the answers live in the app's preferences, which the desktop app keeps across starts", () => {
+    const source = readFileSync(new URL("../src/lib/relink.ts", import.meta.url), "utf8");
+    expect(source).not.toContain("localStorage.");
+    expect(source).toContain("preferenceStorage.setItem(DECLINED_KEY");
   });
 
   test("nothing stored reads as no answers", () => {

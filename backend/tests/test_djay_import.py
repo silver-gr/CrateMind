@@ -573,6 +573,15 @@ def test_import_job_end_to_end_and_remove(world):
     assert "00" * 16 in {r.source_uuid for r in grids().values()}
     status = client.get("/api/import/djay").json()
     assert status["grids"] == 4 and status["sources"]["library"] == str(world["live"])
+    assert status["mac_only"] is False  # the folders are set by hand here, whatever the system
+
+
+def test_default_djay_folders_count_only_on_a_mac(tmp_path):
+    default = (dj.DEFAULT_LIBRARY.expanduser(), dj.DEFAULT_METADATA.expanduser())
+    assert dj.mac_only(*default, platform="win32") is True
+    assert dj.mac_only(*default, platform="linux") is True
+    assert dj.mac_only(*default, platform="darwin") is False
+    assert dj.mac_only(tmp_path / "MediaLibrary.db", tmp_path / "Metadata", platform="win32") is False
 
 
 def test_remove_deletes_only_djay_rows_and_is_rejected_while_busy(world):

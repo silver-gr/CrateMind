@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { KeyboardHint } from "./ui/KeyboardHint";
-import { queueShortcuts } from "../lib/tagKeys";
+import { cuePadKeysEnabled, queueShortcuts } from "../lib/tagKeys";
 
 /** The rating, status and role sections of the /tag key table (listening and navigation are shown above). */
 const TAGGING_SECTIONS = new Set(["Βαθμολογία", "Κατάσταση", "Ρόλος"]);
@@ -50,6 +50,11 @@ export default function ShortcutsDialog() {
             <KeyboardHint keys={["Space"]} label="Αναπαραγωγή / Παύση" />
             <KeyboardHint keys={["←", "→"]} label="Seek ∓5 δευτ." />
             <KeyboardHint keys={["Shift", "←/→"]} label="Seek ∓30 δευτ." />
+            {/* The player's own cue keys (MiniPlayer's key handler); the digits jump to cues only in the DJ profile. */}
+            {cuePadKeysEnabled() && <KeyboardHint keys={["1–8"]} label="Μετάβαση στο cue του pad" />}
+            <KeyboardHint keys={["I"]} label="Νέο Entry στη θέση αναπαραγωγής" />
+            <KeyboardHint keys={["O"]} label="Νέο Exit στη θέση αναπαραγωγής" />
+            <KeyboardHint keys={["C"]} label="Νέο Cue στη θέση αναπαραγωγής" />
           </div>
           <div>
             <p className="mb-2 micro-label text-cm-faint">Χαρακτηρισμός tracks</p>

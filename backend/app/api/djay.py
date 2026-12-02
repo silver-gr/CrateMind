@@ -25,6 +25,7 @@ def djay_import_status(session: Session = Depends(get_session)):
     library, metadata = djay_import.resolve_sources(config.get_settings())  # looked up per call, never bound at import
     return {
         "sources": {"library": str(library), "metadata": str(metadata)},
+        "mac_only": djay_import.mac_only(library, metadata),
         "job": job,
         "report": json.loads(last.after_json) if last and last.after_json else None,
         "report_at": last.created_at if last else None,

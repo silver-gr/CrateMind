@@ -902,7 +902,11 @@ function ControllerSettings() {
   const [jogNudge, setJogNudge] = usePref("jogNudge");
   const [fxPick, setFxPick] = usePref("fxButtonsPickEffect");
   return (
-    <SettingsCard id={anchorDomId("controller")} title="Controller">
+    <SettingsCard
+      id={anchorDomId("controller")}
+      title="Controller"
+      description="Υποστηρίζεται ένα controller, το Numark Mixtrack Platinum FX. Άλλα controllers δεν αναγνωρίζονται ακόμη."
+    >
       <SettingToggle
         label="Jog nudge όταν παίζει το deck"
         help="Όσο ένα deck παίζει, το γύρισμα του jog ανεβάζει ή κατεβάζει λίγο το tempo για όσο γυρίζει, όπως τα κουμπιά bend, αντί να μετακινεί τη θέση. Σε σταματημένο deck, και με Shift, το jog μετακινεί τη θέση όπως πριν."

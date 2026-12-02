@@ -381,6 +381,8 @@ export interface DjayImportReport {
 
 export interface DjayImportStatus {
   sources: { library: string; metadata: string };
+  /** No folder is set and this system is not a Mac: there is nothing to import from here. */
+  mac_only?: boolean;
   job: Job | null;
   report: DjayImportReport | null;
   report_at: string | null;

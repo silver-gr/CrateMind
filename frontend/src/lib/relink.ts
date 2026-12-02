@@ -1,4 +1,5 @@
 // Pure helpers for the scan guard, the «Μετακινημένα κομμάτια» review and the suggested keeper of a duplicate group.
+import { preferenceStorage } from "./preferenceStorage";
 import type { MovedPair } from "./types";
 
 /** The scan guard's note (MASS_MISSING_NOTE in backend/app/services/scanner.py): a folder that would lose
@@ -30,11 +31,15 @@ export function openPairs(pairs: MovedPair[], declined: readonly string[]): Move
 }
 
 const DECLINED_KEY = "cratemind-relink-declined";
+/** The newest answers kept. A stored preference may hold 32,768 characters, and one over that stops the app's start. */
+export const DECLINED_MAX = 1000;
 
+/** Kept in the app's preferences: the desktop page gets a new origin at every start, so `localStorage` there forgot
+ *  each «Δεν είναι το ίδιο» and the pair came back, one tired click from a wrong merge. */
 export function loadDeclined(): string[] {
   try {
-    const stored: unknown = JSON.parse(localStorage.getItem(DECLINED_KEY) ?? "[]");
-    return Array.isArray(stored) ? stored.filter((key): key is string => typeof key === "string") : [];
+    const stored: unknown = JSON.parse(preferenceStorage.getItem(DECLINED_KEY) ?? "[]");
+    return Array.isArray(stored) ? stored.filter((key): key is string => typeof key === "string").slice(-DECLINED_MAX) : [];
   } catch {
     return [];
   }
@@ -42,7 +47,7 @@ export function loadDeclined(): string[] {
 
 export function saveDeclined(declined: readonly string[]): void {
   try {
-    localStorage.setItem(DECLINED_KEY, JSON.stringify(declined));
+    preferenceStorage.setItem(DECLINED_KEY, JSON.stringify(declined.slice(-DECLINED_MAX)));
   } catch {
     // Without storage the answer holds until the page is reloaded.
   }

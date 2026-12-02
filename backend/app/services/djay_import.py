@@ -16,6 +16,7 @@ import plistlib
 import shutil
 import sqlite3
 import struct
+import sys
 import tempfile
 import time
 import unicodedata
@@ -107,6 +108,12 @@ def resolve_sources(settings) -> tuple[Path, Path]:
             pass
     return (Path(library or DEFAULT_LIBRARY).expanduser(),
             Path(metadata or DEFAULT_METADATA).expanduser())
+
+
+def mac_only(library: Path, metadata: Path, platform: str = sys.platform) -> bool:
+    """True where there is nothing to import from: the default places are a Mac's, so on another system, with no
+    folder set by hand, the Settings card says so instead of showing two Mac paths and an import that finds nothing."""
+    return platform != "darwin" and (library, metadata) == (DEFAULT_LIBRARY.expanduser(), DEFAULT_METADATA.expanduser())
 
 
 # ---- private copy of the library database ----------------------------------
