@@ -4,11 +4,13 @@ import { readFileSync } from "node:fs";
 const history = readFileSync(new URL("../src/components/library/LibraryHistory.tsx", import.meta.url), "utf8");
 
 describe("LibraryHistory panel layout", () => {
-  test("uses scroll-fade-y with the rounded top cap and non-sticky day headers", () => {
+  test("uses scroll-fade-y with the rounded top cap and a pinned day overlay outside the mask", () => {
     expect(history).toContain("scroll-fade-y");
     expect(history).toContain("data-list-top");
     expect(history).toContain("rounded-t-2xl border-x border-t border-cm-border");
     expect(history).toContain('micro-label text-cm-muted">{day.label}');
+    expect(history).toContain("data-day-heading={day.label}");
+    expect(history).toContain("data-pinned-day");
     expect(history).not.toContain("sticky top-0");
   });
 

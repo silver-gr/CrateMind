@@ -1,4 +1,4 @@
-import { memo, useId, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { memo, useCallback, useId, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "../ui/EmptyState";
@@ -51,6 +51,31 @@ function LibraryHistory({ active, selectedId, onSelect, onSetSaved, trackMenu }:
   const oldest = sessions[sessions.length - 1];
   const dayId = useId();
   const navigate = useNavigate();
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const [pinned, setPinned] = useState<{ label: string; offset: number } | null>(null);
+  const updatePinned = useCallback(() => {
+    const el = scrollerRef.current;
+    if (!el || el.scrollTop <= 2) {
+      setPinned(prev => (prev === null ? prev : null));
+      return;
+    }
+    const headings = el.querySelectorAll<HTMLElement>("[data-day-heading]");
+    const scrollerTop = el.getBoundingClientRect().top;
+    const barHeight = 32;
+    let currentIndex = -1;
+    headings.forEach((heading, index) => {
+      if (heading.getBoundingClientRect().top <= scrollerTop + 2) currentIndex = index;
+    });
+    if (currentIndex < 0) {
+      setPinned(prev => (prev === null ? prev : null));
+      return;
+    }
+    const label = headings[currentIndex].dataset.dayHeading ?? "";
+    const nextHeading = headings[currentIndex + 1];
+    const gap = nextHeading ? nextHeading.getBoundingClientRect().top - scrollerTop : Infinity;
+    const offset = gap < barHeight ? Math.round(gap - barHeight) : 0;
+    setPinned(prev => (prev?.label === label && prev?.offset === offset ? prev : { label, offset }));
+  }, []);
   const saveSession = async (session: PlaySession) => { if (await saveAsSet(session)) onSetSaved?.(); };
 
   // A play: the track menu. A session header: save, fold and the full page.
@@ -107,9 +132,19 @@ function LibraryHistory({ active, selectedId, onSelect, onSetSaved, trackMenu }:
 
       {/* The list's top edge is a cap that is round at both ends, in place of the head's straight hairline (as «Καλλιτέχνες»). */}
       <div className="relative flex min-h-0 flex-1 flex-col">
-      <span aria-hidden data-list-top className="pointer-events-none absolute inset-x-0 top-0 z-10 h-4 rounded-t-2xl border-x border-t border-cm-border" />
+      <span aria-hidden data-list-top className="pointer-events-none absolute inset-x-0 top-0 z-20 h-4 rounded-t-2xl border-x border-t border-cm-border" />
+      {/* Pinned day label outside the scroll-fade-y mask so it stays crisp above the top fade while keeping both rounded corners. */}
+      {pinned && (
+        <div aria-hidden="true" data-pinned-day
+          className="pointer-events-none absolute inset-x-0 top-0 z-10 overflow-hidden rounded-t-2xl border-b border-cm-contrast/8 bg-cm-bg-2/85 backdrop-blur-md">
+          <div style={pinned.offset ? { transform: `translateY(${pinned.offset}px)` } : undefined}
+            className="px-5 pt-2.5 pb-1.5 micro-label text-cm-muted">
+            {pinned.label}
+          </div>
+        </div>
+      )}
       <ActionContextMenu menu={menu} rowSelector="[data-play-id],[data-session-key]" pick={pick}>
-      <div className="scroll-fade-y min-h-0 flex-1 overflow-y-auto overscroll-contain pt-1 pr-2 pl-3 pb-[calc(0.75rem+var(--cm-dock-clearance,0px))]">
+      <div ref={scrollerRef} onScroll={updatePinned} className="scroll-fade-y min-h-0 flex-1 overflow-y-auto overscroll-contain pt-1 pr-2 pl-3 pb-[calc(0.75rem+var(--cm-dock-clearance,0px))]">
         {plays === null && !failed ? (
           <div role="status" className="space-y-1 pt-2">
             <span className="sr-only">Φόρτωση ιστορικού…</span>
@@ -135,8 +170,7 @@ function LibraryHistory({ active, selectedId, onSelect, onSetSaved, trackMenu }:
           <>
             {groupSessionDays(sessions).map((day, i) => (
               <div key={day.label}>
-                {/* Not sticky: the list's scroll-fade mask would fade a pinned day label and stop its glass from blurring the rows. */}
-                <h3 id={`${dayId}-${i}`} className="px-2 pt-3 pb-1 micro-label text-cm-muted">{day.label}</h3>
+                <h3 id={`${dayId}-${i}`} data-day-heading={day.label} className="px-2 pt-3 pb-1 micro-label text-cm-muted">{day.label}</h3>
                 <ul aria-labelledby={`${dayId}-${i}`}
                   className="[&>li:not(:first-child)]:border-t [&>li:not(:first-child)]:border-cm-contrast/8 [&>li:has(>[data-session-key]:hover)]:border-t-transparent [&>li:has(>[data-session-key]:hover)+li]:border-t-transparent">
                   {day.sessions.map(session => (
