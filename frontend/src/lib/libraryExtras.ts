@@ -8,7 +8,7 @@ import type { PlayHistoryEntry, Track } from "./types";
 
 /** The `sort:` fields of backend services/search.py (_SORT_FIELDS); an unknown one is ignored there. */
 export const SORT_FIELDS = new Set([
-  "bpm", "key", "added", "played", "plays", "lufs", "title", "artist",
+  "bpm", "key", "added", "played", "plays", "lufs", "duration", "title", "artist",
   "energy", "intensity", "darkness", "melody", "weirdness", "mixability", "confidence", "chaos_level", "tempo_bridge_score", "valence",
 ]);
 

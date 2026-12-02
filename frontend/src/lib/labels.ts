@@ -75,6 +75,7 @@ const FIELD_LABELS: Record<string, string> = {
   not_recent: "όχι πρόσφατα",
   played_recently: "πρόσφατα παιγμένο",
   lufs: "LUFS",
+  duration: "διάρκεια",
 };
 
 const VALUE_LABELS: Record<string, string> = {

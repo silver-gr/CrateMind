@@ -513,6 +513,11 @@ key the filter matches nothing (negated: everything); a negated key filter
 `plays:` filters by play count, with the usual ranges: `plays:0` (never
 played), `plays:1-3`, `plays:5+` (5 or more), `plays:5-` (at most 5).
 
+`duration:` filters by track length (the Library's «Διάρκεια» column) and accepts
+minutes (`duration:10m+`, `duration:5m-10m`, `duration:10m-`), hours (`duration:1h+`),
+`mm:ss` / `h:mm:ss` (`duration:10:00+`), or seconds (`duration:600s+` / `duration:600+`).
+Tracks without a duration never match positive filters and are kept by `-duration:…`.
+
 OR: a bare, upper-case `OR` joins the term before it to the term after it;
 every other pair of terms is AND. So `a b OR c d` means a AND (b OR c) AND d,
 and `a OR b OR c` is one group.
@@ -533,7 +538,7 @@ Sorting and size: `sort:<field>` orders the result, `sort:-<field>` in reverse,
 and `limit:N` keeps only the first N tracks in that order. Fields: `bpm`,
 `key` (round the Camelot wheel, 1A, 1B, 2A … 12B, and low to high BPM within a
 key), `energy` (and the other 1–10 axes: `darkness`, `melody`, `valence`, …),
-`added`, `played` (last played), `plays`, `lufs`, `title`, `artist`. Tracks
+`added`, `played` (last played), `plays`, `lufs`, `duration`, `title`, `artist`. Tracks
 without a value go last either way. Several `sort:` tokens sort by the first,
 then the next (`sort:-energy sort:bpm`). Both tokens apply to the whole search
 wherever they stand and never join an `OR`; an unknown field or a `limit:`

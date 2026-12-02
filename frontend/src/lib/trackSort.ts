@@ -20,6 +20,7 @@ export type SortKey =
   | "bpm"
   | "key"
   | "loudness"
+  | "duration"
   | "genre"
   | "substyle"
   | "soundcloud_plays"
@@ -90,6 +91,8 @@ function cellValue(t: Track, key: SortKey): number | string | null {
       return keyOrder(t);
     case "loudness":
       return t.loudness_lufs ?? null;
+    case "duration":
+      return t.duration != null && t.duration > 0 ? t.duration : null;
     case "genre":
       return t.genre || null;
     case "substyle":

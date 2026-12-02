@@ -111,6 +111,24 @@ function lufsLabel(spec: string): string {
   return `${text} LUFS`;
 }
 
+/** `duration:` specs accept `10m+`, `5m-10m`, `10m-`, `1h+`, `10:00+`, `600s+` or `600`. */
+function durationLabel(spec: string): string {
+  const fmtPart = (part: string) => {
+    const h = part.match(/^(\d+(?:\.\d+)?)h$/i);
+    if (h) return `${h[1]} ώ`;
+    const m = part.match(/^(\d+(?:\.\d+)?)m$/i);
+    if (m) return `${m[1]} λ`;
+    const s = part.match(/^(\d+(?:\.\d+)?)s?$/i);
+    if (s) return `${s[1]} δ`;
+    return part;
+  };
+  if (spec.endsWith("+") && spec.length > 1) return `διάρκεια ≥ ${fmtPart(spec.slice(0, -1))}`;
+  if (spec.endsWith("-") && spec.length > 1) return `διάρκεια ≤ ${fmtPart(spec.slice(0, -1))}`;
+  const parts = spec.split("-");
+  if (parts.length === 2 && parts[0] && parts[1]) return `διάρκεια ${fmtPart(parts[0])}–${fmtPart(parts[1])}`;
+  return spec ? `διάρκεια ${fmtPart(spec)}` : "διάρκεια";
+}
+
 function numericTone(field: string): ChipTone {
   if (field === "darkness") return "violet";
   if (field === "energy") return "chartreuse";
@@ -140,6 +158,7 @@ function fieldChip(field: string, value: string, profile: LibraryProfile): Query
   if (f === "limit") return { label: `πρώτα ${value}`, tone: "muted" };
   if (f === "key") return { label: `κλειδί ${value.split(",").filter(Boolean).join(", ")}`, tone: "muted" };
   if (f === "lufs") return { label: lufsLabel(value), tone: "blue" };
+  if (f === "duration") return { label: durationLabel(value), tone: "blue" };
   if (NUMERIC.has(f)) return { label: rangeLabel(f, value, profile), tone: numericTone(f) };
   if (RECENCY.has(f)) {
     const days = value.replace(/\D/g, "") || value;

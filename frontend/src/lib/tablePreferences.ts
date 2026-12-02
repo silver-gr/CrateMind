@@ -22,6 +22,7 @@ export const LIBRARY_COLUMNS = [
   { id: "bpm", label: "BPM", width: 52, sortKey: "bpm" },
   { id: "key", label: "Key", width: 52, sortKey: "key" },
   { id: "loudness", label: "LUFS", width: 72, sortKey: "loudness" },
+  { id: "duration", label: "Διάρκεια", width: 96, minWidth: 72, sortKey: "duration" },
   { id: "structure", label: "Δομή", width: 132, minWidth: 72 },
   { id: "genre", label: "Είδος", width: 72, sortKey: "genre", hidden: true },
   { id: "substyle", label: "Υποείδος", width: 96, sortKey: "substyle" },

@@ -192,3 +192,39 @@ def test_reversed_whole_bpm_range_matches_like_the_decimal_one(db):
     for query in ("bpm:137-150", "bpm:150-137", "bpm:150.0-137.0"):
         assert _paths(search.search(db, query)) == {"/a.wav", "/b.wav"}, query
     assert _paths(search.search(db, "-bpm:150-137")) == set()
+
+
+def test_duration_ranges_units_negation_and_sort(db):
+    for path, duration in (
+        ("/short.wav", 330.0),
+        ("/exact6.wav", 360.3),
+        ("/boundary.wav", 600.0),
+        ("/minimix.wav", 754.0),
+        ("/longmix.wav", 3900.0),
+    ):
+        t = _mk(db, path)
+        t.duration = duration
+        db.add(t)
+        db.commit()
+    _mk(db, "/nodur.wav")
+
+    assert _paths(search.search(db, "duration:10m+")) == {"/boundary.wav", "/minimix.wav", "/longmix.wav"}
+    assert search.count(db, "duration:10m+") == 3
+    assert _paths(search.search(db, "duration:10m-")) == {"/short.wav", "/exact6.wav", "/boundary.wav"}
+    assert _paths(search.search(db, "duration:5m-10m")) == {"/short.wav", "/exact6.wav", "/boundary.wav"}
+    assert _paths(search.search(db, "duration:10m-5m")) == {"/short.wav", "/exact6.wav", "/boundary.wav"}
+    assert _paths(search.search(db, "duration:1h+")) == {"/longmix.wav"}
+    assert _paths(search.search(db, "duration:600s+")) == {"/boundary.wav", "/minimix.wav", "/longmix.wav"}
+    assert _paths(search.search(db, "duration:600+")) == {"/boundary.wav", "/minimix.wav", "/longmix.wav"}
+    assert _paths(search.search(db, "duration:10:00+")) == {"/boundary.wav", "/minimix.wav", "/longmix.wav"}
+    assert _paths(search.search(db, "duration:1:00:00+")) == {"/longmix.wav"}
+    assert _paths(search.search(db, "duration:6m")) == {"/exact6.wav"}
+    assert _paths(search.search(db, "duration:360")) == {"/exact6.wav"}
+    assert _paths(search.search(db, "-duration:10m+")) == {"/short.wav", "/exact6.wav", "/nodur.wav"}
+    for invalid in ("duration:+", "duration:-", "duration:abc", "duration:10:99", "duration:10m--"):
+        search.search(db, invalid)
+
+    asc = [t.absolute_path for t in search.search(db, "sort:duration")]
+    assert asc == ["/short.wav", "/exact6.wav", "/boundary.wav", "/minimix.wav", "/longmix.wav", "/nodur.wav"]
+    desc = [t.absolute_path for t in search.search(db, "sort:-duration")]
+    assert desc == ["/longmix.wav", "/minimix.wav", "/boundary.wav", "/exact6.wav", "/short.wav", "/nodur.wav"]

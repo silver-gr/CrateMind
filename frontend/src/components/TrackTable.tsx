@@ -90,6 +90,18 @@ function fmtCount(value?: number | null) {
   return `${v}m`;
 }
 
+/** Format seconds as M:SS or H:MM:SS; missing or non-positive durations return "—". */
+export function fmtDuration(seconds?: number | null): string {
+  if (seconds == null || !Number.isFinite(seconds) || seconds <= 0) return "—";
+  const total = Math.round(seconds);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  return h > 0
+    ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`
+    : `${m}:${String(s).padStart(2, "0")}`;
+}
+
 /** Signed decibels with a real minus sign: −7.4, +1.5. */
 function fmtDb(value: number, plus = false) {
   const text = Math.abs(value).toFixed(1);
@@ -595,6 +607,11 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                       case "loudness": return (
                         <div key={id} role="cell" title={loudnessTitle(t)} className={cn(CELL_CLASS, "px-1.5 font-mono text-[11px] tabular-nums text-cm-muted")}>
                           {t.loudness_lufs != null ? fmtDb(t.loudness_lufs) : "—"}
+                        </div>
+                      );
+                      case "duration": return (
+                        <div key={id} role="cell" className={cn(CELL_CLASS, "px-1.5 font-mono text-[11px] tabular-nums text-cm-muted")}>
+                          {fmtDuration(t.duration)}
                         </div>
                       );
                       case "structure": {

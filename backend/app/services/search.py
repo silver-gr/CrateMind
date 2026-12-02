@@ -42,7 +42,7 @@ _PROFILE_NUM = {
     "energy", "intensity", "darkness", "melody", "weirdness", "mixability",
     "confidence", "chaos_level", "tempo_bridge_score", "valence",
 }
-_TRACK_NUM = {"bpm", "year", "rating", "lufs", "plays"}
+_TRACK_NUM = {"bpm", "year", "rating", "lufs", "plays", "duration"}
 
 # field alias -> (model, column, match_kind)
 _STR_FIELDS: dict[str, tuple[str, str, str]] = {
@@ -88,6 +88,47 @@ def _parse_numeric(col: Any, raw: str):
         return col == float(raw)
     except ValueError:
         return None
+
+
+def _parse_duration_seconds(raw: str) -> float | None:
+    """Parse a duration spec (`10m`, `1.5h`, `600s`, `600`, `10:00`, `1:05:00`) into seconds."""
+    s = raw.strip().lower()
+    if not s:
+        return None
+    if m := re.fullmatch(r"(\d+):(\d{2}):(\d{2})", s):
+        hh, mm, ss = map(int, m.groups())
+        return float(hh * 3600 + mm * 60 + ss) if mm < 60 and ss < 60 else None
+    if m := re.fullmatch(r"(\d+):(\d{2})", s):
+        mm, ss = map(int, m.groups())
+        return float(mm * 60 + ss) if ss < 60 else None
+    if m := re.fullmatch(r"(\d+(?:\.\d+)?)h", s):
+        return float(m.group(1)) * 3600
+    if m := re.fullmatch(r"(\d+(?:\.\d+)?)m", s):
+        return float(m.group(1)) * 60
+    if m := re.fullmatch(r"(\d+(?:\.\d+)?)s?", s):
+        return float(m.group(1))
+    return None
+
+
+def _parse_duration(col: Any, raw: str):
+    """Return a SQLAlchemy criterion for a duration filter spec."""
+    raw = raw.strip()
+    if raw.endswith("+"):
+        val = _parse_duration_seconds(raw[:-1])
+        return col >= val if val is not None else None
+    if raw.endswith("-"):
+        val = _parse_duration_seconds(raw[:-1])
+        return col <= val if val is not None else None
+    if "-" in raw:
+        parts = raw.split("-")
+        if len(parts) != 2:
+            return None
+        lo, hi = _parse_duration_seconds(parts[0]), _parse_duration_seconds(parts[1])
+        if lo is None or hi is None:
+            return None
+        return col.between(*sorted((lo, hi)))
+    val = _parse_duration_seconds(raw)
+    return and_(col >= val - 0.5, col < val + 0.5) if val is not None else None
 
 
 def _date_criterion(field: str, value: str):
@@ -186,6 +227,10 @@ def _compile_track_num(session: Session, field: str, val: str):
         crit = (and_(Track.loudness_lufs >= int(single.group()) - 0.5, Track.loudness_lufs < int(single.group()) + 0.5)
                 if single else _parse_numeric(Track.loudness_lufs, val))
         # An unmeasured track never matches a positive filter and is kept by a negated one, like bpm.
+        return func.coalesce(crit, False) if crit is not None else None
+    if field == "duration":
+        crit = _parse_duration(Track.duration, val)
+        # Tracks without a duration never match a positive filter and are kept by a negated one, like bpm/lufs.
         return func.coalesce(crit, False) if crit is not None else None
     return _parse_numeric(getattr(Track, field), val)
 
@@ -442,6 +487,7 @@ _SORT_FIELDS: dict[str, Any] = {
     "played": lambda: [Track.last_played_at],
     "plays": lambda: [Track.play_count],
     "lufs": lambda: [Track.loudness_lufs],
+    "duration": lambda: [Track.duration],
     "title": lambda: [_folded(func.coalesce(func.nullif(Track.title, ""), Track.file_name))],
     "artist": lambda: [_folded(Track.artist)],
     **{f: (lambda f=f: [getattr(TrackDJProfile, f)]) for f in _PROFILE_NUM},
