@@ -16,7 +16,7 @@ export function StructureMap({ sections, duration, phrases, anchors, className }
   const strong = new Set(anchors);
   const names = sectionNames(sections);
   return (
-    <div role="img" aria-label="Δομή κομματιού: μέρη με και χωρίς μπάσο, και build-ups" className={cn("relative w-full overflow-hidden rounded-md bg-cm-contrast/5", className)}>
+    <div role="img" aria-label="Δομή κομματιού: μέρη με και χωρίς μπάσο, και build-ups" className={cn("relative w-full overflow-hidden rounded-md border border-cm-border bg-cm-contrast/5", className)}>
       {blocks.map((b, i) => (
         <div key={i} title={`${names[i]} · ${formatClock(sections[i].start_s)} · ${formatBars(sections[i].beats)}`}
           className="absolute bottom-0 px-px" style={{ left: `${b.left * 100}%`, width: `${b.width * 100}%`, height: `${Math.round((0.3 + 0.7 * b.level) * 100)}%` }}>

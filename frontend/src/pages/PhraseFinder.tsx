@@ -128,7 +128,9 @@ export default function PhraseFinder() {
           <SearchField value={query} onChange={e => setQuery(e.target.value)} placeholder="Αναζήτηση, όπως στη Βιβλιοθήκη (π.χ. bpm:145-150 status:approved)"
             aria-label="Αναζήτηση κομματιών" />
           {tracks && firstRowsNote(tracks.length, LIST_SIZE) && <p role="note" className="text-[11px] leading-4 text-cm-muted">{firstRowsNote(tracks.length, LIST_SIZE)}</p>}
-          <div className="scroll-fade-b min-h-0 flex-1 overflow-y-auto pb-24" aria-busy={tracks === null}>
+          {/* A hairline closes the fixed part; it sits outside the scroller, whose fade would mask it. */}
+          <div data-list-edge className="flex min-h-0 flex-1 flex-col border-t border-cm-border">
+          <div className="scroll-fade-y min-h-0 flex-1 overflow-y-auto pb-24" aria-busy={tracks === null}>
             {tracks === null ? <LoadingLine label="Φόρτωση κομματιών…" className="py-8" />
               : failed ? <EmptyState icon={Search} title="Δεν φορτώθηκαν τα κομμάτια">Έλεγξε την αναζήτηση και δοκίμασε ξανά.</EmptyState>
               : tracks.length === 0 ? (
@@ -166,6 +168,7 @@ export default function PhraseFinder() {
                 </ul>
                 </ActionContextMenu>
               )}
+          </div>
           </div>
         </section>
 
@@ -231,7 +234,7 @@ export default function PhraseFinder() {
                                 onClick={() => loadOnDeck("A", selected, point.time_s)}>→ A</Button>
                               <Button type="button" size="xs" variant="outline" title={`Φόρτωση στο Deck B στο ${formatClock(point.time_s)}`} aria-label={`${point.label} ${formatClock(point.time_s)}: φόρτωση στο Deck B`}
                                 onClick={() => loadOnDeck("B", selected, point.time_s)}>→ B</Button>
-                              <Button type="button" size="xs" variant="ghost" disabled={saved} title={saved ? "Υπάρχει ήδη cue εδώ" : "Αποθήκευση ως cue (μόνο στο CrateMind)"} className="disabled:pointer-events-auto disabled:cursor-not-allowed"
+                              <Button type="button" size="xs" variant="outline" disabled={saved} title={saved ? "Υπάρχει ήδη cue εδώ" : "Αποθήκευση ως cue (μόνο στο CrateMind)"} className="disabled:pointer-events-auto disabled:cursor-not-allowed"
                                 aria-label={`${point.label} ${formatClock(point.time_s)}: αποθήκευση ως cue`} onClick={() => saveCue(selected, point.time_s, point.label)}>{saved ? "Cue ✓" : "+ Cue"}</Button>
                             </li>
                           );

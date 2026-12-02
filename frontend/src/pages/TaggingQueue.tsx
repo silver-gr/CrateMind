@@ -646,7 +646,7 @@ export default function TaggingQueue() {
                 <ChevronDown className="size-3 text-cm-faint" />
               </Button>
             </PopoverTrigger>
-            <PopoverContent align="end" className="w-56 p-2">
+            <PopoverContent align="end" className="w-72 p-2">
               <div className="px-2 pb-1.5 micro-label text-cm-faint">Ουρές</div>
               <div className="flex flex-col gap-0.5">
                 {filters.map((f) => {
@@ -663,8 +663,8 @@ export default function TaggingQueue() {
                       }}
                       className="menu-item flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-sm text-cm-muted transition"
                     >
-                      <span className="flex items-center gap-2">
-                        <Icon className="h-3.5 w-3.5" />
+                      <span className="flex items-center gap-2 whitespace-nowrap">
+                        <Icon className="h-3.5 w-3.5 shrink-0" />
                         {f.label}
                       </span>
                       {active && <CheckCircle2 className="h-3.5 w-3.5" />}
