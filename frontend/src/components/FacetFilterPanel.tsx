@@ -10,6 +10,9 @@ import {
   boundsFromQuery, facetTokenActive, foldText, setRangeToken, toggleFacetToken, tokenizeQuery,
 } from "../lib/queryGrammar";
 import { termsActive, toggleTerms } from "../lib/libraryExtras";
+import { clearTasteTokens, hasTasteTokens } from "../lib/tasteFilters";
+import { FLOOR_RISK_LABEL } from "../lib/tasteProfile";
+import { BandFilter, KeyFilter, RoleFilter, StatusFilter, VoiceRiskFilter } from "./TasteFilters";
 import type { Facet, Tag } from "../lib/types";
 import { nextRadioIndex } from "./FacetEditor";
 import { TagCloudBody, useTagList } from "./TagCloudBody";
@@ -40,7 +43,8 @@ interface RangeSpec {
 
 function rangeSpecs(profile: LibraryProfile): RangeSpec[] {
   const [bpmMin, bpmMax] = profile === "therapy" ? [40, 240] : [60, 300];
-  const axes: Axis[] = ["energy", profile === "therapy" ? "valence" : "darkness"];
+  // A DJ rates energy and darkness in bands, so the panel filters them with band buttons (`BandFilter`), not a 1-10 slider.
+  const axes: Axis[] = profile === "therapy" ? ["energy", "valence"] : [];
   return [
     { field: "bpm", label: "BPM", min: bpmMin, max: bpmMax, thumbLabels: ["Ελάχιστο BPM", "Μέγιστο BPM"] },
     ...axes.map(axis => {
@@ -252,7 +256,11 @@ export function FacetFilterView({ facets, counts, draft, profile, collapsed, onT
   const specs = rangeSpecs(profile);
   const shownTags = plainTags(tags, facets);
   const tagQueries = shownTags.map(tagQuery);
-  const clearable = hasPanelTokens(draft, facets, specs, tagQueries);
+  const dj = profile === "dj";
+  const clearable = hasPanelTokens(draft, facets, specs, tagQueries) || (dj && hasTasteTokens(draft));
+  const section = (id: string, title: string, body: ReactNode) => (
+    <Section key={id} id={id} title={title} open={!collapsed.includes(id)} onToggle={() => onToggleSection(id)}>{body}</Section>
+  );
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="panel-head-edge flex shrink-0 justify-end border-b-0 px-3 pt-2 pb-1.5">
@@ -262,7 +270,11 @@ export function FacetFilterView({ facets, counts, draft, profile, collapsed, onT
         <button
           type="button"
           aria-disabled={!clearable || undefined}
-          onClick={() => { if (clearable) onApply(clearPanelTokens(draft, facets, specs, tagQueries)); }}
+          onClick={() => {
+            if (!clearable) return;
+            const cleared = clearPanelTokens(draft, facets, specs, tagQueries);
+            onApply(dj ? clearTasteTokens(cleared) : cleared);
+          }}
           className="min-h-6 cursor-pointer rounded px-1.5 py-0.5 text-[11px] text-cm-cyan transition-[background-color,opacity] duration-150 hover:bg-cm-cyan/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan/60 aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:bg-transparent"
         >
           Καθαρισμός φίλτρων
@@ -275,6 +287,14 @@ export function FacetFilterView({ facets, counts, draft, profile, collapsed, onT
             <RangeControl spec={spec} draft={draft} onApply={onApply} />
           </Section>
         ))}
+        {/* The taste profile's controls as where a track is rated, here as filters; then the key wheel (both profiles). */}
+        {dj && section("status", "Κατάσταση", <StatusFilter draft={draft} onApply={onApply} />)}
+        {dj && section("energy", "Ενέργεια", <BandFilter scale="energy" label="Ενέργεια" draft={draft} onApply={onApply} />)}
+        {dj && section("darkness", "Σκοτεινότητα", <BandFilter scale="darkness" label="Σκοτεινότητα" draft={draft} onApply={onApply} />)}
+        {dj && section("melody", "Μελωδία", <BandFilter scale="melody" label="Μελωδία" draft={draft} onApply={onApply} />)}
+        {dj && section("role", "Ρόλος στο set", <RoleFilter draft={draft} onApply={onApply} />)}
+        {dj && section("voice", `Φωνή · ${FLOOR_RISK_LABEL}`, <VoiceRiskFilter draft={draft} onApply={onApply} />)}
+        {section("key", "Key", <KeyFilter draft={draft} onApply={onApply} />)}
         <Section id="tags" title="Ετικέτες" open={!collapsed.includes(TAGS_SECTION)} onToggle={() => onToggleSection(TAGS_SECTION)}>
           <TagValues tags={shownTags} loading={tagsLoading} draft={draft} onApply={onApply} />
         </Section>

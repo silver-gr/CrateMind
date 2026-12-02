@@ -219,7 +219,8 @@ describe("the «Φίλτρα» tab's «Ετικέτες»", () => {
     const at = (text: string) => html.indexOf(text);
     expect(at("ΣΚΟΤΕΙΝΟΤΗΤΑ") >= 0 || at("Σκοτεινότητα") >= 0).toBe(true);
     expect(at("Ετικέτες")).toBeGreaterThan(Math.max(at("Σκοτεινότητα"), at("ΣΚΟΤΕΙΝΟΤΗΤΑ")));
-    expect(at("Ετικέτες")).toBeLessThan(at("Φωνή"));
+    // The vocabulary «Φωνή» of this fixture: its section is the last «Φωνή» (the DJ panel has a «Φωνή · Ρίσκο για το floor» section above).
+    expect(at("Ετικέτες")).toBeLessThan(html.lastIndexOf("Φωνή"));
     expect(html).toContain(">warmup<");
     expect(html).toContain(">late night<");
     // The vocabulary value shows once, in its own section.
