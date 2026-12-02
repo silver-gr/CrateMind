@@ -10,6 +10,7 @@ import { Dialog as DialogPrimitive, Tabs as TabsPrimitive } from "radix-ui";
 import { toast } from "sonner";
 import { hasProviderWorkflows, useCapabilities } from "../lib/capabilities";
 import { isDesktopRuntime, LOGS_HELP, openLogsFolder } from "../lib/desktopRuntime";
+import { announceExport, openExportFolder } from "../lib/exportDone";
 import { APP_VERSION, openAbout } from "../lib/appInfo";
 import { api } from "../lib/api";
 import type { Job } from "../lib/types";
@@ -240,7 +241,7 @@ export default function Settings() {
   async function backup() {
     try {
       const r = await api.exportArtifact("json-backup", { overwrite: true });
-      toast.success(`Η εξαγωγή γράφτηκε → ${r.path}`);
+      announceExport(r.path, "Η εξαγωγή γράφτηκε");
     } catch (e) {
       toast.error((e as Error).message);
     }
@@ -809,6 +810,11 @@ export default function Settings() {
                   {outputDir && <><dt className="text-cm-muted">Φάκελος export</dt><dd className="break-all font-mono text-cm-text">{outputDir}</dd></>}
                   {backupDir && <><dt className="text-cm-muted">Φάκελος backup</dt><dd className="break-all font-mono text-cm-text">{backupDir}</dd></>}
                 </dl>
+                {isDesktopRuntime() && (
+                  <SettingRow label="Φάκελος εξαγωγών" help="Εδώ γράφονται οι εξαγωγές (M3U8, CSV, Markdown, JSON) και οι εγγραφές των sets.">
+                    <Button variant="outline" size="sm" onClick={openExportFolder}>Άνοιγμα φακέλου</Button>
+                  </SettingRow>
+                )}
               </SettingsCard>
             )}
             <SettingsCard title="Σχετικά">

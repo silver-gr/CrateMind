@@ -212,6 +212,9 @@ export const api = {
   deleteTrackDownbeat: (id: number) => req<void>(`/tracks/${id}/downbeat`, { method: "DELETE" }),
   setBpmOctave: (trackId: number, factor: 0.5 | 2) =>
     req<BpmUpdate>(`/tracks/${trackId}/bpm`, { method: "POST", body: JSON.stringify({ factor }) }),
+  /** A BPM typed by hand; like ×½ / ×2 it is stored only in CrateMind. */
+  setBpmValue: (trackId: number, value: number) =>
+    req<BpmUpdate>(`/tracks/${trackId}/bpm`, { method: "POST", body: JSON.stringify({ value }) }),
   resetBpm: (trackId: number) => req<BpmUpdate>(`/tracks/${trackId}/bpm`, { method: "DELETE" }),
   updateProfile: (id: number, patch: Partial<Profile>) =>
     req<Profile>(`/tracks/${id}/profile`, { method: "PATCH", body: JSON.stringify(patch) }),

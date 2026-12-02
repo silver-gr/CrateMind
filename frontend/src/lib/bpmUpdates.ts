@@ -50,10 +50,31 @@ export function undoPlan(oldSource: string | null | undefined, factor: BpmFactor
   return oldSource?.startsWith("manual:") ? { kind: "factor", factor: factor === 2 ? 0.5 : 2 } : { kind: "reset" };
 }
 
+/** A BPM typed by hand (v1.0 audit, should 3): the number itself, stored like a ×½ / ×2 result. */
+export type BpmTyped = { value: number };
+export type BpmAction = BpmFactor | "reset" | BpmTyped;
+export const isTypedBpm = (action: BpmAction): action is BpmTyped => typeof action === "object";
+
+/** The backend's MANUAL_BPM_BOUNDS (api/tracks.py); `tests/bpmUpdates.test.ts` compares the two. */
+export const TYPED_BPM_BOUNDS = [30, 400] as const;
+
+/** The BPM a typed text means: digits with at most two decimals after a point or a comma, inside the bounds; else null. */
+export function parseTypedBpm(text: string): number | null {
+  const clean = text.trim().replace(",", ".");
+  if (!/^\d{2,3}(\.\d{1,2})?$/.test(clean)) return null;
+  const value = Number(clean);
+  return value >= TYPED_BPM_BOUNDS[0] && value <= TYPED_BPM_BOUNDS[1] ? value : null;
+}
+
+/** Undo of a typed BPM: an old value set by hand is typed back, anything else comes back through a reset. */
+export function typedUndoPlan(oldSource: string | null | undefined, before: number | null | undefined): BpmTyped | "reset" {
+  return oldSource?.startsWith("manual:") && before != null ? { value: before } : "reset";
+}
+
 const oneDecimal = (bpm: number | null | undefined) => (bpm == null ? "—" : String(Math.round(bpm * 10) / 10));
 /** Toast title of a BPM change: what was done, then the old and the new value. */
-export function bpmChangeText(action: BpmFactor | "reset", before: number | null | undefined, after: number | null | undefined): string {
-  const what = action === 2 ? "Διπλό BPM" : action === 0.5 ? "Μισό BPM" : "Αυτόματο BPM";
+export function bpmChangeText(action: BpmAction, before: number | null | undefined, after: number | null | undefined): string {
+  const what = isTypedBpm(action) ? "BPM με το χέρι" : action === 2 ? "Διπλό BPM" : action === 0.5 ? "Μισό BPM" : "Αυτόματο BPM";
   return `${what}: ${oneDecimal(before)} → ${oneDecimal(after)}`;
 }
 

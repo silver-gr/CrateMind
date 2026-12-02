@@ -1,31 +1,32 @@
-import { useRef, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { toast } from "sonner";
 import { api } from "../lib/api";
-import { bpmChangeText, bpmFieldsOf, createOctaveController, notifyBpmUpdated, undoPlan, type BpmFactor } from "../lib/bpmUpdates";
+import { bpmChangeText, bpmFieldsOf, createOctaveController, isTypedBpm, notifyBpmUpdated, parseTypedBpm, typedUndoPlan, undoPlan, TYPED_BPM_BOUNDS, type BpmAction } from "../lib/bpmUpdates";
 import { cn } from "../lib/cn";
 import { Hint } from "./ui/tooltip";
 import { apiMessage } from "../lib/facets";
-import { RotateCcw } from "../lib/icons";
+import { Pencil, RotateCcw } from "../lib/icons";
 import { effectiveBpm } from "../lib/tempo";
 import type { BpmUpdate, Track } from "../lib/types";
 
 const SAFE = "Αποθηκεύεται μόνο στο CrateMind, όχι στα tags ή στο djay";
-type Action = BpmFactor | "reset";
+type Action = BpmAction;
 type Request = { trackId: number; name: string; before: number | null; source: string | null; action: Action };
 
 const send = ({ trackId, action }: Pick<Request, "trackId" | "action">): Promise<BpmUpdate> =>
-  action === "reset" ? api.resetBpm(trackId) : api.setBpmOctave(trackId, action);
+  action === "reset" ? api.resetBpm(trackId) : isTypedBpm(action) ? api.setBpmValue(trackId, action.value) : api.setBpmOctave(trackId, action);
 
 function publish(result: BpmUpdate) {
   notifyBpmUpdated(result.track_id, bpmFieldsOf(result));
 }
 
-/** Toast «Αναίρεση»: the inverse factor for a manual old value, else a reset. It works after the buttons unmount. */
+/** Toast «Αναίρεση»: for a manual old value the inverse factor (or, after a typed BPM, that value typed back), else a
+ *  reset. It works after the buttons unmount. */
 function undo(request: Request) {
   if (request.action === "reset") return;
-  const plan = undoPlan(request.source, request.action);
-  send({ trackId: request.trackId, action: plan.kind === "reset" ? "reset" : plan.factor })
-    .then(publish, error => { toast.error(apiMessage(error)); });
+  const plan = isTypedBpm(request.action) ? null : undoPlan(request.source, request.action);
+  const action: Action = plan ? (plan.kind === "reset" ? "reset" : plan.factor) : typedUndoPlan(request.source, request.before);
+  send({ trackId: request.trackId, action }).then(publish, error => { toast.error(apiMessage(error)); });
 }
 
 function requestFor(track: Track, action: Action): Request {
@@ -87,7 +88,8 @@ export async function changeBpmMany(tracks: readonly Track[], action: Action, on
   onDone?.(done.map(request => request.trackId));
 }
 
-/** «×½ / ×2» and «Επαναφορά BPM» for one track: deck, «Χαρακτηρισμός tracks» and the Library card. */
+/** «×½ / ×2» and «Επαναφορά BPM» for one track: deck, «Χαρακτηρισμός tracks» and the Library card. The full-size row
+ *  (not the deck's compact one) also has the pencil: a BPM typed by hand, for a track whose tempo no octave fixes. */
 export function BpmOctaveButtons({ track, compact = false }: { track: Track; compact?: boolean }) {
   const [busy, setBusy] = useState(false);
   const halfRef = useRef<HTMLButtonElement>(null);
@@ -111,6 +113,39 @@ export function BpmOctaveButtons({ track, compact = false }: { track: Track; com
     if (busy || event.detail > 1) return; // in flight, or the second click of a double click
     if (controller.trigger(requestFor(track, action))) setBusy(true);
   };
+  // The typed BPM: the pencil swaps the buttons for one field; Enter writes, Escape or leaving the field cancels.
+  const [typed, setTyped] = useState<string | null>(null);
+  const pencilRef = useRef<HTMLButtonElement>(null);
+  const backToPencil = useRef(false); // Enter and Escape hand the keyboard focus back to the pencil; a blur does not
+  useEffect(() => {
+    if (typed == null && backToPencil.current) { backToPencil.current = false; pencilRef.current?.focus(); }
+  }, [typed]);
+  const closeTyped = () => { backToPencil.current = true; setTyped(null); };
+  const submitTyped = (event: FormEvent) => {
+    event.preventDefault();
+    const value = parseTypedBpm(typed ?? "");
+    if (value == null) { toast.error(`Γράψε ένα BPM από ${TYPED_BPM_BOUNDS[0]} έως ${TYPED_BPM_BOUNDS[1]}, π.χ. 174 ή 174,5.`); return; }
+    closeTyped();
+    if (!busy && controller.trigger(requestFor(track, { value }))) setBusy(true);
+  };
+  if (typed != null) {
+    return (
+      <form onSubmit={submitTyped} className="inline-flex items-center gap-1">
+        <input
+          autoFocus
+          inputMode="decimal"
+          aria-label="BPM με το χέρι"
+          placeholder="BPM"
+          value={typed}
+          maxLength={6}
+          onChange={event => setTyped(event.target.value)}
+          onBlur={() => setTyped(null)}
+          onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); closeTyped(); } }}
+          className="h-6 w-16 rounded-md border border-cm-cyan/40 bg-cm-contrast/5 px-1.5 text-center font-mono text-xs tabular-nums text-cm-text outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan"
+        />
+      </form>
+    );
+  }
   const button = cn(
     "inline-flex cursor-pointer items-center justify-center rounded-md border border-cm-contrast/10 bg-cm-contrast/5 font-mono text-cm-muted transition",
     "hover:border-cm-cyan/40 hover:text-cm-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan disabled:cursor-default disabled:opacity-40 aria-disabled:cursor-default aria-disabled:opacity-40",
@@ -122,6 +157,14 @@ export function BpmOctaveButtons({ track, compact = false }: { track: Track; com
     <span className="inline-flex items-center gap-1">
       <Hint text={SAFE}><button ref={halfRef} type="button" className={button} disabled={bpm == null} aria-disabled={inFlight} onClick={e => trigger(0.5, e)} aria-label="Μισό BPM">×½</button></Hint>
       <Hint text={SAFE}><button type="button" className={button} disabled={bpm == null} aria-disabled={inFlight} onClick={e => trigger(2, e)} aria-label="Διπλό BPM">×2</button></Hint>
+      {!compact && (
+        <Hint text={`Γράψε το BPM με το χέρι. ${SAFE}`}>
+          <button ref={pencilRef} type="button" className={button} aria-disabled={inFlight} aria-label="BPM με το χέρι"
+            onClick={() => { if (!busy) setTyped(bpm == null ? "" : String(Math.round(bpm * 100) / 100)); }}>
+            <Pencil aria-hidden="true" className="size-3" />
+          </button>
+        </Hint>
+      )}
       {manual && (
         <Hint text={`Επιστροφή στο αυτόματο BPM. ${SAFE}`}>
           <button ref={resetRef} type="button" className={button} aria-disabled={inFlight} onClick={e => trigger("reset", e)} aria-label="Επαναφορά BPM">

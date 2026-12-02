@@ -10,7 +10,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 from sqlmodel import Session, select
 
 from ..config import get_settings
@@ -376,6 +376,7 @@ def delete_downbeat(track_id: int, session: Session = Depends(get_session)):
 
 
 MANUAL_BPM_SOURCE = "manual:octave"
+TYPED_BPM_SOURCE = "manual:typed"
 MANUAL_BPM_BOUNDS = (30.0, 400.0)
 
 
@@ -401,7 +402,15 @@ def get_grid_measured(track_id: int, session: Session = Depends(get_session)):
 
 
 class BpmOctave(BaseModel):
-    factor: Literal[0.5, 2]
+    """One of the two: `factor` (×½ / ×2 of the BPM in force) or `value` (a BPM typed by hand)."""
+    factor: Literal[0.5, 2] | None = None
+    value: float | None = None
+
+    @model_validator(mode="after")
+    def _one_of(self):
+        if (self.factor is None) == (self.value is None):
+            raise ValueError("Δώσε ή factor ή value")
+        return self
 
 
 def _bpm_state(track: Track) -> dict:
@@ -421,18 +430,22 @@ def _bpm_track(session: Session, track_id: int) -> Track:
 
 @router.post("/{track_id}/bpm")
 def set_bpm_octave(track_id: int, req: BpmOctave, session: Session = Depends(get_session)):
-    """Manual octave fix: writes only the consensus columns, never tags or audio.
-    Unrounded, so ×½ then ×2 restores the exact value."""
+    """A BPM set by hand: an octave fix (×½ / ×2) or a typed value. Writes only the consensus columns, never tags or
+    audio. Unrounded, so ×½ then ×2 restores the exact value. A typed BPM needs no BPM to start from, and like every
+    `manual:` source it outranks the tag, the grid and the analysis (`services/tempo.py`)."""
     track = _bpm_track(session, track_id)
-    base = effective_bpm(track)
-    if base is None:
-        raise HTTPException(422, "Δεν υπάρχει BPM για αλλαγή")
-    result = base * req.factor
-    if not MANUAL_BPM_BOUNDS[0] <= result <= MANUAL_BPM_BOUNDS[1]:
+    if req.value is not None:
+        result = req.value
+    else:
+        base = effective_bpm(track)
+        if base is None:
+            raise HTTPException(422, "Δεν υπάρχει BPM για αλλαγή")
+        result = base * req.factor
+    if not (math.isfinite(result) and MANUAL_BPM_BOUNDS[0] <= result <= MANUAL_BPM_BOUNDS[1]):
         raise HTTPException(422, "Το BPM βγαίνει εκτός ορίων")
     before = _bpm_state(track)
     track.bpm_consensus = result
-    track.bpm_consensus_sources = MANUAL_BPM_SOURCE
+    track.bpm_consensus_sources = TYPED_BPM_SOURCE if req.value is not None else MANUAL_BPM_SOURCE
     track.bpm_needs_review = False
     session.add(track)
     audit.log(session, "bpm_manual_update", "track", track_id, before, _bpm_state(track), commit=False)

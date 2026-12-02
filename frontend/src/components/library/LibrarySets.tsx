@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useListMotion } from "../../lib/useListMotion";
 import { toast } from "sonner";
+import { announceExport } from "../../lib/exportDone";
 import { api } from "../../lib/api";
 import { apiMessage } from "../../lib/facets";
 import type { DJSet } from "../../lib/types";
@@ -67,7 +68,7 @@ export default function LibrarySets({
     try {
       // A set has its own export file; exporting it again replaces that file.
       const res = await api.exportArtifact(fmt, { set_id: s.id, overwrite: true });
-      toast.success(`Εξαγωγή ολοκληρώθηκε → ${res.path}`);
+      announceExport(res.path);
     } catch (e) {
       toast.error(`Αποτυχία εξαγωγής ${SET_EXPORTS.find(x => x.fmt === fmt)?.label ?? fmt}`, { description: apiMessage(e) });
     } finally {

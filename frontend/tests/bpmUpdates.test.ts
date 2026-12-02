@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { ANALYSIS_FINISHED, applyBpmFields, bpmChangeText, createOctaveController, followAnalysisJob, queryHasBpmFilter, undoPlan } from "../src/lib/bpmUpdates";
+import { ANALYSIS_FINISHED, applyBpmFields, bpmChangeText, createOctaveController, followAnalysisJob, isTypedBpm, parseTypedBpm, queryHasBpmFilter, typedUndoPlan, undoPlan, TYPED_BPM_BOUNDS } from "../src/lib/bpmUpdates";
 import { effectiveBpm } from "../src/lib/tempo";
 import type { BpmUpdate, Job, Track } from "../src/lib/types";
 
@@ -119,7 +119,7 @@ describe("source contracts", () => {
   test("the buttons keep keyboard focus: aria-disabled in flight, and «×½» takes focus after a reset", () => {
     const buttons = source("components/BpmOctaveButtons.tsx");
     expect(buttons).not.toMatch(/disabled=\{busy/);
-    expect(buttons.match(/aria-disabled=\{inFlight\}/g)).toHaveLength(3);
+    expect(buttons.match(/aria-disabled=\{inFlight\}/g)).toHaveLength(4);
     expect(buttons).toContain('if (request.action === "reset" && document.activeElement === resetRef.current) halfRef.current?.focus();');
     // Focus moves before announce() publishes: the patched track then unmounts the reset button.
     expect(buttons).toContain("publish(result);\n  toast(");
@@ -160,5 +160,42 @@ describe("analysis job follower", () => {
     const settings = source("pages/Settings.tsx");
     expect(settings).not.toContain("dispatchEvent(new Event(ANALYSIS_FINISHED))");
     expect(settings.match(/followAnalysisJob\(current, api\.scanStatus\)/g)).toHaveLength(2);
+  });
+});
+
+describe("a BPM typed by hand", () => {
+  test("only a plain number inside the bounds is a BPM; a comma is a decimal point", () => {
+    expect(parseTypedBpm("174")).toBe(174);
+    expect(parseTypedBpm(" 174,5 ")).toBe(174.5);
+    expect(parseTypedBpm("87.25")).toBe(87.25);
+    expect(parseTypedBpm("30")).toBe(30);
+    expect(parseTypedBpm("400")).toBe(400);
+    for (const text of ["", "abc", "29.9", "401", "9", "1e2", "-150", "150.123", "150 bpm", "1,5,0"]) expect(parseTypedBpm(text)).toBeNull();
+  });
+
+  test("the bounds are the backend's", () => {
+    const backend = readFileSync(new URL("../../backend/app/api/tracks.py", import.meta.url), "utf8");
+    const found = /MANUAL_BPM_BOUNDS = \(([\d.]+), ([\d.]+)\)/.exec(backend);
+    expect(found).not.toBeNull();
+    expect([Number(found![1]), Number(found![2])]).toEqual([...TYPED_BPM_BOUNDS]);
+  });
+
+  test("undo types an old hand value back and resets anything else", () => {
+    expect(typedUndoPlan("manual:octave", 87)).toEqual({ value: 87 });
+    expect(typedUndoPlan("manual:typed", 151.5)).toEqual({ value: 151.5 });
+    expect(typedUndoPlan("metadata+local", 145)).toBe("reset");
+    expect(typedUndoPlan(null, null)).toBe("reset");
+    expect(typedUndoPlan("manual:octave", null)).toBe("reset");
+  });
+
+  test("the toast names it and the request carries the value", () => {
+    expect(bpmChangeText({ value: 174 }, 145, 174)).toBe("BPM με το χέρι: 145 → 174");
+    expect(isTypedBpm({ value: 174 })).toBe(true);
+    expect(isTypedBpm(2)).toBe(false);
+    expect(isTypedBpm("reset")).toBe(false);
+    expect(source("lib/api.ts")).toContain("body: JSON.stringify({ value })");
+    const buttons = source("components/BpmOctaveButtons.tsx");
+    expect(buttons).toContain("isTypedBpm(action) ? api.setBpmValue(trackId, action.value)");
+    expect(buttons).toContain("{!compact && ("); // the deck's compact row keeps only ×½ / ×2
   });
 });

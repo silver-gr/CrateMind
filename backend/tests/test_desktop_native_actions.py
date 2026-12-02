@@ -235,3 +235,34 @@ def test_menu_screens_reach_the_shell_only_as_in_app_routes_with_short_names():
         response = c.post("/api/desktop/native-actions", json={"action": "set_menu_screens", "arguments": arguments})
         assert response.status_code == 422, arguments
     assert len(protocol.calls) == 1
+
+
+def test_reveal_export_takes_a_plain_file_name_or_the_folder_itself(tmp_path, monkeypatch):
+    """v1.0 audit, should 12: the export folder opens from Settings and from an export's toast; the page never names a path."""
+    import app.config as cfg
+
+    out = tmp_path / "exports"
+    monkeypatch.setenv("CRATEMIND_OUTPUT_DIR", str(out))
+    cfg.get_settings.cache_clear()
+    c, protocol = client()
+
+    def reveal(value):
+        return c.post("/api/desktop/native-actions", json={"action": "reveal_path", "arguments": {"export": value}})
+
+    assert reveal(True).status_code == 200 and out.is_dir()  # the folder is made when it does not exist yet
+    (out / "set-12.m3u8").write_text("#EXTM3U\n")
+    (out / "sub").mkdir()
+    (tmp_path / "outside.csv").write_text("x")
+    (out / "link.csv").symlink_to(tmp_path / "outside.csv")
+    assert reveal("set-12.m3u8").status_code == 200
+    assert protocol.calls == [("reveal_path", {"path": str(out.resolve())}),
+                              ("reveal_path", {"path": str(out.resolve() / "set-12.m3u8")})]
+    for value, status in (("../outside.csv", 422), ("sub/x.csv", 422), ("a:b.csv", 422), ("x\x00.csv", 422), ("", 422),
+                          (".", 422), ("..", 422), ("C:\\x.csv", 422), (False, 422), (7, 422), (str(tmp_path / "outside.csv"), 422),
+                          ("link.csv", 404), ("sub", 404), ("missing.csv", 404)):
+        response = reveal(value)
+        assert response.status_code == status, (value, response.text)
+    response = c.post("/api/desktop/native-actions", json={"action": "reveal_path", "arguments": {"export": True, "path": "/etc"}})
+    assert response.status_code == 422
+    assert len(protocol.calls) == 2
+    cfg.get_settings.cache_clear()

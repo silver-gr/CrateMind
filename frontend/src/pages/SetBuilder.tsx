@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState, useMemo, useRef } from "react";
 import { motion } from "motion/react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
+import { announceExport } from "../lib/exportDone";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../components/ui/dialog";
 import { Input } from "../components/ui/input";
 import { SearchField } from "../components/ui/SearchField";
@@ -714,7 +715,7 @@ export default function SetBuilder() {
     if (setId === null) return;
     try {
       const r = await api.exportArtifact(fmt, { set_id: setId, overwrite: true });
-      toast.success(`Εξαγωγή ολοκληρώθηκε → ${r.path}`);
+      announceExport(r.path);
     } catch (e) {
       toast.error(`Αποτυχία εξαγωγής ${SET_EXPORTS.find(x => x.fmt === fmt)?.label ?? fmt}`, { description: apiMessage(e) });
     }

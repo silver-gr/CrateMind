@@ -628,3 +628,31 @@ def test_reset_on_a_therapy_track_never_lets_stale_providers_win(client):
     assert _ok(client.post(f"/api/tracks/{tid}/bpm", json={"factor": 2}))["effective_bpm"] == 120.0
     reset = _ok(client.delete(f"/api/tracks/{tid}/bpm"))
     assert reset["bpm_consensus"] is None and reset["effective_bpm"] == 60.0
+
+
+# ================================================= a BPM typed by hand ===
+
+def test_typed_bpm_is_stored_as_a_manual_value_and_resets(client):
+    """v1.0 audit, should 3: a tempo no octave fixes can be typed. Only the consensus columns change."""
+    tagged, bare = _seed(
+        {"absolute_path": "/m/typed.mp3", "bpm": 145.0, "bpm_analyzed": 96.67, "bpm_analyzed_method": PSY_METHOD},
+        {"absolute_path": "/m/bare.mp3"},
+    )
+    typed = _ok(client.post(f"/api/tracks/{tagged}/bpm", json={"value": 174.5}))
+    assert typed == {"track_id": tagged, "bpm_consensus": 174.5, "bpm_consensus_sources": "manual:typed",
+                     "effective_bpm": 174.5}
+    row = _track(tagged)
+    assert (row.bpm, row.bpm_analyzed, row.bpm_needs_review) == (145.0, 96.67, False)  # tag and analysis untouched
+    assert len(_audit(tagged)) == 1
+    # An octave press works on the typed value, and a reset brings the automatic BPM back.
+    assert _ok(client.post(f"/api/tracks/{tagged}/bpm", json={"factor": 0.5}))["effective_bpm"] == 87.25
+    assert _ok(client.delete(f"/api/tracks/{tagged}/bpm"))["effective_bpm"] == 145.0
+    # A track with no BPM at all can be given one.
+    assert _ok(client.post(f"/api/tracks/{bare}/bpm", json={"value": 128}))["effective_bpm"] == 128.0
+    # Out of bounds, not a number, or both fields at once: refused, nothing written.
+    for body in ({"value": 29.99}, {"value": 400.01}, {"value": "fast"}, {"value": None}, {"value": 150, "factor": 2}):
+        r = client.post(f"/api/tracks/{tagged}/bpm", json=body)
+        assert r.status_code == 422, (body, r.text)
+    assert _track(tagged).bpm_consensus_sources != "manual:typed"
+    assert _ok(client.post(f"/api/tracks/{tagged}/bpm", json={"value": 30}))["effective_bpm"] == 30.0
+    assert _ok(client.post(f"/api/tracks/{tagged}/bpm", json={"value": 400}))["effective_bpm"] == 400.0

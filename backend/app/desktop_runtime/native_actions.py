@@ -72,6 +72,23 @@ def native_action(req: NativeAction, request: Request):
         if path.is_symlink() or not path.is_dir():
             raise HTTPException(404, "Δεν βρέθηκε ο φάκελος του αντιγράφου ασφαλείας.")
         arguments = {"path": str(path)}
+    elif req.action == "reveal_path" and set(arguments) == {"export"}:
+        # «Άνοιγμα φακέλου» (True: the export folder itself) and an export toast's «Εμφάνιση στον φάκελο» (a file of that
+        # folder, by its plain name); never a path from the renderer.
+        from ..config import get_settings
+        folder = get_settings().output_path.resolve()
+        name = arguments["export"]
+        if name is True:
+            folder.mkdir(parents=True, exist_ok=True)  # the app's own folder, made by the first export otherwise
+            arguments = {"path": str(folder)}
+        else:
+            if (type(name) is not str or not name or name in {".", ".."} or Path(name).name != name
+                    or any(c in name for c in ("/", "\\", ":", "\x00"))):
+                raise HTTPException(422, "Μη έγκυρο όνομα αρχείου εξαγωγής.")
+            path = folder / name
+            if path.is_symlink() or not path.is_file():
+                raise HTTPException(404, "Δεν βρέθηκε το αρχείο της εξαγωγής.")
+            arguments = {"path": str(path)}
     elif req.action == "reveal_path" and set(arguments) == {"logs"}:
         # «Άνοιγμα φακέλου logs»: the app's own log folder, with the main log selected once it exists.
         if arguments["logs"] is not True:

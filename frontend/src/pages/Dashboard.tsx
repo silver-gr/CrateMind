@@ -15,6 +15,7 @@ import {
 } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { announceExport } from "../lib/exportDone";
 import { useReveal } from "../lib/useReveal";
 import { useListMotion } from "../lib/useListMotion";
 import { useCapabilities } from "../lib/capabilities";
@@ -453,7 +454,7 @@ export default function Dashboard() {
     }
   };
   const handleExport  = () =>
-    api.exportArtifact("csv", { all_tracks: true, overwrite: true }).then((r) => toast.success(`Εξαγωγή ολοκληρώθηκε → ${r.path}`))
+    api.exportArtifact("csv", { all_tracks: true, overwrite: true }).then((r) => announceExport(r.path))
       .catch((e) => toast.error("Αποτυχία εξαγωγής CSV", { description: apiMessage(e) }));
   const handleNewCrate = () => {
     const d = new Date().toLocaleDateString("el-GR");
