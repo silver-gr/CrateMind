@@ -639,14 +639,16 @@ body {
   mask-image: linear-gradient(
     to bottom,
     transparent 0%,
-    black var(--fade-t-size, 0px),
+    transparent var(--fade-t-offset, 0px),
+    black calc(var(--fade-t-offset, 0px) + var(--fade-t-size, 0px)),
     black calc(100% - var(--fade-b-size, 0px)),
     transparent 100%
   );
   -webkit-mask-image: linear-gradient(
     to bottom,
     transparent 0%,
-    black var(--fade-t-size, 0px),
+    transparent var(--fade-t-offset, 0px),
+    black calc(var(--fade-t-offset, 0px) + var(--fade-t-size, 0px)),
     black calc(100% - var(--fade-b-size, 0px)),
     transparent 100%
   );

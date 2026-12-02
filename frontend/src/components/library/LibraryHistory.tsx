@@ -136,7 +136,7 @@ function LibraryHistory({ active, selectedId, onSelect, onSetSaved, trackMenu }:
       {/* Pinned day label outside the scroll-fade-y mask so it stays crisp above the top fade while keeping both rounded corners. */}
       {pinned && (
         <div aria-hidden="true" data-pinned-day
-          className="pointer-events-none absolute inset-x-0 top-0 z-10 overflow-hidden rounded-t-2xl border-b border-cm-contrast/8 bg-cm-bg-2/85 backdrop-blur-md">
+          className="pointer-events-none absolute inset-x-0 top-0 z-10 overflow-hidden rounded-t-2xl border-b border-cm-contrast/8 bg-cm-bg-2/85 shadow-[0_10px_24px_-12px_oklch(0_0_0/0.55)] backdrop-blur-md">
           <div style={pinned.offset ? { transform: `translateY(${pinned.offset}px)` } : undefined}
             className="px-5 pt-2.5 pb-1.5 micro-label text-cm-muted">
             {pinned.label}
@@ -144,7 +144,7 @@ function LibraryHistory({ active, selectedId, onSelect, onSetSaved, trackMenu }:
         </div>
       )}
       <ActionContextMenu menu={menu} rowSelector="[data-play-id],[data-session-key]" pick={pick}>
-      <div ref={scrollerRef} onScroll={updatePinned} className="scroll-fade-y min-h-0 flex-1 overflow-y-auto overscroll-contain pt-1 pr-2 pl-3 pb-[calc(0.75rem+var(--cm-dock-clearance,0px))]">
+      <div ref={scrollerRef} onScroll={updatePinned} className={cn("scroll-fade-y min-h-0 flex-1 overflow-y-auto overscroll-contain pt-1 pr-2 pl-3 pb-[calc(0.75rem+var(--cm-dock-clearance,0px))]", pinned && "[--fade-t-offset:32px]")}>
         {plays === null && !failed ? (
           <div role="status" className="space-y-1 pt-2">
             <span className="sr-only">Φόρτωση ιστορικού…</span>

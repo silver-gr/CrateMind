@@ -11,6 +11,8 @@ describe("LibraryHistory panel layout", () => {
     expect(history).toContain('micro-label text-cm-muted">{day.label}');
     expect(history).toContain("data-day-heading={day.label}");
     expect(history).toContain("data-pinned-day");
+    expect(history).toContain("[--fade-t-offset:32px]");
+    expect(history).toContain("shadow-[0_10px_24px_-12px_oklch(0_0_0/0.55)]");
     expect(history).not.toContain("sticky top-0");
   });
 
