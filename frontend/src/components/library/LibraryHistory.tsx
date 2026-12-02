@@ -3,10 +3,11 @@ import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "../ui/EmptyState";
 import { Skeleton } from "../ui/skeleton";
-import { KeyLabel } from "../ui/KeyBadge";
+import { KeyLabel, KeyPill } from "../ui/KeyBadge";
+import { bpmColor } from "../../lib/bpmColor";
 import { formatKey, keyColor, fallbackKey } from "../../lib/camelot";
 import { cn } from "../../lib/cn";
-import { ArrowRight, ChevronRight, HistoryIcon, ListMusic, Play, RotateCcw, TriangleAlert } from "../../lib/icons";
+import { ArrowRight, ChevronRight, HistoryIcon, Play, RotateCcw, TriangleAlert } from "../../lib/icons";
 import { usePlayer } from "../../lib/player";
 import {
   clock, groupSessionDays, playSourceLabel, playStartMs, playsLabel, trackName, tracksLabel, type PlaySession,
@@ -83,7 +84,7 @@ function LibraryHistory({ active, selectedId, onSelect, onSetSaved, trackMenu }:
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="panel-head-edge flex h-10 shrink-0 items-center gap-2 border-b-0 px-3">
         {/* The list under this head starts under a cap that is round at both ends, in place of a straight hairline (as «Καλλιτέχνες»). */}
-        <span aria-hidden data-list-top className="pointer-events-none absolute inset-x-0 top-full h-4 rounded-t-2xl border-x border-t border-cm-border" />
+        <span aria-hidden data-list-top className="pointer-events-none absolute inset-x-0 top-full z-20 h-4 rounded-t-2xl border-x border-t border-cm-border" />
         <p className="min-w-0 flex-1 truncate font-mono text-[11px] tabular-nums text-cm-muted">
           {plays ? playsLabel(plays.length, hasMore) : null}
         </p>
@@ -107,12 +108,13 @@ function LibraryHistory({ active, selectedId, onSelect, onSetSaved, trackMenu }:
       )}
 
       <ActionContextMenu menu={menu} rowSelector="[data-play-id],[data-session-key]" pick={pick}>
-      <div className="scroll-fade-y min-h-0 flex-1 overflow-y-auto overscroll-contain pt-1 pr-2 pl-3 pb-[calc(0.75rem+var(--cm-dock-clearance,0px))]">
+      {/* No scroll-fade mask: a masked scroller would fade sticky day headers and break their backdrop blur (as TrackTable). */}
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[calc(0.75rem+var(--cm-dock-clearance,0px))]">
         {plays === null && !failed ? (
-          <div role="status" className="space-y-1 pt-2">
+          <div role="status" className="space-y-1 px-3 pt-2">
             <span className="sr-only">Φόρτωση ιστορικού…</span>
             {Array.from({ length: 6 }, (_, i) => (
-              <div key={i} aria-hidden="true" className="flex h-10 items-center gap-2 px-2">
+              <div key={i} aria-hidden="true" className="flex h-11 items-center gap-2 px-2">
                 <Skeleton className="h-3 w-8" />
                 <div className="min-w-0 flex-1 space-y-1.5">
                   <Skeleton className="h-3 w-3/4" />
@@ -123,28 +125,27 @@ function LibraryHistory({ active, selectedId, onSelect, onSetSaved, trackMenu }:
             ))}
           </div>
         ) : plays === null ? null : sessions.length === 0 ? (
-          <>
+          <div className="px-3">
             <EmptyState icon={HistoryIcon} title="Κανένα κομμάτι ακόμα" className="mt-2 px-4 py-8">
               Ό,τι παίζει σε ένα deck για 30″ καταγράφεται εδώ, εκτός από όσα ακούς στον «Χαρακτηρισμό tracks».
             </EmptyState>
             {loadOlderButton}
-          </>
+          </div>
         ) : (
           <>
             {groupSessionDays(sessions).map((day, i) => (
-              <div key={day.label}>
-                {/* Not sticky: the list's scroll-fade mask would fade a pinned day label and stop its glass from blurring the rows. */}
-                <h3 id={`${dayId}-${i}`} className="px-2 pt-3 pb-1 micro-label text-cm-muted">{day.label}</h3>
-                <ul aria-labelledby={`${dayId}-${i}`} className="space-y-0.5">
+              <section key={day.label} aria-labelledby={`${dayId}-${i}`}>
+                <h3 id={`${dayId}-${i}`}
+                  className="sticky top-0 z-10 border-b border-cm-contrast/8 bg-cm-glass-strong/95 px-4 py-2 backdrop-blur-xl micro-label text-cm-muted">{day.label}</h3>
+                <ul className="divide-y divide-cm-contrast/8 px-2 py-1">
                   {day.sessions.map(session => (
                     <SessionItem key={session.key} session={session} open={isOpen(session)} onToggle={() => toggle(session)}
-                      partial={hasMore && session === oldest} busy={busy} rowProps={{ keyFormat, selectedId, onSelect, onPlay: playRouted }}
-                      onSave={() => void saveSession(session)} />
+                      partial={hasMore && session === oldest} rowProps={{ keyFormat, selectedId, onSelect, onPlay: playRouted }} />
                   ))}
                 </ul>
-              </div>
+              </section>
             ))}
-            {loadOlderButton}
+            <div className="px-3">{loadOlderButton}</div>
           </>
         )}
       </div>
@@ -155,42 +156,36 @@ function LibraryHistory({ active, selectedId, onSelect, onSetSaved, trackMenu }:
 
 type RowProps = { keyFormat: KeyFormat; selectedId?: number; onSelect(trackId: number): void; onPlay(track: Track): void };
 
-function SessionItem({ session, open, onToggle, partial, busy, rowProps, onSave }: {
+function SessionItem({ session, open, onToggle, partial, rowProps }: {
   session: PlaySession;
   open: boolean;
   onToggle(): void;
   partial: boolean;
-  busy: boolean;
   rowProps: RowProps;
-  onSave(): void;
 }) {
   const span = `${clock(session.startMs)}–${clock(session.endMs)}`;
   const count = tracksLabel(session.plays.length);
   const listId = `history-session-${session.key}`;
-  const hintId = `${listId}-hint`;
   return (
-    <li>
-      <div data-session-key={session.key} className="flex items-center gap-0.5 rounded-md transition-colors duration-150 hover:bg-cm-contrast/4">
+    <li className="py-0.5 first:pt-0 last:pb-0">
+      <div data-session-key={session.key} className={cn(
+        "flex items-center rounded-md transition-colors duration-150 hover:bg-cm-contrast/5",
+        open && "bg-cm-contrast/[0.03]",
+      )}>
         <button type="button" aria-expanded={open} aria-controls={open ? listId : undefined}
           onClick={event => { blurAfterPointer(event); onToggle(); }} onKeyUp={keepSpace}
-          className={cn("flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md pr-1 pl-1 text-left", FOCUS)}>
-          <ChevronRight aria-hidden="true" className={cn("size-3.5 shrink-0 text-cm-faint motion-safe:transition-transform motion-safe:duration-150", open && "rotate-90")} />
+          className={cn("flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md px-2 text-left", FOCUS)}>
+          <ChevronRight aria-hidden="true" className={cn("size-3.5 shrink-0 motion-safe:transition-transform motion-safe:duration-150",
+            open ? "rotate-90 text-cm-cyan" : "text-cm-faint")} />
           <span className="shrink-0 font-mono text-xs font-medium tabular-nums text-cm-text">{span}</span>
           <span className="min-w-0 flex-1 truncate text-[11px] text-cm-muted" title={count}>{count}</span>
-          <span className="shrink-0 font-mono text-[11px] tabular-nums text-cm-muted">{formatSetDuration((session.endMs - session.startMs) / 1000)}</span>
+          <span className="shrink-0 font-mono text-[11px] tabular-nums text-cm-faint">{formatSetDuration((session.endMs - session.startMs) / 1000)}</span>
         </button>
-        <Tip text="Αποθήκευση ως set" off={partial}>
-        <button type="button" disabled={busy || partial} title={partial ? "Φόρτωσε παλιότερα για όλο το session" : undefined} aria-describedby={partial ? hintId : undefined}
-          aria-label={`Αποθήκευση ως set: ${span}`}
-          onClick={event => { blurAfterPointer(event); onSave(); }} onKeyUp={keepSpace}
-          className={cn("grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-cm-faint transition-[background-color,color,scale] duration-150 hover:bg-cm-cyan/10 hover:text-cm-text motion-safe:enabled:active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-40", FOCUS)}>
-          <ListMusic aria-hidden="true" className="size-3.5" />
-        </button>
-        </Tip>
       </div>
-      {partial && <p id={hintId} className="px-2 pb-1 pl-7 text-[11px] text-cm-faint">Φόρτωσε παλιότερα για όλο το session.</p>}
+      {partial && <p className="px-2 pb-1 pl-7 text-[11px] text-cm-faint">Φόρτωσε παλιότερα για όλο το session.</p>}
       {open && (
-        <ul id={listId} aria-label={`Session ${span}`} className="pb-1">
+        <ul id={listId} aria-label={`Session ${span}`}
+          className="mt-1 mb-1.5 ml-2.5 divide-y divide-cm-contrast/6 border-l-2 border-cm-cyan/20 pl-1">
           {session.plays.map(play => <PlayRow key={play.id} play={play} {...rowProps} />)}
         </ul>
       )}
@@ -204,30 +199,33 @@ function PlayRow({ play, keyFormat, selectedId, onSelect, onPlay }: RowProps & {
   const start = clock(playStartMs(play));
   const bpm = effectiveBpm(track);
   const selected = track.id === selectedId;
+  const harmonicColor = keyColor(formatKey(track.key_text, fallbackKey(track)));
   const heard = play.deck == null ? playSourceLabel(play) : play.played_seconds != null ? formatClock(play.played_seconds) : "—";
   return (
     <li data-play-id={play.id} draggable={!track.missing} onDragStart={event => startTrackDrag(event, track)} onDragEnd={endTrackDrag}
-      className={cn("group/play flex items-stretch rounded-md transition-colors duration-150",
+      className={cn("group/play flex items-stretch transition-colors duration-150",
         selected ? "row-current" : "hover:bg-cm-contrast/5")}>
       <button type="button" data-playback-toggle title="Αναπαραγωγή" aria-label={`${start} · Αναπαραγωγή: ${name}`}
         onClick={event => { blurAfterPointer(event); onPlay(track); }} onKeyUp={keepSpace}
-        className={cn("group/pb grid h-10 w-11 shrink-0 cursor-pointer place-items-center rounded-md text-cm-muted hover:text-cm-cyan", FOCUS)}>
+        className={cn("group/pb grid min-h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-md text-cm-muted hover:text-cm-cyan", FOCUS)}>
         <span className="font-mono text-[11px] tabular-nums [grid-area:1/1] group-hover/play:opacity-0 group-focus-visible/pb:opacity-0">{start}</span>
-        <Play aria-hidden="true" className="size-3.5 translate-x-px opacity-0 [grid-area:1/1] group-hover/play:opacity-100 group-focus-visible/pb:opacity-100" />
+        <span aria-hidden="true" className="grid size-6 place-items-center rounded-full bg-cm-cyan/12 text-cm-cyan opacity-0 transition-opacity duration-150 [grid-area:1/1] group-hover/play:opacity-100 group-focus-visible/pb:opacity-100">
+          <Play className="size-3 translate-x-px" />
+        </span>
       </button>
       <button type="button" aria-current={selected || undefined} onClick={event => { blurAfterPointer(event); onSelect(track.id); }} onDoubleClick={() => onPlay(track)} onKeyUp={keepSpace}
-        className={cn("flex h-10 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md pr-2 text-left", FOCUS)}>
+        className={cn("flex min-h-11 min-w-0 flex-1 cursor-pointer flex-col justify-center gap-0.5 rounded-md py-1.5 pr-2 text-left", FOCUS)}>
         <span className="sr-only">{start} · </span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-[13px] leading-tight font-medium text-cm-text" title={name}>{name}</span>
-          <span className="block truncate text-[11px] leading-tight text-cm-muted" title={track.artist || undefined}>{track.artist || "—"}</span>
-        </span>
-        <span className="shrink-0 text-right font-mono text-[11px] leading-tight tabular-nums">
-          <span className="block whitespace-nowrap text-cm-muted">
-            {bpm != null ? bpm.toFixed(0) : "—"}
-            {" "}<span style={{ color: keyColor(formatKey(track.key_text, fallbackKey(track))) }}><KeyLabel track={track} format={keyFormat} /></span>
+        <span className="block w-full truncate text-[13px] leading-snug font-medium text-cm-text" title={name}>{name}</span>
+        <span className="flex w-full min-w-0 items-center gap-2">
+          <span className="min-w-0 flex-1 truncate text-[11px] leading-tight text-cm-muted" title={track.artist || undefined}>{track.artist || "—"}</span>
+          <span className="flex shrink-0 items-center gap-1.5 font-mono text-[11px] leading-none tabular-nums">
+            <span style={{ color: bpmColor(bpm) }} className="text-cm-muted">{bpm != null ? bpm.toFixed(0) : "—"}</span>
+            {harmonicColor
+              ? <KeyPill track={track} format={keyFormat} className="rounded-[4px] px-1 text-[10px] leading-[15px]" />
+              : <span className="text-cm-faint"><KeyLabel track={track} format={keyFormat} /></span>}
+            <span className="text-cm-faint">{heard}</span>
           </span>
-          <span className="block whitespace-nowrap text-cm-faint">{heard}</span>
         </span>
       </button>
     </li>

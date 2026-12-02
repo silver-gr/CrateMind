@@ -119,9 +119,3 @@ test("inside Tip a popover trigger shows its open look through aria-expanded: it
     expect(read(file)).not.toContain("data-[state=open]");
   }
 });
-
-test("the history session's save button keeps the reason it is off as a native title", () => {
-  const history = read("components/library/LibraryHistory.tsx");
-  expect(history).toContain('<Tip text="Αποθήκευση ως set" off={partial}>');
-  expect(history).toContain('title={partial ? "Φόρτωσε παλιότερα για όλο το session" : undefined}');
-});
