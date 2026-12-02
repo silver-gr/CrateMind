@@ -116,3 +116,7 @@ reconciliation/**/*.png
 
 # Personal-only code (the GPL-3 Maximizer engine, in its own git repository): never in this repo or a release
 /frontend/private/
+
+# Browser automation profile & shipped runtime (never versioned; purged from history 2026-12-02)
+/auth/
+/runtime/
