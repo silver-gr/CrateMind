@@ -72,7 +72,7 @@ describe("deleting from «Λεξιλόγια» (2026-12-01: icon buttons, every 
   test("a value's delete and the dialog's delete are held buttons; no delete acts on one click", () => {
     expect(source.match(/<HoldButton/g)).toHaveLength(2);
     // The vocabulary's own trash button only opens the dialog or asks the server, which answers 409 when tracks hold it.
-    expect(source).toContain("else ask(unusedFacetText(facet.label, facet.values.length), () => api.deleteFacet(facet.id));");
+    expect(source).toContain("else ask(unusedFacetText(facet.label, facet.values.length), () => api.deleteFacet(facet.id, true));");
     expect(source).not.toMatch(/<Button[^>]*onClick=\{\(\) => void write\(\(\) => api\.deleteFacet/);
   });
 });

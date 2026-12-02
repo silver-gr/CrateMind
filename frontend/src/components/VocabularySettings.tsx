@@ -219,8 +219,9 @@ function FacetCard({
           onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); }}
           className="h-8 text-sm"
         />
-        {/* Always through the dialog, whose button is held: with tracks the server's 409 brings its own count; an unused
-            vocabulary would otherwise be gone on this one click. */}
+        {/* Always through the dialog, whose button is held. With tracks the server's 409 brings its own count; an unused
+            vocabulary gets the page's own words. The server refuses every delete without force, so the delete the
+            dialog runs must carry it. */}
         <Tip text="Διαγραφή λεξιλογίου…">
           <Button
             variant="outline"
@@ -230,7 +231,7 @@ function FacetCard({
             className={DELETE_OUTLINE}
             onClick={() => {
               if (facet.values.some(value => value.count > 0)) void write(() => api.deleteFacet(facet.id), () => api.deleteFacet(facet.id, true));
-              else ask(unusedFacetText(facet.label, facet.values.length), () => api.deleteFacet(facet.id));
+              else ask(unusedFacetText(facet.label, facet.values.length), () => api.deleteFacet(facet.id, true));
             }}
           ><Trash2 /></Button>
         </Tip>
@@ -245,7 +246,8 @@ function FacetCard({
           onCheckedChange={multi => void write(() => api.updateFacet(facet.id, { multi }))}
         />
       </label>
-      <ul className="space-y-1">
+      {/* The values sit between two hairlines that run to the card's edges; with no value there is one line. */}
+      <ul data-facet-values className={facet.values.length > 0 ? "-mx-3 space-y-1 border-y border-cm-border px-3 py-3" : "-mx-3 border-t border-cm-border"}>
         {facet.values.map(value => (
           <li key={value.id} className="flex items-center gap-2 text-xs">
             {renaming?.id === value.id ? (

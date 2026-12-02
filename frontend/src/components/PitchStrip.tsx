@@ -56,10 +56,10 @@ export function PitchStrip({ deck, fx, active, className }: { deck: DeckId; fx: 
       <Tip side="top" text={fx.keylock ? "Key lock: το pitch αλλάζει μόνο το tempo, το key μένει" : "Key lock: κράτα το key όταν αλλάζεις tempo"}>
         <button type="button" aria-pressed={fx.keylock} aria-label={`Key lock, Deck ${deck}`} disabled={!active}
           onClick={e => { if (!e.ctrlKey) toggleKeylock(deck); }}
-          className={cn("w-full cursor-pointer rounded font-mono text-[9px] font-semibold leading-4 transition-colors focus-visible:outline-2 focus-visible:outline-cm-cyan disabled:cursor-not-allowed disabled:opacity-40",
+          className={cn("h-4 w-full cursor-pointer rounded border font-mono text-[9px] font-semibold leading-[14px] transition-colors focus-visible:outline-2 focus-visible:outline-cm-cyan disabled:cursor-not-allowed disabled:opacity-40",
             fx.keylock
-              ? "bg-[color-mix(in_oklch,var(--deck,var(--cm-cyan))_15%,transparent)] text-[var(--deck,var(--cm-cyan))]"
-              : "text-cm-faint hover:bg-cm-contrast/8 hover:text-cm-text")}>
+              ? "border-[color-mix(in_oklch,var(--deck,var(--cm-cyan))_60%,transparent)] bg-[color-mix(in_oklch,var(--deck,var(--cm-cyan))_15%,transparent)] text-[var(--deck,var(--cm-cyan))]"
+              : "border-cm-line/20 text-cm-faint hover:border-cm-line/40 hover:text-cm-text dark:border-white/10 dark:hover:border-white/25")}>
           KEY
         </button>
       </Tip>
