@@ -1,40 +1,31 @@
-import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter, CardAction, Button, Badge } from 'cratemind-frontend'
+import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter, Button } from 'cratemind-frontend'
 
-export function BasicCard() {
+// Not used in the app (since 2026-12-03): panels are GlassPanel. The shadcn card, as it renders on the app's ground.
+function Surface({ children }: { children: React.ReactNode }) {
   return (
-    <Card style={{ maxWidth: 380 }}>
-      <CardHeader>
-        <CardTitle>Track Analysis</CardTitle>
-        <CardDescription>Energy and harmonic profile for the selected track</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <p style={{ fontSize: 14 }}>BPM: 128 · Key: 8A · Duration: 6:42</p>
-      </CardContent>
-      <CardFooter style={{ gap: 8 }}>
-        <Button size="sm">Approve</Button>
-        <Button variant="outline" size="sm">Skip</Button>
-      </CardFooter>
-    </Card>
+    <div data-theme="dark" className="rounded-lg bg-cm-bg p-4 font-sans text-cm-text">
+      {children}
+    </div>
   )
 }
 
-export function WithAction() {
+/** Header, content and footer. Replaced by GlassPanel in the app. */
+export const Basic = () => {
   return (
-    <Card style={{ maxWidth: 380 }}>
-      <CardHeader>
-        <CardTitle>Duplicate Group</CardTitle>
-        <CardDescription>3 tracks with matching fingerprints</CardDescription>
-        <CardAction>
-          <Badge variant="outline">Review</Badge>
-        </CardAction>
-      </CardHeader>
-      <CardContent>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13 }}>
-          <span>Cosmic Gate — Exploration Of Space (Original).flac</span>
-          <span>Cosmic Gate — Exploration Of Space (320).mp3</span>
-          <span>Cosmic Gate — Exploration Of Space.aiff</span>
-        </div>
-      </CardContent>
-    </Card>
+    <Surface>
+      <Card className="max-w-sm">
+        <CardHeader>
+          <CardTitle>Ανάλυση BPM + Key</CardTitle>
+          <CardDescription>412 κομμάτια περιμένουν ανάλυση.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <p className="text-sm text-cm-muted">Η ανάλυση τρέχει τοπικά και δεν αλλάζει τα αρχεία σου.</p>
+        </CardContent>
+        <CardFooter className="gap-2">
+          <Button size="sm">Ανάλυση τώρα</Button>
+          <Button variant="outline" size="sm">Αργότερα</Button>
+        </CardFooter>
+      </Card>
+    </Surface>
   )
 }

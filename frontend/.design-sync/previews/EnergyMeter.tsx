@@ -1,51 +1,44 @@
 import { EnergyMeter } from 'cratemind-frontend'
 
-export function EnergyLevels() {
+// Not used in the app (since 2026-12-03): taste ratings are shown in bands with BandMeter. Kept here as it renders.
+function Surface({ children }: { children: React.ReactNode }) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <span style={{ fontSize: 12, width: 60 }}>Low</span>
-        <EnergyMeter value={2} metric="energy" />
-      </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <span style={{ fontSize: 12, width: 60 }}>Medium</span>
-        <EnergyMeter value={5} metric="energy" />
-      </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <span style={{ fontSize: 12, width: 60 }}>High</span>
-        <EnergyMeter value={8} metric="energy" />
-      </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <span style={{ fontSize: 12, width: 60 }}>Max</span>
-        <EnergyMeter value={10} metric="energy" />
-      </div>
+    <div data-theme="dark" className="rounded-lg bg-cm-bg p-4 font-sans text-cm-text">
+      {children}
     </div>
   )
 }
 
-export function DarknessLevels() {
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <span style={{ fontSize: 12, width: 60 }}>Light</span>
-        <EnergyMeter value={2} metric="darkness" />
-      </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <span style={{ fontSize: 12, width: 60 }}>Mid</span>
-        <EnergyMeter value={5} metric="darkness" />
-      </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <span style={{ fontSize: 12, width: 60 }}>Dark</span>
-        <EnergyMeter value={9} metric="darkness" />
-      </div>
+    <div className="flex items-center gap-3">
+      <span className="micro-caption w-24 shrink-0 text-cm-faint">{label}</span>
+      {children}
     </div>
   )
 }
 
-export function NullValue() {
-  return <EnergyMeter value={null} />
+/** The old 1–10 meter: energy cyan → chartreuse, darkness blue → violet. Replaced by BandMeter. */
+export const Levels = () => {
+  return (
+    <Surface>
+      <div className="flex max-w-xs flex-col gap-2">
+        <Row label="Ενέργεια"><EnergyMeter value={8} /></Row>
+        <Row label="Ενέργεια"><EnergyMeter value={4} /></Row>
+        <Row label="Σκοτεινότητα"><EnergyMeter value={7} metric="darkness" /></Row>
+        <Row label="Σκοτεινότητα"><EnergyMeter value={2} metric="darkness" /></Row>
+      </div>
+    </Surface>
+  )
 }
 
-export function NoLabel() {
-  return <EnergyMeter value={7} showValue={false} />
+/** No rating: a faint dash in place of the bar. */
+export const Unrated = () => {
+  return (
+    <Surface>
+      <div className="max-w-xs">
+        <Row label="Ενέργεια"><EnergyMeter value={null} /></Row>
+      </div>
+    </Surface>
+  )
 }

@@ -71,6 +71,8 @@ frontend/ds-bundle/
 frontend/.design-sync/.cache/
 frontend/.design-sync/learnings/
 frontend/.design-sync/node_modules
+frontend/.design-sync/fonts.css
+frontend/index.d.ts
 
 # Tools — standalone scripts/data from Music-ReORG (sqlite is local data, not code)
 tools/*.sqlite
