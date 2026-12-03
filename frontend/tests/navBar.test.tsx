@@ -177,7 +177,8 @@ describe("see-through (the Mac app, wherever the nav bar stands)", () => {
     // Floating layers: a fifth less fill than the fields, blurred 5 px; the right-click menu gives up its opaque layer.
     expect(css).toContain(":root[data-see-through] .surface-menu { -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }");
     expect(css).toContain(":root[data-see-through] :is(.cm-settings-panel, .cm-toast) { background: var(--cm-overlay); }");
-    expect(css).toContain(":root[data-see-through] .cm-context-menu { background: var(--cm-overlay); }");
+    expect(css).toContain(":root[data-see-through] .cm-context-menu { background: var(--cm-overlay-menu); }");
+    expect(css).toContain("--cm-overlay-menu: oklch(0.275 0.009 274 / 0.65);");
     // Its opaque layer is a plain rule outside Tailwind's layers, which the see-through rule can replace.
     expect(css).toContain(".cm-context-menu { background: linear-gradient(var(--cm-overlay), var(--cm-overlay)), var(--cm-bg); }");
     expect(css).toContain(":root[data-see-through] .cm-nav-panel { background: var(--cm-overlay);");
@@ -198,6 +199,15 @@ describe("see-through (the Mac app, wherever the nav bar stands)", () => {
     expect(bar.match(/seeThrough && SEE_THROUGH/g)).toHaveLength(2);
     // Without the attribute nothing of this applies: every rule is under it.
     for (const line of css.split("\n").filter(l => (l.includes("see-through") || l.includes("cm-dock-fill") || l.includes("cm-page-header")) && l.includes("{") && !l.startsWith(":root {") && !l.startsWith("  "))) expect(line.startsWith(":root[data-see-through")).toBe(true);
+  });
+  test("a floating bar on a side centres in its side's real height: to the window's bottom beside a panel that runs down", () => {
+    expect(bar).toContain("<div ref={zone} data-nav-bar-zone style={{ bottom: ZONE_BOTTOM[position] }}");
+    expect(bar).toContain("left: `var(--cm-nav-bottom-left, ${DOCK_TOP})`,");
+    expect(bar).toContain("right: `var(--cm-nav-bottom-right, ${DOCK_TOP})`,");
+    expect(bar).toContain("bottom: DOCK_TOP,");
+    // The shell says where each side ends: 0 only where a column with something in it runs on beside the dock.
+    expect(shell).toContain('root.setProperty("--cm-nav-bottom-left", end((sides === "both" || sides === "left") && widths.left > 0));');
+    expect(shell).toContain('root.setProperty("--cm-nav-bottom-right", end((sides === "both" || sides === "right") && widths.right > 0));');
   });
   test("a floating bar stands under dialogs and the Settings window, and a horizontal one keeps 18 px icons", () => {
     expect(bar).toContain('"pointer-events-none fixed inset-x-0 top-(--cm-titlebar-height) z-40 flex p-2"');

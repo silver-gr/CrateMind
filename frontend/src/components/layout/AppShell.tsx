@@ -159,6 +159,14 @@ export default function AppShell({ children }: { children: ReactNode }) {
   // Both side columns run from under the top bar, beside the top deck panel and the page; each runs on to the window's bottom
   // when the dock leaves it room (dockSides), else it ends above the bottom panel, the mix strip and the dock.
   const leftRows = sides === "both" || sides === "left" ? "[grid-row:1/6]" : "[grid-row:1/3]";
+  // A floating nav bar on a side centres in its side's real height (NavBar's ZONE_BOTTOM): down to the window's bottom
+  // where a panel's column runs on beside the dock, else down to the dock.
+  useEffect(() => {
+    const root = document.documentElement.style;
+    const end = (down: boolean) => (down ? "0px" : "var(--cm-player-height, 64px)");
+    root.setProperty("--cm-nav-bottom-left", end((sides === "both" || sides === "left") && widths.left > 0));
+    root.setProperty("--cm-nav-bottom-right", end((sides === "both" || sides === "right") && widths.right > 0));
+  }, [sides, widths.left, widths.right]);
   // The rail leaves the top row to the lanes when the page column is too narrow for the facts row (RAIL_TOP_MIN_COLUMN).
   const railTop = widths.column >= RAIL_TOP_MIN_COLUMN;
   const railDown = sides === "both" || sides === "right";
