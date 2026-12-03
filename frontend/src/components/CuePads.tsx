@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { cn } from "../lib/cn";
-import { padBankMenuEntries } from "../lib/bankPads";
+import { padBankMenuEntries, type PadTrackValues } from "../lib/bankPads";
 import { cuePadMenuEntries } from "../lib/menus/cuePadMenu";
 import { SEPARATOR, type MenuSource } from "../lib/menus/entries";
 import { setPadBank, usePadBank } from "../lib/padBank";
@@ -10,15 +10,22 @@ import type { CuePadSlots } from "../lib/cuePads";
 import { formatClock, suggestionTitle, type CueSuggestion } from "../lib/trackStructure";
 import { CUE_KIND_LABELS, cueColor, CueEditor, formatCueTime, PlayerCues, type CueState } from "./PlayerCues";
 import type { TrackCueKind } from "../lib/types";
-import { BankPads } from "./BankPads";
+import { BankPads, PAD_GRID, PadBox } from "./BankPads";
 import { Button } from "./ui/button";
 import { ActionContextMenu } from "./ui/context-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 
-export function CuePads({ deck, trackId, state, slots, canCapture, canSeek, onCapture, onSeek, onAssign, onCreate, ghosts, onKeep, padKeys, className, compact }: {
-  /** The deck these pads belong to: with it, the pads follow the deck's pad bank (the controller's pad-mode buttons). */
+export function CuePads({ deck, trackId, state, slots, canCapture, canSeek, onCapture, onSeek, onAssign, onCreate, ghosts, onKeep, padKeys, className, compact, mirrored, values }: {
+  /**
+   * The deck these pads belong to: with it, the pads follow the deck's pad bank (the controller's pad-mode buttons), and
+   * the bank rail stands beside them.
+   */
   deck?: DeckId;
+  /** Deck B: the bank rail on the right, the deck's outer edge. */
+  mirrored?: boolean;
+  /** The loaded track's taste fields: a rating or status pad whose value the track holds is lit. */
+  values?: PadTrackValues | null;
   className?: string;
   compact?: boolean;
   trackId: number;
@@ -70,11 +77,11 @@ export function CuePads({ deck, trackId, state, slots, canCapture, canSeek, onCa
     },
   };
   // Any other bank shows what its pads do instead of the cues; the cue bank below is untouched by it.
-  if (deck && bank !== "cue") return <BankPads deck={deck} bank={bank} className={className} compact={compact} />;
+  if (deck && bank !== "cue") return <BankPads deck={deck} bank={bank} className={className} compact={compact} mirrored={mirrored} values={values} />;
   return (
-    <div data-player-cues data-cue-pad-bank className={cn("flex h-[128px] max-h-full min-h-0 min-w-[240px] max-w-[664px] flex-[1_1_664px] self-center flex-col", className)}>
+    <PadBox deck={deck} bank="cue" mirrored={mirrored} className={className}>
       <ActionContextMenu rowSelector="[data-cue-number]" pick={row => Number(row.dataset.cueNumber) - 1} menu={padMenu}>
-      <div className="grid min-h-0 flex-1 grid-cols-4 grid-rows-2 gap-2 @max-4xl/player:gap-1.5" role="group" aria-label="Cue pads 1–8">
+      <div className={PAD_GRID} role="group" aria-label="Cue pads 1–8">
         {slots.map((_, index) => {
           const { cue, ghost, pending } = padAt(index);
           return (
@@ -155,6 +162,6 @@ export function CuePads({ deck, trackId, state, slots, canCapture, canSeek, onCa
         })}
       </div>
       </ActionContextMenu>
-    </div>
+    </PadBox>
   );
 }

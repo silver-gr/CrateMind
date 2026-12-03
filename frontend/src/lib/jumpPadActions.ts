@@ -28,11 +28,14 @@ function read(id: DeckId, shifted: boolean): Reading | null {
   return { deck, from, targets };
 }
 
-/** Which of the eight pads can jump now (the controller's pad lights and the on-screen pads). */
-export function jumpPadLights(id: DeckId, shifted: boolean): boolean[] {
+/** Where each of the eight pads would land now, in seconds; null where that jump cannot be made (the on-screen pads show it). */
+export function jumpPadTargets(id: DeckId, shifted: boolean): (number | null)[] {
   const reading = read(id, shifted);
-  return Array.from({ length: 8 }, (_, pad) => reading != null && reading.targets[pad] != null);
+  return Array.from({ length: 8 }, (_, pad) => reading?.targets[pad] ?? null);
 }
+
+/** Which of the eight pads can jump now (the controller's pad lights). */
+export const jumpPadLights = (id: DeckId, shifted: boolean): boolean[] => jumpPadTargets(id, shifted).map(target => target != null);
 
 /**
  * A jump pad pressed (0..7; `shifted`: the parts layer). False, and nothing moves, when that jump cannot be made. A part

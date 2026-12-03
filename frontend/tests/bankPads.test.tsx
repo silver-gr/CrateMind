@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
-import { bigFace } from "../src/components/BankPads";
+import { PAD_BOX, PAD_GRID, bigFace } from "../src/components/BankPads";
 import { CuePads } from "../src/components/CuePads";
 import type { CueState } from "../src/components/PlayerCues";
-import { PAD_BANK_SHORT, PAD_MODE_HELP, bankPadFaces, bankPadPress, padBankMenuEntries } from "../src/lib/bankPads";
+import { PAD_BANK_ICON, PAD_MODE_HELP, bankPadFaces, bankPadPress, padBankMenuEntries } from "../src/lib/bankPads";
+import { ROLE_LOOK, STATUS_LOOK } from "../src/lib/roleLook";
 import { JUMP_BAR_LABELS, PART_JUMP_LABELS } from "../src/lib/jumpPads";
 import { createMidiState, decodeMidi } from "../src/lib/midi";
 import { PAD_BANKS, PAD_BANK_BUTTON, PAD_BANK_CODE, PAD_BANK_LABEL, getPadBank, getPadShift, resetPadBanks, setPadBank, setPadShift, type PadBank } from "../src/lib/padBank";
@@ -23,7 +24,8 @@ describe("pad bank store", () => {
     expect(PAD_BANKS.map(bank => PAD_BANK_BUTTON[bank])).toEqual(["CUE", "AUTO LOOP", "FADER CUTS", "SAMPLE"]);
     expect(new Set(PAD_BANKS.map(bank => PAD_BANK_CODE[bank])).size).toBe(4);
     expect(PAD_BANK_CODE.cue).toBe(0);
-    for (const bank of PAD_BANKS) { expect(PAD_BANK_LABEL[bank]).toBeTruthy(); expect(PAD_BANK_SHORT[bank]).toBeTruthy(); }
+    for (const bank of PAD_BANKS) { expect(PAD_BANK_LABEL[bank]).toBeTruthy(); expect(PAD_BANK_ICON[bank]).toBeTruthy(); }
+    expect(new Set(PAD_BANKS.map(bank => PAD_BANK_ICON[bank])).size).toBe(4);
   });
   test("a disconnect (reset) puts both decks back on Cue and lets go of Shift", () => {
     setPadBank("A", "jump"); setPadBank("B", "tag"); setPadShift(true);
@@ -93,6 +95,50 @@ describe("what the on-screen pads show and send", () => {
     for (const label of [...words, ...PART_JUMP_LABELS]) expect(bigFace(label)).toBe(false);
   });
 
+  test("each face carries its look: a band its meter and its colour on the deck meters' ramp, a status or role its tone and glyph", () => {
+    const energy = bankPadFaces("tag", false, "dj");
+    expect(energy.map(face => face.meter)).toEqual([1, 2, 3, 4, 5].map(band => ({ scale: "energy", band })).concat([1, 2, 3].map(band => ({ scale: "melody", band }))));
+    expect(energy[2].color).toEqual({ ramp: "energy", at: 2, of: 5 });
+    expect(energy[7].color).toEqual({ ramp: "melody", at: 2, of: 3 });
+    const upper = bankPadFaces("tag", true, "dj");
+    expect(upper.slice(0, 5).map(face => face.meter)).toEqual([1, 2, 3, 4, 5].map(band => ({ scale: "darkness", band })));
+    expect(upper.slice(5).map(face => [face.color, face.icon, face.meter])).toEqual([STATUS_LOOK.approved, STATUS_LOOK.weapon, STATUS_LOOK.avoid].map(look => [{ tone: look.tone }, look.icon, undefined]));
+    // The statuses keep StatusBadge's tones.
+    const badge = readFileSync(new URL("../src/components/ui/StatusBadge.tsx", import.meta.url), "utf8");
+    for (const [status, look] of Object.entries(STATUS_LOOK)) expect(badge).toContain(`${status}: { tone: "${look.tone}" }`);
+    const status = bankPadFaces("status", false, "dj");
+    const looks = [STATUS_LOOK.approved, STATUS_LOOK.weapon, STATUS_LOOK.avoid, ROLE_LOOK.bridge, ROLE_LOOK.opener, ROLE_LOOK.reset, ROLE_LOOK.closer];
+    expect(status.slice(0, 7).map(face => [face.color, face.icon])).toEqual(looks.map(look => [{ tone: look.tone }, look.icon]));
+    expect(status.map(face => face.caption)).toEqual(["κατάσταση", "κατάσταση", "κατάσταση", "ρόλος", "ρόλος", "ρόλος", "ρόλος", ""]);
+    expect(status[7]).toMatchObject({ off: true, color: { tone: "muted" } });
+    expect(status[7].icon).toBeUndefined();
+    // Shift: the transition ratings as stars, then «Στο set» with its glyph.
+    const pair = bankPadFaces("status", true, "dj");
+    expect(pair.map(face => face.stars)).toEqual([1, 2, 3, 4, 5, undefined, undefined, undefined]);
+    expect(pair[5].icon).toBeTruthy();
+    // The bar jumps are tinted by their size; the parts are not.
+    expect(bankPadFaces("jump", false).map(face => face.size)).toEqual([4, 3, 2, 1, 1, 2, 3, 4]);
+    expect(bankPadFaces("jump", true).map(face => face.size)).toEqual(Array(8).fill(undefined));
+    // Therapy's digits sit on the deck meters' ten-step ramps: arousal energy's, valence darkness's.
+    expect(bankPadFaces("tag", false, "therapy")[2]).toMatchObject({ color: { ramp: "energy", at: 2, of: 10 } });
+    expect(bankPadFaces("tag", false, "therapy")[2].meter).toBeUndefined();
+    expect(bankPadFaces("tag", true, "therapy")[2]).toMatchObject({ color: { ramp: "darkness", at: 2, of: 10 } });
+  });
+  test("a pad whose value the loaded track holds is its current one: the same band, status or role", () => {
+    const lit = (faces: { current: boolean }[]) => faces.flatMap((face, pad) => (face.current ? [pad] : []));
+    // A stored 6 is «ροή», a stored 7 «ώθηση»: the band, not the exact value, decides.
+    expect(lit(bankPadFaces("tag", false, "dj", { energy: 6, melody: 5 }))).toEqual([2, 6]);
+    expect(lit(bankPadFaces("tag", false, "dj", { energy: 7 }))).toEqual([3]);
+    expect(lit(bankPadFaces("tag", true, "dj", { darkness: 6, personal_status: "weapon" }))).toEqual([2, 6]);
+    // A role in a list of roles counts.
+    expect(lit(bankPadFaces("status", false, "dj", { personal_status: "approved", set_role: "opener, closer" }))).toEqual([0, 4, 6]);
+    expect(lit(bankPadFaces("status", true, "dj", { personal_status: "approved" }))).toEqual([]);
+    expect(lit(bankPadFaces("jump", false, "dj", { energy: 6 }))).toEqual([]);
+    expect(lit(bankPadFaces("tag", false, "dj", {}))).toEqual([]);
+    expect(lit(bankPadFaces("tag", false, "dj", null))).toEqual([]);
+    expect(lit(bankPadFaces("tag", false, "therapy", { energy: 3 }))).toEqual([2]);
+  });
+
   test("no face shows an internal key or an English reason", () => {
     for (const bank of OTHER) for (const shifted of [false, true]) for (const face of bankPadFaces(bank, shifted, "dj")) {
       expect(`${face.label} ${face.caption} ${face.title}`).not.toMatch(/undefined|null|set_role|personal_status|weapon|approved/);
@@ -126,21 +172,26 @@ describe("what the on-screen pads show and send", () => {
     const middle = new Set(["λίγο", "αρκετό", "πολύ"]); // «καθόλου έως βαθύ σκοτάδι» names the ends only
     for (const shifted of [false, true]) for (const face of bankPadFaces("tag", shifted, "dj")) if (!middle.has(face.label)) expect(help("tag")).toContain(face.label);
     for (const face of bankPadFaces("status", false, "dj")) expect(help("status")).toContain(face.label);
-    expect(PAD_BANK_SHORT.tag).toBe("Βαθμ.");
     const settings = readFileSync(new URL("../src/pages/Settings.tsx", import.meta.url), "utf8");
     expect(settings).toContain("PAD_MODE_HELP.map");
   });
 });
 
 describe("the pad grid follows the deck's bank", () => {
-  test("on the cue bank the pads are the cue pads, byte for byte, with or without a deck", () => {
+  const gridOf = (html: string) => html.slice(html.indexOf(`<div class="${PAD_GRID}"`));
+  test("on the cue bank the cue pads are unchanged; a deck's pads have the bank rail beside them", () => {
     const before = pads();
-    expect(pads({ deck: "A" })).toBe(before);
-    setPadBank("B", "jump");
-    expect(pads({ deck: "A" })).toBe(before); // the other deck's bank changes nothing here
     expect(before).not.toContain("data-pad-bank-switch");
+    const withDeck = pads({ deck: "A" });
+    expect(gridOf(withDeck)).toBe(gridOf(before));
+    expect(withDeck).toContain("data-pad-bank-switch");
+    expect(withDeck.match(/role="radio"/g)).toHaveLength(4);
+    expect(withDeck.match(/aria-checked="true"/g)).toHaveLength(1);
+    expect(withDeck).toContain('aria-checked="true" aria-label="Cue"');
+    setPadBank("B", "jump");
+    expect(pads({ deck: "A" })).toBe(withDeck); // the other deck's bank changes nothing here
   });
-  test("any other bank shows its eight pads, the switch with the bank marked, and no cue pad", () => {
+  test("any other bank shows its eight pads, the rail with the bank marked, and no cue pad", () => {
     for (const bank of OTHER) {
       setPadBank("A", bank);
       const html = pads({ deck: "A", compact: true });
@@ -149,18 +200,32 @@ describe("the pad grid follows the deck's bank", () => {
       expect(html).toContain("data-pad-bank-switch");
       expect(html.match(/role="radio"/g)).toHaveLength(4);
       expect(html.match(/aria-checked="true"/g)).toHaveLength(1);
+      expect(html).toContain(`aria-checked="true" aria-label="${PAD_BANK_LABEL[bank]}"`);
       expect(html).not.toContain("data-cue-pad=");
       expect(html).toContain("data-cue-pad-bank"); // the same box, so the dock's layout is the cue pads'
       for (const face of bankPadFaces(bank, false)) if (face.label) expect(html).toContain(`>${face.label}<`);
     }
   });
-  test("with the controller's Shift held the pads show their Shift layer", () => {
+  test("with the controller's Shift held the pads show their Shift layer and the chosen bank says so", () => {
     setPadBank("A", "jump"); setPadShift(true);
     const html = pads({ deck: "A" });
     for (const label of PART_JUMP_LABELS) expect(html).toContain(`>${label}<`);
     expect(html).not.toContain(">−32<");
+    expect(html).toContain('aria-checked="true" aria-label="Jump, με Shift"');
   });
-  test("a Control-click never presses a pad or the switch", () => {
+  test("the track's own band and status are lit with a ring; a jump with nowhere to land is dark and says so", () => {
+    setPadBank("A", "tag");
+    const html = pads({ deck: "A", compact: true, values: { energy: 6, melody: 9 } });
+    expect(html.match(/data-pad-current=""/g)).toHaveLength(2);
+    expect(html).toContain("Pad 3: ενέργεια ροή · Shift + pad: σκοτεινότητα αρκετό (η τιμή του track)");
+    expect(pads({ deck: "A", compact: true }).match(/data-pad-current/g)).toBeNull();
+    // No deck transport here, so no jump can be made: all eight are dark and show a dash where the landing time goes.
+    setPadBank("A", "jump");
+    const jumps = pads({ deck: "A", compact: true });
+    expect(jumps.match(/aria-disabled="true"/g)).toHaveLength(8);
+    expect(jumps.match(/>—</g)).toHaveLength(8);
+  });
+  test("a Control-click never presses a pad or the rail", () => {
     const source = readFileSync(new URL("../src/components/BankPads.tsx", import.meta.url), "utf8");
     expect(source).toMatch(/if \(event\.ctrlKey\) return;\s*press\(/);
     expect(source).toContain("if (!event.ctrlKey) setPadBank(deck, item)");
@@ -175,28 +240,24 @@ describe("the pad grid follows the deck's bank", () => {
     expect(bankPadFaces("status", false, "therapy")[1].off).toBe(true);
     expect(bankPadPress("status", 1, true, "therapy")).toEqual({ kind: "pair", rating: 2 });
   });
-  test("the cue pads' box classes are the bank pads' too, so the dock's constants hold", () => {
+  test("every bank fills the same box and grid, so the dock's constants hold and a bank change never moves a pad", () => {
+    expect(PAD_BOX).toContain("flex h-[128px] max-h-full min-h-0 min-w-[240px] max-w-[664px] flex-[1_1_664px] self-center");
     const cue = readFileSync(new URL("../src/components/CuePads.tsx", import.meta.url), "utf8");
     const bank = readFileSync(new URL("../src/components/BankPads.tsx", import.meta.url), "utf8");
-    const box = "flex h-[128px] max-h-full min-h-0 min-w-[240px] max-w-[664px] flex-[1_1_664px] self-center flex-col";
-    expect(cue).toContain(`"${box}"`);
-    expect(bank).toContain(`"${box}"`);
+    for (const source of [cue, bank]) { expect(source).toContain("<PadBox deck={deck} bank="); expect(source).toContain("className={PAD_GRID}"); }
+    const box = (html: string) => html.match(/<div[^>]*data-cue-pad-bank[^>]*>/)![0].match(/class="([^"]*)"/)![1];
+    const cueBox = box(pads({ deck: "A", compact: true }));
+    for (const other of OTHER) { setPadBank("A", other); expect(box(pads({ deck: "A", compact: true }))).toBe(cueBox); }
   });
-  test("with two decks the switch stands above the box, so the eight pads keep the cue pads' place and size", () => {
-    const grid = 'class="grid min-h-0 flex-1 grid-cols-4 grid-rows-2 gap-2 @max-4xl/player:gap-1.5"';
-    const tag = (html: string, mark: string) => html.match(new RegExp(`<div[^>]*${mark}[^>]*>`))![0];
-    const box = (html: string) => tag(html, "data-cue-pad-bank").match(/class="([^"]*)"/)![1];
-    expect(pads({ compact: true })).toContain(grid);
-    const cueBox = box(pads({ compact: true }));
-    setPadBank("A", "tag");
-    const two = pads({ deck: "A", compact: true });
-    expect(two).toContain(grid);
-    // The same box plus `relative`, with no gap: the switch is out of the flow, in the dock's inset above the pads.
-    expect(box(two)).toBe(`${cueBox} relative`);
-    expect(tag(two, "data-pad-bank-switch")).toContain("absolute inset-x-4 bottom-full mb-1");
-    // One deck has no room above the box: the switch stays inside it.
-    const one = pads({ deck: "A" });
-    expect(box(one)).toBe(`${cueBox} gap-1`);
-    expect(tag(one, "data-pad-bank-switch")).not.toContain("absolute");
+  test("the rail stands on the deck's outer edge: first on deck A, after the pads on deck B (mirrored)", () => {
+    const railFirst = (html: string) => html.indexOf("data-pad-bank-switch") < html.indexOf(`<div class="${PAD_GRID}"`);
+    const a = pads({ deck: "A", compact: true });
+    expect(railFirst(a)).toBe(true);
+    expect(a).not.toContain("flex-row-reverse");
+    const b = pads({ deck: "B", compact: true, mirrored: true });
+    expect(railFirst(b)).toBe(true); // the same order in the markup…
+    expect(b).toContain("flex-row-reverse"); // …drawn on the right
+    expect(b).toContain("shadow-[inset_-2px_0_0_var(--color-cm-cyan)]"); // the chosen bank's bar on the outer side
+    expect(a).toContain("shadow-[inset_2px_0_0_var(--color-cm-cyan)]");
   });
 });

@@ -80,7 +80,7 @@ test("the deck and mixer controls use the app's tooltip; a disabled one keeps it
   const pitch = read("components/PitchStrip.tsx");
   expect(pitch).toContain("<Tip text={`Bend ${sign}`}>");
   expect(pitch).toContain("title={disabled ? REPLAY_HINT : undefined}");
-  expect(read("components/BankPads.tsx")).toContain("<Tip key={item} text={`${PAD_BANK_LABEL[item]} · κουμπί ${PAD_BANK_BUTTON[item]} στον controller`}>");
+  expect(read("components/BankPads.tsx")).toContain("<Tip key={item} text={`${PAD_BANK_LABEL[item]} · κουμπί ${PAD_BANK_BUTTON[item]} στον controller`} side={mirrored ? \"left\" : \"right\"}>");
   // The pads themselves are hit at speed: they keep the native title.
   expect(read("components/BankPads.tsx")).toContain("title={face.title}");
   expect(read("components/DeckRatingStrip.tsx")).toContain('<Tip text="Κατάσταση">');
