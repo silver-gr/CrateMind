@@ -96,7 +96,7 @@ export const DEFAULT_PREFS: Prefs = {
   maximizerTargetDb: -9,
   maximizerCeilingDb: -1,
   recordingFormat: "wav",
-  background: "balatro",
+  background: "grainient-neon",
   waveformZoomBars: 8,
   waveformPalette: "theme",
   waveformStrongGrid: false,
@@ -196,25 +196,30 @@ function read(): Prefs {
   return cache;
 }
 
-const BACKGROUND_MOVED_KEY = "cratemind:background-balatro";
-/** The default background until 2026-11-27. */
-const OLD_DEFAULT_BACKGROUND = "soft-aurora";
+/** Each earlier default background, with the key that records its one move: Soft Aurora until 2026-11-27, Balatro until 2026-12-03. */
+const OLD_DEFAULT_BACKGROUNDS = [
+  { moved: "cratemind:background-balatro", background: "soft-aurora" },
+  { moved: "cratemind:background-grainient-neon", background: "balatro" },
+] as const;
 
 /**
- * Once: a stored «Soft Aurora» becomes Balatro, the new default. Any change of any preference saves the whole blob, so the
- * old default sits in nearly every install without having been chosen (like the dock's old 240 px). Any other stored
- * background is kept, and Soft Aurora picked again afterwards stays. main.tsx runs it before the preferences are first read.
+ * Once per change of the default: a stored earlier default becomes today's. Any change of any preference saves the whole
+ * blob, so the old default sits in nearly every install without having been chosen (like the dock's old 240 px). Any other
+ * stored background is kept, and an earlier default picked again afterwards stays. main.tsx runs it before the preferences
+ * are first read.
  */
 export function moveOldDefaultBackground(storage: { getItem(key: string): string | null; setItem(key: string, value: string): void }): void {
-  if (storage.getItem(BACKGROUND_MOVED_KEY) !== null) return;
-  storage.setItem(BACKGROUND_MOVED_KEY, "1");
-  try {
-    const raw = storage.getItem(KEY);
-    const stored = raw ? (JSON.parse(raw) as Partial<Prefs> | null) : null;
-    if (stored?.background !== OLD_DEFAULT_BACKGROUND) return;
-    storage.setItem(KEY, JSON.stringify({ ...stored, background: DEFAULT_PREFS.background }));
-    cache = null;
-  } catch { /* an unreadable blob reads as the defaults anyway */ }
+  for (const old of OLD_DEFAULT_BACKGROUNDS) {
+    if (storage.getItem(old.moved) !== null) continue;
+    storage.setItem(old.moved, "1");
+    try {
+      const raw = storage.getItem(KEY);
+      const stored = raw ? (JSON.parse(raw) as Partial<Prefs> | null) : null;
+      if (stored?.background !== old.background) continue;
+      storage.setItem(KEY, JSON.stringify({ ...stored, background: DEFAULT_PREFS.background }));
+      cache = null;
+    } catch { /* an unreadable blob reads as the defaults anyway */ }
+  }
 }
 
 // Another web tab wrote the blob: drop this tab's cache so its next setPref merges onto the fresh copy.

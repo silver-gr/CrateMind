@@ -1,15 +1,16 @@
 import { Component, Suspense, lazy, useEffect, useRef, useState, type ReactNode } from "react";
-import Balatro from "../backgrounds/Balatro";
+import Grainient from "../backgrounds/Grainient";
 import { DEFAULT_PREFS, usePref } from "../../lib/prefs";
 import { useTheme } from "../../lib/theme";
 import { isBackgroundId, type BackgroundId } from "../backgrounds/backgrounds";
 import "../backgrounds/Backgrounds.css";
 
-// Only the selected renderer is downloaded and mounted. Balatro is the default (since 2026-11-27, before it
-// Soft Aurora), so it ships in the main bundle; each other choice is the corresponding React Bits source.
+// Only the selected renderer is downloaded and mounted. Grainient is the default's renderer (Neon Aurora since
+// 2026-12-03; before it Balatro, and Soft Aurora until 2026-11-27), so it ships in the main bundle; each other choice
+// is the corresponding React Bits source.
 const SoftAurora = lazy(() => import("../SoftAurora"));
 const Scanner = lazy(() => import("../backgrounds/Scanner"));
-const Grainient = lazy(() => import("../backgrounds/Grainient"));
+const Balatro = lazy(() => import("../backgrounds/Balatro"));
 const Threads = lazy(() => import("../backgrounds/Threads"));
 const Particles = lazy(() => import("../backgrounds/Particles"));
 const Aurora = lazy(() => import("../backgrounds/Aurora"));
@@ -19,6 +20,8 @@ const Iridescence = lazy(() => import("../backgrounds/Iridescence"));
 const GradientASCII = lazy(() => import("../backgrounds/GradientASCII"));
 const Prism = lazy(() => import("../backgrounds/Prism"));
 const Waves = lazy(() => import("../backgrounds/Waves"));
+const Heatwave = lazy(() => import("../backgrounds/Heatwave"));
+const LineSpiral = lazy(() => import("../backgrounds/LineSpiral"));
 
 function StaticBackground({ reason }: { reason: string }) {
   return <div className="cm-background-static" data-background-fallback={reason} />;
@@ -46,6 +49,9 @@ function SelectedRenderer({ background, light }: { background: BackgroundId; lig
     case "particles": return <Particles particleCount={600} particleColors={light ? ["#087e96", "#809e26", "#7951c7"] : ["#06b6d4", "#b9e54c", "#a78bfa"]} speed={0.16} particleSpread={6} cameraDistance={30} particleBaseSize={4} sizeRandomness={0} alphaParticles moveParticlesOnHover={false} clickBurst={false} connections={false} intro={false} glow={0.35} twinkle={0.15} pixelRatio={1} lightMode={light} />;
     case "aurora": return <Aurora colorStops={["#06b6d4", "#b9e54c", "#8b5cf6"]} speed={0.18} amplitude={0.8} height={0.45} blend={0.65} layers={1} brightness={0.8} mouseInteraction={false} intro={false} lightMode={light} dpr={1} />;
     case "prismatic-burst": return <PrismaticBurst colors={[]} animationType="rotate3d" intensity={2.75} speed={0.7} zoom={1.65} rayWidth={1.45} twist={-0.95} mouseInteraction={false} clickBurst intro rayCount={6} distort={3.1} flow={0.7} centerFade={1.15} glow={0.55} grain={0.75} mouseStrength={0.6} fade={0.25} lightMode={light} dpr={1} />;
+    // The upstream «vortex» and «prism» presets on the demo's defaults (presets/PrismaticBurst.js); prism is the spectrum (no colours) at intensity 1.6.
+    case "prismatic-burst-vortex": return <PrismaticBurst colors={["#22d3ee", "#3b82f6", "#a5f3fc"]} animationType="rotate3d" intensity={2} speed={0.4} zoom={1} rayWidth={1} rayCount={0} distort={0} twist={1.6} flow={0.6} centerFade={1} glow={0} grain={0.8} mouseInteraction={false} clickBurst intro lightMode={light} dpr={1} />;
+    case "prismatic-burst-prism": return <PrismaticBurst colors={[]} animationType="rotate3d" intensity={1.6} speed={0.5} zoom={1} rayWidth={1} rayCount={0} distort={0} twist={0} flow={0} centerFade={1} glow={0} grain={0.8} mouseInteraction={false} clickBurst intro lightMode={light} dpr={1} />;
     case "faulty-terminal": return <FaultyTerminal tint="#26b910" glyphs="characters" scale={3.3} digitSize={1.25} timeScale={0.35} brightness={0.55} glow={0.6} persistence={0.5} mouseStrength={0.5} mouseGlow={0.6} curvature={0.15} vignette={0.25} clickEffect="glitch" scramble={0.6} scanlineIntensity={0.75} glitchAmount={3} flickerAmount={1.7} noiseAmp={1.3} chromaticAberration={3.1} mouseReact={false} lightMode={light} dpr={1} />;
     case "gradient-ascii": return (
       <>
@@ -56,8 +62,15 @@ function SelectedRenderer({ background, light }: { background: BackgroundId; lig
     case "prism": return <Prism glow={1.5} colorFrequency={1.8} scale={3.2} height={6} baseWidth={3.4} animationType="3drotate" interactive={false} lightMode={light} dpr={1} />;
     case "particles-warp": return <Particles particleColors={["#6366f1", "#a855f7", "#ffffff"]} particleCount={3620} particleSpread={12.5} speed={0.6} particleBaseSize={230} glow={1.75} twinkle={0.5} moveParticlesOnHover={false} hoverEffect="attract" sizeRandomness={2} shape="sparkle" depthOfField={1.05} connections connectionDistance={160} drift="forward" driftSpeed={2.4} alphaParticles variation={8} clickBurst={false} pixelRatio={1} lightMode={light} />;
     case "waves": return <Waves lineColor="#1610b9" accentColor={light ? "#65a30d" : "#84cc16"} spacing={6} amplitude={40} twist={0.65} speed={1.6} mouseRadius={175} mouseStrength={1} lineWidth={2.75} rotation={61} scale={0.45} variation={8} bounce={0.65} fade={0.1} lightMode={light} dpr={1} />;
+    // Heatwave: the «mirage» preset in the app's colours, as supplied; pointer and click waves on (window listeners, so controls still get every click).
+    case "heatwave": return <Heatwave colors={["#7b15d4", "#b37bff", "#00e0f5", "#0057dc"]} source="bottom" spacing={0.6} spread={1} heat={1} speed={0.5} mouseInteraction clickWave stretch={1.4} sharpness={1.6} shimmer={1} dpr={1} />;
+    // Line Spiral: the upstream «aurora» preset.
+    case "line-spiral": return <LineSpiral colors={["#eafff7", "#4ff0c0", "#2f7bff"]} colorSpread={1.6} lines={6} streaks={0.8} lightMode={light} dpr={1} />;
     case "soft-aurora": return <SoftAurora color1="#06b6d4" color2="#b9e54c" speed={0.35} scale={1.5} brightness={0.8} noiseFrequency={4.5} noiseAmplitude={3.5} bandHeight={0.45} bandSpread={0.6} octaveDecay={0.36} layerOffset={0.75} colorSpeed={1} enableMouseInteraction={false} mouseInfluence={0.1} lightMode={light} />;
-    default: return <Balatro pixelSize={0} crt={1} color1="#6366f1" color2="#0098ff" clickSwirl={false} mouseInteraction={false} contrast={5} speed={1.2} swirl={0.19} scale={0.95} lighting={0.6} rotationSpeed={-0.3} lightMode={light} maxDevicePixelRatio={1} />;
+    case "balatro": return <Balatro pixelSize={0} crt={1} color1="#6366f1" color2="#0098ff" clickSwirl={false} mouseInteraction={false} contrast={5} speed={1.2} swirl={0.19} scale={0.95} lighting={0.6} rotationSpeed={-0.3} lightMode={light} maxDevicePixelRatio={1} />;
+    // The default (the owner, 2026-12-03). Neon Aurora: the Aurora profile in the app's own colours (night, violet, cyan,
+    // pale chartreuse), shown fuller than the other Grainients (Backgrounds.css).
+    default: return <Grainient colors={["#090a20", "#4a1fb5", "#00d8f0", "#e6fcb8"]} angle={100} flow={1.1} bands={3} softness={1} silk={0.6} grainAmount={0.08} grainSize={1.2} grainAnimated speed={1} interactive={false} clickSwirl={false} intro={false} lightMode={light} dpr={1} />;
   }
 }
 
