@@ -15,6 +15,8 @@ export function noteWindowOpen(window: AppWindow, isOpen: boolean): void {
 
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 
+export const isWindowOpen = (window: AppWindow): boolean => open.has(window);
+
 export function useWindowOpen(window: AppWindow): boolean {
   return useSyncExternalStore(subscribe, () => open.has(window), () => false);
 }

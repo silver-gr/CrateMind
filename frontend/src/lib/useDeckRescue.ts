@@ -8,8 +8,9 @@ import {
 } from "./deckRescue";
 import type { MediaLike } from "./media";
 import { deckTransportOf } from "./mix/deckTransport";
-import { CircleHelp } from "./icons";
+import { CircleHelpFilled } from "./icons";
 import { getMixer } from "./mixer";
+import { isWindowOpen, useWindowOpen } from "./openWindows";
 import { unlockPlaybackAudio } from "./playbackAudio";
 import { usePlayer } from "./player";
 import { isDeckPlayable } from "./transitions/mixable";
@@ -50,6 +51,9 @@ export function useDeckRescue() {
   loadRef.current = load;
   const writer = useRef(newRescueWriter());
   const promptRef = useRef<string | number | null>(null);
+  // While unanswered: shows the question again (after the Settings window put it away). Ids put away on purpose.
+  const pendingRef = useRef<(() => string | number) | null>(null);
+  const hiddenRef = useRef(new Set<string | number>());
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -129,14 +133,18 @@ export function useDeckRescue() {
       if (cancelled || !offer || prompted) return;
       prompted = true;
       if (slotsRef.current.A.track || slotsRef.current.B.track) return; // a deck was loaded meanwhile: its state wins
-      promptRef.current = toast(RESCUE_PROMPT, {
-        // A question to answer, so it carries the question mark (the owner, 2026-12-03).
-        icon: createElement(CircleHelp, { className: "size-4 text-cm-cyan", "aria-hidden": true }),
+      const show = () => toast(RESCUE_PROMPT, {
+        // A question to answer, so it carries the question mark (the owner, 2026-12-03), as large as the other toasts' marks.
+        icon: createElement(CircleHelpFilled, { className: "size-5 text-cm-cyan", "aria-hidden": true }),
         duration: Infinity,
         description: rescuePromptText(offer.decks, offer.ageS),
-        action: { label: "Επαναφορά", onClick: () => restore(offer) },
-        cancel: { label: "Όχι", onClick: () => { promptRef.current = null; void api.deckRescueClear().catch(() => {}); } },
+        action: { label: "Επαναφορά", onClick: () => { pendingRef.current = null; restore(offer); } },
+        cancel: { label: "Όχι", onClick: () => { pendingRef.current = null; promptRef.current = null; void api.deckRescueClear().catch(() => {}); } },
+        // Swiped away or dismissed: answered, unless it was only put away while the Settings window is open.
+        onDismiss: t => { if (hiddenRef.current.delete(t.id)) return; pendingRef.current = null; promptRef.current = null; },
       });
+      pendingRef.current = show;
+      if (!isWindowOpen("settings")) promptRef.current = show();
     });
     return () => { cancelled = true; };
   }, []);
@@ -144,8 +152,25 @@ export function useDeckRescue() {
   // Loading a track any other way answers the prompt: the new state overwrites the file.
   const loaded = slots.A.track != null || slots.B.track != null;
   useEffect(() => {
-    if (!loaded || promptRef.current == null) return;
-    toast.dismiss(promptRef.current);
+    if (!loaded || pendingRef.current == null) return;
+    pendingRef.current = null;
+    if (promptRef.current != null) toast.dismiss(promptRef.current);
     promptRef.current = null;
   }, [loaded]);
+
+  // The question waits behind the Settings window (the owner, 2026-12-03): a toast cannot sit under a modal (they all
+  // stand above it, so that Settings' own toasts show), so it is put away while the window is open and shown again,
+  // still unanswered, when it closes.
+  const settingsOpen = useWindowOpen("settings");
+  useEffect(() => {
+    if (settingsOpen) {
+      const id = promptRef.current;
+      if (id == null) return;
+      hiddenRef.current.add(id);
+      toast.dismiss(id);
+      promptRef.current = null;
+    } else if (pendingRef.current && promptRef.current == null) {
+      promptRef.current = pendingRef.current();
+    }
+  }, [settingsOpen]);
 }

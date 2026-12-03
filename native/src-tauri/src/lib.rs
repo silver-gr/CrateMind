@@ -176,14 +176,16 @@ fn window_material(arguments: &serde_json::Value) -> Result<bool, String> {
     arguments.get("sidebar").and_then(|v| v.as_bool()).ok_or_else(|| "Μη έγκυρο υλικό παραθύρου".to_string())
 }
 
-/// The macOS sidebar material (the blurred desktop) behind the whole page, or none. The webview already draws no
+/// A macOS material (the blurred desktop; FullScreenUI, which lets more of the desktop's colour through than the
+/// sidebar material it replaced, the owner's choice of 2026-12-03; the switch keeps its first name, `sidebar`) behind
+/// the whole page, or none. The webview already draws no
 /// background of its own (wry turns `drawsBackground` off for a window with a background colour), so the material shows
 /// wherever the page paints nothing: the page decides where that is (frontend lib/seeThrough.ts) and paints everything
 /// else as before. No transparent window and no private-API switch are needed for it.
 #[cfg(target_os = "macos")]
 fn set_window_material(window: &tauri::WebviewWindow, sidebar: bool) -> Result<(), String> {
     use tauri::window::{Effect, EffectState, EffectsBuilder};
-    let effects = sidebar.then(|| EffectsBuilder::new().effect(Effect::Sidebar).state(EffectState::Active).build());
+    let effects = sidebar.then(|| EffectsBuilder::new().effect(Effect::FullScreenUI).state(EffectState::Active).build());
     window.set_effects(effects).map_err(|e| e.to_string())
 }
 #[cfg(not(target_os = "macos"))]

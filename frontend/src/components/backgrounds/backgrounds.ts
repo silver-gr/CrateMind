@@ -1,6 +1,14 @@
 /** The two backgrounds that are plain CSS: no canvas, no WebGL context and no frame loop (SoftAuroraBackground.tsx). */
 export const QUIET_BACKGROUNDS = ["quiet", "quiet-drift"] as const;
 
+/** The backgrounds that fill the window with strong colour: the Mac app's see-through keeps less of them around the page
+ *  (index.css, `data-vivid` on the layer), since Heatwave at the balanced strength hid the desktop (the owner,
+ *  2026-12-03). Every other background, the two Quiet Voids included, is balanced. A first split by eye: move one
+ *  between the groups when it reads wrong. */
+export const VIVID_BACKGROUNDS = [
+  "heatwave", "grainient", "grainient-aurora", "grainient-neon", "iridescence", "iridescence-violet", "balatro", "aurora", "prism",
+] as const;
+
 export const BACKGROUND_OPTIONS = [
   { value: "quiet", label: "Quiet Void" },
   { value: "quiet-drift", label: "Quiet Void · Drift" },

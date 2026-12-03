@@ -25,7 +25,7 @@ export function PageHeader({
   return (
     <header
       className={cn(
-        "z-40 flex min-h-16 shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-cm-border bg-cm-bg px-6 py-3",
+        "cm-page-header z-40 flex min-h-16 shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-cm-border bg-cm-bg px-6 py-3",
         sticky ? "sticky top-0" : "relative",
         className,
       )}

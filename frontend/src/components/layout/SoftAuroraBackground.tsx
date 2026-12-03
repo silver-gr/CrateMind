@@ -1,7 +1,7 @@
 import { Component, Suspense, lazy, useEffect, useRef, useState, type ReactNode } from "react";
 import { DEFAULT_PREFS, usePref } from "../../lib/prefs";
 import { useTheme } from "../../lib/theme";
-import { QUIET_BACKGROUNDS, isBackgroundId, type BackgroundId } from "../backgrounds/backgrounds";
+import { QUIET_BACKGROUNDS, VIVID_BACKGROUNDS, isBackgroundId, type BackgroundId } from "../backgrounds/backgrounds";
 import grainUrl from "../backgrounds/grain.png";
 import "../backgrounds/Backgrounds.css";
 
@@ -137,7 +137,8 @@ export default function SoftAuroraBackground() {
   const background = isBackgroundId(selected) ? selected : DEFAULT_PREFS.background;
   const reduce = Boolean(osReduce || prefReduce);
   return (
-    <div aria-hidden className="cm-background" data-background={background}>
+    <div aria-hidden className="cm-background" data-background={background}
+      data-vivid={(VIVID_BACKGROUNDS as readonly string[]).includes(background) ? "" : undefined}>
       {isQuiet(background) ? <QuietBackground drift={background === "quiet-drift" && !reduce} paused={!visible} />
         : reduce || !visible ? <StaticBackground reason={reduce ? "reduced-motion" : "page-hidden"} /> : <GuardedRenderer key={background} background={background} light={theme === "light"} />}
     </div>

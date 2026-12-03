@@ -160,6 +160,16 @@ describe("rescuePromptText", () => {
 
 test("the restore question carries the question mark, from the app's own icons", () => {
   const hook = readFileSync(new URL("../src/lib/useDeckRescue.ts", import.meta.url), "utf8");
-  expect(hook).toContain('icon: createElement(CircleHelp, { className: "size-4 text-cm-cyan", "aria-hidden": true })');
-  expect(hook).toContain('import { CircleHelp } from "./icons";');
+  expect(hook).toContain('icon: createElement(CircleHelpFilled, { className: "size-5 text-cm-cyan", "aria-hidden": true })');
+  expect(hook).toContain('import { CircleHelpFilled } from "./icons";');
+});
+
+test("the restore question waits behind the Settings window and comes back unanswered", () => {
+  const hook = readFileSync(new URL("../src/lib/useDeckRescue.ts", import.meta.url), "utf8");
+  expect(hook).toContain('if (!isWindowOpen("settings")) promptRef.current = show();');
+  expect(hook).toContain('const settingsOpen = useWindowOpen("settings");');
+  expect(hook).toMatch(/hiddenRef\.current\.add\(id\);\n\s*toast\.dismiss\(id\);/);
+  expect(hook).toContain("} else if (pendingRef.current && promptRef.current == null) {");
+  // Put away on purpose is not an answer; a swipe or a load is.
+  expect(hook).toContain("onDismiss: t => { if (hiddenRef.current.delete(t.id)) return; pendingRef.current = null; promptRef.current = null; },");
 });

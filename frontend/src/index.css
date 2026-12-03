@@ -449,44 +449,57 @@
 
 html, body, #root { height: 100%; }
 
-/* The Mac app's see-through chrome (lib/seeThrough.ts): with the nav bar pinned on a side, everything around the page
-   is one see-through surface: the title bar, the bar's strip, the page's side panels and the dock. The shell holds the
-   macOS sidebar material behind the page; the body gives up its fill, and the app's background layer is masked to part
-   strength everywhere but the page itself (so its washes still show around it, with the blurred desktop through them).
-   Two mask layers, laid over each other: the whole layer at part strength, and the page at full. The page is the
-   shell's <main> column from under the title bar (the top deck panel included), less a left panel that stands inside
-   it (AppShell sets --cm-solid-*, lib/pageRail.tsx --cm-page-left-inline). A vivid background keeps less of itself
-   there, or it hides the desktop (the owner, 2026-12-03, on Heatwave): the two Quiet Voids keep 0.6, the others 0.3. */
-:root { --cm-see-through-keep: 0.6; }
+/* The Mac app's see-through (lib/seeThrough.ts): everything around the page is one see-through surface, the title bar, a
+   nav strip, the page's side panels and the dock, wherever the nav bar stands (the owner, 2026-12-03). The shell holds a
+   macOS material behind the page; the body gives up its fill, and the app's background layer is masked to part strength
+   everywhere but the page itself. Three mask layers, laid over each other: the title bar and everything under it at part
+   strength, and the page at full. The page is the shell's <main> column from under the title bar (the top deck panel
+   included), less a left panel that stands inside it (AppShell sets --cm-solid-*, lib/pageRail.tsx
+   --cm-page-left-inline). Backgrounds come in two groups (VIVID_BACKGROUNDS in components/backgrounds/backgrounds.ts,
+   `data-vivid` on the layer): a balanced one, the two Quiet Voids included, keeps 0.6 everywhere; a vivid one keeps 0.3,
+   and 0.12 over the title bar, where Heatwave still hid the desktop at 0.3. */
+:root { --cm-see-through-keep: 0.6; --cm-see-through-top: 0.6; }
 :root[data-see-through] body { background: transparent; }
 :root[data-see-through] .cm-background {
+  --cm-see-through-title: linear-gradient(rgb(0 0 0 / var(--cm-see-through-top)), rgb(0 0 0 / var(--cm-see-through-top)));
   --cm-see-through-part: linear-gradient(rgb(0 0 0 / var(--cm-see-through-keep)), rgb(0 0 0 / var(--cm-see-through-keep)));
   --cm-solid-x: calc(var(--cm-solid-left, 0px) + var(--cm-page-left-inline, 0px));
   --cm-solid-size: calc(var(--cm-solid-width, 100vw) - var(--cm-page-left-inline, 0px)) calc(var(--cm-solid-bottom, 100vh) - var(--cm-titlebar-height));
-  -webkit-mask-image: var(--cm-see-through-part), linear-gradient(#000, #000);
-  mask-image: var(--cm-see-through-part), linear-gradient(#000, #000);
+  -webkit-mask-image: var(--cm-see-through-title), var(--cm-see-through-part), linear-gradient(#000, #000);
+  mask-image: var(--cm-see-through-title), var(--cm-see-through-part), linear-gradient(#000, #000);
   -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat;
-  -webkit-mask-size: 100% 100%, var(--cm-solid-size);
-  mask-size: 100% 100%, var(--cm-solid-size);
-  -webkit-mask-position: 0 0, var(--cm-solid-x) var(--cm-titlebar-height);
-  mask-position: 0 0, var(--cm-solid-x) var(--cm-titlebar-height);
+  -webkit-mask-size: 100% var(--cm-titlebar-height), 100% calc(100% - var(--cm-titlebar-height)), var(--cm-solid-size);
+  mask-size: 100% var(--cm-titlebar-height), 100% calc(100% - var(--cm-titlebar-height)), var(--cm-solid-size);
+  -webkit-mask-position: 0 0, 0 var(--cm-titlebar-height), var(--cm-solid-x) var(--cm-titlebar-height);
+  mask-position: 0 0, 0 var(--cm-titlebar-height), var(--cm-solid-x) var(--cm-titlebar-height);
 }
-:root[data-see-through] .cm-background:not([data-background="quiet"], [data-background="quiet-drift"]) { --cm-see-through-keep: 0.3; }
-/* Three steps of fill there, the owner's (2026-12-03): fields, selects, tab tracks, heads and the query bar (the well, the
-   strong glass, the glass) stay the most solid, at about 60% (so the page keeps its variety); the side panels' cards and
-   lists give up their fills (borders stay), as the strip does; so does the dock. */
+:root[data-see-through] .cm-background[data-vivid] { --cm-see-through-keep: 0.3; --cm-see-through-top: 0.12; }
+/* Fills in steps, the owner's (2026-12-03): fields, selects, tab tracks, heads, the query bar and the page's cards (the
+   well, the strong glass, the glass) stay the most solid, at about 60%, and so do the floating layers (menus, popovers,
+   dialogs, the Settings window, toasts: --cm-overlay and the strong glass) and the page headers; the side panels' cards
+   about 35% (borders stay); the dock's own fill goes. Floating layers and page headers blur what is under them a little
+   (3 px; the toasts' 2 px is their own class), so the page under them still reads as a page. */
 :root[data-see-through] {
   --cm-glass: oklch(0.245 0.008 274 / 0.6);
   --cm-glass-strong: oklch(0.275 0.009 274 / 0.62);
   --cm-well: oklch(0.165 0.006 274 / 0.55);
+  --cm-overlay: oklch(0.275 0.009 274 / 0.62);
 }
 :root[data-see-through]:is([data-theme="light"], .light) {
   --cm-glass: oklch(0.992 0.002 274 / 0.6);
   --cm-glass-strong: oklch(1 0 0 / 0.62);
   --cm-well: oklch(0.945 0.005 274 / 0.55);
+  --cm-overlay: oklch(1 0 0 / 0.62);
 }
-:root[data-see-through] :is([data-page-rail], [data-page-left-panel]) { --cm-glass: transparent; --cm-bg-2: transparent; }
+:root[data-see-through] .surface-menu { -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+:root[data-see-through] .cm-page-header {
+  background-color: color-mix(in oklab, var(--cm-bg) 60%, transparent);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+:root[data-see-through] :is([data-page-rail], [data-page-left-panel]) { --cm-glass: oklch(0.245 0.008 274 / 0.35); }
+:root[data-see-through]:is([data-theme="light"], .light) :is([data-page-rail], [data-page-left-panel]) { --cm-glass: oklch(0.992 0.002 274 / 0.35); }
 :root[data-see-through] :is([data-page-rail], [data-page-left-panel]) .glass { box-shadow: none; }
 :root[data-see-through] .cm-dock-fill { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
 

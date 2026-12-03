@@ -43,7 +43,7 @@ describe("deck hardware look", () => {
     // 16 px from the right edge, and clear of the nav bar while it is pinned there.
     expect(toaster).toContain("offset={{ bottom: totalHeight + toastLift, right: 16 + nav.right }}");
     expect(toaster).toContain('"--width": "min(440px, calc(100vw - 2rem))"');
-    expect(shell).toContain('"glass-strong ml-auto flex w-fit max-w-full');
+    expect(shell).toContain('"glass-strong backdrop-blur-[2px] ml-auto flex w-fit max-w-full');
     expect(shell).not.toContain("bottom-center");
   });
   test("the mixer is 250 px: a full-height knob column per deck outside, the headphone row, the channels and a short crossfader between", () => {

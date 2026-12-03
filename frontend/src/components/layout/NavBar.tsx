@@ -4,7 +4,7 @@ import { NavLink } from "react-router-dom";
 import { cn } from "../../lib/cn";
 import { Search } from "../../lib/icons";
 import { NAV_BAR_WIDTH, type NavBarPosition } from "../../lib/navBar";
-import { useSeeThroughChrome } from "../../lib/seeThrough";
+import { useSeeThroughOn } from "../../lib/seeThrough";
 import { openSettingsFromClick, SETTINGS_PATH } from "../../lib/settingsWindow";
 import { useWindowOpen } from "../../lib/openWindows";
 import { useNavAutoHide } from "../../lib/useNavAutoHide";
@@ -91,8 +91,8 @@ export default function NavBar({ groups, position, autoHide, onSearch }: NavBarP
   const zone = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
   const hidden = useNavAutoHide(autoHide, position, zone, panel);
-  // Pinned on a side in the Mac app, the strip and the title bar show the blurred desktop (lib/seeThrough.ts).
-  const seeThrough = useSeeThroughChrome(!autoHide && vertical ? position : null);
+  // Pinned on a side in the Mac app, the strip continues the see-through title bar (lib/seeThrough.ts).
+  const seeThrough = useSeeThroughOn() && !autoHide && vertical;
   const entries = <NavBarEntries groups={groups} vertical={vertical} onSearch={onSearch} />;
 
   if (!autoHide && position === "left") {
@@ -114,7 +114,7 @@ export default function NavBar({ groups, position, autoHide, onSearch }: NavBarP
   }
   // The page area between the top bar and the dock: the bar floats at its edge, and that edge is auto-hide's trigger.
   return createPortal(
-    <div ref={zone} data-nav-bar-zone style={{ bottom: "var(--cm-player-height, 64px)" }} className={cn("pointer-events-none fixed inset-x-0 top-(--cm-titlebar-height) z-50 flex p-2", ZONE[position])}>
+    <div ref={zone} data-nav-bar-zone style={{ bottom: "var(--cm-player-height, 64px)" }} className={cn("pointer-events-none fixed inset-x-0 top-(--cm-titlebar-height) z-40 flex p-2", ZONE[position])}>
       <aside ref={panel} aria-label="Μπάρα πλοήγησης" data-nav-bar={position} data-hidden={hidden || undefined}
         className={cn(PANEL, vertical ? "scroll-fade-y overflow-y-auto overflow-x-hidden" : "overflow-x-auto overflow-y-hidden", hidden && HIDDEN[position])}>
         <nav aria-label="Πλοήγηση" className={vertical ? "flex flex-col items-center gap-0.5" : "flex items-start gap-0.5"}>{entries}</nav>

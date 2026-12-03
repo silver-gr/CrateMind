@@ -98,54 +98,74 @@ describe("what the bar draws", () => {
   });
 });
 
-describe("see-through chrome (the Mac app, the bar pinned on a side)", () => {
+describe("see-through (the Mac app, wherever the nav bar stands)", () => {
   const bar = read("../src/components/layout/NavBar.tsx");
   const hook = read("../src/lib/seeThrough.ts");
   const css = read("../src/index.css");
-  test("a bar pinned on the left or the right asks for it, and only the Mac app has it", () => {
-    expect(bar).toContain("const seeThrough = useSeeThroughChrome(!autoHide && vertical ? position : null);");
+  const shell = read("../src/components/layout/AppShell.tsx");
+  test("the shell asks for it once, whatever the bar's place, and only the Mac app has it", () => {
+    expect(shell).toContain("  useSeeThroughChrome();\n");
     expect(hook).toContain("export const seeThroughSupported = (): boolean => isDesktopRuntime() && isMacPlatform();");
-    expect(hook).toContain("if (!side || !seeThroughSupported()) return;");
-    // Outside the Mac app the strip is drawn exactly as before.
+    expect(hook).toContain("if (!seeThroughSupported()) return;");
+    // A strip pinned on a side continues the title bar; outside the Mac app it is drawn exactly as before.
+    expect(bar).toContain("const seeThrough = useSeeThroughOn() && !autoHide && vertical;");
     expect(html).not.toContain("bg-transparent");
   });
-  test("the page thins its background only after the shell said yes, and stops when the placement ends", () => {
+  test("the page thins its background only after the shell said yes, and puts it back when the shell goes", () => {
     const asked = hook.indexOf('nativeAction("set_window_material", { sidebar: true }).then(');
     expect(asked).toBeGreaterThan(-1);
-    expect(hook.indexOf("root.dataset.seeThrough = side;")).toBeGreaterThan(asked);
+    expect(hook.indexOf('root.dataset.seeThrough = "";')).toBeGreaterThan(asked);
     expect(hook).toContain("}).catch(() => {});");
     expect(hook).toMatch(/delete root\.dataset\.seeThrough;[\s\S]*nativeAction\("set_window_material", \{ sidebar: false \}\)/);
+    // The material: FullScreenUI, which lets more of the desktop through than the sidebar material did.
+    expect(read("../../native/src-tauri/src/lib.rs")).toContain("EffectsBuilder::new().effect(Effect::FullScreenUI).state(EffectState::Active).build()");
   });
   test("everything around the page is one surface: the background stays there at part strength, whole under the page", () => {
-    expect(css).toContain(":root { --cm-see-through-keep: 0.6; }");
+    expect(css).toContain(":root { --cm-see-through-keep: 0.6; --cm-see-through-top: 0.6; }");
     expect(css).toContain(":root[data-see-through] body { background: transparent; }");
-    // Two mask layers: everything at part strength, and the page (the shell's column from under the title bar, less a
-    // left panel standing in it) at full.
-    expect(css).toContain("mask-image: var(--cm-see-through-part), linear-gradient(#000, #000);");
-    expect(css).toContain("mask-size: 100% 100%, var(--cm-solid-size);");
-    expect(css).toContain("mask-position: 0 0, var(--cm-solid-x) var(--cm-titlebar-height);");
+    // Three mask layers: the title bar and everything under it at part strength, and the page (the shell's column
+    // from under the title bar, less a left panel standing in it) at full.
+    expect(css).toContain("mask-image: var(--cm-see-through-title), var(--cm-see-through-part), linear-gradient(#000, #000);");
+    expect(css).toContain("mask-size: 100% var(--cm-titlebar-height), 100% calc(100% - var(--cm-titlebar-height)), var(--cm-solid-size);");
+    expect(css).toContain("mask-position: 0 0, 0 var(--cm-titlebar-height), var(--cm-solid-x) var(--cm-titlebar-height);");
     expect(css).toContain("--cm-solid-x: calc(var(--cm-solid-left, 0px) + var(--cm-page-left-inline, 0px));");
-    const shell = read("../src/components/layout/AppShell.tsx");
     for (const name of ["--cm-solid-left", "--cm-solid-width", "--cm-solid-bottom"]) expect(shell).toContain(`root.setProperty("${name}"`);
     const rail = read("../src/lib/pageRail.tsx");
     expect(rail).toContain('el.dataset.pageLeftPanel = "";');
     expect(rail).toContain('root.setProperty("--cm-page-left-inline"');
     expect(rail).toContain('root.removeProperty("--cm-page-left-inline")');
-    // A vivid background keeps less of itself there (Heatwave hid the desktop at 0.6).
-    expect(css).toContain(':root[data-see-through] .cm-background:not([data-background="quiet"], [data-background="quiet-drift"]) { --cm-see-through-keep: 0.3; }');
   });
-  test("three steps of fill: fields and heads the most solid, the side panels' cards and the dock clear", () => {
-    expect(css).toMatch(/:root\[data-see-through\] \{\n  --cm-glass: oklch\([^)]*\/ 0\.6\);\n  --cm-glass-strong: oklch\([^)]*\/ 0\.62\);\n  --cm-well: oklch\([^)]*\/ 0\.55\);/);
+  test("two groups of backgrounds: a vivid one keeps less, and least over the title bar; the Quiet Voids are balanced", () => {
+    expect(css).toContain(":root[data-see-through] .cm-background[data-vivid] { --cm-see-through-keep: 0.3; --cm-see-through-top: 0.12; }");
+    expect(read("../src/components/layout/SoftAuroraBackground.tsx")).toContain('data-vivid={(VIVID_BACKGROUNDS as readonly string[]).includes(background) ? "" : undefined}');
+    const groups = read("../src/components/backgrounds/backgrounds.ts");
+    const vivid = [...groups.slice(groups.indexOf("export const VIVID_BACKGROUNDS")).split("] as const")[0].matchAll(/"([a-z-]+)"/g)].map(m => m[1]);
+    expect(vivid).toContain("heatwave");
+    for (const id of vivid) expect(groups).toContain(`value: "${id}"`);
+    expect(vivid).not.toContain("quiet");
+    expect(vivid).not.toContain("quiet-drift");
+  });
+  test("fills in steps: fields, heads, floating layers and page headers the most solid, panel cards thinner, the dock clear", () => {
+    expect(css).toMatch(/:root\[data-see-through\] \{\n  --cm-glass: oklch\([^)]*\/ 0\.6\);\n  --cm-glass-strong: oklch\([^)]*\/ 0\.62\);\n  --cm-well: oklch\([^)]*\/ 0\.55\);\n  --cm-overlay: oklch\([^)]*\/ 0\.62\);/);
     expect(css).toContain(':root[data-see-through]:is([data-theme="light"], .light) {');
-    expect(css).toContain(":root[data-see-through] :is([data-page-rail], [data-page-left-panel]) { --cm-glass: transparent; --cm-bg-2: transparent; }");
+    expect(css).toContain(":root[data-see-through] .surface-menu { -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }");
+    expect(css).toContain("background-color: color-mix(in oklab, var(--cm-bg) 60%, transparent);");
+    expect(read("../src/components/ui/PageHeader.tsx")).toContain('"cm-page-header z-40');
+    expect(css).toContain(":root[data-see-through] :is([data-page-rail], [data-page-left-panel]) { --cm-glass: oklch(0.245 0.008 274 / 0.35); }");
     expect(css).toContain(":root[data-see-through] .cm-dock-fill { background: transparent;");
     expect(read("../src/components/MiniPlayer.tsx")).toContain('"cm-dock-fill @container/player');
-    expect(read("../src/components/layout/AppShell.tsx")).toContain('dockCollapsed && "cm-dock-fill ');
+    expect(shell).toContain('dockCollapsed && "cm-dock-fill ');
+    // Toasts blur 2 px and the Settings window 3 px, always.
+    expect(shell).toContain('"glass-strong backdrop-blur-[2px] ml-auto');
+    expect(read("../src/pages/Settings.tsx")).toContain('className="glass-strong backdrop-blur-[3px] pointer-events-auto flex');
     // The strip has no fill of its own then, as the title bar it continues; both sides' strips take it.
     expect(bar).toContain('const SEE_THROUGH = "bg-transparent backdrop-blur-none";');
     expect(bar.match(/seeThrough && SEE_THROUGH/g)).toHaveLength(2);
     // Without the attribute nothing of this applies: every rule is under it.
-    for (const line of css.split("\n").filter(l => (l.includes("see-through") || l.includes("cm-dock-fill")) && l.includes("{") && !l.startsWith(":root {") && !l.startsWith("  "))) expect(line.startsWith(":root[data-see-through")).toBe(true);
+    for (const line of css.split("\n").filter(l => (l.includes("see-through") || l.includes("cm-dock-fill") || l.includes("cm-page-header")) && l.includes("{") && !l.startsWith(":root {") && !l.startsWith("  "))) expect(line.startsWith(":root[data-see-through")).toBe(true);
+  });
+  test("a floating bar stands under dialogs and the Settings window", () => {
+    expect(bar).toContain('"pointer-events-none fixed inset-x-0 top-(--cm-titlebar-height) z-40 flex p-2"');
   });
   test("the shell and the bridge know the action by the same name and one switch", () => {
     expect(read("../../native/src-tauri/src/lib.rs")).toContain('if action == "set_window_material" {');

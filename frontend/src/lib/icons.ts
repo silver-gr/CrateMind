@@ -94,7 +94,7 @@ export {
   IconEye as Eye,
   IconTool as Wrench,
   IconInfoCircle as Info,
-  IconHelpCircle as CircleHelp,
+  IconHelpCircleFilled as CircleHelpFilled,
   IconFileMusic as FileAudio,
   IconFileUnknown as FileQuestion,
   IconFolder as Folder,

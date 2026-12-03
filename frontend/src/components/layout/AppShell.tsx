@@ -39,6 +39,7 @@ import { useMasterHostWatcher } from "../../lib/masterHost";
 import { useFxRack } from "../../lib/useFxRack";
 import { usePlayHistory } from "../../lib/usePlayHistory";
 import { useDeckRescue } from "../../lib/useDeckRescue";
+import { useSeeThroughChrome } from "../../lib/seeThrough";
 import { useRestoreOutcome } from "../../lib/useRestoreOutcome";
 import { useUpdateCheck } from "../../lib/updateCheck";
 import { useLaunchBackupWarning } from "../../lib/launchNotice";
@@ -58,6 +59,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   useFxRack(twoDeck);
   usePlayHistory();
   useDeckRescue();
+  useSeeThroughChrome();
   useRestoreOutcome();
   useUpdateCheck();
   // The library opened without today's launch backup (backend db.py LaunchBackupFailed): say why, until closed.
@@ -248,7 +250,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             classNames: {
               // Frosted glass like the cards; toasts stacked behind the front one hide their content (no text bleed through the glass).
               toast:
-                "glass-strong ml-auto flex w-fit max-w-full min-w-[min(20rem,100%)] items-center gap-3 rounded-2xl border p-4 text-cm-text *:transition-opacity *:duration-200 data-[front=false]:data-[expanded=false]:*:opacity-0",
+                "glass-strong backdrop-blur-[2px] ml-auto flex w-fit max-w-full min-w-[min(20rem,100%)] items-center gap-3 rounded-2xl border p-4 text-cm-text *:transition-opacity *:duration-200 data-[front=false]:data-[expanded=false]:*:opacity-0",
               content: "min-w-0 flex-1 space-y-1",
               title: "text-sm font-medium leading-relaxed",
               description: "text-xs leading-relaxed text-cm-muted",
