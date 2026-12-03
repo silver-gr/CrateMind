@@ -91,7 +91,7 @@ describe("the navigation bar is the only navigation", () => {
 
   test("the icons are half as large again as the first bar's: 27 px in a 36 px tile", () => {
     expect(bar).toContain('const TILE = "flex size-9 items-center');
-    expect(bar).toContain('<Icon className="size-6.75" aria-hidden="true" />');
+    expect(bar).toContain('<Icon className={small ? "size-4.5" : "size-6.75"} aria-hidden="true" />');
   });
 
   test("the floating bar fades in, and an auto-hiding one slides off its own edge, never under reduced motion", () => {

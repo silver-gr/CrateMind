@@ -186,7 +186,7 @@ describe("pad editor and wiring", () => {
 
   test("the context menu's panel is opaque in both themes, other menus untouched", () => {
     const menu = source("components/ui/context-menu.tsx");
-    expect(menu).toContain('const OPAQUE_CLASS = "[background:linear-gradient(var(--cm-overlay),var(--cm-overlay)),var(--cm-bg)]!"');
+    expect(menu).toContain('const OPAQUE_CLASS = "cm-context-menu [background:linear-gradient(var(--cm-overlay),var(--cm-overlay)),var(--cm-bg)]!"');
     expect(menu.match(/cn\(CONTENT_CLASS, OPAQUE_CLASS,/g)?.length).toBe(2);
     expect(source("components/ui/dropdown-menu.tsx")).not.toContain("OPAQUE_CLASS");
   });

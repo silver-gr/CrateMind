@@ -13,7 +13,8 @@ const CONTENT_CLASS =
 /* The right-click menu's panel is opaque: the shared surface-menu is 90% (dark) or 96% (light) opaque and relies on its
    backdrop blur, so wherever the blur does not render, row text behind the menu reads through it. The same overlay colour
    is laid over the page background, so it looks the same but nothing shows through. Other menus keep surface-menu as is. */
-const OPAQUE_CLASS = "[background:linear-gradient(var(--cm-overlay),var(--cm-overlay)),var(--cm-bg)]!"
+// In the Mac app's see-through, `cm-context-menu` takes the translucent overlay instead, with its blur (index.css).
+const OPAQUE_CLASS = "cm-context-menu [background:linear-gradient(var(--cm-overlay),var(--cm-overlay)),var(--cm-bg)]!"
 /* A checked radio or checkbox reads by its mark and cyan text; the hover fill stays for the highlighted row only. */
 const MARKED_CLASS = "pl-8 data-[state=checked]:not-data-[highlighted]:bg-transparent!"
 /* A radio row that has an icon keeps the icon in the icon column and carries its mark in a column at the row's right end. */

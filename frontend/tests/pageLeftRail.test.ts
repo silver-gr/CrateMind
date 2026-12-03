@@ -22,13 +22,12 @@ describe("a page's left panel as the main sidebar", () => {
     expect(renderToString(inside)).toBe("<aside>panel</aside>");
   });
 
-  test("it takes the left column only while the sidebar shows no column (the floating bar), and never when inline", () => {
+  test("it always takes the left column (beside a nav strip pinned there), from top to bottom, and never when inline", () => {
     expect(rail).toContain("const toRail = Boolean(rail?.shown) && !inline;");
     expect(rail).toContain("const target = toRail ? host : slot.current;");
-    // `shown` is the sidebar's floating state and nothing else: the full sidebar and the icon rail keep the panels in the page.
-    expect(shell).toContain("const leftRail = useMemo(() => (leftHost ? { host: leftHost, shown: floatingSidebar, occupy: setLeftOccupied } : null), [leftHost, floatingSidebar]);");
-    // The shell's flag is the bar's placement: every folded bar but the one pinned on the left leaves the left column free.
-    expect(shell).toContain("const floatingSidebar = nav.floating;");
+    // Since 2026-12-03 (the owner): wherever the nav bar stands, a page's left panel is a full-height column.
+    expect(shell).toContain("const leftRail = useMemo(() => (leftHost ? { host: leftHost, shown: true, occupy: setLeftOccupied } : null), [leftHost]);");
+    expect(shell).toContain("const sides = dockSides(widths.column, widths.left, widths.right, twoDeck, leftOccupied);");
     expect(sidebar).toContain("useLayoutEffect(() => { onPlacement?.(placement); }, [placement, onPlacement]);");
   });
 

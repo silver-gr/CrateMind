@@ -46,9 +46,12 @@ export type DockSides = "both" | "left" | "right" | "none";
  * Where the two-deck dock sits, from the page column's width and the two side columns' widths (0 when empty). Both side columns
  * run to the bottom when the column between them leaves the dock at least DOCK_COLUMN_MIN_WIDTH; otherwise one of them, the
  * right panel first (it holds the longer content: the track editor and its save button), when the dock spans under the other
- * one and is still that wide; otherwise the dock spans the window under both, as with one deck.
+ * one and is still that wide; otherwise the dock spans the window under both, as with one deck. A page's left panel in the
+ * left column (`leftPanel`) always runs from top to bottom, with one deck too (the owner, 2026-12-03): the right column then
+ * joins it only when the page column alone leaves the dock that wide.
  */
-export function dockSides(columnWidth: number, leftWidth: number, rightWidth: number, twoDeck: boolean): DockSides {
+export function dockSides(columnWidth: number, leftWidth: number, rightWidth: number, twoDeck: boolean, leftPanel = false): DockSides {
+  if (leftPanel) return twoDeck && columnWidth >= DOCK_COLUMN_MIN_WIDTH ? "both" : "left";
   if (!twoDeck || columnWidth <= 0) return "none";
   if (columnWidth >= DOCK_COLUMN_MIN_WIDTH) return "both";
   if (rightWidth > 0 && columnWidth + leftWidth >= DOCK_COLUMN_MIN_WIDTH) return "right";

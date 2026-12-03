@@ -84,6 +84,12 @@ describe('dock placement', () => {
     // One deck, or before the first measurement: the dock spans the window.
     expect(dockSides(2000, 232, 384, false)).toBe('none');
     expect(dockSides(0, 232, 384, true)).toBe('none');
+    // A page's left panel always runs top to bottom (the owner, 2026-12-03); the right joins it only with room to spare.
+    expect(dockSides(1112, 400, 384, true, true)).toBe('left');
+    expect(dockSides(824, 400, 384, true, true)).toBe('left');
+    expect(dockSides(1312, 400, 384, true, true)).toBe('both');
+    expect(dockSides(2000, 400, 384, false, true)).toBe('left');
+    expect(dockSides(0, 400, 384, true, true)).toBe('left');
   });
   test('the shell is a grid: left column | top deck panel over the page | right rail, over bottom panel, mix strip and dock, by CSS only', () => {
     expect(shell).toContain('grid min-h-0 flex-1 grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[auto_minmax(0,1fr)_auto_auto_auto]');
@@ -106,7 +112,7 @@ describe('dock placement', () => {
     // The dock is rendered once, unconditionally, so moving it never remounts the decks (and their audio).
     expect(shell.match(/<DeckDock\b/g)).toHaveLength(1);
     expect(shell).toContain('className={cn("relative z-20 min-w-0 [grid-row:5]", under,');
-    expect(shell).toContain('const sides = dockSides(widths.column, widths.left, widths.right, twoDeck);');
+    expect(shell).toContain('const sides = dockSides(widths.column, widths.left, widths.right, twoDeck, leftOccupied);');
     // Both hosts are made once, so a page's panel never remounts when the shell re-renders.
     expect(shell.match(/const \[(rail|leftHost)\] = useState\(\(\) => \{/g)).toHaveLength(2);
   });

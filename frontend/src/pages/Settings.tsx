@@ -859,7 +859,7 @@ export default function Settings() {
       <TabsPrimitive.Root
         value={section.id}
         onValueChange={value => selectSection(value)}
-        className="glass-strong backdrop-blur-[3px] pointer-events-auto flex max-h-full min-h-0 w-full max-w-[720px] flex-col overflow-hidden rounded-2xl shadow-2xl shadow-black/30"
+        className="cm-settings-panel glass-strong backdrop-blur-[5px] pointer-events-auto flex max-h-full min-h-0 w-full max-w-[720px] flex-col overflow-hidden rounded-2xl shadow-2xl shadow-black/30"
       >
         <header className="shrink-0 border-b border-cm-border">
           <div className="cm-settings-titlebar flex min-h-11 items-center gap-3 px-4 pt-2.5">

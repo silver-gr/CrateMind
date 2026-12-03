@@ -37,7 +37,7 @@ import { useSetTrackAddition } from "../lib/useSetTrackAddition";
 import { hasProviderWorkflows, useCapabilities } from "../lib/capabilities";
 import { isTypingTarget } from "../lib/keyboardGuard";
 import { useBrowseList } from "../lib/browseTarget";
-import { Archive, ChevronUp, Flame, Hash, Layers, ListMusic, Music2, Search, Workflow } from "../lib/icons";
+import { Archive, BarChart3, Calendar, ChevronUp, CircleDot, Flame, Folder, Gauge, Hash, KeyRound, Layers, List, ListMusic, Music2, Search, Tags, Waypoints, Workflow } from "../lib/icons";
 import { usePlayer, type DeckId } from "../lib/player";
 import { parseQueryChips } from "../lib/queryChips";
 import { notifyFacetsChanged, useFacets } from "../lib/facets";
@@ -101,6 +101,13 @@ function TagsDrawerBody({ appliedQuery, onPick }: { appliedQuery: string; onPick
     </div>
   );
 }
+
+/** «Ομαδοποίηση»'s choices each carry the glyph the app uses for that field elsewhere (the track menu's «Κατάσταση» and
+ *  «BPM», the nav bar's «Energy» and «Key», the crate card's box); only in the list, the field keeps its own. */
+const GROUP_ICON: Record<GroupKey, typeof List> = {
+  none: List, status: CircleDot, energy: BarChart3, role: Waypoints, substyle: Tags, bpm: Gauge, key: KeyRound,
+  genre: Music2, year: Calendar, folder: Folder, crates: Archive,
+};
 
 export default function Library() {
   const { addToSet, addManyToSet, duplicateDialog } = useSetTrackAddition();
@@ -827,7 +834,14 @@ export default function Library() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {groupOptions.map(option => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
+                  {groupOptions.map(option => {
+                    const Icon = GROUP_ICON[option.value];
+                    return (
+                      <SelectItem key={option.value} value={option.value} leading={<Icon aria-hidden="true" className="size-3.5 text-cm-muted" />}>
+                        {option.label}
+                      </SelectItem>
+                    );
+                  })}
                 </SelectContent>
               </Select>
               {isDj && (

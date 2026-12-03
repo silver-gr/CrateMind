@@ -146,26 +146,35 @@ describe("see-through (the Mac app, wherever the nav bar stands)", () => {
     expect(vivid).not.toContain("quiet-drift");
   });
   test("fills in steps: fields, heads, floating layers and page headers the most solid, panel cards thinner, the dock clear", () => {
-    expect(css).toMatch(/:root\[data-see-through\] \{\n  --cm-glass: oklch\([^)]*\/ 0\.6\);\n  --cm-glass-strong: oklch\([^)]*\/ 0\.62\);\n  --cm-well: oklch\([^)]*\/ 0\.55\);\n  --cm-overlay: oklch\([^)]*\/ 0\.62\);/);
+    expect(css).toMatch(/:root\[data-see-through\] \{\n  --cm-glass: oklch\([^)]*\/ 0\.6\);\n  --cm-glass-strong: oklch\([^)]*\/ 0\.62\);\n  --cm-well: oklch\([^)]*\/ 0\.55\);\n  --cm-overlay: oklch\([^)]*\/ 0\.5\);/);
     expect(css).toContain(':root[data-see-through]:is([data-theme="light"], .light) {');
-    expect(css).toContain(":root[data-see-through] .surface-menu { -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }");
+    // Floating layers: a fifth less fill than the fields, blurred 5 px; the right-click menu gives up its opaque layer.
+    expect(css).toContain(":root[data-see-through] .surface-menu { -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }");
+    expect(css).toContain(":root[data-see-through] :is(.cm-settings-panel, .cm-toast) { background: var(--cm-overlay); }");
+    expect(css).toContain(":root[data-see-through] .cm-context-menu { background: var(--cm-overlay) !important; }");
+    expect(css).toContain(":root[data-see-through] .cm-nav-panel { background: var(--cm-overlay);");
+    expect(read("../src/components/ui/context-menu.tsx")).toContain('const OPAQUE_CLASS = "cm-context-menu ');
+    expect(bar).toContain('const PANEL = "cm-nav-panel ');
     expect(css).toContain("background-color: color-mix(in oklab, var(--cm-bg) 60%, transparent);");
     expect(read("../src/components/ui/PageHeader.tsx")).toContain('"cm-page-header z-40');
-    expect(css).toContain(":root[data-see-through] :is([data-page-rail], [data-page-left-panel]) { --cm-glass: oklch(0.245 0.008 274 / 0.35); }");
+    // The side panels' cards take the page's 60% (35% read too clear).
+    expect(css).not.toContain("274 / 0.35)");
     expect(css).toContain(":root[data-see-through] .cm-dock-fill { background: transparent;");
     expect(read("../src/components/MiniPlayer.tsx")).toContain('"cm-dock-fill @container/player');
     expect(shell).toContain('dockCollapsed && "cm-dock-fill ');
-    // Toasts blur 2 px and the Settings window 3 px, always.
-    expect(shell).toContain('"glass-strong backdrop-blur-[2px] ml-auto');
-    expect(read("../src/pages/Settings.tsx")).toContain('className="glass-strong backdrop-blur-[3px] pointer-events-auto flex');
+    // Toasts blur 4 px and the Settings window 5 px, always.
+    expect(shell).toContain('"cm-toast glass-strong backdrop-blur-[4px] ml-auto');
+    expect(read("../src/pages/Settings.tsx")).toContain('className="cm-settings-panel glass-strong backdrop-blur-[5px] pointer-events-auto flex');
     // The strip has no fill of its own then, as the title bar it continues; both sides' strips take it.
     expect(bar).toContain('const SEE_THROUGH = "bg-transparent backdrop-blur-none";');
     expect(bar.match(/seeThrough && SEE_THROUGH/g)).toHaveLength(2);
     // Without the attribute nothing of this applies: every rule is under it.
     for (const line of css.split("\n").filter(l => (l.includes("see-through") || l.includes("cm-dock-fill") || l.includes("cm-page-header")) && l.includes("{") && !l.startsWith(":root {") && !l.startsWith("  "))) expect(line.startsWith(":root[data-see-through")).toBe(true);
   });
-  test("a floating bar stands under dialogs and the Settings window", () => {
+  test("a floating bar stands under dialogs and the Settings window, and a horizontal one keeps 18 px icons", () => {
     expect(bar).toContain('"pointer-events-none fixed inset-x-0 top-(--cm-titlebar-height) z-40 flex p-2"');
+    expect(bar).toContain('<Icon className={small ? "size-4.5" : "size-6.75"} aria-hidden="true" />');
+    expect(bar.match(/small=\{!vertical\}/g)).toHaveLength(2);
   });
   test("the shell and the bridge know the action by the same name and one switch", () => {
     expect(read("../../native/src-tauri/src/lib.rs")).toContain('if action == "set_window_material" {');

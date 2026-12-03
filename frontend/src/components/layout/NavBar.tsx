@@ -21,10 +21,10 @@ const ITEM = "group/nav flex w-[72px] shrink-0 flex-col items-center gap-px roun
 const TILE = "flex size-9 items-center justify-center rounded-lg text-cm-muted transition-colors duration-150 group-hover/nav:bg-cm-contrast/8 group-hover/nav:text-cm-text group-aria-[current=page]/nav:bg-cm-cyan/15 group-aria-[current=page]/nav:text-cm-cyan group-data-open/nav:bg-cm-cyan/15 group-data-open/nav:text-cm-cyan";
 const CAPTION = "max-w-full truncate px-0.5 text-2xs leading-4 text-cm-muted transition-colors duration-150 group-hover/nav:text-cm-text group-aria-[current=page]/nav:font-medium group-aria-[current=page]/nav:text-cm-cyan group-data-open/nav:font-medium group-data-open/nav:text-cm-cyan";
 
-function Face({ icon: Icon, short }: { icon: NavIcon; short: string }) {
+function Face({ icon: Icon, short, small }: { icon: NavIcon; short: string; small: boolean }) {
   return (
     <>
-      <span className={TILE}><Icon className="size-6.75" aria-hidden="true" /></span>
+      <span className={TILE}><Icon className={small ? "size-4.5" : "size-6.75"} aria-hidden="true" /></span>
       <span className={CAPTION}>{short}</span>
     </>
   );
@@ -49,13 +49,13 @@ export function NavBarEntries({ groups, vertical, onSearch }: Pick<NavBarProps, 
         ...group.items.map(item => (
           <NavLink key={item.to} to={item.to} onClick={event => openSettingsFromClick(event, item.to)} aria-label={item.label} title={item.label} className={ITEM}
             data-open={item.to === SETTINGS_PATH && settingsOpen ? "" : undefined}>
-            <Face icon={item.icon} short={item.short} />
+            <Face icon={item.icon} short={item.short} small={!vertical} />
           </NavLink>
         )),
       ])}
       {line("line-end")}
       <button type="button" onClick={onSearch} aria-label="Αναζήτηση (⌘K)" title="Αναζήτηση · ⌘K" className={ITEM}
-        data-open={paletteOpen ? "" : undefined}><Face icon={Search} short="Αναζήτηση" /></button>
+        data-open={paletteOpen ? "" : undefined}><Face icon={Search} short="Αναζήτηση" small={!vertical} /></button>
     </>
   );
 }
@@ -71,7 +71,7 @@ const STRIP_ITEMS = "my-auto flex flex-col items-center gap-0.5 py-2";
    background, thinned by index.css, is what shows on both. */
 const SEE_THROUGH = "bg-transparent backdrop-blur-none";
 /* The floating bar (pinned at the bottom, or any auto-hiding one): a raised rounded panel. */
-const PANEL = "pointer-events-auto max-h-full max-w-full rounded-2xl border border-cm-contrast/10 bg-cm-bg-2/85 p-1.5 shadow-cm-3 backdrop-blur-xl [scrollbar-width:none] motion-safe:transition-[opacity,translate] motion-safe:duration-(--cm-dur-fast) ease-out motion-safe:starting:opacity-0";
+const PANEL = "cm-nav-panel pointer-events-auto max-h-full max-w-full rounded-2xl border border-cm-contrast/10 bg-cm-bg-2/85 p-1.5 shadow-cm-3 backdrop-blur-xl [scrollbar-width:none] motion-safe:transition-[opacity,translate] motion-safe:duration-(--cm-dur-fast) ease-out motion-safe:starting:opacity-0";
 /* Hidden, it is off its edge, faded out, and takes no pointer. */
 const HIDDEN: Record<NavBarPosition, string> = {
   left: "pointer-events-none -translate-x-[calc(100%+0.5rem)] opacity-0",

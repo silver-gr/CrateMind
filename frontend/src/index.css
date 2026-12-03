@@ -475,31 +475,32 @@ html, body, #root { height: 100%; }
   mask-position: 0 0, 0 var(--cm-titlebar-height), var(--cm-solid-x) var(--cm-titlebar-height);
 }
 :root[data-see-through] .cm-background[data-vivid] { --cm-see-through-keep: 0.3; --cm-see-through-top: 0.12; }
-/* Fills in steps, the owner's (2026-12-03): fields, selects, tab tracks, heads, the query bar and the page's cards (the
-   well, the strong glass, the glass) stay the most solid, at about 60%, and so do the floating layers (menus, popovers,
-   dialogs, the Settings window, toasts: --cm-overlay and the strong glass) and the page headers; the side panels' cards
-   about 35% (borders stay); the dock's own fill goes. Floating layers and page headers blur what is under them a little
-   (3 px; the toasts' 2 px is their own class), so the page under them still reads as a page. */
+/* Fills in steps, the owner's (2026-12-03): fields, selects, tab tracks, heads, the query bar and every card, the side
+   panels' included (the well, the strong glass, the glass), stay the most solid, at about 60%, and so do the page headers;
+   the floating layers (menus and right-click menus, select lists, popovers, dialogs, the Settings window, toasts, the
+   floating nav bar: --cm-overlay) a fifth less, 50%; the dock's own fill goes. Floating layers blur what is under them
+   by 5 px (the toasts' 4 px is their own class) and page headers by 3 px, so the page under them still reads as a page. */
 :root[data-see-through] {
   --cm-glass: oklch(0.245 0.008 274 / 0.6);
   --cm-glass-strong: oklch(0.275 0.009 274 / 0.62);
   --cm-well: oklch(0.165 0.006 274 / 0.55);
-  --cm-overlay: oklch(0.275 0.009 274 / 0.62);
+  --cm-overlay: oklch(0.275 0.009 274 / 0.5);
 }
 :root[data-see-through]:is([data-theme="light"], .light) {
   --cm-glass: oklch(0.992 0.002 274 / 0.6);
   --cm-glass-strong: oklch(1 0 0 / 0.62);
   --cm-well: oklch(0.945 0.005 274 / 0.55);
-  --cm-overlay: oklch(1 0 0 / 0.62);
+  --cm-overlay: oklch(1 0 0 / 0.5);
 }
-:root[data-see-through] .surface-menu { -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+:root[data-see-through] .surface-menu { -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }
+:root[data-see-through] :is(.cm-settings-panel, .cm-toast) { background: var(--cm-overlay); }
+:root[data-see-through] .cm-context-menu { background: var(--cm-overlay) !important; }
+:root[data-see-through] .cm-nav-panel { background: var(--cm-overlay); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }
 :root[data-see-through] .cm-page-header {
   background-color: color-mix(in oklab, var(--cm-bg) 60%, transparent);
   -webkit-backdrop-filter: blur(3px);
   backdrop-filter: blur(3px);
 }
-:root[data-see-through] :is([data-page-rail], [data-page-left-panel]) { --cm-glass: oklch(0.245 0.008 274 / 0.35); }
-:root[data-see-through]:is([data-theme="light"], .light) :is([data-page-rail], [data-page-left-panel]) { --cm-glass: oklch(0.992 0.002 274 / 0.35); }
 :root[data-see-through] :is([data-page-rail], [data-page-left-panel]) .glass { box-shadow: none; }
 :root[data-see-through] .cm-dock-fill { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
 

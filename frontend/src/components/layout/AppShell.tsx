@@ -125,7 +125,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
     for (const el of els) observer.observe(el!);
     return () => observer.disconnect();
   }, []);
-  const sides = dockSides(widths.column, widths.left, widths.right, twoDeck);
+  // A page's left panel standing in the left column (lib/pageRail.tsx), which then runs from top to bottom.
+  const [leftOccupied, setLeftOccupied] = useState(false);
+  const sides = dockSides(widths.column, widths.left, widths.right, twoDeck, leftOccupied);
   // The right rail's content element, made once: a page portals its right panel into it from its first render (lib/pageRail.tsx).
   const [rail] = useState(() => {
     if (typeof document === "undefined") return null;
@@ -148,13 +150,12 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const leftRailHost = useCallback((host: HTMLDivElement | null) => { if (host && leftHost && leftHost.parentElement !== host) host.appendChild(leftHost); }, [leftHost]);
   // Where the folded sidebar's bar stands (lib/navBar.ts): no column on the left, room at the right edge, room under a toast.
   const [nav, setNav] = useState<NavPlacement>(NAV_NONE);
-  const floatingSidebar = nav.floating;
   // How far over the dock a toast sits: 16 px, and clear of the nav bar while it is pinned at the bottom.
   const toastLift = 16 + nav.lift;
-  // Whether a page's panel stands in the left column now. The column is `display: none` without one: WebKit keeps the last
-  // panel's width on the empty host (lib/pageRail.tsx).
-  const [leftOccupied, setLeftOccupied] = useState(false);
-  const leftRail = useMemo(() => (leftHost ? { host: leftHost, shown: floatingSidebar, occupy: setLeftOccupied } : null), [leftHost, floatingSidebar]);
+  // A page's left panel always stands in the left column (beside a nav strip pinned there), from top to bottom (the owner,
+  // 2026-12-03). The column's host is `display: none` without one: WebKit keeps the last panel's width on the empty host
+  // (lib/pageRail.tsx).
+  const leftRail = useMemo(() => (leftHost ? { host: leftHost, shown: true, occupy: setLeftOccupied } : null), [leftHost]);
   // Both side columns run from under the top bar, beside the top deck panel and the page; each runs on to the window's bottom
   // when the dock leaves it room (dockSides), else it ends above the bottom panel, the mix strip and the dock.
   const leftRows = sides === "both" || sides === "left" ? "[grid-row:1/6]" : "[grid-row:1/3]";
@@ -250,7 +251,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             classNames: {
               // Frosted glass like the cards; toasts stacked behind the front one hide their content (no text bleed through the glass).
               toast:
-                "glass-strong backdrop-blur-[2px] ml-auto flex w-fit max-w-full min-w-[min(20rem,100%)] items-center gap-3 rounded-2xl border p-4 text-cm-text *:transition-opacity *:duration-200 data-[front=false]:data-[expanded=false]:*:opacity-0",
+                "cm-toast glass-strong backdrop-blur-[4px] ml-auto flex w-fit max-w-full min-w-[min(20rem,100%)] items-center gap-3 rounded-2xl border p-4 text-cm-text *:transition-opacity *:duration-200 data-[front=false]:data-[expanded=false]:*:opacity-0",
               content: "min-w-0 flex-1 space-y-1",
               title: "text-sm font-medium leading-relaxed",
               description: "text-xs leading-relaxed text-cm-muted",

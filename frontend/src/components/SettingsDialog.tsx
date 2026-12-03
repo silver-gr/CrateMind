@@ -131,7 +131,7 @@ export default function SettingsDialog() {
               // The same box and place as pages/Settings.tsx's outer box, so the panel grows from where it will stay.
               fallback={
                 <div className="cm-settings-page flex h-full min-h-0 flex-col items-center px-4 pt-[clamp(8px,4dvh,40px)] pb-[calc(clamp(8px,4dvh,40px)+var(--cm-titlebar-height))]">
-                  <div role="status" className="glass-strong backdrop-blur-[3px] pointer-events-auto h-40 w-full max-w-[720px] rounded-2xl">
+                  <div role="status" className="cm-settings-panel glass-strong backdrop-blur-[5px] pointer-events-auto h-40 w-full max-w-[720px] rounded-2xl">
                     <DialogPrimitive.Title className="sr-only">Ρυθμίσεις</DialogPrimitive.Title>
                     <span className="sr-only">Φόρτωση ρυθμίσεων…</span>
                   </div>
