@@ -7,6 +7,8 @@ import { Hint, Tip } from "./ui/tooltip";
 import { Slider } from "./ui/slider";
 import { VuMeter } from "./ui/VuMeter";
 import { usePref } from "../lib/prefs";
+import { useDeckView } from "../lib/deckView";
+import { quantizeLabel } from "../lib/quantize";
 import { eqDb, setCrossfader, setCueGain, setCueMix, setDeckEq, setDeckFilter, setDeckTrim, setMixerVolume, trimDb, useDeckFx, useMixer } from "../lib/mixer";
 import { useTwoDeck, type DeckId } from "../lib/player";
 
@@ -77,10 +79,16 @@ function Channel({ deck, volume, mirrored }: { deck: DeckId; volume: number; mir
   );
 }
 
-/** «Q»: Quantize for both decks (lib/quantize.ts), lit while on. */
+/**
+ * «Q»: Quantize for both decks (lib/quantize.ts), lit while on. Its place is the facts row's centre cell, with the
+ * lanes' small buttons (DeckViewSlot); the mixer shows it only while that row has no buttons (a short window: the row
+ * is numbers only, or gone), so Quantize always has a control on screen.
+ */
 function QuantizeChip() {
   const [on, setOn] = usePref("quantize");
-  const label = `Quantize · ${on ? "ενεργό" : "ανενεργό"}: τα loop και τα hot cue πέφτουν πάνω στα beats, όπου το track έχει αξιόπιστο beatgrid`;
+  const { mode } = useDeckView("A");
+  if (mode === "full" || mode === "headers") return null;
+  const label = quantizeLabel(on);
   return (
     <Tip text={label}>
     <button type="button" aria-pressed={on} aria-label={label} onClick={() => setOn(!on)}
@@ -108,7 +116,7 @@ function MixerStrip() {
     // No side borders: the decks draw their own inner edges and round off beside the mixer.
     <div className="cm-mixer-enter relative z-10 grid w-[250px] shrink-0 grid-cols-[46px_minmax(0,1fr)_46px] grid-rows-[auto_minmax(0,1fr)_auto] gap-x-1 gap-y-1 px-1.5 py-1">
       <KnobColumn deck="A" area="[grid-area:1/1/4/2]" />
-      {/* Headphone knobs, name under the knob: they follow the controller, but there is no headphone output yet, so they are dimmed. «Q» sits between them. */}
+      {/* Headphone knobs, name under the knob: they follow the controller, but there is no headphone output yet, so they are dimmed. «Q» sits between them only while the facts row cannot hold it. */}
       <div className="flex items-center justify-between [grid-area:1/2] [--cm-knob:21px]">
         <Hint text={`Ένταση ακουστικών. ${CUE_HINT}`}><div className="opacity-60">
           <Knob unipolar label="CUE GAIN" controlId={KNOB_ID.cueGain} ariaLabel={`Ένταση ακουστικών (${CUE_HINT})`} value={mixer.cueGain * 2 - 1} valueText={cueGainText}

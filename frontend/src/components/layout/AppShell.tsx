@@ -220,23 +220,25 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
         <Toaster
           theme={theme}
-          position="bottom-center"
-          // Toasts time out; a task's outcome (TASK_RESULT_TOAST) stays until closed with the X.
-          // Above the dock, and above the floating nav bar while the sidebar is folded to it (it stands 12 px over the
-          // dock and is about 46 px tall).
+          // The bottom right corner (since 2026-12-03, the owner's choice): centred, a toast lay over the Settings
+          // window and its buttons. Toasts time out; a task's outcome (TASK_RESULT_TOAST) stays until closed with the X.
+          // Above the dock, so never over deck B's pads or pitch fader, and above the floating nav bar while the
+          // sidebar is folded to it (it stands 12 px over the dock and is about 46 px tall).
+          position="bottom-right"
           offset={{ bottom: totalHeight + toastLift, right: 16 }}
           mobileOffset={{ bottom: totalHeight + toastLift, right: 16, left: 16 }}
-          // The widest a toast may get; each toast is as wide as its text needs (see `toast` below), centred in this.
+          // The widest a toast may get; each toast is as wide as its text needs (see `toast` below), against the
+          // right edge of this (sonner sets `right: 0`; `ml-auto` does the same under 600 px, where it sets both sides).
           // pointer-events: a modal dialog (Settings) sets `none` on <body>, which toasts would inherit: their X and
           // actions stay clickable over it (SettingsDialog lets a click on a toast through without closing).
-          style={{ "--width": "min(880px, calc(100vw - 2rem))", pointerEvents: "auto" } as CSSProperties}
+          style={{ "--width": "min(440px, calc(100vw - 2rem))", pointerEvents: "auto" } as CSSProperties}
           toastOptions={{
             unstyled: true,
             closeButtonAriaLabel: "Κλείσιμο",
             classNames: {
               // Frosted glass like the cards; toasts stacked behind the front one hide their content (no text bleed through the glass).
               toast:
-                "glass-strong inset-x-0 mx-auto flex w-fit max-w-full min-w-[min(20rem,100%)] items-center gap-3 rounded-2xl border p-4 text-cm-text *:transition-opacity *:duration-200 data-[front=false]:data-[expanded=false]:*:opacity-0",
+                "glass-strong ml-auto flex w-fit max-w-full min-w-[min(20rem,100%)] items-center gap-3 rounded-2xl border p-4 text-cm-text *:transition-opacity *:duration-200 data-[front=false]:data-[expanded=false]:*:opacity-0",
               content: "min-w-0 flex-1 space-y-1",
               title: "text-sm font-medium leading-relaxed",
               description: "text-xs leading-relaxed text-cm-muted",

@@ -5,6 +5,7 @@ import { FactsCentre, FactsLetter } from "./DeckFacts";
 import { useResizable } from "../lib/useResizable";
 import { WAVE_DEFAULT_HEIGHT, WAVE_MAX_HEIGHT, WAVE_MIN_HEIGHT, deckViewHeight, deckViewMode, fittedWaveHeight, setDeckView } from "../lib/deckView";
 import { usePref } from "../lib/prefs";
+import { quantizeLabel } from "../lib/quantize";
 import { Blend, ChevronDown, ChevronUp, Columns3 } from "../lib/icons";
 import { cn } from "../lib/cn";
 
@@ -33,6 +34,7 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
   const [collapsed, setCollapsed] = usePref("deckViewCollapsed");
   const [translucent, setTranslucent] = usePref("waveformTranslucent");
   const [strongGrid, setStrongGrid] = usePref("waveformStrongGrid");
+  const [quantize, setQuantize] = usePref("quantize");
   const [windowHeight, setWindowHeight] = useState(() => window.innerHeight);
   useEffect(() => {
     const onResize = () => setWindowHeight(window.innerHeight);
@@ -133,6 +135,14 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
               </Tooltip>
             </div>
           )}
+          {/* «Q», Quantize for both decks: here since 2026-12-03 (the owner's choice), in the mixer only while this row has no buttons. */}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button type="button" data-quantize className={cn(spineBtn, "font-mono text-2xs font-bold leading-none", quantize ? "bg-cm-cyan/18 text-cm-cyan" : "text-cm-muted")} aria-pressed={quantize}
+                aria-label={quantizeLabel(quantize)} onClick={() => setQuantize(!quantize)}>Q</button>
+            </TooltipTrigger>
+            <TooltipContent side={tipSide}>{quantizeLabel(quantize)}</TooltipContent>
+          </Tooltip>
         </div>
       )}
     </div>

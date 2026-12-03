@@ -48,3 +48,7 @@ export function loopOnBeats(grid: BeatGrid, loop: { start: number; end: number }
   const beats = beatPosition(grid, loop.end) - beatPosition(grid, loop.start);
   return Math.round(beats) >= 1 && Math.abs(beats - Math.round(beats)) < 1e-3;
 }
+
+/** The «Q» button's name and tooltip, for its place under the lanes and its fallback in the mixer. */
+export const quantizeLabel = (on: boolean): string =>
+  `Quantize · ${on ? "ενεργό" : "ανενεργό"}: τα loop και τα hot cue πέφτουν πάνω στα beats, όπου το track έχει αξιόπιστο beatgrid`;

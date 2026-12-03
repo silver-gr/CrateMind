@@ -38,7 +38,7 @@ test("things that are merely on carry no resting glow", () => {
   expect(src("components/ui/switch.tsx")).not.toContain("data-[state=checked]:shadow-");
   expect(src("pages/Library.tsx")).not.toContain("glow-chartreuse");
   expect(src("pages/Dashboard.tsx")).not.toContain("glow-chartreuse");
-  // The mixer's «Q» and Set Builder's play button on hover; a playing row keeps its glow (a live state).
+  // The «Q» button and Set Builder's play button on hover; a playing row keeps its glow (a live state).
   expect(src("components/DeckDock.tsx")).not.toMatch(/text-cm-cyan shadow-\[/);
   expect(src("components/SetTimeline.tsx")).not.toContain("hover:shadow-[");
   expect(src("components/SetTimeline.tsx")).toContain('playing ? "bg-cm-cyan/20 text-cm-cyan shadow-[0_0_12px_var(--color-cm-cyan)]"');
