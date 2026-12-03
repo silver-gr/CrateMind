@@ -5,7 +5,7 @@ import { cuePadMenuEntries } from "../lib/menus/cuePadMenu";
 import { SEPARATOR, type MenuSource } from "../lib/menus/entries";
 import { setPadBank, usePadBank } from "../lib/padBank";
 import type { DeckId } from "../lib/player";
-import { Plus, SettingsIcon } from "../lib/icons";
+import { LayoutGrid, Plus, SettingsIcon } from "../lib/icons";
 import type { CuePadSlots } from "../lib/cuePads";
 import { formatClock, suggestionTitle, type CueSuggestion } from "../lib/trackStructure";
 import { CUE_KIND_LABELS, cueColor, CueEditor, formatCueTime, PlayerCues, type CueState } from "./PlayerCues";
@@ -66,7 +66,7 @@ export function CuePads({ deck, trackId, state, slots, canCapture, canSeek, onCa
         deleteCue: () => openEditor(index, true),
       });
       // The other pad banks, for a deck without the controller at hand.
-      return deck ? [...entries, SEPARATOR, { type: "sub", label: "Ομάδα pads", entries: padBankMenuEntries(bank, next => setPadBank(deck, next)) }] : entries;
+      return deck ? [...entries, SEPARATOR, { type: "sub", icon: LayoutGrid, label: "Ομάδα pads", entries: padBankMenuEntries(bank, next => setPadBank(deck, next)) }] : entries;
     },
   };
   // Any other bank shows what its pads do instead of the cues; the cue bank below is untouched by it.

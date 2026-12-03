@@ -111,3 +111,21 @@ test("the Library panel's artist search offers the same names; a pick is the row
   // While the suggestions are open the field controls them, else the panel's own filtered list.
   expect(panel).toContain("aria-controls={suggest.open ? suggest.listId : list.loaded && shown.length > 0 ? listId : undefined}");
 });
+
+test("tracks offered for their artist's name stand in a third group, with the mark on the artist", () => {
+  const options: Suggestion[] = [
+    { kind: "artist", name: "AlpsCore", count: 14, needle: "alps", from: 0, to: 4 },
+    { kind: "track", id: 3, title: "Alps Above", artist: "Someone", needle: "alps", from: 0, to: 4 },
+    { kind: "track", id: 1, title: "Fury", artist: "AlpsCore", via: "artist", needle: "alps", from: 0, to: 4 },
+  ];
+  const html = renderToStaticMarkup(
+    <SuggestionListbox id="l" label="Προτάσεις αναζήτησης" grouped options={options} active={-1} onActive={none} onLeave={none} onPick={none} />,
+  );
+  expect(html.match(/role="group"/g)).toHaveLength(3);
+  expect(html).toContain('<div id="l-by" role="presentation" class="micro-label px-2 pt-1.5 pb-1 text-cm-faint">Κομμάτια των καλλιτεχνών</div>');
+  // The groups keep the options' order, so the arrows still walk top to bottom.
+  expect(html.indexOf('id="l-1"')).toBeLessThan(html.indexOf('id="l-by"'));
+  expect(html.indexOf('id="l-by"')).toBeLessThan(html.indexOf('id="l-2"'));
+  expect(html).toContain('>Fury</span>');
+  expect(html).toContain('<mark class="bg-transparent font-semibold text-cm-cyan">Alps</mark>Core</span>');
+});

@@ -6,6 +6,9 @@
  */
 export {
   IconLayoutDashboard as LayoutDashboard,
+  IconLayoutGrid as LayoutGrid,
+  IconFlag as Flag,
+  IconArrowsLeftRight as ArrowLeftRight,
   IconLogin2 as LogIn,
   IconLogout2 as LogOut,
   IconClick as MousePointerClick,
@@ -119,4 +122,4 @@ export {
 export type AppIcon = typeof import("@tabler/icons-react").IconX;
 export type { IconProps as AppIconProps } from "@tabler/icons-react";
 // Our own two (lib/panelIcons.tsx), under the names the pack used.
-export { PanelLeft, PanelRight } from "./panelIcons";
+export { DjController, PanelLeft, PanelRight } from "./panelIcons";

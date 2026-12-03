@@ -193,6 +193,7 @@ function renderEntries(entries: MenuEntry[], P: MenuParts): React.ReactNode[] {
           <P.RadioGroup key={key} value={checked < 0 ? "" : String(checked)}>
             {group.map((radio, j) => (
               <P.RadioItem key={j} value={String(j)} disabled={radio.disabled} onSelect={() => radio.onSelect()}>
+                {radio.icon && <radio.icon aria-hidden="true" />}
                 <Label text={radio.label} />
                 {radio.shortcut && <ContextMenuShortcut>{radio.shortcut}</ContextMenuShortcut>}
               </P.RadioItem>

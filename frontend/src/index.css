@@ -829,3 +829,31 @@ body {
   transition: transform 150ms ease;
 }
 .cm-collections details[open] > summary::before { transform: rotate(45deg); }
+
+/* The top bar's «CrateMind» wordmark (the owner, 2026-12-03): Geist 800 filled with the brand's cyan-to-violet, and a
+   narrow glint that crosses it every nine seconds. Two background layers clipped to the letters: only the glint's
+   position animates, for the last fifth of each cycle, so nothing repaints in between. Still under reduced motion. */
+.cm-wordmark {
+  --cm-wordmark-glint: oklch(1 0 0 / 0.92);
+  font-family: "Geist Variable", var(--font-sans);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: transparent;
+  background-image:
+    linear-gradient(100deg, transparent 44%, var(--cm-wordmark-glint) 50%, transparent 56%),
+    linear-gradient(95deg, var(--cm-cyan), var(--cm-blue) 52%, var(--cm-violet));
+  background-size: 250% 100%, 100% 100%;
+  background-position: 150% 0, 0 0;
+  background-repeat: no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+[data-theme="light"] .cm-wordmark { --cm-wordmark-glint: oklch(0.82 0.16 205 / 0.95); }
+@keyframes cm-wordmark-glint {
+  0%, 80% { background-position: 150% 0, 0 0; }
+  100% { background-position: -50% 0, 0 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cm-wordmark { animation: cm-wordmark-glint 9s ease-in-out infinite; }
+  :root[data-reduce-motion] .cm-wordmark { animation: none; }
+}

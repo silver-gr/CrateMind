@@ -366,7 +366,9 @@ export function CueMarkers({ cues, duration, canSeek, onSeek, slots, compact = f
 }) {
   if (!Number.isFinite(duration) || duration <= 0) return null;
   return (
-    <div className="pointer-events-none absolute inset-0">
+    // Compact (the seek overview): a flag is never pushed off its line. Near the strip's ends it is cut by the strip's
+    // edge instead (a cue at 0:00 shows half a flag), where a clamp used to move it up to 10 px away from its line.
+    <div className={cn("pointer-events-none absolute inset-0", compact && "overflow-x-clip")}>
       {cuePresentation(cues, slots).map(({ cue, ordinal, colorClass }) => {
         const pct = Math.min(100, Math.max(0, (cue.position_ms / (duration * 1000)) * 100));
         const description = `Μετάβαση: ${cueDescription(cue, ordinal)}`;
@@ -381,15 +383,18 @@ export function CueMarkers({ cues, duration, canSeek, onSeek, slots, compact = f
               title={description}
               aria-label={description}
               disabled={!canSeek}
-              className={cn("pointer-events-auto absolute top-0 z-30 flex size-5 -translate-x-1/2 justify-center font-mono text-legend font-semibold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan/60 disabled:pointer-events-none disabled:opacity-50", compact ? "items-start bg-transparent" : "items-center rounded-sm border border-cm-line/20 bg-cm-panel-2 hover:bg-cm-panel", colorClass)}
-              style={{ left: `clamp(10px, ${pct}%, calc(100% - 10px))` }}
+              className={cn("pointer-events-auto absolute top-0 z-30 -ml-2.5 flex size-5 justify-center font-mono text-legend font-semibold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan/60 disabled:pointer-events-none disabled:opacity-50", compact ? "items-start bg-transparent" : "items-center rounded-sm border border-cm-line/20 bg-cm-panel-2 hover:bg-cm-panel", colorClass)}
+              style={{ left: compact ? `${pct}%` : `clamp(10px, ${pct}%, calc(100% - 10px))` }}
               onPointerDown={(event) => event.stopPropagation()}
               onClick={(event) => { event.stopPropagation(); onSeek(cue.position_ms); }}
               onKeyDown={(event) => event.stopPropagation()}
               onKeyUp={(event) => event.stopPropagation()}
             >
               {compact
-                ? <span aria-hidden="true" className="h-2.5 w-3 bg-current [clip-path:polygon(0_0,100%_0,50%_100%)]" />
+                // 11 px, an odd width, 5 px left of the line: the tip is one pixel, the line's own. No transform anywhere, so
+                // the flag and its line take the same pixel rounding (a 12 px flag's tip was two pixels wide, the line under
+                // the right one: the owner's "a bit off", 2026-12-03).
+                ? <span aria-hidden="true" className="absolute top-0 left-[5px] h-2.5 w-[11px] bg-current [clip-path:polygon(0_0,100%_0,50%_100%)]" />
                 : <span aria-hidden="true">{ordinal}</span>}
             </button>
           </span>

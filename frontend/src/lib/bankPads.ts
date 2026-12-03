@@ -1,5 +1,6 @@
 // What the eight pads show and do on screen while a deck's pad bank is not Cue: the same actions the controller's pads
 // send (lib/midi.ts), as data. Pure.
+import { ArrowLeftRight, CheckCircle2, Flag, Star } from "./icons";
 import { JUMP_BARS, JUMP_BAR_LABELS, PART_JUMP_LABELS, PART_JUMP_TITLES, jumpBarTitle } from "./jumpPads";
 import type { MenuEntry } from "./menus/entries";
 import { PAD_BANKS, PAD_BANK_BUTTON, PAD_BANK_LABEL, type PadBank } from "./padBank";
@@ -54,9 +55,12 @@ export function bankPadPress(bank: Exclude<PadBank, "cue">, pad: number, shifted
   return statusBankAction(pad, profile) ? { kind: "deck", cmd: "status", value: pad } : null;
 }
 
-/** «Ομάδα pads»: the four banks as a radio list, each with the controller button that chooses it. */
+/** A glyph per bank, for «Ομάδα pads»: a flag for the cues, a star for the ratings, two arrows for the jumps, a check for the statuses. */
+export const PAD_BANK_ICON: Record<PadBank, typeof Flag> = { cue: Flag, tag: Star, jump: ArrowLeftRight, status: CheckCircle2 };
+
+/** «Ομάδα pads»: the four banks as a radio list, each with its glyph and the controller button that chooses it. */
 export const padBankMenuEntries = (current: PadBank, choose: (bank: PadBank) => void): MenuEntry[] =>
-  PAD_BANKS.map(bank => ({ type: "radio", label: PAD_BANK_LABEL[bank], shortcut: PAD_BANK_BUTTON[bank], checked: bank === current, onSelect: () => choose(bank) }));
+  PAD_BANKS.map(bank => ({ type: "radio", icon: PAD_BANK_ICON[bank], label: PAD_BANK_LABEL[bank], shortcut: PAD_BANK_BUTTON[bank], checked: bank === current, onSelect: () => choose(bank) }));
 
 /** The controller help's «Ομάδες pads» (Settings): one row per pad-mode button. */
 export const PAD_MODE_HELP: readonly { bank: PadBank; text: string }[] = [

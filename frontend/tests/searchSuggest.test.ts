@@ -102,20 +102,45 @@ test("several typed words complete one name, and each row replaces the longest p
   expect(pick("ace &|")).toEqual([]);
 });
 
-test("at most eight rows: artists first, three of them at least beside tracks", () => {
+test("at most twenty-four rows: artists first, five of them at least beside tracks", () => {
   const split = (a: number, t: number) => {
     const list = artists(...Array.from({ length: a }, (_, i): [string, number] => [`Zed Artist ${i}`, 50 - i]));
     const songs = tracks(...Array.from({ length: t }, (_, i): [number, string, string] => [i + 1, `Zed Song ${i}`, "Someone"]));
     const rows = librarySuggestions("zed", 3, list, songs);
     return [rows.filter(r => r.kind === "artist").length, rows.filter(r => r.kind === "track").length];
   };
-  expect(split(10, 10)).toEqual([3, 5]);
-  expect(split(2, 10)).toEqual([2, 6]);
-  expect(split(10, 2)).toEqual([6, 2]);
-  expect(split(10, 0)).toEqual([8, 0]);
-  expect(split(0, 10)).toEqual([0, 8]);
+  expect(split(30, 30)).toEqual([5, 19]);
+  expect(split(2, 30)).toEqual([2, 22]);
+  expect(split(30, 2)).toEqual([22, 2]);
+  expect(split(30, 0)).toEqual([24, 0]);
+  expect(split(0, 30)).toEqual([0, 24]);
+  expect(split(3, 4)).toEqual([3, 4]);
   const rows = librarySuggestions("zed", 3, artists(["Zed", 1]), tracks([1, "Zed", "X"]));
   expect(rows.map(r => r.kind)).toEqual(["artist", "track"]);
+});
+
+test("an artist's tracks follow the titles: offered for the artist's name, never twice, and they share the room", () => {
+  const via = (rows: Suggestion[]) => rows.map(r => (r.kind === "artist" ? `A:${r.name}` : `${r.via === "artist" ? "by" : "T"}:${r.title}`));
+  // The owner's case: a name that is in no title lists the artist and then that artist's tracks, by title.
+  const alps = tracks([3, "Guru Pooja", "AlpsCore"], [1, "Fury", "AlpsCore"], [2, "Other Song", "Someone"]);
+  expect(via(librarySuggestions("alpscore", 8, artists(["AlpsCore", 14]), alps))).toEqual(["A:AlpsCore", "by:Fury", "by:Guru Pooja"]);
+  // Without the artists' index (it loads on focus) the tracks still come.
+  expect(via(librarySuggestions("alps", 4, null, alps))).toEqual(["by:Fury", "by:Guru Pooja"]);
+  // A title match stays a title match, even when its artist matches too; the artists come in name order.
+  const mixed = tracks([1, "Technical Glitch", "Technical Hitch"], [2, "Bouncer", "Technical Hitch"], [3, "Teardrop", "Aurora"],
+    [4, "Alpha", "Tengri"], [5, "Zeta", "Someone"]);
+  expect(via(librarySuggestions("te", 2, artists(["Technical Hitch", 33], ["Tengri", 8]), mixed)))
+    .toEqual(["A:Technical Hitch", "A:Tengri", "T:Teardrop", "T:Technical Glitch", "by:Bouncer", "by:Alpha"]);
+  const picked = librarySuggestions("alps", 4, null, alps)[0];
+  expect(picked.kind === "track" && picked.via).toBe("artist");
+  expect(applyPick("alps", picked).query).toBe('artist:"AlpsCore" "Fury"');
+  // Room: with more of both than fit, each kind of track gets half of what the artists leave.
+  const many = tracks(
+    ...Array.from({ length: 30 }, (_, i): [number, string, string] => [i + 1, `Zed Song ${i}`, "Someone"]),
+    ...Array.from({ length: 30 }, (_, i): [number, string, string] => [i + 101, `Other ${i}`, "Zed Maker"]));
+  const rows = librarySuggestions("zed", 3, artists(["Zed Maker", 30]), many);
+  expect([rows.filter(r => r.kind === "artist").length, rows.filter(r => r.kind === "track" && !r.via).length,
+    rows.filter(r => r.kind === "track" && r.via === "artist").length]).toEqual([1, 12, 11]);
 });
 
 test("trackEntries: one entry per shown title and artist, unusable titles left out, built once per rows array", () => {

@@ -38,7 +38,7 @@ export function SuggestionsAnchor({ suggest, label, grouped = false, children }:
           onEscapeKeyDown={stay}
           onMouseDown={stay}
           className={cn(
-            "z-50 max-h-[min(22rem,var(--radix-popover-content-available-height))] w-(--radix-popover-trigger-width) max-w-xl min-w-72 overflow-y-auto overscroll-contain rounded-xl border surface-menu p-1.5 outline-hidden",
+            "z-50 max-h-[min(34rem,var(--radix-popover-content-available-height))] w-(--radix-popover-trigger-width) max-w-xl min-w-72 overflow-y-auto overscroll-contain rounded-xl border surface-menu p-1.5 outline-hidden",
             FADE_IN,
           )}
         >
@@ -62,7 +62,9 @@ function Marked({ text, needle }: { text: string; needle: string }) {
   );
 }
 
-const GROUPS = [{ kind: "artist", title: "Καλλιτέχνες" }, { kind: "track", title: "Κομμάτια" }] as const;
+const GROUPS = [{ kind: "artist", title: "Καλλιτέχνες" }, { kind: "track", title: "Κομμάτια" }, { kind: "by", title: "Κομμάτια των καλλιτεχνών" }] as const;
+/** Which group a row stands in: a track offered for its artist's name has a group of its own, after the titles. */
+const groupOf = (option: Suggestion) => (option.kind === "artist" ? "artist" : option.via === "artist" ? "by" : "track");
 
 /** The list itself: pure markup. The highlighted row is `aria-selected` only (no hover style), so the row that looks
  *  chosen is always the row Enter picks. */
@@ -98,8 +100,8 @@ export function SuggestionListbox({ id, label, grouped, options, active, onActiv
       ) : (
         <>
           <Music2 aria-hidden="true" className="size-3.5 shrink-0 text-cm-faint" />
-          <span className="min-w-0 flex-1 truncate"><Marked text={option.title} needle={option.needle} /></span>
-          {option.artist && <span className="max-w-[45%] shrink-0 truncate text-xs text-cm-muted">{option.artist}</span>}
+          <span className="min-w-0 flex-1 truncate">{option.via === "artist" ? option.title : <Marked text={option.title} needle={option.needle} />}</span>
+          {option.artist && <span className="max-w-[45%] shrink-0 truncate text-xs text-cm-muted">{option.via === "artist" ? <Marked text={option.artist} needle={option.needle} /> : option.artist}</span>}
         </>
       )}
     </div>
@@ -109,7 +111,7 @@ export function SuggestionListbox({ id, label, grouped, options, active, onActiv
     <div role="listbox" id={id} aria-label={label} onPointerLeave={onLeave}>
       {grouped
         ? GROUPS.map(group => {
-          const rows = indexed.filter(item => item.option.kind === group.kind);
+          const rows = indexed.filter(item => groupOf(item.option) === group.kind);
           if (!rows.length) return null;
           const headId = `${id}-${group.kind}`;
           return (

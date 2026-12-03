@@ -26,7 +26,7 @@ export function StructureMarkers({ trackId, duration, canSeek, onSeek }: {
           <Tooltip key={`${point.kind}-${point.time_s}`} delayDuration={120}>
             <TooltipTrigger asChild>
               <button type="button" data-structure-marker={point.kind} disabled={!canSeek} aria-label={`${point.label} ${clock}, ${point.detail}`}
-                className="group/mark pointer-events-auto absolute bottom-0 z-30 flex h-3.5 w-3.5 -translate-x-1/2 cursor-pointer items-end justify-center outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan/60 disabled:cursor-default"
+                className="group/mark pointer-events-auto absolute bottom-0 z-30 -ml-[7px] flex h-3.5 w-3.5 cursor-pointer items-end justify-center outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan/60 disabled:cursor-default"
                 style={{ left: `clamp(7px, ${pct}%, calc(100% - 7px))` }}
                 onPointerDown={event => event.stopPropagation()}
                 onClick={event => {
@@ -36,7 +36,7 @@ export function StructureMarkers({ trackId, duration, canSeek, onSeek }: {
                 }}
                 onKeyDown={event => event.stopPropagation()}
                 onKeyUp={event => event.stopPropagation()}>
-                <span aria-hidden className={cn("h-[5px] w-[7px] transition-colors duration-150 [clip-path:polygon(50%_0,100%_100%,0_100%)] group-hover/mark:bg-cm-text group-focus-visible/mark:bg-cm-text",
+                <span aria-hidden className={cn("h-[5px] w-[6px] transition-colors duration-150 [clip-path:polygon(50%_0,100%_100%,0_100%)] group-hover/mark:bg-cm-text group-focus-visible/mark:bg-cm-text",
                   bassIn ? "bg-cm-text/80" : "bg-cm-text/35")} />
               </button>
             </TooltipTrigger>

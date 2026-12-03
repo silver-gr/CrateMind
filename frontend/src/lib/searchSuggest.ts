@@ -7,9 +7,10 @@
 import { foldText, tokenRanges, type QueryToken } from "./queryGrammar";
 import type { ArtistName, Track } from "./types";
 
-export const SUGGEST_LIMIT = 8;
+/** The most rows a list shows (the list scrolls); 8 until 2026-12-03, which the owner found too few. */
+export const SUGGEST_LIMIT = 24;
 /** Artists never get fewer rows than this while tracks fill the rest. */
-export const ARTISTS_BESIDE_TRACKS = 3;
+export const ARTISTS_BESIDE_TRACKS = 5;
 export const MIN_NEEDLE = 2;
 /** How many typed plain words can complete one name («ace ven» → «Ace Ventura»). */
 export const RUN_WORDS = 4;
@@ -17,11 +18,12 @@ export const RUN_WORDS = 4;
 export interface ArtistEntry { name: string; count: number; loose: string }
 /** `stored` is the artist as the file's row holds it, when the list row says so: the spelling `artist:` always matches
  *  (the shown one can differ: «A ◉ B» is shown as «A, B»). */
-export interface TrackEntry { id: number; title: string; artist: string; stored?: string; loose: string }
-/** `from`/`to` is the span of the query a pick replaces; `needle` is the folded text that matched, for the mark. */
+export interface TrackEntry { id: number; title: string; artist: string; stored?: string; loose: string; by: string }
+/** `from`/`to` is the span of the query a pick replaces; `needle` is the folded text that matched, for the mark.
+ *  A track with `via: "artist"` is offered for its artist's name, not its own title (`by` in its entry is that name, folded). */
 export type Suggestion =
   | { kind: "artist"; name: string; count: number; needle: string; from: number; to: number }
-  | { kind: "track"; id: number; title: string; artist: string; stored?: string; needle: string; from: number; to: number };
+  | { kind: "track"; id: number; title: string; artist: string; stored?: string; via?: "artist"; needle: string; from: number; to: number };
 
 const NOT_WORD = /[^\p{L}\p{N}\s]/gu;
 const HAS_WORD = /[\p{L}\p{N}]/u;
@@ -106,7 +108,7 @@ export function trackEntries(rows: readonly Track[] | null): readonly TrackEntry
     const key = `${loose}\n${foldText(artist)}`;
     const seen = byName.get(key);
     if (seen && seen.id <= row.id) continue;
-    const entry: TrackEntry = { id: row.id, title, artist, loose };
+    const entry: TrackEntry = { id: row.id, title, artist, loose, by: looseFold(artist) };
     if (row.original_artist !== undefined) entry.stored = (row.original_artist ?? "").trim();
     byName.set(key, entry);
   }
@@ -174,10 +176,19 @@ function trackBefore(a: Ranked<TrackEntry>, b: Ranked<TrackEntry>): boolean {
 
 const artistRow = (r: Ranked<ArtistEntry>, to: number): Suggestion =>
   ({ kind: "artist", name: r.entry.name, count: r.entry.count, needle: r.needle, from: r.from, to });
-const trackRow = (r: Ranked<TrackEntry>, to: number): Suggestion =>
-  ({ kind: "track", id: r.entry.id, title: r.entry.title, artist: r.entry.artist, stored: r.entry.stored, needle: r.needle, from: r.from, to });
+/** Tracks offered for their artist's name: the artists in name order, each one's titles in order. */
+function byArtistBefore(a: Ranked<TrackEntry>, b: Ranked<TrackEntry>): boolean {
+  if (a.words !== b.words) return a.words > b.words;
+  if (a.tier !== b.tier) return a.tier < b.tier;
+  if (a.entry.by !== b.entry.by) return a.entry.by < b.entry.by;
+  return trackBefore(a, b);
+}
 
-/** The Library's list for the word at the caret: artists first, then tracks, at most `SUGGEST_LIMIT` rows. */
+const trackRow = (r: Ranked<TrackEntry>, to: number, via?: "artist"): Suggestion =>
+  ({ kind: "track", id: r.entry.id, title: r.entry.title, artist: r.entry.artist, stored: r.entry.stored, ...(via ? { via } : {}), needle: r.needle, from: r.from, to });
+
+/** The Library's list for the word at the caret, at most `SUGGEST_LIMIT` rows: artists first, then the tracks whose
+ *  title matches, then the tracks of artists whose name matches (a track is never in both). */
 export function librarySuggestions(
   query: string, caret: number, artists: readonly ArtistEntry[] | null, tracks: readonly TrackEntry[] | null,
 ): Suggestion[] {
@@ -196,24 +207,29 @@ export function librarySuggestions(
   }
   if (!phrases.length) return [];
   const to = run[run.length - 1].end;
-  const scan = <T extends { loose: string }>(entries: readonly T[] | null, before: (a: Ranked<T>, b: Ranked<T>) => boolean) => {
-    const top = topList<T>(before);
-    for (const entry of entries ?? []) {
-      if (!entry.loose.includes(last)) continue;
-      for (const phrase of phrases) {
-        const match = bestMatch(entry.loose, phrase.needle);
-        if (match && (phrase === phrases[0] || match.tier < 2)) { top.offer({ entry, words: phrase.words, tier: match.tier, needle: phrase.needle, from: phrase.from }); break; }
-      }
+  /** Offers `entry` for the longest phrase its `text` holds; false when none does. */
+  const offer = <T>(top: { offer(item: Ranked<T>): void }, entry: T, text: string): boolean => {
+    if (!text.includes(last)) return false;
+    for (const phrase of phrases) {
+      const match = bestMatch(text, phrase.needle);
+      if (match && (phrase === phrases[0] || match.tier < 2)) { top.offer({ entry, words: phrase.words, tier: match.tier, needle: phrase.needle, from: phrase.from }); return true; }
     }
-    return top;
+    return false;
   };
-  const a = scan(artists, artistBefore);
-  const t = scan(tracks, trackBefore);
-  const artistsShown = Math.min(a.seen, Math.max(ARTISTS_BESIDE_TRACKS, SUGGEST_LIMIT - t.seen));
-  const tracksShown = Math.min(t.seen, SUGGEST_LIMIT - artistsShown);
+  const a = topList<ArtistEntry>(artistBefore);
+  for (const entry of artists ?? []) offer(a, entry, entry.loose);
+  const t = topList<TrackEntry>(trackBefore);
+  const by = topList<TrackEntry>(byArtistBefore);
+  for (const entry of tracks ?? []) if (!offer(t, entry, entry.loose)) offer(by, entry, entry.by);
+  const artistsShown = Math.min(a.seen, Math.max(ARTISTS_BESIDE_TRACKS, SUGGEST_LIMIT - t.seen - by.seen));
+  // The two kinds of track share what the artists leave: each is sure of half, and takes what the other does not use.
+  const room = SUGGEST_LIMIT - artistsShown;
+  const titlesShown = Math.min(t.seen, Math.max(room - by.seen, Math.ceil(room / 2)));
+  const byShown = Math.min(by.seen, room - titlesShown);
   return [
     ...a.kept.slice(0, artistsShown).map(r => artistRow(r, to)),
-    ...t.kept.slice(0, tracksShown).map(r => trackRow(r, to)),
+    ...t.kept.slice(0, titlesShown).map(r => trackRow(r, to)),
+    ...by.kept.slice(0, byShown).map(r => trackRow(r, to, "artist")),
   ];
 }
 

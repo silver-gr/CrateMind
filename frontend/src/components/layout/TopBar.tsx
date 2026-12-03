@@ -3,7 +3,7 @@ import { api } from "../../lib/api";
 import { followAnalysisJob } from "../../lib/bpmUpdates";
 import { cn } from "../../lib/cn";
 import { isDesktopRuntime } from "../../lib/desktopRuntime";
-import { Grid3x3 } from "../../lib/icons";
+import { DjController } from "../../lib/icons";
 import { useMidiConnected } from "../../lib/mixer";
 import { useTwoDeck } from "../../lib/player";
 import { useOutsideMaster } from "../../lib/recorder";
@@ -144,9 +144,10 @@ function ControllerStatus() {
   const connected = useMidiConnected();
   return (
     <div className={cn(barChip, "pointer-events-none border-transparent px-1 dark:border-transparent")}>
-      <Grid3x3 aria-hidden className={cn("size-3.5", connected ? "text-cm-cyan" : "text-cm-faint")} />
+      <DjController aria-hidden className={cn("size-4", connected ? "text-cm-cyan" : "text-cm-faint")} />
+      {/* The controller's full name where the bar has the room (from 1,600 px), «Mixtrack» alone under that. */}
       <span className={cn("whitespace-nowrap @max-[1250px]/topbar:sr-only", connected ? "text-cm-text" : "text-cm-faint")}>
-        {connected ? "Mixtrack" : "Κανένα controller"}
+        {connected ? <>Mixtrack<span className="@max-[1600px]/topbar:sr-only"> Platinum FX</span></> : "Κανένα controller"}
       </span>
     </div>
   );
@@ -259,6 +260,10 @@ export default function TopBar() {
         {/* Windows under 1,650 px: the right panel's button stands here, because between the 150 px caption corner and a
             recording's REC there is no room for it on the right (and a press there would arm REC's stop). */}
         {windows && <PagePanelBarToggle side="right" className="hidden @max-[1650px]/topbar:flex" />}
+        {/* The wordmark: the app's name in Geist on the brand's cyan-to-violet, with a glint that crosses it now and then
+            (index.css `.cm-wordmark`; still under reduced motion). Decoration that drags the window; it drops out
+            under 1,350 px, before anything the bar needs. */}
+        <span aria-hidden data-top-bar-wordmark className="cm-wordmark pointer-events-none px-1 text-base leading-none whitespace-nowrap @max-[1350px]/topbar:hidden">CrateMind</span>
         {desktop && <ControllerStatus />}
         {analysis !== null && <AnalysisChip state={analysis} />}
         {scan !== null && <ScanChip state={scan} />}
