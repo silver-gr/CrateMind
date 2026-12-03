@@ -28,6 +28,7 @@ import { jobMark, jobPercentText } from "../lib/jobMark";
 import { StatusMark } from "../components/ui/StatusMark";
 import { DjayBeatgridCard } from "../components/DjayBeatgridCard";
 import { TraktorKeyCard } from "../components/TraktorKeyCard";
+import { UpdateSettings } from "../components/UpdateSettings";
 import { DesktopLibrarySettings } from "../components/DesktopLibrarySettings";
 import { LibraryRemovalSettings } from "../components/LibraryRemovalSettings";
 import { LibraryExchangeSettings } from "../components/LibraryExchangeSettings";
@@ -817,6 +818,7 @@ export default function Settings() {
                 )}
               </SettingsCard>
             )}
+            <UpdateSettings />
             <SettingsCard title="Σχετικά">
               <SettingRow
                 label="Σχετικά με το CrateMind"

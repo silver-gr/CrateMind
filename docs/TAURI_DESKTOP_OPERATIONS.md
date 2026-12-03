@@ -84,7 +84,7 @@ Repository secrets (Settings → Secrets and variables → Actions):
 - `MACOS_CERTIFICATE_PASSWORD`: the `.p12` export password.
 - `APPLE_ID`, `APPLE_APP_PASSWORD` (an app-specific password from account.apple.com) and `APPLE_TEAM_ID`: for `notarytool`.
 
-Locally, `CRATEMIND_MACOS_SIGN_IDENTITY="Developer ID Application: … (TEAMID)" bun run build:preview` produces the same signature; without it the build stays ad-hoc. macOS has no auto-update: users replace the app from a newer DMG, and app data and the library stay where they are.
+Locally, `CRATEMIND_MACOS_SIGN_IDENTITY="Developer ID Application: … (TEAMID)" bun run build:preview` produces the same signature; without it the build stays ad-hoc. macOS has no auto-update: users replace the app from a newer DMG, and app data and the library stay where they are. The Mac app only says that a newer release exists (a daily check with an off switch, `backend/app/services/update_check.py`, `frontend/src/lib/updateCheck.ts`).
 
 ## Bring existing web data into desktop
 

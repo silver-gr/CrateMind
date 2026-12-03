@@ -467,7 +467,17 @@ FOLLOWUP_ROUTES = [{
      "backend/tests/test_backup_restore.py::test_backup_routes_list_request_restore_and_report"),
     ("DELETE", "/api/backups/outcome",
      "backend/tests/test_backup_restore.py::test_the_web_runner_answers_501"),
-)]
+)] + [{
+    # «Έλεγχος για νέα έκδοση» (api/updates.py, Mac app only; 501 elsewhere): one GET to GitHub's "latest
+    # release" of this repository, with no body and no query. Nothing is stored, downloaded or installed, and
+    # no catalog, audio, tag or djay file is read. Listed in docs/PRIVACY.md.
+    "method": "GET",
+    "path": "/api/updates/latest",
+    "profiles": ["web", "desktop-core"],
+    "desktop_guard": "read_source_cache_only",
+    "verification_owner": "update_check",
+    "oracle": "backend/tests/test_update_check.py::test_the_route_answers_only_in_the_mac_app",
+}]
 # Separately authorized changes to a captured route's desktop disposition. They
 # are applied to copies by effective_routes(); the historical capture keeps its
 # original classification.

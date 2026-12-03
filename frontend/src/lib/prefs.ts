@@ -63,6 +63,7 @@ export interface Prefs {
   tempoRangeByRoot: Record<string, DjRangeKey>; // per music folder (listed root string) BPM window, DJ profile only
   libraryFacetPanel: { open: boolean; collapsed: string[]; tab: LibraryPanelTab }; // Library side panel: shown, the folded «Φίλτρα» sections, and its tab
   libraryGroupBy: GroupKey; // Library «Ομαδοποίηση»: the track list split into collapsible sections
+  updateCheck: boolean; // Mac app, Settings › «Ενημερώσεις»: ask once a day whether a newer release exists (lib/updateCheck.ts)
   hasSoundCloud: boolean; // a list once held a track with SoundCloud numbers: only then are the SC columns and the inspector line offered
   libraryToolbarTab: LibraryToolbarTab | null; // Library toolbar: the open section («Έτοιμα φίλτρα», «Μαζική επεξεργασία»), null = all closed
   mainCrateId: number | null; // the dashboard hero's «Κύριο crate» (a saved search id); null shows «Bangers»
@@ -115,6 +116,7 @@ export const DEFAULT_PREFS: Prefs = {
   tempoRangeByRoot: {},
   libraryFacetPanel: { open: false, collapsed: [], tab: "filters" },
   libraryGroupBy: "none",
+  updateCheck: true,
   hasSoundCloud: false,
   libraryToolbarTab: null,
   mainCrateId: null,
