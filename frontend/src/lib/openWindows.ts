@@ -17,6 +17,13 @@ const subscribe = (listener: () => void) => { listeners.add(listener); return ()
 
 export const isWindowOpen = (window: AppWindow): boolean => open.has(window);
 
+/** True while any of them is open: what waits for the user (the deck-restore question) stays away meanwhile. */
+export const anyWindowOpen = (): boolean => open.size > 0;
+
+export function useAnyWindowOpen(): boolean {
+  return useSyncExternalStore(subscribe, anyWindowOpen, () => false);
+}
+
 export function useWindowOpen(window: AppWindow): boolean {
   return useSyncExternalStore(subscribe, () => open.has(window), () => false);
 }

@@ -85,8 +85,10 @@ export function applyMixer(snapshot: DeckRescueBody, decks: RestoreDeck[], midiC
 
 export const RESCUE_PROMPT = "Επαναφορά των decks από την προηγούμενη συνεδρία;";
 
-/** «A: Καλλιτέχνης – Τίτλος · B: Τίτλος · πριν 12 λ.» */
-export function rescuePromptText(decks: RestoreDeck[], ageS: number): string {
-  const names = decks.map(({ deck, track }) => `${deck}: ${track.artist ? `${track.artist} – ` : ""}${track.title || track.file_name}`);
-  return [...names, relativeTime(0, ageS * 1000)].join(" · ");
+/** The question's second line in parts: each deck with «Καλλιτέχνης – Τίτλος» (the file's name without a title), then «πριν 12 λ.». */
+export function rescuePromptParts(decks: RestoreDeck[], ageS: number): { decks: { deck: DeckId; name: string }[]; age: string } {
+  return {
+    decks: decks.map(({ deck, track }) => ({ deck, name: `${track.artist ? `${track.artist} – ` : ""}${track.title || track.file_name}` })),
+    age: relativeTime(0, ageS * 1000),
+  };
 }

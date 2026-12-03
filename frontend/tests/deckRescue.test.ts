@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import {
-  applyMixer, buildSnapshot, newRescueWriter, rescuePromptText, restorableDecks, writeDecision,
+  applyMixer, buildSnapshot, newRescueWriter, rescuePromptParts, restorableDecks, writeDecision,
   type RescueTransport, type RestoreDeck,
 } from "../src/lib/deckRescue";
 import {
@@ -149,25 +149,35 @@ describe("applyMixer", () => {
   });
 });
 
-describe("rescuePromptText", () => {
+describe("rescuePromptParts", () => {
   test("names each deck's track and how long ago it was saved", () => {
     const snap = snapshot(saved(1), saved(2));
     const both = restorableDecks(snap, new Map([[1, track(1)], [2, track(2, { artist: null, title: "" })]]));
-    expect(rescuePromptText(both, 12 * 60 + 5)).toBe("A: Καλλιτέχνης 1 – Τίτλος 1 · B: 2.flac · πριν 12 λ.");
-    expect(rescuePromptText(both.slice(0, 1), 3)).toBe("A: Καλλιτέχνης 1 – Τίτλος 1 · μόλις τώρα");
+    expect(rescuePromptParts(both, 12 * 60 + 5)).toEqual({ decks: [{ deck: "A", name: "Καλλιτέχνης 1 – Τίτλος 1" }, { deck: "B", name: "2.flac" }], age: "πριν 12 λ." });
+    expect(rescuePromptParts(both.slice(0, 1), 3)).toEqual({ decks: [{ deck: "A", name: "Καλλιτέχνης 1 – Τίτλος 1" }], age: "μόλις τώρα" });
   });
 });
 
-test("the restore question carries the question mark, from the app's own icons", () => {
+test("the restore question carries the restore arrow in a cyan tile, a more solid fill and its decks' colours", () => {
   const hook = readFileSync(new URL("../src/lib/useDeckRescue.ts", import.meta.url), "utf8");
-  expect(hook).toContain('icon: createElement(CircleHelpFilled, { className: "size-10 text-cm-cyan", "aria-hidden": true })');
-  expect(hook).toContain('import { CircleHelpFilled } from "./icons";');
+  expect(hook).toContain('createElement("span", { className: "flex size-10 items-center justify-center rounded-xl bg-cm-cyan/15 text-cm-cyan", "aria-hidden": true },');
+  expect(hook).toContain('createElement(Restore, { className: "size-6" })');
+  expect(hook).toContain('import { Restore } from "./icons";');
+  // Each deck's letter bold and its track in the deck's colour.
+  expect(hook).toContain('const DECK_INK = { A: "text-cm-deck-a", B: "text-cm-deck-b" } as const;');
+  expect(hook).toContain("description: promptLine(offer),");
+  const css = readFileSync(new URL("../src/index.css", import.meta.url), "utf8");
+  expect(css).toContain(":root[data-see-through] .cm-toast-ask { background: var(--cm-overlay-solid); }");
+  expect(css).toContain("--cm-overlay-solid: oklch(0.275 0.009 274 / 0.82);");
+  expect(css).toContain("--cm-overlay-solid: oklch(1 0 0 / 0.82);");
 });
 
-test("the restore question waits behind the Settings window and comes back unanswered", () => {
+test("the restore question waits behind the Settings window and the command palette and comes back unanswered", () => {
   const hook = readFileSync(new URL("../src/lib/useDeckRescue.ts", import.meta.url), "utf8");
-  expect(hook).toContain('if (!isWindowOpen("settings")) promptRef.current = show();');
-  expect(hook).toContain('const settingsOpen = useWindowOpen("settings");');
+  expect(hook).toContain("if (!anyWindowOpen()) promptRef.current = show();");
+  expect(hook).toContain("const windowOpen = useAnyWindowOpen();");
+  // Any window that reports itself (lib/openWindows.ts) counts: the two that do are Settings and the palette.
+  expect(readFileSync(new URL("../src/lib/openWindows.ts", import.meta.url), "utf8")).toContain("export const anyWindowOpen = (): boolean => open.size > 0;");
   expect(hook).toMatch(/hiddenRef\.current\.add\(id\);\n\s*toast\.dismiss\(id\);/);
   expect(hook).toContain("} else if (pendingRef.current && promptRef.current == null) {");
   // Put away on purpose is not an answer; a swipe or a load is.

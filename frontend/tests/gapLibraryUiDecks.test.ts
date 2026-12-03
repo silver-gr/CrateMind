@@ -6,7 +6,7 @@ import {
   stepPlayHistory, type DeckSample, type OpenPlays, type PlayAction,
 } from "../src/lib/playHistory";
 import {
-  buildSnapshot, newRescueWriter, rescuePromptText, restorableDecks, writeDecision, type RescueTransport,
+  buildSnapshot, newRescueWriter, rescuePromptParts, restorableDecks, writeDecision, type RescueTransport,
 } from "../src/lib/deckRescue";
 import { getMixer, resetMixer } from "../src/lib/mixer";
 import type { DeckSlots } from "../src/lib/player";
@@ -216,6 +216,6 @@ describe("deck rescue: snapshot edge cases", () => {
     [23 * 3600 + 3599, "πριν 23 ώ."],
   ])("a snapshot %p s old reads «%s»", (ageS, age) => {
     const decks = restorableDecks(snapshot(saved(1), null), new Map([[1, rtrack(1, { artist: "Σταύρος Ξαρχάκος", title: "Ρεμπέτικο ♪" })]]));
-    expect(rescuePromptText(decks, ageS)).toBe(`A: Σταύρος Ξαρχάκος – Ρεμπέτικο ♪ · ${age}`);
+    expect(rescuePromptParts(decks, ageS)).toEqual({ decks: [{ deck: "A", name: "Σταύρος Ξαρχάκος – Ρεμπέτικο ♪" }], age });
   });
 });

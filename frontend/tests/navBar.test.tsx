@@ -25,7 +25,7 @@ describe("where the nav bar stands", () => {
   test("the shell pads its grid and moves its toasts by the placement", () => {
     const shell = read("../src/components/layout/AppShell.tsx");
     expect(shell).toContain("const [nav, setNav] = useState<NavPlacement>(NAV_NONE);");
-    expect(shell).toContain("const toastLift = 16 + nav.lift;");
+    expect(shell).toContain("const toastBottom = rightDown ? 16 : totalHeight + 16 + nav.lift;");
     expect(shell).toContain("style={nav.right ? { paddingRight: nav.right } : undefined}");
   });
 });
@@ -182,6 +182,9 @@ describe("see-through (the Mac app, wherever the nav bar stands)", () => {
     // Its opaque layer is a plain rule outside Tailwind's layers, which the see-through rule can replace.
     expect(css).toContain(".cm-context-menu { background: linear-gradient(var(--cm-overlay), var(--cm-overlay)), var(--cm-bg); }");
     expect(css).toContain(":root[data-see-through] .cm-nav-panel { background: var(--cm-overlay);");
+    // The auto-hiding bar slides in over the lanes and the page's text: a more solid fill (the owner, 2026-12-04).
+    expect(css).toContain(":root[data-see-through] .cm-nav-panel[data-auto-hide] { background: var(--cm-overlay-solid); }");
+    expect(bar).toContain("data-auto-hide={autoHide || undefined}");
     expect(read("../src/components/ui/context-menu.tsx")).toContain('const OPAQUE_CLASS = "cm-context-menu"\n');
     expect(bar).toContain('const PANEL = "cm-nav-panel ');
     expect(css).toContain("background-color: color-mix(in oklab, var(--cm-bg) 60%, transparent);");
@@ -207,7 +210,8 @@ describe("see-through (the Mac app, wherever the nav bar stands)", () => {
     expect(bar).toContain("bottom: DOCK_TOP,");
     // The shell says where each side ends: 0 only where a column with something in it runs on beside the dock.
     expect(shell).toContain('root.setProperty("--cm-nav-bottom-left", end((sides === "both" || sides === "left") && widths.left > 0));');
-    expect(shell).toContain('root.setProperty("--cm-nav-bottom-right", end((sides === "both" || sides === "right") && widths.right > 0));');
+    expect(shell).toContain('const rightDown = (sides === "both" || sides === "right") && widths.right > 0;');
+    expect(shell).toContain('root.setProperty("--cm-nav-bottom-right", end(rightDown));');
   });
   test("a floating bar stands under dialogs and the Settings window, and a horizontal one keeps 18 px icons", () => {
     expect(bar).toContain('"pointer-events-none fixed inset-x-0 top-(--cm-titlebar-height) z-40 flex p-2"');

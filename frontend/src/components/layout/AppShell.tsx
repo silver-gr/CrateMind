@@ -150,8 +150,13 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const leftRailHost = useCallback((host: HTMLDivElement | null) => { if (host && leftHost && leftHost.parentElement !== host) host.appendChild(leftHost); }, [leftHost]);
   // Where the folded sidebar's bar stands (lib/navBar.ts): no column on the left, room at the right edge, room under a toast.
   const [nav, setNav] = useState<NavPlacement>(NAV_NONE);
-  // How far over the dock a toast sits: 16 px, and clear of the nav bar while it is pinned at the bottom.
-  const toastLift = 16 + nav.lift;
+  // The right column runs on beside the dock to the window's bottom (dockSides) and holds a panel.
+  const rightDown = (sides === "both" || sides === "right") && widths.right > 0;
+  // Toasts stand in the window's bottom right corner (the owner, 2026-12-04): 16 px over the dock where it reaches the
+  // right edge (and clear of the nav bar while it is pinned at the bottom), else 16 px off the window's bottom, inside
+  // the right panel's column, so no wider than it (a toast must never lie over deck B's pads).
+  const toastBottom = rightDown ? 16 : totalHeight + 16 + nav.lift;
+  const toastCap = rightDown ? `${Math.max(320, Math.round(widths.right) - 32)}px` : "440px";
   // A page's left panel always stands in the left column (beside a nav strip pinned there), from top to bottom (the owner,
   // 2026-12-03). The column's host is `display: none` without one: WebKit keeps the last panel's width on the empty host
   // (lib/pageRail.tsx).
@@ -165,8 +170,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
     const root = document.documentElement.style;
     const end = (down: boolean) => (down ? "0px" : "var(--cm-player-height, 64px)");
     root.setProperty("--cm-nav-bottom-left", end((sides === "both" || sides === "left") && widths.left > 0));
-    root.setProperty("--cm-nav-bottom-right", end((sides === "both" || sides === "right") && widths.right > 0));
-  }, [sides, widths.left, widths.right]);
+    root.setProperty("--cm-nav-bottom-right", end(rightDown));
+  }, [sides, widths.left, rightDown]);
   // The rail leaves the top row to the lanes when the page column is too narrow for the facts row (RAIL_TOP_MIN_COLUMN).
   const railTop = widths.column >= RAIL_TOP_MIN_COLUMN;
   const railDown = sides === "both" || sides === "right";
@@ -243,23 +248,23 @@ export default function AppShell({ children }: { children: ReactNode }) {
           theme={theme}
           // The bottom right corner (since 2026-12-03, the owner's choice): centred, a toast lay over the Settings
           // window and its buttons. Toasts time out; a task's outcome (TASK_RESULT_TOAST) stays until closed with the X.
-          // Above the dock, so never over deck B's pads or pitch fader, and above the floating nav bar while the
-          // sidebar is folded to it (it stands 12 px over the dock and is about 46 px tall).
+          // Never over deck B's pads or pitch fader (`toastBottom`, `toastCap` above), and above the nav bar while it
+          // floats at the bottom (it stands 12 px over the dock and is about 46 px tall).
           position="bottom-right"
-          offset={{ bottom: totalHeight + toastLift, right: 16 + nav.right }}
-          mobileOffset={{ bottom: totalHeight + toastLift, right: 16 + nav.right, left: 16 }}
+          offset={{ bottom: toastBottom, right: 16 + nav.right }}
+          mobileOffset={{ bottom: toastBottom, right: 16 + nav.right, left: 16 }}
           // The widest a toast may get; each toast is as wide as its text needs (see `toast` below), against the
           // right edge of this (sonner sets `right: 0`; `ml-auto` does the same under 600 px, where it sets both sides).
           // pointer-events: a modal dialog (Settings) sets `none` on <body>, which toasts would inherit: their X and
           // actions stay clickable over it (SettingsDialog lets a click on a toast through without closing).
-          style={{ "--width": "min(560px, calc(100vw - 2rem))", pointerEvents: "auto" } as CSSProperties}
+          style={{ "--width": "min(820px, calc(100vw - 2rem))", "--cm-toast-cap": toastCap, pointerEvents: "auto" } as CSSProperties}
           toastOptions={{
             unstyled: true,
             closeButtonAriaLabel: "Κλείσιμο",
             classNames: {
               // Frosted glass like the cards; toasts stacked behind the front one hide their content (no text bleed through the glass).
               toast:
-                "cm-toast glass-strong backdrop-blur-[4px] ml-auto flex w-fit max-w-[min(440px,100%)] min-w-[min(20rem,100%)] items-center gap-3 rounded-2xl border p-4 text-cm-text *:transition-opacity *:duration-200 data-[front=false]:data-[expanded=false]:*:opacity-0",
+                "cm-toast glass-strong backdrop-blur-[4px] ml-auto flex w-fit max-w-[min(var(--cm-toast-cap),100%)] min-w-[min(20rem,100%)] items-center gap-3 rounded-2xl border p-4 text-cm-text *:transition-opacity *:duration-200 data-[front=false]:data-[expanded=false]:*:opacity-0",
               content: "min-w-0 flex-1 space-y-1",
               title: "text-sm font-medium leading-relaxed",
               description: "text-xs leading-relaxed text-cm-muted",

@@ -3,14 +3,14 @@ import { toast } from "sonner";
 import { api } from "./api";
 import { collectDeckTracks } from "./deckHistory";
 import {
-  RESCUE_PROMPT, applyMixer, buildSnapshot, newRescueWriter, rescuePromptText, restorableDecks, writeDecision,
+  RESCUE_PROMPT, applyMixer, buildSnapshot, newRescueWriter, rescuePromptParts, restorableDecks, writeDecision,
   type RestoreDeck,
 } from "./deckRescue";
 import type { MediaLike } from "./media";
 import { deckTransportOf } from "./mix/deckTransport";
-import { CircleHelpFilled } from "./icons";
+import { Restore } from "./icons";
 import { getMixer } from "./mixer";
-import { isWindowOpen, useWindowOpen } from "./openWindows";
+import { anyWindowOpen, useAnyWindowOpen } from "./openWindows";
 import { unlockPlaybackAudio } from "./playbackAudio";
 import { usePlayer } from "./player";
 import { isDeckPlayable } from "./transitions/mixable";
@@ -35,6 +35,19 @@ async function findOffer(): Promise<Offer | null> {
   return { snapshot, decks, ageS: age_s ?? 0 };
 }
 
+const DECK_INK = { A: "text-cm-deck-a", B: "text-cm-deck-b" } as const;
+
+/** The question's second line: each deck's letter bold and its track in the deck's colour (the owner, 2026-12-04), then the age. */
+function promptLine({ decks, ageS }: Offer) {
+  const parts = rescuePromptParts(decks, ageS);
+  return createElement("span", null,
+    ...parts.decks.flatMap(({ deck, name }) => [
+      createElement("span", { key: deck, className: DECK_INK[deck] }, createElement("b", { className: "mr-1.5 font-semibold" }, deck), name),
+      " · ",
+    ]),
+    parts.age);
+}
+
 // One check and one prompt per page. StrictMode mounts the effect twice in dev: both mounts share this promise, so
 // the first mount's cleanup cannot swallow the prompt.
 let offered: Promise<Offer | null> | null = null;
@@ -51,7 +64,7 @@ export function useDeckRescue() {
   loadRef.current = load;
   const writer = useRef(newRescueWriter());
   const promptRef = useRef<string | number | null>(null);
-  // While unanswered: shows the question again (after the Settings window put it away). Ids put away on purpose.
+  // While unanswered: shows the question again (after a window put it away). Ids put away on purpose.
   const pendingRef = useRef<(() => string | number) | null>(null);
   const hiddenRef = useRef(new Set<string | number>());
 
@@ -134,19 +147,22 @@ export function useDeckRescue() {
       prompted = true;
       if (slotsRef.current.A.track || slotsRef.current.B.track) return; // a deck was loaded meanwhile: its state wins
       const show = () => toast(RESCUE_PROMPT, {
-        // A question to answer, so it carries a large question mark, and it may run wider than the other toasts (to the
-        // toaster's 560 px; the others stop at 440), so the two decks' tracks read on fewer lines (the owner, 2026-12-03).
-        icon: createElement(CircleHelpFilled, { className: "size-10 text-cm-cyan", "aria-hidden": true }),
-        className: "max-w-full! [&_[data-icon]]:size-10!",
+        // A question to answer: it carries the restore arrow in a tile of the nav bar's selection tint (a filled
+        // question mark read as out of key with the app), a more solid fill than the other toasts, and it may run wider
+        // than they do (to the toaster's 820 px; the others stop at 440), so the two decks' tracks read on one line
+        // (the owner, 2026-12-03 and 12-04).
+        icon: createElement("span", { className: "flex size-10 items-center justify-center rounded-xl bg-cm-cyan/15 text-cm-cyan", "aria-hidden": true },
+          createElement(Restore, { className: "size-6" })),
+        className: "cm-toast-ask max-w-full! [&_[data-icon]]:size-10!",
         duration: Infinity,
-        description: rescuePromptText(offer.decks, offer.ageS),
+        description: promptLine(offer),
         action: { label: "Επαναφορά", onClick: () => { pendingRef.current = null; restore(offer); } },
         cancel: { label: "Όχι", onClick: () => { pendingRef.current = null; promptRef.current = null; void api.deckRescueClear().catch(() => {}); } },
-        // Swiped away or dismissed: answered, unless it was only put away while the Settings window is open.
+        // Swiped away or dismissed: answered, unless it was only put away while a window is open.
         onDismiss: t => { if (hiddenRef.current.delete(t.id)) return; pendingRef.current = null; promptRef.current = null; },
       });
       pendingRef.current = show;
-      if (!isWindowOpen("settings")) promptRef.current = show();
+      if (!anyWindowOpen()) promptRef.current = show();
     });
     return () => { cancelled = true; };
   }, []);
@@ -160,12 +176,12 @@ export function useDeckRescue() {
     promptRef.current = null;
   }, [loaded]);
 
-  // The question waits behind the Settings window (the owner, 2026-12-03): a toast cannot sit under a modal (they all
-  // stand above it, so that Settings' own toasts show), so it is put away while the window is open and shown again,
-  // still unanswered, when it closes.
-  const settingsOpen = useWindowOpen("settings");
+  // The question waits behind the Settings window and the command palette (the owner, 2026-12-03 and 12-04): a toast
+  // cannot sit under a modal (they all stand above it, so that Settings' own toasts show), so it is put away while
+  // either is open and shown again, still unanswered, when it closes.
+  const windowOpen = useAnyWindowOpen();
   useEffect(() => {
-    if (settingsOpen) {
+    if (windowOpen) {
       const id = promptRef.current;
       if (id == null) return;
       hiddenRef.current.add(id);
@@ -174,5 +190,5 @@ export function useDeckRescue() {
     } else if (pendingRef.current && promptRef.current == null) {
       promptRef.current = pendingRef.current();
     }
-  }, [settingsOpen]);
+  }, [windowOpen]);
 }

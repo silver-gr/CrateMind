@@ -125,7 +125,7 @@ export default function NavBar({ groups, position, autoHide, onSearch }: NavBarP
   // The page area between the top bar and the dock: the bar floats at its edge, and that edge is auto-hide's trigger.
   return createPortal(
     <div ref={zone} data-nav-bar-zone style={{ bottom: ZONE_BOTTOM[position] }} className={cn("pointer-events-none fixed inset-x-0 top-(--cm-titlebar-height) z-40 flex p-2", ZONE[position])}>
-      <aside ref={panel} aria-label="Μπάρα πλοήγησης" data-nav-bar={position} data-hidden={hidden || undefined}
+      <aside ref={panel} aria-label="Μπάρα πλοήγησης" data-nav-bar={position} data-auto-hide={autoHide || undefined} data-hidden={hidden || undefined}
         className={cn(PANEL, vertical ? "scroll-fade-y overflow-y-auto overflow-x-hidden" : "overflow-x-auto overflow-y-hidden", hidden && HIDDEN[position])}>
         <nav aria-label="Πλοήγηση" className={vertical ? "flex flex-col items-center gap-0.5" : "flex items-start gap-0.5"}>{entries}</nav>
       </aside>
