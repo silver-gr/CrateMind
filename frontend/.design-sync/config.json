@@ -10,7 +10,10 @@
   "cssEntry": ".design-sync/compiled.css",
   "readmeHeader": ".design-sync/conventions.md",
   "docsDir": ".design-sync/docs",
-  "guidelinesGlob": "../DESIGN.md",
+  "guidelinesGlob": [
+    "../DESIGN.md",
+    "../docs/DESIGN_PLAYBOOK.md"
+  ],
   "extraFonts": [
     ".design-sync/fonts.css"
   ],
