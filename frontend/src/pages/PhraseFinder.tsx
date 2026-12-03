@@ -124,7 +124,9 @@ export default function PhraseFinder() {
         subtitle="Πού αλλάζει κάθε κομμάτι: μέρη με και χωρίς μπάσο, και φράσεις των 8 bars μετρημένες από εκεί που μπαίνει το μπάσο."
         actions={<GlossaryLink id="phrase" />} className="px-4 sm:px-6" />
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <section aria-label="Κομμάτια" className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 px-4 pt-5 pb-4 sm:px-6">
+        {/* The list is at most 1,600 px wide (1,648 with its padding; the owner, 2026-12-03: wider, a row's name and its
+            map drift too far apart). On a window wider than that the detail panel takes the rest. */}
+        <section aria-label="Κομμάτια" className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 px-4 pt-5 pb-4 sm:px-6 lg:max-w-[1648px]">
           <SearchField value={query} onChange={e => setQuery(e.target.value)} placeholder="Αναζήτηση, όπως στη Βιβλιοθήκη (π.χ. bpm:145-150 status:approved)"
             aria-label="Αναζήτηση κομματιών" />
           {tracks && firstRowsNote(tracks.length, LIST_SIZE) && <p role="note" className="text-2xs leading-4 text-cm-muted">{firstRowsNote(tracks.length, LIST_SIZE)}</p>}
@@ -173,7 +175,7 @@ export default function PhraseFinder() {
         </section>
 
         {/* A full-height panel like the Library's and Set Builder's: a hairline, a fixed head and a fading scroll. */}
-        <section aria-label="Δομή κομματιού" className="flex min-h-0 shrink-0 flex-col border-t border-cm-border bg-cm-bg-2/40 lg:w-[460px] lg:border-t-0 lg:border-l xl:w-[540px]">
+        <section aria-label="Δομή κομματιού" className="flex min-h-0 shrink-0 flex-col border-t border-cm-border bg-cm-bg-2/40 lg:w-[max(460px,calc(100%-1648px))] lg:border-t-0 lg:border-l xl:w-[max(540px,calc(100%-1648px))]">
           {!selected ? (
             <div className="min-h-0 flex-1 overflow-y-auto p-4">
             <EmptyState icon={AudioWaveform} title="Διάλεξε κομμάτι">
@@ -200,7 +202,7 @@ export default function PhraseFinder() {
                   <>
                     <div>
                       <StructureMap sections={shown.structure.sections} duration={durationOf(selected, shown.structure)}
-                        phrases={shown.structure.phrases} anchors={shown.structure.anchors} className="h-24" />
+                        phrases={shown.structure.phrases} anchors={shown.structure.anchors} tips className="h-24" />
                       <div className="mt-1 flex justify-between font-mono text-2xs text-cm-faint tabular-nums">
                         <span>0:00</span><span>{formatClock(durationOf(selected, shown.structure))}</span>
                       </div>
