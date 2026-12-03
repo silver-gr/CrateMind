@@ -449,6 +449,23 @@
 
 html, body, #root { height: 100%; }
 
+/* A right panel (lib/pageRail.tsx) is its cards, and they all take the first card's look, the track card's strong glass
+   with its brighter border (the owner, 2026-12-03). Behind them a hairline frame in that border colour runs from the
+   panel's top to its end: the cards span the rail's width and cover it, so it shows between them and under the last.
+   The left column's host draws the same frame (AppShell, `data-page-left-rail`). */
+[data-page-rail] .glass { background: var(--cm-glass-strong); border-color: var(--cm-border-hi); box-shadow: var(--cm-elev-2); }
+[data-page-rail] > * > * { position: relative; isolation: isolate; }
+[data-page-rail] > * > *::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border: 1px solid var(--cm-border-hi);
+  border-bottom: 0;
+  border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
+}
+
 /* The Mac app's see-through (lib/seeThrough.ts): everything around the page is one see-through surface, the title bar, a
    nav strip, the page's side panels and the dock, wherever the nav bar stands (the owner, 2026-12-03). The shell holds a
    macOS material behind the page; the body gives up its fill, and the app's background layer is masked to part strength
@@ -501,7 +518,6 @@ html, body, #root { height: 100%; }
   -webkit-backdrop-filter: blur(3px);
   backdrop-filter: blur(3px);
 }
-:root[data-see-through] :is([data-page-rail], [data-page-left-panel]) .glass { box-shadow: none; }
 :root[data-see-through] .cm-dock-fill { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
 
 body {

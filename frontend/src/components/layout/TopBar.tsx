@@ -140,15 +140,30 @@ function useClock(): string {
   return now;
 }
 
+/**
+ * Where the controller status gives way, in window pixels. It stands right of REC (the owner, 2026-12-03), so it must
+ * clear the right group even beside a recording's 285 px REC: from the window's centre line, half the meter (182 px
+ * with «MAX»), 15, REC, 15, then the chip (about 180 px with the full name, 100 with «Mixtrack», 30 for the icon),
+ * against the right group's left edge (about 190 px from the edge with every button, less as they drop out). Computed,
+ * not measured. The nav bar's button on the right adds 37.5 px to the right group (75 here), the Windows caption
+ * corner 135 px (270 here).
+ */
+const CONTROLLER_TIERS = {
+  plain: { chip: "@max-[1300px]/topbar:hidden", name: "@max-[1600px]/topbar:sr-only", full: "@max-[1760px]/topbar:sr-only" },
+  navRight: { chip: "@max-[1375px]/topbar:hidden", name: "@max-[1675px]/topbar:sr-only", full: "@max-[1835px]/topbar:sr-only" },
+  windows: { chip: "@max-[1570px]/topbar:hidden", name: "@max-[1870px]/topbar:sr-only", full: "@max-[2030px]/topbar:sr-only" },
+  windowsNavRight: { chip: "@max-[1645px]/topbar:hidden", name: "@max-[1945px]/topbar:sr-only", full: "@max-[2105px]/topbar:sr-only" },
+} as const;
+
 /** Plain text that ignores the pointer, so it drags the window like the empty strip. */
-function ControllerStatus() {
+function ControllerStatus({ tiers }: { tiers: (typeof CONTROLLER_TIERS)[keyof typeof CONTROLLER_TIERS] }) {
   const connected = useMidiConnected();
   return (
-    <div className={cn(barChip, "pointer-events-none border-transparent px-1 dark:border-transparent")}>
+    <div className={cn(barChip, "pointer-events-none border-transparent px-1 dark:border-transparent", tiers.chip)}>
       <DjController aria-hidden className={cn("size-4", connected ? "text-cm-cyan" : "text-cm-faint")} />
-      {/* The controller's full name where the bar has the room (from 1,600 px), «Mixtrack» alone under that. */}
-      <span className={cn("whitespace-nowrap @max-[1250px]/topbar:sr-only", connected ? "text-cm-text" : "text-cm-faint")}>
-        {connected ? <>Mixtrack<span className="@max-[1600px]/topbar:sr-only"> Platinum FX</span></> : "Κανένα controller"}
+      {/* The controller's full name where the bar has the room, «Mixtrack» alone under that, then the icon alone. */}
+      <span className={cn("whitespace-nowrap", tiers.name, connected ? "text-cm-text" : "text-cm-faint")}>
+        {connected ? <>Mixtrack<span className={tiers.full}> Platinum FX</span></> : "Κανένα controller"}
       </span>
     </div>
   );
@@ -233,9 +248,9 @@ function useRightPanelShortcut() {
 /**
  * The top bar, in every host: a layer drawn over the 40 px title strip, which stays bare, drag-only and hidden from assistive
  * tech. The layer ignores the pointer except on its buttons, so every empty stretch still drags the window and a double-click
- * still zooms it. Left: the sidebar's show/hide button and, on a page with a left panel, that panel's; then controller status and
- * a running analysis. Centre, on the window's centre line: «Ένταση ακρόασης» with
- * the master meter, and REC to its right. Right: the page's right panel button (on a page with one; on Windows under
+ * still zooms it. Left: the nav bar's show/hide button and, on a page with a left panel, that panel's; then a running analysis
+ * or scan. Centre, on the window's centre line: «Ένταση ακρόασης» with the master meter, the wordmark to its left, and
+ * REC to its right with the controller status after it. Right: the page's right panel button (on a page with one; on Windows under
  * 1,650 px it stands after the left buttons, clear of a recording's REC), the background and theme buttons, then the clock. The
  * three panel buttons never drop out as the window narrows: a hidden panel takes no room, so they are how it comes back. The corners stay clear for the macOS traffic lights (windowed) and
  * the Windows caption buttons; macOS full screen and the web runner have neither, so the bar starts 15 px in. Every item is
@@ -269,18 +284,22 @@ export default function TopBar() {
         {/* Windows under 1,650 px: the right panel's button stands here, because between the 150 px caption corner and a
             recording's REC there is no room for it on the right (and a press there would arm REC's stop). */}
         {windows && <PagePanelBarToggle side="right" className={navRight ? "hidden @max-[1725px]/topbar:flex" : "hidden @max-[1650px]/topbar:flex"} />}
-        {/* The wordmark: the app's name in Geist on the brand's cyan-to-violet, with a glint that crosses it now and then
-            (index.css `.cm-wordmark`; still under reduced motion). Decoration that drags the window; it drops out
-            under 1,350 px, before anything the bar needs. */}
-        <span aria-hidden data-top-bar-wordmark className="cm-wordmark pointer-events-none px-1 text-base leading-none whitespace-nowrap @max-[1350px]/topbar:hidden">CrateMind</span>
-        {desktop && <ControllerStatus />}
         {analysis !== null && <AnalysisChip state={analysis} />}
         {scan !== null && <ScanChip state={scan} />}
         <div className="absolute inset-0 flex items-center justify-center @max-[875px]/topbar:static @max-[875px]/topbar:ml-1.5">
           <div className="relative flex items-center">
+            {/* The wordmark, left of the meter (the owner, 2026-12-03): the app's name in Geist on the brand's
+                cyan-to-violet, with a glint that crosses it now and then (index.css `.cm-wordmark`; still under reduced
+                motion). Decoration that drags the window; it drops out under 1,350 px, before anything the bar needs. */}
+            <div className="absolute inset-y-0 right-full mr-3 flex items-center">
+              <span aria-hidden data-top-bar-wordmark className="cm-wordmark pointer-events-none px-1 text-base leading-none whitespace-nowrap @max-[1350px]/topbar:hidden">CrateMind</span>
+            </div>
             <LoudnessBarButton outside={outside} />
-            {/* Grows to the right, so the meter never moves. */}
-            <div className="absolute inset-y-0 left-full ml-3 flex items-center"><TopBarRecord outside={outside} /></div>
+            {/* REC grows to the right, so the meter never moves; the controller status stands after it. */}
+            <div className="absolute inset-y-0 left-full ml-3 flex items-center gap-3">
+              <TopBarRecord outside={outside} />
+              {desktop && <ControllerStatus tiers={CONTROLLER_TIERS[windows ? (navRight ? "windowsNavRight" : "windows") : (navRight ? "navRight" : "plain")]} />}
+            </div>
           </div>
         </div>
         {/* Right: the page's right panel button (never dropped; on Windows under 1,650 px it stands with the left buttons), then the background, the theme and the clock, dropping out in

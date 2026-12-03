@@ -199,7 +199,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             {/* On the page's ground (as under <main>), so a left panel looks as it did in the page. */}
             {/* Rounded at the top as the right rail is: the host paints the tint, and the panel inside (host > the box made once >
                 the page's `contents` box > the panel) paints its own edge, so both take the radius. */}
-            <div ref={leftRailHost} data-page-left-rail className={cn("min-h-0 rounded-t-2xl bg-cm-bg/30 light:bg-transparent [&>*>*>*]:rounded-t-2xl", leftOccupied ? "flex" : "hidden")} />
+            <div ref={leftRailHost} data-page-left-rail className={cn("min-h-0 rounded-t-2xl border border-b-0 border-cm-border-hi bg-cm-bg/30 light:bg-transparent [&>*>*>*]:rounded-t-2xl [&>*>*>*]:border-r-0!", leftOccupied ? "flex" : "hidden")} />
           </div>
           {/* Between the side columns (over the rail too in a narrow column): the lanes, and so the playhead, centre on the width left. */}
           {twoDeck && deckViewPosition === "top" && <div className={cn("min-w-0 [grid-row:1]", railTop ? "[grid-column:2]" : "[grid-column:2/4]")}><DeckViewSlot dockHeight={stackHeight} onHeight={IGNORE_PANEL_HEIGHT} position="top" /></div>}

@@ -127,10 +127,23 @@ describe("the bar over the title strip", () => {
     const row = bar.slice(bar.indexOf('<div data-top-bar-content className={cn("@container/topbar relative flex h-full w-full items-center gap-1.5 [--spacing:0.3125rem]"'));
     const sidebarButton = row.indexOf('{!navRight && <NavBarToggle side="left" />}');
     const left = row.indexOf('<PagePanelBarToggle side="left" />');
-    const status = row.indexOf("{desktop && <ControllerStatus />}");
     expect(sidebarButton).toBeGreaterThan(-1);
     expect(left).toBeGreaterThan(sidebarButton);
-    expect(status).toBeGreaterThan(left);
+    // The wordmark stands left of the meter and the controller status right of REC (the owner, 2026-12-03), so the meter
+    // stays on the centre line whatever their widths.
+    const centre = row.slice(row.indexOf('<div className="relative flex items-center">'));
+    const wordmark = centre.indexOf('<div className="absolute inset-y-0 right-full mr-3 flex items-center">');
+    const meter = centre.indexOf("<LoudnessBarButton outside={outside} />");
+    const rec = centre.indexOf("<TopBarRecord outside={outside} />");
+    const status = centre.indexOf("{desktop && <ControllerStatus tiers={CONTROLLER_TIERS[");
+    expect(wordmark).toBeGreaterThan(-1);
+    expect(centre.indexOf("data-top-bar-wordmark")).toBeGreaterThan(wordmark);
+    expect(meter).toBeGreaterThan(centre.indexOf("data-top-bar-wordmark"));
+    expect(rec).toBeGreaterThan(meter);
+    expect(status).toBeGreaterThan(rec);
+    expect(centre).toContain('<div className="absolute inset-y-0 left-full ml-3 flex items-center gap-3">');
+    // Beside a recording's REC it must clear the right group: it gives way earlier than it did on the left.
+    expect(bar).toContain('plain: { chip: "@max-[1300px]/topbar:hidden", name: "@max-[1600px]/topbar:sr-only", full: "@max-[1760px]/topbar:sr-only" },');
     const right = row.slice(row.indexOf('<div className="ml-auto flex items-center gap-1.5">'));
     expect(right.indexOf('<PagePanelBarToggle side="right" className={windows')).toBeGreaterThan(-1);
     expect(right.indexOf('<PagePanelBarToggle side="right" className={windows')).toBeLessThan(right.indexOf("<BackgroundSettingsButton"));
@@ -149,7 +162,7 @@ describe("the bar over the title strip", () => {
     const row = bar.slice(bar.indexOf('<div data-top-bar-content className={cn("@container/topbar relative flex h-full w-full items-center gap-1.5 [--spacing:0.3125rem]"'));
     const leftTwin = row.indexOf('{windows && <PagePanelBarToggle side="right" className={navRight ? "hidden @max-[1725px]/topbar:flex" : "hidden @max-[1650px]/topbar:flex"} />}');
     expect(leftTwin).toBeGreaterThan(row.indexOf('<PagePanelBarToggle side="left" />'));
-    expect(leftTwin).toBeLessThan(row.indexOf("{desktop && <ControllerStatus />}"));
+    expect(leftTwin).toBeLessThan(row.indexOf('<div className="absolute inset-0 flex items-center justify-center'));
     expect(row).toContain('<PagePanelBarToggle side="right" className={windows ? (navRight ? "@max-[1725px]/topbar:hidden" : "@max-[1650px]/topbar:hidden") : undefined} />');
     expect(bar).toContain('const windows = host === "custom";');
   });

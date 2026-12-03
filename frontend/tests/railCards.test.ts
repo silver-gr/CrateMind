@@ -31,3 +31,18 @@ describe("right panels are their cards", () => {
     expect(sets).toContain('<aside data-rail-cards className="scroll-fade-y min-h-0 flex-1 space-y-3 overflow-y-auto">');
   });
 });
+
+describe("a right panel's cards match, over a hairline frame", () => {
+  const css = readFileSync(new URL("../src/index.css", import.meta.url), "utf8");
+  test("every card takes the first card's strong glass and brighter border", () => {
+    expect(css).toContain("[data-page-rail] .glass { background: var(--cm-glass-strong); border-color: var(--cm-border-hi); box-shadow: var(--cm-elev-2); }");
+  });
+  test("a frame in that border colour runs from the panel's top to its end, behind the cards", () => {
+    expect(css).toContain("[data-page-rail] > * > * { position: relative; isolation: isolate; }");
+    const frame = css.slice(css.indexOf("[data-page-rail] > * > *::before {"), css.indexOf("}", css.indexOf("[data-page-rail] > * > *::before {")));
+    for (const rule of ["z-index: -1;", "border: 1px solid var(--cm-border-hi);", "border-bottom: 0;", "pointer-events: none;"]) expect(frame).toContain(rule);
+    // The left column's host draws the same frame; the panel's own right border gives way there.
+    const shell = readFileSync(new URL("../src/components/layout/AppShell.tsx", import.meta.url), "utf8");
+    expect(shell).toContain("border border-b-0 border-cm-border-hi bg-cm-bg/30 light:bg-transparent [&>*>*>*]:rounded-t-2xl [&>*>*>*]:border-r-0!");
+  });
+});
