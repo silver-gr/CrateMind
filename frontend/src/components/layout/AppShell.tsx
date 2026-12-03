@@ -14,6 +14,7 @@ import AboutDialog from "../AboutDialog";
 import SettingsDialog from "../SettingsDialog";
 import InstallPrompt from "../InstallPrompt";
 import Sidebar from "./Sidebar";
+import { NAV_NONE, type NavPlacement } from "../../lib/navBar";
 import WindowControls from "./WindowControls";
 import SoftAuroraBackground from "./SoftAuroraBackground";
 import { useResizable } from "../../lib/useResizable";
@@ -137,9 +138,11 @@ export default function AppShell({ children }: { children: ReactNode }) {
     return el;
   });
   const leftRailHost = useCallback((host: HTMLDivElement | null) => { if (host && leftHost && leftHost.parentElement !== host) host.appendChild(leftHost); }, [leftHost]);
-  const [floatingSidebar, setFloatingSidebar] = useState(false);
-  // How far over the dock a toast sits: 16 px, or clear of the floating nav bar (12 px gap + about 46 px + 10 px) while it shows.
-  const toastLift = floatingSidebar ? 68 : 16;
+  // Where the folded sidebar's bar stands (lib/navBar.ts): no column on the left, room at the right edge, room under a toast.
+  const [nav, setNav] = useState<NavPlacement>(NAV_NONE);
+  const floatingSidebar = nav.floating;
+  // How far over the dock a toast sits: 16 px, and clear of the nav bar while it is pinned at the bottom.
+  const toastLift = 16 + nav.lift;
   // Whether a page's panel stands in the left column now. The column is `display: none` without one: WebKit keeps the last
   // panel's width on the empty host (lib/pageRail.tsx).
   const [leftOccupied, setLeftOccupied] = useState(false);
@@ -178,11 +181,12 @@ export default function AppShell({ children }: { children: ReactNode }) {
         <InstallPrompt />
 
         {/* sidebar or a page's left panel | top deck panel over the page | right rail, over the bottom panel, the mix strip and the dock.
-            Placement is CSS only: nothing remounts when the dock moves or the sidebar folds, unfolds or is resized. */}
-        <div className="relative z-10 grid min-h-0 flex-1 grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[auto_minmax(0,1fr)_auto_auto_auto]">
+            Placement is CSS only: nothing remounts when the dock moves or the sidebar folds, unfolds or is resized.
+            The nav bar pinned on the right stands in the padding at the grid's right edge (NavBar, a fixed strip). */}
+        <div className="relative z-10 grid min-h-0 flex-1 grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[auto_minmax(0,1fr)_auto_auto_auto]" style={nav.right ? { paddingRight: nav.right } : undefined}>
           {/* Above the panels beside it, so its resize handle stays whole next to the deck panel. */}
           <div ref={leftRef} className={cn("relative z-30 flex min-h-0 [grid-column:1]", leftRows)}>
-            <Sidebar key={profile} onFloating={setFloatingSidebar} />
+            <Sidebar key={profile} onPlacement={setNav} />
             {/* On the page's ground (as under <main>), so a left panel looks as it did in the page. */}
             {/* Rounded at the top as the right rail is: the host paints the tint, and the panel inside (host > the box made once >
                 the page's `contents` box > the panel) paints its own edge, so both take the radius. */}
@@ -225,8 +229,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
           // Above the dock, so never over deck B's pads or pitch fader, and above the floating nav bar while the
           // sidebar is folded to it (it stands 12 px over the dock and is about 46 px tall).
           position="bottom-right"
-          offset={{ bottom: totalHeight + toastLift, right: 16 }}
-          mobileOffset={{ bottom: totalHeight + toastLift, right: 16, left: 16 }}
+          offset={{ bottom: totalHeight + toastLift, right: 16 + nav.right }}
+          mobileOffset={{ bottom: totalHeight + toastLift, right: 16 + nav.right, left: 16 }}
           // The widest a toast may get; each toast is as wide as its text needs (see `toast` below), against the
           // right edge of this (sonner sets `right: 0`; `ml-auto` does the same under 600 px, where it sets both sides).
           // pointer-events: a modal dialog (Settings) sets `none` on <body>, which toasts would inherit: their X and

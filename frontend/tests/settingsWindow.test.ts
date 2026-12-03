@@ -173,7 +173,9 @@ describe("one window, mounted once", () => {
       expect(text, path).not.toMatch(/<Link[^>]*to=\{?["'`]?(\/settings|NAMES_SETTINGS_HREF|SCAN_SECTION_HREF)/);
     }
     const sidebar = read("../src/components/layout/Sidebar.tsx");
-    expect(sidebar.match(/openSettingsFromClick\(event, (item\.to|to)\)/g)?.length).toBe(2);
+    // The full sidebar's link and the folded bar's: a plain click opens the window.
+    expect(sidebar.match(/openSettingsFromClick\(event, (item\.to|to)\)/g)?.length).toBe(1);
+    expect(read("../src/components/layout/NavBar.tsx")).toContain("onClick={event => openSettingsFromClick(event, item.to)}");
     expect(read("../src/components/CommandPalette.tsx")).toContain("if (!openSettingsHref(to)) navigate(to);");
   });
 

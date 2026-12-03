@@ -40,7 +40,8 @@ describe("deck hardware look", () => {
     const shell = read("../src/components/layout/AppShell.tsx");
     const toaster = shell.slice(shell.indexOf("<Toaster"), shell.indexOf("toastOptions"));
     expect(toaster).toContain('position="bottom-right"');
-    expect(toaster).toContain("offset={{ bottom: totalHeight + toastLift, right: 16 }}");
+    // 16 px from the right edge, and clear of the nav bar while it is pinned there.
+    expect(toaster).toContain("offset={{ bottom: totalHeight + toastLift, right: 16 + nav.right }}");
     expect(toaster).toContain('"--width": "min(440px, calc(100vw - 2rem))"');
     expect(shell).toContain('"glass-strong ml-auto flex w-fit max-w-full');
     expect(shell).not.toContain("bottom-center");

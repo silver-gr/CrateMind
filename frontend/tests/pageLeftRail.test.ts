@@ -27,8 +27,9 @@ describe("a page's left panel as the main sidebar", () => {
     expect(rail).toContain("const target = toRail ? host : slot.current;");
     // `shown` is the sidebar's floating state and nothing else: the full sidebar and the icon rail keep the panels in the page.
     expect(shell).toContain("const leftRail = useMemo(() => (leftHost ? { host: leftHost, shown: floatingSidebar, occupy: setLeftOccupied } : null), [leftHost, floatingSidebar]);");
-    expect(sidebar).toContain('const dock = collapsed && collapseStyle === "dock";');
-    expect(sidebar).toContain("useLayoutEffect(() => { onFloating?.(dock); }, [dock, onFloating]);");
+    // The shell's flag is the bar's placement: every folded bar but the one pinned on the left leaves the left column free.
+    expect(shell).toContain("const floatingSidebar = nav.floating;");
+    expect(sidebar).toContain("useLayoutEffect(() => { onPlacement?.(placement); }, [placement, onPlacement]);");
   });
 
   test("the panel is moved, never remounted: one box made once, portalled into, and placed in the page or the left column", () => {
@@ -36,7 +37,7 @@ describe("a page's left panel as the main sidebar", () => {
     expect(rail).toContain("if (target && box.parentElement !== target) target.appendChild(box);");
     expect(rail).toContain('return <><div ref={slot} className="contents" />{createPortal(children, box)}</>;');
     // The shell's left host is made once and sits in the sidebar's column, after the sidebar.
-    expect(shell).toContain('<Sidebar key={profile} onFloating={setFloatingSidebar} />');
+    expect(shell).toContain('<Sidebar key={profile} onPlacement={setNav} />');
     expect(shell.indexOf("<Sidebar key={profile}")).toBeLessThan(shell.indexOf("data-page-left-rail"));
   });
 

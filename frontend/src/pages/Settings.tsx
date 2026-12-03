@@ -131,7 +131,8 @@ export default function Settings() {
   const [waveformPalette, setWaveformPalette] = usePref("waveformPalette");
   const [waveformFollowEq, setWaveformFollowEq] = usePref("waveformFollowEq");
   const [deckViewPosition, setDeckViewPosition] = usePref("deckViewPosition");
-  const [sidebarCollapseStyle, setSidebarCollapseStyle] = usePref("sidebarCollapseStyle");
+  const [navBarPosition, setNavBarPosition] = usePref("navBarPosition");
+  const [navBarAutoHide, setNavBarAutoHide] = usePref("navBarAutoHide");
   const [djTempoRange, setDjTempoRange] = usePref("djTempoRange");
   const [tempoRangeByRoot, setTempoRangeByRoot] = usePref("tempoRangeByRoot");
   const therapy = libraryProfile === "therapy";
@@ -421,14 +422,20 @@ export default function Settings() {
                   options={[{ value: "comfortable", label: "Άνετη" }, { value: "compact", label: "Συμπαγής" }]}
                 />
               </SettingRow>
-              <SettingRow label="Σύμπτυξη πλαϊνής μπάρας">
+              <SettingRow label="Θέση μπάρας πλοήγησης" help="Με την πλαϊνή μπάρα συμπτυγμένη, η πλοήγηση γίνεται μια μπάρα με εικονίδια και λεζάντες. Διάλεξε σε ποια άκρη θα στέκεται.">
                 <ChoiceGroup
-                  ariaLabel="Σύμπτυξη πλαϊνής μπάρας"
-                  value={sidebarCollapseStyle}
-                  onChange={setSidebarCollapseStyle}
-                  options={[{ value: "dock", label: "Αιωρούμενη μπάρα" }, { value: "rail", label: "Στενή πλαϊνή μπάρα" }]}
+                  ariaLabel="Θέση μπάρας πλοήγησης"
+                  value={navBarPosition}
+                  onChange={setNavBarPosition}
+                  options={[{ value: "right", label: "Δεξιά" }, { value: "left", label: "Αριστερά" }, { value: "bottom", label: "Κάτω" }]}
                 />
               </SettingRow>
+              <SettingToggle
+                label="Αυτόματη απόκρυψη της μπάρας πλοήγησης"
+                help="Η μπάρα κρύβεται μόνη της και δεν πιάνει χώρο· εμφανίζεται όταν αφήσεις τον δείκτη στην άκρη της."
+                checked={navBarAutoHide}
+                onCheckedChange={setNavBarAutoHide}
+              />
             </SettingsCard>
             <SettingsCard id={anchorDomId("waveforms")} title="Κυματομορφές" description="Πώς φαίνονται οι κυματομορφές στη μπάρα αναπαραγωγής και στα decks.">
               <SettingRow label="Χρώματα κυματομορφής" help="Στα decks, στις μικρές κυματομορφές και στο παράθυρο μετάβασης. «CrateMind»: βιολετί τα μπάσα, πράσινα neon τα μεσαία, κυανά τα πρίμα. «djay»: κόκκινα τα μπάσα, πράσινα τα μεσαία, μπλε τα πρίμα.">

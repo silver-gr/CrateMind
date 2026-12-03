@@ -744,7 +744,7 @@ body {
 }
 .cm-marquee { display: inline-block; white-space: nowrap; animation: cm-marquee 11s ease-in-out infinite; }
 
-/* Collapsed icon rail: the column changes in one step and its items fade in together (Sidebar.tsx). */
+/* The folded sidebar's pinned strip: the column changes in one step and its items fade in together (NavBar.tsx). */
 @keyframes cm-rail-in {
   from { opacity: 0; }
 }

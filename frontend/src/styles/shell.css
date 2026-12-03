@@ -16,5 +16,5 @@
   to   { clip-path: circle(150vmax at var(--cm-vt-x, 50%) var(--cm-vt-y, 50%)); }
 }
 
-/* In-app «Μειωμένη κίνηση»: the rail icons appear without the cascade (the width morph is skipped in Sidebar.tsx). */
+/* In-app «Μειωμένη κίνηση»: the pinned strip's items appear without the fade (NavBar.tsx). */
 :root[data-reduce-motion] .cm-rail-in { animation: none; }

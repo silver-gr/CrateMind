@@ -95,7 +95,7 @@ describe('dock placement', () => {
     expect(shell).toContain('const railRows = railTop ? (railDown ? "[grid-row:1/6]" : "[grid-row:1/3]") : (railDown ? "[grid-row:2/6]" : "[grid-row:2]");');
     expect(shell).toContain('const under = { both: "[grid-column:2]", left: "[grid-column:2/4]", right: "[grid-column:1/3]", none: "[grid-column:1/4]" }[sides];');
     expect(shell).toContain('<div ref={leftRef} className={cn("relative z-30 flex min-h-0 [grid-column:1]", leftRows)}>');
-    expect(shell).toContain('<Sidebar key={profile} onFloating={setFloatingSidebar} />');
+    expect(shell).toContain('<Sidebar key={profile} onPlacement={setNav} />');
     expect(shell).toContain('<div ref={leftRailHost} data-page-left-rail className={cn("min-h-0 rounded-t-2xl bg-cm-bg/30 light:bg-transparent [&>*>*>*]:rounded-t-2xl", leftOccupied ? "flex" : "hidden")} />');
     // The top panel takes the width between the side columns, so the playhead centres there.
     expect(shell).toContain('{twoDeck && deckViewPosition === "top" && <div className={cn("min-w-0 [grid-row:1]", railTop ? "[grid-column:2]" : "[grid-column:2/4]")}><DeckViewSlot dockHeight={stackHeight} onHeight={IGNORE_PANEL_HEIGHT} position="top" /></div>}');

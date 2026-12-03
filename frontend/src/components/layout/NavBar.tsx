@@ -1,0 +1,114 @@
+import { useRef } from "react";
+import { createPortal } from "react-dom";
+import { NavLink } from "react-router-dom";
+import { cn } from "../../lib/cn";
+import { PanelLeft, Search } from "../../lib/icons";
+import { NAV_BAR_WIDTH, type NavBarPosition } from "../../lib/navBar";
+import { openSettingsFromClick } from "../../lib/settingsWindow";
+import { useNavAutoHide } from "../../lib/useNavAutoHide";
+
+type NavIcon = typeof Search;
+export type NavBarItem = { to: string; label: string; short: string; icon: NavIcon };
+export type NavBarGroup = { items: NavBarItem[] };
+
+/* An item is its icon in a small tile over a one-word caption. The page you are on has the tile in the selection tint
+   and its caption in ink; nothing else is coloured. The full page name is the item's accessible name and its native
+   title (a column the pointer sweeps along, so no bubble per item). */
+const ITEM = "group/nav flex w-[72px] shrink-0 flex-col items-center gap-px rounded-lg py-0.5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cm-cyan";
+const TILE = "flex size-7 items-center justify-center rounded-lg text-cm-muted transition-colors duration-150 group-hover/nav:bg-cm-contrast/8 group-hover/nav:text-cm-text group-aria-[current=page]/nav:bg-cm-cyan/15 group-aria-[current=page]/nav:text-cm-cyan";
+const CAPTION = "max-w-full truncate px-0.5 text-2xs leading-4 text-cm-muted transition-colors duration-150 group-hover/nav:text-cm-text group-aria-[current=page]/nav:font-medium group-aria-[current=page]/nav:text-cm-text";
+
+function Face({ icon: Icon, short }: { icon: NavIcon; short: string }) {
+  return (
+    <>
+      <span className={TILE}><Icon className="size-4.5" aria-hidden="true" /></span>
+      <span className={CAPTION}>{short}</span>
+    </>
+  );
+}
+
+export interface NavBarProps {
+  groups: NavBarGroup[];
+  position: NavBarPosition;
+  autoHide: boolean;
+  /** The sidebar shortcut's text, for the «Μενού» item's title. */
+  shortcut: string;
+  onSearch: () => void;
+  onExpand: () => void;
+}
+
+/** The bar's items: the sidebar's pages by group with a hairline between groups, then search and the way back to the full sidebar. */
+export function NavBarEntries({ groups, vertical, shortcut, onSearch, onExpand }: Pick<NavBarProps, "groups" | "shortcut" | "onSearch" | "onExpand"> & { vertical: boolean }) {
+  const line = (key: string) => <span key={key} aria-hidden className={vertical ? "my-1 h-px w-8 shrink-0 bg-cm-contrast/10" : "mx-1 h-8 w-px shrink-0 self-center bg-cm-contrast/10"} />;
+  return (
+    <>
+      {groups.flatMap((group, at) => [
+        ...(at > 0 ? [line(`line-${at}`)] : []),
+        ...group.items.map(item => (
+          <NavLink key={item.to} to={item.to} onClick={event => openSettingsFromClick(event, item.to)} aria-label={item.label} title={item.label} className={ITEM}>
+            <Face icon={item.icon} short={item.short} />
+          </NavLink>
+        )),
+      ])}
+      {line("line-end")}
+      <button type="button" onClick={onSearch} aria-label="Αναζήτηση (⌘K)" title="Αναζήτηση · ⌘K" className={ITEM}><Face icon={Search} short="Αναζήτηση" /></button>
+      <button type="button" onClick={onExpand} aria-label="Ανάπτυξη πλαϊνής μπάρας" title={`Ανάπτυξη πλαϊνής μπάρας · ${shortcut}`} className={ITEM}><Face icon={PanelLeft} short="Μενού" /></button>
+    </>
+  );
+}
+
+/* A pinned side strip: flat, a hairline on its inner edge, running the height its place gives it; the list scrolls
+   (with no scrollbar: 80 px has no room for one) when the window is short. The column appears in one step and its
+   items fade in together (`cm-rail-in`, index.css). */
+const STRIP = "flex shrink-0 flex-col items-center border-cm-contrast/8 bg-cm-bg-2/40 backdrop-blur-xl";
+const STRIP_LIST = "cm-rail-in flex min-h-0 w-full flex-1 flex-col items-center gap-0.5 overflow-y-auto overflow-x-hidden py-2 scroll-fade-y [scrollbar-width:none]";
+/* The floating bar (pinned at the bottom, or any auto-hiding one): a raised rounded panel. */
+const PANEL = "pointer-events-auto max-h-full max-w-full rounded-2xl border border-cm-contrast/10 bg-cm-bg-2/85 p-1.5 shadow-cm-3 backdrop-blur-xl [scrollbar-width:none] motion-safe:transition-[opacity,translate] motion-safe:duration-(--cm-dur-fast) ease-out motion-safe:starting:opacity-0";
+/* Hidden, it is off its edge, faded out, and takes no pointer. */
+const HIDDEN: Record<NavBarPosition, string> = {
+  left: "pointer-events-none -translate-x-[calc(100%+0.5rem)] opacity-0",
+  right: "pointer-events-none translate-x-[calc(100%+0.5rem)] opacity-0",
+  bottom: "pointer-events-none translate-y-[calc(100%+0.5rem)] opacity-0",
+};
+const ZONE: Record<NavBarPosition, string> = { left: "items-center justify-start", right: "items-center justify-end", bottom: "items-end justify-center" };
+
+/**
+ * The folded sidebar (since 2026-12-03, the owner's choice; it replaced the icons-only floating bar and the icon rail):
+ * icons with a caption under each, on the right, the left or the bottom (Settings › «Εμφάνιση»), pinned or auto-hiding.
+ * Where it stands and what the shell leaves for it is `navPlacement` (lib/navBar.ts). It carries no logo.
+ */
+export default function NavBar({ groups, position, autoHide, shortcut, onSearch, onExpand }: NavBarProps) {
+  const vertical = position !== "bottom";
+  const zone = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLElement>(null);
+  const hidden = useNavAutoHide(autoHide, position, zone, panel);
+  const entries = <NavBarEntries groups={groups} vertical={vertical} shortcut={shortcut} onSearch={onSearch} onExpand={onExpand} />;
+
+  if (!autoHide && position === "left") {
+    return (
+      <aside aria-label="Μπάρα πλοήγησης" data-nav-bar="left" style={{ width: NAV_BAR_WIDTH }} className={cn(STRIP, "relative border-r")}>
+        <nav aria-label="Πλοήγηση" className={STRIP_LIST}>{entries}</nav>
+      </aside>
+    );
+  }
+  if (typeof document === "undefined") return null;
+  if (!autoHide && position === "right") {
+    // Fixed at the window's right edge, under the top bar: the shell pads its grid by the strip's width (AppShell).
+    return createPortal(
+      <aside aria-label="Μπάρα πλοήγησης" data-nav-bar="right" style={{ width: NAV_BAR_WIDTH }} className={cn(STRIP, "fixed top-(--cm-titlebar-height) right-0 bottom-0 z-40 border-l")}>
+        <nav aria-label="Πλοήγηση" className={STRIP_LIST}>{entries}</nav>
+      </aside>,
+      document.body,
+    );
+  }
+  // The page area between the top bar and the dock: the bar floats at its edge, and that edge is auto-hide's trigger.
+  return createPortal(
+    <div ref={zone} data-nav-bar-zone style={{ bottom: "var(--cm-player-height, 64px)" }} className={cn("pointer-events-none fixed inset-x-0 top-(--cm-titlebar-height) z-50 flex p-2", ZONE[position])}>
+      <aside ref={panel} aria-label="Μπάρα πλοήγησης" data-nav-bar={position} data-hidden={hidden || undefined}
+        className={cn(PANEL, vertical ? "scroll-fade-y overflow-y-auto overflow-x-hidden" : "overflow-x-auto overflow-y-hidden", hidden && HIDDEN[position])}>
+        <nav aria-label="Πλοήγηση" className={vertical ? "flex flex-col items-center gap-0.5" : "flex items-start gap-0.5"}>{entries}</nav>
+      </aside>
+    </div>,
+    document.body,
+  );
+}

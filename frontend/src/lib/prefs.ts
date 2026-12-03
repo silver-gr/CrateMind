@@ -50,7 +50,8 @@ export interface Prefs {
   waveformFollowEq: boolean; // «Η κυματομορφή ακολουθεί το EQ»: the deck lanes fade and dim a band's colour with LOW / MID / HIGH (lib/waveEq.ts); off = the stored colours
   waveformTranslucent: boolean; // deck waveform panels partly see-through («Διαφανές πάνελ κυματομορφών»)
   deckViewPosition: "top" | "bottom"; // two-deck waveform panel: under the title bar, or above the dock
-  sidebarCollapseStyle: "dock" | "rail"; // a collapsed sidebar: the floating dock, or a narrow icon rail on the left edge
+  navBarPosition: "right" | "left" | "bottom"; // where the folded sidebar's bar of icons with captions stands (lib/navBar.ts)
+  navBarAutoHide: boolean; // that bar hides by itself and comes when the pointer rests at its edge
   dockCollapsed: boolean; // bottom deck dock folded to a thin strip (decks stay mounted and keep playing)
   deckViewCollapsed: boolean; // two-deck waveform panel folded to a thin strip (waveforms unmount; playback unaffected)
   setsCandidatesFolded: boolean; // Set Builder: the candidates panel hidden (it takes no room; the top bar's button shows it)
@@ -103,7 +104,8 @@ export const DEFAULT_PREFS: Prefs = {
   waveformFollowEq: true,
   waveformTranslucent: false,
   deckViewPosition: "top",
-  sidebarCollapseStyle: "dock",
+  navBarPosition: "right",
+  navBarAutoHide: false,
   dockCollapsed: false,
   deckViewCollapsed: false,
   setsCandidatesFolded: false,

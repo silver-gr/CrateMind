@@ -1,10 +1,10 @@
 import { preferenceStorage } from "../../lib/preferenceStorage";
-import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { isMacPlatform, openSettingsFromClick } from "../../lib/settingsWindow";
-import { isSidebarShortcut, setSidebarCollapsed as setCollapsed, sidebarShortcutText, sidebarToggleLabel, toggleSidebar, useSidebarCollapsed } from "../../lib/sidebarState";
-import { PanelToggle, TipWithKey } from "../ui/PanelToggle";
+import { isSidebarShortcut, setSidebarCollapsed as setCollapsed, sidebarShortcutText, toggleSidebar, useSidebarCollapsed } from "../../lib/sidebarState";
+import { NAV_BAR_BOTTOM_CLEARANCE, navPlacement, type NavPlacement } from "../../lib/navBar";
+import NavBar from "./NavBar";
 import { motion } from "motion/react";
 import { useCapabilities, visibleNavGroups } from "../../lib/capabilities";
 import { usePref } from "../../lib/prefs";
@@ -15,9 +15,7 @@ import { cn } from "../../lib/cn";
 import MetallicPaint from "../ui/MetallicPaint";
 import { useTheme } from "../../lib/theme";
 import { ResizeHandle } from "../ui/ResizeHandle";
-import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { Kbd } from "../ui/KeyboardHint";
-import { footerIconButtonClass } from "../../lib/footerControlStyles";
 import { useResizable } from "../../lib/useResizable";
 import { hasOpenSurface } from "../../lib/keyboardGuard";
 import {
@@ -46,20 +44,22 @@ type SubItem = { to: string; label: string; icon: typeof LayoutDashboard };
 type Item = {
   to: string;
   label: string;
+  short: string; // the one-word caption under the icon in the folded bar (NavBar)
   icon: typeof LayoutDashboard;
   subItems?: SubItem[];
 };
 type Group = { heading?: string; tools?: boolean; items: Item[] }; // `tools`: heading follows the profile
 
 const GROUPS: Group[] = [
-  { items: [{ to: "/dashboard", label: "Πίνακας", icon: LayoutDashboard }] },
+  { items: [{ to: "/dashboard", label: "Πίνακας", short: "Πίνακας", icon: LayoutDashboard }] },
   {
     heading: "Βιβλιοθήκη",
     items: [
-      { to: "/library", label: "Βιβλιοθήκη", icon: LibraryIcon },
+      { to: "/library", label: "Βιβλιοθήκη", short: "Βιβλιοθήκη", icon: LibraryIcon },
       {
         to: "/collections",
         label: "Συλλογές",
+        short: "Συλλογές",
         icon: Disc3,
         subItems: [
           { to: "/provenance", label: "Προέλευση συλλογών", icon: GitBranch },
@@ -74,20 +74,20 @@ const GROUPS: Group[] = [
     heading: "Εργαλεία DJ",
     tools: true,
     items: [
-      { to: "/tag", label: "Χαρακτηρισμός tracks", icon: Tags },
-      { to: "/sets", label: "Χτίσιμο set", icon: ListMusic },
-      { to: "/energy-maps", label: "Energy Maps", icon: BarChart3 },
-      { to: "/key-harmony", label: "Key & Harmony", icon: KeyRound },
-      { to: "/tag-cloud", label: "Tag Cloud", icon: Hash },
-      { to: "/phrase-finder", label: "Phrase Finder", icon: AudioWaveform },
+      { to: "/tag", label: "Χαρακτηρισμός tracks", short: "Tagging", icon: Tags },
+      { to: "/sets", label: "Χτίσιμο set", short: "Sets", icon: ListMusic },
+      { to: "/energy-maps", label: "Energy Maps", short: "Energy", icon: BarChart3 },
+      { to: "/key-harmony", label: "Key & Harmony", short: "Key", icon: KeyRound },
+      { to: "/tag-cloud", label: "Tag Cloud", short: "Tags", icon: Hash },
+      { to: "/phrase-finder", label: "Phrase Finder", short: "Phrases", icon: AudioWaveform },
     ],
   },
   {
     heading: "Συλλογή",
     items: [
-      { to: "/duplicates", label: "Διπλότυπα", icon: Boxes },
-      { to: "/names", label: "Καθαρισμός ονομάτων", icon: Pencil },
-      { to: "/settings", label: "Ρυθμίσεις", icon: SettingsIcon },
+      { to: "/duplicates", label: "Διπλότυπα", short: "Διπλότυπα", icon: Boxes },
+      { to: "/names", label: "Καθαρισμός ονομάτων", short: "Ονόματα", icon: Pencil },
+      { to: "/settings", label: "Ρυθμίσεις", short: "Ρυθμίσεις", icon: SettingsIcon },
     ],
   },
 ];
@@ -279,67 +279,11 @@ function BrandWordmark() {
   );
 }
 
-/** Island nav button: icon only, label via tooltip on top. */
-type TipSide = "top" | "right";
-
-function IslandItem({ to, label, icon: Icon, side = "top" }: Item & { side?: TipSide }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <NavLink
-          to={to}
-          onClick={event => openSettingsFromClick(event, to)}
-          aria-label={label}
-          className={cn(footerIconButtonClass, "aria-[current=page]:bg-cm-cyan/15 aria-[current=page]:text-cm-cyan")}
-        >
-          <Icon className="h-4 w-4" />
-        </NavLink>
-      </TooltipTrigger>
-      <TooltipContent side={side}>{label}</TooltipContent>
-    </Tooltip>
-  );
-}
-
-function IslandButton({
-  onClick,
-  label,
-  tip,
-  icon: Icon,
-  side = "top",
-}: {
-  onClick: () => void;
-  label: string;
-  tip: ReactNode;
-  icon: typeof LayoutDashboard;
-  side?: TipSide;
-}) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          onClick={onClick}
-          aria-label={label}
-          className={footerIconButtonClass}
-        >
-          <Icon className="h-4 w-4" />
-        </button>
-      </TooltipTrigger>
-      <TooltipContent side={side}>{tip}</TooltipContent>
-    </Tooltip>
-  );
-}
-
-const Divider = () => <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-cm-contrast/10" />;
-const RailDivider = () => <span aria-hidden className="my-1 h-px w-5 shrink-0 bg-cm-contrast/10" />;
-
-/** The collapsed icon rail (Ρυθμίσεις > «Σύμπτυξη πλαϊνής μπάρας» = «Στενή πλαϊνή μπάρα»). */
-export const RAIL_WIDTH = 56;
-/** The floating bar's entrance: it fades in and rises 8 px (a fixed overlay, so nothing is laid out again). */
-const ISLAND_ENTER = "motion-safe:transition-[opacity,translate] motion-safe:duration-(--cm-dur-fast) ease-out motion-safe:starting:opacity-0 motion-safe:starting:translate-y-2";
-
-/** `onFloating` hears whether the sidebar shows no column of its own (the floating bar), so a page's left panel can take its place. */
-export default function Sidebar({ onFloating }: { onFloating?: (floating: boolean) => void } = {}) {
+/**
+ * `onPlacement` hears where the folded sidebar's bar stands (lib/navBar.ts): whether the sidebar shows no column on the
+ * left, so a page's left panel can take its place, and the room the shell leaves for a pinned bar.
+ */
+export default function Sidebar({ onPlacement }: { onPlacement?: (placement: NavPlacement) => void } = {}) {
   const location = useLocation();
   const capabilities = useCapabilities();
   const [profile] = usePref("libraryProfile");
@@ -347,7 +291,7 @@ export default function Sidebar({ onFloating }: { onFloating?: (floating: boolea
     group.tools ? {
       ...group,
       heading: toolsHeading(profile),
-      items: group.items.map(item => item.to === "/energy-maps" ? { ...item, label: energyMapTitle(profile) } : item),
+      items: group.items.map(item => item.to === "/energy-maps" ? { ...item, label: energyMapTitle(profile), short: profile === "therapy" ? "Συναίσθημα" : item.short } : item),
     } : group);
   // The macOS «Οθόνες» menu offers the same pages, under the same names (lib/nativeMenu.ts).
   useNativeMenuScreens(menuScreens(groups));
@@ -414,80 +358,22 @@ export default function Sidebar({ onFloating }: { onFloating?: (floating: boolea
     return () => window.removeEventListener("keydown", onKey, true);
   }, [mac]);
 
-  const [collapseStyle] = usePref("sidebarCollapseStyle");
-  const rail = collapsed && collapseStyle === "rail";
-  // The floating dock covers the bottom of the page: scroll lists that run under it pad by this much.
-  const dock = collapsed && collapseStyle === "dock";
-  // Before the first paint, so a page's left panel never starts in the wrong column.
-  useLayoutEffect(() => { onFloating?.(dock); }, [dock, onFloating]);
+  // Folded, the navigation is the bar of icons with captions (NavBar), where Settings › «Εμφάνιση» puts it.
+  const [navPosition] = usePref("navBarPosition");
+  const [navAutoHide] = usePref("navBarAutoHide");
+  const placement = useMemo(() => navPlacement(collapsed, navPosition, navAutoHide), [collapsed, navPosition, navAutoHide]);
+  // Before the first paint, so a page's left panel never starts in the wrong column and the shell's room is right at once.
+  useLayoutEffect(() => { onPlacement?.(placement); }, [placement, onPlacement]);
+  // The pinned bottom bar covers the bottom of the page: scroll lists that run under it pad by this much.
+  const island = placement.kind === "island";
   useEffect(() => {
-    if (!dock) return;
+    if (!island) return;
     const root = document.documentElement.style;
-    root.setProperty("--cm-dock-clearance", "4rem");
+    root.setProperty("--cm-dock-clearance", NAV_BAR_BOTTOM_CLEARANCE);
     return () => { root.removeProperty("--cm-dock-clearance"); };
-  }, [dock]);
-  // Collapsed + «Στενή πλαϊνή μπάρα» → an attached, scrollable icon rail on the left edge.
-  if (rail) {
-    return (
-      <aside
-        aria-label="Πλαϊνή μπάρα"
-        style={{ width: RAIL_WIDTH }}
-        className="relative flex shrink-0 flex-col items-center overflow-hidden border-r border-cm-contrast/8 bg-cm-bg-2/40 backdrop-blur-xl"
-      >
-        <span className="cm-rail-in mt-1.5 flex shrink-0">
-          <PanelToggle side="left" label={sidebarToggleLabel(true)} shortcut={shortcut} tooltipSide="right" onToggle={() => setCollapsed(false)} />
-        </span>
-        <NavLink to="/dashboard" tabIndex={-1} aria-hidden="true" className="cm-rail-in mt-1 block h-9 w-10 shrink-0">
-          <BrandMark />
-        </NavLink>
-        <span className="cm-rail-in mt-1 flex shrink-0">
-          <IslandButton onClick={openPalette} label="Αναζήτηση (⌘K)" tip="Αναζήτηση · ⌘K" icon={Search} side="right" />
-        </span>
-        <RailDivider />
-        <nav aria-label="Πλοήγηση" className="flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto overflow-x-hidden px-2 pb-3 pt-1">
-          {groups.flatMap((g, gi) => [
-            ...(gi > 0 ? [<RailDivider key={`d${gi}`} />] : []),
-            ...g.items.map((it) => (
-              <span key={it.to} className="cm-rail-in">
-                <IslandItem {...it} side="right" />
-              </span>
-            )),
-          ])}
-        </nav>
-      </aside>
-    );
-  }
-
-  // Collapsed → floating island nav bar, centered above the player dock.
+  }, [island]);
   if (collapsed) {
-    const island = (
-      <div
-        style={{ bottom: "var(--cm-player-height, 64px)" }}
-        className="pointer-events-none fixed inset-x-0 z-50 flex justify-center px-3"
-      >
-        <div className={cn("pointer-events-auto flex max-w-[calc(100vw-1.5rem)] items-center gap-1 overflow-x-auto rounded-2xl border border-cm-contrast/10 bg-cm-bg-2/85 px-2 py-1.5 shadow-cm-3 backdrop-blur-xl", ISLAND_ENTER)}>
-          <NavLink to="/dashboard" tabIndex={-1} aria-hidden="true" className="block h-8 w-9 shrink-0">
-            <BrandMark />
-          </NavLink>
-          <Divider />
-          {groups.flatMap((g, gi) => [
-            ...(gi > 0 ? [<Divider key={`d${gi}`} />] : []),
-            ...g.items.map((it) => <IslandItem key={it.to} {...it} />),
-          ])}
-
-          <Divider />
-          <IslandButton onClick={openPalette} label="Αναζήτηση (⌘K)" tip="Αναζήτηση · ⌘K" icon={Search} />
-          <IslandButton
-            onClick={() => setCollapsed(false)}
-            label="Ανάπτυξη πλαϊνής μπάρας"
-            tip={<TipWithKey shortcut={shortcut}>Ανάπτυξη πλαϊνής μπάρας</TipWithKey>}
-            icon={PanelLeft}
-          />
-        </div>
-      </div>
-    );
-
-    return typeof document !== "undefined" ? createPortal(island, document.body) : null;
+    return <NavBar groups={groups} position={navPosition} autoHide={navAutoHide} shortcut={shortcut} onSearch={openPalette} onExpand={() => setCollapsed(false)} />;
   }
 
   // Expanded → full sidebar with resizable width.

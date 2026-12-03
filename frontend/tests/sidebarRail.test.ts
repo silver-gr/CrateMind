@@ -3,36 +3,35 @@ import { readFileSync } from "node:fs";
 
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
 const sidebar = read("../src/components/layout/Sidebar.tsx");
+const bar = read("../src/components/layout/NavBar.tsx");
 const settings = read("../src/pages/Settings.tsx");
 const prefs = read("../src/lib/prefs.ts");
 const css = read("../src/index.css");
 
 describe("collapsed sidebar style", () => {
-  test("defaults to the floating dock", () => {
-    expect(prefs).toMatch(/sidebarCollapseStyle: "dock" \| "rail";/);
-    expect(prefs).toMatch(/sidebarCollapseStyle: "dock",/);
+  test("folded, the sidebar is one bar of icons with captions: on the right and pinned by default", () => {
+    expect(prefs).toMatch(/navBarPosition: "right" \| "left" \| "bottom";/);
+    expect(prefs).toMatch(/navBarPosition: "right",/);
+    expect(prefs).toMatch(/navBarAutoHide: false,/);
+    // The two older folded looks (the icons-only floating bar and the icon rail) are gone, and so is their setting.
+    expect(prefs).not.toContain("sidebarCollapseStyle");
+    expect(sidebar).not.toMatch(/IslandItem|IslandButton|RAIL_WIDTH|ISLAND_ENTER|collapseStyle/);
   });
 
-  test("Settings offers both styles in Greek", () => {
-    expect(settings).toContain('usePref("sidebarCollapseStyle")');
-    expect(settings).toContain("Σύμπτυξη πλαϊνής μπάρας");
-    expect(settings).toContain('{ value: "dock", label: "Αιωρούμενη μπάρα" }');
-    expect(settings).toContain('{ value: "rail", label: "Στενή πλαϊνή μπάρα" }');
+  test("Settings offers the bar's position and auto-hide in Greek", () => {
+    expect(settings).toContain('usePref("navBarPosition")');
+    expect(settings).toContain('usePref("navBarAutoHide")');
+    expect(settings).toContain('options={[{ value: "right", label: "Δεξιά" }, { value: "left", label: "Αριστερά" }, { value: "bottom", label: "Κάτω" }]}');
+    expect(settings).toContain('label="Αυτόματη απόκρυψη της μπάρας πλοήγησης"');
+    expect(settings).not.toContain("Σύμπτυξη πλαϊνής μπάρας");
   });
 
-  test("the rail is an attached, scrollable aside on the left with right-side tooltips", () => {
-    const start = sidebar.indexOf("if (rail) {");
-    const end = sidebar.indexOf("// Collapsed → floating island nav bar");
-    expect(start).toBeGreaterThan(-1);
-    expect(end).toBeGreaterThan(start);
-    const block = sidebar.slice(start, end);
-    expect(block).toContain("<aside");
-    expect(block).not.toContain("createPortal");
-    expect(block).toMatch(/overflow-y-auto/);
-    expect(block).toContain('side="right"');
-    expect(block).toContain('<PanelToggle side="left" label={sidebarToggleLabel(true)} shortcut={shortcut} tooltipSide="right" onToggle={() => setCollapsed(false)} />');
-    // The dock stays the other branch, unchanged.
-    expect(sidebar.slice(end)).toContain("createPortal(island, document.body)");
+  test("the sidebar hands its pages to the bar and tells the shell where the bar stands", () => {
+    expect(sidebar).toContain("const placement = useMemo(() => navPlacement(collapsed, navPosition, navAutoHide), [collapsed, navPosition, navAutoHide]);");
+    expect(sidebar).toContain("useLayoutEffect(() => { onPlacement?.(placement); }, [placement, onPlacement]);");
+    expect(sidebar).toContain("return <NavBar groups={groups} position={navPosition} autoHide={navAutoHide} shortcut={shortcut} onSearch={openPalette} onExpand={() => setCollapsed(false)} />;");
+    // Only the pinned bottom bar covers the page's bottom, so only it sets the lists' clearance.
+    expect(sidebar).toMatch(/if \(!island\) return;\s*const root = document\.documentElement\.style;\s*root\.setProperty\("--cm-dock-clearance", NAV_BAR_BOTTOM_CLEARANCE\);/);
   });
 
   test("the full sidebar has no hide button of its own: the top bar's button, the handle's click and Cmd+B fold it", () => {
@@ -48,15 +47,12 @@ describe("collapsed sidebar style", () => {
     expect(read("../src/lib/sidebarState.ts")).toContain('(isCollapsed ? "Ανάπτυξη πλαϊνής μπάρας" : "Σύμπτυξη πλαϊνής μπάρας")');
   });
 
-  test("the rail opens from the same button at its top, with search under the mark; the floating bar keeps its button", () => {
-    const rail = sidebar.slice(sidebar.indexOf("if (rail) {"), sidebar.indexOf("// Collapsed → floating island nav bar"));
-    const button = rail.indexOf('<PanelToggle side="left" label={sidebarToggleLabel(true)}');
-    expect(button).toBeGreaterThan(-1);
-    expect(button).toBeLessThan(rail.indexOf("<BrandMark />"));
-    expect(rail.indexOf('label="Αναζήτηση (⌘K)"')).toBeLessThan(rail.indexOf("<nav"));
-    expect(rail.slice(rail.indexOf("</nav>"))).not.toContain("IslandButton");
-    const island = sidebar.slice(sidebar.indexOf("// Collapsed → floating island nav bar"), sidebar.indexOf("// Expanded → full sidebar"));
-    expect(island).toMatch(/label="Ανάπτυξη πλαϊνής μπάρας"\s+tip=\{<TipWithKey shortcut=\{shortcut\}>Ανάπτυξη πλαϊνής μπάρας<\/TipWithKey>\}\s+icon=\{PanelLeft\}/);
+  test("the bar ends with search and «Μενού», which opens the full sidebar again; it carries no logo", () => {
+    const entries = bar.slice(bar.indexOf("export function NavBarEntries"), bar.indexOf("/* A pinned side strip"));
+    expect(entries.indexOf('short="Αναζήτηση"')).toBeGreaterThan(entries.indexOf("group.items.map"));
+    expect(entries.indexOf('short="Μενού"')).toBeGreaterThan(entries.indexOf('short="Αναζήτηση"'));
+    expect(entries).toContain('onClick={onExpand} aria-label="Ανάπτυξη πλαϊνής μπάρας" title={`Ανάπτυξη πλαϊνής μπάρας · ${shortcut}`}');
+    expect(bar).not.toMatch(/BrandMark|logo-mark|MetallicPaint/);
   });
 
   test("one flag folds the sidebar for every control: the header button, the handle's click, the top bar, Cmd+B and Set Builder's focus", () => {
@@ -68,23 +64,23 @@ describe("collapsed sidebar style", () => {
     expect(read("../src/pages/SetBuilder.tsx")).toContain("setSidebarCollapsed(on);");
     expect(read("../src/components/layout/TopBar.tsx")).toContain("onToggle={toggleSidebar}");
     // Folded, it is still the owner's choice in Settings: the floating bar or the icon rail.
-    expect(sidebar).toContain('const rail = collapsed && collapseStyle === "rail";');
-    expect(sidebar).toContain('const dock = collapsed && collapseStyle === "dock";');
+    expect(sidebar).toContain("navPlacement(collapsed, navPosition, navAutoHide)");
+    expect(sidebar).toContain("if (collapsed) {\n    return <NavBar ");
     // No native menu item owns the key, so the page handles it in every host.
     expect(read("../../native/src-tauri/src/lib.rs")).not.toMatch(/CmdOrCtrl\+B"/);
   });
 
   // The sidebar's column sits beside the top deck panel: a width animated there resizes both scrolling lanes
   // on every frame, and each resize clears their tiles. So the column changes in one step.
-  test("folding to the rail changes the column in one step: no width morph, no cascade", () => {
-    expect(sidebar).not.toMatch(/morph|RAIL_MORPH_MS|cascade|animationDelay|requestAnimationFrame/);
-    expect(sidebar).not.toMatch(/transition: [^\n]*width/);
-    expect(sidebar).toContain("style={{ width: RAIL_WIDTH }}");
+  test("folding changes the column in one step: no width morph, no cascade", () => {
+    expect(sidebar + bar).not.toMatch(/morph|RAIL_MORPH_MS|cascade|animationDelay|requestAnimationFrame/);
+    expect(sidebar + bar).not.toMatch(/transition: [^\n]*width/);
+    expect(bar).toContain("style={{ width: NAV_BAR_WIDTH }}");
     expect(sidebar).toContain("style={{ width }}");
   });
 
-  test("the rail's items fade in together, with no transform or blur, and reduced motion skips the fade", () => {
-    expect(sidebar).toContain('className="cm-rail-in"');
+  test("the pinned strip's items fade in together, with no transform or blur, and reduced motion skips the fade", () => {
+    expect(bar).toContain('const STRIP_LIST = "cm-rail-in flex ');
     expect(css).toMatch(/@keyframes cm-rail-in \{\s*from \{ opacity: 0; \}\s*\}/);
     expect(css).toMatch(/\.cm-rail-in \{ animation: cm-rail-in var\(--cm-dur-fast\) var\(--ease-out\) both; \}/);
     expect(css).toMatch(/prefers-reduced-motion: reduce\) \{\s*\.cm-rail-in \{ animation: none; \}/);
@@ -92,9 +88,11 @@ describe("collapsed sidebar style", () => {
     expect(shellCss).toContain(":root[data-reduce-motion] .cm-rail-in { animation: none; }");
   });
 
-  test("the floating bar fades in and rises 8 px, on its own fixed pill", () => {
-    expect(sidebar).toContain('const ISLAND_ENTER = "motion-safe:transition-[opacity,translate] motion-safe:duration-(--cm-dur-fast) ease-out motion-safe:starting:opacity-0 motion-safe:starting:translate-y-2";');
-    expect(sidebar).toMatch(/shadow-cm-3 backdrop-blur-xl", ISLAND_ENTER\)\}>/);
+  test("the floating bar fades in, and an auto-hiding one slides off its own edge, never under reduced motion", () => {
+    expect(bar).toContain("motion-safe:transition-[opacity,translate] motion-safe:duration-(--cm-dur-fast) ease-out motion-safe:starting:opacity-0");
+    expect(bar).toContain('left: "pointer-events-none -translate-x-[calc(100%+0.5rem)] opacity-0"');
+    expect(bar).toContain('right: "pointer-events-none translate-x-[calc(100%+0.5rem)] opacity-0"');
+    expect(bar).toContain('bottom: "pointer-events-none translate-y-[calc(100%+0.5rem)] opacity-0"');
   });
 
   test("«Ένταση ακρόασης» left the sidebar's three places for the top bar", () => {
