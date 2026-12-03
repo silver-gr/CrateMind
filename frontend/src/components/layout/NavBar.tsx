@@ -15,8 +15,8 @@ export type NavBarGroup = { items: NavBarItem[] };
 
 /* An item is its icon in a tile over a one-word caption. The page you are on has the tile in the selection tint
    and its caption in cyan, and so has «Αναζήτηση» or «Ρυθμίσεις» while its window is open (`data-open`); nothing
-   else is coloured. The full page name is the item's accessible name and its native
-   title (a column the pointer sweeps along, so no bubble per item). */
+   else is coloured. The full page name is the item's accessible name; no tooltip, not even the native one (the owner,
+   2026-12-03): the caption names the page. */
 const ITEM = "group/nav flex w-[72px] shrink-0 flex-col items-center gap-px rounded-lg py-0.5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cm-cyan";
 const TILE = "flex size-9 items-center justify-center rounded-lg text-cm-muted transition-colors duration-150 group-hover/nav:bg-cm-contrast/8 group-hover/nav:text-cm-text group-aria-[current=page]/nav:bg-cm-cyan/15 group-aria-[current=page]/nav:text-cm-cyan group-data-open/nav:bg-cm-cyan/15 group-data-open/nav:text-cm-cyan";
 const CAPTION = "max-w-full truncate px-0.5 text-2xs leading-4 text-cm-muted transition-colors duration-150 group-hover/nav:text-cm-text group-aria-[current=page]/nav:font-medium group-aria-[current=page]/nav:text-cm-cyan group-data-open/nav:font-medium group-data-open/nav:text-cm-cyan";
@@ -47,14 +47,14 @@ export function NavBarEntries({ groups, vertical, onSearch }: Pick<NavBarProps, 
       {groups.flatMap((group, at) => [
         ...(at > 0 ? [line(`line-${at}`)] : []),
         ...group.items.map(item => (
-          <NavLink key={item.to} to={item.to} onClick={event => openSettingsFromClick(event, item.to)} aria-label={item.label} title={item.label} className={ITEM}
+          <NavLink key={item.to} to={item.to} onClick={event => openSettingsFromClick(event, item.to)} aria-label={item.label} className={ITEM}
             data-open={item.to === SETTINGS_PATH && settingsOpen ? "" : undefined}>
             <Face icon={item.icon} short={item.short} small={!vertical} />
           </NavLink>
         )),
       ])}
       {line("line-end")}
-      <button type="button" onClick={onSearch} aria-label="Αναζήτηση (⌘K)" title="Αναζήτηση · ⌘K" className={ITEM}
+      <button type="button" onClick={onSearch} aria-label="Αναζήτηση (⌘K)" className={ITEM}
         data-open={paletteOpen ? "" : undefined}><Face icon={Search} short="Αναζήτηση" small={!vertical} /></button>
     </>
   );

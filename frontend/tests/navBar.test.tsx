@@ -69,7 +69,9 @@ describe("what the bar draws", () => {
     for (const short of ["Πίνακας", "Tagging", "Ονόματα", "Αναζήτηση"]) expect(html).toContain(`>${short}</span>`);
     expect(html).not.toContain("Μενού");
     expect(html).toContain('aria-label="Χαρακτηρισμός tracks"');
-    expect(html).toContain('title="Καθαρισμός ονομάτων"');
+    // No tooltip on an item, not even the native one: the caption names the page (the owner, 2026-12-03).
+    expect(html).not.toContain('title="Καθαρισμός ονομάτων"');
+    expect(html).not.toMatch(/<a [^>]*title=/);
     // Three hairlines: one between the two groups, one before search.
     expect(html.match(/aria-hidden="true" class="my-1 h-px w-8/g)).toHaveLength(2);
   });
@@ -121,7 +123,7 @@ describe("see-through (the Mac app, wherever the nav bar stands)", () => {
     expect(read("../../native/src-tauri/src/lib.rs")).toContain("EffectsBuilder::new().effect(Effect::FullScreenUI).state(EffectState::Active).build()");
   });
   test("everything around the page is one surface: the background stays there at part strength, whole under the page", () => {
-    expect(css).toContain(":root { --cm-see-through-keep: 0.6; --cm-see-through-top: 0.6; }");
+    expect(css).toContain(":root { --cm-see-through-keep: 0.6; --cm-see-through-top: 0.12; }");
     expect(css).toContain(":root[data-see-through] body { background: transparent; }");
     // Three mask layers: the title bar and everything under it at part strength, and the page (the shell's column
     // from under the title bar, less a left panel standing in it) at full.
@@ -136,7 +138,11 @@ describe("see-through (the Mac app, wherever the nav bar stands)", () => {
     expect(rail).toContain('root.removeProperty("--cm-page-left-inline")');
   });
   test("two groups of backgrounds: a vivid one keeps less, and least over the title bar; the Quiet Voids are balanced", () => {
-    expect(css).toContain(":root[data-see-through] .cm-background[data-vivid] { --cm-see-through-keep: 0.3; --cm-see-through-top: 0.12; }");
+    expect(css).toContain(":root[data-see-through] .cm-background[data-vivid] { --cm-see-through-keep: 0.3; }");
+    // The two whose layer already lets the desktop through keep more over the title bar.
+    expect(css).toContain(":root[data-see-through] .cm-background[data-airy] { --cm-see-through-top: 0.6; }");
+    expect(read("../src/components/layout/SoftAuroraBackground.tsx")).toContain('data-airy={(AIRY_BACKGROUNDS as readonly string[]).includes(background) ? "" : undefined}');
+    expect(read("../src/components/backgrounds/backgrounds.ts")).toContain('export const AIRY_BACKGROUNDS = ["line-spiral", "prismatic-burst-prism"] as const;');
     expect(read("../src/components/layout/SoftAuroraBackground.tsx")).toContain('data-vivid={(VIVID_BACKGROUNDS as readonly string[]).includes(background) ? "" : undefined}');
     const groups = read("../src/components/backgrounds/backgrounds.ts");
     const vivid = [...groups.slice(groups.indexOf("export const VIVID_BACKGROUNDS")).split("] as const")[0].matchAll(/"([a-z-]+)"/g)].map(m => m[1]);
@@ -151,9 +157,11 @@ describe("see-through (the Mac app, wherever the nav bar stands)", () => {
     // Floating layers: a fifth less fill than the fields, blurred 5 px; the right-click menu gives up its opaque layer.
     expect(css).toContain(":root[data-see-through] .surface-menu { -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }");
     expect(css).toContain(":root[data-see-through] :is(.cm-settings-panel, .cm-toast) { background: var(--cm-overlay); }");
-    expect(css).toContain(":root[data-see-through] .cm-context-menu { background: var(--cm-overlay) !important; }");
+    expect(css).toContain(":root[data-see-through] .cm-context-menu { background: var(--cm-overlay); }");
+    // Its opaque layer is a plain rule outside Tailwind's layers, which the see-through rule can replace.
+    expect(css).toContain(".cm-context-menu { background: linear-gradient(var(--cm-overlay), var(--cm-overlay)), var(--cm-bg); }");
     expect(css).toContain(":root[data-see-through] .cm-nav-panel { background: var(--cm-overlay);");
-    expect(read("../src/components/ui/context-menu.tsx")).toContain('const OPAQUE_CLASS = "cm-context-menu ');
+    expect(read("../src/components/ui/context-menu.tsx")).toContain('const OPAQUE_CLASS = "cm-context-menu"\n');
     expect(bar).toContain('const PANEL = "cm-nav-panel ');
     expect(css).toContain("background-color: color-mix(in oklab, var(--cm-bg) 60%, transparent);");
     expect(read("../src/components/ui/PageHeader.tsx")).toContain('"cm-page-header z-40');

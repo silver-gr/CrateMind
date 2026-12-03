@@ -42,8 +42,10 @@ describe("deck hardware look", () => {
     expect(toaster).toContain('position="bottom-right"');
     // 16 px from the right edge, and clear of the nav bar while it is pinned there.
     expect(toaster).toContain("offset={{ bottom: totalHeight + toastLift, right: 16 + nav.right }}");
-    expect(toaster).toContain('"--width": "min(440px, calc(100vw - 2rem))"');
-    expect(shell).toContain('"cm-toast glass-strong backdrop-blur-[4px] ml-auto flex w-fit max-w-full');
+    // The toaster is 560 px wide; a toast stops at 440 unless it asks for more (the deck-restore question does).
+    expect(toaster).toContain('"--width": "min(560px, calc(100vw - 2rem))"');
+    expect(shell).toContain('"cm-toast glass-strong backdrop-blur-[4px] ml-auto flex w-fit max-w-[min(440px,100%)]');
+    expect(read("../src/lib/useDeckRescue.ts")).toContain('className: "max-w-full! [&_[data-icon]]:size-10!",');
     expect(shell).not.toContain("bottom-center");
   });
   test("the mixer is 250 px: a full-height knob column per deck outside, the headphone row, the channels and a short crossfader between", () => {

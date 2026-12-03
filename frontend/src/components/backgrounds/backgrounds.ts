@@ -9,6 +9,11 @@ export const VIVID_BACKGROUNDS = [
   "heatwave", "grainient", "grainient-aurora", "grainient-neon", "iridescence", "iridescence-violet", "balatro", "aurora", "prism",
 ] as const;
 
+/** The backgrounds whose layer already lets the desktop through (thin lines on a see-through ground): the see-through
+ *  keeps more of them over the title bar than of the others (index.css `data-airy`), since they are the best integrated
+ *  as they are (the owner, 2026-12-03). */
+export const AIRY_BACKGROUNDS = ["line-spiral", "prismatic-burst-prism"] as const;
+
 export const BACKGROUND_OPTIONS = [
   { value: "quiet", label: "Quiet Void" },
   { value: "quiet-drift", label: "Quiet Void · Drift" },

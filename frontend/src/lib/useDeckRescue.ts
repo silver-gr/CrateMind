@@ -134,8 +134,10 @@ export function useDeckRescue() {
       prompted = true;
       if (slotsRef.current.A.track || slotsRef.current.B.track) return; // a deck was loaded meanwhile: its state wins
       const show = () => toast(RESCUE_PROMPT, {
-        // A question to answer, so it carries the question mark (the owner, 2026-12-03), as large as the other toasts' marks.
-        icon: createElement(CircleHelpFilled, { className: "size-5 text-cm-cyan", "aria-hidden": true }),
+        // A question to answer, so it carries a large question mark, and it may run wider than the other toasts (to the
+        // toaster's 560 px; the others stop at 440), so the two decks' tracks read on fewer lines (the owner, 2026-12-03).
+        icon: createElement(CircleHelpFilled, { className: "size-10 text-cm-cyan", "aria-hidden": true }),
+        className: "max-w-full! [&_[data-icon]]:size-10!",
         duration: Infinity,
         description: rescuePromptText(offer.decks, offer.ageS),
         action: { label: "Επαναφορά", onClick: () => { pendingRef.current = null; restore(offer); } },

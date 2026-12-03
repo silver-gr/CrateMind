@@ -160,7 +160,7 @@ describe("rescuePromptText", () => {
 
 test("the restore question carries the question mark, from the app's own icons", () => {
   const hook = readFileSync(new URL("../src/lib/useDeckRescue.ts", import.meta.url), "utf8");
-  expect(hook).toContain('icon: createElement(CircleHelpFilled, { className: "size-5 text-cm-cyan", "aria-hidden": true })');
+  expect(hook).toContain('icon: createElement(CircleHelpFilled, { className: "size-10 text-cm-cyan", "aria-hidden": true })');
   expect(hook).toContain('import { CircleHelpFilled } from "./icons";');
 });
 

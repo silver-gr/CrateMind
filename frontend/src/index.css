@@ -449,6 +449,10 @@
 
 html, body, #root { height: 100%; }
 
+/* The right-click menu's opaque panel (components/ui/context-menu.tsx): the overlay colour laid over the page background.
+   Outside Tailwind's layers on purpose, so it outranks surface-menu's own background without `!important`. */
+.cm-context-menu { background: linear-gradient(var(--cm-overlay), var(--cm-overlay)), var(--cm-bg); }
+
 /* A right panel (lib/pageRail.tsx) is its cards, and they all take the first card's look, the track card's strong glass
    with its brighter border (the owner, 2026-12-03). Behind them a hairline frame in that border colour runs from the
    panel's top to its end: the cards span the rail's width and cover it, so it shows between them and under the last.
@@ -472,10 +476,12 @@ html, body, #root { height: 100%; }
    everywhere but the page itself. Three mask layers, laid over each other: the title bar and everything under it at part
    strength, and the page at full. The page is the shell's <main> column from under the title bar (the top deck panel
    included), less a left panel that stands inside it (AppShell sets --cm-solid-*, lib/pageRail.tsx
-   --cm-page-left-inline). Backgrounds come in two groups (VIVID_BACKGROUNDS in components/backgrounds/backgrounds.ts,
-   `data-vivid` on the layer): a balanced one, the two Quiet Voids included, keeps 0.6 everywhere; a vivid one keeps 0.3,
-   and 0.12 over the title bar, where Heatwave still hid the desktop at 0.3. */
-:root { --cm-see-through-keep: 0.6; --cm-see-through-top: 0.6; }
+   --cm-page-left-inline). The title bar keeps 0.12 of the background, where Heatwave at 0.3 and the Quiet Voids and
+   Prismatic Burst · Vortex at 0.6 hid the desktop (the owner, 2026-12-03); around the page a background keeps 0.6, a vivid
+   one 0.3 (VIVID_BACKGROUNDS in components/backgrounds/backgrounds.ts, `data-vivid` on the layer). The two that already
+   let the desktop through keep 0.6 over the title bar too (AIRY_BACKGROUNDS, `data-airy`: Line Spiral and Prismatic
+   Burst · Prism, the owner's best-integrated pair). */
+:root { --cm-see-through-keep: 0.6; --cm-see-through-top: 0.12; }
 :root[data-see-through] body { background: transparent; }
 :root[data-see-through] .cm-background {
   --cm-see-through-title: linear-gradient(rgb(0 0 0 / var(--cm-see-through-top)), rgb(0 0 0 / var(--cm-see-through-top)));
@@ -491,7 +497,8 @@ html, body, #root { height: 100%; }
   -webkit-mask-position: 0 0, 0 var(--cm-titlebar-height), var(--cm-solid-x) var(--cm-titlebar-height);
   mask-position: 0 0, 0 var(--cm-titlebar-height), var(--cm-solid-x) var(--cm-titlebar-height);
 }
-:root[data-see-through] .cm-background[data-vivid] { --cm-see-through-keep: 0.3; --cm-see-through-top: 0.12; }
+:root[data-see-through] .cm-background[data-vivid] { --cm-see-through-keep: 0.3; }
+:root[data-see-through] .cm-background[data-airy] { --cm-see-through-top: 0.6; }
 /* Fills in steps, the owner's (2026-12-03): fields, selects, tab tracks, heads, the query bar and every card, the side
    panels' included (the well, the strong glass, the glass), stay the most solid, at about 60%, and so do the page headers;
    the floating layers (menus and right-click menus, select lists, popovers, dialogs, the Settings window, toasts, the
@@ -511,7 +518,7 @@ html, body, #root { height: 100%; }
 }
 :root[data-see-through] .surface-menu { -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }
 :root[data-see-through] :is(.cm-settings-panel, .cm-toast) { background: var(--cm-overlay); }
-:root[data-see-through] .cm-context-menu { background: var(--cm-overlay) !important; }
+:root[data-see-through] .cm-context-menu { background: var(--cm-overlay); }
 :root[data-see-through] .cm-nav-panel { background: var(--cm-overlay); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }
 :root[data-see-through] .cm-page-header {
   background-color: color-mix(in oklab, var(--cm-bg) 60%, transparent);

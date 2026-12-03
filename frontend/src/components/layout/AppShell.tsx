@@ -244,14 +244,14 @@ export default function AppShell({ children }: { children: ReactNode }) {
           // right edge of this (sonner sets `right: 0`; `ml-auto` does the same under 600 px, where it sets both sides).
           // pointer-events: a modal dialog (Settings) sets `none` on <body>, which toasts would inherit: their X and
           // actions stay clickable over it (SettingsDialog lets a click on a toast through without closing).
-          style={{ "--width": "min(440px, calc(100vw - 2rem))", pointerEvents: "auto" } as CSSProperties}
+          style={{ "--width": "min(560px, calc(100vw - 2rem))", pointerEvents: "auto" } as CSSProperties}
           toastOptions={{
             unstyled: true,
             closeButtonAriaLabel: "Κλείσιμο",
             classNames: {
               // Frosted glass like the cards; toasts stacked behind the front one hide their content (no text bleed through the glass).
               toast:
-                "cm-toast glass-strong backdrop-blur-[4px] ml-auto flex w-fit max-w-full min-w-[min(20rem,100%)] items-center gap-3 rounded-2xl border p-4 text-cm-text *:transition-opacity *:duration-200 data-[front=false]:data-[expanded=false]:*:opacity-0",
+                "cm-toast glass-strong backdrop-blur-[4px] ml-auto flex w-fit max-w-[min(440px,100%)] min-w-[min(20rem,100%)] items-center gap-3 rounded-2xl border p-4 text-cm-text *:transition-opacity *:duration-200 data-[front=false]:data-[expanded=false]:*:opacity-0",
               content: "min-w-0 flex-1 space-y-1",
               title: "text-sm font-medium leading-relaxed",
               description: "text-xs leading-relaxed text-cm-muted",
