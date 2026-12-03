@@ -186,7 +186,9 @@ A check that cannot measure reports UNKNOWN, never a pass: a test, harness, QA s
 
 History uses imperative, intent-style subjects such as `Add CrateMind v1.1...` with concise bodies explaining backend/frontend impact, data-safety and tests. Follow that pattern; include constraints, rejected alternatives and tested/not-tested notes when useful. PRs should summarise user-visible behaviour, data-safety impact, commands run, and screenshots for UI changes.
 
-**Post-feature commit & desktop rebuild:** After completing a feature or non-trivial fix (not minor tweaks), commit the session's changes (no AI/Codex attribution) and rebuild the local macOS preview app from that commit via `.omc/build-from-clean-copy.sh <commit>` — **only if CrateMind is not currently running** (check `pgrep -f 'cratemind-native|cratemind-backend'` first; the script also refuses to overwrite a running app and exits 3/4 if open). If the app is running, leave the rebuild to the user and mention it.
+**Attribution:** a commit made by Claude keeps its `Co-Authored-By: Claude … <noreply@anthropic.com>` trailer, and the `Claude-Session:` line when the harness gives one: the owner uses it to tell Claude's work from other agents' (his rule, confirmed 2026-12-03). Other agents add no attribution line of their own.
+
+**Post-feature commit & desktop rebuild:** After completing a feature or non-trivial fix (not minor tweaks), commit the session's changes and rebuild the local macOS preview app from that commit via `.omc/build-from-clean-copy.sh <commit>` — **only if CrateMind is not currently running** (check `pgrep -f 'cratemind-native|cratemind-backend'` first; the script also refuses to overwrite a running app and exits 3/4 if open). If the app is running, leave the rebuild to the user and mention it.
 
 ## Versioning & Releases
 
