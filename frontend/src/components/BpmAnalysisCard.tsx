@@ -296,8 +296,8 @@ export function BpmAnalysisCard({ job, busy, canAnalyze, onRunAnalyze }: Props) 
           <SheetHeader className="border-b border-cm-contrast/8 px-5 py-4">
             <SheetTitle className="text-cm-text">Έλεγχος διαφωνιών BPM</SheetTitle>
             <SheetDescription className="text-xs text-cm-faint">
-              Διάλεξε ανακαλυφθέν BPM. Η επιλογή αποθηκεύεται ως manual consensus χωρίς
-              αλλαγή στο audio file ή στα embedded tags.
+              Διάλεξε ανακαλυφθέν BPM. Η επιλογή αποθηκεύεται ως χειροκίνητη τιμή, χωρίς
+              αλλαγή στο αρχείο ήχου ή στα tags του.
             </SheetDescription>
           </SheetHeader>
 
