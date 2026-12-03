@@ -2,12 +2,12 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { CLICK_SLOP_PX, pressIsClick } from "../src/lib/useResizable";
 import { claimPagePanel, pagePanelsSnapshot, panelToggleLabel, reportPagePanel, togglePagePanel } from "../src/lib/pagePanels";
-import { isSidebarShortcut, sidebarShortcutText, sidebarToggleLabel } from "../src/lib/sidebarState";
+import { isNavBarShortcut, navBarShortcutText, navBarToggleLabel } from "../src/lib/navBarState";
 import { HANDLE_CLICK_TIP, HANDLE_DRAG_TIP, HANDLE_RESET_TIP } from "../src/components/ui/ResizeHandle";
 import { isRightPanelShortcut, rightPanelShortcutText } from "../src/lib/pagePanels";
 
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
-const key = (over: Partial<Parameters<typeof isSidebarShortcut>[0]>) =>
+const key = (over: Partial<Parameters<typeof isNavBarShortcut>[0]>) =>
   ({ key: "b", code: "KeyB", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, repeat: false, ...over });
 
 describe("a resize handle's press: a click folds the panel, a drag resizes it", () => {
@@ -30,7 +30,7 @@ describe("a resize handle's press: a click folds the panel, a drag resizes it", 
     // Enter on the focused handle still resets a clickable one.
     expect(hook).toContain('else if (e.key === "Enter") next = initial;');
   });
-  test("the tooltip's lines, with Cmd+B on the app sidebar's handle and Cmd+. on the right panels' handles", () => {
+  test("the tooltip's lines, with Cmd+. on the right panels' handles", () => {
     expect(HANDLE_CLICK_TIP).toBe("Κλικ για σύμπτυξη");
     expect(HANDLE_DRAG_TIP).toBe("Σύρε για αλλαγή πλάτους");
     expect(HANDLE_RESET_TIP).toBe("Δεξί κλικ για αρχικό πλάτος");
@@ -39,9 +39,10 @@ describe("a resize handle's press: a click folds the panel, a drag resizes it", 
     expect(handle).toContain('import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";');
     expect(handle).toContain('title={collapse ? undefined : "Σύρετε για αλλαγή μεγέθους · διπλό ή δεξί κλικ για επαναφορά"}');
     expect(handle).toContain("<Tooltip open={isDragging ? false : undefined}>");
-    const users = ["../src/components/layout/Sidebar.tsx", "../src/components/library/LibrarySidePanel.tsx", "../src/pages/Library.tsx", "../src/pages/SetBuilder.tsx", "../src/pages/TaggingQueue.tsx"];
+    // The nav bar has no handle (it is not resized), so no handle names Cmd+B any more.
+    const users = ["../src/components/library/LibrarySidePanel.tsx", "../src/pages/Library.tsx", "../src/pages/SetBuilder.tsx", "../src/pages/TaggingQueue.tsx"];
     const withShortcut = users.filter(path => /collapse=\{\{ side: "(left|right)", shortcut \}\}/.test(read(path)));
-    expect(withShortcut).toEqual(["../src/components/layout/Sidebar.tsx"]);
+    expect(withShortcut).toEqual([]);
     const withRightKey = users.filter(path => read(path).includes('collapse={{ side: "left", shortcut: RIGHT_PANEL_KEY }}'));
     expect(withRightKey).toEqual(["../src/pages/Library.tsx", "../src/pages/SetBuilder.tsx", "../src/pages/TaggingQueue.tsx"]);
     for (const path of users) expect(read(path), path).toMatch(/collapse=\{\{ side: "(left|right)"/);
@@ -60,34 +61,34 @@ describe("a resize handle's press: a click folds the panel, a drag resizes it", 
   });
 });
 
-describe("Cmd+B folds and unfolds the sidebar", () => {
+describe("Cmd+B shows and hides the nav bar", () => {
   test("Cmd+B on a Mac, Ctrl+B elsewhere, on the B key whatever the layout types", () => {
-    expect(isSidebarShortcut(key({ metaKey: true }), true)).toBe(true);
-    expect(isSidebarShortcut(key({ ctrlKey: true }), false)).toBe(true);
-    expect(isSidebarShortcut(key({ metaKey: true, key: "β" }), true)).toBe(true); // Greek layout
-    expect(isSidebarShortcut({ key: "B", metaKey: true, ctrlKey: false, altKey: false, shiftKey: false }, true)).toBe(true);
+    expect(isNavBarShortcut(key({ metaKey: true }), true)).toBe(true);
+    expect(isNavBarShortcut(key({ ctrlKey: true }), false)).toBe(true);
+    expect(isNavBarShortcut(key({ metaKey: true, key: "β" }), true)).toBe(true); // Greek layout
+    expect(isNavBarShortcut({ key: "B", metaKey: true, ctrlKey: false, altKey: false, shiftKey: false }, true)).toBe(true);
     // The other platform's modifier, both, or none.
-    expect(isSidebarShortcut(key({ ctrlKey: true }), true)).toBe(false);
-    expect(isSidebarShortcut(key({ metaKey: true }), false)).toBe(false);
-    expect(isSidebarShortcut(key({ metaKey: true, ctrlKey: true }), true)).toBe(false);
-    expect(isSidebarShortcut(key({}), true)).toBe(false);
+    expect(isNavBarShortcut(key({ ctrlKey: true }), true)).toBe(false);
+    expect(isNavBarShortcut(key({ metaKey: true }), false)).toBe(false);
+    expect(isNavBarShortcut(key({ metaKey: true, ctrlKey: true }), true)).toBe(false);
+    expect(isNavBarShortcut(key({}), true)).toBe(false);
     // Shift, Alt, a held key, another key.
-    expect(isSidebarShortcut(key({ metaKey: true, shiftKey: true }), true)).toBe(false);
-    expect(isSidebarShortcut(key({ metaKey: true, altKey: true }), true)).toBe(false);
-    expect(isSidebarShortcut(key({ metaKey: true, repeat: true }), true)).toBe(false);
-    expect(isSidebarShortcut(key({ metaKey: true, key: "v", code: "KeyV" }), true)).toBe(false);
+    expect(isNavBarShortcut(key({ metaKey: true, shiftKey: true }), true)).toBe(false);
+    expect(isNavBarShortcut(key({ metaKey: true, altKey: true }), true)).toBe(false);
+    expect(isNavBarShortcut(key({ metaKey: true, repeat: true }), true)).toBe(false);
+    expect(isNavBarShortcut(key({ metaKey: true, key: "v", code: "KeyV" }), true)).toBe(false);
   });
   test("it does nothing while a dialog or menu is open, so the floating bar never lands over Settings' backdrop", () => {
     const sidebar = read("../src/components/layout/Sidebar.tsx");
-    expect(sidebar).toContain("if (event.defaultPrevented || !isSidebarShortcut(event, mac) || hasOpenSurface()) return;");
+    expect(sidebar).toContain("if (event.defaultPrevented || !isNavBarShortcut(event, mac) || hasOpenSurface()) return;");
     expect(sidebar).toContain('import { hasOpenSurface } from "../../lib/keyboardGuard";');
   });
   test("the tooltips and the shortcuts sheet show it", () => {
-    expect(sidebarShortcutText(true)).toBe("⌘B");
-    expect(sidebarShortcutText(false)).toBe("Ctrl+B");
-    expect(sidebarToggleLabel(false)).toBe("Σύμπτυξη πλαϊνής μπάρας");
-    expect(sidebarToggleLabel(true)).toBe("Ανάπτυξη πλαϊνής μπάρας");
-    expect(read("../src/components/ShortcutsDialog.tsx")).toContain('<KeyboardHint keys={["⌘", "B"]} label="Πλαϊνή μπάρα: σύμπτυξη / ανάπτυξη" />');
+    expect(navBarShortcutText(true)).toBe("⌘B");
+    expect(navBarShortcutText(false)).toBe("Ctrl+B");
+    expect(navBarToggleLabel(false)).toBe("Απόκρυψη μπάρας πλοήγησης");
+    expect(navBarToggleLabel(true)).toBe("Εμφάνιση μπάρας πλοήγησης");
+    expect(read("../src/components/ShortcutsDialog.tsx")).toContain('<KeyboardHint keys={["⌘", "B"]} label="Μπάρα πλοήγησης: εμφάνιση / απόκρυψη" />');
   });
 });
 

@@ -1,11 +1,9 @@
-import { preferenceStorage } from "../../lib/preferenceStorage";
-import { useEffect, useLayoutEffect, useMemo, useState } from "react";
-import { NavLink, useLocation } from "react-router-dom";
-import { isMacPlatform, openSettingsFromClick } from "../../lib/settingsWindow";
-import { isSidebarShortcut, setSidebarCollapsed as setCollapsed, sidebarShortcutText, toggleSidebar, useSidebarCollapsed } from "../../lib/sidebarState";
+import { useEffect, useLayoutEffect, useMemo } from "react";
+import { useLocation } from "react-router-dom";
+import { isMacPlatform } from "../../lib/settingsWindow";
+import { isNavBarShortcut, toggleNavBar, useNavBarHidden } from "../../lib/navBarState";
 import { NAV_BAR_BOTTOM_CLEARANCE, navPlacement, type NavPlacement } from "../../lib/navBar";
 import NavBar from "./NavBar";
-import { motion } from "motion/react";
 import { useCapabilities, visibleNavGroups } from "../../lib/capabilities";
 import { usePref } from "../../lib/prefs";
 import { menuScreens, useNativeMenuScreens } from "../../lib/nativeMenu";
@@ -14,15 +12,11 @@ import { energyMapTitle } from "../../lib/energyMapAxes";
 import { cn } from "../../lib/cn";
 import MetallicPaint from "../ui/MetallicPaint";
 import { useTheme } from "../../lib/theme";
-import { ResizeHandle } from "../ui/ResizeHandle";
-import { Kbd } from "../ui/KeyboardHint";
-import { useResizable } from "../../lib/useResizable";
 import { hasOpenSurface } from "../../lib/keyboardGuard";
 import {
   AudioWaveform,
   BarChart3,
   Boxes,
-  ChevronDown,
   Disc3,
   GitBranch,
   Hash,
@@ -31,8 +25,6 @@ import {
   LayoutDashboard,
   LibraryIcon,
   ListMusic,
-  PanelLeft,
-  Search,
   SettingsIcon,
   ShieldCheck,
   SlidersHorizontal,
@@ -40,11 +32,11 @@ import {
   Pencil,
 } from "../../lib/icons";
 
-type SubItem = { to: string; label: string; icon: typeof LayoutDashboard };
+type SubItem = { to: string; label: string; short: string; icon: typeof LayoutDashboard };
 type Item = {
   to: string;
   label: string;
-  short: string; // the one-word caption under the icon in the folded bar (NavBar)
+  short: string; // the one-word caption under the icon in the bar (NavBar)
   icon: typeof LayoutDashboard;
   subItems?: SubItem[];
 };
@@ -62,10 +54,10 @@ const GROUPS: Group[] = [
         short: "Συλλογές",
         icon: Disc3,
         subItems: [
-          { to: "/provenance", label: "Προέλευση συλλογών", icon: GitBranch },
-          { to: "/recovery", label: "Πληρότητα & ανάκτηση", icon: ShieldCheck },
-          { to: "/canonical", label: "Μεταδεδομένα & καλλιτέχνες", icon: SlidersHorizontal },
-          { to: "/unified", label: "Ενοποιημένη βιβλιοθήκη", icon: Layers },
+          { to: "/provenance", label: "Προέλευση συλλογών", short: "Προέλευση", icon: GitBranch },
+          { to: "/recovery", label: "Πληρότητα & ανάκτηση", short: "Ανάκτηση", icon: ShieldCheck },
+          { to: "/canonical", label: "Μεταδεδομένα & καλλιτέχνες", short: "Metadata", icon: SlidersHorizontal },
+          { to: "/unified", label: "Ενοποιημένη βιβλιοθήκη", short: "Ενοποίηση", icon: Layers },
         ],
       },
     ],
@@ -92,123 +84,7 @@ const GROUPS: Group[] = [
   },
 ];
 
-/**
- * The sidebar's width, also its narrowest: 150 px under the old 330 would cut the longest labels. On one line, border
- * included, «Χαρακτηρισμός tracks» needs 225 px and «Χάρτης συναισθήματος» (therapy profile) 234, so that row runs 1 px
- * into the nav's padding; while the nav scrolls, its 10 px scrollbar takes width and the two rows run 2 and 11 px into it.
- * The text is never cut (measured in Chrome). Sub-items wrap instead (the longest, «Μεταδεδομένα & καλλιτέχνες», would need 271).
- */
-export const SIDEBAR_WIDTH = 232;
-/** The widest drag. Under the old 330–350 px range, so a width stored before 2026-11-27 falls back to SIDEBAR_WIDTH. */
-export const SIDEBAR_MAX_WIDTH = 300;
-
 const openPalette = () => window.dispatchEvent(new Event("cm:palette"));
-
-/** Full sidebar nav row: icon + label, active accent bar, and optional sub-items. */
-function NavItem({
-  item,
-  isExpanded,
-  onToggleExpand,
-  onSelect,
-}: {
-  item: Item;
-  isExpanded?: boolean;
-  onToggleExpand?: (e: React.MouseEvent) => void;
-  onSelect?: () => void;
-}) {
-  const Icon = item.icon;
-  const hasSubItems = Boolean(item.subItems && item.subItems.length > 0);
-
-  return (
-    <div className="flex flex-col gap-0.5">
-      <div className="group/row relative flex items-center">
-        <NavLink
-          to={item.to}
-          // «Ρυθμίσεις» opens the Settings window over the page; the link stays for a new tab and the native QA.
-          onClick={event => { if (!openSettingsFromClick(event, item.to)) onSelect?.(); }}
-          className={({ isActive }) =>
-            cn(
-              "group relative flex flex-1 items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-[background-color,color] duration-150",
-              hasSubItems && "pr-8",
-              isActive
-                ? "bg-cm-contrast/8 font-medium text-cm-text"
-                : "text-cm-muted hover:bg-cm-contrast/5 hover:text-cm-text",
-            )
-          }
-        >
-          {({ isActive }) => (
-            <>
-              {/* One shared accent bar that glides to the active row (MotionConfig makes it instant under reduced motion). */}
-              {isActive && (
-                <motion.span
-                  layoutId="cm-nav-indicator"
-                  aria-hidden
-                  transition={{ type: "spring", duration: 0.3, bounce: 0.15 }}
-                  className="absolute inset-y-0 left-0 my-auto h-4 w-0.5 rounded-full bg-cm-cyan"
-                />
-              )}
-              <Icon className={cn("h-4 w-4 shrink-0", isActive && "text-cm-cyan")} />
-              <span className="truncate">{item.label}</span>
-            </>
-          )}
-        </NavLink>
-
-        {hasSubItems && (
-          <button
-            type="button"
-            onClick={onToggleExpand}
-            aria-label={isExpanded ? "Σύμπτυξη υπο-ενοτήτων" : "Ανάπτυξη υπο-ενοτήτων"}
-            className="absolute right-1.5 top-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-lg text-cm-muted/70 transition hover:bg-cm-contrast/10 hover:text-cm-text"
-          >
-            <ChevronDown
-              className={cn(
-                "h-3.5 w-3.5 transition-transform duration-200",
-                isExpanded && "rotate-180 text-cm-cyan",
-              )}
-            />
-          </button>
-        )}
-      </div>
-
-      {hasSubItems && isExpanded && (
-        <div className="ml-5 flex flex-col gap-0.5 border-l border-cm-contrast/10 pl-2.5 py-0.5">
-          {item.subItems!.map((sub) => {
-            const SubIcon = sub.icon;
-            return (
-              <NavLink
-                key={sub.to}
-                to={sub.to}
-                className={({ isActive }) =>
-                  cn(
-                    "group relative flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs transition-[background-color,color] duration-150",
-                    isActive
-                      ? "bg-cm-cyan/15 font-medium text-cm-cyan"
-                      : "text-cm-muted hover:bg-cm-contrast/5 hover:text-cm-text",
-                  )
-                }
-              >
-                {({ isActive }) => (
-                  <>
-                    <SubIcon
-                      className={cn(
-                        "h-3.5 w-3.5 shrink-0 transition-opacity",
-                        isActive
-                          ? "opacity-100 text-cm-cyan"
-                          : "opacity-60 group-hover:opacity-100",
-                      )}
-                    />
-                    {/* Wraps rather than cuts: at the narrow width the longest sub-item takes two lines. */}
-                    <span className="leading-snug">{sub.label}</span>
-                  </>
-                )}
-              </NavLink>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
 
 /** The logo symbol. Swap the file at this path for a new export; no other change is needed. */
 // Vector symbol (hand-redrawn ink paths); "/logo-mark.png" is the earlier raster silhouette.
@@ -257,31 +133,14 @@ export function BrandMark({ dpr }: { dpr?: number } = {}) {
   );
 }
 
-/** «CrateMind» wordmark in Metallic Paint text mode: the user's "liquid" settings in Geist, in white. */
-function BrandWordmark() {
-  const [theme] = useTheme();
-  return (
-    <MetallicPaint
-      text="CrateMind"
-      fontFamily="'Geist Variable', system-ui, sans-serif"
-      fontWeight={800}
-      color="#ffffff"
-      density={0.8}
-      softness={0.18}
-      dispersion={0.2}
-      distortion={0.48}
-      edgeBend={0.32}
-      angle={102}
-      speed={0.95}
-      scale={1.03} // kept from the Inter version so the wordmark stays as large (the preset's 0.49 suits its 300px demo box)
-      lightMode={theme === "light"}
-    />
-  );
-}
+/** «Συλλογές» and its four pages: while one of them is open, the four stand after «Συλλογές» in the bar. */
+const COLLECTION_ROUTES = ["/collections", "/provenance", "/recovery", "/canonical", "/unified"];
 
 /**
- * `onPlacement` hears where the folded sidebar's bar stands (lib/navBar.ts): whether the sidebar shows no column on the
- * left, so a page's left panel can take its place, and the room the shell leaves for a pinned bar.
+ * The app's navigation: the bar of icons with captions (NavBar), where Settings › «Εμφάνιση» puts it. The file keeps
+ * its name from the full sidebar it replaced on 2026-12-03 (the owner's choice: only the bar remains). `onPlacement`
+ * hears where the bar stands (lib/navBar.ts): whether it leaves the left column to a page's left panel, and the room
+ * the shell keeps for a pinned bar.
  */
 export default function Sidebar({ onPlacement }: { onPlacement?: (placement: NavPlacement) => void } = {}) {
   const location = useLocation();
@@ -296,72 +155,26 @@ export default function Sidebar({ onPlacement }: { onPlacement?: (placement: Nav
   // The macOS «Οθόνες» menu offers the same pages, under the same names (lib/nativeMenu.ts).
   useNativeMenuScreens(menuScreens(groups));
 
-  // One flag for every control that folds the sidebar (lib/sidebarState.ts): this header's button, the handle's click, the top
-  // bar's button, Cmd+B and Set Builder's «Εστίαση στο set».
-  const collapsed = useSidebarCollapsed();
+  // One flag shows and hides the bar (lib/navBarState.ts): the top bar's button, Cmd+B and Set Builder's «Εστίαση στο set».
+  const hidden = useNavBarHidden();
   const mac = isMacPlatform();
-  const shortcut = sidebarShortcutText(mac);
 
-  const [collectionsExpanded, setCollectionsExpanded] = useState(() => {
-    if (typeof window === "undefined") return false;
-    return preferenceStorage.getItem("cm:sidebar-collections-expanded") === "1";
-  });
-
-  const isCollectionsRoute = [
-    "/collections",
-    "/provenance",
-    "/recovery",
-    "/canonical",
-    "/unified",
-  ].some((route) => location.pathname === route || location.pathname.startsWith(`${route}/`));
-
-  useEffect(() => {
-    if (isCollectionsRoute) {
-      setCollectionsExpanded(true);
-    }
-  }, [location.pathname, isCollectionsRoute]);
-
-  const toggleCollections = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setCollectionsExpanded((prev) => {
-      const next = !prev;
-      preferenceStorage.setItem("cm:sidebar-collections-expanded", next ? "1" : "0");
-      return next;
-    });
-  };
-
-  const {
-    size: width,
-    isDragging,
-    handleProps,
-  } = useResizable({
-    direction: "horizontal",
-    initial: SIDEBAR_WIDTH,
-    min: SIDEBAR_WIDTH,
-    max: SIDEBAR_MAX_WIDTH,
-    storageKey: "cm:sidebar-width",
-    // A click on the handle folds the sidebar; a drag resizes it.
-    onClick: () => setCollapsed(true),
-  });
-
-  // Cmd+B (Mac) / Ctrl+B folds and unfolds it, in text fields too: the app has no rich text, so no field wants the key for
+  // Cmd+B (Mac) / Ctrl+B shows and hides it, in text fields too: the app has no rich text, so no field wants the key for
   // bold. No native menu item owns it (native/src-tauri/src/lib.rs), so the page handles it in every host. Not while a dialog
-  // or menu is open (Settings included): the floating bar would paint over the modal's backdrop and take its clicks.
+  // or menu is open (Settings included): a floating bar would paint over the modal's backdrop and take its clicks.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || !isSidebarShortcut(event, mac) || hasOpenSurface()) return;
+      if (event.defaultPrevented || !isNavBarShortcut(event, mac) || hasOpenSurface()) return;
       event.preventDefault();
-      toggleSidebar();
+      toggleNavBar();
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, [mac]);
 
-  // Folded, the navigation is the bar of icons with captions (NavBar), where Settings › «Εμφάνιση» puts it.
   const [navPosition] = usePref("navBarPosition");
   const [navAutoHide] = usePref("navBarAutoHide");
-  const placement = useMemo(() => navPlacement(collapsed, navPosition, navAutoHide), [collapsed, navPosition, navAutoHide]);
+  const placement = useMemo(() => navPlacement(hidden, navPosition, navAutoHide), [hidden, navPosition, navAutoHide]);
   // Before the first paint, so a page's left panel never starts in the wrong column and the shell's room is right at once.
   useLayoutEffect(() => { onPlacement?.(placement); }, [placement, onPlacement]);
   // The pinned bottom bar covers the bottom of the page: scroll lists that run under it pad by this much.
@@ -372,69 +185,9 @@ export default function Sidebar({ onPlacement }: { onPlacement?: (placement: Nav
     root.setProperty("--cm-dock-clearance", NAV_BAR_BOTTOM_CLEARANCE);
     return () => { root.removeProperty("--cm-dock-clearance"); };
   }, [island]);
-  if (collapsed) {
-    return <NavBar groups={groups} position={navPosition} autoHide={navAutoHide} shortcut={shortcut} onSearch={openPalette} onExpand={() => setCollapsed(false)} />;
-  }
+  if (hidden) return null;
 
-  // Expanded → full sidebar with resizable width.
-  return (
-    <aside
-      style={{ width }}
-      className="relative flex shrink-0 flex-col border-r border-cm-contrast/8 bg-cm-bg-2/40 backdrop-blur-xl"
-    >
-      <ResizeHandle
-        orientation="vertical"
-        isDragging={isDragging}
-        ariaLabel="Αλλαγή πλάτους αριστερής μπάρας"
-        className="absolute -right-1.5 top-0 bottom-0 z-30"
-        collapse={{ side: "right", shortcut }}
-        {...handleProps}
-      />
-      {/* No hide button of its own: the top bar's sidebar button sits right above (the owner's choice, 2026-11-29), and a
-          click on the resize handle and Cmd+B fold it too. */}
-      <div className="shrink-0 px-3 pt-3">
-        {/* Brand block scales with the window height so short windows keep more nav rows (270:70 wordmark ratio kept). Every
-            size is 0.64 of the 330 px sidebar's, so at its widest the wordmark keeps its 30 px from the sidebar's edges. */}
-        <div className="mb-3 flex flex-col items-center gap-2">
-          <NavLink to="/dashboard" tabIndex={-1} aria-hidden="true" className="block size-[clamp(72px,14dvh,160px)] max-w-full shrink-0">
-            <BrandMark />
-          </NavLink>
-          <NavLink to="/dashboard" aria-label="CrateMind — Πίνακας" className="-mt-[clamp(5px,1.3dvh,13px)] block h-[clamp(28px,4.15dvh,45px)] w-[clamp(109px,16dvh,173px)] max-w-full shrink-0 overflow-hidden rounded-lg focus-visible:outline-2 focus-visible:outline-cm-cyan">
-            <BrandWordmark />
-          </NavLink>
-        </div>
-
-        <button
-          type="button"
-          onClick={openPalette}
-          className="mb-2 flex h-10 w-full items-center gap-2 rounded-xl border surface-field px-3 text-sm text-cm-muted transition-[border-color,color,box-shadow] duration-150 hover:border-cm-cyan/35 hover:text-cm-text focus-visible:border-cm-cyan/50 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-cm-cyan/25"
-        >
-          <Search className="h-4 w-4 shrink-0" />
-          <span className="flex-1 text-left">Αναζήτηση</span>
-          <Kbd>⌘K</Kbd>
-        </button>
-      </div>
-
-      <motion.nav layoutScroll className="min-h-0 flex-1 space-y-4 overflow-y-auto px-3 pb-4 pt-2">
-        {groups.map((g, gi) => (
-          <div key={g.heading ?? gi} className="flex flex-col gap-0.5">
-            {g.heading && (
-              <div className="micro-label px-3 pb-1 pt-1 text-cm-faint">
-                {g.heading}
-              </div>
-            )}
-            {g.items.map((it) => (
-              <NavItem
-                key={it.to}
-                item={it}
-                isExpanded={it.to === "/collections" ? collectionsExpanded : undefined}
-                onToggleExpand={it.to === "/collections" ? toggleCollections : undefined}
-                onSelect={it.to === "/collections" ? () => setCollectionsExpanded(true) : undefined}
-              />
-            ))}
-          </div>
-        ))}
-      </motion.nav>
-    </aside>
-  );
+  const inCollections = COLLECTION_ROUTES.some(route => location.pathname === route || location.pathname.startsWith(`${route}/`));
+  const barGroups = groups.map(group => ({ items: group.items.flatMap(item => (inCollections && item.subItems ? [item, ...item.subItems] : [item])) }));
+  return <NavBar groups={barGroups} position={navPosition} autoHide={navAutoHide} onSearch={openPalette} />;
 }

@@ -3,7 +3,8 @@ import { api } from "../../lib/api";
 import { followAnalysisJob } from "../../lib/bpmUpdates";
 import { cn } from "../../lib/cn";
 import { isDesktopRuntime } from "../../lib/desktopRuntime";
-import { DjController } from "../../lib/icons";
+import { Compass, DjController } from "../../lib/icons";
+import { usePref } from "../../lib/prefs";
 import { useMidiConnected } from "../../lib/mixer";
 import { useTwoDeck } from "../../lib/player";
 import { useOutsideMaster } from "../../lib/recorder";
@@ -17,7 +18,7 @@ import { BackgroundSettingsButton, LoudnessBarButton, barIcon } from "./Appearan
 import { isMacPlatform, openSettings } from "../../lib/settingsWindow";
 import { hasOpenSurface } from "../../lib/keyboardGuard";
 import { RIGHT_PANEL_KEY, isRightPanelShortcut, pagePanelsSnapshot, panelToggleLabel, togglePagePanel, usePagePanels, type PanelSide } from "../../lib/pagePanels";
-import { sidebarShortcutText, sidebarToggleLabel, toggleSidebar, useSidebarCollapsed } from "../../lib/sidebarState";
+import { navBarShortcutText, navBarToggleLabel, toggleNavBar, useNavBarHidden } from "../../lib/navBarState";
 import { PanelToggle } from "../ui/PanelToggle";
 import { Tip } from "../ui/tooltip";
 
@@ -191,11 +192,15 @@ export function ScanChip({ state }: { state: ScanState }) {
   );
 }
 
-/** The app sidebar's button: always there, first after the corner. Pressed while the sidebar shows; the same toggle as Cmd+B. */
-function SidebarBarToggle() {
-  const collapsed = useSidebarCollapsed();
-  return <PanelToggle side="left" title="Πλαϊνή μπάρα" label={sidebarToggleLabel(collapsed)} pressed={!collapsed}
-    shortcut={sidebarShortcutText(isMacPlatform())} onToggle={toggleSidebar} className="pointer-events-auto" />;
+/**
+ * The nav bar's button: always there, at the bar's own end of the top bar (first after the corner, or last on the right
+ * while the bar stands on the right). Pressed while the bar shows; the same toggle as Cmd+B. Its glyph is its own (a
+ * compass), since the side's panel glyph beside a page panel's button reads as the same button twice.
+ */
+function NavBarToggle({ side }: { side: "left" | "right" }) {
+  const hidden = useNavBarHidden();
+  return <PanelToggle side={side} icon={Compass} title="Μπάρα πλοήγησης" label={navBarToggleLabel(hidden)} pressed={!hidden}
+    shortcut={navBarShortcutText(isMacPlatform())} onToggle={toggleNavBar} className="pointer-events-auto" />;
 }
 
 /** The open page's panel on that side: nothing on a page without one. */
@@ -247,6 +252,10 @@ export default function TopBar() {
   const outside = useOutsideMaster(twoDeck);
   const { analysis, scan } = useRunningJobChips();
   const clock = useClock();
+  // The bar's button stands at the bar's end of the top bar. On the right it adds 37.5 px to the right group, so that
+  // group's drop points move out by 75 px (computed from the measured ones, not measured again).
+  const [navPosition] = usePref("navBarPosition");
+  const navRight = navPosition === "right";
   return (
     <div data-top-bar className="pointer-events-none fixed inset-x-0 top-0 z-50 h-[var(--cm-titlebar-height)] select-none">
       {/* The bar's content is laid out at its real size: 1.25 times the old 32 px strip's, through Tailwind's spacing unit
@@ -255,11 +264,11 @@ export default function TopBar() {
           (fixed 2026-12-02). This box is the size container; its width is the window's less the padding, so every breakpoint
           below is in window pixels. The corner paddings are the macOS traffic lights (94) and the Windows caption buttons (150). */}
       <div data-top-bar-content className={cn("@container/topbar relative flex h-full w-full items-center gap-1.5 [--spacing:0.3125rem]", mac ? "pl-[94px] pr-3" : host === "custom" ? "pl-3 pr-[150px]" : "px-3")}>
-        <SidebarBarToggle />
+        {!navRight && <NavBarToggle side="left" />}
         <PagePanelBarToggle side="left" />
         {/* Windows under 1,650 px: the right panel's button stands here, because between the 150 px caption corner and a
             recording's REC there is no room for it on the right (and a press there would arm REC's stop). */}
-        {windows && <PagePanelBarToggle side="right" className="hidden @max-[1650px]/topbar:flex" />}
+        {windows && <PagePanelBarToggle side="right" className={navRight ? "hidden @max-[1725px]/topbar:flex" : "hidden @max-[1650px]/topbar:flex"} />}
         {/* The wordmark: the app's name in Geist on the brand's cyan-to-violet, with a glint that crosses it now and then
             (index.css `.cm-wordmark`; still under reduced motion). Decoration that drags the window; it drops out
             under 1,350 px, before anything the bar needs. */}
@@ -279,10 +288,12 @@ export default function TopBar() {
             37.5 px beside it, a recording's 285 px REC would reach it in a window under 1,015 px; on Windows, whose 150 px corner
             pushes it inwards, under 1,375 px. Settings and the palette keep the background and the theme. */}
         <div className="ml-auto flex items-center gap-1.5">
-          <PagePanelBarToggle side="right" className={windows ? "@max-[1650px]/topbar:hidden" : undefined} />
-          <BackgroundSettingsButton className="@max-[1550px]/topbar:hidden" />
-          <ThemeToggle tooltipSide="bottom" className={cn(barIcon, "@max-[1475px]/topbar:hidden")} />
-          <span className={cn("ml-1 font-mono text-[15px] font-medium tabular-nums text-cm-muted", windows ? "@max-[1375px]/topbar:hidden" : "@max-[1050px]/topbar:hidden")}>{clock}</span>
+          <PagePanelBarToggle side="right" className={windows ? (navRight ? "@max-[1725px]/topbar:hidden" : "@max-[1650px]/topbar:hidden") : undefined} />
+          <BackgroundSettingsButton className={navRight ? "@max-[1625px]/topbar:hidden" : "@max-[1550px]/topbar:hidden"} />
+          <ThemeToggle tooltipSide="bottom" className={cn(barIcon, navRight ? "@max-[1550px]/topbar:hidden" : "@max-[1475px]/topbar:hidden")} />
+          <span className={cn("ml-1 font-mono text-[15px] font-medium tabular-nums text-cm-muted",
+            windows ? (navRight ? "@max-[1450px]/topbar:hidden" : "@max-[1375px]/topbar:hidden") : (navRight ? "@max-[1125px]/topbar:hidden" : "@max-[1050px]/topbar:hidden"))}>{clock}</span>
+          {navRight && <NavBarToggle side="right" />}
         </div>
       </div>
     </div>

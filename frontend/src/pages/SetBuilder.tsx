@@ -44,7 +44,7 @@ import { ResizeHandle } from "../components/ui/ResizeHandle";
 import { useResizable } from "../lib/useResizable";
 import { LEFT_PANEL_WIDTH, PageLeftRail, PageRail, SIDE_PANEL_WIDTH } from "../lib/pageRail";
 import { RIGHT_PANEL_KEY, usePagePanel } from "../lib/pagePanels";
-import { setSidebarCollapsed } from "../lib/sidebarState";
+import { setNavBarHidden } from "../lib/navBarState";
 import { api } from "../lib/api";
 import { PLAY_LOGGED } from "../lib/playHistory";
 import { useSetTrackAddition } from "../lib/useSetTrackAddition";
@@ -734,11 +734,11 @@ export default function SetBuilder() {
     row?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
   };
   const focused = candidatesFolded && analysisFolded;
-  // «Εστίαση στο set»: one tap folds/unfolds both side panels and the sidebar.
+  // «Εστίαση στο set»: one tap hides/shows both side panels and the nav bar.
   const setFocus = useCallback((on: boolean) => {
     setCandidatesFolded(on);
     setAnalysisFolded(on);
-    setSidebarCollapsed(on);
+    setNavBarHidden(on);
   }, [setCandidatesFolded, setAnalysisFolded]);
   // The top bar's buttons show and hide the two panels (a hidden panel takes no room: it comes back from there).
   usePagePanel("left", "Υποψήφια tracks", "υποψηφίων tracks", !candidatesFolded, () => setCandidatesFolded(!candidatesFolded), LibraryIcon);
@@ -948,8 +948,8 @@ export default function SetBuilder() {
           <div className="pointer-events-none absolute bottom-3 right-4 z-30 flex flex-col items-center gap-2">
             {mixButton}
             <button type="button" onClick={() => setFocus(!focused)} aria-pressed={focused}
-              aria-label={focused ? "Εμφάνιση panels και πλαϊνής μπάρας" : "Εστίαση στο set: απόκρυψη panels και πλαϊνής μπάρας"}
-              title={focused ? "Εμφάνιση panels και πλαϊνής μπάρας" : "Εστίαση στο set"}
+              aria-label={focused ? "Εμφάνιση panels και μπάρας πλοήγησης" : "Εστίαση στο set: απόκρυψη panels και μπάρας πλοήγησης"}
+              title={focused ? "Εμφάνιση panels και μπάρας πλοήγησης" : "Εστίαση στο set"}
               className="pointer-events-auto flex size-10 items-center justify-center rounded-full border border-cm-contrast/12 text-cm-muted shadow-lg surface-menu transition hover:border-cm-cyan/40 hover:text-cm-cyan focus-visible:outline-2 focus-visible:outline-cm-cyan motion-safe:active:scale-95">
               {focused ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
             </button>

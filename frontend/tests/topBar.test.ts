@@ -104,12 +104,16 @@ describe("the bar over the title strip", () => {
   test("right of the centre: the background and theme buttons, then the clock, dropping out in that order", () => {
     const right = bar.slice(bar.indexOf('<div className="ml-auto flex items-center gap-1.5">'));
     expect(right.length).toBeLessThan(bar.length);
-    const bg = right.indexOf('<BackgroundSettingsButton className="@max-[1550px]/topbar:hidden" />');
-    const theme = right.indexOf('<ThemeToggle tooltipSide="bottom" className={cn(barIcon, "@max-[1475px]/topbar:hidden")} />');
+    // With the nav bar's button on the right (the bar on the right), every drop point is 75 px further out: the button adds
+    // 37.5 px to the group (computed from the measured points, not measured again).
+    const bg = right.indexOf('<BackgroundSettingsButton className={navRight ? "@max-[1625px]/topbar:hidden" : "@max-[1550px]/topbar:hidden"} />');
+    const theme = right.indexOf('<ThemeToggle tooltipSide="bottom" className={cn(barIcon, navRight ? "@max-[1550px]/topbar:hidden" : "@max-[1475px]/topbar:hidden")} />');
     // 1,050, not 1,000: the right panel's button stands 37.5 px left of the clock, and a recording's REC (centre + half the 210 px
     // meter chip + 15 + 285) must still clear it: W - 102.5 > W / 2 + 405 from 1,015 px.
     // On Windows the 150 px corner pushes the right group in: a recording's REC reaches the clock under 1,375 px (1,100 before the bar grew).
-    const clock = right.indexOf('windows ? "@max-[1375px]/topbar:hidden" : "@max-[1050px]/topbar:hidden")}>{clock}');
+    const clock = right.indexOf('windows ? (navRight ? "@max-[1450px]/topbar:hidden" : "@max-[1375px]/topbar:hidden") : (navRight ? "@max-[1125px]/topbar:hidden" : "@max-[1050px]/topbar:hidden"))}>{clock}');
+    // The bar's button is the group's last item, at the window's edge over the strip.
+    expect(right.indexOf('{navRight && <NavBarToggle side="right" />}')).toBeGreaterThan(clock);
     expect(1050 - 102.5).toBeGreaterThan(1050 / 2 + 105 + 15 + 285);
     expect(bg).toBeGreaterThan(-1);
     expect(theme).toBeGreaterThan(bg);
@@ -119,9 +123,9 @@ describe("the bar over the title strip", () => {
     expect(controls).toMatch(/export const barIcon = "pointer-events-auto flex size-6 /);
     expect(controls).toContain('<PopoverContent side="bottom" align="end" sideOffset={2} collisionPadding={8} className="w-72');
   });
-  test("the panel buttons: the sidebar's first after the corner, the page's left panel beside it, its right panel first on the right", () => {
+  test("the panel buttons: the nav bar's at the bar's end of the top bar, the page's left panel after the corner, its right panel first on the right", () => {
     const row = bar.slice(bar.indexOf('<div data-top-bar-content className={cn("@container/topbar relative flex h-full w-full items-center gap-1.5 [--spacing:0.3125rem]"'));
-    const sidebarButton = row.indexOf("<SidebarBarToggle />");
+    const sidebarButton = row.indexOf('{!navRight && <NavBarToggle side="left" />}');
     const left = row.indexOf('<PagePanelBarToggle side="left" />');
     const status = row.indexOf("{desktop && <ControllerStatus />}");
     expect(sidebarButton).toBeGreaterThan(-1);
@@ -130,34 +134,35 @@ describe("the bar over the title strip", () => {
     const right = row.slice(row.indexOf('<div className="ml-auto flex items-center gap-1.5">'));
     expect(right.indexOf('<PagePanelBarToggle side="right" className={windows')).toBeGreaterThan(-1);
     expect(right.indexOf('<PagePanelBarToggle side="right" className={windows')).toBeLessThan(right.indexOf("<BackgroundSettingsButton"));
-    // A page without a panel shows no button for it; the sidebar's is always there.
+    // A page without a panel shows no button for it; the nav bar's is always there, on one side or the other.
+    expect(bar).toContain('const navRight = navPosition === "right";');
     expect(bar).toContain("if (!panel) return null;");
     // They take the pointer back like every bar button (24 px, the shared panel button), and say their state.
     expect(bar.match(/className="pointer-events-auto" \/>/g)).toHaveLength(1);
     expect(bar).toContain('className={cn("pointer-events-auto", className)} />');
-    expect(bar).toContain('title="Πλαϊνή μπάρα" label={sidebarToggleLabel(collapsed)} pressed={!collapsed}');
+    expect(bar).toContain('icon={Compass} title="Μπάρα πλοήγησης" label={navBarToggleLabel(hidden)} pressed={!hidden}');
     expect(bar).toContain("title={panel.title} label={panelToggleLabel(panel.name, panel.shown)} pressed={panel.shown}");
     expect(read("../src/components/ui/PanelToggle.tsx")).toMatch(/export const panelToggleButton = "flex size-6 shrink-0 /);
   });
   test("on Windows under 1,650 px the right panel's button stands with the left ones, clear of a recording's REC", () => {
     // Measured in Chromium with the Windows host's 150 px corner: REC's stop covered the button anywhere under about 1,625 px.
     const row = bar.slice(bar.indexOf('<div data-top-bar-content className={cn("@container/topbar relative flex h-full w-full items-center gap-1.5 [--spacing:0.3125rem]"'));
-    const leftTwin = row.indexOf('{windows && <PagePanelBarToggle side="right" className="hidden @max-[1650px]/topbar:flex" />}');
+    const leftTwin = row.indexOf('{windows && <PagePanelBarToggle side="right" className={navRight ? "hidden @max-[1725px]/topbar:flex" : "hidden @max-[1650px]/topbar:flex"} />}');
     expect(leftTwin).toBeGreaterThan(row.indexOf('<PagePanelBarToggle side="left" />'));
     expect(leftTwin).toBeLessThan(row.indexOf("{desktop && <ControllerStatus />}"));
-    expect(row).toContain('<PagePanelBarToggle side="right" className={windows ? "@max-[1650px]/topbar:hidden" : undefined} />');
+    expect(row).toContain('<PagePanelBarToggle side="right" className={windows ? (navRight ? "@max-[1725px]/topbar:hidden" : "@max-[1650px]/topbar:hidden") : undefined} />');
     expect(bar).toContain('const windows = host === "custom";');
   });
   test("the panel buttons never drop out as the window narrows: a hidden panel takes no room, so they are how it comes back", () => {
-    const toggles = bar.slice(bar.indexOf("function SidebarBarToggle"), bar.indexOf("/**\n * The top bar, in every host"));
+    const toggles = bar.slice(bar.indexOf("function NavBarToggle"), bar.indexOf("/**\n * The top bar, in every host"));
     expect(toggles.length).toBeGreaterThan(100);
     expect(toggles).not.toContain("topbar:hidden");
     expect(toggles).not.toContain("topbar:sr-only");
-    for (const use of ["<SidebarBarToggle />", '<PagePanelBarToggle side="left" />', '<PagePanelBarToggle side="right" className={windows']) expect(bar).toContain(use);
+    for (const use of ['<NavBarToggle side="left" />', '<NavBarToggle side="right" />', '<PagePanelBarToggle side="left" />', '<PagePanelBarToggle side="right" className={windows']) expect(bar).toContain(use);
     // The right panel's only hide is the Windows move: its two places split at the same width, so exactly one shows.
-    expect(bar.match(/topbar:hidden" : undefined} \/>/g)).toHaveLength(1);
-    expect(bar).toContain('windows ? "@max-[1650px]/topbar:hidden" : undefined');
-    expect(bar).toContain('className="hidden @max-[1650px]/topbar:flex"');
+    expect(bar.match(/topbar:hidden"\) : undefined} \/>/g)).toHaveLength(1);
+    expect(bar).toContain('navRight ? "@max-[1725px]/topbar:hidden" : "@max-[1650px]/topbar:hidden"');
+    expect(bar).toContain('navRight ? "hidden @max-[1725px]/topbar:flex" : "hidden @max-[1650px]/topbar:flex"');
   });
   test("once dropped, the theme and the background stay in reach from the palette and Settings", () => {
     const palette = read("../src/components/CommandPalette.tsx");

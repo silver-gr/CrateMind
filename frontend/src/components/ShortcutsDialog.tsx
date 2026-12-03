@@ -38,7 +38,7 @@ export default function ShortcutsDialog() {
             <p className="mb-2 micro-label text-cm-faint">Αναζήτηση & πλοήγηση</p>
             <KeyboardHint keys={["⌘", "K"]} label="Παλέτα εντολών" />
             <KeyboardHint keys={["⌘", ","]} label="Ρυθμίσεις" />
-            <KeyboardHint keys={["⌘", "B"]} label="Πλαϊνή μπάρα: σύμπτυξη / ανάπτυξη" />
+            <KeyboardHint keys={["⌘", "B"]} label="Μπάρα πλοήγησης: εμφάνιση / απόκρυψη" />
             <KeyboardHint keys={["⌘", "."]} label="Δεξί panel: απόκρυψη / εμφάνιση" />
             <KeyboardHint keys={["J"]} label="Επόμενο κομμάτι" />
             <KeyboardHint keys={["K"]} label="Προηγούμενο κομμάτι" />

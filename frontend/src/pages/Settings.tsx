@@ -422,7 +422,7 @@ export default function Settings() {
                   options={[{ value: "comfortable", label: "Άνετη" }, { value: "compact", label: "Συμπαγής" }]}
                 />
               </SettingRow>
-              <SettingRow label="Θέση μπάρας πλοήγησης" help="Με την πλαϊνή μπάρα συμπτυγμένη, η πλοήγηση γίνεται μια μπάρα με εικονίδια και λεζάντες. Διάλεξε σε ποια άκρη θα στέκεται.">
+              <SettingRow label="Θέση μπάρας πλοήγησης" help="Η μπάρα με τα εικονίδια των σελίδων. Διάλεξε σε ποια άκρη του παραθύρου θα στέκεται.">
                 <ChoiceGroup
                   ariaLabel="Θέση μπάρας πλοήγησης"
                   value={navBarPosition}

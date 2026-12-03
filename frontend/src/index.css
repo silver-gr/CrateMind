@@ -449,26 +449,24 @@
 
 html, body, #root { height: 100%; }
 
-/* The Mac app's see-through nav strip (lib/seeThrough.ts): the shell holds the macOS sidebar material behind the page,
-   and the page paints nothing in the strip's column, from the window's top (under the traffic lights, as a macOS
-   sidebar) down. The body gives up its fill, the app's background layer starts after the column, and the column's part
-   of the title strip takes the strip's own tint and edge. The tint keeps the app theme's contrast whatever the
-   system's appearance makes of the material. */
-:root { --cm-see-through-tint: color-mix(in oklab, var(--cm-bg) 50%, transparent); }
+/* The Mac app's see-through chrome (lib/seeThrough.ts): with the nav bar pinned on a side, the title bar and the bar's
+   strip are one surface. The shell holds the macOS sidebar material behind the page; the body gives up its fill, and
+   the app's background layer is masked to part strength over the title bar and the strip (so its washes still show
+   there, with the blurred desktop through them) and stays whole under the page. Two mask layers, laid over each
+   other: the whole layer at part strength, and the page's box (everything but the title bar and the strip) at full. */
+:root { --cm-see-through-keep: 0.6; }
 :root[data-see-through] body { background: transparent; }
-:root[data-see-through] .cm-background { left: var(--cm-see-through-width, 0px); }
-:root[data-see-through] body::before {
-  content: "";
-  position: fixed;
-  top: 0;
-  left: 0;
-  box-sizing: border-box;
-  width: var(--cm-see-through-width, 0px);
-  height: var(--cm-titlebar-height);
-  background: var(--cm-see-through-tint);
-  border-right: 1px solid color-mix(in oklab, var(--cm-contrast) 8%, transparent);
-  pointer-events: none;
+:root[data-see-through] .cm-background {
+  --cm-see-through-part: linear-gradient(rgb(0 0 0 / var(--cm-see-through-keep)), rgb(0 0 0 / var(--cm-see-through-keep)));
+  -webkit-mask-image: var(--cm-see-through-part), linear-gradient(#000, #000);
+  mask-image: var(--cm-see-through-part), linear-gradient(#000, #000);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: 100% 100%, calc(100% - var(--cm-see-through-width, 0px)) calc(100% - var(--cm-titlebar-height));
+  mask-size: 100% 100%, calc(100% - var(--cm-see-through-width, 0px)) calc(100% - var(--cm-titlebar-height));
 }
+:root[data-see-through="left"] .cm-background { -webkit-mask-position: 0 0, 100% 100%; mask-position: 0 0, 100% 100%; }
+:root[data-see-through="right"] .cm-background { -webkit-mask-position: 0 0, 0 100%; mask-position: 0 0, 0 100%; }
 
 body {
   margin: 0;
