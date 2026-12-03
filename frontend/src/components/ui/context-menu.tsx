@@ -16,6 +16,8 @@ const CONTENT_CLASS =
 const OPAQUE_CLASS = "[background:linear-gradient(var(--cm-overlay),var(--cm-overlay)),var(--cm-bg)]!"
 /* A checked radio or checkbox reads by its mark and cyan text; the hover fill stays for the highlighted row only. */
 const MARKED_CLASS = "pl-8 data-[state=checked]:not-data-[highlighted]:bg-transparent!"
+/* A radio row that has an icon keeps the icon in the icon column and carries its mark in a column at the row's right end. */
+const MARKED_END_CLASS = "pr-8 data-[state=checked]:not-data-[highlighted]:bg-transparent!"
 const ITEM_CLASS =
   "relative flex cursor-default select-none items-center gap-2 rounded-md px-2.5 py-1.5 text-xs text-cm-muted outline-hidden menu-item data-[disabled]:pointer-events-none data-[disabled]:opacity-40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:size-3.5"
 
@@ -67,10 +69,10 @@ function ContextMenuRadioGroup(props: React.ComponentProps<typeof ContextMenuPri
   return <ContextMenuPrimitive.RadioGroup data-slot="context-menu-radio-group" {...props} />
 }
 
-function ContextMenuRadioItem({ className, children, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.RadioItem>) {
+function ContextMenuRadioItem({ className, children, markEnd, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.RadioItem> & { markEnd?: boolean }) {
   return (
-    <ContextMenuPrimitive.RadioItem data-slot="context-menu-radio-item" className={cn(ITEM_CLASS, MARKED_CLASS, className)} {...props}>
-      <span className="absolute left-2.5 flex size-3.5 items-center justify-center">
+    <ContextMenuPrimitive.RadioItem data-slot="context-menu-radio-item" className={cn(ITEM_CLASS, markEnd ? MARKED_END_CLASS : MARKED_CLASS, className)} {...props}>
+      <span data-menu-mark={markEnd ? "end" : undefined} className={markEnd ? "absolute right-2.5 flex size-3.5 items-center justify-center" : "absolute left-2.5 flex size-3.5 items-center justify-center"}>
         <ContextMenuPrimitive.ItemIndicator><CheckIcon className="text-cm-cyan" /></ContextMenuPrimitive.ItemIndicator>
       </span>
       {children}
@@ -142,7 +144,7 @@ export type MenuParts = {
   Item: React.ComponentType<Children & OnSelect & { danger?: boolean; inset?: boolean }>
   CheckboxItem: React.ComponentType<Children & OnSelect & { checked?: boolean }>
   RadioGroup: React.ComponentType<Children & { value?: string }>
-  RadioItem: React.ComponentType<Children & OnSelect & { value: string }>
+  RadioItem: React.ComponentType<Children & OnSelect & { value: string; markEnd?: boolean }>
   Sub: React.ComponentType<Children>
   SubTrigger: React.ComponentType<Children & { disabled?: boolean; inset?: boolean }>
   SubContent: React.ComponentType<Children & { className?: string }>
@@ -189,11 +191,13 @@ function renderEntries(entries: MenuEntry[], P: MenuParts): React.ReactNode[] {
         while (end + 1 < entries.length && entries[end + 1].type === "radio") end++
         const group = entries.slice(i, end + 1) as Extract<MenuEntry, { type: "radio" }>[]
         const checked = group.findIndex(r => r.checked)
+        // A group with icons shows them in the icon column and its mark at the right end; a row of it without one keeps the column.
+        const markEnd = group.some(r => r.icon)
         out.push(
           <P.RadioGroup key={key} value={checked < 0 ? "" : String(checked)}>
             {group.map((radio, j) => (
-              <P.RadioItem key={j} value={String(j)} disabled={radio.disabled} onSelect={() => radio.onSelect()}>
-                {radio.icon && <radio.icon aria-hidden="true" />}
+              <P.RadioItem key={j} value={String(j)} markEnd={markEnd} disabled={radio.disabled} onSelect={() => radio.onSelect()}>
+                {radio.icon ? <radio.icon aria-hidden="true" /> : markEnd ? <span aria-hidden="true" className="size-3.5 shrink-0" /> : null}
                 <Label text={radio.label} />
                 {radio.shortcut && <ContextMenuShortcut>{radio.shortcut}</ContextMenuShortcut>}
               </P.RadioItem>
@@ -343,6 +347,7 @@ export {
   CONTENT_CLASS,
   ITEM_CLASS,
   MARKED_CLASS,
+  MARKED_END_CLASS,
   renderEntries,
   ActionContextMenu,
   ContextMenu,

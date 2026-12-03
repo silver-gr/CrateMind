@@ -12,6 +12,8 @@ import { ActionContextMenu } from "./ui/context-menu";
 import { Tip } from "./ui/tooltip";
 
 const ALL_ON: readonly boolean[] = Array(8).fill(true);
+/** Two decks: the switch above the pad box, in the dock's own inset, so it takes none of the pads' room. */
+const SWITCH_ABOVE = "absolute inset-x-4 bottom-full mb-1";
 
 /** Which jump pads can jump now, re-read four times a second while the jump bank shows (the playhead moves). */
 function useJumpLights(deck: DeckId, shifted: boolean, on: boolean): readonly boolean[] {
@@ -27,9 +29,9 @@ function useJumpLights(deck: DeckId, shifted: boolean, on: boolean): readonly bo
 }
 
 /** The on-screen four-way switch: the deck's pad bank, in the order of the controller's mode buttons. */
-function PadBankSwitch({ deck, bank, shifted }: { deck: DeckId; bank: PadBank; shifted: boolean }) {
+function PadBankSwitch({ deck, bank, shifted, className }: { deck: DeckId; bank: PadBank; shifted: boolean; className?: string }) {
   return (
-    <div role="radiogroup" aria-label={`Ομάδα pads του Deck ${deck}`} data-pad-bank-switch className="flex h-4 shrink-0 gap-px overflow-hidden rounded-md border border-cm-line/25 bg-cm-panel-2 text-[9px] font-semibold leading-none">
+    <div role="radiogroup" aria-label={`Ομάδα pads του Deck ${deck}`} data-pad-bank-switch className={cn("flex h-4 shrink-0 gap-px overflow-hidden rounded-md border border-cm-line/25 bg-cm-panel-2 text-[9px] font-semibold leading-none", className)}>
       {PAD_BANKS.map(item => (
         <Tip key={item} text={`${PAD_BANK_LABEL[item]} · κουμπί ${PAD_BANK_BUTTON[item]} στον controller`}>
         <button type="button" role="radio" aria-checked={item === bank}
@@ -50,7 +52,10 @@ export const bigFace = (label: string): boolean => /^[−+-]?\d+$/.test(label);
 /**
  * The pad grid of a deck whose pad bank is not Cue: what the eight pads do there (jumps, ratings, statuses), with the
  * bank switch above them. A click does what the hardware pad does; Shift + click, or the controller's Shift held, is the
- * pad's Shift layer. It takes the cue pads' box, so nothing around it moves.
+ * pad's Shift layer. It takes the cue pads' box, so nothing around it moves. With two decks (`compact`) the switch
+ * stands out of the flow, in the 25 px the dock keeps above the pads, so the eight pads are exactly where and as large
+ * as the cue pads; it is inset 16 px a side, clear of the dock's hide button in deck B's corner. With one deck there is
+ * no room above the box, so the switch takes the box's first 20 px.
  */
 export function BankPads({ deck, bank, className, compact }: { deck: DeckId; bank: Exclude<PadBank, "cue">; className?: string; compact?: boolean }) {
   const shifted = usePadShift();
@@ -69,8 +74,8 @@ export function BankPads({ deck, bank, className, compact }: { deck: DeckId; ban
   // A right-click never presses a pad: it offers the banks.
   const menu: MenuSource<number> = { entries: () => padBankMenuEntries(bank, next => setPadBank(deck, next)) };
   return (
-    <div data-player-cues data-cue-pad-bank data-pad-bank={bank} className={cn("flex h-[128px] max-h-full min-h-0 min-w-[240px] max-w-[664px] flex-[1_1_664px] self-center flex-col gap-1", className)}>
-      <PadBankSwitch deck={deck} bank={bank} shifted={shifted} />
+    <div data-player-cues data-cue-pad-bank data-pad-bank={bank} className={cn("flex h-[128px] max-h-full min-h-0 min-w-[240px] max-w-[664px] flex-[1_1_664px] self-center flex-col", compact ? "relative" : "gap-1", className)}>
+      <PadBankSwitch deck={deck} bank={bank} shifted={shifted} className={compact ? SWITCH_ABOVE : undefined} />
       <ActionContextMenu rowSelector="[data-bank-pad]" pick={row => Number(row.dataset.bankPad)} menu={menu}>
         <div className="grid min-h-0 flex-1 grid-cols-4 grid-rows-2 gap-2 @max-4xl/player:gap-1.5" role="group" aria-label={`Pads 1–8 · ${PAD_BANK_LABEL[bank]}`}>
           {faces.map((face, pad) => {

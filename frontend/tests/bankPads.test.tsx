@@ -105,6 +105,17 @@ describe("what the on-screen pads show and send", () => {
     for (const e of entries) if (e.type === "radio") e.onSelect();
     expect(chosen).toEqual(["cue", "tag", "jump", "status"]);
   });
+  test("a radio group with icons keeps them in the icon column and marks the chosen row at its right end", () => {
+    for (const e of padBankMenuEntries("cue", () => {})) expect(e.type === "radio" && e.icon).toBeTruthy();
+    const menu = readFileSync(new URL("../src/components/ui/context-menu.tsx", import.meta.url), "utf8");
+    expect(menu).toContain("const markEnd = group.some(r => r.icon)");
+    expect(menu).toContain('const MARKED_END_CLASS = "pr-8 ');
+    expect(menu).toContain('markEnd ? "absolute right-2.5 flex size-3.5 items-center justify-center" : "absolute left-2.5 flex size-3.5 items-center justify-center"');
+    // The «…» button's menu draws the same rows.
+    const dropdown = readFileSync(new URL("../src/components/ui/dropdown-menu.tsx", import.meta.url), "utf8");
+    expect(dropdown).toContain("markEnd ? MARKED_END_CLASS : MARKED_CLASS");
+    expect(dropdown).toContain("<Mark end={markEnd} />");
+  });
   test("the controller help has one row per pad mode", () => {
     expect(PAD_MODE_HELP.map(row => row.bank)).toEqual([...PAD_BANKS]);
     for (const row of PAD_MODE_HELP) expect(row.text.length).toBeGreaterThan(20);
@@ -169,6 +180,23 @@ describe("the pad grid follows the deck's bank", () => {
     const bank = readFileSync(new URL("../src/components/BankPads.tsx", import.meta.url), "utf8");
     const box = "flex h-[128px] max-h-full min-h-0 min-w-[240px] max-w-[664px] flex-[1_1_664px] self-center flex-col";
     expect(cue).toContain(`"${box}"`);
-    expect(bank).toContain(`"${box} gap-1"`);
+    expect(bank).toContain(`"${box}"`);
+  });
+  test("with two decks the switch stands above the box, so the eight pads keep the cue pads' place and size", () => {
+    const grid = 'class="grid min-h-0 flex-1 grid-cols-4 grid-rows-2 gap-2 @max-4xl/player:gap-1.5"';
+    const tag = (html: string, mark: string) => html.match(new RegExp(`<div[^>]*${mark}[^>]*>`))![0];
+    const box = (html: string) => tag(html, "data-cue-pad-bank").match(/class="([^"]*)"/)![1];
+    expect(pads({ compact: true })).toContain(grid);
+    const cueBox = box(pads({ compact: true }));
+    setPadBank("A", "tag");
+    const two = pads({ deck: "A", compact: true });
+    expect(two).toContain(grid);
+    // The same box plus `relative`, with no gap: the switch is out of the flow, in the dock's inset above the pads.
+    expect(box(two)).toBe(`${cueBox} relative`);
+    expect(tag(two, "data-pad-bank-switch")).toContain("absolute inset-x-4 bottom-full mb-1");
+    // One deck has no room above the box: the switch stays inside it.
+    const one = pads({ deck: "A" });
+    expect(box(one)).toBe(`${cueBox} gap-1`);
+    expect(tag(one, "data-pad-bank-switch")).not.toContain("absolute");
   });
 });

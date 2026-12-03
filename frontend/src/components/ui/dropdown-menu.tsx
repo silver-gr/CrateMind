@@ -4,7 +4,7 @@ import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/cn"
 import type { MenuEntry } from "@/lib/menus/entries"
-import { CONTENT_CLASS, ITEM_CLASS, MARKED_CLASS, renderEntries, type MenuParts } from "./context-menu"
+import { CONTENT_CLASS, ITEM_CLASS, MARKED_CLASS, MARKED_END_CLASS, renderEntries, type MenuParts } from "./context-menu"
 
 /* The «…» buttons' menus: the right-click menu's twin (same surface, items, fade and entries), opened by a click. */
 const DropdownMenu = DropdownMenuPrimitive.Root
@@ -24,9 +24,9 @@ function DropdownMenuContent({ className, sideOffset = 4, collisionPadding = 8, 
   )
 }
 
-function Mark() {
+function Mark({ end }: { end?: boolean }) {
   return (
-    <span className="absolute left-2.5 flex size-3.5 items-center justify-center">
+    <span data-menu-mark={end ? "end" : undefined} className={end ? "absolute right-2.5 flex size-3.5 items-center justify-center" : "absolute left-2.5 flex size-3.5 items-center justify-center"}>
       <DropdownMenuPrimitive.ItemIndicator><CheckIcon className="text-cm-cyan" /></DropdownMenuPrimitive.ItemIndicator>
     </span>
   )
@@ -41,8 +41,8 @@ const PARTS: MenuParts = {
     <DropdownMenuPrimitive.CheckboxItem className={cn(ITEM_CLASS, MARKED_CLASS)} {...props}><Mark />{children}</DropdownMenuPrimitive.CheckboxItem>
   ),
   RadioGroup: props => <DropdownMenuPrimitive.RadioGroup {...props} />,
-  RadioItem: ({ children, ...props }) => (
-    <DropdownMenuPrimitive.RadioItem className={cn(ITEM_CLASS, MARKED_CLASS)} {...props}><Mark />{children}</DropdownMenuPrimitive.RadioItem>
+  RadioItem: ({ children, markEnd, ...props }) => (
+    <DropdownMenuPrimitive.RadioItem className={cn(ITEM_CLASS, markEnd ? MARKED_END_CLASS : MARKED_CLASS)} {...props}><Mark end={markEnd} />{children}</DropdownMenuPrimitive.RadioItem>
   ),
   Sub: props => <DropdownMenuPrimitive.Sub {...props} />,
   SubTrigger: ({ inset, children, ...props }) => (
