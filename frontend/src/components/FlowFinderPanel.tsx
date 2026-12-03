@@ -180,7 +180,7 @@ export default function FlowFinderPanel({ seed }: { seed: Track | null }) {
                   type="button"
                   onClick={() => setTrackA(deckA)}
                   title={`Track A από το Deck A: ${deckA.title ?? deckA.file_name}`}
-                  className="ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] text-cm-muted transition-colors hover:bg-cm-contrast/8 hover:text-cm-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan/60"
+                  className="ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-2xs text-cm-muted transition-colors hover:bg-cm-contrast/8 hover:text-cm-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan/60"
                 >
                   <Disc3 className="h-3 w-3" aria-hidden="true" />
                   Deck A
@@ -204,15 +204,15 @@ export default function FlowFinderPanel({ seed }: { seed: Track | null }) {
 
           <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-cm-contrast/[0.06] pt-4">
             {trackB ? (
-              <SmartChip tone="violet" icon={Waypoints} className="text-[11px]">
+              <SmartChip tone="violet" icon={Waypoints} className="text-2xs">
                 Γέφυρα A → B
               </SmartChip>
             ) : (
-              <SmartChip tone="muted" className="text-[11px]">
+              <SmartChip tone="muted" className="text-2xs">
                 Επόμενο track
               </SmartChip>
             )}
-            <span className="text-[11px] text-cm-faint">Πρόσθεσε σε:</span>
+            <span className="text-2xs text-cm-faint">Πρόσθεσε σε:</span>
             <Select value={targetSetId} onValueChange={setTargetSetId}>
               <SelectTrigger className="h-7 w-auto min-w-[140px] cursor-pointer rounded-lg px-2 py-1 text-xs text-cm-text focus:ring-0 focus:ring-offset-0">
                 <SelectValue placeholder="— κανένα —" />
@@ -345,20 +345,20 @@ function TrackPicker({
     return (
       <div>
         <div className="mb-1.5 flex items-center gap-2">
-          <span className={`text-[10px] font-semibold uppercase tracking-widest ${ringTone}`}>{label}</span>
-          <span className="text-[10px] text-cm-faint">{hint}</span>
+          <span className={`text-2xs font-semibold uppercase tracking-widest ${ringTone}`}>{label}</span>
+          <span className="text-2xs text-cm-faint">{hint}</span>
           {action}
         </div>
         <div className="flex items-center gap-3 rounded-xl border border-cm-contrast/10 bg-cm-contrast/[0.04] p-3">
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-medium text-cm-text">{value.title ?? value.file_name}</div>
-            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-cm-muted">
+            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-2xs text-cm-muted">
               <span className="truncate">{value.artist ?? "—"}</span>
               <span style={{color: bpmColor(bpm)}} className="font-mono tabular-nums text-cm-faint">
                 {bpm != null ? `${bpm.toFixed(0)} BPM` : "— BPM"}
               </span>
               {code && (
-                <SmartChip tone={tone} className="px-1.5 py-0 font-mono text-[10px]">
+                <SmartChip tone={tone} className="px-1.5 py-0 font-mono text-2xs">
                   <span style={{color: keyColor(value.key_text, fallbackKey(value))}}><KeyLabel track={value} format={keyFormat} /></span>
                 </SmartChip>
               )}
@@ -381,8 +381,8 @@ function TrackPicker({
   return (
     <div ref={pickerRef} className="relative">
       <div className="mb-1.5 flex items-center gap-2">
-        <span className={`text-[10px] font-semibold uppercase tracking-widest ${ringTone}`}>{label}</span>
-        <span className="text-[10px] text-cm-faint">{hint}</span>
+        <span className={`text-2xs font-semibold uppercase tracking-widest ${ringTone}`}>{label}</span>
+        <span className="text-2xs text-cm-faint">{hint}</span>
         {action}
       </div>
       <div className="relative">
@@ -415,12 +415,12 @@ function TrackPicker({
                 >
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-xs font-medium text-cm-text">{t.title ?? t.file_name}</div>
-                    <div className="truncate text-[10px] text-cm-muted">{t.artist ?? "—"}</div>
+                    <div className="truncate text-2xs text-cm-muted">{t.artist ?? "—"}</div>
                   </div>
                   {bpm != null && (
-                    <span style={{color: bpmColor(bpm)}} className="shrink-0 font-mono text-[10px] tabular-nums text-cm-faint">{bpm.toFixed(0)} BPM</span>
+                    <span style={{color: bpmColor(bpm)}} className="shrink-0 font-mono text-2xs tabular-nums text-cm-faint">{bpm.toFixed(0)} BPM</span>
                   )}
-                  {code && <span style={{color: keyColor(t.key_text, fallbackKey(t))}} className="shrink-0 font-mono text-[10px] text-cm-faint"><KeyLabel track={t} format={keyFormat} /></span>}
+                  {code && <span style={{color: keyColor(t.key_text, fallbackKey(t))}} className="shrink-0 font-mono text-2xs text-cm-faint"><KeyLabel track={t} format={keyFormat} /></span>}
                 </button>
               </li>
             );
@@ -428,7 +428,7 @@ function TrackPicker({
         </ul>
       )}
       {open && !searching && res.length === 0 && q.trim() && (
-        <div className="absolute z-50 mt-1 w-full rounded-xl border surface-menu px-3 py-2 text-[11px] text-cm-faint">
+        <div className="absolute z-50 mt-1 w-full rounded-xl border surface-menu px-3 py-2 text-2xs text-cm-faint">
           Κανένα track.
         </div>
       )}

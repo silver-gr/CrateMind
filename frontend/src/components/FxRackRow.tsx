@@ -1,5 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "../lib/icons";
 import { Knob } from "./ui/Knob";
 import { FxRackPicker } from "./FxRackPicker";
 import { FxParamSlider } from "./FxParamSlider";
@@ -63,7 +63,7 @@ function FxButton({ deck, on, held, releasing, disabled, title }: { deck: DeckId
       onKeyDown={e => { if (hold(e.code)) { e.preventDefault(); if (!e.repeat) down(); } }}
       onKeyUp={e => { if (hold(e.code)) { e.preventDefault(); up(); } }}
       onClick={e => { if (e.detail === 0 && press.current === null) { if (getFxRack().decks[deck].on) release(deck); else engage(deck, "latch"); } }}
-      className={cn("flex h-8 shrink-0 touch-none items-center rounded-lg border px-2.5 font-mono text-[11px] font-semibold tracking-[0.06em] outline-none select-none @max-[215px]/deckinfo:px-2 focus-visible:ring-2 focus-visible:ring-cm-cyan disabled:opacity-40 ease-out motion-safe:transition-[color,background-color,border-color,box-shadow,scale] motion-safe:duration-150 motion-safe:enabled:active:scale-[0.96]",
+      className={cn("flex h-8 shrink-0 touch-none items-center rounded-lg border px-2.5 font-mono text-2xs font-semibold tracking-[0.06em] outline-none select-none @max-[215px]/deckinfo:px-2 focus-visible:ring-2 focus-visible:ring-cm-cyan disabled:opacity-40 ease-out motion-safe:transition-[color,background-color,border-color,box-shadow,scale] motion-safe:duration-150 motion-safe:enabled:active:scale-[0.96]",
         on ? "border-[color-mix(in_oklch,var(--deck)_60%,transparent)] bg-[color-mix(in_oklch,var(--deck)_24%,transparent)] text-[var(--deck)]"
           : "border-cm-line/30 bg-cm-contrast/8 text-cm-text/85 enabled:hover:border-cm-line/50 enabled:hover:text-cm-text",
         on && held && "ring-1 ring-[var(--deck)]",
@@ -88,7 +88,7 @@ function BeatsStepper({ deck, presetId, index }: { deck: DeckId; presetId: strin
         <button type="button" aria-label="Λιγότερα beats" disabled={value === null || index <= 0} onClick={() => stepBeats(deck, -1)} className={stepClass}>
           <ChevronLeft aria-hidden className="size-3.5" />
         </button>
-        <span aria-hidden className={cn("flex min-w-8 items-center justify-center px-0.5 font-mono text-[11px] font-semibold tabular-nums", value === null ? "text-cm-faint" : "text-cm-text")}>{label}</span>
+        <span aria-hidden className={cn("flex min-w-8 items-center justify-center px-0.5 font-mono text-2xs font-semibold tabular-nums", value === null ? "text-cm-faint" : "text-cm-text")}>{label}</span>
         <button type="button" aria-label="Περισσότερα beats" disabled={value === null || index >= count - 1} onClick={() => stepBeats(deck, 1)} className={stepClass}>
           <ChevronRight aria-hidden className="size-3.5" />
         </button>
@@ -96,7 +96,7 @@ function BeatsStepper({ deck, presetId, index }: { deck: DeckId; presetId: strin
       </Tip>
       <Tip text={name}>
       <button type="button" aria-label={name} title={value === null ? name : undefined} disabled={value === null} onClick={() => setBeats(deck, (index + 1) % count)}
-        className={cn("hidden h-8 min-w-8 shrink-0 items-center justify-center px-1 font-mono text-[11px] font-semibold tabular-nums text-cm-text outline-none select-none @max-[230px]/deckinfo:flex focus-visible:ring-2 focus-visible:ring-cm-cyan disabled:text-cm-faint enabled:active:bg-cm-contrast/12 motion-safe:transition-colors motion-safe:duration-150", shell)}>
+        className={cn("hidden h-8 min-w-8 shrink-0 items-center justify-center px-1 font-mono text-2xs font-semibold tabular-nums text-cm-text outline-none select-none @max-[230px]/deckinfo:flex focus-visible:ring-2 focus-visible:ring-cm-cyan disabled:text-cm-faint enabled:active:bg-cm-contrast/12 motion-safe:transition-colors motion-safe:duration-150", shell)}>
         {label}
       </button>
       </Tip>

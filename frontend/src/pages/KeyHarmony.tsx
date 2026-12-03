@@ -49,7 +49,7 @@ function KeySelection({ code, counts, onSelect }: {
       ) : (
         <Button disabled className="w-full">Δεν υπάρχουν tracks σε {code}</Button>
       )}
-      <h3 className="mt-6 mb-3 text-[13px] leading-5 font-semibold text-cm-text">Αρμονικά γειτονικά keys</h3>
+      <h3 className="mt-6 mb-3 text-ui leading-5 font-semibold text-cm-text">Αρμονικά γειτονικά keys</h3>
       <ul className="divide-y divide-cm-border">
         {neighbors(cam).map(camelotCode).map((neighbor, i) => (
           <li key={neighbor}>
@@ -163,7 +163,7 @@ export default function KeyHarmony() {
                   <div className="flex flex-col gap-5 lg:flex-row lg:items-center">
                     <div className="flex items-center gap-3 lg:max-w-72">
                       <Gauge value={coverage} size={60} tone="cyan" label={`${(coverage * 100).toLocaleString("el-GR", { maximumFractionDigits: 2 })}%`} className="shrink-0" />
-                      <div><h2 className="text-[13px] leading-5 font-semibold text-cm-text">Κάλυψη βιβλιοθήκης</h2><p className="mt-1 text-xs leading-relaxed text-cm-muted">Metadata πρώτα· μετά το key στο οποίο συμφωνούν δύο από τις αναλύσεις CrateMind, djay και Traktor. Τα keys της ανάλυσης είναι εκτιμήσεις.</p></div>
+                      <div><h2 className="text-ui leading-5 font-semibold text-cm-text">Κάλυψη βιβλιοθήκης</h2><p className="mt-1 text-xs leading-relaxed text-cm-muted">Metadata πρώτα· μετά το key στο οποίο συμφωνούν δύο από τις αναλύσεις CrateMind, djay και Traktor. Τα keys της ανάλυσης είναι εκτιμήσεις.</p></div>
                     </div>
                     <dl className="grid flex-1 grid-cols-2 gap-4 sm:grid-cols-6">
                       {([["Από metadata", stats.metadata], ["Από djay", stats.djay], ["Από Traktor", stats.traktor ?? 0], ["Από ανάλυση ήχου", stats.analyzed], ["Χωρίς key", stats.missing], ["Μη αναγνωρίσιμη τιμή", stats.unrecognized]] as const).map(([label, value]) => (

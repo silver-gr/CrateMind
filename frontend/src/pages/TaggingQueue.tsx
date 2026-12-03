@@ -563,7 +563,7 @@ export default function TaggingQueue() {
         )}
       >
         <Icon aria-hidden="true" className="h-4 w-4" />
-        <span className="flex w-full min-w-0 items-center gap-2 text-[13px] font-semibold leading-tight text-cm-text">
+        <span className="flex w-full min-w-0 items-center gap-2 text-ui font-semibold leading-tight text-cm-text">
           {a.label}
           {selected && <CheckCircle2 aria-hidden="true" className="ml-auto h-3.5 w-3.5 shrink-0" />}
         </span>
@@ -621,7 +621,7 @@ export default function TaggingQueue() {
                 />
               </div>
             )}
-            <div className="mt-1 text-right font-mono text-[11px] tabular-nums text-cm-faint">
+            <div className="mt-1 text-right font-mono text-2xs tabular-nums text-cm-faint">
               {current ? `Κομμάτι ${counts.position}` : "—"}
               {progress ? ` · ${progressLine(progress.done, progress.total)}` : ""}
             </div>
@@ -761,10 +761,10 @@ export default function TaggingQueue() {
                       {/* BPM and key as pills filled with their own colour (the Library table's key look); ×½ / ×2 and the file
                           format are not shown here (the deck menu's «BPM» and the Library inspector keep ×½ / ×2). */}
                       {currentBpm != null && bpmColor(currentBpm)
-                        ? <span data-bpm-pill style={{ backgroundColor: bpmColor(currentBpm) }} className="rounded-md px-2 text-[13px] font-bold leading-6 tabular-nums text-black/85 light:text-white">{currentBpm.toFixed(0)} BPM</span>
+                        ? <span data-bpm-pill style={{ backgroundColor: bpmColor(currentBpm) }} className="rounded-md px-2 text-ui font-bold leading-6 tabular-nums text-black/85 light:text-white">{currentBpm.toFixed(0)} BPM</span>
                         : <SmartChip tone="muted">χωρίς BPM</SmartChip>}
                       {keyColor(current.key_text, fallbackKey(current))
-                        ? <KeyPill track={current} format={keyFormat} className="rounded-md px-2 text-[13px] leading-6" />
+                        ? <KeyPill track={current} format={keyFormat} className="rounded-md px-2 text-ui leading-6" />
                         : <SmartChip tone="muted">{(current.key_text || fallbackKey(current)) ? <KeyLabel track={current} format={keyFormat} /> : "χωρίς key"}</SmartChip>}
                     </div>
                   </div>
@@ -923,7 +923,7 @@ export default function TaggingQueue() {
                 </div>
                 {oldRoleText(shown("set_role") as string | null | undefined) && (
                   <Tip text={OLD_ROLE_MEANING}>
-                    <p className="mt-2 text-[11px] text-cm-faint">Παλιός ρόλος: {oldRoleText(shown("set_role") as string | null | undefined)}</p>
+                    <p className="mt-2 text-2xs text-cm-faint">Παλιός ρόλος: {oldRoleText(shown("set_role") as string | null | undefined)}</p>
                   </Tip>
                 )}
               </div>
@@ -967,7 +967,7 @@ export default function TaggingQueue() {
                   placeholder="Ιδέες για μεταβάσεις, διάθεση, που ταιριάζει στο set…"
                   className="min-h-24 resize-none text-cm-text placeholder:text-cm-faint"
                 />
-                <p className="mt-2 text-[11px] leading-relaxed text-cm-faint">
+                <p className="mt-2 text-2xs leading-relaxed text-cm-faint">
                   Αποθηκεύεται όταν φύγει το focus. Τα πλήκτρα βαθμολογίας δεν ενεργοποιούνται όσο γράφεις.
                 </p>
               </GlassPanel>
@@ -1010,7 +1010,7 @@ export default function TaggingQueue() {
               <div className="flex flex-col gap-3">
                 {queueShortcuts().map((group) => (
                   <div key={group.section}>
-                    <div className="mb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-cm-faint">{group.section}</div>
+                    <div className="mb-1 micro-label text-cm-faint">{group.section}</div>
                     <div className="divide-y divide-cm-contrast/6">
                       {group.rows.map((row) => (
                         <KeyboardHint key={row.label} keys={row.keys} label={row.label} />

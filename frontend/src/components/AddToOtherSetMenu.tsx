@@ -77,7 +77,7 @@ export default function AddToOtherSetMenu({ track, sets, currentSetId, disabled,
         </button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-64 p-1.5" onPointerDown={event => event.stopPropagation()}>
-        <div className="px-2 pb-1.5 pt-1 text-[11px] text-cm-faint">Προσθήκη σε άλλο set</div>
+        <div className="px-2 pb-1.5 pt-1 text-2xs text-cm-faint">Προσθήκη σε άλλο set</div>
         {naming ? (
           <form onSubmit={createAndAdd} className="space-y-2 p-1">
             <Input autoFocus required aria-label="Όνομα νέου set" placeholder="Όνομα νέου set"

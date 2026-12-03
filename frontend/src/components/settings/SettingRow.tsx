@@ -29,7 +29,7 @@ export function SettingsCard({
     <section id={id} className={cn("min-w-0 scroll-mt-3", className)}>
       {(title || action) && (
         <div className="flex min-h-6 items-center justify-between gap-3 px-1 pb-1.5">
-          {title && <h2 data-settings-heading className="min-w-0 text-[13px] leading-5 font-semibold text-cm-text transition-colors duration-500">{title}</h2>}
+          {title && <h2 data-settings-heading className="min-w-0 text-ui leading-5 font-semibold text-cm-text transition-colors duration-500">{title}</h2>}
           {action}
         </div>
       )}
@@ -66,7 +66,7 @@ export function SettingRow({
   return (
     <div data-setting-row className={cn("min-w-0 px-4", padding, className)}>
       <div className="flex min-h-8 flex-wrap items-center gap-x-6 gap-y-1.5">
-        <div className="min-w-0 text-[13px] leading-5 font-medium text-cm-text">{label}</div>
+        <div className="min-w-0 text-ui leading-5 font-medium text-cm-text">{label}</div>
         {children && <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">{children}</div>}
       </div>
       {help && <div className={cn("mt-0.5", HELP)}>{help}</div>}
@@ -109,7 +109,7 @@ export function SettingToggle({
         aria-label={ariaLabel ?? (typeof label === "string" ? label : undefined)}
       />
       <div className="min-w-0">
-        <label htmlFor={id} className={cn("text-[13px] leading-5 font-medium text-cm-text", disabled ? "cursor-default" : "cursor-pointer")}>
+        <label htmlFor={id} className={cn("text-ui leading-5 font-medium text-cm-text", disabled ? "cursor-default" : "cursor-pointer")}>
           {label}
         </label>
         {help && <div className={cn("mt-0.5", HELP)}>{help}</div>}

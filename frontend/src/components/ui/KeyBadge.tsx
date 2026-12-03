@@ -14,7 +14,7 @@ export function KeyBadge({ keyText, analyzed, uncertain, className }: {
   const code = formatKey(keyText, analyzed);
   const color = keyColor(code);
   return (
-    <span className={cn("inline-flex shrink-0 items-center justify-center rounded-md border border-cm-border bg-cm-panel px-1.5 py-0.5 font-mono text-[10px] leading-tight text-cm-faint", uncertain && "opacity-55", className)}
+    <span className={cn("inline-flex shrink-0 items-center justify-center rounded-md border border-cm-border bg-cm-panel px-1.5 py-0.5 font-mono text-2xs leading-tight text-cm-faint", uncertain && "opacity-55", className)}
       title={uncertain ? UNCERTAIN_KEY_TITLE : undefined}
       style={color ? {
         color,

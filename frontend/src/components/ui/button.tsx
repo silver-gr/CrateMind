@@ -13,14 +13,14 @@ const buttonVariants = cva(
         destructive:
           "bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40",
         outline:
-          "border surface-field shadow-xs hover:bg-cm-cyan/10 hover:text-cm-text",
+          "border surface-field hover:bg-cm-contrast/10 hover:text-cm-text",
         secondary:
-          "surface-field text-secondary-foreground hover:bg-cm-cyan/10",
+          "surface-field text-secondary-foreground hover:bg-cm-contrast/10",
         /* The tinted "new / main action" button: chip recipe (accent text on 10% fill, 30% border). */
         soft:
           "border border-cm-cyan/30 bg-cm-cyan/10 text-cm-cyan hover:border-cm-cyan/45 hover:bg-cm-cyan/18",
         ghost:
-          "hover:bg-cm-cyan/10 hover:text-cm-text",
+          "hover:bg-cm-contrast/8 hover:text-cm-text",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {

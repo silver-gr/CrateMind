@@ -394,7 +394,7 @@ export function ScrubField({
       <span
         ref={pillRef}
         aria-hidden="true"
-        className="pointer-events-none absolute -top-1.5 left-0 z-10 rounded-full border border-cm-cyan/30 bg-cm-panel-2 px-1.5 py-0.5 font-mono text-[11px] leading-[1.4] whitespace-nowrap text-cm-cyan tabular-nums opacity-0 [translate:0_-100%] [transition:opacity_125ms_var(--ease-out)] group-data-[dragging]:opacity-100"
+        className="pointer-events-none absolute -top-1.5 left-0 z-10 rounded-full border border-cm-cyan/30 bg-cm-panel-2 px-1.5 py-0.5 font-mono text-2xs leading-[1.4] whitespace-nowrap text-cm-cyan tabular-nums opacity-0 [translate:0_-100%] [transition:opacity_125ms_var(--ease-out)] group-data-[dragging]:opacity-100"
       />
       {hint && <span id={hintId} className="sr-only">{hint}</span>}
     </div>

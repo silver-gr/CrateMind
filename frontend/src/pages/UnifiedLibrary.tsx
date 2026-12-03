@@ -2,7 +2,7 @@ import { hasProviderWorkflows, useCapabilities } from "../lib/capabilities";
 import { IdentityLinker } from "../components/IdentityLinker";
 import { Link, useSearchParams } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
-import { Check, ChevronsUpDown } from "lucide-react";
+import { Check, ChevronsUpDown } from "../lib/icons";
 import { Button } from "../components/ui/button";
 import { SearchField } from "../components/ui/SearchField";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
@@ -313,7 +313,7 @@ export default function UnifiedLibrary() {
         )}
         <section className={cn(PANEL, "space-y-3 p-4")}>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-[13px] leading-5 font-semibold text-cm-text">Συλλογές με διατηρημένη σειρά</h2>
+            <h2 className="text-ui leading-5 font-semibold text-cm-text">Συλλογές με διατηρημένη σειρά</h2>
             <button className={cn("text-sm", LINK)} onClick={() => setCollectionId(summary?.proof_collection_id || "")}>
               Άνοιγμα συλλογής CrateMind
             </button>
@@ -388,7 +388,7 @@ export default function UnifiedLibrary() {
                         <span className="text-cm-muted">{sources[c.service]} · </span>
                         {c.name}
                       </span>
-                      <span className="shrink-0 font-mono text-[11px] tabular-nums text-cm-faint">{fmt(c.track_count)}</span>
+                      <span className="shrink-0 font-mono text-2xs tabular-nums text-cm-faint">{fmt(c.track_count)}</span>
                     </CommandItem>
                   ))}
                 </CommandList>
@@ -406,7 +406,7 @@ export default function UnifiedLibrary() {
               <ol className="divide-y divide-cm-border">
                 {collection.entries.map((e) => (
                   <li key={e.position} className="flex flex-wrap items-center gap-3 py-2">
-                    <span className="w-8 text-right font-mono text-[11px] tabular-nums text-cm-faint">{e.position + 1}</span>
+                    <span className="w-8 text-right font-mono text-2xs tabular-nums text-cm-faint">{e.position + 1}</span>
                     <button
                       className="min-w-40 flex-1 text-left text-sm transition-colors hover:text-cm-cyan"
                       onClick={() => setSelected(e.id)}
@@ -646,7 +646,7 @@ export default function UnifiedLibrary() {
                     >
                       <summary className="flex cursor-pointer items-center gap-2 text-sm">
                         <span className="min-w-0 flex-1 truncate">{c.other_title || c.other_id}</span>
-                        <span className="shrink-0 font-mono text-[11px] tabular-nums text-cm-muted">{Math.round(c.score)}/100</span>
+                        <span className="shrink-0 font-mono text-2xs tabular-nums text-cm-muted">{Math.round(c.score)}/100</span>
                         <span className="shrink-0 text-xs text-cm-muted">{sources[c.other_service]}</span>
                         <Status value={c.class} />
                       </summary>
@@ -690,7 +690,7 @@ export default function UnifiedLibrary() {
                 </section>
                 <details className="group text-xs text-cm-muted">
                   <summary className="flex cursor-pointer items-center gap-2">Μεταδεδομένα και κανονικοποίηση</summary>
-                  <pre className="mt-3 overflow-x-auto rounded-lg bg-cm-line/5 p-3 font-mono text-[11px] whitespace-pre-wrap break-all">
+                  <pre className="mt-3 overflow-x-auto rounded-lg bg-cm-line/5 p-3 font-mono text-2xs whitespace-pre-wrap break-all">
                     {JSON.stringify(
                       {
                         id: detail.id,

@@ -54,7 +54,7 @@ import { detailTrack, useTrackMenu, type TrackMenuSubject } from "../lib/menus/u
 import { formatSetDuration } from "../lib/setDuration";
 import { canonicalCamelot, KEY_WHEEL_SOURCE_LABELS, resolveKeyWheelSource, type KeyWheelSource } from "../lib/keyWheelSource";
 import { recommendationSourceIsCurrent, recommendationSourceKey, recommendationSourceRequest, resolveRecommendationSource, type RecommendationSource } from "../lib/recommendationSource";
-import type { LucideIcon } from "lucide-react";
+import type { AppIcon as LucideIcon } from "../lib/icons";
 import { setKeyStats, formatSetBpmRange } from "../lib/setStats";
 import { ChevronDown, ChevronUp, Clock, Gauge, KeyRound, LibraryIcon, ListMusic, Maximize2, Minimize2, Play, Waypoints, X } from "../lib/icons";
 import { setPref, usePref } from "../lib/prefs";
@@ -867,7 +867,7 @@ export default function SetBuilder() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="φίλτρο υποψηφίων…"
             />
-            {candidatesNote && <p role="note" className="mt-2 text-[11px] leading-4 text-cm-muted">{candidatesNote}</p>}
+            {candidatesNote && <p role="note" className="mt-2 text-2xs leading-4 text-cm-muted">{candidatesNote}</p>}
           </div>
           <div className={`min-h-0 flex-1 ${BROWSE_FOCUS_CLASS}`} {...candidateBrowse.bind}>
             <TrackTable
@@ -987,7 +987,7 @@ export default function SetBuilder() {
               </Select>
               <SetActions onNew={newSet} onManage={() => setManaging(true)} entries={setEntries} />
             </div>
-            {savingOrder && <p role="status" className="mt-1.5 text-[10px] text-cm-faint">Αποθήκευση αλλαγών…</p>}
+            {savingOrder && <p role="status" className="mt-1.5 text-2xs text-cm-faint">Αποθήκευση αλλαγών…</p>}
           </div>
           </ActionContextMenu>
           <aside data-rail-cards className="scroll-fade-y min-h-0 flex-1 space-y-3 overflow-y-auto">
@@ -1005,7 +1005,7 @@ export default function SetBuilder() {
                   <Curve values={analysis.energy_curve} min={0} max={10} color="var(--color-cm-chartreuse)" height={64} />
                 )}
                 {libraryProfile === "dj" && (analysis.style_breaks?.length ?? 0) > 0 && (
-                  <p className="text-[11px] text-cm-faint">Η γραμμή σπάει όπου το είδος αλλάζει πάνω από ένα σκαλί: η ενέργεια βαθμολογείται μέσα στο είδος κάθε track.</p>
+                  <p className="text-2xs text-cm-faint">Η γραμμή σπάει όπου το είδος αλλάζει πάνω από ένα σκαλί: η ενέργεια βαθμολογείται μέσα στο είδος κάθε track.</p>
                 )}
                 <div className="grid grid-cols-2 gap-3">
                   <Curve label="BPM" values={analysis.bpm_curve} color="var(--color-cm-blue)" height={28} />
@@ -1040,7 +1040,7 @@ export default function SetBuilder() {
               {libraryProfile === "dj" && <SetChecks analysis={analysis} rows={rows} onJump={jumpToRow} />}
 
               {analysis.not_approved.length > 0 && (
-                <div className="mt-3 text-[11px] text-cm-faint">
+                <div className="mt-3 text-2xs text-cm-faint">
                   {analysis.not_approved.length} χωρίς ανθρώπινη έγκριση
                 </div>
               )}
@@ -1075,7 +1075,7 @@ export default function SetBuilder() {
             {(recLabel || recs.length > 0) && (
               <div className="mt-2 flex items-baseline gap-2 text-xs text-cm-muted">
                 <span className="min-w-0 flex-1 truncate">{recLabel}</span>
-                {recs.length > 0 && <span className="shrink-0 text-[11px] tabular-nums text-cm-faint">{pageRangeLabel(shownRecPage, recs.length)}</span>}
+                {recs.length > 0 && <span className="shrink-0 text-2xs tabular-nums text-cm-faint">{pageRangeLabel(shownRecPage, recs.length)}</span>}
               </div>
             )}
             {recs.length > 0 && <Pager page={shownRecPage} pageCount={pageCountFor(recs.length)} onPage={setRecPage} className="mt-2 w-full justify-center" />}
@@ -1083,7 +1083,7 @@ export default function SetBuilder() {
             <div ref={recsListRef} className={recs.length === 0 && !recommending && !recLabel ? undefined : "mt-3 scroll-mt-4 space-y-2"} aria-busy={recommending}>
               {recs.length === 0 ? (
                 (recommending || recLabel) && (
-                  <div className="text-[11px] text-cm-faint">
+                  <div className="text-2xs text-cm-faint">
                     {recommending ? "Ανανέωση προτάσεων…" : "Δεν υπάρχουν διαθέσιμες προτάσεις. Δοκίμασε ξανά."}
                   </div>
                 )
@@ -1096,7 +1096,7 @@ export default function SetBuilder() {
             </ActionContextMenu>
             {recs.length > 0 && (
               <div className="mt-3 flex flex-col items-end gap-1.5">
-                <span className="text-[11px] tabular-nums text-cm-faint">{pageRangeLabel(shownRecPage, recs.length)}</span>
+                <span className="text-2xs tabular-nums text-cm-faint">{pageRangeLabel(shownRecPage, recs.length)}</span>
                 <Pager className="w-full justify-center" page={shownRecPage} pageCount={pageCountFor(recs.length)} onPage={page => {
                   setRecPage(page);
                   recsList.current?.scrollIntoView({ block: "start" });
@@ -1117,7 +1117,7 @@ export default function SetBuilder() {
             {activeWheelSource || setTracks.length > 0 ? (
               <div className="mt-3 flex flex-col items-center gap-2">
                 <KeyWheel counts={keyCounts} selected={activeWheelSource ? wheelKeys[activeWheelSource] : null} size={236} />
-                <div aria-live="polite" className="w-full text-center text-[11px] text-cm-muted">
+                <div aria-live="polite" className="w-full text-center text-2xs text-cm-muted">
                   {activeWheelSource ? <>
                     <div className="truncate" title={wheelTrack?.title || wheelTrack?.file_name}>
                       {KEY_WHEEL_SOURCE_LABELS[activeWheelSource]}: {wheelTrack?.title || wheelTrack?.file_name}

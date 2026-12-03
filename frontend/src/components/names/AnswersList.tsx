@@ -50,7 +50,7 @@ export function AnswersList({ answers, busyId, onUndo }: {
               className="grid grid-cols-[1fr_auto] items-start gap-x-4 rounded-lg border border-cm-contrast/8 bg-cm-contrast/[0.02] px-3 py-2">
               <div className="min-w-0 space-y-0.5 text-xs">
                 <div className="flex flex-wrap items-baseline gap-x-2">
-                  <span className="rounded-full border border-cm-contrast/10 bg-cm-contrast/5 px-2 py-0.5 text-[11px] text-cm-muted">
+                  <span className="rounded-full border border-cm-contrast/10 bg-cm-contrast/5 px-2 py-0.5 text-2xs text-cm-muted">
                     {nameKindLabel(answer.kind)}
                   </span>
                   <span className="text-sm text-pretty text-cm-text">{answer.text}</span>

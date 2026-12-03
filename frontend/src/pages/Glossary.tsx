@@ -139,7 +139,7 @@ export default function Glossary() {
                   {terms.map(t => (
                     <li key={t.id}>
                       <Link to={`#${t.id}`} data-term={t.id} aria-current={t.id === active ? "location" : undefined}
-                        className={cn("block truncate rounded-md px-2 py-1 text-[13px] transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cm-cyan",
+                        className={cn("block truncate rounded-md px-2 py-1 text-ui transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cm-cyan",
                           t.id === active ? "bg-cm-cyan/10 font-medium text-cm-cyan" : "text-cm-muted hover:bg-cm-contrast/5 hover:text-cm-text")}>
                         {t.term}
                       </Link>

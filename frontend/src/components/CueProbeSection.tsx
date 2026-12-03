@@ -108,7 +108,7 @@ function CueProbeCard() {
             rows={8}
             value={report}
             aria-label="Αποτελέσματα ελέγχου"
-            className="w-full resize-y rounded-md border surface-field p-2 font-mono text-[11px] leading-snug text-cm-text"
+            className="w-full resize-y rounded-md border surface-field p-2 font-mono text-2xs leading-snug text-cm-text"
           />
         )}
       </div>

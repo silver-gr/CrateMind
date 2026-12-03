@@ -16,7 +16,7 @@ export function TransitionStructureTiming({ on, onChange, hint }: { on: boolean;
           {STRUCTURE_COPY.toggle}<span className="font-normal text-cm-muted"> · {STRUCTURE_COPY.scope}</span>
         </label>
       </div>
-      {hint && <p className="text-[11px] text-cm-muted">{hint}</p>}
+      {hint && <p className="text-2xs text-cm-muted">{hint}</p>}
     </div>
   );
 }

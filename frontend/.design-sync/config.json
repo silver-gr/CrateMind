@@ -8,10 +8,9 @@
   "cssEntry": ".design-sync/compiled.css",
   "readmeHeader": ".design-sync/conventions.md",
   "extraFonts": [
-    "node_modules/@fontsource-variable/inter/index.css",
-    "node_modules/@fontsource/jetbrains-mono/400.css",
-    "node_modules/@fontsource/jetbrains-mono/500.css",
-    "node_modules/@fontsource/jetbrains-mono/700.css"
+    "node_modules/@fontsource-variable/ibm-plex-sans/index.css",
+    "node_modules/@fontsource-variable/literata/opsz.css",
+    "node_modules/@fontsource-variable/jetbrains-mono/index.css"
   ],
   "componentSrcMap": {
     "Alert": "src/components/ui/alert.tsx",

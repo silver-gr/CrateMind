@@ -91,7 +91,7 @@ export function DjayBeatgridCard({ job, busy, onStarted }: { job: Job | null; bu
           : "Κλείσε το djay για πλήρως συνεπές import. Το CrateMind μόνο διαβάζει τα αρχεία του djay και δεν γράφει ποτέ σε αυτά."}
       </p>
       {status && !macOnly && (
-        <div className="mb-3 space-y-0.5 font-mono text-[10px] text-cm-faint">
+        <div className="mb-3 space-y-0.5 font-mono text-2xs text-cm-faint">
           <div className="break-all">{status.sources.library}</div>
           <div className="break-all">{status.sources.metadata}</div>
         </div>
@@ -122,7 +122,7 @@ export function DjayBeatgridCard({ job, busy, onStarted }: { job: Job | null; bu
               </div>
             ))}
           </div>
-          <p className="mt-2 text-[10px] text-cm-faint">
+          <p className="mt-2 text-2xs text-cm-faint">
             {status?.report_at ? new Date(status.report_at).toLocaleString("el-GR") : ""} · αποθηκευμένα beatgrid: {status?.grids ?? 0}
           </p>
           {samples.length > 0 && (
@@ -132,7 +132,7 @@ export function DjayBeatgridCard({ job, busy, onStarted }: { job: Job | null; bu
               </button>
               {showSamples && samples.map(([kind, rows]) => (
                 <div key={kind} className="mt-2">
-                  <div className="text-[10px] text-cm-faint">{SAMPLE_TITLES[kind] ?? kind}</div>
+                  <div className="text-2xs text-cm-faint">{SAMPLE_TITLES[kind] ?? kind}</div>
                   {rows.map(row => (
                     <div key={row.uuid} className="truncate text-xs text-cm-muted" title={row.reason ? REASONS[row.reason] ?? row.reason : undefined}>
                       {row.file_name}{row.reason ? ` · ${REASONS[row.reason] ?? row.reason}` : ""}

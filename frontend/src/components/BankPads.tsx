@@ -87,7 +87,7 @@ export function BankPads({ deck, bank, className, compact }: { deck: DeckId; ban
                   className={cn("flex h-full min-h-0 w-full min-w-0 flex-col items-start justify-between rounded-lg p-1.5 text-cm-text outline-none transition-transform duration-100 ease-out focus-visible:ring-2 focus-visible:ring-cm-cyan", dead ? "cursor-default" : "active:translate-y-0.5 active:duration-0")}>
                   <span className="text-[9px] font-bold leading-none text-cm-faint">{pad + 1}</span>
                   <span className="flex w-full min-w-0 flex-col items-start gap-px leading-none">
-                    <span className={cn("max-w-full truncate font-semibold tabular-nums", compact ? (bigFace(face.label) ? "text-[clamp(11px,30cqw,19px)]" : "text-[clamp(8px,17cqw,11px)]") : (bigFace(face.label) ? "text-base" : "text-[11px]"))}>{face.label}</span>
+                    <span className={cn("max-w-full truncate font-semibold tabular-nums", compact ? (bigFace(face.label) ? "text-[clamp(11px,30cqw,19px)]" : "text-[clamp(8px,17cqw,11px)]") : (bigFace(face.label) ? "text-base" : "text-2xs"))}>{face.label}</span>
                     {face.caption && <span className={cn("max-w-full truncate text-cm-muted", compact ? "text-[clamp(7px,15cqw,9px)]" : "text-[9px]")}>{face.caption}</span>}
                   </span>
                 </button>

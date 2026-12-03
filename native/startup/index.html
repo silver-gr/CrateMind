@@ -20,27 +20,27 @@
       :root {
         color-scheme: dark;
         /* Night Void, from frontend/src/index.css */
-        --text: oklch(0.97 0.012 270);
-        --muted: oklch(0.77 0.026 272);
-        --faint: oklch(0.65 0.030 274);
-        --cyan: oklch(0.82 0.16 205);
-        --blue: oklch(0.70 0.17 252);
-        --violet: oklch(0.70 0.20 300);
-        --amber: oklch(0.85 0.16 78);
+        --text: oklch(0.95 0.004 274);
+        --muted: oklch(0.78 0.008 274);
+        --faint: oklch(0.70 0.010 274);
+        --cyan: oklch(0.81 0.125 205);
+        --blue: oklch(0.73 0.13 252);
+        --violet: oklch(0.74 0.14 300);
+        --amber: oklch(0.83 0.13 78);
         --contrast: oklch(1 0 0);
-        --on-cyan: oklch(0.12 0.028 274);
-        --border: oklch(0.82 0.07 250 / 0.13);
-        --well: oklch(0.085 0.026 274 / 0.55);
-        --foot: oklch(0.10 0.026 274 / 0.34);
+        --on-cyan: oklch(0.195 0.006 274);
+        --border: oklch(1 0 0 / 0.09);
+        --well: oklch(0.165 0.006 274 / 0.80);
+        --foot: oklch(0.165 0.006 274 / 0.45);
         --glow: 0.42;
-        /* The app's glass over its aurora, made opaque: the splash window is transparent, so the desktop sits behind it. */
+        /* The app's panel over its still background, made opaque: the splash window is transparent, so the desktop sits behind it. */
         --card:
-          radial-gradient(130% 70% at 10% -12%, oklch(0.72 0.15 205 / 0.15), transparent 62%),
-          radial-gradient(100% 66% at 100% -8%, oklch(0.62 0.20 300 / 0.13), transparent 60%),
-          radial-gradient(120% 56% at 58% 118%, oklch(0.80 0.18 128 / 0.06), transparent 62%),
-          linear-gradient(oklch(0.185 0.042 274), oklch(0.15 0.036 274));
+          radial-gradient(130% 70% at 10% -12%, oklch(0.50 0.17 286 / 0.22), transparent 62%),
+          radial-gradient(100% 66% at 100% -8%, oklch(0.74 0.12 205 / 0.10), transparent 60%),
+          radial-gradient(120% 56% at 58% 118%, oklch(0.84 0.12 128 / 0.04), transparent 62%),
+          linear-gradient(oklch(0.245 0.008 274), oklch(0.22 0.007 274));
         /* What lies under the 1 px border ring (the card's own base colour). */
-        --card-floor: linear-gradient(oklch(0.17 0.04 274), oklch(0.17 0.04 274));
+        --card-floor: linear-gradient(oklch(0.23 0.008 274), oklch(0.23 0.008 274));
         /* Side spread stays inside the 40 px window margin, so the transparent window never cuts a shadow edge. */
         --elev: inset 0 1px 0 oklch(1 0 0 / 0.08), 0 1px 2px oklch(0 0 0 / 0.30), 0 24px 48px -16px oklch(0.03 0.02 274 / 0.72);
         --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -57,30 +57,30 @@
       :root[data-theme="light"] {
         color-scheme: light;
         /* Solar Void */
-        --text: oklch(0.18 0.035 274);
-        --muted: oklch(0.42 0.032 274);
-        --faint: oklch(0.52 0.030 274);
-        --cyan: oklch(0.48 0.136 236);
-        --blue: oklch(0.50 0.25 262);
-        --violet: oklch(0.50 0.25 300);
-        --amber: oklch(0.50 0.132 62);
-        --contrast: oklch(0.18 0.035 274);
-        --on-cyan: oklch(0.99 0.008 274);
-        --border: oklch(0.18 0.035 274 / 0.14);
-        --well: oklch(0.94 0.016 274 / 0.70);
-        --foot: oklch(0.95 0.014 274 / 0.55);
+        --text: oklch(0.21 0.012 274);
+        --muted: oklch(0.44 0.012 274);
+        --faint: oklch(0.51 0.012 274);
+        --cyan: oklch(0.48 0.115 232);
+        --blue: oklch(0.50 0.19 262);
+        --violet: oklch(0.50 0.19 300);
+        --amber: oklch(0.50 0.115 62);
+        --contrast: oklch(0.21 0.012 274);
+        --on-cyan: oklch(0.992 0.002 274);
+        --border: oklch(0.21 0.012 274 / 0.11);
+        --well: oklch(0.945 0.005 274 / 0.85);
+        --foot: oklch(0.955 0.004 274 / 0.60);
         --glow: 0.22;
         --card:
-          radial-gradient(130% 70% at 10% -12%, oklch(0.80 0.10 220 / 0.30), transparent 62%),
-          radial-gradient(100% 66% at 100% -8%, oklch(0.80 0.10 300 / 0.22), transparent 60%),
-          radial-gradient(120% 56% at 58% 118%, oklch(0.90 0.12 128 / 0.22), transparent 62%),
-          linear-gradient(oklch(0.995 0.004 274), oklch(0.975 0.010 274));
-        --card-floor: linear-gradient(oklch(0.985 0.007 274), oklch(0.985 0.007 274));
+          radial-gradient(130% 70% at 10% -12%, oklch(0.80 0.09 286 / 0.26), transparent 62%),
+          radial-gradient(100% 66% at 100% -8%, oklch(0.84 0.07 205 / 0.22), transparent 60%),
+          radial-gradient(120% 56% at 58% 118%, oklch(0.92 0.08 128 / 0.18), transparent 62%),
+          linear-gradient(oklch(0.995 0.002 274), oklch(0.978 0.003 274));
+        --card-floor: linear-gradient(oklch(0.987 0.003 274), oklch(0.987 0.003 274));
         --elev: inset 0 1px 0 oklch(1 0 0), 0 1px 2px oklch(0.30 0.06 274 / 0.08), 0 24px 48px -18px oklch(0.35 0.10 274 / 0.30);
       }
       @media (prefers-contrast: more) {
-        :root { --border: oklch(0.82 0.07 250 / 0.30); --faint: var(--muted); }
-        :root[data-theme="light"] { --border: oklch(0.18 0.035 274 / 0.34); --faint: var(--muted); }
+        :root { --border: oklch(1 0 0 / 0.30); --faint: var(--muted); }
+        :root[data-theme="light"] { --border: oklch(0.21 0.012 274 / 0.34); --faint: var(--muted); }
       }
 
       * { box-sizing: border-box; }

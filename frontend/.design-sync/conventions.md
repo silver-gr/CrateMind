@@ -1,6 +1,6 @@
-## CrateMind — "Psy Void Neon" Design System
+## CrateMind — "Quiet Void" Design System
 
-Always-dark, glassy, aurora-lit cockpit for DJ workflows. OKLCH color tokens, glass surfaces with backdrop-filter, neon accent glows.
+A calm, type-led surface for DJ workflows: near-neutral opaque panels with hairlines, accents kept for action, selection and status, two themes (`dark` default, `light`). OKLCH colour tokens. `DESIGN.md` §3–5 is the reference.
 
 ### Setup
 
@@ -20,7 +20,7 @@ Style via Tailwind classes. The DS defines two token families:
 
 | Token | Role |
 |---|---|
-| `cm-bg`, `cm-bg-2` | Deep void surfaces |
+| `cm-bg`, `cm-bg-2` | Page and sidebar surfaces |
 | `cm-panel`, `cm-panel-2` | Elevated card/panel surfaces |
 | `cm-line` | Subtle dividers |
 | `cm-text` | Primary text |
@@ -38,10 +38,12 @@ Style via Tailwind classes. The DS defines two token families:
 `background`, `foreground`, `card`, `primary`, `secondary`, `muted`, `accent`, `destructive`, `border`, `input`, `ring` — all mapped to cm-* values.
 
 **Custom utilities** (apply directly as class names):
-- `glass` — translucent panel with backdrop-blur and subtle border/shadow
-- `glass-strong` — heavier glass for prominent panels
+- `glass` — a panel at rest: opaque fill and a hairline (the name is historical; no blur)
+- `glass-strong` — a raised panel
 - `lift` — adds hover-lift transition
-- `glow-cyan`, `glow-chartreuse`, `glow-violet` — neon box-shadow accents
+- `glow-cyan`, `glow-chartreuse`, `glow-violet` — a 1 px accent ring, no halo
+- `title-display` — the display face (Literata) for a page or window title
+- `micro-label`, `micro-caption` — the two caption styles (12 px and 11 px medium, sentence case)
 
 ### Where the truth lives
 
@@ -67,4 +69,4 @@ Read `_ds/styles.css` and its imports (`_ds_bundle.css`, `fonts/fonts.css`) for 
 </div>
 ```
 
-Fonts: Inter Variable (body) and JetBrains Mono (code/numbers). Both ship in `fonts/`.
+Fonts: IBM Plex Sans Variable (interface), Literata Variable (titles, through `title-display`) and JetBrains Mono Variable (search tokens, deck readouts). All ship in `fonts/`. Sizes are scale classes (`text-2xs` 11, `text-xs` 12, `text-ui` 13, `text-sm` 14, …), never `text-[Npx]`. Icons are Tabler outline through `lib/icons`.

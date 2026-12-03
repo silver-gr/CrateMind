@@ -31,7 +31,7 @@ function Field({ label, family, value, options, disabled, onValue }: {
   const current = options.find(o => o.value === value)?.label ?? "";
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <label htmlFor={id} className="flex items-center gap-1.5 text-[11px] font-medium text-cm-muted">
+      <label htmlFor={id} className="flex items-center gap-1.5 text-2xs font-medium text-cm-muted">
         <span aria-hidden="true" className={cn("h-3 w-[3px] rounded-full", family)}></span>{label}
       </label>
       <Select value={value} onValueChange={onValue} disabled={disabled}>

@@ -56,7 +56,7 @@ export function Gauge({
       </svg>
       <div className="absolute text-center">
         <div className="font-mono text-sm font-semibold tabular-nums text-cm-text">{label ?? `${Math.round(v * 100)}%`}</div>
-        {sub && <div className="text-[10px] uppercase tracking-[0.12em] text-cm-faint">{sub}</div>}
+        {sub && <div className="text-2xs uppercase tracking-[0.12em] text-cm-faint">{sub}</div>}
       </div>
     </div>
   );
@@ -89,12 +89,12 @@ export function Bars({
             title={`${d.label}: ${d.value}`}
             className={cn("group flex h-full flex-1 flex-col items-center justify-end gap-1", onSelect && "cursor-pointer")}
           >
-            <span className="font-mono text-[9px] tabular-nums text-cm-faint opacity-0 transition group-hover:opacity-100">{d.value}</span>
+            <span className="font-mono text-legend tabular-nums text-cm-faint opacity-0 transition group-hover:opacity-100">{d.value}</span>
             <span
               className="w-full rounded-t transition-[height,filter] group-hover:brightness-125"
               style={{ height: `${Math.max(2, h)}%`, background: TONE_VAR[d.tone ?? "cyan"] }}
             />
-            <span className="font-mono text-[9px] text-cm-faint">{d.label}</span>
+            <span className="font-mono text-legend text-cm-faint">{d.label}</span>
           </Comp>
         );
       })}

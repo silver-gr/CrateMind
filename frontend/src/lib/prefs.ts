@@ -96,7 +96,7 @@ export const DEFAULT_PREFS: Prefs = {
   maximizerTargetDb: -9,
   maximizerCeilingDb: -1,
   recordingFormat: "wav",
-  background: "grainient-neon",
+  background: "quiet",
   waveformZoomBars: 8,
   waveformPalette: "theme",
   waveformStrongGrid: false,
@@ -196,10 +196,12 @@ function read(): Prefs {
   return cache;
 }
 
-/** Each earlier default background, with the key that records its one move: Soft Aurora until 2026-11-27, Balatro until 2026-12-03. */
+/** Each earlier default background, with the key that records its one move: Soft Aurora until 2026-11-27, Balatro until
+ *  2026-12-03, Grainient · Neon Aurora for part of 2026-12-03 (the still Quiet Void took over with the Quiet Void look). */
 const OLD_DEFAULT_BACKGROUNDS = [
   { moved: "cratemind:background-balatro", background: "soft-aurora" },
   { moved: "cratemind:background-grainient-neon", background: "balatro" },
+  { moved: "cratemind:background-quiet", background: "grainient-neon" },
 ] as const;
 
 /**

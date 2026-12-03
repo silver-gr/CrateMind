@@ -91,20 +91,20 @@ export default function RecommendationCard({ rec, onAdd, onPlay, onDeck }: Props
         </div>
       </div>
 
-      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-cm-muted">
+      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-2xs text-cm-muted">
         <span style={{color: bpmColor(rec.bpm)}} className="font-mono tabular-nums">{rec.bpm ? `${rec.bpm.toFixed(0)} BPM` : "— BPM"}</span>
         {rec.bpm_delta_pct != null && (
-          <SmartChip tone={deltaTone(rec.bpm_delta_pct)} title="Διαφορά BPM από το Track A" className="px-1.5 py-0 font-mono text-[10px] tabular-nums">
+          <SmartChip tone={deltaTone(rec.bpm_delta_pct)} title="Διαφορά BPM από το Track A" className="px-1.5 py-0 font-mono text-2xs tabular-nums">
             {DELTA_FORMAT.format(rec.bpm_delta_pct)}%
           </SmartChip>
         )}
         {keyCode && (
-          <SmartChip tone="violet" className="px-1.5 py-0 font-mono text-[10px]">
+          <SmartChip tone="violet" className="px-1.5 py-0 font-mono text-2xs">
             <span style={{color: keyColor(rec.key)}}>{keyCode}</span>
           </SmartChip>
         )}
         {rec.style && (
-          <SmartChip tone="blue" className="px-1.5 py-0 text-[10px]">{rec.style}</SmartChip>
+          <SmartChip tone="blue" className="px-1.5 py-0 text-2xs">{rec.style}</SmartChip>
         )}
         {dj && <VoiceTag voice={rec.vocal_density} />}
         <StatusBadge status={rec.personal_status} />
@@ -114,7 +114,7 @@ export default function RecommendationCard({ rec, onAdd, onPlay, onDeck }: Props
       {rec.reasons.length > 0 && (
         <ul className="mt-2 flex flex-wrap gap-1">
           {reasonChips(rec.reasons).map((chip, i) => (
-            <li key={i} className={cn("inline-flex max-w-full items-baseline gap-1 rounded-md border px-1.5 py-0.5 text-[10.5px] leading-4", CHIP[chip.tone])}>
+            <li key={i} className={cn("inline-flex max-w-full items-baseline gap-1 rounded-md border px-1.5 py-0.5 text-2xs leading-4", CHIP[chip.tone])}>
               {KIND_SIGN[chip.tone] && <span aria-hidden className="font-mono font-bold opacity-70">{KIND_SIGN[chip.tone]}</span>}
               <span className="min-w-0 break-words">
                 <span className={chip.value != null ? "opacity-80" : undefined}>{chip.label}</span>
@@ -133,20 +133,20 @@ export default function RecommendationCard({ rec, onAdd, onPlay, onDeck }: Props
             <span className="micro-caption text-cm-faint">{axisLabel("energy")}</span>
             {dj ? <>
               <BandMeter scale="energy" value={rec.energy} label={axisLabel("energy")} className="w-28" />
-              <span className="text-[11px] text-cm-muted">{bandName("energy", rec.energy)}</span>
+              <span className="text-2xs text-cm-muted">{bandName("energy", rec.energy)}</span>
             </> : <Segmented value={rec.energy} max={10} ramp="energy" className="w-28" ariaLabel={axisLabel("energy")} />}
           </div>
         )}
         <div data-rec-actions className="flex items-center gap-1">
           <button
             onClick={() => onAdd(rec.track_id)}
-            className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-md bg-cm-cyan/12 px-2.5 text-[11px] font-medium text-cm-cyan transition hover:bg-cm-cyan/25"
+            className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-md bg-cm-cyan/12 px-2.5 text-2xs font-medium text-cm-cyan transition hover:bg-cm-cyan/25"
           >
             <Plus className="h-3 w-3" /> στο set
           </button>
           {onDeck && (["A", "B"] as const).map(deck => (
             <button key={deck} type="button" onClick={() => onDeck(deck, rec)} title={`Φόρτωση στο Deck ${deck}`} aria-label={`Φόρτωση στο Deck ${deck}`}
-              className={cn("inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md font-mono text-[11px] font-bold transition motion-safe:active:scale-95", DECK_BUTTON[deck])}>
+              className={cn("inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md font-mono text-2xs font-bold transition motion-safe:active:scale-95", DECK_BUTTON[deck])}>
               {deck}
             </button>
           ))}

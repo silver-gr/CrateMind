@@ -1,5 +1,5 @@
 import * as React from "react"
-import { CheckIcon, ChevronRightIcon } from "lucide-react"
+import { Check as CheckIcon, ChevronRight as ChevronRightIcon } from "../../lib/icons"
 import { ContextMenu as ContextMenuPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/cn"
@@ -112,7 +112,7 @@ function ContextMenuLabel({ className, inset, ...props }: React.ComponentProps<t
   return (
     <ContextMenuPrimitive.Label
       data-slot="context-menu-label"
-      className={cn("truncate px-2.5 pb-1.5 pt-1 text-[11px] text-cm-faint", inset && "pl-8", className)}
+      className={cn("truncate px-2.5 pb-1.5 pt-1 text-2xs text-cm-faint", inset && "pl-8", className)}
       {...props}
     />
   )
@@ -124,12 +124,12 @@ function ContextMenuSeparator({ className, ...props }: React.ComponentProps<type
 
 /** A key that works in this place, right-aligned and faint. */
 function ContextMenuShortcut({ className, ...props }: React.ComponentProps<"kbd">) {
-  return <kbd data-slot="context-menu-shortcut" className={cn("ml-auto shrink-0 pl-4 font-mono text-[10px] text-cm-faint", className)} {...props} />
+  return <kbd data-slot="context-menu-shortcut" className={cn("ml-auto shrink-0 pl-4 font-mono text-2xs text-cm-faint", className)} {...props} />
 }
 
 /** Why an item is disabled right now («παίζει»), in the shortcut's place. */
 function ContextMenuReason({ className, ...props }: React.ComponentProps<"span">) {
-  return <span data-slot="context-menu-reason" className={cn("ml-auto shrink-0 pl-4 text-[10px] text-cm-muted", className)} {...props} />
+  return <span data-slot="context-menu-reason" className={cn("ml-auto shrink-0 pl-4 text-2xs text-cm-muted", className)} {...props} />
 }
 
 const Label = ({ text }: { text: string }) => <span className="min-w-0 flex-1 truncate">{text}</span>

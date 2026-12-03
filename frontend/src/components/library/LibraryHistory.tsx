@@ -108,12 +108,12 @@ function LibraryHistory({ active, selectedId, onSelect, onSetSaved, trackMenu }:
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="panel-head-edge flex h-10 shrink-0 items-center gap-2 border-b-0 px-3">
-        <p className="min-w-0 flex-1 truncate font-mono text-[11px] tabular-nums text-cm-muted">
+        <p className="min-w-0 flex-1 truncate font-mono text-2xs tabular-nums text-cm-muted">
           {plays ? playsLabel(plays.length, hasMore) : null}
         </p>
         <Tip text="Άνοιγμα της σελίδας «Ιστορικό»">
         <Link to="/history"
-          className={cn("relative inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-1.5 text-[11px] font-medium text-cm-muted transition-colors duration-150 hover:bg-cm-contrast/6 hover:text-cm-text", FOCUS)}>
+          className={cn("relative inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-1.5 text-2xs font-medium text-cm-muted transition-colors duration-150 hover:bg-cm-contrast/6 hover:text-cm-text", FOCUS)}>
           Πλήρης σελίδα<ArrowRight aria-hidden="true" className="size-3" />
         </Link>
         </Tip>
@@ -214,11 +214,11 @@ function SessionItem({ session, open, onToggle, partial, rowProps }: {
           <ChevronRight aria-hidden="true" className={cn("size-3.5 shrink-0 motion-safe:transition-transform motion-safe:duration-150",
             open ? "rotate-90 text-cm-cyan" : "text-cm-faint")} />
           <span className="shrink-0 font-mono text-xs font-medium tabular-nums text-cm-text">{span}</span>
-          <span className="min-w-0 flex-1 truncate text-[11px] text-cm-muted" title={count}>{count}</span>
-          <span className="shrink-0 font-mono text-[11px] tabular-nums text-cm-faint">{formatSetDuration((session.endMs - session.startMs) / 1000)}</span>
+          <span className="min-w-0 flex-1 truncate text-2xs text-cm-muted" title={count}>{count}</span>
+          <span className="shrink-0 font-mono text-2xs tabular-nums text-cm-faint">{formatSetDuration((session.endMs - session.startMs) / 1000)}</span>
         </button>
       </div>
-      {partial && <p className="px-2 pb-1 pl-7 text-[11px] text-cm-faint">Φόρτωσε παλιότερα για όλο το session.</p>}
+      {partial && <p className="px-2 pb-1 pl-7 text-2xs text-cm-faint">Φόρτωσε παλιότερα για όλο το session.</p>}
       {open && (
         <ul id={listId} aria-label={`Session ${span}`}
           className="mt-1 mb-1.5 ml-2.5 border-l-2 border-cm-cyan/20 pl-1 [&>li:not(:first-child)]:border-t [&>li:not(:first-child)]:border-cm-contrast/6 [&>li:hover]:border-t-transparent [&>li:hover+li]:border-t-transparent [&>li[data-selected]]:border-t-transparent [&>li[data-selected]+li]:border-t-transparent">
@@ -244,7 +244,7 @@ function PlayRow({ play, keyFormat, selectedId, onSelect, onPlay }: RowProps & {
       <button type="button" data-playback-toggle title="Αναπαραγωγή" aria-label={`${start} · Αναπαραγωγή: ${name}`}
         onClick={event => { blurAfterPointer(event); onPlay(track); }} onKeyUp={keepSpace}
         className={cn("group/pb grid min-h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-md text-cm-muted hover:text-cm-cyan", FOCUS)}>
-        <span className="font-mono text-[11px] tabular-nums [grid-area:1/1] group-hover/play:opacity-0 group-focus-visible/pb:opacity-0">{start}</span>
+        <span className="font-mono text-2xs tabular-nums [grid-area:1/1] group-hover/play:opacity-0 group-focus-visible/pb:opacity-0">{start}</span>
         <span aria-hidden="true" className="grid size-6 place-items-center rounded-full bg-cm-cyan/12 text-cm-cyan opacity-0 transition-opacity duration-150 [grid-area:1/1] group-hover/play:opacity-100 group-focus-visible/pb:opacity-100">
           <Play className="size-3 translate-x-px" />
         </span>
@@ -252,13 +252,13 @@ function PlayRow({ play, keyFormat, selectedId, onSelect, onPlay }: RowProps & {
       <button type="button" aria-current={selected || undefined} onClick={event => { blurAfterPointer(event); onSelect(track.id); }} onDoubleClick={() => onPlay(track)} onKeyUp={keepSpace}
         className={cn("flex min-h-11 min-w-0 flex-1 cursor-pointer flex-col justify-center gap-0.5 rounded-md py-1.5 pr-2 text-left", FOCUS)}>
         <span className="sr-only">{start} · </span>
-        <span className="block w-full truncate text-[13px] leading-snug font-medium text-cm-text" title={name}>{name}</span>
+        <span className="block w-full truncate text-ui leading-snug font-medium text-cm-text" title={name}>{name}</span>
         <span className="flex w-full min-w-0 items-center gap-2">
-          <span className="min-w-0 flex-1 truncate text-[11px] leading-tight text-cm-muted" title={track.artist || undefined}>{track.artist || "—"}</span>
-          <span className="flex shrink-0 items-center gap-1.5 font-mono text-[11px] leading-none tabular-nums">
+          <span className="min-w-0 flex-1 truncate text-2xs leading-tight text-cm-muted" title={track.artist || undefined}>{track.artist || "—"}</span>
+          <span className="flex shrink-0 items-center gap-1.5 font-mono text-2xs leading-none tabular-nums">
             <span style={{ color: bpmColor(bpm) }} className="text-cm-muted">{bpm != null ? bpm.toFixed(0) : "—"}</span>
             {harmonicColor
-              ? <KeyPill track={track} format={keyFormat} className="rounded-[4px] px-1 text-[10px] leading-[15px]" />
+              ? <KeyPill track={track} format={keyFormat} className="rounded-[4px] px-1 text-2xs leading-[15px]" />
               : <span className="text-cm-faint"><KeyLabel track={track} format={keyFormat} /></span>}
             <span className="text-cm-faint">{heard}</span>
           </span>

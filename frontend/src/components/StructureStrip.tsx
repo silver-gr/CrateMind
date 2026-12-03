@@ -28,7 +28,7 @@ export function StructureStrip({ sections, duration, className }: { sections: St
       </TooltipTrigger>
       <TooltipContent side="top" align="start" className="max-w-none px-3 py-2 text-left text-wrap">
         <p className="font-medium text-cm-text">{summary}</p>
-        <ol className="mt-1.5 grid grid-cols-[auto_auto_auto] justify-start gap-x-3 gap-y-0.5 font-mono text-[11px] tabular-nums">
+        <ol className="mt-1.5 grid grid-cols-[auto_auto_auto] justify-start gap-x-3 gap-y-0.5 font-mono text-2xs tabular-nums">
           {sections.slice(0, MAX_ROWS).map((section, i) => (
             <li key={i} className="contents">
               <span className="text-cm-muted">{formatClock(section.start_s)}</span>
@@ -37,7 +37,7 @@ export function StructureStrip({ sections, duration, className }: { sections: St
             </li>
           ))}
         </ol>
-        {sections.length > MAX_ROWS && <p className="mt-1 text-[11px] text-cm-faint">+{sections.length - MAX_ROWS} ακόμη μέρη</p>}
+        {sections.length > MAX_ROWS && <p className="mt-1 text-2xs text-cm-faint">+{sections.length - MAX_ROWS} ακόμη μέρη</p>}
       </TooltipContent>
     </Tooltip>
   );

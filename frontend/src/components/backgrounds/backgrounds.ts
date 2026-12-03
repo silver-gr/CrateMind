@@ -1,4 +1,9 @@
+/** The two backgrounds that are plain CSS: no canvas, no WebGL context and no frame loop (SoftAuroraBackground.tsx). */
+export const QUIET_BACKGROUNDS = ["quiet", "quiet-drift"] as const;
+
 export const BACKGROUND_OPTIONS = [
+  { value: "quiet", label: "Quiet Void" },
+  { value: "quiet-drift", label: "Quiet Void · Drift" },
   { value: "soft-aurora", label: "Soft Aurora" },
   { value: "scanner", label: "Scanner" },
   { value: "grainient", label: "Grainient · Lagoon" },

@@ -82,7 +82,7 @@ function ReportText({ report }: { report: string }) {
   return (
     <details className="w-full max-w-2xl text-left">
       <summary className="cursor-pointer text-xs text-cm-muted">Κείμενο σφάλματος</summary>
-      <pre className="mt-2 max-h-60 overflow-auto rounded-lg border border-cm-border bg-cm-bg-2/60 p-3 font-mono text-[11px] whitespace-pre-wrap text-cm-muted select-text">{report}</pre>
+      <pre className="mt-2 max-h-60 overflow-auto rounded-lg border border-cm-border bg-cm-bg-2/60 p-3 font-mono text-2xs whitespace-pre-wrap text-cm-muted select-text">{report}</pre>
     </details>
   );
 }

@@ -21,23 +21,23 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "relative flex flex-col items-center justify-center gap-2 overflow-hidden rounded-2xl border border-dashed border-cm-border bg-[radial-gradient(120%_70%_at_50%_0%,oklch(from_var(--cm-cyan)_l_c_h/0.07),transparent_70%)] px-6 py-12 text-center",
+        "relative flex flex-col items-center justify-center gap-2 overflow-hidden rounded-2xl border border-dashed border-cm-border px-6 py-12 text-center",
         className,
       )}
     >
       {Icon && (
         <div
           className={cn(
-            "mb-1 grid size-12 place-items-center rounded-2xl ring-1 ring-inset",
+            "mb-1 grid size-11 place-items-center rounded-xl ring-1 ring-inset",
             celebrate
               ? "cm-celebrate bg-cm-chartreuse/12 text-cm-chartreuse ring-cm-chartreuse/25"
-              : "bg-cm-cyan/10 text-cm-cyan ring-cm-cyan/20 shadow-[0_0_28px_-6px_var(--color-cm-cyan)]",
+              : "bg-cm-contrast/6 text-cm-muted ring-cm-contrast/10",
           )}
         >
           <Icon className="size-5" />
         </div>
       )}
-      <div className="text-[15px] font-semibold tracking-tight text-balance text-cm-text">{title}</div>
+      <div className="text-base font-semibold text-balance text-cm-text">{title}</div>
       {children && <div className="max-w-sm text-xs leading-relaxed text-pretty text-cm-muted">{children}</div>}
       {action && <div className="mt-3">{action}</div>}
     </div>

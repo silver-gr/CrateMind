@@ -4,7 +4,7 @@
   --cm-pwa-width: env(titlebar-area-width, var(--cm-pwa-geometry-width, 0px));
   --cm-pwa-height: env(titlebar-area-height, var(--cm-pwa-geometry-height, 0px));
   --cm-pwa-edge-fade: min(80px, calc(var(--cm-pwa-width) / 4));
-  --cm-pwa-control-color: var(--cm-browser-theme-color, #040510);
+  --cm-pwa-control-color: var(--cm-browser-theme-color, #141518);
   --cm-pwa-middle-color: color-mix(in srgb, var(--cm-pwa-control-color) 12%, transparent);
   display: none;
   position: relative;

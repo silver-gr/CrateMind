@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { X } from "../../lib/icons";
-import type { LucideIcon } from "lucide-react";
+import type { AppIcon as LucideIcon } from "../../lib/icons";
 
 const EASE_DRAWER = [0.32, 0.72, 0, 1] as const; // --ease-drawer
 

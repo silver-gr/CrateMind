@@ -5,7 +5,7 @@ export function Kbd({ children, className }: { children: ReactNode; className?: 
   return (
     <kbd
       className={cn(
-        "inline-flex shrink-0 whitespace-nowrap min-w-[1.4rem] items-center justify-center rounded-[5px] border border-cm-contrast/15 bg-cm-contrast/5 px-1.5 py-0.5 font-mono text-[10px] text-cm-muted shadow-[inset_0_-1px_0_var(--color-cm-border)]",
+        "inline-flex shrink-0 whitespace-nowrap min-w-[1.4rem] items-center justify-center rounded-[5px] border border-cm-contrast/15 bg-cm-contrast/5 px-1.5 py-0.5 font-mono text-2xs text-cm-muted shadow-[inset_0_-1px_0_var(--color-cm-border)]",
         className,
       )}
     >

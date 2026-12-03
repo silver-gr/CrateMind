@@ -128,10 +128,10 @@ function NavItem({
           onClick={event => { if (!openSettingsFromClick(event, item.to)) onSelect?.(); }}
           className={({ isActive }) =>
             cn(
-              "group relative flex flex-1 items-center gap-2.5 rounded-xl px-3 py-2 text-sm transition-[background-color,color,box-shadow] duration-150",
+              "group relative flex flex-1 items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-[background-color,color] duration-150",
               hasSubItems && "pr-8",
               isActive
-                ? "bg-cm-cyan/10 text-cm-text shadow-[inset_0_0_0_1px_oklch(from_var(--cm-cyan)_l_c_h/0.14)]"
+                ? "bg-cm-contrast/8 font-medium text-cm-text"
                 : "text-cm-muted hover:bg-cm-contrast/5 hover:text-cm-text",
             )
           }
@@ -144,7 +144,7 @@ function NavItem({
                   layoutId="cm-nav-indicator"
                   aria-hidden
                   transition={{ type: "spring", duration: 0.3, bounce: 0.15 }}
-                  className="absolute inset-y-0 left-0 my-auto h-5 w-0.5 rounded-full bg-cm-cyan shadow-[0_0_10px_var(--color-cm-cyan)]"
+                  className="absolute inset-y-0 left-0 my-auto h-4 w-0.5 rounded-full bg-cm-cyan"
                 />
               )}
               <Icon className={cn("h-4 w-4 shrink-0", isActive && "text-cm-cyan")} />

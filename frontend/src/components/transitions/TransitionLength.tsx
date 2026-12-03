@@ -42,7 +42,7 @@ const press = "active:scale-[0.97] motion-reduce:active:scale-100";
 function Nudge({ label, onClick, disabled, children }: { label: string; onClick(): void; disabled?: boolean; children: ReactNode }) {
   return (
     <Button type="button" variant="outline" size="sm" aria-label={label} title={label} disabled={disabled} onClick={onClick}
-      className={cn("h-8 min-w-0 flex-1 gap-0.5 px-2 font-mono text-[11px] tabular-nums", press)}>
+      className={cn("h-8 min-w-0 flex-1 gap-0.5 px-2 font-mono text-2xs tabular-nums", press)}>
       {children}
     </Button>
   );
@@ -50,7 +50,7 @@ function Nudge({ label, onClick, disabled, children }: { label: string; onClick(
 
 const Section = ({ label, children }: { label: string; children: ReactNode }) => (
   <div className="flex flex-col gap-1.5">
-    <span className="text-[11px] font-medium text-cm-muted">{label}</span>
+    <span className="text-2xs font-medium text-cm-muted">{label}</span>
     <div className="flex items-center gap-1.5">{children}</div>
   </div>
 );

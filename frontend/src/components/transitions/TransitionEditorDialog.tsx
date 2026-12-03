@@ -69,8 +69,8 @@ function LaneHeader({ label, track, bpm, tone }: { label: string; track: Track; 
     <div className="flex min-w-0 items-center gap-2.5">
       <Artwork seed={track.id} revision={track.modified_time} className="size-8 shrink-0 rounded-md" />
       <div className="min-w-0 flex-1">
-        <div className={cn("text-[10px] font-semibold uppercase tracking-wider", tone === "out" ? "text-cm-faint" : "text-cm-cyan/80")}>{label}</div>
-        <div className="truncate text-[13px] leading-snug">
+        <div className={cn("text-legend font-semibold uppercase tracking-wider", tone === "out" ? "text-cm-faint" : "text-cm-cyan/80")}>{label}</div>
+        <div className="truncate text-ui leading-snug">
           <span className="font-medium text-cm-text">{trackName(track)}</span>
           {track.artist && <span className="text-cm-muted"> • {track.artist}</span>}
         </div>
@@ -297,7 +297,7 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
         <header className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-black/10 px-4 py-2.5 dark:border-white/10">
           <div className="flex min-w-0 items-center gap-2">
             <DialogTitle className="truncate text-base leading-normal font-semibold tracking-tight">{MIX_COPY.editorTitle}</DialogTitle>
-            <SmartChip tone="chartreuse" className="px-1.5 py-0 text-[10px] leading-4">Beta</SmartChip>
+            <SmartChip tone="chartreuse" className="px-1.5 py-0 text-legend leading-4">Beta</SmartChip>
           </div>
           <DialogDescription className="sr-only">{description}</DialogDescription>
           <div className="ml-auto flex items-center gap-2">
@@ -359,7 +359,7 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
                 {notice ?? EDITOR_COPY.loading}
               </div>
             )}
-            {notice && lanes && !cut && <p className="mt-1.5 text-[11px] text-cm-amber">{notice}</p>}
+            {notice && lanes && !cut && <p className="mt-1.5 text-2xs text-cm-amber">{notice}</p>}
           </div>
           <div className="flex shrink-0 items-center justify-center gap-3">
             <Button

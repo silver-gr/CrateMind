@@ -47,16 +47,16 @@ describe("deck hardware look", () => {
   test("five knobs fill the column: a row is the knob plus 9 px (30.6 px at the 208 px dock, at most 36); 21 px headphone knobs, a 36 px WET", () => {
     const column = dock.slice(dock.indexOf("function KnobColumn"), dock.indexOf("function Channel"));
     expect(column).toContain("[container-type:size] [--cm-knob:clamp(16px,calc((100cqh-45px)/5),36px)]");
-    expect(column).toContain('const label = "-mt-[3px] -mb-px text-[10px] leading-[13px] [@container(max-height:130px)]:hidden";');
+    expect(column).toContain('const label = "-mt-[3px] -mb-px text-legend leading-[13px] [@container(max-height:130px)]:hidden";');
     // The headphone knobs' names are the same 10 px, and a value pill keeps its own 13 px whatever the name's size.
-    expect(dock.match(/labelClassName="-mt-\[3px\] text-\[10px\] leading-\[13px\]"/g)).toHaveLength(2);
-    expect(read("../src/components/ui/Knob.tsx")).toContain("px-[3px] text-[13px] leading-none tracking-[-0.03em] tabular-nums");
+    expect(dock.match(/labelClassName="-mt-\[3px\] text-legend leading-\[13px\]"/g)).toHaveLength(2);
+    expect(read("../src/components/ui/Knob.tsx")).toContain("px-[3px] text-ui leading-none tracking-[-0.03em] tabular-nums");
     expect(column.match(/labelClassName=\{label\}/g)).toHaveLength(5);
     expect(column).toContain("w-[46px]");
     expect(dock).toContain('<div className="flex items-center justify-between [grid-area:1/2] [--cm-knob:21px]">');
     expect(read("../src/components/FxRackRow.tsx")).toContain('"shrink-0 [--cm-knob:36px]"');
     const knob = read("../src/components/ui/Knob.tsx");
-    expect(knob).toContain("font-mono text-[13px] font-semibold leading-none");
+    expect(knob).toContain("font-mono text-ui font-semibold leading-none");
     expect(knob).toContain("flex h-4 -translate-x-1/2");
   });
 

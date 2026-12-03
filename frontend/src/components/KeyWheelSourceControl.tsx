@@ -25,7 +25,7 @@ export default function KeyWheelSourceControl({ value, keys, unavailable, onChan
               onClick={() => { if (value === source) onChange(source); }}
               aria-label={keys[source] ? `${KEY_WHEEL_SOURCE_LABELS[source]} · ${keys[source]}` : `${KEY_WHEEL_SOURCE_LABELS[source]} · ${unavailable[source]}`}
               className="peer sr-only" />
-            <span className="flex min-h-9 min-w-0 cursor-pointer items-center justify-center gap-1 px-1.5 text-[11px] font-medium text-cm-muted transition-colors peer-checked:bg-cm-cyan/15 peer-checked:text-cm-cyan peer-focus-visible:ring-2 peer-focus-visible:ring-inset peer-focus-visible:ring-cm-cyan peer-disabled:cursor-default peer-disabled:opacity-40 hover:bg-cm-cyan/5">
+            <span className="flex min-h-9 min-w-0 cursor-pointer items-center justify-center gap-1 px-1.5 text-2xs font-medium text-cm-muted transition-colors peer-checked:bg-cm-cyan/15 peer-checked:text-cm-cyan peer-focus-visible:ring-2 peer-focus-visible:ring-inset peer-focus-visible:ring-cm-cyan peer-disabled:cursor-default peer-disabled:opacity-40 hover:bg-cm-cyan/5">
               <Icon aria-hidden="true" className="size-3 shrink-0" />
               <span className="truncate">{KEY_WHEEL_SOURCE_LABELS[source]}</span>
             </span>

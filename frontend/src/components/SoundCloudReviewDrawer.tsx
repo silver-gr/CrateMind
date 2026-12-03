@@ -41,7 +41,7 @@ function ProviderIdentity({ item }: { item: SoundCloudReviewItem }) {
   const provider = item.candidate.soundcloud_track;
   return (
     <div className="min-w-0 rounded-xl border border-cm-cyan/15 bg-cm-cyan/[0.04] p-3">
-      <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-cm-cyan">SoundCloud</span>
+      <span className="micro-caption text-cm-cyan">SoundCloud</span>
       <p className="mt-1 truncate text-sm font-medium text-cm-text">
         {provider.title || "Άτιτλο SoundCloud track"}
       </p>
@@ -53,13 +53,13 @@ function ProviderIdentity({ item }: { item: SoundCloudReviewItem }) {
           href={provider.permalink_url}
           target="_blank"
           rel="noreferrer"
-          className="mt-2 block truncate text-[11px] text-cm-cyan hover:text-cm-blue"
+          className="mt-2 block truncate text-2xs text-cm-cyan hover:text-cm-blue"
           title={provider.permalink_url}
         >
           {provider.permalink_url}
         </a>
       ) : (
-        <p className="mt-2 text-[11px] text-cm-faint">URL μη διαθέσιμο</p>
+        <p className="mt-2 text-2xs text-cm-faint">URL μη διαθέσιμο</p>
       )}
     </div>
   );
@@ -85,19 +85,19 @@ function ReviewItem({
     <article className="space-y-3 px-5 py-4">
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="min-w-0 rounded-xl border border-cm-contrast/10 bg-cm-contrast/[0.025] p-3">
-          <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-cm-faint">Τοπικό αρχείο</span>
+          <span className="micro-caption text-cm-faint">Τοπικό αρχείο</span>
           <p className="mt-1 truncate text-sm font-medium text-cm-text">
             {localTrack.title || localTrack.file_name}
           </p>
           <p className="truncate text-xs text-cm-muted">{localTrack.artist || "Άγνωστος καλλιτέχνης"}</p>
-          <p className="mt-2 truncate font-mono text-[11px] text-cm-faint" title={localTrack.file_name}>
+          <p className="mt-2 truncate font-mono text-2xs text-cm-faint" title={localTrack.file_name}>
             {localTrack.file_name}
           </p>
         </div>
         <ProviderIdentity item={item} />
       </div>
 
-      <div className="grid grid-cols-2 gap-x-4 gap-y-2 border-y border-cm-contrast/8 py-3 text-[11px]">
+      <div className="grid grid-cols-2 gap-x-4 gap-y-2 border-y border-cm-contrast/8 py-3 text-2xs">
         <div><span className="text-cm-faint">Τοπική διάρκεια</span><p className="font-mono text-cm-text">{formatDuration(localTrack.duration)}</p></div>
         <div><span className="text-cm-faint">SoundCloud διάρκεια</span><p className="font-mono text-cm-text">{formatProviderDuration(providerDuration)}</p></div>
         <div><span className="text-cm-faint">Διαφορά</span><p className="font-mono text-cm-text">{durationDelta(localTrack.duration, providerDuration)}</p></div>
@@ -107,7 +107,7 @@ function ReviewItem({
       </div>
 
       <div>
-        <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-cm-faint">Γιατί προτάθηκε</span>
+        <span className="micro-caption text-cm-faint">Γιατί προτάθηκε</span>
         {candidate.reasons.length ? (
           <ul className="mt-1 space-y-1 text-xs text-cm-muted">
             {candidate.reasons.map((reason) => <li key={reason}>• {reason}</li>)}
@@ -207,7 +207,7 @@ export function SoundCloudReviewDrawer({
           </SheetDescription>
         </SheetHeader>
 
-        <div className="flex items-center justify-between border-b border-cm-contrast/8 px-5 py-2 text-[11px]">
+        <div className="flex items-center justify-between border-b border-cm-contrast/8 px-5 py-2 text-2xs">
           <span className="text-cm-muted">
             {page ? `${page.total} προτάσεις σε αναμονή` : "Φόρτωση προτάσεων…"}
           </span>
@@ -216,7 +216,7 @@ export function SoundCloudReviewDrawer({
             disabled={loading}
             variant="ghost"
             size="sm"
-            className="h-7 gap-1.5 text-[11px] text-cm-faint hover:text-cm-cyan"
+            className="h-7 gap-1.5 text-2xs text-cm-faint hover:text-cm-cyan"
           >
             <RefreshCw className={`h-3 w-3 ${loading ? "animate-spin" : ""}`} />
             Ανανέωση
@@ -267,7 +267,7 @@ export function SoundCloudReviewDrawer({
             >
               Προηγούμενα
             </Button>
-            <Badge variant="outline" className="font-mono text-[10px] tabular-nums text-cm-faint">
+            <Badge variant="outline" className="font-mono text-2xs tabular-nums text-cm-faint">
               {page.offset + 1}–{Math.min(page.offset + page.limit, page.total)}
             </Badge>
             <Button

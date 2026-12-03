@@ -159,7 +159,7 @@ export function LlmSettings() {
             <>
               <span className="block text-cm-text">{keyStatusText(view.api_key, view.sources.api_key)}</span>
               <span className="mt-1 block">{KEY_STORAGE_NOTE}</span>
-              <span className="mt-1 block break-all font-mono text-[11px] text-cm-faint">{view.key_file}</span>
+              <span className="mt-1 block break-all font-mono text-2xs text-cm-faint">{view.key_file}</span>
               {note("api_key")}
             </>
           }

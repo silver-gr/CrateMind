@@ -88,7 +88,7 @@ function SourceDetails({ rawTitle, method, reasons, children }: {
     <details className="mt-2 text-xs text-cm-muted">
       <summary className="cursor-pointer">Στοιχεία πηγής</summary>
       {children}
-      <div className="mt-2 space-y-1 wrap-anywhere text-[11px] leading-snug">
+      <div className="mt-2 space-y-1 wrap-anywhere text-2xs leading-snug">
         {rawTitle && <p>Αρχικός τίτλος · {rawTitle}</p>}
         {method && <p>Τρόπος επιβεβαίωσης · {matchMethodLabels.get(method) ?? "Σύνδεση SoundCloud"}</p>}
         {reasons.length > 0 && (
@@ -103,7 +103,7 @@ function SourceDetails({ rawTitle, method, reasons, children }: {
 
 function TrackFacts({ track }: { track: SoundCloudTrackSnapshot }) {
   return (
-    <div className="mt-2 flex flex-wrap justify-center gap-1.5 text-[11px] text-cm-faint">
+    <div className="mt-2 flex flex-wrap justify-center gap-1.5 text-2xs text-cm-faint">
       <span className="max-w-full wrap-anywhere">{track.genre || "χωρίς είδος"}</span>
       <span>·</span>
       <span>διάρκεια {formatDuration(track.full_duration_ms ?? track.duration_ms)}</span>
@@ -113,7 +113,7 @@ function TrackFacts({ track }: { track: SoundCloudTrackSnapshot }) {
 
 function TrackStats({ track }: { track: SoundCloudTrackSnapshot }) {
   return (
-    <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 border-y border-cm-line/20 py-3 text-[11px]">
+    <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 border-y border-cm-line/20 py-3 text-2xs">
       <div><span className="text-cm-faint">Ανέβηκε</span><p className="text-cm-text">{formatDate(track.display_date ?? track.created_at)}</p></div>
       <div><span className="text-cm-faint">Στα αγαπημένα</span><p className="text-cm-text">{track.liked_by_me === true ? "Ναι" : track.liked_by_me === false ? "Όχι στο στιγμιότυπο" : formatDate(track.liked_at)}</p>{track.liked_by_me && track.liked_at && <p>{formatDate(track.liked_at)}</p>}</div>
       {[
@@ -145,7 +145,7 @@ function PendingCandidate({ candidate, fallbackSeed, onReview }: {
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-1.5">
           <SmartChip tone="amber">Για έλεγχο</SmartChip>
-          <span className="font-mono text-[11px] tabular-nums text-cm-amber">
+          <span className="font-mono text-2xs tabular-nums text-cm-amber">
             {formatConfidence(candidate.score)}
           </span>
         </div>
@@ -247,9 +247,9 @@ export function SoundCloudCard({
         <SourceDetails rawTitle={track.title} method={match.method} reasons={match.reasons}>
           <TrackFacts track={track} />
           <TrackStats track={track} />
-          <p className="mt-2 text-[11px]">Βαθμός αντιστοίχισης · {confidence}</p>
+          <p className="mt-2 text-2xs">Βαθμός αντιστοίχισης · {confidence}</p>
           {track.uploader_username && (
-            <p className="mt-1 break-words text-[11px]">Λογαριασμός ανάρτησης · {track.uploader_username}</p>
+            <p className="mt-1 break-words text-2xs">Λογαριασμός ανάρτησης · {track.uploader_username}</p>
           )}
         </SourceDetails>
       </div>

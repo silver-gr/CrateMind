@@ -9,7 +9,7 @@ export default function BackgroundPicker({ compact = false, hideLabel = false }:
   const selectedBackground = isBackgroundId(background) ? background : DEFAULT_PREFS.background;
   return (
     <div className={compact ? "flex min-w-0 items-center justify-between gap-2" : "space-y-1.5"}>
-      <label htmlFor={id} className={hideLabel ? "sr-only" : "shrink-0 text-[11px] font-medium text-cm-muted"}>Φόντο</label>
+      <label htmlFor={id} className={hideLabel ? "sr-only" : "shrink-0 text-2xs font-medium text-cm-muted"}>Φόντο</label>
       <Select
         value={selectedBackground}
         onValueChange={(value) => { if (isBackgroundId(value)) setBackground(value); }}

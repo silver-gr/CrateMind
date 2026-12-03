@@ -31,16 +31,16 @@ function MovedRow({ label, track }: { label: string; track: MovedTrack }) {
   return (
     <div className="min-w-0">
       <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-        <span className="w-24 shrink-0 text-[11px] uppercase tracking-wide text-cm-faint">{label}</span>
+        <span className="w-24 shrink-0 micro-caption text-cm-faint">{label}</span>
         <span className="truncate text-sm text-cm-text">
           <span className="text-cm-muted">{track.artist}</span>
           {track.artist && track.title ? " — " : ""}
           {track.title}
         </span>
         <span className="font-mono text-xs tabular-nums text-cm-muted">{fmtDur(track.duration)}</span>
-        <span className="font-mono text-[11px] uppercase tracking-wide text-cm-faint">{track.extension}</span>
+        <span className="font-mono text-2xs uppercase tracking-wide text-cm-faint">{track.extension}</span>
       </div>
-      <div className="truncate font-mono text-[11px] text-cm-faint" title={track.absolute_path}>
+      <div className="truncate font-mono text-2xs text-cm-faint" title={track.absolute_path}>
         {track.absolute_path}
       </div>
     </div>
@@ -301,20 +301,20 @@ export default function Duplicates() {
                           {t.bpm ? (
                             <span className="font-mono text-xs tabular-nums text-cm-cyan">{t.bpm.toFixed(0)} BPM</span>
                           ) : null}
-                          <span className="font-mono text-[11px] uppercase tracking-wide text-cm-faint">{t.extension}</span>
+                          <span className="font-mono text-2xs uppercase tracking-wide text-cm-faint">{t.extension}</span>
                           {t.missing && (
-                            <span className="rounded-full border border-cm-amber/25 bg-cm-amber/10 px-2 py-0.5 text-[11px] text-cm-amber">
+                            <span className="rounded-full border border-cm-amber/25 bg-cm-amber/10 px-2 py-0.5 text-2xs text-cm-amber">
                               λείπει το αρχείο
                             </span>
                           )}
                           {g.suggested_keep?.track_id === t.track_id && (
-                            <span className="rounded-full border border-cm-cyan/25 bg-cm-cyan/10 px-2 py-0.5 text-[11px] text-cm-cyan">
+                            <span className="rounded-full border border-cm-cyan/25 bg-cm-cyan/10 px-2 py-0.5 text-2xs text-cm-cyan">
                               Προτεινόμενο για κράτημα
                               {keeperReasonLabel(g.suggested_keep.reason) ? `: ${keeperReasonLabel(g.suggested_keep.reason)}` : ""}
                             </span>
                           )}
                         </div>
-                        <div className="truncate font-mono text-[11px] text-cm-faint" title={t.absolute_path}>
+                        <div className="truncate font-mono text-2xs text-cm-faint" title={t.absolute_path}>
                           {t.absolute_path}
                         </div>
                       </div>

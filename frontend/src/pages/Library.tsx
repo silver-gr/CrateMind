@@ -808,13 +808,13 @@ export default function Library() {
               wide ? "@max-[39rem]/toolbar:basis-full" : "@max-[45rem]/toolbar:basis-full")}>
               {/* While a search runs the last count stays (dimmed like the rows it counts); «Φόρτωση…» only on a cold load. */}
               <span role="status" aria-label="Σύνολο κομματιών" aria-busy={loading}
-                className={cn("whitespace-nowrap text-[11px] text-cm-muted", STALE_FADE, loading && STALE_DIM)}>
+                className={cn("whitespace-nowrap text-2xs text-cm-muted", STALE_FADE, loading && STALE_DIM)}>
                 {loading && tracks.length === 0 ? "Φόρτωση…" : <>{cut
                   ? <span className="tabular-nums text-cm-amber">{countLabel(tracks.length, total)}</span>
                   : <><NumberCount value={tracks.length} /> κομμάτια · {totalDurationLabel(totalSeconds)}</>}</>}
               </span>
               {serverSorted && (
-                <span className="whitespace-nowrap text-[11px] text-cm-muted" title="Η σειρά ορίζεται από το sort: στην αναζήτηση">
+                <span className="whitespace-nowrap text-2xs text-cm-muted" title="Η σειρά ορίζεται από το sort: στην αναζήτηση">
                   {/* The whole sentence only from 80rem: beside the J/K hint and the full headings it needs about 78rem on one line. */}
                   <span className="hidden @min-[80rem]/toolbar:inline">Η σειρά ορίζεται από το sort: στην αναζήτηση</span>
                   <span className="@min-[80rem]/toolbar:hidden">σειρά από sort:</span>
@@ -849,7 +849,7 @@ export default function Library() {
                 }}>
                 Κομμάτι
               </Button>
-              <span className="hidden items-center gap-1 whitespace-nowrap text-[11px] text-cm-muted @min-[64rem]/toolbar:inline-flex">
+              <span className="hidden items-center gap-1 whitespace-nowrap text-2xs text-cm-muted @min-[64rem]/toolbar:inline-flex">
                 <Kbd>J ↓</Kbd><Kbd>K ↑</Kbd> πλοήγηση
               </span>
             </div>

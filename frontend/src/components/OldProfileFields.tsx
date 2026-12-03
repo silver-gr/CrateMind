@@ -19,9 +19,9 @@ export function OldProfileFields({ profile, onWrite }: {
   return (
     <div data-old-fields>
       <h3 className="micro-label text-cm-faint">{OLD_FIELDS_TITLE}</h3>
-      <p className="mt-1 text-[11px] leading-snug text-cm-faint">{OLD_FIELDS_NOTE}</p>
+      <p className="mt-1 text-2xs leading-snug text-cm-faint">{OLD_FIELDS_NOTE}</p>
       {fields.some(field => CONVERTIBLE_OLD_FIELDS.includes(field.key)) && (
-        <SettingsLink to={OLD_FIELDS_SETTINGS_HREF} className="mt-1 inline-block text-[11px] text-cm-cyan underline-offset-2 hover:underline">{OLD_FIELDS_LINK}</SettingsLink>
+        <SettingsLink to={OLD_FIELDS_SETTINGS_HREF} className="mt-1 inline-block text-2xs text-cm-cyan underline-offset-2 hover:underline">{OLD_FIELDS_LINK}</SettingsLink>
       )}
       <ul className="mt-2 divide-y divide-cm-border rounded-lg border border-cm-border">
         {fields.map(field => (
@@ -31,7 +31,7 @@ export function OldProfileFields({ profile, onWrite }: {
                 <span className="micro-caption text-cm-faint">{field.label}</span>
                 <span className="min-w-0 text-right text-xs text-cm-text wrap-anywhere">{field.value}</span>
               </div>
-              {field.counts && <p className="mt-0.5 text-[11px] leading-snug text-cm-faint">{field.counts}</p>}
+              {field.counts && <p className="mt-0.5 text-2xs leading-snug text-cm-faint">{field.counts}</p>}
             </div>
             {field.counts && (
               <Button type="button" size="xs" variant="outline" aria-label={`Καθάρισμα: ${field.label}`}

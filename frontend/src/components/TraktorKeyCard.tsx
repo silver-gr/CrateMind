@@ -66,7 +66,7 @@ export function TraktorKeyCard({ busy }: { busy: boolean }) {
 
   return (
     <div className="px-4 py-1.5">
-      {report && <div className="mb-3 break-all font-mono text-[10px] text-cm-faint">{report.collection}</div>}
+      {report && <div className="mb-3 break-all font-mono text-2xs text-cm-faint">{report.collection}</div>}
       <div className={cn("mb-3 flex flex-wrap items-center justify-end gap-2 border-b border-cm-border pb-3", report && "border-t pt-3")}>
         <SpecularButton size="sm" disabled={busy || pending} onClick={run}>
           {pending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download aria-hidden="true" className="h-3 w-3" />}Εισαγωγή key
@@ -83,7 +83,7 @@ export function TraktorKeyCard({ busy }: { busy: boolean }) {
               </div>
             ))}
           </div>
-          <p className="mt-2 mb-3 text-[10px] text-cm-faint">
+          <p className="mt-2 mb-3 text-2xs text-cm-faint">
             {status?.report_at ? new Date(status.report_at).toLocaleString("el-GR") : ""} · tracks με key από Traktor: {(status?.keys ?? 0).toLocaleString("el-GR")}
           </p>
         </>

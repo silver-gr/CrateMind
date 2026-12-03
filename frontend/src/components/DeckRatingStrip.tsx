@@ -101,7 +101,7 @@ export function DeckRatingStrip({ deck, mirrored = false, withStatus = true, cla
               className="flex h-7 max-w-[84px] shrink-0 items-center rounded-md px-0.5 outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan">
               {status && status !== "unknown"
                 ? <StatusBadge status={status} className="max-w-full truncate" />
-                : <span className="rounded-md border border-dashed border-cm-line/40 px-1.5 text-[10px] font-semibold leading-5 text-cm-faint">Κατάσταση</span>}
+                : <span className="rounded-md border border-dashed border-cm-line/40 px-1.5 text-legend font-semibold leading-5 text-cm-faint">Κατάσταση</span>}
             </button>
           </DropdownMenuTrigger>
           </Tip>

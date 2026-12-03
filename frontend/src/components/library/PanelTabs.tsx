@@ -1,4 +1,4 @@
-import type { LucideIcon } from "lucide-react";
+import type { AppIcon as LucideIcon } from "../../lib/icons";
 import { Tabs as TabsPrimitive } from "radix-ui";
 import { TabsList } from "@/components/ui/tabs";
 
@@ -35,7 +35,7 @@ export function PanelTabs<T extends string>({ tabs, value, ariaLabel }: {
           value={t.value}
           tabIndex={t.value === tabs[index]?.value ? 0 : -1}
           onClick={event => { if (event.detail > 0) event.currentTarget.blur(); }}
-          className="relative z-10 flex h-full min-w-0 items-center justify-center gap-[3px] rounded-md px-[3px] text-[11px] font-medium @min-[20rem]/panel-tabs:gap-1.5 @min-[20rem]/panel-tabs:px-1.5 @min-[20rem]/panel-tabs:text-xs whitespace-nowrap text-cm-muted transition-colors duration-150 hover:text-cm-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan/60 data-[state=active]:text-cm-text"
+          className="relative z-10 flex h-full min-w-0 items-center justify-center gap-[3px] rounded-md px-[3px] text-2xs font-medium @min-[20rem]/panel-tabs:gap-1.5 @min-[20rem]/panel-tabs:px-1.5 @min-[20rem]/panel-tabs:text-xs whitespace-nowrap text-cm-muted transition-colors duration-150 hover:text-cm-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan/60 data-[state=active]:text-cm-text"
         >
           {t.icon && <t.icon aria-hidden="true" className="hidden size-[11px] shrink-0 @min-[17.5rem]/panel-tabs:block @min-[20rem]/panel-tabs:size-3" />}
           <span className="truncate">{t.label}</span>

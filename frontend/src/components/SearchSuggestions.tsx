@@ -85,13 +85,13 @@ export function SuggestionListbox({ id, label, grouped, options, active, onActiv
       // A list that appears under a resting pointer highlights nothing: only a real move chooses a row.
       onPointerMove={e => { if (e.pointerType !== "mouse" || e.movementX !== 0 || e.movementY !== 0) onActive(index); }}
       onClick={() => onPick(index)}
-      className="flex min-h-8 cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-[13px] leading-5 text-cm-text select-none aria-selected:bg-(--cm-hover)"
+      className="flex min-h-8 cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-ui leading-5 text-cm-text select-none aria-selected:bg-(--cm-hover)"
     >
       {option.kind === "artist" ? (
         <>
           <UserRound aria-hidden="true" className="size-3.5 shrink-0 text-cm-faint" />
           <span className="min-w-0 flex-1 truncate"><Marked text={option.name} needle={option.needle} /></span>
-          <span className="shrink-0 font-mono text-[11px] text-cm-faint tabular-nums">
+          <span className="shrink-0 font-mono text-2xs text-cm-faint tabular-nums">
             {option.count}<span className="sr-only">{option.count === 1 ? " κομμάτι" : " κομμάτια"}</span>
           </span>
         </>

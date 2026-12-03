@@ -195,7 +195,7 @@ export function AutomaticLinks({ onChanged }: { onChanged: () => void }) {
                 <Pill tone={isTitleOnlyRule(row.rule) ? "amber" : "cyan"} className="max-w-full whitespace-normal">
                   <span title={ruleHint(row.rule)}>{ruleLabel(row.rule)}</span>
                 </Pill>
-                <span className="text-[11px] text-cm-faint">
+                <span className="text-2xs text-cm-faint">
                   {[fmtDate(row.accepted_at), deltaText(row.delta_seconds)].filter(Boolean).join(" · ")}
                 </span>
               </div>

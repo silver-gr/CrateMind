@@ -155,15 +155,15 @@ export function BpmAnalysisCard({ job, busy, canAnalyze, onRunAnalyze }: Props) 
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-[13px] leading-5 font-semibold text-cm-text">Ανάλυση BPM</h2>
+                <h2 className="text-ui leading-5 font-semibold text-cm-text">Ανάλυση BPM</h2>
                 <Badge
                   variant="outline"
-                  className="border-cm-chartreuse/20 bg-cm-chartreuse/8 text-[10px] text-cm-chartreuse"
+                  className="border-cm-chartreuse/20 bg-cm-chartreuse/8 text-2xs text-cm-chartreuse"
                 >
                   Πρώτα τα metadata
                 </Badge>
               </div>
-              <p className="text-[11px] text-cm-faint">
+              <p className="text-2xs text-cm-faint">
                 Consensus με προέλευση, conflicts και χειροκίνητη επιλογή.
               </p>
             </div>
@@ -213,13 +213,13 @@ export function BpmAnalysisCard({ job, busy, canAnalyze, onRunAnalyze }: Props) 
 
         <div className="grid grid-cols-1 divide-y divide-cm-contrast/8 @[48rem]:grid-cols-[150px_1fr_220px] @[48rem]:divide-x @[48rem]:divide-y-0">
           <div className="flex flex-col justify-center px-4 py-4">
-            <span className="text-[10px] uppercase tracking-[0.14em] text-cm-faint">
+            <span className="micro-caption text-cm-faint">
               Για έλεγχο
             </span>
             <strong className="mt-1 font-mono text-3xl font-semibold tabular-nums text-cm-amber">
               {metric(summary?.actionable_conflicts)}
             </strong>
-            <span className="mt-1 text-[11px] text-cm-muted">
+            <span className="mt-1 text-2xs text-cm-muted">
               {summary?.manual_resolutions
                 ? `${metric(summary.manual_resolutions)} χειροκίνητες επιλογές`
                 : "Καμία χειροκίνητη επιλογή"}
@@ -237,14 +237,14 @@ export function BpmAnalysisCard({ job, busy, canAnalyze, onRunAnalyze }: Props) 
                 <div className={cn("font-mono text-xl font-semibold tabular-nums", tone)}>
                   {metric(value as number | undefined)}
                 </div>
-                <div className="mt-1 text-[10px] uppercase tracking-wider text-cm-faint">
+                <div className="mt-1 micro-caption text-cm-faint">
                   {label}
                 </div>
               </div>
             ))}
           </div>
 
-          <div className="space-y-2 px-4 py-3 text-[11px]">
+          <div className="space-y-2 px-4 py-3 text-2xs">
             <div className="flex items-center justify-between gap-3">
               <span className="flex items-center gap-1.5 text-cm-muted">
                 <CheckCircle2 className="h-3.5 w-3.5 text-cm-cyan" />
@@ -273,7 +273,7 @@ export function BpmAnalysisCard({ job, busy, canAnalyze, onRunAnalyze }: Props) 
               disabled={loading || !summary?.reccobeats_failed}
               variant="ghost"
               size="sm"
-              className="h-7 w-full justify-start gap-1.5 px-0 text-[11px] text-cm-faint hover:bg-transparent hover:text-cm-cyan"
+              className="h-7 w-full justify-start gap-1.5 px-0 text-2xs text-cm-faint hover:bg-transparent hover:text-cm-cyan"
             >
               <RefreshCw className="h-3 w-3" />
               Νέα δοκιμή όσων απέτυχαν
@@ -301,7 +301,7 @@ export function BpmAnalysisCard({ job, busy, canAnalyze, onRunAnalyze }: Props) 
             </SheetDescription>
           </SheetHeader>
 
-          <div className="flex items-center justify-between border-b border-cm-contrast/8 px-5 py-2 text-[11px]">
+          <div className="flex items-center justify-between border-b border-cm-contrast/8 px-5 py-2 text-2xs">
             <span className="text-cm-muted">
               {metric(review?.total)} ανοιχτές διαφορές
             </span>
@@ -309,7 +309,7 @@ export function BpmAnalysisCard({ job, busy, canAnalyze, onRunAnalyze }: Props) 
               onClick={() => loadReview(review?.offset ?? 0)}
               variant="ghost"
               size="sm"
-              className="h-7 gap-1.5 text-[11px] text-cm-faint hover:text-cm-cyan"
+              className="h-7 gap-1.5 text-2xs text-cm-faint hover:text-cm-cyan"
             >
               <RefreshCw className="h-3 w-3" />
               Ανανέωση
@@ -337,7 +337,7 @@ export function BpmAnalysisCard({ job, busy, canAnalyze, onRunAnalyze }: Props) 
                       {track.disagreement_percent != null && (
                         <Badge
                           variant="outline"
-                          className="shrink-0 border-cm-amber/20 text-[10px] tabular-nums text-cm-amber"
+                          className="shrink-0 border-cm-amber/20 text-2xs tabular-nums text-cm-amber"
                         >
                           Δ {track.disagreement_percent.toFixed(1)}%
                         </Badge>
@@ -360,7 +360,7 @@ export function BpmAnalysisCard({ job, busy, canAnalyze, onRunAnalyze }: Props) 
                           )}
                         >
                           <span>
-                            <span className="block text-[10px] opacity-70">
+                            <span className="block text-2xs opacity-70">
                               {sourceLabels[candidate.source]}
                             </span>
                             <span className="font-mono text-sm font-semibold tabular-nums">
@@ -396,7 +396,7 @@ export function BpmAnalysisCard({ job, busy, canAnalyze, onRunAnalyze }: Props) 
               >
                 Προηγούμενα
               </Button>
-              <span className="font-mono text-[10px] tabular-nums text-cm-faint">
+              <span className="font-mono text-2xs tabular-nums text-cm-faint">
                 {review.offset + 1}–{Math.min(review.offset + review.limit, review.total)}
               </span>
               <Button

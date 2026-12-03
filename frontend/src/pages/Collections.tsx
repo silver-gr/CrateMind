@@ -545,7 +545,7 @@ export default function Collections() {
                         .filter((e) => (!entryFilter || e.availability === entryFilter) && (!unique || e.unique_to_collection))
                         .map((e) => (
                           <li key={e.position} className="grid grid-cols-[2rem_minmax(0,1fr)_auto] items-start gap-3 py-3">
-                            <span className="pt-0.5 text-right font-mono text-[11px] tabular-nums text-cm-faint">{e.position + 1}</span>
+                            <span className="pt-0.5 text-right font-mono text-2xs tabular-nums text-cm-faint">{e.position + 1}</span>
                             <div className="min-w-0">
                               <Link
                                 className="text-sm transition-colors hover:text-cm-cyan"

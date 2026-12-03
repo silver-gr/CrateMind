@@ -157,14 +157,14 @@ function LibraryArtists({
   return (
     <div ref={rootRef} className="flex min-h-0 flex-1 flex-col">
       <div className="flex h-10 shrink-0 items-center gap-2 border-b border-cm-border/60 px-3">
-        <p className="min-w-0 flex-1 truncate font-mono text-[11px] tabular-nums text-cm-muted">
+        <p className="min-w-0 flex-1 truncate font-mono text-2xs tabular-nums text-cm-muted">
           {loaded && !error ? artistsLabel(rows.length) : null}
         </p>
         <Tip text="Άνοιγμα της σελίδας «Καλλιτέχνες»">
         <Link
           to="/artists"
           className={cn(
-            "inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-1.5 text-[11px] font-medium text-cm-muted transition-[background-color,color] duration-150 hover:bg-cm-contrast/6 hover:text-cm-text active:bg-cm-contrast/10",
+            "inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-1.5 text-2xs font-medium text-cm-muted transition-[background-color,color] duration-150 hover:bg-cm-contrast/6 hover:text-cm-text active:bg-cm-contrast/10",
             FOCUS,
           )}
         >
@@ -208,7 +208,7 @@ function LibraryArtists({
               ...(review ? [["review", "Προς επιβεβαίωση", unconfirmedRows.length], ["confirmed", "Επιβεβαιωμένα", confirmedRows.length]] as const : []),
               ["one", "1 κομμάτι", single.loaded && !single.error ? single.rows.length : null],
             ] as const).map(([id, label, count]) => (
-              <SmartChip key={id} tone="muted" active={view === id} onClick={() => setView(id)} className="h-6 px-2 py-0 text-[11px]">
+              <SmartChip key={id} tone="muted" active={view === id} onClick={() => setView(id)} className="h-6 px-2 py-0 text-2xs">
                 {label}{count !== null && <> <span className="font-mono font-bold tabular-nums">({count.toLocaleString("el-GR")})</span></>}
               </SmartChip>
             ))}
@@ -302,11 +302,11 @@ function LibraryArtists({
                         FOCUS,
                       )}
                     >
-                      <span className="min-w-0 flex-1 truncate text-[13px] leading-5 font-medium text-cm-text">
+                      <span className="min-w-0 flex-1 truncate text-ui leading-5 font-medium text-cm-text">
                         {name}
                       </span>
                       {genre && (
-                        <span className={cn("max-w-[45%] shrink-0 truncate text-right text-[11px] leading-4", pending ? "text-cm-faint" : "text-cm-muted")}>
+                        <span className={cn("max-w-[45%] shrink-0 truncate text-right text-2xs leading-4", pending ? "text-cm-faint" : "text-cm-muted")}>
                           {genre}
                         </span>
                       )}
@@ -315,7 +315,7 @@ function LibraryArtists({
                           <span className="sr-only">Προς επιβεβαίωση</span>
                         </span>
                       )}
-                      <span className="min-w-6 shrink-0 text-right font-mono text-[11px] tabular-nums text-cm-faint">
+                      <span className="min-w-6 shrink-0 text-right font-mono text-2xs tabular-nums text-cm-faint">
                         {row.track_count.toLocaleString("el-GR")}
                         <span className="sr-only"> κομμάτια</span>
                       </span>

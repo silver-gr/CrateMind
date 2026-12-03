@@ -30,6 +30,6 @@ describe("LibraryHistory panel layout", () => {
   test("play rows give the title a full line and put BPM, KeyPill and duration on the artist line", () => {
     expect(history).toContain("<KeyPill track={track}");
     expect(history).toContain("bpmColor(bpm)");
-    expect(history).toContain('className="block w-full truncate text-[13px]');
+    expect(history).toContain('className="block w-full truncate text-ui');
   });
 });

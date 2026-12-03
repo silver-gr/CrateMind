@@ -578,7 +578,7 @@ export default function Dashboard() {
                   tone={mainCrateId === c.id ? "amber" : "muted"}
                   title={mainCrateId === c.id ? "Κύριο crate" : undefined}
                   onClick={() => nav(libraryHref(c.query))}
-                  className="text-[11px]"
+                  className="text-2xs"
                 >
                   {mainCrateId === c.id && <><span aria-hidden>★ </span><span className="sr-only">Κύριο crate: </span></>}
                   {c.name}
@@ -654,18 +654,18 @@ export default function Dashboard() {
                     {cratesLoaded && heroChips.length > 0 && (
                       <div className="mt-1.5 flex flex-wrap gap-1">
                         {heroChips.slice(0, 5).map((c, i) => (
-                          <SmartChip key={i} tone={c.tone} className="text-[11px]">{c.label}</SmartChip>
+                          <SmartChip key={i} tone={c.tone} className="text-2xs">{c.label}</SmartChip>
                         ))}
                         {heroChips.length > 5 && (
-                          <SmartChip tone="muted" className="text-[11px]">+{heroChips.length - 5}</SmartChip>
+                          <SmartChip tone="muted" className="text-2xs">+{heroChips.length - 5}</SmartChip>
                         )}
                       </div>
                     )}
                     {cratesLoaded && hero.fallback && (
-                      <p className="mt-1.5 text-[11px] text-cm-faint">Όρισε ένα crate ως κύριο με το ☆ που εμφανίζεται όταν περνάς πάνω από ένα crate</p>
+                      <p className="mt-1.5 text-2xs text-cm-faint">Όρισε ένα crate ως κύριο με το ☆ που εμφανίζεται όταν περνάς πάνω από ένα crate</p>
                     )}
                     {!cratesLoaded && cratesError && (
-                      <p role="alert" className="mt-1.5 text-[11px] text-cm-rose">Δεν ήταν δυνατή η φόρτωση των crates.</p>
+                      <p role="alert" className="mt-1.5 text-2xs text-cm-rose">Δεν ήταν δυνατή η φόρτωση των crates.</p>
                     )}
                   </div>
                   <div className="mt-3 flex items-center gap-3">
@@ -707,7 +707,7 @@ export default function Dashboard() {
               <div className="grid items-start gap-3" style={{ gridTemplateColumns: `repeat(${continueColumns}, minmax(0, 1fr))` }}>
                 {dealColumns([
                   <GlassCard key="loads" className="min-w-0 py-3">
-                    <h3 className="mb-1 px-4 text-[13px] font-semibold text-cm-text">Φορτώθηκαν πρόσφατα</h3>
+                    <h3 className="mb-1 px-4 text-ui font-semibold text-cm-text">Φορτώθηκαν πρόσφατα</h3>
                     {deckTracksError ? (
                       <p role="alert" className="px-4 py-2 text-sm text-cm-rose">Δεν ήταν δυνατή η φόρτωση των πρόσφατων φορτώσεων.</p>
                     ) : recentLoads === null ? (
@@ -729,7 +729,7 @@ export default function Dashboard() {
                     )}
                   </GlassCard>,
                   <GlassCard key="plays" className="min-w-0 py-3">
-                    <h3 className="mb-1 px-4 text-[13px] font-semibold text-cm-text">Σημειωμένα ως παιγμένα · 30 ημέρες</h3>
+                    <h3 className="mb-1 px-4 text-ui font-semibold text-cm-text">Σημειωμένα ως παιγμένα · 30 ημέρες</h3>
                     {playsError ? (
                       <p role="alert" className="px-4 py-2 text-sm text-cm-rose">Δεν ήταν δυνατή η φόρτωση των πρόσφατων αναπαραγωγών.</p>
                     ) : plays === null ? (
@@ -745,7 +745,7 @@ export default function Dashboard() {
                     )}
                   </GlassCard>,
                   <GlassCard key="set" className="min-w-0 py-3">
-                    <h3 className="mb-1 px-4 text-[13px] font-semibold text-cm-text">Τελευταίο set</h3>
+                    <h3 className="mb-1 px-4 text-ui font-semibold text-cm-text">Τελευταίο set</h3>
                     <div className="flex flex-col gap-2 px-4 py-2">
                     {setsError ? (
                       <p role="alert" className="text-sm text-cm-rose">Δεν ήταν δυνατή η φόρτωση των sets.</p>
@@ -921,7 +921,7 @@ export default function Dashboard() {
                       {c.query && (
                         <div className="flex min-w-0 flex-wrap gap-1">
                           {parseQueryChips(c.query, facets).slice(0, 3).map((chip, i) => (
-                            <SmartChip key={i} tone={chip.tone} className="max-w-full text-[10px]">
+                            <SmartChip key={i} tone={chip.tone} className="max-w-full text-2xs">
                               <span className="truncate">{chip.label}</span>
                             </SmartChip>
                           ))}

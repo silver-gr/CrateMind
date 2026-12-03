@@ -798,7 +798,7 @@ export default function Settings() {
                 <SettingRow label={<>Τελευταία εργασία: <span className="text-cm-muted">{jobKindLabel(job.kind)}</span></>}>
                   {/* The word stays; a running job also shows its share, in the ring and as a number. */}
                   <StatusMark {...jobMark(job)} srText="" label={jobPercent ? `${jobState} · ${jobPercent}` : jobState}
-                    className="text-[11px] font-medium tabular-nums" />
+                    className="text-2xs font-medium tabular-nums" />
                 </SettingRow>
               ) : (
                 connection === "connected" && <p className="px-4 py-1.5 text-xs text-cm-muted">Δεν υπάρχει πρόσφατη εργασία.</p>
@@ -857,7 +857,7 @@ export default function Settings() {
         <header className="shrink-0 border-b border-cm-border">
           <div className="cm-settings-titlebar flex min-h-11 items-center gap-3 px-4 pt-2.5">
             <DialogPrimitive.Title asChild>
-              <h1 className="cm-title-sheen text-[15px] leading-6 font-semibold tracking-tight">Ρυθμίσεις</h1>
+              <h1 className="title-display text-lg leading-6 text-cm-text">Ρυθμίσεις</h1>
             </DialogPrimitive.Title>
             {/* While a search finds nothing, its answer shows beside the title, so nothing below it moves. */}
             {searching && matched.length === 0
@@ -930,7 +930,7 @@ function ControllerSettings() {
       <FxButtonRows />
       <div className="px-4 pt-1.5">
         <details className="group/pads min-w-0">
-          <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-[13px] text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan [&::-webkit-details-marker]:hidden">
+          <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-ui text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan [&::-webkit-details-marker]:hidden">
             <ChevronDown aria-hidden className="size-3.5 shrink-0 -rotate-90 text-cm-muted transition-transform group-open/pads:rotate-0 motion-reduce:transition-none" />
             Ομάδες pads
           </summary>
@@ -952,7 +952,7 @@ function ControllerSettings() {
       </div>
       <div className="px-4 pt-1.5">
         <details className="group/midi min-w-0">
-          <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-[13px] text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan [&::-webkit-details-marker]:hidden">
+          <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-ui text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan [&::-webkit-details-marker]:hidden">
             <ChevronDown aria-hidden className="size-3.5 shrink-0 -rotate-90 text-cm-muted transition-transform group-open/midi:rotate-0 motion-reduce:transition-none" />
             Μηνύματα χωρίς αντιστοίχιση
             <span className="ml-auto font-mono text-xs tabular-nums text-cm-faint">{entries.length}</span>
@@ -990,7 +990,7 @@ function RawMidiLogSection() {
   return (
     <div className="px-4">
       <details className="group/raw min-w-0">
-        <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-[13px] text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan [&::-webkit-details-marker]:hidden">
+        <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-ui text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan [&::-webkit-details-marker]:hidden">
           <ChevronDown aria-hidden className="size-3.5 shrink-0 -rotate-90 text-cm-muted transition-transform group-open/raw:rotate-0 motion-reduce:transition-none" />
           Καταγραφή όλων των μηνυμάτων
           <span className="ml-auto font-mono text-xs tabular-nums text-cm-faint">{on ? `ενεργή · ${entries.length}` : entries.length}</span>

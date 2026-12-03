@@ -138,7 +138,7 @@ export default function ManageSetsDialog({ open, onOpenChange, openSetId, onChan
                           <span className="min-w-0 flex-1">
                             <span className="flex min-w-0 items-center gap-2">
                               <span className="truncate text-sm text-cm-text">{set.title}</span>
-                              {set.id === openSetId && <span className="shrink-0 rounded border border-cm-cyan/30 px-1 text-[10px] text-cm-cyan">ανοιχτό</span>}
+                              {set.id === openSetId && <span className="shrink-0 rounded border border-cm-cyan/30 px-1 text-2xs text-cm-cyan">ανοιχτό</span>}
                             </span>
                             <span className="block text-xs text-cm-faint">
                               {set.track_count ? `${tracks(set.track_count)} · ${formatSetDuration(set.duration_seconds)}` : "κενό"} · {shownDate(set)}

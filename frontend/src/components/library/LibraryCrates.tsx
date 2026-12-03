@@ -187,7 +187,7 @@ export default function LibraryCrates({
             <section>
               <SectionHeader
                 right={
-                  <span className="font-mono text-[10px] tabular-nums text-cm-faint">
+                  <span className="font-mono text-2xs tabular-nums text-cm-faint">
                     {pinned.length}
                   </span>
                 }
@@ -216,7 +216,7 @@ export default function LibraryCrates({
               {pinned.length > 0 && (
                 <SectionHeader
                   right={
-                    <span className="font-mono text-[10px] tabular-nums text-cm-faint">
+                    <span className="font-mono text-2xs tabular-nums text-cm-faint">
                       {unpinned.length}
                     </span>
                   }
@@ -281,7 +281,7 @@ export default function LibraryCrates({
             {editQuery.trim() && (
               <div className="flex flex-wrap gap-1.5">
                 {parseQueryChips(editQuery, facets).map((c, i) => (
-                  <SmartChip key={i} tone={c.tone} className="text-[11px]">
+                  <SmartChip key={i} tone={c.tone} className="text-2xs">
                     {c.label}
                   </SmartChip>
                 ))}
@@ -375,12 +375,12 @@ function CrateCard({ s, onOpen, onPin, mainCrateId, onToggleMain, onEdit, onAnal
           onClick={(e) => e.stopPropagation()}
         >
           {chips.slice(0, 5).map((c, i) => (
-            <SmartChip key={i} tone={c.tone} className="text-[11px]">
+            <SmartChip key={i} tone={c.tone} className="text-2xs">
               {c.label}
             </SmartChip>
           ))}
           {chips.length > 5 && (
-            <SmartChip tone="muted" className="text-[11px]">
+            <SmartChip tone="muted" className="text-2xs">
               +{chips.length - 5}
             </SmartChip>
           )}

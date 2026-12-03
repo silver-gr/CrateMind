@@ -62,7 +62,7 @@ export default defineConfig(({ mode }) => ({
       // Dependencies may live on another volume; only expose the font packages.
       allow: [
         searchForWorkspaceRoot(frontendRoot),
-        ...["@fontsource-variable/inter", "@fontsource-variable/geist", "@fontsource/jetbrains-mono"].map(
+        ...["@fontsource-variable/ibm-plex-sans", "@fontsource-variable/literata", "@fontsource-variable/jetbrains-mono", "@fontsource-variable/geist"].map(
           (name) => realpathSync(path.resolve(frontendRoot, "node_modules", name)),
         ),
       ],

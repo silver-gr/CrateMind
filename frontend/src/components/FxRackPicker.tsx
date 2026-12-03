@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { fxPickerPeek, setFxPickerPeek, subscribeFxPickerPeek } from "../lib/fxPickerPeek";
-import { ChevronDown, Star } from "lucide-react";
+import { ChevronDown, Star } from "../lib/icons";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "./ui/command";
 import { Switch } from "./ui/switch";
@@ -80,17 +80,17 @@ export function FxPresetList({ presetId, noBpm, buttons = null, assignable = fal
         {/* The deck's current preset: a dot in the deck colour; the slot stays for every row so the names line up. */}
         <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", current ? "bg-[var(--deck)]" : "bg-transparent")} />
         <span className="min-w-0 flex-1">
-          <span className={cn("block truncate text-[13px] font-medium leading-5", current && "text-[var(--deck)]")}>
+          <span className={cn("block truncate text-ui font-medium leading-5", current && "text-[var(--deck)]")}>
             {p.name}{current && <span className="sr-only"> (επιλεγμένο)</span>}{fav && <span className="sr-only"> (αγαπημένο)</span>}
             {marks.length > 0 && <span className="sr-only">{` (${marks.length > 1 ? "κουμπιά" : "κουμπί"} FX ${marks.join(", ")})`}</span>}
           </span>
           <span className="block truncate text-xs leading-4 text-cm-muted">{p.line}</span>
         </span>
         {/* Beside a button chip the reason shortens to «BPM», so the name keeps its room in the 320 px list. */}
-        {blocked && <span title={marks.length > 0 ? "Χρειάζεται BPM" : undefined} className="shrink-0 rounded border border-cm-line/30 px-1 font-mono text-[10px] leading-4 text-cm-muted">{marks.length > 0 ? "BPM" : "Χρειάζεται BPM"}</span>}
+        {blocked && <span title={marks.length > 0 ? "Χρειάζεται BPM" : undefined} className="shrink-0 rounded border border-cm-line/30 px-1 font-mono text-legend leading-4 text-cm-muted">{marks.length > 0 ? "BPM" : "Χρειάζεται BPM"}</span>}
         {/* The controller button or buttons that hold this effect, by their printed names. */}
         {marks.length > 0 && <span aria-hidden title={`${marks.length > 1 ? "Κουμπιά" : "Κουμπί"} FX ${marks.join(", ")} του controller`}
-          className="shrink-0 rounded border border-cm-line/30 px-1 font-mono text-[10px] leading-4 text-cm-muted">{marks.join("·")}</span>}
+          className="shrink-0 rounded border border-cm-line/30 px-1 font-mono text-legend leading-4 text-cm-muted">{marks.join("·")}</span>}
         {/* Pointer only (cmdk keeps focus in the field): the keyboard uses Ctrl+D, and the option's text carries the state,
             so the button is hidden from screen readers. Clickable even on a disabled item. */}
         <button type="button" tabIndex={-1} aria-hidden aria-pressed={fav} aria-label={fav ? "Αφαίρεση από τα αγαπημένα" : "Στα αγαπημένα"}
@@ -147,7 +147,7 @@ export function FxRackPanel({ deck, presetId, noBpm, onPick, buttons = null, ass
       <div className="flex items-center gap-3 border-t border-cm-border px-3 py-2.5">
         <label htmlFor={switchId} className="min-w-0 flex-1 cursor-pointer">
           <span className="block text-xs font-medium text-cm-text">Σταμάτημα στη φράση</span>
-          <span className="block text-[11px] leading-4 text-cm-muted">Όταν το κλείνεις, σβήνει στην επόμενη γραμμή φράσης.</span>
+          <span className="block text-2xs leading-4 text-cm-muted">Όταν το κλείνεις, σβήνει στην επόμενη γραμμή φράσης.</span>
         </label>
         <Switch id={switchId} size="sm" checked={phraseRelease[deck]} onCheckedChange={on => setPhraseRelease(deck, on)} />
       </div>

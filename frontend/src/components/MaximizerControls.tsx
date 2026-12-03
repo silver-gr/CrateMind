@@ -32,7 +32,7 @@ function MeterReadout() {
   const meters = useMaximizerMeters();
   const loudness = meters && meters.lufsOut > -69.9 ? `${meters.lufsOut.toFixed(1)} LUFS` : "—";
   return (
-    <div className="space-y-1.5 text-[11px] text-cm-muted">
+    <div className="space-y-1.5 text-2xs text-cm-muted">
       <div className="flex items-baseline justify-between gap-2">
         <span>Μείωση στάθμης</span>
         <span className="font-mono tabular-nums text-cm-text">{meters ? `${reductionDb(meters).toFixed(1)} dB` : "—"}</span>
@@ -53,8 +53,8 @@ function LevelSlider({ label, value, text, range, step, disabled, onChange }: {
     <div>
       {/* The Slider dims itself when disabled; its caption follows. */}
       <div className={`flex items-baseline justify-between gap-2 ${disabled ? "opacity-50" : ""}`}>
-        <span className="text-[11px] text-cm-muted">{label}</span>
-        <span className="font-mono text-[11px] tabular-nums text-cm-text">{text}</span>
+        <span className="text-2xs text-cm-muted">{label}</span>
+        <span className="font-mono text-2xs tabular-nums text-cm-text">{text}</span>
       </div>
       <Slider className="mt-2" min={range.min} max={range.max} step={step} value={[value]} disabled={disabled}
         onValueChange={([next]) => onChange(next)} aria-label={label} aria-valuetext={text} />
@@ -79,12 +79,12 @@ export function MaximizerControls() {
       <label className={`flex items-start justify-between gap-3 ${locked ? "cursor-not-allowed" : "cursor-pointer"}`}>
         <span className="min-w-0">
           <span className={`block text-xs font-medium ${locked ? "text-cm-muted" : "text-cm-text"}`}>Maximizer</span>
-          <span className="mt-1 block text-[11px] leading-relaxed text-cm-muted">Σταθερή ένταση και όριο κορυφών στη συνολική έξοδο όλων των decks.</span>
+          <span className="mt-1 block text-2xs leading-relaxed text-cm-muted">Σταθερή ένταση και όριο κορυφών στη συνολική έξοδο όλων των decks.</span>
         </span>
         <Switch size="sm" className="mt-0.5" checked={on} onCheckedChange={toggle} disabled={locked}
           aria-label="Maximizer" aria-describedby={locked ? hintId : undefined} />
       </label>
-      {locked && <p id={hintId} className="text-[11px] leading-relaxed text-cm-amber">{MAXIMIZER_HOST_HINT}</p>}
+      {locked && <p id={hintId} className="text-2xs leading-relaxed text-cm-amber">{MAXIMIZER_HOST_HINT}</p>}
       <LevelSlider label="Στόχος έντασης" value={targetDb} text={`${targetDb.toFixed(0)} LUFS`} range={TARGET_RANGE} step={1} disabled={locked} onChange={setTargetDb} />
       <LevelSlider label="Οροφή" value={ceilingDb} text={`${ceilingDb.toFixed(1)} dB`} range={CEILING_RANGE} step={0.1} disabled={locked} onChange={setCeilingDb} />
       <MeterReadout />

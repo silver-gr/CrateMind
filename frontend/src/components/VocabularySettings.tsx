@@ -270,7 +270,7 @@ function FacetCard({
             ) : (
               <span className="min-w-0 flex-1 truncate text-cm-text">{value.value}</span>
             )}
-            <span className="shrink-0 font-mono text-[10px] tabular-nums text-cm-faint">{tracksText(value.count)}</span>
+            <span className="shrink-0 font-mono text-2xs tabular-nums text-cm-faint">{tracksText(value.count)}</span>
             <Tip text="Μετονομασία">
               <Button
                 variant="outline"

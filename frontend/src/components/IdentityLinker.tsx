@@ -248,7 +248,7 @@ export function IdentityLinker({
                       <span className="min-w-0 flex-1">
                         {sources[c.other_service] || c.other_service} · {named(c.other_artist, c.other_title || c.other_id)}
                       </span>
-                      <span className="shrink-0 font-mono text-[11px] tabular-nums text-cm-muted">{Math.round(c.score)}/100</span>
+                      <span className="shrink-0 font-mono text-2xs tabular-nums text-cm-muted">{Math.round(c.score)}/100</span>
                     </Button>
                   ))}
                   {offered.length === 0 &&

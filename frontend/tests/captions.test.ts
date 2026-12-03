@@ -4,15 +4,16 @@ import { readFileSync } from "node:fs";
 const read = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
 const utility = (name: string) => read("index.css").match(new RegExp(`@utility ${name} \\{([^}]+)\\}`))?.[1].replace(/\s+/g, " ").trim();
 
-const CARD_TITLE = "text-[13px] leading-5 font-semibold text-cm-text";
+const CARD_TITLE = "text-ui leading-5 font-semibold text-cm-text";
 
-test("there are two caption utilities: the section head and the smaller field caption", () => {
-  expect(utility("micro-label")).toBe("font-size: 11px; line-height: 1rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase;");
-  expect(utility("micro-caption")).toBe("font-size: 10px; line-height: 0.875rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase;");
+test("there are two caption utilities, both sentence case: the section head (12 px) and the smaller field caption (11 px)", () => {
+  expect(utility("micro-label")).toBe("font-size: 0.75rem; line-height: 1rem; font-weight: 500; letter-spacing: 0.005em;");
+  expect(utility("micro-caption")).toBe("font-size: 0.6875rem; line-height: 1rem; font-weight: 500; letter-spacing: 0.01em;");
 });
 
-test("the field caption is the track table's column head: 10 px, semibold, uppercase, tracking-wider (0.05em)", () => {
-  expect(read("components/TrackTable.tsx")).toContain('const HEAD_CLASS = "px-3 text-[10px] font-semibold uppercase tracking-wider text-cm-faint";');
+test("the field caption is the track table's column head", () => {
+  expect(read("components/TrackTable.tsx")).toContain('const HEAD_CLASS = "px-3 micro-caption text-cm-faint";');
+  expect(read("components/TrackTable.tsx")).toContain('const COMPACT_HEAD_CLASS = "px-1 micro-caption text-cm-faint";');
 });
 
 test("labels above a field, a value, a stat or a column use micro-caption", () => {

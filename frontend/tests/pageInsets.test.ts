@@ -12,7 +12,7 @@ test("page content shares the header icon's 24 px inset, and sibling cards start
   expect(read("pages/PhraseFinder.tsx")).toContain("px-4 pt-5 pb-4 sm:px-6");
   const dashboard = read("pages/Dashboard.tsx");
   for (const key of ["loads", "plays", "set"]) expect(dashboard).toContain(`<GlassCard key="${key}" className="min-w-0 py-3">`);
-  expect(dashboard.split('<h3 className="mb-1 px-4 text-[13px] font-semibold text-cm-text">').length - 1).toBe(3);
+  expect(dashboard.split('<h3 className="mb-1 px-4 text-ui font-semibold text-cm-text">').length - 1).toBe(3);
   expect(read("pages/KeyHarmony.tsx")).not.toContain("sm:p-6");
   const tag = read("pages/TaggingQueue.tsx");
   expect(tag).not.toContain('<GlassPanel className="p-3">');

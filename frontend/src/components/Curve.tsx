@@ -30,7 +30,7 @@ export default function Curve({
         {label && <div className="mb-1 text-xs text-cm-muted">{label}</div>}
         <div
           style={{ height }}
-          className="grid place-items-center rounded-lg border border-dashed border-cm-border text-[11px] text-cm-faint"
+          className="grid place-items-center rounded-lg border border-dashed border-cm-border text-2xs text-cm-faint"
         >
           Χωρίς δεδομένα
         </div>

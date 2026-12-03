@@ -319,7 +319,7 @@ export function ReviewRowBody({ row, section }: { row: NameReviewRow; section: L
       <div className="flex flex-wrap items-baseline gap-x-2">
         <span className="truncate text-sm text-cm-text">{trackLine(row.artist, row.title)}</span>
         {row.accepted && (
-          <span className="rounded-full border border-cm-chartreuse/25 bg-cm-chartreuse/10 px-2 py-0.5 text-[11px] text-cm-chartreuse">Εντάξει</span>
+          <span className="rounded-full border border-cm-chartreuse/25 bg-cm-chartreuse/10 px-2 py-0.5 text-2xs text-cm-chartreuse">Εντάξει</span>
         )}
       </div>
       {off && <div className="truncate text-cm-faint">Με κλειστά τα καθαρά ονόματα: {off}</div>}

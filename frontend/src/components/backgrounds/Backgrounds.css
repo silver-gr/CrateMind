@@ -7,6 +7,23 @@
   background: var(--cm-bg);
 }
 
+/* Quiet Void, the default: CSS only. The wash layer is 16% larger than the page on every side so «Drift» can move it
+   without showing an edge; the grain is a 96 px tile (grain.png, made for this app: black and white specks at up to
+   10% alpha) that never moves. The washes are --cm-aurora-static (index.css), so both themes have their own. */
+.cm-background-quiet { position: absolute; inset: 0; overflow: hidden; }
+.cm-background-quiet-wash { position: absolute; inset: -16%; background: var(--cm-aurora-static); }
+.cm-background-quiet-grain { position: absolute; inset: 0; background-repeat: repeat; background-size: 96px 96px; opacity: 0.3; }
+[data-theme="light"] .cm-background-quiet-grain { opacity: 0.3; }
+/* «Drift»: out and back over 150 s (0.007 Hz, far from the 0.2 Hz that reads as swaying), transform only. */
+@keyframes cm-quiet-drift {
+  from { transform: translate3d(-3%, -2%, 0) scale(1); }
+  to   { transform: translate3d(4%, 3%, 0) scale(1.08); }
+}
+.cm-background-quiet[data-drift] .cm-background-quiet-wash { animation: cm-quiet-drift 150s ease-in-out infinite alternate; will-change: transform; }
+.cm-background-quiet[data-paused] .cm-background-quiet-wash { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .cm-background-quiet-wash { animation: none !important; } }
+:root[data-reduce-motion] .cm-background-quiet-wash { animation: none !important; }
+
 .cm-background-renderer { width: 100%; height: 100%; opacity: 0.42; transition: opacity 400ms ease; }
 /* The renderer fades in from the plain --cm-bg fill instead of popping (launch, background change, theme switch, and
    again when the tab becomes visible, since the page swaps to the static layer while hidden). Ambient; reduced motion

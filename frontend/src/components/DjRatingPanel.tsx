@@ -152,7 +152,7 @@ export function DjRatingPanel({ detail, substyles, substyleInfo }: {
           </div>
           {oldRole && (
             <Tip text={OLD_ROLE_MEANING}>
-              <p className="mt-1.5 text-[11px] text-cm-faint">Παλιός ρόλος: {oldRole}</p>
+              <p className="mt-1.5 text-2xs text-cm-faint">Παλιός ρόλος: {oldRole}</p>
             </Tip>
           )}
         </div>

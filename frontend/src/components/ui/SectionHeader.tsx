@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { cn } from "../../lib/cn";
 
-/** Uppercase micro-label section divider with an optional right-aligned slot. */
+/** A section head (`micro-label`, sentence case) with an optional right-aligned slot. */
 export function SectionHeader({
   children,
   right,

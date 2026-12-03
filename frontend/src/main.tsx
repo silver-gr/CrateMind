@@ -14,12 +14,12 @@ import { setCrossfaderCurve, setStartPitchRange } from "./lib/mixer";
 import { installScrollFades } from "./lib/scrollFades";
 import { installScrollGlow } from "./lib/scrollGlow";
 import "./lib/pwa"; // SW registration + early beforeinstallprompt capture
-// Local fonts (bundled, no network) — Inter for UI, JetBrains Mono for tokens/numbers, Geist for the metallic wordmark.
-import "@fontsource-variable/inter";
+// Local fonts (bundled, no network): IBM Plex Sans for the interface, Literata for titles, JetBrains Mono for search
+// tokens and deck readouts (the variable build, so 600 is a real weight), Geist for the Latin wordmark only (no Greek).
+import "@fontsource-variable/ibm-plex-sans";
+import "@fontsource-variable/literata/opsz.css";
+import "@fontsource-variable/jetbrains-mono";
 import "@fontsource-variable/geist";
-import "@fontsource/jetbrains-mono/400.css";
-import "@fontsource/jetbrains-mono/500.css";
-import "@fontsource/jetbrains-mono/700.css";
 import "./index.css";
 
 function PreferenceWriteNotice() {

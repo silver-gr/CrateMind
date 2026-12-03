@@ -29,7 +29,7 @@ export default function SetChecks({ analysis, rows, onJump }: {
                 <span className="min-w-0 flex-1 truncate" title={`${line.place}. ${line.label}`}>
                   <span className="tabular-nums text-cm-faint">{line.place}.</span> {line.label}
                 </span>
-                <span className={`shrink-0 text-[11px] ${REASON_TONE[line.reason]}`}>{line.text}</span>
+                <span className={`shrink-0 text-2xs ${REASON_TONE[line.reason]}`}>{line.text}</span>
               </button>
             ))}
           </div>

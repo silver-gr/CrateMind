@@ -117,7 +117,7 @@ export function TagCloudBody({
           <Group key={cat || "__none__"} className={groupClass}>
             <SectionHeader
               right={
-                <span className="rounded-full border border-cm-contrast/10 bg-cm-contrast/5 px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-cm-faint">
+                <span className="rounded-full border border-cm-contrast/10 bg-cm-contrast/5 px-1.5 py-0.5 font-mono text-2xs tabular-nums text-cm-faint">
                   {catTags.length}
                 </span>
               }

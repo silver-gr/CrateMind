@@ -413,9 +413,9 @@ function OneTrackArtists({ rows, error, therapy, onLibrary, menu }: {
                 <button type="button" data-artist-name={row.canonical_name} title={`${row.canonical_name} στη Βιβλιοθήκη`}
                   onClick={() => onLibrary(row.canonical_name)}
                   className="flex min-h-9 w-full cursor-pointer items-center gap-3 rounded-md px-2.5 py-1.5 text-left transition-[background-color] duration-150 hover:bg-cm-contrast/5 active:bg-cm-contrast/8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cm-cyan/60">
-                  <span className="min-w-0 flex-1 truncate text-[13px] leading-5 font-medium text-cm-text">{row.canonical_name}</span>
+                  <span className="min-w-0 flex-1 truncate text-ui leading-5 font-medium text-cm-text">{row.canonical_name}</span>
                   {genre && <span className="max-w-[40%] shrink-0 truncate text-xs text-cm-muted">{genre}</span>}
-                  <span className="shrink-0 font-mono text-[11px] tabular-nums text-cm-faint">1 κομμάτι</span>
+                  <span className="shrink-0 font-mono text-2xs tabular-nums text-cm-faint">1 κομμάτι</span>
                 </button>
               </li>
             );

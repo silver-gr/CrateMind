@@ -34,7 +34,7 @@ export function IntelRow({
         <span className="truncate text-sm text-cm-muted">{label}</span>
         <span style={{ color: valueColor }} className="flex items-center gap-1.5 whitespace-nowrap text-xs font-medium text-cm-text">
           {value}
-          <span style={{ backgroundColor: valueColor }} className={cn("h-1.5 w-1.5 rounded-full shadow-[0_0_8px_currentColor]", DOT[tone])} />
+          <span style={{ backgroundColor: valueColor }} className={cn("h-1.5 w-1.5 rounded-full", DOT[tone])} />
         </span>
       </div>
       {pct != null && (

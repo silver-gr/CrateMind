@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { LucideIcon } from "lucide-react";
+import type { AppIcon as LucideIcon } from "../../lib/icons";
 import { cn } from "../../lib/cn";
 import { PanelLeft, PanelRight } from "../../lib/icons";
 import { Kbd } from "./KeyboardHint";

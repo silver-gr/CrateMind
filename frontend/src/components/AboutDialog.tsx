@@ -76,7 +76,7 @@ const CREDITS: CreditGroup[] = [
       { role: "WebGL για το φόντο aurora", names: "OGL" },
       { role: "Εικονίδια", names: "Lucide" },
       { role: "Λίστες με χιλιάδες γραμμές", names: "TanStack Virtual" },
-      { role: "Γραμματοσειρές", names: "Inter · Geist · JetBrains Mono" },
+      { role: "Γραμματοσειρές", names: "IBM Plex Sans · Literata · JetBrains Mono · Geist" },
     ],
   },
   {
@@ -219,7 +219,7 @@ function AboutBody() {
         <div className="min-w-0">
           <DialogPrimitive.Title className="cm-about-heading cm-about-rise" style={rise(0)}>
             <span className="sr-only">Σχετικά με το </span>
-            <span className="cm-about-name cm-title-sheen">CrateMind</span>
+            <span className="cm-about-name">CrateMind</span>
             {APP_VERSION && <span className="font-mono text-xs font-medium tracking-tight text-cm-faint">v{APP_VERSION}</span>}
           </DialogPrimitive.Title>
           <DialogPrimitive.Description className="cm-about-rise mt-2.5 text-pretty text-sm leading-relaxed text-cm-muted" style={rise(1)}>
@@ -229,7 +229,7 @@ function AboutBody() {
         </div>
       </header>
 
-      <p className="cm-about-promise cm-about-rise text-[13px] leading-relaxed text-cm-text" style={rise(2)}>
+      <p className="cm-about-promise cm-about-rise text-ui leading-relaxed text-cm-text" style={rise(2)}>
         <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-cm-chartreuse" />
         <span>
           Το CrateMind δεν αλλάζει, δεν μετακινεί και δεν διαγράφει ποτέ τα αρχεία της μουσικής σου.{" "}
@@ -256,7 +256,7 @@ function AboutBody() {
                 ["Sets", numbers.sets],
               ] as const).map(([label, value]) => (
                 <div key={label} className="flex flex-col-reverse items-center gap-0.5 sm:not-first:border-l sm:not-first:border-cm-border">
-                  <dt className="text-[11px] text-cm-muted">{label}</dt>
+                  <dt className="text-2xs text-cm-muted">{label}</dt>
                   <dd className="font-mono text-2xl font-medium tracking-tight text-cm-text"><AnimatedNumber value={value} /></dd>
                 </div>
               ))}
@@ -273,7 +273,7 @@ function AboutBody() {
                   <Icon className="size-4" />
                 </span>
                 <div className="min-w-0">
-                  <p className="text-[13px] font-semibold leading-snug text-cm-text">{title}</p>
+                  <p className="text-ui font-semibold leading-snug text-cm-text">{title}</p>
                   <p className="mt-0.5 text-xs leading-relaxed text-cm-muted">{text}</p>
                 </div>
               </li>
@@ -285,16 +285,16 @@ function AboutBody() {
           <RollTitle>Χτισμένο πάνω σε</RollTitle>
           {CREDITS.map(group => (
             <div key={group.heading} className="space-y-1.5">
-              <h4 className="text-[11px] sm:text-center font-semibold uppercase tracking-[0.14em] text-cm-cyan">{group.heading}</h4>
+              <h4 className="micro-label sm:text-center text-cm-cyan">{group.heading}</h4>
               <dl className="space-y-1">
                 {group.rows.map(row => (
                   <div key={row.names} className="cm-about-credit">
                     <dt className="text-xs leading-relaxed text-cm-muted">{row.role}</dt>
-                    <dd className="text-[13px] font-medium leading-relaxed text-cm-text">{row.names}</dd>
+                    <dd className="text-ui font-medium leading-relaxed text-cm-text">{row.names}</dd>
                   </div>
                 ))}
               </dl>
-              {group.note && <p className="text-[11px] text-cm-faint sm:text-center">{group.note}</p>}
+              {group.note && <p className="text-2xs text-cm-faint sm:text-center">{group.note}</p>}
             </div>
           ))}
         </section>
@@ -308,8 +308,8 @@ function AboutBody() {
             </p>
             <p>
               Οι άδειες των πακέτων και των εργαλείων τρίτων, και οι σύνδεσμοι για τον πηγαίο κώδικά τους, βρίσκονται στο{" "}
-              <span className="font-mono text-[11px] text-cm-text">NOTICES.txt</span> και στον φάκελο{" "}
-              <span className="font-mono text-[11px] text-cm-text">licenses/</span> μέσα στην desktop εφαρμογή.
+              <span className="font-mono text-2xs text-cm-text">NOTICES.txt</span> και στον φάκελο{" "}
+              <span className="font-mono text-2xs text-cm-text">licenses/</span> μέσα στην desktop εφαρμογή.
             </p>
           </div>
         </section>
@@ -327,7 +327,7 @@ function AboutBody() {
             </Tip>
           )}
         </nav>
-        <p className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 font-mono text-[11px] text-cm-faint">
+        <p className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 font-mono text-2xs text-cm-faint">
           <span className="select-text">{build}</span>
           <span className="font-sans">GPL-3.0-only · χωρίς καμία εγγύηση</span>
         </p>

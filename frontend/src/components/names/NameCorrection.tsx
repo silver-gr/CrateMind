@@ -35,11 +35,11 @@ export function NameCorrection({ artist, title, busy, onSave, onCancel, artistLa
         }
       }}
     >
-      <label className="grid gap-1 text-[11px] text-cm-muted">
+      <label className="grid gap-1 text-2xs text-cm-muted">
         {artistLabel}
         <Input ref={first} value={a} onChange={e => setA(e.target.value)} maxLength={500} className="h-8" />
       </label>
-      <label className="grid gap-1 text-[11px] text-cm-muted">
+      <label className="grid gap-1 text-2xs text-cm-muted">
         Τίτλος
         <Input value={t} onChange={e => setT(e.target.value)} maxLength={500} className="h-8" />
       </label>

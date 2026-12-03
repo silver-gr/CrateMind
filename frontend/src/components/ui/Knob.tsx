@@ -12,8 +12,8 @@ const R = 12;
 export const WHEEL_GAP_MS = 160;
 export const WHEEL_PX = 50;
 /** The name under a knob, and the value pill that lies over it (the FX row's slider wears the same two). */
-export const KNOB_LABEL = "relative -mt-0.5 font-mono text-[13px] font-semibold leading-none tracking-[-0.03em] text-cm-muted";
-export const KNOB_PILL = "absolute left-1/2 top-1/2 flex h-4 -translate-x-1/2 -translate-y-1/2 items-center whitespace-nowrap rounded-full bg-cm-bg/75 px-[3px] text-[13px] leading-none tracking-[-0.03em] tabular-nums text-cm-text shadow-[inset_0_0_0_0.5px_color-mix(in_oklch,var(--deck,var(--cm-cyan))_55%,transparent),0_1px_3px_#0004] backdrop-blur-sm";
+export const KNOB_LABEL = "relative -mt-0.5 font-mono text-ui font-semibold leading-none tracking-[-0.03em] text-cm-muted";
+export const KNOB_PILL = "absolute left-1/2 top-1/2 flex h-4 -translate-x-1/2 -translate-y-1/2 items-center whitespace-nowrap rounded-full bg-cm-bg/75 px-[3px] text-ui leading-none tracking-[-0.03em] tabular-nums text-cm-text shadow-[inset_0_0_0_0.5px_color-mix(in_oklch,var(--deck,var(--cm-cyan))_55%,transparent),0_1px_3px_#0004] backdrop-blur-sm";
 const CUT = "Κομμένο";
 
 const clamp = (v: number) => Math.max(-1, Math.min(1, v));

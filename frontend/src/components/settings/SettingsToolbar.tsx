@@ -74,7 +74,7 @@ export function SettingsToolbar({
               )}
             >
               <Icon aria-hidden className="size-[19px] shrink-0" strokeWidth={1.75} />
-              <span className="text-[11px] leading-none font-medium whitespace-nowrap">{section.label}</span>
+              <span className="text-2xs leading-none font-medium whitespace-nowrap">{section.label}</span>
               {mark && (
                 <>
                   <span aria-hidden className={cn("absolute top-[7px] left-[calc(50%+7px)] size-1.5 rounded-full ring-2 ring-cm-glass-strong", MARK_TONE[mark.tone])} />

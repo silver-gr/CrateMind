@@ -149,7 +149,7 @@ test("a pair with an unmixable track shows «χωρίς μίξη» in rose and d
     const pill = pillOf(html);
     expect(pill).toContain("χωρίς μίξη");
     expect(pill).toContain("text-cm-rose");
-    expect(pill).toContain("lucide-ban");
+    expect(pill).toContain("tabler-icon-ban");
     expect(previewOf(html)).toContain('disabled=""');
   }
   const mixed = renderPills(transition());

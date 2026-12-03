@@ -64,7 +64,7 @@ export function LibraryTools({
       {onReviewSoundCloud && (
         <Button type="button" variant="outline" size="sm" className={TOOL} onClick={onReviewSoundCloud}>
           <Radio aria-hidden="true" /> Έλεγχος SoundCloud
-          <span className="rounded bg-cm-amber/15 px-1 font-mono text-[10px] tabular-nums">
+          <span className="rounded bg-cm-amber/15 px-1 font-mono text-2xs tabular-nums">
             <NumberCount value={pendingSoundCloud} />
           </span>
         </Button>

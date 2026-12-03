@@ -5,7 +5,7 @@
  * so the bar shows no button for it.
  */
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
-import type { LucideIcon } from "lucide-react";
+import type { AppIcon as LucideIcon } from "./icons";
 import { isMacPlatform } from "./settingsWindow";
 
 export type PanelSide = "left" | "right";

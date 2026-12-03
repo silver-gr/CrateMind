@@ -188,7 +188,7 @@ export default function CollectionProvenance() {
     rows.length ? (
       rows.map((p) => (
         <div key={p.position} className="flex gap-2">
-          <span className="w-7 shrink-0 text-right font-mono text-[11px] tabular-nums text-cm-faint">{p.position + 1}</span>
+          <span className="w-7 shrink-0 text-right font-mono text-2xs tabular-nums text-cm-faint">{p.position + 1}</span>
           <div className="min-w-0">
             <Link to={`/canonical?id=${encodeURIComponent(p.recording_id)}`} className="transition-colors hover:text-cm-cyan">
               {p.artist} — {p.title}
@@ -213,7 +213,7 @@ export default function CollectionProvenance() {
         )}
         {history && (
           <section className={cn(PANEL, "space-y-2 p-4")}>
-            <h2 className="text-[13px] leading-5 font-semibold text-cm-text">Ιστορικό γνωστών παρατηρήσεων</h2>
+            <h2 className="text-ui leading-5 font-semibold text-cm-text">Ιστορικό γνωστών παρατηρήσεων</h2>
             <p className="text-sm">
               {availabilityLabels[history.availability.state]} ·{" "}
               <span className="tabular-nums">
@@ -298,7 +298,7 @@ export default function CollectionProvenance() {
                 </li>
               ))}
             </ul>
-            <p className="border-t border-cm-border px-4 py-2 text-[11px] text-cm-faint">
+            <p className="border-t border-cm-border px-4 py-2 text-2xs text-cm-faint">
               Μόνο αποδεκτές σχέσεις επηρεάζουν τον αριθμό οικογενειών.
             </p>
           </section>
@@ -346,7 +346,7 @@ export default function CollectionProvenance() {
                 </p>
                 <details className="text-xs text-cm-muted">
                   <summary>Στοιχεία και χρονικές ομάδες</summary>
-                  <pre className="mt-2 overflow-x-auto rounded-lg bg-cm-line/5 p-3 font-mono text-[11px] whitespace-pre-wrap">
+                  <pre className="mt-2 overflow-x-auto rounded-lg bg-cm-line/5 p-3 font-mono text-2xs whitespace-pre-wrap">
                     {JSON.stringify(detail.evidence, null, 2)}
                   </pre>
                 </details>

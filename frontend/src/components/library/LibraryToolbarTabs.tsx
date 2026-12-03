@@ -49,7 +49,7 @@ export function LibraryToolbarTabHeadings({ open, onToggle, selectedCount }: {
             <span aria-hidden="true" className="@min-[51rem]/toolbar:hidden">{short}</span>
             <span className="sr-only @min-[51rem]/toolbar:hidden">{label}</span>
             {tab === "bulk" && selectedCount > 0 && (
-              <span title={`${selectedCount} επιλεγμένα`} className="rounded bg-cm-cyan/15 px-1.5 py-px font-mono text-[11px] tabular-nums text-cm-cyan">
+              <span title={`${selectedCount} επιλεγμένα`} className="rounded bg-cm-cyan/15 px-1.5 py-px font-mono text-2xs tabular-nums text-cm-cyan">
                 <NumberCount value={selectedCount} /><span className="sr-only"> επιλεγμένα</span>
               </span>
             )}

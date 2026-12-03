@@ -314,7 +314,7 @@
     await probe('settings_greek',async()=>{await navigate('/settings');await wait(()=>settingsWindow());return settingsWindow().innerText.slice(0,1600)});
     await showAppearance().catch(()=>{});
     const originalTheme=document.documentElement.dataset.theme;
-    const originalBackground=backgroundPicker()?.dataset.backgroundValue||'soft-aurora';
+    const originalBackground=backgroundPicker()?.dataset.backgroundValue||'quiet';
     // Reserve media time even if every new renderer fails to initialize.
     backgroundDeadline=Math.min(Date.now()+24000,budgetDeadline-45000);
     report.backgrounds={requested:backgroundIds,themes:['dark','light'],original_theme:originalTheme,original_background:originalBackground,pixel_buffer_max_bytes:1024*1024*4,budget_ms:Math.max(0,backgroundDeadline-Date.now())};
@@ -342,7 +342,7 @@
       }
     }finally{
       await probe('background_preferences_restored',async()=>{
-        await selectBackground(backgroundIds.includes(originalBackground)?originalBackground:'soft-aurora');
+        await selectBackground(originalBackground);
         if(originalTheme==='dark'||originalTheme==='light')await selectTheme(originalTheme);
         const restored={background:backgroundPicker()?.dataset.backgroundValue,theme:document.documentElement.dataset.theme};
         report.backgrounds.restored=restored;

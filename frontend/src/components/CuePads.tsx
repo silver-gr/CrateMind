@@ -111,9 +111,9 @@ export function CuePads({ deck, trackId, state, slots, canCapture, canSeek, onCa
                     <Plus aria-hidden className="size-[clamp(10px,20cqw,15px)] opacity-0 transition-opacity duration-150 group-hover/pad:opacity-100 group-focus-within/pad:opacity-100" />
                   )}
                 </> : <>
-                <span className="max-w-full truncate pr-4 text-[11px] font-bold leading-none">{index + 1}<span className="ml-1 text-[8px] font-medium">{cue ? cue.kind !== "cue" ? CUE_KIND_LABELS[cue.kind] : "" : ghost ? ghost.label : "+"}</span></span>
-                {ghost && <span className="font-mono text-[10px] leading-none text-cm-muted tabular-nums @max-4xl/player:text-[8px]">{formatClock(ghost.time_s)}</span>}
-                {cue && <span className="cm-pad-ink font-mono text-[10px] leading-none tabular-nums @max-4xl/player:text-[8px]">{formatCueTime(cue.position_ms)}</span>}
+                <span className="max-w-full truncate pr-4 text-2xs font-bold leading-none">{index + 1}<span className="ml-1 text-[8px] font-medium">{cue ? cue.kind !== "cue" ? CUE_KIND_LABELS[cue.kind] : "" : ghost ? ghost.label : "+"}</span></span>
+                {ghost && <span className="font-mono text-legend leading-none text-cm-muted tabular-nums @max-4xl/player:text-[8px]">{formatClock(ghost.time_s)}</span>}
+                {cue && <span className="cm-pad-ink font-mono text-legend leading-none tabular-nums @max-4xl/player:text-[8px]">{formatCueTime(cue.position_ms)}</span>}
                 </>}
               </button>
               {/* The settings icon shows on hover or keyboard focus (always on touch screens), like the other secondary icons. */}

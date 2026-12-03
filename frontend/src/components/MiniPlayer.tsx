@@ -992,7 +992,7 @@ export default function MiniPlayer({
   const onEngine = twoDeck && media != null && media === engineRef.current;
   const deckBpmText = deckBpm != null ? (onEngine ? rateBpmText(deckBpm, faderRate(fx)) : `${deckBpm.toFixed(0)} BPM`) : "— BPM";
   const errorBadge = (
-            <span role="alert" className="inline-flex items-center gap-1 font-mono text-[11px] text-cm-rose" title={error ?? undefined}>
+            <span role="alert" className="inline-flex items-center gap-1 font-mono text-2xs text-cm-rose" title={error ?? undefined}>
               <TriangleAlert aria-hidden="true" className="h-3.5 w-3.5" />
               <span aria-hidden="true" className="hidden @lg/player:inline">μη διαθέσιμο</span>
               <span className="sr-only">{error}</span>
@@ -1036,7 +1036,7 @@ export default function MiniPlayer({
     <Tip text={syncNote ? syncNote.title : "Sync: κλειδώνει tempo και beats στο άλλο deck. Ξαναπάτα για να το αφήσεις."}>
     <button type="button" disabled={!onEngine} onClick={syncDeck} aria-label={`Sync Deck ${deck}${syncNote ? ` ${syncNote.label}` : ""}`} aria-pressed={locked}
       title={!onEngine ? "Φόρτωσε ξανά το track για Sync" : undefined}
-      className={cn("flex h-8 shrink-0 items-center rounded-lg border px-2.5 font-mono text-[11px] font-semibold tracking-[0.06em] outline-none @max-[260px]/deckinfo:px-2 @max-[215px]/deckinfo:px-1.5 transition-[color,background-color,border-color,scale] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-cm-cyan disabled:opacity-40 motion-safe:enabled:active:scale-[0.96]",
+      className={cn("flex h-8 shrink-0 items-center rounded-lg border px-2.5 font-mono text-2xs font-semibold tracking-[0.06em] outline-none @max-[260px]/deckinfo:px-2 @max-[215px]/deckinfo:px-1.5 transition-[color,background-color,border-color,scale] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-cm-cyan disabled:opacity-40 motion-safe:enabled:active:scale-[0.96]",
         locked ? "border-[color-mix(in_oklch,var(--deck)_60%,transparent)] bg-[color-mix(in_oklch,var(--deck)_24%,transparent)] text-[var(--deck)]"
           : "border-cm-line/30 bg-cm-contrast/8 text-cm-text/85 enabled:hover:border-cm-line/50 enabled:hover:text-cm-text")}>
       SYNC{syncNote && <span className="ml-1">{syncNote.label}</span>}
@@ -1110,7 +1110,7 @@ export default function MiniPlayer({
       {/* Two decks: the deck letter (lit while playing) above eject, in the inner gutter beside the mixer. One deck: eject alone, top corner. */}
       <div className={cn("absolute z-30 flex items-center gap-1", twoDeck ? cn("top-2 flex-col", mirrored ? "left-1" : "right-1") : cn("top-1", mirrored ? "right-2" : "left-2"))}>
         {twoDeck && (
-          <span className={cn("flex size-5 items-center justify-center rounded-md font-mono text-[10px] font-semibold ring-1 ring-inset transition-colors duration-200",
+          <span className={cn("flex size-5 items-center justify-center rounded-md font-mono text-legend font-semibold ring-1 ring-inset transition-colors duration-200",
             playing && !error ? (deck === "A" ? "bg-cm-deck-a/20 text-cm-deck-a ring-cm-deck-a/45" : "bg-cm-deck-b/20 text-cm-deck-b ring-cm-deck-b/45") : "bg-cm-line/5 text-cm-muted ring-cm-line/15")}>{deck}</span>
         )}
         <Tip text="Αφαίρεση track">
@@ -1137,7 +1137,7 @@ export default function MiniPlayer({
         </div>
         <div className="w-full min-w-0 text-center">
           <div className="truncate text-xs font-semibold text-cm-text" title={current.artist ? `${current.artist} — ${label}` : label}>{label}</div>
-          <div className="flex items-center justify-center gap-1 truncate text-[10px] text-cm-muted">
+          <div className="flex items-center justify-center gap-1 truncate text-legend text-cm-muted">
             {current.artist && <ArtistLink artist={current.artist} onOpen={openArtist} className="truncate" />}
             <StatusBadge status={current.personal_status} className="scale-75" />
           </div>
@@ -1187,7 +1187,7 @@ export default function MiniPlayer({
 
       {/* The time left leads (rose in the last 30 s); elapsed / total under it. */}
       <ActionContextMenu pick={pickDeck} menu={deckMenu.menu}>
-      <div role="group" aria-label="Χρόνος αναπαραγωγής" className={cn("relative min-h-0 w-20 shrink-0 self-stretch font-mono text-[10px] tabular-nums", order.time)}>
+      <div role="group" aria-label="Χρόνος αναπαραγωγής" className={cn("relative min-h-0 w-20 shrink-0 self-stretch font-mono text-legend tabular-nums", order.time)}>
         <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 whitespace-nowrap text-center">
           <span className="sr-only">Υπόλοιπο χρόνου </span><span className={cn("block text-base font-bold leading-none", lastSeconds(duration, time) ? "text-cm-rose" : "text-cm-text")}>{timeLeftText(duration, time)}</span>
           <div className="mt-1.5 text-cm-muted">

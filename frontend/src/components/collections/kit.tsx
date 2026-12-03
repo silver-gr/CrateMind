@@ -54,7 +54,7 @@ export function Pill({ tone, children, className }: { tone: ChipTone; children: 
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-md border px-1.5 py-px text-[10px] font-medium whitespace-nowrap",
+        "inline-flex items-center rounded-md border px-1.5 py-px text-2xs font-medium whitespace-nowrap",
         CHIP[tone],
         className,
       )}
@@ -81,7 +81,7 @@ export function Pager({
   const end = Math.min(offset + limit, total);
   return (
     <div className="flex shrink-0 items-center gap-1">
-      <span className="mr-1 whitespace-nowrap font-mono text-[11px] tabular-nums text-cm-faint">
+      <span className="mr-1 whitespace-nowrap font-mono text-2xs tabular-nums text-cm-faint">
         {total ? `${fmt(offset + 1)}–${fmt(end)}` : "0"}
       </span>
       <Button

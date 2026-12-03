@@ -127,7 +127,7 @@ export default function PhraseFinder() {
         <section aria-label="Κομμάτια" className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 px-4 pt-5 pb-4 sm:px-6">
           <SearchField value={query} onChange={e => setQuery(e.target.value)} placeholder="Αναζήτηση, όπως στη Βιβλιοθήκη (π.χ. bpm:145-150 status:approved)"
             aria-label="Αναζήτηση κομματιών" />
-          {tracks && firstRowsNote(tracks.length, LIST_SIZE) && <p role="note" className="text-[11px] leading-4 text-cm-muted">{firstRowsNote(tracks.length, LIST_SIZE)}</p>}
+          {tracks && firstRowsNote(tracks.length, LIST_SIZE) && <p role="note" className="text-2xs leading-4 text-cm-muted">{firstRowsNote(tracks.length, LIST_SIZE)}</p>}
           {/* A hairline closes the fixed part; it sits outside the scroller, whose fade would mask it. */}
           <div data-list-edge className="flex min-h-0 flex-1 flex-col border-t border-cm-border">
           <div className="scroll-fade-y min-h-0 flex-1 overflow-y-auto pb-24" aria-busy={tracks === null}>
@@ -158,7 +158,7 @@ export default function PhraseFinder() {
                           {summary ? (
                             <span className="min-w-0">
                               <StructureMap sections={summary.sections} duration={durationOf(track, summary)} className="h-6" />
-                              <span className="mt-1 block truncate text-[11px] text-cm-muted" title={structureSummary(summary.sections)}>{structureSummary(summary.sections)}</span>
+                              <span className="mt-1 block truncate text-2xs text-cm-muted" title={structureSummary(summary.sections)}>{structureSummary(summary.sections)}</span>
                             </span>
                           ) : <span className="text-xs text-cm-faint">Χωρίς δομή</span>}
                         </button>
@@ -201,7 +201,7 @@ export default function PhraseFinder() {
                     <div>
                       <StructureMap sections={shown.structure.sections} duration={durationOf(selected, shown.structure)}
                         phrases={shown.structure.phrases} anchors={shown.structure.anchors} className="h-24" />
-                      <div className="mt-1 flex justify-between font-mono text-[10px] text-cm-faint tabular-nums">
+                      <div className="mt-1 flex justify-between font-mono text-2xs text-cm-faint tabular-nums">
                         <span>0:00</span><span>{formatClock(durationOf(selected, shown.structure))}</span>
                       </div>
                       <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-cm-muted">
@@ -229,7 +229,7 @@ export default function PhraseFinder() {
                                 <span className="block truncate text-sm text-cm-text">{point.label}</span>
                                 <span className="block truncate text-xs text-cm-muted">{point.detail}</span>
                               </span>
-                              {point.pad != null && <span title={`Προτείνεται στο pad ${point.pad} του deck`} className="shrink-0 rounded border border-dashed border-cm-contrast/30 px-1.5 py-0.5 text-[10px] text-cm-muted">pad {point.pad}</span>}
+                              {point.pad != null && <span title={`Προτείνεται στο pad ${point.pad} του deck`} className="shrink-0 rounded border border-dashed border-cm-contrast/30 px-1.5 py-0.5 text-2xs text-cm-muted">pad {point.pad}</span>}
                               <Button type="button" size="xs" variant="outline" title={`Φόρτωση στο Deck A στο ${formatClock(point.time_s)}`} aria-label={`${point.label} ${formatClock(point.time_s)}: φόρτωση στο Deck A`}
                                 onClick={() => loadOnDeck("A", selected, point.time_s)}>→ A</Button>
                               <Button type="button" size="xs" variant="outline" title={`Φόρτωση στο Deck B στο ${formatClock(point.time_s)}`} aria-label={`${point.label} ${formatClock(point.time_s)}: φόρτωση στο Deck B`}

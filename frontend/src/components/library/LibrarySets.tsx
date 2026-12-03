@@ -165,7 +165,7 @@ export default function LibrarySets({
                     onClick={() => onActiveSetChange(active ? null : s.id)}
                     aria-label={`Ενεργό set: ${s.title}`}
                     className={cn(
-                      "relative inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border px-2 text-[11px] font-medium transition-[background-color,border-color,color,scale] duration-150 motion-safe:active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-violet/60 after:absolute after:-inset-1",
+                      "relative inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border px-2 text-2xs font-medium transition-[background-color,border-color,color,scale] duration-150 motion-safe:active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-violet/60 after:absolute after:-inset-1",
                       active
                         ? "border-cm-violet/40 bg-cm-violet/15 text-cm-violet"
                         : "border-cm-contrast/10 bg-cm-contrast/5 text-cm-muted hover:bg-cm-contrast/10 hover:text-cm-text",
@@ -185,7 +185,7 @@ export default function LibrarySets({
                       type="button"
                       disabled={exporting === s.id}
                       onClick={() => handleExport(s, fmt)}
-                      className="relative flex h-7 min-w-10 items-center justify-center rounded-lg border border-cm-contrast/10 bg-cm-contrast/5 px-1.5 font-mono text-[11px] text-cm-muted transition-[background-color,border-color,color,scale] duration-150 hover:border-cm-violet/30 hover:bg-cm-violet/12 hover:text-cm-violet motion-safe:active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-violet/60 disabled:cursor-not-allowed disabled:opacity-40 after:absolute after:inset-x-0 after:-inset-y-1.5"
+                      className="relative flex h-7 min-w-10 items-center justify-center rounded-lg border border-cm-contrast/10 bg-cm-contrast/5 px-1.5 font-mono text-2xs text-cm-muted transition-[background-color,border-color,color,scale] duration-150 hover:border-cm-violet/30 hover:bg-cm-violet/12 hover:text-cm-violet motion-safe:active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-violet/60 disabled:cursor-not-allowed disabled:opacity-40 after:absolute after:inset-x-0 after:-inset-y-1.5"
                     >
                       {exporting === s.id ? <Loader2 className="h-3 w-3 animate-spin" /> : label}
                     </button>

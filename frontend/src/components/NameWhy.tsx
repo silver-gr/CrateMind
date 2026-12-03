@@ -90,7 +90,7 @@ export function NameWhyView({ why, busy = false, draft = null, onDraft, onSave, 
               {group.label === FOLDER_LABEL && why.folder && <dd>{why.folder}</dd>}
               {group.steps.map((step, j) => (
                 <dd key={`${step.rule}-${j}`}>
-                  {step.text} <span className="text-[10px] text-cm-faint">{ruleLabel(step.rule)}</span>
+                  {step.text} <span className="text-2xs text-cm-faint">{ruleLabel(step.rule)}</span>
                 </dd>
               ))}
             </div>

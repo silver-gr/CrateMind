@@ -121,7 +121,7 @@ function FacetValues({ facet, counts, draft, onApply }: {
   return (
     <>
       {any && (
-        <p className="mb-1 px-1 text-[11px] text-cm-muted">{any.neg ? "εκτός · οποιαδήποτε τιμή" : "οποιαδήποτε τιμή"}</p>
+        <p className="mb-1 px-1 text-2xs text-cm-muted">{any.neg ? "εκτός · οποιαδήποτε τιμή" : "οποιαδήποτε τιμή"}</p>
       )}
       {facet.values.length === 0 && <p className="px-1 text-xs text-cm-faint">Καμία τιμή ακόμη</p>}
       <div role={single ? "radiogroup" : "group"} aria-label={facet.label} className="space-y-0.5">
@@ -160,9 +160,9 @@ function FacetValues({ facet, counts, draft, onApply }: {
               />
               <span className="min-w-0 flex-1 truncate">{value.value}</span>
               {out ? (
-                <span className="shrink-0 text-[10px] text-cm-rose">εκτός</span>
+                <span className="shrink-0 text-2xs text-cm-rose">εκτός</span>
               ) : count !== null && (
-                <span className="shrink-0 font-mono text-[10px] tabular-nums text-cm-faint">{count.toLocaleString("el-GR")}</span>
+                <span className="shrink-0 font-mono text-2xs tabular-nums text-cm-faint">{count.toLocaleString("el-GR")}</span>
               )}
             </button>
           );
@@ -192,7 +192,7 @@ function RangeControl({ spec, draft, onApply }: { spec: RangeSpec; draft: string
 
   return (
     <div className="px-1 pb-1">
-      <div className="mb-2 flex justify-end font-mono text-[11px] tabular-nums text-cm-muted">
+      <div className="mb-2 flex justify-end font-mono text-2xs tabular-nums text-cm-muted">
         {value[0] === spec.min && value[1] === spec.max ? "όλα" : `${value[0]}–${value[1]}`}
       </div>
       <Slider
@@ -275,7 +275,7 @@ export function FacetFilterView({ facets, counts, draft, profile, collapsed, onT
             const cleared = clearPanelTokens(draft, facets, specs, tagQueries);
             onApply(dj ? clearTasteTokens(cleared) : cleared);
           }}
-          className="min-h-6 cursor-pointer rounded px-1.5 py-0.5 text-[11px] text-cm-cyan transition-[background-color,opacity] duration-150 hover:bg-cm-cyan/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan/60 aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:bg-transparent"
+          className="min-h-6 cursor-pointer rounded px-1.5 py-0.5 text-2xs text-cm-cyan transition-[background-color,opacity] duration-150 hover:bg-cm-cyan/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan/60 aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:bg-transparent"
         >
           Καθαρισμός φίλτρων
         </button>

@@ -26,7 +26,7 @@ export function EnergyMeter({
         <div className="h-full rounded-full" style={{ width: `${pct}%`, background: grad }} />
       </div>
       {showValue && (
-        <span className="w-4 shrink-0 text-right text-[11px] font-mono tabular-nums text-cm-muted">{value}</span>
+        <span className="w-4 shrink-0 text-right text-2xs font-mono tabular-nums text-cm-muted">{value}</span>
       )}
     </div>
   );

@@ -1,8 +1,9 @@
 /// <reference types="vite/client" />
 
-declare module "@fontsource-variable/inter";
+declare module "@fontsource-variable/ibm-plex-sans";
+declare module "@fontsource-variable/literata/*.css";
+declare module "@fontsource-variable/jetbrains-mono";
 declare module "@fontsource-variable/geist";
-declare module "@fontsource/jetbrains-mono/*.css";
 declare module "*.css";
 
 /** The app version (frontend/package.json) and the short git commit of the build, "" without git (vite.config.ts). */

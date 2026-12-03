@@ -54,7 +54,7 @@ export function OverviewHover({ grid, time, duration, trackId, canSeek }: {
       {show && (
         <div className="absolute inset-y-0" style={{ left: at.x }}>
           <div className="absolute inset-y-0 -left-px w-px bg-cm-text/75" />
-          <span className={`absolute top-1/2 -translate-y-1/2 whitespace-nowrap rounded-[3px] bg-black/60 px-1 font-mono text-[10px] font-semibold leading-[14px] tabular-nums text-white ${flip ? "right-1.5" : "left-1.5"}`}>
+          <span className={`absolute top-1/2 -translate-y-1/2 whitespace-nowrap rounded-[3px] bg-black/60 px-1 font-mono text-legend font-semibold leading-[14px] tabular-nums text-white ${flip ? "right-1.5" : "left-1.5"}`}>
             {text}{section && <span className="font-medium text-white/65"> · {section}</span>}
           </span>
         </div>

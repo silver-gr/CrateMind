@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useId, useRef, useState } from "react";
-import { AppWindow, ChevronDown } from "lucide-react";
+import { AppWindow, ChevronDown } from "../lib/icons";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -30,7 +30,7 @@ const FAULT_BADGE = {
   slow: { text: "Αργό", tone: CHIP.amber },
   reload: { text: "Επαναφόρτωση", tone: CHIP.amber },
 } as const;
-const BADGE = "rounded-md px-1.5 py-0 text-[10px] font-semibold";
+const BADGE = "rounded-md px-1.5 py-0 text-2xs font-semibold";
 
 const ms = (frames: number, rate: number) => `${(frames * 1000 / rate).toFixed(1)} ms`;
 /** Native errors arrive in Greek; a transport failure (TypeError) or anything else gets the fallback. */
@@ -94,7 +94,7 @@ function SlotRow({ slot, plugins, path, locked, on, loaded, live, sampleRate, on
       <SlotPicker slot={slot} plugins={plugins} value={path} disabled={locked} onPick={onPick} />
       <span className="flex min-w-[5.5rem] items-center justify-end gap-2">
         <SlotBadge slot={slot} live={live} empty={on && !loaded && path !== NONE} />
-        <span className="font-mono text-[11px] tabular-nums text-cm-muted">
+        <span className="font-mono text-2xs tabular-nums text-cm-muted">
           {on && loaded && live && sampleRate ? ms(live.latency, sampleRate) : "—"}
         </span>
       </span>
@@ -134,13 +134,13 @@ function readingRows(stats: MasterHostStats): [string, string][] {
 function Readings({ stats }: { stats: MasterHostStats | null }) {
   return (
     <details className="group/readings min-w-0">
-      <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-[11px] font-medium text-cm-muted hover:text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-2xs font-medium text-cm-muted hover:text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan [&::-webkit-details-marker]:hidden">
         <ChevronDown aria-hidden className="size-3.5 shrink-0 -rotate-90 transition-transform group-open/readings:rotate-0 motion-reduce:transition-none" />
         Μετρήσεις
         <span className="ml-auto font-mono tabular-nums text-cm-faint">{stats ? `${stats.latency_ms.toFixed(1)} ms` : "—"}</span>
       </summary>
       {stats && (
-        <dl className="mt-1.5 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 text-[11px]">
+        <dl className="mt-1.5 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 text-2xs">
           {readingRows(stats).map(([term, value]) => (
             <div key={term} className="contents">
               <dt className="text-cm-muted">{term}</dt>
@@ -160,11 +160,11 @@ function UnsupportedPlugins({ unsupported }: { unsupported: MasterHostScan["unsu
   const total = lines.reduce((sum, line) => sum + unsupported[line.kind].total, 0);
   return (
     <details className="group/unsupported min-w-0">
-      <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-[11px] font-medium text-cm-muted hover:text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-2xs font-medium text-cm-muted hover:text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan [&::-webkit-details-marker]:hidden">
         <ChevronDown aria-hidden className="size-3.5 shrink-0 -rotate-90 transition-transform group-open/unsupported:rotate-0 motion-reduce:transition-none" />
         Plugins που δεν υποστηρίζονται ({total})
       </summary>
-      <ul className="mt-1.5 space-y-1.5 text-[11px] leading-relaxed text-cm-muted">
+      <ul className="mt-1.5 space-y-1.5 text-2xs leading-relaxed text-cm-muted">
         {lines.map(line => (
           <li key={line.kind}>
             <span className="font-medium text-cm-text">{line.label}:</span> {line.names}. <span className="text-cm-faint">{line.hint}</span>
@@ -226,19 +226,19 @@ export function MasterHostSection() {
     <div className="mt-2 space-y-3 border-t border-cm-border pt-3">
       <div>
         <span className="block text-xs font-medium text-cm-text">Plugins VST3 στα decks και στο master (πειραματικό)</span>
-        <span className="mt-1 block text-[11px] leading-relaxed text-cm-muted">
+        <span className="mt-1 block text-2xs leading-relaxed text-cm-muted">
           Κάθε deck και το master περνούν από το δικό τους plugin VST3 και παίζουν από την προεπιλεγμένη έξοδο ήχου του Mac. Κλείνει σε κάθε εκκίνηση.
         </span>
       </div>
       {plugins.length === 0 ? (
         <>
-          <p className="text-[11px] leading-relaxed text-cm-muted">Δεν βρέθηκαν plugins VST3 στους φακέλους VST3 του Mac.</p>
+          <p className="text-2xs leading-relaxed text-cm-muted">Δεν βρέθηκαν plugins VST3 στους φακέλους VST3 του Mac.</p>
           {unsupported && <UnsupportedPlugins unsupported={unsupported} />}
         </>
       ) : (
         <>
           <div className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] items-center gap-x-3 gap-y-2">
-            <div aria-hidden className="col-span-full grid grid-cols-subgrid text-[10px] font-medium text-cm-faint">
+            <div aria-hidden className="col-span-full grid grid-cols-subgrid text-2xs font-medium text-cm-faint">
               <span />
               <span>Plugin</span>
               <span className="text-right">Καθυστέρηση</span>
@@ -257,11 +257,11 @@ export function MasterHostSection() {
             ) : (
               <Button variant="outline" size="sm" disabled={hint !== null} onClick={start} aria-describedby={hint ? hintId : undefined}>Έναρξη</Button>
             )}
-            {host.status === "starting" && <p role="status" className="text-[11px] text-cm-muted">Φόρτωση plugins…</p>}
-            {hint && <p id={hintId} className="min-w-0 flex-1 text-[11px] leading-relaxed text-cm-faint">{hint}</p>}
+            {host.status === "starting" && <p role="status" className="text-2xs text-cm-muted">Φόρτωση plugins…</p>}
+            {hint && <p id={hintId} className="min-w-0 flex-1 text-2xs leading-relaxed text-cm-faint">{hint}</p>}
           </div>
           {on && HOST_SLOTS.some(slot => on.slots[slot]?.restored) && (
-            <p className="text-[11px] leading-relaxed text-cm-muted">Οι ρυθμίσεις των plugins επανήλθαν από την προηγούμενη χρήση.</p>
+            <p className="text-2xs leading-relaxed text-cm-muted">Οι ρυθμίσεις των plugins επανήλθαν από την προηγούμενη χρήση.</p>
           )}
           {on && <Readings stats={stats} />}
         </>

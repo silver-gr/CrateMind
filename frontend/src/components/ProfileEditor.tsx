@@ -245,7 +245,7 @@ export default function ProfileEditor({
         {/* Provenance indicator when BPM or Key originates from algorithmic audio analysis */}
         {((tempoSource != null && tempoSource !== "metadata") ||
           (!detail.track.key_text && fallbackKey(detail.track))) && (
-          <div className="mt-1.5 flex items-center justify-center gap-1.5 text-center text-[11px] text-cm-faint">
+          <div className="mt-1.5 flex items-center justify-center gap-1.5 text-center text-2xs text-cm-faint">
             <span className="inline-block size-1.5 shrink-0 rounded-full bg-cm-cyan/70" />
             <span>
               Προέλευση: <span className="text-cm-text">{tempoSource && tempoSource !== "metadata" && tempoSource !== "local" ? bpmDescription(detail.track) : "Ανάλυση ήχου"}</span>

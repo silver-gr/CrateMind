@@ -1,4 +1,4 @@
-# CrateMind — Design System ("Psy Void Neon")
+# CrateMind — Design System ("Quiet Void")
 
 > **Specification & Visual Truth File (`DESIGN.md`)**  
 > Πηγές Αλήθειας: [docs/README.md](docs/README.md), [docs/ROADMAP_AND_IDEAS.md](docs/ROADMAP_AND_IDEAS.md), [frontend/src/index.css](frontend/src/index.css), [frontend/src/components/](frontend/src/components/), [frontend/src/lib/](frontend/src/lib/)  
@@ -49,75 +49,93 @@
 
 ---
 
-## 3. Atmosphere & Visual Vibe: "Psy Void Neon"
+## 3. Atmosphere & Visual Vibe: "Quiet Void"
 
-- **Μόνιμα Σκοτεινό Cockpit (`color-scheme: dark`):** Δεν υπάρχει light mode. Η διεπαφή προσομοιώνει ένα επαγγελματικό DJ booth / sci-fi cockpit με σκοτεινό υπόβαθρο βαθύ ιντιγκο/βιολετί.
-- **Glassmorphism & Βάθος:** Ημιδιαφανείς επιφάνειες με `backdrop-filter: blur(14px) saturate(1.3)`, λεπτά περιγράμματα hairline (`1px solid oklch(... / 0.14)`), και εσωτερικά highlights (`inset`).
-- **Aurora Glows & Accents:** Φωτεινές ανταύγειες νέον (Cyan, Chartreuse, Violet, Magenta, Amber, Rose) σε χρωματικό χώρο OKLCH για μέγιστη καθαρότητα και αρμονική αντίθεση.
-- **Spotlights & Electric Borders:** Διαδραστικά εφέ φωτισμού που ακολουθούν τον κέρσορα ([`BentoSpotlight`](frontend/src/components/ui/BentoSpotlight.tsx), [`GlassCard`](frontend/src/components/ui/GlassCard.tsx)) και ηλεκτρικά περιγράμματα canvas procedural noise ([`ElectricBorder`](frontend/src/components/ElectricBorder.tsx)).
+Since 2026-12-03 the look is **Quiet Void**: the calm, type-led surface of current AI desktop apps, applied to a dense DJ tool. It replaces "Psy Void Neon" (indigo void, glass, glow, aurora).
+
+- **Near-neutral surfaces.** Every neutral has chroma under 0.01 and leans to hue 274, so the app is cool grey, not warm beige and not the old saturated indigo. No near-black: the darkest page colour is `oklch(0.195 0.006 274)` (#141518).
+- **Opaque panels, hairlines, no glow.** A panel is a fill and a 1 px hairline. Depth on dark is a lighter surface, not a shadow. Only floating layers (menus, popovers, dialogs) blur what is behind them and cast a shadow. The `glow-*` utilities are a 1 px accent ring with no halo.
+- **Colour is for meaning.** `cm-cyan` is the one action colour (primary button, focus ring, links, playhead, the 2 px bar of the current row). The other accents keep their fixed meanings (§4). Selection and hover are neutral fills. Neon saturation stays only on live deck state (deck A/B rails, playheads, meters).
+- **Type carries the hierarchy** (§5): one scale, sentence case, a serif only on titles.
+- **A still background.** The default, «Quiet Void», is three wide colour washes in the app's hues under fixed film grain: CSS only, no canvas and no frame loop. «Quiet Void · Drift» moves the washes a few percent over 150 s; reduced motion and a hidden page hold it still. The WebGL backgrounds remain as choices.
+- **Deck hardware never animates** and keeps its own small legends.
 
 ---
 
 ## 4. Color Tokens & Theme Architecture
 
-Όλα τα χρώματα ορίζονται στο [frontend/src/index.css](frontend/src/index.css) με χρήση `oklch()`.
+Tokens live in `frontend/src/index.css` as `--cm-*` in OKLCH and are mapped to Tailwind utilities (`bg-cm-*`, `text-cm-*`, `border-cm-*`). Two themes on `data-theme`: **Night Void** (`dark`, default) and **Solar Void** (`light`). Use tokens only; never a hex, a Tailwind palette colour (`emerald-400`) or `white`/`black` utilities in UI code.
 
-### Επιφάνειες (Surfaces) — Void Palette
-| Token | OKLCH Τιμή | Ρόλος & Χρήση |
-|---|---|---|
-| `--color-cm-bg` | `oklch(0.12 0.028 274)` | Κύριο βαθύ φόντο (Deep void canvas) |
-| `--color-cm-bg-2` | `oklch(0.16 0.038 274)` | Φόντο δευτερεύοντος επιπέδου / Sidebar |
-| `--color-cm-panel` | `oklch(0.20 0.040 274)` | Ανυψωμένες κάρτες & πάνελ (Cards, Modals) |
-| `--color-cm-panel-2` | `oklch(0.24 0.045 274)` | Υπερυψωμένα στοιχεία (Popovers, Tooltips, Dialogs) |
-| `--color-cm-line` | `oklch(0.80 0.06 250)` | Λεπτά διαχωριστικά γραμμών (Hairline dividers) |
+### Surfaces
 
-### Κείμενο & Μελάνι (Ink)
-| Token | OKLCH Τιμή | Ρόλος & Χρήση |
-|---|---|---|
-| `--color-cm-text` | `oklch(0.97 0.012 270)` | Πρωτεύον κείμενο υψηλής αντίθεσης (Primary ink) |
-| `--color-cm-muted` | `oklch(0.77 0.026 272)` | Δευτερεύον κείμενο / επεξηγήσεις (Muted ink) |
-| `--color-cm-faint` | `oklch(0.60 0.028 274)` | Τριτεύον κείμενο / placeholders / απενεργοποιημένα |
+| Token | Night Void | Solar Void | Use |
+|---|---|---|---|
+| `cm-bg` | `oklch(0.195 0.006 274)` #141518 | `oklch(0.965 0.004 274)` #f2f3f6 | Page. Must equal `BROWSER_THEME_COLORS` in `lib/theme.ts`. |
+| `cm-bg-2` | `oklch(0.22 0.007 274)` | `oklch(0.978 0.003 274)` | Sidebar, rails, in-page side panels. |
+| `cm-panel` | `oklch(0.245 0.008 274)` | `oklch(0.992 0.002 274)` | Cards and panels (`glass`). |
+| `cm-panel-2` | `oklch(0.275 0.009 274)` | `oklch(1 0 0)` | Raised panels, popovers, dialogs. |
+| `cm-well` | `oklch(0.165 0.006 274 / 0.80)` | `oklch(0.945 0.005 274 / 0.85)` | Recessed entry: inputs, selects, tab tracks. |
 
-### Νέον Χρωματικοί Τόνοι (Accents & Semantics)
-| Token | OKLCH Τιμή | Semantic Ρόλος & Εφαρμογή |
-|---|---|---|
-| `--color-cm-cyan` | `oklch(0.82 0.16 205)` | **Primary Accent:** Ενέργειες, Focus rings, Spotlight, Κατάσταση `approved` |
-| `--color-cm-chartreuse`| `oklch(0.88 0.20 128)` | **Success / Energy:** Κατάσταση `weapon`, Υψηλή ενέργεια, Αρμονικό ταίριασμα |
-| `--color-cm-violet` | `oklch(0.70 0.20 300)` | **Tertiary / Depth:** Σκοτεινότητα (gradient end), Φίλτρο `forgotten` |
-| `--color-cm-blue` | `oklch(0.70 0.17 252)` | **Secondary:** Κατάσταση `testing`, Σκοτεινότητα (gradient start) |
-| `--color-cm-magenta` | `oklch(0.72 0.23 340)` | **Highlight:** Φίλτρο `never_played`, Έκτακτη επισήμανση |
-| `--color-cm-amber` | `oklch(0.85 0.16 78)` | **Warning:** Καταστάσεις `needs_review`, `overplayed`, Μεγάλα BPM jumps |
-| `--color-cm-rose` | `oklch(0.71 0.21 18)` | **Destructive:** Κατάσταση `avoid`, Σφάλματα, Επικίνδυνα tracks |
+Each level is about 0.03 lighter than the one under it; a card is never darker than its ground.
 
-### Glass & Utility Properties
-```css
-/* Glassmorphism */
---cm-glass: oklch(0.20 0.040 274 / 0.62);         /* blur(14px) saturate(1.3) */
---cm-glass-strong: oklch(0.24 0.045 274 / 0.82);  /* blur(18px) saturate(1.4) */
---cm-border: oklch(0.82 0.07 250 / 0.14);
---cm-border-hi: oklch(0.85 0.10 250 / 0.28);
+### Ink
 
-/* Glow Utilities */
-.glow-cyan       { box-shadow: 0 0 0 1px oklch(0.82 0.16 205 / 0.4), 0 0 24px -4px oklch(0.82 0.16 205 / 0.5); }
-.glow-chartreuse { box-shadow: 0 0 0 1px oklch(0.88 0.20 128 / 0.4), 0 0 24px -4px oklch(0.88 0.20 128 / 0.5); }
-.glow-magenta    { box-shadow: 0 0 0 1px oklch(0.72 0.23 340 / 0.4), 0 0 24px -4px oklch(0.72 0.23 340 / 0.5); }
-.glow-violet     { box-shadow: 0 0 0 1px oklch(0.70 0.20 300 / 0.4), 0 0 24px -4px oklch(0.70 0.20 300 / 0.5); }
-```
+| Token | Night Void | Solar Void | Contrast on `cm-panel` (measured) |
+|---|---|---|---|
+| `cm-text` | `oklch(0.95 0.004 274)` | `oklch(0.21 0.012 274)` | 14.0 / 17.3 |
+| `cm-muted` | `oklch(0.78 0.008 274)` | `oklch(0.44 0.012 274)` | 8.1 / 7.6 |
+| `cm-faint` | `oklch(0.70 0.010 274)` | `oklch(0.51 0.012 274)` | 6.1 / 5.6 (5.5 on `cm-panel-2` dark; 4.6 on a hovered or selected row over a panel) |
+
+### Accents (fixed meanings)
+
+| Token | Night Void | Solar Void | Meaning |
+|---|---|---|---|
+| `cm-cyan` | `oklch(0.81 0.125 205)` | `oklch(0.48 0.115 232)` | Action, focus, links, playhead, approved. |
+| `cm-chartreuse` | `oklch(0.86 0.16 128)` | `oklch(0.48 0.14 135)` | Success, high energy, «banger». |
+| `cm-amber` | `oklch(0.83 0.13 78)` | `oklch(0.50 0.115 62)` | Needs review, warning, overplayed. |
+| `cm-rose` | `oklch(0.72 0.16 18)` | `oklch(0.50 0.18 18)` | Avoid, destructive, error. |
+| `cm-blue` | `oklch(0.73 0.13 252)` | `oklch(0.50 0.19 262)` | Testing. |
+| `cm-violet` | `oklch(0.74 0.14 300)` | `oklch(0.50 0.19 300)` | Depth, darkness. |
+| `cm-magenta` | `oklch(0.74 0.16 340)` | `oklch(0.50 0.19 345)` | Rare highlight. |
+
+Every accent is AA as text on every surface of its theme (lowest: rose on `cm-panel-2` dark, 5.6). The tinted chip recipe (accent text on the same accent at 12%, 25% border) measures 4.6 or more in both themes (Solar Void: 5.1 on a panel, 4.7 on the page). A status never relies on colour alone: it shows its Greek word.
+
+### Materials, states, elevation
+
+- `glass` = panel at rest (`cm-glass`: the panel colour at 94%, no blur, hairline `cm-border`). `glass-strong` = raised panel. `surface-menu` = floating layer (`cm-overlay` at 92%, blur 20 px, `cm-elev-3`). The names are historical.
+- Hairlines: `cm-border` (white 9% / ink 11%) and `cm-border-hi` (17% / 22%). Hover `cm-hover` and selection `cm-selected` are neutral (white 6% and 9% on dark). Focus is `cm-focus` (cyan at 65% / 75%), a 3 px ring.
+- Elevation: `cm-elev-1` (none on dark, a 1 px contact shadow on light), `cm-elev-2` (raised), `cm-elev-3` (floating).
+- `prefers-reduced-transparency` makes the 94% fills solid; `prefers-contrast: more` firms the hairlines and lifts `cm-faint` to `cm-muted`.
+- Radii: `--radius` 10 px. Buttons and inputs 8 (`rounded-md`), a box nested in a panel 10 (`rounded-lg`), menus, panels and cards 14 (`rounded-xl`, `rounded-2xl`), chips and meters fully round.
 
 ---
 
 ## 5. Typography & Numerics
 
-1. **Κύρια Γραμματοσειρά (Sans):**  
-   `"Inter Variable", ui-sans-serif, system-ui, sans-serif`
-2. **Μονοδιάστατη Γραμματοσειρά (Mono):**  
-   `"JetBrains Mono", ui-monospace, "SF Mono", monospace`  
-   **Υποχρεωτική** για κάθε τεχνική ή αριθμητική ένδειξη:
-   - BPM (`148.0 BPM`)
-   - Camelot Key (`8A`, `11B`)
-   - Μετρικά (`tabular-nums font-mono`)
-   - Χρονικές διαρκείς (`05:32`)
-   - Φίλτρα αναζήτησης και tokens (`status:approved`)
+Three families, each with one job (bundled through Fontsource, no network):
+
+1. **IBM Plex Sans Variable** (`font-sans`): all interface text. Its digits are tabular by default, so counts and columns align without a mono face. Covers Greek.
+2. **Literata Variable** (`title-display` utility, `--font-display`): page titles, window titles. Nowhere else. Covers Greek.
+3. **JetBrains Mono Variable** (`font-mono`): search tokens as typed, and the deck's numeric readouts (BPM, key, time). The variable build has a real 600.
+
+Geist stays only for the Latin wordmark «CrateMind» (it has no Greek).
+
+One scale, as classes, never `text-[Npx]` (pinned by `frontend/tests/typeScale.test.ts`; deck hardware files are the listed exception):
+
+| Class | Size / line | Use |
+|---|---|---|
+| `text-legend` | 10 px | Instrument legends only: deck hardware, the transition editor, Gauge rings, the Energy map axes (the files listed in `typeScale.test.ts`). |
+| `text-2xs` | 11 / 16 | The floor of the interface: `micro-caption`, chips, keyboard hints. |
+| `text-xs` | 12 / 16 | Captions, metadata, table cells, `micro-label`. |
+| `text-ui` | 13 / 20 | Dense rows, card titles. |
+| `text-sm` | 14 / 20 | Buttons, inputs, navigation, body. |
+| `text-base` | 16 / 24 | Panel and empty-state titles. |
+| `text-lg` · `text-xl` | 18 · 20 | Window titles · page titles (`title-display`). |
+| `text-2xl` · `text-3xl` · `text-4xl` | 24 · 30 · 36 | Numbers on metric cards and the hero. |
+
+- Two caption styles, both sentence case: `micro-label` (12 px medium, a section or group head) and `micro-caption` (11 px medium, a label above a field, a value or a table column). Copy is stored in natural case; tracked capitals are gone except on instrument legends (deck hardware, the transition editor, Gauge and Flow Finder rings) and on file extensions shown as data.
+- Weights 400 → 500 → 600. No italics.
+- Icons are **Tabler** (outline, stroke 1.5), imported only through `frontend/src/lib/icons.ts`.
 
 ---
 
@@ -259,59 +277,9 @@ flowchart TD
 
 ## 8. Solar Void (Light Theme)
 
-### Philosophy
-Solar Void is the daylight counterpart of Night Void: high-glare booth and studio ergonomics for sunlit rooms, laptop screens on festival grounds, and morning sets. Surfaces are icy quartz and chilled aluminium — never warm beige, never generic enterprise grey. The psytrance pulse survives the sun by **inverting the neon**: electric energy is expressed as high-density ionized ink (deeply saturated, dark-value accents) and frosted acrylic bevels, instead of background glow halos.
+Solar Void is the same system on cool paper, for sunlit rooms: the token tables in §4 give both themes side by side. Rules that differ from Night Void:
 
-Rules of the inversion:
-- Glow becomes **bevel + dispersion**: crisp white inset highlight on top, faint dark hairline boundary, soft wide ambient shadow. No neon drop-glow.
-- Accents keep their psytrance chroma but drop in lightness so they pass WCAG AA against quartz surfaces (≥ 4.5:1 for text, ≥ 3:1 for UI strokes and meters).
-- The page stays calm and near-white; colour appears only as dense ink, tinted chips, and energetic playheads.
-
-### Light-mode Token Table
-
-| Token | Solar Void Value | Role |
-| --- | --- | --- |
-| `--cm-bg` | `oklch(0.97 0.012 274)` | Tinted quartz page field |
-| `--cm-bg-2` | `oklch(0.99 0.008 274)` | Rails, sidebar, transport bar |
-| `--cm-panel` | `oklch(0.99 0.008 274 / 0.85)` | Frosted acrylic card body |
-| `--cm-panel-2` | `oklch(1 0 0 / 0.92)` | Raised / strong glass |
-| `--cm-line` | `oklch(0.32 0.045 274)` | Hairline stroke base (used at 8–20% alpha) |
-| `--cm-text` | `oklch(0.18 0.035 274)` | Deep ink primary text |
-| `--cm-muted` | `oklch(0.42 0.032 274)` | Secondary text |
-| `--cm-faint` | `oklch(0.54 0.028 274)` | Labels, units, meta |
-| `--cm-cyan` | `oklch(0.55 0.22 230)` | Electric cobalt-cyan — primary action & focus |
-| `--cm-chartreuse` | `oklch(0.52 0.18 140)` | Weapon / high energy / success |
-| `--cm-violet` | `oklch(0.49 0.25 300)` | Depth, darkness, key metadata |
-| `--cm-blue` | `oklch(0.50 0.22 258)` | Testing / informational |
-| `--cm-magenta` | `oklch(0.52 0.26 340)` | Rare accent, artwork ramps |
-| `--cm-amber` | `oklch(0.56 0.15 70)` | Review / warning |
-| `--cm-rose` | `oklch(0.54 0.22 20)` | Destructive / avoid |
-| `--cm-glass` | `oklch(0.99 0.008 274 / 0.85)` | Glass fill |
-| `--cm-glass-strong` | `oklch(1 0 0 / 0.92)` | Strong glass fill |
-| `--cm-border` | `oklch(0.18 0.035 274 / 0.08)` | Dark boundary stroke |
-| `--cm-border-hi` | `oklch(0.55 0.22 230 / 0.35)` | Active / hover stroke |
-| `--cm-shadow-panel` | `0 1px 2px oklch(0.30 0.05 274 / 0.06), 0 18px 44px oklch(0.45 0.06 274 / 0.14), inset 0 1px 0 oklch(1 0 0 / 0.85)` | Dual-layer bevel + dispersed ambient shadow |
-| `--cm-spotlight` | `oklch(0.55 0.22 230 / 0.10)` | Card cursor spotlight |
-| `--cm-spotlight-wide` | `oklch(0.55 0.22 230 / 0.07)` | Grid cursor spotlight |
-| `--cm-track` | `oklch(0.18 0.035 274 / 0.12)` | Unfilled meter / waveform track |
-| `--cm-aurora-opacity` | `0.05` | Ambient aurora intensity |
-
-### Component Rules in Light Mode
-- **GlassCard / GlassPanel:** Frosted acrylic: `bg-cm-panel/60` + `backdrop-blur-xl`, dark boundary border (`border-cm-line/15`) και `.cm-surface` shadow με inset specular highlight (`inset 0 1px 0 rgba(255,255,255,0.8)`). Ποτέ κάρτες μέσα σε κάρτες. Ποτέ έγχρωμο glow αντί για bevel.
-- **Waveform & Meters:** Οι μπάρες σχεδιάζονται με πλήρες accent chroma πάνω στη ράγα `--cm-track`, ώστε η περιοχή αναπαραγωγής να διαβάζεται ως πυκνή κεφαλή ιονισμένου μελανιού.
-- **Badges & Chips:** Υπόβαθρο κορεσμένου παστέλ τόνου (accent στο ~12% alpha), περίγραμμα στο χρώμα του accent και πυκνή τυπογραφία έγχρωμου μελανιού. Κείμενο πάντα uppercase, 10px, semibold.
-- **Buttons:** Το primary χρησιμοποιεί το cobalt-cyan γέμισμα με `text-cm-bg` (quartz) για αντίθεση AA. Το secondary είναι strong glass με σκούρα hairline γραμμή. Το focus διατηρεί πάντα το cyan ring και στα δύο θέματα.
-- **Ambient Aurora:** Στο Solar Void η aurora πέφτει σε `--cm-aurora-opacity: 0.05` — αποτελεί ατμόσφαιρα, όχι πηγή φωτός.
-
-### Theme Switching Convention
-Τα tokens είναι CSS custom properties. Τα Tailwind utilities (`bg-cm-bg`, `text-cm-text`, `border-cm-line/15`) αντιστοιχίζονται σε αυτά μέσω `@theme inline`. Η αλλαγή θέματος είναι μία απλή εγγραφή attribute στο `<html>` χωρίς re-render:
-
-```ts
-document.documentElement.setAttribute("data-theme", "light"); // or "dark"
-```
-
-- `:root, [data-theme="dark"]` — Night Void (default).
-- `[data-theme="light"], .light` — Solar Void.
-- Αποθήκευση στο `localStorage` υπό το κλειδί `cratemind-theme` (default: `dark`).
-- Το component `ThemeToggle` υλοποιεί αυτή τη σύμβαση.
-
+- Panels are white on a light grey page; depth is a soft contact shadow (`cm-elev-1`) and a wider one for raised and floating layers.
+- Accents are darkened into ink so they pass AA as text (on their own 12% chips: 5.1 on a panel, 4.7 on the page). Do not use the dark theme's light accents on a light surface.
+- The still background's washes have their own light values (`--cm-aurora-static`).
+- Switch by `data-theme="dark" | "light"` on `<html>` (`lib/theme.ts`); every colour and shadow token has a value for both, so components never branch on the theme.

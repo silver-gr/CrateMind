@@ -25,16 +25,16 @@ export function PlaybackOptions({ status, wide = false }: { status?: string; wid
     return (
       <div className="space-y-2">
         <div className="grid grid-cols-2 gap-5">
-          <label title={AUTO_GAIN_HELP} className="flex cursor-pointer items-center justify-between gap-3 text-[13px] text-cm-text">
+          <label title={AUTO_GAIN_HELP} className="flex cursor-pointer items-center justify-between gap-3 text-ui text-cm-text">
             Auto Gain
             <Switch size="sm" checked={autoGain} onCheckedChange={value => change(value, setAutoGain)} aria-label="Auto Gain" />
           </label>
-          <label title={LIMITER_HELP} className="flex cursor-pointer items-center justify-between gap-3 text-[13px] text-cm-text">
+          <label title={LIMITER_HELP} className="flex cursor-pointer items-center justify-between gap-3 text-ui text-cm-text">
             Audio Limiter
             <Switch size="sm" checked={limiter} onCheckedChange={value => change(value, setLimiter)} aria-label="Audio Limiter" />
           </label>
         </div>
-        {status && <p role="status" className="text-[11px] leading-snug text-cm-muted">{status}</p>}
+        {status && <p role="status" className="text-2xs leading-snug text-cm-muted">{status}</p>}
       </div>
     );
   }
@@ -45,7 +45,7 @@ export function PlaybackOptions({ status, wide = false }: { status?: string; wid
       <SettingToggle label="Audio Limiter" help={LIMITER_HELP} checked={limiter} onCheckedChange={value => change(value, setLimiter)} />
       {MAXIMIZER_BUILT && <div className="px-4 py-1.5"><MaximizerControls /></div>}
       {status && <p role="status" className="px-4 py-1 text-xs leading-relaxed text-cm-muted">{status}</p>}
-      <p className="px-4 py-1 text-[11px] leading-relaxed text-cm-faint">Μόνο για ακρόαση · τα αρχεία και τα tags δεν αλλάζουν.</p>
+      <p className="px-4 py-1 text-2xs leading-relaxed text-cm-faint">Μόνο για ακρόαση · τα αρχεία και τα tags δεν αλλάζουν.</p>
     </>
   );
 }

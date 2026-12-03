@@ -38,7 +38,7 @@ export default function SetStoryPanel({ setId, refreshKey }: { setId: number | n
               {text.chapters.map(chapter => (
                 <li key={chapter.title} className="space-y-0.5 border-l-2 border-cm-cyan/30 pl-2.5">
                   {chapter.entry && <p className="text-xs text-cm-muted">{chapter.entry}</p>}
-                  <p className="text-[11px] text-cm-faint">{chapter.title}</p>
+                  <p className="text-2xs text-cm-faint">{chapter.title}</p>
                   <p className="text-sm leading-snug text-cm-text">{chapter.body}</p>
                   {chapter.drift && <p className="text-xs leading-snug text-cm-muted">{chapter.drift}</p>}
                 </li>
@@ -51,7 +51,7 @@ export default function SetStoryPanel({ setId, refreshKey }: { setId: number | n
             </ul>
           )}
           {text.chapters.length > 0 && (
-            <p className="text-[11px] text-cm-faint">Οι χρόνοι είναι περίπου: στη μίξη τα tracks πατάνε το ένα πάνω στο άλλο.</p>
+            <p className="text-2xs text-cm-faint">Οι χρόνοι είναι περίπου: στη μίξη τα tracks πατάνε το ένα πάνω στο άλλο.</p>
           )}
         </div>
       )}

@@ -254,7 +254,7 @@ export default function SetTimeline({
                   ))}
                 </button>
                 </Tip>
-                <span className="grid h-5 w-5 place-items-center rounded-md bg-cm-cyan/10 font-mono text-[11px] tabular-nums text-cm-cyan/80">
+                <span className="grid h-5 w-5 place-items-center rounded-md bg-cm-cyan/10 font-mono text-2xs tabular-nums text-cm-cyan/80">
                   {i + 1}
                 </span>
               </div>
@@ -279,17 +279,17 @@ export default function SetTimeline({
                     aria-label={`Επιλογή track: ${row.track.title || row.track.file_name}`}
                     className="block w-full min-w-0 cursor-pointer rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan">
                     <span className="block truncate text-sm text-cm-text">{row.track.title || row.track.file_name}</span>
-                    <span className="block truncate text-[11px] text-cm-faint">{row.track.artist || "—"}</span>
+                    <span className="block truncate text-2xs text-cm-faint">{row.track.artist || "—"}</span>
                   </button>
                 ) : <>
                   <div className="truncate text-sm text-cm-text">{row.track.title || row.track.file_name}</div>
-                  <div className="truncate text-[11px] text-cm-faint">{row.track.artist || "—"}</div>
+                  <div className="truncate text-2xs text-cm-faint">{row.track.artist || "—"}</div>
                 </>}
               </div>
 
               <div className="flex shrink-0 items-center gap-1.5">
                 {libraryProfile === "dj" && roleParts(row.profile?.set_role).filter((code): code is RoleValue => (ROLE_VALUES as readonly string[]).includes(code)).map(code => (
-                  <SmartChip key={code} tone={ROLE_LOOK[code].tone} icon={ROLE_LOOK[code].icon} title={ROLE_MEANING[code]} className="px-1.5 py-0 text-[10px]">{ROLE_LABEL[code]}</SmartChip>
+                  <SmartChip key={code} tone={ROLE_LOOK[code].tone} icon={ROLE_LOOK[code].icon} title={ROLE_MEANING[code]} className="px-1.5 py-0 text-2xs">{ROLE_LABEL[code]}</SmartChip>
                 ))}
                 {libraryProfile === "dj" && <VoiceTag voice={row.profile?.vocal_density} />}
                 <StatusBadge status={row.profile?.personal_status} />
@@ -324,13 +324,13 @@ export default function SetTimeline({
                       onChange={onRateEnergy ? (value) => onRateEnergy(row, ratingAction("energy", value, libraryProfile)) : undefined} />
                 </div>
               )}
-              <div className="hidden w-[68px] shrink-0 flex-col items-start font-mono text-[11px] leading-tight text-cm-muted sm:flex" data-set-column="tempo-duration">
-                <span className="whitespace-nowrap"><span style={{color: bpmColor(curBpm)}} className="text-[13px] font-semibold leading-tight tabular-nums">{curBpm?.toFixed(0) ?? "—"}</span>{curBpm != null && <span className="ml-[3px] text-[10px] text-cm-text">BPM</span>}</span>
+              <div className="hidden w-[68px] shrink-0 flex-col items-start font-mono text-2xs leading-tight text-cm-muted sm:flex" data-set-column="tempo-duration">
+                <span className="whitespace-nowrap"><span style={{color: bpmColor(curBpm)}} className="text-ui font-semibold leading-tight tabular-nums">{curBpm?.toFixed(0) ?? "—"}</span>{curBpm != null && <span className="ml-[3px] text-2xs text-cm-text">BPM</span>}</span>
                 <span className="text-xs text-cm-text tabular-nums">{fmtDur(row.track.duration)}</span>
               </div>
               <div className="hidden w-12 shrink-0 justify-start sm:flex" data-set-column="key">
                 {keyColor(formatKey(row.track.key_text, fallbackKey(row.track)))
-                  ? <KeyPill track={row.track} className="text-[13px] leading-5" />
+                  ? <KeyPill track={row.track} className="text-ui leading-5" />
                   : <KeyBadge keyText={row.track.key_text} analyzed={fallbackKey(row.track)} uncertain={uncertainKey(row.track)} className="max-w-full" />}
               </div>
 

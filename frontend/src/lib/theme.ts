@@ -12,7 +12,7 @@ export type Theme = "dark" | "light";
 
 export const THEME_STORAGE_KEY = "cratemind-theme";
 // Solid browser-owned window controls and the PWA's matching edge patches.
-export const BROWSER_THEME_COLORS: Record<Theme, string> = { dark: "#040510", light: "#f2f5fe" };
+export const BROWSER_THEME_COLORS: Record<Theme, string> = { dark: "#141518", light: "#f2f3f6" };
 const listeners = new Set<(t: Theme) => void>();
 
 export function getTheme(): Theme {

@@ -258,7 +258,7 @@ pub fn run() {
             let startup_loaded = Arc::new(AtomicBool::new(false));
             let startup_page_loaded = startup_loaded.clone();
             let startup_theme = storage::load_theme(&data);
-            let startup_background = if startup_theme == "light" { tauri::window::Color(244, 243, 240, 255) } else { tauri::window::Color(9, 11, 23, 255) };
+            let startup_background = if startup_theme == "light" { tauri::window::Color(242, 243, 246, 255) } else { tauri::window::Color(20, 21, 24, 255) };
             #[cfg(not(windows))]
             app.set_menu(menu(app.handle())?)?;
             let menu_data = data.clone();

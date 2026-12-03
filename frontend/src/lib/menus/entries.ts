@@ -1,4 +1,4 @@
-import type { LucideIcon } from "lucide-react";
+import type { AppIcon as LucideIcon } from "../icons";
 
 /** One row of a context menu, as data: the builders stay pure and the same list can feed any menu surface. */
 export type MenuEntry =

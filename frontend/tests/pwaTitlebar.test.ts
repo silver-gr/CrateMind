@@ -87,7 +87,7 @@ describe("installed PWA titlebar", () => {
       const { applyTheme, BROWSER_THEME_COLORS } = await import('./src/lib/theme.ts');
       applyTheme('light');
       assert.equal(meta.name, 'theme-color');
-      assert.equal(meta.content, '#f2f5fe');
+      assert.equal(meta.content, '#f2f3f6');
       assert.equal(properties.get('--cm-browser-theme-color'), meta.content);
       assert.equal(root.dataset.theme, 'light'); assert.equal(classes.has('light'), true);
       const firstMeta = meta;

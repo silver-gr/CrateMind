@@ -113,7 +113,7 @@ function loudnessTitle(t: Track) {
   return `${fmtDb(t.loudness_lufs)} LUFS${t.loudness_peak_db != null ? ` · κορυφή ${fmtDb(t.loudness_peak_db, true)} dB` : ""}`;
 }
 
-const HEAD_CLASS = "px-3 text-[10px] font-semibold uppercase tracking-wider text-cm-faint";
+const HEAD_CLASS = "px-3 micro-caption text-cm-faint";
 /** Compact headers: "SC" plus an icon; the full label stays in the title and aria-label. */
 const HEAD_ICON: Record<string, typeof Play> = { "soundcloud-plays": Play, "soundcloud-likes": ThumbsUp };
 function headLabel(id: string, label: string) {
@@ -123,7 +123,7 @@ function headLabel(id: string, label: string) {
     : <span className="truncate">{label}</span>;
 }
 const CELL_CLASS = "min-w-0 truncate px-3 text-center";
-const COMPACT_HEAD_CLASS = "px-1 text-[10px] font-semibold uppercase tracking-wider text-cm-faint";
+const COMPACT_HEAD_CLASS = "px-1 micro-caption text-cm-faint";
 const COMPACT_CELL_CLASS = "min-w-0 truncate px-1";
 const HEADER_HEIGHT = 36;
 /** What a search is about to replace stays on screen while it runs, and dims only when the answer takes
@@ -149,7 +149,7 @@ function MetricValue({ value, metric }: { value?: number | null; metric: "energy
       <div aria-hidden="true" className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-cm-track">
         <div className="h-full rounded-full" style={{ width: `${Math.max(0, Math.min(10, value)) * 10}%`, background: color }} />
       </div>
-      <span className="shrink-0 font-mono text-[11px] tabular-nums text-cm-muted">{value}</span>
+      <span className="shrink-0 font-mono text-2xs tabular-nums text-cm-muted">{value}</span>
     </div>
   );
 }
@@ -302,7 +302,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                     isDivider && GRID_BORDER_L,
                   )}
                 >
-                  {h && <button type="button" className="min-w-0 cursor-pointer truncate uppercase" onClick={() => onSort?.(h === "Κομμάτι" ? "title" : h.toLowerCase() as SortKey)}>{h}{sortKey === (h === "Κομμάτι" ? "title" : h.toLowerCase()) ? (sortDir === "asc" ? " ↑" : " ↓") : ""}</button>}
+                  {h && <button type="button" className="min-w-0 cursor-pointer truncate" onClick={() => onSort?.(h === "Κομμάτι" ? "title" : h.toLowerCase() as SortKey)}>{h}{sortKey === (h === "Κομμάτι" ? "title" : h.toLowerCase()) ? (sortDir === "asc" ? " ↑" : " ↓") : ""}</button>}
                 </div>
               );
             })
@@ -336,7 +336,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                       onClick={() => onSort(c.sortKey!)}
                       title={c.label}
                       aria-label={c.label}
-                      className="flex min-w-0 cursor-pointer items-center gap-1 truncate uppercase transition-colors hover:text-cm-text"
+                      className="flex min-w-0 cursor-pointer items-center gap-1 truncate transition-colors hover:text-cm-text"
                     >
                       {headLabel(c.id, c.label)}
                       {active &&
@@ -454,7 +454,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                       >
                         <ChevronRight aria-hidden="true" className={cn("h-3.5 w-3.5 shrink-0 text-cm-faint motion-safe:transition-transform motion-safe:duration-150", !row.collapsed && "rotate-90")} />
                         <span className="truncate">{row.label}</span>
-                        <span className="shrink-0 font-mono text-[11px] font-normal tabular-nums text-cm-faint">{row.count}</span>
+                        <span className="shrink-0 font-mono text-2xs font-normal tabular-nums text-cm-faint">{row.count}</span>
                       </button>
                     </div>
                   </div>
@@ -555,7 +555,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                       case "track": return compact ? (
                         <div key={id} role="cell" className={cn(COMPACT_CELL_CLASS, "min-w-0")}>
                           <div className="truncate text-cm-text">{t.title || t.file_name}</div>
-                          <div className="truncate text-[11px] text-cm-faint">{t.artist || "—"}</div>
+                          <div className="truncate text-2xs text-cm-faint">{t.artist || "—"}</div>
                         </div>
                       ) : (
                         <div key={id} role="cell" className="flex min-w-0 items-center gap-2.5 px-3">
@@ -566,9 +566,9 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                                 <span role="img" title="Παίχτηκε σε αυτή τη συνεδρία" aria-label="Παίχτηκε σε αυτή τη συνεδρία"
                                   className="mr-1.5 inline-block size-1.5 rounded-full bg-cm-amber/70 align-middle" />
                               )}
-                              {t.title || t.file_name}{t.missing && <span className="ml-2 text-[10px] text-cm-rose">(λείπει)</span>}
+                              {t.title || t.file_name}{t.missing && <span className="ml-2 text-2xs text-cm-rose">(λείπει)</span>}
                             </div>
-                            <div className="truncate text-[11px] text-cm-faint">{t.artist || "—"}</div>
+                            <div className="truncate text-2xs text-cm-faint">{t.artist || "—"}</div>
                           </div>
                         </div>
                       );
@@ -595,7 +595,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                       );
                       case "bpm": return (
                         <div key={id} role="cell" style={{ color: bpmColor(effectiveBpm(t)) }} title={bpmDescription(t)}
-                          className={cn(compact ? COMPACT_CELL_CLASS : CELL_CLASS, "flex h-full items-center justify-center text-center font-mono tabular-nums text-cm-muted", !compact && "text-[13px]", GRID_BORDER_L, compactActions && underActions)}>
+                          className={cn(compact ? COMPACT_CELL_CLASS : CELL_CLASS, "flex h-full items-center justify-center text-center font-mono tabular-nums text-cm-muted", !compact && "text-ui", GRID_BORDER_L, compactActions && underActions)}>
                           {effectiveBpm(t)?.toFixed(0) ?? "—"}
                         </div>
                       );
@@ -605,12 +605,12 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                         </div>
                       );
                       case "loudness": return (
-                        <div key={id} role="cell" title={loudnessTitle(t)} className={cn(CELL_CLASS, "px-1.5 font-mono text-[11px] tabular-nums text-cm-muted")}>
+                        <div key={id} role="cell" title={loudnessTitle(t)} className={cn(CELL_CLASS, "px-1.5 font-mono text-2xs tabular-nums text-cm-muted")}>
                           {t.loudness_lufs != null ? fmtDb(t.loudness_lufs) : "—"}
                         </div>
                       );
                       case "duration": return (
-                        <div key={id} role="cell" className={cn(CELL_CLASS, "px-1.5 font-mono text-[11px] tabular-nums text-cm-muted")}>
+                        <div key={id} role="cell" className={cn(CELL_CLASS, "px-1.5 font-mono text-2xs tabular-nums text-cm-muted")}>
                           {fmtDuration(t.duration)}
                         </div>
                       );
@@ -644,7 +644,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                         const fromArtist = id === "substyle" && !t.psy_substyle && !!t.artist_substyle;
                         return (
                           <div key={id} role="cell" title={fromArtist ? "Από το επιβεβαιωμένο είδος του καλλιτέχνη" : undefined} className={cn(
-                            CELL_CLASS, "text-[11px] tabular-nums",
+                            CELL_CLASS, "text-2xs tabular-nums",
                             id === "last" || id === "added" || id === "created" || fromArtist ? "text-cm-faint" : "text-cm-muted",
                             id.startsWith("soundcloud-") && "font-mono",
                             id === "last" && "flex h-full items-center justify-center",

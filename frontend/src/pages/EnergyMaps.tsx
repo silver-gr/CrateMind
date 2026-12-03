@@ -221,7 +221,7 @@ export default function EnergyMaps() {
                     className="w-full"
                   />
                 )}
-                <p className="mt-2 text-[11px] text-cm-faint">{copy.energyHint}</p>
+                <p className="mt-2 text-2xs text-cm-faint">{copy.energyHint}</p>
               </GlassPanel>
 
               <GlassPanel className="p-5" data-reveal>
@@ -240,7 +240,7 @@ export default function EnergyMaps() {
                     className="w-full"
                   />
                 )}
-                <p className="mt-2 text-[11px] text-cm-faint">{copy.secondHint}</p>
+                <p className="mt-2 text-2xs text-cm-faint">{copy.secondHint}</p>
               </GlassPanel>
             </div>
 
@@ -263,7 +263,7 @@ export default function EnergyMaps() {
                     className="w-full"
                   />
                 )}
-                <p className="mt-2 text-[11px] text-cm-faint">Κλικ → Βιβλιοθήκη με <span className="font-mono">role:&lt;ρόλος&gt;</span>.</p>
+                <p className="mt-2 text-2xs text-cm-faint">Κλικ → Βιβλιοθήκη με <span className="font-mono">role:&lt;ρόλος&gt;</span>.</p>
               </GlassPanel>}
 
               <GlassPanel className="p-5" data-reveal>
@@ -318,7 +318,7 @@ function MapGrid({
         {/* column band headers */}
         {cols.bands.map((c, cIdx) => (
           <div key={`eh-${c[0]}`} title={cols.names ? `${cols.label} ${c[0]}–${c[1]}` : undefined}
-            className={cn("pb-0.5 text-center text-[9px] text-cm-faint", cols.names ? "truncate" : "font-mono")}>
+            className={cn("pb-0.5 text-center text-legend text-cm-faint", cols.names ? "truncate" : "font-mono")}>
             {colText(c, cIdx)}
           </div>
         ))}
@@ -326,7 +326,7 @@ function MapGrid({
         {rows.bands.map((r, rIdx) => (
           <FragmentRow key={`row-${r[0]}`}>
             <div title={rows.names ? `${rows.label} ${r[0]}–${r[1]}` : undefined}
-              className={cn("flex items-center justify-end pr-1 text-right text-[9px] leading-tight text-cm-faint", rows.names ? "max-w-16" : "font-mono")}>
+              className={cn("flex items-center justify-end pr-1 text-right text-legend leading-tight text-cm-faint", rows.names ? "max-w-16" : "font-mono")}>
               {rowText(r, rIdx)}
             </div>
             {cols.bands.map((c, cIdx) => {
@@ -355,7 +355,7 @@ function MapGrid({
           </FragmentRow>
         ))}
       </div>
-      <div className="flex items-center justify-between text-[10px] text-cm-faint">
+      <div className="flex items-center justify-between text-2xs text-cm-faint">
         <span>{cols.legend}</span>
         <span>{rows.legend}</span>
       </div>

@@ -287,13 +287,13 @@ export default function CommandPalette() {
               <CommandItem key={`${track.id}-${deck}`} value={`track-${track.id}-${deck}`} forceMount onSelect={() => loadTrack(deck, track)}>
                 <Music4 className="h-4 w-4" />
                 <span className="min-w-0 truncate">{track.title || track.file_name}{track.artist ? ` · ${track.artist}` : ""}</span>
-                <span className="ml-auto shrink-0 text-[11px] text-cm-faint">Φόρτωση στο Deck {deck}</span>
+                <span className="ml-auto shrink-0 text-2xs text-cm-faint">Φόρτωση στο Deck {deck}</span>
               </CommandItem>
             )))}
           </CommandGroup>
         )}
       </CommandList>
-      <div className="flex items-center gap-3 border-t border-cm-border px-3 py-2 text-[11px] text-cm-faint">
+      <div className="flex items-center gap-3 border-t border-cm-border px-3 py-2 text-2xs text-cm-faint">
         <span className="inline-flex items-center gap-1"><Kbd>↑↓</Kbd> επιλογή</span>
         <span className="inline-flex items-center gap-1"><Kbd>↵</Kbd> άνοιγμα</span>
         <span className="ml-auto inline-flex items-center gap-1"><Kbd>Esc</Kbd> κλείσιμο</span>

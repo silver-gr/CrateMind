@@ -324,7 +324,7 @@ export function PlayerCues({ trackId, state, canCapture, canSeek, onCapture, onS
         const pending = state.pendingKinds.has(kind);
         const description = `${cueDescriptions[kind]} (${cueHints[kind]})`;
         return (
-          <Button key={kind} type="button" variant="outline" size="xs" className="h-5 gap-1 px-1 text-[10px]" disabled={!canCapture || pending} onClick={() => onCapture(kind)} title={description} aria-label={description} aria-busy={pending}>
+          <Button key={kind} type="button" variant="outline" size="xs" className="h-5 gap-1 px-1 text-legend" disabled={!canCapture || pending} onClick={() => onCapture(kind)} title={description} aria-label={description} aria-busy={pending}>
             {pending ? <Loader2 aria-hidden="true" className="size-2.5 animate-spin" /> : <span aria-hidden="true">+</span>}
             {CUE_KIND_LABELS[kind]}
             <kbd aria-hidden="true" className="ml-auto font-mono text-[9px] text-cm-muted">{cueHints[kind]}</kbd>
@@ -333,7 +333,7 @@ export function PlayerCues({ trackId, state, canCapture, canSeek, onCapture, onS
       })}
       <Popover open={open} onOpenChange={(next) => { if (next || !state.pendingCueIds.size) setOpen(next); }}>
         <PopoverTrigger asChild>
-          <Button type="button" variant="secondary" size="xs" className="h-5 gap-1 px-1 text-[10px]" aria-label={`Προβολή cues (${state.cues.length})`} title="Αποθηκευμένα σημεία ακρόασης">
+          <Button type="button" variant="secondary" size="xs" className="h-5 gap-1 px-1 text-legend" aria-label={`Προβολή cues (${state.cues.length})`} title="Αποθηκευμένα σημεία ακρόασης">
             <Pin className="size-2.5" aria-hidden="true" /> Cues <span className="font-mono tabular-nums">{state.cues.length}</span>
           </Button>
         </PopoverTrigger>
@@ -381,7 +381,7 @@ export function CueMarkers({ cues, duration, canSeek, onSeek, slots, compact = f
               title={description}
               aria-label={description}
               disabled={!canSeek}
-              className={cn("pointer-events-auto absolute top-0 z-30 flex size-5 -translate-x-1/2 justify-center font-mono text-[10px] font-semibold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan/60 disabled:pointer-events-none disabled:opacity-50", compact ? "items-start bg-transparent" : "items-center rounded-sm border border-cm-line/20 bg-cm-panel-2 hover:bg-cm-panel", colorClass)}
+              className={cn("pointer-events-auto absolute top-0 z-30 flex size-5 -translate-x-1/2 justify-center font-mono text-legend font-semibold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan/60 disabled:pointer-events-none disabled:opacity-50", compact ? "items-start bg-transparent" : "items-center rounded-sm border border-cm-line/20 bg-cm-panel-2 hover:bg-cm-panel", colorClass)}
               style={{ left: `clamp(10px, ${pct}%, calc(100% - 10px))` }}
               onPointerDown={(event) => event.stopPropagation()}
               onClick={(event) => { event.stopPropagation(); onSeek(cue.position_ms); }}

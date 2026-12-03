@@ -48,8 +48,8 @@ export function FloorRiskSwitch({ profile, onWrite }: {
         <span className="micro-caption text-cm-faint">{FLOOR_RISK_LABEL}</span>
         <Switch aria-label={FLOOR_RISK_LABEL} checked={floorRisk(profile)} onCheckedChange={on => onWrite(floorRiskAction(on))} />
       </label>
-      <p className="mt-1 text-[11px] leading-snug text-cm-faint">{FLOOR_RISK_MEANING}</p>
-      {inherited && <p className="mt-0.5 text-[11px] leading-snug text-cm-faint">{floorRiskInheritedText(profile?.weirdness ?? 0)}</p>}
+      <p className="mt-1 text-2xs leading-snug text-cm-faint">{FLOOR_RISK_MEANING}</p>
+      {inherited && <p className="mt-0.5 text-2xs leading-snug text-cm-faint">{floorRiskInheritedText(profile?.weirdness ?? 0)}</p>}
     </div>
   );
 }
@@ -59,6 +59,6 @@ export function VoiceTag({ voice }: { voice: string | null | undefined }) {
   const text = voiceChip(voice);
   if (!text) return null;
   return (
-    <SmartChip tone={VOICE_TONE[voice as VoiceValue] ?? "violet"} title={VOICE_MEANING[voice as VoiceValue]} className="px-1.5 py-0 text-[10px]">{text}</SmartChip>
+    <SmartChip tone={VOICE_TONE[voice as VoiceValue] ?? "violet"} title={VOICE_MEANING[voice as VoiceValue]} className="px-1.5 py-0 text-2xs">{text}</SmartChip>
   );
 }

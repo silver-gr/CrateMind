@@ -1,5 +1,5 @@
 import * as React from "react"
-import { CheckIcon, ChevronRightIcon } from "lucide-react"
+import { Check as CheckIcon, ChevronRight as ChevronRightIcon } from "../../lib/icons"
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/cn"
@@ -59,7 +59,7 @@ const PARTS: MenuParts = {
     </DropdownMenuPrimitive.Portal>
   ),
   Label: ({ inset, ...props }) => (
-    <DropdownMenuPrimitive.Label className={cn("truncate px-2.5 pb-1.5 pt-1 text-[11px] text-cm-faint", inset && "pl-8")} {...props} />
+    <DropdownMenuPrimitive.Label className={cn("truncate px-2.5 pb-1.5 pt-1 text-2xs text-cm-faint", inset && "pl-8")} {...props} />
   ),
   Separator: () => <DropdownMenuPrimitive.Separator className="-mx-1.5 my-1 h-px bg-cm-line/20" />,
 }

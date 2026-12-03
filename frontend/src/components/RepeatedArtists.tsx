@@ -5,12 +5,12 @@ export default function RepeatedArtists({ artists }: { artists: Record<string, n
   if (!entries.length) return null;
   return (
     <div className="mt-3 flex flex-wrap items-center gap-1.5">
-      <span className="text-[11px] text-cm-faint">Επανάληψη:</span>
+      <span className="text-2xs text-cm-faint">Επανάληψη:</span>
       {entries.map(([artist, count], index) => {
         const color = `var(--color-cm-${colors[Math.floor(index / 2) % colors.length]})`;
         const alternate = index % 2 === 1;
         return (
-          <span key={artist} className="inline-flex max-w-full items-center gap-1 rounded-full border px-2 py-0.5 text-[11px]"
+          <span key={artist} className="inline-flex max-w-full items-center gap-1 rounded-full border px-2 py-0.5 text-2xs"
             style={{
               backgroundColor: `color-mix(in oklch, ${color} ${alternate ? 22 : 12}%, transparent)`,
               borderColor: `color-mix(in oklch, ${color} ${alternate ? 45 : 28}%, transparent)`,

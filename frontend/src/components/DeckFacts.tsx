@@ -38,7 +38,7 @@ function LoopStep({ deck, cmd, text, tip }: { deck: DeckId; cmd: LoopCmd; text: 
   return (
     <Tip side="bottom" text={tip}>
       <button type="button" aria-label={`${tip}, Deck ${deck}`} onClick={e => sendLoop(e, deck, cmd)}
-        className="h-5 w-5 shrink-0 cursor-pointer rounded-[4px] font-mono text-[10px] font-bold leading-5 text-cm-faint transition-colors hover:bg-cm-contrast/8 hover:text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan">
+        className="h-5 w-5 shrink-0 cursor-pointer rounded-[4px] font-mono text-legend font-bold leading-5 text-cm-faint transition-colors hover:bg-cm-contrast/8 hover:text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan">
         {text}
       </button>
     </Tip>
@@ -59,7 +59,7 @@ export function FactsCentre() {
   const keys = keyRelation(deckKey(slots.A.track), deckKey(slots.B.track));
   const gap = tempoGapText(tempos.A, tempos.B);
   return (
-    <div className="flex h-[30px] shrink-0 flex-col items-center justify-center gap-1 whitespace-nowrap font-mono text-[10px] font-bold leading-none">
+    <div className="flex h-[30px] shrink-0 flex-col items-center justify-center gap-1 whitespace-nowrap font-mono text-legend font-bold leading-none">
       {keys && (
         <Tip side="bottom" text={keys.fit ? "Τα δύο keys ταιριάζουν" : "Τα δύο keys δεν ταιριάζουν"}>
         <span className="text-cm-text/85">
@@ -128,7 +128,7 @@ export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo
           <LoopStep deck={deck} cmd="loop-half" text="÷2" tip="Μισό μήκος loop" />
           <Tip side="bottom" text={loop.on ? "Τρέχει loop · πάτησε για έξοδο" : "Πάτησε για loop με αυτό το μήκος, σε beats"}>
           <button type="button" aria-pressed={loop.on} onClick={e => sendLoop(e, deck, "loop-toggle")}
-            className={cn("shrink-0 cursor-pointer rounded-[4px] border px-1.5 font-mono text-[11px] font-bold leading-5 transition-colors focus-visible:outline-2 focus-visible:outline-cm-cyan",
+            className={cn("shrink-0 cursor-pointer rounded-[4px] border px-1.5 font-mono text-2xs font-bold leading-5 transition-colors focus-visible:outline-2 focus-visible:outline-cm-cyan",
               loop.on ? cn("border-[color-mix(in_oklch,var(--deck)_60%,transparent)] bg-[color-mix(in_oklch,var(--deck)_18%,transparent)]", deckInk) : "border-cm-line/20 text-cm-faint hover:border-cm-line/40 hover:text-cm-text dark:border-white/10 dark:hover:border-white/25")}>
             {loopText(loop.beats)}
           </button>
@@ -145,7 +145,7 @@ export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo
         )}
         <span className="flex shrink-0 items-baseline gap-1.5 font-mono tabular-nums">
           <span role="group" aria-label={`Tempo, Deck ${deck}`} className="text-xl font-bold leading-none text-cm-text">{tempo != null ? tempo.toFixed(1) : "—"}</span>
-          {pitch && <span className={cn("text-[11px] font-semibold @max-[380px]/facts:hidden", pitch === "0.0%" ? "text-cm-muted" : deckInk)}>{pitch}</span>}
+          {pitch && <span className={cn("text-2xs font-semibold @max-[380px]/facts:hidden", pitch === "0.0%" ? "text-cm-muted" : deckInk)}>{pitch}</span>}
         </span>
         <span className="flex h-6 shrink-0 -translate-y-px items-center rounded-md border border-cm-line/20 px-1.5 font-mono text-lg font-bold leading-none text-cm-muted"
           style={color ? { color, borderColor: `color-mix(in oklch, ${color} 40%, transparent)`, backgroundColor: `color-mix(in oklch, ${color} 12%, transparent)` } : undefined}>

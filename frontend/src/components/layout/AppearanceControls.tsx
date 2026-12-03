@@ -23,7 +23,7 @@ function useProcessing() {
   return { any: autoGain || limiter || maximizer, maximizer, label };
 }
 
-const activeDot = "absolute rounded-full bg-cm-cyan shadow-[0_0_6px_var(--color-cm-cyan)]";
+const activeDot = "absolute rounded-full bg-cm-cyan";
 
 /**
  * «Ένταση ακρόασης»: the master meter with the held peak on top, the switches, and what «LIM» means. Wide and low; the
@@ -36,12 +36,12 @@ function LoudnessPanel({ onGlossary }: { onGlossary: () => void }) {
     <div className="flex min-w-0 flex-col gap-2.5">
       <div className="flex items-baseline justify-between gap-2">
         <h2 className="text-sm font-semibold">Ένταση ακρόασης</h2>
-        <span className="ml-auto font-mono text-[11px] tabular-nums text-cm-muted" ref={peak} />
+        <span className="ml-auto font-mono text-2xs tabular-nums text-cm-muted" ref={peak} />
         <GlossaryLink id="auto-gain" onClick={onGlossary} />
       </div>
       <MasterMeterBar live lamp={false} row={8} className="w-full" peak={peak} />
       <PlaybackOptions status={processingStatus} wide />
-      <p className="text-[11px] leading-snug text-cm-muted">
+      <p className="text-2xs leading-snug text-cm-muted">
         <b className="font-mono font-bold text-cm-text">LIM</b>: ο limiter ασφαλείας του master, πάντα ενεργός· ξεχωριστός από τον Audio Limiter.
       </p>
     </div>
@@ -112,7 +112,7 @@ export function BackgroundSettingsButton({ className }: { className?: string }) 
       </Tip>
       <PopoverContent side="bottom" align="end" sideOffset={2} collisionPadding={8} className="w-72 max-w-[calc(100vw-1rem)]">
         <BackgroundPicker />
-        <p className="mt-2 text-[11px] text-cm-muted">Προσαρμόζεται στο θέμα της εφαρμογής. Η μειωμένη κίνηση κρατά το φόντο στατικό.</p>
+        <p className="mt-2 text-2xs text-cm-muted">Προσαρμόζεται στο θέμα της εφαρμογής. Η μειωμένη κίνηση κρατά το φόντο στατικό.</p>
       </PopoverContent>
     </Popover>
   );

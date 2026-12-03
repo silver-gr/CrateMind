@@ -87,7 +87,7 @@ export function BandMeter({
           const face = (
             <>
               <span className={cn(pill, "block w-full")} style={pillStyle(i)} />
-              <span className={cn("mt-1 block text-center text-[10px] leading-tight wrap-anywhere",
+              <span className={cn("mt-1 block text-center text-2xs leading-tight wrap-anywhere",
                 on ? "font-semibold text-cm-text" : "text-cm-faint")}>{band.name}</span>
             </>
           );

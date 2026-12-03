@@ -77,7 +77,7 @@ export function LibraryExchangeSettings({ desktop }: { desktop: boolean }) {
     {message && <p role="status" className="break-all text-sm text-cm-cyan">{message}</p>}
     {applying && <p role="status" className="text-sm text-cm-cyan">Η εφαρμογή κλείνει για να εφαρμόσει τη βιβλιοθήκη και θα ανοίξει ξανά αυτόματα…</p>}
     {preview && !applying && <div className="space-y-3 rounded-lg border border-cm-border p-3">
-      <h3 className="text-[13px] leading-5 font-semibold text-cm-text">{statuses[preview.status]}</h3>
+      <h3 className="text-ui leading-5 font-semibold text-cm-text">{statuses[preview.status]}</h3>
       <p className="text-xs text-cm-muted">{preview.reason}</p>
       <p className="break-all text-xs text-cm-muted">Στιγμιότυπο: {preview.manifest.snapshot_id}</p>
       <details className="text-xs text-cm-muted">

@@ -48,16 +48,8 @@ export function MetricCard({
         className,
       )}
     >
-      {/* Tone halo: a soft blurred disc of the card's accent in the top-right corner. */}
-      <span
-        aria-hidden
-        className={cn(
-          "pointer-events-none absolute -top-10 -right-10 size-28 rounded-full bg-current opacity-10 blur-2xl transition-opacity duration-300 ease-out group-hover:opacity-20",
-          TEXT[tone],
-        )}
-      />
       <div className="relative flex items-start justify-between gap-2">
-        <div className={cn("text-4xl font-bold tabular-nums leading-none tracking-[-0.03em]", TEXT[tone])}>
+        <div className="text-3xl font-semibold tabular-nums leading-none tracking-[-0.02em] text-cm-text">
           {loading ? <Skeleton aria-label="Φόρτωση αριθμού" className="h-9 w-24 bg-cm-line/15" /> : animate && typeof value === "number" ? <AnimatedNumber value={value} id={countId} /> : value}
         </div>
         {Icon && (
@@ -66,7 +58,7 @@ export function MetricCard({
           </span>
         )}
       </div>
-      <div className="relative mt-2 text-[13px] font-medium text-cm-muted">{label}</div>
+      <div className="relative mt-2.5 text-ui font-medium text-cm-muted">{label}</div>
       {hint && <div className="relative mt-0.5 text-xs text-cm-faint">{hint}</div>}
       {footer && <div className="relative mt-2">{footer}</div>}
     </Comp>

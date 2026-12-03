@@ -47,7 +47,7 @@ export function BandFilter({ scale, label, draft, onApply }: Props & { scale: Ba
             <button type="button" aria-label={`${label}: ${band.name}`} aria-pressed={on} onClick={() => onApply(toggleBand(draft, scale, i + 1))}
               className="min-w-0 flex-1 cursor-pointer rounded-sm pt-1 hover:brightness-125 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cm-cyan">
               <span className="block h-2 w-full rounded-full transition-colors" style={{ background: on ? fillColor(scale, i, count) : "var(--cm-track)" }} />
-              <span className={cn("mt-1 block text-center text-[10px] leading-tight wrap-anywhere", on ? "font-semibold text-cm-text" : "text-cm-faint")}>{band.name}</span>
+              <span className={cn("mt-1 block text-center text-2xs leading-tight wrap-anywhere", on ? "font-semibold text-cm-text" : "text-cm-faint")}>{band.name}</span>
             </button>
           </Tip>
         );
@@ -97,7 +97,7 @@ export function KeyFilter({ draft, onApply }: Props) {
   return (
     <div className="px-1 pb-1">
       <KeyWheel size={236} className="mx-auto h-auto" marks={marks} toned={toned} onSelect={code => onApply(cycleKey(draft, code))} />
-      <p className="mt-1.5 text-center text-[11px] leading-4 text-cm-faint">
+      <p className="mt-1.5 text-center text-2xs leading-4 text-cm-faint">
         {wanted + out === 0
           ? "Ένα πάτημα θέλει το key, δεύτερο το αφήνει εκτός, τρίτο το ελευθερώνει."
           : [wanted > 0 ? `${wanted} μέσα` : null, out > 0 ? `${out} εκτός` : null, toned.size > 0 ? "διακεκομμένη γραμμή: ταιριάζει με όλα όσα θέλεις" : null].filter(Boolean).join(" · ")}

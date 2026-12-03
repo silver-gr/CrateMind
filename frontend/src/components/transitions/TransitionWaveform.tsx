@@ -626,7 +626,7 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
       <div
         ref={badge}
         aria-hidden="true"
-        className="pointer-events-none absolute bottom-0.5 left-0 rounded-md bg-black/70 px-1.5 py-0.5 font-mono text-[11px] leading-none text-white/90 tabular-nums ring-1 ring-white/15"
+        className="pointer-events-none absolute bottom-0.5 left-0 rounded-md bg-black/70 px-1.5 py-0.5 font-mono text-2xs leading-none text-white/90 tabular-nums ring-1 ring-white/15"
       >
         {barsLabel(win.bars)}
       </div>

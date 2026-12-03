@@ -73,7 +73,7 @@ export function QuestionCard({ question, busy, onAnswer, onUndo }: {
             <span className="font-mono text-xs text-cm-faint">{option.letter}</span>
             <span className="min-w-0 flex-1 text-xs leading-relaxed">{option.text}</span>
             {question.recommended === option.letter && (
-              <span className="shrink-0 rounded-full border border-cm-cyan/25 bg-cm-cyan/10 px-2 py-0.5 text-[11px] text-cm-cyan">
+              <span className="shrink-0 rounded-full border border-cm-cyan/25 bg-cm-cyan/10 px-2 py-0.5 text-2xs text-cm-cyan">
                 Προτείνεται
               </span>
             )}

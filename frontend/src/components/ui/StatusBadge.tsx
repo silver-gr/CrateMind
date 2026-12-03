@@ -29,7 +29,7 @@ export function StatusBadge({
     <Badge
       variant="outline"
       className={cn(
-        "rounded-md px-1.5 text-[10px] font-semibold uppercase tracking-wide",
+        "rounded-md px-1.5 text-2xs font-medium",
         CHIP[s.tone],
         className,
       )}
