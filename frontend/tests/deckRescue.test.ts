@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import {
   applyMixer, buildSnapshot, newRescueWriter, rescuePromptText, restorableDecks, writeDecision,
   type RescueTransport, type RestoreDeck,
@@ -155,4 +156,10 @@ describe("rescuePromptText", () => {
     expect(rescuePromptText(both, 12 * 60 + 5)).toBe("A: Καλλιτέχνης 1 – Τίτλος 1 · B: 2.flac · πριν 12 λ.");
     expect(rescuePromptText(both.slice(0, 1), 3)).toBe("A: Καλλιτέχνης 1 – Τίτλος 1 · μόλις τώρα");
   });
+});
+
+test("the restore question carries the question mark, from the app's own icons", () => {
+  const hook = readFileSync(new URL("../src/lib/useDeckRescue.ts", import.meta.url), "utf8");
+  expect(hook).toContain('icon: createElement(CircleHelp, { className: "size-4 text-cm-cyan", "aria-hidden": true })');
+  expect(hook).toContain('import { CircleHelp } from "./icons";');
 });

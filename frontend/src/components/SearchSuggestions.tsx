@@ -3,10 +3,18 @@ import { Popover as PopoverPrimitive } from "radix-ui";
 import { cn } from "../lib/cn";
 import { FADE_IN } from "../lib/fadeIn";
 import { Music2, UserRound } from "../lib/icons";
+import { NAV_BAR_BOTTOM_LIFT } from "../lib/navBar";
 import { markRange, optionId, type Suggestion } from "../lib/searchSuggest";
 import type { SearchSuggest } from "../lib/useSearchSuggest";
 
 const stay = (e: { preventDefault(): void }) => e.preventDefault();
+
+/** The room under the page that the list must not cover: the dock (with the mix strip and a bottom deck panel, all in
+ *  `--cm-player-height`) and the nav bar when it floats over the dock (`--cm-dock-clearance` is set only then). */
+export function bottomRoom(root: HTMLElement = document.documentElement): number {
+  const player = Number.parseFloat(root.style.getPropertyValue("--cm-player-height")) || 0;
+  return player + (root.style.getPropertyValue("--cm-dock-clearance") ? NAV_BAR_BOTTOM_LIFT : 0);
+}
 
 /** The suggestions of a query bar, under it. Focus stays in the field: the list never opens, closes or moves it, and
  *  the field handles Escape itself. It is NOT an open surface for `hasOpenSurface` (Radix's content is
@@ -32,13 +40,14 @@ export function SuggestionsAnchor({ suggest, label, grouped = false, children }:
           side="bottom"
           align="start"
           sideOffset={6}
-          collisionPadding={12}
+          avoidCollisions={false}
+          collisionPadding={{ top: 12, right: 12, bottom: bottomRoom() + 12, left: 12 }}
           onOpenAutoFocus={stay}
           onCloseAutoFocus={stay}
           onEscapeKeyDown={stay}
           onMouseDown={stay}
           className={cn(
-            "z-50 max-h-[min(34rem,var(--radix-popover-content-available-height))] w-(--radix-popover-trigger-width) max-w-xl min-w-72 overflow-y-auto overscroll-contain rounded-xl border surface-menu p-1.5 outline-hidden",
+            "z-50 max-h-(--radix-popover-content-available-height) w-(--radix-popover-trigger-width) max-w-xl min-w-72 overflow-y-auto overscroll-contain rounded-xl border surface-menu p-1.5 outline-hidden",
             FADE_IN,
           )}
         >

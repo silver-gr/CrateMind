@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { createElement, useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { api } from "./api";
 import { collectDeckTracks } from "./deckHistory";
@@ -8,6 +8,7 @@ import {
 } from "./deckRescue";
 import type { MediaLike } from "./media";
 import { deckTransportOf } from "./mix/deckTransport";
+import { CircleHelp } from "./icons";
 import { getMixer } from "./mixer";
 import { unlockPlaybackAudio } from "./playbackAudio";
 import { usePlayer } from "./player";
@@ -129,6 +130,8 @@ export function useDeckRescue() {
       prompted = true;
       if (slotsRef.current.A.track || slotsRef.current.B.track) return; // a deck was loaded meanwhile: its state wins
       promptRef.current = toast(RESCUE_PROMPT, {
+        // A question to answer, so it carries the question mark (the owner, 2026-12-03).
+        icon: createElement(CircleHelp, { className: "size-4 text-cm-cyan", "aria-hidden": true }),
         duration: Infinity,
         description: rescuePromptText(offer.decks, offer.ageS),
         action: { label: "Επαναφορά", onClick: () => restore(offer) },

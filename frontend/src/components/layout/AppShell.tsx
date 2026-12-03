@@ -108,8 +108,14 @@ export default function AppShell({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     const els = [mainRef.current, leftRef.current, rightRef.current];
     if (els.some(el => !el) || typeof ResizeObserver === "undefined") return;
+    const root = document.documentElement.style;
     const measure = () => {
       const [column, left, right] = els.map(el => Math.round(el!.getBoundingClientRect().width));
+      // Where the page stands, for the see-through mask (index.css): it keeps the whole background there.
+      const page = els[0]!.getBoundingClientRect();
+      root.setProperty("--cm-solid-left", `${Math.round(page.left)}px`);
+      root.setProperty("--cm-solid-width", `${Math.round(page.width)}px`);
+      root.setProperty("--cm-solid-bottom", `${Math.round(page.bottom)}px`);
       setWidths(prev => (prev.column === column && prev.left === left && prev.right === right ? prev : { column, left, right }));
     };
     measure(); // before the first paint, so the dock never starts in the wrong place
@@ -205,7 +211,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           {mixActive && <div className={cn("min-w-0 [grid-row:4]", under)}><MixStatusStrip /></div>}
 
           {/* the dock between the side columns, beside one of them, or under the whole window (dockSides) — a grid row, never overlays */}
-          <div data-dock-sides={sides} className={cn("relative z-20 min-w-0 [grid-row:5]", under, dockCollapsed && "border-t border-cm-line/20 bg-cm-bg-2/35 backdrop-blur-xl dark:border-white/8 dark:bg-cm-bg-2/60")} style={{ height: `${dockHeight}px` }}>
+          <div data-dock-sides={sides} className={cn("relative z-20 min-w-0 [grid-row:5]", under, dockCollapsed && "cm-dock-fill border-t border-cm-line/20 bg-cm-bg-2/35 backdrop-blur-xl dark:border-white/8 dark:bg-cm-bg-2/60")} style={{ height: `${dockHeight}px` }}>
             <DeckDock
               height={playerHeight}
               isDragging={isPlayerDragging}

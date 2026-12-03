@@ -15,6 +15,7 @@ import {
   SettingsTargetContext,
   toggleSettings,
 } from "../lib/settingsWindow";
+import { noteWindowOpen } from "../lib/openWindows";
 
 const loadSettings = () => import("../pages/Settings");
 const SettingsWindow = lazy(loadSettings);
@@ -40,6 +41,7 @@ function FocusSearchOnLoad({ contentRef }: { contentRef: RefObject<HTMLDivElemen
  */
 export default function SettingsDialog() {
   const [open, setOpen] = useState(false);
+  useEffect(() => { noteWindowOpen("settings", open); return () => noteWindowOpen("settings", false); }, [open]);
   const [requested, setRequested] = useState<string | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);

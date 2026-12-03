@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
-import { SuggestionListbox } from "../src/components/SearchSuggestions";
+import { bottomRoom, SuggestionListbox } from "../src/components/SearchSuggestions";
+import { NAV_BAR_BOTTOM_LIFT } from "../src/lib/navBar";
 import { comboboxAttrs, type Suggestion } from "../src/lib/searchSuggest";
 
 const read = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
@@ -128,4 +129,17 @@ test("tracks offered for their artist's name stand in a third group, with the ma
   expect(html.indexOf('id="l-by"')).toBeLessThan(html.indexOf('id="l-2"'));
   expect(html).toContain('>Fury</span>');
   expect(html).toContain('<mark class="bg-transparent font-semibold text-cm-cyan">Alps</mark>Core</span>');
+});
+
+test("the list grows with what it holds, down to the dock (and the nav bar floating over it), never over the decks", () => {
+  const root = (vars: Record<string, string>) => ({ style: { getPropertyValue: (name: string) => vars[name] ?? "" } }) as unknown as HTMLElement;
+  expect(bottomRoom(root({}))).toBe(0);
+  expect(bottomRoom(root({ "--cm-player-height": "248px" }))).toBe(248);
+  expect(bottomRoom(root({ "--cm-player-height": "248px", "--cm-dock-clearance": "5.75rem" }))).toBe(248 + NAV_BAR_BOTTOM_LIFT);
+  const source = readFileSync(new URL("../src/components/SearchSuggestions.tsx", import.meta.url), "utf8");
+  // No fixed cap; it never flips up over the deck lanes.
+  expect(source).toContain("max-h-(--radix-popover-content-available-height)");
+  expect(source).not.toContain("34rem");
+  expect(source).toContain("avoidCollisions={false}");
+  expect(source).toContain("bottom: bottomRoom() + 12");
 });

@@ -52,6 +52,7 @@ export function PageLeftRail({ children, inline = false, empty = false }: { chil
     if (typeof document === "undefined") return null;
     const el = document.createElement("div");
     el.className = "contents";
+    el.dataset.pageLeftPanel = "";
     return el;
   });
   const slot = useRef<HTMLDivElement>(null);
@@ -70,6 +71,18 @@ export function PageLeftRail({ children, inline = false, empty = false }: { chil
     occupy(true);
     return () => occupy(false);
   }, [occupy, occupied]);
+  // Standing inside the page, the panel tells the see-through mask (index.css) how much of the page's left it takes.
+  const inPage = Boolean(rail) && !toRail && !empty;
+  useLayoutEffect(() => {
+    const panel = box?.firstElementChild;
+    if (!inPage || !(panel instanceof HTMLElement) || typeof ResizeObserver === "undefined") return;
+    const root = document.documentElement.style;
+    const note = () => root.setProperty("--cm-page-left-inline", `${Math.round(panel.getBoundingClientRect().width)}px`);
+    note();
+    const observer = new ResizeObserver(note);
+    observer.observe(panel);
+    return () => { observer.disconnect(); root.removeProperty("--cm-page-left-inline"); };
+  }, [box, inPage]);
   if (!rail || !box) return children;
   return <><div ref={slot} className="contents" />{createPortal(children, box)}</>;
 }

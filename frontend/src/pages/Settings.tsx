@@ -872,7 +872,7 @@ export default function Settings() {
               : null}
             <label className="cm-settings-search relative ml-auto flex w-52 max-w-[45%] shrink-0 items-center">
               <span className="sr-only">Αναζήτηση ρυθμίσεων</span>
-              <Search aria-hidden className="pointer-events-none absolute left-2.5 size-3.5 text-cm-faint" />
+              <Search aria-hidden className="pointer-events-none absolute left-2.5 z-10 size-3.5 text-cm-faint" />
               <Input
                 type="search"
                 value={query}

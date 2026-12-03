@@ -32,6 +32,7 @@ import {
 } from "./ui/command";
 import { Kbd } from "./ui/KeyboardHint";
 import { openSettingsHref } from "../lib/settingsWindow";
+import { noteWindowOpen } from "../lib/openWindows";
 import { scanForNewMusic } from "../lib/jobRun";
 import {
   Archive,
@@ -160,6 +161,7 @@ function usePaletteHeight(open: boolean) {
 /** Global ⌘K / Ctrl+K command palette: jump to a screen or a Library crate, or load a track on a deck. */
 export default function CommandPalette() {
   const [open, setOpen] = useState(false);
+  useEffect(() => { noteWindowOpen("palette", open); return () => noteWindowOpen("palette", false); }, [open]);
   const navigate = useNavigate();
   const capabilities = useCapabilities();
   const [profile] = usePref("libraryProfile");
