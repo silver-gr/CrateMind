@@ -46,3 +46,34 @@ export function useSeeThroughChrome(): void {
     };
   }, []);
 }
+
+const DECK_SHAPE = ["--cm-deck-w", "--cm-deck-top", "--cm-deck-mid", "--cm-deck-bottom", "--cm-deck-r", "--cm-deck-screen-r"] as const;
+
+/**
+ * The top deck panel's shape, for the see-through mask (index.css): the background stays whole under the panel, but
+ * not in the square bits outside its rounded corners (the screen's top left, top right and bottom left, the facts
+ * row's two left ones), where a plain rectangle of background showed dark against the see-through beside it (the
+ * owner, 2026-12-04). It writes the panel's width, top and bottom and the screen's bottom edge (the panel's top when
+ * the screen is folded away), and follows their sizes; the panel's left edge is the page column's (`--cm-solid-left`).
+ * Returns what stops it and removes them.
+ */
+export function watchDeckPanelShape(panel: HTMLElement | null): (() => void) | undefined {
+  if (!panel || typeof ResizeObserver === "undefined") return undefined;
+  const root = document.documentElement.style;
+  const screen = panel.querySelector<HTMLElement>("[data-deck-screen]");
+  const px = (value: number) => `${Math.round(value)}px`;
+  const note = () => {
+    const box = panel.getBoundingClientRect();
+    root.setProperty("--cm-deck-w", px(box.width));
+    root.setProperty("--cm-deck-top", px(box.top));
+    root.setProperty("--cm-deck-mid", px(screen ? screen.getBoundingClientRect().bottom : box.top));
+    root.setProperty("--cm-deck-bottom", px(box.bottom));
+    root.setProperty("--cm-deck-r", "var(--radius-2xl)");
+    root.setProperty("--cm-deck-screen-r", screen ? "var(--radius-2xl)" : "0px");
+  };
+  note();
+  const observer = new ResizeObserver(note);
+  observer.observe(panel);
+  if (screen) observer.observe(screen);
+  return () => { observer.disconnect(); for (const name of DECK_SHAPE) root.removeProperty(name); };
+}

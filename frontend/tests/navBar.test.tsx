@@ -125,17 +125,37 @@ describe("see-through (the Mac app, wherever the nav bar stands)", () => {
   test("everything around the page is one surface: the background stays there at part strength, whole under the page", () => {
     expect(css).toContain(":root { --cm-see-through-keep: 0.6; --cm-see-through-top: 0.12; }");
     expect(css).toContain(":root[data-see-through] body { background: transparent; }");
-    // Three mask layers: the title bar and everything under it at part strength, and the page (the shell's column
-    // from under the title bar, less a left panel standing in it) at full.
-    expect(css).toContain("mask-image: var(--cm-see-through-title), var(--cm-see-through-part), linear-gradient(#000, #000);");
-    expect(css).toContain("mask-size: 100% var(--cm-titlebar-height), 100% calc(100% - var(--cm-titlebar-height)), var(--cm-solid-size);");
-    expect(css).toContain("mask-position: 0 0, 0 var(--cm-titlebar-height), var(--cm-solid-x) var(--cm-titlebar-height);");
+    // The mask's layers: the title bar and everything under it at part strength, then the page (the shell's column
+    // from under the title bar, less a left panel standing in it) and the top deck panel at full.
+    expect(css).toContain("--cm-mask-images: var(--cm-see-through-title), var(--cm-see-through-part),");
+    expect(css).toContain("mask-image: var(--cm-mask-images);");
+    expect(css).toContain("mask-size: var(--cm-mask-sizes);");
+    expect(css).toContain("mask-position: var(--cm-mask-places);");
+    expect(css).toContain("var(--cm-deck-l) var(--cm-deck-t), var(--cm-solid-x) var(--cm-titlebar-height);");
     expect(css).toContain("--cm-solid-x: calc(var(--cm-solid-left, 0px) + var(--cm-page-left-inline, 0px));");
     for (const name of ["--cm-solid-left", "--cm-solid-width", "--cm-solid-bottom"]) expect(shell).toContain(`root.setProperty("${name}"`);
     const rail = read("../src/lib/pageRail.tsx");
     expect(rail).toContain('el.dataset.pageLeftPanel = "";');
     expect(rail).toContain('root.setProperty("--cm-page-left-inline"');
     expect(rail).toContain('root.removeProperty("--cm-page-left-inline")');
+  });
+  test("the whole background stops at the top deck panel's rounded corners", () => {
+    // Five corner bits (the screen's top left, top right and bottom left, the facts row's two left ones) are cut back
+    // out of the solid area, so they show what stands beside the panel, not a dark square of background.
+    expect(css).toContain("mask-composite: add, add, exclude, exclude, exclude, exclude, exclude, add, add;");
+    expect(css).toContain("-webkit-mask-composite: source-over, source-over, xor, xor, xor, xor, xor, source-over, source-over;");
+    expect(css).toContain("var(--cm-corner-tl), var(--cm-corner-tr), var(--cm-corner-bl), var(--cm-corner-tl), var(--cm-corner-bl),");
+    expect(css).toContain("--cm-corner-tl: radial-gradient(circle at 100% 100%, transparent calc(var(--radius-2xl) - 0.5px), #000 var(--radius-2xl));");
+    // Without the panel every one of them has no size.
+    expect(css).toContain("--cm-deck-s: var(--cm-deck-screen-r, 0px);");
+    expect(css).toContain("--cm-deck-c: var(--cm-deck-r, 0px);");
+    // The panel reports its shape only on top (at the bottom it stands on see-through ground), and takes it back.
+    const panel = read("../src/components/DeckViewSlot.tsx");
+    expect(panel).toContain('useLayoutEffect(() => (position === "top" ? watchDeckPanelShape(panelRef.current) : undefined), [position, mode]);');
+    expect(panel).toContain('"relative shrink-0 overflow-hidden rounded-l-2xl rounded-tr-2xl"');
+    expect(panel).toContain('deck === "A" && "overflow-hidden rounded-l-2xl"');
+    expect(hook).toContain('root.setProperty("--cm-deck-mid", px(screen ? screen.getBoundingClientRect().bottom : box.top));');
+    expect(hook).toContain("for (const name of DECK_SHAPE) root.removeProperty(name);");
   });
   test("two groups of backgrounds: a vivid one keeps less, and least over the title bar; the Quiet Voids are balanced", () => {
     expect(css).toContain(":root[data-see-through] .cm-background[data-vivid] { --cm-see-through-keep: 0.3; }");

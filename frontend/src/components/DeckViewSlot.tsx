@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { ResizeHandle } from "./ui/ResizeHandle";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { FactsCentre, FactsLetter } from "./DeckFacts";
@@ -6,6 +6,7 @@ import { useResizable } from "../lib/useResizable";
 import { WAVE_DEFAULT_HEIGHT, WAVE_MAX_HEIGHT, WAVE_MIN_HEIGHT, deckViewHeight, deckViewMode, fittedWaveHeight, setDeckView } from "../lib/deckView";
 import { usePref } from "../lib/prefs";
 import { quantizeLabel } from "../lib/quantize";
+import { watchDeckPanelShape } from "../lib/seeThrough";
 import { Blend, ChevronDown, ChevronUp, Columns3 } from "../lib/icons";
 import { cn } from "../lib/cn";
 
@@ -57,6 +58,9 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
   // so clearing the slots would wipe the new panel's. The new panel's mode effect runs after this cleanup.
   useEffect(() => () => { setDeckView({ mode: "hidden" }); onHeight(0); }, [onHeight]);
 
+  // On top, the panel tells the Mac app's see-through its shape, so the whole background stops at its rounded corners.
+  const panelRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => (position === "top" ? watchDeckPanelShape(panelRef.current) : undefined), [position, mode]);
   if (mode === "hidden") return null;
 
   // Both lanes must keep identical widths so their px per beat match (viewPxPerSec uses the lane width): the rail, chip and empty grid are
@@ -150,7 +154,7 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
 
   // Same order in both positions: screen, then the facts row.
   return (
-    <div data-deck-view-panel style={{ height: `${height}px` }}
+    <div ref={panelRef} data-deck-view-panel style={{ height: `${height}px` }}
       className={cn("relative z-20 flex shrink-0 flex-col", position === "top" ? "shadow-[0_10px_24px_-12px_oklch(0_0_0/0.45)]" : "shadow-[0_-10px_24px_-12px_oklch(0_0_0/0.45)]")}>
       {mode === "full" && (
         <ResizeHandle orientation="horizontal" isDragging={wave.isDragging} ariaLabel="Αλλαγή ύψους κυματομορφών"
