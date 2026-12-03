@@ -120,6 +120,10 @@ def native_action(req: NativeAction, request: Request):
         if (set(arguments) != {"screens"} or type(screens) is not list or len(screens) > MAX_MENU_SCREENS
                 or not all(_menu_screen(screen) for screen in screens)):
             raise HTTPException(422, "Μη έγκυρες οθόνες μενού.")
+    elif req.action == "set_window_material":
+        # The macOS sidebar blur behind the page, for the see-through nav strip (frontend lib/seeThrough.ts).
+        if set(arguments) != {"sidebar"} or type(arguments["sidebar"]) is not bool:
+            raise HTTPException(422, "Μη έγκυρο υλικό παραθύρου.")
     elif req.action in {"master_host_scan", "master_host_stop"}:
         if arguments:
             raise HTTPException(422, "Μη έγκυρες παράμετροι plugin.")

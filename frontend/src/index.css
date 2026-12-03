@@ -449,6 +449,27 @@
 
 html, body, #root { height: 100%; }
 
+/* The Mac app's see-through nav strip (lib/seeThrough.ts): the shell holds the macOS sidebar material behind the page,
+   and the page paints nothing in the strip's column, from the window's top (under the traffic lights, as a macOS
+   sidebar) down. The body gives up its fill, the app's background layer starts after the column, and the column's part
+   of the title strip takes the strip's own tint and edge. The tint keeps the app theme's contrast whatever the
+   system's appearance makes of the material. */
+:root { --cm-see-through-tint: color-mix(in oklab, var(--cm-bg) 50%, transparent); }
+:root[data-see-through] body { background: transparent; }
+:root[data-see-through] .cm-background { left: var(--cm-see-through-width, 0px); }
+:root[data-see-through] body::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  width: var(--cm-see-through-width, 0px);
+  height: var(--cm-titlebar-height);
+  background: var(--cm-see-through-tint);
+  border-right: 1px solid color-mix(in oklab, var(--cm-contrast) 8%, transparent);
+  pointer-events: none;
+}
+
 body {
   margin: 0;
   background: var(--cm-bg);

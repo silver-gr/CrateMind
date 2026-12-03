@@ -237,6 +237,17 @@ def test_menu_screens_reach_the_shell_only_as_in_app_routes_with_short_names():
     assert len(protocol.calls) == 1
 
 
+def test_window_material_takes_one_switch_and_nothing_else():
+    c, protocol = client()
+    for on in (True, False):
+        assert c.post("/api/desktop/native-actions", json={"action": "set_window_material", "arguments": {"sidebar": on}}).status_code == 200
+    assert protocol.calls == [("set_window_material", {"sidebar": True}), ("set_window_material", {"sidebar": False})]
+    for arguments in ({}, {"sidebar": 1}, {"sidebar": "true"}, {"sidebar": None}, {"sidebar": True, "material": "hud"}, {"material": "sidebar"}):
+        response = c.post("/api/desktop/native-actions", json={"action": "set_window_material", "arguments": arguments})
+        assert response.status_code == 422, arguments
+    assert len(protocol.calls) == 2
+
+
 def test_reveal_export_takes_a_plain_file_name_or_the_folder_itself(tmp_path, monkeypatch):
     """v1.0 audit, should 12: the export folder opens from Settings and from an export's toast; the page never names a path."""
     import app.config as cfg

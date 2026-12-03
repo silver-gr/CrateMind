@@ -4,6 +4,7 @@ import { NavLink } from "react-router-dom";
 import { cn } from "../../lib/cn";
 import { PanelLeft, Search } from "../../lib/icons";
 import { NAV_BAR_WIDTH, type NavBarPosition } from "../../lib/navBar";
+import { useSeeThroughStrip } from "../../lib/seeThrough";
 import { openSettingsFromClick } from "../../lib/settingsWindow";
 import { useNavAutoHide } from "../../lib/useNavAutoHide";
 
@@ -62,6 +63,8 @@ export function NavBarEntries({ groups, vertical, shortcut, onSearch, onExpand }
    items fade in together (`cm-rail-in`, index.css). */
 const STRIP = "flex shrink-0 flex-col items-center border-cm-contrast/8 bg-cm-bg-2/40 backdrop-blur-xl";
 const STRIP_LIST = "cm-rail-in flex min-h-0 w-full flex-1 flex-col items-center gap-0.5 overflow-y-auto overflow-x-hidden py-2 scroll-fade-y [scrollbar-width:none]";
+/* See-through (the Mac app, pinned on the left): no fill or blur of its own, only the tint index.css defines. */
+const SEE_THROUGH = "bg-(--cm-see-through-tint) backdrop-blur-none";
 /* The floating bar (pinned at the bottom, or any auto-hiding one): a raised rounded panel. */
 const PANEL = "pointer-events-auto max-h-full max-w-full rounded-2xl border border-cm-contrast/10 bg-cm-bg-2/85 p-1.5 shadow-cm-3 backdrop-blur-xl [scrollbar-width:none] motion-safe:transition-[opacity,translate] motion-safe:duration-(--cm-dur-fast) ease-out motion-safe:starting:opacity-0";
 /* Hidden, it is off its edge, faded out, and takes no pointer. */
@@ -82,11 +85,13 @@ export default function NavBar({ groups, position, autoHide, shortcut, onSearch,
   const zone = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
   const hidden = useNavAutoHide(autoHide, position, zone, panel);
+  // Pinned on the left in the Mac app, the strip shows the blurred desktop (lib/seeThrough.ts): its fill becomes a tint.
+  const seeThrough = useSeeThroughStrip(!autoHide && position === "left");
   const entries = <NavBarEntries groups={groups} vertical={vertical} shortcut={shortcut} onSearch={onSearch} onExpand={onExpand} />;
 
   if (!autoHide && position === "left") {
     return (
-      <aside aria-label="Μπάρα πλοήγησης" data-nav-bar="left" style={{ width: NAV_BAR_WIDTH }} className={cn(STRIP, "relative border-r")}>
+      <aside aria-label="Μπάρα πλοήγησης" data-nav-bar="left" style={{ width: NAV_BAR_WIDTH }} className={cn(STRIP, "relative border-r", seeThrough && SEE_THROUGH)}>
         <nav aria-label="Πλοήγηση" className={STRIP_LIST}>{entries}</nav>
       </aside>
     );

@@ -170,6 +170,27 @@ fn menu_screens(arguments: &serde_json::Value) -> Result<Vec<(String, String)>, 
     }
     Ok(screens)
 }
+/// `set_window_material`'s one argument: whether the macOS sidebar blur stands behind the page.
+fn window_material(arguments: &serde_json::Value) -> Result<bool, String> {
+    native_actions::strict_keys(arguments, &["sidebar"])?;
+    arguments.get("sidebar").and_then(|v| v.as_bool()).ok_or_else(|| "Μη έγκυρο υλικό παραθύρου".to_string())
+}
+
+/// The macOS sidebar material (the blurred desktop) behind the whole page, or none. The webview already draws no
+/// background of its own (wry turns `drawsBackground` off for a window with a background colour), so the material shows
+/// wherever the page paints nothing: the page decides where that is (frontend lib/seeThrough.ts) and paints everything
+/// else as before. No transparent window and no private-API switch are needed for it.
+#[cfg(target_os = "macos")]
+fn set_window_material(window: &tauri::WebviewWindow, sidebar: bool) -> Result<(), String> {
+    use tauri::window::{Effect, EffectState, EffectsBuilder};
+    let effects = sidebar.then(|| EffectsBuilder::new().effect(Effect::Sidebar).state(EffectState::Active).build());
+    window.set_effects(effects).map_err(|e| e.to_string())
+}
+#[cfg(not(target_os = "macos"))]
+fn set_window_material(_window: &tauri::WebviewWindow, _sidebar: bool) -> Result<(), String> {
+    Err("Το υλικό του παραθύρου υπάρχει μόνο στο macOS.".into())
+}
+
 #[cfg(not(windows))]
 fn set_menu_screens(app: &tauri::AppHandle, screens: &[(String, String)]) -> tauri::Result<()> {
     let Some(submenu) = app.menu().and_then(|menu| menu.get(SCREENS_ID)).and_then(|kind| kind.as_submenu().cloned()) else { return Ok(()) };
@@ -500,6 +521,12 @@ pub fn run() {
                                         set_menu_screens(window.app_handle(), &_screens).map_err(|e| e.to_string())?;
                                         Ok((false, serde_json::Value::Null))
                                     });
+                                    let _ = running.send(&native_actions::result_record(&id, result));
+                                    continue;
+                                }
+                                if action == "set_window_material" {
+                                    // Answered at once and never focuses the window.
+                                    let result = window_material(&arguments).and_then(|sidebar| set_window_material(&window, sidebar)).map(|_| (false, serde_json::Value::Null));
                                     let _ = running.send(&native_actions::result_record(&id, result));
                                     continue;
                                 }

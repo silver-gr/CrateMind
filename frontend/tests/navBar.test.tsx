@@ -56,12 +56,13 @@ describe("auto-hide's trigger edge", () => {
   });
 });
 
-describe("what the bar draws", () => {
-  const groups: NavBarGroup[] = [
+const groups: NavBarGroup[] = [
     { items: [{ to: "/dashboard", label: "Πίνακας", short: "Πίνακας", icon: Search }] },
     { items: [{ to: "/tag", label: "Χαρακτηρισμός tracks", short: "Tagging", icon: Search }, { to: "/names", label: "Καθαρισμός ονομάτων", short: "Ονόματα", icon: Search }] },
   ];
-  const html = renderToString(<MemoryRouter initialEntries={["/tag"]}><NavBar groups={groups} position="left" autoHide={false} shortcut="⌘B" onSearch={() => {}} onExpand={() => {}} /></MemoryRouter>);
+const html = renderToString(<MemoryRouter initialEntries={["/tag"]}><NavBar groups={groups} position="left" autoHide={false} shortcut="⌘B" onSearch={() => {}} onExpand={() => {}} /></MemoryRouter>);
+
+describe("what the bar draws", () => {
   test("pinned on the left it is a column as wide as the strip, with every page's short caption and full name", () => {
     expect(html).toContain('data-nav-bar="left"');
     expect(html).toContain(`width:${NAV_BAR_WIDTH}px`);
@@ -83,5 +84,38 @@ describe("what the bar draws", () => {
     expect(shorts).toEqual(["Πίνακας", "Βιβλιοθήκη", "Συλλογές", "Tagging", "Sets", "Energy", "Key", "Tags", "Phrases", "Διπλότυπα", "Ονόματα", "Ρυθμίσεις"]);
     for (const short of [...shorts, "Συναίσθημα", "Αναζήτηση", "Μενού"]) { expect(short).not.toContain(" "); expect(short.length).toBeLessThanOrEqual(10); }
     expect(sidebar).toContain('short: profile === "therapy" ? "Συναίσθημα" : item.short');
+  });
+});
+
+describe("the see-through strip (the Mac app, pinned on the left)", () => {
+  const bar = read("../src/components/layout/NavBar.tsx");
+  const hook = read("../src/lib/seeThrough.ts");
+  const css = read("../src/index.css");
+  test("only the bar pinned on the left asks for it, and only the Mac app has it", () => {
+    expect(bar).toContain('const seeThrough = useSeeThroughStrip(!autoHide && position === "left");');
+    expect(hook).toContain("export const seeThroughSupported = (): boolean => isDesktopRuntime() && isMacPlatform();");
+    expect(hook).toContain("if (!active || !seeThroughSupported()) return;");
+    // Outside the Mac app the strip is drawn exactly as before.
+    expect(html).not.toContain("--cm-see-through-tint");
+  });
+  test("the page opens its column only after the shell said yes, and closes it when the placement ends", () => {
+    const asked = hook.indexOf('nativeAction("set_window_material", { sidebar: true }).then(');
+    expect(asked).toBeGreaterThan(-1);
+    expect(hook.indexOf('root.dataset.seeThrough = "left";')).toBeGreaterThan(asked);
+    expect(hook).toContain("}).catch(() => {});");
+    expect(hook).toMatch(/delete root\.dataset\.seeThrough;[\s\S]*nativeAction\("set_window_material", \{ sidebar: false \}\)/);
+  });
+  test("with the column open the body paints nothing there and the background layer starts after it", () => {
+    expect(css).toContain(":root[data-see-through] body { background: transparent; }");
+    expect(css).toContain(":root[data-see-through] .cm-background { left: var(--cm-see-through-width, 0px); }");
+    expect(css).toContain("--cm-see-through-tint: color-mix(in oklab, var(--cm-bg) 50%, transparent);");
+    expect(bar).toContain('const SEE_THROUGH = "bg-(--cm-see-through-tint) backdrop-blur-none";');
+    // Without the attribute nothing of this applies: every rule is under it.
+    for (const line of css.split("\n").filter(l => l.includes("see-through") && l.includes("{") && !l.startsWith(":root {"))) expect(line.startsWith(":root[data-see-through]")).toBe(true);
+  });
+  test("the shell and the bridge know the action by the same name and one switch", () => {
+    expect(read("../../native/src-tauri/src/lib.rs")).toContain('if action == "set_window_material" {');
+    expect(read("../../native/src-tauri/src/lib.rs")).toContain('native_actions::strict_keys(arguments, &["sidebar"])?;');
+    expect(read("../../backend/app/desktop_runtime/native_actions.py")).toContain('elif req.action == "set_window_material":');
   });
 });
