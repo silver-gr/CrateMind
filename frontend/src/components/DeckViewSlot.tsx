@@ -68,9 +68,10 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
   const lane = (deck: "A" | "B") => (
     <div ref={deck === "A" ? waveA : waveB} data-deck-lane={deck} style={{ ...deckVar(deck), height: `${laneHeight}px` }}
       className={cn("cm-deck-lane relative overflow-hidden [&:has(>[data-deck-scroll-waveform])>[data-deck-empty]]:hidden", deck === "B" && "shadow-[inset_0_1px_0_var(--cm-wave-seam)]")}>
-      <span aria-hidden data-deck-lane-rail className={cn("pointer-events-none absolute left-0 z-10 w-[3px] bg-[var(--deck)] shadow-[0_0_10px_var(--deck)]", deck === "A" ? "bottom-0 top-4" : "bottom-4 top-0")} />
-      <span aria-hidden data-deck-lane-rail-corner className={cn("pointer-events-none absolute left-0 z-10 size-4 border-l-[3px] border-[var(--deck)] [filter:drop-shadow(0_0_5px_var(--deck))]", deck === "A" ? "top-0 rounded-tl-2xl border-t-[3px]" : "bottom-0 rounded-bl-2xl border-b-[3px]")} />
-      <span aria-hidden data-deck-lane-rail-tail className={cn("pointer-events-none absolute left-4 z-10 h-[3px] w-10 bg-[var(--deck)]", deck === "A" ? "top-0 [clip-path:polygon(0_0,100%_0,0_100%)]" : "bottom-0 [clip-path:polygon(0_0,0_100%,100%_100%)]")} />
+      {/* The lane's rail: a slim straight bar in the deck's colour on the straight part of the left edge, as a list's
+          current row has (the owner, 2026-12-04: the 3 px glowing bracket that ran round the corner into a tapering tail
+          looked off against the hairline on the right). No glow: nothing here is live. */}
+      <span aria-hidden data-deck-lane-rail className={cn("pointer-events-none absolute left-0 z-10 w-[2px] bg-[var(--deck)]", deck === "A" ? "bottom-0 top-4 rounded-t-full" : "bottom-4 top-0 rounded-b-full")} />
       {/* The seam between the two lanes is lane A's bottom edge, in deck A's colour and as quiet as the facts row's top line. */}
       {deck === "A" && <span aria-hidden data-deck-lane-seam className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-px bg-[var(--deck)] opacity-60" />}
       {/* The letters sit at the seam between the lanes (A's at its bottom, B's at its top), away from the facts row's own letter under lane B. */}
@@ -167,12 +168,13 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
         <div data-deck-screen className={cn("relative shrink-0 overflow-hidden rounded-2xl", translucent ? "bg-[var(--cm-wave-bg-translucent)]" : "bg-[var(--cm-wave-bg)]")}>
           {lane("A")}
           {lane("B")}
-          {/* Top edge and top right corner: the side panels' frame hairline (the owner, 2026-12-04), so the three boxes under
-              the top bar read as one row. Lane B's bottom edge is the facts row's top line. */}
-          <span aria-hidden data-deck-screen-top className="pointer-events-none absolute left-4 right-0 top-0 z-20 h-4 rounded-tr-2xl border-r border-t border-cm-border-hi" />
-          {/* The bottom right corner is rounded like the other three (deck B's side mirrors deck A's): the same hairline
-              follows its arc and thins out along the bottom, where the facts row's top line takes over. */}
-          <span aria-hidden data-deck-screen-corner className="pointer-events-none absolute bottom-0 right-0 z-20 size-4 rounded-br-2xl border-r border-cm-border-hi" />
+          {/* Top edge and both top corners: the side panels' frame hairline (the owner, 2026-12-04), so the three boxes under
+              the top bar read as one row. The left corners take it too since the lanes' rails stopped running round them:
+              the screen's four corners are one frame. Lane B's bottom edge is the facts row's top line. */}
+          <span aria-hidden data-deck-screen-top className="pointer-events-none absolute inset-x-0 top-0 z-20 h-4 rounded-t-2xl border-x border-t border-cm-border-hi" />
+          {/* The bottom corners: the same hairline follows each arc and thins out along the bottom, where the facts row's
+              top line takes over. */}
+          <span aria-hidden data-deck-screen-corner className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-4 rounded-b-2xl border-x border-cm-border-hi" />
           {/* Shared playhead caps (decorative); the line itself is drawn by each lane's canvas and joins through the seam. */}
           <span aria-hidden className="pointer-events-none absolute left-1/2 top-0 z-20 -translate-x-1/2 border-x-[5px] border-t-[6px] border-x-transparent border-t-[var(--cm-playhead)]" />
           <span aria-hidden className="pointer-events-none absolute bottom-0 left-1/2 z-20 -translate-x-1/2 border-x-[5px] border-b-[6px] border-x-transparent border-b-[var(--cm-playhead)]" />
