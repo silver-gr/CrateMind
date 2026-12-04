@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
-import NavBar, { type NavBarGroup } from "../src/components/layout/NavBar";
+import NavBar, { NavBarEntries, type NavBarGroup } from "../src/components/layout/NavBar";
 import { Search } from "../src/lib/icons";
 import { NAV_BAR_BOTTOM_LIFT, NAV_BAR_WIDTH, NAV_EDGE_ZONE, NAV_NONE, navPlacement, nearEdge } from "../src/lib/navBar";
 
@@ -75,6 +75,21 @@ describe("what the bar draws", () => {
     // Three hairlines: one between the two groups, one before search.
     expect(html.match(/aria-hidden="true" class="my-1 h-px w-8/g)).toHaveLength(2);
   });
+  test("at the bottom it is icons only: no caption, each page's full name in a tooltip", () => {
+    // The bottom bar is a portal (nothing on the server), so its items are rendered as the bar renders them there.
+    const bottom = renderToString(<MemoryRouter initialEntries={["/tag"]}><NavBarEntries groups={groups} vertical={false} onSearch={() => {}} /></MemoryRouter>);
+    expect(readFileSync(new URL("../src/components/layout/NavBar.tsx", import.meta.url), "utf8")).toContain('const vertical = position !== "bottom";');
+    for (const short of ["Πίνακας", "Tagging", "Ονόματα", "Αναζήτηση"]) expect(bottom).not.toContain(`>${short}</span>`);
+    for (const name of ["Πίνακας", "Χαρακτηρισμός tracks", "Καθαρισμός ονομάτων", "Αναζήτηση (⌘K)"]) {
+      expect(bottom).toContain(`aria-label="${name}"`);
+      expect(bottom).toContain(`data-tip="${name}"`);
+    }
+    // A side bar keeps its captions and has no tooltip.
+    expect(html).not.toContain("data-tip=");
+    // The toast lift and the lists' clearance follow the lower bar: 50 px, 8 under, 14 over.
+    expect(NAV_BAR_BOTTOM_LIFT).toBe(72);
+    expect(readFileSync(new URL("../src/lib/navBar.ts", import.meta.url), "utf8")).toContain('export const NAV_BAR_BOTTOM_CLEARANCE = "4.5rem";');
+  });
   test("the page you are on is the only current item", () => {
     expect(html.match(/aria-current="page"/g)).toHaveLength(1);
     expect(html).toMatch(/aria-current="page"[^>]*aria-label="Χαρακτηρισμός tracks"|aria-label="Χαρακτηρισμός tracks"[^>]*aria-current="page"/);
@@ -142,22 +157,23 @@ describe("see-through (the Mac app, wherever the nav bar stands)", () => {
   test("the whole background stops at the top deck panel's rounded corners", () => {
     // Eight corner bits (the screen's four corners and the facts row's four: both decks' sides are rounded) are cut
     // back out of the solid area, so they show what stands beside the panel, not a dark square of background.
-    expect(css).toContain("mask-composite: add, add, add, exclude, exclude, add, exclude, exclude, exclude, exclude, exclude, exclude, add, exclude, add, add;");
-    expect(css).toContain("-webkit-mask-composite: source-over, source-over, source-over, xor, xor, source-over, xor, xor, xor, xor, xor, xor, source-over, xor, source-over, source-over;");
+    expect(css).toContain("mask-composite: add, add, add, exclude, exclude, add, exclude, exclude, exclude, exclude, exclude, exclude, add, add, add, add;");
+    expect(css).toContain("-webkit-mask-composite: source-over, source-over, source-over, xor, xor, source-over, xor, xor, xor, xor, xor, xor, source-over, source-over, source-over, source-over;");
     // Sixteen layers: the screen's two top bits are filled (the title bar's strength at the window's edge) above
-    // their cut and the part layer. The dock's top edge, the owner's two picks: on the left the dock is a rounded
-    // sheet over the page (the bit outside deck A's corner is filled where the page stands over it, with the page's
-    // own tint laid over it); on the right the page's corner is rounded and its bit cut, see-through in the notch.
-    expect(css).toContain("--cm-mask-images: var(--cm-see-through-title),\n    var(--cm-wedge-tl), var(--cm-wedge-tr), var(--cm-corner-tl), var(--cm-corner-tr),\n    var(--cm-see-through-part),\n    var(--cm-corner-bl), var(--cm-corner-br),\n    var(--cm-corner-tl), var(--cm-corner-tr), var(--cm-corner-bl), var(--cm-corner-br),\n    var(--cm-corner-tl), var(--cm-corner-br),\n    var(--cm-solid-ink), var(--cm-solid-ink);");
+    // their cut and the part layer; the two bits outside the dock's rounded top corners are filled where the page
+    // stands over them (the dock is a rounded sheet over the page, the owner's pick after seeing deck A's corner),
+    // with the page's own tint laid over each. The page's own bottom corners are square.
+    expect(css).toContain("--cm-mask-images: var(--cm-see-through-title),\n    var(--cm-wedge-tl), var(--cm-wedge-tr), var(--cm-corner-tl), var(--cm-corner-tr),\n    var(--cm-see-through-part),\n    var(--cm-corner-bl), var(--cm-corner-br),\n    var(--cm-corner-tl), var(--cm-corner-tr), var(--cm-corner-bl), var(--cm-corner-br),\n    var(--cm-corner-tl), var(--cm-corner-tr),\n    var(--cm-solid-ink), var(--cm-solid-ink);");
     expect(css).toContain("--cm-wedge-r: calc(var(--cm-see-through-keep) + (var(--cm-see-through-top) - var(--cm-see-through-keep)) * var(--cm-deck-edge-r, 0));");
-    expect(css).toContain("var(--cm-dock-left, 0px) var(--cm-dock-top, 0px), var(--cm-page-rx) var(--cm-page-by),");
-    expect(css).toContain(":root[data-see-through] [data-page-main] { border-bottom-right-radius: var(--cm-solid-r, 0px); }");
-    expect(shell).toContain('root.setProperty("--cm-solid-r", page.bottom < window.innerHeight - 1 ? "var(--radius-2xl)" : "0px");');
+    expect(css).toContain("var(--cm-dock-left, 0px) var(--cm-dock-top, 0px), var(--cm-dock-rx) var(--cm-dock-top, 0px),");
+    expect(css).not.toContain("data-page-main");
+    expect(shell).not.toContain("--cm-solid-r");
     expect(css).toContain("--cm-dock-wl: calc(var(--cm-dock-wedge-l, 0px) * (1 - var(--cm-page-left-inline-on, 0)));");
     expect(css).toContain(".cm-dock-wedge { display: none; }");
-    expect(shell).toContain("useLayoutEffect(() => watchDockCorner(dockRef.current, mainRef.current, twoDeck && !dockCollapsed), [twoDeck, dockCollapsed]);");
-    expect(shell).toContain('<main ref={mainRef} data-page-main ');
-    expect(shell).toContain('<span aria-hidden data-dock-wedge className="cm-dock-wedge pointer-events-none absolute left-0 top-0 bg-cm-bg/30 light:bg-transparent" />');
+    expect(shell).toContain("useLayoutEffect(() => watchDockCorners(dockRef.current, mainRef.current, twoDeck && !dockCollapsed), [twoDeck, dockCollapsed]);");
+    expect(shell).toContain('<span aria-hidden data-dock-wedge="right" className="cm-dock-wedge pointer-events-none absolute right-0 top-0 bg-cm-bg/30 light:bg-transparent" />');
+    expect(hook).toContain('root.setProperty("--cm-dock-wedge-r", over && d.right <= p.right + 1 && d.right > p.left ? "var(--radius-2xl)" : "0px");');
+    expect(shell).toContain('<span aria-hidden data-dock-wedge="left" className="cm-dock-wedge pointer-events-none absolute left-0 top-0 bg-cm-bg/30 light:bg-transparent" />');
     expect(hook).toContain('root.setProperty("--cm-dock-wedge-l", over && d.left >= p.left - 1 && d.left < p.right ? "var(--radius-2xl)" : "0px");');
     expect(hook).toContain("const over = rounded && Math.abs(p.bottom - d.top) <= 1;");
     expect(read("../src/lib/pageRail.tsx")).toContain('root.setProperty("--cm-page-left-inline-on", "1");');

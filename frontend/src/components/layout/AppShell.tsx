@@ -40,7 +40,7 @@ import { useFxRack } from "../../lib/useFxRack";
 import { usePlayHistory } from "../../lib/usePlayHistory";
 import { useDeckRescue } from "../../lib/useDeckRescue";
 import { useAnyWindowOpen } from "../../lib/openWindows";
-import { useSeeThroughChrome, watchDockCorner } from "../../lib/seeThrough";
+import { useSeeThroughChrome, watchDockCorners } from "../../lib/seeThrough";
 import { useRestoreOutcome } from "../../lib/useRestoreOutcome";
 import { useUpdateCheck } from "../../lib/updateCheck";
 import { useLaunchBackupWarning } from "../../lib/launchNotice";
@@ -119,8 +119,6 @@ export default function AppShell({ children }: { children: ReactNode }) {
       root.setProperty("--cm-solid-left", `${Math.round(page.left)}px`);
       root.setProperty("--cm-solid-width", `${Math.round(page.width)}px`);
       root.setProperty("--cm-solid-bottom", `${Math.round(page.bottom)}px`);
-      // The page's bottom right corner is rounded over the dock, never against the window's own bottom edge.
-      root.setProperty("--cm-solid-r", page.bottom < window.innerHeight - 1 ? "var(--radius-2xl)" : "0px");
       setWidths(prev => (prev.column === column && prev.left === left && prev.right === right ? prev : { column, left, right }));
     };
     measure(); // before the first paint, so the dock never starts in the wrong place
@@ -128,9 +126,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
     for (const el of els) observer.observe(el!);
     return () => observer.disconnect();
   }, []);
-  // The dock's rounded top left corner, for the see-through (two decks, unfolded: the only dock that has one).
+  // The dock's rounded top corners, for the see-through (two decks, unfolded: the only dock that has them).
   const dockRef = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => watchDockCorner(dockRef.current, mainRef.current, twoDeck && !dockCollapsed), [twoDeck, dockCollapsed]);
+  useLayoutEffect(() => watchDockCorners(dockRef.current, mainRef.current, twoDeck && !dockCollapsed), [twoDeck, dockCollapsed]);
   // A page's left panel standing in the left column (lib/pageRail.tsx), which then runs from top to bottom.
   const [leftOccupied, setLeftOccupied] = useState(false);
   const sides = dockSides(widths.column, widths.left, widths.right, twoDeck, leftOccupied);
@@ -226,7 +224,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           {/* Between the side columns (over the rail too in a narrow column): the lanes, and so the playhead, centre on the width left. */}
           {twoDeck && deckViewPosition === "top" && <div className={cn("min-w-0 [grid-row:1]", railTop ? "[grid-column:2]" : "[grid-column:2/4]")}><DeckViewSlot dockHeight={stackHeight} onHeight={IGNORE_PANEL_HEIGHT} position="top" /></div>}
           {/* ground over the aurora so page text stays legible */}
-          <main ref={mainRef} data-page-main className="min-h-0 min-w-0 overflow-hidden bg-cm-bg/30 [grid-area:2/2] light:bg-transparent">
+          <main ref={mainRef} className="min-h-0 min-w-0 overflow-hidden bg-cm-bg/30 [grid-area:2/2] light:bg-transparent">
             <PageRailContext.Provider value={rail}><PageLeftRailContext.Provider value={leftRail}>{children}</PageLeftRailContext.Provider></PageRailContext.Provider>
           </main>
           <div ref={railHost} data-page-rail className={cn("flex min-h-0 [grid-column:3] [&>*>*]:rounded-t-2xl", railRows)} />
@@ -237,8 +235,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
           {/* the dock between the side columns, beside one of them, or under the whole window (dockSides) — a grid row, never overlays */}
           <div ref={dockRef} data-dock-sides={sides} className={cn("relative z-20 min-w-0 [grid-row:5]", under, dockCollapsed && "cm-dock-fill border-t border-cm-line/20 bg-cm-bg-2/35 backdrop-blur-xl dark:border-white/8 dark:bg-cm-bg-2/60")} style={{ height: `${dockHeight}px` }}>
-            {/* The page's ground behind deck A's rounded top corner (index.css `.cm-dock-wedge`; not shown outside the see-through). */}
-            <span aria-hidden data-dock-wedge className="cm-dock-wedge pointer-events-none absolute left-0 top-0 bg-cm-bg/30 light:bg-transparent" />
+            {/* The page's ground behind each rounded top corner (index.css `.cm-dock-wedge`; not shown outside the see-through). */}
+            <span aria-hidden data-dock-wedge="left" className="cm-dock-wedge pointer-events-none absolute left-0 top-0 bg-cm-bg/30 light:bg-transparent" />
+            <span aria-hidden data-dock-wedge="right" className="cm-dock-wedge pointer-events-none absolute right-0 top-0 bg-cm-bg/30 light:bg-transparent" />
             <DeckDock
               height={playerHeight}
               isDragging={isPlayerDragging}

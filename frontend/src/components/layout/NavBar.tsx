@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, type ReactElement } from "react";
 import { createPortal } from "react-dom";
 import { NavLink } from "react-router-dom";
 import { cn } from "../../lib/cn";
@@ -8,6 +8,7 @@ import { useSeeThroughOn } from "../../lib/seeThrough";
 import { openSettingsFromClick, SETTINGS_PATH } from "../../lib/settingsWindow";
 import { useWindowOpen } from "../../lib/openWindows";
 import { useNavAutoHide } from "../../lib/useNavAutoHide";
+import { Tip } from "../ui/tooltip";
 
 type NavIcon = typeof Search;
 export type NavBarItem = { to: string; label: string; short: string; icon: NavIcon };
@@ -16,8 +17,10 @@ export type NavBarGroup = { items: NavBarItem[] };
 /* An item is its icon in a tile over a one-word caption. The page you are on has the tile in the selection tint
    and its caption in cyan, and so has «Αναζήτηση» or «Ρυθμίσεις» while its window is open (`data-open`); nothing
    else is coloured. The full page name is the item's accessible name; no tooltip, not even the native one (the owner,
-   2026-12-03): the caption names the page. */
+   2026-12-03): the caption names the page. The horizontal bar at the bottom is icons only (the owner, 2026-12-04:
+   an 18 px icon over an 11 px caption looked wrong there): a 36 px tile per page, its full name in the app's tooltip. */
 const ITEM = "group/nav flex w-[72px] shrink-0 flex-col items-center gap-px rounded-lg py-0.5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cm-cyan";
+const ICON_ITEM = "group/nav flex shrink-0 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan";
 const TILE = "flex size-9 items-center justify-center rounded-lg text-cm-muted transition-colors duration-150 group-hover/nav:bg-cm-contrast/8 group-hover/nav:text-cm-text group-aria-[current=page]/nav:bg-cm-cyan/15 group-aria-[current=page]/nav:text-cm-cyan group-data-open/nav:bg-cm-cyan/15 group-data-open/nav:text-cm-cyan";
 const CAPTION = "max-w-full truncate px-0.5 text-2xs leading-4 text-cm-muted transition-colors duration-150 group-hover/nav:text-cm-text group-aria-[current=page]/nav:font-medium group-aria-[current=page]/nav:text-cm-cyan group-data-open/nav:font-medium group-data-open/nav:text-cm-cyan";
 
@@ -25,7 +28,7 @@ function Face({ icon: Icon, short, small }: { icon: NavIcon; short: string; smal
   return (
     <>
       <span className={TILE}><Icon className={small ? "size-4.5" : "size-6.75"} aria-hidden="true" /></span>
-      <span className={CAPTION}>{short}</span>
+      {!small && <span className={CAPTION}>{short}</span>}
     </>
   );
 }
@@ -41,21 +44,26 @@ export interface NavBarProps {
 export function NavBarEntries({ groups, vertical, onSearch }: Pick<NavBarProps, "groups" | "onSearch"> & { vertical: boolean }) {
   const paletteOpen = useWindowOpen("palette");
   const settingsOpen = useWindowOpen("settings");
-  const line = (key: string) => <span key={key} aria-hidden className={vertical ? "my-1 h-px w-8 shrink-0 bg-cm-contrast/10" : "mx-1 h-8 w-px shrink-0 self-center bg-cm-contrast/10"} />;
+  const line = (key: string) => <span key={key} aria-hidden className={vertical ? "my-1 h-px w-8 shrink-0 bg-cm-contrast/10" : "mx-1 h-6 w-px shrink-0 self-center bg-cm-contrast/10"} />;
+  const itemClass = vertical ? ITEM : ICON_ITEM;
+  // Icons only: the name shows in a tooltip over the bar. With captions there is none.
+  const named = (key: string, name: string, node: ReactElement) => (vertical ? node : <Tip key={key} text={name}>{node}</Tip>);
   return (
     <>
       {groups.flatMap((group, at) => [
         ...(at > 0 ? [line(`line-${at}`)] : []),
-        ...group.items.map(item => (
-          <NavLink key={item.to} to={item.to} onClick={event => openSettingsFromClick(event, item.to)} aria-label={item.label} className={ITEM}
+        ...group.items.map(item => named(item.to, item.label, (
+          <NavLink key={item.to} to={item.to} onClick={event => openSettingsFromClick(event, item.to)} aria-label={item.label} className={itemClass}
             data-open={item.to === SETTINGS_PATH && settingsOpen ? "" : undefined}>
             <Face icon={item.icon} short={item.short} small={!vertical} />
           </NavLink>
-        )),
+        ))),
       ])}
       {line("line-end")}
-      <button type="button" onClick={onSearch} aria-label="Αναζήτηση (⌘K)" className={ITEM}
-        data-open={paletteOpen ? "" : undefined}><Face icon={Search} short="Αναζήτηση" small={!vertical} /></button>
+      {named("search", "Αναζήτηση (⌘K)", (
+        <button type="button" onClick={onSearch} aria-label="Αναζήτηση (⌘K)" className={itemClass}
+          data-open={paletteOpen ? "" : undefined}><Face icon={Search} short="Αναζήτηση" small={!vertical} /></button>
+      ))}
     </>
   );
 }
@@ -129,7 +137,7 @@ export default function NavBar({ groups, position, autoHide, onSearch }: NavBarP
         className={cn(PANEL, vertical ? "flex flex-col overflow-hidden" : "overflow-x-auto overflow-y-hidden", hidden && HIDDEN[position])}>
         {/* A bar taller than its place scrolls and fades inside the panel: with the fade on the panel itself, its border
             and rounded corners faded away with the list's end (seen in the Mac app, 2026-12-04). */}
-        <nav aria-label="Πλοήγηση" className={vertical ? "scroll-fade-y flex min-h-0 flex-col items-center gap-0.5 overflow-y-auto overflow-x-hidden [scrollbar-width:none]" : "flex items-start gap-0.5"}>{entries}</nav>
+        <nav aria-label="Πλοήγηση" className={vertical ? "scroll-fade-y flex min-h-0 flex-col items-center gap-0.5 overflow-y-auto overflow-x-hidden [scrollbar-width:none]" : "flex items-center gap-1"}>{entries}</nav>
       </aside>
     </div>,
     document.body,

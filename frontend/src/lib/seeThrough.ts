@@ -47,17 +47,16 @@ export function useSeeThroughChrome(): void {
   }, []);
 }
 
-const DOCK_CORNER = ["--cm-dock-left", "--cm-dock-top", "--cm-dock-wedge-l"] as const;
+const DOCK_CORNERS = ["--cm-dock-left", "--cm-dock-right", "--cm-dock-top", "--cm-dock-wedge-l", "--cm-dock-wedge-r"] as const;
 
 /**
- * Where the dock's rounded top left corner stands, for the see-through mask and `.cm-dock-wedge` (index.css): on that
- * side the dock is a rounded sheet over the page (the owner, 2026-12-04), so the bit outside the corner continues the
- * page's ground when the page stands right over it. `rounded` is false with one deck or a folded dock (no rounded
- * corner); a corner under a side column, or with a mix strip or a bottom deck panel between page and dock, gets no bit
- * either. The right corner is the page's (rounded, with the see-through in the notch) and needs nothing from here.
+ * Where the dock's two rounded top corners stand, for the see-through mask and `.cm-dock-wedge` (index.css): the dock is
+ * a rounded sheet over the page (the owner, 2026-12-04), so the bit outside a corner continues the page's ground when
+ * the page stands right over that corner. `rounded` is false with one deck or a folded dock (no rounded corners); a
+ * corner under a side column, or with a mix strip or a bottom deck panel between page and dock, gets no bit either.
  * Returns what stops it and removes the measurements.
  */
-export function watchDockCorner(dock: HTMLElement | null, page: HTMLElement | null, rounded: boolean): (() => void) | undefined {
+export function watchDockCorners(dock: HTMLElement | null, page: HTMLElement | null, rounded: boolean): (() => void) | undefined {
   if (!dock || !page || typeof ResizeObserver === "undefined") return undefined;
   const root = document.documentElement.style;
   const px = (value: number) => `${Math.round(value)}px`;
@@ -66,14 +65,16 @@ export function watchDockCorner(dock: HTMLElement | null, page: HTMLElement | nu
     const p = page.getBoundingClientRect();
     const over = rounded && Math.abs(p.bottom - d.top) <= 1;
     root.setProperty("--cm-dock-left", px(d.left));
+    root.setProperty("--cm-dock-right", px(d.right));
     root.setProperty("--cm-dock-top", px(d.top));
     root.setProperty("--cm-dock-wedge-l", over && d.left >= p.left - 1 && d.left < p.right ? "var(--radius-2xl)" : "0px");
+    root.setProperty("--cm-dock-wedge-r", over && d.right <= p.right + 1 && d.right > p.left ? "var(--radius-2xl)" : "0px");
   };
   note();
   const observer = new ResizeObserver(note);
   observer.observe(dock);
   observer.observe(page);
-  return () => { observer.disconnect(); for (const name of DOCK_CORNER) root.removeProperty(name); };
+  return () => { observer.disconnect(); for (const name of DOCK_CORNERS) root.removeProperty(name); };
 }
 
 const DECK_SHAPE = ["--cm-deck-w", "--cm-deck-top", "--cm-deck-mid", "--cm-deck-bottom", "--cm-deck-r", "--cm-deck-screen-r", "--cm-deck-edge-l", "--cm-deck-edge-r"] as const;

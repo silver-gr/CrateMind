@@ -135,7 +135,7 @@ test("the list grows with what it holds, down to the dock (and the nav bar float
   const root = (vars: Record<string, string>) => ({ style: { getPropertyValue: (name: string) => vars[name] ?? "" } }) as unknown as HTMLElement;
   expect(bottomRoom(root({}))).toBe(0);
   expect(bottomRoom(root({ "--cm-player-height": "248px" }))).toBe(248);
-  expect(bottomRoom(root({ "--cm-player-height": "248px", "--cm-dock-clearance": "5.75rem" }))).toBe(248 + NAV_BAR_BOTTOM_LIFT);
+  expect(bottomRoom(root({ "--cm-player-height": "248px", "--cm-dock-clearance": "4.5rem" }))).toBe(248 + NAV_BAR_BOTTOM_LIFT);
   const source = readFileSync(new URL("../src/components/SearchSuggestions.tsx", import.meta.url), "utf8");
   // No fixed cap; it never flips up over the deck lanes.
   expect(source).toContain("max-h-(--radix-popover-content-available-height)");
