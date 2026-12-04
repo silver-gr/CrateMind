@@ -108,9 +108,8 @@ export default function KeyHarmony() {
     .sort((a, b) => stats!.counts[b] - stats!.counts[a]);
 
   return (
-    <div className="scroll-fade-b h-full overflow-y-auto" aria-busy={loading}>
+    <div className="flex h-full flex-col" aria-busy={loading}>
       <PageHeader
-        sticky
         icon={KeyRound}
         title="Key & Harmony"
         subtitle="Εξερεύνησε τα keys σου και βρες αρμονικά ταιριάσματα."
@@ -123,6 +122,8 @@ export default function KeyHarmony() {
         </>}
       />
 
+      {/* The body scrolls under the header's edge, never behind it: the header is see-through in the Mac app (the owner, 2026-12-04). */}
+      <div className="scroll-fade-y min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto max-w-7xl space-y-5 px-4 pt-5 pb-28 sm:px-6">
         {error ? (
           <div role="alert">
@@ -217,6 +218,7 @@ export default function KeyHarmony() {
             )}
           </>
         )}
+      </div>
       </div>
     </div>
   );

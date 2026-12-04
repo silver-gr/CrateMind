@@ -119,7 +119,7 @@ test("the Library's left panel has compact tabs: icons, the open tab's caption, 
   expect(panel).toContain('<PanelTabs compact tabs={LIBRARY_PANEL_TAB_LABELS} value={tab} ariaLabel="Καρτέλες πλαϊνής στήλης" />');
   expect(panel).toContain("min: LEFT_PANEL_WIDTH,");
   expect(read("../src/lib/pageRail.tsx")).toContain("export const LEFT_PANEL_WIDTH = 270;");
-  // The inspector's tabs are compact too, and it opens at 325 px (the three «Φωνή» chips on one row).
+  // The inspector's tabs are compact too, and it opens at 330 px (the three «Φωνή» chips on one row).
   expect(read("../src/pages/Library.tsx")).toContain("initial: INSPECTOR_WIDTH,");
-  expect(read("../src/lib/pageRail.tsx")).toContain("export const INSPECTOR_WIDTH = 325;");
+  expect(read("../src/lib/pageRail.tsx")).toContain("export const INSPECTOR_WIDTH = 330;");
 });

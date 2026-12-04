@@ -171,9 +171,11 @@ export default function EnergyMaps() {
   const empty = !loading && total === 0;
 
   return (
-    <div ref={containerRef} className="h-full overflow-y-auto overflow-x-hidden">
-      <PageHeader sticky icon={BarChart3} title={energyMapTitle(profile)} subtitle={copy.subtitle} />
+    <div className="flex h-full flex-col">
+      <PageHeader icon={BarChart3} title={energyMapTitle(profile)} subtitle={copy.subtitle} />
 
+      {/* The body scrolls under the header's edge, never behind it: the header is see-through in the Mac app (the owner, 2026-12-04). */}
+      <div ref={containerRef} className="scroll-fade-y min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
       <div className="space-y-6 px-6 pt-5 pb-10">
         {empty ? (
           // No track at all: how to add music. (The page's own words stay for a state that could not be read.)
@@ -279,6 +281,7 @@ export default function EnergyMaps() {
             </div>
           </>
         )}
+      </div>
       </div>
     </div>
   );

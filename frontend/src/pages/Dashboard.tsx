@@ -501,11 +501,10 @@ export default function Dashboard() {
   const pinnedCrates = quickLists(crates);
 
   return (
-    <div ref={containerRef} className="h-full overflow-y-auto overflow-x-hidden">
+    <div className="flex h-full flex-col">
       {trackMenuDialogs}
 
       <PageHeader
-        sticky
         icon={LayoutDashboard}
         title="Πίνακας"
         subtitle="Βρες το σωστό track πριν χαθεί η στιγμή"
@@ -547,6 +546,8 @@ export default function Dashboard() {
         }
       />
 
+      {/* The body scrolls under the header's edge, never behind it: the header is see-through in the Mac app (the owner, 2026-12-04). */}
+      <div ref={containerRef} className="scroll-fade-y min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
       <div className="space-y-6 px-6 pt-5 pb-10">
 
         {/* An empty library: how to add music, before a page of zeros (nothing for a library with tracks). */}
@@ -1112,6 +1113,7 @@ export default function Dashboard() {
 
           </div>
         </div>
+      </div>
       </div>
     </div>
   );
