@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import {
-  LIBRARY_SIDE_BY_SIDE_MIN, deckMatchTerms, hasSortToken, librarySideBySide, sessionPlayedIds, termsActive, toggleTerms, totalDurationLabel,
+  LIBRARY_SIDE_BY_SIDE_MIN, deckMatchTerms, hasSortToken, librarySideBySide, playedAt, playedDay, playedWhen, sessionPlayedIds, termsActive, toggleTerms,
+  totalDurationLabel,
 } from "../src/lib/libraryExtras";
 import { parseQueryChips } from "../src/lib/queryChips";
 import type { PlayHistoryEntry, Track } from "../src/lib/types";
@@ -130,4 +131,37 @@ test("the Library's inspector goes to the shell's rail only side by side", () =>
   const library = readFileSync(new URL("../src/pages/Library.tsx", import.meta.url), "utf8");
   expect(library).toContain("<PageRail inline={!wide}>");
   expect(library).not.toContain("@min-[56rem]");
+});
+
+describe("the «Παίχτηκε» column's date", () => {
+  test("a stored play time with no offset is UTC, and the day shown is the local one", () => {
+    // 23:30 UTC on the 4th is 01:30 on the 5th in Athens: a set played after midnight belongs to the new day.
+    expect(playedDay("2026-12-04T23:30:00", "Europe/Athens")).toBe("2026-12-05");
+    expect(playedDay("2026-12-04T23:30:00.123456", "Europe/Athens")).toBe("2026-12-05");
+    expect(playedDay("2026-12-04T23:30:00", "UTC")).toBe("2026-12-04");
+    // A string that carries its own offset is taken as written.
+    expect(playedAt("2026-12-04T23:30:00Z")?.getTime()).toBe(playedAt("2026-12-04T23:30:00")?.getTime());
+    expect(playedAt("2026-12-05T01:30:00+02:00")?.getTime()).toBe(playedAt("2026-12-04T23:30:00")?.getTime());
+  });
+
+  test("never played, or an unreadable value, gives nothing to show", () => {
+    for (const none of [null, undefined, "", "not a date"]) {
+      expect(playedDay(none)).toBeNull();
+      expect(playedWhen(none)).toBeUndefined();
+    }
+  });
+
+  test("the tooltip adds the time, and the table uses both", () => {
+    expect(playedWhen("2026-12-04T23:30:00", "Europe/Athens")).toMatch(/5 Δεκ 2026.*01:30/);
+    const table = readFileSync(new URL("../src/components/TrackTable.tsx", import.meta.url), "utf8");
+    expect(table).toContain('id === "last" ? playedDay(t.last_played_at) ?? "ποτέ"');
+    expect(table).toContain('id === "last" ? playedWhen(t.last_played_at) : undefined');
+    const columns = readFileSync(new URL("../src/lib/tablePreferences.ts", import.meta.url), "utf8");
+    expect(columns).toContain('{ id: "last", label: "Παίχτηκε", width: 97, sortKey: "last", hidden: true },');
+    // The play count stands beside it, sorted by the same history-fed fields.
+    expect(columns).toContain('{ id: "plays", label: "Plays", width: 56, sortKey: "plays", hidden: true },');
+    expect(table).toContain('id === "plays" ? (t.play_count ? String(t.play_count) : "—")');
+    const sort = readFileSync(new URL("../src/lib/trackSort.ts", import.meta.url), "utf8");
+    expect(sort).toContain('case "plays":\n      return t.play_count || null;');
+  });
 });

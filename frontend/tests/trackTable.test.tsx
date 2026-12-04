@@ -119,7 +119,7 @@ describe("TrackTable candidate panel layout", () => {
     const cells = html.match(/role="cell"/g) ?? [];
     expect(cells).toHaveLength(headers.length + 1); // plus the overlay with the play button
     expect(html).toContain("Δημιουργήθηκε");
-    expect(html).toContain("Τελευταίο");
+    expect(html).toContain("Παίχτηκε");
     expect(html).toContain("Είδος");
     expect(html).not.toContain("Ενέργεια");
     expect(html).not.toContain("Ρόλος");

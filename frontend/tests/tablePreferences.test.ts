@@ -34,7 +34,7 @@ describe("Library column preferences", () => {
   test("defaults hide only valence, genre, created date, and last-played date", () => {
     const preferences = readTablePreferences(null);
     expect(Object.entries(preferences.visibility).filter(([, visible]) => !visible).map(([id]) => id))
-      .toEqual(["valence", "genre", "last", "created"]);
+      .toEqual(["valence", "genre", "last", "plays", "created"]);
     expect(preferences.visibility.melody).toBe(true);
     expect(preferences.visibility.weirdness).toBe(true);
   });

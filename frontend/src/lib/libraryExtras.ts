@@ -113,6 +113,31 @@ export function sessionPlayedIds(plays: readonly PlayHistoryEntry[], sinceMs: nu
 }
 
 /** The page width (inspector included) from which the Library shows its table and inspector side by side; narrower, they stack. */
+/**
+ * A stored play time as a moment. The backend keeps UTC and sends it without an offset («2026-12-04T23:30:00»), which
+ * a browser would read as local time: such a string is read as UTC.
+ */
+export function playedAt(iso: string | null | undefined): Date | null {
+  if (!iso) return null;
+  const ms = Date.parse(/(Z|[+-]\d\d:?\d\d)$/.test(iso) ? iso : `${iso}Z`);
+  return Number.isNaN(ms) ? null : new Date(ms);
+}
+
+/** The local calendar day of a play, «2026-12-05» (a set played after midnight belongs to the new day), or null. */
+export function playedDay(iso: string | null | undefined, timeZone?: string): string | null {
+  const at = playedAt(iso);
+  return at ? at.toLocaleDateString("sv-SE", timeZone ? { timeZone } : undefined) : null;
+}
+
+/** The day and the time of a play, for a cell's tooltip («5 Δεκ 2026, 01:30»). */
+export function playedWhen(iso: string | null | undefined, timeZone?: string): string | undefined {
+  const at = playedAt(iso);
+  if (!at) return undefined;
+  const zone = timeZone ? { timeZone } : {};
+  const day = at.toLocaleDateString("el-GR", { day: "numeric", month: "short", year: "numeric", ...zone });
+  return `${day}, ${at.toLocaleTimeString("el-GR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", ...zone })}`;
+}
+
 export const LIBRARY_SIDE_BY_SIDE_MIN = 896;
 
 /**

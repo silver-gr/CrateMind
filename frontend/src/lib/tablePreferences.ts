@@ -28,7 +28,10 @@ export const LIBRARY_COLUMNS = [
   { id: "substyle", label: "Υποείδος", width: 96, sortKey: "substyle" },
   { id: "soundcloud-plays", label: "SC Plays", width: 65, sortKey: "soundcloud_plays" },
   { id: "soundcloud-likes", label: "SC Likes", width: 64, sortKey: "soundcloud_likes" },
-  { id: "last", label: "Τελευταίο", width: 74, sortKey: "last", hidden: true },
+  // The last recorded play (the play history bumps `last_played_at`); «Παίχτηκε» beside «Προστέθηκε» since 2026-12-04.
+  { id: "last", label: "Παίχτηκε", width: 97, sortKey: "last", hidden: true },
+  // How many plays the history holds for the track (`play_count`), named as the «SC Plays» column beside it is.
+  { id: "plays", label: "Plays", width: 56, sortKey: "plays", hidden: true },
   { id: "added", label: "Προστέθηκε", width: 97, sortKey: "added" },
   { id: "created", label: "Δημιουργήθηκε", width: 81, sortKey: "created", hidden: true },
 ] as const satisfies ReadonlyArray<{ id: string; label: string; width: number; minWidth?: number; sortKey?: SortKey; hidden?: boolean }>;

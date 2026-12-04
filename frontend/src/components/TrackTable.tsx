@@ -9,6 +9,7 @@ import { useStructureSummaries } from "../lib/trackStructureStore";
 import { cn } from "../lib/cn";
 import { ChevronDown, ChevronRight, ChevronUp, ListFilter, Play, Plus, ThumbsUp } from "../lib/icons";
 import type { SoundCloudListTrack, Track } from "../lib/types";
+import { playedDay, playedWhen } from "../lib/libraryExtras";
 import { isBpmGroupEnd, isKeyGroupEnd, type SortKey } from "../lib/trackSort";
 import type { GroupRow } from "../lib/libraryGrouping";
 import { Artwork } from "./ui/Artwork";
@@ -637,16 +638,17 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                           : id === "substyle" ? valueLabel(t.psy_substyle || t.artist_substyle) || "—"
                           : id === "soundcloud-plays" ? fmtCount(soundCloudTrack.soundcloud_playback_count)
                           : id === "soundcloud-likes" ? fmtCount(soundCloudTrack.soundcloud_likes_count)
-                          : id === "last" ? t.last_played_at?.slice(5, 10) || "ποτέ"
+                          : id === "last" ? playedDay(t.last_played_at) ?? "ποτέ"
+                          : id === "plays" ? (t.play_count ? String(t.play_count) : "—")
                           : id === "added" ? t.imported_at?.slice(0, 10) || "—"
                           : fmtEpoch(t.created_time);
                         // A substyle shown from the artist's confirmed genre reads fainter than the track's own.
                         const fromArtist = id === "substyle" && !t.psy_substyle && !!t.artist_substyle;
                         return (
-                          <div key={id} role="cell" title={fromArtist ? "Από το επιβεβαιωμένο είδος του καλλιτέχνη" : undefined} className={cn(
+                          <div key={id} role="cell" title={fromArtist ? "Από το επιβεβαιωμένο είδος του καλλιτέχνη" : id === "last" ? playedWhen(t.last_played_at) : undefined} className={cn(
                             CELL_CLASS, "text-2xs tabular-nums",
                             id === "last" || id === "added" || id === "created" || fromArtist ? "text-cm-faint" : "text-cm-muted",
-                            id.startsWith("soundcloud-") && "font-mono",
+                            (id.startsWith("soundcloud-") || id === "plays") && "font-mono",
                             id === "last" && "flex h-full items-center justify-center",
                             id === "last" && GRID_BORDER_L,
                           )}>{value}</div>

@@ -26,6 +26,7 @@ export type SortKey =
   | "soundcloud_plays"
   | "soundcloud_likes"
   | "last"
+  | "plays"
   | "added"
   | "modified"
   | "created";
@@ -103,6 +104,8 @@ function cellValue(t: Track, key: SortKey): number | string | null {
       return (t as SoundCloudListTrack).soundcloud_likes_count ?? null;
     case "last":
       return t.last_played_at || null; // ISO strings sort chronologically
+    case "plays":
+      return t.play_count || null; // never played sorts with the tracks that have no value
     case "added":
       return t.imported_at || null;
     case "modified":
