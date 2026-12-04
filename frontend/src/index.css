@@ -1041,6 +1041,8 @@ body {
 /* The wordmark's type alone, for the echoes that trail behind it (components/ui/EchoText.tsx): they are plain coloured
    copies of the word and must set exactly as it does. */
 .cm-wordmark-type { font-family: "Geist Variable", var(--font-sans); font-weight: 800; letter-spacing: -0.02em; }
+/* The large wordmark of a wide top bar: its capitals and ascenders reach the 40 px bar's top and bottom. */
+.cm-wordmark-big { font-size: 50px; line-height: 1; }
 .cm-wordmark {
   --cm-wordmark-glint: oklch(1 0 0 / 0.92);
   font-family: "Geist Variable", var(--font-sans);

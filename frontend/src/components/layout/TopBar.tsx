@@ -295,11 +295,22 @@ export default function TopBar() {
                 motion). Since 2026-12-04 it has echoes (React Bits EchoText, the owner's ask for something showier):
                 they fold into the word when the bar appears and trail out to the left, cyan to violet, as the pointer
                 comes near, with no frame drawn while nothing moves. Decoration that drags the window (nothing in it
-                takes the pointer); it drops out under 1,350 px, before anything the bar needs. */}
+                takes the pointer). It is set large (the owner, later that day: bold enough to reach the bar's top and
+                bottom, so the gradient and the glint read): 50 px in the 40 px bar (`cm-wordmark-big`, index.css), 2 px
+                down so its letters sit in the bar's middle. Under 1,750 px, where that width would run into the bar's
+                left group, the 16 px wordmark stands in, and under 1,350 px there is none. Each size is its own
+                EchoText, since the echoes' reach is in pixels; the hidden one has no box and does nothing. */}
             <div aria-hidden data-top-bar-wordmark className="pointer-events-none absolute inset-y-0 right-full mr-3 flex items-center px-1 @max-[1350px]/topbar:hidden">
-              <EchoText text="CrateMind" pinned still={reduceMotion} mode="both" direction="left" echoes={6} offset={4.5} lag={0.24} fade={0.7} blur={2}
-                cursorRadius={180} duration={900} clickBurst={false} echoColors={["var(--cm-cyan)", "var(--cm-violet)"]}
-                fontSize="inherit" fontWeight="inherit" className="cm-wordmark-type text-base leading-none" faceClassName="cm-wordmark" />
+              <span data-wordmark-size="large" className="cm-wordmark-big @max-[1750px]/topbar:hidden">
+                <EchoText text="CrateMind" pinned still={reduceMotion} mode="both" direction="left" echoes={6} offset={9} lag={0.24} fade={0.7} blur={4}
+                  cursorRadius={280} duration={900} clickBurst={false} echoColors={["var(--cm-cyan)", "var(--cm-violet)"]}
+                  fontSize="inherit" fontWeight="inherit" className="cm-wordmark-type leading-none" faceClassName="cm-wordmark" style={{ top: 2 }} />
+              </span>
+              <span data-wordmark-size="small" className="hidden text-base @max-[1750px]/topbar:block">
+                <EchoText text="CrateMind" pinned still={reduceMotion} mode="both" direction="left" echoes={6} offset={4.5} lag={0.24} fade={0.7} blur={2}
+                  cursorRadius={180} duration={900} clickBurst={false} echoColors={["var(--cm-cyan)", "var(--cm-violet)"]}
+                  fontSize="inherit" fontWeight="inherit" className="cm-wordmark-type leading-none" faceClassName="cm-wordmark" />
+              </span>
             </div>
             <LoudnessBarButton outside={outside} />
             {/* REC grows to the right, so the meter never moves; the controller status stands after it. */}
