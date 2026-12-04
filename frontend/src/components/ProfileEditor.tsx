@@ -4,7 +4,6 @@ import { hasProviderWorkflows, useCapabilities } from "../lib/capabilities";
 import { nativeAction } from "../lib/desktopRuntime";
 import { toast } from "sonner";
 import { api } from "../lib/api";
-import { PLAY_LOGGED } from "../lib/playHistory";
 import { cn } from "../lib/cn";
 import { usePlayer } from "../lib/player";
 import type { Facet, FacetValue, Profile, SoundCloudTrackDetail } from "../lib/types";
@@ -23,6 +22,7 @@ import { SoundCloudCard } from "./SoundCloudCard";
 import CanonicalTrackCard from "./CanonicalTrackCard";
 import { TrackNotes } from "./TrackNotes";
 import { DjOptionalPanel, DjRatingPanel, DjTrackFacts, STATUS_TONE } from "./DjRatingPanel";
+import { MeasuredFactChips } from "./MeasuredFacts";
 import { usePref } from "../lib/prefs";
 import { keyColor, fallbackKey, keySourceText } from "../lib/camelot";
 import { bpmColor } from "../lib/bpmColor";
@@ -37,11 +37,9 @@ import { Badge } from "@/components/ui/badge";
 import {
   Play,
   Plus,
-  CheckCircle2,
   Save,
   Loader2,
   X,
-  Clock,
   ChevronRight,
   Workflow,
 } from "../lib/icons";
@@ -113,8 +111,6 @@ export default function ProfileEditor({
   const tempoSource = bpmSource(detail.track);
   const axes = numFields();
   const secondaryAxes = axes.slice(4);
-  const lastPlayedAt = detail.track.last_played_at;
-  const playCount = detail.track.play_count;
   const tagCount = detail.tags.length;
 
   useEffect(() => {
@@ -196,6 +192,71 @@ export default function ProfileEditor({
     </SpecularButton>
   );
 
+  // The track's vocabularies and free tags: in the «Προαιρετικά» card for a DJ, in the folding panel in therapy.
+  const tagsBlock = (
+    <>
+          {facets.length > 0 && (
+            <div className="mb-3 wrap-anywhere border-b border-cm-line/15 pb-3 [&_button]:max-w-full [&_button]:wrap-anywhere">
+              <FacetEditor
+                facets={facets}
+                selected={new Set(detail.tags.map(t => t.id))}
+                onToggle={(facet, value, next) => void toggleFacet(facet, value, next)}
+                disabled={facetBusy}
+              />
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {detail.tags.filter(t => !t.category || !facetKeys.has(t.category)).map((t) => (
+              <Badge
+                key={t.id}
+                variant="outline"
+                className="max-w-full min-w-0 gap-1 border-cm-contrast/10 bg-cm-contrast/5 px-2.5 py-1 text-xs font-normal whitespace-normal text-cm-text"
+              >
+                <span className="min-w-0 wrap-anywhere">{tagDisplayName(t)}</span>
+                <button
+                  className="shrink-0 cursor-pointer text-cm-faint transition hover:text-cm-rose"
+                  title="Αφαίρεση tag"
+                  aria-label={`Αφαίρεση tag ${tagDisplayName(t)}`}
+                  onClick={async () => {
+                    try {
+                      await api.removeTag(detail.track.id, t.id);
+                    } catch (error) {
+                      toast.error(apiMessage(error));
+                      return;
+                    }
+                    await onSaved();
+                  }}
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </Badge>
+            ))}
+            <div className="inline-flex items-center gap-1 rounded-full border surface-field px-2 py-1 transition focus-within:border-cm-cyan/40">
+              <Plus className="h-3 w-3 text-cm-faint" />
+              <input
+                value={newTag}
+                onChange={(e) => setNewTag(e.target.value)}
+                onKeyDown={async (e) => {
+                  if (e.key === "Enter" && newTag.trim()) {
+                    try {
+                      await api.assignTag(detail.track.id, newTag.trim());
+                    } catch (error) {
+                      toast.error(apiMessage(error));
+                      return;
+                    }
+                    setNewTag("");
+                    await onSaved();
+                  }
+                }}
+                placeholder="tag"
+                aria-label="Προσθήκη tag"
+                className="w-20 bg-transparent text-xs text-cm-text outline-none placeholder:text-cm-faint"
+              />
+            </div>
+          </div>
+    </>
+  );
+
   return (
     <div className="min-w-0 space-y-3 pb-3 text-sm">
       <GlassPanel strong className="min-w-0 p-3">
@@ -247,7 +308,7 @@ export default function ProfileEditor({
         <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5 font-mono text-xs">
           {/* The key first, so the two filled pills stand together and the BPM's buttons stay beside the BPM (the owner, 2026-12-05). */}
           {keyColor(detail.track.key_text, fallbackKey(detail.track))
-            ? <KeyPill track={detail.track} format={keyFormat} title={keySourceText(detail.track)} className="rounded-md px-2 leading-[22px]" />
+            ? <KeyPill track={detail.track} format={keyFormat} title={keySourceText(detail.track)} tip className="rounded-md px-2 leading-[22px]" />
             : (
               <span className="min-w-0 max-w-full wrap-anywhere rounded-md border border-cm-contrast/10 bg-cm-contrast/5 px-2 py-0.5 text-cm-muted" title={keySourceText(detail.track)}>
                 <KeyLabel track={detail.track} format={keyFormat} />
@@ -265,6 +326,8 @@ export default function ProfileEditor({
             </span>
           )}
         </div>
+        {/* Loudness, mix readiness and the longest break, as chips under the pills (DJ profile; the owner, 2026-12-05). */}
+        {!therapy && <MeasuredFactChips track={detail.track} />}
 
         {/* Provenance indicator when BPM or Key originates from algorithmic audio analysis */}
         {((tempoSource != null && tempoSource !== "metadata") ||
@@ -280,7 +343,7 @@ export default function ProfileEditor({
           </div>
         )}
 
-        {/* The DJ profile's sub-genre and measured facts stand here, right under the key and the BPM (the owner, 2026-12-05). */}
+        {/* The DJ profile's sub-genre stands here, under the pills and the measured chips (the owner, 2026-12-05). */}
         {!therapy && <DjTrackFacts detail={detail} substyles={SUBSTYLES} substyleInfo={SUBSTYLE_INFO} />}
 
         {/* One compact row (the owner, 2026-12-05): play as an icon, then the two deck loads. «Flow Finder» stands beside the
@@ -375,10 +438,14 @@ export default function ProfileEditor({
       ) : (
         <>
           <DjRatingPanel detail={detail} />
-          <DjOptionalPanel detail={detail} />
+          <DjOptionalPanel detail={detail}>{tagsBlock}</DjOptionalPanel>
         </>
       )}
 
+      {/* Therapy keeps the folding panel (its «Λεπτομέρειες αξιολόγησης» and the tags); in the DJ profile the tags and
+          vocabularies stand in the «Προαιρετικά» card. The play-history section and its «Καταγραφή αναπαραγωγής» button
+          are gone (the owner, 2026-12-05): the decks log plays, and the table's «Παίχτηκε» and «Plays» columns show them. */}
+      {therapy && (
       <GlassPanel className="min-w-0 divide-y divide-cm-line/15 [&>details:has(>summary:hover)]:border-transparent [&>details:has(+details>summary:hover)]:border-transparent [&>details:has(>summary:hover)+details]:border-transparent">
         {therapy && secondaryAxes.length > 0 && (
           <InspectorSection title="Λεπτομέρειες αξιολόγησης" description={secondaryAxes.map((field) => field.label).join(" · ")}>
@@ -388,97 +455,13 @@ export default function ProfileEditor({
           </InspectorSection>
         )}
 
-        {/* MEMORY — play history + log a play */}
-        <InspectorSection
-          title="Ιστορικό αναπαραγωγής"
-          description={playCount === 0 ? "Χωρίς καταγεγραμμένες αναπαραγωγές" : `${countFormat.format(playCount)} ${playCount === 1 ? "αναπαραγωγή" : "αναπαραγωγές"}`}
-        >
-          <div className="space-y-2">
-            {lastPlayedAt && (
-              <p className="flex items-center gap-1.5 text-xs text-cm-muted">
-                <Clock aria-hidden="true" className="size-3 shrink-0" />
-                Τελευταία αναπαραγωγή {lastPlayedAt.slice(0, 10)}
-              </p>
-            )}
-            <button
-              onClick={async () => {
-                await api.logPlay(detail.track.id);
-                window.dispatchEvent(new Event(PLAY_LOGGED));
-                await onSaved();
-                toast.success("Καταγράφηκε η αναπαραγωγή");
-              }}
-              className="flex max-w-full cursor-pointer items-center gap-1.5 rounded-xl border border-cm-chartreuse/25 bg-cm-chartreuse/12 px-3 py-2 text-xs font-medium text-cm-chartreuse transition hover:border-cm-chartreuse/40 hover:bg-cm-chartreuse/20"
-            >
-              <CheckCircle2 className="size-3.5 shrink-0" />
-              Καταγραφή αναπαραγωγής
-            </button>
-          </div>
-        </InspectorSection>
-
         {/* TAGS — chips + add input */}
         <InspectorSection title="Tags και λεξιλόγια" description={tagCount > 0 ? `${countFormat.format(tagCount)} ${tagCount === 1 ? "tag" : "tags"}` : "Χωρίς tags"}>
-          {facets.length > 0 && (
-            <div className="mb-3 wrap-anywhere border-b border-cm-line/15 pb-3 [&_button]:max-w-full [&_button]:wrap-anywhere">
-              <FacetEditor
-                facets={facets}
-                selected={new Set(detail.tags.map(t => t.id))}
-                onToggle={(facet, value, next) => void toggleFacet(facet, value, next)}
-                disabled={facetBusy}
-              />
-            </div>
-          )}
-          <div className="flex flex-wrap items-center gap-1.5">
-            {detail.tags.filter(t => !t.category || !facetKeys.has(t.category)).map((t) => (
-              <Badge
-                key={t.id}
-                variant="outline"
-                className="max-w-full min-w-0 gap-1 border-cm-contrast/10 bg-cm-contrast/5 px-2.5 py-1 text-xs font-normal whitespace-normal text-cm-text"
-              >
-                <span className="min-w-0 wrap-anywhere">{tagDisplayName(t)}</span>
-                <button
-                  className="shrink-0 cursor-pointer text-cm-faint transition hover:text-cm-rose"
-                  title="Αφαίρεση tag"
-                  aria-label={`Αφαίρεση tag ${tagDisplayName(t)}`}
-                  onClick={async () => {
-                    try {
-                      await api.removeTag(detail.track.id, t.id);
-                    } catch (error) {
-                      toast.error(apiMessage(error));
-                      return;
-                    }
-                    await onSaved();
-                  }}
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              </Badge>
-            ))}
-            <div className="inline-flex items-center gap-1 rounded-full border surface-field px-2 py-1 transition focus-within:border-cm-cyan/40">
-              <Plus className="h-3 w-3 text-cm-faint" />
-              <input
-                value={newTag}
-                onChange={(e) => setNewTag(e.target.value)}
-                onKeyDown={async (e) => {
-                  if (e.key === "Enter" && newTag.trim()) {
-                    try {
-                      await api.assignTag(detail.track.id, newTag.trim());
-                    } catch (error) {
-                      toast.error(apiMessage(error));
-                      return;
-                    }
-                    setNewTag("");
-                    await onSaved();
-                  }
-                }}
-                placeholder="tag"
-                aria-label="Προσθήκη tag"
-                className="w-20 bg-transparent text-xs text-cm-text outline-none placeholder:text-cm-faint"
-              />
-            </div>
-          </div>
+          {tagsBlock}
         </InspectorSection>
 
       </GlassPanel>
+      )}
 
       {therapy && (footerTarget ? createPortal(saveAction, footerTarget) : <div className="pt-1">{saveAction}</div>)}
     </div>

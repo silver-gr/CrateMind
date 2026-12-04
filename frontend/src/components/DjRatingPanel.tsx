@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { statusAction, writeRating } from "../lib/fastRating";
 import { SUBSTYLE_ICON } from "../lib/icons";
 import { statusLabel, statusValues, valueLabel } from "../lib/labels";
@@ -10,7 +10,6 @@ import {
 } from "../lib/tasteProfile";
 import type { Profile, SoundCloudTrackDetail } from "../lib/types";
 import { GlossaryLink } from "./GlossaryLink";
-import { MeasuredFactRows } from "./MeasuredFacts";
 import { OldProfileFields } from "./OldProfileFields";
 import { ProfileSelect } from "./ProfileSelect";
 import { FloorRiskSwitch, VoiceChips } from "./TasteOptional";
@@ -57,7 +56,6 @@ export function restorable(profile: Partial<Profile> | null | undefined, action:
   return true;
 }
 
-const HEAD = "micro-label text-cm-faint";
 const CAPTION = "micro-caption text-cm-faint";
 
 /**
@@ -77,8 +75,8 @@ function useRatingWrite(detail: SoundCloudTrackDetail): (action: TagKeyAction) =
 /**
  * The DJ profile's rating card in the Library inspector («Αξιολόγηση κομματιού»): the status, the role right under it,
  * then the three band meters, with no group heads (the owner, 2026-12-05; four groups under heads before). The
- * sub-genre and the measured facts stand in the track card (`DjTrackFacts`), and voice, floor risk and the notes in a
- * card of their own (`DjOptionalPanel`). Therapy keeps ProfileEditor's sliders and «Αποθήκευση προφίλ».
+ * sub-genre (`DjTrackFacts`) and the measured facts (`MeasuredFactChips`) stand in the track card, and voice, floor
+ * risk, the tags and the notes in a card of their own (`DjOptionalPanel`). Therapy keeps ProfileEditor's sliders and «Αποθήκευση προφίλ».
  */
 export function DjRatingPanel({ detail }: { detail: SoundCloudTrackDetail }) {
   const profile = detail.profile;
@@ -133,8 +131,9 @@ export function DjRatingPanel({ detail }: { detail: SoundCloudTrackDetail }) {
   );
 }
 
-/** Voice, floor risk, the personal notes and the older fields, in a card of their own under the rating card. */
-export function DjOptionalPanel({ detail }: { detail: SoundCloudTrackDetail }) {
+/** Voice, floor risk, the track's vocabularies and tags (`children`, which the inspector owns), the personal notes and
+ *  the older fields, in a card of their own under the rating card: the order of «Χαρακτηρισμός tracks»' own column. */
+export function DjOptionalPanel({ detail, children }: { detail: SoundCloudTrackDetail; children?: ReactNode }) {
   const { track } = detail;
   const profile = detail.profile;
   const write = useRatingWrite(detail);
@@ -148,6 +147,12 @@ export function DjOptionalPanel({ detail }: { detail: SoundCloudTrackDetail }) {
       <SectionHeader className="mb-0">{GROUP_LABEL.optional}</SectionHeader>
       <VoiceChips value={profile?.vocal_density} onWrite={write} />
       <FloorRiskSwitch profile={profile} onWrite={write} />
+      {children && (
+        <div data-track-tags>
+          <span className={CAPTION}>Tags και λεξιλόγια</span>
+          <div className="mt-1.5">{children}</div>
+        </div>
+      )}
       <TrackNotes track={track} notes={notes} onChange={setNotes} plain
         onBlur={() => { if (notes !== storedNotes) write({ patch: { notes: notes || null }, label: "σημειώσεις", optimistic: false }); }} />
       <OldProfileFields profile={profile} onWrite={write} />
@@ -155,11 +160,7 @@ export function DjOptionalPanel({ detail }: { detail: SoundCloudTrackDetail }) {
   );
 }
 
-/**
- * The track card's own facts, under its key and BPM pills: the sub-genre, then «Μετρημένα» (LUFS when measured, «Mix»
- * and «Μεγαλύτερο break»). The BPM and the key are not repeated here: the pills right above show both, their source
- * in the tooltip and in the card's «Προέλευση» line.
- */
+/** The sub-genre picker, in the track card under its pills and measured chips (the owner, 2026-12-05; in the rating panel before). */
 export function DjTrackFacts({ detail, substyles, substyleInfo }: {
   detail: SoundCloudTrackDetail;
   /** The pickable sub-genres and their (i) texts (ProfileEditor's SUBSTYLES / SUBSTYLE_INFO). */
@@ -173,7 +174,7 @@ export function DjTrackFacts({ detail, substyles, substyleInfo }: {
   const artistSubstyle = track.artist_substyle;
 
   return (
-    <div data-track-facts className="mt-3 space-y-3 border-t border-cm-border pt-3">
+    <div data-track-facts className="mt-3 border-t border-cm-border pt-3">
       <ProfileSelect
         label="Υποείδος"
         value={substyle}
@@ -183,18 +184,6 @@ export function DjTrackFacts({ detail, substyles, substyleInfo }: {
         placeholder={artistSubstyle ? `${valueLabel(artistSubstyle)} · από καλλιτέχνη` : undefined}
         onChange={v => { if (v !== substyle) write({ patch: { psy_substyle: v }, label: `υποείδος ${valueLabel(v)}`, optimistic: false }); }}
       />
-      <section aria-label={GROUP_LABEL.measured}>
-        <h3 className={HEAD}>{GROUP_LABEL.measured}</h3>
-        <dl className="mt-1.5 space-y-1.5 text-xs">
-          {track.loudness_lufs != null && (
-            <div className="flex items-baseline justify-between gap-3">
-              <dt className={CAPTION}>LUFS</dt>
-              <dd className="font-mono tabular-nums text-cm-text">{track.loudness_lufs.toFixed(1)}</dd>
-            </div>
-          )}
-          <MeasuredFactRows track={track} />
-        </dl>
-      </section>
     </div>
   );
 }

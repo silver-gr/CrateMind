@@ -47,12 +47,17 @@ const KEY_PILL_UNSURE = "inline-flex items-center gap-1 align-middle";
  * says why. Used by the track tables, the set rows, «Χαρακτηρισμός tracks» and the inspector's track card. The facts row
  * keeps its own outlined chip for every key and shows the same icon (DeckFacts.tsx).
  */
-export function KeyPill({ track, format, className, title }: { track: KeySources; format?: KeyFormat; className?: string; title?: string }) {
+export function KeyPill({ track, format, className, title, tip }: {
+  track: KeySources; format?: KeyFormat; className?: string; title?: string;
+  /** `title` in the app's tooltip, not the native one: for a pill that stands alone (a list's rows keep the native title). */
+  tip?: boolean;
+}) {
   const color = keyColor(formatKey(track.key_text, fallbackKey(track)));
   if (!color) return null;
   const code = formatKey(track.key_text, fallbackKey(track), format);
   if (!uncertainKey(track)) {
-    return <span data-key-pill="sure" style={{ backgroundColor: color }} title={title} className={cn(KEY_PILL, KEY_PILL_SURE, className)}>{code}</span>;
+    const pill = <span data-key-pill="sure" style={{ backgroundColor: color }} title={tip ? undefined : title} className={cn(KEY_PILL, KEY_PILL_SURE, className)}>{code}</span>;
+    return tip ? <Tip text={title}>{pill}</Tip> : pill;
   }
   return (
     <Tip text={title ? `${title} · ${UNCERTAIN_KEY_TITLE}` : UNCERTAIN_KEY_TITLE}>

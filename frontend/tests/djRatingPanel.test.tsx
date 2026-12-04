@@ -38,13 +38,13 @@ const chip = (html: string, label: string) => html.match(new RegExp(`<button[^>]
 describe("the DJ inspector's rating panel", () => {
   test("the track card's facts, the rating card and the optional card, with no save button and none of the retired controls", () => {
     const html = render({ personal_status: "approved", energy: 7, darkness: 4, melody: 2 });
-    // The track card: the sub-genre, then «Μετρημένα». The rating card: status, the role right under it, the three meters,
-    // under no group heads. Then «Προαιρετικά», a card of its own, with voice, floor risk and the notes.
-    const order = [">Υποείδος<", ">Μετρημένα</h3>", "Αξιολόγηση κομματιού", 'aria-label="Κατάσταση"', 'aria-label="Ρόλος στο set"', 'aria-label="Ενέργεια: ',
+    // The track card's sub-genre. The rating card: status, the role right under it, the three meters, under no group
+    // heads. Then «Προαιρετικά», a card of its own, with voice, floor risk and the notes.
+    const order = [">Υποείδος<", "Αξιολόγηση κομματιού", 'aria-label="Κατάσταση"', 'aria-label="Ρόλος στο set"', 'aria-label="Ενέργεια: ',
       ">Προαιρετικά<", "Φωνή", "Ρίσκο για το floor", "Προσωπικές σημειώσεις"].map(part => html.indexOf(part));
     expect(order.every(at => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    for (const head of ["Γρήγορη βαθμολογία", "Ρόλος και υποείδος"]) expect(html).not.toContain(head);
+    for (const head of ["Γρήγορη βαθμολογία", "Ρόλος και υποείδος", "Μετρημένα"]) expect(html).not.toContain(head);
     for (const gone of ["Αποθήκευση προφίλ", "Ιδιορρυθμία", "Ανοχή σε άλμα BPM", "Προφίλ μετάβασης", "Διάλειμμα", "Σιγουριά", "Mixability", "Χάος", "Ένταση"]) {
       expect(html).not.toContain(gone);
     }
@@ -117,24 +117,16 @@ describe("the DJ inspector's rating panel", () => {
     expect(restorable({ set_role: "peak", energy: 7 }, bandAction("energy", 3, "dj"))).toBe(true);
   });
 
-  test("«Μετρημένα» stands under the track card's pills, so it repeats neither the BPM nor the key; LUFS only when measured", () => {
-    const html = render({}, { loudness_lufs: -8.26 });
-    const measured = html.slice(html.indexOf(">Μετρημένα</h3>"), html.indexOf("Αξιολόγηση κομματιού"));
-    expect(measured).toContain("-8.3");
-    expect(measured).not.toContain(">BPM<");
-    expect(measured).not.toContain(">Key<");
-    expect(render({}, { bpm: null, key_text: null })).not.toContain(">LUFS<");
-  });
-
-  test("«Μετρημένα» ends with «Mix» and «Μεγαλύτερο break», empty until their reads land", () => {
-    const html = render({}, { loudness_lufs: -8.26 });
-    const measured = html.slice(html.indexOf(">Μετρημένα</h3>"), html.indexOf("Αξιολόγηση κομματιού"));
-    const at = [">LUFS<", ">Mix<", ">Μεγαλύτερο break<"].map(label => measured.indexOf(label));
+  test("the measured facts left the panel for the track card's chips; the tags and vocabularies stand in «Προαιρετικά»", () => {
+    const panel = source("components/DjRatingPanel.tsx");
+    expect(panel).not.toContain('from "./MeasuredFacts"');
+    expect(source("components/ProfileEditor.tsx")).toContain("{!therapy && <MeasuredFactChips track={detail.track} />}");
+    // The inspector hands its tags block to the optional card, which draws it between the floor risk and the notes.
+    const html = renderToString(<MemoryRouter><TooltipProvider><DjOptionalPanel detail={detail({})}><span>ΤΑ-TAGS</span></DjOptionalPanel></TooltipProvider></MemoryRouter>);
+    const at = ["Ρίσκο για το floor", "Tags και λεξιλόγια", "ΤΑ-TAGS", "Προσωπικές σημειώσεις"].map(part => html.indexOf(part));
     expect(at.every(index => index >= 0)).toBe(true);
-    expect([...at].sort((a, b) => a - b)).toEqual(at);
-    expect(measured.match(/aria-busy="true"/g)).toHaveLength(2);   // a server render has read nothing yet
-    expect(measured).not.toContain("Έτοιμο για mix");
-    expect(source("components/DjRatingPanel.tsx")).toContain("<MeasuredFactRows track={track} />");
+    expect([...at].sort((x, y) => x - y)).toEqual(at);
+    expect(source("components/ProfileEditor.tsx")).toContain("<DjOptionalPanel detail={detail}>{tagsBlock}</DjOptionalPanel>");
   });
 
   test("the sub-genre shows the artist's confirmed genre as a placeholder, never as the track's value", () => {
@@ -161,6 +153,10 @@ describe("source contracts", () => {
     // The sub-genre and the measured facts stand in the track card, before its buttons, in the DJ profile only.
     expect(editor).toContain("{!therapy && <DjTrackFacts detail={detail} substyles={SUBSTYLES} substyleInfo={SUBSTYLE_INFO} />}");
     expect(editor.indexOf("<DjTrackFacts")).toBeLessThan(editor.indexOf('<div className="mt-3 flex items-center justify-center gap-1.5">'));
+    // The play-history section and its «Καταγραφή αναπαραγωγής» button are gone; therapy alone keeps the folding panel.
+    expect(editor).not.toContain("Καταγράφηκε η αναπαραγωγή");
+    expect(editor).not.toContain('title="Ιστορικό αναπαραγωγής"');
+    expect(editor).not.toContain("api.logPlay");
     const library = source("pages/Library.tsx");
     expect(library).toContain('hidden={!selected || tab !== "track" || isDj}');
     expect(library).toContain("footerTarget={isDj ? null : profileFooter}");
