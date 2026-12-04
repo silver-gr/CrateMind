@@ -46,3 +46,15 @@ describe("what the track inspector sends on a save", () => {
     expect(editor).toMatch(/setDraft\(detail\.profile \?\? \{\}\);\s+setBase\(detail\.profile \?\? \{\}\);\s+\}, \[detail\.track\.id\]\);/);
   });
 });
+
+test("the track card puts the key before the BPM and shows the file's genre only on request", () => {
+  const editor = readFileSync(new URL("../src/components/ProfileEditor.tsx", import.meta.url), "utf8");
+  // The two filled pills stand together and the BPM's own buttons stay beside the BPM.
+  expect(editor.indexOf("<KeyPill track={detail.track}")).toBeLessThan(editor.indexOf("data-bpm-pill"));
+  expect(editor.indexOf("data-bpm-pill")).toBeLessThan(editor.indexOf("<BpmOctaveButtons track={detail.track} />"));
+  // No «χωρίς είδος» placeholder: the file's genre is a Settings choice (off by default) and shows only when there is one.
+  expect(editor).not.toContain("χωρίς είδος");
+  expect(editor).toContain("{fileGenreChip && detail.track.genre && (");
+  expect(readFileSync(new URL("../src/lib/prefs.ts", import.meta.url), "utf8")).toContain("fileGenreChip: false,");
+  expect(readFileSync(new URL("../src/pages/Settings.tsx", import.meta.url), "utf8")).toContain('label="Είδος από τα tags του αρχείου"');
+});

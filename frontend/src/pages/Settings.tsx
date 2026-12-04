@@ -6,6 +6,7 @@ import { CueProbeSection } from "../components/CueProbeSection";
 import BackgroundPicker from "../components/backgrounds/BackgroundPicker";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { viewHref } from "../lib/libraryViews";
 import { Dialog as DialogPrimitive, Tabs as TabsPrimitive } from "radix-ui";
 import { toast } from "sonner";
 import { hasProviderWorkflows, useCapabilities } from "../lib/capabilities";
@@ -127,6 +128,7 @@ export default function Settings() {
   const [resetOnLoad, setResetOnLoad] = usePref("resetOnLoad");
   const [loadStartPoint, setLoadStartPoint] = usePref("loadStartPoint");
   const [keyFormat, setKeyFormat] = usePref("keyFormat");
+  const [fileGenreChip, setFileGenreChip] = usePref("fileGenreChip");
   const [recordingFormat, setRecordingFormat] = usePref("recordingFormat");
   const [waveformPalette, setWaveformPalette] = usePref("waveformPalette");
   const [waveformFollowEq, setWaveformFollowEq] = usePref("waveformFollowEq");
@@ -394,6 +396,14 @@ export default function Settings() {
                 />
               </SettingRow>
             </SettingsCard>
+            <SettingsCard title="Κάρτα κομματιού">
+              <SettingToggle
+                label="Είδος από τα tags του αρχείου"
+                help="Δείχνει στην κάρτα του κομματιού και το είδος που γράφει το ίδιο το αρχείο (π.χ. «Electronic»), όταν υπάρχει. Το υποείδος του CrateMind φαίνεται πάντα."
+                checked={fileGenreChip}
+                onCheckedChange={setFileGenreChip}
+              />
+            </SettingsCard>
           </>
         );
 
@@ -645,7 +655,7 @@ export default function Settings() {
                   label="Μετακινημένα κομμάτια"
                   help={`Η τελευταία σάρωση σημείωσε ${scanMissing.toLocaleString("el-GR")} tracks ότι λείπουν. Αν τα μετέφερες και άλλαξες τα tags τους, τρέξε «Fingerprint» και δες αν βρέθηκαν τα νέα αρχεία τους.`}
                 >
-                  <Button asChild variant="outline" size="sm"><Link to="/duplicates">Έλεγχος</Link></Button>
+                  <Button asChild variant="outline" size="sm"><Link to={viewHref("duplicates")}>Έλεγχος</Link></Button>
                 </SettingRow>
               )}
               <SettingRow label="Fingerprint" help="Ακουστικά αποτυπώματα Chromaprint για τον εντοπισμό διπλότυπων. Χρειάζεται το fpcalc.">

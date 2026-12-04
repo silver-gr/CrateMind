@@ -95,6 +95,7 @@ export default function ProfileEditor({
 }) {
   const capabilities = useCapabilities();
   const [keyFormat] = usePref("keyFormat");
+  const [fileGenreChip] = usePref("fileGenreChip");
   const [draft, setDraft] = useState<Partial<Profile>>(detail.profile ?? {});
   // The profile as it was loaded with this track. A save sends only what differs from it: the Library
   // patches detail.profile when a deck or a pad writes, and a diff against that would send the
@@ -230,10 +231,7 @@ export default function ProfileEditor({
         </div>
 
         <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5 font-mono text-xs">
-          {bpm != null && bpmColor(bpm)
-            ? <span data-bpm-pill style={{ backgroundColor: bpmColor(bpm) }} title={bpmDescription(detail.track)} className="rounded-md px-2 font-bold leading-[22px] tabular-nums text-black/85 light:text-white">{bpm.toFixed(0)} BPM</span>
-            : <span className="rounded-md border border-cm-contrast/10 bg-cm-contrast/5 px-2 py-0.5 text-cm-muted" title={bpmDescription(detail.track)}>χωρίς BPM</span>}
-          <BpmOctaveButtons track={detail.track} />
+          {/* The key first, so the two filled pills stand together and the BPM's buttons stay beside the BPM (the owner, 2026-12-05). */}
           {keyColor(detail.track.key_text, fallbackKey(detail.track))
             ? <KeyPill track={detail.track} format={keyFormat} title={keySourceText(detail.track)} className="rounded-md px-2 leading-[22px]" />
             : (
@@ -241,9 +239,17 @@ export default function ProfileEditor({
                 <KeyLabel track={detail.track} format={keyFormat} />
               </span>
             )}
-          <span className="min-w-0 max-w-full wrap-anywhere rounded-md border border-cm-contrast/10 bg-cm-contrast/5 px-2 py-0.5 text-cm-muted">
-            {detail.track.genre || "χωρίς είδος"}
-          </span>
+          {bpm != null && bpmColor(bpm)
+            ? <span data-bpm-pill style={{ backgroundColor: bpmColor(bpm) }} title={bpmDescription(detail.track)} className="rounded-md px-2 font-bold leading-[22px] tabular-nums text-black/85 light:text-white">{bpm.toFixed(0)} BPM</span>
+            : <span className="rounded-md border border-cm-contrast/10 bg-cm-contrast/5 px-2 py-0.5 text-cm-muted" title={bpmDescription(detail.track)}>χωρίς BPM</span>}
+          <BpmOctaveButtons track={detail.track} />
+          {/* The genre written in the file's own tags, only when asked for in Settings and only when there is one (the
+              owner, 2026-12-05: it stood here always, with a placeholder when the file had none; the sub-genre is what matters). */}
+          {fileGenreChip && detail.track.genre && (
+            <span data-file-genre className="min-w-0 max-w-full wrap-anywhere rounded-md border border-cm-contrast/10 bg-cm-contrast/5 px-2 py-0.5 text-cm-muted">
+              {detail.track.genre}
+            </span>
+          )}
         </div>
 
         {/* Provenance indicator when BPM or Key originates from algorithmic audio analysis */}

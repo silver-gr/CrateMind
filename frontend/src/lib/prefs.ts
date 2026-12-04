@@ -68,6 +68,7 @@ export interface Prefs {
   libraryFacetPanel: { open: boolean; collapsed: string[]; tab: LibraryPanelTab }; // Library side panel: shown, the folded «Φίλτρα» sections, and its tab
   libraryGroupBy: GroupKey; // Library «Ομαδοποίηση»: the track list split into collapsible sections
   updateCheck: boolean; // Mac app, Settings › «Ενημερώσεις»: ask once a day whether a newer release exists (lib/updateCheck.ts)
+  fileGenreChip: boolean; // the inspector's track card also shows the genre written in the file's tags (off: only CrateMind's sub-genre matters)
   hasSoundCloud: boolean; // a list once held a track with SoundCloud numbers: only then are the SC columns and the inspector line offered
   libraryToolbarTab: LibraryToolbarTab | null; // Library: «Έτοιμα φίλτρα» open as a floating bar ("presets"), null = closed
   mainCrateId: number | null; // the dashboard hero's «Κύριο crate» (a saved search id); null shows «Bangers»
@@ -124,6 +125,7 @@ export const DEFAULT_PREFS: Prefs = {
   libraryFacetPanel: { open: false, collapsed: [], tab: "filters" },
   libraryGroupBy: "none",
   updateCheck: true,
+  fileGenreChip: false,
   hasSoundCloud: false,
   libraryToolbarTab: null,
   mainCrateId: null,
