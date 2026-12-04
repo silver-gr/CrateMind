@@ -5,7 +5,7 @@ export type NavBarPosition = Prefs["navBarPosition"];
 
 /** The pinned bar's strip on the left or right edge: a 72 px item and 4 px each side. */
 export const NAV_BAR_WIDTH = 80;
-/** How far over the dock a toast rises to clear the pinned bottom bar (icons only since 2026-12-04: 50 px tall, 8 px under it, 14 px over it). */
+/** How far over the dock a toast rises to clear the pinned bottom bar (icons only since 2026-12-04: 50 px tall, 5 px under it, 17 px over it). */
 export const NAV_BAR_BOTTOM_LIFT = 72;
 /** What a scrolling list that runs under the pinned bottom bar pads by (`--cm-dock-clearance`). */
 export const NAV_BAR_BOTTOM_CLEARANCE = "4.5rem";

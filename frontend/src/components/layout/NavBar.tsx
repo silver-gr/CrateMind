@@ -89,7 +89,8 @@ const HIDDEN: Record<NavBarPosition, string> = {
   right: "pointer-events-none translate-x-[calc(100%+0.5rem)] opacity-0",
   bottom: "pointer-events-none translate-y-[calc(100%+0.5rem)] opacity-0",
 };
-const ZONE: Record<NavBarPosition, string> = { left: "items-center justify-start", right: "items-center justify-end", bottom: "items-end justify-center" };
+/* The bottom bar stands 5 px over the dock (the owner, 2026-12-04; the other edges keep the area's 8 px). */
+const ZONE: Record<NavBarPosition, string> = { left: "items-center justify-start", right: "items-center justify-end", bottom: "items-end justify-center pb-[5px]" };
 
 /**
  * The app's navigation (since 2026-12-03, the owner's choice; the full sidebar, its icons-only floating bar and its icon
@@ -101,6 +102,10 @@ const ZONE: Record<NavBarPosition, string> = { left: "items-center justify-start
    page's panel) runs on beside the dock to the window's bottom, so does its area (AppShell writes --cm-nav-bottom-left
    and -right: 0 then, else the dock's height); the bottom bar always stands over the dock. */
 const DOCK_TOP = "var(--cm-player-height, 64px)";
+/* The bottom bar centres on the page column, between the side panels (the owner, 2026-12-04: over the mixer, which
+   stands at that column's centre whenever the dock spans it; centred on the window it sat off the mixer beside a
+   panel). AppShell measures the column into --cm-solid-left and --cm-solid-width; a bar on a side keeps the window. */
+const PAGE_COLUMN = { left: "var(--cm-solid-left, 0px)", right: "auto", width: "var(--cm-solid-width, 100%)" };
 const ZONE_BOTTOM: Record<NavBarPosition, string> = {
   left: `var(--cm-nav-bottom-left, ${DOCK_TOP})`,
   right: `var(--cm-nav-bottom-right, ${DOCK_TOP})`,
@@ -135,7 +140,7 @@ export default function NavBar({ groups, position, autoHide, onSearch, logo }: N
   }
   // The page area between the top bar and the dock: the bar floats at its edge, and that edge is auto-hide's trigger.
   return createPortal(
-    <div ref={zone} data-nav-bar-zone style={{ bottom: ZONE_BOTTOM[position] }} className={cn("pointer-events-none fixed inset-x-0 top-(--cm-titlebar-height) z-40 flex p-2", ZONE[position])}>
+    <div ref={zone} data-nav-bar-zone style={{ bottom: ZONE_BOTTOM[position], ...(vertical ? null : PAGE_COLUMN) }} className={cn("pointer-events-none fixed inset-x-0 top-(--cm-titlebar-height) z-40 flex p-2", ZONE[position])}>
       <aside ref={panel} aria-label="Μπάρα πλοήγησης" data-nav-bar={position} data-auto-hide={autoHide || undefined} data-hidden={hidden || undefined}
         className={cn(PANEL, vertical ? "flex flex-col overflow-hidden" : "overflow-x-auto overflow-y-hidden", hidden && HIDDEN[position])}>
         {/* A bar taller than its place scrolls and fades inside the panel: with the fade on the panel itself, its border

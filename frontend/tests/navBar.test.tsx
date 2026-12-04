@@ -89,7 +89,8 @@ describe("what the bar draws", () => {
     expect(readFileSync(new URL("../src/components/layout/NavBar.tsx", import.meta.url), "utf8")).toContain('<TipWithKey shortcut={isMacPlatform() ? "⌘K" : "Ctrl+K"}>Αναζήτηση</TipWithKey>');
     // A side bar keeps its captions and has no tooltip.
     expect(html).not.toContain("data-tip=");
-    // The toast lift and the lists' clearance follow the lower bar: 50 px, 8 under, 14 over.
+    // The toast lift and the lists' clearance follow the lower bar: 50 px, 5 under, 17 over.
+    expect(readFileSync(new URL("../src/components/layout/NavBar.tsx", import.meta.url), "utf8")).toContain('bottom: "items-end justify-center pb-[5px]"');
     expect(NAV_BAR_BOTTOM_LIFT).toBe(72);
     expect(readFileSync(new URL("../src/lib/navBar.ts", import.meta.url), "utf8")).toContain('export const NAV_BAR_BOTTOM_CLEARANCE = "4.5rem";');
     // The horizontal bar alone starts with the small logo, a link to the Dashboard that is no tab stop.
@@ -264,10 +265,15 @@ describe("see-through (the Mac app, wherever the nav bar stands)", () => {
     for (const line of css.split("\n").filter(l => (l.includes("see-through") || l.includes("cm-dock-fill") || l.includes("cm-page-header")) && l.includes("{") && !l.startsWith(":root {") && !l.startsWith("  "))) expect(line.startsWith(":root[data-see-through")).toBe(true);
   });
   test("a floating bar on a side centres in its side's real height: to the window's bottom beside a panel that runs down", () => {
-    expect(bar).toContain("<div ref={zone} data-nav-bar-zone style={{ bottom: ZONE_BOTTOM[position] }}");
+    expect(bar).toContain("<div ref={zone} data-nav-bar-zone style={{ bottom: ZONE_BOTTOM[position], ...(vertical ? null : PAGE_COLUMN) }}");
     expect(bar).toContain("left: `var(--cm-nav-bottom-left, ${DOCK_TOP})`,");
     expect(bar).toContain("right: `var(--cm-nav-bottom-right, ${DOCK_TOP})`,");
     expect(bar).toContain("bottom: DOCK_TOP,");
+    // The bottom bar centres on the page column (between the side panels), not on the window; a side bar keeps the window.
+    expect(bar).toContain('const PAGE_COLUMN = { left: "var(--cm-solid-left, 0px)", right: "auto", width: "var(--cm-solid-width, 100%)" };');
+    expect(bar).toContain("style={{ bottom: ZONE_BOTTOM[position], ...(vertical ? null : PAGE_COLUMN) }}");
+    expect(shell).toContain('root.setProperty("--cm-solid-left", `${Math.round(page.left)}px`);');
+    expect(shell).toContain('root.setProperty("--cm-solid-width", `${Math.round(page.width)}px`);');
     // The shell says where each side ends: 0 only where a column with something in it runs on beside the dock.
     expect(shell).toContain('root.setProperty("--cm-nav-bottom-left", end((sides === "both" || sides === "left") && widths.left > 0));');
     expect(shell).toContain('const rightDown = (sides === "both" || sides === "right") && widths.right > 0;');
