@@ -40,7 +40,7 @@ import { Archive, BarChart3, Calendar, CircleDot, Flame, Folder, Gauge, Hash, Ke
 import { FADE_IN } from "../lib/fadeIn";
 import { Tip } from "../components/ui/tooltip";
 import { usePlayer, type DeckId } from "../lib/player";
-import { parseQueryChips } from "../lib/queryChips";
+import { chipParts, parseQueryChips } from "../lib/queryChips";
 import { notifyFacetsChanged, useFacets } from "../lib/facets";
 import { libraryPlaceholder, libraryPresets } from "../lib/profileCopy";
 import { getPref, isLibraryPanelTab, setPref, usePref } from "../lib/prefs";
@@ -697,6 +697,33 @@ export default function Library() {
     observer.observe(box);
     return () => observer.disconnect();
   }, []);
+  /* The bulk bar and the row's buttons share the row (the owner, 2026-12-04: the open tools bar lay under the bulk
+     bar): the bar moves left of its place over the mixer by as much as the row's leftmost button needs (the tools
+     bar, when open, pushes the others left), and no further than the table's left edge. Measured from the bar's
+     zone, never from the moved bar, so the shift cannot feed itself. */
+  const fabsRow = useRef<HTMLDivElement>(null);
+  const [bulkShift, setBulkShift] = useState(0);
+  useLayoutEffect(() => {
+    const bar = bulkBox.current, row = fabsRow.current, table = tableBox.current, zone = bar?.parentElement;
+    if (!bulkShown || !bar || !zone || !row || !table || typeof ResizeObserver === "undefined") { setBulkShift(0); return; }
+    const note = () => {
+      const box = zone.getBoundingClientRect();
+      const centre = box.left + box.width / 2, half = bar.offsetWidth / 2;
+      let left = Infinity;
+      // The search stands a row higher while the bar shows, so it is not in the bar's way.
+      for (const item of row.children) if (!item.matches("[data-library-search]")) left = Math.min(left, item.getBoundingClientRect().left);
+      const need = Math.ceil(centre + half + 8 - left);
+      const room = Math.floor(centre - half - table.getBoundingClientRect().left - 12);
+      setBulkShift(Math.max(0, Math.min(need, room)));
+    };
+    note();
+    const sizes = new ResizeObserver(note);
+    for (const box of [bar, table, ...row.children]) sizes.observe(box);
+    // A deck loaded or ejected adds or takes a button.
+    const buttons = new MutationObserver(() => { for (const box of row.children) sizes.observe(box); note(); });
+    buttons.observe(row, { childList: true });
+    return () => { sizes.disconnect(); buttons.disconnect(); };
+  }, [bulkShown]);
   // «Αφαίρεση από τη συλλογή…» for the menu's track or the checked selection; the page follows TRACKS_REMOVED.
   const removal = useLibraryRemoval();
   const { menu: trackMenu, dialogs: trackMenuDialogs } = useTrackMenu({
@@ -783,7 +810,9 @@ export default function Library() {
     <div data-bulk-zone className="pointer-events-none fixed left-0 z-40 flex justify-center"
       style={{ width: "calc((var(--cm-mixer-left, var(--cm-solid-left, 0px)) + var(--cm-mixer-w, var(--cm-solid-width, 100vw)) / 2) * 2)", bottom: "calc(var(--cm-player-height, 64px) + 5px + var(--cm-dock-clearance, 0px))" }}>
       <section ref={bulkBox} id="library-bulk-bar" aria-label="Μαζική επεξεργασία" hidden={!bulkShown} data-bulk-bar
-        className={cn("cm-nav-panel pointer-events-auto flex w-max max-w-[min(calc(100vw-2rem),64rem)] items-center gap-2 rounded-2xl border border-cm-contrast/10 bg-cm-bg-2/90 py-2 pr-2 pl-3 shadow-cm-3 backdrop-blur-xl [&>*:first-child]:min-w-0 [&>*:first-child]:flex-1", FADE_IN)}>
+        // A right margin of twice the shift moves the centred bar left by the shift.
+        style={bulkShift ? { marginRight: bulkShift * 2 } : undefined}
+        className={cn("cm-nav-panel pointer-events-auto flex motion-safe:transition-[margin] motion-safe:duration-150 w-max max-w-[min(calc(100vw-2rem),64rem)] items-center gap-2 rounded-2xl border border-cm-contrast/10 bg-cm-bg-2/90 py-2 pr-2 pl-3 shadow-cm-3 backdrop-blur-xl [&>*:first-child]:min-w-0 [&>*:first-child]:flex-1", FADE_IN)}>
         <BulkTagBar
                 canAnalyze={capabilities.analysis}
                 scopeSelectedRequest={bulkRequest}
@@ -822,7 +851,7 @@ export default function Library() {
       style={{ bottom: "calc(12px + var(--cm-dock-clearance, 0px))" }}>
       {presetsOpen && (
         <section id="library-presets-bar" aria-label="Έτοιμα φίλτρα" data-presets-bar style={{ marginBottom: bulkShown ? searchLift + 40 : 0 }}
-          className={cn("cm-nav-panel pointer-events-auto flex max-w-full flex-wrap items-center gap-1.5 rounded-2xl border border-cm-contrast/10 bg-cm-bg-2/90 p-2 shadow-cm-3 backdrop-blur-xl", FADE_IN)}>
+          className={cn("cm-nav-panel pointer-events-auto flex max-w-full flex-wrap items-center justify-end gap-1.5 rounded-2xl border border-cm-contrast/10 bg-cm-bg-2/90 p-2 shadow-cm-3 backdrop-blur-xl", FADE_IN)}>
           {libraryPresets().map((preset) => (
                   <SmartChip
                     key={preset.label}
@@ -837,7 +866,7 @@ export default function Library() {
                 <NamesQuickFilters query={query} onApply={runQuery} />
         </section>
       )}
-      <div data-library-fabs className="relative flex w-full items-center justify-end gap-2">
+      <div ref={fabsRow} data-library-fabs className="relative flex w-full items-center justify-end gap-2">
             <form
               data-library-search={searchOpen ? "open" : "closed"}
               onSubmit={(e) => {
@@ -879,11 +908,16 @@ export default function Library() {
                 {chips.length > 0 && (
                   <div data-search-chips className={cn("shrink items-center gap-1.5 overflow-x-auto whitespace-nowrap [scrollbar-width:none]",
                     searchOpen ? "hidden max-w-[45%] @min-[28rem]/search:flex" : "ml-2 flex min-w-0")}>
-                    {chips.map((chip, i) => (
-                      <SmartChip key={`${chip.label}-${i}`} tone={chip.tone} className="shrink-0">
-                        {chip.label}
-                      </SmartChip>
-                    ))}
+                    {chips.map((chip, i) => {
+                      // The value stands out from its caption (the owner, 2026-12-04): bold, in the brightest ink
+                      // beside a caption or on a muted chip; a coloured chip that is all value keeps its colour.
+                      const [before, value, after] = chipParts(chip);
+                      return (
+                        <SmartChip key={`${chip.label}-${i}`} tone={chip.tone} className="shrink-0">
+                          <span>{before}{value && <strong data-chip-value className={cn("font-bold", (before || after || chip.tone === "muted") && "text-cm-text")}>{value}</strong>}{after}</span>
+                        </SmartChip>
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -907,7 +941,7 @@ export default function Library() {
         {/* The tools: their bar opens in the row, to the button's left, while the pointer is on either, while one of its
             lists is open, or after a press on the button (which also closes it). Closed, its controls are out of reach. */}
         <div data-library-tools className="group/tools pointer-events-auto flex items-center">
-          <div data-tools-bar className="invisible flex h-10 max-w-0 items-center gap-2 overflow-hidden rounded-full border border-transparent opacity-0 transition-opacity duration-150 group-hover/tools:visible group-hover/tools:mr-2 group-hover/tools:max-w-none group-hover/tools:border-cm-border-hi group-hover/tools:bg-cm-bg-2/90 group-hover/tools:px-2 group-hover/tools:opacity-100 group-hover/tools:shadow-cm-3 group-hover/tools:backdrop-blur-md group-has-[[aria-expanded=true]]/tools:visible group-has-[[aria-expanded=true]]/tools:mr-2 group-has-[[aria-expanded=true]]/tools:max-w-none group-has-[[aria-expanded=true]]/tools:border-cm-border-hi group-has-[[aria-expanded=true]]/tools:bg-cm-bg-2/90 group-has-[[aria-expanded=true]]/tools:px-2 group-has-[[aria-expanded=true]]/tools:opacity-100 group-has-[[aria-expanded=true]]/tools:shadow-cm-3 group-has-[[aria-expanded=true]]/tools:backdrop-blur-md [&>div]:flex-nowrap [&>div]:whitespace-nowrap">
+          <div data-tools-bar className="invisible flex h-10 max-w-0 items-center gap-2 overflow-hidden rounded-2xl border border-transparent opacity-0 transition-opacity duration-150 group-hover/tools:visible group-hover/tools:mr-2 group-hover/tools:max-w-none group-hover/tools:border-cm-border-hi group-hover/tools:bg-cm-bg-2/90 group-hover/tools:px-2 group-hover/tools:opacity-100 group-hover/tools:shadow-cm-3 group-hover/tools:backdrop-blur-md group-has-[[aria-expanded=true]]/tools:visible group-has-[[aria-expanded=true]]/tools:mr-2 group-has-[[aria-expanded=true]]/tools:max-w-none group-has-[[aria-expanded=true]]/tools:border-cm-border-hi group-has-[[aria-expanded=true]]/tools:bg-cm-bg-2/90 group-has-[[aria-expanded=true]]/tools:px-2 group-has-[[aria-expanded=true]]/tools:opacity-100 group-has-[[aria-expanded=true]]/tools:shadow-cm-3 group-has-[[aria-expanded=true]]/tools:backdrop-blur-md [&>div]:flex-nowrap [&>div]:whitespace-nowrap">
             <LibraryTools
               sets={sets}
               activeSetId={activeSetId}

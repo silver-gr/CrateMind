@@ -91,7 +91,7 @@ function DrawerPanel({
       initial={{ x: "100%", opacity: 0 }}
       animate={{ x: 0, opacity: 1, transition: { duration: 0.3, ease: EASE_DRAWER, opacity: { duration: 0.15 } } }}
       exit={{ x: "100%", opacity: 0, transition: { duration: 0.2, ease: EASE_DRAWER, opacity: { duration: 0.2 } } }}
-      className="glass-strong absolute inset-y-0 right-0 z-40 flex flex-col rounded-l-2xl outline-none"
+      className="cm-dense glass-strong absolute inset-y-0 right-0 z-40 flex flex-col rounded-l-2xl outline-none"
     >
       <header className="flex shrink-0 items-center gap-2 border-b border-cm-border px-4 py-3">
         <Icon className="h-4 w-4 shrink-0 text-cm-cyan" aria-hidden="true" />

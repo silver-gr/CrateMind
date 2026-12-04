@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { parseQueryChips } from "../src/lib/queryChips";
+import { chipParts, parseQueryChips } from "../src/lib/queryChips";
 
 const labels = (query: string, profile: "dj" | "therapy") => parseQueryChips(query, [], profile).map(chip => chip.label);
 
@@ -48,4 +48,14 @@ describe("query chips name the DJ profile's bands", () => {
   test("a typed token of a retired field still shows what it means", () => {
     expect(labels("tolerance:huge dramatic weirdness:7+ break:long", "dj")).toEqual(["ανοχή μεγάλο", "δραματικό", "ιδιορρυθμία ≥ 7", "long break"]);
   });
+});
+
+test("a chip says which part of its label is the value, so the search button can set it apart", () => {
+  const parts = (query: string) => parseQueryChips(query, [{ key: "character", label: "Χαρακτήρας" } as never], "dj").map(chipParts);
+  expect(parts('artist:"KrankZinnig" bpm:148-155 energy:7-8 character:fakeout sort:-bpm')).toEqual([
+    ["καλλιτέχνης ", "KrankZinnig", ""], ["", "148–155", " BPM"], ["ενέργεια ", "ώθηση", ""],
+    ["Χαρακτήρας: ", "fakeout", ""], ["ταξινόμηση: ", "BPM ↓", ""],
+  ]);
+  // A chip with no caption is all value; «όχι» is a caption; the «ή» between two terms has no value.
+  expect(parts("status:weapon OR -risky")).toEqual([["", "banger", ""], ["ή", "", ""], ["όχι ", "ρίσκο για το floor", ""]]);
 });

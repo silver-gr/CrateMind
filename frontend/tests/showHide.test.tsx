@@ -18,7 +18,7 @@ test("every tab body and the Library's toolbar sections carry it", () => {
   expect(body).toContain(`flex-1 outline-none ${FADE_IN} p-2`);
   // The Library's bulk bar is display: none through `hidden` while no row is selected, so it shows again with the fade and hides at once.
   const library = readFileSync(new URL("../src/pages/Library.tsx", import.meta.url), "utf8");
-  expect(library).toMatch(/hidden=\{!bulkShown\} data-bulk-bar\s+className=\{cn\("cm-nav-panel [^"]*", FADE_IN\)\}/);
+  expect(library).toMatch(/hidden=\{!bulkShown\} data-bulk-bar\s[^<]*?className=\{cn\("cm-nav-panel [^"]*", FADE_IN\)\}/);
   // «Έτοιμα φίλτρα» mounts when opened, with the same fade.
   expect(library).toMatch(/data-presets-bar [^>]*\s+className=\{cn\("cm-nav-panel [^"]*", FADE_IN\)\}/);
 });

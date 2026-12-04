@@ -17,6 +17,9 @@ export type ChipTone =
 export interface QueryChip {
   label: string;
   tone: ChipTone;
+  /** The part of `label` that is the value, the rest being the field's caption. Left out, the whole label is the
+      value; "" means the chip has none (the «ή» between two terms). */
+  value?: string;
   negated?: boolean;
 }
 
@@ -140,9 +143,12 @@ function fieldChip(field: string, value: string, profile: LibraryProfile): Query
   const f = field.toLowerCase();
   if (profile === "dj" && (BAND_SCALES as readonly string[]).includes(f)) {
     const label = bandRangeLabel(f as BandScale, value);
-    if (label) return { label, tone: numericTone(f) };
+    if (label) return { label, tone: numericTone(f), value: label.slice(fieldLabel(f, "dj").length + 1) };
   }
-  if (f === "vocal") return { label: `φωνή: ${VOICE_LABEL[value.toLowerCase() as VoiceValue] ?? value}`, tone: "violet" };
+  if (f === "vocal") {
+    const voice = VOICE_LABEL[value.toLowerCase() as VoiceValue] ?? value;
+    return { label: `φωνή: ${voice}`, tone: "violet", value: voice };
+  }
   if (f === "crowd") {
     const v = value.toLowerCase();
     return { label: v === "risky" ? "ρίσκο για το floor" : v === "ok" ? "χωρίς ρίσκο για το floor" : `ρίσκο για το floor: ${value}`, tone: v === "ok" ? "muted" : "rose" };
@@ -151,20 +157,26 @@ function fieldChip(field: string, value: string, profile: LibraryProfile): Query
     const name = f === "added" ? "Προστέθηκε" : "Δημιουργήθηκε";
     const days = value.match(/^(\d+)d?$/);
     const age = value.match(/^(\d+)-(\d+)d?$/);
-    return { label: days ? `${name} ≤ ${days[1]}η` : age ? `${name} πριν ${age[1]}–${age[2]}η` : `${name} ${value.replace("..", " έως ")}`, tone: "blue" };
+    const when = days ? `≤ ${days[1]}η` : age ? `πριν ${age[1]}–${age[2]}η` : value.replace("..", " έως ");
+    return { label: `${name} ${when}`, tone: "blue", value: when };
   }
-  if (f === "bpm") return { label: `${rangeLabel("", value).trim()} BPM`.replace(/^ /, ""), tone: "blue" };
-  if (f === "plays") return { label: `${rangeLabel("", value).trim()} παιξίματα`, tone: "amber" };
-  if (f === "limit") return { label: `πρώτα ${value}`, tone: "muted" };
-  if (f === "key") return { label: `κλειδί ${value.split(",").filter(Boolean).join(", ")}`, tone: "muted" };
-  if (f === "lufs") return { label: lufsLabel(value), tone: "blue" };
-  if (f === "duration") return { label: durationLabel(value), tone: "blue" };
-  if (NUMERIC.has(f)) return { label: rangeLabel(f, value, profile), tone: numericTone(f) };
+  const range = rangeLabel("", value).trim();
+  if (f === "bpm") return { label: `${range} BPM`.replace(/^ /, ""), tone: "blue", value: range };
+  if (f === "plays") return { label: `${range} παιξίματα`, tone: "amber", value: range };
+  if (f === "limit") return { label: `πρώτα ${value}`, tone: "muted", value };
+  if (f === "key") {
+    const keys = value.split(",").filter(Boolean).join(", ");
+    return { label: `κλειδί ${keys}`, tone: "muted", value: keys };
+  }
+  if (f === "lufs") { const label = lufsLabel(value); return { label, tone: "blue", value: label.replace(/^LUFS | LUFS$/, "") }; }
+  if (f === "duration") { const label = durationLabel(value); return { label, tone: "blue", value: label.replace(/^διάρκεια ?/, "") }; }
+  if (NUMERIC.has(f)) return { label: rangeLabel(f, value, profile), tone: numericTone(f), value: range };
   if (RECENCY.has(f)) {
     const days = value.replace(/\D/g, "") || value;
     return {
       label: f === "not_recent" ? `όχι παιγμένο ${days}η` : `παίχτηκε ≤ ${days}η`,
       tone: "amber",
+      value: f === "not_recent" ? `${days}η` : `≤ ${days}η`,
     };
   }
   if (f === "status") {
@@ -172,17 +184,25 @@ function fieldChip(field: string, value: string, profile: LibraryProfile): Query
     const label = [...new Set(value.split(",").filter(Boolean).map(s => statusLabel(s)))].join(" ή ");
     return { label, tone: value === "weapon" ? "chartreuse" : "cyan" };
   }
-  if (f === "role") return { label: `ρόλος ${valueLabel(value)}`, tone: "blue" };
-  if (f === "break") return { label: `${valueLabel(value)} break`, tone: "cyan" };
-  if (f === "tolerance") return { label: `ανοχή ${valueLabel(value)}`, tone: "amber" };
+  if (f === "role") return { label: `ρόλος ${valueLabel(value)}`, tone: "blue", value: valueLabel(value) };
+  if (f === "break") return { label: `${valueLabel(value)} break`, tone: "cyan", value: valueLabel(value) };
+  if (f === "tolerance") return { label: `ανοχή ${valueLabel(value)}`, tone: "amber", value: valueLabel(value) };
   // The path is shown as typed: valueLabel would turn "_" into spaces.
-  if (f === "folder") return { label: `φάκελος ${value}`, tone: "muted" };
-  if (f === "artist_review") return { label: `${fieldLabel(f)} ${valueLabel(value)}`, tone: "amber" };
+  if (f === "folder") return { label: `φάκελος ${value}`, tone: "muted", value };
+  if (f === "artist_review") return { label: `${fieldLabel(f)} ${valueLabel(value)}`, tone: "amber", value: valueLabel(value) };
   if (f === "names") return { label: NAMES_TOKEN_LABEL[value.toLowerCase()] ?? "Ονόματα", tone: "amber" };
   // Any other field is a vocabulary whose facets have not loaded yet (or free text):
   // show only the value, never the raw key.
   if (!GRAMMAR_FIELDS.has(f)) return { label: value === "*" ? "οποιαδήποτε τιμή" : value, tone: "violet" };
-  return { label: `${fieldLabel(f)} ${valueLabel(value)}`, tone: "muted" };
+  return { label: `${fieldLabel(f)} ${valueLabel(value)}`, tone: "muted", value: valueLabel(value) };
+}
+
+/** A chip's label as [before, value, after]: the Library's search button sets the value apart from its caption. */
+export function chipParts(chip: QueryChip): [string, string, string] {
+  const value = chip.value ?? chip.label;
+  const at = value ? chip.label.lastIndexOf(value) : -1;
+  if (at < 0) return [chip.label, "", ""];
+  return [chip.label.slice(0, at), value, chip.label.slice(at + value.length)];
 }
 
 /**
@@ -197,18 +217,20 @@ export function parseQueryChips(
     // A lone "-" or an empty quoted phrase says nothing (the backend ignores both).
     if (!field && (value === "" || value === "-")) continue;
     // A bare upper-case OR joins its neighbours; `sort:` is never negated (`-sort:bpm` sorts down).
-    if (!field && !negated && !quoted && value === "OR") { chips.push({ label: "ή", tone: "muted" }); continue; }
+    if (!field && !negated && !quoted && value === "OR") { chips.push({ label: "ή", tone: "muted", value: "" }); continue; }
     if (field?.toLowerCase() === "sort") {
       const name = value.toLowerCase().replace(/^-/, "");
       const down = negated || value.startsWith("-");
-      chips.push({ label: `ταξινόμηση: ${SORT_LABELS[name] ?? fieldLabel(name)} ${down ? "↓" : "↑"}`, tone: "muted" });
+      const order = `${SORT_LABELS[name] ?? fieldLabel(name)} ${down ? "↓" : "↑"}`;
+      chips.push({ label: `ταξινόμηση: ${order}`, tone: "muted", value: order });
       continue;
     }
 
     let chip: QueryChip;
     const facet = field ? facets.find(f => f.key === field.toLowerCase()) : undefined;
     if (facet) {
-      chip = { label: `${facet.label}: ${value === "*" ? "οποιαδήποτε τιμή" : value}`, tone: "violet" };
+      const shown = value === "*" ? "οποιαδήποτε τιμή" : value;
+      chip = { label: `${facet.label}: ${shown}`, tone: "violet", value: shown };
     } else if (field) {
       chip = fieldChip(field, value, profile);
     } else if (BARE[value.toLowerCase()]) {
@@ -218,7 +240,7 @@ export function parseQueryChips(
       chip = { label: `"${value}"`, tone: "muted" };
     }
     if (negated) {
-      chip = { ...chip, label: `όχι ${chip.label}`, tone: "rose", negated: true };
+      chip = { ...chip, label: `όχι ${chip.label}`, value: chip.value ?? chip.label, tone: "rose", negated: true };
     }
     chips.push(chip);
   }

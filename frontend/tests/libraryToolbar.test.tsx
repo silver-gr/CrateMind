@@ -45,7 +45,7 @@ test("the Library's floating row and the bulk bar that follows the selection", (
   // A mixer with no size leaves no measurements, so the bar falls back to the page column.
   expect(readFileSync(new URL("../src/lib/seeThrough.ts", import.meta.url), "utf8")).toContain("if (box.width <= 0) { for (const name of MIXER_SHAPE) root.removeProperty(name); return; }");
   // The floating row at the table's bottom right: the search, «Ετικέτες» (an icon, its name in a tooltip) and the deck buttons.
-  const row = library.slice(library.indexOf("<div data-library-fabs"));
+  const row = library.slice(library.indexOf("data-library-fabs className"));
   const order = ["data-library-search", 'aria-label="Έτοιμα φίλτρα"', 'aria-label="Ετικέτες"', "<DeckMatchFabs", "data-library-tools"].map(part => row.indexOf(part));
   expect(order.every((at, i) => at > -1 && (i === 0 || at > order[i - 1]))).toBe(true);
   expect(library).toContain('<Tip side="top" text="Ετικέτες">');
@@ -60,6 +60,13 @@ test("the Library's floating row and the bulk bar that follows the selection", (
   // While the bulk bar shows only the search stands a row higher, over that bar; the other buttons keep their place.
   expect(library).toContain('bulkShown && "absolute right-0 bottom-full", bulkShown && searchOpen && "left-0")}');
   expect(library).toContain("const searchLift = Math.max(8, bulkHeight - 39);");
+  // The bulk bar and the row share the row: the bar moves left by what the row's leftmost button needs (the open tools
+  // bar pushes the others left), measured from its zone and never past the table's left edge; still no transform.
+  expect(library).toContain("setBulkShift(Math.max(0, Math.min(need, room)));");
+  expect(library).toContain("style={bulkShift ? { marginRight: bulkShift * 2 } : undefined}");
+  // The filters bar keeps its chips against the right edge, over the buttons; the tools bar has the bars' corner.
+  expect(library).toContain("pointer-events-auto flex max-w-full flex-wrap items-center justify-end gap-1.5 rounded-2xl");
+  expect(library).toContain('<div data-tools-bar className="invisible flex h-10 max-w-0 items-center gap-2 overflow-hidden rounded-2xl border');
   expect(library).toContain("endRoom={24 + Math.max(40, floatHeight) + (bulkShown ? 40 + searchLift : 0)}");
   // The tools: four controls in a bar that opens beside its button under the pointer, while one of its lists is open,
   // or after a press; closed, they are out of reach.

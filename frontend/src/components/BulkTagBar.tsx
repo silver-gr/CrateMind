@@ -177,7 +177,7 @@ export function BulkTagBar({
             Τιμές{changes > 0 ? ` (${changes})` : ""}
           </Button>
         </PopoverTrigger>
-        <PopoverContent align="start" className="max-h-[70vh] w-96 space-y-4 overflow-y-auto p-3">
+        <PopoverContent align="start" className="cm-dense max-h-[70vh] w-96 space-y-4 overflow-y-auto p-3">
           {facets.length > 0
             ? <FacetEditor facets={bulkFacets(facets, mode)} selected={pending} onToggle={toggle} disabled={busy} />
             : <p className="text-xs text-cm-faint">Δεν υπάρχουν λεξιλόγια ακόμη. Φτιάξε ένα από τις Ρυθμίσεις.</p>}

@@ -43,17 +43,17 @@ describe("deck hardware look", () => {
     // 16 px from the right edge, and clear of the nav bar while it is pinned there.
     expect(toaster).toContain("offset={{ bottom: toastBottom, right: toastRight }}");
     // Over the dock where it reaches the right edge; where the right panel's column runs down beside it, in the
-    // window's own corner and no wider than that column.
+    // window's own corner, as wide as anywhere else (capped to that column, a toast with an action broke into five lines).
     // Under the Settings window or the command palette the dock is dimmed: the window's own corner, 16 px each way.
     expect(shell).toContain("const windowOpen = useAnyWindowOpen();");
     expect(shell).toContain("const toastBottom = rightDown || windowOpen ? 16 : totalHeight + 16 + nav.lift;");
     expect(shell).toContain("const toastRight = windowOpen ? 16 : 16 + nav.right;");
-    expect(shell).toContain('const toastCap = rightDown && !windowOpen ? `${Math.max(320, Math.round(widths.right) - 32)}px` : "560px";');
+    expect(shell).not.toContain("toastCap");
     // A loading toast's spinner is the app's ring, in an icon box of its own (sonner's loader hung on the toast's corner).
     expect(shell).toContain('icons={{ loading: <StatusMark size={16} status="running" srText="" /> }}');
     expect(shell).toContain('icon: "relative flex size-5 shrink-0 items-center justify-center",');
     // The toaster is 820 px wide; a toast stops at the cap unless it asks for more (the deck-restore question does).
-    expect(toaster).toContain('"--width": "min(820px, calc(100vw - 2rem))", "--cm-toast-cap": toastCap');
+    expect(toaster).toContain('"--width": "min(820px, calc(100vw - 2rem))", "--cm-toast-cap": "560px"');
     expect(shell).toContain('"cm-toast glass-strong backdrop-blur-[4px] ml-auto flex w-fit max-w-[min(var(--cm-toast-cap),100%)]');
     expect(read("../src/lib/useDeckRescue.ts")).toContain('className: "cm-toast-ask max-w-full! [&_[data-icon]]:size-10!",');
     expect(shell).not.toContain("bottom-center");
