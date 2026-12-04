@@ -93,8 +93,6 @@
 .cm-fader-bipolar [data-slot="slider-range"] { background: transparent; }
 .cm-fader-bipolar[data-orientation="vertical"] { background: linear-gradient(var(--cm-faint) 0 0) center / 14px 1px no-repeat; }
 .cm-fader-bipolar[data-orientation="horizontal"] { background: linear-gradient(var(--cm-faint) 0 0) center / 1px 12px no-repeat; }
-/* LED segments over the level meter (VuMeter). */
-.cm-vu-segments { background: repeating-linear-gradient(to top, transparent 0 3px, var(--cm-bg-2) 3px 4px); }
 /* Cue pad time: mostly text colour with a hint of the pad's own hue (CuePads). */
 .cm-pad-ink { color: color-mix(in oklch, var(--pad-color) 30%, var(--cm-text)); }
 

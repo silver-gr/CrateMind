@@ -159,7 +159,7 @@ describe("the «Παίχτηκε» column's date", () => {
     const columns = readFileSync(new URL("../src/lib/tablePreferences.ts", import.meta.url), "utf8");
     expect(columns).toContain('{ id: "last", label: "Παίχτηκε", width: 97, sortKey: "last", hidden: true },');
     // The play count stands beside it, sorted by the same history-fed fields.
-    expect(columns).toContain('{ id: "plays", label: "Plays", width: 72, sortKey: "plays", hidden: true },');
+    expect(columns).toContain('{ id: "plays", label: "Plays", width: 56, sortKey: "plays", hidden: true },');
     expect(table).toContain('id === "plays" ? (t.play_count ? String(t.play_count) : "—")');
     const sort = readFileSync(new URL("../src/lib/trackSort.ts", import.meta.url), "utf8");
     expect(sort).toContain('case "plays":\n      return t.play_count || null;');

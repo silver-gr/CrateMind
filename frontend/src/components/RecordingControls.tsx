@@ -53,7 +53,8 @@ export const barChip = "pointer-events-auto flex h-6 shrink-0 items-center gap-1
  * confirmation button short"; a fixed 205 px for some hours, 285 with the word «Διακοπή» before): the button stands at
  * the slot's right end and widens to the left inside it, so the pointer that pressed the square is on the confirm
  * button too, and nothing else moves. The clipping mark stands in the slot's free part and gives way while the stop is
- * armed. The box grows to the right with the time's digits (at 10:00 and 1:00:00), so the meter never moves. Dim while a single deck plays outside the master bus: a press refuses.
+ * armed. The time starts as «00:01», so the box changes width only once, at the hour, and grows to the right, so the
+ * meter never moves. Dim while a single deck plays outside the master bus: a press refuses.
  */
 export function TopBarRecord({ outside }: { outside: boolean }) {
   const state = useRecording();
@@ -78,7 +79,8 @@ export function TopBarRecord({ outside }: { outside: boolean }) {
     <div role="status" aria-live="off"
       className={cn(barChip, "pointer-events-none border-cm-rose/60 bg-cm-rose/10 pr-0.5 font-bold text-cm-rose tabular-nums shadow-[0_0_8px_-3px_var(--color-cm-rose)] dark:border-cm-rose/60")}>
       {dot(true)}
-      <span className="whitespace-nowrap tracking-wider">REC {formatElapsed(state.seconds)}</span>
+      {/* Two minute digits from the start («00:01»), so the box keeps its width until the hour (the owner, 2026-12-04). */}
+      <span data-rec-time className="whitespace-nowrap tracking-wider">REC {formatElapsed(state.seconds).padStart(5, "0")}</span>
       <span data-rec-stop-slot className="flex w-[64px] shrink-0 items-center justify-end gap-1.5">
       {state.clipped > 0 && !state.armed && (
         <Hint side="bottom" text={`Κάποια σημεία ψαλιδίστηκαν· ${CLIP_ADVICE}`}>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { openMasterMeter, type MasterMeter as BusMeter } from "@/lib/audio/masterBus";
 import { DB_FLOOR } from "@/lib/deckTelemetry";
-import { SILENT_CHANNEL, limUntil, meterShare, stepChannel } from "@/lib/masterMeter";
+import { SILENT_CHANNEL, limUntil, stepChannel } from "@/lib/masterMeter";
 import { existingPlaybackContext } from "@/lib/playbackAudio";
 import { cn } from "@/lib/cn";
 
@@ -26,8 +26,9 @@ interface MeterRefs {
 }
 
 /**
- * The meter's loop: left and right sample peaks of the bus output with a held peak, and «LIM» while the safety limiter
- * is turning the sound down. One rAF loop writes straight to the elements (no React state). It only reads the bus: it never
+ * The meter's loop: left and right sample peaks with a held peak, and «LIM» while the safety limiter is turning the
+ * sound down. The LEDs show what reaches that limiter, so they pass −1 dBFS into the red while it works (the output
+ * itself never passes its ceiling); the peak in words is the output's. One rAF loop writes straight to the elements (no React state). It only reads the bus: it never
  * builds one. `live` false closes the meter, so its analysers leave the bus.
  *
  * The level is shown in whole LEDs: the lit run and the held peak are clip-paths on the colour layer, cut on LED
@@ -49,6 +50,8 @@ function useMeterLoop(live: boolean, refs: MeterRefs) {
     let last = performance.now();
     let limOff = 0;
     let channels = [SILENT_CHANNEL, SILENT_CHANNEL];
+    // The output's own peaks, for the number: the LEDs show what reaches the limiter (`drive`), the text what leaves it.
+    let outs = [SILENT_CHANNEL, SILENT_CHANNEL];
     const shown = { fill: ["", ""], hold: ["", ""], lim: false, dim: false, outside: false, peak: "" };
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
@@ -56,17 +59,18 @@ function useMeterLoop(live: boolean, refs: MeterRefs) {
         const ctx = existingPlaybackContext();
         meter = ctx ? openMasterMeter(ctx) : null;
       }
-      const levels = meter?.read() ?? { left: 0, right: 0, limiting: false, sunk: false };
-      channels = [levels.left, levels.right].map((amp, i) => stepChannel(channels[i], amp, now, now - last));
+      const levels = meter?.read() ?? { left: 0, right: 0, limiting: false, sunk: false, drive: [0, 0] as [number, number] };
+      channels = levels.drive.map((amp, i) => stepChannel(channels[i], amp, now, now - last));
+      outs = [levels.left, levels.right].map((amp, i) => stepChannel(outs[i], amp, now, now - last));
       last = now;
       limOff = limUntil(limOff, levels.limiting, now);
       channels.forEach((channel, i) => {
         const step = period.current;
-        const fill = ledRun(litLeds(meterShare(channel.db), count), count, step);
+        const fill = ledRun(litLeds(ledShare(channel.db), count), count, step);
         const fillEl = fills.current[i];
         if (fillEl && fill !== shown.fill[i]) fillEl.style.clipPath = shown.fill[i] = fill;
         // The held peak is one LED, in its own colour; none at rest.
-        const hold = ledAt(litLeds(meterShare(channel.holdDb), count) - 1, count, step);
+        const hold = ledAt(litLeds(ledShare(channel.holdDb), count) - 1, count, step);
         const holdEl = holds.current[i];
         if (holdEl && hold !== shown.hold[i]) holdEl.style.clipPath = shown.hold[i] = hold;
       });
@@ -77,7 +81,7 @@ function useMeterLoop(live: boolean, refs: MeterRefs) {
       if (root.current && dim !== shown.dim) root.current.style.opacity = (shown.dim = dim) ? "0.4" : "";
       if (root.current && away !== shown.outside) root.current.toggleAttribute("data-outside", (shown.outside = away));
       if (peak?.current) {
-        const held = Math.max(channels[0].holdDb, channels[1].holdDb);
+        const held = Math.max(outs[0].holdDb, outs[1].holdDb);
         const text = held <= DB_FLOOR ? "κορυφή —" : `κορυφή ${held < -0.05 ? "−" : ""}${Math.abs(held).toFixed(1)} dB`;
         if (text !== shown.peak) peak.current.textContent = shown.peak = text;
       }
@@ -106,17 +110,24 @@ export const ledRun = (lit: number, count: number, step: number): string => `ins
 export const ledAt = (index: number, count: number, step: number): string =>
   (index < 0 ? "inset(0 100% 0 0)" : `inset(0 ${Math.max(0, count - index - 1) * step}px 0 ${index * step}px)`);
 
-/* The LEDs' colours on the meter's −40..0 dBFS scale: green up to −6 dBFS, amber up to −1, red above. Brighter than the
-   interface's own green and amber on purpose: these are lamps, lit against their own unlit selves. */
+/* The LEDs' scale runs 3 dB past full scale (the owner, 2026-12-04: "the red never shows"): the output stops at the
+   limiter's −1 dBFS ceiling, so the red is for what reaches the limiter above it, and how far into the red says how hard
+   the limiter is driven. */
+export const LED_TOP_DB = 3;
+/** A dBFS value as the lit share of the LED row, 0..1 (LED_TOP_DB is full). */
+export const ledShare = (db: number): number => Math.max(0, Math.min(1, (db - DB_FLOOR) / (LED_TOP_DB - DB_FLOOR)));
+/* The LEDs' colours on that scale: green up to −6 dBFS, amber up to −1, red above. Brighter than the interface's own
+   green and amber on purpose: these are lamps, lit against their own unlit selves. */
 const LED_GREEN = "oklch(0.80 0.20 152)";
 const LED_AMBER = "oklch(0.84 0.17 82)";
 const LED_RED = "oklch(0.66 0.24 22)";
-const LED_COLOURS = `linear-gradient(to right, ${LED_GREEN} 0 ${meterShare(-6) * 100}%, ${LED_AMBER} ${meterShare(-6) * 100}% ${meterShare(-1) * 100}%, ${LED_RED} ${meterShare(-1) * 100}% 100%)`;
+const LED_COLOURS = `linear-gradient(to right, ${LED_GREEN} 0 ${ledShare(-6) * 100}%, ${LED_AMBER} ${ledShare(-6) * 100}% ${ledShare(-1) * 100}%, ${LED_RED} ${ledShare(-1) * 100}% 100%)`;
 /* A lit LED's sheen: lighter along its top edge, as a lamp behind a lens. */
 const LED_SHEEN = "linear-gradient(to bottom, rgb(255 255 255 / 0.3), rgb(255 255 255 / 0) 60%)";
-/** One LED as a mask tile: a rounded lamp `step` − 1 px wide and the row's height tall, then a 1 px gap. Whole pixels. */
+/** One LED as a mask tile: a lamp `step` − 1 px wide and the row's height tall with round ends (the owner, 2026-12-04:
+ *  the deck meters' rounded corners), then a 1 px gap. Whole pixels. */
 const ledMask = (step: number, height: number): string =>
-  `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='${step}' height='${height}'%3E%3Crect width='${step - 1}' height='${height}' rx='${Math.min(1, (step - 1) / 4)}'/%3E%3C/svg%3E")`;
+  `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='${step}' height='${height}'%3E%3Crect width='${step - 1}' height='${height}' rx='${Math.min(2, (step - 1) / 2)}'/%3E%3C/svg%3E")`;
 /** The marks under the panel's meter, in dBFS. */
 const SCALE_MARKS = [-30, -20, -12, -6, 0];
 
@@ -165,7 +176,7 @@ export function MasterMeterBar({ live, row = 6, segment = 4, className, lamp = t
         {scale && (
           <div aria-hidden data-meter-scale className="relative mt-[3px] h-3 font-mono text-legend leading-3 text-cm-faint tabular-nums" style={{ width: whole }}>
             {SCALE_MARKS.map(db => (
-              <span key={db} className="absolute top-0 whitespace-nowrap" style={db === 0 ? { right: 0 } : { left: `${meterShare(db) * 100}%`, transform: "translateX(-50%)" }}>
+              <span key={db} className="absolute top-0 whitespace-nowrap" style={{ left: `${ledShare(db) * 100}%`, transform: "translateX(-50%)" }}>
                 {db === 0 ? "0 dB" : `−${-db}`}
               </span>
             ))}

@@ -276,9 +276,9 @@ describe("see-through (the Mac app, wherever the nav bar stands)", () => {
     expect(navSource).toContain('left: "linear-gradient(to right, transparent 20px, #000 40px)", right: "linear-gradient(to left, transparent 20px, #000 40px)"');
     expect(navSource).toContain('className={cn("pointer-events-none absolute inset-0 border-cm-border-hi", STRIP_FRAME[side])}');
     expect(navSource.split("<StripFrame side=").length - 1).toBe(2);
-    // 65 px (his measure; 80 before): a 62 px item and one pixel on the inner side keep the 36 px tile on whole pixels.
-    expect(NAV_BAR_WIDTH).toBe(65);
-    expect(navSource).toContain('const STRIP_EDGE = { left: "rounded-tr-2xl pr-px", right: "rounded-tl-2xl pl-px" } as const;');
+    // The pinned strip is 80 px; only the floating bar on a side is 65 (his measure): 62 px items, one pixel, the border.
+    expect(NAV_BAR_WIDTH).toBe(80);
+    expect(navSource).toContain('const STRIP_EDGE = { left: "rounded-tr-2xl", right: "rounded-tl-2xl" } as const;');
     expect(navSource).toContain('const ITEM = "group/nav flex w-[62px] shrink-0');
     expect(navSource).toContain('const PANEL_PAD = { side: "pt-3 pr-0 pb-2.5 pl-px", bottom: "p-1.5" } as const;');
     // The strip has no fill of its own then, as the title bar it continues; both sides' strips take it.

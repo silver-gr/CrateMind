@@ -220,15 +220,16 @@ describe("TrackTable while a search runs", () => {
   });
 });
 
-test("column heads: an icon before the name where one fits, the name alone elsewhere, never an icon alone", async () => {
+test("column heads: an icon before the name for the ratings and the structure, the icon alone for duration and plays, the name alone elsewhere", async () => {
   const table = await import("../src/components/TrackTable");
-  expect(Object.keys(table.HEAD_ICON_NAMED).sort()).toEqual(["darkness", "duration", "energy", "key", "melody", "plays", "structure"]);
-  // No icon for the dates, LUFS, BPM, the role or the status.
-  for (const id of ["added", "created", "last", "loudness", "bpm", "role", "status"]) expect(id in table.HEAD_ICON_NAMED).toBe(false);
-  // The owner took the icon-only heads back (2026-12-04).
-  expect("HEAD_ICON_ALONE" in table).toBe(false);
+  expect(Object.keys(table.HEAD_ICON_NAMED).sort()).toEqual(["darkness", "energy", "melody", "structure"]);
+  // The only icon-only heads (the owner, 2026-12-04: "only exceptions").
+  expect(Object.keys(table.HEAD_ICON_ALONE).sort()).toEqual(["duration", "plays"]);
+  // No icon for the key, the dates, LUFS, BPM, the role or the status.
+  for (const id of ["key", "added", "created", "last", "loudness", "bpm", "role", "status"]) expect(id in table.HEAD_ICON_ALONE || id in table.HEAD_ICON_NAMED).toBe(false);
   const source = readFileSync(new URL("../src/components/TrackTable.tsx", import.meta.url), "utf8");
-  expect(source).not.toContain('data-head-icon="alone"');
+  // An icon-only head keeps its name as a title and for screen readers.
+  expect(source).toContain('<span data-head-icon="alone" title={label} className="inline-flex items-center"><Alone aria-hidden="true" className="size-3.5 shrink-0" /><span className="sr-only">{label}</span></span>');
 });
 
 test("the filled status pill: a capital first letter, BANGER in capitals, 13 px with a 14 px icon", async () => {
@@ -253,11 +254,27 @@ test("the status column shows a filled pill with the status's icon, and rows are
   expect(badge).toContain("const Icon = STATUS_LOOK[status as keyof typeof STATUS_LOOK]?.icon;");
 });
 
-test("the sub-genre cell: its glyph before the name, both in the sub-genre's colour", () => {
+test("the sub-genre cell: an outline pill with the glyph before the name, both in the sub-genre's colour", () => {
   const source = readFileSync(new URL("../src/components/TrackTable.tsx", import.meta.url), "utf8");
-  expect(source).toContain('<div key={id} role="cell" data-substyle={key || undefined} style={{ color: substyleColor(key) }}');
-  expect(source).toContain('{Mark && <Mark aria-hidden="true" color="inherit" className="size-3.5 shrink-0" />}');
-  // One inherited from the artist's confirmed genre is fainter, and says so.
-  expect(source).toContain('fromArtist && "opacity-60"');
+  expect(source).toContain('<span data-substyle={key} style={{ color: substyleColor(key) }}');
+  expect(source).toContain('border border-current/50 bg-cm-bg/55 px-1.5 text-ui font-medium leading-5');
+  expect(source).toContain('{Mark && <Mark aria-hidden="true" color="inherit" className="size-4 shrink-0" />}');
+  // One inherited from the artist's confirmed genre has a dashed outline at full strength, and says so.
+  expect(source).toContain('fromArtist && "border-dashed"');
+  expect(source).not.toContain('fromArtist && "opacity-60"');
   expect(source).toContain("από το επιβεβαιωμένο είδος του καλλιτέχνη");
+});
+
+test("the role cell is Set Builder's outlined chip with its icon, right after the status; role captions start with a capital", async () => {
+  const { LIBRARY_COLUMNS } = await import("../src/lib/tablePreferences");
+  const ids = LIBRARY_COLUMNS.map(column => column.id as string);
+  expect(ids.indexOf("role")).toBe(ids.indexOf("status") + 1);
+  const { capFirst } = await import("../src/components/ui/StatusBadge");
+  expect([capFirst("άνοιγμα"), capFirst("γέφυρα"), capFirst("")]).toEqual(["Άνοιγμα", "Γέφυρα", ""]);
+  const source = readFileSync(new URL("../src/components/TrackTable.tsx", import.meta.url), "utf8");
+  expect(source).toContain('<SmartChip tone={ROLE_LOOK[role].tone} icon={ROLE_LOOK[role].icon} title={ROLE_MEANING[role]} className="max-w-full px-1.5 py-0.5 text-xs">{capFirst(ROLE_LABEL[role])}</SmartChip>');
+  const sets = readFileSync(new URL("../src/components/SetTimeline.tsx", import.meta.url), "utf8");
+  expect(sets).toContain("{capFirst(ROLE_LABEL[code])}</SmartChip>");
+  // Set Builder's status is the Library table's filled pill.
+  expect(sets).toContain("<StatusBadge status={row.profile?.personal_status} solid />");
 });

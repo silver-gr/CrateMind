@@ -362,7 +362,7 @@ test("the meter's taps hang off in and out, survive a sink, an insert and a seco
   expect(context.analysers.every(node => node.fftSize === 2048 && node.connections.length === 0)).toBe(true);
   context.analysers[2].peak = 0.5;
   context.analysers[3].peak = 0.25;
-  expect(first.read()).toEqual({ left: 0.5, right: 0.25, limiting: false, sunk: false });
+  expect(first.read()).toEqual({ left: 0.5, right: 0.25, limiting: false, sunk: false, drive: [0.5, 0.25] });
   const insert = new Node();
   setMasterInsert(ctx, insert as unknown as AudioNode);
   expect(input.connections).toEqual([pre, insert]);
@@ -371,7 +371,7 @@ test("the meter's taps hang off in and out, survive a sink, an insert and a seco
   const tap = new Node();
   setDeckSink(ctx, tap as unknown as AudioNode);
   expect(output.connections).toEqual([post]);
-  expect(second.read()).toEqual({ left: 0, right: 0, limiting: false, sunk: true }); // the bus carries nothing
+  expect(second.read()).toEqual({ left: 0, right: 0, limiting: false, sunk: true, drive: [0, 0] }); // the bus carries nothing
   setDeckSink(ctx, null);
   first.close();
   first.close(); // a second close of the same meter changes nothing
@@ -386,7 +386,7 @@ test("the meter reads silence while the context is not running", () => {
   const { context, ctx } = bus("suspended");
   const meter = openMasterMeter(ctx)!;
   context.analysers.forEach(node => { node.peak = 0.9; });
-  expect(meter.read()).toEqual({ left: 0, right: 0, limiting: false, sunk: false });
+  expect(meter.read()).toEqual({ left: 0, right: 0, limiting: false, sunk: false, drive: [0, 0] });
   meter.close();
 });
 
@@ -404,8 +404,16 @@ test("«LIM» lights only while the safety limiter is in the path and what reach
   preL.peak = 1.4;
   setMasterInsert(ctx, new Node() as unknown as AudioNode); // the Maximizer: the safety limiter steps aside
   expect(meter.read().limiting).toBe(false);
+  // The LEDs' level is the output's then, whatever reaches the insert.
+  expect(meter.read().drive).toEqual([0, 0]);
   setMasterInsert(ctx, null);
   expect(meter.read().limiting).toBe(true);
+  // With the limiter in the path the LEDs show what reaches it, so they pass the ceiling into the red while it works
+  // (the owner, 2026-12-04: the output stops at the ceiling, so the red never lit); never under the output's level.
+  const [, , postL, postR] = context.analysers;
+  postL.peak = 0.75;
+  postR.peak = 0.890625;
+  expect(meter.read()).toMatchObject({ left: 0.75, right: 0.890625, drive: [Math.fround(1.4), 0.890625] });
   meter.close();
   // No limiter at all (none to load): never lit.
   const plain = bus();

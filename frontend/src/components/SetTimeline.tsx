@@ -27,7 +27,7 @@ import { KeyBadge, KeyPill } from "./ui/KeyBadge";
 import { EmptyState } from "./ui/EmptyState";
 import { Segmented } from "./ui/Segmented";
 import { SmartChip } from "./ui/SmartChip";
-import { StatusBadge } from "./ui/StatusBadge";
+import { StatusBadge, capFirst } from "./ui/StatusBadge";
 import { endTrackDrag, startTrackDrag } from "../lib/trackDrag";
 import { Tip } from "./ui/tooltip";
 
@@ -289,10 +289,10 @@ export default function SetTimeline({
 
               <div className="flex shrink-0 items-center gap-1.5">
                 {libraryProfile === "dj" && roleParts(row.profile?.set_role).filter((code): code is RoleValue => (ROLE_VALUES as readonly string[]).includes(code)).map(code => (
-                  <SmartChip key={code} tone={ROLE_LOOK[code].tone} icon={ROLE_LOOK[code].icon} title={ROLE_MEANING[code]} className="px-1.5 py-0 text-2xs">{ROLE_LABEL[code]}</SmartChip>
+                  <SmartChip key={code} tone={ROLE_LOOK[code].tone} icon={ROLE_LOOK[code].icon} title={ROLE_MEANING[code]} className="px-1.5 py-0 text-2xs">{capFirst(ROLE_LABEL[code])}</SmartChip>
                 ))}
                 {libraryProfile === "dj" && <VoiceTag voice={row.profile?.vocal_density} />}
-                <StatusBadge status={row.profile?.personal_status} />
+                <StatusBadge status={row.profile?.personal_status} solid />
               </div>
 
               {/* Fixed metadata columns stay aligned across every track. */}

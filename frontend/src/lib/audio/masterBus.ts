@@ -180,6 +180,10 @@ export interface MasterLevels {
   right: number;
   /** The safety limiter is in the path and what reaches it is above its ceiling, so it is turning the sound down. */
   limiting: boolean;
+  /** Sample peaks of what reaches the safety limiter, per channel, while it is in the path (else `out`'s): the meter's
+   *  LEDs, which so run past the ceiling into the red exactly while the limiter works (the owner, 2026-12-04: the
+   *  output never passes the ceiling, so the red never lit). Never under the output's level. */
+  drive: [number, number];
   /** The decks feed the VST3 host's tap: the bus carries nothing to read. */
   sunk: boolean;
 }
@@ -222,9 +226,11 @@ export function openMasterMeter(ctx: BaseAudioContext): MasterMeter | null {
   return {
     read() {
       const sunk = bus.sink !== null;
-      if (!open || sunk || ctx.state !== "running") return { left: 0, right: 0, limiting: false, sunk };
+      if (!open || sunk || ctx.state !== "running") return { left: 0, right: 0, limiting: false, sunk, drive: [0, 0] };
       const onPath = bus.limiter !== null && bus.insert === null;
-      return { left: peak(2), right: peak(3), limiting: onPath && Math.max(peak(0), peak(1)) > LIMITER_CEILING, sunk };
+      const [left, right] = [peak(2), peak(3)];
+      const drive: [number, number] = onPath ? [Math.max(left, peak(0)), Math.max(right, peak(1))] : [left, right];
+      return { left, right, limiting: onPath && Math.max(drive[0], drive[1]) > LIMITER_CEILING, sunk, drive };
     },
     close() {
       if (!open) return;

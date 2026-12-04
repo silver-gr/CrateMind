@@ -57,7 +57,7 @@ test("the Library sidebar tabs stay mounted, and the drawers are DJ-only", () =>
   expect(flow).not.toContain("eject(");
 });
 
-test("the side panel keeps its three tabs mounted and opens from one toolbar button per tab", () => {
+test("the side panel keeps its three tabs mounted; the toolbar has no toggle for it", () => {
   const library = readFileSync(new URL("../src/pages/Library.tsx", import.meta.url), "utf8");
   const panel = readFileSync(new URL("../src/components/library/LibrarySidePanel.tsx", import.meta.url), "utf8");
   expect(panel.match(/<TabsContent value="(filters|artists|history)" forceMount tabIndex=\{-1\} className="flex min-h-0 flex-1 flex-col data-\[state=inactive\]:hidden">/g)).toHaveLength(3);
@@ -65,9 +65,19 @@ test("the side panel keeps its three tabs mounted and opens from one toolbar but
   for (const tab of ["filters", "artists", "history"]) expect(panel).toContain(`active={open && tab === "${tab}"}`);
   expect(panel).toContain('className={cn("absolute inset-y-0 -right-1.5 z-30", railed ? "flex" : "hidden lg:flex")}');
   expect(panel).toContain('storageKey: "cm:library-panel-width"');
-  // Toggle buttons: aria-pressed, never aria-expanded; ?panel= opens a tab, then leaves the URL.
-  expect(library).toContain('aria-pressed={facetPanel.open && facetPanel.tab === value} aria-controls="library-facet-panel" title={label}');
+  // The toolbar's three toggle buttons are gone (the owner, 2026-12-04): the panel's own tabs choose the view and the
+  // top bar's button shows and hides it. ?panel= still opens a tab, then leaves the URL.
+  expect(library).not.toContain('aria-label="Πλαϊνή στήλη"');
+  expect(library).not.toContain("function togglePanel");
   expect(library).not.toContain("aria-expanded={facetPanel.open}");
+  // The deck-match chips left the toolbar too: one floating button per deck over the table, on its deck's side.
+  expect(library).toContain("<DeckMatchFabs query={appliedQuery} onApply={runQuery} />");
+  const fabs = readFileSync(new URL("../src/components/library/DeckMatchFabs.tsx", import.meta.url), "utf8");
+  expect(fabs).toContain('const SIDE: Record<DeckId, string> = { A: "left-3", B: "right-5" };');
+  expect(fabs).toContain("aria-pressed={on}");
+  // «Ομαδοποίηση» stands in the table's header row, beside the column controls and apart from them.
+  expect(library).toContain("headTools={groupingTool}");
+  expect(library).toContain('<SelectTrigger data-head-tool data-grouping={groupValue === "none" ? undefined : ""} aria-label="Ομαδοποίηση"');
   expect(library).toContain('next.delete("panel");');
   expect(library).toContain("toggleFieldValue(appliedQuery, \"artist\", name)");
 });

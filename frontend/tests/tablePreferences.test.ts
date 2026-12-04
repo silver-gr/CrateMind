@@ -20,7 +20,7 @@ describe("Library column preferences", () => {
       "soundcloud-likes": 48.1875, created: 80.59375, bpm: 90, status: 900, added: "400", unknown: 500 });
     const storage = memoryStorage({ [LEGACY_COLUMN_WIDTHS_KEY]: legacy });
     const store = createTablePreferenceStore(storage);
-    expect(store.getSnapshot().widths).toMatchObject({ track: 381, substyle: 96, energy: 96, key: 64,
+    expect(store.getSnapshot().widths).toMatchObject({ track: 381, substyle: 124, energy: 96, key: 52,
       "soundcloud-likes": 64, created: 81, bpm: 90, status: 640, added: 97 });
     expect(Object.keys(store.getSnapshot().widths)).toHaveLength(LIBRARY_COLUMNS.length);
     expect(storage.writes).toBe(0);

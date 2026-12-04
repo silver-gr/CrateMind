@@ -18,11 +18,10 @@ const STATUS: Record<string, { tone: ChipTone }> = {
    theme's deeper colours), as the key pill. */
 const SOLID: Partial<Record<ChipTone, string>> = { cyan: "bg-cm-cyan", blue: "bg-cm-blue", chartreuse: "bg-cm-chartreuse", rose: "bg-cm-rose", muted: "bg-cm-muted" };
 
-/** The filled pill's words (the owner, 2026-12-04): a capital first letter, and «BANGER» whole in capitals. */
-export function pillLabel(status: string): string {
-  const label = statusLabel(status);
-  return status === "weapon" ? label.toUpperCase() : label.charAt(0).toUpperCase() + label.slice(1);
-}
+/** A pill's word with a capital first letter (the owner, 2026-12-04: the status and the role pills). */
+export const capFirst = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+/** The filled pill's words: a capital first letter, and «BANGER» whole in capitals. */
+export const pillLabel = (status: string): string => (status === "weapon" ? statusLabel(status).toUpperCase() : capFirst(statusLabel(status)));
 
 /**
  * Compact DJ-status pill (shadcn Badge base). Returns null for unknown/empty so untagged rows stay quiet. `solid` is

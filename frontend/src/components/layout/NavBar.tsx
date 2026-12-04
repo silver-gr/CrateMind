@@ -74,13 +74,13 @@ export function NavBarEntries({ groups, vertical, onSearch }: Pick<NavBarProps, 
 /* A pinned side strip: flat, running the height its place gives it, framed like the boxes it stands beside (the owner,
    2026-12-04, to finish the see-through look): the lanes' hairline along its top and its inner edge, and its inner top
    corner rounded, the mirror of the lanes' screen's corner next to it (`STRIP_EDGE`). Its items stand in
-   the middle of its height; in a window too short for them the list scrolls (with no scrollbar: 65 px has no room for
+   the middle of its height; in a window too short for them the list scrolls (with no scrollbar: 80 px has no room for
    one), and the inner box's auto margins keep its top reachable then, which `justify-center` would not. The column
    appears in one step and its items fade in together (`cm-rail-in`, index.css). */
 const STRIP = "flex shrink-0 flex-col items-center bg-cm-bg-2/40 backdrop-blur-xl";
-/* The strip is 65 px (the owner's measure, 2026-12-04; 80 before): a 62 px item and one pixel on the inner side, where
-   the frame's line runs, so the 36 px tile stands on whole pixels. */
-const STRIP_EDGE = { left: "rounded-tr-2xl pr-px", right: "rounded-tl-2xl pl-px" } as const;
+/* The strip is 80 px (65 for an hour on 2026-12-04; the owner: the pinned size "was fine", only the floating bar is
+   thinner): the 62 px item stands 9 px in on both sides, so the 36 px tile is on whole pixels. */
+const STRIP_EDGE = { left: "rounded-tr-2xl", right: "rounded-tl-2xl" } as const;
 /* The frame is a layer of its own, so that its top line can fade out towards the window's edge (the owner, 2026-12-04:
    nothing for the first 20 px from the edge, whole from 40 px): a mask on the strip itself would fade its items too. */
 const STRIP_FRAME = { left: "rounded-tr-2xl border-t border-r", right: "rounded-tl-2xl border-t border-l" } as const;
@@ -96,7 +96,8 @@ const STRIP_ITEMS = "my-auto flex flex-col items-center gap-0.5 py-2";
 const SEE_THROUGH = "bg-transparent backdrop-blur-none";
 /* The floating bar (pinned at the bottom, or any auto-hiding one): a raised rounded panel. */
 const PANEL = "cm-nav-panel pointer-events-auto max-h-full max-w-full rounded-2xl border border-cm-contrast/10 bg-cm-bg-2/85 shadow-cm-3 backdrop-blur-xl [scrollbar-width:none] motion-safe:transition-[opacity,translate] motion-safe:duration-(--cm-dur-fast) ease-out motion-safe:starting:opacity-0";
-/* On a side the panel is the strip's 65 px (62 px items, one pixel, the border), and its first tile stands as far from
+/* On a side the floating panel is 65 px (the owner's measure, 2026-12-04: 62 px items, one pixel, the border; the
+   pinned strip keeps its 80), and its first tile stands as far from
    the panel's top as from its sides, 14 px, with the last caption's text the same from the bottom (the owner,
    2026-12-04: "space on the sides but none at the top and bottom, gotta make that even"). */
 const PANEL_PAD = { side: "pt-3 pr-0 pb-2.5 pl-px", bottom: "p-1.5" } as const;

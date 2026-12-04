@@ -13,25 +13,26 @@ export const MAX_COLUMN_WIDTH = 640;
 export const LIBRARY_COLUMNS = [
   { id: "track", label: "Κομμάτι", width: 381, minWidth: 261, sortKey: "title" },
   { id: "status", label: "Κατάσταση", width: 122, sortKey: "status" },
+  // Right after the status since 2026-12-04 (the owner's): a filled pill, then an outlined one.
+  { id: "role", label: "Ρόλος", width: 98, sortKey: "role" },
   { id: "energy", label: "Ενέργεια", width: 136, minWidth: 96, sortKey: "energy" },
   { id: "darkness", label: "Σκοτεινότητα", width: 138, minWidth: 98, sortKey: "darkness" },
   { id: "valence", label: "Συναισθηματικό σθένος", width: 136, minWidth: 96, sortKey: "valence", hidden: true },
   { id: "melody", label: "Μελωδία", width: 135, minWidth: 95, sortKey: "melody" },
   { id: "weirdness", label: "Ιδιορρυθμία", width: 139, minWidth: 99, sortKey: "weirdness" },
-  { id: "role", label: "Ρόλος", width: 86, sortKey: "role" },
   { id: "bpm", label: "BPM", width: 52, sortKey: "bpm" },
-  { id: "key", label: "Key", width: 64, sortKey: "key" },
+  { id: "key", label: "Key", width: 52, sortKey: "key" },
   { id: "loudness", label: "LUFS", width: 72, sortKey: "loudness" },
   { id: "duration", label: "Διάρκεια", width: 96, minWidth: 72, sortKey: "duration" },
   { id: "structure", label: "Δομή", width: 132, minWidth: 72 },
   { id: "genre", label: "Είδος", width: 72, sortKey: "genre", hidden: true },
-  { id: "substyle", label: "Υποείδος", width: 96, sortKey: "substyle" },
+  { id: "substyle", label: "Υποείδος", width: 124, sortKey: "substyle" },
   { id: "soundcloud-plays", label: "SC Plays", width: 65, sortKey: "soundcloud_plays" },
   { id: "soundcloud-likes", label: "SC Likes", width: 64, sortKey: "soundcloud_likes" },
   // The last recorded play (the play history bumps `last_played_at`); «Παίχτηκε» beside «Προστέθηκε» since 2026-12-04.
   { id: "last", label: "Παίχτηκε", width: 97, sortKey: "last", hidden: true },
   // How many plays the history holds for the track (`play_count`), named as the «SC Plays» column beside it is.
-  { id: "plays", label: "Plays", width: 72, sortKey: "plays", hidden: true },
+  { id: "plays", label: "Plays", width: 56, sortKey: "plays", hidden: true },
   { id: "added", label: "Προστέθηκε", width: 97, sortKey: "added" },
   { id: "created", label: "Δημιουργήθηκε", width: 81, sortKey: "created", hidden: true },
 ] as const satisfies ReadonlyArray<{ id: string; label: string; width: number; minWidth?: number; sortKey?: SortKey; hidden?: boolean }>;

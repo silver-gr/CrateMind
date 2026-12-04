@@ -1,13 +1,13 @@
 import { effectiveBpm, bpmDescription } from "../lib/tempo";
 import { bpmColor } from "../lib/bpmColor";
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
-import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
+import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { StructureStrip } from "./StructureStrip";
 import { structureDuration } from "../lib/trackStructure";
 import { useStructureSummaries } from "../lib/trackStructureStore";
 import { cn } from "../lib/cn";
-import { ChevronDown, ChevronRight, ChevronUp, ListFilter, Play, Plus, ThumbsUp, Clock, KeyRound, Layers, Moon, Music2, Zap, SUBSTYLE_ICON, substyleColor } from "../lib/icons";
+import { ChevronDown, ChevronRight, ChevronUp, ListFilter, Play, Plus, ThumbsUp, Clock, Layers, Moon, Music2, Zap, SUBSTYLE_ICON, substyleColor } from "../lib/icons";
 import type { SoundCloudListTrack, Track } from "../lib/types";
 import { playedDay, playedWhen } from "../lib/libraryExtras";
 import { isBpmGroupEnd, isKeyGroupEnd, type SortKey } from "../lib/trackSort";
@@ -16,7 +16,10 @@ import { Artwork } from "./ui/Artwork";
 import { CatalogLoading } from "./ui/CatalogLoading";
 import { EmptyLibraryGate } from "./EmptyLibrary";
 import { EmptyState } from "./ui/EmptyState";
-import { StatusBadge } from "./ui/StatusBadge";
+import { StatusBadge, capFirst } from "./ui/StatusBadge";
+import { SmartChip } from "./ui/SmartChip";
+import { ROLE_LOOK } from "../lib/roleLook";
+import { ROLE_LABEL, ROLE_MEANING, ROLE_VALUES, roleParts, type RoleValue } from "../lib/tasteProfile";
 import { KeyLabel, KeyPill } from "./ui/KeyBadge";
 import { ColumnsButton } from "./library/ColumnsButton";
 import { usePref } from "../lib/prefs";
@@ -72,6 +75,9 @@ interface Props {
   rowMenu?: MenuSource<Track>;
   /** Right-click menu for a Library column header (full variant). */
   headerMenu?: MenuSource<LibraryColumnId>;
+  /** Controls for the end of the full table's header row, before the column controls (the Library's «Ομαδοποίηση»);
+   *  one that carries `data-head-tool` shows with them while the header row is hovered. */
+  headTools?: ReactNode;
 }
 
 /** Unix-seconds epoch → YYYY-MM-DD (local). Used for filesystem created/modified. */
@@ -119,14 +125,18 @@ const HEAD_CLASS = "px-3 micro-caption text-cm-faint";
 /** Compact headers: "SC" plus an icon; the full label stays in the title and aria-label. */
 const HEAD_ICON: Record<string, typeof Play> = { "soundcloud-plays": Play, "soundcloud-likes": ThumbsUp };
 /*
- * Column heads (the owner, 2026-12-04): an icon before the name where one fits (the rating meters' bolt and moon, the
- * key, the clock, the play count, melody, structure), and the name alone where none does (the dates, LUFS, BPM, the
- * role, the status). Never an icon alone: he tried it for a few hours and took it back.
+ * Column heads (the owner, 2026-12-04, his third word on it): an icon before the name for the ratings and the structure,
+ * the icon alone for the two narrow columns it says by itself (the clock for the duration, the play mark for the play
+ * count: "only exceptions"), and the name alone elsewhere (the key, the dates, LUFS, BPM, the role, the status). An
+ * icon-only head keeps its name as its title and for screen readers.
  */
-export const HEAD_ICON_NAMED: Record<string, typeof Play> = { energy: Zap, darkness: Moon, key: KeyRound, duration: Clock, plays: Play, melody: Music2, structure: Layers };
+export const HEAD_ICON_ALONE: Record<string, typeof Play> = { duration: Clock, plays: Play };
+export const HEAD_ICON_NAMED: Record<string, typeof Play> = { energy: Zap, darkness: Moon, melody: Music2, structure: Layers };
 function headLabel(id: string, label: string) {
   const Icon = HEAD_ICON[id];
   if (Icon) return <span className="inline-flex items-center gap-0.5">SC<Icon aria-hidden="true" className="h-3 w-3 shrink-0" /></span>;
+  const Alone = HEAD_ICON_ALONE[id];
+  if (Alone) return <span data-head-icon="alone" title={label} className="inline-flex items-center"><Alone aria-hidden="true" className="size-3.5 shrink-0" /><span className="sr-only">{label}</span></span>;
   const Named = HEAD_ICON_NAMED[id];
   if (Named) return <span data-head-icon="named" className="inline-flex min-w-0 items-center gap-1"><Named aria-hidden="true" className="size-3 shrink-0" /><span className="truncate">{label}</span></span>;
   return <span className="truncate">{label}</span>;
@@ -164,7 +174,7 @@ function MetricValue({ value, metric }: { value?: number | null; metric: "energy
 }
 
 const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
-  { tracks, loading = false, selectedId, onSelect, onAdd, addDisabled = false, onPlay, variant = "full", sortKey, sortDir, onSort, selectedIds, onSelectionChange, rows, onToggleGroup, playedIds, rowMenu, headerMenu },
+  { tracks, loading = false, selectedId, onSelect, onAdd, addDisabled = false, onPlay, variant = "full", sortKey, sortDir, onSort, selectedIds, onSelectionChange, rows, onToggleGroup, playedIds, rowMenu, headerMenu, headTools },
   ref,
 ) {
   const selectionAnchor = useRef<number | null>(null);
@@ -387,8 +397,13 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
   );
 
   return (
-    <div role="table" aria-rowcount={rowCount} className={cn("flex h-full min-w-0 flex-col overflow-hidden", compact ? "w-full max-w-full" : "relative rounded-t-2xl [&:has([data-table-head]:hover)_[data-columns-button]]:opacity-100")}>
-      {!compact && <ColumnsButton className="absolute right-3.5 top-1.5 z-30 bg-cm-bg-2/80 opacity-0 backdrop-blur-sm transition-opacity hover:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100" />}
+    <div role="table" aria-rowcount={rowCount} className={cn("flex h-full min-w-0 flex-col overflow-hidden", compact ? "w-full max-w-full" : "relative rounded-t-2xl [&:has([data-table-head]:hover)_[data-head-tool]]:opacity-100")}>
+      {!compact && (
+        <div data-head-tools className="absolute right-3.5 top-1.5 z-30 flex items-center gap-2">
+          {headTools}
+          <ColumnsButton className="bg-cm-bg-2/80 opacity-0 backdrop-blur-sm transition-opacity hover:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100" />
+        </div>
+      )}
       {!compact && <span aria-hidden data-table-top className="pointer-events-none absolute inset-x-0 top-0 z-30 h-4 rounded-t-2xl border-x border-t border-cm-border" />}
       {/* The header keeps clear of the rows' scrollbar by its known width (10 px, index.css ::-webkit-scrollbar): the app's
           WebKit reserved a wider gutter for `scrollbar-gutter: stable` here, which put the captions 5 px left of their columns. */}
@@ -625,25 +640,40 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                           </button>
                         </div>
                       );
+                      case "role": {
+                        // The role as Set Builder's outlined chip with its icon (the owner, 2026-12-04: beside the
+                        // filled status, "two different pill styles for variety"). An older role stays plain words.
+                        const role = roleParts(t.set_role).find((code): code is RoleValue => (ROLE_VALUES as readonly string[]).includes(code));
+                        return (
+                          <div key={id} role="cell" data-role={role} className="flex h-full min-w-0 items-center justify-center px-1.5 text-2xs text-cm-muted">
+                            {role ? <SmartChip tone={ROLE_LOOK[role].tone} icon={ROLE_LOOK[role].icon} title={ROLE_MEANING[role]} className="max-w-full px-1.5 py-0.5 text-xs">{capFirst(ROLE_LABEL[role])}</SmartChip>
+                              : <span className="truncate">{valueLabel(t.set_role) || "—"}</span>}
+                          </div>
+                        );
+                      }
                       case "substyle": {
-                        // The sub-genre's glyph before its name, both in its colour (the owner, 2026-12-04). One shown
-                        // from the artist's confirmed genre reads fainter than the track's own.
+                        // The sub-genre's glyph before its name, both in its colour, in an outline pill (the owner,
+                        // 2026-12-04: bare, it read faintly on vivid backgrounds). One shown from the artist's
+                        // confirmed genre has a dashed outline; the track's own a solid one.
                         const key = t.psy_substyle || t.artist_substyle || "";
                         const fromArtist = !t.psy_substyle && !!t.artist_substyle;
                         const Mark = SUBSTYLE_ICON[key];
                         const name = valueLabel(key);
                         return (
-                          <div key={id} role="cell" data-substyle={key || undefined} style={{ color: substyleColor(key) }}
-                            title={!key ? undefined : fromArtist ? `${name} · από το επιβεβαιωμένο είδος του καλλιτέχνη` : name}
-                            className={cn("flex h-full min-w-0 items-center justify-center gap-1 px-2 text-2xs text-cm-muted", fromArtist && "opacity-60")}>
-                            {Mark && <Mark aria-hidden="true" color="inherit" className="size-3.5 shrink-0" />}
-                            <span className="truncate">{name || "—"}</span>
+                          <div key={id} role="cell" className="flex h-full min-w-0 items-center justify-center px-1.5 text-2xs text-cm-muted">
+                            {key ? (
+                              <span data-substyle={key} style={{ color: substyleColor(key) }}
+                                title={fromArtist ? `${name} · από το επιβεβαιωμένο είδος του καλλιτέχνη` : name}
+                                className={cn("inline-flex max-w-full items-center gap-1 rounded-[5px] border border-current/50 bg-cm-bg/55 px-1.5 text-ui font-medium leading-5", fromArtist && "border-dashed")}>
+                                {Mark && <Mark aria-hidden="true" color="inherit" className="size-4 shrink-0" />}
+                                <span className="truncate">{name}</span>
+                              </span>
+                            ) : "—"}
                           </div>
                         );
                       }
                       default: {
-                        const value = id === "role" ? valueLabel(t.set_role) || "—"
-                          : id === "genre" ? t.genre || "—"
+                        const value = id === "genre" ? t.genre || "—"
                           : id === "soundcloud-plays" ? fmtCount(soundCloudTrack.soundcloud_playback_count)
                           : id === "soundcloud-likes" ? fmtCount(soundCloudTrack.soundcloud_likes_count)
                           : id === "last" ? playedDay(t.last_played_at) ?? "ποτέ"

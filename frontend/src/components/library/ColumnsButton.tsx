@@ -15,7 +15,7 @@ export function ColumnsButton({ className }: { className?: string }) {
   const preferences = useTablePreferences();
   const [hasSoundCloud] = usePref("hasSoundCloud");
   return (
-    <div data-columns-button className={cn("flex items-center gap-0.5 rounded-md", className)}>
+    <div data-columns-button data-head-tool className={cn("flex items-center gap-0.5 rounded-md", className)}>
       <button type="button" aria-label="Επαναφορά μεγεθών στηλών" title="Επαναφορά πλάτους στηλών · οι επιλογές εμφάνισης διατηρούνται"
         onClick={() => tablePreferenceStore.resetWidths()} className="flex size-6 cursor-pointer items-center justify-center rounded-md text-cm-muted transition hover:bg-cm-contrast/10 hover:text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan">
         <RotateCcw aria-hidden="true" className="size-3.5" />

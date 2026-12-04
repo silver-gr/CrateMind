@@ -66,13 +66,11 @@ export const MAX_LAMP = `${LAMP} w-[70px] gap-[5px] bg-cm-cyan`;
 export function LoudnessBarButton({ outside }: { outside: boolean }) {
   const { any, maximizer, label } = useProcessing();
   const [open, setOpen] = useState(false);
-  const button = useRef<HTMLButtonElement>(null);
-  const [width, setWidth] = useState(0);
   return (
-    <Popover open={open} onOpenChange={next => { if (next) setWidth(button.current?.offsetWidth ?? 0); setOpen(next); }}>
+    <Popover open={open} onOpenChange={setOpen}>
       <Tip side="bottom" text="Ένταση ακρόασης" off={open}>
       <PopoverTrigger asChild>
-        <button ref={button} type="button" aria-label={`Ένταση ακρόασης · ${label}`}
+        <button type="button" aria-label={`Ένταση ακρόασης · ${label}`}
           className={cn(barChip, "gap-[10px] bg-cm-contrast/5 px-[7px] hover:bg-cm-contrast/10 aria-expanded:border-cm-cyan/40")}>
           <span className="relative flex size-4 shrink-0 items-center justify-center text-cm-text">
             <Volume2 className="size-3.5" />
@@ -87,8 +85,9 @@ export function LoudnessBarButton({ outside }: { outside: boolean }) {
         </button>
       </PopoverTrigger>
       </Tip>
-      {/* Bottom-end, moved left by the button's width: the popover's right edge meets the button's left edge. */}
-      <PopoverContent side="bottom" align="end" alignOffset={width} sideOffset={2} collisionPadding={8}
+      {/* Centred under the meter's button (the owner, 2026-12-04; it hung to the button's left before, clear of the
+          lanes' playhead): it may cover the lanes while open. */}
+      <PopoverContent side="bottom" align="center" sideOffset={2} collisionPadding={8}
         className={cn("max-w-[calc(100vw-1rem)] p-3", MAXIMIZER_BUILT ? "w-[780px]" : "w-[500px]")}>
         <LoudnessPanel onGlossary={() => setOpen(false)} />
       </PopoverContent>

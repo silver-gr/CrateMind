@@ -72,3 +72,41 @@ test("the level is whole LEDs: any sound lights the first, and the held peak is 
   expect(meter).toContain("const SCALE_MARKS = [-30, -20, -12, -6, 0];");
   expect(readFileSync(new URL("../src/components/layout/AppearanceControls.tsx", import.meta.url), "utf8")).toContain('<MasterMeterBar live lamp={false} row={10} segment={6} scale className="w-full" peak={peak} />');
 });
+
+test("the meter's LEDs show what reaches the limiter, the number the output; the LEDs have round ends", () => {
+  const meter = readFileSync(new URL("../src/components/MasterMeter.tsx", import.meta.url), "utf8");
+  expect(meter).toContain("channels = levels.drive.map((amp, i) => stepChannel(channels[i], amp, now, now - last));");
+  expect(meter).toContain("const held = Math.max(outs[0].holdDb, outs[1].holdDb);");
+  expect(meter).toContain("rx='${Math.min(2, (step - 1) / 2)}'");
+});
+
+test("the deck VU is a column of whole LEDs with a held peak", async () => {
+  const { VU_STEP, vuAt, vuLit, vuRun } = await import("../src/components/ui/VuMeter");
+  expect(VU_STEP).toBe(4);
+  expect([vuLit(0, 30), vuLit(0.001, 30), vuLit(0.5, 30), vuLit(1, 30), vuLit(2, 30), vuLit(0.5, 0)]).toEqual([0, 1, 15, 30, 30, 0]);
+  expect(vuRun(15, 30)).toBe("inset(60px 0 0 0)");
+  expect(vuRun(0, 30)).toBe("inset(120px 0 0 0)");
+  expect(vuAt(30, 30)).toBe("inset(0px 0 116px 0)");
+  expect(vuAt(1, 30)).toBe("inset(116px 0 0px 0)");
+  expect(vuAt(0, 30)).toBe("inset(100% 0 0 0)");
+  const vu = readFileSync(new URL("../src/components/ui/VuMeter.tsx", import.meta.url), "utf8");
+  // Unlit LEDs show dim in their own colour, as on the master meter; no cover is drawn over the gradient.
+  expect(vu).toContain('className={`absolute inset-0 opacity-[0.17] light:opacity-[0.26] ${COLOURS}`}');
+  expect(vu).not.toContain("cm-vu-segments");
+});
+
+test("a recording's time starts with two minute digits, so REC keeps its width until the hour", () => {
+  const rec = readFileSync(new URL("../src/components/RecordingControls.tsx", import.meta.url), "utf8");
+  expect(rec).toContain('REC {formatElapsed(state.seconds).padStart(5, "0")}');
+  expect(["0:01", "9:59", "12:34", "1:02:03"].map(text => text.padStart(5, "0"))).toEqual(["00:01", "09:59", "12:34", "1:02:03"]);
+});
+
+test("the LED scale runs 3 dB past full scale, so the red shows how hard the limiter is driven", async () => {
+  const { LED_TOP_DB, ledShare, litLeds } = await import("../src/components/MasterMeter");
+  expect(LED_TOP_DB).toBe(3);
+  expect([ledShare(-40), ledShare(3), ledShare(9)]).toEqual([0, 1, 1]);
+  // 50 LEDs: the output's ceiling, −1 dBFS, lights 45; the red above it is lit only by what reaches the limiter.
+  expect(litLeds(ledShare(-1), 50)).toBe(45);
+  expect(litLeds(ledShare(0), 50)).toBe(47);
+  expect(litLeds(ledShare(3), 50)).toBe(50);
+});

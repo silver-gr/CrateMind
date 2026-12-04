@@ -27,7 +27,7 @@ import LibrarySets from "../components/library/LibrarySets";
 import { LibraryDrawer } from "../components/library/LibraryDrawer";
 import { LIBRARY_PANEL_STATIC_QUERY, LIBRARY_PANEL_TAB_LABELS, LibrarySidePanel } from "../components/library/LibrarySidePanel";
 import { PanelTabs } from "../components/library/PanelTabs";
-import { DeckMatchChips } from "../components/library/DeckMatchChips";
+import { DeckMatchFabs } from "../components/library/DeckMatchFabs";
 import { LibraryToolbarTabHeadings, LibraryToolbarTabPanels } from "../components/library/LibraryToolbarTabs";
 import { NamesQuickFilters } from "../components/NamesQuickFilters";
 import { TagCloudBody, useTagList } from "../components/TagCloudBody";
@@ -42,7 +42,7 @@ import { usePlayer, type DeckId } from "../lib/player";
 import { parseQueryChips } from "../lib/queryChips";
 import { notifyFacetsChanged, useFacets } from "../lib/facets";
 import { libraryPlaceholder, libraryPresets } from "../lib/profileCopy";
-import { getPref, isLibraryPanelTab, setPref, usePref, type LibraryPanelTab } from "../lib/prefs";
+import { getPref, isLibraryPanelTab, setPref, usePref } from "../lib/prefs";
 import { toggleToolbarTab } from "../lib/libraryToolbar";
 import { facetTokenActive, toggleFieldValue } from "../lib/queryGrammar";
 import { applyPick, librarySuggestions, trackEntries } from "../lib/searchSuggest";
@@ -143,7 +143,6 @@ export default function Library() {
   const hasMembership = useRef(false);
   const tagsButtonRef = useRef<HTMLButtonElement>(null);
   const flowButtonRef = useRef<HTMLButtonElement>(null);
-  const panelButtons = useRef<Partial<Record<LibraryPanelTab, HTMLButtonElement | null>>>({});
   const { facets } = useFacets();
   // A return to the blank list shows the cached rows at once; the mount effect refreshes them in the background.
   const [tracks, setTracks] = useState<Track[]>(() => blankList(appliedQuery)?.rows ?? []);
@@ -445,14 +444,6 @@ export default function Library() {
     [appliedQuery, setParams],
   );
 
-  // A toolbar button opens the side panel on its tab; the open tab's button closes it.
-  function togglePanel(next: LibraryPanelTab) {
-    const current = getPref("libraryFacetPanel");
-    setPref("libraryFacetPanel", current.open && current.tab === next
-      ? { ...current, open: false }
-      : { ...current, open: true, tab: next });
-  }
-
   const select = useCallback(async (id: number) => {
     const request = ++selectionRequest.current;
     // Hide the previous editor while switching so edits cannot target the old track.
@@ -726,6 +717,30 @@ export default function Library() {
   const chips = query.trim() ? parseQueryChips(query, facets) : [];
   const toggleDrawer = (next: "tags" | "flow") => setDrawer(current => (current === next ? null : next));
 
+  /* «Ομαδοποίηση» stands in the table's header row, beside the column controls and apart from them (the owner,
+     2026-12-04; in the toolbar's second row before): shown with them while the header row is hovered, and always, in
+     cyan with its choice named, while a grouping is on. */
+  const groupValue = crateFallback && storedGroupBy === "crates" ? "crates" : groupBy;
+  const groupingTool = (
+    <Select value={groupValue} onValueChange={changeGroupBy}>
+      <SelectTrigger data-head-tool data-grouping={groupValue === "none" ? undefined : ""} aria-label="Ομαδοποίηση" title="Ομαδοποίηση"
+        className="h-6 w-auto min-w-0 cursor-pointer gap-1 rounded-md border-0 bg-cm-bg-2/80 px-1.5 py-0 text-xs text-cm-muted opacity-0 shadow-none backdrop-blur-sm transition-opacity hover:text-cm-text hover:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 data-[grouping]:text-cm-cyan data-[grouping]:opacity-100 data-[size=default]:h-6">
+        <Layers aria-hidden="true" className="size-3.5" />
+        <span className={groupValue === "none" ? "sr-only" : "whitespace-nowrap"}><SelectValue /></span>
+      </SelectTrigger>
+      <SelectContent align="end">
+        {groupOptions.map(option => {
+          const Icon = GROUP_ICON[option.value];
+          return (
+            <SelectItem key={option.value} value={option.value} leading={<Icon aria-hidden="true" className="size-3.5 text-cm-muted" />}>
+              {option.label}
+            </SelectItem>
+          );
+        })}
+      </SelectContent>
+    </Select>
+  );
+
   return (
     <>
       {duplicateDialog}
@@ -734,13 +749,13 @@ export default function Library() {
       <div ref={pageRef} className="@container relative h-full min-w-0 overflow-hidden">
       <div className={cn("flex h-full", wide ? "flex-row overflow-hidden" : "flex-col overflow-y-auto")}>
       <div className={cn("flex min-w-0 shrink-0 flex-col", wide && "min-h-0 flex-1")}>
-        {/* Two rows: the search, the deck-match chips and the side panel's view toggle; then the section headings, with the count,
-            «Ομαδοποίηση», «Ετικέτες» and the J/K hint on the right. The open section's body sits under them. As the page column
-            narrows, labels give way first, so the search keeps at least 220 px and a row's height never depends on the selection.
-            Measured on the toolbar's content width: under 64rem the J/K hint goes, under 57rem the word «Ομαδοποίηση:», under 55rem
-            the view toggle's words, under 51rem the section names shorten, under 42rem the chips read «Deck A», under 39rem (45rem
-            with the stacked layout's «Κομμάτι» button) the right-hand group takes a line of its own; only under about 30rem does the
-            first row wrap. */}
+        {/* Two rows: the search alone (since 2026-12-04, the owner's: the deck-match chips are floating buttons over the
+            table, the side panel's view toggle is gone, since the panel's own tabs and its top-bar button do that); then the
+            section headings, with the count, «Ετικέτες» and the J/K hint on the right («Ομαδοποίηση» stands in the table's
+            header row). The open section's body sits under them. As the page column narrows, labels give way first, so a
+            row's height never depends on the selection. Measured on the toolbar's content width: under 64rem the J/K hint
+            goes, under 51rem the section names shorten, under 39rem (45rem with the stacked layout's «Κομμάτι» button) the
+            right-hand group takes a line of its own. */}
         <div ref={toolbarRef} className="@container/toolbar bg-cm-bg-2/40 p-3">
           <div className="flex flex-wrap items-center gap-2">
             <form
@@ -781,20 +796,6 @@ export default function Library() {
               </div>
               </SuggestionsAnchor>
             </form>
-            <DeckMatchChips query={appliedQuery} onApply={runQuery} />
-            <div role="group" aria-label="Πλαϊνή στήλη" className="inline-flex shrink-0">
-              {LIBRARY_PANEL_TAB_LABELS.map(({ value, label, icon: Icon }, i) => (
-                <Button key={value} ref={el => { panelButtons.current[value] = el; }} type="button" variant="outline" size="sm"
-                  aria-pressed={facetPanel.open && facetPanel.tab === value} aria-controls="library-facet-panel" title={label}
-                  className={cn(
-                    "relative h-7 gap-1.5 px-2 text-xs focus-visible:z-10 aria-pressed:bg-cm-cyan/14 aria-pressed:text-cm-cyan @max-[55rem]/toolbar:w-7 @max-[55rem]/toolbar:px-0!",
-                    i === 0 ? "rounded-r-none" : i === LIBRARY_PANEL_TAB_LABELS.length - 1 ? "-ml-px rounded-l-none" : "-ml-px rounded-none",
-                  )}
-                  onClick={() => togglePanel(value)}>
-                  <Icon aria-hidden="true" className="h-3 w-3" /><span className="sr-only @min-[55rem]/toolbar:not-sr-only @min-[55rem]/toolbar:whitespace-nowrap">{label}</span>
-                </Button>
-              ))}
-            </div>
           </div>
 
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -827,23 +828,6 @@ export default function Library() {
                   <span className="@min-[80rem]/toolbar:hidden">σειρά από sort:</span>
                 </span>
               )}
-              <Select value={crateFallback && storedGroupBy === "crates" ? "crates" : groupBy} onValueChange={changeGroupBy}>
-                <SelectTrigger title="Ομαδοποίηση" className="h-7 min-w-0 max-w-full cursor-pointer gap-1.5 rounded-lg px-2 py-1 text-xs text-cm-text data-[size=default]:h-7">
-                  <Layers aria-hidden="true" className="size-3 text-cm-muted" />
-                  <span className="sr-only text-cm-muted @min-[57rem]/toolbar:not-sr-only @min-[57rem]/toolbar:whitespace-nowrap">Ομαδοποίηση:</span>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {groupOptions.map(option => {
-                    const Icon = GROUP_ICON[option.value];
-                    return (
-                      <SelectItem key={option.value} value={option.value} leading={<Icon aria-hidden="true" className="size-3.5 text-cm-muted" />}>
-                        {option.label}
-                      </SelectItem>
-                    );
-                  })}
-                </SelectContent>
-              </Select>
               {isDj && (
                 <Button ref={tagsButtonRef} type="button" variant="outline" size="sm" className="h-7 gap-1.5 px-2 text-xs"
                   aria-expanded={drawer === "tags"} aria-controls="library-tags-drawer"
@@ -922,10 +906,11 @@ export default function Library() {
           onSelect={selectFromHistory}
           onSetSaved={refreshSets}
           trackMenu={historyMenu}
-          returnFocus={() => panelButtons.current[getPref("libraryFacetPanel").tab] ?? null}
+          returnFocus={() => suggest.inputRef.current}
         />
         </PageLeftRail>
-        <div className="min-h-0 min-w-0 flex-1" {...browse.bind}>
+        <div className="relative min-h-0 min-w-0 flex-1" {...browse.bind}>
+          <DeckMatchFabs query={appliedQuery} onApply={runQuery} />
           <TrackTable
             ref={tableRef}
             tracks={view}
@@ -944,6 +929,7 @@ export default function Library() {
             onToggleGroup={toggleGroup}
             rowMenu={rowMenu}
             headerMenu={headerMenu}
+            headTools={groupingTool}
           />
         </div>
         </div>
