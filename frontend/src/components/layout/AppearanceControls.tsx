@@ -5,7 +5,7 @@ import { usePref } from "../../lib/prefs";
 import { MAXIMIZER_BUILT } from "../../lib/audio/maximizer";
 import { cn } from "../../lib/cn";
 import { PlaybackOptions } from "../PlaybackOptions";
-import { MasterMeterBar } from "../MasterMeter";
+import { LAMP, MasterMeterBar } from "../MasterMeter";
 import { MaximizerControls, MaximizerReductionBar } from "../MaximizerControls";
 import { barChip } from "../RecordingControls";
 import { GlossaryLink } from "../GlossaryLink";
@@ -60,6 +60,9 @@ function LoudnessPanel({ onGlossary }: { onGlossary: () => void }) {
  * master meter with «LIM», and «MAX» with its reduction while the Maximizer runs (personal builds). Its popover hangs to the
  * left of the button and below the bar, wide and low, so it never covers the playhead at the window's centre.
  */
+/** «MAX» while the Maximizer runs: the filled lamp in the app's cyan, its reduction bar on a dark track. */
+export const MAX_LAMP = `${LAMP} w-[70px] gap-[5px] bg-cm-cyan`;
+
 export function LoudnessBarButton({ outside }: { outside: boolean }) {
   const { any, maximizer, label } = useProcessing();
   const [open, setOpen] = useState(false);
@@ -77,8 +80,8 @@ export function LoudnessBarButton({ outside }: { outside: boolean }) {
           </span>
           <MasterMeterBar live outside={outside} row={6} segment={4} className="w-40 @max-[1250px]/topbar:w-24" />
           {maximizer && (
-            <span className="flex h-4 w-[70px] shrink-0 items-center justify-center gap-[5px] rounded-[4px] border border-cm-cyan/50 bg-cm-cyan/10 px-1 font-mono text-[12.5px] font-bold leading-none text-cm-cyan">
-              MAX<MaximizerReductionBar className="w-6" />
+            <span className={MAX_LAMP}>
+              MAX<MaximizerReductionBar className="w-6 bg-black/30!" />
             </span>
           )}
         </button>

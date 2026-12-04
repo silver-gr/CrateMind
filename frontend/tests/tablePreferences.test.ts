@@ -20,7 +20,7 @@ describe("Library column preferences", () => {
       "soundcloud-likes": 48.1875, created: 80.59375, bpm: 90, status: 900, added: "400", unknown: 500 });
     const storage = memoryStorage({ [LEGACY_COLUMN_WIDTHS_KEY]: legacy });
     const store = createTablePreferenceStore(storage);
-    expect(store.getSnapshot().widths).toMatchObject({ track: 381, substyle: 96, energy: 96, key: 52,
+    expect(store.getSnapshot().widths).toMatchObject({ track: 381, substyle: 96, energy: 96, key: 64,
       "soundcloud-likes": 64, created: 81, bpm: 90, status: 640, added: 97 });
     expect(Object.keys(store.getSnapshot().widths)).toHaveLength(LIBRARY_COLUMNS.length);
     expect(storage.writes).toBe(0);
@@ -75,7 +75,7 @@ describe("Library column preferences", () => {
   });
 
   test("title and bar columns shrink below their defaults; reset restores the defaults", () => {
-    expect([clampColumnWidth("track", 100), clampColumnWidth("energy", 10), clampColumnWidth("status", 10)]).toEqual([261, 96, 116]);
+    expect([clampColumnWidth("track", 100), clampColumnWidth("energy", 10), clampColumnWidth("status", 10)]).toEqual([261, 96, 122]);
     expect(clampColumnWidth("track", Number.NaN)).toBe(381);
     expect(readTablePreferences(null).widths).toMatchObject({ track: 381, energy: 136, darkness: 138, melody: 135, weirdness: 139 });
   });

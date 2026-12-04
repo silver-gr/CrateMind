@@ -135,10 +135,13 @@ describe("the bar over the title strip", () => {
     const left = row.indexOf('<PagePanelBarToggle side="left" />');
     expect(sidebarButton).toBeGreaterThan(-1);
     expect(left).toBeGreaterThan(sidebarButton);
-    // The wordmark is the first thing after the corner, before the panel buttons (the owner, 2026-12-04).
+    // The panel buttons stand beside the traffic lights and the wordmark after them (the owner, 2026-12-04: the
+    // wordmark first "does not look good"); its echoes trail to the right, away from the buttons.
     const wordmark = row.indexOf("data-top-bar-wordmark");
-    expect(wordmark).toBeGreaterThan(-1);
-    expect(sidebarButton).toBeGreaterThan(wordmark);
+    expect(wordmark).toBeGreaterThan(left);
+    expect(row.indexOf("{analysis !== null && <AnalysisChip state={analysis} />}")).toBeGreaterThan(wordmark);
+    expect(row.slice(wordmark).split('direction="right"').length - 1).toBe(2);
+    expect(row).not.toContain('direction="left"');
     // The controller status stands left of the meter and REC right of it, both placed beside the meter's box, so the
     // meter stays on the centre line whatever their widths.
     const centre = row.slice(row.indexOf('<div className="relative flex items-center">'));
@@ -207,7 +210,9 @@ describe("the bar over the title strip", () => {
   test("buttons take the pointer back; REC keeps its width while recording", () => {
     expect(read("../src/components/RecordingControls.tsx")).toContain('export const barChip = "pointer-events-auto');
     const rec = read("../src/components/RecordingControls.tsx");
-    expect(rec).toContain("w-[205px]");
+    // As short as its words and the confirm button's 64 px slot (the owner, 2026-12-04): no fixed width any more.
+    expect(rec).not.toContain("w-[205px]");
+    expect(rec).toContain('<span data-rec-stop-slot className="flex w-[64px] shrink-0 items-center justify-end gap-1.5">');
     // The stop button is a square that keeps its right edge; the second press, on «Σίγουρα;», stops.
     expect(rec).toContain('state.armed && state.status !== "stopping" ? "w-[64px] bg-cm-rose text-white" : "w-[26px] bg-cm-contrast/8 text-cm-rose hover:bg-cm-rose/20"');
     expect(rec).toContain(': state.armed ? "Σίγουρα;" : <StopSquare aria-hidden className="size-3.5" />}');

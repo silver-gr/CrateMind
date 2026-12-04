@@ -20,10 +20,10 @@ export type NavBarGroup = { items: NavBarItem[] };
    else is coloured. The full page name is the item's accessible name; no tooltip, not even the native one (the owner,
    2026-12-03): the caption names the page. The horizontal bar at the bottom is icons only (the owner, 2026-12-04:
    an 18 px icon over an 11 px caption looked wrong there): a 36 px tile per page, its full name in the app's tooltip. */
-const ITEM = "group/nav flex w-[72px] shrink-0 flex-col items-center gap-px rounded-lg py-0.5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cm-cyan";
+const ITEM = "group/nav flex w-[62px] shrink-0 flex-col items-center gap-px rounded-lg py-0.5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cm-cyan";
 const ICON_ITEM = "group/nav flex shrink-0 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan";
 const TILE = "flex size-9 items-center justify-center rounded-lg text-cm-muted transition-colors duration-150 group-hover/nav:bg-cm-contrast/8 group-hover/nav:text-cm-text group-aria-[current=page]/nav:bg-cm-cyan/15 group-aria-[current=page]/nav:text-cm-cyan group-data-open/nav:bg-cm-cyan/15 group-data-open/nav:text-cm-cyan";
-const CAPTION = "max-w-full truncate px-0.5 text-2xs leading-4 text-cm-muted transition-colors duration-150 group-hover/nav:text-cm-text group-aria-[current=page]/nav:font-medium group-aria-[current=page]/nav:text-cm-cyan group-data-open/nav:font-medium group-data-open/nav:text-cm-cyan";
+const CAPTION = "max-w-full truncate text-2xs leading-4 text-cm-muted transition-colors duration-150 group-hover/nav:text-cm-text group-aria-[current=page]/nav:font-medium group-aria-[current=page]/nav:text-cm-cyan group-data-open/nav:font-medium group-data-open/nav:text-cm-cyan";
 
 function Face({ icon: Icon, short, small }: { icon: NavIcon; short: string; small: boolean }) {
   return (
@@ -74,18 +74,32 @@ export function NavBarEntries({ groups, vertical, onSearch }: Pick<NavBarProps, 
 /* A pinned side strip: flat, running the height its place gives it, framed like the boxes it stands beside (the owner,
    2026-12-04, to finish the see-through look): the lanes' hairline along its top and its inner edge, and its inner top
    corner rounded, the mirror of the lanes' screen's corner next to it (`STRIP_EDGE`). Its items stand in
-   the middle of its height; in a window too short for them the list scrolls (with no scrollbar: 80 px has no room for
+   the middle of its height; in a window too short for them the list scrolls (with no scrollbar: 65 px has no room for
    one), and the inner box's auto margins keep its top reachable then, which `justify-center` would not. The column
    appears in one step and its items fade in together (`cm-rail-in`, index.css). */
-const STRIP = "flex shrink-0 flex-col items-center border-cm-border-hi bg-cm-bg-2/40 backdrop-blur-xl";
-const STRIP_EDGE = { left: "rounded-tr-2xl border-t border-r", right: "rounded-tl-2xl border-t border-l" } as const;
+const STRIP = "flex shrink-0 flex-col items-center bg-cm-bg-2/40 backdrop-blur-xl";
+/* The strip is 65 px (the owner's measure, 2026-12-04; 80 before): a 62 px item and one pixel on the inner side, where
+   the frame's line runs, so the 36 px tile stands on whole pixels. */
+const STRIP_EDGE = { left: "rounded-tr-2xl pr-px", right: "rounded-tl-2xl pl-px" } as const;
+/* The frame is a layer of its own, so that its top line can fade out towards the window's edge (the owner, 2026-12-04:
+   nothing for the first 20 px from the edge, whole from 40 px): a mask on the strip itself would fade its items too. */
+const STRIP_FRAME = { left: "rounded-tr-2xl border-t border-r", right: "rounded-tl-2xl border-t border-l" } as const;
+const STRIP_FRAME_FADE = { left: "linear-gradient(to right, transparent 20px, #000 40px)", right: "linear-gradient(to left, transparent 20px, #000 40px)" } as const;
+function StripFrame({ side }: { side: "left" | "right" }) {
+  const fade = STRIP_FRAME_FADE[side];
+  return <span aria-hidden data-nav-strip-frame className={cn("pointer-events-none absolute inset-0 border-cm-border-hi", STRIP_FRAME[side])} style={{ maskImage: fade, WebkitMaskImage: fade }} />;
+}
 const STRIP_LIST = "cm-rail-in flex min-h-0 w-full flex-1 flex-col items-center overflow-y-auto overflow-x-hidden scroll-fade-y [scrollbar-width:none]";
 const STRIP_ITEMS = "my-auto flex flex-col items-center gap-0.5 py-2";
 /* See-through (the Mac app, pinned on a side): no fill or blur of its own, as the title bar it continues; the app's
    background, thinned by index.css, is what shows on both. */
 const SEE_THROUGH = "bg-transparent backdrop-blur-none";
 /* The floating bar (pinned at the bottom, or any auto-hiding one): a raised rounded panel. */
-const PANEL = "cm-nav-panel pointer-events-auto max-h-full max-w-full rounded-2xl border border-cm-contrast/10 bg-cm-bg-2/85 p-1.5 shadow-cm-3 backdrop-blur-xl [scrollbar-width:none] motion-safe:transition-[opacity,translate] motion-safe:duration-(--cm-dur-fast) ease-out motion-safe:starting:opacity-0";
+const PANEL = "cm-nav-panel pointer-events-auto max-h-full max-w-full rounded-2xl border border-cm-contrast/10 bg-cm-bg-2/85 shadow-cm-3 backdrop-blur-xl [scrollbar-width:none] motion-safe:transition-[opacity,translate] motion-safe:duration-(--cm-dur-fast) ease-out motion-safe:starting:opacity-0";
+/* On a side the panel is the strip's 65 px (62 px items, one pixel, the border), and its first tile stands as far from
+   the panel's top as from its sides, 14 px, with the last caption's text the same from the bottom (the owner,
+   2026-12-04: "space on the sides but none at the top and bottom, gotta make that even"). */
+const PANEL_PAD = { side: "pt-3 pr-0 pb-2.5 pl-px", bottom: "p-1.5" } as const;
 /* Hidden, it is off its edge, faded out, and takes no pointer. */
 const HIDDEN: Record<NavBarPosition, string> = {
   left: "pointer-events-none -translate-x-[calc(100%+0.5rem)] opacity-0",
@@ -127,6 +141,7 @@ export default function NavBar({ groups, position, autoHide, onSearch, logo }: N
   if (!autoHide && position === "left") {
     return (
       <aside aria-label="Μπάρα πλοήγησης" data-nav-bar="left" style={{ width: NAV_BAR_WIDTH }} className={cn(STRIP, "relative", STRIP_EDGE.left, seeThrough && SEE_THROUGH)}>
+        <StripFrame side="left" />
         <nav aria-label="Πλοήγηση" className={STRIP_LIST}><div className={STRIP_ITEMS}>{entries}</div></nav>
       </aside>
     );
@@ -136,6 +151,7 @@ export default function NavBar({ groups, position, autoHide, onSearch, logo }: N
     // Fixed at the window's right edge, under the top bar: the shell pads its grid by the strip's width (AppShell).
     return createPortal(
       <aside aria-label="Μπάρα πλοήγησης" data-nav-bar="right" style={{ width: NAV_BAR_WIDTH }} className={cn(STRIP, "fixed top-(--cm-titlebar-height) right-0 bottom-0 z-40", STRIP_EDGE.right, seeThrough && SEE_THROUGH)}>
+        <StripFrame side="right" />
         <nav aria-label="Πλοήγηση" className={STRIP_LIST}><div className={STRIP_ITEMS}>{entries}</div></nav>
       </aside>,
       document.body,
@@ -145,7 +161,7 @@ export default function NavBar({ groups, position, autoHide, onSearch, logo }: N
   return createPortal(
     <div ref={zone} data-nav-bar-zone style={{ bottom: ZONE_BOTTOM[position], ...(vertical ? null : PAGE_COLUMN) }} className={cn("pointer-events-none fixed inset-x-0 top-(--cm-titlebar-height) z-40 flex p-2", ZONE[position])}>
       <aside ref={panel} aria-label="Μπάρα πλοήγησης" data-nav-bar={position} data-auto-hide={autoHide || undefined} data-hidden={hidden || undefined}
-        className={cn(PANEL, vertical ? "flex flex-col overflow-hidden" : "overflow-x-auto overflow-y-hidden", hidden && HIDDEN[position])}>
+        className={cn(PANEL, vertical ? PANEL_PAD.side : PANEL_PAD.bottom, vertical ? "flex flex-col overflow-hidden" : "overflow-x-auto overflow-y-hidden", hidden && HIDDEN[position])}>
         {/* A bar taller than its place scrolls and fades inside the panel: with the fade on the panel itself, its border
             and rounded corners faded away with the list's end (seen in the Mac app, 2026-12-04). */}
         <nav aria-label="Πλοήγηση" className={vertical ? "scroll-fade-y flex min-h-0 flex-col items-center gap-0.5 overflow-y-auto overflow-x-hidden [scrollbar-width:none]" : "flex items-center gap-1"}>

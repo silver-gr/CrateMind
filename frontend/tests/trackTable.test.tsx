@@ -103,8 +103,8 @@ describe("TrackTable candidate panel layout", () => {
     expect(html).toContain("height:52px");
     const headers = html.match(/<div[^>]*role="columnheader"[^>]*>.*?<\/div>/g) ?? [];
     const cells = html.match(/<div[^>]*role="cell"[^>]*>.*?<\/div>/g) ?? [];
-    expect(headers.find(header => header.includes("Κατάσταση"))).toContain("justify-center text-center");
-    expect(headers.find(header => header.includes("BPM"))).toContain("justify-center text-center");
+    expect(headers.find(header => header.includes("Κατάσταση"))).toContain("justify-center px-1.5 text-center");
+    expect(headers.find(header => header.includes("BPM"))).toContain("justify-center px-1.5 text-center");
     expect(cells.some(cell => cell.includes("ποτέ"))).toBe(false);
     expect(html).toContain("Μελωδία");
     expect(html).toContain("Ιδιορρυθμία");
@@ -220,15 +220,28 @@ describe("TrackTable while a search runs", () => {
   });
 });
 
-test("column heads: an icon alone where it says the column, an icon with the name where it helps, the name alone elsewhere", async () => {
-  const { HEAD_ICON_ALONE, HEAD_ICON_NAMED } = await import("../src/components/TrackTable");
-  expect(Object.keys(HEAD_ICON_ALONE).sort()).toEqual(["darkness", "duration", "energy", "key", "plays"]);
-  expect(Object.keys(HEAD_ICON_NAMED).sort()).toEqual(["melody", "structure"]);
+test("column heads: an icon before the name where one fits, the name alone elsewhere, never an icon alone", async () => {
+  const table = await import("../src/components/TrackTable");
+  expect(Object.keys(table.HEAD_ICON_NAMED).sort()).toEqual(["darkness", "duration", "energy", "key", "melody", "plays", "structure"]);
   // No icon for the dates, LUFS, BPM, the role or the status.
-  for (const id of ["added", "created", "last", "loudness", "bpm", "role", "status"]) expect(id in HEAD_ICON_ALONE || id in HEAD_ICON_NAMED).toBe(false);
+  for (const id of ["added", "created", "last", "loudness", "bpm", "role", "status"]) expect(id in table.HEAD_ICON_NAMED).toBe(false);
+  // The owner took the icon-only heads back (2026-12-04).
+  expect("HEAD_ICON_ALONE" in table).toBe(false);
   const source = readFileSync(new URL("../src/components/TrackTable.tsx", import.meta.url), "utf8");
-  // An icon-only head keeps its name as a title and for screen readers.
-  expect(source).toContain('<span data-head-icon="alone" title={label} className="inline-flex items-center"><Alone aria-hidden="true" className="size-3.5 shrink-0" /><span className="sr-only">{label}</span></span>');
+  expect(source).not.toContain('data-head-icon="alone"');
+});
+
+test("the filled status pill: a capital first letter, BANGER in capitals, 13 px with a 14 px icon", async () => {
+  const { pillLabel } = await import("../src/components/ui/StatusBadge");
+  expect(pillLabel("weapon")).toBe("BANGER");
+  for (const status of ["approved", "testing", "avoid", "retired", "unknown"]) {
+    const label = pillLabel(status);
+    expect(label.charAt(0)).toBe(label.charAt(0).toUpperCase());
+    expect(label.slice(1)).toBe(label.slice(1).toLowerCase());
+  }
+  const source = readFileSync(new URL("../src/components/ui/StatusBadge.tsx", import.meta.url), "utf8");
+  expect(source).toContain("px-1.5 text-ui font-bold leading-[22px] text-black/85 light:text-white");
+  expect(source).toContain('className="size-3.5 shrink-0" strokeWidth={2}');
 });
 
 test("the status column shows a filled pill with the status's icon, and rows are 52 px", () => {
@@ -238,4 +251,13 @@ test("the status column shows a filled pill with the status's icon, and rows are
   const badge = readFileSync(new URL("../src/components/ui/StatusBadge.tsx", import.meta.url), "utf8");
   expect(badge).toContain('const SOLID: Partial<Record<ChipTone, string>> = { cyan: "bg-cm-cyan", blue: "bg-cm-blue", chartreuse: "bg-cm-chartreuse", rose: "bg-cm-rose", muted: "bg-cm-muted" };');
   expect(badge).toContain("const Icon = STATUS_LOOK[status as keyof typeof STATUS_LOOK]?.icon;");
+});
+
+test("the sub-genre cell: its glyph before the name, both in the sub-genre's colour", () => {
+  const source = readFileSync(new URL("../src/components/TrackTable.tsx", import.meta.url), "utf8");
+  expect(source).toContain('<div key={id} role="cell" data-substyle={key || undefined} style={{ color: substyleColor(key) }}');
+  expect(source).toContain('{Mark && <Mark aria-hidden="true" color="inherit" className="size-3.5 shrink-0" />}');
+  // One inherited from the artist's confirmed genre is fainter, and says so.
+  expect(source).toContain('fromArtist && "opacity-60"');
+  expect(source).toContain("από το επιβεβαιωμένο είδος του καλλιτέχνη");
 });

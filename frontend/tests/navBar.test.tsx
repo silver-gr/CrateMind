@@ -253,7 +253,7 @@ describe("see-through (the Mac app, wherever the nav bar stands)", () => {
     expect(css).toContain(":root[data-see-through] .cm-nav-panel[data-auto-hide] { background: var(--cm-overlay-solid); }");
     expect(bar).toContain("data-auto-hide={autoHide || undefined}");
     // A floating bar taller than its place scrolls inside the panel: the fade is on the list, never on the bordered panel.
-    expect(bar).toContain('className={cn(PANEL, vertical ? "flex flex-col overflow-hidden" : "overflow-x-auto overflow-y-hidden", hidden && HIDDEN[position])}');
+    expect(bar).toContain('className={cn(PANEL, vertical ? PANEL_PAD.side : PANEL_PAD.bottom, vertical ? "flex flex-col overflow-hidden" : "overflow-x-auto overflow-y-hidden", hidden && HIDDEN[position])}');
     expect(bar).toContain('"scroll-fade-y flex min-h-0 flex-col items-center gap-0.5 overflow-y-auto overflow-x-hidden [scrollbar-width:none]"');
     expect(read("../src/components/ui/context-menu.tsx")).toContain('const OPAQUE_CLASS = "cm-context-menu"\n');
     expect(bar).toContain('const PANEL = "cm-nav-panel ');
@@ -270,8 +270,17 @@ describe("see-through (the Mac app, wherever the nav bar stands)", () => {
     // A pinned strip is framed like the boxes beside it: the lanes' hairline on its top and inner edge, its inner top
     // corner rounded (the mirror of the lanes' screen's corner).
     const navSource = read("../src/components/layout/NavBar.tsx");
-    expect(navSource).toContain('const STRIP_EDGE = { left: "rounded-tr-2xl border-t border-r", right: "rounded-tl-2xl border-t border-l" } as const;');
-    expect(navSource).toContain('const STRIP = "flex shrink-0 flex-col items-center border-cm-border-hi ');
+    // The frame is a layer of its own (`StripFrame`), whose top line fades out towards the window's edge: nothing for
+    // the first 20 px, whole from 40 px (the owner, 2026-12-04); a mask on the strip would fade its items too.
+    expect(navSource).toContain('const STRIP_FRAME = { left: "rounded-tr-2xl border-t border-r", right: "rounded-tl-2xl border-t border-l" } as const;');
+    expect(navSource).toContain('left: "linear-gradient(to right, transparent 20px, #000 40px)", right: "linear-gradient(to left, transparent 20px, #000 40px)"');
+    expect(navSource).toContain('className={cn("pointer-events-none absolute inset-0 border-cm-border-hi", STRIP_FRAME[side])}');
+    expect(navSource.split("<StripFrame side=").length - 1).toBe(2);
+    // 65 px (his measure; 80 before): a 62 px item and one pixel on the inner side keep the 36 px tile on whole pixels.
+    expect(NAV_BAR_WIDTH).toBe(65);
+    expect(navSource).toContain('const STRIP_EDGE = { left: "rounded-tr-2xl pr-px", right: "rounded-tl-2xl pl-px" } as const;');
+    expect(navSource).toContain('const ITEM = "group/nav flex w-[62px] shrink-0');
+    expect(navSource).toContain('const PANEL_PAD = { side: "pt-3 pr-0 pb-2.5 pl-px", bottom: "p-1.5" } as const;');
     // The strip has no fill of its own then, as the title bar it continues; both sides' strips take it.
     expect(bar).toContain('const SEE_THROUGH = "bg-transparent backdrop-blur-none";');
     expect(bar.match(/seeThrough && SEE_THROUGH/g)).toHaveLength(2);

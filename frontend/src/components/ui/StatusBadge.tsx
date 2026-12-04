@@ -18,6 +18,12 @@ const STATUS: Record<string, { tone: ChipTone }> = {
    theme's deeper colours), as the key pill. */
 const SOLID: Partial<Record<ChipTone, string>> = { cyan: "bg-cm-cyan", blue: "bg-cm-blue", chartreuse: "bg-cm-chartreuse", rose: "bg-cm-rose", muted: "bg-cm-muted" };
 
+/** The filled pill's words (the owner, 2026-12-04): a capital first letter, and «BANGER» whole in capitals. */
+export function pillLabel(status: string): string {
+  const label = statusLabel(status);
+  return status === "weapon" ? label.toUpperCase() : label.charAt(0).toUpperCase() + label.slice(1);
+}
+
 /**
  * Compact DJ-status pill (shadcn Badge base). Returns null for unknown/empty so untagged rows stay quiet. `solid` is
  * the Library table's (the owner, 2026-12-04): the key pill's look, filled with the status's colour, with the
@@ -39,9 +45,9 @@ export function StatusBadge({
   if (solid) {
     const Icon = STATUS_LOOK[status as keyof typeof STATUS_LOOK]?.icon;
     return (
-      <span data-status-pill={status} className={cn("inline-flex max-w-full items-center gap-1 rounded-[5px] px-1.5 text-2xs font-bold leading-[19px] text-black/85 light:text-white", SOLID[s.tone] ?? SOLID.muted, className)}>
-        {Icon && <Icon aria-hidden className="size-3 shrink-0" strokeWidth={2} />}
-        <span className="truncate">{statusLabel(status)}</span>
+      <span data-status-pill={status} className={cn("inline-flex max-w-full items-center gap-1 rounded-[5px] px-1.5 text-ui font-bold leading-[22px] text-black/85 light:text-white", SOLID[s.tone] ?? SOLID.muted, className)}>
+        {Icon && <Icon aria-hidden className="size-3.5 shrink-0" strokeWidth={2} />}
+        <span className="truncate">{pillLabel(status)}</span>
       </span>
     );
   }

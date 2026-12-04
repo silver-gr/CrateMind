@@ -286,32 +286,32 @@ export default function TopBar() {
           (fixed 2026-12-02). This box is the size container; its width is the window's less the padding, so every breakpoint
           below is in window pixels. The corner paddings are the macOS traffic lights (94) and the Windows caption buttons (150). */}
       <div data-top-bar-content className={cn("@container/topbar relative flex h-full w-full items-center gap-1.5 [--spacing:0.3125rem]", mac ? "pl-[94px] pr-3" : host === "custom" ? "pl-3 pr-[150px]" : "px-3")}>
-        {/* The wordmark, first after the corner, beside the Mac's traffic lights (the owner, 2026-12-04; it stood left of
-            the meter for a day): the app's name in Geist on the brand's cyan-to-violet, with a glint that crosses it
-            now and then (index.css `.cm-wordmark`; still under reduced motion) and echoes (React Bits EchoText) that
-            fold into the word when the bar appears and trail out to the left as the pointer comes near, with no frame
-            drawn while nothing moves. Decoration that drags the window: nothing in it takes the pointer. Large, it is
-            50 px in the 40 px bar (`cm-wordmark-big`), centred as a box, which stands its letters on the bottom line
-            of the bar's buttons (35 px down, measured) and lets the window's edge cut the top 1.5 px of the tallest
-            letters (his pick: "sleek"). Each
-            size is its own EchoText, since the echoes' reach is in pixels; the hidden one has no box and does nothing. */}
-        <div aria-hidden data-top-bar-wordmark className={cn("pointer-events-none flex shrink-0 items-center pr-1", WORDMARK_TIERS.any)}>
-          <span data-wordmark-size="large" className={cn("cm-wordmark-big", WORDMARK_TIERS.large)}>
-            <EchoText text="CrateMind" pinned still={reduceMotion} mode="both" direction="left" echoes={6} offset={9} lag={0.24} fade={0.7} blur={4}
-              cursorRadius={280} duration={900} clickBurst={false} echoColors={["var(--cm-cyan)", "var(--cm-violet)"]}
-              fontSize="inherit" fontWeight="inherit" className="cm-wordmark-type leading-none" faceClassName="cm-wordmark" />
-          </span>
-          <span data-wordmark-size="small" className={WORDMARK_TIERS.small}>
-            <EchoText text="CrateMind" pinned still={reduceMotion} mode="both" direction="left" echoes={6} offset={4.5} lag={0.24} fade={0.7} blur={2}
-              cursorRadius={180} duration={900} clickBurst={false} echoColors={["var(--cm-cyan)", "var(--cm-violet)"]}
-              fontSize="inherit" fontWeight="inherit" className="cm-wordmark-type leading-none" faceClassName="cm-wordmark" />
-          </span>
-        </div>
         {!navRight && <NavBarToggle side="left" />}
         <PagePanelBarToggle side="left" />
         {/* Windows under 1,650 px: the right panel's button stands here, because between the 150 px caption corner and a
             recording's REC there is no room for it on the right (and a press there would arm REC's stop). */}
         {windows && <PagePanelBarToggle side="right" className={navRight ? "hidden @max-[1725px]/topbar:flex" : "hidden @max-[1650px]/topbar:flex"} />}
+        {/* The wordmark, after the panel buttons, which stand beside the Mac's traffic lights (the owner, 2026-12-04: the
+            wordmark first, between the lights and the buttons, "does not look good"): the app's name in Geist on the brand's cyan-to-violet, with a glint that crosses it
+            now and then (index.css `.cm-wordmark`; still under reduced motion) and echoes (React Bits EchoText) that
+            fold into the word when the bar appears and trail out to the right, away from the buttons, as the pointer comes near, with no frame
+            drawn while nothing moves. Decoration that drags the window: nothing in it takes the pointer. Large, it is
+            50 px in the 40 px bar (`cm-wordmark-big`), centred as a box, which stands its letters on the bottom line
+            of the bar's buttons (35 px down, measured) and lets the window's edge cut the top 1.5 px of the tallest
+            letters (his pick: "sleek"). Each
+            size is its own EchoText, since the echoes' reach is in pixels; the hidden one has no box and does nothing. */}
+        <div aria-hidden data-top-bar-wordmark className={cn("pointer-events-none flex shrink-0 items-center px-0.5", WORDMARK_TIERS.any)}>
+          <span data-wordmark-size="large" className={cn("cm-wordmark-big", WORDMARK_TIERS.large)}>
+            <EchoText text="CrateMind" pinned still={reduceMotion} mode="both" direction="right" echoes={6} offset={9} lag={0.24} fade={0.7} blur={4}
+              cursorRadius={280} duration={900} clickBurst={false} echoColors={["var(--cm-cyan)", "var(--cm-violet)"]}
+              fontSize="inherit" fontWeight="inherit" className="cm-wordmark-type leading-none" faceClassName="cm-wordmark" />
+          </span>
+          <span data-wordmark-size="small" className={WORDMARK_TIERS.small}>
+            <EchoText text="CrateMind" pinned still={reduceMotion} mode="both" direction="right" echoes={6} offset={4.5} lag={0.24} fade={0.7} blur={2}
+              cursorRadius={180} duration={900} clickBurst={false} echoColors={["var(--cm-cyan)", "var(--cm-violet)"]}
+              fontSize="inherit" fontWeight="inherit" className="cm-wordmark-type leading-none" faceClassName="cm-wordmark" />
+          </span>
+        </div>
         {analysis !== null && <AnalysisChip state={analysis} />}
         {scan !== null && <ScanChip state={scan} />}
         <div className="absolute inset-0 flex items-center justify-center @max-[875px]/topbar:static @max-[875px]/topbar:ml-1.5">

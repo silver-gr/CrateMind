@@ -7,7 +7,7 @@ import { StructureStrip } from "./StructureStrip";
 import { structureDuration } from "../lib/trackStructure";
 import { useStructureSummaries } from "../lib/trackStructureStore";
 import { cn } from "../lib/cn";
-import { ChevronDown, ChevronRight, ChevronUp, ListFilter, Play, Plus, ThumbsUp, Clock, KeyRound, Layers, Moon, Music2, Zap } from "../lib/icons";
+import { ChevronDown, ChevronRight, ChevronUp, ListFilter, Play, Plus, ThumbsUp, Clock, KeyRound, Layers, Moon, Music2, Zap, SUBSTYLE_ICON, substyleColor } from "../lib/icons";
 import type { SoundCloudListTrack, Track } from "../lib/types";
 import { playedDay, playedWhen } from "../lib/libraryExtras";
 import { isBpmGroupEnd, isKeyGroupEnd, type SortKey } from "../lib/trackSort";
@@ -119,18 +119,14 @@ const HEAD_CLASS = "px-3 micro-caption text-cm-faint";
 /** Compact headers: "SC" plus an icon; the full label stays in the title and aria-label. */
 const HEAD_ICON: Record<string, typeof Play> = { "soundcloud-plays": Play, "soundcloud-likes": ThumbsUp };
 /*
- * Column heads (the owner, 2026-12-04): the icon alone where it says the column by itself (the rating meters' bolt and
- * moon, the key, the clock, the play count beside «SC ▷»), the icon with the name where it only helps, and the name
- * alone where no icon fits (the dates, LUFS, BPM, the role, the status). The full name stays the head's title and its
- * accessible name.
+ * Column heads (the owner, 2026-12-04): an icon before the name where one fits (the rating meters' bolt and moon, the
+ * key, the clock, the play count, melody, structure), and the name alone where none does (the dates, LUFS, BPM, the
+ * role, the status). Never an icon alone: he tried it for a few hours and took it back.
  */
-export const HEAD_ICON_ALONE: Record<string, typeof Play> = { energy: Zap, darkness: Moon, key: KeyRound, duration: Clock, plays: Play };
-export const HEAD_ICON_NAMED: Record<string, typeof Play> = { melody: Music2, structure: Layers };
+export const HEAD_ICON_NAMED: Record<string, typeof Play> = { energy: Zap, darkness: Moon, key: KeyRound, duration: Clock, plays: Play, melody: Music2, structure: Layers };
 function headLabel(id: string, label: string) {
   const Icon = HEAD_ICON[id];
   if (Icon) return <span className="inline-flex items-center gap-0.5">SC<Icon aria-hidden="true" className="h-3 w-3 shrink-0" /></span>;
-  const Alone = HEAD_ICON_ALONE[id];
-  if (Alone) return <span data-head-icon="alone" title={label} className="inline-flex items-center"><Alone aria-hidden="true" className="size-3.5 shrink-0" /><span className="sr-only">{label}</span></span>;
   const Named = HEAD_ICON_NAMED[id];
   if (Named) return <span data-head-icon="named" className="inline-flex min-w-0 items-center gap-1"><Named aria-hidden="true" className="size-3 shrink-0" /><span className="truncate">{label}</span></span>;
   return <span className="truncate">{label}</span>;
@@ -333,7 +329,8 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                   className={cn(
                     HEAD_CLASS,
                     "relative h-full min-w-0 flex items-center",
-                    c.id === "track" ? "justify-start text-left" : "justify-center text-center",
+                    // A centred head needs no more than 6 px a side: its icon, name and sort arrow must fit a 64 px column.
+                    c.id === "track" ? "justify-start text-left" : "justify-center px-1.5 text-center",
                     isDivider && GRID_BORDER_L,
                   )}
                 >
@@ -628,22 +625,35 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                           </button>
                         </div>
                       );
+                      case "substyle": {
+                        // The sub-genre's glyph before its name, both in its colour (the owner, 2026-12-04). One shown
+                        // from the artist's confirmed genre reads fainter than the track's own.
+                        const key = t.psy_substyle || t.artist_substyle || "";
+                        const fromArtist = !t.psy_substyle && !!t.artist_substyle;
+                        const Mark = SUBSTYLE_ICON[key];
+                        const name = valueLabel(key);
+                        return (
+                          <div key={id} role="cell" data-substyle={key || undefined} style={{ color: substyleColor(key) }}
+                            title={!key ? undefined : fromArtist ? `${name} · από το επιβεβαιωμένο είδος του καλλιτέχνη` : name}
+                            className={cn("flex h-full min-w-0 items-center justify-center gap-1 px-2 text-2xs text-cm-muted", fromArtist && "opacity-60")}>
+                            {Mark && <Mark aria-hidden="true" color="inherit" className="size-3.5 shrink-0" />}
+                            <span className="truncate">{name || "—"}</span>
+                          </div>
+                        );
+                      }
                       default: {
                         const value = id === "role" ? valueLabel(t.set_role) || "—"
                           : id === "genre" ? t.genre || "—"
-                          : id === "substyle" ? valueLabel(t.psy_substyle || t.artist_substyle) || "—"
                           : id === "soundcloud-plays" ? fmtCount(soundCloudTrack.soundcloud_playback_count)
                           : id === "soundcloud-likes" ? fmtCount(soundCloudTrack.soundcloud_likes_count)
                           : id === "last" ? playedDay(t.last_played_at) ?? "ποτέ"
                           : id === "plays" ? (t.play_count ? String(t.play_count) : "—")
                           : id === "added" ? t.imported_at?.slice(0, 10) || "—"
                           : fmtEpoch(t.created_time);
-                        // A substyle shown from the artist's confirmed genre reads fainter than the track's own.
-                        const fromArtist = id === "substyle" && !t.psy_substyle && !!t.artist_substyle;
                         return (
-                          <div key={id} role="cell" title={fromArtist ? "Από το επιβεβαιωμένο είδος του καλλιτέχνη" : id === "last" ? playedWhen(t.last_played_at) : undefined} className={cn(
+                          <div key={id} role="cell" title={id === "last" ? playedWhen(t.last_played_at) : undefined} className={cn(
                             CELL_CLASS, "text-2xs tabular-nums",
-                            id === "last" || id === "added" || id === "created" || fromArtist ? "text-cm-faint" : "text-cm-muted",
+                            id === "last" || id === "added" || id === "created" ? "text-cm-faint" : "text-cm-muted",
                             (id.startsWith("soundcloud-") || id === "plays") && "font-mono",
                             id === "last" && "flex h-full items-center justify-center",
                             id === "last" && GRID_BORDER_L,

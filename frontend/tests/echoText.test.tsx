@@ -32,9 +32,9 @@ test("pinned, the word never moves and no frame loop runs while the pointer rest
   // The top bar: echoes to the left (away from the meter), the app's own reduced-motion switch, and no pointer taken,
   // so the wordmark still drags the window.
   const bar = read("../src/components/layout/TopBar.tsx");
-  expect(bar).toContain('<EchoText text="CrateMind" pinned still={reduceMotion} mode="both" direction="left"');
+  expect(bar).toContain('<EchoText text="CrateMind" pinned still={reduceMotion} mode="both" direction="right"');
   expect(bar).toContain('clickBurst={false} echoColors={["var(--cm-cyan)", "var(--cm-violet)"]}');
-  expect(bar).toContain('<div aria-hidden data-top-bar-wordmark className={cn("pointer-events-none flex shrink-0 items-center pr-1", WORDMARK_TIERS.any)}>');
+  expect(bar).toContain('<div aria-hidden data-top-bar-wordmark className={cn("pointer-events-none flex shrink-0 items-center px-0.5", WORDMARK_TIERS.any)}>');
   // Large in a wide bar, the 16 px one where the large would run into the controller status, none in a narrow bar.
   expect(bar).toContain('<span data-wordmark-size="large" className={cn("cm-wordmark-big", WORDMARK_TIERS.large)}>');
   expect(bar).toContain('<span data-wordmark-size="small" className={WORDMARK_TIERS.small}>');
