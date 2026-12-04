@@ -6,6 +6,7 @@ import { unlockPlaybackAudio } from "../lib/playbackAudio";
 import { useTwoDeck } from "../lib/player";
 import { usePref } from "../lib/prefs";
 import { cn } from "../lib/cn";
+import { Loader2, StopSquare, TriangleAlert } from "../lib/icons";
 
 const FORMAT_LABELS = { wav: "WAV", aac256: "AAC 256 kbps", aac128: "AAC 128 kbps" } as const;
 
@@ -46,9 +47,12 @@ function useStillClick(action: () => void) {
 export const barChip = "pointer-events-auto flex h-6 shrink-0 items-center gap-1.5 rounded-md border border-cm-line/20 px-2 text-[13.75px] font-semibold text-cm-muted transition dark:border-white/10 focus-visible:outline-2 focus-visible:outline-cm-cyan";
 
 /**
- * REC in the top bar, right of the meter. Idle: «● REC». Recording: «● REC 12:04», amber «· ψαλίδισμα» on clipping and
- * «Διακοπή» (then «Σίγουρα;», then «Αποθήκευση…»), at a fixed 285 px so the stop button never moves between two presses; it
- * grows to the right, so the meter never moves. Dim while a single deck plays outside the master bus: a press refuses.
+ * REC in the top bar, right of the meter. Idle: «● REC». Recording: «● REC 12:04», an amber warning mark on clipping and
+ * the stop button: a stop square, then «Σίγουρα;» (the second press stops), then a turning mark while the file is saved.
+ * The box is a fixed 205 px (285 with the word «Διακοπή» until 2026-12-04, the owner's: shorter, an icon) and the button
+ * keeps its right edge, widening to the left for «Σίγουρα;», so the pointer that pressed the square is on the confirm
+ * button too. 205 px holds «REC 1:08:23» beside «Σίγουρα;»; the clipping mark gives way while the stop is armed. It grows
+ * to the right, so the meter never moves. Dim while a single deck plays outside the master bus: a press refuses.
  */
 export function TopBarRecord({ outside }: { outside: boolean }) {
   const state = useRecording();
@@ -71,19 +75,21 @@ export function TopBarRecord({ outside }: { outside: boolean }) {
   const label = stopLabel(state);
   return (
     <div role="status" aria-live="off"
-      className={cn(barChip, "pointer-events-none w-[285px] border-cm-rose/60 bg-cm-rose/10 pr-0.5 font-bold text-cm-rose tabular-nums shadow-[0_0_8px_-3px_var(--color-cm-rose)] dark:border-cm-rose/60")}>
+      className={cn(barChip, "pointer-events-none w-[205px] border-cm-rose/60 bg-cm-rose/10 pr-0.5 font-bold text-cm-rose tabular-nums shadow-[0_0_8px_-3px_var(--color-cm-rose)] dark:border-cm-rose/60")}>
       {dot(true)}
       <span className="whitespace-nowrap tracking-wider">REC {formatElapsed(state.seconds)}</span>
-      {state.clipped > 0 && (
+      {state.clipped > 0 && !state.armed && (
         <Hint side="bottom" text={`Κάποια σημεία ψαλιδίστηκαν· ${CLIP_ADVICE}`}>
-          <span className="pointer-events-auto whitespace-nowrap font-semibold text-cm-amber">· ψαλίδισμα</span>
+          <span role="img" aria-label="Ψαλίδισμα" data-rec-clipped className="pointer-events-auto flex shrink-0 text-cm-amber"><TriangleAlert aria-hidden className="size-4" /></span>
         </Hint>
       )}
       <Tip side="bottom" text={label}>
         <button type="button" disabled={state.status === "stopping"} aria-label={label} {...stopClick}
-          className={cn("pointer-events-auto ml-auto flex h-[22px] w-[90px] shrink-0 items-center justify-center rounded-[5px] text-[12.5px] font-semibold transition focus-visible:outline-2 focus-visible:outline-cm-cyan disabled:opacity-60",
-            state.armed ? "bg-cm-rose text-white" : "bg-cm-contrast/8 text-cm-text hover:bg-cm-rose/15")}>
-          {state.status === "stopping" ? "Αποθήκευση…" : state.armed ? "Σίγουρα;" : "Διακοπή"}
+          data-rec-stop={state.status === "stopping" ? "saving" : state.armed ? "armed" : "idle"}
+          className={cn("pointer-events-auto ml-auto flex h-[22px] shrink-0 items-center justify-center rounded-[5px] text-[12.5px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-cm-cyan disabled:opacity-60",
+            state.armed && state.status !== "stopping" ? "w-[64px] bg-cm-rose text-white" : "w-[26px] bg-cm-contrast/8 text-cm-rose hover:bg-cm-rose/20")}>
+          {state.status === "stopping" ? <Loader2 aria-hidden className="size-3.5 motion-safe:animate-spin" />
+            : state.armed ? "Σίγουρα;" : <StopSquare aria-hidden className="size-3.5" />}
         </button>
       </Tip>
     </div>

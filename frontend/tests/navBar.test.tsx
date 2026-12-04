@@ -267,6 +267,11 @@ describe("see-through (the Mac app, wherever the nav bar stands)", () => {
     // Toasts blur 4 px and the Settings window 5 px, always.
     expect(shell).toContain('"cm-toast glass-strong backdrop-blur-[4px] ml-auto');
     expect(read("../src/pages/Settings.tsx")).toContain('className="cm-settings-panel glass-strong backdrop-blur-[5px] pointer-events-auto flex');
+    // A pinned strip is framed like the boxes beside it: the lanes' hairline on its top and inner edge, its inner top
+    // corner rounded (the mirror of the lanes' screen's corner).
+    const navSource = read("../src/components/layout/NavBar.tsx");
+    expect(navSource).toContain('const STRIP_EDGE = { left: "rounded-tr-2xl border-t border-r", right: "rounded-tl-2xl border-t border-l" } as const;');
+    expect(navSource).toContain('const STRIP = "flex shrink-0 flex-col items-center border-cm-border-hi ');
     // The strip has no fill of its own then, as the title bar it continues; both sides' strips take it.
     expect(bar).toContain('const SEE_THROUGH = "bg-transparent backdrop-blur-none";');
     expect(bar.match(/seeThrough && SEE_THROUGH/g)).toHaveLength(2);

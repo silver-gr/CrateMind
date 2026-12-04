@@ -71,11 +71,14 @@ export function NavBarEntries({ groups, vertical, onSearch }: Pick<NavBarProps, 
   );
 }
 
-/* A pinned side strip: flat, a hairline on its inner edge, running the height its place gives it. Its items stand in
+/* A pinned side strip: flat, running the height its place gives it, framed like the boxes it stands beside (the owner,
+   2026-12-04, to finish the see-through look): the lanes' hairline along its top and its inner edge, and its inner top
+   corner rounded, the mirror of the lanes' screen's corner next to it (`STRIP_EDGE`). Its items stand in
    the middle of its height; in a window too short for them the list scrolls (with no scrollbar: 80 px has no room for
    one), and the inner box's auto margins keep its top reachable then, which `justify-center` would not. The column
    appears in one step and its items fade in together (`cm-rail-in`, index.css). */
-const STRIP = "flex shrink-0 flex-col items-center border-cm-contrast/8 bg-cm-bg-2/40 backdrop-blur-xl";
+const STRIP = "flex shrink-0 flex-col items-center border-cm-border-hi bg-cm-bg-2/40 backdrop-blur-xl";
+const STRIP_EDGE = { left: "rounded-tr-2xl border-t border-r", right: "rounded-tl-2xl border-t border-l" } as const;
 const STRIP_LIST = "cm-rail-in flex min-h-0 w-full flex-1 flex-col items-center overflow-y-auto overflow-x-hidden scroll-fade-y [scrollbar-width:none]";
 const STRIP_ITEMS = "my-auto flex flex-col items-center gap-0.5 py-2";
 /* See-through (the Mac app, pinned on a side): no fill or blur of its own, as the title bar it continues; the app's
@@ -123,7 +126,7 @@ export default function NavBar({ groups, position, autoHide, onSearch, logo }: N
 
   if (!autoHide && position === "left") {
     return (
-      <aside aria-label="Μπάρα πλοήγησης" data-nav-bar="left" style={{ width: NAV_BAR_WIDTH }} className={cn(STRIP, "relative border-r", seeThrough && SEE_THROUGH)}>
+      <aside aria-label="Μπάρα πλοήγησης" data-nav-bar="left" style={{ width: NAV_BAR_WIDTH }} className={cn(STRIP, "relative", STRIP_EDGE.left, seeThrough && SEE_THROUGH)}>
         <nav aria-label="Πλοήγηση" className={STRIP_LIST}><div className={STRIP_ITEMS}>{entries}</div></nav>
       </aside>
     );
@@ -132,7 +135,7 @@ export default function NavBar({ groups, position, autoHide, onSearch, logo }: N
   if (!autoHide && position === "right") {
     // Fixed at the window's right edge, under the top bar: the shell pads its grid by the strip's width (AppShell).
     return createPortal(
-      <aside aria-label="Μπάρα πλοήγησης" data-nav-bar="right" style={{ width: NAV_BAR_WIDTH }} className={cn(STRIP, "fixed top-(--cm-titlebar-height) right-0 bottom-0 z-40 border-l", seeThrough && SEE_THROUGH)}>
+      <aside aria-label="Μπάρα πλοήγησης" data-nav-bar="right" style={{ width: NAV_BAR_WIDTH }} className={cn(STRIP, "fixed top-(--cm-titlebar-height) right-0 bottom-0 z-40", STRIP_EDGE.right, seeThrough && SEE_THROUGH)}>
         <nav aria-label="Πλοήγηση" className={STRIP_LIST}><div className={STRIP_ITEMS}>{entries}</div></nav>
       </aside>,
       document.body,

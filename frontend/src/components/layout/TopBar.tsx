@@ -87,7 +87,8 @@ export function scanChipText({ files, percent, waiting, left }: ScanState): { va
 }
 
 /** «23:14»: 24-hour, as the Greek default. */
-export const clockText = (date: Date) => `${date.getHours().toString().padStart(2, "0")}:${date.getMinutes().toString().padStart(2, "0")}`;
+/** The bar's clock: twelve hours with «ΠΜ» / «ΜΜ» (the owner, 2026-12-04), so midnight is «12:04 ΠΜ» and noon «12:00 ΜΜ». */
+export const clockText = (date: Date) => `${date.getHours() % 12 || 12}:${date.getMinutes().toString().padStart(2, "0")} ${date.getHours() < 12 ? "ΠΜ" : "ΜΜ"}`;
 
 const POLL_MS = 3000;
 
@@ -142,23 +143,27 @@ function useClock(): string {
 }
 
 /**
- * Where the controller status gives way, in window pixels. It stands right of REC (the owner, 2026-12-03), so it must
- * clear the right group even beside a recording's 285 px REC: from the window's centre line, half the meter (182 px
- * with «MAX»), 15, REC, 15, then the chip (about 180 px with the full name, 100 with «Mixtrack», 30 for the icon),
- * against the right group's left edge (about 190 px from the edge with every button, less as they drop out). Computed,
- * not measured. The nav bar's button on the right adds 37.5 px to the right group (75 here), the Windows caption
- * corner 135 px (270 here).
+ * Where the wordmark and the controller status give way. Since 2026-12-04 (the owner's layout) the wordmark is the
+ * first thing after the bar's corner and the controller status stands left of the meter, so the two meet in the bar's
+ * left half: the left group must end 12 px before the status, which ends 15 px before the meter's chip.
+ *
+ * Measured in a test page that mounts this bar (headless Chromium, the Mac's 94 px corner, 2026-12-04): the large
+ * wordmark 258 px with its padding, the small one 86; a panel button 37.5 with its gap; a running job's chip 134 px
+ * with its word and 69 without; the status 154 px for «Κανένα controller», 32 for the icon alone, and by its letters
+ * about 175 for the full name and 93 for «Mixtrack»; the meter's chip 290 px, 365 with «MAX». From those, with every
+ * button and chip present, the window must be 1,906 px for the large wordmark beside the full name, 1,864 beside
+ * «Κανένα controller», 1,620 beside the icon; the small wordmark beside the icon needs 1,146, and the icon alone 959.
+ * The classes are container widths: the bar's content box, which on the Mac is the window less 109 px (the corner and
+ * the right padding). Each piece gives way once and never comes back in a narrower window. The other hosts have more
+ * room on the left and use the same points.
  */
-const CONTROLLER_TIERS = {
-  plain: { chip: "@max-[1300px]/topbar:hidden", name: "@max-[1600px]/topbar:sr-only", full: "@max-[1760px]/topbar:sr-only" },
-  navRight: { chip: "@max-[1375px]/topbar:hidden", name: "@max-[1675px]/topbar:sr-only", full: "@max-[1835px]/topbar:sr-only" },
-  windows: { chip: "@max-[1570px]/topbar:hidden", name: "@max-[1870px]/topbar:sr-only", full: "@max-[2030px]/topbar:sr-only" },
-  windowsNavRight: { chip: "@max-[1645px]/topbar:hidden", name: "@max-[1945px]/topbar:sr-only", full: "@max-[2105px]/topbar:sr-only" },
-} as const;
+export const WORDMARK_TIERS = { large: "@max-[1515px]/topbar:hidden", small: "hidden text-base @max-[1515px]/topbar:block", any: "@max-[1040px]/topbar:hidden" } as const;
+const CONTROLLER_TIERS = { chip: "@max-[900px]/topbar:hidden", name: "@max-[1765px]/topbar:sr-only", full: "@max-[1805px]/topbar:sr-only" } as const;
 
 /** Plain text that ignores the pointer, so it drags the window like the empty strip. */
-function ControllerStatus({ tiers }: { tiers: (typeof CONTROLLER_TIERS)[keyof typeof CONTROLLER_TIERS] }) {
+function ControllerStatus() {
   const connected = useMidiConnected();
+  const tiers = CONTROLLER_TIERS;
   return (
     <div className={cn(barChip, "pointer-events-none border-transparent px-1 dark:border-transparent", tiers.chip)}>
       <DjController aria-hidden className={cn("size-4", connected ? "text-cm-cyan" : "text-cm-faint")} />
@@ -281,6 +286,27 @@ export default function TopBar() {
           (fixed 2026-12-02). This box is the size container; its width is the window's less the padding, so every breakpoint
           below is in window pixels. The corner paddings are the macOS traffic lights (94) and the Windows caption buttons (150). */}
       <div data-top-bar-content className={cn("@container/topbar relative flex h-full w-full items-center gap-1.5 [--spacing:0.3125rem]", mac ? "pl-[94px] pr-3" : host === "custom" ? "pl-3 pr-[150px]" : "px-3")}>
+        {/* The wordmark, first after the corner, beside the Mac's traffic lights (the owner, 2026-12-04; it stood left of
+            the meter for a day): the app's name in Geist on the brand's cyan-to-violet, with a glint that crosses it
+            now and then (index.css `.cm-wordmark`; still under reduced motion) and echoes (React Bits EchoText) that
+            fold into the word when the bar appears and trail out to the left as the pointer comes near, with no frame
+            drawn while nothing moves. Decoration that drags the window: nothing in it takes the pointer. Large, it is
+            50 px in the 40 px bar (`cm-wordmark-big`), centred as a box, which stands its letters on the bottom line
+            of the bar's buttons (35 px down, measured) and lets the window's edge cut the top 1.5 px of the tallest
+            letters (his pick: "sleek"). Each
+            size is its own EchoText, since the echoes' reach is in pixels; the hidden one has no box and does nothing. */}
+        <div aria-hidden data-top-bar-wordmark className={cn("pointer-events-none flex shrink-0 items-center pr-1", WORDMARK_TIERS.any)}>
+          <span data-wordmark-size="large" className={cn("cm-wordmark-big", WORDMARK_TIERS.large)}>
+            <EchoText text="CrateMind" pinned still={reduceMotion} mode="both" direction="left" echoes={6} offset={9} lag={0.24} fade={0.7} blur={4}
+              cursorRadius={280} duration={900} clickBurst={false} echoColors={["var(--cm-cyan)", "var(--cm-violet)"]}
+              fontSize="inherit" fontWeight="inherit" className="cm-wordmark-type leading-none" faceClassName="cm-wordmark" />
+          </span>
+          <span data-wordmark-size="small" className={WORDMARK_TIERS.small}>
+            <EchoText text="CrateMind" pinned still={reduceMotion} mode="both" direction="left" echoes={6} offset={4.5} lag={0.24} fade={0.7} blur={2}
+              cursorRadius={180} duration={900} clickBurst={false} echoColors={["var(--cm-cyan)", "var(--cm-violet)"]}
+              fontSize="inherit" fontWeight="inherit" className="cm-wordmark-type leading-none" faceClassName="cm-wordmark" />
+          </span>
+        </div>
         {!navRight && <NavBarToggle side="left" />}
         <PagePanelBarToggle side="left" />
         {/* Windows under 1,650 px: the right panel's button stands here, because between the 150 px caption corner and a
@@ -290,33 +316,15 @@ export default function TopBar() {
         {scan !== null && <ScanChip state={scan} />}
         <div className="absolute inset-0 flex items-center justify-center @max-[875px]/topbar:static @max-[875px]/topbar:ml-1.5">
           <div className="relative flex items-center">
-            {/* The wordmark, left of the meter (the owner, 2026-12-03): the app's name in Geist on the brand's
-                cyan-to-violet, with a glint that crosses it now and then (index.css `.cm-wordmark`; still under reduced
-                motion). Since 2026-12-04 it has echoes (React Bits EchoText, the owner's ask for something showier):
-                they fold into the word when the bar appears and trail out to the left, cyan to violet, as the pointer
-                comes near, with no frame drawn while nothing moves. Decoration that drags the window (nothing in it
-                takes the pointer). It is set large (the owner, later that day: bold enough to reach the bar's top and
-                bottom, so the gradient and the glint read): 50 px in the 40 px bar (`cm-wordmark-big`, index.css), 2 px
-                down so its letters sit in the bar's middle. Under 1,750 px, where that width would run into the bar's
-                left group, the 16 px wordmark stands in, and under 1,350 px there is none. Each size is its own
-                EchoText, since the echoes' reach is in pixels; the hidden one has no box and does nothing. */}
-            <div aria-hidden data-top-bar-wordmark className="pointer-events-none absolute inset-y-0 right-full mr-3 flex items-center px-1 @max-[1350px]/topbar:hidden">
-              <span data-wordmark-size="large" className="cm-wordmark-big @max-[1750px]/topbar:hidden">
-                <EchoText text="CrateMind" pinned still={reduceMotion} mode="both" direction="left" echoes={6} offset={9} lag={0.24} fade={0.7} blur={4}
-                  cursorRadius={280} duration={900} clickBurst={false} echoColors={["var(--cm-cyan)", "var(--cm-violet)"]}
-                  fontSize="inherit" fontWeight="inherit" className="cm-wordmark-type leading-none" faceClassName="cm-wordmark" style={{ top: 2 }} />
-              </span>
-              <span data-wordmark-size="small" className="hidden text-base @max-[1750px]/topbar:block">
-                <EchoText text="CrateMind" pinned still={reduceMotion} mode="both" direction="left" echoes={6} offset={4.5} lag={0.24} fade={0.7} blur={2}
-                  cursorRadius={180} duration={900} clickBurst={false} echoColors={["var(--cm-cyan)", "var(--cm-violet)"]}
-                  fontSize="inherit" fontWeight="inherit" className="cm-wordmark-type leading-none" faceClassName="cm-wordmark" />
-              </span>
+            {/* The controller status, left of the meter (the owner, 2026-12-04; right of REC before): both are placed
+                beside the meter's box, so the meter stays on the centre line whatever their widths. */}
+            <div className="absolute inset-y-0 right-full mr-3 flex items-center">
+              {desktop && <ControllerStatus />}
             </div>
             <LoudnessBarButton outside={outside} />
-            {/* REC grows to the right, so the meter never moves; the controller status stands after it. */}
+            {/* REC grows to the right, so the meter never moves. */}
             <div className="absolute inset-y-0 left-full ml-3 flex items-center gap-3">
               <TopBarRecord outside={outside} />
-              {desktop && <ControllerStatus tiers={CONTROLLER_TIERS[windows ? (navRight ? "windowsNavRight" : "windows") : (navRight ? "navRight" : "plain")]} />}
             </div>
           </div>
         </div>
@@ -328,7 +336,7 @@ export default function TopBar() {
           <PagePanelBarToggle side="right" className={windows ? (navRight ? "@max-[1725px]/topbar:hidden" : "@max-[1650px]/topbar:hidden") : undefined} />
           <BackgroundSettingsButton className={navRight ? "@max-[1625px]/topbar:hidden" : "@max-[1550px]/topbar:hidden"} />
           <ThemeToggle tooltipSide="bottom" className={cn(barIcon, navRight ? "@max-[1550px]/topbar:hidden" : "@max-[1475px]/topbar:hidden")} />
-          <span className={cn("ml-1 font-mono text-[15px] font-medium tabular-nums text-cm-muted",
+          <span data-top-bar-clock className={cn("ml-1 whitespace-nowrap font-mono text-xs font-medium tabular-nums text-cm-muted",
             windows ? (navRight ? "@max-[1450px]/topbar:hidden" : "@max-[1375px]/topbar:hidden") : (navRight ? "@max-[1125px]/topbar:hidden" : "@max-[1050px]/topbar:hidden"))}>{clock}</span>
           {navRight && <NavBarToggle side="right" />}
         </div>

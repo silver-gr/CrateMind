@@ -39,7 +39,7 @@ function LoudnessPanel({ onGlossary }: { onGlossary: () => void }) {
         <span className="ml-auto font-mono text-2xs tabular-nums text-cm-muted" ref={peak} />
         <GlossaryLink id="auto-gain" onClick={onGlossary} />
       </div>
-      <MasterMeterBar live lamp={false} row={8} className="w-full" peak={peak} />
+      <MasterMeterBar live lamp={false} row={10} segment={6} scale className="w-full" peak={peak} />
       <PlaybackOptions status={processingStatus} wide />
       <p className="text-2xs leading-snug text-cm-muted">
         <b className="font-mono font-bold text-cm-text">LIM</b>: ο limiter ασφαλείας του master, πάντα ενεργός· ξεχωριστός από τον Audio Limiter.
@@ -75,7 +75,7 @@ export function LoudnessBarButton({ outside }: { outside: boolean }) {
             <Volume2 className="size-3.5" />
             {any && <span aria-hidden className={cn(activeDot, "-right-0.5 -top-0.5 size-1.5")} />}
           </span>
-          <MasterMeterBar live outside={outside} row={6} segment={5} className="w-40 @max-[1250px]/topbar:w-24" />
+          <MasterMeterBar live outside={outside} row={6} segment={4} className="w-40 @max-[1250px]/topbar:w-24" />
           {maximizer && (
             <span className="flex h-4 w-[70px] shrink-0 items-center justify-center gap-[5px] rounded-[4px] border border-cm-cyan/50 bg-cm-cyan/10 px-1 font-mono text-[12.5px] font-bold leading-none text-cm-cyan">
               MAX<MaximizerReductionBar className="w-6" />

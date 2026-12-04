@@ -13,6 +13,8 @@ interface MeterRefs {
   fills: RefObject<(HTMLDivElement | null)[]>;
   holds: RefObject<(HTMLDivElement | null)[]>;
   lim: RefObject<HTMLSpanElement | null>;
+  /** One LED's step in px (the LED and its gap), read by the loop to snap the level to whole LEDs. */
+  period: RefObject<number>;
   /** The held peak in dB, as text («κορυφή −2.4 dB»). */
   peak?: RefObject<HTMLSpanElement | null>;
   /** Read each frame: the single deck plays outside the master bus, so the meter is dim. */
@@ -20,14 +22,24 @@ interface MeterRefs {
 }
 
 /**
- * The meter's loop: left and right sample peaks of the bus output with a held peak marker, and «LIM» while the safety limiter
+ * The meter's loop: left and right sample peaks of the bus output with a held peak, and «LIM» while the safety limiter
  * is turning the sound down. One rAF loop writes straight to the elements (no React state). It only reads the bus: it never
  * builds one. `live` false closes the meter, so its analysers leave the bus.
+ *
+ * The level is shown in whole LEDs: the lit run and the held peak are clip-paths on the colour layer, cut on LED
+ * boundaries, so no LED is ever half lit and a write happens only when the count changes.
  */
 function useMeterLoop(live: boolean, refs: MeterRefs) {
   useEffect(() => {
     if (!live) return;
-    const { root, fills, holds, lim, peak, outside } = refs;
+    const { root, fills, holds, lim, peak, outside, period } = refs;
+    // How many LEDs the row holds: its width over the LED's step, kept by a ResizeObserver (the panel's row is as wide as its panel).
+    let count = 0;
+    const row = fills.current[0]?.parentElement ?? null;
+    const measure = () => { count = row ? Math.round(row.clientWidth / Math.max(1, period.current)) : 0; };
+    measure();
+    const resized = row && typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    if (row) resized?.observe(row);
     let meter: BusMeter | null = null;
     let raf = 0;
     let last = performance.now();
@@ -45,15 +57,14 @@ function useMeterLoop(live: boolean, refs: MeterRefs) {
       last = now;
       limOff = limUntil(limOff, levels.limiting, now);
       channels.forEach((channel, i) => {
-        const empty = `${((1 - meterShare(channel.db)) * 100).toFixed(1)}%`;
-        const fill = `inset(0 ${empty} 0 0)`;
+        const step = period.current;
+        const fill = ledRun(litLeds(meterShare(channel.db), count), count, step);
         const fillEl = fills.current[i];
         if (fillEl && fill !== shown.fill[i]) fillEl.style.clipPath = shown.fill[i] = fill;
-        const share = meterShare(channel.holdDb);
-        // No marker at rest.
-        const hold = share > 0 ? `calc(${(share * 100).toFixed(1)}% - 2px)` : "-4px";
+        // The held peak is one LED, in its own colour; none at rest.
+        const hold = ledAt(litLeds(meterShare(channel.holdDb), count) - 1, count, step);
         const holdEl = holds.current[i];
-        if (holdEl && hold !== shown.hold[i]) holdEl.style.left = shown.hold[i] = hold;
+        if (holdEl && hold !== shown.hold[i]) holdEl.style.clipPath = shown.hold[i] = hold;
       });
       const limOn = now < limOff;
       if (lim.current && limOn !== shown.lim) lim.current.toggleAttribute("data-on", (shown.lim = limOn));
@@ -70,6 +81,7 @@ function useMeterLoop(live: boolean, refs: MeterRefs) {
     raf = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(raf);
+      resized?.disconnect();
       meter?.close();
     };
   }, [live, refs]);
@@ -77,47 +89,84 @@ function useMeterLoop(live: boolean, refs: MeterRefs) {
 
 function useMeterRefs(outside?: boolean): MeterRefs {
   const refs = useRef<MeterRefs | null>(null);
-  refs.current ??= { root: { current: null }, fills: { current: [] }, holds: { current: [] }, lim: { current: null }, peak: { current: null }, outside: { current: false } };
+  refs.current ??= { root: { current: null }, fills: { current: [] }, holds: { current: [] }, lim: { current: null }, peak: { current: null }, outside: { current: false }, period: { current: 4 } };
   refs.current.outside!.current = outside ?? false;
   return refs.current;
 }
 
-/** Green up to −6 dBFS, amber up to −1, red above, on the meter's −40..0 dBFS scale. */
-const BAR_COLOURS = `linear-gradient(to right, #10b981 0 ${meterShare(-6) * 100}%, var(--cm-amber) ${meterShare(-6) * 100}% ${meterShare(-1) * 100}%, #f43f5e ${meterShare(-1) * 100}% 100%)`;
-/** Our segment rhythm, sideways: lit for `period` − 1 px, then a 1 px gap. */
-const barSegments = (period: number) => `repeating-linear-gradient(to right, transparent 0 ${period - 1}px, var(--cm-bg-2) ${period - 1}px ${period}px)`;
+/** How many of `count` LEDs a share of the scale lights: whole LEDs, and any sound at all lights the first. */
+export const litLeds = (share: number, count: number): number => (share <= 0 || count <= 0 ? 0 : Math.max(1, Math.min(count, Math.round(share * count))));
+/** The clip that shows the first `lit` LEDs of a row of `count`, each `step` px wide with its gap. */
+export const ledRun = (lit: number, count: number, step: number): string => `inset(0 ${Math.max(0, count - lit) * step}px 0 0)`;
+/** The clip that shows LED `index` alone (the held peak); nothing for an index under 0. */
+export const ledAt = (index: number, count: number, step: number): string =>
+  (index < 0 ? "inset(0 100% 0 0)" : `inset(0 ${Math.max(0, count - index - 1) * step}px 0 ${index * step}px)`);
+
+/* The LEDs' colours on the meter's −40..0 dBFS scale: green up to −6 dBFS, amber up to −1, red above. Brighter than the
+   interface's own green and amber on purpose: these are lamps, lit against their own unlit selves. */
+const LED_GREEN = "oklch(0.80 0.20 152)";
+const LED_AMBER = "oklch(0.84 0.17 82)";
+const LED_RED = "oklch(0.66 0.24 22)";
+const LED_COLOURS = `linear-gradient(to right, ${LED_GREEN} 0 ${meterShare(-6) * 100}%, ${LED_AMBER} ${meterShare(-6) * 100}% ${meterShare(-1) * 100}%, ${LED_RED} ${meterShare(-1) * 100}% 100%)`;
+/* A lit LED's sheen: lighter along its top edge, as a lamp behind a lens. */
+const LED_SHEEN = "linear-gradient(to bottom, rgb(255 255 255 / 0.3), rgb(255 255 255 / 0) 60%)";
+/** One LED as a mask tile: a rounded lamp `step` − 1 px wide and the row's height tall, then a 1 px gap. Whole pixels. */
+const ledMask = (step: number, height: number): string =>
+  `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='${step}' height='${height}'%3E%3Crect width='${step - 1}' height='${height}' rx='${Math.min(1, (step - 1) / 4)}'/%3E%3C/svg%3E")`;
+/** The marks under the panel's meter, in dBFS. */
+const SCALE_MARKS = [-30, -20, -12, -6, 0];
 
 /**
- * The master level lying down, for the top bar (200 × 14 px, 5 px segments) and the «Ένταση ακρόασης» panel: L over R, a 2 px peak line held
- * 1 s, and in the bar the «LIM» lamp and «εκτός master» while the single deck plays outside the bus. `peak` writes the held peak.
+ * The master level lying down, as two rows of LEDs, L over R (the owner, 2026-12-04: "sleek, solid, reliable, handmade";
+ * his reference a DJ app's LED meters). Each LED is a small rounded lamp, visible unlit in its own colour, lit whole or
+ * not at all; the held peak is one LED that stays lit for 1 s. In the top bar: 200 × 14 px, 4 px LEDs, then the «LIM»
+ * lamp and «εκτός master» while the single deck plays outside the bus. In the «Ένταση ακρόασης» panel: larger LEDs and
+ * a dB scale under them (`scale`). `peak` writes the held peak as text.
  */
-export function MasterMeterBar({ live, row = 5, segment = 4, className, lamp = true, outside = false, peak }: {
+export function MasterMeterBar({ live, row = 6, segment = 4, className, lamp = true, outside = false, peak, scale = false }: {
   live: boolean;
   /** Each row's height in px. */
   row?: number;
-  /** Segment rhythm in px: lit for segment − 1 px, then a 1 px gap; keep the width a multiple of it. */
+  /** One LED's step in px: the lamp is segment − 1 px wide, then a 1 px gap. */
   segment?: number;
-  /** Sets the width (the rows fill it). */
+  /** Sets the width; the rows take the largest whole number of LEDs that fits. */
   className?: string;
   /** The «LIM» lamp after the rows. */
   lamp?: boolean;
   outside?: boolean;
   /** Receives «κορυφή −2.4 dB». */
   peak?: RefObject<HTMLSpanElement | null>;
+  /** The dB marks under the rows. */
+  scale?: boolean;
 }) {
   const refs = useMeterRefs(outside);
   refs.peak = peak;
+  refs.period.current = segment;
   useMeterLoop(live, refs);
+  const mask = ledMask(segment, row);
+  // A whole number of LEDs: the last one is never cut by the box.
+  const whole = `round(down, 100%, ${segment}px)`;
   return (
     <div ref={refs.root} className="group flex min-w-0 items-center gap-[8px]">
-      <div role="img" aria-label="Στάθμη master" title={METER_TITLE} className={cn("flex shrink-0 flex-col gap-[2px]", className)}>
+      <div role="img" aria-label="Στάθμη master" title={METER_TITLE} data-master-meter className={cn("flex shrink-0 flex-col gap-[2px]", className)}>
         {[0, 1].map(i => (
-          <div key={i} className="relative overflow-hidden rounded-[1px] bg-cm-bg-2 shadow-[inset_0_0_0_0.5px_var(--cm-border-hi)]" style={{ height: row }}>
-            <div ref={el => { refs.fills.current[i] = el; }} className="absolute inset-0" style={{ background: BAR_COLOURS, clipPath: "inset(0 100% 0 0)" }} />
-            <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: barSegments(segment) }} />
-            <div ref={el => { refs.holds.current[i] = el; }} aria-hidden className="absolute inset-y-0 w-[2px] bg-cm-text" style={{ left: "-4px" }} />
+          <div key={i} data-meter-row className="relative"
+            style={{ height: row, width: whole, WebkitMaskImage: mask, maskImage: mask, WebkitMaskSize: `${segment}px ${row}px`, maskSize: `${segment}px ${row}px`, WebkitMaskRepeat: "repeat-x", maskRepeat: "repeat-x" }}>
+            {/* Unlit: every LED in its own colour, dim. */}
+            <div aria-hidden className="absolute inset-0 opacity-[0.17] light:opacity-[0.26]" style={{ background: LED_COLOURS }} />
+            <div ref={el => { refs.fills.current[i] = el; }} className="absolute inset-0" style={{ background: `${LED_SHEEN}, ${LED_COLOURS}`, clipPath: "inset(0 100% 0 0)" }} />
+            <div ref={el => { refs.holds.current[i] = el; }} aria-hidden className="absolute inset-0" style={{ background: `${LED_SHEEN}, ${LED_COLOURS}`, clipPath: "inset(0 100% 0 0)" }} />
           </div>
         ))}
+        {scale && (
+          <div aria-hidden data-meter-scale className="relative mt-[3px] h-3 font-mono text-legend leading-3 text-cm-faint tabular-nums" style={{ width: whole }}>
+            {SCALE_MARKS.map(db => (
+              <span key={db} className="absolute top-0 whitespace-nowrap" style={db === 0 ? { right: 0 } : { left: `${meterShare(db) * 100}%`, transform: "translateX(-50%)" }}>
+                {db === 0 ? "0 dB" : `−${-db}`}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
       {lamp && (
         <span ref={refs.lim} aria-hidden title={LIM_TITLE}

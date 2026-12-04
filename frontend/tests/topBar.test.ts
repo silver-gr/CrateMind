@@ -57,9 +57,14 @@ describe("top bar readouts", () => {
     // The same words the backend writes on the job row while it holds tracks back.
     expect(read("../../backend/app/services/audio_analysis.py")).toContain(`PLAYBACK_PAUSE_MESSAGE = "${ANALYSIS_DECK_PAUSE}"`);
   });
-  test("the clock is 24-hour with two-digit minutes", () => {
-    expect(clockText(new Date(2026, 10, 27, 23, 4))).toBe("23:04");
-    expect(clockText(new Date(2026, 10, 27, 7, 30))).toBe("07:30");
+  test("the clock is 12-hour with «ΠΜ» / «ΜΜ» and two-digit minutes", () => {
+    expect(clockText(new Date(2026, 10, 27, 23, 4))).toBe("11:04 ΜΜ");
+    expect(clockText(new Date(2026, 10, 27, 7, 30))).toBe("7:30 ΠΜ");
+    // Midnight and noon are 12, never 0.
+    expect(clockText(new Date(2026, 10, 27, 0, 5))).toBe("12:05 ΠΜ");
+    expect(clockText(new Date(2026, 10, 27, 12, 0))).toBe("12:00 ΜΜ");
+    // Small: 12 px, on one line.
+    expect(read("../src/components/layout/TopBar.tsx")).toContain('<span data-top-bar-clock className={cn("ml-1 whitespace-nowrap font-mono text-xs font-medium tabular-nums text-cm-muted",');
   });
 });
 
@@ -109,7 +114,8 @@ describe("the bar over the title strip", () => {
     const bg = right.indexOf('<BackgroundSettingsButton className={navRight ? "@max-[1625px]/topbar:hidden" : "@max-[1550px]/topbar:hidden"} />');
     const theme = right.indexOf('<ThemeToggle tooltipSide="bottom" className={cn(barIcon, navRight ? "@max-[1550px]/topbar:hidden" : "@max-[1475px]/topbar:hidden")} />');
     // 1,050, not 1,000: the right panel's button stands 37.5 px left of the clock, and a recording's REC (centre + half the 210 px
-    // meter chip + 15 + 285) must still clear it: W - 102.5 > W / 2 + 405 from 1,015 px.
+    // meter chip + 15 + 285, when REC was 285 px wide; it is 205 since 2026-12-04, so the point is now generous) must still
+    // clear it: W - 102.5 > W / 2 + 405 from 1,015 px.
     // On Windows the 150 px corner pushes the right group in: a recording's REC reaches the clock under 1,375 px (1,100 before the bar grew).
     const clock = right.indexOf('windows ? (navRight ? "@max-[1450px]/topbar:hidden" : "@max-[1375px]/topbar:hidden") : (navRight ? "@max-[1125px]/topbar:hidden" : "@max-[1050px]/topbar:hidden"))}>{clock}');
     // The bar's button is the group's last item, at the window's edge over the strip.
@@ -129,21 +135,23 @@ describe("the bar over the title strip", () => {
     const left = row.indexOf('<PagePanelBarToggle side="left" />');
     expect(sidebarButton).toBeGreaterThan(-1);
     expect(left).toBeGreaterThan(sidebarButton);
-    // The wordmark stands left of the meter and the controller status right of REC (the owner, 2026-12-03), so the meter
-    // stays on the centre line whatever their widths.
+    // The wordmark is the first thing after the corner, before the panel buttons (the owner, 2026-12-04).
+    const wordmark = row.indexOf("data-top-bar-wordmark");
+    expect(wordmark).toBeGreaterThan(-1);
+    expect(sidebarButton).toBeGreaterThan(wordmark);
+    // The controller status stands left of the meter and REC right of it, both placed beside the meter's box, so the
+    // meter stays on the centre line whatever their widths.
     const centre = row.slice(row.indexOf('<div className="relative flex items-center">'));
-    const wordmark = centre.indexOf('<div aria-hidden data-top-bar-wordmark className="pointer-events-none absolute inset-y-0 right-full mr-3 flex items-center px-1 @max-[1350px]/topbar:hidden">');
+    const status = centre.indexOf("{desktop && <ControllerStatus />}");
     const meter = centre.indexOf("<LoudnessBarButton outside={outside} />");
     const rec = centre.indexOf("<TopBarRecord outside={outside} />");
-    const status = centre.indexOf("{desktop && <ControllerStatus tiers={CONTROLLER_TIERS[");
-    expect(wordmark).toBeGreaterThan(-1);
-    expect(centre.indexOf("data-top-bar-wordmark")).toBeGreaterThan(wordmark);
-    expect(meter).toBeGreaterThan(centre.indexOf("data-top-bar-wordmark"));
+    expect(status).toBeGreaterThan(-1);
+    expect(centre.slice(0, status)).toContain('<div className="absolute inset-y-0 right-full mr-3 flex items-center">');
+    expect(meter).toBeGreaterThan(status);
     expect(rec).toBeGreaterThan(meter);
-    expect(status).toBeGreaterThan(rec);
     expect(centre).toContain('<div className="absolute inset-y-0 left-full ml-3 flex items-center gap-3">');
-    // Beside a recording's REC it must clear the right group: it gives way earlier than it did on the left.
-    expect(bar).toContain('plain: { chip: "@max-[1300px]/topbar:hidden", name: "@max-[1600px]/topbar:sr-only", full: "@max-[1760px]/topbar:sr-only" },');
+    // It gives way to the wordmark in the bar's left half: the name first, then the chip (measured widths, TopBar.tsx).
+    expect(bar).toContain('const CONTROLLER_TIERS = { chip: "@max-[900px]/topbar:hidden", name: "@max-[1765px]/topbar:sr-only", full: "@max-[1805px]/topbar:sr-only" } as const;');
     const right = row.slice(row.indexOf('<div className="ml-auto flex items-center gap-1.5">'));
     expect(right.indexOf('<PagePanelBarToggle side="right" className={windows')).toBeGreaterThan(-1);
     expect(right.indexOf('<PagePanelBarToggle side="right" className={windows')).toBeLessThan(right.indexOf("<BackgroundSettingsButton"));
@@ -190,12 +198,19 @@ describe("the bar over the title strip", () => {
     for (const banned of ["scale-125", "origin-top-left", "-translate-x-1/2", "-translate-y-1/2"]) expect(bar).not.toContain(banned);
     expect(bar).toContain("[--spacing:0.3125rem]");
     const meter = read("../src/components/MasterMeter.tsx");
-    expect(meter).toContain("const barSegments = (period: number)");
-    expect(meter).toContain("background: barSegments(segment)");
-    expect(read("../src/components/layout/AppearanceControls.tsx")).toContain("row={6} segment={5} className=\"w-40");
+    // The meter's LEDs are a mask tile of whole pixels (a lamp of step − 1 px, then a 1 px gap), and the bar's row is
+    // 200 px of 4 px LEDs.
+    expect(meter).toContain("const ledMask = (step: number, height: number): string =>");
+    expect(meter).toContain("WebkitMaskSize: `${segment}px ${row}px`, maskSize: `${segment}px ${row}px`");
+    expect(read("../src/components/layout/AppearanceControls.tsx")).toContain("row={6} segment={4} className=\"w-40");
   });
   test("buttons take the pointer back; REC keeps its width while recording", () => {
     expect(read("../src/components/RecordingControls.tsx")).toContain('export const barChip = "pointer-events-auto');
-    expect(read("../src/components/RecordingControls.tsx")).toContain("w-[285px]");
+    const rec = read("../src/components/RecordingControls.tsx");
+    expect(rec).toContain("w-[205px]");
+    // The stop button is a square that keeps its right edge; the second press, on «Σίγουρα;», stops.
+    expect(rec).toContain('state.armed && state.status !== "stopping" ? "w-[64px] bg-cm-rose text-white" : "w-[26px] bg-cm-contrast/8 text-cm-rose hover:bg-cm-rose/20"');
+    expect(rec).toContain(': state.armed ? "Σίγουρα;" : <StopSquare aria-hidden className="size-3.5" />}');
+    expect(rec).not.toContain('"Διακοπή"');
   });
 });

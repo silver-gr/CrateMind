@@ -61,6 +61,7 @@ export {
   IconTrash as Trash2,
   IconArrowRight as ArrowRight,
   IconLoader2 as Loader2,
+  IconPlayerStopFilled as StopSquare,
   IconFilter2 as ListFilter,
   IconRoute as Waypoints,
   IconActivity as Activity,

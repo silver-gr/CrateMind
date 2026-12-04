@@ -40,7 +40,7 @@ test("text-legend stays on instrument legends", () => {
   const hits = [...new Glob("**/*.{ts,tsx}").scanSync(root)].filter(file => /\btext-legend\b/.test(readFileSync(root + file, "utf8")));
   expect(hits.sort()).toEqual([
     "components/CuePads.tsx", "components/DeckDock.tsx", "components/DeckFacts.tsx", "components/DeckRatingStrip.tsx",
-    "components/DeckScrollWaveform.tsx", "components/FxRackPicker.tsx", "components/MiniPlayer.tsx", "components/OverviewHover.tsx",
+    "components/DeckScrollWaveform.tsx", "components/FxRackPicker.tsx", "components/MasterMeter.tsx", "components/MiniPlayer.tsx", "components/OverviewHover.tsx",
     "components/PlayerCues.tsx", "components/transitions/TransitionEditorDialog.tsx", "components/ui/Gauge.tsx", "pages/EnergyMaps.tsx",
   ]);
 });
