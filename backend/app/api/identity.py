@@ -18,7 +18,7 @@ def _stored_services(left_id: str, right_id: str) -> dict[str, str]:
             rows = db.execute("SELECT id, service FROM entities WHERE id IN (?, ?)",
                               (left_id, right_id)).fetchall()
     except sqlite3.Error as exc:
-        raise HTTPException(503, 'Η ενοποιημένη βιβλιοθήκη δεν είναι διαθέσιμη.') from exc
+        raise HTTPException(503, 'Η ενοποιημένη συλλογή δεν είναι διαθέσιμη.') from exc
     return {row['id']: row['service'] for row in rows}
 
 
@@ -55,7 +55,7 @@ def read(operation, *args, **kwargs):
         with identity_library.connect() as db:
             result = operation(db, *args, **kwargs)
     except sqlite3.OperationalError as exc:
-        raise HTTPException(503, 'Η ενοποιημένη βιβλιοθήκη δεν είναι διαθέσιμη ακόμη.') from exc
+        raise HTTPException(503, 'Η ενοποιημένη συλλογή δεν είναι διαθέσιμη ακόμη.') from exc
     if result is None:
         raise HTTPException(404, 'Δεν βρέθηκε')
     return result
@@ -102,7 +102,7 @@ def calibration():
     except (OSError, ValueError) as exc:
         raise HTTPException(503, 'Ο έλεγχος αντιστοιχίσεων δεν είναι διαθέσιμος ακόμη.') from exc
     if report.get('projection_build_at') != read(identity_library.summary).get('built_at'):
-        raise HTTPException(503, 'Ο έλεγχος χρειάζεται ενημέρωση για τη νέα βιβλιοθήκη.')
+        raise HTTPException(503, 'Ο έλεγχος χρειάζεται ενημέρωση για τη νέα συλλογή.')
     return HTMLResponse(page, headers={'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'})
 
 # Canonical metadata decisions mutate only the local identity catalog.

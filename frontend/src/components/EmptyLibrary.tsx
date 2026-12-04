@@ -23,7 +23,7 @@ export function emptyLibraryCopy(library: LibraryState): EmptyLibraryCopy | null
     case "empty":
       return {
         icon: Music2, action: "add", label: "Πρόσθεσε τη μουσική σου",
-        title: "Η βιβλιοθήκη σου είναι άδεια",
+        title: "Η συλλογή σου είναι άδεια",
         text: "Δείξε στο CrateMind τον φάκελο με τη μουσική σου και η σάρωση ξεκινά μόνη της. Τα αρχεία σου μένουν στη θέση τους και δεν αλλάζουν.",
       };
     case "unplugged":

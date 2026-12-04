@@ -82,7 +82,7 @@ export function CollectionLineagePanel({
   const Container = embedded ? "div" : "details";
   return (
     <Container className={embedded ? "space-y-1" : "rounded-xl border border-cm-border p-3"}>
-      {!embedded && <summary>Προέλευση συλλογής ({data?.total ?? "…"})</summary>}
+      {!embedded && <summary>Προέλευση λίστας ({data?.total ?? "…"})</summary>}
       <p className="mb-2 text-xs text-cm-muted">Αμετάβλητες πηγές· αποδεκτές σχέσεις και προτάσεις εμφανίζονται χωριστά.</p>
       <ul className="divide-y divide-cm-border">
         {data?.items.slice(0, 6).map((r) => (
@@ -202,7 +202,7 @@ export default function CollectionProvenance() {
     );
   return (
     <div className={PAGE_SHELL}>
-      <PageHeader icon={GitBranch} title="Προέλευση συλλογών">
+      <PageHeader icon={GitBranch} title="Προέλευση λιστών">
         Οι μεταφορές εξηγούν παρατηρήσεις· δεν αλλάζουν ταυτότητες ή πηγές. Οι ημερομηνίες δεν αποδεικνύουν από μόνες τους προέλευση.
       </PageHeader>
       <div className={PAGE}>

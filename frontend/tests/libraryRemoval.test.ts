@@ -23,7 +23,7 @@ const NOTHING: LibraryRemovalLost = {
 describe("the dialog's words", () => {
   test("every scope says that only records go and no file is touched", () => {
     const missing = removalConfirm({ scope: "missing" }, { count: 12, returning: 0, lost: NOTHING });
-    expect(missing.title).toBe("Αφαίρεση από τη βιβλιοθήκη");
+    expect(missing.title).toBe("Αφαίρεση από τη συλλογή");
     expect(missing.text).toBe("Θα αφαιρεθούν 12 κομμάτια που τα αρχεία τους λείπουν. Φεύγουν μόνο οι εγγραφές τους από το CrateMind: κανένα αρχείο ήχου δεν σβήνεται, δεν μετακινείται και δεν αλλάζει.");
     expect(missing.button).toBe("Αφαίρεση 12 κομματιών");
     expect(missing.warning).toBeNull();
@@ -36,10 +36,10 @@ describe("the dialog's words", () => {
     expect(folder.text).toContain("κανένα αρχείο ήχου δεν σβήνεται");
 
     const one = removalConfirm({ scope: "tracks", track_ids: [7], name: "Astrix – Deep Jungle Walk" }, { count: 1, returning: 0, lost: NOTHING });
-    expect(one.text).toBe("Το «Astrix – Deep Jungle Walk» θα αφαιρεθεί από τη βιβλιοθήκη. Φεύγει μόνο η εγγραφή του από το CrateMind: το αρχείο ήχου δεν σβήνεται, δεν μετακινείται και δεν αλλάζει.");
+    expect(one.text).toBe("Το «Astrix – Deep Jungle Walk» θα αφαιρεθεί από τη συλλογή. Φεύγει μόνο η εγγραφή του από το CrateMind: το αρχείο ήχου δεν σβήνεται, δεν μετακινείται και δεν αλλάζει.");
     expect(one.button).toBe("Αφαίρεση 1 κομματιού");
     expect(removalConfirm({ scope: "tracks", track_ids: [7] }, { count: 1, returning: 0, lost: NOTHING }).text).toStartWith("Το κομμάτι θα αφαιρεθεί");
-    expect(removalConfirm({ scope: "tracks", track_ids: [1, 2, 3] }, { count: 3, returning: 0, lost: NOTHING }).text).toStartWith("Θα αφαιρεθούν 3 κομμάτια από τη βιβλιοθήκη.");
+    expect(removalConfirm({ scope: "tracks", track_ids: [1, 2, 3] }, { count: 3, returning: 0, lost: NOTHING }).text).toStartWith("Θα αφαιρεθούν 3 κομμάτια από τη συλλογή.");
     expect(removalConfirm({ scope: "missing" }, { count: 1, returning: 0, lost: NOTHING }).text).toStartWith("Θα αφαιρεθεί 1 κομμάτι που το αρχείο του λείπει.");
     expect(removalConfirm({ scope: "missing" }, { count: 1234, returning: 0, lost: NOTHING }).button).toBe("Αφαίρεση 1.234 κομματιών");
   });
@@ -106,8 +106,8 @@ describe("the dialog's words", () => {
   });
 
   test("the result names the count and the backup's place", () => {
-    expect(removedTitle(1)).toBe("Αφαιρέθηκε 1 κομμάτι από τη βιβλιοθήκη");
-    expect(removedTitle(214)).toBe("Αφαιρέθηκαν 214 κομμάτια από τη βιβλιοθήκη");
+    expect(removedTitle(1)).toBe("Αφαιρέθηκε 1 κομμάτι από τη συλλογή");
+    expect(removedTitle(214)).toBe("Αφαιρέθηκαν 214 κομμάτια από τη συλλογή");
     expect(backupLine("/data/backups/cratemind-1")).toBe("Αντίγραφο ασφαλείας πριν από την αφαίρεση: /data/backups/cratemind-1");
     expect(tracksText(1)).toBe("1 κομμάτι");
   });

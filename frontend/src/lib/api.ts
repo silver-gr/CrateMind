@@ -536,7 +536,7 @@ export const api = {
   undoTasteConversion: (batchId: number, body: TasteConversionRequest) =>
     req<TasteConversionUndo>(`/taste-conversions/batches/${batchId}/undo`, { method: "POST", body: JSON.stringify(body) }),
 
-  // «Αφαίρεση από τη βιβλιοθήκη» (backend api/library_removal.py): records only. A call with `dry_run` counts; a real
+  // «Αφαίρεση από τη συλλογή» (backend api/library_removal.py): records only. A call with `dry_run` counts; a real
   // call writes only the count the user confirmed (`expected`), after a backup; the caller announces what went.
   libraryRemoval: () => req<LibraryRemovalOverview>("/library-removal"),
   removeFromLibrary: (body: LibraryRemovalRequest) =>

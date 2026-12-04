@@ -82,13 +82,13 @@ describe("«Επαναφορά…»: the dialog says what happens and what this 
     const text = restoreConfirm(bundle(), true);
     const when = backupDate(bundle().created_at);
     expect(text.paragraphs[0]).toBe(
-      `Η βιβλιοθήκη γυρίζει όπως ήταν στις ${when}· ό,τι άλλαξες μετά χάνεται από τη βιβλιοθήκη, αλλά πρώτα κρατιέται νέο αντίγραφο της σημερινής.`,
+      `Η συλλογή γυρίζει όπως ήταν στις ${when}· ό,τι άλλαξες μετά χάνεται από τη συλλογή, αλλά πρώτα κρατιέται νέο αντίγραφο της σημερινής.`,
     );
     const all = text.paragraphs.join(" ");
     for (const word of ["cues", "downbeats", "beatgrids", "sets", "crates", "ιστορικό"]) expect(all).toContain(word);
     // Exact: the «Καθαρά ονόματα» switch is a row of the catalog (names_switch.py), so it goes back with the bundle.
     expect(all).toContain("Δεν αλλάζουν: τα αρχεία μουσικής, οι φάκελοι μουσικής, οι εξαγωγές, οι εγγραφές σου και οι ρυθμίσεις "
-      + "(εκτός από τον διακόπτη «Καθαρά ονόματα», που γυρίζει μαζί με τη βιβλιοθήκη).");
+      + "(εκτός από τον διακόπτη «Καθαρά ονόματα», που γυρίζει μαζί με τη συλλογή).");
     expect(read("../backend/app/services/names_switch.py")).toContain('KIND = "setting"');
     // The kept copy's protection has an end, and the dialog names it as the list's note does.
     expect(all).toContain("να κρατιούνται, μέχρι την επόμενη επαναφορά:");
@@ -98,15 +98,15 @@ describe("«Επαναφορά…»: the dialog says what happens and what this 
 
   test("the pair: the identity library is named only when the bundle holds it", () => {
     const withIdentity = restoreConfirm(bundle({ identity: true }), true);
-    expect(withIdentity.paragraphs[1]).toContain("οι συλλογές με τους συνδέσμους πηγών");
+    expect(withIdentity.paragraphs[1]).toContain("οι λίστες με τους συνδέσμους πηγών");
     expect(withIdentity.warning).toBeNull();
     const without = restoreConfirm(bundle({ identity: false }), false);
-    expect(without.paragraphs.join(" ")).not.toContain("συλλογές");
+    expect(without.paragraphs.join(" ")).not.toContain("λίστες");
     expect(without.warning).toBeNull();
     // A bundle from before the library had one: the restored library will not have it, and the dialog says so.
     const older = restoreConfirm(bundle({ identity: false }), true);
     expect(older.warning).toContain("Μετά την επαναφορά δεν θα υπάρχουν");
-    expect(older.warning).toContain("μένουν στο αντίγραφο της σημερινής βιβλιοθήκης");
+    expect(older.warning).toContain("μένουν στο αντίγραφο της σημερινής συλλογής");
   });
 });
 
@@ -119,7 +119,7 @@ describe("what the next start says", () => {
   test("a restore that was made names both moments", () => {
     const text = outcomeText(base, overview().backups);
     expect(text.ok).toBe(true);
-    expect(text.title).toBe(`Η βιβλιοθήκη γύρισε όπως ήταν στις ${backupDate(base.bundle_created_at)}`);
+    expect(text.title).toBe(`Η συλλογή γύρισε όπως ήταν στις ${backupDate(base.bundle_created_at)}`);
     expect(text.description).toContain(`στο αντίγραφο με ημερομηνία ${backupDate("2026-12-01T10:15:00+00:00")}`);
     expect(text.description).not.toContain("Δεν μεταφέρθηκαν");
   });
@@ -137,8 +137,8 @@ describe("what the next start says", () => {
     const text = outcomeText({ ...base, ok: false, reason: "Το αντίγραφο αυτό είναι κατεστραμμένο ή ελλιπές και δεν μπορεί να επαναφερθεί." }, []);
     expect(text.ok).toBe(false);
     expect(text.title).toBe("Η επαναφορά δεν έγινε");
-    expect(text.description).toBe("Το αντίγραφο αυτό είναι κατεστραμμένο ή ελλιπές και δεν μπορεί να επαναφερθεί. Η βιβλιοθήκη σου έμεινε όπως ήταν.");
-    expect(outcomeText({ ...base, ok: false, reason: null }, []).description).toContain("Η βιβλιοθήκη σου έμεινε όπως ήταν.");
+    expect(text.description).toBe("Το αντίγραφο αυτό είναι κατεστραμμένο ή ελλιπές και δεν μπορεί να επαναφερθεί. Η συλλογή σου έμεινε όπως ήταν.");
+    expect(outcomeText({ ...base, ok: false, reason: null }, []).description).toContain("Η συλλογή σου έμεινε όπως ήταν.");
   });
 });
 

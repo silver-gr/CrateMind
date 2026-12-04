@@ -82,7 +82,7 @@ export function CollectionSources({
       const result = await identityRequest<{ protected_native_edits?: string[] }>(path, body);
       invalidateCollectionOptions();
       if (result.protected_native_edits?.length)
-        toast.info("Διατηρήθηκαν οι μεταγενέστερες αλλαγές του αντιπροσώπου. Η επεξεργασμένη συλλογή παραμένει ενεργή.");
+        toast.info("Διατηρήθηκαν οι μεταγενέστερες αλλαγές του αντιπροσώπου. Η επεξεργασμένη λίστα παραμένει ενεργή.");
       setData(await identityRequest<History>(`collections/history?id=${encodeURIComponent(id)}`));
       onChanged();
     } catch (e) {
@@ -97,7 +97,7 @@ export function CollectionSources({
     <section className={embedded ? "space-y-2" : "space-y-2 rounded-xl border border-cm-border p-3"}>
       {data.absorbed && (
         <p className="text-sm">
-          Αρχική παρατήρηση — εκπροσωπείται στην καθημερινή βιβλιοθήκη από:{" "}
+          Αρχική παρατήρηση — εκπροσωπείται στην καθημερινή συλλογή από:{" "}
           {data.representative_ids.map((r) => (
             <Link className="mr-3 text-cm-cyan underline-offset-2 hover:underline" key={r} to={route(r)}>
               Άνοιγμα αντιπροσώπου
@@ -323,7 +323,7 @@ function DecisionCardContent({ group, onChanged }: { group: Group; onChanged: ()
           )}
           <label className="block text-sm">
             <input type="checkbox" checked={order} onChange={(e) => setOrder(e.target.checked)} /> Εγκρίνω το επιλεγμένο περιεχόμενο, τη
-            σειρά και τις επαναλήψεις ως την καθημερινή συλλογή.
+            σειρά και τις επαναλήψεις ως την καθημερινή λίστα.
           </label>
           <Button disabled={busy || !order || (preview.historical_only.length > 0 && !ack)} onClick={() => decide("representative")}>
             Χρήση ως αντιπροσώπου
@@ -331,7 +331,7 @@ function DecisionCardContent({ group, onChanged }: { group: Group; onChanged: ()
         </>
       )}
       <CollectionAlgebra left={selected} onSaved={combined} />
-      <p className="text-xs text-cm-muted">Για συνδυασμό, αποθηκεύστε νέα συλλογή από τις πράξεις και συγκρίνετέ την.</p>
+      <p className="text-xs text-cm-muted">Για συνδυασμό, αποθηκεύστε νέα λίστα από τις πράξεις και συγκρίνετέ την.</p>
       {error && <p role="alert">{error}</p>}
     </article>
   );
@@ -417,7 +417,7 @@ function DecisionCard({ group, onChanged }: { group: Group; onChanged: () => voi
       <summary className="cursor-pointer text-sm">
         <span className="font-medium">{group.sources[0].name}</span>
         <span className="ml-3 text-cm-muted">
-          {group.ids.length} συλλογές · {relationshipLabels[group.relationship_kind || "overlap"]}
+          {group.ids.length} λίστες · {relationshipLabels[group.relationship_kind || "overlap"]}
         </span>
       </summary>
       {open && <DecisionCardContent group={group} onChanged={onChanged} />}
@@ -429,7 +429,7 @@ export function ConsolidationReview({ onChanged }: { onChanged: () => void }) {
   const [open, setOpen] = useState(false);
   return (
     <details className="glass rounded-2xl p-4" onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary className="text-sm font-medium">Έλεγχος παρόμοιων συλλογών</summary>
+      <summary className="text-sm font-medium">Έλεγχος παρόμοιων λιστών</summary>
       {open && <ConsolidationReviewContent onChanged={onChanged} />}
     </details>
   );

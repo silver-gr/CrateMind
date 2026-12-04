@@ -929,7 +929,7 @@ body {
 :root { --cm-key-lightness: 0.76; }
 :root[data-theme="light"], .light { --cm-key-lightness: 0.48; }
 
-/* «Συλλογές» screens: native disclosure rows show a small chevron that turns when open, instead of the browser's triangle. */
+/* «Πηγές» screens: native disclosure rows show a small chevron that turns when open, instead of the browser's triangle. */
 .cm-collections summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 0.5rem; }
 .cm-collections summary::-webkit-details-marker { display: none; }
 .cm-collections summary::before {

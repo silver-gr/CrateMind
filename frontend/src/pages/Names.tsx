@@ -127,7 +127,7 @@ export default function Names() {
       <PageHeader
         icon={Pencil}
         title="Καθαρισμός ονομάτων"
-        subtitle="Οι ερωτήσεις και οι λίστες των καθαρών ονομάτων. Οι απαντήσεις σου γράφονται μόνο στη βιβλιοθήκη του CrateMind· τα αρχεία μουσικής δεν αλλάζουν."
+        subtitle="Οι ερωτήσεις και οι λίστες των καθαρών ονομάτων. Οι απαντήσεις σου γράφονται μόνο στη συλλογή του CrateMind· τα αρχεία μουσικής δεν αλλάζουν."
         actions={busy ? (
           <span role="status" className="inline-flex items-center gap-1.5 text-xs text-cm-amber">
             <Loader2 className="size-3.5 animate-spin" />

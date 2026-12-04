@@ -93,8 +93,8 @@ describe("what the bar draws", () => {
     const sidebar = read("../src/components/layout/Sidebar.tsx");
     const groupsSource = sidebar.slice(sidebar.indexOf("const GROUPS: Group[] = ["), sidebar.indexOf("export const SIDEBAR_WIDTH"));
     const shorts = [...groupsSource.matchAll(/short: "([^"]+)"/g)].map(m => m[1]);
-    // Twelve top-level pages, and the four «Συλλογές» pages that join the bar while one of them is open.
-    expect(shorts).toEqual(["Πίνακας", "Βιβλιοθήκη", "Συλλογές", "Προέλευση", "Ανάκτηση", "Metadata", "Ενοποίηση", "Tagging", "Sets", "Energy", "Key", "Tags", "Phrases", "Διπλότυπα", "Ονόματα", "Ρυθμίσεις"]);
+    // Twelve top-level pages, and the four «Πηγές» pages that join the bar while one of them is open.
+    expect(shorts).toEqual(["Πίνακας", "Αρχεία", "Πηγές", "Προέλευση", "Ανάκτηση", "Metadata", "Ενοποίηση", "Tagging", "Sets", "Energy", "Key", "Tags", "Phrases", "Διπλότυπα", "Ονόματα", "Ρυθμίσεις"]);
     for (const short of [...shorts, "Συναίσθημα", "Αναζήτηση"]) { expect(short).not.toContain(" "); expect(short.length).toBeLessThanOrEqual(10); }
     expect(sidebar).toContain('short: profile === "therapy" ? "Συναίσθημα" : item.short');
   });

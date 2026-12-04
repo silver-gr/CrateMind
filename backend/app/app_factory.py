@@ -128,7 +128,7 @@ class RuntimeBoundary:
                     stack.enter_context(maintenance_coordinator.operation(path))
             except DatasetBusyError:
                 return await JSONResponse(status_code=409, content={
-                    "detail": "Η βιβλιοθήκη ετοιμάζεται για μεταφορά. Δοκίμασε ξανά σε λίγο.",
+                    "detail": "Η συλλογή ετοιμάζεται για μεταφορά. Δοκίμασε ξανά σε λίγο.",
                     "code": "dataset_busy",
                 })(scope, receive, send)
             await self.app(scope, receive, send)

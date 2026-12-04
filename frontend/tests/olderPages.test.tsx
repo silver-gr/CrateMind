@@ -27,7 +27,7 @@ test("a box nested in a glass panel is rounded-lg, on Names too", () => {
   }
 });
 
-test("the «Συλλογές» pages speak in the informal singular", () => {
+test("the «Πηγές» pages speak in the informal singular", () => {
   const formal = /Επιλέξτε|επιλέξετε|Ελέγξτε|Ανοίξτε|αποδεχτείτε|πατήστε|Συγκρίνετε|καταγράψτε|επαληθεύσατε|Αναζητήστε|προσθέσετε|Δική σας/;
   for (const file of ["pages/Collections.tsx", "pages/UnifiedLibrary.tsx", "pages/CollectionProvenance.tsx", "pages/Recovery.tsx", "pages/CanonicalMetadata.tsx",
     "components/CollectionConsolidation.tsx", "components/IdentityLinker.tsx", "components/collections/AutomaticLinks.tsx", "lib/collectionLabels.ts"]) {
@@ -37,7 +37,7 @@ test("the «Συλλογές» pages speak in the informal singular", () => {
 });
 
 test("an empty detail panel is an EmptyState with the page's icon, not a lone grey sentence", () => {
-  for (const [file, title] of [["pages/Collections.tsx", "Διάλεξε συλλογή"], ["pages/UnifiedLibrary.tsx", "Διάλεξε κομμάτι"],
+  for (const [file, title] of [["pages/Collections.tsx", "Διάλεξε λίστα"], ["pages/UnifiedLibrary.tsx", "Διάλεξε κομμάτι"],
     ["pages/CollectionProvenance.tsx", "Διάλεξε σχέση"], ["pages/CanonicalMetadata.tsx", "Διάλεξε εγγραφή"]] as const) {
     expect(read(file)).toMatch(new RegExp(`<EmptyState icon=\\{\\w+\\} title="${title}" className="border-none bg-none py-16">`));
   }

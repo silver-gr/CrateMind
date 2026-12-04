@@ -1,4 +1,4 @@
-/** Settings › «Βιβλιοθήκη» › «Αφαίρεση από τη βιβλιοθήκη»: the tracks whose files are missing, all at once
+/** Settings › «Συλλογή» › «Αφαίρεση από τη συλλογή»: the tracks whose files are missing, all at once
  *  (backend api/library_removal.py). Records only: no audio file is deleted, moved or changed. The press counts
  *  first, the dialog names what goes with the tracks, and only its button writes (lib/useLibraryRemoval.tsx).
  *  A switched-off folder's tracks are removed from that folder's own row (DesktopLibrarySettings.tsx). */

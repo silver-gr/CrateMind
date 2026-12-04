@@ -327,7 +327,7 @@ card, «×½» and «×2» halve or double the track's BPM.
 The Library's top has two rows. The first holds the search box, «Ταιριάζει με
 το Deck A / Deck B» (one chip per loaded deck) and the side panel's
 «Φίλτρα | Καλλιτέχνες | Ιστορικό» buttons. The second holds three folding
-sections, «Έτοιμα φίλτρα», «Μαζική επεξεργασία» and «Εργαλεία βιβλιοθήκης»
+sections, «Έτοιμα φίλτρα», «Μαζική επεξεργασία» and «Εργαλεία συλλογής»
 (active set, «Αποθήκευση ως crate», SoundCloud review, columns): one opens at a
 time under the rows, its heading closes it again, and the open one is
 remembered. While rows are checked, «Μαζική επεξεργασία» shows their number.

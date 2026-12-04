@@ -58,7 +58,7 @@ export interface TrackMenuOptions {
   onChanged?(ids: number[]): void;
   bulkEdit?(): void;
   clearSelection?(): void;
-  /** «Αφαίρεση από τη βιβλιοθήκη…» (lib/useLibraryRemoval.tsx); a place that does not pass it does not offer it. */
+  /** «Αφαίρεση από τη συλλογή…» (lib/useLibraryRemoval.tsx); a place that does not pass it does not offer it. */
   remove?(tracks: Track[]): void;
 }
 

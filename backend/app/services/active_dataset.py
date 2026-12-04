@@ -34,13 +34,13 @@ def reject_retired_source(catalog_path: Path | str) -> None:
     if retired_source_marker(catalog_path).exists():
         raise DatasetConfigurationError(
             "Αυτή η αρχική βάση έχει μεταφερθεί. Ορίστε CRATEMIND_DATASET_ROOT "
-            "για να ανοίξετε την ενεργή βιβλιοθήκη."
+            "για να ανοίξετε την ενεργή συλλογή."
         )
 
 
 def _member(directory: Path, value: object, label: str) -> Path:
     if not isinstance(value, str) or not value or Path(value).is_absolute():
-        raise DatasetConfigurationError(f"Μη έγκυρη διαδρομή {label} στην ενεργή βιβλιοθήκη.")
+        raise DatasetConfigurationError(f"Μη έγκυρη διαδρομή {label} στην ενεργή συλλογή.")
     relative = Path(value)
     if ".." in relative.parts or "\\" in value or ":" in value:
         raise DatasetConfigurationError(f"Μη ασφαλής διαδρομή {label}.")
@@ -79,7 +79,7 @@ def resolve_active_dataset(
     except (OSError, ValueError, TypeError) as exc:
         if isinstance(exc, DatasetConfigurationError):
             raise
-        raise DatasetConfigurationError("Η ενεργή βιβλιοθήκη δεν είναι έγκυρη ή είναι ελλιπής.") from exc
+        raise DatasetConfigurationError("Η ενεργή συλλογή δεν είναι έγκυρη ή είναι ελλιπής.") from exc
     overrides = explicit_overrides or {}
     for names, expected in (
         (("db_path", "CRATEMIND_DB_PATH", "catalog_path"), catalog),
@@ -90,7 +90,7 @@ def resolve_active_dataset(
             if explicit is not None and str(explicit) and (
                 expected is None or Path(explicit).expanduser().resolve() != expected
             ):
-                raise DatasetConfigurationError(f"Το {name} δεν ανήκει στην ενεργή βιβλιοθήκη.")
+                raise DatasetConfigurationError(f"Το {name} δεν ανήκει στην ενεργή συλλογή.")
     return ActiveDataset(root, generation, directory, catalog, identity,
                          _member(directory, "cache", "cache"),
                          _member(directory, "exchange-state.json", "exchange state"),

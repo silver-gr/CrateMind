@@ -30,7 +30,7 @@ test("the headings are disclosure buttons; only the open one points at its body"
   expect(html).toMatch(/aria-expanded="true" aria-controls="library-toolbar-bulk"/);
   expect(html.match(/aria-controls=/g)).toHaveLength(1);
   for (const label of ["Έτοιμα φίλτρα", "Μαζική επεξεργασία"]) expect(html).toContain(label);
-  expect(html).not.toContain("Εργαλεία βιβλιοθήκης");
+  expect(html).not.toContain("Εργαλεία συλλογής");
   // No checked rows, no count.
   expect(html).not.toContain("επιλεγμένα");
 });

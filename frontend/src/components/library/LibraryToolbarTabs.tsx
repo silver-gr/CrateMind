@@ -24,7 +24,7 @@ export function LibraryToolbarTabHeadings({ open, onToggle, selectedCount }: {
   selectedCount: number;
 }) {
   return (
-    <div role="group" aria-label="Ενότητες βιβλιοθήκης" className="flex shrink-0 items-center gap-0.5">
+    <div role="group" aria-label="Ενότητες συλλογής" className="flex shrink-0 items-center gap-0.5">
       {LIBRARY_TOOLBAR_TABS.map(tab => {
         const { label, short } = LIBRARY_TOOLBAR_TAB_LABELS[tab];
         const expanded = open === tab;

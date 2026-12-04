@@ -75,7 +75,7 @@ export async function addDeckTrackToActiveSet(deck: DeckId, io: SetPadIo = liveI
   const trackId = io.trackId(deck);
   if (trackId === null) { io.toast.info(`Προσθήκη στο set: το Deck ${deck} δεν έχει track.`); return false; }
   const set = io.activeSet();
-  if (!set) { io.toast.info("Προσθήκη στο set: διάλεξε πρώτα «Ενεργό set» στη Βιβλιοθήκη. Δεν γράφτηκε τίποτα."); return false; }
+  if (!set) { io.toast.info("Προσθήκη στο set: διάλεξε πρώτα «Ενεργό set» στα Αρχεία. Δεν γράφτηκε τίποτα."); return false; }
   try {
     if ((await io.setTrackIds(set.id)).includes(trackId)) { io.toast.info(`Το track του Deck ${deck} υπάρχει ήδη στο «${set.title}». Δεν προστέθηκε ξανά.`); return false; }
     await io.addSetTrack(set.id, trackId);

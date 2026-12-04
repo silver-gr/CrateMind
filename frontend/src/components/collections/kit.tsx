@@ -6,7 +6,7 @@ import { CHIP } from "../../lib/tones";
 import type { ChipTone } from "../../lib/queryChips";
 import { cn } from "../../lib/cn";
 
-/** Shared look for the «Συλλογές» screens: one page shell, glass panels, Greek-grouped counts.
+/** Shared look for the «Πηγές» screens: one page shell, glass panels, Greek-grouped counts.
  *  PAGE_SHELL holds the PageHeader above PAGE, the scrolling body. */
 export const PAGE_SHELL = "flex h-full flex-col text-cm-text";
 export const PAGE = "cm-collections scroll-fade-y min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5";

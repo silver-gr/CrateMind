@@ -18,8 +18,8 @@ test("the loading line waits 200 ms, then fades in; its spinner rests under redu
 
 test("pages and panels wait with the loading line, each with its own label", () => {
   for (const [file, label] of [
-    ["pages/Collections.tsx", '<LoadingLine label="Φόρτωση συλλογών…" />'],
-    ["pages/Collections.tsx", '<LoadingLine label="Φόρτωση συλλογής…" />'],
+    ["pages/Collections.tsx", '<LoadingLine label="Φόρτωση λιστών…" />'],
+    ["pages/Collections.tsx", '<LoadingLine label="Φόρτωση λίστας…" />'],
     ["pages/Artists.tsx", '<LoadingLine label="Φόρτωση καλλιτεχνών…"'],
     ["components/TagCloudBody.tsx", '<LoadingLine label="Φόρτωση ετικετών…"'],
     ["pages/PhraseFinder.tsx", '<LoadingLine label="Φόρτωση κομματιών…"'],

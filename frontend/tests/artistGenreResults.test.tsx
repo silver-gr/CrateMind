@@ -147,7 +147,7 @@ test("incomplete or unsupported research metadata does not produce a result", ()
 test("single-result card keeps evidence and correction controls collapsed and excludes old profile data", () => {
   const html = render(artist());
   expect(html).toContain("Example");
-  expect(html).toContain("Βιβλιοθήκη");
+  expect(html).toContain("Αρχεία");
   expect(html).toContain("Forest");
   expect(html).toContain("Συγγενικά είδη: Darkpsy");
   expect(html).toContain("Βεβαιότητα έρευνας: υψηλή");

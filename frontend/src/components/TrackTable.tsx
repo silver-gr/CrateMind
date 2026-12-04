@@ -418,7 +418,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
         {/* The turntable only on a cold load: while a search runs, the rows it will replace stay on screen. */}
         {loading && rowCount === 0 ? (
           // A side column gets the one calm line; only the Library's own cold load keeps the turntable.
-          compact ? <LoadingLine label="Φόρτωση tracks…" /> : <CatalogLoading title="Φόρτωση βιβλιοθήκης…" />
+          compact ? <LoadingLine label="Φόρτωση tracks…" /> : <CatalogLoading title="Φόρτωση συλλογής…" />
         ) : rowCount === 0 ? (
           // An empty library says how to add music; with tracks in the library, no row means the filter matched nothing.
           <EmptyLibraryGate className="m-4">

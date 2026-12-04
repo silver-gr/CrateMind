@@ -9,7 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 /**
  * The Library table's two column controls at the end of the caption row: an icon that puts the column widths back, and a small
  * arrow that opens the column list. The table places the pair and shows it while the caption row is hovered, one of the two has
- * the focus or the list is open. They replaced the «Στήλες» and «Επαναφορά μεγεθών» buttons of the old «Εργαλεία βιβλιοθήκης» section.
+ * the focus or the list is open. They replaced the «Στήλες» and «Επαναφορά μεγεθών» buttons of the old «Εργαλεία συλλογής» section.
  */
 export function ColumnsButton({ className }: { className?: string }) {
   const preferences = useTablePreferences();
@@ -22,13 +22,13 @@ export function ColumnsButton({ className }: { className?: string }) {
       </button>
       <Popover>
         <PopoverTrigger asChild>
-          <button type="button" aria-label="Στήλες βιβλιοθήκης" title="Στήλες"
+          <button type="button" aria-label="Στήλες συλλογής" title="Στήλες"
             className="flex size-6 cursor-pointer items-center justify-center rounded-md text-cm-muted transition hover:bg-cm-contrast/10 hover:text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan aria-expanded:bg-cm-cyan/15 aria-expanded:text-cm-cyan">
             <ChevronDown aria-hidden="true" className="size-4" />
           </button>
         </PopoverTrigger>
-        <PopoverContent align="end" className="w-64 p-3" aria-label="Εμφάνιση στηλών βιβλιοθήκης">
-          <p className="mb-2 text-sm font-medium">Στήλες βιβλιοθήκης</p>
+        <PopoverContent align="end" className="w-64 p-3" aria-label="Εμφάνιση στηλών συλλογής">
+          <p className="mb-2 text-sm font-medium">Στήλες συλλογής</p>
           <div className="max-h-[min(60vh,26rem)] overflow-y-auto">
             {LIBRARY_COLUMNS.filter(column => columnOffered(column.id, hasSoundCloud)).map(column => (
               <label key={column.id} className="flex cursor-pointer items-center gap-2 rounded px-1 py-1.5 text-xs hover:bg-cm-line/5 dark:hover:bg-white/5">

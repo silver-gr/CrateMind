@@ -58,7 +58,7 @@ describe("set menu", () => {
     expect(disabled(find(entries, "Αναπαραγωγή ως μίξη"))).toBe(true);
     expect(labels(setMenuEntries(actions({ mix: { running: true, disabled: false, toggle: rec("mix") } })))[0]).toBe("Διακοπή μίξης");
     const exports = sub(entries, "Εξαγωγή");
-    expect(labels(exports)).toEqual(["M3U", "CSV", "Markdown", "JSON (metadata βιβλιοθήκης)"]);
+    expect(labels(exports)).toEqual(["M3U", "CSV", "Markdown", "JSON (metadata συλλογής)"]);
     select(exports[3]);
     expect(calls).toEqual([{ name: "export", args: ["json-backup"] }]);
   });

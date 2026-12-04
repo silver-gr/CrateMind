@@ -77,9 +77,9 @@ describe("errors without an HTTP status in front", () => {
     const error = await api.health().then(() => null, (e: unknown) => e);
     expect((error as Error).message).toBe("Σφάλμα της υπηρεσίας");
     expect(errorStatus(error)).toBe(500);
-    globalThis.fetch = (async () => new Response(JSON.stringify({ detail: "Η βιβλιοθήκη ετοιμάζεται για μεταφορά.", code: "dataset_busy" }), { status: 409 })) as unknown as typeof fetch;
+    globalThis.fetch = (async () => new Response(JSON.stringify({ detail: "Η συλλογή ετοιμάζεται για μεταφορά.", code: "dataset_busy" }), { status: 409 })) as unknown as typeof fetch;
     const busy = await api.health().then(() => null, (e: unknown) => e);
-    expect((busy as Error).message).toBe("Η βιβλιοθήκη ετοιμάζεται για μεταφορά.");
+    expect((busy as Error).message).toBe("Η συλλογή ετοιμάζεται για μεταφορά.");
     expect([errorStatus(busy), (busy as { code?: string }).code]).toEqual([409, "dataset_busy"]);
   });
 

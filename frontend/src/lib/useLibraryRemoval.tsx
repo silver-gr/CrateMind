@@ -1,5 +1,5 @@
-// «Αφαίρεση από τη βιβλιοθήκη», one flow for every place that offers it (the Library's track and selection menus,
-// Settings › «Βιβλιοθήκη», Duplicates): count first (a dry run), a dialog that names what goes with the tracks, then
+// «Αφαίρεση από τη συλλογή», one flow for every place that offers it (the Library's track and selection menus,
+// Settings › «Συλλογή», Duplicates): count first (a dry run), a dialog that names what goes with the tracks, then
 // the write for exactly that count. Records only; the backend never touches a file. The words live in
 // lib/libraryRemoval.ts.
 import { useCallback, useRef, useState, type ReactNode } from "react";

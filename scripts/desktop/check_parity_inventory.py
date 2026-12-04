@@ -439,7 +439,7 @@ FOLLOWUP_ROUTES = [{
     ("POST", "/api/taste-conversions/batches/{batch_id}/undo",
      "backend/tests/test_taste_conversions.py::test_undo_restores_exactly_and_keeps_later_changes"),
 )] + [{
-    # «Αφαίρεση από τη βιβλιοθήκη»: removes track records (missing tracks, a switched-off folder's tracks, a
+    # «Αφαίρεση από τη συλλογή»: removes track records (missing tracks, a switched-off folder's tracks, a
     # selection) with every catalog row that names them, counted first, after a verified bundle in the backup
     # folder, with audit rows; retires their local observations in the identity library. No audio file is
     # opened, moved or deleted.

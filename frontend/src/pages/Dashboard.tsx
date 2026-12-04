@@ -117,7 +117,7 @@ interface ArtistCard {
 
 // Top-of-page vital signs — DJ brain at glance.
 const STATS: { key: string; label: string; query: string; hint: string; icon: IconType; tone: ChipTone }[] = [
-  { key: "tracks",   label: "Tracks",        query: "",                              hint: "στη βιβλιοθήκη",        icon: Music2,       tone: "cyan"       },
+  { key: "tracks",   label: "Tracks",        query: "",                              hint: "στη συλλογή",        icon: Music2,       tone: "cyan"       },
   { key: "approved", label: "Εγκεκριμένα",   query: "status:approved",               hint: "έτοιμα για set",        icon: CheckCircle2, tone: "chartreuse" },
   { key: "weapons",  label: "Bangers",           query: "weapons",                       hint: "δοκιμασμένα",           icon: Trophy,       tone: "amber"      },
   { key: "forgotten",label: "Ξεχασμένα",      query: "status:approved not_recent:90", hint: "90η χωρίς play",        icon: Clock,        tone: "violet"     },
@@ -565,7 +565,7 @@ export default function Dashboard() {
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
               placeholder={libraryPlaceholder(profile)}
-              aria-label="Αναζήτηση στη βιβλιοθήκη"
+              aria-label="Αναζήτηση στη συλλογή"
               className="min-w-0 flex-1 bg-transparent text-sm text-cm-text outline-none placeholder:text-cm-faint"
             />
           </form>
@@ -691,7 +691,7 @@ export default function Dashboard() {
                         disabled={!cratesLoaded}
                         className="text-cm-muted"
                       >
-                        Βιβλιοθήκη →
+                        Αρχεία →
                       </Button>
                     </div>
                   </div>
@@ -964,13 +964,13 @@ export default function Dashboard() {
             {/* Recent Activity ────────────────────────────────────────────── */}
             <section>
               <SectionHeader
-                right={<button type="button" onClick={() => nav("/library?q=added%3A30")} className="cursor-pointer text-xs text-cm-cyan hover:underline focus-visible:underline focus-visible:outline-none">30 ημέρες · Άνοιγμα στη βιβλιοθήκη →</button>}
+                right={<button type="button" onClick={() => nav("/library?q=added%3A30")} className="cursor-pointer text-xs text-cm-cyan hover:underline focus-visible:underline focus-visible:outline-none">30 ημέρες · Άνοιγμα στη συλλογή →</button>}
               >
                 Πρόσφατα
               </SectionHeader>
               <p className="mb-3 text-xs text-cm-muted">{recentTracks.length >= RECENT_LIST_CAP
-                ? `Τα ${RECENT_LIST_CAP} πιο πρόσφατα από όσα προστέθηκαν στη βιβλιοθήκη τις τελευταίες 30 ημέρες.`
-                : "Προστέθηκαν στη βιβλιοθήκη τις τελευταίες 30 ημέρες."}</p>
+                ? `Τα ${RECENT_LIST_CAP} πιο πρόσφατα από όσα προστέθηκαν στη συλλογή τις τελευταίες 30 ημέρες.`
+                : "Προστέθηκαν στη συλλογή τις τελευταίες 30 ημέρες."}</p>
               {recentError ? <p role="alert" className="text-sm text-cm-rose">{recentError}</p> : !recentLoading && recentTracks.length === 0 ? (
                 <EmptyState title="Δεν προστέθηκαν tracks τις τελευταίες 30 ημέρες" />
               ) : (
@@ -1093,7 +1093,7 @@ export default function Dashboard() {
               loading={completeness === null}
               value={completeness?.active_collections ?? "…"}
               className="w-full !border-0 !bg-transparent !bg-none !shadow-none !backdrop-filter-none hover:!translate-y-0"
-              label={<span className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3"><span>Καθημερινές συλλογές</span><span aria-hidden="true">→</span></span>}
+              label={<span className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3"><span>Καθημερινές λίστες</span><span aria-hidden="true">→</span></span>}
               tone="cyan"
               onClick={() => nav("/collections")}
             />

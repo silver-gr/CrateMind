@@ -13,7 +13,7 @@ import { SettingRow, SettingsCard, SettingToggle } from "./settings/SettingRow";
 import { Button } from "./ui/button";
 import { StatusMark, type StatusMarkStatus } from "./ui/StatusMark";
 
-export const UPDATE_CHECK_HELP = "Μία φορά τη μέρα η εφαρμογή ρωτά το GitHub ποια είναι η τελευταία έκδοση του CrateMind. Δεν στέλνεται τίποτα από τη βιβλιοθήκη σου, και τίποτα δεν κατεβαίνει ή εγκαθίσταται μόνο του.";
+export const UPDATE_CHECK_HELP = "Μία φορά τη μέρα η εφαρμογή ρωτά το GitHub ποια είναι η τελευταία έκδοση του CrateMind. Δεν στέλνεται τίποτα από τη συλλογή σου, και τίποτα δεν κατεβαίνει ή εγκαθίσταται μόνο του.";
 export const UPDATE_CHECKING = "Έλεγχος για νέα έκδοση…";
 export const UPDATE_CHECKING_HELP = "Η εφαρμογή ρωτά το GitHub ποια είναι η τελευταία έκδοση.";
 export const UPDATE_FAILED = "Ο έλεγχος δεν έγινε";

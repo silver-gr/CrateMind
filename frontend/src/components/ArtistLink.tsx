@@ -10,7 +10,7 @@ export const artistLibraryHref = (artist: string) => "/library?q=" + encodeURICo
 export function ArtistLink({ artist, onOpen, className }: { artist: string; onOpen?: (artist: string) => void; className?: string }) {
   if (!onOpen) return <span className={className}>{artist}</span>;
   return (
-    <button type="button" title={`${artist} · εμφάνιση στη Βιβλιοθήκη`}
+    <button type="button" title={`${artist} · εμφάνιση στα Αρχεία`}
       onClick={event => { if (!event.ctrlKey) onOpen(artist); }}
       className={cn("cursor-pointer rounded-sm text-inherit outline-none transition-colors duration-150 hover:text-cm-cyan hover:underline focus-visible:ring-1 focus-visible:ring-cm-cyan/60", className)}>
       {artist}

@@ -388,7 +388,7 @@ describe("the step's screens", () => {
     expect(html).toContain("House, techno, trance, drum &amp; bass");
     // What happens next, before the user commits: the restart, the scan, the hours of analysis, and that they can browse.
     expect(html).toContain("κλείνει για λίγα δευτερόλεπτα και ξανανοίγει με τον φάκελό σου");
-    expect(html).toContain("σε μεγάλη βιβλιοθήκη κρατά ώρες");
+    expect(html).toContain("σε μεγάλη συλλογή κρατά ώρες");
     expect(html).toContain("μπορείς ήδη να βλέπεις και να ακούς τα κομμάτια σου");
     expect(html).toContain(">Αργότερα</button>");
     // Nothing can start before a folder is picked.
@@ -427,17 +427,17 @@ describe("the step's screens", () => {
     expect(html).toContain("Σάρωση: 300 αρχεία ως τώρα");
     expect(html).toContain("Πρώτα η σάρωση.");
     expect(html).toContain("Μετά η ανάλυση.");
-    expect(html).toContain("Σε μεγάλη βιβλιοθήκη κρατά ώρες");
+    expect(html).toContain("Σε μεγάλη συλλογή κρατά ώρες");
     expect(html).toContain("Δεν χρειάζεται να περιμένεις.");
     expect(html).toContain("«BPM + Key · μόνο νέα»");
     // A quit during the walk leaves files outside: the panel says how the rest come in.
     expect(html).toContain("τα υπόλοιπα του φακέλου μπαίνουν με το «Έλεγχος αλλαγών»");
     expect(html).toContain('href="/settings?section=scan"');
     expect(html).toContain("Τα αρχεία ήχου δεν τροποποιούνται.");
-    expect(html).toContain(">Άνοιγμα βιβλιοθήκης</button>");
+    expect(html).toContain(">Άνοιγμα των Αρχείων</button>");
     const none = inRouter(<ScanProgress autoStart={false} running={job({ status: "done", message: "added 0, updated 0, unchanged 0, missing 0, skipped duplicates 0" })} />);
     expect(none).toContain("Η σάρωση δεν βρήκε κομμάτια");
-    expect(none).not.toContain("Τα κομμάτια σου είναι στη Βιβλιοθήκη");
+    expect(none).not.toContain("Τα κομμάτια σου είναι στα Αρχεία");
     // A folder that is there but was never scanned: the step offers the scan and starts nothing by itself.
     const idle = inRouter(<ScanProgress autoStart={false} running={null} />);
     expect(idle).toContain("Ο φάκελός σου είναι έτοιμος για σάρωση");

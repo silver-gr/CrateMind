@@ -413,7 +413,7 @@ export default function MiniPlayer({
       engineRef.current?.unload();
       setLoading(false);
       setPlaying(false);
-      setError(`Το CrateMind δεν παίζει ακόμη αρχεία .${ext}. Το track μένει στη βιβλιοθήκη· για να παίξει εδώ, χρειάζεται ένα αντίγραφο σε WAV ή FLAC.`);
+      setError(`Το CrateMind δεν παίζει ακόμη αρχεία .${ext}. Το track μένει στη συλλογή· για να παίξει εδώ, χρειάζεται ένα αντίγραφο σε WAV ή FLAC.`);
       return;
     }
 

@@ -45,7 +45,7 @@ describe("the navigation bar is the only navigation", () => {
     expect(sidebar).toMatch(/if \(!island\) return;\s*const root = document\.documentElement\.style;\s*root\.setProperty\("--cm-dock-clearance", NAV_BAR_BOTTOM_CLEARANCE\);/);
   });
 
-  test("«Συλλογές» shows its four pages after it while one of them is open", () => {
+  test("«Πηγές» shows its four pages after it while one of them is open", () => {
     expect(sidebar).toContain('const COLLECTION_ROUTES = ["/collections", "/provenance", "/recovery", "/canonical", "/unified"];');
     expect(sidebar).toContain("items: group.items.flatMap(item => (inCollections && item.subItems ? [item, ...item.subItems] : [item]))");
     for (const short of ["Προέλευση", "Ανάκτηση", "Metadata", "Ενοποίηση"]) expect(sidebar).toContain(`short: "${short}"`);

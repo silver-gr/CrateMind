@@ -1,4 +1,4 @@
-/** The card of Settings › «Βιβλιοθήκη» › «Αφαίρεση από τη βιβλιοθήκη» for one count, and its words. Separate from
+/** The card of Settings › «Συλλογή» › «Αφαίρεση από τη συλλογή» for one count, and its words. Separate from
  *  the fetching (LibraryRemovalSettings.tsx, which needs the player), so it renders in tests. */
 import { Link } from "react-router-dom";
 import { Loader2 } from "../lib/icons";
@@ -8,15 +8,15 @@ import type { LibraryRemovalResult } from "../lib/types";
 import { SettingRow, SettingsCard } from "./settings/SettingRow";
 import { Button } from "./ui/button";
 
-export const REMOVAL_TITLE = "Αφαίρεση από τη βιβλιοθήκη";
+export const REMOVAL_TITLE = "Αφαίρεση από τη συλλογή";
 export const REMOVAL_DESCRIPTION =
-  "Αφαιρεί κομμάτια από το CrateMind, μαζί με τις βαθμολογίες, τα cues και τις θέσεις τους σε sets. Τα αρχεία ήχου δεν σβήνονται, δεν μετακινούνται και δεν αλλάζουν ποτέ, και πριν από κάθε αφαίρεση γίνεται αντίγραφο ασφαλείας. Για ένα κομμάτι ή μια επιλογή, κάνε δεξί κλικ στη Βιβλιοθήκη. Για έναν φάκελο που πρόσθεσες κατά λάθος, απενεργοποίησέ τον πιο πάνω και αφαίρεσε τα κομμάτια του από τη γραμμή του.";
+  "Αφαιρεί κομμάτια από το CrateMind, μαζί με τις βαθμολογίες, τα cues και τις θέσεις τους σε sets. Τα αρχεία ήχου δεν σβήνονται, δεν μετακινούνται και δεν αλλάζουν ποτέ, και πριν από κάθε αφαίρεση γίνεται αντίγραφο ασφαλείας. Για ένα κομμάτι ή μια επιλογή, κάνε δεξί κλικ στα Αρχεία. Για έναν φάκελο που πρόσθεσες κατά λάθος, απενεργοποίησέ τον πιο πάνω και αφαίρεσε τα κομμάτια του από τη γραμμή του.";
 export const MISSING_LABEL = "Κομμάτια που λείπουν";
 export const MISSING_HELP =
   "Κομμάτια που η τελευταία σάρωση δεν βρήκε το αρχείο τους: μένουν στη λίστα θαμπά και δεν παίζουν. Αν απλώς μετέφερες τα αρχεία, δες πρώτα τα «Μετακινημένα κομμάτια» στον έλεγχο διπλοτύπων: εκεί οι βαθμολογίες περνούν στο νέο αρχείο.";
 export const NO_MISSING = "Κανένα κομμάτι";
 export const REMOVE_BUTTON = "Αφαίρεση…";
-export const SHOW_MISSING = "Προβολή στη Βιβλιοθήκη";
+export const SHOW_MISSING = "Προβολή στα Αρχεία";
 
 export function LibraryRemovalSettingsView({ missing, loadError = null, busy = false, last = null, onRemove }: {
   /** null while the count loads. */

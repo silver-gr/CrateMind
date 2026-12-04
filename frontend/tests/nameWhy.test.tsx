@@ -38,7 +38,7 @@ function why(over: Partial<NameWhy> = {}): NameWhy {
     open_question: null,
     steps: [
       { rule: "T3", field: "title", text: "Το «(Original Mix)» βγήκε από τον τίτλο." },
-      { rule: "N7", field: "artist", text: "Η γραφή του καλλιτέχνη είναι η πιο συχνή στη βιβλιοθήκη." },
+      { rule: "N7", field: "artist", text: "Η γραφή του καλλιτέχνη είναι η πιο συχνή στη συλλογή." },
       { rule: "F1", field: "folder", text: "Ο φάκελος παίρνει το όνομα του καλλιτέχνη." },
       { rule: "X9", field: "mystery", text: "Ένα βήμα χωρίς όνομα πεδίου." },
     ],

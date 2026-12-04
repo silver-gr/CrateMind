@@ -17,13 +17,13 @@ import {
   AudioWaveform,
   BarChart3,
   Boxes,
-  Disc3,
+  CloudDownload,
+  FileAudio,
   GitBranch,
   Hash,
   KeyRound,
   Layers,
   LayoutDashboard,
-  LibraryIcon,
   ListMusic,
   SettingsIcon,
   ShieldCheck,
@@ -45,19 +45,19 @@ type Group = { heading?: string; tools?: boolean; items: Item[] }; // `tools`: h
 const GROUPS: Group[] = [
   { items: [{ to: "/dashboard", label: "Πίνακας", short: "Πίνακας", icon: LayoutDashboard }] },
   {
-    heading: "Βιβλιοθήκη",
+    heading: "Συλλογή",
     items: [
-      { to: "/library", label: "Βιβλιοθήκη", short: "Βιβλιοθήκη", icon: LibraryIcon },
+      { to: "/library", label: "Αρχεία", short: "Αρχεία", icon: FileAudio },
       {
         to: "/collections",
-        label: "Συλλογές",
-        short: "Συλλογές",
-        icon: Disc3,
+        label: "Πηγές",
+        short: "Πηγές",
+        icon: CloudDownload,
         subItems: [
-          { to: "/provenance", label: "Προέλευση συλλογών", short: "Προέλευση", icon: GitBranch },
+          { to: "/provenance", label: "Προέλευση λιστών", short: "Προέλευση", icon: GitBranch },
           { to: "/recovery", label: "Πληρότητα & ανάκτηση", short: "Ανάκτηση", icon: ShieldCheck },
           { to: "/canonical", label: "Μεταδεδομένα & καλλιτέχνες", short: "Metadata", icon: SlidersHorizontal },
-          { to: "/unified", label: "Ενοποιημένη βιβλιοθήκη", short: "Ενοποίηση", icon: Layers },
+          { to: "/unified", label: "Ενοποιημένη συλλογή", short: "Ενοποίηση", icon: Layers },
         ],
       },
     ],
@@ -75,7 +75,7 @@ const GROUPS: Group[] = [
     ],
   },
   {
-    heading: "Συλλογή",
+    heading: "Διαχείριση",
     items: [
       { to: "/duplicates", label: "Διπλότυπα", short: "Διπλότυπα", icon: Boxes },
       { to: "/names", label: "Καθαρισμός ονομάτων", short: "Ονόματα", icon: Pencil },
@@ -133,7 +133,7 @@ export function BrandMark({ dpr }: { dpr?: number } = {}) {
   );
 }
 
-/** «Συλλογές» and its four pages: while one of them is open, the four stand after «Συλλογές» in the bar. */
+/** «Πηγές» and its four pages: while one of them is open, the four stand after «Πηγές» in the bar. */
 const COLLECTION_ROUTES = ["/collections", "/provenance", "/recovery", "/canonical", "/unified"];
 
 /**

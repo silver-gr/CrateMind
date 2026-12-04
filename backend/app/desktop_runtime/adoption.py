@@ -193,7 +193,7 @@ def adopt_deno_source(source: Path | str, new_dataset: Path | str, *,
         raise ValueError("Ο νέος φάκελος δεν μπορεί να είναι συμβολικός σύνδεσμος.")
     root = raw_root.resolve()
     if root.is_relative_to(source.parent) or source.is_relative_to(root):
-        raise ValueError("Ο νέος φάκελος πρέπει να βρίσκεται εκτός της αρχικής βιβλιοθήκης Deno.")
+        raise ValueError("Ο νέος φάκελος πρέπει να βρίσκεται εκτός της αρχικής συλλογής Deno.")
     with ExitStack() as stack:
         private, signatures = stack.enter_context(_private_source(source))
         _version, schema = _recognized_schema(private)
@@ -201,7 +201,7 @@ def adopt_deno_source(source: Path | str, new_dataset: Path | str, *,
         for descriptor in roots:
             logical = Path(descriptor["logical_prefix"])
             if logical.is_absolute() and root.is_relative_to(logical.resolve()):
-                raise ValueError("Ο νέος φάκελος πρέπει να βρίσκεται εκτός της μουσικής βιβλιοθήκης.")
+                raise ValueError("Ο νέος φάκελος πρέπει να βρίσκεται εκτός της μουσικής συλλογής.")
         root.mkdir(parents=True, exist_ok=True)
         held = stack.enter_context(DatasetLease.acquire(root, "deno-adoption"))
         exchange.recover_exchange_intent(root)
@@ -221,14 +221,14 @@ def adopt_deno_source(source: Path | str, new_dataset: Path | str, *,
                 exchange._pointer(root, generation, False)
             dataset = exchange.resolve_active_dataset(root)
             if dataset.generation != generation:
-                raise FileExistsError("Η ενεργή βιβλιοθήκη έχει αλλάξει μετά τη μεταφορά Deno.")
+                raise FileExistsError("Η ενεργή συλλογή έχει αλλάξει μετά τη μεταφορά Deno.")
             state = load_state(dataset.exchange_state_path)
             if state["baseline_snapshot_id"] is not None:
                 return exchange.VerifiedDataset(dataset, state["baseline_snapshot_id"],
                                                 Path(state["baseline_archive"]), no_op=True)
         else:
             if (root / "active.json").exists():
-                raise FileExistsError("Η βιβλιοθήκη υπάρχει ήδη. Χρησιμοποιήστε την προεπισκόπηση ανταλλαγής.")
+                raise FileExistsError("Η συλλογή υπάρχει ήδη. Χρησιμοποιήστε την προεπισκόπηση ανταλλαγής.")
             backup = create_backup(private, root / "exchange/deno-source-backups", identity_path=None,
                                    keep=None, reuse=False)
             verify_backup(backup)

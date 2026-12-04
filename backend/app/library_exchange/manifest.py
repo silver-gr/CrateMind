@@ -85,7 +85,7 @@ class ExchangeManifestV1:
         if value["snapshot_id"] == value["parent_snapshot_id"]:
             raise ValueError("Μη έγκυρη αλυσίδα στιγμιοτύπων.")
         if not isinstance(value["state_digest"], str) or len(value["state_digest"]) != 64:
-            raise ValueError("Μη έγκυρο αποτύπωμα βιβλιοθήκης.")
+            raise ValueError("Μη έγκυρο αποτύπωμα συλλογής.")
         normalized_roots(value["logical_roots"])
         return cls(**value)
 
@@ -111,7 +111,7 @@ def inspect_archive(archive: Path, destination: Path) -> ExchangeManifestV1:
                     raise ValueError("Μη επιτρεπόμενο μέγεθος/κρυπτογράφηση ανταλλαγής.")
             total = sum(entry.file_size for entry in entries)
             if shutil.disk_usage(destination).free < total + max(64 * 1024 * 1024, total // 10):
-                raise OSError("Ανεπαρκής χώρος για την ανταλλαγή βιβλιοθήκης.")
+                raise OSError("Ανεπαρκής χώρος για την ανταλλαγή συλλογής.")
             for entry in entries:
                 target = destination / entry.filename
                 target.parent.mkdir(parents=True, exist_ok=True)

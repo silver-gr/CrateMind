@@ -221,7 +221,7 @@ export default function CanonicalMetadata() {
         title="Κανονικά μεταδεδομένα"
         actions={
           <Button asChild variant="outline" size="sm">
-            <Link to="/library">Βιβλιοθήκη</Link>
+            <Link to="/library">Αρχεία</Link>
           </Button>
         }
       >
@@ -385,7 +385,7 @@ export default function CanonicalMetadata() {
                   <p className="text-sm">
                     {detail.artist || "Άγνωστος καλλιτέχνης"} — {detail.title || "Χωρίς τίτλο"}
                   </p>
-                  <p className="text-xs text-cm-muted">Αυτά τα στοιχεία χρησιμοποιεί η Βιβλιοθήκη.</p>
+                  <p className="text-xs text-cm-muted">Αυτά τα στοιχεία χρησιμοποιούν τα Αρχεία.</p>
                 </div>
                 <div>
                   <SectionHeader className="mb-2">Πρόταση κανονικών μεταδεδομένων</SectionHeader>
@@ -534,14 +534,14 @@ export default function CanonicalMetadata() {
                     ))}
                 </section>
                 <section>
-                  <SectionHeader className="mb-1">Πηγές, δημοτικότητα και συλλογές</SectionHeader>
+                  <SectionHeader className="mb-1">Πηγές, δημοτικότητα και λίστες</SectionHeader>
                   {detail.providers.map((p) => (
                     <details key={p.id} className="border-t border-cm-border py-2.5 text-sm">
                       <summary>
                         <span className="font-medium">{serviceLabel(p.service)}</span>
                         <span className="text-xs text-cm-muted">
                           {p.liked_in.length ? "Στα αγαπημένα" : "Δεν υπάρχει εγγραφή Likes"} · {fmt(p.collections.length)} συμμετοχές σε
-                          συλλογές
+                          λίστες
                         </span>
                       </summary>
                       <div className="mt-2 space-y-1 pl-5">

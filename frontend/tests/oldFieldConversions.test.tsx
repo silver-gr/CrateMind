@@ -65,7 +65,7 @@ describe("Settings › Metadata › «Παλιά πεδία»", () => {
     data.conversions[1] = { ...data.conversions[1], blocked: "no_vocabulary", count: 0, vocabulary_label: null, source_count: 2,
       parts: PARTS.map(part => ({ ...part, count: 0 })) };
     const html = render(data);
-    expect(html).toContain("Το λεξιλόγιο «Χαρακτήρας» δεν έχει φορτωθεί σε αυτή τη βιβλιοθήκη");
+    expect(html).toContain("Το λεξιλόγιο «Χαρακτήρας» δεν έχει φορτωθεί σε αυτή τη συλλογή");
     expect(html).toContain("2 κομμάτια έχουν τέτοιο «Διάλειμμα».");
     expect(count(html, "Αντιγραφή…")).toBe(1);        // only «Ένταση → Ενέργεια»
     expect(count(html, "Κανένα κομμάτι")).toBe(1);    // only the bridge row: a blocked row shows neither
@@ -97,7 +97,7 @@ describe("Settings › Metadata › «Παλιά πεδία»", () => {
   test("after a write the row says how many were written and where the backup is", () => {
     const html = render(overview(), null, { intensity_energy: { title: "Γράφτηκαν 12 κομμάτια", backup: "/lib/backups/cratemind-1" } });
     expect(count(html, 'role="status"')).toBe(1);
-    expect(html).toContain("Γράφτηκαν 12 κομμάτια. Αντίγραφο ασφαλείας της βιβλιοθήκης από πριν: /lib/backups/cratemind-1.");
+    expect(html).toContain("Γράφτηκαν 12 κομμάτια. Αντίγραφο ασφαλείας της συλλογής από πριν: /lib/backups/cratemind-1.");
   });
 
   test("every button is off while one count is being fetched", () => {

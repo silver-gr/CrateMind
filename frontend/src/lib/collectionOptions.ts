@@ -14,7 +14,7 @@ const listeners = new Set<() => void>();
 export function loadCollectionOptions(): Promise<CollectionOption[]> {
   if (!pending) {
     const request = fetch('/api/identity/collections').then(async response => {
-      if (!response.ok) throw Error('Αποτυχία φόρτωσης συλλογών');
+      if (!response.ok) throw Error('Αποτυχία φόρτωσης λιστών');
       return response.json() as Promise<CollectionOption[]>;
     });
     pending = request;

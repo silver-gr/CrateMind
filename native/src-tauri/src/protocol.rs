@@ -85,8 +85,8 @@ mod tests {
     }
     #[test]
     fn a_start_failure_carries_its_reason() {
-        match parse_event("{\"type\":\"START_FAILED\",\"protocol_version\":1,\"message\":\"Η βιβλιοθήκη δεν άνοιξε\"}".as_bytes()) {
-            Ok(BackendEvent::StartFailed { protocol_version: 1, message }) => assert_eq!(message, "Η βιβλιοθήκη δεν άνοιξε"),
+        match parse_event("{\"type\":\"START_FAILED\",\"protocol_version\":1,\"message\":\"Η συλλογή δεν άνοιξε\"}".as_bytes()) {
+            Ok(BackendEvent::StartFailed { protocol_version: 1, message }) => assert_eq!(message, "Η συλλογή δεν άνοιξε"),
             other => panic!("{other:?}"),
         }
     }

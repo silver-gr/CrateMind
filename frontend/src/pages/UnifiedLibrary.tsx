@@ -282,7 +282,7 @@ export default function UnifiedLibrary() {
     <div className={PAGE_SHELL}>
       <PageHeader
         icon={Layers}
-        title="Ενοποιημένη βιβλιοθήκη"
+        title="Ενοποιημένη συλλογή"
         actions={
           // A raw HTML report: it opens outside the app's window. The desktop backend answers only its own
           // webview (session cookie), so the system browser could not load it there.
@@ -295,7 +295,7 @@ export default function UnifiedLibrary() {
           )
         }
       >
-        Τοπικά αρχεία, SoundCloud και Spotify σε μία προσωπική βιβλιοθήκη. Οι επιβεβαιωμένες συνδέσεις και οι προτάσεις εμφανίζονται
+        Τοπικά αρχεία, SoundCloud και Spotify σε μία προσωπική συλλογή. Οι επιβεβαιωμένες συνδέσεις και οι προτάσεις εμφανίζονται
         χωριστά.
       </PageHeader>
       <div className={PAGE}>
@@ -313,9 +313,9 @@ export default function UnifiedLibrary() {
         )}
         <section className={cn(PANEL, "space-y-3 p-4")}>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-ui leading-5 font-semibold text-cm-text">Συλλογές με διατηρημένη σειρά</h2>
+            <h2 className="text-ui leading-5 font-semibold text-cm-text">Λίστες με διατηρημένη σειρά</h2>
             <button className={cn("text-sm", LINK)} onClick={() => setCollectionId(summary?.proof_collection_id || "")}>
-              Άνοιγμα συλλογής CrateMind
+              Άνοιγμα λίστας CrateMind
             </button>
           </div>
           <Popover open={collectionOpen} onOpenChange={setCollectionOpen}>
@@ -323,7 +323,7 @@ export default function UnifiedLibrary() {
               <Button
                 variant="outline"
                 role="combobox"
-                aria-label="Συλλογή"
+                aria-label="Λίστα"
                 aria-expanded={collectionOpen}
                 className="w-full min-w-0 justify-between"
               >
@@ -331,9 +331,9 @@ export default function UnifiedLibrary() {
                   {collectionId
                     ? (() => {
                         const c = collections.find((c) => c.id === collectionId);
-                        return c ? `${sources[c.service]} · ${c.name} (${fmt(c.track_count)})` : "Συλλογή";
+                        return c ? `${sources[c.service]} · ${c.name} (${fmt(c.track_count)})` : "Λίστα";
                       })()
-                    : `Διάλεξε συλλογή (${fmt(collections.length)})`}
+                    : `Διάλεξε λίστα (${fmt(collections.length)})`}
                 </span>
                 <ChevronsUpDown className="size-4 shrink-0 opacity-50" />
               </Button>
@@ -355,17 +355,17 @@ export default function UnifiedLibrary() {
                     : 0;
                 }}
               >
-                <CommandInput aria-label="Αναζήτηση συλλογής" placeholder="Αναζήτηση ονόματος ή πηγής…" />
+                <CommandInput aria-label="Αναζήτηση λίστας" placeholder="Αναζήτηση ονόματος ή πηγής…" />
                 <CommandList className="max-h-[min(300px,calc(var(--radix-popover-content-available-height)-48px))]">
-                  <CommandEmpty>Δεν βρέθηκαν συλλογές.</CommandEmpty>
+                  <CommandEmpty>Δεν βρέθηκαν λίστες.</CommandEmpty>
                   <CommandItem
-                    value="Χωρίς επιλεγμένη συλλογή"
+                    value="Χωρίς επιλεγμένη λίστα"
                     onSelect={() => {
                       setCollectionId("");
                       setCollectionOpen(false);
                     }}
                   >
-                    Χωρίς επιλεγμένη συλλογή
+                    Χωρίς επιλεγμένη λίστα
                   </CommandItem>
                   {collections.map((c) => (
                     <CommandItem
@@ -400,7 +400,7 @@ export default function UnifiedLibrary() {
               <p className="mb-2 text-xs text-cm-muted">
                 <span className="tabular-nums text-cm-text">{fmt(collection.entries.length)}</span> θέσεις ·{" "}
                 {["local_copy", "native"].includes(collection.kind)
-                  ? "Τοπική συλλογή με αναφορές στις αρχικές πηγές"
+                  ? "Τοπική λίστα με αναφορές στις αρχικές πηγές"
                   : "Αρχικό στιγμιότυπο πηγής"}
               </p>
               <ol className="divide-y divide-cm-border">
@@ -554,7 +554,7 @@ export default function UnifiedLibrary() {
           </section>
           <section className={cn(PANEL, "space-y-5 p-4")}>
             {!detail ? (
-              <EmptyState icon={Layers} title="Διάλεξε κομμάτι" className="border-none bg-none py-16">Θα δεις αρχεία, πηγές, συλλογές και στοιχεία συμφωνίας.</EmptyState>
+              <EmptyState icon={Layers} title="Διάλεξε κομμάτι" className="border-none bg-none py-16">Θα δεις αρχεία, πηγές, λίστες και στοιχεία συμφωνίας.</EmptyState>
             ) : (
               <>
                 <div className="space-y-1.5">
@@ -581,7 +581,7 @@ export default function UnifiedLibrary() {
                       className={cn("mt-2 block text-xs", LINK)}
                       to={`/library?q=${encodeURIComponent(localDetail.track.title || localDetail.track.file_name)}`}
                     >
-                      Άνοιγμα στην υπάρχουσα βιβλιοθήκη και στον έλεγχο SoundCloud
+                      Άνοιγμα στην υπάρχουσα συλλογή και στον έλεγχο SoundCloud
                     </Link>
                   </section>
                 )}
@@ -675,7 +675,7 @@ export default function UnifiedLibrary() {
                   ))}
                 </section>
                 <section>
-                  <SectionHeader className="mb-1">Συλλογές · {fmt(detail.memberships.length)}</SectionHeader>
+                  <SectionHeader className="mb-1">Λίστες · {fmt(detail.memberships.length)}</SectionHeader>
                   <div className="flex flex-wrap gap-1.5">
                     {detail.memberships.map((m) => (
                       <button

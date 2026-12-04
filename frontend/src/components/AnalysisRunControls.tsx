@@ -41,9 +41,9 @@ export function ReanalyzeButton({ disabled, onConfirm }: { disabled: boolean; on
           cancelButton.current?.focus();
         }}>
           <DialogHeader>
-            <DialogTitle>Επανανάλυση όλης της βιβλιοθήκης;</DialogTitle>
+            <DialogTitle>Επανανάλυση όλης της συλλογής;</DialogTitle>
             <DialogDescription>
-              Μετράει ξανά BPM, key, beatgrid και ένταση (LUFS) {tracks} της βιβλιοθήκης.
+              Μετράει ξανά BPM, key, beatgrid και ένταση (LUFS) {tracks} της συλλογής.
             </DialogDescription>
           </DialogHeader>
           <ul className="list-disc space-y-1.5 pl-5 text-sm text-cm-muted">

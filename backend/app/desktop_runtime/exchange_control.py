@@ -39,7 +39,7 @@ def install_exchange_routes(app, paths, protocol, lease):
         from ..config import get_settings
         for root in get_settings().roots:
             if directory.is_relative_to(root.resolve()) or root.resolve().is_relative_to(directory):
-                raise HTTPException(422, "Ο φάκελος export πρέπει να είναι εκτός της μουσικής βιβλιοθήκης.")
+                raise HTTPException(422, "Ο φάκελος export πρέπει να είναι εκτός της μουσικής συλλογής.")
         output = directory / ("CrateMind-" + time.strftime("%Y%m%d-%H%M%S") + ".cmexchange")
         if output.exists() or output.is_symlink():
             raise HTTPException(409, "Το αρχείο υπάρχει ήδη. Δοκίμασε ξανά σε λίγο.")
@@ -86,14 +86,14 @@ def install_exchange_routes(app, paths, protocol, lease):
             raise HTTPException(409, "Η προεπισκόπηση έληξε. Επίλεξε ξανά το αρχείο.")
         preview = load_import_preview(paths.app_data, req.preview_id)
         if req.decision == "replace" and req.local_digest != preview.local_digest:
-            raise HTTPException(409, "Η επιβεβαίωση δεν αντιστοιχεί στην τρέχουσα βιβλιοθήκη.")
+            raise HTTPException(409, "Η επιβεβαίωση δεν αντιστοιχεί στην τρέχουσα συλλογή.")
         guard = None
         try:
             # Admission stays closed from fresh preview through service exit.
             guard = maintenance_coordinator.enter_maintenance(timeout_s=1)
             fresh = prepare_import(preview.archive_path, paths.app_data, lease=lease)
             if fresh.local_digest != preview.local_digest or fresh.local_generation != preview.local_generation:
-                raise ValueError("Η βιβλιοθήκη άλλαξε. Απαιτείται νέα προεπισκόπηση.")
+                raise ValueError("Η συλλογή άλλαξε. Απαιτείται νέα προεπισκόπηση.")
         except (ValueError, OSError, RuntimeError) as exc:
             if guard is not None:
                 guard.release()

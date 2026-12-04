@@ -6,12 +6,12 @@ import {collectionOriginLabel} from '../src/lib/collectionLabels';
 
 test('closed review and algebra panels do not mount their controls', () => {
   const review=renderToString(<ConsolidationReview onChanged={()=>{}}/>);
-  expect(review).toContain('Έλεγχος παρόμοιων συλλογών');
+  expect(review).toContain('Έλεγχος παρόμοιων λιστών');
   expect(review).not.toContain('Αναζήτηση ομάδων ενοποίησης');
   const algebra=renderToString(<CollectionAlgebra left="a" onSaved={()=>{}}/>);
-  expect(algebra).not.toContain('Δεξιά συλλογή');
+  expect(algebra).not.toContain('Δεξιά λίστα');
   const embedded=renderToString(<CollectionAlgebra embedded left="a" onSaved={()=>{}}/>);
-  expect(embedded).toContain('Δεξιά συλλογή');
+  expect(embedded).toContain('Δεξιά λίστα');
 });
 
 test('generated native wrappers display original services and accounts', () => {

@@ -1,4 +1,4 @@
-// «Αφαίρεση από τη βιβλιοθήκη» (backend services/library_removal.py): its words and the event that tells the pages
+// «Αφαίρεση από τη συλλογή» (backend services/library_removal.py): its words and the event that tells the pages
 // which tracks went. Records only: no audio file is deleted, moved or changed. Pure: no fetch, no React.
 import type { LibraryRemovalLost, LibraryRemovalResult } from "./types";
 
@@ -17,8 +17,8 @@ export type RemovalSubject =
   | { scope: "folder"; root_key: string; path: string }
   | { scope: "tracks"; track_ids: number[]; name?: string };
 
-export const REMOVE_ITEM = "Αφαίρεση από τη βιβλιοθήκη…";
-export const REMOVE_TITLE = "Αφαίρεση από τη βιβλιοθήκη";
+export const REMOVE_ITEM = "Αφαίρεση από τη συλλογή…";
+export const REMOVE_TITLE = "Αφαίρεση από τη συλλογή";
 export const NOTHING_TO_REMOVE = "Δεν υπάρχει κομμάτι για αφαίρεση.";
 export const NOTHING_REMOVED = "Δεν αφαιρέθηκε τίποτα: τα κομμάτια έχουν ήδη φύγει.";
 
@@ -36,7 +36,7 @@ function ofTracks(n: number): string {
 const FILES_STAY = "Φεύγουν μόνο οι εγγραφές τους από το CrateMind: κανένα αρχείο ήχου δεν σβήνεται, δεν μετακινείται και δεν αλλάζει.";
 const FILE_STAYS = "Φεύγει μόνο η εγγραφή του από το CrateMind: το αρχείο ήχου δεν σβήνεται, δεν μετακινείται και δεν αλλάζει.";
 const BACKUP_NOTE =
-  "Πριν από την αφαίρεση γίνεται αντίγραφο ασφαλείας της βιβλιοθήκης· αν δεν γίνει, δεν αφαιρείται τίποτα. Η αφαίρεση δεν αναιρείται από την εφαρμογή.";
+  "Πριν από την αφαίρεση γίνεται αντίγραφο ασφαλείας της συλλογής· αν δεν γίνει, δεν αφαιρείται τίποτα. Η αφαίρεση δεν αναιρείται από την εφαρμογή.";
 
 function lead(subject: RemovalSubject, n: number): string {
   if (subject.scope === "missing") {
@@ -49,8 +49,8 @@ function lead(subject: RemovalSubject, n: number): string {
       ? `Θα αφαιρεθεί 1 κομμάτι του ανενεργού φακέλου «${subject.path}». ${FILE_STAYS}`
       : `Θα αφαιρεθούν ${tracksText(n)} του ανενεργού φακέλου «${subject.path}». ${FILES_STAY}`;
   }
-  if (n === 1) return `${subject.name ? `Το «${subject.name}»` : "Το κομμάτι"} θα αφαιρεθεί από τη βιβλιοθήκη. ${FILE_STAYS}`;
-  return `Θα αφαιρεθούν ${tracksText(n)} από τη βιβλιοθήκη. ${FILES_STAY}`;
+  if (n === 1) return `${subject.name ? `Το «${subject.name}»` : "Το κομμάτι"} θα αφαιρεθεί από τη συλλογή. ${FILE_STAYS}`;
+  return `Θα αφαιρεθούν ${tracksText(n)} από τη συλλογή. ${FILES_STAY}`;
 }
 
 /** One line per kind of data that goes with the tracks, with its real count; none when a count is 0. For one track
@@ -136,7 +136,7 @@ export function removalConfirm(subject: RemovalSubject, dry: Pick<LibraryRemoval
 }
 
 export function removedTitle(n: number): string {
-  return n === 1 ? "Αφαιρέθηκε 1 κομμάτι από τη βιβλιοθήκη" : `Αφαιρέθηκαν ${tracksText(n)} από τη βιβλιοθήκη`;
+  return n === 1 ? "Αφαιρέθηκε 1 κομμάτι από τη συλλογή" : `Αφαιρέθηκαν ${tracksText(n)} από τη συλλογή`;
 }
 
 export function backupLine(path: string): string {

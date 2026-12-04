@@ -95,6 +95,7 @@ export {
   IconTool as Wrench,
   IconInfoCircle as Info,
   IconRestore as Restore,
+  IconCloudDownload as CloudDownload,
   IconMultiplier05x as HalfTempo,
   IconMultiplier2x as DoubleTempo,
   IconFolderOpen as FolderOpen,

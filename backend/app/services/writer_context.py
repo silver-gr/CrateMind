@@ -50,7 +50,7 @@ def identity_path() -> Path:
     dataset = script_dataset()
     if dataset.identity is None:
         if dataset.dataset_root is not None:
-            raise ValueError("Η ενεργή βιβλιοθήκη δεν διαθέτει βάση identity. Χρησιμοποιήστε χωριστό preview.")
+            raise ValueError("Η ενεργή συλλογή δεν διαθέτει βάση identity. Χρησιμοποιήστε χωριστό preview.")
         # Preserve the initial unenrolled builder's ability to create its first
         # sibling, while enrollment's explicit absent partner remains absent.
         return dataset.catalog.with_name("identity.sqlite")
@@ -90,7 +90,7 @@ def reject_legacy_script(script_path: Path | str) -> None:
     from ..config import get_settings
 
     if get_settings().dataset_root:
-        raise RuntimeError("Το παλιό βοηθητικό script δεν υποστηρίζει ενεργές βιβλιοθήκες. Χρησιμοποιήστε ιδιωτικό αντίγραφο.")
+        raise RuntimeError("Το παλιό βοηθητικό script δεν υποστηρίζει ενεργές συλλογές. Χρησιμοποιήστε ιδιωτικό αντίγραφο.")
     repository = next(parent for parent in Path(script_path).resolve().parents if (parent / "backend/app").is_dir())
     for name in ("cratemind.sqlite", "identity.sqlite", "catalog.sqlite"):
         reject_retired_source(repository / "backend/data" / name)

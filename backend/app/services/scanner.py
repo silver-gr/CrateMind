@@ -533,7 +533,7 @@ def scan(
     existing_by_path = {t.absolute_path: t for t in session.exec(select(Track)).all()}
     existing_by_key = {source_path_key(path): track for path, track in existing_by_path.items()}
     if len(existing_by_key) != len(existing_by_path):
-        raise ValueError("Η βιβλιοθήκη περιέχει αμφίσημες διαδρομές για την πλατφόρμα προέλευσης.")
+        raise ValueError("Η συλλογή περιέχει αμφίσημες διαδρομές για την πλατφόρμα προέλευσης.")
     duplicate_index: CandidateIndex | None = None
     iterator = _iter_delta_audio(roots, complete, warnings, _known_hidden(existing_by_path.values(), roots))
     seen_paths: dict[str, Path] = {}  # row path -> the file walked for it

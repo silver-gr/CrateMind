@@ -56,12 +56,12 @@ function CollectionAlgebraContent({
   const Container = embedded ? "div" : "details";
   return (
     <Container className={embedded ? "space-y-3" : "space-y-3 rounded-xl border border-cm-border p-3"}>
-      {!embedded && <summary className="cursor-pointer font-medium">Σύγκριση & πράξεις συλλογών</summary>}
-      <p className="text-xs text-cm-muted">Αριστερή πηγή: η επιλεγμένη συλλογή. </p>
+      {!embedded && <summary className="cursor-pointer font-medium">Σύγκριση & πράξεις λιστών</summary>}
+      <p className="text-xs text-cm-muted">Αριστερή πηγή: η επιλεγμένη λίστα. </p>
       <fieldset disabled={busy} className="flex flex-wrap gap-2">
-        <CollectionPicker label="Δεξιά συλλογή (προαιρετική)" value={right} onChange={setRight} />
+        <CollectionPicker label="Δεξιά λίστα (προαιρετική)" value={right} onChange={setRight} />
         <Choice
-          label="Πράξη συλλογών"
+          label="Πράξη λιστών"
           value={operation}
           onChange={setOperation}
           options={{ union: "Ένωση", intersection: "Τομή", difference: "Αριστερή μείον δεξιά" }}
@@ -90,10 +90,10 @@ function CollectionAlgebraContent({
           )}
           <div className="flex gap-2">
             <Input
-              aria-label="Όνομα παράγωγης συλλογής"
+              aria-label="Όνομα παράγωγης λίστας"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Όνομα νέας συλλογής CrateMind"
+              placeholder="Όνομα νέας λίστας CrateMind"
               maxLength={200}
             />
             <Button disabled={!name.trim() || busy} onClick={() => run(true)}>
@@ -118,7 +118,7 @@ export default function CollectionAlgebra(props: { left: string; onSaved: (id: s
   if (props.embedded) return <CollectionAlgebraContent {...props} />;
   return (
     <details className="rounded-lg border border-cm-border p-3" onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary className="cursor-pointer font-medium">Σύγκριση & πράξεις συλλογών</summary>
+      <summary className="cursor-pointer font-medium">Σύγκριση & πράξεις λιστών</summary>
       {open && <CollectionAlgebraContent {...props} embedded />}
     </details>
   );

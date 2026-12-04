@@ -12,7 +12,7 @@ interface Props {
 
 export function deleteSetMessage(title: string, trackCount: number) {
   const tracks = trackCount === 1 ? "1 track" : `${trackCount} tracks`;
-  return `Το set «${title}» (${tracks}) θα διαγραφεί μαζί με τις μεταβάσεις του. Τα tracks μένουν στη βιβλιοθήκη.`;
+  return `Το set «${title}» (${tracks}) θα διαγραφεί μαζί με τις μεταβάσεις του. Τα tracks μένουν στη συλλογή.`;
 }
 
 /** «Διαγραφή set…» confirmation; focus starts on Cancel. */

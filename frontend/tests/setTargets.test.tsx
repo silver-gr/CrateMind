@@ -36,7 +36,7 @@ test("the session remembers the last target and forgets a deleted one", () => {
 test("the delete confirmation names the set and its track count and keeps the tracks", () => {
   expect(deleteSetMessage("Draft", 1)).toContain("«Draft» (1 track)");
   expect(deleteSetMessage("Draft", 12)).toContain("(12 tracks)");
-  expect(deleteSetMessage("Draft", 0)).toContain("Τα tracks μένουν στη βιβλιοθήκη.");
+  expect(deleteSetMessage("Draft", 0)).toContain("Τα tracks μένουν στη συλλογή.");
 });
 
 test("each set row renders the extra row action before its remove button", () => {

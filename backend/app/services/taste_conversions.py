@@ -59,7 +59,7 @@ UNDO_ACTION = "taste_conversion_undo"
 ENTITY = "taste_conversion"
 
 NO_VOCABULARY = "Λείπει το λεξιλόγιο «Χαρακτήρας». Φόρτωσέ το από τα «Λεξιλόγια» και μέτρησε ξανά."
-BUSY = "Η βιβλιοθήκη είναι απασχολημένη. Δεν γράφτηκε τίποτα· δοκίμασε ξανά σε λίγο."
+BUSY = "Η συλλογή είναι απασχολημένη. Δεν γράφτηκε τίποτα· δοκίμασε ξανά σε λίγο."
 
 
 class ConversionError(Exception):
@@ -222,7 +222,7 @@ def _backup(session: Session) -> Path:
 
     settings = get_settings()
     if not catalog_session_matches(session):
-        raise ConversionError(409, "Η μετατροπή γράφει μόνο στη βιβλιοθήκη που είναι ανοιχτή.")
+        raise ConversionError(409, "Η μετατροπή γράφει μόνο στη συλλογή που είναι ανοιχτή.")
     try:
         bundle = create_backup(
             settings.db_file, settings.backup_path, keep=settings.backup_keep, reuse=True,
@@ -233,7 +233,7 @@ def _backup(session: Session) -> Path:
         if isinstance(error, OSError) and str(error).startswith("Insufficient free space"):
             message = "Δεν υπάρχει αρκετός ελεύθερος χώρος για αντίγραφο ασφαλείας. Δεν γράφτηκε τίποτα."
         elif isinstance(error, sqlite3.OperationalError) and "locked" in str(error):
-            message = ("Η βιβλιοθήκη είναι απασχολημένη και το αντίγραφο ασφαλείας δεν έγινε. "
+            message = ("Η συλλογή είναι απασχολημένη και το αντίγραφο ασφαλείας δεν έγινε. "
                        "Δεν γράφτηκε τίποτα· δοκίμασε ξανά σε λίγο.")
         else:
             message = "Το αντίγραφο ασφαλείας δεν έγινε ή δεν επαληθεύτηκε. Δεν γράφτηκε τίποτα."

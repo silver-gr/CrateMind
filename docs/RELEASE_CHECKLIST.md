@@ -60,7 +60,7 @@ On the files strangers download, not on a local build:
 
 - Mac: download the DMG from the release page, drag the app to Applications, open it (Gatekeeper must not warn beyond the usual first-open prompt), add a test folder, visit every page in the sidebar, play two decks, close and open again.
 - Windows (if a Windows tester is available): install `Setup.exe` on a machine with no CrateMind, open it, add a folder, close it, open it again; then check `%AppData%\gr.x3lixi.cratemind.preview\logs\updates.log`.
-- The owner's to-validate list: the items marked untried for this release (controller pads and jog nudge, the screens seen only in a browser, Cmd+. and full screen, the light theme's meters, «Μεταφορά πλήρους βιβλιοθήκης» on a copy, artist research with a public provider key).
+- The owner's to-validate list: the items marked untried for this release (controller pads and jog nudge, the screens seen only in a browser, Cmd+. and full screen, the light theme's meters, «Μεταφορά πλήρους συλλογής» on a copy, artist research with a public provider key).
 - The library opens with everything in place after the update (ratings, cues, sets), and a backup bundle was made before any schema change.
 
 ## 5. After

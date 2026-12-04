@@ -71,12 +71,12 @@ def parse_mappings(data: dict) -> tuple[LibraryRootMapping, ...]:
             if mapping.logical_flavor == other.logical_flavor and (
                 logical.is_relative_to(other_logical) or other_logical.is_relative_to(logical)
             ):
-                raise ValueError("Οι λογικοί φάκελοι βιβλιοθήκης επικαλύπτονται.")
+                raise ValueError("Οι λογικοί φάκελοι συλλογής επικαλύπτονται.")
             if local is not None and other.local_prefix is not None:
                 other_local = _local(other.local_prefix)
                 a, b = local.resolve(), other_local.resolve()
                 if a.is_relative_to(b) or b.is_relative_to(a):
-                    raise ValueError("Οι τοπικοί φάκελοι βιβλιοθήκης επικαλύπτονται.")
+                    raise ValueError("Οι τοπικοί φάκελοι συλλογής επικαλύπτονται.")
         mappings.append(mapping)
     return tuple(mappings)
 

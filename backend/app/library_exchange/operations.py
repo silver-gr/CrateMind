@@ -329,13 +329,13 @@ def export_exchange(
     if destination.is_relative_to(root) and not (
         destination.is_relative_to(root / "exports") or destination == root / "exchange/onboarding.cmexchange"
     ):
-        raise ValueError("Δεν επιτρέπεται export πάνω στα εσωτερικά αρχεία της βιβλιοθήκης.")
+        raise ValueError("Δεν επιτρέπεται export πάνω στα εσωτερικά αρχεία της συλλογής.")
     for config in (root / "desktop-config.json", root / "web-path-mappings.json"):
         if config.is_file():
             from ..services.library_paths import parse_mappings
             for mapping in parse_mappings(json.loads(config.read_text())):
                 if mapping.local_prefix and destination.is_relative_to(Path(mapping.local_prefix).resolve()):
-                    raise ValueError("Το export πρέπει να βρίσκεται εκτός της μουσικής βιβλιοθήκης.")
+                    raise ValueError("Το export πρέπει να βρίσκεται εκτός της μουσικής συλλογής.")
     if destination.suffix != ".cmexchange":
         raise ValueError("Η πλήρης ανταλλαγή απαιτεί κατάληξη .cmexchange.")
     with _ownership(root, lease), coordinator.enter_maintenance():
@@ -345,7 +345,7 @@ def export_exchange(
         for descriptor in state["logical_roots"]:
             logical = Path(descriptor["logical_prefix"])
             if logical.is_absolute() and destination.is_relative_to(logical.resolve()):
-                raise ValueError("Το export πρέπει να βρίσκεται εκτός της μουσικής βιβλιοθήκης.")
+                raise ValueError("Το export πρέπει να βρίσκεται εκτός της μουσικής συλλογής.")
         backup, record, roots, digest, schema = _snapshot(dataset, logical_roots=logical_roots)
         if digest == state["baseline_digest"] and schema["fingerprint"] == state["baseline_schema_fingerprint"]:
             archive = Path(state["baseline_archive"])
@@ -422,9 +422,9 @@ def recover_exchange_intent(dataset_root: Path | str) -> RecoveryReport:
 
 def _import_status(manifest: ExchangeManifestV1, state: dict | None, digest: str | None):
     if state is None or (state["baseline_snapshot_id"] is None and not digest):
-        return "ready", "Νέα βιβλιοθήκη: θα υιοθετηθεί η εισερχόμενη έκδοση."
+        return "ready", "Νέα συλλογή: θα υιοθετηθεί η εισερχόμενη έκδοση."
     if manifest.lineage_id != state["lineage_id"]:
-        return "conflict", "Η εισερχόμενη βιβλιοθήκη έχει διαφορετική ιστορία."
+        return "conflict", "Η εισερχόμενη συλλογή έχει διαφορετική ιστορία."
     if manifest.snapshot_id == state["baseline_snapshot_id"]:
         if (manifest.state_digest != state["baseline_digest"] or
             manifest.schema_contract["fingerprint"] != state["baseline_schema_fingerprint"] or
@@ -432,15 +432,15 @@ def _import_status(manifest: ExchangeManifestV1, state: dict | None, digest: str
             raise ValueError("Το αναγνωριστικό στιγμιοτύπου αντιστοιχεί σε διαφορετικό περιεχόμενο.")
         return "replay", "Το στιγμιότυπο έχει ήδη εφαρμοστεί."
     if manifest.snapshot_id in state["history"]:
-        return "stale", "Το στιγμιότυπο είναι παλαιότερο από την τρέχουσα βιβλιοθήκη."
+        return "stale", "Το στιγμιότυπο είναι παλαιότερο από την τρέχουσα συλλογή."
     if digest != state["baseline_digest"]:
         return "conflict", "Υπάρχουν τοπικές αλλαγές που δεν έχουν εξαχθεί."
     if manifest.parent_snapshot_id != state["baseline_snapshot_id"]:
         return "conflict", "Η εισερχόμενη έκδοση δεν συνεχίζει το τρέχον στιγμιότυπο."
-    return "ready", "Η εισερχόμενη έκδοση συνεχίζει την τρέχουσα βιβλιοθήκη."
+    return "ready", "Η εισερχόμενη έκδοση συνεχίζει την τρέχουσα συλλογή."
 
 
-NAMES_CHANGED_NOTE = "Η λίστα «Άλλαξαν» των καθαρών ονομάτων ξεκινά άδεια στη βιβλιοθήκη που εισάγεται."
+NAMES_CHANGED_NOTE = "Η λίστα «Άλλαξαν» των καθαρών ονομάτων ξεκινά άδεια στη συλλογή που εισάγεται."
 
 
 def _clear_names_changes(catalog: Path) -> None:
@@ -466,8 +466,8 @@ def _change_summary(local_backup: Path | None, incoming_backup: Path) -> tuple[d
               "artist_reviews": "Αποφάσεις για καλλιτέχνες", "saved_searches": "Αποθηκευμένες αναζητήσεις",
               "entities": "Παρατηρήσεις πηγών", "recordings": "Ηχογραφήσεις",
               "identity_acceptances": "Επιβεβαιωμένες ταυτότητες", "identity_rejections": "Απορριφθείσες ταυτότητες",
-              "collections": "Συλλογές", "memberships": "Περιεχόμενα συλλογών",
-              "canonical_events": "Αποφάσεις βιβλιοθήκης", "canonical_recordings": "Επιλεγμένα μεταδεδομένα",
+              "collections": "Λίστες", "memberships": "Περιεχόμενα λιστών",
+              "canonical_events": "Αποφάσεις συλλογής", "canonical_recordings": "Επιλεγμένα μεταδεδομένα",
               "soundcloud_tracks": "Αποθηκευμένα στοιχεία SoundCloud",
               "track_soundcloud_matches": "Αντιστοιχίσεις SoundCloud",
               "track_beatgrids": "Beatgrids",
@@ -488,7 +488,7 @@ def _change_summary(local_backup: Path | None, incoming_backup: Path) -> tuple[d
             local_only, incoming_only = sum((left - right).values()), sum((right - left).values())
             if local_only or incoming_only:
                 result.append({"database": database, "table": table,
-                    "label": labels.get(table, "Άλλα στοιχεία ταυτοποίησης" if database == "identity" else "Άλλα στοιχεία βιβλιοθήκης"),
+                    "label": labels.get(table, "Άλλα στοιχεία ταυτοποίησης" if database == "identity" else "Άλλα στοιχεία συλλογής"),
                     "local_rows": sum(left.values()), "incoming_rows": sum(right.values()),
                     "local_only": local_only, "incoming_only": incoming_only})
     return tuple(result)
@@ -546,7 +546,7 @@ def load_import_preview(dataset_root: Path | str, preview_id: str) -> ImportPrev
     staging = root / "exchange/previews" / preview_id
     value = json.loads((staging / "preview.json").read_text())
     if value["dataset_root"] != str(root) or value["archive_path"] != str(staging / "incoming.cmexchange"):
-        raise ValueError("Η προεπισκόπηση δεν ανήκει στην ενεργή βιβλιοθήκη.")
+        raise ValueError("Η προεπισκόπηση δεν ανήκει στην ενεργή συλλογή.")
     if time.time() > value["expires_at"]:
         raise ValueError("Η προεπισκόπηση έληξε. Απαιτείται νέα προεπισκόπηση.")
     return ImportPreview(preview_id, root, Path(value["archive_path"]), value["archive_digest"],
@@ -561,7 +561,7 @@ def apply_import(
 ) -> VerifiedDataset:
     root = Path(stopped_paths).expanduser().resolve()
     if preview.dataset_root is not None and preview.dataset_root != root:
-        raise ValueError("Η προεπισκόπηση ανήκει σε διαφορετική βιβλιοθήκη.")
+        raise ValueError("Η προεπισκόπηση ανήκει σε διαφορετική συλλογή.")
     if time.time() > preview.expires_at:
         raise ValueError("Η προεπισκόπηση έληξε. Απαιτείται νέα προεπισκόπηση.")
     if decision not in {"import", "replace"}:
@@ -583,7 +583,7 @@ def apply_import(
                 if state["baseline_snapshot_id"] is None and not canonical_database_values(backup / "catalog.sqlite") and dataset.identity_path is None:
                     digest = None
             if (dataset.generation if dataset else None) != preview.local_generation or digest != preview.local_digest or (state["baseline_snapshot_id"] if state else None) != preview.local_snapshot_id:
-                raise ValueError("Η τοπική βιβλιοθήκη άλλαξε. Απαιτείται νέα προεπισκόπηση.")
+                raise ValueError("Η τοπική συλλογή άλλαξε. Απαιτείται νέα προεπισκόπηση.")
             status, reason = _import_status(manifest, state, digest)
             if status == "replay":
                 return VerifiedDataset(dataset, manifest.snapshot_id, no_op=True)
@@ -636,10 +636,10 @@ def _source_signatures(originals: dict[str, Path]) -> dict:
 def _finish_enrollment(root: Path, intent: dict) -> None:
     """Recover the marker/pointer window without reopening original SQLite files."""
     if intent.get("version") != 1 or not re.fullmatch(r"[a-f0-9]{32}", intent.get("generation", "")):
-        raise ValueError("Μη έγκυρη εκκρεμής εγγραφή βιβλιοθήκης.")
+        raise ValueError("Μη έγκυρη εκκρεμής εγγραφή συλλογής.")
     originals = {key: Path(value) for key, value in intent["originals"].items()}
     if _source_signatures(originals) != intent["source_signatures"]:
-        raise ValueError("Η αρχική βιβλιοθήκη άλλαξε κατά την εγγραφή. Διατηρούνται και τα δύο αντίγραφα.")
+        raise ValueError("Η αρχική συλλογή άλλαξε κατά την εγγραφή. Διατηρούνται και τα δύο αντίγραφα.")
     directory = root / "datasets" / intent["generation"]
     identity = directory / "identity.sqlite" if "identity" in originals else None
     validate_schema_compatibility(directory / "catalog.sqlite", identity)
@@ -679,9 +679,9 @@ def enroll(
                                            path_mappings_file=root / "web-path-mappings.json")
                 return VerifiedDataset(dataset, state["baseline_snapshot_id"], Path(state["baseline_archive"]),
                                        path_mappings_file=root / "web-path-mappings.json")
-            raise FileExistsError("Η βιβλιοθήκη έχει ήδη εγγραφεί.")
+            raise FileExistsError("Η συλλογή έχει ήδη εγγραφεί.")
         if any(retired_source_marker(path).exists() for path in originals.values()):
-            raise ValueError("Η αρχική βάση έχει ήδη μεταφερθεί σε ενεργή βιβλιοθήκη.")
+            raise ValueError("Η αρχική βάση έχει ήδη μεταφερθεί σε ενεργή συλλογή.")
         before = signatures()
         staging = Path(tempfile.mkdtemp(prefix=".enroll-", dir=root))
         try:
@@ -692,7 +692,7 @@ def enroll(
                 if wal.exists():
                     shutil.copyfile(wal, Path(str(target) + "-wal"))
             if signatures() != before:
-                raise ValueError("Η αρχική βιβλιοθήκη γράφεται ακόμη. Σταματήστε την εφαρμογή.")
+                raise ValueError("Η αρχική συλλογή γράφεται ακόμη. Σταματήστε την εφαρμογή.")
             backup = create_backup(staging / "catalog.sqlite", root / "exchange/enrollment-backups",
                                    identity_path=staging / "identity.sqlite" if identity else None, keep=None, reuse=False)
             generation = uuid.uuid4().hex
@@ -711,7 +711,7 @@ def enroll(
             atomic_json(mappings_path, mappings)
             atomic_json(directory / "exchange-state.json", initial_state(str(uuid.uuid4()), roots))
             if signatures() != before:
-                raise ValueError("Η αρχική βιβλιοθήκη άλλαξε κατά την εγγραφή.")
+                raise ValueError("Η αρχική συλλογή άλλαξε κατά την εγγραφή.")
             intent = {"version": 1, "generation": generation,
                       "originals": {label: str(path) for label, path in originals.items()},
                       "source_signatures": before}

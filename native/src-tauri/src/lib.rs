@@ -145,7 +145,7 @@ const SCREENS_ID: &str = "screens";
 #[cfg_attr(windows, allow(dead_code))]
 const BASE_SCREENS: [(&str, &str); 10] = [
     ("dashboard", "Πίνακας"),
-    ("library", "Βιβλιοθήκη"),
+    ("library", "Αρχεία"),
     ("tag", "Χαρακτηρισμός tracks"),
     ("sets", "Χτίσιμο set"),
     ("duplicates", "Διπλότυπα"),
@@ -502,7 +502,7 @@ pub fn run() {
                             });
                         }
                         if !loaded.load(Ordering::Acquire) && std::time::Instant::now() > navigation_deadline { diagnostic(&window, &loop_origin, "Η προβολή δεν ολοκλήρωσε τη φόρτωση"); break; }
-                        if running.exited() { diagnostic(&window, &loop_origin, "Η υπηρεσία βιβλιοθήκης σταμάτησε"); break; }
+                        if running.exited() { diagnostic(&window, &loop_origin, "Η υπηρεσία συλλογής σταμάτησε"); break; }
                         match running.events.recv_timeout(Duration::from_millis(100)) {
                             Ok(Ok(BackendEvent::ExchangePrepared { protocol_version: 1, preview_id, digest, decision, expires_at_unix, local_digest })) => { if actions.register(preview_id, native_actions::Prepared { digest, decision, expires_at_unix, local_digest }).is_err() { diagnostic(&window, &loop_origin, "Μη έγκυρη προεπισκόπηση εισαγωγής"); } },
                             Ok(Ok(BackendEvent::NativeRequest { protocol_version: 1, id, action, arguments })) if protocol::valid_id(&id) => {
@@ -610,8 +610,8 @@ mod tests {
     }
     #[test]
     fn the_screens_menu_takes_only_in_app_routes_and_short_names() {
-        let ok = serde_json::json!({"screens": [{"route": "library", "label": "Βιβλιοθήκη"}, {"route": "energy-maps", "label": "Χάρτης συναισθήματος"}, {"route": "library", "label": "x"}]});
-        assert_eq!(menu_screens(&ok).unwrap(), vec![("library".into(), "Βιβλιοθήκη".into()), ("energy-maps".into(), "Χάρτης συναισθήματος".into())]);
+        let ok = serde_json::json!({"screens": [{"route": "library", "label": "Αρχεία"}, {"route": "energy-maps", "label": "Χάρτης συναισθήματος"}, {"route": "library", "label": "x"}]});
+        assert_eq!(menu_screens(&ok).unwrap(), vec![("library".into(), "Αρχεία".into()), ("energy-maps".into(), "Χάρτης συναισθήματος".into())]);
         for bad in [
             serde_json::json!({"screens": [{"route": "/library", "label": "x"}]}),
             serde_json::json!({"screens": [{"route": "library?tab=crates", "label": "x"}]}),

@@ -50,7 +50,7 @@ export function ArtistGenreResultCard({ artist, result, disabled, onLibrary, onC
             {artist.track_count.toLocaleString("el-GR")} κομμάτια · έρευνα: {result.research.model}
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={onLibrary}>Βιβλιοθήκη</Button>
+        <Button variant="outline" size="sm" onClick={onLibrary}>Αρχεία</Button>
       </div>
 
       <div className="mt-4 space-y-1.5">

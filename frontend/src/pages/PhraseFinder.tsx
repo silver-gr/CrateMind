@@ -127,7 +127,7 @@ export default function PhraseFinder() {
         {/* The list is at most 1,600 px wide (1,648 with its padding; the owner, 2026-12-03: wider, a row's name and its
             map drift too far apart). On a window wider than that the detail panel takes the rest. */}
         <section aria-label="Κομμάτια" className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 px-4 pt-5 pb-4 sm:px-6 lg:max-w-[1648px]">
-          <SearchField value={query} onChange={e => setQuery(e.target.value)} placeholder="Αναζήτηση, όπως στη Βιβλιοθήκη (π.χ. bpm:145-150 status:approved)"
+          <SearchField value={query} onChange={e => setQuery(e.target.value)} placeholder="Αναζήτηση, όπως στα Αρχεία (π.χ. bpm:145-150 status:approved)"
             aria-label="Αναζήτηση κομματιών" />
           {tracks && firstRowsNote(tracks.length, LIST_SIZE) && <p role="note" className="text-2xs leading-4 text-cm-muted">{firstRowsNote(tracks.length, LIST_SIZE)}</p>}
           {/* A hairline closes the fixed part; it sits outside the scroller, whose fade would mask it. */}

@@ -104,7 +104,7 @@ test("the scroll offset is kept beside the rows across a refresh", () => {
 
 test("the Library shows the cached rows at once, refreshes in the background and keeps the rows on a failed refresh", () => {
   const library = source("pages/Library.tsx");
-  // Initial state from the cache: no «Φόρτωση βιβλιοθήκης…» placeholder when rows are cached.
+  // Initial state from the cache: no «Φόρτωση συλλογής…» placeholder when rows are cached.
   expect(library).toContain("useState<Track[]>(() => blankList(appliedQuery)?.rows ?? [])");
   expect(library).toContain("useState(() => blankList(appliedQuery) === null)");
   // The mount refresh is a background one when rows were cached.

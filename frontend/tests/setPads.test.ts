@@ -88,7 +88,7 @@ describe("Shift + pad 6: the deck's track to the active set", () => {
   test("no active set, a track already in the set, or no track: a toast and no write", async () => {
     const noSet = fake({ activeSet: () => null });
     expect(await addDeckTrackToActiveSet("A", noSet.io)).toBe(false);
-    expect(noSet.log).toEqual(["info: Προσθήκη στο set: διάλεξε πρώτα «Ενεργό set» στη Βιβλιοθήκη. Δεν γράφτηκε τίποτα."]);
+    expect(noSet.log).toEqual(["info: Προσθήκη στο set: διάλεξε πρώτα «Ενεργό set» στα Αρχεία. Δεν γράφτηκε τίποτα."]);
     const there = fake({ setTrackIds: async () => [3, 20] });
     expect(await addDeckTrackToActiveSet("B", there.io)).toBe(false);
     expect(there.log).toEqual(["info: Το track του Deck B υπάρχει ήδη στο «Σάββατο». Δεν προστέθηκε ξανά."]);

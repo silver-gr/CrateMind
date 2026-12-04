@@ -104,7 +104,7 @@ describe("the words of the old-field conversions", () => {
     expect(bridge.title).toBe("Ρόλος στο set «γέφυρα»");
     expect(bridge.text).toStartWith("Ο «Ρόλος στο set» θα γίνει «γέφυρα» σε 2 κομμάτια χωρίς ρόλο. Κανένας ρόλος που υπάρχει δεν αλλάζει");
     for (const text of [one.text, many.text, breaks.text, bridge.text]) {
-      expect(text).toContain("Πριν από την αλλαγή γίνεται αντίγραφο ασφαλείας της βιβλιοθήκης· αν δεν γίνει, δεν γράφεται τίποτα.");
+      expect(text).toContain("Πριν από την αλλαγή γίνεται αντίγραφο ασφαλείας της συλλογής· αν δεν γίνει, δεν γράφεται τίποτα.");
       expect(text).toEndWith("Μπορείς να την αναιρέσεις αργότερα από εδώ.");
     }
   });
@@ -113,7 +113,7 @@ describe("the words of the old-field conversions", () => {
     const energy = undoConfirm("intensity_energy", 3, 0);
     expect(energy.title).toBe("Αναίρεση: Ένταση → Ενέργεια");
     expect(energy.button).toBe("Αναίρεση σε 3 κομμάτια");
-    expect(energy.text).toBe("Η «Ενέργεια» θα αδειάσει σε 3 κομμάτια, όπου έχει ακόμη τον αριθμό που έγραψε η μετατροπή. Η «Ένταση» δεν αλλάζει. Πριν από την αλλαγή γίνεται αντίγραφο ασφαλείας της βιβλιοθήκης· αν δεν γίνει, δεν γράφεται τίποτα.");
+    expect(energy.text).toBe("Η «Ενέργεια» θα αδειάσει σε 3 κομμάτια, όπου έχει ακόμη τον αριθμό που έγραψε η μετατροπή. Η «Ένταση» δεν αλλάζει. Πριν από την αλλαγή γίνεται αντίγραφο ασφαλείας της συλλογής· αν δεν γίνει, δεν γράφεται τίποτα.");
     expect(undoConfirm("intensity_energy", 1, 2).text).toContain("σε 1 κομμάτι, όπου έχει ακόμη τον αριθμό που έγραψε η μετατροπή. Σε 2 κομμάτια η ενέργεια άλλαξε από τότε και μένει όπως είναι.");
     const breaks = undoConfirm("break_character", 2, 1, "Ύφος");
     expect(breaks.title).toBe("Αναίρεση: Διάλειμμα → Ύφος");
@@ -133,7 +133,7 @@ describe("the words of the old-field conversions", () => {
     expect(batchLine({ count: 12 }, "30 Νοε 2026, 21:52")).toBe("Έγινε 30 Νοε 2026, 21:52, σε 12 κομμάτια.");
     expect(batchLine({ count: 1 }, "")).toBe("Έγινε σε 1 κομμάτι.");
     expect(backupLine("/lib/backups/cratemind-1")).toBe(
-      "Αντίγραφο ασφαλείας της βιβλιοθήκης από πριν: /lib/backups/cratemind-1. Κρατιέται όσο και τα αντίγραφα που κάνει η εφαρμογή όταν ανοίγει.");
+      "Αντίγραφο ασφαλείας της συλλογής από πριν: /lib/backups/cratemind-1. Κρατιέται όσο και τα αντίγραφα που κάνει η εφαρμογή όταν ανοίγει.");
   });
 
   test("conversionPatches: one profile patch per written track, or the facets event for the vocabulary", () => {

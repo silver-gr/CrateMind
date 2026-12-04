@@ -119,7 +119,7 @@ export function ChooseFolder() {
           <h2 className="micro-label text-cm-faint">2 · Εύρος BPM</h2>
           <p className="text-xs leading-relaxed text-cm-muted">
             Όταν ένα κομμάτι δεν έχει BPM γραμμένο στα tags του, το CrateMind το μετράει μέσα σε αυτό το εύρος.
-            Το αλλάζεις όποτε θέλεις από Ρυθμίσεις › «Βιβλιοθήκη».
+            Το αλλάζεις όποτε θέλεις από Ρυθμίσεις › «Συλλογή».
           </p>
           <ChoiceSwitch
             ariaLabel="Εύρος BPM για τον φάκελο"
@@ -136,7 +136,7 @@ export function ChooseFolder() {
         <h2 className="micro-label text-cm-faint">{dj ? "3" : "2"} · Τι θα γίνει</h2>
         <p className="text-xs leading-relaxed text-cm-muted">
           Με το «Έναρξη σάρωσης» το CrateMind κλείνει για λίγα δευτερόλεπτα και ξανανοίγει με τον φάκελό σου. Η σάρωση
-          ξεκινά μόνη της και μετά ακολουθεί η ανάλυση (BPM, key, beatgrid), που σε μεγάλη βιβλιοθήκη κρατά ώρες. Στο
+          ξεκινά μόνη της και μετά ακολουθεί η ανάλυση (BPM, key, beatgrid), που σε μεγάλη συλλογή κρατά ώρες. Στο
           μεταξύ μπορείς ήδη να βλέπεις και να ακούς τα κομμάτια σου.
         </p>
       </section>
@@ -145,7 +145,7 @@ export function ChooseFolder() {
       {restarting && <p role="status" className="text-sm text-cm-cyan">Το CrateMind ξανανοίγει με τον φάκελό σου…</p>}
       <Actions>
         <p className="mr-auto max-w-xs text-xs leading-relaxed text-cm-faint">
-          Με το «Αργότερα» το βρίσκεις ξανά από τον Πίνακα και τη Βιβλιοθήκη, όσο η βιβλιοθήκη σου είναι άδεια.
+          Με το «Αργότερα» το βρίσκεις ξανά από τον Πίνακα και τα Αρχεία, όσο η συλλογή σου είναι άδεια.
         </p>
         <Button variant="ghost" size="sm" disabled={off} onClick={() => closeFirstRun(true)}>Αργότερα</Button>
         <Button size="sm" disabled={!config || picked.length === 0 || off} onClick={() => void begin()}>Έναρξη σάρωσης</Button>
@@ -161,7 +161,7 @@ export function WebHint() {
       <ol className="list-decimal space-y-1.5 pl-5 text-sm leading-relaxed text-cm-text">
         <li>Γράψε τη διαδρομή του φακέλου στο <code className="rounded bg-cm-contrast/5 px-1 font-mono text-xs">CRATEMIND_LIBRARY_ROOTS</code>, στο <code className="rounded bg-cm-contrast/5 px-1 font-mono text-xs">backend/.env</code>.</li>
         <li>Ξεκίνα ξανά το backend.</li>
-        <li>Τρέξε τη σάρωση από Ρυθμίσεις › «Βιβλιοθήκη».</li>
+        <li>Τρέξε τη σάρωση από Ρυθμίσεις › «Συλλογή».</li>
       </ol>
       <p className="text-xs leading-relaxed text-cm-muted">Στην εφαρμογή για υπολογιστή διαλέγεις τον φάκελο από αυτή την οθόνη. {FILES_STAY}</p>
       <Actions>
@@ -241,16 +241,16 @@ export function ScanProgress({ autoStart, running }: { autoStart: boolean; runni
       {phase === "done" && added === 0 ? (
         <p className="text-sm leading-relaxed text-cm-muted">
           Ο φάκελος δεν έχει αρχεία ήχου που διαβάζει το CrateMind, ή δεν είναι ο φάκελος που ήθελες. Δες τον στις{" "}
-          <SettingsLink to="/settings?section=folders" className="text-cm-cyan hover:underline">Ρυθμίσεις › «Βιβλιοθήκη»</SettingsLink>.
+          <SettingsLink to="/settings?section=folders" className="text-cm-cyan hover:underline">Ρυθμίσεις › «Συλλογή»</SettingsLink>.
         </p>
       ) : phase === "done" ? (
         <p className="text-sm leading-relaxed text-cm-muted">
-          Τα κομμάτια σου είναι στη Βιβλιοθήκη. Η γραμμή παραπάνω λέει πόσα προστέθηκαν και πόσα αναλύθηκαν. Τα αρχεία ήχου δεν άλλαξαν.
+          Τα κομμάτια σου είναι στα Αρχεία. Η γραμμή παραπάνω λέει πόσα προστέθηκαν και πόσα αναλύθηκαν. Τα αρχεία ήχου δεν άλλαξαν.
         </p>
       ) : phase === "failed" ? (
         <p className="text-sm leading-relaxed text-cm-muted">
-          Όσα κομμάτια βρέθηκαν ως εκεί μένουν στη βιβλιοθήκη. Τρέξε ξανά τη σάρωση από{" "}
-          <SettingsLink to="/settings?section=scan" className="text-cm-cyan hover:underline">Ρυθμίσεις › «Βιβλιοθήκη»</SettingsLink>.
+          Όσα κομμάτια βρέθηκαν ως εκεί μένουν στη συλλογή. Τρέξε ξανά τη σάρωση από{" "}
+          <SettingsLink to="/settings?section=scan" className="text-cm-cyan hover:underline">Ρυθμίσεις › «Συλλογή»</SettingsLink>.
         </p>
       ) : <>
         <ol className="space-y-3 text-sm leading-relaxed text-cm-text">
@@ -261,22 +261,22 @@ export function ScanProgress({ autoStart, running }: { autoStart: boolean; runni
           <li>
             <span className="font-semibold">Μετά η ανάλυση.</span>{" "}
             <span className="text-cm-muted">
-              Μετράει BPM, key, beatgrid, δομή και ένταση για κάθε κομμάτι. Σε μεγάλη βιβλιοθήκη κρατά ώρες.
+              Μετράει BPM, key, beatgrid, δομή και ένταση για κάθε κομμάτι. Σε μεγάλη συλλογή κρατά ώρες.
               {toAnalyse !== null && toAnalyse > 0 ? ` Για τα ${toAnalyse.toLocaleString("el-GR")} κομμάτια σου: ${reanalysisDuration(toAnalyse)} (εκτίμηση).` : ""}
             </span>
           </li>
           <li>
             <span className="font-semibold">Δεν χρειάζεται να περιμένεις.</span>{" "}
             <span className="text-cm-muted">
-              Τα κομμάτια εμφανίζονται στη Βιβλιοθήκη όσο προχωρά η σάρωση: μπορείς ήδη να τα δεις, να τα ακούσεις και να τα
+              Τα κομμάτια εμφανίζονται στα Αρχεία όσο προχωρά η σάρωση: μπορείς ήδη να τα δεις, να τα ακούσεις και να τα
               χαρακτηρίσεις. Το BPM και το key τους συμπληρώνονται όσο προχωρά η ανάλυση.
             </span>
           </li>
         </ol>
         <p className="text-xs leading-relaxed text-cm-muted">
           Άφησε το CrateMind ανοιχτό μέχρι να τελειώσει. Αν το κλείσεις νωρίτερα, όσα κομμάτια βρέθηκαν μένουν στη
-          βιβλιοθήκη: τα υπόλοιπα του φακέλου μπαίνουν με το «Έλεγχος αλλαγών» στις{" "}
-          <SettingsLink to="/settings?section=scan" className="text-cm-cyan hover:underline">Ρυθμίσεις › «Βιβλιοθήκη»</SettingsLink>{" "}
+          συλλογή: τα υπόλοιπα του φακέλου μπαίνουν με το «Έλεγχος αλλαγών» στις{" "}
+          <SettingsLink to="/settings?section=scan" className="text-cm-cyan hover:underline">Ρυθμίσεις › «Συλλογή»</SettingsLink>{" "}
           και η ανάλυση συνεχίζεται από Ρυθμίσεις › «Ανάλυση» › «BPM + Key · μόνο νέα». Την πρόοδο τη βλέπεις και στις{" "}
           <SettingsLink to="/settings?section=status" className="text-cm-cyan hover:underline">Ρυθμίσεις › «Σύστημα»</SettingsLink>.
         </p>
@@ -296,7 +296,7 @@ export function ScanProgress({ autoStart, running }: { autoStart: boolean; runni
           <Button size="sm" onClick={start}>Έναρξη σάρωσης</Button>
         </> : <>
           <Button variant="ghost" size="sm" onClick={() => closeFirstRun(true)}>Κλείσιμο</Button>
-          <Button size="sm" disabled={!job} onClick={() => { closeFirstRun(true); navigate("/library"); }}>Άνοιγμα βιβλιοθήκης</Button>
+          <Button size="sm" disabled={!job} onClick={() => { closeFirstRun(true); navigate("/library"); }}>Άνοιγμα των Αρχείων</Button>
         </>}
       </Actions>
     </Shell>
@@ -331,10 +331,10 @@ export function FirstRun() {
   useEffect(() => { if (location.key !== opened.current) closeFirstRun(); }, [location.key]);
 
   switch (view) {
-    case "loading": return <LoadingLine label="Έλεγχος βιβλιοθήκης…" className="h-full" />;
+    case "loading": return <LoadingLine label="Έλεγχος συλλογής…" className="h-full" />;
     case "failed":
       return (
-        <Shell title="Δεν ήταν δυνατή η ανάγνωση της βιβλιοθήκης" lead="Το CrateMind δεν πήρε απάντηση για τους φακέλους και τα κομμάτια σου, οπότε δεν ξέρει αν η βιβλιοθήκη είναι άδεια.">
+        <Shell title="Δεν ήταν δυνατή η ανάγνωση της συλλογής" lead="Το CrateMind δεν πήρε απάντηση για τους φακέλους και τα κομμάτια σου, οπότε δεν ξέρει αν η συλλογή είναι άδεια.">
           <Actions>
             <Button variant="ghost" size="sm" onClick={() => closeFirstRun()}>Κλείσιμο</Button>
             <Button size="sm" onClick={() => void refreshLibraryState()}>Δοκίμασε ξανά</Button>

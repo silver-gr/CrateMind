@@ -103,7 +103,7 @@ def append(db,cid,entity_ids):
     # Acquire the writer lock before reading the next position; no lost concurrent additions.
     if not db.in_transaction:db.execute('BEGIN IMMEDIATE')
     row=db.execute('SELECT kind FROM collections WHERE id=?',(cid,)).fetchone()
-    if not row or row['kind']!='native':raise ValueError('Μόνο οι συλλογές CrateMind μπορούν να αλλάξουν.')
+    if not row or row['kind']!='native':raise ValueError('Μόνο οι λίστες CrateMind μπορούν να αλλάξουν.')
     start=db.execute('SELECT COALESCE(MAX(position)+1,0) FROM memberships WHERE collection_id=?',(cid,)).fetchone()[0]
     for i,eid in enumerate(entity_ids):
         if not db.execute('SELECT 1 FROM entities WHERE id=?',(eid,)).fetchone():raise ValueError('Unknown entity')

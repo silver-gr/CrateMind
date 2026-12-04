@@ -58,9 +58,9 @@ const COPY = {
     tiles: ["Με ενέργεια", "Με σκοτάδι", "Χωρίς χαρακτηρισμό"],
     gauges: ["Ενέργεια", "Σκοτάδι"],
     energyTitle: "Κατανομή ενέργειας",
-    energyHint: "Κλικ σε μπάρα → Βιβλιοθήκη φιλτραρισμένη σε αυτή την ενέργεια.",
+    energyHint: "Κλικ σε μπάρα → Αρχεία φιλτραρισμένα σε αυτή την ενέργεια.",
     secondTitle: "Κατανομή σκοταδιού",
-    secondHint: "Κλικ σε μπάρα → Βιβλιοθήκη φιλτραρισμένη σε αυτό το σκοτάδι.",
+    secondHint: "Κλικ σε μπάρα → Αρχεία φιλτραρισμένα σε αυτό το σκοτάδι.",
     gridTitle: "Ενέργεια × Σκοτάδι",
     gridLabel: "Πλέγμα ενέργειας επί σκοταδιού",
   },
@@ -70,9 +70,9 @@ const COPY = {
     tiles: ["Με διέγερση", "Με σθένος", "Χωρίς χαρακτηρισμό"],
     gauges: ["Διέγερση", "Σθένος"],
     energyTitle: "Κατανομή διέγερσης",
-    energyHint: "Κλικ σε μπάρα → Βιβλιοθήκη φιλτραρισμένη σε αυτή τη διέγερση.",
+    energyHint: "Κλικ σε μπάρα → Αρχεία φιλτραρισμένα σε αυτή τη διέγερση.",
     secondTitle: "Κατανομή σθένους",
-    secondHint: "Κλικ σε μπάρα → Βιβλιοθήκη φιλτραρισμένη σε αυτό το σθένος.",
+    secondHint: "Κλικ σε μπάρα → Αρχεία φιλτραρισμένα σε αυτό το σθένος.",
     gridTitle: "Διέγερση × Συναισθηματικό σθένος",
     gridLabel: "Πλέγμα διέγερσης επί σθένους",
   },
@@ -178,7 +178,7 @@ export default function EnergyMaps() {
         {empty ? (
           // No track at all: how to add music. (The page's own words stay for a state that could not be read.)
           <EmptyLibraryGate>
-            <EmptyState icon={BarChart3} title="Κενή βιβλιοθήκη">
+            <EmptyState icon={BarChart3} title="Κενή συλλογή">
               {copy.empty}
             </EmptyState>
           </EmptyLibraryGate>
@@ -263,7 +263,7 @@ export default function EnergyMaps() {
                     className="w-full"
                   />
                 )}
-                <p className="mt-2 text-2xs text-cm-faint">Κλικ → Βιβλιοθήκη με <span className="font-mono">role:&lt;ρόλος&gt;</span>.</p>
+                <p className="mt-2 text-2xs text-cm-faint">Κλικ → Αρχεία με <span className="font-mono">role:&lt;ρόλος&gt;</span>.</p>
               </GlassPanel>}
 
               <GlassPanel className="p-5" data-reveal>

@@ -183,7 +183,7 @@ describe("the Library", () => {
     expect(read("../../backend/app/api/scan.py")).toContain('@router.get("/analysis-pending")');
   });
 
-  test("«Σάρωση για νέα μουσική» is in «Εργαλεία βιβλιοθήκης» and in the command palette, and is off while a job runs", () => {
+  test("«Σάρωση για νέα μουσική» is in «Εργαλεία συλλογής» and in the command palette, and is off while a job runs", () => {
     const props = { sets: [], activeSetId: null, onActiveSetChange() {}, onCreateSet() {}, canSaveCrate: false, onSaveCrate() {}, pendingSoundCloud: 0 };
     expect(renderToStaticMarkup(createElement(LibraryTools, props))).toMatch(/<button(?![^>]*\sdisabled="")[^>]*>.*?Σάρωση για νέα μουσική/);
     const tools = read("../src/components/LibraryTools.tsx");

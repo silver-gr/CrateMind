@@ -8,7 +8,7 @@ const source = (path: string) => readFileSync(new URL(`../src/${path}`, import.m
 describe("native «Οθόνες» menu", () => {
   const groups = [
     { items: [{ to: "/dashboard", label: "Πίνακας" }] },
-    { items: [{ to: "/library", label: "Βιβλιοθήκη" }] },
+    { items: [{ to: "/library", label: "Αρχεία" }] },
     { items: [{ to: "/tag", label: "Χαρακτηρισμός tracks" }, { to: "/energy-maps", label: "Χάρτης συναισθήματος" }] },
     { items: [{ to: "/duplicates", label: "Διπλότυπα" }, { to: "/settings", label: "Ρυθμίσεις" }] },
   ];
@@ -16,7 +16,7 @@ describe("native «Οθόνες» menu", () => {
   test("it lists what the sidebar shows, then the pages every install has outside it, settings last", () => {
     expect(menuScreens(groups)).toEqual([
       { route: "dashboard", label: "Πίνακας" },
-      { route: "library", label: "Βιβλιοθήκη" },
+      { route: "library", label: "Αρχεία" },
       { route: "tag", label: "Χαρακτηρισμός tracks" },
       { route: "energy-maps", label: "Χάρτης συναισθήματος" },
       { route: "duplicates", label: "Διπλότυπα" },
@@ -28,7 +28,7 @@ describe("native «Οθόνες» menu", () => {
   });
 
   test("sub-items follow their parent, and a page the install lacks is simply not there", () => {
-    const withCollections = [{ items: [{ to: "/collections", label: "Συλλογές", subItems: [{ to: "/provenance", label: "Προέλευση συλλογών" }] }] }];
+    const withCollections = [{ items: [{ to: "/collections", label: "Πηγές", subItems: [{ to: "/provenance", label: "Προέλευση λιστών" }] }] }];
     expect(menuScreens(withCollections).slice(0, 2).map(s => s.route)).toEqual(["collections", "provenance"]);
     expect(menuScreens([]).map(s => s.route)).toEqual(["artists", "history", "glossary"]);
   });

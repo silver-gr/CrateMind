@@ -1,5 +1,5 @@
 /** Display aliases only; provider IDs and grouping keys remain source evidence. */
-export function collectionAccountLabel(service: string, account?: string | number | null, fallback = "Προσωπική συλλογή") {
+export function collectionAccountLabel(service: string, account?: string | number | null, fallback = "Προσωπική λίστα") {
   return account == null || account === "" ? fallback : String(account);
 }
 
@@ -14,7 +14,7 @@ const RELATIONSHIPS: Record<string, string> = {
   saved_playlist_ownership_unknown: "Αποθηκευμένη, άγνωστος ιδιοκτήτης",
   reposted: "Αναδημοσιευμένη",
   reposts: "Αναδημοσιεύσεις",
-  system: "Συλλογή της υπηρεσίας",
+  system: "Λίστα της υπηρεσίας",
 };
 export function relationshipLabels(keys?: string[] | null) {
   return (keys || []).map((key) => RELATIONSHIPS[key]).filter(Boolean).join(" · ");

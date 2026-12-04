@@ -4,7 +4,7 @@ import { invalidateCollectionOptions } from "../lib/collectionOptions";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../components/ui/tabs";
 import { usePlayer } from "../lib/player";
 import { api } from "../lib/api";
-import { Disc3, Play, Plus } from "../lib/icons";
+import { CloudDownload, ListMusic, Play, Plus } from "../lib/icons";
 import { EmptyState } from "../components/ui/EmptyState";
 import { cn } from "../lib/cn";
 import { LINK, PAGE, PAGE_SHELL, PANEL, PANEL_BAR, PageHeader, Pager, fmt } from "../components/collections/kit";
@@ -120,7 +120,7 @@ function CollectionListRow({
       {variants.length > 0 && (
         <details className="group px-4 pb-2" open={variants.some((variant) => variant.id === selected) || undefined}>
           <summary className="flex cursor-pointer items-center gap-1.5 text-xs text-cm-cyan">
-            {variants.length + 1} σχετικές συλλογές ·{" "}
+            {variants.length + 1} σχετικές λίστες ·{" "}
             {c.relationship_kind === "exact"
               ? "ίδιο περιεχόμενο και σειρά"
               : c.relationship_kind === "subset"
@@ -290,8 +290,8 @@ export default function Collections() {
   return (
     <div className={PAGE_SHELL}>
       <PageHeader
-        icon={Disc3}
-        title="Συλλογές"
+        icon={CloudDownload}
+        title="Πηγές"
         actions={
           <Button
             variant="soft"
@@ -303,7 +303,7 @@ export default function Collections() {
             }}
           >
             <Plus className="size-3.5" />
-            Νέα συλλογή CrateMind
+            Νέα λίστα CrateMind
           </Button>
         }
       >
@@ -318,13 +318,13 @@ export default function Collections() {
         <ConsolidationReview onChanged={changed} />
         <div className="flex flex-wrap items-center gap-3">
           <SearchField
-            aria-label="Αναζήτηση συλλογών"
+            aria-label="Αναζήτηση λιστών"
             value={q}
             onChange={(e) => {
               setQ(e.target.value);
               setOffset(0);
             }}
-            placeholder="Αναζήτηση συλλογής…"
+            placeholder="Αναζήτηση λίστας…"
             wrapperClassName="min-w-52 flex-1"
           />
           <Select
@@ -334,7 +334,7 @@ export default function Collections() {
               setOffset(0);
             }}
           >
-            <SelectTrigger aria-label="Πηγή συλλογών">
+            <SelectTrigger aria-label="Πηγή λιστών">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -374,15 +374,15 @@ export default function Collections() {
           </div>
         </div>
         <div className="grid items-start gap-5 xl:grid-cols-2">
-          <section aria-label="Λίστα συλλογών" className={cn(PANEL, "min-w-0 overflow-hidden")}>
+          <section aria-label="Κατάλογος λιστών" className={cn(PANEL, "min-w-0 overflow-hidden")}>
             <div className={PANEL_BAR}>
               <span>
                 {listLoading ? (
-                  "Φόρτωση συλλογών…"
+                  "Φόρτωση λιστών…"
                 ) : (
                   <>
                     <span className="font-medium tabular-nums text-cm-text">{fmt(rows.total)}</span> εγγραφές
-                    {rows.collection_total && rows.collection_total !== rows.total ? ` από ${fmt(rows.collection_total)} συλλογές` : ""}
+                    {rows.collection_total && rows.collection_total !== rows.total ? ` από ${fmt(rows.collection_total)} λίστες` : ""}
                   </>
                 )}
               </span>
@@ -390,7 +390,7 @@ export default function Collections() {
             </div>
             <div className="overflow-x-auto" aria-busy={listLoading}>
               {listLoading ? (
-                <LoadingLine label="Φόρτωση συλλογών…" />
+                <LoadingLine label="Φόρτωση λιστών…" />
               ) : (
                 groups.map((group) => (
                   <section key={group.label} aria-label={group.label}>
@@ -414,9 +414,9 @@ export default function Collections() {
           </section>
           <section className={cn(PANEL, "min-w-0 space-y-4 p-4")}>
             {detailLoading ? (
-              <LoadingLine label="Φόρτωση συλλογής…" />
+              <LoadingLine label="Φόρτωση λίστας…" />
             ) : !detail ? (
-              <EmptyState icon={Disc3} title="Διάλεξε συλλογή" className="border-none bg-none py-16">Θα δεις τα περιεχόμενά της και τι από αυτά υπάρχει τοπικά.</EmptyState>
+              <EmptyState icon={ListMusic} title="Διάλεξε λίστα" className="border-none bg-none py-16">Θα δεις τα περιεχόμενά της και τι από αυτά υπάρχει τοπικά.</EmptyState>
             ) : (
               <>
                 <header className="space-y-2">
@@ -449,7 +449,7 @@ export default function Collections() {
                 <Tabs key={selected} defaultValue="tracks" className="gap-0 overflow-hidden rounded-xl border border-cm-border">
                   <TabsList
                     className="!h-auto w-full flex-wrap justify-start gap-1 rounded-none border-b border-cm-border bg-transparent p-2"
-                    aria-label="Πληροφορίες συλλογής"
+                    aria-label="Πληροφορίες λίστας"
                   >
                     <TabsTrigger value="tracks" className="flex-none text-xs">
                       Κομμάτια ({fmt(detail.entries.length)})
@@ -458,10 +458,10 @@ export default function Collections() {
                       Πηγές & ιστορικό{sourceCount !== null ? ` (${fmt(sourceCount)})` : ""}
                     </TabsTrigger>
                     <TabsTrigger value="lineage" className="flex-none text-xs">
-                      Προέλευση συλλογής{lineageCount !== null ? ` (${fmt(lineageCount)})` : ""}
+                      Προέλευση λίστας{lineageCount !== null ? ` (${fmt(lineageCount)})` : ""}
                     </TabsTrigger>
                     <TabsTrigger value="compare" className="flex-none text-xs">
-                      Σύγκριση & πράξεις συλλογών
+                      Σύγκριση & πράξεις λιστών
                     </TabsTrigger>
                   </TabsList>
                   <TabsContent value="sources" className="p-4 data-[state=inactive]:hidden">
@@ -502,7 +502,7 @@ export default function Collections() {
                       />
                       <label className="flex cursor-pointer items-center gap-2 text-xs text-cm-muted">
                         <Switch size="sm" checked={unique} onCheckedChange={setUnique} />
-                        Μόνο σε αυτή τη συλλογή
+                        Μόνο σε αυτή τη λίστα
                       </label>
                       <Link className={cn("text-xs", LINK)} to={`/recovery?collection=${encodeURIComponent(detail.id)}`}>
                         Ανάκτηση ελλείψεων
@@ -517,7 +517,7 @@ export default function Collections() {
                         setOpen(true);
                       }}
                     >
-                      Αντιγραφή σε νέα συλλογή CrateMind
+                      Αντιγραφή σε νέα λίστα CrateMind
                     </Button>
                     {detail.editable && (
                       <div className="space-y-2">
@@ -597,7 +597,7 @@ export default function Collections() {
                         ))}
                     </ol>
                     {!detail.entries.length && (
-                      <p className="text-sm text-cm-muted">Η συλλογή είναι κενή. Ψάξε ένα κομμάτι για να το προσθέσεις.</p>
+                      <p className="text-sm text-cm-muted">Η λίστα είναι κενή. Ψάξε ένα κομμάτι για να το προσθέσεις.</p>
                     )}
                   </TabsContent>
                 </Tabs>
@@ -608,15 +608,15 @@ export default function Collections() {
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Νέα συλλογή CrateMind</DialogTitle>
+              <DialogTitle>Νέα λίστα CrateMind</DialogTitle>
               <DialogDescription>
-                {copy ? "Αντιγράφει όλες τις θέσεις με την ίδια σειρά και διατηρεί την προέλευση." : "Δημιουργεί μια κενή προσωπική συλλογή."}{" "}
+                {copy ? "Αντιγράφει όλες τις θέσεις με την ίδια σειρά και διατηρεί την προέλευση." : "Δημιουργεί μια κενή προσωπική λίστα."}{" "}
                 Αποθηκεύεται μόνο στο CrateMind.
               </DialogDescription>
             </DialogHeader>
             <Input
-              aria-label="Όνομα νέας συλλογής"
-              placeholder="Όνομα συλλογής"
+              aria-label="Όνομα νέας λίστας"
+              placeholder="Όνομα λίστας"
               value={name}
               maxLength={200}
               onChange={(e) => setName(e.target.value)}

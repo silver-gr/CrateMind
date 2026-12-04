@@ -70,7 +70,7 @@ fn initialization(config: &BackendConfig) -> Result<DesktopInit, String> {
 fn spawn(init: &DesktopInit, arguments: &[&str]) -> Result<RunningBackend, String> {
     let executable = executable(&init.paths.resources);
     if !executable.is_file() {
-        return Err("Λείπει η συσκευασμένη υπηρεσία βιβλιοθήκης".into());
+        return Err("Λείπει η συσκευασμένη υπηρεσία συλλογής".into());
     }
     let mut command = Command::new(executable);
     command.args(arguments).current_dir(&init.paths.app_data);

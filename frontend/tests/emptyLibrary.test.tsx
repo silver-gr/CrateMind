@@ -22,7 +22,7 @@ describe("what an empty page says", () => {
 
   test("an empty library offers the first-run step; a library with tracks says nothing here", () => {
     expect(emptyLibraryCopy(lib({ tracks: 5 }))).toBeNull();
-    expect(emptyLibraryCopy(lib())).toMatchObject({ action: "add", title: "Η βιβλιοθήκη σου είναι άδεια", label: "Πρόσθεσε τη μουσική σου" });
+    expect(emptyLibraryCopy(lib())).toMatchObject({ action: "add", title: "Η συλλογή σου είναι άδεια", label: "Πρόσθεσε τη μουσική σου" });
     expect(emptyLibraryCopy(lib({ configured: 1 }))).toMatchObject({ action: "folders", title: "Ο φάκελος μουσικής δεν είναι συνδεδεμένος" });
     expect(emptyLibraryCopy(lib({ configured: 1, connected: 1 }))).toMatchObject({ action: "scan", label: "Σάρωση τώρα" });
     expect(emptyLibraryCopy(lib({ configured: 1, connected: 1, job: job() }))).toMatchObject({ action: "progress", title: "Η σάρωση τρέχει" });
@@ -30,7 +30,7 @@ describe("what an empty page says", () => {
 
   test("the notice is Greek, says the files stay as they are, and never shows a key", () => {
     const html = renderToStaticMarkup(<MemoryRouter><EmptyLibraryNotice library={lib()} /></MemoryRouter>);
-    expect(html).toContain("Η βιβλιοθήκη σου είναι άδεια");
+    expect(html).toContain("Η συλλογή σου είναι άδεια");
     expect(html).toContain("Τα αρχεία σου μένουν στη θέση τους και δεν αλλάζουν.");
     expect(html).toContain(">Πρόσθεσε τη μουσική σου</button>");
     expect(html).not.toMatch(/unscanned|unplugged|library_roots|scan\b/);
@@ -45,7 +45,7 @@ describe("what an empty page says", () => {
     expect(render()).toContain('role="status"');
     expect(render()).not.toContain("Κανένα track δεν ταιριάζει");
     await refreshLibraryState(async () => lib());
-    expect(render()).toContain("Η βιβλιοθήκη σου είναι άδεια");
+    expect(render()).toContain("Η συλλογή σου είναι άδεια");
     expect(render()).not.toContain("Κανένα track δεν ταιριάζει");
     await refreshLibraryState(async () => lib({ configured: 1, connected: 1, tracks: 12 }));
     expect(render()).toBe("<p>Κανένα track δεν ταιριάζει</p>");
@@ -59,7 +59,7 @@ describe("what an empty page says", () => {
     const table = read("components/TrackTable.tsx");
     expect(table).not.toContain("Τρέξε scan");
     expect(table).toContain("Κανένα track δεν ταιριάζει εδώ. Χαλάρωσε το φίλτρο ή άλλαξε την αναζήτηση.");
-    expect(read("pages/Duplicates.tsx")).not.toContain("για scan της βιβλιοθήκης");
+    expect(read("pages/Duplicates.tsx")).not.toContain("για scan της συλλογής");
     // «Άδεια ουρά» stays for a library with tracks; a queue confirmed empty asks the gate first.
     expect(read("pages/TaggingQueue.tsx")).toContain("queueTotal === 0 ? (");
   });

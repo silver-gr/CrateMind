@@ -70,7 +70,7 @@ class DatasetLease:
                 fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError as exc:
             stream.close()
-            raise DatasetBusyError("Η βιβλιοθήκη χρησιμοποιείται από άλλη εφαρμογή.") from exc
+            raise DatasetBusyError("Η συλλογή χρησιμοποιείται από άλλη εφαρμογή.") from exc
         # The first byte stays present for Windows' byte-range lock.
         try:
             stream.seek(0)
@@ -177,7 +177,7 @@ class MaintenanceCoordinator:
             existing = self._operation_context.get()
             token = existing if existing in self._active else uuid.uuid4().hex
             if self._maintenance_owner is not None and token not in self._active:
-                raise MaintenanceBusyError("Η βιβλιοθήκη είναι προσωρινά σε συντήρηση.")
+                raise MaintenanceBusyError("Η συλλογή είναι προσωρινά σε συντήρηση.")
             current_label, depth = self._active.get(token, (label, 0))
             self._active[token] = (current_label, depth + 1)
             return OperationToken(self, token)
@@ -203,7 +203,7 @@ class MaintenanceCoordinator:
             if self._operation_context.get() in self._active:
                 raise MaintenanceBusyError("Δεν επιτρέπεται συντήρηση μέσα σε ενεργή αλλαγή.")
             if self._maintenance_owner is not None:
-                raise MaintenanceBusyError("Υπάρχει ήδη ενεργή συντήρηση της βιβλιοθήκης.")
+                raise MaintenanceBusyError("Υπάρχει ήδη ενεργή συντήρηση της συλλογής.")
             token = uuid.uuid4().hex
             self._maintenance_owner = token
             self._maintenance_depth = 1
@@ -213,7 +213,7 @@ class MaintenanceCoordinator:
                     self._maintenance_owner = None
                     self._maintenance_depth = 0
                     self._condition.notify_all()
-                    raise MaintenanceBusyError("Η βιβλιοθήκη παραμένει απασχολημένη. Δοκιμάστε ξανά.")
+                    raise MaintenanceBusyError("Η συλλογή παραμένει απασχολημένη. Δοκιμάστε ξανά.")
                 self._condition.wait(remaining)
             self._maintenance_context.set(token)
             return MaintenanceGuard(self, token)

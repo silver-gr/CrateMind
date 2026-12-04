@@ -697,7 +697,7 @@ export default function Settings() {
                 )}
                 <SettingRow
                   label="Εκτέλεση ανάλυσης"
-                  help="Μόνο νέα: αρχεία χωρίς προηγούμενη προσπάθεια ανάλυσης, και μέτρηση LUFS όσων tracks δεν έχουν μετρηθεί ακόμη. Η επανανάλυση επεξεργάζεται ξανά όλη τη βιβλιοθήκη, εκτός από όσα αρχεία σημειώθηκαν ως απόντα."
+                  help="Μόνο νέα: αρχεία χωρίς προηγούμενη προσπάθεια ανάλυσης, και μέτρηση LUFS όσων tracks δεν έχουν μετρηθεί ακόμη. Η επανανάλυση επεξεργάζεται ξανά όλη τη συλλογή, εκτός από όσα αρχεία σημειώθηκαν ως απόντα."
                 >
                   <SpecularButton onClick={() => runAnalyze(false)} disabled={busy || !hasFfmpeg} size="sm">
                     {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <AudioWaveform className="h-3.5 w-3.5" />}
@@ -764,7 +764,7 @@ export default function Settings() {
               {isDesktopRuntime() && (
                 <SettingRow
                   label="Αντίγραφα ασφαλείας που κρατιούνται"
-                  help="Όταν ανοίγει, η εφαρμογή φτιάχνει αντίγραφο ασφαλείας της βιβλιοθήκης, το πολύ ένα την ημέρα. Εδώ ορίζεις πόσα κρατιούνται, από 1 έως 7: με 7 μπορείς να επαναφέρεις τη βιβλιοθήκη όπως ήταν σε μία από τις 7 τελευταίες ημέρες που άνοιξε η εφαρμογή (οι ημέρες που έμεινε κλειστή δεν μετράνε). Λιγότερες ημέρες πιάνουν λιγότερο χώρο. Η αλλαγή ισχύει την επόμενη φορά που θα ανοίξει η εφαρμογή."
+                  help="Όταν ανοίγει, η εφαρμογή φτιάχνει αντίγραφο ασφαλείας της συλλογής, το πολύ ένα την ημέρα. Εδώ ορίζεις πόσα κρατιούνται, από 1 έως 7: με 7 μπορείς να επαναφέρεις τη συλλογή όπως ήταν σε μία από τις 7 τελευταίες ημέρες που άνοιξε η εφαρμογή (οι ημέρες που έμεινε κλειστή δεν μετράνε). Λιγότερες ημέρες πιάνουν λιγότερο χώρο. Η αλλαγή ισχύει την επόμενη φορά που θα ανοίξει η εφαρμογή."
                 >
                   <Select value={backupKeep} onValueChange={chooseBackupKeep}>
                     <SelectTrigger size="sm" className="w-[190px] max-w-full text-xs" aria-label="Αντίγραφα ασφαλείας που κρατιούνται">
@@ -797,7 +797,7 @@ export default function Settings() {
                   <IntelRow className="py-1" label="ffprobe" value={hFfprobe ? "OK" : "—"} tone={hFfprobe ? "cyan" : "rose"} />
                   <IntelRow className="py-1" label="fpcalc" value={hFpcalc ? "OK" : "—"} tone={hFpcalc ? "chartreuse" : "muted"} />
                   <IntelRow className="py-1" label="Βάση Δεδομένων" value={hDb ? "OK" : "—"} tone={hDb ? "cyan" : "rose"} />
-                  <IntelRow className="py-1" label="Βιβλιοθήκη" value={hRoots ? String(roots.length) : "—"} tone={hRoots ? "chartreuse" : "amber"} />
+                  <IntelRow className="py-1" label="Συλλογή" value={hRoots ? String(roots.length) : "—"} tone={hRoots ? "chartreuse" : "amber"} />
                 </div>
               </div>
               {connection !== "connected" && <p role="status" className="px-4 py-1.5 text-xs text-cm-amber">{connectionNote}</p>}

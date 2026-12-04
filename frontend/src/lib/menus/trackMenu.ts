@@ -52,7 +52,7 @@ export interface TrackMenuContext {
   copy(text: string): void;
   bulkEdit?(): void;
   clearSelection?(): void;
-  /** «Αφαίρεση από τη βιβλιοθήκη…»: the tracks' records, never their files; its dialog counts and asks first. */
+  /** «Αφαίρεση από τη συλλογή…»: the tracks' records, never their files; its dialog counts and asks first. */
   remove?(tracks: Track[]): void;
 }
 

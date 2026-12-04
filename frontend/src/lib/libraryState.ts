@@ -40,7 +40,7 @@ export async function readLibraryState(desktop = isDesktopRuntime()): Promise<Li
     api.settings(), desktop ? api.desktopConfig() : null, api.trackCount(""),
   ]);
   const roots = settings.library_roots;
-  if (!Array.isArray(roots) || !Number.isFinite(count.count)) throw new Error("Μη έγκυρη απάντηση για τη βιβλιοθήκη.");
+  if (!Array.isArray(roots) || !Number.isFinite(count.count)) throw new Error("Μη έγκυρη απάντηση για τη συλλογή.");
   const connected = roots.length;
   const configured = config ? config.library_roots.length : connected;
   const job = count.count === 0 && connected > 0 ? await api.scanStatus() : null;

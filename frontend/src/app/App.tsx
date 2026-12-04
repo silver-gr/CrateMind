@@ -72,7 +72,7 @@ function AppContent() {
           </Routes> : (
             <div className="p-6 text-sm text-cm-text">
               <p>Αυτή η σελίδα δεν είναι διαθέσιμη σε αυτό το προφίλ ή σε αυτή την εγκατάσταση.</p>
-              <Link to="/library" className="mt-3 inline-block text-cm-cyan">Άνοιγμα βιβλιοθήκης</Link>
+              <Link to="/library" className="mt-3 inline-block text-cm-cyan">Άνοιγμα των Αρχείων</Link>
             </div>
           )}
         </Suspense>

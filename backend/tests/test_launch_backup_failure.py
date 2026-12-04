@@ -81,7 +81,7 @@ def test_a_full_disk_opens_the_library_and_says_why(tmp_path, monkeypatch, profi
         assert client.get("/api/tracks/count").status_code == 200  # the library works
     assert phase["backup"] == "failed:stale"
     assert warning.startswith("Ο δίσκος δεν έχει αρκετό ελεύθερο χώρο (χρειάζονται περίπου 64 MB).")
-    assert "Η βιβλιοθήκη άνοιξε κανονικά" in warning and "Τα προηγούμενα αντίγραφα μένουν όπως ήταν." in warning
+    assert "Η συλλογή άνοιξε κανονικά" in warning and "Τα προηγούμενα αντίγραφα μένουν όπως ήταν." in warning
     assert _bundles(root) == first  # nothing published, nothing pruned
 
 
@@ -95,7 +95,7 @@ def test_a_first_launch_without_space_is_refused_since_no_backup_exists_yet(tmp_
         with _launch(monkeypatch, dataset.dataset_root, "desktop-core", parent) as (_, _, root):
             pass
     message = str(refused.value)
-    assert message.startswith("Η βιβλιοθήκη δεν άνοιξε: δεν υπάρχει ακόμη κανένα αντίγραφο ασφαλείας της, και το πρώτο "
+    assert message.startswith("Η συλλογή δεν άνοιξε: δεν υπάρχει ακόμη κανένα αντίγραφο ασφαλείας της, και το πρώτο "
                               "δεν έγινε: ο δίσκος δεν έχει αρκετό ελεύθερο χώρο")
     assert message.endswith("Ελευθέρωσε χώρο και πάτησε «Επανάληψη εκκίνησης».")
     assert parent.records == [("START_FAILED", {"message": message})]
@@ -129,7 +129,7 @@ def test_an_unknown_cause_is_refused_and_never_blamed_on_the_backup_folder(tmp_p
         with _launch(monkeypatch, dataset.dataset_root, "desktop-core", parent):
             pass
     message = str(refused.value)
-    assert message.startswith("Η βιβλιοθήκη δεν άνοιξε: το αντίγραφο ασφαλείας της εκκίνησης δεν έγινε")
+    assert message.startswith("Η συλλογή δεν άνοιξε: το αντίγραφο ασφαλείας της εκκίνησης δεν έγινε")
     assert "Η αιτία είναι γραμμένη στο αρχείο καταγραφής." in message and "φάκελος" not in message
     assert parent.records == [("START_FAILED", {"message": message})]
 
@@ -144,7 +144,7 @@ def test_an_unwritable_backup_folder_opens_with_its_reason(tmp_path, monkeypatch
     with _launch(monkeypatch, dataset.dataset_root, "web") as (client, phase, _):
         warning = client.get("/api/health").json()["launch_backup_warning"]
     assert phase["backup"] == "failed:stale"
-    assert warning.startswith("Ο φάκελος των αντιγράφων ασφαλείας δεν ήταν διαθέσιμος για εγγραφή. Η βιβλιοθήκη άνοιξε")
+    assert warning.startswith("Ο φάκελος των αντιγράφων ασφαλείας δεν ήταν διαθέσιμος για εγγραφή. Η συλλογή άνοιξε")
 
 
 @pytest.mark.parametrize("profile", PROFILES)
@@ -159,7 +159,7 @@ def test_a_pending_upgrade_never_runs_without_its_backup(tmp_path, monkeypatch, 
         with _launch(monkeypatch, dataset.dataset_root, profile, parent):
             pass
     message = str(refused.value)
-    assert message.startswith("Η βιβλιοθήκη χρειάζεται αναβάθμιση για αυτή την έκδοση")
+    assert message.startswith("Η συλλογή χρειάζεται αναβάθμιση για αυτή την έκδοση")
     assert "ο δίσκος δεν έχει αρκετό ελεύθερο χώρο" in message and "Ελευθέρωσε χώρο και πάτησε «Επανάληψη εκκίνησης»." in message
     assert parent.records == [("START_FAILED", {"message": message})]
 
@@ -191,7 +191,7 @@ def test_a_damaged_library_is_refused_with_the_reason(tmp_path, monkeypatch):
     with pytest.raises(dbmod.LaunchRefused) as refused:
         with _launch(monkeypatch, dataset.dataset_root, "desktop-core", parent):
             pass
-    assert str(refused.value).startswith("Η βιβλιοθήκη δεν άνοιξε: το αρχείο της βιβλιοθήκης φαίνεται κατεστραμμένο.")
+    assert str(refused.value).startswith("Η συλλογή δεν άνοιξε: το αρχείο της συλλογής φαίνεται κατεστραμμένο.")
     assert parent.records[0][0] == "START_FAILED"
 
 
@@ -236,8 +236,8 @@ def test_causes_are_told_apart_in_greek(tmp_path, cause, kind):
 
 
 @pytest.mark.parametrize("error, shown", [
-    (ValueError("Η βιβλιοθήκη χρησιμοποιείται ήδη από άλλη εφαρμογή."),
-     "Η υπηρεσία CrateMind δεν ξεκίνησε: Η βιβλιοθήκη χρησιμοποιείται ήδη από άλλη εφαρμογή."),
+    (ValueError("Η συλλογή χρησιμοποιείται ήδη από άλλη εφαρμογή."),
+     "Η υπηρεσία CrateMind δεν ξεκίνησε: Η συλλογή χρησιμοποιείται ήδη από άλλη εφαρμογή."),
     (OSError(errno.ENOSPC, "No space left on device"), "Η υπηρεσία CrateMind δεν ξεκίνησε: ο δίσκος είναι γεμάτος."),
     (RuntimeError("socket bind failed"), "Η υπηρεσία CrateMind δεν ξεκίνησε. Η αιτία είναι γραμμένη στο αρχείο καταγραφής."),
 ])

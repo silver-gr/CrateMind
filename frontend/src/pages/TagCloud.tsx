@@ -14,7 +14,7 @@ export default function TagCloud() {
         icon={Hash}
         title="Tag Cloud"
         count={tags.length}
-        subtitle="Κάνε κλικ σε ένα tag για να δεις τα tracks του στη βιβλιοθήκη. Τα chips έχουν ομοιόμορφο μέγεθος — το χρώμα δείχνει κατηγορία (αισθητική μόνο)."
+        subtitle="Κάνε κλικ σε ένα tag για να δεις τα tracks του στη συλλογή. Τα chips έχουν ομοιόμορφο μέγεθος — το χρώμα δείχνει κατηγορία (αισθητική μόνο)."
       />
       <div className="min-h-0 flex-1 overflow-auto px-6 py-5">
         <TagCloudBody

@@ -128,7 +128,7 @@ describe("one deck's half of the facts row", () => {
     expect(half()).not.toMatch(/<button[^>]*>Δοκιμή/);
     expect(half().match(/<button/g)).toHaveLength(3);
     const html = half({ onArtist: () => {} });
-    expect(html).toMatch(/<button type="button" title="Δοκιμή · εμφάνιση στη Βιβλιοθήκη"[^>]*>Δοκιμή<\/button>/);
+    expect(html).toMatch(/<button type="button" title="Δοκιμή · εμφάνιση στα Αρχεία"[^>]*>Δοκιμή<\/button>/);
     expect(artistLibraryHref('Ixotul & Flowrest')).toBe("/library?q=" + encodeURIComponent('artist:"Ixotul & Flowrest"'));
   });
   test("deck B is mirrored, so both time-left numbers sit beside the playhead", () => {

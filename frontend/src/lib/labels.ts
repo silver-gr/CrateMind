@@ -313,11 +313,11 @@ const API_ERROR_LABELS: Record<string, string> = {
   "provide tag_id or name": "Διάλεξε ένα tag ή γράψε όνομα",
   "artist comparison not found.": "Η σύγκριση καλλιτέχνη δεν βρέθηκε",
   // Hand links between two records (manual_identity.py) and their catalog mirror (identity_sync.py).
-  "unknown source identity": "Η εγγραφή δεν βρέθηκε στη βιβλιοθήκη",
+  "unknown source identity": "Η εγγραφή δεν βρέθηκε στη συλλογή",
   "comparison changed. refresh before confirming.": "Η σύγκριση άλλαξε στο μεταξύ. Πάτησε «Ανανέωση σύγκρισης» και δοκίμασε ξανά",
   "comparison changed; refresh.": "Η σύγκριση άλλαξε στο μεταξύ. Πάτησε «Ανανέωση σύγκρισης» και δοκίμασε ξανά",
   "an isrc override applies only to a contradictory_isrc conflict.": "Η αιτιολόγηση χρειάζεται μόνο όταν οι πηγές έχουν διαφορετικό ISRC",
-  "choose which existing metadata to display; identity and metadata are separate.": "Διάλεξε ποια στοιχεία θα εμφανίζονται στη βιβλιοθήκη",
+  "choose which existing metadata to display; identity and metadata are separate.": "Διάλεξε ποια στοιχεία θα εμφανίζονται στη συλλογή",
   "undo the accepted identity edge before rejecting it.": "Οι δύο πηγές είναι ήδη συνδεδεμένες. Αναίρεσε πρώτα τη σύνδεση",
   "this control only undoes manual identity links created here.": "Αυτή η σύνδεση δεν αναιρείται από εδώ",
   "identity decision saved; catalog mirror failed. retry to reconcile the pending decision.":

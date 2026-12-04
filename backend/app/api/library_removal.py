@@ -1,4 +1,4 @@
-"""«Αφαίρεση από τη βιβλιοθήκη» (services/library_removal.py): records only, never a file.
+"""«Αφαίρεση από τη συλλογή» (services/library_removal.py): records only, never a file.
 
 GET and POST only: the desktop parity validator rejects PATCH. The handlers are sync on
 purpose: a real removal takes a backup, which blocks for a few seconds, so they run in

@@ -1,4 +1,4 @@
-"""«Αφαίρεση από τη βιβλιοθήκη»: records only. What is counted, what goes with a track, what stays, the
+"""«Αφαίρεση από τη συλλογή»: records only. What is counted, what goes with a track, what stays, the
 backup before a write, the refusals, and that no audio file is ever touched. Every row and file is built by hand."""
 from __future__ import annotations
 

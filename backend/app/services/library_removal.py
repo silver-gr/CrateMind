@@ -1,4 +1,4 @@
-"""«Αφαίρεση από τη βιβλιοθήκη»: removes track RECORDS, never a file.
+"""«Αφαίρεση από τη συλλογή»: removes track RECORDS, never a file.
 
 Nothing here deletes, moves, renames or opens an audio file, and nothing here touches the
 file system at all: the module reads and writes the two SQLite catalogs through their own
@@ -79,13 +79,13 @@ RULES: dict[tuple[str, str], str] = {
 IDS = "(SELECT value FROM json_each(:ids))"
 _PROFILE_SKIP = {"track_id", "updated_at", "human_confirmed"}
 
-BUSY = "Η βιβλιοθήκη είναι απασχολημένη. Δεν αφαιρέθηκε τίποτα· δοκίμασε ξανά σε λίγο."
+BUSY = "Η συλλογή είναι απασχολημένη. Δεν αφαιρέθηκε τίποτα· δοκίμασε ξανά σε λίγο."
 JOB_RUNNING = ("Τρέχει σάρωση, ανάλυση ή άλλη εργασία (#{id}). Περίμενε να τελειώσει και δοκίμασε ξανά· "
                "δεν αφαιρέθηκε τίποτα.")
 FOLDER_ACTIVE = ("Ο φάκελος είναι ενεργός. Απενεργοποίησέ τον πρώτα από τους «Φακέλους μουσικής», αλλιώς η επόμενη "
                  "σάρωση θα ξαναπεράσει τα κομμάτια του.")
 FOLDER_UNKNOWN = "Ο φάκελος δεν βρέθηκε στις ρυθμίσεις."
-UNKNOWN_DATA = ("Η βιβλιοθήκη έχει δεδομένα κομματιών που αυτή η έκδοση δεν ξέρει να αφαιρέσει. Δεν αφαιρέθηκε τίποτα· "
+UNKNOWN_DATA = ("Η συλλογή έχει δεδομένα κομματιών που αυτή η έκδοση δεν ξέρει να αφαιρέσει. Δεν αφαιρέθηκε τίποτα· "
                 "ενημέρωσε το CrateMind και δοκίμασε ξανά.")
 IDENTITY_FAILED = ("Τα κομμάτια αφαιρέθηκαν, αλλά ο συγχρονισμός των ταυτοτήτων απέτυχε. Τρέξε μια σάρωση για να "
                    "ολοκληρωθεί.")
@@ -292,7 +292,7 @@ def _backup(session: Session):
 
     settings = get_settings()
     if not catalog_session_matches(session):
-        raise RemovalError(409, "Η αφαίρεση γράφει μόνο στη βιβλιοθήκη που είναι ανοιχτή.")
+        raise RemovalError(409, "Η αφαίρεση γράφει μόνο στη συλλογή που είναι ανοιχτή.")
     try:
         bundle = create_backup(
             settings.db_file, settings.backup_path, keep=settings.backup_keep, reuse=True,
@@ -303,7 +303,7 @@ def _backup(session: Session):
         if isinstance(error, OSError) and str(error).startswith("Insufficient free space"):
             message = "Δεν υπάρχει αρκετός ελεύθερος χώρος για αντίγραφο ασφαλείας. Δεν αφαιρέθηκε τίποτα."
         elif isinstance(error, sqlite3.OperationalError) and "locked" in str(error):
-            message = ("Η βιβλιοθήκη είναι απασχολημένη και το αντίγραφο ασφαλείας δεν έγινε. "
+            message = ("Η συλλογή είναι απασχολημένη και το αντίγραφο ασφαλείας δεν έγινε. "
                        "Δεν αφαιρέθηκε τίποτα· δοκίμασε ξανά σε λίγο.")
         else:
             message = "Το αντίγραφο ασφαλείας δεν έγινε ή δεν επαληθεύτηκε. Δεν αφαιρέθηκε τίποτα."

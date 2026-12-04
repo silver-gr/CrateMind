@@ -38,7 +38,7 @@ export class PreferenceStorage {
     const values: unknown = await response.json();
     if (!values || typeof values !== "object" || Array.isArray(values) || Object.keys(values).length > 128 ||
         Object.entries(values).some(([key, value]) => !/^(cratemind|cm:)/.test(key) || typeof value !== "string" || value.length > 32768)) {
-      throw new Error("Το αρχείο προτιμήσεων χρειάζεται έλεγχο πριν ανοίξει η βιβλιοθήκη.");
+      throw new Error("Το αρχείο προτιμήσεων χρειάζεται έλεγχο πριν ανοίξει η συλλογή.");
     }
     this.values = values as Record<string, string>;
     this.hydrated = true;

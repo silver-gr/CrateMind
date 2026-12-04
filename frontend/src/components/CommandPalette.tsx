@@ -50,7 +50,7 @@ import {
   Info,
   KeyRound,
   LayoutDashboard,
-  LibraryIcon,
+  FileAudio,
   ListMusic,
   Moon,
   Music4,
@@ -63,7 +63,8 @@ import {
 
 export const NAV = [
   { to: "/dashboard", label: "Πίνακας", icon: LayoutDashboard },
-  { to: "/library", label: "Βιβλιοθήκη", icon: LibraryIcon },
+  // The page's earlier name and its English one stay as search words.
+  { to: "/library", label: "Αρχεία", icon: FileAudio, keywords: ["βιβλιοθήκη", "library", "κομμάτια", "tracks"] },
   { to: "/library?panel=artists", label: "Καλλιτέχνες", icon: UserRound },
   { to: "/library?tab=crates", label: "Crates", icon: Archive },
   { to: "/library?tab=sets", label: "Sets / Playlists", icon: ListMusic },
@@ -234,7 +235,7 @@ export default function CommandPalette() {
         {tracks.length === 0 && <CommandEmpty>Κανένα αποτέλεσμα.</CommandEmpty>}
         <CommandGroup heading="Πλοήγηση">
           {nav.map((n) => (
-            <CommandItem key={n.to} value={n.label} onSelect={() => go(n.to)}>
+            <CommandItem key={n.to} value={n.label} keywords={"keywords" in n ? n.keywords : undefined} onSelect={() => go(n.to)}>
               <n.icon className="h-4 w-4" />
               <span>{n.label}</span>
             </CommandItem>
@@ -249,7 +250,7 @@ export default function CommandPalette() {
           </CommandItem>
         </CommandGroup>
         <CommandSeparator />
-        <CommandGroup heading="Βιβλιοθήκη">
+        <CommandGroup heading="Συλλογή">
           <CommandItem value="Σάρωση για νέα μουσική" keywords={["scan", "νέα", "μουσική", "φάκελος", "έλεγχος αλλαγών", "προσθήκη"]}
             onSelect={() => { setOpen(false); void scanForNewMusic(); }}>
             <Scan className="h-4 w-4" />

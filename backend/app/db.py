@@ -355,7 +355,7 @@ def _launch_backup_cause(cause: BaseException, root: Path) -> tuple[str, str]:
     text = str(cause)
     if (isinstance(cause, ValueError) and "integrity check failed" in text) or (
             isinstance(cause, sqlite3.DatabaseError) and not isinstance(cause, sqlite3.OperationalError)):
-        return "damaged", "το αρχείο της βιβλιοθήκης φαίνεται κατεστραμμένο"
+        return "damaged", "το αρχείο της συλλογής φαίνεται κατεστραμμένο"
     if (isinstance(cause, OSError) and (cause.errno == errno.ENOSPC or "Insufficient free space" in text)) or (
             isinstance(cause, sqlite3.OperationalError) and "disk is full" in text):
         need = re.search(r"need (\d+) bytes", text)
@@ -372,7 +372,7 @@ def _launch_backup_cause(cause: BaseException, root: Path) -> tuple[str, str]:
             inside = False
         if inside:
             return "backup_root", "ο φάκελος των αντιγράφων ασφαλείας δεν ήταν διαθέσιμος για εγγραφή"
-    return "unknown", "η αιτία δεν είναι από αυτές που η εφαρμογή ξέρει ότι αφήνουν τη βιβλιοθήκη ανέπαφη"
+    return "unknown", "η αιτία δεν είναι από αυτές που η εφαρμογή ξέρει ότι αφήνουν τη συλλογή ανέπαφη"
 
 
 def launch_backup_decision(error: LaunchBackupFailed, catalog: Path) -> str:
@@ -382,25 +382,25 @@ def launch_backup_decision(error: LaunchBackupFailed, catalog: Path) -> str:
     retry = "Ελευθέρωσε χώρο και πάτησε «Επανάληψη εκκίνησης»." if kind == "space" else "Πάτησε «Επανάληψη εκκίνησης»."
     if kind == "damaged":
         raise LaunchRefused(
-            f"Η βιβλιοθήκη δεν άνοιξε: {cause}. Δεν άλλαξε τίποτα. Τα προηγούμενα αντίγραφα ασφαλείας "
+            f"Η συλλογή δεν άνοιξε: {cause}. Δεν άλλαξε τίποτα. Τα προηγούμενα αντίγραφα ασφαλείας "
             "βρίσκονται στον φάκελο backups της εφαρμογής.")
     if kind == "unknown":
         raise LaunchRefused(
-            "Η βιβλιοθήκη δεν άνοιξε: το αντίγραφο ασφαλείας της εκκίνησης δεν έγινε, και η αιτία δεν είναι από αυτές "
-            "που η εφαρμογή ξέρει ότι αφήνουν τη βιβλιοθήκη ανέπαφη. Δεν άλλαξε τίποτα. Η αιτία είναι γραμμένη στο "
+            "Η συλλογή δεν άνοιξε: το αντίγραφο ασφαλείας της εκκίνησης δεν έγινε, και η αιτία δεν είναι από αυτές "
+            "που η εφαρμογή ξέρει ότι αφήνουν τη συλλογή ανέπαφη. Δεν άλλαξε τίποτα. Η αιτία είναι γραμμένη στο "
             f"αρχείο καταγραφής. {retry}")
     if error.reason == "no_bundle":
         # No bundle records which startup migration the library last ran under, so an upgrade cannot be ruled out.
         raise LaunchRefused(
-            "Η βιβλιοθήκη δεν άνοιξε: δεν υπάρχει ακόμη κανένα αντίγραφο ασφαλείας της, και το πρώτο δεν έγινε: "
+            "Η συλλογή δεν άνοιξε: δεν υπάρχει ακόμη κανένα αντίγραφο ασφαλείας της, και το πρώτο δεν έγινε: "
             f"{cause}. Δεν άλλαξε τίποτα. {retry}")
     if _upgrade_pending(error.reason, catalog, root):
         raise LaunchRefused(
-            "Η βιβλιοθήκη χρειάζεται αναβάθμιση για αυτή την έκδοση, και πριν από κάθε αναβάθμιση γίνεται αντίγραφο "
+            "Η συλλογή χρειάζεται αναβάθμιση για αυτή την έκδοση, και πριν από κάθε αναβάθμιση γίνεται αντίγραφο "
             f"ασφαλείας. Το αντίγραφο δεν έγινε: {cause}. Δεν άλλαξε τίποτα. {retry}")
     if not OPEN_WITHOUT_DAILY_BACKUP:
         raise LaunchRefused(f"Το σημερινό αντίγραφο ασφαλείας δεν έγινε: {cause}. Πάτησε «Επανάληψη εκκίνησης».")
-    return (f"{cause[0].upper()}{cause[1:]}. Η βιβλιοθήκη άνοιξε κανονικά, χωρίς νέο αντίγραφο. "
+    return (f"{cause[0].upper()}{cause[1:]}. Η συλλογή άνοιξε κανονικά, χωρίς νέο αντίγραφο. "
             "Τα προηγούμενα αντίγραφα μένουν όπως ήταν. "
             + ("Ελευθέρωσε χώρο και άνοιξε ξανά την εφαρμογή για να γίνει." if kind == "space"
                else "Άνοιξε ξανά την εφαρμογή για να δοκιμάσει πάλι."))

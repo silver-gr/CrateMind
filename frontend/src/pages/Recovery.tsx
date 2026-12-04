@@ -225,8 +225,8 @@ export default function Recovery() {
               value={sort}
               onChange={setSort}
               options={{
-                families: "Οικογένειες συλλογών ↓",
-                raw_collections: "Ακατέργαστες συλλογές ↓",
+                families: "Οικογένειες λιστών ↓",
+                raw_collections: "Ακατέργαστες λίστες ↓",
                 wanted: "Ρητά wanted πρώτα",
                 soundcloud_plays: "Ελάχιστα παρατηρημένα plays στα συνδεδεμένα SoundCloud uploads ↑",
                 soundcloud_likes: "Ελάχιστα παρατηρημένα likes στα συνδεδεμένα SoundCloud uploads ↑",
@@ -298,7 +298,7 @@ export default function Recovery() {
             />
             <CollectionPicker value={collection} onChange={setCollection} />
             <label className="flex items-center gap-2 text-xs text-cm-muted">
-              Ελάχιστες συλλογές
+              Ελάχιστες λίστες
               <Input className="w-20" type="number" min="0" value={minimum} onChange={(e) => setMinimum(e.target.value)} />
             </label>
           </div>
@@ -313,11 +313,11 @@ export default function Recovery() {
           </details>
           <div className="flex flex-wrap items-center gap-2 border-t border-cm-border pt-3">
             <Input
-              aria-label="Όνομα συλλογής από ερώτημα"
+              aria-label="Όνομα λίστας από ερώτημα"
               wrapperClassName="min-w-60 flex-1"
               value={saveName}
               onChange={(e) => setSaveName(e.target.value)}
-              placeholder="Αποθήκευση αποτελεσμάτων σε νέα συλλογή…"
+              placeholder="Αποθήκευση αποτελεσμάτων σε νέα λίστα…"
               maxLength={200}
             />
             <Button size="sm" disabled={!saveName.trim() || loading || !!busy} onClick={save}>

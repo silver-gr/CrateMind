@@ -241,13 +241,13 @@ function AboutBody() {
         ref={rollRef}
         tabIndex={0}
         role="region"
-        aria-label="Η βιβλιοθήκη σου, οι μηχανές του CrateMind, συντελεστές και άδεια"
+        aria-label="Η συλλογή σου, οι μηχανές του CrateMind, συντελεστές και άδεια"
         className="cm-about-roll cm-about-rise scroll-fade-y space-y-7"
         style={rise(3)}
       >
         {numbers && (
           <section className="space-y-3">
-            <RollTitle>Η βιβλιοθήκη σου</RollTitle>
+            <RollTitle>Η συλλογή σου</RollTitle>
             <dl className="grid grid-cols-2 gap-y-3 sm:grid-cols-4">
               {([
                 ["Κομμάτια", numbers.tracks],

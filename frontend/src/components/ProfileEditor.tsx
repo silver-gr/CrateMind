@@ -268,7 +268,7 @@ export default function ProfileEditor({
             onClick={onAddToSet}
             disabled={!onAddToSet}
             className="disabled:pointer-events-auto disabled:cursor-not-allowed"
-            title={onAddToSet ? "Πρόσθεσε στο ενεργό set" : "Διάλεξε set στη βιβλιοθήκη πρώτα"}
+            title={onAddToSet ? "Πρόσθεσε στο ενεργό set" : "Διάλεξε set στα Αρχεία πρώτα"}
           >
             <Plus />
             Set

@@ -129,13 +129,13 @@ export default function KeyHarmony() {
             <EmptyState icon={TriangleAlert} title="Δεν φορτώθηκαν τα δεδομένα των keys" action={
               <Button variant="outline" onClick={() => setRevision((r) => r + 1)}>Δοκίμασε ξανά</Button>
             }>
-              Δεν ήταν δυνατή η σύνδεση με τη βιβλιοθήκη. Δοκίμασε ξανά για να δεις τις μετρήσεις.
+              Δεν ήταν δυνατή η σύνδεση με τη συλλογή. Δοκίμασε ξανά για να δεις τις μετρήσεις.
             </EmptyState>
           </div>
         ) : (
           <>
             <div className="grid grid-cols-3 gap-2 sm:gap-3">
-              <MetricCard className={METRIC_CLASS} label={<><span className="sm:hidden">Σύνολο</span><span className="hidden sm:inline">Tracks στη βιβλιοθήκη</span></>} value={fmt(stats?.total ?? 0)} icon={Music2} tone="cyan" loading={loading} />
+              <MetricCard className={METRIC_CLASS} label={<><span className="sm:hidden">Σύνολο</span><span className="hidden sm:inline">Tracks στη συλλογή</span></>} value={fmt(stats?.total ?? 0)} icon={Music2} tone="cyan" loading={loading} />
               <MetricCard className={METRIC_CLASS} label={<><span className="sm:hidden">Με key</span><span className="hidden sm:inline">Με αναγνωρίσιμο key</span></>} value={fmt(stats?.keyed ?? 0)} icon={KeyRound} tone="chartreuse" loading={loading} />
               <MetricCard className={METRIC_CLASS} label={<><span className="sm:hidden">Keys</span><span className="hidden sm:inline">Διαφορετικά keys</span></>} value={`${distinct}/24`} icon={Compass} tone="violet" loading={loading} />
             </div>
@@ -145,10 +145,10 @@ export default function KeyHarmony() {
             ) : stats && stats.total === 0 ? (
               // No track at all: how to add music. (The older words stay for a state that could not be read.)
               <EmptyLibraryGate>
-                <EmptyState icon={KeyRound} title="Η βιβλιοθήκη είναι κενή" action={
+                <EmptyState icon={KeyRound} title="Η συλλογή είναι κενή" action={
                   <SettingsLink to="/settings?section=folders" className={buttonVariants({ variant: "outline" })}>Άνοιγμα ρυθμίσεων</SettingsLink>
                 }>
-                  Πρόσθεσε τη βιβλιοθήκη σου από τις ρυθμίσεις για να εξερευνήσεις τα keys της.
+                  Πρόσθεσε τη συλλογή σου από τις ρυθμίσεις για να εξερευνήσεις τα keys της.
                 </EmptyState>
               </EmptyLibraryGate>
             ) : stats && stats.keyed === 0 ? (
@@ -163,7 +163,7 @@ export default function KeyHarmony() {
                   <div className="flex flex-col gap-5 lg:flex-row lg:items-center">
                     <div className="flex items-center gap-3 lg:max-w-72">
                       <Gauge value={coverage} size={60} tone="cyan" label={`${(coverage * 100).toLocaleString("el-GR", { maximumFractionDigits: 2 })}%`} className="shrink-0" />
-                      <div><h2 className="text-ui leading-5 font-semibold text-cm-text">Κάλυψη βιβλιοθήκης</h2><p className="mt-1 text-xs leading-relaxed text-cm-muted">Metadata πρώτα· μετά το key στο οποίο συμφωνούν δύο από τις αναλύσεις CrateMind, djay και Traktor. Τα keys της ανάλυσης είναι εκτιμήσεις.</p></div>
+                      <div><h2 className="text-ui leading-5 font-semibold text-cm-text">Κάλυψη συλλογής</h2><p className="mt-1 text-xs leading-relaxed text-cm-muted">Metadata πρώτα· μετά το key στο οποίο συμφωνούν δύο από τις αναλύσεις CrateMind, djay και Traktor. Τα keys της ανάλυσης είναι εκτιμήσεις.</p></div>
                     </div>
                     <dl className="grid flex-1 grid-cols-2 gap-4 sm:grid-cols-6">
                       {([["Από metadata", stats.metadata], ["Από djay", stats.djay], ["Από Traktor", stats.traktor ?? 0], ["Από ανάλυση ήχου", stats.analyzed], ["Χωρίς key", stats.missing], ["Μη αναγνωρίσιμη τιμή", stats.unrecognized]] as const).map(([label, value]) => (

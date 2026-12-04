@@ -48,7 +48,7 @@ COPY_ATTEMPTS = 3
 _RETRY_PAUSE_S = 0.5
 SAMPLE_LIMIT = 10
 
-BUSY_MESSAGE = "Το djay γράφει τη βιβλιοθήκη — κλείσε το djay και ξαναδοκίμασε"
+BUSY_MESSAGE = "Το djay γράφει τη συλλογή — κλείσε το djay και ξαναδοκίμασε"
 
 
 class DjayImportError(Exception):

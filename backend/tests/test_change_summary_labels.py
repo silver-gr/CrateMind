@@ -11,4 +11,4 @@ def test_tag_writes_has_its_own_greek_label(tmp_path, monkeypatch):
     values = {"local": {}, "incoming": {"tag_writes": [{"id": 1, "status": "done"}], "jobs_unlabelled": [{"id": 1}]}}
     monkeypatch.setattr(operations, "canonical_database_values", lambda path: values[path.parent.name])
     rows = {row["table"]: row["label"] for row in operations._change_summary(tmp_path / "local", tmp_path / "incoming")}
-    assert rows == {"tag_writes": "Εγγραφές tags σε αρχεία", "jobs_unlabelled": "Άλλα στοιχεία βιβλιοθήκης"}
+    assert rows == {"tag_writes": "Εγγραφές tags σε αρχεία", "jobs_unlabelled": "Άλλα στοιχεία συλλογής"}

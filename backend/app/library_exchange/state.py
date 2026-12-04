@@ -26,7 +26,7 @@ def atomic_json(path: Path, value: dict) -> None:
 def load_state(path: Path) -> dict:
     value = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(value, dict) or value.get("version") != 1:
-        raise ValueError("Μη έγκυρη κατάσταση ανταλλαγής βιβλιοθήκης.")
+        raise ValueError("Μη έγκυρη κατάσταση ανταλλαγής συλλογής.")
     return value
 
 

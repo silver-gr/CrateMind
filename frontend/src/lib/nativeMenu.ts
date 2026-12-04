@@ -17,7 +17,7 @@ const EXTRA: MenuScreen[] = [
 /**
  * The «Οθόνες» menu lists what the sidebar shows in this install and profile (its groups already filtered by
  * `visibleNavGroups` and relabelled for the profile), in the sidebar's order with sub-items after their parent, then the
- * extra pages, then «Ρυθμίσεις». So a page a new install lacks («Συλλογές» without an identity library) or a profile
+ * extra pages, then «Ρυθμίσεις». So a page a new install lacks («Πηγές» without an identity library) or a profile
  * hides is never offered. The shell's list before the page loads (BASE_SCREENS in native lib.rs) uses the same names.
  */
 export function menuScreens(groups: { items: NavItem[] }[]): MenuScreen[] {

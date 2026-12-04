@@ -319,7 +319,7 @@ export function IdentityLinker({
                 </p>
               ) : (
                 <fieldset className="space-y-2">
-                  <legend className="mb-2 text-sm font-medium">Ποια στοιχεία να εμφανίζονται στη βιβλιοθήκη;</legend>
+                  <legend className="mb-2 text-sm font-medium">Ποια στοιχεία να εμφανίζονται στη συλλογή;</legend>
                   {comparison.metadata_choices.map((choice, i) => (
                     <label key={choice.recording_id} className="flex items-start gap-2 text-sm">
                       <input

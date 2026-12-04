@@ -83,7 +83,7 @@ def resolve_desktop_paths(init: dict) -> DesktopPaths:
     resources = Path(init["paths"]["resources"]).resolve(strict=True)
     root.mkdir(parents=True, exist_ok=True)
     if root == resources or root.is_relative_to(resources):
-        raise ValueError("Η βιβλιοθήκη δεν μπορεί να αποθηκευτεί στους πόρους της εφαρμογής.")
+        raise ValueError("Η συλλογή δεν μπορεί να αποθηκευτεί στους πόρους της εφαρμογής.")
     for name in ("logs", "backups", "exports", "exchange", "datasets"):
         (root / name).mkdir(exist_ok=True)
     return DesktopPaths(root, resources, resources / "frontend", root / "desktop-config.json")

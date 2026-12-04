@@ -26,7 +26,7 @@ describe("recorder helpers", () => {
     expect(isFatal(new Error("Ο server δεν απαντά"))).toBe(false);
     expect(isFatal("x")).toBe(false);
     // Maintenance holds the library for a moment: retried, not the end of the set.
-    expect(isFatal(apiError(409, "Η βιβλιοθήκη είναι απασχολημένη", "dataset_busy"))).toBe(false);
+    expect(isFatal(apiError(409, "Η συλλογή είναι απασχολημένη", "dataset_busy"))).toBe(false);
     expect(isFatal(new DOMException("signal timed out", "TimeoutError"))).toBe(false);
   });
 

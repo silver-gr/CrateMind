@@ -41,7 +41,7 @@ def _dest(filename: str, default: str):
     for root in settings.roots:
         source = root.resolve()
         if out_dir.is_relative_to(source) or source.is_relative_to(out_dir):
-            raise HTTPException(422, "Ο φάκελος export πρέπει να βρίσκεται εκτός της μουσικής βιβλιοθήκης.")
+            raise HTTPException(422, "Ο φάκελος export πρέπει να βρίσκεται εκτός της μουσικής συλλογής.")
     destination = out_dir / name
     if destination.is_symlink() or destination.resolve().parent != out_dir:
         raise HTTPException(422, "Μη ασφαλής προορισμός export.")

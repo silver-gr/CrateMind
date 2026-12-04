@@ -79,7 +79,7 @@ export function TagCloudBody({
   if (tags.length === 0) {
     return (
       <EmptyState icon={Tags} title="Δεν υπάρχουν tags">
-        Πρόσθεσε tags στα tracks σου μέσα από τη Βιβλιοθήκη ή τον
+        Πρόσθεσε tags στα tracks σου μέσα από τα Αρχεία ή τον
         «Χαρακτηρισμό tracks».
       </EmptyState>
     );

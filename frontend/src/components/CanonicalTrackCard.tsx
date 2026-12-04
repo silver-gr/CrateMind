@@ -37,7 +37,7 @@ export default function CanonicalTrackCard({ value, soundcloud }: {
       )}
       <div className="flex flex-wrap gap-x-3 gap-y-1">
         <Link className="text-cm-cyan underline underline-offset-2" to={`/canonical?id=${encodeURIComponent(value.recording_id)}`}>
-          Συλλογές (<NumberCount value={collectionCount} />)
+          Λίστες (<NumberCount value={collectionCount} />)
         </Link>
         <Link className="text-cm-cyan underline underline-offset-2" to={`/provenance?recording=${encodeURIComponent(value.recording_id)}`}>
           Προέλευση

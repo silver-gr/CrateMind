@@ -117,7 +117,7 @@ describe("EnergyMaps source contract", () => {
   test("the therapy copy names the Library and the scan in Greek", () => {
     const therapy = page.slice(page.indexOf("  therapy: {"), page.indexOf("};", page.indexOf("  therapy: {")));
     expect(therapy).not.toMatch(/Library|import\/scan/);
-    expect(therapy).toContain("Κλικ σε μπάρα → Βιβλιοθήκη φιλτραρισμένη σε αυτή τη διέγερση.");
+    expect(therapy).toContain("Κλικ σε μπάρα → Αρχεία φιλτραρισμένα σε αυτή τη διέγερση.");
     expect(therapy).toContain("Κάνε σάρωση ή εισαγωγή");
   });
 

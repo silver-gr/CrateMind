@@ -204,7 +204,7 @@ export default function Artists() {
 
   const openLibrary = (name: string) => navigate("/library?q=" + encodeURIComponent(`artist:"${name}"`));
 
-  // A right-click on a card: the artist's tracks in the Library (as «Βιβλιοθήκη») and the name; the card itself is the review.
+  // A right-click on a card: the artist's tracks in the Library (as «Αρχεία») and the name; the card itself is the review.
   const artistMenu = {
     entries: (name: string) => artistMenuEntries(name, {
       openTracks: () => openLibrary(name),
@@ -386,7 +386,7 @@ function PlainArtistCard({ artist, confirmed, therapy, onLibrary }: { artist: Ar
           <h2 className="break-words text-sm font-semibold text-cm-text">{artist.canonical_name}</h2>
           <p className="mt-1 text-xs text-cm-faint">{artist.track_count.toLocaleString("el-GR")} {artist.track_count === 1 ? "κομμάτι" : "κομμάτια"}</p>
         </div>
-        <Button variant="outline" size="sm" onClick={onLibrary}>Βιβλιοθήκη</Button>
+        <Button variant="outline" size="sm" onClick={onLibrary}>Αρχεία</Button>
       </div>
       {confirmed && genre && <p className="mt-4 break-words text-lg font-semibold text-cm-text">{genre}</p>}
       <p className={confirmed && genre ? "mt-1 text-xs text-cm-cyan" : "mt-3 text-xs text-cm-muted"}>{line}</p>
@@ -410,7 +410,7 @@ function OneTrackArtists({ rows, error, therapy, onLibrary, menu }: {
             const genre = therapy ? null : row.confirmed_genre;
             return (
               <li key={row.id} className="[contain-intrinsic-size:auto_40px] [content-visibility:auto]">
-                <button type="button" data-artist-name={row.canonical_name} title={`${row.canonical_name} στη Βιβλιοθήκη`}
+                <button type="button" data-artist-name={row.canonical_name} title={`${row.canonical_name} στα Αρχεία`}
                   onClick={() => onLibrary(row.canonical_name)}
                   className="flex min-h-9 w-full cursor-pointer items-center gap-3 rounded-md px-2.5 py-1.5 text-left transition-[background-color] duration-150 hover:bg-cm-contrast/5 active:bg-cm-contrast/8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cm-cyan/60">
                   <span className="min-w-0 flex-1 truncate text-ui leading-5 font-medium text-cm-text">{row.canonical_name}</span>

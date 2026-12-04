@@ -126,7 +126,7 @@ def pattern_questions(resolution, inputs, decisions) -> list[dict]:
     pattern("not_act", "name:*music",
             "Ονόματα που τελειώνουν σε «Music»: δισκογραφική ή καλλιτέχνης;",
             ["A=δισκογραφική, όπως τώρα", "B=καλλιτέχνης"],
-            "Η βιβλιοθήκη τα δείχνει σήμερα ως δισκογραφικές", music)
+            "Η συλλογή τα δείχνει σήμερα ως δισκογραφικές", music)
     n20 = sorted(t for t, r in tr.items() if any(s.rule == "N20" and s.field == "pair" for s in r.trail)
                  and r.status in ("look", "none"))
     pattern("preference", "pref:release_note_bracket",
@@ -150,13 +150,13 @@ def pattern_questions(resolution, inputs, decisions) -> list[dict]:
             "Ο εκδότης δεν είναι ο λογαριασμός που ανέβασε το κομμάτι", with_rule("N23sc"))
     gen = sorted({t for t, r in tr.items() for s in r.trail if s.rule in ("C3", "C4") and s.field == "artist"})
     pattern("preference", "pref:spelling_without_library_vote",
-            "Ονόματα που η βιβλιοθήκη δεν γράφει πουθενά «καθαρά» (μόνο κεφαλαία ή μόνο μικρά): γράφονται όπως στο "
+            "Ονόματα που η συλλογή δεν γράφει πουθενά «καθαρά» (μόνο κεφαλαία ή μόνο μικρά): γράφονται όπως στο "
             "Spotify ή στο SoundCloud, αλλιώς με κεφαλαίο το πρώτο γράμμα;", [KEEP, "B=όπως γράφονται στο αρχείο"],
             "Ο κανόνας του πρώτου κεφαλαίου" + _examples(sorted(
                 {a["spelling"] for a in resolution.acts if a["rule"] in ("C3", "C4") and not a["doubt"]}), 12), gen)
     ties = [a for a in resolution.acts if a["tie"]]
     pattern("preference", "pref:streaming_spelling_tie",
-            "Δύο γραφές του ίδιου ονόματος έχουν ίσες ψήφους στη βιβλιοθήκη και το Spotify ή το SoundCloud γράφει τη "
+            "Δύο γραφές του ίδιου ονόματος έχουν ίσες ψήφους στη συλλογή και το Spotify ή το SoundCloud γράφει τη "
             "μία: κρατιέται αυτή;", ["A=ναι, η γραφή του Spotify ή του SoundCloud", "B=όχι, μένουν για ματιά"],
             "Χωρίς απάντηση αποφασίζει ο αριθμός των κομματιών και το όνομα μένει για ματιά"
             + _examples(sorted(a["spelling"] for a in ties), 12), with_acts({a["key"] for a in ties}))

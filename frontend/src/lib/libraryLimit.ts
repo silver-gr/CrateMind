@@ -42,7 +42,7 @@ export function cutNotice(shown: number, total: number | null, query: string): s
   const first = `Η λίστα δείχνει τα πρώτα ${greek.format(shown)}`
     + (total === null ? " κομμάτια· το σύνολο δεν μπόρεσε να μετρηθεί." : ` από ${greek.format(total)} κομμάτια.`);
   const reach = query.trim() ? " Στένεψε την αναζήτηση για να δεις τα υπόλοιπα." : " Γράψε στην αναζήτηση για να φτάσεις στα υπόλοιπα.";
-  return first + reach + " Η ταξινόμηση από τις στήλες και η ομαδοποίηση αφορούν μόνο όσα φαίνονται (για όλη τη βιβλιοθήκη: sort: στην αναζήτηση).";
+  return first + reach + " Η ταξινόμηση από τις στήλες και η ομαδοποίηση αφορούν μόνο όσα φαίνονται (για όλη τη συλλογή: sort: στην αναζήτηση).";
 }
 
 /** «Πρόσφατα» on the Dashboard: the newest tracks of the last 30 days, never the whole of a library scanned this month. */

@@ -100,7 +100,7 @@ function MovedTracksSection({ moved, reload }: { moved: MovedTracks; reload: () 
       <p className="mb-3 text-xs text-cm-muted">
         Tracks που λείπουν και έχουν δικά σου δεδομένα (προφίλ, tags, cues, sets, σημειώσεις, ιστορικό), δίπλα στο αρχείο που
         βρέθηκε με τον ίδιο ήχο και την ίδια διάρκεια. Αν επιβεβαιώσεις ένα ζευγάρι, τα δεδομένα περνούν στο νέο αρχείο και η
-        παλιά εγγραφή φεύγει από τη βιβλιοθήκη. Τίποτα δεν γίνεται αυτόματα και τα αρχεία δεν αλλάζουν.
+        παλιά εγγραφή φεύγει από τη συλλογή. Τίποτα δεν γίνεται αυτόματα και τα αρχεία δεν αλλάζουν.
       </p>
       {pairs.length === 0 ? (
         <p className="text-xs text-cm-muted">
@@ -202,7 +202,7 @@ export default function Duplicates() {
     load();
   }
 
-  // «Αφαίρεση από τη βιβλιοθήκη…» for a copy's record (never its file); both lists are read again after it.
+  // «Αφαίρεση από τη συλλογή…» for a copy's record (never its file); both lists are read again after it.
   const removal = useLibraryRemoval(load);
   type Copy = DuplicateGroup["tracks"][number];
   const copyName = (t: Copy) => (t.artist && t.title ? `${t.artist} – ${t.title}` : t.title || t.artist || t.absolute_path);
@@ -219,8 +219,8 @@ export default function Duplicates() {
     if (status === "resolved" && others.length > 0) {
       toast.success("Η ομάδα σημειώθηκε ως λυμένη", {
         description: others.length === 1
-          ? "Η εγγραφή του άλλου αντιγράφου μένει στη βιβλιοθήκη."
-          : `Οι εγγραφές των άλλων ${others.length.toLocaleString("el-GR")} αντιγράφων μένουν στη βιβλιοθήκη.`,
+          ? "Η εγγραφή του άλλου αντιγράφου μένει στη συλλογή."
+          : `Οι εγγραφές των άλλων ${others.length.toLocaleString("el-GR")} αντιγράφων μένουν στη συλλογή.`,
         duration: 15000,
         action: {
           label: others.length === 1 ? "Αφαίρεσή της…" : "Αφαίρεσή τους…",
@@ -259,7 +259,7 @@ export default function Duplicates() {
         icon={Boxes}
         title="Έλεγχος διπλοτύπων"
         count={`${groups.length.toLocaleString("el-GR")} ομάδες`}
-        subtitle="Τα αρχεία δεν διαγράφονται ούτε μετακινούνται. Διάλεξε master copy και σημείωσε την ομάδα ως λυμένη — το CrateMind καταγράφει μόνο την απόφαση. Με «Αφαίρεση…» φεύγει από τη βιβλιοθήκη η εγγραφή ενός αντιγράφου που δεν θέλεις, ποτέ το αρχείο του."
+        subtitle="Τα αρχεία δεν διαγράφονται ούτε μετακινούνται. Διάλεξε master copy και σημείωσε την ομάδα ως λυμένη — το CrateMind καταγράφει μόνο την απόφαση. Με «Αφαίρεση…» φεύγει από τη συλλογή η εγγραφή ενός αντιγράφου που δεν θέλεις, ποτέ το αρχείο του."
         actions={
           <Button onClick={runScan} disabled={scanning} variant="soft" size="sm">
             {scanning ? <Loader2 className="animate-spin" /> : <Crosshair />}
@@ -273,7 +273,7 @@ export default function Duplicates() {
           // An empty library says how to add music; with tracks in it, the search for duplicates has found none or has not run.
           <EmptyLibraryGate>
             <EmptyState icon={Boxes} title="Δεν υπάρχουν ομάδες διπλοτύπων">
-              Πάτησε «Εντοπισμός» για να ψάξει το CrateMind διπλότυπα στη βιβλιοθήκη σου.
+              Πάτησε «Εντοπισμός» για να ψάξει το CrateMind διπλότυπα στη συλλογή σου.
             </EmptyState>
           </EmptyLibraryGate>
         ) : (

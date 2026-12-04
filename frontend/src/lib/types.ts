@@ -887,7 +887,7 @@ export interface TasteConversionRun {
   field: "energy" | "set_role" | null;
   changes: TasteConversionChange[];
 }
-/** «Αφαίρεση από τη βιβλιοθήκη» (backend services/library_removal.py): records only, never a file. */
+/** «Αφαίρεση από τη συλλογή» (backend services/library_removal.py): records only, never a file. */
 export type LibraryRemovalScope =
   | { scope: "missing" }
   | { scope: "folder"; root_key: string }

@@ -33,10 +33,10 @@ describe("force-delete confirmation", () => {
   });
 
   test("a busy dataset never opens the force-delete dialog", async () => {
-    const error = await failWith({ detail: "Η βιβλιοθήκη ετοιμάζεται για μεταφορά. Δοκίμασε ξανά σε λίγο.", code: "dataset_busy" });
+    const error = await failWith({ detail: "Η συλλογή ετοιμάζεται για μεταφορά. Δοκίμασε ξανά σε λίγο.", code: "dataset_busy" });
     expect(needsForce(error)).toBe(false);
     // The person reads the Greek text alone; the status rides on the error (labels.ts apiError).
-    expect((error as Error).message).toBe("Η βιβλιοθήκη ετοιμάζεται για μεταφορά. Δοκίμασε ξανά σε λίγο.");
+    expect((error as Error).message).toBe("Η συλλογή ετοιμάζεται για μεταφορά. Δοκίμασε ξανά σε λίγο.");
     expect(errorStatus(error)).toBe(409);
   });
 });

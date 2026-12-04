@@ -674,7 +674,7 @@ export default function Library() {
   // The controller's set pad (Shift + SAMPLE pad 6) adds to this set from any page.
   useEffect(() => { setActiveSet(activeSetId !== null && activeSetTitle !== null ? { id: activeSetId, title: activeSetTitle } : null); }, [activeSetId, activeSetTitle]);
   const [bulkRequest, setBulkRequest] = useState(0);
-  // «Αφαίρεση από τη βιβλιοθήκη…» for the menu's track or the checked selection; the page follows TRACKS_REMOVED.
+  // «Αφαίρεση από τη συλλογή…» for the menu's track or the checked selection; the page follows TRACKS_REMOVED.
   const removal = useLibraryRemoval();
   const { menu: trackMenu, dialogs: trackMenuDialogs } = useTrackMenu({
     play: playFromTable,
@@ -756,7 +756,7 @@ export default function Library() {
                 <Input
                   ref={suggest.inputRef}
                   {...suggest.inputProps}
-                  aria-label="Αναζήτηση στη βιβλιοθήκη"
+                  aria-label="Αναζήτηση στη συλλογή"
                   value={query}
                   onChange={(e) => { setQuery(e.target.value); suggest.onInput(e); }}
                   onKeyDown={suggest.onKeyDown}
@@ -977,7 +977,7 @@ export default function Library() {
         <aside
           ref={inspectorRef}
           id="library-inspector"
-          aria-label="Εργαλεία και στοιχεία βιβλιοθήκης"
+          aria-label="Εργαλεία και στοιχεία συλλογής"
           tabIndex={-1}
           data-at-top="true"
           onScroll={(e) => markScrollEdges(e.currentTarget)}

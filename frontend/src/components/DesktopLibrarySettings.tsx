@@ -64,7 +64,7 @@ export function DesktopLibrarySettings({ connectedRoots }: { connectedRoots: str
     finally { setBusy(false); }
   }
 
-  // A group of the Settings window (Settings › «Βιβλιοθήκη»): heading and hairline, «Προσθήκη φακέλου» at its end.
+  // A group of the Settings window (Settings › «Συλλογή»): heading and hairline, «Προσθήκη φακέλου» at its end.
   return <SettingsCard
     title="Φάκελοι μουσικής σε αυτή τη συσκευή"
     action={<Button variant="outline" size="sm" disabled={!config || busy || restarting} onClick={() => void choose()}>Προσθήκη φακέλου</Button>}
@@ -84,7 +84,7 @@ export function DesktopLibrarySettings({ connectedRoots }: { connectedRoots: str
             <p className="break-all font-mono text-xs text-cm-text">{root.logical_prefix}</p>
             <p className="mt-1 break-all text-xs text-cm-muted">{status}{root.local_prefix ? ` · ${root.local_prefix}` : ""}</p>
             {held > 0 && <p className="mt-1 text-xs text-cm-amber">
-              {held === 1 ? "1 κομμάτι του μένει στη βιβλιοθήκη και δεν παίζει." : `${tracksText(held)} του μένουν στη βιβλιοθήκη και δεν παίζουν.`}
+              {held === 1 ? "1 κομμάτι του μένει στη συλλογή και δεν παίζει." : `${tracksText(held)} του μένουν στη συλλογή και δεν παίζουν.`}
             </p>}
           </div>
           {held > 0 && <Button variant="outline" size="sm" disabled={busy || restarting || removal.busy}
