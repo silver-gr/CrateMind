@@ -13,12 +13,9 @@ const SoftAurora = lazy(() => import("../SoftAurora"));
 const Scanner = lazy(() => import("../backgrounds/Scanner"));
 const Balatro = lazy(() => import("../backgrounds/Balatro"));
 const Threads = lazy(() => import("../backgrounds/Threads"));
-const Particles = lazy(() => import("../backgrounds/Particles"));
 const Aurora = lazy(() => import("../backgrounds/Aurora"));
 const PrismaticBurst = lazy(() => import("../backgrounds/PrismaticBurst"));
-const FaultyTerminal = lazy(() => import("../backgrounds/FaultyTerminal"));
 const Iridescence = lazy(() => import("../backgrounds/Iridescence"));
-const GradientASCII = lazy(() => import("../backgrounds/GradientASCII"));
 const Prism = lazy(() => import("../backgrounds/Prism"));
 const Waves = lazy(() => import("../backgrounds/Waves"));
 const Heatwave = lazy(() => import("../backgrounds/Heatwave"));
@@ -64,21 +61,12 @@ function SelectedRenderer({ background, light }: { background: BackgroundId; lig
     case "grainient": return <Grainient colors={["#071318", "#0e7490", "#2dd4bf", "#ccfbf1"]} angle={144} flow={0} bands={1} softness={1} silk={0.35} grainAmount={0.08} grainSize={1.2} grainAnimated={false} speed={0} interactive={false} clickSwirl={false} intro={false} lightMode={light} dpr={1} />;
     case "grainient-aurora": return <Grainient colors={["#05110f", "#065f46", "#34d399", "#ecfccb"]} angle={100} flow={1.1} bands={3} softness={1} silk={0.6} grainAmount={0.08} grainSize={1.2} grainAnimated speed={1} interactive={false} clickSwirl={false} intro={false} lightMode={light} dpr={1} />;
     case "threads": return <Threads color={light ? "#087e96" : "#06b6d4"} accentColor={light ? "#7a56bb" : "#b9e54c"} lineCount={90} amplitude={1.5} distance={1.1} speed={0.16} thickness={1.1} waves={3} enableMouseInteraction={false} parting={0} brightness={1.1} />;
-    case "particles": return <Particles particleCount={600} particleColors={light ? ["#087e96", "#809e26", "#7951c7"] : ["#06b6d4", "#b9e54c", "#a78bfa"]} speed={0.16} particleSpread={6} cameraDistance={30} particleBaseSize={4} sizeRandomness={0} alphaParticles moveParticlesOnHover={false} clickBurst={false} connections={false} intro={false} glow={0.35} twinkle={0.15} pixelRatio={1} lightMode={light} />;
     case "aurora": return <Aurora colorStops={["#06b6d4", "#b9e54c", "#8b5cf6"]} speed={0.18} amplitude={0.8} height={0.45} blend={0.65} layers={1} brightness={0.8} mouseInteraction={false} intro={false} lightMode={light} dpr={1} />;
     case "prismatic-burst": return <PrismaticBurst colors={[]} animationType="rotate3d" intensity={2.75} speed={0.7} zoom={1.65} rayWidth={1.45} twist={-0.95} mouseInteraction={false} clickBurst intro rayCount={6} distort={3.1} flow={0.7} centerFade={1.15} glow={0.55} grain={0.75} mouseStrength={0.6} fade={0.25} lightMode={light} dpr={1} />;
     // The upstream «vortex» and «prism» presets on the demo's defaults (presets/PrismaticBurst.js); prism is the spectrum (no colours) at intensity 1.6.
     case "prismatic-burst-vortex": return <PrismaticBurst colors={["#22d3ee", "#3b82f6", "#a5f3fc"]} animationType="rotate3d" intensity={2} speed={0.4} zoom={1} rayWidth={1} rayCount={0} distort={0} twist={1.6} flow={0.6} centerFade={1} glow={0} grain={0.8} mouseInteraction={false} clickBurst intro lightMode={light} dpr={1} />;
     case "prismatic-burst-prism": return <PrismaticBurst colors={[]} animationType="rotate3d" intensity={1.6} speed={0.5} zoom={1} rayWidth={1} rayCount={0} distort={0} twist={0} flow={0} centerFade={1} glow={0} grain={0.8} mouseInteraction={false} clickBurst intro lightMode={light} dpr={1} />;
-    case "faulty-terminal": return <FaultyTerminal tint="#26b910" glyphs="characters" scale={3.3} digitSize={1.25} timeScale={0.35} brightness={0.55} glow={0.6} persistence={0.5} mouseStrength={0.5} mouseGlow={0.6} curvature={0.15} vignette={0.25} clickEffect="glitch" scramble={0.6} scanlineIntensity={0.75} glitchAmount={3} flickerAmount={1.7} noiseAmp={1.3} chromaticAberration={3.1} mouseReact={false} lightMode={light} dpr={1} />;
-    case "gradient-ascii": return (
-      <>
-        <div className="cm-background-half cm-background-half--top"><GradientASCII colors={["#1e3fd8", "#f6f8ff", "#a5d8ff", "#38bdf8"]} shape="horizon" characters=" =+xX0S8#@" cellSize={18} density={0.8} mouseInteraction={false} clickEffect="none" lightMode={light} dpr={1} /></div>
-        <div className="cm-background-half cm-background-half--bottom"><GradientASCII colors={["#a855f7", "#6366f1", "#3b82f6", "#7c3aed"]} shape="rise" characters=" =+xX0S8#@" cellSize={22} density={0.8} variation={10} scrambleRadius={0.25} mouseInteraction={false} clickEffect="none" lightMode={light} dpr={1} /></div>
-      </>
-    );
     case "prism": return <Prism glow={1.5} colorFrequency={1.8} scale={3.2} height={6} baseWidth={3.4} animationType="3drotate" interactive={false} lightMode={light} dpr={1} />;
-    case "particles-warp": return <Particles particleColors={["#6366f1", "#a855f7", "#ffffff"]} particleCount={3620} particleSpread={12.5} speed={0.6} particleBaseSize={230} glow={1.75} twinkle={0.5} moveParticlesOnHover={false} hoverEffect="attract" sizeRandomness={2} shape="sparkle" depthOfField={1.05} connections connectionDistance={160} drift="forward" driftSpeed={2.4} alphaParticles variation={8} clickBurst={false} pixelRatio={1} lightMode={light} />;
     case "waves": return <Waves lineColor="#1610b9" accentColor={light ? "#65a30d" : "#84cc16"} spacing={6} amplitude={40} twist={0.65} speed={1.6} mouseRadius={175} mouseStrength={1} lineWidth={2.75} rotation={61} scale={0.45} variation={8} bounce={0.65} fade={0.1} lightMode={light} dpr={1} />;
     // Heatwave: the «mirage» preset in the app's colours, as supplied; pointer and click waves on (window listeners, so controls still get every click).
     case "heatwave": return <Heatwave colors={["#7b15d4", "#b37bff", "#00e0f5", "#0057dc"]} source="bottom" spacing={0.6} spread={1} heat={1} speed={0.5} mouseInteraction clickWave stretch={1.4} sharpness={1.6} shimmer={1} dpr={1} />;

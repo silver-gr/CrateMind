@@ -474,7 +474,8 @@ html, body, #root { height: 100%; }
    nav strip, the page's side panels and the dock, wherever the nav bar stands (the owner, 2026-12-03). The shell holds a
    macOS material behind the page; the body gives up its fill, and the app's background layer is masked to part strength
    everywhere but the page itself. The mask's layers, laid over each other: the title bar and everything under it at part
-   strength, the page and the top deck panel at full, and that panel's eight corner bits cut back out. The page is the shell's <main> column from under the title bar (the top deck panel
+   strength, the page and the top deck panel at full, and that panel's eight corner bits and the page's two bottom
+   ones cut back out. The page is the shell's <main> column from under the title bar (the top deck panel
    included), less a left panel that stands inside it (AppShell sets --cm-solid-*, lib/pageRail.tsx
    --cm-page-left-inline). The title bar keeps 0.12 of the background, where Heatwave at 0.3 and the Quiet Voids and
    Prismatic Burst · Vortex at 0.6 hid the desktop (the owner, 2026-12-03); around the page a background keeps 0.6, a vivid
@@ -487,7 +488,14 @@ html, body, #root { height: 100%; }
   --cm-see-through-title: linear-gradient(rgb(0 0 0 / var(--cm-see-through-top)), rgb(0 0 0 / var(--cm-see-through-top)));
   --cm-see-through-part: linear-gradient(rgb(0 0 0 / var(--cm-see-through-keep)), rgb(0 0 0 / var(--cm-see-through-keep)));
   --cm-solid-x: calc(var(--cm-solid-left, 0px) + var(--cm-page-left-inline, 0px));
-  --cm-solid-size: calc(var(--cm-solid-width, 100vw) - var(--cm-page-left-inline, 0px)) calc(var(--cm-solid-bottom, 100vh) - var(--cm-titlebar-height));
+  --cm-solid-w: calc(var(--cm-solid-width, 100vw) - var(--cm-page-left-inline, 0px));
+  --cm-solid-size: var(--cm-solid-w) calc(var(--cm-solid-bottom, 100vh) - var(--cm-titlebar-height));
+  /* The page's two bottom corners are rounded over the dock (the owner, 2026-12-04; AppShell sets --cm-solid-r, 0
+     while the page reaches the window's bottom, and <main> is clipped to the same curve below): their bits show the
+     dock's see-through, so a notch stands between the page's corner and the deck's own rounded one. */
+  --cm-page-c: var(--cm-solid-r, 0px);
+  --cm-page-by: calc(var(--cm-solid-bottom, 100vh) - var(--cm-page-c));
+  --cm-page-rx: calc(var(--cm-solid-x) + var(--cm-solid-w) - var(--cm-page-c));
   /* The top deck panel (lib/seeThrough.ts watchDeckPanelShape): its box keeps the whole background, less the square
      bits outside its rounded corners, which are cut back out (`exclude`) so they show what stands beside the panel.
      Without the panel every size here is 0. s: the screen's four corners; c: the facts row's four (both decks' sides
@@ -499,24 +507,42 @@ html, body, #root { height: 100%; }
   --cm-deck-c: var(--cm-deck-r, 0px);
   --cm-deck-sx: calc(var(--cm-deck-l) + var(--cm-deck-w, 0px) - var(--cm-deck-s));
   --cm-deck-cx: calc(var(--cm-deck-l) + var(--cm-deck-w, 0px) - var(--cm-deck-c));
+  /* The screen's two top bits lie under the title bar: where the panel reaches the window's edge on that side
+     (--cm-deck-edge-l / -r, 1 or 0) the bit takes the title bar's strength, so no darker notch stands under it (the
+     owner, 2026-12-04); beside a column it keeps the columns' strength. They are cut above the part layer (down to
+     nothing) and filled again with a bit of that strength. */
+  --cm-wedge-l: calc(var(--cm-see-through-keep) + (var(--cm-see-through-top) - var(--cm-see-through-keep)) * var(--cm-deck-edge-l, 0));
+  --cm-wedge-r: calc(var(--cm-see-through-keep) + (var(--cm-see-through-top) - var(--cm-see-through-keep)) * var(--cm-deck-edge-r, 0));
+  --cm-wedge-tl: radial-gradient(circle at 100% 100%, transparent calc(var(--radius-2xl) - 0.5px), rgb(0 0 0 / var(--cm-wedge-l)) var(--radius-2xl));
+  --cm-wedge-tr: radial-gradient(circle at 0 100%, transparent calc(var(--radius-2xl) - 0.5px), rgb(0 0 0 / var(--cm-wedge-r)) var(--radius-2xl));
   --cm-solid-ink: linear-gradient(#000, #000);
   --cm-corner-tl: radial-gradient(circle at 100% 100%, transparent calc(var(--radius-2xl) - 0.5px), #000 var(--radius-2xl));
   --cm-corner-tr: radial-gradient(circle at 0 100%, transparent calc(var(--radius-2xl) - 0.5px), #000 var(--radius-2xl));
   --cm-corner-bl: radial-gradient(circle at 100% 0, transparent calc(var(--radius-2xl) - 0.5px), #000 var(--radius-2xl));
   --cm-corner-br: radial-gradient(circle at 0 0, transparent calc(var(--radius-2xl) - 0.5px), #000 var(--radius-2xl));
-  --cm-mask-images: var(--cm-see-through-title), var(--cm-see-through-part),
+  /* Top to bottom: the title bar; the screen's two top bits, filled, then cut; everything under the title bar; the
+     screen's two bottom bits and the facts row's four; the page's two bottom bits; the deck panel's box; the page. */
+  --cm-mask-images: var(--cm-see-through-title),
+    var(--cm-wedge-tl), var(--cm-wedge-tr), var(--cm-corner-tl), var(--cm-corner-tr),
+    var(--cm-see-through-part),
+    var(--cm-corner-bl), var(--cm-corner-br),
     var(--cm-corner-tl), var(--cm-corner-tr), var(--cm-corner-bl), var(--cm-corner-br),
-    var(--cm-corner-tl), var(--cm-corner-tr), var(--cm-corner-bl), var(--cm-corner-br),
+    var(--cm-corner-bl), var(--cm-corner-br),
     var(--cm-solid-ink), var(--cm-solid-ink);
-  --cm-mask-sizes: 100% var(--cm-titlebar-height), 100% calc(100% - var(--cm-titlebar-height)),
+  --cm-mask-sizes: 100% var(--cm-titlebar-height),
     var(--cm-deck-s) var(--cm-deck-s), var(--cm-deck-s) var(--cm-deck-s), var(--cm-deck-s) var(--cm-deck-s), var(--cm-deck-s) var(--cm-deck-s),
+    100% calc(100% - var(--cm-titlebar-height)),
+    var(--cm-deck-s) var(--cm-deck-s), var(--cm-deck-s) var(--cm-deck-s),
     var(--cm-deck-c) var(--cm-deck-c), var(--cm-deck-c) var(--cm-deck-c), var(--cm-deck-c) var(--cm-deck-c), var(--cm-deck-c) var(--cm-deck-c),
+    var(--cm-page-c) var(--cm-page-c), var(--cm-page-c) var(--cm-page-c),
     var(--cm-deck-w, 0px) calc(var(--cm-deck-bottom, 0px) - var(--cm-deck-t)), var(--cm-solid-size);
-  --cm-mask-places: 0 0, 0 var(--cm-titlebar-height),
-    var(--cm-deck-l) var(--cm-deck-t), var(--cm-deck-sx) var(--cm-deck-t),
+  --cm-mask-places: 0 0,
+    var(--cm-deck-l) var(--cm-deck-t), var(--cm-deck-sx) var(--cm-deck-t), var(--cm-deck-l) var(--cm-deck-t), var(--cm-deck-sx) var(--cm-deck-t),
+    0 var(--cm-titlebar-height),
     var(--cm-deck-l) calc(var(--cm-deck-mid, 0px) - var(--cm-deck-s)), var(--cm-deck-sx) calc(var(--cm-deck-mid, 0px) - var(--cm-deck-s)),
     var(--cm-deck-l) var(--cm-deck-mid, 0px), var(--cm-deck-cx) var(--cm-deck-mid, 0px),
     var(--cm-deck-l) calc(var(--cm-deck-bottom, 0px) - var(--cm-deck-c)), var(--cm-deck-cx) calc(var(--cm-deck-bottom, 0px) - var(--cm-deck-c)),
+    var(--cm-solid-x) var(--cm-page-by), var(--cm-page-rx) var(--cm-page-by),
     var(--cm-deck-l) var(--cm-deck-t), var(--cm-solid-x) var(--cm-titlebar-height);
   -webkit-mask-image: var(--cm-mask-images);
   mask-image: var(--cm-mask-images);
@@ -526,9 +552,11 @@ html, body, #root { height: 100%; }
   mask-size: var(--cm-mask-sizes);
   -webkit-mask-position: var(--cm-mask-places);
   mask-position: var(--cm-mask-places);
-  -webkit-mask-composite: source-over, source-over, xor, xor, xor, xor, xor, xor, xor, xor, source-over, source-over;
-  mask-composite: add, add, exclude, exclude, exclude, exclude, exclude, exclude, exclude, exclude, add, add;
+  -webkit-mask-composite: source-over, source-over, source-over, xor, xor, source-over, xor, xor, xor, xor, xor, xor, xor, xor, source-over, source-over;
+  mask-composite: add, add, add, exclude, exclude, add, exclude, exclude, exclude, exclude, exclude, exclude, exclude, exclude, add, add;
 }
+/* <main> is clipped to the page's rounded bottom corners, so its own fill and content end on the same curve. */
+:root[data-see-through] [data-page-main] { border-radius: 0 0 var(--cm-solid-r, 0px) var(--cm-solid-r, 0px); }
 :root[data-see-through] .cm-background[data-vivid] { --cm-see-through-keep: 0.3; }
 :root[data-see-through] .cm-background[data-airy] { --cm-see-through-top: 0.6; }
 /* Fills in steps, the owner's (2026-12-03): fields, selects, tab tracks, heads, the query bar and every card, the side

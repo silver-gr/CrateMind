@@ -118,6 +118,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
       root.setProperty("--cm-solid-left", `${Math.round(page.left)}px`);
       root.setProperty("--cm-solid-width", `${Math.round(page.width)}px`);
       root.setProperty("--cm-solid-bottom", `${Math.round(page.bottom)}px`);
+      // The page's bottom corners are rounded over the dock, never against the window's own bottom edge.
+      root.setProperty("--cm-solid-r", page.bottom < window.innerHeight - 1 ? "var(--radius-2xl)" : "0px");
       setWidths(prev => (prev.column === column && prev.left === left && prev.right === right ? prev : { column, left, right }));
     };
     measure(); // before the first paint, so the dock never starts in the wrong place
@@ -217,7 +219,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           {/* Between the side columns (over the rail too in a narrow column): the lanes, and so the playhead, centre on the width left. */}
           {twoDeck && deckViewPosition === "top" && <div className={cn("min-w-0 [grid-row:1]", railTop ? "[grid-column:2]" : "[grid-column:2/4]")}><DeckViewSlot dockHeight={stackHeight} onHeight={IGNORE_PANEL_HEIGHT} position="top" /></div>}
           {/* ground over the aurora so page text stays legible */}
-          <main ref={mainRef} className="min-h-0 min-w-0 overflow-hidden bg-cm-bg/30 [grid-area:2/2] light:bg-transparent">
+          <main ref={mainRef} data-page-main className="min-h-0 min-w-0 overflow-hidden bg-cm-bg/30 [grid-area:2/2] light:bg-transparent">
             <PageRailContext.Provider value={rail}><PageLeftRailContext.Provider value={leftRail}>{children}</PageLeftRailContext.Provider></PageRailContext.Provider>
           </main>
           <div ref={railHost} data-page-rail className={cn("flex min-h-0 [grid-column:3] [&>*>*]:rounded-t-2xl", railRows)} />

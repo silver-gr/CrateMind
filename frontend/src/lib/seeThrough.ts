@@ -47,7 +47,7 @@ export function useSeeThroughChrome(): void {
   }, []);
 }
 
-const DECK_SHAPE = ["--cm-deck-w", "--cm-deck-top", "--cm-deck-mid", "--cm-deck-bottom", "--cm-deck-r", "--cm-deck-screen-r"] as const;
+const DECK_SHAPE = ["--cm-deck-w", "--cm-deck-top", "--cm-deck-mid", "--cm-deck-bottom", "--cm-deck-r", "--cm-deck-screen-r", "--cm-deck-edge-l", "--cm-deck-edge-r"] as const;
 
 /**
  * The top deck panel's shape, for the see-through mask (index.css): the background stays whole under the panel, but
@@ -55,6 +55,8 @@ const DECK_SHAPE = ["--cm-deck-w", "--cm-deck-top", "--cm-deck-mid", "--cm-deck-
  * row's two left ones), where a plain rectangle of background showed dark against the see-through beside it (the
  * owner, 2026-12-04). It writes the panel's width, top and bottom and the screen's bottom edge (the panel's top when
  * the screen is folded away), and follows their sizes; the panel's left edge is the page column's (`--cm-solid-left`).
+ * It also says on which sides the panel reaches the window's edge (`--cm-deck-edge-l` / `-r`, 1 or 0): there the
+ * screen's top bit has only the title bar beside it and takes its strength.
  * Returns what stops it and removes them.
  */
 export function watchDeckPanelShape(panel: HTMLElement | null): (() => void) | undefined {
@@ -70,6 +72,8 @@ export function watchDeckPanelShape(panel: HTMLElement | null): (() => void) | u
     root.setProperty("--cm-deck-bottom", px(box.bottom));
     root.setProperty("--cm-deck-r", "var(--radius-2xl)");
     root.setProperty("--cm-deck-screen-r", screen ? "var(--radius-2xl)" : "0px");
+    root.setProperty("--cm-deck-edge-l", box.left <= 1 ? "1" : "0");
+    root.setProperty("--cm-deck-edge-r", box.right >= window.innerWidth - 1 ? "1" : "0");
   };
   note();
   const observer = new ResizeObserver(note);

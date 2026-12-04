@@ -13,7 +13,7 @@
   const unverified=message=>Object.assign(Error(message),{unverified:true});
   // Fixed UI-only background acceptance. No caller-supplied script, selectors, or
   // preferences enter this probe; the existing fixture-only Rust gate owns access.
-  const backgroundIds=['soft-aurora','scanner','grainient','grainient-aurora','threads','particles','aurora','prismatic-burst','faulty-terminal','iridescence'];
+  const backgroundIds=['soft-aurora','scanner','grainient','grainient-aurora','threads','aurora','prismatic-burst','iridescence'];
   let backgroundDeadline=budgetDeadline;
   // Settings is a modal window (components/SettingsDialog.tsx, portalled outside <main>); its picker is in «Εμφάνιση».
   const settingsWindow=()=>Array.from(document.querySelectorAll('[role="dialog"][data-state="open"]')).find(node=>Array.from(node.querySelectorAll('h1')).some(h1=>h1.textContent.includes('Ρυθμίσεις')));
