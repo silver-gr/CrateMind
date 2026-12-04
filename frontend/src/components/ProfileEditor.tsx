@@ -51,18 +51,20 @@ export const SUBSTYLES = [
   "darkpsy", "forest", "hi-tech", "psycore", "zenonesque",
 ];
 
-/** Typical BPM range and a one-line description per substyle, shown in the picker's (i) tooltip. */
+/** Typical BPM range and a short description per substyle, shown in the picker's tooltips. Psytrance, Prog-psy, Full-On,
+ *  Twilight, Darkpsy, Forest and Hi-Tech were rewritten from sources on 2026-12-04 (.omc/research/subgenres-2026-12-04);
+ *  the other five wait for the owner (he holds little of that music). The ranges are typical, not limits. */
 export const SUBSTYLE_INFO: Record<string, { bpm: string; description: string }> = {
   "goa": { bpm: "135–150", description: "Η ρίζα του psytrance: μελωδικά, ψυχεδελικά leads, ανατολίτικες κλίμακες, acid γραμμές." },
-  "psytrance": { bpm: "138–148", description: "Το γενικό, κλασικό psytrance, χωρίς πιο συγκεκριμένο υποείδος." },
-  "prog-psy": { bpm: "130–142", description: "Πιο αργό και υπνωτικό: σταδιακό χτίσιμο, groove και βαθύ μπάσο αντί για μεγάλες μελωδίες." },
-  "full-on": { bpm: "140–148", description: "Ενεργητικό και μελωδικό: rolling bassline, δυνατά leads, peak χορός." },
+  "psytrance": { bpm: "138–150", description: "Ο κεντρικός ήχος των festival, ανάμεσα σε prog και full-on: ίσιο, οδηγό μπάσο και φουτουριστικοί FM ήχοι. Εδώ και ό,τι δεν έχει πιο συγκεκριμένο υποείδος." },
+  "prog-psy": { bpm: "130–140", description: "Πιο αργό και υπνωτικό: μετράνε το groove και η ροή που χτίζεται σταδιακά, με βαθύ μπάσο αντί για μεγάλες μελωδίες. Εδώ και το offbeat μπάσο." },
+  "full-on": { bpm: "140–148", description: "Ενεργητικό και μελωδικό, για τις ώρες αιχμής: μπάσο που «κυλάει» και αλλάζει νότες, δυνατά leads, θετική διάθεση. Η σχολή του Ισραήλ." },
   "morning-full-on": { bpm: "140–148", description: "Φωτεινό, ευφορικό full-on για πρωινά set." },
   "night-full-on": { bpm: "145–152", description: "Πιο σκοτεινό και επιθετικό full-on, βαρύτερα effects, για νυχτερινά set." },
-  "twilight": { bpm: "145–155", description: "Ανάμεσα σε full-on και dark: σκοτεινή ατμόσφαιρα με μελωδικά στοιχεία." },
-  "darkpsy": { bpm: "148–165+", description: "Σκοτεινό, χαοτικό, πειραματικό: παράξενοι ήχοι, ελάχιστη μελωδία." },
-  "forest": { bpm: "148–160", description: "Οργανικό και ατμοσφαιρικό: ήχοι δάσους, glitchy υφές, σκοτεινή ψυχεδέλεια." },
-  "hi-tech": { bpm: "170–220+", description: "Πολύ γρήγορο και τεχνικό: μικρο-ήχοι, ακρίβεια, συνεχής ροή." },
+  "twilight": { bpm: "145–150", description: "Ο σκοτεινός δίδυμος του full-on: το ίδιο γρήγορο μπάσο και leads, με πιο χαμηλές νότες και στριφνούς, συνθετικούς ήχους. Για τις νυχτερινές ώρες· η σχολή της Νότιας Αφρικής." },
+  "darkpsy": { bpm: "145–160+", description: "Το βαρύ άκρο: σκοτεινό και ψυχρό, με τεχνητούς, «εξωγήινους» ήχους, παραφωνίες και δείγματα από ταινίες τρόμου· ελάχιστη μελωδία. Γερμανία και Ρωσία, μετά το 2003." },
+  "forest": { bpm: "148–160", description: "Συγγενές με το darkpsy, αλλά οργανικό: ήχοι φύσης, ατμόσφαιρα σκοτεινού δάσους, εφέ που βουίζουν σαν σμήνος. Κυλάει σχεδόν χωρίς breaks. Σκανδιναβική σχολή." },
+  "hi-tech": { bpm: "170–200+", description: "Πολύ γρήγορο και υπερκινητικό: μεταλλικοί, glitchy ήχοι που αλλάζουν συνεχώς πάνω σε ασταμάτητο μπάσο. Πιο παιχνιδιάρικο από το psycore." },
   "psycore": { bpm: "180–250+", description: "Ακραίο tempo και ένταση: θορυβώδες, βίαιο, πειραματικό." },
   "zenonesque": { bpm: "125–140", description: "Minimal και groovy: funky μπάσα, λεπτομερείς υφές (από το ύφος της Zenon Records)." },
 };

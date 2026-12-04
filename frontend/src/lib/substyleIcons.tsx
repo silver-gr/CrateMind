@@ -6,12 +6,30 @@ import type { AppIcon, AppIconProps } from "./icons";
  * line style (24 px box, stroke 1.5, round ends; solid parts where the idea is a solid: the full sun, the dark half,
  * the slit pupil). Claude drew them on 2026-12-04, when the owner gave it a free hand ("leave your mark"). The three
  * Full-On marks and Twilight are one family (sun, sunrise, moon, half and half); the rest stand alone. They take an
- * icon's props and inherit the text colour. Exported through lib/icons.ts as SUBSTYLE_ICON.
+ * icon's props. Each is drawn in its sub-genre's colour (SUBSTYLE_HUE; the owner asked for one on 2026-12-04) unless
+ * given a `color`: `color="inherit"` is the text colour. Exported through lib/icons.ts as SUBSTYLE_ICON.
  */
+/**
+ * Each sub-genre's hue on the OKLCH wheel, chosen for what the style is (and so its glyph): saffron for Goa, violet
+ * for Psytrance (the scene's colour, and the app's), deep blue for Prog-psy, sun yellow for Full-On with a sunrise
+ * orange and a night indigo beside it, dusk pink for Twilight, crimson for Darkpsy, green for Forest, electric cyan
+ * for Hi-Tech, acid lime for Psycore, a quiet teal for Zenonesque. No two are nearer than 20 degrees. The lightness
+ * and chroma are the theme's (`--cm-substyle-ink` in index.css: a darker set on light), so the twelve read as one set.
+ */
+export const SUBSTYLE_HUE: Record<string, number> = {
+  "goa": 72, "psytrance": 300, "prog-psy": 245, "full-on": 95, "morning-full-on": 50, "night-full-on": 275,
+  "twilight": 335, "darkpsy": 25, "forest": 150, "hi-tech": 205, "psycore": 125, "zenonesque": 178,
+};
+
+/** A sub-genre's colour in the current theme, or nothing for a value outside the list. */
+export const substyleColor = (key: string): string | undefined =>
+  key in SUBSTYLE_HUE ? `oklch(var(--cm-substyle-ink) ${SUBSTYLE_HUE[key]})` : undefined;
+
 function glyph(key: string, body: ReactNode): AppIcon {
-  const Icon = forwardRef<SVGSVGElement, AppIconProps>(({ size = 24, color = "currentColor", stroke: _stroke, strokeWidth = 1.5, title: _title, ...props }, ref) => (
-    <svg ref={ref} xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} color={color}
-      strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" data-substyle-icon={key} {...props}>
+  // The colour goes in `style`: a presentation attribute cannot hold a var().
+  const Icon = forwardRef<SVGSVGElement, AppIconProps>(({ size = 24, color, stroke: _stroke, strokeWidth = 1.5, title: _title, style, ...props }, ref) => (
+    <svg ref={ref} xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" data-substyle-icon={key} style={{ color: color ?? substyleColor(key), ...style }} {...props}>
       {body}
     </svg>
   ));

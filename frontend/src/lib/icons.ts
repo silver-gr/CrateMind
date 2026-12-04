@@ -135,4 +135,4 @@ export type { IconProps as AppIconProps } from "@tabler/icons-react";
 // Our own two (lib/panelIcons.tsx), under the names the pack used.
 export { DjController, PanelLeft, PanelRight } from "./panelIcons";
 // One glyph per sub-genre (lib/substyleIcons.tsx).
-export { SUBSTYLE_ICON } from "./substyleIcons";
+export { SUBSTYLE_HUE, SUBSTYLE_ICON, substyleColor } from "./substyleIcons";

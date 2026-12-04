@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
-import { SUBSTYLE_ICON } from "../src/lib/icons";
+import { SUBSTYLE_HUE, SUBSTYLE_ICON, substyleColor } from "../src/lib/icons";
 import { ProfileSelect } from "../src/components/ProfileSelect";
 import { TooltipProvider } from "../src/components/ui/tooltip";
 
@@ -33,6 +33,28 @@ describe("sub-genre glyphs", () => {
     expect(new Set(drawn).size).toBe(drawn.length);
   });
 
+  test("each sub-genre has a hue of its own, at least 20 degrees from every other, in the theme's lightness and chroma", () => {
+    const keys = substyles();
+    expect(Object.keys(SUBSTYLE_HUE).sort()).toEqual([...keys].sort());
+    const hues = Object.values(SUBSTYLE_HUE);
+    for (const [i, a] of hues.entries()) for (const b of hues.slice(i + 1)) {
+      const apart = Math.abs(a - b) % 360;
+      expect(Math.min(apart, 360 - apart)).toBeGreaterThanOrEqual(20);
+    }
+    expect(substyleColor("forest")).toBe("oklch(var(--cm-substyle-ink) 150)");
+    expect(substyleColor("an older value")).toBeUndefined();
+    // Both themes define the ink, the light one darker.
+    const inks = [...src("index.css").matchAll(/--cm-substyle-ink: (0\.\d+) (0\.\d+);/g)].map(match => Number(match[1]));
+    expect(inks.length).toBe(2);
+    expect(inks[1]).toBeLessThan(inks[0]);
+  });
+
+  test("a glyph is drawn in its sub-genre's colour unless given one", () => {
+    const Forest = SUBSTYLE_ICON.forest;
+    expect(renderToStaticMarkup(<Forest />)).toContain("color:oklch(var(--cm-substyle-ink) 150)");
+    expect(renderToStaticMarkup(<Forest color="inherit" />)).toContain("color:inherit");
+  });
+
   test("the module takes its types from lib/icons and no glyph from the pack", () => {
     expect(src("lib/substyleIcons.tsx")).not.toMatch(/from "(lucide-react|@tabler\/icons-react)"/);
   });
@@ -49,5 +71,8 @@ describe("sub-genre glyphs", () => {
     const select = src("components/ProfileSelect.tsx");
     expect(select).toContain('mark(o, "size-4") ?? <Info className="h-3 w-3" />');
     expect(select).toContain('mark(key, "size-3.5 shrink-0")');
+    // The closed select shows the chosen value's glyph.
+    expect(render(SUBSTYLE_ICON)).toContain('data-substyle-icon="goa"');
+    expect(render()).not.toContain("data-substyle-icon");
   });
 });

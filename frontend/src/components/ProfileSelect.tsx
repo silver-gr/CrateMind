@@ -31,7 +31,7 @@ export function ProfileSelect({
   format?: (v: string) => string;
   /** Optional per-option BPM range + description, listed in an (i) tooltip next to the label. */
   info?: Record<string, { bpm: string; description: string }>;
-  /** Optional glyph per option (the sub-genres' SUBSTYLE_ICON): it stands for the option's (i) and beside its name in the list of texts. */
+  /** Optional glyph per option (the sub-genres' SUBSTYLE_ICON): it stands for the option's (i), beside its name in the list of texts and before the chosen value. */
   icons?: Record<string, AppIcon>;
 }) {
   const mark = (key: string, className: string) => {
@@ -64,7 +64,9 @@ export function ProfileSelect({
       </div>
       <Select value={value} onValueChange={onChange}>
         <SelectTrigger className="w-full min-w-0 text-sm text-cm-text focus-visible:border-cm-cyan/40 focus-visible:ring-cm-cyan/30 [&>[data-slot=select-value]]:min-w-0">
-          <SelectValue placeholder={placeholder} />
+          <SelectValue placeholder={placeholder}>
+            {value && icons?.[value] ? <span className="flex min-w-0 items-center gap-2">{mark(value, "size-4 shrink-0")}<span className="truncate">{format(value)}</span></span> : undefined}
+          </SelectValue>
         </SelectTrigger>
         <SelectContent>
           {options.map((o) => (
@@ -74,7 +76,7 @@ export function ProfileSelect({
               leading={info?.[o] && (
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <span role="img" aria-label={`${valueLabel(o)}: ${info[o].bpm} BPM. ${info[o].description}`} className={cn("inline-flex cursor-help hover:text-cm-text", icons?.[o] ? "text-cm-muted" : "text-cm-faint")}>
+                    <span role="img" aria-label={`${valueLabel(o)}: ${info[o].bpm} BPM. ${info[o].description}`} className={cn("inline-flex cursor-help", !icons?.[o] && "text-cm-faint hover:text-cm-text")}>
                       {mark(o, "size-4") ?? <Info className="h-3 w-3" />}
                     </span>
                   </TooltipTrigger>

@@ -212,6 +212,8 @@
      on 2026-12-01, the dark set's lit bands stood out less than an empty band on a light panel (1.2 to 2.5 to 1). */
   --cm-meter-ramp1: 0.85 0.17;
   --cm-meter-ramp2: 0.70 0.19;
+  /* A sub-genre glyph's lightness and chroma (lib/substyleIcons.tsx gives each sub-genre its hue). */
+  --cm-substyle-ink: 0.80 0.15;
   --cm-heat-l0: 0.34;
   --cm-heat-l1: 0.22;
   --cm-heat-a0: 0.18;
@@ -334,6 +336,7 @@
   --cm-track: oklch(0.21 0.012 274 / 0.12);
   --cm-meter-ramp1: 0.60 0.15;
   --cm-meter-ramp2: 0.50 0.19;
+  --cm-substyle-ink: 0.52 0.16;
   --cm-heat-l0: 0.95;
   --cm-heat-l1: -0.25;
   --cm-heat-a0: 1;
