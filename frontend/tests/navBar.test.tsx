@@ -25,7 +25,7 @@ describe("where the nav bar stands", () => {
   test("the shell pads its grid and moves its toasts by the placement", () => {
     const shell = read("../src/components/layout/AppShell.tsx");
     expect(shell).toContain("const [nav, setNav] = useState<NavPlacement>(NAV_NONE);");
-    expect(shell).toContain("const toastBottom = rightDown ? 16 : totalHeight + 16 + nav.lift;");
+    expect(shell).toContain("const toastBottom = rightDown || windowOpen ? 16 : totalHeight + 16 + nav.lift;");
     expect(shell).toContain("style={nav.right ? { paddingRight: nav.right } : undefined}");
   });
 });

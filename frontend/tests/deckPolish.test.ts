@@ -41,11 +41,14 @@ describe("deck hardware look", () => {
     const toaster = shell.slice(shell.indexOf("<Toaster"), shell.indexOf("toastOptions"));
     expect(toaster).toContain('position="bottom-right"');
     // 16 px from the right edge, and clear of the nav bar while it is pinned there.
-    expect(toaster).toContain("offset={{ bottom: toastBottom, right: 16 + nav.right }}");
+    expect(toaster).toContain("offset={{ bottom: toastBottom, right: toastRight }}");
     // Over the dock where it reaches the right edge; where the right panel's column runs down beside it, in the
     // window's own corner and no wider than that column.
-    expect(shell).toContain("const toastBottom = rightDown ? 16 : totalHeight + 16 + nav.lift;");
-    expect(shell).toContain('const toastCap = rightDown ? `${Math.max(320, Math.round(widths.right) - 32)}px` : "440px";');
+    // Under the Settings window or the command palette the dock is dimmed: the window's own corner, 16 px each way.
+    expect(shell).toContain("const windowOpen = useAnyWindowOpen();");
+    expect(shell).toContain("const toastBottom = rightDown || windowOpen ? 16 : totalHeight + 16 + nav.lift;");
+    expect(shell).toContain("const toastRight = windowOpen ? 16 : 16 + nav.right;");
+    expect(shell).toContain('const toastCap = rightDown && !windowOpen ? `${Math.max(320, Math.round(widths.right) - 32)}px` : "440px";');
     // The toaster is 820 px wide; a toast stops at the cap unless it asks for more (the deck-restore question does).
     expect(toaster).toContain('"--width": "min(820px, calc(100vw - 2rem))", "--cm-toast-cap": toastCap');
     expect(shell).toContain('"cm-toast glass-strong backdrop-blur-[4px] ml-auto flex w-fit max-w-[min(var(--cm-toast-cap),100%)]');

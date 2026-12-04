@@ -76,7 +76,7 @@ export function FxPresetList({ presetId, noBpm, buttons = null, assignable = fal
     const marks = buttons ? buttonsHolding(buttons, p.id).map(i => FX_BUTTON_LABELS[i]) : [];
     return (
       <CommandItem key={value} value={value} data-fx-id={p.id} keywords={[p.name, familyLabel(p), p.line]} disabled={blocked}
-        title="Ctrl+D: αγαπημένο" onSelect={() => onChoose(p.id)} className="group/fx items-center gap-2 py-1.5 pr-1">
+        onSelect={() => onChoose(p.id)} className="group/fx items-center gap-2 py-1.5 pr-1">
         {/* The deck's current preset: a dot in the deck colour; the slot stays for every row so the names line up. */}
         <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", current ? "bg-[var(--deck)]" : "bg-transparent")} />
         <span className="min-w-0 flex-1">
@@ -92,9 +92,9 @@ export function FxPresetList({ presetId, noBpm, buttons = null, assignable = fal
         {marks.length > 0 && <span aria-hidden title={`${marks.length > 1 ? "Κουμπιά" : "Κουμπί"} FX ${marks.join(", ")} του controller`}
           className="shrink-0 rounded border border-cm-line/30 px-1 font-mono text-legend leading-4 text-cm-muted">{marks.join("·")}</span>}
         {/* Pointer only (cmdk keeps focus in the field): the keyboard uses Ctrl+D, and the option's text carries the state,
-            so the button is hidden from screen readers. Clickable even on a disabled item. */}
+            so the button is hidden from screen readers. Clickable even on a disabled item. Neither the row nor the star
+            has a tooltip (the owner, 2026-12-04: one was on screen wherever the pointer rested in the list). */}
         <button type="button" tabIndex={-1} aria-hidden aria-pressed={fav} aria-label={fav ? "Αφαίρεση από τα αγαπημένα" : "Στα αγαπημένα"}
-          title={fav ? "Αφαίρεση από τα αγαπημένα" : "Στα αγαπημένα"}
           onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); toggleFavourite(p.id); }}
           className={cn("pointer-events-auto flex size-7 shrink-0 items-center justify-center rounded-md outline-none transition-[color,opacity,scale] duration-150 ease-out hover:bg-cm-contrast/10 motion-safe:active:scale-[0.9]",
             fav ? "text-cm-amber" : "text-cm-faint opacity-0 group-hover/fx:opacity-100 group-data-[selected=true]/fx:opacity-100 [@media(hover:none)]:opacity-100")}>

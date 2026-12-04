@@ -270,7 +270,9 @@ describe('FX picker', () => {
     expect(items(html)).toHaveLength(76);
     expect(html.split('>Echo<span class="sr-only"> (επιλεγμένο)</span>')).toHaveLength(3);
     expect(html).toContain('placeholder="Αναζήτηση εφέ…"');
-    expect(html).toContain('title="Ctrl+D: αγαπημένο"');
+    // No tooltip on a row or on its star: one stood on screen wherever the pointer rested in the list.
+    expect(html).not.toContain('title="Ctrl+D');
+    expect(html).not.toContain('αγαπημένα" title=');
     expect(html).toContain('aria-label="Αφαίρεση από τα αγαπημένα"');
     expect(html).toContain('aria-label="Στα αγαπημένα"');
     // Screen readers hear the favourite state from the option's own text; the pointer-only star is hidden from them.

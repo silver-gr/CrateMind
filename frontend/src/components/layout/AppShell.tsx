@@ -39,6 +39,7 @@ import { useMasterHostWatcher } from "../../lib/masterHost";
 import { useFxRack } from "../../lib/useFxRack";
 import { usePlayHistory } from "../../lib/usePlayHistory";
 import { useDeckRescue } from "../../lib/useDeckRescue";
+import { useAnyWindowOpen } from "../../lib/openWindows";
 import { useSeeThroughChrome } from "../../lib/seeThrough";
 import { useRestoreOutcome } from "../../lib/useRestoreOutcome";
 import { useUpdateCheck } from "../../lib/updateCheck";
@@ -156,9 +157,12 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const rightDown = (sides === "both" || sides === "right") && widths.right > 0;
   // Toasts stand in the window's bottom right corner (the owner, 2026-12-04): 16 px over the dock where it reaches the
   // right edge (and clear of the nav bar while it is pinned at the bottom), else 16 px off the window's bottom, inside
-  // the right panel's column, so no wider than it (a toast must never lie over deck B's pads).
-  const toastBottom = rightDown ? 16 : totalHeight + 16 + nav.lift;
-  const toastCap = rightDown ? `${Math.max(320, Math.round(widths.right) - 32)}px` : "440px";
+  // the right panel's column, so no wider than it (a toast must never lie over deck B's pads). While the Settings
+  // window or the command palette is open the dock is dimmed behind it, so toasts stand in the window's own corner.
+  const windowOpen = useAnyWindowOpen();
+  const toastBottom = rightDown || windowOpen ? 16 : totalHeight + 16 + nav.lift;
+  const toastRight = windowOpen ? 16 : 16 + nav.right;
+  const toastCap = rightDown && !windowOpen ? `${Math.max(320, Math.round(widths.right) - 32)}px` : "440px";
   // A page's left panel always stands in the left column (beside a nav strip pinned there), from top to bottom (the owner,
   // 2026-12-03). The column's host is `display: none` without one: WebKit keeps the last panel's width on the empty host
   // (lib/pageRail.tsx).
@@ -253,8 +257,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
           // Never over deck B's pads or pitch fader (`toastBottom`, `toastCap` above), and above the nav bar while it
           // floats at the bottom (it stands 12 px over the dock and is about 46 px tall).
           position="bottom-right"
-          offset={{ bottom: toastBottom, right: 16 + nav.right }}
-          mobileOffset={{ bottom: toastBottom, right: 16 + nav.right, left: 16 }}
+          offset={{ bottom: toastBottom, right: toastRight }}
+          mobileOffset={{ bottom: toastBottom, right: toastRight, left: 16 }}
           // The widest a toast may get; each toast is as wide as its text needs (see `toast` below), against the
           // right edge of this (sonner sets `right: 0`; `ml-auto` does the same under 600 px, where it sets both sides).
           // pointer-events: a modal dialog (Settings) sets `none` on <body>, which toasts would inherit: their X and
