@@ -58,3 +58,19 @@ test("the track card puts the key before the BPM and shows the file's genre only
   expect(readFileSync(new URL("../src/lib/prefs.ts", import.meta.url), "utf8")).toContain("fileGenreChip: false,");
   expect(readFileSync(new URL("../src/pages/Settings.tsx", import.meta.url), "utf8")).toContain('label="Είδος από τα tags του αρχείου"');
 });
+
+test("the track card's buttons are one compact row, with Flow Finder beside the title and no set button", () => {
+  const editor = readFileSync(new URL("../src/components/ProfileEditor.tsx", import.meta.url), "utf8");
+  const row = editor.slice(editor.indexOf('<div className="mt-3 flex items-center justify-center gap-1.5">'));
+  // Play is an icon with its name in a tooltip; the deck loads are «→ A» and «→ B».
+  expect(row.indexOf('aria-label="Ακρόαση"')).toBeGreaterThan(-1);
+  expect(row.indexOf('aria-label="Ακρόαση"')).toBeLessThan(row.indexOf("→ A</Button>"));
+  expect(row.indexOf("→ A</Button>")).toBeLessThan(row.indexOf("→ B</Button>"));
+  expect(editor).not.toContain("→ Deck A");
+  // The set button is gone from the card (the table, the row's menu and the pads still add to the active set).
+  expect(editor).not.toContain("Πρόσθεσε στο ενεργό set");
+  // Flow Finder: an icon button beside the title, lit by aria-expanded while its drawer is open.
+  const title = editor.slice(editor.indexOf('<div className="mt-2 flex min-w-0 items-center gap-2">'), editor.indexOf('<div className="mt-3 flex items-center justify-center gap-1.5">'));
+  expect(title).toContain('aria-label="Flow Finder"');
+  expect(title).toContain("aria-expanded={flowFinder.open} aria-controls={flowFinder.controls} onClick={flowFinder.onToggle}");
+});

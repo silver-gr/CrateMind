@@ -30,16 +30,17 @@ import { BpmOctaveButtons } from "./BpmOctaveButtons";
 import { effectiveBpm, bpmSource, bpmDescription } from "../lib/tempo";
 import { Slider } from "@/components/ui/slider";
 import { Button } from "@/components/ui/button";
+import { Tip } from "./ui/tooltip";
 import SpecularButton from "./ui/SpecularButton";
 import { NameWhy } from "./NameWhy";
 import { Badge } from "@/components/ui/badge";
 import {
   Play,
+  Plus,
   CheckCircle2,
   Save,
   Loader2,
   X,
-  Plus,
   Clock,
   ChevronRight,
   Workflow,
@@ -76,7 +77,6 @@ const countFormat = new Intl.NumberFormat("el-GR");
 export default function ProfileEditor({
   detail,
   onSaved,
-  onAddToSet,
   onLoadDeck,
   onReviewSoundCloud,
   footerTarget,
@@ -221,13 +221,27 @@ export default function ProfileEditor({
             className="relative size-[150px] rounded-full object-cover shadow-2xl shadow-black/50 ring-2 ring-cm-contrast/15"
           />
         </div>
-        <div className="mt-2 min-w-0 text-center wrap-anywhere">
-          <h2 className="text-base leading-tight font-semibold text-cm-text">
-            {detail.track.title || detail.track.file_name}
-          </h2>
-          <p className="mt-1 text-sm leading-snug text-cm-muted">
-            {detail.track.artist || "Άγνωστος καλλιτέχνης"}
-          </p>
+        {/* «Flow Finder» stands beside the title; an empty box of its width on the other side keeps the title on the
+            card's centre line. Its open look reads `aria-expanded` (the Tip owns the button's data-state). */}
+        <div className="mt-2 flex min-w-0 items-center gap-2">
+          {flowFinder && <span aria-hidden className="size-8 shrink-0" />}
+          <div className="min-w-0 flex-1 text-center wrap-anywhere">
+            <h2 className="text-base leading-tight font-semibold text-cm-text">
+              {detail.track.title || detail.track.file_name}
+            </h2>
+            <p className="mt-1 text-sm leading-snug text-cm-muted">
+              {detail.track.artist || "Άγνωστος καλλιτέχνης"}
+            </p>
+          </div>
+          {flowFinder && (
+            <Tip text="Flow Finder: προτάσεις για το επόμενο track, με αυτό ως track A">
+              <Button ref={flowFinder.buttonRef} type="button" size="icon-sm" variant="outline" aria-label="Flow Finder"
+                aria-expanded={flowFinder.open} aria-controls={flowFinder.controls} onClick={flowFinder.onToggle}
+                className="shrink-0 text-cm-cyan aria-expanded:border-cm-cyan/50 aria-expanded:bg-cm-cyan/15">
+                <Workflow />
+              </Button>
+            </Tip>
+          )}
         </div>
 
         <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5 font-mono text-xs">
@@ -266,36 +280,23 @@ export default function ProfileEditor({
           </div>
         )}
 
-        <div className="mt-3 grid grid-cols-2 gap-1.5">
-          <Button type="button" size="sm" variant="soft" onClick={() => play(detail.track)} title="Άκου αυτό το track στο player">
-            <Play />
-            Ακρόαση
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={onAddToSet}
-            disabled={!onAddToSet}
-            className="disabled:pointer-events-auto disabled:cursor-not-allowed"
-            title={onAddToSet ? "Πρόσθεσε στο ενεργό set" : "Διάλεξε set στα Αρχεία πρώτα"}
-          >
-            <Plus />
-            Set
-          </Button>
+        {/* One compact row (the owner, 2026-12-05): play as an icon, then the two deck loads. «Flow Finder» stands beside the
+            title now, and the «+ Set» button is gone: the row's menu, the table's button and the pads add to the active set. */}
+        <div className="mt-3 flex items-center justify-center gap-1.5">
+          <Tip text="Ακρόαση">
+            <Button type="button" size="icon-sm" variant="soft" onClick={() => play(detail.track)} aria-label="Ακρόαση">
+              <Play />
+            </Button>
+          </Tip>
           {onLoadDeck && (
             <>
-              <Button type="button" size="sm" variant="outline" onClick={() => onLoadDeck("A")}>→ Deck A</Button>
-              <Button type="button" size="sm" variant="outline" onClick={() => onLoadDeck("B")}>→ Deck B</Button>
+              <Tip text="Φόρτωση στο Deck A">
+                <Button type="button" size="sm" variant="outline" onClick={() => onLoadDeck("A")} aria-label="Φόρτωση στο Deck A">→ A</Button>
+              </Tip>
+              <Tip text="Φόρτωση στο Deck B">
+                <Button type="button" size="sm" variant="outline" onClick={() => onLoadDeck("B")} aria-label="Φόρτωση στο Deck B">→ B</Button>
+              </Tip>
             </>
-          )}
-          {flowFinder && (
-            <Button ref={flowFinder.buttonRef} type="button" size="sm" variant="outline" className="col-span-2"
-              aria-expanded={flowFinder.open} aria-controls={flowFinder.controls} onClick={flowFinder.onToggle}
-              title="Προτάσεις για το επόμενο track, με αυτό ως track A">
-              <Workflow className="text-cm-cyan" />
-              Flow Finder
-            </Button>
           )}
         </div>
         <div className="mt-3 space-y-2.5 border-t border-cm-border pt-3">
