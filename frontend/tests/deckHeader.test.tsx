@@ -328,6 +328,12 @@ describe('FX picker', () => {
     expect(src).toContain('assignable={assignable && buttons !== null}');
   });
 
+  test("an effect's description wraps onto as many lines as it needs; only its name is cut", () => {
+    const src = readFileSync(new URL('../src/components/FxRackPicker.tsx', import.meta.url), 'utf8');
+    expect(src).toContain('<span data-fx-line className="block text-pretty text-xs leading-4 text-cm-muted">{p.line}</span>');
+    expect(src).not.toMatch(/data-fx-line className="[^"]*truncate/);
+  });
+
   test('search folds accents, case and final sigma, and needs every word', () => {
     const echo = ['Echo', 'Βασικά', 'Ηχώ συγχρονισμένη στο beat'];
     expect(fxPresetFilter('echo', 'ηχω', echo)).toBe(1);

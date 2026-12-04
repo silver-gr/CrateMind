@@ -84,7 +84,8 @@ export function FxPresetList({ presetId, noBpm, buttons = null, assignable = fal
             {p.name}{current && <span className="sr-only"> (επιλεγμένο)</span>}{fav && <span className="sr-only"> (αγαπημένο)</span>}
             {marks.length > 0 && <span className="sr-only">{` (${marks.length > 1 ? "κουμπιά" : "κουμπί"} FX ${marks.join(", ")})`}</span>}
           </span>
-          <span className="block truncate text-xs leading-4 text-cm-muted">{p.line}</span>
+          {/* The description wraps onto as many lines as it needs (the owner, 2026-12-04: a cut line told half the effect). */}
+          <span data-fx-line className="block text-pretty text-xs leading-4 text-cm-muted">{p.line}</span>
         </span>
         {/* Beside a button chip the reason shortens to «BPM», so the name keeps its room in the 320 px list. */}
         {blocked && <span title={marks.length > 0 ? "Χρειάζεται BPM" : undefined} className="shrink-0 rounded border border-cm-line/30 px-1 font-mono text-legend leading-4 text-cm-muted">{marks.length > 0 ? "BPM" : "Χρειάζεται BPM"}</span>}
