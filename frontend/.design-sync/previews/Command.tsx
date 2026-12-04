@@ -38,12 +38,12 @@ export const Palette = () => {
           <CommandInput placeholder="Πήγαινε σε… ή ψάξε crate ή κομμάτι" />
           <CommandList>
             <CommandGroup heading="Πλοήγηση">
-              <CommandItem value="Βιβλιοθήκη"><Icons.LibraryIcon className="h-4 w-4" /><span>Βιβλιοθήκη</span><CommandShortcut>⌘1</CommandShortcut></CommandItem>
+              <CommandItem value="Αρχεία"><Icons.FileAudio className="h-4 w-4" /><span>Αρχεία</span><CommandShortcut>⌘1</CommandShortcut></CommandItem>
               <CommandItem value="Set Builder"><Icons.ListMusic className="h-4 w-4" /><span>Set Builder</span><CommandShortcut>⌘2</CommandShortcut></CommandItem>
               <CommandItem value="Χαρακτηρισμός tracks"><Icons.Tags className="h-4 w-4" /><span>Χαρακτηρισμός tracks</span></CommandItem>
             </CommandGroup>
             <CommandSeparator />
-            <CommandGroup heading="Βιβλιοθήκη">
+            <CommandGroup heading="Συλλογή">
               <CommandItem value="Σάρωση για νέα μουσική"><Icons.Scan className="h-4 w-4" /><span>Σάρωση για νέα μουσική</span></CommandItem>
             </CommandGroup>
             <CommandSeparator />
@@ -99,7 +99,7 @@ export const Empty = () => {
           <CommandList>
             <CommandEmpty>Κανένα αποτέλεσμα.</CommandEmpty>
             <CommandGroup heading="Πλοήγηση">
-              <CommandItem value="Βιβλιοθήκη"><Icons.LibraryIcon className="h-4 w-4" /><span>Βιβλιοθήκη</span></CommandItem>
+              <CommandItem value="Αρχεία"><Icons.FileAudio className="h-4 w-4" /><span>Αρχεία</span></CommandItem>
               <CommandItem value="Λεξικό όρων"><Icons.BookOpen className="h-4 w-4" /><span>Λεξικό όρων</span></CommandItem>
             </CommandGroup>
           </CommandList>

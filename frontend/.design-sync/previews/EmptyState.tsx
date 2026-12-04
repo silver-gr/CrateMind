@@ -26,7 +26,7 @@ export const WithAction = () => {
     <Surface>
       <EmptyState
         icon={Icons.Music2}
-        title="Η βιβλιοθήκη σου είναι άδεια"
+        title="Η συλλογή σου είναι άδεια"
         action={<Button variant="soft" size="sm">Πρόσθεσε τη μουσική σου</Button>}
       >
         Δείξε στο CrateMind τον φάκελο με τη μουσική σου και η σάρωση ξεκινά μόνη της. Τα αρχεία σου μένουν στη θέση
@@ -50,7 +50,7 @@ export const PageError = () => {
           </div>
         }
       >
-        Τα decks και η βιβλιοθήκη δεν επηρεάστηκαν. Δοκίμασε ξανά, ή αντέγραψε την αναφορά για να τη στείλεις.
+        Τα decks και η συλλογή σου δεν επηρεάστηκαν. Δοκίμασε ξανά, ή αντέγραψε την αναφορά για να τη στείλεις.
       </EmptyState>
     </Surface>
   )
@@ -72,7 +72,7 @@ export const LightTheme = () => {
   return (
     <Surface theme="light">
       <EmptyState icon={Icons.Tags} title="Δεν υπάρχουν tags">
-        Πρόσθεσε tags στα tracks σου μέσα από τη Βιβλιοθήκη ή τον «Χαρακτηρισμό tracks».
+        Πρόσθεσε tags στα tracks σου μέσα από τα Αρχεία ή τον «Χαρακτηρισμό tracks».
       </EmptyState>
     </Surface>
   )

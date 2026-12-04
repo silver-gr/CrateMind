@@ -14,7 +14,7 @@ export const Default = () => {
   return (
     <Surface>
       <GlassPanel className="max-w-md space-y-3 p-4">
-        <p className="micro-label text-cm-muted">Βιβλιοθήκη</p>
+        <p className="micro-label text-cm-muted">Συλλογή</p>
         <div className="grid grid-cols-3 gap-3">
           <div>
             <p className="micro-caption text-cm-faint">Κομμάτια</p>

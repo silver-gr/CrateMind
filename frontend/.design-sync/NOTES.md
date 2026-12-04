@@ -7,6 +7,20 @@ into those two.
 
 ## How this repo builds
 
+- **Build in a pinned copy when another session works in this checkout** (it usually does; done on 2026-12-04):
+  `buildCmd` and the driver both read `src/` for minutes, and a parallel session's edits, or its own `bun run build`
+  (which empties `dist/`), can mix into the build. Make a local clone at the commit to publish, under the session's
+  scratch folder (the publish step reads files only there or under the repo):
+  `git clone --local --no-checkout <repo> <scratch>/ds-clone`, `git -C <scratch>/ds-clone checkout --detach <commit>`,
+  then `bun install --frozen-lockfile` in its `frontend/` (7 s from bun's cache, 216 MB). Copy
+  `frontend/.ds-sync/node_modules` (the converter's own packages) and `frontend/.design-sync/.cache/review/` (grades)
+  into it, stage the skill's scripts into its `.ds-sync/`, and run every step of the sync there. Afterwards copy the
+  changed durable files, `ds-bundle/` and `.cache/review/` back here, commit only the durable paths and delete the
+  clone. A clone, not a worktree: it has a real `.git` folder and leaves nothing registered in the repo.
+- **The bundle's module paths follow where `node_modules` really is.** Here it is a symlink to the build cache on the
+  Panoramix drive, so esbuild writes that path into `bundle.js` (657 comment lines) and `lib/react.js` (8 module keys);
+  a clone with its own install writes plain `node_modules/…`. Since 2026-12-04 the published files carry the plain
+  form: a sync built straight in this checkout would put the drive's path back and resend `lib/react.js`.
 - **Root is `frontend/`**, not the git root: run every design-sync command from `frontend/` (the `.gitignore` entries
   are `frontend/.ds-sync/`, `frontend/ds-bundle/`, …).
 - **No published package / no `dist/` entry**: synth-entry mode through the barrel `frontend/.ds-entry.ts` (`entry` in
@@ -37,8 +51,10 @@ into those two.
   multi-line JSX tag hides from a one-line grep: MetallicPaint was wrongly listed unused at first).
 - **Left out** (`componentSrcMap: null`): TrackWaveform (fetches from the backend), VuMeter (reads live deck levels),
   and the app-wired components (MiniPlayer, TrackTable, AppShell, Sidebar, …).
-- **Guideline**: `../DESIGN.md` ships as `guidelines/DESIGN.md` (`guidelinesGlob`). Its §6–7 (product shapes,
-  terminology) predate the taste-profile bands and the current set roles.
+- **Guidelines**: `../DESIGN.md` and `../docs/DESIGN_PLAYBOOK.md` ship as `guidelines/DESIGN.md` and
+  `guidelines/DESIGN_PLAYBOOK.md` (`guidelinesGlob`). `DESIGN.md` §6–7 (product shapes, terminology) predate the
+  taste-profile bands and the current set roles, and its token table still names a sidebar (the app's navigation is a
+  fixed icon bar since 2026-12-03).
 
 ## Writing previews
 
@@ -51,7 +67,10 @@ into those two.
 - **`--color-cm-*` is fixed at the root** (`@theme` maps it to `var(--cm-*)` on `:root`), so a light wrapper changes
   `--cm-*` but not `--color-cm-*`. Components whose colour props default to `var(--color-cm-…)` (Shiny, ShinyText,
   Waveform) need `var(--cm-…)` passed explicitly in a light cell.
-- Greek UI copy, as in the app; realistic DJ content.
+- Greek UI copy, as in the app; realistic DJ content. Use the app's current words: `AGENTS.md` › «The words for the
+  library» (the music is «η συλλογή», the Library page «Αρχεία», Collections «Πηγές») and the nav bar's names
+  («Μπάρα πλοήγησης», a compass, ⌘B), never the old sidebar's. Before a sync, search the previews and
+  `conventions.md` for words the app has retired since the last one (15 previews were ported on 2026-12-04).
 - **Write stories as `export const Name = () => { … }`**, each after a one-line `/** … */`: the converter copies only
   that form into a component's README as its examples (`export function` stories render but leave the README with no
   examples; lib/emit.mjs imports its own docs.mjs, so a docs.mjs fork cannot change that). Components with a doc stub
@@ -88,8 +107,22 @@ into those two.
 
 - `[FONT_MISSING] "Iowan Old Style", "Palatino Linotype"`: fallbacks after Literata Variable in `--font-display`;
   Literata ships.
-- `[TOKENS_MISSING] --library-panel-width, --library-sidebar-width, --deck, --pad-color, --k`: set inline at runtime.
+- `[TOKENS_MISSING] --library-panel-width, --library-sidebar-width, --cm-toast-cap, --deck, --pad-color, --k`: set
+  inline at runtime (`--cm-toast-cap` joined on 2026-12-04, with the toasts' new place).
+- `[THEME_SKIPPED]` (the layout step) for `:root[data-see-through]` and its light twin (the Mac app's see-through
+  mode, not a theme), `:root[data-reduce-motion]`, `.fill-mode-backwards` and five `cm-contrast` ring and gradient
+  utilities: nothing to do.
 - Floor-card blank warns are gone: every component has an authored preview.
+
+## Reading before a publish
+
+Every file is read before it is sent. For a re-sync, read the changes as diffs against the previous build kept in
+`ds-bundle/.artifact/project/` (first check that its hashes equal the artifact's `_files.json`; `tokens.css`,
+`tokens.json` and the index carry the artifact's title only in a layout the plan made, so diff after the plan):
+- `bundle.css` is minified: split it after each `}` and diff the rules. Its delta is `compiled.css`'s.
+- `bundle.js`: adding an icon renumbers every later `__iconNodeNN`; drop the line pairs that differ only in that
+  counter and read the rest (11 new icons made 166 such pairs on 2026-12-04, around 121 real lines).
+- A changed preview changes its `preview.html` and, when its story has a one-line `/** … */`, its `README.md`.
 
 ## Re-sync risks
 
@@ -99,5 +132,10 @@ into those two.
 - The "Not used in the app" stubs go stale when the app starts or stops using a component: re-check imports.
 - Previews hold synthetic data and copy ported from the app (Greek strings, e.g. the BPM sheet's text from
   `BpmAnalysisCard.tsx`); when the app's copy changes, the card keeps the old words until its preview is edited.
+- ResizeHandle's preview still draws the handle on a column of nav items, the old sidebar's look; the app's nav is a
+  fixed icon bar, and only page side panels, the dock and the lanes resize. The handle itself is right.
+- The artifact's type is released often (twice during the 2026-12-04 sync): each release bumps the artifact's
+  version without touching `project/`. When a listing says a newer version exists, read the artifact by its link
+  alone once before planning, or the publish is refused.
 - Capture-timing workarounds (PageTransition's settled rule, count-up ids) depend on the harness's frozen clock.
 - Ego Lite updates change the Chromium the checks run in (158 on 2026-12-03).

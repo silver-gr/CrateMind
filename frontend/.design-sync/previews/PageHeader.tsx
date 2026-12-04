@@ -14,8 +14,8 @@ export const WithActions = () => {
   return (
     <Surface>
       <PageHeader
-        icon={Icons.LibraryIcon}
-        title="Βιβλιοθήκη"
+        icon={Icons.FileAudio}
+        title="Αρχεία"
         count={4526}
         subtitle="Όλα τα κομμάτια των φακέλων μουσικής σου, με τα στοιχεία γούστου που τους έχεις δώσει."
         actions={
@@ -47,7 +47,7 @@ export const LongSubtitle = () => {
         icon={Icons.Tags}
         title="Tag Cloud"
         count={128}
-        subtitle="Κάνε κλικ σε ένα tag για να δεις τα tracks του στη βιβλιοθήκη. Τα chips έχουν ομοιόμορφο μέγεθος — το χρώμα δείχνει κατηγορία (αισθητική μόνο)."
+        subtitle="Κάνε κλικ σε ένα tag για να δεις τα tracks του στη συλλογή. Τα chips έχουν ομοιόμορφο μέγεθος — το χρώμα δείχνει κατηγορία (αισθητική μόνο)."
       />
     </Surface>
   )

@@ -58,7 +58,7 @@ export const Open = () => {
                     { type: 'item', icon: Icons.Workflow, label: 'Flow Finder από εδώ', onSelect: noop },
                     { type: 'item', icon: Icons.Folder, label: 'Εμφάνιση στον φάκελο', onSelect: noop },
                     { type: 'separator' },
-                    { type: 'item', icon: Icons.Trash2, label: 'Αφαίρεση από τη βιβλιοθήκη…', danger: true, onSelect: noop },
+                    { type: 'item', icon: Icons.Trash2, label: 'Αφαίρεση από τη συλλογή…', danger: true, onSelect: noop },
                   ]} />
                 </ContextMenuContent>
               </ContextMenu>

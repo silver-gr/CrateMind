@@ -14,8 +14,8 @@ function Shell({ children }: { children: React.ReactNode }) {
 
 function Nav() {
   const items: [typeof Icons.Search, string, boolean][] = [
-    [Icons.LayoutDashboard, 'Αρχική', false],
-    [Icons.LibraryIcon, 'Βιβλιοθήκη', true],
+    [Icons.LayoutDashboard, 'Πίνακας', false],
+    [Icons.FileAudio, 'Αρχεία', true],
     [Icons.ListMusic, 'Set Builder', false],
     [Icons.Tags, 'Χαρακτηρισμός tracks', false],
   ]
@@ -46,7 +46,7 @@ export const AtRest = () => {
     <Shell>
       <div className="flex h-full">
         <Sidebar dragging={false} />
-        <div className="flex-1 px-6 py-5 text-sm text-cm-muted">Βιβλιοθήκη · 4.526 κομμάτια</div>
+        <div className="flex-1 px-6 py-5 text-sm text-cm-muted">Αρχεία · 4.526 κομμάτια</div>
       </div>
     </Shell>
   )
@@ -58,7 +58,7 @@ export const Dragging = () => {
     <Shell>
       <div className="flex h-full">
         <Sidebar dragging />
-        <div className="flex-1 px-6 py-5 text-sm text-cm-muted">Βιβλιοθήκη · 4.526 κομμάτια</div>
+        <div className="flex-1 px-6 py-5 text-sm text-cm-muted">Αρχεία · 4.526 κομμάτια</div>
       </div>
     </Shell>
   )

@@ -8,7 +8,7 @@ function Ground() {
     <div style={{ minHeight: '100vh', background: 'var(--cm-bg)' }} className="font-sans text-cm-text">
       <div className="px-6 py-5">
         <p className="title-display text-xl">Ανάλυση</p>
-        <p className="mt-1 text-sm text-cm-muted">BPM και key από τα αρχεία της βιβλιοθήκης.</p>
+        <p className="mt-1 text-sm text-cm-muted">BPM και key από τα αρχεία της συλλογής.</p>
       </div>
     </div>
   )

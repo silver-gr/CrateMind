@@ -14,12 +14,12 @@ export const Open = () => {
         <div className="flex h-10 items-center gap-2 border-b border-cm-border px-4">
           <Tooltip open>
             <TooltipTrigger asChild>
-              <button type="button" aria-label="Πλαϊνή μπάρα" aria-pressed="true"
+              <button type="button" aria-label="Μπάρα πλοήγησης" aria-pressed="true"
                 className="flex size-6 shrink-0 items-center justify-center rounded-md bg-cm-cyan/15 text-cm-cyan [&_svg]:size-4">
-                <Icons.PanelLeft aria-hidden />
+                <Icons.Compass aria-hidden />
               </button>
             </TooltipTrigger>
-            <TooltipContent side="bottom"><TipWithKey shortcut="⌘B">Σύμπτυξη πλαϊνής μπάρας</TipWithKey></TooltipContent>
+            <TooltipContent side="bottom"><TipWithKey shortcut="⌘B">Απόκρυψη μπάρας πλοήγησης</TipWithKey></TooltipContent>
           </Tooltip>
           <span className="flex-1" />
           <button type="button" aria-label="Επιλογή φόντου" className={barIcon}><Icons.Palette className="size-4" /></button>

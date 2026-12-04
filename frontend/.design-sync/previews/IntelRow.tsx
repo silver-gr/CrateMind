@@ -31,7 +31,7 @@ export const SystemStatus = () => {
         <IntelRow className="py-1" label="ffprobe" value="OK" tone="cyan" />
         <IntelRow className="py-1" label="fpcalc" value="—" tone="muted" />
         <IntelRow className="py-1" label="Βάση Δεδομένων" value="OK" tone="cyan" />
-        <IntelRow className="py-1" label="Βιβλιοθήκη" value="2" tone="chartreuse" />
+        <IntelRow className="py-1" label="Συλλογή" value="2" tone="chartreuse" />
       </div>
     </Surface>
   )

@@ -18,7 +18,7 @@ export const ShortcutList = () => {
           <p className="mb-2 micro-label text-cm-faint">Αναζήτηση & πλοήγηση</p>
           <KeyboardHint keys={['⌘', 'K']} label="Παλέτα εντολών" />
           <KeyboardHint keys={['⌘', ',']} label="Ρυθμίσεις" />
-          <KeyboardHint keys={['⌘', 'B']} label="Πλαϊνή μπάρα: σύμπτυξη / ανάπτυξη" />
+          <KeyboardHint keys={['⌘', 'B']} label="Μπάρα πλοήγησης: εμφάνιση / απόκρυψη" />
           <KeyboardHint keys={['J']} label="Επόμενο κομμάτι" />
           <KeyboardHint keys={['Esc']} label="Κλείσιμο διαλόγου" />
         </div>
@@ -35,7 +35,7 @@ export const ShortcutList = () => {
   )
 }
 
-/** Kbd inline: the command palette's footer and the sidebar's search shortcut. */
+/** Kbd inline: the command palette's footer and the Library toolbar's J/K hint. */
 export const InlineKeys = () => {
   return (
     <Surface>
@@ -45,10 +45,9 @@ export const InlineKeys = () => {
           <span className="inline-flex items-center gap-1"><Kbd>↵</Kbd> άνοιγμα</span>
           <span className="ml-auto inline-flex items-center gap-1"><Kbd>Esc</Kbd> κλείσιμο</span>
         </div>
-        <div className="flex w-64 items-center justify-between rounded-lg border border-cm-border bg-cm-panel px-3 py-1.5">
-          <span>Αναζήτηση…</span>
-          <Kbd>⌘K</Kbd>
-        </div>
+        <span className="inline-flex items-center gap-1 whitespace-nowrap text-2xs text-cm-muted">
+          <Kbd>J ↓</Kbd><Kbd>K ↑</Kbd> πλοήγηση
+        </span>
       </div>
     </Surface>
   )

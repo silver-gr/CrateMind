@@ -14,7 +14,7 @@ export const AppBackground = () => {
           enableMouseInteraction={false} mouseInfluence={0.1} />
       </div>
       <div className="relative p-6">
-        <h1 className="title-display text-2xl">Βιβλιοθήκη</h1>
+        <h1 className="title-display text-2xl">Αρχεία</h1>
         <p className="mt-1 text-sm text-cm-muted">4.526 κομμάτια</p>
       </div>
     </div>

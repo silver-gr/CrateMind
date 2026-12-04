@@ -40,7 +40,7 @@ export const Confirm = () => {
       <Dialog open>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Αφαίρεση από τη βιβλιοθήκη</DialogTitle>
+            <DialogTitle>Αφαίρεση από τη συλλογή</DialogTitle>
             <DialogDescription>
               Θα αφαιρεθούν 70 κομμάτια που λείπουν από τον δίσκο, μαζί με τις βαθμολογίες τους. Τα αρχεία ήχου δεν
               αγγίζονται· πρώτα κρατιέται αντίγραφο ασφαλείας.

@@ -36,7 +36,7 @@ Type: IBM Plex Sans (`font-sans`) for all interface text, Literata (`title-displ
 
 ### Copy and icons
 
-UI copy is Greek («Ακύρωση», «Αποθήκευση», «Βιβλιοθήκη»), with English only for the DJ terms the app keeps (BPM, key, set, tag, downbeat, export). A status always shows its Greek word, never colour alone.
+UI copy is Greek («Ακύρωση», «Αποθήκευση», «Αρχεία»), with English only for the DJ terms the app keeps (BPM, key, set, tag, downbeat, export). A status always shows its Greek word, never colour alone.
 
 Icons: `Icons.<Name>` from the bundle (Tabler outline, stroke 1.5, under the app's own names: `Icons.Search`, `Icons.Play`, `Icons.LibraryIcon`, `Icons.ListMusic`), sized with `className="size-4"`.
 

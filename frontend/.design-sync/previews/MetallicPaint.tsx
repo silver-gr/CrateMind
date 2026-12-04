@@ -10,7 +10,7 @@ const MARK = 'data:image/svg+xml,' + encodeURIComponent(
 )
 
 /**
- * The sidebar's brand mark (`BrandMark`): Metallic Paint over the logo, with the app's «prism» settings. In the app
+ * The About window's brand mark (`BrandMark`): Metallic Paint over the logo, with the app's «prism» settings. In the app
  * it is blended (`mix-blend-screen`) over the full-colour logo; here alone, with the reveal (`intro`) off so the
  * still frame shows the settled metal.
  */

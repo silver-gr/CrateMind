@@ -13,7 +13,7 @@ function Surface({ children, theme = 'dark' }: { children: React.ReactNode; them
 export const Library = () => {
   return (
     <Surface>
-      <CatalogLoading title="Φόρτωση βιβλιοθήκης…" />
+      <CatalogLoading title="Φόρτωση συλλογής…" />
     </Surface>
   )
 }
@@ -22,7 +22,7 @@ export const Library = () => {
 export const CustomDescription = () => {
   return (
     <Surface>
-      <CatalogLoading title="Φόρτωση βιβλιοθήκης…" description="Ανάγνωση 4.526 κομματιών από τους φακέλους μουσικής…" />
+      <CatalogLoading title="Φόρτωση συλλογής…" description="Ανάγνωση 4.526 κομματιών από τους φακέλους μουσικής…" />
     </Surface>
   )
 }
