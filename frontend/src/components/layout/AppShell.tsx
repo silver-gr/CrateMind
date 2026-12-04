@@ -40,7 +40,7 @@ import { useFxRack } from "../../lib/useFxRack";
 import { usePlayHistory } from "../../lib/usePlayHistory";
 import { useDeckRescue } from "../../lib/useDeckRescue";
 import { useAnyWindowOpen } from "../../lib/openWindows";
-import { useSeeThroughChrome } from "../../lib/seeThrough";
+import { useSeeThroughChrome, watchDockCorner } from "../../lib/seeThrough";
 import { useRestoreOutcome } from "../../lib/useRestoreOutcome";
 import { useUpdateCheck } from "../../lib/updateCheck";
 import { useLaunchBackupWarning } from "../../lib/launchNotice";
@@ -119,7 +119,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
       root.setProperty("--cm-solid-left", `${Math.round(page.left)}px`);
       root.setProperty("--cm-solid-width", `${Math.round(page.width)}px`);
       root.setProperty("--cm-solid-bottom", `${Math.round(page.bottom)}px`);
-      // The page's bottom corners are rounded over the dock, never against the window's own bottom edge.
+      // The page's bottom right corner is rounded over the dock, never against the window's own bottom edge.
       root.setProperty("--cm-solid-r", page.bottom < window.innerHeight - 1 ? "var(--radius-2xl)" : "0px");
       setWidths(prev => (prev.column === column && prev.left === left && prev.right === right ? prev : { column, left, right }));
     };
@@ -128,6 +128,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
     for (const el of els) observer.observe(el!);
     return () => observer.disconnect();
   }, []);
+  // The dock's rounded top left corner, for the see-through (two decks, unfolded: the only dock that has one).
+  const dockRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => watchDockCorner(dockRef.current, mainRef.current, twoDeck && !dockCollapsed), [twoDeck, dockCollapsed]);
   // A page's left panel standing in the left column (lib/pageRail.tsx), which then runs from top to bottom.
   const [leftOccupied, setLeftOccupied] = useState(false);
   const sides = dockSides(widths.column, widths.left, widths.right, twoDeck, leftOccupied);
@@ -233,7 +236,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
           {mixActive && <div className={cn("min-w-0 [grid-row:4]", under)}><MixStatusStrip /></div>}
 
           {/* the dock between the side columns, beside one of them, or under the whole window (dockSides) — a grid row, never overlays */}
-          <div data-dock-sides={sides} className={cn("relative z-20 min-w-0 [grid-row:5]", under, dockCollapsed && "cm-dock-fill border-t border-cm-line/20 bg-cm-bg-2/35 backdrop-blur-xl dark:border-white/8 dark:bg-cm-bg-2/60")} style={{ height: `${dockHeight}px` }}>
+          <div ref={dockRef} data-dock-sides={sides} className={cn("relative z-20 min-w-0 [grid-row:5]", under, dockCollapsed && "cm-dock-fill border-t border-cm-line/20 bg-cm-bg-2/35 backdrop-blur-xl dark:border-white/8 dark:bg-cm-bg-2/60")} style={{ height: `${dockHeight}px` }}>
+            {/* The page's ground behind deck A's rounded top corner (index.css `.cm-dock-wedge`; not shown outside the see-through). */}
+            <span aria-hidden data-dock-wedge className="cm-dock-wedge pointer-events-none absolute left-0 top-0 bg-cm-bg/30 light:bg-transparent" />
             <DeckDock
               height={playerHeight}
               isDragging={isPlayerDragging}

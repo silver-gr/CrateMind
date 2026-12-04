@@ -79,9 +79,10 @@ export function PageLeftRail({ children, inline = false, empty = false }: { chil
     const root = document.documentElement.style;
     const note = () => root.setProperty("--cm-page-left-inline", `${Math.round(panel.getBoundingClientRect().width)}px`);
     note();
+    root.setProperty("--cm-page-left-inline-on", "1"); // unitless, for the dock's left corner bit (index.css)
     const observer = new ResizeObserver(note);
     observer.observe(panel);
-    return () => { observer.disconnect(); root.removeProperty("--cm-page-left-inline"); };
+    return () => { observer.disconnect(); root.removeProperty("--cm-page-left-inline"); root.removeProperty("--cm-page-left-inline-on"); };
   }, [box, inPage]);
   if (!rail || !box) return children;
   return <><div ref={slot} className="contents" />{createPortal(children, box)}</>;

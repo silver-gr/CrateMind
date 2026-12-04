@@ -142,16 +142,25 @@ describe("see-through (the Mac app, wherever the nav bar stands)", () => {
   test("the whole background stops at the top deck panel's rounded corners", () => {
     // Eight corner bits (the screen's four corners and the facts row's four: both decks' sides are rounded) are cut
     // back out of the solid area, so they show what stands beside the panel, not a dark square of background.
-    expect(css).toContain("mask-composite: add, add, add, exclude, exclude, add, exclude, exclude, exclude, exclude, exclude, exclude, exclude, exclude, add, add;");
-    expect(css).toContain("-webkit-mask-composite: source-over, source-over, source-over, xor, xor, source-over, xor, xor, xor, xor, xor, xor, xor, xor, source-over, source-over;");
+    expect(css).toContain("mask-composite: add, add, add, exclude, exclude, add, exclude, exclude, exclude, exclude, exclude, exclude, add, exclude, add, add;");
+    expect(css).toContain("-webkit-mask-composite: source-over, source-over, source-over, xor, xor, source-over, xor, xor, xor, xor, xor, xor, source-over, xor, source-over, source-over;");
     // Sixteen layers: the screen's two top bits are filled (the title bar's strength at the window's edge) above
-    // their cut and the part layer; the page's two bottom bits are cut over the dock.
-    expect(css).toContain("--cm-mask-images: var(--cm-see-through-title),\n    var(--cm-wedge-tl), var(--cm-wedge-tr), var(--cm-corner-tl), var(--cm-corner-tr),\n    var(--cm-see-through-part),\n    var(--cm-corner-bl), var(--cm-corner-br),\n    var(--cm-corner-tl), var(--cm-corner-tr), var(--cm-corner-bl), var(--cm-corner-br),\n    var(--cm-corner-bl), var(--cm-corner-br),\n    var(--cm-solid-ink), var(--cm-solid-ink);");
+    // their cut and the part layer. The dock's top edge, the owner's two picks: on the left the dock is a rounded
+    // sheet over the page (the bit outside deck A's corner is filled where the page stands over it, with the page's
+    // own tint laid over it); on the right the page's corner is rounded and its bit cut, see-through in the notch.
+    expect(css).toContain("--cm-mask-images: var(--cm-see-through-title),\n    var(--cm-wedge-tl), var(--cm-wedge-tr), var(--cm-corner-tl), var(--cm-corner-tr),\n    var(--cm-see-through-part),\n    var(--cm-corner-bl), var(--cm-corner-br),\n    var(--cm-corner-tl), var(--cm-corner-tr), var(--cm-corner-bl), var(--cm-corner-br),\n    var(--cm-corner-tl), var(--cm-corner-br),\n    var(--cm-solid-ink), var(--cm-solid-ink);");
     expect(css).toContain("--cm-wedge-r: calc(var(--cm-see-through-keep) + (var(--cm-see-through-top) - var(--cm-see-through-keep)) * var(--cm-deck-edge-r, 0));");
-    expect(css).toContain("var(--cm-solid-x) var(--cm-page-by), var(--cm-page-rx) var(--cm-page-by),");
-    expect(css).toContain(":root[data-see-through] [data-page-main] { border-radius: 0 0 var(--cm-solid-r, 0px) var(--cm-solid-r, 0px); }");
+    expect(css).toContain("var(--cm-dock-left, 0px) var(--cm-dock-top, 0px), var(--cm-page-rx) var(--cm-page-by),");
+    expect(css).toContain(":root[data-see-through] [data-page-main] { border-bottom-right-radius: var(--cm-solid-r, 0px); }");
     expect(shell).toContain('root.setProperty("--cm-solid-r", page.bottom < window.innerHeight - 1 ? "var(--radius-2xl)" : "0px");');
-    expect(shell).toContain("<main ref={mainRef} data-page-main ");
+    expect(css).toContain("--cm-dock-wl: calc(var(--cm-dock-wedge-l, 0px) * (1 - var(--cm-page-left-inline-on, 0)));");
+    expect(css).toContain(".cm-dock-wedge { display: none; }");
+    expect(shell).toContain("useLayoutEffect(() => watchDockCorner(dockRef.current, mainRef.current, twoDeck && !dockCollapsed), [twoDeck, dockCollapsed]);");
+    expect(shell).toContain('<main ref={mainRef} data-page-main ');
+    expect(shell).toContain('<span aria-hidden data-dock-wedge className="cm-dock-wedge pointer-events-none absolute left-0 top-0 bg-cm-bg/30 light:bg-transparent" />');
+    expect(hook).toContain('root.setProperty("--cm-dock-wedge-l", over && d.left >= p.left - 1 && d.left < p.right ? "var(--radius-2xl)" : "0px");');
+    expect(hook).toContain("const over = rounded && Math.abs(p.bottom - d.top) <= 1;");
+    expect(read("../src/lib/pageRail.tsx")).toContain('root.setProperty("--cm-page-left-inline-on", "1");');
     expect(hook).toContain('root.setProperty("--cm-deck-edge-r", box.right >= window.innerWidth - 1 ? "1" : "0");');
     expect(css).toContain("--cm-corner-br: radial-gradient(circle at 0 0, transparent calc(var(--radius-2xl) - 0.5px), #000 var(--radius-2xl));");
     // The right corners' bits start one radius in from the panel's right edge.
