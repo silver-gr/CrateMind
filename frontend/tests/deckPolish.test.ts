@@ -102,6 +102,9 @@ describe("deck hardware look", () => {
     expect(dock).toContain('"cm-fader cursor-pointer"');
     expect(dock).toContain("cm-fader-bipolar");
     expect(pitch).toContain("cm-fader cm-fader-bipolar");
+    // The pitch strip, top to bottom: KEY, the range, the fader (all the height the others leave), the readout, the bend buttons.
+    const strip = ['aria-label={`Key lock, Deck ${deck}`}', "±{Math.round(fx.range * 100)}%", 'className="cm-fader cm-fader-bipolar min-h-0 flex-1', "{pitchText}</span>", "<BendButton deck={deck} dir={-1}", "<BendButton deck={deck} dir={1}"].map(part => pitch.indexOf(part, pitch.indexOf("export function PitchStrip")));
+    expect(strip.every((at, i) => at > -1 && (i === 0 || at > strip[i - 1]))).toBe(true);
     expect(css).toContain('.cm-fader-bipolar [data-slot="slider-range"] { background: transparent; }');
     expect(css).toContain('.cm-fader [data-slot="slider-thumb"]:focus-visible { outline: 2px solid var(--cm-cyan);');
   });

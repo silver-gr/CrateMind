@@ -36,11 +36,23 @@ function BendButton({ deck, dir, disabled }: { deck: DeckId; dir: -1 | 1; disabl
   );
 }
 
-/** Pitch fader, ± range label, signed readout, bend buttons and KEY badge for one deck. The fader takes all the height the others leave. */
+/** KEY badge, ± range label, pitch fader, signed readout and bend buttons for one deck, top to bottom. The fader takes all the height the others leave. */
 export function PitchStrip({ deck, fx, active, className }: { deck: DeckId; fx: DeckFx; active: boolean; className?: string }) {
   const pitchText = formatPitchPercent(faderRate(fx));
   return (
     <div className={cn("flex h-full w-12 shrink-0 flex-col items-center gap-1.5 py-2", className)} title={active ? undefined : REPLAY_HINT}>
+      {/* Key lock, the controller's Shift + Sync: lit while on, at the strip's top beside the deck's letter (the owner,
+          2026-12-04; the bend buttons end the strip). A Control-click is the deck menu's, never a press. */}
+      <Tip side="top" text={fx.keylock ? "Key lock: το pitch αλλάζει μόνο το tempo, το key μένει" : "Key lock: κράτα το key όταν αλλάζεις tempo"}>
+        <button type="button" aria-pressed={fx.keylock} aria-label={`Key lock, Deck ${deck}`} disabled={!active}
+          onClick={e => { if (!e.ctrlKey) toggleKeylock(deck); }}
+          className={cn("h-4 cursor-pointer rounded border px-2 font-mono text-[9px] font-semibold leading-[14px] transition-colors focus-visible:outline-2 focus-visible:outline-cm-cyan disabled:cursor-not-allowed disabled:opacity-40",
+            fx.keylock
+              ? "border-[color-mix(in_oklch,var(--deck,var(--cm-cyan))_60%,transparent)] bg-[color-mix(in_oklch,var(--deck,var(--cm-cyan))_15%,transparent)] text-[var(--deck,var(--cm-cyan))]"
+              : "border-cm-line/20 text-cm-faint hover:border-cm-line/40 hover:text-cm-text dark:border-white/10 dark:hover:border-white/25")}>
+          KEY
+        </button>
+      </Tip>
       <span className="font-mono text-xs leading-none text-cm-muted">±{Math.round(fx.range * 100)}%</span>
       <Slider orientation="vertical" min={-1} max={1} step={0.005} value={[fx.pitch]} disabled={!active}
         onValueChange={([v]) => setDeckPitch(deck, v)} onDoubleClick={() => setDeckPitch(deck, 0)}
@@ -52,17 +64,6 @@ export function PitchStrip({ deck, fx, active, className }: { deck: DeckId; fx: 
         <BendButton deck={deck} dir={-1} disabled={!active} />
         <BendButton deck={deck} dir={1} disabled={!active} />
       </div>
-      {/* Key lock, the controller's Shift + Sync: lit while on. A Control-click is the deck menu's, never a press. */}
-      <Tip side="top" text={fx.keylock ? "Key lock: το pitch αλλάζει μόνο το tempo, το key μένει" : "Key lock: κράτα το key όταν αλλάζεις tempo"}>
-        <button type="button" aria-pressed={fx.keylock} aria-label={`Key lock, Deck ${deck}`} disabled={!active}
-          onClick={e => { if (!e.ctrlKey) toggleKeylock(deck); }}
-          className={cn("h-4 cursor-pointer rounded border px-2 font-mono text-[9px] font-semibold leading-[14px] transition-colors focus-visible:outline-2 focus-visible:outline-cm-cyan disabled:cursor-not-allowed disabled:opacity-40",
-            fx.keylock
-              ? "border-[color-mix(in_oklch,var(--deck,var(--cm-cyan))_60%,transparent)] bg-[color-mix(in_oklch,var(--deck,var(--cm-cyan))_15%,transparent)] text-[var(--deck,var(--cm-cyan))]"
-              : "border-cm-line/20 text-cm-faint hover:border-cm-line/40 hover:text-cm-text dark:border-white/10 dark:hover:border-white/25")}>
-          KEY
-        </button>
-      </Tip>
     </div>
   );
 }
