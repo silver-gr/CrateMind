@@ -10,6 +10,7 @@ import { axisLabel, editorStatus, type Axis } from "../lib/labels";
 import type { MenuEntry } from "../lib/menus/entries";
 import { usePlayer, type DeckId } from "../lib/player";
 import { usePref } from "../lib/prefs";
+import { STATUS_LOOK } from "../lib/roleLook";
 import { bandAction, type TagKeyAction } from "../lib/tagKeys";
 import type { Profile, Track } from "../lib/types";
 import { Tip } from "./ui/tooltip";
@@ -85,6 +86,8 @@ export function DeckRatingStrip({ deck, mirrored = false, withStatus = true, cla
   const status = editorStatus(shown.personal_status, libraryProfile);
   const entries: MenuEntry[] = statusChoices(libraryProfile).map(choice => ({
     type: "radio",
+    // The statuses' own icons, as in the track menu's «Κατάσταση» list (lib/roleLook.ts).
+    icon: STATUS_LOOK[choice.status as keyof typeof STATUS_LOOK]?.icon,
     label: choice.label,
     checked: (status || "unknown") === choice.status,
     onSelect: () => { if ((status || "unknown") !== choice.status) write(statusAction(choice.status, libraryProfile)); },

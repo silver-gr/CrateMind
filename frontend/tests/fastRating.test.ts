@@ -62,6 +62,8 @@ describe("deck strip actions", () => {
   });
 
   test("the status menu ends with «Καμία», which writes «unknown»", () => {
+    // Each choice carries its status's icon in the deck's menu, as in the track menu.
+    expect(source("components/DeckRatingStrip.tsx")).toContain("icon: STATUS_LOOK[choice.status as keyof typeof STATUS_LOOK]?.icon,");
     const dj = statusChoices("dj");
     expect(dj.at(-1)).toEqual({ status: "unknown", label: "Καμία" });
     expect(dj.map(c => c.status)).toEqual(["testing", "approved", "weapon", "retired", "avoid", "unknown"]);
