@@ -64,8 +64,24 @@ test("the Library keeps one toolbar state and opens «Μαζική επεξερ�
   expect(library).toContain('const [toolbarTab, setToolbarTab] = usePref("libraryToolbarTab");');
   expect(library).toContain("onToggle={next => setToolbarTab(toggleToolbarTab(toolbarTab, next))}");
   expect(library).toContain('setPref("libraryToolbarTab", "bulk");');
-  expect(library).toContain('keepMounted={["bulk"]}');
   expect(library).not.toContain("library-bulk-actions");
-  // The search keeps at least 220 px (13.75rem) and grows into what the chips and toggles leave.
-  expect(library).toContain('className="@container/search min-w-[min(100%,13.75rem)] flex-[1_1_13.75rem]"');
+  // The bulk editor floats over the table, centred above the floating row (the owner, 2026-12-04): the heading and the
+  // track menu still open it, it stays mounted while closed, and its own X closes it.
+  expect(library).toContain('<section id={toolbarPanelId("bulk")} aria-label="Μαζική επεξεργασία" hidden={toolbarTab !== "bulk"} data-bulk-bar');
+  expect(library).toContain("onClick={() => setToolbarTab(null)}");
+  expect(library).toContain("keepMounted={[]}");
+  // The floating row at the table's bottom right: the search, «Ετικέτες» (an icon, its name in a tooltip) and the deck buttons.
+  const row = library.slice(library.indexOf("<div data-library-fabs"));
+  const order = ["data-library-search", 'aria-label="Ετικέτες"', "<DeckMatchFabs"].map(part => row.indexOf(part));
+  expect(order.every((at, i) => at > -1 && (i === 0 || at > order[i - 1]))).toBe(true);
+  expect(library).toContain('<Tip side="top" text="Ετικέτες">');
+  // The search is a round button until its field has the focus; the field is always in the page, so any focus opens it.
+  expect(library).toContain("onFocus={() => setSearchOpen(true)}");
+  expect(library).toContain("onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setSearchOpen(false); }}");
+  expect(library).toContain('wrapperClassName={searchOpen ? "min-w-0 flex-1" : "w-0 flex-none overflow-hidden opacity-0"}');
+  // What the query filters by shows on the closed button too.
+  expect(library).toContain('searchOpen ? "hidden max-w-[45%] @min-[28rem]/search:flex" : "ml-2 flex min-w-0"');
+  // The layer stands outside the list's J/K area and takes no pointer itself.
+  expect(library).toContain('<div data-library-float className="pointer-events-none absolute inset-x-3 bottom-[calc(0.75rem+var(--cm-dock-clearance,0px))] z-30 flex flex-col items-center gap-2">');
+  expect(library.indexOf("{floatLayer}")).toBeGreaterThan(library.indexOf("headTools={groupingTool}"));
 });

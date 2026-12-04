@@ -21,11 +21,14 @@ export function bottomRoom(root: HTMLElement = document.documentElement): number
  *  role="presentation", and the listbox carries no data-state): the focused field already holds back the deck keys,
  *  and counting the list would newly stop the controller's pads, Cmd+B and Cmd+. while typing. No animation classes:
  *  it opens with the app's fade and is gone at once on close. */
-export function SuggestionsAnchor({ suggest, label, grouped = false, children }: {
+export function SuggestionsAnchor({ suggest, label, grouped = false, above, children }: {
   suggest: SearchSuggest;
   /** The listbox's own name; the field keeps its label. */
   label: string;
   grouped?: boolean;
+  /** The list opens upwards, for a field at the bottom of its page (the Library's floating search): the number is how
+   *  far down the window the list may start, the top of the area it may cover (so it never climbs over the deck lanes). */
+  above?: number;
   /** The query bar's box, unchanged: the list hangs from it. */
   children: ReactElement;
 }) {
@@ -37,11 +40,11 @@ export function SuggestionsAnchor({ suggest, label, grouped = false, children }:
       <PopoverPrimitive.Portal>
         <PopoverPrimitive.Content
           role="presentation"
-          side="bottom"
+          side={above === undefined ? "bottom" : "top"}
           align="start"
           sideOffset={6}
           avoidCollisions={false}
-          collisionPadding={{ top: 12, right: 12, bottom: bottomRoom() + 12, left: 12 }}
+          collisionPadding={{ top: (above ?? 0) + 12, right: 12, bottom: bottomRoom() + 12, left: 12 }}
           onOpenAutoFocus={stay}
           onCloseAutoFocus={stay}
           onEscapeKeyDown={stay}

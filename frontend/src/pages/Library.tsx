@@ -27,8 +27,8 @@ import LibrarySets from "../components/library/LibrarySets";
 import { LibraryDrawer } from "../components/library/LibraryDrawer";
 import { LIBRARY_PANEL_STATIC_QUERY, LIBRARY_PANEL_TAB_LABELS, LibrarySidePanel } from "../components/library/LibrarySidePanel";
 import { PanelTabs } from "../components/library/PanelTabs";
-import { DeckMatchFabs } from "../components/library/DeckMatchFabs";
-import { LibraryToolbarTabHeadings, LibraryToolbarTabPanels } from "../components/library/LibraryToolbarTabs";
+import { DeckMatchFabs, FAB } from "../components/library/DeckMatchFabs";
+import { LibraryToolbarTabHeadings, LibraryToolbarTabPanels, toolbarPanelId } from "../components/library/LibraryToolbarTabs";
 import { NamesQuickFilters } from "../components/NamesQuickFilters";
 import { TagCloudBody, useTagList } from "../components/TagCloudBody";
 import FlowFinderPanel from "../components/FlowFinderPanel";
@@ -37,7 +37,9 @@ import { useSetTrackAddition } from "../lib/useSetTrackAddition";
 import { hasProviderWorkflows, useCapabilities } from "../lib/capabilities";
 import { isTypingTarget } from "../lib/keyboardGuard";
 import { useBrowseList } from "../lib/browseTarget";
-import { Archive, BarChart3, Calendar, ChevronUp, CircleDot, Flame, Folder, Gauge, Hash, KeyRound, Layers, List, ListMusic, Music2, Search, Tags, Waypoints, Workflow } from "../lib/icons";
+import { Archive, BarChart3, Calendar, CircleDot, Flame, Folder, Gauge, Hash, KeyRound, Layers, List, ListMusic, Music2, Search, Tags, Waypoints, Workflow, X } from "../lib/icons";
+import { FADE_IN } from "../lib/fadeIn";
+import { Tip } from "../components/ui/tooltip";
 import { usePlayer, type DeckId } from "../lib/player";
 import { parseQueryChips } from "../lib/queryChips";
 import { notifyFacetsChanged, useFacets } from "../lib/facets";
@@ -179,6 +181,9 @@ export default function Library() {
   const { play, load: loadDeck } = usePlayer();
   const sessionPlays = useSessionPlays();
   const tableRef = useRef<TrackTableHandle>(null);
+  const tableBox = useRef<HTMLDivElement>(null);
+  // The floating search is a round button until it has the focus (a click, or anything that focuses its field).
+  const [searchOpen, setSearchOpen] = useState(false);
   const inspectorRef = useRef<HTMLElement>(null);
 
   const {
@@ -741,51 +746,75 @@ export default function Library() {
     </Select>
   );
 
-  return (
-    <>
-      {duplicateDialog}
-      {trackMenuDialogs}
-      {removal.dialog}
-      <div ref={pageRef} className="@container relative h-full min-w-0 overflow-hidden">
-      <div className={cn("flex h-full", wide ? "flex-row overflow-hidden" : "flex-col overflow-y-auto")}>
-      <div className={cn("flex min-w-0 shrink-0 flex-col", wide && "min-h-0 flex-1")}>
-        {/* Two rows: the search alone (since 2026-12-04, the owner's: the deck-match chips are floating buttons over the
-            table, the side panel's view toggle is gone, since the panel's own tabs and its top-bar button do that); then the
-            section headings, with the count, «Ετικέτες» and the J/K hint on the right («Ομαδοποίηση» stands in the table's
-            header row). The open section's body sits under them. As the page column narrows, labels give way first, so a
-            row's height never depends on the selection. Measured on the toolbar's content width: under 64rem the J/K hint
-            goes, under 51rem the section names shorten, under 39rem (45rem with the stacked layout's «Κομμάτι» button) the
-            right-hand group takes a line of its own. */}
-        <div ref={toolbarRef} className="@container/toolbar bg-cm-bg-2/40 p-3">
-          <div className="flex flex-wrap items-center gap-2">
+
+  /* The Library's floating controls (the owner, 2026-12-04), over the table's bottom edge and clear of a nav bar that
+     floats over the dock. At the bottom right, one row: the search (a round button that shows what the query filters
+     by, and opens across the row when it takes the focus), «Ετικέτες» and one button per loaded deck. Centred above
+     that row, over the mixer: the bulk editor, while «Μαζική επεξεργασία» is open (it stays mounted while closed, so
+     its draft and pending confirmation survive). The layer itself takes no pointer, and it stands outside the list's
+     J/K area, so typing in the search never moves the list. */
+  const floatLayer = (
+    <div data-library-float className="pointer-events-none absolute inset-x-3 bottom-[calc(0.75rem+var(--cm-dock-clearance,0px))] z-30 flex flex-col items-center gap-2">
+      <section id={toolbarPanelId("bulk")} aria-label="Μαζική επεξεργασία" hidden={toolbarTab !== "bulk"} data-bulk-bar
+        className={cn("cm-nav-panel pointer-events-auto flex w-fit max-w-full items-center gap-2 rounded-2xl border border-cm-contrast/10 bg-cm-bg-2/90 py-2 pr-2 pl-3 shadow-cm-3 backdrop-blur-xl [&>*:first-child]:min-w-0 [&>*:first-child]:flex-1", FADE_IN)}>
+        <BulkTagBar
+                canAnalyze={capabilities.analysis}
+                scopeSelectedRequest={bulkRequest}
+                selectedIds={selectedIds}
+                query={appliedQuery}
+                onApplied={async () => {
+                  setSelectedIds(new Set());
+                  bumpMembership();
+                  await load(params.get("q") ?? "", true);
+                  if (selected) await select(selected.track.id);
+                }}
+              />
+        <Tip side="top" text="Κλείσιμο">
+          <button type="button" aria-label="Κλείσιμο της μαζικής επεξεργασίας" onClick={() => setToolbarTab(null)}
+            className="flex size-7 shrink-0 cursor-pointer items-center justify-center self-start rounded-md text-cm-muted transition-colors hover:bg-cm-contrast/10 hover:text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan">
+            <X aria-hidden="true" className="size-4" />
+          </button>
+        </Tip>
+      </section>
+      <div data-library-fabs className="flex w-full items-center justify-end gap-2">
             <form
+              data-library-search={searchOpen ? "open" : "closed"}
               onSubmit={(e) => {
                 e.preventDefault();
                 runQuery(query);
               }}
-              className="@container/search min-w-[min(100%,13.75rem)] flex-[1_1_13.75rem]"
+              onFocus={() => setSearchOpen(true)}
+              onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setSearchOpen(false); }}
+              // The size container only while open: a container cannot take its width from its content, as the button must.
+              className={cn("pointer-events-auto min-w-0", searchOpen ? "@container/search flex-1" : "max-w-[60%] flex-none")}
             >
-              <SuggestionsAnchor suggest={suggest} label="Προτάσεις αναζήτησης" grouped>
-              <div className="glass flex h-9 items-center gap-2 rounded-xl px-3 transition-[border-color,box-shadow] duration-150 focus-within:border-cm-cyan/50 focus-within:ring-[3px] focus-within:ring-cm-cyan/15">
-                <Search className="h-4 w-4 shrink-0 text-cm-faint" />
+              <SuggestionsAnchor suggest={suggest} label="Προτάσεις αναζήτησης" grouped above={tableBox.current?.getBoundingClientRect().top ?? 0}>
+              <div title={searchOpen ? undefined : "Αναζήτηση στη συλλογή"} onClick={() => suggest.inputRef.current?.focus()}
+                className={cn("flex h-10 items-center rounded-full border border-cm-border-hi bg-cm-bg-2/85 px-3 shadow-cm-3 backdrop-blur-md transition-[border-color,box-shadow] duration-150 focus-within:border-cm-cyan/50 focus-within:ring-[3px] focus-within:ring-cm-cyan/15",
+                  searchOpen ? "gap-2" : "cursor-pointer hover:border-cm-cyan/40")}>
+                <Search className={cn("size-4 shrink-0", query.trim() ? "text-cm-cyan" : "text-cm-muted")} />
                 <Input
                   ref={suggest.inputRef}
                   {...suggest.inputProps}
                   aria-label="Αναζήτηση στη συλλογή"
                   value={query}
                   onChange={(e) => { setQuery(e.target.value); suggest.onInput(e); }}
-                  onKeyDown={suggest.onKeyDown}
+                  // Escape closes the suggestions first (the field's own rule); with none open it leaves the field, which
+                  // folds the search back into its button.
+                  onKeyDown={event => { const listed = suggest.open; suggest.onKeyDown(event); if (event.key === "Escape" && !listed) event.currentTarget.blur(); }}
                   onClear={() => runQuery("")}
-                  wrapperClassName="min-w-0 flex-1"
+                  // Closed, the field has no width but stays in the page, so a focus from anywhere opens the search.
+                  wrapperClassName={searchOpen ? "min-w-0 flex-1" : "w-0 flex-none overflow-hidden opacity-0"}
                   title={"Ημερομηνίες: added:30, created:60, added:30-60 ή added:2026-09-01..2026-09-30 (UTC).\n"
                     + "OR ανάμεσα σε δύο όρους: ταιριάζει ο ένας ή ο άλλος (π.χ. energy:9-10 OR role:opener). key:8A,9A: οποιοδήποτε από αυτά τα κλειδιά. "
                     + "plays:0 / plays:5+: πόσες φορές παίχτηκε. sort:bpm ταξινομεί, sort:-bpm ανάποδα· limit:20 κρατά τα πρώτα 20."}
                   placeholder={libraryPlaceholder()}
                   className="min-w-0 flex-1 border-none bg-transparent p-0 text-sm text-ellipsis text-cm-text shadow-none ring-0 placeholder:text-cm-faint focus-visible:ring-0"
                 />
-                {/* One line inside the field, only while it is wide: applying a query (an artist row, a facet) never changes the row's height. */}
+                {/* What the query filters by, always shown: beside the field while it is open and wide, and on the button itself while closed. */}
                 {chips.length > 0 && (
-                  <div className="hidden max-w-[45%] shrink items-center gap-1.5 overflow-x-auto whitespace-nowrap [scrollbar-width:none] @min-[28rem]/search:flex">
+                  <div data-search-chips className={cn("shrink items-center gap-1.5 overflow-x-auto whitespace-nowrap [scrollbar-width:none]",
+                    searchOpen ? "hidden max-w-[45%] @min-[28rem]/search:flex" : "ml-2 flex min-w-0")}>
                     {chips.map((chip, i) => (
                       <SmartChip key={`${chip.label}-${i}`} tone={chip.tone} className="shrink-0">
                         {chip.label}
@@ -796,9 +825,36 @@ export default function Library() {
               </div>
               </SuggestionsAnchor>
             </form>
-          </div>
+        {isDj && (
+          <Tip side="top" text="Ετικέτες">
+            <button ref={tagsButtonRef} type="button" aria-label="Ετικέτες" aria-expanded={drawer === "tags"} aria-controls="library-tags-drawer"
+              onClick={() => toggleDrawer("tags")}
+              className={cn(FAB, "w-10 border-cm-border-hi bg-cm-bg-2/85 text-cm-muted hover:text-cm-text aria-expanded:border-cm-cyan/50 aria-expanded:bg-cm-cyan/15 aria-expanded:text-cm-cyan")}>
+              <Hash aria-hidden="true" className="size-4" />
+            </button>
+          </Tip>
+        )}
+        <DeckMatchFabs query={appliedQuery} onApply={runQuery} />
+      </div>
+    </div>
+  );
 
-          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+  return (
+    <>
+      {duplicateDialog}
+      {trackMenuDialogs}
+      {removal.dialog}
+      <div ref={pageRef} className="@container relative h-full min-w-0 overflow-hidden">
+      <div className={cn("flex h-full", wide ? "flex-row overflow-hidden" : "flex-col overflow-y-auto")}>
+      <div className={cn("flex min-w-0 shrink-0 flex-col", wide && "min-h-0 flex-1")}>
+        {/* One row (since 2026-12-04, the owner's; he means to clear it too): the section headings, with the count and
+            the J/K hint on the right. The search, «Ετικέτες» and the deck-match buttons float over the table's bottom
+            right, the bulk editor floats above them (`floatLayer`), «Ομαδοποίηση» stands in the table's header row and
+            the side panel's view toggle is gone. «Έτοιμα φίλτρα» still opens under the row. Measured on the toolbar's
+            content width: under 64rem the J/K hint goes, under 51rem the section names shorten, under 39rem (45rem with
+            the stacked layout's «Κομμάτι» button) the right-hand group takes a line of its own. */}
+        <div ref={toolbarRef} className="@container/toolbar bg-cm-bg-2/40 p-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <LibraryToolbarTabHeadings open={toolbarTab} selectedCount={selectedIds.size}
               onToggle={next => setToolbarTab(toggleToolbarTab(toolbarTab, next))} />
             {/* The library tools: always shown beside the headings (their own section until 2026-12-01). */}
@@ -828,15 +884,6 @@ export default function Library() {
                   <span className="@min-[80rem]/toolbar:hidden">σειρά από sort:</span>
                 </span>
               )}
-              {isDj && (
-                <Button ref={tagsButtonRef} type="button" variant="outline" size="sm" className="h-7 gap-1.5 px-2 text-xs"
-                  aria-expanded={drawer === "tags"} aria-controls="library-tags-drawer"
-                  onClick={() => toggleDrawer("tags")}>
-                  <Hash aria-hidden="true" className="h-3 w-3" /> Ετικέτες
-                  <ChevronUp aria-hidden="true"
-                    className={`h-3 w-3 motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-[var(--ease-out)] ${drawer === "tags" ? "rotate-180" : ""}`} />
-                </Button>
-              )}
               <Button type="button" variant="outline" size="sm" className={cn("h-7 px-2 text-xs", wide && "hidden")}
                 aria-controls="library-inspector" title="Μετάβαση στο κομμάτι κάτω από τη λίστα"
                 onClick={() => {
@@ -853,7 +900,7 @@ export default function Library() {
             </div>
           </div>
 
-          <LibraryToolbarTabPanels open={toolbarTab} keepMounted={["bulk"]} panels={{
+          <LibraryToolbarTabPanels open={toolbarTab} keepMounted={[]} panels={{
             presets: (
               <div className="flex flex-wrap items-center gap-1.5">
                 {libraryPresets().map((preset) => (
@@ -869,21 +916,6 @@ export default function Library() {
                 ))}
                 <NamesQuickFilters query={query} onApply={runQuery} />
               </div>
-            ),
-            // Mounted while closed: the bulk draft and its pending confirmation survive a section switch.
-            bulk: (
-              <BulkTagBar
-                canAnalyze={capabilities.analysis}
-                scopeSelectedRequest={bulkRequest}
-                selectedIds={selectedIds}
-                query={appliedQuery}
-                onApplied={async () => {
-                  setSelectedIds(new Set());
-                  bumpMembership();
-                  await load(params.get("q") ?? "", true);
-                  if (selected) await select(selected.track.id);
-                }}
-              />
             ),
           }} />
 
@@ -909,8 +941,8 @@ export default function Library() {
           returnFocus={() => suggest.inputRef.current}
         />
         </PageLeftRail>
-        <div className="relative min-h-0 min-w-0 flex-1" {...browse.bind}>
-          <DeckMatchFabs query={appliedQuery} onApply={runQuery} />
+        <div ref={tableBox} className="relative flex min-h-0 min-w-0 flex-1">
+        <div className="min-h-0 min-w-0 flex-1" {...browse.bind}>
           <TrackTable
             ref={tableRef}
             tracks={view}
@@ -930,7 +962,11 @@ export default function Library() {
             rowMenu={rowMenu}
             headerMenu={headerMenu}
             headTools={groupingTool}
+            // The floating row is 40 px, 12 px off the bottom; the bulk bar stands above it while open.
+            endRoom={toolbarTab === "bulk" ? 124 : 64}
           />
+        </div>
+        {floatLayer}
         </div>
         </div>
 

@@ -43,6 +43,7 @@ test("every page's plain search goes through SearchField, and the two main query
   }
   const bar = "items-center gap-2 rounded-xl px-3 transition-[border-color,box-shadow] duration-(--cm-dur-fast) ease-out focus-within:border-cm-cyan/50 focus-within:ring-[3px] focus-within:ring-cm-cyan/15";
   expect(read("pages/Artists.tsx")).toContain(`glass flex h-9 flex-1 ${bar}`);
-  expect(read("pages/Library.tsx")).toContain("glass flex h-9 items-center gap-2 rounded-xl px-3 transition-[border-color,box-shadow]");
+  // The Library's bar is the floating search since 2026-12-04: a round 40 px bar with the same focus glow.
+  expect(read("pages/Library.tsx")).toContain("flex h-10 items-center rounded-full border border-cm-border-hi bg-cm-bg-2/85 px-3 shadow-cm-3 backdrop-blur-md transition-[border-color,box-shadow]");
   expect(read("pages/Library.tsx")).toContain("focus-within:border-cm-cyan/50 focus-within:ring-[3px] focus-within:ring-cm-cyan/15");
 });

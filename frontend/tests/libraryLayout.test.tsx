@@ -70,10 +70,10 @@ test("the side panel keeps its three tabs mounted; the toolbar has no toggle for
   expect(library).not.toContain('aria-label="Πλαϊνή στήλη"');
   expect(library).not.toContain("function togglePanel");
   expect(library).not.toContain("aria-expanded={facetPanel.open}");
-  // The deck-match chips left the toolbar too: one floating button per deck over the table, on its deck's side.
+  // The deck-match chips left the toolbar too: one floating button per deck, both in the floating row at the table's bottom right.
   expect(library).toContain("<DeckMatchFabs query={appliedQuery} onApply={runQuery} />");
   const fabs = readFileSync(new URL("../src/components/library/DeckMatchFabs.tsx", import.meta.url), "utf8");
-  expect(fabs).toContain('const SIDE: Record<DeckId, string> = { A: "left-3", B: "right-5" };');
+  expect(fabs).not.toContain("absolute");
   expect(fabs).toContain("aria-pressed={on}");
   // «Ομαδοποίηση» stands in the table's header row, beside the column controls and apart from them.
   expect(library).toContain("headTools={groupingTool}");

@@ -80,9 +80,12 @@ test("the list never takes the focus, is not an open surface and closes at once"
 test("the two query bars keep their own Enter and gain the list without a new list fetch", () => {
   const library = read("pages/Library.tsx");
   expect(library).toMatch(/onSubmit=\{\(e\) => \{\s*e\.preventDefault\(\);\s*runQuery\(query\);\s*\}\}/);
-  expect(library).toContain('<SuggestionsAnchor suggest={suggest} label="Προτάσεις αναζήτησης" grouped>');
+  // The Library's search floats at the table's bottom, so its list opens upwards and stops at the table's top.
+  expect(library).toContain('<SuggestionsAnchor suggest={suggest} label="Προτάσεις αναζήτησης" grouped above={tableBox.current?.getBoundingClientRect().top ?? 0}>');
+  expect(read("components/SearchSuggestions.tsx")).toContain('side={above === undefined ? "bottom" : "top"}');
   expect(library).toContain("{...suggest.inputProps}");
-  expect(library).toContain("onKeyDown={suggest.onKeyDown}");
+  // The field's own keys first; an Escape with no list open then leaves the field, which folds the search.
+  expect(library).toContain('onKeyDown={event => { const listed = suggest.open; suggest.onKeyDown(event); if (event.key === "Escape" && !listed) event.currentTarget.blur(); }}');
   expect(library).toContain("onChange={(e) => { setQuery(e.target.value); suggest.onInput(e); }}");
   // One list request in the page, made through the cap (lib/libraryLimit.ts); the suggestions add none.
   expect(library.match(/api\.listTracks\b/g)).toHaveLength(1);

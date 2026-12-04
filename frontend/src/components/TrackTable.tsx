@@ -78,6 +78,9 @@ interface Props {
   /** Controls for the end of the full table's header row, before the column controls (the Library's «Ομαδοποίηση»);
    *  one that carries `data-head-tool` shows with them while the header row is hovered. */
   headTools?: ReactNode;
+  /** Empty room after the last row, in px, so it can scroll clear of what floats over the table's bottom (the Library's
+   *  floating row and bulk bar). */
+  endRoom?: number;
 }
 
 /** Unix-seconds epoch → YYYY-MM-DD (local). Used for filesystem created/modified. */
@@ -174,7 +177,7 @@ function MetricValue({ value, metric }: { value?: number | null; metric: "energy
 }
 
 const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
-  { tracks, loading = false, selectedId, onSelect, onAdd, addDisabled = false, onPlay, variant = "full", sortKey, sortDir, onSort, selectedIds, onSelectionChange, rows, onToggleGroup, playedIds, rowMenu, headerMenu, headTools },
+  { tracks, loading = false, selectedId, onSelect, onAdd, addDisabled = false, onPlay, variant = "full", sortKey, sortDir, onSort, selectedIds, onSelectionChange, rows, onToggleGroup, playedIds, rowMenu, headerMenu, headTools, endRoom = 0 },
   ref,
 ) {
   const selectionAnchor = useRef<number | null>(null);
@@ -202,6 +205,9 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
   }, [rows]);
 
   const virtualizer = useVirtualizer({
+    paddingEnd: endRoom,
+    // J / K keep the row they move to above that room too.
+    scrollPaddingEnd: endRoom,
     count: rowCount,
     getScrollElement: () => parentRef.current,
     estimateSize: () => rowHeight,

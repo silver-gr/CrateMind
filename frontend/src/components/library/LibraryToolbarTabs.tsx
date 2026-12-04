@@ -69,12 +69,13 @@ export function LibraryToolbarTabHeadings({ open, onToggle, selectedCount }: {
  */
 export function LibraryToolbarTabPanels({ open, panels, keepMounted }: {
   open: LibraryToolbarTab | null;
-  panels: Record<LibraryToolbarTab, ReactNode>;
+  /** A section left out here has its body elsewhere («Μαζική επεξεργασία» floats over the table since 2026-12-04). */
+  panels: Partial<Record<LibraryToolbarTab, ReactNode>>;
   keepMounted: readonly LibraryToolbarTab[];
 }) {
   return (
     <>
-      {LIBRARY_TOOLBAR_TABS.map(tab => (open === tab || keepMounted.includes(tab)) && (
+      {LIBRARY_TOOLBAR_TABS.map(tab => panels[tab] != null && (open === tab || keepMounted.includes(tab)) && (
         <section
           key={tab}
           id={toolbarPanelId(tab)}
