@@ -7,7 +7,7 @@ import { StructureStrip } from "./StructureStrip";
 import { structureDuration } from "../lib/trackStructure";
 import { useStructureSummaries } from "../lib/trackStructureStore";
 import { cn } from "../lib/cn";
-import { ChevronDown, ChevronRight, ChevronUp, ListFilter, Play, Plus, ThumbsUp } from "../lib/icons";
+import { ChevronDown, ChevronRight, ChevronUp, ListFilter, Play, Plus, ThumbsUp, Clock, KeyRound, Layers, Moon, Music2, Zap } from "../lib/icons";
 import type { SoundCloudListTrack, Track } from "../lib/types";
 import { playedDay, playedWhen } from "../lib/libraryExtras";
 import { isBpmGroupEnd, isKeyGroupEnd, type SortKey } from "../lib/trackSort";
@@ -25,7 +25,8 @@ import { keyColor, formatKey, fallbackKey } from "../lib/camelot";
 import { valueLabel } from "../lib/labels";
 import { LIBRARY_COLUMNS, MAX_COLUMN_WIDTH, clampColumnWidth, columnLabel, columnMinWidth, type LibraryColumnId } from "../lib/tablePreferences";
 import { tablePreferenceStore, useTablePreferences } from "../lib/useTablePreferences";
-import { rangeSelect } from "../lib/selection";
+import { clickSelect } from "../lib/selection";
+import { isMacPlatform } from "../lib/settingsWindow";
 import { endTrackDrag, startTrackDrag } from "../lib/trackDrag";
 import { ActionContextMenu } from "./ui/context-menu";
 import { eitherMenu, type MenuSource } from "../lib/menus/entries";
@@ -117,11 +118,22 @@ function loudnessTitle(t: Track) {
 const HEAD_CLASS = "px-3 micro-caption text-cm-faint";
 /** Compact headers: "SC" plus an icon; the full label stays in the title and aria-label. */
 const HEAD_ICON: Record<string, typeof Play> = { "soundcloud-plays": Play, "soundcloud-likes": ThumbsUp };
+/*
+ * Column heads (the owner, 2026-12-04): the icon alone where it says the column by itself (the rating meters' bolt and
+ * moon, the key, the clock, the play count beside «SC ▷»), the icon with the name where it only helps, and the name
+ * alone where no icon fits (the dates, LUFS, BPM, the role, the status). The full name stays the head's title and its
+ * accessible name.
+ */
+export const HEAD_ICON_ALONE: Record<string, typeof Play> = { energy: Zap, darkness: Moon, key: KeyRound, duration: Clock, plays: Play };
+export const HEAD_ICON_NAMED: Record<string, typeof Play> = { melody: Music2, structure: Layers };
 function headLabel(id: string, label: string) {
   const Icon = HEAD_ICON[id];
-  return Icon
-    ? <span className="inline-flex items-center gap-0.5">SC<Icon aria-hidden="true" className="h-3 w-3 shrink-0" /></span>
-    : <span className="truncate">{label}</span>;
+  if (Icon) return <span className="inline-flex items-center gap-0.5">SC<Icon aria-hidden="true" className="h-3 w-3 shrink-0" /></span>;
+  const Alone = HEAD_ICON_ALONE[id];
+  if (Alone) return <span data-head-icon="alone" title={label} className="inline-flex items-center"><Alone aria-hidden="true" className="size-3.5 shrink-0" /><span className="sr-only">{label}</span></span>;
+  const Named = HEAD_ICON_NAMED[id];
+  if (Named) return <span data-head-icon="named" className="inline-flex min-w-0 items-center gap-1"><Named aria-hidden="true" className="size-3 shrink-0" /><span className="truncate">{label}</span></span>;
+  return <span className="truncate">{label}</span>;
 }
 const CELL_CLASS = "min-w-0 truncate px-3 text-center";
 const COMPACT_HEAD_CLASS = "px-1 micro-caption text-cm-faint";
@@ -163,7 +175,8 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
   const [keyFormat] = usePref("keyFormat");
   const parentRef = useRef<HTMLDivElement>(null);
   const compact = variant === "compact";
-  const rowHeight = compact ? 40 : 46;
+  // The full table's rows have air round the 32 px cover (52 px since 2026-12-04, the owner's: 46 read packed).
+  const rowHeight = compact ? 40 : 52;
   // Rows start under the header only where it scrolls with them (the full table); the compact header sits above the scroller.
   const headerOffset = compact ? 0 : HEADER_HEIGHT;
   const preferences = useTablePreferences();
@@ -264,13 +277,6 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
     ...(onAdd ? [{ id: "add", label: "", size: 36 } as ColMeta] : []),
   ];
   const fullWidth = FULL_COLS.reduce((total, column) => total + column.size, 0);
-  // Full rows have no select or play column either: the tick box and the play button lie over the column after the track
-  // (the status, which fades out under them) on the row that is hovered, selected, ticked or holds keyboard focus.
-  const leadActions = !compact && (onSelectionChange != null || onPlay != null);
-  const leadLeft = FULL_COLS[0]?.size ?? 0;
-  const leadOverStatus = FULL_COLS[1]?.id === "status";
-  const leadWidth = leadOverStatus ? FULL_COLS[1].size : 76;
-
   // Header and rows share one scroll viewport, so their grid width and scrollbar gutter are identical.
   // Old compact resize preferences must never force candidate panels wider.
   // Compact rows give their whole width to the track: play and add have no column. They lie over the BPM and Key cells of
@@ -479,7 +485,21 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                   data-track-index={index}
                   data-key-group-end={keyGroupEnd || undefined}
                   data-bpm-group-end={bpmGroupEnd || undefined}
-                  onClick={() => onSelect(t.id)}
+                  // A file list's clicks (lib/selection.ts): plain opens the row and drops the selection, Cmd (Ctrl off the
+                  // Mac) adds or removes it, Shift takes the range. No tick box. A Control-click on the Mac is the menu's.
+                  onClick={event => {
+                    const mac = isMacPlatform();
+                    if (!onSelectionChange || compact) { onSelect(t.id); return; }
+                    if (mac && event.ctrlKey) return;
+                    const next = clickSelect(tracks.map(row => row.id), selectedIds ?? new Set(), selectionAnchor.current, index,
+                      { shift: event.shiftKey, toggle: mac ? event.metaKey : event.ctrlKey }, selectedId ?? null);
+                    selectionAnchor.current = next.anchor;
+                    if (next.selected.size > 0 || (selectedIds?.size ?? 0) > 0) onSelectionChange(next.selected);
+                    if (next.open) onSelect(t.id);
+                  }}
+                  // A Shift + click would also select the page's text from the last click to this one.
+                  onMouseDown={event => { if (event.shiftKey && onSelectionChange) event.preventDefault(); }}
+                  aria-selected={onSelectionChange ? (checked || (selected && (selectedIds?.size ?? 0) === 0)) : undefined}
                   // Drag onto Deck A/B to load it.
                   draggable={!t.missing}
                   onDragStart={(e) => startTrackDrag(e, t)}
@@ -500,13 +520,13 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                       ? "border-cm-cyan/30 dark:border-cm-cyan/35"
                       // Checked rows share a tinted divider, so a run of them reads as one block.
                       : checked ? "border-cm-cyan/10" : "border-cm-contrast/6",
-                    // Inspector-selected keeps its left bar; checked is a flat cyan tint; both stack.
+                    // The open track keeps its left bar; a row of the selection is a flat cyan tint; both stack.
                     selected && checked
                       ? "bg-cm-cyan/[0.2] dark:bg-cm-cyan/[0.18] text-cm-text shadow-[inset_2px_0_0_var(--color-cm-cyan),inset_28px_0_28px_-28px_oklch(from_var(--cm-cyan)_l_c_h/0.35)]"
                       : selected
                         ? "bg-cm-cyan/12 text-cm-text shadow-[inset_2px_0_0_var(--color-cm-cyan),inset_28px_0_28px_-28px_oklch(from_var(--cm-cyan)_l_c_h/0.35)]"
                         : checked
-                          ? "bg-cm-cyan/[0.11] text-cm-text hover:bg-cm-cyan/[0.15] dark:bg-cm-cyan/[0.07] dark:hover:bg-cm-cyan/10"
+                          ? "bg-cm-cyan/[0.14] text-cm-text hover:bg-cm-cyan/[0.18] dark:bg-cm-cyan/[0.12] dark:hover:bg-cm-cyan/[0.15]"
                           : index % 2
                             ? "bg-cm-contrast/[0.025] hover:bg-cm-contrast/5"
                             : "hover:bg-cm-contrast/5",
@@ -515,44 +535,9 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                 >
                   {(compact
                     ? ["track", "bpm", "key", compactActions ? "actions" : null].filter((id): id is string => id !== null)
-                    : [...FULL_COLS.map(column => column.id as string), ...(leadActions ? ["lead"] : [])]
+                    : FULL_COLS.map(column => column.id as string)
                   ).map(id => {
                     switch (id) {
-                      case "lead": return (
-                        <div key={id} role="cell" data-row-lead style={{ left: leadLeft, width: leadWidth }}
-                          className={cn("absolute inset-y-0 flex items-center justify-center gap-2.5 transition-opacity duration-150 focus-within:pointer-events-auto focus-within:opacity-100",
-                            // Hidden only where a pointer can hover: an unconditional opacity-0 would hide the pair on touch for good.
-                            !(selected || checked) && "[@media(hover:hover)]:pointer-events-none [@media(hover:hover)]:opacity-0 group-hover/row:pointer-events-auto group-hover/row:opacity-100",
-                            // Over any other column there is nothing to fade, so the pair gets a backing of its own.
-                            !leadOverStatus && "rounded-full bg-cm-bg-2/85 backdrop-blur-sm")}>
-                          {onSelectionChange && (
-                          <input
-                            type="checkbox"
-                            aria-label="Επιλογή κομματιού"
-                            className="size-4 cursor-pointer accent-cm-cyan"
-                            checked={checked}
-                            onChange={() => {}}
-                            onClick={event => {
-                              // The row click opens the inspector; the checkbox only changes the bulk selection.
-                              event.stopPropagation();
-                              // A mouse tick must not leave focus in an INPUT (this box or the search box):
-                              // keyboardGuard would then swallow J/K, Space and the cue keys. Keyboard
-                              // activation (detail 0) keeps focus on the box.
-                              if (event.detail > 0) event.currentTarget.blur();
-                              const next = rangeSelect(tracks.map(row => row.id), selectedIds ?? new Set(), selectionAnchor.current, index, event.shiftKey);
-                              selectionAnchor.current = next.anchor;
-                              onSelectionChange?.(next.selected);
-                            }}
-                          />
-                          )}
-                          {onPlay && (
-                          <button onClick={event => { event.stopPropagation(); onPlay(t); }} title="Ακρόαση" aria-label="Ακρόαση track" data-playback-toggle
-                            className="flex h-6 w-6 items-center justify-center rounded-full bg-cm-contrast/8 text-cm-cyan transition-[background-color,scale] duration-150 hover:bg-cm-cyan/20 motion-safe:active:scale-[0.95]">
-                            <Play className="ml-0.5 h-3 w-3" />
-                          </button>
-                          )}
-                        </div>
-                      );
                       case "track": return compact ? (
                         <div key={id} role="cell" className={cn(COMPACT_CELL_CLASS, "min-w-0")}>
                           <div className="truncate text-cm-text">{t.title || t.file_name}</div>
@@ -560,7 +545,18 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                         </div>
                       ) : (
                         <div key={id} role="cell" className="flex min-w-0 items-center gap-2.5 px-3">
-                          <Artwork seed={t.id} trackId={t.id} revision={t.modified_time} delayMs={150} className="h-8 w-8" glyph={false} />
+                          {/* The play button lies over the cover of the row under the pointer, as in a music app's list
+                              (the owner, 2026-12-04; it stood over the status column, beside a tick box). Always shown
+                              where nothing can hover. */}
+                          <div data-row-cover className="relative size-8 shrink-0">
+                            <Artwork seed={t.id} trackId={t.id} revision={t.modified_time} delayMs={150} className="h-8 w-8" glyph={false} />
+                            {onPlay && (
+                              <button onClick={event => { event.stopPropagation(); onPlay(t); }} title="Ακρόαση" aria-label="Ακρόαση track" data-playback-toggle
+                                className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/55 text-white opacity-0 outline-none transition-opacity duration-150 group-hover/row:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-cm-cyan [@media(hover:none)]:opacity-100">
+                                <Play className="ml-0.5 size-3.5 fill-current" />
+                              </button>
+                            )}
+                          </div>
                           <div className="min-w-0">
                             <div className="truncate text-cm-text">
                               {playedIds?.has(t.id) && (
@@ -573,7 +569,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                           </div>
                         </div>
                       );
-                      case "status": return <div key={id} role="cell" className={cn("flex h-full min-w-0 items-center justify-center px-3", GRID_BORDER_L, leadActions && leadOverStatus && (selected || checked ? "opacity-0" : "transition-opacity duration-150 group-hover/row:opacity-0 [@media(hover:none)]:opacity-0"))}><StatusBadge status={t.personal_status} /></div>;
+                      case "status": return <div key={id} role="cell" className={cn("flex h-full min-w-0 items-center justify-center px-1.5", GRID_BORDER_L)}><StatusBadge status={t.personal_status} solid /></div>;
                       case "energy": case "darkness": case "valence": case "melody": case "weirdness": return <div key={id} role="cell" className="min-w-0 px-3 text-center"><MetricValue value={t[id]} metric={id} /></div>;
                       case "actions": return (
                         // Over the BPM and Key cells (100 px), which fade out under it; out of the pointer's way until it shows.

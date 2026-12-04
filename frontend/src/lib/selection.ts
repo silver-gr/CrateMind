@@ -1,33 +1,39 @@
 import type { BatchEditRequest, Facet, Profile } from "./types";
 
 /**
- * Checkbox selection over the rendered rows. A plain click toggles `ids[index]`
- * and moves the anchor; Shift sets every row between the anchor and `index` to
- * the opposite of the clicked row's current state. The anchor is a track id, so
- * a re-sort or reload keeps it on the same track; an anchor that left the list,
- * or an empty selection (new query, applied bulk edit), acts on the clicked row only.
+ * A click on a row of the track table, as a file list takes it (the owner, 2026-12-04: no tick box; the highlight and
+ * the standard click, Shift + click and Cmd + click). Pure: the rows' ids in table order, the selection, the anchor (the
+ * row the last plain or Cmd click fell on) and the track open in the inspector go in.
+ *
+ * - A plain click drops the selection and opens the row (`open`): one highlighted row, as before.
+ * - Cmd (Ctrl off the Mac) adds the row or takes it out. The first such click starts from the open track, so the row
+ *   that was already highlighted stays in.
+ * - Shift takes every row from the anchor (else the open track) to the clicked one, in place of the selection.
+ *
+ * The anchor is a track id, so a re-sort or reload keeps it on the same track; one that left the list counts for nothing.
  */
-export function rangeSelect(
+export function clickSelect(
   ids: readonly number[],
   selected: ReadonlySet<number>,
   anchor: number | null,
   index: number,
-  shift: boolean,
-): { selected: Set<number>; anchor: number } {
-  const next = new Set(selected);
-  const value = !selected.has(ids[index]);
-  const anchorIndex = anchor === null || selected.size === 0 ? -1 : ids.indexOf(anchor);
-  if (!shift || anchorIndex < 0) {
-    if (value) next.add(ids[index]);
-    else next.delete(ids[index]);
-    return { selected: next, anchor: ids[index] };
+  keys: { shift: boolean; toggle: boolean },
+  openId: number | null = null,
+): { selected: Set<number>; anchor: number | null; open: boolean } {
+  const id = ids[index];
+  if (keys.shift) {
+    const from = ids.indexOf(anchor ?? openId ?? id);
+    if (from < 0) return { selected: new Set([id]), anchor: id, open: false };
+    const [first, last] = from <= index ? [from, index] : [index, from];
+    return { selected: new Set(ids.slice(first, last + 1)), anchor: ids[from], open: false };
   }
-  const [from, to] = anchorIndex <= index ? [anchorIndex, index] : [index, anchorIndex];
-  for (let i = from; i <= to; i++) {
-    if (value) next.add(ids[i]);
-    else next.delete(ids[i]);
+  if (keys.toggle) {
+    const next = new Set(selected.size > 0 || openId === null || !ids.includes(openId) ? selected : [openId]);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    return { selected: next, anchor: id, open: false };
   }
-  return { selected: next, anchor: anchor! };
+  return { selected: new Set(), anchor: id, open: true };
 }
 
 export type BatchScope = "selected" | "all";

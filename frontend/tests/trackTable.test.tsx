@@ -100,7 +100,7 @@ describe("TrackTable candidate panel layout", () => {
       expect(grid.endsWith("36px")).toBe(true);
       expect(grid).not.toContain("640px");
     }
-    expect(html).toContain("height:46px");
+    expect(html).toContain("height:52px");
     const headers = html.match(/<div[^>]*role="columnheader"[^>]*>.*?<\/div>/g) ?? [];
     const cells = html.match(/<div[^>]*role="cell"[^>]*>.*?<\/div>/g) ?? [];
     expect(headers.find(header => header.includes("Κατάσταση"))).toContain("justify-center text-center");
@@ -108,16 +108,15 @@ describe("TrackTable candidate panel layout", () => {
     expect(cells.some(cell => cell.includes("ποτέ"))).toBe(false);
     expect(html).toContain("Μελωδία");
     expect(html).toContain("Ιδιορρυθμία");
-    // One cell more than the headers: the row's tick box and play button, an overlay with no column.
-    expect(cells.filter(cell => !cell.includes("data-row-lead"))).toHaveLength(headers.length);
-    expect(cells.filter(cell => cell.includes("data-row-lead"))).toHaveLength(1);
+    // One cell per header: the play button lies on the cover, inside the track cell, and there is no tick box.
+    expect(cells).toHaveLength(headers.length);
   });
 
   test("explicit column choices keep full headers and cells aligned, including default-hidden columns", () => {
     const html = render({ compact: false, visibility: { genre: true, last: true, created: true, energy: false, role: false } });
     const headers = html.match(/role="columnheader"/g) ?? [];
     const cells = html.match(/role="cell"/g) ?? [];
-    expect(cells).toHaveLength(headers.length + 1); // plus the overlay with the play button
+    expect(cells).toHaveLength(headers.length); // the play button lies on the cover, inside the track cell
     expect(html).toContain("Δημιουργήθηκε");
     expect(html).toContain("Παίχτηκε");
     expect(html).toContain("Είδος");
@@ -165,7 +164,7 @@ describe("TrackTable candidate panel layout", () => {
     expect(rows).toHaveLength(4);
     expect(rows[0]).toContain("bg-cm-cyan/[0.18]");   // both
     expect(rows[0]).toContain(bar);
-    expect(rows[1]).toContain("bg-cm-cyan/[0.07]");   // checked only
+    expect(rows[1]).toContain("bg-cm-cyan/[0.12]");   // in the selection only
     expect(rows[1]).not.toContain(bar);
     expect(rows[1]).toContain("border-cm-cyan/10");   // a run of checked rows reads as one block
     expect(rows[3]).toContain("bg-cm-contrast/[0.025]"); // zebra untouched
@@ -219,4 +218,24 @@ describe("TrackTable while a search runs", () => {
     expect(sets).toContain(".then(found => { if (request === candidatesRequest.current) setCandidates(found); })");
     expect(sets).toContain(".finally(() => { if (request === candidatesRequest.current) setCandidatesLoading(false); })");
   });
+});
+
+test("column heads: an icon alone where it says the column, an icon with the name where it helps, the name alone elsewhere", async () => {
+  const { HEAD_ICON_ALONE, HEAD_ICON_NAMED } = await import("../src/components/TrackTable");
+  expect(Object.keys(HEAD_ICON_ALONE).sort()).toEqual(["darkness", "duration", "energy", "key", "plays"]);
+  expect(Object.keys(HEAD_ICON_NAMED).sort()).toEqual(["melody", "structure"]);
+  // No icon for the dates, LUFS, BPM, the role or the status.
+  for (const id of ["added", "created", "last", "loudness", "bpm", "role", "status"]) expect(id in HEAD_ICON_ALONE || id in HEAD_ICON_NAMED).toBe(false);
+  const source = readFileSync(new URL("../src/components/TrackTable.tsx", import.meta.url), "utf8");
+  // An icon-only head keeps its name as a title and for screen readers.
+  expect(source).toContain('<span data-head-icon="alone" title={label} className="inline-flex items-center"><Alone aria-hidden="true" className="size-3.5 shrink-0" /><span className="sr-only">{label}</span></span>');
+});
+
+test("the status column shows a filled pill with the status's icon, and rows are 52 px", () => {
+  const source = readFileSync(new URL("../src/components/TrackTable.tsx", import.meta.url), "utf8");
+  expect(source).toContain("<StatusBadge status={t.personal_status} solid />");
+  expect(source).toContain("const rowHeight = compact ? 40 : 52;");
+  const badge = readFileSync(new URL("../src/components/ui/StatusBadge.tsx", import.meta.url), "utf8");
+  expect(badge).toContain('const SOLID: Partial<Record<ChipTone, string>> = { cyan: "bg-cm-cyan", blue: "bg-cm-blue", chartreuse: "bg-cm-chartreuse", rose: "bg-cm-rose", muted: "bg-cm-muted" };');
+  expect(badge).toContain("const Icon = STATUS_LOOK[status as keyof typeof STATUS_LOOK]?.icon;");
 });
