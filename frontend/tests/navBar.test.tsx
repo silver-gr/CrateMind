@@ -234,6 +234,9 @@ describe("see-through (the Mac app, wherever the nav bar stands)", () => {
     expect(css).toContain(":root[data-see-through] .surface-menu { -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }");
     expect(css).toContain(":root[data-see-through] :is(.cm-settings-panel, .cm-toast) { background: var(--cm-overlay); }");
     expect(css).toContain(":root[data-see-through] .cm-context-menu { background: var(--cm-overlay-menu); }");
+    // The decks' effect list, a popover over the lanes, takes the menus' fill too.
+    expect(css).toContain(":root[data-see-through] .cm-fx-picker { background: var(--cm-overlay-menu); }");
+    expect(read("../src/components/FxRackPicker.tsx")).toContain('className="cm-fx-picker w-80 overflow-hidden p-0"');
     expect(css).toContain("--cm-overlay-menu: oklch(0.275 0.009 274 / 0.8);");
     // The top deck panel's top edge and top right corner carry the side panels' frame hairline.
     expect(read("../src/components/DeckViewSlot.tsx")).toContain('data-deck-screen-top className="pointer-events-none absolute left-4 right-0 top-0 z-20 h-4 rounded-tr-2xl border-r border-t border-cm-border-hi"');

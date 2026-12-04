@@ -178,7 +178,7 @@ export function FxRackPicker({ deck, mirrored, presetId, noBpm, disabled }: { de
       </PopoverTrigger>
       </Tip>
       {/* Portalled outside the deck, so it sets the deck colour itself. */}
-      <PopoverContent side="top" align={mirrored ? "end" : "start"} collisionPadding={12} className="w-80 overflow-hidden p-0"
+      <PopoverContent side="top" align={mirrored ? "end" : "start"} collisionPadding={12} className="cm-fx-picker w-80 overflow-hidden p-0"
         onOpenAutoFocus={e => { if (peek) e.preventDefault(); }} onCloseAutoFocus={e => { if (peeked.current) e.preventDefault(); }}
         style={{ "--deck": deck === "A" ? "var(--cm-deck-a)" : "var(--cm-deck-b)" } as CSSProperties}>
         <FxRackPanel key={peek ? presetId : "own"} deck={deck} presetId={presetId} noBpm={noBpm} buttons={pickerFxButtons(isDesktopRuntime(), fxPick, fxSaved)} assignable={!peek} onPick={() => { setOpen(false); setFxPickerPeek(null); }} />

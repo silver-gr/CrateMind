@@ -639,6 +639,9 @@ html, body, #root { height: 100%; }
 :root[data-see-through] .cm-toast-ask { background: var(--cm-overlay-solid); }
 /* Right-click menus a step more solid than the other floating layers (the owner, 2026-12-04: 50% read too thin for a list of commands). */
 :root[data-see-through] .cm-context-menu { background: var(--cm-overlay-menu); }
+/* The decks' effect list takes the menus' fill (the owner, 2026-12-04): it opens over the scrolling lanes, whose colours
+   showed through its names at the other popovers' 64%. */
+:root[data-see-through] .cm-fx-picker { background: var(--cm-overlay-menu); }
 /* Tooltips take the menus' more solid fill: small text is read through them, and their arrow (which cannot blur what is
    behind it) then matches the bubble. */
 :root[data-see-through] .cm-tip { --cm-tip-fill: var(--cm-overlay-menu); background: var(--cm-tip-fill); }
