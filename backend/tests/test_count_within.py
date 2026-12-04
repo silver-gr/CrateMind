@@ -108,3 +108,44 @@ def test_blank_key_stats_query_is_the_answer_of_before(client):
     assert before["total"] == 7     # a missing track still counts, as before
     assert client.get("/api/tracks/key-stats", params={"q": ""}).json() == before
     assert client.get("/api/tracks/key-stats", params={"q": "  "}).json() == before
+
+
+def test_one_view_load_builds_its_search_once_and_a_write_is_seen_at_once(client, monkeypatch):
+    """A view asks for dozens of counts within one search: the search is built for the first, the rest reuse its ids,
+    until a commit reaches the library."""
+    from app.services import search
+
+    _seed()
+    built = []
+    real = search.ids
+    monkeypatch.setattr(search, "ids", lambda session, query: built.append(query) or real(session, query))
+    assert [_count(client, q, "astrix") for q in ("energy:9", "energy:3", "key:8A", "")] == [2, 1, 2, 3]
+    assert built == ["astrix"]
+    # Another search is another build; the first one's ids are not served for it.
+    assert _count(client, "energy:9", "ajja") == 1
+    assert built == ["astrix", "ajja"]
+    # A write moves the library's stamp: the next count reads the search again and sees the new track.
+    with Session(get_engine()) as session:
+        track = Track(absolute_path="/b4.wav", title="Epsilon", artist="Ajja", artist_normalized="ajja", key_text="8A", missing=False)
+        session.add(track)
+        session.commit()
+        session.refresh(track)
+        session.add(TrackDJProfile(track_id=track.id, energy=9))
+        session.commit()
+        reindex_track(session, track.id)
+    assert _count(client, "energy:9", "ajja") == 2
+    assert built == ["astrix", "ajja", "ajja"]
+
+
+def test_kept_ids_expire_because_a_search_can_read_the_clock(client, monkeypatch):
+    from app.services import search
+
+    _seed()
+    built = []
+    real = search.ids
+    monkeypatch.setattr(search, "ids", lambda session, query: built.append(query) or real(session, query))
+    assert _count(client, "energy:9", "astrix") == 2
+    now = search.time.monotonic()
+    monkeypatch.setattr(search.time, "monotonic", lambda: now + search.WITHIN_KEPT_S + 1)
+    assert _count(client, "energy:9", "astrix") == 2
+    assert built == ["astrix", "astrix"]

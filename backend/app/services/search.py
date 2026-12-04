@@ -9,6 +9,8 @@ Examples:
 from __future__ import annotations
 
 import re
+import threading
+import time
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -614,11 +616,40 @@ def ids(session: Session, query: str) -> list[int]:
     return list(session.execute(stmt.with_only_columns(Track.id)).scalars().all())
 
 
+# A Library view asks for dozens of counts within ONE search at once (the energy map: 44 to 54 requests), and building
+# that search costs far more than a count inside it: on the owner's library (4,368 tracks, a backup copy, 2026-12-05)
+# a free-text or `artist:` search took 0.3 to 2.3 s to build and a count with its ids in hand 0.1 to 1 ms, so a view
+# under such a search took 15 to 34 s. The last `within`'s ids are therefore kept: while no commit reached either
+# database (`library_stamp`) and for at most WITHIN_KEPT_S, since a search can also read the clock (`added:30`).
+WITHIN_KEPT_S = 30.0
+_within_lock = threading.Lock()
+_within_kept: tuple[tuple, str, float, list[int]] | None = None
+
+
+def _within_ids(session: Session, within: str) -> list[int]:
+    from .canonical_library import catalog_session_matches
+    from .library_stamp import library_stamp
+
+    global _within_kept
+    # Read before the build: a write during it files the ids under the older stamp, and the next call reads again.
+    stamp = library_stamp() if catalog_session_matches(session) else None
+    if stamp is None:
+        return ids(session, within)
+    # One read at a time: a view's requests arrive together, and the others take the first one's ids.
+    with _within_lock:
+        kept = _within_kept
+        if kept is not None and kept[0] == stamp and kept[1] == within and time.monotonic() - kept[2] < WITHIN_KEPT_S:
+            return kept[3]
+        found = ids(session, within)
+        _within_kept = (stamp, within, time.monotonic(), found)
+        return found
+
+
 def _among(session: Session, within: str):
     """Criterion: the track is one of those the search `within` selects (its `limit:N` included).
     The ids are read first, never a subquery: two searches with free text in one statement
     would share the FTS bind names (`fts_include`), and the last value would silently win."""
-    return ids_in(Track.id, ids(session, within))
+    return ids_in(Track.id, _within_ids(session, within))
 
 
 def count(session: Session, query: str, within: str = "") -> int:
