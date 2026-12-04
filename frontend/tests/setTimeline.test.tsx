@@ -64,8 +64,10 @@ test("only the audible track keeps the row tint and glowing play button", () => 
   expect(html.match(/data-playing="true"/g)).toHaveLength(1);
   const playButtons = html.match(/<button[^>]*aria-label="Ακρόαση track"[^>]*>/g) ?? [];
   expect(playButtons[0]).toContain('data-playback-toggle="true"');
-  expect(playButtons[0]).toContain('bg-cm-cyan/20 text-cm-cyan shadow-');
-  expect(playButtons[1]).not.toContain('bg-cm-cyan/20 text-cm-cyan shadow-');
+  // The button lies over the row's cover: always shown, cyan and glowing, on the audible row; under the pointer elsewhere.
+  expect(playButtons[0]).toContain('text-cm-cyan opacity-100 shadow-');
+  expect(playButtons[1]).not.toContain('text-cm-cyan opacity-100 shadow-');
+  expect(playButtons[1]).toContain('opacity-0 group-hover/row:opacity-100');
   expect(render(false, tracks)).not.toContain('data-playing="true"');
 });
 

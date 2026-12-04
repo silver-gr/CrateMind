@@ -229,7 +229,7 @@ export default function SetTimeline({
               onPointerDownCapture={(event) => { gripPressed.current = blocksTrackDrag(event.target as HTMLElement); }}
               onDragStart={(event) => { if (gripPressed.current) event.preventDefault(); else startTrackDrag(event, row.track); }}
               onDragEnd={endTrackDrag}
-              data-set-position={row.position} data-playing={playing || undefined} data-selected={selected || undefined} className={cn("glass focus-within:ring-1 focus-within:ring-cm-cyan/50 flex items-center gap-2.5 rounded-xl border px-2.5 py-2 transition-colors hover:border-cm-cyan/25 hover:bg-black/[0.02] dark:hover:bg-white/[0.03] data-[playing=true]:border-cm-cyan/25 data-[playing=true]:bg-black/[0.02] dark:data-[playing=true]:bg-white/[0.03] data-[selected=true]:border-cm-cyan/50", selected ? "border-cm-cyan/50 bg-cm-cyan/12 shadow-[inset_2px_0_0_var(--color-cm-cyan)]" : !playing && "border-black/10 dark:border-white/5")}>
+              data-set-position={row.position} data-playing={playing || undefined} data-selected={selected || undefined} className={cn("group/row glass focus-within:ring-1 focus-within:ring-cm-cyan/50 flex items-center gap-2.5 rounded-xl border px-2.5 py-2 transition-colors hover:border-cm-cyan/25 hover:bg-black/[0.02] dark:hover:bg-white/[0.03] data-[playing=true]:border-cm-cyan/25 data-[playing=true]:bg-black/[0.02] dark:data-[playing=true]:bg-white/[0.03] data-[selected=true]:border-cm-cyan/50", selected ? "border-cm-cyan/50 bg-cm-cyan/12 shadow-[inset_2px_0_0_var(--color-cm-cyan)]" : !playing && "border-black/10 dark:border-white/5")}>
               {/* drag handle + position */}
               <div className="flex shrink-0 items-center gap-1.5">
                 <Tip text="Σύρε για αλλαγή θέσης ή χρησιμοποίησε τα βέλη">
@@ -259,19 +259,23 @@ export default function SetTimeline({
                 </span>
               </div>
 
-              {/* decorative gradient tile — CrateMind stores no artwork */}
-              <Artwork seed={row.track.id} revision={row.track.modified_time} className="h-9 w-9" />
-
-              <Tip text="Ακρόαση">
-              <button
-                onClick={() => onPlay(row.track)}
-                aria-label="Ακρόαση track"
-                        data-playback-toggle
-                className={cn("flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full transition hover:bg-cm-cyan/20 hover:text-cm-cyan", playing ? "bg-cm-cyan/20 text-cm-cyan shadow-[0_0_12px_var(--color-cm-cyan)]" : "bg-cm-contrast/8 text-cm-muted")}
-              >
-                <Play className="ml-0.5 h-3 w-3" />
-              </button>
-              </Tip>
+              {/* The play button lies over the cover, as in the Library's table (the owner, 2026-12-05; a round button
+                  beside the cover before): on the row under the pointer or with keyboard focus, and always, in cyan with
+                  its glow (a live state), on the row that is playing. Always shown where nothing can hover. */}
+              <div data-row-cover className="relative size-9 shrink-0">
+                <Artwork seed={row.track.id} revision={row.track.modified_time} className="h-9 w-9" />
+                <Tip text="Ακρόαση">
+                <button
+                  onClick={() => onPlay(row.track)}
+                  aria-label="Ακρόαση track"
+                  data-playback-toggle
+                  className={cn("absolute inset-0 flex cursor-pointer items-center justify-center rounded-lg outline-none transition-opacity duration-150 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-cm-cyan [@media(hover:none)]:opacity-100",
+                    playing ? "bg-black/45 text-cm-cyan opacity-100 shadow-[0_0_12px_var(--color-cm-cyan)]" : "bg-black/55 text-white opacity-0 group-hover/row:opacity-100")}
+                >
+                  <Play className="ml-0.5 size-3.5 fill-current" />
+                </button>
+                </Tip>
+              </div>
 
               <div className="min-w-0 flex-1">
                 {onSelect ? (

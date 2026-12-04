@@ -41,7 +41,9 @@ test("things that are merely on carry no resting glow", () => {
   // The «Q» button and Set Builder's play button on hover; a playing row keeps its glow (a live state).
   expect(src("components/DeckDock.tsx")).not.toMatch(/text-cm-cyan shadow-\[/);
   expect(src("components/SetTimeline.tsx")).not.toContain("hover:shadow-[");
-  expect(src("components/SetTimeline.tsx")).toContain('playing ? "bg-cm-cyan/20 text-cm-cyan shadow-[0_0_12px_var(--color-cm-cyan)]"');
+  // Since 2026-12-05 that button lies over the row's cover, as in the Library's table.
+  expect(src("components/SetTimeline.tsx")).toContain('playing ? "bg-black/45 text-cm-cyan opacity-100 shadow-[0_0_12px_var(--color-cm-cyan)]" : "bg-black/55 text-white opacity-0 group-hover/row:opacity-100"');
+  expect(src("components/SetTimeline.tsx")).toContain('<div data-row-cover className="relative size-9 shrink-0">');
 });
 
 test("the Artists presets rest muted, so only the chosen one is cyan", () => {
