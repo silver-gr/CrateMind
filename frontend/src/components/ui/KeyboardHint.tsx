@@ -1,16 +1,44 @@
 import type { ReactNode } from "react";
 import { cn } from "../../lib/cn";
 
+/** The Mac's modifier glyphs. Each is a key of its own, never joined to a letter in one cap. */
+const MODIFIER_GLYPHS = new Set(["⌘", "⌥", "⇧", "⌃"]);
+
+/** A shortcut's keys, one per cap: «⌘B» is ⌘ and B, «Ctrl+.» is Ctrl and «.», «⇧⌘K» is three. A lone key stays one. */
+export function shortcutKeys(text: string): string[] {
+  const keys: string[] = [];
+  let rest = "";
+  for (const char of text) {
+    if (MODIFIER_GLYPHS.has(char)) keys.push(char);
+    else rest += char;
+  }
+  // A plus joins keys only when something follows it, so «Ctrl++» is Ctrl and «+».
+  for (const key of rest.split(/\s*\+\s*(?=.)/)) if (key.trim()) keys.push(key.trim());
+  return keys;
+}
+
+/** One key cap. A modifier glyph is set in the system's font (`cm-key-glyph`, index.css): the mono font's ⌘ is small and thin. */
 export function Kbd({ children, className }: { children: ReactNode; className?: string }) {
+  const glyph = typeof children === "string" && MODIFIER_GLYPHS.has(children);
   return (
     <kbd
       className={cn(
         "inline-flex shrink-0 whitespace-nowrap min-w-[1.4rem] items-center justify-center rounded-[5px] border border-cm-contrast/15 bg-cm-contrast/5 px-1.5 py-0.5 font-mono text-2xs text-cm-muted shadow-[inset_0_-1px_0_var(--color-cm-border)]",
+        glyph && "cm-key-glyph px-1 text-xs",
         className,
       )}
     >
       {children}
     </kbd>
+  );
+}
+
+/** A whole shortcut, one cap per key (the owner, 2026-12-04: «⌘B» in one cap read badly). */
+export function Keys({ combo, className }: { combo: string; className?: string }) {
+  return (
+    <span data-keys={combo} className={cn("inline-flex shrink-0 items-center gap-1", className)}>
+      {shortcutKeys(combo).map((key, at) => <Kbd key={at}>{key}</Kbd>)}
+    </span>
   );
 }
 

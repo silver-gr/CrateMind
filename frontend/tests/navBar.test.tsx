@@ -80,10 +80,13 @@ describe("what the bar draws", () => {
     const bottom = renderToString(<MemoryRouter initialEntries={["/tag"]}><NavBarEntries groups={groups} vertical={false} onSearch={() => {}} /></MemoryRouter>);
     expect(readFileSync(new URL("../src/components/layout/NavBar.tsx", import.meta.url), "utf8")).toContain('const vertical = position !== "bottom";');
     for (const short of ["Πίνακας", "Tagging", "Ονόματα", "Αναζήτηση"]) expect(bottom).not.toContain(`>${short}</span>`);
-    for (const name of ["Πίνακας", "Χαρακτηρισμός tracks", "Καθαρισμός ονομάτων", "Αναζήτηση (⌘K)"]) {
+    for (const name of ["Πίνακας", "Χαρακτηρισμός tracks", "Καθαρισμός ονομάτων"]) {
       expect(bottom).toContain(`aria-label="${name}"`);
       expect(bottom).toContain(`data-tip="${name}"`);
     }
+    // The search item's tooltip is its name with the shortcut as key caps (a node, so no data-tip).
+    expect(bottom).toContain('aria-label="Αναζήτηση (⌘K)"');
+    expect(readFileSync(new URL("../src/components/layout/NavBar.tsx", import.meta.url), "utf8")).toContain('<TipWithKey shortcut={isMacPlatform() ? "⌘K" : "Ctrl+K"}>Αναζήτηση</TipWithKey>');
     // A side bar keeps its captions and has no tooltip.
     expect(html).not.toContain("data-tip=");
     // The toast lift and the lists' clearance follow the lower bar: 50 px, 8 under, 14 over.

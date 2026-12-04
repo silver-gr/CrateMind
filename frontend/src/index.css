@@ -573,6 +573,9 @@ html, body, #root { height: 100%; }
   mask-composite: add, add, add, exclude, exclude, add, exclude, exclude, exclude, exclude, exclude, exclude, add, add, add, add, add, add, add;
 }
 /* The brand symbol behind four pages (components/layout/PageMark.tsx): the vector as a mask, so the box's ink shows in its shape. */
+/* A modifier glyph on a key cap (components/ui/KeyboardHint.tsx): the system's own ⌘, as the Mac's menus draw it. */
+.cm-key-glyph { font-family: system-ui, -apple-system, "Segoe UI Symbol", sans-serif; line-height: 1rem; }
+
 .cm-page-mark {
   -webkit-mask: url("/logo-mark.svg") center / contain no-repeat;
   mask: url("/logo-mark.svg") center / contain no-repeat;

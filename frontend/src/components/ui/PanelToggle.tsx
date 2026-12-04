@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { AppIcon as LucideIcon } from "../../lib/icons";
 import { cn } from "../../lib/cn";
 import { PanelLeft, PanelRight } from "../../lib/icons";
-import { Kbd } from "./KeyboardHint";
+import { Keys } from "./KeyboardHint";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
 
 /** The 24 px icon button of a panel's own header (hover, press and focus as the top bar's icon buttons). */
@@ -10,7 +10,7 @@ export const panelToggleButton = "flex size-6 shrink-0 items-center justify-cent
 
 /** A tooltip's line with its shortcut after it. */
 export function TipWithKey({ children, shortcut }: { children: ReactNode; shortcut?: string }) {
-  return <span className="flex items-center gap-2 whitespace-nowrap">{children}{shortcut && <Kbd>{shortcut}</Kbd>}</span>;
+  return <span className="flex items-center gap-2 whitespace-nowrap">{children}{shortcut && <Keys combo={shortcut} />}</span>;
 }
 
 /**

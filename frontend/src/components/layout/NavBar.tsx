@@ -5,9 +5,10 @@ import { cn } from "../../lib/cn";
 import { Search } from "../../lib/icons";
 import { NAV_BAR_WIDTH, type NavBarPosition } from "../../lib/navBar";
 import { useSeeThroughOn } from "../../lib/seeThrough";
-import { openSettingsFromClick, SETTINGS_PATH } from "../../lib/settingsWindow";
+import { isMacPlatform, openSettingsFromClick, SETTINGS_PATH } from "../../lib/settingsWindow";
 import { useWindowOpen } from "../../lib/openWindows";
 import { useNavAutoHide } from "../../lib/useNavAutoHide";
+import { TipWithKey } from "../ui/PanelToggle";
 import { Tip } from "../ui/tooltip";
 
 type NavIcon = typeof Search;
@@ -49,7 +50,7 @@ export function NavBarEntries({ groups, vertical, onSearch }: Pick<NavBarProps, 
   const line = (key: string) => <span key={key} aria-hidden className={vertical ? "my-1 h-px w-8 shrink-0 bg-cm-contrast/10" : "mx-1 h-6 w-px shrink-0 self-center bg-cm-contrast/10"} />;
   const itemClass = vertical ? ITEM : ICON_ITEM;
   // Icons only: the name shows in a tooltip over the bar. With captions there is none.
-  const named = (key: string, name: string, node: ReactElement) => (vertical ? node : <Tip key={key} text={name}>{node}</Tip>);
+  const named = (key: string, name: ReactNode, node: ReactElement) => (vertical ? node : <Tip key={key} text={name}>{node}</Tip>);
   return (
     <>
       {groups.flatMap((group, at) => [
@@ -62,7 +63,7 @@ export function NavBarEntries({ groups, vertical, onSearch }: Pick<NavBarProps, 
         ))),
       ])}
       {line("line-end")}
-      {named("search", "Αναζήτηση (⌘K)", (
+      {named("search", <TipWithKey shortcut={isMacPlatform() ? "⌘K" : "Ctrl+K"}>Αναζήτηση</TipWithKey>, (
         <button type="button" onClick={onSearch} aria-label="Αναζήτηση (⌘K)" className={itemClass}
           data-open={paletteOpen ? "" : undefined}><Face icon={Search} short="Αναζήτηση" small={!vertical} /></button>
       ))}
