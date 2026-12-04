@@ -58,7 +58,7 @@ import { AnalysisWaitingLine } from "../components/library/AnalysisWaitingLine";
 import { ANALYSIS_FINISHED, BPM_UPDATED, applyBpmFields, queryHasBpmFilter, type BpmUpdatedDetail } from "../lib/bpmUpdates";
 import { sortTracks, type SortKey } from "../lib/trackSort";
 import { hasSortToken, librarySideBySide, totalDurationLabel } from "../lib/libraryExtras";
-import { PageLeftRail, PageRail, PageRailContext, SIDE_PANEL_WIDTH, useLeftRailShown } from "../lib/pageRail";
+import { INSPECTOR_WIDTH, PageLeftRail, PageRail, PageRailContext, useLeftRailShown } from "../lib/pageRail";
 import { RIGHT_PANEL_KEY, usePagePanel } from "../lib/pagePanels";
 import { useSessionPlays } from "../lib/useSessionPlays";
 import { beginBlankFetch, blankList, rememberBlankScroll, storeBlankList } from "../lib/libraryListCache";
@@ -188,7 +188,7 @@ export default function Library() {
     handleProps: rightHandleProps,
   } = useResizable({
     direction: "horizontal",
-    initial: SIDE_PANEL_WIDTH,
+    initial: INSPECTOR_WIDTH,
     min: 280,
     max: 500,
     storageKey: "cm:library-sidebar-width",
@@ -972,7 +972,7 @@ export default function Library() {
         />
         {/* Above the aside, not inside it: the aside's scroll-fade-y mask would fade a sticky list. */}
         <div data-rail-head className={cn("shrink-0 px-4 py-2.5", wide ? "glass-strong rounded-2xl" : "panel-head-edge")}>
-          <PanelTabs tabs={SIDEBAR_TABS} value={tab} ariaLabel="Καρτέλες εργαλείων" />
+          <PanelTabs compact tabs={SIDEBAR_TABS} value={tab} ariaLabel="Καρτέλες εργαλείων" />
         </div>
         <aside
           ref={inspectorRef}

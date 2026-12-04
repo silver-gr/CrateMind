@@ -81,7 +81,7 @@ test("PanelTabs sizes its columns and pill from the tab count, inspector and sid
   // An unknown value parks the pill on the first tab.
   expect(renderToStaticMarkup(<Tabs value="x"><PanelTabs tabs={tabs} value="x" ariaLabel="Δοκιμή" /></Tabs>)).toContain("translateX(0%)");
   const library = readFileSync(new URL("../src/pages/Library.tsx", import.meta.url), "utf8");
-  expect(library).toContain('<PanelTabs tabs={SIDEBAR_TABS} value={tab} ariaLabel="Καρτέλες εργαλείων" />');
+  expect(library).toContain('<PanelTabs compact tabs={SIDEBAR_TABS} value={tab} ariaLabel="Καρτέλες εργαλείων" />');
   // Only the active tab is a tab stop; the list itself never is (a stale roving stop could switch the tab).
   expect(html).toMatch(/role="tablist"[^>]*tabindex="-1"/);
   expect(html.match(/role="tab"[^>]*tabindex="0"/g)).toHaveLength(1);
@@ -119,6 +119,7 @@ test("the Library's left panel has compact tabs: icons, the open tab's caption, 
   expect(panel).toContain('<PanelTabs compact tabs={LIBRARY_PANEL_TAB_LABELS} value={tab} ariaLabel="Καρτέλες πλαϊνής στήλης" />');
   expect(panel).toContain("min: LEFT_PANEL_WIDTH,");
   expect(read("../src/lib/pageRail.tsx")).toContain("export const LEFT_PANEL_WIDTH = 270;");
-  // The inspector's tabs keep their captions.
-  expect(read("../src/pages/Library.tsx")).toContain('<PanelTabs tabs={SIDEBAR_TABS} value={tab} ariaLabel="Καρτέλες εργαλείων" />');
+  // The inspector's tabs are compact too, and it opens at 325 px (the three «Φωνή» chips on one row).
+  expect(read("../src/pages/Library.tsx")).toContain("initial: INSPECTOR_WIDTH,");
+  expect(read("../src/lib/pageRail.tsx")).toContain("export const INSPECTOR_WIDTH = 325;");
 });

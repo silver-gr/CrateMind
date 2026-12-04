@@ -40,7 +40,7 @@ describe("the navigation bar is the only navigation", () => {
     expect(sidebar).toContain("const placement = useMemo(() => navPlacement(hidden, navPosition, navAutoHide), [hidden, navPosition, navAutoHide]);");
     expect(sidebar).toContain("useLayoutEffect(() => { onPlacement?.(placement); }, [placement, onPlacement]);");
     expect(sidebar).toContain("if (hidden) return null;");
-    expect(sidebar).toContain("return <NavBar groups={barGroups} position={navPosition} autoHide={navAutoHide} onSearch={openPalette} />;");
+    expect(sidebar).toContain("return <NavBar groups={barGroups} position={navPosition} autoHide={navAutoHide} onSearch={openPalette} logo={<BrandMark />} />;");
     // Only the pinned bottom bar covers the page's bottom, so only it sets the lists' clearance.
     expect(sidebar).toMatch(/if \(!island\) return;\s*const root = document\.documentElement\.style;\s*root\.setProperty\("--cm-dock-clearance", NAV_BAR_BOTTOM_CLEARANCE\);/);
   });

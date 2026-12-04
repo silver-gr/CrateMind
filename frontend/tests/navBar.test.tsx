@@ -89,6 +89,11 @@ describe("what the bar draws", () => {
     // The toast lift and the lists' clearance follow the lower bar: 50 px, 8 under, 14 over.
     expect(NAV_BAR_BOTTOM_LIFT).toBe(72);
     expect(readFileSync(new URL("../src/lib/navBar.ts", import.meta.url), "utf8")).toContain('export const NAV_BAR_BOTTOM_CLEARANCE = "4.5rem";');
+    // The horizontal bar alone starts with the small logo, a link to the Dashboard that is no tab stop.
+    const barSource = readFileSync(new URL("../src/components/layout/NavBar.tsx", import.meta.url), "utf8");
+    expect(barSource).toContain('{!vertical && logo && (');
+    expect(barSource).toContain('<NavLink to="/dashboard" tabIndex={-1} aria-hidden="true" data-nav-logo className="block h-8 w-9 shrink-0">{logo}</NavLink>');
+    expect(readFileSync(new URL("../src/components/layout/Sidebar.tsx", import.meta.url), "utf8")).toContain("logo={<BrandMark />}");
   });
   test("the page you are on is the only current item", () => {
     expect(html.match(/aria-current="page"/g)).toHaveLength(1);
@@ -157,13 +162,20 @@ describe("see-through (the Mac app, wherever the nav bar stands)", () => {
   test("the whole background stops at the top deck panel's rounded corners", () => {
     // Eight corner bits (the screen's four corners and the facts row's four: both decks' sides are rounded) are cut
     // back out of the solid area, so they show what stands beside the panel, not a dark square of background.
-    expect(css).toContain("mask-composite: add, add, add, exclude, exclude, add, exclude, exclude, exclude, exclude, exclude, exclude, add, add, add, add;");
-    expect(css).toContain("-webkit-mask-composite: source-over, source-over, source-over, xor, xor, source-over, xor, xor, xor, xor, xor, xor, source-over, source-over, source-over, source-over;");
-    // Sixteen layers: the screen's two top bits are filled (the title bar's strength at the window's edge) above
+    expect(css).toContain("mask-composite: add, add, add, exclude, exclude, add, exclude, exclude, exclude, exclude, exclude, exclude, add, add, add, add, add, add, add;");
+    expect(css).toContain("-webkit-mask-composite: source-over, source-over, source-over, xor, xor, source-over, xor, xor, xor, xor, xor, xor, source-over, source-over, source-over, source-over, source-over, source-over, source-over;");
+    // The mixer between the decks keeps the whole background, with the bits outside the decks' inner top corners.
+    expect(css).toContain("var(--cm-mixer-left, 0px) var(--cm-mixer-top, 0px), var(--cm-mixer-lx) var(--cm-mixer-top, 0px), var(--cm-mixer-rx) var(--cm-mixer-top, 0px),");
+    expect(css).toContain(".cm-mixer-ground, .cm-mixer-wedge { display: none; }");
+    expect(hook).toContain('root.setProperty("--cm-mixer-round", box.width > 0 ? "var(--radius-2xl)" : "0px");');
+    const dockSource = read("../src/components/DeckDock.tsx");
+    expect(dockSource).toContain("useLayoutEffect(() => watchMixerShape(box.current), []);");
+    expect(dockSource).toContain('<span aria-hidden data-mixer-wedge="left" className="cm-mixer-wedge pointer-events-none absolute right-full top-0 -z-10 bg-cm-bg/30 light:bg-transparent" />');
+    // Nineteen layers: the screen's two top bits are filled (the title bar's strength at the window's edge) above
     // their cut and the part layer; the two bits outside the dock's rounded top corners are filled where the page
     // stands over them (the dock is a rounded sheet over the page, the owner's pick after seeing deck A's corner),
     // with the page's own tint laid over each. The page's own bottom corners are square.
-    expect(css).toContain("--cm-mask-images: var(--cm-see-through-title),\n    var(--cm-wedge-tl), var(--cm-wedge-tr), var(--cm-corner-tl), var(--cm-corner-tr),\n    var(--cm-see-through-part),\n    var(--cm-corner-bl), var(--cm-corner-br),\n    var(--cm-corner-tl), var(--cm-corner-tr), var(--cm-corner-bl), var(--cm-corner-br),\n    var(--cm-corner-tl), var(--cm-corner-tr),\n    var(--cm-solid-ink), var(--cm-solid-ink);");
+    expect(css).toContain("--cm-mask-images: var(--cm-see-through-title),\n    var(--cm-wedge-tl), var(--cm-wedge-tr), var(--cm-corner-tl), var(--cm-corner-tr),\n    var(--cm-see-through-part),\n    var(--cm-corner-bl), var(--cm-corner-br),\n    var(--cm-corner-tl), var(--cm-corner-tr), var(--cm-corner-bl), var(--cm-corner-br),\n    var(--cm-corner-tl), var(--cm-corner-tr),\n    var(--cm-solid-ink), var(--cm-corner-tr), var(--cm-corner-tl),\n    var(--cm-solid-ink), var(--cm-solid-ink);");
     expect(css).toContain("--cm-wedge-r: calc(var(--cm-see-through-keep) + (var(--cm-see-through-top) - var(--cm-see-through-keep)) * var(--cm-deck-edge-r, 0));");
     expect(css).toContain("var(--cm-dock-left, 0px) var(--cm-dock-top, 0px), var(--cm-dock-rx) var(--cm-dock-top, 0px),");
     expect(css).not.toContain("data-page-main");
@@ -232,7 +244,7 @@ describe("see-through (the Mac app, wherever the nav bar stands)", () => {
     expect(bar).toContain('"scroll-fade-y flex min-h-0 flex-col items-center gap-0.5 overflow-y-auto overflow-x-hidden [scrollbar-width:none]"');
     expect(read("../src/components/ui/context-menu.tsx")).toContain('const OPAQUE_CLASS = "cm-context-menu"\n');
     expect(bar).toContain('const PANEL = "cm-nav-panel ');
-    expect(css).toContain("background-color: color-mix(in oklab, var(--cm-bg) 60%, transparent);");
+    expect(css).toContain("background-color: color-mix(in oklab, var(--cm-bg) 40%, transparent);");
     expect(read("../src/components/ui/PageHeader.tsx")).toContain('"cm-page-header z-40');
     // The side panels' cards take the page's 60% (35% read too clear).
     expect(css).not.toContain("274 / 0.35)");

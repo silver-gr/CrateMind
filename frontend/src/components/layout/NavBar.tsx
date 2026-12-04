@@ -1,4 +1,4 @@
-import { useRef, type ReactElement } from "react";
+import { useRef, type ReactElement, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { NavLink } from "react-router-dom";
 import { cn } from "../../lib/cn";
@@ -38,6 +38,8 @@ export interface NavBarProps {
   position: NavBarPosition;
   autoHide: boolean;
   onSearch: () => void;
+  /** The brand mark, drawn only at the start of the horizontal bar (the owner, 2026-12-04: as the old floating bar had). */
+  logo?: ReactNode;
 }
 
 /** The bar's items: the app's pages by group with a hairline between groups, then search. */
@@ -104,7 +106,7 @@ const ZONE_BOTTOM: Record<NavBarPosition, string> = {
   bottom: DOCK_TOP,
 };
 
-export default function NavBar({ groups, position, autoHide, onSearch }: NavBarProps) {
+export default function NavBar({ groups, position, autoHide, onSearch, logo }: NavBarProps) {
   const vertical = position !== "bottom";
   const zone = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
@@ -137,7 +139,15 @@ export default function NavBar({ groups, position, autoHide, onSearch }: NavBarP
         className={cn(PANEL, vertical ? "flex flex-col overflow-hidden" : "overflow-x-auto overflow-y-hidden", hidden && HIDDEN[position])}>
         {/* A bar taller than its place scrolls and fades inside the panel: with the fade on the panel itself, its border
             and rounded corners faded away with the list's end (seen in the Mac app, 2026-12-04). */}
-        <nav aria-label="Πλοήγηση" className={vertical ? "scroll-fade-y flex min-h-0 flex-col items-center gap-0.5 overflow-y-auto overflow-x-hidden [scrollbar-width:none]" : "flex items-center gap-1"}>{entries}</nav>
+        <nav aria-label="Πλοήγηση" className={vertical ? "scroll-fade-y flex min-h-0 flex-col items-center gap-0.5 overflow-y-auto overflow-x-hidden [scrollbar-width:none]" : "flex items-center gap-1"}>
+          {!vertical && logo && (
+            <>
+              <NavLink to="/dashboard" tabIndex={-1} aria-hidden="true" data-nav-logo className="block h-8 w-9 shrink-0">{logo}</NavLink>
+              <span aria-hidden className="mx-1 h-6 w-px shrink-0 self-center bg-cm-contrast/10" />
+            </>
+          )}
+          {entries}
+        </nav>
       </aside>
     </div>,
     document.body,

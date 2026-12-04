@@ -499,6 +499,13 @@ html, body, #root { height: 100%; }
   --cm-dock-wl: calc(var(--cm-dock-wedge-l, 0px) * (1 - var(--cm-page-left-inline-on, 0)));
   --cm-dock-wr: var(--cm-dock-wedge-r, 0px);
   --cm-dock-rx: calc(var(--cm-dock-right, 0px) - var(--cm-dock-wr));
+  /* The mixer between the decks is the page's ground too (the owner, 2026-12-04): its box keeps the whole background,
+     and so do the bits outside the two decks' inner top corners, so the see-through ends on each deck's curve beside
+     it (lib/seeThrough.ts watchMixerShape; without a mixer every size is 0; `.cm-mixer-ground` and `.cm-mixer-wedge`
+     below lay the page's own tint over the same shapes). */
+  --cm-mixer-r: var(--cm-mixer-round, 0px);
+  --cm-mixer-lx: calc(var(--cm-mixer-left, 0px) - var(--cm-mixer-r));
+  --cm-mixer-rx: calc(var(--cm-mixer-left, 0px) + var(--cm-mixer-w, 0px));
   /* The top deck panel (lib/seeThrough.ts watchDeckPanelShape): its box keeps the whole background, less the square
      bits outside its rounded corners, which are cut back out (`exclude`) so they show what stands beside the panel.
      Without the panel every size here is 0. s: the screen's four corners; c: the facts row's four (both decks' sides
@@ -524,14 +531,15 @@ html, body, #root { height: 100%; }
   --cm-corner-bl: radial-gradient(circle at 100% 0, transparent calc(var(--radius-2xl) - 0.5px), #000 var(--radius-2xl));
   --cm-corner-br: radial-gradient(circle at 0 0, transparent calc(var(--radius-2xl) - 0.5px), #000 var(--radius-2xl));
   /* Top to bottom: the title bar; the screen's two top bits, filled, then cut; everything under the title bar; the
-     screen's two bottom bits and the facts row's four; the dock's two bits, filled; the deck panel's
-     box; the page. */
+     screen's two bottom bits and the facts row's four; the dock's two bits, filled; the mixer's box
+     and its two bits; the deck panel's box; the page. */
   --cm-mask-images: var(--cm-see-through-title),
     var(--cm-wedge-tl), var(--cm-wedge-tr), var(--cm-corner-tl), var(--cm-corner-tr),
     var(--cm-see-through-part),
     var(--cm-corner-bl), var(--cm-corner-br),
     var(--cm-corner-tl), var(--cm-corner-tr), var(--cm-corner-bl), var(--cm-corner-br),
     var(--cm-corner-tl), var(--cm-corner-tr),
+    var(--cm-solid-ink), var(--cm-corner-tr), var(--cm-corner-tl),
     var(--cm-solid-ink), var(--cm-solid-ink);
   --cm-mask-sizes: 100% var(--cm-titlebar-height),
     var(--cm-deck-s) var(--cm-deck-s), var(--cm-deck-s) var(--cm-deck-s), var(--cm-deck-s) var(--cm-deck-s), var(--cm-deck-s) var(--cm-deck-s),
@@ -539,6 +547,7 @@ html, body, #root { height: 100%; }
     var(--cm-deck-s) var(--cm-deck-s), var(--cm-deck-s) var(--cm-deck-s),
     var(--cm-deck-c) var(--cm-deck-c), var(--cm-deck-c) var(--cm-deck-c), var(--cm-deck-c) var(--cm-deck-c), var(--cm-deck-c) var(--cm-deck-c),
     var(--cm-dock-wl) var(--cm-dock-wl), var(--cm-dock-wr) var(--cm-dock-wr),
+    var(--cm-mixer-w, 0px) var(--cm-mixer-h, 0px), var(--cm-mixer-r) var(--cm-mixer-r), var(--cm-mixer-r) var(--cm-mixer-r),
     var(--cm-deck-w, 0px) calc(var(--cm-deck-bottom, 0px) - var(--cm-deck-t)), var(--cm-solid-size);
   --cm-mask-places: 0 0,
     var(--cm-deck-l) var(--cm-deck-t), var(--cm-deck-sx) var(--cm-deck-t), var(--cm-deck-l) var(--cm-deck-t), var(--cm-deck-sx) var(--cm-deck-t),
@@ -547,6 +556,7 @@ html, body, #root { height: 100%; }
     var(--cm-deck-l) var(--cm-deck-mid, 0px), var(--cm-deck-cx) var(--cm-deck-mid, 0px),
     var(--cm-deck-l) calc(var(--cm-deck-bottom, 0px) - var(--cm-deck-c)), var(--cm-deck-cx) calc(var(--cm-deck-bottom, 0px) - var(--cm-deck-c)),
     var(--cm-dock-left, 0px) var(--cm-dock-top, 0px), var(--cm-dock-rx) var(--cm-dock-top, 0px),
+    var(--cm-mixer-left, 0px) var(--cm-mixer-top, 0px), var(--cm-mixer-lx) var(--cm-mixer-top, 0px), var(--cm-mixer-rx) var(--cm-mixer-top, 0px),
     var(--cm-deck-l) var(--cm-deck-t), var(--cm-solid-x) var(--cm-titlebar-height);
   -webkit-mask-image: var(--cm-mask-images);
   mask-image: var(--cm-mask-images);
@@ -556,8 +566,22 @@ html, body, #root { height: 100%; }
   mask-size: var(--cm-mask-sizes);
   -webkit-mask-position: var(--cm-mask-places);
   mask-position: var(--cm-mask-places);
-  -webkit-mask-composite: source-over, source-over, source-over, xor, xor, source-over, xor, xor, xor, xor, xor, xor, source-over, source-over, source-over, source-over;
-  mask-composite: add, add, add, exclude, exclude, add, exclude, exclude, exclude, exclude, exclude, exclude, add, add, add, add;
+  -webkit-mask-composite: source-over, source-over, source-over, xor, xor, source-over, xor, xor, xor, xor, xor, xor, source-over, source-over, source-over, source-over, source-over, source-over, source-over;
+  mask-composite: add, add, add, exclude, exclude, add, exclude, exclude, exclude, exclude, exclude, exclude, add, add, add, add, add, add, add;
+}
+/* The page's own tint over the mixer and over the bit outside each deck's inner top corner (left of the mixer first). */
+.cm-mixer-ground, .cm-mixer-wedge { display: none; }
+:root[data-see-through] .cm-mixer-ground { display: block; }
+:root[data-see-through] .cm-mixer-wedge {
+  display: block;
+  width: var(--radius-2xl);
+  height: var(--radius-2xl);
+  -webkit-mask-image: radial-gradient(circle at 0 100%, transparent calc(var(--radius-2xl) - 0.5px), #000 var(--radius-2xl));
+  mask-image: radial-gradient(circle at 0 100%, transparent calc(var(--radius-2xl) - 0.5px), #000 var(--radius-2xl));
+}
+:root[data-see-through] .cm-mixer-wedge[data-mixer-wedge="right"] {
+  -webkit-mask-image: radial-gradient(circle at 100% 100%, transparent calc(var(--radius-2xl) - 0.5px), #000 var(--radius-2xl));
+  mask-image: radial-gradient(circle at 100% 100%, transparent calc(var(--radius-2xl) - 0.5px), #000 var(--radius-2xl));
 }
 /* The page's own tint (the ground <main> paints), over the bit outside each of the dock's top corners (left first). */
 .cm-dock-wedge { display: none; }
@@ -610,7 +634,7 @@ html, body, #root { height: 100%; }
 :root[data-see-through] .cm-nav-panel { background: var(--cm-overlay); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }
 :root[data-see-through] .cm-nav-panel[data-auto-hide] { background: var(--cm-overlay-solid); }
 :root[data-see-through] .cm-page-header {
-  background-color: color-mix(in oklab, var(--cm-bg) 60%, transparent);
+  background-color: color-mix(in oklab, var(--cm-bg) 40%, transparent);
   -webkit-backdrop-filter: blur(3px);
   backdrop-filter: blur(3px);
 }

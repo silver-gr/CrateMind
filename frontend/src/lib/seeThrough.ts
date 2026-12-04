@@ -47,6 +47,34 @@ export function useSeeThroughChrome(): void {
   }, []);
 }
 
+const MIXER_SHAPE = ["--cm-mixer-left", "--cm-mixer-top", "--cm-mixer-w", "--cm-mixer-h", "--cm-mixer-round"] as const;
+
+/**
+ * Where the mixer between the two decks stands, for the see-through mask (index.css): it keeps the whole background, as
+ * the page does, and so do the bits outside the decks' rounded inner top corners beside it (the owner, 2026-12-04).
+ * A folded dock gives it no size. The window's own resize is heard too: it moves the dock without resizing it.
+ * Returns what stops it and removes the measurements.
+ */
+export function watchMixerShape(mixer: HTMLElement | null): (() => void) | undefined {
+  if (!mixer || typeof ResizeObserver === "undefined") return undefined;
+  const root = document.documentElement.style;
+  const px = (value: number) => `${Math.round(value)}px`;
+  const note = () => {
+    const box = mixer.getBoundingClientRect();
+    root.setProperty("--cm-mixer-left", px(box.left));
+    root.setProperty("--cm-mixer-top", px(box.top));
+    root.setProperty("--cm-mixer-w", px(box.width));
+    root.setProperty("--cm-mixer-h", px(box.height));
+    root.setProperty("--cm-mixer-round", box.width > 0 ? "var(--radius-2xl)" : "0px");
+  };
+  note();
+  const observer = new ResizeObserver(note);
+  observer.observe(mixer);
+  if (mixer.parentElement) observer.observe(mixer.parentElement);
+  window.addEventListener("resize", note);
+  return () => { observer.disconnect(); window.removeEventListener("resize", note); for (const name of MIXER_SHAPE) root.removeProperty(name); };
+}
+
 const DOCK_CORNERS = ["--cm-dock-left", "--cm-dock-right", "--cm-dock-top", "--cm-dock-wedge-l", "--cm-dock-wedge-r"] as const;
 
 /**

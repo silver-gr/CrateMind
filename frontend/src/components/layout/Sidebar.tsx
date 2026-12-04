@@ -189,5 +189,5 @@ export default function Sidebar({ onPlacement }: { onPlacement?: (placement: Nav
 
   const inCollections = COLLECTION_ROUTES.some(route => location.pathname === route || location.pathname.startsWith(`${route}/`));
   const barGroups = groups.map(group => ({ items: group.items.flatMap(item => (inCollections && item.subItems ? [item, ...item.subItems] : [item])) }));
-  return <NavBar groups={barGroups} position={navPosition} autoHide={navAutoHide} onSearch={openPalette} />;
+  return <NavBar groups={barGroups} position={navPosition} autoHide={navAutoHide} onSearch={openPalette} logo={<BrandMark />} />;
 }

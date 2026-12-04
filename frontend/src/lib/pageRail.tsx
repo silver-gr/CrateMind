@@ -5,6 +5,9 @@ import { createPortal } from "react-dom";
 /** The default width of every page's RIGHT panel (the Library's inspector, Set Builder's «Επιλεγμένο set», «Χαρακτηρισμός tracks»):
  *  they hold editors and need the room. A width the user dragged is kept. */
 export const SIDE_PANEL_WIDTH = 384;
+/** The Library inspector's own default: the narrowest at which the three «Φωνή» chips stay on one row (the owner
+ *  measured about 325 px, 2026-12-04). Its tabs are icons with the open tab's caption (PanelTabs `compact`). */
+export const INSPECTOR_WIDTH = 325;
 /** The default width of every page's LEFT panel (the Library's «Φίλτρα / Καλλιτέχνες / Ιστορικό», Set Builder's candidates), and
  *  the narrowest the Library's panel goes (its `min` in LibrarySidePanel): the owner's choice of 2026-12-04, 320 before.
  *  The Library panel's tabs are icons with the open tab's caption there (PanelTabs `compact`). A width the user dragged is kept. */

@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { useLayoutEffect, useRef, type CSSProperties } from "react";
 import MiniPlayer, { type MiniPlayerProps } from "./MiniPlayer";
 import { ResizeHandle } from "./ui/ResizeHandle";
 import { Knob } from "./ui/Knob";
@@ -7,6 +7,7 @@ import { Hint, Tip } from "./ui/tooltip";
 import { Slider } from "./ui/slider";
 import { VuMeter } from "./ui/VuMeter";
 import { usePref } from "../lib/prefs";
+import { watchMixerShape } from "../lib/seeThrough";
 import { useDeckView } from "../lib/deckView";
 import { quantizeLabel } from "../lib/quantize";
 import { eqDb, setCrossfader, setCueGain, setCueMix, setDeckEq, setDeckFilter, setDeckTrim, setMixerVolume, trimDb, useDeckFx, useMixer } from "../lib/mixer";
@@ -112,9 +113,16 @@ function MixerStrip() {
   // «Crossfader» «Ανενεργό» (Settings › Decks): the slider is disabled (and so dimmed), and its position cuts nothing.
   const [xfCurve] = usePref("crossfaderCurve");
   const xfOff = xfCurve === "off";
+  // See-through (the Mac app): the mixer is the page's ground between the decks (index.css reads its box).
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => watchMixerShape(box.current), []);
   return (
     // No side borders: the decks draw their own inner edges and round off beside the mixer.
-    <div className="cm-mixer-enter relative z-10 grid w-[250px] shrink-0 grid-cols-[46px_minmax(0,1fr)_46px] grid-rows-[auto_minmax(0,1fr)_auto] gap-x-1 gap-y-1 px-1.5 py-1">
+    <div ref={box} className="cm-mixer-enter relative z-10 grid w-[250px] shrink-0 grid-cols-[46px_minmax(0,1fr)_46px] grid-rows-[auto_minmax(0,1fr)_auto] gap-x-1 gap-y-1 px-1.5 py-1">
+      {/* The page's own tint under the mixer and behind each deck's inner top corner (not shown outside the see-through). */}
+      <span aria-hidden className="cm-mixer-ground pointer-events-none absolute inset-0 -z-10 bg-cm-bg/30 light:bg-transparent" />
+      <span aria-hidden data-mixer-wedge="left" className="cm-mixer-wedge pointer-events-none absolute right-full top-0 -z-10 bg-cm-bg/30 light:bg-transparent" />
+      <span aria-hidden data-mixer-wedge="right" className="cm-mixer-wedge pointer-events-none absolute left-full top-0 -z-10 bg-cm-bg/30 light:bg-transparent" />
       <KnobColumn deck="A" area="[grid-area:1/1/4/2]" />
       {/* Headphone knobs, name under the knob: they follow the controller, but there is no headphone output yet, so they are dimmed. «Q» sits between them only while the facts row cannot hold it. */}
       <div className="flex items-center justify-between [grid-area:1/2] [--cm-knob:21px]">
