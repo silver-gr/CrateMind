@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { MenuEntry } from "../src/lib/menus/entries";
 import { MENU_REASONS, selectionMenuEntries, trackLine, trackMenuEntries, type TrackMenuContext } from "../src/lib/menus/trackMenu";
+import { STATUS_LOOK } from "../src/lib/roleLook";
 import { STATUS_VALUES, type DJSet, type Track } from "../src/lib/types";
 
 const track = (over: Partial<Track> = {}): Track => ({
@@ -126,6 +127,8 @@ describe("track menu", () => {
     const t = track();
     const status = sub(trackMenuEntries(t, context({}, calls)), "Κατάσταση");
     expect(status.entries.every(e => e.type === "radio")).toBe(true);
+    // Every status carries its icon, the pads' own for the three a pad writes.
+    expect(status.entries.map(e => e.type === "radio" && e.icon)).toEqual(["unknown", "testing", "approved", "weapon", "retired", "avoid"].map(s => STATUS_LOOK[s as keyof typeof STATUS_LOOK].icon));
     expect(labels(status.entries)).toContain("banger");
     expect(labels(status.entries)).toContain("εγκεκριμένο");
     expect(status.entries.filter(e => e.type === "radio" && e.checked).map(e => e.type !== "separator" && e.label)).toEqual(["εγκεκριμένο"]);

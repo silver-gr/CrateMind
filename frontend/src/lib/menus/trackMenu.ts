@@ -1,6 +1,7 @@
 import { Activity, CircleDot, Copy, Disc3, Folder, Gauge, Layers, ListMusic, Trash2, UserRound, Play, Plus, SlidersHorizontal, Workflow, X } from "../icons";
 import { editorStatus, statusLabel, statusValues } from "../labels";
 import { REMOVE_ITEM } from "../libraryRemoval";
+import { STATUS_LOOK } from "../roleLook";
 import type { BpmFactor } from "../bpmUpdates";
 import type { DeckId } from "../player";
 import type { LibraryProfile } from "../prefs";
@@ -133,6 +134,8 @@ export function trackMenuEntries(track: Track, ctx: TrackMenuContext, placeItems
       ...disabledBy(ctx.editingTrackId === track.id && MENU_REASONS.editing),
       entries: statusValues(ctx.profile).map((status): MenuEntry => ({
         type: "radio",
+        // The pads' icons (the owner, 2026-12-04); with them the group's check mark stands at the row's right end.
+        icon: STATUS_LOOK[status as keyof typeof STATUS_LOOK]?.icon,
         label: statusLabel(status, ctx.profile),
         checked: shown === status,
         shortcut: ctx.statusKeys?.[status],

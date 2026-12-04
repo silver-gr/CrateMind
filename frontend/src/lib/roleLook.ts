@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import { Ban, CheckCircle2, CircleDot, Flame, GitBranch, LogIn, LogOut } from "./icons";
+import { Ban, CheckCircle2, CircleDashed, CircleDot, Flame, Flask, GitBranch, LogIn, LogOut, Zzz } from "./icons";
 import type { ChipTone } from "./queryChips";
 import type { RoleValue, VoiceValue } from "./tasteProfile";
 
@@ -12,12 +12,17 @@ export const ROLE_LOOK: Record<RoleValue, { tone: ChipTone; icon: ComponentType<
 };
 
 /**
- * The three statuses a pad or key writes, with `StatusBadge`'s tones and an icon each (since 2026-12-03, first on the
- * pad banks): «εγκεκριμένο» a check, «BANGER» a flame, «απόφυγε» a ban sign.
+ * Every status with `StatusBadge`'s tone and an icon. The three a pad or key writes are the design canvas's (since
+ * 2026-12-03, first on the pad banks): «εγκεκριμένο» a check, «BANGER» a flame, «απόφυγε» a ban sign. The other three
+ * joined for the track menu's «Κατάσταση» list (2026-12-04; my picks, not the canvas's): «άγνωστο» a dashed circle (not
+ * judged yet), «δοκιμή» a flask, «αποσυρμένο» a «zzz» (resting for now).
  */
-export const STATUS_LOOK: Record<"approved" | "weapon" | "avoid", { tone: ChipTone; icon: ComponentType<{ className?: string }> }> = {
+export const STATUS_LOOK: Record<"unknown" | "testing" | "approved" | "weapon" | "retired" | "avoid", { tone: ChipTone; icon: typeof Ban }> = {
+  unknown: { tone: "muted", icon: CircleDashed },
+  testing: { tone: "blue", icon: Flask },
   approved: { tone: "cyan", icon: CheckCircle2 },
   weapon: { tone: "chartreuse", icon: Flame },
+  retired: { tone: "muted", icon: Zzz },
   avoid: { tone: "rose", icon: Ban },
 };
 
