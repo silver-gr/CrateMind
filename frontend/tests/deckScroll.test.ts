@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { barLabelEvery, barLabelVisible, clampZoom, createVisualShift, displayPosition, isOnBeat, isPhraseBar, isPhraseDownbeat, drawScale, evictLru, sampleBands, tileBytes, timeColumn, tileDensity, tileDest, tileSeconds, tilesNeeded, viewPxPerSec, zoomByWheel, TILE_WIDTH_PX } from '../src/lib/deckScroll';
 import { combinedPlayerHeight, deckViewHeight, deckViewMode, getDeckSlots, setDeckView, DECK_BAR_COMPACT_HEIGHT, DECK_BAR_HEIGHT, TOP_BAR_HEIGHT, WAVE_DEFAULT_HEIGHT, WAVE_MAX_HEIGHT, WAVE_MIN_HEIGHT, fittedWaveHeight } from '../src/lib/deckView';
+import { DECK_DEFAULT_HEIGHT, DECK_MAX_HEIGHT, deckDockHeight } from '../src/lib/playerLayout';
 import type { BeatGrid } from '../src/lib/beatGrid';
 import type { DetailWaveform } from '../src/lib/detailWaveform';
 import { readFileSync } from 'node:fs';
@@ -186,38 +187,52 @@ describe('panel height', () => {
     expect(deckViewHeight('hidden', 72)).toBe(0);
   });
   test('the combined height feeds the CSS variable and the Toaster offset', () => {
-    expect(combinedPlayerHeight(208, deckViewHeight('full', 72))).toBe(412);
-    expect(combinedPlayerHeight(208, 0)).toBe(208);
+    expect(combinedPlayerHeight(262, deckViewHeight('full', 72))).toBe(466);
+    expect(combinedPlayerHeight(262, 0)).toBe(262);
   });
-  test('the top bar counts: with 72 px lanes at the default dock the lanes fold under a 692 px window', () => {
+  test('the top bar counts: with 72 px lanes at the default dock the lanes fold under a 746 px window', () => {
     expect(TOP_BAR_HEIGHT).toBe(40);
-    expect(deckViewMode(900, 208, 72)).toBe('full');
-    expect(deckViewMode(692, 208, 72)).toBe('full');
-    expect(deckViewMode(691, 208, 72)).toBe('headers');
-    // Under about 548 px the row's overview goes and its numbers stay; then the panel hides.
-    expect(deckViewMode(548, 208, 72)).toBe('headers');
-    expect(deckViewMode(547, 208, 72)).toBe('compact');
-    expect(deckViewMode(522, 208, 72)).toBe('compact');
-    expect(deckViewMode(521, 208, 72)).toBe('hidden');
-    expect(deckViewMode(900, 208, 130)).toBe('full');
-    expect(deckViewMode(740, 208, 130)).toBe('headers');
+    expect(DECK_DEFAULT_HEIGHT).toBe(262);
+    expect(deckViewMode(900, 262, 72)).toBe('full');
+    expect(deckViewMode(746, 262, 72)).toBe('full');
+    expect(deckViewMode(745, 262, 72)).toBe('headers');
+    // Under about 602 px the row's overview goes and its numbers stay; then the panel hides.
+    expect(deckViewMode(602, 262, 72)).toBe('headers');
+    expect(deckViewMode(601, 262, 72)).toBe('compact');
+    expect(deckViewMode(576, 262, 72)).toBe('compact');
+    expect(deckViewMode(575, 262, 72)).toBe('hidden');
+    expect(deckViewMode(900, 262, 130)).toBe('full');
+    expect(deckViewMode(794, 262, 130)).toBe('headers');
     // Without the bar counted (the old rule) the same window would still fit the lanes.
-    expect(deckViewMode(691, 208, 72, 0)).toBe('full');
+    expect(deckViewMode(745, 262, 72, 0)).toBe('full');
   });
   test('the default lanes are the tallest ones and shrink to fit a short window before they fold away', () => {
     expect([WAVE_DEFAULT_HEIGHT, WAVE_MAX_HEIGHT, WAVE_MIN_HEIGHT]).toEqual([130, 130, 48]);
     expect(deckViewHeight('full', WAVE_DEFAULT_HEIGHT)).toBe(320);
-    // 208 dock + 40 bar + 240 page + 60 facts row leave 2 x 130 from an 808 px window up.
-    expect(fittedWaveHeight(808, 208, 130)).toBe(130);
-    expect(fittedWaveHeight(807, 208, 130)).toBe(129);
-    expect(fittedWaveHeight(700, 208, 130)).toBe(76);
-    expect(deckViewMode(700, 208, fittedWaveHeight(700, 208, 130))).toBe('full');
-    // The smallest lane still fits at 644 px; under it the wanted height comes back and the panel folds as before.
-    expect(fittedWaveHeight(644, 208, 130)).toBe(48);
-    expect(fittedWaveHeight(643, 208, 130)).toBe(130);
-    expect(deckViewMode(643, 208, fittedWaveHeight(643, 208, 130))).toBe('headers');
+    // 262 dock + 40 bar + 240 page + 60 facts row leave 2 x 130 from an 862 px window up.
+    expect(fittedWaveHeight(862, 262, 130)).toBe(130);
+    expect(fittedWaveHeight(861, 262, 130)).toBe(129);
+    expect(fittedWaveHeight(754, 262, 130)).toBe(76);
+    expect(deckViewMode(754, 262, fittedWaveHeight(754, 262, 130))).toBe('full');
+    // The smallest lane still fits at 698 px; under it the wanted height comes back and the panel folds as before.
+    expect(fittedWaveHeight(698, 262, 130)).toBe(48);
+    expect(fittedWaveHeight(697, 262, 130)).toBe(130);
+    expect(deckViewMode(697, 262, fittedWaveHeight(697, 262, 130))).toBe('headers');
     // A smaller stored height is never raised.
-    expect(fittedWaveHeight(900, 208, 72)).toBe(72);
+    expect(fittedWaveHeight(900, 262, 72)).toBe(72);
+  });
+  test('the taller dock still leaves a 900 px window its full lanes, with the fast rating row too; a running mix strip costs them 13 px', () => {
+    const rated = deckDockHeight(DECK_DEFAULT_HEIGHT, true);
+    expect(rated).toBe(298);
+    for (const dock of [DECK_DEFAULT_HEIGHT, rated]) {
+      expect(fittedWaveHeight(900, dock, WAVE_DEFAULT_HEIGHT)).toBe(130);
+      expect(deckViewMode(900, dock, fittedWaveHeight(900, dock, WAVE_DEFAULT_HEIGHT))).toBe('full');
+    }
+    // The mix strip's 28 px (MixStatusStrip STRIP_H) on top of the rated dock: 117 px lanes, still the full panel.
+    expect(fittedWaveHeight(900, rated + 28, WAVE_DEFAULT_HEIGHT)).toBe(117);
+    expect(deckViewMode(900, rated + 28, 117)).toBe('full');
+    // The tallest dock the handle allows, with the rating row, in an 800 px window: the lanes fold and the facts row stays.
+    expect(deckViewMode(800, deckDockHeight(DECK_MAX_HEIGHT, true), fittedWaveHeight(800, deckDockHeight(DECK_MAX_HEIGHT, true), WAVE_DEFAULT_HEIGHT))).toBe('headers');
   });
 });
 

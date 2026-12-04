@@ -38,7 +38,7 @@ function BendButton({ deck, dir, disabled }: { deck: DeckId; dir: -1 | 1; disabl
 
 /** KEY badge, ± range label, pitch fader, signed readout and bend buttons for one deck, top to bottom. The fader takes
  *  all the height the others leave: the strip has no vertical padding of its own (the dock's 8 px is its inset, so KEY
- *  starts on the deck letter's line) and 4 px between its parts, which leaves the fader 112 px in the 208 px dock
+ *  starts on the deck letter's line) and 4 px between its parts, which leaves the fader 165 px in the 262 px dock
  *  (88 px with the strip's own 8 px padding and 6 px gaps; the owner, 2026-12-04: "not full height"). */
 export function PitchStrip({ deck, fx, active, className }: { deck: DeckId; fx: DeckFx; active: boolean; className?: string }) {
   const pitchText = formatPitchPercent(faderRate(fx));

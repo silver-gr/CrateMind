@@ -20,7 +20,7 @@ import SoftAuroraBackground from "./SoftAuroraBackground";
 import { useResizable } from "../../lib/useResizable";
 import { useTheme } from "../../lib/theme";
 import { peakLimiterWorkletUrl } from "../../lib/playbackAudio";
-import { PLAYER_DEFAULT_HEIGHT, PLAYER_MIN_HEIGHT, PLAYER_MAX_HEIGHT, DECK_DEFAULT_HEIGHT, DECK_HEIGHT_KEY, DECK_MIN_HEIGHT, DECK_MAX_HEIGHT, RAIL_TOP_MIN_COLUMN, dockSides, moveOldDeckHeight } from "../../lib/playerLayout";
+import { PLAYER_DEFAULT_HEIGHT, PLAYER_MIN_HEIGHT, PLAYER_MAX_HEIGHT, DECK_DEFAULT_HEIGHT, DECK_HEIGHT_KEY, DECK_MIN_HEIGHT, DECK_MAX_HEIGHT, RAIL_TOP_MIN_COLUMN, deckDockHeight, dockSides, moveOldDeckHeight } from "../../lib/playerLayout";
 import { PageLeftRailContext, PageRailContext } from "../../lib/pageRail";
 import { preferenceStorage } from "../../lib/preferenceStorage";
 import { useTwoDeck } from "../../lib/player";
@@ -77,7 +77,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
     storageKey: "cm:player-height",
     reverse: true,
   });
-  // Before the two-deck height is first read: a stored 240 px, the default while the overview lived in the dock, becomes 208 once.
+  // Before the two-deck height is first read: a stored height from an older dock layout is moved once (lib/playerLayout.ts).
   useState(() => { try { moveOldDeckHeight(preferenceStorage); } catch { /* preferences unavailable: the stored height stays */ } });
   const deckMode = useResizable({
     direction: "vertical",
@@ -87,7 +87,10 @@ export default function AppShell({ children }: { children: ReactNode }) {
     storageKey: DECK_HEIGHT_KEY,
     reverse: true,
   });
-  const { size: playerHeight, isDragging: isPlayerDragging, handleProps: playerHandleProps } = twoDeck ? deckMode : single;
+  const { size: chosenHeight, isDragging: isPlayerDragging, handleProps: playerHandleProps } = twoDeck ? deckMode : single;
+  // Two decks: the fast rating's row adds its own height while its switch is on, so the pads under it keep their size.
+  const [deckRating] = usePref("deckRating");
+  const playerHeight = twoDeck ? deckDockHeight(chosenHeight, deckRating) : chosenHeight;
 
   // Two-deck panel height (waveforms + facts row); at the bottom it sits above the dock and counts as player height.
   const [panelHeight, setPanelHeight] = useState(0);
@@ -131,7 +134,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
   // The dock's rounded top corners, for the see-through (two decks, unfolded: the only dock that has them).
   const dockRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => watchDockCorners(dockRef.current, mainRef.current, twoDeck && !dockCollapsed), [twoDeck, dockCollapsed]);
-  // A page's left panel standing in the left column (lib/pageRail.tsx), which then runs from top to bottom.
+  // A page's left panel standing in the left column (lib/pageRail.tsx). With two decks it runs beside the dock only while the
+  // dock keeps its width (dockSides), as the right panel does.
   const [leftOccupied, setLeftOccupied] = useState(false);
   const sides = dockSides(widths.column, widths.left, widths.right, twoDeck, leftOccupied);
   // The right rail's content element, made once: a page portals its right panel into it from its first render (lib/pageRail.tsx).
@@ -167,9 +171,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const windowOpen = useAnyWindowOpen();
   const toastBottom = rightDown || windowOpen ? 16 : totalHeight + 16 + nav.lift;
   const toastRight = windowOpen ? 16 : 16 + nav.right;
-  // A page's left panel always stands in the left column (beside a nav strip pinned there), from top to bottom (the owner,
-  // 2026-12-03). The column's host is `display: none` without one: WebKit keeps the last panel's width on the empty host
-  // (lib/pageRail.tsx).
+  // A page's left panel always stands in the left column (beside a nav strip pinned there), from under the top bar (the
+  // owner, 2026-12-03); how far down it runs is the dock's call (dockSides). The column's host is `display: none` without
+  // one: WebKit keeps the last panel's width on the empty host (lib/pageRail.tsx).
   const leftRail = useMemo(() => (leftHost ? { host: leftHost, shown: true, occupy: setLeftOccupied } : null), [leftHost]);
   // Both side columns run from under the top bar, beside the top deck panel and the page; each runs on to the window's bottom
   // when the dock leaves it room (dockSides), else it ends above the bottom panel, the mix strip and the dock.

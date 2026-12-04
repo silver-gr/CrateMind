@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { renderToString } from 'react-dom/server';
-import { DeckHeader, DeckOverview } from '../src/components/DeckHeader';
+import { DeckHeader, DeckInfo, DeckOverview } from '../src/components/DeckHeader';
 import { FxRackPanel, fxPresetFilter } from '../src/components/FxRackPicker';
 import { Knob, knobArc } from '../src/components/ui/Knob';
 import { engage, release, resetFxRack, selectPreset, setAvailable, setNodeState, setSlider } from '../src/lib/fxRack';
@@ -10,8 +10,10 @@ import type { Track, TrackCue } from '../src/lib/types';
 
 const track: Track = { id: 503, absolute_path: '/synthetic/track.wav', file_name: 'track.wav', extension: 'wav', title: 'Συνθετικό', missing: false, play_count: 0 };
 const cue: TrackCue = { id: 1, track_id: track.id, position_ms: 30_000, kind: 'cue', label: null, created_at: '', updated_at: '' };
-const render = (duration = 120, time = 30, mirrored = false) => renderToString(<DeckHeader deck="A" mirrored={mirrored} playing track={track}
-  time={time} duration={duration} coverSize={150} />);
+// One deck's rows (the stack over the pads) and its cover column, as MiniPlayer renders them: the rows inside the stack, the cover beside it.
+const render = (duration = 120, time = 30, mirrored = false) => renderToString(<><DeckInfo deck="A" mirrored={mirrored} track={track} time={time} duration={duration} />
+  <DeckHeader deck="A" mirrored={mirrored} playing track={track} coverSize={150} /></>);
+const player = readFileSync(new URL('../src/components/MiniPlayer.tsx', import.meta.url), 'utf8');
 // The overview left the dock for the facts row under the waveforms (deck layout stage 2); MiniPlayer renders it there.
 const overview = (canSeek = true, duration = 120, time = 30) => renderToString(<DeckOverview deck="A" track={track} className="h-[26px] w-full shrink-0"
   time={time} duration={duration} progress={.25} drawRef={{ current: null }} playheadRef={{ current: null }} canSeek={canSeek} onSeek={() => {}} cues={[cue]} cueSlots={[1, null, null, null, null, null, null, null]} />);
@@ -55,22 +57,27 @@ describe('deck info block', () => {
     expect(html).toContain('data-deck-info="A"');
     expect(html).not.toContain('data-player-waveform');
     expect(html).not.toContain('type="range"');
-    expect(html).toContain('h-full'); // the columns share the pads' top and bottom edges
+    expect(html).toContain('h-full'); // the cover column takes the dock's height and centres in it
   });
   test('the cover column holds a large artwork with a sliding title, and gives way on a narrow deck', () => {
     const html = render();
     const cover = html.slice(html.indexOf('data-deck-cover="A"'));
-    expect(cover).toContain('width:clamp(64px, 20cqw - 36px, 150px)');
-    expect(cover).toContain('@max-[540px]/player:hidden');
+    // What the 380 px stack, the 48 px fader and two 12 px gaps leave of the deck's content box: 150 px from a 602 px box
+    // (a 647 px deck), 64 px at 516 px, and under that it goes, all before the stack gives up a pixel.
+    expect(cover).toContain('width:clamp(64px, 100cqw - 452px, 150px)');
+    expect(cover).toContain('@max-[516px]/player:hidden');
+    expect(380 + 12 + 150 + 12 + 48).toBe(602);
+    expect(516 - 452).toBe(64);
     expect(cover).toMatch(/class="@container overflow-hidden[^"]*" title="Συνθετικό"><span class="cm-marquee">Συνθετικό<\/span>/);
-    expect(html).toContain('hidden min-w-0 shrink-0 truncate text-xs font-semibold leading-none text-cm-text @max-[540px]/player:block'); // the narrow deck's title line
+    // Without the cover the time row names the track, in its spare width: no line of its own, so the pads keep their height.
+    expect(html).toContain('<span class="min-w-0 flex-1 text-xs font-semibold text-cm-text"><span class="hidden truncate @max-[516px]/player:block" title="Συνθετικό">Συνθετικό</span></span>');
   });
   test('the remaining time turns rose in the last 30 seconds', () => {
     expect(render(120, 100)).toContain('text-cm-rose');
     expect(render(120, 30)).not.toContain('text-cm-rose');
   });
-  const row = (mirrored: boolean) => renderToString(<DeckHeader deck="B" mirrored={mirrored} track={track} time={0} duration={120} coverSize={150}
-    transport={<button type="button">SYNC</button>} status={<b>φόρτωση</b>} />);
+  const row = (mirrored: boolean) => renderToString(<><DeckInfo deck="B" mirrored={mirrored} track={track} time={0} duration={120}
+    transport={<button type="button">SYNC</button>} status={<b>φόρτωση</b>} /><DeckHeader deck="B" mirrored={mirrored} track={track} coverSize={150} /></>);
   test('the time left leads, large, with the elapsed time and the status under it, beside the transport; there is no tempo row', () => {
     const html = row(false);
     const left = html.indexOf('aria-label="Υπόλοιπο χρόνου"'), time = html.indexOf('aria-label="Χρόνος αναπαραγωγής"'),
@@ -80,13 +87,23 @@ describe('deck info block', () => {
     expect(html).toMatch(/aria-label="Υπόλοιπο χρόνου" class="[^"]*text-2xl font-bold/);
     expect(html).toMatch(/aria-label="Χρόνος αναπαραγωγής" class="[^"]*text-sm font-semibold[^"]*text-cm-muted/);
     // 24 px time left + 2 px + a 14 px elapsed line fill the 40 px row; BPM and key live in the facts row.
-    expect(html).toContain('class="flex h-10 min-w-0 shrink-0 items-center gap-2 @max-[215px]/deckinfo:gap-1.5"');
+    // The row starts 16 px in from the deck's outer edge: on deck B the dock's fold button stands in that corner.
+    expect(html).toContain('class="flex h-10 min-w-0 shrink-0 items-center gap-2 @max-[215px]/deckinfo:gap-1.5 pl-4 @max-[215px]/deckinfo:pl-0"');
     expect(html).toContain('class="flex h-3.5 items-center gap-1.5"');
     expect(html).not.toContain('h-8 min-w-0 shrink-0 items-center justify-between');
     expect(render()).toContain('aria-label="Χρόνος αναπαραγωγής"'); // the elapsed time stays without a status
   });
-  test('the info column is 248 px, shrinking to 150 px only on a narrow deck', () => {
-    expect(render()).toContain('min-w-[150px] flex-[0_1_248px]');
+  test('the rows stand over the pads in one stack, 380 px at most, which is the size container the rows read', () => {
+    // The rows take their height and no more; the stack (MiniPlayer) sets the width.
+    expect(render()).toContain('data-deck-info="A" class="flex min-w-0 shrink-0 flex-col gap-2"');
+    expect(render()).not.toContain('flex-[0_1_248px]');
+    expect(player).toContain('twoDeck ? "@container/deckinfo flex h-full min-h-0 min-w-[150px] max-w-[380px] flex-[1_1_0%] flex-col justify-center gap-2" : "contents"');
+    // Rows first, then the pads, inside that stack; the cover and the fader are its siblings.
+    const stack = player.indexOf('"@container/deckinfo flex h-full'), rows = player.indexOf('{twoDeck && <DeckInfo '), pads = player.indexOf('<CuePads key={current.id}');
+    expect(stack).toBeGreaterThan(-1); expect(rows).toBeGreaterThan(stack); expect(pads).toBeGreaterThan(rows);
+    expect(player.indexOf('{twoDeck && <DeckHeader ')).toBeLessThan(stack);
+    // The rows carry the deck menu and the fast rating; the pads keep their own menu (CuePads).
+    expect(player).toMatch(/<DeckInfo [\s\S]{0,300}rating=\{<DeckRatingStrip deck=\{deck\} mirrored=\{mirrored\} \/>\} menu=\{deckMenu\.menu\} \/>/);
   });
   test('the elapsed time counts up while the countdown counts down', () => {
     const html = render(125, 65.6);
@@ -95,9 +112,11 @@ describe('deck info block', () => {
   });
   test('deck B mirrors: the columns swap and each row is reversed', () => {
     const plain = row(false), flipped = row(true);
-    expect(plain).toMatch(/data-deck-info="B" class="[^"]* order-2"/); expect(plain).toMatch(/data-deck-cover="B" style="[^"]*" class="[^"]* order-3"/);
-    expect(flipped).toMatch(/data-deck-info="B" class="[^"]* order-3"/); expect(flipped).toMatch(/data-deck-cover="B" style="[^"]*" class="[^"]* order-2"/);
-    expect(flipped).toContain('items-center gap-2 @max-[215px]/deckinfo:gap-1.5 flex-row-reverse');
+    // The stack is on the deck's outer edge (MiniPlayer's order-1 / order-4), the cover next to the fader.
+    expect(plain).toMatch(/data-deck-cover="B" style="[^"]*" class="[^"]* order-3"/);
+    expect(flipped).toMatch(/data-deck-cover="B" style="[^"]*" class="[^"]* order-2"/);
+    expect(player).toContain('{ pads: mirrored ? "order-4" : "order-1", wave: "", time: "", info: "" }');
+    expect(flipped).toContain('items-center gap-2 @max-[215px]/deckinfo:gap-1.5 flex-row-reverse pr-4 @max-[215px]/deckinfo:pr-0');
     expect(flipped).toContain('class="flex shrink-0 flex-col gap-0.5 items-end"');
     expect(plain).not.toContain('flex-row-reverse');
   });
@@ -105,21 +124,22 @@ describe('deck info block', () => {
 
 describe('deck FX row', () => {
   afterEach(resetFxRack);
-  const fx = (mirrored = false, bpm: number | null = 145) => renderToString(<DeckHeader deck="B" mirrored={mirrored} track={{ ...track, bpm }} time={0} duration={120}
-    coverSize={150} />);
+  const fx = (mirrored = false, bpm: number | null = 145) => renderToString(<DeckInfo deck="B" mirrored={mirrored} track={{ ...track, bpm }} time={0} duration={120} />);
   const button = (html: string) => html.match(/<button[^>]+aria-label="Εφέ, Deck B"[^>]*>/)?.[0] ?? '';
 
-  test('sits under the time row: the picker on a line of its own, then FX, BEATS and WET; the second line is reversed only when mirrored', () => {
+  test('sits under the time row: one line from a 300 px stack (picker, FX, BEATS, WET), two lines under it; reversed only when mirrored', () => {
     const plain = fx(false), flipped = fx(true);
     expect(plain.indexOf('aria-label="Εφέ Deck B"')).toBeGreaterThan(plain.indexOf('aria-label="Χρόνος αναπαραγωγής"'));
-    expect(plain).toContain('role="group" aria-label="Εφέ Deck B" class="flex min-w-0 shrink-0 flex-col gap-2"><div class="relative flex h-8 min-w-0 items-center before:pointer-events-none before:absolute before:inset-x-3 before:-top-1 before:h-px before:bg-linear-to-r before:from-transparent before:via-cm-contrast/16 before:to-transparent"><button');
-    // FX, BEATS and WET stand together at the cover's side: the row's spare width comes first, at the deck's outer side.
-    expect(plain).toMatch(/class="flex h-12 min-w-0 items-center gap-1\.5"><span aria-hidden="true" class="min-w-0 flex-1"><\/span>/);
-    // A hairline in the gap toward the cover, drawn over the cover's glow and taking no room.
-    expect(plain).toContain('before:-right-1.5 before:z-10 before:w-px');
-    expect(flipped).toContain('before:-left-1.5 before:z-10 before:w-px');
-    expect(plain).toContain('class="flex h-12 min-w-0 items-center gap-1.5"');
-    expect(flipped).toContain('class="flex h-12 min-w-0 items-center gap-1.5 flex-row-reverse"');
+    // The group: two lines by default (the picker, then the controls) under a hairline; from a 300 px stack one 48 px line.
+    const group = 'relative flex min-w-0 shrink-0 flex-col gap-2 before:pointer-events-none before:absolute before:inset-x-3 before:-top-1 before:h-px before:bg-linear-to-r before:from-transparent before:via-cm-contrast/16 before:to-transparent @min-[300px]/deckinfo:h-12 @min-[300px]/deckinfo:flex-row @min-[300px]/deckinfo:items-center @min-[300px]/deckinfo:gap-1.5';
+    expect(plain).toContain(`role="group" aria-label="Εφέ Deck B" class="${group}"><div class="flex h-8 min-w-0 items-center @min-[300px]/deckinfo:min-w-[96px] @min-[300px]/deckinfo:flex-1"><button`);
+    expect(flipped).toContain(`role="group" aria-label="Εφέ Deck B" class="${group.replace(' @min-[300px]/deckinfo:flex-row ', ' ')} @min-[300px]/deckinfo:flex-row-reverse">`);
+    // On one line the second row's box is gone (`contents`), so the picker takes the free width and FX, BEATS and WET stand
+    // together at the cover's side. On two lines the row's spare width comes first, at the deck's outer side.
+    expect(plain).toContain('class="flex h-12 min-w-0 items-center gap-1.5 @min-[300px]/deckinfo:contents"><span aria-hidden="true" class="min-w-0 flex-1 @min-[300px]/deckinfo:hidden"></span>');
+    expect(flipped).toContain('class="flex h-12 min-w-0 items-center gap-1.5 flex-row-reverse @min-[300px]/deckinfo:contents"');
+    // A hairline in the gap toward the cover, drawn over the cover's glow and taking no room: on the stack now.
+    expect(player).toContain('twoDeck && deckRule(mirrored ? "left" : "right"), order.pads)');
     // From the outer edge: picker, FX button, BEATS, then the WET knob beside the cover.
     const order = ['Επιλογή εφέ, Deck B', 'Εφέ, Deck B', 'Λιγότερα beats', 'Ποσότητα εφέ, Deck B'].map(label => plain.indexOf(`aria-label="${label}`));
     expect(order.every((at, i) => at > -1 && (i === 0 || at > order[i - 1]))).toBe(true);
@@ -194,7 +214,7 @@ describe('deck FX row', () => {
     const order = ['Επιλογή εφέ, Deck B', 'Εφέ, Deck B', 'Αιχμή, Deck B', 'Ποσότητα εφέ, Deck B'].map(label => at(html, label));
     expect(order.every((x, i) => x > -1 && (i === 0 || x > order[i - 1]))).toBe(true);
     // The row keeps its own classes and WET's value.
-    expect(html).toContain('class="flex h-12 min-w-0 items-center gap-1.5"');
+    expect(html).toContain('class="flex h-12 min-w-0 items-center gap-1.5 @min-[300px]/deckinfo:contents"');
     expect(html).toContain('aria-valuetext="70 %"');
 
     setSlider('B', 1);
@@ -215,12 +235,14 @@ describe('deck FX row', () => {
     }
   });
 
-  test('an effect with a length keeps BEATS and shows its slider between BEATS and WET, hidden on a narrow deck', () => {
+  test('an effect with a length keeps BEATS and shows its slider between BEATS and WET where there is room: one line from 372 px, two lines from 184 px', () => {
     selectPreset('B', 'echo');
     const html = fx();
     expect(sliderTag(html, 'Χρώμα')).toContain('aria-valuetext="9 kHz"');
     expect(html).toContain('>ΧΡΩΜΑ</span>');
-    expect(html).toContain('<div class="min-w-0 flex-[0_1_78px] @max-[184px]/deckinfo:hidden">');
+    expect(html).toContain('<div class="min-w-0 flex-[0_1_78px] @max-[184px]/deckinfo:hidden @min-[300px]/deckinfo:@max-[372px]/deckinfo:hidden">');
+    // One line at 372 px: FX 36.5, BEATS 74, the slider 78, WET 36 and four 6 px gaps leave the picker 123.5 px (measured 131.5 at 380).
+    expect(372 - 36.5 - 74 - 78 - 36 - 4 * 6).toBeGreaterThanOrEqual(96);
     const order = ['Εφέ, Deck B', 'Λιγότερα beats', 'Χρώμα, Deck B', 'Ποσότητα εφέ, Deck B'].map(label => at(html, label));
     expect(order.every((x, i) => x > -1 && (i === 0 || x > order[i - 1]))).toBe(true);
     for (const [id, label] of [['reverb', 'Χρώμα'], ['gate', 'Άνοιγμα'], ['auto-filter', 'Αιχμή']] as const) {
@@ -228,7 +250,7 @@ describe('deck FX row', () => {
       const other = fx();
       expect(sliderTag(other, label)).not.toBe('');
       expect(other).toContain('aria-label="Λιγότερα beats"');
-      expect(other).toContain('flex-[0_1_78px] @max-[184px]/deckinfo:hidden');
+      expect(other).toContain('flex-[0_1_78px] @max-[184px]/deckinfo:hidden @min-[300px]/deckinfo:@max-[372px]/deckinfo:hidden');
     }
   });
 

@@ -22,10 +22,11 @@ describe("a page's left panel as the main sidebar", () => {
     expect(renderToString(inside)).toBe("<aside>panel</aside>");
   });
 
-  test("it always takes the left column (beside a nav strip pinned there), from top to bottom, and never when inline", () => {
+  test("it always takes the left column (beside a nav strip pinned there), from under the top bar, and never when inline", () => {
     expect(rail).toContain("const toRail = Boolean(rail?.shown) && !inline;");
     expect(rail).toContain("const target = toRail ? host : slot.current;");
-    // Since 2026-12-03 (the owner): wherever the nav bar stands, a page's left panel is a full-height column.
+    // Since 2026-12-03 (the owner): wherever the nav bar stands, a page's left panel stands in the left column. How far down
+    // the column runs is the dock's call since 2026-12-05 (dockSides: beside the dock only while the dock keeps its width).
     expect(shell).toContain("const leftRail = useMemo(() => (leftHost ? { host: leftHost, shown: true, occupy: setLeftOccupied } : null), [leftHost]);");
     expect(shell).toContain("const sides = dockSides(widths.column, widths.left, widths.right, twoDeck, leftOccupied);");
     expect(sidebar).toContain("useLayoutEffect(() => { onPlacement?.(placement); }, [placement, onPlacement]);");

@@ -45,8 +45,8 @@ const deckColour = (deck: DeckId) => ({ "--deck": deck === "A" ? "var(--cm-deck-
 /**
  * One deck's knob column at the mixer's outer edge, top to bottom TRIM, HIGH, MID, LOW, FILTER, over the mixer's full height.
  * It is a size container with no padding: the knobs follow its height (--cm-knob: five rows of knob and name; each name sits
- * 3 px up in the knob's empty bottom and 1 px into the next row's empty top, so a row is the knob plus 9 px: 30.6 px knobs at the
- * 208 px dock, at most 36; 2 px under the last name). The column is 46 px, so «FILTER» fits; a wider pill («LP 100») passes over its edge.
+ * 3 px up in the knob's empty bottom and 1 px into the next row's empty top, so a row is the knob plus 9 px: at most 36 px,
+ * which every height of the stacked dock gives, 240 px and up; 2 px under the last name). The column is 46 px, so «FILTER» fits; a wider pill («LP 100») passes over its edge.
  */
 function KnobColumn({ deck, area }: { deck: DeckId; area: string }) {
   const fx = useDeckFx(deck);
@@ -105,7 +105,7 @@ function QuantizeChip() {
 /**
  * The mixer between the decks, 250 px: a knob column per deck at its outer edges, running its full height, and between them the
  * headphone row, the two channels and a short crossfader under the channel faders (its ends are coloured per deck, no letters).
- * Its 4 px top and bottom leave the knob columns 200 px of the 208 px dock (30.6 px knobs) and the faders 133 px. The
+ * Its 4 px top and bottom leave the knob columns 254 px of the 262 px dock (36 px knobs) and the faders 187 px. The
  * master meter, «MAX» and REC live in the top bar (layout/TopBar.tsx).
  */
 function MixerStrip() {

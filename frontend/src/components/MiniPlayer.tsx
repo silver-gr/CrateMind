@@ -49,7 +49,7 @@ import { acquireDetailWaveform } from "../lib/detailWaveform";
 import { COMPENSATE_OUTPUT_LATENCY, displayPosition } from "../lib/deckScroll";
 import { useDeckView } from "../lib/deckView";
 import { DeckElectricEdge } from "./DeckElectricEdge";
-import { DeckHeader, DeckOverview, deckEdgeRule, deckRule } from "./DeckHeader";
+import { DeckHeader, DeckInfo, DeckOverview, deckEdgeRule, deckRule } from "./DeckHeader";
 import { DeckRatingStrip } from "./DeckRatingStrip";
 import { DeckFacts } from "./DeckFacts";
 import { ActionContextMenu } from "./ui/context-menu";
@@ -919,7 +919,7 @@ export default function MiniPlayer({
   // Two decks: the inner top corner rounds off beside the mixer, and the deck badge sits in that wider inner gutter.
   // The outer top corner rounds too (the dock's own top corners, 16 px like the other major surfaces).
   const frame = !twoDeck ? "px-3 md:px-6"
-    // The outer edges are inset alike (the pads start 25 px down, under the dock's collapse button in deck B's corner).
+    // The outer edges are inset alike (the time row starts 16 px further in, clear of the dock's fold button in deck B's corner).
     : mirrored ? "rounded-tl-xl rounded-tr-2xl border-l pl-7 pr-4"
     : "rounded-tr-xl rounded-tl-2xl border-r pr-7 pl-4";
 
@@ -927,7 +927,7 @@ export default function MiniPlayer({
   const isDeck = dockHeight >= 120;
   // Single deck with the fast rating on: the artwork gives up 32 px for the two meters under the title.
   const artSize = deckRating ? Math.min(96, Math.max(40, dockHeight - 90)) : Math.min(96, Math.max(54, dockHeight - 58));
-  // Two decks: 150px at the default height; a shorter dock keeps room under it for the title and the artist.
+  // Two decks: 150 px at every height the dock now has; the deck's width shrinks it further (DeckHeader).
   const coverSize = Math.min(150, Math.max(64, dockHeight - 60));
 
   // A track dragged over the deck: where it lands, or a warning when the deck is playing.
@@ -1227,14 +1227,15 @@ export default function MiniPlayer({
           {bpmKey}
         </div>
       </div>}
-      {/* Two-deck, outer edge -> mixer: pads, info column (time left, elapsed, play, Sync, FX), cover with title and artist, pitch fader. All share the dock's top and bottom edges. BPM, key and the overview are in the facts row under the lanes. */}
+      {/* Two-deck, outer edge -> mixer: the stack (time row, FX line, rating strip, then the pads at full size), the cover with title and artist, the pitch fader. BPM, key and the overview are in the facts row under the lanes. */}
       {twoDeck && <DeckHeader deck={deck} mirrored={mirrored} playing={playing && !error} track={current}
-        time={time} duration={duration} coverSize={coverSize}
-        transport={<>{playButton}{syncButton}</>} status={deckStatus} rating={<DeckRatingStrip deck={deck} mirrored={mirrored} />} onArtist={openArtist} menu={deckMenu.menu} />}
+        coverSize={coverSize} onArtist={openArtist} menu={deckMenu.menu} />}
       {twoDeck && <PitchStrip deck={deck} fx={fx} active={onEngine} className={cn(mirrored ? "order-1" : "order-4", deckRule(mirrored ? "right" : "left"), deckEdgeRule(mirrored ? "left" : "right"))} />}
-      {/* The pads take the width the other columns leave (120-380 px), inset 25px from the dock's top and bottom; their block keeps a pad no taller than 1.5x its width. */}
-      <div className={cn(twoDeck ? "flex h-full min-h-0 min-w-[120px] max-w-[380px] flex-[1_1_0%] items-center py-[25px]" : "contents", twoDeck && deckRule(mirrored ? "left" : "right"), order.pads)}>
-      <CuePads key={current.id} deck={deck} mirrored={mirrored} values={current} className={cn(twoDeck && "aspect-[4/3] h-auto max-h-full min-w-0 max-w-none flex-[1_1_0%]")} trackId={current.id} state={cueState} slots={padLayout.slots} compact={twoDeck}
+      {/* The stack is at most 380 px, the pads' full width; the cover gives way before it does (DeckHeader). Its rows carry the deck menu, the pads their own. */}
+      <div className={cn(twoDeck ? "@container/deckinfo flex h-full min-h-0 min-w-[150px] max-w-[380px] flex-[1_1_0%] flex-col justify-center gap-2" : "contents", twoDeck && deckRule(mirrored ? "left" : "right"), order.pads)}>
+      {twoDeck && <DeckInfo deck={deck} mirrored={mirrored} track={current} time={time} duration={duration}
+        transport={<>{playButton}{syncButton}</>} status={deckStatus} rating={<DeckRatingStrip deck={deck} mirrored={mirrored} />} menu={deckMenu.menu} />}
+      <CuePads key={current.id} deck={deck} mirrored={mirrored} values={current} className={cn(twoDeck && "aspect-[4/3] h-auto max-h-[141px] w-full min-w-0 max-w-none flex-[0_1_auto] self-auto")} trackId={current.id} state={cueState} slots={padLayout.slots} compact={twoDeck}
         canCapture={canCapture} canSeek={canSeek} onCapture={captureCue}
         onSeek={positionMs => jumpToCue(positionMs / 1000)} onAssign={padLayout.assign}
         onCreate={async slot => { const cue = await captureCue("cue"); if (cue) padLayout.assign(slot, cue.id); }}

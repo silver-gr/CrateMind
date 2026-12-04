@@ -105,14 +105,29 @@ function BeatsStepper({ deck, presetId, index }: { deck: DeckId; presetId: strin
 }
 
 /**
- * One deck's FX rows under the remaining time: the preset picker on a line of its own (the info column's width, 248 px on a
- * roomy deck) under a hairline, then the FX button, BEATS and the WET knob together at the cover's side. An effect without a
- * length shows its slider in BEATS' place (up to 132 px, shrinking with the column; Reverse has none and keeps «—»); an effect
- * that has both keeps BEATS and shows its slider between BEATS and WET (78 px, gone under a 184 px column, where the 56 px it
- * needs are not there; the row says nothing in its place). The second line is 48 px high: the 36 px WET knob with its name
- * under it, and the slider's 36 px track with its name on the same line. Reads and writes only the fxRack store. States are
- * static colour changes, so the rows never move or resize.
+ * One deck's FX line under the remaining time, in the deck's stack over the pads. While the stack is at least 300 px wide
+ * (`ONE_LINE`; it is 380 px on every deck that has its full width) it is ONE 48 px line: the preset picker takes the free
+ * width at the deck's outer side, then the FX button, BEATS and the WET knob stand together at the cover's side (the second
+ * row's box is `display: contents` there, so its parts are the line's own items). Narrower, it is the two lines it was in the
+ * info column: the picker on a line of its own, then the controls. An effect without a length shows its slider in BEATS'
+ * place (up to 132 px, shrinking with the line; Reverse has none and keeps «—»); an effect that has both keeps BEATS and
+ * shows its slider between BEATS and WET (78 px) where there is room: on one line from a 372 px stack (the picker keeps 124 px
+ * there), on two lines from 184 px; otherwise the row says nothing in its place. The line is 48 px high: the 36 px WET knob
+ * with its name under it, and the slider's 36 px track with its name on the same line. A hairline over it, fading at both
+ * ends, sets the effect controls apart from the transport above. Reads and writes only the fxRack store. States are static
+ * colour changes, so the rows never move or resize.
  */
+/** The stack's width from which the FX controls share the picker's line. */
+const ONE_LINE = {
+  group: "@min-[300px]/deckinfo:h-12 @min-[300px]/deckinfo:flex-row @min-[300px]/deckinfo:items-center @min-[300px]/deckinfo:gap-1.5",
+  mirrored: "@min-[300px]/deckinfo:flex-row-reverse",
+  picker: "@min-[300px]/deckinfo:min-w-[96px] @min-[300px]/deckinfo:flex-1",
+  controls: "@min-[300px]/deckinfo:contents",
+  spare: "@min-[300px]/deckinfo:hidden",
+  // The slider beside BEATS: hidden on one line under 372 px, on two lines under 184 px.
+  beside: "@max-[184px]/deckinfo:hidden @min-[300px]/deckinfo:@max-[372px]/deckinfo:hidden",
+};
+
 export function FxRackRow({ deck, mirrored, track }: { deck: DeckId; mirrored: boolean; track: Track }) {
   const d = useFxRackDeck(deck);
   const available = useSyncExternalStore(subscribe, () => getFxRack().available, () => getFxRack().available);
@@ -123,20 +138,20 @@ export function FxRackRow({ deck, mirrored, track }: { deck: DeckId; mirrored: b
   // `key`: another effect is another slider, so a drag never carries over. Saved at once on let-go, as WET.
   const sliderBox = slider && (
     <div inert={!available} onPointerUp={saveFxRackNow} onKeyUp={saveFxRackNow}
-      className={cn("min-w-0", slider.place === "stepper" ? "flex-[0_1_132px]" : "flex-[0_1_78px] @max-[184px]/deckinfo:hidden", !available && "opacity-40")}>
+      className={cn("min-w-0", slider.place === "stepper" ? "flex-[0_1_132px]" : cn("flex-[0_1_78px]", ONE_LINE.beside), !available && "opacity-40")}>
       <FxParamSlider key={d.preset} deck={deck} slider={slider} s={deckSlider(d)} controlId={slider.place === "stepper" ? KNOB_ID.fxSlider(deck) : undefined} />
     </div>
   );
   const title = !available ? UNAVAILABLE : blocked && !d.on ? NEEDS_BPM : d.releasing ? "Σβήνει στην επόμενη φράση" : FX_TITLE;
   return (
-    <div role="group" aria-label={`Εφέ Deck ${deck}`} className="flex min-w-0 shrink-0 flex-col gap-2">
-      {/* A hairline over the picker, fading at both ends, sets the effect controls apart from the transport above. */}
-      <div className="relative flex h-8 min-w-0 items-center before:pointer-events-none before:absolute before:inset-x-3 before:-top-1 before:h-px before:bg-linear-to-r before:from-transparent before:via-cm-contrast/16 before:to-transparent">
+    <div role="group" aria-label={`Εφέ Deck ${deck}`}
+      className={cn("relative flex min-w-0 shrink-0 flex-col gap-2 before:pointer-events-none before:absolute before:inset-x-3 before:-top-1 before:h-px before:bg-linear-to-r before:from-transparent before:via-cm-contrast/16 before:to-transparent", ONE_LINE.group, mirrored && ONE_LINE.mirrored)}>
+      <div className={cn("flex h-8 min-w-0 items-center", ONE_LINE.picker)}>
         <FxRackPicker deck={deck} mirrored={mirrored} presetId={d.preset} noBpm={noBpm} disabled={!available} />
       </div>
-      <div className={cn("flex h-12 min-w-0 items-center gap-1.5", mirrored && "flex-row-reverse")}>
-        {/* The spare width sits at the deck's outer side, so FX, BEATS (or the slider) and WET stand together beside the cover. */}
-        <span aria-hidden className="min-w-0 flex-1" />
+      <div className={cn("flex h-12 min-w-0 items-center gap-1.5", mirrored && "flex-row-reverse", ONE_LINE.controls)}>
+        {/* On two lines the spare width sits at the deck's outer side, so FX, BEATS (or the slider) and WET stand together beside the cover. */}
+        <span aria-hidden className={cn("min-w-0 flex-1", ONE_LINE.spare)} />
         <span className="relative shrink-0">
           {/* Pressable while on even without a BPM, so a running effect can always be turned off. */}
           <FxButton deck={deck} on={d.on} held={d.held} releasing={d.releasing} disabled={!available || (blocked && !d.on)} title={title} />

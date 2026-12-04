@@ -75,16 +75,19 @@ export function DeckOverview({ deck, track, time, duration, progress, drawRef, p
 }
 
 /**
- * One deck's two inner columns in the two-deck dock, between its pads (outer edge) and its pitch fader (beside the mixer).
- * Info column, 248 px (it shrinks to 150 px only on a narrow deck): the time left, large, with the elapsed time and the deck's
- * `status` (an error or the loading sign) under it, and the transport (`transport`: play, Sync) on the cover's side; then the FX
- * picker on its own line and the FX button, BEATS and WET on the next. BPM and key are in the facts row under the waveforms, the
- * octave fix («×½» / «×2») in the deck menu's «BPM». The overview lives in the facts row too (`DeckOverview`). Cover column,
- * next to the fader: a large artwork with the title (sliding when it is too long) and artist under it. Both columns centre their
- * content vertically. Deck B is mirrored. A narrow deck drops the cover column and shows the title above the time instead. A
- * right-click on either column opens the deck's `menu`. `rating` (the fast rating strip, null with its switch off) sits under the
- * FX rows: its meters keep at least the 58 px the status menu (at most 84 px) leaves in a 150 px column, and the column has room
- * for the 28 px row down to the lowest dock.
+ * One deck in the two-deck dock, outer edge to mixer: the stack (at most 380 px: `DeckInfo`'s rows over the pads, which
+ * MiniPlayer keeps in their own tree position), the cover column (`DeckHeader`) and the pitch fader. The dock is tall and
+ * thin so the pads are always full size (the owner, 2026-12-05); the 248 px info column that stood beside them is gone.
+ * `DeckInfo`, top to bottom: the time left, large, with the elapsed time and the deck's `status` (an error or the loading
+ * sign) under it, and the transport (`transport`: play, Sync) on the cover's side; the FX line (`FxRackRow`); then `rating`
+ * (the fast rating strip, null with its switch off; the dock is 36 px taller while it is on). BPM and key are in the facts row
+ * under the waveforms, the octave fix («×½» / «×2») in the deck menu's «BPM», and the overview there too (`DeckOverview`).
+ * The stack is the `deckinfo` size container, so the rows' variants read its real width. The time row starts 16 px in from
+ * the deck's outer edge, clear of the dock's fold button in deck B's top corner.
+ * `DeckHeader`, the cover column next to the fader: a large artwork with the title (sliding when it is too long) and artist
+ * under it, centred in the dock's height. It takes the width the stack's 380 px and the fader leave, 150 px at most; on a
+ * narrower deck it shrinks to 64 px and then goes (before the pads give up any width), and the title shows in the time row.
+ * Deck B is mirrored. A right-click on the rows or the cover opens the deck's `menu`; the pads keep their own.
  */
 const DECK_RULE = {
   left: "relative before:pointer-events-none before:absolute before:inset-y-4 before:-left-1.5 before:z-10 before:w-px before:bg-linear-to-b before:from-transparent before:via-cm-contrast/16 before:to-transparent",
@@ -104,17 +107,18 @@ const DECK_EDGE_RULE = {
  *  button in the dock's inner gutter. Used with `deckRule`, which makes the column the positioning parent. */
 export const deckEdgeRule = (side: "left" | "right") => DECK_EDGE_RULE[side];
 
-export function DeckHeader({ deck, mirrored = false, playing = false, track, time, duration, coverSize, transport, status, rating, menu, onArtist }: {
+/** The narrowest deck (its content box, the `player` container) that still shows the cover, at 64 px: under it the cover goes
+ *  and the time row names the track. 380 (stack) + 12 + 64 + 12 + 48 (pitch). */
+const COVER_HIDES = "@max-[516px]/player:hidden";
+const TITLE_SHOWS = "@max-[516px]/player:block";
+
+export function DeckInfo({ deck, mirrored = false, track, time, duration, transport, status, rating, menu }: {
   deck: "A" | "B";
-  /** Deck B: the cover column on the left of the info column, and each row reversed. */
+  /** Deck B: each row reversed. */
   mirrored?: boolean;
-  /** Lights the artwork ring in the deck colour. */
-  playing?: boolean;
   track: Track;
   time: number;
   duration: number;
-  /** The artwork's largest side in px, set by the dock's height; a narrow deck shrinks it further. */
-  coverSize: number;
   /** Play and Sync, in reading order. */
   transport?: ReactNode;
   /** The deck's error or loading sign, beside the elapsed time. */
@@ -123,17 +127,13 @@ export function DeckHeader({ deck, mirrored = false, playing = false, track, tim
   rating?: ReactNode;
   /** The deck's right-click menu (`useDeckMenu`). */
   menu?: MenuSource<true>;
-  /** Opens the Library on the track's artist; without it the artist is plain text. */
-  onArtist?: (artist: string) => void;
 }) {
   const label = track.title || track.file_name;
   return (
-    <>
     <ActionContextMenu pick={pickDeck} menu={menu}>
-    <div data-deck-info={deck} className={cn("@container/deckinfo flex h-full min-h-0 min-w-[150px] flex-[0_1_248px] flex-col justify-center gap-2", deckRule(mirrored ? "left" : "right"), mirrored ? "order-3" : "order-2")}>
-      <div className="hidden min-w-0 shrink-0 truncate text-xs font-semibold leading-none text-cm-text @max-[540px]/player:block" title={label}>{label}</div>
+    <div data-deck-info={deck} className="flex min-w-0 shrink-0 flex-col gap-2">
       {/* The number read under pressure leads: a static colour change at 30 s left, no blinking. The elapsed time sits under it. */}
-      <div className={cn("flex h-10 min-w-0 shrink-0 items-center gap-2 @max-[215px]/deckinfo:gap-1.5", mirrored && "flex-row-reverse")}>
+      <div className={cn("flex h-10 min-w-0 shrink-0 items-center gap-2 @max-[215px]/deckinfo:gap-1.5", mirrored ? "flex-row-reverse pr-4 @max-[215px]/deckinfo:pr-0" : "pl-4 @max-[215px]/deckinfo:pl-0")}>
         <div className={cn("flex shrink-0 flex-col gap-0.5", mirrored ? "items-end" : "items-start")}>
           <span role="group" aria-label="Υπόλοιπο χρόνου" className={cn("font-mono text-2xl font-bold leading-none tracking-[-0.02em] tabular-nums", lastSeconds(duration, time) ? "text-cm-rose" : "text-cm-text")}>
             {timeLeftText(duration, time)}
@@ -145,17 +145,40 @@ export function DeckHeader({ deck, mirrored = false, playing = false, track, tim
             {status}
           </span>
         </div>
-        <span className="min-w-0 flex-1" />
+        {/* The row's spare width; on a deck too narrow for the cover it names the track. */}
+        <span className={cn("min-w-0 flex-1 text-xs font-semibold text-cm-text", mirrored && "text-right")}>
+          <span className={cn("hidden truncate", TITLE_SHOWS)} title={label}>{label}</span>
+        </span>
         {transport}
       </div>
       <FxRackRow deck={deck} mirrored={mirrored} track={track} />
       {rating}
     </div>
     </ActionContextMenu>
-    {/* Sized against the deck's width too: on a narrow deck the cover gives way before the info column does. Not clipped, so the
-        playing ring and glow spill past the cover's edges; the title and artist clip and truncate on their own. */}
+  );
+}
+
+export function DeckHeader({ deck, mirrored = false, playing = false, track, coverSize, menu, onArtist }: {
+  deck: "A" | "B";
+  /** Deck B: the cover column on the left of the stack. */
+  mirrored?: boolean;
+  /** Lights the artwork ring in the deck colour. */
+  playing?: boolean;
+  track: Track;
+  /** The artwork's largest side in px; a narrow deck shrinks it further. */
+  coverSize: number;
+  /** The deck's right-click menu (`useDeckMenu`). */
+  menu?: MenuSource<true>;
+  /** Opens the Library on the track's artist; without it the artist is plain text. */
+  onArtist?: (artist: string) => void;
+}) {
+  const label = track.title || track.file_name;
+  return (
+    // Sized against the deck's width (`cqw`: the deck's content box): what the 380 px stack, the 48 px fader and two 12 px
+    // gaps leave, so the cover gives way before the pads do. Not clipped, so the playing ring and glow spill past the cover's
+    // edges; the title and artist clip and truncate on their own.
     <ActionContextMenu pick={pickDeck} menu={menu}>
-    <div data-deck-cover={deck} style={{ width: `clamp(64px, 20cqw - 36px, ${coverSize}px)` }} className={cn("flex h-full min-h-0 shrink-0 flex-col justify-center gap-2 @max-[540px]/player:hidden", mirrored ? "order-2" : "order-3")}>
+    <div data-deck-cover={deck} style={{ width: `clamp(64px, 100cqw - 452px, ${coverSize}px)` }} className={cn("flex h-full min-h-0 shrink-0 flex-col justify-center gap-2", COVER_HIDES, mirrored ? "order-2" : "order-3")}>
       <Artwork seed={track.id} trackId={track.id} revision={track.modified_time} size={150} className={cn("aspect-square w-full shrink-0 rounded-xl object-cover outline outline-1 -outline-offset-1 outline-cm-contrast/10 transition-shadow duration-200",
         playing && "shadow-[0_0_0_2px_color-mix(in_oklch,var(--deck)_70%,transparent),0_0_14px_color-mix(in_oklch,var(--deck)_40%,transparent)]")} />
       <div className="min-w-0">
@@ -164,6 +187,5 @@ export function DeckHeader({ deck, mirrored = false, playing = false, track, tim
       </div>
     </div>
     </ActionContextMenu>
-    </>
   );
 }

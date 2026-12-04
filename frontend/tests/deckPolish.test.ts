@@ -12,9 +12,14 @@ describe("deck hardware look", () => {
   test("two decks round off their inner top corner beside the mixer, which draws no side borders", () => {
     expect(player).toContain('"rounded-tl-xl rounded-tr-2xl border-l pl-7 pr-4"');
     expect(player).toContain('"rounded-tr-xl rounded-tl-2xl border-r pr-7 pl-4"');
-    // The same 12 px between the columns and 16 px outer inset at every window width; the pads take what the others leave.
+    // The same 12 px between the columns and 16 px outer inset at every window width. The stack (the rows over the pads) is
+    // 380 px at most, the pads' full width, and it is the cover that takes what the others leave (DeckHeader).
     expect(player).toContain('twoDeck ? "items-stretch gap-3" :');
-    expect(player).toContain('"flex h-full min-h-0 min-w-[120px] max-w-[380px] flex-[1_1_0%] items-center py-[25px]"');
+    expect(player).toContain('"@container/deckinfo flex h-full min-h-0 min-w-[150px] max-w-[380px] flex-[1_1_0%] flex-col justify-center gap-2"');
+    // The pad box fills the stack's width and is 141 px high at most, the wide dock's full size (208 - 1 - 16 - 50): it never
+    // grows with the dock, and gives up height only in a dock too short for the rows over it. No 25 px inset any more.
+    expect(player).toContain('className={cn(twoDeck && "aspect-[4/3] h-auto max-h-[141px] w-full min-w-0 max-w-none flex-[0_1_auto] self-auto")}');
+    expect(player).not.toContain("py-[25px]");
     // BPM and key are in the facts row: the two-deck dock passes only the error or loading sign.
     expect(player).toContain("status={deckStatus}");
     expect(player).not.toContain("tempo={bpmKey}");
@@ -81,7 +86,7 @@ describe("deck hardware look", () => {
     expect(dock).not.toContain("Στα ακουστικά\"");
   });
 
-  test("five knobs fill the column: a row is the knob plus 9 px (30.6 px at the 208 px dock, at most 36); 21 px headphone knobs, a 36 px WET", () => {
+  test("five knobs fill the column: a row is the knob plus 9 px, the knob at most 36 px (every height the dock now has); 21 px headphone knobs, a 36 px WET", () => {
     const column = dock.slice(dock.indexOf("function KnobColumn"), dock.indexOf("function Channel"));
     expect(column).toContain("[container-type:size] [--cm-knob:clamp(16px,calc((100cqh-45px)/5),36px)]");
     expect(column).toContain('const label = "-mt-[3px] -mb-px text-legend leading-[13px] [@container(max-height:130px)]:hidden";');
