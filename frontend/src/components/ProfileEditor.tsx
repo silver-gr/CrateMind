@@ -22,7 +22,7 @@ import { InspectorSection } from "./InspectorSection";
 import { SoundCloudCard } from "./SoundCloudCard";
 import CanonicalTrackCard from "./CanonicalTrackCard";
 import { TrackNotes } from "./TrackNotes";
-import { DjRatingPanel, STATUS_TONE } from "./DjRatingPanel";
+import { DjOptionalPanel, DjRatingPanel, DjTrackFacts, STATUS_TONE } from "./DjRatingPanel";
 import { usePref } from "../lib/prefs";
 import { keyColor, fallbackKey, keySourceText } from "../lib/camelot";
 import { bpmColor } from "../lib/bpmColor";
@@ -280,6 +280,9 @@ export default function ProfileEditor({
           </div>
         )}
 
+        {/* The DJ profile's sub-genre and measured facts stand here, right under the key and the BPM (the owner, 2026-12-05). */}
+        {!therapy && <DjTrackFacts detail={detail} substyles={SUBSTYLES} substyleInfo={SUBSTYLE_INFO} />}
+
         {/* One compact row (the owner, 2026-12-05): play as an icon, then the two deck loads. «Flow Finder» stands beside the
             title now, and the «+ Set» button is gone: the row's menu, the table's button and the pads add to the active set. */}
         <div className="mt-3 flex items-center justify-center gap-1.5">
@@ -370,7 +373,10 @@ export default function ProfileEditor({
           <TrackNotes track={detail.track} notes={draft.notes ?? ""} onChange={(notes) => set({ notes })} />
         </GlassPanel>
       ) : (
-        <DjRatingPanel detail={detail} substyles={SUBSTYLES} substyleInfo={SUBSTYLE_INFO} />
+        <>
+          <DjRatingPanel detail={detail} />
+          <DjOptionalPanel detail={detail} />
+        </>
       )}
 
       <GlassPanel className="min-w-0 divide-y divide-cm-line/15 [&>details:has(>summary:hover)]:border-transparent [&>details:has(+details>summary:hover)]:border-transparent [&>details:has(>summary:hover)+details]:border-transparent">

@@ -1,16 +1,13 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { keySourceText } from "../lib/camelot";
+import { useEffect, useState } from "react";
 import { statusAction, writeRating } from "../lib/fastRating";
 import { SUBSTYLE_ICON } from "../lib/icons";
 import { statusLabel, statusValues, valueLabel } from "../lib/labels";
-import { usePref } from "../lib/prefs";
 import type { ChipTone } from "../lib/queryChips";
 import { bandAction, roleAction, type TagKeyAction } from "../lib/tagKeys";
 import {
   FLOOR_RISK_VALUES, GROUP_LABEL, OLD_ROLE_MEANING, ROLE_FIELD_MEANING, ROLE_LABEL, ROLE_MEANING, ROLE_VALUES, SCALE_MEANING,
   STATUS_FIELD_MEANING, STATUS_MEANING, VOICE_VALUES, bandCaption, oldRoleText, roleParts, type BandScale,
 } from "../lib/tasteProfile";
-import { bpmDescription, effectiveBpm } from "../lib/tempo";
 import type { Profile, SoundCloudTrackDetail } from "../lib/types";
 import { GlossaryLink } from "./GlossaryLink";
 import { MeasuredFactRows } from "./MeasuredFacts";
@@ -20,7 +17,6 @@ import { FloorRiskSwitch, VoiceChips } from "./TasteOptional";
 import { TrackNotes } from "./TrackNotes";
 import { BandMeter } from "./ui/BandMeter";
 import { GlassPanel } from "./ui/GlassPanel";
-import { KeyLabel } from "./ui/KeyBadge";
 import { SectionHeader } from "./ui/SectionHeader";
 import { SmartChip } from "./ui/SmartChip";
 import { ROLE_LOOK } from "../lib/roleLook";
@@ -64,51 +60,32 @@ export function restorable(profile: Partial<Profile> | null | undefined, action:
 const HEAD = "micro-label text-cm-faint";
 const CAPTION = "micro-caption text-cm-faint";
 
-/** Every group starts under a hairline, the first too, so the panel's own head does not read as one heading with it. */
-function Group({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section aria-label={title} className="space-y-3 border-t border-cm-line/20 pt-3">
-      <h3 className={HEAD}>{title}</h3>
-      {children}
-    </section>
-  );
+/**
+ * One rating row's write. There is no draft and no save button in the DJ inspector: every row writes at once through
+ * `writeRating` (the pad banks' path, with «Αναίρεση» in the toast when the replaced values can be written back), and
+ * the cards show `detail.profile`, which the Library patches from the `cratemind:profile-updated` event. So a value a
+ * deck or a pad wrote meanwhile is never overwritten by an older one.
+ */
+function useRatingWrite(detail: SoundCloudTrackDetail): (action: TagKeyAction) => void {
+  const { track, profile } = detail;
+  const target = { id: track.id, title: track.title || track.file_name };
+  return (action: TagKeyAction) => {
+    void writeRating(action, target, restorable(profile, action) ? shownValues(profile, action) : undefined, "dj");
+  };
 }
 
 /**
- * The DJ profile's rating panel in the Library inspector: four groups (fast path; role and sub-genre; optional;
- * measured). There is no draft and no save button: every row writes at once through `writeRating` (the pad banks'
- * path, with «Αναίρεση» in the toast), and the panel shows `detail.profile`, which the Library patches from the
- * `cratemind:profile-updated` event. So a value a deck or a pad wrote meanwhile is never overwritten by an older one.
- * Therapy keeps ProfileEditor's sliders and «Αποθήκευση προφίλ».
+ * The DJ profile's rating card in the Library inspector («Αξιολόγηση κομματιού»): the status, the role right under it,
+ * then the three band meters, with no group heads (the owner, 2026-12-05; four groups under heads before). The
+ * sub-genre and the measured facts stand in the track card (`DjTrackFacts`), and voice, floor risk and the notes in a
+ * card of their own (`DjOptionalPanel`). Therapy keeps ProfileEditor's sliders and «Αποθήκευση προφίλ».
  */
-export function DjRatingPanel({ detail, substyles, substyleInfo }: {
-  detail: SoundCloudTrackDetail;
-  /** The pickable sub-genres and their (i) texts (ProfileEditor's SUBSTYLES / SUBSTYLE_INFO). */
-  substyles: string[];
-  substyleInfo?: Record<string, { bpm: string; description: string }>;
-}) {
-  const [keyFormat] = usePref("keyFormat");
-  const { track } = detail;
+export function DjRatingPanel({ detail }: { detail: SoundCloudTrackDetail }) {
   const profile = detail.profile;
-  const storedNotes = profile?.notes ?? "";
-  const [notes, setNotes] = useState(storedNotes);
-  // A new track, or the stored notes changed elsewhere (an undo): show what is stored.
-  useEffect(() => { setNotes(storedNotes); }, [track.id, storedNotes]);
-
-  const target = { id: track.id, title: track.title || track.file_name };
-  const write = (action: TagKeyAction) => {
-    void writeRating(action, target, restorable(profile, action) ? shownValues(profile, action) : undefined, "dj");
-  };
-
+  const write = useRatingWrite(detail);
   const status = profile?.personal_status || "unknown";
   const roles = roleParts(profile?.set_role);
   const oldRole = oldRoleText(profile?.set_role);
-  const substyle = profile?.psy_substyle ?? "";
-  const substyleOptions = substyle && !substyles.includes(substyle) ? [substyle, ...substyles] : substyles;
-  const artistSubstyle = track.artist_substyle;
-  const bpm = effectiveBpm(track);
-  const bpmSource = bpmDescription(track);
-  const keySource = keySourceText(track);
 
   const meter = (scale: BandScale) => (
     <div key={scale} className="min-w-0">
@@ -122,74 +99,93 @@ export function DjRatingPanel({ detail, substyles, substyleInfo }: {
   );
 
   return (
-    <GlassPanel className="min-w-0 space-y-4 p-3">
+    <GlassPanel className="min-w-0 space-y-3 p-3">
       <SectionHeader className="mb-0" right={<GlossaryLink id="energy" />}>Αξιολόγηση κομματιού</SectionHeader>
-
-      <Group title={GROUP_LABEL.fast}>
-        <div>
-          <Tip text={STATUS_FIELD_MEANING}><span className={CAPTION}>Κατάσταση</span></Tip>
-          <div role="group" aria-label="Κατάσταση" className="mt-1.5 flex flex-wrap justify-center gap-1.5">
-            {statusValues("dj").map(s => (
-              <SmartChip key={s} tone={STATUS_TONE[s] ?? "muted"} active={status === s} pressed={status === s}
-                title={STATUS_MEANING[s]} onClick={() => { if (status !== s) write(statusAction(s, "dj")); }}>
-                {statusLabel(s, "dj")}
-              </SmartChip>
-            ))}
-          </div>
+      <div>
+        <Tip text={STATUS_FIELD_MEANING}><span className={CAPTION}>Κατάσταση</span></Tip>
+        <div role="group" aria-label="Κατάσταση" className="mt-1.5 flex flex-wrap justify-center gap-1.5">
+          {statusValues("dj").map(s => (
+            <SmartChip key={s} tone={STATUS_TONE[s] ?? "muted"} active={status === s} pressed={status === s}
+              title={STATUS_MEANING[s]} onClick={() => { if (status !== s) write(statusAction(s, "dj")); }}>
+              {statusLabel(s, "dj")}
+            </SmartChip>
+          ))}
         </div>
-        {(["energy", "darkness", "melody"] as const).map(meter)}
-      </Group>
-
-      <Group title={GROUP_LABEL.role}>
-        <div>
-          <Tip text={ROLE_FIELD_MEANING}><span className={CAPTION}>Ρόλος στο set</span></Tip>
-          <div role="group" aria-label="Ρόλος στο set" className="mt-1.5 flex flex-wrap justify-center gap-1.5">
-            {ROLE_VALUES.map(code => (
-              <SmartChip key={code} tone={ROLE_LOOK[code].tone} icon={ROLE_LOOK[code].icon} className="w-[98px] justify-center" active={roles.includes(code)} pressed={roles.includes(code)}
-                title={ROLE_MEANING[code]} onClick={() => write(rolePress(profile?.set_role, code))}>
-                {ROLE_LABEL[code]}
-              </SmartChip>
-            ))}
-          </div>
-          {oldRole && (
-            <Tip text={OLD_ROLE_MEANING}>
-              <p className="mt-1.5 text-2xs text-cm-faint">Παλιός ρόλος: {oldRole}</p>
-            </Tip>
-          )}
+      </div>
+      <div>
+        <Tip text={ROLE_FIELD_MEANING}><span className={CAPTION}>Ρόλος στο set</span></Tip>
+        <div role="group" aria-label="Ρόλος στο set" className="mt-1.5 flex flex-wrap justify-center gap-1.5">
+          {ROLE_VALUES.map(code => (
+            <SmartChip key={code} tone={ROLE_LOOK[code].tone} icon={ROLE_LOOK[code].icon} className="w-[98px] justify-center" active={roles.includes(code)} pressed={roles.includes(code)}
+              title={ROLE_MEANING[code]} onClick={() => write(rolePress(profile?.set_role, code))}>
+              {ROLE_LABEL[code]}
+            </SmartChip>
+          ))}
         </div>
-        <ProfileSelect
-          label="Υποείδος"
-          value={substyle}
-          options={substyleOptions}
-          info={substyleInfo}
-          icons={SUBSTYLE_ICON}
-          placeholder={artistSubstyle ? `${valueLabel(artistSubstyle)} · από καλλιτέχνη` : undefined}
-          onChange={v => { if (v !== substyle) write({ patch: { psy_substyle: v }, label: `υποείδος ${valueLabel(v)}`, optimistic: false }); }}
-        />
-      </Group>
+        {oldRole && (
+          <Tip text={OLD_ROLE_MEANING}>
+            <p className="mt-1.5 text-2xs text-cm-faint">Παλιός ρόλος: {oldRole}</p>
+          </Tip>
+        )}
+      </div>
+      {(["energy", "darkness", "melody"] as const).map(meter)}
+    </GlassPanel>
+  );
+}
 
-      <Group title={GROUP_LABEL.optional}>
-        <VoiceChips value={profile?.vocal_density} onWrite={write} />
-        <FloorRiskSwitch profile={profile} onWrite={write} />
-        <TrackNotes track={track} notes={notes} onChange={setNotes} plain
-          onBlur={() => { if (notes !== storedNotes) write({ patch: { notes: notes || null }, label: "σημειώσεις", optimistic: false }); }} />
-        <OldProfileFields profile={profile} onWrite={write} />
-      </Group>
+/** Voice, floor risk, the personal notes and the older fields, in a card of their own under the rating card. */
+export function DjOptionalPanel({ detail }: { detail: SoundCloudTrackDetail }) {
+  const { track } = detail;
+  const profile = detail.profile;
+  const write = useRatingWrite(detail);
+  const storedNotes = profile?.notes ?? "";
+  const [notes, setNotes] = useState(storedNotes);
+  // A new track, or the stored notes changed elsewhere (an undo): show what is stored.
+  useEffect(() => { setNotes(storedNotes); }, [track.id, storedNotes]);
 
-      <Group title={GROUP_LABEL.measured}>
-        <dl className="space-y-1.5 text-xs">
-          <div className="flex items-baseline justify-between gap-3">
-            <dt className={CAPTION}>BPM</dt>
-            <dd className="min-w-0 text-right text-cm-text wrap-anywhere">
-              {bpm != null ? `${Math.round(bpm)}${bpmSource ? ` · ${bpmSource}` : ""}` : "χωρίς BPM"}
-            </dd>
-          </div>
-          <div className="flex items-baseline justify-between gap-3">
-            <dt className={CAPTION}>Key</dt>
-            <dd className="min-w-0 text-right text-cm-text wrap-anywhere">
-              <KeyLabel track={track} format={keyFormat} />{keySource ? ` · ${keySource}` : ""}
-            </dd>
-          </div>
+  return (
+    <GlassPanel className="min-w-0 space-y-3 p-3">
+      <SectionHeader className="mb-0">{GROUP_LABEL.optional}</SectionHeader>
+      <VoiceChips value={profile?.vocal_density} onWrite={write} />
+      <FloorRiskSwitch profile={profile} onWrite={write} />
+      <TrackNotes track={track} notes={notes} onChange={setNotes} plain
+        onBlur={() => { if (notes !== storedNotes) write({ patch: { notes: notes || null }, label: "σημειώσεις", optimistic: false }); }} />
+      <OldProfileFields profile={profile} onWrite={write} />
+    </GlassPanel>
+  );
+}
+
+/**
+ * The track card's own facts, under its key and BPM pills: the sub-genre, then «Μετρημένα» (LUFS when measured, «Mix»
+ * and «Μεγαλύτερο break»). The BPM and the key are not repeated here: the pills right above show both, their source
+ * in the tooltip and in the card's «Προέλευση» line.
+ */
+export function DjTrackFacts({ detail, substyles, substyleInfo }: {
+  detail: SoundCloudTrackDetail;
+  /** The pickable sub-genres and their (i) texts (ProfileEditor's SUBSTYLES / SUBSTYLE_INFO). */
+  substyles: string[];
+  substyleInfo?: Record<string, { bpm: string; description: string }>;
+}) {
+  const { track } = detail;
+  const write = useRatingWrite(detail);
+  const substyle = detail.profile?.psy_substyle ?? "";
+  const substyleOptions = substyle && !substyles.includes(substyle) ? [substyle, ...substyles] : substyles;
+  const artistSubstyle = track.artist_substyle;
+
+  return (
+    <div data-track-facts className="mt-3 space-y-3 border-t border-cm-border pt-3">
+      <ProfileSelect
+        label="Υποείδος"
+        value={substyle}
+        options={substyleOptions}
+        info={substyleInfo}
+        icons={SUBSTYLE_ICON}
+        placeholder={artistSubstyle ? `${valueLabel(artistSubstyle)} · από καλλιτέχνη` : undefined}
+        onChange={v => { if (v !== substyle) write({ patch: { psy_substyle: v }, label: `υποείδος ${valueLabel(v)}`, optimistic: false }); }}
+      />
+      <section aria-label={GROUP_LABEL.measured}>
+        <h3 className={HEAD}>{GROUP_LABEL.measured}</h3>
+        <dl className="mt-1.5 space-y-1.5 text-xs">
           {track.loudness_lufs != null && (
             <div className="flex items-baseline justify-between gap-3">
               <dt className={CAPTION}>LUFS</dt>
@@ -198,7 +194,7 @@ export function DjRatingPanel({ detail, substyles, substyleInfo }: {
           )}
           <MeasuredFactRows track={track} />
         </dl>
-      </Group>
-    </GlassPanel>
+      </section>
+    </div>
   );
 }

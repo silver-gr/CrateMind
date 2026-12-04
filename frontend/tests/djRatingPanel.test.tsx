@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
-import { DjRatingPanel, restorable, rolePress, shownValues } from "../src/components/DjRatingPanel";
+import { DjOptionalPanel, DjRatingPanel, DjTrackFacts, restorable, rolePress, shownValues } from "../src/components/DjRatingPanel";
 import { floorRiskAction, voiceAction } from "../src/lib/fastRating";
 import { TooltipProvider } from "../src/components/ui/tooltip";
 import { bandAction, roleAction } from "../src/lib/tagKeys";
@@ -25,7 +25,10 @@ function detail(profile: Partial<Profile> | null, track: Record<string, unknown>
 const render = (profile: Partial<Profile> | null, track?: Record<string, unknown>) => renderToString(
   <MemoryRouter>
     <TooltipProvider>
-      <DjRatingPanel detail={detail(profile, track)} substyles={["goa", "forest"]} />
+      {/* In the inspector's order: the track card's facts, the rating card, the optional card. */}
+      <DjTrackFacts detail={detail(profile, track)} substyles={["goa", "forest"]} />
+      <DjRatingPanel detail={detail(profile, track)} />
+      <DjOptionalPanel detail={detail(profile, track)} />
     </TooltipProvider>
   </MemoryRouter>,
 );
@@ -33,13 +36,15 @@ const render = (profile: Partial<Profile> | null, track?: Record<string, unknown
 const chip = (html: string, label: string) => html.match(new RegExp(`<button[^>]*>(?:<svg[^>]*>(?:(?!</svg>).)*</svg>)?(?:<!-- -->)?${label}(?:<!-- -->)?</button>`))?.[0] ?? "";
 
 describe("the DJ inspector's rating panel", () => {
-  test("four groups in order, with no save button and none of the retired controls", () => {
+  test("the track card's facts, the rating card and the optional card, with no save button and none of the retired controls", () => {
     const html = render({ personal_status: "approved", energy: 7, darkness: 4, melody: 2 });
-    const heads = ["Γρήγορη βαθμολογία", "Ρόλος και υποείδος", "Προαιρετικά", "Μετρημένα"].map(head => html.indexOf(`>${head}</h3>`));
-    expect(heads.every(at => at >= 0)).toBe(true);
-    expect([...heads].sort((a, b) => a - b)).toEqual(heads);
-    // Each group, the first too, starts under a hairline: the panel's head and «Γρήγορη βαθμολογία» never touch.
-    expect(html.match(/<section aria-label="[^"]+" class="space-y-3 border-t border-cm-line\/20 pt-3">/g)).toHaveLength(4);
+    // The track card: the sub-genre, then «Μετρημένα». The rating card: status, the role right under it, the three meters,
+    // under no group heads. Then «Προαιρετικά», a card of its own, with voice, floor risk and the notes.
+    const order = [">Υποείδος<", ">Μετρημένα</h3>", "Αξιολόγηση κομματιού", 'aria-label="Κατάσταση"', 'aria-label="Ρόλος στο set"', 'aria-label="Ενέργεια: ',
+      ">Προαιρετικά<", "Φωνή", "Ρίσκο για το floor", "Προσωπικές σημειώσεις"].map(part => html.indexOf(part));
+    expect(order.every(at => at >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    for (const head of ["Γρήγορη βαθμολογία", "Ρόλος και υποείδος"]) expect(html).not.toContain(head);
     for (const gone of ["Αποθήκευση προφίλ", "Ιδιορρυθμία", "Ανοχή σε άλμα BPM", "Προφίλ μετάβασης", "Διάλειμμα", "Σιγουριά", "Mixability", "Χάος", "Ένταση"]) {
       expect(html).not.toContain(gone);
     }
@@ -112,20 +117,19 @@ describe("the DJ inspector's rating panel", () => {
     expect(restorable({ set_role: "peak", energy: 7 }, bandAction("energy", 3, "dj"))).toBe(true);
   });
 
-  test("«Μετρημένα» shows what is already measured: BPM, key with its source, LUFS only when measured", () => {
+  test("«Μετρημένα» stands under the track card's pills, so it repeats neither the BPM nor the key; LUFS only when measured", () => {
     const html = render({}, { loudness_lufs: -8.26 });
-    expect(html).toMatch(/145(<!-- -->)? · (<!-- -->)?BPM από tag αρχείου/);
-    expect(html).toContain("Key από tag αρχείου");
-    expect(html).toContain("-8.3");
-    const bare = render({}, { bpm: null, key_text: null });
-    expect(bare).toContain("χωρίς BPM");
-    expect(bare).not.toContain(">LUFS<");
+    const measured = html.slice(html.indexOf(">Μετρημένα</h3>"), html.indexOf("Αξιολόγηση κομματιού"));
+    expect(measured).toContain("-8.3");
+    expect(measured).not.toContain(">BPM<");
+    expect(measured).not.toContain(">Key<");
+    expect(render({}, { bpm: null, key_text: null })).not.toContain(">LUFS<");
   });
 
   test("«Μετρημένα» ends with «Mix» and «Μεγαλύτερο break», empty until their reads land", () => {
     const html = render({}, { loudness_lufs: -8.26 });
-    const measured = html.slice(html.indexOf(">Μετρημένα</h3>"));
-    const at = [">BPM<", ">Key<", ">LUFS<", ">Mix<", ">Μεγαλύτερο break<"].map(label => measured.indexOf(label));
+    const measured = html.slice(html.indexOf(">Μετρημένα</h3>"), html.indexOf("Αξιολόγηση κομματιού"));
+    const at = [">LUFS<", ">Mix<", ">Μεγαλύτερο break<"].map(label => measured.indexOf(label));
     expect(at.every(index => index >= 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
     expect(measured.match(/aria-busy="true"/g)).toHaveLength(2);   // a server render has read nothing yet
@@ -149,11 +153,14 @@ describe("source contracts", () => {
   });
 
   test("therapy keeps its sliders, «Λεπτομέρειες αξιολόγησης» and the save button; the DJ profile has neither", () => {
-    expect(editor).toMatch(/\{therapy \? \([\s\S]*?Αξιολόγηση κομματιού[\s\S]*?\) : \(\s*<DjRatingPanel /);
+    expect(editor).toMatch(/\{therapy \? \([\s\S]*?Αξιολόγηση κομματιού[\s\S]*?\) : \(\s*<>\s*<DjRatingPanel /);
     expect(editor).toContain('{therapy && secondaryAxes.length > 0 && (');
     expect(editor).toContain('<InspectorSection title="Λεπτομέρειες αξιολόγησης"');
     expect(editor).toContain("{therapy && (footerTarget ? createPortal(saveAction, footerTarget)");
     expect(editor).not.toContain("Προφίλ μετάβασης");
+    // The sub-genre and the measured facts stand in the track card, before its buttons, in the DJ profile only.
+    expect(editor).toContain("{!therapy && <DjTrackFacts detail={detail} substyles={SUBSTYLES} substyleInfo={SUBSTYLE_INFO} />}");
+    expect(editor.indexOf("<DjTrackFacts")).toBeLessThan(editor.indexOf('<div className="mt-3 flex items-center justify-center gap-1.5">'));
     const library = source("pages/Library.tsx");
     expect(library).toContain('hidden={!selected || tab !== "track" || isDj}');
     expect(library).toContain("footerTarget={isDj ? null : profileFooter}");
