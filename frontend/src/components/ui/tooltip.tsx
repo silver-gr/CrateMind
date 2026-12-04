@@ -47,14 +47,21 @@ function TooltipContent({
         data-slot="tooltip-content"
         sideOffset={sideOffset}
         className={cn(
-          "z-50 w-fit max-w-xs origin-(--radix-tooltip-content-transform-origin) rounded-lg border surface-menu px-2.5 py-1.5 text-xs leading-snug text-balance text-cm-text animate-in fade-in-0 zoom-in-97 duration-125 ease-out data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-97 data-[state=closed]:duration-100 data-[state=instant-open]:animate-none",
+          "cm-tip z-50 w-fit max-w-xs origin-(--radix-tooltip-content-transform-origin) rounded-lg border surface-menu px-2.5 py-1.5 text-xs leading-snug text-balance text-cm-text animate-in fade-in-0 zoom-in-97 duration-125 ease-out data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-97 data-[state=closed]:duration-100 data-[state=instant-open]:animate-none",
           className
         )}
         {...props}
       >
         {children}
-        {/* The pointer: the bubble's fill, with the border drawn as a hairline shadow on its two free sides. */}
-        <TooltipPrimitive.Arrow width={12} height={6} className="fill-[var(--cm-overlay)] drop-shadow-[0_1px_0_var(--cm-border-hi)]" />
+        {/* The pointer: the bubble's own fill, one pixel into the bubble so it covers the border under its base, and the
+            border's hairline along its two free sides (a filter's shadow drew that line below the edges, and the arrow
+            stood off the bubble behind its border). */}
+        <TooltipPrimitive.Arrow asChild>
+          <svg data-tip-arrow width={12} height={7} viewBox="0 0 12 7" aria-hidden="true" className="-mt-px overflow-visible">
+            <path d="M0 0H12V.5L6 6.5 0 .5Z" className="fill-[var(--cm-tip-fill,var(--cm-overlay))]" />
+            <path d="M0 .5 6 6.5 12 .5" fill="none" strokeWidth={1} strokeLinejoin="round" className="stroke-cm-border-hi" />
+          </svg>
+        </TooltipPrimitive.Arrow>
       </TooltipPrimitive.Content>
     </TooltipPrimitive.Portal>
   )

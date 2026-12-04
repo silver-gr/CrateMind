@@ -528,13 +528,13 @@ html, body, #root { height: 100%; }
 /* Fills in steps, the owner's (2026-12-03): fields, selects, tab tracks, heads, the query bar and every card, the side
    panels' included (the well, the strong glass, the glass), stay the most solid, at about 60%, and so do the page headers;
    the floating layers (menus and right-click menus, select lists, popovers, dialogs, the Settings window, toasts, the
-   floating nav bar: --cm-overlay) a fifth less, 50%; the dock's own fill goes. Floating layers blur what is under them
+   floating nav bar: --cm-overlay) 64%; the dock's own fill goes. Floating layers blur what is under them
    by 5 px (the toasts' 4 px is their own class) and page headers by 3 px, so the page under them still reads as a page. */
 :root[data-see-through] {
   --cm-glass: oklch(0.245 0.008 274 / 0.6);
   --cm-glass-strong: oklch(0.275 0.009 274 / 0.62);
   --cm-well: oklch(0.165 0.006 274 / 0.55);
-  --cm-overlay: oklch(0.275 0.009 274 / 0.5);
+  --cm-overlay: oklch(0.275 0.009 274 / 0.64);
   --cm-overlay-menu: oklch(0.275 0.009 274 / 0.8);
   --cm-overlay-solid: oklch(0.275 0.009 274 / 0.82);
 }
@@ -542,7 +542,7 @@ html, body, #root { height: 100%; }
   --cm-glass: oklch(0.992 0.002 274 / 0.6);
   --cm-glass-strong: oklch(1 0 0 / 0.62);
   --cm-well: oklch(0.945 0.005 274 / 0.55);
-  --cm-overlay: oklch(1 0 0 / 0.5);
+  --cm-overlay: oklch(1 0 0 / 0.64);
   --cm-overlay-menu: oklch(1 0 0 / 0.8);
   --cm-overlay-solid: oklch(1 0 0 / 0.82);
 }
@@ -553,6 +553,9 @@ html, body, #root { height: 100%; }
 :root[data-see-through] .cm-toast-ask { background: var(--cm-overlay-solid); }
 /* Right-click menus a step more solid than the other floating layers (the owner, 2026-12-04: 50% read too thin for a list of commands). */
 :root[data-see-through] .cm-context-menu { background: var(--cm-overlay-menu); }
+/* Tooltips take the menus' more solid fill: small text is read through them, and their arrow (which cannot blur what is
+   behind it) then matches the bubble. */
+:root[data-see-through] .cm-tip { --cm-tip-fill: var(--cm-overlay-menu); background: var(--cm-tip-fill); }
 :root[data-see-through] .cm-nav-panel { background: var(--cm-overlay); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }
 :root[data-see-through] .cm-nav-panel[data-auto-hide] { background: var(--cm-overlay-solid); }
 :root[data-see-through] .cm-page-header {
