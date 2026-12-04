@@ -65,6 +65,13 @@ The public [installation guide](https://pro.reactbits.dev/docs/installation) req
 
 Frame Border is a framing component rather than a selectable page background. No global frame placement was inferred.
 
+## Interface pieces from the same repository
+
+Two components outside this folder were retrieved 2026-12-04 from `main` commit `5427a690fb5f489113f83cbfbde0f29e7f345e0c`; each file's header names its source path and its local adaptations.
+
+- `src/components/ui/NeonLogo.tsx`, from [`Animations/NeonLogo`](https://github.com/DavidHDev/react-bits/blob/5427a690fb5f489113f83cbfbde0f29e7f345e0c/src/ts-tailwind/Animations/NeonLogo/NeonLogo.tsx): the page mark (`layout/PageMark.tsx`). Adaptations: `restOpacity` (the unlit logo's own strength), `igniteOnShow` (one flare when it appears), `onUnsupported` (no WebGL2), the app's reduced-motion switch, and no positioned element (the mark must stay under the page that shares its grid cell). Used with `idle="none"`, so no frame is drawn at rest.
+- `src/components/ui/EchoText.tsx`, from [`TextAnimations/EchoText`](https://github.com/DavidHDev/react-bits/blob/5427a690fb5f489113f83cbfbde0f29e7f345e0c/src/ts-tailwind/TextAnimations/EchoText/EchoText.tsx): the top bar's wordmark (`layout/TopBar.tsx`). Adaptations: `pinned` (the word stays put, the echoes slide out by the pointer's nearness and rest without a frame loop), `still` (the caller's reduced-motion switch), `faceClassName`, and no fixed line height, tracking or text shadow on the word.
+
 ## Inspection contract and validation boundary
 
 The outer element is `.cm-background[data-background="<BackgroundId>"]`. An initialized canvas has `data-background-ready="true"`. During animated rendering there should be exactly one background canvas. For static states there are none; `[data-background-fallback]` reports `reduced-motion`, `page-hidden`, `context-lost`, `renderer-error`, or transient `loading`. The native QA inventory includes all fourteen options.

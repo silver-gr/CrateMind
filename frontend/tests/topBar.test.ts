@@ -132,7 +132,7 @@ describe("the bar over the title strip", () => {
     // The wordmark stands left of the meter and the controller status right of REC (the owner, 2026-12-03), so the meter
     // stays on the centre line whatever their widths.
     const centre = row.slice(row.indexOf('<div className="relative flex items-center">'));
-    const wordmark = centre.indexOf('<div className="absolute inset-y-0 right-full mr-3 flex items-center">');
+    const wordmark = centre.indexOf('<div aria-hidden data-top-bar-wordmark className="pointer-events-none absolute inset-y-0 right-full mr-3 flex items-center px-1 @max-[1350px]/topbar:hidden">');
     const meter = centre.indexOf("<LoudnessBarButton outside={outside} />");
     const rec = centre.indexOf("<TopBarRecord outside={outside} />");
     const status = centre.indexOf("{desktop && <ControllerStatus tiers={CONTROLLER_TIERS[");

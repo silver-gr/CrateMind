@@ -19,6 +19,7 @@ import { isMacPlatform, openSettings } from "../../lib/settingsWindow";
 import { hasOpenSurface } from "../../lib/keyboardGuard";
 import { RIGHT_PANEL_KEY, isRightPanelShortcut, pagePanelsSnapshot, panelToggleLabel, togglePagePanel, usePagePanels, type PanelSide } from "../../lib/pagePanels";
 import { navBarShortcutText, navBarToggleLabel, toggleNavBar, useNavBarHidden } from "../../lib/navBarState";
+import EchoText from "../ui/EchoText";
 import { PanelToggle } from "../ui/PanelToggle";
 import { Tip } from "../ui/tooltip";
 
@@ -270,6 +271,7 @@ export default function TopBar() {
   // The bar's button stands at the bar's end of the top bar. On the right it adds 37.5 px to the right group, so that
   // group's drop points move out by 75 px (computed from the measured ones, not measured again).
   const [navPosition] = usePref("navBarPosition");
+  const [reduceMotion] = usePref("reduceMotion");
   const navRight = navPosition === "right";
   return (
     <div data-top-bar className="pointer-events-none fixed inset-x-0 top-0 z-50 h-[var(--cm-titlebar-height)] select-none">
@@ -290,9 +292,14 @@ export default function TopBar() {
           <div className="relative flex items-center">
             {/* The wordmark, left of the meter (the owner, 2026-12-03): the app's name in Geist on the brand's
                 cyan-to-violet, with a glint that crosses it now and then (index.css `.cm-wordmark`; still under reduced
-                motion). Decoration that drags the window; it drops out under 1,350 px, before anything the bar needs. */}
-            <div className="absolute inset-y-0 right-full mr-3 flex items-center">
-              <span aria-hidden data-top-bar-wordmark className="cm-wordmark pointer-events-none px-1 text-base leading-none whitespace-nowrap @max-[1350px]/topbar:hidden">CrateMind</span>
+                motion). Since 2026-12-04 it has echoes (React Bits EchoText, the owner's ask for something showier):
+                they fold into the word when the bar appears and trail out to the left, cyan to violet, as the pointer
+                comes near, with no frame drawn while nothing moves. Decoration that drags the window (nothing in it
+                takes the pointer); it drops out under 1,350 px, before anything the bar needs. */}
+            <div aria-hidden data-top-bar-wordmark className="pointer-events-none absolute inset-y-0 right-full mr-3 flex items-center px-1 @max-[1350px]/topbar:hidden">
+              <EchoText text="CrateMind" pinned still={reduceMotion} mode="both" direction="left" echoes={6} offset={4.5} lag={0.24} fade={0.7} blur={2}
+                cursorRadius={180} duration={900} clickBurst={false} echoColors={["var(--cm-cyan)", "var(--cm-violet)"]}
+                fontSize="inherit" fontWeight="inherit" className="cm-wordmark-type text-base leading-none" faceClassName="cm-wordmark" />
             </div>
             <LoudnessBarButton outside={outside} />
             {/* REC grows to the right, so the meter never moves; the controller status stands after it. */}

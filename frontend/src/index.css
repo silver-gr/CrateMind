@@ -1038,6 +1038,9 @@ body {
 /* The top bar's «CrateMind» wordmark (the owner, 2026-12-03): Geist 800 filled with the brand's cyan-to-violet, and a
    narrow glint that crosses it every nine seconds. Two background layers clipped to the letters: only the glint's
    position animates, for the last fifth of each cycle, so nothing repaints in between. Still under reduced motion. */
+/* The wordmark's type alone, for the echoes that trail behind it (components/ui/EchoText.tsx): they are plain coloured
+   copies of the word and must set exactly as it does. */
+.cm-wordmark-type { font-family: "Geist Variable", var(--font-sans); font-weight: 800; letter-spacing: -0.02em; }
 .cm-wordmark {
   --cm-wordmark-glint: oklch(1 0 0 / 0.92);
   font-family: "Geist Variable", var(--font-sans);
