@@ -129,11 +129,16 @@ describe("waveform panel toggles", () => {
     expect(slot).toContain("ref={deck === \"A\" ? factsA : factsB} data-deck-facts={deck}");
     expect(slot).toContain("setDeckView({ factsA: el })");
     expect(slot).toContain("setDeckView({ factsB: el })");
-    // The frame: the lane's 3 px rail at both edges of the half and a 2 px line along its bottom, drawn over the padding
-    // (the row stays 60 px); under the centre cell the bottom line runs from deck A's colour to deck B's.
-    expect(slot).toContain('absolute inset-y-0 left-0 w-[3px] bg-[var(--deck)]');
-    expect(slot).toContain('absolute inset-y-0 right-0 w-[3px] bg-[var(--deck)]');
-    expect(slot).toContain('data-deck-facts-base className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[var(--deck)]');
+    // The frame, drawn over the padding (the row stays 60 px): at the half's outer end one rounded line (3 px at the
+    // end, 2 px along the bottom, 1 px along the top), deck B's the mirror of deck A's; the lane's 3 px rail at the
+    // centre cell's side; under the centre cell the bottom line runs from deck A's colour to deck B's.
+    expect(slot).toContain('data-deck-facts-curve className={cn("pointer-events-none absolute inset-0 z-20 border-b-2 border-t border-[var(--deck)] opacity-50",');
+    expect(slot).toContain('deck === "A" ? "rounded-l-2xl border-l-[3px] shadow-[inset_8px_0_10px_-8px_var(--deck),inset_0_-8px_10px_-8px_var(--deck)]"');
+    expect(slot).toContain(': "rounded-r-2xl border-r-[3px] shadow-[inset_-8px_0_10px_-8px_var(--deck),inset_0_-8px_10px_-8px_var(--deck)]")} />');
+    expect(slot).toContain('data-deck-facts-rail className={cn("pointer-events-none absolute inset-y-0 z-20 w-[3px] bg-[var(--deck)] shadow-[0_0_10px_var(--deck)]", deck === "A" ? "right-0" : "left-0")}');
+    // No square end is left: the separate base and top lines that overlapped into a brighter square are gone.
+    expect(slot).not.toContain("data-deck-facts-base");
+    expect(slot).not.toContain("data-deck-facts-top");
     expect(slot).toContain('bottom-0 h-[2px] bg-linear-to-r from-[var(--cm-deck-a)] to-[var(--cm-deck-b)]');
     expect(slot).toContain('relative flex min-w-0 flex-1 px-[11px] py-[2px]');
     expect(slot).toContain("[&:has(>[data-deck-facts-half])>[data-deck-facts-empty]]:hidden");

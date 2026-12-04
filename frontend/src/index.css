@@ -474,7 +474,7 @@ html, body, #root { height: 100%; }
    nav strip, the page's side panels and the dock, wherever the nav bar stands (the owner, 2026-12-03). The shell holds a
    macOS material behind the page; the body gives up its fill, and the app's background layer is masked to part strength
    everywhere but the page itself. The mask's layers, laid over each other: the title bar and everything under it at part
-   strength, the page and the top deck panel at full, and that panel's corner bits cut back out. The page is the shell's <main> column from under the title bar (the top deck panel
+   strength, the page and the top deck panel at full, and that panel's eight corner bits cut back out. The page is the shell's <main> column from under the title bar (the top deck panel
    included), less a left panel that stands inside it (AppShell sets --cm-solid-*, lib/pageRail.tsx
    --cm-page-left-inline). The title bar keeps 0.12 of the background, where Heatwave at 0.3 and the Quiet Voids and
    Prismatic Burst · Vortex at 0.6 hid the desktop (the owner, 2026-12-03); around the page a background keeps 0.6, a vivid
@@ -490,27 +490,33 @@ html, body, #root { height: 100%; }
   --cm-solid-size: calc(var(--cm-solid-width, 100vw) - var(--cm-page-left-inline, 0px)) calc(var(--cm-solid-bottom, 100vh) - var(--cm-titlebar-height));
   /* The top deck panel (lib/seeThrough.ts watchDeckPanelShape): its box keeps the whole background, less the square
      bits outside its rounded corners, which are cut back out (`exclude`) so they show what stands beside the panel.
-     Without the panel every size here is 0. s: the screen's corners (top left, top right, bottom left); r: the facts
-     row's two left ones. */
+     Without the panel every size here is 0. s: the screen's four corners; c: the facts row's four (both decks' sides
+     are rounded since 2026-12-04, with a waist between the screen and the row on each side). sx, cx: where the right
+     corners' bits start. */
   --cm-deck-l: var(--cm-solid-left, 0px);
   --cm-deck-t: var(--cm-deck-top, 0px);
   --cm-deck-s: var(--cm-deck-screen-r, 0px);
   --cm-deck-c: var(--cm-deck-r, 0px);
+  --cm-deck-sx: calc(var(--cm-deck-l) + var(--cm-deck-w, 0px) - var(--cm-deck-s));
+  --cm-deck-cx: calc(var(--cm-deck-l) + var(--cm-deck-w, 0px) - var(--cm-deck-c));
   --cm-solid-ink: linear-gradient(#000, #000);
   --cm-corner-tl: radial-gradient(circle at 100% 100%, transparent calc(var(--radius-2xl) - 0.5px), #000 var(--radius-2xl));
   --cm-corner-tr: radial-gradient(circle at 0 100%, transparent calc(var(--radius-2xl) - 0.5px), #000 var(--radius-2xl));
   --cm-corner-bl: radial-gradient(circle at 100% 0, transparent calc(var(--radius-2xl) - 0.5px), #000 var(--radius-2xl));
+  --cm-corner-br: radial-gradient(circle at 0 0, transparent calc(var(--radius-2xl) - 0.5px), #000 var(--radius-2xl));
   --cm-mask-images: var(--cm-see-through-title), var(--cm-see-through-part),
-    var(--cm-corner-tl), var(--cm-corner-tr), var(--cm-corner-bl), var(--cm-corner-tl), var(--cm-corner-bl),
+    var(--cm-corner-tl), var(--cm-corner-tr), var(--cm-corner-bl), var(--cm-corner-br),
+    var(--cm-corner-tl), var(--cm-corner-tr), var(--cm-corner-bl), var(--cm-corner-br),
     var(--cm-solid-ink), var(--cm-solid-ink);
   --cm-mask-sizes: 100% var(--cm-titlebar-height), 100% calc(100% - var(--cm-titlebar-height)),
-    var(--cm-deck-s) var(--cm-deck-s), var(--cm-deck-s) var(--cm-deck-s), var(--cm-deck-s) var(--cm-deck-s),
-    var(--cm-deck-c) var(--cm-deck-c), var(--cm-deck-c) var(--cm-deck-c),
+    var(--cm-deck-s) var(--cm-deck-s), var(--cm-deck-s) var(--cm-deck-s), var(--cm-deck-s) var(--cm-deck-s), var(--cm-deck-s) var(--cm-deck-s),
+    var(--cm-deck-c) var(--cm-deck-c), var(--cm-deck-c) var(--cm-deck-c), var(--cm-deck-c) var(--cm-deck-c), var(--cm-deck-c) var(--cm-deck-c),
     var(--cm-deck-w, 0px) calc(var(--cm-deck-bottom, 0px) - var(--cm-deck-t)), var(--cm-solid-size);
   --cm-mask-places: 0 0, 0 var(--cm-titlebar-height),
-    var(--cm-deck-l) var(--cm-deck-t), calc(var(--cm-deck-l) + var(--cm-deck-w, 0px) - var(--cm-deck-s)) var(--cm-deck-t),
-    var(--cm-deck-l) calc(var(--cm-deck-mid, 0px) - var(--cm-deck-s)),
-    var(--cm-deck-l) var(--cm-deck-mid, 0px), var(--cm-deck-l) calc(var(--cm-deck-bottom, 0px) - var(--cm-deck-c)),
+    var(--cm-deck-l) var(--cm-deck-t), var(--cm-deck-sx) var(--cm-deck-t),
+    var(--cm-deck-l) calc(var(--cm-deck-mid, 0px) - var(--cm-deck-s)), var(--cm-deck-sx) calc(var(--cm-deck-mid, 0px) - var(--cm-deck-s)),
+    var(--cm-deck-l) var(--cm-deck-mid, 0px), var(--cm-deck-cx) var(--cm-deck-mid, 0px),
+    var(--cm-deck-l) calc(var(--cm-deck-bottom, 0px) - var(--cm-deck-c)), var(--cm-deck-cx) calc(var(--cm-deck-bottom, 0px) - var(--cm-deck-c)),
     var(--cm-deck-l) var(--cm-deck-t), var(--cm-solid-x) var(--cm-titlebar-height);
   -webkit-mask-image: var(--cm-mask-images);
   mask-image: var(--cm-mask-images);
@@ -520,8 +526,8 @@ html, body, #root { height: 100%; }
   mask-size: var(--cm-mask-sizes);
   -webkit-mask-position: var(--cm-mask-places);
   mask-position: var(--cm-mask-places);
-  -webkit-mask-composite: source-over, source-over, xor, xor, xor, xor, xor, source-over, source-over;
-  mask-composite: add, add, exclude, exclude, exclude, exclude, exclude, add, add;
+  -webkit-mask-composite: source-over, source-over, xor, xor, xor, xor, xor, xor, xor, xor, source-over, source-over;
+  mask-composite: add, add, exclude, exclude, exclude, exclude, exclude, exclude, exclude, exclude, add, add;
 }
 :root[data-see-through] .cm-background[data-vivid] { --cm-see-through-keep: 0.3; }
 :root[data-see-through] .cm-background[data-airy] { --cm-see-through-top: 0.6; }

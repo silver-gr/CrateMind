@@ -82,18 +82,20 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
 
   // One deck's half of the facts row: a frame in the deck's colour (the lane's 3 px rail at its outer and inner edge, a 2 px
   // line along the top and the bottom), and the slot the deck portals its numbers and overview into. The frame is drawn over the padding.
-  // The rail at the row's outer end and the bottom line are dimmed (same size, same glow), so the row does not stand out beside a side panel.
+  // The frame's outer end is rounded on both decks' sides and dimmed, so the row does not stand out beside a side panel.
   // It is a size container, so a narrow half drops items by its own width. An empty deck shows its letter alone.
   const facts = (deck: "A" | "B") => (
     <div ref={deck === "A" ? factsA : factsB} data-deck-facts={deck} style={factsVar(deck)}
-      className={cn("@container/facts relative flex min-w-0 flex-1 px-[11px] py-[2px] [&:has(>[data-deck-facts-half])>[data-deck-facts-empty]]:hidden", factsGlass, deck === "A" && "overflow-hidden rounded-l-2xl")}>
-      {deck === "A"
-        ? <span aria-hidden data-deck-facts-curve className="pointer-events-none absolute inset-0 z-20 rounded-l-2xl border-b-2 border-l-[3px] border-t border-[var(--deck)] opacity-50 shadow-[inset_8px_0_10px_-8px_var(--deck),inset_0_-8px_10px_-8px_var(--deck)]" />
-        : <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-[3px] bg-[var(--deck)] shadow-[0_0_10px_var(--deck)] z-20" />}
-      <span aria-hidden className={cn("pointer-events-none absolute inset-y-0 right-0 w-[3px] bg-[var(--deck)] shadow-[0_0_10px_var(--deck)] z-20", deck === "B" && "opacity-45")} />
-      {deck === "B" && <span aria-hidden data-deck-facts-base className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[var(--deck)] shadow-[0_0_10px_var(--deck)] opacity-50 z-20" />}
-      {/* The top line (lane B's bottom edge) is quieter than the rest of the frame: one pixel, no glow. */}
-      {deck === "B" && <span aria-hidden data-deck-facts-top className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[var(--deck)] opacity-60" />}
+      className={cn("@container/facts relative flex min-w-0 flex-1 px-[11px] py-[2px] [&:has(>[data-deck-facts-half])>[data-deck-facts-empty]]:hidden", factsGlass, "overflow-hidden", deck === "A" ? "rounded-l-2xl" : "rounded-r-2xl")}>
+      {/* The outer end's frame: one rounded line in the deck's colour (3 px at the end, 2 px along the bottom, 1 px along the
+          top, which for deck B is lane B's bottom edge), dimmed so the row does not stand out beside a side panel. Deck B's
+          mirrors deck A's (the owner, 2026-12-04): its square end drew two square corners and a brighter square where its
+          rail and its bottom line overlapped. */}
+      <span aria-hidden data-deck-facts-curve className={cn("pointer-events-none absolute inset-0 z-20 border-b-2 border-t border-[var(--deck)] opacity-50",
+        deck === "A" ? "rounded-l-2xl border-l-[3px] shadow-[inset_8px_0_10px_-8px_var(--deck),inset_0_-8px_10px_-8px_var(--deck)]"
+          : "rounded-r-2xl border-r-[3px] shadow-[inset_-8px_0_10px_-8px_var(--deck),inset_0_-8px_10px_-8px_var(--deck)]")} />
+      {/* The lane's 3 px rail at the centre cell's side, at full strength. */}
+      <span aria-hidden data-deck-facts-rail className={cn("pointer-events-none absolute inset-y-0 z-20 w-[3px] bg-[var(--deck)] shadow-[0_0_10px_var(--deck)]", deck === "A" ? "right-0" : "left-0")} />
       {/* An empty deck's letter sits where a loaded one's does: at the centre side of its half. */}
       <span data-deck-facts-empty className={cn("flex h-[30px] flex-1 items-center", deck === "A" && "justify-end")}><FactsLetter deck={deck} /></span>
     </div>
@@ -162,12 +164,15 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
       )}
       {mode === "full" && (
         // «Διαφανές πάνελ κυματομορφών» only ever affects this screen, which exists only in full mode, where its toggle is visible.
-        <div data-deck-screen className={cn("relative shrink-0 overflow-hidden rounded-l-2xl rounded-tr-2xl", translucent ? "bg-[var(--cm-wave-bg-translucent)]" : "bg-[var(--cm-wave-bg)]")}>
+        <div data-deck-screen className={cn("relative shrink-0 overflow-hidden rounded-2xl", translucent ? "bg-[var(--cm-wave-bg-translucent)]" : "bg-[var(--cm-wave-bg)]")}>
           {lane("A")}
           {lane("B")}
           {/* Top edge and top right corner: the side panels' frame hairline (the owner, 2026-12-04), so the three boxes under
               the top bar read as one row. Lane B's bottom edge is the facts row's top line. */}
           <span aria-hidden data-deck-screen-top className="pointer-events-none absolute left-4 right-0 top-0 z-20 h-4 rounded-tr-2xl border-r border-t border-cm-border-hi" />
+          {/* The bottom right corner is rounded like the other three (deck B's side mirrors deck A's): the same hairline
+              follows its arc and thins out along the bottom, where the facts row's top line takes over. */}
+          <span aria-hidden data-deck-screen-corner className="pointer-events-none absolute bottom-0 right-0 z-20 size-4 rounded-br-2xl border-r border-cm-border-hi" />
           {/* Shared playhead caps (decorative); the line itself is drawn by each lane's canvas and joins through the seam. */}
           <span aria-hidden className="pointer-events-none absolute left-1/2 top-0 z-20 -translate-x-1/2 border-x-[5px] border-t-[6px] border-x-transparent border-t-[var(--cm-playhead)]" />
           <span aria-hidden className="pointer-events-none absolute bottom-0 left-1/2 z-20 -translate-x-1/2 border-x-[5px] border-b-[6px] border-x-transparent border-b-[var(--cm-playhead)]" />

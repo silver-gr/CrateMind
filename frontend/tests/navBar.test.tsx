@@ -140,11 +140,15 @@ describe("see-through (the Mac app, wherever the nav bar stands)", () => {
     expect(rail).toContain('root.removeProperty("--cm-page-left-inline")');
   });
   test("the whole background stops at the top deck panel's rounded corners", () => {
-    // Five corner bits (the screen's top left, top right and bottom left, the facts row's two left ones) are cut back
-    // out of the solid area, so they show what stands beside the panel, not a dark square of background.
-    expect(css).toContain("mask-composite: add, add, exclude, exclude, exclude, exclude, exclude, add, add;");
-    expect(css).toContain("-webkit-mask-composite: source-over, source-over, xor, xor, xor, xor, xor, source-over, source-over;");
-    expect(css).toContain("var(--cm-corner-tl), var(--cm-corner-tr), var(--cm-corner-bl), var(--cm-corner-tl), var(--cm-corner-bl),");
+    // Eight corner bits (the screen's four corners and the facts row's four: both decks' sides are rounded) are cut
+    // back out of the solid area, so they show what stands beside the panel, not a dark square of background.
+    expect(css).toContain("mask-composite: add, add, exclude, exclude, exclude, exclude, exclude, exclude, exclude, exclude, add, add;");
+    expect(css).toContain("-webkit-mask-composite: source-over, source-over, xor, xor, xor, xor, xor, xor, xor, xor, source-over, source-over;");
+    expect(css).toContain("var(--cm-corner-tl), var(--cm-corner-tr), var(--cm-corner-bl), var(--cm-corner-br),\n    var(--cm-corner-tl), var(--cm-corner-tr), var(--cm-corner-bl), var(--cm-corner-br),");
+    expect(css).toContain("--cm-corner-br: radial-gradient(circle at 0 0, transparent calc(var(--radius-2xl) - 0.5px), #000 var(--radius-2xl));");
+    // The right corners' bits start one radius in from the panel's right edge.
+    expect(css).toContain("--cm-deck-sx: calc(var(--cm-deck-l) + var(--cm-deck-w, 0px) - var(--cm-deck-s));");
+    expect(css).toContain("--cm-deck-cx: calc(var(--cm-deck-l) + var(--cm-deck-w, 0px) - var(--cm-deck-c));");
     expect(css).toContain("--cm-corner-tl: radial-gradient(circle at 100% 100%, transparent calc(var(--radius-2xl) - 0.5px), #000 var(--radius-2xl));");
     // Without the panel every one of them has no size.
     expect(css).toContain("--cm-deck-s: var(--cm-deck-screen-r, 0px);");
@@ -152,8 +156,8 @@ describe("see-through (the Mac app, wherever the nav bar stands)", () => {
     // The panel reports its shape only on top (at the bottom it stands on see-through ground), and takes it back.
     const panel = read("../src/components/DeckViewSlot.tsx");
     expect(panel).toContain('useLayoutEffect(() => (position === "top" ? watchDeckPanelShape(panelRef.current) : undefined), [position, mode]);');
-    expect(panel).toContain('"relative shrink-0 overflow-hidden rounded-l-2xl rounded-tr-2xl"');
-    expect(panel).toContain('deck === "A" && "overflow-hidden rounded-l-2xl"');
+    expect(panel).toContain('"relative shrink-0 overflow-hidden rounded-2xl"');
+    expect(panel).toContain('"overflow-hidden", deck === "A" ? "rounded-l-2xl" : "rounded-r-2xl"');
     expect(hook).toContain('root.setProperty("--cm-deck-mid", px(screen ? screen.getBoundingClientRect().bottom : box.top));');
     expect(hook).toContain("for (const name of DECK_SHAPE) root.removeProperty(name);");
   });
