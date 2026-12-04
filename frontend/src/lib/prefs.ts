@@ -66,7 +66,7 @@ export interface Prefs {
   libraryGroupBy: GroupKey; // Library «Ομαδοποίηση»: the track list split into collapsible sections
   updateCheck: boolean; // Mac app, Settings › «Ενημερώσεις»: ask once a day whether a newer release exists (lib/updateCheck.ts)
   hasSoundCloud: boolean; // a list once held a track with SoundCloud numbers: only then are the SC columns and the inspector line offered
-  libraryToolbarTab: LibraryToolbarTab | null; // Library toolbar: the open section («Έτοιμα φίλτρα», «Μαζική επεξεργασία»), null = all closed
+  libraryToolbarTab: LibraryToolbarTab | null; // Library: «Έτοιμα φίλτρα» open as a floating bar ("presets"), null = closed
   mainCrateId: number | null; // the dashboard hero's «Κύριο crate» (a saved search id); null shows «Bangers»
   recentDeckLoads: { id: number; deck: "A" | "B"; at: number }[]; // dashboard «Φορτώθηκαν πρόσφατα», newest first (deckHistory.ts)
   fxRack: FxRackPrefs | null; // deck FX rack (fxRack.ts); null until first saved, which means the first-run defaults

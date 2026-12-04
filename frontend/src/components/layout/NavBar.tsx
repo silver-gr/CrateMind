@@ -82,9 +82,10 @@ const STRIP = "flex shrink-0 flex-col items-center bg-cm-bg-2/40 backdrop-blur-x
    thinner): the 62 px item stands 9 px in on both sides, so the 36 px tile is on whole pixels. */
 const STRIP_EDGE = { left: "rounded-tr-2xl", right: "rounded-tl-2xl" } as const;
 /* The frame is a layer of its own, so that its top line can fade out towards the window's edge (the owner, 2026-12-04:
-   nothing for the first 20 px from the edge, whole from 40 px): a mask on the strip itself would fade its items too. */
+   nothing for the first 20 px from the edge, whole from 40 px; later that day "a little more gradual": 10 to 60 px): a
+   mask on the strip itself would fade its items too. */
 const STRIP_FRAME = { left: "rounded-tr-2xl border-t border-r", right: "rounded-tl-2xl border-t border-l" } as const;
-const STRIP_FRAME_FADE = { left: "linear-gradient(to right, transparent 20px, #000 40px)", right: "linear-gradient(to left, transparent 20px, #000 40px)" } as const;
+const STRIP_FRAME_FADE = { left: "linear-gradient(to right, transparent 10px, #000 60px)", right: "linear-gradient(to left, transparent 10px, #000 60px)" } as const;
 function StripFrame({ side }: { side: "left" | "right" }) {
   const fade = STRIP_FRAME_FADE[side];
   return <span aria-hidden data-nav-strip-frame className={cn("pointer-events-none absolute inset-0 border-cm-border-hi", STRIP_FRAME[side])} style={{ maskImage: fade, WebkitMaskImage: fade }} />;

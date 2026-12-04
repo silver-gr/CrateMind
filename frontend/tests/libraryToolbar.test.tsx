@@ -1,11 +1,8 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { renderToStaticMarkup } from "react-dom/server";
-import { LibraryToolbarTabHeadings, LibraryToolbarTabPanels } from "../src/components/library/LibraryToolbarTabs";
 import { LIBRARY_TOOLBAR_TABS, normalizeToolbarTab, toggleToolbarTab } from "../src/lib/libraryToolbar";
 import { DEFAULT_PREFS } from "../src/lib/prefs";
 
-const noop = () => {};
 
 test("one section is left: its heading opens it and closes it", () => {
   expect(toggleToolbarTab(null, "presets")).toBe("presets");
@@ -21,29 +18,15 @@ test("the open section is remembered as a pref; anything unknown reads as all cl
   for (const stored of [undefined, null, "", "bulk", "tools", "filters", 3, {}]) expect(normalizeToolbarTab(stored)).toBeNull();
 });
 
-test("the heading is a disclosure button that points at its body only while open", () => {
-  const open = renderToStaticMarkup(<LibraryToolbarTabHeadings open="presets" onToggle={noop} />);
-  expect(open).toMatch(/aria-expanded="true" aria-controls="library-toolbar-presets"/);
-  const closed = renderToStaticMarkup(<LibraryToolbarTabHeadings open={null} onToggle={noop} />);
-  expect(closed.match(/aria-expanded="false"/g)).toHaveLength(1);
-  expect(closed).not.toContain("aria-controls=");
-  expect(closed).toContain("Έτοιμα φίλτρα");
-  for (const gone of ["Μαζική επεξεργασία", "Εργαλεία συλλογής", "επιλεγμένα"]) expect(closed).not.toContain(gone);
-});
-
-test("a body shows only while its section is open, and a section without a body here draws none", () => {
-  const panels = { presets: <p>προεπιλογές</p> };
-  expect(renderToStaticMarkup(<LibraryToolbarTabPanels open={null} panels={panels} keepMounted={[]} />)).toBe("");
-  const presets = renderToStaticMarkup(<LibraryToolbarTabPanels open="presets" panels={panels} keepMounted={[]} />);
-  expect(presets).toMatch(/<section id="library-toolbar-presets" aria-label="Έτοιμα φίλτρα" class="[^"]*">/);
-  expect(presets).toContain("προεπιλογές");
-  expect(renderToStaticMarkup(<LibraryToolbarTabPanels open="presets" panels={{}} keepMounted={[]} />)).toBe("");
-});
-
 test("the Library's floating row and the bulk bar that follows the selection", () => {
   const library = readFileSync(new URL("../src/pages/Library.tsx", import.meta.url), "utf8");
   expect(library).toContain('const [toolbarTab, setToolbarTab] = usePref("libraryToolbarTab");');
-  expect(library).toContain("onToggle={next => setToolbarTab(toggleToolbarTab(toolbarTab, next))}");
+  // «Έτοιμα φίλτρα» is a floating button that opens its bar over the row (the toolbar's heading before).
+  expect(library).toContain('onClick={() => setToolbarTab(toggleToolbarTab(toolbarTab, "presets"))} className={cn(FAB, FAB_PLAIN, "w-10")}');
+  expect(library).toContain('<section id="library-presets-bar" aria-label="Έτοιμα φίλτρα" data-presets-bar style={{ marginBottom: bulkShown ? searchLift + 40 : 0 }}');
+  // Nothing stands over the table but a notice that has something to say.
+  expect(library).toContain('<div data-library-notices className="bg-cm-bg-2/40 px-3 py-2 empty:hidden [&>*:first-child]:mt-0">');
+  for (const gone of ["LibraryToolbarTabHeadings", "@container/toolbar", "toolbarRef"]) expect(library).not.toContain(gone);
   expect(library).not.toContain('setPref("libraryToolbarTab", "bulk");');
   expect(library).not.toContain("library-bulk-actions");
   // The bulk editor is a floating bar that shows while rows are selected and goes with the selection (the owner,
@@ -63,7 +46,7 @@ test("the Library's floating row and the bulk bar that follows the selection", (
   expect(readFileSync(new URL("../src/lib/seeThrough.ts", import.meta.url), "utf8")).toContain("if (box.width <= 0) { for (const name of MIXER_SHAPE) root.removeProperty(name); return; }");
   // The floating row at the table's bottom right: the search, «Ετικέτες» (an icon, its name in a tooltip) and the deck buttons.
   const row = library.slice(library.indexOf("<div data-library-fabs"));
-  const order = ["data-library-search", 'aria-label="Ετικέτες"', "<DeckMatchFabs"].map(part => row.indexOf(part));
+  const order = ["data-library-search", 'aria-label="Έτοιμα φίλτρα"', 'aria-label="Ετικέτες"', "<DeckMatchFabs", "data-library-tools"].map(part => row.indexOf(part));
   expect(order.every((at, i) => at > -1 && (i === 0 || at > order[i - 1]))).toBe(true);
   expect(library).toContain('<Tip side="top" text="Ετικέτες">');
   // The search is a round button until its field has the focus; the field is always in the page, so any focus opens it.
@@ -73,9 +56,20 @@ test("the Library's floating row and the bulk bar that follows the selection", (
   // What the query filters by shows on the closed button too.
   expect(library).toContain('searchOpen ? "hidden max-w-[45%] @min-[28rem]/search:flex" : "ml-2 flex min-w-0"');
   // The layer stands outside the list's J/K area and takes no pointer itself.
-  expect(library).toContain('<div data-library-float className="pointer-events-none absolute inset-x-3 z-30 flex flex-col items-center gap-2"');
-  // It stands over the bulk bar while that shows, and the table leaves room for both after its last row.
-  expect(library).toContain("style={{ bottom: `calc(${bulkShown && bulkHeight ? bulkHeight + 13 : 12}px + var(--cm-dock-clearance, 0px))` }}>");
-  expect(library).toContain("endRoom={64 + (bulkShown ? bulkHeight + 1 : 0)}");
+  expect(library).toContain('<div ref={floatBox} data-library-float className="pointer-events-none absolute inset-x-3 z-30 flex flex-col items-end gap-2"');
+  // While the bulk bar shows only the search stands a row higher, over that bar; the other buttons keep their place.
+  expect(library).toContain('bulkShown && "absolute right-0 bottom-full", bulkShown && searchOpen && "left-0")}');
+  expect(library).toContain("const searchLift = Math.max(8, bulkHeight - 39);");
+  expect(library).toContain("endRoom={24 + Math.max(40, floatHeight) + (bulkShown ? 40 + searchLift : 0)}");
+  // The tools: four controls in a bar that opens beside its button under the pointer, while one of its lists is open,
+  // or after a press; closed, they are out of reach.
+  const tools = library.slice(library.indexOf("data-library-tools"), library.indexOf("  const countNote"));
+  expect(tools).toContain("<LibraryTools");
+  expect(tools).toContain('aria-expanded={toolsPinned} onClick={() => setToolsPinned(on => !on)}');
+  for (const part of ["invisible", "max-w-0", "group-hover/tools:visible", "group-has-[[aria-expanded=true]]/tools:visible"]) expect(tools).toContain(part);
+  // The count stands in the table's first column head, the list's keys at the table's top right under the head row.
+  expect(library).toContain("trackHeadNote={countNote}");
+  expect(library).toContain('<span aria-hidden data-list-keys className="pointer-events-none absolute top-11 right-5 z-20 hidden');
+  expect(readFileSync(new URL("../src/components/TrackTable.tsx", import.meta.url), "utf8")).toContain('{c.id === "track" && trackHeadNote}');
   expect(library.indexOf("{floatLayer}")).toBeGreaterThan(library.indexOf("headTools={groupingTool}"));
 });

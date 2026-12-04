@@ -81,6 +81,8 @@ interface Props {
   /** Empty room after the last row, in px, so it can scroll clear of what floats over the table's bottom (the Library's
    *  floating row and bulk bar). */
   endRoom?: number;
+  /** Shown in the track column's head after its name (the Library's count of the tracks on show). */
+  trackHeadNote?: ReactNode;
 }
 
 /** Unix-seconds epoch → YYYY-MM-DD (local). Used for filesystem created/modified. */
@@ -177,7 +179,7 @@ function MetricValue({ value, metric }: { value?: number | null; metric: "energy
 }
 
 const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
-  { tracks, loading = false, selectedId, onSelect, onAdd, addDisabled = false, onPlay, variant = "full", sortKey, sortDir, onSort, selectedIds, onSelectionChange, rows, onToggleGroup, playedIds, rowMenu, headerMenu, headTools, endRoom = 0 },
+  { tracks, loading = false, selectedId, onSelect, onAdd, addDisabled = false, onPlay, variant = "full", sortKey, sortDir, onSort, selectedIds, onSelectionChange, rows, onToggleGroup, playedIds, rowMenu, headerMenu, headTools, endRoom = 0, trackHeadNote },
   ref,
 ) {
   const selectionAnchor = useRef<number | null>(null);
@@ -369,6 +371,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                   ) : (
                     headLabel(c.id, c.label)
                   )}
+                  {c.id === "track" && trackHeadNote}
                   {c.resizable && (
                     <div
                       role="separator"

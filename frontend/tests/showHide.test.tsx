@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { FADE_IN } from "../src/lib/fadeIn";
 import { Tabs, TabsContent } from "../src/components/ui/tabs";
-import { LibraryToolbarTabPanels } from "../src/components/library/LibraryToolbarTabs";
 
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
 
@@ -17,12 +16,11 @@ test("the fade is opacity only, honours «Μειωμένη κίνηση» and ha
 test("every tab body and the Library's toolbar sections carry it", () => {
   const body = renderToStaticMarkup(<Tabs value="a"><TabsContent value="a" className="p-2">x</TabsContent></Tabs>);
   expect(body).toContain(`flex-1 outline-none ${FADE_IN} p-2`);
-  const html = renderToStaticMarkup(<LibraryToolbarTabPanels open="presets" panels={{ presets: <i /> }} keepMounted={[]} />);
-  expect(html.match(/<section/g)).toHaveLength(1);
-  expect(html.split(FADE_IN)).toHaveLength(2);
   // The Library's bulk bar is display: none through `hidden` while no row is selected, so it shows again with the fade and hides at once.
   const library = readFileSync(new URL("../src/pages/Library.tsx", import.meta.url), "utf8");
   expect(library).toMatch(/hidden=\{!bulkShown\} data-bulk-bar\s+className=\{cn\("cm-nav-panel [^"]*", FADE_IN\)\}/);
+  // «Έτοιμα φίλτρα» mounts when opened, with the same fade.
+  expect(library).toMatch(/data-presets-bar [^>]*\s+className=\{cn\("cm-nav-panel [^"]*", FADE_IN\)\}/);
 });
 
 test("Deck A comes in from the left as Deck B does from the right, with a plain fade under reduced motion", () => {

@@ -273,7 +273,7 @@ describe("see-through (the Mac app, wherever the nav bar stands)", () => {
     // The frame is a layer of its own (`StripFrame`), whose top line fades out towards the window's edge: nothing for
     // the first 20 px, whole from 40 px (the owner, 2026-12-04); a mask on the strip would fade its items too.
     expect(navSource).toContain('const STRIP_FRAME = { left: "rounded-tr-2xl border-t border-r", right: "rounded-tl-2xl border-t border-l" } as const;');
-    expect(navSource).toContain('left: "linear-gradient(to right, transparent 20px, #000 40px)", right: "linear-gradient(to left, transparent 20px, #000 40px)"');
+    expect(navSource).toContain('left: "linear-gradient(to right, transparent 10px, #000 60px)", right: "linear-gradient(to left, transparent 10px, #000 60px)"');
     expect(navSource).toContain('className={cn("pointer-events-none absolute inset-0 border-cm-border-hi", STRIP_FRAME[side])}');
     expect(navSource.split("<StripFrame side=").length - 1).toBe(2);
     // The pinned strip is 80 px; only the floating bar on a side is 65 (his measure): 62 px items, one pixel, the border.

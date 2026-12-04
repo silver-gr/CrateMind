@@ -27,8 +27,7 @@ import LibrarySets from "../components/library/LibrarySets";
 import { LibraryDrawer } from "../components/library/LibraryDrawer";
 import { LIBRARY_PANEL_STATIC_QUERY, LIBRARY_PANEL_TAB_LABELS, LibrarySidePanel } from "../components/library/LibrarySidePanel";
 import { PanelTabs } from "../components/library/PanelTabs";
-import { DeckMatchFabs, FAB } from "../components/library/DeckMatchFabs";
-import { LibraryToolbarTabHeadings, LibraryToolbarTabPanels } from "../components/library/LibraryToolbarTabs";
+import { DeckMatchFabs, FAB, FAB_PLAIN } from "../components/library/DeckMatchFabs";
 import { NamesQuickFilters } from "../components/NamesQuickFilters";
 import { TagCloudBody, useTagList } from "../components/TagCloudBody";
 import FlowFinderPanel from "../components/FlowFinderPanel";
@@ -37,7 +36,7 @@ import { useSetTrackAddition } from "../lib/useSetTrackAddition";
 import { hasProviderWorkflows, useCapabilities } from "../lib/capabilities";
 import { isTypingTarget } from "../lib/keyboardGuard";
 import { useBrowseList } from "../lib/browseTarget";
-import { Archive, BarChart3, Calendar, CircleDot, Flame, Folder, Gauge, Hash, KeyRound, Layers, List, ListMusic, Music2, Search, Tags, Waypoints, Workflow, X } from "../lib/icons";
+import { Archive, BarChart3, Calendar, CircleDot, Flame, Folder, Gauge, Hash, KeyRound, Layers, List, ListFilter, ListMusic, Music2, Search, Tags, Waypoints, Workflow, Wrench, X } from "../lib/icons";
 import { FADE_IN } from "../lib/fadeIn";
 import { Tip } from "../components/ui/tooltip";
 import { usePlayer, type DeckId } from "../lib/player";
@@ -122,7 +121,6 @@ export default function Library() {
   const [facetPanel] = usePref("libraryFacetPanel");
   // The toolbar's open section, kept across visits like the side panel and the grouping.
   const [toolbarTab, setToolbarTab] = usePref("libraryToolbarTab");
-  const toolbarRef = useRef<HTMLDivElement>(null);
   const [profile] = usePref("libraryProfile");
   const isDj = profile === "dj";
   const [tab, setTab] = useState<SidebarTab>(() => {
@@ -184,6 +182,20 @@ export default function Library() {
   const tableBox = useRef<HTMLDivElement>(null);
   // The floating search is a round button until it has the focus (a click, or anything that focuses its field).
   const [searchOpen, setSearchOpen] = useState(false);
+  // The tools button keeps its bar open after a press (a touch has no hover); another press closes it.
+  const [toolsPinned, setToolsPinned] = useState(false);
+  // The floating layer's own height, for the room the table leaves after its last row.
+  const floatBox = useRef<HTMLDivElement>(null);
+  const [floatHeight, setFloatHeight] = useState(0);
+  useLayoutEffect(() => {
+    const box = floatBox.current;
+    if (!box || typeof ResizeObserver === "undefined") return;
+    const note = () => setFloatHeight(box.offsetHeight);
+    note();
+    const observer = new ResizeObserver(note);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, []);
   const inspectorRef = useRef<HTMLElement>(null);
 
   const {
@@ -796,14 +808,36 @@ export default function Library() {
   );
 
   /* The Library's floating controls (the owner, 2026-12-04), over the table's bottom edge and clear of a nav bar that
-     floats over the dock. At the bottom right, one row: the search (a round button that shows what the query filters
-     by, and opens across the row when it takes the focus), «Ετικέτες» and one button per loaded deck. The layer itself
-     takes no pointer, and it stands outside the list's J/K area, so typing in the search never moves the list. */
+     floats over the dock. At the bottom right, one row of round buttons: the search (it shows what the query filters by,
+     and opens across the row when it takes the focus), «Έτοιμα φίλτρα», «Ετικέτες», one button per loaded deck, and the
+     tools button, whose four controls (the scan, the active set, a new set, the crate save) open beside it under the
+     pointer or on a press. «Έτοιμα φίλτρα» opens as a bar over the row. While the bulk bar shows, the search alone
+     stands a row higher, over that bar, and the filters bar a row higher still; the other buttons keep their place. The
+     layer itself takes no pointer, and it stands outside the list's J/K area, so typing in the search never moves the list. */
+  const presetsOpen = toolbarTab === "presets";
+  // The search's bottom clears the row (8 px) and the bulk bar, which stands 5 px over the dock, 7 px under the row's line.
+  const searchLift = Math.max(8, bulkHeight - 39);
   const floatLayer = (
-    <div data-library-float className="pointer-events-none absolute inset-x-3 z-30 flex flex-col items-center gap-2"
-      // 12 px over the table's bottom, or over the bulk bar while it shows (it stands 5 px over the dock).
-      style={{ bottom: `calc(${bulkShown && bulkHeight ? bulkHeight + 13 : 12}px + var(--cm-dock-clearance, 0px))` }}>
-      <div data-library-fabs className="flex w-full items-center justify-end gap-2">
+    <div ref={floatBox} data-library-float className="pointer-events-none absolute inset-x-3 z-30 flex flex-col items-end gap-2"
+      style={{ bottom: "calc(12px + var(--cm-dock-clearance, 0px))" }}>
+      {presetsOpen && (
+        <section id="library-presets-bar" aria-label="Έτοιμα φίλτρα" data-presets-bar style={{ marginBottom: bulkShown ? searchLift + 40 : 0 }}
+          className={cn("cm-nav-panel pointer-events-auto flex max-w-full flex-wrap items-center gap-1.5 rounded-2xl border border-cm-contrast/10 bg-cm-bg-2/90 p-2 shadow-cm-3 backdrop-blur-xl", FADE_IN)}>
+          {libraryPresets().map((preset) => (
+                  <SmartChip
+                    key={preset.label}
+                    tone={preset.flagship ? "chartreuse" : "muted"}
+                    icon={preset.flagship ? Flame : undefined}
+                    active={query.trim() === preset.q.trim()}
+                    onClick={() => runQuery(preset.q)}
+                  >
+                    {preset.label}
+                  </SmartChip>
+                ))}
+                <NamesQuickFilters query={query} onApply={runQuery} />
+        </section>
+      )}
+      <div data-library-fabs className="relative flex w-full items-center justify-end gap-2">
             <form
               data-library-search={searchOpen ? "open" : "closed"}
               onSubmit={(e) => {
@@ -813,7 +847,10 @@ export default function Library() {
               onFocus={() => setSearchOpen(true)}
               onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setSearchOpen(false); }}
               // The size container only while open: a container cannot take its width from its content, as the button must.
-              className={cn("pointer-events-auto min-w-0", searchOpen ? "@container/search flex-1" : "max-w-[60%] flex-none")}
+              // While the bulk bar shows, the search alone stands a row higher, over the bar; the other buttons keep their place.
+              className={cn("pointer-events-auto min-w-0", searchOpen ? "@container/search flex-1" : "max-w-[60%] flex-none",
+                bulkShown && "absolute right-0 bottom-full", bulkShown && searchOpen && "left-0")}
+              style={bulkShown ? { marginBottom: searchLift } : undefined}
             >
               <SuggestionsAnchor suggest={suggest} label="Προτάσεις αναζήτησης" grouped above={tableBox.current?.getBoundingClientRect().top ?? 0}>
               <div title={searchOpen ? undefined : "Αναζήτηση στη συλλογή"} onClick={() => suggest.inputRef.current?.focus()}
@@ -852,40 +889,25 @@ export default function Library() {
               </div>
               </SuggestionsAnchor>
             </form>
+        <Tip side="top" text="Έτοιμα φίλτρα">
+          <button type="button" aria-label="Έτοιμα φίλτρα" aria-expanded={presetsOpen} aria-controls={presetsOpen ? "library-presets-bar" : undefined}
+            onClick={() => setToolbarTab(toggleToolbarTab(toolbarTab, "presets"))} className={cn(FAB, FAB_PLAIN, "w-10")}>
+            <ListFilter aria-hidden="true" className="size-4" />
+          </button>
+        </Tip>
         {isDj && (
           <Tip side="top" text="Ετικέτες">
             <button ref={tagsButtonRef} type="button" aria-label="Ετικέτες" aria-expanded={drawer === "tags"} aria-controls="library-tags-drawer"
-              onClick={() => toggleDrawer("tags")}
-              className={cn(FAB, "w-10 border-cm-border-hi bg-cm-bg-2/85 text-cm-muted hover:text-cm-text aria-expanded:border-cm-cyan/50 aria-expanded:bg-cm-cyan/15 aria-expanded:text-cm-cyan")}>
+              onClick={() => toggleDrawer("tags")} className={cn(FAB, FAB_PLAIN, "w-10")}>
               <Hash aria-hidden="true" className="size-4" />
             </button>
           </Tip>
         )}
         <DeckMatchFabs query={appliedQuery} onApply={runQuery} />
-      </div>
-    </div>
-  );
-
-  return (
-    <>
-      {duplicateDialog}
-      {trackMenuDialogs}
-      {removal.dialog}
-      <div ref={pageRef} className="@container relative h-full min-w-0 overflow-hidden">
-      <div className={cn("flex h-full", wide ? "flex-row overflow-hidden" : "flex-col overflow-y-auto")}>
-      <div className={cn("flex min-w-0 shrink-0 flex-col", wide && "min-h-0 flex-1")}>
-        {/* One row (since 2026-12-04, the owner's; he means to clear it too): the section headings, with the count and
-            the J/K hint on the right. The search, «Ετικέτες» and the deck-match buttons float over the table's bottom
-            right (`floatLayer`), the bulk editor is a bar over the mixer while rows are selected (`bulkBar`),
-            «Ομαδοποίηση» stands in the table's header row and
-            the side panel's view toggle is gone. «Έτοιμα φίλτρα» still opens under the row. Measured on the toolbar's
-            content width: under 64rem the J/K hint goes, under 51rem the section names shorten, under 39rem (45rem with
-            the stacked layout's «Κομμάτι» button) the right-hand group takes a line of its own. */}
-        <div ref={toolbarRef} className="@container/toolbar bg-cm-bg-2/40 p-3">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <LibraryToolbarTabHeadings open={toolbarTab}
-              onToggle={next => setToolbarTab(toggleToolbarTab(toolbarTab, next))} />
-            {/* The library tools: always shown beside the headings (their own section until 2026-12-01). */}
+        {/* The tools: their bar opens in the row, to the button's left, while the pointer is on either, while one of its
+            lists is open, or after a press on the button (which also closes it). Closed, its controls are out of reach. */}
+        <div data-library-tools className="group/tools pointer-events-auto flex items-center">
+          <div data-tools-bar className="invisible flex h-10 max-w-0 items-center gap-2 overflow-hidden rounded-full border border-transparent opacity-0 transition-opacity duration-150 group-hover/tools:visible group-hover/tools:mr-2 group-hover/tools:max-w-none group-hover/tools:border-cm-border-hi group-hover/tools:bg-cm-bg-2/90 group-hover/tools:px-2 group-hover/tools:opacity-100 group-hover/tools:shadow-cm-3 group-hover/tools:backdrop-blur-md group-has-[[aria-expanded=true]]/tools:visible group-has-[[aria-expanded=true]]/tools:mr-2 group-has-[[aria-expanded=true]]/tools:max-w-none group-has-[[aria-expanded=true]]/tools:border-cm-border-hi group-has-[[aria-expanded=true]]/tools:bg-cm-bg-2/90 group-has-[[aria-expanded=true]]/tools:px-2 group-has-[[aria-expanded=true]]/tools:opacity-100 group-has-[[aria-expanded=true]]/tools:shadow-cm-3 group-has-[[aria-expanded=true]]/tools:backdrop-blur-md [&>div]:flex-nowrap [&>div]:whitespace-nowrap">
             <LibraryTools
               sets={sets}
               activeSetId={activeSetId}
@@ -896,57 +918,52 @@ export default function Library() {
               pendingSoundCloud={soundCloudSummary?.pending_candidates ?? 0}
               onReviewSoundCloud={providerWorkflows ? () => setSoundCloudReviewOpen(true) : undefined}
             />
-            <div className={cn("ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1.5",
-              wide ? "@max-[39rem]/toolbar:basis-full" : "@max-[45rem]/toolbar:basis-full")}>
-              {/* While a search runs the last count stays (dimmed like the rows it counts); «Φόρτωση…» only on a cold load. */}
-              <span role="status" aria-label="Σύνολο κομματιών" aria-busy={loading}
-                className={cn("whitespace-nowrap text-2xs text-cm-muted", STALE_FADE, loading && STALE_DIM)}>
-                {loading && tracks.length === 0 ? "Φόρτωση…" : <>{cut
-                  ? <span className="tabular-nums text-cm-amber">{countLabel(tracks.length, total)}</span>
-                  : <><NumberCount value={tracks.length} /> κομμάτια · {totalDurationLabel(totalSeconds)}</>}</>}
-              </span>
-              {serverSorted && (
-                <span className="whitespace-nowrap text-2xs text-cm-muted" title="Η σειρά ορίζεται από το sort: στην αναζήτηση">
-                  {/* The whole sentence only from 80rem: beside the J/K hint and the full headings it needs about 78rem on one line. */}
-                  <span className="hidden @min-[80rem]/toolbar:inline">Η σειρά ορίζεται από το sort: στην αναζήτηση</span>
-                  <span className="@min-[80rem]/toolbar:hidden">σειρά από sort:</span>
-                </span>
-              )}
-              <Button type="button" variant="outline" size="sm" className={cn("h-7 px-2 text-xs", wide && "hidden")}
-                aria-controls="library-inspector" title="Μετάβαση στο κομμάτι κάτω από τη λίστα"
-                onClick={() => {
-                  // Shown first, so there is something to scroll to.
-                  if (inspectorHidden) flushSync(() => setInspectorHidden(false));
-                  inspectorRef.current?.scrollIntoView({ block: "start" });
-                  inspectorRef.current?.focus({ preventScroll: true });
-                }}>
-                Κομμάτι
-              </Button>
-              <span className="hidden items-center gap-1 whitespace-nowrap text-2xs text-cm-muted @min-[64rem]/toolbar:inline-flex">
-                <Kbd>J ↓</Kbd><Kbd>K ↑</Kbd> πλοήγηση
-              </span>
-            </div>
+            <Button type="button" variant="outline" size="sm" className={cn("h-7 px-2 text-xs", wide && "hidden")}
+              aria-controls="library-inspector" title="Μετάβαση στο κομμάτι κάτω από τη λίστα"
+              onClick={() => {
+                // Shown first, so there is something to scroll to.
+                if (inspectorHidden) flushSync(() => setInspectorHidden(false));
+                inspectorRef.current?.scrollIntoView({ block: "start" });
+                inspectorRef.current?.focus({ preventScroll: true });
+              }}>
+              Κομμάτι
+            </Button>
           </div>
+          <button type="button" aria-label="Εργαλεία συλλογής" title="Εργαλεία συλλογής" aria-expanded={toolsPinned} onClick={() => setToolsPinned(on => !on)}
+            className={cn(FAB, FAB_PLAIN, "w-10")}>
+            <Wrench aria-hidden="true" className="size-4" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
 
-          <LibraryToolbarTabPanels open={toolbarTab} keepMounted={[]} panels={{
-            presets: (
-              <div className="flex flex-wrap items-center gap-1.5">
-                {libraryPresets().map((preset) => (
-                  <SmartChip
-                    key={preset.label}
-                    tone={preset.flagship ? "chartreuse" : "muted"}
-                    icon={preset.flagship ? Flame : undefined}
-                    active={query.trim() === preset.q.trim()}
-                    onClick={() => runQuery(preset.q)}
-                  >
-                    {preset.label}
-                  </SmartChip>
-                ))}
-                <NamesQuickFilters query={query} onApply={runQuery} />
-              </div>
-            ),
-          }} />
+  /* The count of the tracks on show stands in the table's first column head (the owner, 2026-12-04; on the toolbar's
+     row before). While a search runs the last count stays (dimmed like the rows it counts); «Φόρτωση…» only on a cold load. */
+  const countNote = (
+    <span data-track-count className="ml-2 flex min-w-0 items-center gap-1.5 font-normal">
+      <span role="status" aria-label="Σύνολο κομματιών" aria-busy={loading}
+        className={cn("truncate whitespace-nowrap text-2xs text-cm-muted", STALE_FADE, loading && STALE_DIM)}>
+        {loading && tracks.length === 0 ? "Φόρτωση…" : <>{cut
+          ? <span className="tabular-nums text-cm-amber">{countLabel(tracks.length, total)}</span>
+          : <><NumberCount value={tracks.length} /> κομμάτια · {totalDurationLabel(totalSeconds)}</>}</>}
+      </span>
+      {serverSorted && <span className="shrink-0 whitespace-nowrap text-2xs text-cm-muted" title="Η σειρά ορίζεται από το sort: στην αναζήτηση">· σειρά από sort:</span>}
+    </span>
+  );
 
+  return (
+    <>
+      {duplicateDialog}
+      {trackMenuDialogs}
+      {removal.dialog}
+      <div ref={pageRef} className="@container relative h-full min-w-0 overflow-hidden">
+      <div className={cn("flex h-full", wide ? "flex-row overflow-hidden" : "flex-col overflow-y-auto")}>
+      <div className={cn("flex min-w-0 shrink-0 flex-col", wide && "min-h-0 flex-1")}>
+        {/* Nothing stands over the table any more (the owner, 2026-12-04) but a notice that has something to say: the
+            search, the filters, the tools and the bulk editor float over the table (`floatLayer`, `bulkBar`), the count
+            is in the table's first column head, «Ομαδοποίηση» at the head row's end. */}
+        <div data-library-notices className="bg-cm-bg-2/40 px-3 py-2 empty:hidden [&>*:first-child]:mt-0">
           {error && <div className="mt-2 text-xs text-cm-rose">{error}</div>}
           {cut && <p role="note" data-list-cut className="mt-2 text-xs leading-5 text-cm-muted">{cutNotice(tracks.length, total, appliedQuery)}</p>}
           {capabilities.analysis && <AnalysisWaitingLine />}
@@ -990,10 +1007,16 @@ export default function Library() {
             rowMenu={rowMenu}
             headerMenu={headerMenu}
             headTools={groupingTool}
-            // The floating row is 40 px, 12 px off the bottom, and stands over the bulk bar while that shows.
-            endRoom={64 + (bulkShown ? bulkHeight + 1 : 0)}
+            trackHeadNote={countNote}
+            // Room for everything that floats over the table's bottom: the layer, 12 px each side, and the search a row
+            // higher while the bulk bar shows.
+            endRoom={24 + Math.max(40, floatHeight) + (bulkShown ? 40 + searchLift : 0)}
           />
         </div>
+        {/* The list's keys, at the table's top right under its head row (the owner, 2026-12-04; on the toolbar before). */}
+        <span aria-hidden data-list-keys className="pointer-events-none absolute top-11 right-5 z-20 hidden items-center gap-1 whitespace-nowrap rounded-md bg-cm-bg-2/70 px-1.5 py-1 text-2xs text-cm-muted backdrop-blur-sm @min-[48rem]:inline-flex">
+          <Kbd>J ↓</Kbd><Kbd>K ↑</Kbd> πλοήγηση
+        </span>
         {floatLayer}
         {bulkBar}
         </div>

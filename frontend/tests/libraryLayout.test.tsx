@@ -75,6 +75,10 @@ test("the side panel keeps its three tabs mounted; the toolbar has no toggle for
   const fabs = readFileSync(new URL("../src/components/library/DeckMatchFabs.tsx", import.meta.url), "utf8");
   expect(fabs).not.toContain("absolute");
   expect(fabs).toContain("aria-pressed={on}");
+  // Under the pointer the deck's colour fills in and the letters take the filled button's dark ink; an open «Ετικέτες»
+  // or «Έτοιμα φίλτρα» button is filled with a dark icon too.
+  expect(fabs).toContain("hover:bg-cm-deck-a/70 hover:text-black/85");
+  expect(fabs).toContain("aria-expanded:bg-cm-cyan aria-expanded:text-black/85");
   // «Ομαδοποίηση» stands in the table's header row, beside the column controls and apart from them.
   expect(library).toContain("headTools={groupingTool}");
   expect(library).toContain('<SelectTrigger data-head-tool data-grouping={groupValue === "none" ? undefined : ""} aria-label="Ομαδοποίηση"');
