@@ -21,17 +21,19 @@ function panelIcon(barX: number, name: string): AppIcon {
 }
 
 /**
- * A DJ controller seen from above: the body, two jog wheels and the mixer's two faders between them. The pack has no
- * glyph for one (the top bar showed a plain grid until 2026-12-03). Exported through lib/icons.ts as DjController.
+ * A DJ controller, drawn as one of its decks seen from above: the body, the jog wheel with its centre and the pitch
+ * fader beside it (the owner's pick of 2026-12-04 from rendered candidates: the first drawing, both jog wheels in a
+ * rounded box, read as a cassette). The pack has no glyph for one. Exported through lib/icons.ts as DjController.
  */
 export const DjController = (() => {
   const Icon = forwardRef<SVGSVGElement, AppIconProps>(({ size = 24, color = "currentColor", stroke: _stroke, strokeWidth = 1.5, title: _title, ...props }, ref) => (
     <svg ref={ref} xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color}
       strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" {...props}>
-      <rect x="1.75" y="5.75" width="20.5" height="12.5" rx="3" />
-      <circle cx="6.75" cy="12" r="2.6" />
-      <circle cx="17.25" cy="12" r="2.6" />
-      <path d="M11 9.5v5M13 9.5v5" />
+      <rect x="2.75" y="4.25" width="18.5" height="15.5" rx="3" />
+      <circle cx="9.4" cy="12" r="4.3" />
+      <circle cx="9.4" cy="12" r="1" fill={color} stroke="none" />
+      <path d="M17.7 8v8" strokeWidth={1} />
+      <path d="M16.6 10.4h2.2" strokeWidth={1.9} />
     </svg>
   ));
   Icon.displayName = "DjController";
