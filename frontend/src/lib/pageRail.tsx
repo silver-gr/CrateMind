@@ -5,10 +5,10 @@ import { createPortal } from "react-dom";
 /** The default width of every page's RIGHT panel (the Library's inspector, Set Builder's «Επιλεγμένο set», «Χαρακτηρισμός tracks»):
  *  they hold editors and need the room. A width the user dragged is kept. */
 export const SIDE_PANEL_WIDTH = 384;
-/** The default width of every page's LEFT panel (the Library's «Φίλτρα / Καλλιτέχνες / Ιστορικό», Set Builder's candidates): the
- *  narrowest the Library's panel goes with its tab labels whole (its `min` in LibrarySidePanel; the owner's choice of
- *  2026-12-04, 320 before). Its tab icons show only from a 331 px panel (see PanelTabs). A width the user dragged is kept. */
-export const LEFT_PANEL_WIDTH = 296;
+/** The default width of every page's LEFT panel (the Library's «Φίλτρα / Καλλιτέχνες / Ιστορικό», Set Builder's candidates), and
+ *  the narrowest the Library's panel goes (its `min` in LibrarySidePanel): the owner's choice of 2026-12-04, 320 before.
+ *  The Library panel's tabs are icons with the open tab's caption there (PanelTabs `compact`). A width the user dragged is kept. */
+export const LEFT_PANEL_WIDTH = 270;
 
 export const PageRailContext = createContext<HTMLElement | null>(null);
 

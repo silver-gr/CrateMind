@@ -100,3 +100,25 @@ test("the inspector's tabs read «Κομμάτι», «Crates» and «Sets», eac
   expect(html.match(/<svg/g)).toHaveLength(1);
   expect(html).toContain("hidden size-[11px] shrink-0 @min-[17.5rem]/panel-tabs:block @min-[20rem]/panel-tabs:size-3");
 });
+
+test("the Library's left panel has compact tabs: icons, the open tab's caption, and a width down to 270 px", () => {
+  const tabs = [{ value: "a", label: "Φίλτρα", icon: Plus }, { value: "b", label: "Καλλιτέχνες", icon: Plus }, { value: "c", label: "Ιστορικό", icon: Plus }];
+  const html = renderToStaticMarkup(<Tabs value="b"><PanelTabs compact tabs={tabs} value="b" ariaLabel="Δοκιμή" /></Tabs>);
+  // Only the open tab shows its caption; every tab keeps its name for assistive tech, and a closed one in a tooltip.
+  expect(html).toContain(">Καλλιτέχνες</span>");
+  expect(html).not.toContain(">Φίλτρα</span>");
+  expect(html).not.toContain(">Ιστορικό</span>");
+  for (const name of ["Φίλτρα", "Καλλιτέχνες", "Ιστορικό"]) expect(html).toContain(`aria-label="${name}"`);
+  expect(html).toContain('data-tip="Φίλτρα"');
+  expect(html).not.toContain('data-tip="Καλλιτέχνες"');
+  // The pill is as wide as the open tab (the row less two 36 px boxes) and stands one box in.
+  expect(html).toContain("width:calc(100% - 78px)");
+  expect(html).toContain("translateX(36px)");
+  const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+  const panel = read("../src/components/library/LibrarySidePanel.tsx");
+  expect(panel).toContain('<PanelTabs compact tabs={LIBRARY_PANEL_TAB_LABELS} value={tab} ariaLabel="Καρτέλες πλαϊνής στήλης" />');
+  expect(panel).toContain("min: LEFT_PANEL_WIDTH,");
+  expect(read("../src/lib/pageRail.tsx")).toContain("export const LEFT_PANEL_WIDTH = 270;");
+  // The inspector's tabs keep their captions.
+  expect(read("../src/pages/Library.tsx")).toContain('<PanelTabs tabs={SIDEBAR_TABS} value={tab} ariaLabel="Καρτέλες εργαλείων" />');
+});
