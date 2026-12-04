@@ -126,8 +126,10 @@ export default function NavBar({ groups, position, autoHide, onSearch }: NavBarP
   return createPortal(
     <div ref={zone} data-nav-bar-zone style={{ bottom: ZONE_BOTTOM[position] }} className={cn("pointer-events-none fixed inset-x-0 top-(--cm-titlebar-height) z-40 flex p-2", ZONE[position])}>
       <aside ref={panel} aria-label="Μπάρα πλοήγησης" data-nav-bar={position} data-auto-hide={autoHide || undefined} data-hidden={hidden || undefined}
-        className={cn(PANEL, vertical ? "scroll-fade-y overflow-y-auto overflow-x-hidden" : "overflow-x-auto overflow-y-hidden", hidden && HIDDEN[position])}>
-        <nav aria-label="Πλοήγηση" className={vertical ? "flex flex-col items-center gap-0.5" : "flex items-start gap-0.5"}>{entries}</nav>
+        className={cn(PANEL, vertical ? "flex flex-col overflow-hidden" : "overflow-x-auto overflow-y-hidden", hidden && HIDDEN[position])}>
+        {/* A bar taller than its place scrolls and fades inside the panel: with the fade on the panel itself, its border
+            and rounded corners faded away with the list's end (seen in the Mac app, 2026-12-04). */}
+        <nav aria-label="Πλοήγηση" className={vertical ? "scroll-fade-y flex min-h-0 flex-col items-center gap-0.5 overflow-y-auto overflow-x-hidden [scrollbar-width:none]" : "flex items-start gap-0.5"}>{entries}</nav>
       </aside>
     </div>,
     document.body,

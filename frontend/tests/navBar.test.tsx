@@ -190,6 +190,9 @@ describe("see-through (the Mac app, wherever the nav bar stands)", () => {
     // The auto-hiding bar slides in over the lanes and the page's text: a more solid fill (the owner, 2026-12-04).
     expect(css).toContain(":root[data-see-through] .cm-nav-panel[data-auto-hide] { background: var(--cm-overlay-solid); }");
     expect(bar).toContain("data-auto-hide={autoHide || undefined}");
+    // A floating bar taller than its place scrolls inside the panel: the fade is on the list, never on the bordered panel.
+    expect(bar).toContain('className={cn(PANEL, vertical ? "flex flex-col overflow-hidden" : "overflow-x-auto overflow-y-hidden", hidden && HIDDEN[position])}');
+    expect(bar).toContain('"scroll-fade-y flex min-h-0 flex-col items-center gap-0.5 overflow-y-auto overflow-x-hidden [scrollbar-width:none]"');
     expect(read("../src/components/ui/context-menu.tsx")).toContain('const OPAQUE_CLASS = "cm-context-menu"\n');
     expect(bar).toContain('const PANEL = "cm-nav-panel ');
     expect(css).toContain("background-color: color-mix(in oklab, var(--cm-bg) 60%, transparent);");

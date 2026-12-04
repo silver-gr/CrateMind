@@ -102,6 +102,8 @@ describe("deck hardware look", () => {
     expect(dock).toContain('"cm-fader cursor-pointer"');
     expect(dock).toContain("cm-fader-bipolar");
     expect(pitch).toContain("cm-fader cm-fader-bipolar");
+    // The strip has no vertical padding of its own and 4 px gaps, so the fader gets every pixel the dock leaves.
+    expect(pitch).toContain('className={cn("flex h-full w-12 shrink-0 flex-col items-center gap-1", className)}');
     // The pitch strip, top to bottom: KEY, the range, the fader (all the height the others leave), the readout, the bend buttons.
     const strip = ['aria-label={`Key lock, Deck ${deck}`}', "±{Math.round(fx.range * 100)}%", 'className="cm-fader cm-fader-bipolar min-h-0 flex-1', "{pitchText}</span>", "<BendButton deck={deck} dir={-1}", "<BendButton deck={deck} dir={1}"].map(part => pitch.indexOf(part, pitch.indexOf("export function PitchStrip")));
     expect(strip.every((at, i) => at > -1 && (i === 0 || at > strip[i - 1]))).toBe(true);

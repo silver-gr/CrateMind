@@ -36,11 +36,14 @@ function BendButton({ deck, dir, disabled }: { deck: DeckId; dir: -1 | 1; disabl
   );
 }
 
-/** KEY badge, ± range label, pitch fader, signed readout and bend buttons for one deck, top to bottom. The fader takes all the height the others leave. */
+/** KEY badge, ± range label, pitch fader, signed readout and bend buttons for one deck, top to bottom. The fader takes
+ *  all the height the others leave: the strip has no vertical padding of its own (the dock's 8 px is its inset, so KEY
+ *  starts on the deck letter's line) and 4 px between its parts, which leaves the fader 112 px in the 208 px dock
+ *  (88 px with the strip's own 8 px padding and 6 px gaps; the owner, 2026-12-04: "not full height"). */
 export function PitchStrip({ deck, fx, active, className }: { deck: DeckId; fx: DeckFx; active: boolean; className?: string }) {
   const pitchText = formatPitchPercent(faderRate(fx));
   return (
-    <div className={cn("flex h-full w-12 shrink-0 flex-col items-center gap-1.5 py-2", className)} title={active ? undefined : REPLAY_HINT}>
+    <div className={cn("flex h-full w-12 shrink-0 flex-col items-center gap-1", className)} title={active ? undefined : REPLAY_HINT}>
       {/* Key lock, the controller's Shift + Sync: lit while on, at the strip's top beside the deck's letter (the owner,
           2026-12-04; the bend buttons end the strip). A Control-click is the deck menu's, never a press. */}
       <Tip side="top" text={fx.keylock ? "Key lock: το pitch αλλάζει μόνο το tempo, το key μένει" : "Key lock: κράτα το key όταν αλλάζεις tempo"}>
