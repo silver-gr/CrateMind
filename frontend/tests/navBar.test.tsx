@@ -240,9 +240,9 @@ describe("see-through (the Mac app, wherever the nav bar stands)", () => {
     expect(css).toContain("--cm-overlay-menu: oklch(0.275 0.009 274 / 0.8);");
     // The top deck panel's top edge and top right corner carry the side panels' frame hairline.
     expect(read("../src/components/DeckViewSlot.tsx")).toContain('data-deck-screen-top className="pointer-events-none absolute inset-x-0 top-0 z-20 h-4 rounded-t-2xl border-x border-t border-cm-border-hi"');
-    // The lanes' rails are slim straight bars with no glow; no bracket runs round the screen's left corners.
+    // The lanes' rails are slim straight bars (with their glow, on trial); no bracket runs round the screen's left corners.
     const lanes = read("../src/components/DeckViewSlot.tsx");
-    expect(lanes).toContain('data-deck-lane-rail className={cn("pointer-events-none absolute left-0 z-10 w-[2px] bg-[var(--deck)]", deck === "A" ? "bottom-0 top-4 rounded-t-full" : "bottom-4 top-0 rounded-b-full")}');
+    expect(lanes).toContain('data-deck-lane-rail className={cn("pointer-events-none absolute left-0 z-10 w-[2px] bg-[var(--deck)] shadow-[0_0_10px_var(--deck)]", deck === "A" ? "bottom-0 top-4 rounded-t-full" : "bottom-4 top-0 rounded-b-full")}');
     expect(lanes).toContain('data-deck-screen-corner className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-4 rounded-b-2xl border-x border-cm-border-hi"');
     expect(lanes).not.toContain("data-deck-lane-rail-corner");
     expect(lanes).not.toContain("data-deck-lane-rail-tail");

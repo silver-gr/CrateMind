@@ -70,8 +70,9 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
       className={cn("cm-deck-lane relative overflow-hidden [&:has(>[data-deck-scroll-waveform])>[data-deck-empty]]:hidden", deck === "B" && "shadow-[inset_0_1px_0_var(--cm-wave-seam)]")}>
       {/* The lane's rail: a slim straight bar in the deck's colour on the straight part of the left edge, as a list's
           current row has (the owner, 2026-12-04: the 3 px glowing bracket that ran round the corner into a tapering tail
-          looked off against the hairline on the right). No glow: nothing here is live. */}
-      <span aria-hidden data-deck-lane-rail className={cn("pointer-events-none absolute left-0 z-10 w-[2px] bg-[var(--deck)]", deck === "A" ? "bottom-0 top-4 rounded-t-full" : "bottom-4 top-0 rounded-b-full")} />
+          looked off against the hairline on the right). Its glow is back on the slim bar, for the owner to compare
+          with the build without it (his ask, later the same day): his call which stays. */}
+      <span aria-hidden data-deck-lane-rail className={cn("pointer-events-none absolute left-0 z-10 w-[2px] bg-[var(--deck)] shadow-[0_0_10px_var(--deck)]", deck === "A" ? "bottom-0 top-4 rounded-t-full" : "bottom-4 top-0 rounded-b-full")} />
       {/* The seam between the two lanes is lane A's bottom edge, in deck A's colour and as quiet as the facts row's top line. */}
       {deck === "A" && <span aria-hidden data-deck-lane-seam className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-px bg-[var(--deck)] opacity-60" />}
       {/* The letters sit at the seam between the lanes (A's at its bottom, B's at its top), away from the facts row's own letter under lane B. */}
