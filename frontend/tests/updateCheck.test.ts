@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { DEFAULT_PREFS } from "../src/lib/prefs";
 import {
-  CHECK_EVERY_MS, checkDue, isNewer, parseRecord, updateStatusText, updateWaiting, type UpdateRecord,
+  CHECK_EVERY_MS, MIN_CHECK_MS, checkDue, isNewer, parseRecord, updateRowState, updateStatusText, updateWaiting, type UpdateRecord,
 } from "../src/lib/updateCheck";
 
 const source = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -60,6 +60,27 @@ describe("what is remembered", () => {
     expect(updateWaiting(record(), "1.0.0")).toBe(true);
     expect(updateWaiting(record(), "1.0.1")).toBe(false);
     expect(updateWaiting(null, "1.0.0")).toBe(false);
+  });
+});
+
+describe("the Settings row", () => {
+  test("a check under way wins, then a failure, then what the last answer says", () => {
+    expect(updateRowState(null, false, false, "1.0.0")).toBe("never");
+    expect(updateRowState(record(), false, false, "1.0.1")).toBe("current");
+    expect(updateRowState(record(), false, false, "1.0.0")).toBe("waiting");
+    expect(updateRowState(record(), false, true, "1.0.0")).toBe("failed");
+    expect(updateRowState(record(), true, true, "1.0.0")).toBe("checking");
+  });
+
+  test("the row carries a ring for every state but a waiting version, which shows the download arrow", () => {
+    const card = source("src/components/UpdateSettings.tsx");
+    expect(card).toContain('const MARK: Record<Exclude<UpdateRowState, "waiting">, StatusMarkStatus> = { never: "pending", checking: "running", current: "done", failed: "failed" };');
+    expect(card).toContain('<StatusMark size={16} status={MARK[state]} srText="" />');
+    expect(card).toContain('<ArrowDownCircle aria-hidden="true" className="size-4 shrink-0 text-cm-cyan" />');
+    // The ring turns long enough to be seen, and a failure stays in the row, not only in a toast.
+    expect(card).toContain("window.setTimeout(resolve, MIN_CHECK_MS)");
+    expect(MIN_CHECK_MS).toBeGreaterThanOrEqual(500);
+    expect(card).toContain("setFailure((error as Error).message)");
   });
 });
 

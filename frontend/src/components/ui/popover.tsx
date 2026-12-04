@@ -2,6 +2,7 @@ import * as React from "react"
 import { Popover as PopoverPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/cn"
+import { clearSearchOnEscape } from "@/lib/escapeClears"
 
 function Popover({
   ...props
@@ -19,6 +20,7 @@ function PopoverContent({
   className,
   align = "center",
   sideOffset = 4,
+  onEscapeKeyDown,
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Content>) {
   return (
@@ -32,6 +34,7 @@ function PopoverContent({
           className
         )}
         {...props}
+        onEscapeKeyDown={event => { onEscapeKeyDown?.(event); if (!event.defaultPrevented) clearSearchOnEscape(event); }}
       />
     </PopoverPrimitive.Portal>
   )

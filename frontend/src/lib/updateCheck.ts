@@ -64,6 +64,20 @@ export function updateStatusText(record: UpdateRecord | null, current: string = 
   return `${updateWaiting(record, current) ? `Έχεις την ${current}.` : "Έχεις την τελευταία έκδοση."} Τελευταίος έλεγχος: ${when}.`;
 }
 
+/** What the Settings row shows: a check on demand under way, one that just failed, then what the last answer says. */
+export type UpdateRowState = "checking" | "failed" | "waiting" | "current" | "never";
+
+export function updateRowState(record: UpdateRecord | null, checking: boolean, failed: boolean, current: string = APP_VERSION): UpdateRowState {
+  if (checking) return "checking";
+  if (failed) return "failed";
+  if (!record) return "never";
+  return updateWaiting(record, current) ? "waiting" : "current";
+}
+
+/** A check on demand turns its ring for at least this long: the answer comes in a fraction of a second, and a ring
+ *  that only flashed would not show that anything was asked. */
+export const MIN_CHECK_MS = 700;
+
 /** Only the Mac app checks: a build that knows its own version, in the desktop shell, on macOS. */
 export function updateCheckSupported(): boolean {
   return APP_VERSION !== "" && isDesktopRuntime() && isMacPlatform();

@@ -157,11 +157,13 @@ describe("track menu", () => {
     expect([shortcut("banger"), shortcut("εγκεκριμένο"), shortcut("δοκιμή")]).toEqual(["W", "A", undefined]);
   });
 
-  test("«BPM»: the data-safety note, halves and doubles, reset only for a manual BPM", () => {
+  test("«BPM»: halves and doubles, reset only for a manual BPM, each with an icon and no note above them", () => {
     const calls: Calls = [];
     const t = track();
     const bpm = sub(trackMenuEntries(t, context({}, calls)), "BPM");
-    expect(labels(bpm.entries)).toEqual(["Μόνο στο CrateMind, όχι στα tags ή στο djay", "Μισό BPM (×½)", "Διπλό BPM (×2)"]);
+    expect(labels(bpm.entries)).toEqual(["Μισό BPM (×½)", "Διπλό BPM (×2)"]);
+    expect(bpm.entries.every(e => e.type === "item" && !!e.icon)).toBe(true);
+    expect(sub(trackMenuEntries(t, context({}, calls)), "Αντιγραφή").entries.every(e => e.type === "item" && !!e.icon)).toBe(true);
     select(find(bpm.entries, "Μισό BPM (×½)"));
     select(find(bpm.entries, "Διπλό BPM (×2)"));
     expect(calls.map(c => c.args[1])).toEqual([0.5, 2]);

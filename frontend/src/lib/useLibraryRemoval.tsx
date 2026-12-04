@@ -93,6 +93,7 @@ export function useLibraryRemoval(onRemoved?: (result: LibraryRemovalResult) => 
     <BulkConfirmDialog
       confirm={pending?.text ?? null}
       busy={writing}
+      danger
       onCancel={() => setPending(null)}
       onConfirm={() => void confirm()}
     />

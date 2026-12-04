@@ -5,6 +5,7 @@ import { X as XIcon } from "../../lib/icons"
 import { Dialog as DialogPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/cn"
+import { clearSearchOnEscape } from "@/lib/escapeClears"
 import { Button } from "@/components/ui/button"
 
 function Dialog({
@@ -54,6 +55,7 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  onEscapeKeyDown,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
@@ -68,6 +70,7 @@ function DialogContent({
           className
         )}
         {...props}
+        onEscapeKeyDown={event => { onEscapeKeyDown?.(event); if (!event.defaultPrevented) clearSearchOnEscape(event); }}
       >
         {children}
         {showCloseButton && (

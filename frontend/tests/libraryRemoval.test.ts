@@ -191,6 +191,14 @@ describe("the one flow", () => {
     const dialog = source("components/names/BulkConfirmDialog.tsx");
     expect(dialog).toContain("cancel.current?.focus()");
     for (const part of ["confirm.linesTitle", "confirm.lines.map", "confirm.warning", "confirm.note"]) expect(dialog).toContain(part);
+    // A removal is dressed as a destructive action: rose frame, trash mark, the destructive button.
+    expect(hook).toMatch(/busy=\{writing\}\n\s*danger\n/);
+    expect(dialog).toContain('className={danger ? "border-cm-rose/40" : undefined}');
+    expect(dialog).toContain('variant={danger ? "destructive" : "soft"}');
+    // While it runs: a spinner in the button, its words kept only for the width.
+    expect(dialog).toContain('<span className={cn("inline-flex items-center gap-2", busy && "invisible")}>');
+    expect(dialog).toContain('{busy && <Loader2 aria-hidden="true" className="absolute motion-safe:animate-spin" />}');
+    expect(dialog).not.toContain("Γίνεται");
   });
 });
 

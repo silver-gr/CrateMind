@@ -1,4 +1,4 @@
-import { Activity, CircleDot, Copy, Disc3, Folder, Gauge, Layers, ListMusic, Trash2, UserRound, Play, Plus, SlidersHorizontal, Workflow, X } from "../icons";
+import { Activity, CircleDot, Copy, Disc3, DoubleTempo, FileAudio, Folder, FolderOpen, Gauge, HalfTempo, Layers, ListMusic, Music2, RotateCcw, Trash2, UserRound, Play, Plus, SlidersHorizontal, Workflow, X } from "../icons";
 import { editorStatus, statusLabel, statusValues } from "../labels";
 import { REMOVE_ITEM } from "../libraryRemoval";
 import { STATUS_LOOK } from "../roleLook";
@@ -146,10 +146,9 @@ export function trackMenuEntries(track: Track, ctx: TrackMenuContext, placeItems
     bpm && {
       type: "sub", icon: Gauge, label: "BPM",
       entries: tidy([
-        { type: "label", label: "Μόνο στο CrateMind, όχι στα tags ή στο djay" },
-        { type: "item", label: "Μισό BPM (×½)", ...disabledBy(!hasBpm && MENU_REASONS.noBpm), onSelect: () => bpm(track, 0.5) },
-        { type: "item", label: "Διπλό BPM (×2)", ...disabledBy(!hasBpm && MENU_REASONS.noBpm), onSelect: () => bpm(track, 2) },
-        !!track.bpm_consensus_sources?.startsWith("manual:") && { type: "item", label: "Επαναφορά αυτόματου BPM", onSelect: () => bpm(track, "reset") },
+        { type: "item", icon: HalfTempo, label: "Μισό BPM (×½)", ...disabledBy(!hasBpm && MENU_REASONS.noBpm), onSelect: () => bpm(track, 0.5) },
+        { type: "item", icon: DoubleTempo, label: "Διπλό BPM (×2)", ...disabledBy(!hasBpm && MENU_REASONS.noBpm), onSelect: () => bpm(track, 2) },
+        !!track.bpm_consensus_sources?.startsWith("manual:") && { type: "item", icon: RotateCcw, label: "Επαναφορά αυτόματου BPM", onSelect: () => bpm(track, "reset") },
       ]),
     },
     analyze && { type: "item", icon: Activity, label: "Ανάλυση BPM…", onSelect: () => analyze([track]) },
@@ -163,9 +162,9 @@ export function trackMenuEntries(track: Track, ctx: TrackMenuContext, placeItems
     {
       type: "sub", icon: Copy, label: "Αντιγραφή",
       entries: [
-        { type: "item", label: "Καλλιτέχνης – τίτλος", onSelect: () => ctx.copy(trackLine(track)) },
-        { type: "item", label: "Όνομα αρχείου", onSelect: () => ctx.copy(filename) },
-        { type: "item", label: "Διαδρομή αρχείου", onSelect: () => ctx.copy(track.absolute_path) },
+        { type: "item", icon: Music2, label: "Καλλιτέχνης – τίτλος", onSelect: () => ctx.copy(trackLine(track)) },
+        { type: "item", icon: FileAudio, label: "Όνομα αρχείου", onSelect: () => ctx.copy(filename) },
+        { type: "item", icon: FolderOpen, label: "Διαδρομή αρχείου", onSelect: () => ctx.copy(track.absolute_path) },
       ],
     },
     SEPARATOR,
@@ -189,10 +188,9 @@ export function selectionMenuEntries(tracks: Track[], ctx: TrackMenuContext): Me
     bpmMany && {
       type: "sub", icon: Gauge, label: "BPM",
       entries: tidy([
-        { type: "label", label: "Μόνο στο CrateMind, όχι στα tags ή στο djay" },
-        { type: "item", label: "Μισό BPM (×½)", ...disabledBy(!withBpm && MENU_REASONS.noBpm), onSelect: () => bpmMany(tracks, 0.5) },
-        { type: "item", label: "Διπλό BPM (×2)", ...disabledBy(!withBpm && MENU_REASONS.noBpm), onSelect: () => bpmMany(tracks, 2) },
-        byHand && { type: "item", label: "Επαναφορά αυτόματου BPM", onSelect: () => bpmMany(tracks, "reset") },
+        { type: "item", icon: HalfTempo, label: "Μισό BPM (×½)", ...disabledBy(!withBpm && MENU_REASONS.noBpm), onSelect: () => bpmMany(tracks, 0.5) },
+        { type: "item", icon: DoubleTempo, label: "Διπλό BPM (×2)", ...disabledBy(!withBpm && MENU_REASONS.noBpm), onSelect: () => bpmMany(tracks, 2) },
+        byHand && { type: "item", icon: RotateCcw, label: "Επαναφορά αυτόματου BPM", onSelect: () => bpmMany(tracks, "reset") },
       ]),
     },
     analyze && { type: "item", icon: Activity, label: "Ανάλυση BPM…", onSelect: () => analyze(tracks) },

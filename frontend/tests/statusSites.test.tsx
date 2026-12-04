@@ -130,7 +130,8 @@ describe("the other running lines", () => {
   });
   test("no site gives a mark a name of its own: each sits beside words that say the state", () => {
     for (const path of ["../src/pages/Settings.tsx", "../src/components/NamesSettings.tsx", "../src/components/AnalysisRunControls.tsx",
-      "../src/components/ArtistEnrichmentProgress.tsx", "../src/components/DjayBeatgridCard.tsx", "../src/components/layout/TopBar.tsx"]) {
+      "../src/components/ArtistEnrichmentProgress.tsx", "../src/components/DjayBeatgridCard.tsx", "../src/components/layout/TopBar.tsx",
+      "../src/components/UpdateSettings.tsx"]) {
       const uses = read(path).match(/<StatusMark[^>]*>/g) ?? [];
       expect(uses.length).toBeGreaterThan(0);
       for (const use of uses) expect(use).toContain('srText=""');
