@@ -1,7 +1,7 @@
 import { preferenceStorage } from "../lib/preferenceStorage";
 import { setActiveSet } from "../lib/activeSet";
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { flushSync } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import TrackTable, { STALE_DIM, STALE_FADE, type TrackTableHandle } from "../components/TrackTable";
@@ -28,7 +28,7 @@ import { LibraryDrawer } from "../components/library/LibraryDrawer";
 import { LIBRARY_PANEL_STATIC_QUERY, LIBRARY_PANEL_TAB_LABELS, LibrarySidePanel } from "../components/library/LibrarySidePanel";
 import { PanelTabs } from "../components/library/PanelTabs";
 import { DeckMatchFabs, FAB } from "../components/library/DeckMatchFabs";
-import { LibraryToolbarTabHeadings, LibraryToolbarTabPanels, toolbarPanelId } from "../components/library/LibraryToolbarTabs";
+import { LibraryToolbarTabHeadings, LibraryToolbarTabPanels } from "../components/library/LibraryToolbarTabs";
 import { NamesQuickFilters } from "../components/NamesQuickFilters";
 import { TagCloudBody, useTagList } from "../components/TagCloudBody";
 import FlowFinderPanel from "../components/FlowFinderPanel";
@@ -670,6 +670,21 @@ export default function Library() {
   // The controller's set pad (Shift + SAMPLE pad 6) adds to this set from any page.
   useEffect(() => { setActiveSet(activeSetId !== null && activeSetTitle !== null ? { id: activeSetId, title: activeSetTitle } : null); }, [activeSetId, activeSetTitle]);
   const [bulkRequest, setBulkRequest] = useState(0);
+  // The bulk bar shows while rows are selected; a new selection always starts on «Επιλεγμένα», never on «Όλα».
+  const bulkShown = selectedIds.size > 0;
+  useEffect(() => { if (bulkShown) setBulkRequest(n => n + 1); }, [bulkShown]);
+  // Its height, for the floating row to stand over it and the table to leave it room.
+  const bulkBox = useRef<HTMLElement>(null);
+  const [bulkHeight, setBulkHeight] = useState(0);
+  useLayoutEffect(() => {
+    const box = bulkBox.current;
+    if (!box || typeof ResizeObserver === "undefined") return;
+    const note = () => setBulkHeight(box.offsetHeight);
+    note();
+    const observer = new ResizeObserver(note);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, []);
   // «Αφαίρεση από τη συλλογή…» for the menu's track or the checked selection; the page follows TRACKS_REMOVED.
   const removal = useLibraryRemoval();
   const { menu: trackMenu, dialogs: trackMenuDialogs } = useTrackMenu({
@@ -688,10 +703,8 @@ export default function Library() {
       if (appliedQuery !== "") void load(appliedQuery, true);
     },
     bulkEdit: () => {
-      // The menu named the checked tracks: the bar must not stay on «Όλα».
+      // The menu named the selected tracks, whose bar is already showing: it must not stay on «Όλα».
       setBulkRequest(n => n + 1);
-      setPref("libraryToolbarTab", "bulk");
-      toolbarRef.current?.scrollIntoView({ block: "nearest" });
     },
     clearSelection: () => setSelectedIds(new Set()),
     remove: list => void removal.request({
@@ -747,16 +760,18 @@ export default function Library() {
   );
 
 
-  /* The Library's floating controls (the owner, 2026-12-04), over the table's bottom edge and clear of a nav bar that
-     floats over the dock. At the bottom right, one row: the search (a round button that shows what the query filters
-     by, and opens across the row when it takes the focus), «Ετικέτες» and one button per loaded deck. Centred above
-     that row, over the mixer: the bulk editor, while «Μαζική επεξεργασία» is open (it stays mounted while closed, so
-     its draft and pending confirmation survive). The layer itself takes no pointer, and it stands outside the list's
-     J/K area, so typing in the search never moves the list. */
-  const floatLayer = (
-    <div data-library-float className="pointer-events-none absolute inset-x-3 bottom-[calc(0.75rem+var(--cm-dock-clearance,0px))] z-30 flex flex-col items-center gap-2">
-      <section id={toolbarPanelId("bulk")} aria-label="Μαζική επεξεργασία" hidden={toolbarTab !== "bulk"} data-bulk-bar
-        className={cn("cm-nav-panel pointer-events-auto flex w-fit max-w-full items-center gap-2 rounded-2xl border border-cm-contrast/10 bg-cm-bg-2/90 py-2 pr-2 pl-3 shadow-cm-3 backdrop-blur-xl [&>*:first-child]:min-w-0 [&>*:first-child]:flex-1", FADE_IN)}>
+  /* The bulk editor is a floating bar that shows by itself while rows are selected and goes when the selection does
+     (the owner, 2026-12-04; a folding section under a «Μαζική επεξεργασία» heading before). It stands where the nav
+     bar stands at the bottom: 5 px over the dock, centred on the mixer (`--cm-mixer-left` / `-w`, which the mixer
+     writes; without a mixer, on the page column), above a nav bar that floats there. In the page's root, so no
+     ancestor's transform or blur can take its fixed place; centred by a flex zone twice as wide as the centre's x,
+     never by a transform, which would put an odd-width bar on half pixels. It stays mounted while hidden, so its draft
+     and pending confirmation survive a lost selection. */
+  const bulkBar = typeof document === "undefined" ? null : createPortal(
+    <div data-bulk-zone className="pointer-events-none fixed left-0 z-40 flex justify-center"
+      style={{ width: "calc((var(--cm-mixer-left, var(--cm-solid-left, 0px)) + var(--cm-mixer-w, var(--cm-solid-width, 100vw)) / 2) * 2)", bottom: "calc(var(--cm-player-height, 64px) + 5px + var(--cm-dock-clearance, 0px))" }}>
+      <section ref={bulkBox} id="library-bulk-bar" aria-label="Μαζική επεξεργασία" hidden={!bulkShown} data-bulk-bar
+        className={cn("cm-nav-panel pointer-events-auto flex w-max max-w-[min(calc(100vw-2rem),64rem)] items-center gap-2 rounded-2xl border border-cm-contrast/10 bg-cm-bg-2/90 py-2 pr-2 pl-3 shadow-cm-3 backdrop-blur-xl [&>*:first-child]:min-w-0 [&>*:first-child]:flex-1", FADE_IN)}>
         <BulkTagBar
                 canAnalyze={capabilities.analysis}
                 scopeSelectedRequest={bulkRequest}
@@ -769,13 +784,25 @@ export default function Library() {
                   if (selected) await select(selected.track.id);
                 }}
               />
-        <Tip side="top" text="Κλείσιμο">
-          <button type="button" aria-label="Κλείσιμο της μαζικής επεξεργασίας" onClick={() => setToolbarTab(null)}
+        <Tip side="top" text="Ακύρωση επιλογής">
+          <button type="button" aria-label="Ακύρωση επιλογής" onClick={() => setSelectedIds(new Set())}
             className="flex size-7 shrink-0 cursor-pointer items-center justify-center self-start rounded-md text-cm-muted transition-colors hover:bg-cm-contrast/10 hover:text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan">
             <X aria-hidden="true" className="size-4" />
           </button>
         </Tip>
       </section>
+    </div>,
+    document.body,
+  );
+
+  /* The Library's floating controls (the owner, 2026-12-04), over the table's bottom edge and clear of a nav bar that
+     floats over the dock. At the bottom right, one row: the search (a round button that shows what the query filters
+     by, and opens across the row when it takes the focus), «Ετικέτες» and one button per loaded deck. The layer itself
+     takes no pointer, and it stands outside the list's J/K area, so typing in the search never moves the list. */
+  const floatLayer = (
+    <div data-library-float className="pointer-events-none absolute inset-x-3 z-30 flex flex-col items-center gap-2"
+      // 12 px over the table's bottom, or over the bulk bar while it shows (it stands 5 px over the dock).
+      style={{ bottom: `calc(${bulkShown && bulkHeight ? bulkHeight + 13 : 12}px + var(--cm-dock-clearance, 0px))` }}>
       <div data-library-fabs className="flex w-full items-center justify-end gap-2">
             <form
               data-library-search={searchOpen ? "open" : "closed"}
@@ -849,13 +876,14 @@ export default function Library() {
       <div className={cn("flex min-w-0 shrink-0 flex-col", wide && "min-h-0 flex-1")}>
         {/* One row (since 2026-12-04, the owner's; he means to clear it too): the section headings, with the count and
             the J/K hint on the right. The search, «Ετικέτες» and the deck-match buttons float over the table's bottom
-            right, the bulk editor floats above them (`floatLayer`), «Ομαδοποίηση» stands in the table's header row and
+            right (`floatLayer`), the bulk editor is a bar over the mixer while rows are selected (`bulkBar`),
+            «Ομαδοποίηση» stands in the table's header row and
             the side panel's view toggle is gone. «Έτοιμα φίλτρα» still opens under the row. Measured on the toolbar's
             content width: under 64rem the J/K hint goes, under 51rem the section names shorten, under 39rem (45rem with
             the stacked layout's «Κομμάτι» button) the right-hand group takes a line of its own. */}
         <div ref={toolbarRef} className="@container/toolbar bg-cm-bg-2/40 p-3">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <LibraryToolbarTabHeadings open={toolbarTab} selectedCount={selectedIds.size}
+            <LibraryToolbarTabHeadings open={toolbarTab}
               onToggle={next => setToolbarTab(toggleToolbarTab(toolbarTab, next))} />
             {/* The library tools: always shown beside the headings (their own section until 2026-12-01). */}
             <LibraryTools
@@ -962,11 +990,12 @@ export default function Library() {
             rowMenu={rowMenu}
             headerMenu={headerMenu}
             headTools={groupingTool}
-            // The floating row is 40 px, 12 px off the bottom; the bulk bar stands above it while open.
-            endRoom={toolbarTab === "bulk" ? 124 : 64}
+            // The floating row is 40 px, 12 px off the bottom, and stands over the bulk bar while that shows.
+            endRoom={64 + (bulkShown ? bulkHeight + 1 : 0)}
           />
         </div>
         {floatLayer}
+        {bulkBar}
         </div>
         </div>
 

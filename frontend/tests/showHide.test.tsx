@@ -17,12 +17,12 @@ test("the fade is opacity only, honours «Μειωμένη κίνηση» and ha
 test("every tab body and the Library's toolbar sections carry it", () => {
   const body = renderToStaticMarkup(<Tabs value="a"><TabsContent value="a" className="p-2">x</TabsContent></Tabs>);
   expect(body).toContain(`flex-1 outline-none ${FADE_IN} p-2`);
-  const panels = { presets: <i />, bulk: <i />, tools: <i /> };
-  const html = renderToStaticMarkup(<LibraryToolbarTabPanels open="presets" panels={panels} keepMounted={["bulk"]} />);
-  expect(html.match(/<section/g)).toHaveLength(2);
-  expect(html.split(FADE_IN)).toHaveLength(3);
-  // The closed section is display: none through `hidden`, so it shows again with the fade and hides at once.
-  expect(html).toMatch(/<section[^>]*hidden=""/);
+  const html = renderToStaticMarkup(<LibraryToolbarTabPanels open="presets" panels={{ presets: <i /> }} keepMounted={[]} />);
+  expect(html.match(/<section/g)).toHaveLength(1);
+  expect(html.split(FADE_IN)).toHaveLength(2);
+  // The Library's bulk bar is display: none through `hidden` while no row is selected, so it shows again with the fade and hides at once.
+  const library = readFileSync(new URL("../src/pages/Library.tsx", import.meta.url), "utf8");
+  expect(library).toMatch(/hidden=\{!bulkShown\} data-bulk-bar\s+className=\{cn\("cm-nav-panel [^"]*", FADE_IN\)\}/);
 });
 
 test("Deck A comes in from the left as Deck B does from the right, with a plain fade under reduced motion", () => {

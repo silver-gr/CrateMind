@@ -1,9 +1,10 @@
 /**
- * The Library toolbar's two folding sections, «Έτοιμα φίλτρα» and «Μαζική επεξεργασία» (which also holds the library tools since 2026-12-01; a stored «tools» reads as all closed): tab headings
- * on the toolbar's second row that share one container under it. At most one is open, and all may be closed (`null`).
+ * The Library toolbar's folding sections: only «Έτοιμα φίλτρα» since 2026-12-04, when «Μαζική επεξεργασία» became a
+ * floating bar that shows by itself while rows are selected (a stored «bulk», like the older «tools», reads as all
+ * closed). A heading on the toolbar's row opens its body under it; all may be closed (`null`).
  */
-export type LibraryToolbarTab = "presets" | "bulk";
-export const LIBRARY_TOOLBAR_TABS: readonly LibraryToolbarTab[] = ["presets", "bulk"];
+export type LibraryToolbarTab = "presets";
+export const LIBRARY_TOOLBAR_TABS: readonly LibraryToolbarTab[] = ["presets"];
 
 export function isLibraryToolbarTab(value: unknown): value is LibraryToolbarTab {
   return LIBRARY_TOOLBAR_TABS.includes(value as LibraryToolbarTab);

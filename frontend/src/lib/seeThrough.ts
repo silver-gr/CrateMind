@@ -61,6 +61,9 @@ export function watchMixerShape(mixer: HTMLElement | null): (() => void) | undef
   const px = (value: number) => `${Math.round(value)}px`;
   const note = () => {
     const box = mixer.getBoundingClientRect();
+    // No size (a folded dock): no measurements, which every reader's fallback already treats as none. The Library's
+    // bulk bar centres on the mixer and falls back to the page column then.
+    if (box.width <= 0) { for (const name of MIXER_SHAPE) root.removeProperty(name); return; }
     root.setProperty("--cm-mixer-left", px(box.left));
     root.setProperty("--cm-mixer-top", px(box.top));
     root.setProperty("--cm-mixer-w", px(box.width));
