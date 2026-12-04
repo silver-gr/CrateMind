@@ -31,7 +31,8 @@ test("the Library's floating row and the bulk bar that follows the selection", (
   expect(library).not.toContain("library-bulk-actions");
   // The bulk editor is a floating bar that shows while rows are selected and goes with the selection (the owner,
   // 2026-12-04: no heading opens it any more); it stays mounted while hidden, and its X cancels the selection.
-  expect(library).toContain("const bulkShown = selectedIds.size > 0;");
+  // Never over a view drawn in the table's place: the selection waits for the return to the table.
+  expect(library).toContain("const bulkShown = selectedIds.size > 0 && !inView;");
   expect(library).toContain('<section ref={bulkBox} id="library-bulk-bar" aria-label="Μαζική επεξεργασία" hidden={!bulkShown} data-bulk-bar');
   expect(library).toContain('<button type="button" aria-label="Ακύρωση επιλογής" onClick={() => setSelectedIds(new Set())}');
   // A new selection always starts on «Επιλεγμένα», never on «Όλα τα αποτελέσματα».

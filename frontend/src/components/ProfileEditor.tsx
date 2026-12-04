@@ -83,7 +83,6 @@ export default function ProfileEditor({
   detail: SoundCloudTrackDetail;
   onSaved: () => void | Promise<void>;
   /** Add the current track to the Library's active set. Undefined when no set is selected. */
-  onAddToSet?: () => void;
   onLoadDeck?: (deck: "A" | "B") => void;
   onReviewSoundCloud?: () => void;
   /** Where therapy's «Αποθήκευση προφίλ» is portalled; the DJ profile has no save button. */

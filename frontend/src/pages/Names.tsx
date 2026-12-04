@@ -8,7 +8,7 @@ import {
   QUESTIONS_PAGE_SIZE, questionsInOrder, runBusy, tabCounts, type NamesTab,
 } from "../lib/names";
 import type { NameAnswer, NameQuestion, NameQuestions, NamesStatus } from "../lib/types";
-import { PageHeader } from "../components/ui/PageHeader";
+import { ViewHead } from "../components/library/ViewHead";
 import { EmptyState } from "../components/ui/EmptyState";
 import { EmptyLibraryGate } from "../components/EmptyLibrary";
 import { GlassPanel } from "../components/ui/GlassPanel";
@@ -17,16 +17,19 @@ import { QuestionCard } from "../components/names/QuestionCard";
 import { ReviewList } from "../components/names/ReviewList";
 import { AnswersList } from "../components/names/AnswersList";
 import { NamesPager } from "../components/names/NamesPager";
-import { Info, Loader2, Pencil, TriangleAlert } from "../lib/icons";
+import { Info, Loader2, TriangleAlert } from "../lib/icons";
 import { LoadingLine } from "../components/ui/LoadingLine";
 import { useListMotion } from "../lib/useListMotion";
 
 const POLL_MS = 1500;
 
-/** «Καθαρισμός ονομάτων» (`/names`): the engine's questions, the pattern questions, «Για ματιά», «Χωρίς
- *  καλλιτέχνη», «Άλλαξαν» and «Οι απαντήσεις σου». Every answer is written to the catalog only (never to a
- *  file) and asks for a names run; while that run is queued or running the page polls the status and reloads
- *  when it is done, so «άλλαξε N κομμάτια» and the lists follow. The tab lives in `?section=`. */
+/** «Καθαρισμός ονομάτων», a view of the Library (`/library?view=names`; `/names` redirects there): the engine's
+ *  questions, the pattern questions, «Για ματιά», «Χωρίς καλλιτέχνη», «Άλλαξαν» and «Οι απαντήσεις σου». Every
+ *  answer is written to the catalog only (never to a file) and asks for a names run; while that run is queued or
+ *  running the view polls the status and reloads when it is done, so «άλλαξε N κομμάτια» and the lists follow.
+ *  It takes the view props (`LibraryViewProps`) but reads none of them: nothing here follows the Library's search.
+ *  The tab lives in `?section=`, written beside the Library's own params (`view`, `q`, `tab`, `panel`), which every
+ *  write keeps: only `section` is ever changed here. */
 export default function Names() {
   const [params, setParams] = useSearchParams();
   const [status, setStatus] = useState<NamesStatus | null>(null);
@@ -123,9 +126,8 @@ export default function Names() {
   }, [loadStatus, loadAnswers]);
 
   return (
-    <div className="flex h-full flex-col">
-      <PageHeader
-        icon={Pencil}
+    <div className="flex min-h-0 flex-1 flex-col">
+      <ViewHead
         title="Καθαρισμός ονομάτων"
         subtitle="Οι ερωτήσεις και οι λίστες των καθαρών ονομάτων. Οι απαντήσεις σου γράφονται μόνο στη συλλογή του CrateMind· τα αρχεία μουσικής δεν αλλάζουν."
         actions={busy ? (
@@ -135,7 +137,8 @@ export default function Names() {
           </span>
         ) : undefined}
       />
-      <div className="min-h-0 flex-1 overflow-auto px-6 py-5 scroll-fade-y">
+      {/* 96 px at the bottom, so the last pager never ends under the Library's floating buttons. */}
+      <div className="min-h-0 flex-1 overflow-auto px-6 pt-5 pb-24 scroll-fade-y">
         <div className="mx-auto max-w-4xl">
           <Notices status={status} />
           {loadError && <p role="alert" className="mb-3 text-xs text-cm-rose">{loadError}</p>}

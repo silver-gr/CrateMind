@@ -73,7 +73,7 @@ export default function SettingsDialog() {
     return () => window.removeEventListener("keydown", onKey, true);
   }, []);
 
-  // A link out of the window (Διπλότυπα, Λεξικό όρων) takes the user to that page: the window closes behind them.
+  // A link out of the window (the Library's «Διπλότυπα» view, Λεξικό όρων) takes the user there: the window closes behind them.
   const seenKey = useRef(location.key);
   useEffect(() => {
     if (seenKey.current === location.key) return;

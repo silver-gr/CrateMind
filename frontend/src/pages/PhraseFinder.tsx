@@ -1,11 +1,10 @@
 import { firstRowsNote } from "../lib/libraryLimit";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { PageHeader } from "../components/ui/PageHeader";
+import { ViewHead } from "../components/library/ViewHead";
 import { GlossaryLink } from "../components/GlossaryLink";
 import { EmptyState } from "../components/ui/EmptyState";
 import { EmptyLibraryGate } from "../components/EmptyLibrary";
-import { SearchField } from "../components/ui/SearchField";
 import { Button } from "../components/ui/button";
 import { StructureMap } from "../components/StructureMap";
 import { ActionContextMenu } from "../components/ui/context-menu";
@@ -21,9 +20,11 @@ import { usePref } from "../lib/prefs";
 import { effectiveBpm } from "../lib/tempo";
 import { useDownbeat } from "../lib/trackDownbeat";
 import { cueSuggestions, formatClock, mixPoints, padMixPoints, STRUCTURE_SURE, structureDuration, structureSummary, type StructureSummary, type TrackStructure } from "../lib/trackStructure";
+import type { LibraryViewProps } from "../lib/libraryViews";
 import type { Track, TrackCue } from "../lib/types";
 import { LoadingLine } from "../components/ui/LoadingLine";
 
+/** The view lists the first this many tracks of the Library's search, in the table's order. */
 const LIST_SIZE = 100;
 /** A saved cue this close (seconds) to a mix point is that point. */
 const SAME_CUE_S = 0.05;
@@ -44,12 +45,15 @@ function seekWhenReady(deck: DeckId, trackId: number, seconds: number) {
 const durationOf = (track: Track, structure: StructureSummary) =>
   track.duration != null && track.duration > 0 ? track.duration : structureDuration(structure.sections);
 
-export default function PhraseFinder() {
+/** A view of the Library (`/library?view=phrases`): the first tracks of the Library's search with their structure, and the
+ *  chosen one's parts, phrases and mix points. It has no search or list request of its own: its tracks are the Library's. */
+export default function PhraseFinder({ rows, rowsLoading, onQuery, onOpenTrack }: LibraryViewProps) {
   const { load } = usePlayer();
-  const [query, setQuery] = useState("");
-  const [tracks, setTracks] = useState<Track[] | null>(null);
+  const tracks = useMemo(() => rows.slice(0, LIST_SIZE), [rows]);
+  // The structures follow the ids on show, not the rows' identity (the Library patches rows in place on every rating).
+  const idsKey = tracks.map(t => t.id).join(",");
+  const [maps, setMaps] = useState<{ key: string; summaries: Record<string, StructureSummary> } | null>(null);
   const [failed, setFailed] = useState(false);
-  const [summaries, setSummaries] = useState<Record<string, StructureSummary>>({});
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [detail, setDetail] = useState<{ id: number; structure: TrackStructure | null; cues: TrackCue[] } | null>(null);
   const [revision, setRevision] = useState(0);
@@ -63,18 +67,12 @@ export default function PhraseFinder() {
 
   useEffect(() => {
     let active = true;
-    const timer = window.setTimeout(async () => {
-      try {
-        const found = await api.listTracks(query.trim() || undefined, LIST_SIZE);
-        const maps = found.length ? await api.getTrackStructures(found.map(t => t.id)) : {};
-        if (!active) return;
-        setTracks(found); setSummaries(maps); setFailed(false);
-      } catch {
-        if (active) { setTracks([]); setFailed(true); }
-      }
-    }, 250);
-    return () => { active = false; window.clearTimeout(timer); };
-  }, [query, revision]);
+    const ids = idsKey ? idsKey.split(",").map(Number) : [];
+    (ids.length ? api.getTrackStructures(ids) : Promise.resolve({}))
+      .then(summaries => { if (active) { setMaps({ key: idsKey, summaries }); setFailed(false); } })
+      .catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [idsKey, revision]);
 
   useEffect(() => {
     if (selectedId == null) return;
@@ -84,11 +82,19 @@ export default function PhraseFinder() {
     return () => { active = false; };
   }, [selectedId, revision]);
 
-  const selected = useMemo(() => tracks?.find(t => t.id === selectedId) ?? null, [tracks, selectedId]);
+  // The last answer stays on screen while the next is read, so a new search does not blink every map away.
+  const summaries = maps?.summaries ?? {};
+  const mapsCurrent = maps?.key === idsKey;
+  const selected = useMemo(() => rows.find(t => t.id === selectedId) ?? null, [rows, selectedId]);
   const shown = detail && detail.id === selectedId ? detail : null;
-  const measured = tracks ? tracks.filter(t => summaries[t.id]).length : 0;
-  // The track menu on the list; a status or BPM changed from it is read again.
-  const { trackRows: trackMenu, dialogs: trackMenuDialogs } = useTrackMenu({ onChanged: () => setRevision(n => n + 1) });
+  const measured = tracks.filter(t => summaries[t.id]).length;
+  const note = rows.length > LIST_SIZE ? firstRowsNote(tracks.length, LIST_SIZE) : null;
+  // The track menu on the list; a status or BPM changed from it reads the structures again.
+  const { trackRows: trackMenu, dialogs: trackMenuDialogs } = useTrackMenu({
+    onChanged: () => setRevision(n => n + 1),
+    // The artist's tracks open in the Library's table, through the Library's own search.
+    openArtist: artist => onQuery(`artist:"${artist}"`),
+  });
 
   // «Προτεινόμενα cues από τη δομή»: the points a deck would suggest, on the grid a deck would build (asked for only with the switch on).
   const [suggest] = usePref("cueSuggestions");
@@ -118,24 +124,24 @@ export default function PhraseFinder() {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col">
       {trackMenuDialogs}
-      <PageHeader icon={AudioWaveform} title="Phrase Finder" count={tracks ? `${measured} από ${tracks.length} με δομή` : null}
+      <ViewHead title="Phrase Finder" count={mapsCurrent ? `${measured} από ${tracks.length} με δομή` : null}
         subtitle="Πού αλλάζει κάθε κομμάτι: μέρη με και χωρίς μπάσο, και φράσεις των 8 bars μετρημένες από εκεί που μπαίνει το μπάσο."
-        actions={<GlossaryLink id="phrase" />} className="px-4 sm:px-6" />
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        {/* The list is at most 1,600 px wide (1,648 with its padding; the owner, 2026-12-03: wider, a row's name and its
-            map drift too far apart). On a window wider than that the detail panel takes the rest. */}
-        <section aria-label="Κομμάτια" className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 px-4 pt-5 pb-4 sm:px-6 lg:max-w-[1648px]">
-          <SearchField value={query} onChange={e => setQuery(e.target.value)} placeholder="Αναζήτηση, όπως στα Αρχεία (π.χ. bpm:145-150 status:approved)"
-            aria-label="Αναζήτηση κομματιών" />
-          {tracks && firstRowsNote(tracks.length, LIST_SIZE) && <p role="note" className="text-2xs leading-4 text-cm-muted">{firstRowsNote(tracks.length, LIST_SIZE)}</p>}
+        actions={<GlossaryLink id="phrase" />} />
+      {/* Stacked in a narrow box; side by side from a 768 px box (the view's own width, not the window's: the Library's
+          side panels may stand beside it). The detail is 320 / 380 / 440 px, and in a box wider than 2,088 px it takes
+          what the list leaves past 1,600 px of content (the owner, 2026-12-03: wider, a row's name and its map drift too
+          far apart). */}
+      <div className="flex min-h-0 flex-1 flex-col @3xl/view:flex-row">
+        <section aria-label="Κομμάτια" className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 px-6 @3xl/view:max-w-[1648px]">
+          {note && <p role="note" className="text-2xs leading-4 text-cm-muted">{note}</p>}
+          {failed && <p role="alert" className="text-xs leading-5 text-cm-rose">Δεν φορτώθηκαν οι δομές των κομματιών. Δοκίμασε ξανά σε λίγο.</p>}
           {/* A hairline closes the fixed part; it sits outside the scroller, whose fade would mask it. */}
           <div data-list-edge className="flex min-h-0 flex-1 flex-col border-t border-cm-border">
-          <div className="scroll-fade-y min-h-0 flex-1 overflow-y-auto pb-24" aria-busy={tracks === null}>
-            {tracks === null ? <LoadingLine label="Φόρτωση κομματιών…" className="py-8" />
-              : failed ? <EmptyState icon={Search} title="Δεν φορτώθηκαν τα κομμάτια">Έλεγξε την αναζήτηση και δοκίμασε ξανά.</EmptyState>
-              : tracks.length === 0 ? (
+          <div className="scroll-fade-y min-h-0 flex-1 overflow-y-auto pb-24" aria-busy={rowsLoading || !mapsCurrent}>
+            {rows.length === 0 && rowsLoading ? <LoadingLine label="Φόρτωση κομματιών…" className="py-8" />
+              : rows.length === 0 ? (
                 // An empty library says how to add music; with tracks in it, the search matched nothing.
                 <EmptyLibraryGate>
                   <EmptyState icon={Search} title="Κανένα κομμάτι">Κανένα κομμάτι δεν ταιριάζει με την αναζήτηση. Άλλαξέ τη ή σβήσε τη.</EmptyState>
@@ -150,7 +156,7 @@ export default function PhraseFinder() {
                     const bpm = effectiveBpm(track);
                     return (
                       <li key={track.id} data-track-id={track.id}>
-                        <button type="button" onClick={() => setSelectedId(track.id)} aria-pressed={track.id === selectedId}
+                        <button type="button" onClick={() => { setSelectedId(track.id); onOpenTrack(track.id); }} aria-pressed={track.id === selectedId}
                           className={cn("grid w-full grid-cols-[minmax(0,1fr)_minmax(160px,45%)] items-center gap-4 rounded-md px-3 py-2 text-left outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-cm-cyan",
                             track.id === selectedId ? "row-current" : "hover:bg-cm-contrast/5")}>
                           <span className="min-w-0">
@@ -162,7 +168,7 @@ export default function PhraseFinder() {
                               <StructureMap sections={summary.sections} duration={durationOf(track, summary)} className="h-6" />
                               <span className="mt-1 block truncate text-2xs text-cm-muted" title={structureSummary(summary.sections)}>{structureSummary(summary.sections)}</span>
                             </span>
-                          ) : <span className="text-xs text-cm-faint">Χωρίς δομή</span>}
+                          ) : mapsCurrent && !failed ? <span className="text-xs text-cm-faint">Χωρίς δομή</span> : <span aria-hidden />}
                         </button>
                       </li>
                     );
@@ -174,25 +180,30 @@ export default function PhraseFinder() {
           </div>
         </section>
 
-        {/* A full-height panel like the Library's and Set Builder's: a hairline, a fixed head and a fading scroll. */}
-        <section aria-label="Δομή κομματιού" className="flex min-h-0 shrink-0 flex-col border-t border-cm-border bg-cm-bg-2/40 lg:w-[max(460px,calc(100%-1648px))] lg:border-t-0 lg:border-l xl:w-[max(540px,calc(100%-1648px))]">
+        {/* A full-height panel like the Library's and Set Builder's: a hairline, a fixed head and a fading scroll. Stacked,
+            it takes at most half the height and shows only once a track is chosen. Its end clears the Library's floating
+            buttons. */}
+        <section aria-label="Δομή κομματιού" className={cn("min-h-0 shrink-0 flex-col border-t border-cm-border bg-cm-bg-2/40 max-h-[50%] @3xl/view:max-h-none @3xl/view:w-80 @3xl/view:border-t-0 @3xl/view:border-l @5xl/view:w-[380px] @6xl/view:w-[max(440px,calc(100%-1648px))]",
+          selected ? "flex" : "hidden @3xl/view:flex")}>
           {!selected ? (
-            <div className="min-h-0 flex-1 overflow-y-auto p-4">
+            <div className="min-h-0 flex-1 overflow-y-auto p-4 pb-24">
             <EmptyState icon={AudioWaveform} title="Διάλεξε κομμάτι">
               Δες τα μέρη του, τις φράσεις του και τα σημεία όπου αξίζει να μπεις ή να βγεις.
             </EmptyState>
             </div>
           ) : (
             <>
-              <div className="panel-head-edge flex shrink-0 items-center gap-3 px-4 py-2.5">
-                <div className="min-w-0 flex-1">
+              <div className="panel-head-edge flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">
+                <div className="min-w-32 flex-1">
                   <h2 className="truncate text-base font-semibold text-cm-text" title={selected.title || selected.file_name}>{selected.title || selected.file_name}</h2>
                   <p className="truncate text-sm text-cm-muted">{selected.artist}</p>
                 </div>
-                <Button type="button" size="sm" variant="outline" onClick={() => loadOnDeck("A", selected)}>→ Deck A</Button>
-                <Button type="button" size="sm" variant="outline" onClick={() => loadOnDeck("B", selected)}>→ Deck B</Button>
+                <div className="ml-auto flex shrink-0 items-center gap-2">
+                  <Button type="button" size="sm" variant="outline" onClick={() => loadOnDeck("A", selected)}>→ Deck A</Button>
+                  <Button type="button" size="sm" variant="outline" onClick={() => loadOnDeck("B", selected)}>→ Deck B</Button>
+                </div>
               </div>
-              <div className="scroll-fade-y min-h-0 flex-1 space-y-5 overflow-y-auto p-4">
+              <div className="scroll-fade-y min-h-0 flex-1 space-y-5 overflow-y-auto p-4 pb-24">
               {!shown ? <LoadingLine label="Φόρτωση δομής…" className="py-6" />
                 : !shown.structure ? (
                   <EmptyState icon={AudioWaveform} title="Χωρίς δομή">
@@ -225,12 +236,14 @@ export default function PhraseFinder() {
                         {padMixPoints(mixPoints(shown.structure.sections), suggestions).map(point => {
                           const saved = shown.cues.some(cue => Math.abs(cue.position_ms / 1000 - point.time_s) <= SAME_CUE_S);
                           return (
-                            <li key={`${point.kind}-${point.time_s}`} className="flex items-center gap-3 py-2">
+                            // In a narrow panel the buttons wrap under the point's name, at the row's right.
+                            <li key={`${point.kind}-${point.time_s}`} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2">
                               <span className="w-12 shrink-0 font-mono text-sm text-cm-text tabular-nums">{formatClock(point.time_s)}</span>
-                              <span className="min-w-0 flex-1">
+                              <span className="min-w-32 flex-1">
                                 <span className="block truncate text-sm text-cm-text">{point.label}</span>
                                 <span className="block truncate text-xs text-cm-muted">{point.detail}</span>
                               </span>
+                              <span className="ml-auto flex shrink-0 items-center gap-3">
                               {point.pad != null && <span title={`Προτείνεται στο pad ${point.pad} του deck`} className="shrink-0 rounded border border-dashed border-cm-contrast/30 px-1.5 py-0.5 text-2xs text-cm-muted">pad {point.pad}</span>}
                               <Button type="button" size="xs" variant="outline" title={`Φόρτωση στο Deck A στο ${formatClock(point.time_s)}`} aria-label={`${point.label} ${formatClock(point.time_s)}: φόρτωση στο Deck A`}
                                 onClick={() => loadOnDeck("A", selected, point.time_s)}>→ A</Button>
@@ -238,6 +251,7 @@ export default function PhraseFinder() {
                                 onClick={() => loadOnDeck("B", selected, point.time_s)}>→ B</Button>
                               <Button type="button" size="xs" variant="outline" disabled={saved} title={saved ? "Υπάρχει ήδη cue εδώ" : "Αποθήκευση ως cue (μόνο στο CrateMind)"} className="disabled:pointer-events-auto disabled:cursor-not-allowed"
                                 aria-label={`${point.label} ${formatClock(point.time_s)}: αποθήκευση ως cue`} onClick={() => saveCue(selected, point.time_s, point.label)}>{saved ? "Cue ✓" : "+ Cue"}</Button>
+                              </span>
                             </li>
                           );
                         })}

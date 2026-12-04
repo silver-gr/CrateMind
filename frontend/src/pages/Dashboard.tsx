@@ -14,6 +14,7 @@ import {
   type ReactNode,
 } from "react";
 import { useNavigate } from "react-router-dom";
+import { viewHref } from "../lib/libraryViews";
 import { toast } from "sonner";
 import { announceExport } from "../lib/exportDone";
 import { useReveal } from "../lib/useReveal";
@@ -1084,7 +1085,7 @@ export default function Dashboard() {
                   tone="text-cm-rose"
                   onClick={() => nav("/library?q=missing")}
                 />
-                <AttentionRow label="Ύποπτα διπλότυπα" count={dupes} onClick={() => nav("/duplicates")} />
+                <AttentionRow label="Ύποπτα διπλότυπα" count={dupes} onClick={() => nav(viewHref("duplicates"))} />
               </div>
             </GlassPanel>
 

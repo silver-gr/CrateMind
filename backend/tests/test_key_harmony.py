@@ -84,6 +84,19 @@ def test_key_stats_endpoint_and_library_filters_agree(client):
         assert len(rows) == expected
 
 
+def test_scoped_key_stats_and_scoped_counts_agree(client):
+    """A view's key wheel over the Library's search counts what that search's `key:` filter finds."""
+    with Session(get_engine()) as session:
+        _seed(session)
+    for query in ["-key:9A", "key:8A OR key:8B", "limit:4", "-missing", "key:8A limit:2"]:
+        stats = client.get("/api/tracks/key-stats", params={"q": query}).json()
+        assert stats["total"] == client.get("/api/tracks/count", params={"q": query}).json()["count"]
+        assert sum(stats["counts"].values()) == stats["keyed"]
+        for code, expected in stats["counts"].items():
+            scoped = client.get("/api/tracks/count", params={"q": f"key:{code}", "within": query}).json()["count"]
+            assert scoped == expected, (query, code)
+
+
 def test_empty_key_stats_is_success_with_zero_counts(client):
     response = client.get("/api/tracks/key-stats")
     assert response.status_code == 200
@@ -96,7 +109,7 @@ def test_empty_key_stats_is_success_with_zero_counts(client):
 def test_stats_failure_propagates_instead_of_becoming_empty_library(client, monkeypatch):
     from app.services import musical_key
 
-    def fail(_session):
+    def fail(_session, _q=""):
         raise RuntimeError("database unavailable")
 
     monkeypatch.setattr(musical_key, "key_stats", fail)

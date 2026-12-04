@@ -231,14 +231,14 @@ export const api = {
     if (patch) for (const id of result.track_ids ?? body.track_ids ?? []) announceProfile(id, patch);
     return result;
   },
-  logPlay: (trackId: number, body: Record<string, unknown> = {}) =>
-    req<{ play_count: number }>(`/tracks/${trackId}/play`, {
-      method: "POST",
-      body: JSON.stringify(body),
-    }),
-  trackCount: (q: string) =>
-    req<{ count: number }>(`/tracks/count?q=${encodeURIComponent(q)}`),
-  keyStats: (signal?: AbortSignal) => req<KeyStats>("/tracks/key-stats", { signal }),
+  /** `within`: count only among the tracks that search selects (a Library view's scope). */
+  trackCount: (q: string, within?: string) =>
+    req<{ count: number }>(
+      `/tracks/count?q=${encodeURIComponent(q)}${within?.trim() ? `&within=${encodeURIComponent(within)}` : ""}`,
+    ),
+  /** `q`: the statistics of only the tracks that search selects; blank, every track. */
+  keyStats: (signal?: AbortSignal, q?: string) =>
+    req<KeyStats>(q?.trim() ? `/tracks/key-stats?q=${encodeURIComponent(q)}` : "/tracks/key-stats", { signal }),
 
   // artists
   listArtists: (opts?: {

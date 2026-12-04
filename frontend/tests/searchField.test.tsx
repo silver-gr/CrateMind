@@ -37,10 +37,12 @@ test("the clear button is a 24 px box with a soft hover, never an opaque block",
 });
 
 test("every page's plain search goes through SearchField, and the two main query bars share one wrapper", () => {
-  for (const file of ["pages/Glossary.tsx", "pages/PhraseFinder.tsx", "pages/SetBuilder.tsx", "components/library/LibraryArtists.tsx", "pages/Collections.tsx",
+  for (const file of ["pages/Glossary.tsx", "pages/SetBuilder.tsx", "components/library/LibraryArtists.tsx", "pages/Collections.tsx",
     "pages/UnifiedLibrary.tsx", "pages/CollectionProvenance.tsx", "pages/Recovery.tsx", "pages/CanonicalMetadata.tsx"]) {
     expect(read(file)).toContain("<SearchField");
   }
+  // Phrase Finder is a Library view since 2026-12-05: it lists the Library's own search, so it has no field of its own.
+  expect(read("pages/PhraseFinder.tsx")).not.toContain("<SearchField");
   const bar = "items-center gap-2 rounded-xl px-3 transition-[border-color,box-shadow] duration-(--cm-dur-fast) ease-out focus-within:border-cm-cyan/50 focus-within:ring-[3px] focus-within:ring-cm-cyan/15";
   expect(read("pages/Artists.tsx")).toContain(`glass flex h-9 flex-1 ${bar}`);
   // The Library's bar is the floating search since 2026-12-04: a round 40 px bar with the same focus glow.

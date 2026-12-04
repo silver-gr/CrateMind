@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import { SettingsLink } from "../components/SettingsLink";
 import { api } from "../lib/api";
 import type { KeyStats } from "../lib/types";
@@ -9,7 +8,7 @@ import { SectionHeader } from "../components/ui/SectionHeader";
 import { EmptyState } from "../components/ui/EmptyState";
 import { EmptyLibraryGate } from "../components/EmptyLibrary";
 import { Button, buttonVariants } from "../components/ui/button";
-import { PageHeader } from "../components/ui/PageHeader";
+import { ViewHead } from "../components/library/ViewHead";
 import { GlossaryLink } from "../components/GlossaryLink";
 import { Gauge } from "../components/ui/Gauge";
 import { KeyWheel } from "../components/ui/KeyWheel";
@@ -17,16 +16,19 @@ import { ALL_CAMELOT, CAMELOT_TO_MUSICAL, toCamelot, camelotCode, keyColor, neig
 import { cn } from "../lib/cn";
 import { KeyRound, ArrowRight, Compass, Music2, RefreshCw, TriangleAlert } from "../lib/icons";
 import { LoadingLine } from "../components/ui/LoadingLine";
+import { LIMIT_NOTE, narrowQuery, queryHasLimit, type LibraryViewProps } from "../lib/libraryViews";
 
 const fmt = (n: number) => n.toLocaleString("el-GR");
-const libraryUrl = (code: string) => `/library?q=${encodeURIComponent(`key:${code}`)}`;
 const NEIGHBOR_LABELS = ["Επόμενο στον κύκλο (+1)", "Προηγούμενο στον κύκλο (−1)", "Σχετικό major / minor"];
-const METRIC_CLASS = "p-2 [&_.text-4xl]:text-2xl [&_.text-sm]:text-xs [&_svg]:hidden sm:p-4 sm:[&_.text-4xl]:text-4xl sm:[&_.text-sm]:text-sm sm:[&_svg]:block";
+// The view's own width decides its layout (the Library's side panels take part of the window): `@xl/view` is 576 px.
+const METRIC_CLASS = "p-2 [&_.text-4xl]:text-2xl [&_.text-sm]:text-xs [&_svg]:hidden @xl/view:p-4 @xl/view:[&_.text-4xl]:text-4xl @xl/view:[&_.text-sm]:text-sm @xl/view:[&_svg]:block";
 
-function KeySelection({ code, counts, onSelect }: {
+function KeySelection({ code, counts, onSelect, onShow }: {
   code: string;
   counts: Record<string, number>;
   onSelect: (code: string) => void;
+  /** Shows the key's tracks in the Library's table. */
+  onShow: (code: string) => void;
 }) {
   const cam = toCamelot(code)!;
   const count = counts[code] ?? 0;
@@ -43,9 +45,9 @@ function KeySelection({ code, counts, onSelect }: {
         </div>
       </div>
       {count > 0 ? (
-        <Link to={libraryUrl(code)} className={cn(buttonVariants(), "w-full bg-cm-cyan text-cm-bg hover:bg-cm-cyan/85")}>
+        <Button className="w-full bg-cm-cyan text-cm-bg hover:bg-cm-cyan/85" onClick={() => onShow(code)}>
           Προβολή {fmt(count)} tracks <ArrowRight aria-hidden="true" />
-        </Link>
+        </Button>
       ) : (
         <Button disabled className="w-full">Δεν υπάρχουν tracks σε {code}</Button>
       )}
@@ -77,7 +79,8 @@ function KeySelection({ code, counts, onSelect }: {
   );
 }
 
-export default function KeyHarmony() {
+/** The Key & Harmony view of the Library: the keys of the tracks the Library's search shows (every track for a blank search). */
+export default function KeyHarmony({ query, onQuery }: LibraryViewProps) {
   const [stats, setStats] = useState<KeyStats | null>(null);
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -88,19 +91,25 @@ export default function KeyHarmony() {
     const controller = new AbortController();
     setLoading(true);
     setError(false);
-    api.keyStats(controller.signal).then((data) => {
+    api.keyStats(controller.signal, query).then((data) => {
       if (controller.signal.aborted) return;
       setStats(data);
       const mostCommon = ALL_CAMELOT.filter((code) => data.counts[code] > 0)
         .sort((a, b) => data.counts[b] - data.counts[a])[0];
-      setSelected((current) => current ?? mostCommon ?? null);
+      // A key the new search still holds stays chosen; otherwise its most common key.
+      setSelected((current) => (current && data.counts[current] > 0 ? current : mostCommon ?? current));
     }).catch(() => {
       if (!controller.signal.aborted) setError(true);
     }).finally(() => {
       if (!controller.signal.aborted) setLoading(false);
     });
     return () => controller.abort();
-  }, [revision]);
+  }, [revision, query]);
+
+  const scoped = query.trim() !== "";
+  // Only the first load blanks the view: a new search keeps the last numbers on screen (aria-busy) until its own land.
+  const cold = loading && stats === null;
+  const showKey = (code: string) => onQuery(narrowQuery(query, `key:${code}`));
 
   const distinct = Object.values(stats?.counts ?? {}).filter((count) => count > 0).length;
   const coverage = stats?.total ? stats.keyed / stats.total : 0;
@@ -108,23 +117,23 @@ export default function KeyHarmony() {
     .sort((a, b) => stats!.counts[b] - stats!.counts[a]);
 
   return (
-    <div className="flex h-full flex-col" aria-busy={loading}>
-      <PageHeader
-        icon={KeyRound}
+    <div className="flex min-h-0 flex-1 flex-col" aria-busy={loading}>
+      <ViewHead
         title="Key & Harmony"
-        subtitle="Εξερεύνησε τα keys σου και βρες αρμονικά ταιριάσματα."
-        className="px-4 sm:px-6"
+        subtitle={scoped
+          ? `Τα keys των tracks της αναζήτησης. Καθάρισε την αναζήτηση για όλη τη συλλογή.${queryHasLimit(query) ? ` ${LIMIT_NOTE}` : ""}`
+          : "Εξερεύνησε τα keys σου και βρες αρμονικά ταιριάσματα."}
         actions={<>
           <GlossaryLink id="key" />
           <Button variant="outline" size="sm" aria-label="Ανανέωση δεδομένων" disabled={loading} onClick={() => setRevision((r) => r + 1)}>
-            <RefreshCw aria-hidden="true" className={loading ? "motion-safe:animate-spin" : ""} /><span className="sr-only sm:not-sr-only">Ανανέωση</span>
+            <RefreshCw aria-hidden="true" className={loading ? "motion-safe:animate-spin" : ""} /><span>Ανανέωση</span>
           </Button>
         </>}
       />
 
-      {/* The body scrolls under the header's edge, never behind it: the header is see-through in the Mac app (the owner, 2026-12-04). */}
+      {/* One scroller of its own; its bottom padding keeps the last row clear of the Library's floating buttons. */}
       <div className="scroll-fade-y min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto max-w-7xl space-y-5 px-4 pt-5 pb-28 sm:px-6">
+      <div className="mx-auto max-w-7xl space-y-5 px-6 pt-5 pb-28">
         {error ? (
           <div role="alert">
             <EmptyState icon={TriangleAlert} title="Δεν φορτώθηκαν τα δεδομένα των keys" action={
@@ -135,14 +144,19 @@ export default function KeyHarmony() {
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-3 gap-2 sm:gap-3">
-              <MetricCard className={METRIC_CLASS} label={<><span className="sm:hidden">Σύνολο</span><span className="hidden sm:inline">Tracks στη συλλογή</span></>} value={fmt(stats?.total ?? 0)} icon={Music2} tone="cyan" loading={loading} />
-              <MetricCard className={METRIC_CLASS} label={<><span className="sm:hidden">Με key</span><span className="hidden sm:inline">Με αναγνωρίσιμο key</span></>} value={fmt(stats?.keyed ?? 0)} icon={KeyRound} tone="chartreuse" loading={loading} />
-              <MetricCard className={METRIC_CLASS} label={<><span className="sm:hidden">Keys</span><span className="hidden sm:inline">Διαφορετικά keys</span></>} value={`${distinct}/24`} icon={Compass} tone="violet" loading={loading} />
+            <div className="grid grid-cols-3 gap-2 @xl/view:gap-3">
+              <MetricCard className={METRIC_CLASS} label={<><span className="@xl/view:hidden">Σύνολο</span><span className="hidden @xl/view:inline">{scoped ? "Tracks στην αναζήτηση" : "Tracks στη συλλογή"}</span></>} value={fmt(stats?.total ?? 0)} icon={Music2} tone="cyan" loading={cold} />
+              <MetricCard className={METRIC_CLASS} label={<><span className="@xl/view:hidden">Με key</span><span className="hidden @xl/view:inline">Με αναγνωρίσιμο key</span></>} value={fmt(stats?.keyed ?? 0)} icon={KeyRound} tone="chartreuse" loading={cold} />
+              <MetricCard className={METRIC_CLASS} label={<><span className="@xl/view:hidden">Keys</span><span className="hidden @xl/view:inline">Διαφορετικά keys</span></>} value={`${distinct}/24`} icon={Compass} tone="violet" loading={cold} />
             </div>
 
-            {loading ? (
+            {cold ? (
               <LoadingLine label="Φόρτωση κατανομής keys…" />
+            ) : stats && stats.total === 0 && scoped ? (
+              // A search that matches nothing is not an empty library.
+              <EmptyState icon={KeyRound} title="Κανένα track δεν ταιριάζει με την αναζήτηση">
+                Άλλαξε ή καθάρισε την αναζήτηση για να δεις τα keys της συλλογής.
+              </EmptyState>
             ) : stats && stats.total === 0 ? (
               // No track at all: how to add music. (The older words stay for a state that could not be read.)
               <EmptyLibraryGate>
@@ -160,21 +174,21 @@ export default function KeyHarmony() {
               </EmptyState>
             ) : stats && (
               <>
-                <GlassPanel className="p-4 sm:p-5">
-                  <div className="flex flex-col gap-5 lg:flex-row lg:items-center">
-                    <div className="flex items-center gap-3 lg:max-w-72">
+                <GlassPanel className="p-4 @xl/view:p-5">
+                  <div className="flex flex-col gap-5 @4xl/view:flex-row @4xl/view:items-center">
+                    <div className="flex items-center gap-3 @4xl/view:max-w-72">
                       <Gauge value={coverage} size={60} tone="cyan" label={`${(coverage * 100).toLocaleString("el-GR", { maximumFractionDigits: 2 })}%`} className="shrink-0" />
-                      <div><h2 className="text-ui leading-5 font-semibold text-cm-text">Κάλυψη συλλογής</h2><p className="mt-1 text-xs leading-relaxed text-cm-muted">Metadata πρώτα· μετά το key στο οποίο συμφωνούν δύο από τις αναλύσεις CrateMind, djay και Traktor. Τα keys της ανάλυσης είναι εκτιμήσεις.</p></div>
+                      <div><h2 className="text-ui leading-5 font-semibold text-cm-text">{scoped ? "Κάλυψη αναζήτησης" : "Κάλυψη συλλογής"}</h2><p className="mt-1 text-xs leading-relaxed text-cm-muted">Metadata πρώτα· μετά το key στο οποίο συμφωνούν δύο από τις αναλύσεις CrateMind, djay και Traktor. Τα keys της ανάλυσης είναι εκτιμήσεις.</p></div>
                     </div>
-                    <dl className="grid flex-1 grid-cols-2 gap-4 sm:grid-cols-6">
+                    <dl className="grid flex-1 grid-cols-2 gap-4 @xl/view:grid-cols-3 @6xl/view:grid-cols-6">
                       {([["Από metadata", stats.metadata], ["Από djay", stats.djay], ["Από Traktor", stats.traktor ?? 0], ["Από ανάλυση ήχου", stats.analyzed], ["Χωρίς key", stats.missing], ["Μη αναγνωρίσιμη τιμή", stats.unrecognized]] as const).map(([label, value]) => (
                         <div key={label}><dt className="text-xs text-cm-muted">{label}</dt><dd className="mt-1 font-mono text-lg tabular-nums text-cm-text">{fmt(value)}</dd></div>
                       ))}
                     </dl>
                   </div>
                 </GlassPanel>
-                <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
-                  <GlassPanel strong className="min-w-0 p-4 sm:p-5">
+                <div className="grid items-start gap-5 @4xl/view:grid-cols-[minmax(0,1fr)_340px]">
+                  <GlassPanel strong className="min-w-0 p-4 @xl/view:p-5">
                     <SectionHeader right={<span className="text-xs text-cm-muted">{fmt(distinct)} από 24 keys</span>}>Τροχός Camelot</SectionHeader>
                     <p id="wheel-instructions" className="mb-4 text-sm text-cm-muted">
                       Διάλεξε key για να δεις τα tracks και τους αρμονικούς γείτονές του.
@@ -191,13 +205,13 @@ export default function KeyHarmony() {
                   </GlassPanel>
 
                   <div className="min-w-0">
-                    {selected && <KeySelection code={selected} counts={stats.counts} onSelect={setSelected} />}
+                    {selected && <KeySelection code={selected} counts={stats.counts} onSelect={setSelected} onShow={showKey} />}
                   </div>
                 </div>
 
-                <GlassPanel className="p-4 sm:p-5">
+                <GlassPanel className="p-4 @xl/view:p-5">
                   <SectionHeader>Keys ανά πλήθος tracks</SectionHeader>
-                  <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="grid gap-2 @xl/view:grid-cols-2 @4xl/view:grid-cols-3">
                     {ranked.map((code) => (
                       <button
                         key={code}

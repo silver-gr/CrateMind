@@ -2,6 +2,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { menuScreens } from "../src/lib/nativeMenu";
+import { libraryViews } from "../src/lib/libraryViews";
 
 const source = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
 
@@ -9,8 +10,8 @@ describe("native «Οθόνες» menu", () => {
   const groups = [
     { items: [{ to: "/dashboard", label: "Πίνακας" }] },
     { items: [{ to: "/library", label: "Αρχεία" }] },
-    { items: [{ to: "/tag", label: "Χαρακτηρισμός tracks" }, { to: "/energy-maps", label: "Χάρτης συναισθήματος" }] },
-    { items: [{ to: "/duplicates", label: "Διπλότυπα" }, { to: "/settings", label: "Ρυθμίσεις" }] },
+    { items: [{ to: "/tag", label: "Χαρακτηρισμός tracks" }, { to: "/sets", label: "Χτίσιμο set" }] },
+    { items: [{ to: "/settings", label: "Ρυθμίσεις" }] },
   ];
 
   test("it lists what the sidebar shows, then the pages every install has outside it, settings last", () => {
@@ -18,8 +19,7 @@ describe("native «Οθόνες» menu", () => {
       { route: "dashboard", label: "Πίνακας" },
       { route: "library", label: "Αρχεία" },
       { route: "tag", label: "Χαρακτηρισμός tracks" },
-      { route: "energy-maps", label: "Χάρτης συναισθήματος" },
-      { route: "duplicates", label: "Διπλότυπα" },
+      { route: "sets", label: "Χτίσιμο set" },
       { route: "artists", label: "Καλλιτέχνες" },
       { route: "history", label: "Ιστορικό" },
       { route: "glossary", label: "Λεξικό όρων" },
@@ -33,8 +33,32 @@ describe("native «Οθόνες» menu", () => {
     expect(menuScreens([]).map(s => s.route)).toEqual(["artists", "history", "glossary"]);
   });
 
-  test("the sidebar sends its own filtered list, and every route is one the menu may navigate to", () => {
-    expect(source("components/layout/Sidebar.tsx")).toContain("useNativeMenuScreens(menuScreens(groups));");
-    for (const screen of menuScreens(groups)) expect(screen.route).toMatch(/^[a-z0-9-]{1,32}$/);
+  test("the profile's views of «Αρχεία» follow «Αρχεία», by their old addresses and full names", () => {
+    expect(menuScreens(groups, libraryViews("dj")).slice(1, 7)).toEqual([
+      { route: "library", label: "Αρχεία" },
+      { route: "energy-maps", label: "Energy Maps" },
+      { route: "key-harmony", label: "Key & Harmony" },
+      { route: "phrase-finder", label: "Phrase Finder" },
+      { route: "names", label: "Καθαρισμός ονομάτων" },
+      { route: "duplicates", label: "Διπλότυπα" },
+    ]);
+    expect(menuScreens(groups, libraryViews("therapy")).slice(1, 6)).toEqual([
+      { route: "library", label: "Αρχεία" },
+      { route: "energy-maps", label: "Χάρτης συναισθήματος" },
+      { route: "tag-cloud", label: "Tag Cloud" },
+      { route: "names", label: "Καθαρισμός ονομάτων" },
+      { route: "duplicates", label: "Διπλότυπα" },
+    ]);
+    // Without «Αρχεία» in the list there is nothing for them to follow.
+    expect(menuScreens([], libraryViews("dj")).map(s => s.route)).toEqual(["artists", "history", "glossary"]);
+  });
+
+  test("the sidebar sends its own filtered list with the profile's views, and every route is one the menu may navigate to", () => {
+    expect(source("components/layout/Sidebar.tsx")).toContain("useNativeMenuScreens(menuScreens(groups, libraryViews(profile)));");
+    for (const profile of ["dj", "therapy"] as const) {
+      const screens = menuScreens(groups, libraryViews(profile));
+      expect(screens.length).toBeLessThanOrEqual(40);
+      for (const screen of screens) expect(screen.route).toMatch(/^[a-z0-9-]{1,32}$/);
+    }
   });
 });

@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { api } from './api';
 import type { LibraryProfile } from './prefs';
+import { viewHref, type LibraryViewId } from './libraryViews';
 
 export type BackendCapabilities = {
   identity: boolean;
@@ -57,6 +58,20 @@ export function canAccessRoute(capabilities: BackendCapabilities, path: string, 
   if (profile === 'therapy' && under(pathname, THERAPY_HIDDEN_ROUTES)) return false;
   if (profile === 'dj' && under(pathname, DJ_HIDDEN_ROUTES)) return false;
   return capabilities.identity || !under(pathname, IDENTITY_ROUTES);
+}
+
+/**
+ * Where the old address of a screen that is now a view of «Αρχεία» (lib/libraryViews.ts) leads: the view's address,
+ * with the parameters the old address was given (the names view's `section`, a search's `q`). An id the profile hides
+ * lands on the table, since the Library reads `view` per profile.
+ */
+export function viewAliasHref(id: LibraryViewId, search: string): string {
+  const given = new URLSearchParams(search);
+  const href = viewHref(id, given.get('q') ?? undefined);
+  given.delete('view');
+  given.delete('q');
+  const rest = given.toString();
+  return rest ? `${href}&${rest}` : href;
 }
 
 export function filterRoutes<T extends { to: string }>(items: T[], capabilities: BackendCapabilities, profile: LibraryProfile): T[] {

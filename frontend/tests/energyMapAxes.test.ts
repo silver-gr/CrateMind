@@ -129,7 +129,22 @@ describe("EnergyMaps source contract", () => {
     expect(dj).toContain("Κατανομή ενέργειας");
   });
 
-  test("the sidebar takes the map's title from the profile", () => {
-    expect(source("components/layout/Sidebar.tsx")).toContain("energyMapTitle(profile)");
+  test("the view switcher takes the map's title from the profile", () => {
+    expect(source("lib/libraryViews.ts")).toContain("energyMapTitle(profile)");
+  });
+
+  test("a Library view: every count is taken within the search, a click narrows it, and only the latest load lands", () => {
+    expect(page).toContain("export default function EnergyMaps({ query, onQuery }: LibraryViewProps)");
+    expect(page).not.toContain("PageHeader");
+    expect(page).not.toContain("useNavigate");
+    expect(page).toContain("api.trackCount(q, scope)");
+    expect(page).toContain("onQuery(narrowQuery(query, q))");
+    expect(page).toContain("if (id !== latest.current) return;");
+    expect(page).toContain("QUERY_SETTLE_MS");
+    expect(page).toContain("Κανένα κομμάτι σε αυτή την αναζήτηση");
+    // The view's width decides its layout, never the window's; the last panel ends clear of the floating buttons.
+    expect(page).not.toMatch(/\b(sm|md|lg|xl):/);
+    expect(page).toContain("@4xl/view:");
+    expect(page).toContain("pb-24");
   });
 });

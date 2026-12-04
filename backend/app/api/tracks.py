@@ -205,8 +205,9 @@ def search_tracks(
 
 
 @router.get("/count")
-def count_tracks(q: str = "", session: Session = Depends(get_session)):
-    return {"count": search.count(session, q)}
+def count_tracks(q: str = "", within: str = "", session: Session = Depends(get_session)):
+    """`within`: count only among the tracks that search selects (blank: the whole library)."""
+    return {"count": search.count(session, q, within)}
 
 
 @router.get("/folders")
@@ -234,10 +235,11 @@ def list_folders(session: Session = Depends(get_session)):
 
 
 @router.get("/key-stats")
-def key_stats(session: Session = Depends(get_session)):
+def key_stats(q: str = "", session: Session = Depends(get_session)):
+    """`q`: the statistics of only the tracks that search selects (blank: every track row)."""
     from ..services.musical_key import key_stats as summarize_keys
 
-    return summarize_keys(session)
+    return summarize_keys(session, q)
 
 
 @router.get("/structures")

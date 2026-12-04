@@ -82,7 +82,7 @@ cd backend && uv run pytest
    «Μεγαλύτερο break» («≈ 32 bars», from the measured structure, which hears only the bass). A fact that
    cannot be measured reads «άγνωστο». The queue «Χρειάζονται downbeat» (`needs_downbeat`) lists the tracks
    whose «Mix» says «Χρειάζεται downbeat».
-5. **Duplicates** → review and resolve duplicate groups (never auto-deletes). Besides identical files and
+5. **Duplicates** (a view of the Library, «Αρχεία» › «Διπλότυπα»; the old `/duplicates` address leads there) → review and resolve duplicate groups (never auto-deletes). Besides identical files and
    same artist/title at a similar length, it finds the same recording by audio fingerprint when the titles
    match: a preview of a full track, «&»/«vs»/«feat» credit spellings, «Unknown Artist» copies. A remix, edit
    or dub, or a long mix that opens with a track, is not flagged; a group you resolved or ignored stays decided.

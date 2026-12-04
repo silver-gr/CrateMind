@@ -1,6 +1,6 @@
 import { lazy, Suspense } from "react";
 import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
-import { CapabilitiesProvider, canAccessRoute, useCapabilities } from "../lib/capabilities";
+import { CapabilitiesProvider, canAccessRoute, useCapabilities, viewAliasHref } from "../lib/capabilities";
 import AppShell from "../components/layout/AppShell";
 import { PageTransition } from "../components/ui/PageTransition";
 import { FirstRun } from "../components/FirstRun";
@@ -9,6 +9,7 @@ import { SettingsRoute } from "../components/SettingsDialog";
 import { useFirstRunOpen } from "../lib/firstRun";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { usePref } from "../lib/prefs";
+import type { LibraryViewId } from "../lib/libraryViews";
 
 const CollectionProvenance = lazy(() => import("../pages/CollectionProvenance"));
 const Recovery = lazy(() => import("../pages/Recovery"));
@@ -16,18 +17,20 @@ const Collections = lazy(() => import("../pages/Collections"));
 const CanonicalMetadata = lazy(() => import("../pages/CanonicalMetadata"));
 const UnifiedLibrary = lazy(() => import("../pages/UnifiedLibrary"));
 const Dashboard = lazy(() => import("../pages/Dashboard"));
-const Duplicates = lazy(() => import("../pages/Duplicates"));
 const Library = lazy(() => import("../pages/Library"));
 const SetBuilder = lazy(() => import("../pages/SetBuilder"));
 const TaggingQueue = lazy(() => import("../pages/TaggingQueue"));
 const Artists = lazy(() => import("../pages/Artists"));
-const EnergyMaps = lazy(() => import("../pages/EnergyMaps"));
-const KeyHarmony = lazy(() => import("../pages/KeyHarmony"));
-const TagCloud = lazy(() => import("../pages/TagCloud"));
-const PhraseFinder = lazy(() => import("../pages/PhraseFinder"));
 const PlayHistory = lazy(() => import("../pages/PlayHistory"));
 const Glossary = lazy(() => import("../pages/Glossary"));
-const Names = lazy(() => import("../pages/Names"));
+
+/**
+ * The old address of a screen that is now a view of «Αρχεία» redirects to the view (`viewAliasHref`), still behind
+ * `canAccessRoute` on the old path. The command palette and the Mac «Οθόνες» menu still point at these addresses.
+ */
+function ViewAlias({ id }: { id: LibraryViewId }) {
+  return <Navigate to={viewAliasHref(id, useLocation().search)} replace />;
+}
 
 function AppContent() {
   const location = useLocation();
@@ -61,14 +64,14 @@ function AppContent() {
             <Route path="/sets" element={<SetBuilder />} />
             <Route path="/history" element={<PlayHistory />} />
             <Route path="/flow" element={<Navigate to="/library" replace />} />
-            <Route path="/energy-maps" element={<EnergyMaps />} />
-            <Route path="/key-harmony" element={<KeyHarmony />} />
-            <Route path="/tag-cloud" element={<TagCloud />} />
-            <Route path="/phrase-finder" element={<PhraseFinder />} />
-            <Route path="/duplicates" element={<Duplicates />} />
+            <Route path="/energy-maps" element={<ViewAlias id="energy" />} />
+            <Route path="/key-harmony" element={<ViewAlias id="key" />} />
+            <Route path="/tag-cloud" element={<ViewAlias id="tags" />} />
+            <Route path="/phrase-finder" element={<ViewAlias id="phrases" />} />
+            <Route path="/duplicates" element={<ViewAlias id="duplicates" />} />
             <Route path="/settings" element={<SettingsRoute />} />
             <Route path="/glossary" element={<Glossary />} />
-            <Route path="/names" element={<Names />} />
+            <Route path="/names" element={<ViewAlias id="names" />} />
           </Routes> : (
             <div className="p-6 text-sm text-cm-text">
               <p>Αυτή η σελίδα δεν είναι διαθέσιμη σε αυτό το προφίλ ή σε αυτή την εγκατάσταση.</p>

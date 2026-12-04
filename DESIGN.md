@@ -189,7 +189,7 @@ flowchart TD
   - *Εγκεκριμένα που δεν παίχτηκαν* (`status:approved never_played`)
   - *Νέα χωρίς χαρακτηρισμό* (`untagged` → άμεση μετάβαση στον «Χαρακτηρισμό tracks»)
   - *Υποψήφια με μεγάλα breaks* (`break:long`)
-  - *Διπλότυπα* (Duplicates review)
+  - *Διπλότυπα* (Duplicates review, the Library's «Διπλότυπα» view: `/library?view=duplicates`)
 
 ### 3. The Match Review Comparison Desk
 - **Μορφή:** Side-by-side γραφείο σύγκρισης ([SoundCloudReviewDrawer.tsx](frontend/src/components/SoundCloudReviewDrawer.tsx)).

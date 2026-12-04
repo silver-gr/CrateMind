@@ -8,20 +8,15 @@ import { useCapabilities, visibleNavGroups } from "../../lib/capabilities";
 import { usePref } from "../../lib/prefs";
 import { menuScreens, useNativeMenuScreens } from "../../lib/nativeMenu";
 import { toolsHeading } from "../../lib/profileCopy";
-import { energyMapTitle } from "../../lib/energyMapAxes";
+import { libraryViews } from "../../lib/libraryViews";
 import { cn } from "../../lib/cn";
 import MetallicPaint from "../ui/MetallicPaint";
 import { useTheme } from "../../lib/theme";
 import { hasOpenSurface } from "../../lib/keyboardGuard";
 import {
-  AudioWaveform,
-  BarChart3,
-  Boxes,
   CloudDownload,
   FileAudio,
   GitBranch,
-  Hash,
-  KeyRound,
   Layers,
   LayoutDashboard,
   ListMusic,
@@ -29,7 +24,6 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Tags,
-  Pencil,
 } from "../../lib/icons";
 
 type SubItem = { to: string; label: string; short: string; icon: typeof LayoutDashboard };
@@ -42,6 +36,8 @@ type Item = {
 };
 type Group = { heading?: string; tools?: boolean; items: Item[] }; // `tools`: heading follows the profile
 
+// Energy Maps, Key & Harmony, Tag Cloud, Phrase Finder, «Καθαρισμός ονομάτων» and «Διπλότυπα» are views of «Αρχεία»
+// (lib/libraryViews.ts, the owner's choice before 1.0), so the bar lists only the pages that stand on their own.
 const GROUPS: Group[] = [
   { items: [{ to: "/dashboard", label: "Πίνακας", short: "Πίνακας", icon: LayoutDashboard }] },
   {
@@ -68,17 +64,11 @@ const GROUPS: Group[] = [
     items: [
       { to: "/tag", label: "Χαρακτηρισμός tracks", short: "Tagging", icon: Tags },
       { to: "/sets", label: "Χτίσιμο set", short: "Sets", icon: ListMusic },
-      { to: "/energy-maps", label: "Energy Maps", short: "Energy", icon: BarChart3 },
-      { to: "/key-harmony", label: "Key & Harmony", short: "Key", icon: KeyRound },
-      { to: "/tag-cloud", label: "Tag Cloud", short: "Tags", icon: Hash },
-      { to: "/phrase-finder", label: "Phrase Finder", short: "Phrases", icon: AudioWaveform },
     ],
   },
   {
     heading: "Διαχείριση",
     items: [
-      { to: "/duplicates", label: "Διπλότυπα", short: "Διπλότυπα", icon: Boxes },
-      { to: "/names", label: "Καθαρισμός ονομάτων", short: "Ονόματα", icon: Pencil },
       { to: "/settings", label: "Ρυθμίσεις", short: "Ρυθμίσεις", icon: SettingsIcon },
     ],
   },
@@ -147,13 +137,10 @@ export default function Sidebar({ onPlacement }: { onPlacement?: (placement: Nav
   const capabilities = useCapabilities();
   const [profile] = usePref("libraryProfile");
   const groups = visibleNavGroups(GROUPS, capabilities, profile).map(group =>
-    group.tools ? {
-      ...group,
-      heading: toolsHeading(profile),
-      items: group.items.map(item => item.to === "/energy-maps" ? { ...item, label: energyMapTitle(profile), short: profile === "therapy" ? "Συναίσθημα" : item.short } : item),
-    } : group);
-  // The macOS «Οθόνες» menu offers the same pages, under the same names (lib/nativeMenu.ts).
-  useNativeMenuScreens(menuScreens(groups));
+    group.tools ? { ...group, heading: toolsHeading(profile) } : group);
+  // The macOS «Οθόνες» menu offers the same pages, under the same names, and the profile's views of «Αρχεία»
+  // (lib/nativeMenu.ts).
+  useNativeMenuScreens(menuScreens(groups, libraryViews(profile)));
 
   // One flag shows and hides the bar (lib/navBarState.ts): the top bar's button, Cmd+B and Set Builder's «Εστίαση στο set».
   const hidden = useNavBarHidden();

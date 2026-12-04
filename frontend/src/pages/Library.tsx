@@ -27,6 +27,9 @@ import LibrarySets from "../components/library/LibrarySets";
 import { LibraryDrawer } from "../components/library/LibraryDrawer";
 import { LIBRARY_PANEL_STATIC_QUERY, LIBRARY_PANEL_TAB_LABELS, LibrarySidePanel } from "../components/library/LibrarySidePanel";
 import { PanelTabs } from "../components/library/PanelTabs";
+import { LibraryViewSwitch } from "../components/library/LibraryViewSwitch";
+import { LibraryViewBody } from "../components/library/LibraryViewBody";
+import { libraryView, libraryViews, type LibraryViewId } from "../lib/libraryViews";
 import { DeckMatchFabs, FAB, FAB_PLAIN } from "../components/library/DeckMatchFabs";
 import { NamesQuickFilters } from "../components/NamesQuickFilters";
 import { TagCloudBody, useTagList } from "../components/TagCloudBody";
@@ -123,6 +126,11 @@ export default function Library() {
   const [toolbarTab, setToolbarTab] = usePref("libraryToolbarTab");
   const [profile] = usePref("libraryProfile");
   const isDj = profile === "dj";
+  // The view drawn in the table's place (`?view=`); the table for none, an unknown id, or one this profile hides.
+  const libView = libraryView(params.get("view"), profile);
+  const inView = libView !== "table";
+  // Energy, Key, Tags and Phrases read the Library's search, so its controls stay with them; the others ignore it.
+  const viewUsesQuery = !inView || libraryViews(profile).some(item => item.id === libView && item.usesQuery);
   const [tab, setTab] = useState<SidebarTab>(() => {
     const initial = params.get("tab");
     return initial === "crates" || initial === "sets" ? initial : "track";
@@ -182,6 +190,12 @@ export default function Library() {
   const tableBox = useRef<HTMLDivElement>(null);
   // The floating search is a round button until it has the focus (a click, or anything that focuses its field).
   const [searchOpen, setSearchOpen] = useState(false);
+  // A view that ignores the search hides its controls: the search folds and the «Ετικέτες» drawer closes with them.
+  useEffect(() => {
+    if (viewUsesQuery) return;
+    setSearchOpen(false);
+    setDrawer(current => (current === "tags" ? null : current));
+  }, [viewUsesQuery]);
   // The tools button keeps its bar open after a press (a touch has no hover); another press closes it.
   const [toolsPinned, setToolsPinned] = useState(false);
   // The floating layer's own height, for the room the table leaves after its last row.
@@ -450,15 +464,37 @@ export default function Library() {
     void loadSoundCloudSummary();
   }, [loadSoundCloudSummary]);
 
-  const runQuery = (q: string) => setParams(q ? { q } : {});
+  /* A search writes `q` and keeps every param it does not own (`view`, a view's own `section`). A view that reads the
+     search stays; from one that ignores it (names, duplicates) a new search returns to the table, where it shows. */
+  const searchParams = useCallback((q: string, keepView: boolean) => (current: URLSearchParams) => {
+    const next = new URLSearchParams(current);
+    if (q) next.set("q", q); else next.delete("q");
+    // Back to the table: the names view's own `section` goes with the view.
+    if (!keepView) { next.delete("view"); next.delete("section"); }
+    return next;
+  }, []);
+  const runQuery = (q: string) => setParams(searchParams(q, viewUsesQuery));
+  // A view's own link into the list: the search runs and the table comes back.
+  const queryFromView = useCallback((q: string) => setParams(searchParams(q, false)), [setParams, searchParams]);
+  // The switcher: only `view` changes (and the names view's `section` goes when it is left), so the search stays.
+  // A press on the option already shown adds no history entry.
+  const showView = useCallback((id: LibraryViewId | "table") => {
+    if (id === libView) return;
+    setParams(current => {
+      const next = new URLSearchParams(current);
+      if (id === "table") next.delete("view"); else next.set("view", id);
+      if (id !== "names") next.delete("section");
+      return next;
+    });
+  }, [setParams, libView]);
   // An artist row swaps the positive `artist:` token of the applied query; the current artist removes it.
   // Stable per applied query, so the memoized tab does not redraw on every keystroke.
   const openArtist = useCallback(
     (name: string) => {
       const next = toggleFieldValue(appliedQuery, "artist", name);
-      setParams(next ? { q: next } : {});
+      setParams(searchParams(next, viewUsesQuery));
     },
-    [appliedQuery, setParams],
+    [appliedQuery, setParams, searchParams, viewUsesQuery],
   );
 
   const select = useCallback(async (id: number) => {
@@ -642,6 +678,7 @@ export default function Library() {
     function onKey(e: KeyboardEvent) {
       if (isTypingTarget(e.target)) return;
       if (e.key !== "j" && e.key !== "k") return;
+      if (inView) return; // the list is not on show
       const selectedId = selected?.track.id;
       const idx = view.findIndex((t) => t.id === selectedId);
       // The selected track sits in a collapsed group: step to the next/previous visible one.
@@ -664,11 +701,12 @@ export default function Library() {
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [view, grouped, selected, select]);
+  }, [view, grouped, selected, select, inView]);
 
   // Controller browse (lib/browseTarget.ts): the cursor selects + scrolls; Load hold adds to the active set.
+  // In a view the table is hidden, so the list offers no rows: the knob and a Load hold do nothing there.
   const browse = useBrowseList("library", {
-    rows: () => view,
+    rows: () => (inView ? [] : view),
     stepFromMissing: (trackId, delta) =>
       grouped ? stepVisible(grouped.order, new Set(view.map(t => t.id)), trackId, delta) : null,
     onCursor: (track, index) => { selectFromUser(track.id); tableRef.current?.scrollToIndex(index); },
@@ -683,7 +721,8 @@ export default function Library() {
   useEffect(() => { setActiveSet(activeSetId !== null && activeSetTitle !== null ? { id: activeSetId, title: activeSetTitle } : null); }, [activeSetId, activeSetTitle]);
   const [bulkRequest, setBulkRequest] = useState(0);
   // The bulk bar shows while rows are selected; a new selection always starts on «Επιλεγμένα», never on «Όλα».
-  const bulkShown = selectedIds.size > 0;
+  // Never in a view: the selection is kept for the return to the table, its bar is not shown over another screen.
+  const bulkShown = selectedIds.size > 0 && !inView;
   useEffect(() => { if (bulkShown) setBulkRequest(n => n + 1); }, [bulkShown]);
   // Its height, for the floating row to stand over it and the table to leave it room.
   const bulkBox = useRef<HTMLElement>(null);
@@ -853,7 +892,7 @@ export default function Library() {
   const floatLayer = (
     <div ref={floatBox} data-library-float className="pointer-events-none absolute inset-x-3 z-30 flex flex-col items-end gap-2"
       style={{ bottom: `calc(12px + ${NAV_RISE})` }}>
-      {presetsOpen && (
+      {presetsOpen && viewUsesQuery && (
         <section id="library-presets-bar" aria-label="Έτοιμα φίλτρα" data-presets-bar style={{ marginBottom: bulkShown ? searchLift + 40 : 0 }}
           className={cn("cm-nav-panel pointer-events-auto flex max-w-full flex-wrap items-center justify-end gap-1.5 rounded-2xl border border-cm-contrast/10 bg-cm-bg-2/90 p-2 shadow-cm-3 backdrop-blur-xl", FADE_IN)}>
           {libraryPresets().map((preset) => (
@@ -871,7 +910,9 @@ export default function Library() {
         </section>
       )}
       <div ref={fabsRow} data-library-fabs className="relative flex w-full items-center justify-end gap-2">
-            <form
+            {/* The search, the ready filters, the tags and the deck buttons stand only where the search decides what
+                shows: over the table and over a view that reads it. The tools button always stands. */}
+            {viewUsesQuery && <form
               data-library-search={searchOpen ? "open" : "closed"}
               onSubmit={(e) => {
                 e.preventDefault();
@@ -926,22 +967,22 @@ export default function Library() {
                 )}
               </div>
               </SuggestionsAnchor>
-            </form>
-        <Tip side="top" text="Έτοιμα φίλτρα">
+            </form>}
+        {viewUsesQuery && <Tip side="top" text="Έτοιμα φίλτρα">
           <button type="button" aria-label="Έτοιμα φίλτρα" aria-expanded={presetsOpen} aria-controls={presetsOpen ? "library-presets-bar" : undefined}
             onClick={() => setToolbarTab(toggleToolbarTab(toolbarTab, "presets"))} className={cn(FAB, FAB_PLAIN, "w-10")}>
             <ListFilter aria-hidden="true" className="size-4" />
           </button>
-        </Tip>
+        </Tip>}
         {isDj && (
-          <Tip side="top" text="Ετικέτες">
+          viewUsesQuery && <Tip side="top" text="Ετικέτες">
             <button ref={tagsButtonRef} type="button" aria-label="Ετικέτες" aria-expanded={drawer === "tags"} aria-controls="library-tags-drawer"
               onClick={() => toggleDrawer("tags")} className={cn(FAB, FAB_PLAIN, "w-10")}>
               <Hash aria-hidden="true" className="size-4" />
             </button>
           </Tip>
         )}
-        <DeckMatchFabs query={appliedQuery} onApply={runQuery} />
+        {viewUsesQuery && <DeckMatchFabs query={appliedQuery} onApply={runQuery} />}
         {/* The tools: their bar opens in the row, to the button's left, while the pointer is on either, while one of its
             lists is open, or after a press on the button (which also closes it). Closed, its controls are out of reach. */}
         <div data-library-tools className="group/tools pointer-events-auto flex items-center">
@@ -1024,8 +1065,15 @@ export default function Library() {
           returnFocus={() => suggest.inputRef.current}
         />
         </PageLeftRail>
+        {/* The table's column: the view switcher over it (never over the side panels), then the table or a view. */}
+        <div data-library-column className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <div data-library-views className="flex shrink-0 items-center overflow-x-auto px-3 py-1.5 [scrollbar-width:none]">
+          <LibraryViewSwitch value={libView} profile={profile} onChange={showView} className="shrink-0" />
+        </div>
         <div ref={tableBox} className="relative flex min-h-0 min-w-0 flex-1">
-        <div className="min-h-0 min-w-0 flex-1" {...browse.bind}>
+        {/* While a view shows, the table stays mounted (its scroll place and selection survive) but is out of sight,
+            out of reach and out of the flow; the view is drawn in its place. */}
+        <div className={cn("min-h-0 min-w-0 flex-1", inView && "invisible absolute inset-0")} inert={inView} aria-hidden={inView || undefined} data-library-table {...browse.bind}>
           <TrackTable
             ref={tableRef}
             tracks={view}
@@ -1051,12 +1099,18 @@ export default function Library() {
             endRoom={24 + Math.max(40, floatHeight) + (bulkShown ? 40 + searchLift : 0)}
           />
         </div>
+        {inView && (
+          <div data-library-view={libView} className="@container/view flex min-h-0 min-w-0 flex-1 flex-col">
+            <LibraryViewBody view={libView} query={appliedQuery} rows={sorted} rowsLoading={loading} onQuery={queryFromView} onOpenTrack={selectFromUser} />
+          </div>
+        )}
         {/* The list's keys, at the table's top right under its head row (the owner, 2026-12-04; on the toolbar before). */}
-        <span aria-hidden data-list-keys className="pointer-events-none absolute top-11 right-5 z-20 hidden items-center gap-1 whitespace-nowrap rounded-md bg-cm-bg-2/70 px-1.5 py-1 text-2xs text-cm-muted backdrop-blur-sm @min-[48rem]:inline-flex">
+        {!inView && <span aria-hidden data-list-keys className="pointer-events-none absolute top-11 right-5 z-20 hidden items-center gap-1 whitespace-nowrap rounded-md bg-cm-bg-2/70 px-1.5 py-1 text-2xs text-cm-muted backdrop-blur-sm @min-[48rem]:inline-flex">
           <Kbd>J ↓</Kbd><Kbd>K ↑</Kbd> πλοήγηση
-        </span>
+        </span>}
         {floatLayer}
         {bulkBar}
+        </div>
         </div>
         </div>
 
@@ -1115,9 +1169,6 @@ export default function Library() {
                       }),
                     ]);
                   }}
-                  onAddToSet={
-                    activeSetId !== null ? () => addToActiveSet(selected.track.id) : undefined
-                  }
                   onLoadDeck={(deck) => loadOnDeck(deck, selected.track)}
                   onReviewSoundCloud={providerWorkflows ? () => setSoundCloudReviewOpen(true) : undefined}
                   flowFinder={isDj ? { open: drawer === "flow", controls: "library-flow-drawer", onToggle: () => toggleDrawer("flow"), buttonRef: flowButtonRef } : undefined}

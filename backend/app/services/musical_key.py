@@ -118,9 +118,10 @@ def normalized_effective_key(tag: str | None, djay: str | None, analyzed: str | 
     return to_camelot(effective_key(tag, djay, analyzed, confidence, method, traktor))
 
 
-def key_stats(session: Session) -> dict:
+def key_stats(session: Session, q: str = "") -> dict:
     """One grouped query; preserve the distinction between absent and unknown. `source` counts whose spelling
-    is shown (`resolve_key`)."""
+    is shown (`resolve_key`). With `q`, only the tracks that search selects (its `limit:N` included); blank,
+    every track row, missing ones too."""
     result = {
         "total": 0, "keyed": 0, "missing": 0, "unrecognized": 0,
         "metadata": 0, "djay": 0, "traktor": 0, "analyzed": 0, "counts": dict.fromkeys(ALL_CAMELOT, 0),
@@ -128,9 +129,14 @@ def key_stats(session: Session) -> dict:
     own_first = case(
         (and_(Track.key_analyzed_method.in_(CALIBRATED_KEY_METHODS),
               Track.key_analyzed_confidence >= OWN_KEY_MIN_CONFIDENCE), 1), else_=0)
+    stmt = select(Track.key_text, Track.key_djay, Track.key_analyzed, Track.key_traktor, own_first, func.count())
+    if q.strip():
+        from . import search  # search imports this module
+
+        matching = search._build_query(session, q).with_only_columns(Track.id).subquery()
+        stmt = stmt.where(Track.id.in_(select(matching.c.id)))
     groups = session.exec(
-        select(Track.key_text, Track.key_djay, Track.key_analyzed, Track.key_traktor, own_first, func.count())
-        .group_by(Track.key_text, Track.key_djay, Track.key_analyzed, Track.key_traktor, own_first)
+        stmt.group_by(Track.key_text, Track.key_djay, Track.key_analyzed, Track.key_traktor, own_first)
     ).all()
     sure_method = next(iter(CALIBRATED_KEY_METHODS))
     for tag, djay, analyzed, traktor, own, count in groups:

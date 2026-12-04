@@ -22,7 +22,7 @@ export function NameCorrection({ artist, title, busy, onSave, onCancel, artistLa
 
   return (
     <form
-      className="mt-2 grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+      className="mt-2 grid gap-2 @2xl/view:grid-cols-[1fr_1fr_auto] @2xl/view:items-end"
       onSubmit={event => {
         event.preventDefault();
         if (value && !busy) onSave(value.artist, value.title);

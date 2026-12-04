@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "../lib/api";
 import { usePlayer, type DeckId } from "../lib/player";
@@ -32,10 +32,12 @@ import {
 } from "./ui/command";
 import { Kbd } from "./ui/KeyboardHint";
 import { openSettingsHref } from "../lib/settingsWindow";
+import { viewFromLibraryHref } from "../lib/libraryViews";
 import { noteWindowOpen } from "../lib/openWindows";
 import { scanForNewMusic } from "../lib/jobRun";
 import {
   Archive,
+  AudioWaveform,
   UserRound,
   BarChart3,
   BookOpen,
@@ -71,11 +73,14 @@ export const NAV = [
   { to: "/tag", label: "Χαρακτηρισμός tracks", icon: Tags },
   { to: "/sets", label: "Χτίσιμο set", icon: ListMusic },
   { to: "/library?panel=history", label: "Ιστορικό", icon: HistoryIcon },
-  { to: "/energy-maps", label: "Energy Maps", icon: BarChart3 },
-  { to: "/key-harmony", label: "Key & Harmony", icon: KeyRound },
-  { to: "/tag-cloud", label: "Tag Cloud", icon: Hash },
-  { to: "/duplicates", label: "Διπλότυπα", icon: Boxes },
-  { to: "/names", label: "Καθαρισμός ονομάτων", icon: Pencil },
+  // Views of «Αρχεία» (lib/libraryViews.ts), reached by their old addresses, which redirect to the view, so the profile
+  // filter below still works on them.
+  { to: "/energy-maps", label: "Energy Maps", icon: BarChart3, keywords: ["ενέργεια", "energy", "χάρτης", "συναίσθημα"] },
+  { to: "/key-harmony", label: "Key & Harmony", icon: KeyRound, keywords: ["τονικότητα", "key", "camelot", "αρμονία"] },
+  { to: "/tag-cloud", label: "Tag Cloud", icon: Hash, keywords: ["ετικέτες", "tags", "σύννεφο"] },
+  { to: "/phrase-finder", label: "Phrase Finder", icon: AudioWaveform, keywords: ["φράσεις", "phrase", "δομή", "structure"] },
+  { to: "/duplicates", label: "Διπλότυπα", icon: Boxes, keywords: ["duplicates", "ίδια", "μετακινημένα"] },
+  { to: "/names", label: "Καθαρισμός ονομάτων", icon: Pencil, keywords: ["ονόματα", "names", "καθαρά ονόματα", "τίτλοι"] },
   { to: "/settings", label: "Ρυθμίσεις", icon: SettingsIcon },
 ];
 
@@ -164,6 +169,7 @@ export default function CommandPalette() {
   const [open, setOpen] = useState(false);
   useEffect(() => { noteWindowOpen("palette", open); return () => noteWindowOpen("palette", false); }, [open]);
   const navigate = useNavigate();
+  const here = useLocation();
   const capabilities = useCapabilities();
   const [profile] = usePref("libraryProfile");
   const nav = filterRoutes(NAV, capabilities, profile)
@@ -216,7 +222,7 @@ export default function CommandPalette() {
   function go(to: string) {
     setOpen(false);
     // «Ρυθμίσεις» and «Επιλογή φόντου» open the Settings window over the page instead of leaving it.
-    if (!openSettingsHref(to)) navigate(to);
+    if (!openSettingsHref(to)) navigate(viewFromLibraryHref(to, here.pathname, here.search));
   }
 
   return (

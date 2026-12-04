@@ -1,0 +1,100 @@
+import { AudioWaveform, BarChart3, Boxes, Hash, KeyRound, Pencil } from "./icons";
+import { energyMapTitle } from "./energyMapAxes";
+import type { LibraryProfile } from "./prefs";
+import type { Track } from "./types";
+
+/** The screens that live inside the Library, drawn in the place of its track table (`/library?view=<id>`). */
+export type LibraryViewId = "energy" | "key" | "tags" | "phrases" | "names" | "duplicates";
+
+export interface LibraryViewInfo {
+  id: LibraryViewId;
+  /** The screen's full name, as the page was called. */
+  label: string;
+  /** One word for the switcher. */
+  short: string;
+  icon: typeof Hash;
+  /** The screen's old address, which still redirects to the view. */
+  route: string;
+  /** The view counts or lists only what the Library's search shows, so the search controls stay with it. */
+  usesQuery: boolean;
+}
+
+/** The table's own entry in the switcher. */
+export const TABLE_VIEW_LABEL = "Κομμάτια";
+
+const VIEWS: readonly LibraryViewInfo[] = [
+  { id: "energy", label: "Energy Maps", short: "Energy", icon: BarChart3, route: "/energy-maps", usesQuery: true },
+  { id: "key", label: "Key & Harmony", short: "Key", icon: KeyRound, route: "/key-harmony", usesQuery: true },
+  { id: "tags", label: "Tag Cloud", short: "Tags", icon: Hash, route: "/tag-cloud", usesQuery: true },
+  { id: "phrases", label: "Phrase Finder", short: "Phrases", icon: AudioWaveform, route: "/phrase-finder", usesQuery: true },
+  { id: "names", label: "Καθαρισμός ονομάτων", short: "Ονόματα", icon: Pencil, route: "/names", usesQuery: false },
+  { id: "duplicates", label: "Διπλότυπα", short: "Διπλότυπα", icon: Boxes, route: "/duplicates", usesQuery: false },
+];
+
+/** Which views each library profile has, in the switcher's order. In the DJ profile the tags stay the «Ετικέτες» drawer. */
+const PROFILE_VIEWS: Record<LibraryProfile, readonly LibraryViewId[]> = {
+  dj: ["energy", "key", "phrases", "names", "duplicates"],
+  therapy: ["energy", "tags", "names", "duplicates"],
+};
+
+/** The profile's views; the energy view takes the profile's name for it. */
+export function libraryViews(profile: LibraryProfile): LibraryViewInfo[] {
+  return PROFILE_VIEWS[profile].map(id => {
+    const view = VIEWS.find(item => item.id === id)!;
+    if (id !== "energy") return view;
+    return { ...view, label: energyMapTitle(profile), short: profile === "therapy" ? "Συναίσθημα" : view.short };
+  });
+}
+
+/** The view a `?view=` value names: the table for none, an unknown id, or an id this profile does not have. */
+export function libraryView(param: string | null | undefined, profile: LibraryProfile): LibraryViewId | "table" {
+  return PROFILE_VIEWS[profile].find(id => id === param) ?? "table";
+}
+
+/** The view's address, with the Library search it should open on. */
+export function viewHref(id: LibraryViewId, query?: string): string {
+  const params = new URLSearchParams({ view: id });
+  if (query?.trim()) params.set("q", query.trim());
+  return `/library?${params.toString()}`;
+}
+
+/** Where the command palette sends a view's old address: from the Library itself straight to the view, keeping the
+ *  Library's params (its search, so a counting view counts it, and the page stays mounted; the names view's `section`
+ *  only for that view, as the switcher does); anywhere else, the old address, which redirects. */
+export function viewFromLibraryHref(to: string, pathname: string, search: string): string {
+  const view = pathname === "/library" ? VIEWS.find(item => item.route === to) : undefined;
+  if (!view) return to;
+  const params = new URLSearchParams(search);
+  params.set("view", view.id);
+  if (view.id !== "names") params.delete("section");
+  return `/library?${params.toString()}`;
+}
+
+/** The present search narrowed by one more term: the query, a space, the term; the term alone for a blank query.
+ *  A bare `OR` at the query's end is dropped (the search ignores it), so it never joins the term. */
+export function narrowQuery(query: string, term: string): string {
+  const base = query.trim().replace(/(?:^|\s+)OR$/, "").trim();
+  return base ? `${base} ${term}` : term;
+}
+
+/** Whether the search holds a `limit:N` (the search keeps only a positive whole number). */
+export function queryHasLimit(query: string): boolean {
+  return /(?:^|\s)-?limit:0*[1-9]\d*(?=\s|$)/i.test(query);
+}
+
+/** A view counts within the search, its `limit:` included, but a click narrows the search, where the limit applies after
+ *  the narrowing: the list can then hold more tracks than the count showed. The views say so. */
+export const LIMIT_NOTE = "Η αναζήτηση έχει limit:, οπότε ένα κλικ εδώ φέρνει έως τόσα κομμάτια από όλη τη συλλογή, όχι μόνο όσα μετρήθηκαν.";
+
+/** What the Library hands a view. */
+export interface LibraryViewProps {
+  /** The Library's applied search. */
+  query: string;
+  /** The Library's own list for it, in the table's order (at most the list cap). */
+  rows: readonly Track[];
+  rowsLoading: boolean;
+  /** Runs `q` as the Library's search and returns to the table. */
+  onQuery: (q: string) => void;
+  /** Opens the track in the Library's inspector without leaving the view. */
+  onOpenTrack: (id: number) => void;
+}

@@ -614,14 +614,24 @@ def ids(session: Session, query: str) -> list[int]:
     return list(session.execute(stmt.with_only_columns(Track.id)).scalars().all())
 
 
-def count(session: Session, query: str) -> int:
+def _among(session: Session, within: str):
+    """Criterion: the track is one of those the search `within` selects (its `limit:N` included).
+    The ids are read first, never a subquery: two searches with free text in one statement
+    would share the FTS bind names (`fts_include`), and the last value would silently win."""
+    return ids_in(Track.id, ids(session, within))
+
+
+def count(session: Session, query: str, within: str = "") -> int:
     """Count matches for a query without materialising rows — used by the
-    dashboard review-queue cards and Memory Crate badges."""
+    dashboard review-queue cards and Memory Crate badges. With `within`, only
+    the matches among the tracks that search selects (the Library's views)."""
     from sqlalchemy import func
 
     stmt = _build_query(session, query)
     if stmt is None:
         return 0
+    if within.strip():
+        stmt = stmt.where(_among(session, within))
     total = session.execute(
         select(func.count()).select_from(stmt.subquery())
     ).scalar_one()

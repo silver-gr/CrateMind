@@ -117,10 +117,21 @@ describe("what the bar draws", () => {
     const sidebar = read("../src/components/layout/Sidebar.tsx");
     const groupsSource = sidebar.slice(sidebar.indexOf("const GROUPS: Group[] = ["), sidebar.indexOf("export const SIDEBAR_WIDTH"));
     const shorts = [...groupsSource.matchAll(/short: "([^"]+)"/g)].map(m => m[1]);
-    // Twelve top-level pages, and the four «Πηγές» pages that join the bar while one of them is open.
-    expect(shorts).toEqual(["Πίνακας", "Αρχεία", "Πηγές", "Προέλευση", "Ανάκτηση", "Metadata", "Ενοποίηση", "Tagging", "Sets", "Energy", "Key", "Tags", "Phrases", "Διπλότυπα", "Ονόματα", "Ρυθμίσεις"]);
-    for (const short of [...shorts, "Συναίσθημα", "Αναζήτηση"]) { expect(short).not.toContain(" "); expect(short.length).toBeLessThanOrEqual(10); }
-    expect(sidebar).toContain('short: profile === "therapy" ? "Συναίσθημα" : item.short');
+    // Six top-level pages, and the four «Πηγές» pages that join the bar while one of them is open.
+    expect(shorts).toEqual(["Πίνακας", "Αρχεία", "Πηγές", "Προέλευση", "Ανάκτηση", "Metadata", "Ενοποίηση", "Tagging", "Sets", "Ρυθμίσεις"]);
+    for (const short of [...shorts, "Αναζήτηση"]) { expect(short).not.toContain(" "); expect(short.length).toBeLessThanOrEqual(10); }
+  });
+  test("the bar holds exactly the pages the owner kept; the six screens moved into «Αρχεία» are views there", () => {
+    const sidebar = read("../src/components/layout/Sidebar.tsx");
+    const groupsSource = sidebar.slice(sidebar.indexOf("const GROUPS: Group[] = ["), sidebar.indexOf("const openPalette"));
+    // Top-level items only: a sub-item's line is indented deeper than a group's items.
+    const topLevel = [...groupsSource.matchAll(/^ {6}\{ to: "([^"]+)", label: "([^"]+)"|^ {8}to: "([^"]+)",\n {8}label: "([^"]+)"/gm)]
+      .map(m => m[2] ?? m[4]);
+    expect(topLevel).toEqual(["Αρχεία", "Πηγές", "Χαρακτηρισμός tracks", "Χτίσιμο set", "Ρυθμίσεις"]);
+    expect(groupsSource).toContain('{ items: [{ to: "/dashboard", label: "Πίνακας"');
+    for (const route of ["/energy-maps", "/key-harmony", "/tag-cloud", "/phrase-finder", "/duplicates", "/names"]) expect(sidebar).not.toContain(`to: "${route}"`);
+    // «Αναζήτηση» is the bar's own last item.
+    expect(html).toContain(">Αναζήτηση</span>");
   });
 });
 

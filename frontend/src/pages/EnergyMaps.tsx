@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
 import { useReveal } from "../lib/useReveal";
-import { PageHeader } from "../components/ui/PageHeader";
+import { ViewHead } from "../components/library/ViewHead";
+import { LIMIT_NOTE, narrowQuery, queryHasLimit, type LibraryViewProps } from "../lib/libraryViews";
 import { api } from "../lib/api";
 import { energyMapAxes, energyMapTitle, type EnergyMapAxes } from "../lib/energyMapAxes";
 import { usePref } from "../lib/prefs";
@@ -78,9 +78,16 @@ const COPY = {
   },
 };
 
-export default function EnergyMaps() {
-  const nav = useNavigate();
-  const go = (q: string) => nav("/library?q=" + encodeURIComponent(q));
+// Added to the subtitle while the Library's search is not blank.
+const SCOPED = "Μετράει μόνο τα κομμάτια της τρέχουσας αναζήτησης.";
+// A search typed in the Library settles this long before the map counts again (each count is 44 or 47 requests).
+const QUERY_SETTLE_MS = 200;
+
+/** The Library's energy view: every count is taken among the tracks its present search shows (all of them while it is
+ *  blank), and a bar or a cell narrows that search and returns to the table. */
+export default function EnergyMaps({ query, onQuery }: LibraryViewProps) {
+  const go = (q: string) => onQuery(narrowQuery(query, q));
+  const scoped = query.trim() !== "";
   const [profile] = usePref("libraryProfile");
   const therapy = profile === "therapy";
   const copy = COPY[profile];
@@ -96,47 +103,49 @@ export default function EnergyMaps() {
   const [grid, setGrid] = useState<number[][]>([]); // [row][col] in display order
   const [total, setTotal] = useState(0);
   const [untagged, setUntagged] = useState(0);
-  const [loading, setLoading] = useState(true);
+  // The profile the shown numbers were counted for: until the first count lands (and after a change of profile, whose
+  // buckets differ) the page shows its skeletons; a new search keeps the last numbers until its own land.
+  const [countedFor, setCountedFor] = useState<string | null>(null);
+  const loading = countedFor !== profile;
+  const [busy, setBusy] = useState(false);
+  // Only the latest load may land: a search can change while its 44 or 47 requests are out.
+  const latest = useRef(0);
 
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    // Exact bucket counts — NOT a sampled list. Each call is `/tracks/count`.
+  const load = useCallback(async (scope: string) => {
+    const id = ++latest.current;
+    setBusy(true);
+    // Exact bucket counts — NOT a sampled list. Each call is `/tracks/count`, among the tracks `scope` selects.
+    const count = (q: string) => api.trackCount(q, scope).then((r) => r.count).catch(() => 0);
     const [energyData, secondData, roleEntries, untaggedR, totalR] = await Promise.all([
       // Therapy counts its ten steps; the DJ profile its five bands (the first from 0, so a stored 0 is counted).
       Promise.all(
         (therapy ? Array.from({ length: 10 }, (_, i) => `energy:${i + 1}`) : BANDS.energy.map((_, i) => bandQuery("energy", i + 1)))
-          .map((q) => api.trackCount(q).then((r) => r.count).catch(() => 0)),
+          .map(count),
       ),
       Promise.all(
         (therapy ? Array.from({ length: 10 }, (_, i) => `valence:${i + 1}`) : BANDS.darkness.map((_, i) => bandQuery("darkness", i + 1)))
-          .map((q) => api.trackCount(q).then((r) => r.count).catch(() => 0)),
+          .map(count),
       ),
       // Therapy has no set roles: skip the role counts.
       therapy ? Promise.resolve([]) : Promise.all(
-        ROLES.map(async (r) => {
-          const count = await api.trackCount(`role:${r.code}`).then((x) => x.count).catch(() => 0);
-          return [r.code, count] as const;
-        }),
+        ROLES.map(async (r) => [r.code, await count(`role:${r.code}`)] as const),
       ),
-      api.trackCount("untagged").then((r) => r.count).catch(() => 0),
-      api.trackCount("").then((r) => r.count).catch(() => 0),
+      count("untagged"),
+      // The total is the search itself (its `limit:N` included); a blank search counts every track.
+      api.trackCount(scope).then((r) => r.count).catch(() => 0),
     ]);
 
     // 2D grid — 25 parallel exact counts, still cheap.
     const gridData = await Promise.all(
       axes.rows.bands.map((r) =>
         Promise.all(
-          axes.cols.bands.map((c) =>
-            api
-              .trackCount(axes.cellQuery(c, r))
-              .then((x) => x.count)
-              .catch(() => 0),
-          ),
+          axes.cols.bands.map((c) => count(axes.cellQuery(c, r))),
         ),
       ),
     );
+    if (id !== latest.current) return;
 
     setEnergy(energyData);
     setSecond(secondData);
@@ -144,12 +153,20 @@ export default function EnergyMaps() {
     setUntagged(untaggedR);
     setTotal(totalR);
     setGrid(gridData);
-    setLoading(false);
-  }, [axes, therapy]);
+    setCountedFor(profile);
+    setBusy(false);
+  }, [axes, therapy, profile]);
 
+  // The first count starts at once; a change of search waits for the typing to settle. Leaving drops any load still out.
+  const started = useRef(false);
   useEffect(() => {
-    load();
-  }, [load]);
+    const timer = window.setTimeout(() => void load(query), started.current ? QUERY_SETTLE_MS : 0);
+    started.current = true;
+    return () => {
+      window.clearTimeout(timer);
+      latest.current++;
+    };
+  }, [load, query]);
 
   // Once on mount: the [data-reveal] wrappers persist through loading.
   useReveal(containerRef);
@@ -171,13 +188,19 @@ export default function EnergyMaps() {
   const empty = !loading && total === 0;
 
   return (
-    <div className="flex h-full flex-col">
-      <PageHeader icon={BarChart3} title={energyMapTitle(profile)} subtitle={copy.subtitle} />
+    <div className="flex min-h-0 flex-1 flex-col">
+      <ViewHead title={energyMapTitle(profile)} subtitle={scoped ? `${copy.subtitle}. ${SCOPED}${queryHasLimit(query) ? ` ${LIMIT_NOTE}` : ""}` : copy.subtitle} />
 
-      {/* The body scrolls under the header's edge, never behind it: the header is see-through in the Mac app (the owner, 2026-12-04). */}
-      <div ref={containerRef} className="scroll-fade-y min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
-      <div className="space-y-6 px-6 pt-5 pb-10">
-        {empty ? (
+      {/* One scroller of its own; its 96 px bottom keeps the last panel clear of the Library's floating buttons. The
+          layout follows the view's own width (`@container/view`, set by the Library), never the window's. */}
+      <div ref={containerRef} aria-busy={busy || undefined} className="scroll-fade-y min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+      <div className="space-y-6 px-6 pt-3 pb-24">
+        {empty && scoped ? (
+          // The search finds nothing: say so, not that the collection is empty.
+          <EmptyState icon={BarChart3} title="Κανένα κομμάτι σε αυτή την αναζήτηση">
+            Χαλάρωσε το φίλτρο ή άλλαξε την αναζήτηση για να γεμίσουν οι χάρτες.
+          </EmptyState>
+        ) : empty ? (
           // No track at all: how to add music. (The page's own words stay for a state that could not be read.)
           <EmptyLibraryGate>
             <EmptyState icon={BarChart3} title="Κενή συλλογή">
@@ -187,7 +210,7 @@ export default function EnergyMaps() {
         ) : (
           <>
             {/* Stat strip */}
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 @2xl/view:grid-cols-4">
               {TILES.map((t) => (
                 <div key={t.label} data-reveal>
                   <MetricCard value={t.value} label={t.label} icon={t.icon} tone={t.tone} />
@@ -206,7 +229,7 @@ export default function EnergyMaps() {
             </GlassPanel>
 
             {/* Energy + Darkness histograms */}
-            <div className="grid gap-6 lg:grid-cols-2">
+            <div className="grid gap-6 @4xl/view:grid-cols-2">
               <GlassPanel className="p-5" data-reveal>
                 <SectionHeader right={<Flame className="h-3.5 w-3.5 text-cm-amber" />}>
                   {copy.energyTitle}
@@ -247,7 +270,7 @@ export default function EnergyMaps() {
             </div>
 
             {/* Roles (DJ only) + 2D grid */}
-            <div className={therapy ? "grid max-w-3xl gap-6" : "grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]"}>
+            <div className={therapy ? "grid max-w-3xl gap-6" : "grid gap-6 @4xl/view:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]"}>
               {!therapy && <GlassPanel className="p-5" data-reveal>
                 <SectionHeader right={<Waypoints className="h-3.5 w-3.5 text-cm-cyan" />}>
                   Ρόλοι στο set
@@ -309,7 +332,8 @@ function MapGrid({
   const colText = (band: [number, number], i: number) => cols.names?.[i] ?? `${band[0]}–${band[1]}`;
   const rowText = (band: [number, number], i: number) => rows.names?.[i] ?? `${band[0]}–${band[1]}`;
   return (
-    <div className="space-y-2">
+    // Its cells are square, so its height follows its width: kept under 576 px in a wide view.
+    <div className="mx-auto w-full max-w-xl space-y-2">
       <div
         className="grid items-stretch gap-1.5"
         style={{ gridTemplateColumns: `auto repeat(5, minmax(0, 1fr))` }}

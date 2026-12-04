@@ -1,0 +1,159 @@
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { renderToStaticMarkup } from "react-dom/server";
+import { LibraryViewSwitch } from "../src/components/library/LibraryViewSwitch";
+import { ViewHead } from "../src/components/library/ViewHead";
+import { energyMapTitle } from "../src/lib/energyMapAxes";
+import { TABLE_VIEW_LABEL, libraryView, libraryViews, narrowQuery, queryHasLimit, viewFromLibraryHref, viewHref } from "../src/lib/libraryViews";
+
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+
+test("each profile has its own views, in the switcher's order", () => {
+  // In the DJ profile the tags stay the Library's «Ετικέτες» drawer; therapy has no key or phrase screen.
+  expect(libraryViews("dj").map(view => view.id)).toEqual(["energy", "key", "phrases", "names", "duplicates"]);
+  expect(libraryViews("therapy").map(view => view.id)).toEqual(["energy", "tags", "names", "duplicates"]);
+  expect(libraryViews("dj").map(view => view.label)).toEqual(["Energy Maps", "Key & Harmony", "Phrase Finder", "Καθαρισμός ονομάτων", "Διπλότυπα"]);
+  expect(libraryViews("dj").map(view => view.short)).toEqual(["Energy", "Key", "Phrases", "Ονόματα", "Διπλότυπα"]);
+  expect(libraryViews("therapy").map(view => view.short)).toEqual(["Συναίσθημα", "Tags", "Ονόματα", "Διπλότυπα"]);
+  // The energy view is named as the page was, per profile.
+  for (const profile of ["dj", "therapy"] as const) expect(libraryViews(profile)[0].label).toBe(energyMapTitle(profile));
+  expect(TABLE_VIEW_LABEL).toBe("Κομμάτια");
+});
+
+test("a view keeps its old address, and only four of them read the Library's search", () => {
+  const all = [...libraryViews("dj"), ...libraryViews("therapy")];
+  const routes = Object.fromEntries(all.map(view => [view.id, view.route]));
+  expect(routes).toEqual({
+    energy: "/energy-maps", key: "/key-harmony", tags: "/tag-cloud", phrases: "/phrase-finder", names: "/names", duplicates: "/duplicates",
+  });
+  expect([...new Set(all.filter(view => view.usesQuery).map(view => view.id))].sort()).toEqual(["energy", "key", "phrases", "tags"]);
+  // One word of at most 10 letters, as the nav bar's captions were.
+  for (const view of all) expect(view.short).toMatch(/^\S{1,10}$/);
+});
+
+test("?view= names a view only when the profile has it; anything else is the table", () => {
+  expect(libraryView("energy", "dj")).toBe("energy");
+  expect(libraryView("phrases", "dj")).toBe("phrases");
+  expect(libraryView("tags", "therapy")).toBe("tags");
+  for (const none of [null, undefined, "", "table", "Energy", "flow", "energy ", "constructor"]) {
+    expect(libraryView(none, "dj")).toBe("table");
+    expect(libraryView(none, "therapy")).toBe("table");
+  }
+  // An id the profile hides.
+  expect(libraryView("tags", "dj")).toBe("table");
+  expect(libraryView("key", "therapy")).toBe("table");
+  expect(libraryView("phrases", "therapy")).toBe("table");
+});
+
+test("a view's address and a narrowed search", () => {
+  expect(viewHref("energy")).toBe("/library?view=energy");
+  expect(viewHref("names", "  ")).toBe("/library?view=names");
+  expect(new URLSearchParams(viewHref("key", "energy:7-8 artist:\"A & B\"").split("?")[1]).get("q")).toBe("energy:7-8 artist:\"A & B\"");
+  expect(new URLSearchParams(viewHref("key", "bpm:140-150").split("?")[1]).get("view")).toBe("key");
+  expect(narrowQuery("", "key:8A")).toBe("key:8A");
+  expect(narrowQuery("   ", "key:8A")).toBe("key:8A");
+  expect(narrowQuery("status:approved", "key:8A")).toBe("status:approved key:8A");
+  expect(narrowQuery(" energy:7-8  ", "tag:acid")).toBe("energy:7-8 tag:acid");
+  // A dangling OR is dropped, so the term is never joined to the search's last term.
+  expect(narrowQuery("role:peak OR", "key:8A")).toBe("role:peak key:8A");
+  expect(narrowQuery("OR", "key:8A")).toBe("key:8A");
+  expect(narrowQuery("role:peak OR energy:9+", "key:8A")).toBe("role:peak OR energy:9+ key:8A");
+  expect(narrowQuery("COLOR", "key:8A")).toBe("COLOR key:8A");
+});
+
+test("from the Library, the palette opens a view on the Library's search; elsewhere it keeps the old address", () => {
+  expect(viewFromLibraryHref("/energy-maps", "/library", "?q=status%3Aapproved&tab=crates&section=answers"))
+    .toBe("/library?q=status%3Aapproved&tab=crates&view=energy");
+  expect(viewFromLibraryHref("/key-harmony", "/library", "?view=energy&q=a")).toBe("/library?view=key&q=a");
+  expect(viewFromLibraryHref("/names", "/library", "")).toBe("/library?view=names");
+  expect(viewFromLibraryHref("/energy-maps", "/dashboard", "?q=x")).toBe("/energy-maps");
+  expect(viewFromLibraryHref("/sets", "/library", "?q=x")).toBe("/sets");
+  expect(read("../src/components/CommandPalette.tsx")).toContain("navigate(viewFromLibraryHref(to, here.pathname, here.search))");
+});
+
+test("a search with limit: is named, so the views can say a click may show more than they counted", () => {
+  for (const yes of ["limit:50", "sort:-added limit:50", "LIMIT:5 energy:7-8", "-limit:3"]) expect(queryHasLimit(yes)).toBe(true);
+  for (const no of ["", "energy:7-8", "limit:0", "limit:abc", "nolimit:5", "\"limit:5x\""]) expect(queryHasLimit(no)).toBe(false);
+  for (const file of ["EnergyMaps", "KeyHarmony"]) expect(read(`../src/pages/${file}.tsx`)).toContain("queryHasLimit(query)");
+});
+
+test("the switcher is a ChoiceSwitch: «Κομμάτια», then the profile's views, each named in full", () => {
+  const html = renderToStaticMarkup(<LibraryViewSwitch value="key" profile="dj" onChange={() => {}} />);
+  expect(html).toContain('data-slot="choice-switch"');
+  expect(html).toContain('aria-label="Προβολή συλλογής"');
+  expect(html.match(/<button/g)).toHaveLength(6);
+  expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
+  // The caption is what shows; the full name is the option's accessible name, with no tooltip (as the nav bar's captions).
+  expect(html).not.toContain("title=");
+  expect(html).toContain('<span aria-hidden="true">Key</span><span class="sr-only">Key &amp; Harmony</span>');
+  expect(html.indexOf("Κομμάτια")).toBeLessThan(html.indexOf("Energy"));
+  const therapy = renderToStaticMarkup(<LibraryViewSwitch value="table" profile="therapy" onChange={() => {}} />);
+  expect(therapy.match(/<button/g)).toHaveLength(5);
+  expect(therapy).toContain('<span aria-hidden="true">Συναίσθημα</span><span class="sr-only">Χάρτης συναισθήματος</span>');
+  expect(therapy).not.toContain("Phrase Finder");
+  const source = read("../src/components/library/LibraryViewSwitch.tsx");
+  expect(source).toContain("<ChoiceSwitch ");
+  expect(source).not.toContain("<button");
+});
+
+test("a view's head: title, count, subtitle and actions, inset as the views' bodies", () => {
+  const html = renderToStaticMarkup(<ViewHead title="Διπλότυπα" count="12 ομάδες" subtitle="Υπότιτλος" actions={<button type="button">Έλεγχος</button>} />);
+  expect(html).toContain("px-6");
+  expect(html).toContain('<h1 class="min-w-0 truncate text-ui leading-5 font-semibold text-cm-text">Διπλότυπα</h1>');
+  expect(html).toContain("12 ομάδες");
+  expect(html).toContain("Υπότιτλος");
+  expect(html).toContain("Έλεγχος");
+  const bare = renderToStaticMarkup(<ViewHead title="Key & Harmony" />);
+  expect(bare).not.toContain("data-view-count");
+  expect(bare).not.toContain("data-view-actions");
+  expect(bare).not.toContain("<p");
+});
+
+test("the six page files are the view bodies, loaded when first shown", () => {
+  const body = read("../src/components/library/LibraryViewBody.tsx");
+  for (const [id, file] of Object.entries({ energy: "EnergyMaps", key: "KeyHarmony", tags: "TagCloud", phrases: "PhraseFinder", names: "Names", duplicates: "Duplicates" })) {
+    expect(body).toContain(`${id}: lazy(() => import("../../pages/${file}")),`);
+  }
+  expect(body).toContain('<ErrorBoundary scope="page" resetKey={view}>');
+  expect(body).toContain("<Suspense fallback={<LoadingLine ");
+});
+
+test("the Library hosts the views: params kept, the table kept mounted and inert, its bar and keys gated", () => {
+  const library = read("../src/pages/Library.tsx");
+  expect(library).toContain('const libView = libraryView(params.get("view"), profile);');
+  // No setParams call replaces the whole address: every one edits a copy of the present params.
+  expect(library).not.toMatch(/setParams\(\s*\w+\s*\?\s*\{/);
+  expect(library).not.toContain("setParams({");
+  expect(library.match(/const next = new URLSearchParams\(current\);/g)).toHaveLength(4);
+  // A search keeps a view that reads it; from one that ignores it, and from a view's own link, the table comes back.
+  expect(library).toContain("const runQuery = (q: string) => setParams(searchParams(q, viewUsesQuery));");
+  expect(library).toContain("const queryFromView = useCallback((q: string) => setParams(searchParams(q, false)), [setParams, searchParams]);");
+  expect(library).toContain('if (!keepView) { next.delete("view"); next.delete("section"); }');
+  expect(library).toContain('if (id === "table") next.delete("view"); else next.set("view", id);');
+  // Leaving the names view drops its `section`; a press on the view already shown is no new history entry.
+  expect(library).toContain('if (id !== "names") next.delete("section");');
+  expect(library).toContain("if (id === libView) return;");
+  // The controller's browse knob steps the table only while the table shows.
+  expect(library).toContain("rows: () => (inView ? [] : view),");
+  // The switcher stands over the table's column only, inside it, after the side panel.
+  const column = library.indexOf("data-library-column");
+  expect(column).toBeGreaterThan(library.indexOf("</PageLeftRail>"));
+  expect(library.indexOf("<LibraryViewSwitch value={libView} profile={profile} onChange={showView}")).toBeGreaterThan(column);
+  // The table stays mounted while a view shows: invisible, inert, out of the flow.
+  expect(library).toContain('<div className={cn("min-h-0 min-w-0 flex-1", inView && "invisible absolute inset-0")} inert={inView} aria-hidden={inView || undefined} data-library-table {...browse.bind}>');
+  expect(library).not.toMatch(/\{!inView && \(?\s*<div[^>]*data-library-table/);
+  expect(library).toContain("<LibraryViewBody view={libView} query={appliedQuery} rows={sorted} rowsLoading={loading} onQuery={queryFromView} onOpenTrack={selectFromUser} />");
+  // The bulk bar never shows over a view, and nothing clears the selection for it; J/K and their hint belong to the table.
+  expect(library).toContain("const bulkShown = selectedIds.size > 0 && !inView;");
+  expect(library).toContain("{!inView && <span aria-hidden data-list-keys");
+  expect(library).toContain("if (inView) return; // the list is not on show");
+  // The search, the ready filters, the tags and the deck buttons stand only where the search decides what shows.
+  expect(library).toContain("{viewUsesQuery && <form");
+  expect(library).toContain('{viewUsesQuery && <Tip side="top" text="Έτοιμα φίλτρα">');
+  expect(library).toContain('viewUsesQuery && <Tip side="top" text="Ετικέτες">');
+  expect(library).toContain("{viewUsesQuery && <DeckMatchFabs query={appliedQuery} onApply={runQuery} />}");
+  expect(library).toContain("{presetsOpen && viewUsesQuery && (");
+  // The tools button always stands.
+  expect(library).toContain('<div data-library-tools className="group/tools pointer-events-auto flex items-center">');
+  expect(library).not.toMatch(/viewUsesQuery && <div data-library-tools/);
+});

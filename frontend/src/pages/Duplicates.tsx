@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useListMotion } from "../lib/useListMotion";
 import { toast } from "sonner";
 import { api } from "../lib/api";
@@ -7,7 +7,8 @@ import type { DuplicateGroup, Job, MovedPair, MovedTrack, MovedTracks } from "..
 import { keeperReasonLabel, loadDeclined, openPairs, pairKey, saveDeclined } from "../lib/relink";
 import { GlassPanel } from "../components/ui/GlassPanel";
 import { SectionHeader } from "../components/ui/SectionHeader";
-import { PageHeader } from "../components/ui/PageHeader";
+import { ViewHead } from "../components/library/ViewHead";
+import { LoadingLine } from "../components/ui/LoadingLine";
 import { EmptyState } from "../components/ui/EmptyState";
 import { EmptyLibraryGate } from "../components/EmptyLibrary";
 import { Button } from "@/components/ui/button";
@@ -19,8 +20,17 @@ import { useCapabilities } from "../lib/capabilities";
 import { copyText } from "../lib/clipboard";
 import { nativeAction } from "../lib/desktopRuntime";
 import { Boxes, CheckCircle2, Ban, Loader2, Crosshair, Trash2 } from "../lib/icons";
-import { REMOVE_ITEM } from "../lib/libraryRemoval";
+import { REMOVE_ITEM, TRACKS_REMOVED } from "../lib/libraryRemoval";
 import { useLibraryRemoval } from "../lib/useLibraryRemoval";
+import type { LibraryViewProps } from "../lib/libraryViews";
+
+// The last «Μετακινημένα κομμάτια» answer, kept while the app runs: the call decodes fingerprints and can take
+// seconds, so a return to the view shows it at once and reads it again in the background. A removal or a merge
+// drops it, since its pairs may name records that are gone.
+let movedCache: MovedTracks | null = null;
+if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+  window.addEventListener(TRACKS_REMOVED, () => { movedCache = null; });
+}
 
 function fmtDur(s?: number | null) {
   if (!s) return "--:--";
@@ -64,6 +74,7 @@ function MovedTracksSection({ moved, reload }: { moved: MovedTracks; reload: () 
 
   async function confirm(chosen: MovedPair[]) {
     setMerging(true);
+    movedCache = null;
     try {
       const done = await api.mergeMovedTracks(chosen.map(p => ({ old_id: p.old.track_id, new_id: p.new.track_id })));
       if (done.merged > 0) {
@@ -170,17 +181,26 @@ function MovedTracksSection({ moved, reload }: { moved: MovedTracks; reload: () 
   );
 }
 
-export default function Duplicates() {
-  const [groups, setGroups] = useState<DuplicateGroup[]>([]);
-  const [moved, setMoved] = useState<MovedTracks | null>(null);
+/** The Library's «Διπλότυπα» view. It does not follow the Library's search: it lists every group that waits for a
+ *  decision and every moved-track pair. Of the view props it takes only `onQuery`, for the track menu's artist. */
+export default function Duplicates({ onQuery }: Partial<Pick<LibraryViewProps, "onQuery">> = {}) {
+  const [groups, setGroups] = useState<DuplicateGroup[] | null>(null);
+  const [moved, setMoved] = useState<MovedTracks | null>(movedCache);
   const [scanning, setScanning] = useState(false);
   const animateRef = useListMotion<HTMLDivElement>();
+  // False once the view is left, so a running duplicate search stops being followed.
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => { alive.current = false; };
+  }, []);
 
-  const loadGroups = useCallback(() => api.listDuplicates().then(setGroups, () => {}), []);
+  // A failed read shows the lists as empty, as before.
+  const loadGroups = useCallback(() => api.listDuplicates().then(setGroups, () => setGroups(g => g ?? [])), []);
   // Each list shows as it arrives: the moved-track pass decodes fingerprints and can take seconds.
   const load = useCallback(() => {
     void loadGroups();
-    void api.listMovedTracks().then(setMoved, () => {});
+    void api.listMovedTracks().then(answer => { movedCache = answer; setMoved(answer); }, () => {});
   }, [loadGroups]);
 
   useEffect(() => {
@@ -190,16 +210,24 @@ export default function Duplicates() {
   async function runScan() {
     setScanning(true);
     toast.info("Έλεγχος για διπλότυπα…");
-    const job = await api.startDuplicateScan();
-    let st: Job | null = job;
-    for (let i = 0; i < 120 && st && st.status !== "done" && st.status !== "error"; i++) {
-      await new Promise((r) => setTimeout(r, 500));
-      st = await api.scanStatus(job.id);
+    try {
+      const job = await api.startDuplicateScan();
+      let st: Job | null = job;
+      for (let i = 0; i < 120 && alive.current && st && st.status !== "done" && st.status !== "error"; i++) {
+        await new Promise((r) => setTimeout(r, 500));
+        if (!alive.current) break;
+        st = await api.scanStatus(job.id);
+      }
+      if (!alive.current) return;
+      if (st?.status === "error") toast.error(translateJobError(st?.error, "Ο έλεγχος διπλοτύπων απέτυχε"), TASK_RESULT_TOAST);
+      else toast.success(st?.message ? translateJobMessage(st.message) : "Ο έλεγχος διπλοτύπων ολοκληρώθηκε", TASK_RESULT_TOAST);
+      load();
+    } catch (e) {
+      // A refused start (another job runs) or a lost status read: say why, and the button is free again.
+      if (alive.current) toast.error((e as Error).message);
+    } finally {
+      if (alive.current) setScanning(false);
     }
-    if (st?.status === "error") toast.error(translateJobError(st?.error, "Ο έλεγχος διπλοτύπων απέτυχε"), TASK_RESULT_TOAST);
-    else toast.success(st?.message ? translateJobMessage(st.message) : "Ο έλεγχος διπλοτύπων ολοκληρώθηκε", TASK_RESULT_TOAST);
-    setScanning(false);
-    load();
   }
 
   // «Αφαίρεση από τη συλλογή…» for a copy's record (never its file); both lists are read again after it.
@@ -233,11 +261,12 @@ export default function Duplicates() {
   }
 
   // A group's track: the track menu (loaded on open), then «master + επίλυση» as its button. The group itself: «αγνόηση».
-  const { menu: trackMenu, dialogs: trackMenuDialogs } = useTrackMenu({});
+  // The artist's tracks open in the Library's table, through the Library's own search.
+  const { menu: trackMenu, dialogs: trackMenuDialogs } = useTrackMenu({ openArtist: onQuery && (artist => onQuery(`artist:"${artist}"`)) });
   const groupMenu: MenuSource<DuplicateGroup> = { entries: group => duplicateGroupMenuEntries(() => void resolve(group, null, "ignored")) };
   const menu = eitherMenu(trackMenu, groupMenu);
   function pick(row: HTMLElement): Either<TrackMenuSubject, DuplicateGroup> | null {
-    const group = groups.find(g => g.id === Number(row.dataset.groupId));
+    const group = groups?.find(g => g.id === Number(row.dataset.groupId));
     if (!group) return null;
     if (!row.dataset.trackId) return { second: group };
     const id = Number(row.dataset.trackId);
@@ -252,13 +281,12 @@ export default function Duplicates() {
   }
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       {trackMenuDialogs}
       {removal.dialog}
-      <PageHeader
-        icon={Boxes}
+      <ViewHead
         title="Έλεγχος διπλοτύπων"
-        count={`${groups.length.toLocaleString("el-GR")} ομάδες`}
+        count={groups ? `${groups.length.toLocaleString("el-GR")} ομάδες` : undefined}
         subtitle="Τα αρχεία δεν διαγράφονται ούτε μετακινούνται. Διάλεξε master copy και σημείωσε την ομάδα ως λυμένη — το CrateMind καταγράφει μόνο την απόφαση. Με «Αφαίρεση…» φεύγει από τη συλλογή η εγγραφή ενός αντιγράφου που δεν θέλεις, ποτέ το αρχείο του."
         actions={
           <Button onClick={runScan} disabled={scanning} variant="soft" size="sm">
@@ -267,9 +295,12 @@ export default function Duplicates() {
           </Button>
         }
       />
-      <div className="min-h-0 flex-1 overflow-auto px-6 py-5 scroll-fade-y">
+      {/* pb-24: nothing ends under the Library's floating buttons. */}
+      <div className="min-h-0 flex-1 overflow-auto px-6 py-5 pb-24 scroll-fade-y">
         {moved && <MovedTracksSection moved={moved} reload={load} />}
-        {groups.length === 0 ? (
+        {groups === null ? (
+          <LoadingLine label="Φόρτωση διπλοτύπων…" />
+        ) : groups.length === 0 ? (
           // An empty library says how to add music; with tracks in it, the search for duplicates has found none or has not run.
           <EmptyLibraryGate>
             <EmptyState icon={Boxes} title="Δεν υπάρχουν ομάδες διπλοτύπων">

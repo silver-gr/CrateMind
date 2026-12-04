@@ -14,15 +14,24 @@ const EXTRA: MenuScreen[] = [
   { route: "glossary", label: "Λεξικό όρων" },
 ];
 
+/** A view of «Αρχεία» (lib/libraryViews.ts), offered by its old address, which redirects to the view. */
+type ViewItem = { route: string; label: string };
+
 /**
  * The «Οθόνες» menu lists what the sidebar shows in this install and profile (its groups already filtered by
  * `visibleNavGroups` and relabelled for the profile), in the sidebar's order with sub-items after their parent, then the
- * extra pages, then «Ρυθμίσεις». So a page a new install lacks («Πηγές» without an identity library) or a profile
- * hides is never offered. The shell's list before the page loads (BASE_SCREENS in native lib.rs) uses the same names.
+ * extra pages, then «Ρυθμίσεις». The profile's views of «Αρχεία» (`libraryViews(profile)`) follow «Αρχεία» under their
+ * full names, by their old addresses: the menu's routes take no query string, and each old address redirects to its
+ * view. So a page a new install lacks («Πηγές» without an identity library) or a profile hides is never offered. The
+ * shell's list before the page loads (BASE_SCREENS in native lib.rs) uses the same names.
  */
-export function menuScreens(groups: { items: NavItem[] }[]): MenuScreen[] {
+export function menuScreens(groups: { items: NavItem[] }[], views: readonly ViewItem[] = []): MenuScreen[] {
+  const viewScreens = views.map(view => ({ route: view.route.replace(/^\//, ""), label: view.label }));
   const listed = groups.flatMap(group => group.items.flatMap(item => [item, ...(item.subItems ?? [])]))
-    .map(item => ({ route: item.to.replace(/^\//, ""), label: item.label }));
+    .flatMap(item => {
+      const screen = { route: item.to.replace(/^\//, ""), label: item.label };
+      return screen.route === "library" ? [screen, ...viewScreens] : [screen];
+    });
   const settings = listed.filter(screen => screen.route === "settings");
   const pages = listed.filter(screen => screen.route !== "settings");
   return [...pages, ...EXTRA.filter(extra => !pages.some(screen => screen.route === extra.route)), ...settings];

@@ -153,6 +153,21 @@ describe("pieces", () => {
     expect(out).toContain("τα αρχεία μουσικής δεν αλλάζουν");
   });
 
+  test("as a view of the Library it has the view's head and changes only `section`, keeping the Library's params", () => {
+    const source = readFileSync(new URL("../src/pages/Names.tsx", import.meta.url), "utf8");
+    expect(source).toContain("<ViewHead");
+    expect(source).not.toContain("PageHeader");
+    const writes = source.split("setParams(").slice(1).filter(part => !part.startsWith(")"));
+    expect(writes.length).toBe(2);
+    for (const write of writes) {
+      expect(write.startsWith("previous => {\n")).toBe(true);
+      expect(write).toContain("const out = new URLSearchParams(previous);\n");
+      const body = write.slice(0, write.indexOf("return out;"));
+      expect(body.match(/out\.(set|delete|append)\(/g)).toEqual(["out.set("]);
+      expect(body).toContain('out.set("section", ');
+    }
+  });
+
   test("the page writes only through the names api (no file, tag or track writes)", () => {
     const files = ["../src/pages/Names.tsx", "../src/components/names/ReviewList.tsx", "../src/components/names/AnswersList.tsx",
       "../src/components/names/QuestionCard.tsx", "../src/components/names/NameCorrection.tsx"];
