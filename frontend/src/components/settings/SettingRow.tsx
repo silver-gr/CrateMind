@@ -56,13 +56,31 @@ export function SettingRow({
   help,
   children,
   className,
+  mark,
 }: {
   label: ReactNode;
   help?: ReactNode;
   children?: ReactNode;
   className?: string;
+  /** A state mark before the text (the update row's ring): the label and its help then stand in one column beside it,
+   *  with no gap between them, and the controls are centred on the two lines together. */
+  mark?: ReactNode;
 }) {
   const padding = useRowPadding();
+  if (mark) {
+    return (
+      <div data-setting-row className={cn("flex min-w-0 flex-wrap items-center gap-x-6 gap-y-1.5 px-4", padding, className)}>
+        <div className="flex min-w-0 flex-1 items-start gap-2">
+          <span className="flex h-5 shrink-0 items-center">{mark}</span>
+          <div className="min-w-0">
+            <div className="text-ui leading-5 font-medium text-cm-text">{label}</div>
+            {help && <div className={HELP}>{help}</div>}
+          </div>
+        </div>
+        {children && <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">{children}</div>}
+      </div>
+    );
+  }
   return (
     <div data-setting-row className={cn("min-w-0 px-4", padding, className)}>
       <div className="flex min-h-8 flex-wrap items-center gap-x-6 gap-y-1.5">

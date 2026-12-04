@@ -51,15 +51,12 @@ export function UpdateSettings() {
     <SettingsCard title="Ενημερώσεις">
       <SettingToggle label="Έλεγχος για νέα έκδοση κάθε μέρα" help={UPDATE_CHECK_HELP} checked={on} onCheckedChange={setOn} />
       <SettingRow
-        // The words beside the mark say the state, and the row announces their change.
-        label={
-          <span role="status" data-update-state={state} className="inline-flex items-center gap-2">
-            {state === "waiting"
-              ? <ArrowDownCircle aria-hidden="true" className="size-4 shrink-0 text-cm-cyan" />
-              : <StatusMark size={16} status={MARK[state]} srText="" />}
-            {label}
-          </span>
-        }
+        // The words beside the mark say the state, and the row announces their change. The mark stands before both
+        // lines and the buttons are centred on them (the owner, 2026-12-04: the help hung under the mark with a gap).
+        mark={state === "waiting"
+          ? <ArrowDownCircle aria-hidden="true" className="size-4 shrink-0 text-cm-cyan" />
+          : <StatusMark size={16} status={MARK[state]} srText="" />}
+        label={<span role="status" data-update-state={state}>{label}</span>}
         help={help}
       >
         {updateWaiting(record) && <Button variant="outline" size="sm" onClick={() => openReleasePage(record)}>Σελίδα λήψης</Button>}

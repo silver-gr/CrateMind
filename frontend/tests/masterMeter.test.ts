@@ -97,7 +97,8 @@ test("the deck VU is a column of whole LEDs with a held peak", async () => {
 
 test("a recording's time starts with two minute digits, so REC keeps its width until the hour", () => {
   const rec = readFileSync(new URL("../src/components/RecordingControls.tsx", import.meta.url), "utf8");
-  expect(rec).toContain('REC {formatElapsed(state.seconds).padStart(5, "0")}');
+  // While recording the box shows the dot, the time and the stop button: no «REC» word.
+  expect(rec).toContain('<span data-rec-time className="whitespace-nowrap tracking-wider">{formatElapsed(state.seconds).padStart(5, "0")}</span>');
   expect(["0:01", "9:59", "12:34", "1:02:03"].map(text => text.padStart(5, "0"))).toEqual(["00:01", "09:59", "12:34", "1:02:03"]);
 });
 

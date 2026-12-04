@@ -47,7 +47,7 @@ function useStillClick(action: () => void) {
 export const barChip = "pointer-events-auto flex h-6 shrink-0 items-center gap-1.5 rounded-md border border-cm-line/20 px-2 text-[13.75px] font-semibold text-cm-muted transition dark:border-white/10 focus-visible:outline-2 focus-visible:outline-cm-cyan";
 
 /**
- * REC in the top bar, right of the meter. Idle: «● REC». Recording: «● REC 12:04», an amber warning mark on clipping and
+ * REC in the top bar, right of the meter. Idle: «● REC». Recording: «● 12:04», an amber warning mark on clipping and
  * the stop button: a stop square, then «Σίγουρα;» (the second press stops), then a turning mark while the file is saved.
  * The box is as wide as its words and a 64 px slot, the width of «Σίγουρα;» (the owner, 2026-12-04: "as much as the
  * confirmation button short"; a fixed 205 px for some hours, 285 with the word «Διακοπή» before): the button stands at
@@ -79,8 +79,9 @@ export function TopBarRecord({ outside }: { outside: boolean }) {
     <div role="status" aria-live="off"
       className={cn(barChip, "pointer-events-none border-cm-rose/60 bg-cm-rose/10 pr-0.5 font-bold text-cm-rose tabular-nums shadow-[0_0_8px_-3px_var(--color-cm-rose)] dark:border-cm-rose/60")}>
       {dot(true)}
-      {/* Two minute digits from the start («00:01»), so the box keeps its width until the hour (the owner, 2026-12-04). */}
-      <span data-rec-time className="whitespace-nowrap tracking-wider">REC {formatElapsed(state.seconds).padStart(5, "0")}</span>
+      {/* The red dot and the time alone, with no «REC» word (the owner, 2026-12-04: shorter still). Two minute digits
+          from the start («00:01»), so the box keeps its width until the hour. */}
+      <span data-rec-time className="whitespace-nowrap tracking-wider">{formatElapsed(state.seconds).padStart(5, "0")}</span>
       <span data-rec-stop-slot className="flex w-[64px] shrink-0 items-center justify-end gap-1.5">
       {state.clipped > 0 && !state.armed && (
         <Hint side="bottom" text={`Κάποια σημεία ψαλιδίστηκαν· ${CLIP_ADVICE}`}>

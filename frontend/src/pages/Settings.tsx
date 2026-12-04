@@ -443,7 +443,7 @@ export default function Settings() {
                   ariaLabel="Χρώματα κυματομορφής"
                   value={waveformPalette}
                   onChange={setWaveformPalette}
-                  options={[{ value: "theme", label: "CrateMind" }, { value: "frequency", label: "djay (συχνότητες)" }]}
+                  options={[{ value: "theme", label: "CrateMind" }, { value: "frequency", label: "djay" }]}
                 />
               </SettingRow>
               <SettingRow label="Θέση κυματομορφών decks" help="Σε λειτουργία δύο decks.">

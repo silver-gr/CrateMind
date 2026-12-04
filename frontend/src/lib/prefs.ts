@@ -45,7 +45,7 @@ export interface Prefs {
   recordingFormat: "wav" | "aac256" | "aac128"; // set recordings: kept as WAV, or converted to AAC at stop
   background: BackgroundId;
   waveformZoomBars: number; // deck scroll-waveform zoom, 2..32 bars
-  waveformPalette: "theme" | "frequency"; // "theme" = «CrateMind» (lib/wavePalette.ts), "frequency" = «djay (συχνότητες)»; lanes, overviews, transition editor
+  waveformPalette: "theme" | "frequency"; // "theme" = «CrateMind» (lib/wavePalette.ts), "frequency" = «djay»; lanes, overviews, transition editor
   waveformStrongGrid: boolean; // deck scroll-waveform «Έντονο beatgrid»: bolder beat/bar lines than the subtle default
   waveformFollowEq: boolean; // «Η κυματομορφή ακολουθεί το EQ»: the deck lanes fade and dim a band's colour with LOW / MID / HIGH (lib/waveEq.ts); off = the stored colours
   waveformTranslucent: boolean; // deck waveform panels partly see-through («Διαφανές πάνελ κυματομορφών»)
