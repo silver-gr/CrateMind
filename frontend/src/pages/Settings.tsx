@@ -50,7 +50,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { usePref } from "../lib/prefs";
+import { getPref, setPref, usePref } from "../lib/prefs";
 import { setCrossfaderCurve, setStartPitchRange } from "../lib/mixer";
 import { preferenceStorage } from "../lib/preferenceStorage";
 import { followAnalysisJob } from "../lib/bpmUpdates";
@@ -366,11 +366,12 @@ export default function Settings() {
                   options={[{ value: "dj", label: "DJ" }, { value: "therapy", label: "Μουσικοθεραπεία" }]}
                 />
               </SettingRow>
-              <SettingRow label="Προεπιλεγμένη ουρά" help="Η ουρά με την οποία ανοίγει ο «Χαρακτηρισμός tracks».">
+              <SettingRow label="Προεπιλεγμένη ουρά" help="Η ουρά με την οποία ανοίγει ο «Χαρακτηρισμός tracks» την επόμενη φορά. Μετά η σελίδα θυμάται ό,τι διάλεξες τελευταία εκεί.">
                 <ChoiceGroup
                   ariaLabel="Προεπιλεγμένη ουρά"
                   value={defaultQueue}
-                  onChange={setDefaultQueue}
+                  // The page remembers its last queue, so a new default must reach that record too, or it would never show.
+                  onChange={value => { setDefaultQueue(value); const kept = getPref("tagQueue"); if (kept) setPref("tagQueue", { ...kept, queue: value }); }}
                   options={[
                     { value: "untagged", label: "Χωρίς χαρακτηρισμό" },
                     { value: "testing", label: "Δοκιμή" },

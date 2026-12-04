@@ -58,6 +58,9 @@ export interface Prefs {
   setsAnalysisFolded: boolean; // Set Builder: the «Επιλεγμένο set» panel hidden, likewise
   libraryInspectorHidden: boolean; // Library: the inspector («Κομμάτι / Crates / Sets») hidden
   tagPanelHidden: boolean; // «Χαρακτηρισμός tracks»: the right panel (keys and track facts) hidden
+  setsLastId: number | null; // Set Builder: the set that was open last; a visit without ?id= opens it again
+  // «Χαρακτηρισμός tracks»: the queue, folder and order chosen last, for the profile they were chosen in (null: never chosen)
+  tagQueue: { profile: LibraryProfile; queue: string; folder: string; shuffle: boolean } | null;
   libraryProfile: LibraryProfile; // DJ or «Μουσικοθεραπεία»: labels, keys and visible routes
   profileChosen: boolean; // false only on a fresh install, until the first-launch chooser is answered
   djTempoRange: DjRangeKey; // DJ profile's default BPM analysis window
@@ -112,6 +115,8 @@ export const DEFAULT_PREFS: Prefs = {
   setsAnalysisFolded: false,
   libraryInspectorHidden: false,
   tagPanelHidden: false,
+  setsLastId: null,
+  tagQueue: null,
   libraryProfile: "dj",
   profileChosen: false,
   djTempoRange: "psy",

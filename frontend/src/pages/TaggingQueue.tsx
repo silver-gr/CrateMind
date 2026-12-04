@@ -27,7 +27,7 @@ import { BPM_UPDATED, type BpmUpdatedDetail } from "../lib/bpmUpdates";
 import { announceProfile, type ProfileUpdatedDetail } from "../lib/fastRating";
 import { ActionContextMenu } from "../components/ui/context-menu";
 import { useTrackMenu, type TrackMenuSubject } from "../lib/menus/useTrackMenu";
-import { QUEUE_PAGE, appendPage, hasMorePages, patchQueueRow, progressLine, queueCounts, queueRowFields, queueFilters, queueQuery, queryableFolder, shouldFetchNextPage } from "../lib/queuePaging";
+import { QUEUE_PAGE, appendPage, hasMorePages, patchQueueRow, progressLine, queueCounts, queueRowFields, queueFilters, queueQuery, queryableFolder, rememberedQueue, shouldFetchNextPage } from "../lib/queuePaging";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { Artwork } from "../components/ui/Artwork";
 import { EmptyState } from "../components/ui/EmptyState";
@@ -217,10 +217,19 @@ function trackFacts(t: Track, p: Profile | null, keyFormat: KeyFormat, therapy =
 export default function TaggingQueue() {
   const [keyFormat] = usePref("keyFormat");
   // The queue the page opens on is Settings › «Προεπιλεγμένη ουρά» («Χωρίς χαρακτηρισμό» unless changed).
-  const [queue, setQueue] = useState<string>(() => getPref("defaultQueue"));
-  const [folder, setFolder] = useState("");
+  // The page opens as it was left (the owner, 2026-12-05): the queue, the folder and the order are a preference, kept
+  // per profile. Before any choice, the queue is the Settings default.
+  const [remembered] = useState(() => rememberedQueue(getPref("tagQueue"), getPref("libraryProfile")));
+  const [queue, setQueue] = useState<string>(() => remembered?.queue ?? getPref("defaultQueue"));
+  const [folder, setFolder] = useState(remembered?.folder ?? "");
   const [folders, setFolders] = useState<FolderCount[]>([]);
-  const [shuffle, setShuffle] = useState(false);
+  const [shuffle, setShuffle] = useState(remembered?.shuffle ?? false);
+  // Written on a change only: a visit that changes nothing saves nothing.
+  const choicesMounted = useRef(false);
+  useEffect(() => {
+    if (!choicesMounted.current) { choicesMounted.current = true; return; }
+    setPref("tagQueue", { profile: getPref("libraryProfile"), queue, folder, shuffle });
+  }, [queue, folder, shuffle]);
   const [tracks, setTracks] = useState<Track[]>([]);
   const [hasMore, setHasMore] = useState(false);
   // The queue size at load (the loaded rows are only the pages fetched so far).
@@ -322,7 +331,12 @@ export default function TaggingQueue() {
   }, [idx, tracks, hasMore, shuffle, query, load]);
 
   useEffect(() => {
-    api.listFolders().then(list => setFolders(list.filter(f => queryableFolder(f.path)))).catch(() => {});
+    api.listFolders().then(list => {
+      const usable = list.filter(f => queryableFolder(f.path));
+      setFolders(usable);
+      // A remembered folder that is gone would leave an empty queue under a blank picker.
+      setFolder(current => (current && !usable.some(f => f.path === current) ? "" : current));
+    }).catch(() => {});
   }, []);
 
   const current = tracks[idx];

@@ -57,7 +57,7 @@ import { recommendationSourceIsCurrent, recommendationSourceKey, recommendationS
 import type { AppIcon as LucideIcon } from "../lib/icons";
 import { setKeyStats, formatSetBpmRange } from "../lib/setStats";
 import { ChevronDown, ChevronUp, Clock, Gauge, KeyRound, LibraryIcon, ListMusic, Maximize2, Minimize2, Play, Waypoints, X } from "../lib/icons";
-import { setPref, usePref } from "../lib/prefs";
+import { getPref, setPref, usePref } from "../lib/prefs";
 import { usePlayer, type DeckId } from "../lib/player";
 import { playbackContext } from "../lib/playbackAudio";
 import { isDeckPlayable, isMixable } from "../lib/transitions/mixable";
@@ -361,15 +361,18 @@ export default function SetBuilder() {
   }, [loadSets]);
 
   // Deep-link: honor ?id= from the URL (the Library «Sets» tab links /sets?id=N),
-  // and re-resolve whenever the param or the loaded set list changes. Falls back
-  // to the newest set (highest id) when ?id= is absent or unknown.
+  // and re-resolve whenever the param or the loaded set list changes. Without ?id=
+  // the set that was open last opens again (the owner, 2026-12-05; `Prefs.setsLastId`),
+  // while it exists. Falls back to the newest set (highest id).
   useEffect(() => {
     if (!sets.length) { setSetId(null); return; }
-    const wanted = Number(params.get("id"));
+    const wanted = params.get("id") ? Number(params.get("id")) : getPref("setsLastId");
     const match = sets.find((s) => s.id === wanted);
     const newest = sets.reduce((a, b) => (b.id > a.id ? b : a));
     setSetId(match ? match.id : newest.id);
   }, [sets, params]);
+
+  useEffect(() => { if (setId !== null && getPref("setsLastId") !== setId) setPref("setsLastId", setId); }, [setId]);
 
   useEffect(() => {
     setLoadedSetId(null);

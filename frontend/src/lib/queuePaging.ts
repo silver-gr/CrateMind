@@ -35,6 +35,15 @@ export function queryableFolder(path: string): boolean {
   return !path.includes('"');
 }
 
+/** The page's choices as they were left (`Prefs.tagQueue`), for the profile they were made in; null for another
+ *  profile's (its queues differ) or anything that is not such a record. */
+export function rememberedQueue(kept: unknown, profile: LibraryProfile): { queue: string; folder: string; shuffle: boolean } | null {
+  if (!kept || typeof kept !== "object") return null;
+  const { profile: from, queue, folder, shuffle } = kept as Record<string, unknown>;
+  if (from !== profile || typeof queue !== "string" || typeof folder !== "string" || typeof shuffle !== "boolean") return null;
+  return { queue, folder: queryableFolder(folder) ? folder : "", shuffle };
+}
+
 /** The filter scoped to one folder. The trailing "/" keeps `Relax/` from matching `Relaxation/`. */
 export function queueQuery(filterQ: string, folder: string): string {
   if (!folder) return filterQ;

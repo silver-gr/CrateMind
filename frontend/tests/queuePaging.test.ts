@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { QUEUE_PAGE, appendPage, hasMorePages, patchQueueRow, progressLine, queueRowFields, queueCounts, queueFilters, queueQuery, queryableFolder, shouldFetchNextPage } from "../src/lib/queuePaging";
+import { QUEUE_PAGE, appendPage, hasMorePages, patchQueueRow, progressLine, queueRowFields, queueCounts, queueFilters, queueQuery, queryableFolder, rememberedQueue, shouldFetchNextPage } from "../src/lib/queuePaging";
 import type { Facet, Track } from "../src/lib/types";
 
 const purpose: Facet = { id: 1, key: "purpose", label: "Θεραπευτικός στόχος", multi: true, sort_order: 0, values: [] };
@@ -41,7 +41,8 @@ describe("queue filters", () => {
     expect(queryableFolder('/Users/u/Music/12" Vinyl')).toBe(false);
     expect(queryableFolder("/Users/u/Music/12 Inch")).toBe(true);
     const queue = readFileSync(new URL("../src/pages/TaggingQueue.tsx", import.meta.url), "utf8");
-    expect(queue.includes("setFolders(list.filter(f => queryableFolder(f.path)))")).toBe(true);
+    expect(queue.includes("const usable = list.filter(f => queryableFolder(f.path));")).toBe(true);
+    expect(queue.includes("setFolders(usable);")).toBe(true);
   });
 
   test("queueQuery scopes a filter to a folder, never matching a sibling prefix", () => {
@@ -167,5 +168,35 @@ describe("queue row after a profile write", () => {
     const patchBranch = handler.slice(handler.indexOf("if (patch) {"), handler.indexOf("api.getTrack(trackId)"));
     expect(patchBranch).toContain("setTracks(rows => patchQueueRow(rows, trackId, patch));");
     expect(patchBranch).toContain("return;");
+  });
+});
+
+describe("the pages open as they were left", () => {
+  test("the tagging page's choices come back for the profile they were made in, and nothing else does", () => {
+    const kept = { profile: "dj", queue: "no_energy", folder: "Sets/2026", shuffle: true };
+    expect(rememberedQueue(kept, "dj")).toEqual({ queue: "no_energy", folder: "Sets/2026", shuffle: true });
+    expect(rememberedQueue(kept, "therapy")).toBeNull();                 // another profile's queues differ
+    expect(rememberedQueue(null, "dj")).toBeNull();                      // never chosen: the Settings default
+    expect(rememberedQueue({ ...kept, shuffle: "yes" }, "dj")).toBeNull();
+    expect(rememberedQueue({ ...kept, folder: 'a"b' }, "dj")?.folder).toBe("");   // a folder the query cannot name
+  });
+  test("TaggingQueue reads them once, writes them on a change only, and drops a folder that is gone", () => {
+    const page = readFileSync(new URL("../src/pages/TaggingQueue.tsx", import.meta.url), "utf8");
+    expect(page).toContain('const [remembered] = useState(() => rememberedQueue(getPref("tagQueue"), getPref("libraryProfile")));');
+    expect(page).toContain('useState<string>(() => remembered?.queue ?? getPref("defaultQueue"));');
+    expect(page).toContain("if (!choicesMounted.current) { choicesMounted.current = true; return; }");
+    expect(page).toContain('setPref("tagQueue", { profile: getPref("libraryProfile"), queue, folder, shuffle });');
+    expect(page).toContain('setFolder(current => (current && !usable.some(f => f.path === current) ? "" : current));');
+    // A new Settings default reaches the remembered record, or it would never show.
+    expect(readFileSync(new URL("../src/pages/Settings.tsx", import.meta.url), "utf8"))
+      .toContain('if (kept) setPref("tagQueue", { ...kept, queue: value });');
+  });
+  test("Set Builder opens the set that was open last when the address names none", () => {
+    const page = readFileSync(new URL("../src/pages/SetBuilder.tsx", import.meta.url), "utf8");
+    expect(page).toContain('const wanted = params.get("id") ? Number(params.get("id")) : getPref("setsLastId");');
+    expect(page).toContain('if (setId !== null && getPref("setsLastId") !== setId) setPref("setsLastId", setId);');
+    const prefs = readFileSync(new URL("../src/lib/prefs.ts", import.meta.url), "utf8");
+    expect(prefs).toContain("setsLastId: null,");
+    expect(prefs).toContain("tagQueue: null,");
   });
 });
