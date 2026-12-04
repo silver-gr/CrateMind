@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { artworkSrc } from "../src/components/ui/Artwork";
+import { artworkAsk, artworkSrc } from "../src/components/ui/Artwork";
 import { api } from "../src/lib/api";
 import { dispatchMix, getMixSession, startMixSession, stopMixSession } from "../src/lib/mix/mixSession";
 import { followRemovalInMix, forgetRemovedTracks } from "../src/lib/removedTracks";
@@ -103,6 +103,9 @@ describe("a removed track's id can be given to another file", () => {
     expect(artworkSrc(4801, 1764600000)).not.toBe(artworkSrc(4801, 1764500000.5));
     expect(artworkSrc(4801)).toBe("/api/tracks/4801/artwork");          // a payload without the file's time: as before
     expect(artworkSrc(4801, null)).toBe("/api/tracks/4801/artwork");
+    // A cover is asked for at about the size it is drawn at (twice the CSS pixels, for a 2x screen): a list cover by default.
+    expect(artworkSrc(4801, 1764500000.5, artworkAsk(48))).toBe("/api/tracks/4801/artwork?v=1764500000.5&size=96");
+    expect(artworkSrc(4801, null, artworkAsk(150))).toBe("/api/tracks/4801/artwork?size=300");
     // Every cover drawn for a track row passes the row's modified time.
     for (const [file, uses] of [
       ["components/TrackTable.tsx", 1], ["components/DeckHeader.tsx", 1], ["components/MiniPlayer.tsx", 1],

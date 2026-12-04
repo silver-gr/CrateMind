@@ -806,9 +806,13 @@ export default function Library() {
      ancestor's transform or blur can take its fixed place; centred by a flex zone twice as wide as the centre's x,
      never by a transform, which would put an odd-width bar on half pixels. It stays mounted while hidden, so its draft
      and pending confirmation survive a lost selection. */
+  /* Over a nav bar pinned at the bottom, the floating row and the bulk bar stand as far over the bar's top (55 px over
+     the dock) as they otherwise stand over the dock: 12 and 5 px (the owner, 2026-12-05: at the lists' full clearance,
+     72 px, the row hung 29 px over the bar). */
+  const NAV_RISE = "max(0px, calc(var(--cm-dock-clearance, 0px) - 17px))";
   const bulkBar = typeof document === "undefined" ? null : createPortal(
     <div data-bulk-zone className="pointer-events-none fixed left-0 z-40 flex justify-center"
-      style={{ width: "calc((var(--cm-mixer-left, var(--cm-solid-left, 0px)) + var(--cm-mixer-w, var(--cm-solid-width, 100vw)) / 2) * 2)", bottom: "calc(var(--cm-player-height, 64px) + 5px + var(--cm-dock-clearance, 0px))" }}>
+      style={{ width: "calc((var(--cm-mixer-left, var(--cm-solid-left, 0px)) + var(--cm-mixer-w, var(--cm-solid-width, 100vw)) / 2) * 2)", bottom: `calc(var(--cm-player-height, 64px) + 5px + ${NAV_RISE})` }}>
       <section ref={bulkBox} id="library-bulk-bar" aria-label="Μαζική επεξεργασία" hidden={!bulkShown} data-bulk-bar
         // A right margin of twice the shift moves the centred bar left by the shift.
         style={bulkShift ? { marginRight: bulkShift * 2 } : undefined}
@@ -848,7 +852,7 @@ export default function Library() {
   const searchLift = Math.max(8, bulkHeight - 39);
   const floatLayer = (
     <div ref={floatBox} data-library-float className="pointer-events-none absolute inset-x-3 z-30 flex flex-col items-end gap-2"
-      style={{ bottom: "calc(12px + var(--cm-dock-clearance, 0px))" }}>
+      style={{ bottom: `calc(12px + ${NAV_RISE})` }}>
       {presetsOpen && (
         <section id="library-presets-bar" aria-label="Έτοιμα φίλτρα" data-presets-bar style={{ marginBottom: bulkShown ? searchLift + 40 : 0 }}
           className={cn("cm-nav-panel pointer-events-auto flex max-w-full flex-wrap items-center justify-end gap-1.5 rounded-2xl border border-cm-contrast/10 bg-cm-bg-2/90 p-2 shadow-cm-3 backdrop-blur-xl", FADE_IN)}>

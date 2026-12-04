@@ -38,7 +38,10 @@ test("the Library's floating row and the bulk bar that follows the selection", (
   expect(library).toContain("useEffect(() => { if (bulkShown) setBulkRequest(n => n + 1); }, [bulkShown]);");
   // Where the nav bar stands at the bottom: 5 px over the dock, centred on the mixer (the page column without one) by a
   // flex zone, never a transform; in the page's root.
-  expect(library).toContain('style={{ width: "calc((var(--cm-mixer-left, var(--cm-solid-left, 0px)) + var(--cm-mixer-w, var(--cm-solid-width, 100vw)) / 2) * 2)", bottom: "calc(var(--cm-player-height, 64px) + 5px + var(--cm-dock-clearance, 0px))" }}');
+  expect(library).toContain('style={{ width: "calc((var(--cm-mixer-left, var(--cm-solid-left, 0px)) + var(--cm-mixer-w, var(--cm-solid-width, 100vw)) / 2) * 2)", bottom: `calc(var(--cm-player-height, 64px) + 5px + ${NAV_RISE})` }}');
+  // Over a nav bar pinned at the bottom both stand over the bar's top (55 px over the dock) as they stand over the dock.
+  expect(library).toContain('const NAV_RISE = "max(0px, calc(var(--cm-dock-clearance, 0px) - 17px))";');
+  expect(library).toContain("style={{ bottom: `calc(12px + ${NAV_RISE})` }}>");
   expect(library).toContain('<div data-bulk-zone className="pointer-events-none fixed left-0 z-40 flex justify-center"');
   const zone = library.slice(library.indexOf("data-bulk-zone"), library.indexOf("document.body,"));
   expect(zone).not.toContain("translate");

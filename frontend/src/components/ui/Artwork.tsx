@@ -23,9 +23,14 @@ export function forgetArtwork(trackIds: readonly number[]): void {
 
 /** The cover's address. The response is cached as immutable for a week, so `revision` (the file's modified time, as
  * the detail waveform uses it) is part of the address: another file under the same track id never shows this cover. */
-export function artworkSrc(trackId: number, revision?: number | null): string {
-  return revision == null ? `/api/tracks/${trackId}/artwork` : `/api/tracks/${trackId}/artwork?v=${revision}`;
+export function artworkSrc(trackId: number, revision?: number | null, size?: number): string {
+  const query = [revision == null ? null : `v=${revision}`, size ? `size=${size}` : null].filter(Boolean).join("&");
+  return query ? `/api/tracks/${trackId}/artwork?${query}` : `/api/tracks/${trackId}/artwork`;
 }
+
+/** The width asked of the backend for a cover drawn `px` CSS pixels wide: twice that, for a 2x screen. The backend
+ * keeps covers at a few widths (`THUMB_SIZES` in services/artwork.py) and sends the smallest that covers this. */
+export const artworkAsk = (px: number): number => Math.round(px * 2);
 
 function hash(seed: string | number): number {
   const s = String(seed);
@@ -42,6 +47,9 @@ export interface ArtworkProps {
   trackId?: number;
   /** The track's `modified_time`; see `artworkSrc`. */
   revision?: number | null;
+  /** The largest width it is drawn at, in CSS pixels (48 by default: a list's cover). The cover is asked for at about
+      that size: a full-size cover shrunk by the browser to a small box comes out jagged. */
+  size?: number;
   delayMs?: number;
   className?: string;
   circle?: boolean;
@@ -53,6 +61,7 @@ export function Artwork({
   seed,
   trackId: explicitTrackId,
   revision,
+  size = 48,
   delayMs = 0,
   className,
   circle = false,
@@ -128,7 +137,7 @@ export function Artwork({
       {/* Real artwork img if available */}
       {shouldRenderImg && (
         <img
-          src={artworkSrc(trackId, revision)}
+          src={artworkSrc(trackId, revision, artworkAsk(size))}
           alt={alt}
           loading="lazy"
           decoding="async"

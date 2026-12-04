@@ -1126,7 +1126,7 @@ export default function MiniPlayer({
       <ActionContextMenu pick={pickDeck} menu={deckMenu.menu}>
       <div className={cn("flex w-[116px] shrink-0 flex-col items-center gap-2 @max-4xl/player:w-[80px]", order.info)}>
         <div style={{ width: `${artSize}px`, height: `${artSize}px` }} className="relative max-w-full shrink-0 overflow-hidden rounded-xl border border-cm-line/20 shadow-lg">
-          <Artwork seed={current.id} trackId={current.id} revision={current.modified_time} className="h-full w-full object-cover" />
+          <Artwork seed={current.id} trackId={current.id} revision={current.modified_time} size={116} className="h-full w-full object-cover" />
           <button data-playback-toggle type="button" onClick={toggle} disabled={!!error}
             title="Αναπαραγωγή / Παύση (Space)" aria-label={playing ? "Παύση" : "Αναπαραγωγή"}
             className="group absolute inset-0 flex items-center justify-center bg-black/10 text-white outline-none transition hover:bg-black/25 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cm-cyan disabled:opacity-40">

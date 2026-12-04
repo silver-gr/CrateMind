@@ -205,6 +205,7 @@ export default function ProfileEditor({
               seed={detail.track.id}
               trackId={detail.track.id}
               revision={detail.track.modified_time}
+              size={150}
               circle
               className="size-[150px] scale-125 rounded-full object-cover opacity-60 blur-2xl saturate-150 will-change-[filter]"
             />
@@ -214,6 +215,7 @@ export default function ProfileEditor({
             seed={detail.track.id}
             trackId={detail.track.id}
             revision={detail.track.modified_time}
+            size={150}
             circle
             className="relative size-[150px] rounded-full object-cover shadow-2xl shadow-black/50 ring-2 ring-cm-contrast/15"
           />

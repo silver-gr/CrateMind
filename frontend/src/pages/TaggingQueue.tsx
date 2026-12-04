@@ -748,7 +748,7 @@ export default function TaggingQueue() {
               <GlassPanel strong className="glow-violet p-6">
                 <div className="flex flex-wrap items-center gap-6">
                   <div className="relative shrink-0">
-                    <Artwork seed={current.id} revision={current.modified_time} circle className="glow-cyan h-[150px] w-[150px] ring-2 ring-cm-cyan/40" />
+                    <Artwork seed={current.id} revision={current.modified_time} size={150} circle className="glow-cyan h-[150px] w-[150px] ring-2 ring-cm-cyan/40" />
                   </div>
 
                   <div className="min-w-0 flex-1 basis-48">

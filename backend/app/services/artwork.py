@@ -3,6 +3,9 @@ from __future__ import annotations
 
 import base64
 import logging
+import os
+import subprocess
+import threading
 from pathlib import Path
 from typing import Optional, Tuple
 
@@ -16,6 +19,12 @@ from ..config import get_settings
 from ..models import SoundCloudTrack, Track, TrackSoundCloudMatch
 
 logger = logging.getLogger(__name__)
+
+# The widths a cover is also kept at (its shorter side, in pixels). A page asks for a cover at the size it draws it
+# (`?size=`), and gets the smallest of these that covers it: a browser that shrinks a 1,500 px cover to a 32 px
+# table cell samples it so coarsely that it comes out jagged (the owner, 2026-12-05), and decodes megabytes per row.
+THUMB_SIZES = (96, 320)
+_THUMB_TIMEOUT_S = 15
 
 
 def _artwork_cache_dir() -> Path:
@@ -32,6 +41,45 @@ def forget(track_ids) -> None:
     for track_id in track_ids:
         for suffix in ("jpg", "png", "none"):
             (cache_dir / f"{int(track_id)}.{suffix}").unlink(missing_ok=True)
+        for size in THUMB_SIZES:
+            for suffix in ("jpg", "png"):
+                (cache_dir / f"{int(track_id)}.{size}.{suffix}").unlink(missing_ok=True)
+
+
+def thumb_size(asked: int | None) -> int | None:
+    """The kept width that serves a cover drawn `asked` pixels wide; None for the cover as it is."""
+    if asked is None or asked <= 0:
+        return None
+    return next((size for size in THUMB_SIZES if size >= asked), None)
+
+
+def _thumbnail(source: Path, size: int) -> Path | None:
+    """`source` (a cover in CrateMind's own cache folder) scaled down so its shorter side is `size`, kept beside it
+    as `<id>.<size>.<ext>`; a smaller cover is only re-encoded. None when ffmpeg is missing or fails: the caller
+    then serves the cover as it is. Writes only inside the cache folder."""
+    target = source.with_name(f"{source.stem}.{size}{source.suffix}")
+    if target.is_file():
+        return target
+    ffmpeg = get_settings().ffmpeg
+    if not ffmpeg:
+        return None
+    # A name of its own per writer, moved into place whole: two requests for one cover never share a half-written file.
+    part = source.with_name(f"{source.stem}.{size}.part-{os.getpid()}-{threading.get_ident()}{source.suffix}")
+    scale = f"scale=w='if(gt(iw,ih),-2,min({size},iw))':h='if(gt(iw,ih),min({size},ih),-2)':flags=lanczos"
+    try:
+        subprocess.run(
+            [ffmpeg, "-v", "error", "-nostdin", "-y", "-i", str(source), "-frames:v", "1", "-vf", scale,
+             "-q:v", "2", "-update", "1", str(part)],
+            check=True, capture_output=True, stdin=subprocess.DEVNULL, timeout=_THUMB_TIMEOUT_S,
+        )
+        if part.stat().st_size == 0:
+            raise OSError("empty thumbnail")
+        os.replace(part, target)
+        return target
+    except (OSError, subprocess.SubprocessError) as exc:
+        logger.debug("artwork thumbnail failed for %s: %s", source.name, exc)
+        part.unlink(missing_ok=True)
+        return None
 
 
 def extract_embedded_artwork(audio_path: str) -> Optional[Tuple[bytes, str]]:
@@ -88,8 +136,19 @@ def extract_embedded_artwork(audio_path: str) -> Optional[Tuple[bytes, str]]:
     return None
 
 
-def get_track_artwork_response(session: Session, track_id: int):
-    """Serve track artwork from cache/file, fallback to SoundCloud, or 404."""
+def _cover_response(path: Path, size: int | None) -> FileResponse:
+    shown = (_thumbnail(path, size) if size else None) or path
+    return FileResponse(
+        shown,
+        media_type="image/png" if path.suffix == ".png" else "image/jpeg",
+        headers={"Cache-Control": "public, max-age=604800, immutable"},
+    )
+
+
+def get_track_artwork_response(session: Session, track_id: int, size: int | None = None):
+    """Serve track artwork from cache/file, fallback to SoundCloud, or 404. `size` (see `thumb_size`) asks for the
+    cover scaled down to one of `THUMB_SIZES`."""
+    size = thumb_size(size)
     track = session.get(Track, track_id)
     if track is None:
         raise HTTPException(404, "track not found")
@@ -101,17 +160,9 @@ def get_track_artwork_response(session: Session, track_id: int):
 
     # Fast path 1: cached embedded artwork
     if cache_jpg.is_file():
-        return FileResponse(
-            cache_jpg,
-            media_type="image/jpeg",
-            headers={"Cache-Control": "public, max-age=604800, immutable"},
-        )
+        return _cover_response(cache_jpg, size)
     if cache_png.is_file():
-        return FileResponse(
-            cache_png,
-            media_type="image/png",
-            headers={"Cache-Control": "public, max-age=604800, immutable"},
-        )
+        return _cover_response(cache_png, size)
 
     # Extraction path: if we haven't already marked it as having no embedded art
     if not cache_none.is_file() and track.absolute_path:
@@ -122,11 +173,7 @@ def get_track_artwork_response(session: Session, track_id: int):
             out_file = cache_png if is_png else cache_jpg
             try:
                 out_file.write_bytes(data)
-                return FileResponse(
-                    out_file,
-                    media_type="image/png" if is_png else "image/jpeg",
-                    headers={"Cache-Control": "public, max-age=604800, immutable"},
-                )
+                return _cover_response(out_file, size)
             except Exception as exc:
                 logger.warning("failed writing artwork cache for track %s: %s", track_id, exc)
                 from fastapi import Response

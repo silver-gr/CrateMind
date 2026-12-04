@@ -655,10 +655,11 @@ async def get_track_waveform_density(
 
 
 @router.get("/{track_id}/artwork")
-def get_track_artwork(track_id: int, session: Session = Depends(get_session)):
-    """Get track artwork: embedded in audio file if present, else SoundCloud match, else 404."""
+def get_track_artwork(track_id: int, size: int | None = None, session: Session = Depends(get_session)):
+    """Get track artwork: embedded in audio file if present, else SoundCloud match, else 404. `size`: the width in
+    pixels the page draws it at; the cover then comes scaled down to the nearest kept width that covers it."""
     from ..services.artwork import get_track_artwork_response
-    return get_track_artwork_response(session, track_id)
+    return get_track_artwork_response(session, track_id, size)
 
 
 def _check_profile_values(stored: TrackDJProfile | None, data: dict) -> None:
