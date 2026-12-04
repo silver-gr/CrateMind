@@ -1016,7 +1016,7 @@ export default function MiniPlayer({
   );
   const deckStatus = error ? errorBadge
     : loading ? <span role="status" aria-label="Φόρτωση ήχου" className="h-1 w-6 rounded-full bg-cm-cyan motion-safe:animate-pulse" /> : null;
-  // Two-deck: the pads sit on the outer edge (the other columns set their own order).
+  // Two-deck: the stack (the rows over the pads) sits on the outer edge (the other columns set their own order).
   const order = !twoDeck ? { pads: "", wave: "", time: "", info: "" }
     : { pads: mirrored ? "order-4" : "order-1", wave: "", time: "", info: "" };
 

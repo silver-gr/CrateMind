@@ -88,7 +88,11 @@ describe('deck info block', () => {
     expect(html).toMatch(/aria-label="Χρόνος αναπαραγωγής" class="[^"]*text-sm font-semibold[^"]*text-cm-muted/);
     // 24 px time left + 2 px + a 14 px elapsed line fill the 40 px row; BPM and key live in the facts row.
     // The row starts 16 px in from the deck's outer edge: on deck B the dock's fold button stands in that corner.
-    expect(html).toContain('class="flex h-10 min-w-0 shrink-0 items-center gap-2 @max-[215px]/deckinfo:gap-1.5 pl-4 @max-[215px]/deckinfo:pl-0"');
+    // It keeps that indent at every width (deck B's fold button would cover its last digit); under a 200 px stack the time left
+    // and the gaps shrink instead.
+    expect(html).toContain('class="flex h-10 min-w-0 shrink-0 items-center gap-2 @max-[215px]/deckinfo:gap-1.5 @max-[190px]/deckinfo:gap-1 pl-4"');
+    expect(html).toMatch(/aria-label="Υπόλοιπο χρόνου" class="[^"]*text-2xl[^"]*@max-\[200px\]\/deckinfo:text-xl @max-\[180px\]\/deckinfo:text-lg/);
+    expect(html).not.toContain('deckinfo:pl-0');
     expect(html).toContain('class="flex h-3.5 items-center gap-1.5"');
     expect(html).not.toContain('h-8 min-w-0 shrink-0 items-center justify-between');
     expect(render()).toContain('aria-label="Χρόνος αναπαραγωγής"'); // the elapsed time stays without a status
@@ -116,7 +120,8 @@ describe('deck info block', () => {
     expect(plain).toMatch(/data-deck-cover="B" style="[^"]*" class="[^"]* order-3"/);
     expect(flipped).toMatch(/data-deck-cover="B" style="[^"]*" class="[^"]* order-2"/);
     expect(player).toContain('{ pads: mirrored ? "order-4" : "order-1", wave: "", time: "", info: "" }');
-    expect(flipped).toContain('items-center gap-2 @max-[215px]/deckinfo:gap-1.5 flex-row-reverse pr-4 @max-[215px]/deckinfo:pr-0');
+    expect(flipped).toContain('items-center gap-2 @max-[215px]/deckinfo:gap-1.5 @max-[190px]/deckinfo:gap-1 flex-row-reverse pr-4"');
+    expect(flipped).not.toContain('deckinfo:pr-0');
     expect(flipped).toContain('class="flex shrink-0 flex-col gap-0.5 items-end"');
     expect(plain).not.toContain('flex-row-reverse');
   });
@@ -235,12 +240,17 @@ describe('deck FX row', () => {
     }
   });
 
-  test('an effect with a length keeps BEATS and shows its slider between BEATS and WET where there is room: one line from 372 px, two lines from 184 px', () => {
+  test('an effect with a length keeps BEATS and shows its slider between BEATS and WET: one line only from a 372 px stack, two lines under it with the slider from 184 px', () => {
     selectPreset('B', 'echo');
     const html = fx();
     expect(sliderTag(html, 'Χρώμα')).toContain('aria-valuetext="9 kHz"');
     expect(html).toContain('>ΧΡΩΜΑ</span>');
-    expect(html).toContain('<div class="min-w-0 flex-[0_1_78px] @max-[184px]/deckinfo:hidden @min-[300px]/deckinfo:@max-[372px]/deckinfo:hidden">');
+    expect(html).toContain('<div class="min-w-0 flex-[0_1_78px] @max-[184px]/deckinfo:hidden">');
+    // Such an effect never hides its slider for one line (it has no controller knob): the line waits for 372 px.
+    expect(html).toContain('@min-[372px]/deckinfo:h-12 @min-[372px]/deckinfo:flex-row @min-[372px]/deckinfo:items-center @min-[372px]/deckinfo:gap-1.5');
+    expect(html).toContain('class="flex h-8 min-w-0 items-center @min-[372px]/deckinfo:min-w-[96px] @min-[372px]/deckinfo:flex-1"');
+    expect(html).toContain('class="flex h-12 min-w-0 items-center gap-1.5 @min-[372px]/deckinfo:contents"><span aria-hidden="true" class="min-w-0 flex-1 @min-[372px]/deckinfo:hidden"></span>');
+    expect(html).not.toContain('@min-[300px]/deckinfo');
     // One line at 372 px: FX 36.5, BEATS 74, the slider 78, WET 36 and four 6 px gaps leave the picker 123.5 px (measured 131.5 at 380).
     expect(372 - 36.5 - 74 - 78 - 36 - 4 * 6).toBeGreaterThanOrEqual(96);
     const order = ['Εφέ, Deck B', 'Λιγότερα beats', 'Χρώμα, Deck B', 'Ποσότητα εφέ, Deck B'].map(label => at(html, label));
@@ -250,7 +260,8 @@ describe('deck FX row', () => {
       const other = fx();
       expect(sliderTag(other, label)).not.toBe('');
       expect(other).toContain('aria-label="Λιγότερα beats"');
-      expect(other).toContain('flex-[0_1_78px] @max-[184px]/deckinfo:hidden @min-[300px]/deckinfo:@max-[372px]/deckinfo:hidden');
+      expect(other).toContain('flex-[0_1_78px] @max-[184px]/deckinfo:hidden"');
+      expect(other).toContain('@min-[372px]/deckinfo:contents');
     }
   });
 

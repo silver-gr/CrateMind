@@ -133,9 +133,12 @@ export function DeckInfo({ deck, mirrored = false, track, time, duration, transp
     <ActionContextMenu pick={pickDeck} menu={menu}>
     <div data-deck-info={deck} className="flex min-w-0 shrink-0 flex-col gap-2">
       {/* The number read under pressure leads: a static colour change at 30 s left, no blinking. The elapsed time sits under it. */}
-      <div className={cn("flex h-10 min-w-0 shrink-0 items-center gap-2 @max-[215px]/deckinfo:gap-1.5", mirrored ? "flex-row-reverse pr-4 @max-[215px]/deckinfo:pr-0" : "pl-4 @max-[215px]/deckinfo:pl-0")}>
+      {/* 16 px in from the deck's outer edge at every width: on deck B the dock's fold button stands in that corner (deck A
+          mirrors it). Under a 200 px stack (a window under about 860 px) the time left and the gaps shrink instead, so the row,
+          a ten-minute track's «-12:34» included, still fits beside the indent down to the app's 800 px window. */}
+      <div className={cn("flex h-10 min-w-0 shrink-0 items-center gap-2 @max-[215px]/deckinfo:gap-1.5 @max-[190px]/deckinfo:gap-1", mirrored ? "flex-row-reverse pr-4" : "pl-4")}>
         <div className={cn("flex shrink-0 flex-col gap-0.5", mirrored ? "items-end" : "items-start")}>
-          <span role="group" aria-label="Υπόλοιπο χρόνου" className={cn("font-mono text-2xl font-bold leading-none tracking-[-0.02em] tabular-nums", lastSeconds(duration, time) ? "text-cm-rose" : "text-cm-text")}>
+          <span role="group" aria-label="Υπόλοιπο χρόνου" className={cn("font-mono text-2xl font-bold leading-none tracking-[-0.02em] tabular-nums @max-[200px]/deckinfo:text-xl @max-[180px]/deckinfo:text-lg", lastSeconds(duration, time) ? "text-cm-rose" : "text-cm-text")}>
             {timeLeftText(duration, time)}
           </span>
           <span className={cn("flex h-3.5 items-center gap-1.5", mirrored && "flex-row-reverse")}>

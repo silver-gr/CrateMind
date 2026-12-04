@@ -4,9 +4,10 @@ export const PLAYER_MAX_HEIGHT = 170;
 export const PLAYER_DEFAULT_HEIGHT = 170;
 
 /**
- * Two-deck dock bounds. Each deck is a stack over its pads (time row 40, FX line 48, pads 142, 8 px between) beside its cover
- * and pitch fader, so the default is the height at which the pads are full size: 246 px of stack plus the deck's 16 px of
- * padding. Shorter, the pads give up height; taller, the faders get longer and the stack stays centred.
+ * Two-deck dock bounds. Each deck is a stack over its pads (time row 40, FX line 48, pad box 141, 8 px between) beside its
+ * cover and pitch fader, so the default is the height at which the pads are full size: 245 px of stack plus the deck's 16 px
+ * of padding and its 1 px top border (1 + 16 + 40 + 8 + 48 + 8 + 141 = 262). Shorter, the pads give up height; taller, the
+ * faders get longer and the stack stays centred.
  */
 export const DECK_MIN_HEIGHT = 240;
 export const DECK_MAX_HEIGHT = 340;
