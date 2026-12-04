@@ -27,6 +27,7 @@ import { useTwoDeck } from "../../lib/player";
 import { usePref } from "../../lib/prefs";
 import { cn } from "../../lib/cn";
 import { ChevronDown, ChevronUp } from "../../lib/icons";
+import { StatusMark } from "../ui/StatusMark";
 
 /** A top panel never stacks on the dock, so its height reports are ignored; resize drags then skip re-rendering the shell and dock. */
 const IGNORE_PANEL_HEIGHT = (_px: number) => {};
@@ -164,7 +165,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const windowOpen = useAnyWindowOpen();
   const toastBottom = rightDown || windowOpen ? 16 : totalHeight + 16 + nav.lift;
   const toastRight = windowOpen ? 16 : 16 + nav.right;
-  const toastCap = rightDown && !windowOpen ? `${Math.max(320, Math.round(widths.right) - 32)}px` : "440px";
+  const toastCap = rightDown && !windowOpen ? `${Math.max(320, Math.round(widths.right) - 32)}px` : "560px";
   // A page's left panel always stands in the left column (beside a nav strip pinned there), from top to bottom (the owner,
   // 2026-12-03). The column's host is `display: none` without one: WebKit keeps the last panel's width on the empty host
   // (lib/pageRail.tsx).
@@ -270,6 +271,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
           // pointer-events: a modal dialog (Settings) sets `none` on <body>, which toasts would inherit: their X and
           // actions stay clickable over it (SettingsDialog lets a click on a toast through without closing).
           style={{ "--width": "min(820px, calc(100vw - 2rem))", "--cm-toast-cap": toastCap, pointerEvents: "auto" } as CSSProperties}
+          // A loading toast turns the app's own ring (the owner, 2026-12-04: "nicer spinner"), not sonner's twelve bars.
+          icons={{ loading: <StatusMark size={16} status="running" srText="" /> }}
           toastOptions={{
             unstyled: true,
             closeButtonAriaLabel: "Κλείσιμο",
@@ -280,7 +283,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
               content: "min-w-0 flex-1 space-y-1",
               title: "text-sm font-medium leading-relaxed",
               description: "text-xs leading-relaxed text-cm-muted",
-              icon: "shrink-0",
+              // A box of its own: sonner hangs its loader on the nearest positioned box, which without this is the toast
+              // itself, so the spinner sat on the toast's top left corner (seen in the Mac app, 2026-12-04).
+              icon: "relative flex size-5 shrink-0 items-center justify-center",
               success: "[&_[data-icon]]:text-cm-chartreuse",
               error: "border-cm-rose/35 [&_[data-icon]]:text-cm-rose",
               warning: "border-cm-amber/35 [&_[data-icon]]:text-cm-amber",
