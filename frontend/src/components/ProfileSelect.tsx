@@ -1,5 +1,5 @@
 import { cn } from "../lib/cn";
-import { Info } from "../lib/icons";
+import { Info, type AppIcon } from "../lib/icons";
 import { valueLabel } from "../lib/labels";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import {
@@ -17,6 +17,7 @@ export function ProfileSelect({
   options,
   onChange,
   info,
+  icons,
   format = valueLabel,
   placeholder = "—",
 }: {
@@ -30,7 +31,13 @@ export function ProfileSelect({
   format?: (v: string) => string;
   /** Optional per-option BPM range + description, listed in an (i) tooltip next to the label. */
   info?: Record<string, { bpm: string; description: string }>;
+  /** Optional glyph per option (the sub-genres' SUBSTYLE_ICON): it stands for the option's (i) and beside its name in the list of texts. */
+  icons?: Record<string, AppIcon>;
 }) {
+  const mark = (key: string, className: string) => {
+    const Mark = icons?.[key];
+    return Mark ? <Mark aria-hidden className={className} /> : null;
+  };
   return (
     <label className="block min-w-0">
       <div className="mb-1 flex items-center gap-1 micro-caption text-cm-faint">
@@ -46,7 +53,7 @@ export function ProfileSelect({
               <ul className="divide-y divide-cm-contrast/15">
                 {Object.entries(info).map(([key, item]) => (
                   <li key={key} className={cn("py-1.5 first:pt-0.5 last:pb-0.5", key === value && "text-cm-cyan")}>
-                    <div><span className="font-semibold">{valueLabel(key)}</span> <span className="font-mono font-normal text-cm-cyan">· {item.bpm} BPM</span></div>
+                    <div className="flex items-center gap-1.5">{mark(key, "size-3.5 shrink-0")}<span><span className="font-semibold">{valueLabel(key)}</span> <span className="font-mono font-normal text-cm-cyan">· {item.bpm} BPM</span></span></div>
                     <div className="font-normal opacity-65">{item.description}</div>
                   </li>
                 ))}
@@ -67,8 +74,8 @@ export function ProfileSelect({
               leading={info?.[o] && (
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <span role="img" aria-label={`${valueLabel(o)}: ${info[o].bpm} BPM. ${info[o].description}`} className="inline-flex cursor-help text-cm-faint hover:text-cm-text">
-                      <Info className="h-3 w-3" />
+                    <span role="img" aria-label={`${valueLabel(o)}: ${info[o].bpm} BPM. ${info[o].description}`} className={cn("inline-flex cursor-help hover:text-cm-text", icons?.[o] ? "text-cm-muted" : "text-cm-faint")}>
+                      {mark(o, "size-4") ?? <Info className="h-3 w-3" />}
                     </span>
                   </TooltipTrigger>
                   <TooltipContent side="right" className="max-w-xs text-left">

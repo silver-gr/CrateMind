@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { keySourceText } from "../lib/camelot";
 import { statusAction, writeRating } from "../lib/fastRating";
+import { SUBSTYLE_ICON } from "../lib/icons";
 import { statusLabel, statusValues, valueLabel } from "../lib/labels";
 import { usePref } from "../lib/prefs";
 import type { ChipTone } from "../lib/queryChips";
@@ -161,6 +162,7 @@ export function DjRatingPanel({ detail, substyles, substyleInfo }: {
           value={substyle}
           options={substyleOptions}
           info={substyleInfo}
+          icons={SUBSTYLE_ICON}
           placeholder={artistSubstyle ? `${valueLabel(artistSubstyle)} · από καλλιτέχνη` : undefined}
           onChange={v => { if (v !== substyle) write({ patch: { psy_substyle: v }, label: `υποείδος ${valueLabel(v)}`, optimistic: false }); }}
         />

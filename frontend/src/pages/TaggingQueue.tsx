@@ -77,6 +77,7 @@ import {
   SkipForward,
   SlidersHorizontal,
   Spline,
+  SUBSTYLE_ICON,
   Sun,
   Tags,
   Zap,
@@ -928,7 +929,7 @@ export default function TaggingQueue() {
                 )}
               </div>
               <GlassPanel className="p-4">
-                <ProfileSelect label="Υποείδος" value={profile?.psy_substyle??''} placeholder={current?.artist_substyle ? `${valueLabel(current.artist_substyle)} · από καλλιτέχνη` : undefined} options={profile?.psy_substyle&&!SUBSTYLES.includes(profile.psy_substyle)?[profile.psy_substyle,...SUBSTYLES]:SUBSTYLES} info={SUBSTYLE_INFO} onChange={v=>rate({psy_substyle:v},valueLabel(v))}/>
+                <ProfileSelect label="Υποείδος" value={profile?.psy_substyle??''} placeholder={current?.artist_substyle ? `${valueLabel(current.artist_substyle)} · από καλλιτέχνη` : undefined} options={profile?.psy_substyle&&!SUBSTYLES.includes(profile.psy_substyle)?[profile.psy_substyle,...SUBSTYLES]:SUBSTYLES} info={SUBSTYLE_INFO} icons={SUBSTYLE_ICON} onChange={v=>rate({psy_substyle:v},valueLabel(v))}/>
               </GlassPanel>
               </>}
                 </div>
