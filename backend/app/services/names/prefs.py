@@ -31,6 +31,9 @@ ACTS_ON: dict[str, str] = {
     # names-9: A: two spellings with the same votes: the one Spotify or the SoundCloud publisher writes (C2r), before
     # the track count, and the name is settled. Unanswered: the track count first, and the name stays `look`.
     "pref:streaming_spelling_tie": "A",
+    # names-10: who a remix belongs to. A: the original artist stays the artist (the engine's reading since names-1;
+    # the remixer is a fact). B: the artist is who made the remix and the original artist is the fact (N32).
+    "pref:remix_owner": "AB",
 }
 
 # names-8: a reading rule -> the pattern question whose answer A settles it

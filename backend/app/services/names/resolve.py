@@ -244,6 +244,7 @@ def resolve(tracks: Iterable[TrackInput], refs: References | None = None,
         decided[tid] = decide(p, Ctx(reg, s1=p.group in s1, s1_evidence=s1.get(p.group, ""),
                                      s1_weak=p.group in s1_weak, decisions=D))
         _label_acts(decided[tid], reg)
+        _remix_owner(decided[tid], reg, D)
 
     # ---------------------------------------------------------------- P5: spelling and casing
     votes = _votes(p0s)
@@ -769,6 +770,57 @@ def _label_acts(d: Decided, reg: Registry) -> None:
             d.notes["removed"] = list(d.notes.get("removed") or []) + [label]
         d.steps.append(Step("N9l", "artist", before, render_credit(acts, joins), label))
     d.acts, d.joins = acts, joins
+
+
+# names-10: a version bracket that credits no remake of the track: a cover is the artist playing someone's track, and a
+# remaster, a live or instrumental version and a VIP are the artist's own
+OWN_VERSION_RE = re.compile(r"(?i)^(?:cover|remaster(?:ed)?|live|instrumental|vip)$")
+
+
+def remix_owners(title: str, known) -> list[str]:
+    """names-10: who a title's version brackets credit with a remake of the track («(X Remix)», «(X & Y Rework)», a
+    known act's «(X Edit)»), each once, in the title's order. `remixer` decides what reads like a name."""
+    out: list[str] = []
+    for b in brackets(title):
+        kind, data = bracket_kind(b.inner, b.closed)
+        role = (data.get("role") or "").strip()
+        if kind != "version" or OWN_VERSION_RE.match(role):
+            continue
+        for n in data.get("names", []):
+            if remixer(n, role, known) and T.fold(n) not in {T.fold(x) for x in out}:
+                out.append(n)
+    return out
+
+
+def _remix_owner(d: Decided, reg: Registry, D: dict) -> None:
+    """N32 (names-10): a remix that is credited to its original artist («A - T (X Remix)» under A). Unanswered, or
+    answered A, the artist stays and the step only marks the track for the question pref:remix_owner. Answered B (the
+    owner, 2026-12-04: "the artist in the parentheses gets the track ownership"), X is the artist and A is kept as the
+    original artist, with the original's featured guests; the title keeps its bracket. Never on a hand correction, and
+    nothing to do where the artist is already who made the remix (N14, N21, the artist's own remix)."""
+    if d.status in ("hand", "open", "none") or not d.acts:
+        return
+    owners = remix_owners(d.title, reg.known)
+    own = {T.fold(n) for n in owners}
+
+    def name(a: str) -> str:
+        return T.squash(a.replace(T.SEP, " "))
+
+    have = {T.fold(name(a)) for a in d.acts}
+    # The artist's own remix, also when the bracket misspells the name by one letter («Martiano» / «Maritano»): nothing moves
+    if not owners or own == have or all(any(T.near(o, h) for h in have) for o in own):
+        return
+    answer = PF.answer(D, "pref:remix_owner")
+    if answer != "B":
+        d.steps.append(Step("N32", "facts", "", ", ".join(owners), "απάντηση" if answer else ""))
+        return
+    before = render_credit(d.acts, d.joins)
+    # The original's guests go with the original («A feat. B - T (X Remix)» is X's, not «X feat. B»)
+    originals = [a for a in d.acts if T.fold(name(a)) not in own] + [a for a in d.featured if T.fold(name(a)) not in own]
+    d.original = list(d.original) + [a for a in originals if a not in d.original]
+    d.acts, d.joins, d.featured = list(owners), ["&"] * (len(owners) - 1), []
+    d.steps.append(Step("N32", "artist", before, render_credit(d.acts, d.joins),
+                        "απάντηση|" + ", ".join(name(a) for a in originals)))
 
 
 def _explains(s: Step, fld: str, prev: str) -> bool:

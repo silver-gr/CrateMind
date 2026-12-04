@@ -7,7 +7,7 @@ import hashlib
 import re
 import unicodedata
 
-RULESET = "names-9"  # names-9: pref:streaming_spelling_tie (C2r); unanswered, every name is names-8's
+RULESET = "names-10"  # names-10: pref:remix_owner (N32); unanswered or answered A, every name is names-9's
 KEY_VERSION = 2  # names-4: «ə» and the fancy-text letters fold to Latin
 
 

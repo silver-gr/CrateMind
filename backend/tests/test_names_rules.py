@@ -1245,3 +1245,60 @@ def test_a_pair_answer_the_engine_never_asked_about_joins_the_two_names():
 
 def _names(res):
     return {i: (r.artist, r.title, r.folder, r.status, r.rules) for i, r in res.tracks.items()}
+
+
+# ---------------------------------------------------------------- ruleset names-10: who a remix belongs to
+def test_a_remix_belongs_to_its_original_artist_until_the_owner_says_otherwise():
+    from app.services.names import questions
+    from app.services.names.explain import text_of
+    tracks = [t(1, "Antago & Loosa Connectio", "Foresto Of Equilibro (Krankzo Remix)"),
+              t(2, "Krankzo", "Own Tune"), t(3, "Krankzo", "Other Tune"),
+              t(4, "Velmora", "Plain Tune (Original Mix)"),
+              t(5, "Velmora", "Tribute (Krankzo Cover)"),
+              t(6, "Velmora", "Stage (Krankzo Live)"),
+              t(7, "Velmora", "Duo (Krankzo & Zintaro Rework)"),
+              t(8, "Krankzo", "Self (Krankzo Remix)")]
+    plain = resolve(tracks, References(), [])
+    kept = resolve(tracks, References(), answered(("pref:remix_owner", "A")))
+    moved = resolve(tracks, References(), answered(("pref:remix_owner", "B")))
+
+    # Unanswered, and answered A, every name is names-9's: the original artist stays, the remixer is a fact.
+    assert plain.tracks[1].artist == "Antago & Loosa Connectio"
+    assert _names(kept) == _names(plain)
+    assert {i: (r.artist, r.title, r.folder, r.status) for i, r in plain.tracks.items() if i not in (1, 7)} == \
+           {i: (r.artist, r.title, r.folder, r.status) for i, r in moved.tracks.items() if i not in (1, 7)}
+    # The step only marks the tracks the question is about: a remix by someone else, never the artist's own
+    # version, a cover, a live version or the artist's own remix.
+    assert sorted(i for i, r in plain.tracks.items() if "N32" in r.rules) == [1, 7]
+    asked = [q for q in questions.pattern_questions(plain, tracks, []) if q["scope"] == "pref:remix_owner"]
+    assert len(asked) == 1 and asked[0]["tracks"] == [1, 7] and asked[0]["recommended"] == "A"
+    assert [o[0] for o in asked[0]["options"]] == ["A", "B"]
+
+    # Answered B (the owner, 2026-12-04): who made the remix is the artist; the original artist is kept as a fact and
+    # the title keeps its bracket.
+    one = moved.tracks[1]
+    assert (one.artist, one.title, one.folder) == ("Krankzo", "Foresto Of Equilibro (Krankzo Remix)", "Krankzo")
+    assert [(a.name, a.role) for a in one.acts if a.role in ("primary", "collaborator")] == [("Krankzo", "primary")]
+    assert sorted(a.name for a in one.acts if a.role == "original") == ["Antago", "Loosa Connectio"]
+    two = moved.tracks[7]
+    assert (two.artist, two.title) == ("Krankzo & Zintaro", "Duo (Krankzo & Zintaro Rework)")
+    assert [a.name for a in two.acts if a.role == "original"] == ["Velmora"]
+    # Each state says so in Greek.
+    step = lambda r: next(s for s in r.trail if s.rule == "N32")
+    assert "ερώτηση για σένα" in text_of(step(plain.tracks[1]))
+    assert "έμεινε ο αρχικός (δική σου απάντηση)" in text_of(step(kept.tracks[1]))
+    assert "όποιος έκανε το remix (δική σου απάντηση)" in text_of(step(one)) and "Antago" in text_of(step(one))
+    # The original's guest stays with the original; the artist's own remix moves nothing, also when the bracket
+    # misspells the name by one letter, or when the credit already names who made the remix.
+    more = [t(11, "Warrioso feat. Kemisto", "We Are (Krankzo Remix)"), t(12, "Martiano Artso", "Sugar (Maritano Artso Remix)"),
+            t(13, "Velmora & Krankzo", "Joint (Krankzo Remix)"), t(14, "Krankzo", "X"), t(15, "Krankzo", "Y")]
+    res = resolve(more, References(), answered(("pref:remix_owner", "B")))
+    assert res.tracks[11].artist == "Krankzo"
+    assert sorted(a.name for a in res.tracks[11].acts if a.role == "original") == ["Kemisto", "Warrioso"]
+    assert not [a for a in res.tracks[11].acts if a.role == "featured"]
+    assert (res.tracks[12].artist, "N32" in res.tracks[12].rules) == ("Martiano Artso", False)
+    assert (res.tracks[13].artist, "N32" in res.tracks[13].rules) == ("Velmora & Krankzo", False)
+    # A hand correction is never moved.
+    hand = resolve(tracks, References(), answered(("pref:remix_owner", "B"))
+                   + [Decision("track", "track:1", "Antago | Foresto (Krankzo Remix)")]).tracks[1]
+    assert (hand.status, hand.artist) == ("hand", "Antago") and "N32" not in hand.rules
