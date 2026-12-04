@@ -617,7 +617,7 @@ export default function Library() {
         await api.createSearch(name, nameDialog.query);
         setCrateRevision(r => r + 1);
         bumpMembership();
-        toast.success(`Σώθηκε το crate "${name}"`);
+        toast.success(`Δημιουργήθηκε το crate "${name}"`);
       }
       setNameDialog(null);
     } catch {

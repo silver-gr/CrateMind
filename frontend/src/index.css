@@ -569,6 +569,11 @@ html, body, #root { height: 100%; }
   -webkit-mask-composite: source-over, source-over, source-over, xor, xor, source-over, xor, xor, xor, xor, xor, xor, source-over, source-over, source-over, source-over, source-over, source-over, source-over;
   mask-composite: add, add, add, exclude, exclude, add, exclude, exclude, exclude, exclude, exclude, exclude, add, add, add, add, add, add, add;
 }
+/* The brand symbol behind four pages (components/layout/PageMark.tsx): the vector as a mask, so the box's ink shows in its shape. */
+.cm-page-mark {
+  -webkit-mask: url("/logo-mark.svg") center / contain no-repeat;
+  mask: url("/logo-mark.svg") center / contain no-repeat;
+}
 /* The page's own tint over the mixer and over the bit outside each deck's inner top corner (left of the mixer first). */
 .cm-mixer-ground, .cm-mixer-wedge { display: none; }
 :root[data-see-through] .cm-mixer-ground { display: block; }
