@@ -165,8 +165,9 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
         <div data-deck-screen className={cn("relative shrink-0 overflow-hidden rounded-l-2xl rounded-tr-2xl", translucent ? "bg-[var(--cm-wave-bg-translucent)]" : "bg-[var(--cm-wave-bg)]")}>
           {lane("A")}
           {lane("B")}
-          {/* Top edge: the same hairline as the seam above the facts row used to be. Lane B's bottom edge is the facts row's top line. */}
-          <span aria-hidden data-deck-screen-top className="pointer-events-none absolute left-4 right-0 top-0 z-20 h-4 rounded-tr-2xl border-r border-t border-[var(--cm-wave-seam)]" />
+          {/* Top edge and top right corner: the side panels' frame hairline (the owner, 2026-12-04), so the three boxes under
+              the top bar read as one row. Lane B's bottom edge is the facts row's top line. */}
+          <span aria-hidden data-deck-screen-top className="pointer-events-none absolute left-4 right-0 top-0 z-20 h-4 rounded-tr-2xl border-r border-t border-cm-border-hi" />
           {/* Shared playhead caps (decorative); the line itself is drawn by each lane's canvas and joins through the seam. */}
           <span aria-hidden className="pointer-events-none absolute left-1/2 top-0 z-20 -translate-x-1/2 border-x-[5px] border-t-[6px] border-x-transparent border-t-[var(--cm-playhead)]" />
           <span aria-hidden className="pointer-events-none absolute bottom-0 left-1/2 z-20 -translate-x-1/2 border-x-[5px] border-b-[6px] border-x-transparent border-b-[var(--cm-playhead)]" />
