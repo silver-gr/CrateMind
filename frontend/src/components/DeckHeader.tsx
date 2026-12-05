@@ -1,4 +1,4 @@
-import type { MutableRefObject, ReactNode, RefObject } from "react";
+import type { CSSProperties, MutableRefObject, ReactNode, RefObject } from "react";
 import { Artwork } from "./ui/Artwork";
 import { TrackWaveform } from "./ui/TrackWaveform";
 import { CueMarkers } from "./PlayerCues";
@@ -78,15 +78,22 @@ export function DeckOverview({ deck, track, time, duration, progress, drawRef, p
  * One deck in the two-deck dock, outer edge to mixer: the stack (at most 380 px: `DeckInfo`'s rows over the pads, which
  * MiniPlayer keeps in their own tree position), the cover column (`DeckHeader`) and the pitch fader. The dock is tall and
  * thin so the pads are always full size (the owner, 2026-12-05); the 248 px info column that stood beside them is gone.
- * `DeckInfo`, top to bottom: the time left, large, with the elapsed time and the deck's `status` (an error or the loading
- * sign) under it, and the transport (`transport`: play, Sync) on the cover's side; the FX line (`FxRackRow`); then `rating`
- * (the fast rating strip, null with its switch off; the dock is 36 px taller while it is on). BPM and key are in the facts row
- * under the waveforms, the octave fix («×½» / «×2») in the deck menu's «BPM», and the overview there too (`DeckOverview`).
- * The stack is the `deckinfo` size container, so the rows' variants read its real width. The time row starts 16 px in from
- * the deck's outer edge, clear of the dock's fold button in deck B's top corner.
+ * The times and the transport (play, Sync) have two places, and a deck's width picks one (`RIDES`; the other is
+ * `display: none`, so each exists once for the keyboard and a screen reader):
+ * - On a deck whose cover is at least 128 px they ride on the cover (the owner, 2026-12-05): the time left, large, with the
+ *   elapsed time and the deck's `status` (an error or the loading sign) on one line above the artwork, and play and Sync
+ *   over the artwork's bottom edge on a dark scrim. The stack is then the FX line (`FxRackRow`), `rating` (the fast rating
+ *   strip, null with its switch off; the dock is 36 px taller while it is on) and the pads, with the 48 px the time row gave
+ *   back as margin: 18 px above the FX line, 20 px between it and the pads and 18 px under them in the 262 px dock
+ *   (16, 12 to the rating strip, 20 and 16 with the strip on; a dock under 252 px keeps 8 px over the pads).
+ * - Narrower, the cover is too small for two buttons (it shrinks to 64 px and then goes, before the pads give up any
+ *   width), so the time row stands at the top of the stack: the time left with the elapsed time and the status under it,
+ *   the transport on the cover's side, and the track's title in its spare width once the cover is gone. That row starts
+ *   16 px in from the deck's outer edge, clear of the dock's fold button in deck B's top corner.
+ * BPM and key are in the facts row under the waveforms, the octave fix («×½» / «×2») in the deck menu's «BPM», and the
+ * overview there too (`DeckOverview`). The stack is the `deckinfo` size container, so the rows' variants read its real width.
  * `DeckHeader`, the cover column next to the fader: a large artwork with the title (sliding when it is too long) and artist
- * under it, centred in the dock's height. It takes the width the stack's 380 px and the fader leave, 150 px at most; on a
- * narrower deck it shrinks to 64 px and then goes (before the pads give up any width), and the title shows in the time row.
+ * under it, centred in the dock's height. It takes the width the stack's 380 px and the fader leave, 150 px at most.
  * Deck B is mirrored. A right-click on the rows or the cover opens the deck's `menu`; the pads keep their own.
  */
 const DECK_RULE = {
@@ -111,6 +118,21 @@ export const deckEdgeRule = (side: "left" | "right") => DECK_EDGE_RULE[side];
  *  and the time row names the track. 380 (stack) + 12 + 64 + 12 + 48 (pitch). */
 const COVER_HIDES = "@max-[516px]/player:hidden";
 const TITLE_SHOWS = "@max-[516px]/player:block";
+/**
+ * The deck (the same content box) from which the times and the transport ride on the cover: 580 px, a 128 px cover
+ * (128 + 452; a 1,500 px dock). Play (40 px), a 6 px gap and «SYNC ×2» (69.6 px, measured) are 115.6 px, and they keep
+ * 6 px off the cover's sides, as off its bottom; a narrower cover cannot hold them.
+ * One threshold, written as a pair of display classes: `RIDES` shows a box only from it up, `STANDS` only under it.
+ * The other classes that follow it: the wider gaps of the stack (`STACK_ROOM` between its rows; 20 px between the rows and
+ * the pads, on the stack itself in MiniPlayer, in a dock of 252 px or more) and the FX line's hairline, which goes with the
+ * time row it set the effects apart from (`FxRackRow`).
+ */
+const RIDES = "hidden @min-[580px]/player:flex";
+const STANDS = "flex @min-[580px]/player:hidden";
+const STACK_ROOM = "gap-2 @min-[580px]/player:gap-3";
+
+const TIME_LEFT = "font-mono font-bold leading-none tracking-[-0.02em] tabular-nums";
+const ELAPSED = "font-mono font-semibold leading-none tracking-[-0.02em] tabular-nums text-cm-muted";
 
 export function DeckInfo({ deck, mirrored = false, track, time, duration, transport, status, rating, menu }: {
   deck: "A" | "B";
@@ -119,7 +141,7 @@ export function DeckInfo({ deck, mirrored = false, track, time, duration, transp
   track: Track;
   time: number;
   duration: number;
-  /** Play and Sync, in reading order. */
+  /** Play and Sync, in reading order: shown in the time row, on a deck too narrow for them to ride on the cover. */
   transport?: ReactNode;
   /** The deck's error or loading sign, beside the elapsed time. */
   status?: ReactNode;
@@ -131,18 +153,19 @@ export function DeckInfo({ deck, mirrored = false, track, time, duration, transp
   const label = track.title || track.file_name;
   return (
     <ActionContextMenu pick={pickDeck} menu={menu}>
-    <div data-deck-info={deck} className="flex min-w-0 shrink-0 flex-col gap-2">
+    <div data-deck-info={deck} className={cn("flex min-w-0 shrink-0 flex-col", STACK_ROOM)}>
+      {/* The time row, only on a deck too narrow for the transport to ride on the cover (`STANDS`). */}
       {/* The number read under pressure leads: a static colour change at 30 s left, no blinking. The elapsed time sits under it. */}
       {/* 16 px in from the deck's outer edge at every width: on deck B the dock's fold button stands in that corner (deck A
           mirrors it). Under a 200 px stack (a window under about 860 px) the time left and the gaps shrink instead, so the row,
           a ten-minute track's «-12:34» included, still fits beside the indent down to the app's 800 px window. */}
-      <div className={cn("flex h-10 min-w-0 shrink-0 items-center gap-2 @max-[215px]/deckinfo:gap-1.5 @max-[190px]/deckinfo:gap-1", mirrored ? "flex-row-reverse pr-4" : "pl-4")}>
+      <div data-deck-time-row className={cn(STANDS, "h-10 min-w-0 shrink-0 items-center gap-2 @max-[215px]/deckinfo:gap-1.5 @max-[190px]/deckinfo:gap-1", mirrored ? "flex-row-reverse pr-4" : "pl-4")}>
         <div className={cn("flex shrink-0 flex-col gap-0.5", mirrored ? "items-end" : "items-start")}>
-          <span role="group" aria-label="Υπόλοιπο χρόνου" className={cn("font-mono text-2xl font-bold leading-none tracking-[-0.02em] tabular-nums @max-[200px]/deckinfo:text-xl @max-[180px]/deckinfo:text-lg", lastSeconds(duration, time) ? "text-cm-rose" : "text-cm-text")}>
+          <span role="group" aria-label="Υπόλοιπο χρόνου" className={cn(TIME_LEFT, "text-2xl @max-[200px]/deckinfo:text-xl @max-[180px]/deckinfo:text-lg", lastSeconds(duration, time) ? "text-cm-rose" : "text-cm-text")}>
             {timeLeftText(duration, time)}
           </span>
           <span className={cn("flex h-3.5 items-center gap-1.5", mirrored && "flex-row-reverse")}>
-            <span role="group" aria-label="Χρόνος αναπαραγωγής" className="font-mono text-sm font-semibold leading-none tracking-[-0.02em] tabular-nums text-cm-muted">
+            <span role="group" aria-label="Χρόνος αναπαραγωγής" className={cn(ELAPSED, "text-sm")}>
               {elapsed(time)}
             </span>
             {status}
@@ -161,7 +184,7 @@ export function DeckInfo({ deck, mirrored = false, track, time, duration, transp
   );
 }
 
-export function DeckHeader({ deck, mirrored = false, playing = false, track, coverSize, menu, onArtist }: {
+export function DeckHeader({ deck, mirrored = false, playing = false, track, coverSize, time = 0, duration = 0, transport, status, menu, onArtist }: {
   deck: "A" | "B";
   /** Deck B: the cover column on the left of the stack. */
   mirrored?: boolean;
@@ -170,6 +193,12 @@ export function DeckHeader({ deck, mirrored = false, playing = false, track, cov
   track: Track;
   /** The artwork's largest side in px; a narrow deck shrinks it further. */
   coverSize: number;
+  time?: number;
+  duration?: number;
+  /** Play and Sync, in reading order: over the artwork's bottom edge, on a deck wide enough for them (`RIDES`). */
+  transport?: ReactNode;
+  /** The deck's error or loading sign, beside the elapsed time above the artwork. */
+  status?: ReactNode;
   /** The deck's right-click menu (`useDeckMenu`). */
   menu?: MenuSource<true>;
   /** Opens the Library on the track's artist; without it the artist is plain text. */
@@ -182,10 +211,36 @@ export function DeckHeader({ deck, mirrored = false, playing = false, track, cov
     // edges; the title and artist clip and truncate on their own.
     <ActionContextMenu pick={pickDeck} menu={menu}>
     <div data-deck-cover={deck} style={{ width: `clamp(64px, 100cqw - 452px, ${coverSize}px)` }} className={cn("flex h-full min-h-0 shrink-0 flex-col justify-center gap-2", COVER_HIDES, mirrored ? "order-2" : "order-3")}>
-      <Artwork seed={track.id} trackId={track.id} revision={track.modified_time} size={150} className={cn("aspect-square w-full shrink-0 rounded-xl object-cover outline outline-1 -outline-offset-1 outline-cm-contrast/10 transition-shadow duration-200",
-        playing && "shadow-[0_0_0_2px_color-mix(in_oklch,var(--deck)_70%,transparent),0_0_14px_color-mix(in_oklch,var(--deck)_40%,transparent)]")} />
+      {/* The times, on one line over the artwork while the transport rides on it: the time left leads at the deck's outer
+          side, the elapsed time (and the status before it, as an icon or a short bar) at the fader's side. All three share
+          a baseline. The time left is 20 px under a 140 px cover, so a ten-minute track's «-12:34» and «12:34» fit.
+          The column is 225 px (24 - 1 + 8 + 150 + 8 + 36), so it centres on whole pixels in the 262 px dock's 245. */}
+      <div data-deck-times={deck} className={cn(RIDES, "-mb-px h-6 min-w-0 shrink-0 items-baseline justify-between gap-1.5", mirrored && "flex-row-reverse")}>
+        <span role="group" aria-label="Υπόλοιπο χρόνου" className={cn(TIME_LEFT, "shrink-0 text-2xl @max-[592px]/player:text-xl", lastSeconds(duration, time) ? "text-cm-rose" : "text-cm-text")}>
+          {timeLeftText(duration, time)}
+        </span>
+        <span className={cn("flex min-w-0 items-baseline gap-1.5 [&_[role=alert]>span[aria-hidden]]:hidden", mirrored && "flex-row-reverse")}>
+          {status}
+          <span role="group" aria-label="Χρόνος αναπαραγωγής" className={cn(ELAPSED, "shrink-0 text-sm")}>
+            {elapsed(time)}
+          </span>
+        </span>
+      </div>
+      <div className="relative aspect-square w-full shrink-0">
+        <Artwork seed={track.id} trackId={track.id} revision={track.modified_time} size={150} className={cn("size-full rounded-xl object-cover outline outline-1 -outline-offset-1 outline-cm-contrast/10 transition-shadow duration-200",
+          playing && "shadow-[0_0_0_2px_color-mix(in_oklch,var(--deck)_70%,transparent),0_0_14px_color-mix(in_oklch,var(--deck)_40%,transparent)]")} />
+        {/* Play and Sync over the artwork: always shown (a transport is never hover-only), on a scrim that is dark in both
+            themes, so the box is a `dark` scope and takes the deck's lit colour again: the buttons are the time row's own,
+            with the Night Void inks. The scrim is the cover's bottom 64 px; the 40 px play button stands 6 px off its edge. */}
+        {transport && (
+          <div data-deck-transport={deck} style={{ "--deck": deck === "A" ? "var(--cm-deck-a)" : "var(--cm-deck-b)" } as CSSProperties}
+            className={cn("dark absolute inset-x-0 bottom-0 h-16 items-center justify-center gap-1.5 rounded-b-xl bg-linear-to-t from-black/90 via-black/70 via-60% to-transparent pt-3", RIDES, mirrored && "flex-row-reverse")}>
+            {transport}
+          </div>
+        )}
+      </div>
       <div className="min-w-0">
-        <div className="@container overflow-hidden text-sm font-semibold leading-[1.3] tracking-[-0.01em] text-cm-text" title={label}><span className="cm-marquee">{label}</span></div>
+        <div className="@container overflow-hidden text-sm font-semibold leading-[18px] tracking-[-0.01em] text-cm-text" title={label}><span className="cm-marquee">{label}</span></div>
         <div className="mt-0.5 truncate text-xs text-cm-muted" title={onArtist ? undefined : track.artist ?? undefined}>{track.artist && <ArtistLink artist={track.artist} onOpen={onArtist} className="max-w-full truncate align-bottom" />}</div>
       </div>
     </div>

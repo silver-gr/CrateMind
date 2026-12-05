@@ -78,19 +78,20 @@ describe('deck info block', () => {
   });
   const row = (mirrored: boolean) => renderToString(<><DeckInfo deck="B" mirrored={mirrored} track={track} time={0} duration={120}
     transport={<button type="button">SYNC</button>} status={<b>φόρτωση</b>} /><DeckHeader deck="B" mirrored={mirrored} track={track} coverSize={150} /></>);
-  test('the time left leads, large, with the elapsed time and the status under it, beside the transport; there is no tempo row', () => {
+  test('the time row of a narrow deck: the time left leads, large, with the elapsed time and the status under it, beside the transport; there is no tempo row', () => {
     const html = row(false);
     const left = html.indexOf('aria-label="Υπόλοιπο χρόνου"'), time = html.indexOf('aria-label="Χρόνος αναπαραγωγής"'),
       status = html.indexOf('<b>φόρτωση'), sync = html.indexOf('<button type="button">SYNC');
     expect(left).toBeGreaterThan(-1);
     expect(left).toBeLessThan(time); expect(time).toBeLessThan(status); expect(status).toBeLessThan(sync);
-    expect(html).toMatch(/aria-label="Υπόλοιπο χρόνου" class="[^"]*text-2xl font-bold/);
-    expect(html).toMatch(/aria-label="Χρόνος αναπαραγωγής" class="[^"]*text-sm font-semibold[^"]*text-cm-muted/);
+    expect(html).toMatch(/aria-label="Υπόλοιπο χρόνου" class="font-mono font-bold[^"]* text-2xl /);
+    expect(html).toMatch(/aria-label="Χρόνος αναπαραγωγής" class="font-mono font-semibold[^"]*text-cm-muted text-sm"/);
     // 24 px time left + 2 px + a 14 px elapsed line fill the 40 px row; BPM and key live in the facts row.
     // The row starts 16 px in from the deck's outer edge: on deck B the dock's fold button stands in that corner.
     // It keeps that indent at every width (deck B's fold button would cover its last digit); under a 200 px stack the time left
     // and the gaps shrink instead.
-    expect(html).toContain('class="flex h-10 min-w-0 shrink-0 items-center gap-2 @max-[215px]/deckinfo:gap-1.5 @max-[190px]/deckinfo:gap-1 pl-4"');
+    // The row is laid out only under a 580 px deck (`STANDS`): from there up the times and the transport ride on the cover.
+    expect(html).toContain('data-deck-time-row="true" class="flex @min-[580px]/player:hidden h-10 min-w-0 shrink-0 items-center gap-2 @max-[215px]/deckinfo:gap-1.5 @max-[190px]/deckinfo:gap-1 pl-4"');
     expect(html).toMatch(/aria-label="Υπόλοιπο χρόνου" class="[^"]*text-2xl[^"]*@max-\[200px\]\/deckinfo:text-xl @max-\[180px\]\/deckinfo:text-lg/);
     expect(html).not.toContain('deckinfo:pl-0');
     expect(html).toContain('class="flex h-3.5 items-center gap-1.5"');
@@ -99,7 +100,7 @@ describe('deck info block', () => {
   });
   test('the rows stand over the pads in one stack, 380 px at most, which is the size container the rows read', () => {
     // The rows take their height and no more; the stack (MiniPlayer) sets the width.
-    expect(render()).toContain('data-deck-info="A" class="flex min-w-0 shrink-0 flex-col gap-2"');
+    expect(render()).toContain('data-deck-info="A" class="flex min-w-0 shrink-0 flex-col gap-2 @min-[580px]/player:gap-3"');
     expect(render()).not.toContain('flex-[0_1_248px]');
     expect(player).toContain('twoDeck ? "@container/deckinfo flex h-full min-h-0 min-w-[150px] max-w-[380px] flex-[1_1_0%] flex-col justify-center gap-2" : "contents"');
     // Rows first, then the pads, inside that stack; the cover and the fader are its siblings.
@@ -127,16 +128,126 @@ describe('deck info block', () => {
   });
 });
 
+describe('deck transport: on the cover of a wide deck, in the stack of a narrow one', () => {
+  const play = '<button type="button" data-playback-toggle="true">PLAY</button>', sync = '<button type="button">SYNC</button>';
+  const both = (mirrored = false, deck: 'A' | 'B' = 'A') => {
+    const transport = <><button type="button" data-playback-toggle>PLAY</button><button type="button">SYNC</button></>;
+    return renderToString(<><DeckInfo deck={deck} mirrored={mirrored} track={track} time={30} duration={120} transport={transport} status={<b>φόρτωση</b>} />
+      <DeckHeader deck={deck} mirrored={mirrored} playing track={track} coverSize={150} time={30} duration={120} transport={transport} status={<b>φόρτωση</b>} /></>);
+  };
+  /** The class tokens of the element whose opening tag holds `marker`. */
+  const tokens = (html: string, marker: string) => (html.match(new RegExp(`<[a-z]+[^>]*${marker}[^>]*class="([^"]*)"`))?.[1] ?? '').split(' ');
+  /** How an element is laid out on each side of the threshold: its bare display class, and the one it takes from 580 px. */
+  const display = (classes: string[]) => ({
+    under: classes.filter(c => c === 'flex' || c === 'hidden'),
+    from: classes.filter(c => /^@min-\[\d+px\]\/player:(flex|hidden)$/.test(c)),
+  });
+
+  test('one threshold, a 580 px deck: the row in the stack is laid out only under it, the cover\'s times and buttons only from it up', () => {
+    const html = both();
+    // Play and Sync are in the page twice, once per place.
+    expect(html.split(play + sync).length).toBe(3);
+    const row = html.slice(html.indexOf('data-deck-time-row'), html.indexOf('aria-label="Εφέ Deck A"'));
+    const cover = html.slice(html.indexOf('data-deck-cover="A"'));
+    expect(row).toContain(play + sync);
+    expect(cover.slice(cover.indexOf('data-deck-transport="A"'))).toContain(play + sync);
+    // Never both, never neither: each box has one bare display class and the opposite one from the same width.
+    expect(display(tokens(html, 'data-deck-time-row="true"'))).toEqual({ under: ['flex'], from: ['@min-[580px]/player:hidden'] });
+    expect(display(tokens(html, 'data-deck-transport="A"'))).toEqual({ under: ['hidden'], from: ['@min-[580px]/player:flex'] });
+    expect(display(tokens(html, 'data-deck-times="A"'))).toEqual({ under: ['hidden'], from: ['@min-[580px]/player:flex'] });
+    // Nothing else in either file shows or hides by another width between the cover's 516 and the dock's whole 602.
+    const source = readFileSync(new URL('../src/components/DeckHeader.tsx', import.meta.url), 'utf8');
+    expect([...new Set(source.match(/@m(?:in|ax)-\[\d+px\]\/player:(?:flex|hidden|block)/g))].sort()).toEqual(['@max-[516px]/player:block', '@max-[516px]/player:hidden', '@min-[580px]/player:flex', '@min-[580px]/player:hidden']);
+    // 580 px of deck is a 128 px cover: play (40), a 6 px gap and «SYNC ×2» (69.6, measured) with 6 px to each side.
+    expect(580 - 452).toBe(128);
+    expect(40 + 6 + 69.6 + 2 * 6).toBeLessThanOrEqual(128);
+    // The stack has its full 380 px on both sides of the threshold, so the pad box is whole: 380 + 12 + 128 + 12 + 48.
+    expect(380 + 12 + 128 + 12 + 48).toBe(580);
+  });
+
+  test('the times stand on one line above the artwork: the time left large, the status and the elapsed time small beside it', () => {
+    const html = both();
+    const cover = html.slice(html.indexOf('data-deck-cover="A"'));
+    const order = ['data-deck-times="A"', 'aria-label="Υπόλοιπο χρόνου"', '<b>φόρτωση', 'aria-label="Χρόνος αναπαραγωγής"', 'data-deck-transport="A"', 'class="cm-marquee"'].map(part => cover.indexOf(part));
+    expect(order.every((at, i) => at > -1 && (i === 0 || at > order[i - 1]))).toBe(true);
+    expect(cover).toContain('data-deck-times="A" class="hidden @min-[580px]/player:flex -mb-px h-6 min-w-0 shrink-0 items-baseline justify-between gap-1.5"');
+    // 24 px from a 140 px cover (a 592 px deck), 20 px under it: «-12:34» and «12:34» fit the line at both.
+    expect(cover).toMatch(/aria-label="Υπόλοιπο χρόνου" class="font-mono font-bold[^"]* shrink-0 text-2xl @max-\[592px\]\/player:text-xl text-cm-text">-1:30</);
+    expect(cover).toMatch(/aria-label="Χρόνος αναπαραγωγής" class="font-mono font-semibold[^"]*text-cm-muted shrink-0 text-sm">0:30</);
+    // The error sign is its icon alone here: its word would not fit beside the times.
+    expect(cover).toContain('class="flex min-w-0 items-baseline gap-1.5 [&amp;_[role=alert]&gt;span[aria-hidden]]:hidden"');
+    expect(both(false).split('text-cm-rose').length).toBe(1);
+    const last = renderToString(<DeckHeader deck="A" track={track} coverSize={150} time={100} duration={120} transport={<i />} />);
+    expect(last).toMatch(/aria-label="Υπόλοιπο χρόνου" class="[^"]*text-cm-rose">-0:20</);
+  });
+
+  test('play and Sync lie over the artwork\'s bottom edge on a scrim that is dark in both themes, inside the cover\'s deck-menu area', () => {
+    const html = both();
+    const cover = html.slice(html.indexOf('data-deck-cover="A"'));
+    // The artwork's box holds the artwork and the buttons; the ring and glow stay on the artwork, which is not clipped.
+    expect(cover).toMatch(/<div class="relative aspect-square w-full shrink-0"><div aria-hidden="true" class="[^"]*size-full rounded-xl[^"]*shadow-\[0_0_0_2px_color-mix\(in_oklch,var\(--deck\)_70%,transparent\)/);
+    // A `dark` scope with the deck's own lit colour: the buttons are the time row's, drawn with the dark theme's inks.
+    expect(cover).toContain('data-deck-transport="A" style="--deck:var(--cm-deck-a)" class="dark absolute inset-x-0 bottom-0 h-16 items-center justify-center gap-1.5 rounded-b-xl bg-linear-to-t from-black/90 via-black/70 via-60% to-transparent pt-3 hidden @min-[580px]/player:flex"');
+    expect(both(true, 'B')).toContain('data-deck-transport="B" style="--deck:var(--cm-deck-b)"');
+    // Always shown: nothing about it waits for a hover or a focus.
+    expect(tokens(html, 'data-deck-transport="A"').some(c => /hover|focus|opacity/.test(c))).toBe(false);
+    // Without a transport (a test, a caller that draws none) the cover has no scrim.
+    expect(render()).not.toContain('data-deck-transport');
+    // A Control-click is the Mac's right-click: over the cover it opens the deck menu and presses neither button.
+    expect(player).toContain('<button data-playback-toggle type="button" onClick={e => { if (!e.ctrlKey) toggle(); }} disabled={!!error}');
+    expect(player).toContain('onClick={e => { if (!e.ctrlKey) syncDeck(); }} aria-label={`Sync Deck ${deck}${syncNote ? ` ${syncNote.label}` : ""}`} aria-pressed={locked}');
+    // One pair of buttons, given to both places.
+    expect(player).toContain('const transport = <>{playButton}{syncButton}</>;');
+    expect(player.match(/transport=\{transport\} status=\{deckStatus\}/g)).toHaveLength(2);
+  });
+
+  test('deck B mirrors: the times and the buttons run the other way', () => {
+    const flipped = both(true, 'B');
+    expect(flipped).toContain('items-baseline justify-between gap-1.5 flex-row-reverse"');
+    expect(flipped).toContain('class="flex min-w-0 items-baseline gap-1.5 [&amp;_[role=alert]&gt;span[aria-hidden]]:hidden flex-row-reverse"');
+    expect(flipped).toMatch(/data-deck-transport="B"[^>]*@min-\[580px\]\/player:flex flex-row-reverse"/);
+    expect(both()).not.toMatch(/data-deck-transport="A"[^>]*flex-row-reverse/);
+  });
+
+  test('the time row\'s 48 px become margin round the FX line and the pads, which keep their full size', () => {
+    // The pad box: 380 x 141 px at most, on both sides of the threshold.
+    expect(player).toContain('className={cn(twoDeck && "aspect-[4/3] h-auto max-h-[141px] w-full min-w-0 max-w-none flex-[0_1_auto] self-auto")}');
+    // On the cover: 20 px between the rows and the pads, 12 px between the FX line and the rating strip; the stack centres.
+    expect(player).toContain('twoDeck && stackRoomy && "@min-[580px]/player:gap-5"');
+    expect(render()).toContain('flex-col gap-2 @min-[580px]/player:gap-3"');
+    const inner = 262 - 16 - 1;
+    expect((inner - 48 - 20 - 141) / 2).toBe(18);                     // above the FX line and under the pads
+    expect((inner + 36 - 48 - 12 - 28 - 20 - 141) / 2).toBe(16);      // with the rating strip
+    // In the stack, as before: the 40 px row, the FX line and the pads fill the dock.
+    expect(40 + 8 + 48 + 8 + 141).toBe(inner);
+    // A dock under 252 px keeps 8 px between the rows and the pads, so the margin over the FX line is never under 11 px
+    // and deck B's effect picker (8 px into its line) stays clear of the dock's fold button, which ends 22 px down.
+    expect(player).toContain('const stackRoomy = dockHeight - (deckRating ? DECK_RATING_HEIGHT : 0) >= 252;');
+    for (const [dock, rating] of [[240, 0], [251, 0], [252, 0], [262, 0], [240, 36], [252, 36], [340, 36]]) {
+      const gap = dock >= 252 ? 20 : 8, rows = rating ? 48 + 12 + 28 : 48;
+      const above = (dock + rating - 17 - rows - gap - 141) / 2;
+      expect(above).toBeGreaterThanOrEqual(11);
+      expect(9 + above + 8 - 22).toBeGreaterThanOrEqual(6);
+    }
+    // The cover column: the times line, the cover, the title and the artist are 225 px, whole pixels in the dock's 245;
+    // a dock under 244 px takes the difference off the cover.
+    expect(24 - 1 + 8 + 150 + 8 + 18 + 2 + 16).toBe(225);
+    expect(player).toContain('const coverSize = Math.min(150, Math.max(64, dockHeight - 94));');
+    expect(render()).toContain('class="@container overflow-hidden text-sm font-semibold leading-[18px] tracking-[-0.01em] text-cm-text"');
+  });
+});
+
 describe('deck FX row', () => {
   afterEach(resetFxRack);
   const fx = (mirrored = false, bpm: number | null = 145) => renderToString(<DeckInfo deck="B" mirrored={mirrored} track={{ ...track, bpm }} time={0} duration={120} />);
   const button = (html: string) => html.match(/<button[^>]+aria-label="Εφέ, Deck B"[^>]*>/)?.[0] ?? '';
 
-  test('sits under the time row: one line from a 300 px stack (picker, FX, BEATS, WET), two lines under it; reversed only when mirrored', () => {
+  test('sits under the time row (first in the stack on a wide deck): one line from a 300 px stack (picker, FX, BEATS, WET), two lines under it; reversed only when mirrored', () => {
     const plain = fx(false), flipped = fx(true);
     expect(plain.indexOf('aria-label="Εφέ Deck B"')).toBeGreaterThan(plain.indexOf('aria-label="Χρόνος αναπαραγωγής"'));
     // The group: two lines by default (the picker, then the controls) under a hairline; from a 300 px stack one 48 px line.
-    const group = 'relative flex min-w-0 shrink-0 flex-col gap-2 before:pointer-events-none before:absolute before:inset-x-3 before:-top-1 before:h-px before:bg-linear-to-r before:from-transparent before:via-cm-contrast/16 before:to-transparent @min-[300px]/deckinfo:h-12 @min-[300px]/deckinfo:flex-row @min-[300px]/deckinfo:items-center @min-[300px]/deckinfo:gap-1.5';
+    // The hairline over it sets the effects apart from the time row, so it goes where that row does (a 580 px deck).
+    const group = 'relative flex min-w-0 shrink-0 flex-col gap-2 before:pointer-events-none before:absolute before:inset-x-3 before:-top-1 before:h-px before:bg-linear-to-r before:from-transparent before:via-cm-contrast/16 before:to-transparent @min-[580px]/player:before:hidden @min-[300px]/deckinfo:h-12 @min-[300px]/deckinfo:flex-row @min-[300px]/deckinfo:items-center @min-[300px]/deckinfo:gap-1.5';
     expect(plain).toContain(`role="group" aria-label="Εφέ Deck B" class="${group}"><div class="flex h-8 min-w-0 items-center @min-[300px]/deckinfo:min-w-[96px] @min-[300px]/deckinfo:flex-1"><button`);
     expect(flipped).toContain(`role="group" aria-label="Εφέ Deck B" class="${group.replace(' @min-[300px]/deckinfo:flex-row ', ' ')} @min-[300px]/deckinfo:flex-row-reverse">`);
     // On one line the second row's box is gone (`contents`), so the picker takes the free width and FX, BEATS and WET stand

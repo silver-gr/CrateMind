@@ -105,7 +105,7 @@ function BeatsStepper({ deck, presetId, index }: { deck: DeckId; presetId: strin
 }
 
 /**
- * One deck's FX line under the remaining time, in the deck's stack over the pads. While the stack is at least 300 px wide
+ * One deck's FX line in the deck's stack over the pads (under the time row, on a deck narrow enough to have one). While the stack is at least 300 px wide
  * (`ONE_LINE`; it is 380 px on every deck that has its full width) it is ONE 48 px line: the preset picker takes the free
  * width at the deck's outer side, then the FX button, BEATS and the WET knob stand together at the cover's side (the second
  * row's box is `display: contents` there, so its parts are the line's own items). Narrower, it is the two lines it was in the
@@ -115,7 +115,8 @@ function BeatsStepper({ deck, presetId, index }: { deck: DeckId; presetId: strin
  * the picker keeps 124 px there) and two lines under it, where the slider shows from 184 px (it has no controller knob, so it
  * is never hidden for the sake of one line); under 184 px the row says nothing in its place. The line is 48 px high: the 36 px WET knob
  * with its name under it, and the slider's 36 px track with its name on the same line. A hairline over it, fading at both
- * ends, sets the effect controls apart from the transport above. Reads and writes only the fxRack store. States are static
+ * ends, sets the effect controls apart from the transport above, while the time row stands there (`NO_RULE`). Reads and
+ * writes only the fxRack store. States are static
  * colour changes, so the rows never move or resize.
  */
 /** The stack's width from which the FX controls share the picker's line. */
@@ -134,6 +135,9 @@ const ONE_LINE_WIDE: typeof ONE_LINE = {
   controls: "@min-[372px]/deckinfo:contents",
   spare: "@min-[372px]/deckinfo:hidden",
 };
+/** On a deck wide enough for the transport to ride on the cover (DeckHeader's `RIDES`, a 580 px deck) no time row stands
+ *  over the line, so the hairline that set the two apart goes. */
+const NO_RULE = "@min-[580px]/player:before:hidden";
 /** The slider beside BEATS, on two lines: hidden under a 184 px stack. */
 const BESIDE = "@max-[184px]/deckinfo:hidden";
 
@@ -155,7 +159,7 @@ export function FxRackRow({ deck, mirrored, track }: { deck: DeckId; mirrored: b
   const title = !available ? UNAVAILABLE : blocked && !d.on ? NEEDS_BPM : d.releasing ? "Σβήνει στην επόμενη φράση" : FX_TITLE;
   return (
     <div role="group" aria-label={`Εφέ Deck ${deck}`}
-      className={cn("relative flex min-w-0 shrink-0 flex-col gap-2 before:pointer-events-none before:absolute before:inset-x-3 before:-top-1 before:h-px before:bg-linear-to-r before:from-transparent before:via-cm-contrast/16 before:to-transparent", line.group, mirrored && line.mirrored)}>
+      className={cn("relative flex min-w-0 shrink-0 flex-col gap-2 before:pointer-events-none before:absolute before:inset-x-3 before:-top-1 before:h-px before:bg-linear-to-r before:from-transparent before:via-cm-contrast/16 before:to-transparent", NO_RULE, line.group, mirrored && line.mirrored)}>
       <div className={cn("flex h-8 min-w-0 items-center", line.picker)}>
         <FxRackPicker deck={deck} mirrored={mirrored} presetId={d.preset} noBpm={noBpm} disabled={!available} />
       </div>

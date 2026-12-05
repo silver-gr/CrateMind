@@ -42,7 +42,7 @@ import { deckGraphLevel, disposePlayback, hasPlaybackGraph, playbackContext, res
 import { elementMedia, type MediaLike } from "../lib/media";
 import { type StretchDeck, HttpError, JunkBeforeAudioError, chooseEngine, isEngineUnavailable, stretchDeckFor } from "../lib/audio/stretchDeck";
 import type { TrackCueKind } from "../lib/types";
-import { playerDockHeight, PLAYER_DEFAULT_HEIGHT } from "../lib/playerLayout";
+import { DECK_RATING_HEIGHT, playerDockHeight, PLAYER_DEFAULT_HEIGHT } from "../lib/playerLayout";
 import { buildBeatGrid, gridBarPhase, gridBpm, shiftByBeats, useBeatGridDto } from "../lib/beatGrid";
 import { useDownbeat } from "../lib/trackDownbeat";
 import { acquireDetailWaveform } from "../lib/detailWaveform";
@@ -919,7 +919,7 @@ export default function MiniPlayer({
   // Two decks: the inner top corner rounds off beside the mixer, and the deck badge sits in that wider inner gutter.
   // The outer top corner rounds too (the dock's own top corners, 16 px like the other major surfaces).
   const frame = !twoDeck ? "px-3 md:px-6"
-    // The outer edges are inset alike (the time row starts 16 px further in, clear of the dock's fold button in deck B's corner).
+    // The outer edges are inset alike (a narrow deck's time row starts 16 px further in, clear of the dock's fold button in deck B's corner).
     : mirrored ? "rounded-tl-xl rounded-tr-2xl border-l pl-7 pr-4"
     : "rounded-tr-xl rounded-tl-2xl border-r pr-7 pl-4";
 
@@ -927,8 +927,12 @@ export default function MiniPlayer({
   const isDeck = dockHeight >= 120;
   // Single deck with the fast rating on: the artwork gives up 32 px for the two meters under the title.
   const artSize = deckRating ? Math.min(96, Math.max(40, dockHeight - 90)) : Math.min(96, Math.max(54, dockHeight - 58));
-  // Two decks: 150 px at every height the dock now has; the deck's width shrinks it further (DeckHeader).
-  const coverSize = Math.min(150, Math.max(64, dockHeight - 60));
+  // Two decks: 150 px from the 244 px dock up (the times line, the cover, the title and the artist: 76 px beside the cover,
+  // inside the dock's 17 px of padding and border); the deck's width shrinks it further (DeckHeader).
+  const coverSize = Math.min(150, Math.max(64, dockHeight - 94));
+  // The 20 px between the rows and the pads only from a 252 px dock (the rating strip's 36 px apart): a shorter dock keeps 8 px,
+  // so the margin above the FX line never falls under 11 px and deck B's effect picker stays clear of the dock's fold button.
+  const stackRoomy = dockHeight - (deckRating ? DECK_RATING_HEIGHT : 0) >= 252;
 
   // A track dragged over the deck: where it lands, or a warning when the deck is playing.
   const dropOverlay = trackDrop.over && (
@@ -1021,7 +1025,8 @@ export default function MiniPlayer({
     : { pads: mirrored ? "order-4" : "order-1", wave: "", time: "", info: "" };
 
   const playButton = (
-    <button data-playback-toggle type="button" onClick={toggle} disabled={!!error}
+    // On a wide deck it rides on the cover, inside the deck menu's area: a Control-click (the Mac's right-click) opens that menu and never presses.
+    <button data-playback-toggle type="button" onClick={e => { if (!e.ctrlKey) toggle(); }} disabled={!!error}
       title="Αναπαραγωγή / Παύση (Space)" aria-label={playing ? "Παύση" : "Αναπαραγωγή"}
       className={cn("flex size-10 shrink-0 items-center justify-center rounded-full border outline-none @max-[215px]/deckinfo:size-9 transition-[color,background-color,border-color,scale] duration-150 ease-out hover:bg-[color-mix(in_oklch,var(--deck)_15%,transparent)] focus-visible:ring-2 focus-visible:ring-cm-cyan disabled:opacity-40 motion-safe:active:scale-[0.96]",
         // Lit in the deck colour while playing, like a hardware transport button (only rendered with two decks).
@@ -1034,7 +1039,7 @@ export default function MiniPlayer({
   // Its explanation is the app's bubble; off the engine the button is disabled, so the reason stays a native title.
   const syncButton = (
     <Tip text={syncNote ? syncNote.title : "Sync: κλειδώνει tempo και beats στο άλλο deck. Ξαναπάτα για να το αφήσεις."}>
-    <button type="button" disabled={!onEngine} onClick={syncDeck} aria-label={`Sync Deck ${deck}${syncNote ? ` ${syncNote.label}` : ""}`} aria-pressed={locked}
+    <button type="button" disabled={!onEngine} onClick={e => { if (!e.ctrlKey) syncDeck(); }} aria-label={`Sync Deck ${deck}${syncNote ? ` ${syncNote.label}` : ""}`} aria-pressed={locked}
       title={!onEngine ? "Φόρτωσε ξανά το track για Sync" : undefined}
       className={cn("flex h-8 shrink-0 items-center rounded-lg border px-2.5 font-mono text-2xs font-semibold tracking-[0.06em] outline-none @max-[260px]/deckinfo:px-2 @max-[215px]/deckinfo:px-1.5 transition-[color,background-color,border-color,scale] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-cm-cyan disabled:opacity-40 motion-safe:enabled:active:scale-[0.96]",
         locked ? "border-[color-mix(in_oklch,var(--deck)_60%,transparent)] bg-[color-mix(in_oklch,var(--deck)_24%,transparent)] text-[var(--deck)]"
@@ -1043,6 +1048,8 @@ export default function MiniPlayer({
     </button>
     </Tip>
   );
+  // Play and Sync, in reading order: over the cover on a wide deck, in the stack's time row on a narrow one (DeckHeader).
+  const transport = <>{playButton}{syncButton}</>;
   // Two-deck panel: this deck's scrolling lane goes into its lane of the shared screen.
   const lanePortal = twoDeck && view.wave && view.mode === "full" && createPortal(
     <DeckScrollWaveform className="absolute inset-0" edge={deck === "A" ? "top" : "bottom"} trackId={current.id} revision={current.modified_time} bpm={bpm ?? null}
@@ -1227,14 +1234,16 @@ export default function MiniPlayer({
           {bpmKey}
         </div>
       </div>}
-      {/* Two-deck, outer edge -> mixer: the stack (time row, FX line, rating strip, then the pads at full size), the cover with title and artist, the pitch fader. BPM, key and the overview are in the facts row under the lanes. */}
-      {twoDeck && <DeckHeader deck={deck} mirrored={mirrored} playing={playing && !error} track={current}
-        coverSize={coverSize} onArtist={openArtist} menu={deckMenu.menu} />}
+      {/* Two-deck, outer edge -> mixer: the stack (FX line, rating strip, then the pads at full size), the cover with the times over it, play and Sync on it and title and artist under it, the pitch fader.
+          On a deck too narrow for a 128 px cover the times and the transport stand in a row at the top of the stack instead (DeckHeader's RIDES: one of the two is display: none). BPM, key and the overview are in the facts row under the lanes. */}
+      {twoDeck && <DeckHeader deck={deck} mirrored={mirrored} playing={playing && !error} track={current} time={time} duration={duration}
+        transport={transport} status={deckStatus} coverSize={coverSize} onArtist={openArtist} menu={deckMenu.menu} />}
       {twoDeck && <PitchStrip deck={deck} fx={fx} active={onEngine} className={cn(mirrored ? "order-1" : "order-4", deckRule(mirrored ? "right" : "left"), deckEdgeRule(mirrored ? "left" : "right"))} />}
-      {/* The stack is at most 380 px, the pads' full width; the cover gives way before it does (DeckHeader). Its rows carry the deck menu, the pads their own. */}
-      <div className={cn(twoDeck ? "@container/deckinfo flex h-full min-h-0 min-w-[150px] max-w-[380px] flex-[1_1_0%] flex-col justify-center gap-2" : "contents", twoDeck && deckRule(mirrored ? "left" : "right"), order.pads)}>
+      {/* The stack is at most 380 px, the pads' full width; the cover gives way before it does (DeckHeader). Its rows carry the deck menu, the pads their own.
+          While the transport rides on the cover (a 580 px deck) the 48 px of the time row are margin: 20 px between the rows and the pads, the rest above and under. */}
+      <div className={cn(twoDeck ? "@container/deckinfo flex h-full min-h-0 min-w-[150px] max-w-[380px] flex-[1_1_0%] flex-col justify-center gap-2" : "contents", twoDeck && stackRoomy && "@min-[580px]/player:gap-5", twoDeck && deckRule(mirrored ? "left" : "right"), order.pads)}>
       {twoDeck && <DeckInfo deck={deck} mirrored={mirrored} track={current} time={time} duration={duration}
-        transport={<>{playButton}{syncButton}</>} status={deckStatus} rating={<DeckRatingStrip deck={deck} mirrored={mirrored} />} menu={deckMenu.menu} />}
+        transport={transport} status={deckStatus} rating={<DeckRatingStrip deck={deck} mirrored={mirrored} />} menu={deckMenu.menu} />}
       <CuePads key={current.id} deck={deck} mirrored={mirrored} values={current} className={cn(twoDeck && "aspect-[4/3] h-auto max-h-[141px] w-full min-w-0 max-w-none flex-[0_1_auto] self-auto")} trackId={current.id} state={cueState} slots={padLayout.slots} compact={twoDeck}
         canCapture={canCapture} canSeek={canSeek} onCapture={captureCue}
         onSeek={positionMs => jumpToCue(positionMs / 1000)} onAssign={padLayout.assign}
