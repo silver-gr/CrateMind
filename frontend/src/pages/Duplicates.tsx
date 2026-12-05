@@ -106,7 +106,7 @@ function MovedTracksSection({ moved, reload }: { moved: MovedTracks; reload: () 
 
   if (moved.missing_with_data === 0) return null;
   return (
-    <GlassPanel className="mb-4 max-w-5xl p-4">
+    <GlassPanel className="mx-auto mb-4 max-w-5xl p-4">
       <SectionHeader>Μετακινημένα κομμάτια</SectionHeader>
       <p className="mb-3 text-xs text-cm-muted">
         Tracks που λείπουν και έχουν δικά σου δεδομένα (προφίλ, tags, cues, sets, σημειώσεις, ιστορικό), δίπλα στο αρχείο που
@@ -285,6 +285,7 @@ export default function Duplicates({ onQuery }: Partial<Pick<LibraryViewProps, "
       {trackMenuDialogs}
       {removal.dialog}
       <ViewHead
+        className="mx-auto w-full max-w-[67rem]"
         title="Έλεγχος διπλοτύπων"
         count={groups ? `${groups.length.toLocaleString("el-GR")} ομάδες` : undefined}
         subtitle="Τα αρχεία δεν διαγράφονται ούτε μετακινούνται. Διάλεξε master copy και σημείωσε την ομάδα ως λυμένη — το CrateMind καταγράφει μόνο την απόφαση. Με «Αφαίρεση…» φεύγει από τη συλλογή η εγγραφή ενός αντιγράφου που δεν θέλεις, ποτέ το αρχείο του."
@@ -309,7 +310,7 @@ export default function Duplicates({ onQuery }: Partial<Pick<LibraryViewProps, "
           </EmptyLibraryGate>
         ) : (
           <ActionContextMenu menu={menu} rowSelector="[data-group-id]" pick={pick}>
-          <div className="max-w-5xl space-y-4" ref={animateRef}>
+          <div className="mx-auto max-w-5xl space-y-4" ref={animateRef}>
             {groups.map((g) => (
               <GlassPanel key={g.id} data-group-id={g.id} className="p-4">
                 <SectionHeader>{g.reason ? translateDuplicateReason(g.reason) : "Πιθανό διπλότυπο"}</SectionHeader>

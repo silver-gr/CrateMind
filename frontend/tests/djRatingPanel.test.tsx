@@ -151,8 +151,8 @@ describe("source contracts", () => {
     expect(editor).toContain("{therapy && (footerTarget ? createPortal(saveAction, footerTarget)");
     expect(editor).not.toContain("Προφίλ μετάβασης");
     // The sub-genre and the measured facts stand in the track card, before its buttons, in the DJ profile only.
-    expect(editor).toContain("{!therapy && <DjTrackFacts detail={detail} substyles={SUBSTYLES} substyleInfo={SUBSTYLE_INFO} />}");
-    expect(editor.indexOf("<DjTrackFacts")).toBeLessThan(editor.indexOf('<div className="mt-3 flex items-center justify-center gap-1.5">'));
+    expect(editor).toContain("<DjTrackFacts detail={detail} substyles={SUBSTYLES} substyleInfo={SUBSTYLE_INFO} />");
+    expect(editor).toContain('if (therapy) return <div className="mt-3 flex items-center justify-center gap-1.5">{playButton}{deckButton("A")}{deckButton("B")}</div>;');
     // The play-history section and its «Καταγραφή αναπαραγωγής» button are gone; therapy alone keeps the folding panel.
     expect(editor).not.toContain("Καταγράφηκε η αναπαραγωγή");
     expect(editor).not.toContain('title="Ιστορικό αναπαραγωγής"');

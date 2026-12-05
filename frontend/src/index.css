@@ -1048,7 +1048,10 @@ body {
    copies of the word and must set exactly as it does. */
 .cm-wordmark-type { font-family: "Geist Variable", var(--font-sans); font-weight: 800; letter-spacing: -0.02em; }
 /* The large wordmark of a wide top bar: its capitals and ascenders reach the 40 px bar's top and bottom. */
-.cm-wordmark-big { font-size: 50px; line-height: 1; }
+/* 36 px in the 40 px bar (50 until 2026-12-05, when the window's edge cut the letters' tops: the owner's "it should not
+   touch the top title bar edge"). The box is centred and moved 3 px down, which leaves the capitals about 7 px from
+   the bar's top and their baseline about 7 px from its bottom (computed from the 50 px measurements, not measured again). */
+.cm-wordmark-big { font-size: 36px; line-height: 1; position: relative; top: 3px; }
 .cm-wordmark {
   --cm-wordmark-glint: oklch(1 0 0 / 0.92);
   font-family: "Geist Variable", var(--font-sans);

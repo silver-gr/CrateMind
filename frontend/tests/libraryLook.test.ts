@@ -17,17 +17,21 @@ test("the chosen row is one recipe: a cyan tint with a 2 px bar on the left, nev
 test("Phrase Finder's detail and /history's sessions are full-height panels with a hairline, a head edge and a fading scroll", () => {
   const phrase = read("pages/PhraseFinder.tsx");
   expect(phrase).not.toContain("GlassPanel");
-  // A Library view: side by side on the view's own width (a container query, not the window's). The list stops at 1,600 px
-  // of content (1,648 with its padding); the detail is 320 / 380 / 440 px and takes what a wider box leaves.
-  expect(phrase).toContain("px-6 @3xl/view:max-w-[1648px]");
-  expect(phrase).toContain("border-cm-border bg-cm-bg-2/40 max-h-[50%] @3xl/view:max-h-none @3xl/view:w-80 @3xl/view:border-t-0 @3xl/view:border-l @5xl/view:w-[380px] @6xl/view:w-[max(440px,calc(100%-1648px))]");
+  // A Library view: side by side on the view's own width (a container query, not the window's). The list is the narrow
+  // column (40% of the box, between 340 and 600 px) and the detail takes the rest; stacked, they are two equal halves.
+  expect(phrase).toContain("px-6 @3xl/view:w-[clamp(340px,40%,600px)] @3xl/view:flex-none");
+  expect(phrase).toContain('"min-h-0 min-w-0 flex-1 flex-col border-t border-cm-border bg-cm-bg-2/40 @3xl/view:border-t-0 @3xl/view:border-l"');
+  // Every scroller fills a positioned box, never the flex chain's height (in the Mac app's WebKit the nested columns
+  // did not hold their height, and the lists ran on under the decks).
+  expect(phrase.match(/<div (data-list-edge )?className="relative min-h-0 flex-1[^"]*">\s*<div className="(scroll-fade-y )?absolute inset-0 /g)).toHaveLength(3);
+  expect(phrase).not.toMatch(/min-h-0 flex-1 [^"]*overflow-y-auto/);
   expect(phrase).not.toMatch(/\b(sm|md|lg|xl):/);
   // The detail's one large map names its parts in the app's tooltip; the list's small maps keep the native title.
   expect(phrase).toMatch(/anchors=\{shown\.structure\.anchors\} tips className="h-24"/);
   expect(phrase).toContain('<StructureMap sections={summary.sections} duration={durationOf(track, summary)} className="h-6" />');
   expect(phrase).toContain('<div className="panel-head-edge flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">');
   // Its end clears the Library's floating buttons.
-  expect(phrase).toContain('<div className="scroll-fade-y min-h-0 flex-1 space-y-5 overflow-y-auto p-4 pb-24">');
+  expect(phrase).toContain('<div className="scroll-fade-y absolute inset-0 space-y-5 overflow-y-auto p-4 pb-24">');
   const history = read("pages/PlayHistory.tsx");
   expect(history).not.toContain("GlassPanel");
   expect(history).toContain("border-cm-border bg-cm-bg-2/40 lg:min-h-0 lg:w-72 lg:border-r lg:border-b-0");

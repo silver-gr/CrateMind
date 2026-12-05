@@ -128,6 +128,7 @@ export default function Names() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <ViewHead
+        className="mx-auto w-full max-w-[59rem]"
         title="Καθαρισμός ονομάτων"
         subtitle="Οι ερωτήσεις και οι λίστες των καθαρών ονομάτων. Οι απαντήσεις σου γράφονται μόνο στη συλλογή του CrateMind· τα αρχεία μουσικής δεν αλλάζουν."
         actions={busy ? (

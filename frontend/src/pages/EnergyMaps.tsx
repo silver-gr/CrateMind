@@ -189,12 +189,12 @@ export default function EnergyMaps({ query, onQuery }: LibraryViewProps) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <ViewHead title={energyMapTitle(profile)} subtitle={scoped ? `${copy.subtitle}. ${SCOPED}${queryHasLimit(query) ? ` ${LIMIT_NOTE}` : ""}` : copy.subtitle} />
+      <ViewHead className="mx-auto w-full max-w-7xl" title={energyMapTitle(profile)} subtitle={scoped ? `${copy.subtitle}. ${SCOPED}${queryHasLimit(query) ? ` ${LIMIT_NOTE}` : ""}` : copy.subtitle} />
 
       {/* One scroller of its own; its 96 px bottom keeps the last panel clear of the Library's floating buttons. The
           layout follows the view's own width (`@container/view`, set by the Library), never the window's. */}
       <div ref={containerRef} aria-busy={busy || undefined} className="scroll-fade-y min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
-      <div className="space-y-6 px-6 pt-3 pb-24">
+      <div className="mx-auto w-full max-w-7xl space-y-6 px-6 pt-3 pb-24">
         {empty && scoped ? (
           // The search finds nothing: say so, not that the collection is empty.
           <EmptyState icon={BarChart3} title="Κανένα κομμάτι σε αυτή την αναζήτηση">

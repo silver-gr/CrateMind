@@ -160,7 +160,8 @@ export function DjOptionalPanel({ detail, children }: { detail: SoundCloudTrackD
   );
 }
 
-/** The sub-genre picker, in the track card under its pills and measured chips (the owner, 2026-12-05; in the rating panel before). */
+/** The sub-genre picker, in the track card beside its buttons (the owner, 2026-12-05; in the rating panel before). Its
+ *  caption line is 24 px tall, the height of the small buttons that stand on that line in the next column. */
 export function DjTrackFacts({ detail, substyles, substyleInfo }: {
   detail: SoundCloudTrackDetail;
   /** The pickable sub-genres and their (i) texts (ProfileEditor's SUBSTYLES / SUBSTYLE_INFO). */
@@ -174,7 +175,7 @@ export function DjTrackFacts({ detail, substyles, substyleInfo }: {
   const artistSubstyle = track.artist_substyle;
 
   return (
-    <div data-track-facts className="mt-3 border-t border-cm-border pt-3">
+    <div data-track-facts className="min-w-0 [&_label>div:first-child]:h-6">
       <ProfileSelect
         label="Υποείδος"
         value={substyle}

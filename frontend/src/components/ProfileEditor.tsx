@@ -281,27 +281,13 @@ export default function ProfileEditor({
             className="relative size-[150px] rounded-full object-cover shadow-2xl shadow-black/50 ring-2 ring-cm-contrast/15"
           />
         </div>
-        {/* «Flow Finder» stands beside the title; an empty box of its width on the other side keeps the title on the
-            card's centre line. Its open look reads `aria-expanded` (the Tip owns the button's data-state). */}
-        <div className="mt-2 flex min-w-0 items-center gap-2">
-          {flowFinder && <span aria-hidden className="size-8 shrink-0" />}
-          <div className="min-w-0 flex-1 text-center wrap-anywhere">
-            <h2 className="text-base leading-tight font-semibold text-cm-text">
-              {detail.track.title || detail.track.file_name}
-            </h2>
-            <p className="mt-1 text-sm leading-snug text-cm-muted">
-              {detail.track.artist || "Άγνωστος καλλιτέχνης"}
-            </p>
-          </div>
-          {flowFinder && (
-            <Tip text="Flow Finder: προτάσεις για το επόμενο track, με αυτό ως track A">
-              <Button ref={flowFinder.buttonRef} type="button" size="icon-sm" variant="outline" aria-label="Flow Finder"
-                aria-expanded={flowFinder.open} aria-controls={flowFinder.controls} onClick={flowFinder.onToggle}
-                className="shrink-0 text-cm-cyan aria-expanded:border-cm-cyan/50 aria-expanded:bg-cm-cyan/15">
-                <Workflow />
-              </Button>
-            </Tip>
-          )}
+        <div className="mt-2 min-w-0 text-center wrap-anywhere">
+          <h2 className="text-base leading-tight font-semibold text-cm-text">
+            {detail.track.title || detail.track.file_name}
+          </h2>
+          <p className="mt-1 text-sm leading-snug text-cm-muted">
+            {detail.track.artist || "Άγνωστος καλλιτέχνης"}
+          </p>
         </div>
 
         <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5 font-mono text-xs">
@@ -342,28 +328,45 @@ export default function ProfileEditor({
           </div>
         )}
 
-        {/* The DJ profile's sub-genre stands here, under the pills and the measured chips (the owner, 2026-12-05). */}
-        {!therapy && <DjTrackFacts detail={detail} substyles={SUBSTYLES} substyleInfo={SUBSTYLE_INFO} />}
-
-        {/* One compact row (the owner, 2026-12-05): play as an icon, then the two deck loads. «Flow Finder» stands beside the
-            title now, and the «+ Set» button is gone: the row's menu, the table's button and the pads add to the active set. */}
-        <div className="mt-3 flex items-center justify-center gap-1.5">
-          <Tip text="Ακρόαση">
-            <Button type="button" size="icon-sm" variant="soft" onClick={() => play(detail.track)} aria-label="Ακρόαση">
-              <Play />
-            </Button>
-          </Tip>
-          {onLoadDeck && (
-            <>
-              <Tip text="Φόρτωση στο Deck A">
-                <Button type="button" size="sm" variant="outline" onClick={() => onLoadDeck("A")} aria-label="Φόρτωση στο Deck A">→ A</Button>
-              </Tip>
-              <Tip text="Φόρτωση στο Deck B">
-                <Button type="button" size="sm" variant="outline" onClick={() => onLoadDeck("B")} aria-label="Φόρτωση στο Deck B">→ B</Button>
-              </Tip>
-            </>
-          )}
-        </div>
+        {/* The card's buttons, in one block with the DJ profile's sub-genre (the owner, 2026-12-05, to keep the card short):
+            two columns, the picker under its caption on the left; on the right play and «Flow Finder» on the caption's
+            line and the two deck loads on the field's. One hairline closes the block; none stands above it. The «+ Set»
+            button is gone: the table's button, the row's menu and the pads add to the active set. Therapy has no
+            sub-genre and no Flow Finder: its buttons are one centred row. */}
+        {(() => {
+          const playButton = (
+            <Tip text="Ακρόαση">
+              <Button type="button" size={therapy ? "icon-sm" : "icon-xs"} variant="soft" className={therapy ? undefined : "w-full"} onClick={() => play(detail.track)} aria-label="Ακρόαση">
+                <Play />
+              </Button>
+            </Tip>
+          );
+          const deckButton = (deck: "A" | "B") => onLoadDeck && (
+            <Tip text={`Φόρτωση στο Deck ${deck}`}>
+              <Button type="button" size="sm" variant="outline" className={therapy ? undefined : "h-9"} onClick={() => onLoadDeck(deck)} aria-label={`Φόρτωση στο Deck ${deck}`}>→ {deck}</Button>
+            </Tip>
+          );
+          if (therapy) return <div className="mt-3 flex items-center justify-center gap-1.5">{playButton}{deckButton("A")}{deckButton("B")}</div>;
+          return (
+            <div data-track-actions className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-2">
+              <DjTrackFacts detail={detail} substyles={SUBSTYLES} substyleInfo={SUBSTYLE_INFO} />
+              <div className="grid grid-cols-2 gap-x-1.5 gap-y-1">
+                {playButton}
+                {flowFinder ? (
+                  <Tip text="Flow Finder: προτάσεις για το επόμενο track, με αυτό ως track A">
+                    <Button ref={flowFinder.buttonRef} type="button" size="icon-xs" variant="outline" aria-label="Flow Finder"
+                      aria-expanded={flowFinder.open} aria-controls={flowFinder.controls} onClick={flowFinder.onToggle}
+                      className="w-full text-cm-cyan aria-expanded:border-cm-cyan/50 aria-expanded:bg-cm-cyan/15">
+                      <Workflow />
+                    </Button>
+                  </Tip>
+                ) : <span />}
+                {deckButton("A")}
+                {deckButton("B")}
+              </div>
+            </div>
+          );
+        })()}
         <div className="mt-3 space-y-2.5 border-t border-cm-border pt-3">
           {detail.canonical && <CanonicalTrackCard value={detail.canonical} soundcloud={detail.soundcloud} />}
           <SoundCloudCard

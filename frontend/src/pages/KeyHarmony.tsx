@@ -119,6 +119,7 @@ export default function KeyHarmony({ query, onQuery }: LibraryViewProps) {
   return (
     <div className="flex min-h-0 flex-1 flex-col" aria-busy={loading}>
       <ViewHead
+        className="mx-auto w-full max-w-7xl"
         title="Key & Harmony"
         subtitle={scoped
           ? `Τα keys των tracks της αναζήτησης. Καθάρισε την αναζήτηση για όλη τη συλλογή.${queryHasLimit(query) ? ` ${LIMIT_NOTE}` : ""}`

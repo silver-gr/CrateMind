@@ -129,17 +129,19 @@ export default function PhraseFinder({ rows, rowsLoading, onQuery, onOpenTrack }
       <ViewHead title="Phrase Finder" count={mapsCurrent ? `${measured} από ${tracks.length} με δομή` : null}
         subtitle="Πού αλλάζει κάθε κομμάτι: μέρη με και χωρίς μπάσο, και φράσεις των 8 bars μετρημένες από εκεί που μπαίνει το μπάσο."
         actions={<GlossaryLink id="phrase" />} />
-      {/* Stacked in a narrow box; side by side from a 768 px box (the view's own width, not the window's: the Library's
-          side panels may stand beside it). The detail is 320 / 380 / 440 px, and in a box wider than 2,088 px it takes
-          what the list leaves past 1,600 px of content (the owner, 2026-12-03: wider, a row's name and its map drift too
-          far apart). */}
+      {/* Stacked in a narrow box (two equal halves); side by side from a 768 px box (the view's own width, not the
+          window's: the Library's side panels may stand beside it). The list is the narrow column, 40% of the box
+          between 340 and 600 px, and the detail takes the rest (the owner, 2026-12-05: the list had a lot of empty
+          room, a row's name and its map far apart). Every scroller fills a positioned box (`absolute inset-0`) and
+          never takes its height from the flex chain: in the Mac app's WebKit the nested columns did not hold their
+          height and the lists ran on under the decks. */}
       <div className="flex min-h-0 flex-1 flex-col @3xl/view:flex-row">
-        <section aria-label="Κομμάτια" className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 px-6 @3xl/view:max-w-[1648px]">
+        <section aria-label="Κομμάτια" className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 px-6 @3xl/view:w-[clamp(340px,40%,600px)] @3xl/view:flex-none">
           {note && <p role="note" className="text-2xs leading-4 text-cm-muted">{note}</p>}
           {failed && <p role="alert" className="text-xs leading-5 text-cm-rose">Δεν φορτώθηκαν οι δομές των κομματιών. Δοκίμασε ξανά σε λίγο.</p>}
           {/* A hairline closes the fixed part; it sits outside the scroller, whose fade would mask it. */}
-          <div data-list-edge className="flex min-h-0 flex-1 flex-col border-t border-cm-border">
-          <div className="scroll-fade-y min-h-0 flex-1 overflow-y-auto pb-24" aria-busy={rowsLoading || !mapsCurrent}>
+          <div data-list-edge className="relative min-h-0 flex-1 border-t border-cm-border">
+          <div className="scroll-fade-y absolute inset-0 overflow-y-auto pb-24" aria-busy={rowsLoading || !mapsCurrent}>
             {rows.length === 0 && rowsLoading ? <LoadingLine label="Φόρτωση κομματιών…" className="py-8" />
               : rows.length === 0 ? (
                 // An empty library says how to add music; with tracks in it, the search matched nothing.
@@ -181,15 +183,16 @@ export default function PhraseFinder({ rows, rowsLoading, onQuery, onOpenTrack }
         </section>
 
         {/* A full-height panel like the Library's and Set Builder's: a hairline, a fixed head and a fading scroll. Stacked,
-            it takes at most half the height and shows only once a track is chosen. Its end clears the Library's floating
-            buttons. */}
-        <section aria-label="Δομή κομματιού" className={cn("min-h-0 shrink-0 flex-col border-t border-cm-border bg-cm-bg-2/40 max-h-[50%] @3xl/view:max-h-none @3xl/view:w-80 @3xl/view:border-t-0 @3xl/view:border-l @5xl/view:w-[380px] @6xl/view:w-[max(440px,calc(100%-1648px))]",
+            it takes the lower half and shows only once a track is chosen. Its end clears the Library's floating buttons. */}
+        <section aria-label="Δομή κομματιού" className={cn("min-h-0 min-w-0 flex-1 flex-col border-t border-cm-border bg-cm-bg-2/40 @3xl/view:border-t-0 @3xl/view:border-l",
           selected ? "flex" : "hidden @3xl/view:flex")}>
           {!selected ? (
-            <div className="min-h-0 flex-1 overflow-y-auto p-4 pb-24">
+            <div className="relative min-h-0 flex-1">
+            <div className="absolute inset-0 overflow-y-auto p-4 pb-24">
             <EmptyState icon={AudioWaveform} title="Διάλεξε κομμάτι">
               Δες τα μέρη του, τις φράσεις του και τα σημεία όπου αξίζει να μπεις ή να βγεις.
             </EmptyState>
+            </div>
             </div>
           ) : (
             <>
@@ -203,7 +206,8 @@ export default function PhraseFinder({ rows, rowsLoading, onQuery, onOpenTrack }
                   <Button type="button" size="sm" variant="outline" onClick={() => loadOnDeck("B", selected)}>→ Deck B</Button>
                 </div>
               </div>
-              <div className="scroll-fade-y min-h-0 flex-1 space-y-5 overflow-y-auto p-4 pb-24">
+              <div className="relative min-h-0 flex-1">
+              <div className="scroll-fade-y absolute inset-0 space-y-5 overflow-y-auto p-4 pb-24">
               {!shown ? <LoadingLine label="Φόρτωση δομής…" className="py-6" />
                 : !shown.structure ? (
                   <EmptyState icon={AudioWaveform} title="Χωρίς δομή">
@@ -259,6 +263,7 @@ export default function PhraseFinder({ rows, rowsLoading, onQuery, onOpenTrack }
                     </div>
                   </>
                 )}
+              </div>
               </div>
             </>
           )}

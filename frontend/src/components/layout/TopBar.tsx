@@ -296,9 +296,9 @@ export default function TopBar() {
             now and then (index.css `.cm-wordmark`; still under reduced motion) and echoes (React Bits EchoText) that
             fold into the word when the bar appears and trail out to the right, away from the buttons, as the pointer comes near, with no frame
             drawn while nothing moves. Decoration that drags the window: nothing in it takes the pointer. Large, it is
-            50 px in the 40 px bar (`cm-wordmark-big`), centred as a box, which stands its letters on the bottom line
-            of the bar's buttons (35 px down, measured) and lets the window's edge cut the top 1.5 px of the tallest
-            letters (his pick: "sleek"). Each
+            36 px in the 40 px bar (`cm-wordmark-big`; 50 px and cut by the window's top edge until 2026-12-05, the
+            owner's: "it should not touch the top title bar edge"), with about 7 px of bar above and under its letters.
+            The tiers below were measured for the wider 50 px word and are kept: the smaller word only leaves more room. Each
             size is its own EchoText, since the echoes' reach is in pixels; the hidden one has no box and does nothing. */}
         <div aria-hidden data-top-bar-wordmark className={cn("pointer-events-none flex shrink-0 items-center px-0.5", WORDMARK_TIERS.any)}>
           <span data-wordmark-size="large" className={cn("cm-wordmark-big", WORDMARK_TIERS.large)}>
