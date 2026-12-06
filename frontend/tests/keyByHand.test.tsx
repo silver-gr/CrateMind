@@ -5,7 +5,7 @@ import { KeyPickerBody } from "../src/components/KeyPicker";
 import { KeyPill } from "../src/components/ui/KeyBadge";
 import { KeyWheel } from "../src/components/ui/KeyWheel";
 import { BPM_UPDATED, applyBpmFields, queryFollowsUpdate, queryHasBpmFilter } from "../src/lib/bpmUpdates";
-import { ALL_CAMELOT, formatKey, keySourceText, shownKey, uncertainKey } from "../src/lib/camelot";
+import { ALL_CAMELOT, CAMELOT_TO_MUSICAL, formatKey, keySourceText, shownKey, uncertainKey } from "../src/lib/camelot";
 import { handKey, keyChangeText, keyFieldsOf, keyUndoPlan } from "../src/lib/keyUpdates";
 import { deckMatchTerms } from "../src/lib/libraryExtras";
 import { attachBlankListListeners, blankList, clearBlankList, storeBlankList } from "../src/lib/libraryListCache";
@@ -111,7 +111,10 @@ describe("the picker", () => {
     const html = renderToStaticMarkup(<KeyWheel pick selected="C minor" onSelect={() => {}} size={236} />);
     expect(html.match(/role="button"/g)).toHaveLength(24);
     expect(html).not.toContain('role="radio"');
-    expect(html).not.toContain("tracks");
+    // Named by code and key alone: no count and no noun after them, whatever word the counted wheel uses.
+    expect(html.match(/aria-label="\d{1,2}[AB][^"]*"/g)?.toSorted()).toEqual(
+      ALL_CAMELOT.map(code => `aria-label="${code}, ${CAMELOT_TO_MUSICAL[code]}"`).toSorted());
+    expect(html.match(/<title>[^<]*<\/title>/g)?.every(title => /^<title>\d{1,2}[AB] · [^·]+<\/title>$/.test(title))).toBe(true);
     for (const code of ALL_CAMELOT) expect(html).toContain(`data-key="${code}"`);
     expect(html).toContain('aria-pressed="true" aria-label="5A, Cm" tabindex="0"');
     expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
@@ -120,7 +123,9 @@ describe("the picker", () => {
     // The wheel's other two uses are as they were.
     const counted = renderToStaticMarkup(<KeyWheel counts={{ "8A": 3 }} selected="8A" onSelect={() => {}} />);
     expect(counted.match(/role="radio"/g)).toHaveLength(24);
-    expect(counted).toContain('aria-label="8A, Am, 3 tracks"');
+    // The count's noun belongs to the wheel's own wording («tracks», or «κομμάτια» once the app's words change):
+    // this lane pins only that the counted wheel still names its count.
+    expect(counted).toMatch(/aria-label="8A, Am, 3 (tracks|κομμάτια)"/);
   });
 
   test("«Επαναφορά key» stands only while the track holds a key picked by hand", () => {

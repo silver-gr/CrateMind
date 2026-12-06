@@ -9,6 +9,7 @@ from sqlmodel import Session, select
 
 from ..models import Facet, Tag, Track, TrackDJProfile, TrackTag
 from . import export_names
+from .recommender import effective_key
 from .tempo import bpm_source, effective_bpm
 
 _COLUMNS = [
@@ -17,6 +18,7 @@ _COLUMNS = [
     "weirdness", "mixability", "confidence", "set_role", "transition_role",
     "psy_substyle", "personal_status", "absolute_path", "effective_bpm", "bpm_source",
     "vocal_density", "crowd_risk",  # added last, so no older column moved
+    "effective_key",  # the key the app shows (a key picked by hand first); `key_text` stays the file's own tag
 ]
 # The column heads, in the app's own words (the DJ profile's: the exporter does not know the library's profile).
 # Only the heads are Greek, on purpose and until the owner says otherwise: a cell holds the stored value, the one
@@ -27,12 +29,13 @@ _COLUMNS = [
 # «Φωνή (2)». tests/test_export_greek.py compares the words the frontend also writes (labels.ts, tasteProfile.ts).
 HEADERS = {
     "id": "ID", "artist": "Καλλιτέχνης", "title": "Τίτλος", "album": "Άλμπουμ", "label": "Δισκογραφική",
-    "year": "Έτος", "genre": "Είδος", "bpm": "BPM (tag)", "key_text": "Key", "duration": "Διάρκεια (δευτ.)",
+    "year": "Έτος", "genre": "Είδος", "bpm": "BPM (tag)", "key_text": "Key (tag)", "duration": "Διάρκεια (δευτ.)",
     "energy": "Ενέργεια", "intensity": "Ένταση", "darkness": "Σκοτεινότητα", "valence": "Σθένος",
     "melody": "Μελωδία", "weirdness": "Ιδιορρυθμία", "mixability": "Mixability", "confidence": "Σιγουριά",
     "set_role": "Ρόλος στο set", "transition_role": "Ρόλος μετάβασης", "psy_substyle": "Υποείδος",
     "personal_status": "Κατάσταση", "absolute_path": "Διαδρομή αρχείου", "effective_bpm": "BPM",
     "bpm_source": "Πηγή BPM", "vocal_density": "Φωνή (προφίλ)", "crowd_risk": "Ρίσκο για το floor",
+    "effective_key": "Key",
 }
 
 
@@ -79,6 +82,7 @@ def export_csv(session: Session, tracks: list[Track], dest: Path, overwrite: boo
             row["artist"], row["title"] = export_names.of(t, names)
             row["effective_bpm"] = effective_bpm(t)
             row["bpm_source"] = bpm_source(t)
+            row["effective_key"] = effective_key(t)
             if prof:
                 for c in _COLUMNS:
                     if hasattr(prof, c) and getattr(prof, c) is not None:

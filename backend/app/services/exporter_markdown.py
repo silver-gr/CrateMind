@@ -5,6 +5,7 @@ from pathlib import Path
 
 from ..models import DJSet, Track
 from . import export_names
+from .recommender import effective_key
 from .tempo import effective_bpm
 
 
@@ -29,7 +30,9 @@ def export_markdown(dj_set: DJSet, tracks: list[Track], dest: Path, overwrite: b
     for i, t in enumerate(tracks, 1):
         tempo = effective_bpm(t)
         bpm = f" — {tempo:g} BPM" if tempo is not None else ""
-        key = f" — {t.key_text}" if t.key_text else ""
+        # The key the app shows (a key picked by hand first, then the tag, then the analyses), as stored.
+        shown = effective_key(t)
+        key = f" — {shown}" if shown else ""
         artist, title = export_names.of(t, names)
         lines.append(f"{i}. {artist or export_names.UNKNOWN_ARTIST} — {title or t.file_name}"
                      f" ({_fmt_dur(t.duration)}){bpm}{key}")

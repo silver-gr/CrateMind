@@ -54,9 +54,10 @@ def test_status_is_not_part_of_risky(db):
     assert "retired" not in {row.title for row in search.search(db, "risky")}
 
 
-def test_the_csv_ends_with_voice_and_floor_risk_and_moves_no_column(db, tmp_path):
-    assert _COLUMNS[-2:] == ["vocal_density", "crowd_risk"]
-    assert _COLUMNS[-3] == "bpm_source"
+def test_the_csv_adds_voice_and_floor_risk_after_the_older_columns_and_moves_none(db, tmp_path):
+    # The shown key joined after them on 2026-12-06 (tests/test_export_greek.py); columns are only ever added last.
+    assert _COLUMNS[-3:] == ["vocal_density", "crowd_risk", "effective_key"]
+    assert _COLUMNS[-4] == "bpm_source"
     assert "chaos_level" not in _COLUMNS
     track = Track(absolute_path="/a.wav", title="A")
     plain = Track(absolute_path="/b.wav", title="B")

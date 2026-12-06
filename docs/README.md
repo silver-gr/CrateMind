@@ -390,7 +390,10 @@ metadata export always holds the stored values).
 
 The CSV's column heads are Greek. Its cells hold the stored values, so a status,
 role, voice, floor-risk or BPM-source cell reads as the search language writes it
-(`weapon` for «banger», `reset` for «ανάσα»), not as the app shows it.
+(`weapon` for «banger», `reset` for «ανάσα»), not as the app shows it. «Key (tag)»
+is the file's own key tag; «Key», the last of the fixed columns, is the key the
+app shows (a key you picked by hand first, then the tag, then the analyses), as
+stored. The Markdown set report prints that shown key too.
 
 ## External tools
 

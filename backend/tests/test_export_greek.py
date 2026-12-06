@@ -30,7 +30,11 @@ def test_every_column_has_one_greek_head():
     for column, head in HEADERS.items():
         assert head != column and "_" not in head, column
     latin = {column for column, head in HEADERS.items() if not re.search(r"[α-ωΑ-Ω]", head)}
-    assert latin == {"id", "bpm", "key_text", "effective_bpm", "mixability"}  # ID, BPM (tag), Key, BPM, Mixability
+    # ID, BPM (tag), Key (tag), BPM, Mixability, Key
+    assert latin == {"id", "bpm", "key_text", "effective_bpm", "mixability", "effective_key"}
+    # The two key columns read as the two BPM columns do: the file's tag, and what the app shows.
+    assert (HEADERS["key_text"], HEADERS["effective_key"]) == ("Key (tag)", "Key")
+    assert (HEADERS["bpm"], HEADERS["effective_bpm"]) == ("BPM (tag)", "BPM")
 
 
 def test_the_heads_are_the_frontends_words():
@@ -73,3 +77,23 @@ def test_the_set_report_is_greek(tmp_path):
                     "## Σημειώσεις\n\nΓεια.\n")
     for word in ("Date", "Duration", "Notes", "Unknown"):
         assert word not in text
+
+
+def test_a_key_picked_by_hand_reaches_both_exports(db, tmp_path):
+    """The exports print the key the app shows (`recommender.effective_key`): a hand key before the tag, and the
+    analyses for a track without either. The CSV keeps the file's own tag in its own column."""
+    hand = Track(absolute_path="/a.wav", artist="Act", title="Hand", key_text="Am", key_manual="5A")
+    tagged = Track(absolute_path="/b.wav", artist="Act", title="Tagged", key_text="Am", key_djay="E minor")
+    measured = Track(absolute_path="/c.wav", artist="Act", title="Measured", key_djay="E minor", key_traktor="9A")
+    bare = Track(absolute_path="/d.wav", artist="Act", title="Bare")
+    tracks = [hand, tagged, measured, bare]
+    db.add_all(tracks)
+    db.commit()
+    text = export_markdown(DJSet(title="Set"), tracks, tmp_path / "s.md").read_text("utf-8")
+    assert text.splitlines()[4:] == ["1. Act — Hand (--:--) — 5A", "2. Act — Tagged (--:--) — Am",
+                                     "3. Act — Measured (--:--) — E minor", "4. Act — Bare (--:--)"]
+    with export_csv(db, tracks, tmp_path / "t.csv").open(encoding="utf-8-sig", newline="") as handle:
+        rows = list(csv.DictReader(handle, delimiter=";"))
+    assert [(row["Key (tag)"], row["Key"]) for row in rows] == [("Am", "5A"), ("Am", "Am"), ("", "E minor"), ("", "")]
+    # The new column is the last of the fixed ones, so no older column moved.
+    assert _COLUMNS[-1] == "effective_key" and _COLUMNS.index("key_text") == 8

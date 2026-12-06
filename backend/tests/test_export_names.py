@@ -63,15 +63,16 @@ def _exports(client, set_id: int) -> dict[str, bytes]:
 
 
 # Only the first line of a CSV and the set report's own words are Greek since 2026-12-06 (the owner's decision 10);
-# every other byte, each track line included, is the one the exporters wrote before.
-_CSV_HEAD = ("\ufeffID;Καλλιτέχνης;Τίτλος;Άλμπουμ;Δισκογραφική;Έτος;Είδος;BPM (tag);Key;Διάρκεια (δευτ.);Ενέργεια;Ένταση;"
+# every other byte, each track line included, is the one the exporters wrote before, but for one cell added at
+# each line's end the same day: the key the app shows («Key»; the tag's column is «Key (tag)» since then).
+_CSV_HEAD = ("\ufeffID;Καλλιτέχνης;Τίτλος;Άλμπουμ;Δισκογραφική;Έτος;Είδος;BPM (tag);Key (tag);Διάρκεια (δευτ.);Ενέργεια;Ένταση;"
              "Σκοτεινότητα;Σθένος;Μελωδία;Ιδιορρυθμία;Mixability;Σιγουριά;Ρόλος στο set;Ρόλος μετάβασης;Υποείδος;"
-             "Κατάσταση;Διαδρομή αρχείου;BPM;Πηγή BPM;Φωνή (προφίλ);Ρίσκο για το floor\r\n")
+             "Κατάσταση;Διαδρομή αρχείου;BPM;Πηγή BPM;Φωνή (προφίλ);Ρίσκο για το floor;Key\r\n")
 _ROW = {
-    1: "1;{};{};Dusk;;2019;;145.0;8A;421.34;8;;4;;;;;;opener;;;weapon;/music/lib/vapor/01 night drive.mp3;145.0;metadata;;\r\n",
-    2: "2;{};{};;;;;;;200.0;;;;;;;;;;;;;/music/lib/loose/02 - x.mp3;;;;\r\n",
-    3: "3;{};{};;;;;150.0;;61.0;;;;;;;;;;;;;/music/lib/solo/plain.mp3;150.0;metadata;;\r\n",
-    4: "4;{};{};;;;;;;10.0;;;;;;;;;;;;;/music/lib/b/aaa.mp3;;;;\r\n",
+    1: "1;{};{};Dusk;;2019;;145.0;8A;421.34;8;;4;;;;;;opener;;;weapon;/music/lib/vapor/01 night drive.mp3;145.0;metadata;;;8A\r\n",
+    2: "2;{};{};;;;;;;200.0;;;;;;;;;;;;;/music/lib/loose/02 - x.mp3;;;;;\r\n",
+    3: "3;{};{};;;;;150.0;;61.0;;;;;;;;;;;;;/music/lib/solo/plain.mp3;150.0;metadata;;;\r\n",
+    4: "4;{};{};;;;;;;10.0;;;;;;;;;;;;;/music/lib/b/aaa.mp3;;;;;\r\n",
 }
 _STORED = {1: ("vapor trail", "night drive (original mix)"), 2: ("", ""), 3: ("Solo Act", "Plain"),
            4: ("zed", "Last By Tag")}
