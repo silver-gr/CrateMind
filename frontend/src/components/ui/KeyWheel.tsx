@@ -128,7 +128,7 @@ export function KeyWheel({
       <text x={cx} y={cy - (size >= 300 && selCode ? 8 : 0)} dominantBaseline="central" textAnchor="middle" className="fill-cm-text font-mono font-semibold" style={{ fontSize: size >= 300 ? 24 : 12 }} aria-hidden="true">
         {selCode ?? "KEY"}
       </text>
-      {size >= 300 && selCode && <text x={cx} y={cy + 17} dominantBaseline="central" textAnchor="middle" className="fill-cm-text font-mono" style={{ fontSize: 12 }} aria-hidden="true">{(counts[selCode] ?? 0).toLocaleString("el-GR")} tracks</text>}
+      {size >= 300 && selCode && <text x={cx} y={cy + 17} dominantBaseline="central" textAnchor="middle" className="fill-cm-text font-mono" style={{ fontSize: 12 }} aria-hidden="true">{(counts[selCode] ?? 0).toLocaleString("el-GR")} κομμάτια</text>}
     </svg>
   );
 }
