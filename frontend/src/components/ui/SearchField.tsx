@@ -11,7 +11,7 @@ export function SearchField({ size, className, wrapperClassName, ...props }: Omi
   return (
     <span data-slot="search-field" className={cn("relative block min-w-0", wrapperClassName)}>
       <Search aria-hidden="true" className={cn("pointer-events-none absolute top-1/2 z-10 -translate-y-1/2 text-cm-faint", sm ? "left-2.5 size-3.5" : "left-3 size-4")} />
-      <Input {...props} className={cn(sm ? "h-8 pl-8 text-sm md:text-sm" : "pl-9", className)} />
+      <Input autoComplete="off" autoCorrect="off" spellCheck={false} {...props} className={cn(sm ? "h-8 pl-8 text-sm md:text-sm" : "pl-9", className)} />
     </span>
   );
 }

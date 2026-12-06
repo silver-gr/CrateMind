@@ -8,7 +8,13 @@ type InputProps = React.ComponentProps<"input"> & {
   onClear?: () => void
 }
 
+/** Off for a search field: macOS shows its own completion bubble under a field that allows them, and the first Escape
+ *  only closes that bubble, so «Escape empties the field, the next one closes» took three presses in the Mac app (seen
+ *  2026-12-06; the command palette's field, which already has them off, took two). */
+const NO_TYPING_HELP = { autoComplete: "off", autoCorrect: "off", spellCheck: false } as const
+
 function Input({ className, wrapperClassName, type, ref, onChange, onClear, ...props }: InputProps) {
+  const search = type === "search" || props.role === "combobox"
   const textual = type === undefined || ["text", "search", "email", "url", "tel", "password"].includes(type)
   const { fieldRef, handleChange, clear, hasValue } = useClearableField(ref, props.value, props.defaultValue, onChange, onClear)
   const input = (
@@ -23,6 +29,7 @@ function Input({ className, wrapperClassName, type, ref, onChange, onClear, ...p
         className,
         textual && "peer pr-9 [&::-webkit-search-cancel-button]:appearance-none"
       )}
+      {...(search ? NO_TYPING_HELP : null)}
       {...props}
       onChange={handleChange}
     />

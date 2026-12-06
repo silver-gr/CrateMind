@@ -555,6 +555,9 @@ export default function Dashboard() {
             <Search aria-hidden className="h-4 w-4 shrink-0 text-cm-faint" />
             <input
               type="search"
+              autoComplete="off"
+              autoCorrect="off"
+              spellCheck={false}
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
               placeholder={libraryPlaceholder(profile)}
