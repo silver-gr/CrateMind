@@ -505,8 +505,10 @@ export const api = {
   recordingChunk: (id: string, seq: number, samples: Float32Array<ArrayBuffer>, signal?: AbortSignal) =>
     req<RecordingStatus>(`/recordings/${encodeURIComponent(id)}/chunk?seq=${seq}`,
       { method: "POST", body: samples, signal, headers: { "Content-Type": "application/octet-stream" } }),
-  recordingStop: (id: string, signal?: AbortSignal) =>
-    req<RecordingStatus>(`/recordings/${encodeURIComponent(id)}/stop`, { method: "POST", signal }),
+  /** `events`: the deck log's lines of this recording (lib/deckEventLog.ts); the backend prints them to its log. */
+  recordingStop: (id: string, signal?: AbortSignal, events?: string[]) =>
+    req<RecordingStatus>(`/recordings/${encodeURIComponent(id)}/stop`,
+      { method: "POST", signal, ...(events?.length ? { body: JSON.stringify({ events }) } : {}) }),
   /** No timeout: a 90-minute set takes about a minute. */
   recordingConvert: (file: string, bitrate: 128 | 256) =>
     req<RecordingConverted>("/recordings/convert", { method: "POST", body: JSON.stringify({ file, bitrate }) }),

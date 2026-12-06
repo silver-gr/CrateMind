@@ -585,9 +585,26 @@ describe("jog nudge decoding", () => {
     expect(decodeMidi([0xb0, 6, 1], s, nudgeA)).toEqual([deck("A", "seek", JOG_SHIFT_SECONDS_PER_TICK)]);
   });
 
+  test("a playing deck is never scrubbed: a turn that does not nudge does nothing there, with Shift or without", () => {
+    const s = createMidiState();
+    const playingB = { tagRoute: false, now: 0, nudge: () => false, playing: (d: "A" | "B") => d === "B" };
+    expect(decodeMidi([0xb1, 6, 2], s, playingB)).toEqual([]);
+    expect(decodeMidi([0xb1, 6, 0x7f], s, playingB)).toEqual([]);
+    expect(isUnhandled(decodeMidi([0xb1, 6, 0x7f], s, playingB))).toBe(false); // known, so the raw log reads «χωρίς ενέργεια»
+    expect(decodeMidi([0xb0, 6, 2], s, playingB)).toEqual([deck("A", "seek", 2 * JOG_SECONDS_PER_TICK)]); // the paused deck seeks as before
+    decodeMidi([0x90, 0x20, 0x7f], s); // Shift is one flag for both decks
+    expect(decodeMidi([0xb1, 6, 0x7f], s, playingB)).toEqual([]);
+    expect(decodeMidi([0xb0, 6, 0x7f], s, playingB)).toEqual([deck("A", "seek", -JOG_SHIFT_SECONDS_PER_TICK)]);
+    // The nudge is asked first, so a playing deck that may nudge still nudges; with Shift it does nothing.
+    const both = { tagRoute: false, now: 0, nudge: () => true, playing: () => true };
+    expect(decodeMidi([0xb1, 6, 1], s, both)).toEqual([]);
+    decodeMidi([0x80, 0x20, 0x00], s);
+    expect(decodeMidi([0xb1, 6, 1], s, both)).toEqual([mixer({ control: "nudge", deck: "B", dir: 1 })]);
+  });
+
   test("only a jog turn asks; without the question the jog is untouched", () => {
     let asked = 0;
-    const ctx = { tagRoute: false, now: 0, nudge: () => { asked++; return true; } };
+    const ctx = { tagRoute: false, now: 0, nudge: () => { asked++; return true; }, playing: () => { asked++; return true; } };
     const s = createMidiState();
     for (const m of [[0x90, 0, 127], [0xb0, 0x1c, 10], [0xb0, 0x06, 0], [0x90, 0x0b, 127], [0x80, 0x0b, 0], [0xbf, 0x00, 1]] as [number, number, number][]) decodeMidi(m, s, ctx);
     expect(asked).toBe(0);
@@ -673,14 +690,21 @@ describe("installMidiBridge jog nudge", () => {
     resetMixer();
   });
 
-  test("switched off: a turn on a playing deck seeks as before, leaves the bend alone and never reads the deck", async () => {
+  test("switched off: a turn on a playing deck does nothing, with Shift or without; a paused deck seeks as before", async () => {
     setPref("jogNudge", false); // on by default since 2026-11-30
-    let reads = 0;
-    unregister();
-    unregister = registerDeckTransport("A", () => { reads++; return transportA as DeckTransport; });
-    midi([0xb0, 6, 2]);
-    expect(reads).toBe(0);
+    midi([0xb0, 6, 2], [0x90, 0x20, 0x7f], [0xb0, 6, 0x7f], [0x80, 0x20, 0x00]);
     expect(bendA().dir).toBe(0);
+    await wait(JOG_FLUSH_MS + 40);
+    expect(seeks).toEqual([]);
+    transportA = { playing: false, onEngine: true };
+    midi([0xb0, 6, 2]);
+    await wait(JOG_FLUSH_MS + 40);
+    expect(seeks).toEqual([{ deck: "A", cmd: "seek", value: 2 * JOG_SECONDS_PER_TICK }]);
+  });
+
+  test("an empty deck seeks as before (the deck itself ignores it)", async () => {
+    unregister();
+    midi([0xb0, 6, 2]);
     await wait(JOG_FLUSH_MS + 40);
     expect(seeks).toEqual([{ deck: "A", cmd: "seek", value: 2 * JOG_SECONDS_PER_TICK }]);
   });
@@ -699,10 +723,8 @@ describe("installMidiBridge jog nudge", () => {
     expect(seeks).toEqual([]);
   });
 
-  test("on: a paused deck, an element deck, Shift, a transition and a held bend button keep the seek", async () => {
+  test("on: a playing element deck, Shift, a transition and a held bend button neither nudge nor seek; a paused deck seeks", async () => {
     setPref("jogNudge", true);
-    transportA = { playing: false, onEngine: true };
-    midi([0xb0, 6, 1]);
     transportA = { playing: true, onEngine: false };
     midi([0xb0, 6, 1]);
     transportA = { playing: true, onEngine: true };
@@ -713,10 +735,15 @@ describe("installMidiBridge jog nudge", () => {
     midi([0x90, 0x0b, 0x7f], [0xb0, 6, 1]);
     expect(bendA().dir).toBe(1); // the button's bend
     midi([0x80, 0x0b, 0x00]);
+    expect(bendA().dir).toBe(0);
+    await wait(JOG_FLUSH_MS + 40);
+    expect(seeks).toEqual([]);
+    transportA = { playing: false, onEngine: true };
+    midi([0xb0, 6, 1], [0x90, 0x20, 0x7f], [0xb0, 6, 1], [0x80, 0x20, 0x00]);
     await wait(JOG_FLUSH_MS + 40);
     const total = seeks.reduce((sum, c) => sum + c.value, 0);
     expect(seeks.every(c => c.deck === "A" && c.cmd === "seek")).toBe(true);
-    expect(total).toBeCloseTo(4 * JOG_SECONDS_PER_TICK + JOG_SHIFT_SECONDS_PER_TICK);
+    expect(total).toBeCloseTo(JOG_SECONDS_PER_TICK + JOG_SHIFT_SECONDS_PER_TICK);
     expect(bendA().dir).toBe(0);
   });
 

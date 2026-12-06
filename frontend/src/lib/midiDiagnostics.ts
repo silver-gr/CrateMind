@@ -135,13 +135,17 @@ export function describeMidiOutput(o: MidiOutput): string {
 /** Shift (90/91 20 press, 80/81 20 release) does nothing by itself, but the log names it so a Shift combination can be read. */
 const isShiftNote = ([status, d1]: MidiTriple) => (status === 0x90 || status === 0x91 || status === 0x80 || status === 0x81) && d1 === 0x20;
 
+/** A real jog turn (Bn 06, not a standstill) that became nothing: the decoder drops it only on a playing deck. */
+const isDroppedJog = ([status, d1, d2]: MidiTriple) => (status === 0xb0 || status === 0xb1) && d1 === 0x06 && d2 !== 0;
+
 /** What a message did: its outputs in Greek, «χωρίς ενέργεια» for a known one that does nothing by itself (a pitch coarse
  * byte, a jog standstill, a Load press), «χωρίς αντιστοίχιση» when no mapping matched. With `msg`, a release no mapping
  * uses reads «άφημα, χωρίς ενέργεια»: most buttons act on the press, so it is no mapping problem. */
 export const describeMidiOutputs = (outputs: readonly MidiOutput[], unhandled: boolean, msg?: MidiTriple) =>
   msg && isShiftNote(msg) ? (msg[0] >= 0x90 && msg[2] > 0 ? "Shift πατημένο" : "Shift αφημένο")
   : unhandled ? (msg && !isLoggable(msg) ? "άφημα, χωρίς ενέργεια" : "χωρίς αντιστοίχιση")
-    : outputs.length === 0 ? "χωρίς ενέργεια" : outputs.map(describeMidiOutput).join(", ");
+    : outputs.length > 0 ? outputs.map(describeMidiOutput).join(", ")
+      : msg && isDroppedJog(msg) ? `Deck ${msg[0] === 0xb0 ? "A" : "B"} · Jog: το deck παίζει, χωρίς ενέργεια` : "χωρίς ενέργεια";
 
 /** Newest first. A CC that repeats the newest row (same status, data1 and meaning: a knob, a fader, the jog) updates that
  * row and counts up, so one turn is one row; notes always get their own row, so press and release both show. */

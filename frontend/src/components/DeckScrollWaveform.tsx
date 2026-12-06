@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "rea
 import { acquireDetailWaveform, type DetailWaveform } from "../lib/detailWaveform";
 import { BAR_LINE_GUESS_HINT, barLineUncertain, beatsInRange, downbeatAfter, type BeatGrid } from "../lib/beatGrid";
 import { useDownbeat } from "../lib/trackDownbeat";
-import { barLabelEvery, barLabelVisible, clampZoom, createVisualShift, evictLru, isOnBeat, isPhraseDownbeat, loopBand, renderDensityTileRGBA, tileBytes, tileDensity, tileDest, tileKey, tileKeyPrefix, tileSeconds, tilesNeeded, timeColumn, viewPxPerSec, zoomByWheel, TILE_WIDTH_PX, TILE_BYTE_CEILING, LOOP_BAND_FILL, LOOP_BAND_EDGE } from "../lib/deckScroll";
+import { barLabelEvery, barLabelVisible, clampZoom, createVisualShift, evictLru, isOnBeat, isPhraseDownbeat, laneTakesPress, loopBand, renderDensityTileRGBA, tileBytes, tileDensity, tileDest, tileKey, tileKeyPrefix, tileSeconds, tilesNeeded, timeColumn, viewPxPerSec, zoomByWheel, TILE_WIDTH_PX, TILE_BYTE_CEILING, LOOP_BAND_FILL, LOOP_BAND_EDGE } from "../lib/deckScroll";
 import { DensityTileQueue, DENSITY_MIN_PPS, DENSITY_MAX_PPS, DENSITY_MAX_HEIGHT, type DensityRequest } from "../lib/waveformDensity";
 import { usePref, setPref } from "../lib/prefs";
 import { wavePaletteId } from "../lib/wavePalette";
@@ -24,9 +24,10 @@ const NO_MARKS: SectionMark[] = [];
 
 /**
  * `cueing`: paused or jogging, when the playhead lights green on a beat so a scrub lands on it.
+ * `playing`: the deck plays now, so the lane takes no press (see `laneTakesPress`).
  * `loop`: the loop the deck's engine runs now (track seconds), drawn as a band on the lane; null or absent without one.
  */
-export interface DeckPlayback { position: number; rate: number; cueing?: boolean; loop?: { start: number; end: number } | null }
+export interface DeckPlayback { position: number; rate: number; cueing?: boolean; playing?: boolean; loop?: { start: number; end: number } | null }
 
 const PLAYHEAD = "var(--cm-playhead)";
 const PLAYHEAD_ON_BEAT = "var(--cm-deck-b)";
@@ -393,7 +394,8 @@ export function DeckScrollWaveform({ trackId, revision, bpm, grid, cues, cueSlot
     return () => el.removeEventListener("wheel", onWheel);
   }, []);
 
-  // One pointer surface: a click seeks to the pointed time, a drag scrubs through the host's jog session.
+  // One pointer surface, on a paused deck only: a click seeks to the pointed time, a drag scrubs through the host's jog
+  // session. A playing deck's lane takes no press at all (laneTakesPress): its seeking is on the overview and the pads.
   const drag = useRef<{ x: number; moved: boolean; start: number } | null>(null);
   function secondsPerPx() {
     const L = live.current;
@@ -417,7 +419,7 @@ export function DeckScrollWaveform({ trackId, revision, bpm, grid, cues, cueSlot
   return (
     <div ref={wrap} data-deck-scroll-waveform className={cn("group/lane relative touch-none select-none overflow-hidden", className)}
       onPointerDown={e => {
-        if (e.button !== 0) return;
+        if (e.button !== 0 || !laneTakesPress(live.current.getPlayback())) return;
         e.currentTarget.setPointerCapture(e.pointerId);
         drag.current = { x: e.clientX, moved: false, start: e.clientX };
       }}
@@ -436,7 +438,7 @@ export function DeckScrollWaveform({ trackId, revision, bpm, grid, cues, cueSlot
         if (d?.moved) onScrubHold(false);
         if (!d || d.moved) return;
         const play = live.current.getPlayback();
-        if (!play) return;
+        if (!play || !laneTakesPress(play)) return; // the deck started while the button was down
         const rect = e.currentTarget.getBoundingClientRect();
         onSeek(Math.max(0, play.position + (e.clientX - rect.left - rect.width / 2) * secondsPerPx()));
       }}

@@ -7,6 +7,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { api } from "./api";
 import { addMasterTap, removeMasterTap } from "./audio/masterBus";
+import { deckEventMark, deckEventsSince, setRecordingClock } from "./deckEventLog";
 import { MAXIMIZER_BUILT } from "./audio/maximizer";
 import { isDesktopRuntime, nativeAction } from "./desktopRuntime";
 import { masterHostInUse } from "./masterHost";
@@ -54,6 +55,8 @@ interface Session {
   startedAt: number;
   clipped: number;
   armed: boolean;
+  /** Where the deck log stood at REC: the lines after it go to the backend's log with the stop (lib/deckEventLog.ts). */
+  eventMark: number;
   timer?: ReturnType<typeof setInterval>;
   armTimer?: ReturnType<typeof setTimeout>;
 }
@@ -105,6 +108,8 @@ function messageOf(error: unknown): string {
 }
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 const capturedSeconds = (s: Session) => s.capturedFrames / s.ctx.sampleRate;
+// The deck log stamps each line with the recording's own time, so a hole heard at 27:03 is found by that number.
+setRecordingClock(() => (session ? capturedSeconds(session) : null));
 
 function publishRunning(s: Session) {
   if (session !== s) return;
@@ -193,7 +198,7 @@ async function abort(s: Session, error: unknown) {
     action: revealAction(s.file),
     duration: Infinity,
   });
-  await api.recordingStop(s.id).catch(() => {}); // already closed when the backend stopped it
+  await api.recordingStop(s.id, undefined, deckEventsSince(s.eventMark)).catch(() => {}); // already closed when the backend stopped it
 }
 
 function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
@@ -232,7 +237,7 @@ export async function startRecording({ twoDeck = true }: { twoDeck?: boolean } =
     const format = getPref("recordingFormat");
     const s: Session = { id: started.id, file: started.file, aacBitrate: format === "aac256" ? 256 : format === "aac128" ? 128 : null,
       ctx, tap, port: channel.port2, queue: [], queuedSamples: 0,
-      capturedFrames: 0, nextSeq: 0, pending: null, sending: null, lastAck: now, startedAt: now, clipped: 0, armed: false };
+      capturedFrames: 0, nextSeq: 0, pending: null, sending: null, lastAck: now, startedAt: now, clipped: 0, armed: false, eventMark: deckEventMark() };
     channel.port2.onmessage = ({ data }) => {
       if (!(data instanceof Float32Array)) return;
       s.queue.push(data);
@@ -259,10 +264,10 @@ export async function startRecording({ twoDeck = true }: { twoDeck?: boolean } =
   }
 }
 
-async function stopWithRetries(id: string): Promise<RecordingStatus> {
+async function stopWithRetries(id: string, events: string[]): Promise<RecordingStatus> {
   for (let tries = 0; ; tries++) {
     try {
-      return await api.recordingStop(id, AbortSignal.timeout(REQUEST_TIMEOUT_MS));
+      return await api.recordingStop(id, AbortSignal.timeout(REQUEST_TIMEOUT_MS), events);
     } catch (error) {
       if (isFatal(error) || tries >= 4) throw error;
       await sleep(250);
@@ -293,7 +298,7 @@ export async function stopRecording(): Promise<void> {
   session = null;
   let result: RecordingStatus;
   try {
-    result = await stopWithRetries(s.id);
+    result = await stopWithRetries(s.id, deckEventsSince(s.eventMark));
   } catch (error) {
     // A 404 here means the backend already closed the file: its own reason is the flush error.
     toast.error(`Η εγγραφή σταμάτησε με σφάλμα: ${messageOf(flushError ?? error)}`, {

@@ -13,6 +13,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from app.api import recordings as recordings_api
 from app.services import recorder
 
 
@@ -234,3 +235,41 @@ def test_convert_without_ffmpeg_keeps_the_wav(tmp_path):
     with pytest.raises(recorder.RecordingError) as error:
         recorder.convert_to_aac(tmp_path, wav.name, 256, None, None)
     assert error.value.status == 409 and wav.is_file()
+
+
+def test_stop_prints_the_page_deck_log_once_and_one_line_each(client, capsys):
+    """The page sends why each deck stopped or started; the lines reach stderr (cratemind.log on desktop) only when
+    the stop went through, with nothing that could pose as another line."""
+    started = _start(client)
+    assert _chunk(client, started["id"], 0, [0.1, -0.1]).status_code == 200
+    capsys.readouterr()
+    events = ["23:41:07.312 Deck B · παύση · θέση 27:03.41 · 8 ms μετά από MIDI B1 06 7F με Shift (Deck B · Jog)",
+              "forged\nCrateMind decks: fake\x1b[31m line", "x" * 1000]
+    done = client.post(f"/api/recordings/{started['id']}/stop", json={"events": events})
+    assert done.status_code == 200, done.text
+    lines = capsys.readouterr().err.splitlines()
+    assert lines[0] == f"CrateMind decks: 3 deck events during {started['file']}"
+    assert lines[1] == "CrateMind decks: " + events[0]
+    assert lines[2] == "CrateMind decks: forged CrateMind decks: fake [31m line"
+    assert lines[3] == "CrateMind decks: " + "x" * recordings_api.DECK_EVENT_CHARS
+    assert len(lines) == 4
+    # A retry of a stop that already went through answers 404 and prints nothing.
+    assert client.post(f"/api/recordings/{started['id']}/stop", json={"events": events}).status_code == 404
+    assert "CrateMind decks" not in capsys.readouterr().err
+
+
+def test_stop_without_a_deck_log_is_the_stop_it_always_was(client, capsys):
+    for kwargs in ({}, {"headers": {"Content-Type": "application/json"}}, {"json": {}}, {"json": {"events": []}}):
+        rid = _start(client)["id"]
+        capsys.readouterr()
+        assert client.post(f"/api/recordings/{rid}/stop", **kwargs).status_code == 200, kwargs
+        assert "CrateMind decks" not in capsys.readouterr().err
+
+
+def test_stop_keeps_only_the_newest_deck_lines(client, capsys):
+    rid = _start(client)["id"]
+    capsys.readouterr()
+    events = [f"line {n}" for n in range(recordings_api.DECK_EVENTS_MAX + 5)]
+    assert client.post(f"/api/recordings/{rid}/stop", json={"events": events}).status_code == 200
+    lines = capsys.readouterr().err.splitlines()
+    assert len(lines) == recordings_api.DECK_EVENTS_MAX + 1 and lines[1].endswith("line 5") and lines[-1].endswith(f"line {len(events) - 1}")

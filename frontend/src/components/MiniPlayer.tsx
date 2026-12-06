@@ -18,6 +18,7 @@ import { createCueMachine } from "../lib/cueTransport";
 import { padDelete, padKeep, padPress, type PadIo } from "../lib/padActions";
 import { usePadGhosts } from "../lib/padGhosts";
 import type { DeckCommand } from "../lib/midi";
+import { noteDeck } from "../lib/deckEventLog";
 import { cuePadIndex, hasOpenSurface, suppressPlaybackShortcut } from "../lib/keyboardGuard";
 import { cn } from "../lib/cn";
 import { Eject, Headphones, Pause, Play, TriangleAlert, Volume2, VolumeX } from "../lib/icons";
@@ -139,8 +140,8 @@ export default function MiniPlayer({
   // only redraws the chip after a loop command on a paused deck.
   const [loopBeats, setLoopBeats] = useState(LOOP_DEFAULT_BEATS);
   const [, setLooping] = useState(false);
-  // Jog scrub: pause while the wheel turns, then one seek (and resume) once it goes idle.
-  const jogRef = useRef<{ target: number; resume: boolean; timer: ReturnType<typeof setTimeout> | null } | null>(null);
+  // Jog scrub (a paused deck only): the wheel or the lane's drag moves a target, then one seek once it goes idle.
+  const jogRef = useRef<{ target: number; timer: ReturnType<typeof setTimeout> | null } | null>(null);
   const jogHeldRef = useRef(false); // a waveform drag holds the session open while the pointer is down
   const clearJog = useCallback(() => {
     if (jogRef.current?.timer != null) clearTimeout(jogRef.current.timer);
@@ -469,12 +470,10 @@ export default function MiniPlayer({
   function jogBy(value: number) {
     const a = mediaRef.current;
     if (!a || !current) return;
-    // Overlapping seeks into unbuffered audio while playing lose movement: scrub paused, seek once when idle.
-    let session = jogRef.current;
-    if (!session) {
-      session = jogRef.current = { target: a.currentTime, resume: !a.paused, timer: null };
-      if (session.resume) a.pause();
-    }
+    // A playing deck is never scrubbed: the session used to stop it and start it again, so one stray jog tick or a slip
+    // on the lane cost 0.3 s of silence. Nothing here stops or starts a deck.
+    if (!a.paused) return;
+    const session = jogRef.current ??= { target: a.currentTime, timer: null };
     const max = Number.isFinite(a.duration) && a.duration > 0 ? a.duration : Infinity;
     session.target = Math.max(0, Math.min(max, session.target + value));
     setTime(session.target);
@@ -487,9 +486,7 @@ export default function MiniPlayer({
     if (!done || !a || jogHeldRef.current) return;
     if (done.timer != null) clearTimeout(done.timer);
     jogRef.current = null;
-    if (done.resume && lockRef.current) lockRef.current.hand = true; // a scrub while playing is the DJ placing the beats: Sync lock keeps them there
-    seekTo(done.target);
-    if (done.resume) { processing.prepare(); a.play().catch(() => {}); }
+    seekTo(done.target); // also lands a scrub made just before Play was pressed: a seek, with no stop
   }
   function jogHold(held: boolean) {
     jogHeldRef.current = held;
@@ -843,10 +840,11 @@ export default function MiniPlayer({
       // The play event can precede loadedmetadata/currentSrc selection.
       if (loadedTrackIdRef.current !== current?.id || m.src !== loadedSourceUrlRef.current) { m.pause(); return; }
       startedAtRef.current ??= performance.now();
+      noteDeck(deck, "play");
       reportPlayback(m, { trackId: loadedTrackIdRef.current, playing: true, status: processing.status, primary, deck });
       activateAudio(m); setPlaying(true);
     },
-    pause: () => setPlaying(false),
+    pause: () => { noteDeck(deck, "pause"); setPlaying(false); },
     waiting: () => setLoading(true),
     playing: () => setLoading(false),
     canplay: () => setLoading(false),
@@ -875,7 +873,7 @@ export default function MiniPlayer({
       const m = e.currentTarget as MediaLike;
       if (hasCurrentSource(m)) setTime(m.currentTime);
     },
-    ended: () => setPlaying(false),
+    ended: () => { noteDeck(deck, "ended"); setPlaying(false); },
     error: e => {
       if (e.currentTarget === engineRef.current && !(engineRef.current?.error instanceof HttpError) && current && loadedTrackIdRef.current === current.id) { fallBackToElement(); return; }
       metadataTrackIdRef.current = null;
@@ -1050,7 +1048,7 @@ export default function MiniPlayer({
         const position = jogRef.current?.target
           ?? displayPosition(a.currentTime, COMPENSATE_OUTPUT_LATENCY ? playbackContext()?.outputLatency ?? 0 : 0, rate);
         // The loop the engine runs (the deck's own, a rescued one or a transition's): the lane draws it as a band.
-        return { position, rate, cueing: a.paused || jogRef.current != null, loop: (a === engineRef.current && engineRef.current.loop) || null };
+        return { position, rate, playing: !a.paused, cueing: a.paused || jogRef.current != null, loop: (a === engineRef.current && engineRef.current.loop) || null };
       }} />, view.wave);
   // This deck's half of the facts row under the lanes (numbers over its overview), into its own slot: a sibling of the lane's portal.
   // A quiet line in the deck's colour sets the overview apart from the numbers above it; the overview runs from rail to rail.

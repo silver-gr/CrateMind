@@ -10,6 +10,7 @@ import { loadPreferences, preferenceStorage } from "./lib/preferenceStorage";
 import { applyTheme, getTheme } from "./lib/theme";
 import { getPref, moveOldDefaultBackground } from "./lib/prefs";
 import { installMidiBridge } from "./lib/midi";
+import { installDeckEventLog } from "./lib/deckEventLog";
 import { setCrossfaderCurve, setStartPitchRange } from "./lib/mixer";
 import { installScrollFades } from "./lib/scrollFades";
 import { installScrollGlow } from "./lib/scrollGlow";
@@ -32,6 +33,7 @@ function PreferenceWriteNotice() {
 }
 
 installMidiBridge();
+installDeckEventLog();
 installScrollFades();
 installScrollGlow();
 

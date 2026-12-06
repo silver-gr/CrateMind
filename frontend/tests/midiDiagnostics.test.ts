@@ -231,3 +231,12 @@ test("the raw log names Shift's press and release, which do nothing by themselve
   expect(describeMidiOutputs([], false, [0x91, 0x20, 0x7f])).toBe("Shift πατημένο");
   expect(describeMidiOutputs([], false, [0x90, 0x21, 0x7f])).toBe("χωρίς ενέργεια");
 });
+
+test("a jog turn the decoder dropped says why: the deck plays", () => {
+  const s = createMidiState();
+  const ctx = { tagRoute: false, now: 0, playing: (d: "A" | "B") => d === "B" };
+  const what = (m: [number, number, number]) => describeMidiOutputs(decodeMidi(m, s, ctx), false, m);
+  expect(what([0xb1, 0x06, 0x7f])).toBe("Deck B · Jog: το deck παίζει, χωρίς ενέργεια");
+  expect(what([0xb0, 0x06, 0x7f])).toBe("Deck A · Jog");
+  expect(what([0xb1, 0x06, 0x00])).toBe("χωρίς ενέργεια"); // a standstill
+});

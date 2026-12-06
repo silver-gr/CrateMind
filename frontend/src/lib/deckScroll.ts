@@ -28,6 +28,12 @@ export const zoomByWheel = (bars: number, deltaY: number) => clampZoom(bars * Ma
 export const viewPxPerSec = (widthCss: number, bars: number, bpm: number) =>
   widthCss * (Number.isFinite(bpm) && bpm > 0 ? bpm : 120) / (bars * 240);
 
+/**
+ * Whether the lane takes a pointer press (a click that seeks, a drag that scrubs): never on a playing deck, where a
+ * 4 px slip opened a scrub that stopped the deck and started it again. No source loaded: nothing to press on.
+ */
+export const laneTakesPress = (play: { playing?: boolean } | null): boolean => play != null && !play.playing;
+
 /** Position to draw: the media's own currentTime, optionally minus the output latency in source-time units. */
 export function displayPosition(currentTime: number, outputLatency: number, rate: number, compensate = COMPENSATE_OUTPUT_LATENCY): number {
   if (!compensate || !Number.isFinite(outputLatency) || outputLatency <= 0) return currentTime;

@@ -3,6 +3,7 @@
 // the source of truth (every guard in keyboardGuard.ts keeps applying); deck
 // transport goes to the MiniPlayers via "cratemind:deck", faders to lib/mixer.ts and the FX paddles/knobs to lib/fxRack.ts.
 // Mapping source: Mixxx's "Numark Mixtrack Platinum FX" mapping.
+import { noteMidiInput } from "./deckEventLog";
 import { controllerPick, controllerStep, controllerStore, stepDeck, type DeckTempo } from "./fxButtons";
 import { controllerAmount, controllerBeats, controllerDisconnected, getLastFxDeck, paddle } from "./fxRack";
 import { hasOpenSurface } from "./keyboardGuard";
@@ -105,11 +106,13 @@ export type MidiState = {
 };
 /**
  * `tagRoute`: on /tag the pads keep their v1 meaning (digits / tagging letters). `now`: ms clock.
- * `nudge`: whether an unshifted jog turn on that deck bends its tempo instead of moving the playhead («Jog nudge», off by
- * default); absent means never, so the jog seeks exactly as it always has.
+ * `nudge`: whether an unshifted jog turn on that deck bends its tempo instead of moving the playhead («Jog nudge»);
+ * absent means never.
+ * `playing`: whether that deck plays now. A jog turn that does not nudge does nothing on a playing deck, with Shift or
+ * without: a scrub would stop it and start it again. Absent means never playing, so the jog seeks.
  * `fxPick`: «Τα κουμπιά FX διαλέγουν εφέ» is on, so the six FX buttons pick effects; absent or false, they are transition notes.
  */
-export type MidiContext = { tagRoute: boolean; now: number; nudge?: (deck: DeckId) => boolean; fxPick?: boolean };
+export type MidiContext = { tagRoute: boolean; now: number; nudge?: (deck: DeckId) => boolean; playing?: (deck: DeckId) => boolean; fxPick?: boolean };
 export const createMidiState = (): MidiState => ({
   shift: false, loadPressedAt: { A: null, B: null }, pitchMsb: { A: null, B: null }, bank: { A: "cue", B: "cue" }, paddle: { A: null, B: null },
   cuts: { A: false, B: false }, cutPads: { A: 0, B: 0 }, cutPressedAt: 0, cutGuardUntil: 0,
@@ -252,6 +255,7 @@ export function decodeMidi(
     const d = delta7(d2);
     if (d === 0) return [];
     if (!state.shift && ctx.nudge?.(deckOf(ch))) return [{ kind: "mixer", control: "nudge", deck: deckOf(ch), dir: d > 0 ? 1 : -1 }];
+    if (ctx.playing?.(deckOf(ch))) return []; // a playing deck is never scrubbed: one stray tick cost it a stop and a restart
     return [{ kind: "deck", deck: deckOf(ch), cmd: "seek", value: d * (state.shift ? JOG_SHIFT_SECONDS_PER_TICK : JOG_SECONDS_PER_TICK) }];
   }
   if (type === 0xb0 && (ch === 0 || ch === 1) && d1 === 0x1c) {
@@ -405,11 +409,14 @@ export function createJogNudge(
 /**
  * With «Jog nudge» on, whether an unshifted jog turn nudges the deck: it plays on the stretch engine (an element deck is
  * pinned at 1x, so a bend would do nothing there), no transition owns it, and its bend is free or already the nudge's
- * (a held bend button keeps the jog as it was). Otherwise the jog moves the playhead, as before.
+ * (a held bend button wins). Otherwise the turn does nothing on a playing deck and moves the playhead of a paused one.
  */
 export function nudgeAllowed(deck: { playing: boolean; onEngine: boolean } | null, owned: boolean, bendDir: number, nudging: boolean): boolean {
   return deck !== null && deck.playing && deck.onEngine && !owned && (bendDir === 0 || nudging);
 }
+
+/** A mixer or FX move cannot stop or start a deck, so the deck log (lib/deckEventLog.ts) does not count it as an input. */
+const reachesDeck = (o: MidiOutput) => o.kind !== "mixer" && o.kind !== "fxrack";
 
 export function installMidiBridge(): () => void {
   const state = createMidiState();
@@ -418,9 +425,9 @@ export function installMidiBridge(): () => void {
   // The one deck the controller's shared FX controls act on (Wet/Dry, BEATS, Shift + BEATS, the FX buttons).
   const fxDeck = () => stepDeck(lastPlayingDeck(), getLastFxDeck());
   const knobs = createKnobMoves(undefined, fxDeck);
-  // With the switch off a jog turn reads one preference and nothing else.
   const canNudge = (deck: DeckId) => getPref("jogNudge")
     && nudgeAllowed(deckTransportOf(deck), transportOwnerOf(deck) !== null, getMixer().fx[deck].bend.dir, nudge.active(deck));
+  const isPlaying = (deck: DeckId) => deckTransportOf(deck)?.playing === true;
   let deckLayerWarnedAt: number | null = null;
   // What each deck's FX picker reads: no track (no picker), or whether the track has a BPM.
   const deckTempo = (deck: DeckId): DeckTempo => {
@@ -431,7 +438,7 @@ export function installMidiBridge(): () => void {
   function onMidi(e: Event) {
     const detail = (e as CustomEvent).detail;
     if (!Array.isArray(detail)) return;
-    const ctx: MidiContext = { tagRoute: window.location.pathname === "/tag", now: performance.now(), nudge: canNudge, fxPick: getPref("fxButtonsPickEffect") };
+    const ctx: MidiContext = { tagRoute: window.location.pathname === "/tag", now: performance.now(), nudge: canNudge, playing: isPlaying, fxPick: getPref("fxButtonsPickEffect") };
     for (const m of detail) {
       if (!Array.isArray(m) || m.length !== 3 || !m.every((n) => Number.isInteger(n) && n >= 0 && n <= 255)) continue;
       const msg = m as [number, number, number];
@@ -442,6 +449,7 @@ export function installMidiBridge(): () => void {
       // The FX pickers a Shift + BEATS step opened close as soon as Shift is up (a no-op while they are closed).
       if (!state.shift) setFxPickerPeek(null);
       if (rawMidiLogOn()) noteRawMidi(msg, describeMidiOutputs(outputs, isUnhandled(outputs), msg));
+      if (outputs.some(reachesDeck)) noteMidiInput(msg, state.shift, outputs, ctx.now); // the deck log's "last input": one slot
       if (isUnhandled(outputs)) {
         noteUnhandledMidi(msg);
         if (deckLayerWarningDue(msg, deckLayerWarnedAt, ctx.now)) {

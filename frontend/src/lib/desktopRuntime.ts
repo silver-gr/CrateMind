@@ -27,7 +27,7 @@ export type NativeAction = "pick_library_roots" | "pick_export_dir" | "reveal_pa
   | "master_host_scan" | "master_host_start" | "master_host_stop" | "master_host_editor" | "master_host_bypass"
   | "set_menu_screens" | "set_window_material";
 
-export const LOGS_HELP = "Τι έκανε η εφαρμογή και τα σφάλματά της, το πολύ 4 MB. Αν κάτι πάει στραβά, στείλε το αρχείο cratemind.log μαζί με μια περιγραφή. Δεν περιέχει κλειδιά ή κωδικούς, μόνο ονόματα αρχείων όπου ένα σφάλμα τα αναφέρει.";
+export const LOGS_HELP = "Τι έκανε η εφαρμογή και τα σφάλματά της, το πολύ 4 MB. Αν κάτι πάει στραβά, στείλε το αρχείο cratemind.log μαζί με μια περιγραφή. Δεν περιέχει κλειδιά ή κωδικούς, μόνο ονόματα αρχείων όπου ένα σφάλμα τα αναφέρει και, για κάθε παύση ή εκκίνηση ενός deck μέσα σε εγγραφή, το κουμπί ή το πλήκτρο που πάτησες πριν από αυτήν.";
 
 /** «Άνοιγμα φακέλου logs»: the app's log folder in Finder or Explorer, with `cratemind.log` selected. The backend picks
  *  the path (backend/app/desktop_runtime/native_actions.py); the page never names one. */

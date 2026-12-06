@@ -150,7 +150,7 @@ describe('the lane draws the band per frame, outside its tiles', () => {
 describe('the deck hands its lane the loop its engine runs', () => {
   const player = readFileSync(new URL('../src/components/MiniPlayer.tsx', import.meta.url), 'utf8');
   test('through getPlayback, read from the engine each frame: no state, no effect', () => {
-    expect(player).toContain('return { position, rate, cueing: a.paused || jogRef.current != null, loop: (a === engineRef.current && engineRef.current.loop) || null };');
+    expect(player).toContain('return { position, rate, playing: !a.paused, cueing: a.paused || jogRef.current != null, loop: (a === engineRef.current && engineRef.current.loop) || null };');
   });
   test('a loop command draws the lane once, so a loop moved on a paused deck shows', () => {
     const command = player.slice(player.indexOf('function loopCommand('), player.indexOf('function pitchEngineReady('));

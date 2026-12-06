@@ -75,6 +75,7 @@ import {
 import { useSettingsTarget } from "../lib/settingsWindow";
 import { useTheme } from "../lib/theme";
 import { clearRawMidi, clearUnhandledMidi, formatUnhandled, setRawMidiLog, useRawMidiLog, useUnhandledMidi } from "../lib/midiDiagnostics";
+import { DECK_EVENTS_MAX, eventWallTime, useDeckEvents } from "../lib/deckEventLog";
 import { FxButtonRows } from "../components/FxButtonSettings";
 import {
   Activity,
@@ -935,7 +936,7 @@ function ControllerSettings() {
     >
       <SettingToggle
         label="Jog nudge όταν παίζει το deck"
-        help="Όσο ένα deck παίζει, το γύρισμα του jog ανεβάζει ή κατεβάζει λίγο το tempo για όσο γυρίζει, όπως τα κουμπιά bend, αντί να μετακινεί τη θέση. Σε σταματημένο deck, και με Shift, το jog μετακινεί τη θέση όπως πριν."
+        help="Όσο ένα deck παίζει, το γύρισμα του jog ανεβάζει ή κατεβάζει λίγο το tempo για όσο γυρίζει, όπως τα κουμπιά bend. Όταν είναι κλειστό, το jog δεν κάνει τίποτα σε deck που παίζει. Το jog δεν σταματά και δεν μετακινεί ποτέ ένα deck που παίζει: με Shift, ή όσο κρατάς ένα κουμπί bend, το γύρισμα εκεί δεν κάνει τίποτα. Σε σταματημένο deck το jog μετακινεί τη θέση όπως πριν, και με Shift πιο γρήγορα. Τη θέση ενός deck που παίζει την αλλάζεις από τη μικρή κυματομορφή, τα cue pads και τα jump pads."
         checked={jogNudge}
         onCheckedChange={setJogNudge}
       />
@@ -998,7 +999,45 @@ function ControllerSettings() {
         </details>
       </div>
       <RawMidiLogSection />
+      <DeckEventLogSection />
     </SettingsCard>
+  );
+}
+
+/** Why each deck stopped or started (lib/deckEventLog.ts), newest first: always on, a few dozen lines a set. */
+function DeckEventLogSection() {
+  const events = useDeckEvents();
+  return (
+    <div className="px-4">
+      <details className="group/decklog min-w-0">
+        <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-ui text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan [&::-webkit-details-marker]:hidden">
+          <ChevronDown aria-hidden className="size-3.5 shrink-0 -rotate-90 text-cm-muted transition-transform group-open/decklog:rotate-0 motion-reduce:transition-none" />
+          Παύσεις και εκκινήσεις των decks
+          <span className="ml-auto font-mono text-xs tabular-nums text-cm-faint">{events.length}</span>
+        </summary>
+        <div className="pb-1 pl-5">
+          <p className="mt-1 max-w-prose text-xs leading-relaxed text-cm-muted">
+            Κάθε φορά που ένα deck σταματά ή ξεκινά, μία γραμμή: η θέση στο κομμάτι, η ώρα της εγγραφής αν γράφεις, και το
+            τελευταίο που έκανες πριν (κουμπί του controller, πλήκτρο ή κλικ) με το πόσο πριν. Αν ένα deck σταματήσει χωρίς
+            να το ζητήσεις, εδώ φαίνεται τι το σταμάτησε. Κρατιούνται οι {DECK_EVENTS_MAX} τελευταίες, μόνο όσο είναι ανοιχτή η
+            εφαρμογή· όσες γράφτηκαν μέσα σε μια εγγραφή μπαίνουν και στο αρχείο καταγραφής της εφαρμογής όταν η εγγραφή
+            σταματήσει (Ρυθμίσεις › «Σύστημα»).
+          </p>
+          {events.length > 0 ? (
+            <ol aria-label="Παύσεις και εκκινήσεις των decks" className="mt-2 max-h-72 space-y-0.5 overflow-y-auto text-xs">
+              {[...events].reverse().map(e => (
+                <li key={`${e.at}-${e.text}`} className="flex justify-between gap-4">
+                  <span className="min-w-0 text-cm-text">{e.text}</span>
+                  <span className="shrink-0 font-mono tabular-nums text-cm-faint">{eventWallTime(e.at)}</span>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="mt-2 text-xs text-cm-faint">Καμία ακόμα.</p>
+          )}
+        </div>
+      </details>
+    </div>
   );
 }
 
