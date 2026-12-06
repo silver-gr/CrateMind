@@ -388,6 +388,10 @@ originals show under «Στοιχεία αρχείου» as «Αρχικός τ�
 «Καθαρά ονόματα» is off and the names the app shows while it is on (the JSON
 metadata export always holds the stored values).
 
+The CSV's column heads are Greek. Its cells hold the stored values, so a status,
+role, voice, floor-risk or BPM-source cell reads as the search language writes it
+(`weapon` for «banger», `reset` for «ανάσα»), not as the app shows it.
+
 ## External tools
 
 - `ffprobe` (recommended) — duration/codec/bitrate. Degrades gracefully if absent.

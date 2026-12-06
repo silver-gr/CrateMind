@@ -19,7 +19,10 @@ _COLUMNS = [
     "vocal_density", "crowd_risk",  # added last, so no older column moved
 ]
 # The column heads, in the app's own words (the DJ profile's: the exporter does not know the library's profile).
-# Only the heads are Greek: a cell holds the stored value, the one the search language reads (`status:weapon`).
+# Only the heads are Greek, on purpose and until the owner says otherwise: a cell holds the stored value, the one
+# the search language reads (`status:weapon`, `role:reset`, `vocal:vocal`, a BPM source such as `metadata`).
+# The app's Greek for those words depends on the library's profile (therapy shows another status list), which
+# the exporter does not know, and neither the heads below nor a cell word list has been shown to the owner yet.
 # «Φωνή (προφίλ)», since therapy's ready vocabulary is itself named «Φωνή» and would otherwise export as
 # «Φωνή (2)». tests/test_export_greek.py compares the words the frontend also writes (labels.ts, tasteProfile.ts).
 HEADERS = {
