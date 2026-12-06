@@ -417,7 +417,11 @@ def test_permission_errors_name_the_responsible_app(tmp_path, monkeypatch):
     work = tmp_path / "w"
     work.mkdir()
     monkeypatch.setenv("CRATEMIND_RUNTIME_PROFILE", "desktop-core")
-    with pytest.raises(dj.DjayImportError, match="«CrateMind Preview»"):
+    # The name macOS shows in its privacy settings is the shipped config's productName.
+    shipped = Path(__file__).resolve().parents[2] / "native/src-tauri/tauri.preview.conf.json"
+    product_name = json.loads(shipped.read_text(encoding="utf-8"))["productName"]
+    assert product_name == "CrateMind"
+    with pytest.raises(dj.DjayImportError, match=f"«{product_name}»"):
         dj.copy_library(live, work)
     monkeypatch.setenv("CRATEMIND_RUNTIME_PROFILE", "web")
     monkeypatch.setenv("TERM_PROGRAM", "iTerm.app")

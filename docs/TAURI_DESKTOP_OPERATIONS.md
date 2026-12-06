@@ -63,8 +63,12 @@ Native WebView checks use `scripts/desktop/native_qa.md`. `create_qa_fixture.py`
 cd native && bun install --frozen-lockfile && bun run build:preview && cd ..
 dotnet tool install -g vpk --version 1.2.161
 python scripts/desktop/velopack_stage.py --exe native/src-tauri/target/release/cratemind-native.exe --name CrateMindPreview.exe --out build/velopack/app
-vpk pack --packId CrateMind.Preview --packVersion "$(python scripts/version.py show)" --runtime win-x64 --packDir build/velopack/app --mainExe CrateMindPreview.exe --packTitle "CrateMind Preview" --icon native/src-tauri/icons/icon.ico --splashImage native/installer/splash.png --framework webview2 --outputDir build/velopack/out
+vpk pack --packId CrateMind.Preview --packVersion "$(python scripts/version.py show)" --runtime win-x64 --packDir build/velopack/app --mainExe CrateMindPreview.exe --packTitle "CrateMind" --icon native/src-tauri/icons/icon.ico --splashImage native/installer/splash.png --framework webview2 --outputDir build/velopack/out
+mv build/velopack/out/CrateMind.Preview-win-Setup.exe build/velopack/out/CrateMind-win-Setup.exe
+python scripts/desktop/check_hidden_ids.py feed build/velopack/out/releases.win.json
 ```
+
+**The name «CrateMind» and the hidden ids** (since 2026-12-06): users see «CrateMind» (`--packTitle`: the shortcuts and the Apps list; the installer file `CrateMind-win-Setup.exe`, renamed after `vpk pack`, which names it after the package id). Everything an installed app depends on keeps the preview's name: the package id `CrateMind.Preview` (the install folder `%LocalAppData%\CrateMind.Preview`, the `CrateMind.Preview-<version>-full.nupkg` files and the `PackageId` in `releases.win.json`, which installed apps match when they update) and the main exe `CrateMindPreview.exe` (the shortcuts point at it). `check_hidden_ids.py feed` fails the job when the feed names another package.
 
 `velopack_stage.py` mirrors `tauri.conf.json`'s `bundle.resources` next to the exe, which is where `resource_dir()` points on Windows. Keep `vpk` and the `velopack` crate on the same version. `native/installer/splash.png` is rendered from `splash.html` (the command is in its header).
 
@@ -77,7 +81,7 @@ vpk pack --packId CrateMind.Preview --packVersion "$(python scripts/version.py s
 
 ## macOS release DMG
 
-The same workflow builds `CrateMind.Preview-mac-arm64.dmg` on a `macos-15` runner (the same recipe as the Windows job, then `build:preview`, then `hdiutil`) and the tag release uploads it next to the Windows files. With a Developer ID certificate in the job, `build_native.py` signs every nested binary, framework and the app with that identity, a secure timestamp and the hardened runtime (`native/src-tauri/macos-entitlements.plist` adds JIT and library-loading exceptions for the PyInstaller backend's numba/llvmlite). The DMG is then signed, notarized with `notarytool`, stapled and checked with `spctl`. Without the secrets, a push to `windows-build` still produces an ad-hoc DMG for a dry run; a `v*` tag fails instead of shipping it.
+The same workflow builds `CrateMind-mac-arm64.dmg` (the app `CrateMind.app`, the volume «CrateMind») on a `macos-15` runner (the same recipe as the Windows job, then `build:preview`, then `check_hidden_ids.py plist`, which fails the job unless the built `Info.plist` still says `gr.x3lixi.cratemind.preview` and `cratemind-native`, then `hdiutil`) and the tag release uploads it next to the Windows files. With a Developer ID certificate in the job, `build_native.py` signs every nested binary, framework and the app with that identity, a secure timestamp and the hardened runtime (`native/src-tauri/macos-entitlements.plist` adds JIT and library-loading exceptions for the PyInstaller backend's numba/llvmlite). The DMG is then signed, notarized with `notarytool`, stapled and checked with `spctl`. Without the secrets, a push to `windows-build` still produces an ad-hoc DMG for a dry run; a `v*` tag fails instead of shipping it.
 
 Repository secrets (Settings → Secrets and variables → Actions):
 
@@ -127,7 +131,7 @@ uv run python -m app.library_exchange.cli adopt-deno --source /absolute/path/to/
 
 The packaged executable offers the same explicit operator commands through
 `--exchange-cli`, without an installed Python. On macOS its path is
-`CrateMind Preview.app/Contents/Resources/backend/cratemind-backend`; pass, for
+`CrateMind.app/Contents/Resources/backend/cratemind-backend`; pass, for
 example, `--exchange-cli adopt-deno` followed by the arguments above. This operator
 entry is not exposed to webpage commands. Import the resulting archive in Settings.
 

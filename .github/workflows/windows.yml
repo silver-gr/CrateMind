@@ -106,9 +106,13 @@ jobs:
           export PATH="$PATH:$HOME/.dotnet/tools"
           python scripts/desktop/velopack_stage.py --exe native/src-tauri/target/release/cratemind-native.exe --name CrateMindPreview.exe --out build/velopack/app
           vpk pack --packId CrateMind.Preview --packVersion "$(python scripts/version.py show)" --runtime win-x64 \
-            --packDir build/velopack/app --mainExe CrateMindPreview.exe --packTitle "CrateMind Preview" \
+            --packDir build/velopack/app --mainExe CrateMindPreview.exe --packTitle "CrateMind" \
             --icon native/src-tauri/icons/icon.ico --splashImage native/installer/splash.png \
             --framework webview2 --outputDir build/velopack/out
+          # The visible name is «CrateMind»; the package id, the nupkg and the exe keep the preview's names,
+          # which are the install folder and the update chain of every installed app (check_hidden_ids.py).
+          mv build/velopack/out/CrateMind.Preview-win-Setup.exe build/velopack/out/CrateMind-win-Setup.exe
+          python scripts/desktop/check_hidden_ids.py feed build/velopack/out/releases.win.json
           # Fails the step if the installer or either update-feed file is missing.
           ls -la build/velopack/out/*-Setup.exe build/velopack/out/*-full.nupkg build/velopack/out/releases.win.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -216,19 +220,23 @@ jobs:
         run: |
           bun install --frozen-lockfile
           bun run build:preview
+      # The visible name is «CrateMind»; the identifier (the app-data folder, so the library) and the
+      # executable keep the preview's. Fails the job if either changed.
+      - name: Hidden ids of the built app
+        run: python3 scripts/desktop/check_hidden_ids.py plist "native/src-tauri/target/release/bundle/macos/CrateMind.app/Contents/Info.plist"
       # The analysis probes run numba's JIT, so with a Developer ID this proves the hardened
       # runtime and entitlements let the signed backend work, not just the unsigned stage.
       - name: Self-test the signed backend inside the app
         run: |
-          backend="$GITHUB_WORKSPACE/native/src-tauri/target/release/bundle/macos/CrateMind Preview.app/Contents/Resources/backend/cratemind-backend"
+          backend="$GITHUB_WORKSPACE/native/src-tauri/target/release/bundle/macos/CrateMind.app/Contents/Resources/backend/cratemind-backend"
           codesign --display --verbose=2 "$backend" 2>&1 | grep -E "^(Authority|Runtime|TeamIdentifier|Signature)" || true
           cd "$(mktemp -d)" && env -i HOME="$HOME" TMPDIR="$TMPDIR" PATH= "$backend" --self-test | tail -1
       - name: DMG
         run: |
           mkdir -p build/dmg
-          ditto "native/src-tauri/target/release/bundle/macos/CrateMind Preview.app" "build/dmg/CrateMind Preview.app"
+          ditto "native/src-tauri/target/release/bundle/macos/CrateMind.app" "build/dmg/CrateMind.app"
           ln -s /Applications build/dmg/Applications
-          hdiutil create -volname "CrateMind Preview" -srcfolder build/dmg -fs HFS+ -format UDZO -ov build/CrateMind.Preview-mac-arm64.dmg
+          hdiutil create -volname "CrateMind" -srcfolder build/dmg -fs HFS+ -format UDZO -ov build/CrateMind-mac-arm64.dmg
       - name: Sign, notarize and staple the DMG
         if: env.CRATEMIND_MACOS_SIGN_IDENTITY != ''
         env:
@@ -236,7 +244,7 @@ jobs:
           APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          dmg=build/CrateMind.Preview-mac-arm64.dmg
+          dmg=build/CrateMind-mac-arm64.dmg
           codesign --force --sign "$CRATEMIND_MACOS_SIGN_IDENTITY" --timestamp "$dmg"
           if ! xcrun notarytool submit "$dmg" --apple-id "$APPLE_ID" --password "$APPLE_APP_PASSWORD" --team-id "$APPLE_TEAM_ID" --wait --timeout 30m --output-format json > notary.json; then
             cat notary.json
@@ -256,7 +264,7 @@ jobs:
         with:
           name: cratemind-macos-arm64
           if-no-files-found: error
-          path: build/CrateMind.Preview-mac-arm64.dmg
+          path: build/CrateMind-mac-arm64.dmg
   release:
     # windows-x64 includes the Windows proof: no proof, no release.
     needs: [checks, windows-x64, macos-arm64]

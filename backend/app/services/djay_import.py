@@ -78,7 +78,7 @@ def responsible_app() -> str:
     from ..runtime_profile import RuntimeProfile, get_runtime_profile
 
     if get_runtime_profile() is RuntimeProfile.DESKTOP_CORE:
-        return "CrateMind Preview"
+        return "CrateMind"  # productName in native/src-tauri/tauri.preview.conf.json
     term = os.environ.get("TERM_PROGRAM", "")
     return {"Apple_Terminal": "Terminal", "iTerm.app": "iTerm"}.get(term, term or "την εφαρμογή τερματικού")
 

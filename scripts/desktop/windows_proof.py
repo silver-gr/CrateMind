@@ -35,7 +35,7 @@ ROOT = Path(__file__).resolve().parents[2]
 # Must match the `vpk pack` call in .github/workflows/windows.yml (tests/test_windows_proof.py compares them).
 PACK_ID = "CrateMind.Preview"
 MAIN_EXE = "CrateMindPreview.exe"
-PACK_TITLE = "CrateMind Preview"
+PACK_TITLE = "CrateMind"
 # tauri.conf.json's identifier: the real app data folder under %AppData%, which this script never opens.
 APP_DATA_ID = "gr.x3lixi.cratemind.preview"
 MARKER = "ci-update-marker.txt"

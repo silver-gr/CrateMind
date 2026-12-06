@@ -123,8 +123,8 @@ def main() -> int:
             command += ["--config", "src-tauri/tauri.preview.conf.json"]
         environment = dict(os.environ, CARGO_BUILD_JOBS="1")
         subprocess.run(command, cwd=NATIVE, env=environment, check=True)
-    name = "CrateMind Preview" if args.preview else "CrateMind"
-    artifact = NATIVE / "src-tauri/target/release/bundle/macos" / (name + ".app")
+    # Both configs name the app «CrateMind»; only the identifier tells them apart (see native/README.md).
+    artifact = NATIVE / "src-tauri/target/release/bundle/macos/CrateMind.app"
     print(json.dumps(restore_and_sign(artifact), indent=2))
     return 0
 

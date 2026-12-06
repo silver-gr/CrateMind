@@ -62,6 +62,7 @@ On the files strangers download, not on a local build:
 - Windows (if a Windows tester is available): install `Setup.exe` on a machine with no CrateMind, open it, add a folder, close it, open it again; then check `%AppData%\gr.x3lixi.cratemind.preview\logs\updates.log`.
 - The owner's to-validate list: the items marked untried for this release (controller pads and jog nudge, the screens seen only in a browser, Cmd+. and full screen, the light theme's meters, «Μεταφορά πλήρους συλλογής» on a copy, artist research with a public provider key).
 - The library opens with everything in place after the update (ratings, cues, sets), and a backup bundle was made before any schema change.
+- Once, for the first release named «CrateMind» (since 2026-12-06; the hidden ids kept the preview's names): on a Mac that had «CrateMind Preview», the DMG is `CrateMind-mac-arm64.dmg`, the menu bar, the Dock and the djay or Traktor access prompt say «CrateMind», and the new app opens the same library with no new folder prompt; on Windows the installer is `CrateMind-win-Setup.exe`, and a PC with an older install takes the update and keeps its library (note what its shortcuts and the Apps list are called afterwards). An rc cannot show the Windows update from the real feed (installed apps skip pre-releases), so that half is first seen with the final tag.
 
 ## 5. After
 
