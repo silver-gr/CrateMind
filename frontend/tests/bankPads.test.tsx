@@ -147,7 +147,7 @@ describe("what the on-screen pads show and send", () => {
   test("«Ομάδα pads» lists the four banks as radios with their controller buttons", () => {
     const chosen: PadBank[] = [];
     const entries = padBankMenuEntries("jump", bank => chosen.push(bank));
-    expect(entries.map(e => e.type === "radio" && [e.label, e.shortcut, e.checked])).toEqual([["Cue", "CUE", false], ["Βαθμολόγηση", "AUTO LOOP", false], ["Jump", "FADER CUTS", true], ["Κατάσταση", "SAMPLE", false]]);
+    expect(entries.map(e => e.type === "radio" && [e.label, e.shortcut, e.checked])).toEqual([["Cue", "CUE", false], ["Βαθμολόγηση", "AUTO LOOP", false], ["Άλματα", "FADER CUTS", true], ["Κατάσταση", "SAMPLE", false]]);
     for (const e of entries) if (e.type === "radio") e.onSelect();
     expect(chosen).toEqual(["cue", "tag", "jump", "status"]);
   });
@@ -211,7 +211,7 @@ describe("the pad grid follows the deck's bank", () => {
     const html = pads({ deck: "A" });
     for (const label of PART_JUMP_LABELS) expect(html).toContain(`>${label}<`);
     expect(html).not.toContain(">−32<");
-    expect(html).toContain('aria-checked="true" aria-label="Jump, με Shift"');
+    expect(html).toContain('aria-checked="true" aria-label="Άλματα, με Shift"');
   });
   test("the track's own band and status are lit with a ring; a jump with nowhere to land is dark and says so", () => {
     setPadBank("A", "tag");

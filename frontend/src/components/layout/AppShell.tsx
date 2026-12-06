@@ -269,6 +269,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           // Above the dock or at the foot of the right panel's column (`toastBottom` above), and above the nav bar while it
           // floats at the bottom (it stands 12 px over the dock and is about 46 px tall).
           position="bottom-right"
+          containerAriaLabel="Ειδοποιήσεις"
           offset={{ bottom: toastBottom, right: toastRight }}
           mobileOffset={{ bottom: toastBottom, right: toastRight, left: 16 }}
           // The widest a toast may get; each toast is as wide as its text needs (see `toast` below), against the

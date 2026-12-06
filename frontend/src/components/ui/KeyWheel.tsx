@@ -75,7 +75,7 @@ export function KeyWheel({
         role={marks || pick ? "button" : onSelect ? "radio" : undefined}
         aria-checked={onSelect && !marks && !pick ? isSel : undefined}
         aria-pressed={marks ? (isOut ? "mixed" : isSel) : pick ? isSel : undefined}
-        aria-label={marks ? `${plain}${state}` : pick ? plain : `${plain}, ${(counts[code] || 0).toLocaleString("el-GR")} κομμάτια`}
+        aria-label={marks ? `${plain}${state}` : pick ? plain : `${plain}, ${(counts[code] || 0).toLocaleString("el-GR")} ${counts[code] === 1 ? "κομμάτι" : "κομμάτια"}`}
         tabIndex={onSelect ? (code === (selCode ?? "12A") ? 0 : -1) : undefined}
         className={onSelect ? "group cursor-pointer outline-none" : undefined}
         onClick={onSelect ? () => onSelect(code) : undefined}
@@ -95,7 +95,7 @@ export function KeyWheel({
         } : undefined}
         data-key={code}
       >
-        <title>{marks ? `${code} · ${CAMELOT_TO_MUSICAL[code]}${state}` : pick ? `${code} · ${CAMELOT_TO_MUSICAL[code]}` : `${code} · ${CAMELOT_TO_MUSICAL[code]} · ${(counts[code] || 0).toLocaleString("el-GR")} κομμάτια`}</title>
+        <title>{marks ? `${code} · ${CAMELOT_TO_MUSICAL[code]}${state}` : pick ? `${code} · ${CAMELOT_TO_MUSICAL[code]}` : `${code} · ${CAMELOT_TO_MUSICAL[code]} · ${(counts[code] || 0).toLocaleString("el-GR")} ${counts[code] === 1 ? "κομμάτι" : "κομμάτια"}`}</title>
         <path
           d={sector(cx, cy, r0, r1, a0, a1)}
           fill={isOut ? "var(--color-cm-rose)" : fill}
@@ -128,7 +128,7 @@ export function KeyWheel({
       <text x={cx} y={cy - (size >= 300 && selCode ? 8 : 0)} dominantBaseline="central" textAnchor="middle" className="fill-cm-text font-mono font-semibold" style={{ fontSize: size >= 300 ? 24 : 12 }} aria-hidden="true">
         {selCode ?? "KEY"}
       </text>
-      {size >= 300 && selCode && <text x={cx} y={cy + 17} dominantBaseline="central" textAnchor="middle" className="fill-cm-text font-mono" style={{ fontSize: 12 }} aria-hidden="true">{(counts[selCode] ?? 0).toLocaleString("el-GR")} κομμάτια</text>}
+      {size >= 300 && selCode && <text x={cx} y={cy + 17} dominantBaseline="central" textAnchor="middle" className="fill-cm-text font-mono" style={{ fontSize: 12 }} aria-hidden="true">{(counts[selCode] ?? 0).toLocaleString("el-GR")} {counts[selCode] === 1 ? "κομμάτι" : "κομμάτια"}</text>}
     </svg>
   );
 }

@@ -9,7 +9,7 @@ export const PAD_BANK_CODE: Record<PadBank, number> = { cue: 0, tag: 1, status: 
 /** The banks in the order of the controller's four pad-mode buttons. */
 export const PAD_BANKS: readonly PadBank[] = ["cue", "tag", "jump", "status"];
 /** Each bank's name on screen, and the controller button that chooses it. */
-export const PAD_BANK_LABEL: Record<PadBank, string> = { cue: "Cue", tag: "Βαθμολόγηση", jump: "Jump", status: "Κατάσταση" };
+export const PAD_BANK_LABEL: Record<PadBank, string> = { cue: "Cue", tag: "Βαθμολόγηση", jump: "Άλματα", status: "Κατάσταση" };
 export const PAD_BANK_BUTTON: Record<PadBank, string> = { cue: "CUE", tag: "AUTO LOOP", jump: "FADER CUTS", status: "SAMPLE" };
 
 const banks: Record<DeckId, PadBank> = { A: "cue", B: "cue" };

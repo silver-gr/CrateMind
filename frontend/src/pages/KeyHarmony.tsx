@@ -41,12 +41,12 @@ function KeySelection({ code, counts, onSelect, onShow }: {
         </span>
         <div className="min-w-0 flex-1">
           <h3 className="text-xl font-semibold text-cm-text">{CAMELOT_TO_MUSICAL[code]}</h3>
-          <p className="text-sm text-cm-muted">{cam.side === "A" ? "Minor" : "Major"} · {fmt(count)} tracks</p>
+          <p className="text-sm text-cm-muted">{cam.side === "A" ? "Minor" : "Major"} · {fmt(count)} {count === 1 ? "κομμάτι" : "κομμάτια"}</p>
         </div>
       </div>
       {count > 0 ? (
         <Button className="w-full bg-cm-cyan text-cm-bg hover:bg-cm-cyan/85" onClick={() => onShow(code)}>
-          Προβολή {fmt(count)} tracks <ArrowRight aria-hidden="true" />
+          Προβολή {fmt(count)} {count === 1 ? "track" : "tracks"} <ArrowRight aria-hidden="true" />
         </Button>
       ) : (
         <Button disabled className="w-full">Δεν υπάρχουν tracks σε {code}</Button>
