@@ -1,6 +1,6 @@
 import { cn } from "../lib/cn";
 import { effectiveBpm } from "../lib/tempo";
-import { fallbackKey, formatKey, keyColor, uncertainKey } from "../lib/camelot";
+import { shownKey, formatKey, keyColor, uncertainKey, writtenKey } from "../lib/camelot";
 import { bpmColor } from "../lib/bpmColor";
 import { axisLabel } from "../lib/labels";
 import { ratingAction } from "../lib/fastRating";
@@ -332,9 +332,9 @@ export default function SetTimeline({
                 <span className="text-xs text-cm-text tabular-nums">{fmtDur(row.track.duration)}</span>
               </div>
               <div className="hidden w-12 shrink-0 justify-start sm:flex" data-set-column="key">
-                {keyColor(formatKey(row.track.key_text, fallbackKey(row.track)))
+                {keyColor(formatKey(shownKey(row.track)))
                   ? <KeyPill track={row.track} className="text-ui leading-5" />
-                  : <KeyBadge keyText={row.track.key_text} analyzed={fallbackKey(row.track)} uncertain={uncertainKey(row.track)} className="max-w-full" />}
+                  : <KeyBadge keyText={shownKey(row.track)} uncertain={uncertainKey(row.track)} className="max-w-full" />}
               </div>
 
               <div className="flex w-4 shrink-0 flex-col">
@@ -396,9 +396,9 @@ export default function SetTimeline({
                     {delta} BPM
                   </SmartChip>
                 )}
-                {row.track.key_text && next.track.key_text && (
+                {writtenKey(row.track) && writtenKey(next.track) && (
                   <SmartChip tone="violet" className="px-2 py-0.5">
-                    {row.track.key_text} → {next.track.key_text}
+                    {writtenKey(row.track)} → {writtenKey(next.track)}
                   </SmartChip>
                 )}
                 <SmartChip tone="muted" icon={Split} onClick={() => onBridge(i)} title="Βρες track-γέφυρα" className="px-2 py-0.5">

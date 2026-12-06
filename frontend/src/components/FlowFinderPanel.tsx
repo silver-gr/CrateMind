@@ -19,7 +19,7 @@ import { Pager } from "./ui/Pager";
 import { RECS_LIMIT, clampPage, pageCountFor, pageRangeLabel, pageSlice } from "../lib/paging";
 import { getMixSession } from "../lib/mix/mixSession";
 import { usePlayer } from "../lib/player";
-import { keyColor, formatKey, fallbackKey } from "../lib/camelot";
+import { keyColor, formatKey, shownKey } from "../lib/camelot";
 import { usePref } from "../lib/prefs";
 import type { DJSet, Recommendation, Track } from "../lib/types";
 import { Workflow, Search, X, ArrowRight, Waypoints, Disc3 } from "../lib/icons";
@@ -340,7 +340,7 @@ function TrackPicker({
   const ringTone = tone === "cyan" ? "text-cm-cyan" : "text-cm-violet";
 
   if (value) {
-    const code = formatKey(value.key_text, fallbackKey(value), keyFormat);
+    const code = formatKey(shownKey(value), null, keyFormat);
     const bpm = effectiveBpm(value);
     return (
       <div>
@@ -359,7 +359,7 @@ function TrackPicker({
               </span>
               {code && (
                 <SmartChip tone={tone} className="px-1.5 py-0 font-mono text-2xs">
-                  <span style={{color: keyColor(value.key_text, fallbackKey(value))}}><KeyLabel track={value} format={keyFormat} /></span>
+                  <span style={{color: keyColor(shownKey(value))}}><KeyLabel track={value} format={keyFormat} /></span>
                 </SmartChip>
               )}
             </div>
@@ -399,7 +399,7 @@ function TrackPicker({
       {open && res.length > 0 && (
         <ul className="absolute z-50 mt-1 max-h-64 w-full overflow-y-auto rounded-xl border surface-menu p-1">
           {res.map((t) => {
-            const code = formatKey(t.key_text, fallbackKey(t), keyFormat);
+            const code = formatKey(shownKey(t), null, keyFormat);
             const bpm = effectiveBpm(t);
             return (
               <li key={t.id}>
@@ -420,7 +420,7 @@ function TrackPicker({
                   {bpm != null && (
                     <span style={{color: bpmColor(bpm)}} className="shrink-0 font-mono text-2xs tabular-nums text-cm-faint">{bpm.toFixed(0)} BPM</span>
                   )}
-                  {code && <span style={{color: keyColor(t.key_text, fallbackKey(t))}} className="shrink-0 font-mono text-2xs text-cm-faint"><KeyLabel track={t} format={keyFormat} /></span>}
+                  {code && <span style={{color: keyColor(shownKey(t))}} className="shrink-0 font-mono text-2xs text-cm-faint"><KeyLabel track={t} format={keyFormat} /></span>}
                 </button>
               </li>
             );

@@ -23,13 +23,15 @@ def test_the_vector_file_is_what_its_script_writes():
     spec.loader.exec_module(module)
     assert module.render() == (TWINS / "key_vectors.json").read_text(encoding="utf-8")
     assert len(VECTORS) >= 500
+    assert sum("key_manual" in vector["track"] for vector in VECTORS) >= 200
 
 
 @pytest.mark.parametrize("vector", VECTORS, ids=lambda v: json.dumps(v["track"], sort_keys=True))
 def test_the_backend_resolves_each_vector(vector):
     fields = vector["track"]
     shown = resolve_key(fields["key_text"], fields["key_djay"], fields["key_analyzed"],
-                        fields["key_analyzed_confidence"], fields["key_analyzed_method"], fields["key_traktor"])
+                        fields["key_analyzed_confidence"], fields["key_analyzed_method"], fields["key_traktor"],
+                        fields.get("key_manual"))
     assert (shown.key, shown.uncertain) == (vector["key"], vector["uncertain"])
     track = Track(absolute_path="/twin.wav", **fields)
     assert recommender.effective_key(track) == vector["key"]

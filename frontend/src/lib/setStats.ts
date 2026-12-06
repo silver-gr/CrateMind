@@ -1,10 +1,9 @@
-import { camelotCode, formatKey, toCamelot, fallbackKey } from "./camelot";
-import type { Track } from "./types";
+import { camelotCode, formatKey, toCamelot, shownKey, type KeySources } from "./camelot";
 
-export function setKeyRuns(tracks: Pick<Track, "key_text" | "key_djay" | "key_traktor" | "key_analyzed" | "key_analyzed_confidence" | "key_analyzed_method">[]) {
+export function setKeyRuns(tracks: KeySources[]) {
   const runs: { code: string | null; start: number; end: number }[] = [];
   tracks.forEach((track, index) => {
-    const key = toCamelot(formatKey(track.key_text, fallbackKey(track)));
+    const key = toCamelot(formatKey(shownKey(track)));
     const code = key ? camelotCode(key) : null;
     const previous = runs[runs.length - 1];
     if (previous && previous.code === code) previous.end = index;
@@ -13,8 +12,8 @@ export function setKeyRuns(tracks: Pick<Track, "key_text" | "key_djay" | "key_tr
   return runs;
 }
 
-export function setKeyStats(tracks: Pick<Track, "key_text" | "key_djay" | "key_traktor" | "key_analyzed" | "key_analyzed_confidence" | "key_analyzed_method">[]) {
-  const keys = tracks.map(track => toCamelot(formatKey(track.key_text, fallbackKey(track))));
+export function setKeyStats(tracks: KeySources[]) {
+  const keys = tracks.map(track => toCamelot(formatKey(shownKey(track))));
   const counts: Record<string, number> = {};
   const path: string[] = [];
   for (const key of keys) {

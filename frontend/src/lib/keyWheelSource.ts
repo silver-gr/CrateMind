@@ -1,5 +1,4 @@
-import { camelotCode, toCamelot, fallbackKey } from "./camelot";
-import type { Track } from "./types";
+import { camelotCode, toCamelot, fallbackKey, shownKey, type KeySources } from "./camelot";
 
 export type KeyWheelSource = "playing" | "selection" | "last";
 export const KEY_WHEEL_SOURCES: KeyWheelSource[] = ["playing", "selection", "last"];
@@ -10,10 +9,10 @@ export const KEY_WHEEL_SOURCE_LABELS: Record<KeyWheelSource, string> = {
   last: "Τελευταίο",
 };
 
-/** Keep recognized metadata first, then try analysis if the tag cannot be parsed. */
-export function canonicalCamelot(track?: Pick<Track, "key_text" | "key_djay" | "key_traktor" | "key_analyzed" | "key_analyzed_confidence" | "key_analyzed_method"> | null): string | null {
+/** The shown key first (a key picked by hand, else recognized metadata), then the analyses if that cannot be parsed. */
+export function canonicalCamelot(track?: KeySources | null): string | null {
   if (!track) return null;
-  const key = toCamelot(track.key_text?.trim().replace(/^~/, ""))
+  const key = toCamelot(shownKey(track)?.replace(/^~/, ""))
     ?? toCamelot(fallbackKey(track)?.trim().replace(/^~/, ""));
   return key ? camelotCode(key) : null;
 }

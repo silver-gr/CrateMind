@@ -24,7 +24,7 @@ import { KeyLabel, KeyPill } from "./ui/KeyBadge";
 import { ColumnsButton } from "./library/ColumnsButton";
 import { usePref } from "../lib/prefs";
 import { columnOffered, noteSoundCloud } from "../lib/soundcloudSeen";
-import { keyColor, formatKey, fallbackKey } from "../lib/camelot";
+import { keyColor, formatKey, shownKey } from "../lib/camelot";
 import { valueLabel } from "../lib/labels";
 import { LIBRARY_COLUMNS, MAX_COLUMN_WIDTH, clampColumnWidth, columnLabel, columnMinWidth, type LibraryColumnId } from "../lib/tablePreferences";
 import { tablePreferenceStore, useTablePreferences } from "../lib/useTablePreferences";
@@ -498,7 +498,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
               const keyGroupEnd = !rows && isKeyGroupEnd(t, tracks[index + 1], sortKey);
               // Sorted by BPM, the same line closes each 5 BPM band (the bands of «Ομαδοποίηση: BPM»).
               const bpmGroupEnd = !rows && isBpmGroupEnd(t, tracks[index + 1], sortKey);
-              const harmonicColor = keyColor(formatKey(t.key_text, fallbackKey(t)));
+              const harmonicColor = keyColor(formatKey(shownKey(t)));
               return (
                 <div
                   role="row"

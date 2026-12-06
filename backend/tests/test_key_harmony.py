@@ -70,7 +70,7 @@ def test_key_stats_endpoint_and_library_filters_agree(client):
     stats = response.json()
     assert {k: v for k, v in stats.items() if k != "counts"} == {
         "total": 10, "keyed": 6, "missing": 2, "unrecognized": 2,
-        "metadata": 3, "djay": 1, "traktor": 0, "analyzed": 2,
+        "manual": 0, "metadata": 3, "djay": 1, "traktor": 0, "analyzed": 2,
     }
     assert len(stats["counts"]) == 24
     assert stats["counts"]["8A"] == 3

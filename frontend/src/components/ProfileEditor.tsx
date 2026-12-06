@@ -24,7 +24,8 @@ import { TrackNotes } from "./TrackNotes";
 import { DjOptionalPanel, DjRatingPanel, DjTrackFacts, STATUS_TONE } from "./DjRatingPanel";
 import { MeasuredFactChips } from "./MeasuredFacts";
 import { usePref } from "../lib/prefs";
-import { keyColor, fallbackKey, keySourceText } from "../lib/camelot";
+import { keyColor, keyFromAnalysis, keySourceText, shownKey } from "../lib/camelot";
+import { KeyPicker } from "./KeyPicker";
 import { bpmColor } from "../lib/bpmColor";
 import { BpmOctaveButtons } from "./BpmOctaveButtons";
 import { effectiveBpm, bpmSource, bpmDescription } from "../lib/tempo";
@@ -292,7 +293,10 @@ export default function ProfileEditor({
 
         <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5 font-mono text-xs">
           {/* The key first, so the two filled pills stand together and the BPM's buttons stay beside the BPM (the owner, 2026-12-05). */}
-          {keyColor(detail.track.key_text, fallbackKey(detail.track))
+          {/* The key picked by hand: the pencil opens the key wheel (the owner, 2026-12-06). It stands on the key pill's
+              outer side, as the BPM's buttons stand on the BPM's, so the two filled pills still stand together. */}
+          <KeyPicker track={detail.track} format={keyFormat} />
+          {keyColor(shownKey(detail.track))
             ? <KeyPill track={detail.track} format={keyFormat} title={keySourceText(detail.track)} tip className="rounded-md px-2 leading-[22px]" />
             : (
               <span className="min-w-0 max-w-full wrap-anywhere rounded-md border border-cm-contrast/10 bg-cm-contrast/5 px-2 py-0.5 text-cm-muted" title={keySourceText(detail.track)}>
@@ -316,7 +320,7 @@ export default function ProfileEditor({
 
         {/* Provenance indicator when BPM or Key originates from algorithmic audio analysis */}
         {((tempoSource != null && tempoSource !== "metadata") ||
-          (!detail.track.key_text && fallbackKey(detail.track))) && (
+          keyFromAnalysis(detail.track)) && (
           <div className="mt-1.5 flex items-center justify-center gap-1.5 text-center text-2xs text-cm-faint">
             <span className="inline-block size-1.5 shrink-0 rounded-full bg-cm-cyan/70" />
             <span>

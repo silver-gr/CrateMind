@@ -32,6 +32,8 @@ from ..schemas import BatchProfileUpdate, CueCreate, CueResponse, CueUpdate, Dow
 from ..services import audit, beatgrid_detect, search, soundcloud, streaming, taste_profile
 from ..services.artist_intelligence import confirmed_substyles
 from ..services.bpm_consensus import _refresh_consensus
+from ..services.musical_key import to_camelot
+from ..services.recommender import effective_key
 from ..services.sql_ids import ids_in
 from ..services.tempo import effective_bpm
 
@@ -467,6 +469,45 @@ def reset_bpm(track_id: int, session: Session = Depends(get_session)):
         audit.log(session, "bpm_manual_update", "track", track_id, before, _bpm_state(track), commit=False)
         session.commit()
     return _bpm_payload(track)
+
+
+class KeyByHand(BaseModel):
+    """A key picked by hand, in any notation `to_camelot` reads ("8A", "Am", "A minor", "1m")."""
+    value: str
+
+
+def _key_payload(track: Track) -> dict:
+    return {"track_id": track.id, "key_manual": track.key_manual, "effective_key": effective_key(track)}
+
+
+@router.post("/{track_id}/key")
+def set_key(track_id: int, req: KeyByHand, session: Session = Depends(get_session)):
+    """A key picked by hand: stored as its Camelot code in `tracks.key_manual` and nowhere else, never in tags or
+    audio. It is shown before the key tag and the three analyses (`musical_key.resolve_key`), with no uncertain mark."""
+    track = _bpm_track(session, track_id)
+    code = to_camelot(req.value)
+    if code is None:
+        raise HTTPException(422, "Αυτό δεν είναι key")
+    if track.key_manual != code:
+        before = {"key_manual": track.key_manual}
+        track.key_manual = code
+        session.add(track)
+        audit.log(session, "key_manual_update", "track", track_id, before, {"key_manual": code}, commit=False)
+        session.commit()
+    return _key_payload(track)
+
+
+@router.delete("/{track_id}/key")
+def reset_key(track_id: int, session: Session = Depends(get_session)):
+    """Drop a key picked by hand, so the automatic rule decides again; a no-op otherwise. Nothing is analysed again."""
+    track = _bpm_track(session, track_id)
+    if track.key_manual is not None:
+        before = {"key_manual": track.key_manual}
+        track.key_manual = None
+        session.add(track)
+        audit.log(session, "key_manual_update", "track", track_id, before, {"key_manual": None}, commit=False)
+        session.commit()
+    return _key_payload(track)
 
 
 @router.get("/{track_id}/audio")

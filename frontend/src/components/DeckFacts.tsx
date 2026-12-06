@@ -3,7 +3,7 @@ import { UNCERTAIN_KEY_TITLE } from "./ui/KeyBadge";
 import { CircleAlert } from "../lib/icons";
 import { ActionContextMenu } from "./ui/context-menu";
 import type { BeatGrid } from "../lib/beatGrid";
-import { fallbackKey, formatKey, keyColor, uncertainKey, type KeyFormat } from "../lib/camelot";
+import { shownKey, formatKey, keyColor, uncertainKey, type KeyFormat } from "../lib/camelot";
 import { NEXT_PART_SOON_BARS, keyRelation, lastSeconds, loopText, nextPart, publishDeckTempo, tempoGapText, timeLeftText, useDeckTempos } from "../lib/deckFacts";
 import type { MenuSource } from "../lib/menus/entries";
 import { pickDeck } from "../lib/menus/deckMenu";
@@ -45,7 +45,7 @@ function LoopStep({ deck, cmd, text, tip }: { deck: DeckId; cmd: LoopCmd; text: 
   );
 }
 
-const deckKey = (track: Track | null) => track?.key_text?.trim() || fallbackKey(track);
+const deckKey = (track: Track | null) => shownKey(track);
 
 /**
  * The centre cell's two lines, under the playhead: whether the two keys mix («KEY ✓ 8A · 9A», only the mark is coloured), then
@@ -112,7 +112,7 @@ export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo
   }, [deck, tempo]);
   const structure = useTrackStructure(track.id);
   const part = nextPart(grid, structure?.sections, time, duration);
-  const color = keyColor(track.key_text, fallbackKey(track));
+  const color = keyColor(shownKey(track));
   const title = track.title || track.file_name;
   return (
     <ActionContextMenu pick={pickDeck} menu={menu}>
@@ -149,7 +149,7 @@ export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo
         </span>
         <span className="flex h-6 shrink-0 -translate-y-px items-center rounded-md border border-cm-line/20 px-1.5 font-mono text-lg font-bold leading-none text-cm-muted"
           style={color ? { color, borderColor: `color-mix(in oklch, ${color} 40%, transparent)`, backgroundColor: `color-mix(in oklch, ${color} 12%, transparent)` } : undefined}>
-          {formatKey(track.key_text, fallbackKey(track), keyFormat)}
+          {formatKey(shownKey(track), null, keyFormat)}
           {/* An uncertain key: a warning icon whose bubble says why (every chip here is outlined, so the outline cannot say it). */}
           {uncertainKey(track) && (
             <Tip side="bottom" text={UNCERTAIN_KEY_TITLE}>

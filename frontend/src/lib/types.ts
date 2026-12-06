@@ -5,6 +5,8 @@ export interface KeyStats {
   keyed: number;
   missing: number;
   unrecognized: number;
+  /** Tracks whose shown key was picked by hand. */
+  manual: number;
   metadata: number;
   djay: number;
   traktor: number;
@@ -108,6 +110,8 @@ export interface Track {
   key_djay?: string | null;
   /** Traktor's key, read from its collection by «Εισαγωγή από Traktor · key». */
   key_traktor?: string | null;
+  /** A key picked by hand in the inspector (a Camelot code); shown before the tag and the analyses. */
+  key_manual?: string | null;
   /** Whole-track integrated loudness (LUFS) and true peak (dBTP); null until measured (or silent). */
   loudness_lufs?: number | null;
   loudness_peak_db?: number | null;
@@ -359,6 +363,13 @@ export interface BpmUpdate {
   bpm_consensus: number | null;
   bpm_consensus_sources: string | null;
   effective_bpm: number | null;
+}
+
+/** POST/DELETE /tracks/{id}/key: a key picked by hand, stored only in CrateMind. */
+export interface KeyUpdate {
+  track_id: number;
+  key_manual: string | null;
+  effective_key: string | null;
 }
 
 export interface Job {

@@ -13,7 +13,7 @@ import type { ComponentType } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { cn } from "../lib/cn";
-import { formatKey, keyColor, type KeyFormat, fallbackKey } from "../lib/camelot";
+import { formatKey, keyColor, type KeyFormat, shownKey } from "../lib/camelot";
 import { getPref, setPref, usePref } from "../lib/prefs";
 import { isTypingTarget } from "../lib/keyboardGuard";
 import { axisLabel, editorStatus, errorStatus, fieldLabel, statusLabel, statusValues, valueLabel, writesOnlyShownStatus } from "../lib/labels";
@@ -197,7 +197,7 @@ function trackFacts(t: Track, p: Profile | null, keyFormat: KeyFormat, therapy =
   const rows: FactRow[] = [];
   const bpm = effectiveBpm(t);
   if (bpm != null) rows.push({ label: "BPM", value: bpm.toFixed(0), tone: "blue", color: bpmColor(bpm) });
-  if (t.key_text || fallbackKey(t)) rows.push({ label: "Key", value: formatKey(t.key_text, fallbackKey(t), keyFormat), tone: "violet", color: keyColor(t.key_text, fallbackKey(t)) });
+  if (shownKey(t)) rows.push({ label: "Key", value: formatKey(shownKey(t), null, keyFormat), tone: "violet", color: keyColor(shownKey(t)) });
   rows.push(...extra);   // the measured facts, right after the measured tempo and key
   if (t.genre) rows.push({ label: "Είδος", value: t.genre, tone: "cyan" });
   if (t.duration != null) rows.push({ label: "Διάρκεια", value: fmtDur(t.duration), tone: "cyan" });
@@ -778,9 +778,9 @@ export default function TaggingQueue() {
                       {currentBpm != null && bpmColor(currentBpm)
                         ? <span data-bpm-pill style={{ backgroundColor: bpmColor(currentBpm) }} className="rounded-md px-2 text-ui font-bold leading-6 tabular-nums text-black/85 light:text-white">{currentBpm.toFixed(0)} BPM</span>
                         : <SmartChip tone="muted">χωρίς BPM</SmartChip>}
-                      {keyColor(current.key_text, fallbackKey(current))
+                      {keyColor(shownKey(current))
                         ? <KeyPill track={current} format={keyFormat} className="rounded-md px-2 text-ui leading-6" />
-                        : <SmartChip tone="muted">{(current.key_text || fallbackKey(current)) ? <KeyLabel track={current} format={keyFormat} /> : "χωρίς key"}</SmartChip>}
+                        : <SmartChip tone="muted">{shownKey(current) ? <KeyLabel track={current} format={keyFormat} /> : "χωρίς key"}</SmartChip>}
                     </div>
                   </div>
 

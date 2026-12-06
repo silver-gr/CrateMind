@@ -96,6 +96,8 @@ export const CAMELOT_TO_MUSICAL: Record<string, string> = {
 };
 
 export type KeySources = {
+  /** A key picked by hand (a Camelot code), shown before everything else; see `resolveKey`. */
+  key_manual?: string | null;
   key_text?: string | null;
   key_djay?: string | null;
   key_traktor?: string | null;
@@ -116,7 +118,8 @@ export function ownKeyFirst(track?: KeySources | null): boolean {
     && (track.key_analyzed_confidence ?? 0) >= OWN_KEY_MIN_CONFIDENCE;
 }
 
-export type KeySource = "metadata" | "analyzed" | "djay" | "traktor";
+export type KeySource = "manual" | "metadata" | "analyzed" | "djay" | "traktor";
+type AnalysisSource = Exclude<KeySource, "manual" | "metadata">;
 export type ShownKey = {
   key: string | null;
   source: KeySource | null;
@@ -125,11 +128,14 @@ export type ShownKey = {
   agree: KeySource[];
 };
 
-/** Which key a track shows: a key tag (no mark); else the key two of CrateMind's own, djay's and Traktor's agree on
+/** Which key a track shows: a key picked by hand (`key_manual`, no mark; the owner's decision of 2026-12-06: it
+ * outranks everything); else a key tag (no mark); else the key two of CrateMind's own, djay's and Traktor's agree on
  * (no mark); all three differ: Traktor's, marked; two that differ: CrateMind's when sure, else the app's (Traktor's
  * between djay and Traktor), marked; one alone: shown, marked only when it is CrateMind's and not sure. Mirrors
  * `resolve_key` in backend/app/services/musical_key.py; both read backend/tests/fixtures/twins/key_vectors.json. */
 export function resolveKey(track?: KeySources | null): ShownKey {
+  const manual = track?.key_manual?.trim();
+  if (manual) return { key: manual, source: "manual", uncertain: false, agree: ["manual"] };
   const tag = track?.key_text?.trim();
   if (tag) return { key: tag, source: "metadata", uncertain: false, agree: ["metadata"] };
   const present: [KeySource, string][] = [];
@@ -151,23 +157,45 @@ export function resolveKey(track?: KeySources | null): ShownKey {
   return shown(sure ? "analyzed" : present.find(([name]) => name !== "analyzed")![0], true);
 }
 
-/** The key a track uses when it has no key tag (`resolveKey` without the tag). Pass it as the `analyzed` argument
- * beside `key_text`; together they resolve like `resolve_key` in backend/app/services/musical_key.py. */
-export function fallbackKey(track?: KeySources | null): string | null {
-  return resolveKey(track ? { ...track, key_text: null } : track).key;
+/** The key a track shows, as text (`resolveKey`), or null. Every view reads a track's key through this (or through
+ * `resolveKey`), never as "the tag, else the analyses": a key picked by hand would be missed. `tests/keyTwin.test.ts`
+ * fails on a source file that brings the old pattern back. */
+export function shownKey(track?: KeySources | null): string | null {
+  return resolveKey(track).key;
 }
 
-const SOURCE_NAME: Record<Exclude<KeySource, "metadata">, string> = { analyzed: "CrateMind", djay: "djay", traktor: "Traktor" };
+/** A key somebody wrote down, as text: the one picked by hand, else the file's tag; never an analysis's (the set
+ * rows' «8A → 9A» chip, which stands only between two such keys). */
+export function writtenKey(track?: KeySources | null): string | null {
+  return track?.key_manual?.trim() || track?.key_text?.trim() || null;
+}
+
+/** Whether the shown key is one of the three analyses' (not picked by hand, not the file's tag). */
+export function keyFromAnalysis(track?: KeySources | null): boolean {
+  const source = resolveKey(track).source;
+  return source !== null && source !== "manual" && source !== "metadata";
+}
+
+/** The key the three analyses give (`resolveKey` without the hand key and the tag): what `shownKey` falls back on. */
+export function fallbackKey(track?: KeySources | null): string | null {
+  return resolveKey(track ? { ...track, key_manual: null, key_text: null } : track).key;
+}
+
+const SOURCE_NAME: Record<AnalysisSource, string> = { analyzed: "CrateMind", djay: "djay", traktor: "Traktor" };
 
 function names(sources: KeySource[]): string {
-  const words = sources.map(source => SOURCE_NAME[source as Exclude<KeySource, "metadata">]);
+  const words = sources.map(source => SOURCE_NAME[source as AnalysisSource]);
   return words.length > 1 ? `${words.slice(0, -1).join(", ")} και ${words[words.length - 1]}` : words[0];
 }
+
+/** What the key pill says of a key picked by hand. */
+export const MANUAL_KEY_TITLE = "Key με το χέρι";
 
 /** Where the shown key comes from, for a tooltip or a line of text; undefined for a track without a key. */
 export function keySourceText(track: KeySources): string | undefined {
   const shown = resolveKey(track);
   if (!shown.source) return undefined;
+  if (shown.source === "manual") return MANUAL_KEY_TITLE;
   if (shown.source === "metadata") return "Key από tag αρχείου";
   const confidence = track.key_analyzed_confidence;
   const own = `Ανάλυση ήχου${confidence ? ` · ${Math.round(confidence * 100)}% εμπιστοσύνη` : ""}`;
@@ -180,7 +208,7 @@ export function keySourceText(track: KeySources): string | undefined {
   return shown.source === "analyzed" ? own : `Key από την ανάλυση του ${SOURCE_NAME[shown.source]}`;
 }
 
-function hasKey(track: KeySources, source: Exclude<KeySource, "metadata">): boolean {
+function hasKey(track: KeySources, source: AnalysisSource): boolean {
   const value = { analyzed: track.key_analyzed, djay: track.key_djay, traktor: track.key_traktor }[source];
   return !!value?.trim();
 }

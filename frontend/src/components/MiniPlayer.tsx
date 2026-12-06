@@ -30,7 +30,7 @@ import { ResizeHandle } from "./ui/ResizeHandle";
 import { KeyLabel } from "./ui/KeyBadge";
 import { getPref, usePref } from "../lib/prefs";
 import { cueJump, loopOnBeats, quantizeGrid, snapToBeat } from "../lib/quantize";
-import { keyColor, formatKey, fallbackKey } from "../lib/camelot";
+import { keyColor, formatKey, shownKey } from "../lib/camelot";
 import { CuePads } from "./CuePads";
 import { useCuePadLayout } from "../lib/cuePads";
 import { useTrackCues } from "../lib/trackCues";
@@ -998,7 +998,7 @@ export default function MiniPlayer({
                 {deckBpmText}
               </span>
               <span className="text-cm-faint/60">·</span>
-              <span style={{ color: keyColor(current.key_text, fallbackKey(current)) }} className="font-medium text-cm-chartreuse">
+              <span style={{ color: keyColor(shownKey(current)) }} className="font-medium text-cm-chartreuse">
                 <KeyLabel track={current} format={keyFormat} />
               </span>
               <BpmOctaveButtons track={current} compact />

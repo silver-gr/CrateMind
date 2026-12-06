@@ -43,8 +43,8 @@ test("Phrase Finder's detail and /history's sessions are full-height panels with
 test("/history shows BPM and key as every other list does: mono, in the BPM colour and the harmonic colour", () => {
   const history = read("pages/PlayHistory.tsx");
   expect(history).toContain('font-mono text-xs tabular-nums text-cm-muted" style={{ color: bpmColor(bpm) }}');
-  expect(history).toContain("style={{ color: keyColor(formatKey(play.track.key_text, fallbackKey(play.track))) }}><KeyLabel");
+  expect(history).toContain("style={{ color: keyColor(formatKey(shownKey(play.track))) }}><KeyLabel");
   const table = read("components/TrackTable.tsx");
   expect(table).toContain("style={{ color: bpmColor(effectiveBpm(t)) }}");
-  expect(table).toContain("const harmonicColor = keyColor(formatKey(t.key_text, fallbackKey(t)));");
+  expect(table).toContain("const harmonicColor = keyColor(formatKey(shownKey(t)));");
 });

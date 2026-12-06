@@ -15,15 +15,23 @@ CODE = {
     "A minor": "8A", "Am": "8A", "8A": "8A", "E minor": "9A", "Em": "9A",
     "C major": "8B", "A# minor": "3A", "Bb minor": "3A", "F# major": "2B", "Gb major": "2B",
     "weird": None, "~Am": None,
+    "5A": "5A", "11B": "11B",
 }
 OWN = [None, "A minor", "E minor", "A# minor", "weird"]
 DJAY = [None, "Am", "E minor", "Gb major", "  "]
 TRAKTOR = [None, " 8A ", "Em", "Bb minor", "F# major"]
 CONFIDENCE = [(0.95, CALIBRATED), (0.7, CALIBRATED), (0.69, CALIBRATED), (0.95, "cqt-octave-v1"), (None, None)]
 TAGS = [None, "  ", "Am", "weird"]
+# A key picked by hand (tracks.key_manual holds a Camelot code; blank is no key) and the analyses it is crossed with.
+MANUAL = ["5A", " 11B ", "  "]
+MANUAL_OVER = [(None, None, None), ("A minor", "E minor", "Bb minor"), ("A minor", "Am", " 8A "),
+               ("E minor", None, None), (None, "Gb major", "F# major"), ("weird", "  ", None)]
+MANUAL_CONFIDENCE = [(0.95, CALIBRATED), (0.69, CALIBRATED), (None, None)]
 
 
-def expect(tag, own, confidence, method, djay, traktor):
+def expect(tag, own, confidence, method, djay, traktor, manual=None):
+    if manual and manual.strip():
+        return manual.strip(), False, 1.0
     if tag and tag.strip():
         return tag.strip(), False, 1.0
     o, d, t = ((v.strip() if v and v.strip() else None) for v in (own, djay, traktor))
@@ -58,12 +66,22 @@ def vectors():
         rows.append({"track": {"key_text": tag, "key_analyzed": own, "key_analyzed_confidence": confidence,
                                "key_analyzed_method": method, "key_djay": djay, "key_traktor": traktor},
                      "key": key, "uncertain": uncertain, "key_weight": weight})
+    # The rows above are the file as it was before the hand key (no key_manual field): they must never change.
+    for manual in MANUAL:
+        for tag in TAGS:
+            for own, djay, traktor in MANUAL_OVER:
+                for confidence, method in MANUAL_CONFIDENCE:
+                    key, uncertain, weight = expect(tag, own, confidence, method, djay, traktor, manual)
+                    rows.append({"track": {"key_text": tag, "key_analyzed": own, "key_analyzed_confidence": confidence,
+                                           "key_analyzed_method": method, "key_djay": djay, "key_traktor": traktor,
+                                           "key_manual": manual},
+                                 "key": key, "uncertain": uncertain, "key_weight": weight})
     return rows
 
 
 def render() -> str:
     about = ("The key a track shows (`key`, stripped), the uncertain mark and the recommender's key_weight, for a tag, "
-             "CrateMind's own key, djay's and Traktor's. Read by backend/tests/test_key_twin.py "
+             "CrateMind's own key, djay's and Traktor's, and (the rows with `key_manual`) a key picked by hand. Read by backend/tests/test_key_twin.py "
              "(services/musical_key.py resolve_key, recommender.key_weight, the SQL key) and "
              "frontend/tests/keyTwin.test.ts (lib/camelot.ts). Written by make_key_vectors.py.")
     lines = ",\n  ".join(json.dumps(row, ensure_ascii=False) for row in vectors())

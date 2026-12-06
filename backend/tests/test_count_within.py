@@ -92,7 +92,7 @@ def test_key_stats_over_a_query(client):
     scoped = client.get("/api/tracks/key-stats", params={"q": 'artist:"Astrix"'}).json()
     assert {k: v for k, v in scoped.items() if k != "counts"} == {
         "total": 3, "keyed": 3, "missing": 0, "unrecognized": 0,
-        "metadata": 3, "djay": 0, "traktor": 0, "analyzed": 0,
+        "manual": 0, "metadata": 3, "djay": 0, "traktor": 0, "analyzed": 0,
     }
     assert scoped["counts"]["8A"] == 2 and scoped["counts"]["9A"] == 1
     limited = client.get("/api/tracks/key-stats", params={"q": "limit:2"}).json()

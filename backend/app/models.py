@@ -76,6 +76,10 @@ class Track(SQLModel, table=True):
     # Traktor's key for the track (same notation as key_djay), read from a private copy of Traktor's
     # collection.nml by traktor_import.run_import; the third key musical_key.resolve_key weighs.
     key_traktor: Optional[str] = None
+    # A key the user picked by hand, as a Camelot code ("8A"); written only by POST/DELETE /tracks/{id}/key.
+    # musical_key.resolve_key shows it before the key tag and the three analyses. No scan, analysis or import
+    # writes or clears it.
+    key_manual: Optional[str] = None
     analyzed_at: Optional[datetime] = None
     analysis_error: Optional[str] = None
     bpm_essentia: Optional[float] = None

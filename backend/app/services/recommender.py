@@ -77,11 +77,12 @@ def to_camelot(key_text: Optional[str]) -> Optional[str]:
 
 def _shown_key(track: Track):
     return resolve_key(track.key_text, track.key_djay, track.key_analyzed, track.key_analyzed_confidence,
-                       track.key_analyzed_method, track.key_traktor)
+                       track.key_analyzed_method, track.key_traktor, track.key_manual)
 
 
 def effective_key(track: Track) -> Optional[str]:
-    """The key the track shows (musical_key.resolve_key: a tag, else the key two of three analyses agree on, ...)."""
+    """The key the track shows (musical_key.resolve_key: a key picked by hand, else a tag, else the key two of three
+    analyses agree on, ...)."""
     return _shown_key(track).key
 
 
@@ -589,7 +590,7 @@ def recommend(session: Session, ctx: Context, limit: int = 20) -> list[dict]:
             "bpm": bpm,
             "key": effective_key(track),
             "bpm_is_analyzed": bool(bpm_source(track) and not bpm_source(track).startswith(("metadata", "manual:metadata"))),
-            "key_is_analyzed": not (track.key_text and track.key_text.strip()) and bool(effective_key(track)),
+            "key_is_analyzed": _shown_key(track).source not in (None, "metadata", "manual"),
             "energy": prof.energy if prof else None,
             "set_role": prof.set_role if prof else None,
             "vocal_density": prof.vocal_density if prof else None,  # shown as a chip; nothing scores it

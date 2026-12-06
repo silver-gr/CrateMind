@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { camelotRoot, fallbackKey } from "./camelot";
+import { camelotRoot, shownKey } from "./camelot";
 import { setFxRackKey, startFxRack, stopFxRack } from "./fxRackHost";
 import { usePlayer } from "./player";
 
@@ -9,10 +9,10 @@ export function useFxRack(twoDeck: boolean): void {
   const { slots } = usePlayer();
   const a = slots.A.track;
   const b = slots.B.track;
-  const keyA = fallbackKey(a);
-  const keyB = fallbackKey(b);
-  useEffect(() => { setFxRackKey("A", camelotRoot(a?.key_text, keyA)); }, [a?.key_text, keyA]);
-  useEffect(() => { setFxRackKey("B", camelotRoot(b?.key_text, keyB)); }, [b?.key_text, keyB]);
+  const keyA = shownKey(a);
+  const keyB = shownKey(b);
+  useEffect(() => { setFxRackKey("A", camelotRoot(keyA)); }, [keyA]);
+  useEffect(() => { setFxRackKey("B", camelotRoot(keyB)); }, [keyB]);
   useEffect(() => {
     if (!twoDeck) return;
     void startFxRack();

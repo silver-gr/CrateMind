@@ -7,6 +7,8 @@ import { WHEEL_NUMBERS, CAMELOT_TO_MUSICAL, neighbors, toCamelot, camelotCode, k
  * `selected` highlights a key + its harmonic neighbours. Click a slice → onSelect(code).
  * With `marks` it is a filter (the Library's «Φίλτρα»): each slice is a button that is wanted («in»), kept out («out») or
  * neither, `toned` slices get the neighbours' dashed line, and the arrow keys only move the focus.
+ * With `pick` it chooses one key (the inspector's «Key με το χέρι»): each slice is a button named without a count, all
+ * evenly lit with `selected` the brightest, and the arrow keys only move the focus, so only Enter, Space or a click picks.
  */
 function polar(cx: number, cy: number, r: number, deg: number): [number, number] {
   const rad = ((deg - 90) * Math.PI) / 180;
@@ -28,6 +30,7 @@ export function KeyWheel({
   onSelect,
   marks,
   toned,
+  pick = false,
   size = 260,
   className,
 }: {
@@ -36,6 +39,7 @@ export function KeyWheel({
   onSelect?: (code: string) => void;
   marks?: Readonly<Record<string, "in" | "out">>;
   toned?: ReadonlySet<string>;
+  pick?: boolean;
   size?: number;
   className?: string;
 }) {
@@ -60,17 +64,18 @@ export function KeyWheel({
     const mark = marks?.[code];
     const isSel = marks ? mark === "in" : code === selCode;
     const isOut = mark === "out";
-    const isNbr = marks ? !!toned?.has(code) : nbrs.has(code);
+    const isNbr = marks ? !!toned?.has(code) : !pick && nbrs.has(code);
+    const plain = `${code}, ${CAMELOT_TO_MUSICAL[code]}`;
     const state = isSel ? ", μέσα στο φίλτρο" : isOut ? ", εκτός φίλτρου" : "";
     const fill = keyColor(code);
     const [lx, ly] = polar(cx, cy, (r0 + r1) / 2, i * 30);
     return (
       <g
         key={code}
-        role={marks ? "button" : onSelect ? "radio" : undefined}
-        aria-checked={onSelect && !marks ? isSel : undefined}
-        aria-pressed={marks ? (isOut ? "mixed" : isSel) : undefined}
-        aria-label={marks ? `${code}, ${CAMELOT_TO_MUSICAL[code]}${state}` : `${code}, ${CAMELOT_TO_MUSICAL[code]}, ${(counts[code] || 0).toLocaleString("el-GR")} tracks`}
+        role={marks || pick ? "button" : onSelect ? "radio" : undefined}
+        aria-checked={onSelect && !marks && !pick ? isSel : undefined}
+        aria-pressed={marks ? (isOut ? "mixed" : isSel) : pick ? isSel : undefined}
+        aria-label={marks ? `${plain}${state}` : pick ? plain : `${plain}, ${(counts[code] || 0).toLocaleString("el-GR")} tracks`}
         tabIndex={onSelect ? (code === (selCode ?? "12A") ? 0 : -1) : undefined}
         className={onSelect ? "group cursor-pointer outline-none" : undefined}
         onClick={onSelect ? () => onSelect(code) : undefined}
@@ -85,16 +90,16 @@ export function KeyWheel({
           else if (event.key === "End") target = `11${ring}`;
           else return;
           event.preventDefault();
-          if (!marks || target === code) onSelect(target); // a filter's arrows only move the focus
+          if (!(marks || pick) || target === code) onSelect(target); // a filter's and a picker's arrows only move the focus
           event.currentTarget.ownerSVGElement?.querySelector<SVGElement>(`[data-key="${target}"]`)?.focus();
         } : undefined}
         data-key={code}
       >
-        <title>{marks ? `${code} · ${CAMELOT_TO_MUSICAL[code]}${state}` : `${code} · ${CAMELOT_TO_MUSICAL[code]} · ${(counts[code] || 0).toLocaleString("el-GR")} tracks`}</title>
+        <title>{marks ? `${code} · ${CAMELOT_TO_MUSICAL[code]}${state}` : pick ? `${code} · ${CAMELOT_TO_MUSICAL[code]}` : `${code} · ${CAMELOT_TO_MUSICAL[code]} · ${(counts[code] || 0).toLocaleString("el-GR")} tracks`}</title>
         <path
           d={sector(cx, cy, r0, r1, a0, a1)}
           fill={isOut ? "var(--color-cm-rose)" : fill}
-          fillOpacity={marks ? (isSel ? 0.8 : isOut ? 0.1 : isNbr ? 0.34 : 0.16) : 0.16 + 0.64 * intensity}
+          fillOpacity={marks ? (isSel ? 0.8 : isOut ? 0.1 : isNbr ? 0.34 : 0.16) : pick ? (isSel ? 0.85 : 0.4) : 0.16 + 0.64 * intensity}
           stroke={isSel ? "var(--color-cm-cyan)" : isOut ? "var(--color-cm-rose)" : isNbr ? "var(--color-cm-chartreuse)" : "oklch(0.82 0.07 250 / 0.18)"}
           strokeWidth={isSel ? 2.5 : isOut ? 1.75 : isNbr ? 1.5 : 0.75}
           strokeDasharray={isNbr ? "4 2" : undefined}
@@ -113,7 +118,7 @@ export function KeyWheel({
       width={size}
       height={size}
       viewBox={`0 0 ${size} ${size}`}
-      role={marks ? "group" : onSelect ? "radiogroup" : "img"}
+      role={marks || pick ? "group" : onSelect ? "radiogroup" : "img"}
       aria-label="Camelot wheel αρμονικής συμβατότητας"
       className={cn("max-w-full select-none", className)}
     >

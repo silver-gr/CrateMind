@@ -27,14 +27,17 @@ export function claimAnalysisJob(jobId: number): boolean {
   return true;
 }
 
-/** Window event dispatched after a manual «×½ / ×2» or reset: CustomEvent<BpmUpdatedDetail>. */
+/** Window event dispatched after a manual «×½ / ×2», a typed BPM or a reset, and (since 2026-12-06) after a key picked
+ * by hand or its reset: CustomEvent<BpmUpdatedDetail>. One event for both, so every view that follows a hand BPM
+ * (the Library and its cached list, the decks, the Dashboard, the history lists, «Χαρακτηρισμός tracks») follows a hand
+ * key with no listener of its own. `fields` holds only what the write changed: the two BPM fields, or `key_manual`. */
 export const BPM_UPDATED = "cratemind:bpm-updated";
-export type BpmFields = Pick<Track, "bpm_consensus" | "bpm_consensus_sources">;
+export type BpmFields = Partial<Pick<Track, "bpm_consensus" | "bpm_consensus_sources" | "key_manual">>;
 export type BpmUpdatedDetail = { trackId: number; fields: BpmFields };
 export type BpmFactor = 0.5 | 2;
 
 export function applyBpmFields<T extends Track>(track: T, fields: BpmFields): T {
-  return { ...track, bpm_consensus: fields.bpm_consensus, bpm_consensus_sources: fields.bpm_consensus_sources };
+  return { ...track, ...fields };
 }
 
 export function bpmFieldsOf(update: BpmUpdate): BpmFields {
@@ -81,6 +84,13 @@ export function bpmChangeText(action: BpmAction, before: number | null | undefin
 /** A `bpm:` filter can drop or gain a track whose BPM just changed, so the list must reload. */
 export function queryHasBpmFilter(query: string): boolean {
   return tokenizeQuery(query).some(token => token.field?.toLowerCase() === "bpm");
+}
+
+/** Whether a list under `query` must reload after an update of `fields`: a `bpm:` filter after a BPM change, a `key:`
+ * filter after a key picked by hand (or its reset). */
+export function queryFollowsUpdate(query: string, fields: BpmFields): boolean {
+  const wanted = "key_manual" in fields ? "key" : "bpm";
+  return tokenizeQuery(query).some(token => token.field?.toLowerCase() === wanted);
 }
 
 /** Button logic: one request at a time; a trigger while one is pending is ignored, a failure clears it.

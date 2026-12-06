@@ -156,6 +156,22 @@ FOLLOWUP_ROUTES = [{
     "verification_owner": "manual_bpm",
     "oracle": "backend/tests/test_manual_bpm.py::test_reset_recomputes_auto",
 }, {
+    # A key picked by hand: writes only tracks.key_manual plus an audit row; never tags, audio, or
+    # djay's or Traktor's data.
+    "method": "POST",
+    "path": "/api/tracks/{track_id}/key",
+    "profiles": ["web", "desktop-core"],
+    "desktop_guard": "allow_shared",
+    "verification_owner": "manual_key",
+    "oracle": "backend/tests/test_manual_key.py::test_desktop_core_key_routes_without_dsp",
+}, {
+    "method": "DELETE",
+    "path": "/api/tracks/{track_id}/key",
+    "profiles": ["web", "desktop-core"],
+    "desktop_guard": "allow_shared",
+    "verification_owner": "manual_key",
+    "oracle": "backend/tests/test_manual_key.py::test_a_reset_empties_only_the_column_and_the_automatic_rule_decides_again",
+}, {
     # Read-only folder list for the triage queue's folder picker.
     "method": "GET",
     "path": "/api/tracks/folders",

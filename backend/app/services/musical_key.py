@@ -66,23 +66,26 @@ def own_key_first(confidence: float | None, method: str | None) -> bool:
 
 @dataclass(frozen=True)
 class ShownKey:
-    """The key a track shows (stripped, as stored, or None), where it comes from ("metadata", "analyzed", "djay",
-    "traktor"; None without a key) and whether it carries the uncertain mark."""
+    """The key a track shows (stripped, as stored, or None), where it comes from ("manual", "metadata", "analyzed",
+    "djay", "traktor"; None without a key) and whether it carries the uncertain mark."""
     key: str | None
     source: str | None
     uncertain: bool
 
 
 def resolve_key(tag: str | None, djay: str | None, analyzed: str | None, confidence: float | None = None,
-                method: str | None = None, traktor: str | None = None) -> ShownKey:
+                method: str | None = None, traktor: str | None = None, manual: str | None = None) -> ShownKey:
     """Which key a track shows (decided by measurement, 2026-12-01: .omc/research/traktor-key-2026-12-01).
 
-    A nonblank key tag wins, including an unrecognised one, with no mark. Otherwise of CrateMind's own key (O),
-    djay's (D) and Traktor's (T): two that agree (same Camelot code, so notation and flats or sharps do not
+    A key picked by hand (`tracks.key_manual`, the owner's decision of 2026-12-06) wins over everything, with no
+    mark; a blank one is no key. Then a nonblank key tag wins, including an unrecognised one, with no mark.
+    Otherwise of CrateMind's own key (O), djay's (D) and Traktor's (T): two that agree (same Camelot code, so notation and flats or sharps do not
     matter; a key that does not parse agrees with nothing) are shown with no mark, O's spelling first, then D's.
     All three differ: Traktor's, marked. Two that differ: O when sure (`own_key_first`), else the app's key, and
     Traktor's between djay and Traktor; marked. One alone: shown, marked only when it is O and O is not sure.
     Frontend `resolveKey` in lib/camelot.ts must stay in step (backend/tests/fixtures/twins/key_vectors.json)."""
+    if manual and manual.strip():
+        return ShownKey(manual.strip(), "manual", False)
     if tag and tag.strip():
         return ShownKey(tag.strip(), "metadata", False)
     present = {name: value.strip() for name, value in (("analyzed", analyzed), ("djay", djay), ("traktor", traktor))
@@ -105,17 +108,18 @@ def resolve_key(tag: str | None, djay: str | None, analyzed: str | None, confide
 
 
 def effective_key(tag: str | None, djay: str | None, analyzed: str | None,
-                  confidence: float | None = None, method: str | None = None, traktor: str | None = None) -> str | None:
+                  confidence: float | None = None, method: str | None = None, traktor: str | None = None,
+                  manual: str | None = None) -> str | None:
     """The shown key's text (`resolve_key`)."""
-    return resolve_key(tag, djay, analyzed, confidence, method, traktor).key
+    return resolve_key(tag, djay, analyzed, confidence, method, traktor, manual).key
 
 
 def normalized_effective_key(tag: str | None, djay: str | None, analyzed: str | None,
                              confidence: float | None = None, method: str | None = None,
-                             traktor: str | None = None) -> str | None:
+                             traktor: str | None = None, manual: str | None = None) -> str | None:
     """The shown key as a Camelot code; registered as the SQL function `cratemind_key` (db.py), so search's
     `key:` field, its key sort and the Library's key all come from `resolve_key` itself."""
-    return to_camelot(effective_key(tag, djay, analyzed, confidence, method, traktor))
+    return to_camelot(effective_key(tag, djay, analyzed, confidence, method, traktor, manual))
 
 
 def key_stats(session: Session, q: str = "") -> dict:
@@ -124,25 +128,26 @@ def key_stats(session: Session, q: str = "") -> dict:
     every track row, missing ones too."""
     result = {
         "total": 0, "keyed": 0, "missing": 0, "unrecognized": 0,
-        "metadata": 0, "djay": 0, "traktor": 0, "analyzed": 0, "counts": dict.fromkeys(ALL_CAMELOT, 0),
+        "manual": 0, "metadata": 0, "djay": 0, "traktor": 0, "analyzed": 0, "counts": dict.fromkeys(ALL_CAMELOT, 0),
     }
     own_first = case(
         (and_(Track.key_analyzed_method.in_(CALIBRATED_KEY_METHODS),
               Track.key_analyzed_confidence >= OWN_KEY_MIN_CONFIDENCE), 1), else_=0)
-    stmt = select(Track.key_text, Track.key_djay, Track.key_analyzed, Track.key_traktor, own_first, func.count())
+    stmt = select(Track.key_text, Track.key_djay, Track.key_analyzed, Track.key_traktor, Track.key_manual, own_first,
+                  func.count())
     if q.strip():
         from . import search  # search imports this module
 
         matching = search._build_query(session, q).with_only_columns(Track.id).subquery()
         stmt = stmt.where(Track.id.in_(select(matching.c.id)))
     groups = session.exec(
-        stmt.group_by(Track.key_text, Track.key_djay, Track.key_analyzed, Track.key_traktor, own_first)
+        stmt.group_by(Track.key_text, Track.key_djay, Track.key_analyzed, Track.key_traktor, Track.key_manual, own_first)
     ).all()
     sure_method = next(iter(CALIBRATED_KEY_METHODS))
-    for tag, djay, analyzed, traktor, own, count in groups:
+    for tag, djay, analyzed, traktor, manual, own, count in groups:
         result["total"] += count
         shown = resolve_key(tag, djay, analyzed, OWN_KEY_MIN_CONFIDENCE if own else None,
-                            sure_method if own else None, traktor)
+                            sure_method if own else None, traktor, manual)
         code = to_camelot(shown.key)
         if code is None:
             result["missing" if shown.key is None else "unrecognized"] += count

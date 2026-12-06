@@ -59,7 +59,7 @@ import { columnMenuEntries } from "../lib/menus/columnMenu";
 import { tablePreferenceStore, useTablePreferences } from "../lib/useTablePreferences";
 import { cn } from "../lib/cn";
 import { AnalysisWaitingLine } from "../components/library/AnalysisWaitingLine";
-import { ANALYSIS_FINISHED, BPM_UPDATED, applyBpmFields, queryHasBpmFilter, type BpmUpdatedDetail } from "../lib/bpmUpdates";
+import { ANALYSIS_FINISHED, BPM_UPDATED, applyBpmFields, queryFollowsUpdate, type BpmUpdatedDetail } from "../lib/bpmUpdates";
 import { sortTracks, type SortKey } from "../lib/trackSort";
 import { hasSortToken, librarySideBySide, totalDurationLabel } from "../lib/libraryExtras";
 import { INSPECTOR_WIDTH, PageLeftRail, PageRail, PageRailContext, useLeftRailShown } from "../lib/pageRail";
@@ -359,7 +359,7 @@ export default function Library() {
       setSelected(current => (current?.track.id === trackId ? { ...current, track: applyBpmFields(current.track, fields) } : current));
       bumpMembership();
       const q = params.get("q") ?? "";
-      if (queryHasBpmFilter(q)) void load(q, true);
+      if (queryFollowsUpdate(q, fields)) void load(q, true);
     }
     window.addEventListener(BPM_UPDATED, onBpmUpdated);
     return () => window.removeEventListener(BPM_UPDATED, onBpmUpdated);

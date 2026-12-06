@@ -25,7 +25,7 @@ import { apiMessage, notifyFacetsChanged, useFacets } from "../lib/facets";
 import type { ArtistStats, DJSet, SavedSearch, Track } from "../lib/types";
 import { parseQueryChips, type ChipTone } from "../lib/queryChips";
 import { cn } from "../lib/cn";
-import { ALL_CAMELOT, formatKey, keyColor, type KeyFormat, fallbackKey } from "../lib/camelot";
+import { ALL_CAMELOT, formatKey, keyColor, type KeyFormat, shownKey } from "../lib/camelot";
 import { effectiveBpm } from "../lib/tempo";
 import { bpmColor } from "../lib/bpmColor";
 import { collectDeckTracks, relativeTime } from "../lib/deckHistory";
@@ -1131,7 +1131,7 @@ function ContinueRow({ track: t, keyFormat, meta, onDeck }: {
       <span className="w-14 shrink-0 text-right font-mono text-xs tabular-nums text-cm-muted" style={{ color: bpmColor(bpm) }}>
         {bpm != null ? `${bpm.toFixed(0)} BPM` : "—"}
       </span>
-      <span className="w-10 shrink-0 font-mono text-xs text-cm-muted" style={{ color: keyColor(t.key_text, fallbackKey(t)) }}>
+      <span className="w-10 shrink-0 font-mono text-xs text-cm-muted" style={{ color: keyColor(shownKey(t)) }}>
         <KeyLabel track={t} format={keyFormat} />
       </span>
       <div className="flex shrink-0 gap-1">

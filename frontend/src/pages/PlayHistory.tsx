@@ -5,7 +5,7 @@ import { EmptyLibraryGate } from "../components/EmptyLibrary";
 import { Button } from "../components/ui/button";
 import { HoldButton } from "../components/ui/HoldButton";
 import { KeyLabel } from "../components/ui/KeyBadge";
-import { formatKey, fallbackKey, keyColor } from "../lib/camelot";
+import { formatKey, shownKey, keyColor } from "../lib/camelot";
 import { cn } from "../lib/cn";
 import { HistoryIcon, ListMusic, Play, Trash2 } from "../lib/icons";
 import { usePlayer } from "../lib/player";
@@ -159,7 +159,7 @@ export default function PlayHistory() {
                             <span className="block truncate text-xs text-cm-muted">{play.track.artist || "—"}</span>
                           </td>
                           <td className="py-2 pr-3 text-right font-mono text-xs tabular-nums text-cm-muted" style={{ color: bpmColor(bpm) }}>{bpm != null ? bpm.toFixed(bpm % 1 ? 1 : 0) : "—"}</td>
-                          <td className="py-2 pr-3 font-mono text-xs text-cm-muted" style={{ color: keyColor(formatKey(play.track.key_text, fallbackKey(play.track))) }}><KeyLabel track={play.track} format={keyFormat} /></td>
+                          <td className="py-2 pr-3 font-mono text-xs text-cm-muted" style={{ color: keyColor(formatKey(shownKey(play.track))) }}><KeyLabel track={play.track} format={keyFormat} /></td>
                           <td className="py-2 pr-3 font-mono text-xs tabular-nums text-cm-text">{clock(playStartMs(play))}</td>
                           <td className="py-2 pr-3 font-mono text-xs tabular-nums text-cm-muted">{timed ? clock(playEndMs(play)) : "—"}</td>
                           <td className="py-2 pr-3 text-right font-mono text-xs tabular-nums text-cm-muted">{timed && play.played_seconds != null ? formatClock(play.played_seconds) : "—"}</td>

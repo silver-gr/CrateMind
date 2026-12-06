@@ -45,6 +45,7 @@ import type {
   TraktorImportReport,
   TraktorImportStatus,
   KeyStats,
+  KeyUpdate,
   PairNote,
   PlayHistoryEntry,
   PlayRecord,
@@ -217,6 +218,10 @@ export const api = {
   setBpmValue: (trackId: number, value: number) =>
     req<BpmUpdate>(`/tracks/${trackId}/bpm`, { method: "POST", body: JSON.stringify({ value }) }),
   resetBpm: (trackId: number) => req<BpmUpdate>(`/tracks/${trackId}/bpm`, { method: "DELETE" }),
+  /** A key picked by hand (any notation; stored as its Camelot code, only in CrateMind), and its removal. */
+  setKey: (trackId: number, value: string) =>
+    req<KeyUpdate>(`/tracks/${trackId}/key`, { method: "POST", body: JSON.stringify({ value }) }),
+  resetKey: (trackId: number) => req<KeyUpdate>(`/tracks/${trackId}/key`, { method: "DELETE" }),
   updateProfile: (id: number, patch: Partial<Profile>) =>
     req<Profile>(`/tracks/${id}/profile`, { method: "PATCH", body: JSON.stringify(patch) }),
   batchProfile: (track_ids: number[], profile: Partial<Profile>) =>

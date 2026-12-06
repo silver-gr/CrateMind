@@ -113,6 +113,7 @@ export default function KeyHarmony({ query, onQuery }: LibraryViewProps) {
 
   const distinct = Object.values(stats?.counts ?? {}).filter((count) => count > 0).length;
   const coverage = stats?.total ? stats.keyed / stats.total : 0;
+  const byHand = stats?.manual ?? 0; // keys picked by hand: the cell shows only once there is one
   const ranked = ALL_CAMELOT.filter((code) => (stats?.counts[code] ?? 0) > 0)
     .sort((a, b) => stats!.counts[b] - stats!.counts[a]);
 
@@ -179,10 +180,10 @@ export default function KeyHarmony({ query, onQuery }: LibraryViewProps) {
                   <div className="flex flex-col gap-5 @4xl/view:flex-row @4xl/view:items-center">
                     <div className="flex items-center gap-3 @4xl/view:max-w-72">
                       <Gauge value={coverage} size={60} tone="cyan" label={`${(coverage * 100).toLocaleString("el-GR", { maximumFractionDigits: 2 })}%`} className="shrink-0" />
-                      <div><h2 className="text-ui leading-5 font-semibold text-cm-text">{scoped ? "Κάλυψη αναζήτησης" : "Κάλυψη συλλογής"}</h2><p className="mt-1 text-xs leading-relaxed text-cm-muted">Metadata πρώτα· μετά το key στο οποίο συμφωνούν δύο από τις αναλύσεις CrateMind, djay και Traktor. Τα keys της ανάλυσης είναι εκτιμήσεις.</p></div>
+                      <div><h2 className="text-ui leading-5 font-semibold text-cm-text">{scoped ? "Κάλυψη αναζήτησης" : "Κάλυψη συλλογής"}</h2><p className="mt-1 text-xs leading-relaxed text-cm-muted">Πρώτα το key που διάλεξες με το χέρι, μετά τα metadata· μετά το key στο οποίο συμφωνούν δύο από τις αναλύσεις CrateMind, djay και Traktor. Τα keys της ανάλυσης είναι εκτιμήσεις.</p></div>
                     </div>
-                    <dl className="grid flex-1 grid-cols-2 gap-4 @xl/view:grid-cols-3 @6xl/view:grid-cols-6">
-                      {([["Από metadata", stats.metadata], ["Από djay", stats.djay], ["Από Traktor", stats.traktor ?? 0], ["Από ανάλυση ήχου", stats.analyzed], ["Χωρίς key", stats.missing], ["Μη αναγνωρίσιμη τιμή", stats.unrecognized]] as const).map(([label, value]) => (
+                    <dl className={cn("grid flex-1 grid-cols-2 gap-4 @xl/view:grid-cols-3", byHand > 0 ? "@6xl/view:grid-cols-7" : "@6xl/view:grid-cols-6")}>
+                      {([...(byHand > 0 ? [["Με το χέρι", byHand] as const] : []), ["Από metadata", stats.metadata], ["Από djay", stats.djay], ["Από Traktor", stats.traktor ?? 0], ["Από ανάλυση ήχου", stats.analyzed], ["Χωρίς key", stats.missing], ["Μη αναγνωρίσιμη τιμή", stats.unrecognized]] as const).map(([label, value]) => (
                         <div key={label}><dt className="text-xs text-cm-muted">{label}</dt><dd className="mt-1 font-mono text-lg tabular-nums text-cm-text">{fmt(value)}</dd></div>
                       ))}
                     </dl>

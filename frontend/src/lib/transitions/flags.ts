@@ -1,7 +1,7 @@
 // Checks that flag, never fix, a transition between two neighbouring tracks of a set (pure). Each check answers only from
 // data it trusts (a sure structure, phrase lines on the grid, a certain key); when that is missing it flags nothing.
 import { barSeconds, timeAfterBars, type BeatGrid } from "../beatGrid";
-import { fallbackKey, isCompatible, toCamelot, uncertainKey, type Camelot, type KeySources } from "../camelot";
+import { isCompatible, resolveKey, toCamelot, type Camelot, type KeySources } from "../camelot";
 import { texturePair } from "../tasteProfile";
 import { STRUCTURE_SURE, type StructureSection, type TrackStructure } from "../trackStructure";
 import { eqAt, filterAt, volumeAt } from "./curves";
@@ -92,9 +92,10 @@ export function offPhrase(out: FlagLane, inn: FlagLane, p: FlagParams, w: FlagWi
   return !outInside.some(t => near(t, inOnOut)) && !inInside.some(t => near(t, outLines));
 }
 
-/** A key the check trusts: the tag, else the fallback key unless it is the unsure last resort; a leading `~` marks a guess. */
+/** A key the check trusts: the shown key (picked by hand, the tag, or the analyses') unless it carries the uncertain mark; a leading `~` marks a guess. */
 function sureKey(track: KeySources): Camelot | null {
-  const raw = track.key_text?.trim() || (uncertainKey(track) ? null : fallbackKey(track));
+  const shown = resolveKey(track);
+  const raw = shown.uncertain ? null : shown.key;
   return raw && !raw.startsWith("~") ? toCamelot(raw) : null;
 }
 

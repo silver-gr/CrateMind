@@ -1,4 +1,4 @@
-import { fallbackKey, formatKey, keyColor, uncertainKey, type KeyFormat, type KeySources } from "../../lib/camelot";
+import { shownKey, formatKey, keyColor, uncertainKey, type KeyFormat, type KeySources } from "../../lib/camelot";
 import { cn } from "../../lib/cn";
 import { CircleAlert } from "../../lib/icons";
 import { Tip } from "./tooltip";
@@ -28,7 +28,7 @@ export function KeyBadge({ keyText, analyzed, uncertain, className }: {
 
 /** A track's key as text; an uncertain key (see uncertainKey) is dimmed, with a trailing «?» and a tooltip. */
 export function KeyLabel({ track, format }: { track: KeySources; format?: KeyFormat }) {
-  const code = formatKey(track.key_text, fallbackKey(track), format);
+  const code = formatKey(shownKey(track), null, format);
   if (!uncertainKey(track)) return <>{code}</>;
   return <span className="opacity-55" title={UNCERTAIN_KEY_TITLE}>{code}?</span>;
 }
@@ -52,9 +52,9 @@ export function KeyPill({ track, format, className, title, tip }: {
   /** `title` in the app's tooltip, not the native one: for a pill that stands alone (a list's rows keep the native title). */
   tip?: boolean;
 }) {
-  const color = keyColor(formatKey(track.key_text, fallbackKey(track)));
+  const color = keyColor(formatKey(shownKey(track)));
   if (!color) return null;
-  const code = formatKey(track.key_text, fallbackKey(track), format);
+  const code = formatKey(shownKey(track), null, format);
   if (!uncertainKey(track)) {
     const pill = <span data-key-pill="sure" style={{ backgroundColor: color }} title={tip ? undefined : title} className={cn(KEY_PILL, KEY_PILL_SURE, className)}>{code}</span>;
     return tip ? <Tip text={title}>{pill}</Tip> : pill;

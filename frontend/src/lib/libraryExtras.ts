@@ -1,5 +1,5 @@
 /** Pure helpers for the Library's deck-match chips, `sort:` override, list totals and session plays. */
-import { camelotCode, fallbackKey, neighbors, toCamelot } from "./camelot";
+import { camelotCode, neighbors, shownKey, toCamelot } from "./camelot";
 import { playStartMs } from "./playHistory";
 import { serializeTokens, tokenizeQuery, type QueryToken } from "./queryGrammar";
 import { bandOf, bandQuery } from "./tasteProfile";
@@ -28,7 +28,7 @@ export function deckMatchTerms(track: Track, dj = true): string[] {
   const terms: string[] = [];
   const bpm = effectiveBpm(track);
   if (bpm) terms.push(`bpm:${Math.floor(bpm * 0.94)}-${Math.ceil(bpm * 1.06)}`);
-  const key = toCamelot((track.key_text?.trim() || fallbackKey(track))?.replace(/^~/, "").trim());
+  const key = toCamelot(shownKey(track)?.replace(/^~/, "").trim());
   if (key) {
     const keys = `key:${[key, ...neighbors(key)].map(camelotCode).join(",")}`;
     terms.push(dj && bandOf("melody", track.melody) === 1 ? `${keys} OR ${TEXTURE_QUERY}` : keys);

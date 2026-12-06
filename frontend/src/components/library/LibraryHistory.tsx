@@ -5,7 +5,7 @@ import { EmptyState } from "../ui/EmptyState";
 import { Skeleton } from "../ui/skeleton";
 import { KeyLabel, KeyPill } from "../ui/KeyBadge";
 import { bpmColor } from "../../lib/bpmColor";
-import { formatKey, keyColor, fallbackKey } from "../../lib/camelot";
+import { formatKey, keyColor, shownKey } from "../../lib/camelot";
 import { cn } from "../../lib/cn";
 import { ArrowRight, ChevronRight, HistoryIcon, Play, RotateCcw, TriangleAlert } from "../../lib/icons";
 import { usePlayer } from "../../lib/player";
@@ -235,7 +235,7 @@ function PlayRow({ play, keyFormat, selectedId, onSelect, onPlay }: RowProps & {
   const start = clock(playStartMs(play));
   const bpm = effectiveBpm(track);
   const selected = track.id === selectedId;
-  const harmonicColor = keyColor(formatKey(track.key_text, fallbackKey(track)));
+  const harmonicColor = keyColor(formatKey(shownKey(track)));
   const heard = play.deck == null ? playSourceLabel(play) : play.played_seconds != null ? formatClock(play.played_seconds) : "—";
   return (
     <li data-play-id={play.id} data-selected={selected || undefined} draggable={!track.missing} onDragStart={event => startTrackDrag(event, track)} onDragEnd={endTrackDrag}

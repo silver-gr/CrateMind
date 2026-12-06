@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { fallbackKey, keySourceText, resolveKey, uncertainKey, type KeySources } from "../src/lib/camelot";
+import { fallbackKey, formatKey, keyColor, keyFromAnalysis, keySourceText, resolveKey, shownKey, toCamelot, uncertainKey, writtenKey, type KeySources } from "../src/lib/camelot";
+import { canonicalCamelot } from "../src/lib/keyWheelSource";
 
 // The same file backend/tests/test_key_twin.py feeds services/musical_key.py (resolve_key) and the SQL key.
 const VECTORS_PATH = fileURLToPath(new URL("../../backend/tests/fixtures/twins/key_vectors.json", import.meta.url));
@@ -17,8 +19,23 @@ describe("the shown key, against the backend's vectors", () => {
     test(JSON.stringify(vector.track), () => {
       const t = vector.track;
       expect(resolveKey(t).key).toBe(vector.key);
-      // What every caller does: the tag, else fallbackKey.
-      expect(t.key_text?.trim() || fallbackKey(t)).toBe(vector.key);
+      // What every caller does: shownKey (or resolveKey itself).
+      expect(shownKey(t)).toBe(vector.key);
+      // Without a hand key, that is what every caller did before 2026-12-06 ("the tag, else fallbackKey"), text and colour.
+      if (!t.key_manual?.trim()) {
+        expect(t.key_text?.trim() || fallbackKey(t)).toBe(vector.key);
+        expect(formatKey(shownKey(t))).toBe(formatKey(t.key_text, fallbackKey(t)));
+        expect(keyColor(shownKey(t))).toBe(keyColor(t.key_text, fallbackKey(t)));
+        expect(keyFromAnalysis(t)).toBe(!t.key_text?.trim() && !!fallbackKey(t));
+        expect(writtenKey(t)).toBe(t.key_text?.trim() || null);
+        const old = toCamelot(t.key_text?.trim().replace(/^~/, "")) ?? toCamelot(fallbackKey(t)?.trim().replace(/^~/, ""));
+        expect(canonicalCamelot(t)).toBe(old ? `${old.n}${old.side}` : null);
+      } else {
+        expect(resolveKey(t).source).toBe("manual");
+        expect(writtenKey(t)).toBe(vector.key);
+        expect(keyFromAnalysis(t)).toBe(false);
+        expect(canonicalCamelot(t)).toBe(vector.key);
+      }
       expect(uncertainKey(t)).toBe(vector.uncertain);
       expect(keySourceText(t) === undefined).toBe(vector.key === null);
     });
@@ -42,5 +59,22 @@ describe("where the key comes from, in Greek", () => {
     expect(keySourceText({ key_djay: "E minor" })).toBe("Key από την ανάλυση του djay");
     expect(keySourceText({ key_analyzed: "E minor", ...sure })).toBe("Ανάλυση ήχου · 82% εμπιστοσύνη");
     expect(keySourceText({ key_text: "Am", key_traktor: "E minor" })).toBe("Key από tag αρχείου");
+  });
+  test("a key picked by hand says so, whatever else the track holds", () => {
+    expect(keySourceText({ key_manual: "5A" })).toBe("Key με το χέρι");
+    expect(keySourceText({ key_manual: "5A", key_text: "Am", key_analyzed: "A minor", key_djay: "Am", key_traktor: "8A", ...sure })).toBe("Key με το χέρι");
+    expect(resolveKey({ key_manual: " 5A ", key_text: "Am" })).toEqual({ key: "5A", source: "manual", uncertain: false, agree: ["manual"] });
+  });
+});
+
+describe("one place reads a track's key", () => {
+  const SRC = fileURLToPath(new URL("../src", import.meta.url));
+  const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap(entry =>
+    entry.isDirectory() ? files(join(dir, entry.name)) : /\.tsx?$/.test(entry.name) ? [join(dir, entry.name)] : []);
+  test("no view reads the file's key tag itself: a key picked by hand would be missed", () => {
+    const all = files(SRC);
+    expect(all.length).toBeGreaterThan(300);
+    const readers = all.filter(file => /\.key_text\b/.test(readFileSync(file, "utf8"))).map(file => file.slice(SRC.length + 1));
+    expect(readers).toEqual(["lib/camelot.ts"]);
   });
 });

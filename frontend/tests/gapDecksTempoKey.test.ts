@@ -3,7 +3,7 @@
 // Camelot compatibility over the whole wheel, enharmonic and Unicode key names, and the full key chain a deck shows.
 import { describe, expect, test } from "bun:test";
 import { buildBeatGrid, gridBpm } from "../src/lib/beatGrid";
-import { ALL_CAMELOT, camelotCode, fallbackKey, formatKey, isCompatible, neighbors, toCamelot, type Camelot, type KeySources } from "../src/lib/camelot";
+import { ALL_CAMELOT, camelotCode, fallbackKey, formatKey, isCompatible, neighbors, shownKey, toCamelot, type Camelot, type KeySources } from "../src/lib/camelot";
 import { bpmSource, effectiveBpm } from "../src/lib/tempo";
 import type { BeatGridDto } from "../src/lib/types";
 
@@ -106,10 +106,12 @@ describe("toCamelot: enharmonic, Unicode and mode spellings (as backend musical_
   });
 });
 
-describe("the key a deck shows: tag, then a confident own key, then djay's, then our own at any confidence", () => {
+describe("the key a deck shows: a key picked by hand, then the tag, then a confident own key, then djay's, then our own at any confidence", () => {
   const method = "cqt-octave-trained-v2";
   test.each([
-    ["a tag wins over everything", { key_text: "Am", key_djay: "E minor", key_analyzed: "C major", key_analyzed_confidence: 0.95, key_analyzed_method: method }, "8A"],
+    ["a key picked by hand wins over the tag and the analyses", { key_manual: "5A", key_text: "Am", key_djay: "E minor", key_analyzed: "C major", key_analyzed_confidence: 0.95, key_analyzed_method: method }, "5A"],
+    ["a blank hand key is no key", { key_manual: "  ", key_text: "Am" }, "8A"],
+    ["a tag wins over the analyses", { key_text: "Am", key_djay: "E minor", key_analyzed: "C major", key_analyzed_confidence: 0.95, key_analyzed_method: method }, "8A"],
     ["an unrecognised tag is still the tag", { key_text: "Weird", key_djay: "E minor", key_analyzed: "C major" }, "Weird"],
     ["a blank tag falls through", { key_text: "  ", key_djay: "E minor", key_analyzed: "C major" }, "9A"],
     ["a confident own key beats djay's", { key_djay: "E minor", key_analyzed: "C major", key_analyzed_confidence: 0.7, key_analyzed_method: method }, "8B"],
@@ -121,7 +123,7 @@ describe("the key a deck shows: tag, then a confident own key, then djay's, then
     ["nothing at all", {}, "—"],
   ] as const)("%s", (_name, track, shown) => {
     const t = track as KeySources;
-    expect(formatKey(t.key_text, fallbackKey(t))).toBe(shown);
+    expect(formatKey(shownKey(t))).toBe(shown);
   });
 
   test("the fallback key comes back trimmed", () => {
