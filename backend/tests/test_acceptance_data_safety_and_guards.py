@@ -107,7 +107,9 @@ def _load_preset(client) -> dict:
 
 def _audit_rows_after(last_id: int) -> list[AuditLog]:
     with Session(dbmod.get_engine()) as s:
-        return list(s.exec(select(AuditLog).where(AuditLog.id > last_id).order_by(AuditLog.id)).all())
+        # The per-track diffs; a bulk edit's one batch header (entity_type "bulk_edit") names no track.
+        return list(s.exec(select(AuditLog).where(AuditLog.id > last_id, AuditLog.entity_type == "track")
+                           .order_by(AuditLog.id)).all())
 
 
 def _max_audit_id() -> int:

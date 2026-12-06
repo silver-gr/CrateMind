@@ -210,6 +210,21 @@ export interface BatchEditResult {
   dry_run: boolean;
   /** A real write only: the tracks in its scope, so the written profile is announced without listing them again. */
   track_ids?: number[];
+  /** A real write that changed something: the batch «Αναίρεση» names (lib/bulkUndo.ts); null when nothing changed. */
+  batch_id?: number | null;
+}
+
+/** POST /api/tracks/batch-profile/{batch_id}/undo. */
+export interface BatchUndoResult {
+  batch_id: number;
+  /** Tracks on which something was put back. */
+  restored: number;
+  /** Tracks on which something stays as it is now, because it changed after the bulk edit. */
+  kept: number;
+  /** The profile fields put back, per track. */
+  changes: { track_id: number; patch: Partial<Profile> }[];
+  /** The tracks whose tags or vocabulary values were put back. */
+  tag_track_ids: number[];
 }
 
 /** GET /api/tracks/folders: a parent folder ("/" separators) and its track count. */

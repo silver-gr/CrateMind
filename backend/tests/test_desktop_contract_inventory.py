@@ -235,7 +235,8 @@ def test_playback_loudness_is_a_separately_owned_followup_for_both_profiles(prof
                               "GET /api/taste-conversions", "POST /api/taste-conversions/{str}",
                               "POST /api/taste-conversions/batches/{str}/undo",
                               "POST /api/scan/{str}/stop", "GET /api/scan/analysis-pending", "GET /api/library-removal", "POST /api/library-removal", "GET /api/backups", "POST /api/backups/{str}/restore", "DELETE /api/backups/outcome",
-                              "POST /api/import/traktor", "GET /api/import/traktor", "GET /api/updates/latest"}
+                              "POST /api/import/traktor", "GET /api/import/traktor", "GET /api/updates/latest",
+                              "POST /api/tracks/batch-profile/{str}/undo"}
     assert {additions[k]["verification_owner"] for k in additions if k != key} == {
         "djay_import", "waveform_detail", "waveform_density", "track_downbeat", "facets", "triage", "manual_bpm",
         "set_transitions", "track_structure", "recommendations", "play_history",
@@ -243,7 +244,7 @@ def test_playback_loudness_is_a_separately_owned_followup_for_both_profiles(prof
         "automatic_links", "llm_settings", "artist_research_stop", "names_show", "names_decisions",
         "search_suggestions",
         "measured_facts", "taste_conversions", "scan_stop", "analysis_pending", "library_removal", "backup_restore",
-        "traktor_import", "update_check"}
+        "traktor_import", "update_check", "bulk_edit_undo"}
     assert {additions[k]["desktop_guard"] for k in additions if k.startswith(("POST", "DELETE"))} == {"allow_shared"}
     followup = additions[key]
     assert followup["desktop_guard"] == "read_source_cache_only"

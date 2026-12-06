@@ -17,7 +17,7 @@ import type {
 } from "./types";
 import { API_UNREACHABLE, apiError, errorStatus, translateApiError } from "./labels";
 import { getPref } from "./prefs";
-import { announceProfile } from "./profileUpdates";
+import { announceProfile, announceTrackTags } from "./profileUpdates";
 import { DEFAULT_DJ_RANGE, isTempoRangeKey, validRootRanges, type DjRangeKey, type TempoRangeKey } from "./tempoRanges";
 import type {
   ArtistName,
@@ -35,6 +35,7 @@ import type {
   MovedTracks,
   BatchEditRequest,
   BatchEditResult,
+  BatchUndoResult,
   BeatGridDto,
   Facet,
   FacetValue,
@@ -229,6 +230,13 @@ export const api = {
     const result = await req<BatchEditResult>(`/tracks/batch-profile`, { method: "POST", body: JSON.stringify(body) });
     const patch = !body.dry_run && body.profile && Object.keys(body.profile).length ? body.profile : null;
     if (patch) for (const id of result.track_ids ?? body.track_ids ?? []) announceProfile(id, patch);
+    return result;
+  },
+  /** «Αναίρεση» of one bulk edit. The fields put back are announced per track, and the tracks whose tags changed. */
+  undoBatchEdit: async (batchId: number): Promise<BatchUndoResult> => {
+    const result = await req<BatchUndoResult>(`/tracks/batch-profile/${batchId}/undo`, { method: "POST" });
+    for (const { track_id, patch } of result.changes) announceProfile(track_id, patch);
+    announceTrackTags(result.tag_track_ids);
     return result;
   },
   /** `within`: count only among the tracks that search selects (a Library view's scope). */

@@ -754,3 +754,18 @@ def batch_profile(req: BatchProfileUpdate, session: Session = Depends(get_sessio
         return run_batch(session, req)
     except FacetError as error:
         raise http_error(error) from error
+
+
+@router.post("/batch-profile/{batch_id}/undo")
+def undo_batch_profile(batch_id: int, session: Session = Depends(get_session)):
+    """«Αναίρεση» of one bulk edit (services/bulk_edit.undo_batch): catalog rows only."""
+    from ..services.bulk_edit import undo_batch
+    from ..services.facets import FacetError
+    from .facets import http_error
+
+    try:
+        return undo_batch(session, batch_id)
+    except FacetError as error:
+        if error.code == "busy":
+            raise HTTPException(503, str(error)) from error
+        raise http_error(error) from error

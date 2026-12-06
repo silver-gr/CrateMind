@@ -477,6 +477,16 @@ FOLLOWUP_ROUTES = [{
     "desktop_guard": "read_source_cache_only",
     "verification_owner": "update_check",
     "oracle": "backend/tests/test_update_check.py::test_the_route_answers_only_in_the_mac_app",
+}, {
+    # «Αναίρεση» of one bulk edit (services/bulk_edit.undo_batch): restores the before values the batch's
+    # audit rows recorded, only where a track still holds what the batch wrote. Catalog rows only
+    # (track_dj_profile, track_tags, audit_log, the search index); no audio file, tag or djay file.
+    "method": "POST",
+    "path": "/api/tracks/batch-profile/{batch_id}/undo",
+    "profiles": ["web", "desktop-core"],
+    "desktop_guard": "allow_shared",
+    "verification_owner": "bulk_edit_undo",
+    "oracle": "backend/tests/test_bulk_undo.py::test_undo_restores_profile_and_tags_exactly",
 }]
 # Separately authorized changes to a captured route's desktop disposition. They
 # are applied to copies by effective_routes(); the historical capture keeps its

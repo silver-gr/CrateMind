@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { api } from "../lib/api";
+import { BULK_UNDO_MS, bulkAppliedText, undoBulkEdit } from "../lib/bulkUndo";
 import { apiMessage, notifyFacetsChanged, useFacets } from "../lib/facets";
 import { axisLabel, type Axis } from "../lib/labels";
 import { getPref } from "../lib/prefs";
@@ -72,6 +73,10 @@ export function BulkTagBar({
   const [preview, setPreview] = useState<{ request: BatchEditRequest; text: string } | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
 
+  // «Αναίρεση» is pressed seconds after the edit: it reloads through the page's callback of that moment.
+  const applied = useRef(onApplied);
+  applied.current = onApplied;
+
   const effectiveScope: BatchScope = selectedIds.size === 0 ? "all" : scope;
 
   useEffect(() => { if (scopeSelectedRequest) setScope("selected"); }, [scopeSelectedRequest]);
@@ -131,7 +136,12 @@ export function BulkTagBar({
     setBusy(true);
     try {
       const result = await api.batchEdit(withDryRun(preview.request, false));
-      toast.success(result.updated === 1 ? "Ενημερώθηκε 1 κομμάτι" : `Ενημερώθηκαν ${result.updated.toLocaleString("el-GR")} κομμάτια`);
+      // A write that changed something is a batch, and its toast can take it back; one that changed nothing has none.
+      const batchId = result.batch_id;
+      toast.success(bulkAppliedText(result.updated), batchId == null ? undefined : {
+        duration: BULK_UNDO_MS,
+        action: { label: "Αναίρεση", onClick: () => void undoBulkEdit(batchId, () => applied.current()) },
+      });
       setPreview(null);
       setPending(new Set());
       setProfile({});
