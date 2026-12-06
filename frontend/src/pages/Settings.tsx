@@ -68,6 +68,7 @@ import {
   anchorDomId,
   matchSettingsAnchor,
   matchSettingsSections,
+  pickSettingsTarget,
   resolveSettingsTarget,
   SETTINGS_SECTIONS,
   type SettingsSectionId,
@@ -99,6 +100,8 @@ const BACKUP_KEEP_DAYS = ["1", "2", "3", "4", "5", "6", "7"];
 
 /** How long a linked group's heading stays lit after the window lands on it. */
 const LANDING_FLASH_MS = 1400;
+/** How long after the last keystroke the Settings search scrolls to what it found. */
+const SEARCH_LAND_MS = 250;
 
 export default function Settings() {
   const capabilities = useCapabilities();
@@ -309,6 +312,8 @@ export default function Settings() {
     const first = matched[0];
     if (!first) return;
     selectSection(matchSettingsAnchor(first.id, query)?.id ?? first.id);
+    landAtOnce.current = true;
+    setFindNow(count => count + 1);
   }
 
   // Land on a linked group: scroll the window's own panel (never the page around it), keep it in place while the
@@ -343,6 +348,42 @@ export default function Settings() {
       panel.removeEventListener("keydown", stop);
     };
   }, [target.anchor, section.id, landing]);
+
+  // The search lands on what it found (since 2026-12-07; before, it only dimmed the other sections and waited for
+  // Enter): a moment after the last keystroke the open section scrolls to the card or the row that holds the words,
+  // and lights it. When the open section holds none, the first matching section opens and the same happens there.
+  // Enter does it at once.
+  const [findNow, setFindNow] = useState(0);
+  const landAtOnce = useRef(false);
+  useEffect(() => {
+    if (!searching) return;
+    let unflash = 0;
+    let lit: HTMLElement | null = null;
+    const land = () => {
+      const panel = panelRef.current;
+      if (!panel) return;
+      const headings = [...panel.querySelectorAll<HTMLElement>("[data-settings-heading]")];
+      const rows = [...panel.querySelectorAll<HTMLElement>("[data-setting-row]")];
+      const found = pickSettingsTarget(headings.map(el => el.textContent ?? ""), rows.map(el => el.textContent ?? ""), query);
+      if (!found) {
+        if (!matched.includes(section) && matched[0]) setRequested(matched[0].id);
+        return;
+      }
+      const el = found.kind === "heading" ? headings[found.index].closest<HTMLElement>("section") ?? headings[found.index] : rows[found.index];
+      panel.scrollTop += el.getBoundingClientRect().top - panel.getBoundingClientRect().top - 12;
+      lit = el;
+      el.setAttribute("data-landed", "");
+      unflash = window.setTimeout(() => el.removeAttribute("data-landed"), LANDING_FLASH_MS);
+    };
+    const timer = window.setTimeout(land, landAtOnce.current ? 0 : SEARCH_LAND_MS);
+    landAtOnce.current = false;
+    return () => {
+      window.clearTimeout(timer);
+      window.clearTimeout(unflash);
+      lit?.removeAttribute("data-landed");
+    };
+    // `matched` follows `query`; `findNow` is Enter.
+  }, [query, section.id, findNow]);
 
   const connectionNote = connection === "retrying"
     ? "Η σύνδεση διακόπηκε. Γίνεται νέα προσπάθεια· η εργασία μπορεί να συνεχίζεται."

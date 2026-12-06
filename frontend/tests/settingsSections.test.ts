@@ -3,6 +3,7 @@ import {
   matchSettingsAnchor,
   matchSettingsSections,
   normalizeSearch,
+  pickSettingsTarget,
   resolveSettingsTarget,
   SETTINGS_ANCHORS,
   SETTINGS_SECTIONS,
@@ -72,3 +73,24 @@ describe('settings sections', () => {
     expect(matchSettingsAnchor('library', '  ')).toBeNull();
   });
 });
+
+describe('what the Settings search scrolls to', () => {
+  const headings = ['Πλοήγηση', 'Controller', 'Εργαλεία δοκιμών'];
+  const rows = ['Θέση μπάρας πλοήγησης Δεξιά Αριστερά Κάτω', 'Παύσεις και εκκινήσεις των decks', 'Jog nudge όταν παίζει το deck'];
+
+  test('a card whose heading holds the words wins over a row', () => {
+    expect(pickSettingsTarget(headings, rows, 'πλοηγηση')).toEqual({ kind: 'heading', index: 0 });
+    expect(pickSettingsTarget(headings, rows, 'εργαλεία δοκιμών')).toEqual({ kind: 'heading', index: 2 });
+  });
+
+  test('else the first row whose text holds every word, without accents or case', () => {
+    expect(pickSettingsTarget(headings, rows, 'μπάρα')).toEqual({ kind: 'row', index: 0 });
+    expect(pickSettingsTarget(headings, rows, 'ΠΑΥΣΕΙΣ decks')).toEqual({ kind: 'row', index: 1 });
+  });
+
+  test('nothing for an empty query or words the section does not show', () => {
+    expect(pickSettingsTarget(headings, rows, '  ')).toBeNull();
+    expect(pickSettingsTarget(headings, rows, 'ακουστικά')).toBeNull();
+  });
+});
+

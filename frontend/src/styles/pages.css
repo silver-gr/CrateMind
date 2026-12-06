@@ -36,3 +36,6 @@
 [data-landed] [data-settings-heading] {
   color: var(--cm-cyan);
 }
+/* The row the Settings search landed on: a cyan tint that fades back. */
+[data-setting-row] { transition: background-color 500ms; }
+[data-setting-row][data-landed] { background-color: color-mix(in oklab, var(--cm-cyan) 12%, transparent); }

@@ -135,3 +135,15 @@ export function matchSettingsAnchor(section: SettingsSectionId, query: string): 
   if (terms.length === 0) return null;
   return SETTINGS_ANCHORS.find(anchor => anchor.section === section && hasEvery(anchor.label, terms)) ?? null;
 }
+
+/** What the search scrolls to inside the open section: the first card whose heading holds every word of the query, else
+ *  the first row whose text does (its label, its help, its choices); null when neither does (a section found only by its
+ *  extra search words). The texts are the section's own, as shown. */
+export function pickSettingsTarget(headings: readonly string[], rows: readonly string[], query: string): { kind: "heading" | "row"; index: number } | null {
+  const terms = words(query);
+  if (terms.length === 0) return null;
+  const heading = headings.findIndex(text => hasEvery(text, terms));
+  if (heading >= 0) return { kind: "heading", index: heading };
+  const row = rows.findIndex(text => hasEvery(text, terms));
+  return row >= 0 ? { kind: "row", index: row } : null;
+}
