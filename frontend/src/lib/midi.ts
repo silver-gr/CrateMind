@@ -435,9 +435,13 @@ export function installMidiBridge(): () => void {
     return !t || t.trackId === null ? "empty" : t.trackBpm != null ? "bpm" : "none";
   };
 
+  // Whether a controller has been heard since the last disconnect (a connected status, or a message: after a page
+  // reload messages can come before any status). The shell reports "not connected" every 2 s while none is plugged in.
+  let heard = false;
   function onMidi(e: Event) {
     const detail = (e as CustomEvent).detail;
     if (!Array.isArray(detail)) return;
+    heard = true;
     const ctx: MidiContext = { tagRoute: window.location.pathname === "/tag", now: performance.now(), nudge: canNudge, playing: isPlaying, fxPick: getPref("fxButtonsPickEffect") };
     for (const m of detail) {
       if (!Array.isArray(m) || m.length !== 3 || !m.every((n) => Number.isInteger(n) && n >= 0 && n <= 255)) continue;
@@ -513,10 +517,12 @@ export function installMidiBridge(): () => void {
       nudge.release("A"); nudge.release("B");
       state.pitchMsb = { A: null, B: null }; state.bank = { A: "cue", B: "cue" }; state.paddle = { A: null, B: null };
       state.shift = false; state.cuts = { A: false, B: false }; state.cutPads = { A: 0, B: 0 }; state.cutGuardUntil = 0;
-      resetPadBanks();
+      // Only when a controller goes: without one, a pad bank chosen on screen must stay.
+      if (heard) resetPadBanks();
       knobs.reset();
       controllerDisconnected();
     }
+    heard = connected;
     setMidiConnected(connected);
   }
 

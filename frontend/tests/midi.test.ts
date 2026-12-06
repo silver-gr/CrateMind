@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { deckBeatsIndex, getFxRack, resetFxRack } from "../src/lib/fxRack";
 import { resetLastPlayingDeck } from "../src/lib/lastPlayingDeck";
 import { BROWSE_SHIFT_MULTIPLIER, CUT_GUARD_HOLD_MS, CUT_GUARD_TAIL_MS, isUnhandled, CUE_GAIN_CC, CUE_MIX_CC, GUARDED_DECK_COMMANDS, isDeckCommandBlocked, JOG_FLUSH_MS, JOG_NUDGE_RELEASE_MS, JOG_SECONDS_PER_TICK, JOG_SHIFT_SECONDS_PER_TICK, PITCH_TOP_IS_SLOWER, LOAD_HOLD_MS, PADDLE_HOLD, PADDLE_LATCH, PADDLE_RELEASE, createDeckBus, createJogNudge, createMidiState, decodeMidi, installMidiBridge, nudgeAllowed, type DeckCommand } from "../src/lib/midi";
+import { getPadBank, resetPadBanks, setPadBank } from "../src/lib/padBank";
 import { registerDeckTransport, setTransportOwner, type DeckTransport } from "../src/lib/mix/deckTransport";
 import { getMixer, resetMixer } from "../src/lib/mixer";
 import { resetPrefs, setPref } from "../src/lib/prefs";
@@ -772,6 +773,43 @@ describe("installMidiBridge jog nudge", () => {
     expect(bendA().dir).toBe(1);
     window.dispatchEvent(new CustomEvent("cratemind:midi-status", { detail: { connected: false } }));
     expect(bendA().dir).toBe(0);
+  });
+});
+
+describe("the bridge and the on-screen pad banks", () => {
+  const status = (connected: boolean) => window.dispatchEvent(new CustomEvent("cratemind:midi-status", { detail: { connected } }));
+  const savedWindow = globalThis.window;
+  let off: () => void = () => {};
+  beforeEach(() => {
+    resetPrefs();
+    globalThis.window = Object.assign(new EventTarget(), { location: { pathname: "/" } }) as unknown as Window & typeof globalThis;
+    off = installMidiBridge();
+  });
+  afterEach(() => { off(); globalThis.window = savedWindow; resetPadBanks(); resetPrefs(); });
+
+  test("with no controller, the shell's repeated «not connected» leaves a bank chosen on screen", () => {
+    status(false);
+    setPadBank("A", "jump");
+    status(false);
+    status(false);
+    expect(getPadBank("A")).toBe("jump");
+  });
+
+  test("a controller that goes takes the banks back to Cue", () => {
+    status(true);
+    setPadBank("A", "jump");
+    status(false);
+    expect(getPadBank("A")).toBe("cue");
+    setPadBank("B", "tag");
+    status(false);
+    expect(getPadBank("B")).toBe("tag");
+  });
+
+  test("a controller heard only through its messages (a page reload) also resets them when it goes", () => {
+    window.dispatchEvent(new CustomEvent("cratemind:midi", { detail: [[0xb0, 6, 2]] }));
+    setPadBank("A", "status");
+    status(false);
+    expect(getPadBank("A")).toBe("cue");
   });
 });
 
