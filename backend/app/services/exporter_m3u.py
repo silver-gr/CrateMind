@@ -7,6 +7,7 @@ import tempfile
 from pathlib import Path
 
 from ..models import Track
+from . import export_names
 from .library_paths import PathResolutionError, mapping_context, resolve_source_path
 
 
@@ -17,7 +18,8 @@ class UnavailableSourcesError(ValueError):
         super().__init__(f"Μη διαθέσιμα αρχεία για export: {names}")
 
 
-def export_m3u(tracks: list[Track], dest: Path, overwrite: bool = False) -> Path:
+def export_m3u(tracks: list[Track], dest: Path, overwrite: bool = False,
+               names: export_names.Names | None = None) -> Path:
     if dest.exists() and not overwrite:
         raise FileExistsError(f"{dest} exists (pass overwrite=true to replace)")
     mappings, strict = mapping_context()
@@ -41,7 +43,8 @@ def export_m3u(tracks: list[Track], dest: Path, overwrite: bool = False) -> Path
     lines = ["#EXTM3U"]
     for t, path in zip(tracks, paths, strict=True):
         dur = int(t.duration) if t.duration else -1
-        label = f"{t.artist or 'Unknown'} - {t.title or t.file_name}"
+        artist, title = export_names.of(t, names)
+        label = f"{artist or 'Unknown'} - {title or t.file_name}"
         lines.append(f"#EXTINF:{dur},{label}")
         lines.append(str(path))
     dest.parent.mkdir(parents=True, exist_ok=True)

@@ -8,6 +8,7 @@ from pathlib import Path
 from sqlmodel import Session, select
 
 from ..models import Facet, Tag, Track, TrackDJProfile, TrackTag
+from . import export_names
 from .tempo import bpm_source, effective_bpm
 
 _COLUMNS = [
@@ -17,15 +18,28 @@ _COLUMNS = [
     "psy_substyle", "personal_status", "absolute_path", "effective_bpm", "bpm_source",
     "vocal_density", "crowd_risk",  # added last, so no older column moved
 ]
+# The column heads, in the app's own words (the DJ profile's: the exporter does not know the library's profile).
+# Only the heads are Greek: a cell holds the stored value, the one the search language reads (`status:weapon`).
+# «Φωνή (προφίλ)», since therapy's ready vocabulary is itself named «Φωνή» and would otherwise export as
+# «Φωνή (2)». tests/test_export_greek.py compares the words the frontend also writes (labels.ts, tasteProfile.ts).
+HEADERS = {
+    "id": "ID", "artist": "Καλλιτέχνης", "title": "Τίτλος", "album": "Άλμπουμ", "label": "Δισκογραφική",
+    "year": "Έτος", "genre": "Είδος", "bpm": "BPM (tag)", "key_text": "Key", "duration": "Διάρκεια (δευτ.)",
+    "energy": "Ενέργεια", "intensity": "Ένταση", "darkness": "Σκοτεινότητα", "valence": "Σθένος",
+    "melody": "Μελωδία", "weirdness": "Ιδιορρυθμία", "mixability": "Mixability", "confidence": "Σιγουριά",
+    "set_role": "Ρόλος στο set", "transition_role": "Ρόλος μετάβασης", "psy_substyle": "Υποείδος",
+    "personal_status": "Κατάσταση", "absolute_path": "Διαδρομή αρχείου", "effective_bpm": "BPM",
+    "bpm_source": "Πηγή BPM", "vocal_density": "Φωνή (προφίλ)", "crowd_risk": "Ρίσκο για το floor",
+}
 
 
 def _facet_columns(session: Session) -> tuple[list[tuple[str, str, Facet]], dict[int, dict[str, list[str]]]]:
     """One column per vocabulary in (sort_order, id) order, keyed facet:<id> so
     equal labels never collide; a label repeating another vocabulary or a base
-    column is shown as «label (2)».
+    column's head is shown as «label (2)».
     Cells come from one read over all vocabulary tags (no per-track binding)."""
     facets = session.exec(select(Facet).order_by(Facet.sort_order, Facet.id)).all()
-    columns, seen = [], defaultdict(int, dict.fromkeys(_COLUMNS, 1))  # never repeat a base column
+    columns, seen = [], defaultdict(int, dict.fromkeys(HEADERS.values(), 1))  # never repeat a base column
     for facet in facets:
         seen[facet.label] += 1
         header = facet.label if seen[facet.label] == 1 else f"{facet.label} ({seen[facet.label]})"
@@ -43,7 +57,8 @@ def _facet_columns(session: Session) -> tuple[list[tuple[str, str, Facet]], dict
     return columns, cells
 
 
-def export_csv(session: Session, tracks: list[Track], dest: Path, overwrite: bool = False) -> Path:
+def export_csv(session: Session, tracks: list[Track], dest: Path, overwrite: bool = False,
+               names: export_names.Names | None = None) -> Path:
     if dest.exists() and not overwrite:
         raise FileExistsError(f"{dest} exists (pass overwrite=true to replace)")
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -54,10 +69,11 @@ def export_csv(session: Session, tracks: list[Track], dest: Path, overwrite: boo
     # No "sep=" line: with one, Excel ignores the BOM.
     with dest.open("w", newline="", encoding="utf-8-sig") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames, delimiter=";")
-        writer.writerow({**{c: c for c in _COLUMNS}, **{field: header for field, header, _facet in facet_columns}})
+        writer.writerow({**{c: HEADERS[c] for c in _COLUMNS}, **{field: header for field, header, _facet in facet_columns}})
         for t in tracks:
             prof = session.get(TrackDJProfile, t.id)
             row = {c: getattr(t, c, None) for c in _COLUMNS}
+            row["artist"], row["title"] = export_names.of(t, names)
             row["effective_bpm"] = effective_bpm(t)
             row["bpm_source"] = bpm_source(t)
             if prof:

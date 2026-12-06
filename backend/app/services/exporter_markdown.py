@@ -1,9 +1,10 @@
-"""Markdown setlist export — for notes, posts, event reviews."""
+"""Markdown setlist export — for notes, posts, event reviews. Written in Greek, like the app."""
 from __future__ import annotations
 
 from pathlib import Path
 
 from ..models import DJSet, Track
+from . import export_names
 from .tempo import effective_bpm
 
 
@@ -14,23 +15,25 @@ def _fmt_dur(seconds: float | None) -> str:
     return f"{m}:{s:02d}"
 
 
-def export_markdown(dj_set: DJSet, tracks: list[Track], dest: Path, overwrite: bool = False) -> Path:
+def export_markdown(dj_set: DJSet, tracks: list[Track], dest: Path, overwrite: bool = False,
+                    names: export_names.Names | None = None) -> Path:
     if dest.exists() and not overwrite:
         raise FileExistsError(f"{dest} exists (pass overwrite=true to replace)")
     dest.parent.mkdir(parents=True, exist_ok=True)
     lines = [f"# {dj_set.title}", ""]
     if dj_set.date:
-        lines.append(f"**Date:** {dj_set.date}")
+        lines.append(f"**Ημερομηνία:** {dj_set.date}")
     total = sum(t.duration or 0 for t in tracks)
-    lines.append(f"**Tracks:** {len(tracks)} · **Duration:** {_fmt_dur(total)}")
+    lines.append(f"**Tracks:** {len(tracks)} · **Διάρκεια:** {_fmt_dur(total)}")
     lines.append("")
     for i, t in enumerate(tracks, 1):
         tempo = effective_bpm(t)
         bpm = f" — {tempo:g} BPM" if tempo is not None else ""
         key = f" — {t.key_text}" if t.key_text else ""
-        lines.append(f"{i}. {t.artist or 'Unknown'} — {t.title or t.file_name}"
+        artist, title = export_names.of(t, names)
+        lines.append(f"{i}. {artist or export_names.UNKNOWN_ARTIST} — {title or t.file_name}"
                      f" ({_fmt_dur(t.duration)}){bpm}{key}")
     if dj_set.notes:
-        lines += ["", "## Notes", "", dj_set.notes]
+        lines += ["", "## Σημειώσεις", "", dj_set.notes]
     dest.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return dest

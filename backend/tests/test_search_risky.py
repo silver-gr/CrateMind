@@ -5,7 +5,7 @@ import csv
 
 from app.models import Track, TrackDJProfile
 from app.services import search, taste_profile
-from app.services.exporter_csv import _COLUMNS, export_csv
+from app.services.exporter_csv import _COLUMNS, HEADERS, export_csv
 
 PROFILES = {
     "switch-on": {"crowd_risk": "risky"},
@@ -68,6 +68,7 @@ def test_the_csv_ends_with_voice_and_floor_risk_and_moves_no_column(db, tmp_path
     with exported.open(encoding="utf-8-sig") as handle:
         reader = csv.DictReader(handle, delimiter=";")
         rows = list(reader)
-    assert reader.fieldnames[: len(_COLUMNS)] == _COLUMNS
-    assert (rows[0]["vocal_density"], rows[0]["crowd_risk"]) == ("vocal", "risky")
-    assert (rows[1]["vocal_density"], rows[1]["crowd_risk"]) == ("", "")
+    assert reader.fieldnames[: len(_COLUMNS)] == [HEADERS[c] for c in _COLUMNS]
+    voice, risk = HEADERS["vocal_density"], HEADERS["crowd_risk"]
+    assert (rows[0][voice], rows[0][risk]) == ("vocal", "risky")
+    assert (rows[1][voice], rows[1][risk]) == ("", "")

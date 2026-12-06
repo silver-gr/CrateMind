@@ -384,7 +384,9 @@ them apart («A • B» shows as «A, B» for an artist and «A - B» in a title
 Numbers in titles stay, and a rule never empties a title. Metadata you accepted
 or edited in «Κανονικά μεταδεδομένα» is shown exactly as you left it. The
 originals show under «Στοιχεία αρχείου» as «Αρχικός τίτλος» and «Αρχικός
-καλλιτέχνης»; exports (M3U8, CSV, Markdown) use the stored values.
+καλλιτέχνης»; exports (M3U8, CSV, Markdown) use the stored values while
+«Καθαρά ονόματα» is off and the names the app shows while it is on (the JSON
+metadata export always holds the stored values).
 
 ## External tools
 

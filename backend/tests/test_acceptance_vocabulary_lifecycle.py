@@ -22,6 +22,7 @@ from pathlib import Path
 from sqlmodel import Session
 
 from app.models import Track
+from app.services.exporter_csv import HEADERS
 
 SUMMARY_KEYS = ("updated", "matched", "replaced", "dry_run")
 SLUG_RE = re.compile(r"^[a-z][a-z0-9_]{1,30}$")
@@ -158,7 +159,7 @@ def _export_csv(client, filename: str) -> tuple[list[str], dict[int, dict[str, s
     rows = list(csv.reader(io.StringIO(raw, newline=""), delimiter=";"))
     headers = rows[0]
     assert len(set(headers)) == len(headers), headers
-    by_id = {int(r_[headers.index("id")]): dict(zip(headers, r_)) for r_ in rows[1:]}
+    by_id = {int(r_[headers.index(HEADERS["id"])]): dict(zip(headers, r_)) for r_ in rows[1:]}
     return headers, by_id, raw
 
 
@@ -529,7 +530,7 @@ def test_csv_export_mirrors_the_vocabulary_state(client):
     expected = _expected_facet_headers(facets)
     headers, rows, raw = _export_csv(client, "lib.csv")
 
-    assert headers.index("valence") == headers.index("darkness") + 1
+    assert headers.index(HEADERS["valence"]) == headers.index(HEADERS["darkness"]) + 1
     assert [h for h in headers if h in set(expected.values())] == [expected[f["id"]] for f in facets]
     assert "Φωνή" in headers and "Φωνή (2)" in headers
     keys = {f["key"] for f in facets}
@@ -559,7 +560,7 @@ def test_csv_export_mirrors_the_vocabulary_state(client):
     assert set(rows) == set(api_valence) == set(lib["all"])
     for tid, row in rows.items():
         v = api_valence[tid]
-        assert row["valence"] == ("" if v is None else str(v)), tid
+        assert row[HEADERS["valence"]] == ("" if v is None else str(v)), tid
     assert api_valence[hatz[0]] == api_valence[others[3]] == 7
 
 

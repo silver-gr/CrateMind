@@ -1,0 +1,75 @@
+"""The CSV's column heads and the set report are Greek (the owner's decision 10, 2026-12-06), in the app's own
+words: the heads the frontend also writes are compared with its files. Every name here is invented."""
+from __future__ import annotations
+
+import csv
+import re
+from pathlib import Path
+
+import pytest
+from sqlmodel import select
+
+from app.models import DJSet, Facet, Tag, Track, TrackTag
+from app.services import names_show
+from app.services.exporter_csv import _COLUMNS, HEADERS, export_csv
+from app.services.exporter_markdown import export_markdown
+
+FRONTEND = Path(__file__).resolve().parents[2] / "frontend" / "src" / "lib"
+# CSV column -> the key of FIELD_LABELS in labels.ts that names the same field (there in lower case).
+FIELD_KEYS = {
+    "artist": "artist", "energy": "energy", "intensity": "intensity", "darkness": "darkness", "melody": "melody",
+    "weirdness": "weirdness", "mixability": "mixability", "confidence": "confidence",
+    "transition_role": "transition", "psy_substyle": "substyle", "personal_status": "status",
+    "vocal_density": "vocal", "crowd_risk": "crowd",
+}
+
+
+def test_every_column_has_one_greek_head():
+    assert list(HEADERS) == _COLUMNS
+    assert len(set(HEADERS.values())) == len(HEADERS)
+    for column, head in HEADERS.items():
+        assert head != column and "_" not in head, column
+    latin = {column for column, head in HEADERS.items() if not re.search(r"[α-ωΑ-Ω]", head)}
+    assert latin == {"id", "bpm", "key_text", "effective_bpm", "mixability"}  # ID, BPM (tag), Key, BPM, Mixability
+
+
+def test_the_heads_are_the_frontends_words():
+    labels = FRONTEND / "labels.ts"
+    taste = FRONTEND / "tasteProfile.ts"
+    if not labels.is_file() or not taste.is_file():
+        pytest.skip("UNKNOWN: the frontend sources are not beside the backend, so the words cannot be compared")
+    block = re.search(r"const FIELD_LABELS: Record<string, string> = \{(.*?)\n\};", labels.read_text(encoding="utf-8"), re.S)
+    assert block, "FIELD_LABELS not found in labels.ts"
+    words = dict(re.findall(r"^\s*(\w+): \"([^\"]+)\",", block.group(1), re.M))
+    for column, key in FIELD_KEYS.items():
+        stem = HEADERS[column].split(" (")[0]  # «Φωνή (προφίλ)» is the field «Φωνή»
+        assert stem.lower() == words[key], column
+    assert f'FLOOR_RISK_LABEL = "{HEADERS["crowd_risk"]}"' in taste.read_text(encoding="utf-8")
+
+
+def test_a_vocabulary_named_like_a_column_gets_a_number_and_therapys_voice_keeps_its_name(db, tmp_path):
+    track = Track(absolute_path="/a.wav", title="A")
+    db.add(track)
+    for key, label in (("f_energy", HEADERS["energy"]), ("voice", "Φωνή")):
+        db.add(Facet(key=key, label=label, multi=True))
+        db.add(Tag(name=f"{key}:x", category=key))
+    db.commit()
+    for tag in db.exec(select(Tag)).all():
+        db.add(TrackTag(track_id=track.id, tag_id=tag.id))
+    db.commit()
+    with export_csv(db, [track], tmp_path / "t.csv").open(encoding="utf-8-sig", newline="") as handle:
+        heads, row = list(csv.reader(handle, delimiter=";"))
+    assert heads[: len(_COLUMNS)] == list(HEADERS.values())
+    assert heads[len(_COLUMNS):] == ["Ενέργεια (2)", "Φωνή"]
+    assert row[len(_COLUMNS):] == ["x", "x"]
+
+
+def test_the_set_report_is_greek(tmp_path):
+    tracks = [Track(id=1, absolute_path="/a.wav", file_name="a.wav", duration=65),
+              Track(id=2, absolute_path="/b.wav", artist="Act", title="Piece", bpm=140, key_text="5A")]
+    text = export_markdown(DJSet(title="Set", date="2026-12-06", notes="Γεια."), tracks, tmp_path / "s.md").read_text("utf-8")
+    assert text == ("# Set\n\n**Ημερομηνία:** 2026-12-06\n**Tracks:** 2 · **Διάρκεια:** 1:05\n\n"
+                    f"1. {names_show.UNKNOWN_ARTIST} — a.wav (1:05)\n2. Act — Piece (--:--) — 140 BPM — 5A\n\n"
+                    "## Σημειώσεις\n\nΓεια.\n")
+    for word in ("Date", "Duration", "Notes", "Unknown"):
+        assert word not in text

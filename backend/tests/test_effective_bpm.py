@@ -120,7 +120,7 @@ def test_invalid_embedded_bpm_allows_filename_fallback(monkeypatch):
 
 
 def test_exports_preserve_raw_bpm_and_show_effective(db, tmp_path):
-    from app.services.exporter_csv import export_csv
+    from app.services.exporter_csv import HEADERS, export_csv
     from app.services.exporter_markdown import export_markdown
 
     track = _track(bpm=0, bpm_analyzed=145, artist="Act", title="Track")
@@ -131,9 +131,9 @@ def test_exports_preserve_raw_bpm_and_show_effective(db, tmp_path):
     exported = export_csv(db, [track], tmp_path / "tracks.csv")
     with exported.open() as handle:
         row = next(csv.DictReader(handle, delimiter=";"))
-    assert float(row["bpm"]) == 0
-    assert float(row["effective_bpm"]) == 145
-    assert row["bpm_source"] == "local"
+    assert float(row[HEADERS["bpm"]]) == 0
+    assert float(row[HEADERS["effective_bpm"]]) == 145
+    assert row[HEADERS["bpm_source"]] == "local"
     assert track.bpm == 0
 
 

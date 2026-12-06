@@ -9,7 +9,7 @@ from ..config import get_settings
 from ..db import get_session
 from ..models import DJSet, SetTrack, Track
 from ..schemas import ExportRequest
-from ..services import backup, exporter_csv, exporter_m3u, exporter_markdown
+from ..services import backup, export_names, exporter_csv, exporter_m3u, exporter_markdown
 
 router = APIRouter(prefix="/export", tags=["export"])
 
@@ -29,6 +29,16 @@ def _resolve_tracks(session: Session, req: ExportRequest) -> list[Track]:
             select(Track).where(Track.missing.is_(False)).order_by(Track.artist, Track.title)
         ).all()
     return []
+
+
+def _named(session: Session, req: ExportRequest) -> tuple[list[Track], export_names.Names]:
+    """The request's tracks and the names to write for them: {} while «Καθαρά ονόματα» is off (the stored names),
+    the shown names while it is on, when «all tracks» are also ordered by them."""
+    tracks = _resolve_tracks(session, req)
+    names = export_names.shown(session, tracks)
+    if names and req.set_id is None and not req.track_ids:
+        tracks = export_names.by_name(tracks, names)
+    return tracks, names
 
 
 def _dest(filename: str, default: str):
@@ -51,13 +61,13 @@ def _dest(filename: str, default: str):
 
 @router.post("/m3u")
 def export_m3u(req: ExportRequest, session: Session = Depends(get_session)):
-    tracks = _resolve_tracks(session, req)
+    tracks, names = _named(session, req)
     if not tracks:
         raise HTTPException(400, "no tracks to export")
     # A set exports to its own file (as Markdown does), so exporting one set never refuses or replaces another's.
     dest = _dest(req.filename or "", f"set-{req.set_id}.m3u8" if req.set_id is not None else "cratemind.m3u8")
     try:
-        path = exporter_m3u.export_m3u(tracks, dest, req.overwrite)
+        path = exporter_m3u.export_m3u(tracks, dest, req.overwrite, names)
     except exporter_m3u.UnavailableSourcesError as exc:
         from fastapi.responses import JSONResponse
 
@@ -71,12 +81,12 @@ def export_m3u(req: ExportRequest, session: Session = Depends(get_session)):
 
 @router.post("/csv")
 def export_csv(req: ExportRequest, session: Session = Depends(get_session)):
-    tracks = _resolve_tracks(session, req)
+    tracks, names = _named(session, req)
     if not tracks:
         raise HTTPException(400, "no tracks to export")
     dest = _dest(req.filename or "", f"set-{req.set_id}.csv" if req.set_id is not None else "cratemind.csv")
     try:
-        path = exporter_csv.export_csv(session, tracks, dest, req.overwrite)
+        path = exporter_csv.export_csv(session, tracks, dest, req.overwrite, names)
     except FileExistsError as exc:
         raise HTTPException(409, str(exc))
     return {"path": str(path), "count": len(tracks)}
@@ -89,10 +99,10 @@ def export_markdown(req: ExportRequest, session: Session = Depends(get_session))
     dj_set = session.get(DJSet, req.set_id)
     if dj_set is None:
         raise HTTPException(404, "set not found")
-    tracks = _resolve_tracks(session, req)
+    tracks, names = _named(session, req)
     dest = _dest(req.filename or "", f"set-{req.set_id}.md")
     try:
-        path = exporter_markdown.export_markdown(dj_set, tracks, dest, req.overwrite)
+        path = exporter_markdown.export_markdown(dj_set, tracks, dest, req.overwrite, names)
     except FileExistsError as exc:
         raise HTTPException(409, str(exc))
     return {"path": str(path), "count": len(tracks)}

@@ -167,7 +167,7 @@ def _csv_facet_cells(path: Path, labels: set[str]) -> tuple[list[str], dict]:
         rows = list(csv.reader(stream, delimiter=";"))
     header = rows[0]
     cols = [i for i, h in enumerate(header) if h in labels]
-    artist, title = header.index("artist"), header.index("title")
+    artist, title = header.index("Καλλιτέχνης"), header.index("Τίτλος")
     return (sorted(header[i] for i in cols),
             {(r[artist], r[title]): {header[i]: r[i] for i in cols} for r in rows[1:]})
 

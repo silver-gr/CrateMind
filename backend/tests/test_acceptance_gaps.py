@@ -34,6 +34,7 @@ import app.config as cfg
 import app.db as dbmod
 from app.models import SavedSearch, Tag, Track, TrackTag
 from app.runtime_profile import RuntimeProfile
+from app.services.exporter_csv import HEADERS
 from app.services.text_fold import fold_text
 
 FTS_COLUMNS = "artist, title, album, label, genre, comment, notes, tags"
@@ -145,7 +146,7 @@ def _csv(c, filename: str) -> tuple[list[str], dict[int, dict[str, str]]]:
     path = Path(_ok(c.post("/api/export/csv", json={"all_tracks": True, "filename": filename}))["path"])
     rows = list(csv.reader(io.StringIO(path.read_text(encoding="utf-8-sig"), newline=""), delimiter=";"))
     headers = rows[0]
-    return headers, {int(r[headers.index("id")]): dict(zip(headers, r)) for r in rows[1:]}
+    return headers, {int(r[headers.index(HEADERS["id"])]): dict(zip(headers, r)) for r in rows[1:]}
 
 
 @contextmanager
@@ -776,12 +777,12 @@ def test_label_only_facets_on_reserved_words_work_everywhere(client):
     assert len(headers) == len(set(headers)), headers
     for label in RESERVED_LABELS:
         assert headers.count(label) == 1, label
-    assert headers.count("valence") == 1 and headers.count("energy") == 1
+    assert headers.count(HEADERS["valence"]) == 1 and headers.count(HEADERS["energy"]) == 1
     assert rows[ids[0]]["Folder"] == "αρχείο α" and rows[ids[1]]["Folder"] == ""
     assert rows[ids[1]]["Valence"] == "θετική"
     assert rows[ids[1]]["Energy"] == "ήπια"
     assert all(rows[t]["Tag"] == "σημαντικό" for t in ids)
-    assert rows[ids[0]]["valence"] == "7" and rows[ids[0]]["energy"] == "8"
+    assert rows[ids[0]][HEADERS["valence"]] == "7" and rows[ids[0]][HEADERS["energy"]] == "8"
 
 
 def test_lowercase_reserved_label_gets_its_own_key_and_csv_column(client):
@@ -797,5 +798,6 @@ def test_lowercase_reserved_label_gets_its_own_key_and_csv_column(client):
 
     headers, rows = _csv(client, "lower.csv")
     assert len(headers) == len(set(headers)), headers
-    assert rows[tid]["valence"] == "4"
-    assert rows[tid]["valence (2)"] == "ουδέτερη"
+    # The base column's head is Greek now, so a vocabulary named "valence" keeps its own label.
+    assert rows[tid][HEADERS["valence"]] == "4"
+    assert rows[tid]["valence"] == "ουδέτερη"
