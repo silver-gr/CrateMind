@@ -13,6 +13,7 @@ import platform
 import plistlib
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -90,6 +91,25 @@ def restore_and_sign(artifact: Path) -> dict:
     return result
 
 
+def identifier_problem(artifact: Path, preview: bool) -> str | None:
+    """Why the bundle at `artifact` is not the one this build means, or None.
+
+    Both configs name the app «CrateMind», so only the identifier tells them apart: a build
+    without --preview overwrites the shipped app's path with one that opens another app-data
+    folder, and --repair-only must not sign whichever of the two happens to be there.
+    """
+    config = "tauri.preview.conf.json" if preview else "tauri.conf.json"
+    expected = json.loads((NATIVE / "src-tauri" / config).read_text())["identifier"]
+    try:
+        found = plistlib.loads((artifact / "Contents/Info.plist").read_bytes()).get("CFBundleIdentifier")
+    except (OSError, plistlib.InvalidFileException) as error:
+        return f"cannot read {artifact.name}'s Info.plist: {error}"
+    if found != expected:
+        flag = "with" if preview else "without"
+        return f"{artifact.name} has identifier {found!r}, but a build {flag} --preview makes {expected!r}"
+    return None
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--preview", action="store_true")
@@ -125,6 +145,12 @@ def main() -> int:
         subprocess.run(command, cwd=NATIVE, env=environment, check=True)
     # Both configs name the app «CrateMind»; only the identifier tells them apart (see native/README.md).
     artifact = NATIVE / "src-tauri/target/release/bundle/macos/CrateMind.app"
+    problem = identifier_problem(artifact, args.preview)
+    if problem:
+        raise RuntimeError(problem)
+    if not args.preview:
+        print(f"WARNING: {artifact} is a build without --preview: it opens an empty library under another "
+              "app-data folder and must never be handed out or launched as the user's app", file=sys.stderr)
     print(json.dumps(restore_and_sign(artifact), indent=2))
     return 0
 
