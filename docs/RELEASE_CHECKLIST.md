@@ -14,7 +14,7 @@ The gate used for 0.10.0, written down, plus the release-candidate step. A push 
 1. `python3 scripts/version.py set 1.0.0-rc.1` (the Python files get `1.0.0rc1`, the rest `1.0.0-rc.1`).
 2. `CHANGELOG.md`: a `## [1.0.0-rc.1] - YYYY-MM-DD — headline` entry (the tag check and the release notes read it).
 3. Commit `Release 1.0.0-rc.1`, run the local gates (section 3) on that commit.
-4. Push `main` and `main:windows-build`; wait until both runs are green (`Tests and contracts`, and `Desktop builds`, which runs the same checks again).
+4. Push `main` and `main:windows-build`; wait until both runs are green (`Tests and contracts`, and `Desktop builds`, which runs the same checks again and ends the Windows job with the Windows proof: install, start, one update; its summary says "proven", and its logs are the `windows-proof-evidence` artifact). If the proof fails and cannot be fixed, the Windows build is not supported: the release notes then say «Windows: προεπισκόπηση, αδοκίμαστο», and the tag cannot publish until the workflow is changed on purpose.
 5. Annotated tag: `git tag -a v1.0.0-rc.1 -m "CrateMind 1.0.0-rc.1"`; push the tag. The tag run publishes a **GitHub pre-release** only after its checks job and both builds pass.
 6. Check on the release page: it says «Pre-release», and «Latest» still points at the previous stable release.
 7. Why installed apps do not take it: `native/src-tauri/src/updates.rs` reads the feed with `GithubSource::new(FEED, None, false)`; with `false` Velopack drops every release marked as a pre-release before it reads any `releases.win.json`. Never edit an rc release into a full release: every Windows install would take it on its next launch.

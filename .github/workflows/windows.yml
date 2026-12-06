@@ -119,6 +119,33 @@ jobs:
             build/velopack/out/*-Setup.exe
             build/velopack/out/*-full.nupkg
             build/velopack/out/releases.win.json
+      # The proof that Windows works (owner's 1.0 rule: supported if proven, else labelled): installs the
+      # Setup.exe above on this clean runner, starts the installed app on a generated fixture (the shell's
+      # --qa-app-data seam; never a real library), then updates it from a local feed to a throwaway next
+      # patch version and starts it again (scripts/desktop/windows_proof.py). It runs after the upload, so a
+      # failed run still leaves the installer to look at, and it fails this job, which the release needs:
+      # a tag whose Windows build is not proven publishes nothing. UNKNOWN (exit 2) fails it too.
+      - name: Windows proof (install, start, update)
+        shell: bash
+        timeout-minutes: 60
+        run: |
+          export PATH="$PATH:$HOME/.dotnet/tools"
+          python scripts/desktop/windows_proof.py \
+            --setup "$(ls build/velopack/out/*-Setup.exe)" \
+            --exe native/src-tauri/target/release/cratemind-native.exe \
+            --version "$(python scripts/version.py show)" \
+            --ffmpeg "$(find build/win-tools/ffmpeg -name ffmpeg.exe -type f | head -n 1)" \
+            --fixture-python backend/.venv-desktop/Scripts/python.exe \
+            --work "$RUNNER_TEMP/windows-proof"
+      # Logs and the native QA report of the proof, from generated data only. Never named cratemind-*: the
+      # release publishes every artifact with that prefix.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: windows-proof-evidence
+          if-no-files-found: warn
+          retention-days: 30
+          path: ${{ runner.temp }}/windows-proof/evidence
   macos-arm64:
     runs-on: macos-15
     # The signing secrets are given only to the two steps that use them (certificate import,
@@ -231,6 +258,7 @@ jobs:
           if-no-files-found: error
           path: build/CrateMind.Preview-mac-arm64.dmg
   release:
+    # windows-x64 includes the Windows proof: no proof, no release.
     needs: [checks, windows-x64, macos-arm64]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
