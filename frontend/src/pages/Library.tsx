@@ -621,7 +621,7 @@ export default function Library() {
     if (activeSetId === null) return;
     if (!await addToSet(activeSetId, trackId)) return;
     const t = tracks.find((x) => x.id === trackId);
-    toast.success(`Προστέθηκε "${t?.title || t?.file_name}" στο set`);
+    toast.success(`Προστέθηκε «${t?.title || t?.file_name}» στο set`);
   }
 
   // The track menu's «Προσθήκη στο «…»» for a checked selection: one question for the repeats.
