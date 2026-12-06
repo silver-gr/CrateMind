@@ -160,7 +160,9 @@
         await navigate('/artists');
         await wait(()=>card(confirmedName)&&card(pendingName),4000);
         const cards=Array.from(document.querySelectorAll('main [data-artist-result]'));
-        if(cards.length!==2||document.querySelector('main').innerText.includes('Δοκιμή παλαιού προφίλ'))throw Error('Legacy/Gemini profile appeared among Luna results');
+        // The page lists every artist with two tracks or more (since 2026-11-28), so the old profile's name may stand
+        // there; what it must not have is a result card.
+        if(cards.length!==2||card('Δοκιμή παλαιού προφίλ'))throw Error('Legacy/Gemini profile appeared among Luna results ('+cards.length+' result cards)');
         for(const [name,genre] of [[confirmedName,'Forest'],[pendingName,'Hi-Tech']]){
           const result=card(name);const visible=result.innerText;
           if(Array.from(result.querySelectorAll('p')).filter(node=>node.textContent.trim()===genre).length!==1)throw Error('Artist card did not show exactly one primary genre: '+name);
@@ -231,15 +233,16 @@
     });
     await probe('new_set_menu_dialog',async()=>{
       await navigate('/sets');
-      const trigger=()=>document.querySelector('main button[aria-label="Ενέργειες set"]');
+      // The button stands in the head of the right panel, which the shell draws outside <main>.
+      const trigger=()=>document.querySelector('button[aria-label="Ενέργειες set"]');
       const item=()=>Array.from(document.querySelectorAll('[role="menuitem"]')).find(node=>node.textContent.trim()==='Νέο set');
-      await wait(()=>trigger());
+      try{await wait(()=>trigger(),5000)}catch{throw Error('Set actions button did not render')}
       const response=await fetch('/api/sets');if(!response.ok)throw await failure('Sets before menu probe',response);
       const before=await response.json();
       // The menu opens on the press, not on the click.
       const open=()=>trigger().dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true,pointerType:'mouse',button:0}));
       open();
-      await wait(()=>item(),2000);
+      try{await wait(()=>item(),2000)}catch{throw Error('Set actions menu did not open on a press')}
       if(item().getAttribute('aria-disabled')==='true')throw Error('New set menu action is unavailable');
       item().click();
       await wait(()=>document.querySelector('[role="dialog"] input[required]'),2000);
@@ -332,7 +335,18 @@
           const canvases=root.querySelectorAll('canvas');
           if(canvases.length!==1||canvases[0].dataset.backgroundReady!=='true')throw Error('Expected exactly one ready background canvas');
           // Arm capture before the real UI theme change wakes static shaders.
-          const [pixels]=await Promise.all([backgroundPixels(canvases[0]),selectTheme(theme)]);
+          const themed=selectTheme(theme);themed.catch(()=>{});
+          let pixels;
+          try{pixels=await backgroundPixels(canvases[0])}catch(error){
+            // A background that takes the theme as a prop (Soft Aurora) builds a new canvas when the theme changes:
+            // the proof is then made on that one.
+            if(!String(error).includes('canvas was lost'))throw error;
+            await themed;
+            const fresh=()=>document.querySelector('.cm-background canvas[data-background-ready="true"]');
+            await wait(()=>fresh(),3000);
+            pixels=await backgroundPixels(fresh());
+          }
+          await themed;
           if(document.documentElement.dataset.theme!==theme||document.querySelector('.cm-background')?.dataset.background!==id)throw Error('Background/theme changed during pixel proof');
           return {background:id,theme,canvas_count:1,ready:true,pixels};
         });
