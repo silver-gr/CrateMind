@@ -88,7 +88,7 @@ export function KeyPicker({ track, format }: { track: Track; format?: KeyFormat 
           </button>
         </PopoverTrigger>
       </Tip>
-      <PopoverContent className="w-auto p-3">
+      <PopoverContent className="cm-dense w-auto p-3">
         <KeyPickerBody track={track} onAct={act} />
       </PopoverContent>
     </Popover>

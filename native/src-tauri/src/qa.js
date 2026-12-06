@@ -5,7 +5,9 @@
   window.__cratemindNativeQa=report;
   const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   const wait=async(predicate,timeout=15000)=>{const deadline=Math.min(budgetDeadline,Date.now()+timeout);while(Date.now()<deadline){if(predicate())return;await delay(100)}throw Error('Timed out waiting for rendered application')};
-  const navigate=async(path)=>{await wait(()=>document.querySelector('a[href="'+path+'"]'));document.querySelector('a[href="'+path+'"]').click()};
+  // A page the nav bar lists is reached by its link; any other (the bar holds six pages since 2026-12-05) as the native
+  // menu reaches it: the page's own cm:navigate event, which routes without a page load.
+  const navigate=async(path)=>{await wait(()=>document.querySelector('a[href="/library"]'));const link=document.querySelector('a[href="'+path+'"]');if(link)link.click();else window.dispatchEvent(new CustomEvent('cm:navigate',{detail:path}))};
   const probe=async(name,fn)=>{try{report.checks[name]={ok:true,value:await fn()}}catch(error){report.checks[name]={ok:false,error:String(error),...(error.unverified?{unverified:true}: {})}}};
   const bounded=async(promise,timeout,label)=>{
     let timer;try{return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(label+' timed out')),Math.max(1,Math.min(timeout,budgetDeadline-Date.now())))})])}finally{clearTimeout(timer)}
@@ -37,7 +39,10 @@
   };
   const selectTheme=async(value)=>{
     if(document.documentElement.dataset.theme===value)return;
-    const button=Array.from(document.querySelectorAll('button[aria-label^="Εναλλαγή σε "]')).find(node=>node.offsetParent!==null);
+    // The top bar's toggle gives way under a 1,475 px bar (the default window is 1,440 px wide); Settings › «Εμφάνιση»,
+    // open during the background probes, always has the choice.
+    const button=Array.from(document.querySelectorAll('button[aria-label^="Εναλλαγή σε "]')).find(node=>node.offsetParent!==null)
+      ||Array.from(settingsWindow()?.querySelectorAll('[role="group"][aria-label="Θέμα εμφάνισης"] button')||[]).find(node=>node.textContent.trim()===(value==='dark'?'Νυχτερινό Κενό':'Ηλιακό Φως'));
     if(!button)throw Error('Theme toggle is unavailable');
     button.click();await wait(()=>document.documentElement.dataset.theme===value,3000);
   };
@@ -226,41 +231,33 @@
     });
     await probe('new_set_menu_dialog',async()=>{
       await navigate('/sets');
-      await wait(()=>document.querySelector('[data-set-actions-menu]'));
+      const trigger=()=>document.querySelector('main button[aria-label="Ενέργειες set"]');
+      const item=()=>Array.from(document.querySelectorAll('[role="menuitem"]')).find(node=>node.textContent.trim()==='Νέο set');
+      await wait(()=>trigger());
       const response=await fetch('/api/sets');if(!response.ok)throw await failure('Sets before menu probe',response);
       const before=await response.json();
-      const menu=document.querySelector('[data-set-actions-menu]');
-      const summary=menu.querySelector('summary');
-      const action=Array.from(menu.querySelectorAll('button')).find(node=>node.textContent.trim()==='Νέο set');
-      if(!summary||!action||action.disabled)throw Error('New set menu action is unavailable');
-      summary.focus();summary.click();
-      await wait(()=>menu.open,2000);
-      // macOS WebKit can blur the summary without focusing the pressed button.
-      // Reproduce that ordering before click: hidden actions cannot receive the
-      // physical pointer release, although HTMLElement.click() would still run.
-      action.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerType:'mouse',button:0}));
-      summary.blur();
-      await delay(0);
-      if(!menu.open)throw Error('Set actions closed on internal pointer blur before New set could receive click');
-      action.click();
+      // The menu opens on the press, not on the click.
+      const open=()=>trigger().dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true,pointerType:'mouse',button:0}));
+      open();
+      await wait(()=>item(),2000);
+      if(item().getAttribute('aria-disabled')==='true')throw Error('New set menu action is unavailable');
+      item().click();
       await wait(()=>document.querySelector('[role="dialog"] input[required]'),2000);
       const dialog=document.querySelector('[role="dialog"]');
-      if(!dialog.textContent.includes('Νέο set')||menu.open)throw Error('New set dialog did not replace its action menu');
+      if(!dialog.textContent.includes('Νέο set')||item())throw Error('New set dialog did not replace its action menu');
       const input=dialog.querySelector('input[required]');
-      if(document.activeElement!==input)throw Error('New set title did not receive focus');
+      await wait(()=>document.activeElement===input,2000);
       const cancel=Array.from(dialog.querySelectorAll('button')).find(node=>node.textContent.trim()==='Ακύρωση');
       if(!cancel)throw Error('New set dialog has no cancel action');
       cancel.click();
       await wait(()=>!document.querySelector('[role="dialog"]'),2000);
-      summary.focus();summary.click();await wait(()=>menu.open,2000);
-      const outside=document.querySelector('a[href="/library"]');
-      if(!outside)throw Error('Outside focus target is unavailable');
-      outside.focus();
-      if(menu.open)throw Error('Set actions did not close when keyboard focus moved outside');
+      open();await wait(()=>item(),2000);
+      document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+      await wait(()=>!item(),2000);
       const afterResponse=await fetch('/api/sets');if(!afterResponse.ok)throw await failure('Sets after menu probe',afterResponse);
       const after=await afterResponse.json();
       if(JSON.stringify(before)!==JSON.stringify(after))throw Error('Cancelled New set dialog changed fixture sets');
-      return {internal_pointer_blur_preserved:true,dialog_opened:true,title_focused:true,cancelled:true,outside_focus_dismissed:true,sets_unchanged:true};
+      return {menu_opened:true,dialog_opened:true,title_focused:true,cancelled:true,escape_closed_menu:true,sets_unchanged:true};
     });
     const limiterWorkletModuleUrl=()=>{
       const markers=document.querySelectorAll('meta[name="cratemind-audio-worklet"]');
@@ -355,7 +352,7 @@
       await wait(()=>document.querySelectorAll('[role="columnheader"]').length>5,3000);
       const headers=Array.from(document.querySelectorAll('[role="columnheader"]')).map(node=>node.querySelector('button')?.getAttribute('aria-label')||node.textContent.trim());
       const buttons=Array.from(document.querySelectorAll('main button'));
-      if(!buttons.some(node=>node.textContent.trim()==='Στήλες')||!buttons.some(node=>node.textContent.trim()==='Επαναφορά μεγεθών'))throw Error('Library table adjustment controls are missing');
+      if(!buttons.some(node=>node.getAttribute('aria-label')==='Στήλες συλλογής')||!buttons.some(node=>node.getAttribute('aria-label')==='Επαναφορά μεγεθών στηλών'))throw Error('Library table adjustment controls are missing');
       if(!headers.includes('Μελωδία')||!headers.includes('Ιδιορρυθμία')||headers.some(label=>['Δημιουργήθηκε','Τελευταίο','Είδος'].includes(label)))throw Error('Library fixture defaults do not match the configured columns');
       const response=await fetch('/api/desktop/preferences');if(!response.ok)throw await failure('Table preferences',response);
       const preferences=await response.json();const table=JSON.parse(preferences['cratemind:table:full:v2']||'null');
