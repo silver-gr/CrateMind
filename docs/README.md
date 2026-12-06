@@ -67,7 +67,7 @@ cd backend && uv run pytest
    them marks none missing and ends with a warning; the scan card's button runs it again allowing it.
 2. **Dashboard** → review-queue cards with live counts (Forgotten Approved,
    «Νέα χωρίς χαρακτηρισμό», Long Break Candidates, Weapons, Duplicate Suspects) plus your
-   **Memory Crates**. Click a card to open those tracks.
+   **Crates** (saved searches, "Memory Crates"). Click a card to open those tracks.
 3. **Library** → search (field syntax + FTS), tag via the profile panel, pick an
    *Active set* and add results to it, or **Save as crate** to pin a search.
 4. **«Χαρακτηρισμός tracks»** (`/tag`) → rapid keyboard rating of tracks with no taste values yet («Χωρίς χαρακτηρισμό», search token `untagged`). In the DJ profile keys 1–5 give the energy band
@@ -77,7 +77,7 @@ cd backend && uv run pytest
    the energy band and Option + 6–8 the melody band while the plain digits jump to cues; the queue «Παιγμένα χωρίς ενέργεια»
    (`no_energy -never_played`) lists played tracks without an energy. With «Γρήγορη βαθμολογία στα decks»
    on (Settings, off by default) the decks rate status, energy and darkness with one click.
-   «Στοιχεία κομματιού» there, and «Μετρημένα» in the Library inspector, show two facts nobody rates: «Mix»
+   «Στοιχεία track» there, and «Μετρημένα» in the Library inspector, show two facts nobody rates: «Mix»
    («Έτοιμο για mix», or what is missing: «Χρειάζεται downbeat», «Αβέβαιο grid», «Αβέβαιη δομή») and
    «Μεγαλύτερο break» («≈ 32 bars», from the measured structure, which hears only the bass). A fact that
    cannot be measured reads «άγνωστο». The queue «Χρειάζονται downbeat» (`needs_downbeat`) lists the tracks
@@ -90,7 +90,7 @@ cd backend && uv run pytest
    Each group suggests a copy to keep, with the reason. «Μετακινημένα κομμάτια» pairs a missing track
    that holds your work with a present one that is the same recording (same fingerprint, length within
    3 s); only a pair you confirm is merged, and no file is touched.
-6. **Set Builder** → assemble a set, see BPM/energy/darkness curves (energy and darkness in bands; the
+6. **«Χτίσιμο set»** (Set Builder) → assemble a set, see BPM/energy/darkness curves (energy and darkness in bands; the
    energy line breaks where the style moves more than one rung, because energy is rated inside a track's own
    style), the risk list («Ρίσκο»: retired, avoid, «Ρίσκο για το floor») and
    transition warnings («Μεταβάσεις»: a BPM jump over 8, the same artist in a row, two vocal tracks in a row), ask for the next track *or* a **bridge between** two
@@ -474,7 +474,7 @@ placeholder in the profile). Unconfirmed artist estimates and placeholder
 credits such as «Unknown Artist» never count, and nothing is written to the
 tracks, so they stay «Αταξινόμητα» until you rate them. With «Καθαρά ονόματα» on,
 an artist is the artist folder the cleaning chose, so `substyle:`, the
-`artist_*:` fields, «Καλλιτέχνες» and Flow Finder follow those artists; a track
+`artist_*:` fields, «Καλλιτέχνες» and «Προτάσεις» (Flow Finder) follow those artists; a track
 waiting for an answer, or with no artist, has none until it gets one. A track
 in a collaboration EP's folder («A & B») counts for each of its artists on
 «Καλλιτέχνες» and takes its default genre from the first one; «Είναι ένας

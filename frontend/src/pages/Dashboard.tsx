@@ -253,7 +253,7 @@ export default function Dashboard() {
   useEffect(() => {
     let active = true;
     api.listTracks(RECENT_QUERY, RECENT_LIST_CAP).then(rows => { if (active) setRecentTracks(rows); })
-      .catch(() => { if (active) setRecentError("Δεν ήταν δυνατή η φόρτωση των πρόσφατων tracks."); })
+      .catch(() => { if (active) setRecentError("Δεν ήταν δυνατή η φόρτωση των πρόσφατων κομματιών."); })
       .finally(() => { if (active) setRecentLoading(false); });
     return () => { active = false; };
   }, []);
@@ -436,7 +436,7 @@ export default function Dashboard() {
       const res = await api.importBackup(payload);
       notifyFacetsChanged(); // the backup restores vocabularies
       toast.success(
-        `Τα metadata εισήχθησαν — BPM/key σε ${res.analysis_tracks ?? 0} tracks, ` +
+        `Τα metadata εισήχθησαν — BPM/key σε ${res.analysis_tracks ?? 0} κομμάτια, ` +
           `${res.matched_tracks ?? 0} αντιστοιχίστηκαν, ${res.profiles ?? 0} profiles`,
         TASK_RESULT_TOAST,
       );
@@ -456,7 +456,7 @@ export default function Dashboard() {
     try {
       const tracks = await api.listTracks(hero.query, 1);
       if (tracks[0]) play(tracks[0]);
-      else toast.error("Δεν βρέθηκαν tracks");
+      else toast.error("Δεν βρέθηκαν κομμάτια");
     } catch {
       toast.error("Σφάλμα αναπαραγωγής");
     }
@@ -499,7 +499,7 @@ export default function Dashboard() {
       <PageHeader
         icon={LayoutDashboard}
         title="Πίνακας"
-        subtitle="Βρες το σωστό track πριν χαθεί η στιγμή"
+        subtitle="Βρες το σωστό κομμάτι πριν χαθεί η στιγμή"
         actions={
           <>
             {!therapy && (
@@ -706,7 +706,7 @@ export default function Dashboard() {
                     ) : recentLoads === null ? (
                       <p className="px-4 py-2 text-sm text-cm-faint">…</p>
                     ) : recentLoads.length === 0 ? (
-                      <p className="px-4 py-2 text-sm text-cm-muted">Δεν έχει φορτωθεί ακόμη κάποιο track σε deck.</p>
+                      <p className="px-4 py-2 text-sm text-cm-muted">Δεν έχει φορτωθεί ακόμη κάποιο κομμάτι σε deck.</p>
                     ) : (
                       <ul className="divide-y divide-cm-contrast/6">
                         {recentLoads.map((e) => (
@@ -756,7 +756,7 @@ export default function Dashboard() {
                           onClick={() => nav(`/sets?id=${lastSet.id}`)}
                           className="mt-1 self-start"
                         >
-                          Άνοιγμα στο Set Builder
+                          Άνοιγμα στο «Χτίσιμο set»
                         </Button>
                       </>
                     )}
@@ -802,7 +802,7 @@ export default function Dashboard() {
                       spotlight
                       role="link"
                       tabIndex={0}
-                      aria-label={`${c.name} — ${c.count.toLocaleString("el-GR")} tracks`}
+                      aria-label={`${c.name} — ${c.count.toLocaleString("el-GR")} κομμάτια`}
                       onClick={() => nav("/library?q=" + encodeURIComponent(c.query))}
                       onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) nav("/library?q=" + encodeURIComponent(c.query)); }}
                       className="group flex cursor-pointer flex-col gap-2 p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-contrast/20"
@@ -839,7 +839,7 @@ export default function Dashboard() {
                   </span>
                 }
               >
-                Memory Crates
+                Crates
               </SectionHeader>
               {crates.length === 0 ? (
                 <EmptyState title="Δεν υπάρχουν αποθηκευμένα crates" />
@@ -857,7 +857,7 @@ export default function Dashboard() {
                       spotlight
                       role="link"
                       tabIndex={0}
-                      aria-label={`${c.name} — ${c.count.toLocaleString("el-GR")} tracks`}
+                      aria-label={`${c.name} — ${c.count.toLocaleString("el-GR")} κομμάτια`}
                       onClick={() => nav("/library?q=" + encodeURIComponent(c.query))}
                       onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) nav("/library?q=" + encodeURIComponent(c.query)); }}
                       className="group flex cursor-pointer flex-col gap-2 p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-contrast/20"
@@ -965,7 +965,7 @@ export default function Dashboard() {
                 ? `Τα ${RECENT_LIST_CAP} πιο πρόσφατα από όσα προστέθηκαν στη συλλογή τις τελευταίες 30 ημέρες.`
                 : "Προστέθηκαν στη συλλογή τις τελευταίες 30 ημέρες."}</p>
               {recentError ? <p role="alert" className="text-sm text-cm-rose">{recentError}</p> : !recentLoading && recentTracks.length === 0 ? (
-                <EmptyState title="Δεν προστέθηκαν tracks τις τελευταίες 30 ημέρες" />
+                <EmptyState title="Δεν προστέθηκαν κομμάτια τις τελευταίες 30 ημέρες" />
               ) : (
                 <div style={{height: recentLoading ? 420 : Math.min(1200, 40 + recentTracks.length * 46), maxHeight: 1200}} className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-cm-border">
                   <TrackTable tracks={sortTracks(recentTracks, recentSort)} loading={recentLoading}

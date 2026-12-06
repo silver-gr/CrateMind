@@ -80,7 +80,7 @@ import type { DJSet, SearchMembership, SoundCloudSummary, SoundCloudTrackDetail,
 
 type SidebarTab = "track" | "crates" | "sets";
 const SIDEBAR_TABS: { value: SidebarTab; label: string; icon: typeof Search }[] = [
-  { value: "track", label: "Κομμάτι", icon: Music2 },
+  { value: "track", label: "Track", icon: Music2 },
   { value: "crates", label: "Crates", icon: Archive },
   { value: "sets", label: "Sets", icon: ListMusic },
 ];
@@ -231,7 +231,7 @@ export default function Library() {
   usePagePanel("left", "Φίλτρα, καλλιτέχνες και ιστορικό", "φίλτρων", facetPanel.open,
     () => { const now = getPref("libraryFacetPanel"); setPref("libraryFacetPanel", { ...now, open: !now.open }); },
     LIBRARY_PANEL_TAB_LABELS.find(item => item.value === facetPanel.tab)?.icon);
-  usePagePanel("right", "Κομμάτι, crates και sets", "στοιχείων κομματιού", !inspectorHidden, () => setInspectorHidden(!inspectorHidden));
+  usePagePanel("right", "Track, crates και sets", "στοιχείων track", !inspectorHidden, () => setInspectorHidden(!inspectorHidden));
 
   // Wide enough, the inspector sits beside the table in the shell's right rail (so beside a dock in the page column it runs to
   // the window's bottom, as in Set Builder); narrower, it stacks under the table in the page. The page's own width leaves out a
@@ -506,7 +506,7 @@ export default function Library() {
       const detail = await api.getTrack(id);
       if (request === selectionRequest.current) setSelected(detail);
     } catch {
-      if (request === selectionRequest.current) toast.error("Δεν ήταν δυνατή η φόρτωση του track.");
+      if (request === selectionRequest.current) toast.error("Δεν ήταν δυνατή η φόρτωση του κομματιού.");
     } finally {
       if (request === selectionRequest.current) setSelectionLoading(false);
     }
@@ -1005,7 +1005,7 @@ export default function Library() {
                 inspectorRef.current?.scrollIntoView({ block: "start" });
                 inspectorRef.current?.focus({ preventScroll: true });
               }}>
-              Κομμάτι
+              Track
             </Button>
           </div>
           <button type="button" aria-label="Εργαλεία συλλογής" title="Εργαλεία συλλογής" aria-expanded={toolsPinned} onClick={() => setToolsPinned(on => !on)}
@@ -1021,7 +1021,7 @@ export default function Library() {
      row before). While a search runs the last count stays (dimmed like the rows it counts); «Φόρτωση…» only on a cold load. */
   const countNote = (
     <span data-track-count className="ml-2 flex min-w-0 items-center gap-1.5 font-normal">
-      <span role="status" aria-label="Σύνολο κομματιών" aria-busy={loading}
+      <span role="status" aria-label="Σύνολο tracks" aria-busy={loading}
         className={cn("truncate whitespace-nowrap text-2xs text-cm-muted", STALE_FADE, loading && STALE_DIM)}>
         {loading && tracks.length === 0 ? "Φόρτωση…" : <>{cut
           ? <span className="tabular-nums text-cm-amber">{countLabel(tracks.length, total)}</span>
@@ -1177,8 +1177,8 @@ export default function Library() {
                 <GlassPanel className="p-4"><p role="status" className="py-6 text-center text-sm text-cm-muted">Φόρτωση track…</p></GlassPanel>
               ) : (
                 <GlassPanel className="p-4">
-                  <EmptyState icon={Search} title="Δεν έχει επιλεγεί track">
-                    Διάλεξε track για να επεξεργαστείς το DJ προφίλ του.
+                  <EmptyState icon={Search} title="Δεν έχει επιλεγεί κομμάτι">
+                    Διάλεξε κομμάτι για να επεξεργαστείς το DJ προφίλ του.
                   </EmptyState>
                 </GlassPanel>
               )}
@@ -1231,7 +1231,7 @@ export default function Library() {
           <LibraryDrawer
             open={drawer === "flow"}
             id="library-flow-drawer"
-            title="Flow Finder"
+            title="Προτάσεις"
             icon={Workflow}
             width={`min(${rightPanelWidth * 2}px, calc(100% - 48px))`}
             onClose={() => setDrawer(null)}

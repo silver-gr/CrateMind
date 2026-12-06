@@ -122,7 +122,7 @@ export function AnalyzeBpmDialog({
             {countError
               || (matched === null
                 ? "Μέτρηση tracks…"
-                : `Θα αναλυθούν ξανά ${matched.toLocaleString("el-GR")} tracks με εύρος ${TEMPO_RANGE_LABELS[range]}. Οι χειροκίνητες τιμές BPM δεν αλλάζουν.`)}
+                : `Θα αναλυθούν ξανά ${matched.toLocaleString("el-GR")} κομμάτια με εύρος ${TEMPO_RANGE_LABELS[range]}. Οι χειροκίνητες τιμές BPM δεν αλλάζουν.`)}
           </DialogDescription>
         </DialogHeader>
         {therapy ? (

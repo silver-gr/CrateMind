@@ -357,8 +357,8 @@ export default function ProfileEditor({
               <div className="grid grid-cols-2 gap-x-1.5 gap-y-1">
                 {playButton}
                 {flowFinder ? (
-                  <Tip text="Flow Finder: προτάσεις για το επόμενο track, με αυτό ως track A">
-                    <Button ref={flowFinder.buttonRef} type="button" size="icon-xs" variant="outline" aria-label="Flow Finder"
+                  <Tip text="Προτάσεις για το επόμενο track, με αυτό ως Track A">
+                    <Button ref={flowFinder.buttonRef} type="button" size="icon-xs" variant="outline" aria-label="Προτάσεις για το επόμενο track"
                       aria-expanded={flowFinder.open} aria-controls={flowFinder.controls} onClick={flowFinder.onToggle}
                       className="w-full text-cm-cyan aria-expanded:border-cm-cyan/50 aria-expanded:bg-cm-cyan/15">
                       <Workflow />
@@ -418,7 +418,7 @@ export default function ProfileEditor({
       {therapy ? (
         <GlassPanel className="min-w-0 space-y-3 p-3">
           <div>
-            <SectionHeader className="mb-2">Αξιολόγηση κομματιού</SectionHeader>
+            <SectionHeader className="mb-2">Αξιολόγηση track</SectionHeader>
             <fieldset>
               <legend className="mb-1.5 text-xs text-cm-muted">Κατάσταση</legend>
               <div className="flex flex-wrap gap-1.5">

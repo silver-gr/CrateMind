@@ -480,7 +480,7 @@ export default function SetBuilder() {
     api.getTrack(rec.track_id).then(detail => {
       if (mixing()) { toast.error("Τρέχει μίξη set — δεν φορτώθηκε"); return; }
       if (!load(deck, detailTrack(detail), { play: false, ifIdle: true })) toast(`Το Deck ${deck} παίζει — δεν φορτώθηκε`);
-    }).catch(() => toast.error("Το track δεν φορτώθηκε"));
+    }).catch(() => toast.error("Το κομμάτι δεν φορτώθηκε"));
   }
 
   async function add(trackId: number) {
@@ -517,7 +517,7 @@ export default function SetBuilder() {
           if (fresh) afterSetMutation({ ok: true, setId: id, tracks: fresh.tracks, transitions: fresh.transitions ?? Object.values(transitions) });
         } catch {
           if (pendingRecommendationTail.current?.setId === id) clearRecommendations();
-          toast.error("Το track προστέθηκε, αλλά δεν ανανεώθηκε το set");
+          toast.error("Το κομμάτι προστέθηκε, αλλά δεν ανανεώθηκε το set");
         }
       }
     } finally {
@@ -537,7 +537,7 @@ export default function SetBuilder() {
       const remaining = rows.filter(row => row.position !== position);
       if (activeSetId.current === id) setRows(current => current.filter(row => row.position !== position));
       let fresh: Awaited<ReturnType<typeof loadSet>> = null;
-      try { fresh = await loadSet(id); } catch { toast.error("Το track αφαιρέθηκε, αλλά δεν ανανεώθηκε το set"); }
+      try { fresh = await loadSet(id); } catch { toast.error("Το κομμάτι αφαιρέθηκε, αλλά δεν ανανεώθηκε το set"); }
       // A running mix of this set follows the committed order (fresh when the refresh succeeded).
       afterSetMutation({ ok: true, setId: id, tracks: fresh?.tracks ?? remaining.map(row => row.track), transitions: fresh?.transitions ?? Object.values(transitions) });
     } catch (error) {
@@ -711,7 +711,7 @@ export default function SetBuilder() {
     if (setId === null) return;
     const r = await api.logSetPlay(setId, {});
     window.dispatchEvent(new Event(PLAY_LOGGED));
-    toast.success(`Καταγράφηκε play για ${r.tracks_logged} tracks`);
+    toast.success(`Καταγράφηκε play για ${r.tracks_logged} κομμάτια`);
     loadSet(setId);
   }
 
@@ -1009,7 +1009,7 @@ export default function SetBuilder() {
                   <Curve values={analysis.energy_curve} min={0} max={10} color="var(--color-cm-chartreuse)" height={64} />
                 )}
                 {libraryProfile === "dj" && (analysis.style_breaks?.length ?? 0) > 0 && (
-                  <p className="text-2xs text-cm-faint">Η γραμμή σπάει όπου το είδος αλλάζει πάνω από ένα σκαλί: η ενέργεια βαθμολογείται μέσα στο είδος κάθε track.</p>
+                  <p className="text-2xs text-cm-faint">Η γραμμή σπάει όπου το είδος αλλάζει πάνω από ένα σκαλί: η ενέργεια βαθμολογείται μέσα στο είδος κάθε κομματιού.</p>
                 )}
                 <div className="grid grid-cols-2 gap-3">
                   <Curve label="BPM" values={analysis.bpm_curve} color="var(--color-cm-blue)" height={28} />
@@ -1061,7 +1061,7 @@ export default function SetBuilder() {
                 selection: selectedTrack ? selectedTrack.title || selectedTrack.file_name || String(selectedTrack.id) : null,
                 last: lastTrack ? lastTrack.title || lastTrack.file_name || String(lastTrack.id) : null,
               }}
-              unavailable={{ playing: playingTrackId === null ? "Δεν παίζει track" : "Το track δεν είναι διαθέσιμο", selection: "Επίλεξε track", last: "Το set είναι άδειο" }}
+              unavailable={{ playing: playingTrackId === null ? "Δεν παίζει κομμάτι" : "Το κομμάτι δεν είναι διαθέσιμο", selection: "Επίλεξε κομμάτι", last: "Το set είναι άδειο" }}
               onChange={selectRecommendationSource} />
             {libraryProfile === "dj" && <EnergyDirectionControl className="mt-3" value={direction} onChange={changeDirection} />}
             {/* The button's own stylesheet sets its margin, so the gap under the source options is this wrapper's. */}
@@ -1114,8 +1114,8 @@ export default function SetBuilder() {
             <SectionHeader>Συμβατότητα key</SectionHeader>
             <KeyWheelSourceControl value={activeWheelSource} keys={wheelKeys} onChange={setKeyWheelSource}
               unavailable={{
-                playing: playingTrackId === null ? "Δεν παίζει track" : !playingTrack ? "Το track δεν είναι διαθέσιμο" : "Χωρίς αναγνωρισμένο key",
-                selection: selectedTrack ? "Χωρίς αναγνωρισμένο key" : "Επίλεξε track",
+                playing: playingTrackId === null ? "Δεν παίζει κομμάτι" : !playingTrack ? "Το κομμάτι δεν είναι διαθέσιμο" : "Χωρίς αναγνωρισμένο key",
+                selection: selectedTrack ? "Χωρίς αναγνωρισμένο key" : "Επίλεξε κομμάτι",
                 last: lastTrack ? "Χωρίς αναγνωρισμένο key" : "Το set είναι άδειο",
               }} />
             {activeWheelSource || setTracks.length > 0 ? (
@@ -1127,11 +1127,11 @@ export default function SetBuilder() {
                       {KEY_WHEEL_SOURCE_LABELS[activeWheelSource]}: {wheelTrack?.title || wheelTrack?.file_name}
                     </div>
                     <span className="font-mono text-cm-cyan">{wheelKeys[activeWheelSource]}</span> — τα τονισμένα ταιριάζουν αρμονικά
-                  </> : "Επίλεξε track με αναγνωρισμένο key για να δεις συμβατότητα."}
+                  </> : "Επίλεξε κομμάτι με αναγνωρισμένο key για να δεις συμβατότητα."}
                 </div>
               </div>
             ) : (
-              <div aria-live="polite" className="mt-3 text-xs text-cm-faint">Πρόσθεσε, επίλεξε ή παίξε track με αναγνωρισμένο key για να δεις το wheel.</div>
+              <div aria-live="polite" className="mt-3 text-xs text-cm-faint">Πρόσθεσε, επίλεξε ή παίξε κομμάτι με αναγνωρισμένο key για να δεις το wheel.</div>
             )}
           </GlassPanel>
         </aside>

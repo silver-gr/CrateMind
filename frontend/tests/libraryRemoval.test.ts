@@ -25,7 +25,7 @@ describe("the dialog's words", () => {
     const missing = removalConfirm({ scope: "missing" }, { count: 12, returning: 0, lost: NOTHING });
     expect(missing.title).toBe("Αφαίρεση από τη συλλογή");
     expect(missing.text).toBe("Θα αφαιρεθούν 12 κομμάτια που τα αρχεία τους λείπουν. Φεύγουν μόνο οι εγγραφές τους από το CrateMind: κανένα αρχείο ήχου δεν σβήνεται, δεν μετακινείται και δεν αλλάζει.");
-    expect(missing.button).toBe("Αφαίρεση 12 κομματιών");
+    expect(missing.button).toBe("Αφαίρεση 12 tracks");
     expect(missing.warning).toBeNull();
     expect(missing.note).toContain("αντίγραφο ασφαλείας");
     expect(missing.note).toContain("δεν αφαιρείται τίποτα");
@@ -37,11 +37,11 @@ describe("the dialog's words", () => {
 
     const one = removalConfirm({ scope: "tracks", track_ids: [7], name: "Astrix – Deep Jungle Walk" }, { count: 1, returning: 0, lost: NOTHING });
     expect(one.text).toBe("Το «Astrix – Deep Jungle Walk» θα αφαιρεθεί από τη συλλογή. Φεύγει μόνο η εγγραφή του από το CrateMind: το αρχείο ήχου δεν σβήνεται, δεν μετακινείται και δεν αλλάζει.");
-    expect(one.button).toBe("Αφαίρεση 1 κομματιού");
+    expect(one.button).toBe("Αφαίρεση 1 track");
     expect(removalConfirm({ scope: "tracks", track_ids: [7] }, { count: 1, returning: 0, lost: NOTHING }).text).toStartWith("Το κομμάτι θα αφαιρεθεί");
     expect(removalConfirm({ scope: "tracks", track_ids: [1, 2, 3] }, { count: 3, returning: 0, lost: NOTHING }).text).toStartWith("Θα αφαιρεθούν 3 κομμάτια από τη συλλογή.");
     expect(removalConfirm({ scope: "missing" }, { count: 1, returning: 0, lost: NOTHING }).text).toStartWith("Θα αφαιρεθεί 1 κομμάτι που το αρχείο του λείπει.");
-    expect(removalConfirm({ scope: "missing" }, { count: 1234, returning: 0, lost: NOTHING }).button).toBe("Αφαίρεση 1.234 κομματιών");
+    expect(removalConfirm({ scope: "missing" }, { count: 1234, returning: 0, lost: NOTHING }).button).toBe("Αφαίρεση 1.234 tracks");
   });
 
   test("what goes with the tracks is named with its real counts, and a zero is left out", () => {

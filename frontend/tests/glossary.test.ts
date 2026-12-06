@@ -85,11 +85,11 @@ describe("the taste profile's entries", () => {
     const rows = queueShortcuts("dj", optionKeyName()).flatMap(section => section.rows);
     const keysOf = (label: string) => rows.filter(row => row.label.startsWith(label)).map(row => row.keys.join(" + "));
     expect(keysOf("ενέργεια")).toEqual(["1–5", `${optionKeyName()} + 1–8`]);
-    expect(byId("energy").act).toContain(`Πλήκτρα 1–5 στο «Χαρακτηρισμός tracks» (${optionKeyName()} + 1–5 όσο ένα deck έχει track)· pads 1–5 της «${PAD_BANK_LABEL.tag}».`);
+    expect(byId("energy").act).toContain(`Πλήκτρα 1–5 στο «Χαρακτηρισμός tracks» (${optionKeyName()} + 1–5 όσο ένα deck έχει κομμάτι)· pads 1–5 της «${PAD_BANK_LABEL.tag}».`);
     expect(keysOf("σκοτεινότητα")).toEqual(["Shift + 1–5"]);
     expect(byId("darkness").act).toContain(`Shift + 1–5· Shift + pads 1–5 της «${PAD_BANK_LABEL.tag}».`);
     expect(keysOf("μελωδία")).toEqual(["6–8", "M", "Shift + M"]);
-    expect(byId("melody").act).toContain(`Πλήκτρα 6–8 στο «Χαρακτηρισμός tracks» (${optionKeyName()} + 6–8 όσο ένα deck έχει track), M για μελωδικό, Shift + M για υφή· pads 6–8 της «${PAD_BANK_LABEL.tag}».`);
+    expect(byId("melody").act).toContain(`Πλήκτρα 6–8 στο «Χαρακτηρισμός tracks» (${optionKeyName()} + 6–8 όσο ένα deck έχει κομμάτι), M για μελωδικό, Shift + M για υφή· pads 6–8 της «${PAD_BANK_LABEL.tag}».`);
     expect(rows.filter(row => ["banger", "εγκεκριμένο", "απόφυγε"].includes(row.label)).map(row => row.keys[0])).toEqual(["W", "A", "X"]);
     expect(byId("status").act).toContain(`Πλήκτρα W, A, X· στον controller pads 1–3 της ομάδας «${PAD_BANK_LABEL.status}» ή Shift + pads 6–8 της «${PAD_BANK_LABEL.tag}».`);
     const roles = queueShortcuts("dj").find(section => section.section === "Ρόλος")!.rows;

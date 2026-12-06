@@ -53,7 +53,7 @@ export const TO_LOAD = -1;
 export const MIX_MESSAGES = {
   notLoaded: MIX_COPY.notLoaded,
   deckChanged: "Η μίξη σταμάτησε: άλλαξε το deck",
-  trackRemoved: "Η μίξη σταμάτησε: το track αφαιρέθηκε από το set",
+  trackRemoved: "Η μίξη σταμάτησε: το κομμάτι αφαιρέθηκε από το set",
   armFailed: "Η μίξη σταμάτησε: η μετάβαση δεν ξεκίνησε εγκαίρως",
   takeover: "Η μίξη σταμάτησε: χειροκίνητος έλεγχος",
 } as const;

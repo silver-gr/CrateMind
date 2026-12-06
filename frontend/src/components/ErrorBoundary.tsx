@@ -115,7 +115,7 @@ export function RootErrorView({ report }: { report: string }) {
       <TriangleAlert className="size-8 text-cm-amber" />
       <h1 className="text-lg font-semibold">Το CrateMind σταμάτησε από σφάλμα</h1>
       <p className="max-w-md text-sm text-cm-muted">
-        Η συλλογή σου δεν επηρεάζεται. Με την επαναφόρτωση το παράθυρο ξεκινά από την αρχή· αν τα decks είχαν tracks,
+        Η συλλογή σου δεν επηρεάζεται. Με την επαναφόρτωση το παράθυρο ξεκινά από την αρχή· αν τα decks είχαν κομμάτια,
         θα σου προτείνει να τα επαναφέρει. Αν το σφάλμα επαναλαμβάνεται, αντίγραψε το κείμενό του και στείλ' το.
       </p>
       <div className="flex flex-wrap justify-center gap-2">

@@ -75,7 +75,7 @@ export function KeyWheel({
         role={marks || pick ? "button" : onSelect ? "radio" : undefined}
         aria-checked={onSelect && !marks && !pick ? isSel : undefined}
         aria-pressed={marks ? (isOut ? "mixed" : isSel) : pick ? isSel : undefined}
-        aria-label={marks ? `${plain}${state}` : pick ? plain : `${plain}, ${(counts[code] || 0).toLocaleString("el-GR")} tracks`}
+        aria-label={marks ? `${plain}${state}` : pick ? plain : `${plain}, ${(counts[code] || 0).toLocaleString("el-GR")} κομμάτια`}
         tabIndex={onSelect ? (code === (selCode ?? "12A") ? 0 : -1) : undefined}
         className={onSelect ? "group cursor-pointer outline-none" : undefined}
         onClick={onSelect ? () => onSelect(code) : undefined}
@@ -95,7 +95,7 @@ export function KeyWheel({
         } : undefined}
         data-key={code}
       >
-        <title>{marks ? `${code} · ${CAMELOT_TO_MUSICAL[code]}${state}` : pick ? `${code} · ${CAMELOT_TO_MUSICAL[code]}` : `${code} · ${CAMELOT_TO_MUSICAL[code]} · ${(counts[code] || 0).toLocaleString("el-GR")} tracks`}</title>
+        <title>{marks ? `${code} · ${CAMELOT_TO_MUSICAL[code]}${state}` : pick ? `${code} · ${CAMELOT_TO_MUSICAL[code]}` : `${code} · ${CAMELOT_TO_MUSICAL[code]} · ${(counts[code] || 0).toLocaleString("el-GR")} κομμάτια`}</title>
         <path
           d={sector(cx, cy, r0, r1, a0, a1)}
           fill={isOut ? "var(--color-cm-rose)" : fill}

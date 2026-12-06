@@ -428,7 +428,7 @@ def _bpm_payload(track: Track) -> dict:
 def _bpm_track(session: Session, track_id: int) -> Track:
     track = session.get(Track, track_id)
     if track is None:
-        raise HTTPException(404, "Το track δεν βρέθηκε")
+        raise HTTPException(404, "Το κομμάτι δεν βρέθηκε")
     return track
 
 

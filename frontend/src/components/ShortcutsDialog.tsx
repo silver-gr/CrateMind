@@ -40,8 +40,8 @@ export default function ShortcutsDialog() {
             <KeyboardHint keys={["⌘", ","]} label="Ρυθμίσεις" />
             <KeyboardHint keys={["⌘", "B"]} label="Μπάρα πλοήγησης: εμφάνιση / απόκρυψη" />
             <KeyboardHint keys={["⌘", "."]} label="Δεξί panel: απόκρυψη / εμφάνιση" />
-            <KeyboardHint keys={["J"]} label="Επόμενο κομμάτι" />
-            <KeyboardHint keys={["K"]} label="Προηγούμενο κομμάτι" />
+            <KeyboardHint keys={["J"]} label="Επόμενο track" />
+            <KeyboardHint keys={["K"]} label="Προηγούμενο track" />
             <KeyboardHint keys={["Esc"]} label="Κλείσιμο διαλόγου" />
             <KeyboardHint keys={["?"]} label="Συντομεύσεις" />
           </div>

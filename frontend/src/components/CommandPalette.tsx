@@ -64,21 +64,21 @@ import {
 } from "../lib/icons";
 
 export const NAV = [
-  { to: "/dashboard", label: "Πίνακας", icon: LayoutDashboard },
+  { to: "/dashboard", label: "Πίνακας", icon: LayoutDashboard, keywords: ["dashboard", "αρχική"] },
   // The page's earlier name and its English one stay as search words.
   { to: "/library", label: "Αρχεία", icon: FileAudio, keywords: ["βιβλιοθήκη", "library", "κομμάτια", "tracks"] },
   { to: "/library?panel=artists", label: "Καλλιτέχνες", icon: UserRound },
-  { to: "/library?tab=crates", label: "Crates", icon: Archive },
-  { to: "/library?tab=sets", label: "Sets / Playlists", icon: ListMusic },
+  { to: "/library?tab=crates", label: "Crates", icon: Archive, keywords: ["memory crates", "αποθηκευμένες αναζητήσεις"] },
+  { to: "/library?tab=sets", label: "Sets", icon: ListMusic, keywords: ["playlists", "λίστες"] },
   { to: "/tag", label: "Χαρακτηρισμός tracks", icon: Tags },
-  { to: "/sets", label: "Χτίσιμο set", icon: ListMusic },
+  { to: "/sets", label: "Χτίσιμο set", icon: ListMusic, keywords: ["set builder", "sets"] },
   { to: "/library?panel=history", label: "Ιστορικό", icon: HistoryIcon },
   // Views of «Αρχεία» (lib/libraryViews.ts), reached by their old addresses, which redirect to the view, so the profile
   // filter below still works on them.
-  { to: "/energy-maps", label: "Energy Maps", icon: BarChart3, keywords: ["ενέργεια", "energy", "χάρτης", "συναίσθημα"] },
-  { to: "/key-harmony", label: "Key & Harmony", icon: KeyRound, keywords: ["τονικότητα", "key", "camelot", "αρμονία"] },
-  { to: "/tag-cloud", label: "Tag Cloud", icon: Hash, keywords: ["ετικέτες", "tags", "σύννεφο"] },
-  { to: "/phrase-finder", label: "Phrase Finder", icon: AudioWaveform, keywords: ["φράσεις", "phrase", "δομή", "structure"] },
+  { to: "/energy-maps", label: "Χάρτες ενέργειας", icon: BarChart3, keywords: ["energy maps", "energy", "ενέργεια", "χάρτης", "συναίσθημα"] },
+  { to: "/key-harmony", label: "Αρμονία", icon: KeyRound, keywords: ["key & harmony", "key", "harmony", "camelot", "τονικότητα", "κλειδί"] },
+  { to: "/tag-cloud", label: "Ετικέτες", icon: Hash, keywords: ["tag cloud", "tags", "σύννεφο"] },
+  { to: "/phrase-finder", label: "Δομή και φράσεις", icon: AudioWaveform, keywords: ["phrase finder", "phrase", "structure"] },
   { to: "/duplicates", label: "Διπλότυπα", icon: Boxes, keywords: ["duplicates", "ίδια", "μετακινημένα"] },
   { to: "/names", label: "Καθαρισμός ονομάτων", icon: Pencil, keywords: ["ονόματα", "names", "καθαρά ονόματα", "τίτλοι"] },
   { to: "/settings", label: "Ρυθμίσεις", icon: SettingsIcon },
@@ -290,7 +290,7 @@ export default function CommandPalette() {
           ))}
         </CommandGroup>
         {tracks.length > 0 && (
-          <CommandGroup heading="Κομμάτια" forceMount>
+          <CommandGroup heading="Tracks" forceMount>
             {tracks.flatMap(track => (["A", "B"] as const).map(deck => (
               // forceMount: the library search already matched these rows; cmdk's own filter would drop most of them.
               <CommandItem key={`${track.id}-${deck}`} value={`track-${track.id}-${deck}`} forceMount onSelect={() => loadTrack(deck, track)}>

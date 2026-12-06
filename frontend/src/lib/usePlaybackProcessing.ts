@@ -75,7 +75,7 @@ export function usePlaybackProcessing(audioRef: RefObject<MediaLike | null>, tra
   const parts: string[] = [];
   if (autoGain) {
     if (pending) parts.push("Auto Gain: μέτρηση έντασης…");
-    else if (unavailable || result?.status === "unavailable") parts.push("Auto Gain: μη διαθέσιμο για αυτό το track");
+    else if (unavailable || result?.status === "unavailable") parts.push("Auto Gain: μη διαθέσιμο για αυτό το κομμάτι");
     else if (result?.status === "silent") parts.push("Auto Gain: σιωπηλό αρχείο, χωρίς ενίσχυση");
     else if (result && engine.active) parts.push(`Auto Gain: ${gainDb > 0 ? "+" : ""}${gainDb.toFixed(1)} dB`);
   }

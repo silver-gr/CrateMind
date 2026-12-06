@@ -58,11 +58,11 @@ describe("oldProfileFields", () => {
     expect(counts({ transition_role: "safe_blend" }, "transition_role")).toBeNull();
     expect(counts({ transition_role: "DRAMATIC_CUT" }, "transition_role")).toBeNull();
     expect(oldProfileFields({ transition_role: "safe_blend" }).map(field => field.value)).toEqual(["ασφαλές blend"]);
-    expect(counts({ transition_role: "bridge" }, "transition_role")).toBe("μετρά ως «γέφυρα» στις προτάσεις, όσο το track δεν έχει ρόλο");
-    expect(counts({ transition_role: "Bridge", set_role: "" }, "transition_role")).toBe("μετρά ως «γέφυρα» στις προτάσεις, όσο το track δεν έχει ρόλο");
+    expect(counts({ transition_role: "bridge" }, "transition_role")).toBe("μετρά ως «γέφυρα» στις προτάσεις, όσο το κομμάτι δεν έχει ρόλο");
+    expect(counts({ transition_role: "Bridge", set_role: "" }, "transition_role")).toBe("μετρά ως «γέφυρα» στις προτάσεις, όσο το κομμάτι δεν έχει ρόλο");
     expect(counts({ transition_role: "bridge", set_role: "closer" }, "transition_role")).toBeNull();
     expect(counts({ transition_role: "bridge", set_role: "peak" }, "transition_role")).toBeNull();
-    expect(counts({ transition_role: "bridge, safe_blend" }, "transition_role")).toBe("μετρά ως «γέφυρα» στις προτάσεις, όσο το track δεν έχει ρόλο");
+    expect(counts({ transition_role: "bridge, safe_blend" }, "transition_role")).toBe("μετρά ως «γέφυρα» στις προτάσεις, όσο το κομμάτι δεν έχει ρόλο");
     expect(counts({ transition_role: "bridge,safe_blend", set_role: "reset" }, "transition_role")).toBeNull();
     expect(counts({ transition_role: "tempo_bridge" }, "transition_role")).toBeNull();
     expect(counts({ can_cut_into: true }, "can_cut_into")).toContain("το προφίλ επιτρέπει cut");

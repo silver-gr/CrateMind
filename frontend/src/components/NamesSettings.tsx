@@ -117,7 +117,7 @@ export function NamesSettingsView({
       {error && <p role="alert" className="px-4 py-1.5 text-xs text-cm-rose">{error}</p>}
 
       <div className="px-4 pt-2 pb-1.5">
-        <p className="pb-1 text-xs text-cm-muted">Κομμάτια</p>
+        <p className="pb-1 text-xs text-cm-muted">Tracks</p>
         <ul className="grid w-full grid-cols-3 gap-x-8 gap-y-1 text-ui">
           {countRows(status).map(row => (
             <li key={row.status} className="flex min-w-0 items-baseline justify-between gap-3">

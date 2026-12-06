@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { Disc3 } from "../../lib/icons";
 
-export function CatalogLoading({title, description = "Ανάγνωση κομματιών και μεταδεδομένων…"}: {title: string; description?: string}) {
+export function CatalogLoading({title, description = "Ανάγνωση tracks και μεταδεδομένων…"}: {title: string; description?: string}) {
  const id = useId();
  return (<div role="status" aria-live="polite" className="flex h-full min-h-[420px] w-full flex-col items-center justify-center p-6 text-center select-none">
             {/* 250x250 Animated Deck / Celestial Turntable Element */}

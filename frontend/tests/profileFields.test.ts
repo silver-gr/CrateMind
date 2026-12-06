@@ -64,7 +64,7 @@ test("the track card's buttons stand in one block with the sub-genre: two column
   const block = editor.slice(editor.indexOf('<div data-track-actions className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-2">'),
     editor.indexOf('<div className="mt-3 space-y-2.5 border-t border-cm-border pt-3">'));
   // Left: the sub-genre under its caption. Right: play and Flow Finder on the caption's line, the deck loads on the field's.
-  const order = ["<DjTrackFacts detail={detail}", "{playButton}", 'aria-label="Flow Finder"', '{deckButton("A")}', '{deckButton("B")}'].map(part => block.indexOf(part));
+  const order = ["<DjTrackFacts detail={detail}", "{playButton}", 'aria-label="Προτάσεις για το επόμενο track"', '{deckButton("A")}', '{deckButton("B")}'].map(part => block.indexOf(part));
   expect(order.every(at => at >= 0)).toBe(true);
   expect([...order].sort((x, y) => x - y)).toEqual(order);
   // Play is an icon with its name in a tooltip; the deck loads are «→ A» and «→ B» with their full names as tooltips.
@@ -73,7 +73,7 @@ test("the track card's buttons stand in one block with the sub-genre: two column
   expect(editor).not.toContain("→ Deck A");
   // Flow Finder is lit by aria-expanded while its drawer is open, and no longer stands beside the title.
   expect(block).toContain("aria-expanded={flowFinder.open} aria-controls={flowFinder.controls} onClick={flowFinder.onToggle}");
-  expect(editor.match(/aria-label="Flow Finder"/g)).toHaveLength(1);
+  expect(editor.match(/aria-label="Προτάσεις για το επόμενο track"/g)).toHaveLength(1);
   // The set button is gone from the card, and so is the hairline above the block: the one under it closes it.
   expect(editor).not.toContain("Πρόσθεσε στο ενεργό set");
   expect(readFileSync(new URL("../src/components/DjRatingPanel.tsx", import.meta.url), "utf8")).toContain('<div data-track-facts className="min-w-0 [&_label>div:first-child]:h-6">');

@@ -91,7 +91,7 @@ def test_scan_analyzes_only_new_tracks_and_reports_duplicate_skips(db, tmp_path,
 
 def test_scan_warnings_come_last_after_the_analysis_and_rebuild_notes(db, monkeypatch):
     job = worker.create_job(db, "scan")
-    warning = "/lib: λείπουν 30 από τα 40 tracks του φακέλου, δεν σημειώθηκε κανένα ότι λείπει"
+    warning = "/lib: λείπουν 30 από τα 40 κομμάτια του φακέλου, δεν σημειώθηκε κανένα ότι λείπει"
     monkeypatch.setattr(worker.scanner, "scan", lambda *a, **k: {
         "added": 1, "updated": 0, "unchanged": 0, "missing": 0, "added_track_ids": [1], "warnings": [warning]})
     monkeypatch.setattr(worker, "_analyze_scan_additions", lambda *a: {"analyzed": 1, "failed": 0})

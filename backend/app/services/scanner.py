@@ -418,7 +418,7 @@ def _mark_missing(session: Session, safe_roots: list[Path], seen_paths: dict[str
             gone[root].append(track)
     for root, lost in gone.items():
         if not allow_mass_missing and known[root] >= MASS_MISSING_MIN_TRACKS and len(lost) * 2 > known[root]:
-            warnings.append(f"{root}: λείπουν {len(lost)} από τα {known[root]} tracks του φακέλου, {MASS_MISSING_NOTE}"
+            warnings.append(f"{root}: λείπουν {len(lost)} από τα {known[root]} κομμάτια του φακέλου, {MASS_MISSING_NOTE}"
                             " (έλεγξε ότι ο δίσκος ή ο φάκελος είναι συνδεδεμένος)")
             continue
         for track in lost:

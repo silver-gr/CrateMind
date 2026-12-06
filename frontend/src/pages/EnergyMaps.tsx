@@ -54,7 +54,7 @@ const ROLES: { code: string }[] = [...ROLE_VALUES, ...OLD_ROLE_VALUES].map((code
 const COPY = {
   dj: {
     subtitle: "Κατανομή ενέργειας & σκοταδιού — ακριβείς μετρήσεις",
-    empty: "Δεν υπάρχουν tracks ακόμη. Κάνε σάρωση ή εισαγωγή και βαθμολόγησε ενέργεια & σκοτάδι για να γεμίσουν οι χάρτες.",
+    empty: "Δεν υπάρχουν κομμάτια ακόμη. Κάνε σάρωση ή εισαγωγή και βαθμολόγησε ενέργεια & σκοτάδι για να γεμίσουν οι χάρτες.",
     tiles: ["Με ενέργεια", "Με σκοτάδι", "Χωρίς χαρακτηρισμό"],
     gauges: ["Ενέργεια", "Σκοτάδι"],
     energyTitle: "Κατανομή ενέργειας",
@@ -66,7 +66,7 @@ const COPY = {
   },
   therapy: {
     subtitle: "Κατανομή διέγερσης & συναισθηματικού σθένους — ακριβείς μετρήσεις",
-    empty: "Δεν υπάρχουν tracks ακόμη. Κάνε σάρωση ή εισαγωγή και ταξινόμησε διέγερση & σθένος για να γεμίσουν οι χάρτες.",
+    empty: "Δεν υπάρχουν κομμάτια ακόμη. Κάνε σάρωση ή εισαγωγή και ταξινόμησε διέγερση & σθένος για να γεμίσουν οι χάρτες.",
     tiles: ["Με διέγερση", "Με σθένος", "Χωρίς χαρακτηρισμό"],
     gauges: ["Διέγερση", "Σθένος"],
     energyTitle: "Κατανομή διέγερσης",
@@ -368,10 +368,10 @@ function MapGrid({
                   key={`c-${r[0]}-${c[0]}`}
                   type="button"
                   onClick={() => onSelect(axes.cellQuery(c, r))}
-                  title={`${colWord} ${colText(c, cIdx)} · ${rowWord} ${rowText(r, rIdx)} → ${count} tracks`}
+                  title={`${colWord} ${colText(c, cIdx)} · ${rowWord} ${rowText(r, rIdx)} → ${count} κομμάτια`}
                   aria-label={cols.names && rows.names
-                    ? `${cols.label} ${cols.names[cIdx]}, ${rowWord} ${rows.names[rIdx]}: ${count} tracks`
-                    : `${cols.label} ${c[0]} έως ${c[1]}, ${rowWord} ${r[0]} έως ${r[1]}: ${count} tracks`}
+                    ? `${cols.label} ${cols.names[cIdx]}, ${rowWord} ${rows.names[rIdx]}: ${count} κομμάτια`
+                    : `${cols.label} ${c[0]} έως ${c[1]}, ${rowWord} ${r[0]} έως ${r[1]}: ${count} κομμάτια`}
                   className="grid aspect-square place-items-center rounded-md border border-[var(--cm-heat-line)] font-mono text-xs tabular-nums text-[var(--cm-heat-ink)] transition hover:brightness-150 light:hover:brightness-95 hover:border-cm-cyan/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan/50"
                   style={{ background: fill }}
                 >

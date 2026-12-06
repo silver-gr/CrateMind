@@ -23,7 +23,7 @@ test("the grouped list is a listbox of two named groups whose options carry the 
   expect(html).toMatch(/^<div role="listbox" id="l" aria-label="Προτάσεις αναζήτησης">/);
   expect(html.match(/role="group"/g)).toHaveLength(2);
   expect(html).toContain('<div role="group" aria-labelledby="l-artist"><div id="l-artist" role="presentation" class="micro-label px-2 pt-1.5 pb-1 text-cm-faint">Καλλιτέχνες</div>');
-  expect(html).toContain('<div role="group" aria-labelledby="l-track"><div id="l-track" role="presentation" class="micro-label px-2 pt-1.5 pb-1 text-cm-faint">Κομμάτια</div>');
+  expect(html).toContain('<div role="group" aria-labelledby="l-track"><div id="l-track" role="presentation" class="micro-label px-2 pt-1.5 pb-1 text-cm-faint">Tracks</div>');
   expect([...html.matchAll(/role="option" id="(l-\d)" aria-selected="(true|false)"/g)].map(m => [m[1], m[2]]))
     .toEqual([["l-0", "false"], ["l-1", "true"], ["l-2", "false"], ["l-3", "false"]]);
   // Artists come before tracks in the markup, as in the options: the arrows walk the list top to bottom.
@@ -126,7 +126,7 @@ test("tracks offered for their artist's name stand in a third group, with the ma
     <SuggestionListbox id="l" label="Προτάσεις αναζήτησης" grouped options={options} active={-1} onActive={none} onLeave={none} onPick={none} />,
   );
   expect(html.match(/role="group"/g)).toHaveLength(3);
-  expect(html).toContain('<div id="l-by" role="presentation" class="micro-label px-2 pt-1.5 pb-1 text-cm-faint">Κομμάτια των καλλιτεχνών</div>');
+  expect(html).toContain('<div id="l-by" role="presentation" class="micro-label px-2 pt-1.5 pb-1 text-cm-faint">Tracks των καλλιτεχνών</div>');
   // The groups keep the options' order, so the arrows still walk top to bottom.
   expect(html.indexOf('id="l-1"')).toBeLessThan(html.indexOf('id="l-by"'));
   expect(html.indexOf('id="l-by"')).toBeLessThan(html.indexOf('id="l-2"'));

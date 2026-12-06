@@ -61,7 +61,7 @@ export const MENU_REASONS = {
   mix: "τρέχει μίξη set",
   playing: "παίζει",
   noActiveSet: "κανένα ενεργό set",
-  editing: "ανοιχτό στην καρτέλα Κομμάτι",
+  editing: "ανοιχτό στην καρτέλα Track",
   noBpm: "χωρίς BPM",
   noArtist: "χωρίς καλλιτέχνη",
 } as const;
@@ -153,9 +153,9 @@ export function trackMenuEntries(track: Track, ctx: TrackMenuContext, placeItems
     },
     analyze && { type: "item", icon: Activity, label: "Ανάλυση BPM…", onSelect: () => analyze([track]) },
     SEPARATOR,
-    flowFinder && ctx.profile === "dj" && { type: "item", icon: Workflow, label: "Flow Finder από εδώ", onSelect: () => flowFinder(track) },
+    flowFinder && ctx.profile === "dj" && { type: "item", icon: Workflow, label: "Προτάσεις από εδώ", onSelect: () => flowFinder(track) },
     openArtist && !(artist && ctx.artistFiltered?.(artist)) && {
-      type: "item", icon: UserRound, label: "Κομμάτια του καλλιτέχνη",
+      type: "item", icon: UserRound, label: "Tracks του καλλιτέχνη",
       ...disabledBy(!artist && MENU_REASONS.noArtist), onSelect: () => openArtist(artist),
     },
     reveal && { type: "item", icon: Folder, label: "Εμφάνιση στον φάκελο", ...disabledBy(missing), onSelect: () => reveal(track) },

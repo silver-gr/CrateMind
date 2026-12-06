@@ -126,7 +126,7 @@ export default function PhraseFinder({ rows, rowsLoading, onQuery, onOpenTrack }
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {trackMenuDialogs}
-      <ViewHead title="Phrase Finder" count={mapsCurrent ? `${measured} από ${tracks.length} με δομή` : null}
+      <ViewHead title="Δομή και φράσεις" count={mapsCurrent ? `${measured} από ${tracks.length} με δομή` : null}
         subtitle="Πού αλλάζει κάθε κομμάτι: μέρη με και χωρίς μπάσο, και φράσεις των 8 bars μετρημένες από εκεί που μπαίνει το μπάσο."
         actions={<GlossaryLink id="phrase" />} />
       {/* Stacked in a narrow box (two equal halves); side by side from a 768 px box (the view's own width, not the
@@ -136,13 +136,13 @@ export default function PhraseFinder({ rows, rowsLoading, onQuery, onOpenTrack }
           never takes its height from the flex chain: in the Mac app's WebKit the nested columns did not hold their
           height and the lists ran on under the decks. */}
       <div className="flex min-h-0 flex-1 flex-col @3xl/view:flex-row">
-        <section aria-label="Κομμάτια" className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 px-6 @3xl/view:w-[clamp(340px,40%,600px)] @3xl/view:flex-none">
+        <section aria-label="Tracks" className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 px-6 @3xl/view:w-[clamp(340px,40%,600px)] @3xl/view:flex-none">
           {note && <p role="note" className="text-2xs leading-4 text-cm-muted">{note}</p>}
           {failed && <p role="alert" className="text-xs leading-5 text-cm-rose">Δεν φορτώθηκαν οι δομές των κομματιών. Δοκίμασε ξανά σε λίγο.</p>}
           {/* A hairline closes the fixed part; it sits outside the scroller, whose fade would mask it. */}
           <div data-list-edge className="relative min-h-0 flex-1 border-t border-cm-border">
           <div className="scroll-fade-y absolute inset-0 overflow-y-auto pb-24" aria-busy={rowsLoading || !mapsCurrent}>
-            {rows.length === 0 && rowsLoading ? <LoadingLine label="Φόρτωση κομματιών…" className="py-8" />
+            {rows.length === 0 && rowsLoading ? <LoadingLine label="Φόρτωση tracks…" className="py-8" />
               : rows.length === 0 ? (
                 // An empty library says how to add music; with tracks in it, the search matched nothing.
                 <EmptyLibraryGate>
@@ -184,7 +184,7 @@ export default function PhraseFinder({ rows, rowsLoading, onQuery, onOpenTrack }
 
         {/* A full-height panel like the Library's and Set Builder's: a hairline, a fixed head and a fading scroll. Stacked,
             it takes the lower half and shows only once a track is chosen. Its end clears the Library's floating buttons. */}
-        <section aria-label="Δομή κομματιού" className={cn("min-h-0 min-w-0 flex-1 flex-col border-t border-cm-border bg-cm-bg-2/40 @3xl/view:border-t-0 @3xl/view:border-l",
+        <section aria-label="Δομή track" className={cn("min-h-0 min-w-0 flex-1 flex-col border-t border-cm-border bg-cm-bg-2/40 @3xl/view:border-t-0 @3xl/view:border-l",
           selected ? "flex" : "hidden @3xl/view:flex")}>
           {!selected ? (
             <div className="relative min-h-0 flex-1">

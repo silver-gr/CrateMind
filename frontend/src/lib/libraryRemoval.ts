@@ -28,9 +28,9 @@ export function tracksText(n: number): string {
   return n === 1 ? "1 κομμάτι" : `${count(n)} κομμάτια`;
 }
 
-/** Genitive, for «Αφαίρεση 12 κομματιών». */
+/** The button's count: «Αφαίρεση 12 tracks». */
 function ofTracks(n: number): string {
-  return n === 1 ? "1 κομματιού" : `${count(n)} κομματιών`;
+  return n === 1 ? "1 track" : `${count(n)} tracks`;
 }
 
 const FILES_STAY = "Φεύγουν μόνο οι εγγραφές τους από το CrateMind: κανένα αρχείο ήχου δεν σβήνεται, δεν μετακινείται και δεν αλλάζει.";

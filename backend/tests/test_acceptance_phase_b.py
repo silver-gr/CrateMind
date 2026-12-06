@@ -45,10 +45,10 @@ from tests import tempo_signals as ts
 
 SR = aa.SAMPLE_RATE
 BUSY = "Εκτελείται ήδη άλλη εργασία"
-NO_TRACKS = "Δεν βρέθηκαν tracks για ανάλυση"
+NO_TRACKS = "Δεν βρέθηκαν κομμάτια για ανάλυση"
 NO_BPM = "Δεν υπάρχει BPM για αλλαγή"
 OUT_OF_BOUNDS = "Το BPM βγαίνει εκτός ορίων"
-NOT_FOUND = "Το track δεν βρέθηκε"
+NOT_FOUND = "Το κομμάτι δεν βρέθηκε"
 PSY_METHOD = "librosa-onset-multilag-v2@133-286"
 PSY_FALLBACK = "ffmpeg+onset-autocorr-v1@133-286"
 THERAPY_METHOD = "librosa-onset-wide-v1@40-240"

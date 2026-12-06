@@ -110,7 +110,7 @@ export function useSetTrackAddition() {
         cancelButton.current?.focus();
       }}>
         <DialogHeader>
-          <DialogTitle>Το track υπάρχει ήδη στο set</DialogTitle>
+          <DialogTitle>Το κομμάτι υπάρχει ήδη στο set</DialogTitle>
           <DialogDescription>
             Το «{duplicate?.track}» υπάρχει ήδη στο «{duplicate?.set}». Θέλεις να το προσθέσεις ξανά;
           </DialogDescription>
@@ -127,7 +127,7 @@ export function useSetTrackAddition() {
         repeatsCancelButton.current?.focus();
       }}>
         <DialogHeader>
-          <DialogTitle>Κάποια tracks υπάρχουν ήδη στο set</DialogTitle>
+          <DialogTitle>Κάποια κομμάτια υπάρχουν ήδη στο set</DialogTitle>
           <DialogDescription>
             {repeats?.count} από τα {repeats?.total} υπάρχουν ήδη στο «{repeats?.set}».
           </DialogDescription>

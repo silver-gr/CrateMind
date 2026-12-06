@@ -51,7 +51,7 @@ describe("describeSetStory", () => {
     expect(text.chapters[1]).toEqual({
       title: "Κεφάλαιο 2 · tracks 9–16 · από το ~55′",
       entry: "Άλμα 200 → 146 BPM (3:4).",
-      body: "Περίπου 55′ σταθερά στα 145–150 BPM, βασικό key 8A (4 από 8), 3 tracks του Virtuanoise, 1 dB πιο δυνατά από το προηγούμενο.",
+      body: "Περίπου 55′ σταθερά στα 145–150 BPM, βασικό key 8A (4 από 8), 3 κομμάτια του Virtuanoise, 1 dB πιο δυνατά από το προηγούμενο.",
       drift: null,
     });
   });
@@ -83,10 +83,10 @@ describe("describeSetStory", () => {
       parentheses: [{ row: 3, chapter: 0, bpm: 200, before_bpm: 148, after_bpm: 146 }],
     }));
     expect(text.notes).toEqual([
-      "2 tracks χωρίς BPM δεν μετρήθηκαν.",
-      "Παρένθεση στο track 4: 200 BPM ανάμεσα σε δύο tracks της ζώνης 145–150.",
-      "1 track με μισό ή διπλό tempo μετρήθηκε στο tempo του set.",
-      "Σε 1 track λείπει η διάρκεια, οπότε οι χρόνοι βγαίνουν μικρότεροι.",
+      "2 κομμάτια χωρίς BPM δεν μετρήθηκαν.",
+      "Παρένθεση στο κομμάτι 4: 200 BPM ανάμεσα σε δύο κομμάτια της ζώνης 145–150.",
+      "1 κομμάτι με μισό ή διπλό tempo μετρήθηκε στο tempo του set.",
+      "Σε 1 κομμάτι λείπει η διάρκεια, οπότε οι χρόνοι βγαίνουν μικρότεροι.",
       "Πάνω από 4 ώρες: μοιάζει με crate· η αφήγηση μόνο περιγράφει.",
     ]);
   });
@@ -105,10 +105,10 @@ describe("describeSetStory", () => {
       summary: "Το set είναι άδειο.", chapters: [], notes: [],
     });
     const none = describeSetStory(reading({ track_count: 2, chapters: [], unknown: { bpm: 2, duration: 0 } }));
-    expect(none.summary).toBe("Κανένα track δεν έχει BPM, οπότε δεν βγαίνουν κεφάλαια.");
-    expect(none.notes).toEqual(["2 tracks χωρίς BPM δεν μετρήθηκαν."]);
+    expect(none.summary).toBe("Κανένα κομμάτι δεν έχει BPM, οπότε δεν βγαίνουν κεφάλαια.");
+    expect(none.notes).toEqual(["2 κομμάτια χωρίς BPM δεν μετρήθηκαν."]);
     const two = describeSetStory(reading({ track_count: 2, chapters: [chapter({ kind: "wander", last_row: 1 })] }));
-    expect(two.summary).toBe("Λίγα tracks ακόμη: τα κεφάλαια φαίνονται από 3 tracks και πάνω.");
+    expect(two.summary).toBe("Λίγα κομμάτια ακόμη: τα κεφάλαια φαίνονται από 3 κομμάτια και πάνω.");
     expect(two.chapters).toEqual([]);
   });
 });

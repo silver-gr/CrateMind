@@ -84,7 +84,7 @@ describe("energyMapAxes", () => {
     expect(axes.cols.label).toBe("Ενέργεια");
     expect(axes.cols.legend).toBe("← χαμηλή ενέργεια · υψηλή ενέργεια →");
     expect(axes.rows.legend).toBe("↑ βαθύ σκοτάδι");
-    expect(energyMapTitle("dj")).toBe("Energy Maps");
+    expect(energyMapTitle("dj")).toBe("Χάρτες ενέργειας");
     expect(energyMapTitle("therapy")).toBe("Χάρτης συναισθήματος");
   });
 });

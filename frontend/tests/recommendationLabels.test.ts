@@ -16,7 +16,7 @@ test("rounding tempo does not round unrelated recommendation values", () => {
 
 test("a failed new-track analysis reads fully in Greek in the scan message", () => {
   expect(translateJobMessage("added 5, updated 0, unchanged 2, missing 0, skipped duplicates 0 (new-track analysis failed)"))
-    .toBe("Προστέθηκαν: 5, Ενημερώθηκαν: 0, Αμετάβλητα: 2, Λείπουν: 0, Παραλείφθηκαν διπλότυπα: 0 (η ανάλυση νέων tracks απέτυχε)");
+    .toBe("Προστέθηκαν: 5, Ενημερώθηκαν: 0, Αμετάβλητα: 2, Λείπουν: 0, Παραλείφθηκαν διπλότυπα: 0 (η ανάλυση νέων κομματιών απέτυχε)");
 });
 
 test("an identity anchor never shows its raw method key", () => {

@@ -135,8 +135,8 @@ export type AnalysisPending = { new: number; outdated: number };
 /** One calm sentence for the tracks «BPM + Key · μόνο νέα» would take; null when none waits. */
 export function waitingText({ new: fresh, outdated }: AnalysisPending): string | null {
   const count = (n: number) => n.toLocaleString("el-GR");
-  const news = fresh === 1 ? "1 νέο track" : `${count(fresh)} νέα tracks`;
-  const olds = `${outdated === 1 ? "1 track" : `${count(outdated)} tracks`} με ελλιπή ή παλιότερη ανάλυση`;
+  const news = fresh === 1 ? "1 νέο κομμάτι" : `${count(fresh)} νέα κομμάτια`;
+  const olds = `${outdated === 1 ? "1 κομμάτι" : `${count(outdated)} κομμάτια`} με ελλιπή ή παλιότερη ανάλυση`;
   if (fresh <= 0 && outdated <= 0) return null;
   const verb = fresh + outdated === 1 ? "Περιμένει ανάλυση" : "Περιμένουν ανάλυση";
   return `${verb}: ${fresh > 0 && outdated > 0 ? `${news} και ${olds}` : fresh > 0 ? news : olds}.`;

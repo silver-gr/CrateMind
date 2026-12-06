@@ -11,7 +11,7 @@ export const MAX_COLUMN_WIDTH = 640;
  * minimum, except where `minWidth` lets a column shrink further: the title column by 120px, the bar columns by 40px.
  */
 export const LIBRARY_COLUMNS = [
-  { id: "track", label: "Κομμάτι", width: 381, minWidth: 261, sortKey: "title" },
+  { id: "track", label: "Track", width: 381, minWidth: 261, sortKey: "title" },
   { id: "status", label: "Κατάσταση", width: 122, sortKey: "status" },
   // Right after the status since 2026-12-04 (the owner's): a filled pill, then an outlined one.
   { id: "role", label: "Ρόλος", width: 98, sortKey: "role" },

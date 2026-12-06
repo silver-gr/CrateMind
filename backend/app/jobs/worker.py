@@ -394,7 +394,7 @@ _RESUME = "Ό,τι έμεινε από την ανάλυση το συμπληρ
 
 
 def _stopped_in_analysis(job: Job) -> str:
-    return (f"{SCAN_STOPPED} στην ανάλυση των νέων tracks (βήμα {job.processed} από {job.total}). "
+    return (f"{SCAN_STOPPED} στην ανάλυση των νέων κομματιών (βήμα {job.processed} από {job.total}). "
             f"Όσα αναλύθηκαν κρατήθηκαν. {_RESUME}")
 
 
@@ -403,13 +403,13 @@ def _away_note(result: dict) -> str:
     reach: which folder, how many tracks were left as they were, and what to do. Greek; never holds "; " inside."""
     away = sorted((result.get("unreachable") or {}).items(), key=lambda item: -item[1])
     parts = [f"; {folder}: ο φάκελος δεν είναι διαθέσιμος και "
-             + ("1 track έμεινε" if count == 1 else f"{count} tracks έμειναν")
+             + ("1 κομμάτι έμεινε" if count == 1 else f"{count} κομμάτια έμειναν")
              + " χωρίς ανάλυση (σύνδεσε τον δίσκο και τρέξε «BPM + Key · μόνο νέα»)" for folder, count in away[:3]]
     if len(away) > 3:
         left = sum(count for _folder, count in away[3:])
-        parts.append(f"; άλλοι {len(away) - 3} φάκελοι δεν είναι διαθέσιμοι ({left} tracks χωρίς ανάλυση)")
+        parts.append(f"; άλλοι {len(away) - 3} φάκελοι δεν είναι διαθέσιμοι ({left} κομμάτια χωρίς ανάλυση)")
     if odd := result.get("unresolved"):                    # no folder is away: nothing to connect
-        parts.append("; " + ("1 track έμεινε" if odd == 1 else f"{odd} tracks έμειναν") + " χωρίς ανάλυση γιατί η διαδρομή"
+        parts.append("; " + ("1 κομμάτι έμεινε" if odd == 1 else f"{odd} κομμάτια έμειναν") + " χωρίς ανάλυση γιατί η διαδρομή"
                      " του αρχείου δεν βρέθηκε μέσα στους φακέλους μουσικής (δες τους στις Ρυθμίσεις)")
     return "".join(parts)
 
@@ -472,9 +472,9 @@ def _run_scan(job_id: int, roots: Optional[list[str]], mode: str = "full", tempo
         stopped = ""
         if stats.get("stopped") or (added_ids and _scan_stop.is_set()):
             # Nothing was marked missing by a walk that did not finish; the new tracks wait for «μόνο νέα».
-            stopped = (f"{SCAN_STOPPED} στα {stats['scanned']} αρχεία. Όσα διαβάστηκαν κρατήθηκαν και κανένα track δεν"
+            stopped = (f"{SCAN_STOPPED} στα {stats['scanned']} αρχεία. Όσα διαβάστηκαν κρατήθηκαν και κανένα κομμάτι δεν"
                        f" σημειώθηκε ότι λείπει. Τρέξε ξανά τη σάρωση για τα υπόλοιπα. {_RESUME}" if stats.get("stopped")
-                       else f"{SCAN_STOPPED} πριν από την ανάλυση των νέων tracks. {_RESUME}")
+                       else f"{SCAN_STOPPED} πριν από την ανάλυση των νέων κομματιών. {_RESUME}")
         elif added_ids:
             try:
                 job.message = f"analyzing {len(added_ids)} new tracks"

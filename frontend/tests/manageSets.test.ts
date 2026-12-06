@@ -46,8 +46,8 @@ describe("bulk delete", () => {
   });
 
   test("messages say the tracks stay in the library", () => {
-    expect(deleteSetsMessage(1)).toBe("Το set θα διαγραφεί μαζί με τις μεταβάσεις του. Τα tracks μένουν στη συλλογή.");
-    expect(deleteSetsMessage(3)).toBe("Τα 3 sets θα διαγραφούν μαζί με τις μεταβάσεις τους. Τα tracks μένουν στη συλλογή.");
+    expect(deleteSetsMessage(1)).toBe("Το set θα διαγραφεί μαζί με τις μεταβάσεις του. Τα κομμάτια μένουν στη συλλογή.");
+    expect(deleteSetsMessage(3)).toBe("Τα 3 sets θα διαγραφούν μαζί με τις μεταβάσεις τους. Τα κομμάτια μένουν στη συλλογή.");
     expect(deleteSetsSummary({ deleted: [{ id: 1, title: "A" }], failed: [] })).toEqual({ ok: true, title: "Διαγράφηκε 1 set" });
   });
 });

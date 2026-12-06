@@ -45,8 +45,8 @@ export function syncFold(bpm: number, target: number, fits: (fold: SyncFold) => 
 export function foldNote(fold: SyncFold): { label: string; title: string } | null {
   if (fold === 1) return null;
   return fold === 0.5
-    ? { label: "÷2", title: "Sync ÷2: το BPM αυτού του track είναι γραμμένο στο διπλάσιο από του άλλου deck. Το Sync ταιριάζει το μισό του, ώστε το track να παίζει κανονικά και όχι στη μισή ταχύτητα." }
-    : { label: "×2", title: "Sync ×2: το BPM αυτού του track είναι γραμμένο στο μισό από του άλλου deck. Το Sync ταιριάζει το διπλάσιό του, ώστε το track να παίζει κανονικά και όχι στη διπλή ταχύτητα." };
+    ? { label: "÷2", title: "Sync ÷2: το BPM αυτού του κομματιού είναι γραμμένο στο διπλάσιο από του άλλου deck. Το Sync ταιριάζει το μισό του, ώστε το κομμάτι να παίζει κανονικά και όχι στη μισή ταχύτητα." }
+    : { label: "×2", title: "Sync ×2: το BPM αυτού του κομματιού είναι γραμμένο στο μισό από του άλλου deck. Το Sync ταιριάζει το διπλάσιό του, ώστε το κομμάτι να παίζει κανονικά και όχι στη διπλή ταχύτητα." };
 }
 
 export type SyncPlan = { ok: true; plan: PitchPlan; fold: SyncFold } | { ok: false; reason: "no-bpm" | "out-of-range" };

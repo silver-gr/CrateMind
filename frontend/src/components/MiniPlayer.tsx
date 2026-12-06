@@ -355,7 +355,7 @@ export default function MiniPlayer({
     const m = mediaRef.current;
     if (!twoDeck || !current || !m || m === engineRef.current || m.paused || reloadToastShown || isEngineUnavailable()) return;
     reloadToastShown = true;
-    toast("Φόρτωσε ξανά το track για pitch/key lock.");
+    toast("Φόρτωσε ξανά το κομμάτι για pitch/key lock.");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [twoDeck]);
 
@@ -424,7 +424,7 @@ export default function MiniPlayer({
   function announceNoPitch() {
     if (pitchToastShown) return;
     pitchToastShown = true;
-    toast("Pitch/key lock μη διαθέσιμα για αυτό το track — παίζει στο αρχικό tempo.");
+    toast("Pitch/key lock μη διαθέσιμα για αυτό το κομμάτι — παίζει στο αρχικό tempo.");
   }
 
   // A failed engine load (decode, size, worklet) retries the same track on the element at its original tempo.
@@ -535,15 +535,15 @@ export default function MiniPlayer({
   function loopCommand(op: LoopOp) {
     const engine = engineRef.current;
     if (!engine || mediaRef.current !== engine || !hasCurrentSource(engine)) {
-      if (mediaRef.current !== engine) toast("Φόρτωσε ξανά το track για loop");
+      if (mediaRef.current !== engine) toast("Φόρτωσε ξανά το κομμάτι για loop");
       return;
     }
     const plan = planLoop(op, { position: engine.currentTime, duration: engine.duration, bpm: deckBpm, loop: engine.loop, beats: loopBeatsRef.current, grid: quantGrid() });
-    if (!plan.ok) { toast(plan.reason === "no-bpm" ? "Loop: λείπει το BPM." : plan.reason === "limit" ? "Loop: όρια 1/8 – 32 beats." : "Loop: δεν χωράει στο track."); return; }
+    if (!plan.ok) { toast(plan.reason === "no-bpm" ? "Loop: λείπει το BPM." : plan.reason === "limit" ? "Loop: όρια 1/8 – 32 beats." : "Loop: δεν χωράει στο κομμάτι."); return; }
     if (plan.kind === "clear") engine.clearLoop();
     else if (plan.kind === "beats") loopBeatsRef.current = plan.beats;
     else if (engine.setLoop(plan.loop.start, plan.loop.end)) loopBeatsRef.current = plan.beats;
-    else toast("Loop: δεν χωράει στο track.");
+    else toast("Loop: δεν χωράει στο κομμάτι.");
     setLoopBeats(loopBeatsRef.current); setLooping(engine.loop !== null);
     // A loop moved on a paused deck changes no state above, so nothing would draw the lane's band again.
     deckDrawRef.current?.();
@@ -551,7 +551,7 @@ export default function MiniPlayer({
   // Pitch features need the stretch engine; an element deck is pinned at rate 1.
   function pitchEngineReady(): boolean {
     if (twoDeckRef.current && mediaRef.current != null && mediaRef.current === engineRef.current) return true;
-    toast("Φόρτωσε ξανά το track για pitch");
+    toast("Φόρτωσε ξανά το κομμάτι για pitch");
     return false;
   }
   /** Sync toggles the lock: this deck takes the other deck's tempo and beats and keeps following it (lockTick). */
@@ -742,7 +742,7 @@ export default function MiniPlayer({
     } catch {
       seekPendingRef.current = false;
       setSeeking(false);
-      toast.error("Δεν έγινε η μετακίνηση στο track.");
+      toast.error("Δεν έγινε η μετακίνηση στο κομμάτι.");
     }
   }
 
@@ -951,7 +951,7 @@ export default function MiniPlayer({
         {audio}
         <Headphones className={cn("text-cm-faint shrink-0", isTall ? "h-5 w-5" : "h-4 w-4")} />
         <span className={cn("text-cm-faint", isTall ? "text-sm" : "text-xs")}>
-          {deck === "B" ? "Deck B άδειο — σύρε εδώ ένα track ή φόρτωσε (Load 2)." : "Σύρε εδώ ένα track ή διάλεξε track για ακρόαση."}
+          {deck === "B" ? "Deck B άδειο — σύρε εδώ ένα κομμάτι ή φόρτωσε (Load 2)." : "Σύρε εδώ ένα κομμάτι ή διάλεξε κομμάτι για ακρόαση."}
         </span>
         {dropOverlay}
       </div>
@@ -1027,7 +1027,7 @@ export default function MiniPlayer({
   const syncButton = (
     <Tip text={syncNote ? syncNote.title : "Sync: κλειδώνει tempo και beats στο άλλο deck. Ξαναπάτα για να το αφήσεις."}>
     <button type="button" disabled={!onEngine} onClick={e => { if (!e.ctrlKey) syncDeck(); }} aria-label={`Sync Deck ${deck}${syncNote ? ` ${syncNote.label}` : ""}`} aria-pressed={locked}
-      title={!onEngine ? "Φόρτωσε ξανά το track για Sync" : undefined}
+      title={!onEngine ? "Φόρτωσε ξανά το κομμάτι για Sync" : undefined}
       className={cn("flex h-8 shrink-0 items-center rounded-lg border px-2.5 font-mono text-2xs font-semibold tracking-[0.06em] outline-none @max-[260px]/deckinfo:px-2 @max-[215px]/deckinfo:px-1.5 transition-[color,background-color,border-color,scale] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-cm-cyan disabled:opacity-40 motion-safe:enabled:active:scale-[0.96]",
         locked ? "border-[color-mix(in_oklch,var(--deck)_60%,transparent)] bg-[color-mix(in_oklch,var(--deck)_24%,transparent)] text-[var(--deck)]"
           : "border-cm-line/30 bg-cm-contrast/8 text-cm-text/85 enabled:hover:border-cm-line/50 enabled:hover:text-cm-text")}>

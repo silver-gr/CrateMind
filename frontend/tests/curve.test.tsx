@@ -43,7 +43,7 @@ describe("Curve", () => {
     expect(page).toContain('<Curve values={analysis.energy_curve.map(value => bandOf("energy", value))} min={1} max={5} breaks={analysis.style_breaks}');
     expect(page).toContain('values={analysis.darkness_curve.map(value => bandOf("darkness", value))} min={1} max={5}');
     expect(page).toContain('<Curve values={analysis.energy_curve} min={0} max={10} color="var(--color-cm-chartreuse)" height={64} />');
-    expect(page).toContain("Η γραμμή σπάει όπου το είδος αλλάζει πάνω από ένα σκαλί: η ενέργεια βαθμολογείται μέσα στο είδος κάθε track.");
+    expect(page).toContain("Η γραμμή σπάει όπου το είδος αλλάζει πάνω από ένα σκαλί: η ενέργεια βαθμολογείται μέσα στο είδος κάθε κομματιού.");
     expect(page.match(/breaks=\{/g)).toHaveLength(1); // the darkness and BPM lines never break
   });
 });

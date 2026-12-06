@@ -51,7 +51,7 @@ export default function SetStoryPanel({ setId, refreshKey }: { setId: number | n
             </ul>
           )}
           {text.chapters.length > 0 && (
-            <p className="text-2xs text-cm-faint">Οι χρόνοι είναι περίπου: στη μίξη τα tracks πατάνε το ένα πάνω στο άλλο.</p>
+            <p className="text-2xs text-cm-faint">Οι χρόνοι είναι περίπου: στη μίξη τα κομμάτια πατάνε το ένα πάνω στο άλλο.</p>
           )}
         </div>
       )}

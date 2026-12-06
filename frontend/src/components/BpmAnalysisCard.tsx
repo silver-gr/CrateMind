@@ -90,7 +90,7 @@ export function BpmAnalysisCard({ job, busy, canAnalyze, onRunAnalyze }: Props) 
     try {
       const next = await api.recomputeBpmConsensus();
       setSummary(next);
-      toast.success(`Επανυπολογίστηκε consensus για ${metric(next.total)} tracks`);
+      toast.success(`Επανυπολογίστηκε consensus για ${metric(next.total)} κομμάτια`);
       if (drawerOpen) await loadReview(0);
     } catch (error) {
       toast.error((error as Error).message);

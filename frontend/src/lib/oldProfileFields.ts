@@ -34,7 +34,7 @@ const text = (value: string) => valueLabel(value);
 // switches). Nothing reads the tempo-bridge number, and Auto no longer reads safe_blend / dramatic_cut.
 function transitionRoleCounts(value: string, profile: Partial<Profile>): string | null {
   const isBridge = roleParts(value).some(part => part.toLowerCase() === "bridge");
-  return isBridge && roleParts(profile.set_role).length === 0 ? "μετρά ως «γέφυρα» στις προτάσεις, όσο το track δεν έχει ρόλο" : null;
+  return isBridge && roleParts(profile.set_role).length === 0 ? "μετρά ως «γέφυρα» στις προτάσεις, όσο το κομμάτι δεν έχει ρόλο" : null;
 }
 
 const ROWS: Row[] = [

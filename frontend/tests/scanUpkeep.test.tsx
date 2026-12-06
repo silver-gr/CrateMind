@@ -76,12 +76,12 @@ describe("«Διακοπή» on a scan", () => {
     expect(scanPhase(analysing)).toBe("analysis");
     expect(scanProgressText(walk)).toBe("Διαβάζει τους φακέλους: 1.240 αρχεία ως τώρα.");
     expect(scanProgressText({ ...walk, processed: 0 })).toBe("Διαβάζει τους φακέλους.");
-    expect(scanProgressText(analysing, "απομένουν περίπου 25 λεπτά")).toBe("Αναλύει τα νέα tracks: 41 από 100 βήματα, απομένουν περίπου 25 λεπτά.");
-    expect(scanProgressText({ ...analysing, message: DECK_PAUSE }, "x")).toBe("Η ανάλυση των νέων tracks περιμένει όσο παίζουν τα decks (41 από 100 βήματα).");
+    expect(scanProgressText(analysing, "απομένουν περίπου 25 λεπτά")).toBe("Αναλύει τα νέα κομμάτια: 41 από 100 βήματα, απομένουν περίπου 25 λεπτά.");
+    expect(scanProgressText({ ...analysing, message: DECK_PAUSE }, "x")).toBe("Η ανάλυση των νέων κομματιών περιμένει όσο παίζουν τα decks (41 από 100 βήματα).");
     const row = renderToStaticMarkup(createElement(ScanStopRow, { job: walk }));
     expect(row).toContain("Σάρωση σε εξέλιξη");
     expect(row).toContain("Διακοπή");
-    expect(row).toContain("κανένα track δεν σημειώνεται ότι λείπει");
+    expect(row).toContain("κανένα κομμάτι δεν σημειώνεται ότι λείπει");
     expect(renderToStaticMarkup(createElement(ScanStopRow, { job: { ...walk, status: "done" } }))).toBe("");
     expect(renderToStaticMarkup(createElement(ScanStopRow, { job: { ...walk, kind: "analyze" } }))).toBe("");
     expect(read("../src/pages/Settings.tsx")).toContain("<ScanStopRow job={job} />");
@@ -90,13 +90,13 @@ describe("«Διακοπή» on a scan", () => {
   test("a stopped scan's message reads as stopped, keeps its Greek head and has its counts translated", () => {
     const worker = read("../../backend/app/jobs/worker.py");
     expect(worker).toContain('SCAN_STOPPED = "Διακόπηκε η σάρωση"');
-    const message = "Διακόπηκε η σάρωση στην ανάλυση των νέων tracks (βήμα 3 από 8). Όσα αναλύθηκαν κρατήθηκαν. Ό,τι έμεινε από την ανάλυση το συμπληρώνει το «BPM + Key · μόνο νέα» · added 2, updated 0, unchanged 5, missing 0, skipped duplicates 0, analyzed 1, analysis failed 0; /Volumes/X: missing-file detection skipped (library volume is not mounted: /Volumes/X)";
+    const message = "Διακόπηκε η σάρωση στην ανάλυση των νέων κομματιών (βήμα 3 από 8). Όσα αναλύθηκαν κρατήθηκαν. Ό,τι έμεινε από την ανάλυση το συμπληρώνει το «BPM + Key · μόνο νέα» · added 2, updated 0, unchanged 5, missing 0, skipped duplicates 0, analyzed 1, analysis failed 0; /Volumes/X: missing-file detection skipped (library volume is not mounted: /Volumes/X)";
     expect(wasStopped({ status: "done", message })).toBe(true);
     expect(jobMark({ status: "done", processed: 3, total: 8, message }).status).toBe("cancelled");
     expect(scanMissingCount(message)).toBe(0);
     expect(translateJobMessage(message)).toBe(
-      "Διακόπηκε η σάρωση στην ανάλυση των νέων tracks (βήμα 3 από 8). Όσα αναλύθηκαν κρατήθηκαν. Ό,τι έμεινε από την ανάλυση το συμπληρώνει το «BPM + Key · μόνο νέα» · Προστέθηκαν: 2, Ενημερώθηκαν: 0, Αμετάβλητα: 5, Λείπουν: 0, Παραλείφθηκαν διπλότυπα: 0, Αναλύθηκαν: 1, Αποτυχίες ανάλυσης: 0; /Volumes/X: δεν ελέγχθηκε για αρχεία που λείπουν (ο φάκελος ή ο δίσκος δεν είναι συνδεδεμένος)");
-    const walked = "Διακόπηκε η σάρωση στα 300 αρχεία. Όσα διαβάστηκαν κρατήθηκαν και κανένα track δεν σημειώθηκε ότι λείπει. Τρέξε ξανά τη σάρωση για τα υπόλοιπα. Ό,τι έμεινε από την ανάλυση το συμπληρώνει το «BPM + Key · μόνο νέα» · added 4, updated 0, unchanged 296, missing 0, skipped duplicates 0";
+      "Διακόπηκε η σάρωση στην ανάλυση των νέων κομματιών (βήμα 3 από 8). Όσα αναλύθηκαν κρατήθηκαν. Ό,τι έμεινε από την ανάλυση το συμπληρώνει το «BPM + Key · μόνο νέα» · Προστέθηκαν: 2, Ενημερώθηκαν: 0, Αμετάβλητα: 5, Λείπουν: 0, Παραλείφθηκαν διπλότυπα: 0, Αναλύθηκαν: 1, Αποτυχίες ανάλυσης: 0; /Volumes/X: δεν ελέγχθηκε για αρχεία που λείπουν (ο φάκελος ή ο δίσκος δεν είναι συνδεδεμένος)");
+    const walked = "Διακόπηκε η σάρωση στα 300 αρχεία. Όσα διαβάστηκαν κρατήθηκαν και κανένα κομμάτι δεν σημειώθηκε ότι λείπει. Τρέξε ξανά τη σάρωση για τα υπόλοιπα. Ό,τι έμεινε από την ανάλυση το συμπληρώνει το «BPM + Key · μόνο νέα» · added 4, updated 0, unchanged 296, missing 0, skipped duplicates 0";
     expect(translateJobMessage(walked)).toEndWith("το «BPM + Key · μόνο νέα» · Προστέθηκαν: 4, Ενημερώθηκαν: 0, Αμετάβλητα: 296, Λείπουν: 0, Παραλείφθηκαν διπλότυπα: 0");
   });
 });
@@ -114,9 +114,9 @@ describe("a music folder that is away", () => {
   });
 
   test("the backend's Greek parts pass through whole", () => {
-    const away = "; /Volumes/USB: ο φάκελος δεν είναι διαθέσιμος και 12 tracks έμειναν χωρίς ανάλυση (σύνδεσε τον δίσκο και τρέξε «BPM + Key · μόνο νέα»)";
+    const away = "; /Volumes/USB: ο φάκελος δεν είναι διαθέσιμος και 12 κομμάτια έμειναν χωρίς ανάλυση (σύνδεσε τον δίσκο και τρέξε «BPM + Key · μόνο νέα»)";
     expect(translateJobMessage(`analyzed 3, failed 12, loudness 3${away}`)).toBe(`Αναλύθηκαν: 3, Απέτυχαν: 12, Μέτρηση LUFS: 3${away}`);
-    const odd = "; 3 tracks έμειναν χωρίς ανάλυση γιατί η διαδρομή του αρχείου δεν βρέθηκε μέσα στους φακέλους μουσικής (δες τους στις Ρυθμίσεις)";
+    const odd = "; 3 κομμάτια έμειναν χωρίς ανάλυση γιατί η διαδρομή του αρχείου δεν βρέθηκε μέσα στους φακέλους μουσικής (δες τους στις Ρυθμίσεις)";
     expect(translateJobMessage(`analyzed 3, failed 0${away}${odd}`)).toBe(`Αναλύθηκαν: 3, Απέτυχαν: 0${away}${odd}`);
     const scan = "; /Volumes/USB: ο φάκελος δεν είναι συνδεδεμένος και δεν σαρώθηκε";
     expect(translateJobMessage(`added 0, updated 0, unchanged 3, missing 0, skipped duplicates 0${scan}`)).toEndWith(scan);
@@ -166,10 +166,10 @@ describe("time left", () => {
 describe("the Library", () => {
   test("the line about waiting tracks is one sentence, and none when nothing waits", () => {
     expect(waitingText({ new: 0, outdated: 0 })).toBeNull();
-    expect(waitingText({ new: 1, outdated: 0 })).toBe("Περιμένει ανάλυση: 1 νέο track.");
-    expect(waitingText({ new: 1200, outdated: 0 })).toBe("Περιμένουν ανάλυση: 1.200 νέα tracks.");
-    expect(waitingText({ new: 0, outdated: 1 })).toBe("Περιμένει ανάλυση: 1 track με ελλιπή ή παλιότερη ανάλυση.");
-    expect(waitingText({ new: 3, outdated: 4278 })).toBe("Περιμένουν ανάλυση: 3 νέα tracks και 4.278 tracks με ελλιπή ή παλιότερη ανάλυση.");
+    expect(waitingText({ new: 1, outdated: 0 })).toBe("Περιμένει ανάλυση: 1 νέο κομμάτι.");
+    expect(waitingText({ new: 1200, outdated: 0 })).toBe("Περιμένουν ανάλυση: 1.200 νέα κομμάτια.");
+    expect(waitingText({ new: 0, outdated: 1 })).toBe("Περιμένει ανάλυση: 1 κομμάτι με ελλιπή ή παλιότερη ανάλυση.");
+    expect(waitingText({ new: 3, outdated: 4278 })).toBe("Περιμένουν ανάλυση: 3 νέα κομμάτια και 4.278 κομμάτια με ελλιπή ή παλιότερη ανάλυση.");
   });
 
   test("the line asks once per visit and after a job ends, hides while a job runs, and never claims on a failed read", () => {

@@ -135,7 +135,7 @@ export default function PlayHistory() {
                   <thead>
                     <tr className="border-b border-cm-contrast/10 text-left micro-caption text-cm-faint">
                       <th scope="col" className="w-8 py-2 pr-2 font-semibold">#</th>
-                      <th scope="col" className="py-2 pr-3 font-semibold">Κομμάτι</th>
+                      <th scope="col" className="py-2 pr-3 font-semibold">Track</th>
                       <th scope="col" className="py-2 pr-3 text-right font-semibold">BPM</th>
                       <th scope="col" className="py-2 pr-3 font-semibold">Key</th>
                       <th scope="col" className="py-2 pr-3 font-semibold">Έναρξη</th>

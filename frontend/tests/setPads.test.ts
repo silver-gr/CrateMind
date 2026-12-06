@@ -56,16 +56,16 @@ describe("Shift + pads 1-5: the transition's rating", () => {
   test("writes the pair previous → this track with the rating, says so and tells Set Builder", async () => {
     const { io, log } = fake();
     expect(await ratePreviousTransition("B", 4, io)).toBe(true);
-    expect(log).toEqual(["note 10->20 4", "ok: Μετάβαση από «Track 10» στο track του Deck B: 4/5", "emit"]);
+    expect(log).toEqual(["note 10->20 4", "ok: Μετάβαση από «Track 10» στο κομμάτι του Deck B: 4/5", "emit"]);
   });
   test("no previous track, no track on the deck, or a rating outside 1-5: a toast (or nothing) and no write", async () => {
     const none = fake({ plays: async () => [] });
     expect(await ratePreviousTransition("A", 5, none.io)).toBe(false);
     expect(none.log).toHaveLength(1);
-    expect(none.log[0]).toStartWith("info: Βαθμολογία μετάβασης: το ιστορικό δεν έχει προηγούμενο track");
+    expect(none.log[0]).toStartWith("info: Βαθμολογία μετάβασης: το ιστορικό δεν έχει προηγούμενο κομμάτι");
     const empty = fake({ trackId: () => null });
     expect(await ratePreviousTransition("A", 5, empty.io)).toBe(false);
-    expect(empty.log).toEqual(["info: Βαθμολογία μετάβασης: το Deck A δεν έχει track."]);
+    expect(empty.log).toEqual(["info: Βαθμολογία μετάβασης: το Deck A δεν έχει κομμάτι."]);
     for (const rating of [0, 6, 2.5]) { const bad = fake(); expect(await ratePreviousTransition("A", rating, bad.io)).toBe(false); expect(bad.log).toEqual([]); }
   });
   test("a deck loaded again while the history was read gets no note; a failed write says so in Greek", async () => {
@@ -83,7 +83,7 @@ describe("Shift + pad 6: the deck's track to the active set", () => {
   test("adds it at the end and says where", async () => {
     const { io, log } = fake();
     expect(await addDeckTrackToActiveSet("A", io)).toBe(true);
-    expect(log).toEqual(["add 20 to 7", "ok: Το track του Deck A προστέθηκε στο τέλος του «Σάββατο»"]);
+    expect(log).toEqual(["add 20 to 7", "ok: Το κομμάτι του Deck A προστέθηκε στο τέλος του «Σάββατο»"]);
   });
   test("no active set, a track already in the set, or no track: a toast and no write", async () => {
     const noSet = fake({ activeSet: () => null });
@@ -91,10 +91,10 @@ describe("Shift + pad 6: the deck's track to the active set", () => {
     expect(noSet.log).toEqual(["info: Προσθήκη στο set: διάλεξε πρώτα «Ενεργό set» στα Αρχεία. Δεν γράφτηκε τίποτα."]);
     const there = fake({ setTrackIds: async () => [3, 20] });
     expect(await addDeckTrackToActiveSet("B", there.io)).toBe(false);
-    expect(there.log).toEqual(["info: Το track του Deck B υπάρχει ήδη στο «Σάββατο». Δεν προστέθηκε ξανά."]);
+    expect(there.log).toEqual(["info: Το κομμάτι του Deck B υπάρχει ήδη στο «Σάββατο». Δεν προστέθηκε ξανά."]);
     const empty = fake({ trackId: () => null });
     expect(await addDeckTrackToActiveSet("A", empty.io)).toBe(false);
-    expect(empty.log).toEqual(["info: Προσθήκη στο set: το Deck A δεν έχει track."]);
+    expect(empty.log).toEqual(["info: Προσθήκη στο set: το Deck A δεν έχει κομμάτι."]);
     const gone = fake({ setTrackIds: async () => { throw new Error("404"); } });
     expect(await addDeckTrackToActiveSet("A", gone.io)).toBe(false);
     expect(gone.log).toEqual(["error: Δεν ήταν δυνατή η προσθήκη στο set"]);

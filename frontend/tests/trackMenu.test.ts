@@ -45,7 +45,7 @@ describe("track menu", () => {
       "Ακρόαση", "Φόρτωση στο Deck A", "Φόρτωση στο Deck B",
       "—", "Προσθήκη στο «Open»", "Προσθήκη σε set",
       "—", "Επεξεργασία προφίλ", "Κατάσταση", "BPM", "Ανάλυση BPM…",
-      "—", "Flow Finder από εδώ", "Κομμάτια του καλλιτέχνη", "Εμφάνιση στον φάκελο", "Αντιγραφή",
+      "—", "Προτάσεις από εδώ", "Tracks του καλλιτέχνη", "Εμφάνιση στον φάκελο", "Αντιγραφή",
     ]);
   });
 
@@ -178,17 +178,17 @@ describe("track menu", () => {
   });
 
   test("Flow Finder is DJ only", () => {
-    expect(labels(trackMenuEntries(track(), context({ profile: "therapy" })))).not.toContain("Flow Finder από εδώ");
+    expect(labels(trackMenuEntries(track(), context({ profile: "therapy" })))).not.toContain("Προτάσεις από εδώ");
   });
 
   test("the artist's tracks: disabled without an artist, hidden when the query already filters this artist", () => {
     const calls: Calls = [];
-    select(find(trackMenuEntries(track({ artist: " Astrix " }), context({}, calls)), "Κομμάτια του καλλιτέχνη"));
+    select(find(trackMenuEntries(track({ artist: " Astrix " }), context({}, calls)), "Tracks του καλλιτέχνη"));
     expect(calls).toEqual([{ name: "openArtist", args: ["Astrix"] }]);
-    expect(state(find(trackMenuEntries(track({ artist: null }), context()), "Κομμάτια του καλλιτέχνη")))
+    expect(state(find(trackMenuEntries(track({ artist: null }), context()), "Tracks του καλλιτέχνη")))
       .toEqual({ disabled: true, reason: MENU_REASONS.noArtist });
     const filtered = trackMenuEntries(track(), context({ artistFiltered: artist => artist === "Astrix" }));
-    expect(labels(filtered)).not.toContain("Κομμάτια του καλλιτέχνη");
+    expect(labels(filtered)).not.toContain("Tracks του καλλιτέχνη");
   });
 
   test("«Αντιγραφή» copies artist – title, the file name and the full path", () => {

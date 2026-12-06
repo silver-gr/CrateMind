@@ -69,7 +69,7 @@ describe("Settings › Συλλογή › «Αφαίρεση από τη συλ�
     expect(folders).toContain("const held = root.enabled ? 0 : heldTracks[root.root_key] ?? 0;");
     expect(folders).toContain("{held > 0 && <Button");
     expect(folders).toContain('removal.request({ scope: "folder", root_key: root.root_key, path: root.logical_prefix })');
-    expect(folders).toContain("Αφαίρεση κομματιών…");
+    expect(folders).toContain("Αφαίρεση tracks…");
     expect(folders).toContain("του μένουν στη συλλογή και δεν παίζουν.");
   });
 

@@ -6,7 +6,7 @@ import { MAXIMIZER_BUILT } from "../lib/audio/maximizer";
 import { MaximizerControls } from "./MaximizerControls";
 import { SettingToggle } from "./settings/SettingRow";
 
-const AUTO_GAIN_HELP = "Εξισορροπεί την ένταση μεταξύ tracks. Η πρώτη μέτρηση αποθηκεύεται για την επόμενη ακρόαση.";
+const AUTO_GAIN_HELP = "Εξισορροπεί την ένταση μεταξύ κομματιών. Η πρώτη μέτρηση αποθηκεύεται για την επόμενη ακρόαση.";
 const LIMITER_HELP = "Περιορίζει τις κορυφές της έντασης κατά την αναπαραγωγή.";
 
 /**

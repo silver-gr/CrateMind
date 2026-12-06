@@ -271,7 +271,7 @@ export default function TaggingQueue() {
   });
   // The right panel hides from its own button and its handle, and shows again from the top bar.
   const [panelHidden, setPanelHidden] = usePref("tagPanelHidden");
-  usePagePanel("right", "Πληκτρολόγιο και στοιχεία κομματιού", "πλαϊνού panel", !panelHidden, () => setPanelHidden(!panelHidden));
+  usePagePanel("right", "Πληκτρολόγιο και στοιχεία track", "πλαϊνού panel", !panelHidden, () => setPanelHidden(!panelHidden));
 
   // Pages of QUEUE_PAGE by keyset (after = last loaded id), so tagging that shrinks
   // the queue never skips a track. Shuffle loads every page first, then shuffles once.
@@ -610,7 +610,7 @@ export default function TaggingQueue() {
   // Celebrate only a queue confirmed empty after a write on this page (flash), never a cold load or a load in flight.
   const emptyQueue = (
     <EmptyState icon={CheckCircle2} title="Άδεια ουρά" celebrate={flash !== "" && (queueTotal === 0 || (tracks.length > 0 && !current))} className="w-full">
-      Δεν μένει track για χαρακτηρισμό εδώ.
+      Δεν μένει κομμάτι για χαρακτηρισμό εδώ.
     </EmptyState>
   );
 
@@ -620,7 +620,7 @@ export default function TaggingQueue() {
       <PageHeader
         icon={Tags}
         title="Χαρακτηρισμός tracks"
-        subtitle="Δώσε σε κάθε track τις τιμές του, γρήγορα και με το πληκτρολόγιο."
+        subtitle="Δώσε σε κάθε κομμάτι τις τιμές του, γρήγορα και με το πληκτρολόγιο."
         actions={
         <div className="flex flex-wrap items-center gap-4">
           <div className="min-w-36">
@@ -637,7 +637,7 @@ export default function TaggingQueue() {
               </div>
             )}
             <div className="mt-1 text-right font-mono text-2xs tabular-nums text-cm-faint">
-              {current ? `Κομμάτι ${counts.position}` : "—"}
+              {current ? `Track ${counts.position}` : "—"}
               {progress ? ` · ${progressLine(progress.done, progress.total)}` : ""}
             </div>
           </div>
@@ -1040,7 +1040,7 @@ export default function TaggingQueue() {
               <GlassPanel className="p-4">
                 <div className="mb-2 flex items-center gap-2 micro-label text-cm-faint">
                   <Activity className="h-3.5 w-3.5" />
-                  Στοιχεία κομματιού
+                  Στοιχεία track
                 </div>
                 <div className="divide-y divide-cm-contrast/6">
                   {trackFacts(current, profile, keyFormat, therapy, measuredRows).map((f) => (

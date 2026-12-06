@@ -58,7 +58,7 @@ function KeySelection({ code, counts, onSelect, onShow }: {
             <button
               type="button"
               onClick={() => onSelect(neighbor)}
-              aria-label={`${neighbor}, ${CAMELOT_TO_MUSICAL[neighbor]}, ${NEIGHBOR_LABELS[i]}, ${fmt(counts[neighbor] ?? 0)} tracks`}
+              aria-label={`${neighbor}, ${CAMELOT_TO_MUSICAL[neighbor]}, ${NEIGHBOR_LABELS[i]}, ${fmt(counts[neighbor] ?? 0)} κομμάτια`}
               className="flex min-h-16 w-full items-center gap-3 rounded-md px-1 py-3 text-left transition-colors hover:bg-cm-cyan/5 focus-visible:outline-2 focus-visible:outline-cm-cyan"
             >
               <span className="w-10 shrink-0 font-mono text-base font-semibold text-cm-cyan">{neighbor}</span>
@@ -121,9 +121,9 @@ export default function KeyHarmony({ query, onQuery }: LibraryViewProps) {
     <div className="flex min-h-0 flex-1 flex-col" aria-busy={loading}>
       <ViewHead
         className="mx-auto w-full max-w-7xl"
-        title="Key & Harmony"
+        title="Αρμονία"
         subtitle={scoped
-          ? `Τα keys των tracks της αναζήτησης. Καθάρισε την αναζήτηση για όλη τη συλλογή.${queryHasLimit(query) ? ` ${LIMIT_NOTE}` : ""}`
+          ? `Τα keys των κομματιών της αναζήτησης. Καθάρισε την αναζήτηση για όλη τη συλλογή.${queryHasLimit(query) ? ` ${LIMIT_NOTE}` : ""}`
           : "Εξερεύνησε τα keys σου και βρες αρμονικά ταιριάσματα."}
         actions={<>
           <GlossaryLink id="key" />
@@ -156,7 +156,7 @@ export default function KeyHarmony({ query, onQuery }: LibraryViewProps) {
               <LoadingLine label="Φόρτωση κατανομής keys…" />
             ) : stats && stats.total === 0 && scoped ? (
               // A search that matches nothing is not an empty library.
-              <EmptyState icon={KeyRound} title="Κανένα track δεν ταιριάζει με την αναζήτηση">
+              <EmptyState icon={KeyRound} title="Κανένα κομμάτι δεν ταιριάζει με την αναζήτηση">
                 Άλλαξε ή καθάρισε την αναζήτηση για να δεις τα keys της συλλογής.
               </EmptyState>
             ) : stats && stats.total === 0 ? (
@@ -172,7 +172,7 @@ export default function KeyHarmony({ query, onQuery }: LibraryViewProps) {
               <EmptyState icon={KeyRound} title="Δεν βρέθηκαν αναγνωρίσιμα keys" action={
                 <SettingsLink to="/settings?section=analysis" className={buttonVariants({ variant: "outline" })}>Άνοιγμα ρυθμίσεων</SettingsLink>
               }>
-                {`Διαβάζουμε key από τα metadata ή την ανάλυση ήχου. Χωρίς key: ${fmt(stats.missing)} tracks. Μη αναγνωρίσιμες τιμές: ${fmt(stats.unrecognized)}. Μπορείς να ξεκινήσεις ανάλυση από τις ρυθμίσεις.`}
+                {`Διαβάζουμε key από τα metadata ή την ανάλυση ήχου. Χωρίς key: ${fmt(stats.missing)} κομμάτια. Μη αναγνωρίσιμες τιμές: ${fmt(stats.unrecognized)}. Μπορείς να ξεκινήσεις ανάλυση από τις ρυθμίσεις.`}
               </EmptyState>
             ) : stats && (
               <>
@@ -193,7 +193,7 @@ export default function KeyHarmony({ query, onQuery }: LibraryViewProps) {
                   <GlassPanel strong className="min-w-0 p-4 @xl/view:p-5">
                     <SectionHeader right={<span className="text-xs text-cm-muted">{fmt(distinct)} από 24 keys</span>}>Τροχός Camelot</SectionHeader>
                     <p id="wheel-instructions" className="mb-4 text-sm text-cm-muted">
-                      Διάλεξε key για να δεις τα tracks και τους αρμονικούς γείτονές του.
+                      Διάλεξε key για να δεις τα κομμάτια και τους αρμονικούς γείτονές του.
                     </p>
                     <div className="mx-auto max-w-[400px]">
                       <KeyWheel counts={stats.counts} selected={selected} onSelect={setSelected} size={400} className="h-auto w-full" />
@@ -202,7 +202,7 @@ export default function KeyHarmony({ query, onQuery }: LibraryViewProps) {
                       <span>A · Minor (εσωτερικά)</span><span>B · Major (εξωτερικά)</span>
                     </div>
                     <p className="mt-3 text-center text-xs leading-relaxed text-cm-muted">
-                      Φωτεινότητα = πλήθος tracks. Το επιλεγμένο key έχει παχύ περίγραμμα, οι γείτονες διακεκομμένο.
+                      Φωτεινότητα = πλήθος κομματιών. Το επιλεγμένο key έχει παχύ περίγραμμα, οι γείτονες διακεκομμένο.
                     </p>
                   </GlassPanel>
 

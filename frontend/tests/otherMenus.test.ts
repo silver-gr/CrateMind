@@ -38,7 +38,7 @@ describe("set menu", () => {
     const calls: Calls = [];
     const rec = recorder(calls);
     const entries = setMenuEntries(actions({ open: rec("open"), active: { checked: true, toggle: rec("active") } }, calls));
-    expect(labels(entries)).toEqual(["Άνοιγμα στο Set Builder", "Ενεργό set", "—", "Εξαγωγή", "Μετονομασία…", "Δημιουργία αντιγράφου", "—", "Διαγραφή set…"]);
+    expect(labels(entries)).toEqual(["Άνοιγμα στο «Χτίσιμο set»", "Ενεργό set", "—", "Εξαγωγή", "Μετονομασία…", "Δημιουργία αντιγράφου", "—", "Διαγραφή set…"]);
     expect(find(entries, "Ενεργό set")).toMatchObject({ type: "check", checked: true });
     expect(find(entries, "Διαγραφή set…")).toMatchObject({ danger: true });
     select(find(entries, "Ενεργό set"));
@@ -181,7 +181,7 @@ describe("artist menu", () => {
   test("tracks, the waiting review, the name", () => {
     const copied: unknown[] = [];
     const entries = artistMenuEntries("Astrix", { openTracks: () => {}, review: () => {}, copy: text => copied.push(text) });
-    expect(labels(entries)).toEqual(["Κομμάτια του καλλιτέχνη", "Επιβεβαίωση είδους…", "—", "Αντιγραφή ονόματος"]);
+    expect(labels(entries)).toEqual(["Tracks του καλλιτέχνη", "Επιβεβαίωση είδους…", "—", "Αντιγραφή ονόματος"]);
     select(find(entries, "Αντιγραφή ονόματος"));
     expect(copied).toEqual(["Astrix"]);
   });
@@ -205,7 +205,7 @@ describe("column header menu", () => {
     ]);
   });
 
-  test("«Κομμάτι» cannot be hidden; a `sort:` token hides the sort; «Δομή» has no sort", () => {
+  test("«Track» cannot be hidden; a `sort:` token hides the sort; «Δομή» has no sort", () => {
     expect(labels(columnMenuEntries("track", ctx()))).not.toContain("Απόκρυψη στήλης");
     expect(labels(columnMenuEntries("bpm", ctx({ setSort: undefined })))).not.toContain("Ταξινόμηση");
     expect(labels(columnMenuEntries("structure", ctx()))).not.toContain("Ταξινόμηση");

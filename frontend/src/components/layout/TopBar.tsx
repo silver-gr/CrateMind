@@ -82,8 +82,8 @@ export function scanChipText({ files, percent, waiting, left }: ScanState): { va
     return { value: files > 0 ? count : "…", label: `Σάρωση σε εξέλιξη${files > 0 ? `: ${count} αρχεία ως τώρα` : ""}. ${open}` };
   }
   return waiting
-    ? { value: `${percent}% · παύση`, label: `Η ανάλυση των νέων tracks περιμένει όσο παίζουν τα decks (${percent}%). Συνεχίζει μόλις σταματήσουν. ${open}` }
-    : { value: `${percent}%`, label: `Η σάρωση αναλύει τα νέα tracks: ${percent}%${left ? `, ${left}` : ""}. ${open}` };
+    ? { value: `${percent}% · παύση`, label: `Η ανάλυση των νέων κομματιών περιμένει όσο παίζουν τα decks (${percent}%). Συνεχίζει μόλις σταματήσουν. ${open}` }
+    : { value: `${percent}%`, label: `Η σάρωση αναλύει τα νέα κομμάτια: ${percent}%${left ? `, ${left}` : ""}. ${open}` };
 }
 
 /** «23:14»: 24-hour, as the Greek default. */

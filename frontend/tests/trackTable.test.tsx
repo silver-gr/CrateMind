@@ -199,14 +199,14 @@ describe("TrackTable while a search runs", () => {
     // No rows in a library that has tracks: the filter matched nothing. In an empty library: how to add music.
     await refreshLibraryState(async () => ({ configured: 1, connected: 1, tracks: 12, job: null }));
     const filtered = render({ compact, tracks: [] });
-    expect(filtered).toContain("Δεν βρέθηκαν tracks");
+    expect(filtered).toContain("Δεν βρέθηκαν κομμάτια");
     expect(filtered).toContain("Χαλάρωσε το φίλτρο ή άλλαξε την αναζήτηση.");
     expect(filtered).not.toContain("Η συλλογή σου είναι άδεια");
     await refreshLibraryState(async () => ({ configured: 0, connected: 0, tracks: 0, job: null }));
     const empty = render({ compact, tracks: [] });
     expect(empty).toContain("Η συλλογή σου είναι άδεια");
     expect(empty).toContain("Πρόσθεσε τη μουσική σου");
-    expect(empty).not.toContain("Δεν βρέθηκαν tracks");
+    expect(empty).not.toContain("Δεν βρέθηκαν κομμάτια");
     forgetLibraryState();
   });
 

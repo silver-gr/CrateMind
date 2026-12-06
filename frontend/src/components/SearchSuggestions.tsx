@@ -74,7 +74,7 @@ function Marked({ text, needle }: { text: string; needle: string }) {
   );
 }
 
-const GROUPS = [{ kind: "artist", title: "Καλλιτέχνες" }, { kind: "track", title: "Κομμάτια" }, { kind: "by", title: "Κομμάτια των καλλιτεχνών" }] as const;
+const GROUPS = [{ kind: "artist", title: "Καλλιτέχνες" }, { kind: "track", title: "Tracks" }, { kind: "by", title: "Tracks των καλλιτεχνών" }] as const;
 /** Which group a row stands in: a track offered for its artist's name has a group of its own, after the titles. */
 const groupOf = (option: Suggestion) => (option.kind === "artist" ? "artist" : option.via === "artist" ? "by" : "track");
 

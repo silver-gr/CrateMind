@@ -14,7 +14,7 @@ export interface ArtistMenuContext {
 export function artistMenuEntries(name: string, ctx: ArtistMenuContext): MenuEntry[] {
   const { review } = ctx;
   return tidy([
-    { type: "item", icon: UserRound, label: ctx.filtered ? "Αφαίρεση από το φίλτρο" : "Κομμάτια του καλλιτέχνη", onSelect: ctx.openTracks },
+    { type: "item", icon: UserRound, label: ctx.filtered ? "Αφαίρεση από το φίλτρο" : "Tracks του καλλιτέχνη", onSelect: ctx.openTracks },
     review && { type: "item", icon: Tags, label: "Επιβεβαίωση είδους…", onSelect: review },
     SEPARATOR,
     { type: "item", icon: Copy, label: "Αντιγραφή ονόματος", onSelect: () => ctx.copy(name) },

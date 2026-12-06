@@ -10,9 +10,9 @@ export default function TagCloud({ query, onQuery }: LibraryViewProps) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <ViewHead
-        title="Tag Cloud"
+        title="Ετικέτες"
         count={loading ? undefined : `${tags.length.toLocaleString("el-GR")} tags`}
-        subtitle="Κάνε κλικ σε ένα tag για να δεις τα tracks του στη συλλογή. Τα chips έχουν ομοιόμορφο μέγεθος — το χρώμα δείχνει κατηγορία (αισθητική μόνο)."
+        subtitle="Κάνε κλικ σε ένα tag για να δεις τα κομμάτια του στη συλλογή. Τα chips έχουν ομοιόμορφο μέγεθος — το χρώμα δείχνει κατηγορία (αισθητική μόνο)."
       />
       {/* One scroller of its own; the inner padding keeps the last chips clear of the Library's floating buttons. */}
       <div className="scroll-fade-y min-h-0 flex-1 overflow-auto px-6 py-5">

@@ -82,7 +82,7 @@ const KIND_LABEL: Record<string, string> = {
   reading: "Ανάγνωση",
   credit: "Συντελεστές",
   pattern: "Προτίμηση",
-  track: "Διόρθωση κομματιού",
+  track: "Διόρθωση track",
   artist_split: "Καλλιτέχνες φακέλου",
   accept: "Εντάξει",
 };

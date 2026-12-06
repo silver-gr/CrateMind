@@ -48,7 +48,7 @@ test("the Library's side-panel icon buttons and the set rows' grip and play use 
   for (const [file, texts] of [
     // The crate's trash button is a HoldButton, whose own bubble carries its hint (tests/holdSites.test.tsx).
     ["components/library/LibraryCrates.tsx", ['"Επεξεργασία"', '"Ανάλυση BPM"']],
-    ["components/library/LibrarySets.tsx", ['"Άνοιγμα στο Set Builder"']],
+    ["components/library/LibrarySets.tsx", ['"Άνοιγμα στο «Χτίσιμο set»"']],
     ["components/library/LibraryHistory.tsx", ['"Άνοιγμα της σελίδας «Ιστορικό»"']],
     ["components/library/LibraryArtists.tsx", ['"Άνοιγμα της σελίδας «Καλλιτέχνες»"']],
     ["components/SetTimeline.tsx", ['"Σύρε για αλλαγή θέσης ή χρησιμοποίησε τα βέλη"', '"Ακρόαση"']],
@@ -89,7 +89,7 @@ test("the deck and mixer controls use the app's tooltip; a disabled one keeps it
 test("the player's Sync, eject and volume buttons use the app's tooltip; Sync off the engine keeps its native reason", () => {
   const player = read("components/MiniPlayer.tsx");
   expect(player).toContain('<Tip text={syncNote ? syncNote.title : "Sync: κλειδώνει tempo και beats στο άλλο deck. Ξαναπάτα για να το αφήσεις."}>');
-  expect(player).toContain('title={!onEngine ? "Φόρτωσε ξανά το track για Sync" : undefined}');
+  expect(player).toContain('title={!onEngine ? "Φόρτωσε ξανά το κομμάτι για Sync" : undefined}');
   expect(player).toContain('<Tip text="Αφαίρεση track">');
   expect(player).toContain("<Tip text={`Ένταση ${Math.round(volume * 100)}%`}>");
 });

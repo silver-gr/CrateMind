@@ -12,12 +12,12 @@ test("each profile has its own views, in the switcher's order", () => {
   // In the DJ profile the tags stay the Library's «Ετικέτες» drawer; therapy has no key or phrase screen.
   expect(libraryViews("dj").map(view => view.id)).toEqual(["energy", "key", "phrases", "names", "duplicates"]);
   expect(libraryViews("therapy").map(view => view.id)).toEqual(["energy", "tags", "names", "duplicates"]);
-  expect(libraryViews("dj").map(view => view.label)).toEqual(["Energy Maps", "Key & Harmony", "Phrase Finder", "Καθαρισμός ονομάτων", "Διπλότυπα"]);
-  expect(libraryViews("dj").map(view => view.short)).toEqual(["Energy", "Key", "Phrases", "Ονόματα", "Διπλότυπα"]);
-  expect(libraryViews("therapy").map(view => view.short)).toEqual(["Συναίσθημα", "Tags", "Ονόματα", "Διπλότυπα"]);
+  expect(libraryViews("dj").map(view => view.label)).toEqual(["Χάρτες ενέργειας", "Αρμονία", "Δομή και φράσεις", "Καθαρισμός ονομάτων", "Διπλότυπα"]);
+  expect(libraryViews("dj").map(view => view.short)).toEqual(["Ενέργεια", "Αρμονία", "Δομή", "Ονόματα", "Διπλότυπα"]);
+  expect(libraryViews("therapy").map(view => view.short)).toEqual(["Συναίσθημα", "Ετικέτες", "Ονόματα", "Διπλότυπα"]);
   // The energy view is named as the page was, per profile.
   for (const profile of ["dj", "therapy"] as const) expect(libraryViews(profile)[0].label).toBe(energyMapTitle(profile));
-  expect(TABLE_VIEW_LABEL).toBe("Κομμάτια");
+  expect(TABLE_VIEW_LABEL).toBe("Tracks");
 });
 
 test("a view keeps its old address, and only four of them read the Library's search", () => {
@@ -77,7 +77,7 @@ test("a search with limit: is named, so the views can say a click may show more 
   for (const file of ["EnergyMaps", "KeyHarmony"]) expect(read(`../src/pages/${file}.tsx`)).toContain("queryHasLimit(query)");
 });
 
-test("the switcher is a ChoiceSwitch: «Κομμάτια», then the profile's views, each named in full", () => {
+test("the switcher is a ChoiceSwitch: «Tracks», then the profile's views, each named in full", () => {
   const html = renderToStaticMarkup(<LibraryViewSwitch value="key" profile="dj" onChange={() => {}} />);
   expect(html).toContain('data-slot="choice-switch"');
   expect(html).toContain('aria-label="Προβολή συλλογής"');
@@ -85,12 +85,12 @@ test("the switcher is a ChoiceSwitch: «Κομμάτια», then the profile's v
   expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
   // The caption is what shows; the full name is the option's accessible name, with no tooltip (as the nav bar's captions).
   expect(html).not.toContain("title=");
-  expect(html).toContain('<span aria-hidden="true">Key</span><span class="sr-only">Key &amp; Harmony</span>');
-  expect(html.indexOf("Κομμάτια")).toBeLessThan(html.indexOf("Energy"));
+  expect(html).toContain('<span aria-hidden="true">Δομή</span><span class="sr-only">Δομή και φράσεις</span>');
+  expect(html.indexOf("Tracks")).toBeLessThan(html.indexOf("Ενέργεια"));
   const therapy = renderToStaticMarkup(<LibraryViewSwitch value="table" profile="therapy" onChange={() => {}} />);
   expect(therapy.match(/<button/g)).toHaveLength(5);
   expect(therapy).toContain('<span aria-hidden="true">Συναίσθημα</span><span class="sr-only">Χάρτης συναισθήματος</span>');
-  expect(therapy).not.toContain("Phrase Finder");
+  expect(therapy).not.toContain("Δομή και φράσεις");
   const source = read("../src/components/library/LibraryViewSwitch.tsx");
   expect(source).toContain("<ChoiceSwitch ");
   expect(source).not.toContain("<button");
@@ -103,7 +103,7 @@ test("a view's head: title, count, subtitle and actions, inset as the views' bod
   expect(html).toContain("12 ομάδες");
   expect(html).toContain("Υπότιτλος");
   expect(html).toContain("Έλεγχος");
-  const bare = renderToStaticMarkup(<ViewHead title="Key & Harmony" />);
+  const bare = renderToStaticMarkup(<ViewHead title="Αρμονία" />);
   expect(bare).not.toContain("data-view-count");
   expect(bare).not.toContain("data-view-actions");
   expect(bare).not.toContain("<p");

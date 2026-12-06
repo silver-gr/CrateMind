@@ -23,7 +23,7 @@ export interface CuePadMenuContext {
   deleteCue(): void;
 }
 
-export const PAD_REASONS = { notReady: "δεν παίζει track", saving: "αποθήκευση…" } as const;
+export const PAD_REASONS = { notReady: "δεν παίζει κομμάτι", saving: "αποθήκευση…" } as const;
 
 /** A set pad: jump, settings, then clear the pad or delete its cue. An empty pad: a cue here, a saved cue, settings. */
 export function cuePadMenuEntries(ctx: CuePadMenuContext): MenuEntry[] {

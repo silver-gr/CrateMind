@@ -350,7 +350,7 @@ function CrateCard({ s, onOpen, onPin, mainCrateId, onToggleMain, onEdit, onAnal
           onOpen();
         }
       }}
-      aria-label={`Crate ${s.name} — ${s.count.toLocaleString("el-GR")} tracks`}
+      aria-label={`Crate ${s.name} — ${s.count.toLocaleString("el-GR")} κομμάτια`}
     >
       {/* Title row */}
       <div className="flex items-start justify-between gap-2">

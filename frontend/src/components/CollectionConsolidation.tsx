@@ -408,7 +408,7 @@ function ConsolidationReviewContent({ onChanged }: { onChanged: () => void }) {
 const relationshipLabels: Record<string, string> = {
   exact: "Ίδιο περιεχόμενο και σειρά",
   subset: "Σχετικές παραλλαγές",
-  overlap: "Κοινά κομμάτια",
+  overlap: "Κοινά tracks",
 };
 function DecisionCard({ group, onChanged }: { group: Group; onChanged: () => void }) {
   const [open, setOpen] = useState(false);

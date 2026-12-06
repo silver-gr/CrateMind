@@ -206,7 +206,7 @@ describe("relink: the declined answers in storage", () => {
 });
 
 describe("relink: scan messages", () => {
-  const held = (root: string) => `${root}: λείπουν 30 από τα 40 tracks του φακέλου, δεν σημειώθηκε κανένα ότι λείπει (έλεγξε)`;
+  const held = (root: string) => `${root}: λείπουν 30 από τα 40 κομμάτια του φακέλου, δεν σημειώθηκε κανένα ότι λείπει (έλεγξε)`;
 
   test("two folders held back in one scan: both warnings, both roots, in order", () => {
     const message = `added 0, updated 0, unchanged 10, missing 0, skipped duplicates 0; ${held("/Volumes/Μουσική")}; ${held("C:\\Music")}`;

@@ -66,7 +66,7 @@ function TrackIdentity({ track }: { track: SoundCloudTrackSnapshot }) {
   return (
     <>
       <p className="truncate text-sm font-medium text-cm-text">
-        {title || "Άτιτλο κομμάτι SoundCloud"}
+        {title || "Άτιτλο SoundCloud track"}
       </p>
       <p className="truncate text-xs text-cm-muted">
         {track.display_artist || (track.uploader_username
@@ -212,7 +212,7 @@ export function SoundCloudCard({
         <SectionHeader>SoundCloud</SectionHeader>
         <div className="flex items-center justify-center gap-2 text-center text-xs text-cm-muted">
           <Radio className="h-4 w-4 text-cm-faint" />
-          Δεν υπάρχει συσχετισμένο SoundCloud track.
+          Δεν υπάρχει συσχετισμένο κομμάτι στο SoundCloud.
         </div>
       </GlassPanel>
     );

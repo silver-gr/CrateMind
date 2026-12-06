@@ -619,7 +619,7 @@ def test_scan_guard_holds_back_a_root_that_lost_most_of_its_tracks(db, tmp_path,
     assert stats["missing"] == 0 and not any(t.missing for t in db.exec(select(Track)).all())
     (warning,) = stats["warnings"]
     assert scanner.MASS_MISSING_NOTE in warning and str(lib) in warning
-    assert f"λείπουν {gone} από τα 20 tracks" in warning
+    assert f"λείπουν {gone} από τα 20 κομμάτια" in warning
 
     # The same scan again with the user's go-ahead marks them.
     stats = scanner.scan(db, [lib], mode=mode, allow_mass_missing=True)

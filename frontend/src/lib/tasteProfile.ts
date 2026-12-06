@@ -105,7 +105,7 @@ export type Band = { name: string; meaning: string };
 
 export const BANDS: Record<BandScale, readonly Band[]> = {
   energy: [
-    { name: "ηρεμία", meaning: "Αφήνει το floor να ξεκουραστεί ή να σταματήσει: εισαγωγή χωρίς beat, interlude, track σε μισό tempo. Σπάνιο στα χορευτικά." },
+    { name: "ηρεμία", meaning: "Αφήνει το floor να ξεκουραστεί ή να σταματήσει: εισαγωγή χωρίς beat, interlude, κομμάτι σε μισό tempo. Σπάνιο στα χορευτικά." },
     { name: "ζέσταμα", meaning: "Κρατά το floor σε κίνηση χωρίς να το σπρώχνει· πιο μαλακό απ' ό,τι είναι συνήθως το είδος του." },
     { name: "ροή", meaning: "Η σταθερή ορμή του είδους του· μπορείς να την κρατήσεις μια ώρα." },
     { name: "ώθηση", meaning: "Ανεβάζει το floor πάνω από αυτό το σταθερό επίπεδο." },
@@ -113,7 +113,7 @@ export const BANDS: Record<BandScale, readonly Band[]> = {
   ],
   darkness: [
     { name: "καθόλου", meaning: "Τίποτα σκοτεινό: φωτεινό, ζεστό ή απλώς ουδέτερο." },
-    { name: "λίγο", meaning: "Μια σοβαρή ή σφιγμένη άκρη, αλλά όχι σκοτεινό track." },
+    { name: "λίγο", meaning: "Μια σοβαρή ή σφιγμένη άκρη, αλλά όχι σκοτεινό κομμάτι." },
     { name: "αρκετό", meaning: "Καθαρά σκοτεινό: στριμμένο, νυχτερινό." },
     { name: "πολύ", meaning: "Σκοτεινό από την αρχή ως το τέλος: βαρύ, απειλητικό." },
     { name: "βαθύ σκοτάδι", meaning: "Ψυχρό, δαιμονικό, σαν ταινία τρόμου." },
@@ -121,17 +121,17 @@ export const BANDS: Record<BandScale, readonly Band[]> = {
   melody: [
     { name: "υφή", meaning: "Μπάσο μίας νότας και χωρίς τονικά pads ή leads: θόρυβοι, κρουστά, FX. Το key σχεδόν δεν μετρά." },
     { name: "μοτίβα", meaning: "Λίγα τονικά μέρη: μπάσο που κινείται ανάμεσα σε νότες, σύντομα riffs, ένα pad πού και πού." },
-    { name: "μελωδικό", meaning: "Μελωδία, συγχορδίες ή μπάσο που περπατά πάνω σε νότες κρατούν το track. Το key μετρά." },
+    { name: "μελωδικό", meaning: "Μελωδία, συγχορδίες ή μπάσο που περπατά πάνω σε νότες κρατούν το κομμάτι. Το key μετρά." },
   ],
 };
 
 export const SCALE_MEANING: Record<BandScale, string> = {
-  energy: "Τι κάνει το track σε ένα floor που ήδη χορεύει στο είδος του. Βαθμολόγησέ το σε σχέση με το είδος του, όχι με όλη τη συλλογή.",
-  darkness: "Πόσο σκοτάδι έχει το track, στην ίδια κλίμακα για όλα τα είδη. Το «καθόλου» καλύπτει και το φωτεινό και το ουδέτερο.",
-  melody: "Πόσο τονικό υλικό έχει το track: μελωδίες, συγχορδίες και μπάσο που αλλάζει νότες.",
+  energy: "Τι κάνει το κομμάτι σε ένα floor που ήδη χορεύει στο είδος του. Βαθμολόγησέ το σε σχέση με το είδος του, όχι με όλη τη συλλογή.",
+  darkness: "Πόσο σκοτάδι έχει το κομμάτι, στην ίδια κλίμακα για όλα τα είδη. Το «καθόλου» καλύπτει και το φωτεινό και το ουδέτερο.",
+  melody: "Πόσο τονικό υλικό έχει το κομμάτι: μελωδίες, συγχορδίες και μπάσο που αλλάζει νότες.",
 };
 
-export const STATUS_FIELD_MEANING = "Πόσο δοκιμασμένο είναι το track για σένα.";
+export const STATUS_FIELD_MEANING = "Πόσο δοκιμασμένο είναι το κομμάτι για σένα.";
 
 /** One line per status (types.ts STATUS_VALUES). */
 export const STATUS_MEANING: Record<string, string> = {
@@ -143,7 +143,7 @@ export const STATUS_MEANING: Record<string, string> = {
   avoid: "Δεν δουλεύει, μην το παίξεις.",
 };
 
-export const ROLE_FIELD_MEANING = "Μόνο για track με ειδική δουλειά, που η ενέργεια δεν τη λέει. Ένα συνηθισμένο track μένει χωρίς ρόλο.";
+export const ROLE_FIELD_MEANING = "Μόνο για κομμάτι με ειδική δουλειά, που η ενέργεια δεν τη λέει. Ένα συνηθισμένο κομμάτι μένει χωρίς ρόλο.";
 
 export const ROLE_LABEL: Record<RoleValue, string> = {
   opener: "άνοιγμα",
@@ -176,9 +176,9 @@ export function oldRoleText(stored: string | null | undefined): string | null {
   return old.length ? old.map(part => OLD_ROLE_LABEL[part as OldRoleValue] ?? part).join(", ") : null;
 }
 
-export const OLD_ROLE_MEANING = "Δεν προσφέρεται πια. Μένει στο track και στην αναζήτηση· ένας νέος ρόλος τον αντικαθιστά.";
+export const OLD_ROLE_MEANING = "Δεν προσφέρεται πια. Μένει στο κομμάτι και στην αναζήτηση· ένας νέος ρόλος τον αντικαθιστά.";
 
-export const VOICE_FIELD_MEANING = "Αν το track έχει φωνή. Προαιρετικό.";
+export const VOICE_FIELD_MEANING = "Αν το κομμάτι έχει φωνή. Προαιρετικό.";
 
 export const VOICE_LABEL: Record<VoiceValue, string> = {
   none: "χωρίς φωνή",
@@ -189,7 +189,7 @@ export const VOICE_LABEL: Record<VoiceValue, string> = {
 export const VOICE_MEANING: Record<VoiceValue, string> = {
   none: "Καθόλου φωνή.",
   samples: "Ομιλία ή samples από ταινίες.",
-  vocal: "Μια φωνή που τραγουδά ή ψέλνει κρατά το track.",
+  vocal: "Μια φωνή που τραγουδά ή ψέλνει κρατά το κομμάτι.",
 };
 
 /** The short chip a set row or a recommendation card shows for a voice; nothing for «χωρίς φωνή», no value or an old word. */

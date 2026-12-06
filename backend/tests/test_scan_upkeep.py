@@ -285,7 +285,7 @@ def test_a_scan_stopped_in_its_analysis_keeps_the_analysed_tracks_and_says_where
 
     job, _seen = _scan_job(db, monkeypatch, dict(BASE), analyze)
     assert job.status == "done"
-    assert job.message.startswith("Διακόπηκε η σάρωση στην ανάλυση των νέων tracks (βήμα 3 από 8). Όσα αναλύθηκαν κρατήθηκαν.")
+    assert job.message.startswith("Διακόπηκε η σάρωση στην ανάλυση των νέων κομματιών (βήμα 3 από 8). Όσα αναλύθηκαν κρατήθηκαν.")
     assert "«BPM + Key · μόνο νέα» · added 2," in job.message and ", analyzed 1, analysis failed 0" in job.message
 
 
@@ -355,17 +355,17 @@ def test_stop_route_asks_only_the_running_scan_to_stop(client, monkeypatch):
 def test_the_end_of_an_analysis_names_the_folders_that_were_away():
     assert worker._away_note({}) == "" and worker._away_note({"unreachable": {}}) == ""
     note = worker._away_note({"unreachable": {"/Volumes/USB": 12, "/Music/one": 1}})
-    assert note == ("; /Volumes/USB: ο φάκελος δεν είναι διαθέσιμος και 12 tracks έμειναν χωρίς ανάλυση"
+    assert note == ("; /Volumes/USB: ο φάκελος δεν είναι διαθέσιμος και 12 κομμάτια έμειναν χωρίς ανάλυση"
                     " (σύνδεσε τον δίσκο και τρέξε «BPM + Key · μόνο νέα»)"
-                    "; /Music/one: ο φάκελος δεν είναι διαθέσιμος και 1 track έμεινε χωρίς ανάλυση"
+                    "; /Music/one: ο φάκελος δεν είναι διαθέσιμος και 1 κομμάτι έμεινε χωρίς ανάλυση"
                     " (σύνδεσε τον δίσκο και τρέξε «BPM + Key · μόνο νέα»)")
     many = worker._away_note({"unreachable": {f"/f{n}": n + 1 for n in range(5)}})
-    assert many.count("; ") == 4 and many.endswith("; άλλοι 2 φάκελοι δεν είναι διαθέσιμοι (3 tracks χωρίς ανάλυση)")
+    assert many.count("; ") == 4 and many.endswith("; άλλοι 2 φάκελοι δεν είναι διαθέσιμοι (3 κομμάτια χωρίς ανάλυση)")
     assert all("; " not in part for part in many.split("; "))
     odd = worker._away_note({"unreachable": {"/Volumes/USB": 2}, "unresolved": 3})
-    assert odd.endswith("; 3 tracks έμειναν χωρίς ανάλυση γιατί η διαδρομή του αρχείου δεν βρέθηκε μέσα στους"
+    assert odd.endswith("; 3 κομμάτια έμειναν χωρίς ανάλυση γιατί η διαδρομή του αρχείου δεν βρέθηκε μέσα στους"
                         " φακέλους μουσικής (δες τους στις Ρυθμίσεις)") and odd.count("σύνδεσε τον δίσκο") == 1
-    assert worker._away_note({"unresolved": 1}).startswith("; 1 track έμεινε χωρίς ανάλυση γιατί")
+    assert worker._away_note({"unresolved": 1}).startswith("; 1 κομμάτι έμεινε χωρίς ανάλυση γιατί")
 
 
 @pytest.mark.parametrize("state, logical, away", [
@@ -399,7 +399,7 @@ def test_an_analysis_job_ends_with_the_folder_that_was_away(db, monkeypatch):
     with runtime_profile(RuntimeProfile.DESKTOP_CORE):
         worker._run_analyze(job.id, False, None)
     db.expire_all()
-    assert db.get(Job, job.id).message.startswith("analyzed 3, failed 0; /Volumes/USB: ο φάκελος δεν είναι διαθέσιμος και 2 tracks")
+    assert db.get(Job, job.id).message.startswith("analyzed 3, failed 0; /Volumes/USB: ο φάκελος δεν είναι διαθέσιμος και 2 κομμάτια")
 
 
 def _map(tmp_path, monkeypatch, *entries):
@@ -445,9 +445,9 @@ def test_a_scan_names_the_folder_that_was_not_connected(db, tmp_path, monkeypatc
     here = tmp_path / "here"
     here.mkdir()
     _map(tmp_path, monkeypatch, ("a", "/origin/Here", here, True), ("b", "/origin/Usb", tmp_path / "usb", True))
-    stats = {**BASE, "added": 0, "added_track_ids": [], "warnings": ["x: λείπουν 30 από τα 40 tracks"]}
+    stats = {**BASE, "added": 0, "added_track_ids": [], "warnings": ["x: λείπουν 30 από τα 40 κομμάτια"]}
     job, _seen = _scan_job(db, monkeypatch, stats)
-    assert job.message.endswith(f"; {tmp_path / 'usb'}: ο φάκελος δεν είναι συνδεδεμένος και δεν σαρώθηκε; x: λείπουν 30 από τα 40 tracks")
+    assert job.message.endswith(f"; {tmp_path / 'usb'}: ο φάκελος δεν είναι συνδεδεμένος και δεν σαρώθηκε; x: λείπουν 30 από τα 40 κομμάτια")
 
 
 def test_scan_start_names_the_folders_when_none_is_connected(client, tmp_path, monkeypatch, clean_mappings):

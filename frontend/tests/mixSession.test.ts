@@ -114,7 +114,7 @@ describe("reducer", () => {
 
     const gave = nextStep(late, { type: "tick", now: 36, t0: 22, outEnd: 38 });
     expect(gave.status).toBe("stopping");
-    expect(gave.error).toBe("Η μίξη σταμάτησε: το επόμενο track δεν φορτώθηκε");
+    expect(gave.error).toBe("Η μίξη σταμάτησε: το επόμενο κομμάτι δεν φορτώθηκε");
     expect(nextStep(gave, { type: "ended" })).toBe(gave);
     const idle = nextStep(gave, { type: "stopped" });
     expect(idle.status).toBe("idle");

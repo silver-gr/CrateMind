@@ -301,7 +301,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
     ? compactCols.join(" ")
     : FULL_COLS.map((c) => `${c.size}px`).join(" ");
 
-  const compactHeaders = ["Κομμάτι", "BPM", "Key"]
+  const compactHeaders = ["Track", "BPM", "Key"]
     .filter((header) => header !== null);
 
   // The column header: sticky inside the full table's scroller, whose glass blurs the rows passing under it (so that scroller has
@@ -323,7 +323,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                     isDivider && GRID_BORDER_L,
                   )}
                 >
-                  {h && <button type="button" className="min-w-0 cursor-pointer truncate" onClick={() => onSort?.(h === "Κομμάτι" ? "title" : h.toLowerCase() as SortKey)}>{h}{sortKey === (h === "Κομμάτι" ? "title" : h.toLowerCase()) ? (sortDir === "asc" ? " ↑" : " ↓") : ""}</button>}
+                  {h && <button type="button" className="min-w-0 cursor-pointer truncate" onClick={() => onSort?.(h === "Track" ? "title" : h.toLowerCase() as SortKey)}>{h}{sortKey === (h === "Track" ? "title" : h.toLowerCase()) ? (sortDir === "asc" ? " ↑" : " ↓") : ""}</button>}
                 </div>
               );
             })
@@ -450,8 +450,8 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
         ) : rowCount === 0 ? (
           // An empty library says how to add music; with tracks in the library, no row means the filter matched nothing.
           <EmptyLibraryGate className="m-4">
-            <EmptyState icon={ListFilter} title="Δεν βρέθηκαν tracks" className="m-4">
-              Κανένα track δεν ταιριάζει εδώ. Χαλάρωσε το φίλτρο ή άλλαξε την αναζήτηση.
+            <EmptyState icon={ListFilter} title="Δεν βρέθηκαν κομμάτια" className="m-4">
+              Κανένα κομμάτι δεν ταιριάζει εδώ. Χαλάρωσε το φίλτρο ή άλλαξε την αναζήτηση.
             </EmptyState>
           </EmptyLibraryGate>
         ) : (

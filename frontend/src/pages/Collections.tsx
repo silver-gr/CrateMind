@@ -125,7 +125,7 @@ function CollectionListRow({
               ? "ίδιο περιεχόμενο και σειρά"
               : c.relationship_kind === "subset"
                 ? "διαφορές στη σειρά ή στις προσθήκες"
-                : "κοινά κομμάτια"}
+                : "κοινά tracks"}
           </summary>
           <ul className="mt-2 divide-y divide-cm-border overflow-hidden rounded-lg border border-cm-border">
             {variants.map((variant) => (
@@ -452,7 +452,7 @@ export default function Collections() {
                     aria-label="Πληροφορίες λίστας"
                   >
                     <TabsTrigger value="tracks" className="flex-none text-xs">
-                      Κομμάτια ({fmt(detail.entries.length)})
+                      Tracks ({fmt(detail.entries.length)})
                     </TabsTrigger>
                     <TabsTrigger value="sources" className="flex-none text-xs">
                       Πηγές & ιστορικό{sourceCount !== null ? ` (${fmt(sourceCount)})` : ""}
@@ -522,8 +522,8 @@ export default function Collections() {
                     {detail.editable && (
                       <div className="space-y-2">
                         <Input
-                          aria-label="Προσθήκη κομματιού"
-                          placeholder="Αναζήτηση για προσθήκη κομματιού…"
+                          aria-label="Προσθήκη track"
+                          placeholder="Αναζήτηση για προσθήκη track…"
                           value={trackQuery}
                           onChange={(e) => setTrackQuery(e.target.value)}
                         />
@@ -551,7 +551,7 @@ export default function Collections() {
                                 className="text-sm transition-colors hover:text-cm-cyan"
                                 to={`/canonical?id=${encodeURIComponent(e.recording_id)}`}
                               >
-                                {e.artist || "Άγνωστος καλλιτέχνης"} — {e.title || e.source_title || "Μη διαθέσιμο κομμάτι"}
+                                {e.artist || "Άγνωστος καλλιτέχνης"} — {e.title || e.source_title || "Μη διαθέσιμο track"}
                               </Link>
                               <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs">
                                 <span className={e.availability === "playable_local" ? "text-cm-chartreuse" : "text-cm-muted"}>

@@ -98,7 +98,7 @@ export function DjRatingPanel({ detail }: { detail: SoundCloudTrackDetail }) {
 
   return (
     <GlassPanel className="min-w-0 space-y-3 p-3">
-      <SectionHeader className="mb-0" right={<GlossaryLink id="energy" />}>Αξιολόγηση κομματιού</SectionHeader>
+      <SectionHeader className="mb-0" right={<GlossaryLink id="energy" />}>Αξιολόγηση track</SectionHeader>
       <div>
         <Tip text={STATUS_FIELD_MEANING}><span className={CAPTION}>Κατάσταση</span></Tip>
         <div role="group" aria-label="Κατάσταση" className="mt-1.5 flex flex-wrap justify-center gap-1.5">

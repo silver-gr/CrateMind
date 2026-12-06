@@ -185,11 +185,11 @@ export function queueShortcuts(profile: LibraryProfile = getPref("libraryProfile
     ];
   }
   return [
-    { ...listen, rows: [...listen.rows, { keys: ["1–8"], label: "μετάβαση στα cue pads, όσο ένα deck έχει track" }] },
+    { ...listen, rows: [...listen.rows, { keys: ["1–8"], label: "μετάβαση στα cue pads, όσο ένα deck έχει κομμάτι" }] },
     { section: "Βαθμολογία", rows: [
-      { keys: ["1–5"], label: `ενέργεια: ${bandNames("energy")} (μόνο όσο κανένα deck δεν έχει track)` },
-      { keys: ["6–8"], label: `μελωδία: ${bandNames("melody")} (μόνο όσο κανένα deck δεν έχει track)` },
-      { keys: [alt, "1–8"], label: "ενέργεια ή μελωδία, και με track σε deck" },
+      { keys: ["1–5"], label: `ενέργεια: ${bandNames("energy")} (μόνο όσο κανένα deck δεν έχει κομμάτι)` },
+      { keys: ["6–8"], label: `μελωδία: ${bandNames("melody")} (μόνο όσο κανένα deck δεν έχει κομμάτι)` },
+      { keys: [alt, "1–8"], label: "ενέργεια ή μελωδία, και με κομμάτι σε deck" },
       { keys: ["Shift", "1–5"], label: `σκοτεινότητα: ${bandNames("darkness")}` },
       { keys: ["M"], label: `μελωδία: ${BANDS.melody[2].name}` },
       { keys: ["Shift", "M"], label: `μελωδία: ${BANDS.melody[0].name}` },

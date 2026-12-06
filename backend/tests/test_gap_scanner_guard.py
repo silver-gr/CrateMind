@@ -38,7 +38,7 @@ def test_guard_boundaries(db, tmp_path, known, gone, marked):
         assert stats["warnings"] == []
     else:
         (warning,) = stats["warnings"]
-        assert f"λείπουν {gone} από τα {known} tracks" in warning and scanner.MASS_MISSING_NOTE in warning
+        assert f"λείπουν {gone} από τα {known} κομμάτια" in warning and scanner.MASS_MISSING_NOTE in warning
 
 
 @pytest.mark.parametrize("mode", ["full", "delta"])

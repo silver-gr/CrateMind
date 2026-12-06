@@ -109,13 +109,13 @@ function MovedTracksSection({ moved, reload }: { moved: MovedTracks; reload: () 
     <GlassPanel className="mx-auto mb-4 max-w-5xl p-4">
       <SectionHeader>Μετακινημένα κομμάτια</SectionHeader>
       <p className="mb-3 text-xs text-cm-muted">
-        Tracks που λείπουν και έχουν δικά σου δεδομένα (προφίλ, tags, cues, sets, σημειώσεις, ιστορικό), δίπλα στο αρχείο που
+        Κομμάτια που λείπουν και έχουν δικά σου δεδομένα (προφίλ, tags, cues, sets, σημειώσεις, ιστορικό), δίπλα στο αρχείο που
         βρέθηκε με τον ίδιο ήχο και την ίδια διάρκεια. Αν επιβεβαιώσεις ένα ζευγάρι, τα δεδομένα περνούν στο νέο αρχείο και η
         παλιά εγγραφή φεύγει από τη συλλογή. Τίποτα δεν γίνεται αυτόματα και τα αρχεία δεν αλλάζουν.
       </p>
       {pairs.length === 0 ? (
         <p className="text-xs text-cm-muted">
-          Δεν υπάρχει ζευγάρι για έλεγχο. {count(moved.missing_with_data)} tracks που λείπουν έχουν δικά σου δεδομένα.
+          Δεν υπάρχει ζευγάρι για έλεγχο. {count(moved.missing_with_data)} κομμάτια που λείπουν έχουν δικά σου δεδομένα.
           Αν μόλις έκανες σάρωση, τρέξε «Fingerprint» στις Ρυθμίσεις, για να ελεγχθούν και τα νέα αρχεία.
         </p>
       ) : (
@@ -171,10 +171,10 @@ function MovedTracksSection({ moved, reload }: { moved: MovedTracks; reload: () 
           </Button>
         )}
         {moved.not_checked > 0 && (
-          <span>Δεν ελέγχθηκαν {count(moved.not_checked)} tracks που λείπουν, γιατί δεν έχουν fingerprint ή διάρκεια.</span>
+          <span>Δεν ελέγχθηκαν {count(moved.not_checked)} κομμάτια που λείπουν, γιατί δεν έχουν fingerprint ή διάρκεια.</span>
         )}
         {moved.ambiguous > 0 && (
-          <span>{count(moved.ambiguous)} tracks έχουν πάνω από ένα πιθανό νέο αρχείο και δεν προτείνονται.</span>
+          <span>{count(moved.ambiguous)} κομμάτια έχουν πάνω από ένα πιθανό νέο αρχείο και δεν προτείνονται.</span>
         )}
       </div>
     </GlassPanel>

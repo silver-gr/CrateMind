@@ -80,7 +80,7 @@ describe("answers list", () => {
     expect(out).toContain("Προτίμηση");
     expect(out).toContain("δική σου");
     expect(out).toContain("άλλαξε 3 κομμάτια");
-    expect(out).toContain("Διόρθωση κομματιού");
+    expect(out).toContain("Διόρθωση track");
     expect(out).toContain("από τη σελίδα ταυτότητας");
     expect(out).toContain("μετριέται στην επόμενη ενημέρωση");
     expect(out).toContain('href="/canonical"');

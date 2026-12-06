@@ -40,5 +40,5 @@ export function energyMapAxes(profile: LibraryProfile): EnergyMapAxes {
 }
 
 export function energyMapTitle(profile: LibraryProfile): string {
-  return profile === "therapy" ? "Χάρτης συναισθήματος" : "Energy Maps";
+  return profile === "therapy" ? "Χάρτης συναισθήματος" : "Χάρτες ενέργειας";
 }

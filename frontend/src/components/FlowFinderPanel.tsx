@@ -81,7 +81,7 @@ export default function FlowFinderPanel({ seed }: { seed: Track | null }) {
       if (version === request.current) setRecs(result);
     } catch {
       if (version !== request.current) return;
-      toast.error("Δεν ήταν δυνατή η πρόταση tracks");
+      toast.error("Δεν ήταν δυνατή η πρόταση κομματιών");
       setRecs([]);
     } finally {
       if (version === request.current) setLoading(false);
@@ -253,7 +253,7 @@ export default function FlowFinderPanel({ seed }: { seed: Track | null }) {
             </div>
           ) : recs.length === 0 ? (
             <EmptyState icon={Workflow} title="Καμία πρόταση">
-              {ran ? "Δεν βρέθηκαν υποψήφια tracks για αυτή την επιλογή." : "…"}
+              {ran ? "Δεν βρέθηκαν υποψήφια κομμάτια για αυτή την επιλογή." : "…"}
             </EmptyState>
           ) : (
             <div>
@@ -429,7 +429,7 @@ function TrackPicker({
       )}
       {open && !searching && res.length === 0 && q.trim() && (
         <div className="absolute z-50 mt-1 w-full rounded-xl border surface-menu px-3 py-2 text-2xs text-cm-faint">
-          Κανένα track.
+          Κανένα κομμάτι.
         </div>
       )}
     </div>

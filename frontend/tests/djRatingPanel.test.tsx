@@ -40,7 +40,7 @@ describe("the DJ inspector's rating panel", () => {
     const html = render({ personal_status: "approved", energy: 7, darkness: 4, melody: 2 });
     // The track card's sub-genre. The rating card: status, the role right under it, the three meters, under no group
     // heads. Then «Προαιρετικά», a card of its own, with voice, floor risk and the notes.
-    const order = [">Υποείδος<", "Αξιολόγηση κομματιού", 'aria-label="Κατάσταση"', 'aria-label="Ρόλος στο set"', 'aria-label="Ενέργεια: ',
+    const order = [">Υποείδος<", "Αξιολόγηση track", 'aria-label="Κατάσταση"', 'aria-label="Ρόλος στο set"', 'aria-label="Ενέργεια: ',
       ">Προαιρετικά<", "Φωνή", "Ρίσκο για το floor", "Προσωπικές σημειώσεις"].map(part => html.indexOf(part));
     expect(order.every(at => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
@@ -145,7 +145,7 @@ describe("source contracts", () => {
   });
 
   test("therapy keeps its sliders, «Λεπτομέρειες αξιολόγησης» and the save button; the DJ profile has neither", () => {
-    expect(editor).toMatch(/\{therapy \? \([\s\S]*?Αξιολόγηση κομματιού[\s\S]*?\) : \(\s*<>\s*<DjRatingPanel /);
+    expect(editor).toMatch(/\{therapy \? \([\s\S]*?Αξιολόγηση track[\s\S]*?\) : \(\s*<>\s*<DjRatingPanel /);
     expect(editor).toContain('{therapy && secondaryAxes.length > 0 && (');
     expect(editor).toContain('<InspectorSection title="Λεπτομέρειες αξιολόγησης"');
     expect(editor).toContain("{therapy && (footerTarget ? createPortal(saveAction, footerTarget)");

@@ -22,7 +22,7 @@ test("pages and panels wait with the loading line, each with its own label", () 
     ["pages/Collections.tsx", '<LoadingLine label="Φόρτωση λίστας…" />'],
     ["pages/Artists.tsx", '<LoadingLine label="Φόρτωση καλλιτεχνών…"'],
     ["components/TagCloudBody.tsx", '<LoadingLine label="Φόρτωση ετικετών…"'],
-    ["pages/PhraseFinder.tsx", '<LoadingLine label="Φόρτωση κομματιών…"'],
+    ["pages/PhraseFinder.tsx", '<LoadingLine label="Φόρτωση tracks…"'],
     ["pages/PhraseFinder.tsx", '<LoadingLine label="Φόρτωση δομής…"'],
     ["pages/PlayHistory.tsx", '<LoadingLine label="Φόρτωση ιστορικού…"'],
     ["pages/Names.tsx", "<LoadingLine />"],

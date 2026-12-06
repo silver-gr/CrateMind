@@ -17,10 +17,10 @@ export default function SetKeyPath({ rows, onJump, disabled = false }: {
     <section aria-label="Διαδρομή key" className="mt-4 border-t border-cm-border pt-3">
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-xs font-medium text-cm-text">Διαδρομή key</h3>
-        <span className="text-2xs tabular-nums text-cm-muted">{known}/{rows.length} tracks με key</span>
+        <span className="text-2xs tabular-nums text-cm-muted">{known}/{rows.length} κομμάτια με key</span>
       </div>
       <p className="mb-2 mt-1 text-2xs leading-relaxed text-cm-faint">
-        Ίδια διαδοχικά keys ενώνονται. Πάτησε για μετάβαση στο track.
+        Ίδια διαδοχικά keys ενώνονται. Πάτησε για μετάβαση στο κομμάτι.
       </p>
       <ol className="grid max-h-64 grid-cols-2 gap-1.5 overflow-y-auto p-0.5">
         {visible.map(run => {
@@ -30,7 +30,7 @@ export default function SetKeyPath({ rows, onJump, disabled = false }: {
             <li key={rows[run.start].position}>
               <button type="button" disabled={disabled} onClick={() => onJump(rows[run.start].position)}
                 aria-label={`Μετάβαση στο track ${run.start + 1}: ${run.code ?? "χωρίς key"}`}
-                title={`${track.title || track.file_name}${run.end > run.start ? ` · ${run.end - run.start + 1} tracks στο ίδιο key` : ""}`}
+                title={`${track.title || track.file_name}${run.end > run.start ? ` · ${run.end - run.start + 1} κομμάτια στο ίδιο key` : ""}`}
                 className="flex w-full items-center justify-between gap-2 rounded-lg border border-cm-border bg-cm-panel/50 px-2 py-2 text-left transition-colors hover:border-cm-cyan/40 hover:bg-cm-cyan/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan disabled:opacity-40">
                 <span className="font-mono text-2xs tabular-nums text-cm-muted">#{range}</span>
                 <KeyBadge keyText={run.code} className="min-w-9" />

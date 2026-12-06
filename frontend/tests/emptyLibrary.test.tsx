@@ -40,15 +40,15 @@ describe("what an empty page says", () => {
   });
 
   test("the gate waits while the state is unknown, shows the notice for an empty library and the page's own words otherwise", async () => {
-    const own = <p>Κανένα track δεν ταιριάζει</p>;
+    const own = <p>Κανένα κομμάτι δεν ταιριάζει</p>;
     const render = () => renderToStaticMarkup(<MemoryRouter><EmptyLibraryGate>{own}</EmptyLibraryGate></MemoryRouter>);
     expect(render()).toContain('role="status"');
-    expect(render()).not.toContain("Κανένα track δεν ταιριάζει");
+    expect(render()).not.toContain("Κανένα κομμάτι δεν ταιριάζει");
     await refreshLibraryState(async () => lib());
     expect(render()).toContain("Η συλλογή σου είναι άδεια");
-    expect(render()).not.toContain("Κανένα track δεν ταιριάζει");
+    expect(render()).not.toContain("Κανένα κομμάτι δεν ταιριάζει");
     await refreshLibraryState(async () => lib({ configured: 1, connected: 1, tracks: 12 }));
-    expect(render()).toBe("<p>Κανένα track δεν ταιριάζει</p>");
+    expect(render()).toBe("<p>Κανένα κομμάτι δεν ταιριάζει</p>");
   });
 
   test("every page that can be empty asks the gate, and the Library table no longer says «Τρέξε scan»", () => {
@@ -58,7 +58,7 @@ describe("what an empty page says", () => {
     }
     const table = read("components/TrackTable.tsx");
     expect(table).not.toContain("Τρέξε scan");
-    expect(table).toContain("Κανένα track δεν ταιριάζει εδώ. Χαλάρωσε το φίλτρο ή άλλαξε την αναζήτηση.");
+    expect(table).toContain("Κανένα κομμάτι δεν ταιριάζει εδώ. Χαλάρωσε το φίλτρο ή άλλαξε την αναζήτηση.");
     expect(read("pages/Duplicates.tsx")).not.toContain("για scan της συλλογής");
     // «Άδεια ουρά» stays for a library with tracks; a queue confirmed empty asks the gate first.
     expect(read("pages/TaggingQueue.tsx")).toContain("queueTotal === 0 ? (");

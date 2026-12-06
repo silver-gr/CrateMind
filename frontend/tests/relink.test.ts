@@ -3,7 +3,7 @@ import { heldBackRoots, keeperReasonLabel, openPairs, pairKey, scanHeldBack, sca
 import { translateJobMessage } from "../src/lib/labels";
 import type { MovedPair } from "../src/lib/types";
 
-const HELD = "/Volumes/Music: λείπουν 4100 από τα 4728 tracks του φακέλου, δεν σημειώθηκε κανένα ότι λείπει (έλεγξε ότι ο δίσκος ή ο φάκελος είναι συνδεδεμένος)";
+const HELD = "/Volumes/Music: λείπουν 4100 από τα 4728 κομμάτια του φακέλου, δεν σημειώθηκε κανένα ότι λείπει (έλεγξε ότι ο δίσκος ή ο φάκελος είναι συνδεδεμένος)";
 
 describe("scan guard", () => {
   test("finds the folders a scan held back", () => {
@@ -20,7 +20,7 @@ describe("scan guard", () => {
   });
 
   test("the go-ahead rescans only the folders that were held back", () => {
-    expect(heldBackRoots([HELD, `/a: b/x: λείπουν 30 από τα 40 tracks`])).toEqual(["/Volumes/Music", "/a: b/x"]);
+    expect(heldBackRoots([HELD, `/a: b/x: λείπουν 30 από τα 40 κομμάτια`])).toEqual(["/Volumes/Music", "/a: b/x"]);
   });
 
   test("the backend's note is the one the page looks for", async () => {

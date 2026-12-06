@@ -25,7 +25,7 @@ interface Props {
   onChanged: (deleted: number[]) => void;
 }
 
-const tracks = (n: number) => (n === 1 ? "1 track" : `${n} tracks`);
+const tracks = (n: number) => (n === 1 ? "1 κομμάτι" : `${n} κομμάτια`);
 
 function shownDate(set: SetSummary): string {
   const date = new Date(setShownDate(set));
@@ -99,7 +99,7 @@ export default function ManageSetsDialog({ open, onOpenChange, openSetId, onChan
         <DialogContent className="flex max-h-[85vh] flex-col sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Διαχείριση sets</DialogTitle>
-            <DialogDescription>Όλα τα sets σου. Τσέκαρε όσα θέλεις να σβήσεις ή άλλαξε όνομα σε ένα. Τα tracks δεν αγγίζονται.</DialogDescription>
+            <DialogDescription>Όλα τα sets σου. Τσέκαρε όσα θέλεις να σβήσεις ή άλλαξε όνομα σε ένα. Τα κομμάτια δεν αγγίζονται.</DialogDescription>
           </DialogHeader>
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative min-w-40 flex-1">

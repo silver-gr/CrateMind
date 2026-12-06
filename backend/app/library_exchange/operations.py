@@ -458,9 +458,9 @@ def _clear_names_changes(catalog: Path) -> None:
 
 def _change_summary(local_backup: Path | None, incoming_backup: Path) -> tuple[dict, ...]:
     from collections import Counter
-    labels = {"tracks": "Κομμάτια και αποτελέσματα ανάλυσης", "track_cues": "Cues",
-              "tags": "Tags", "track_tags": "Tags κομματιών", "track_dj_profile": "Προφίλ κομματιών",
-              "sets": "Sets", "set_tracks": "Κομμάτια των sets", "track_pair_notes": "Σημειώσεις μεταβάσεων",
+    labels = {"tracks": "Tracks και αποτελέσματα ανάλυσης", "track_cues": "Cues",
+              "tags": "Tags", "track_tags": "Tags των tracks", "track_dj_profile": "Προφίλ των tracks",
+              "sets": "Sets", "set_tracks": "Tracks των sets", "track_pair_notes": "Σημειώσεις μεταβάσεων",
               "set_transitions": "Μεταβάσεις set",
               "play_events": "Ιστορικό αναπαραγωγής", "artist_profiles": "Προφίλ καλλιτεχνών",
               "artist_reviews": "Αποφάσεις για καλλιτέχνες", "saved_searches": "Αποθηκευμένες αναζητήσεις",
@@ -471,8 +471,8 @@ def _change_summary(local_backup: Path | None, incoming_backup: Path) -> tuple[d
               "soundcloud_tracks": "Αποθηκευμένα στοιχεία SoundCloud",
               "track_soundcloud_matches": "Αντιστοιχίσεις SoundCloud",
               "track_beatgrids": "Beatgrids",
-              "track_downbeats": "Downbeat κομματιών",
-              "track_structures": "Δομή κομματιών",
+              "track_downbeats": "Downbeat των tracks",
+              "track_structures": "Δομή των tracks",
               "tag_writes": "Εγγραφές tags σε αρχεία",
               "name_decisions": "Αποφάσεις ονομάτων",
               "facets": "Λεξιλόγια"}

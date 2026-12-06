@@ -397,7 +397,7 @@ export default function Settings() {
                 />
               </SettingRow>
             </SettingsCard>
-            <SettingsCard title="Κάρτα κομματιού">
+            <SettingsCard title="Κάρτα track">
               <SettingToggle
                 label="Είδος από τα tags του αρχείου"
                 help="Δείχνει στην κάρτα του κομματιού και το είδος που γράφει το ίδιο το αρχείο (π.χ. «Electronic»), όταν υπάρχει. Το υποείδος του CrateMind φαίνεται πάντα."
@@ -482,7 +482,7 @@ export default function Settings() {
             <SettingsCard title="Φόρτωση">
               <SettingRow
                 label="Σημείο εκκίνησης στη φόρτωση"
-                help="Πού στέκεται ένα track μόλις φορτωθεί σε deck. «Πρώτο cue»: το νωρίτερο αποθηκευμένο cue (όχι το Exit). «Πρώτο beat»: το πρώτο beat του beatgrid, μόνο σε beatgrid που εμπιστεύεται και το Sync. Χωρίς τέτοιο σημείο, η αρχή του αρχείου. Δεν ισχύει στην επαναφορά των decks ούτε σε μίξη set, και δεν μετακινεί deck που έχει ήδη προχωρήσει."
+                help="Πού στέκεται ένα κομμάτι μόλις φορτωθεί σε deck. «Πρώτο cue»: το νωρίτερο αποθηκευμένο cue (όχι το Exit). «Πρώτο beat»: το πρώτο beat του beatgrid, μόνο σε beatgrid που εμπιστεύεται και το Sync. Χωρίς τέτοιο σημείο, η αρχή του αρχείου. Δεν ισχύει στην επαναφορά των decks ούτε σε μίξη set, και δεν μετακινεί deck που έχει ήδη προχωρήσει."
               >
                 <ChoiceGroup
                   ariaLabel="Σημείο εκκίνησης στη φόρτωση"
@@ -493,7 +493,7 @@ export default function Settings() {
               </SettingRow>
               <SettingToggle
                 label="Μηδενισμός EQ, FILTER και FX στη φόρτωση"
-                help="Όταν φορτώνεις track σε ένα deck, τα HIGH, MID, LOW και FILTER του γυρίζουν στη μέση και το FX του σβήνει· το TRIM, τα faders και το pitch μένουν. Όχι στην επαναφορά των decks ούτε σε μίξη set. Η εφαρμογή δεν μπορεί να γυρίσει τα knobs του controller: μόλις κουνήσεις ένα, ο ήχος πάει εκεί που δείχνει το knob. Με controller, λοιπόν, σβήνει κυρίως το FX και ό,τι είχες ρυθμίσει στην οθόνη."
+                help="Όταν φορτώνεις κομμάτι σε ένα deck, τα HIGH, MID, LOW και FILTER του γυρίζουν στη μέση και το FX του σβήνει· το TRIM, τα faders και το pitch μένουν. Όχι στην επαναφορά των decks ούτε σε μίξη set. Η εφαρμογή δεν μπορεί να γυρίσει τα knobs του controller: μόλις κουνήσεις ένα, ο ήχος πάει εκεί που δείχνει το knob. Με controller, λοιπόν, σβήνει κυρίως το FX και ό,τι είχες ρυθμίσει στην οθόνη."
                 checked={resetOnLoad}
                 onCheckedChange={setResetOnLoad}
               />
@@ -599,7 +599,7 @@ export default function Settings() {
                   </p>
                 )}
                 {roots.length > 0 && showRootRanges && (
-                  <p className="px-4 pt-0.5 pb-1 text-xs text-cm-muted">Το εύρος BPM ανά φάκελο ισχύει για νέες αναλύσεις των tracks του.</p>
+                  <p className="px-4 pt-0.5 pb-1 text-xs text-cm-muted">Το εύρος BPM ανά φάκελο ισχύει για νέες αναλύσεις των κομματιών του.</p>
                 )}
               </SettingsCard>
             </div>
@@ -639,11 +639,11 @@ export default function Settings() {
               <ScanStopRow job={job} />
               {heldBack.length > 0 && (
                 <div role="status" className="mx-4 my-1.5 space-y-2 rounded-lg border border-cm-amber/25 bg-cm-amber/[0.06] px-3 py-2.5 text-xs">
-                  <p className="font-medium text-cm-amber">Η τελευταία σάρωση δεν σημείωσε tracks ότι λείπουν, για προστασία:</p>
+                  <p className="font-medium text-cm-amber">Η τελευταία σάρωση δεν σημείωσε κομμάτια ότι λείπουν, για προστασία:</p>
                   {heldBack.map(warning => <p key={warning} className="break-words text-cm-text">{warning}</p>)}
                   <p className="text-cm-muted">
                     Αν ο φάκελος είναι όντως έτσι (π.χ. μετέφερες αλλού τα αρχεία), τρέξε ξανά τη σάρωση με την άδειά σου.
-                    Τα δεδομένα των tracks μένουν και τα αρχεία δεν αλλάζουν.
+                    Τα δεδομένα των κομματιών μένουν και τα αρχεία δεν αλλάζουν.
                   </p>
                   <Button onClick={() => runScan(true, heldBackRoots(heldBack))} disabled={busy || roots.length === 0} variant="outline" size="sm">
                     Σάρωση ξανά και σήμανση όσων λείπουν
@@ -653,7 +653,7 @@ export default function Settings() {
               {scanMissing > 0 && (
                 <SettingRow
                   label="Μετακινημένα κομμάτια"
-                  help={`Η τελευταία σάρωση σημείωσε ${scanMissing.toLocaleString("el-GR")} tracks ότι λείπουν. Αν τα μετέφερες και άλλαξες τα tags τους, τρέξε «Fingerprint» και δες αν βρέθηκαν τα νέα αρχεία τους.`}
+                  help={`Η τελευταία σάρωση σημείωσε ${scanMissing.toLocaleString("el-GR")} κομμάτια ότι λείπουν. Αν τα μετέφερες και άλλαξες τα tags τους, τρέξε «Fingerprint» και δες αν βρέθηκαν τα νέα αρχεία τους.`}
                 >
                   <Button asChild variant="outline" size="sm"><Link to={viewHref("duplicates")}>Έλεγχος</Link></Button>
                 </SettingRow>
@@ -692,7 +692,7 @@ export default function Settings() {
                 ) : (
                   <SettingRow
                     label="Εύρος BPM ανάλυσης"
-                    help="Ισχύει για νέες αναλύσεις. Για tracks που έχουν ήδη αναλυθεί, χρησιμοποίησε «Ανάλυση BPM» σε επιλογή ή crate."
+                    help="Ισχύει για νέες αναλύσεις. Για κομμάτια που έχουν ήδη αναλυθεί, χρησιμοποίησε «Ανάλυση BPM» σε επιλογή ή crate."
                   >
                     <Select value={isDjRangeKey(djTempoRange) ? djTempoRange : DEFAULT_DJ_RANGE} onValueChange={value => setDjTempoRange(value as DjRangeKey)}>
                       <SelectTrigger size="sm" className="w-[210px] max-w-full text-xs" aria-label="Εύρος BPM ανάλυσης">
@@ -708,7 +708,7 @@ export default function Settings() {
                 )}
                 <SettingRow
                   label="Εκτέλεση ανάλυσης"
-                  help="Μόνο νέα: αρχεία χωρίς προηγούμενη προσπάθεια ανάλυσης, και μέτρηση LUFS όσων tracks δεν έχουν μετρηθεί ακόμη. Η επανανάλυση επεξεργάζεται ξανά όλη τη συλλογή, εκτός από όσα αρχεία σημειώθηκαν ως απόντα."
+                  help="Μόνο νέα: αρχεία χωρίς προηγούμενη προσπάθεια ανάλυσης, και μέτρηση LUFS όσων κομματιών δεν έχουν μετρηθεί ακόμη. Η επανανάλυση επεξεργάζεται ξανά όλη τη συλλογή, εκτός από όσα αρχεία σημειώθηκαν ως απόντα."
                 >
                   <SpecularButton onClick={() => runAnalyze(false)} disabled={busy || !hasFfmpeg} size="sm">
                     {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <AudioWaveform className="h-3.5 w-3.5" />}
@@ -740,7 +740,7 @@ export default function Settings() {
               <SettingsCard
                 id={anchorDomId("traktor")}
                 title="Εισαγωγή από Traktor · key"
-                description="Διαβάζει μόνο τη συλλογή του Traktor και δεν γράφει ποτέ σε αυτήν· φέρνει το key όσων tracks έχει ήδη αναλύσει το Traktor."
+                description="Διαβάζει μόνο τη συλλογή του Traktor και δεν γράφει ποτέ σε αυτήν· φέρνει το key όσων κομματιών έχει ήδη αναλύσει το Traktor."
               >
                 <TraktorKeyCard busy={busy} />
               </SettingsCard>

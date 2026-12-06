@@ -287,12 +287,12 @@ export function translateDuplicateReason(reason: string): string {
 }
 
 const API_ERROR_LABELS: Record<string, string> = {
-  "track not found": "Το track δεν βρέθηκε",
+  "track not found": "Το κομμάτι δεν βρέθηκε",
   "set not found": "Το set δεν βρέθηκε",
-  "track not in set": "Το track δεν ανήκει στο set",
+  "track not in set": "Το κομμάτι δεν ανήκει στο set",
   "cue not found": "Το cue δεν βρέθηκε",
   "tag not found": "Το tag δεν βρέθηκε",
-  "assignment not found": "Το track δεν έχει αυτό το tag",
+  "assignment not found": "Το κομμάτι δεν έχει αυτό το tag",
   "artist not found": "Ο καλλιτέχνης δεν βρέθηκε",
   "artwork not found": "Δεν υπάρχει εξώφυλλο",
   "beatgrid not found": "Δεν υπάρχει beatgrid",
@@ -301,14 +301,14 @@ const API_ERROR_LABELS: Record<string, string> = {
   "saved search not found": "Το crate δεν βρέθηκε",
   "detail waveform unavailable": "Η κυματομορφή δεν είναι διαθέσιμη",
   "audio file no longer present on disk": "Το αρχείο ήχου δεν υπάρχει πια στον δίσκο",
-  "cue position exceeds track duration (100ms tolerance)": "Η θέση του cue είναι μετά το τέλος του track",
-  "downbeat exceeds track duration": "Το downbeat είναι μετά το τέλος του track",
+  "cue position exceeds track duration (100ms tolerance)": "Η θέση του cue είναι μετά το τέλος του κομματιού",
+  "downbeat exceeds track duration": "Το downbeat είναι μετά το τέλος του κομματιού",
   "downbeat must be a finite time >= 0": "Το downbeat πρέπει να είναι χρόνος από 0 και πάνω",
-  "out_anchor_s exceeds track duration": "Το σημείο εξόδου είναι μετά το τέλος του track",
-  "in_anchor_s exceeds track duration": "Το σημείο εισόδου είναι μετά το τέλος του track",
+  "out_anchor_s exceeds track duration": "Το σημείο εξόδου είναι μετά το τέλος του κομματιού",
+  "in_anchor_s exceeds track duration": "Το σημείο εισόδου είναι μετά το τέλος του κομματιού",
   "out_anchor_s must be a finite time >= 0": "Το σημείο εξόδου πρέπει να είναι χρόνος από 0 και πάνω",
   "in_anchor_s must be a finite time >= 0": "Το σημείο εισόδου πρέπει να είναι χρόνος από 0 και πάνω",
-  "no tracks to export": "Δεν υπάρχουν tracks για export",
+  "no tracks to export": "Δεν υπάρχουν κομμάτια για export",
   "markdown export requires set_id": "Το export Markdown χρειάζεται ένα set",
   "provide tag_id or name": "Διάλεξε ένα tag ή γράψε όνομα",
   "artist comparison not found.": "Η σύγκριση καλλιτέχνη δεν βρέθηκε",
@@ -433,10 +433,10 @@ export function translateJobMessage(message: string): string {
     .replace(/, skipped duplicates (\d+)/i, ", Παραλείφθηκαν διπλότυπα: $1")
     .replace(/, merged moved (\d+)/i, ", Συγχωνεύτηκαν μετακινημένα: $1")
     .replace(/, analyzed (\d+), analysis failed (\d+)/i, ", Αναλύθηκαν: $1, Αποτυχίες ανάλυσης: $2")
-    .replace(/new-track analysis failed/i, "η ανάλυση νέων tracks απέτυχε")
+    .replace(/new-track analysis failed/i, "η ανάλυση νέων κομματιών απέτυχε")
     .replace(/^analyzing (\d+) new tracks$/i, "Ανάλυση BPM και key για $1 νέα tracks")
     .replace(/^analyzed (\d+), failed (\d+), essentia (\d+), validation failed (\d+)$/i, "Αναλύθηκαν: $1, Απέτυχαν: $2, Essentia: $3, Αποτυχίες validation: $4")
-    .replace(/^fingerprinted (\d+)$/i, "Δημιουργήθηκαν fingerprints για $1 tracks")
+    .replace(/^fingerprinted (\d+)$/i, "Δημιουργήθηκαν fingerprints για $1 κομμάτια")
     .replace(/^groups (\d+)$/i, (_match, count: string) => count === "0" ? "Δεν βρέθηκαν διπλότυπα"
       : count === "1" ? "Βρέθηκε 1 ομάδα διπλοτύπων" : `Βρέθηκαν ${count} ομάδες διπλοτύπων`)
     .replace(/^matched (\d+), added (\d+), updated (\d+), unchanged (\d+)$/i, "Αντιστοιχίστηκαν: $1, Προστέθηκαν: $2, Ενημερώθηκαν: $3, Αμετάβλητα: $4")

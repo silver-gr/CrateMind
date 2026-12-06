@@ -49,7 +49,7 @@ export function storyMinutes(seconds: number): string {
 const bpm = (value: number) => String(Math.round(value));
 const band = (lo: number, hi: number) => `${bpm(lo)}–${bpm(hi)}`;
 const signed = (value: number, digits: number) => value.toFixed(digits).replace("-", "−").replace(".", ",");
-const tracks = (n: number) => (n === 1 ? "1 track" : `${n} tracks`);
+const tracks = (n: number) => (n === 1 ? "1 κομμάτι" : `${n} κομμάτια`);
 
 function entryText(entry: StoryEntry): string {
   const move = `${bpm(entry.from_bpm)} → ${bpm(entry.to_bpm)} BPM`;
@@ -86,7 +86,7 @@ function chapterText(chapter: StoryChapter, index: number): StoryChapterText {
   const facts = [lead];
   if (chapter.style) facts.push(`κυρίως ${chapter.style.name}`);
   if (chapter.key) facts.push(`βασικό key ${chapter.key.name} (${chapter.key.count} από ${chapter.key.of})`);
-  if (chapter.artist) facts.push(`${chapter.artist.count} tracks του ${chapter.artist.name}`);
+  if (chapter.artist) facts.push(`${chapter.artist.count} κομμάτια του ${chapter.artist.name}`);
   if (chapter.lufs_change !== null && Math.abs(chapter.lufs_change) >= 1) {
     const db = Math.round(Math.abs(chapter.lufs_change));
     facts.push(`${db} dB ${chapter.lufs_change > 0 ? "πιο δυνατά" : "πιο ήσυχα"} από το προηγούμενο`);
@@ -104,21 +104,21 @@ export function describeSetStory(reading: SetStoryReading): SetStoryText {
   const notes: string[] = [];
   if (reading.track_count === 0) return { summary: "Το set είναι άδειο.", chapters: [], notes };
   if (reading.unknown.bpm > 0) {
-    notes.push(reading.unknown.bpm === 1 ? "1 track χωρίς BPM δεν μετρήθηκε." : `${reading.unknown.bpm} tracks χωρίς BPM δεν μετρήθηκαν.`);
+    notes.push(reading.unknown.bpm === 1 ? "1 κομμάτι χωρίς BPM δεν μετρήθηκε." : `${reading.unknown.bpm} κομμάτια χωρίς BPM δεν μετρήθηκαν.`);
   }
-  if (!reading.chapters.length) return { summary: "Κανένα track δεν έχει BPM, οπότε δεν βγαίνουν κεφάλαια.", chapters: [], notes };
+  if (!reading.chapters.length) return { summary: "Κανένα κομμάτι δεν έχει BPM, οπότε δεν βγαίνουν κεφάλαια.", chapters: [], notes };
   if (reading.track_count < MIN_TRACKS) {
-    return { summary: `Λίγα tracks ακόμη: τα κεφάλαια φαίνονται από ${MIN_TRACKS} tracks και πάνω.`, chapters: [], notes };
+    return { summary: `Λίγα κομμάτια ακόμη: τα κεφάλαια φαίνονται από ${MIN_TRACKS} κομμάτια και πάνω.`, chapters: [], notes };
   }
   for (const p of reading.parentheses) {
     const home = reading.chapters[p.chapter];
-    notes.push(`Παρένθεση στο track ${p.row + 1}: ${bpm(p.bpm)} BPM ανάμεσα σε δύο tracks της ζώνης ${band(home.lo, home.hi)}.`);
+    notes.push(`Παρένθεση στο κομμάτι ${p.row + 1}: ${bpm(p.bpm)} BPM ανάμεσα σε δύο κομμάτια της ζώνης ${band(home.lo, home.hi)}.`);
   }
   const folded = reading.folded.length;
   if (folded) {
     notes.push(folded === 1
-      ? "1 track με μισό ή διπλό tempo μετρήθηκε στο tempo του set."
-      : `${folded} tracks με μισό ή διπλό tempo μετρήθηκαν στο tempo του set.`);
+      ? "1 κομμάτι με μισό ή διπλό tempo μετρήθηκε στο tempo του set."
+      : `${folded} κομμάτια με μισό ή διπλό tempo μετρήθηκαν στο tempo του set.`);
   }
   if (reading.unknown.duration > 0) {
     notes.push(`Σε ${tracks(reading.unknown.duration)} λείπει η διάρκεια, οπότε οι χρόνοι βγαίνουν μικρότεροι.`);

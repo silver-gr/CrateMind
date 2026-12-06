@@ -41,9 +41,9 @@ export const REASON_LABELS: Record<ReasonCode, string> = {
 /** Status strip, pill and editor strings. */
 export const MIX_COPY = {
   mix: "Μίξη", now: "τώρα", next: "επόμενο", transitionTo: "μετάβαση σε", skip: "Παράλειψη", stop: "Διακοπή",
-  started: "Η μίξη ξεκίνησε", stopped: "Η μίξη σταμάτησε", lateCut: "Το επόμενο track δεν φορτώθηκε εγκαίρως — απλό cut",
-  cut: "απλό cut", stopHint: "Διακοπή μίξης (η αναπαραγωγή συνεχίζει)", stopHintWindow: "Διακοπή μίξης (συνεχίζει μόνο το επόμενο track)",
-  notLoaded: "Η μίξη σταμάτησε: το επόμενο track δεν φορτώθηκε", pressAgain: "Πάτα ξανά για αντικατάσταση",
+  started: "Η μίξη ξεκίνησε", stopped: "Η μίξη σταμάτησε", lateCut: "Το επόμενο κομμάτι δεν φορτώθηκε εγκαίρως — απλό cut",
+  cut: "απλό cut", stopHint: "Διακοπή μίξης (η αναπαραγωγή συνεχίζει)", stopHintWindow: "Διακοπή μίξης (συνεχίζει μόνο το επόμενο κομμάτι)",
+  notLoaded: "Η μίξη σταμάτησε: το επόμενο κομμάτι δεν φορτώθηκε", pressAgain: "Πάτα ξανά για αντικατάσταση",
   unmixable: "χωρίς μίξη", previewTransition: "Προεπισκόπηση μετάβασης", savedTransition: "Αποθηκευμένη μετάβαση",
   editorTitle: "Επεξεργασία μετάβασης", save: "Αποθήκευση", close: "Κλείσιμο", preview: "Προεπισκόπηση",
   resetAuto: "Επαναφορά σε Αυτόματο", unsaved: "Μη αποθηκευμένες αλλαγές", discard: "Απόρριψη", tempoMatch: "Ταίριασμα tempo",
@@ -68,10 +68,10 @@ export const CONTROL_COPY = {
   inBeatBack: "Μετακίνηση εισόδου 1 beat αριστερά", inBeatFwd: "Μετακίνηση εισόδου 1 beat δεξιά",
   autoLocked: "Η μετάβαση είναι αποθηκευμένη: για Αυτόματο πάτα «Επαναφορά σε Αυτόματο»",
   rate: "Ρυθμός εισόδου",
-  echoOut: "Το track που φεύγει παίζει μόνο του, η ηχώ του δυναμώνει στα τελευταία beats και στη μέση του παραθύρου κόβεται: το επόμενο track ακούγεται από εκεί, πάνω στην ουρά της ηχούς",
+  echoOut: "Το κομμάτι που φεύγει παίζει μόνο του, η ηχώ του δυναμώνει στα τελευταία beats και στη μέση του παραθύρου κόβεται: το επόμενο κομμάτι ακούγεται από εκεί, πάνω στην ουρά της ηχούς",
   echoNoFx: "Τα εφέ δεν είναι διαθέσιμα: αυτή η μετάβαση θα παίξει ως απλό cut στη μέση του παραθύρου, χωρίς ηχώ",
-  longBlend: "Μεγάλη επικάλυψη 32 bars: το επόμενο track μπαίνει χωρίς μπάσα, τα μπάσα αλλάζουν στη μέση και τα μεσαία και τα πρίμα του track που φεύγει σβήνουν τελευταία",
-  lullDrop: "Το track που φεύγει αδυνατίζει (ένα φίλτρο του κόβει τα μπάσα) και χαμηλώνει ως ένα bar ηρεμίας, και το επόμενο track μπαίνει με όλη του την ένταση στο τέλος του παραθύρου: με «Χρονισμός από τη δομή» εκεί πέφτει και το πρώτο του μπάσο",
+  longBlend: "Μεγάλη επικάλυψη 32 bars: το επόμενο κομμάτι μπαίνει χωρίς μπάσα, τα μπάσα αλλάζουν στη μέση και τα μεσαία και τα πρίμα του κομματιού που φεύγει σβήνουν τελευταία",
+  lullDrop: "Το κομμάτι που φεύγει αδυνατίζει (ένα φίλτρο του κόβει τα μπάσα) και χαμηλώνει ως ένα bar ηρεμίας, και το επόμενο κομμάτι μπαίνει με όλη του την ένταση στο τέλος του παραθύρου: με «Χρονισμός από τη δομή» εκεί πέφτει και το πρώτο του μπάσο",
   bandByBand: "Οι ζώνες του EQ αλλάζουν μία μία: πρώτα τα πρίμα, μετά τα μεσαία, και τα μπάσα αλλάζουν μαζί στο τέλος του παραθύρου, ώστε να μην ακούγονται ποτέ δύο μπάσα μαζί",
 } as const;
 
@@ -81,8 +81,8 @@ export const EDITOR_COPY = {
   resetDone: "Η μετάβαση επανήλθε σε Αυτόματο", resetFailed: "Δεν ήταν δυνατή η επαναφορά σε Αυτόματο",
   outgoing: "Έξοδος", incoming: "Είσοδος", stopPreview: "Διακοπή προεπισκόπησης",
   previewHint: "πλήκτρο διαστήματος", noGrid: "Ένα από τα δύο κομμάτια δεν έχει beatgrid: η μετάβαση θα γίνει cut.",
-  loading: "Φόρτωση beatgrid…", cutNotice: "Χωρίς μετάβαση: το επόμενο track μπαίνει με cut στο τέλος.",
-  unmixable: "Το ένα track δεν παίζει στη μηχανή μίξης: η μετάβαση θα γίνει cut και η προεπισκόπηση δεν είναι διαθέσιμη.",
+  loading: "Φόρτωση beatgrid…", cutNotice: "Χωρίς μετάβαση: το επόμενο κομμάτι μπαίνει με cut στο τέλος.",
+  unmixable: "Το ένα κομμάτι δεν παίζει στη μηχανή μίξης: η μετάβαση θα γίνει cut και η προεπισκόπηση δεν είναι διαθέσιμη.",
 } as const;
 
 /** «Χρονισμός από τη δομή»: the switch, its per-pair hint and the two lane markers. */
@@ -105,8 +105,8 @@ export interface StretchChip { tone: "amber" | "rose"; label: string; title: str
 export function stretchChip(dev: number | null, params: Pick<TransitionParams, "preset" | "tempo_match">): StretchChip | null {
   if (dev == null || params.preset === "none") return null;
   const pct = Math.round(dev * 100);
-  if (dev > MAX_TEMPO_DEVIATION) return { tone: "rose", label: "Χωρίς ταίριασμα tempo", title: `Τα tempo απέχουν ${pct} %, πάνω από το όριο 16 %: κάθε track παίζει στο δικό του tempo` };
-  if (params.tempo_match && dev > STRETCH_WARN) return { tone: "amber", label: `Stretch ${pct} %`, title: `Το επόμενο track αλλάζει tempo κατά ${pct} % για να ταιριάξει` };
+  if (dev > MAX_TEMPO_DEVIATION) return { tone: "rose", label: "Χωρίς ταίριασμα tempo", title: `Τα tempo απέχουν ${pct} %, πάνω από το όριο 16 %: κάθε κομμάτι παίζει στο δικό του tempo` };
+  if (params.tempo_match && dev > STRETCH_WARN) return { tone: "amber", label: `Stretch ${pct} %`, title: `Το επόμενο κομμάτι αλλάζει tempo κατά ${pct} % για να ταιριάξει` };
   return null;
 }
 
@@ -114,9 +114,9 @@ const bars = (n: number) => `${Math.round(n)} bars`;
 /** The checker's chips (`transitionFlags`), in the stretch chip's look: each title says what it means and what to do. */
 export function flagChips(f: Partial<TransitionFlags>): StretchChip[] {
   const chips: StretchChip[] = [];
-  if (f.bassBars != null) chips.push({ tone: "amber", label: "Δύο μπάσα μαζί", title: `Για περίπου ${bars(f.bassBars)} ακούγονται μαζί τα μπάσα και των δύο tracks και το μείγμα θολώνει: διάλεξε στο EQ μια «Εναλλαγή μπάσων» ή μίκρυνε τη μετάβαση` });
-  if (f.offPhrase) chips.push({ tone: "amber", label: "Εκτός φράσης", title: "Οι φράσεις των δύο tracks (ανά 8 bars) δεν ξεκινούν μαζί μέσα στη μετάβαση: μετακίνησε την είσοδο ή το παράθυρο ή άναψε «Χρονισμός από τη δομή»" });
-  if (f.keyBars != null) chips.push({ tone: "amber", label: "Απότομη αλλαγή τονικότητας", title: `Τα κλειδιά των δύο tracks δεν ταιριάζουν στον τροχό Camelot και ακούγονται μαζί για περίπου ${bars(f.keyBars)}: μίκρυνε τη μετάβαση, διάλεξε τύπο με λιγότερη επικάλυψη ή βάλε ανάμεσα ένα track-γέφυρα` });
+  if (f.bassBars != null) chips.push({ tone: "amber", label: "Δύο μπάσα μαζί", title: `Για περίπου ${bars(f.bassBars)} ακούγονται μαζί τα μπάσα και των δύο κομματιών και το μείγμα θολώνει: διάλεξε στο EQ μια «Εναλλαγή μπάσων» ή μίκρυνε τη μετάβαση` });
+  if (f.offPhrase) chips.push({ tone: "amber", label: "Εκτός φράσης", title: "Οι φράσεις των δύο κομματιών (ανά 8 bars) δεν ξεκινούν μαζί μέσα στη μετάβαση: μετακίνησε την είσοδο ή το παράθυρο ή άναψε «Χρονισμός από τη δομή»" });
+  if (f.keyBars != null) chips.push({ tone: "amber", label: "Απότομη αλλαγή τονικότητας", title: `Τα κλειδιά των δύο κομματιών δεν ταιριάζουν στον τροχό Camelot και ακούγονται μαζί για περίπου ${bars(f.keyBars)}: μίκρυνε τη μετάβαση, διάλεξε τύπο με λιγότερη επικάλυψη ή βάλε ανάμεσα ένα track-γέφυρα` });
   return chips;
 }
 

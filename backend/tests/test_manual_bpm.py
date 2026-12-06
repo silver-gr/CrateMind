@@ -106,7 +106,7 @@ def test_missing_track_404(client):
     for response in (client.post("/api/tracks/9999/bpm", json={"factor": 2}),
                      client.delete("/api/tracks/9999/bpm")):
         assert response.status_code == 404
-        assert response.json()["detail"] == "Το track δεν βρέθηκε"
+        assert response.json()["detail"] == "Το κομμάτι δεν βρέθηκε"
 
 
 def test_reset_recomputes_auto(client):

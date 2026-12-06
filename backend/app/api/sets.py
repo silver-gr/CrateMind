@@ -222,7 +222,7 @@ def remove_track(set_id: int, track_id: int, session: Session = Depends(get_sess
         if position is not None:
             link = session.get(SetTrack, (set_id, position))
             if link is None or link.track_id != track_id:
-                raise HTTPException(409, "Η θέση του track άλλαξε. Φόρτωσε ξανά το set.")
+                raise HTTPException(409, "Η θέση του κομματιού άλλαξε. Φόρτωσε ξανά το set.")
         else:
             # Older clients identify only a track: remove its first occurrence.
             link = session.exec(select(SetTrack).where(

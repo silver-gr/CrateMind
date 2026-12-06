@@ -49,7 +49,7 @@ const ORIGIN_LABEL: Record<BackupOrigin, string> = {
   launch: "Στο άνοιγμα της εφαρμογής",
   upgrade: "Πριν από αναβάθμιση",
   conversion: "Πριν από μετατροπή παλιών πεδίων",
-  removal: "Πριν από αφαίρεση κομματιών",
+  removal: "Πριν από αφαίρεση tracks",
   pre_restore: "Πριν από επαναφορά",
 };
 

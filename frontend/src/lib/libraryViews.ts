@@ -20,13 +20,13 @@ export interface LibraryViewInfo {
 }
 
 /** The table's own entry in the switcher. */
-export const TABLE_VIEW_LABEL = "Κομμάτια";
+export const TABLE_VIEW_LABEL = "Tracks";
 
 const VIEWS: readonly LibraryViewInfo[] = [
-  { id: "energy", label: "Energy Maps", short: "Energy", icon: BarChart3, route: "/energy-maps", usesQuery: true },
-  { id: "key", label: "Key & Harmony", short: "Key", icon: KeyRound, route: "/key-harmony", usesQuery: true },
-  { id: "tags", label: "Tag Cloud", short: "Tags", icon: Hash, route: "/tag-cloud", usesQuery: true },
-  { id: "phrases", label: "Phrase Finder", short: "Phrases", icon: AudioWaveform, route: "/phrase-finder", usesQuery: true },
+  { id: "energy", label: "Χάρτες ενέργειας", short: "Ενέργεια", icon: BarChart3, route: "/energy-maps", usesQuery: true },
+  { id: "key", label: "Αρμονία", short: "Αρμονία", icon: KeyRound, route: "/key-harmony", usesQuery: true },
+  { id: "tags", label: "Ετικέτες", short: "Ετικέτες", icon: Hash, route: "/tag-cloud", usesQuery: true },
+  { id: "phrases", label: "Δομή και φράσεις", short: "Δομή", icon: AudioWaveform, route: "/phrase-finder", usesQuery: true },
   { id: "names", label: "Καθαρισμός ονομάτων", short: "Ονόματα", icon: Pencil, route: "/names", usesQuery: false },
   { id: "duplicates", label: "Διπλότυπα", short: "Διπλότυπα", icon: Boxes, route: "/duplicates", usesQuery: false },
 ];

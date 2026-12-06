@@ -63,11 +63,11 @@ describe("set story: Greek at the boundaries", () => {
 
   test("singular and plural notes", () => {
     const one = describeSetStory(reading({ unknown: { bpm: 1, duration: 0 } }));
-    expect(one.notes).toEqual(["1 track χωρίς BPM δεν μετρήθηκε."]);
+    expect(one.notes).toEqual(["1 κομμάτι χωρίς BPM δεν μετρήθηκε."]);
     const many = describeSetStory(reading({ folded: [1, 4, 6], unknown: { bpm: 0, duration: 3 } }));
     expect(many.notes).toEqual([
-      "3 tracks με μισό ή διπλό tempo μετρήθηκαν στο tempo του set.",
-      "Σε 3 tracks λείπει η διάρκεια, οπότε οι χρόνοι βγαίνουν μικρότεροι.",
+      "3 κομμάτια με μισό ή διπλό tempo μετρήθηκαν στο tempo του set.",
+      "Σε 3 κομμάτια λείπει η διάρκεια, οπότε οι χρόνοι βγαίνουν μικρότεροι.",
     ]);
   });
 
@@ -83,7 +83,7 @@ describe("set story: Greek at the boundaries", () => {
     const body = describeSetStory(reading({
       chapters: [chapter({ style: { name: "Ψυχεδελικό ♪ trance", count: 5, of: 8 }, artist: { name: "Σταύρος Ξ.", count: 2 } })],
     })).chapters[0].body;
-    expect(body).toBe("Περίπου 55′ σταθερά στα 145–150 BPM, κυρίως Ψυχεδελικό ♪ trance, 2 tracks του Σταύρος Ξ..");
+    expect(body).toBe("Περίπου 55′ σταθερά στα 145–150 BPM, κυρίως Ψυχεδελικό ♪ trance, 2 κομμάτια του Σταύρος Ξ..");
   });
 
   test("the first chapter never shows a start time; a later one without one shows none", () => {
@@ -100,7 +100,7 @@ describe("set story: Greek at the boundaries", () => {
 
   test("a set with BPM-less tracks and too few tracks still reports the BPM note", () => {
     const text = describeSetStory(reading({ track_count: 2, unknown: { bpm: 1, duration: 0 }, chapters: [chapter({ last_row: 0 })] }));
-    expect(text.notes).toEqual(["1 track χωρίς BPM δεν μετρήθηκε."]);
+    expect(text.notes).toEqual(["1 κομμάτι χωρίς BPM δεν μετρήθηκε."]);
     expect(text.chapters).toEqual([]);
   });
 });

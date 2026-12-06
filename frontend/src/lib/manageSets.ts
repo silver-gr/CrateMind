@@ -31,7 +31,7 @@ export function emptySetIds(sets: SetSummary[]): number[] {
 
 export function deleteSetsMessage(count: number): string {
   const what = count === 1 ? "Το set θα διαγραφεί μαζί με τις μεταβάσεις του" : `Τα ${count} sets θα διαγραφούν μαζί με τις μεταβάσεις τους`;
-  return `${what}. Τα tracks μένουν στη συλλογή.`;
+  return `${what}. Τα κομμάτια μένουν στη συλλογή.`;
 }
 
 export interface DeleteSetsResult {

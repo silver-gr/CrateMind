@@ -18,7 +18,7 @@ from app.models import Job, Track
 from app.runtime_profile import RuntimeProfile, runtime_profile
 
 BUSY = "Εκτελείται ήδη άλλη εργασία"
-NONE_MATCHED = "Δεν βρέθηκαν tracks για ανάλυση"
+NONE_MATCHED = "Δεν βρέθηκαν κομμάτια για ανάλυση"
 
 
 @pytest.fixture(autouse=True)

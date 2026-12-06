@@ -26,7 +26,7 @@ const LINKS = [
 const ENGINES: { icon: typeof Activity; tone: string; title: string; text: string }[] = [
   { icon: Activity, tone: "text-cm-cyan", title: "Beatgrid", text: "Το tempo, η θέση των beats και η γραμμή του μέτρου, μετρημένα από τον ήχο κάθε κομματιού." },
   { icon: KeyRound, tone: "text-cm-violet", title: "Μουσικό κλειδί", text: "Από ολόκληρο το κομμάτι, με βάρη εκπαιδευμένα σε κομμάτια όπου συμφωνούν δύο ή τρεις DJ εφαρμογές." },
-  { icon: Layers, tone: "text-cm-blue", title: "Δομή κομματιού", text: "Πού μπαίνει και πού βγαίνει το μπάσο, και γραμμές φράσης κάθε 8 μέτρα." },
+  { icon: Layers, tone: "text-cm-blue", title: "Δομή track", text: "Πού μπαίνει και πού βγαίνει το μπάσο, και γραμμές φράσης κάθε 8 μέτρα." },
   { icon: Waypoints, tone: "text-cm-chartreuse", title: "Προτάσεις με εξήγηση", text: "Διαφανής βαθμολόγηση, όχι AI: κάθε πρόταση δείχνει τους λόγους υπέρ και κατά." },
   { icon: Boxes, tone: "text-cm-amber", title: "Διπλότυπα", text: "Ίδιο αρχείο, ίδιος τίτλος ή ίδια ηχογράφηση. Τα σημειώνει για έλεγχο και δεν διαγράφει ποτέ μόνο του." },
   { icon: SlidersHorizontal, tone: "text-cm-magenta", title: "FX rack", text: "Εφέ σε κάθε deck με δικό μας DSP, κλειδωμένα στο beat." },
@@ -250,7 +250,7 @@ function AboutBody() {
             <RollTitle>Η συλλογή σου</RollTitle>
             <dl className="grid grid-cols-2 gap-y-3 sm:grid-cols-4">
               {([
-                ["Κομμάτια", numbers.tracks],
+                ["Tracks", numbers.tracks],
                 ["Χαρακτηρισμένα", numbers.profiled],
                 ["Έχουν παιχτεί", numbers.played],
                 ["Sets", numbers.sets],

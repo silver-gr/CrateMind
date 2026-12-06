@@ -99,7 +99,7 @@ def _start_scoped_analyze(req: AnalyzeRequest, session: Session):
     if not get_settings().ffmpeg:
         raise HTTPException(400, "Δεν βρέθηκε το ffmpeg. Χρειάζεται για την ανάλυση ήχου.")
     if not ids:
-        raise HTTPException(400, "Δεν βρέθηκαν tracks για ανάλυση")
+        raise HTTPException(400, "Δεν βρέθηκαν κομμάτια για ανάλυση")
     _require_idle(session)
     plan = {"tempo_range": req.tempo_range, "root_ranges": {}, "track_ids": ids, "scoped": True}
     return _launch_analyze(session, plan, False, None)
