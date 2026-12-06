@@ -179,7 +179,7 @@
           if(!confirm||confirm.disabled)throw Error('Luna genre confirmation action is unavailable');
           confirm.click();clicked=true;
         }
-        await wait(()=>card(pendingName)?.innerText.includes('Επιβεβαιωμένο · προστατεύεται από enrichment'),4000);
+        await wait(()=>card(pendingName)?.innerText.includes('Επιβεβαιωμένο · δεν το αλλάζει νέα έρευνα'),4000);
         const after=await artists();const sealed=after.find(row=>row.id===71003);
         if(sealed?.review?.state!=='confirmed'||sealed.primary_subgenre!=='Hi-Tech'||sealed.needs_review!==false||sealed.research?.model!=='gpt-6-luna')throw Error('Luna result confirmation did not persist to the fixture API');
         for(const field of ['canonical_name','normalized_name','typical_bpm_min','typical_bpm_max','energy_min','energy_max','set_role_hints_json']){
@@ -245,18 +245,21 @@
       try{await wait(()=>item(),2000)}catch{throw Error('Set actions menu did not open on a press')}
       if(item().getAttribute('aria-disabled')==='true')throw Error('New set menu action is unavailable');
       item().click();
-      await wait(()=>document.querySelector('[role="dialog"] input[required]'),2000);
-      const dialog=document.querySelector('[role="dialog"]');
-      if(!dialog.textContent.includes('Νέο set')||item())throw Error('New set dialog did not replace its action menu');
-      const input=dialog.querySelector('input[required]');
-      await wait(()=>document.activeElement===input,2000);
+      try{await wait(()=>document.querySelector('[role="dialog"] input[required]'),2000)}catch{throw Error('New set dialog did not open from the menu')}
+      const input=document.querySelector('[role="dialog"] input[required]');
+      const dialog=input.closest('[role="dialog"]');
+      // The menu leaves with a short fade.
+      try{await wait(()=>!item(),2000)}catch{throw Error('Set actions menu stayed open over the New set dialog')}
+      if(!dialog.textContent.includes('Νέο set'))throw Error('New set dialog has no title');
+      try{await wait(()=>document.activeElement===input,2000)}catch{throw Error('New set title did not receive focus')}
       const cancel=Array.from(dialog.querySelectorAll('button')).find(node=>node.textContent.trim()==='Ακύρωση');
       if(!cancel)throw Error('New set dialog has no cancel action');
       cancel.click();
-      await wait(()=>!document.querySelector('[role="dialog"]'),2000);
-      open();await wait(()=>item(),2000);
+      try{await wait(()=>!document.querySelector('[role="dialog"] input[required]'),2000)}catch{throw Error('New set dialog did not close on cancel')}
+      open();
+      try{await wait(()=>item(),2000)}catch{throw Error('Set actions menu did not open a second time')}
       document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
-      await wait(()=>!item(),2000);
+      try{await wait(()=>!item(),2000)}catch{throw Error('Set actions menu did not close on Escape')}
       const afterResponse=await fetch('/api/sets');if(!afterResponse.ok)throw await failure('Sets after menu probe',afterResponse);
       const after=await afterResponse.json();
       if(JSON.stringify(before)!==JSON.stringify(after))throw Error('Cancelled New set dialog changed fixture sets');
