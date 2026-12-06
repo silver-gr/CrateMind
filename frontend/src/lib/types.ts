@@ -584,6 +584,8 @@ export interface SetAnalysis {
   bpm_curve: (number | null)[];
   energy_curve: (number | null)[];
   darkness_curve: (number | null)[];
+  /** Therapy's second line (valence 1-10); absent from an older backend. */
+  valence_curve?: (number | null)[];
   repeated_artists: Record<string, number>;
   /** Why each is a risk: its status, or the floor-risk rule (the switch, or an old «Ιδιορρυθμία»). Greek in lib/setChecks.ts. */
   risky_tracks: { position: number; track_id: number; label: string; reason: "retired" | "avoid" | "floor" }[];

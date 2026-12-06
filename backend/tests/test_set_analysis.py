@@ -155,3 +155,16 @@ def test_a_row_without_a_style_neither_breaks_nor_resets_the_comparison(db):
 
 def test_no_styles_no_breaks(db):
     assert _styles(db, [None, None, None]) == []
+
+
+def test_the_analysis_carries_the_valence_line_beside_darkness(db):
+    """Therapy's Set Builder plots valence where the DJ's plots darkness; an unrated or profile-less row is None."""
+    set_id, _ = _set(db, [
+        ({"title": "both"}, {"energy": 4, "valence": 7, "darkness": 3}),
+        ({"title": "none"}, {"energy": 6}),
+        ({"title": "no profile"}, None),
+    ])
+    result = analysis(set_id, db)
+    assert result["valence_curve"] == [7, None, None]
+    assert result["darkness_curve"] == [3, None, None]
+    assert result["energy_curve"] == [4, 6, None]

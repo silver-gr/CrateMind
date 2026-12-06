@@ -80,7 +80,6 @@ import {
   Archive,
   Disc3,
   UserRound,
-  Split,
   Boxes,
   Pin,
   Trash2,
@@ -159,14 +158,6 @@ const QUEUES: Queue[] = [
     hint: "θέλουν χαρακτηρισμό",
     icon: Tags,
     tone: "cyan",
-  },
-  {
-    label: "Υποψήφια με μεγάλα breaks",
-    query: "break:long",
-    to: "/library?q=" + encodeURIComponent("break:long"),
-    hint: "μεγάλα μελωδικά breakdowns",
-    icon: Split,
-    tone: "blue",
   },
 ];
 

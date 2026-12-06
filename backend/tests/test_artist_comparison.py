@@ -140,3 +140,39 @@ def test_confirmation_payload_survives_expiring_sessions(db):
     result=choose_artist_finding(artist_id,ArtistReviewChoice(choice='candidate'),db)
     assert result['id']==artist_id and result['canonical_name']=='Expires'
     assert result['primary_subgenre']=='Hi-Tech' and result['research_pending'] is False
+
+
+def test_genre_by_hand_needs_no_finding_and_no_model(client, db, monkeypatch):
+    """An artist that was never researched takes a genre by hand: no AI model, no review row beforehand."""
+    monkeypatch.setattr('app.services.llm_client.is_configured', lambda: False)
+    p = ArtistProfile(normalized_name='fresh', canonical_name='Fresh', track_count=3)
+    placeholder = ArtistProfile(normalized_name='unknown artist', canonical_name='Unknown Artist', track_count=5)
+    db.add(p); db.add(placeholder); db.commit()
+    # Only the hand choice makes the row: a finding that does not exist cannot be accepted.
+    assert client.post(f'/api/artists/{p.id}/review', json={'choice': 'candidate'}).status_code == 404
+    assert client.post(f'/api/artists/{p.id}/review', json={'choice': 'current'}).status_code == 404
+    assert client.post(f'/api/artists/{p.id}/review', json={'choice': 'manual', 'subgenre': ' '}).status_code == 422
+    assert db.get(ArtistReview, p.id) is None
+    assert client.post(f'/api/artists/{placeholder.id}/review', json={'choice': 'manual', 'subgenre': 'Forest'}).status_code == 409
+    assert db.get(ArtistReview, placeholder.id) is None
+
+    result = client.post(f'/api/artists/{p.id}/review', json={'choice': 'manual', 'subgenre': 'hi-tech'})
+    assert result.status_code == 200
+    body = result.json()
+    assert body['primary_subgenre'] == 'Hi-Tech' and body['scene_cluster'] == 'hi-tech'
+    assert body['confirmed'] is True and body['confirmed_genre'] == 'Hi-Tech' and body['research_pending'] is False
+    db.expire_all()
+    review = db.get(ArtistReview, p.id)
+    assert review.state == 'confirmed' and review.confirmed_choice == 'manual' and review.candidate_json is None
+    assert json.loads(review.baseline_json)['primary_subgenre'] is None
+    # The list serves it as confirmed, and a later research run leaves it alone.
+    row = next(item for item in client.get('/api/artists').json() if item['id'] == p.id)
+    assert row['confirmed_genre'] == 'Hi-Tech' and row['review']['state'] == 'confirmed'
+    monkeypatch.setattr('app.services.artist_genre_research.research_artist', lambda *a: candidate(genre='Psycore'))
+    assert enrich_artist_profiles(db, force=True)['processed'] == 0
+
+    # A genre outside the list is kept as written.
+    other = ArtistProfile(normalized_name='other', canonical_name='Other', track_count=2)
+    db.add(other); db.commit()
+    body = client.post(f'/api/artists/{other.id}/review', json={'choice': 'manual', 'subgenre': ' Dub Techno '}).json()
+    assert body['primary_subgenre'] == 'Dub Techno' and body['confirmed_genre'] == 'Dub Techno'

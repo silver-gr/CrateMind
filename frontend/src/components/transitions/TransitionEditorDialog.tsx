@@ -30,7 +30,6 @@ import { Artwork } from "../ui/Artwork";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
 import { KeyBadge } from "../ui/KeyBadge";
-import { SmartChip } from "../ui/SmartChip";
 import { TransitionLength, formatRate } from "./TransitionLength";
 import { TransitionOverview } from "./TransitionOverview";
 import { TransitionParams } from "./TransitionParams";
@@ -296,7 +295,6 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
         <header className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-black/10 px-4 py-2.5 dark:border-white/10">
           <div className="flex min-w-0 items-center gap-2">
             <DialogTitle className="truncate text-base leading-normal font-semibold tracking-tight">{MIX_COPY.editorTitle}</DialogTitle>
-            <SmartChip tone="chartreuse" className="px-1.5 py-0 text-legend leading-4">Beta</SmartChip>
           </div>
           <DialogDescription className="sr-only">{description}</DialogDescription>
           <div className="ml-auto flex items-center gap-2">

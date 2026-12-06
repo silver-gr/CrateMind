@@ -28,6 +28,12 @@ export function isUnknownArtist(row: ArtistProfile): boolean {
   return row.normalized_name.trim().toLowerCase() === "unknown artist";
 }
 
+/** «Ορισμός είδους» by hand on a card without a finding: any artist that is not confirmed yet (no research, a failed
+ *  one, or no AI model at all). Therapy has no genre work, and «Unknown Artist» is not an artist. */
+export function canSetGenreByHand(row: ArtistProfile, therapy: boolean): boolean {
+  return !therapy && !isUnknownArtist(row) && !(row.confirmed ?? row.review?.state === "confirmed");
+}
+
 function usableResearch(research: ArtistResearch | null | undefined): research is ArtistResearch {
   // Any model the owner configured counts; the finding names it. A finding without a model is an old one.
   if (!research || typeof research.model !== "string" || !research.model.trim() || research.workflow !== "artist-genre-research-v1"

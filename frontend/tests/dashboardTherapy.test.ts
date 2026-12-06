@@ -69,6 +69,11 @@ describe("Dashboard source contract", () => {
     expect(page).toMatch(/therapy \? \[\] : QUEUES/);
   });
 
+  test("no queue reads the retired «Διάλειμμα» field, which no editor writes", () => {
+    expect(page).not.toContain("break:");
+    expect(page).not.toContain("μεγάλα breaks");
+  });
+
   test("therapy renders no «Bangers»: tiles filtered, hero and IntelRow guarded", () => {
     expect(page).toMatch(/const tiles = therapy \? therapyStats\(TILES\) : TILES;/);
     expect(page).toMatch(/\{!therapy && \(\s*<HeroFrame>/);

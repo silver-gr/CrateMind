@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ARTIST_GENRES, genreChoices, getLunaGenreResult, isUnknownArtist } from "../src/lib/artistGenreResults";
+import { ARTIST_GENRES, canSetGenreByHand, genreChoices, getLunaGenreResult, isUnknownArtist } from "../src/lib/artistGenreResults";
+import { ArtistGenreByHand } from "../src/components/ArtistGenreByHand";
+import { readFileSync } from "node:fs";
 import { ArtistGenreResultCard } from "../src/components/ArtistGenreResultCard";
 import type { ArtistProfile, ArtistResearch } from "../src/lib/types";
 
@@ -175,4 +177,25 @@ test("confirmed manual card keeps sources, displays its seal and has no acceptan
   expect(html).not.toContain("Επιβεβαίωση είδους");
   expect(html).not.toContain("Διόρθωση");
   expect(html).not.toContain("Βεβαιότητα έρευνας");
+});
+
+test("a genre is set by hand on an artist without a finding, with no AI model", () => {
+  const bare: ArtistProfile = { id: 7, normalized_name: "fresh", canonical_name: "Fresh", track_count: 3, needs_review: false };
+  expect(getLunaGenreResult(bare)).toBeNull(); // so the page draws the plain card
+  expect(canSetGenreByHand(bare, false)).toBe(true);
+  expect(canSetGenreByHand(bare, true)).toBe(false); // therapy has no genre work
+  expect(canSetGenreByHand({ ...bare, normalized_name: "Unknown Artist" }, false)).toBe(false);
+  expect(canSetGenreByHand({ ...bare, confirmed: true }, false)).toBe(false);
+  expect(canSetGenreByHand({ ...bare, review: { state: "confirmed", current: bare } }, false)).toBe(false);
+  // A failed research still leaves the hand choice.
+  expect(canSetGenreByHand({ ...bare, review: { state: "failed", error: "x", current: bare } }, false)).toBe(true);
+  // Once confirmed by hand (no research envelope), the row is still a plain card, now with its genre.
+  expect(getLunaGenreResult({ ...bare, primary_subgenre: "Forest", confirmed: true, confirmed_genre: "Forest", review: { state: "confirmed", current: bare, confirmed_choice: "manual" } })).toBeNull();
+
+  const html = renderToStaticMarkup(<ArtistGenreByHand onConfirm={() => {}} />);
+  expect(html).toContain("Ορισμός είδους");
+  expect(html).not.toContain("<form");
+  const page = readFileSync(new URL("../src/pages/Artists.tsx", import.meta.url), "utf8");
+  expect(page).toContain('canSetGenreByHand(artist, therapy) && <ArtistGenreByHand');
+  expect(page).toContain('onGenre={genre => choose(artist.id, "manual", genre)}');
 });

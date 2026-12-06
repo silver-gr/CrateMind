@@ -23,7 +23,8 @@ import { EmptyLibraryGate } from "../components/EmptyLibrary";
 import { canAcceptArtistCandidate } from "../components/ArtistResearchEvidence";
 import { ArtistGenreResultCard } from "../components/ArtistGenreResultCard";
 import { ArtistEnrichmentProgress } from "../components/ArtistEnrichmentProgress";
-import { getLunaGenreResult, isUnknownArtist } from "../lib/artistGenreResults";
+import { canSetGenreByHand, getLunaGenreResult, isUnknownArtist } from "../lib/artistGenreResults";
+import { ArtistGenreByHand } from "../components/ArtistGenreByHand";
 import { isConfirmedArtist } from "../lib/libraryArtists";
 import type { ArtistProfile } from "../lib/types";
 import { Input } from "@/components/ui/input";
@@ -338,7 +339,8 @@ export default function Artists() {
                 disabled={savingReview || therapy}
                 onLibrary={() => openLibrary(artist.canonical_name)}
                 onConfirm={(choice, genre) => choose(artist.id, choice, genre)}
-              /> : <PlainArtistCard artist={artist} confirmed={confirmed} therapy={therapy} onLibrary={() => openLibrary(artist.canonical_name)} />}
+              /> : <PlainArtistCard artist={artist} confirmed={confirmed} therapy={therapy} onLibrary={() => openLibrary(artist.canonical_name)}
+                disabled={savingReview} onGenre={genre => choose(artist.id, "manual", genre)} />}
               </div>
             )),
             ], columnCount).map((column, index) => (
@@ -373,7 +375,10 @@ export default function Artists() {
 
 /** An artist without a research card: «Unknown Artist», a genre confirmed before findings had sources, an error or no
  *  research yet. Name, tracks, the confirmed genre or why there is no finding, and the way to the Library. */
-function PlainArtistCard({ artist, confirmed, therapy, onLibrary }: { artist: ArtistProfile; confirmed: boolean; therapy: boolean; onLibrary: () => void }) {
+function PlainArtistCard({ artist, confirmed, therapy, onLibrary, disabled, onGenre }: {
+  artist: ArtistProfile; confirmed: boolean; therapy: boolean; onLibrary: () => void;
+  disabled: boolean; onGenre: (genre: string) => Promise<void>;
+}) {
   const genre = therapy ? null : artist.confirmed_genre;
   const line = isUnknownArtist(artist) ? "Κομμάτια χωρίς αναγνωρισμένο καλλιτέχνη."
     : confirmed ? (artist.confirmed_genre ? "Επιβεβαιωμένο · δεν το αλλάζει νέα έρευνα" : "Επιβεβαιωμένο χωρίς είδος")
@@ -390,6 +395,7 @@ function PlainArtistCard({ artist, confirmed, therapy, onLibrary }: { artist: Ar
       </div>
       {confirmed && genre && <p className="mt-4 break-words text-lg font-semibold text-cm-text">{genre}</p>}
       <p className={confirmed && genre ? "mt-1 text-xs text-cm-cyan" : "mt-3 text-xs text-cm-muted"}>{line}</p>
+      {canSetGenreByHand(artist, therapy) && <ArtistGenreByHand disabled={disabled} onConfirm={onGenre} />}
     </GlassPanel>
   );
 }

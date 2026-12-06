@@ -144,10 +144,10 @@ describe("profile copy", () => {
       { label: "Ξεχασμένα εγκεκριμένα", q: "status:approved not_recent:90" },
       { label: "Αποσυρμένα για ξανά", q: "status:retired not_recent:180" },
       { label: "Δεν παίχτηκαν ποτέ", q: "never_played" },
-      { label: "Bangers για γέφυρα κορύφωσης", q: "status:approved darkness:7+ energy:7+ bpm:150-160 role:bridge break:long not_recent:30", flagship: true },
+      { label: "Bangers για γέφυρα κορύφωσης", q: "status:approved darkness:7+ energy:7+ bpm:150-160 role:bridge not_recent:30", flagship: true },
     ]);
     // No preset reads a field the editors no longer ask for.
-    expect(dj.map(p => p.q).join(" ")).not.toMatch(/tolerance|dramatic|weirdness|confidence|intensity/);
+    expect(dj.map(p => p.q).join(" ")).not.toMatch(/tolerance|dramatic|weirdness|confidence|intensity|break:/);
     expect(libraryPlaceholder("dj")).toBe("Αναζήτηση — π.χ. energy:7-10 darkness:5-8 role:bridge bpm:148-155 status:approved");
     expect(dj.filter(p => p.flagship).map(p => p.label)).toEqual(["Bangers για γέφυρα κορύφωσης"]);
     expect(source("pages/Library.tsx")).toContain("libraryPresets().map(");

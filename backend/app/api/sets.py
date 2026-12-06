@@ -245,7 +245,8 @@ def analysis(set_id: int, session: Session = Depends(get_session)):
     rows = _ordered_tracks(session, set_id)
     from ..services.canonical_library import overlay
     display = {row["id"]: row for row in overlay([tr.model_dump(mode="json") for _, tr in rows], session)}
-    bpm_curve, energy_curve, darkness_curve = [], [], []
+    # `valence_curve` is the therapy profile's second line (it has no darkness rating); the DJ page ignores it.
+    bpm_curve, energy_curve, darkness_curve, valence_curve = [], [], [], []
     artists: dict[str, int] = {}
     risky, not_approved, transition_warnings = [], [], []
     total_duration = 0.0
@@ -276,6 +277,7 @@ def analysis(set_id: int, session: Session = Depends(get_session)):
         bpm_curve.append(effective_bpm(tr))
         energy_curve.append(prof.energy if prof else None)
         darkness_curve.append(prof.darkness if prof else None)
+        valence_curve.append(prof.valence if prof else None)
         shown = display[tr.id]
         shown_artist, shown_title = shown["artist"], shown["title"]
         if shown_artist:
@@ -323,6 +325,7 @@ def analysis(set_id: int, session: Session = Depends(get_session)):
         "bpm_curve": bpm_curve,
         "energy_curve": energy_curve,
         "darkness_curve": darkness_curve,
+        "valence_curve": valence_curve,
         "repeated_artists": repeated,
         "risky_tracks": risky,
         "not_approved": not_approved,

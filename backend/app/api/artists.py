@@ -214,8 +214,17 @@ def choose_artist_finding(artist_id: int, req: ArtistReviewChoice, session: Sess
     with _mutation_lock:
         profile = session.get(ArtistProfile, artist_id)
         review = session.get(ArtistReview, artist_id)
-        if profile is None or review is None:
+        # A genre set by hand needs no finding: an artist that was never researched (no AI model configured, or
+        # one track) gets its review row here, so the choice is confirmed like any other and research skips it.
+        by_hand = profile is not None and review is None and req.choice == "manual"
+        if profile is None or (review is None and not by_hand):
             raise HTTPException(404, "Artist comparison not found.")
+        if req.choice == "manual" and not (req.subgenre or "").strip():
+            raise HTTPException(422, "Γράψε ένα μουσικό είδος.")
+        if by_hand:
+            if profile.normalized_name in artist_intelligence.PLACEHOLDER_ARTISTS:
+                raise HTTPException(409, "Αυτή η εγγραφή δεν είναι καλλιτέχνης: δεν παίρνει είδος.")
+            review = ArtistReview(artist_id=profile.id, baseline_json=json.dumps(_artist_payload(profile), ensure_ascii=False))
         before = profile.model_dump(mode="json")
         if req.choice == "candidate":
             if not review.candidate_json:
@@ -236,9 +245,12 @@ def choose_artist_finding(artist_id: int, req: ArtistReviewChoice, session: Sess
                     setattr(profile, key, candidate[key])
             profile.last_enriched_at = datetime.now(UTC)
         elif req.choice == "manual":
-            if not req.subgenre or not req.subgenre.strip():
-                raise HTTPException(422, "Enter a substyle.")
             profile.primary_subgenre = req.subgenre.strip()
+            if by_hand:
+                known = normalize_artist_genre(profile.primary_subgenre)
+                if known:
+                    profile.primary_subgenre = known
+                    profile.scene_cluster = genre_scene_cluster(known)
             if review.candidate_json:
                 candidate = json.loads(review.candidate_json)
                 research = artist_genre_research.research_info(candidate.get("raw_llm_json"))

@@ -12,6 +12,7 @@ import { Button } from "../components/ui/button";
 import SpecularButton from "../components/ui/SpecularButton";
 import { sortTracks, type SortState } from "../lib/trackSort";
 import Curve from "../components/Curve";
+import { secondCurve, setCurveCopy } from "../lib/setCurves";
 import RecommendationCard from "../components/RecommendationCard";
 import RepeatedArtists from "../components/RepeatedArtists";
 import SetChecks from "../components/SetChecks";
@@ -997,10 +998,10 @@ export default function SetBuilder() {
           <SetStoryPanel setId={loadedSetId} refreshKey={analysis} />
           {/* set energy curve */}
           <GlassPanel className="p-4">
-            <SectionHeader>Καμπύλη ενέργειας</SectionHeader>
+            <SectionHeader>{setCurveCopy(libraryProfile).heading}</SectionHeader>
             {analysis ? (
               <div className="space-y-3">
-                {/* DJ: the curves plot bands (1–5), and the energy line breaks where the style moves more than one rung. Therapy: the raw values. */}
+                {/* DJ: the curves plot bands (1–5), and the energy line breaks where the style moves more than one rung. Therapy: the raw values, and valence in darkness' place. */}
                 {libraryProfile === "dj" ? (
                   <Curve values={analysis.energy_curve.map(value => bandOf("energy", value))} min={1} max={5} breaks={analysis.style_breaks}
                     color="var(--color-cm-chartreuse)" height={64} />
@@ -1015,7 +1016,7 @@ export default function SetBuilder() {
                   {libraryProfile === "dj" ? (
                     <Curve label="Σκοτεινότητα" values={analysis.darkness_curve.map(value => bandOf("darkness", value))} min={1} max={5} color="var(--color-cm-violet)" height={28} />
                   ) : (
-                    <Curve label="Σκοτεινότητα" values={analysis.darkness_curve} min={0} max={10} color="var(--color-cm-violet)" height={28} />
+                    <Curve label={setCurveCopy(libraryProfile).second.label} values={secondCurve(analysis, libraryProfile)} min={0} max={10} color="var(--color-cm-violet)" height={28} />
                   )}
                 </div>
               </div>
