@@ -32,7 +32,7 @@ export function planTransitionNote(a: LoadInfo, b: LoadInfo): NotePlan {
 }
 
 export const NOTE_REFUSALS: Record<Exclude<NotePlan, { ok: true }>["reason"], string> = {
-  missing: "Σημείωση μετάβασης: χρειάζονται κομμάτι και στα δύο decks.",
+  missing: "Σημείωση μετάβασης: χρειάζεται κομμάτι και στα δύο decks.",
   "not-started": "Σημείωση μετάβασης: το ένα deck είναι μόνο cued — δεν έχει παίξει ακόμα.",
   "same-track": "Σημείωση μετάβασης: το ίδιο κομμάτι και στα δύο decks.",
   simultaneous: "Σημείωση μετάβασης: δεν φαίνεται ποιο κομμάτι παίχτηκε πρώτο.",

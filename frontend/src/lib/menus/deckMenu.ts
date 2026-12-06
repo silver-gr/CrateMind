@@ -62,9 +62,9 @@ function controlEntries(c: DeckControls): MenuEntry[] {
 
 /**
  * The menu of a deck with a track loaded: eject, the same track on the other deck, then (two decks only) «Loop» and
- * «Key lock», then the track menu's «Προσθήκη σε set» · «Κατάσταση» · «BPM» and «Κομμάτια του καλλιτέχνη» ·
+ * «Key lock», then the track menu's «Προσθήκη σε set» · «Κατάσταση» · «BPM» and «Tracks του καλλιτέχνη» ·
  * «Εμφάνιση στον φάκελο» · «Αντιγραφή». Play, loads onto either deck, the place's own set, the profile editor, the
- * analysis and Flow Finder stay out.
+ * analysis and «Προτάσεις» stay out.
  */
 export function deckMenuEntries(deck: DeckId, track: Track, ctx: TrackMenuContext, eject: () => void, controls?: DeckControls | null): MenuEntry[] {
   const other: DeckId = deck === "A" ? "B" : "A";
