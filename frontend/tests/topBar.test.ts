@@ -168,6 +168,16 @@ describe("the bar over the title strip", () => {
     expect(bar).toContain("title={panel.title} label={panelToggleLabel(panel.name, panel.shown)} pressed={panel.shown}");
     expect(read("../src/components/ui/PanelToggle.tsx")).toMatch(/export const panelToggleButton = "flex size-6 shrink-0 /);
   });
+  test("a change of the corner padding makes WebKit measure the bar again", () => {
+    // WebKit keeps a size container's queries when only its own padding changes (seen in the Mac app on leaving full
+    // screen, 2026-12-06, and reproduced in a bare WKWebView on 2026-12-07): the bar takes its container off for one pass.
+    const effect = bar.slice(bar.indexOf("const content = useRef<HTMLDivElement>(null);"), bar.indexOf('const mac = host === "overlay";'));
+    expect(effect).toContain('el.style.containerType = "normal";');
+    expect(effect.indexOf("void el.offsetWidth;")).toBeGreaterThan(effect.indexOf('el.style.containerType = "normal";'));
+    expect(effect.indexOf('el.style.containerType = "";')).toBeGreaterThan(effect.indexOf("void el.offsetWidth;"));
+    expect(effect).toContain("}, [host]);");
+    expect(bar).toContain('"px-3")} ref={content}>');
+  });
   test("on Windows under 1,650 px the right panel's button stands with the left ones, clear of a recording's REC", () => {
     // Measured in Chromium with the Windows host's 150 px corner: REC's stop covered the button anywhere under about 1,625 px.
     const row = bar.slice(bar.indexOf('<div data-top-bar-content className={cn("@container/topbar relative flex h-full w-full items-center gap-1.5 [--spacing:0.3125rem]"'));

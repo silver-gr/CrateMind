@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { api } from "../../lib/api";
 import { followAnalysisJob } from "../../lib/bpmUpdates";
 import { cn } from "../../lib/cn";
@@ -266,6 +266,18 @@ function useRightPanelShortcut() {
 export default function TopBar() {
   useRightPanelShortcut();
   const host = useMarker();
+  // WebKit keeps a size container's queries as they were when only the container's own padding changes, until the
+  // window is resized (measured in a bare WKWebView on 2026-12-07). The corner padding changes alone when the Mac app
+  // enters or leaves full screen, so the bar kept the other mode's breakpoints. Taking the container off for one style
+  // pass makes WebKit measure it again; other engines lose nothing.
+  const content = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = content.current;
+    if (!el) return;
+    el.style.containerType = "normal";
+    void el.offsetWidth;
+    el.style.containerType = "";
+  }, [host]);
   const mac = host === "overlay";
   const windows = host === "custom";
   const desktop = isDesktopRuntime();
@@ -285,7 +297,7 @@ export default function TopBar() {
           put every edge at 1.25 px per px, which softened the text and the borders and made the meter's 1 px gaps uneven
           (fixed 2026-12-02). This box is the size container; its width is the window's less the padding, so every breakpoint
           below is in window pixels. The corner paddings are the macOS traffic lights (94) and the Windows caption buttons (150). */}
-      <div data-top-bar-content className={cn("@container/topbar relative flex h-full w-full items-center gap-1.5 [--spacing:0.3125rem]", mac ? "pl-[94px] pr-3" : host === "custom" ? "pl-3 pr-[150px]" : "px-3")}>
+      <div data-top-bar-content className={cn("@container/topbar relative flex h-full w-full items-center gap-1.5 [--spacing:0.3125rem]", mac ? "pl-[94px] pr-3" : host === "custom" ? "pl-3 pr-[150px]" : "px-3")} ref={content}>
         {!navRight && <NavBarToggle side="left" />}
         <PagePanelBarToggle side="left" />
         {/* Windows under 1,650 px: the right panel's button stands here, because between the 150 px caption corner and a
