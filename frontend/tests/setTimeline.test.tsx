@@ -181,15 +181,9 @@ test("without transitions the connector renders no pill and does not crash", () 
   expect(renderPills(null)).not.toContain("data-transition-pill");
 });
 
-test("a pair with a track the decks cannot play (AIFF) says so instead of «χωρίς μίξη», and the preview is disabled", () => {
+test("a pair with an AIFF track gets an ordinary pill", () => {
   const aiffPair = [pair[0], { ...pair[1], track: { ...pair[1].track, extension: "aiff" } }];
-  const html = renderPills(transition(), { 7: true, 8: false }, aiffPair);
-  const pill = pillOf(html);
-  expect(pill).toContain(MIX_COPY.unplayable);
-  expect(pill).not.toContain("χωρίς μίξη");
-  expect(pill).toContain(`data-tip="${MIX_COPY.unplayableHint}"`);
-  expect(pill).toContain("text-cm-rose");
-  expect(previewOf(html)).toContain('disabled=""');
+  expect(pillOf(renderPills(transition(), { 7: true, 8: true }, aiffPair))).toBe(pillOf(renderPills(transition(), { 7: true, 8: true })));
 });
 
 test("stretch chips after the pill: amber over 8 % with tempo match on, rose over 16 %, none on «Χωρίς μετάβαση»", () => {

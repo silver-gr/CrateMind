@@ -1,8 +1,6 @@
 // Starting a mix session from a click: the deck loads happen inside the gesture (B then A), then the session starts.
 import { useSyncExternalStore } from "react";
 import type { DeckId, DeckSlots, LoadOptions } from "../player";
-import { MIX_COPY, skippedUnplayable } from "../transitions/copy";
-import { isDeckPlayable } from "../transitions/mixable";
 import type { SetTransition } from "../transitions/types";
 import type { Track } from "../types";
 import { getMixSession, notifyMixSetChanged, startMixSession, subscribeMix, type MixSession } from "./mixSession";
@@ -59,19 +57,13 @@ export function startTransitionPreview(deps: PreviewDeps, input: { from: Track; 
 }
 
 /** «Αναπαραγωγή ως μίξη»: the second track on B (paused), then the first on A (playing; a two-deck load unlocks the
- *  audio inside this gesture), then the set session; the conductor pre-loads every later track itself. Tracks the
- *  decks cannot play (AIFF) are skipped, with a toast naming them. */
+ *  audio inside this gesture), then the set session; the conductor pre-loads every later track itself. */
 export function startSetMix(
-  deps: Pick<PreviewDeps, "load" | "mixer"> & { toast(message: string): void },
+  deps: Pick<PreviewDeps, "load" | "mixer">,
   input: { setId: number; setTitle: string; tracks: Track[]; transitions: SetTransition[] },
 ): void {
-  const skipped = input.tracks.filter(t => !isDeckPlayable(t));
-  const [first, second] = input.tracks.filter(isDeckPlayable);
-  if (!first || !second) {
-    if (skipped.length) deps.toast(MIX_COPY.tooFewPlayable);
-    return;
-  }
-  if (skipped.length) deps.toast(skippedUnplayable(skipped.map(t => t.title || t.file_name)));
+  const [first, second] = input.tracks;
+  if (!first || !second) return;
   deps.load("B", second, { play: false, placed: "deck" });
   deps.load("A", first, { play: true, placed: "deck" });
   startMixSession({

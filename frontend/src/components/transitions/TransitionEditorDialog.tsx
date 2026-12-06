@@ -21,7 +21,7 @@ import { sampleCurves } from "../../lib/transitions/curves";
 import { nudgeInLane, snapWindow, stepBeat, windowAudioS, VIEW_MAX_BARS, type LaneSpec, type WindowState } from "../../lib/transitions/dualWaveform";
 import { draftTransition, editorReducer, initEditor, isDirty, savePayload } from "../../lib/transitions/editorState";
 import { transitionFlags } from "../../lib/transitions/flags";
-import { isDeckPlayable, isMixable } from "../../lib/transitions/mixable";
+import { isMixable } from "../../lib/transitions/mixable";
 import { resolveAnchors, tempoDeviation, tempoMatchRate, type LaneInput } from "../../lib/transitions/planner";
 import { bassEntryS, bassStopS } from "../../lib/transitions/structurePlacement";
 import { pairKey, type SetTransition } from "../../lib/transitions/types";
@@ -226,7 +226,6 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
   previewingRef.current = previewing;
   const sampleRate = playbackContext()?.sampleRate ?? 48000;
   const mixable = isMixable(from.track, sampleRate) && isMixable(to.track, sampleRate);
-  const playable = isDeckPlayable(from.track) && isDeckPlayable(to.track);
   const gate = useRef(createSecondPress());
 
   const togglePreview = () => {
@@ -278,7 +277,7 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
   };
 
   const description = `${trackName(from.track)} → ${trackName(to.track)}`;
-  const notice = !playable ? EDITOR_COPY.unplayable : !mixable ? EDITOR_COPY.unmixable : cut ? EDITOR_COPY.cutNotice : !grids ? EDITOR_COPY.noGrid : null;
+  const notice = !mixable ? EDITOR_COPY.unmixable : cut ? EDITOR_COPY.cutNotice : !grids ? EDITOR_COPY.noGrid : null;
 
   return (
     <Dialog open={open} onOpenChange={next => { if (!next) requestClose(); }}>

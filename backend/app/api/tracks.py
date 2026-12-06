@@ -481,7 +481,10 @@ def stream_audio(track_id: int, request: Request, session: Session = Depends(get
     if track is None:
         raise HTTPException(404, "track not found")
 
-    content_type = streaming.content_type_for(track.extension)
+    from ..services import aiff_wav
+
+    aiff = aiff_wav.is_aiff(track.extension)
+    content_type = aiff_wav.CONTENT_TYPE if aiff else streaming.content_type_for(track.extension)
     if content_type is None:
         raise HTTPException(415, f"unsupported audio format for in-browser audition: .{track.extension}")
 
@@ -493,7 +496,20 @@ def stream_audio(track_id: int, request: Request, session: Session = Depends(get
         raise HTTPException(410, "Το αρχείο ήχου δεν είναι διαθέσιμο σε αυτή τη συσκευή.") from error
     if not path.is_file():
         raise HTTPException(410, "audio file no longer present on disk")
-    size = path.stat().st_size
+    if aiff:
+        # An AIFF goes out as the WAV of its own samples, re-wrapped while it is read (nothing is written).
+        view = aiff_wav.open_view(path)
+        if view is None:
+            raise HTTPException(415, "Αυτό το αρχείο AIFF δεν παίζει στο CrateMind: δεν είναι ασυμπίεστο PCM ή είναι κατεστραμμένο.")
+        size = view.size
+
+        def body(start: int, end: int):
+            return aiff_wav.iter_range(path, view, start, end)
+    else:
+        size = path.stat().st_size
+
+        def body(start: int, end: int):
+            return streaming.iter_file_range(path, start, end)
 
     rng = streaming.parse_range(request.headers.get("range"), size)
     base_headers = {"Accept-Ranges": "bytes"}
@@ -506,14 +522,14 @@ def stream_audio(track_id: int, request: Request, session: Session = Depends(get
 
     if rng is None:
         return StreamingResponse(
-            streaming.iter_file_range(path, 0, max(size - 1, 0)),
+            body(0, max(size - 1, 0)),
             media_type=content_type,
             headers={**base_headers, "Content-Length": str(size)},
         )
 
     start, end = rng
     return StreamingResponse(
-        streaming.iter_file_range(path, start, end),
+        body(start, end),
         status_code=206,
         media_type=content_type,
         headers={

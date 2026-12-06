@@ -3,9 +3,8 @@
 Pure, testable functions: content-type lookup, Range header parsing, and a
 chunked file iterator that never loads a whole file into memory.
 
-AIFF/AIF are intentionally absent — browsers cannot decode them natively, so the
-endpoint returns 415 rather than streaming bytes no <audio> element can play.
-Transcoding is left as a future enhancement.
+AIFF/AIF are absent here on purpose: not every engine decodes them, so the audio
+route serves them as WAV through `aiff_wav` (the same samples, re-wrapped on read).
 """
 from __future__ import annotations
 

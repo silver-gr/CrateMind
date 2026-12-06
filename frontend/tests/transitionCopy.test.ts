@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
   EDITOR_COPY, EQ_LABELS, FILTER_LABELS, LOOP_LABELS, MIX_COPY, PRESET_LABELS, REASON_LABELS, VOLUME_LABELS,
-  STRUCTURE_COPY, describeAuto, loopLabel, presetLabel, reasonLabel, skippedUnplayable, stretchChip, structureHint,
+  STRUCTURE_COPY, describeAuto, loopLabel, presetLabel, reasonLabel, stretchChip, structureHint,
 } from "../src/lib/transitions/copy";
 import { tempoDeviation, tempoMatchRate } from "../src/lib/transitions/planner";
 import { EQ_CURVES, FILTER_CURVES, LOOP_BEATS, PRESET_KEYS, REASON_CODES, VOLUME_CURVES } from "../src/lib/transitions/types";
@@ -13,8 +13,8 @@ import { EQ_CURVES, FILTER_CURVES, LOOP_BEATS, PRESET_KEYS, REASON_CODES, VOLUME
 const ALLOWED_ENGLISH = [
   "bpm", "eq", "loop", "cut", "fade", "crossfade", "lp", "hp", "bar", "bars", "in", "out",
   "beat", "beatgrid", "grid", "track", "tempo", "pitch", "cue", "entry", "exit",
-  // deck/decks and tracks as the rest of the app shows them; AIFF is a file format name.
-  "deck", "decks", "tracks", "aiff",
+  // deck/decks and tracks as the rest of the app shows them.
+  "deck", "decks", "tracks",
   // The FX rack's effect, as its own button names it.
   "echo",
   // «Ηρεμία και drop»: the DJ word for the moment the next track comes in at full weight.
@@ -100,18 +100,6 @@ describe("transition copy", () => {
     }
     expect(MIX_COPY.unmixable).toBe("χωρίς μίξη");
     expect(MIX_COPY.editorTitle).toBe("Επεξεργασία μετάβασης");
-  });
-
-  test("the skipped-tracks toast names up to three tracks, in Greek", () => {
-    const one = skippedUnplayable(["Α"]);
-    expect(one).toContain("«Α»");
-    expect(one).toMatch(GREEK);
-    expect(stray(one)).toEqual([]);
-    const many = skippedUnplayable(["Α", "Β", "Γ", "Δ", "Ε"]);
-    expect(many).toContain("«Α», «Β», «Γ»");
-    expect(many).not.toContain("«Δ»");
-    expect(many).toContain("5");
-    expect(stray(many)).toEqual([]);
   });
 });
 

@@ -75,9 +75,9 @@ def test_missing_file_410(client, tmp_path):
 
 
 def test_unsupported_format_415(client, tmp_path):
-    f = tmp_path / "x.aiff"
-    f.write_bytes(b"FORM....AIFF")  # real file, unplayable in browser
-    tid = _add_track(str(f), "aiff")
+    f = tmp_path / "x.wma"
+    f.write_bytes(b"not audio the app plays")
+    tid = _add_track(str(f), "wma")
     assert client.get(f"/api/tracks/{tid}/audio").status_code == 415
 
 

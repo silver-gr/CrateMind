@@ -60,7 +60,7 @@ import { ChevronDown, ChevronUp, Clock, Gauge, KeyRound, LibraryIcon, ListMusic,
 import { getPref, setPref, usePref } from "../lib/prefs";
 import { usePlayer, type DeckId } from "../lib/player";
 import { playbackContext } from "../lib/playbackAudio";
-import { isDeckPlayable, isMixable } from "../lib/transitions/mixable";
+import { isMixable } from "../lib/transitions/mixable";
 import { pairKey } from "../lib/transitions/types";
 import { applyCarry, type CarriedTransition } from "../lib/transitions/carry";
 import { setBuilderModal } from "../lib/transitions/editorState";
@@ -703,7 +703,7 @@ export default function SetBuilder() {
     }
     mixPress.current.reset();
     const title = sets.find(set => set.id === setId)?.title ?? "";
-    startSetMix({ load, mixer: getMixer, toast: m => { toast(m); } }, { setId, setTitle: title, tracks, transitions: Object.values(transitions) });
+    startSetMix({ load, mixer: getMixer }, { setId, setTitle: title, tracks, transitions: Object.values(transitions) });
   }
 
   async function markPlayed() {
@@ -830,7 +830,7 @@ export default function SetBuilder() {
       if (!from || !to) return [];
       return transitionMenuEntries({
         hasTransition: !!transitions[pairKey(from.id, to.id)],
-        mixable: mixable[from.id] !== false && mixable[to.id] !== false && isDeckPlayable(from) && isDeckPlayable(to),
+        mixable: mixable[from.id] !== false && mixable[to.id] !== false,
         hasNote: !!pairNotes[`${from.id}-${to.id}`],
         preview: () => previewTransition(i),
         edit: () => editTransition(i),

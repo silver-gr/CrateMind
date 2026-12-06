@@ -65,7 +65,6 @@ import { BpmOctaveButtons } from "./BpmOctaveButtons";
 let toneToastShown = false;
 let pitchToastShown = false;
 let reloadToastShown = false;
-const UNSUPPORTED = new Set(["aiff", "aif"]);
 
 function fmt(t: number): string {
   if (!isFinite(t) || t < 0) return "0:00";
@@ -404,16 +403,6 @@ export default function MiniPlayer({
       engineRef.current?.unload();
       setLoading(false);
       setPlaying(false);
-      return;
-    }
-
-    const ext = (current.extension || "").toLowerCase();
-    if (UNSUPPORTED.has(ext)) {
-      elementMedia(element).unload();
-      engineRef.current?.unload();
-      setLoading(false);
-      setPlaying(false);
-      setError(`Το CrateMind δεν παίζει ακόμη αρχεία .${ext}. Το track μένει στη συλλογή· για να παίξει εδώ, χρειάζεται ένα αντίγραφο σε WAV ή FLAC.`);
       return;
     }
 
@@ -893,7 +882,7 @@ export default function MiniPlayer({
       setMetadataReady(false);
       setLoading(false);
       setPlaying(false);
-      if (current && !UNSUPPORTED.has((current.extension || "").toLowerCase())) {
+      if (current) {
         setError(engineRef.current?.error instanceof JunkBeforeAudioError ? engineRef.current.error.message : "Δεν φορτώθηκε audio — μη υποστηριζόμενο format ή μη διαθέσιμο αρχείο.");
       }
     },

@@ -3,7 +3,7 @@
 import { describe, expect, test } from "bun:test";
 import type { BeatGrid } from "../src/lib/beatGrid";
 import type { KeySources } from "../src/lib/camelot";
-import { describeAuto, flagChips, presetLabel, reasonLabel, skippedUnplayable, stretchChip } from "../src/lib/transitions/copy";
+import { describeAuto, flagChips, presetLabel, reasonLabel, stretchChip } from "../src/lib/transitions/copy";
 import { bassClashBars, keyClashBars, transitionFlags, type FlagLane, type FlagParams, type FlagWindow } from "../src/lib/transitions/flags";
 import { planTransition, tempoDeviation, type LaneInput } from "../src/lib/transitions/planner";
 import { applyPreset, HAND_PRESETS, PRESETS, presetFor } from "../src/lib/transitions/presets";
@@ -100,11 +100,6 @@ describe("chips and labels", () => {
     expect(presetLabel("auto", null)).toBe("Αυτόματο");
     expect(presetLabel("blend", "fade")).toBe("Ανάμειξη");
     expect(presetLabel("echo_out", null)).toBe("Έξοδος με echo");
-  });
-  test("the skipped-tracks toast keeps Greek, emoji and quote-mark titles as they are", () => {
-    expect(skippedUnplayable(["Ψυχεδέλεια 🌀"])).toBe("Η μίξη παραλείπει το «Ψυχεδέλεια 🌀»: δεν παίζει στα decks (AIFF)");
-    expect(skippedUnplayable(["Α", "Β «remix»", "Γ"])).toBe("Η μίξη παραλείπει 3 tracks που δεν παίζουν στα decks (AIFF): «Α», «Β «remix»», «Γ»");
-    expect(skippedUnplayable(["Α", "Β", "Γ", "Δ"]).endsWith("«Α», «Β», «Γ» κ.ά.")).toBe(true);
   });
   test.each<[number, number, boolean, string | null]>([
     [70, 140, true, null], // half time is no stretch

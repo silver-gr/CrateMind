@@ -391,9 +391,8 @@
       try{
         if(Date.now()>budgetDeadline-2000)throw Error('Fixed native QA time budget exhausted before this fixture');
         const range=await fetch(source,{headers:{Range:'bytes=0-127'}});media.range_status=range.status;media.content_range=range.headers.get('Content-Range');
-        if(range.status!==206&&range.status!==415)throw await failure('Range',range);await range.arrayBuffer();
-        if(fixture.codec==='aiff'){if(range.status!==415)throw Error('AIFF refusal changed');media.expected_refusal=true;media.ok=true;continue}
-        if(range.status!==206)throw Error('Range '+range.status);
+        if(range.status!==206)throw await failure('Range',range);await range.arrayBuffer();
+        if(fixture.codec==='aiff'&&!(range.headers.get('Content-Type')||'').startsWith('audio/wav'))throw Error('AIFF is not served as WAV');
         const first=await loudness(fixture.id);const repeated=await loudness(fixture.id);
         if(JSON.stringify(first.value)!==JSON.stringify(repeated.value))throw Error('Repeated loudness result changed');
         media.loudness={...first.value,repeat_identical:true,first_elapsed_ms:first.elapsed_ms,repeat_elapsed_ms:repeated.elapsed_ms,cache_hit_proven:false};

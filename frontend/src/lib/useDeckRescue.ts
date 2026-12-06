@@ -13,7 +13,6 @@ import { getMixer } from "./mixer";
 import { anyWindowOpen, useAnyWindowOpen } from "./openWindows";
 import { unlockPlaybackAudio } from "./playbackAudio";
 import { usePlayer } from "./player";
-import { isDeckPlayable } from "./transitions/mixable";
 import type { DeckRescueSnapshot } from "./types";
 
 const TICK_MS = 2_000;
@@ -136,8 +135,7 @@ export function useDeckRescue() {
       for (const d of decks) loadRef.current(d.deck, d.track, { play: false, placed: "deck" });
       let open = decks.length;
       const done = () => { if (--open === 0) w.restoring = false; };
-      // A track the decks refuse (AIFF) never loads a source: nothing to wait for.
-      for (const d of decks) { if (isDeckPlayable(d.track)) settle(d, done); else done(); }
+      for (const d of decks) settle(d, done);
     }
 
     let cancelled = false;

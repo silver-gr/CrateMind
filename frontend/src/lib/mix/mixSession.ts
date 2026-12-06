@@ -6,7 +6,6 @@ import { barSeconds, snapToBar } from "../beatGrid";
 import type { DeckId, DeckSlots, LoadOptions } from "../player";
 import { getCrossfaderCurve, mixCentreRoom } from "../mixer";
 import { MIX_COPY } from "../transitions/copy";
-import { isDeckPlayable } from "../transitions/mixable";
 import { planTransition, type LaneInput, type TransitionPlan } from "../transitions/planner";
 import { PRESETS } from "../transitions/presets";
 import type { LaneStructure } from "../transitions/structurePlacement";
@@ -102,9 +101,7 @@ export const otherDeck = (d: DeckId): DeckId => (d === "A" ? "B" : "A");
 const live = (s: MixSession) => s.status !== "idle" && s.status !== "stopping";
 const stopWith = (s: MixSession, error: string | null): MixSession => ({ ...s, status: "stopping", error });
 
-/** Tracks the decks cannot play (AIFF) are left out: the pair around them mixes as neighbours. */
-function toQueue(all: Track[], transitions: SetTransition[]): QueueEntry[] {
-  const tracks = all.filter(isDeckPlayable);
+function toQueue(tracks: Track[], transitions: SetTransition[]): QueueEntry[] {
   return tracks.map((track, i) => {
     const to = tracks[i + 1];
     const transition = to ? transitions.find(t => t.from_track_id === track.id && t.to_track_id === to.id) ?? null : null;

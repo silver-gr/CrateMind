@@ -16,7 +16,6 @@ import type { PairNote, SetTrackRow, Track } from "../lib/types";
 import { pairKey, type SetTransition } from "../lib/transitions/types";
 import { flagChips, stretchChip } from "../lib/transitions/copy";
 import { keyClashBars } from "../lib/transitions/flags";
-import { isDeckPlayable } from "../lib/transitions/mixable";
 import { tempoDeviation } from "../lib/transitions/planner";
 import { carryChip, carryOffers, type CarriedTransition } from "../lib/transitions/carry";
 import { TransitionPill } from "./transitions/TransitionPill";
@@ -377,7 +376,6 @@ export default function SetTimeline({
                   <TransitionPill
                     transition={transition}
                     mixable={mixable?.[row.track.id] !== false && mixable?.[next.track.id] !== false}
-                    playable={isDeckPlayable(row.track) && isDeckPlayable(next.track)}
                     onEdit={onEditTransition && (() => onEditTransition(i))}
                     onPreview={onPreviewTransition && (() => onPreviewTransition(i))}
                   />

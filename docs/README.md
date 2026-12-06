@@ -178,7 +178,7 @@ during the session and restored afterwards. The status strip shows now / next, a
 countdown, `Παράλειψη` (start the transition at the next bar) and `Διακοπή`.
 A manual load or eject on a deck stops the session; a reorder or removal in the
 Set Builder rebuilds the upcoming queue. Tracks that cannot use the stretch
-engine (element fallback) get a cut; AIFF tracks are skipped with a toast.
+engine (element fallback) get a cut.
 
 Limitations: the same track twice in a set shares one transition; the only
 effect a mix uses is the Echo of «Έξοδος με echo»; phase alignment is only as good as the grid (an estimated grid can

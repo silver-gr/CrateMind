@@ -690,14 +690,13 @@ describe("conductor", () => {
 const aiff = (id: number): Track => ({ ...track(id), extension: "aiff" }) as Track;
 
 describe("reducer: review fixes", () => {
-  test("the queue skips tracks the decks cannot play (AIFF), on start and on a set edit", () => {
+  test("an AIFF track stays in the queue, on start and on a set edit", () => {
     const s = started({ tracks: [T[0], aiff(9), T[1], T[2]] });
-    expect(s.queue.map(q => q.trackId)).toEqual([1, 2, 3]);
-    expect(s.expected.B).toEqual({ trackId: 2, token: ADOPT });
-    expect(s.queue[0].transition).toBe(TR[0]);
+    expect(s.queue.map(q => q.trackId)).toEqual([1, 9, 2, 3]);
+    expect(s.expected.B).toEqual({ trackId: 9, token: ADOPT });
     const re = nextStep(playing(), { type: "setChanged", tracks: [T[0], aiff(9), T[2]], transitions: [] });
-    expect(re.queue.map(q => q.trackId)).toEqual([1, 3]);
-    expect(re.expected.B).toEqual({ trackId: 3, token: TO_LOAD });
+    expect(re.queue.map(q => q.trackId)).toEqual([1, 9, 3]);
+    expect(re.expected.B).toEqual({ trackId: 9, token: TO_LOAD });
   });
 
   test("the incoming deck playing at the arm deadline is a takeover; an unready one never arms", () => {

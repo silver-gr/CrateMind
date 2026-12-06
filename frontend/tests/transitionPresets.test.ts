@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { HAND_PRESETS, PRESETS, applyPreset, presetFor } from "../src/lib/transitions/presets";
 import { pairKey, type Preset, type TransitionParams } from "../src/lib/transitions/types";
 import { readFileSync } from "node:fs";
-import { MIX_UNSUPPORTED_EXT, isDeckPlayable, isMixable } from "../src/lib/transitions/mixable";
+import { isMixable } from "../src/lib/transitions/mixable";
 import { api } from "../src/lib/api";
 
 const base: TransitionParams = {
@@ -83,10 +83,10 @@ describe("presets", () => {
 });
 
 describe("isMixable", () => {
-  test("AIFF never mixes, with or without the dot, in any case", () => {
-    expect(MIX_UNSUPPORTED_EXT).toEqual([".aiff", ".aif"]);
-    expect(isMixable({ extension: "aiff", duration: 200 }, 48000)).toBe(false);
-    expect(isMixable({ extension: ".AIF", duration: 200 }, 48000)).toBe(false);
+  test("AIFF mixes like any other format (the audio route serves it as WAV)", () => {
+    expect(isMixable({ extension: "aiff", duration: 200 }, 48000)).toBe(true);
+    expect(isMixable({ extension: ".AIF", duration: 200 }, 48000)).toBe(true);
+    expect(isMixable({ extension: "aiff", duration: 30 * 60 }, 48000)).toBe(false);
   });
 
   test("a 30-minute track at 48 kHz is over the decode budget", () => {
@@ -99,20 +99,13 @@ describe("isMixable", () => {
   });
 });
 
-describe("isDeckPlayable", () => {
-  test("AIFF never loads on a deck (skipped by a mix, not cut); an over-budget track still plays (cut, not mixed)", () => {
-    expect(isDeckPlayable({ extension: "aiff" })).toBe(false);
-    expect(isDeckPlayable({ extension: ".AIF" })).toBe(false);
-    expect(isDeckPlayable({ extension: "wav" })).toBe(true);
-    expect(isDeckPlayable({ extension: "" })).toBe(true);
-    expect(isMixable({ extension: "wav", duration: 30 * 60 }, 48000)).toBe(false);
-  });
-
-  test("the list matches MiniPlayer's UNSUPPORTED set (duplicated because MiniPlayer is a hot file)", () => {
-    const src = readFileSync(new URL("../src/components/MiniPlayer.tsx", import.meta.url), "utf8");
-    const literal = src.match(/const UNSUPPORTED = new Set\(\[([^\]]*)\]\)/)?.[1] ?? "";
-    const exts = [...literal.matchAll(/"([^"]+)"/g)].map(m => `.${m[1]}`);
-    expect(exts.sort()).toEqual([...MIX_UNSUPPORTED_EXT].sort());
+describe("formats on the decks", () => {
+  test("no deck code refuses a format by its extension: an AIFF is loaded like any other track", () => {
+    for (const file of ["components/MiniPlayer.tsx", "lib/transitions/mixable.ts", "lib/mix/mixStart.ts", "lib/mix/mixSession.ts"]) {
+      const src = readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
+      expect(src).not.toMatch(/aiff?\b/i);
+      expect(src).not.toContain("UNSUPPORTED");
+    }
   });
 });
 
