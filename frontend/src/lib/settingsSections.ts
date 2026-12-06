@@ -37,7 +37,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   {
     id: "audio",
     label: "Ήχος",
-    keywords: "ένταση ακρόασης auto gain audio limiter maximizer οροφή lufs plugin vst3 master εγγραφή set wav aac ακουστικά έξοδος mixtrack διαγνωστικό",
+    keywords: "ένταση ακρόασης auto gain audio limiter maximizer οροφή lufs plugin vst3 master εγγραφή set wav aac",
   },
   {
     id: "library",
@@ -57,7 +57,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   {
     id: "system",
     label: "Σύστημα",
-    keywords: "backup αντίγραφο αντίγραφα ασφαλείας κρατιούνται επαναφορά επαναφέρω ημέρες μέρες χώρος json εξαγωγή metadata μεταφορά άλλη συσκευή ανταλλαγή διαδρομές output κατάσταση υγεία βάση δεδομένων τελευταία εργασία ffprobe fpcalc σχετικά έκδοση άδεια συντελεστές λεξικό όρων αρχείο καταγραφής logs σφάλμα αναφορά προβλήματος",
+    keywords: "backup αντίγραφο αντίγραφα ασφαλείας κρατιούνται επαναφορά επαναφέρω ημέρες μέρες χώρος json εξαγωγή metadata μεταφορά άλλη συσκευή ανταλλαγή διαδρομές output κατάσταση υγεία βάση δεδομένων τελευταία εργασία ffprobe fpcalc σχετικά έκδοση άδεια συντελεστές λεξικό όρων αρχείο καταγραφής logs σφάλμα αναφορά προβλήματος εργαλεία δοκιμών developer προγραμματιστή ακουστικά έξοδος mixtrack διαγνωστικό",
   },
 ];
 
@@ -88,6 +88,7 @@ export const SETTINGS_ANCHORS: readonly SettingsAnchor[] = [
   { id: "old-fields", section: "metadata", label: "Παλιά πεδία" },
   { id: "backup", section: "system", label: "Αντίγραφα ασφαλείας" },
   { id: "status", section: "system", label: "Κατάσταση" },
+  { id: "test-tools", section: "system", label: "Εργαλεία δοκιμών" },
 ];
 
 /** The DOM id of a group, for links and scrolling. */
