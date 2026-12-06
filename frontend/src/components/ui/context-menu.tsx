@@ -186,6 +186,7 @@ function renderEntries(entries: MenuEntry[], P: MenuParts): React.ReactNode[] {
         out.push(
           <P.CheckboxItem key={key} checked={entry.checked} disabled={entry.disabled} onSelect={() => entry.onSelect()}>
             <Label text={entry.label} />
+            {entry.disabled && entry.reason && <ContextMenuReason>{entry.reason}</ContextMenuReason>}
           </P.CheckboxItem>,
         )
         break

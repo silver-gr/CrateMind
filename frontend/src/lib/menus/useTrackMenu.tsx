@@ -20,7 +20,7 @@ import { rememberSetTarget } from "../setTargets";
 import type { DJSet, SoundCloudTrackDetail, Track } from "../types";
 import { useSetTrackAddition } from "../useSetTrackAddition";
 import { mapMenu, type MaybeEntry, type MenuEntry, type MenuSource } from "./entries";
-import { deckMenuEntries } from "./deckMenu";
+import { deckMenuEntries, type DeckControls } from "./deckMenu";
 import { selectionMenuEntries, trackLine, trackMenuEntries, type TrackMenuContext } from "./trackMenu";
 
 /**
@@ -31,7 +31,7 @@ export type TrackMenuSubject =
   | { kind: "track"; track: Track; inOwnSet?: boolean; placeItems?: MaybeEntry[] }
   | { kind: "ref"; id: number; placeItems?: MaybeEntry[] }
   | { kind: "selection"; tracks: Track[] }
-  | { kind: "deck"; deck: DeckId; track: Track; eject(): void };
+  | { kind: "deck"; deck: DeckId; track: Track; eject(): void; controls?: DeckControls | null };
 
 /** What a place adds or changes; everything else is the app's own action. */
 export interface TrackMenuOptions {
@@ -177,7 +177,7 @@ export function useTrackMenu(options: TrackMenuOptions): {
     return {
       entries(subject): MenuEntry[] {
         if (subject.kind === "selection") return selectionMenuEntries(subject.tracks, context());
-        if (subject.kind === "deck") return deckMenuEntries(subject.deck, subject.track, context(), subject.eject);
+        if (subject.kind === "deck") return deckMenuEntries(subject.deck, subject.track, context(), subject.eject, subject.controls);
         const loaded = subject.kind === "ref" && lazy?.id === subject.id ? lazy : null;
         const track = subject.kind === "track" ? subject.track : loaded?.track;
         if (!track) return [{ type: "label", label: loaded?.failed ? "Δεν φορτώθηκε το κομμάτι" : "Φόρτωση…" }];

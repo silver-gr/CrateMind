@@ -54,6 +54,7 @@ export {
   IconMusic as Music2,
   IconHeadphones as Headphones,
   IconPlayerEject as Eject,
+  IconRepeat as Repeat,
   IconStar as Star,
   IconStarFilled as StarFilled,
   IconBan as Ban,

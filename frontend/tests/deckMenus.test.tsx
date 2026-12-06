@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
 import { CueEditor, type CueState } from "../src/components/PlayerCues";
 import type { MenuEntry } from "../src/lib/menus/entries";
-import { deckMenuEntries } from "../src/lib/menus/deckMenu";
+import { DECK_REASONS, deckControlReasons, deckMenuEntries, type DeckControls } from "../src/lib/menus/deckMenu";
 import { cuePadMenuEntries, PAD_REASONS, type CuePadMenuContext } from "../src/lib/menus/cuePadMenu";
 import { MENU_REASONS, type TrackMenuContext } from "../src/lib/menus/trackMenu";
 import type { DJSet, Track, TrackCue } from "../src/lib/types";
@@ -82,6 +82,66 @@ describe("deck menu", () => {
 
   test("no folder item without the desktop's native dialogs", () => {
     expect(labels(deckMenuEntries("A", track(), trackContext({ reveal: undefined }), () => {}))).not.toContain("Εμφάνιση στον φάκελο");
+  });
+});
+
+describe("deck menu: loop and key lock", () => {
+  function controls(over: Partial<DeckControls> = {}, calls: Calls = []): DeckControls {
+    const rec = recorder(calls);
+    return { looping: false, keylock: false, loopReason: null, keylockReason: null, loop: rec("loop"), toggleKeylock: rec("keylock"), ...over };
+  }
+  const withControls = (c: DeckControls) => deckMenuEntries("A", track(), trackContext(), () => {}, c);
+
+  test("with two decks: «Loop» and «Key lock» after the deck's own items, before the track menu", () => {
+    expect(labels(withControls(controls()))).toEqual([
+      "Deck A", "Αφαίρεση από το Deck", "Φόρτωση και στο Deck B",
+      "—", "Loop", "Key lock",
+      "—", "Προσθήκη σε set",
+      "—", "Κατάσταση", "BPM",
+      "—", "Κομμάτια του καλλιτέχνη", "Εμφάνιση στον φάκελο", "Αντιγραφή",
+    ]);
+  });
+
+  test("the one deck (no controls) offers neither: it plays at the track's own tempo and cannot loop", () => {
+    for (const none of [undefined, null]) {
+      const shown = labels(deckMenuEntries("A", track(), trackContext(), () => {}, none));
+      expect(shown).not.toContain("Loop");
+      expect(shown).not.toContain("Key lock");
+    }
+  });
+
+  test("the entries send the facts row's loop commands and the pitch strip's key lock, and show the present state", () => {
+    const calls: Calls = [];
+    const entries = withControls(controls({ looping: true, keylock: true }, calls));
+    const loop = find(entries, "Loop");
+    if (loop.type !== "sub") throw new Error("not a submenu");
+    expect(labels(loop.entries)).toEqual(["Loop ενεργό", "Μισό μήκος loop (÷2)", "Διπλό μήκος loop (×2)"]);
+    expect(find(loop.entries, "Loop ενεργό")).toMatchObject({ type: "check", checked: true });
+    expect(find(entries, "Key lock")).toMatchObject({ type: "check", checked: true });
+    expect(find(withControls(controls()), "Key lock")).toMatchObject({ checked: false });
+    for (const label of ["Loop ενεργό", "Μισό μήκος loop (÷2)", "Διπλό μήκος loop (×2)"]) select(find(loop.entries, label));
+    select(find(entries, "Key lock"));
+    expect(calls).toEqual([
+      { name: "loop", args: ["loop-toggle"] }, { name: "loop", args: ["loop-half"] }, { name: "loop", args: ["loop-double"] },
+      { name: "keylock", args: [] },
+    ]);
+  });
+
+  test("where they cannot act they are disabled with the reason, never hidden", () => {
+    const entries = withControls(controls({ loopReason: DECK_REASONS.transition, keylockReason: DECK_REASONS.reload }));
+    expect(state(find(entries, "Loop"))).toEqual({ disabled: true, reason: DECK_REASONS.transition });
+    expect(state(find(entries, "Key lock"))).toEqual({ disabled: true, reason: DECK_REASONS.reload });
+    expect(state(find(withControls(controls()), "Loop"))).toEqual({ disabled: false, reason: undefined });
+  });
+
+  test("the reasons follow the deck's own rules: a transition stops the loop only, the element fallback both", () => {
+    const engine = { onEngine: true, ready: true };
+    expect(deckControlReasons(engine, false)).toEqual({ loop: null, keylock: null });
+    expect(deckControlReasons(engine, true)).toEqual({ loop: DECK_REASONS.transition, keylock: null });
+    expect(deckControlReasons({ onEngine: true, ready: false }, false)).toEqual({ loop: DECK_REASONS.loading, keylock: null });
+    expect(deckControlReasons({ onEngine: false, ready: true }, false)).toEqual({ loop: DECK_REASONS.reload, keylock: DECK_REASONS.reload });
+    expect(deckControlReasons({ onEngine: false, ready: true }, true)).toEqual({ loop: DECK_REASONS.transition, keylock: DECK_REASONS.reload });
+    expect(deckControlReasons(null, false)).toEqual({ loop: DECK_REASONS.reload, keylock: DECK_REASONS.reload });
   });
 });
 
@@ -182,6 +242,22 @@ describe("pad editor and wiring", () => {
     expect(player).not.toMatch(/<ActionContextMenu[^>]*>\s*<DeckScrollWaveform/);
     expect(source("components/DeckHeader.tsx").match(/<ActionContextMenu pick=\{pickDeck\} menu=\{menu\}>/g)?.length).toBe(2);
     expect(source("components/DeckFacts.tsx")).toMatch(/<ActionContextMenu pick=\{pickDeck\} menu=\{menu\}>\s*<div data-deck-facts-half/);
+  });
+
+  test("the deck menu's loop and key lock send what the on-screen controls send, and only with two decks", () => {
+    const hook = source("lib/menus/useDeckMenu.tsx");
+    expect(hook).toContain("controls: twoDeck ? deckControls(deck) : null");
+    expect(hook).toContain('window.dispatchEvent(new CustomEvent<DeckCommand>("cratemind:deck", { detail: { deck, cmd, value: 0 } }));');
+    expect(hook).toContain("toggleKeylock: () => toggleKeylock(deck),");
+    expect(source("components/DeckFacts.tsx")).toContain('window.dispatchEvent(new CustomEvent<DeckCommand>("cratemind:deck", { detail: { deck, cmd, value: 0 } }));');
+    expect(source("components/PitchStrip.tsx")).toContain("toggleKeylock(deck)");
+    // The single deck plays on the element: no engine is ever chosen without two decks, so it can neither loop nor key lock.
+    expect(source("components/MiniPlayer.tsx")).toContain("const context = twoDeckRef.current ? playbackContext() : undefined;");
+    expect(source("components/MiniPlayer.tsx")).toContain("const fx = twoDeck ? storedFx : NEUTRAL_FX;");
+  });
+
+  test("a disabled check entry shows its reason, as an item does", () => {
+    expect(source("components/ui/context-menu.tsx")).toMatch(/<P\.CheckboxItem[^\n]*>\s*<Label text=\{entry\.label\} \/>\s*\{entry\.disabled && entry\.reason && <ContextMenuReason>\{entry\.reason\}<\/ContextMenuReason>\}/);
   });
 
   test("the context menu's panel is opaque in both themes, other menus untouched", () => {
