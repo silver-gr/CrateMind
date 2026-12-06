@@ -185,6 +185,10 @@ test("a genre is set by hand on an artist without a finding, with no AI model", 
   expect(canSetGenreByHand(bare, false)).toBe(true);
   expect(canSetGenreByHand(bare, true)).toBe(false); // therapy has no genre work
   expect(canSetGenreByHand({ ...bare, normalized_name: "Unknown Artist" }, false)).toBe(false);
+  // The backend says which credits are no artist (Various Artists, an act: key, …), with a review row or without.
+  expect(canSetGenreByHand({ ...bare, normalized_name: "act:variousartists", placeholder: true }, false)).toBe(false);
+  expect(canSetGenreByHand({ ...bare, placeholder: true, review: { state: "skipped", current: bare } }, false)).toBe(false);
+  expect(canSetGenreByHand({ ...bare, placeholder: false }, false)).toBe(true);
   expect(canSetGenreByHand({ ...bare, confirmed: true }, false)).toBe(false);
   expect(canSetGenreByHand({ ...bare, review: { state: "confirmed", current: bare } }, false)).toBe(false);
   // A failed research still leaves the hand choice.

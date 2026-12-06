@@ -176,3 +176,34 @@ def test_genre_by_hand_needs_no_finding_and_no_model(client, db, monkeypatch):
     db.add(other); db.commit()
     body = client.post(f'/api/artists/{other.id}/review', json={'choice': 'manual', 'subgenre': ' Dub Techno '}).json()
     assert body['primary_subgenre'] == 'Dub Techno' and body['confirmed_genre'] == 'Dub Techno'
+
+
+def test_a_placeholder_credit_never_takes_a_genre(client, db):
+    """«Various Artists» and its kin are refused with a review row or without one, and the list says which they are."""
+    from app.services.artist_intelligence import PLACEHOLDER_ARTISTS
+    real = ArtistProfile(normalized_name='real', canonical_name='Real', track_count=2)
+    db.add(real)
+    rows = {}
+    for name in sorted(PLACEHOLDER_ARTISTS):
+        rows[name] = ArtistProfile(normalized_name=name, canonical_name=name, track_count=4)
+        db.add(rows[name])
+    db.commit()
+    # The row the old compare run wrote for every placeholder, one with a finding too.
+    skipped, ready = rows['various artists'], rows['act:va']
+    db.add(ArtistReview(artist_id=skipped.id, baseline_json='{}', state='skipped'))
+    db.add(ArtistReview(artist_id=ready.id, baseline_json='{}', state='ready',
+                        candidate_json=json.dumps({'primary_subgenre': 'Forest'})))
+    db.commit()
+    for row in rows.values():
+        for body in ({'choice': 'manual', 'subgenre': 'Forest'}, {'choice': 'candidate'}, {'choice': 'current'}):
+            # Without a review row only the hand choice gets past the 404 the other choices always had.
+            refused = 409 if row in (skipped, ready) or body['choice'] == 'manual' else 404
+            assert client.post(f'/api/artists/{row.id}/review', json=body).status_code == refused, (row.normalized_name, body)
+    db.expire_all()
+    for row in rows.values():
+        assert db.get(ArtistProfile, row.id).primary_subgenre is None
+    assert db.get(ArtistReview, skipped.id).state == 'skipped' and db.get(ArtistReview, ready.id).state == 'ready'
+    assert db.get(ArtistReview, rows['unknown'].id) is None
+    served = {item['normalized_name']: item['placeholder'] for item in client.get('/api/artists').json()}
+    assert served['real'] is False and all(served[name] is True for name in rows)
+    assert client.get(f'/api/artists/{skipped.id}').json()['placeholder'] is True

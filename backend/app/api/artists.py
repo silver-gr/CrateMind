@@ -55,6 +55,8 @@ def _artist_payload(profile: ArtistProfile, review: ArtistReview | None = None) 
     # The page's and the panel's two states: confirmed, or not (a waiting finding, an error, or no research yet).
     item["confirmed"] = _confirmed(review)
     item["confirmed_genre"] = confirmed_genre(profile, review)
+    # A credit that is no artist («Various Artists», «Unknown», …): it takes no genre, by hand or from a finding.
+    item["placeholder"] = profile.normalized_name in artist_intelligence.PLACEHOLDER_ARTISTS
     return item
 
 
@@ -219,11 +221,13 @@ def choose_artist_finding(artist_id: int, req: ArtistReviewChoice, session: Sess
         by_hand = profile is not None and review is None and req.choice == "manual"
         if profile is None or (review is None and not by_hand):
             raise HTTPException(404, "Artist comparison not found.")
+        # With a review row or without one (the old compare run wrote a "skipped" row for every placeholder):
+        # a confirmed genre here would reach every track credited to it through the recommender.
+        if profile.normalized_name in artist_intelligence.PLACEHOLDER_ARTISTS:
+            raise HTTPException(409, "Αυτή η εγγραφή δεν είναι καλλιτέχνης: δεν παίρνει είδος.")
         if req.choice == "manual" and not (req.subgenre or "").strip():
             raise HTTPException(422, "Γράψε ένα μουσικό είδος.")
         if by_hand:
-            if profile.normalized_name in artist_intelligence.PLACEHOLDER_ARTISTS:
-                raise HTTPException(409, "Αυτή η εγγραφή δεν είναι καλλιτέχνης: δεν παίρνει είδος.")
             review = ArtistReview(artist_id=profile.id, baseline_json=json.dumps(_artist_payload(profile), ensure_ascii=False))
         before = profile.model_dump(mode="json")
         if req.choice == "candidate":

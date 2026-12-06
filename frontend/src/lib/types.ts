@@ -468,6 +468,8 @@ export interface ArtistProfile {
    *  in its canonical spelling, any other as stored, null when none. Set by every artist route. */
   confirmed?: boolean;
   confirmed_genre?: string | null;
+  /** A credit that is no artist («Various Artists», «Unknown», …; the backend's PLACEHOLDER_ARTISTS): takes no genre. */
+  placeholder?: boolean;
   id: number;
   normalized_name: string;
   canonical_name: string;

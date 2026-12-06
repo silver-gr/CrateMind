@@ -29,9 +29,10 @@ export function isUnknownArtist(row: ArtistProfile): boolean {
 }
 
 /** «Ορισμός είδους» by hand on a card without a finding: any artist that is not confirmed yet (no research, a failed
- *  one, or no AI model at all). Therapy has no genre work, and «Unknown Artist» is not an artist. */
+ *  one, or no AI model at all). Therapy has no genre work, and a placeholder credit (the backend's list, served as
+ *  `placeholder`; the route refuses it) is not an artist. */
 export function canSetGenreByHand(row: ArtistProfile, therapy: boolean): boolean {
-  return !therapy && !isUnknownArtist(row) && !(row.confirmed ?? row.review?.state === "confirmed");
+  return !therapy && !row.placeholder && !isUnknownArtist(row) && !(row.confirmed ?? row.review?.state === "confirmed");
 }
 
 function usableResearch(research: ArtistResearch | null | undefined): research is ArtistResearch {
