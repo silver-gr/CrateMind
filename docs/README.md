@@ -629,7 +629,14 @@ matches every track. End a folder with `/` to stop `Relax` matching
   before a pending schema upgrade when the library lives in a dataset folder
   (last N kept, `CRATEMIND_BACKUP_KEEP`).
 - Exports only ever write into the output folder; they never overwrite source
-  files unless you pass `overwrite=true`.
+  files unless you pass `overwrite=true`. In the desktop app the export folder
+  is chosen in Settings › «Σύστημα» › «Διαδρομές» («Αλλαγή φακέλου…», back with
+  «Προεπιλεγμένος φάκελος»): a folder that is, holds or lies inside a music
+  folder, lies inside the app's data or cannot be written to is refused, a
+  change moves nothing (earlier exports stay where they were written), and it
+  is refused while a set records. A chosen folder that is away (a disconnected
+  drive) stops exports and recordings with a reason; it is never created again.
+  The web runner keeps `CRATEMIND_OUTPUT_DIR` (or its dataset's folder).
 - The desktop app restores a kept launch backup from Settings › «Σύστημα» ›
   «Αντίγραφα ασφαλείας» › «Επαναφορά…»: it verifies the bundle, keeps a copy of
   the present library that no prune deletes, restarts, and makes the swap at

@@ -11,7 +11,8 @@ import { Dialog as DialogPrimitive, Tabs as TabsPrimitive } from "radix-ui";
 import { toast } from "sonner";
 import { hasProviderWorkflows, useCapabilities } from "../lib/capabilities";
 import { isDesktopRuntime, LOGS_HELP, openLogsFolder } from "../lib/desktopRuntime";
-import { announceExport, openExportFolder } from "../lib/exportDone";
+import { announceExport } from "../lib/exportDone";
+import { ExportFolderSettings } from "../components/ExportFolderSettings";
 import { APP_VERSION, openAbout } from "../lib/appInfo";
 import { openFirstSteps } from "../lib/firstSteps";
 import { api } from "../lib/api";
@@ -881,11 +882,7 @@ export default function Settings() {
                   {outputDir && <><dt className="text-cm-muted">Φάκελος export</dt><dd className="break-all font-mono text-cm-text">{outputDir}</dd></>}
                   {backupDir && <><dt className="text-cm-muted">Φάκελος backup</dt><dd className="break-all font-mono text-cm-text">{backupDir}</dd></>}
                 </dl>
-                {isDesktopRuntime() && (
-                  <SettingRow label="Φάκελος εξαγωγών" help="Εδώ γράφονται οι εξαγωγές (M3U8, CSV, Markdown, JSON) και οι εγγραφές των sets.">
-                    <Button variant="outline" size="sm" onClick={openExportFolder}>Άνοιγμα φακέλου</Button>
-                  </SettingRow>
-                )}
+                {isDesktopRuntime() && <ExportFolderSettings onChanged={load} />}
               </SettingsCard>
             )}
             <UpdateSettings />

@@ -52,12 +52,12 @@ def native_action(req: NativeAction, request: Request):
             raise HTTPException(422, "Επιτρέπονται μόνο σύνδεσμοι http/https.")
     elif req.action == "reveal_path" and set(arguments) == {"recording"}:
         # A set recording, by its file name in the export folder; never a path from the renderer.
-        from ..config import get_settings
+        from ..services import export_folder
         name = arguments["recording"]
         from ..services.recorder import RECORDING_NAME
         if type(name) is not str or not RECORDING_NAME.fullmatch(name):
             raise HTTPException(422, "Μη έγκυρο όνομα εγγραφής.")
-        path = get_settings().output_path.resolve() / name
+        path = export_folder.current().resolve() / name
         if path.is_symlink() or not path.is_file():
             raise HTTPException(404, "Δεν βρέθηκε το αρχείο της εγγραφής.")
         arguments = {"path": str(path)}
@@ -74,13 +74,15 @@ def native_action(req: NativeAction, request: Request):
         arguments = {"path": str(path)}
     elif req.action == "reveal_path" and set(arguments) == {"export"}:
         # «Άνοιγμα φακέλου» (True: the export folder itself) and an export toast's «Εμφάνιση στον φάκελο» (a file of that
-        # folder, by its plain name); never a path from the renderer.
-        from ..config import get_settings
-        folder = get_settings().output_path.resolve()
+        # folder, by its plain name); never a path from the renderer. The folder is the one set in Settings now.
+        from ..services import export_folder
+        folder = export_folder.current().resolve()
         name = arguments["export"]
         if name is True:
-            folder.mkdir(parents=True, exist_ok=True)  # the app's own folder, made by the first export otherwise
-            arguments = {"path": str(folder)}
+            try:  # the app's own folder is made here (the first export makes it otherwise); a chosen one never is
+                arguments = {"path": str(export_folder.for_writing())}
+            except export_folder.ExportFolderError as error:
+                raise HTTPException(error.status, error.detail) from error
         else:
             if (type(name) is not str or not name or name in {".", ".."} or Path(name).name != name
                     or any(c in name for c in ("/", "\\", ":", "\x00"))):

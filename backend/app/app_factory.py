@@ -176,8 +176,8 @@ def create_app(profile: RuntimeProfile | None = None, *, dataset_lease=None) -> 
 def _build_app(profile: RuntimeProfile) -> FastAPI:
     with runtime_profile(profile):
         from .config import get_settings
-        from .api import (artists, backups, deck_rescue, djay, duplicates, export, facets, history, identity,
-                          library_removal,
+        from .api import (artists, backups, deck_rescue, djay, duplicates, export, export_folder, facets, history,
+                          identity, library_removal,
                           llm_settings, names_decisions, names_status, recordings, scan, searches, set_transitions,
                           sets, tags, taste_conversions, tracks, traktor, updates)
 
@@ -204,7 +204,7 @@ def _build_app(profile: RuntimeProfile) -> FastAPI:
                 app.add_api_route(path, unavailable, methods=[method])
         for module in (scan, tracks, tags, facets, duplicates, sets, set_transitions, searches, export, artists,
                        identity, djay, history, recordings, deck_rescue, llm_settings, names_status, names_decisions,
-                       taste_conversions, library_removal, backups, traktor, updates):
+                       taste_conversions, library_removal, backups, traktor, updates, export_folder):
             if profile is RuntimeProfile.DESKTOP_CORE:
                 from fastapi import APIRouter
                 router = APIRouter()
@@ -228,7 +228,8 @@ def _build_app(profile: RuntimeProfile) -> FastAPI:
         @app.get("/api/settings")
         def read_settings():
             s = get_settings()
-            return {"library_roots": [str(r) for r in s.roots], "output_dir": str(s.output_path),
+            from .services.export_folder import current
+            return {"library_roots": [str(r) for r in s.roots], "output_dir": str(current(s)),
                     "db_path": str(s.db_file), "backup_dir": str(s.backup_path),
                     "ffprobe": s.ffprobe, "fpcalc": s.fpcalc, "ffmpeg": s.ffmpeg}
 

@@ -32,8 +32,7 @@ describe("where the export folder opens from", () => {
   });
 
   test("Settings offers the folder itself, on desktop only", () => {
-    const settings = source("pages/Settings.tsx");
-    expect(settings).toContain("openExportFolder");
-    expect(settings).toMatch(/isDesktopRuntime\(\) && \(\s*<SettingRow label="Φάκελος εξαγωγών"/);
+    expect(source("pages/Settings.tsx")).toContain("{isDesktopRuntime() && <ExportFolderSettings onChanged={load} />}");
+    expect(source("components/ExportFolderSettings.tsx")).toContain("onOpen={openExportFolder}");
   });
 });

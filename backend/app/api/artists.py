@@ -10,12 +10,11 @@ from sqlalchemy import func
 from sqlmodel import Session, select
 
 from ..artist_vocab import KNOWN_ARTIST_GENRES, genre_scene_cluster, normalize_artist_genre
-from ..config import get_settings
 from ..db import get_session
 from ..jobs import worker
 from ..models import ArtistProfile, ArtistReview, AuditLog, Job, Track
 from ..schemas import ArtistEnrichRequest, ArtistReviewChoice, ArtistStatsResponse, ProfileUpdate
-from ..services import artist_genre_research, artist_intelligence, llm_client, names_store, names_switch
+from ..services import artist_genre_research, artist_intelligence, export_folder, llm_client, names_store, names_switch
 from ..services.artist_catalog import rebuild_artist_profiles
 from .tracks import _apply_profile
 
@@ -193,8 +192,11 @@ def compare_artists(session: Session = Depends(get_session)):
             raise HTTPException(400, "Ρύθμισε πρώτα το μοντέλο AI στις Ρυθμίσεις («Μοντέλο AI»).")
         profiles = session.exec(select(ArtistProfile).where(ArtistProfile.track_count >= 2)).all()
         stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
-        folder = get_settings().output_path / "artist-comparisons"
-        folder.mkdir(parents=True, exist_ok=True)
+        try:  # the export folder set in Settings › «Διαδρομές»
+            folder = export_folder.for_writing() / "artist-comparisons"
+        except export_folder.ExportFolderError as error:
+            raise HTTPException(error.status, error.detail) from error
+        folder.mkdir(exist_ok=True)
         snapshot = folder / f"profiles-{stamp}.json"
         snapshot.write_text(json.dumps([_artist_payload(p) for p in profiles], ensure_ascii=False, indent=2))
         for profile in profiles:

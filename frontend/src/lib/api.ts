@@ -4,6 +4,7 @@ import type { ExchangePreview, ExchangeExport } from "./libraryExchange";
 import type { SetStoryReading } from "./setStory";
 import type { LlmSettingsView, LlmTestResult } from "./llmSettings";
 import type { BackupsOverview, RestoreRequested } from "./backups";
+import type { ExportFolder, ExportFolderChoice } from "./exportFolder";
 import type {
   NameAnswer,
   NameAnswerInput,
@@ -545,6 +546,12 @@ export const api = {
   backups: () => req<BackupsOverview>("/backups"),
   restoreBackup: (name: string) => req<RestoreRequested>(`/backups/${encodeURIComponent(name)}/restore`, { method: "POST" }),
   dismissRestoreOutcome: () => req<{ ok: boolean }>("/backups/outcome", { method: "DELETE" }),
+
+  // Settings › «Σύστημα» › «Διαδρομές» (backend api/export_folder.py; desktop only, 501 on the web runner). The backend
+  // opens the folder dialog itself, so the page never names a path; a change moves nothing and needs no restart.
+  exportFolder: () => req<ExportFolder>("/export-folder"),
+  chooseExportFolder: () => req<ExportFolderChoice>("/export-folder", { method: "POST" }),
+  resetExportFolder: () => req<ExportFolder>("/export-folder", { method: "DELETE" }),
 
   // «Έλεγχος για νέα έκδοση» (backend api/updates.py; the Mac app only, 501 elsewhere): one request to GitHub.
   latestRelease: () => req<{ version: string; url: string }>("/updates/latest"),

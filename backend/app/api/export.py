@@ -9,7 +9,7 @@ from ..config import get_settings
 from ..db import get_session
 from ..models import DJSet, SetTrack, Track, TrackDJProfile
 from ..schemas import ExportRequest
-from ..services import backup, export_names, exporter_csv, exporter_m3u, exporter_markdown
+from ..services import backup, export_folder, export_names, exporter_csv, exporter_m3u, exporter_markdown
 
 router = APIRouter(prefix="/export", tags=["export"])
 
@@ -46,16 +46,14 @@ def _dest(filename: str, default: str):
     name = filename or default
     if name in {".", ".."} or Path(name).name != name or any(c in name for c in ("/", "\\", ":", "\x00")):
         raise HTTPException(422, "Το όνομα export πρέπει να είναι απλό όνομα αρχείου.")
-    settings = get_settings()
-    out_dir = settings.output_path.resolve()
-    for root in settings.roots:
-        source = root.resolve()
-        if out_dir.is_relative_to(source) or source.is_relative_to(out_dir):
-            raise HTTPException(422, "Ο φάκελος export πρέπει να βρίσκεται εκτός της μουσικής συλλογής.")
+    # The folder set in Settings › «Διαδρομές», read now (services/export_folder.py): outside every music folder.
+    try:
+        out_dir = export_folder.for_writing(get_settings())
+    except export_folder.ExportFolderError as error:
+        raise HTTPException(error.status, error.detail) from error
     destination = out_dir / name
     if destination.is_symlink() or destination.resolve().parent != out_dir:
         raise HTTPException(422, "Μη ασφαλής προορισμός export.")
-    out_dir.mkdir(parents=True, exist_ok=True)
     return destination
 
 

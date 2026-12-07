@@ -484,6 +484,21 @@ FOLLOWUP_ROUTES = [{
     ("DELETE", "/api/backups/outcome",
      "backend/tests/test_backup_restore.py::test_the_web_runner_answers_501"),
 )] + [{
+    # Settings › «Σύστημα» › «Διαδρομές»: the export folder (api/export_folder.py). The desktop app only: the web
+    # runner registers the three routes and answers 501 on each. POST asks the shell for its folder dialog and
+    # writes one key of desktop-config.json; DELETE removes it. Nothing is moved, copied or deleted in either
+    # folder, and a folder that is, holds or lies in a music folder is refused. No catalog, audio or djay file.
+    "method": method,
+    "path": "/api/export-folder",
+    "profiles": ["web", "desktop-core"],
+    "desktop_guard": "read_source_cache_only" if method == "GET" else "allow_shared",
+    "verification_owner": "export_folder",
+    "oracle": oracle,
+} for method, oracle in (
+    ("GET", "backend/tests/test_export_folder.py::test_routes_show_choose_and_reset_the_folder"),
+    ("POST", "backend/tests/test_export_folder.py::test_routes_show_choose_and_reset_the_folder"),
+    ("DELETE", "backend/tests/test_export_folder.py::test_routes_show_choose_and_reset_the_folder"),
+)] + [{
     # «Έλεγχος για νέα έκδοση» (api/updates.py, Mac app only; 501 elsewhere): one GET to GitHub's "latest
     # release" of this repository, with no body and no query. Nothing is stored, downloaded or installed, and
     # no catalog, audio, tag or djay file is read. Listed in docs/PRIVACY.md.
