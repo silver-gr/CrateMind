@@ -4,7 +4,7 @@ import { ContextMenu as ContextMenuPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/cn"
 import { shownEntries, type MenuEntry, type MenuSource } from "@/lib/menus/entries"
-import { allowsNativeMenu } from "@/lib/nativeContextMenu"
+import { leaveToNativeMenu } from "@/lib/nativeContextMenu"
 
 /* Same surface as Select, Popover and SetActions: surface-menu, rounded-xl, xs items, menu-item hover/focus states.
    A right-click menu only fades (no zoom), and not at all with reduced motion. */
@@ -326,7 +326,7 @@ function ActionContextMenu<T>({ rowSelector, pick, menu, children }: {
       setTarget(null)
     }}>
       <ContextMenuTrigger asChild
-        onContextMenuCapture={event => { if (allowsNativeMenu(event.target, window.getSelection())) event.stopPropagation() }}
+        onContextMenuCapture={event => { if (leaveToNativeMenu(event)) event.stopPropagation() }}
         onContextMenu={onContextMenu}
         onPointerDown={onPointerDown}>
         {children}

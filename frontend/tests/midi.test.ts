@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { toast } from "sonner";
 import { deckBeatsIndex, getFxRack, resetFxRack } from "../src/lib/fxRack";
 import { resetLastPlayingDeck } from "../src/lib/lastPlayingDeck";
 import { BROWSE_SHIFT_MULTIPLIER, CUT_GUARD_HOLD_MS, CUT_GUARD_TAIL_MS, isUnhandled, CUE_GAIN_CC, CUE_MIX_CC, GUARDED_DECK_COMMANDS, isDeckCommandBlocked, JOG_FLUSH_MS, JOG_NUDGE_RELEASE_MS, JOG_SECONDS_PER_TICK, JOG_SHIFT_SECONDS_PER_TICK, PITCH_TOP_IS_SLOWER, LOAD_HOLD_MS, PADDLE_HOLD, PADDLE_LATCH, PADDLE_RELEASE, createDeckBus, createJogNudge, createMidiState, decodeMidi, installMidiBridge, nudgeAllowed, type DeckCommand } from "../src/lib/midi";
@@ -793,6 +794,31 @@ describe("the bridge and the on-screen pad banks", () => {
     status(false);
     status(false);
     expect(getPadBank("A")).toBe("jump");
+  });
+
+  test("a rating pad under an open menu writes nothing and shows the notice; with nothing open it writes", () => {
+    const savedDocument = globalThis.document;
+    const sent: unknown[] = [];
+    window.addEventListener("cratemind:deck", e => sent.push((e as CustomEvent).detail));
+    const press = () => window.dispatchEvent(new CustomEvent("cratemind:midi", { detail: [[0x94, 0x14, 127]] }));
+    const noticed = () => toast.getToasts().some(x => x.id === "midi-held-back");
+    try {
+      setPadBank("A", "tag");
+      globalThis.document = { querySelector: () => null } as unknown as Document; // nothing is open
+      press();
+      expect(sent).toEqual([{ kind: "deck", deck: "A", cmd: "tag", value: 0 }]);
+      expect(noticed()).toBe(false);
+      // A cue pad is transport: never held back, never announced, whatever is open.
+      globalThis.document = { querySelector: () => ({}) } as unknown as Document;
+      setPadBank("A", "cue");
+      press();
+      expect(sent.length).toBe(2);
+      expect(noticed()).toBe(false);
+      setPadBank("A", "tag");
+      press();
+      expect(sent.length).toBe(2);
+      expect(noticed()).toBe(true);
+    } finally { globalThis.document = savedDocument; }
   });
 
   test("a controller that goes takes the banks back to Cue", () => {

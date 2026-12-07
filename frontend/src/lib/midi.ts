@@ -418,6 +418,15 @@ export function nudgeAllowed(deck: { playing: boolean; onEngine: boolean } | nul
 /** A mixer or FX move cannot stop or start a deck, so the deck log (lib/deckEventLog.ts) does not count it as an input. */
 const reachesDeck = (o: MidiOutput) => o.kind !== "mixer" && o.kind !== "fxrack";
 
+/** Whether the bridge drops this output while a menu, list or dialog is open: the writes and the library actions
+ * (never the transport, a jump, the mixer or the FX, which must always answer). The raw log and the notice read it. */
+export const heldBack = (o: MidiOutput, surfaceOpen: boolean): boolean =>
+  surfaceOpen && (o.kind === "deck" ? GUARDED_DECK_COMMANDS.has(o.cmd) : o.kind === "pair" || o.kind === "set-add" || o.kind === "action");
+/** The notice for a held-back press: one toast, replaced by the next, so a row of presses is one line on screen.
+ * The browse knob is left out (a turn is dozens of messages, and the list it scrolls is plainly covered). */
+export const HELD_BACK_TOAST = "Ο controller δεν έκανε τίποτα: κλείσε πρώτα το ανοιχτό μενού ή παράθυρο.";
+export const announcesHeldBack = (o: MidiOutput) => !(o.kind === "action" && o.action.type === "browse");
+
 export function installMidiBridge(): () => void {
   const state = createMidiState();
   const bus = createDeckBus(detail => window.dispatchEvent(new CustomEvent<DeckCommand>("cratemind:deck", { detail })));
@@ -452,7 +461,10 @@ export function installMidiBridge(): () => void {
       setPadShift(state.shift);
       // The FX pickers a Shift + BEATS step opened close as soon as Shift is up (a no-op while they are closed).
       if (!state.shift) setFxPickerPeek(null);
-      if (rawMidiLogOn()) noteRawMidi(msg, describeMidiOutputs(outputs, isUnhandled(outputs), msg));
+      // Asked once per message that could be held back, and before the outputs run (a dispatched key may close a surface).
+      const surfaceOpen = outputs.some(o => heldBack(o, true)) && hasOpenSurface();
+      if (rawMidiLogOn()) noteRawMidi(msg, describeMidiOutputs(outputs, isUnhandled(outputs), msg, o => heldBack(o, surfaceOpen)));
+      if (surfaceOpen && outputs.some(o => heldBack(o, true) && announcesHeldBack(o))) toast.info(HELD_BACK_TOAST, { id: "midi-held-back" });
       if (outputs.some(reachesDeck)) noteMidiInput(msg, state.shift, outputs, ctx.now); // the deck log's "last input": one slot
       if (isUnhandled(outputs)) {
         noteUnhandledMidi(msg);

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { mapMenu, SEPARATOR, shownEntries, tidy, type MenuEntry } from "../src/lib/menus/entries";
-import { allowsNativeMenu } from "../src/lib/nativeContextMenu";
+import { PRESS_WINDOW_MS, nativeMenuWanted, type MenuPress } from "../src/lib/nativeContextMenu";
 
 const item = (label: string): MenuEntry => ({ type: "item", label, onSelect: () => {} });
 const labels = (entries: MenuEntry[]) => entries.map(e => (e.type === "separator" ? "—" : e.label));
@@ -57,27 +57,40 @@ describe("shownEntries", () => {
   });
 });
 
-describe("allowsNativeMenu", () => {
+describe("nativeMenuWanted", () => {
   const noSelection = null;
   const selection = (text: string, contains: boolean) => ({ isCollapsed: text === "", toString: () => text, containsNode: () => contains });
+  const wanted = (target: unknown, sel: ReturnType<typeof selection> | null, press: MenuPress | null = null, at = 5000) =>
+    nativeMenuWanted(target as never, sel, at, press);
 
   test("text fields keep the webview menu (Copy/Paste); other inputs and plain elements do not", () => {
-    expect(allowsNativeMenu({ tagName: "INPUT", type: "text" } as never, noSelection)).toBe(true);
-    expect(allowsNativeMenu({ tagName: "INPUT", type: "search" } as never, noSelection)).toBe(true);
-    expect(allowsNativeMenu({ tagName: "INPUT" } as never, noSelection)).toBe(true);
-    expect(allowsNativeMenu({ tagName: "TEXTAREA" } as never, noSelection)).toBe(true);
-    expect(allowsNativeMenu({ tagName: "DIV", isContentEditable: true } as never, noSelection)).toBe(true);
-    expect(allowsNativeMenu({ tagName: "INPUT", type: "checkbox" } as never, noSelection)).toBe(false);
-    expect(allowsNativeMenu({ tagName: "INPUT", type: "range" } as never, noSelection)).toBe(false);
-    expect(allowsNativeMenu({ tagName: "DIV" } as never, noSelection)).toBe(false);
-    expect(allowsNativeMenu(null, noSelection)).toBe(false);
+    for (const field of [{ tagName: "INPUT", type: "text" }, { tagName: "INPUT", type: "search" }, { tagName: "INPUT" }, { tagName: "TEXTAREA" }, { tagName: "DIV", isContentEditable: true }]) {
+      expect(wanted(field, noSelection)).toBe(true);
+      // Also when the press found no selection: a field's menu is always the webview's.
+      expect(wanted(field, noSelection, { at: 4990, selected: false })).toBe(true);
+    }
+    expect(wanted({ tagName: "INPUT", type: "checkbox" }, noSelection)).toBe(false);
+    expect(wanted({ tagName: "INPUT", type: "range" }, noSelection)).toBe(false);
+    expect(wanted({ tagName: "DIV" }, noSelection)).toBe(false);
+    expect(wanted(null, noSelection)).toBe(false);
   });
 
-  test("selected text under the pointer keeps it; a selection elsewhere or only whitespace does not", () => {
-    const row = { tagName: "DIV" } as never;
-    expect(allowsNativeMenu(row, selection("/Music/track.flac", true))).toBe(true);
-    expect(allowsNativeMenu(row, selection("/Music/track.flac", false))).toBe(false);
-    expect(allowsNativeMenu(row, selection("  ", true))).toBe(false);
-    expect(allowsNativeMenu(row, selection("", true))).toBe(false);
+  test("without a press (the Menu key), selected text under the target keeps it; elsewhere or only whitespace does not", () => {
+    const row = { tagName: "DIV" };
+    expect(wanted(row, selection("/Music/track.flac", true))).toBe(true);
+    expect(wanted(row, selection("/Music/track.flac", false))).toBe(false);
+    expect(wanted(row, selection("  ", true))).toBe(false);
+    expect(wanted(row, selection("", true))).toBe(false);
+  });
+
+  test("a right-click counts the selection from before its press, not the word WebKit selects under it", () => {
+    const time = { tagName: "SPAN" };
+    // The deck's «0:00»: nothing was selected at the press, and by the contextmenu WebKit has selected the word.
+    expect(wanted(time, selection("0:00", true), { at: 4999, selected: false })).toBe(false);
+    // Text the user had selected, then right-clicked: Copy and Look Up stay.
+    expect(wanted(time, selection("0:00", true), { at: 4999, selected: true })).toBe(true);
+    // An old press says nothing about this menu (Windows fires on the release; the Menu key has no press).
+    expect(wanted(time, selection("0:00", true), { at: 5000 - PRESS_WINDOW_MS, selected: false })).toBe(true);
+    expect(wanted(time, noSelection, { at: 5000 - PRESS_WINDOW_MS, selected: true })).toBe(false);
   });
 });

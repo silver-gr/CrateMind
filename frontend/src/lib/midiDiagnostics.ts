@@ -107,7 +107,9 @@ export function describeMidiOutput(o: MidiOutput): string {
     case "set-add": return `Deck ${o.deck} · Προσθήκη στο ενεργό set`;
     case "jump": return `Deck ${o.deck} · ${o.shifted ? "Shift + " : ""}Pad άλματος ${o.pad + 1}`;
     case "deck": {
-      const pad = o.cmd === "pad" || o.cmd === "pad-delete" ? ` ${o.value + 1}` : "";
+      // A rating pad's value is its pad, 0..7, plus 8 for the Shift layer; a status pad's is its pad.
+      const pad = o.cmd === "pad" || o.cmd === "pad-delete" || o.cmd === "status" ? ` ${o.value + 1}`
+        : o.cmd === "tag" ? ` ${(o.value % 8) + 1}${o.value >= 8 ? " με Shift" : ""}` : "";
       return o.cmd === "note" ? `${DECK_CMD_LABEL.note} (FX ${o.deck === "A" ? 1 : 2})` : `Deck ${o.deck} · ${DECK_CMD_LABEL[o.cmd]}${pad}`;
     }
     case "fxrack":
@@ -138,13 +140,27 @@ const isShiftNote = ([status, d1]: MidiTriple) => (status === 0x90 || status ===
 /** A real jog turn (Bn 06, not a standstill) that became nothing: the decoder drops it only on a playing deck. */
 const isDroppedJog = ([status, d1, d2]: MidiTriple) => (status === 0xb0 || status === 0xb1) && d1 === 0x06 && d2 !== 0;
 
+/** The release of Shift + Bend − / Bend + (8n 2B / 2C): the decoder answers every bend button's release by clearing the
+ * bend, so this one read «Bend (άφημα)» right after «Key lock» or «Εύρος pitch». Named by its press instead. */
+const shiftBendRelease = ([status, d1, d2]: MidiTriple): string | null => {
+  const ch = status & 0x0f;
+  const release = (status & 0xf0) === 0x80 || ((status & 0xf0) === 0x90 && d2 === 0);
+  if (!release || ch > 1 || (d1 !== 0x2b && d1 !== 0x2c)) return null;
+  return `Deck ${ch === 0 ? "A" : "B"} · ${d1 === 0x2b ? MIXER_LABEL.keylock : DECK_CMD_LABEL.range} (άφημα)`;
+};
+
+/** An output the bridge did not carry out because a menu, list or dialog was open (`heldBack` in lib/midi.ts). */
+export const HELD_BACK_NOTE = "αγνοήθηκε: ανοιχτό μενού ή παράθυρο";
+
 /** What a message did: its outputs in Greek, «χωρίς ενέργεια» for a known one that does nothing by itself (a pitch coarse
  * byte, a jog standstill, a Load press), «χωρίς αντιστοίχιση» when no mapping matched. With `msg`, a release no mapping
- * uses reads «άφημα, χωρίς ενέργεια»: most buttons act on the press, so it is no mapping problem. */
-export const describeMidiOutputs = (outputs: readonly MidiOutput[], unhandled: boolean, msg?: MidiTriple) =>
+ * uses reads «άφημα, χωρίς ενέργεια»: most buttons act on the press, so it is no mapping problem. With `heldBack`, an
+ * output the bridge dropped says so, so the log never reads as if a pad wrote. */
+export const describeMidiOutputs = (outputs: readonly MidiOutput[], unhandled: boolean, msg?: MidiTriple, heldBack?: (o: MidiOutput) => boolean) =>
   msg && isShiftNote(msg) ? (msg[0] >= 0x90 && msg[2] > 0 ? "Shift πατημένο" : "Shift αφημένο")
   : unhandled ? (msg && !isLoggable(msg) ? "άφημα, χωρίς ενέργεια" : "χωρίς αντιστοίχιση")
-    : outputs.length > 0 ? outputs.map(describeMidiOutput).join(", ")
+    : outputs.length > 0 ? (msg && shiftBendRelease(msg))
+      ?? outputs.map(o => (heldBack?.(o) ? `${describeMidiOutput(o)} · ${HELD_BACK_NOTE}` : describeMidiOutput(o))).join(", ")
       : msg && isDroppedJog(msg) ? `Deck ${msg[0] === 0xb0 ? "A" : "B"} · Jog: το deck παίζει, χωρίς ενέργεια` : "χωρίς ενέργεια";
 
 /** Newest first. A CC that repeats the newest row (same status, data1 and meaning: a knob, a fader, the jog) updates that

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { createMidiState, decodeMidi, installMidiBridge, isUnhandled } from "../src/lib/midi";
+import { GUARDED_DECK_COMMANDS, announcesHeldBack, createMidiState, decodeMidi, heldBack, installMidiBridge, isUnhandled, type MidiOutput } from "../src/lib/midi";
 import {
-  DECK_LAYER_WARN_MS, RAW_MAX, UNHANDLED_MAX, UNHANDLED_PUBLISH_MS, clearRawMidi, clearUnhandledMidi, deckLayerWarningDue, describeMidiOutputs,
+  DECK_LAYER_WARN_MS, HELD_BACK_NOTE, RAW_MAX, UNHANDLED_MAX, UNHANDLED_PUBLISH_MS, clearRawMidi, clearUnhandledMidi, deckLayerWarningDue, describeMidiOutputs,
   formatUnhandled, getRawMidiLog, getUnhandledMidi, isDeckLayerMessage, isLoggable, noteRawMidi, noteUnhandledMidi, rawMidiLogOn, recordRaw,
   recordUnhandled, setRawMidiLog, subscribeUnhandledMidi, type MidiTriple,
 } from "../src/lib/midiDiagnostics";
@@ -239,4 +239,66 @@ test("a jog turn the decoder dropped says why: the deck plays", () => {
   expect(what([0xb1, 0x06, 0x7f])).toBe("Deck B · Jog: το deck παίζει, χωρίς ενέργεια");
   expect(what([0xb0, 0x06, 0x7f])).toBe("Deck A · Jog");
   expect(what([0xb1, 0x06, 0x00])).toBe("χωρίς ενέργεια"); // a standstill
+});
+
+test("a rating or status pad's line names its pad, and the Shift layer", () => {
+  const deck = (d: "A" | "B", cmd: "tag" | "status", value: number): MidiOutput => ({ kind: "deck", deck: d, cmd, value });
+  expect(describeMidiOutputs([deck("A", "tag", 2)], false)).toBe("Deck A · Pad βαθμολόγησης 3");
+  expect(describeMidiOutputs([deck("A", "tag", 10)], false)).toBe("Deck A · Pad βαθμολόγησης 3 με Shift");
+  expect(describeMidiOutputs([deck("B", "tag", 15)], false)).toBe("Deck B · Pad βαθμολόγησης 8 με Shift");
+  expect(describeMidiOutputs([deck("B", "status", 0)], false)).toBe("Deck B · Pad κατάστασης 1");
+  // As decoded: AUTO LOOP chooses the rating bank, then pad 1 and Shift + pad 1.
+  const s = createMidiState();
+  const ctx = { tagRoute: false, now: 0 };
+  decodeMidi([0x94, 0x0d, 127], s, ctx);
+  s.bank.A = "tag";
+  const what = (m: MidiTriple) => describeMidiOutputs(decodeMidi(m, s, ctx), false, m);
+  expect(what([0x94, 0x14, 127])).toBe("Deck A · Pad βαθμολόγησης 1");
+  expect(what([0x94, 0x1c, 127])).toBe("Deck A · Pad βαθμολόγησης 1 με Shift");
+});
+
+test("the release of Shift + Bend is named by what its press did, not as a bend", () => {
+  const s = createMidiState();
+  const what = (m: MidiTriple) => { const out = decodeMidi(m, s, { tagRoute: false, now: 0 }); return describeMidiOutputs(out, isUnhandled(out), m); };
+  expect(what([0x90, 0x2b, 0x7f])).toBe("Deck A · Key lock");
+  expect(what([0x80, 0x2b, 0x00])).toBe("Deck A · Key lock (άφημα)");
+  expect(what([0x90, 0x2b, 0x00])).toBe("Deck A · Key lock (άφημα)"); // a note-on with velocity 0 is a release too
+  expect(what([0x91, 0x2c, 0x7f])).toBe("Deck B · Εύρος pitch");
+  expect(what([0x81, 0x2c, 0x00])).toBe("Deck B · Εύρος pitch (άφημα)");
+  // A plain bend button's release is still a bend's.
+  expect(what([0x80, 0x0b, 0x00])).toBe("Deck A · Bend (άφημα)");
+});
+
+describe("presses held back while a menu, list or dialog is open", () => {
+  const deck = (cmd: Extract<MidiOutput, { kind: "deck" }>["cmd"]): MidiOutput => ({ kind: "deck", deck: "A", cmd, value: 0 });
+  const action = (a: Extract<MidiOutput, { kind: "action" }>["action"]): MidiOutput => ({ kind: "action", action: a });
+
+  test("the writes and the library actions are held back; transport, jumps, mixer and FX never", () => {
+    for (const cmd of GUARDED_DECK_COMMANDS) expect(heldBack(deck(cmd), true)).toBe(true);
+    for (const cmd of ["toggle", "seek", "pad", "sync", "loop-toggle", "cue-release"] as const) expect(heldBack(deck(cmd), true)).toBe(false);
+    expect(heldBack({ kind: "pair", deck: "A", rating: 4 }, true)).toBe(true);
+    expect(heldBack({ kind: "set-add", deck: "B" }, true)).toBe(true);
+    expect(heldBack(action({ type: "load-deck", deck: "A" }), true)).toBe(true);
+    expect(heldBack({ kind: "jump", deck: "A", pad: 0, shifted: false }, true)).toBe(false);
+    expect(heldBack({ kind: "mixer", control: "crossfader", value: 0 }, true)).toBe(false);
+    expect(heldBack({ kind: "fxrack", control: "paddle", deck: "A", value: 1 }, true)).toBe(false);
+    expect(heldBack({ kind: "bank", deck: "A", bank: "tag" }, true)).toBe(false);
+    // With nothing open, nothing is held back.
+    expect(heldBack(deck("tag"), false)).toBe(false);
+    expect(heldBack({ kind: "pair", deck: "A", rating: 4 }, false)).toBe(false);
+  });
+
+  test("the raw log says so beside the output, so a dropped pad never reads as a write", () => {
+    const tag: MidiOutput = { kind: "deck", deck: "A", cmd: "tag", value: 2 };
+    expect(describeMidiOutputs([tag], false, [0x94, 0x16, 0x7f], o => heldBack(o, true)))
+      .toBe(`Deck A · Pad βαθμολόγησης 3 · ${HELD_BACK_NOTE}`);
+    expect(describeMidiOutputs([tag], false, [0x94, 0x16, 0x7f], o => heldBack(o, false))).toBe("Deck A · Pad βαθμολόγησης 3");
+    expect(HELD_BACK_NOTE).toBe("αγνοήθηκε: ανοιχτό μενού ή παράθυρο");
+  });
+
+  test("every held-back press is announced but the browse knob's turns", () => {
+    expect(announcesHeldBack(deck("tag"))).toBe(true);
+    expect(announcesHeldBack(action({ type: "load-deck", deck: "B" }))).toBe(true);
+    expect(announcesHeldBack(action({ type: "browse", delta: 1 }))).toBe(false);
+  });
 });

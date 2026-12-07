@@ -42,9 +42,12 @@ export function deckEventLine(e: {
   if (e.position != null && Number.isFinite(e.position)) parts.push(`θέση ${eventClock(e.position)}`);
   if (e.recording != null) parts.push(`εγγραφή ${eventClock(e.recording)}`);
   if (e.owner) parts.push(`το deck το κρατά μετάβαση (${e.owner})`);
+  // «N ms μετά από …» reads as the cause, which is the point for a pause or a start. A track's end has none: it only
+  // names the last input, so a pad pressed just before the end is not blamed for it.
+  const ms = e.input ? `${Math.max(0, Math.round(e.input.ageMs))} ms` : "";
   if (!e.input) parts.push("καμία ενέργεια χρήστη ακόμη");
-  else if (e.input.ageMs < 1000) parts.push(`${Math.max(0, Math.round(e.input.ageMs))} ms μετά από ${e.input.text}`);
-  else parts.push(`τελευταία ενέργεια ${(e.input.ageMs / 1000).toFixed(1).replace(".", ",")} s πριν: ${e.input.text}`);
+  else if (e.input.ageMs < 1000 && e.kind !== "ended") parts.push(`${ms} μετά από ${e.input.text}`);
+  else parts.push(`τελευταία ενέργεια ${e.input.ageMs < 1000 ? ms : `${(e.input.ageMs / 1000).toFixed(1).replace(".", ",")} s`} πριν: ${e.input.text}`);
   return parts.join(" · ").slice(0, DECK_EVENT_CHARS);
 }
 

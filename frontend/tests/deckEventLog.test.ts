@@ -25,6 +25,11 @@ describe("deck event lines", () => {
       .toBe("Deck B · παύση · θέση 27:03.41 · εγγραφή 27:03.40 · 8 ms μετά από MIDI B1 06 7F με Shift (Deck B · Jog)");
     expect(deckEventLine({ deck: "A", kind: "play", position: 0, recording: null, owner: null, input: { text: "πλήκτρο Space", ageMs: 41_250 } }))
       .toBe("Deck A · εκκίνηση · θέση 0:00.00 · τελευταία ενέργεια 41,3 s πριν: πλήκτρο Space");
+    // A track's end is nobody's doing: it names the last input without «μετά από», which reads as the cause.
+    expect(deckEventLine({ deck: "B", kind: "ended", position: 421.5, recording: null, owner: null, input: { text: "MIDI 95 14 7F (Deck B · Pad βαθμολόγησης 1)", ageMs: 199 } }))
+      .toBe("Deck B · τέλος κομματιού · θέση 7:01.50 · τελευταία ενέργεια 199 ms πριν: MIDI 95 14 7F (Deck B · Pad βαθμολόγησης 1)");
+    expect(deckEventLine({ deck: "B", kind: "ended", position: null, recording: null, owner: null, input: { text: "κλικ", ageMs: 2400 } }))
+      .toBe("Deck B · τέλος κομματιού · τελευταία ενέργεια 2,4 s πριν: κλικ");
     expect(deckEventLine({ deck: "A", kind: "ended", position: null, recording: null, owner: "mix", input: null }))
       .toBe("Deck A · τέλος κομματιού · το deck το κρατά μετάβαση (mix) · καμία ενέργεια χρήστη ακόμη");
     expect(deckEventLine({ deck: "A", kind: "pause", position: 1, recording: null, owner: null, input: { text: "x".repeat(900), ageMs: 1 } }))
