@@ -95,3 +95,13 @@ reason = "zip 8.6.0 (velopack, Windows only): Shrink/Reduce/Implode decoders; th
 id = "RUSTSEC-2026-0548"
 effectiveUntil = 2027-03-01
 reason = "zip 8.6.0 (velopack, Windows only): ZipStreamReader trusts local-header names; velopack never uses ZipStreamReader and reads entries by their central-directory index."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0649"
+effectiveUntil = 2026-12-15
+reason = "serde_json 1.0.154: a RawValue deserialized from a Map can hold invalid JSON; the shell never uses RawValue. The fix, 1.0.157, is newer than the repository's 7-day cargo cooldown (published 2026-12-06): take it when the cooldown allows, by 2026-12-15."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0650"
+effectiveUntil = 2026-12-15
+reason = "serde_json 1.0.154: crafted input naming serde_json's private RawValue key can overflow the stack while parsing a Value. The shell parses JSON only from its own page, its own backend, its own config files and the update feed of this repository over TLS. The fix, 1.0.157, is newer than the 7-day cargo cooldown: take it by 2026-12-15."
