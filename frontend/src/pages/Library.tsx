@@ -75,6 +75,7 @@ import { GROUP_KEYS, flattenGroups, groupTracks, stepVisible, type GroupKey } fr
 import { axisLabel } from "../lib/labels";
 import { announceProfile } from "../lib/profileUpdates";
 import { queueRowFields } from "../lib/queuePaging";
+import { stillShown } from "../lib/selection";
 import { LIBRARY_COLUMNS, columnLabel, type LibraryColumnId } from "../lib/tablePreferences";
 import type { DJSet, SearchMembership, SoundCloudSummary, SoundCloudTrackDetail, Track } from "../lib/types";
 
@@ -272,7 +273,7 @@ export default function Library() {
       const fetched = await loadCapped(q, api.listTracks, api.trackCount);
       // The blank list is cached even when this page has left; a failed refresh keeps the rows and shows the error line.
       const rows = q === "" ? storeBlankList(fetched.rows, ticket, fetched.total) : fetched.rows;
-      if (request === listRequest.current) { setTracks(rows); setTotal(fetched.total); }
+      if (request === listRequest.current) { setTracks(rows); setTotal(fetched.total); return rows; }
     } catch (e) {
       if (request === listRequest.current) setError((e as Error).message);
     } finally {
@@ -861,10 +862,11 @@ export default function Library() {
                 scopeSelectedRequest={bulkRequest}
                 selectedIds={selectedIds}
                 query={appliedQuery}
-                onApplied={async () => {
+                onApplied={async reselect => {
                   setSelectedIds(new Set());
                   bumpMembership();
-                  await load(params.get("q") ?? "", true);
+                  const rows = await load(params.get("q") ?? "", true);
+                  if (reselect?.length && rows) setSelectedIds(stillShown(reselect, rows));
                   if (selected) await select(selected.track.id);
                 }}
               />

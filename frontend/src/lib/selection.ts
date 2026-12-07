@@ -97,6 +97,13 @@ export function changeSummary(mode: "add" | "remove", values: readonly string[],
   return parts.join(" ");
 }
 
+/** The ids of `ids` that are still rows of `rows`: a selection put back after a reload (the bulk edit's «Αναίρεση»)
+ *  never holds a track the list no longer shows. */
+export function stillShown(ids: readonly number[], rows: readonly { id: number }[]): Set<number> {
+  const shown = new Set(rows.map(row => row.id));
+  return new Set(ids.filter(id => shown.has(id)));
+}
+
 /** The previewed request with only `dry_run` changed, so the confirmed write is exactly what was counted. */
 export function withDryRun(req: BatchEditRequest, dryRun: boolean): BatchEditRequest {
   return { ...req, dry_run: dryRun };

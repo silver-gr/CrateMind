@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { BULK_UNDO_MS, bulkAppliedText, bulkUndoneText, undoBulkEdit } from "../src/lib/bulkUndo";
+import { stillShown } from "../src/lib/selection";
 import type { BatchUndoResult } from "../src/lib/types";
 
 const result = (restored: number, kept: number): BatchUndoResult =>
@@ -60,9 +61,21 @@ describe("bulk edit undo", () => {
   test("the bulk bar offers «Αναίρεση» only for a write that made a batch, and reloads through the page's latest callback", () => {
     const bar = readFileSync(new URL("../src/components/BulkTagBar.tsx", import.meta.url), "utf8");
     expect(bar).toContain('batchId == null ? undefined : {');
-    expect(bar).toContain('action: { label: "Αναίρεση", onClick: () => void undoBulkEdit(batchId, () => applied.current()) }');
+    expect(bar).toContain('action: { label: "Αναίρεση", onClick: () => void undoBulkEdit(batchId, () => applied.current(picked)) }');
     expect(bar).toContain("duration: BULK_UNDO_MS");
     expect(BULK_UNDO_MS).toBeGreaterThanOrEqual(6000);
+  });
+
+  test("an undo selects again the rows that were selected at the edit, where the reloaded list still shows them", () => {
+    const bar = readFileSync(new URL("../src/components/BulkTagBar.tsx", import.meta.url), "utf8");
+    // Taken before the write, which clears the selection; every selected row, whatever the scope.
+    expect(bar.indexOf("const picked = [...selectedIds];")).toBeGreaterThan(-1);
+    expect(bar.indexOf("const picked = [...selectedIds];")).toBeLessThan(bar.indexOf("api.batchEdit(withDryRun(preview.request, false))"));
+    const library = readFileSync(new URL("../src/pages/Library.tsx", import.meta.url), "utf8");
+    expect(library).toContain("if (reselect?.length && rows) setSelectedIds(stillShown(reselect, rows));");
+    expect([...stillShown([3, 1, 9], [{ id: 1 }, { id: 2 }, { id: 3 }])]).toEqual([3, 1]);
+    expect(stillShown([5], []).size).toBe(0);
+    expect(stillShown([], [{ id: 1 }]).size).toBe(0);
   });
 
   test("the undo route announces the fields put back and the tracks whose tags changed", () => {

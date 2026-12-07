@@ -54,7 +54,9 @@ export function BulkTagBar({
   selectedIds: ReadonlySet<number>;
   /** The submitted query that drives the shown rows (never the draft input). */
   query: string;
-  onApplied: () => void | Promise<void>;
+  /** After a write: reload the list. An «Αναίρεση» passes the rows that were selected when the edit was made, to be
+   *  selected again where the reloaded list still shows them. */
+  onApplied: (reselect?: readonly number[]) => void | Promise<void>;
   /** `capabilities.analysis`: shows «Ανάλυση BPM» on the same scope. */
   canAnalyze?: boolean;
   /** Raised by the selection menu's «Μαζική επεξεργασία…»: the bar acts on «Επιλεγμένα» again. */
@@ -134,13 +136,14 @@ export function BulkTagBar({
   async function confirm() {
     if (!preview) return;
     setBusy(true);
+    const picked = [...selectedIds]; // the edit clears the selection; its «Αναίρεση» brings these rows back
     try {
       const result = await api.batchEdit(withDryRun(preview.request, false));
       // A write that changed something is a batch, and its toast can take it back; one that changed nothing has none.
       const batchId = result.batch_id;
       toast.success(bulkAppliedText(result.updated), batchId == null ? undefined : {
         duration: BULK_UNDO_MS,
-        action: { label: "Αναίρεση", onClick: () => void undoBulkEdit(batchId, () => applied.current()) },
+        action: { label: "Αναίρεση", onClick: () => void undoBulkEdit(batchId, () => applied.current(picked)) },
       });
       setPreview(null);
       setPending(new Set());
@@ -218,7 +221,7 @@ export function BulkTagBar({
             scope={effectiveScope === "selected" ? { trackIds: [...selectedIds] } : { query }}
             open={analyzing}
             onOpenChange={setAnalyzing}
-            onDone={onApplied}
+            onDone={() => onApplied()}
           />
         </>}
         <Button type="button" size="sm" className="h-7 px-3 text-xs" disabled={busy || changes === 0} onClick={() => void preparePreview()}>
