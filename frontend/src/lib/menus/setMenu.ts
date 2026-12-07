@@ -34,7 +34,7 @@ export function setMenuEntries(a: SetMenuActions): MenuEntry[] {
   const busy = !!a.busy;
   const { open, active, mix, markPlayed } = a;
   return tidy([
-    open && { type: "item", icon: ListMusic, label: "Άνοιγμα στο «Χτίσιμο set»", onSelect: open },
+    open && { type: "item", icon: ListMusic, label: "Άνοιγμα στο Χτίσιμο set", onSelect: open },
     active && { type: "check", label: "Ενεργό set", checked: active.checked, onSelect: active.toggle },
     mix && {
       type: "item", icon: mix.running ? X : Play, label: mix.running ? MIX_COPY.stopMix : MIX_COPY.playAsMix,

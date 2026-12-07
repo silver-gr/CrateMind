@@ -39,7 +39,7 @@ const EXPORT_FMTS = [
 
 /**
  * The Library «Sets» tab: the DJ sets, each with the
- * «Ενεργό» toggle (the same active set the Library tools use), export and «Άνοιγμα στο «Χτίσιμο set»».
+ * «Ενεργό» toggle (the same active set the Library tools use), export and «Άνοιγμα στο Χτίσιμο set».
  * A right-click on a set adds its rename, copy and delete (with the Set Builder's confirmation); `onSetsChanged` refreshes the list.
  */
 export default function LibrarySets({
@@ -191,11 +191,11 @@ export default function LibrarySets({
                     </button>
                     </Tip>
                   ))}
-                  <Tip text="Άνοιγμα στο «Χτίσιμο set»">
+                  <Tip text="Άνοιγμα στο Χτίσιμο set">
                   <button
                     type="button"
                     onClick={() => navigate(`/sets?id=${s.id}`)}
-                    aria-label={`Άνοιγμα στο «Χτίσιμο set»: ${s.title}`}
+                    aria-label={`Άνοιγμα στο Χτίσιμο set: ${s.title}`}
                     className="relative ml-auto flex size-7 items-center justify-center rounded-lg text-cm-faint transition-[background-color,color,scale] duration-150 hover:bg-cm-contrast/8 hover:text-cm-text motion-safe:active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-violet/60 after:absolute after:-inset-1.5"
                   >
                     <ListMusic className="size-4" />

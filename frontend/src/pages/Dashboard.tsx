@@ -759,7 +759,7 @@ export default function Dashboard() {
                           onClick={() => nav(`/sets?id=${lastSet.id}`)}
                           className="mt-1 self-start"
                         >
-                          Άνοιγμα στο «Χτίσιμο set»
+                          Άνοιγμα στο Χτίσιμο set
                         </Button>
                       </>
                     )}

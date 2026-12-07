@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { eitherMenu, type MenuEntry } from "../src/lib/menus/entries";
 import { setMenuEntries, type SetMenuActions } from "../src/lib/menus/setMenu";
 import { crateMenuEntries, type CrateMenuContext } from "../src/lib/menus/crateMenu";
@@ -38,7 +39,7 @@ describe("set menu", () => {
     const calls: Calls = [];
     const rec = recorder(calls);
     const entries = setMenuEntries(actions({ open: rec("open"), active: { checked: true, toggle: rec("active") } }, calls));
-    expect(labels(entries)).toEqual(["Άνοιγμα στο «Χτίσιμο set»", "Ενεργό set", "—", "Εξαγωγή", "Μετονομασία…", "Δημιουργία αντιγράφου", "—", "Διαγραφή set…"]);
+    expect(labels(entries)).toEqual(["Άνοιγμα στο Χτίσιμο set", "Ενεργό set", "—", "Εξαγωγή", "Μετονομασία…", "Δημιουργία αντιγράφου", "—", "Διαγραφή set…"]);
     expect(find(entries, "Ενεργό set")).toMatchObject({ type: "check", checked: true });
     expect(find(entries, "Διαγραφή set…")).toMatchObject({ danger: true });
     select(find(entries, "Ενεργό set"));
@@ -251,4 +252,13 @@ describe("eitherMenu", () => {
     expect(opened).toEqual(["row"]);
     expect(eitherMenu(undefined, undefined)).toBeUndefined();
   });
+});
+
+test("«Άνοιγμα στο Χτίσιμο set» is one phrase everywhere, with no quotes inside it", () => {
+  const quoted = "Άνοιγμα στο " + "«Χτίσιμο set»";
+  for (const file of ["components/library/LibrarySets.tsx", "lib/menus/setMenu.ts", "pages/Dashboard.tsx", "lib/usePlayHistoryList.ts"]) {
+    const source = readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
+    expect(source).toContain("Άνοιγμα στο Χτίσιμο set");
+    expect(source).not.toContain(quoted);
+  }
 });
