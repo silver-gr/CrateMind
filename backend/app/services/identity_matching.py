@@ -12,6 +12,7 @@ from collections import Counter, defaultdict
 from difflib import SequenceMatcher
 from pathlib import Path
 
+from ..config import likes_album
 from .metadata_reader import infer_tags_from_filename
 from .identity_policy import POLICY_VERSION, automatic_eligible, weak_artist
 from . import soundcloud
@@ -162,7 +163,11 @@ def score_candidate(left: dict, right: dict, anchor: dict | None = None, context
     if left_artists and right_artists and artist < .28 and title > .8:
         flags.append('artist_conflict')
     provenance = 0.0
-    if left.get('album') == 'Likes of DJ PanoramixXX' and right['service'] == 'soundcloud' or right.get('album') == 'Likes of DJ PanoramixXX' and left['service'] == 'soundcloud':
+    # A local file from a SoundCloud Likes download (its album tag equals the setting `likes_album`) facing a
+    # SoundCloud record. The setting is read only for a pair where an album faces SoundCloud; empty = never.
+    albums = {x.get('album') for x, other in ((left, right), (right, left))
+              if x.get('album') and other.get('service') == 'soundcloud'}
+    if albums and likes_album() in albums:
         provenance = 2.0
     label = similarity(text_key(left.get('label')), text_key(right.get('label')))
     genre = similarity(text_key(left.get('genre')), text_key(right.get('genre')))

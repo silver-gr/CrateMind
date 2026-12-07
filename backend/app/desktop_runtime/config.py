@@ -118,3 +118,6 @@ def configure_environment(init: dict, paths: DesktopPaths) -> None:
     config = read_config(paths.app_data)
     atomic_json(paths.config, config)
     os.environ["CRATEMIND_SCAN_ROOTS"] = json.dumps(config.get("scan_roots", []))
+    # Identity matching's optional Likes-download album (config.Settings.likes_album): set by hand in this file.
+    if isinstance(config.get("likes_album"), str) and config["likes_album"]:
+        os.environ["CRATEMIND_LIKES_ALBUM"] = config["likes_album"]

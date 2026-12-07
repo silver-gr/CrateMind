@@ -172,7 +172,7 @@ def add_r10_material(generation):
                    (json.dumps({'kind': 'exact', 'ids': ['sc:set2'], 'hashes': {'sc:set2': fingerprint(db, 'sc:set2')}}),))
         db.commit()
     with closing(sqlite3.connect(generation / 'catalog.sqlite')) as db:
-        for track, album in ((20, 'Rumble'), (22, 'likes of dj panoramixxx (2024)')):
+        for track, album in ((20, 'Rumble'), (22, 'likes of test listener (2024)')):
             db.execute('INSERT INTO tracks(id,absolute_path,normalized_path,file_name,extension,album,play_count,imported_at,last_scanned_at,missing) '
                        "VALUES (?,?,?,?,'.mp3',?,0,'then','then',0)", (track, f'/nowhere/{track}.mp3', f'/nowhere/{track}.mp3', f'{track}.mp3', album))
         db.commit()

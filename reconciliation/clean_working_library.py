@@ -5,6 +5,7 @@ Default PREVIEW: every rule and assertion runs inside BEGIN IMMEDIATE transactio
 --apply: a verified backup of the pair first, then the same transactions with COMMIT (identity, then catalog),
 VACUUM and checks. --rollback BACKUP_DIR: restore that backup into a new generation and switch active.json to it.
 Run from backend/: uv run python ../reconciliation/clean_working_library.py [--apply | --rollback DIR] [--json]
+[--likes-album ALBUM]; the album (or CRATEMIND_LIKES_ALBUM) is required except for --rollback.
 """
 from __future__ import annotations
 import argparse
@@ -40,7 +41,6 @@ LABELS = {'R1': 'Επιδιόρθωση Spotify από τις ίδιες παρ�
           'R5': 'Συμπύκνωση ιστορικού παρατηρήσεων', 'R6': 'Αφαίρεση αντιγράφων πρότασης',
           'R7': 'Συμπύκνωση θέσεων SoundCloud', 'R9': 'Άδειασμα παλιού raw_json SoundCloud',
           'R10': 'Προφανείς συνδέσεις με SoundCloud', 'R11': 'Αφαίρεση προτάσεων σε ήδη συνδεδεμένα κομμάτια'}
-LIKES_DOWNLOAD_ALBUM = 'Likes of DJ PanoramixXX'  # album tag of the files from the user's SoundCloud Likes download
 R10_TIERS = {'A': ('cleanup_policy_high_confidence', 'auto_high_confidence'), 'B': ('cleanup_download_provenance', 'deterministic')}
 SETTLED_STATUSES = {'AMBIGUOUS', 'CONFLICT', 'NO_CANDIDATE'}
 
@@ -315,10 +315,10 @@ def check_sources(report, before, after):
     check(report, 'provider_sources', not bad, bad[:20])
 
 
-def download_tracks(catalog):
-    """Catalog ids of the files from the SoundCloud Likes download (album 'Likes of DJ PanoramixXX…', any case)."""
+def download_tracks(catalog, album):
+    """Catalog ids of the files from the SoundCloud Likes download: an album that starts with `album`, any case."""
     with closing(sqlite3.connect(Path(catalog).resolve().as_uri() + '?mode=ro', uri=True)) as db:
-        return {r[0] for r in db.execute('SELECT id FROM tracks WHERE album LIKE ?', (LIKES_DOWNLOAD_ALBUM + '%',))}
+        return {r[0] for r in db.execute('SELECT id FROM tracks WHERE album LIKE ?', (album + '%',))}
 
 
 def obvious_links(db, downloads):
@@ -614,7 +614,7 @@ def clean(ds, args):
                             'earliest': str(sorted((root / 'backups').glob('working-library-cleanup-*'))[0]),
                             'saved_exchange_state': (backup_dir / 'exchange-state.json').is_file(),
                             'rollback_command': f'cd backend && uv run python ../reconciliation/clean_working_library.py --rollback "{backup_dir}"'}
-    fk, downloads = {}, download_tracks(ds.catalog)
+    fk, downloads = {}, download_tracks(ds.catalog, args.likes_album)
     with closing(connect(ds.identity)) as db:
         soundcloud_ids = [r[0] for r in db.execute("SELECT id FROM entities WHERE service='soundcloud'")]
         try:
@@ -724,7 +724,15 @@ def main(argv=None):
     parser.add_argument('--json', action='store_true', help='πλήρης αναφορά JSON')
     parser.add_argument('--sources', type=Path, default=ROOT / 'SoundCloud-Library-Download', help='φάκελος με τα αρχικά exports')
     parser.add_argument('--input-manifest', type=Path, default=ROOT / 'verification/input_manifest.json')
+    parser.add_argument('--likes-album', default='', help='το album των αρχείων από το SoundCloud Likes download '
+                        '(αλλιώς CRATEMIND_LIKES_ALBUM)')
     args = parser.parse_args(argv)
+    if not args.rollback:
+        from app.config import likes_album
+        args.likes_album = args.likes_album or likes_album()
+        if not args.likes_album:
+            parser.error('Λείπει το album των αρχείων από το SoundCloud Likes download: '
+                         'δώσε το με --likes-album ή με CRATEMIND_LIKES_ALBUM.')
     with writer_context('clean-working-library') as ds:
         report = rollback(ds, args.rollback) if args.rollback else clean(ds, args)
     print(json.dumps(report, ensure_ascii=False, indent=2, default=list) if args.json else '\n'.join(summary(report)))

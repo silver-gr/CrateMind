@@ -18,7 +18,7 @@ into those two.
   changed durable files, `ds-bundle/` and `.cache/review/` back here, commit only the durable paths and delete the
   clone. A clone, not a worktree: it has a real `.git` folder and leaves nothing registered in the repo.
 - **The bundle's module paths follow where `node_modules` really is.** Here it is a symlink to the build cache on the
-  Panoramix drive, so esbuild writes that path into `bundle.js` (657 comment lines) and `lib/react.js` (8 module keys);
+  external drive, so esbuild writes that path into `bundle.js` (657 comment lines) and `lib/react.js` (8 module keys);
   a clone with its own install writes plain `node_modules/…`. Since 2026-12-04 the published files carry the plain
   form: a sync built straight in this checkout would put the drive's path back and resend `lib/react.js`.
 - **Root is `frontend/`**, not the git root: run every design-sync command from `frontend/` (the `.gitignore` entries
@@ -38,7 +38,7 @@ into those two.
   `[key: string]: unknown`. The entry also exports the sub-parts (DialogContent, Tip, Icons, …): each is `null` in
   `componentSrcMap`, or it becomes a card of its own; add new sub-parts there too. Path aliases (`@/lib/…`) stay
   unresolved in the declarations, so such types print by name (`scale: BandScale`). The fontsource CSS in `node_modules` cannot be used:
-  `frontend/node_modules` is a symlink to a build cache on the Panoramix drive, outside the repo, which the converter
+  `frontend/node_modules` is a symlink to a build cache on an external drive, outside the repo, which the converter
   refuses to read.
 - **Render checks run in Ego Lite's Chromium** (the owner's choice): pass
   `DS_CHROMIUM_PATH="/Applications/ego lite.app/Contents/MacOS/ego lite"` to `package-validate.mjs`,

@@ -166,7 +166,7 @@ def dataset(tmp_path, monkeypatch):
     get_settings.cache_clear()
     stamps = iter(f'20260101T0000{n:02d}Z' for n in range(60))
     monkeypatch.setattr(cwl, 'stamp', lambda: next(stamps))
-    yield root, generation, ['--json', '--sources', str(sources), '--input-manifest', str(manifest)]
+    yield root, generation, ['--json', '--sources', str(sources), '--input-manifest', str(manifest), '--likes-album', 'Likes of Test Listener']
     get_settings.cache_clear()
 
 
@@ -320,3 +320,18 @@ def test_refuses_while_the_dataset_lease_is_held(dataset):
     with DatasetLease.acquire(root, 'idle-service'), pytest.raises(DatasetBusyError):
         cwl.main(argv + ['--apply'])
     assert {name: sha(generation / name) for name in before} == before and not (root / 'backups').exists()
+
+
+def test_refuses_to_clean_without_the_likes_album_but_rolls_back_without_it(dataset, capsys, monkeypatch):
+    """The Likes-download album is the owner's own: never in the tree, so the cleanup asks for it (Q40)."""
+    root, generation, argv = dataset
+    without = argv[:argv.index('--likes-album')]
+    before = values(generation)
+    with pytest.raises(SystemExit) as stop:
+        cwl.main(without)
+    assert stop.value.code == 2 and '--likes-album' in capsys.readouterr().err
+    assert values(generation) == before and not (root / 'backups').exists()
+    from app.config import get_settings
+    monkeypatch.setenv('CRATEMIND_LIKES_ALBUM', 'Likes of Test Listener')
+    get_settings.cache_clear()
+    assert run(capsys, without)['ok']  # the environment gives it instead

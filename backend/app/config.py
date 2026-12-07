@@ -60,6 +60,14 @@ class Settings(BaseSettings):
     djay_metadata: str = ""
     # Traktor's collection.nml; empty = the newest "Traktor <version>" folder under ~/Documents/Native Instruments.
     traktor_collection: str = ""
+    # The album tag (exact text) of the files a SoundCloud Likes download wrote. In identity matching a local
+    # file with that album gets a small provenance bonus against a SoundCloud record; empty = no bonus.
+    # Desktop reads no .env: there it is the "likes_album" key of desktop-config.json
+    # (desktop_runtime.config.configure_environment).
+    likes_album: str = ""
+    # The SoundCloud account id the offline script reconciliation/preview.py labels that account's
+    # collections with (or its --soundcloud-account-id); the app itself never reads it.
+    soundcloud_account_id: str = ""
 
     # ----- derived helpers -----
 
@@ -199,3 +207,8 @@ def get_settings() -> Settings:
     else:
         reject_retired_source(settings.db_file)
     return settings
+
+
+def likes_album() -> str:
+    """The `likes_album` setting, looked up per call (identity matching's provenance bonus; empty = off)."""
+    return get_settings().likes_album

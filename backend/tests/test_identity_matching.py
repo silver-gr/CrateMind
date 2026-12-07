@@ -91,10 +91,17 @@ def test_candidate_index_constructor_keeps_only_latest_id_memberships():
         assert all(getattr(index, name).values())
 
 
-def test_weak_popularity_provenance_cannot_override_wrong_artist():
-    a = item('a', artist='Distant Planet', album='Likes of DJ PanoramixXX')
-    r = score_candidate(a, item('b', 'soundcloud', playback_count=10000000))
-    assert r['class'] == 'CONFLICT' and not r['evidence']['popularity_used_for_identity']
+def test_weak_popularity_provenance_cannot_override_wrong_artist(monkeypatch):
+    from app.config import get_settings
+    monkeypatch.setenv('CRATEMIND_LIKES_ALBUM', 'Likes of Test Listener')
+    get_settings.cache_clear()
+    try:
+        a = item('a', artist='Distant Planet', album='Likes of Test Listener')
+        r = score_candidate(a, item('b', 'soundcloud', playback_count=10000000))
+        assert r['evidence']['provenance_bonus'] == 2.0  # the bonus applies, and still cannot lift the conflict
+        assert r['class'] == 'CONFLICT' and not r['evidence']['popularity_used_for_identity']
+    finally:
+        get_settings.cache_clear()
 
 
 def test_existing_decision_preserves_conflicting_evidence():

@@ -187,7 +187,7 @@ def preview_html(preview):
   rows.append(f'<tr><td>{r["position"]+1}</td><td>{html.escape(r["title"] or r["source_item_id"])}</td><td>{state}<br>{players}</td><td>{link}</td></tr>')
  return '<!doctype html><html lang="el"><meta charset="utf-8"><title>CrateMind · Προεπισκόπηση συλλογής</title><style>body{font:16px system-ui;background:#111827;color:#e5e7eb;max-width:1200px;margin:40px auto;padding:24px}td,th{padding:14px;text-align:left;border-bottom:1px solid #374151}a{color:#93c5fd}audio{width:250px;margin-top:10px}input{font:inherit;padding:8px;width:80%}</style><h1>Προεπισκόπηση συλλογής</h1><p>Τοπικό προσχέδιο. Οι πηγές και ο κατάλογος παραμένουν αμετάβλητα.</p><label>Προτεινόμενο όνομα <input value="'+html.escape(preview['source_snapshot']['name'],quote=True)+'"></label><p>Η επεξεργασία ονόματος μένει σε αυτή τη σελίδα και δεν αποθηκεύεται. Η αναπαραγωγή χρησιμοποιεί τον τοπικό CrateMind server.</p><table><tr><th>Θέση</th><th>Τίτλος</th><th>Τοπική διαθεσιμότητα</th><th>Πηγή</th></tr>'+''.join(rows)+'</table></html>'
 
-def run(out,db_path,snapshot_path=None):
+def run(out,db_path,snapshot_path=None,*,sc_account):
  out=Path(out).resolve();out.mkdir(parents=True,exist_ok=True);out.chmod(0o700)
  marker=out/'.preview-owned'
  if any(out.iterdir()) and not marker.exists():raise ValueError('Refusing an existing non-preview output directory')
@@ -256,24 +256,24 @@ def run(out,db_path,snapshot_path=None):
   items[sid]=item
  sc_collections=read_rows(sc/'normalized/playlists.jsonl')
  for row in sc_collections:
-  collections_out.append({'collection_id':'sc:'+snap+':'+row['playlist_id'],'service':'soundcloud','account':'7149789','name':row['title'],
+  collections_out.append({'collection_id':'sc:'+snap+':'+row['playlist_id'],'service':'soundcloud','account':sc_account,'name':row['title'],
     'source_remote_id':row['playlist_id'],'is_likes':False,'track_count':row['track_count'],'relationships':row['relationships'],
     'observed_at':row['acquired_at'],'source_snapshot':clean(row)})
  for row in read_rows(sc/'normalized/playlist_tracks.jsonl'):
   cid='sc:'+snap+':'+row['playlist_id'];sid='soundcloud:tracks:'+str(row['track_id']) if row['track_id'] is not None else 'unknown:'+key(cid,row['position'])
   items.setdefault(sid,{'source_item_id':sid,'service':'soundcloud','remote_id':row['track_id'],'type':'unknown','title':row.get('title'),'availability':'unknown'})
   members.append({'membership_id':key(cid,row['position']),'collection_id':cid,'position':row['position'],'source_item_id':sid,'added_at':None,
-     'is_likes':False,'account':'7149789','raw_membership':clean(row)})
- cid='sc:'+snap+':likes';collections_out.append({'collection_id':cid,'service':'soundcloud','account':'7149789','name':'SoundCloud Likes',
+     'is_likes':False,'account':sc_account,'raw_membership':clean(row)})
+ cid='sc:'+snap+':likes';collections_out.append({'collection_id':cid,'service':'soundcloud','account':sc_account,'name':'SoundCloud Likes',
    'is_likes':True,'relationships':['liked_tracks'],'track_count':len(likes),'observed_at':snap})
  for row in likes:
   pos=row['like_index'];members.append({'membership_id':key(cid,pos),'collection_id':cid,'position':pos,'source_item_id':'soundcloud:tracks:'+str(row['track_id']),
-    'added_at':row.get('like_created_at'),'is_likes':True,'account':'7149789','raw_membership':clean(row)})
+    'added_at':row.get('like_created_at'),'is_likes':True,'account':sc_account,'raw_membership':clean(row)})
  # Every additional captured source membership survives too (reposts and uploads are distinct from Likes).
  for label,filename in [('reposts','reposts_tracks.jsonl')]:
   rows=read_rows(sc/'normalized'/filename);cid='sc:'+snap+':'+label
-  collections_out.append({'collection_id':cid,'service':'soundcloud','account':'7149789','name':label,'is_likes':False,'relationships':[label],'track_count':len(rows),'observed_at':snap,'object_type':'activity_snapshot'})
-  for pos,row in enumerate(rows):members.append({'membership_id':key(cid,pos),'collection_id':cid,'position':pos,'source_item_id':'soundcloud:tracks:'+str(row['track_id']),'added_at':row.get('reposted_at'),'is_likes':False,'account':'7149789','raw_membership':clean(row)})
+  collections_out.append({'collection_id':cid,'service':'soundcloud','account':sc_account,'name':label,'is_likes':False,'relationships':[label],'track_count':len(rows),'observed_at':snap,'object_type':'activity_snapshot'})
+  for pos,row in enumerate(rows):members.append({'membership_id':key(cid,pos),'collection_id':cid,'position':pos,'source_item_id':'soundcloud:tracks:'+str(row['track_id']),'added_at':row.get('reposted_at'),'is_likes':False,'account':sc_account,'raw_membership':clean(row)})
  relationships=read_rows(sc/'normalized/playlist_relationships.jsonl')
  # Exact provider identities are distinct from a cross-provider recording hypothesis.
  aliases=collections.defaultdict(set)
@@ -324,7 +324,7 @@ def run(out,db_path,snapshot_path=None):
  write_rows(out/'match_candidates.jsonl',candidates)
  preview=build_preview(collections_out,members,items,local,accepted,candidates)
  write_json(out/'collection_preview.json',preview);(out/'collection_preview.html').write_text(preview_html(preview))
- sp_members=[m for m in members if m['account'] in LIKES];sc_members=[m for m in members if m['account']=='7149789']
+ sp_members=[m for m in members if m['account'] in LIKES];sc_members=[m for m in members if m['account']==sc_account]
  counts={'spotify':{a:{'collections':sum(c.get('account')==a for c in collections_out),'rows':sum(m['account']==a for m in sp_members),'likes_rows':sum(m['account']==a and m['is_likes'] for m in sp_members)} for a in LIKES},
   'spotify_likes_uri_union':len({m['source_item_id'] for m in sp_members if m['is_likes'] and m['source_item_id'].startswith('spotify:track:')}),
   'spotify_music_uri_union':len({m['source_item_id'] for m in sp_members if m['source_item_id'].startswith('spotify:track:')}),
@@ -347,6 +347,10 @@ def run(out,db_path,snapshot_path=None):
  print(json.dumps(counts,ensure_ascii=False,indent=2))
 
 if __name__=='__main__':
+ from app.config import get_settings
  from app.services.writer_context import catalog_path
  p=argparse.ArgumentParser();p.add_argument('--output',type=Path,required=True);p.add_argument('--db',type=Path,default=None);p.add_argument('--snapshot',type=Path)
- a=p.parse_args();run(a.output,catalog_path(a.db),a.snapshot)
+ p.add_argument('--soundcloud-account-id',default='',help='the SoundCloud account the archive was taken from (else CRATEMIND_SOUNDCLOUD_ACCOUNT_ID)')
+ a=p.parse_args();account=a.soundcloud_account_id or get_settings().soundcloud_account_id
+ if not account:p.error('Λείπει το id του λογαριασμού SoundCloud: δώσε το με --soundcloud-account-id ή με CRATEMIND_SOUNDCLOUD_ACCOUNT_ID.')
+ run(a.output,catalog_path(a.db),a.snapshot,sc_account=account)
