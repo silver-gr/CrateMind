@@ -69,6 +69,8 @@ def test_all_supported_writer_commands_refuse_idle_service_before_main(tmp_path)
     before = canonical_database_values(dataset.catalog_path)
     environment = {key: value for key, value in os.environ.items() if not key.startswith("CRATEMIND_")}
     environment["CRATEMIND_DATASET_ROOT"] = str(dataset.dataset_root)
+    # clean_working_library.py refuses without its album before it asks for the lease.
+    environment["CRATEMIND_LIKES_ALBUM"] = "Likes of Example Listener"
     inventory = json.loads(INVENTORY.read_text())
     with DatasetLease.acquire(dataset.dataset_root, "fixture-idle-service"):
         for relative in inventory["supported_writers"]:
