@@ -207,6 +207,31 @@ def color_logo():
     ])
 
 
+# The original logo as it was drawn (commit 3781250, 2026-10-28, «the glyph-only
+# application icon»): a raster with its own navy inside and vinyl, alone on
+# transparency, which the icon of 2026-10-29 placed in a dark rounded square.
+GLYPH = Path(__file__).resolve().parent / "original-glyph.png"
+GLYPH_BOX = (84, 116, 936, 915)  # its content (alpha > 8), px of its 1024 canvas
+
+
+def glyph_layer(width_px, dy):
+    """The original glyph, its content width_px wide and centred, as float RGBA."""
+    x0, y0, x1, y1 = GLYPH_BOX
+    sc = width_px / (x1 - x0)
+    n = round(C * sc)
+    small = Image.open(GLYPH).convert("RGBA").resize((n, n), Image.LANCZOS)  # premultiplied
+    arr = np.asarray(small, dtype=np.float64) / 255
+    arr[..., 3] = np.clip(arr[..., 3] * 255 / 253, 0, 1)  # its inside is alpha 253: solid
+    ox = round(C / 2 - (x0 + x1) / 2 * sc)
+    oy = round(C / 2 - (y0 + y1) / 2 * sc + dy)
+    layer = np.zeros((C, C, 4))
+    sx0, sy0 = max(0, -ox), max(0, -oy)
+    dx0, dy0 = max(0, ox), max(0, oy)
+    w, h = min(n - sx0, C - dx0), min(n - sy0, C - dy0)
+    layer[dy0:dy0 + h, dx0:dx0 + w] = arr[sy0:sy0 + h, sx0:sx0 + w]
+    return layer, (ox, oy, n)
+
+
 # ------------------------------------------------------------------ variants
 LOGO_W = int(os.environ.get("ICON_LOGO_W", "700"))  # 580 until 2026-12-07: too small
 SOLID = "#0b1020"  # the dark logo's inside, as the original icon's
@@ -218,6 +243,13 @@ VARIANTS = {
         corners=[(100, 100, 440, "#19d4ff", 0.26), (924, 100, 360, "#4f7bff", 0.12),
                  (100, 924, 360, "#8a52ff", 0.13), (924, 924, 460, "#e844f0", 0.22)],
         defs=NEON_DEFS, logo=neon_logo, width=LOGO_W, glow=(0.6, 0.8), solid=SOLID,
+        rim=("#ffffff", 0.22, 0.04), hairline=0.0, shadow=0.45,
+    ),
+    "dark-original": dict(  # the original glyph, no glow anywhere (2026-12-07)
+        bg=("#2b2b35", "#141419", (0.0, 1.0)),
+        corners=[(100, 100, 440, "#19d4ff", 0.26), (924, 100, 360, "#4f7bff", 0.12),
+                 (100, 924, 360, "#8a52ff", 0.13), (924, 924, 460, "#e844f0", 0.22)],
+        defs="", logo=lambda: "", width=LOGO_W, glow=None, glyph=True,
         rim=("#ffffff", 0.22, 0.04), hairline=0.0, shadow=0.45,
     ),
     "dark-plain": dict(
@@ -334,6 +366,11 @@ def build(name, v, kind="mac"):
     # body over shadow (the shadow layer's own black fill sits under the body)
     bg = background(v, fr)
     rgb, a = over(rgb, a, np.concatenate([bg, body_a], axis=-1))
+    placed = None
+    if v.get("glyph"):
+        layer, placed = glyph_layer(v["width"] * fr["k"] * fr["logo"], 4 * fr["k"])
+        layer[..., 3:4] *= body_a
+        rgb, a = over(rgb, a, layer)
     rgb, a = over(rgb, a, tp)
     rng = np.random.default_rng(7)
     tri = (rng.random(rgb.shape) - rng.random(rgb.shape))  # triangular, +-1 LSB
@@ -359,6 +396,11 @@ def build(name, v, kind="mac"):
         f'</defs><path d="{SQ}" fill="url(#bg)" filter="url(#sh)"/><g clip-path="url(#body)">'
         + "".join(f'<rect width="{C}" height="{C}" fill="url(#c{i})"/>' for i in range(len(v["corners"])))
         + "</g>", 1)
+    if placed:  # the raster logo, referenced beside this file
+        ox, oy, n = placed
+        master = master.replace('<g clip-path="url(#body)"><g transform=',
+                                f'<image href="original-glyph.png" x="{ox}" y="{oy}" width="{n}" height="{n}"/>'
+                                '<g clip-path="url(#body)"><g transform=', 1)
     (OUT / f"{name}.svg").write_text(master)
     return img
 
