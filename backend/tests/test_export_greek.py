@@ -38,6 +38,21 @@ def test_every_column_has_one_greek_head():
     assert (HEADERS["bpm"], HEADERS["effective_bpm"]) == ("BPM (tag)", "BPM")
 
 
+def test_the_set_reports_length_counts_hours_and_a_tracks_stays_minutes(tmp_path):
+    """The set's length reads h:mm:ss from an hour up; a track's own length stays m:ss, as before."""
+    def total(*durations: float) -> tuple[str, list[str]]:
+        tracks = [Track(id=i, absolute_path=f"/{i}.wav", artist="Act", title=f"T{i}", duration=d)
+                  for i, d in enumerate(durations, 1)]
+        text = export_markdown(DJSet(title="Set"), tracks, tmp_path / "s.md", overwrite=True).read_text("utf-8")
+        return text.splitlines()[2].split("**Διάρκεια:** ")[1], text.splitlines()[4:]
+
+    assert total(3599)[0] == "59:59"
+    assert total(3600)[0] == "1:00:00"
+    assert total(1800, 2730.9) == ("1:15:30", ["1. Act — T1 (30:00)", "2. Act — T2 (45:30)"])
+    assert total(4530) == ("1:15:30", ["1. Act — T1 (75:30)"])
+    assert total(36000 + 61)[0] == "10:01:01"
+
+
 def test_the_heads_are_the_frontends_words():
     labels = FRONTEND / "labels.ts"
     taste = FRONTEND / "tasteProfile.ts"

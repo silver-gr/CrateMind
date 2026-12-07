@@ -17,6 +17,15 @@ def _fmt_dur(seconds: float | None) -> str:
     return f"{m}:{s:02d}"
 
 
+def _fmt_total(seconds: float | None) -> str:
+    """The set's length: h:mm:ss from an hour up («1:15:30», never «75:30»), else as a track's."""
+    if not seconds or seconds < 3600:
+        return _fmt_dur(seconds)
+    h, rest = divmod(int(seconds), 3600)
+    m, s = divmod(rest, 60)
+    return f"{h}:{m:02d}:{s:02d}"
+
+
 def export_markdown(dj_set: DJSet, tracks: list[Track], dest: Path, overwrite: bool = False,
                     names: export_names.Names | None = None) -> Path:
     if dest.exists() and not overwrite:
@@ -26,7 +35,7 @@ def export_markdown(dj_set: DJSet, tracks: list[Track], dest: Path, overwrite: b
     if dj_set.date:
         lines.append(f"**Ημερομηνία:** {dj_set.date}")
     total = sum(t.duration or 0 for t in tracks)
-    lines.append(f"**Tracks:** {len(tracks)} · **Διάρκεια:** {_fmt_dur(total)}")
+    lines.append(f"**Tracks:** {len(tracks)} · **Διάρκεια:** {_fmt_total(total)}")
     lines.append("")
     for i, t in enumerate(tracks, 1):
         tempo = effective_bpm(t)
