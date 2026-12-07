@@ -370,6 +370,8 @@ export default function Settings() {
         return;
       }
       const el = found.kind === "heading" ? headings[found.index].closest<HTMLElement>("section") ?? headings[found.index] : rows[found.index];
+      // A folded list is found by its name (its summary element is a row): open it, so what was searched for shows.
+      if (el.tagName === "SUMMARY" && el.parentElement instanceof HTMLDetailsElement) el.parentElement.open = true;
       panel.scrollTop += el.getBoundingClientRect().top - panel.getBoundingClientRect().top - 12;
       lit = el;
       el.setAttribute("data-landed", "");
@@ -990,7 +992,7 @@ function ControllerSettings() {
       <FxButtonRows />
       <div className="px-4 pt-1.5">
         <details className="group/pads min-w-0">
-          <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-ui text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan [&::-webkit-details-marker]:hidden">
+          <summary data-setting-row className="flex cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-ui text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan [&::-webkit-details-marker]:hidden">
             <ChevronDown aria-hidden className="size-3.5 shrink-0 -rotate-90 text-cm-muted transition-transform group-open/pads:rotate-0 motion-reduce:transition-none" />
             Ομάδες pads
           </summary>
@@ -1012,7 +1014,7 @@ function ControllerSettings() {
       </div>
       <div className="px-4 pt-1.5">
         <details className="group/midi min-w-0">
-          <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-ui text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan [&::-webkit-details-marker]:hidden">
+          <summary data-setting-row className="flex cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-ui text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan [&::-webkit-details-marker]:hidden">
             <ChevronDown aria-hidden className="size-3.5 shrink-0 -rotate-90 text-cm-muted transition-transform group-open/midi:rotate-0 motion-reduce:transition-none" />
             Μηνύματα χωρίς αντιστοίχιση
             <span className="ml-auto font-mono text-xs tabular-nums text-cm-faint">{entries.length}</span>
@@ -1051,7 +1053,7 @@ function DeckEventLogSection() {
   return (
     <div className="px-4">
       <details className="group/decklog min-w-0">
-        <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-ui text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan [&::-webkit-details-marker]:hidden">
+        <summary data-setting-row className="flex cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-ui text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan [&::-webkit-details-marker]:hidden">
           <ChevronDown aria-hidden className="size-3.5 shrink-0 -rotate-90 text-cm-muted transition-transform group-open/decklog:rotate-0 motion-reduce:transition-none" />
           Παύσεις και εκκινήσεις των decks
           <span className="ml-auto font-mono text-xs tabular-nums text-cm-faint">{events.length}</span>
@@ -1088,7 +1090,7 @@ function RawMidiLogSection() {
   return (
     <div className="px-4">
       <details className="group/raw min-w-0">
-        <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-ui text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan [&::-webkit-details-marker]:hidden">
+        <summary data-setting-row className="flex cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-ui text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan [&::-webkit-details-marker]:hidden">
           <ChevronDown aria-hidden className="size-3.5 shrink-0 -rotate-90 text-cm-muted transition-transform group-open/raw:rotate-0 motion-reduce:transition-none" />
           Καταγραφή όλων των μηνυμάτων
           <span className="ml-auto font-mono text-xs tabular-nums text-cm-faint">{on ? `ενεργή · ${entries.length}` : entries.length}</span>

@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
 import {
   matchSettingsAnchor,
   matchSettingsSections,
@@ -91,6 +92,16 @@ describe('what the Settings search scrolls to', () => {
   test('nothing for an empty query or words the section does not show', () => {
     expect(pickSettingsTarget(headings, rows, '  ')).toBeNull();
     expect(pickSettingsTarget(headings, rows, 'ακουστικά')).toBeNull();
+  });
+
+  // Seen in the Mac app on 2026-12-07: «παύσεις» opened «Decks» and scrolled nowhere, because a folded list's
+  // name was neither a card heading nor a row.
+  test('a folded list is a row by its name, and landing on it opens it', () => {
+    const page = readFileSync(new URL('../src/pages/Settings.tsx', import.meta.url), 'utf8');
+    const folded = page.match(/<summary\b[^>]*>/g) ?? [];
+    expect(folded.length).toBe(4);
+    for (const tag of folded) expect(tag).toContain('data-setting-row');
+    expect(page).toMatch(/el\.tagName === "SUMMARY"[^\n]*\.open = true/);
   });
 });
 
