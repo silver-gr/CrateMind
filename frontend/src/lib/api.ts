@@ -524,7 +524,8 @@ export const api = {
     body: { all_tracks?: boolean; set_id?: number; track_ids?: number[]; filename?: string; overwrite?: boolean },
   ) => req<{ path: string; count?: number }>(`/export/${fmt}`, {
     method: "POST",
-    body: JSON.stringify(body),
+    // The set report names roles and energy bands only in the DJ profile; a DJ request is as it was.
+    body: JSON.stringify(fmt === "markdown" ? { ...body, ...profileField() } : body),
   }),
 
   // import (desktop backend only — restores a JSON backup's taste metadata)

@@ -33,6 +33,8 @@ def test_the_backend_resolves_each_vector(vector):
                         fields["key_analyzed_confidence"], fields["key_analyzed_method"], fields["key_traktor"],
                         fields.get("key_manual"))
     assert (shown.key, shown.uncertain) == (vector["key"], vector["uncertain"])
+    assert shown.agree == tuple(vector["agree"])
+    assert shown.source == (vector["agree"][0] if vector["agree"] else None)
     track = Track(absolute_path="/twin.wav", **fields)
     assert recommender.effective_key(track) == vector["key"]
     assert recommender.key_weight(track) == pytest.approx(vector["key_weight"])

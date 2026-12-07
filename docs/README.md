@@ -391,11 +391,18 @@ metadata export always holds the stored values).
 The CSV's column heads are Greek. Its cells hold the stored values, so a status,
 role, voice, floor-risk or BPM-source cell reads as the search language writes it
 (`weapon` for «banger», `reset` for «ανάσα»), not as the app shows it. «Key (tag)»
-is the file's own key tag; «Key», the last of the fixed columns, is the key the
-app shows (a key you picked by hand first, then the tag, then the analyses), as
-a Camelot code («E minor» is written «9A»; a text that names no key stays as
-written). The Markdown set report prints that shown key too, with «?» after it
-when the app marks it uncertain («5A?»; a tag or a key you picked by hand never is).
+is the file's own key tag; «Key» is the key the app shows (a key you picked by
+hand first, then the tag, then the analyses), as a Camelot code («E minor» is
+written «9A»; a text that names no key stays as written). «Πηγή key», the last of
+the fixed columns, says where that key comes from in the same stored words:
+`manual` (picked by hand), `metadata` (the file's tag), `analyzed` (CrateMind),
+`djay` or `traktor`, or the analyses that agree on it joined by `+`
+(`analyzed+djay`); it is empty for a track without a key. The Markdown set report
+prints that shown key too, with «?» after it when the app marks it uncertain
+(«5A?»; a tag or a key you picked by hand never is). In the DJ profile each of its
+lines also names the track's set role («Ρόλος: άνοιγμα»; an older role as its
+stored word) and energy band («Ενέργεια: ώθηση»), each only when rated; a therapy
+library's report names neither.
 
 ## External tools
 

@@ -10,7 +10,7 @@ from sqlmodel import Session, select
 from ..models import Facet, Tag, Track, TrackDJProfile, TrackTag
 from . import export_names
 from .musical_key import to_camelot
-from .recommender import effective_key
+from .recommender import shown_key
 from .tempo import bpm_source, effective_bpm
 
 _COLUMNS = [
@@ -20,6 +20,7 @@ _COLUMNS = [
     "psy_substyle", "personal_status", "absolute_path", "effective_bpm", "bpm_source",
     "vocal_density", "crowd_risk",  # added last, so no older column moved
     "effective_key",  # the key the app shows (a hand key first) as a Camelot code; `key_text` stays the file's tag
+    "key_source",  # where that key comes from: resolve_key's source word(s), "analyzed+djay" when analyses agree
 ]
 # The column heads, in the app's own words (the DJ profile's: the exporter does not know the library's profile).
 # Only the heads are Greek, on purpose and until the owner says otherwise: a cell holds the stored value, the one
@@ -36,7 +37,7 @@ HEADERS = {
     "set_role": "Ρόλος στο set", "transition_role": "Ρόλος μετάβασης", "psy_substyle": "Υποείδος",
     "personal_status": "Κατάσταση", "absolute_path": "Διαδρομή αρχείου", "effective_bpm": "BPM",
     "bpm_source": "Πηγή BPM", "vocal_density": "Φωνή (προφίλ)", "crowd_risk": "Ρίσκο για το floor",
-    "effective_key": "Key",
+    "effective_key": "Key", "key_source": "Πηγή key",
 }
 
 
@@ -83,8 +84,11 @@ def export_csv(session: Session, tracks: list[Track], dest: Path, overwrite: boo
             row["artist"], row["title"] = export_names.of(t, names)
             row["effective_bpm"] = effective_bpm(t)
             row["bpm_source"] = bpm_source(t)
-            shown = effective_key(t)
-            row["effective_key"] = to_camelot(shown) or shown  # a Camelot code; a text no reader takes as stored
+            shown = shown_key(t)
+            row["effective_key"] = to_camelot(shown.key) or shown.key  # a Camelot code; a text no reader takes as stored
+            # Where the key comes from, as stored words ("manual", "metadata", "analyzed", "djay", "traktor"), or
+            # the analyses that agree on it joined by "+" ("analyzed+djay"); empty without a key.
+            row["key_source"] = "+".join(shown.agree)
             if prof:
                 for c in _COLUMNS:
                     if hasattr(prof, c) and getattr(prof, c) is not None:

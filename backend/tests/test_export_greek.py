@@ -9,9 +9,10 @@ from pathlib import Path
 import pytest
 from sqlmodel import select
 
-from app.models import DJSet, Facet, Tag, Track, TrackTag
+from app.models import DJSet, Facet, Tag, Track, TrackDJProfile, TrackTag
 from app.services import names_show
 from app.services.musical_key import CALIBRATED_KEY_METHODS
+from app.services.taste_profile import ENERGY_BAND_NAMES, ROLE_LABEL
 from app.services.exporter_csv import _COLUMNS, HEADERS, export_csv
 from app.services.exporter_markdown import export_markdown
 
@@ -113,10 +114,64 @@ def test_a_key_picked_by_hand_reaches_both_exports(db, tmp_path):
                                      "5. Act — Odd (--:--) — Am/C"]
     with export_csv(db, tracks, tmp_path / "t.csv").open(encoding="utf-8-sig", newline="") as handle:
         rows = list(csv.DictReader(handle, delimiter=";"))
-    assert [(row["Key (tag)"], row["Key"]) for row in rows] == [
-        ("Am", "5A"), ("Am", "8A"), ("", "9A"), ("", ""), ("Am/C", "Am/C")]
-    # The new column is the last of the fixed ones, so no older column moved.
-    assert _COLUMNS[-1] == "effective_key" and _COLUMNS.index("key_text") == 8
+    assert [(row["Key (tag)"], row["Key"], row["Πηγή key"]) for row in rows] == [
+        ("Am", "5A", "manual"), ("Am", "8A", "metadata"), ("", "9A", "djay+traktor"), ("", "", ""),
+        ("Am/C", "Am/C", "metadata")]
+    # Each new column was added after the last fixed one, so no older column moved.
+    assert _COLUMNS[-2:] == ["effective_key", "key_source"] and _COLUMNS.index("key_text") == 8
+
+
+def test_the_key_source_is_resolve_keys_own_word(db, tmp_path):
+    """«Πηγή key» holds the stored source word of `musical_key.resolve_key` (the search language's spelling, as the
+    BPM source's `metadata`), or the analyses that agree on the shown key joined by "+"."""
+    calibrated = next(iter(CALIBRATED_KEY_METHODS))
+    own = {"key_analyzed": "5A", "key_analyzed_confidence": 0.9, "key_analyzed_method": calibrated}
+    tracks = [
+        Track(absolute_path="/a.wav", **own),
+        Track(absolute_path="/b.wav", key_djay="7B"),
+        Track(absolute_path="/c.wav", key_traktor="7B"),
+        Track(absolute_path="/d.wav", key_djay="5A", **own),
+        Track(absolute_path="/e.wav", key_djay="A minor", key_traktor="8A", key_analyzed="Am"),
+        Track(absolute_path="/f.wav", key_djay="5A", key_traktor="7B"),  # two apps apart: Traktor's, marked
+        Track(absolute_path="/g.wav", key_djay="7B", **own),  # apart, CrateMind sure: its own
+    ]
+    db.add_all(tracks)
+    db.commit()
+    with export_csv(db, tracks, tmp_path / "t.csv").open(encoding="utf-8-sig", newline="") as handle:
+        sources = [row["Πηγή key"] for row in csv.DictReader(handle, delimiter=";")]
+    assert sources == ["analyzed", "djay", "traktor", "analyzed+djay", "analyzed+djay+traktor", "traktor", "analyzed"]
+
+
+def test_a_dj_set_report_names_each_tracks_role_and_energy_band(tmp_path):
+    """In the DJ profile (`dj` given) a line ends with the role in Greek (an older role as its stored word) and the
+    energy band's name, each only when rated; without `dj` (therapy) the lines are as before."""
+    tracks = [Track(id=i, absolute_path=f"/{i}.wav", artist="Act", title=f"T{i}", duration=60) for i in range(1, 7)]
+    dj = {
+        1: TrackDJProfile(track_id=1, set_role="opener", energy=8),
+        2: TrackDJProfile(track_id=2, set_role="peak", energy=0),  # an older role; a stored 0 is the lowest band
+        3: TrackDJProfile(track_id=3, set_role="bridge, reset"),
+        4: TrackDJProfile(track_id=4, energy=10),
+        5: TrackDJProfile(track_id=5, darkness=9),  # rated, but no role and no energy
+        6: None,  # no profile row
+    }
+    lines = export_markdown(DJSet(title="Set"), tracks, tmp_path / "s.md", dj=dj).read_text("utf-8").splitlines()[4:]
+    assert [line.split(" (1:00)")[1] for line in lines] == [
+        " — Ρόλος: άνοιγμα — Ενέργεια: ώθηση", " — Ρόλος: peak — Ενέργεια: ηρεμία", " — Ρόλος: γέφυρα, ανάσα",
+        " — Ενέργεια: αιχμή", "", ""]
+    therapy = export_markdown(DJSet(title="Set"), tracks, tmp_path / "t.md").read_text("utf-8").splitlines()[4:]
+    assert all(line.endswith("(1:00)") for line in therapy)
+
+
+def test_the_reports_role_and_band_words_are_the_apps():
+    """ROLE_LABEL and ENERGY_BAND_NAMES in taste_profile.py are twins of ROLE_LABEL and BANDS.energy in
+    lib/tasteProfile.ts."""
+    source = (FRONTEND / "tasteProfile.ts").read_text(encoding="utf-8")
+    roles = re.search(r"export const ROLE_LABEL: Record<RoleValue, string> = \{(.*?)\n\};", source, re.S)
+    assert roles, "ROLE_LABEL not found in tasteProfile.ts"
+    assert dict(re.findall(r"^\s*(\w+): \"([^\"]+)\",", roles.group(1), re.M)) == ROLE_LABEL
+    energy = re.search(r"\n  energy: \[(.*?)\n  \],", source, re.S)
+    assert energy, "BANDS.energy not found in tasteProfile.ts"
+    assert tuple(re.findall(r'\{ name: "([^"]+)"', energy.group(1))) == ENERGY_BAND_NAMES
 
 
 def test_the_set_report_marks_an_uncertain_key(tmp_path):

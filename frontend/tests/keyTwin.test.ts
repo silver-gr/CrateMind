@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { fallbackKey, formatKey, keyColor, keyFromAnalysis, keySourceText, resolveKey, shownKey, toCamelot, uncertainKey, writtenKey, type KeySources } from "../src/lib/camelot";
+import { fallbackKey, formatKey, keyColor, keyFromAnalysis, keySourceText, resolveKey, shownKey, toCamelot, uncertainKey, writtenKey, type KeySource, type KeySources } from "../src/lib/camelot";
 import { canonicalCamelot } from "../src/lib/keyWheelSource";
 
 // The same file backend/tests/test_key_twin.py feeds services/musical_key.py (resolve_key) and the SQL key.
@@ -10,7 +10,7 @@ const VECTORS_PATH = fileURLToPath(new URL("../../backend/tests/fixtures/twins/k
 if (!existsSync(VECTORS_PATH)) {
   throw new Error(`UNKNOWN: the shared vectors file is missing (${VECTORS_PATH}); the twin cannot be compared`);
 }
-type Vector = { track: KeySources; key: string | null; uncertain: boolean; key_weight: number };
+type Vector = { track: KeySources; key: string | null; uncertain: boolean; key_weight: number; agree: KeySource[] };
 const VECTORS: Vector[] = JSON.parse(readFileSync(VECTORS_PATH, "utf8")).vectors;
 
 describe("the shown key, against the backend's vectors", () => {
@@ -19,6 +19,9 @@ describe("the shown key, against the backend's vectors", () => {
     test(JSON.stringify(vector.track), () => {
       const t = vector.track;
       expect(resolveKey(t).key).toBe(vector.key);
+      // The sources whose key is shown, and the source (the CSV's «Πηγή key» writes the backend's).
+      expect(resolveKey(t).agree).toEqual(vector.agree);
+      expect(resolveKey(t).source).toBe(vector.agree[0] ?? null);
       // What every caller does: shownKey (or resolveKey itself).
       expect(shownKey(t)).toBe(vector.key);
       // Without a hand key, that is what every caller did before 2026-12-06 ("the tag, else fallbackKey"), text and colour.

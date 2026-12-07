@@ -67,14 +67,18 @@ def _exports(client, set_id: int) -> dict[str, bytes]:
 # each line's end the same day: the key the app shows («Key»; the tag's column is «Key (tag)» since then).
 # Since 2026-12-07 the M3U8 names a track without an artist «Άγνωστος καλλιτέχνης», as the set report does
 # (it wrote «Unknown»).
+# Changed on purpose on 2026-12-07 (the owner's answers to questions 12 and 18 for 1.0): the CSV gained one last
+# column, «Πηγή key» (`metadata` for track 1's tag, empty without a key), and in the DJ profile each line of the
+# set report names the track's role and energy band (track 1: opener, energy 8). A therapy request's report is
+# byte for byte the report from before that day (`test_a_therapy_set_report_is_the_report_from_before`).
 _CSV_HEAD = ("\ufeffID;Καλλιτέχνης;Τίτλος;Άλμπουμ;Δισκογραφική;Έτος;Είδος;BPM (tag);Key (tag);Διάρκεια (δευτ.);Ενέργεια;Ένταση;"
              "Σκοτεινότητα;Σθένος;Μελωδία;Ιδιορρυθμία;Mixability;Σιγουριά;Ρόλος στο set;Ρόλος μετάβασης;Υποείδος;"
-             "Κατάσταση;Διαδρομή αρχείου;BPM;Πηγή BPM;Φωνή (προφίλ);Ρίσκο για το floor;Key\r\n")
+             "Κατάσταση;Διαδρομή αρχείου;BPM;Πηγή BPM;Φωνή (προφίλ);Ρίσκο για το floor;Key;Πηγή key\r\n")
 _ROW = {
-    1: "1;{};{};Dusk;;2019;;145.0;8A;421.34;8;;4;;;;;;opener;;;weapon;/music/lib/vapor/01 night drive.mp3;145.0;metadata;;;8A\r\n",
-    2: "2;{};{};;;;;;;200.0;;;;;;;;;;;;;/music/lib/loose/02 - x.mp3;;;;;\r\n",
-    3: "3;{};{};;;;;150.0;;61.0;;;;;;;;;;;;;/music/lib/solo/plain.mp3;150.0;metadata;;;\r\n",
-    4: "4;{};{};;;;;;;10.0;;;;;;;;;;;;;/music/lib/b/aaa.mp3;;;;;\r\n",
+    1: "1;{};{};Dusk;;2019;;145.0;8A;421.34;8;;4;;;;;;opener;;;weapon;/music/lib/vapor/01 night drive.mp3;145.0;metadata;;;8A;metadata\r\n",
+    2: "2;{};{};;;;;;;200.0;;;;;;;;;;;;;/music/lib/loose/02 - x.mp3;;;;;;\r\n",
+    3: "3;{};{};;;;;150.0;;61.0;;;;;;;;;;;;;/music/lib/solo/plain.mp3;150.0;metadata;;;;\r\n",
+    4: "4;{};{};;;;;;;10.0;;;;;;;;;;;;;/music/lib/b/aaa.mp3;;;;;;\r\n",
 }
 _STORED = {1: ("vapor trail", "night drive (original mix)"), 2: ("", ""), 3: ("Solo Act", "Plain"),
            4: ("zed", "Last By Tag")}
@@ -98,9 +102,14 @@ BEFORE = {
     "set.csv": _csv(_STORED, (2, 1, 3)),
     "all.csv": _csv(_STORED, (2, 3, 1, 4)),
     "set.md": "# Βραδιά\n\n**Ημερομηνία:** 2026-12-06\n**Tracks:** 3 · **Διάρκεια:** 11:22\n\n"
-              "1. Άγνωστος καλλιτέχνης — 02 - x.mp3 (3:20)\n2. vapor trail — night drive (original mix) (7:01) — 145 BPM — 8A\n"
+              "1. Άγνωστος καλλιτέχνης — 02 - x.mp3 (3:20)\n2. vapor trail — night drive (original mix) (7:01) — 145 BPM — 8A"
+              " — Ρόλος: άνοιγμα — Ενέργεια: ώθηση\n"
               "3. Solo Act — Plain (1:01) — 150 BPM\n\n## Σημειώσεις\n\nΠρώτη δοκιμή.\n",
 }
+# The set report of a therapy library: the one from before 2026-12-07, with no role and no energy band.
+THERAPY_MD = ("# Βραδιά\n\n**Ημερομηνία:** 2026-12-06\n**Tracks:** 3 · **Διάρκεια:** 11:22\n\n"
+              "1. Άγνωστος καλλιτέχνης — 02 - x.mp3 (3:20)\n2. vapor trail — night drive (original mix) (7:01) — 145 BPM — 8A\n"
+              "3. Solo Act — Plain (1:01) — 150 BPM\n\n## Σημειώσεις\n\nΠρώτη δοκιμή.\n")
 # The same library with the switch on. «All tracks» are in the order of the written names; a set keeps its own.
 SHOWN = {
     "set.m3u8": "#EXTM3U\n#EXTINF:200,Άγνωστος καλλιτέχνης - X\n/music/lib/loose/02 - x.mp3\n"
@@ -113,7 +122,8 @@ SHOWN = {
     "set.csv": _csv(_SHOWN, (2, 1, 3)),
     "all.csv": _csv(_SHOWN, (4, 3, 1, 2)),
     "set.md": "# Βραδιά\n\n**Ημερομηνία:** 2026-12-06\n**Tracks:** 3 · **Διάρκεια:** 11:22\n\n"
-              "1. Άγνωστος καλλιτέχνης — X (3:20)\n2. Vapor Trail — Night Drive (7:01) — 145 BPM — 8A\n"
+              "1. Άγνωστος καλλιτέχνης — X (3:20)\n2. Vapor Trail — Night Drive (7:01) — 145 BPM — 8A"
+              " — Ρόλος: άνοιγμα — Ενέργεια: ώθηση\n"
               "3. Solo Act — Plain (1:01) — 150 BPM\n\n## Σημειώσεις\n\nΠρώτη δοκιμή.\n",
 }
 
@@ -125,6 +135,15 @@ def _bytes(expected: dict[str, str]) -> dict[str, bytes]:
 def test_switch_off_exports_are_byte_for_byte_the_stored_names(client):
     """Name rows exist (a run was made) but the switch is off: nothing of them reaches a file."""
     assert _exports(client, _library(False)) == _bytes(BEFORE)
+
+
+def test_a_therapy_set_report_is_the_report_from_before(client):
+    """Roles and energy bands are the DJ profile's words: a request from a therapy library names neither."""
+    set_id = _library(False)
+    response = client.post("/api/export/markdown",
+                           json={"set_id": set_id, "filename": "t.md", "overwrite": True, "profile": "therapy"})
+    assert response.status_code == 200, response.text
+    assert Path(response.json()["path"]).read_bytes() == THERAPY_MD.encode("utf-8")
 
 
 def test_switch_on_exports_the_shown_names_and_no_path_moves(client):

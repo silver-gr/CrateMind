@@ -3,10 +3,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from ..models import DJSet, Track
+from ..models import DJSet, Track, TrackDJProfile
 from . import export_names
 from .musical_key import to_camelot
 from .recommender import shown_key
+from .taste_profile import ENERGY_BAND_NAMES, ROLE_LABEL, band_of, role_parts
 from .tempo import effective_bpm
 
 
@@ -26,8 +27,26 @@ def _fmt_total(seconds: float | None) -> str:
     return f"{h}:{m:02d}:{s:02d}"
 
 
+def _rating(prof: TrackDJProfile | None) -> str:
+    """« — Ρόλος: άνοιγμα — Ενέργεια: ώθηση» for a DJ profile row: an offered role in Greek, an older one as its
+    stored word, the energy as its band's name; each part only when rated."""
+    if prof is None:
+        return ""
+    parts = []
+    roles = role_parts(prof.set_role)
+    if roles:
+        parts.append(f"Ρόλος: {', '.join(ROLE_LABEL.get(role, role) for role in roles)}")
+    band = band_of("energy", prof.energy)
+    if band is not None:
+        parts.append(f"Ενέργεια: {ENERGY_BAND_NAMES[band - 1]}")
+    return "".join(f" — {part}" for part in parts)
+
+
 def export_markdown(dj_set: DJSet, tracks: list[Track], dest: Path, overwrite: bool = False,
-                    names: export_names.Names | None = None) -> Path:
+                    names: export_names.Names | None = None,
+                    dj: dict[int, TrackDJProfile | None] | None = None) -> Path:
+    """`dj`: the tracks' DJ profile rows, given only in the DJ profile, where each line also names the track's set
+    role and energy band. None (a therapy library, whose ratings mean something else) writes no rating."""
     if dest.exists() and not overwrite:
         raise FileExistsError(f"{dest} exists (pass overwrite=true to replace)")
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -48,7 +67,7 @@ def export_markdown(dj_set: DJSet, tracks: list[Track], dest: Path, overwrite: b
         key = f" — {code}{'?' if shown.uncertain else ''}" if code else ""
         artist, title = export_names.of(t, names)
         lines.append(f"{i}. {artist or export_names.UNKNOWN_ARTIST} — {title or t.file_name}"
-                     f" ({_fmt_dur(t.duration)}){bpm}{key}")
+                     f" ({_fmt_dur(t.duration)}){bpm}{key}{_rating(dj.get(t.id)) if dj is not None else ''}")
     if dj_set.notes:
         lines += ["", "## Σημειώσεις", "", dj_set.notes]
     dest.write_text("\n".join(lines) + "\n", encoding="utf-8")

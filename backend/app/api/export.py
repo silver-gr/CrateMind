@@ -7,7 +7,7 @@ from sqlmodel import Session, select
 
 from ..config import get_settings
 from ..db import get_session
-from ..models import DJSet, SetTrack, Track
+from ..models import DJSet, SetTrack, Track, TrackDJProfile
 from ..schemas import ExportRequest
 from ..services import backup, export_names, exporter_csv, exporter_m3u, exporter_markdown
 
@@ -101,8 +101,10 @@ def export_markdown(req: ExportRequest, session: Session = Depends(get_session))
         raise HTTPException(404, "set not found")
     tracks, names = _named(session, req)
     dest = _dest(req.filename or "", f"set-{req.set_id}.md")
+    # Roles and energy bands are the DJ profile's words: a therapy library's report names neither.
+    dj = {t.id: session.get(TrackDJProfile, t.id) for t in tracks} if req.profile == "dj" else None
     try:
-        path = exporter_markdown.export_markdown(dj_set, tracks, dest, req.overwrite, names)
+        path = exporter_markdown.export_markdown(dj_set, tracks, dest, req.overwrite, names, dj)
     except FileExistsError as exc:
         raise HTTPException(409, str(exc))
     return {"path": str(path), "count": len(tracks)}

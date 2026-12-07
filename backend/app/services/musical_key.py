@@ -67,10 +67,13 @@ def own_key_first(confidence: float | None, method: str | None) -> bool:
 @dataclass(frozen=True)
 class ShownKey:
     """The key a track shows (stripped, as stored, or None), where it comes from ("manual", "metadata", "analyzed",
-    "djay", "traktor"; None without a key) and whether it carries the uncertain mark."""
+    "djay", "traktor"; None without a key) and whether it carries the uncertain mark. `agree` names every source
+    whose key is the shown one, in the order analyzed, djay, traktor: two or three when analyses agree, else the
+    source alone (none without a key). Twin `agree` of `resolveKey` in lib/camelot.ts (key_vectors.json)."""
     key: str | None
     source: str | None
     uncertain: bool
+    agree: tuple[str, ...] = ()
 
 
 def resolve_key(tag: str | None, djay: str | None, analyzed: str | None, confidence: float | None = None,
@@ -85,9 +88,9 @@ def resolve_key(tag: str | None, djay: str | None, analyzed: str | None, confide
     Traktor's between djay and Traktor; marked. One alone: shown, marked only when it is O and O is not sure.
     Frontend `resolveKey` in lib/camelot.ts must stay in step (backend/tests/fixtures/twins/key_vectors.json)."""
     if manual and manual.strip():
-        return ShownKey(manual.strip(), "manual", False)
+        return ShownKey(manual.strip(), "manual", False, ("manual",))
     if tag and tag.strip():
-        return ShownKey(tag.strip(), "metadata", False)
+        return ShownKey(tag.strip(), "metadata", False, ("metadata",))
     present = {name: value.strip() for name, value in (("analyzed", analyzed), ("djay", djay), ("traktor", traktor))
                if value and value.strip()}
     if not present:
@@ -96,15 +99,16 @@ def resolve_key(tag: str | None, djay: str | None, analyzed: str | None, confide
     names = list(present)
     for i, first in enumerate(names):
         if codes[first] is not None and any(codes[first] == codes[other] for other in names[i + 1:]):
-            return ShownKey(present[first], first, False)
+            agree = tuple(name for name in names if codes[name] == codes[first])
+            return ShownKey(present[first], first, False, agree)
     sure = own_key_first(confidence, method)
     if len(present) == 1:
-        return ShownKey(present[names[0]], names[0], names[0] == "analyzed" and not sure)
+        return ShownKey(present[names[0]], names[0], names[0] == "analyzed" and not sure, (names[0],))
     if len(present) == 3 or "analyzed" not in present:
         pick = "traktor"
     else:
         pick = "analyzed" if sure else next(name for name in names if name != "analyzed")
-    return ShownKey(present[pick], pick, True)
+    return ShownKey(present[pick], pick, True, (pick,))
 
 
 def effective_key(tag: str | None, djay: str | None, analyzed: str | None,

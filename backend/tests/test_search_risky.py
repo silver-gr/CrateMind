@@ -55,9 +55,10 @@ def test_status_is_not_part_of_risky(db):
 
 
 def test_the_csv_adds_voice_and_floor_risk_after_the_older_columns_and_moves_none(db, tmp_path):
-    # The shown key joined after them on 2026-12-06 (tests/test_export_greek.py); columns are only ever added last.
-    assert _COLUMNS[-3:] == ["vocal_density", "crowd_risk", "effective_key"]
-    assert _COLUMNS[-4] == "bpm_source"
+    # The shown key joined after them on 2026-12-06 and its source on 2026-12-07 (tests/test_export_greek.py);
+    # columns are only ever added last.
+    assert _COLUMNS[-4:] == ["vocal_density", "crowd_risk", "effective_key", "key_source"]
+    assert _COLUMNS[-5] == "bpm_source"
     assert "chaos_level" not in _COLUMNS
     track = Track(absolute_path="/a.wav", title="A")
     plain = Track(absolute_path="/b.wav", title="B")

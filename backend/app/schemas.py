@@ -234,6 +234,9 @@ class ExportRequest(BaseModel):
     track_ids: Optional[list[int]] = None
     filename: Optional[str] = None
     overwrite: bool = False
+    # The library profile the request comes from (the frontend sends it only from a therapy library): only the
+    # Markdown set report reads it, naming each track's set role and energy band in "dj" and neither in "therapy".
+    profile: Literal["dj", "therapy"] = "dj"
 
 
 class ScanRequest(BaseModel):
