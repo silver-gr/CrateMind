@@ -5,6 +5,7 @@ The squircle background is painted in float with dither (an 8-bit gradient on a
 dark ground bands); resvg draws the logo, glow, rim and shadow layers.
 
     python3 icon_build.py <out dir> [variant ...]
+    python3 icon_build.py --install <out dir>   # also writes the app's icon files
 
 The shipped app icon is «dark» (2026-12-07). From its renders:
   dark.png          -> native/src-tauri/icons/icon.png, icon.icns, 32x32, 128x128(@2x)
@@ -14,6 +15,7 @@ The shipped app icon is «dark» (2026-12-07). From its renders:
 Small sizes are Lanczos downscales of the 1024 renders; .icns via iconutil, .ico via ImageMagick.
 """
 import math
+import os
 import subprocess
 import sys
 import tempfile
@@ -151,6 +153,18 @@ NEON_DEFS = """
 """
 
 
+# The logo's outline as solid areas, so the inside can be filled and a glow
+# shows only outside it: the brain's outer contour (first subpath of its rim),
+# and the record as a half disc whose straight side tucks under the brain wall.
+BRAIN_OUTER = paths["brain-rim"].split(" Z M ")[0] + " Z"
+RECORD_DISC = ("M 535 76 C 766 78 953 270 953 510 C 953 750 768 947 523 950 "
+               "L 518 848 L 518 174 L 535 112 Z")
+
+
+def silhouette(fill):
+    return f'<path d="{BRAIN_OUTER}" fill="{fill}"/><path d="{RECORD_DISC}" fill="{fill}"/>'
+
+
 def neon_logo():
     return "\n".join([
         shapes(RIM + GROOVES + HUB, "url(#ink)"),
@@ -193,6 +207,8 @@ def color_logo():
 
 
 # ------------------------------------------------------------------ variants
+LOGO_W = int(os.environ.get("ICON_LOGO_W", "700"))  # 580 until 2026-12-07: too small
+SOLID = "#0b1020"  # the dark logo's inside, as the original icon's
 # bg: (top colour, bottom colour, gradient direction (dx, dy) in body units)
 # corners: list of (cx, cy, radius, colour, opacity) in canvas px
 VARIANTS = {
@@ -200,28 +216,28 @@ VARIANTS = {
         bg=("#2b2b35", "#141419", (0.0, 1.0)),
         corners=[(100, 100, 440, "#19d4ff", 0.26), (924, 100, 360, "#4f7bff", 0.12),
                  (100, 924, 360, "#8a52ff", 0.13), (924, 924, 460, "#e844f0", 0.22)],
-        defs=NEON_DEFS, logo=neon_logo, width=580, glow=(0.6, 0.8),
+        defs=NEON_DEFS, logo=neon_logo, width=LOGO_W, glow=(0.6, 0.8), solid=SOLID,
         rim=("#ffffff", 0.22, 0.04), hairline=0.0, shadow=0.45,
     ),
     "dark-plain": dict(
         bg=("#2b2b35", "#141419", (0.0, 1.0)), corners=[],
-        defs=NEON_DEFS, logo=neon_logo, width=580, glow=(0.6, 0.8),
+        defs=NEON_DEFS, logo=neon_logo, width=LOGO_W, glow=(0.6, 0.8), solid=SOLID,
         rim=("#ffffff", 0.22, 0.04), hairline=0.0, shadow=0.45,
     ),
     "light": dict(
         bg=("#ffffff", "#e3e3e9", (0.35, 1.0)), corners=[],
-        defs="", logo=ink_logo, width=580, glow=None,
+        defs="", logo=ink_logo, width=LOGO_W, glow=None,
         rim=("#ffffff", 1.0, 0.6), hairline=0.10, shadow=0.28,
     ),
     "light-corners": dict(
         bg=("#ffffff", "#e8e8ee", (0.35, 1.0)),
         corners=[(100, 100, 500, "#7fe6ff", 0.30), (924, 924, 500, "#d9a6ff", 0.32)],
-        defs="", logo=ink_logo, width=580, glow=None,
+        defs="", logo=ink_logo, width=LOGO_W, glow=None,
         rim=("#ffffff", 1.0, 0.6), hairline=0.10, shadow=0.28,
     ),
     "light-color": dict(
         bg=("#ffffff", "#e3e3e9", (0.35, 1.0)), corners=[],
-        defs=COLOR_DEFS, logo=color_logo, width=580, glow=None,
+        defs=COLOR_DEFS, logo=color_logo, width=LOGO_W, glow=None,
         rim=("#ffffff", 1.0, 0.6), hairline=0.10, shadow=0.28,
     ),
 }
@@ -262,9 +278,10 @@ def layers_svg(v, fr):
                  f'<feGaussianBlur stdDeviation="{16 / 0.6:.0f}"/></filter>')
         glow = (f'<g filter="url(#gF)" opacity="{far}">{logo}</g>'
                 f'<g filter="url(#gN)" opacity="{near}">{logo}</g>')
+    fill = silhouette(v["solid"]) if v.get("solid") else ""
     rc, rt, rb = v["rim"]
     top = svg_doc(
-        f'<g clip-path="url(#body)"><g transform="{t}">{glow}{logo}</g></g>'
+        f'<g clip-path="url(#body)"><g transform="{t}">{glow}{fill}{logo}</g></g>'
         + (f'<path d="{SQ_IN}" fill="none" stroke="url(#rimline)" stroke-width="3"/>' if fr["rim"] else "")
         + (f'<path d="{SQ}" fill="none" stroke="#000" stroke-opacity="{v["hairline"]}" stroke-width="1.5"/>'
            if v["hairline"] and fr["rim"] else ""),
@@ -345,6 +362,41 @@ def build(name, v, kind="mac"):
     return img
 
 
+def install(out):
+    """Write the shipped «dark» renders into the app (see the table above)."""
+    repo = Path(__file__).resolve().parents[3]
+    work = Path(tempfile.mkdtemp())
+    im = {k: Image.open(out / f"dark{k}.png").convert("RGBA") for k in ("", "-web", "-bleed", "-maskable")}
+
+    def sz(img, n):
+        return img if img.size[0] == n else img.resize((n, n), Image.LANCZOS, reducing_gap=3.0)
+
+    icons = repo / "native/src-tauri/icons"
+    for name, n in (("icon.png", 1024), ("32x32.png", 32), ("128x128.png", 128), ("128x128@2x.png", 256)):
+        sz(im[""], n).save(icons / name, optimize=True)
+    iconset = work / "icon.iconset"
+    iconset.mkdir()
+    for n in (16, 32, 128, 256, 512):
+        sz(im[""], n).save(iconset / f"icon_{n}x{n}.png")
+        sz(im[""], 2 * n).save(iconset / f"icon_{n}x{n}@2x.png")
+    subprocess.run(["iconutil", "-c", "icns", str(iconset), "-o", str(icons / "icon.icns")], check=True)
+    ico = []
+    for n in (256, 128, 64, 48, 32, 16):
+        sz(im["-web"], n).save(work / f"{n}.png")
+        ico.append(str(work / f"{n}.png"))
+    subprocess.run(["magick", *ico, str(icons / "icon.ico")], check=True)
+    pub = repo / "frontend/public/icons"
+    sz(im["-web"], 192).save(pub / "icon-192.png", optimize=True)
+    sz(im["-web"], 512).save(pub / "icon-512.png", optimize=True)
+    sz(im["-bleed"], 180).convert("RGB").save(pub / "apple-touch-icon.png", optimize=True)
+    sz(im["-maskable"], 512).convert("RGB").save(pub / "maskable-512.png", optimize=True)
+    print("installed into", icons, "and", pub)
+
+
+INSTALL = OUT.name == "--install"
+if INSTALL:
+    OUT = Path(sys.argv[2])
+    ONLY = set()
 for name, v in VARIANTS.items():
     if ONLY and name not in ONLY:
         continue
@@ -354,3 +406,5 @@ for kind in ("web", "bleed", "maskable"):
     if not ONLY or "dark" in ONLY:
         build(f"dark-{kind}", VARIANTS["dark"], kind)
         print("built", f"dark-{kind}")
+if INSTALL:
+    install(OUT)
