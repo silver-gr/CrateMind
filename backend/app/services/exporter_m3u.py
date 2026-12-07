@@ -44,7 +44,7 @@ def export_m3u(tracks: list[Track], dest: Path, overwrite: bool = False,
     for t, path in zip(tracks, paths, strict=True):
         dur = int(t.duration) if t.duration else -1
         artist, title = export_names.of(t, names)
-        label = f"{artist or 'Unknown'} - {title or t.file_name}"
+        label = f"{artist or export_names.UNKNOWN_ARTIST} - {title or t.file_name}"
         lines.append(f"#EXTINF:{dur},{label}")
         lines.append(str(path))
     dest.parent.mkdir(parents=True, exist_ok=True)

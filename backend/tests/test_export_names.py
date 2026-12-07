@@ -65,6 +65,8 @@ def _exports(client, set_id: int) -> dict[str, bytes]:
 # Only the first line of a CSV and the set report's own words are Greek since 2026-12-06 (the owner's decision 10);
 # every other byte, each track line included, is the one the exporters wrote before, but for one cell added at
 # each line's end the same day: the key the app shows («Key»; the tag's column is «Key (tag)» since then).
+# Since 2026-12-07 the M3U8 names a track without an artist «Άγνωστος καλλιτέχνης», as the set report does
+# (it wrote «Unknown»).
 _CSV_HEAD = ("\ufeffID;Καλλιτέχνης;Τίτλος;Άλμπουμ;Δισκογραφική;Έτος;Είδος;BPM (tag);Key (tag);Διάρκεια (δευτ.);Ενέργεια;Ένταση;"
              "Σκοτεινότητα;Σθένος;Μελωδία;Ιδιορρυθμία;Mixability;Σιγουριά;Ρόλος στο set;Ρόλος μετάβασης;Υποείδος;"
              "Κατάσταση;Διαδρομή αρχείου;BPM;Πηγή BPM;Φωνή (προφίλ);Ρίσκο για το floor;Key\r\n")
@@ -86,10 +88,10 @@ def _csv(names: dict, order: tuple[int, ...]) -> str:
 
 
 BEFORE = {
-    "set.m3u8": "#EXTM3U\n#EXTINF:200,Unknown - 02 - x.mp3\n/music/lib/loose/02 - x.mp3\n"
+    "set.m3u8": "#EXTM3U\n#EXTINF:200,Άγνωστος καλλιτέχνης - 02 - x.mp3\n/music/lib/loose/02 - x.mp3\n"
                 "#EXTINF:421,vapor trail - night drive (original mix)\n/music/lib/vapor/01 night drive.mp3\n"
                 "#EXTINF:61,Solo Act - Plain\n/music/lib/solo/plain.mp3\n",
-    "all.m3u8": "#EXTM3U\n#EXTINF:200,Unknown - 02 - x.mp3\n/music/lib/loose/02 - x.mp3\n"
+    "all.m3u8": "#EXTM3U\n#EXTINF:200,Άγνωστος καλλιτέχνης - 02 - x.mp3\n/music/lib/loose/02 - x.mp3\n"
                 "#EXTINF:61,Solo Act - Plain\n/music/lib/solo/plain.mp3\n"
                 "#EXTINF:421,vapor trail - night drive (original mix)\n/music/lib/vapor/01 night drive.mp3\n"
                 "#EXTINF:10,zed - Last By Tag\n/music/lib/b/aaa.mp3\n",

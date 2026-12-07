@@ -11,7 +11,7 @@ from sqlmodel import Session
 
 from ..models import Track
 from . import names_switch
-from .names_show import UNKNOWN_ARTIST  # noqa: F401  (the set report's word for a track without an artist)
+from .names_show import UNKNOWN_ARTIST  # noqa: F401  (the M3U8's and the set report's word for no artist)
 
 Names = dict[int, tuple[str | None, str | None]]
 
