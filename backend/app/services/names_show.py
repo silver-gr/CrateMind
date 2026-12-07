@@ -25,7 +25,7 @@ STATUSES = ("sure", "look", "open", "none", "hand")
 # The same words as frontend/src/lib/namesLabels.ts NAME_STATUS_LABEL and names/explain.py STATUS_TEXT.
 STATUS_TEXT = {"sure": "", "look": "Για ματιά", "open": "Για απόφαση", "none": "Χωρίς καλλιτέχνη",
                "hand": "Δική σου διόρθωση"}
-SOURCE_TEXT = {"owner": "Δική σου διόρθωση", "seed": "Δική σου διόρθωση", "canonical": "Από τη σελίδα ταυτότητας"}
+SOURCE_TEXT = {"owner": "Δική σου διόρθωση", "seed": "Δική σου διόρθωση", "canonical": "Από τη σελίδα Μεταδεδομένα & καλλιτέχνες"}
 ACCEPT_TEXT = "Το δέχτηκες με «Εντάξει»"
 REFUSAL_TEXT = {
     "key_version": "Οι απαντήσεις σου γράφτηκαν με παλαιότερη έκδοση των κανόνων· τα ονόματα δεν ενημερώθηκαν",

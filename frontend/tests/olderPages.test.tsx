@@ -52,3 +52,13 @@ test("Recovery's stat tiles are MetricCards; a card's longer explanation is its 
   expect(html).toContain("1.234");
   expect(renderToString(<MetricCard value={3} label="χωρίς" animate={false} />)).not.toContain("title=");
 });
+
+test("the /canonical page has one name: the nav bar's label is its page title, and no screen calls it otherwise", () => {
+  const label = read("components/layout/Sidebar.tsx").match(/to: "\/canonical", label: "([^"]+)", short: "([^"]+)"/);
+  expect(label?.slice(1)).toEqual(["Μεταδεδομένα & καλλιτέχνες", "Metadata"]);
+  expect(read("pages/CanonicalMetadata.tsx")).toContain(`title="${label?.[1]}"`);
+  expect(read("components/names/AnswersList.tsx")).toContain(`Αναίρεση στη σελίδα ${label?.[1]}`);
+  const older = ["Κανονικά μεταδεδομένα", "σελίδα " + "ταυτότητας"];
+  for (const file of ["pages/CanonicalMetadata.tsx", "components/names/AnswersList.tsx", "lib/names.ts", "lib/nameWhy.ts"])
+    for (const words of older) expect(read(file)).not.toContain(words);
+});

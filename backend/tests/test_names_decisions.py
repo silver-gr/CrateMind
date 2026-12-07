@@ -192,7 +192,7 @@ def test_canonical_rows_and_settings_cannot_be_undone_here(db, runs):
     row = _active(db, "track")[0]
     with pytest.raises(ND.DecisionError) as caught:
         ND.undo(db, row.id)
-    assert caught.value.status == 409 and "ταυτότητας" in str(caught.value)
+    assert caught.value.status == 409 and "στη σελίδα Μεταδεδομένα & καλλιτέχνες" in str(caught.value)
     names_switch.set_on(db, True)
     switch = _active(db, "setting")[0]
     with pytest.raises(ND.DecisionError):

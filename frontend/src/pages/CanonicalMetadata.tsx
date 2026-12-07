@@ -218,7 +218,7 @@ export default function CanonicalMetadata() {
     <div className={PAGE_SHELL}>
       <PageHeader
         icon={SlidersHorizontal}
-        title="Κανονικά μεταδεδομένα"
+        title="Μεταδεδομένα & καλλιτέχνες"
         actions={
           <Button asChild variant="outline" size="sm">
             <Link to="/library">Αρχεία</Link>

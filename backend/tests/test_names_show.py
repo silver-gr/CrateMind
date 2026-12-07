@@ -395,7 +395,7 @@ def test_why_names_a_canonical_correction_and_refused_links(db, tmp_path, monkey
     monkeypatch.setattr(identity_library, "connect", lambda: nullcontext(identity))
 
     why = names_show.why(db, track.id)
-    assert why["status_text"] == "Από τη σελίδα ταυτότητας"
+    assert why["status_text"] == "Από τη σελίδα Μεταδεδομένα & καλλιτέχνες"
     assert (why["decision"]["kind"], why["decision"]["source"], why["decision"]["undoable"]) == (
         "track", "canonical", False)  # the track row wins over the accept row; undone on /canonical
     assert why["note"] == "χωρίς τα στοιχεία της πηγής, κατ' επιλογή σου"

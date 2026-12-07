@@ -93,7 +93,7 @@ export const nameKindLabel = (kind: string) => KIND_LABEL[kind] ?? "Απάντη
 const SOURCE_LABEL: Record<string, string> = {
   owner: "δική σου",
   seed: "από την αρχική λίστα",
-  canonical: "από τη σελίδα ταυτότητας",
+  canonical: "από τη σελίδα Μεταδεδομένα & καλλιτέχνες",
 };
 
 export const nameSourceLabel = (source: string) => SOURCE_LABEL[source] ?? "δική σου";

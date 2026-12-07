@@ -82,13 +82,13 @@ describe("words", () => {
     }
     expect(nameKindLabel("brand_new_kind")).toBe("Απάντηση");
     expect(nameSourceLabel("owner")).toBe("δική σου");
-    expect(nameSourceLabel("canonical")).toBe("από τη σελίδα ταυτότητας");
+    expect(nameSourceLabel("canonical")).toBe("από τη σελίδα Μεταδεδομένα & καλλιτέχνες");
     expect(nameSourceLabel("seed")).toMatch(/[Ͱ-Ͽ]/);
     expect(nameSourceLabel("other")).toBe("δική σου");
   });
 
   test("an api error loses its status prefix", () => {
-    expect(namesErrorText(new Error("Η απάντηση αναιρείται στη σελίδα ταυτότητας"))).toBe("Η απάντηση αναιρείται στη σελίδα ταυτότητας");
+    expect(namesErrorText(new Error("Η απάντηση αναιρείται στη σελίδα Μεταδεδομένα & καλλιτέχνες"))).toBe("Η απάντηση αναιρείται στη σελίδα Μεταδεδομένα & καλλιτέχνες");
     expect(namesErrorText(new Error(""))).toBe("Το αίτημα απέτυχε");
   });
 });

@@ -86,7 +86,7 @@ class WhyDecision(BaseModel):
     id: int
     kind: str  # track / accept
     source: str  # owner / canonical
-    source_text: str  # Greek («Δική σου διόρθωση», «από τη σελίδα ταυτότητας»)
+    source_text: str  # Greek («Δική σου διόρθωση», «από τη σελίδα Μεταδεδομένα & καλλιτέχνες»)
     undoable: bool
     created_at: str
 

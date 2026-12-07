@@ -31,7 +31,7 @@ TEXT_HINT = {"track": "Καλλιτέχνης | Τίτλος", "spelling": "Η �
 NOT_LISTED = {"setting", "accept"}  # never in «Οι απαντήσεις σου» (the switch, and one «Εντάξει» per look track)
 FILE_CHANGED = "file"  # «Άλλαξαν» group: a corrected track whose file changed after the correction
 SOURCE_TEXT = {"owner": "Δική σου απάντηση", "seed": "Από τις αρχικές απαντήσεις",
-               "canonical": "από τη σελίδα ταυτότητας"}
+               "canonical": "από τη σελίδα Μεταδεδομένα & καλλιτέχνες"}
 
 
 class DecisionError(Exception):
@@ -352,7 +352,7 @@ def undo(session: Session, decision_id: int) -> dict:
     if row.revoked_at is not None:
         raise DecisionError("Η απάντηση έχει ήδη αναιρεθεί.", 409)
     if row.source == "canonical":
-        raise DecisionError("Αυτή η διόρθωση έγινε στη σελίδα ταυτότητας· αναίρεσέ την εκεί.", 409)
+        raise DecisionError("Αυτή η διόρθωση έγινε στη σελίδα Μεταδεδομένα & καλλιτέχνες· αναίρεσέ την εκεί.", 409)
     row.revoked_at = datetime.now(UTC)
     session.add(row)
     if row.kind == "accept" and row.track_id is not None:

@@ -147,7 +147,7 @@ def summary(report):
         lines.append(f"Απαντήσεις που γράφτηκαν: {done['added']} · υπήρχαν ήδη: {done['skipped']}")
         lines += [f'Δεν γράφτηκε: {reason}' for reason in done['rejected']]
     if 'canonical_edits_copied' in report:
-        lines.append(f"Διορθώσεις από τη σελίδα ταυτότητας: {report['canonical_edits_copied']}")
+        lines.append(f"Διορθώσεις από τη σελίδα Μεταδεδομένα & καλλιτέχνες: {report['canonical_edits_copied']}")
     if 'second_import_adds' in report:
         lines.append(f"Δεύτερη εισαγωγή στο αντίγραφο: {report['second_import_adds']} νέες γραμμές")
     for row in report.get('decisions', []):

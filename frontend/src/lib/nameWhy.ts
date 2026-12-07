@@ -56,7 +56,7 @@ export function nameLine(artist: string | null | undefined, title: string | null
   return `${artist?.trim() || "—"} – ${title?.trim() || "—"}`;
 }
 
-/** The status line: the decision's source when there is one («από τη σελίδα ταυτότητας»), else the status
+/** The status line: the decision's source when there is one («από τη σελίδα Μεταδεδομένα & καλλιτέχνες»), else the status
  *  («Για ματιά», …); nothing for a sure name. */
 export function statusLine(why: Pick<NameWhy, "status" | "status_text" | "decision">): string {
   if (why.decision?.kind === "track" && why.decision.source_text) return why.decision.source_text;

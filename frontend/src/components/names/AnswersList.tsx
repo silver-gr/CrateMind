@@ -74,7 +74,7 @@ export function AnswersList({ answers, busyId, onUndo }: {
                 </Button>
               ) : (
                 <Link to="/canonical" className="text-xs text-cm-cyan underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan/60">
-                  Αναίρεση στη σελίδα ταυτότητας
+                  Αναίρεση στη σελίδα Μεταδεδομένα & καλλιτέχνες
                 </Link>
               )}
             </li>

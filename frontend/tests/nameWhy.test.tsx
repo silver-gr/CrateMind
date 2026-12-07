@@ -54,7 +54,7 @@ function why(over: Partial<NameWhy> = {}): NameWhy {
 }
 
 const ownCorrection = { id: 41, kind: "track", source: "owner", source_text: "Δική σου διόρθωση", undoable: true, created_at: "2026-11-28T00:00:00Z" };
-const canonicalEdit = { id: 42, kind: "track", source: "canonical", source_text: "από τη σελίδα ταυτότητας", undoable: false, created_at: "2026-11-28T00:00:00Z" };
+const canonicalEdit = { id: 42, kind: "track", source: "canonical", source_text: "από τη σελίδα Μεταδεδομένα & καλλιτέχνες", undoable: false, created_at: "2026-11-28T00:00:00Z" };
 const acceptRow = { id: 43, kind: "accept", source: "owner", source_text: "Δική σου διόρθωση", undoable: true, created_at: "2026-11-28T00:00:00Z" };
 
 const textOf = (html: string) => html.replace(/<!-- -->/g, "").replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/\s+/g, " ");
@@ -84,7 +84,7 @@ describe("status and names", () => {
   test("the status line: source of a track decision, else the status; nothing for sure", () => {
     expect(statusLine(why())).toBe("Για ματιά");
     expect(statusLine(why({ status: "sure", status_text: "" }))).toBe("");
-    expect(statusLine(why({ status: "hand", status_text: "Δική σου διόρθωση", decision: canonicalEdit }))).toBe("από τη σελίδα ταυτότητας");
+    expect(statusLine(why({ status: "hand", status_text: "Δική σου διόρθωση", decision: canonicalEdit }))).toBe("από τη σελίδα Μεταδεδομένα & καλλιτέχνες");
     expect(statusLine(why({ status: "look", decision: acceptRow }))).toBe("Για ματιά");
     expect(statusLine(why({ status: "open", status_text: "" }))).toBe("Για απόφαση");
   });
@@ -194,7 +194,7 @@ describe("the block", () => {
   });
   test("a /canonical correction names its source and offers no undo", () => {
     const text = textOf(renderToString(<NameWhyView why={why({ status: "hand", status_text: "Δική σου διόρθωση", decision: canonicalEdit })} />));
-    expect(text).toContain("από τη σελίδα ταυτότητας");
+    expect(text).toContain("από τη σελίδα Μεταδεδομένα &amp; καλλιτέχνες"); // the markup escapes «&»
     expect(text).not.toContain("Αναίρεση");
   });
   test("an unread track: why there is no name, no raw tags, no actions", () => {

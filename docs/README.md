@@ -382,7 +382,7 @@ acute accent typed for an apostrophe reads as one («It ́s» shows as «It's»)
 Where a hidden decoration or bracket stood between two words, a separator keeps
 them apart («A • B» shows as «A, B» for an artist and «A - B» in a title).
 Numbers in titles stay, and a rule never empties a title. Metadata you accepted
-or edited in «Κανονικά μεταδεδομένα» is shown exactly as you left it. The
+or edited in «Μεταδεδομένα & καλλιτέχνες» is shown exactly as you left it. The
 originals show under «Στοιχεία αρχείου» as «Αρχικός τίτλος» and «Αρχικός
 καλλιτέχνης»; exports (M3U8, CSV, Markdown) use the stored values while
 «Καθαρά ονόματα» is off and the names the app shows while it is on (the JSON
