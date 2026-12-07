@@ -3,7 +3,7 @@ import type { AppIcon as LucideIcon } from "../icons";
 /** One row of a context menu, as data: the builders stay pure and the same list can feed any menu surface. */
 export type MenuEntry =
   | { type: "item"; label: string; onSelect(): void; icon?: LucideIcon; reason?: string; shortcut?: string; disabled?: boolean; danger?: boolean }
-  | { type: "check"; label: string; checked: boolean; onSelect(): void; disabled?: boolean; reason?: string }
+  | { type: "check"; label: string; checked: boolean; onSelect(): void; icon?: LucideIcon; disabled?: boolean; reason?: string }
   | { type: "radio"; label: string; checked: boolean; onSelect(): void; icon?: LucideIcon; shortcut?: string; disabled?: boolean }
   | { type: "sub"; label: string; icon?: LucideIcon; reason?: string; disabled?: boolean; entries: MenuEntry[] }
   | { type: "label"; label: string }

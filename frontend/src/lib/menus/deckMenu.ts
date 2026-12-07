@@ -1,4 +1,4 @@
-import { Disc3, Eject, Repeat } from "../icons";
+import { Disc3, DoubleTempo, Eject, HalfTempo, Lock, Repeat } from "../icons";
 import type { DeckId } from "../player";
 import type { Track } from "../types";
 import { SEPARATOR, tidy, type MenuEntry } from "./entries";
@@ -51,12 +51,12 @@ function controlEntries(c: DeckControls): MenuEntry[] {
     {
       type: "sub", icon: Repeat, label: "Loop", disabled: c.loopReason !== null, reason: c.loopReason ?? undefined,
       entries: [
-        { type: "check", label: "Loop ενεργό", checked: c.looping, onSelect: () => c.loop("loop-toggle") },
-        { type: "item", label: "Μισό μήκος loop (÷2)", onSelect: () => c.loop("loop-half") },
-        { type: "item", label: "Διπλό μήκος loop (×2)", onSelect: () => c.loop("loop-double") },
+        { type: "check", icon: Repeat, label: "Loop ενεργό", checked: c.looping, onSelect: () => c.loop("loop-toggle") },
+        { type: "item", icon: HalfTempo, label: "Μισό μήκος loop (÷2)", onSelect: () => c.loop("loop-half") },
+        { type: "item", icon: DoubleTempo, label: "Διπλό μήκος loop (×2)", onSelect: () => c.loop("loop-double") },
       ],
     },
-    { type: "check", label: "Key lock", checked: c.keylock, disabled: c.keylockReason !== null, reason: c.keylockReason ?? undefined, onSelect: c.toggleKeylock },
+    { type: "check", icon: Lock, label: "Key lock", checked: c.keylock, disabled: c.keylockReason !== null, reason: c.keylockReason ?? undefined, onSelect: c.toggleKeylock },
   ];
 }
 

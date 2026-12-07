@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ContextMenu as ContextMenuPrimitive } from "radix-ui";
-import { ActionContextMenu, MenuEntries } from "../src/components/ui/context-menu";
-import { Copy, Play, Trash2 } from "../src/lib/icons";
+import { ActionContextMenu, MenuEntries, SELECT_GAP_MS, once } from "../src/components/ui/context-menu";
+import { Copy, Lock, Play, Trash2 } from "../src/lib/icons";
 import type { MenuEntry } from "../src/lib/menus/entries";
 
 const noop = () => {};
@@ -97,5 +97,47 @@ describe("ActionContextMenu", () => {
       <ActionContextMenu menu={undefined} pick={() => 1}><div id="list" /></ActionContextMenu>,
     );
     expect(bare).toBe('<div id="list"></div>');
+  });
+});
+
+describe("one click, one action", () => {
+  test("a second select inside the menu's close is dropped; a later one acts", () => {
+    let count = 0;
+    const act = () => { count += 1; };
+    const t0 = performance.now() + 10_000; // clear of any select another test made
+    once(act, t0);
+    once(act, t0 + 2);                     // the click that follows a pointer-up select, in the same moment
+    once(act, t0 + SELECT_GAP_MS - 1);
+    expect(count).toBe(1);
+    once(act, t0 + SELECT_GAP_MS);         // a new opening of a menu
+    expect(count).toBe(2);
+  });
+
+  test("the entry keeps itself as `this`, as a direct call gave it", () => {
+    const source = Bun.file(new URL("../src/components/ui/context-menu.tsx", import.meta.url));
+    return source.text().then(text => {
+      expect(text).not.toMatch(/once\((entry|radio)\.onSelect\)/);
+      expect(text.match(/once\(\(\) => (entry|radio)\.onSelect\(\)\)/g)).toHaveLength(3);
+      // Every select of a rendered entry goes through the guard.
+      expect(text).not.toMatch(/onSelect=\{\(\) => (entry|radio)\.onSelect\(\)\}/);
+    });
+  });
+});
+
+describe("a check entry with an icon", () => {
+  test("shows the icon in the icon column and its mark at the row's right end", () => {
+    const html = openMenu([
+      { type: "check", icon: Lock, label: "Key lock", checked: true, onSelect: noop },
+      { type: "check", label: "Χωρίς εικονίδιο", checked: true, onSelect: noop },
+    ]);
+    const lock = tagOf(html, "Key lock");
+    expect(lock).toContain('role="menuitemcheckbox"');
+    expect(lock).toContain("pr-8");
+    expect(lock).not.toContain("pl-8");
+    expect(html).toContain('data-menu-mark="end"');
+    // Without an icon the mark stays in the icon column, as before.
+    const plain = tagOf(html, "Χωρίς εικονίδιο");
+    expect(plain).toContain("pl-8");
+    expect(html.match(/data-menu-mark="end"/g)).toHaveLength(1);
   });
 });

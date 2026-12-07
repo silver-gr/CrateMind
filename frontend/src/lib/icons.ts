@@ -100,6 +100,7 @@ export {
   IconCloudDownload as CloudDownload,
   IconMultiplier05x as HalfTempo,
   IconMultiplier2x as DoubleTempo,
+  IconLock as Lock,
   IconFolderOpen as FolderOpen,
   IconCircleArrowDown as ArrowDownCircle,
   IconCircleDashed as CircleDashed,

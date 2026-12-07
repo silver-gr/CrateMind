@@ -56,11 +56,12 @@ function ContextMenuItem({ className, inset, danger, ...props }: React.Component
   )
 }
 
-/** Checkbox and radio items keep their mark in the icon column, so labels line up with the icon items. */
-function ContextMenuCheckboxItem({ className, children, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.CheckboxItem>) {
+/** Checkbox and radio items keep their mark in the icon column, so labels line up with the icon items; one that has an
+ *  icon of its own (`markEnd`) shows the icon there and carries its mark at the row's right end. */
+function ContextMenuCheckboxItem({ className, children, markEnd, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.CheckboxItem> & { markEnd?: boolean }) {
   return (
-    <ContextMenuPrimitive.CheckboxItem data-slot="context-menu-checkbox-item" className={cn(ITEM_CLASS, MARKED_CLASS, className)} {...props}>
-      <span className="absolute left-2.5 flex size-3.5 items-center justify-center">
+    <ContextMenuPrimitive.CheckboxItem data-slot="context-menu-checkbox-item" className={cn(ITEM_CLASS, markEnd ? MARKED_END_CLASS : MARKED_CLASS, className)} {...props}>
+      <span data-menu-mark={markEnd ? "end" : undefined} className={markEnd ? "absolute right-2.5 flex size-3.5 items-center justify-center" : "absolute left-2.5 flex size-3.5 items-center justify-center"}>
         <ContextMenuPrimitive.ItemIndicator><CheckIcon className="text-cm-cyan" /></ContextMenuPrimitive.ItemIndicator>
       </span>
       {children}
@@ -145,7 +146,7 @@ type OnSelect = { disabled?: boolean; onSelect?: (event: Event) => void }
 /** The styled parts a menu surface renders entries with: the right-click menu's below, the «…» button's in dropdown-menu.tsx. */
 export type MenuParts = {
   Item: React.ComponentType<Children & OnSelect & { danger?: boolean; inset?: boolean }>
-  CheckboxItem: React.ComponentType<Children & OnSelect & { checked?: boolean }>
+  CheckboxItem: React.ComponentType<Children & OnSelect & { checked?: boolean; markEnd?: boolean }>
   RadioGroup: React.ComponentType<Children & { value?: string }>
   RadioItem: React.ComponentType<Children & OnSelect & { value: string; markEnd?: boolean }>
   Sub: React.ComponentType<Children>
@@ -153,6 +154,23 @@ export type MenuParts = {
   SubContent: React.ComponentType<Children & { className?: string }>
   Label: React.ComponentType<Children & { inset?: boolean }>
   Separator: React.ComponentType
+}
+
+/** A menu closes on its first select, so a second one this soon after is never the user's. */
+export const SELECT_GAP_MS = 250
+let lastSelectAt = Number.NEGATIVE_INFINITY
+
+/**
+ * One click, one action. In the Mac app a click on a submenu entry reached Radix's select twice (its pointer-up
+ * fallback, which calls `click()` when the item saw no pointer-down, and then the click itself), so «Διπλό BPM (×2)»
+ * quadrupled the BPM and a copy toasted twice (the owner, 2026-12-07; seen only in the app's own webview, not in
+ * Chromium, a WebKit test build or a plain system web view). Every entry closes its menu, so the rule holds whatever
+ * sends the second select: the first one acts and another inside `SELECT_GAP_MS` is dropped.
+ */
+export function once(action: () => void, now = performance.now()): void {
+  if (now - lastSelectAt < SELECT_GAP_MS) return
+  lastSelectAt = now
+  action()
 }
 
 /** Renders `MenuEntry[]` with a surface's parts; a run of radio entries becomes one radio group. */
@@ -173,7 +191,7 @@ function renderEntries(entries: MenuEntry[], P: MenuParts): React.ReactNode[] {
       case "item": {
         const Icon = entry.icon
         out.push(
-          <P.Item key={key} disabled={entry.disabled} danger={entry.danger} inset={inset && !Icon} onSelect={() => entry.onSelect()}>
+          <P.Item key={key} disabled={entry.disabled} danger={entry.danger} inset={inset && !Icon} onSelect={() => once(() => entry.onSelect())}>
             {Icon && <Icon aria-hidden="true" />}
             <Label text={entry.label} />
             {entry.disabled && entry.reason ? <ContextMenuReason>{entry.reason}</ContextMenuReason>
@@ -182,14 +200,17 @@ function renderEntries(entries: MenuEntry[], P: MenuParts): React.ReactNode[] {
         )
         break
       }
-      case "check":
+      case "check": {
+        const Icon = entry.icon
         out.push(
-          <P.CheckboxItem key={key} checked={entry.checked} disabled={entry.disabled} onSelect={() => entry.onSelect()}>
+          <P.CheckboxItem key={key} checked={entry.checked} markEnd={!!Icon} disabled={entry.disabled} onSelect={() => once(() => entry.onSelect())}>
+            {Icon && <Icon aria-hidden="true" />}
             <Label text={entry.label} />
             {entry.disabled && entry.reason && <ContextMenuReason>{entry.reason}</ContextMenuReason>}
           </P.CheckboxItem>,
         )
         break
+      }
       case "radio": {
         let end = i
         while (end + 1 < entries.length && entries[end + 1].type === "radio") end++
@@ -200,7 +221,7 @@ function renderEntries(entries: MenuEntry[], P: MenuParts): React.ReactNode[] {
         out.push(
           <P.RadioGroup key={key} value={checked < 0 ? "" : String(checked)}>
             {group.map((radio, j) => (
-              <P.RadioItem key={j} value={String(j)} markEnd={markEnd} disabled={radio.disabled} onSelect={() => radio.onSelect()}>
+              <P.RadioItem key={j} value={String(j)} markEnd={markEnd} disabled={radio.disabled} onSelect={() => once(() => radio.onSelect())}>
                 {radio.icon ? <radio.icon aria-hidden="true" /> : markEnd ? <span aria-hidden="true" className="size-3.5 shrink-0" /> : null}
                 <Label text={radio.label} />
                 {radio.shortcut && <ContextMenuShortcut>{radio.shortcut}</ContextMenuShortcut>}

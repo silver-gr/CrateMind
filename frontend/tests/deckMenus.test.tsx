@@ -117,6 +117,8 @@ describe("deck menu: loop and key lock", () => {
     if (loop.type !== "sub") throw new Error("not a submenu");
     expect(labels(loop.entries)).toEqual(["Loop ενεργό", "Μισό μήκος loop (÷2)", "Διπλό μήκος loop (×2)"]);
     expect(find(loop.entries, "Loop ενεργό")).toMatchObject({ type: "check", checked: true });
+    // Every loop entry and «Key lock» carries an icon (the owner, 2026-12-07).
+    for (const entry of [...loop.entries, find(entries, "Key lock")]) expect((entry as { icon?: unknown }).icon).toBeDefined();
     expect(find(entries, "Key lock")).toMatchObject({ type: "check", checked: true });
     expect(find(withControls(controls()), "Key lock")).toMatchObject({ checked: false });
     for (const label of ["Loop ενεργό", "Μισό μήκος loop (÷2)", "Διπλό μήκος loop (×2)"]) select(find(loop.entries, label));
@@ -257,7 +259,7 @@ describe("pad editor and wiring", () => {
   });
 
   test("a disabled check entry shows its reason, as an item does", () => {
-    expect(source("components/ui/context-menu.tsx")).toMatch(/<P\.CheckboxItem[^\n]*>\s*<Label text=\{entry\.label\} \/>\s*\{entry\.disabled && entry\.reason && <ContextMenuReason>\{entry\.reason\}<\/ContextMenuReason>\}/);
+    expect(source("components/ui/context-menu.tsx")).toMatch(/<P\.CheckboxItem[^\n]*>\s*\{Icon && <Icon aria-hidden="true" \/>\}\s*<Label text=\{entry\.label\} \/>\s*\{entry\.disabled && entry\.reason && <ContextMenuReason>\{entry\.reason\}<\/ContextMenuReason>\}/);
   });
 
   test("the context menu's panel is opaque in both themes, other menus untouched", () => {

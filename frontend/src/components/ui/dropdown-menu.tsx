@@ -37,8 +37,8 @@ const PARTS: MenuParts = {
     <DropdownMenuPrimitive.Item data-danger={danger || undefined}
       className={cn(ITEM_CLASS, inset && "pl-8", danger && "text-cm-rose data-[highlighted]:text-cm-rose")} {...props} />
   ),
-  CheckboxItem: ({ children, ...props }) => (
-    <DropdownMenuPrimitive.CheckboxItem className={cn(ITEM_CLASS, MARKED_CLASS)} {...props}><Mark />{children}</DropdownMenuPrimitive.CheckboxItem>
+  CheckboxItem: ({ children, markEnd, ...props }) => (
+    <DropdownMenuPrimitive.CheckboxItem className={cn(ITEM_CLASS, markEnd ? MARKED_END_CLASS : MARKED_CLASS)} {...props}><Mark end={markEnd} />{children}</DropdownMenuPrimitive.CheckboxItem>
   ),
   RadioGroup: props => <DropdownMenuPrimitive.RadioGroup {...props} />,
   RadioItem: ({ children, markEnd, ...props }) => (
