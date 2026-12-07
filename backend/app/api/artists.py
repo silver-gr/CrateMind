@@ -219,6 +219,8 @@ def choose_artist_finding(artist_id: int, req: ArtistReviewChoice, session: Sess
         # A genre set by hand needs no finding: an artist that was never researched (no AI model configured, or
         # one track) gets its review row here, so the choice is confirmed like any other and research skips it.
         by_hand = profile is not None and review is None and req.choice == "manual"
+        # «Διόρθωση» on a confirmed card: the hand choice again, on an artist that is already confirmed.
+        corrected = req.choice == "manual" and _confirmed(review)
         if profile is None or (review is None and not by_hand):
             raise HTTPException(404, "Artist comparison not found.")
         # With a review row or without one (the old compare run wrote a "skipped" row for every placeholder):
@@ -250,10 +252,12 @@ def choose_artist_finding(artist_id: int, req: ArtistReviewChoice, session: Sess
             profile.last_enriched_at = datetime.now(UTC)
         elif req.choice == "manual":
             profile.primary_subgenre = req.subgenre.strip()
-            if by_hand:
+            if by_hand or corrected:
                 known = normalize_artist_genre(profile.primary_subgenre)
                 if known:
                     profile.primary_subgenre = known
+                # A correction drops the old genre's scene cluster, also for a genre outside the list.
+                if known or corrected:
                     profile.scene_cluster = genre_scene_cluster(known)
             if review.candidate_json:
                 candidate = json.loads(review.candidate_json)

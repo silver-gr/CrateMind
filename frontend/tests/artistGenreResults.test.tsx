@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ARTIST_GENRES, canSetGenreByHand, genreChoices, getLunaGenreResult, isUnknownArtist } from "../src/lib/artistGenreResults";
+import { ARTIST_GENRES, canCorrectGenre, canSetGenreByHand, genreChoices, genrePickerStart, getLunaGenreResult, isUnknownArtist } from "../src/lib/artistGenreResults";
 import { ArtistGenreByHand } from "../src/components/ArtistGenreByHand";
 import { readFileSync } from "node:fs";
 import { ArtistGenreResultCard } from "../src/components/ArtistGenreResultCard";
@@ -202,4 +202,45 @@ test("a genre is set by hand on an artist without a finding, with no AI model", 
   const page = readFileSync(new URL("../src/pages/Artists.tsx", import.meta.url), "utf8");
   expect(page).toContain('canSetGenreByHand(artist, therapy) && <ArtistGenreByHand');
   expect(page).toContain('onGenre={genre => choose(artist.id, "manual", genre)}');
+});
+
+test("«Διόρθωση» on a confirmed card opens the same picker on the present genre", () => {
+  const bare: ArtistProfile = { id: 8, normalized_name: "set", canonical_name: "Set", track_count: 3, needs_review: false };
+  const confirmed: ArtistProfile = { ...bare, primary_subgenre: "Forest", confirmed: true, confirmed_genre: "Forest", review: { state: "confirmed", current: bare, confirmed_choice: "manual" } };
+  expect(canCorrectGenre(confirmed, false)).toBe(true);
+  expect(canCorrectGenre(confirmed, true)).toBe(false); // therapy has no genre work
+  expect(canCorrectGenre({ ...confirmed, confirmed: undefined }, false)).toBe(true); // read from the review row
+  expect(canCorrectGenre(bare, false)).toBe(false); // not confirmed: «Ορισμός είδους» instead
+  expect(canCorrectGenre({ ...confirmed, placeholder: true }, false)).toBe(false);
+  expect(canCorrectGenre({ ...confirmed, normalized_name: "unknown artist" }, false)).toBe(false);
+  // Exactly one of the two hand controls, never both.
+  for (const row of [bare, confirmed]) expect(canSetGenreByHand(row, false) !== canCorrectGenre(row, false)).toBe(true);
+
+  expect(genrePickerStart("Forest")).toEqual({ genre: "Forest", custom: "" });
+  expect(genrePickerStart("Psydub")).toEqual({ genre: "Psydub", custom: "" }); // a retired genre is offered while it is the present one
+  expect(genrePickerStart(" Dub Techno ")).toEqual({ genre: "other", custom: "Dub Techno" });
+  expect(genrePickerStart(null)).toEqual({ genre: "", custom: "" });
+
+  const closed = renderToStaticMarkup(<ArtistGenreByHand current="Forest" onConfirm={() => {}} />);
+  expect(closed).toContain("Διόρθωση");
+  expect(closed).not.toContain("Ορισμός είδους");
+  expect(closed).not.toContain("<form");
+
+  // A research card the owner confirmed: «Διόρθωση» only when the page allows it.
+  const row = artist();
+  row.review!.state = "confirmed";
+  row.review!.confirmed_choice = "candidate";
+  row.research = research();
+  row.primary_subgenre = "Forest";
+  const result = getLunaGenreResult(row)!;
+  const card = (canCorrect: boolean) => renderToStaticMarkup(<ArtistGenreResultCard artist={row} result={result} canCorrect={canCorrect} onLibrary={() => {}} onConfirm={() => {}} />);
+  expect(card(true)).toContain("Διόρθωση");
+  expect(card(true)).toContain("Επιβεβαιωμένο · δεν το αλλάζει νέα έρευνα");
+  expect(card(true)).not.toContain("Επιβεβαίωση είδους");
+  expect(card(false)).not.toContain("Διόρθωση");
+
+  const page = readFileSync(new URL("../src/pages/Artists.tsx", import.meta.url), "utf8");
+  expect(page).toContain("canCorrect={canCorrectGenre(artist, therapy)}");
+  expect(page).toContain("canCorrectGenre(artist, therapy) && <ArtistGenreByHand current={artist.confirmed_genre}");
+  expect(page).toContain('row?.review?.state === "confirmed" && choice !== "manual"');
 });

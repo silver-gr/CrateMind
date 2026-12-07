@@ -15,6 +15,13 @@ export function genreChoices(current: string | null | undefined): string[] {
   return current && !ARTIST_GENRES.some(genre => genre === current) && isKnownGenre(current) ? [...ARTIST_GENRES, current] : [...ARTIST_GENRES];
 }
 
+/** Where the picker opens: on the present genre (a listed one chosen, any other written under «Άλλο είδος»), or empty. */
+export function genrePickerStart(current: string | null | undefined): { genre: string; custom: string } {
+  const present = current?.trim() || "";
+  if (!present) return { genre: "", custom: "" };
+  return genreChoices(present).includes(present) ? { genre: present, custom: "" } : { genre: "other", custom: present };
+}
+
 export interface ArtistGenreResult {
   research: ArtistResearch;
   primaryGenre: string | null;
@@ -33,6 +40,12 @@ export function isUnknownArtist(row: ArtistProfile): boolean {
  *  `placeholder`; the route refuses it) is not an artist. */
 export function canSetGenreByHand(row: ArtistProfile, therapy: boolean): boolean {
   return !therapy && !row.placeholder && !isUnknownArtist(row) && !(row.confirmed ?? row.review?.state === "confirmed");
+}
+
+/** «Διόρθωση» on a confirmed card: the same picker, the present genre chosen, written as a hand choice. Never in
+ *  therapy, never on a placeholder credit (the route refuses it). */
+export function canCorrectGenre(row: ArtistProfile, therapy: boolean): boolean {
+  return !therapy && !row.placeholder && !isUnknownArtist(row) && (row.confirmed ?? row.review?.state === "confirmed");
 }
 
 function usableResearch(research: ArtistResearch | null | undefined): research is ArtistResearch {

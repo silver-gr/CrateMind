@@ -23,7 +23,7 @@ import { EmptyLibraryGate } from "../components/EmptyLibrary";
 import { canAcceptArtistCandidate } from "../components/ArtistResearchEvidence";
 import { ArtistGenreResultCard } from "../components/ArtistGenreResultCard";
 import { ArtistEnrichmentProgress } from "../components/ArtistEnrichmentProgress";
-import { canSetGenreByHand, getLunaGenreResult, isUnknownArtist } from "../lib/artistGenreResults";
+import { canCorrectGenre, canSetGenreByHand, getLunaGenreResult, isUnknownArtist } from "../lib/artistGenreResults";
 import { ArtistGenreByHand } from "../components/ArtistGenreByHand";
 import { isConfirmedArtist } from "../lib/libraryArtists";
 import type { ArtistProfile } from "../lib/types";
@@ -166,7 +166,8 @@ export default function Artists() {
   async function choose(id: number, choice: "candidate" | "current" | "manual", genre?: string) {
     if (!capabilities.artist_enrichment) return;
     const row = rows.find(row => row.id === id);
-    if (row?.review?.state === "confirmed" || (choice === "candidate" && !canAcceptArtistCandidate(row?.review?.candidate, row?.review?.state))) return;
+    // A confirmed artist takes only the hand choice again («Διόρθωση»).
+    if ((row?.review?.state === "confirmed" && choice !== "manual") || (choice === "candidate" && !canAcceptArtistCandidate(row?.review?.candidate, row?.review?.state))) return;
     setSavingReview(true);
     try {
       await api.chooseArtistFinding(id, choice, genre);
@@ -337,6 +338,7 @@ export default function Artists() {
                 artist={artist}
                 result={result}
                 disabled={savingReview || therapy}
+                canCorrect={canCorrectGenre(artist, therapy)}
                 onLibrary={() => openLibrary(artist.canonical_name)}
                 onConfirm={(choice, genre) => choose(artist.id, choice, genre)}
               /> : <PlainArtistCard artist={artist} confirmed={confirmed} therapy={therapy} onLibrary={() => openLibrary(artist.canonical_name)}
@@ -396,6 +398,7 @@ function PlainArtistCard({ artist, confirmed, therapy, onLibrary, disabled, onGe
       {confirmed && genre && <p className="mt-4 break-words text-lg font-semibold text-cm-text">{genre}</p>}
       <p className={confirmed && genre ? "mt-1 text-xs text-cm-cyan" : "mt-3 text-xs text-cm-muted"}>{line}</p>
       {canSetGenreByHand(artist, therapy) && <ArtistGenreByHand disabled={disabled} onConfirm={onGenre} />}
+      {canCorrectGenre(artist, therapy) && <ArtistGenreByHand current={artist.confirmed_genre} disabled={disabled} onConfirm={onGenre} />}
     </GlassPanel>
   );
 }

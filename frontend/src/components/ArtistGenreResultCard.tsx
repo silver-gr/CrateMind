@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import type { ArtistProfile } from "../lib/types";
 import { genreChoices, type ArtistGenreResult } from "../lib/artistGenreResults";
 import { ArtistResearchEvidence, safeArtistSourceUrl } from "./ArtistResearchEvidence";
+import { ArtistGenreByHand } from "./ArtistGenreByHand";
 import { GlassPanel } from "./ui/GlassPanel";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -11,13 +12,15 @@ interface ArtistGenreResultCardProps {
   artist: ArtistProfile;
   result: ArtistGenreResult;
   disabled?: boolean;
+  /** «Διόρθωση» on a confirmed card (the page passes `canCorrectGenre`). */
+  canCorrect?: boolean;
   onLibrary: () => void;
   onConfirm: (choice: "candidate" | "current" | "manual", genre?: string) => void | Promise<void>;
 }
 
 const confidenceGreek: Record<string, string> = { high: "υψηλή", medium: "μέτρια", low: "χαμηλή" };
 
-export function ArtistGenreResultCard({ artist, result, disabled, onLibrary, onConfirm }: ArtistGenreResultCardProps) {
+export function ArtistGenreResultCard({ artist, result, disabled, canCorrect, onLibrary, onConfirm }: ArtistGenreResultCardProps) {
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -61,7 +64,10 @@ export function ArtistGenreResultCard({ artist, result, disabled, onLibrary, onC
         {!result.confirmed && result.choice === "candidate" && result.confidence && <p className="text-xs text-cm-faint">Βεβαιότητα έρευνας: {confidenceGreek[result.confidence]}</p>}
       </div>
 
-      {result.confirmed ? <p className="mt-4 text-xs text-cm-cyan">Επιβεβαιωμένο · δεν το αλλάζει νέα έρευνα</p> : !artist.review ? <p className="mt-4 text-xs text-cm-muted">Εύρημα έρευνας</p> : <div className="mt-4">
+      {result.confirmed ? <>
+        <p className="mt-4 text-xs text-cm-cyan">Επιβεβαιωμένο · δεν το αλλάζει νέα έρευνα</p>
+        {canCorrect && <ArtistGenreByHand current={artist.confirmed_genre ?? result.primaryGenre} disabled={disabled} onConfirm={genre => onConfirm("manual", genre)} />}
+      </> : !artist.review ? <p className="mt-4 text-xs text-cm-muted">Εύρημα έρευνας</p> : <div className="mt-4">
         {!editing ? <div className="flex flex-wrap gap-2">
           {canConfirm ? <>
             <Button size="sm" disabled={locked} onClick={() => confirm(result.choice)}>Επιβεβαίωση είδους</Button>

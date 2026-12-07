@@ -207,3 +207,59 @@ def test_a_placeholder_credit_never_takes_a_genre(client, db):
     served = {item['normalized_name']: item['placeholder'] for item in client.get('/api/artists').json()}
     assert served['real'] is False and all(served[name] is True for name in rows)
     assert client.get(f'/api/artists/{skipped.id}').json()['placeholder'] is True
+
+
+def test_a_confirmed_genre_is_corrected_by_hand(client, db, monkeypatch):
+    """«Διόρθωση»: the hand choice again on a confirmed artist keeps it confirmed, keeps a model's finding and its
+    sources, drops the old genre's scene cluster, and the tracks' default sub-genre follows."""
+    from sqlmodel import select
+
+    from app.models import AuditLog
+    from app.services.artist_intelligence import confirmed_substyles
+    monkeypatch.setattr('app.services.llm_client.is_configured', lambda: False)
+    # Set by hand first, then corrected.
+    hand = ArtistProfile(normalized_name='hand', canonical_name='Hand', track_count=3)
+    db.add(hand); db.commit()
+    assert client.post(f'/api/artists/{hand.id}/review', json={'choice': 'manual', 'subgenre': 'Hi-Tech'}).status_code == 200
+    assert confirmed_substyles(db, ['hand']) == {'hand': 'hi-tech'}
+    body = client.post(f'/api/artists/{hand.id}/review', json={'choice': 'manual', 'subgenre': 'forest'}).json()
+    assert body['primary_subgenre'] == 'Forest' and body['scene_cluster'] == 'forest'
+    assert body['confirmed'] is True and body['confirmed_genre'] == 'Forest' and body['research_pending'] is False
+    db.expire_all()
+    review = db.get(ArtistReview, hand.id)
+    assert review.state == 'confirmed' and review.confirmed_choice == 'manual' and review.candidate_json is None
+    assert confirmed_substyles(db, ['hand']) == {'hand': 'forest'}
+    # A genre outside the list is kept as written and leaves no scene cluster of the old genre behind.
+    body = client.post(f'/api/artists/{hand.id}/review', json={'choice': 'manual', 'subgenre': ' Dub Techno '}).json()
+    assert body['primary_subgenre'] == 'Dub Techno' and body['scene_cluster'] == 'unknown / mixed'
+    assert body['confirmed_genre'] == 'Dub Techno'
+    db.expire_all()
+    assert confirmed_substyles(db, ['hand']) == {'hand': 'Dub Techno'}
+    assert len(db.exec(select(AuditLog).where(AuditLog.entity_id == hand.id)).all()) == 3
+
+    # A model's finding the owner confirmed: the correction keeps the finding, its sources and the numbers.
+    found = ArtistProfile(normalized_name='found', canonical_name='Found', track_count=4, typical_bpm_min=145)
+    db.add(found); db.commit()
+    db.add(ArtistReview(artist_id=found.id, baseline_json='{}', state='ready', candidate_json=json.dumps(candidate())))
+    db.commit()
+    assert client.post(f'/api/artists/{found.id}/review', json={'choice': 'candidate'}).json()['primary_subgenre'] == 'Hi-Tech'
+    body = client.post(f'/api/artists/{found.id}/review', json={'choice': 'manual', 'subgenre': 'Darkpsy'}).json()
+    assert body['primary_subgenre'] == 'Darkpsy' and body['scene_cluster'] == 'darkpsy'
+    assert body['research']['sources'][0]['url'] == 'https://example.org/artist'
+    assert body['research']['status'] == 'classified' and body['research']['manual_genre'] == 'Darkpsy'
+    assert body['typical_bpm_min'] == 145 and body['confirmed'] is True
+    db.expire_all()
+    review = db.get(ArtistReview, found.id)
+    assert review.state == 'confirmed' and review.confirmed_choice == 'manual'
+    assert json.loads(review.candidate_json)['primary_subgenre'] == 'Hi-Tech'  # the finding itself is kept
+    monkeypatch.setattr('app.services.artist_genre_research.research_artist', lambda *a: candidate(genre='Psycore'))
+    assert enrich_artist_profiles(db, force=True)['processed'] == 0
+
+    # A placeholder an older build confirmed is still refused.
+    va = ArtistProfile(normalized_name='various artists', canonical_name='Various Artists', track_count=9, primary_subgenre='Forest')
+    db.add(va); db.commit()
+    db.add(ArtistReview(artist_id=va.id, baseline_json='{}', state='confirmed', confirmed_choice='manual', confirmed_at=datetime.now(UTC)))
+    db.commit()
+    assert client.post(f'/api/artists/{va.id}/review', json={'choice': 'manual', 'subgenre': 'Darkpsy'}).status_code == 409
+    db.expire_all()
+    assert db.get(ArtistProfile, va.id).primary_subgenre == 'Forest'
