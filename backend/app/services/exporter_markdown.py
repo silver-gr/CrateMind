@@ -7,7 +7,7 @@ from ..models import DJSet, Track, TrackDJProfile
 from . import export_names
 from .musical_key import to_camelot
 from .recommender import shown_key
-from .taste_profile import ENERGY_BAND_NAMES, ROLE_LABEL, band_of, role_parts
+from .taste_profile import ENERGY_BAND_NAMES, OLD_ROLE_LABEL, ROLE_LABEL, band_of, role_parts
 from .tempo import effective_bpm
 
 
@@ -28,14 +28,14 @@ def _fmt_total(seconds: float | None) -> str:
 
 
 def _rating(prof: TrackDJProfile | None) -> str:
-    """« — Ρόλος: άνοιγμα — Ενέργεια: ώθηση» for a DJ profile row: an offered role in Greek, an older one as its
-    stored word, the energy as its band's name; each part only when rated."""
+    """« — Ρόλος: άνοιγμα — Ενέργεια: ώθηση» for a DJ profile row: an offered or an older role in the app's Greek
+    (a word the app does not know as stored), the energy as its band's name; each part only when rated."""
     if prof is None:
         return ""
     parts = []
     roles = role_parts(prof.set_role)
     if roles:
-        parts.append(f"Ρόλος: {', '.join(ROLE_LABEL.get(role, role) for role in roles)}")
+        parts.append(f"Ρόλος: {', '.join(ROLE_LABEL.get(role) or OLD_ROLE_LABEL.get(role, role) for role in roles)}")
     band = band_of("energy", prof.energy)
     if band is not None:
         parts.append(f"Ενέργεια: {ENERGY_BAND_NAMES[band - 1]}")

@@ -12,7 +12,7 @@ from sqlmodel import select
 from app.models import DJSet, Facet, Tag, Track, TrackDJProfile, TrackTag
 from app.services import names_show
 from app.services.musical_key import CALIBRATED_KEY_METHODS
-from app.services.taste_profile import ENERGY_BAND_NAMES, ROLE_LABEL
+from app.services.taste_profile import ENERGY_BAND_NAMES, OLD_ROLE_LABEL, ROLE_LABEL
 from app.services.exporter_csv import _COLUMNS, HEADERS, export_csv
 from app.services.exporter_markdown import export_markdown
 
@@ -143,9 +143,10 @@ def test_the_key_source_is_resolve_keys_own_word(db, tmp_path):
 
 
 def test_a_dj_set_report_names_each_tracks_role_and_energy_band(tmp_path):
-    """In the DJ profile (`dj` given) a line ends with the role in Greek (an older role as its stored word) and the
-    energy band's name, each only when rated; without `dj` (therapy) the lines are as before."""
-    tracks = [Track(id=i, absolute_path=f"/{i}.wav", artist="Act", title=f"T{i}", duration=60) for i in range(1, 7)]
+    """In the DJ profile (`dj` given) a line ends with the role in Greek (an older role too; a word the app does not
+    know as stored) and the energy band's name, each only when rated; without `dj` (therapy) the lines are as
+    before."""
+    tracks = [Track(id=i, absolute_path=f"/{i}.wav", artist="Act", title=f"T{i}", duration=60) for i in range(1, 8)]
     dj = {
         1: TrackDJProfile(track_id=1, set_role="opener", energy=8),
         2: TrackDJProfile(track_id=2, set_role="peak", energy=0),  # an older role; a stored 0 is the lowest band
@@ -153,22 +154,26 @@ def test_a_dj_set_report_names_each_tracks_role_and_energy_band(tmp_path):
         4: TrackDJProfile(track_id=4, energy=10),
         5: TrackDJProfile(track_id=5, darkness=9),  # rated, but no role and no energy
         6: None,  # no profile row
+        7: TrackDJProfile(track_id=7, set_role="builder, mystery"),  # an older role and a word no list knows
     }
     lines = export_markdown(DJSet(title="Set"), tracks, tmp_path / "s.md", dj=dj).read_text("utf-8").splitlines()[4:]
     assert [line.split(" (1:00)")[1] for line in lines] == [
-        " — Ρόλος: άνοιγμα — Ενέργεια: ώθηση", " — Ρόλος: peak — Ενέργεια: ηρεμία", " — Ρόλος: γέφυρα, ανάσα",
-        " — Ενέργεια: αιχμή", "", ""]
+        " — Ρόλος: άνοιγμα — Ενέργεια: ώθηση", " — Ρόλος: κορύφωση — Ενέργεια: ηρεμία", " — Ρόλος: γέφυρα, ανάσα",
+        " — Ενέργεια: αιχμή", "", "", " — Ρόλος: χτίσιμο, mystery"]
     therapy = export_markdown(DJSet(title="Set"), tracks, tmp_path / "t.md").read_text("utf-8").splitlines()[4:]
     assert all(line.endswith("(1:00)") for line in therapy)
 
 
 def test_the_reports_role_and_band_words_are_the_apps():
-    """ROLE_LABEL and ENERGY_BAND_NAMES in taste_profile.py are twins of ROLE_LABEL and BANDS.energy in
-    lib/tasteProfile.ts."""
+    """ROLE_LABEL, OLD_ROLE_LABEL and ENERGY_BAND_NAMES in taste_profile.py are twins of ROLE_LABEL, OLD_ROLE_LABEL
+    and BANDS.energy in lib/tasteProfile.ts."""
     source = (FRONTEND / "tasteProfile.ts").read_text(encoding="utf-8")
     roles = re.search(r"export const ROLE_LABEL: Record<RoleValue, string> = \{(.*?)\n\};", source, re.S)
     assert roles, "ROLE_LABEL not found in tasteProfile.ts"
     assert dict(re.findall(r"^\s*(\w+): \"([^\"]+)\",", roles.group(1), re.M)) == ROLE_LABEL
+    old = re.search(r"export const OLD_ROLE_LABEL: Record<OldRoleValue, string> = \{(.*?)\n\};", source, re.S)
+    assert old, "OLD_ROLE_LABEL not found in tasteProfile.ts"
+    assert dict(re.findall(r"^\s*(\w+): \"([^\"]+)\",", old.group(1), re.M)) == OLD_ROLE_LABEL
     energy = re.search(r"\n  energy: \[(.*?)\n  \],", source, re.S)
     assert energy, "BANDS.energy not found in tasteProfile.ts"
     assert tuple(re.findall(r'\{ name: "([^"]+)"', energy.group(1))) == ENERGY_BAND_NAMES

@@ -56,9 +56,11 @@ ROLE_VALUES = ("opener", "bridge", "reset", "closer")       # offered
 OLD_ROLE_VALUES = ("peak", "builder", "afterhours")         # kept on a track that has one, never offered
 VOICE_VALUES = ("none", "samples", "vocal")
 FLOOR_RISK_VALUES = ("risky", "ok")
-# The DJ profile's Greek for an offered role and for the energy bands (lowest first), for the Markdown set report.
-# Twins of ROLE_LABEL and BANDS.energy in lib/tasteProfile.ts (tests/test_export_greek.py compares them).
+# The DJ profile's Greek for an offered role, an older role and the energy bands (lowest first), for the Markdown
+# set report. Twins of ROLE_LABEL, OLD_ROLE_LABEL and BANDS.energy in lib/tasteProfile.ts (tests/test_export_greek.py
+# compares them).
 ROLE_LABEL = {"opener": "άνοιγμα", "bridge": "γέφυρα", "reset": "ανάσα", "closer": "κλείσιμο"}
+OLD_ROLE_LABEL = {"peak": "κορύφωση", "builder": "χτίσιμο", "afterhours": "afterhours"}
 ENERGY_BAND_NAMES = ("ηρεμία", "ζέσταμα", "ροή", "ώθηση", "αιχμή")
 
 

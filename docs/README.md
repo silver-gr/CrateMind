@@ -400,8 +400,8 @@ the fixed columns, says where that key comes from in the same stored words:
 (`analyzed+djay`); it is empty for a track without a key. The Markdown set report
 prints that shown key too, with «?» after it when the app marks it uncertain
 («5A?»; a tag or a key you picked by hand never is). In the DJ profile each of its
-lines also names the track's set role («Ρόλος: άνοιγμα»; an older role as its
-stored word) and energy band («Ενέργεια: ώθηση»), each only when rated; a therapy
+lines also names the track's set role («Ρόλος: άνοιγμα»; an older role in the
+app's Greek too) and energy band («Ενέργεια: ώθηση»), each only when rated; a therapy
 library's report names neither.
 
 ## External tools
