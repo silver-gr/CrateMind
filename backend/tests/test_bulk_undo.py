@@ -88,6 +88,18 @@ def test_an_edit_that_changes_nothing_has_no_batch(client):
         assert session.execute(select(func.count()).select_from(AuditLog)).scalar_one() == 0
 
 
+def test_the_edit_counts_the_tracks_it_changed_as_the_undo_does(client):
+    ids = _tracks(4, profile={"energy": 8})
+    others = _tracks(2, title="Other {i}", profile={"energy": 5})
+    r = _batch(client, {"track_ids": ids + others, "profile": {"energy": 8}})
+    body = r.json()
+    assert body["updated"] == 6 and body["track_ids"] == ids + others  # the scope, as before
+    assert body["changed"] == 2
+    assert _undo(client, body["batch_id"]).json()["restored"] == 2
+    unchanged = _batch(client, {"track_ids": ids, "profile": {"energy": 8}}).json()
+    assert unchanged["changed"] == 0 and unchanged["batch_id"] is None
+
+
 def test_later_hand_edits_survive_the_undo(client):
     t1, t2, t3 = _tracks(3, profile={"energy": 5})
     value = _purpose_value()

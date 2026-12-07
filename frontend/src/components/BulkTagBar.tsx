@@ -141,7 +141,7 @@ export function BulkTagBar({
       const result = await api.batchEdit(withDryRun(preview.request, false));
       // A write that changed something is a batch, and its toast can take it back; one that changed nothing has none.
       const batchId = result.batch_id;
-      toast.success(bulkAppliedText(result.updated), batchId == null ? undefined : {
+      toast.success(bulkAppliedText(result.changed ?? result.updated), batchId == null ? undefined : {
         duration: BULK_UNDO_MS,
         action: { label: "Αναίρεση", onClick: () => void undoBulkEdit(batchId, () => applied.current(picked)) },
       });

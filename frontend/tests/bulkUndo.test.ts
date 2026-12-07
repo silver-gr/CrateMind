@@ -17,6 +17,7 @@ describe("bulk edit undo", () => {
   test("the words: tracks put back, and tracks where a later change stayed", () => {
     expect(bulkAppliedText(1)).toBe("Ενημερώθηκε 1 κομμάτι");
     expect(bulkAppliedText(20000)).toBe("Ενημερώθηκαν 20.000 κομμάτια");
+    expect(bulkAppliedText(0)).toBe("Δεν άλλαξε κανένα κομμάτι: είχαν ήδη αυτές τις τιμές.");
     expect(bulkUndoneText(result(1, 0))).toEqual({ message: "Αναιρέθηκε η μαζική αλλαγή σε 1 κομμάτι" });
     expect(bulkUndoneText(result(1200, 0))).toEqual({ message: "Αναιρέθηκε η μαζική αλλαγή σε 1.200 κομμάτια" });
     expect(bulkUndoneText(result(3, 1)).description).toBe("Σε 1 κομμάτι κάποιες τιμές έμειναν όπως είναι, γιατί άλλαξαν μετά.");
@@ -63,6 +64,8 @@ describe("bulk edit undo", () => {
     expect(bar).toContain('batchId == null ? undefined : {');
     expect(bar).toContain('action: { label: "Αναίρεση", onClick: () => void undoBulkEdit(batchId, () => applied.current(picked)) }');
     expect(bar).toContain("duration: BULK_UNDO_MS");
+    // The edit counts the tracks it changed, as the undo does; an older backend without `changed` gives the scope.
+    expect(bar).toContain("bulkAppliedText(result.changed ?? result.updated)");
     expect(BULK_UNDO_MS).toBeGreaterThanOrEqual(6000);
   });
 

@@ -62,6 +62,7 @@ def run_batch(session: Session, req: BatchProfileUpdate) -> dict:
         return {"updated": 0, "matched": len(ids), "replaced": replaced, "dry_run": True}
 
     header: AuditLog | None = None
+    changed = 0
     try:
         for track_id in ids:
             change = _apply_profile(session, track_id, req.profile, bulk=True) if profile else None
@@ -71,6 +72,7 @@ def run_batch(session: Session, req: BatchProfileUpdate) -> dict:
             replaced += len(diff.replaced)
             if change is None and not diff.changed:
                 continue
+            changed += 1
             before, after = dict(change["before"]) if change else {}, dict(change["after"]) if change else {}
             if diff.removed or diff.replaced:
                 before["tags_removed"] = diff.removed + diff.replaced
@@ -95,9 +97,10 @@ def run_batch(session: Session, req: BatchProfileUpdate) -> dict:
         session.rollback()
         raise
     # The scope's ids let the page announce the written profile to the decks without listing the tracks again
-    # (frontend api.batchEdit); a query's tracks may no longer match it after the write.
+    # (frontend api.batchEdit); a query's tracks may no longer match it after the write. `changed` counts the
+    # tracks the write changed (one audit row each), which the edit's toast names; `updated` stays the scope.
     return {"updated": len(ids), "matched": len(ids), "replaced": replaced, "dry_run": False, "track_ids": ids,
-            "batch_id": batch_id}
+            "batch_id": batch_id, "changed": changed}
 
 
 # --- undo ---------------------------------------------------------------------

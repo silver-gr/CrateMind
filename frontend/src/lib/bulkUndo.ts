@@ -11,8 +11,10 @@ export const BULK_UNDO_MS = 10_000;
 
 const n = (value: number) => value.toLocaleString("el-GR");
 
-export function bulkAppliedText(updated: number): string {
-  return updated === 1 ? "Ενημερώθηκε 1 κομμάτι" : `Ενημερώθηκαν ${n(updated)} κομμάτια`;
+/** The edit's toast: the tracks the write changed (the backend's `changed`), counted as the undo's toast counts. */
+export function bulkAppliedText(changed: number): string {
+  if (changed === 0) return "Δεν άλλαξε κανένα κομμάτι: είχαν ήδη αυτές τις τιμές.";
+  return changed === 1 ? "Ενημερώθηκε 1 κομμάτι" : `Ενημερώθηκαν ${n(changed)} κομμάτια`;
 }
 
 /** What the undo's toast says: the tracks put back, and the tracks where a later change was left alone. */

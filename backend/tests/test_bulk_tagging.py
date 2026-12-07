@@ -142,7 +142,7 @@ def test_single_value_replace_count_and_dry_run(client):
     assert _snapshot() == before
     r = _batch(client, {"track_ids": [t1, t2, t3], "add_tag_ids": [a]})
     assert r.json() == {"updated": 3, "matched": 3, "replaced": 1, "dry_run": False, "track_ids": [t1, t2, t3],
-                        "batch_id": r.json()["batch_id"]}
+                        "batch_id": r.json()["batch_id"], "changed": 2}  # t1 held «a» already
     with Session(_engine()) as session:
         assert sorted(session.exec(select(TrackTag.tag_id).where(TrackTag.track_id == t3)).all()) == [a]
 

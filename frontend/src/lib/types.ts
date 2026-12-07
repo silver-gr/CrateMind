@@ -216,6 +216,8 @@ export interface BatchEditResult {
   track_ids?: number[];
   /** A real write that changed something: the batch «Αναίρεση» names (lib/bulkUndo.ts); null when nothing changed. */
   batch_id?: number | null;
+  /** A real write only: how many tracks it changed (the edit's toast); `updated` is the scope's size. */
+  changed?: number;
 }
 
 /** POST /api/tracks/batch-profile/{batch_id}/undo. */
