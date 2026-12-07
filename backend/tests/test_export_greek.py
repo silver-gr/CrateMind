@@ -11,6 +11,7 @@ from sqlmodel import select
 
 from app.models import DJSet, Facet, Tag, Track, TrackTag
 from app.services import names_show
+from app.services.musical_key import CALIBRATED_KEY_METHODS
 from app.services.exporter_csv import _COLUMNS, HEADERS, export_csv
 from app.services.exporter_markdown import export_markdown
 
@@ -97,3 +98,21 @@ def test_a_key_picked_by_hand_reaches_both_exports(db, tmp_path):
     assert [(row["Key (tag)"], row["Key"]) for row in rows] == [("Am", "5A"), ("Am", "Am"), ("", "E minor"), ("", "")]
     # The new column is the last of the fixed ones, so no older column moved.
     assert _COLUMNS[-1] == "effective_key" and _COLUMNS.index("key_text") == 8
+
+
+def test_the_set_report_marks_an_uncertain_key(tmp_path):
+    """«?» after the key exactly when the app shows it with the uncertain mark (`musical_key.resolve_key`): an
+    unsure key of CrateMind's own alone, or two apps that differ. A tag or a hand key never carries it."""
+    calibrated = next(iter(CALIBRATED_KEY_METHODS))
+    tracks = [
+        Track(id=1, absolute_path="/a.wav", artist="Act", title="Unsure", key_analyzed="5A",
+              key_analyzed_confidence=0.5, key_analyzed_method=calibrated),
+        Track(id=2, absolute_path="/b.wav", artist="Act", title="Sure", key_analyzed="5A",
+              key_analyzed_confidence=0.9, key_analyzed_method=calibrated),
+        Track(id=3, absolute_path="/c.wav", artist="Act", title="Apart", key_djay="5A", key_traktor="7B"),
+        Track(id=4, absolute_path="/d.wav", artist="Act", title="Tag", key_text="5A", key_djay="7B"),
+        Track(id=5, absolute_path="/e.wav", artist="Act", title="Hand", key_manual="5A", key_djay="7B",
+              key_traktor="9B"),
+    ]
+    text = export_markdown(DJSet(title="Set"), tracks, tmp_path / "s.md").read_text("utf-8")
+    assert [line.rsplit(" — ", 1)[1] for line in text.splitlines()[4:]] == ["5A?", "5A", "7B?", "5A", "5A"]

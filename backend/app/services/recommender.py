@@ -75,7 +75,8 @@ def to_camelot(key_text: Optional[str]) -> Optional[str]:
     return code.lower() if code else None
 
 
-def _shown_key(track: Track):
+def shown_key(track: Track):
+    """The track's shown key with its source and uncertain mark (`musical_key.resolve_key`)."""
     return resolve_key(track.key_text, track.key_djay, track.key_analyzed, track.key_analyzed_confidence,
                        track.key_analyzed_method, track.key_traktor, track.key_manual)
 
@@ -83,13 +84,13 @@ def _shown_key(track: Track):
 def effective_key(track: Track) -> Optional[str]:
     """The key the track shows (musical_key.resolve_key: a key picked by hand, else a tag, else the key two of three
     analyses agree on, ...)."""
-    return _shown_key(track).key
+    return shown_key(track).key
 
 
 def key_weight(track: Track) -> float:
     """How much a track's key counts in key fit: fully for a key shown without the uncertain mark. A marked key
     counts by its confidence when it is CrateMind's own, and by APP_KEY_WEIGHT when it is djay's or Traktor's."""
-    shown = _shown_key(track)
+    shown = shown_key(track)
     if not shown.uncertain:
         return 1.0
     if shown.source == "analyzed":
@@ -590,7 +591,7 @@ def recommend(session: Session, ctx: Context, limit: int = 20) -> list[dict]:
             "bpm": bpm,
             "key": effective_key(track),
             "bpm_is_analyzed": bool(bpm_source(track) and not bpm_source(track).startswith(("metadata", "manual:metadata"))),
-            "key_is_analyzed": _shown_key(track).source not in (None, "metadata", "manual"),
+            "key_is_analyzed": shown_key(track).source not in (None, "metadata", "manual"),
             "energy": prof.energy if prof else None,
             "set_role": prof.set_role if prof else None,
             "vocal_density": prof.vocal_density if prof else None,  # shown as a chip; nothing scores it
