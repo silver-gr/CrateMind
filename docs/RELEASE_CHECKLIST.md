@@ -6,7 +6,7 @@ The gate used for 0.10.0, written down, plus the release-candidate step. A push 
 
 - Nothing new goes in after the release candidate: fixes only.
 - Read the owner's to-validate list (below) and say which items are still untried; the changelog names them.
-- The weekly vulnerability scan (`Dependency vulnerabilities`) is green, or each finding in its summary is explained. Exceptions that cannot reach the app are in `native/src-tauri/osv-scanner.toml`, each with its reason and a review date.
+- The weekly vulnerability scan (`Dependency vulnerabilities`) is green, or each finding in its summary is explained. The exceptions are in `native/src-tauri/osv-scanner.toml`, each with its reason and a review date: either the crate is not built into the app, or (the eight `zip` 8.6.0 advisories, which come with velopack 1.2.161 in the Windows app until a velopack on zip 9 ships) the functions the advisory names are never called. The `zip` entries end on 2027-03-01, sooner than the others.
 - The Developer ID certificate expires on 2027-12-07: renew it before that date, or tags stop building.
 
 ## 1. Release candidate (`X.Y.Z-rc.N`)

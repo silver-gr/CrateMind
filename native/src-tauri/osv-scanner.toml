@@ -1,6 +1,7 @@
 # Read by the weekly scan (.github/workflows/osv-scanner.yml) for Cargo.lock only. Each entry was
-# checked on 2026-12-01 against this lockfile (cargo tree --target all) and does not reach the
-# macOS or Windows app; the dates make each one come back for a look. Everything not listed here
+# checked against this lockfile (cargo tree --target all) and either does not reach the macOS or
+# Windows app or, like the zip block below, reaches it without the affected functions ever being
+# called; the dates make each one come back for a look. Everything not listed here
 # turns the weekly run red.
 
 [[IgnoredVulns]]
@@ -42,3 +43,55 @@ reason = "chrono: unmaintained notice; listed in Cargo.lock but compiled for no 
 id = "RUSTSEC-2026-0594"
 effectiveUntil = 2027-06-01
 reason = "cookie: the repeated nonces are in private (encrypted) cookies, behind the crate's 'private' feature, which tauri does not turn on."
+
+# zip 8.6.0 is built into the Windows app: velopack 1.2.161 (the newest stable release, 2026-12-07)
+# requires zip "8.6" with only the "deflate" feature, so the fixes in zip 9 cannot be taken without a
+# new velopack. Checked on 2026-12-07 against velopack 1.2.161's source and updates.rs: in this process
+# velopack only opens a .nupkg with ZipArchive::new and reads entries by index (the .nuspec manifest,
+# Squirrel.exe) into paths it chooses itself; it never calls ZipArchive::extract, ZipStreamReader or a
+# decrypting reader. The packages it opens are the *-full.nupkg files in the install's packages
+# folder: the one Setup.exe put there, and those it downloaded after checking size and SHA-256
+# (SHA-1 for an older feed) against the feed (this repository's release, or the local folder of
+# the CRATEMIND_UPDATE_TEST_DIR test hook). The install
+# itself is done by Velopack's Update.exe, which is not built from this lockfile. Reviewed sooner than
+# the entries above because the crate is in shipped code: look again for a velopack on zip 9.
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0367"
+effectiveUntil = 2027-03-01
+reason = "zip 8.6.0 (velopack, Windows only): SUID/SGID bits kept by ZipArchive::extract and stream extraction; velopack never calls either, writes one entry to a file it creates itself, and Windows has no such bits."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0368"
+effectiveUntil = 2027-03-01
+reason = "zip 8.6.0 (velopack, Windows only): symlinks created by ZipArchive::extract; velopack never calls it and creates no symlink from an archive in this process."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0369"
+effectiveUntil = 2027-03-01
+reason = "zip 8.6.0 (velopack, Windows only): permissions applied through symlinks by ZipStreamReader::extract and ZipArchive::extract; velopack calls neither."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0429"
+effectiveUntil = 2027-03-01
+reason = "zip 8.6.0 (velopack, Windows only): abort on a symlink entry in ZipArchive::extract; velopack never calls it."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0545"
+effectiveUntil = 2027-03-01
+reason = "zip 8.6.0 (velopack, Windows only): AES entries read with a password; the aes-crypto feature is off (velopack enables only deflate) and no decrypting reader is called."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0546"
+effectiveUntil = 2027-03-01
+reason = "zip 8.6.0 (velopack, Windows only): writes outside the destination through symlinks in ZipArchive::extract; velopack never calls it and writes each entry it reads to a fixed path of its own."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0547"
+effectiveUntil = 2027-03-01
+reason = "zip 8.6.0 (velopack, Windows only): Shrink/Reduce/Implode decoders; the legacy-zip feature is off (velopack enables only deflate)."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0548"
+effectiveUntil = 2027-03-01
+reason = "zip 8.6.0 (velopack, Windows only): ZipStreamReader trusts local-header names; velopack never uses ZipStreamReader and reads entries by their central-directory index."
