@@ -82,20 +82,24 @@ def test_the_set_report_is_greek(tmp_path):
 
 def test_a_key_picked_by_hand_reaches_both_exports(db, tmp_path):
     """The exports print the key the app shows (`recommender.effective_key`): a hand key before the tag, and the
-    analyses for a track without either. The CSV keeps the file's own tag in its own column."""
+    analyses for a track without either, always as a Camelot code (a text no reader takes stays as stored). The
+    CSV keeps the file's own tag, as written, in its own column."""
     hand = Track(absolute_path="/a.wav", artist="Act", title="Hand", key_text="Am", key_manual="5A")
     tagged = Track(absolute_path="/b.wav", artist="Act", title="Tagged", key_text="Am", key_djay="E minor")
     measured = Track(absolute_path="/c.wav", artist="Act", title="Measured", key_djay="E minor", key_traktor="9A")
     bare = Track(absolute_path="/d.wav", artist="Act", title="Bare")
-    tracks = [hand, tagged, measured, bare]
+    odd = Track(absolute_path="/e.wav", artist="Act", title="Odd", key_text="Am/C")
+    tracks = [hand, tagged, measured, bare, odd]
     db.add_all(tracks)
     db.commit()
     text = export_markdown(DJSet(title="Set"), tracks, tmp_path / "s.md").read_text("utf-8")
-    assert text.splitlines()[4:] == ["1. Act — Hand (--:--) — 5A", "2. Act — Tagged (--:--) — Am",
-                                     "3. Act — Measured (--:--) — E minor", "4. Act — Bare (--:--)"]
+    assert text.splitlines()[4:] == ["1. Act — Hand (--:--) — 5A", "2. Act — Tagged (--:--) — 8A",
+                                     "3. Act — Measured (--:--) — 9A", "4. Act — Bare (--:--)",
+                                     "5. Act — Odd (--:--) — Am/C"]
     with export_csv(db, tracks, tmp_path / "t.csv").open(encoding="utf-8-sig", newline="") as handle:
         rows = list(csv.DictReader(handle, delimiter=";"))
-    assert [(row["Key (tag)"], row["Key"]) for row in rows] == [("Am", "5A"), ("Am", "Am"), ("", "E minor"), ("", "")]
+    assert [(row["Key (tag)"], row["Key"]) for row in rows] == [
+        ("Am", "5A"), ("Am", "8A"), ("", "9A"), ("", ""), ("Am/C", "Am/C")]
     # The new column is the last of the fixed ones, so no older column moved.
     assert _COLUMNS[-1] == "effective_key" and _COLUMNS.index("key_text") == 8
 

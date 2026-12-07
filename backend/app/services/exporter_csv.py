@@ -9,6 +9,7 @@ from sqlmodel import Session, select
 
 from ..models import Facet, Tag, Track, TrackDJProfile, TrackTag
 from . import export_names
+from .musical_key import to_camelot
 from .recommender import effective_key
 from .tempo import bpm_source, effective_bpm
 
@@ -18,7 +19,7 @@ _COLUMNS = [
     "weirdness", "mixability", "confidence", "set_role", "transition_role",
     "psy_substyle", "personal_status", "absolute_path", "effective_bpm", "bpm_source",
     "vocal_density", "crowd_risk",  # added last, so no older column moved
-    "effective_key",  # the key the app shows (a key picked by hand first); `key_text` stays the file's own tag
+    "effective_key",  # the key the app shows (a hand key first) as a Camelot code; `key_text` stays the file's tag
 ]
 # The column heads, in the app's own words (the DJ profile's: the exporter does not know the library's profile).
 # Only the heads are Greek, on purpose and until the owner says otherwise: a cell holds the stored value, the one
@@ -82,7 +83,8 @@ def export_csv(session: Session, tracks: list[Track], dest: Path, overwrite: boo
             row["artist"], row["title"] = export_names.of(t, names)
             row["effective_bpm"] = effective_bpm(t)
             row["bpm_source"] = bpm_source(t)
-            row["effective_key"] = effective_key(t)
+            shown = effective_key(t)
+            row["effective_key"] = to_camelot(shown) or shown  # a Camelot code; a text no reader takes as stored
             if prof:
                 for c in _COLUMNS:
                     if hasattr(prof, c) and getattr(prof, c) is not None:

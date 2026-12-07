@@ -393,7 +393,8 @@ role, voice, floor-risk or BPM-source cell reads as the search language writes i
 (`weapon` for «banger», `reset` for «ανάσα»), not as the app shows it. «Key (tag)»
 is the file's own key tag; «Key», the last of the fixed columns, is the key the
 app shows (a key you picked by hand first, then the tag, then the analyses), as
-stored. The Markdown set report prints that shown key too, with «?» after it
+a Camelot code («E minor» is written «9A»; a text that names no key stays as
+written). The Markdown set report prints that shown key too, with «?» after it
 when the app marks it uncertain («5A?»; a tag or a key you picked by hand never is).
 
 ## External tools
