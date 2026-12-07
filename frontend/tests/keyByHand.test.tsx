@@ -54,6 +54,13 @@ describe("a key picked by hand: the pure parts", () => {
     expect(keyChangeText({ value: "8A" }, "5A", "8A", "musical")).toBe("Key με το χέρι: Cm → Am");
   });
 
+  test("a pick of the key already shown names it once; a reset that changes nothing still shows both", () => {
+    expect(keyChangeText({ value: "8A" }, "8A", "8A")).toBe("Key με το χέρι: 8A");
+    expect(keyChangeText({ value: "8A" }, "A minor", "8A")).toBe("Key με το χέρι: 8A");
+    expect(keyChangeText({ value: "8A" }, "8A", "8A", "musical")).toBe("Key με το χέρι: Am");
+    expect(keyChangeText("reset", "8A", "8A")).toBe("Αυτόματο key: 8A → 8A");
+  });
+
   test("a list under a `key:` filter reloads after a key write, one under a `bpm:` filter after a BPM write, as before", () => {
     const key = { key_manual: "5A" }, reset = { key_manual: null }, bpm = { bpm_consensus: 140, bpm_consensus_sources: "manual:octave" };
     for (const query of ["key:8A", "energy:7-9 -key:5A", "KEY:8A,9A"]) {

@@ -20,8 +20,10 @@ export function keyUndoPlan(before: string | null | undefined): KeyAction {
   return before?.trim() ? { value: before.trim() } : "reset";
 }
 
-/** Toast title of a key change: what was done, then the key shown before and the key shown now. */
+/** Toast title of a key change: what was done, then the key shown before and the key shown now. A pick of the key
+ *  already shown (it is still pinned) names that key once («Key με το χέρι: 8A»); a reset always shows both. */
 export function keyChangeText(action: KeyAction, before: string | null | undefined, after: string | null | undefined, format?: KeyFormat): string {
   const what = action === "reset" ? "Αυτόματο key" : "Key με το χέρι";
-  return `${what}: ${formatKey(before, null, format)} → ${formatKey(after, null, format)}`;
+  const from = formatKey(before, null, format), to = formatKey(after, null, format);
+  return action !== "reset" && from === to ? `${what}: ${to}` : `${what}: ${from} → ${to}`;
 }
