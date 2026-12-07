@@ -7,11 +7,12 @@ dark ground bands); resvg draws the logo, glow, rim and shadow layers.
     python3 icon_build.py <out dir> [variant ...]
     python3 icon_build.py --install <out dir>   # also writes the app's icon files
 
-The shipped app icon is «dark» (2026-12-07). From its renders:
-  dark.png          -> native/src-tauri/icons/icon.png, icon.icns, 32x32, 128x128(@2x)
-  dark-web.png      -> icon.ico (16-256), frontend/public/icons/icon-192/512 (also the favicon)
-  dark-bleed.png    -> frontend/public/icons/apple-touch-icon.png (180)
-  dark-maskable.png -> frontend/public/icons/maskable-512.png
+The shipped app icon is SHIP below: «dark-plain» since 2026-12-07 («dark»,
+with the colour in the corners, shipped for a few hours before it). From its renders:
+  <SHIP>.png          -> native/src-tauri/icons/icon.png, icon.icns, 32x32, 128x128(@2x)
+  <SHIP>-web.png      -> icon.ico (16-256), frontend/public/icons/icon-192/512 (also the favicon)
+  <SHIP>-bleed.png    -> frontend/public/icons/apple-touch-icon.png (180)
+  <SHIP>-maskable.png -> frontend/public/icons/maskable-512.png
 Small sizes are Lanczos downscales of the 1024 renders; .icns via iconutil, .ico via ImageMagick.
 """
 import math
@@ -362,11 +363,14 @@ def build(name, v, kind="mac"):
     return img
 
 
+SHIP = "dark-plain"  # the variant that goes into the app
+
+
 def install(out):
-    """Write the shipped «dark» renders into the app (see the table above)."""
+    """Write the shipped variant's renders into the app (see the table above)."""
     repo = Path(__file__).resolve().parents[3]
     work = Path(tempfile.mkdtemp())
-    im = {k: Image.open(out / f"dark{k}.png").convert("RGBA") for k in ("", "-web", "-bleed", "-maskable")}
+    im = {k: Image.open(out / f"{SHIP}{k}.png").convert("RGBA") for k in ("", "-web", "-bleed", "-maskable")}
 
     def sz(img, n):
         return img if img.size[0] == n else img.resize((n, n), Image.LANCZOS, reducing_gap=3.0)
@@ -403,8 +407,8 @@ for name, v in VARIANTS.items():
     build(name, v)
     print("built", name)
 for kind in ("web", "bleed", "maskable"):
-    if not ONLY or "dark" in ONLY:
-        build(f"dark-{kind}", VARIANTS["dark"], kind)
-        print("built", f"dark-{kind}")
+    if not ONLY or SHIP in ONLY:
+        build(f"{SHIP}-{kind}", VARIANTS[SHIP], kind)
+        print("built", f"{SHIP}-{kind}")
 if INSTALL:
     install(OUT)
