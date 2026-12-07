@@ -13,6 +13,7 @@ import {
   readGuide,
   REPOSITORY_BLOB,
 } from "../src/lib/firstSteps";
+import { REPOSITORY } from "../src/lib/appInfo";
 import { GLOSSARY_ALL } from "../src/lib/glossary";
 import { guideLink, headingId, parseBlocks, parseInline, plainText, type Block, type Inline } from "../src/lib/guideMarkdown";
 
@@ -224,5 +225,12 @@ describe("where it opens from", () => {
     expect(lib).toContain(`const FIRST_STEPS_JS: &str = "window.dispatchEvent(new Event('cm:first-steps'))";`);
     expect(lib).toContain('MenuItem::with_id(app, "first-steps", "Πρώτα βήματα", true, None::<&str>)');
     expect(src("lib/firstSteps.ts")).toContain('const FIRST_STEPS_EVENT = "cm:first-steps";');
+  });
+
+  test("one repository address: the guide's links and the About window both build on appInfo's REPOSITORY", () => {
+    expect(REPOSITORY_BLOB).toBe(`${REPOSITORY}/blob/main/`);
+    for (const file of ["components/AboutDialog.tsx", "components/FirstStepsDialog.tsx", "lib/firstSteps.ts"]) {
+      expect(src(file)).not.toContain("github.com/");
+    }
   });
 });

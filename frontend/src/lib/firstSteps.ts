@@ -1,12 +1,13 @@
 // «Πρώτα βήματα»: the guide of docs/FIRST_STEPS.md, shown in a window of the app (components/FirstStepsDialog.tsx).
 // The file is read at build time, so the window always says what the guide says: there is no second copy to keep in step.
 import source from "../../../docs/FIRST_STEPS.md?raw";
+import { REPOSITORY } from "./appInfo";
 import { parseBlocks, type Block, type Inline } from "./guideMarkdown";
 
 export const FIRST_STEPS_SOURCE: string = source;
 
 /** Where the guide's links to other files of the repository open (outside the app, in the browser). */
-export const REPOSITORY_BLOB = "https://github.com/silver-gr/CrateMind/blob/main/";
+export const REPOSITORY_BLOB = `${REPOSITORY}/blob/main/`;
 
 export interface FirstStepsGuide {
   /** The file's own title («Πρώτα βήματα»), the window's title. */

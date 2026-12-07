@@ -5,7 +5,7 @@ import { Dialog, DialogOverlay, DialogPortal, DIALOG_CLOSE_CLASS } from "./ui/di
 import { AnimatedNumber } from "./ui/AnimatedNumber";
 import { BrandMark } from "./layout/Sidebar";
 import { api } from "../lib/api";
-import { APP_COMMIT, APP_VERSION, onAboutRequest, runtimeLabel } from "../lib/appInfo";
+import { APP_COMMIT, APP_VERSION, onAboutRequest, REPOSITORY, runtimeLabel } from "../lib/appInfo";
 import { MAXIMIZER_BUILT } from "../lib/audio/maximizer";
 import { isDesktopRuntime, LOGS_HELP, openLogsFolder } from "../lib/desktopRuntime";
 import { toast } from "sonner";
@@ -13,7 +13,6 @@ import { Tip } from "./ui/tooltip";
 import { cn } from "../lib/cn";
 import { Activity, ArrowUpRight, Boxes, KeyRound, Layers, ShieldCheck, SlidersHorizontal, Waypoints, X } from "../lib/icons";
 
-const REPOSITORY = "https://github.com/silver-gr/CrateMind";
 const LINKS = [
   { label: "Πηγαίος κώδικας", href: REPOSITORY },
   { label: "Τι νέο υπάρχει", href: `${REPOSITORY}/releases` },

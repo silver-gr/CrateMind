@@ -2,6 +2,9 @@
 
 /** The app version, from frontend/package.json at build time ("" outside a Vite build, e.g. unit tests). */
 export const APP_VERSION = typeof __APP_VERSION__ !== "undefined" && __APP_VERSION__ ? __APP_VERSION__ : "";
+/** The repository on GitHub: the About window's links and the «Πρώτα βήματα» window's links to other files. */
+export const REPOSITORY = "https://github.com/silver-gr/CrateMind";
+
 /** Short git commit of the build, with "+" for uncommitted changes; "" when the build had no git. */
 export const APP_COMMIT = typeof __APP_COMMIT__ !== "undefined" && __APP_COMMIT__ ? __APP_COMMIT__ : "";
 
