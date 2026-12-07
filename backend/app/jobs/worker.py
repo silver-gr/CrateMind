@@ -762,6 +762,9 @@ def active_analyze_job_id() -> int | None:
         return None
 
 
+ANALYSIS_MONITOR = "analysis-monitor"  # the thread that waits for the analysis child (tests join it by name)
+
+
 def _monitor_analyze_process(process: mp.Process, job_id: int, engine: Engine, reservation=None,
                              plan_path: Optional[str] = None, scoped: bool = False) -> None:
     global _analysis_process, _analysis_job_id, _analysis_engine, _analysis_plan_path
@@ -838,7 +841,7 @@ def start_analyze(job_id: int, force: bool = False, limit: Optional[int] = None,
         try:
             threading.Thread(
                 target=_monitor_analyze_process, args=(process, job_id, engine, reservation, plan_path),
-                kwargs={"scoped": scoped}, daemon=True,
+                kwargs={"scoped": scoped}, daemon=True, name=ANALYSIS_MONITOR,
             ).start()
         except RuntimeError:
             logger.exception("analysis_monitor_start_failed job_id=%s", job_id)

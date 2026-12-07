@@ -50,8 +50,51 @@ from app.config import Settings  # noqa: E402
 
 Settings.model_config["env_file"] = None
 
+import threading
+import time
+
 import pytest
 from sqlmodel import Session
+
+
+@pytest.fixture(autouse=True)
+def _background_work_ends_with_its_test():
+    """The app's background work (job threads, the analysis child and the thread that waits for it, the
+    «Καθαρά ονόματα» queue) runs on daemon threads that end with the app's process. Here every test shares
+    one process, so work a test leaves running carries on into later tests and reaches their database
+    through the shared engine: a names run written into another test's database, or `get_engine()` called
+    while the `db` fixture swaps the engine, which rebuilds it on the previous test's file and leaves the
+    next test with rows it never inserted. So each test ends what it started."""
+    yield
+    _end_background_work()
+
+
+def _end_background_work(timeout: float = 30.0) -> None:
+    import app.db as dbmod
+    from app.jobs import worker
+    from app.services import names_store
+
+    engine = dbmod._engine  # as the test's own teardown left it (None after `db` and `client`)
+    for process in (worker._analysis_process, worker._scan_analysis_process):
+        if process is not None and process.is_alive():
+            process.terminate()  # its monitor or scan thread records the end and is joined below
+    deadline = time.monotonic() + timeout
+    while True:
+        names_store._reset_queue()  # nothing waits, so the dispatcher's next turn ends it
+        with worker.submission_lock:
+            threads = list(worker._active_threads.values())
+        threads += [t for t in threading.enumerate() if t.name == worker.ANALYSIS_MONITOR]
+        threads.append(names_store._dispatcher)
+        alive = [t for t in threads if t is not None and t.is_alive()]
+        if not alive:
+            break
+        if time.monotonic() >= deadline:
+            pytest.fail(f"background work still running {timeout:.0f} s after its test: {[t.name for t in alive]}")
+        for thread in alive:  # a finished job or analysis may queue a names run: the next turn takes that too
+            thread.join(max(0.0, deadline - time.monotonic()))
+    if dbmod._engine is not engine:  # a joined thread made one on the finished test's database
+        dbmod._engine.dispose()
+        dbmod._engine = engine
 
 
 @pytest.fixture

@@ -27,7 +27,7 @@ uv run pytest                                      # all tests
 uv run pytest tests/test_search.py::test_name      # one test; -k <keyword> by keyword
 ```
 
-Backend tests are hermetic: `tests/conftest.py` clears `CRATEMIND_*`, sets `NO_CRATEMIND_ENV_FILE=1` and points every data path (including djay sources) at throwaway temp paths. Keep it that way; never let a test resolve the developer `.env`, the live dataset or djay files.
+Backend tests are hermetic: `tests/conftest.py` clears `CRATEMIND_*`, sets `NO_CRATEMIND_ENV_FILE=1` and points every data path (including djay sources) at throwaway temp paths. Keep it that way; never let a test resolve the developer `.env`, the live dataset or djay files. Its autouse `_background_work_ends_with_its_test` ends each test's background work before the next (it terminates the analysis children, empties the names queue and joins the job threads, the analysis monitor and the names dispatcher): work left running reached the next tests' databases through the shared engine and failed them now and then on rows they never inserted. A new kind of background thread that reaches the database must be joined there too.
 
 Frontend (React 19, TypeScript, Vite 8, Tailwind v4, bun):
 
