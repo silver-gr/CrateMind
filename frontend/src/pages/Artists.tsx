@@ -14,7 +14,6 @@ import { useMediaQuery } from "../lib/useMediaQuery";
 import { dealColumns } from "../lib/masonry";
 import { copyText } from "../lib/clipboard";
 import { artistMenuEntries } from "../lib/menus/artistMenu";
-import type { MenuSource } from "../lib/menus/entries";
 import { ActionContextMenu } from "../components/ui/context-menu";
 import { GlassPanel } from "../components/ui/GlassPanel";
 import { SmartChip } from "../components/ui/SmartChip";
@@ -25,6 +24,7 @@ import { ArtistGenreResultCard } from "../components/ArtistGenreResultCard";
 import { ArtistEnrichmentProgress } from "../components/ArtistEnrichmentProgress";
 import { canCorrectGenre, canSetGenreByHand, getLunaGenreResult, isPlaceholderArtist } from "../lib/artistGenreResults";
 import { ArtistGenreByHand } from "../components/ArtistGenreByHand";
+import { OneTrackArtists } from "../components/OneTrackArtists";
 import { isConfirmedArtist } from "../lib/libraryArtists";
 import type { ArtistProfile } from "../lib/types";
 import { Input } from "@/components/ui/input";
@@ -171,7 +171,8 @@ export default function Artists() {
     setSavingReview(true);
     try {
       await api.chooseArtistFinding(id, choice, genre);
-      await load();
+      // A one-track artist («1 κομμάτι», only a hand genre) lives in its own list: reload that one.
+      await (row ? load() : single.load());
       toast.success("Η επιλογή επιβεβαιώθηκε");
     } catch (e) {
       toast.error((e as Error).message);
@@ -315,7 +316,8 @@ export default function Artists() {
         {(oneTrack ? !single.loaded : loading) ? (
           <LoadingLine label="Φόρτωση καλλιτεχνών…" className="py-20" />
         ) : oneTrack ? (
-          <OneTrackArtists rows={single.rows} error={single.error} therapy={therapy} onLibrary={openLibrary} menu={artistMenu} />
+          <OneTrackArtists rows={single.rows} error={single.error} therapy={therapy} onLibrary={openLibrary} menu={artistMenu}
+            disabled={savingReview} onGenre={(artist, genre) => choose(artist.id, "manual", genre)} />
         ) : <>
           {filtered.length === 0 && (rows.length === 0 && !query.trim() ? (
             // No artist at all: an empty library says how to add music; a library with tracks needs its list built.
@@ -400,37 +402,5 @@ function PlainArtistCard({ artist, confirmed, therapy, onLibrary, disabled, onGe
       {canSetGenreByHand(artist, therapy) && <ArtistGenreByHand disabled={disabled} onConfirm={onGenre} />}
       {canCorrectGenre(artist, therapy) && <ArtistGenreByHand current={artist.confirmed_genre} disabled={disabled} onConfirm={onGenre} />}
     </GlassPanel>
-  );
-}
-
-/** «1 κομμάτι»: the artists with one track, a plain list (name, the one track, a genre once confirmed), never researched.
- *  Each row opens the artist in the Library; rows off screen skip layout (`content-visibility`), as in the panel. */
-function OneTrackArtists({ rows, error, therapy, onLibrary, menu }: {
-  rows: ArtistProfile[]; error: string | null; therapy: boolean; onLibrary: (name: string) => void;
-  menu: MenuSource<string>;
-}) {
-  if (error) return <EmptyState icon={Tags} title="Δεν φορτώθηκαν οι καλλιτέχνες με ένα κομμάτι">{error}</EmptyState>;
-  if (rows.length === 0) return <EmptyState icon={Tags} title="Δεν υπάρχουν καλλιτέχνες με ένα κομμάτι">Δοκίμασε το φίλτρο Όλα ή άλλαξε την αναζήτηση.</EmptyState>;
-  return (
-    <ActionContextMenu menu={menu} rowSelector="[data-artist-name]" pick={row => row.dataset.artistName}>
-      <GlassPanel strong className="p-2">
-        <ul aria-label="Καλλιτέχνες με ένα κομμάτι" className="space-y-px">
-          {rows.map(row => {
-            const genre = therapy ? null : row.confirmed_genre;
-            return (
-              <li key={row.id} className="[contain-intrinsic-size:auto_40px] [content-visibility:auto]">
-                <button type="button" data-artist-name={row.canonical_name} title={`${row.canonical_name} στα Αρχεία`}
-                  onClick={() => onLibrary(row.canonical_name)}
-                  className="flex min-h-9 w-full cursor-pointer items-center gap-3 rounded-md px-2.5 py-1.5 text-left transition-[background-color] duration-150 hover:bg-cm-contrast/5 active:bg-cm-contrast/8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cm-cyan/60">
-                  <span className="min-w-0 flex-1 truncate text-ui leading-5 font-medium text-cm-text">{row.canonical_name}</span>
-                  {genre && <span className="max-w-[40%] shrink-0 truncate text-xs text-cm-muted">{genre}</span>}
-                  <span className="shrink-0 font-mono text-2xs tabular-nums text-cm-faint">1 κομμάτι</span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </GlassPanel>
-    </ActionContextMenu>
   );
 }

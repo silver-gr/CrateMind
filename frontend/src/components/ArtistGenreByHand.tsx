@@ -6,9 +6,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 
 /** «Ορισμός είδους» on an artist without a research finding: pick a genre of the list, or write another, and
  *  confirm it. It needs no AI model; the confirmed genre is kept by every later research run. With `current` it is
- *  «Διόρθωση» on a confirmed card: the picker opens on the present genre, and confirming it unchanged writes nothing. */
-export function ArtistGenreByHand({ current, disabled, onConfirm }: {
+ *  «Διόρθωση» on a confirmed card: the picker opens on the present genre, and confirming it unchanged writes nothing.
+ *  `compact` is a row of the «1 κομμάτι» list: a 24 px button beside the row, whose form takes the row's whole width
+ *  under it (the row wraps), and `name` names the artist in the button's accessible name. */
+export function ArtistGenreByHand({ current, disabled, onConfirm, compact = false, name }: {
   current?: string | null; disabled?: boolean; onConfirm: (genre: string) => void | Promise<void>;
+  compact?: boolean; name?: string;
 }) {
   const present = current?.trim() || "";
   const choices = genreChoices(present || null);
@@ -40,10 +43,12 @@ export function ArtistGenreByHand({ current, disabled, onConfirm }: {
     } finally { setSaving(false); }
   }
 
+  const action = present ? "Διόρθωση" : "Ορισμός είδους";
   return (
-    <div className="mt-3" data-genre-by-hand>
+    <div className={compact ? "shrink-0 has-[form]:basis-full has-[form]:px-2.5 has-[form]:pb-2" : "mt-3"} data-genre-by-hand>
       {!editing ? (
-        <Button variant="outline" size="sm" disabled={locked} aria-expanded={false} aria-controls={editorId} onClick={open}>{present ? "Διόρθωση" : "Ορισμός είδους"}</Button>
+        <Button variant="outline" size={compact ? "xs" : "sm"} disabled={locked} aria-expanded={false} aria-controls={editorId}
+          aria-label={name ? `${action}: ${name}` : undefined} onClick={open}>{action}</Button>
       ) : (
         <form id={editorId} className="space-y-2" onSubmit={event => { event.preventDefault(); if (selectedGenre && selectedGenre !== present && !locked) void confirm(); }}>
           <label htmlFor={`${editorId}-genre`} className="block text-xs text-cm-muted">Μουσικό είδος</label>

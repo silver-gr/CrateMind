@@ -263,3 +263,46 @@ def test_a_confirmed_genre_is_corrected_by_hand(client, db, monkeypatch):
     assert client.post(f'/api/artists/{va.id}/review', json={'choice': 'manual', 'subgenre': 'Darkpsy'}).status_code == 409
     db.expire_all()
     assert db.get(ArtistProfile, va.id).primary_subgenre == 'Forest'
+
+
+def test_a_one_track_artist_takes_a_genre_by_hand(client, db, monkeypatch):
+    """«1 κομμάτι»: an artist with one track takes a genre by hand and a «Διόρθωση», stays in the one-track list
+    (the two-or-more lists and their counts do not change), and research still never takes it."""
+    from app.services.artist_intelligence import confirmed_substyles, research_again_pending, research_pending
+    monkeypatch.setattr('app.services.llm_client.is_configured', lambda: False)
+    solo = ArtistProfile(normalized_name='solo', canonical_name='Solo', track_count=1)
+    pair = ArtistProfile(normalized_name='pair', canonical_name='Pair', track_count=2)
+    va = ArtistProfile(normalized_name='various artists', canonical_name='Various Artists', track_count=1)
+    db.add(solo); db.add(pair); db.add(va); db.commit()
+    stats_before = client.get('/api/artists/stats').json()
+
+    body = client.post(f'/api/artists/{solo.id}/review', json={'choice': 'manual', 'subgenre': 'forest'}).json()
+    assert body['primary_subgenre'] == 'Forest' and body['scene_cluster'] == 'forest'
+    assert body['confirmed'] is True and body['confirmed_genre'] == 'Forest' and body['research_pending'] is False
+    assert confirmed_substyles(db, ['solo']) == {'solo': 'forest'}
+    # Corrected afterwards, as on a card.
+    body = client.post(f'/api/artists/{solo.id}/review', json={'choice': 'manual', 'subgenre': 'Darkpsy'}).json()
+    assert body['confirmed_genre'] == 'Darkpsy' and body['scene_cluster'] == 'darkpsy'
+    db.expire_all()
+    review = db.get(ArtistReview, solo.id)
+    assert review.state == 'confirmed' and review.confirmed_choice == 'manual'
+
+    # It stays in «1 κομμάτι», marked confirmed; the two-or-more list and the counts are as before.
+    single = client.get('/api/artists', params={'min_track_count': 1, 'max_track_count': 1, 'limit': 0}).json()
+    row = next(item for item in single if item['id'] == solo.id)
+    assert row['confirmed'] is True and row['confirmed_genre'] == 'Darkpsy' and row['review']['state'] == 'confirmed'
+    main = client.get('/api/artists', params={'min_track_count': 2, 'limit': 0}).json()
+    assert [item['id'] for item in main] == [pair.id]
+    assert client.get('/api/artists/stats').json() == stats_before
+
+    # Research and «Νέα έρευνα για όλους» never take a one-track artist.
+    profile = db.get(ArtistProfile, solo.id)
+    assert research_pending(profile, review) is False and research_again_pending(profile, review, 'any-model') is False
+    seen = []
+    monkeypatch.setattr('app.services.artist_genre_research.research_artist', lambda p, *a: seen.append(p['id']) or candidate())
+    enrich_artist_profiles(db, force=True)
+    assert solo.id not in seen and pair.id in seen
+
+    # A one-track placeholder credit is still refused.
+    assert client.post(f'/api/artists/{va.id}/review', json={'choice': 'manual', 'subgenre': 'Forest'}).status_code == 409
+    assert db.get(ArtistReview, va.id) is None

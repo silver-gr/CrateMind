@@ -4,6 +4,7 @@ import { ARTIST_GENRES, canCorrectGenre, canSetGenreByHand, genreChoices, genreP
 import { ArtistGenreByHand } from "../src/components/ArtistGenreByHand";
 import { readFileSync } from "node:fs";
 import { ArtistGenreResultCard } from "../src/components/ArtistGenreResultCard";
+import { OneTrackArtists } from "../src/components/OneTrackArtists";
 import type { ArtistProfile, ArtistResearch } from "../src/lib/types";
 
 const research = (status: ArtistResearch["status"] = "classified"): ArtistResearch => ({
@@ -243,6 +244,39 @@ test("«Διόρθωση» on a confirmed card opens the same picker on the pres
   expect(page).toContain("canCorrect={canCorrectGenre(artist, therapy)}");
   expect(page).toContain("canCorrectGenre(artist, therapy) && <ArtistGenreByHand current={artist.confirmed_genre}");
   expect(page).toContain('row?.review?.state === "confirmed" && choice !== "manual"');
+});
+
+test("«1 κομμάτι»: a one-track artist takes a genre by hand and a «Διόρθωση», and stays in its list", () => {
+  const solo: ArtistProfile = { id: 21, normalized_name: "solo", canonical_name: "Solo", track_count: 1, needs_review: false };
+  const set: ArtistProfile = { id: 22, normalized_name: "set", canonical_name: "Set", track_count: 1, needs_review: false,
+    primary_subgenre: "Forest", confirmed: true, confirmed_genre: "Forest", review: { state: "confirmed", current: solo, confirmed_choice: "manual" } };
+  const va: ArtistProfile = { id: 23, normalized_name: "various artists", canonical_name: "Various Artists", track_count: 1, needs_review: false, placeholder: true };
+  const list = (therapy: boolean) => renderToStaticMarkup(
+    <OneTrackArtists rows={[solo, set, va]} error={null} therapy={therapy} onLibrary={() => {}} menu={{ entries: () => [] }} onGenre={async () => {}} />);
+  const html = list(false);
+  // One hand control per real artist, named for screen readers; none on a placeholder credit.
+  expect(html).toContain('aria-label="Ορισμός είδους: Solo"');
+  expect(html).toContain('aria-label="Διόρθωση: Set"');
+  expect(html).not.toContain("Various Artists</span>Ορισμός");
+  expect(html.match(/data-genre-by-hand/g)?.length).toBe(2);
+  // The confirmed genre is marked as such, in the row; no form is open until a press.
+  expect(html).toContain('<span class="sr-only">Επιβεβαιωμένο είδος: </span>Forest');
+  expect(html).not.toContain("<form");
+  // Therapy has no genre work: no control and no genre.
+  const quiet = list(true);
+  expect(quiet).not.toContain("data-genre-by-hand");
+  expect(quiet).not.toContain("Επιβεβαιωμένο είδος");
+  // The row that opens the Library is a button of its own; the genre control is never inside it.
+  expect(html).not.toMatch(/<button[^>]*data-artist-name[^>]*>(?:(?!<\/button>).)*<button/);
+
+  const compact = renderToStaticMarkup(<ArtistGenreByHand compact name="Solo" onConfirm={() => {}} />);
+  expect(compact).toContain("has-[form]:basis-full");
+  expect(compact).not.toContain("mt-3");
+
+  // The page hands the list its write, and reloads the list that holds the artist.
+  const page = readFileSync(new URL("../src/pages/Artists.tsx", import.meta.url), "utf8");
+  expect(page).toContain('onGenre={(artist, genre) => choose(artist.id, "manual", genre)}');
+  expect(page).toContain("await (row ? load() : single.load());");
 });
 
 test("every placeholder card says it holds tracks without a known artist, read from the backend's flag only", () => {
