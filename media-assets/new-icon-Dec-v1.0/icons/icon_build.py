@@ -7,8 +7,8 @@ dark ground bands); resvg draws the logo, glow, rim and shadow layers.
     python3 icon_build.py <out dir> [variant ...]
     python3 icon_build.py --install <out dir>   # also writes the app's icon files
 
-The shipped app icon is SHIP below: «dark-plain» since 2026-12-07 («dark»,
-with the colour in the corners, shipped for a few hours before it). From its renders:
+The shipped app icon is SHIP below: «dark-original» since 2026-12-07 (before
+it, that same day, «dark» and then «dark-plain», drawn from the traced SVG). From its renders:
   <SHIP>.png          -> native/src-tauri/icons/icon.png, icon.icns, 32x32, 128x128(@2x)
   <SHIP>-web.png      -> icon.ico (16-256), frontend/public/icons/icon-192/512 (also the favicon)
   <SHIP>-bleed.png    -> frontend/public/icons/apple-touch-icon.png (180)
@@ -262,6 +262,12 @@ VARIANTS = {
         defs="", logo=ink_logo, width=LOGO_W, glow=None,
         rim=("#ffffff", 1.0, 0.6), hairline=0.10, shadow=0.28,
     ),
+    "light-original": dict(  # the original glyph on the light corners backdrop (2026-12-07)
+        bg=("#ffffff", "#e8e8ee", (0.35, 1.0)),
+        corners=[(100, 100, 500, "#7fe6ff", 0.30), (924, 924, 500, "#d9a6ff", 0.32)],
+        defs="", logo=lambda: "", width=LOGO_W, glow=None, glyph=True,
+        rim=("#ffffff", 1.0, 0.6), hairline=0.10, shadow=0.28,
+    ),
     "light-corners": dict(
         bg=("#ffffff", "#e8e8ee", (0.35, 1.0)),
         corners=[(100, 100, 500, "#7fe6ff", 0.30), (924, 924, 500, "#d9a6ff", 0.32)],
@@ -405,7 +411,7 @@ def build(name, v, kind="mac"):
     return img
 
 
-SHIP = "dark-plain"  # the variant that goes into the app
+SHIP = "dark-original"  # the variant that goes into the app
 
 
 def install(out):
