@@ -141,15 +141,18 @@ def describe(settings=None) -> dict:
 
 
 def _store(root: Path, value: str | None) -> None:
-    from ..desktop_runtime.config import read_config
+    from ..desktop_runtime.config import _write_lock, read_config
     from ..desktop_runtime.preferences import atomic_json
 
-    config = read_config(root)
-    if value is None:
-        config.pop(CONFIG_KEY, None)
-    else:
-        config[CONFIG_KEY] = value
-    atomic_json(root / CONFIG_FILE, config)
+    # The one lock of every desktop-config.json writer (desktop_runtime/config.patch_config takes it too), so a choice
+    # made while the music folders change never drops their change, nor they this key. Order: `_lock`, then this one.
+    with _write_lock:
+        config = read_config(root)
+        if value is None:
+            config.pop(CONFIG_KEY, None)
+        else:
+            config[CONFIG_KEY] = value
+        atomic_json(root / CONFIG_FILE, config)
 
 
 def refuse_while_recording() -> None:

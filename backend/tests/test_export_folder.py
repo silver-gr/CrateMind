@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import threading
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -284,6 +285,47 @@ def test_a_music_folder_added_inside_the_chosen_folder_stops_exports_there(tmp_p
         assert refused.status_code == 422
         assert refused.json()["detail"] == export_folder.HOLDS_MUSIC.format(music=outside / "New music")
         assert sorted(os.listdir(outside)) == ["New music"]
+
+
+def test_every_writer_of_the_desktop_config_reads_and_writes_it_under_one_lock(tmp_path, monkeypatch):
+    """A choice made while the music folders change never drops their change, nor they the choice: the export folder
+    and patch_config both read and write desktop-config.json under desktop_runtime.config._write_lock."""
+    import app.desktop_runtime.config as desktop_config
+
+    root, _music, _resting = _dataset(tmp_path)
+    chosen = tmp_path / "Exports"
+    chosen.mkdir()
+    real = desktop_config.read_config
+    with _launch(monkeypatch, root) as (_client, _shell):
+        settings = cfg.get_settings()
+
+        # The choice waits while another writer holds the lock, and writes once it is free.
+        answer: dict = {}
+        choosing = threading.Thread(target=lambda: answer.update(export_folder.choose(chosen, settings)))
+        with desktop_config._write_lock:
+            choosing.start()
+            choosing.join(0.3)
+            assert choosing.is_alive()
+            assert export_folder.CONFIG_KEY not in json.loads((root / "desktop-config.json").read_text())
+        choosing.join(10)
+        assert not choosing.is_alive() and answer["chosen"] is True
+
+        # Each writer reads the file it rewrites under the lock (a read before it could write back a stale copy).
+        held: list[bool] = []
+
+        def spy(where):
+            held.append(desktop_config._write_lock.locked())
+            return real(where)
+
+        monkeypatch.setattr(desktop_config, "read_config", spy)
+        patch_config(root, {"library_roots": real(root)["library_roots"]})
+        assert held == [True]
+        assert real(root)[export_folder.CONFIG_KEY] == str(chosen.resolve())  # the folders' change kept the choice
+        held.clear()
+        export_folder.reset(settings)
+        assert held == [True]
+        assert export_folder.CONFIG_KEY not in real(root)
+        assert [item["root_key"] for item in real(root)["library_roots"]] == ["on", "off"]
 
 
 def test_the_web_runner_keeps_its_own_folder(tmp_path, monkeypatch):

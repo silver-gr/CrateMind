@@ -8,6 +8,7 @@ import {
   CHANGE_FOLDER,
   DEFAULT_FOLDER,
   EXPORT_FOLDER_LABEL,
+  EXPORT_REPLACES,
   exportFolderAway,
   exportFolderHelp,
   exportFolderMoved,
@@ -90,6 +91,18 @@ describe("the words", () => {
     expect(exportFolderMoved(OWN, OWN)).toBeNull();
     expect(exportFolderMoved(OWN, CHOSEN)).toBe(
       `Οι επόμενες εξαγωγές και εγγραφές γράφονται στο /Volumes/Gig/Sets. Ό,τι γράφτηκε ως τώρα έμεινε στο ${OWN.path}.`);
+  });
+
+  test("help says that an export replaces its own file of the same name and a recording never replaces one", () => {
+    for (const folder of [null, OWN, CHOSEN]) expect(exportFolderHelp(folder)).toContain(EXPORT_REPLACES);
+    expect(render({ folder: CHOSEN })).toContain(EXPORT_REPLACES);
+    // What the words say, in the code: every export the pages ask for replaces its file, and a recording's file is
+    // only ever opened as a new one. A change to either side must change the words.
+    for (const page of ["frontend/src/pages/Settings.tsx", "frontend/src/pages/SetBuilder.tsx",
+      "frontend/src/pages/Dashboard.tsx", "frontend/src/components/library/LibrarySets.tsx"]) {
+      expect(read(page)).toContain("overwrite: true");
+    }
+    expect(read("backend/app/services/recorder.py")).toContain('open(path, "xb")');
   });
 
   test("the backend's refusal names the way-back button by its label (services/export_folder.py)", () => {
