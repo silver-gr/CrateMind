@@ -314,15 +314,18 @@ export default function TopBar() {
             The tiers below were measured for the wider 50 px word and are kept: the smaller word only leaves more room. Each
             size is its own EchoText, since the echoes' reach is in pixels; the hidden one has no box and does nothing. */}
         <div aria-hidden data-top-bar-wordmark className={cn("pointer-events-none flex shrink-0 items-center px-0.5", WORDMARK_TIERS.any)}>
-          <span data-wordmark-size="large" className={cn("cm-wordmark-big", WORDMARK_TIERS.large)}>
+          <span data-wordmark-size="large" className={cn("cm-wordmark-big inline-flex items-center gap-[8px]", WORDMARK_TIERS.large)}>
             <EchoText text="CrateMind" pinned still={reduceMotion} mode="both" direction="right" echoes={6} offset={9} lag={0.24} fade={0.7} blur={4}
               cursorRadius={280} duration={900} clickBurst={false} echoColors={["var(--cm-cyan)", "var(--cm-violet)"]}
               fontSize="inherit" fontWeight="inherit" className="cm-wordmark-type leading-none" faceClassName="cm-wordmark" />
-            {/* The version on the word's baseline, in the readouts' mono (the owner, 2026-12-07), above the echoes that
-                trail under it. Only beside the large word: with «v1.0 rc.1» the two are 259 px by the fonts' metrics,
-                inside the 258 px (plus padding) the tiers were measured for; the small word has no room for it. */}
+            {/* The version as a small chip in the violet the word's gradient ends on, in the readouts' mono (the owner,
+                2026-12-07), above the echoes that trail under it. It is centred on the word's 36 px box, which is where
+                Geist's capitals sit (5.2 to 30.8 px), never on a baseline: EchoText's box gives none to align with, and the
+                first try, a plain label on the baseline, fell to the box's bottom. Only beside the large word: with
+                «v1.0-rc.1» the two are about 264 px by the fonts' metrics, the room the tiers were measured for (258 px
+                plus padding); the small word has no room for it. */}
             {WORDMARK_VERSION && (
-              <span data-wordmark-version className="relative z-[1] ml-[10px] font-mono text-xs font-medium tracking-tight text-cm-muted">
+              <span data-wordmark-version className="relative z-[1] inline-flex h-[18px] items-center rounded-[5px] border border-cm-violet/30 bg-cm-violet/12 px-[5px] font-mono text-2xs font-medium leading-none tracking-tight text-cm-violet">
                 {WORDMARK_VERSION}
               </span>
             )}
