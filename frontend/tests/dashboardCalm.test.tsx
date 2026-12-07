@@ -9,6 +9,13 @@ const page = read("pages/Dashboard.tsx");
 
 afterEach(() => forgetShownNumbers());
 
+test("the header has no slogan under its title (the owner's answer of 2026-12-07)", () => {
+  expect(page).not.toContain("πριν χαθεί η στιγμή");
+  const header = page.slice(page.indexOf("<PageHeader"), page.indexOf("actions=", page.indexOf("<PageHeader")));
+  expect(header).toContain('title="Πίνακας"');
+  expect(header).not.toContain("subtitle=");
+});
+
 test("the stat tiles are plain toned numbers: no sheen, and each remembers its number", () => {
   expect(page).not.toMatch(/t\.key === "tracks" \|\| t\.key === "weapons"/);
   expect(page).toContain("value={t.value}");

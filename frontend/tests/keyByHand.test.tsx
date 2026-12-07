@@ -54,11 +54,12 @@ describe("a key picked by hand: the pure parts", () => {
     expect(keyChangeText({ value: "8A" }, "5A", "8A", "musical")).toBe("Key με το χέρι: Cm → Am");
   });
 
-  test("a pick of the key already shown names it once; a reset that changes nothing still shows both", () => {
+  test("a pick of the key already shown names it once, and so does a reset that changes nothing", () => {
     expect(keyChangeText({ value: "8A" }, "8A", "8A")).toBe("Key με το χέρι: 8A");
     expect(keyChangeText({ value: "8A" }, "A minor", "8A")).toBe("Key με το χέρι: 8A");
     expect(keyChangeText({ value: "8A" }, "8A", "8A", "musical")).toBe("Key με το χέρι: Am");
-    expect(keyChangeText("reset", "8A", "8A")).toBe("Αυτόματο key: 8A → 8A");
+    expect(keyChangeText("reset", "8A", "8A")).toBe("Αυτόματο key: 8A");
+    expect(keyChangeText("reset", "8A", "A minor", "musical")).toBe("Αυτόματο key: Am");
   });
 
   test("a list under a `key:` filter reloads after a key write, one under a `bpm:` filter after a BPM write, as before", () => {

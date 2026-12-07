@@ -34,6 +34,10 @@ describe("screen names", () => {
     expect(words("/library?tab=sets")).toContain("playlists");
     expect(entry("/library?tab=crates").label).toBe("Crates");
     expect(words("/library?tab=crates")).toContain("memory crates");
+    // The owner's answer of 2026-12-07: the nav caption is «Αξιολόγηση»; the page keeps its name and «Tagging» still finds it.
+    expect(entry("/tag").label).toBe("Χαρακτηρισμός tracks");
+    expect(words("/tag")).toEqual(["αξιολόγηση", "tagging"]);
+    expect(read("../src/components/layout/Sidebar.tsx")).toContain('{ to: "/tag", label: "Χαρακτηρισμός tracks", short: "Αξιολόγηση",');
   });
 
   test("the palette, the switcher and the Mac menu read one name per view", () => {

@@ -62,7 +62,7 @@ const GROUPS: Group[] = [
     heading: "Εργαλεία DJ",
     tools: true,
     items: [
-      { to: "/tag", label: "Χαρακτηρισμός tracks", short: "Tagging", icon: Tags },
+      { to: "/tag", label: "Χαρακτηρισμός tracks", short: "Αξιολόγηση", icon: Tags },
       { to: "/sets", label: "Χτίσιμο set", short: "Sets", icon: ListMusic },
     ],
   },

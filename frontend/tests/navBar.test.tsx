@@ -58,7 +58,7 @@ describe("auto-hide's trigger edge", () => {
 
 const groups: NavBarGroup[] = [
     { items: [{ to: "/dashboard", label: "Πίνακας", short: "Πίνακας", icon: Search }] },
-    { items: [{ to: "/tag", label: "Χαρακτηρισμός tracks", short: "Tagging", icon: Search }, { to: "/names", label: "Καθαρισμός ονομάτων", short: "Ονόματα", icon: Search }] },
+    { items: [{ to: "/tag", label: "Χαρακτηρισμός tracks", short: "Αξιολόγηση", icon: Search }, { to: "/names", label: "Καθαρισμός ονομάτων", short: "Ονόματα", icon: Search }] },
   ];
 const html = renderToString(<MemoryRouter initialEntries={["/tag"]}><NavBar groups={groups} position="left" autoHide={false} onSearch={() => {}} /></MemoryRouter>);
 
@@ -66,7 +66,7 @@ describe("what the bar draws", () => {
   test("pinned on the left it is a column as wide as the strip, with every page's short caption and full name", () => {
     expect(html).toContain('data-nav-bar="left"');
     expect(html).toContain(`width:${NAV_BAR_WIDTH}px`);
-    for (const short of ["Πίνακας", "Tagging", "Ονόματα", "Αναζήτηση"]) expect(html).toContain(`>${short}</span>`);
+    for (const short of ["Πίνακας", "Αξιολόγηση", "Ονόματα", "Αναζήτηση"]) expect(html).toContain(`>${short}</span>`);
     expect(html).not.toContain("Μενού");
     expect(html).toContain('aria-label="Χαρακτηρισμός tracks"');
     // No tooltip on an item, not even the native one: the caption names the page (the owner, 2026-12-03).
@@ -79,7 +79,7 @@ describe("what the bar draws", () => {
     // The bottom bar is a portal (nothing on the server), so its items are rendered as the bar renders them there.
     const bottom = renderToString(<MemoryRouter initialEntries={["/tag"]}><NavBarEntries groups={groups} vertical={false} onSearch={() => {}} /></MemoryRouter>);
     expect(readFileSync(new URL("../src/components/layout/NavBar.tsx", import.meta.url), "utf8")).toContain('const vertical = position !== "bottom";');
-    for (const short of ["Πίνακας", "Tagging", "Ονόματα", "Αναζήτηση"]) expect(bottom).not.toContain(`>${short}</span>`);
+    for (const short of ["Πίνακας", "Αξιολόγηση", "Ονόματα", "Αναζήτηση"]) expect(bottom).not.toContain(`>${short}</span>`);
     for (const name of ["Πίνακας", "Χαρακτηρισμός tracks", "Καθαρισμός ονομάτων"]) {
       expect(bottom).toContain(`aria-label="${name}"`);
       expect(bottom).toContain(`data-tip="${name}"`);
@@ -118,7 +118,7 @@ describe("what the bar draws", () => {
     const groupsSource = sidebar.slice(sidebar.indexOf("const GROUPS: Group[] = ["), sidebar.indexOf("export const SIDEBAR_WIDTH"));
     const shorts = [...groupsSource.matchAll(/short: "([^"]+)"/g)].map(m => m[1]);
     // Six top-level pages, and the four «Πηγές» pages that join the bar while one of them is open.
-    expect(shorts).toEqual(["Πίνακας", "Αρχεία", "Πηγές", "Προέλευση", "Ανάκτηση", "Metadata", "Ενοποίηση", "Tagging", "Sets", "Ρυθμίσεις"]);
+    expect(shorts).toEqual(["Πίνακας", "Αρχεία", "Πηγές", "Προέλευση", "Ανάκτηση", "Metadata", "Ενοποίηση", "Αξιολόγηση", "Sets", "Ρυθμίσεις"]);
     for (const short of [...shorts, "Αναζήτηση"]) { expect(short).not.toContain(" "); expect(short.length).toBeLessThanOrEqual(10); }
   });
   test("the bar holds exactly the pages the owner kept; the six screens moved into «Αρχεία» are views there", () => {

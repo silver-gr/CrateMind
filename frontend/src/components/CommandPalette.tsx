@@ -70,7 +70,8 @@ export const NAV = [
   { to: "/library?panel=artists", label: "Καλλιτέχνες", icon: UserRound },
   { to: "/library?tab=crates", label: "Crates", icon: Archive, keywords: ["memory crates", "αποθηκευμένες αναζητήσεις"] },
   { to: "/library?tab=sets", label: "Sets", icon: ListMusic, keywords: ["playlists", "λίστες"] },
-  { to: "/tag", label: "Χαρακτηρισμός tracks", icon: Tags },
+  // Its nav bar caption and that caption's earlier English name stay as search words.
+  { to: "/tag", label: "Χαρακτηρισμός tracks", icon: Tags, keywords: ["αξιολόγηση", "tagging"] },
   { to: "/sets", label: "Χτίσιμο set", icon: ListMusic, keywords: ["set builder", "sets"] },
   { to: "/library?panel=history", label: "Ιστορικό", icon: HistoryIcon },
   // Views of «Αρχεία» (lib/libraryViews.ts), reached by their old addresses, which redirect to the view, so the profile

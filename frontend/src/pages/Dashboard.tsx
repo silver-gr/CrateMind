@@ -499,7 +499,6 @@ export default function Dashboard() {
       <PageHeader
         icon={LayoutDashboard}
         title="Πίνακας"
-        subtitle="Βρες το σωστό κομμάτι πριν χαθεί η στιγμή"
         actions={
           <>
             {!therapy && (
