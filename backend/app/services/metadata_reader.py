@@ -1,6 +1,7 @@
 """Read embedded tags via Mutagen. Never raises on malformed/odd files."""
 from __future__ import annotations
 
+import os
 import re
 import unicodedata
 from functools import lru_cache
@@ -675,6 +676,73 @@ def _raw_fields(tags: Any) -> dict[str, Any]:
     return out
 
 
+# AIFF's own text chunks, read when the file's ID3 chunk has no title or artist: NAME is the title, AUTH the author.
+_AIFF_EXTS = {".aif", ".aiff", ".aifc"}
+_AIFF_TEXT = {b"NAME": "title", b"AUTH": "artist"}
+_AIFF_TEXT_MAX = 4096          # a longer "name" is not one
+_AIFF_MAX_CHUNKS = 4096
+
+
+def _aiff_decode(data: bytes) -> str | None:
+    """A text chunk's bytes: UTF-8 when they decode as such, else Mac Roman (the AIFF spec says ASCII; older Mac
+    software wrote its own encoding), without the NULs some writers pad with, NFC and trimmed."""
+    data = data.split(b"\0", 1)[0]
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        text = data.decode("mac_roman")
+    return unicodedata.normalize("NFC", text).strip() or None
+
+
+def _aiff_text_chunks(path: Path) -> dict[str, str]:
+    """NAME (title) and AUTH (artist) of an AIFF or AIFF-C file, read-only: a walk over the chunk headers that seeks
+    past every other chunk (the sound itself is never read), with the pad byte after an odd-sized chunk. A damaged
+    table (a header cut short, an id that is not printable ASCII, a size past the end) ends the walk with what was
+    found before it; nothing raises. The first of each wins."""
+    out: dict[str, str] = {}
+    try:
+        with open(path, "rb") as handle:
+            head = handle.read(12)
+            if len(head) < 12 or head[:4] != b"FORM" or head[8:12] not in (b"AIFF", b"AIFC"):
+                return out
+            size = os.fstat(handle.fileno()).st_size
+            declared = 8 + int.from_bytes(head[4:8], "big")
+            end = min(declared, size) if declared > 12 else size     # a writer that left the FORM size at 0
+            offset = 12
+            for _ in range(_AIFF_MAX_CHUNKS):
+                if offset + 8 > end:
+                    break
+                handle.seek(offset)
+                header = handle.read(8)
+                if len(header) < 8 or not all(32 <= byte < 127 for byte in header[:4]):
+                    break
+                length = int.from_bytes(header[4:], "big")
+                if offset + 8 + length > end:
+                    break
+                field = _AIFF_TEXT.get(header[:4])
+                if field and field not in out and length <= _AIFF_TEXT_MAX:
+                    if text := _aiff_decode(handle.read(length)):
+                        out[field] = text
+                    if len(out) == len(_AIFF_TEXT):
+                        break
+                offset += 8 + length + (length & 1)
+    except (OSError, ValueError):
+        return out
+    return out
+
+
+def _aiff_fill(out: dict[str, Any], raw_fields: dict[str, Any], path: Path) -> None:
+    """An AIFF without an ID3 title or artist takes its NAME / AUTH, field by field, for the shown and the raw value
+    alike («Καθαρά ονόματα» reads the raw ones). An ID3 frame still wins."""
+    if path.suffix.lower() not in _AIFF_EXTS or (out.get("title") and out.get("artist")):
+        return
+    for field, text in _aiff_text_chunks(path).items():
+        if not out.get(field):
+            out[field] = text
+        if raw_fields.get("raw_state") == "ok" and not raw_fields.get(f"raw_{field}"):
+            raw_fields[f"raw_{field}"] = text
+
+
 def _text_stars(raw: str) -> int | None:
     """A written rating as 1-5 stars: 1-5 as it is, 0-100 in steps of 20, above that as POPM."""
     try:
@@ -804,6 +872,7 @@ def read_tags(path: Path) -> dict[str, Any]:
     except Exception:
         raw, raw_fields = None, unreadable
     out = _read_embedded(audio, path, raw)
+    _aiff_fill(out, raw_fields, path)
     if "artist" in out:
         out["artist"] = _sanitize_existing_artist(out.get("artist"))
     _apply_title_hints(out)
