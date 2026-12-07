@@ -4,6 +4,7 @@ import { nativeAction, newLibraryRoot, stopMediaPlayback, type DesktopConfig, ty
 import { TRACKS_REMOVED, tracksText } from "../lib/libraryRemoval";
 import { useLibraryRemoval } from "../lib/useLibraryRemoval";
 import { preferenceStorage } from "../lib/preferenceStorage";
+import { ALREADY_SKIPPED, SKIPS_HELP, alreadySkipped, outsideText, replaceSkips, skipFor, withSkip } from "../lib/scanSkips";
 import { Button } from "./ui/button";
 import { SettingsCard } from "./settings/SettingRow";
 import { cn } from "../lib/cn";
@@ -56,6 +57,40 @@ export function DesktopLibrarySettings({ connectedRoots }: { connectedRoots: str
     } catch (reason) { setError((reason as Error).message); }
     finally { setBusy(false); }
   }
+  // A subfolder the scan never walks: saved at once, read by the next scan, no restart (lib/scanSkips.ts).
+  async function saveSkips(root: LibraryRoot, skips: string[]) {
+    if (!config) return;
+    const next = await api.patchScanSkips(replaceSkips(config.scan_skips ?? {}, root.root_key, skips));
+    setConfig(next);
+  }
+  async function skip(root: LibraryRoot) {
+    if (!config || !root.local_prefix) return;
+    setBusy(true); setError("");
+    try {
+      const selected = await nativeAction<string[]>("pick_library_roots");
+      if (selected.canceled || !selected.value?.length) return;
+      const current = config.scan_skips?.[root.root_key] ?? [];
+      let next = current;
+      for (const picked of selected.value) {
+        const relative = skipFor(root.local_prefix, picked);
+        if (relative === null) throw new Error(outsideText(root.local_prefix));
+        if (alreadySkipped(next, relative)) {
+          if (selected.value.length === 1) throw new Error(ALREADY_SKIPPED);
+          continue;
+        }
+        next = withSkip(next, relative);
+      }
+      if (next !== current) await saveSkips(root, next);
+    } catch (reason) { setError((reason as Error).message); }
+    finally { setBusy(false); }
+  }
+  async function unskip(root: LibraryRoot, relative: string) {
+    if (!config) return;
+    setBusy(true); setError("");
+    try { await saveSkips(root, (config.scan_skips?.[root.root_key] ?? []).filter(kept => kept !== relative)); }
+    catch (reason) { setError((reason as Error).message); }
+    finally { setBusy(false); }
+  }
   async function toggle(root: LibraryRoot) {
     if (!config) return;
     setBusy(true); setError("");
@@ -68,7 +103,7 @@ export function DesktopLibrarySettings({ connectedRoots }: { connectedRoots: str
   return <SettingsCard
     title="Φάκελοι μουσικής σε αυτή τη συσκευή"
     action={<Button variant="outline" size="sm" disabled={!config || busy || restarting} onClick={() => void choose()}>Προσθήκη φακέλου</Button>}
-    description="Η αντιστοίχιση δείχνει πού βρίσκονται τα ίδια αρχεία σε αυτή τη συσκευή. Οι αλλαγές εφαρμόζονται με επανεκκίνηση της εφαρμογής."
+    description="Η αντιστοίχιση δείχνει πού βρίσκονται τα ίδια αρχεία σε αυτή τη συσκευή. Οι αλλαγές των φακέλων εφαρμόζονται με επανεκκίνηση της εφαρμογής· ένας υποφάκελος που παραλείπεις ισχύει από την επόμενη σάρωση."
   ><div className="space-y-2 px-4 py-1.5">
     {error && <p role="alert" className="text-sm text-cm-rose">{error}</p>}
     {restarting && <p role="status" className="text-sm text-cm-cyan">Η εφαρμογή επανεκκινείται με τους νέους φακέλους…</p>}
@@ -79,6 +114,7 @@ export function DesktopLibrarySettings({ connectedRoots }: { connectedRoots: str
         const status = !root.enabled ? "Ανενεργός" : !root.local_prefix ? "Χωρίς αντιστοίχιση"
           : connectedRoots.some(path => path === root.local_prefix || path.replace(/\\/g, "/").startsWith(root.local_prefix!.replace(/\\/g, "/").replace(/\/$/, "") + "/")) ? "Συνδεδεμένος" : "Μη συνδεδεμένος";
         const held = root.enabled ? 0 : heldTracks[root.root_key] ?? 0;
+        const skips = config.scan_skips?.[root.root_key] ?? [];
         return <li key={root.root_key} className="flex flex-wrap items-center gap-3 py-2">
           <div className="min-w-0 flex-1">
             <p className="break-all font-mono text-xs text-cm-text">{root.logical_prefix}</p>
@@ -91,6 +127,20 @@ export function DesktopLibrarySettings({ connectedRoots }: { connectedRoots: str
             onClick={() => void removal.request({ scope: "folder", root_key: root.root_key, path: root.logical_prefix })}>Αφαίρεση tracks…</Button>}
           <Button variant="outline" size="sm" disabled={busy || restarting} onClick={() => void choose(root)}>Αντιστοίχιση φακέλου</Button>
           <Button variant="outline" size="sm" className={cn("w-[136px]", root.enabled ? "text-cm-muted" : "border-cm-cyan/40 text-cm-cyan")} disabled={busy || restarting} onClick={() => void toggle(root)}>{root.enabled ? "Απενεργοποίηση" : "Ενεργοποίηση"}</Button>
+          {root.local_prefix && <div data-scan-skips className="basis-full space-y-1.5">
+            {skips.length > 0 && <>
+              <p className="micro-caption text-cm-faint">Υποφάκελοι που δεν σαρώνονται</p>
+              <ul className="divide-y divide-cm-border rounded-lg border border-cm-border">
+                {skips.map(relative => <li key={relative} className="flex items-center gap-3 px-3 py-1.5">
+                  <span className="min-w-0 flex-1 break-all font-mono text-xs text-cm-text">{relative}</span>
+                  <Button variant="outline" size="xs" disabled={busy || restarting} aria-label={`Να σαρώνεται ξανά ο υποφάκελος ${relative}`}
+                    onClick={() => void unskip(root, relative)}>Να σαρώνεται</Button>
+                </li>)}
+              </ul>
+              <p className="text-xs leading-relaxed text-pretty text-cm-muted">{SKIPS_HELP}</p>
+            </>}
+            <Button variant="outline" size="xs" disabled={busy || restarting} onClick={() => void skip(root)}>Παράλειψη υποφακέλου…</Button>
+          </div>}
         </li>;
       })}
     </ul>

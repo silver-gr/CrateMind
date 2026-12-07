@@ -25,7 +25,7 @@ from sqlmodel import Session, select
 
 from ..db import reindex_track
 from ..models import Job, NameDecision, Track
-from . import audit, ffprobe_reader, hashing, metadata_reader, playback_loudness
+from . import audit, ffprobe_reader, hashing, metadata_reader, playback_loudness, scan_skips
 from .artist_normalizer import normalize_primary_artist_name
 from .identity_matching import CandidateIndex, normalized_item, score_candidate
 from .library_paths import (PathResolutionError, logical_root_for_path, logical_source_path,
@@ -77,7 +77,7 @@ def _hidden(name: str) -> bool:
     return name.startswith(".") or name.casefold() in _SYSTEM_NAMES
 
 
-def _known_hidden(tracks, roots: list[Path]) -> dict[Path, list[Path]]:
+def _known_hidden(tracks, roots: list[Path], skipped: scan_skips.Skipped) -> dict[Path, list[Path]]:
     """Per root, the files of known rows that the walk would now leave out (a hidden part below the root):
     a scan from before the rule took them. They are looked up one by one, so the rule never turns a known
     track into a missing one; such a row is marked missing only when its file is really gone."""
@@ -89,6 +89,8 @@ def _known_hidden(tracks, roots: list[Path]) -> dict[Path, list[Path]]:
             local = resolve_source_path(track.absolute_path)
         except OSError:
             continue                                        # its folder is away or off: no root is walked for it
+        if skipped.holds(local):
+            continue                                        # a skipped folder is left as it is, hidden or not
         for root in roots:
             if local.is_relative_to(root) and any(_hidden(part) for part in local.relative_to(root).parts):
                 kept[root].append(local)
@@ -96,14 +98,18 @@ def _known_hidden(tracks, roots: list[Path]) -> dict[Path, list[Path]]:
     return kept
 
 
-def _walk_audio_root(root: Path, errors: list, seen: set, kept: tuple[Path, ...] | list[Path] = ()):
+def _walk_audio_root(root: Path, errors: list, seen: set, kept: tuple[Path, ...] | list[Path] = (),
+                     skipped: scan_skips.Skipped = scan_skips.Skipped()):
     _require_mounted_volume(root)
     if not root.is_dir():
         raise OSError("root unavailable or not a directory")
+    if skipped.holds(root):
+        return                                              # a scan of a folder inside a skipped one walks nothing
     for directory, dirs, files in os.walk(root, onerror=errors.append):
         # Never entered: no file of theirs is new, and one that cannot be listed (a drive's «System Volume
-        # Information», an unreadable .Spotlight-V100) no longer keeps the root from checking for missing files.
-        dirs[:] = [name for name in dirs if not _hidden(name)]
+        # Information», an unreadable .Spotlight-V100, a skipped folder) never keeps the root from checking for
+        # missing files. The known tracks of a skipped folder are left out of that check (_mark_missing).
+        dirs[:] = [name for name in dirs if not _hidden(name) and not skipped.named(os.path.join(directory, name))]
         # Do not infer absence beneath symlink directories we don't visit.
         if any((Path(directory) / name).is_symlink() for name in dirs):
             errors.append(OSError("symlink directory not traversed"))
@@ -138,13 +144,13 @@ def _walk_audio_root(root: Path, errors: list, seen: set, kept: tuple[Path, ...]
 
 
 def _iter_delta_audio(roots: list[Path], complete: list[Path], warnings: list[str],
-                      kept: dict[Path, list[Path]] | None = None):
+                      kept: dict[Path, list[Path]] | None = None, skipped: scan_skips.Skipped = scan_skips.Skipped()):
     """Only complete, readable traversals may establish that a file is absent."""
     seen = set()
     for root in roots:
         errors = []
         try:
-            yield from _walk_audio_root(root, errors, seen, (kept or {}).get(root, ()))
+            yield from _walk_audio_root(root, errors, seen, (kept or {}).get(root, ()), skipped)
             _require_mounted_volume(root)
         except OSError as exc:
             errors.append(exc)
@@ -383,11 +389,13 @@ MASS_MISSING_NOTE = "δεν σημειώθηκε κανένα ότι λείπε�
 
 
 def _mark_missing(session: Session, safe_roots: list[Path], seen_paths: dict[str, Path], warnings: list[str],
-                  added_ids: set[int], allow_mass_missing: bool = False) -> int:
+                  added_ids: set[int], allow_mass_missing: bool = False,
+                  skipped: scan_skips.Skipped = scan_skips.Skipped()) -> int:
     """Only completed readable roots establish absence, including empty roots. A root with at least
     MASS_MISSING_MIN_TRACKS known tracks that would lose more than half of them loses none. A gone
     track whose bytes (quick_hash) came back in this scan was moved: it is marked missing for
-    _merge_moved and left out of that count. seen_paths maps each seen row's path to the walked file."""
+    _merge_moved and left out of that count. seen_paths maps each seen row's path to the walked file.
+    A track in a skipped folder is neither counted nor marked: the walk never looked there."""
     if not safe_roots:
         return 0
     known = dict.fromkeys(safe_roots, 0)
@@ -405,7 +413,7 @@ def _mark_missing(session: Session, safe_roots: list[Path], seen_paths: dict[str
             except PathResolutionError:
                 continue
         root = next((root for root in known if local_path.is_relative_to(root)), None)
-        if root is None:
+        if root is None or skipped.holds(local_path):
             continue
         if track.absolute_path in seen_paths:
             known[root] += 1
@@ -507,10 +515,13 @@ def scan(
     mode: str = "full",
     allow_mass_missing: bool = False,
     stop: Optional[Callable[[], bool]] = None,
+    skips: Optional[list[Path]] = None,
 ) -> dict:
     """`stop` is asked before every file («Διακοπή»): once it says yes the walk ends, what was read stays
     saved, and nothing is marked missing or merged as moved, since a walk that did not finish cannot say
-    that a file is gone (`stats["stopped"]`). The identity sync still runs, so the two databases agree."""
+    that a file is gone (`stats["stopped"]`). The identity sync still runs, so the two databases agree.
+    `skips` are folders never walked (None: the ones Settings keeps, read now, services/scan_skips.py); a
+    known track inside one is left as it is: never re-read, never marked missing."""
     stats = {"scanned": 0, "added": 0, "updated": 0, "unchanged": 0, "missing": 0,
              "skipped_duplicates": 0, "merged_moved": 0, "added_track_ids": []}
     if mode not in {"full", "delta"}:
@@ -535,7 +546,9 @@ def scan(
     if len(existing_by_key) != len(existing_by_path):
         raise ValueError("Η συλλογή περιέχει αμφίσημες διαδρομές για την πλατφόρμα προέλευσης.")
     duplicate_index: CandidateIndex | None = None
-    iterator = _iter_delta_audio(roots, complete, warnings, _known_hidden(existing_by_path.values(), roots))
+    skipped = scan_skips.Skipped(scan_skips.local_paths() if skips is None else skips)
+    iterator = _iter_delta_audio(roots, complete, warnings, _known_hidden(existing_by_path.values(), roots, skipped),
+                                 skipped)
     seen_paths: dict[str, Path] = {}  # row path -> the file walked for it
     now = datetime.now(UTC)
 
@@ -591,7 +604,7 @@ def scan(
     if not stats.get("stopped"):
         safe_roots = complete
         stats["missing"] += _mark_missing(session, safe_roots, seen_paths, warnings,
-                                          set(stats["added_track_ids"]), allow_mass_missing)
+                                          set(stats["added_track_ids"]), allow_mass_missing, skipped)
         stats["merged_moved"] = _merge_moved(session)
 
     if job is not None:

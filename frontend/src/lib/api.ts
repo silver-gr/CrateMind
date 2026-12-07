@@ -164,6 +164,10 @@ export const api = {
   patchDesktopConfig: (library_roots: LibraryRoot[]) => req<DesktopConfig>("/desktop/config", {
     method: "PATCH", body: JSON.stringify({ library_roots }),
   }),
+  /** The skipped subfolders alone: the backend writes them with no restart (the next scan reads them). */
+  patchScanSkips: (scan_skips: Record<string, string[]>) => req<DesktopConfig>("/desktop/config", {
+    method: "PATCH", body: JSON.stringify({ scan_skips }),
+  }),
   exportExchange: (chooseDestination = false) => req<ExchangeExport>("/exchange/export", {
     method: "POST", body: JSON.stringify({ choose_destination: chooseDestination }),
   }),

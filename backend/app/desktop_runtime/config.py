@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import threading
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
@@ -51,16 +52,44 @@ def read_config(root: Path) -> dict:
     return value
 
 
+_write_lock = threading.Lock()
+
+
+def restart_needed(patch: dict) -> bool:
+    """The music folders are fixed in the backend's environment at process start, so a change to them restarts the
+    app. The skipped subfolders (`scan_skips`) are read afresh by every scan and need none."""
+    return "library_roots" in patch
+
+
+def view(value: dict) -> dict:
+    """What GET and PATCH /api/desktop/config answer: the folders, and the skips of the folders that are there."""
+    from ..services import scan_skips
+    keys = {entry["root_key"] for entry in value.get("library_roots", []) if isinstance(entry, dict)}
+    return {**{key: value[key] for key in ("version", "revision", "library_roots")},
+            scan_skips.KEY: scan_skips.lenient(value.get(scan_skips.KEY), keys)}
+
+
 def patch_config(root: Path, patch: dict) -> dict:
-    if set(patch) - {"library_roots"}:
+    from ..services import scan_skips
+    if set(patch) - {"library_roots", scan_skips.KEY}:
         raise ValueError("Μη αναγνωρίσιμη ρύθμιση εφαρμογής.")
+    if set(patch) == {scan_skips.KEY}:
+        # Only the skips: no dataset state changes, so no maintenance (a running scan would refuse it) and no restart.
+        with _write_lock:
+            value = read_config(root)
+            keys = {entry["root_key"] for entry in value["library_roots"]}
+            value[scan_skips.KEY] = scan_skips.clean(patch[scan_skips.KEY], keys)
+            atomic_json(root / "desktop-config.json", value)
+        return value
     value = {**read_config(root), **patch, "revision": uuid.uuid4().hex}
     from ..services.library_paths import parse_mappings
     parse_mappings(value)
+    if scan_skips.KEY in patch:
+        value[scan_skips.KEY] = scan_skips.clean(patch[scan_skips.KEY], {entry.root_key for entry in parse_mappings(value)})
     from ..services.dataset_access import maintenance_coordinator
     from ..services.active_dataset import resolve_active_dataset
     from ..library_exchange.state import load_state
-    with maintenance_coordinator.enter_maintenance(timeout_s=1):
+    with _write_lock, maintenance_coordinator.enter_maintenance(timeout_s=1):
         dataset = resolve_active_dataset(root)
         state = load_state(dataset.exchange_state_path)
         descriptors = {entry["root_key"]: entry for entry in state["logical_roots"]}

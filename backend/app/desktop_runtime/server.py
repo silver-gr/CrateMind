@@ -8,7 +8,7 @@ from fastapi import BackgroundTasks, Body, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
 from .auth import DesktopAuth
-from .config import read_config, patch_config
+from .config import patch_config, read_config, restart_needed, view
 from .preferences import read_preferences, patch_preferences
 
 
@@ -40,8 +40,7 @@ def create_desktop_app(init: dict, paths, protocol, lease, port: int):
 
     @app.get("/api/desktop/config")
     def config():
-        value = read_config(paths.app_data)
-        return {key: value[key] for key in ("version", "revision", "library_roots")}
+        return view(read_config(paths.app_data))
 
     @app.patch("/api/desktop/config")
     def update_config(tasks: BackgroundTasks, patch: dict = Body(...)):
@@ -49,8 +48,9 @@ def create_desktop_app(init: dict, paths, protocol, lease, port: int):
             value = patch_config(paths.app_data, patch)
         except (ValueError, OSError, RuntimeError) as exc:
             raise HTTPException(422, str(exc)) from exc
-        tasks.add_task(protocol.notify, "restart_for_config", {"revision": value["revision"]})
-        return {key: value[key] for key in ("version", "revision", "library_roots")}
+        if restart_needed(patch):  # the skipped subfolders (`scan_skips`) are read by the next scan: no restart
+            tasks.add_task(protocol.notify, "restart_for_config", {"revision": value["revision"]})
+        return view(value)
 
     # Imported after the shared runtime and its paths have been established.
     from .exchange_control import install_exchange_routes
