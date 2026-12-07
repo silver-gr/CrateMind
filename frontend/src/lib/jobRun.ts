@@ -6,6 +6,7 @@ import { wasStopped } from "./analysisRun";
 import { followAnalysisJob } from "./bpmUpdates";
 import { pollJob } from "./jobPolling";
 import { TASK_RESULT_TOAST, jobKindLabel, translateJobError, translateJobMessage } from "./labels";
+import { getPref } from "./prefs";
 import { activeRootRanges, activeTempoRange } from "./tempoRanges";
 import type { Job } from "./types";
 
@@ -120,7 +121,9 @@ async function start(request: () => Promise<Job>, started: string): Promise<bool
 
 /** «Σάρωση για νέα μουσική»: the «Μόνο αλλαγές» scan of Settings, over every connected music folder. */
 export const scanForNewMusic = () =>
-  start(() => api.startScan(undefined, "delta", { tempoRange: activeTempoRange(), rootRanges: activeRootRanges() }),
+  start(() => api.startScan(undefined, "delta", {
+    tempoRange: activeTempoRange(), rootRanges: activeRootRanges(), fingerprintNew: getPref("scanFingerprint"),
+  }),
     "Η σάρωση ξεκίνησε. Η πρόοδός της φαίνεται στην επάνω μπάρα.");
 
 /** «BPM + Key · μόνο νέα», as the button in Settings starts it. */

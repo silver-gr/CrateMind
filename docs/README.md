@@ -86,7 +86,9 @@ cd backend && uv run pytest
    same artist/title at a similar length, it finds the same recording by audio fingerprint when the titles
    match: a preview of a full track, «&»/«vs»/«feat» credit spellings, «Unknown Artist» copies. A remix, edit
    or dub, or a long mix that opens with a track, is not flagged; a group you resolved or ignored stays decided.
-   It needs the fingerprints («Fingerprint» in Settings), which cover each track's first 2 minutes.
+   It needs the fingerprints, which cover each track's first 2 minutes: a scan makes them for the tracks it adds,
+   after their analysis, while «Fingerprint στα νέα tracks» is on (Settings, «Σάρωση»; on by default), and
+   «Fingerprint» in Settings makes them for the rest.
    Each group suggests a copy to keep, with the reason. «Μετακινημένα κομμάτια» pairs a missing track
    that holds your work with a present one that is the same recording (same fingerprint, length within
    3 s); only a pair you confirm is merged, and no file is touched.

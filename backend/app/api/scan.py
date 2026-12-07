@@ -50,7 +50,8 @@ def start_scan(req: ScanRequest, session: Session = Depends(get_session)):
         job = worker.create_job(session, "scan")
         worker.start_scan(job.id, req.roots, mode=req.mode,
                           tempo_range=req.tempo_range, root_ranges=req.root_ranges,
-                          **({"allow_mass_missing": True} if req.allow_mass_missing else {}))
+                          **({"allow_mass_missing": True} if req.allow_mass_missing else {}),
+                          **({"fingerprint": True} if req.fingerprint_new else {}))
         return job
 
 

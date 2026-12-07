@@ -225,7 +225,8 @@ describe("starting the first scan", () => {
       expect(status).toHaveBeenCalledWith(7);
       expect(first).toBe(second);
       expect(started).toHaveBeenCalledTimes(1);
-      expect(started.mock.calls[0]).toEqual([undefined, "delta", { tempoRange: "psy", rootRanges: { "/Users/x/Music": "mixed" } }]);
+      // «Fingerprint στα νέα tracks» is on by default, so the first scan fingerprints what it adds.
+      expect(started.mock.calls[0]).toEqual([undefined, "delta", { tempoRange: "psy", rootRanges: { "/Users/x/Music": "mixed" }, fingerprintNew: true }]);
       expect(getPref("tempoRangeByRoot")).toEqual({ "/Users/x/Music": "mixed" });
       // The app's default range is left alone: only the folder's own range is written.
       expect(getPref("djTempoRange")).toBe("psy");
@@ -244,7 +245,7 @@ describe("starting the first scan", () => {
     const status = spyOn(api, "scanStatus").mockResolvedValue(job({ status: "done" }));
     try {
       await startFirstScan();
-      expect(started.mock.calls[0]).toEqual([undefined, "delta", { tempoRange: "therapy", rootRanges: {} }]);
+      expect(started.mock.calls[0]).toEqual([undefined, "delta", { tempoRange: "therapy", rootRanges: {}, fingerprintNew: true }]);
       expect(getPref("tempoRangeByRoot")).toEqual({});
     } finally {
       for (const spy of [settings, started, status]) spy.mockRestore();

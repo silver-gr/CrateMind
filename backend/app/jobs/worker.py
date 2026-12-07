@@ -245,6 +245,31 @@ def _analyze_scan_tracks(job_id: int, track_ids: list[int], tempo_range: str = "
     return result
 
 
+def _fingerprint_scan_tracks(job_id: int, track_ids: list[int]) -> dict:
+    """«Fingerprint στα νέα tracks», in the scan's analysis child after the analysis of the same tracks: so at its
+    lowered priority, stopped by the scan's stop file, and held back while a deck plays. Nothing without fpcalc."""
+    from ..desktop_runtime import child_diagnostics
+    from ..services import audio_analysis
+
+    fpcalc = get_settings().fpcalc
+    if not fpcalc:
+        return {}
+    engine = get_engine()
+
+    def wait() -> None:
+        child_diagnostics.progress()
+        audio_analysis._wait_for_decks(engine, job_id)
+
+    with Session(engine) as session:
+        return fingerprint.fingerprint_new(session, track_ids, fpcalc, job=session.get(Job, job_id),
+                                           stop=audio_analysis.stop_requested, wait=wait)
+
+
+def _fingerprint_note(result: dict) -> str:
+    """Job-message part for the fingerprints the scan made for its new tracks (nothing for none)."""
+    return f", fingerprints {result['fingerprints']}" if result.get("fingerprints") else ""
+
+
 def _grid_note(result: dict) -> str:
     """Job-message suffix for the beat grids, track structures, re-analysed keys and loudness
     measurements a run made, then the files those phases could not read (nothing for a zero)."""
@@ -294,6 +319,9 @@ def _send_scan_analysis(connection, job_id: int, plan_path: str) -> None:
         track_ids = plan["track_ids"]
         logger.info("scan_analysis_child stage=ids-read job_id=%s tracks=%s", job_id, len(track_ids))
         result = _analyze_scan_tracks(job_id, track_ids, plan["tempo_range"], plan["root_ranges"])
+        if plan.get("fingerprint") and not result.get("stopped"):
+            logger.info("scan_analysis_child stage=fingerprints job_id=%s", job_id)
+            result = {**result, **_fingerprint_scan_tracks(job_id, track_ids)}
         logger.info("scan_analysis_child stage=sending job_id=%s", job_id)
         connection.send({"result": result})
     except Exception as exc:
@@ -344,7 +372,7 @@ def _receive_from_child(receiver, process, timeout: float | None = None):
 
 
 def _analyze_scan_additions(job_id: int, track_ids: list[int], tempo_range: str = "psy",
-                            root_ranges: dict[str, str] | None = None) -> dict:
+                            root_ranges: dict[str, str] | None = None, fingerprint: bool = False) -> dict:
     global _scan_analysis_process
 
     # Keep the spawn payload constant-size: on Windows, start() writes it to a
@@ -352,7 +380,7 @@ def _analyze_scan_additions(job_id: int, track_ids: list[int], tempo_range: str 
     # forever if the child dies first. The child reads (and deletes) this file.
     global _scan_plan_path
     plan_path = write_analysis_plan({"tempo_range": tempo_range, "root_ranges": root_ranges or {},
-                                    "track_ids": track_ids, "scoped": False})
+                                    "track_ids": track_ids, "scoped": False, **({"fingerprint": True} if fingerprint else {})})
     context = mp.get_context("spawn")
     receiver, sender = context.Pipe(duplex=False)
     process = context.Process(
@@ -398,6 +426,20 @@ def _stopped_in_analysis(job: Job) -> str:
             f"Όσα αναλύθηκαν κρατήθηκαν. {_RESUME}")
 
 
+def _stopped_in_fingerprints(job: Job) -> str:
+    return (f"{SCAN_STOPPED} στα fingerprints των νέων κομματιών (βήμα {job.processed} από {job.total}). "
+            "Η ανάλυσή τους ολοκληρώθηκε και όσα fingerprints έγιναν κρατήθηκαν. "
+            "Τα υπόλοιπα τα φτιάχνει το «Fingerprint» στις Ρυθμίσεις › «Συλλογή» › «Σάρωση»")
+
+
+def _stopped_after_walk(job: Job, in_fingerprints: bool) -> str:
+    """Where a stop caught the scan's new-track step: its analysis, or the fingerprints that follow it (the child
+    says so, or, when it was terminated, the job's message still names the step)."""
+    if in_fingerprints or (job.message or "").startswith(fingerprint.NEW_TRACKS_MESSAGE.split(" ", 1)[0] + " "):
+        return _stopped_in_fingerprints(job)
+    return _stopped_in_analysis(job)
+
+
 def _away_note(result: dict) -> str:
     """Job-message parts ("; …", like the scan's warnings) for the folders whose files an analysis could not
     reach: which folder, how many tracks were left as they were, and what to do. Greek; never holds "; " inside."""
@@ -430,7 +472,8 @@ def _stoppable_scan(job_id: int):
 
 
 def _run_scan(job_id: int, roots: Optional[list[str]], mode: str = "full", tempo_range: str = "psy",
-              root_ranges: dict[str, str] | None = None, allow_mass_missing: bool = False) -> None:
+              root_ranges: dict[str, str] | None = None, allow_mass_missing: bool = False,
+              fingerprint_new: bool = False) -> None:
     settings = get_settings()
     with _stoppable_scan(job_id), Session(get_engine()) as session:
         job = session.get(Job, job_id)
@@ -484,17 +527,18 @@ def _run_scan(job_id: int, roots: Optional[list[str]], mode: str = "full", tempo
                 session.commit()
                 # Keep the scan active through detection so other jobs cannot
                 # overlap it. DSP stays outside the API server process.
-                result = _analyze_scan_additions(job_id, added_ids, tempo_range, root_ranges)
+                result = _analyze_scan_additions(job_id, added_ids, tempo_range, root_ranges,
+                                                 **({"fingerprint": True} if fingerprint_new else {}))
                 msg += f", analyzed {result['analyzed']}, analysis failed {result['failed']}{_grid_note(result)}"
-                msg += _away_note(result)
+                msg += _fingerprint_note(result) + _away_note(result)
                 if result.get("stopped"):
                     session.refresh(job)
-                    stopped = _stopped_in_analysis(job)
+                    stopped = _stopped_after_walk(job, bool(result.get("fingerprints_stopped")))
             except Exception:  # imported tracks remain committed
                 session.rollback()
                 if _scan_stop.is_set():  # its child was terminated after the grace period
                     session.refresh(job)
-                    stopped = _stopped_in_analysis(job)
+                    stopped = _stopped_after_walk(job, False)
                 else:
                     # The detail stays in the log; the job message is shown in the UI.
                     logger.exception("scan_analysis_failed job_id=%s", job_id)
@@ -681,8 +725,9 @@ def _run_djay_import(job_id: int) -> None:
 
 
 def start_scan(job_id: int, roots: Optional[list[str]] = None, mode: str = "full", tempo_range: str = "psy",
-               root_ranges: dict[str, str] | None = None, allow_mass_missing: bool = False) -> None:
-    _start_thread(_run_scan, (job_id, roots, mode, tempo_range, root_ranges, allow_mass_missing))
+               root_ranges: dict[str, str] | None = None, allow_mass_missing: bool = False,
+               fingerprint: bool = False) -> None:
+    _start_thread(_run_scan, (job_id, roots, mode, tempo_range, root_ranges, allow_mass_missing, fingerprint))
 
 
 def start_fingerprint(job_id: int) -> None:

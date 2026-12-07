@@ -213,7 +213,9 @@ export function startFirstScan(): Promise<Job> {
       const next = rangesForFirstScan(roots, current, range);
       if (next !== current) setPref("tempoRangeByRoot", next);
     }
-    const job = await api.startScan(undefined, "delta", { tempoRange: activeTempoRange(), rootRanges: activeRootRanges() });
+    const job = await api.startScan(undefined, "delta", {
+      tempoRange: activeTempoRange(), rootRanges: activeRootRanges(), fingerprintNew: getPref("scanFingerprint"),
+    });
     settleFirstRun(true);
     forgetLibraryState();
     followAnalysisJob(job, api.scanStatus);
@@ -261,6 +263,10 @@ export function firstScanLine(job: Pick<Job, "status" | "processed" | "total" | 
     case "analysing":
       // The analysis waits while a deck plays, and says so in Greek itself (audio_analysis.PLAYBACK_PAUSE_MESSAGE).
       if (job.message && /[\u0370-\u03ff]/.test(job.message)) return `Ανάλυση: ${job.message.charAt(0).toLowerCase()}${job.message.slice(1)}`;
+      // «Fingerprint στα νέα tracks»: after the analysis, the same job counts the tracks it fingerprints.
+      if (/^fingerprinting \d+ new tracks$/i.test(job.message ?? "")) {
+        return `Fingerprints: ${job.processed.toLocaleString("el-GR")} από ${(job.total ?? 0).toLocaleString("el-GR")} κομμάτια`;
+      }
       return `Ανάλυση: ${analysisProgress(job)}`;
   }
 }

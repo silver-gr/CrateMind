@@ -134,6 +134,7 @@ export default function Settings() {
   const [loadStartPoint, setLoadStartPoint] = usePref("loadStartPoint");
   const [keyFormat, setKeyFormat] = usePref("keyFormat");
   const [fileGenreChip, setFileGenreChip] = usePref("fileGenreChip");
+  const [scanFingerprint, setScanFingerprint] = usePref("scanFingerprint");
   const [recordingFormat, setRecordingFormat] = usePref("recordingFormat");
   const [waveformPalette, setWaveformPalette] = usePref("waveformPalette");
   const [waveformFollowEq, setWaveformFollowEq] = usePref("waveformFollowEq");
@@ -210,6 +211,7 @@ export default function Settings() {
         tempoRange: activeTempoRange(),
         rootRanges: activeRootRanges(),
         allowMassMissing,
+        fingerprintNew: scanFingerprint,
       });
       followJob(j);
     } catch (e) {
@@ -670,6 +672,12 @@ export default function Settings() {
                   className="h-8 w-72 max-w-full text-xs"
                 />
               </SettingRow>
+              <SettingToggle
+                label="Fingerprint στα νέα tracks"
+                help="Βρίσκει νωρίτερα διπλότυπα και μετακινημένα αρχεία από τον ήχο τους. Η πρώτη σάρωση κρατά περισσότερο."
+                checked={scanFingerprint}
+                onCheckedChange={setScanFingerprint}
+              />
               <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 pt-2 pb-1.5">
                 <p className="flex items-center gap-1.5 text-xs text-cm-muted">
                   <ShieldCheck aria-hidden className="h-3.5 w-3.5 shrink-0 text-cm-chartreuse" />

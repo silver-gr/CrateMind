@@ -70,6 +70,7 @@ export interface Prefs {
   updateCheck: boolean; // Mac app, Settings › «Ενημερώσεις»: ask once a day whether a newer release exists (lib/updateCheck.ts)
   fileGenreChip: boolean; // the inspector's track card also shows the genre written in the file's tags (off: only CrateMind's sub-genre matters)
   testTools: boolean; // Settings › «Σύστημα» › «Εργαλεία δοκιμών»: shows the hardware checks (the headphone output check, CueProbeSection)
+  scanFingerprint: boolean; // Settings › «Σάρωση» › «Fingerprint στα νέα tracks»: a scan fingerprints the tracks it adds (sent as fingerprint_new)
   hasSoundCloud: boolean; // a list once held a track with SoundCloud numbers: only then are the SC columns and the inspector line offered
   libraryToolbarTab: LibraryToolbarTab | null; // Library: «Έτοιμα φίλτρα» open as a floating bar ("presets"), null = closed
   mainCrateId: number | null; // the dashboard hero's «Κύριο crate» (a saved search id); null shows «Bangers»
@@ -128,6 +129,7 @@ export const DEFAULT_PREFS: Prefs = {
   updateCheck: true,
   fileGenreChip: false,
   testTools: false,
+  scanFingerprint: true,
   hasSoundCloud: false,
   libraryToolbarTab: null,
   mainCrateId: null,

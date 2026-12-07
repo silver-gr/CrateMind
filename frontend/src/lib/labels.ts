@@ -418,6 +418,9 @@ export function translateJobMessage(message: string): string {
   if (cut > 0) return translateJobMessage(message.slice(0, cut)) + translateJobMessage(message.slice(cut));
   // A run that built beatgrids or track structures, re-analysed keys or measured loudness appends ", beatgrids N", ", structures N",
   // ", keys N" and ", loudness N", then ", phase failures N"; the summaries below are anchored, so they are set aside first.
+  // A scan that fingerprinted the tracks it added ends its counts with ", fingerprints N" (jobs/worker.py _fingerprint_note).
+  const fingerprints = /, fingerprints (\d+)$/i.exec(message);
+  if (fingerprints) return `${translateJobMessage(message.slice(0, fingerprints.index))}, Fingerprints: ${fingerprints[1]}`;
   const phaseFailures = /, phase failures (\d+)$/i.exec(message);
   if (phaseFailures) return `${translateJobMessage(message.slice(0, phaseFailures.index))}, Αποτυχίες σε beatgrid/key/LUFS: ${phaseFailures[1]}`;
   const loudness = /, loudness (\d+)$/i.exec(message);
@@ -435,6 +438,7 @@ export function translateJobMessage(message: string): string {
     .replace(/, analyzed (\d+), analysis failed (\d+)/i, ", Αναλύθηκαν: $1, Αποτυχίες ανάλυσης: $2")
     .replace(/new-track analysis failed/i, "η ανάλυση νέων κομματιών απέτυχε")
     .replace(/^analyzing (\d+) new tracks$/i, "Ανάλυση BPM και key για $1 νέα tracks")
+    .replace(/^fingerprinting (\d+) new tracks$/i, "Fingerprints για $1 νέα tracks")
     .replace(/^analyzed (\d+), failed (\d+), essentia (\d+), validation failed (\d+)$/i, "Αναλύθηκαν: $1, Απέτυχαν: $2, Essentia: $3, Αποτυχίες validation: $4")
     .replace(/^fingerprinted (\d+)$/i, "Δημιουργήθηκαν fingerprints για $1 κομμάτια")
     .replace(/^groups (\d+)$/i, (_match, count: string) => count === "0" ? "Δεν βρέθηκαν διπλότυπα"

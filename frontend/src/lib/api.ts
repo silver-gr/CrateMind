@@ -346,7 +346,7 @@ export const api = {
     req<{ total: number; counts: Record<string, number> }>(`/facets/counts?q=${encodeURIComponent(q)}`),
 
   // scan
-  startScan: (roots?: string[], mode: "full" | "delta" = "full", opts?: { tempoRange: TempoRangeKey; rootRanges: Record<string, DjRangeKey>; allowMassMissing?: boolean }) =>
+  startScan: (roots?: string[], mode: "full" | "delta" = "full", opts?: { tempoRange: TempoRangeKey; rootRanges: Record<string, DjRangeKey>; allowMassMissing?: boolean; fingerprintNew?: boolean }) =>
     req<Job>("/scan/start", {
       method: "POST",
       body: JSON.stringify({
@@ -356,6 +356,7 @@ export const api = {
           tempo_range: isTempoRangeKey(opts.tempoRange) ? opts.tempoRange : DEFAULT_DJ_RANGE,
           root_ranges: validRootRanges(opts.rootRanges),
           ...(opts.allowMassMissing ? { allow_mass_missing: true } : {}),
+          ...(opts.fingerprintNew ? { fingerprint_new: true } : {}),
         } : {}),
       }),
     }),

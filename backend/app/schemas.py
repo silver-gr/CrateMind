@@ -245,6 +245,9 @@ class ScanRequest(BaseModel):
     tempo_range: TempoRangeKey = "psy"
     root_ranges: dict[str, DjRangeKey] = {}  # connected music folder -> its window
     allow_mass_missing: bool = False  # the user's go-ahead after the scan guard held a root back
+    # Settings › «Σάρωση» › «Fingerprint στα νέα tracks» (on by default; the page sends its switch): the tracks this scan
+    # adds get their Chromaprint fingerprint after their analysis. Absent, as from an older page: none.
+    fingerprint_new: bool = False
 
 
 class AnalyzeRequest(BaseModel):
