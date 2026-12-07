@@ -22,6 +22,17 @@ export function shortVersion(version: string): string {
 export const WORDMARK_VERSION_OVERRIDE: string | null = "1.0.0-rc.1";
 export const WORDMARK_VERSION = shortVersion(WORDMARK_VERSION_OVERRIDE ?? APP_VERSION);
 
+/**
+ * The wordmark's version in its two parts (the owner, 2026-12-07: «v1.0» set apart from the pre-release tag): «v1.0»
+ * and «RC1» from «v1.0-rc.1» (the tag in capitals, its dots dropped), «v0.10» and "" from «v0.10».
+ */
+export function versionParts(short: string): { base: string; tag: string } {
+  const cut = short.indexOf("-");
+  if (cut < 0) return { base: short, tag: "" };
+  return { base: short.slice(0, cut), tag: short.slice(cut + 1).replace(/\./g, "").toUpperCase() };
+}
+export const WORDMARK_VERSION_PARTS = versionParts(WORDMARK_VERSION);
+
 const ABOUT_EVENT = "cm:about";
 
 /** Open the About window from anywhere (the native menu dispatches the same event). */

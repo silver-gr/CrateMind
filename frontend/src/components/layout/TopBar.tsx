@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { api } from "../../lib/api";
-import { WORDMARK_VERSION } from "../../lib/appInfo";
+import { WORDMARK_VERSION_PARTS } from "../../lib/appInfo";
 import { followAnalysisJob } from "../../lib/bpmUpdates";
 import { cn } from "../../lib/cn";
 import { isDesktopRuntime } from "../../lib/desktopRuntime";
@@ -13,6 +13,7 @@ import type { Job } from "../../lib/types";
 import { scanPhase } from "../../lib/analysisRun";
 import { DECK_PAUSE, JOB_STARTED, observeJob, setRunningJob, timeLeftText } from "../../lib/jobRun";
 import { barChip, TopBarRecord } from "../RecordingControls";
+import DecryptedText from "../ui/DecryptedText";
 import { StatusMark } from "../ui/StatusMark";
 import { ThemeToggle } from "../ui/ThemeToggle";
 import { BackgroundSettingsButton, LoudnessBarButton, barIcon } from "./AppearanceControls";
@@ -318,15 +319,19 @@ export default function TopBar() {
             <EchoText text="CrateMind" pinned still={reduceMotion} mode="both" direction="right" echoes={6} offset={9} lag={0.24} fade={0.7} blur={4}
               cursorRadius={280} duration={900} clickBurst={false} echoColors={["var(--cm-cyan)", "var(--cm-violet)"]}
               fontSize="inherit" fontWeight="inherit" className="cm-wordmark-type leading-none" faceClassName="cm-wordmark" />
-            {/* The version as a small chip in the violet the word's gradient ends on, in the readouts' mono (the owner,
-                2026-12-07), above the echoes that trail under it. It is centred on the word's 36 px box, which is where
-                Geist's capitals sit (5.2 to 30.8 px), never on a baseline: EchoText's box gives none to align with, and the
-                first try, a plain label on the baseline, fell to the box's bottom. Only beside the large word: with
-                «v1.0-rc.1» the two are about 264 px by the fonts' metrics, the room the tiers were measured for (258 px
-                plus padding); the small word has no room for it. */}
-            {WORDMARK_VERSION && (
-              <span data-wordmark-version className="relative z-[1] inline-flex h-[18px] items-center rounded-[5px] border border-cm-violet/30 bg-cm-violet/12 px-[5px] font-mono text-2xs font-medium leading-none tracking-tight text-cm-violet">
-                {WORDMARK_VERSION}
+            {/* The version (the owner, 2026-12-07 evening: like the splash's and the About window's version, but bold like
+                the word, a little less, in one colour, with no outline, and «v1.0» set apart from «-rc.1»): «v1.0» in the
+                readouts' mono at 700 on the word's baseline, in the violet the word's gradient ends on, and the
+                pre-release tag («RC1») small, fainter and raised to the caps' top, in the same violet (index.css
+                `.cm-wordmark-version`). Each part rolls in once like a split-flap board when the bar first shows it (React
+                Bits DecryptedText, effect "flip"; nothing runs afterwards, and nothing under reduced motion). Above the
+                echoes that trail under it; only beside the large word, whose tiers were measured with more room. */}
+            {WORDMARK_VERSION_PARTS.base && (
+              <span data-wordmark-version className="cm-wordmark-version">
+                <DecryptedText text={WORDMARK_VERSION_PARTS.base} animateOn="view" effect="flip" sequential speed={70} characters="0123456789" still={reduceMotion} />
+                {WORDMARK_VERSION_PARTS.tag && (
+                  <DecryptedText text={WORDMARK_VERSION_PARTS.tag} animateOn="view" effect="flip" sequential speed={70} characters="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" still={reduceMotion} parentClassName="cm-wordmark-version-tag" />
+                )}
               </span>
             )}
           </span>

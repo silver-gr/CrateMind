@@ -1068,6 +1068,19 @@ body {
   background-clip: text;
 }
 [data-theme="light"] .cm-wordmark { --cm-wordmark-glint: oklch(0.82 0.16 205 / 0.95); }
+/* The version beside the large wordmark (TopBar.tsx; the owner, 2026-12-07 evening). «v1.0» in the readouts' mono at
+   700, in the violet the word's gradient ends on, standing on the word's baseline: the word's 36 px box puts its
+   baseline 30.8 px down (Geist's metrics), and JetBrains Mono at line height 1 puts its own 0.86 em down. The
+   pre-release tag is small and fainter, in the same violet, raised so its capitals' top meets those of «v1.0» (the
+   mono's capitals start 0.13 em into a line-height-1 box). No box, fill or outline. */
+.cm-wordmark-version {
+  position: relative; z-index: 1;
+  align-self: flex-start; display: inline-flex; align-items: flex-start; gap: 2px;
+  margin-top: calc(30.8px - 0.86em);
+  font: 700 20px/1 var(--font-mono); letter-spacing: -0.04em;
+  color: var(--cm-violet);
+}
+.cm-wordmark-version-tag { margin-top: calc(2.6px - 0.13em); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; opacity: 0.62; }
 @keyframes cm-wordmark-glint {
   0%, 80% { background-position: 150% 0, 0 0; }
   100% { background-position: -50% 0, 0 0; }
