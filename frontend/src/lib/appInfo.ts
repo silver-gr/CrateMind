@@ -5,6 +5,20 @@ export const APP_VERSION = typeof __APP_VERSION__ !== "undefined" && __APP_VERSI
 /** Short git commit of the build, with "+" for uncommitted changes; "" when the build had no git. */
 export const APP_COMMIT = typeof __APP_COMMIT__ !== "undefined" && __APP_COMMIT__ ? __APP_COMMIT__ : "";
 
+/** The version as the top bar's wordmark carries it: «v0.10» from "0.10.0", «v1.0 rc.1» from "1.0.0-rc.1"; "" for anything else. */
+export function shortVersion(version: string): string {
+  const match = /^(\d+)\.(\d+)\.\d+(?:-([0-9A-Za-z.]+))?$/.exec(version.trim());
+  return match ? `v${match[1]}.${match[2]}${match[3] ? ` ${match[3]}` : ""}` : "";
+}
+
+/**
+ * The owner's one exception (2026-12-07): the wordmark says «v1.0 rc.1» for the 1.0 release screenshots while the build
+ * is still 0.10.0. Set it to null for the release; from then on the wordmark shows the build's own version.
+ * `tests/wordmarkVersion.test.ts` fails once package.json holds a stable 1.0.0 or later while this is still set.
+ */
+export const WORDMARK_VERSION_OVERRIDE: string | null = "1.0.0-rc.1";
+export const WORDMARK_VERSION = shortVersion(WORDMARK_VERSION_OVERRIDE ?? APP_VERSION);
+
 const ABOUT_EVENT = "cm:about";
 
 /** Open the About window from anywhere (the native menu dispatches the same event). */

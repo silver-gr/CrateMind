@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { api } from "../../lib/api";
+import { WORDMARK_VERSION } from "../../lib/appInfo";
 import { followAnalysisJob } from "../../lib/bpmUpdates";
 import { cn } from "../../lib/cn";
 import { isDesktopRuntime } from "../../lib/desktopRuntime";
@@ -317,6 +318,14 @@ export default function TopBar() {
             <EchoText text="CrateMind" pinned still={reduceMotion} mode="both" direction="right" echoes={6} offset={9} lag={0.24} fade={0.7} blur={4}
               cursorRadius={280} duration={900} clickBurst={false} echoColors={["var(--cm-cyan)", "var(--cm-violet)"]}
               fontSize="inherit" fontWeight="inherit" className="cm-wordmark-type leading-none" faceClassName="cm-wordmark" />
+            {/* The version on the word's baseline, in the readouts' mono (the owner, 2026-12-07), above the echoes that
+                trail under it. Only beside the large word: with «v1.0 rc.1» the two are 259 px by the fonts' metrics,
+                inside the 258 px (plus padding) the tiers were measured for; the small word has no room for it. */}
+            {WORDMARK_VERSION && (
+              <span data-wordmark-version className="relative z-[1] ml-[10px] font-mono text-xs font-medium tracking-tight text-cm-muted">
+                {WORDMARK_VERSION}
+              </span>
+            )}
           </span>
           <span data-wordmark-size="small" className={WORDMARK_TIERS.small}>
             <EchoText text="CrateMind" pinned still={reduceMotion} mode="both" direction="right" echoes={6} offset={4.5} lag={0.24} fade={0.7} blur={2}
