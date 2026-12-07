@@ -7,6 +7,8 @@
 The bundle identifier is the app-data folder, so the library: another one opens an empty library. The
 Velopack package id is the Windows install folder and the update chain: another one installs a second
 app beside the first and stops updates. Only the visible name changed (2026-12-06); these must not.
+The plist check also asks that the visible name is «CrateMind» (2026-12-07): Tauri writes productName
+into both CFBundleName and CFBundleDisplayName, and a missing one is UNKNOWN.
 
 Exit codes: 0 every id as expected, 1 an id differs, 2 UNKNOWN (the file is missing or unreadable, or
 lists nothing to check). The CI step fails on 1 and on 2.
@@ -25,6 +27,9 @@ IDENTIFIER = "gr.x3lixi.cratemind.preview"
 EXECUTABLE = "cratemind-native"
 # `vpk pack --packId` in .github/workflows/windows.yml and scripts/desktop/windows_proof.py.
 PACKAGE_ID = "CrateMind.Preview"
+# productName in native/src-tauri/tauri.preview.conf.json: the name in Finder, the Dock and the menu bar.
+VISIBLE_NAME = "CrateMind"
+NAME_KEYS = ("CFBundleName", "CFBundleDisplayName")
 UNKNOWN = 2
 
 
@@ -35,11 +40,17 @@ class CannotMeasure(Exception):
 def plist_problems(info: object) -> list[str]:
     if not isinstance(info, dict) or not info:
         raise CannotMeasure("the Info.plist holds no keys")
+    missing = [key for key in NAME_KEYS if key not in info]
+    if missing:
+        raise CannotMeasure(f"the Info.plist has no {', '.join(missing)}")
     problems = []
     if info.get("CFBundleIdentifier") != IDENTIFIER:
         problems.append(f"CFBundleIdentifier is {info.get('CFBundleIdentifier')!r}, expected {IDENTIFIER!r}")
     if info.get("CFBundleExecutable") != EXECUTABLE:
         problems.append(f"CFBundleExecutable is {info.get('CFBundleExecutable')!r}, expected {EXECUTABLE!r}")
+    for key in NAME_KEYS:
+        if info[key] != VISIBLE_NAME:
+            problems.append(f"{key} is {info[key]!r}, expected {VISIBLE_NAME!r}")
     return problems
 
 
@@ -86,7 +97,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"::error::{args.path}: {problem}", file=sys.stderr)
     if problems:
         return 1
-    print(f"{args.path}: hidden ids unchanged")
+    print(f"{args.path}: hidden ids unchanged" + (f", visible name {VISIBLE_NAME}" if args.kind == "plist" else ""))
     return 0
 
 

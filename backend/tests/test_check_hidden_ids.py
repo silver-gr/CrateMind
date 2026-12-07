@@ -1,6 +1,7 @@
 """scripts/desktop/check_hidden_ids.py, the CI guard that the app shipped as «CrateMind» keeps the preview's
-hidden ids (app-data folder, executable, Velopack package), fed hand-built files; and the visible names in
-windows.yml, which changed on 2026-12-06 while those ids stayed."""
+hidden ids (app-data folder, executable, Velopack package) and, since 2026-12-07, the visible name
+«CrateMind» in the Info.plist, fed hand-built files; and the visible names in windows.yml, which changed on
+2026-12-06 while those ids stayed."""
 from __future__ import annotations
 
 import importlib.util
@@ -28,7 +29,7 @@ PREVIEW_CONF = json.loads((ROOT / "native/src-tauri/tauri.preview.conf.json").re
 CARGO = (ROOT / "native/src-tauri/Cargo.toml").read_text(encoding="utf-8")
 
 GOOD_PLIST = {"CFBundleIdentifier": "gr.x3lixi.cratemind.preview", "CFBundleExecutable": "cratemind-native",
-              "CFBundleName": "CrateMind"}
+              "CFBundleName": "CrateMind", "CFBundleDisplayName": "CrateMind"}
 GOOD_FEED = {"Assets": [{"PackageId": "CrateMind.Preview", "Version": "1.0.0", "Type": "Full",
                          "FileName": "CrateMind.Preview-1.0.0-full.nupkg"}]}
 
@@ -56,6 +57,26 @@ def test_another_bundle_id_fails(tmp_path, key, value):
     result = run("plist", plist)
     assert result.returncode == 1
     assert key in result.stderr
+
+
+@pytest.mark.parametrize("key,value", [("CFBundleName", "CrateMind Preview"),
+                                       ("CFBundleDisplayName", "CrateMind Preview"),
+                                       ("CFBundleDisplayName", "")])
+def test_another_visible_name_fails(tmp_path, key, value):
+    plist = tmp_path / "Info.plist"
+    plist.write_bytes(plistlib.dumps({**GOOD_PLIST, key: value}))
+    result = run("plist", plist)
+    assert result.returncode == 1
+    assert key in result.stderr
+
+
+@pytest.mark.parametrize("key", guard.NAME_KEYS)
+def test_a_missing_name_key_is_unknown_never_a_pass(tmp_path, key):
+    plist = tmp_path / "Info.plist"
+    plist.write_bytes(plistlib.dumps({k: v for k, v in GOOD_PLIST.items() if k != key}))
+    result = run("plist", plist)
+    assert result.returncode == guard.UNKNOWN
+    assert "UNKNOWN" in result.stderr and key in result.stderr
 
 
 @pytest.mark.parametrize("change", [{"PackageId": "CrateMind"}, {"FileName": "CrateMind-1.0.0-full.nupkg"}])
@@ -87,7 +108,7 @@ def test_the_guard_s_ids_are_the_shipped_config_s_and_the_proof_s():
 
 
 def test_only_the_visible_name_is_crate_mind():
-    assert PREVIEW_CONF["productName"] == "CrateMind" == proof.PACK_TITLE
+    assert PREVIEW_CONF["productName"] == "CrateMind" == proof.PACK_TITLE == guard.VISIBLE_NAME
     assert '--packTitle "CrateMind"' in WORKFLOW
     # The hidden Windows names stay the preview's: the exe existing shortcuts point at, the package.
     assert proof.MAIN_EXE == "CrateMindPreview.exe" and proof.PACK_ID == "CrateMind.Preview"
