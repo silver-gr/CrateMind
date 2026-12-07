@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "rea
 import { acquireDetailWaveform, type DetailWaveform } from "../lib/detailWaveform";
 import { BAR_LINE_GUESS_HINT, barLineUncertain, beatsInRange, downbeatAfter, type BeatGrid } from "../lib/beatGrid";
 import { useDownbeat } from "../lib/trackDownbeat";
-import { barLabelEvery, barLabelVisible, clampZoom, createVisualShift, evictLru, isOnBeat, isPhraseDownbeat, laneTakesPress, loopBand, renderDensityTileRGBA, tileBytes, tileDensity, tileDest, tileKey, tileKeyPrefix, tileSeconds, tilesNeeded, timeColumn, viewPxPerSec, zoomByWheel, TILE_WIDTH_PX, TILE_BYTE_CEILING, LOOP_BAND_FILL, LOOP_BAND_EDGE } from "../lib/deckScroll";
+import { barLabelEvery, barLabelVisible, clampZoom, createVisualShift, evictLru, isOnBeat, isPhraseDownbeat, lanePress, loopBand, renderDensityTileRGBA, tileBytes, tileDensity, tileDest, tileKey, tileKeyPrefix, tileSeconds, tilesNeeded, timeColumn, viewPxPerSec, zoomByWheel, TILE_WIDTH_PX, TILE_BYTE_CEILING, LOOP_BAND_FILL, LOOP_BAND_EDGE, LANE_DRAG_PX } from "../lib/deckScroll";
 import { DensityTileQueue, DENSITY_MIN_PPS, DENSITY_MAX_PPS, DENSITY_MAX_HEIGHT, type DensityRequest } from "../lib/waveformDensity";
 import { usePref, setPref } from "../lib/prefs";
 import { wavePaletteId } from "../lib/wavePalette";
@@ -24,14 +24,13 @@ const NO_MARKS: SectionMark[] = [];
 
 /**
  * `cueing`: paused or jogging, when the playhead lights green on a beat so a scrub lands on it.
- * `playing`: the deck plays now, so the lane takes no press (see `laneTakesPress`).
+ * `playing`: the deck plays now, so a press on the lane is a click seek or nothing, never a scrub (see `lanePress`).
  * `loop`: the loop the deck's engine runs now (track seconds), drawn as a band on the lane; null or absent without one.
  */
 export interface DeckPlayback { position: number; rate: number; cueing?: boolean; playing?: boolean; loop?: { start: number; end: number } | null }
 
 const PLAYHEAD = "var(--cm-playhead)";
 const PLAYHEAD_ON_BEAT = "var(--cm-deck-b)";
-const DRAG_PX = 4;
 
 /** `eq` exists only on tiles made while «Η κυματομορφή ακολουθεί το EQ» is on. */
 interface Tile { canvas: HTMLCanvasElement; bytes: number; eq?: TileEq }
@@ -394,9 +393,9 @@ export function DeckScrollWaveform({ trackId, revision, bpm, grid, cues, cueSlot
     return () => el.removeEventListener("wheel", onWheel);
   }, []);
 
-  // One pointer surface, on a paused deck only: a click seeks to the pointed time, a drag scrubs through the host's jog
-  // session. A playing deck's lane takes no press at all (laneTakesPress): its seeking is on the overview and the pads.
-  const drag = useRef<{ x: number; moved: boolean; start: number } | null>(null);
+  // One pointer surface: a click seeks to the pointed time (one seek, on a playing deck too), and a drag scrubs through
+  // the host's jog session on a deck that was paused at the press. A drag on a playing deck does nothing (lanePress).
+  const drag = useRef<{ x: number; moved: boolean; start: number; scrub: boolean } | null>(null);
   function secondsPerPx() {
     const L = live.current;
     return 1 / viewPxPerSec(size.current.w, clampZoom(L.zoomBars), L.effBpm ?? L.bpm ?? 120);
@@ -419,30 +418,32 @@ export function DeckScrollWaveform({ trackId, revision, bpm, grid, cues, cueSlot
   return (
     <div ref={wrap} data-deck-scroll-waveform className={cn("group/lane relative touch-none select-none overflow-hidden", className)}
       onPointerDown={e => {
-        if (e.button !== 0 || !laneTakesPress(live.current.getPlayback())) return;
+        const press = e.button === 0 ? lanePress(live.current.getPlayback(), e.ctrlKey) : "none";
+        if (press === "none") return;
         e.currentTarget.setPointerCapture(e.pointerId);
-        drag.current = { x: e.clientX, moved: false, start: e.clientX };
+        drag.current = { x: e.clientX, moved: false, start: e.clientX, scrub: press === "scrub" };
       }}
       onPointerMove={e => {
         const d = drag.current;
         if (!d) return;
-        if (!d.moved && Math.abs(e.clientX - d.start) < DRAG_PX) return;
-        if (!d.moved) onScrubHold(true);
-        d.moved = true;
+        if (!d.moved && Math.abs(e.clientX - d.start) < LANE_DRAG_PX) return;
+        if (!d.moved && d.scrub) onScrubHold(true);
+        d.moved = true; // from here the press is a drag: it never ends in a click seek
+        if (!d.scrub) return; // the deck played at the press: a drag does nothing
         onScrub(-(e.clientX - d.x) * secondsPerPx());
         d.x = e.clientX;
       }}
       onPointerUp={e => {
         const d = drag.current;
         drag.current = null;
-        if (d?.moved) onScrubHold(false);
+        if (d?.moved && d.scrub) onScrubHold(false);
         if (!d || d.moved) return;
         const play = live.current.getPlayback();
-        if (!play || !laneTakesPress(play)) return; // the deck started while the button was down
+        if (!play) return;
         const rect = e.currentTarget.getBoundingClientRect();
         onSeek(Math.max(0, play.position + (e.clientX - rect.left - rect.width / 2) * secondsPerPx()));
       }}
-      onPointerCancel={() => { if (drag.current?.moved) onScrubHold(false); drag.current = null; }}
+      onPointerCancel={() => { if (drag.current?.moved && drag.current.scrub) onScrubHold(false); drag.current = null; }}
     >
       <canvas ref={canvas} className="absolute inset-0 h-full w-full" aria-hidden="true" />
       {(!loaded || !live.current.detail || densityStatus) && (

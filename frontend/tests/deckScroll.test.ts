@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { barLabelEvery, barLabelVisible, clampZoom, createVisualShift, displayPosition, isOnBeat, laneTakesPress, isPhraseBar, isPhraseDownbeat, drawScale, evictLru, sampleBands, tileBytes, timeColumn, tileDensity, tileDest, tileSeconds, tilesNeeded, viewPxPerSec, zoomByWheel, TILE_WIDTH_PX } from '../src/lib/deckScroll';
+import { barLabelEvery, barLabelVisible, clampZoom, createVisualShift, displayPosition, isOnBeat, lanePress, LANE_DRAG_PX, isPhraseBar, isPhraseDownbeat, drawScale, evictLru, sampleBands, tileBytes, timeColumn, tileDensity, tileDest, tileSeconds, tilesNeeded, viewPxPerSec, zoomByWheel, TILE_WIDTH_PX } from '../src/lib/deckScroll';
 import { combinedPlayerHeight, deckViewHeight, deckViewMode, getDeckSlots, setDeckView, DECK_BAR_COMPACT_HEIGHT, DECK_BAR_HEIGHT, TOP_BAR_HEIGHT, WAVE_DEFAULT_HEIGHT, WAVE_MAX_HEIGHT, WAVE_MIN_HEIGHT, fittedWaveHeight } from '../src/lib/deckView';
 import { DECK_DEFAULT_HEIGHT, DECK_MAX_HEIGHT, deckDockHeight } from '../src/lib/playerLayout';
 import type { BeatGrid } from '../src/lib/beatGrid';
@@ -81,28 +81,51 @@ describe('host delay visual shift', () => {
   });
 });
 
-describe('a playing deck\'s lane takes no press', () => {
-  test('laneTakesPress: only a loaded deck that does not play', () => {
-    expect(laneTakesPress({ playing: false })).toBe(true);
-    expect(laneTakesPress({})).toBe(true);
-    expect(laneTakesPress({ playing: true })).toBe(false);
-    expect(laneTakesPress(null)).toBe(false);
+describe('a playing deck\'s lane takes a click and no drag', () => {
+  test('lanePress: a paused deck scrubs, a playing deck only clicks, Control on a playing deck is nothing', () => {
+    expect(lanePress({ playing: false })).toBe('scrub');
+    expect(lanePress({})).toBe('scrub');
+    expect(lanePress({ playing: false }, true)).toBe('scrub'); // a paused deck is as it was
+    expect(lanePress({ playing: true })).toBe('click');
+    expect(lanePress({ playing: true }, true)).toBe('none');
+    expect(lanePress(null)).toBe('none');
+    expect(LANE_DRAG_PX).toBe(4);
   });
 
   test('the shifted reading keeps the playing flag', () => {
     const p = createVisualShift(() => 0.1)({ position: 10, rate: 1, cueing: false, playing: true }, 0);
     expect(p?.playing).toBe(true);
-    expect(laneTakesPress(p)).toBe(false);
+    expect(lanePress(p)).toBe('click');
   });
 
-  test('the lane asks at the press and again at the release, and the deck says whether it plays', () => {
+  test('the lane asks at the press; only a press on a paused deck ever scrubs; a drag never ends in a seek', () => {
     const wave = readFileSync(new URL('../src/components/DeckScrollWaveform.tsx', import.meta.url), 'utf8');
-    expect(wave).toContain('if (e.button !== 0 || !laneTakesPress(live.current.getPlayback())) return;');
-    expect(wave).toContain('if (!play || !laneTakesPress(play)) return;');
+    expect(wave).toContain('const press = e.button === 0 ? lanePress(live.current.getPlayback(), e.ctrlKey) : "none";');
+    expect(wave).toContain('scrub: press === "scrub" };');
     // Every pointer handler that scrubs or seeks sits behind the press: none starts a drag by itself.
     expect(wave.match(/drag\.current = \{/g)).toHaveLength(1);
+    // The scrub session (the host's jog session) is opened, fed and closed only for a press that began on a paused deck.
+    expect(wave).toContain('if (!d.moved && Math.abs(e.clientX - d.start) < LANE_DRAG_PX) return;');
+    expect(wave).toContain('if (!d.moved && d.scrub) onScrubHold(true);');
+    expect(wave).toContain('if (!d.scrub) return;');
+    const calls = wave.split('\n').filter(l => /\bonScrub(Hold)?\(/.test(l));
+    expect(calls.join('\n').match(/onScrubHold\(/g)).toHaveLength(3);
+    expect(calls.join('\n').match(/onScrub\(/g)).toHaveLength(1);
+    for (const line of calls.filter(l => l.includes('onScrubHold('))) expect(line).toContain('scrub)');
+    // A press that became a drag never seeks, and the click is one seek: the lane calls onSeek once.
+    expect(wave).toContain('if (!d || d.moved) return;');
+    expect(wave.match(/\bonSeek\(/g)).toHaveLength(1);
     const player = readFileSync(new URL('../src/components/MiniPlayer.tsx', import.meta.url), 'utf8');
     expect(player).toContain('return { position, rate, playing: !a.paused, cueing: a.paused || jogRef.current != null,');
+    // The lane's click is the overview's seek, which neither pauses nor plays; the scrub refuses a playing deck.
+    expect(player).toContain('onScrub={jogBy} onScrubHold={jogHold} onSeek={seekTo}');
+    const at = player.indexOf('function seekTo(');
+    const seek = player.slice(at, player.indexOf('\n  }\n', at));
+    expect(seek).toContain('a.currentTime = next;');
+    expect(seek).not.toMatch(/\.pause\(|\.play\(/);
+    const jog = player.slice(player.indexOf('function jogBy('), player.indexOf('function padIo('));
+    expect(jog).toContain('if (!a.paused) return;');
+    expect(jog).not.toMatch(/\.pause\(|\.play\(/);
   });
 });
 

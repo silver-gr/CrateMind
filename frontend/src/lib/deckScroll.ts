@@ -28,11 +28,17 @@ export const zoomByWheel = (bars: number, deltaY: number) => clampZoom(bars * Ma
 export const viewPxPerSec = (widthCss: number, bars: number, bpm: number) =>
   widthCss * (Number.isFinite(bpm) && bpm > 0 ? bpm : 120) / (bars * 240);
 
+/** A press on the lane that travels this many CSS pixels sideways is a drag; under it, a click. */
+export const LANE_DRAG_PX = 4;
+
 /**
- * Whether the lane takes a pointer press (a click that seeks, a drag that scrubs): never on a playing deck, where a
- * 4 px slip opened a scrub that stopped the deck and started it again. No source loaded: nothing to press on.
+ * What a primary-button press on the lane may become. A paused deck: "scrub" (a click seeks, a drag scrubs through the
+ * jog session). A playing deck: "click" (a press released under LANE_DRAG_PX seeks once, with no stop; a drag does
+ * nothing, because the scrub session used to stop the deck and start it again, 0.3 s of silence for a 4 px slip), and
+ * nothing at all with Control held (a Mac's right-click). No source loaded: nothing to press on.
  */
-export const laneTakesPress = (play: { playing?: boolean } | null): boolean => play != null && !play.playing;
+export const lanePress = (play: { playing?: boolean } | null, ctrlKey = false): "none" | "click" | "scrub" =>
+  play == null ? "none" : !play.playing ? "scrub" : ctrlKey ? "none" : "click";
 
 /** Position to draw: the media's own currentTime, optionally minus the output latency in source-time units. */
 export function displayPosition(currentTime: number, outputLatency: number, rate: number, compensate = COMPENSATE_OUTPUT_LATENCY): number {
