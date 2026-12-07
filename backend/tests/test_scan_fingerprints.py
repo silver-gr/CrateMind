@@ -152,8 +152,62 @@ def test_a_child_terminated_in_its_fingerprints_is_a_stop_there(db, monkeypatch)
     assert job.message.startswith("Διακόπηκε η σάρωση στα fingerprints των νέων κομματιών (βήμα 3 από 9).")
 
 
+@pytest.mark.parametrize("in_fingerprints, words", [
+    (True, "Διακόπηκε η σάρωση στα fingerprints των νέων κομματιών (βήμα 3 από 9)."),
+    (False, "Διακόπηκε η σάρωση στην ανάλυση των νέων κομματιών (βήμα 3 από 9)."),
+])
+def test_a_child_terminated_while_the_decks_held_it_names_its_step_by_the_mark(db, monkeypatch, in_fingerprints, words):
+    """A deck pause puts its own words in the job row, so only the child's mark tells the two steps apart."""
+    from app.services import audio_analysis
+
+    def analyze(job_id, *_args, **_flags):
+        with Session(worker.get_engine()) as session:
+            row = session.get(Job, job_id)
+            row.processed, row.total, row.message = 3, 9, audio_analysis.PLAYBACK_PAUSE_MESSAGE
+            session.add(row)
+            session.commit()
+        worker._scan_stop.set()
+        raise worker.ScanChildEnded("analysis process exited (exit code -15) before returning results", in_fingerprints)
+
+    job = _scan_job(db, monkeypatch, analyze, fingerprint_new=True)
+    assert job.message.startswith(words)
+
+
+@pytest.mark.parametrize("marked", [True, False])
+def test_the_parent_reads_the_childs_mark_when_it_ends_with_no_result_and_removes_it(monkeypatch, marked):
+    from types import SimpleNamespace
+
+    class Conn:
+        def close(self):
+            pass
+
+    class Process:
+        pid = None                                               # never started: nothing to join
+
+        def __init__(self, *, target, args, daemon):
+            self.plan_path = args[2]
+
+        def start(self):
+            pass
+
+    def ended(_receiver, process):
+        if marked:
+            worker.fingerprint_mark(process.plan_path).touch()
+        seen.append(process.plan_path)
+        raise RuntimeError("analysis process exited (exit code -15) before returning results")
+
+    seen = []
+    monkeypatch.setattr(worker, "mp", SimpleNamespace(get_context=lambda _m: SimpleNamespace(
+        Pipe=lambda duplex: (Conn(), Conn()), Process=Process)))
+    monkeypatch.setattr(worker, "_receive_from_child", ended)
+    with pytest.raises(worker.ScanChildEnded, match="exit code -15") as caught:
+        worker._analyze_scan_additions(1, [5], "psy", {}, fingerprint=True)
+    assert caught.value.in_fingerprints is marked
+    assert not worker.fingerprint_mark(seen[0]).exists()
+
+
 def test_the_child_fingerprints_after_the_analysis_and_never_after_a_stop(monkeypatch):
-    sent, order = [], []
+    sent, order, paths = [], [], []
 
     class Pipe:
         def send(self, message):
@@ -163,20 +217,31 @@ def test_the_child_fingerprints_after_the_analysis_and_never_after_a_stop(monkey
             pass
 
     monkeypatch.setattr(worker, "_child_setup", lambda: None)
-    monkeypatch.setattr(worker, "_fingerprint_scan_tracks", lambda job_id, ids: order.append(("fp", ids)) or {"fingerprints": len(ids)})
+
+    def fingerprints(_job_id, ids):
+        order.append(("fp", ids, worker.fingerprint_mark(paths[-1]).exists()))   # the mark is there before the step
+        return {"fingerprints": len(ids)}
+
+    monkeypatch.setattr(worker, "_fingerprint_scan_tracks", fingerprints)
 
     def run(plan, analysis):
         monkeypatch.setattr(worker, "_analyze_scan_tracks", lambda *a: order.append("analysis") or analysis)
         path = worker.write_analysis_plan({"tempo_range": "psy", "root_ranges": {}, "track_ids": [5, 6], "scoped": False, **plan})
+        paths.append(path)
         worker._send_scan_analysis(Pipe(), 1, path)
         return sent.pop()
 
-    assert run({"fingerprint": True}, {"analyzed": 2}) == {"result": {"analyzed": 2, "fingerprints": 2}}
-    assert order == ["analysis", ("fp", [5, 6])]
-    order.clear()
-    assert run({"fingerprint": True}, {"analyzed": 1, "stopped": True}) == {"result": {"analyzed": 1, "stopped": True}}
-    assert run({}, {"analyzed": 2}) == {"result": {"analyzed": 2}}
-    assert order == ["analysis", "analysis"]
+    try:
+        assert run({"fingerprint": True}, {"analyzed": 2}) == {"result": {"analyzed": 2, "fingerprints": 2}}
+        assert order == ["analysis", ("fp", [5, 6], True)]
+        order.clear()
+        assert run({"fingerprint": True}, {"analyzed": 1, "stopped": True}) == {"result": {"analyzed": 1, "stopped": True}}
+        assert run({}, {"analyzed": 2}) == {"result": {"analyzed": 2}}
+        assert order == ["analysis", "analysis"]
+        assert [worker.fingerprint_mark(path).exists() for path in paths] == [True, False, False]   # the parent removes it
+    finally:
+        for path in paths:
+            worker.fingerprint_mark(path).unlink(missing_ok=True)
 
 
 def test_the_plan_carries_the_switch_only_when_on(monkeypatch):

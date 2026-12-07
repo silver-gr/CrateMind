@@ -247,6 +247,20 @@ def test_a_skips_patch_writes_the_config_and_needs_no_restart(tmp_path):
     assert desktop_config.patch_config(root, {"scan_skips": {}})["scan_skips"] == {}
 
 
+@pytest.mark.parametrize("patch", [{"scan_skips": {"R": ["Old"]}}, "folders"])
+def test_a_patch_reads_the_file_under_the_write_lock(tmp_path, monkeypatch, patch):
+    """A folders PATCH that read the file before taking the lock would write a skips PATCH made meanwhile over."""
+    music = tmp_path / "music"
+    music.mkdir()
+    root = _desktop_root(tmp_path, music)
+    if patch == "folders":
+        patch = {"library_roots": desktop_config.read_config(root)["library_roots"]}
+    real, held = desktop_config.read_config, []
+    monkeypatch.setattr(desktop_config, "read_config", lambda path: held.append(desktop_config._write_lock.locked()) or real(path))
+    desktop_config.patch_config(root, patch)
+    assert held == [True]
+
+
 def test_the_view_shows_only_the_skips_of_the_folders_that_are_there():
     value = {"version": 1, "revision": "r", "library_roots": [{"root_key": "R"}],
              "scan_skips": {"R": ["a", "../b"], "gone": ["c"]}, "likes_album": "x"}

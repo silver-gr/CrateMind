@@ -81,15 +81,16 @@ def patch_config(root: Path, patch: dict) -> dict:
             value[scan_skips.KEY] = scan_skips.clean(patch[scan_skips.KEY], keys)
             atomic_json(root / "desktop-config.json", value)
         return value
-    value = {**read_config(root), **patch, "revision": uuid.uuid4().hex}
     from ..services.library_paths import parse_mappings
-    parse_mappings(value)
-    if scan_skips.KEY in patch:
-        value[scan_skips.KEY] = scan_skips.clean(patch[scan_skips.KEY], {entry.root_key for entry in parse_mappings(value)})
     from ..services.dataset_access import maintenance_coordinator
     from ..services.active_dataset import resolve_active_dataset
     from ..library_exchange.state import load_state
     with _write_lock, maintenance_coordinator.enter_maintenance(timeout_s=1):
+        # Read under the lock, so a skips-only PATCH that lands meanwhile is not written over.
+        value = {**read_config(root), **patch, "revision": uuid.uuid4().hex}
+        parse_mappings(value)
+        if scan_skips.KEY in patch:
+            value[scan_skips.KEY] = scan_skips.clean(patch[scan_skips.KEY], {entry.root_key for entry in parse_mappings(value)})
         dataset = resolve_active_dataset(root)
         state = load_state(dataset.exchange_state_path)
         descriptors = {entry["root_key"]: entry for entry in state["logical_roots"]}

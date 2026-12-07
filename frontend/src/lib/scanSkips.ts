@@ -43,6 +43,10 @@ export function replaceSkips(all: ScanSkips, rootKey: string, skips: readonly st
   return next;
 }
 
+/** In the card's description, so it is read before the first pick, not only under a list that already has one. */
+export const SKIP_BEFORE = "Ένας υποφάκελος που παραλείπεις ισχύει από την επόμενη σάρωση· τα κομμάτια του που είναι ήδη "
+  + "στη συλλογή μένουν, και φεύγουν μόνο με την «Αφαίρεση από τη συλλογή».";
+
 /** The help under a music folder that has skips. */
 export const SKIPS_HELP = "Η σάρωση δεν μπαίνει σε αυτούς τους υποφακέλους, από την επόμενη σάρωση και χωρίς επανεκκίνηση. "
   + "Τα κομμάτια τους που είναι ήδη στη συλλογή μένουν όπως είναι· για να φύγουν, χρησιμοποίησε την «Αφαίρεση από τη συλλογή». "

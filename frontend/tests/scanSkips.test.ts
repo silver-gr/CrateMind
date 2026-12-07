@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import {
-  ALREADY_SKIPPED, SKIPS_HELP, alreadySkipped, outsideText, replaceSkips, skipFor, withSkip,
+  ALREADY_SKIPPED, SKIPS_HELP, SKIP_BEFORE, alreadySkipped, outsideText, replaceSkips, skipFor, withSkip,
 } from "../src/lib/scanSkips";
 
 const source = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
@@ -53,6 +53,13 @@ describe("Settings › «Συλλογή»", () => {
     expect(SKIPS_HELP).toContain("«Αφαίρεση από τη συλλογή»");
     expect(SKIPS_HELP).toContain("χωρίς επανεκκίνηση");
     expect(source("lib/api.ts")).toContain('body: JSON.stringify({ scan_skips })');
+  });
+
+  test("the card says what a skip leaves before the first one is picked, not only under a list", () => {
+    const page = source("components/DesktopLibrarySettings.tsx");
+    expect(page).toMatch(/description=\{`[^`]*\$\{SKIP_BEFORE\}`\}/);
+    expect(SKIP_BEFORE).toContain("τα κομμάτια του που είναι ήδη στη συλλογή μένουν");
+    expect(SKIP_BEFORE).toContain("«Αφαίρεση από τη συλλογή»");
   });
 
   test("the backend keeps the same key and needs no restart for it", () => {

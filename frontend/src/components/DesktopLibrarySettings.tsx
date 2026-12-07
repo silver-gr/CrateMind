@@ -4,7 +4,7 @@ import { nativeAction, newLibraryRoot, stopMediaPlayback, type DesktopConfig, ty
 import { TRACKS_REMOVED, tracksText } from "../lib/libraryRemoval";
 import { useLibraryRemoval } from "../lib/useLibraryRemoval";
 import { preferenceStorage } from "../lib/preferenceStorage";
-import { ALREADY_SKIPPED, SKIPS_HELP, alreadySkipped, outsideText, replaceSkips, skipFor, withSkip } from "../lib/scanSkips";
+import { ALREADY_SKIPPED, SKIPS_HELP, SKIP_BEFORE, alreadySkipped, outsideText, replaceSkips, skipFor, withSkip } from "../lib/scanSkips";
 import { Button } from "./ui/button";
 import { SettingsCard } from "./settings/SettingRow";
 import { cn } from "../lib/cn";
@@ -103,7 +103,7 @@ export function DesktopLibrarySettings({ connectedRoots }: { connectedRoots: str
   return <SettingsCard
     title="Φάκελοι μουσικής σε αυτή τη συσκευή"
     action={<Button variant="outline" size="sm" disabled={!config || busy || restarting} onClick={() => void choose()}>Προσθήκη φακέλου</Button>}
-    description="Η αντιστοίχιση δείχνει πού βρίσκονται τα ίδια αρχεία σε αυτή τη συσκευή. Οι αλλαγές των φακέλων εφαρμόζονται με επανεκκίνηση της εφαρμογής· ένας υποφάκελος που παραλείπεις ισχύει από την επόμενη σάρωση."
+    description={`Η αντιστοίχιση δείχνει πού βρίσκονται τα ίδια αρχεία σε αυτή τη συσκευή. Οι αλλαγές των φακέλων εφαρμόζονται με επανεκκίνηση της εφαρμογής. ${SKIP_BEFORE}`}
   ><div className="space-y-2 px-4 py-1.5">
     {error && <p role="alert" className="text-sm text-cm-rose">{error}</p>}
     {restarting && <p role="status" className="text-sm text-cm-cyan">Η εφαρμογή επανεκκινείται με τους νέους φακέλους…</p>}

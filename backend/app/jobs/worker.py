@@ -9,7 +9,7 @@ import json
 import logging
 import os
 import tempfile
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from contextvars import copy_context
 import multiprocessing as mp
 import multiprocessing.connection as mp_connection
@@ -302,6 +302,20 @@ def stop_file(plan_path: str) -> Path:
     return Path(plan_path + ".stop")
 
 
+def fingerprint_mark(plan_path: str) -> Path:
+    """The file the scan's analysis child started with `plan_path` creates as its fingerprint step begins, so a stop
+    that terminates the child there still names that step: the job row may show the decks' pause by then."""
+    return Path(plan_path + ".fingerprints")
+
+
+class ScanChildEnded(RuntimeError):
+    """The scan's analysis child gave no result. `in_fingerprints`: it had begun its fingerprint step."""
+
+    def __init__(self, message: str, in_fingerprints: bool):
+        super().__init__(message)
+        self.in_fingerprints = in_fingerprints
+
+
 def stopped_message(job: Job) -> str:
     # Steps across every phase (first pass, grid, key, LUFS), not tracks: a full run counts about 3 per track.
     return f"Διακόπηκε στο βήμα {job.processed} από {job.total}"
@@ -321,6 +335,8 @@ def _send_scan_analysis(connection, job_id: int, plan_path: str) -> None:
         result = _analyze_scan_tracks(job_id, track_ids, plan["tempo_range"], plan["root_ranges"])
         if plan.get("fingerprint") and not result.get("stopped"):
             logger.info("scan_analysis_child stage=fingerprints job_id=%s", job_id)
+            with suppress(OSError):  # without it a stop in this step reads as one in the analysis: words only
+                fingerprint_mark(plan_path).touch()
             result = {**result, **_fingerprint_scan_tracks(job_id, track_ids)}
         logger.info("scan_analysis_child stage=sending job_id=%s", job_id)
         connection.send({"result": result})
@@ -399,6 +415,8 @@ def _analyze_scan_additions(job_id: int, track_ids: list[int], tempo_range: str 
         if "error" in response:
             raise RuntimeError(response["error"])
         return response["result"]
+    except Exception as exc:
+        raise ScanChildEnded(str(exc), fingerprint_mark(plan_path).exists()) from exc
     finally:
         receiver.close()
         sender.close()
@@ -413,6 +431,7 @@ def _analyze_scan_additions(job_id: int, track_ids: list[int], tempo_range: str 
                 _scan_analysis_process = None
             _scan_plan_path = None
             stop_file(plan_path).unlink(missing_ok=True)  # under the lock, so a stop request cannot leave it behind
+            fingerprint_mark(plan_path).unlink(missing_ok=True)
 
 
 SCAN_STOPPED = "Διακόπηκε η σάρωση"  # the frontend reads a message that starts with «Διακόπηκε» as a stopped job
@@ -434,7 +453,7 @@ def _stopped_in_fingerprints(job: Job) -> str:
 
 def _stopped_after_walk(job: Job, in_fingerprints: bool) -> str:
     """Where a stop caught the scan's new-track step: its analysis, or the fingerprints that follow it (the child
-    says so, or, when it was terminated, the job's message still names the step)."""
+    says so in its result, or, when it was terminated, its `fingerprint_mark` or the job's message names the step)."""
     if in_fingerprints or (job.message or "").startswith(fingerprint.NEW_TRACKS_MESSAGE.split(" ", 1)[0] + " "):
         return _stopped_in_fingerprints(job)
     return _stopped_in_analysis(job)
@@ -534,11 +553,11 @@ def _run_scan(job_id: int, roots: Optional[list[str]], mode: str = "full", tempo
                 if result.get("stopped"):
                     session.refresh(job)
                     stopped = _stopped_after_walk(job, bool(result.get("fingerprints_stopped")))
-            except Exception:  # imported tracks remain committed
+            except Exception as exc:  # imported tracks remain committed
                 session.rollback()
                 if _scan_stop.is_set():  # its child was terminated after the grace period
                     session.refresh(job)
-                    stopped = _stopped_after_walk(job, False)
+                    stopped = _stopped_after_walk(job, getattr(exc, "in_fingerprints", False))
                 else:
                     # The detail stays in the log; the job message is shown in the UI.
                     logger.exception("scan_analysis_failed job_id=%s", job_id)
