@@ -8,6 +8,7 @@ import { filterRoutes, useCapabilities } from "../lib/capabilities";
 import { energyMapTitle } from "../lib/energyMapAxes";
 import { usePref } from "../lib/prefs";
 import { openAbout } from "../lib/appInfo";
+import { openFirstSteps } from "../lib/firstSteps";
 import { quickPresets } from "../lib/profileCopy";
 import { preferenceStorage } from "../lib/preferenceStorage";
 import { TOP_BAR_HEIGHT } from "../lib/deckView";
@@ -58,6 +59,7 @@ import {
   Music4,
   Scan,
   SettingsIcon,
+  Signpost,
   Sun,
   Tags,
   Pencil,
@@ -250,6 +252,10 @@ export default function CommandPalette() {
           <CommandItem value="Σχετικά με το CrateMind" keywords={["έκδοση", "άδεια", "συντελεστές"]} onSelect={() => { setOpen(false); openAbout(); }}>
             <Info className="h-4 w-4" />
             <span>Σχετικά με το CrateMind</span>
+          </CommandItem>
+          <CommandItem value="Πρώτα βήματα" keywords={["βοήθεια", "οδηγός", "ξεκίνημα", "πώς", "guide"]} onSelect={() => { setOpen(false); openFirstSteps(); }}>
+            <Signpost className="h-4 w-4" />
+            <span>Πρώτα βήματα</span>
           </CommandItem>
           <CommandItem value="Λεξικό όρων" keywords={["βοήθεια", "όροι", "εξηγήσεις", "LUFS", "limiter", "Sync", "Camelot"]} onSelect={() => go("/glossary")}>
             <BookOpen className="h-4 w-4" />

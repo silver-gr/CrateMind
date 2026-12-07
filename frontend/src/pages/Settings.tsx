@@ -13,6 +13,7 @@ import { hasProviderWorkflows, useCapabilities } from "../lib/capabilities";
 import { isDesktopRuntime, LOGS_HELP, openLogsFolder } from "../lib/desktopRuntime";
 import { announceExport, openExportFolder } from "../lib/exportDone";
 import { APP_VERSION, openAbout } from "../lib/appInfo";
+import { openFirstSteps } from "../lib/firstSteps";
 import { api } from "../lib/api";
 import type { Job } from "../lib/types";
 import { pollJob, type JobConnection } from "../lib/jobPolling";
@@ -886,6 +887,9 @@ export default function Settings() {
                 help={`${APP_VERSION ? `Έκδοση ${APP_VERSION}. ` : ""}Συντελεστές, άδεια και σύνδεσμοι.`}
               >
                 <Button variant="outline" size="sm" onClick={openAbout}>Άνοιγμα</Button>
+              </SettingRow>
+              <SettingRow label="Πρώτα βήματα" help="Ο οδηγός της εφαρμογής: από τον πρώτο φάκελο ως το πρώτο set, την εγγραφή και τα αντίγραφα ασφαλείας.">
+                <Button variant="outline" size="sm" onClick={openFirstSteps}>Άνοιγμα</Button>
               </SettingRow>
               <SettingRow label="Λεξικό όρων" help="Οι όροι της εφαρμογής με απλά λόγια: dB, LUFS, limiter, EQ, Sync, Camelot και άλλοι.">
                 <Button asChild variant="outline" size="sm"><Link to="/glossary">Άνοιγμα</Link></Button>

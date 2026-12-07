@@ -11,6 +11,7 @@ import { combinedPlayerHeight } from "../../lib/deckView";
 import CommandPalette from "../CommandPalette";
 import ShortcutsDialog from "../ShortcutsDialog";
 import AboutDialog from "../AboutDialog";
+import FirstStepsDialog from "../FirstStepsDialog";
 import SettingsDialog from "../SettingsDialog";
 import InstallPrompt from "../InstallPrompt";
 import Sidebar from "./Sidebar";
@@ -212,6 +213,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
         <CommandPalette key={profile} />
         <ShortcutsDialog />
         <AboutDialog />
+        <FirstStepsDialog />
         {/* Not keyed by profile: the profile switch lives inside it. */}
         <SettingsDialog />
         <InstallPrompt />

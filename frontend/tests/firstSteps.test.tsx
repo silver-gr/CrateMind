@@ -1,0 +1,228 @@
+import { describe, expect, test } from "bun:test";
+import { existsSync, readFileSync } from "node:fs";
+import { renderToString } from "react-dom/server";
+import { MemoryRouter } from "react-router-dom";
+import { Dialog as DialogPrimitive } from "radix-ui";
+import { FirstStepsBody } from "../src/components/FirstStepsDialog";
+import {
+  FIRST_STEPS,
+  FIRST_STEPS_SOURCE,
+  GLOSSARY_SCHEME,
+  GUIDE_GLOSSARY_TERMS,
+  linkGlossaryTerms,
+  readGuide,
+  REPOSITORY_BLOB,
+} from "../src/lib/firstSteps";
+import { GLOSSARY_ALL } from "../src/lib/glossary";
+import { guideLink, headingId, parseBlocks, parseInline, plainText, type Block, type Inline } from "../src/lib/guideMarkdown";
+
+const repo = new URL("../../", import.meta.url).pathname;
+const read = (path: string) => readFileSync(repo + path, "utf8");
+
+/** Every inline of the guide, depth first, with the blocks they sit in. */
+function inlinesOf(blocks: readonly Block[]): Inline[] {
+  const out: Inline[] = [];
+  const visit = (parts: readonly Inline[]) => {
+    for (const part of parts) {
+      out.push(part);
+      if (part.kind === "strong" || part.kind === "link") visit(part.children);
+    }
+  };
+  for (const block of blocks) {
+    if (block.kind === "paragraph") visit(block.inlines);
+    else if (block.kind === "list") for (const item of block.items) out.push(...inlinesOf(item));
+    else if (block.kind === "table") for (const row of [block.head, ...block.rows]) for (const cell of row) visit(cell);
+  }
+  return out;
+}
+
+const headingsOf = (blocks: readonly Block[]): Extract<Block, { kind: "heading" }>[] => blocks.flatMap(block =>
+  block.kind === "heading" ? [block] : block.kind === "list" ? block.items.flatMap(headingsOf) : []);
+
+describe("one source: the window reads docs/FIRST_STEPS.md itself", () => {
+  test("the text the build imports is the file, byte for byte", () => {
+    expect(FIRST_STEPS_SOURCE).toBe(read("docs/FIRST_STEPS.md"));
+    expect(read("frontend/src/lib/firstSteps.ts")).toContain('from "../../../docs/FIRST_STEPS.md?raw"');
+  });
+
+  test("the dev server may serve the file (vite's fs.allow), and nothing else of docs/", () => {
+    const vite = read("frontend/vite.config.ts");
+    expect(vite).toContain('path.resolve(frontendRoot, "../docs/FIRST_STEPS.md")');
+  });
+
+  test("the guide's title, and its numbered sections in order", () => {
+    expect(FIRST_STEPS.title).toBe("Πρώτα βήματα");
+    const numbers = FIRST_STEPS.sections.map(section => Number(section.text.split(".")[0]));
+    expect(numbers.length).toBeGreaterThanOrEqual(5);
+    expect(numbers).toEqual(numbers.map((_, i) => i + 1));
+    expect(FIRST_STEPS.blocks.some(block => block.kind === "heading" && block.level === 1)).toBe(false);
+  });
+
+  test("the reader knows every form the guide uses: no Markdown mark is left in the text", () => {
+    const texts = inlinesOf(FIRST_STEPS.blocks).flatMap(part => (part.kind === "text" ? [part.text] : []));
+    expect(texts.length).toBeGreaterThan(100);
+    // A new form in the guide (italics, a quote, an image, a heading inside a list, a third list level) fails here
+    // until guideMarkdown.ts reads it.
+    const left = texts.filter(text => /\*|`|\]\(|!\[|^\s*(#|>|\||-\s|\d+\.\s)/.test(text));
+    expect(left).toEqual([]);
+    expect(headingsOf(FIRST_STEPS.blocks).every(heading => FIRST_STEPS.blocks.includes(heading))).toBe(true);
+  });
+
+  test("every link of the guide leads somewhere: a section of it, a file of the repository, or a web address", () => {
+    const links = inlinesOf(FIRST_STEPS.blocks).flatMap(part => (part.kind === "link" && !part.href.startsWith(GLOSSARY_SCHEME) ? [part.href] : []));
+    expect(links.length).toBeGreaterThan(0);
+    const ids = new Set(FIRST_STEPS.sections.map(section => section.id));
+    for (const href of links) {
+      const target = guideLink(href, REPOSITORY_BLOB);
+      if (target.kind === "anchor") expect(ids.has(target.id)).toBe(true);
+      else if (target.href.startsWith(REPOSITORY_BLOB)) expect(existsSync(repo + target.href.slice(REPOSITORY_BLOB.length).split("#")[0])).toBe(true);
+      else expect(target.href).toMatch(/^https:\/\//);
+    }
+  });
+});
+
+describe("links to «Λεξικό όρων»", () => {
+  test("each term is in the guide, has an entry of both profiles, and links once", () => {
+    const ids = new Map(GLOSSARY_ALL.map(term => [term.id, term]));
+    const linked = inlinesOf(FIRST_STEPS.blocks).flatMap(part => (part.kind === "link" && part.href.startsWith(GLOSSARY_SCHEME) ? [part] : []));
+    for (const { phrase, id } of GUIDE_GLOSSARY_TERMS) {
+      expect(FIRST_STEPS_SOURCE).toContain(phrase);
+      if (id !== null) {
+        expect(ids.has(id)).toBe(true);
+        expect(ids.get(id)?.djOnly).toBeUndefined();
+      }
+      const hits = linked.filter(link => link.href === `${GLOSSARY_SCHEME}${id ?? ""}`);
+      expect(hits.length).toBe(1);
+      expect(plainText(hits[0].children)).toBe(phrase);
+    }
+  });
+
+  test("only the first appearance links, never inside a link or code, and the text reads the same", () => {
+    const blocks = parseBlocks("Sync και **Sync** με `Sync` και [Sync](#x)\n\nSync ξανά");
+    const linked = linkGlossaryTerms(blocks, [{ phrase: "Sync", id: "sync" }]);
+    const parts = inlinesOf(linked);
+    expect(parts.filter(part => part.kind === "link" && part.href === "glossary:sync").length).toBe(1);
+    expect(parts.filter(part => part.kind === "link").length).toBe(2);
+    const text = (list: readonly Block[]) => list.map(block => (block.kind === "paragraph" ? plainText(block.inlines) : "")).join("|");
+    expect(text(linked)).toBe(text(blocks));
+  });
+});
+
+describe("the Markdown reader", () => {
+  test("inline marks: bold, code, links whose text holds code", () => {
+    expect(parseInline("a **b** `c` [`d`](e.md#f) g")).toEqual([
+      { kind: "text", text: "a " },
+      { kind: "strong", children: [{ kind: "text", text: "b" }] },
+      { kind: "text", text: " " },
+      { kind: "code", text: "c" },
+      { kind: "text", text: " " },
+      { kind: "link", href: "e.md#f", children: [{ kind: "code", text: "d" }] },
+      { kind: "text", text: " g" },
+    ]);
+  });
+
+  test("nested lists, a paragraph inside an item, and a table", () => {
+    const blocks = parseBlocks([
+      "1. ένα",
+      "2. δύο:",
+      "   - α",
+      "   - β",
+      "3. τρία",
+      "",
+      "- **x:** σε:",
+      "  - γ,",
+      "",
+      "  Μετά.",
+      "",
+      "Τέλος",
+      "συνεχίζει.",
+      "",
+      "| A | B |",
+      "|---|---|",
+      "| 1 | `2` |",
+    ].join("\n"));
+    expect(blocks.map(block => block.kind)).toEqual(["list", "list", "paragraph", "table"]);
+    const [ordered, bullets, paragraph, table] = blocks as [
+      Extract<Block, { kind: "list" }>, Extract<Block, { kind: "list" }>, Extract<Block, { kind: "paragraph" }>, Extract<Block, { kind: "table" }>,
+    ];
+    expect(ordered.ordered).toBe(true);
+    expect(ordered.items.length).toBe(3);
+    expect(ordered.items[1].map(block => block.kind)).toEqual(["paragraph", "list"]);
+    expect(bullets.ordered).toBe(false);
+    expect(bullets.items[0].map(block => block.kind)).toEqual(["paragraph", "list", "paragraph"]);
+    expect(plainText(paragraph.inlines)).toBe("Τέλος συνεχίζει.");
+    expect(table.head.map(plainText)).toEqual(["A", "B"]);
+    expect(table.rows).toEqual([[[{ kind: "text", text: "1" }], [{ kind: "code", text: "2" }]]]);
+  });
+
+  test("heading anchors are GitHub's", () => {
+    expect(headingId("7. Εγγραφή")).toBe("7-εγγραφή");
+    expect(headingId("9. Όταν κάτι πάει στραβά")).toBe("9-όταν-κάτι-πάει-στραβά");
+  });
+
+  test("a link of docs/ opens outside the app; an anchor stays in the window", () => {
+    const blob = "https://example.test/blob/main/";
+    expect(guideLink("#7-εγγραφή", blob)).toEqual({ kind: "anchor", id: "7-εγγραφή" });
+    expect(guideLink("../README.md#εγκατάσταση", blob)).toEqual({ kind: "external", href: `${blob}README.md#εγκατάσταση` });
+    expect(guideLink("README.md#search-syntax", blob)).toEqual({ kind: "external", href: `${blob}docs/README.md#search-syntax` });
+    expect(guideLink("https://github.com/x/issues", blob)).toEqual({ kind: "external", href: "https://github.com/x/issues" });
+  });
+
+  test("a guide without its own title still has one", () => {
+    expect(readGuide("## 1. Α\n\nκείμενο").title).toBe("Πρώτα βήματα");
+  });
+});
+
+describe("the window", () => {
+  const html = renderToString(
+    <MemoryRouter>
+      <DialogPrimitive.Root open>
+        <FirstStepsBody guide={FIRST_STEPS} />
+      </DialogPrimitive.Root>
+    </MemoryRouter>,
+  );
+
+  test("shows the title in the display face, the sections and the whole text in one scrolling region", () => {
+    expect(html).toContain("title-display");
+    expect(html).toContain(">Πρώτα βήματα<");
+    expect(html).toMatch(/data-guide-body[^>]*class="scroll-fade-y/);
+    for (const section of FIRST_STEPS.sections) expect(html).toContain(`data-guide-section="${section.id}"`);
+    expect(html).toContain("<table");
+    expect(html).toContain("δεν αλλάζει ποτέ τα αρχεία της μουσικής σου");
+  });
+
+  test("links: outside the app in a new window, «Λεξικό όρων» inside it, sections as buttons", () => {
+    for (const anchor of html.match(/<a\b[^>]*>/g) ?? []) {
+      if (anchor.includes('href="/glossary')) continue;
+      expect(anchor).toContain('target="_blank"');
+      expect(anchor).toContain('rel="noopener noreferrer"');
+    }
+    expect(html).toContain('href="/glossary#beatgrid"');
+    expect(html).toContain('href="/glossary"');
+    expect(html).toContain(`href="${REPOSITORY_BLOB}docs/README.md#search-syntax"`);
+    expect(html).not.toContain('href="#');
+  });
+});
+
+describe("where it opens from", () => {
+  const src = (path: string) => read(`frontend/src/${path}`);
+
+  test("mounted once in AppShell beside the About window, reporting to openWindows", () => {
+    const shell = src("components/layout/AppShell.tsx");
+    expect(shell.match(/<FirstStepsDialog \/>/g)?.length).toBe(1);
+    expect(shell.indexOf("<FirstStepsDialog />")).toBe(shell.indexOf("<AboutDialog />") + "<AboutDialog />\n        ".length);
+    const dialog = src("components/FirstStepsDialog.tsx");
+    expect(dialog).toContain('noteWindowOpen("guide", open)');
+    expect(dialog).not.toContain("navigate(");
+  });
+
+  test("the palette, Settings › «Σύστημα», the first-run step and the macOS menu «Βοήθεια»", () => {
+    expect(src("components/CommandPalette.tsx")).toContain("openFirstSteps()");
+    expect(src("pages/Settings.tsx")).toMatch(/label="Πρώτα βήματα"[\s\S]{0,300}onClick=\{openFirstSteps\}/);
+    expect(src("components/FirstRun.tsx")).toContain("onClick={openFirstSteps}");
+    const lib = read("native/src-tauri/src/lib.rs");
+    expect(lib).toContain(`const FIRST_STEPS_JS: &str = "window.dispatchEvent(new Event('cm:first-steps'))";`);
+    expect(lib).toContain('MenuItem::with_id(app, "first-steps", "Πρώτα βήματα", true, None::<&str>)');
+    expect(src("lib/firstSteps.ts")).toContain('const FIRST_STEPS_EVENT = "cm:first-steps";');
+  });
+});

@@ -16,7 +16,8 @@ import {
   scanAdded,
   startFirstScan,
 } from "../lib/firstRun";
-import { Folder, ShieldCheck } from "../lib/icons";
+import { openFirstSteps } from "../lib/firstSteps";
+import { Folder, ShieldCheck, Signpost } from "../lib/icons";
 import { jobMark, jobPercentText } from "../lib/jobMark";
 import { pollJob } from "../lib/jobPolling";
 import { jobActive, refreshLibraryState, useLibraryState } from "../lib/libraryState";
@@ -296,6 +297,8 @@ export function ScanProgress({ autoStart, running }: { autoStart: boolean; runni
           <Button size="sm" onClick={start}>Έναρξη σάρωσης</Button>
         </> : <>
           <Button variant="ghost" size="sm" onClick={() => closeFirstRun(true)}>Κλείσιμο</Button>
+          {/* What to do next, in the guide's window over this step; the step stays as it is behind it. */}
+          <Button variant="outline" size="sm" onClick={openFirstSteps}><Signpost />Πρώτα βήματα</Button>
           <Button size="sm" disabled={!job} onClick={() => { closeFirstRun(true); navigate("/library"); }}>Άνοιγμα των Αρχείων</Button>
         </>}
       </Actions>
