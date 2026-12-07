@@ -13,7 +13,6 @@ import platform
 import plistlib
 import shutil
 import subprocess
-import sys
 import tempfile
 from pathlib import Path
 
@@ -94,9 +93,9 @@ def restore_and_sign(artifact: Path) -> dict:
 def identifier_problem(artifact: Path, preview: bool) -> str | None:
     """Why the bundle at `artifact` is not the one this build means, or None.
 
-    Both configs name the app «CrateMind», so only the identifier tells them apart: a build
-    without --preview overwrites the shipped app's path with one that opens another app-data
-    folder, and --repair-only must not sign whichever of the two happens to be there.
+    Both configs name the app «CrateMind», so only the identifier tells them apart: a bundle made
+    from tauri.conf.json alone (a direct `tauri build`; main() refuses that route) sits at the
+    shipped app's path but opens another app-data folder, and --repair-only must not sign it.
     """
     config = "tauri.preview.conf.json" if preview else "tauri.conf.json"
     expected = json.loads((NATIVE / "src-tauri" / config).read_text())["identifier"]
@@ -115,6 +114,11 @@ def main() -> int:
     parser.add_argument("--preview", action="store_true")
     parser.add_argument("--repair-only", action="store_true", help="Restore/sign an existing generated app without compiling")
     args = parser.parse_args()
+    if not args.preview:
+        # Retired on 2026-12-07 (the owner's 1.0 question 35): tauri.conf.json alone makes an app that
+        # looks the same as the shipped one but opens an empty library under another app-data folder.
+        parser.error("a build without --preview is retired: it makes a CrateMind.app that opens an empty "
+                     "library. Build the app with --preview (bun run build:preview in native/).")
     windows = platform.system() == "Windows"
     if windows:
         if platform.machine().lower() not in ("amd64", "x86_64"):
@@ -148,9 +152,6 @@ def main() -> int:
     problem = identifier_problem(artifact, args.preview)
     if problem:
         raise RuntimeError(problem)
-    if not args.preview:
-        print(f"WARNING: {artifact} is a build without --preview: it opens an empty library under another "
-              "app-data folder and must never be handed out or launched as the user's app", file=sys.stderr)
     print(json.dumps(restore_and_sign(artifact), indent=2))
     return 0
 
