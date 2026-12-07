@@ -23,7 +23,7 @@ import { EmptyLibraryGate } from "../components/EmptyLibrary";
 import { canAcceptArtistCandidate } from "../components/ArtistResearchEvidence";
 import { ArtistGenreResultCard } from "../components/ArtistGenreResultCard";
 import { ArtistEnrichmentProgress } from "../components/ArtistEnrichmentProgress";
-import { canCorrectGenre, canSetGenreByHand, getLunaGenreResult, isUnknownArtist } from "../lib/artistGenreResults";
+import { canCorrectGenre, canSetGenreByHand, getLunaGenreResult, isPlaceholderArtist } from "../lib/artistGenreResults";
 import { ArtistGenreByHand } from "../components/ArtistGenreByHand";
 import { isConfirmedArtist } from "../lib/libraryArtists";
 import type { ArtistProfile } from "../lib/types";
@@ -190,9 +190,9 @@ export default function Artists() {
   }, [capabilities.artist_enrichment]);
 
   // Every artist with two tracks or more is under exactly one state: confirmed or not. An artist without a research
-  // card (no finding yet, an error, «Unknown Artist», or a genre confirmed before findings had sources) gets a plain one.
+  // card (no finding yet, an error, a placeholder credit, or a genre confirmed before findings had sources) gets a plain one.
   const entries = useMemo(() => rows.map(artist => ({
-    artist, confirmed: isConfirmedArtist(artist), result: isUnknownArtist(artist) ? null : getLunaGenreResult(artist),
+    artist, confirmed: isConfirmedArtist(artist), result: getLunaGenreResult(artist),
   })), [rows]);
   const unconfirmed = useMemo(() => entries.filter(entry => !entry.confirmed), [entries]);
   const confirmedEntries = useMemo(() => entries.filter(entry => entry.confirmed), [entries]);
@@ -375,14 +375,14 @@ export default function Artists() {
   );
 }
 
-/** An artist without a research card: «Unknown Artist», a genre confirmed before findings had sources, an error or no
+/** An artist without a research card: a placeholder credit («Various Artists», «Unknown Artist», …), a genre confirmed before findings had sources, an error or no
  *  research yet. Name, tracks, the confirmed genre or why there is no finding, and the way to the Library. */
 function PlainArtistCard({ artist, confirmed, therapy, onLibrary, disabled, onGenre }: {
   artist: ArtistProfile; confirmed: boolean; therapy: boolean; onLibrary: () => void;
   disabled: boolean; onGenre: (genre: string) => Promise<void>;
 }) {
   const genre = therapy ? null : artist.confirmed_genre;
-  const line = isUnknownArtist(artist) ? "Κομμάτια χωρίς αναγνωρισμένο καλλιτέχνη."
+  const line = isPlaceholderArtist(artist) ? "Κομμάτια χωρίς αναγνωρισμένο καλλιτέχνη."
     : confirmed ? (artist.confirmed_genre ? "Επιβεβαιωμένο · δεν το αλλάζει νέα έρευνα" : "Επιβεβαιωμένο χωρίς είδος")
     : artist.review?.error ? `Η τελευταία έρευνα απέτυχε: ${artist.review.error}`
     : "Χωρίς εύρημα έρευνας ακόμη.";

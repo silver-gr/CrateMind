@@ -31,21 +31,23 @@ export interface ArtistGenreResult {
   choice: "candidate" | "current";
 }
 
-export function isUnknownArtist(row: ArtistProfile): boolean {
-  return row.normalized_name.trim().toLowerCase() === "unknown artist";
+/** A credit that is no artist («Various Artists», «Unknown Artist», an act key of one, …). Only the backend decides
+ *  it, from its own list, and serves it on every artist as `placeholder`: no second list here. */
+export function isPlaceholderArtist(row: ArtistProfile): boolean {
+  return row.placeholder === true;
 }
 
 /** «Ορισμός είδους» by hand on a card without a finding: any artist that is not confirmed yet (no research, a failed
  *  one, or no AI model at all). Therapy has no genre work, and a placeholder credit (the backend's list, served as
  *  `placeholder`; the route refuses it) is not an artist. */
 export function canSetGenreByHand(row: ArtistProfile, therapy: boolean): boolean {
-  return !therapy && !row.placeholder && !isUnknownArtist(row) && !(row.confirmed ?? row.review?.state === "confirmed");
+  return !therapy && !isPlaceholderArtist(row) && !(row.confirmed ?? row.review?.state === "confirmed");
 }
 
 /** «Διόρθωση» on a confirmed card: the same picker, the present genre chosen, written as a hand choice. Never in
  *  therapy, never on a placeholder credit (the route refuses it). */
 export function canCorrectGenre(row: ArtistProfile, therapy: boolean): boolean {
-  return !therapy && !row.placeholder && !isUnknownArtist(row) && (row.confirmed ?? row.review?.state === "confirmed");
+  return !therapy && !isPlaceholderArtist(row) && (row.confirmed ?? row.review?.state === "confirmed");
 }
 
 function usableResearch(research: ArtistResearch | null | undefined): research is ArtistResearch {
@@ -89,7 +91,7 @@ function resultFrom(profile: Partial<ArtistProfile>, confirmed: boolean, choice:
 }
 
 export function getLunaGenreResult(row: ArtistProfile): ArtistGenreResult | null {
-  if (isUnknownArtist(row)) return null;
+  if (isPlaceholderArtist(row)) return null; // no genre card, no genre controls
   if (row.review?.state === "confirmed") return resultFrom(row, true, "current");
   if (row.review) return row.review.state === "ready" && row.review.candidate ? resultFrom(row.review.candidate, false, "candidate") : null;
   // A timestamp or an old genre estimate alone cannot establish a completed research finding.

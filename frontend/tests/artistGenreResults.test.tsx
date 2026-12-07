@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ARTIST_GENRES, canCorrectGenre, canSetGenreByHand, genreChoices, genrePickerStart, getLunaGenreResult, isUnknownArtist } from "../src/lib/artistGenreResults";
+import { ARTIST_GENRES, canCorrectGenre, canSetGenreByHand, genreChoices, genrePickerStart, getLunaGenreResult, isPlaceholderArtist } from "../src/lib/artistGenreResults";
 import { ArtistGenreByHand } from "../src/components/ArtistGenreByHand";
 import { readFileSync } from "node:fs";
 import { ArtistGenreResultCard } from "../src/components/ArtistGenreResultCard";
@@ -133,8 +133,9 @@ test("active unreviewed research results require a genuine matching raw research
   expect(getLunaGenreResult(row)?.choice).toBe("current");
   row.raw_llm_json = JSON.stringify({ research: { ...research(), model: "another-model" } });
   expect(getLunaGenreResult(row)).toBeNull();  // the envelope must match the row's research
-  row.normalized_name = "Unknown Artist";
-  expect(isUnknownArtist(row)).toBe(true);
+  // A placeholder credit, as the backend serves it, never gets a genre card.
+  row.placeholder = true;
+  expect(isPlaceholderArtist(row)).toBe(true);
   expect(getLunaGenreResult(row)).toBeNull();
 });
 
@@ -184,7 +185,7 @@ test("a genre is set by hand on an artist without a finding, with no AI model", 
   expect(getLunaGenreResult(bare)).toBeNull(); // so the page draws the plain card
   expect(canSetGenreByHand(bare, false)).toBe(true);
   expect(canSetGenreByHand(bare, true)).toBe(false); // therapy has no genre work
-  expect(canSetGenreByHand({ ...bare, normalized_name: "Unknown Artist" }, false)).toBe(false);
+  expect(canSetGenreByHand({ ...bare, normalized_name: "unknown artist", placeholder: true }, false)).toBe(false);
   // The backend says which credits are no artist (Various Artists, an act: key, …), with a review row or without.
   expect(canSetGenreByHand({ ...bare, normalized_name: "act:variousartists", placeholder: true }, false)).toBe(false);
   expect(canSetGenreByHand({ ...bare, placeholder: true, review: { state: "skipped", current: bare } }, false)).toBe(false);
@@ -212,7 +213,6 @@ test("«Διόρθωση» on a confirmed card opens the same picker on the pres
   expect(canCorrectGenre({ ...confirmed, confirmed: undefined }, false)).toBe(true); // read from the review row
   expect(canCorrectGenre(bare, false)).toBe(false); // not confirmed: «Ορισμός είδους» instead
   expect(canCorrectGenre({ ...confirmed, placeholder: true }, false)).toBe(false);
-  expect(canCorrectGenre({ ...confirmed, normalized_name: "unknown artist" }, false)).toBe(false);
   // Exactly one of the two hand controls, never both.
   for (const row of [bare, confirmed]) expect(canSetGenreByHand(row, false) !== canCorrectGenre(row, false)).toBe(true);
 
@@ -243,4 +243,29 @@ test("«Διόρθωση» on a confirmed card opens the same picker on the pres
   expect(page).toContain("canCorrect={canCorrectGenre(artist, therapy)}");
   expect(page).toContain("canCorrectGenre(artist, therapy) && <ArtistGenreByHand current={artist.confirmed_genre}");
   expect(page).toContain('row?.review?.state === "confirmed" && choice !== "manual"');
+});
+
+test("every placeholder card says it holds tracks without a known artist, read from the backend's flag only", () => {
+  // The name decides nothing here: the backend's `placeholder` does («Various Artists», «VA», an act key, …).
+  const bare: ArtistProfile = { id: 9, normalized_name: "various artists", canonical_name: "Various Artists", track_count: 40, needs_review: false };
+  expect(isPlaceholderArtist(bare)).toBe(false);
+  expect(isPlaceholderArtist({ ...bare, normalized_name: "unknown artist" })).toBe(false);
+  expect(isPlaceholderArtist({ ...bare, placeholder: false })).toBe(false);
+  for (const normalized_name of ["various artists", "act:va", "misc", "unknown artist"]) {
+    const row: ArtistProfile = { ...bare, normalized_name, placeholder: true };
+    expect(isPlaceholderArtist(row)).toBe(true);
+    expect(canSetGenreByHand(row, false)).toBe(false);
+    expect(canCorrectGenre({ ...row, confirmed: true, confirmed_genre: "Forest" }, false)).toBe(false);
+  }
+  // A finding that waits on a placeholder (the old compare run wrote some) offers no card and so no controls.
+  const waiting = artist();
+  waiting.placeholder = true;
+  expect(getLunaGenreResult(waiting)).toBeNull();
+
+  const page = readFileSync(new URL("../src/pages/Artists.tsx", import.meta.url), "utf8");
+  expect(page).toContain('isPlaceholderArtist(artist) ? "Κομμάτια χωρίς αναγνωρισμένο καλλιτέχνη."');
+  expect(page).toContain("result: getLunaGenreResult(artist),");
+  // No second list of placeholder names in the frontend.
+  const lib = readFileSync(new URL("../src/lib/artistGenreResults.ts", import.meta.url), "utf8");
+  for (const source of [page, lib]) expect(source).not.toMatch(/normalized_name[^\n]*===/);
 });
