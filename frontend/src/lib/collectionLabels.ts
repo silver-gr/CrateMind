@@ -9,7 +9,7 @@ const RELATIONSHIPS: Record<string, string> = {
   private: "Ιδιωτική",
   public: "Δημόσια",
   saved: "Αποθηκευμένη",
-  liked_tracks: "Αγαπημένα κομμάτια",
+  liked_tracks: "Likes",
   "liked/saved": "Αγαπημένη ή αποθηκευμένη",
   saved_playlist_ownership_unknown: "Αποθηκευμένη, άγνωστος ιδιοκτήτης",
   reposted: "Αναδημοσιευμένη",

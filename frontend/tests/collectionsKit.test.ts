@@ -17,6 +17,8 @@ describe("Collections screens", () => {
     expect(serviceLabel("mystery")).toBe("Πηγή");
     expect(relationshipLabels(["owned", "private"])).toBe("Δική σου · Ιδιωτική");
     expect(relationshipLabels(["not_a_known_key"])).toBe("");
+    // The liked tracks are «Likes», as «Πηγές» and «Ανάκτηση» call them everywhere else.
+    expect(relationshipLabels(["owned", "liked_tracks"])).toBe("Δική σου · Likes");
   });
 
   test("ISO dates are shown in Greek; other text passes through", () => {
