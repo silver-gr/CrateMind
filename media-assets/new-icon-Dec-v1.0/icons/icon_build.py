@@ -1,0 +1,356 @@
+"""CrateMind app icon: dark and light variants, 1024 px, macOS grid.
+
+Logo shapes come from media-assets/cratemind-symbol.svg (1000-unit viewBox).
+The squircle background is painted in float with dither (an 8-bit gradient on a
+dark ground bands); resvg draws the logo, glow, rim and shadow layers.
+
+    python3 icon_build.py <out dir> [variant ...]
+
+The shipped app icon is «dark» (2026-12-07). From its renders:
+  dark.png          -> native/src-tauri/icons/icon.png, icon.icns, 32x32, 128x128(@2x)
+  dark-web.png      -> icon.ico (16-256), frontend/public/icons/icon-192/512 (also the favicon)
+  dark-bleed.png    -> frontend/public/icons/apple-touch-icon.png (180)
+  dark-maskable.png -> frontend/public/icons/maskable-512.png
+Small sizes are Lanczos downscales of the 1024 renders; .icns via iconutil, .ico via ImageMagick.
+"""
+import math
+import subprocess
+import sys
+import tempfile
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+SRC = Path(__file__).resolve().parents[2] / "cratemind-symbol.svg"
+OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "out")
+ONLY = set(sys.argv[2:])
+
+paths = {p.get("id"): p.get("d") for p in ET.parse(SRC).getroot().iter("{http://www.w3.org/2000/svg}path")}
+RIM = ["record-outer-rim"]
+GROOVES = ["record-groove-1", "record-groove-2", "record-groove-3"]
+HUB = ["record-label-ring"]
+SPINDLE = ["record-spindle"]
+BARS = [f"equalizer-bar-{i}" for i in range(1, 6)]
+PINK_LINKS = ["connection-d-f", "connection-f-rim"]
+LINKS = [k for k in paths if k.startswith("connection-") and k not in PINK_LINKS]
+BRAIN = ["brain-rim"]
+PINK_NODES = ["neural-node-f"]
+NODES = [k for k in paths if k.startswith("neural-node-") and k not in PINK_NODES]
+
+C, BODY = 1024, 824
+OFF = (C - BODY) / 2
+
+
+def squircle(x0, y0, size, smooth=0.6):
+    """Apple-style continuous corner (figma-squircle construction), r = 22.5 %."""
+    w = h = size
+    R = size * 185.4 / 824
+    p = min((1 + smooth) * R, size / 2)
+    L = math.sin(math.radians(90 * (1 - smooth)) / 2) * R * math.sqrt(2)
+    p34 = R * math.tan(math.radians((90 - 90 * (1 - smooth)) / 2) / 2)
+    beta = math.radians(45 * smooth)
+    c = p34 * math.cos(beta)
+    d = c * math.tan(beta)
+    b = (p - L - c - d) / 3
+    a = 2 * b
+    f = lambda v: f"{v:.3f}"
+    return " ".join([
+        f"M {f(x0 + w - p)} {f(y0)}",
+        f"c {f(a)} 0 {f(a + b)} 0 {f(a + b + c)} {f(d)}",
+        f"a {f(R)} {f(R)} 0 0 1 {f(L)} {f(L)}",
+        f"c {f(d)} {f(c)} {f(d)} {f(b + c)} {f(d)} {f(a + b + c)}",
+        f"L {f(x0 + w)} {f(y0 + h - p)}",
+        f"c 0 {f(a)} 0 {f(a + b)} {f(-d)} {f(a + b + c)}",
+        f"a {f(R)} {f(R)} 0 0 1 {f(-L)} {f(L)}",
+        f"c {f(-c)} {f(d)} {f(-(b + c))} {f(d)} {f(-(a + b + c))} {f(d)}",
+        f"L {f(x0 + p)} {f(y0 + h)}",
+        f"c {f(-a)} 0 {f(-(a + b))} 0 {f(-(a + b + c))} {f(-d)}",
+        f"a {f(R)} {f(R)} 0 0 1 {f(-L)} {f(-L)}",
+        f"c {f(-d)} {f(-c)} {f(-d)} {f(-(b + c))} {f(-d)} {f(-(a + b + c))}",
+        f"L {f(x0)} {f(y0 + p)}",
+        f"c 0 {f(-a)} 0 {f(-(a + b))} {f(d)} {f(-(a + b + c))}",
+        f"a {f(R)} {f(R)} 0 0 1 {f(L)} {f(-L)}",
+        f"c {f(c)} {f(-d)} {f(b + c)} {f(-d)} {f(a + b + c)} {f(-d)}",
+        "Z",
+    ])
+
+
+
+
+def frame(kind):
+    """Where the body sits on the canvas, and what goes around it.
+
+    mac: Apple's macOS grid (824 body, transparent margin, drop shadow).
+    web: the same squircle nearly filling the canvas, no shadow (favicon,
+         PWA "any", Windows .ico: neither draws a shadow under icons).
+    bleed: the whole square is the body (apple-touch-icon; iOS rounds it).
+    maskable: full bleed, logo kept inside the 80 % safe circle.
+    """
+    if kind == "mac":
+        off, body, shape, shadow, rim, logo = 100.0, 824.0, "squircle", True, True, 1.0
+    elif kind == "web":
+        off, body, shape, shadow, rim, logo = 16.0, 992.0, "squircle", False, True, 1.0
+    elif kind == "bleed":
+        off, body, shape, shadow, rim, logo = 0.0, 1024.0, "rect", False, False, 1.0
+    elif kind == "maskable":
+        off, body, shape, shadow, rim, logo = 0.0, 1024.0, "rect", False, False, 0.85
+    else:
+        raise ValueError(kind)
+    if shape == "squircle":
+        sq, sq_in = squircle(off, off, body), squircle(off + 1.5, off + 1.5, body - 3)
+    else:
+        sq = sq_in = f"M 0 0 H {C} V {C} H 0 Z"
+    k = body / 824.0
+    return dict(off=off, body=body, sq=sq, sq_in=sq_in, shadow=shadow, rim=rim,
+                pt=lambda p: off + (p - 100.0) * k, k=k, logo=logo)
+
+BB = (30, 55, 953, 950)  # logo content box, symbol units
+
+
+def logo_transform(width_px, dy=4):
+    s = width_px / (BB[2] - BB[0])
+    tx = C / 2 - (BB[0] + BB[2]) / 2 * s
+    ty = C / 2 - (BB[1] + BB[3]) / 2 * s + dy
+    return f"translate({tx:.2f} {ty:.2f}) scale({s:.5f})", s
+
+
+def shapes(ids, fill, evenodd=False):
+    rule = ' fill-rule="evenodd"' if evenodd else ""
+    return "\n".join(f'<path d="{paths[i]}" fill="{fill}"{rule}/>' for i in ids)
+
+
+def hexrgb(h):
+    h = h.lstrip("#")
+    return np.array([int(h[i:i + 2], 16) for i in (0, 2, 4)], dtype=np.float64) / 255
+
+
+# ------------------------------------------------------------------ paints
+NEON_DEFS = """
+<linearGradient id="ink" gradientUnits="userSpaceOnUse" x1="150" y1="60" x2="880" y2="960">
+  <stop offset="0" stop-color="#7cf4ff"/><stop offset="0.22" stop-color="#1fd2ff"/>
+  <stop offset="0.48" stop-color="#3b7bff"/><stop offset="0.72" stop-color="#8a52ff"/>
+  <stop offset="1" stop-color="#f048ee"/>
+</linearGradient>
+<linearGradient id="bars" gradientUnits="userSpaceOnUse" x1="550" y1="0" x2="875" y2="0">
+  <stop offset="0" stop-color="#2fdcff"/><stop offset="0.45" stop-color="#4f86ff"/>
+  <stop offset="0.75" stop-color="#9a55ff"/><stop offset="1" stop-color="#f24cf0"/>
+</linearGradient>
+<radialGradient id="node" cx="0.35" cy="0.3" r="0.8">
+  <stop offset="0" stop-color="#ffffff"/><stop offset="0.55" stop-color="#e4fbff"/>
+  <stop offset="1" stop-color="#9fe9ff"/>
+</radialGradient>
+<radialGradient id="pinknode" cx="0.35" cy="0.3" r="0.8">
+  <stop offset="0" stop-color="#ffe9fd"/><stop offset="0.5" stop-color="#ff7af2"/>
+  <stop offset="1" stop-color="#e03be6"/>
+</radialGradient>
+<linearGradient id="pinklink" gradientUnits="userSpaceOnUse" x1="200" y1="550" x2="300" y2="760">
+  <stop offset="0" stop-color="#9a6bff"/><stop offset="1" stop-color="#ff5cf0"/>
+</linearGradient>
+"""
+
+
+def neon_logo():
+    return "\n".join([
+        shapes(RIM + GROOVES + HUB, "url(#ink)"),
+        shapes(BARS, "url(#bars)"),
+        shapes(LINKS, "url(#ink)"),
+        shapes(PINK_LINKS, "url(#pinklink)"),
+        shapes(BRAIN, "url(#ink)", evenodd=True),
+        shapes(SPINDLE + NODES, "url(#node)"),
+        shapes(PINK_NODES, "url(#pinknode)"),
+    ])
+
+
+def ink_logo(ink="#16161f"):
+    return "\n".join([
+        shapes(RIM + GROOVES + HUB + BARS + LINKS + PINK_LINKS, ink),
+        shapes(BRAIN, ink, evenodd=True),
+        shapes(SPINDLE + NODES + PINK_NODES, ink),
+    ])
+
+
+COLOR_DEFS = """
+<linearGradient id="lInk" gradientUnits="userSpaceOnUse" x1="150" y1="60" x2="880" y2="960">
+  <stop offset="0" stop-color="#05b4e0"/><stop offset="0.35" stop-color="#1f7cf0"/>
+  <stop offset="0.68" stop-color="#6a3df0"/><stop offset="1" stop-color="#d22ec8"/>
+</linearGradient>
+<linearGradient id="lBars" gradientUnits="userSpaceOnUse" x1="550" y1="0" x2="875" y2="0">
+  <stop offset="0" stop-color="#05b4e0"/><stop offset="0.45" stop-color="#2f6cf0"/>
+  <stop offset="0.75" stop-color="#7a3ef0"/><stop offset="1" stop-color="#d22ec8"/>
+</linearGradient>
+"""
+
+
+def color_logo():
+    return "\n".join([
+        shapes(RIM + GROOVES + HUB + LINKS + PINK_LINKS, "url(#lInk)"),
+        shapes(BARS, "url(#lBars)"),
+        shapes(BRAIN, "url(#lInk)", evenodd=True),
+        shapes(SPINDLE + NODES + PINK_NODES, "#1a1a26"),
+    ])
+
+
+# ------------------------------------------------------------------ variants
+# bg: (top colour, bottom colour, gradient direction (dx, dy) in body units)
+# corners: list of (cx, cy, radius, colour, opacity) in canvas px
+VARIANTS = {
+    "dark": dict(
+        bg=("#2b2b35", "#141419", (0.0, 1.0)),
+        corners=[(100, 100, 440, "#19d4ff", 0.26), (924, 100, 360, "#4f7bff", 0.12),
+                 (100, 924, 360, "#8a52ff", 0.13), (924, 924, 460, "#e844f0", 0.22)],
+        defs=NEON_DEFS, logo=neon_logo, width=580, glow=(0.6, 0.8),
+        rim=("#ffffff", 0.22, 0.04), hairline=0.0, shadow=0.45,
+    ),
+    "dark-plain": dict(
+        bg=("#2b2b35", "#141419", (0.0, 1.0)), corners=[],
+        defs=NEON_DEFS, logo=neon_logo, width=580, glow=(0.6, 0.8),
+        rim=("#ffffff", 0.22, 0.04), hairline=0.0, shadow=0.45,
+    ),
+    "light": dict(
+        bg=("#ffffff", "#e3e3e9", (0.35, 1.0)), corners=[],
+        defs="", logo=ink_logo, width=580, glow=None,
+        rim=("#ffffff", 1.0, 0.6), hairline=0.10, shadow=0.28,
+    ),
+    "light-corners": dict(
+        bg=("#ffffff", "#e8e8ee", (0.35, 1.0)),
+        corners=[(100, 100, 500, "#7fe6ff", 0.30), (924, 924, 500, "#d9a6ff", 0.32)],
+        defs="", logo=ink_logo, width=580, glow=None,
+        rim=("#ffffff", 1.0, 0.6), hairline=0.10, shadow=0.28,
+    ),
+    "light-color": dict(
+        bg=("#ffffff", "#e3e3e9", (0.35, 1.0)), corners=[],
+        defs=COLOR_DEFS, logo=color_logo, width=580, glow=None,
+        rim=("#ffffff", 1.0, 0.6), hairline=0.10, shadow=0.28,
+    ),
+}
+
+
+def svg_doc(body, defs=""):
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{C}" height="{C}" viewBox="0 0 {C} {C}">'
+            f"<defs>{defs}</defs>{body}</svg>")
+
+
+def render(svg, size=C):
+    with tempfile.TemporaryDirectory() as td:
+        src, dst = Path(td) / "a.svg", Path(td) / "a.png"
+        src.write_text(svg)
+        subprocess.run(["resvg", "-w", str(size), str(src), str(dst)], check=True)
+        im = Image.open(dst).convert("RGBA")
+        return np.asarray(im, dtype=np.float64) / 255
+
+
+def layers_svg(v, fr):
+    """The parts resvg draws: shadow, mask, top (logo + glow + rim)."""
+    SQ, SQ_IN = fr["sq"], fr["sq_in"]
+    t, s = logo_transform(v["width"] * fr["k"] * fr["logo"])
+    logo = v["logo"]()
+    shadow = svg_doc(
+        f'<path d="{SQ}" fill="#000" filter="url(#sh)"/>',
+        f'<filter id="sh" x="-20%" y="-20%" width="140%" height="140%">'
+        f'<feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity="{v["shadow"]}"/></filter>')
+    mask = svg_doc(f'<path d="{SQ}" fill="#fff"/>')
+    glow = ""
+    gdefs = ""
+    if v["glow"]:
+        far, near = v["glow"]
+        # blur radii in symbol units (the filtered group carries the logo scale)
+        gdefs = (f'<filter id="gF" filterUnits="userSpaceOnUse" x="-400" y="-400" width="1800" height="1800">'
+                 f'<feGaussianBlur stdDeviation="{55 / 0.6:.0f}"/></filter>'
+                 f'<filter id="gN" filterUnits="userSpaceOnUse" x="-200" y="-200" width="1400" height="1400">'
+                 f'<feGaussianBlur stdDeviation="{16 / 0.6:.0f}"/></filter>')
+        glow = (f'<g filter="url(#gF)" opacity="{far}">{logo}</g>'
+                f'<g filter="url(#gN)" opacity="{near}">{logo}</g>')
+    rc, rt, rb = v["rim"]
+    top = svg_doc(
+        f'<g clip-path="url(#body)"><g transform="{t}">{glow}{logo}</g></g>'
+        + (f'<path d="{SQ_IN}" fill="none" stroke="url(#rimline)" stroke-width="3"/>' if fr["rim"] else "")
+        + (f'<path d="{SQ}" fill="none" stroke="#000" stroke-opacity="{v["hairline"]}" stroke-width="1.5"/>'
+           if v["hairline"] and fr["rim"] else ""),
+        f'<clipPath id="body"><path d="{SQ}"/></clipPath>'
+        f'<linearGradient id="rimline" x1="0" y1="0" x2="0" y2="1">'
+        f'<stop offset="0" stop-color="{rc}" stop-opacity="{rt}"/>'
+        f'<stop offset="0.35" stop-color="{rc}" stop-opacity="{(rt + rb) / 2:.3f}"/>'
+        f'<stop offset="1" stop-color="{rc}" stop-opacity="{rb}"/></linearGradient>'
+        + gdefs + v["defs"])
+    return shadow, mask, top
+
+
+def background(v, fr):
+    """Squircle fill in float: linear gradient plus soft corner tints."""
+    OFF, BODY = fr["off"], fr["body"]
+    yy, xx = np.mgrid[0:C, 0:C].astype(np.float64) + 0.5
+    top, bottom, (dx, dy) = v["bg"]
+    # SVG objectBoundingBox gradient from (0,0) to (dx,dy) of the body box
+    ux, uy = (xx - OFF) / BODY, (yy - OFF) / BODY
+    tt = np.clip((ux * dx + uy * dy) / (dx * dx + dy * dy), 0, 1)[..., None]
+    col = hexrgb(top) * (1 - tt) + hexrgb(bottom) * tt
+    for cx, cy, r, hexc, op in v["corners"]:
+        cx, cy, r = fr["pt"](cx), fr["pt"](cy), r * fr["k"]
+        a = (op * np.clip(1 - np.hypot(xx - cx, yy - cy) / r, 0, 1) ** 1.6)[..., None]
+        col = col * (1 - a) + hexrgb(hexc) * a
+    return col
+
+
+def over(dst_rgb, dst_a, src):
+    sa = src[..., 3:4]
+    out_a = sa + dst_a * (1 - sa)
+    safe = np.where(out_a > 0, out_a, 1)
+    out_rgb = (src[..., :3] * sa + dst_rgb * dst_a * (1 - sa)) / safe
+    return out_rgb, out_a
+
+
+def build(name, v, kind="mac"):
+    fr = frame(kind)
+    SQ = fr["sq"]
+    shadow_svg, mask_svg, top_svg = layers_svg(v, fr)
+    OUT.mkdir(parents=True, exist_ok=True)
+    mk, tp = render(mask_svg), render(top_svg)
+    body_a = mk[..., 3:4]
+    if fr["shadow"]:
+        sh = render(shadow_svg)
+        rgb, a = sh[..., :3], sh[..., 3:4]
+    else:
+        rgb, a = np.zeros((C, C, 3)), np.zeros((C, C, 1))
+    # body over shadow (the shadow layer's own black fill sits under the body)
+    bg = background(v, fr)
+    rgb, a = over(rgb, a, np.concatenate([bg, body_a], axis=-1))
+    rgb, a = over(rgb, a, tp)
+    rng = np.random.default_rng(7)
+    tri = (rng.random(rgb.shape) - rng.random(rgb.shape))  # triangular, +-1 LSB
+    rgb8 = np.clip(np.round(rgb * 255 + tri), 0, 255)
+    a8 = np.clip(np.round(a * 255), 0, 255)
+    img = Image.fromarray(np.concatenate([rgb8, a8], axis=-1).astype(np.uint8))
+    img.save(OUT / f"{name}.png")
+    if kind != "mac":
+        return img
+    # a full single-file SVG master too (background as SVG gradients, no dither)
+    corners = "".join(
+        f'<radialGradient id="c{i}" gradientUnits="userSpaceOnUse" cx="{cx}" cy="{cy}" r="{r}">'
+        f'<stop offset="0" stop-color="{h}" stop-opacity="{op}"/><stop offset="1" stop-color="{h}" stop-opacity="0"/>'
+        f"</radialGradient>" for i, (cx, cy, r, h, op) in enumerate(v["corners"]))
+    top, bottom, (dx, dy) = v["bg"]
+    master = top_svg.replace(
+        "<defs>",
+        f'<defs><linearGradient id="bg" x1="0" y1="0" x2="{dx}" y2="{dy}"><stop offset="0" stop-color="{top}"/>'
+        f'<stop offset="1" stop-color="{bottom}"/></linearGradient>{corners}'
+        f'<filter id="sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="10" stdDeviation="12" '
+        f'flood-color="#000" flood-opacity="{v["shadow"]}"/></filter>', 1).replace(
+        "</defs>",
+        f'</defs><path d="{SQ}" fill="url(#bg)" filter="url(#sh)"/><g clip-path="url(#body)">'
+        + "".join(f'<rect width="{C}" height="{C}" fill="url(#c{i})"/>' for i in range(len(v["corners"])))
+        + "</g>", 1)
+    (OUT / f"{name}.svg").write_text(master)
+    return img
+
+
+for name, v in VARIANTS.items():
+    if ONLY and name not in ONLY:
+        continue
+    build(name, v)
+    print("built", name)
+for kind in ("web", "bleed", "maskable"):
+    if not ONLY or "dark" in ONLY:
+        build(f"dark-{kind}", VARIANTS["dark"], kind)
+        print("built", f"dark-{kind}")
