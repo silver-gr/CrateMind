@@ -24,6 +24,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import numpy as np
+from scipy.ndimage import gaussian_filter
 from PIL import Image
 
 SRC = Path(__file__).resolve().parents[2] / "cratemind-symbol.svg"
@@ -214,12 +215,37 @@ GLYPH = Path(__file__).resolve().parent / "original-glyph.png"
 GLYPH_BOX = (84, 116, 936, 915)  # its content (alpha > 8), px of its 1024 canvas
 
 
-def glyph_layer(width_px, dy):
+GLYPH_NAVY = (3, 26, 53)  # the glyph's inside, sampled in the brain
+
+
+OPEN_RAMP = (100, 165)  # distance from the navy (largest channel, 0-255): clear below, solid above
+
+
+def open_glyph(img):
+    """The glyph without its navy inside. Colours within OPEN_RAMP[0] of the navy
+    go clear (its grain included), the neon lines and nodes stay solid, and the
+    ramp between is unmixed from the navy so the edges keep their own colour."""
+    g = np.asarray(img, dtype=np.float64)
+    rgb, al = g[..., :3], g[..., 3] / 255
+    n = np.array(GLYPH_NAVY, dtype=np.float64)
+    d = np.abs(rgb - n).max(-1)
+    lo, hi = OPEN_RAMP
+    a = np.clip((d - lo) / (hi - lo), 0, 1)
+    safe = np.where(a > 0, a, 1)[..., None]
+    fg = np.clip((rgb - (1 - a[..., None]) * n) / safe, 0, 255)
+    out = np.concatenate([fg, (a * np.clip(al * 255 / 253, 0, 1) * 255)[..., None]], axis=-1)
+    return Image.fromarray(np.round(out).astype(np.uint8))
+
+
+def glyph_layer(width_px, dy, mode=True):
     """The original glyph, its content width_px wide and centred, as float RGBA."""
     x0, y0, x1, y1 = GLYPH_BOX
     sc = width_px / (x1 - x0)
     n = round(C * sc)
-    small = Image.open(GLYPH).convert("RGBA").resize((n, n), Image.LANCZOS)  # premultiplied
+    src = Image.open(GLYPH).convert("RGBA")
+    if mode == "open":
+        src = open_glyph(src)
+    small = src.resize((n, n), Image.LANCZOS)  # premultiplied
     arr = np.asarray(small, dtype=np.float64) / 255
     arr[..., 3] = np.clip(arr[..., 3] * 255 / 253, 0, 1)  # its inside is alpha 253: solid
     ox = round(C / 2 - (x0 + x1) / 2 * sc)
@@ -247,8 +273,11 @@ VARIANTS = {
     ),
     "dark-original": dict(  # the original glyph, no glow anywhere (2026-12-07)
         bg=("#2b2b35", "#141419", (0.0, 1.0)),
-        corners=[(100, 100, 440, "#19d4ff", 0.26), (924, 100, 360, "#4f7bff", 0.12),
-                 (100, 924, 360, "#8a52ff", 0.13), (924, 924, 460, "#e844f0", 0.22)],
+        corners=[(100, 100, 470, "#19d4ff", 0.48), (924, 100, 390, "#4f7bff", 0.24),
+                 (100, 924, 390, "#8a52ff", 0.26), (924, 924, 490, "#e844f0", 0.42)],
+        # band: (top, bottom, width on the 824 body, inner line colour, its opacity):
+        # the edge stays free of the corner colour, as Brave's, ChatGPT's and Memoket's
+        band=("#3b3b47", "#26262e", 18, "#000000", 0.35),
         defs="", logo=lambda: "", width=LOGO_W, glow=None, glyph=True,
         rim=("#ffffff", 0.22, 0.04), hairline=0.0, shadow=0.45,
     ),
@@ -262,9 +291,12 @@ VARIANTS = {
         defs="", logo=ink_logo, width=LOGO_W, glow=None,
         rim=("#ffffff", 1.0, 0.6), hairline=0.10, shadow=0.28,
     ),
+    "dark-original-open": None,  # filled below: dark-original without the navy inside
+    "light-original-open": None,  # light-original without the navy inside
     "light-original": dict(  # the original glyph on the light corners backdrop (2026-12-07)
-        bg=("#ffffff", "#e8e8ee", (0.35, 1.0)),
-        corners=[(100, 100, 500, "#7fe6ff", 0.30), (924, 924, 500, "#d9a6ff", 0.32)],
+        bg=("#fbfbfc", "#e6e6ec", (0.35, 1.0)),
+        corners=[(100, 100, 530, "#5fdcff", 0.55), (924, 924, 530, "#c98cff", 0.50)],
+        band=("#ffffff", "#f2f2f5", 18, "#000000", 0.07),
         defs="", logo=lambda: "", width=LOGO_W, glow=None, glyph=True,
         rim=("#ffffff", 1.0, 0.6), hairline=0.10, shadow=0.28,
     ),
@@ -280,6 +312,10 @@ VARIANTS = {
         rim=("#ffffff", 1.0, 0.6), hairline=0.10, shadow=0.28,
     ),
 }
+
+
+VARIANTS["dark-original-open"] = {**VARIANTS["dark-original"], "glyph": "open"}
+VARIANTS["light-original-open"] = {**VARIANTS["light-original"], "glyph": "open"}
 
 
 def svg_doc(body, defs=""):
@@ -318,9 +354,15 @@ def layers_svg(v, fr):
         glow = (f'<g filter="url(#gF)" opacity="{far}">{logo}</g>'
                 f'<g filter="url(#gN)" opacity="{near}">{logo}</g>')
     fill = silhouette(v["solid"]) if v.get("solid") else ""
+    inner_line = ""
+    if v.get("band") and fr["rim"]:
+        bt, bb, bw, lc, lo = v["band"]
+        ins = bw * fr["k"]
+        inner_line = (f'<path d="{squircle(fr["off"] + ins, fr["off"] + ins, fr["body"] - 2 * ins)}" '
+                      f'fill="none" stroke="{lc}" stroke-opacity="{lo}" stroke-width="1.5"/>')
     rc, rt, rb = v["rim"]
     top = svg_doc(
-        f'<g clip-path="url(#body)"><g transform="{t}">{glow}{fill}{logo}</g></g>'
+        f'<g clip-path="url(#body)"><g transform="{t}">{glow}{fill}{logo}</g></g>{inner_line}'
         + (f'<path d="{SQ_IN}" fill="none" stroke="url(#rimline)" stroke-width="3"/>' if fr["rim"] else "")
         + (f'<path d="{SQ}" fill="none" stroke="#000" stroke-opacity="{v["hairline"]}" stroke-width="1.5"/>'
            if v["hairline"] and fr["rim"] else ""),
@@ -371,10 +413,19 @@ def build(name, v, kind="mac"):
         rgb, a = np.zeros((C, C, 3)), np.zeros((C, C, 1))
     # body over shadow (the shadow layer's own black fill sits under the body)
     bg = background(v, fr)
+    if v.get("band") and fr["rim"]:
+        bt, bb, bw, lc, lo = v["band"]
+        ins = bw * fr["k"]
+        inner = render(svg_doc(f'<path d="{squircle(fr["off"] + ins, fr["off"] + ins, fr["body"] - 2 * ins)}" '
+                               'fill="#fff"/>'))[..., 3]
+        inner = gaussian_filter(inner, 1.2 * fr["k"])[..., None]
+        tt = np.clip((np.arange(C)[:, None, None] + 0.5 - fr["off"]) / fr["body"], 0, 1)
+        band = hexrgb(bt) * (1 - tt) + hexrgb(bb) * tt
+        bg = band * (1 - inner) + bg * inner
     rgb, a = over(rgb, a, np.concatenate([bg, body_a], axis=-1))
     placed = None
     if v.get("glyph"):
-        layer, placed = glyph_layer(v["width"] * fr["k"] * fr["logo"], 4 * fr["k"])
+        layer, placed = glyph_layer(v["width"] * fr["k"] * fr["logo"], 4 * fr["k"], v["glyph"])
         layer[..., 3:4] *= body_a
         rgb, a = over(rgb, a, layer)
     rgb, a = over(rgb, a, tp)
@@ -407,6 +458,8 @@ def build(name, v, kind="mac"):
         master = master.replace('<g clip-path="url(#body)"><g transform=',
                                 f'<image href="original-glyph.png" x="{ox}" y="{oy}" width="{n}" height="{n}"/>'
                                 '<g clip-path="url(#body)"><g transform=', 1)
+    if v.get("glyph") == "open":  # the keyed glyph has no SVG form: the PNG is the source
+        return img
     (OUT / f"{name}.svg").write_text(master)
     return img
 
