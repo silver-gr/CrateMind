@@ -24,6 +24,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import numpy as np
+from scipy import ndimage
 from scipy.ndimage import gaussian_filter
 from PIL import Image
 
@@ -237,7 +238,33 @@ def open_glyph(img):
     return Image.fromarray(np.round(out).astype(np.uint8))
 
 
-def glyph_layer(width_px, dy, mode=True):
+def ink_nodes(img, ink):
+    """Recolour the glyph's five large pale nodes (near white, so lost on a
+    light ground) in ink, keeping a little of their shading. Only blobs of
+    500 px or more count, so the lines' pale specks are left alone."""
+    g = np.asarray(img, dtype=np.float64)
+    rgb, al = g[..., :3], g[..., 3]
+    pale = (rgb.min(-1) > 140) & (al > 128)
+    lab, n = ndimage.label(pale)
+    sizes = ndimage.sum(pale, lab, range(1, n + 1))
+    # each node as a disc (its centre and inscribed radius), so a pale bit of a
+    # line that touches it is not inked with it
+    yy, xx = np.mgrid[0:g.shape[0], 0:g.shape[1]]
+    region = np.zeros(pale.shape, bool)
+    for i, sz in enumerate(sizes, 1):
+        if sz < 500:
+            continue
+        dist = ndimage.distance_transform_edt(lab == i)
+        cy, cx = np.unravel_index(dist.argmax(), dist.shape)
+        region |= (yy - cy) ** 2 + (xx - cx) ** 2 <= (dist.max() + 3) ** 2
+    w = (np.clip((rgb.min(-1) - 60) / 90, 0, 1) * region)[..., None]
+    shade = np.clip(0.8 + 0.8 * (rgb.mean(-1) / 255 - 0.8), 0.65, 1.1)[..., None]
+    target = np.clip(hexrgb(ink) * 255 * shade, 0, 255)
+    out = np.concatenate([rgb * (1 - w) + target * w, al[..., None]], axis=-1)
+    return Image.fromarray(np.round(out).astype(np.uint8))
+
+
+def glyph_layer(width_px, dy, mode=True, node_ink=None):
     """The original glyph, its content width_px wide and centred, as float RGBA."""
     x0, y0, x1, y1 = GLYPH_BOX
     sc = width_px / (x1 - x0)
@@ -245,6 +272,8 @@ def glyph_layer(width_px, dy, mode=True):
     src = Image.open(GLYPH).convert("RGBA")
     if mode == "open":
         src = open_glyph(src)
+    if node_ink:
+        src = ink_nodes(src, node_ink)
     small = src.resize((n, n), Image.LANCZOS)  # premultiplied
     arr = np.asarray(small, dtype=np.float64) / 255
     arr[..., 3] = np.clip(arr[..., 3] * 255 / 253, 0, 1)  # its inside is alpha 253: solid
@@ -315,7 +344,8 @@ VARIANTS = {
 
 
 VARIANTS["dark-original-open"] = {**VARIANTS["dark-original"], "glyph": "open"}
-VARIANTS["light-original-open"] = {**VARIANTS["light-original"], "glyph": "open"}
+VARIANTS["light-original-open"] = {**VARIANTS["light-original"], "glyph": "open",
+                                   "node_ink": os.environ.get("ICON_NODE_INK", "#1f6fe5")}
 
 
 def svg_doc(body, defs=""):
@@ -425,7 +455,8 @@ def build(name, v, kind="mac"):
     rgb, a = over(rgb, a, np.concatenate([bg, body_a], axis=-1))
     placed = None
     if v.get("glyph"):
-        layer, placed = glyph_layer(v["width"] * fr["k"] * fr["logo"], 4 * fr["k"], v["glyph"])
+        layer, placed = glyph_layer(v["width"] * fr["k"] * fr["logo"], 4 * fr["k"], v["glyph"],
+                                    v.get("node_ink"))
         layer[..., 3:4] *= body_a
         rgb, a = over(rgb, a, layer)
     rgb, a = over(rgb, a, tp)
