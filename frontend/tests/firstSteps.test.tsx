@@ -165,7 +165,7 @@ describe("the Markdown reader", () => {
     const blob = "https://example.test/blob/main/";
     expect(guideLink("#7-εγγραφή", blob)).toEqual({ kind: "anchor", id: "7-εγγραφή" });
     expect(guideLink("../README.md#εγκατάσταση", blob)).toEqual({ kind: "external", href: `${blob}README.md#εγκατάσταση` });
-    expect(guideLink("README.md#search-syntax", blob)).toEqual({ kind: "external", href: `${blob}docs/README.md#search-syntax` });
+    expect(guideLink("SEARCH_SYNTAX.md", blob)).toEqual({ kind: "external", href: `${blob}docs/SEARCH_SYNTAX.md` });
     expect(guideLink("https://github.com/x/issues", blob)).toEqual({ kind: "external", href: "https://github.com/x/issues" });
   });
 
@@ -200,7 +200,7 @@ describe("the window", () => {
     }
     expect(html).toContain('href="/glossary#beatgrid"');
     expect(html).toContain('href="/glossary"');
-    expect(html).toContain(`href="${REPOSITORY_BLOB}docs/README.md#search-syntax"`);
+    expect(html).toContain(`href="${REPOSITORY_BLOB}docs/SEARCH_SYNTAX.md"`);
     expect(html).not.toContain('href="#');
   });
 });

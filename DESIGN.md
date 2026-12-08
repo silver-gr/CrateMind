@@ -1,7 +1,7 @@
 # CrateMind — Design System ("Quiet Void")
 
 > **Specification & Visual Truth File (`DESIGN.md`)**  
-> Πηγές Αλήθειας: [docs/README.md](docs/README.md), [docs/ROADMAP_AND_IDEAS.md](docs/ROADMAP_AND_IDEAS.md), [frontend/src/index.css](frontend/src/index.css), [frontend/src/components/](frontend/src/components/), [frontend/src/lib/](frontend/src/lib/)  
+> Πηγές Αλήθειας: [docs/FEATURES.md](docs/FEATURES.md), [docs/ROADMAP_AND_IDEAS.md](docs/ROADMAP_AND_IDEAS.md), [frontend/src/index.css](frontend/src/index.css), [frontend/src/components/](frontend/src/components/), [frontend/src/lib/](frontend/src/lib/)  
 > Τεχνολογικό Stack: React + Tailwind CSS v4 + shadcn/ui + OKLCH Colors + Framer Motion / GSAP
 
 ---

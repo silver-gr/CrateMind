@@ -22,7 +22,7 @@ export const NAME_STATUSES: readonly NameStatus[] = ["sure", "look", "open", "no
 /** Shown for status `none`, whose artist is empty. */
 export const UNKNOWN_ARTIST = "Άγνωστος καλλιτέχνης";
 
-/** The search tokens of the feature (docs/README.md#search-syntax), for links and quick filters. */
+/** The search tokens of the feature (docs/SEARCH_SYNTAX.md), for links and quick filters. */
 export const NAMES_TOKENS = {
   look: "names:look",
   open: "names:open",
