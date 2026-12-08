@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { api } from "../../lib/api";
 import { WORDMARK_VERSION_PARTS } from "../../lib/appInfo";
 import { followAnalysisJob } from "../../lib/bpmUpdates";
@@ -195,6 +195,71 @@ export const UPDATE_TIERS = {
 export const UPDATE_STATIC = { idle: "@max-[960px]/topbar:static @max-[960px]/topbar:ml-1.5", macJob: "@max-[1135px]/topbar:static @max-[1135px]/topbar:ml-1.5" } as const;
 export const UPDATE_CHIP_GONE = "@max-[745px]/topbar:hidden";
 
+/**
+ * The right group's items (the owner, 2026-12-08: "have them always show, unless they go over vols/rec"): what shows is
+ * decided by the room really left between the centre cluster (the meter's button, «LIM» / «MAX», and REC, whose box grows
+ * while a set records) and the bar's right end, never by fixed widths. They give way in this order: the clock (information,
+ * not a control), then «Επιλογή φόντου», then the theme. The nav bar's button never goes, and neither does the page's right
+ * panel button; on Windows that one moves to the left buttons when even it would reach REC (a press there would arm REC's
+ * stop), and stays on the right while it fits. The widths are the bar's own: 30 px icon buttons, 7.5 px gaps, the clock's
+ * text and its 5 px margin. `room` is the right end less REC's right edge and the 12 px the bar keeps between groups.
+ */
+export const RIGHT_GROUP = { icon: 30, gap: 7.5, clockMargin: 5, clearance: 12 } as const;
+export type RightGroupInput = { room: number; panel: boolean; nav: boolean; clock: number; windows: boolean };
+export type RightGroup = { panelRight: boolean; background: boolean; theme: boolean; clock: boolean };
+export const RIGHT_GROUP_ALL: RightGroup = { panelRight: true, background: true, theme: true, clock: true };
+
+export function rightGroupWidth(group: RightGroup, { panel, nav, clock }: Omit<RightGroupInput, "room" | "windows">): number {
+  const widths = [panel && group.panelRight && RIGHT_GROUP.icon, group.background && RIGHT_GROUP.icon, group.theme && RIGHT_GROUP.icon,
+    group.clock && clock + RIGHT_GROUP.clockMargin, nav && RIGHT_GROUP.icon].filter((w): w is number => typeof w === "number");
+  return widths.reduce((sum, w) => sum + w, 0) + Math.max(0, widths.length - 1) * RIGHT_GROUP.gap;
+}
+
+export function rightGroup(input: RightGroupInput): RightGroup {
+  const steps: RightGroup[] = [
+    RIGHT_GROUP_ALL,
+    { ...RIGHT_GROUP_ALL, clock: false },
+    { ...RIGHT_GROUP_ALL, clock: false, background: false },
+    { panelRight: true, clock: false, background: false, theme: false },
+  ];
+  if (input.windows && input.panel) steps.push({ panelRight: false, clock: false, background: false, theme: false });
+  return steps.find(step => rightGroupWidth(step, input) <= input.room) ?? steps[steps.length - 1];
+}
+
+/**
+ * Measures the room for `rightGroup`: after every render (a job chip or a left panel button moves the centre cluster
+ * while it stands in the row, under the static points) and whenever the content box, the meter's box or REC's box changes
+ * size (a resize, «MAX», a recording's REC, «Σίγουρα;»); never per frame. The inputs do not depend on the answer: REC's
+ * edge is measured, the right group's widths are computed, the clock's text width is kept from when it last showed.
+ * Before the first measurement everything shows.
+ */
+function useRightGroup(content: RefObject<HTMLDivElement | null>, centre: RefObject<HTMLDivElement | null>,
+  rec: RefObject<HTMLDivElement | null>, clockEl: RefObject<HTMLSpanElement | null>,
+  { panel, nav, windows }: { panel: boolean; nav: boolean; windows: boolean }): RightGroup {
+  const [group, setGroup] = useState<RightGroup>(RIGHT_GROUP_ALL);
+  const clockWidth = useRef(0);
+  const inputs = useRef({ panel, nav, windows });
+  inputs.current = { panel, nav, windows };
+  const measure = useRef(() => {});
+  measure.current = () => {
+    const box = content.current, recBox = rec.current;
+    if (!box || !recBox) return;
+    if (clockEl.current && clockEl.current.offsetWidth > 0) clockWidth.current = clockEl.current.offsetWidth;
+    const end = box.getBoundingClientRect().right - parseFloat(getComputedStyle(box).paddingRight || "0");
+    const room = end - recBox.getBoundingClientRect().right - RIGHT_GROUP.clearance;
+    const next = rightGroup({ room, clock: clockWidth.current, ...inputs.current });
+    setGroup(now => (now.panelRight === next.panelRight && now.background === next.background && now.theme === next.theme && now.clock === next.clock ? now : next));
+  };
+  useLayoutEffect(() => { measure.current(); });
+  useLayoutEffect(() => {
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => measure.current());
+    for (const el of [content.current, centre.current, rec.current, clockEl.current]) if (el) observer.observe(el);
+    return () => observer.disconnect();
+  }, [content, centre, rec, clockEl]);
+  return group;
+}
+
 /** Plain text that ignores the pointer, so it drags the window like the empty strip. */
 function ControllerStatus({ update, macJob = false }: { update: boolean; macJob?: boolean }) {
   const connected = useMidiConnected();
@@ -274,7 +339,7 @@ export function UpdateChip({ state, windows = false, job = false }: { state: Upd
       {ready && (
         <Tip side="bottom" text={text.install ?? INSTALL_NOW}>
           <button type="button" aria-label={text.install} onClick={() => { void installNow(); }} data-update-install
-            className={cn(barChip, "border-primary bg-primary text-primary-foreground hover:bg-primary/90 dark:border-primary focus-visible:outline-offset-2 focus-visible:outline-cm-text")}>
+            className={cn(barChip, "h-[26px] border-primary bg-primary text-primary-foreground hover:bg-primary/90 dark:border-primary focus-visible:outline-offset-2 focus-visible:outline-cm-text")}>
             <RefreshCw aria-hidden className="size-4" />
             <span className={cn("whitespace-nowrap", tiers.full)}>{INSTALL_NOW}</span>
             <span className={cn("whitespace-nowrap font-mono tabular-nums", tiers.short)}>{text.short}</span>
@@ -328,8 +393,8 @@ function useRightPanelShortcut() {
  * tech. The layer ignores the pointer except on its buttons, so every empty stretch still drags the window and a double-click
  * still zooms it. Left: the nav bar's show/hide button and, on a page with a left panel, that panel's; then a running analysis
  * or scan. Centre, on the window's centre line: «Ένταση ακρόασης» with the master meter, the wordmark to its left, and
- * REC to its right with the controller status after it. Right: the page's right panel button (on a page with one; on Windows under
- * 1,650 px it stands after the left buttons, clear of a recording's REC), the background and theme buttons, then the clock. The
+ * REC to its right with the controller status after it. Right: the page's right panel button (on a page with one; on Windows it
+ * stands after the left buttons when it would reach REC, `rightGroup`), the background and theme buttons, then the clock. The
  * three panel buttons never drop out as the window narrows: a hidden panel takes no room, so they are how it comes back. The corners stay clear for the macOS traffic lights (windowed) and
  * the Windows caption buttons; macOS full screen and the web runner have neither, so the bar starts 15 px in. Every item is
  * centred in the 40 px strip (20 px down); on windowed macOS the shell moves the traffic lights down to that line too
@@ -361,11 +426,15 @@ export default function TopBar() {
   const updating = updateChipText(update) !== null;
   const job = analysis !== null || scan !== null;
   const clock = useClock();
-  // The bar's button stands at the bar's end of the top bar. On the right it adds 37.5 px to the right group, so that
-  // group's drop points move out by 75 px (computed from the measured ones, not measured again).
+  // The bar's button stands at the bar's end of the top bar; on the right it is one more fixed item of the right group.
   const [navPosition] = usePref("navBarPosition");
   const [reduceMotion] = usePref("reduceMotion");
   const navRight = navPosition === "right";
+  const centre = useRef<HTMLDivElement>(null);
+  const rec = useRef<HTMLDivElement>(null);
+  const clockEl = useRef<HTMLSpanElement>(null);
+  const rightPanel = Boolean(usePagePanels().right);
+  const right = useRightGroup(content, centre, rec, clockEl, { panel: rightPanel, nav: navRight, windows });
   return (
     <div data-top-bar className="pointer-events-none fixed inset-x-0 top-0 z-50 h-[var(--cm-titlebar-height)] select-none">
       {/* The bar's content is laid out at its real size: 1.25 times the old 32 px strip's, through Tailwind's spacing unit
@@ -376,9 +445,9 @@ export default function TopBar() {
       <div data-top-bar-content className={cn("@container/topbar relative flex h-full w-full items-center gap-1.5 [--spacing:0.3125rem]", mac ? "pl-[94px] pr-3" : host === "custom" ? "pl-3 pr-[150px]" : "px-3")} ref={content}>
         {!navRight && <NavBarToggle side="left" />}
         <PagePanelBarToggle side="left" />
-        {/* Windows under 1,650 px: the right panel's button stands here, because between the 150 px caption corner and a
-            recording's REC there is no room for it on the right (and a press there would arm REC's stop). */}
-        {windows && <PagePanelBarToggle side="right" className={navRight ? "hidden @max-[1725px]/topbar:flex" : "hidden @max-[1650px]/topbar:flex"} />}
+        {/* Windows, when the right panel's button would reach REC on the right (between the 150 px caption corner and the
+            centre; a press there would arm REC's stop): it stands here instead (`rightGroup`). */}
+        {windows && !right.panelRight && <PagePanelBarToggle side="right" />}
         {/* The wordmark, after the panel buttons, which stand beside the Mac's traffic lights (the owner, 2026-12-04: the
             wordmark first, between the lights and the buttons, "does not look good"): the app's name in Geist on the brand's cyan-to-violet, with a glint that crosses it
             now and then (index.css `.cm-wordmark`; still under reduced motion) and echoes (React Bits EchoText) that
@@ -421,7 +490,7 @@ export default function TopBar() {
         <span role="status" data-update-announce className="sr-only">{updateAnnouncement(update)}</span>
         {updating && update && <UpdateChip state={update} windows={windows} job={job} />}
         <div className={cn("absolute inset-0 flex items-center justify-center", updating ? (!windows && job ? UPDATE_STATIC.macJob : UPDATE_STATIC.idle) : "@max-[875px]/topbar:static @max-[875px]/topbar:ml-1.5")}>
-          <div className="relative flex items-center">
+          <div ref={centre} className="relative flex items-center">
             {/* The controller status, left of the meter (the owner, 2026-12-04; right of REC before): both are placed
                 beside the meter's box, so the meter stays on the centre line whatever their widths. */}
             <div className="absolute inset-y-0 right-full mr-3 flex items-center">
@@ -429,21 +498,21 @@ export default function TopBar() {
             </div>
             <LoudnessBarButton outside={outside} />
             {/* REC grows to the right, so the meter never moves. */}
-            <div className="absolute inset-y-0 left-full ml-3 flex items-center gap-3">
+            <div ref={rec} className="absolute inset-y-0 left-full ml-3 flex items-center gap-3">
               <TopBarRecord outside={outside} />
             </div>
           </div>
         </div>
-        {/* Right: the page's right panel button (never dropped; on Windows under 1,650 px it stands with the left buttons), then the background, the theme and the clock, dropping out in
-            that order as the window narrows. The clock goes under 1,050 px (1,000 before the panel button): with the button's
-            37.5 px beside it, a recording's 285 px REC would reach it in a window under 1,015 px; on Windows, whose 150 px corner
-            pushes it inwards, under 1,375 px. Settings and the palette keep the background and the theme. */}
+        {/* Right: the page's right panel button (never dropped; on Windows it moves to the left buttons when it would reach
+            REC), then the background, the theme and the clock. Since 2026-12-08 (the owner) they show whenever they fit
+            beside what the centre really holds (the meter, «MAX», REC idle or recording, «Σίγουρα;»), measured by
+            `useRightGroup`; when they do not, the clock goes first, then the background, then the theme. Settings and the
+            palette keep the background and the theme. */}
         <div className="ml-auto flex items-center gap-1.5">
-          <PagePanelBarToggle side="right" className={windows ? (navRight ? "@max-[1725px]/topbar:hidden" : "@max-[1650px]/topbar:hidden") : undefined} />
-          <BackgroundSettingsButton className={navRight ? "@max-[1625px]/topbar:hidden" : "@max-[1550px]/topbar:hidden"} />
-          <ThemeToggle tooltipSide="bottom" className={cn(barIcon, navRight ? "@max-[1550px]/topbar:hidden" : "@max-[1475px]/topbar:hidden")} />
-          <span data-top-bar-clock className={cn("ml-1 whitespace-nowrap font-mono text-xs font-medium tabular-nums text-cm-muted",
-            windows ? (navRight ? "@max-[1450px]/topbar:hidden" : "@max-[1375px]/topbar:hidden") : (navRight ? "@max-[1125px]/topbar:hidden" : "@max-[1050px]/topbar:hidden"))}>{clock}</span>
+          {right.panelRight && <PagePanelBarToggle side="right" />}
+          <BackgroundSettingsButton className={right.background ? undefined : "hidden"} />
+          <ThemeToggle tooltipSide="bottom" className={cn(barIcon, !right.theme && "hidden")} />
+          <span ref={clockEl} data-top-bar-clock className={cn("ml-1 whitespace-nowrap font-mono text-xs font-medium tabular-nums text-cm-muted", !right.clock && "hidden")}>{clock}</span>
           {navRight && <NavBarToggle side="right" />}
         </div>
       </div>

@@ -9,7 +9,7 @@ mock.module("../src/lib/audio/master-tap.worklet.js?worker&url", () => ({ defaul
 mock.module("../src/lib/audio/masterTap.worker.ts?worker&url", () => ({ default: "/test/masterTap.worker.js" }));
 (globalThis as { __MAXIMIZER__?: boolean }).__MAXIMIZER__ = true;
 mock.module("virtual:maximizer-engine", () => ({ loadMaximizer: async () => new ArrayBuffer(8), createMaximizer: () => { throw new Error("not stubbed"); } }));
-const { ANALYSIS_DECK_PAUSE, AnalysisChip, analysisChipText, analysisPercent, analysisState, clockText, UpdateChip, UPDATE_CHIP_GONE, UPDATE_STATIC, UPDATE_TIERS } = await import("../src/components/layout/TopBar");
+const { ANALYSIS_DECK_PAUSE, AnalysisChip, analysisChipText, analysisPercent, analysisState, clockText, RIGHT_GROUP, RIGHT_GROUP_ALL, rightGroup, rightGroupWidth, UpdateChip, UPDATE_CHIP_GONE, UPDATE_STATIC, UPDATE_TIERS } = await import("../src/components/layout/TopBar");
 
 const { updateAnnouncement } = await import("../src/lib/appUpdate");
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -65,7 +65,7 @@ describe("top bar readouts", () => {
     expect(clockText(new Date(2026, 10, 27, 0, 5))).toBe("12:05 ΠΜ");
     expect(clockText(new Date(2026, 10, 27, 12, 0))).toBe("12:00 ΜΜ");
     // Small: 12 px, on one line.
-    expect(read("../src/components/layout/TopBar.tsx")).toContain('<span data-top-bar-clock className={cn("ml-1 whitespace-nowrap font-mono text-xs font-medium tabular-nums text-cm-muted",');
+    expect(read("../src/components/layout/TopBar.tsx")).toContain('<span ref={clockEl} data-top-bar-clock className={cn("ml-1 whitespace-nowrap font-mono text-xs font-medium tabular-nums text-cm-muted",');
   });
 });
 
@@ -107,28 +107,59 @@ describe("the bar over the title strip", () => {
     expect(pwa).toMatch(/\[data-top-bar\] \{\s*top: calc\(env\(titlebar-area-y, 0px\) \+ env\(titlebar-area-height, 0px\)\);/);
     expect(bar).toContain("data-top-bar");
   });
-  test("right of the centre: the background and theme buttons, then the clock, dropping out in that order", () => {
+  test("right of the centre: the background and theme buttons, then the clock, in that order", () => {
     const right = bar.slice(bar.indexOf('<div className="ml-auto flex items-center gap-1.5">'));
     expect(right.length).toBeLessThan(bar.length);
-    // With the nav bar's button on the right (the bar on the right), every drop point is 75 px further out: the button adds
-    // 37.5 px to the group (computed from the measured points, not measured again).
-    const bg = right.indexOf('<BackgroundSettingsButton className={navRight ? "@max-[1625px]/topbar:hidden" : "@max-[1550px]/topbar:hidden"} />');
-    const theme = right.indexOf('<ThemeToggle tooltipSide="bottom" className={cn(barIcon, navRight ? "@max-[1550px]/topbar:hidden" : "@max-[1475px]/topbar:hidden")} />');
-    // 1,050, not 1,000: the right panel's button stands 37.5 px left of the clock, and a recording's REC (centre + half the 210 px
-    // meter chip + 15 + 285, when REC was 285 px wide; it is 205 since 2026-12-04, so the point is now generous) must still
-    // clear it: W - 102.5 > W / 2 + 405 from 1,015 px.
-    // On Windows the 150 px corner pushes the right group in: a recording's REC reaches the clock under 1,375 px (1,100 before the bar grew).
-    const clock = right.indexOf('windows ? (navRight ? "@max-[1450px]/topbar:hidden" : "@max-[1375px]/topbar:hidden") : (navRight ? "@max-[1125px]/topbar:hidden" : "@max-[1050px]/topbar:hidden"))}>{clock}');
+    const bg = right.indexOf('<BackgroundSettingsButton className={right.background ? undefined : "hidden"} />');
+    const theme = right.indexOf('<ThemeToggle tooltipSide="bottom" className={cn(barIcon, !right.theme && "hidden")} />');
+    const clock = right.indexOf('!right.clock && "hidden")}>{clock}</span>');
     // The bar's button is the group's last item, at the window's edge over the strip.
     expect(right.indexOf('{navRight && <NavBarToggle side="right" />}')).toBeGreaterThan(clock);
-    expect(1050 - 102.5).toBeGreaterThan(1050 / 2 + 105 + 15 + 285);
     expect(bg).toBeGreaterThan(-1);
     expect(theme).toBeGreaterThan(bg);
     expect(clock).toBeGreaterThan(theme);
+    // No fixed drop point is left in the group (the owner, 2026-12-08: they show whenever they fit).
+    expect(right.slice(0, right.indexOf("</div>"))).not.toContain("topbar:hidden");
     // Short icon buttons that take the pointer back; the background's popover hangs under the bar from the button's right edge.
     const controls = read("../src/components/layout/AppearanceControls.tsx");
     expect(controls).toMatch(/export const barIcon = "pointer-events-auto flex size-6 /);
     expect(controls).toContain('<PopoverContent side="bottom" align="end" sideOffset={2} collisionPadding={8} className="w-72');
+  });
+  test("the right group shows what fits beside the centre, and gives way clock, background, theme", () => {
+    // The bar's own sizes: 30 px icon buttons (size-6 at 5 px spacing), 7.5 px gaps (gap-1.5), the clock's 5 px margin.
+    expect(RIGHT_GROUP).toEqual({ icon: 30, gap: 7.5, clockMargin: 5, clearance: 12 });
+    const base = { panel: true, nav: false, clock: 60, windows: false };
+    const full = rightGroupWidth(RIGHT_GROUP_ALL, base);
+    expect(full).toBe(30 * 3 + 65 + 3 * 7.5);
+    expect(rightGroup({ ...base, room: full })).toEqual(RIGHT_GROUP_ALL);
+    expect(rightGroup({ ...base, room: full - 1 })).toEqual({ panelRight: true, background: true, theme: true, clock: false });
+    expect(rightGroup({ ...base, room: 30 * 3 + 15 })).toEqual({ panelRight: true, background: true, theme: true, clock: false });
+    expect(rightGroup({ ...base, room: 30 * 3 + 14 })).toEqual({ panelRight: true, background: false, theme: true, clock: false });
+    expect(rightGroup({ ...base, room: 67.5 })).toEqual({ panelRight: true, background: false, theme: true, clock: false });
+    expect(rightGroup({ ...base, room: 67 })).toEqual({ panelRight: true, background: false, theme: false, clock: false });
+    // The panel button never goes, off Windows, even with no room at all.
+    expect(rightGroup({ ...base, room: -200 })).toEqual({ panelRight: true, background: false, theme: false, clock: false });
+    // On Windows it moves to the left buttons only when even it would reach REC.
+    expect(rightGroup({ ...base, windows: true, room: 30 })).toEqual({ panelRight: true, background: false, theme: false, clock: false });
+    expect(rightGroup({ ...base, windows: true, room: 29 })).toEqual({ panelRight: false, background: false, theme: false, clock: false });
+    // The nav bar's button on the right is one more item that never goes.
+    const nav = { ...base, nav: true };
+    expect(rightGroupWidth(RIGHT_GROUP_ALL, nav)).toBe(full + 37.5);
+    expect(rightGroup({ ...nav, room: full })).toEqual({ panelRight: true, background: true, theme: true, clock: false });
+    expect(rightGroup({ ...nav, windows: true, room: 67 })).toEqual({ panelRight: false, background: false, theme: false, clock: false });
+    // No right panel on the page: nothing to move, and the three others still give way in order.
+    expect(rightGroup({ ...base, panel: false, windows: true, room: 0 })).toEqual({ panelRight: true, background: false, theme: false, clock: false });
+    expect(rightGroupWidth({ panelRight: true, background: false, theme: false, clock: false }, { panel: false, nav: false, clock: 60 })).toBe(0);
+  });
+  test("the room is measured from the centre cluster, on a size change or a render, never per frame", () => {
+    const hook = bar.slice(bar.indexOf("function useRightGroup"), bar.indexOf("/** Plain text that ignores the pointer"));
+    expect(hook).toContain("const room = end - recBox.getBoundingClientRect().right - RIGHT_GROUP.clearance;");
+    expect(hook).toContain("new ResizeObserver(() => measure.current())");
+    expect(hook).toContain("for (const el of [content.current, centre.current, rec.current, clockEl.current]) if (el) observer.observe(el);");
+    expect(hook).toContain("useState<RightGroup>(RIGHT_GROUP_ALL)");
+    expect(hook).not.toContain("requestAnimationFrame");
+    expect(bar).toContain('<div ref={centre} className="relative flex items-center">');
+    expect(bar).toContain('<div ref={rec} className="absolute inset-y-0 left-full ml-3 flex items-center gap-3">');
   });
   test("the panel buttons: the nav bar's at the bar's end of the top bar, the page's left panel after the corner, its right panel first on the right", () => {
     const row = bar.slice(bar.indexOf('<div data-top-bar-content className={cn("@container/topbar relative flex h-full w-full items-center gap-1.5 [--spacing:0.3125rem]"'));
@@ -145,7 +176,7 @@ describe("the bar over the title strip", () => {
     expect(row).not.toContain('direction="left"');
     // The controller status stands left of the meter and REC right of it, both placed beside the meter's box, so the
     // meter stays on the centre line whatever their widths.
-    const centre = row.slice(row.indexOf('<div className="relative flex items-center">'));
+    const centre = row.slice(row.indexOf('<div ref={centre} className="relative flex items-center">'));
     const status = centre.indexOf("{desktop && <ControllerStatus update={updating} macJob={!windows && job} />}");
     const meter = centre.indexOf("<LoudnessBarButton outside={outside} />");
     const rec = centre.indexOf("<TopBarRecord outside={outside} />");
@@ -153,12 +184,12 @@ describe("the bar over the title strip", () => {
     expect(centre.slice(0, status)).toContain('<div className="absolute inset-y-0 right-full mr-3 flex items-center">');
     expect(meter).toBeGreaterThan(status);
     expect(rec).toBeGreaterThan(meter);
-    expect(centre).toContain('<div className="absolute inset-y-0 left-full ml-3 flex items-center gap-3">');
+    expect(centre).toContain('<div ref={rec} className="absolute inset-y-0 left-full ml-3 flex items-center gap-3">');
     // It gives way to the wordmark in the bar's left half: the name first, then the chip (measured widths, TopBar.tsx).
     expect(bar).toContain('const CONTROLLER_TIERS = { chip: "@max-[900px]/topbar:hidden", name: "@max-[1765px]/topbar:sr-only", full: "@max-[1805px]/topbar:sr-only" } as const;');
     const right = row.slice(row.indexOf('<div className="ml-auto flex items-center gap-1.5">'));
-    expect(right.indexOf('<PagePanelBarToggle side="right" className={windows')).toBeGreaterThan(-1);
-    expect(right.indexOf('<PagePanelBarToggle side="right" className={windows')).toBeLessThan(right.indexOf("<BackgroundSettingsButton"));
+    expect(right.indexOf('{right.panelRight && <PagePanelBarToggle side="right" />}')).toBeGreaterThan(-1);
+    expect(right.indexOf('{right.panelRight && <PagePanelBarToggle side="right" />}')).toBeLessThan(right.indexOf("<BackgroundSettingsButton"));
     // A page without a panel shows no button for it; the nav bar's is always there, on one side or the other.
     expect(bar).toContain('const navRight = navPosition === "right";');
     expect(bar).toContain("if (!panel) return null;");
@@ -179,13 +210,11 @@ describe("the bar over the title strip", () => {
     expect(effect).toContain("}, [host]);");
     expect(bar).toContain('"px-3")} ref={content}>');
   });
-  test("on Windows under 1,650 px the right panel's button stands with the left ones, clear of a recording's REC", () => {
-    // Measured in Chromium with the Windows host's 150 px corner: REC's stop covered the button anywhere under about 1,625 px.
+  test("on Windows the right panel's button stands with the left ones only when it would reach REC", () => {
     const row = bar.slice(bar.indexOf('<div data-top-bar-content className={cn("@container/topbar relative flex h-full w-full items-center gap-1.5 [--spacing:0.3125rem]"'));
-    const leftTwin = row.indexOf('{windows && <PagePanelBarToggle side="right" className={navRight ? "hidden @max-[1725px]/topbar:flex" : "hidden @max-[1650px]/topbar:flex"} />}');
+    const leftTwin = row.indexOf('{windows && !right.panelRight && <PagePanelBarToggle side="right" />}');
     expect(leftTwin).toBeGreaterThan(row.indexOf('<PagePanelBarToggle side="left" />'));
     expect(leftTwin).toBeLessThan(row.indexOf('<div className={cn("absolute inset-0 flex items-center justify-center"'));
-    expect(row).toContain('<PagePanelBarToggle side="right" className={windows ? (navRight ? "@max-[1725px]/topbar:hidden" : "@max-[1650px]/topbar:hidden") : undefined} />');
     expect(bar).toContain('const windows = host === "custom";');
   });
   test("the panel buttons never drop out as the window narrows: a hidden panel takes no room, so they are how it comes back", () => {
@@ -193,11 +222,10 @@ describe("the bar over the title strip", () => {
     expect(toggles.length).toBeGreaterThan(100);
     expect(toggles).not.toContain("topbar:hidden");
     expect(toggles).not.toContain("topbar:sr-only");
-    for (const use of ['<NavBarToggle side="left" />', '<NavBarToggle side="right" />', '<PagePanelBarToggle side="left" />', '<PagePanelBarToggle side="right" className={windows']) expect(bar).toContain(use);
-    // The right panel's only hide is the Windows move: its two places split at the same width, so exactly one shows.
-    expect(bar.match(/topbar:hidden"\) : undefined} \/>/g)).toHaveLength(1);
-    expect(bar).toContain('navRight ? "@max-[1725px]/topbar:hidden" : "@max-[1650px]/topbar:hidden"');
-    expect(bar).toContain('navRight ? "hidden @max-[1725px]/topbar:flex" : "hidden @max-[1650px]/topbar:flex"');
+    for (const use of ['<NavBarToggle side="left" />', '<NavBarToggle side="right" />', '<PagePanelBarToggle side="left" />', '{right.panelRight && <PagePanelBarToggle side="right" />}']) expect(bar).toContain(use);
+    // The right panel's two places split on one flag, so exactly one shows.
+    expect(bar.match(/PagePanelBarToggle side="right"/g)).toHaveLength(2);
+    expect(bar).toContain('{windows && !right.panelRight && <PagePanelBarToggle side="right" />}');
   });
   test("once dropped, the theme and the background stay in reach from the palette and Settings", () => {
     const palette = read("../src/components/CommandPalette.tsx");
@@ -251,6 +279,9 @@ describe("the update chip", () => {
     expect(ready).toContain("Εγκατάσταση τώρα");
     // The theme's primary pair (near-white letters on the light theme's darker cyan), and a focus ring that shows on it.
     expect(ready).toMatch(/data-update-install[^>]*class="[^"]*bg-primary text-primary-foreground/);
+    // 4 px shorter than the chip's 30 px box (the owner, 2026-12-08: the filled button read taller beside the chip's
+    // faint outline, though the two boxes were equal), centred on the same line.
+    expect(ready).toMatch(/data-update-install[^>]*class="[^"]*h-\[26px\]/);
     expect(ready).toMatch(/data-update-install[^>]*class="[^"]*focus-visible:outline-offset-2 focus-visible:outline-cm-text/);
     expect(ready).not.toMatch(/data-update-install[^>]*class="[^"]*(text-black|text-cm-muted|outline-cm-cyan)/);
     expect(ready).not.toMatch(/<button[^>]*>(?:(?!<\/button>).)*<button/s); // no nested button
