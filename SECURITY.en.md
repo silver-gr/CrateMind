@@ -16,7 +16,7 @@ CrateMind is made by one person. You will get an answer as quickly as possible, 
 
 ## Which versions get fixes
 
-Only the latest release (the one marked «Latest» on the releases page). On Windows the new release arrives by itself; on the Mac you download the new DMG.
+Only the latest release (the one marked «Latest» on the releases page). The new release arrives by itself, on the Mac and on Windows, and installs when you close the app or with «Εγκατάσταση τώρα» (Install now). A Mac with a version up to and including 1.0.0-rc.1 moves to a newer one by hand once (the new DMG).
 
 ## What counts as a security issue
 

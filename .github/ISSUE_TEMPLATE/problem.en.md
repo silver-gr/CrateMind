@@ -28,6 +28,6 @@ assignees: []
 They are in the logs folder of the data folder:
 - Mac: ~/Library/Application Support/gr.x3lixi.cratemind.preview/logs (in Finder: Go › Go to Folder…)
 - Windows: %AppData%\gr.x3lixi.cratemind.preview\logs (type it into File Explorer's address bar)
-The analysis-child-*.log files are about the BPM/key analysis; updates.log and updates.prev.log are about updates on Windows.
+The analysis-child-*.log files are about the BPM/key analysis; updates.log and updates.prev.log are about the app's updates (on the Mac and on Windows).
 Look through them before you attach them: they may contain paths to your files.
 -->

@@ -1,6 +1,7 @@
 // The updater's pairs that must stay in step (AGENTS: twins get a test): the shell's phases and reasons
 // (native/src-tauri/src/update_flow.rs) and the page's parser and Greek lines; the shared version vectors; the
-// preference the shell reads (storage.rs) and the page saves (prefs.ts); the rhythm in the code and in the help.
+// preference the shell reads (storage.rs) and the page saves (prefs.ts); the rhythm in the code, in the help and in
+// docs/PRIVACY.md and its English twin.
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import {
@@ -56,5 +57,31 @@ describe("the shell and the page agree", () => {
     expect(seconds("RECHECK_EVERY")).toBe(24 * 3600);
     expect(UPDATE_AUTO_HELP).toContain("μία φορά τη μέρα");
     expect(seconds("WAKE_GAP")).toBe(CHECK_GAP_S);
+  });
+  test("on the rhythm docs/PRIVACY names, in both languages", () => {
+    const seconds = (name: string) => {
+      const match = new RegExp(`pub const ${name}: Duration = Duration::from_secs\\(([^)]+)\\);`).exec(flow)?.[1];
+      if (!match) throw new Error(`${name} not found`);
+      return match.split("*").map(n => Number(n.trim())).reduce((a, b) => a * b, 1);
+    };
+    // The paragraph about updates, so a «δύο λεπτά» elsewhere in the file does not count.
+    const updates = (path: string, head: string) => {
+      const text = read(path);
+      const start = text.indexOf(head);
+      if (start < 0) throw new Error(`${head} not found in ${path}`);
+      const end = text.indexOf("\n**", start + head.length);
+      return text.slice(start, end < 0 ? undefined : end);
+    };
+    const el = updates("docs/PRIVACY.md", "**Ενημερώσεις");
+    const en = updates("docs/PRIVACY.en.md", "**Updates");
+    expect(seconds("CHECK_DELAY")).toBe(120);
+    expect(el).toContain("δύο λεπτά");
+    expect(en).toContain("two minutes");
+    expect(seconds("RECHECK_EVERY")).toBe(24 * 3600);
+    expect(el).toContain("μία φορά τη μέρα");
+    expect(en).toContain("once a day");
+    expect(seconds("RETRY_AFTER")).toBe(3600);
+    expect(el).toContain("μία ώρα αργότερα");
+    expect(en).toContain("an hour later");
   });
 });

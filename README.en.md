@@ -45,7 +45,7 @@ Download the app from the [releases page on GitHub](https://github.com/silver-gr
 
 - It needs macOS 15 or later on a Mac with Apple Silicon (M1 or later). Macs with an Intel processor are not supported.
 - Download the file that ends in `-mac-arm64.dmg`, open it and drag the app into Applications. It is signed and has passed Apple's check (notarized): the first time, macOS only asks whether you want to open an app downloaded from the internet.
-- Updates: once a day the app asks GitHub whether a new version is out and tells you so with a notification. Nothing downloads by itself: to update, download the new DMG and replace the app. Your collection stays. The check is switched off in Settings › «Σύστημα» (System) › «Ενημερώσεις» (Updates).
+- The app updates itself (see [Updates](#updates) below) only when you open it from Applications: opened straight from the DMG it does not update, and Settings tells you to move it.
 - If you still have the old «CrateMind Preview» (up to and including 0.10), the new one installs beside it as «CrateMind» and opens the same collection. Delete the old one from Applications; your collection is not touched.
 
 ### Windows
@@ -53,9 +53,17 @@ Download the app from the [releases page on GitHub](https://github.com/silver-gr
 - It needs 64-bit Windows (x64).
 - Download the file that ends in `-win-Setup.exe` and open it. Installation takes one click, into your own account, with no administrator rights, and the app opens by itself.
 - The installer has no digital signature, so SmartScreen will warn you: choose «Περισσότερες πληροφορίες» (More info) and then «Εκτέλεση οπωσδήποτε» (Run anyway).
-- Updates: about two minutes after it opens, the app checks whether a newer version exists, downloads it in the background and installs it when you close the app, never in the middle of a set. Your collection and your settings are not touched.
 
 There is no Linux version.
+
+### Updates
+
+- About two minutes after each start, and then once a day while it stays open, the app asks GitHub whether a newer version exists and downloads it in the background. The top bar shows it: «Βρέθηκε ενημέρωση v1.0» (Update found v1.0), then «Ενημέρωση v1.0 · λήψη 42%» (Update v1.0 · downloading 42%), and at the end «Ενημέρωση v1.0 έτοιμη» (Update v1.0 ready) with the button «Εγκατάσταση τώρα» (Install now) (in a narrow window only «v1.0» or the percentage).
+- The update installs when you close CrateMind, never in the middle of a set. With «Εγκατάσταση τώρα» the app closes, installs the update and opens again by itself. It is refused while REC is recording; if a deck holds a track or a job is running (a scan, an analysis), it asks you first.
+- Your collection and your settings are not touched.
+- The switch «Αυτόματες ενημερώσεις» (Automatic updates) in Settings › «Σύστημα» (System) › «Ενημερώσεις» (Updates) (on by default) stops the automatic checks. «Έλεγχος τώρα» (Check now) checks and downloads whenever you press it, and an update already downloaded still installs on close.
+- Mac: if installing needs the Mac's administrator password (for example, another user put the app in Applications), an ordinary close does not install it: the update waits for «Εγκατάσταση τώρα», which asks for the password.
+- Test versions (with «rc» in the name) never arrive by themselves, on the Mac or on Windows: you install them by hand. A Mac with a version up to and including 1.0.0-rc.1 also moves to a newer one by hand once, because the old app only gave a notice.
 
 ## The first ten minutes
 
@@ -116,6 +124,7 @@ The full list, with the names of the buttons and settings: [`docs/FEATURES.en.md
 - One controller: the Numark Mixtrack Platinum FX, and only in the desktop app. The «Άλματα» (Jumps) pad mode (FADER CUTS), Shift on the «Κατάσταση» (Status) pads (SAMPLE), the layout of «Βαθμολόγηση» (Rating) (AUTO LOOP), jog nudge and the effects' sliders from the BEATS knob have not been tried on the controller itself yet.
 - The app is in Greek only, and a few words stay in English (BPM, beatgrid, tag, export).
 - There is no version for Linux or for Intel Macs.
+- The Mac's self-update has not yet been tried end to end on a real Mac; the update archive is checked in every build.
 - Recording does not start with less than 2 GB free in the export folder, and stops by itself when the disk is almost full or at a WAV's 4 GB limit (about 4 hours); the file is kept up to that point. Make a short test recording before a real set.
 - On the two decks, a track over about 18 minutes (400 MiB of audio) plays in the simple player, without pitch, key lock, loop and Sync; there, on an audio output with a different sample rate from the file's, short gaps in the sound were measured (a few milliseconds).
 
@@ -126,7 +135,7 @@ Detailed limits per feature: [`docs/FEATURES.en.md#limitations`](docs/FEATURES.e
 - Open an [issue on GitHub](https://github.com/silver-gr/CrateMind/issues/new/choose) with the “Problem (English)” template. Write the version (in «Σχετικά με το CrateMind» (About CrateMind)), your system and what happened.
 - The log files help a lot: Settings › «Σύστημα» › «Άνοιγμα φακέλου logs» (Open logs folder). Look through them before you attach them, because they may contain paths of your files.
 - For a security problem do not open a public issue: see [`SECURITY.en.md`](SECURITY.en.md).
-- What the app sends off your computer, and when: [`docs/PRIVACY.en.md`](docs/PRIVACY.en.md). In brief: the check for a new version, and artist research only if you set up an AI provider yourself.
+- What the app sends off your computer, and when: [`docs/PRIVACY.en.md`](docs/PRIVACY.en.md). In brief: checking for and downloading updates from GitHub, and artist research only if you set up an AI provider yourself.
 
 CrateMind is made by one person: answers come as quickly as possible, with no guaranteed time.
 

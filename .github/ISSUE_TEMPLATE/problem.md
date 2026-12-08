@@ -28,6 +28,6 @@ assignees: []
 Βρίσκονται στον φάκελο logs του φακέλου δεδομένων:
 - Mac: ~/Library/Application Support/gr.x3lixi.cratemind.preview/logs (στο Finder: Μετάβαση › Μετάβαση σε φάκελο…)
 - Windows: %AppData%\gr.x3lixi.cratemind.preview\logs (γράψ' το στη γραμμή διεύθυνσης της Εξερεύνησης αρχείων)
-Τα analysis-child-*.log αφορούν την ανάλυση BPM/key· τα updates.log και updates.prev.log τις ενημερώσεις στα Windows.
+Τα analysis-child-*.log αφορούν την ανάλυση BPM/key· τα updates.log και updates.prev.log τις ενημερώσεις της εφαρμογής (στο Mac και στα Windows).
 Δες τα πριν τα επισυνάψεις: μπορεί να περιέχουν διαδρομές αρχείων σου.
 -->
