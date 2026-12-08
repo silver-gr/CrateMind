@@ -153,7 +153,10 @@ describe("the bar over the title strip", () => {
   });
   test("the room is measured from the centre cluster, on a size change or a render, never per frame", () => {
     const hook = bar.slice(bar.indexOf("function useRightGroup"), bar.indexOf("/** Plain text that ignores the pointer"));
-    expect(hook).toContain("const room = end - recBox.getBoundingClientRect().right - RIGHT_GROUP.clearance;");
+    expect(hook).toContain("let room = end - recBox.getBoundingClientRect().right - RIGHT_GROUP.clearance;");
+    // A Windows right panel button on the left pushes a centre that stands in the row: it is counted as if on the right,
+    // so the answer does not hang on which way the window was resized.
+    expect(hook).toContain("if (inRow && windows && panel && !group.panelRight) room += RIGHT_GROUP.icon + RIGHT_GROUP.gap;");
     expect(hook).toContain("new ResizeObserver(() => measure.current())");
     expect(hook).toContain("for (const el of [content.current, centre.current, rec.current, clockEl.current]) if (el) observer.observe(el);");
     expect(hook).toContain("useState<RightGroup>(RIGHT_GROUP_ALL)");

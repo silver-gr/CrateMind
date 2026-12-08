@@ -230,24 +230,26 @@ export function rightGroup(input: RightGroupInput): RightGroup {
  * Measures the room for `rightGroup`: after every render (a job chip or a left panel button moves the centre cluster
  * while it stands in the row, under the static points) and whenever the content box, the meter's box or REC's box changes
  * size (a resize, «MAX», a recording's REC, «Σίγουρα;»); never per frame. The inputs do not depend on the answer: REC's
- * edge is measured, the right group's widths are computed, the clock's text width is kept from when it last showed.
- * Before the first measurement everything shows.
+ * edge is measured, the right group's widths are computed, the clock's text width is kept from when it last showed. The
+ * one exception is a Windows right panel button standing on the left while the centre stands in the row (under the static
+ * points): it pushes REC right by its own width and gap, so the room is counted as if it stood on the right, and the
+ * answer does not hang on which way the window was resized. Before the first measurement everything shows.
  */
 function useRightGroup(content: RefObject<HTMLDivElement | null>, centre: RefObject<HTMLDivElement | null>,
   rec: RefObject<HTMLDivElement | null>, clockEl: RefObject<HTMLSpanElement | null>,
   { panel, nav, windows }: { panel: boolean; nav: boolean; windows: boolean }): RightGroup {
   const [group, setGroup] = useState<RightGroup>(RIGHT_GROUP_ALL);
   const clockWidth = useRef(0);
-  const inputs = useRef({ panel, nav, windows });
-  inputs.current = { panel, nav, windows };
   const measure = useRef(() => {});
   measure.current = () => {
     const box = content.current, recBox = rec.current;
     if (!box || !recBox) return;
     if (clockEl.current && clockEl.current.offsetWidth > 0) clockWidth.current = clockEl.current.offsetWidth;
     const end = box.getBoundingClientRect().right - parseFloat(getComputedStyle(box).paddingRight || "0");
-    const room = end - recBox.getBoundingClientRect().right - RIGHT_GROUP.clearance;
-    const next = rightGroup({ room, clock: clockWidth.current, ...inputs.current });
+    let room = end - recBox.getBoundingClientRect().right - RIGHT_GROUP.clearance;
+    const inRow = centre.current?.parentElement && getComputedStyle(centre.current.parentElement).position === "static";
+    if (inRow && windows && panel && !group.panelRight) room += RIGHT_GROUP.icon + RIGHT_GROUP.gap;
+    const next = rightGroup({ room, clock: clockWidth.current, panel, nav, windows });
     setGroup(now => (now.panelRight === next.panelRight && now.background === next.background && now.theme === next.theme && now.clock === next.clock ? now : next));
   };
   useLayoutEffect(() => { measure.current(); });
@@ -391,9 +393,9 @@ function useRightPanelShortcut() {
 /**
  * The top bar, in every host: a layer drawn over the 40 px title strip, which stays bare, drag-only and hidden from assistive
  * tech. The layer ignores the pointer except on its buttons, so every empty stretch still drags the window and a double-click
- * still zooms it. Left: the nav bar's show/hide button and, on a page with a left panel, that panel's; then a running analysis
- * or scan. Centre, on the window's centre line: «Ένταση ακρόασης» with the master meter, the wordmark to its left, and
- * REC to its right with the controller status after it. Right: the page's right panel button (on a page with one; on Windows it
+ * still zooms it. Left: the nav bar's show/hide button and, on a page with a left panel, that panel's; then the wordmark (or
+ * the update chip) and a running analysis or scan. Centre, on the window's centre line: «Ένταση ακρόασης» with the master
+ * meter, the controller status to its left, and REC to its right. Right: the page's right panel button (on a page with one; on Windows it
  * stands after the left buttons when it would reach REC, `rightGroup`), the background and theme buttons, then the clock. The
  * three panel buttons never drop out as the window narrows: a hidden panel takes no room, so they are how it comes back. The corners stay clear for the macOS traffic lights (windowed) and
  * the Windows caption buttons; macOS full screen and the web runner have neither, so the bar starts 15 px in. Every item is
