@@ -2,7 +2,35 @@
 
 All notable changes to CrateMind are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/). Versioning is [Semantic](https://semver.org/).
-CrateMind stays at 0.x while the desktop app is a preview.
+CrateMind was at 0.x while the desktop app was a preview; from 1.0 on, `docs/COMPATIBILITY.md` says what every 1.x keeps.
+
+---
+
+## [1.0.0-rc.1] - 2026-12-08 — Release candidate for 1.0: the Maximizer in every download, the Windows app tried by hand, and recommendation cards that match the Library
+
+The release candidate for 1.0. It is the rc.0 test build with a few changes on top: the built-in Maximizer, until now only in the developer's own builds, is part of every download; the Windows app was tried by hand on a real PC and is no longer labelled a preview; the recommendation cards show BPM, key and sub-genre the way the Library does, and the message at the end of a scan or an analysis makes its counts stand out. Try it for a few days; 1.0.0 follows. Everything in the rc.0 notes below still applies when you come from 0.10.0.
+
+> **After updating:** from rc.0 nothing changes in your library: no backup, no new column, no scan. From 0.10.0, read the rc.0 notes below first.
+>
+> - **This is a release candidate, not the final 1.0:** it is a GitHub pre-release. Installed Windows apps do not update to it by themselves, and the Mac app's update notice ignores it; to try it, download it from its release page.
+> - **The Maximizer is off until you turn it on:** in the top bar's «Ένταση ακρόασης» or in «Ρυθμίσεις» › «Ήχος». While it runs, «MAX» lights in the top bar, and «REC» records what comes out of it. For a normal set of mastered tracks, leave it off (`docs/LOUDNESS_GUIDE.md` says when it helps).
+> - **What ships untried:** the Maximizer on Windows; the new pills on the recommendation cards and the coloured counts at the end of a job have not been seen in the app yet. Everything rc.0 listed as untried is still untried, except AIFF on Windows (below).
+> - **Windows:** the owner installed rc.0 on his own Windows PC: the installer, the first scan with fingerprints, 16-bit and 24-bit AIFF files on the decks, and the name «CrateMind» all worked. Every Windows release is still installed, started and updated once by CI before it is published. Installing over an older install by hand, and the update from the real feed, are still untried (the update can first be seen with the final 1.0.0).
+
+### Added
+
+- **The Maximizer in every download** — the Maximizer on the master (the `master_me` engine, GPL-3 like CrateMind) was only in the developer's own builds; it now ships in the Mac and Windows apps. It keeps the whole output at a steady loudness under a peak ceiling, with a loudness target (−9 LUFS by default) and a ceiling (−1 dB), and shows how much it is turning down. Its sources and how to rebuild it are in the repository, its licence is in the app's licence files, and «Σχετικά με το CrateMind» credits it.
+
+### Changed
+
+- **Recommendation cards look like the Library** — in «Προτάσεις» and in the Set Builder's suggestions, the BPM is a filled pill in its tempo colour, the key the Library's filled key pill (with the warning mark on an uncertain key), and the sub-genre the Library's pill with its glyph, both in the sub-genre's colour.
+- **The end of a job shows its counts** — the message at the end of a scan, an analysis or any other job sets every count in bold cyan, as the Traktor import does; a failure or a missing file that is not 0 is amber.
+- **Windows is supported** — the README and the feature list no longer call the Windows app «προεπισκόπηση, αδοκίμαστο».
+- **The README shows the app** — nine screenshots: the Set Builder, the Library and the track card, the deck waveforms, the decks and mixer, the sub-genres, the effects and «Ένταση ακρόασης».
+
+### Fixed
+
+- **A test that failed now and then** — background work from one backend test could reach the next test's database; the test setup now ends it after every test. It never happened in the app, but it turned CI red once while rc.0 was being built.
 
 ---
 
