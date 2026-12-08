@@ -48,8 +48,8 @@ except Exception as exc:  # pragma: no cover
     if get_settings().essentia_enabled:
         logger.error("essentia_import_failed error=%s", _ESSENTIA_IMPORT_ERROR)
 
-from ..models import Job, Track, TrackBeatgrid, TrackStructure
-from . import beatgrid_detect, key_detect, mp3_timing, playback_loudness, track_structure
+from ..models import Job, Track, TrackBeatgrid, TrackSound, TrackStructure
+from . import beatgrid_detect, key_detect, mp3_timing, playback_loudness, sound_features, track_structure
 from .analysis_pending import unscored_grid as _unscored_grid  # one definition: the Library's count reads it too
 from .bpm_consensus import (  # noqa: F401  re-exported for existing callers
     HALF_TEMPO_THRESHOLD,
@@ -951,6 +951,72 @@ def detect_grids(session, track_ids: list[int], *, force: bool = False, job=None
     return {"grids": made, "grids_failed": failed, "structures": structures, "structures_failed": structures_failed}
 
 
+def sound_vector_for(path: str, duration: Optional[float], bpm: Optional[float]) -> Optional[np.ndarray]:
+    """One file's sound vector from its excerpts (one read-only decode each). Runs on a pool thread.
+    None: the file decoded but held nothing to measure (silence, too short)."""
+    excerpts = [decode_audio(path, start=start, seconds=seconds)
+                for start, seconds in sound_features.excerpt_starts(duration)]
+    try:
+        return sound_features.track_vector(excerpts, bpm)
+    except ValueError:
+        return None
+
+
+def _sound_targets(session, *, force: bool, track_ids: list[int] | None, limit: int | None) -> list[int]:
+    """Tracks without a sound vector of the current method (every selected track when forced). Its own
+    selection, like the loudness phase, so a backlog never re-runs BPM, key or providers."""
+    stmt = select(Track.id).where(Track.missing == False)  # noqa: E712
+    if track_ids is not None:
+        stmt = stmt.where(ids_in(Track.id, track_ids))
+    if not force:
+        current = select(TrackSound.track_id).where(TrackSound.method == sound_features.METHOD)
+        stmt = stmt.where(Track.id.not_in(current))
+    stmt = stmt.order_by(Track.id)
+    if limit is not None:
+        stmt = stmt.limit(limit)
+    return list(session.exec(stmt).all())
+
+
+def detect_sounds(session, track_ids: list[int], *, job=None, done: int = 0) -> dict:
+    """Measure and store the sound vector of `track_ids` (ffmpeg only reads the files). Writes only
+    track_sounds rows. A file that fails to decode stores nothing and is tried again next run."""
+    measured = failed = 0
+    if not track_ids or stop_requested():
+        return {"sounds": 0, "sounds_failed": 0}
+    tracks = {t.id: t for t in session.exec(select(Track).where(ids_in(Track.id, track_ids))).all()}
+    after_decks = _after_decks(session, job)
+    with _pool() as ex:
+        futures, paths = {}, {}
+        for t in tracks.values():
+            if (path := _source_path(t)) is None:
+                done += 1                                   # its folder is switched off or away: left as it is
+                continue
+            paths[t.id] = path
+            futures[ex.submit(after_decks(sound_vector_for), path, t.duration, effective_bpm(t))] = t.id
+        for count, finished in enumerate(_completed(futures), start=1):
+            child_diagnostics.progress()
+            track_id = futures[finished]
+            try:
+                vector = finished.result()
+            except Exception as exc:  # noqa: BLE001  one bad file never stops the run
+                logger.warning("sound_failed track_id=%s error=%s", track_id, exc)
+                _note_gone(track_id, paths.get(track_id))
+                failed += 1
+            else:
+                row = session.exec(select(TrackSound).where(TrackSound.track_id == track_id)).first()
+                row = row or TrackSound(track_id=track_id, method=sound_features.METHOD)
+                row.method = sound_features.METHOD
+                row.vector = None if vector is None else sound_features.to_bytes(vector)
+                row.created_at = datetime.now(UTC)
+                session.add(row)
+                measured += 1
+            if job is not None:
+                job.processed = done + count
+                session.add(job)
+            session.commit()
+    return {"sounds": measured, "sounds_failed": failed}
+
+
 def _key_targets(session, *, skip: set[int], track_ids: list[int] | None, limit: int | None) -> list[int]:
     """Tracks whose key came from an older key method (or none recorded): the key phase re-keys them
     without running BPM or providers again. `skip`: tracks this run's first pass analyses anyway (it
@@ -1169,8 +1235,9 @@ def analyze_all(
     first_pass = {t.id for t in tracks if force or t.analyzed_at is None}
     key_ids = _key_targets(session, skip=first_pass, track_ids=track_ids, limit=limit)
     loudness_ids = _loudness_targets(session, force=force, track_ids=track_ids, limit=limit)
+    sound_ids = _sound_targets(session, force=force, track_ids=track_ids, limit=limit)
     if job is not None:
-        job.total = len(tracks) + len(grid_ids) + len(key_ids) + len(loudness_ids)
+        job.total = len(tracks) + len(grid_ids) + len(key_ids) + len(loudness_ids) + len(sound_ids)
         session.add(job)
         session.commit()
 
@@ -1480,6 +1547,8 @@ def analyze_all(
     keys = detect_keys(session, key_ids, job=job, done=len(locally_processed) + len(grid_ids))
     loudness = detect_loudness(session, loudness_ids, job=job,
                                done=len(locally_processed) + len(grid_ids) + len(key_ids))
+    sounds = detect_sounds(session, sound_ids, job=job,
+                           done=len(locally_processed) + len(grid_ids) + len(key_ids) + len(loudness_ids))
 
     disagreements = sum(t.bpm_disagreement is True for t in tracks)
     consensus = sum(t.bpm_consensus is not None for t in tracks)
@@ -1488,6 +1557,7 @@ def analyze_all(
         **grids,
         **keys,
         **loudness,
+        **sounds,
         "analyzed": analyzed,
         "failed": failed,
         "validated": validated,

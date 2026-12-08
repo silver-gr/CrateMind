@@ -53,7 +53,7 @@ function deltaTone(pct: number): ChipTone {
 }
 
 /** The sub-genre key of the recommender's style name («Night Full-On» is "night-full-on"); a style outside the list stays as it is. */
-const styleKey = (style: string) => Object.keys(SUBSTYLE_ICON).find(key => valueLabel(key) === style) ?? style;
+export const styleKey = (style: string) => Object.keys(SUBSTYLE_ICON).find(key => valueLabel(key) === style) ?? style;
 
 const MATCH_HINT ="Μουσικό ταίριασμα: tempo, key και είδος. Η σειρά υπολογίζει και την κατάσταση και τις σημειώσεις μεταβάσεων.";
 

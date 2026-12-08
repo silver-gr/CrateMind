@@ -132,6 +132,14 @@ FOLLOWUP_ROUTES = [{
     "verification_owner": "track_structure",
     "oracle": "backend/tests/test_track_structure.py::test_structure_routes_serve_stored_rows_only",
 }, {
+    # Read-only: «Παρόμοιος ήχος», the nearest sounds among the vectors the analysis stored in track_sounds.
+    "method": "GET",
+    "path": "/api/tracks/{track_id}/similar",
+    "profiles": ["web", "desktop-core"],
+    "desktop_guard": "read_source_cache_only",
+    "verification_owner": "sound_similarity",
+    "oracle": "backend/tests/test_sound_similarity.py::test_similar_route",
+}, {
     # Read-only: whether CrateMind's own track_beatgrids row exists for the track (measured, with or without a grid).
     "method": "GET",
     "path": "/api/tracks/{track_id}/grid-measured",

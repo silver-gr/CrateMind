@@ -65,6 +65,7 @@ def _analysed(db, path, **fields):
 
 def _no_grids(monkeypatch):
     monkeypatch.setattr(aa, "_grid_targets", lambda *args, **kwargs: [])
+    monkeypatch.setattr(aa, "_sound_targets", lambda *args, **kwargs: [])    # the sound phase has its own tests
 
 
 def test_key_phase_rekeys_only_older_methods_without_a_first_pass(db, monkeypatch):

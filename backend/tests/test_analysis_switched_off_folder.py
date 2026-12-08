@@ -29,6 +29,7 @@ def folders(monkeypatch):
     monkeypatch.setattr(library_paths, "resolve_source_path", resolve)
     measured = []
     monkeypatch.setattr(playback_loudness, "measure_file", lambda path: measured.append(path) or (-9.0, -0.5))
+    monkeypatch.setattr(aa, "sound_vector_for", lambda path, duration, bpm: None)  # measured, nothing to compare
     return measured
 
 
@@ -123,7 +124,8 @@ def test_a_drive_that_is_not_connected_no_longer_stops_the_run_and_is_named(db, 
     assert keyed == ["/music/old-key.mp3"]
     assert sorted(folders) == ["/music/new.mp3", "/music/old-key.mp3"]
     assert result["unreachable"] == {"/unplugged": 2}
-    assert (result["failed"], result["grids_failed"], result["keys_failed"], result["loudness_failed"]) == (0, 0, 0, 0)
+    assert (result["failed"], result["grids_failed"], result["keys_failed"], result["loudness_failed"],
+            result["sounds_failed"], result["sounds"]) == (0, 0, 0, 0, 0, 2)
     by_path = {t.absolute_path: t for t in db.exec(select(Track)).all()}
     away = by_path["/unplugged/new.mp3"]
     assert away.analyzed_at is None and away.analysis_error is None and away.loudness_measured_at is None
@@ -167,5 +169,5 @@ def test_the_first_pass_counts_a_switched_off_folders_track_as_done(db, folders,
 
     aa.analyze_all(db, local_only=True, only_unprocessed=True, job=job)
 
-    assert job.total == 4                   # two first-pass tracks and two loudness measurements
+    assert job.total == 6                   # two first-pass tracks, two loudness measurements and two sounds
     assert job.processed == job.total

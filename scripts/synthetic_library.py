@@ -4,7 +4,7 @@
     NO_CRATEMIND_ENV_FILE=1 backend/.venv/bin/python scripts/synthetic_library.py <new folder> <tracks> [--identity]
 
 Writes `<folder>/cratemind.sqlite` (tracks with tags, measured BPM/key/LUFS, raw tags, half of them rated, a beat grid
-and a structure for most) and, with `--identity`, an `identity.sqlite` beside it (one local entity and recording per
+and a structure for most, a made-up sound vector for «Παρόμοιος ήχος») and, with `--identity`, an `identity.sqlite` beside it (one local entity and recording per
 track, a SoundCloud source for a third). Every name is generated; nothing is read from any other library. It refuses a
 folder that already exists, and sets every CRATEMIND_* path itself, so it cannot reach the developer's `.env` or data.
 Print: seconds per step. The server for the folder is started with the same variables (see `env_for`)."""
@@ -88,7 +88,7 @@ def build(folder: Path, count: int, identity: bool, seed: int = 7) -> dict[str, 
     os.environ.update(env_for(folder))
     sys.path.insert(0, str(ROOT / "backend"))
     from app import db as dbmod
-    from app.services import artist_catalog, canonical_library
+    from app.services import artist_catalog, canonical_library, sound_features
     from app.services.artist_normalizer import normalize_primary_artist_name
     from sqlmodel import Session
 
@@ -99,7 +99,11 @@ def build(folder: Path, count: int, identity: bool, seed: int = 7) -> dict[str, 
     weights = [1 / (i + 1) ** 0.8 for i in range(len(artists))]
     now = "2026-12-01 10:00:00.000000"
     music = folder / "Music"
-    tracks, profiles, grids, structures = [], [], [], []
+    tracks, profiles, grids, structures, sounds = [], [], [], [], []
+    # «Παρόμοιος ήχος»: one made-up sound per genre, each track near its genre's (no audio is read). Its own
+    # generator, so every other row is what it was before the sounds were added.
+    sound_rng = random.Random(seed + 1)
+    centres = {genre: [sound_rng.gauss(0, 1) for _ in range(sound_features.DIM)] for genre in GENRES}
     mark = time.perf_counter()
     for tid in range(1, count + 1):
         artist = rng.choices(artists, weights)[0]
@@ -155,6 +159,10 @@ def build(folder: Path, count: int, identity: bool, seed: int = 7) -> dict[str, 
                 "track_id": tid, "version": 4, "quality": 0.8, "created_at": now,
                 "data": json.dumps({"bpm": bpm, "sections": sections, "phrases": [i * 13.2 for i in range(36)]}),
             })
+        if sound_rng.random() < 0.9:
+            centre = centres[tracks[-1]["genre"]]
+            sounds.append({"track_id": tid, "method": sound_features.METHOD, "created_at": now,
+                           "vector": struct.pack(f"<{sound_features.DIM}f", *[c + sound_rng.gauss(0, 0.6) for c in centre])})
     spent["rows_in_memory"] = time.perf_counter() - mark
 
     mark = time.perf_counter()
@@ -165,6 +173,7 @@ def build(folder: Path, count: int, identity: bool, seed: int = 7) -> dict[str, 
         _insert(raw, "track_dj_profile", profiles)
         _insert(raw, "track_beatgrids", grids)
         _insert(raw, "track_structures", structures)
+        _insert(raw, "track_sounds", sounds)
     raw.close()
     spent["insert"] = time.perf_counter() - mark
 

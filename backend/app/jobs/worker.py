@@ -271,14 +271,15 @@ def _fingerprint_note(result: dict) -> str:
 
 
 def _grid_note(result: dict) -> str:
-    """Job-message suffix for the beat grids, track structures, re-analysed keys and loudness
-    measurements a run made, then the files those phases could not read (nothing for a zero)."""
+    """Job-message suffix for the beat grids, track structures, re-analysed keys, loudness measurements
+    and sound vectors a run made, then the files those phases could not read (nothing for a zero)."""
     grids, structures, keys = result.get("grids", 0), result.get("structures", 0), result.get("keys", 0)
-    loudness = result.get("loudness", 0)
-    failed = sum(result.get(k, 0) for k in ("grids_failed", "structures_failed", "keys_failed", "loudness_failed"))
+    loudness, sounds = result.get("loudness", 0), result.get("sounds", 0)
+    failed = sum(result.get(k, 0) for k in ("grids_failed", "structures_failed", "keys_failed", "loudness_failed",
+                                            "sounds_failed"))
     return ((f", beatgrids {grids}" if grids else "") + (f", structures {structures}" if structures else "")
             + (f", keys {keys}" if keys else "") + (f", loudness {loudness}" if loudness else "")
-            + (f", phase failures {failed}" if failed else ""))
+            + (f", sounds {sounds}" if sounds else "") + (f", phase failures {failed}" if failed else ""))
 
 
 def write_analysis_plan(plan: dict) -> str:

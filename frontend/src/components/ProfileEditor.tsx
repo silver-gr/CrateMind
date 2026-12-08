@@ -43,6 +43,7 @@ import {
   X,
   ChevronRight,
   Workflow,
+  Ear,
 } from "../lib/icons";
 
 // The artist genres in the substyle vocabulary (backend/tests/test_psytrance_genre.py compares them).
@@ -80,6 +81,7 @@ export default function ProfileEditor({
   onReviewSoundCloud,
   footerTarget,
   flowFinder,
+  similarSound,
 }: {
   detail: SoundCloudTrackDetail;
   onSaved: () => void | Promise<void>;
@@ -90,6 +92,8 @@ export default function ProfileEditor({
   footerTarget?: HTMLElement | null;
   /** The Library's «Flow Finder» drawer (DJ profile): a button among the track's own, with this track as track A. */
   flowFinder?: { open: boolean; controls: string; onToggle(): void; buttonRef: Ref<HTMLButtonElement> };
+  /** The Library's «Παρόμοιος ήχος» drawer (both profiles): the tracks that sound like this one. */
+  similarSound?: { open: boolean; controls: string; onToggle(): void; buttonRef: Ref<HTMLButtonElement> };
 }) {
   const capabilities = useCapabilities();
   const [keyFormat] = usePref("keyFormat");
@@ -350,11 +354,21 @@ export default function ProfileEditor({
               <Button type="button" size="sm" variant="outline" className={therapy ? undefined : "h-9"} onClick={() => onLoadDeck(deck)} aria-label={`Φόρτωση στο Deck ${deck}`}>→ {deck}</Button>
             </Tip>
           );
-          if (therapy) return <div className="mt-3 flex items-center justify-center gap-1.5">{playButton}{deckButton("A")}{deckButton("B")}</div>;
+          // «Παρόμοιος ήχος» (both profiles): the drawer of the tracks that sound like this one.
+          const soundButton = similarSound && (
+            <Tip text="Παρόμοιος ήχος: tracks που ακούγονται σαν αυτό">
+              <Button ref={similarSound.buttonRef} type="button" size={therapy ? "icon-sm" : "icon-xs"} variant="outline" aria-label="Παρόμοιος ήχος"
+                aria-expanded={similarSound.open} aria-controls={similarSound.controls} onClick={similarSound.onToggle}
+                className={cn("text-cm-cyan aria-expanded:border-cm-cyan/50 aria-expanded:bg-cm-cyan/15", !therapy && "w-full")}>
+                <Ear />
+              </Button>
+            </Tip>
+          );
+          if (therapy) return <div className="mt-3 flex items-center justify-center gap-1.5">{playButton}{soundButton}{deckButton("A")}{deckButton("B")}</div>;
           return (
             <div data-track-actions className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-2">
               <DjTrackFacts detail={detail} substyles={SUBSTYLES} substyleInfo={SUBSTYLE_INFO} />
-              <div className="grid grid-cols-2 gap-x-1.5 gap-y-1">
+              <div className="grid grid-cols-6 gap-x-1.5 gap-y-1 [&>*]:col-span-2 [&>*:nth-child(n+4)]:col-span-3">
                 {playButton}
                 {flowFinder ? (
                   <Tip text="Προτάσεις για το επόμενο track, με αυτό ως Track A">
@@ -365,6 +379,7 @@ export default function ProfileEditor({
                     </Button>
                   </Tip>
                 ) : <span />}
+                {soundButton || <span />}
                 {deckButton("A")}
                 {deckButton("B")}
               </div>

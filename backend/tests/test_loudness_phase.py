@@ -21,6 +21,7 @@ def measured(monkeypatch):
 
     monkeypatch.setattr(aa.playback_loudness, "measure_file", fake)
     monkeypatch.setattr(aa, "_grid_targets", lambda *a, **k: [])        # the grid phase has its own tests
+    monkeypatch.setattr(aa, "_sound_targets", lambda *a, **k: [])       # and so has the sound phase
     monkeypatch.setattr(aa, "analyze_file", lambda path, **_: pytest.fail("first pass ran"))
     return calls
 

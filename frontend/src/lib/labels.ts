@@ -416,13 +416,16 @@ export function translateJobMessage(message: string): string {
   // Scan warnings follow the counts as "; <warning>" parts; the anchored summaries below read the counts without them.
   const cut = message.indexOf("; ");
   if (cut > 0) return translateJobMessage(message.slice(0, cut)) + translateJobMessage(message.slice(cut));
-  // A run that built beatgrids or track structures, re-analysed keys or measured loudness appends ", beatgrids N", ", structures N",
-  // ", keys N" and ", loudness N", then ", phase failures N"; the summaries below are anchored, so they are set aside first.
+  // A run that built beatgrids or track structures, re-analysed keys, measured loudness or sound vectors appends ", beatgrids N",
+  // ", structures N", ", keys N", ", loudness N" and ", sounds N", then ", phase failures N"; the summaries below are anchored,
+  // so they are set aside first.
   // A scan that fingerprinted the tracks it added ends its counts with ", fingerprints N" (jobs/worker.py _fingerprint_note).
   const fingerprints = /, fingerprints (\d+)$/i.exec(message);
   if (fingerprints) return `${translateJobMessage(message.slice(0, fingerprints.index))}, Fingerprints: ${fingerprints[1]}`;
   const phaseFailures = /, phase failures (\d+)$/i.exec(message);
-  if (phaseFailures) return `${translateJobMessage(message.slice(0, phaseFailures.index))}, Αποτυχίες σε beatgrid/key/LUFS: ${phaseFailures[1]}`;
+  if (phaseFailures) return `${translateJobMessage(message.slice(0, phaseFailures.index))}, Αποτυχίες σε beatgrid/key/LUFS/ήχο: ${phaseFailures[1]}`;
+  const sounds = /, sounds (\d+)$/i.exec(message);
+  if (sounds) return `${translateJobMessage(message.slice(0, sounds.index))}, Ανάλυση ήχου: ${sounds[1]}`;
   const loudness = /, loudness (\d+)$/i.exec(message);
   if (loudness) return `${translateJobMessage(message.slice(0, loudness.index))}, Μέτρηση LUFS: ${loudness[1]}`;
   const keys = /, keys (\d+)$/i.exec(message);

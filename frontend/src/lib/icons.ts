@@ -74,6 +74,7 @@ export {
   IconKey as KeyRound,
   IconHash as Hash,
   IconWaveform as AudioWaveform,
+  IconEar as Ear,
   IconUser as UserRound,
   IconGauge as Gauge,
   IconRipple as Waves,
