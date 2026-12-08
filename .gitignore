@@ -116,8 +116,12 @@ reconciliation/**/*.png
 # Editor MCP config with machine-local paths
 .vscode/mcp.json
 
-# Personal-only code (the GPL-3 Maximizer engine, in its own git repository): never in this repo or a release
+# The Maximizer's old personal-only folder (its own git repository); the engine ships from frontend/src/lib/audio/maximizerEngine/ since 1.0
 /frontend/private/
+
+# Local media working folders: the README's screenshot originals (the README uses the JPEGs in docs/images/) and an icon draft copy
+/media-assets/feature-show-case-v1.0/
+/media-assets/new-icon-Dec-v1.0/icons copy/
 
 # Browser automation profile & shipped runtime (never versioned; purged from history 2026-12-02)
 /auth/
