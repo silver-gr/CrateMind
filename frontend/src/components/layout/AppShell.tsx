@@ -45,7 +45,6 @@ import { PageMark } from "./PageMark";
 import { useAnyWindowOpen } from "../../lib/openWindows";
 import { useSeeThroughChrome, watchDockCorners } from "../../lib/seeThrough";
 import { useRestoreOutcome } from "../../lib/useRestoreOutcome";
-import { useUpdateCheck } from "../../lib/updateCheck";
 import { useLaunchBackupWarning } from "../../lib/launchNotice";
 import { installNativeMenuGuard } from "../../lib/nativeContextMenu";
 import PwaTitlebar from "./PwaTitlebar";
@@ -65,7 +64,6 @@ export default function AppShell({ children }: { children: ReactNode }) {
   useDeckRescue();
   useSeeThroughChrome();
   useRestoreOutcome();
-  useUpdateCheck();
   // The library opened without today's launch backup (backend db.py LaunchBackupFailed): say why, until closed.
   useLaunchBackupWarning();
   // Desktop app: no webview menu («Reload») outside CrateMind's own menus and text.

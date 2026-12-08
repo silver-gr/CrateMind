@@ -553,9 +553,6 @@ export const api = {
   chooseExportFolder: () => req<ExportFolderChoice>("/export-folder", { method: "POST" }),
   resetExportFolder: () => req<ExportFolder>("/export-folder", { method: "DELETE" }),
 
-  // «Έλεγχος για νέα έκδοση» (backend api/updates.py; the Mac app only, 501 elsewhere): one request to GitHub.
-  latestRelease: () => req<{ version: string; url: string }>("/updates/latest"),
-
   // Optional conversions from old profile fields (backend api/taste_conversions.py). A real call needs the count
   // the DJ confirmed (`expected`); the caller announces what was written (lib/tasteConversions.ts).
   tasteConversions: () => req<TasteConversionsOverview>("/taste-conversions"),

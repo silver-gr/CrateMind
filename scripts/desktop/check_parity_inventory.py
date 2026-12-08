@@ -499,16 +499,6 @@ FOLLOWUP_ROUTES = [{
     ("POST", "backend/tests/test_export_folder.py::test_routes_show_choose_and_reset_the_folder"),
     ("DELETE", "backend/tests/test_export_folder.py::test_routes_show_choose_and_reset_the_folder"),
 )] + [{
-    # «Έλεγχος για νέα έκδοση» (api/updates.py, Mac app only; 501 elsewhere): one GET to GitHub's "latest
-    # release" of this repository, with no body and no query. Nothing is stored, downloaded or installed, and
-    # no catalog, audio, tag or djay file is read. Listed in docs/PRIVACY.md.
-    "method": "GET",
-    "path": "/api/updates/latest",
-    "profiles": ["web", "desktop-core"],
-    "desktop_guard": "read_source_cache_only",
-    "verification_owner": "update_check",
-    "oracle": "backend/tests/test_update_check.py::test_the_route_answers_only_in_the_mac_app",
-}, {
     # «Αναίρεση» of one bulk edit (services/bulk_edit.undo_batch): restores the before values the batch's
     # audit rows recorded, only where a track still holds what the batch wrote. Catalog rows only
     # (track_dj_profile, track_tags, audit_log, the search index); no audio file, tag or djay file.

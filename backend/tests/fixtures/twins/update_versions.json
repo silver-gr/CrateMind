@@ -21,5 +21,26 @@
     {"version": "1.0.0+build", "stable": false, "with_hook": false, "text": ""},
     {"version": "", "stable": false, "with_hook": false, "text": ""},
     {"version": "1.0.0\n", "stable": false, "with_hook": false, "text": ""}
+  ],
+  "comparisons_comment": "Whether the Mac app (running `current`) is offered `remote`: update_flow.rs `offered`, its version comparator. `offered`: in a release build; `with_hook`: while a test hook is set. Semver's order for these forms: a release is newer than its own candidates, rc.10 than rc.9.",
+  "comparisons": [
+    {"current": "1.0.0-rc.2", "remote": "1.0.0", "offered": true, "with_hook": true},
+    {"current": "1.0.0-rc.2", "remote": "1.0.0-rc.3", "offered": false, "with_hook": true},
+    {"current": "1.0.0-rc.9", "remote": "1.0.0-rc.10", "offered": false, "with_hook": true},
+    {"current": "1.0.0-rc.3", "remote": "1.0.0-rc.2", "offered": false, "with_hook": false},
+    {"current": "1.0.0-rc.2", "remote": "1.0.0-rc.2", "offered": false, "with_hook": false},
+    {"current": "1.0.0", "remote": "1.0.0", "offered": false, "with_hook": false},
+    {"current": "1.0.0", "remote": "1.0.1", "offered": true, "with_hook": true},
+    {"current": "1.0.1", "remote": "1.0.0", "offered": false, "with_hook": false},
+    {"current": "1.0.0", "remote": "1.0.1-rc.1", "offered": false, "with_hook": true},
+    {"current": "1.0.0", "remote": "1.0.0-rc.4", "offered": false, "with_hook": false},
+    {"current": "0.10.0", "remote": "1.0.0", "offered": true, "with_hook": true},
+    {"current": "1.0.0-rc.2", "remote": "0.10.0", "offered": false, "with_hook": false},
+    {"current": "0.9.0", "remote": "0.10.0", "offered": true, "with_hook": true},
+    {"current": "1.9.9", "remote": "1.10.0", "offered": true, "with_hook": true},
+    {"current": "1.0.0", "remote": "1.0.0+build", "offered": false, "with_hook": false},
+    {"current": "1.0.0", "remote": "1.1.0-beta.1", "offered": false, "with_hook": false},
+    {"current": "1.0.0-beta.1", "remote": "1.0.0", "offered": false, "with_hook": false},
+    {"current": "", "remote": "1.0.0", "offered": false, "with_hook": false}
   ]
 }

@@ -12,6 +12,8 @@ pub mod supervisor;
 pub mod update_flow;
 #[cfg(windows)]
 mod updates;
+#[cfg(target_os = "macos")]
+mod updates_mac;
 
 use protocol::BackendEvent;
 use std::{
@@ -298,8 +300,9 @@ pub fn run() {
     let allowed: security::AllowedOrigin = Arc::new(Mutex::new(None));
     let navigation = allowed.clone();
     let builder = tauri::Builder::default()
-        // Ownership plugin must be first; second launches only focus the existing main window.
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| { let main = app.get_webview_window("main"); let splash = app.get_webview_window("splash"); let target = if splash.as_ref().is_some_and(|w| w.is_visible().unwrap_or(false)) { splash } else { main }; if let Some(window) = target { let _ = window.unminimize(); let _ = window.show(); let _ = window.set_focus(); } }))
+        // Ownership plugin must be first; second launches only focus the existing main window, and do nothing once the
+        // app is closing (a hidden window must not come back during an update's install).
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| { if app.try_state::<Arc<Host>>().is_some_and(|host| host.stop.load(Ordering::Acquire)) { return; } let main = app.get_webview_window("main"); let splash = app.get_webview_window("splash"); let target = if splash.as_ref().is_some_and(|w| w.is_visible().unwrap_or(false)) { splash } else { main }; if let Some(window) = target { let _ = window.unminimize(); let _ = window.show(); let _ = window.set_focus(); } }))
         .setup(move |app| {
             let data = storage::app_data(app.handle()).map_err(std::io::Error::other)?;
             applog::init(&data);
@@ -486,8 +489,16 @@ pub fn run() {
                         Err(why) => { update_flow::log_changed(&reason, Some(&format!("automatic checks off: {why}"))); false }
                     }, _publish);
                 }
-                // The Mac updater comes in a later stage: until then the shell says no updater runs here.
-                #[cfg(not(windows))]
+                #[cfg(target_os = "macos")]
+                {
+                    let switch_data = data.clone();
+                    let reason = std::sync::Mutex::new(None);
+                    updates_mac::start(app.handle().clone(), &data, move || match storage::load_update_switch(&switch_data) {
+                        Ok(on) => { update_flow::log_changed(&reason, None); on }
+                        Err(why) => { update_flow::log_changed(&reason, Some(&format!("automatic checks off: {why}"))); false }
+                    }, _publish);
+                }
+                #[cfg(not(any(windows, target_os = "macos")))]
                 update_flow::set(update_flow::UpdateState { phase: update_flow::Phase::Unavailable, ..Default::default() });
             }
             // Experimental VST3 master host: one loopback listener for the whole run; its port goes into every init record.
@@ -652,12 +663,27 @@ pub fn run() {
                     if !restart && !host.retry.swap(false, Ordering::AcqRel) { while !host.retry.swap(false, Ordering::AcqRel) && !host.stop.load(Ordering::Acquire) { std::thread::sleep(Duration::from_millis(100)); } }
                 }
                 let _ = midi_thread.join();
+                // The Mac installs a downloaded update here: the backend has stopped and the event loop still runs (its
+                // password prompt needs the main thread). After «Εγκατάσταση τώρα» the app reopens; `request_restart`
+                // goes through ExitRequested and Exit, where single-instance removes its socket before Tauri relaunches.
+                #[cfg(target_os = "macos")]
+                if updates_mac::finish() { handle.request_restart(); } else { handle.exit(0); }
+                #[cfg(not(target_os = "macos"))]
                 handle.exit(0);
             });
             Ok(())
         });
+    let context = tauri::generate_context!();
+    // The updater only where the build's config carries its key and endpoint (the preview config of every shipped
+    // build); registered after single-instance, and no capability grants it to a page.
+    #[cfg(target_os = "macos")]
+    let builder = if updates_mac::configured(context.config()) {
+        builder.plugin(tauri_plugin_updater::Builder::new().build())
+    } else {
+        builder
+    };
     let app = builder
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("Αδυναμία αρχικοποίησης CrateMind");
     app.run(move |app, event| match event {
         tauri::RunEvent::ExitRequested { api, .. } => {
@@ -670,6 +696,10 @@ pub fn run() {
         // The supervisor stopped the backend before handle.exit(0), so installing is safe now.
         #[cfg(windows)]
         tauri::RunEvent::Exit => updates::on_exit(),
+        // A quit macOS does not let the app prevent (the Dock's «Quit», a logout, a shutdown) waits for an install under
+        // way, at most EXIT_WAIT: the bundle swap is one step, so the wait only keeps the process alive until it is done.
+        #[cfg(target_os = "macos")]
+        tauri::RunEvent::Exit => { update_flow::wait_flag(&update_flow::INSTALLING, updates_mac::EXIT_WAIT); }
         _ => {}
     });
     drop(allowed);

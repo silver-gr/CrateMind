@@ -79,6 +79,11 @@ export function updateVersionText(version: string | null): string {
 const OPEN = "Άνοιγμα των ενημερώσεων στις Ρυθμίσεις";
 export const PASSWORD_LINE = "Θέλει τον κωδικό διαχειριστή του Mac: γίνεται μόνο με το «Εγκατάσταση τώρα».";
 export const INSTALL_NOW = "Εγκατάσταση τώρα";
+/** When the update installs: on close, or (a Mac whose install needs the administrator's password) only with
+ *  «Εγκατάσταση τώρα», since an ordinary quit never stops at a password prompt. */
+export function whenInstalled(state: UpdateState): string {
+  return state.needs_password ? `Εγκαθίσταται μόνο με το «${INSTALL_NOW}»: θέλει τον κωδικό διαχειριστή του Mac.` : "Εγκαθίσταται όταν κλείσεις το CrateMind.";
+}
 
 /** The title bar's words: `full` in a wide bar, `short` in a narrow one, `label` for the accessible name and tooltip,
  *  `install` the Ready button's tooltip. null in every state the bar shows nothing for. */
@@ -94,14 +99,14 @@ export function updateChipText(state: UpdateState | null): { full: string; short
     return {
       full: `Ενημέρωση ${name} · λήψη${percent ? ` ${percent}` : "…"}`,
       short: percent ?? "…",
-      label: `Λήψη της ενημέρωσης ${name}${percent ? `: ${percent}` : ""}. Εγκαθίσταται όταν κλείσεις το CrateMind. ${OPEN}`,
+      label: `Λήψη της ενημέρωσης ${name}${percent ? `: ${percent}` : ""}. ${whenInstalled(state)} ${OPEN}`,
     };
   }
   if (state.phase === "ready") {
     return {
       full: `Ενημέρωση ${name} έτοιμη`,
       short: name,
-      label: `Η ενημέρωση ${name} είναι έτοιμη. Εγκαθίσταται όταν κλείσεις το CrateMind, ή τώρα με το «${INSTALL_NOW}». ${OPEN}`,
+      label: `Η ενημέρωση ${name} είναι έτοιμη. ${state.needs_password ? whenInstalled(state) : `Εγκαθίσταται όταν κλείσεις το CrateMind, ή τώρα με το «${INSTALL_NOW}».`} ${OPEN}`,
       install: `Εγκατάσταση της ${name} τώρα${state.needs_password ? `. ${PASSWORD_LINE}` : ""}`,
     };
   }
@@ -152,6 +157,8 @@ export const UPDATE_NEVER = "Δεν έχει γίνει έλεγχος ακόμ�
 export const UPDATE_CHECKING = "Έλεγχος για νέα έκδοση…";
 export const UPDATE_CURRENT = "Έχεις την τελευταία έκδοση";
 export const UPDATE_UNAVAILABLE = "Αυτή η εγκατάσταση δεν ενημερώνεται μόνη της.";
+/** The Mac's help adds this: an ordinary quit never stops at a password prompt (the owner's answer of 2026-12-08). */
+export const UPDATE_MAC_PASSWORD_HELP = "Σε Mac όπου η εγκατάσταση θέλει κωδικό διαχειριστή, η ενημέρωση περιμένει το «Εγκατάσταση τώρα».";
 
 export type UpdateRow = { mark: "pending" | "running" | "done" | "failed" | null; label: string; help: string | null; progress?: number | null; install: boolean };
 
@@ -166,7 +173,7 @@ export function updateRow(state: UpdateState | null, pressed: boolean): UpdateRo
   if (pressed || state?.phase === "checking") return { mark: "running", label: UPDATE_CHECKING, help: null, progress: null, install: false };
   if (state && chip && state.phase === "found") return { mark: "pending", label: chip.full, help: null, install: false };
   if (state && chip && state.phase === "downloading") {
-    return { mark: "running", label: chip.full, help: "Εγκαθίσταται όταν κλείσεις το CrateMind.", progress: state.percent === null ? null : state.percent / 100, install: false };
+    return { mark: "running", label: chip.full, help: whenInstalled(state), progress: state.percent === null ? null : state.percent / 100, install: false };
   }
   if (state && chip && state.phase === "ready") {
     const lines = [state.error ? UPDATE_FAILURE_TEXT[state.error] : null, state.needs_password ? PASSWORD_LINE : null].filter(Boolean);

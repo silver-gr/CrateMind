@@ -67,7 +67,7 @@ export interface Prefs {
   tempoRangeByRoot: Record<string, DjRangeKey>; // per music folder (listed root string) BPM window, DJ profile only
   libraryFacetPanel: { open: boolean; collapsed: string[]; tab: LibraryPanelTab }; // Library side panel: shown, the folded «Φίλτρα» sections, and its tab
   libraryGroupBy: GroupKey; // Library «Ομαδοποίηση»: the track list split into collapsible sections
-  updateCheck: boolean; // Mac app, Settings › «Ενημερώσεις»: ask once a day whether a newer release exists (lib/updateCheck.ts)
+  updateCheck: boolean; // desktop app, Settings › «Ενημερώσεις» › «Αυτόματες ενημερώσεις»: the shell reads it (storage.rs load_update_switch)
   fileGenreChip: boolean; // the inspector's track card also shows the genre written in the file's tags (off: only CrateMind's sub-genre matters)
   testTools: boolean; // Settings › «Σύστημα» › «Εργαλεία δοκιμών»: shows the hardware checks (the headphone output check, CueProbeSection)
   scanFingerprint: boolean; // Settings › «Σάρωση» › «Fingerprint στα νέα tracks»: a scan fingerprints the tracks it adds (sent as fingerprint_new)

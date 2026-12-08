@@ -1,5 +1,5 @@
 //! The updater's one state machine, on every platform (plan .omc/plans/2026-12-08-title-bar-updates.md, section 2).
-//! A platform adapter (`updates.rs` on Windows) only answers `Feed::check` and `Feed::download`; when to ask, what the
+//! A platform adapter (`updates.rs` on Windows, `updates_mac.rs` on the Mac) only answers `Feed::check` and `Feed::download`; when to ask, what the
 //! title bar shows and the log file live here, so `cargo test` on any runner covers them.
 //!
 //! Rhythm: the first check two minutes after launch, then once a day while the app stays open (an hour after a failed
@@ -61,6 +61,9 @@ impl Default for UpdateState {
 pub trait Feed {
     fn check(&mut self) -> Result<Option<String>, Failure>;
     fn download(&mut self, progress: &mut dyn FnMut(Option<u8>)) -> Result<(), Failure>;
+    /// After a find: whether installing it will need the administrator's password (the Mac, when this user may not
+    /// write the app or its folder). Such an update waits for «Εγκατάσταση τώρα»; Windows never needs one.
+    fn needs_password(&self) -> bool { false }
 }
 
 /// The clock and the wait, injected so tests run without real waits.
@@ -91,8 +94,19 @@ static STATE: Mutex<Option<UpdateState>> = Mutex::new(None);
 static WAKE: Mutex<Option<Sender<()>>> = Mutex::new(None);
 /// «Εγκατάσταση τώρα» was pressed and the app is closing for it: the adapter's exit step installs and reopens the app.
 pub static RESTART: AtomicBool = AtomicBool::new(false);
-/// Set on the Mac while an install runs at exit (stage 3).
+/// Set on the Mac while an install runs at exit (`updates_mac::finish`): a quit that cannot be prevented (the Dock's
+/// «Quit», a logout) waits for it, at most `wait_flag`'s limit.
 pub static INSTALLING: AtomicBool = AtomicBool::new(false);
+
+/// Waits while `flag` is set, at most `limit`. True when it cleared in time (or was never set).
+pub fn wait_flag(flag: &AtomicBool, limit: Duration) -> bool {
+    let deadline = Instant::now() + limit;
+    while flag.load(SeqCst) {
+        if Instant::now() >= deadline { return false; }
+        std::thread::sleep(Duration::from_millis(50).min(limit));
+    }
+    true
+}
 
 /// A copy of the current state (the lock is released before the caller does anything with it).
 pub fn current() -> UpdateState { STATE.lock().map(|s| s.clone().unwrap_or_default()).unwrap_or_default() }
@@ -123,6 +137,34 @@ pub fn stable_version(version: &str, hook: bool) -> bool {
     core_ok && match pre {
         None => true,
         Some(pre) => hook && pre.strip_prefix("rc.").is_some_and(|n| digits(n, 3)),
+    }
+}
+
+/// `1.2.3` or `1.2.3-rc.N` as numbers (the forms `stable_version` lets through with a hook).
+fn version_parts(version: &str) -> Option<([u32; 3], Option<u32>)> {
+    if !stable_version(version, true) { return None; }
+    let (core, pre) = match version.split_once('-') { Some((core, pre)) => (core, Some(pre)), None => (version, None) };
+    let mut parts = core.split('.').map(|p| p.parse::<u32>().ok());
+    let core = [parts.next()??, parts.next()??, parts.next()??];
+    let pre = match pre { Some(pre) => Some(pre.strip_prefix("rc.")?.parse::<u32>().ok()?), None => None };
+    Some((core, pre))
+}
+
+/// Whether `remote` is offered over the running `current` version: it must pass `stable_version` (so a pre-release
+/// only with a test hook) and be newer, by semver's order for these forms (1.0.0 is newer than 1.0.0-rc.3, rc.10 than
+/// rc.9). A current version this cannot read is offered nothing. The Mac's version comparator; shared vectors in
+/// backend/tests/fixtures/twins/update_versions.json (`comparisons`).
+pub fn offered(current: &str, remote: &str, hook: bool) -> bool {
+    if !stable_version(remote, hook) { return false; }
+    let (Some((remote_core, remote_pre)), Some((current_core, current_pre))) = (version_parts(remote), version_parts(current)) else { return false };
+    match remote_core.cmp(&current_core) {
+        std::cmp::Ordering::Greater => true,
+        std::cmp::Ordering::Less => false,
+        std::cmp::Ordering::Equal => match (remote_pre, current_pre) {
+            (None, Some(_)) => true,
+            (Some(remote), Some(current)) => remote > current,
+            _ => false,
+        },
     }
 }
 
@@ -281,14 +323,14 @@ impl Loop<'_> {
     fn check(&mut self) -> ((u64, bool), bool) {
         let started = self.clock.now();
         let before = current();
-        self.show(UpdateState { phase: Phase::Checking, error: None, ..before.clone() });
+        self.show(UpdateState { phase: Phase::Checking, error: None, ..before });
         let idle = |error: Option<Failure>, at: u64| UpdateState { phase: Phase::Idle, version: None, percent: None, error, needs_password: false, checked_at: Some(at) };
         let found = match self.feed.check() {
             Ok(Some(version)) if stable_version(&version, self.hook) => version,
             Ok(_) => { self.show(idle(None, self.clock.now())); return ((started, false), false); }
             Err(failure) => { self.show(idle(Some(failure), self.clock.now())); return ((started, true), false); }
         };
-        let base = UpdateState { phase: Phase::Found, version: Some(found.clone()), percent: None, error: None, needs_password: before.needs_password, checked_at: Some(self.clock.now()) };
+        let base = UpdateState { phase: Phase::Found, version: Some(found.clone()), percent: None, error: None, needs_password: self.feed.needs_password(), checked_at: Some(self.clock.now()) };
         self.show(base.clone());
         self.clock.sleep(FOUND_DWELL);
         self.show(UpdateState { phase: Phase::Downloading, ..base.clone() });
@@ -557,6 +599,64 @@ mod tests {
         for kind in [ConnectionReset, ConnectionAborted, TimedOut, UnexpectedEof] { assert_eq!(io_failure(kind), Failure::Network); }
         assert_eq!(io_failure(StorageFull), Failure::Disk);
         assert_eq!(io_failure(PermissionDenied), Failure::Other);
+    }
+
+    #[test]
+    fn the_comparator_follows_the_shared_vectors() {
+        let file: serde_json::Value = serde_json::from_str(include_str!("../../../backend/tests/fixtures/twins/update_versions.json")).unwrap();
+        let cases = file["comparisons"].as_array().unwrap();
+        assert!(cases.len() >= 10);
+        for case in cases {
+            let (current, remote) = (case["current"].as_str().unwrap(), case["remote"].as_str().unwrap());
+            assert_eq!(offered(current, remote, false), case["offered"].as_bool().unwrap(), "{current} -> {remote}");
+            assert_eq!(offered(current, remote, true), case["with_hook"].as_bool().unwrap(), "{current} -> {remote} with hook");
+        }
+        // Every version the vectors refuse is never offered, whatever the running version.
+        for v in file["vectors"].as_array().unwrap() {
+            let version = v["version"].as_str().unwrap();
+            if !v["with_hook"].as_bool().unwrap() { assert!(!offered("0.0.1", version, true), "{version:?}"); }
+        }
+    }
+
+    /// A feed that finds an update whose install needs the password.
+    struct PasswordFeed;
+    impl Feed for PasswordFeed {
+        fn check(&mut self) -> Result<Option<String>, Failure> { Ok(Some("1.0.1".into())) }
+        fn download(&mut self, _: &mut dyn FnMut(Option<u8>)) -> Result<(), Failure> { Ok(()) }
+        fn needs_password(&self) -> bool { true }
+    }
+
+    #[test]
+    fn a_find_carries_whether_its_install_needs_the_password() {
+        let _guard = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        set(UpdateState::default());
+        let clock = FakeClock::new(1_000_000 + 600);
+        let (_tx, rx) = mpsc::channel();
+        let seen = RefCell::new(Vec::new());
+        let publish = |s: &UpdateState| seen.borrow_mut().push(s.clone());
+        Loop { feed: &mut PasswordFeed, clock: &clock, wake: &rx, switch: &|| true, publish: &publish, hook: false }.run();
+        let seen = seen.into_inner();
+        assert!(seen.iter().filter(|s| matches!(s.phase, Phase::Found | Phase::Downloading | Phase::Ready)).all(|s| s.needs_password));
+        assert_eq!(seen.last().unwrap().phase, Phase::Ready);
+        // The default (Windows) never needs one.
+        assert!(!FakeFeed::new(vec![]).needs_password());
+        set(UpdateState::default());
+    }
+
+    #[test]
+    fn a_quit_waits_for_an_install_only_up_to_its_limit() {
+        let flag = Arc::new(AtomicBool::new(false));
+        assert!(wait_flag(&flag, Duration::from_millis(10)), "nothing to wait for");
+        flag.store(true, SeqCst);
+        let start = Instant::now();
+        assert!(!wait_flag(&flag, Duration::from_millis(120)), "an install that does not end is given up");
+        assert!(start.elapsed() >= Duration::from_millis(120) && start.elapsed() < Duration::from_secs(5));
+        let clear = flag.clone();
+        let worker = std::thread::spawn(move || { std::thread::sleep(Duration::from_millis(80)); clear.store(false, SeqCst); });
+        let start = Instant::now();
+        assert!(wait_flag(&flag, Duration::from_secs(10)), "an install that ends releases the quit");
+        assert!(start.elapsed() < Duration::from_secs(5));
+        worker.join().unwrap();
     }
 
     #[test]
