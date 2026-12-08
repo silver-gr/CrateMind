@@ -25,6 +25,7 @@ export {
   IconSearch as Search,
   IconPlayerPlay as Play,
   IconPlayerPause as Pause,
+  IconPlayerPauseFilled as PauseFilled,
   IconVolume as Volume2,
   IconVolume3 as VolumeX,
   IconFlame as Flame,

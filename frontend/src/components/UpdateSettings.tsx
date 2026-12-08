@@ -53,33 +53,40 @@ export function AppUpdateSettings({ mac = isMacPlatform(), state: given }: { mac
     checkNow().catch((error: unknown) => toast.error((error as Error).message));
   };
   const available = state !== null && state.phase !== "unavailable";
+  // Why this app cannot update itself is a note, in a box with the info mark, on the heading's line at its right (the
+  // owner, 2026-12-08); there is then no state row.
+  const unavailable = state?.phase === "unavailable";
+  // The outer box takes the line's free width (so the heading keeps its own) and holds the note at its right end; a long
+  // note wraps inside it.
+  const note = unavailable && (
+    <span className="flex min-w-0 flex-1 justify-end">
+      <span data-update-phase="unavailable" data-update-note
+        className="flex min-w-0 items-start gap-2 rounded-lg border border-cm-cyan/35 bg-[color-mix(in_oklch,var(--cm-cyan)_12%,var(--cm-bg-2))] px-3 py-2 text-ui leading-5 text-cm-text">
+        <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-cm-cyan" />
+        <span role="status">{row.label}</span>
+      </span>
+    </span>
+  );
   return (
-    <SettingsCard id={anchorDomId("updates")} title="Ενημερώσεις">
+    <SettingsCard id={anchorDomId("updates")} title="Ενημερώσεις" action={note || undefined}>
       <SettingToggle label={UPDATE_AUTO_LABEL} help={updateAutoHelp(mac)} checked={on} onCheckedChange={setOn} />
-      <SettingRow
-        mark={row.mark ? <StatusMark size={16} status={row.mark} progress={row.progress} srText="" /> : undefined}
-        label={<>
-          <span role="status" className="sr-only">{announce}</span>
-          {/* Why this app cannot update itself is a note, in a box with the info mark (the owner, 2026-12-08). */}
-          {state?.phase === "unavailable" ? (
-            <span aria-hidden data-update-phase="unavailable" data-update-note
-              className="flex items-start gap-2 rounded-lg border border-cm-cyan/35 bg-[color-mix(in_oklch,var(--cm-cyan)_12%,var(--cm-bg-2))] px-3 py-2 font-normal">
-              <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-cm-cyan" />
-              <span>{row.label}</span>
-            </span>
-          ) : (
+      {!unavailable && (
+        <SettingRow
+          mark={row.mark ? <StatusMark size={16} status={row.mark} progress={row.progress} srText="" /> : undefined}
+          label={<>
+            <span role="status" className="sr-only">{announce}</span>
             <span aria-hidden={announce === row.label || undefined} data-update-phase={state?.phase ?? "none"}>{row.label}</span>
+          </>}
+          help={row.help ?? undefined}
+        >
+          {row.install && (
+            <Button size="sm" onClick={() => { void installNow(); }}>
+              <RefreshCw aria-hidden="true" className="size-4" />{INSTALL_NOW}
+            </Button>
           )}
-        </>}
-        help={row.help ?? undefined}
-      >
-        {row.install && (
-          <Button size="sm" onClick={() => { void installNow(); }}>
-            <RefreshCw aria-hidden="true" className="size-4" />{INSTALL_NOW}
-          </Button>
-        )}
-        {available && <Button variant="outline" size="sm" disabled={pressed || !mayCheckNow(state, now)} onClick={check}>Έλεγχος τώρα</Button>}
-      </SettingRow>
+          {available && <Button variant="outline" size="sm" disabled={pressed || !mayCheckNow(state, now)} onClick={check}>Έλεγχος τώρα</Button>}
+        </SettingRow>
+      )}
     </SettingsCard>
   );
 }

@@ -21,7 +21,7 @@ import type { DeckCommand } from "../lib/midi";
 import { noteDeck } from "../lib/deckEventLog";
 import { cuePadIndex, hasOpenSurface, suppressPlaybackShortcut } from "../lib/keyboardGuard";
 import { cn } from "../lib/cn";
-import { Eject, Headphones, Pause, Play, TriangleAlert, Volume2, VolumeX } from "../lib/icons";
+import { Eject, Headphones, Pause, PauseFilled, Play, TriangleAlert, Volume2, VolumeX } from "../lib/icons";
 import { StatusBadge } from "./ui/StatusBadge";
 import { Artwork } from "./ui/Artwork";
 import { TrackWaveform, cachedWaveform } from "./ui/TrackWaveform";
@@ -1018,12 +1018,15 @@ export default function MiniPlayer({
     // On a wide deck it rides on the cover, inside the deck menu's area: a Control-click (the Mac's right-click) opens that menu and never presses.
     <button data-playback-toggle type="button" onClick={e => { if (!e.ctrlKey) toggle(); }} disabled={!!error}
       title="Αναπαραγωγή / Παύση (Space)" aria-label={playing ? "Παύση" : "Αναπαραγωγή"}
-      className={cn("flex size-10 shrink-0 items-center justify-center rounded-full border outline-none @max-[215px]/deckinfo:size-9 transition-[color,background-color,border-color,box-shadow,scale] duration-150 ease-out hover:bg-[color-mix(in_oklch,var(--deck)_15%,transparent)] focus-visible:ring-2 focus-visible:ring-cm-cyan disabled:opacity-40 motion-safe:active:scale-[0.96]",
-        // Lit in the deck colour while playing, like a hardware transport button (only rendered with two decks), with a
-        // glow, as live things have. It blurs the cover under it, and lit its fill is a little more solid.
+      className={cn("flex size-10 shrink-0 items-center justify-center rounded-full border outline-none @max-[215px]/deckinfo:size-9 transition-[color,background-color,border-color,box-shadow,scale] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-cm-cyan disabled:opacity-40 motion-safe:active:scale-[0.96]",
+        // Lit while playing, like a hardware transport button (only rendered with two decks): filled with the deck colour at
+        // 90%, the icon cut out of it in the panel's own colour (as a key pill), with a glow, as live things have. It
+        // blurs the cover under it.
         "backdrop-blur-[4px]",
-        playing && !error ? (deck === "A" ? "border-cm-deck-a/50 bg-cm-deck-a/25 text-cm-deck-a" : "border-cm-deck-b/50 bg-cm-deck-b/25 text-cm-deck-b") + ` ${TRANSPORT_GLOW}` : "border-cm-line/30 bg-cm-contrast/10 text-cm-text")}>
-      {playing ? <Pause className="size-4" /> : <Play className="ml-0.5 size-4" />}
+        playing && !error ? cn("border-[color-mix(in_oklch,var(--deck)_90%,transparent)] bg-[color-mix(in_oklch,var(--deck)_90%,transparent)] text-[var(--cm-bg)]", TRANSPORT_GLOW)
+          : "border-cm-line/30 bg-cm-contrast/10 text-cm-text hover:bg-[color-mix(in_oklch,var(--deck)_15%,transparent)]")}>
+      {/* Playing, the pause mark is two solid bars, cut out of the fill as the Sync letters are. */}
+      {playing ? <PauseFilled className="size-4" /> : <Play className="ml-0.5 size-4" />}
     </button>
   );
   // Sync sits with the transport, lit in the deck colour while this deck is locked to the other one (the controller's LED does the same).
@@ -1034,8 +1037,9 @@ export default function MiniPlayer({
     <button type="button" disabled={!onEngine} onClick={e => { if (!e.ctrlKey) syncDeck(); }} aria-label={`Sync Deck ${deck}${syncNote ? ` ${syncNote.label}` : ""}`} aria-pressed={locked}
       title={!onEngine ? "Φόρτωσε ξανά το κομμάτι για Sync" : undefined}
       className={cn("flex h-8 shrink-0 items-center rounded-lg border px-2.5 font-mono text-2xs font-semibold tracking-[0.06em] outline-none @max-[260px]/deckinfo:px-2 @max-[215px]/deckinfo:px-1.5 transition-[color,background-color,border-color,box-shadow,scale] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-cm-cyan disabled:opacity-40 motion-safe:enabled:active:scale-[0.96]",
-        // It blurs the cover under it, a little more while locked, and glows while locked.
-        locked ? cn("border-[color-mix(in_oklch,var(--deck)_60%,transparent)] bg-[color-mix(in_oklch,var(--deck)_24%,transparent)] text-[var(--deck)] backdrop-blur-[7px]", TRANSPORT_GLOW)
+        // Locked: filled with the deck colour, its letters cut out in the panel's own colour (as a key pill), with a glow.
+        // Unlocked, it blurs the cover under it.
+        locked ? cn("border-[var(--deck)] bg-[var(--deck)] text-[var(--cm-bg)]", TRANSPORT_GLOW)
           : "border-cm-line/30 bg-cm-contrast/8 text-cm-text/85 backdrop-blur-[4px] enabled:hover:border-cm-line/50 enabled:hover:text-cm-text")}>
       SYNC{syncNote && <span className="ml-1">{syncNote.label}</span>}
     </button>
