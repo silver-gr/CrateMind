@@ -59,7 +59,8 @@ s.shutdown()
 #[test]
 fn authenticated_readiness_and_graceful_stop() {
     let fixture = Fixture::new(SERVER);
-    let mut running = RunningBackend::start(fixture.config(5000)).unwrap();
+    // Generous deadlines: on a cold macOS runner /usr/bin/python3 alone took over 5 s to start (run 48059141356).
+    let mut running = RunningBackend::start(fixture.config(30_000)).unwrap();
     assert!(running.origin.port().unwrap() > 0);
     assert_eq!(running.init.launch_id.len(), 32);
     running.stop();
@@ -80,8 +81,9 @@ fn malformed_and_mismatched_launch_are_rejected() {
 fn early_exit_does_not_wait_for_deadline() {
     let fixture = Fixture::new("sys.exit(7)");
     let start = Instant::now();
-    assert!(RunningBackend::start(fixture.config(5000)).is_err());
-    assert!(start.elapsed() < Duration::from_secs(3));
+    // The child's exit ends the wait long before the deadline, however slowly Python starts.
+    assert!(RunningBackend::start(fixture.config(60_000)).is_err());
+    assert!(start.elapsed() < Duration::from_secs(30));
 }
 #[test]
 fn oversized_stdout_is_rejected_without_unbounded_read() {
@@ -93,7 +95,7 @@ fn stderr_is_drained_while_waiting_for_bound() {
     let fixture = Fixture::new(&format!(
         "sys.stderr.write('fixture noise\\n'*20000);sys.stderr.flush()\n{SERVER}"
     ));
-    let mut running = RunningBackend::start(fixture.config(8000)).unwrap();
+    let mut running = RunningBackend::start(fixture.config(30_000)).unwrap();
     running.stop();
 }
 
