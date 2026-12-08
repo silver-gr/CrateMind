@@ -19,6 +19,7 @@
     {"source": "Media tools", "name": "libchromaprint.*", "class": "weak-copyleft", "why": "LGPL-2.1-or-later"},
     {"source": "Media tools", "name": "libmp3lame.*", "class": "weak-copyleft", "why": "LGPL-2.0-or-later"},
     {"source": "Media tools", "name": "libmpg123.*", "class": "weak-copyleft", "why": "LGPL-2.1-only, a separate library"},
+    {"source": "Vendored", "name": "master_me 1.3.1 (wasm)", "class": "strong-copyleft", "why": "GPL-3, the same licence as CrateMind; the .dsp sources and rebuild steps ship beside the wasm in the repository"},
     {"source": "Vendored", "name": "React Bits components", "class": "noncommercial", "why": "used with the author's permission (frontend/public/licenses/react-bits-permission.txt)"},
     {"source": "Vendored", "name": "libsndfile (inside the soundfile wheel)", "class": "weak-copyleft", "why": "LGPL-2.1-or-later native library inside the soundfile wheel"}
   ]

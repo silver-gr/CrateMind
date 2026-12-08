@@ -41,7 +41,7 @@ const CREDITS: CreditGroup[] = [
       { role: "Time-stretch και αλλαγή τόνου στα decks", names: "Signalsmith Stretch" },
       { role: "Αποκωδικοποίηση, μέτρηση LUFS, εγγραφή σε AAC", names: "FFmpeg" },
       { role: "Ηχητικά αποτυπώματα για τα διπλότυπα", names: "Chromaprint" },
-      // The Maximizer's engine exists only in personal builds; public builds never show this row.
+      // The Maximizer's engine (master_me, shipped since 1.0); a build without it shows no row.
       ...(MAXIMIZER_BUILT ? [{ role: "Η μηχανή του Maximizer", names: "master_me" }] : []),
     ],
   },

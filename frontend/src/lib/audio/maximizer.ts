@@ -1,5 +1,5 @@
-// What CrateMind knows of the Maximizer's engine. The engine itself is not part of this repository or of any release: it is
-// built in only where `frontend/private/maximizer/` exists (vite.config.ts), and without it every Maximizer control is left out.
+// What CrateMind knows of the Maximizer's engine. The engine (master_me, GPL-3) is in `maximizerEngine/` and ships since 1.0;
+// vite.config.ts builds it in as `virtual:maximizer-engine`, and a build without the folder leaves every Maximizer control out.
 export const MAXIMIZER_BUILT = typeof __MAXIMIZER__ !== "undefined" && __MAXIMIZER__;
 
 /** Short-term output loudness (LUFS) and the two gain reductions (dB, ≤ 0). */

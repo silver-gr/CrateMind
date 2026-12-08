@@ -108,7 +108,7 @@ Three things to know:
 - **Louder always sounds better at first.** With Auto Gain on and the default settings, switching «MAX» on makes
   the output about 9 dB louder, and the ear reads that as "fuller". Compare fairly: turn your speakers down by the same amount, then
   listen to the kick.
-- **It is part of personal builds only.** Public downloads of CrateMind do not contain it.
+- **It is in every download since 1.0.** Before 1.0 it was only in personal builds.
 
 ## Why a mastered track does not need it
 

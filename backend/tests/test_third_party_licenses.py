@@ -51,7 +51,10 @@ def test_committed_allowlist_is_well_formed():
         assert a["source"] in tpl.CHECKED + ("Vendored",)
         assert a["class"] in tpl.FLAGGED
         assert a["why"].strip()
-    assert not any("master_me" in a["name"] for a in allow)  # personal builds only, never an approved shipment
+    # master_me ships since 1.0 (GPL-3, as CrateMind): its row names the vendored entry, whose licence file is in the repository.
+    engine = next(v for v in tpl.VENDORED if v[1].startswith("master_me"))
+    assert [a["name"] for a in allow if "master_me" in a["name"]] == [engine[1]]
+    assert (tpl.ROOT / engine[0]).is_file()
 
 
 @pytest.mark.parametrize("rows, code", [

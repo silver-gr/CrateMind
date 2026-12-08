@@ -9,8 +9,8 @@ import { proxiedOrigin } from "./src/lib/devProxyOrigin";
 
 const frontendRoot = path.dirname(fileURLToPath(import.meta.url));
 
-// The Maximizer's engine (master_me, GPL-3) is for personal builds only: it lives in a gitignored folder that CI never has.
-const maximizerEngine = path.join(frontendRoot, "private/maximizer/index.ts");
+// The Maximizer's engine (master_me, GPL-3, as CrateMind; shipped since 1.0). Without the folder the Maximizer is left out.
+const maximizerEngine = path.join(frontendRoot, "src/lib/audio/maximizerEngine/index.ts");
 const hasMaximizer = existsSync(maximizerEngine);
 
 // Public names this dev server is opened under (ngrok, Tailscale): exact hostnames, also trusted by the /api proxy.
