@@ -214,6 +214,9 @@ def test_playback_loudness_is_a_separately_owned_followup_for_both_profiles(prof
                               "POST /api/history/delete", "POST /api/history/save-set",
                               "POST /api/recordings/start", "POST /api/recordings/{str}/chunk",
                               "POST /api/recordings/{str}/stop", "POST /api/recordings/convert",
+                              "GET /api/recordings/files", "GET /api/recordings/files/{str}/tracklist",
+                              "GET /api/recordings/files/{str}/waveform", "POST /api/recordings/files/{str}/video",
+                              "GET /api/recordings/video", "DELETE /api/recordings/video",
                               "GET /api/searches/membership",
                               "GET /api/deck-rescue", "POST /api/deck-rescue", "DELETE /api/deck-rescue",
                               "GET /api/duplicates/moved", "POST /api/duplicates/moved/merge",
@@ -242,7 +245,7 @@ def test_playback_loudness_is_a_separately_owned_followup_for_both_profiles(prof
     assert {additions[k]["verification_owner"] for k in additions if k != key} == {
         "djay_import", "waveform_detail", "waveform_density", "track_downbeat", "facets", "triage", "manual_bpm",
         "set_transitions", "track_structure", "recommendations", "play_history",
-        "library_grouping", "set_recording", "deck_rescue", "relink", "sets", "analysis_stop", "set_story",
+        "library_grouping", "set_recording", "set_video", "deck_rescue", "relink", "sets", "analysis_stop", "set_story",
         "automatic_links", "llm_settings", "artist_research_stop", "names_show", "names_decisions",
         "search_suggestions",
         "measured_facts", "taste_conversions", "scan_stop", "analysis_pending", "library_removal", "backup_restore",

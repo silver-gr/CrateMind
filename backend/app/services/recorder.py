@@ -1,8 +1,8 @@
 """Set recording: the master bus as a 24-bit stereo WAV in the export folder.
 
 The router picks the destination through the export guard (outside every library
-root); this module only ever creates a new file there (exclusive create, never an
-overwrite). The header sizes are patched after every chunk, so a crash or a quit
+root); this module only ever creates new files there (exclusive create, never an
+overwrite): the WAV, and beside it a small JSON file with the time it started (`set_video.write_sidecar`). The header sizes are patched after every chunk, so a crash or a quit
 leaves a valid WAV up to the last chunk written. One recording at a time.
 """
 from __future__ import annotations
@@ -17,6 +17,7 @@ import uuid
 import wave
 from functools import lru_cache
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import BinaryIO
 
@@ -121,6 +122,9 @@ def start(destinations, sample_rate: int) -> dict:
                 handle.close()
                 raise RecordingError(409, "Δεν γράφτηκε το αρχείο της εγγραφής στον δίσκο.") from error
             _session = _Session(id=uuid.uuid4().hex, path=path, file=handle, sample_rate=sample_rate)
+            # When the recording started, for its YouTube chapters (services/set_video.py): a JSON file beside it.
+            from .set_video import write_sidecar
+            write_sidecar(path, datetime.now(UTC), sample_rate)
             return _status(_session)
         raise RecordingError(409, "Δεν βρέθηκε ελεύθερο όνομα αρχείου για την εγγραφή.")
 

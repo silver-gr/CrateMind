@@ -561,6 +561,43 @@ export interface RecordingStatus {
   clipped: number;
 }
 
+/** A finished set recording in the export folder (`approximate`: its start time was not kept, an older recording). */
+export interface RecordingFile {
+  file: string;
+  seconds: number | null;
+  started_at: string | null;
+  approximate: boolean;
+  audio: "aac" | "wav";
+  bytes: number;
+}
+
+/** A recording's YouTube chapters (backend services/set_video.py). */
+export interface RecordingTracklist {
+  file: string;
+  seconds: number | null;
+  started_at: string | null;
+  approximate: boolean;
+  chapters: { seconds: number; track_id: number; label: string }[];
+  text: string;
+  youtube_ready: boolean;
+  notes: string[];
+}
+
+/** The set video being made, or the last one (`share` 0..1 while it runs, null when the length is unknown). */
+export type RecordingVideoStatus =
+  | { state: "idle" }
+  | {
+      state: "running" | "done" | "failed" | "stopped";
+      id: string;
+      source: string;
+      output: string;
+      seconds: number | null;
+      done_seconds: number;
+      share: number | null;
+      copy_audio: boolean;
+      message: string | null;
+    };
+
 /** One deck in a deck-rescue snapshot, in the mixer store's own units (lib/mixer.ts). */
 export interface DeckRescueDeck {
   track_id: number;

@@ -48,7 +48,8 @@ test("text-legend stays on instrument legends", () => {
 test("the display face is only on titles: the title-display utility, never a hand-set font family", () => {
   expect(css).toMatch(/@utility title-display \{\s*font-family: var\(--font-display\);/);
   const hits = [...new Glob("**/*.{ts,tsx}").scanSync(root)].filter(file => /font-display|Literata/.test(readFileSync(root + file, "utf8")));
-  expect(hits.sort()).toEqual(["components/AboutDialog.tsx", "main.tsx"]);
+  // lib/setVideo.ts: the title on the YouTube video's still picture, drawn on a canvas (no utility reaches it).
+  expect(hits.sort()).toEqual(["components/AboutDialog.tsx", "lib/setVideo.ts", "main.tsx"]);
 });
 
 test("class merging knows the added steps are sizes, so a colour beside one is kept", () => {

@@ -14,6 +14,7 @@ import { masterHostInUse } from "./masterHost";
 import { deckTransportOf, type DeckTransport } from "./mix/deckTransport";
 import { hasPlaybackGraph, playbackContext } from "./playbackAudio";
 import { getPref } from "./prefs";
+import { savedActions } from "./setVideo";
 import { formatElapsed, isFatal, joinBlocks, takeBatch } from "./recordingCore";
 import type { RecordingConverted, RecordingStatus } from "./types";
 
@@ -163,10 +164,10 @@ function release(s: Session) {
 function saved(file: string, seconds: number, clipped: number, missing: string | null) {
   const description = [file, missing, clipped ? CLIP_HINT : null].filter(Boolean).join(" · ");
   if (missing === null) {
-    toast.success(`Η εγγραφή αποθηκεύτηκε (${formatElapsed(seconds)})`, { description, action: revealAction(file), duration: 20_000 });
+    toast.success(`Η εγγραφή αποθηκεύτηκε (${formatElapsed(seconds)})`, { description, ...savedActions(file, revealAction(file)), duration: 20_000 });
   } else {
     toast.warning(`Η εγγραφή αποθηκεύτηκε χωρίς τα τελευταία δευτερόλεπτα (${formatElapsed(seconds)})`,
-      { description, action: revealAction(file), duration: Infinity });
+      { description, ...savedActions(file, revealAction(file)), duration: Infinity });
   }
 }
 

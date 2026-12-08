@@ -6,12 +6,14 @@ import contextlib
 import sys
 from datetime import datetime
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
+from sqlmodel import Session
 
 from ..config import get_settings
-from ..services import recorder
+from ..db import get_session
+from ..services import recorder, set_video
 from .export import _dest
 
 router = APIRouter(prefix="/recordings", tags=["recordings"])
@@ -91,3 +93,47 @@ def convert_recording(req: RecordingConvert):
     settings = get_settings()
     out_dir = _dest("recording.wav", "recording.wav").parent  # the guarded export folder (outside every library root)
     return _run(recorder.convert_to_aac, out_dir, req.file, req.bitrate, settings.ffmpeg, settings.ffprobe)
+
+
+# «Πακέτο για YouTube» (services/set_video.py): the tracklist as chapters and an MP4 of a finished recording. A
+# recording is named by its file name in the export folder, never by a path; the MP4 is a new file beside it.
+
+def _folder():
+    return _dest("recording.wav", "recording.wav").parent
+
+
+@router.get("/files")
+def list_recording_files():
+    return set_video.list_recordings(_folder(), get_settings().ffprobe)
+
+
+@router.get("/files/{name}/tracklist")
+def recording_tracklist(name: str, session: Session = Depends(get_session)):
+    return _run(set_video.tracklist, session, _folder(), name, get_settings().ffprobe)
+
+
+@router.get("/files/{name}/waveform")
+def recording_waveform(name: str):
+    path = _run(set_video.recording_file, _folder(), name)
+    return Response(_run(set_video.waveform_png, get_settings().ffmpeg, path), media_type="image/png",
+                    headers={"Cache-Control": "no-store"})
+
+
+@router.post("/files/{name}/video")
+async def start_recording_video(name: str, request: Request):
+    """The body is the still picture (PNG or JPEG), or empty for the recording's waveform on black."""
+    raw = await request.body()
+    if len(raw) > set_video.MAX_IMAGE_BYTES:
+        raise HTTPException(413, set_video.BAD_IMAGE)
+    settings = get_settings()
+    return await run_in_threadpool(_run, set_video.start, _folder(), name, raw or None, settings.ffmpeg, settings.ffprobe)
+
+
+@router.get("/video")
+def recording_video_status():
+    return set_video.status()
+
+
+@router.delete("/video")
+def stop_recording_video():
+    return set_video.stop()
