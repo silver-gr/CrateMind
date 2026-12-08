@@ -4,7 +4,7 @@ import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { toast } from "sonner";
 import {
-  CHECK_GAP_S, PASSWORD_LINE, UPDATE_FAILURE_TEXT, UPDATE_NEVER, UPDATE_UNAVAILABLE, installNow, mayCheckNow, parseUpdateState,
+  CHECK_GAP_S, INSTALL_FAILED, PASSWORD_LINE, UPDATE_FAILURE_TEXT, UPDATE_NEVER, UPDATE_UNAVAILABLE, installNow, mayCheckNow, parseUpdateState,
   receiveUpdateState, updateChipText, updateRow, updateSnapshot, type UpdateState,
 } from "../src/lib/appUpdate";
 import { nativeAction } from "../src/lib/desktopRuntime";
@@ -74,8 +74,11 @@ describe("Settings' row", () => {
     expect(updateRow(state({ phase: "ready", version: "1.0.1" }), false)).toMatchObject({ mark: "done", install: true });
     const failedInstall = updateRow(state({ phase: "ready", version: "1.0.1", error: "install", needs_password: true }), false);
     expect(failedInstall).toMatchObject({ mark: "failed", install: true });
-    expect(failedInstall.help).toContain(UPDATE_FAILURE_TEXT.install);
+    expect(failedInstall.help).toContain(INSTALL_FAILED);
+    expect(failedInstall.help).not.toContain("όταν κλείσεις");
     expect(failedInstall.help).toContain(PASSWORD_LINE);
+    const failedPlain = updateRow(state({ phase: "ready", version: "1.0.1", error: "install" }), false);
+    expect(failedPlain.help).toBe(UPDATE_FAILURE_TEXT.install);
     expect(updateRow(state({ phase: "unavailable" }), false)).toMatchObject({ mark: null, label: UPDATE_UNAVAILABLE });
     expect(updateRow(state({ phase: "unavailable", error: "location" }), false).label).toBe(UPDATE_FAILURE_TEXT.location);
   });

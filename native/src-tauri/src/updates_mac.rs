@@ -351,7 +351,8 @@ pub fn start(app: AppHandle, data: &Path, switch: impl Fn() -> bool + Send + 'st
                 log("kept download discarded");
                 discard(&cache);
             }
-            Kept::Nothing => {}
+            // A temporary file a quit left mid-write (no pair yet) goes too.
+            Kept::Nothing => discard(&cache),
         }
         let mut feed = MacFeed { app, cache, bundle, update: None, password: false };
         update_flow::Loop { feed: &mut feed, clock: &update_flow::SystemClock, wake: &woken, switch: &switch, publish: &publish, hook }.run();
@@ -539,10 +540,20 @@ mod tests {
         let updater = &config["plugins"]["updater"];
         assert_eq!(updater["requireSignedVersion"], true);
         assert_eq!(updater["endpoints"], serde_json::json!(["https://github.com/silver-gr/CrateMind/releases/latest/download/latest.json"]));
-        let source = include_str!("updates_mac.rs");
+        // What Tauri does with it at start (`plugin.rs` deserialises `plugins.updater` into the plugin's Config, and a
+        // failure there stops every Mac at launch): it must read, with the signed version required.
+        let parsed: tauri_plugin_updater::Config = serde_json::from_value(updater.clone()).expect("the updater config reads");
+        assert!(parsed.require_signed_version);
+        assert!(!parsed.pubkey.is_empty());
+        assert_eq!(parsed.endpoints.iter().map(|u| u.as_str()).collect::<Vec<_>>(), ["https://github.com/silver-gr/CrateMind/releases/latest/download/latest.json"]);
+        assert!(!parsed.allow_downgrades && !parsed.dangerous_insecure_transport_protocol);
+        // The key's own bytes (its end: the start is minisign's common "untrusted comment:" header) are in no source.
         let key = updater["pubkey"].as_str().unwrap();
-        assert!(!source.contains(&key[..24]), "no second copy of the public key");
-        assert!(!source.contains(concat!(".pub", "key(")), "the key is never set in code");
+        let tail = &key[key.len() - 40..];
+        for source in [include_str!("updates_mac.rs"), include_str!("update_flow.rs"), include_str!("lib.rs"), include_str!("updates.rs")] {
+            assert!(!source.contains(tail), "no second copy of the public key");
+            assert!(!source.contains(concat!(".pub", "key(")), "the key is never set in code");
+        }
         // The default config (builds without --preview) has no updater: the plugin is not registered there.
         let base: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
         assert!(base["plugins"]["updater"].is_null());

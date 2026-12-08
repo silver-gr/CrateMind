@@ -141,12 +141,15 @@ export function mayCheckNow(state: UpdateState | null, nowS: number): boolean {
   return state !== null && state.phase === "idle" && (state.checked_at === null || nowS - state.checked_at >= CHECK_GAP_S || nowS < state.checked_at);
 }
 
+/** A failed install's first sentence; with `needs_password` the retry on close is not said, since a quit leaves it. */
+export const INSTALL_FAILED = "Η εγκατάσταση της ενημέρωσης δεν ολοκληρώθηκε· έμεινε η έκδοση που είχες.";
+
 /** Settings' reason lines, one per code. */
 export const UPDATE_FAILURE_TEXT: Record<UpdateFailure, string> = {
   network: "Το GitHub δεν απάντησε. Ίσως δεν υπάρχει σύνδεση στο internet.",
   signature: "Η λήψη απορρίφθηκε: ο έλεγχος γνησιότητας απέτυχε.",
   disk: "Δεν υπάρχει αρκετός χώρος στον δίσκο για την ενημέρωση.",
-  install: "Η εγκατάσταση της ενημέρωσης δεν ολοκληρώθηκε· έμεινε η έκδοση που είχες. Θα ξαναγίνει όταν κλείσεις το CrateMind.",
+  install: `${INSTALL_FAILED} Θα ξαναγίνει όταν κλείσεις το CrateMind.`,
   location: "Η εφαρμογή τρέχει από το DMG ή από προσωρινή θέση: μετάφερέ την στις Εφαρμογές και άνοιξέ την από εκεί.",
   other: "Η ενημέρωση δεν ολοκληρώθηκε.",
 };
@@ -176,7 +179,8 @@ export function updateRow(state: UpdateState | null, pressed: boolean): UpdateRo
     return { mark: "running", label: chip.full, help: whenInstalled(state), progress: state.percent === null ? null : state.percent / 100, install: false };
   }
   if (state && chip && state.phase === "ready") {
-    const lines = [state.error ? UPDATE_FAILURE_TEXT[state.error] : null, state.needs_password ? PASSWORD_LINE : null].filter(Boolean);
+    const failure = state.error === "install" && state.needs_password ? INSTALL_FAILED : state.error ? UPDATE_FAILURE_TEXT[state.error] : null;
+    const lines = [failure, state.needs_password ? PASSWORD_LINE : null].filter(Boolean);
     return { mark: state.error ? "failed" : "done", label: chip.full, help: lines.length ? lines.join(" ") : "Εγκαθίσταται όταν κλείσεις το CrateMind.", install: true };
   }
   if (state?.error) return { mark: "failed", label: UPDATE_FAILURE_TEXT[state.error], help: state.checked_at === null ? null : `Τελευταία προσπάθεια στις ${timeText(state.checked_at)}.`, install: false };
