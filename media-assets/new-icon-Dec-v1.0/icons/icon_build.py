@@ -7,9 +7,9 @@ dark ground bands); resvg draws the logo, glow, rim and shadow layers.
     python3 icon_build.py <out dir> [variant ...]
     python3 icon_build.py --install <out dir>   # also writes the app's icon files
 
-The shipped app icon is SHIP below: «light-original-open» since 2026-12-07
-(before it, that same day: «dark» and «dark-plain», drawn from the traced SVG,
-then «dark-original»). From its renders:
+The shipped app icon is SHIP below: «dark-original» again since 2026-12-08
+(before it, on 2026-12-07: «dark» and «dark-plain», drawn from the traced SVG,
+then «dark-original», then «light-original-open»). From its renders:
   <SHIP>.png          -> native/src-tauri/icons/icon.png, icon.icns, 32x32, 128x128(@2x)
   <SHIP>-web.png      -> icon.ico (16-256), frontend/public/icons/icon-192/512 (also the favicon)
   <SHIP>-bleed.png    -> frontend/public/icons/apple-touch-icon.png (180)
@@ -496,7 +496,7 @@ def build(name, v, kind="mac"):
     return img
 
 
-SHIP = "light-original-open"  # the variant that goes into the app
+SHIP = "dark-original"  # the variant that goes into the app
 
 
 def install(out):
