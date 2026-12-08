@@ -1,7 +1,7 @@
 // The updater's pairs that must stay in step (AGENTS: twins get a test): the shell's phases and reasons
 // (native/src-tauri/src/update_flow.rs) and the page's parser and Greek lines; the shared version vectors; the
 // preference the shell reads (storage.rs) and the page saves (prefs.ts); the rhythm in the code, in the help and in
-// docs/PRIVACY.md and its English twin.
+// docs/PRIVACY.md and the README's «Ενημερώσεις», each with its English twin.
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import {
@@ -58,30 +58,39 @@ describe("the shell and the page agree", () => {
     expect(UPDATE_AUTO_HELP).toContain("μία φορά τη μέρα");
     expect(seconds("WAKE_GAP")).toBe(CHECK_GAP_S);
   });
-  test("on the rhythm docs/PRIVACY names, in both languages", () => {
+  test("on the rhythm docs/PRIVACY and the README name, in both languages", () => {
     const seconds = (name: string) => {
       const match = new RegExp(`pub const ${name}: Duration = Duration::from_secs\\(([^)]+)\\);`).exec(flow)?.[1];
       if (!match) throw new Error(`${name} not found`);
       return match.split("*").map(n => Number(n.trim())).reduce((a, b) => a * b, 1);
     };
-    // The paragraph about updates, so a «δύο λεπτά» elsewhere in the file does not count.
-    const updates = (path: string, head: string) => {
+    // The words each length is written with; a changed constant fails until its words are added here and in the docs.
+    const WORDS: Record<number, [el: string, en: string]> = {
+      120: ["δύο λεπτά", "two minutes"],
+      [24 * 3600]: ["μία φορά τη μέρα", "once a day"],
+      3600: ["μία ώρα αργότερα", "an hour later"],
+    };
+    // Only the part about updates, so the words elsewhere in a file do not count.
+    const part = (path: string, head: string, next: string) => {
       const text = read(path);
       const start = text.indexOf(head);
       if (start < 0) throw new Error(`${head} not found in ${path}`);
-      const end = text.indexOf("\n**", start + head.length);
+      const end = text.indexOf(next, start + head.length);
       return text.slice(start, end < 0 ? undefined : end);
     };
-    const el = updates("docs/PRIVACY.md", "**Ενημερώσεις");
-    const en = updates("docs/PRIVACY.en.md", "**Updates");
-    expect(seconds("CHECK_DELAY")).toBe(120);
-    expect(el).toContain("δύο λεπτά");
-    expect(en).toContain("two minutes");
-    expect(seconds("RECHECK_EVERY")).toBe(24 * 3600);
-    expect(el).toContain("μία φορά τη μέρα");
-    expect(en).toContain("once a day");
-    expect(seconds("RETRY_AFTER")).toBe(3600);
-    expect(el).toContain("μία ώρα αργότερα");
-    expect(en).toContain("an hour later");
+    const docs: { el: string; en: string; names: string[] }[] = [
+      { el: part("docs/PRIVACY.md", "**Ενημερώσεις", "\n**"), en: part("docs/PRIVACY.en.md", "**Updates", "\n**"),
+        names: ["CHECK_DELAY", "RECHECK_EVERY", "RETRY_AFTER"] },
+      { el: part("README.md", "### Ενημερώσεις", "\n## "), en: part("README.en.md", "### Updates", "\n## "),
+        names: ["CHECK_DELAY", "RECHECK_EVERY"] },
+    ];
+    for (const { el, en, names } of docs) {
+      for (const name of names) {
+        const words = WORDS[seconds(name)];
+        expect(words, `no words for ${name} = ${seconds(name)} s`).toBeDefined();
+        expect(el).toContain(words[0]);
+        expect(en).toContain(words[1]);
+      }
+    }
   });
 });

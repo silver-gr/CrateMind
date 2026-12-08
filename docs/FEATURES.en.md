@@ -149,7 +149,7 @@ For the web and desktop apps to share the same collection, set `CRATEMIND_DATASE
 ## Limitations
 
 - Single user, local only: no accounts and no cloud sync.
-- The Windows version has no official signature, so SmartScreen shows a warning. The macOS DMG is signed and notarized; a local macOS build is ad-hoc signed only. Every Windows version, before it is published, is installed, opened and updated automatically on a GitHub Windows machine, and 1.0 was also tried on a real Windows computer. The Mac's self-update has not yet been tried end to end on a real Mac (the update archive is checked in every build). There is no Linux version.
+- The Windows version has no official signature, so SmartScreen shows a warning. The macOS DMG is signed and notarized; a local macOS build is ad-hoc signed only. Every Windows version, before it is published, is installed, opened and updated automatically on a GitHub Windows machine, and 1.0 was also tried on a real Windows computer. The Mac app's self-update has not yet been tried end to end on a real Mac (the update archive is checked in every CI build), nor have the update states in the top bar and «Εγκατάσταση τώρα» (Install now) been seen yet on a real Windows computer. There is no Linux version.
 - The interface is in Greek only; some texts are still in English.
 - The controller support is limited to one model, and to the desktop app.
 - The beatgrid can be corrected only for bar 1 (downbeat tool): there is no fine grid shift or tempo correction yet.
