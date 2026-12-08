@@ -105,7 +105,7 @@ describe("the contract", () => {
     expect(source("src/components/layout/AppShell.tsx")).toContain("useUpdateCheck();");
     const card = source("src/components/UpdateSettings.tsx");
     expect(card).toContain('usePref("updateCheck")');
-    expect(card).toContain("if (!updateCheckSupported()) return null;");
+    expect(card).toContain("if (updateCheckSupported()) return <MacUpdateSettings />;");
   });
 
   test("the privacy page names the Mac check and its switch", () => {

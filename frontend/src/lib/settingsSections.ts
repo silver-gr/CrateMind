@@ -88,6 +88,7 @@ export const SETTINGS_ANCHORS: readonly SettingsAnchor[] = [
   { id: "old-fields", section: "metadata", label: "Παλιά πεδία" },
   { id: "backup", section: "system", label: "Αντίγραφα ασφαλείας" },
   { id: "status", section: "system", label: "Κατάσταση" },
+  { id: "updates", section: "system", label: "Ενημερώσεις" },
   { id: "test-tools", section: "system", label: "Εργαλεία δοκιμών" },
 ];
 

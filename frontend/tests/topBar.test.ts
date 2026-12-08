@@ -9,7 +9,7 @@ mock.module("../src/lib/audio/master-tap.worklet.js?worker&url", () => ({ defaul
 mock.module("../src/lib/audio/masterTap.worker.ts?worker&url", () => ({ default: "/test/masterTap.worker.js" }));
 (globalThis as { __MAXIMIZER__?: boolean }).__MAXIMIZER__ = true;
 mock.module("virtual:maximizer-engine", () => ({ loadMaximizer: async () => new ArrayBuffer(8), createMaximizer: () => { throw new Error("not stubbed"); } }));
-const { ANALYSIS_DECK_PAUSE, AnalysisChip, analysisChipText, analysisPercent, analysisState, clockText } = await import("../src/components/layout/TopBar");
+const { ANALYSIS_DECK_PAUSE, AnalysisChip, analysisChipText, analysisPercent, analysisState, clockText, UpdateChip, UPDATE_TIERS } = await import("../src/components/layout/TopBar");
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
@@ -145,7 +145,7 @@ describe("the bar over the title strip", () => {
     // The controller status stands left of the meter and REC right of it, both placed beside the meter's box, so the
     // meter stays on the centre line whatever their widths.
     const centre = row.slice(row.indexOf('<div className="relative flex items-center">'));
-    const status = centre.indexOf("{desktop && <ControllerStatus />}");
+    const status = centre.indexOf("{desktop && <ControllerStatus update={updating} />}");
     const meter = centre.indexOf("<LoudnessBarButton outside={outside} />");
     const rec = centre.indexOf("<TopBarRecord outside={outside} />");
     expect(status).toBeGreaterThan(-1);
@@ -183,7 +183,7 @@ describe("the bar over the title strip", () => {
     const row = bar.slice(bar.indexOf('<div data-top-bar-content className={cn("@container/topbar relative flex h-full w-full items-center gap-1.5 [--spacing:0.3125rem]"'));
     const leftTwin = row.indexOf('{windows && <PagePanelBarToggle side="right" className={navRight ? "hidden @max-[1725px]/topbar:flex" : "hidden @max-[1650px]/topbar:flex"} />}');
     expect(leftTwin).toBeGreaterThan(row.indexOf('<PagePanelBarToggle side="left" />'));
-    expect(leftTwin).toBeLessThan(row.indexOf('<div className="absolute inset-0 flex items-center justify-center'));
+    expect(leftTwin).toBeLessThan(row.indexOf('<div className={cn("absolute inset-0 flex items-center justify-center"'));
     expect(row).toContain('<PagePanelBarToggle side="right" className={windows ? (navRight ? "@max-[1725px]/topbar:hidden" : "@max-[1650px]/topbar:hidden") : undefined} />');
     expect(bar).toContain('const windows = host === "custom";');
   });
@@ -227,5 +227,52 @@ describe("the bar over the title strip", () => {
     expect(rec).toContain('state.armed && state.status !== "stopping" ? "w-[64px] bg-cm-rose text-white" : "w-[26px] bg-cm-contrast/8 text-cm-rose hover:bg-cm-rose/20"');
     expect(rec).toContain(': state.armed ? "Σίγουρα;" : <StopSquare aria-hidden className="size-3.5" />}');
     expect(rec).not.toContain('"Διακοπή"');
+  });
+});
+
+describe("the update chip", () => {
+  const base = { version: "1.0.1", percent: null, error: null, needs_password: false, checked_at: null } as const;
+  const chip = (state: Record<string, unknown>) => renderToString(createElement(UpdateChip, { state: { ...base, ...state } as never }));
+  test("found, downloading with the ring's share, ready with the cyan install button beside the text, never inside it", () => {
+    const found = chip({ phase: "found" });
+    expect(found).toContain('data-status="pending"');
+    expect(found).toContain("Βρέθηκε ενημέρωση v1.0.1");
+    expect(found).not.toContain("data-update-install");
+    const downloading = chip({ phase: "downloading", percent: 40 });
+    expect(downloading).toContain('data-status="running"');
+    expect(downloading).toContain("Ενημέρωση v1.0.1 · λήψη 40%");
+    expect(downloading).toContain(">40%</span>");
+    expect(downloading).not.toContain("data-spinning");
+    expect(chip({ phase: "downloading" })).toContain("data-spinning"); // no report yet: the arc turns
+    const ready = chip({ phase: "ready" });
+    expect(ready).toContain('data-status="done"');
+    expect(ready).toContain("Ενημέρωση v1.0.1 έτοιμη");
+    expect(ready).toContain("Εγκατάσταση τώρα");
+    expect(ready).toMatch(/data-update-install[^>]*class="[^"]*bg-cm-cyan/);
+    expect(ready).not.toMatch(/<button[^>]*>(?:(?!<\/button>).)*<button/s); // no nested button
+    for (const html of [found, downloading, ready]) {
+      expect(html).not.toContain('role="img"'); // srText="": the button's own name says it
+      expect(html).toContain('role="status"');
+    }
+    // The status line says the phase, never the percent.
+    expect(downloading).toContain('<span role="status" class="sr-only">Λήψη της ενημέρωσης v1.0.1</span>');
+    for (const phase of ["idle", "checking", "unavailable"]) expect(chip({ phase })).toBe("");
+  });
+  test("stands after the job chips, takes the wordmark's place and narrows the controller status", () => {
+    const bar = read("../src/components/layout/TopBar.tsx");
+    const scan = bar.indexOf("{scan !== null && <ScanChip state={scan} />}");
+    const update = bar.indexOf("{updating && update && <UpdateChip state={update} />}");
+    expect(scan).toBeGreaterThan(0);
+    expect(update).toBeGreaterThan(scan);
+    expect(bar).toContain('updating ? "hidden" : WORDMARK_TIERS.any');
+    expect(bar).toContain('<ControllerStatus update={updating} />');
+    expect(bar).toContain('chip: "@max-[1040px]/topbar:hidden", name: "sr-only"');
+    expect(bar).toContain("@max-[960px]/topbar:static");
+    // Literal classes (Tailwind reads the source), short forms where the full ones give way.
+    expect(UPDATE_TIERS).toEqual({
+      full: "@max-[1515px]/topbar:hidden", short: "hidden @max-[1515px]/topbar:inline",
+      readyFull: "@max-[1750px]/topbar:hidden", readyShort: "hidden @max-[1750px]/topbar:inline",
+    });
+    expect(bar).toMatch(/className=\{cn\(barChip, "hover:text-cm-text", ready && tiers\.full\)\}/);
   });
 });

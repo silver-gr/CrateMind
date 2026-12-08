@@ -4,7 +4,8 @@ import { WORDMARK_VERSION_PARTS } from "../../lib/appInfo";
 import { followAnalysisJob } from "../../lib/bpmUpdates";
 import { cn } from "../../lib/cn";
 import { isDesktopRuntime } from "../../lib/desktopRuntime";
-import { Compass, DjController } from "../../lib/icons";
+import { Compass, DjController, RefreshCw } from "../../lib/icons";
+import { INSTALL_NOW, installNow, updateChipText, updateVersionText, useAppUpdate, type UpdateState } from "../../lib/appUpdate";
 import { usePref } from "../../lib/prefs";
 import { useMidiConnected } from "../../lib/mixer";
 import { useTwoDeck } from "../../lib/player";
@@ -161,11 +162,25 @@ function useClock(): string {
  */
 export const WORDMARK_TIERS = { large: "@max-[1515px]/topbar:hidden", small: "hidden text-base @max-[1515px]/topbar:block", any: "@max-[1040px]/topbar:hidden" } as const;
 const CONTROLLER_TIERS = { chip: "@max-[900px]/topbar:hidden", name: "@max-[1765px]/topbar:sr-only", full: "@max-[1805px]/topbar:sr-only" } as const;
+/** While the update chip shows, the controller status is its icon alone, and goes under a 1,040 px bar (the plan's rule). */
+const CONTROLLER_TIERS_UPDATE = { chip: "@max-[1040px]/topbar:hidden", name: "sr-only", full: "sr-only" } as const;
+
+/**
+ * Where the update chip shows its full words; under these points it shows the short form («v1.0», «42%», [⟳ v1.0]),
+ * which is no wider than the small wordmark (86 px) it stands in for. Found and Downloading are about as wide as the
+ * large wordmark, so they share its point; Ready with «Εγκατάσταση τώρα» is about 117 px wider, so its point is 234 px
+ * further out. Estimated from the bar's 13.75 px type and the measured chips above (2026-12-08), not measured in a test
+ * page; the meter's static point moves out to 960 px while the chip shows for the same reason.
+ */
+export const UPDATE_TIERS = {
+  full: "@max-[1515px]/topbar:hidden", short: "hidden @max-[1515px]/topbar:inline",
+  readyFull: "@max-[1750px]/topbar:hidden", readyShort: "hidden @max-[1750px]/topbar:inline",
+} as const;
 
 /** Plain text that ignores the pointer, so it drags the window like the empty strip. */
-function ControllerStatus() {
+function ControllerStatus({ update }: { update: boolean }) {
   const connected = useMidiConnected();
-  const tiers = CONTROLLER_TIERS;
+  const tiers = update ? CONTROLLER_TIERS_UPDATE : CONTROLLER_TIERS;
   return (
     <div className={cn(barChip, "pointer-events-none border-transparent px-1 dark:border-transparent", tiers.chip)}>
       <DjController aria-hidden className={cn("size-4", connected ? "text-cm-cyan" : "text-cm-faint")} />
@@ -212,6 +227,45 @@ export function ScanChip({ state }: { state: ScanState }) {
       <span className={cn("whitespace-nowrap font-mono tabular-nums", state.waiting ? "text-cm-muted" : "text-cm-text")}>{value}</span>
     </button>
     </Tip>
+  );
+}
+
+/**
+ * The app's update, after the job chips (plan .omc/plans/2026-12-08-title-bar-updates.md): «Βρέθηκε ενημέρωση v1.0»,
+ * «Ενημέρωση v1.0 · λήψη 42%» with the ring, then «Ενημέρωση v1.0 έτοιμη» with the cyan «Εγκατάσταση τώρα», a sibling of
+ * the text button, never inside it. The text opens Settings › «Ενημερώσεις». It appears without a transition; the hidden
+ * status line changes only with the phase.
+ */
+export function UpdateChip({ state }: { state: UpdateState }) {
+  const text = updateChipText(state);
+  if (!text) return null;
+  const ready = state.phase === "ready";
+  const tiers = ready ? { full: UPDATE_TIERS.readyFull, short: UPDATE_TIERS.readyShort } : { full: UPDATE_TIERS.full, short: UPDATE_TIERS.short };
+  const mark = state.phase === "found" ? "pending" : state.phase === "downloading" ? "running" : "done";
+  return (
+    <div data-update-chip={state.phase} className="flex shrink-0 items-center gap-1.5">
+      {/* Announced once per phase, never per percent. */}
+      <span role="status" className="sr-only">{state.phase === "downloading" ? `Λήψη της ενημέρωσης ${updateVersionText(state.version)}` : text.full}</span>
+      <Tip side="bottom" text={text.label}>
+        {/* Ready's short form is the install button alone. */}
+        <button type="button" aria-label={text.label} onClick={() => openSettings("updates")}
+          className={cn(barChip, "hover:text-cm-text", ready && tiers.full)}>
+          <StatusMark size={15} status={mark} progress={state.phase === "downloading" && state.percent !== null ? state.percent / 100 : null} srText="" />
+          <span className={cn("whitespace-nowrap", tiers.full)}>{text.full}</span>
+          {!ready && <span className={cn("whitespace-nowrap font-mono tabular-nums text-cm-text", tiers.short)}>{text.short}</span>}
+        </button>
+      </Tip>
+      {ready && (
+        <Tip side="bottom" text={text.install ?? INSTALL_NOW}>
+          <button type="button" aria-label={text.install} onClick={() => { void installNow(); }} data-update-install
+            className={cn(barChip, "border-cm-cyan bg-cm-cyan text-black/85 hover:bg-cm-cyan/90 dark:border-cm-cyan")}>
+            <RefreshCw aria-hidden className="size-4" />
+            <span className={cn("whitespace-nowrap", tiers.full)}>{INSTALL_NOW}</span>
+            <span className={cn("whitespace-nowrap font-mono tabular-nums", tiers.short)}>{text.short}</span>
+          </button>
+        </Tip>
+      )}
+    </div>
   );
 }
 
@@ -286,6 +340,9 @@ export default function TopBar() {
   const twoDeck = useTwoDeck();
   const outside = useOutsideMaster(twoDeck);
   const { analysis, scan } = useRunningJobChips();
+  const update = useAppUpdate();
+  // While the update chip shows, it takes the wordmark's place (and its version).
+  const updating = updateChipText(update) !== null;
   const clock = useClock();
   // The bar's button stands at the bar's end of the top bar. On the right it adds 37.5 px to the right group, so that
   // group's drop points move out by 75 px (computed from the measured ones, not measured again).
@@ -314,7 +371,7 @@ export default function TopBar() {
             owner's: "it should not touch the top title bar edge"), with about 7 px of bar above and under its letters.
             The tiers below were measured for the wider 50 px word and are kept: the smaller word only leaves more room. Each
             size is its own EchoText, since the echoes' reach is in pixels; the hidden one has no box and does nothing. */}
-        <div aria-hidden data-top-bar-wordmark className={cn("pointer-events-none flex shrink-0 items-center px-0.5", WORDMARK_TIERS.any)}>
+        <div aria-hidden data-top-bar-wordmark className={cn("pointer-events-none flex shrink-0 items-center px-0.5", updating ? "hidden" : WORDMARK_TIERS.any)}>
           <span data-wordmark-size="large" className={cn("cm-wordmark-big inline-flex items-center gap-[8px]", WORDMARK_TIERS.large)}>
             <EchoText text="CrateMind" pinned still={reduceMotion} mode="both" direction="right" echoes={6} offset={9} lag={0.24} fade={0.7} blur={4}
               cursorRadius={280} duration={900} clickBurst={false} echoColors={["var(--cm-cyan)", "var(--cm-violet)"]}
@@ -343,12 +400,13 @@ export default function TopBar() {
         </div>
         {analysis !== null && <AnalysisChip state={analysis} />}
         {scan !== null && <ScanChip state={scan} />}
-        <div className="absolute inset-0 flex items-center justify-center @max-[875px]/topbar:static @max-[875px]/topbar:ml-1.5">
+        {updating && update && <UpdateChip state={update} />}
+        <div className={cn("absolute inset-0 flex items-center justify-center", updating ? "@max-[960px]/topbar:static @max-[960px]/topbar:ml-1.5" : "@max-[875px]/topbar:static @max-[875px]/topbar:ml-1.5")}>
           <div className="relative flex items-center">
             {/* The controller status, left of the meter (the owner, 2026-12-04; right of REC before): both are placed
                 beside the meter's box, so the meter stays on the centre line whatever their widths. */}
             <div className="absolute inset-y-0 right-full mr-3 flex items-center">
-              {desktop && <ControllerStatus />}
+              {desktop && <ControllerStatus update={updating} />}
             </div>
             <LoudnessBarButton outside={outside} />
             {/* REC grows to the right, so the meter never moves. */}

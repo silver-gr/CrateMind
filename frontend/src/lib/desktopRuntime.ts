@@ -26,7 +26,7 @@ export function newLibraryRoot(path: string): LibraryRoot {
 export type NativeResult<T> = { canceled: boolean; value?: T };
 export type NativeAction = "pick_library_roots" | "pick_export_dir" | "reveal_path" | "open_external"
   | "master_host_scan" | "master_host_start" | "master_host_stop" | "master_host_editor" | "master_host_bypass"
-  | "set_menu_screens" | "set_window_material";
+  | "set_menu_screens" | "set_window_material" | "update_check_now" | "update_install_now";
 
 export const LOGS_HELP = "Τι έκανε η εφαρμογή και τα σφάλματά της, το πολύ 4 MB. Αν κάτι πάει στραβά, στείλε το αρχείο cratemind.log μαζί με μια περιγραφή. Δεν περιέχει κλειδιά ή κωδικούς, μόνο ονόματα αρχείων όπου ένα σφάλμα τα αναφέρει και, για κάθε παύση ή εκκίνηση ενός deck μέσα σε εγγραφή, το κουμπί ή το πλήκτρο που πάτησες πριν από αυτήν.";
 
@@ -65,7 +65,10 @@ export function nativeAction<T>(action: NativeAction, arguments_: Record<string,
     body: JSON.stringify({ action, arguments: arguments_ }), signal,
   }).then(async response => {
     const value = await response.json();
-    if (!response.ok) throw new Error(typeof value.detail === "string" ? value.detail : "Η ενέργεια δεν ολοκληρώθηκε.");
+    // The status rides on the error (lib/labels.ts `errorStatus`): «Εγκατάσταση τώρα» toasts a refusal and stays silent
+    // when the request dies with the closing app.
+    // (lib/labels.ts `apiError`'s shape, built here: importing labels would close an import cycle through prefs.)
+    if (!response.ok) throw Object.assign(new Error(typeof value.detail === "string" ? value.detail : "Η ενέργεια δεν ολοκληρώθηκε."), { status: response.status });
     return value;
   }).catch(error => {
     throw signal?.aborted ? new Error("Η ενέργεια δεν ολοκληρώθηκε εγκαίρως.") : error;

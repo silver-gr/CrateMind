@@ -34,7 +34,7 @@ test("pinned, the word never moves and no frame loop runs while the pointer rest
   const bar = read("../src/components/layout/TopBar.tsx");
   expect(bar).toContain('<EchoText text="CrateMind" pinned still={reduceMotion} mode="both" direction="right"');
   expect(bar).toContain('clickBurst={false} echoColors={["var(--cm-cyan)", "var(--cm-violet)"]}');
-  expect(bar).toContain('<div aria-hidden data-top-bar-wordmark className={cn("pointer-events-none flex shrink-0 items-center px-0.5", WORDMARK_TIERS.any)}>');
+  expect(bar).toContain('<div aria-hidden data-top-bar-wordmark className={cn("pointer-events-none flex shrink-0 items-center px-0.5", updating ? "hidden" : WORDMARK_TIERS.any)}>');
   // Large in a wide bar, the 16 px one where the large would run into the controller status, none in a narrow bar.
   // The large one is a row since 2026-12-07, so the version chip beside it centres on the word's box.
   expect(bar).toContain('<span data-wordmark-size="large" className={cn("cm-wordmark-big inline-flex items-center gap-[8px]", WORDMARK_TIERS.large)}>');
