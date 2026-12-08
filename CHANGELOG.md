@@ -6,6 +6,14 @@ CrateMind was at 0.x while the desktop app was a preview; from 1.0 on, `docs/COM
 
 ---
 
+## [1.0.0-rc.3] - 2026-12-08 — A version for the first real Mac update
+
+The third release candidate for 1.0 changes nothing in the app: it is rc.2 under a new version number, published so that an rc.2 Mac app can update itself to it over GitHub before 1.0.0 relies on that path. No installed app takes it by itself (it is a pre-release); the test runs rc.2 with the test address `CRATEMIND_UPDATE_TEST_FEED` pointed at this release's `latest.json`.
+
+> **After updating:** nothing changes in your library. If you already run rc.2 there is nothing new to try here; everything rc.2's notes say still holds.
+
+---
+
 ## [1.0.0-rc.2] - 2026-12-08 — Updates in the title bar, and the Mac app updates itself
 
 The second release candidate for 1.0. The app now updates itself on the Mac as well as on Windows, and both show it in the title bar: «Βρέθηκε ενημέρωση v1.0», then «Ενημέρωση v1.0 · λήψη 42%», then «Ενημέρωση v1.0 έτοιμη» with a button «Εγκατάσταση τώρα». An update installs when you close CrateMind, or at once with that button, which closes the app, installs and opens it again. The user-facing documents now come in Greek and English.
