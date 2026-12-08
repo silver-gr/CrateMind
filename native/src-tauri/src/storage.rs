@@ -68,3 +68,60 @@ pub fn save_geometry(root: &Path, window: &tauri::WebviewWindow) {
         }
     }
 }
+/// «Αυτόματες ενημερώσεις» (`Prefs.updateCheck`, frontend lib/prefs.ts), read from the page's saved preferences: the
+/// key "cratemind:prefs:v1" holds the preferences as a JSON string. A missing file, key or field reads as on (the
+/// default); a file that exists but is too large, unreadable or not JSON reads as off, with the reason.
+pub const PREFS_KEY: &str = "cratemind:prefs:v1";
+pub const UPDATE_SWITCH: &str = "updateCheck";
+pub fn load_update_switch(root: &Path) -> Result<bool, String> {
+    let path = root.join("preferences.json");
+    let size = match std::fs::metadata(&path) {
+        Ok(meta) => meta.len(),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(true),
+        Err(error) => return Err(format!("preferences unreadable: {error}")),
+    };
+    if size > 512 * 1024 {
+        return Err("preferences too large".into());
+    }
+    let bytes = std::fs::read(&path).map_err(|error| format!("preferences unreadable: {error}"))?;
+    let file: serde_json::Value = serde_json::from_slice(&bytes).map_err(|_| "preferences are not JSON".to_string())?;
+    let Some(blob) = file.get(PREFS_KEY) else { return Ok(true) };
+    let prefs: serde_json::Value = blob
+        .as_str()
+        .and_then(|text| serde_json::from_str(text).ok())
+        .ok_or_else(|| "saved preferences are not JSON".to_string())?;
+    Ok(prefs.get(UPDATE_SWITCH).and_then(|value| value.as_bool()).unwrap_or(true))
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn folder(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("cm-switch-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+    #[test]
+    fn the_update_switch_is_on_unless_saved_off_and_off_when_the_file_cannot_be_read() {
+        let dir = folder("a");
+        assert_eq!(load_update_switch(&dir), Ok(true), "no file");
+        let write = |text: &str| std::fs::write(dir.join("preferences.json"), text).unwrap();
+        write(r#"{"cratemind-theme":"light"}"#);
+        assert_eq!(load_update_switch(&dir), Ok(true), "no key");
+        write(r#"{"cratemind:prefs:v1":"{\"theme\":\"dark\"}"}"#);
+        assert_eq!(load_update_switch(&dir), Ok(true), "no field");
+        write(r#"{"cratemind:prefs:v1":"{\"updateCheck\":false}"}"#);
+        assert_eq!(load_update_switch(&dir), Ok(false));
+        write(r#"{"cratemind:prefs:v1":"{\"updateCheck\":true}"}"#);
+        assert_eq!(load_update_switch(&dir), Ok(true));
+        write("not json");
+        assert!(load_update_switch(&dir).is_err());
+        write(r#"{"cratemind:prefs:v1":"{oops"}"#);
+        assert!(load_update_switch(&dir).is_err());
+        write(r#"{"cratemind:prefs:v1":5}"#);
+        assert!(load_update_switch(&dir).is_err());
+        write(&format!(r#"{{"pad":"{}"}}"#, "x".repeat(600 * 1024)));
+        assert!(load_update_switch(&dir).is_err(), "too large");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

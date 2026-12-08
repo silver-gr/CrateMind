@@ -207,8 +207,28 @@ def _probe_seconds(ffprobe: str | None, path: Path) -> float | None:
         return None
 
 
+_converting = 0
+
+
+def converting() -> bool:
+    """Is a finished recording being converted to AAC right now? (`active()` does not cover it.) «Εγκατάσταση τώρα» asks
+    before it closes the app while one is (desktop_runtime/native_actions.py)."""
+    return _converting > 0
+
+
 def convert_to_aac(out_dir: Path, name: str, bitrate: int, ffmpeg: str | None, ffprobe: str | None) -> dict:
     """A finished recording's WAV → `<same name>.m4a` (AAC); the WAV is deleted only after the AAC file checks out."""
+    global _converting
+    with _lock:
+        _converting += 1
+    try:
+        return _convert_to_aac(out_dir, name, bitrate, ffmpeg, ffprobe)
+    finally:
+        with _lock:
+            _converting -= 1
+
+
+def _convert_to_aac(out_dir: Path, name: str, bitrate: int, ffmpeg: str | None, ffprobe: str | None) -> dict:
     if not RECORDING_NAME.fullmatch(name) or not name.endswith(".wav") or bitrate not in AAC_BITRATES:
         raise RecordingError(422, "Μη έγκυρη εγγραφή ή ποιότητα AAC.")
     if not ffmpeg:

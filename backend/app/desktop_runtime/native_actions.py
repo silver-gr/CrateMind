@@ -32,6 +32,23 @@ def _menu_screen(value) -> bool:
             and 0 < len(value["label"]) <= 64 and value["label"].isprintable())
 
 
+INSTALL_WHILE_RECORDING = "Η εγκατάσταση γίνεται όταν τελειώσει η εγγραφή. Σταμάτησε πρώτα το REC."
+
+
+def _work_running() -> bool:
+    """A job (scan, analysis, research…) waits or runs, a names run waits or runs, or a recording is being converted."""
+    from sqlmodel import Session, select
+    from ..db import get_engine
+    from ..models import Job
+    from ..jobs import worker
+    from ..services import names_store, recorder
+    if recorder.converting() or names_store.run_state()["state"] != "idle":
+        return True
+    with Session(get_engine()) as session:
+        worker.recover_orphan_jobs(session)  # a job left "running" by a crash is not work
+        return session.exec(select(Job.id).where(Job.status.in_(("pending", "running")))).first() is not None
+
+
 class NativeAction(BaseModel):
     action: str
     arguments: dict = Field(default_factory=dict)
@@ -144,6 +161,19 @@ def native_action(req: NativeAction, request: Request):
                 or not all(path is None or _plugin_path(path) for path in slots.values())
                 or all(path is None for path in slots.values())):
             raise HTTPException(422, "Μη έγκυρες παράμετροι plugin.")
+    elif req.action == "update_check_now":
+        # «Έλεγχος τώρα» (frontend lib/appUpdate.ts): the shell's updater checks when it is idle.
+        if arguments:
+            raise HTTPException(422, "Μη έγκυρες παράμετροι ενημέρωσης.")
+    elif req.action == "update_install_now":
+        # «Εγκατάσταση τώρα»: never while a set is recorded; the shell asks first while a job runs, which only the
+        # backend knows, so it adds `busy` itself (the page sends nothing).
+        if arguments:
+            raise HTTPException(422, "Μη έγκυρες παράμετροι ενημέρωσης.")
+        from ..services import recorder
+        if recorder.active():
+            raise HTTPException(409, INSTALL_WHILE_RECORDING)
+        arguments = {"busy": _work_running()}
     else:
         raise HTTPException(422, "Μη διαθέσιμη ενέργεια εφαρμογής.")
     try:

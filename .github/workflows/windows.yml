@@ -91,6 +91,9 @@ jobs:
       - name: Unsigned preview build
         shell: bash
         working-directory: native
+        # Only a build made here updates itself (native/src-tauri/src/update_flow.rs `release_build`); a local build never does.
+        env:
+          CRATEMIND_RELEASE_BUILD: "1"
         run: |
           bun install --frozen-lockfile
           python ../scripts/desktop/build_native.py --preview

@@ -1,0 +1,25 @@
+{
+  "_comment": "Which versions the updater may offer (native/src-tauri/src/update_flow.rs stable_version) and how the title bar names them (frontend/src/lib/appUpdate.ts). `stable`: offered in a release build; `with_hook`: offered while a test hook is set; `text`: the title bar's short form, empty when the page refuses the version.",
+  "vectors": [
+    {"version": "1.0.0", "stable": true, "with_hook": true, "text": "v1.0"},
+    {"version": "1.0.1", "stable": true, "with_hook": true, "text": "v1.0.1"},
+    {"version": "1.2.0", "stable": true, "with_hook": true, "text": "v1.2"},
+    {"version": "0.10.0", "stable": true, "with_hook": true, "text": "v0.10"},
+    {"version": "12.34.56", "stable": true, "with_hook": true, "text": "v12.34.56"},
+    {"version": "9999.9999.9999", "stable": true, "with_hook": true, "text": "v9999.9999.9999"},
+    {"version": "1.0.0-rc.2", "stable": false, "with_hook": true, "text": "v1.0-rc.2"},
+    {"version": "1.0.1-rc.3", "stable": false, "with_hook": true, "text": "v1.0.1-rc.3"},
+    {"version": "1.0.0-rc.999", "stable": false, "with_hook": true, "text": "v1.0-rc.999"},
+    {"version": "1.0.0-rc.1000", "stable": false, "with_hook": false, "text": ""},
+    {"version": "1.0.0-beta.1", "stable": false, "with_hook": false, "text": ""},
+    {"version": "1.0.0-rc", "stable": false, "with_hook": false, "text": ""},
+    {"version": "1.0", "stable": false, "with_hook": false, "text": ""},
+    {"version": "v1.0.0", "stable": false, "with_hook": false, "text": ""},
+    {"version": "1.0.0 ", "stable": false, "with_hook": false, "text": ""},
+    {"version": "01.0.0", "stable": true, "with_hook": true, "text": "v01.0"},
+    {"version": "10000.0.0", "stable": false, "with_hook": false, "text": ""},
+    {"version": "1.0.0+build", "stable": false, "with_hook": false, "text": ""},
+    {"version": "", "stable": false, "with_hook": false, "text": ""},
+    {"version": "1.0.0\n", "stable": false, "with_hook": false, "text": ""}
+  ]
+}

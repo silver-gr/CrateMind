@@ -277,3 +277,63 @@ def test_reveal_export_takes_a_plain_file_name_or_the_folder_itself(tmp_path, mo
     assert response.status_code == 422
     assert len(protocol.calls) == 2
     cfg.get_settings.cache_clear()
+
+
+def test_update_actions_take_nothing_from_the_page_and_install_now_waits_for_rec(monkeypatch):
+    from app.desktop_runtime import native_actions
+    from app.services import recorder
+    c, protocol = client()
+    assert c.post("/api/desktop/native-actions", json={"action": "update_check_now", "arguments": {}}).status_code == 200
+    for action in ("update_check_now", "update_install_now"):
+        for arguments in ({"busy": False}, {"x": 1}, {"busy": True}):
+            assert c.post("/api/desktop/native-actions", json={"action": action, "arguments": arguments}).status_code == 422, (action, arguments)
+    # The backend adds `busy` itself: true while any work runs.
+    for busy in (False, True):
+        monkeypatch.setattr(native_actions, "_work_running", lambda busy=busy: busy)
+        assert c.post("/api/desktop/native-actions", json={"action": "update_install_now", "arguments": {}}).status_code == 200
+    assert protocol.calls == [("update_check_now", {}), ("update_install_now", {"busy": False}), ("update_install_now", {"busy": True})]
+    # Never while a set is recorded: refused with the reason, and the shell is not asked.
+    monkeypatch.setattr(recorder, "active", lambda: True)
+    response = c.post("/api/desktop/native-actions", json={"action": "update_install_now", "arguments": {}})
+    assert response.status_code == 409
+    assert response.json()["detail"] == native_actions.INSTALL_WHILE_RECORDING
+    assert len(protocol.calls) == 3
+
+
+def test_busy_counts_jobs_names_runs_and_recording_conversions(monkeypatch):
+    from sqlmodel import Session
+    from app.db import get_engine, init_db
+    from app.desktop_runtime import native_actions
+    from app.jobs import worker
+    from app.models import Job
+    from app.services import names_store, recorder
+    init_db()
+    monkeypatch.setattr(worker, "recover_orphan_jobs", lambda session: 0)
+    assert native_actions._work_running() is False
+    monkeypatch.setattr(recorder, "_converting", 1)
+    assert native_actions._work_running() is True
+    monkeypatch.setattr(recorder, "_converting", 0)
+    monkeypatch.setattr(names_store, "run_state", lambda: {"state": "queued", "cause": "links", "job_id": None})
+    assert native_actions._work_running() is True
+    monkeypatch.setattr(names_store, "run_state", lambda: {"state": "idle", "cause": None, "job_id": None})
+    with Session(get_engine()) as session:
+        job = Job(kind="scan", status="running")
+        session.add(job)
+        session.commit()
+        assert native_actions._work_running() is True
+        job.status = "done"
+        session.add(job)
+        session.commit()
+    assert native_actions._work_running() is False
+
+
+def test_a_conversion_counts_while_it_runs_and_ends_either_way(tmp_path, monkeypatch):
+    from app.services import recorder
+    seen = []
+    def fake(*args):
+        seen.append(recorder.converting())
+        raise recorder.RecordingError(409, "x")
+    monkeypatch.setattr(recorder, "_convert_to_aac", fake)
+    with pytest.raises(recorder.RecordingError):
+        recorder.convert_to_aac(tmp_path, "x.wav", 192, "ffmpeg", None)
+    assert seen == [True] and recorder.converting() is False

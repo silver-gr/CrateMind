@@ -9,6 +9,7 @@ pub mod qa;
 pub mod security;
 pub mod storage;
 pub mod supervisor;
+pub mod update_flow;
 #[cfg(windows)]
 mod updates;
 
@@ -101,10 +102,24 @@ fn diagnostic(window: &tauri::WebviewWindow, allowed: &security::AllowedOrigin, 
     let _ = show_splash(window);
 }
 const QUIT_QUESTION: &str = "Ένα deck παίζει. Κλείσιμο του CrateMind;";
+/// «Εγκατάσταση τώρα» asks this only while a deck holds a track or a job runs (the owner's rule, 2026-12-08).
+fn install_question(version: &str) -> String {
+    format!("Το CrateMind θα κλείσει για να εγκατασταθεί η {} και θα ανοίξει ξανά μόνο του. Ένα deck έχει track ή τρέχει μια εργασία. Κλείσιμο τώρα;", update_flow::version_text(version))
+}
+/// Why the main window closes: the user's close, or «Εγκατάσταση τώρα» (which reopens the app after the install).
+enum Quit { Close, Install { version: String, busy: bool } }
+/// `update_install_now`'s one argument, which the backend adds: whether a scan, analysis, names run or recording
+/// conversion runs.
+fn install_busy(arguments: &serde_json::Value) -> Result<bool, String> {
+    native_actions::strict_keys(arguments, &["busy"])?;
+    arguments.get("busy").and_then(|v| v.as_bool()).ok_or_else(|| "Μη έγκυρες παράμετροι ενημέρωσης".to_string())
+}
 // One quit check at a time: a request while one runs is dropped (its close was already prevented).
 static QUIT_CHECK: AtomicBool = AtomicBool::new(false);
 // "1" while deck A or B plays; never throws. wry JSON-encodes the result, so the callback receives "\"1\"".
 const PLAYING_JS: &str = r#"(()=>{try{const f=window.__cratemindDecks;const s=typeof f==="function"?f():null;return s&&((s.A&&s.A.playing===true)||(s.B&&s.B.playing===true))?"1":"0"}catch(e){return "0"}})()"#;
+// "1" while deck A or B holds a track, playing or paused (frontend lib/deckTelemetry.ts); never throws.
+const LOADED_JS: &str = r#"(()=>{try{const f=window.__cratemindDecks;const s=typeof f==="function"?f():null;return s&&((s.A&&s.A.durationMs>0)||(s.B&&s.B.durationMs>0))?"1":"0"}catch(e){return "0"}})()"#;
 // The main window's close, as before: save the geometry, stop the supervisor (it stops the backend, then exits), hide.
 fn close_main(window: &tauri::WebviewWindow, host: &Host, data: &Path) {
     storage::save_geometry(data, window);
@@ -112,32 +127,40 @@ fn close_main(window: &tauri::WebviewWindow, host: &Host, data: &Path) {
     let _ = window.hide();
 }
 // Red button, Alt+F4, the page's caption button, «Έξοδος» and Cmd+Q: ask first only while a deck plays.
+// «Εγκατάσταση τώρα»: ask first only while a deck holds a track or a job runs; on yes the app closes, installs and reopens.
 // The eval reply and the macOS alert both run on the main thread, so the wait happens on a thread of its own.
-fn request_quit(window: tauri::WebviewWindow, host: Arc<Host>, data: PathBuf) {
+fn request_quit(window: tauri::WebviewWindow, host: Arc<Host>, data: PathBuf, why: Quit) {
     if host.stop.load(Ordering::Acquire) || QUIT_CHECK.swap(true, Ordering::AcqRel) { return; }
     std::thread::spawn(move || {
+        let (script, question, yes, busy) = match &why {
+            Quit::Close => (PLAYING_JS, QUIT_QUESTION.to_string(), "Κλείσιμο", false),
+            Quit::Install { version, busy } => (LOADED_JS, install_question(version), "Εγκατάσταση", *busy),
+        };
         let (tx, rx) = std::sync::mpsc::sync_channel(1);
-        let asked = window.eval_with_callback(PLAYING_JS, move |raw| { let _ = tx.try_send(raw == "\"1\""); }).is_ok();
+        let asked = window.eval_with_callback(script, move |raw| { let _ = tx.try_send(raw == "\"1\""); }).is_ok();
         // No answer within 1 s (startup screen, hung page): close without asking.
-        let playing = asked && rx.recv_timeout(Duration::from_secs(1)).unwrap_or(false);
-        let close = !playing || {
-            let buttons = rfd::MessageButtons::OkCancelCustom("Κλείσιμο".into(), "Άκυρο".into());
+        let held = busy || (asked && rx.recv_timeout(Duration::from_secs(1)).unwrap_or(false));
+        let close = !held || {
+            let buttons = rfd::MessageButtons::OkCancelCustom(yes.into(), "Άκυρο".into());
             // Windows (rfd without common-controls-v6) shows OK/Cancel and answers Ok.
             #[cfg(windows)]
             let answer = rfd::MessageDialog::new().set_level(rfd::MessageLevel::Warning).set_title("CrateMind")
-                .set_description(QUIT_QUESTION).set_buttons(buttons).set_parent(&window).show();
+                .set_description(question.as_str()).set_buttons(buttons).set_parent(&window).show();
             // Elsewhere the async dialog: rfd shows it from a thread of its own. The blocking one holds the main
             // thread for as long as it is open, and with it the controller, the LEDs and the window.
             #[cfg(not(windows))]
             let answer = tauri::async_runtime::block_on(rfd::AsyncMessageDialog::new().set_level(rfd::MessageLevel::Warning)
-                .set_title("CrateMind").set_description(QUIT_QUESTION).set_buttons(buttons).show());
+                .set_title("CrateMind").set_description(question.as_str()).set_buttons(buttons).show());
             match answer {
                 rfd::MessageDialogResult::Ok => true,
-                rfd::MessageDialogResult::Custom(label) => label == "Κλείσιμο",
+                rfd::MessageDialogResult::Custom(label) => label == yes,
                 _ => false,
             }
         };
-        if close { close_main(&window, &host, &data); }
+        if close {
+            if matches!(why, Quit::Install { .. }) { update_flow::RESTART.store(true, std::sync::atomic::Ordering::SeqCst); }
+            close_main(&window, &host, &data);
+        }
         QUIT_CHECK.store(false, Ordering::Release);
     });
 }
@@ -279,8 +302,6 @@ pub fn run() {
             let data = storage::app_data(app.handle()).map_err(std::io::Error::other)?;
             applog::init(&data);
             applog::note(&format!("CrateMind {} start ({} {})", env!("CARGO_PKG_VERSION"), std::env::consts::OS, std::env::consts::ARCH));
-            #[cfg(windows)]
-            updates::spawn_check(&data);
             let resources = app.path().resource_dir()?;
             let host = Arc::new(Host { stop: Arc::new(AtomicBool::new(false)), retry: AtomicBool::new(false) });
             app.manage(host.clone());
@@ -297,7 +318,7 @@ pub fn run() {
             let menu_data = data.clone();
             app.on_menu_event(move |app, event| {
                 if event.id().as_ref() == "retry" { app.state::<Arc<Host>>().retry.store(true, Ordering::Release); }
-                if event.id().as_ref() == "quit" { if let Some(window) = app.get_webview_window("main") { request_quit(window, app.state::<Arc<Host>>().inner().clone(), menu_data.clone()); } }
+                if event.id().as_ref() == "quit" { if let Some(window) = app.get_webview_window("main") { request_quit(window, app.state::<Arc<Host>>().inner().clone(), menu_data.clone(), Quit::Close); } }
                 if let Some(script) = menu_script(event.id().as_ref()) { if let Some(window) = app.get_webview_window("main") { let _ = window.eval(script); } }
             });
             let nav_hook = navigation.clone();
@@ -334,6 +355,8 @@ pub fn run() {
                             #[cfg(target_os = "macos")]
                             let _ = window.eval(titlebar_script(window.is_fullscreen().unwrap_or(false)));
                             let _ = window.eval(host_script());
+                            // The updater's state, for a page loaded after its last change.
+                            let _ = window.eval(update_flow::page_script(&update_flow::current()));
                             // First backend load of this cycle: hand off from the splash to main.
                             if !page_loaded.swap(true, Ordering::AcqRel) {
                                 let _ = window.show(); let _ = window.set_focus();
@@ -428,7 +451,7 @@ pub fn run() {
             let save_window = window.clone(); let save_data = data.clone();
             let close_host = host.clone(); let handle = app.handle().clone();
             window.on_window_event(move |event| match event {
-                tauri::WindowEvent::CloseRequested { api, .. } => { api.prevent_close(); request_quit(save_window.clone(), close_host.clone(), save_data.clone()); },
+                tauri::WindowEvent::CloseRequested { api, .. } => { api.prevent_close(); request_quit(save_window.clone(), close_host.clone(), save_data.clone(), Quit::Close); },
                 tauri::WindowEvent::Resized(_) => {
                     storage::save_geometry(&save_data, &save_window);
                     // The overlay title strip is pointless in fullscreen; tao emits Resized after the transition settles.
@@ -441,6 +464,27 @@ pub fn run() {
             // Main stays hidden until the backend page loads; the splash card covers startup.
             splash.show()?;
             let midi_thread = midi::spawn(window.clone(), host.stop.clone(), navigation.clone(), loaded.clone());
+            // The updater tells the page each change while the backend page is loaded (and the page-load hook above
+            // tells a page loaded later). The state is copied out of its lock before the eval.
+            {
+                let (publish_window, publish_origin, publish_loaded) = (window.clone(), navigation.clone(), loaded.clone());
+                let _publish = move |state: &update_flow::UpdateState| {
+                    if publish_loaded.load(Ordering::Acquire) && publish_origin.lock().is_ok_and(|g| g.is_some()) {
+                        let _ = publish_window.eval(update_flow::page_script(state));
+                    }
+                };
+                #[cfg(windows)]
+                {
+                    let switch_data = data.clone();
+                    updates::start(&data, move || storage::load_update_switch(&switch_data).unwrap_or_else(|why| {
+                        update_flow::log(&format!("automatic checks off: {why}"));
+                        false
+                    }), _publish);
+                }
+                // The Mac updater comes in a later stage: until then the shell says no updater runs here.
+                #[cfg(not(windows))]
+                update_flow::set(update_flow::UpdateState { phase: update_flow::Phase::Unavailable, ..Default::default() });
+            }
             // Experimental VST3 master host: one loopback listener for the whole run; its port goes into every init record.
             #[cfg(target_os = "macos")]
             let master = std::net::TcpListener::bind("127.0.0.1:0").ok().map(|listener| {
@@ -536,6 +580,27 @@ pub fn run() {
                                     let _ = running.send(&native_actions::result_record(&id, result));
                                     continue;
                                 }
+                                if action == "update_check_now" {
+                                    // «Έλεγχος τώρα»: wakes the updater, which checks only when idle and not within a minute.
+                                    let result = native_actions::strict_keys(&arguments, &[]).and_then(|_| {
+                                        if update_flow::wake() { Ok((false, serde_json::Value::Null)) } else { Err("Αυτή η εγκατάσταση δεν ενημερώνεται μόνη της.".into()) }
+                                    });
+                                    let _ = running.send(&native_actions::result_record(&id, result));
+                                    continue;
+                                }
+                                if action == "update_install_now" {
+                                    // «Εγκατάσταση τώρα»: answered at once (the page may be gone when the app closes), then the
+                                    // close, with a question first when a deck holds a track or a job runs. Never focuses the window.
+                                    let result = install_busy(&arguments).and_then(|busy| {
+                                        if update_flow::ready() { Ok(busy) } else { Err("Δεν υπάρχει ενημέρωση έτοιμη για εγκατάσταση.".to_string()) }
+                                    });
+                                    let _ = running.send(&native_actions::result_record(&id, result.clone().map(|_| (false, serde_json::Value::Null))));
+                                    if let Ok(busy) = result {
+                                        let version = update_flow::current().version.unwrap_or_default();
+                                        request_quit(window.clone(), host.clone(), data.clone(), Quit::Install { version, busy });
+                                    }
+                                    continue;
+                                }
                                 if action == "set_window_material" {
                                     // Answered at once and never focuses the window.
                                     let result = window_material(&arguments).and_then(|sidebar| set_window_material(&window, sidebar)).map(|_| (false, serde_json::Value::Null));
@@ -607,7 +672,20 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::{menu_screens, menu_script, splash_origin, splash_size, startup_url_for, BASE_SCREENS, SPLASH_SIZE, SPLASH_SIZE_LARGE};
+    use super::{install_busy, install_question, menu_screens, menu_script, splash_origin, splash_size, startup_url_for, BASE_SCREENS, LOADED_JS, PLAYING_JS, SPLASH_SIZE, SPLASH_SIZE_LARGE};
+    #[test]
+    fn the_install_question_names_the_version_and_its_argument_is_strict() {
+        assert_eq!(install_question("1.0.1"), "Το CrateMind θα κλείσει για να εγκατασταθεί η v1.0.1 και θα ανοίξει ξανά μόνο του. Ένα deck έχει track ή τρέχει μια εργασία. Κλείσιμο τώρα;");
+        assert!(install_question("1.0.0").contains(" η v1.0 και "));
+        assert_eq!(install_busy(&serde_json::json!({"busy": true})), Ok(true));
+        assert_eq!(install_busy(&serde_json::json!({"busy": false})), Ok(false));
+        for bad in [serde_json::json!({}), serde_json::json!({"busy": 1}), serde_json::json!({"busy": true, "x": 1}), serde_json::json!("busy")] {
+            assert!(install_busy(&bad).is_err(), "{bad}");
+        }
+        // A loaded deck is one with a length, playing or paused; the close question still asks only for a playing one.
+        assert!(LOADED_JS.contains("s.A.durationMs>0") && LOADED_JS.contains("s.B.durationMs>0") && LOADED_JS.contains("catch(e){return \"0\"}"));
+        assert!(PLAYING_JS.contains("s.A.playing===true"));
+    }
     use crate::security;
     #[test]
     fn the_startup_page_address_is_the_one_each_platform_serves() {
