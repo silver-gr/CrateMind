@@ -1,1 +1,11 @@
-{"identifier":"gr.x3lixi.cratemind.preview","productName":"CrateMind"}
+{
+  "identifier": "gr.x3lixi.cratemind.preview",
+  "productName": "CrateMind",
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEFCQUZFQTE0MTg0NjhEMTgKUldRWWpVWVlGT3F2cXdMQ2t6K1QvTFQ0YjBvc0tyMGRxOVBsMHEvVHc0RXEyZ0lZajV6L2Y1clYK",
+      "endpoints": ["https://github.com/silver-gr/CrateMind/releases/latest/download/latest.json"],
+      "requireSignedVersion": true
+    }
+  }
+}

@@ -164,15 +164,23 @@ jobs:
         run: python3 scripts/version.py check "$GITHUB_REF_NAME"
       # A release must be notarized; branch dry runs fall back to an ad-hoc DMG. Only whether each
       # secret is set reaches this step, never its value.
+      # The updater key (TAURI_SIGNING_PRIVATE_KEY and its password, repository secrets) signs the archive
+      # installed Mac apps update from; a tag without it would publish a release no Mac app can install.
       - name: Signing secrets present
         id: signing
         env:
           HAS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE_P12 != '' }}
           HAS_NOTARY: ${{ secrets.APPLE_ID != '' }}
+          HAS_UPDATER_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD != '' }}
         run: |
           echo "certificate=$HAS_CERTIFICATE" >> "$GITHUB_OUTPUT"
+          echo "updater=$HAS_UPDATER_KEY" >> "$GITHUB_OUTPUT"
           if [[ "$GITHUB_REF" == refs/tags/v* ]] && { [ "$HAS_CERTIFICATE" != true ] || [ "$HAS_NOTARY" != true ]; }; then
             echo "::error::A v* tag needs the Developer ID and notarization secrets (see docs/TAURI_DESKTOP_OPERATIONS.md)."
+            exit 1
+          fi
+          if [[ "$GITHUB_REF" == refs/tags/v* ]] && [ "$HAS_UPDATER_KEY" != true ]; then
+            echo "::error::A v* tag needs the updater signing secrets TAURI_SIGNING_PRIVATE_KEY and TAURI_SIGNING_PRIVATE_KEY_PASSWORD."
             exit 1
           fi
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
@@ -220,6 +228,9 @@ jobs:
           echo "CRATEMIND_MACOS_SIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
       - name: Preview app
         working-directory: native
+        # Only a build made here may update itself (native/src-tauri/src/update_flow.rs `release_build`); a local build never does.
+        env:
+          CRATEMIND_RELEASE_BUILD: "1"
         run: |
           bun install --frozen-lockfile
           bun run build:preview
@@ -260,14 +271,61 @@ jobs:
           xcrun stapler staple "$dmg"
           xcrun stapler validate "$dmg"
           spctl --assess --type open --context context:primary-signature -vv "$dmg"
+      # The Mac updater (tauri-plugin-updater) installs CrateMind.app from this archive: the app the DMG
+      # holds, packed with one top-level folder (the plugin drops the first path part) and no AppleDouble
+      # or extended-attribute entries, which would land in the bundle and break its seal. Not stapled:
+      # files the updater writes carry no quarantine, so Gatekeeper never reads a ticket on them.
+      - name: Updater archive
+        if: env.CRATEMIND_MACOS_SIGN_IDENTITY != '' && steps.signing.outputs.updater == 'true'
+        run: |
+          mkdir -p build/upload
+          COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata -czf build/upload/CrateMind-mac-arm64.app.tar.gz -C build/dmg CrateMind.app
+      # The signature's trusted comment carries the version (--app-version): with requireSignedVersion the
+      # app refuses an archive whose signed version is not the one latest.json announces. The .sig leaves
+      # build/upload/: its text goes into latest.json, and it is never published on its own.
+      - name: Sign the updater archive
+        if: env.CRATEMIND_MACOS_SIGN_IDENTITY != '' && steps.signing.outputs.updater == 'true'
+        working-directory: native
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          bun run tauri signer sign --app-version "$(python3 ../scripts/version.py show)" ../build/upload/CrateMind-mac-arm64.app.tar.gz
+          mkdir -p ../build/updater
+          mv ../build/upload/CrateMind-mac-arm64.app.tar.gz.sig ../build/updater/
+      # What installed Mac apps read from releases/latest/download/latest.json (never a pre-release).
+      - name: Updater manifest
+        if: env.CRATEMIND_MACOS_SIGN_IDENTITY != '' && steps.signing.outputs.updater == 'true'
+        run: |
+          python3 scripts/desktop/updater_manifest.py --version "$(python3 scripts/version.py show)" \
+            --signature build/updater/CrateMind-mac-arm64.app.tar.gz.sig --repository "$GITHUB_REPOSITORY" \
+            --out build/upload/latest.json
+      # The signature against the public key the app carries, the signed version against latest.json's and
+      # the unpacked Info.plist's, the unpacked tree against the DMG's app, then codesign, Gatekeeper and the
+      # hidden ids on it. UNKNOWN (exit 2, a missing tool or input) fails the job too.
+      - name: Updater archive proof
+        if: env.CRATEMIND_MACOS_SIGN_IDENTITY != '' && steps.signing.outputs.updater == 'true'
+        run: |
+          brew install minisign
+          python3 scripts/desktop/check_updater_archive.py --archive build/upload/CrateMind-mac-arm64.app.tar.gz \
+            --signature build/updater/CrateMind-mac-arm64.app.tar.gz.sig --manifest build/upload/latest.json \
+            --app build/dmg/CrateMind.app --work "$RUNNER_TEMP/updater-proof"
       - name: Remove the signing keychain
         if: always() && steps.signing.outputs.certificate == 'true'
         run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
+      # The DMG, and with the updater key the archive and latest.json; a tag publishes all three (rc tags
+      # too: releases/latest/download never points at a pre-release).
+      - name: Files to upload
+        run: |
+          mkdir -p build/upload
+          cp build/CrateMind-mac-arm64.dmg build/upload/
+          test ! -e build/upload/CrateMind-mac-arm64.app.tar.gz.sig
+          ls -la build/upload
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: cratemind-macos-arm64
           if-no-files-found: error
-          path: build/CrateMind-mac-arm64.dmg
+          path: build/upload/
   release:
     # windows-x64 includes the Windows proof: no proof, no release.
     needs: [checks, windows-x64, macos-arm64]
