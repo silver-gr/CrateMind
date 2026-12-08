@@ -8,6 +8,8 @@
   <img src="media-assets/cratemind-symbol.svg" alt="Το σύμβολο του CrateMind" width="96">
 </p>
 
+![Το «Χτίσιμο set»: αριστερά τα υποψήφια tracks, στη μέση το set με τη μετάβαση ανάμεσα σε κάθε δύο tracks, δεξιά η αφήγηση και οι καμπύλες του set, κάτω τα δύο decks και ο mixer](docs/images/set-builder.jpg)
+
 ## Για ποιον είναι
 
 - Για κάθε DJ στο σπίτι. Φτιάχτηκε για psytrance (υποείδη, εύρη BPM, ενέργεια που κρίνεται μέσα στο είδος του track), αλλά δουλεύει και για house, techno, trance, drum & bass, downtempo και ό,τι άλλο έχεις.
@@ -73,6 +75,36 @@
 - **Δύο decks και mixer:** EQ, φίλτρο, Sync, key lock, loops, hot cues, quantize, 66 εφέ, κυματομορφές με beatgrid, Auto Gain, limiter ασφαλείας και Maximizer στο master, και εγγραφή του master σε WAV ή AAC.
 
 Η πλήρης λίστα, με τα ονόματα των κουμπιών και των ρυθμίσεων: [`docs/FEATURES.md`](docs/FEATURES.md). Οι όροι της εφαρμογής σε απλά ελληνικά: «Λεξικό όρων», μέσα στην εφαρμογή (⌘K ή Ctrl+K, και γράψε «λεξικό»).
+
+## Πώς φαίνεται
+
+**«Αρχεία» και η καρτέλα «Track».** Κάθε track με την κατάστασή του. Δεξιά: key, BPM, ένταση (LUFS), αν είναι έτοιμο για mix, το υποείδος, και η «Αξιολόγηση track» σε ζώνες που αποθηκεύονται με ένα πάτημα.
+
+<p>
+  <img src="docs/images/library.jpg" alt="Τα «Αρχεία»: tracks με εξώφυλλο, καλλιτέχνη και την κατάστασή τους" width="317">
+  <img src="docs/images/track-card.jpg" alt="Η καρτέλα «Track» με key, BPM, LUFS, υποείδος και την «Αξιολόγηση track»" width="300">
+</p>
+
+**Οι κυματομορφές των δύο decks,** με beatgrid, αριθμούς bars και τη δομή του track («Break», «Μπάσο»). Από κάτω τα στοιχεία κάθε deck και οι προβολές των «Αρχείων».
+
+![Οι δύο κυματομορφές με beatgrid και δομή, η σειρά με BPM, key και χρόνο κάθε deck, και οι προβολές των «Αρχείων»](docs/images/deck-lanes.jpg)
+
+**Decks και mixer.** Εδώ τα pads του Deck A πηγαίνουν 4 έως 32 bars πίσω ή μπροστά, και του Deck B βαθμολογούν το track που παίζει (ενέργεια και μελωδία).
+
+![Τα δύο decks με τα pads τους και ο mixer ανάμεσά τους](docs/images/decks-mixer.jpg)
+
+**Το «Χτίσιμο set» σε εστίαση:** μόνο το set και τα decks, με τη μετάβαση και τη διαφορά BPM ανάμεσα σε κάθε δύο tracks.
+
+![Το «Χτίσιμο set» χωρίς πλαϊνά panels, με τα δύο decks να παίζουν](docs/images/set-focus.jpg)
+
+**Υποείδη, εφέ και ένταση.** Τα υποείδη του psytrance με το εύρος BPM και μια περιγραφή, η λίστα των εφέ με αναζήτηση, και η «Ένταση ακρόασης» με Maximizer, Auto Gain και limiter.
+
+<p>
+  <img src="docs/images/subgenres.jpg" alt="Η λίστα των υποειδών, με εύρος BPM και περιγραφή" width="280">
+  <img src="docs/images/fx-list.jpg" alt="Η λίστα των εφέ ενός deck, με αναζήτηση" width="322">
+</p>
+
+![Η «Ένταση ακρόασης»: Maximizer με στόχο έντασης και οροφή, μετρητής στάθμης, Auto Gain και Audio Limiter](docs/images/listening-level.jpg)
 
 ## Όρια
 
