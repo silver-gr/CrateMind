@@ -1,16 +1,19 @@
 /** React Bits / David Haz. Adapted from 5427a690fb5f489113f83cbfbde0f29e7f345e0c.
  * https://github.com/DavidHDev/react-bits/blob/5427a690fb5f489113f83cbfbde0f29e7f345e0c/src/ts-default/Backgrounds/LineSpiral/LineSpiral.tsx
  * License: MIT + Commons Clause; see REACT_BITS_LICENSE.txt.
- * CrateMind: bounded DPR, 30fps cap, ready signal, initialization failure surfaced to fallback.
+ * CrateMind: bounded DPR, 30fps cap, ready signal, initialization failure surfaced to fallback; `beat` (2026-12-09, the
+ * owner's: "simulate a mouse click on each beat of the playing music … move it around a bit so the epicentre is not always
+ * the same"): a click's burst on each beat the callback reports, from a point that wanders (`./beatPulses.ts`).
  */
 'use client';
 
 import { useEffect, useRef, useState, type HTMLAttributes } from 'react';
 
+import { BEAT_SURGE, beatOrigin, beatStep, type BeatReading } from './beatPulses';
 import './LineSpiral.css';
 
 const MAX_COLORS = 8;
-const MAX_PULSES = 3;
+const MAX_PULSES = 6;
 const MAX_LAYERS = 4;
 const MAX_RENDER_DIM = 2400;
 const BLOOM_LEVELS = 4;
@@ -48,6 +51,8 @@ export interface LineSpiralProps extends HTMLAttributes<HTMLDivElement> {
   lightMode?: boolean;
   paused?: boolean;
   dpr?: number;
+  /** Read once a drawn frame: where the music's beat stands, or null when nothing plays. Each new beat bursts as a click does. */
+  beat?: () => BeatReading | null;
 }
 
 type ProgramName = 'scene' | 'down' | 'shrink' | 'blur' | 'up' | 'composite';
@@ -62,7 +67,8 @@ type Level = { a: Target; b: Target };
 
 type Targets = { key: string; scene: Target; levels: Level[] };
 
-type Pulse = { start: number };
+/** A burst: a click's starts at the spiral's centre, a beat's at `at` (shader units) with `power` of a click's strength. */
+type Pulse = { start: number; at?: { x: number; y: number }; power?: number };
 
 const VERTEX = `#version 300 es
 void main() {
@@ -93,6 +99,7 @@ uniform float uSeed;
 uniform vec3 uColors[${MAX_COLORS}];
 uniform float uColorCount;
 uniform vec4 uPulses[${MAX_PULSES}];
+uniform vec2 uPulseAt[${MAX_PULSES}];
 uniform vec4 uCursor;
 uniform vec2 uDrag;
 uniform float uIntro;
@@ -136,12 +143,14 @@ vec3 strand(float k, float d, float layer, float depth, float halfWidth, float e
   return tone * body * (strength * streak * reveal + head * 2.5);
 }
 
-float pulses(float lz) {
+// x: the ring's log depth, y: its strength, z: 1 when it starts at uPulseAt[k] (a beat) instead of the centre, w: alive.
+float pulses(float lz, vec2 screen, float radius) {
   float lift = 0.0;
   for (int k = 0; k < ${MAX_PULSES}; k++) {
     vec4 pulse = uPulses[k];
     if (pulse.w <= 0.0) continue;
-    float band = lz - pulse.x;
+    float at = pulse.z > 0.5 ? log(radius * uFocal / max(length(screen - uPulseAt[k]), 1e-3)) : lz;
+    float band = at - pulse.x;
     lift += pulse.y * exp(-band * band / 0.05);
   }
   return lift;
@@ -181,7 +190,7 @@ void main() {
     float halfWidth = uWidth * r / radius / px;
     float soft = uBlur * 0.016 * max(log(1.6 / depth), 0.0) / px;
     float edge = sqrt(soft * soft + 0.36);
-    float lift = pulses(lz);
+    float lift = pulses(lz, screen, radius);
     float weight = far * dense * mix(1.0, 0.55, share) * cursor;
     vec3 lit = strand(nearest, abs(offset) * gap, layer, depth, halfWidth, edge, lz);
     lit += strand(nearest + sign(offset), (1.0 - abs(offset)) * gap, layer, depth, halfWidth, edge, lz);
@@ -323,6 +332,7 @@ const PROGRAMS: Record<ProgramName, { source: string; uniforms: string[] }> = {
       'uColors',
       'uColorCount',
       'uPulses',
+      'uPulseAt',
       'uCursor',
       'uDrag',
       'uIntro',
@@ -418,6 +428,7 @@ const LineSpiral = ({
   lightMode = false,
   paused = false,
   dpr,
+  beat,
   className = '',
   ...rest
 }: LineSpiralProps) => {
@@ -455,7 +466,8 @@ const LineSpiral = ({
     clickBurst,
     lightMode,
     paused,
-    dpr
+    dpr,
+    beat
   };
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
@@ -514,6 +526,7 @@ const LineSpiral = ({
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     const colorData = new Float32Array(MAX_COLORS * 3);
     const pulseData = new Float32Array(MAX_PULSES * 4);
+    const pulseAtData = new Float32Array(MAX_PULSES * 2);
     const state = {
       travel: 2,
       spin: 0,
@@ -534,7 +547,10 @@ const LineSpiral = ({
       trail: { x: 0, y: 0 },
       drag: { x: 0, y: 0 },
       surge: 0,
-      pulses: [] as Pulse[]
+      pulses: [] as Pulse[],
+      /** The last whole beat the `beat` callback reported (null: nothing playing), and how many beats have burst. */
+      beatIndex: null as number | null,
+      beats: 0
     };
     let raf = 0;
     let last = 0;
@@ -671,14 +687,21 @@ const LineSpiral = ({
       gl.uniform3fv(u.uColors, colorData);
       gl.uniform1f(u.uColorCount, state.colorCount);
       pulseData.fill(0);
+      pulseAtData.fill(0);
       state.pulses.forEach((pulse, index) => {
         const age = state.clock - pulse.start;
         const life = 1 - age / PULSE_SECONDS;
         pulseData[index * 4] = Math.log(reach) - age * 1.9;
-        pulseData[index * 4 + 1] = 6 * life * life;
+        pulseData[index * 4 + 1] = 6 * life * life * (pulse.power ?? 1);
+        if (pulse.at) {
+          pulseData[index * 4 + 2] = 1;
+          pulseAtData[index * 2] = pulse.at.x;
+          pulseAtData[index * 2 + 1] = pulse.at.y;
+        }
         pulseData[index * 4 + 3] = 1;
       });
       gl.uniform4fv(u.uPulses, pulseData);
+      gl.uniform2fv(u.uPulseAt, pulseAtData);
       const lens = state.cursor.glow * Math.min(0.3, 0.12 * s.mouseStrength);
       const lift = state.cursor.glow * s.mouseStrength * (0.25 + 0.45 * state.cursor.energy);
       gl.uniform4f(u.uCursor, state.cursor.x, state.cursor.y, lift, lens);
@@ -809,6 +832,14 @@ const LineSpiral = ({
         state.wave += dt * (0.45 + Math.abs(s.speed) * 0.2);
         state.streak += dt * (0.8 + state.surge * 2);
         state.pulses = state.pulses.filter(pulse => state.clock - pulse.start < PULSE_SECONDS);
+        const step = beatStep(state.beatIndex, s.beat?.() ?? null);
+        state.beatIndex = step.index;
+        if (step.fire) {
+          state.surge = Math.min(1.5, state.surge + BEAT_SURGE * step.power);
+          state.pulses.push({ start: state.clock, at: beatOrigin(state.beats, state.width / state.height), power: step.power });
+          state.beats += 1;
+          while (state.pulses.length > MAX_PULSES) state.pulses.shift();
+        }
       } else if (state.intro < INTRO_SECONDS) {
         state.intro = INTRO_SECONDS + 2;
       }

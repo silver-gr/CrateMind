@@ -18,6 +18,10 @@ const MARK_SCALE = 0.86;
 const MARK_GLOW = 0.55;
 /* A crisp tube: at the component's 0.25 the symbol's bars and nodes ran together. */
 const MARK_SOFTNESS = 0.05;
+/* The mark's own hover (the owner, 2026-12-09: "every 20 seconds simulate the hover effect moving around the logo
+   triggering the effect over 7s fading off by moving away from the logo"): a tour every 20 s, 7 s long. */
+export const MARK_TOUR_EVERY_S = 20;
+export const MARK_TOUR_S = 7;
 
 /**
  * The neon look per theme: the resting ink and its strength (the plain mark's 7% and 5%), how strong the lit part is, and
@@ -37,8 +41,8 @@ const NEON: Record<Theme, { ink: string; rest: number; lit: number; colors: stri
  *
  * Since later that day (the owner: "do something sexier … some react bits show-y stuff") it is a neon tube
  * (components/ui/NeonLogo.tsx, React Bits): the same faint ink at rest, lit in the brand's colours around the pointer
- * while it is over the mark's box, with one flare across it when the mark first appears. It draws a frame only while
- * something moves. The plain mark, drawn from `/logo-mark.svg` as a mask (index.css `.cm-page-mark`), stands in until the
+ * while it is over the mark's box, with one flare across it when the mark first appears, and every 20 seconds its own
+ * pointer circles it for 7 seconds and moves away (2026-12-09). It draws a frame only while something moves. The plain mark, drawn from `/logo-mark.svg` as a mask (index.css `.cm-page-mark`), stands in until the
  * chunk loads and where WebGL2 is missing.
  */
 export function PageMark() {
@@ -58,7 +62,8 @@ export function PageMark() {
         {plain ? still : (
           <Suspense fallback={still}>
             <NeonLogo src="/logo-mark.svg" scale={MARK_SCALE} baseColor={neon.ink} colors={neon.colors} opacity={neon.lit} restOpacity={neon.rest / neon.lit}
-              radius={MARK_GLOW} softness={MARK_SOFTNESS} idle="none" igniteOnClick={false} igniteOnShow onUnsupported={() => setPlain(true)} />
+              radius={MARK_GLOW} softness={MARK_SOFTNESS} idle="none" igniteOnClick={false} igniteOnShow tourEvery={MARK_TOUR_EVERY_S} tourSeconds={MARK_TOUR_S}
+              onUnsupported={() => setPlain(true)} />
           </Suspense>
         )}
       </div>

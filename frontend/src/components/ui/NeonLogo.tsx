@@ -16,6 +16,11 @@
  * - Reduced motion also follows the app's own switch (`data-reduce-motion` on <html>), not only the system's.
  * - Nothing in it is positioned (upstream: a relative box with an absolute canvas): a positioned box paints over its
  *   unpositioned siblings, and the page mark must stay under the page that shares its grid cell.
+ * - `tourEvery` / `tourSeconds` (2026-12-09, the owner's: "every 20 seconds simulate the hover effect moving around the
+ *   logo triggering the effect over 7s fading off by moving away from the logo"): every `tourEvery` seconds a pointer of
+ *   its own comes in, circles the logo for `tourSeconds` (`tourPoint`) and moves away, lighting it as a real pointer does.
+ *   A timer, not a frame loop, waits between tours; none starts while the page is hidden, under reduced motion or while
+ *   the real pointer is over the box, and the real pointer takes over from one under way.
  */
 import { useEffect, useRef, useState, type HTMLAttributes } from 'react';
 
@@ -50,6 +55,10 @@ export interface NeonLogoProps extends HTMLAttributes<HTMLDivElement> {
   opacity?: number;
   restOpacity?: number;
   igniteOnShow?: boolean;
+  /** Seconds from one tour of the logo's own pointer to the next (0: none). Read when the component mounts. */
+  tourEvery?: number;
+  /** How long a tour lasts, from coming in to having left. */
+  tourSeconds?: number;
   onUnsupported?: () => void;
   dpr?: number;
 }
@@ -142,6 +151,26 @@ const UNIFORMS = [
 ];
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+const smoothstep = (t: number) => t * t * (3 - 2 * t);
+
+/**
+ * Where the logo's own pointer stands at share `u` (0 to 1) of a tour, in the box's CSS pixels ([centre x, centre y, width,
+ * height]), and the light it asks for: in from outside the logo's middle over the first 15%, a turn and a quarter round it
+ * (a little wobble so it does not trace one ellipse), then out and away over the last 22%, dimming as it goes.
+ */
+export function tourPoint(u: number, [cx, cy, bw, bh]: Box): { x: number; y: number; want: number } {
+  const t = clamp(u, 0, 1);
+  const angle = Math.PI * (-0.75 + 2.5 * t);
+  const enter = smoothstep(clamp(t / 0.15, 0, 1));
+  const leave = smoothstep(clamp((t - 0.78) / 0.22, 0, 1));
+  const reach = (1.9 - 0.9 * enter + 1.5 * leave) * (1 + 0.08 * Math.sin(t * Math.PI * 7));
+  return {
+    x: cx + Math.cos(angle) * bw * 0.34 * reach,
+    y: cy + Math.sin(angle) * bh * 0.3 * reach,
+    want: t >= 1 ? 0 : 1 - 0.7 * leave,
+  };
+}
 
 const num = (value: unknown, fallback: number) => {
   const parsed = Number(value);
@@ -390,6 +419,8 @@ const NeonLogo = ({
   opacity = 1,
   restOpacity = 1,
   igniteOnShow = false,
+  tourEvery = 0,
+  tourSeconds = 7,
   onUnsupported,
   dpr,
   className = '',
@@ -422,6 +453,8 @@ const NeonLogo = ({
     opacity: clamp(num(opacity, 1), 0, 1),
     restOpacity: clamp(num(restOpacity, 1), 0, 1),
     igniteOnShow,
+    tourEvery: Math.max(0, num(tourEvery, 0)),
+    tourSeconds: clamp(num(tourSeconds, 7), 1, 60),
     dpr
   };
   const unsupportedRef = useRef(onUnsupported);
@@ -530,7 +563,9 @@ const NeonLogo = ({
       release: 1,
       anchor: null as Point | null,
       ignite: false,
-      flare: null as { x: number; y: number; age: number } | null
+      flare: null as { x: number; y: number; age: number } | null,
+      /** The logo's own pointer, `age` seconds into a tour (null between tours). */
+      tour: null as { age: number } | null
     };
     let raf = 0;
     let last = 0;
@@ -720,7 +755,17 @@ const NeonLogo = ({
         hand.ty = pointer.y;
         state.anchor = { x: hand.x, y: hand.y };
         state.release = 0;
+        state.tour = null;
         want = 1;
+      } else if (state.tour) {
+        state.tour.age += dt;
+        const r = state.ratio || 1;
+        const [cx, cy, bw, bh] = state.box;
+        const spot = tourPoint(state.tour.age / s.tourSeconds, [cx / r, cy / r, bw / r, bh / r]);
+        hand.tx = spot.x;
+        hand.ty = spot.y;
+        want = spot.want;
+        if (state.tour.age >= s.tourSeconds) state.tour = null;
       } else if (drifting) {
         state.drift += dt * s.speed;
         state.release = Math.min(1, state.release + dt / 1.4);
@@ -760,6 +805,7 @@ const NeonLogo = ({
         Math.abs(hand.tx - hand.x) > 0.05 ||
         Math.abs(hand.ty - hand.y) > 0.05 ||
         Boolean(state.flare) ||
+        Boolean(state.tour) ||
         state.ignite ||
         drifting;
       if (settling) raf = requestAnimationFrame(frame);
@@ -810,6 +856,15 @@ const NeonLogo = ({
       wake();
     };
 
+    const startTour = () => {
+      if (reduce || !visible || document.hidden || lost || state.pointer.inside || !state.shape || state.tour || state.growing) return;
+      if (state.box[2] <= 0) return;
+      state.tour = { age: 0 };
+      wake();
+    };
+    const tourEvery = settingsRef.current.tourEvery;
+    const tourTimer = tourEvery > 0 && !reduce ? window.setInterval(startTour, tourEvery * 1000) : 0;
+
     const onVisibility = () => {
       last = 0;
       wake();
@@ -852,6 +907,7 @@ const NeonLogo = ({
     return () => {
       alive = false;
       cancelAnimationFrame(raf);
+      window.clearInterval(tourTimer);
       wakeRef.current = null;
       resizeObserver.disconnect();
       intersection.disconnect();

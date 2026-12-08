@@ -3,6 +3,7 @@ import { DEFAULT_PREFS, usePref } from "../../lib/prefs";
 import { useTheme } from "../../lib/theme";
 import { AIRY_BACKGROUNDS, QUIET_BACKGROUNDS, VIVID_BACKGROUNDS, isBackgroundId, type BackgroundId } from "../backgrounds/backgrounds";
 import grainUrl from "../backgrounds/grain.png";
+import { playingBeat } from "../backgrounds/beatPulses";
 import "../backgrounds/Backgrounds.css";
 
 // The default, Quiet Void, is plain CSS (QuietBackground below): nothing is downloaded, no WebGL context is made and no
@@ -70,8 +71,8 @@ function SelectedRenderer({ background, light }: { background: BackgroundId; lig
     case "waves": return <Waves lineColor="#1610b9" accentColor={light ? "#65a30d" : "#84cc16"} spacing={6} amplitude={40} twist={0.65} speed={1.6} mouseRadius={175} mouseStrength={1} lineWidth={2.75} rotation={61} scale={0.45} variation={8} bounce={0.65} fade={0.1} lightMode={light} dpr={1} />;
     // Heatwave: the «mirage» preset in the app's colours, as supplied; pointer and click waves on (window listeners, so controls still get every click).
     case "heatwave": return <Heatwave colors={["#7b15d4", "#b37bff", "#00e0f5", "#0057dc"]} source="bottom" spacing={0.6} spread={1} heat={1} speed={0.5} mouseInteraction clickWave stretch={1.4} sharpness={1.6} shimmer={1} dpr={1} />;
-    // Line Spiral: the upstream «aurora» preset.
-    case "line-spiral": return <LineSpiral colors={["#eafff7", "#4ff0c0", "#2f7bff"]} colorSpread={1.6} lines={6} streaks={0.8} lightMode={light} dpr={1} />;
+    // Line Spiral: the upstream «aurora» preset; each beat of the playing deck bursts as a click does, from a wandering point.
+    case "line-spiral": return <LineSpiral colors={["#eafff7", "#4ff0c0", "#2f7bff"]} colorSpread={1.6} lines={6} streaks={0.8} lightMode={light} dpr={1} beat={playingBeat} />;
     case "soft-aurora": return <SoftAurora color1="#06b6d4" color2="#b9e54c" speed={0.35} scale={1.5} brightness={0.8} noiseFrequency={4.5} noiseAmplitude={3.5} bandHeight={0.45} bandSpread={0.6} octaveDecay={0.36} layerOffset={0.75} colorSpeed={1} enableMouseInteraction={false} mouseInfluence={0.1} lightMode={light} />;
     case "balatro": return <Balatro pixelSize={0} crt={1} color1="#6366f1" color2="#0098ff" clickSwirl={false} mouseInteraction={false} contrast={5} speed={1.2} swirl={0.19} scale={0.95} lighting={0.6} rotationSpeed={-0.3} lightMode={light} maxDevicePixelRatio={1} />;
     // Neon Aurora: the Aurora profile in the app's own colours (night, violet, cyan, pale chartreuse), shown fuller than
