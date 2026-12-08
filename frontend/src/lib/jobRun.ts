@@ -95,8 +95,8 @@ export function announceJobEnd(job: Pick<Job, "id" | "kind" | "status" | "messag
   if (job.status === "error") toast.error(translateJobError(job.error, `${jobKindLabel(job.kind)}: Απέτυχε`), options);
   else {
     const text = job.message ? translateJobMessage(job.message) : `${jobKindLabel(job.kind)}: Ολοκληρώθηκε`;
-    // The djay import's result is a line of counts: its numbers stand out, as in the Traktor import's toast.
-    (wasStopped(job) ? toast.info : toast.success)(job.kind === "djay_import" && job.message ? createElement(CountText, { text }) : text, options);
+    // A job's result is a line of counts: its numbers stand out, as in the Traktor import's toast.
+    (wasStopped(job) ? toast.info : toast.success)(job.message ? createElement(CountText, { text }) : text, options);
   }
 }
 
