@@ -191,6 +191,11 @@ def tree_of_archive(archive: Path) -> tuple[list[str], dict[str, tuple]]:
                     entry = ("dir", mode, None)
                 elif member.issym():
                     entry = ("link", mode, member.linkname)
+                elif member.issparse():
+                    # The plugin's tar crate cannot read a PAX sparse entry: it would write the file under
+                    # GNUSparseFile.0/ with the sparse map as its bytes, and the bundle's seal would break.
+                    problems.append(f"sparse entry {member.name!r} (the plugin cannot unpack it)")
+                    continue
                 elif member.isreg():
                     digest = hashlib.sha256()
                     with tar.extractfile(member) as handle:

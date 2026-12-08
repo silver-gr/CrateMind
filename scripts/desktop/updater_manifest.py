@@ -62,12 +62,15 @@ def signature_text(raw: str) -> str:
 def rfc3339(value: str | None) -> str:
     if value is None:
         return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    # The plugin parses with time's Rfc3339, stricter than fromisoformat: a full date, "T", seconds and a zone.
+    if not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)", value):
+        if re.fullmatch(r"\d{4}-\d\d-\d\d[T ]\d\d:\d\d(:\d\d(\.\d+)?)?", value):
+            raise BadValue(f"pub_date {value!r} has no time zone (RFC 3339 needs one)")
+        raise BadValue(f"pub_date {value!r} is not RFC 3339 (YYYY-MM-DDTHH:MM:SS with Z or an offset)")
     try:
-        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        datetime.fromisoformat(value.replace("Z", "+00:00"))
     except ValueError as error:
         raise BadValue(f"pub_date {value!r} is not RFC 3339: {error}") from error
-    if parsed.tzinfo is None:
-        raise BadValue(f"pub_date {value!r} has no time zone (RFC 3339 needs one)")
     return value
 
 

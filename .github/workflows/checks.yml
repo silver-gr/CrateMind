@@ -32,8 +32,8 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
-      - name: Media tools the waveform and loudness tests decode with
-        run: brew install ffmpeg chromaprint
+      - name: Media tools the waveform and loudness tests decode with, and minisign for the updater proof's tests
+        run: brew install ffmpeg chromaprint minisign
       - name: Backend tests
         working-directory: backend
         run: |

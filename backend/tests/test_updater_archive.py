@@ -141,6 +141,10 @@ def test_the_manifest_s_own_date_is_rfc_3339_utc():
 @pytest.mark.parametrize("args,why", [(["--version", "1.0"], "version"), (["--version", "v1.0.0"], "version"),
                                       (["--pub-date", "2026-12-08 10:00"], "time zone"),
                                       (["--pub-date", "yesterday"], "RFC 3339"),
+                                      # fromisoformat takes these; the plugin's Rfc3339 parser refuses them.
+                                      (["--pub-date", "20261208T100000Z"], "RFC 3339"),
+                                      (["--pub-date", "2026-12-08 10:00:00Z"], "RFC 3339"),
+                                      (["--pub-date", "2026-12-08T10:00Z"], "RFC 3339"),
                                       (["--repository", "not a repo"], "repository")])
 def test_a_bad_value_writes_nothing(tmp_path, capsys, args, why):
     sig = tmp_path / "a.sig"
@@ -217,11 +221,38 @@ def test_the_ci_s_tar_command_writes_no_apple_double_entries(tmp_path):
     (entry("._CrateMind.app"), "one top-level"),
     (entry("CrateMind.app/../../evil"), "unsafe"),
     (entry("CrateMind.app/Contents/fifo", kind=tarfile.FIFOTYPE), "neither"),
+    # The plugin's entry.unpack resolves a hard link's target from the current folder, not the bundle.
+    (entry("CrateMind.app/Contents/hard", kind=tarfile.LNKTYPE), "neither"),
 ])
 def test_an_entry_the_plugin_would_misplace_is_refused(tmp_path, extra, needle):
     app = make_app(tmp_path / "dmg")
     problems = archive_problems(app, pack(app, tmp_path / "a.tar.gz", extra=[extra]))
     assert any(needle in problem for problem in problems), problems
+
+
+@needs_codesign
+def test_a_sparse_file_is_packed_plainly_by_the_ci_s_command_and_refused_from_plain_tar(tmp_path):
+    """bsdtar reads holes by default and writes a PAX GNU sparse 1.0 entry, which the plugin's tar crate
+    would unpack as GNUSparseFile.0/<file> holding the sparse map. The CI's command must write a plain entry,
+    and the proof must refuse a sparse one whatever tar wrote."""
+    app = make_app(tmp_path / "dmg")
+    with open(app / "Contents/Resources/holey", "wb") as handle:
+        handle.write(b"a")
+        handle.seek(8 * 1024 * 1024)
+        handle.write(b"b")
+    command = re.search(r"COPYFILE_DISABLE=1 (tar [^\n]+)", WORKFLOW).group(1).split()
+    archive = tmp_path / "ci.tar.gz"
+    command = [str(archive) if part.endswith(".app.tar.gz") else str(tmp_path / "dmg") if part == "build/dmg" else part
+               for part in command]
+    subprocess.run(command, env=dict(os.environ, COPYFILE_DISABLE="1"), check=True)
+    assert archive_problems(app, archive) == []
+    plain = tmp_path / "plain.tar.gz"
+    subprocess.run(["tar", "--no-xattrs", "--no-mac-metadata", "-czf", str(plain), "-C", str(tmp_path / "dmg"),
+                    "CrateMind.app"], env=dict(os.environ, COPYFILE_DISABLE="1"), check=True)
+    with tarfile.open(plain) as tar:
+        if not any(member.issparse() for member in tar):
+            pytest.skip("this file system or tar wrote no sparse entry, so the refusal cannot be measured here")
+    assert any("sparse entry" in problem for problem in proof.tree_of_archive(plain)[0])
 
 
 def test_a_leading_dot_folder_is_refused(tmp_path):
@@ -426,7 +457,7 @@ def test_the_mac_job_builds_signs_writes_and_proves_the_archive_after_the_dmg_an
     places = [job.index(marker) for marker in order]
     assert places == sorted(places)
     archive = _step(job, "Updater archive")
-    assert "COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata -czf build/upload/CrateMind-mac-arm64.app.tar.gz -C build/dmg CrateMind.app" in archive
+    assert "COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata --no-read-sparse -czf build/upload/CrateMind-mac-arm64.app.tar.gz -C build/dmg CrateMind.app" in archive
     sign = _step(job, "Sign the updater archive")
     assert '--app-version "$(python3 ../scripts/version.py show)"' in sign
     assert "mv ../build/upload/CrateMind-mac-arm64.app.tar.gz.sig ../build/updater/" in sign

@@ -155,8 +155,8 @@ jobs:
           path: ${{ runner.temp }}/windows-proof/evidence
   macos-arm64:
     runs-on: macos-15
-    # The signing secrets are given only to the two steps that use them (certificate import,
-    # notarization), never to the job, so no other step or action sees them.
+    # The signing secrets are given only to the three steps that use them (certificate import,
+    # notarization, the updater archive's signature), never to the job, so no other step or action sees them.
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Check tag matches version files and changelog
@@ -279,7 +279,7 @@ jobs:
         if: env.CRATEMIND_MACOS_SIGN_IDENTITY != '' && steps.signing.outputs.updater == 'true'
         run: |
           mkdir -p build/upload
-          COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata -czf build/upload/CrateMind-mac-arm64.app.tar.gz -C build/dmg CrateMind.app
+          COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata --no-read-sparse -czf build/upload/CrateMind-mac-arm64.app.tar.gz -C build/dmg CrateMind.app
       # The signature's trusted comment carries the version (--app-version): with requireSignedVersion the
       # app refuses an archive whose signed version is not the one latest.json announces. The .sig leaves
       # build/upload/: its text goes into latest.json, and it is never published on its own.
