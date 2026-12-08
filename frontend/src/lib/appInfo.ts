@@ -19,7 +19,7 @@ export function shortVersion(version: string): string {
  * is still 0.10.0. Set it to null for the release; from then on the wordmark shows the build's own version.
  * `tests/wordmarkVersion.test.ts` fails once package.json holds a stable 1.0.0 or later while this is still set.
  */
-export const WORDMARK_VERSION_OVERRIDE: string | null = "1.0.0-rc.1";
+export const WORDMARK_VERSION_OVERRIDE: string | null = null;
 export const WORDMARK_VERSION = shortVersion(WORDMARK_VERSION_OVERRIDE ?? APP_VERSION);
 
 /**
