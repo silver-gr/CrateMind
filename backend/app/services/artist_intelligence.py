@@ -331,6 +331,9 @@ def enrich_artist_profiles(
                 session.commit()
                 continue
             payload, name, keep_old = prepared
+            # Commit the review _prepare opened or reset before the call starts, so another session (a
+            # confirmation made while the provider works) finds it; the call itself never reads the database.
+            session.commit()
             until = min(monotonic() + ARTIST_CALL_DEADLINE_S, deadline)
             inflight[_start_research(payload)] = _Call(artist_id, name, keep_old, until)
             progress()

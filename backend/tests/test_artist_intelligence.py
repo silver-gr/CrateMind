@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import threading
+from concurrent.futures import wait
 from datetime import UTC, datetime
 
 import pytest
@@ -83,6 +84,18 @@ def test_confirmed_and_placeholder_artists_never_reach_provider(db, monkeypatch,
     def forbidden(_): raise AssertionError("Provider called for protected artist")
     monkeypatch.setattr(artist_genre_research, "research_artist", forbidden)
     assert core(artist_intelligence.enrich_artist_profiles(db, **mode)) == {"processed": 0, "updated": 0, "failed": 0, "stopped": False, "remaining": 0}
+
+
+def test_the_review_is_committed_before_the_provider_call_starts(db, monkeypatch):
+    # The call's thread can run before the job thread goes on (CI, 2026-12-08): another session must already find
+    # the review _prepare opened. Forcing that order made the next test fail every time before the fix.
+    start = artist_intelligence._start_research
+    def call_finishes_first(payload):
+        future = start(payload)
+        wait([future])
+        return future
+    monkeypatch.setattr(artist_intelligence, "_start_research", call_finishes_first)
+    test_confirmation_while_searching_wins_over_in_flight_result(db, monkeypatch)
 
 
 def test_confirmation_while_searching_wins_over_in_flight_result(db, monkeypatch):
