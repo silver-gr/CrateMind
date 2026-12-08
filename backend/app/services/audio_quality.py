@@ -53,11 +53,11 @@ MIN_SECONDS = 10.0           # less audio than this gives no verdict ("unknown")
 # numbers and the method are in .omc/research/night-2026-12-09/quality/REPORT.md).
 # Where LAME's low-pass puts the wall for a CBR bit rate, read from the fixtures (kbps -> Hz).
 ENCODER_WALLS = {128: 16_624, 160: 17_313, 192: 18_691, 256: 19_380, 320: 20_069}
-TRANSCODE_MARGIN_HZ = 1_000  # a lossy file whose wall is this far under its claim's was made from a smaller file
+TRANSCODE_MARGIN_HZ = 1_500  # a lossy file whose wall is this far under its claim's was made from a smaller file
 LOSSLESS_WALL_HZ = 19_000    # a lossless file with a wall under this was made from a lossy one
 LOW_KBPS = 192               # a lossy file under this bit rate is honest but low
 LOW_WALL_HZ = 16_000         # and so is any file whose wall stands under this
-CLIPPED_PER_MIN = 60.0       # clipping events per minute that make a file "clipped"
+CLIPPED_PER_MIN = 200.0      # clipping events per minute that make a file "clipped"
 DAMAGED_ERRORS = 1           # decoder error lines that make a file "damaged"
 _LOSSLESS = {"flac", "alac", "wavpack", "ape", "tta", "mlp", "truehd"}
 
