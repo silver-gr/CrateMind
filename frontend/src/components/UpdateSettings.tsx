@@ -9,7 +9,7 @@ import {
   updateRow, useAppUpdate, type UpdateState,
 } from "../lib/appUpdate";
 import { isDesktopRuntime } from "../lib/desktopRuntime";
-import { RefreshCw } from "../lib/icons";
+import { Info, RefreshCw } from "../lib/icons";
 import { anchorDomId } from "../lib/settingsSections";
 import { isMacPlatform } from "../lib/settingsWindow";
 import { usePref } from "../lib/prefs";
@@ -60,7 +60,16 @@ export function AppUpdateSettings({ mac = isMacPlatform(), state: given }: { mac
         mark={row.mark ? <StatusMark size={16} status={row.mark} progress={row.progress} srText="" /> : undefined}
         label={<>
           <span role="status" className="sr-only">{announce}</span>
-          <span aria-hidden={announce === row.label || undefined} data-update-phase={state?.phase ?? "none"}>{row.label}</span>
+          {/* Why this app cannot update itself is a note, in a box with the info mark (the owner, 2026-12-08). */}
+          {state?.phase === "unavailable" ? (
+            <span aria-hidden data-update-phase="unavailable" data-update-note
+              className="flex items-start gap-2 rounded-lg border border-cm-cyan/35 bg-[color-mix(in_oklch,var(--cm-cyan)_12%,var(--cm-bg-2))] px-3 py-2 font-normal">
+              <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-cm-cyan" />
+              <span>{row.label}</span>
+            </span>
+          ) : (
+            <span aria-hidden={announce === row.label || undefined} data-update-phase={state?.phase ?? "none"}>{row.label}</span>
+          )}
         </>}
         help={row.help ?? undefined}
       >
