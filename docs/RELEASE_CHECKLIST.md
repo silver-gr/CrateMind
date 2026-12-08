@@ -25,6 +25,7 @@ The gate used for 0.10.0, written down, plus the release-candidate step. A push 
 ## 2. Final release (`X.Y.Z`)
 
 1. `python3 scripts/version.py set 1.0.0`; `CHANGELOG.md`: `## [1.0.0] - YYYY-MM-DD — headline`. Set `WORDMARK_VERSION_OVERRIDE` in `frontend/src/lib/appInfo.ts` to `null` (the «v1.0 RC1» shown for the screenshots; `tests/wordmarkVersion.test.ts` fails until it is).
+   Point the README's download link back at `/releases/latest` (during the rc.1 week it points at `/releases`, where the candidate stands first, because «Latest» is still 0.10.0).
 2. Commit `Release 1.0.0`, run the local gates on that commit.
 3. Push `main` and `main:windows-build`; both runs green.
 4. `git tag -a v1.0.0 -m "CrateMind 1.0.0"`; push the tag; the tag run is green.

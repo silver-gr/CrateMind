@@ -37,7 +37,7 @@
 
 ## Εγκατάσταση
 
-Κατέβασε την εφαρμογή από την [τελευταία έκδοση στο GitHub](https://github.com/silver-gr/CrateMind/releases/latest), στο «Assets».
+Κατέβασε την εφαρμογή από τη [σελίδα των εκδόσεων στο GitHub](https://github.com/silver-gr/CrateMind/releases), στο «Assets» της πιο πρόσφατης έκδοσης (η πρώτη στη λίστα).
 
 ### Mac
 
