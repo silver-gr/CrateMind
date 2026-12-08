@@ -6,6 +6,8 @@ labels: []
 assignees: []
 ---
 
+<!-- Ελληνικά · English: https://github.com/silver-gr/CrateMind/issues/new?template=problem.en.md -->
+
 <!-- Για πρόβλημα ασφαλείας μην ανοίξεις issue: δες το SECURITY.md. Μη γράψεις εδώ κλειδιά API. -->
 
 ### Έκδοση

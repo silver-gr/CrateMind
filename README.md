@@ -1,3 +1,5 @@
+**Ελληνικά** · [English](README.en.md)
+
 # CrateMind
 
 *CrateMind's interface and documentation are in Greek only.*

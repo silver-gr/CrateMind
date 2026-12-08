@@ -1,3 +1,5 @@
+**Ελληνικά** · [English](SECURITY.en.md)
+
 # Ασφάλεια
 
 *Please report a security issue privately through GitHub (Security tab › «Report a vulnerability»), not in a public issue.*

@@ -1,5 +1,7 @@
 # Search syntax
 
+[Ελληνικά](SEARCH_SYNTAX.el.md) · **English**
+
 The language of the search in «Αρχεία» (the Library), which crates and the ready filters («Έτοιμα φίλτρα») save as plain queries.
 
 The Library search box accepts field filters plus free text, e.g.:

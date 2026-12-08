@@ -1,3 +1,5 @@
+[Ελληνικά](LOUDNESS_GUIDE.el.md) · **English**
+
 # Loudness in a set: Auto Gain, the limiter and the Maximizer
 
 A reference for deciding what to switch on when you play or record. It explains what each tool does to the sound,
