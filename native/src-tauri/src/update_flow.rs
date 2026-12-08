@@ -2,7 +2,7 @@
 //! A platform adapter (`updates.rs` on Windows, `updates_mac.rs` on the Mac) only answers `Feed::check` and `Feed::download`; when to ask, what the
 //! title bar shows and the log file live here, so `cargo test` on any runner covers them.
 //!
-//! Rhythm: the first check two minutes after launch, then once a day while the app stays open (an hour after a failed
+//! Rhythm: the first check ten seconds after launch, then once a day while the app stays open (an hour after a failed
 //! one), read by wall-clock time on a 15-minute tick (an `Instant` stops while a Mac sleeps). After Ready, no more checks.
 //! Errors never show in the title bar: the state goes back to Idle with `error` set, which Settings puts into words.
 use serde::Serialize;
@@ -18,8 +18,10 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
-/// The first check after launch. The help text and docs/PRIVACY say «δύο λεπτά» (frontend/tests/updateTwins.test.ts).
-pub const CHECK_DELAY: Duration = Duration::from_secs(120);
+/// The first check after launch: only the grace for the backend's start and its launch backup, so a download does not
+/// land on them (two minutes until 2026-12-08, the owner's: "absolute bare minimum"). The help text, docs/PRIVACY and the
+/// README say «δέκα δευτερόλεπτα» (frontend/tests/updateTwins.test.ts).
+pub const CHECK_DELAY: Duration = Duration::from_secs(10);
 /// How often the loop wakes to see whether a check is due.
 pub const TICK: Duration = Duration::from_secs(15 * 60);
 /// After an answer. The help says «μία φορά τη μέρα».
@@ -471,16 +473,17 @@ mod tests {
     const DAY: u64 = 24 * 3600;
 
     #[test]
-    fn first_check_after_two_minutes_then_daily_and_hourly_after_a_failure() {
+    fn first_check_after_the_launch_delay_then_daily_and_hourly_after_a_failure() {
         let _guard = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
         let clock = FakeClock::new(1_000_000 + 2 * DAY);
         let mut feed = FakeFeed::new(vec![Ok(None), Err(Failure::Network), Ok(None)]);
         let states = run_loop(&mut feed, &clock, &|| true, false);
         let t0 = clock.start();
-        assert_eq!(feed.checks[0], t0 + 120);
+        assert_eq!(feed.checks[0], t0 + CHECK_DELAY.as_secs());
         // A day after the answer (on the 15-minute tick), then an hour after the failure.
         let first_daily = feed.checks[1];
-        assert!(first_daily >= t0 + 120 + DAY && first_daily < t0 + 120 + DAY + 900, "{first_daily}");
+        let first = t0 + CHECK_DELAY.as_secs();
+        assert!(first_daily >= first + DAY && first_daily < first + DAY + 900, "{first_daily}");
         assert!(feed.checks[2] >= first_daily + 3600 && feed.checks[2] < first_daily + 3600 + 900);
         assert!(states.iter().any(|s| s.phase == Phase::Idle && s.error == Some(Failure::Network)));
         assert!(states.iter().all(|s| s.phase != Phase::Found));

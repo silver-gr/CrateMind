@@ -6,6 +6,17 @@ CrateMind was at 0.x while the desktop app was a preview; from 1.0 on, `docs/COM
 
 ---
 
+## [Unreleased]
+
+### Changed
+
+- **The first update check comes ten seconds after opening** — it was two minutes. The rest of the rhythm is as before: once a day while the app stays open, an hour later after a failed check.
+- **The dark icon is back** — the app icon is «dark-original» again: the logo with its navy inside, no glow, the four corner colours and the inner band.
+- **Larger pad text** — the cue pads' hover gear and «+», the jump pads' landing time and «bars», and the rating pads' band names.
+- **The decks' colours in their lists, and lit transport buttons** — deck B's effect list lights the row under the pointer in green; a highlighted row of the command palette lights its icon with its text; Play and Sync blur the cover under them, and glow in the deck's colour while playing or locked (Play's fill is a little more solid then).
+
+---
+
 ## [1.0.0-rc.3] - 2026-12-08 — A version for the first real Mac update
 
 The third release candidate for 1.0 changes nothing in the app: it is rc.2 under a new version number, published so that an rc.2 Mac app can update itself to it over GitHub before 1.0.0 relies on that path. No installed app takes it by itself (it is a pre-release); the test runs rc.2 with the test address `CRATEMIND_UPDATE_TEST_FEED` pointed at this release's `latest.json`.

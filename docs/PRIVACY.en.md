@@ -6,7 +6,7 @@ CrateMind runs on your computer. Your collection, ratings, sets, cues and settin
 
 ## What leaves your computer, and when
 
-**Updates, on the Mac and on Windows.** About two minutes after each start, and then once a day while the app stays open (an hour later, if the check failed), the app asks GitHub whether a newer version exists, and if one does, it downloads it:
+**Updates, on the Mac and on Windows.** About ten seconds after each start, and then once a day while the app stays open (an hour later, if the check failed), the app asks GitHub whether a newer version exists, and if one does, it downloads it:
 
 - On Windows it asks `api.github.com` for the releases of `github.com/silver-gr/CrateMind` and downloads from `github.com`, which hands the download to GitHub's file servers (`objects.githubusercontent.com` or `release-assets.githubusercontent.com`).
 - On the Mac it reads `https://github.com/silver-gr/CrateMind/releases/latest/download/latest.json` and downloads the update from `github.com`, which also serves the files from those same servers. The old daily check on `api.github.com` no longer happens.

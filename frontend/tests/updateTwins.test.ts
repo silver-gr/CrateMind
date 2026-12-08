@@ -52,8 +52,8 @@ describe("the shell and the page agree", () => {
       if (!match) throw new Error(`${name} not found`);
       return match.split("*").map(n => Number(n.trim())).reduce((a, b) => a * b, 1);
     };
-    expect(seconds("CHECK_DELAY")).toBe(120);
-    expect(UPDATE_AUTO_HELP).toContain("δύο λεπτά");
+    expect(seconds("CHECK_DELAY")).toBe(10);
+    expect(UPDATE_AUTO_HELP).toContain("δέκα δευτερόλεπτα");
     expect(seconds("RECHECK_EVERY")).toBe(24 * 3600);
     expect(UPDATE_AUTO_HELP).toContain("μία φορά τη μέρα");
     expect(seconds("WAKE_GAP")).toBe(CHECK_GAP_S);
@@ -66,7 +66,7 @@ describe("the shell and the page agree", () => {
     };
     // The words each length is written with; a changed constant fails until its words are added here and in the docs.
     const WORDS: Record<number, [el: string, en: string]> = {
-      120: ["δύο λεπτά", "two minutes"],
+      10: ["δέκα δευτερόλεπτα", "ten seconds"],
       [24 * 3600]: ["μία φορά τη μέρα", "once a day"],
       3600: ["μία ώρα αργότερα", "an hour later"],
     };

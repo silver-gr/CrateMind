@@ -58,7 +58,7 @@ There is no Linux version.
 
 ### Updates
 
-- About two minutes after each start, and then once a day while it stays open, the app asks GitHub whether a newer version exists and downloads it in the background. The top bar shows it: «Βρέθηκε ενημέρωση v1.0» (Update found v1.0), then «Ενημέρωση v1.0 · λήψη 42%» (Update v1.0 · downloading 42%), and at the end «Ενημέρωση v1.0 έτοιμη» (Update v1.0 ready) with the button «Εγκατάσταση τώρα» (Install now) (in a narrow window only «v1.0» or the percentage).
+- About ten seconds after each start, and then once a day while it stays open, the app asks GitHub whether a newer version exists and downloads it in the background. The top bar shows it: «Βρέθηκε ενημέρωση v1.0» (Update found v1.0), then «Ενημέρωση v1.0 · λήψη 42%» (Update v1.0 · downloading 42%), and at the end «Ενημέρωση v1.0 έτοιμη» (Update v1.0 ready) with the button «Εγκατάσταση τώρα» (Install now) (in a narrow window only «v1.0» or the percentage).
 - The update installs when you close CrateMind, never in the middle of a set. With «Εγκατάσταση τώρα» the app closes, installs the update and opens again by itself. It is refused while REC is recording; if a deck holds a track or a job is running (a scan, an analysis), it asks you first.
 - Your collection and your settings are not touched.
 - The switch «Αυτόματες ενημερώσεις» (Automatic updates) in Settings › «Σύστημα» (System) › «Ενημερώσεις» (Updates) (on by default) stops the automatic checks. «Έλεγχος τώρα» (Check now) checks and downloads whenever you press it, and an update already downloaded still installs on close.
