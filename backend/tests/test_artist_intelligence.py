@@ -118,8 +118,9 @@ def test_confirmation_while_searching_wins_over_in_flight_result(db, monkeypatch
 def test_failure_preserves_partial_findings_and_retries_only_failed_artist(db, monkeypatch):
     good = profile(db, "Good", primary_subgenre="Forest", notes="Keep")
     bad = profile(db, "Bad", primary_subgenre="Old", notes="Keep too")
+    bad_id = bad.id  # a plain id: the provider runs on its own thread and must never touch the test's ORM objects
     def flaky(artist):
-        if artist["id"] == bad.id: raise artist_intelligence.llm_client.LLMClientError("Search unavailable")
+        if artist["id"] == bad_id: raise artist_intelligence.llm_client.LLMClientError("Search unavailable")
         return candidate()
     monkeypatch.setattr(artist_genre_research, "research_artist", flaky)
     result = artist_intelligence.enrich_artist_profiles(db)
@@ -206,10 +207,11 @@ def test_job_deadline_stops_before_next_artist(db, monkeypatch):
 def test_call_deadline_abandons_a_stalled_call_and_moves_on(db, monkeypatch):
     stalled = profile(db, "Stalled")
     stalled.track_count = 5; db.add(stalled); db.commit()
+    stalled_id = stalled.id  # a plain id: the provider thread must never touch the test's ORM objects
     fine = profile(db, "Fine")
     release = threading.Event()
     def provider(artist):
-        if artist["id"] == stalled.id:
+        if artist["id"] == stalled_id:
             release.wait(5)
         return candidate()
     monkeypatch.setattr(artist_intelligence, "ARTIST_CALL_DEADLINE_S", 0.05)

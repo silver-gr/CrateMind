@@ -241,8 +241,9 @@ def test_an_artist_confirmed_while_queued_still_counts_so_the_run_reads_finished
 def test_a_valid_new_finding_replaces_the_old_one_and_a_no_finding_artist_keeps_todays_error(db, monkeypatch):
     kept = artist(db, "Replaced", state="ready", model="gpt-6-luna")
     bare = artist(db, "Bare")
+    bare_id = bare.id  # a plain id: the provider thread must never touch the test's ORM objects
     def provider(a):
-        if a["id"] == bare.id:
+        if a["id"] == bare_id:
             raise llm_client.LLMClientError("Provider declined the artist research request.")
         return candidate(genre="Darkpsy")
     monkeypatch.setattr(artist_genre_research, "research_artist", provider)
@@ -292,6 +293,7 @@ def test_three_calls_at_a_time_finish_out_of_order_with_truthful_progress(db, mo
     rows = [artist(db, f"Window {i}", state="ready", model="gpt-6-luna") for i in range(5)]
     ids = [row.id for row in rows]  # plain ids: provider threads never touch the test's ORM objects
     job = new_job(db)
+    job_id = job.id  # read before the job thread starts: from then on only that thread may use `db`
     gates = {i: threading.Event() for i in ids}
     lock = threading.Lock()
     running, peak, order = [0], [0], []
@@ -316,7 +318,7 @@ def test_three_calls_at_a_time_finish_out_of_order_with_truthful_progress(db, mo
         time.sleep(0.01)
     from sqlmodel import Session
     with Session(db.get_bind()) as other:
-        message = other.get(Job, job.id).message
+        message = other.get(Job, job_id).message
     # The page reads «Έρευνα είδους: <names> (<next>/<total>)» with next == processed + 1.
     assert message == "Έρευνα είδους: Window 0 · Window 1 · Window 2 (1/5)"
     # The third call answers first, then the rest in reverse.
@@ -342,16 +344,16 @@ def test_stop_lets_calls_out_finish_and_a_second_run_continues(db, monkeypatch):
     rows = [artist(db, f"Stop {i}", state="ready", model="gpt-6-luna") for i in range(6)]
     job = new_job(db)
     seen = []
-    first_three = threading.Barrier(3, timeout=5)
-    # Plain ids: the provider runs on its own thread and must never touch the test's ORM objects.
-    first_id, job_id = rows[0].id, job.id
+    # A plain id: the provider runs on its own thread and must never touch the test's ORM objects.
+    job_id = job.id
+    # All three calls are out, and the stop is asked for before any of them returns (the barrier's action runs
+    # once, before the three are let go), so the job never starts a fourth.
+    first_three = threading.Barrier(3, action=lambda: artist_intelligence.request_stop(job_id), timeout=5)
 
     def provider(a):
         seen.append(a["id"])
         if len(seen) <= 3:
-            first_three.wait()  # all three calls are out before the stop
-            if a["id"] == first_id:
-                artist_intelligence.request_stop(job_id)
+            first_three.wait()
         return candidate()
 
     monkeypatch.setattr(artist_genre_research, "research_artist", provider)

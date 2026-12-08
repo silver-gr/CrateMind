@@ -114,9 +114,31 @@ def db(tmp_path, monkeypatch):
     engine = dbmod.get_engine()
 
     with Session(engine, expire_on_commit=False) as session:
+        strays = _research_threads_using(session)
         yield session
     engine.dispose()
     dbmod._engine = None
+    if strays:
+        pytest.fail(f"an artist research call used the test's `db` session: {strays[0]}")
+
+
+def _research_threads_using(session: Session) -> list[str]:
+    """A provider call runs on its own thread while the job goes on with the same session. A fake provider that
+    reads an ORM object of `db` (a profile's `.id` after the job's `expire_all()`) makes the session load it on
+    that thread while the job thread queries through it: two threads on one SQLite connection, which ends now and
+    then in a segfault inside SQLite. Every such use is recorded here and fails the test, whether or not it crashed."""
+    from sqlalchemy import event
+
+    from app.services.artist_intelligence import RESEARCH_THREAD
+
+    used: list[str] = []
+
+    def check(state):
+        if threading.current_thread().name == RESEARCH_THREAD:
+            used.append(str(state.statement).splitlines()[0])
+
+    event.listen(session, "do_orm_execute", check)
+    return used
 
 
 @pytest.fixture

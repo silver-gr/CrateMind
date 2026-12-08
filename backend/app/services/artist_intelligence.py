@@ -32,6 +32,8 @@ ARTIST_CALL_DEADLINE_S = 5 * 60
 JOB_DEADLINE_S = 3 * 60 * 60
 MAX_ARTISTS_PER_JOB = 100
 CALL_TIMEOUT_ERROR = "Η έρευνα ξεπέρασε το χρονικό όριο· δεν αποθηκεύτηκε εύρημα."
+# The name of a provider call's thread (`_start_research`); the tests' `db` fixture fails a test whose call used it.
+RESEARCH_THREAD = "artist-research"
 # Provider calls a «research again» run keeps out at once (network only; the database stays on the job's thread).
 RESEARCH_AGAIN_WIDTH = 3
 # The breaker: a run stops by itself when its first calls all fail, or this many in a row fail for the same reason.
@@ -143,7 +145,7 @@ def _start_research(payload: dict) -> Future:
         except BaseException as exc:  # noqa: BLE001 - re-raised in the job thread
             future.set_exception(exc)
 
-    threading.Thread(target=run, name="artist-research", daemon=True).start()
+    threading.Thread(target=run, name=RESEARCH_THREAD, daemon=True).start()
     return future
 
 
