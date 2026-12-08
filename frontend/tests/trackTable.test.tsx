@@ -255,14 +255,16 @@ test("the status column shows a filled pill with the status's icon, and rows are
 });
 
 test("the sub-genre cell: an outline pill with the glyph before the name, both in the sub-genre's colour", () => {
-  const source = readFileSync(new URL("../src/components/TrackTable.tsx", import.meta.url), "utf8");
-  expect(source).toContain('<span data-substyle={key} style={{ color: substyleColor(key) }}');
+  const table = readFileSync(new URL("../src/components/TrackTable.tsx", import.meta.url), "utf8");
+  expect(table).toContain("<SubstylePill value={key} dashed={fromArtist}");
+  expect(table).toContain("από το επιβεβαιωμένο είδος του καλλιτέχνη");
+  const source = readFileSync(new URL("../src/components/ui/SubstylePill.tsx", import.meta.url), "utf8");
+  expect(source).toContain('<span data-substyle={value} style={{ color: substyleColor(value) }}');
   expect(source).toContain('border border-current/50 bg-cm-bg/55 px-1.5 text-ui font-medium leading-5');
   expect(source).toContain('{Mark && <Mark aria-hidden="true" color="inherit" className="size-4 shrink-0" />}');
   // One inherited from the artist's confirmed genre has a dashed outline at full strength, and says so.
-  expect(source).toContain('fromArtist && "border-dashed"');
-  expect(source).not.toContain('fromArtist && "opacity-60"');
-  expect(source).toContain("από το επιβεβαιωμένο είδος του καλλιτέχνη");
+  expect(source).toContain('dashed && "border-dashed"');
+  expect(source).not.toContain('"opacity-60"');
 });
 
 test("the role cell is Set Builder's outlined chip with its icon, right after the status; role captions start with a capital", async () => {

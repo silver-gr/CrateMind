@@ -7,7 +7,7 @@ import { StructureStrip } from "./StructureStrip";
 import { structureDuration } from "../lib/trackStructure";
 import { useStructureSummaries } from "../lib/trackStructureStore";
 import { cn } from "../lib/cn";
-import { ChevronDown, ChevronRight, ChevronUp, ListFilter, Play, Plus, ThumbsUp, Clock, Layers, Moon, Music2, Zap, SUBSTYLE_ICON, substyleColor } from "../lib/icons";
+import { ChevronDown, ChevronRight, ChevronUp, ListFilter, Play, Plus, ThumbsUp, Clock, Layers, Moon, Music2, Zap } from "../lib/icons";
 import type { SoundCloudListTrack, Track } from "../lib/types";
 import { playedDay, playedWhen } from "../lib/libraryExtras";
 import { isBpmGroupEnd, isKeyGroupEnd, type SortKey } from "../lib/trackSort";
@@ -21,6 +21,7 @@ import { SmartChip } from "./ui/SmartChip";
 import { ROLE_LOOK } from "../lib/roleLook";
 import { ROLE_LABEL, ROLE_MEANING, ROLE_VALUES, roleParts, type RoleValue } from "../lib/tasteProfile";
 import { KeyLabel, KeyPill } from "./ui/KeyBadge";
+import { SubstylePill } from "./ui/SubstylePill";
 import { ColumnsButton } from "./library/ColumnsButton";
 import { usePref } from "../lib/prefs";
 import { columnOffered, noteSoundCloud } from "../lib/soundcloudSeen";
@@ -666,18 +667,10 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                         // confirmed genre has a dashed outline; the track's own a solid one.
                         const key = t.psy_substyle || t.artist_substyle || "";
                         const fromArtist = !t.psy_substyle && !!t.artist_substyle;
-                        const Mark = SUBSTYLE_ICON[key];
-                        const name = valueLabel(key);
                         return (
                           <div key={id} role="cell" className="flex h-full min-w-0 items-center justify-center px-1.5 text-2xs text-cm-muted">
-                            {key ? (
-                              <span data-substyle={key} style={{ color: substyleColor(key) }}
-                                title={fromArtist ? `${name} · από το επιβεβαιωμένο είδος του καλλιτέχνη` : name}
-                                className={cn("inline-flex max-w-full items-center gap-1 rounded-[5px] border border-current/50 bg-cm-bg/55 px-1.5 text-ui font-medium leading-5", fromArtist && "border-dashed")}>
-                                {Mark && <Mark aria-hidden="true" color="inherit" className="size-4 shrink-0" />}
-                                <span className="truncate">{name}</span>
-                              </span>
-                            ) : "—"}
+                            {key ? <SubstylePill value={key} dashed={fromArtist}
+                              title={fromArtist ? `${valueLabel(key)} · από το επιβεβαιωμένο είδος του καλλιτέχνη` : undefined} /> : "—"}
                           </div>
                         );
                       }

@@ -624,6 +624,8 @@ export interface Recommendation {
   key?: string | null;
   bpm_is_analyzed?: boolean;
   key_is_analyzed?: boolean;
+  /** The shown key carries the uncertain mark (`resolve_key`): the card's pill draws it as the Library does. */
+  key_uncertain?: boolean;
   energy?: number | null;
   set_role?: string | null;
   /** «Φωνή», for the card's chip only. */

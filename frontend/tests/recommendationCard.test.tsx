@@ -45,6 +45,20 @@ describe("recommendation card", () => {
     expect(html.indexOf('aria-label="Ενέργεια"')).toBeLessThan(html.indexOf("στο set"));
     expect(renderToString(<RecommendationCard rec={rec({ energy: null })} onAdd={() => {}} />)).toContain("flex flex-wrap items-center justify-end");
   });
+  test("BPM and key are filled pills, the sub-genre the Library's pill with its glyph", () => {
+    const html = renderToString(<RecommendationCard rec={rec({ style: "Night Full-On" })} onAdd={() => {}} />).replace(/<!-- -->/g, "");
+    expect(html).toMatch(/<span data-bpm-pill="true" style="background-color:[^"]+" class="[^"]*font-bold[^"]*">174 BPM<\/span>/);
+    expect(html).toContain('data-key-pill="sure"');
+    expect(html).toContain('data-substyle="night-full-on"');
+    expect(text(html)).toContain("Night Full-On");
+    expect(html).toMatch(/data-substyle="night-full-on"[^>]*><svg/);               // the glyph before the name
+    expect(renderToString(<RecommendationCard rec={rec({ key_uncertain: true })} onAdd={() => {}} />)).toContain('data-key-pill="unsure"');
+    // A style outside the sub-genre list keeps its name with no glyph; no BPM shows the plain «— BPM».
+    const plain = renderToString(<RecommendationCard rec={rec({ style: "Chill", bpm: null })} onAdd={() => {}} />);
+    expect(plain).toMatch(/data-substyle="Chill"[^>]*><span class="truncate">Chill<\/span>/);
+    expect(plain).not.toContain("data-bpm-pill");
+    expect(text(plain)).toContain("— BPM");
+  });
   test("«A» and «B» load on a deck and show only when the page can load one", () => {
     const calls: string[] = [];
     const html = renderToString(<RecommendationCard rec={rec()} onAdd={() => {}} onDeck={deck => calls.push(deck)} />);

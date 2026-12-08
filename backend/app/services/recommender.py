@@ -592,6 +592,7 @@ def recommend(session: Session, ctx: Context, limit: int = 20) -> list[dict]:
             "key": effective_key(track),
             "bpm_is_analyzed": bool(bpm_source(track) and not bpm_source(track).startswith(("metadata", "manual:metadata"))),
             "key_is_analyzed": shown_key(track).source not in (None, "metadata", "manual"),
+            "key_uncertain": shown_key(track).uncertain,  # the card's key pill only; the score has its own key weight
             "energy": prof.energy if prof else None,
             "set_role": prof.set_role if prof else None,
             "vocal_density": prof.vocal_density if prof else None,  # shown as a chip; nothing scores it

@@ -1,7 +1,7 @@
 import { bpmColor } from "../lib/bpmColor";
 import { keyColor, camelotCode, toCamelot } from "../lib/camelot";
-import { Play, Plus } from "../lib/icons";
-import { axisLabel, translateRecommendationReason } from "../lib/labels";
+import { Play, Plus, SUBSTYLE_ICON } from "../lib/icons";
+import { axisLabel, translateRecommendationReason, valueLabel } from "../lib/labels";
 import { cn } from "../lib/cn";
 import type { ChipTone } from "../lib/queryChips";
 import { CHIP } from "../lib/tones";
@@ -11,6 +11,8 @@ import { getPref } from "../lib/prefs";
 import { bandName } from "../lib/tasteProfile";
 import { Artwork } from "./ui/Artwork";
 import { BandMeter } from "./ui/BandMeter";
+import { KeyCodePill } from "./ui/KeyBadge";
+import { SubstylePill } from "./ui/SubstylePill";
 import { GlassCard } from "./ui/GlassCard";
 import { Segmented } from "./ui/Segmented";
 import { SmartChip } from "./ui/SmartChip";
@@ -50,7 +52,10 @@ function deltaTone(pct: number): ChipTone {
   return d <= 1 ? "chartreuse" : d <= 2.5 ? "cyan" : d <= 4 ? "amber" : "rose";
 }
 
-const MATCH_HINT = "Μουσικό ταίριασμα: tempo, key και είδος. Η σειρά υπολογίζει και την κατάσταση και τις σημειώσεις μεταβάσεων.";
+/** The sub-genre key of the recommender's style name («Night Full-On» is "night-full-on"); a style outside the list stays as it is. */
+const styleKey = (style: string) => Object.keys(SUBSTYLE_ICON).find(key => valueLabel(key) === style) ?? style;
+
+const MATCH_HINT ="Μουσικό ταίριασμα: tempo, key και είδος. Η σειρά υπολογίζει και την κατάσταση και τις σημειώσεις μεταβάσεων.";
 
 interface Props {
   rec: Recommendation;
@@ -91,21 +96,21 @@ export default function RecommendationCard({ rec, onAdd, onPlay, onDeck }: Props
         </div>
       </div>
 
+      {/* BPM and key as the filled pills of the Library and the track card, the sub-genre as the Library's column draws it
+          (the owner, 2026-12-08). */}
       <div className="mt-2 flex flex-wrap items-center gap-1.5 text-2xs text-cm-muted">
-        <span style={{color: bpmColor(rec.bpm)}} className="font-mono tabular-nums">{rec.bpm ? `${rec.bpm.toFixed(0)} BPM` : "— BPM"}</span>
+        {rec.bpm && bpmColor(rec.bpm)
+          ? <span data-bpm-pill style={{ backgroundColor: bpmColor(rec.bpm) }} className="rounded-[5px] px-1.5 font-mono text-xs font-bold leading-[19px] tabular-nums text-black/85 light:text-white">{rec.bpm.toFixed(0)} BPM</span>
+          : <span className="font-mono tabular-nums">{rec.bpm ? `${rec.bpm.toFixed(0)} BPM` : "— BPM"}</span>}
         {rec.bpm_delta_pct != null && (
           <SmartChip tone={deltaTone(rec.bpm_delta_pct)} title="Διαφορά BPM από το Track A" className="px-1.5 py-0 font-mono text-2xs tabular-nums">
             {DELTA_FORMAT.format(rec.bpm_delta_pct)}%
           </SmartChip>
         )}
-        {keyCode && (
-          <SmartChip tone="violet" className="px-1.5 py-0 font-mono text-2xs">
-            <span style={{color: keyColor(rec.key)}}>{keyCode}</span>
-          </SmartChip>
-        )}
-        {rec.style && (
-          <SmartChip tone="blue" className="px-1.5 py-0 text-2xs">{rec.style}</SmartChip>
-        )}
+        {keyCode && (keyColor(rec.key)
+          ? <KeyCodePill keyText={rec.key} uncertain={rec.key_uncertain} />
+          : <SmartChip tone="violet" className="px-1.5 py-0 font-mono text-2xs">{keyCode}</SmartChip>)}
+        {rec.style && <SubstylePill value={styleKey(rec.style)} className="text-xs leading-[17px]" />}
         {dj && <VoiceTag voice={rec.vocal_density} />}
         <StatusBadge status={rec.personal_status} />
       </div>
