@@ -153,6 +153,23 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
           path: ${{ runner.temp }}/windows-proof/evidence
+      # A test kit for the owner's own Windows machine, on windows-build pushes only (never on a tag, and never
+      # named cratemind-*, so no release publishes it): the same app packed one pre-release above this build as a
+      # local feed for CRATEMIND_UPDATE_TEST_DIR, with a README of the steps (scripts/desktop/windows_test_kit.py).
+      - name: Windows update test kit
+        if: github.ref == 'refs/heads/windows-build'
+        shell: bash
+        run: |
+          export PATH="$PATH:$HOME/.dotnet/tools"
+          python scripts/desktop/windows_test_kit.py --exe native/src-tauri/target/release/cratemind-native.exe \
+            --version "$(python scripts/version.py show)" --out build/velopack/test-kit
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: github.ref == 'refs/heads/windows-build'
+        with:
+          name: windows-update-test-kit
+          if-no-files-found: error
+          retention-days: 14
+          path: build/velopack/test-kit
   macos-arm64:
     runs-on: macos-15
     # The signing secrets are given only to the three steps that use them (certificate import,
