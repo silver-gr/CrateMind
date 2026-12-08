@@ -5,6 +5,7 @@ import type { SetStoryReading } from "./setStory";
 import type { LlmSettingsView, LlmTestResult } from "./llmSettings";
 import type { BackupsOverview, RestoreRequested } from "./backups";
 import type { ExportFolder, ExportFolderChoice } from "./exportFolder";
+import type { EnergyDirection } from "./energyDirection";
 import type {
   NameAnswer,
   NameAnswerInput,
@@ -487,7 +488,7 @@ export const api = {
     }),
 
   /** Set-less next-track / bridge suggestions (Flow Finder; the decks' next-up strip also sends a direction off «Ελεύθερα»). */
-  recommend: (body: { after_track_id: number; before_track_id?: number; limit?: number; energy_direction?: "hold" | "up" | "down" }) =>
+  recommend: (body: { after_track_id: number; before_track_id?: number; limit?: number; energy_direction?: Exclude<EnergyDirection, "free"> }) =>
     req<Recommendation[]>("/recommend", { method: "POST", body: JSON.stringify({ ...body, ...profileField() }) }),
 
   // play history

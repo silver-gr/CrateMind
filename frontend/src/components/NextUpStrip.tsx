@@ -8,9 +8,10 @@ import { getDeckPlayState, subscribeDeckPlayState } from "../lib/lastPlayingDeck
 import { transportOwnerOf } from "../lib/mix/deckTransport";
 import { getMixSession } from "../lib/mix/mixSession";
 import { detailTrack, useTrackMenu, type TrackMenuSubject } from "../lib/menus/useTrackMenu";
+import { TRACKS_REMOVED, type TracksRemovedDetail } from "../lib/libraryRemoval";
 import {
-  NEXT_UP_DEBOUNCE_MS, excludedTracks, liveAnchor, loadRefusal, nextUpBody, nextUpKey, resolveAnchor, shownSuggestions,
-  type NextUpAnchor,
+  NEXT_UP_DEBOUNCE_MS, excludedTracks, keepAnchor, keepAnswer, keptAnchor, keptAnswer, liveAnchor, loadRefusal, nextUpBody,
+  nextUpKey, nextUpView, resolveAnchor, shownSuggestions, withoutRemoved, type NextUpAnswer,
 } from "../lib/nextUp";
 import { deckIsPlaying, usePlayer, type DeckId } from "../lib/player";
 import { usePref } from "../lib/prefs";
@@ -25,51 +26,60 @@ const mixRunning = () => {
   return s.mode === "set" && s.status !== "idle" && s.status !== "stopping";
 };
 
-type Result = { key: string; target: DeckId; recs: Recommendation[]; failed: boolean };
-/** The last answer, kept across a remount (the panel folds and comes back, the window is resized past the strip's room), so the same question is not asked again. */
-let kept: Result | null = null;
-
 /**
  * «Προτάσεις επόμενου track στα decks» (Prefs.deckNextUp; DeckViewSlot mounts it only while the switch is on): a row under
  * the facts row, laid out as that row is (deck A's half, the 132 px centre, deck B's half). While a deck plays, the half of
  * the OTHER deck holds the recommender's first three suggestions after the playing track (lib/nextUp.ts), and the playing
  * deck's half holds the strip's own «Ενέργεια» (DJ profile; page state, «Ελεύθερα» at every start). A click loads a card
  * onto that deck, paused; a right-click opens the track menu. It asks the backend only when the playing track, the target
- * deck or the direction changes (after NEXT_UP_DEBOUNCE_MS), and never while no deck has played.
+ * deck, the direction or the library profile changes (after NEXT_UP_DEBOUNCE_MS), and never while no deck has played.
  */
 export default function NextUpStrip() {
   const { slots, load } = usePlayer();
   const play = useSyncExternalStore(subscribeDeckPlayState, getDeckPlayState, getDeckPlayState);
   const [recentLoads] = usePref("recentDeckLoads");
   const [profile] = usePref("libraryProfile");
+  const [keyFormat] = usePref("keyFormat");
   const dj = profile === "dj";
   const [chosen, setChosen] = useState<EnergyDirection>("free");
   const direction: EnergyDirection = dj ? chosen : "free";
 
   const ids = { A: slots.A.track?.id ?? null, B: slots.B.track?.id ?? null };
-  const previous = useRef<NextUpAnchor | null>(null);
-  const anchor = resolveAnchor(liveAnchor(play, ids), previous.current, ids);
-  useEffect(() => { previous.current = anchor; });
-  const key = nextUpKey(anchor, direction);
+  // The last anchor lives in lib/nextUp.ts, so a remount while the deck is paused keeps its cards.
+  const anchor = resolveAnchor(liveAnchor(play, ids), keptAnchor(), ids);
+  useEffect(() => { keepAnchor(anchor); });
+  const key = nextUpKey(anchor, direction, profile);
 
-  const [result, setResultState] = useState<Result | null>(() => kept);
-  const setResult = (next: Result) => { if (!next.failed) kept = next; setResultState(next); };
+  const [result, setResultState] = useState<NextUpAnswer | null>(keptAnswer);
+  const setResult = (next: NextUpAnswer) => { keepAnswer(next); setResultState(next); };
   const anchorRef = useRef(anchor);
   anchorRef.current = anchor;
   useEffect(() => {
     const asked = anchorRef.current;
     if (!key || !asked) return;
+    const kept = keptAnswer();
     if (kept?.key === key) { setResultState(kept); return; }
     let live = true;
+    const answer = (recs: Recommendation[], failed: boolean) => {
+      if (live) setResult({ key, anchorTrackId: asked.trackId, target: asked.target, recs, failed });
+    };
     const timer = window.setTimeout(() => {
-      api.recommend(nextUpBody(asked, direction))
-        .then(recs => { if (live) setResult({ key, target: asked.target, recs, failed: false }); })
-        .catch(() => { if (live) setResult({ key, target: asked.target, recs: [], failed: true }); });
+      api.recommend(nextUpBody(asked, direction)).then(recs => answer(recs, false)).catch(() => answer([], true));
     }, NEXT_UP_DEBOUNCE_MS);
     return () => { live = false; window.clearTimeout(timer); };
-    // The key holds the anchor's track, its target and the direction: nothing else asks again.
+    // The key holds the anchor's track, its target, the direction and the profile: nothing else asks again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
+
+  // A removal from the library: its tracks leave the cards (ids are given out again; the kept answer is cleaned by lib/removedTracks.ts).
+  useEffect(() => {
+    const onRemoved = (e: Event) => {
+      const removed = new Set((e as CustomEvent<TracksRemovedDetail>).detail.trackIds);
+      setResultState(r => withoutRemoved(r, removed));
+    };
+    window.addEventListener(TRACKS_REMOVED, onRemoved);
+    return () => window.removeEventListener(TRACKS_REMOVED, onRemoved);
+  }, []);
 
   const target = anchor?.target ?? null;
   // Cards for this target only: after a deck change the old ones belong to the other half. Stale ones dim while the new answer comes.
@@ -77,18 +87,24 @@ export default function NextUpStrip() {
   const stale = own !== null && own.key !== key;
   const cards = own ? shownSuggestions(own.recs, excludedTracks(ids, recentLoads, Date.now())) : [];
   const blocked = target !== null && play.playing[target];
+  const view = nextUpView(own !== null, stale, own?.failed ?? false, cards.length);
 
+  // Only the latest click loads, and nothing loads after the strip is gone (switch off, deck ejected, panel folded).
+  const loadSeq = useRef(0);
+  useEffect(() => () => { loadSeq.current++; }, []);
   const loadCard = (rec: Recommendation) => {
     if (!target) return;
     const refusal = () => loadRefusal(target, { targetPlaying: deckIsPlaying(target) || getDeckPlayState().playing[target], targetOwned: transportOwnerOf(target) !== null, mixRunning: mixRunning() });
     const first = refusal();
     if (first) { toast.error(first, { id: "next-up" }); return; }
+    const seq = ++loadSeq.current;
     api.getTrack(rec.track_id).then(d => {
+      if (seq !== loadSeq.current) return;
       const again = refusal();
       if (again) { toast.error(again, { id: "next-up" }); return; }
       if (load(target, detailTrack(d), { play: false, ifIdle: true })) toast(`Φορτώθηκε στο Deck ${target}`, { id: "next-up" });
       else toast.error(`Το Deck ${target} παίζει — δεν φορτώθηκε`, { id: "next-up" });
-    }).catch(() => toast.error("Δεν ήταν δυνατή η φόρτωση του track", { id: "next-up" }));
+    }).catch(() => { if (seq === loadSeq.current) toast.error("Δεν ήταν δυνατή η φόρτωση του track", { id: "next-up" }); });
   };
 
   const { menu, dialogs } = useTrackMenu({});
@@ -96,21 +112,22 @@ export default function NextUpStrip() {
   const note = (text: string) => <span className="truncate px-2 text-2xs text-cm-faint">{text}</span>;
   const cardsHalf = (deck: DeckId) => (
     <div data-next-up-cards={deck} style={deckVar(deck)} className={cn("flex min-w-0 flex-1 items-center gap-1.5", deck === "A" && "flex-row-reverse")}>
-      {own?.failed ? note("Δεν ήταν δυνατή η πρόταση tracks")
-        : own && !stale && cards.length === 0 ? note("Καμία πρόταση")
-        : !own ? note("Ψάχνω προτάσεις…")
+      {view === "failed" ? note("Δεν ήταν δυνατή η πρόταση tracks")
+        : view === "none" ? note("Καμία πρόταση")
+        : view === "searching" ? note("Ψάχνω προτάσεις…")
         : (
           <ActionContextMenu menu={menu} rowSelector="[data-track-id]" pick={(row): TrackMenuSubject => ({ kind: "ref", id: Number(row.dataset.trackId) })}>
             <div className={cn("flex min-w-0 flex-1 items-center gap-1.5 transition-opacity", deck === "A" && "flex-row-reverse", stale && "opacity-60")} aria-busy={stale || undefined}>
-              {cards.map(rec => <NextUpCard key={rec.track_id} rec={rec} target={deck} blocked={blocked} onLoad={loadCard} />)}
+              {cards.map(rec => <NextUpCard key={rec.track_id} rec={rec} target={deck} blocked={blocked} onLoad={loadCard} keyFormat={keyFormat} />)}
             </div>
           </ActionContextMenu>
         )}
     </div>
   );
+  // One line always: in a narrow half (under 300 px) the «Ενέργεια» caption goes; the switch's own name stays its label.
   const controlHalf = (deck: DeckId) => (
-    <div className={cn("flex min-w-0 flex-1 items-center", deck === "A" ? "justify-end pr-2" : "justify-start pl-2")}>
-      {dj && <EnergyDirectionControl value={chosen} onChange={setChosen} className="flex-nowrap" />}
+    <div className={cn("@container/next-up flex min-w-0 flex-1 items-center overflow-hidden", deck === "A" ? "justify-end pr-2" : "justify-start pl-2")}>
+      {dj && <EnergyDirectionControl value={chosen} onChange={setChosen} className="shrink-0 flex-nowrap" captionClassName="@max-[300px]/next-up:hidden" />}
     </div>
   );
 

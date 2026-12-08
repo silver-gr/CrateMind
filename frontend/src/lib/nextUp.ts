@@ -1,7 +1,7 @@
 import { MAIN_MIN_HEIGHT, TOP_BAR_HEIGHT, deckViewHeight, type DeckViewMode } from "./deckView";
 import type { DeckId } from "./player";
 import type { DeckLoad } from "./deckHistory";
-import type { EnergyDirection } from "./energyDirection";
+import { directionField, type EnergyDirection } from "./energyDirection";
 import type { Recommendation } from "./types";
 
 /**
@@ -40,15 +40,15 @@ export interface NextUpAnchor { from: DeckId; target: DeckId; trackId: number }
 export interface DeckPlayState { playing: Record<DeckId, boolean>; lastStarted: DeckId | null }
 
 /**
- * The anchor from the decks as they are now: the deck that plays (of two that play, the one that started last, whose
- * track is the newer one), holding a track. Null while no deck plays.
+ * The anchor from the decks as they are now: the deck that plays and holds a track (of two, the one that started last,
+ * whose track is the newer one; a deck just ejected while still marked playing is passed over). Null while none does.
  */
 export function liveAnchor(state: DeckPlayState, trackIds: Record<DeckId, number | null>): NextUpAnchor | null {
   const { playing, lastStarted } = state;
-  const from: DeckId | null = playing.A && playing.B ? (lastStarted ?? "A") : playing.A ? "A" : playing.B ? "B" : null;
-  if (!from) return null;
-  const trackId = trackIds[from];
-  return trackId == null ? null : { from, target: other(from), trackId };
+  const a = playing.A && trackIds.A != null;
+  const b = playing.B && trackIds.B != null;
+  const from: DeckId | null = a && b ? (lastStarted ?? "A") : a ? "A" : b ? "B" : null;
+  return from ? { from, target: other(from), trackId: trackIds[from] as number } : null;
 }
 
 /**
@@ -61,14 +61,17 @@ export function resolveAnchor(live: NextUpAnchor | null, previous: NextUpAnchor 
   return null;
 }
 
-/** The question the strip asks: a new one only when the anchor's track, the target deck or the direction changes. */
-export function nextUpKey(anchor: NextUpAnchor | null, direction: EnergyDirection): string | null {
-  return anchor ? `${anchor.trackId}:${anchor.target}:${direction}` : null;
+/**
+ * The question the strip asks: a new one only when the anchor's track, the target deck, the direction or the library
+ * profile changes (api.recommend sends the profile, and therapy scores without the DJ ratings).
+ */
+export function nextUpKey(anchor: NextUpAnchor | null, direction: EnergyDirection, profile: string): string | null {
+  return anchor ? `${anchor.trackId}:${anchor.target}:${direction}:${profile}` : null;
 }
 
-/** The request body for an anchor (the energy field only off «Ελεύθερα», as Set Builder sends it). */
+/** The request body for an anchor (the energy field only off «Ελεύθερα», through `directionField`, as Set Builder sends it). */
 export function nextUpBody(anchor: NextUpAnchor, direction: EnergyDirection): { after_track_id: number; limit: number; energy_direction?: Exclude<EnergyDirection, "free"> } {
-  return { after_track_id: anchor.trackId, limit: NEXT_UP_LIMIT, ...(direction === "free" ? {} : { energy_direction: direction }) };
+  return { after_track_id: anchor.trackId, limit: NEXT_UP_LIMIT, ...directionField(direction) };
 }
 
 /** Left out of the cards: the tracks on either deck and the tracks loaded on a deck within the last four hours. */
@@ -91,3 +94,48 @@ export function loadRefusal(target: DeckId, state: { targetPlaying: boolean; tar
   if (state.targetPlaying) return `Το Deck ${target} παίζει — δεν φορτώθηκε`;
   return null;
 }
+
+/** What a cards half shows: the failure line, «Καμία πρόταση», «Ψάχνω προτάσεις…», or the cards (dimmed while a new answer comes). */
+export type NextUpView = "failed" | "none" | "searching" | "cards";
+
+/**
+ * `answered`: the last answer for this target deck, if any; `stale`: it answers an earlier question; `failed` and `shown`:
+ * whether it failed and how many cards it leaves. While a new question is out, an old failure or an empty answer gives
+ * way to «Ψάχνω προτάσεις…»; old cards stay, dimmed.
+ */
+export function nextUpView(answered: boolean, stale: boolean, failed: boolean, shown: number): NextUpView {
+  if (!answered) return "searching";
+  if (stale) return failed || shown === 0 ? "searching" : "cards";
+  if (failed) return "failed";
+  return shown === 0 ? "none" : "cards";
+}
+
+/** One answer of the recommender: for `key`, cards for `target`. */
+export interface NextUpAnswer { key: string; anchorTrackId: number; target: DeckId; recs: Recommendation[]; failed: boolean }
+
+/**
+ * Kept for the app's run, so a remount (the panel folds and comes back, the window crosses the strip's room, the panel
+ * moves between top and bottom) neither asks the same question again nor loses the anchor of a paused deck.
+ */
+const memory: { answer: NextUpAnswer | null; anchor: NextUpAnchor | null } = { answer: null, anchor: null };
+
+export function keptAnswer(): NextUpAnswer | null { return memory.answer; }
+export function keepAnswer(answer: NextUpAnswer): void { if (!answer.failed) memory.answer = answer; }
+export function keptAnchor(): NextUpAnchor | null { return memory.anchor; }
+export function keepAnchor(anchor: NextUpAnchor | null): void { memory.anchor = anchor; }
+
+/** An answer without the removed tracks; null when its anchor was removed (the id may be given out again). */
+export function withoutRemoved(answer: NextUpAnswer | null, removed: ReadonlySet<number>): NextUpAnswer | null {
+  if (!answer || removed.has(answer.anchorTrackId)) return null;
+  return answer.recs.some(rec => removed.has(rec.track_id)) ? { ...answer, recs: answer.recs.filter(rec => !removed.has(rec.track_id)) } : answer;
+}
+
+/** `tracks.id` is given out again: a removal drops the removed tracks from the kept answer and anchor (lib/removedTracks.ts). */
+export function forgetNextUp(trackIds: readonly number[]): void {
+  const removed = new Set(trackIds);
+  memory.answer = withoutRemoved(memory.answer, removed);
+  if (memory.anchor && removed.has(memory.anchor.trackId)) memory.anchor = null;
+}
+
+/** For tests. */
+export function resetNextUp(): void { memory.answer = null; memory.anchor = null; }

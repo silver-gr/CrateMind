@@ -1,13 +1,15 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
-import { NextUpCard } from "../src/components/NextUpCard";
+import { MATCH_TIP, NextUpCard } from "../src/components/NextUpCard";
+import { UNCERTAIN_KEY_TITLE } from "../src/components/ui/KeyBadge";
 import { DECK_DEFAULT_HEIGHT } from "../src/lib/playerLayout";
 import { WAVE_DEFAULT_HEIGHT } from "../src/lib/deckView";
 import { getDeckPlayState, noteDeckPlaying, resetLastPlayingDeck, subscribeDeckPlayState } from "../src/lib/lastPlayingDeck";
 import {
-  NEXT_UP_COUNT, NEXT_UP_HEIGHT, NEXT_UP_LIMIT, NEXT_UP_RECENT_MS, excludedTracks, liveAnchor, loadRefusal, nextUpBody,
-  nextUpFits, nextUpKey, resolveAnchor, shownSuggestions, type NextUpAnchor,
+  NEXT_UP_COUNT, NEXT_UP_HEIGHT, NEXT_UP_LIMIT, NEXT_UP_RECENT_MS, excludedTracks, forgetNextUp, keepAnchor, keepAnswer,
+  keptAnchor, keptAnswer, liveAnchor, loadRefusal, nextUpBody, nextUpFits, nextUpKey, nextUpView, resetNextUp, resolveAnchor,
+  shownSuggestions, withoutRemoved, type NextUpAnchor, type NextUpAnswer,
 } from "../src/lib/nextUp";
 import { DEFAULT_PREFS } from "../src/lib/prefs";
 import type { Recommendation } from "../src/lib/types";
@@ -20,7 +22,7 @@ const rec = (track_id: number, extra: Partial<Recommendation> = {}): Recommendat
   score: 10, match: 80, style: null, bpm_delta_pct: 0, reasons: [], ...extra,
 });
 
-afterEach(resetLastPlayingDeck);
+afterEach(() => { resetLastPlayingDeck(); resetNextUp(); });
 
 describe("which deck the cards are for", () => {
   test("the playing deck is the anchor and the other deck the target", () => {
@@ -37,6 +39,10 @@ describe("which deck the cards are for", () => {
     expect(liveAnchor(state(false, false, "A"), ids(1, 2))).toBeNull();
     expect(liveAnchor(state(true, false, "A"), ids(null, 2))).toBeNull();
   });
+  test("of two playing decks, one just ejected is passed over for the other", () => {
+    expect(liveAnchor(state(true, true, "B"), ids(1, null))).toEqual({ from: "A", target: "B", trackId: 1 });
+    expect(liveAnchor(state(true, true, "A"), ids(null, 2))).toEqual({ from: "B", target: "A", trackId: 2 });
+  });
   test("a pause keeps the last anchor while its deck still holds its track; an eject or a new load drops it", () => {
     const before: NextUpAnchor = { from: "A", target: "B", trackId: 1 };
     expect(resolveAnchor(null, before, ids(1, 2))).toEqual(before);
@@ -49,25 +55,36 @@ describe("which deck the cards are for", () => {
 });
 
 describe("when the strip asks", () => {
-  test("the question changes only with the anchor's track, the target deck or the direction", () => {
+  test("the question changes only with the anchor's track, the target deck, the direction or the profile", () => {
     const a: NextUpAnchor = { from: "A", target: "B", trackId: 1 };
-    const key = nextUpKey(a, "free");
-    expect(nextUpKey({ ...a }, "free")).toBe(key);
-    expect(nextUpKey({ ...a, trackId: 3 }, "free")).not.toBe(key);
-    expect(nextUpKey({ from: "B", target: "A", trackId: 1 }, "free")).not.toBe(key);
-    expect(nextUpKey(a, "up")).not.toBe(key);
-    expect(nextUpKey(null, "free")).toBeNull();
+    const key = nextUpKey(a, "free", "dj");
+    expect(nextUpKey({ ...a }, "free", "dj")).toBe(key);
+    expect(nextUpKey({ ...a, trackId: 3 }, "free", "dj")).not.toBe(key);
+    expect(nextUpKey({ from: "B", target: "A", trackId: 1 }, "free", "dj")).not.toBe(key);
+    expect(nextUpKey(a, "up", "dj")).not.toBe(key);
+    // api.recommend sends the profile and therapy scores without the DJ ratings: a DJ answer is never shown in therapy.
+    expect(nextUpKey(a, "free", "therapy")).not.toBe(key);
+    expect(nextUpKey(null, "free", "dj")).toBeNull();
   });
   test("a pause asks nothing: the kept anchor gives the same question", () => {
     const live = liveAnchor(state(true, false, "A"), ids(1, 2));
     const paused = resolveAnchor(liveAnchor(state(false, false, "A"), ids(1, 2)), live, ids(1, 2));
-    expect(nextUpKey(paused, "hold")).toBe(nextUpKey(live, "hold"));
+    expect(nextUpKey(paused, "hold", "dj")).toBe(nextUpKey(live, "hold", "dj"));
   });
   test("the body is Flow Finder's, with a direction only off «Ελεύθερα»", () => {
     const a: NextUpAnchor = { from: "A", target: "B", trackId: 9 };
-    expect(nextUpBody(a, "free")).toEqual({ after_track_id: 9, limit: NEXT_UP_LIMIT });
-    expect(nextUpBody(a, "down")).toEqual({ after_track_id: 9, limit: NEXT_UP_LIMIT, energy_direction: "down" });
-    expect(NEXT_UP_LIMIT).toBeLessThanOrEqual(96); // RecommendQuery.limit's bound
+    // Byte for byte: no energy_direction key at all on «Ελεύθερα», not even an undefined one.
+    expect(JSON.stringify(nextUpBody(a, "free"))).toBe(JSON.stringify({ after_track_id: 9, limit: NEXT_UP_LIMIT }));
+    expect("energy_direction" in nextUpBody(a, "free")).toBe(false);
+    expect(JSON.stringify(nextUpBody(a, "down"))).toBe(JSON.stringify({ after_track_id: 9, limit: NEXT_UP_LIMIT, energy_direction: "down" }));
+  });
+  test("the limit asked for is within RecommendQuery.limit's bounds in schemas.py", () => {
+    const schema = read("../../backend/app/schemas.py");
+    const block = schema.slice(schema.indexOf("class RecommendQuery("));
+    const bound = block.match(/\n\s+limit: int = Field\(\d+, ge=(\d+), le=(\d+)\)/);
+    if (!bound) throw new Error("UNKNOWN: RecommendQuery.limit's bounds not found in schemas.py");
+    expect(NEXT_UP_LIMIT).toBeGreaterThanOrEqual(Number(bound[1]));
+    expect(NEXT_UP_LIMIT).toBeLessThanOrEqual(Number(bound[2]));
   });
   test("the deck play store tells its listeners only of a real change", () => {
     let calls = 0;
@@ -110,6 +127,51 @@ describe("what the cards leave out", () => {
   });
 });
 
+describe("what a half shows", () => {
+  test("an answer for the question asked: its failure, «Καμία πρόταση» or its cards", () => {
+    expect(nextUpView(false, false, false, 0)).toBe("searching");
+    expect(nextUpView(true, false, true, 0)).toBe("failed");
+    expect(nextUpView(true, false, false, 0)).toBe("none");
+    expect(nextUpView(true, false, false, 3)).toBe("cards");
+  });
+  test("while a new question is out, an old failure or an empty answer gives way to the search; old cards stay", () => {
+    expect(nextUpView(true, true, true, 0)).toBe("searching");
+    expect(nextUpView(true, true, false, 0)).toBe("searching");
+    expect(nextUpView(true, true, false, 2)).toBe("cards");
+  });
+});
+
+describe("what is kept for the app's run", () => {
+  const answer = (extra: Partial<NextUpAnswer> = {}): NextUpAnswer => ({ key: "1:B:free:dj", anchorTrackId: 1, target: "B", recs: [rec(5), rec(6), rec(7)], failed: false, ...extra });
+  test("a good answer and the last anchor are kept across a remount; a failure is not", () => {
+    keepAnswer(answer());
+    keepAnswer(answer({ key: "x", failed: true, recs: [] }));
+    expect(keptAnswer()?.key).toBe("1:B:free:dj");
+    keepAnchor({ from: "A", target: "B", trackId: 1 });
+    // A remount while deck A is paused: the kept anchor still names its track, so the same question and cards.
+    expect(resolveAnchor(liveAnchor(state(false, false, "A"), ids(1, null)), keptAnchor(), ids(1, null))).toEqual({ from: "A", target: "B", trackId: 1 });
+  });
+  test("a removal takes its tracks out of the cards, and drops the answer and anchor whose track it removed", () => {
+    expect(withoutRemoved(answer(), new Set([6]))?.recs.map(r => r.track_id)).toEqual([5, 7]);
+    const same = answer();
+    expect(withoutRemoved(same, new Set([99]))).toBe(same);
+    expect(withoutRemoved(answer(), new Set([1]))).toBeNull();
+    expect(withoutRemoved(null, new Set([1]))).toBeNull();
+    keepAnswer(answer());
+    keepAnchor({ from: "A", target: "B", trackId: 1 });
+    forgetNextUp([5]);
+    expect(keptAnswer()?.recs.map(r => r.track_id)).toEqual([6, 7]);
+    expect(keptAnchor()).not.toBeNull();
+    forgetNextUp([1]);
+    expect(keptAnswer()).toBeNull();
+    expect(keptAnchor()).toBeNull();
+  });
+  test("forgetRemovedTracks forgets the strip's kept tracks, and the strip follows TRACKS_REMOVED", () => {
+    expect(read("../src/lib/removedTracks.ts")).toContain("forgetNextUp(trackIds);");
+    expect(read("../src/components/NextUpStrip.tsx")).toContain("window.addEventListener(TRACKS_REMOVED, onRemoved)");
+  });
+});
+
 describe("where it stands", () => {
   test("only beside the lanes or the facts row, and only when the page keeps its height: never from the lanes", () => {
     const dock = DECK_DEFAULT_HEIGHT;
@@ -137,6 +199,10 @@ describe("where it stands", () => {
     expect(strip).toContain("NEXT_UP_DEBOUNCE_MS");
     expect(strip).toContain("{ play: false, ifIdle: true }");
     expect(strip.match(/api\.recommend\(/g)?.length).toBe(1);
+    expect(strip).toContain("nextUpKey(anchor, direction, profile)");
+    // Only the latest click loads, and none after the strip unmounted.
+    expect(strip).toContain("if (seq !== loadSeq.current) return;");
+    expect(strip).toContain("useEffect(() => () => { loadSeq.current++; }, []);");
   });
 });
 
@@ -151,10 +217,18 @@ describe("a card", () => {
     expect(html).toContain('aria-label="Φόρτωση στο Deck B: Καλλιτέχνης — Τίτλος"');
     expect(html).toContain('data-track-id="12"');
     expect(html).not.toContain("aria-disabled");
+    expect(html).toContain(`data-tip="${MATCH_TIP}"`);
+    expect(html).not.toContain(" title=\"Καλλιτέχνης — Τίτλος\"");
+  });
+  test("the key follows the chosen key format", () => {
+    const html = renderToString(<NextUpCard rec={rec(12, { key: "8A" })} target="B" blocked={false} onLoad={() => {}} keyFormat="musical" />);
+    expect(html).toContain("Am");
+    expect(html).not.toContain(">8A<");
   });
   test("an uncertain key carries «?», a missing title and artist read in Greek, a playing target dims the card", () => {
     const html = renderToString(<NextUpCard rec={rec(3, { title: null, artist: null, key_uncertain: true, match: null })} target="A" blocked onLoad={() => {}} />);
     expect(html).toContain("8A?");
+    expect(html).toContain(`data-tip="${UNCERTAIN_KEY_TITLE}"`);
     expect(html).toContain("χωρίς τίτλο");
     expect(html).toContain("—");
     expect(html).toContain('aria-disabled="true"');
