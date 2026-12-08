@@ -34,6 +34,16 @@ STATUSES = ["unknown", "unknown", "approved", "approved", "weapon", "candidate",
 ROLES = [None, None, None, "opener", "bridge", "reset", "closer"]
 
 
+def _quality(tid: int, now: str) -> dict:
+    """A made-up file-quality verdict (services/audio_quality.py), from its own random stream so the rest of the
+    library stays what it was."""
+    pick = random.Random(tid * 7919).random()
+    verdict, cutoff, clips = (("transcode", 16_000, 0.0) if pick < 0.04 else ("clipped", 20_200, 14.5) if pick < 0.07
+                              else ("low", 16_500, 0.0) if pick < 0.10 else ("ok", 20_200, 0.0))
+    return {"quality": verdict, "quality_cutoff_hz": cutoff, "quality_kbps": 320, "quality_clips": clips,
+            "quality_errors": 0, "quality_method": 1, "quality_measured_at": now}
+
+
 def env_for(folder: Path) -> dict[str, str]:
     """The variables that tie a backend process to this folder alone."""
     return {
@@ -132,6 +142,7 @@ def build(folder: Path, count: int, identity: bool, seed: int = 7) -> dict[str, 
             "key_analyzed_method": "cqt-3", "analyzed_at": now, "bpm_consensus": bpm,
             "bpm_consensus_sources": "analyzed", "bpm_grid": bpm if rng.random() < 0.85 else None,
             "loudness_lufs": round(rng.uniform(-12, -6), 1), "loudness_peak_db": -0.3, "loudness_measured_at": now,
+            **_quality(tid, now),
             "quick_hash": f"{tid:032x}", "play_count": rng.choice([0, 0, 0, 1, 3, 9]), "imported_at": now,
             "last_scanned_at": now, "missing": 0,
         })

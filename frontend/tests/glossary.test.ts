@@ -175,6 +175,18 @@ describe("glossary", () => {
     // The meter's peak hold (lib/masterMeter.ts) and the facts row's amber count (lib/deckFacts.ts).
     expect(text("peak")).toContain(`${PEAK_HOLD_MS / 1000} δευτερόλεπτο`);
     expect(text("phrase")).toContain(`Από τα ${NEXT_PART_SOON_BARS} bars και κάτω`);
+    // The file-quality check (services/audio_quality.py), read from the source.
+    const quality = await Bun.file(`${import.meta.dir}/../../backend/app/services/audio_quality.py`).text();
+    const walls = Object.fromEntries([...(/^ENCODER_WALLS = \{([^}]*)\}/m.exec(quality)![1]).matchAll(/(\d+): (\d+)_(\d+)/g)]
+      .map(([, kbps, k, rest]) => [kbps, Number(k + rest)]));
+    const khz = (hz: number) => (hz / 1000).toLocaleString("el-GR", { maximumFractionDigits: 1 });
+    expect(text("file-quality")).toContain(`στα 128 kbps γύρω στα ${khz(walls["128"])} kHz, στα 320 kbps γύρω στα ${khz(walls["320"])} kHz`);
+    const margin = Number(/^TRANSCODE_MARGIN_HZ = (\d+)_(\d+)/m.exec(quality)!.slice(1).join(""));
+    const lossless = Number(/^LOSSLESS_WALL_HZ = (\d+)_(\d+)/m.exec(quality)!.slice(1).join(""));
+    const lowKbps = /^LOW_KBPS = (\d+)/m.exec(quality)![1];
+    expect(text("file-quality")).toContain(`τείχος πάνω από ${khz(margin)} kHz κάτω`);
+    expect(text("file-quality")).toContain(`τείχος κάτω από τα ${khz(lossless)} kHz`);
+    expect(text("file-quality")).toContain(`κάτω από ${lowKbps} kbps`);
   });
 
   test("«εκτός master» names the way out the REC refusal gives", () => {

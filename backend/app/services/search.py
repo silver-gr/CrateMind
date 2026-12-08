@@ -290,6 +290,40 @@ def _compile_names(session: Session, field: str, val: str):
     return names_show.search_criterion(val)
 
 
+# `quality:` (services/audio_quality.py): one verdict, a comma list of them, `suspect` (any verdict that asks for a
+# better copy) or `unmeasured`. An unknown word matches nothing.
+_QUALITY_SUSPECT = ("transcode", "clipped", "damaged", "low")
+_QUALITY_VALUES = {"ok", "unknown", *_QUALITY_SUSPECT}
+
+
+def _compile_quality(session: Session, field: str, val: str):
+    verdicts: set[str] = set()
+    unmeasured = False
+    for word in (part.strip().lower() for part in val.split(",")):
+        if word == "suspect":
+            verdicts.update(_QUALITY_SUSPECT)
+        elif word == "unmeasured":
+            unmeasured = True
+        elif word in _QUALITY_VALUES:
+            verdicts.add(word)
+    crits = []
+    if verdicts:
+        # COALESCE: a negated filter (`-quality:transcode`) keeps the tracks not measured yet.
+        crits.append(func.coalesce(Track.quality, "").in_(sorted(verdicts)))
+    if unmeasured:
+        crits.append(Track.quality_measured_at.is_(None))
+    return or_(*crits) if crits else false()
+
+
+def _compile_cutoff(session: Session, field: str, val: str):
+    """`cutoff:` the measured bandwidth in kHz: `cutoff:16-` (16 kHz or less), `cutoff:19.5+`, `cutoff:15-17`, or one
+    whole number for that whole kHz (`cutoff:16` keeps 15.5 to 16.5). Unmeasured tracks never match a positive filter."""
+    khz = Track.quality_cutoff_hz / 1000.0
+    single = re.fullmatch(r"\d+", val.strip())
+    crit = and_(khz >= int(val) - 0.5, khz < int(val) + 0.5) if single else _parse_numeric(khz, val)
+    return func.coalesce(crit, False) if crit is not None else None
+
+
 def _compile_recency(session: Session, field: str, val: str):
     try:
         days = int(val)
@@ -328,6 +362,8 @@ def _field_compilers() -> dict[str, Any]:
     table["key"] = _compile_key
     table["folder"] = _compile_folder
     table["names"] = _compile_names
+    table["quality"] = _compile_quality
+    table["cutoff"] = _compile_cutoff
     table.update({"not_recent": _compile_recency, "played_recently": _compile_recency})
     return table
 
@@ -489,6 +525,7 @@ _SORT_FIELDS: dict[str, Any] = {
     "played": lambda: [Track.last_played_at],
     "plays": lambda: [Track.play_count],
     "lufs": lambda: [Track.loudness_lufs],
+    "cutoff": lambda: [Track.quality_cutoff_hz],
     "duration": lambda: [Track.duration],
     "title": lambda: [_folded(func.coalesce(func.nullif(Track.title, ""), Track.file_name))],
     "artist": lambda: [_folded(Track.artist)],

@@ -191,6 +191,11 @@ function fieldChip(field: string, value: string, profile: LibraryProfile): Query
   if (f === "folder") return { label: `φάκελος ${value}`, tone: "muted", value };
   if (f === "artist_review") return { label: `${fieldLabel(f)} ${valueLabel(value)}`, tone: "amber", value: valueLabel(value) };
   if (f === "names") return { label: NAMES_TOKEN_LABEL[value.toLowerCase()] ?? "Ονόματα", tone: "amber" };
+  if (f === "quality") {
+    const label = qualityChipValue(value);
+    return { label: `ποιότητα ${label}`, tone: "rose", value: label };
+  }
+  if (f === "cutoff") return { label: `αποκοπή ${range} kHz`, tone: "rose", value: `${range} kHz` };
   // Any other field is a vocabulary whose facets have not loaded yet (or free text):
   // show only the value, never the raw key.
   if (!GRAMMAR_FIELDS.has(f)) return { label: value === "*" ? "οποιαδήποτε τιμή" : value, tone: "violet" };
@@ -250,5 +255,14 @@ import { fieldLabel, statusLabel, valueLabel } from "./labels";
 import { getPref, type LibraryProfile } from "./prefs";
 import { BANDS, BAND_SCALES, VOICE_LABEL, bandCount, bandRange, type BandScale, type VoiceValue } from "./tasteProfile";
 import { NAMES_TOKEN_LABEL } from "./namesLabels";
+import { QUALITY_LABEL, QUALITY_VERDICTS, type QualityVerdict } from "./fileQuality";
+
+/** `quality:transcode,clipped` in Greek: the verdicts' labels, «ύποπτη» for `suspect`, «χωρίς έλεγχο» for `unmeasured`. */
+function qualityChipValue(value: string): string {
+  const words = value.split(",").map(part => part.trim().toLowerCase()).filter(Boolean).map(part =>
+    part === "suspect" ? "ύποπτη" : part === "unmeasured" ? "χωρίς έλεγχο"
+      : (QUALITY_VERDICTS as readonly string[]).includes(part) ? QUALITY_LABEL[part as QualityVerdict].toLowerCase() : part);
+  return [...new Set(words)].join(" ή ") || value;
+}
 import { tokenizeQuery } from "./queryGrammar";
 import type { Facet } from "./types";

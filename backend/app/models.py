@@ -120,6 +120,17 @@ class Track(SQLModel, table=True):
     loudness_lufs: Optional[float] = None
     loudness_peak_db: Optional[float] = None
     loudness_measured_at: Optional[datetime] = None
+    # File quality (services/audio_quality.py): a verdict code (`quality`: ok, transcode, clipped, damaged, low,
+    # unknown), the effective bandwidth in Hz, the audio stream's own kbps (lossy files), clipping events per minute
+    # and the decoder's error lines. `quality_measured_at` NULL = not measured yet; `quality_method` older than
+    # audio_quality.METHOD = measured again by the next analysis. Derived from the file, never edited by hand.
+    quality: Optional[str] = None
+    quality_cutoff_hz: Optional[int] = None
+    quality_kbps: Optional[int] = None
+    quality_clips: Optional[float] = None
+    quality_errors: Optional[int] = None
+    quality_method: Optional[int] = Field(default=None, exclude=True)
+    quality_measured_at: Optional[datetime] = Field(default=None, exclude=True)
 
     # content identity
     quick_hash: Optional[str] = Field(default=None, index=True)

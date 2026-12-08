@@ -49,7 +49,7 @@ except Exception as exc:  # pragma: no cover
         logger.error("essentia_import_failed error=%s", _ESSENTIA_IMPORT_ERROR)
 
 from ..models import Job, Track, TrackBeatgrid, TrackStructure
-from . import beatgrid_detect, key_detect, mp3_timing, playback_loudness, track_structure
+from . import audio_quality, beatgrid_detect, key_detect, mp3_timing, playback_loudness, track_structure
 from .analysis_pending import unscored_grid as _unscored_grid  # one definition: the Library's count reads it too
 from .bpm_consensus import (  # noqa: F401  re-exported for existing callers
     HALF_TEMPO_THRESHOLD,
@@ -1064,6 +1064,72 @@ def detect_loudness(session, track_ids: list[int], *, job=None, done: int = 0) -
     return {"loudness": measured, "loudness_failed": failed}
 
 
+def _quality_targets(session, *, force: bool, track_ids: list[int] | None, limit: int | None) -> list[int]:
+    """Tracks whose file quality was never measured, or measured by an older method (every selected track when
+    forced). Its own selection, like the loudness phase."""
+    stmt = select(Track.id).where(Track.missing == False)  # noqa: E712
+    if track_ids is not None:
+        stmt = stmt.where(ids_in(Track.id, track_ids))
+    if not force:
+        stmt = stmt.where(or_(Track.quality_measured_at.is_(None), Track.quality_method.is_(None),
+                              Track.quality_method != audio_quality.METHOD))
+    stmt = stmt.order_by(Track.id)
+    if limit is not None:
+        stmt = stmt.limit(limit)
+    return list(session.exec(stmt).all())
+
+
+def detect_quality(session, track_ids: list[int], *, job=None, done: int = 0) -> dict:
+    """Measure and store the file quality of `track_ids` (ffprobe and ffmpeg only read the files). Writes only the
+    quality columns. A file that is there but gives no audio is stored as damaged; any other failure (a tool
+    missing, a timeout, a file that went away) stores nothing and is tried again next run."""
+    measured = failed = 0
+    if not track_ids or stop_requested():
+        return {"quality": 0, "quality_failed": 0}
+    tracks = {t.id: t for t in session.exec(select(Track).where(ids_in(Track.id, track_ids))).all()}
+    after_decks = _after_decks(session, job)
+    with _pool() as ex:
+        futures, paths = {}, {}
+        for t in tracks.values():
+            try:
+                path = paths[t.id] = _source_path(t)
+                if path is None:
+                    done += 1                               # its folder is switched off or away: left as it is, not a failure
+                    continue
+                futures[ex.submit(after_decks(audio_quality.measure), path)] = t.id
+            except Exception as exc:  # noqa: BLE001  a path that does not resolve here skips only that track
+                logger.warning("quality_failed track_id=%s error=%s", t.id, exc)
+                failed += 1
+        done += failed
+        for count, finished in enumerate(_completed(futures), start=1):
+            child_diagnostics.progress()
+            track = tracks[futures[finished]]
+            try:
+                result = finished.result()
+            except audio_quality.Unreadable as exc:
+                if _away_folder(paths.get(track.id) or "") is None:
+                    audio_quality.store(track, None)        # the file is there and gives no audio: damaged
+                    session.add(track)
+                    measured += 1
+                else:
+                    _note_gone(track.id, paths.get(track.id))
+                    failed += 1
+                logger.warning("quality_unreadable track_id=%s error=%s", track.id, exc)
+            except Exception as exc:  # noqa: BLE001  one bad file never stops the run
+                logger.warning("quality_failed track_id=%s error=%s", track.id, exc)
+                _note_gone(track.id, paths.get(track.id))
+                failed += 1
+            else:
+                audio_quality.store(track, result)
+                session.add(track)
+                measured += 1
+            if job is not None:
+                job.processed = done + count
+                session.add(job)
+            session.commit()
+    return {"quality": measured, "quality_failed": failed}
+
+
 def analyze_all(
     session,
     *,
@@ -1169,8 +1235,9 @@ def analyze_all(
     first_pass = {t.id for t in tracks if force or t.analyzed_at is None}
     key_ids = _key_targets(session, skip=first_pass, track_ids=track_ids, limit=limit)
     loudness_ids = _loudness_targets(session, force=force, track_ids=track_ids, limit=limit)
+    quality_ids = _quality_targets(session, force=force, track_ids=track_ids, limit=limit)
     if job is not None:
-        job.total = len(tracks) + len(grid_ids) + len(key_ids) + len(loudness_ids)
+        job.total = len(tracks) + len(grid_ids) + len(key_ids) + len(loudness_ids) + len(quality_ids)
         session.add(job)
         session.commit()
 
@@ -1480,6 +1547,8 @@ def analyze_all(
     keys = detect_keys(session, key_ids, job=job, done=len(locally_processed) + len(grid_ids))
     loudness = detect_loudness(session, loudness_ids, job=job,
                                done=len(locally_processed) + len(grid_ids) + len(key_ids))
+    quality = detect_quality(session, quality_ids, job=job,
+                             done=len(locally_processed) + len(grid_ids) + len(key_ids) + len(loudness_ids))
 
     disagreements = sum(t.bpm_disagreement is True for t in tracks)
     consensus = sum(t.bpm_consensus is not None for t in tracks)
@@ -1488,6 +1557,7 @@ def analyze_all(
         **grids,
         **keys,
         **loudness,
+        **quality,
         "analyzed": analyzed,
         "failed": failed,
         "validated": validated,

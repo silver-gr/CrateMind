@@ -146,6 +146,13 @@ def ensure_track_columns() -> None:
         "loudness_lufs": "REAL",
         "loudness_peak_db": "REAL",
         "loudness_measured_at": "TIMESTAMP",
+        "quality": "TEXT",
+        "quality_cutoff_hz": "INTEGER",
+        "quality_kbps": "INTEGER",
+        "quality_clips": "REAL",
+        "quality_errors": "INTEGER",
+        "quality_method": "INTEGER",
+        "quality_measured_at": "TIMESTAMP",
         # «Καθαρά ονόματα»: the file's own tags, filled by the scanner (never by a migration).
         "raw_artist": "TEXT",
         "raw_title": "TEXT",

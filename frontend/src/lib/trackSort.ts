@@ -7,6 +7,7 @@
 import type { SoundCloudListTrack, Track } from "./types";
 import { effectiveBpm } from "./tempo";
 import { formatKey, toCamelot, shownKey } from "./camelot";
+import { QUALITY_RANK, qualityVerdict } from "./fileQuality";
 
 export type SortKey =
   | "title"
@@ -20,6 +21,7 @@ export type SortKey =
   | "bpm"
   | "key"
   | "loudness"
+  | "quality"
   | "duration"
   | "genre"
   | "substyle"
@@ -92,6 +94,11 @@ function cellValue(t: Track, key: SortKey): number | string | null {
       return keyOrder(t);
     case "loudness":
       return t.loudness_lufs ?? null;
+    case "quality": {
+      // The verdict's rank (worst highest), then a lower bandwidth first within it; unmeasured sorts last.
+      const verdict = qualityVerdict(t);
+      return verdict ? QUALITY_RANK[verdict] * 100_000 - (t.quality_cutoff_hz ?? 0) / 1000 : null;
+    }
     case "duration":
       return t.duration != null && t.duration > 0 ? t.duration : null;
     case "genre":

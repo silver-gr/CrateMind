@@ -35,6 +35,7 @@ import { endTrackDrag, startTrackDrag } from "../lib/trackDrag";
 import { ActionContextMenu } from "./ui/context-menu";
 import { eitherMenu, type MenuSource } from "../lib/menus/entries";
 import { LoadingLine } from "./ui/LoadingLine";
+import { QUALITY_LABEL, QUALITY_TONE, qualityTitle, qualityVerdict } from "../lib/fileQuality";
 
 /**
  * Shared by Library `variant="full"` and SetBuilder `variant="compact"`.
@@ -628,6 +629,16 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                           {t.loudness_lufs != null ? fmtDb(t.loudness_lufs) : "—"}
                         </div>
                       );
+                      case "quality": {
+                        // The file-quality verdict as a pill, its numbers in the tooltip; «—» until measured.
+                        const verdict = qualityVerdict(t);
+                        return (
+                          <div key={id} role="cell" data-quality={verdict ?? undefined} className="flex h-full min-w-0 items-center justify-center px-1.5 text-2xs text-cm-muted">
+                            {verdict ? <SmartChip tone={QUALITY_TONE[verdict]} title={qualityTitle(t)} className="max-w-full px-1.5 py-0.5 text-xs">{QUALITY_LABEL[verdict]}</SmartChip>
+                              : <span title={qualityTitle(t)}>—</span>}
+                          </div>
+                        );
+                      }
                       case "duration": return (
                         <div key={id} role="cell" className={cn(CELL_CLASS, "px-1.5 font-mono text-2xs tabular-nums text-cm-muted")}>
                           {fmtDuration(t.duration)}

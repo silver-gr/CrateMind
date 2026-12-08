@@ -17,6 +17,8 @@ from .library_paths import load_path_mappings
 
 # key_detect.METHOD, repeated here because key_detect imports librosa; tests/test_analysis_pending.py compares the two.
 KEY_METHOD = "cqt-octave-trained-v2"
+# audio_quality.METHOD, repeated here for the same reason (it imports NumPy); tests/test_scan_upkeep.py compares them.
+QUALITY_METHOD = 1
 
 
 def unscored_grid():
@@ -44,7 +46,8 @@ def _switched_off() -> list[str]:
 
 def pending(session: Session) -> dict[str, int]:
     """`new`: tracks never analysed. `outdated`: analysed tracks with no beat grid of the current method, a
-    structure of an older one, a grid without its bar-line score, no loudness, or a key of an older method."""
+    structure of an older one, a grid without its bar-line score, no loudness, a key of an older method, or no file
+    quality of the current method."""
     analysed = Track.analyzed_at.is_not(None)
     decoded = and_(analysed, or_(Track.analysis_error.is_(None), not_(Track.analysis_error.startswith("decode:"))))
     grid_now = select(TrackBeatgrid.track_id).where(TrackBeatgrid.source == beatgrid_detect.SOURCE,
@@ -56,6 +59,8 @@ def pending(session: Session) -> dict[str, int]:
                           Track.loudness_measured_at.is_(None))),
         and_(analysed, Track.key_analyzed.is_not(None),
              or_(Track.key_analyzed_method.is_(None), Track.key_analyzed_method != KEY_METHOD)),
+        and_(analysed, or_(Track.quality_measured_at.is_(None), Track.quality_method.is_(None),
+                           Track.quality_method != QUALITY_METHOD)),
     )
     count = lambda condition: func.coalesce(func.sum(case((condition, 1), else_=0)), 0)  # noqa: E731
     stmt = select(count(Track.analyzed_at.is_(None)), count(outdated)).where(Track.missing == False)  # noqa: E712

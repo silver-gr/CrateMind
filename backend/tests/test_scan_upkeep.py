@@ -466,7 +466,7 @@ DONE = datetime(2026, 11, 1, tzinfo=UTC)
 def _analysed(db, name, grid=True, structure=True, **fields):
     """A track with everything «μόνο νέα» makes, unless a field says otherwise."""
     values = dict(analyzed_at=DONE, bpm_analyzed=140.0, key_analyzed="8A", key_analyzed_method=analysis_pending.KEY_METHOD,
-                  loudness_measured_at=DONE)
+                  loudness_measured_at=DONE, quality_measured_at=DONE, quality_method=analysis_pending.QUALITY_METHOD)
     track = Track(absolute_path=f"/music/{name}", file_name=name, **{**values, **fields})
     db.add(track)
     db.flush()
@@ -483,6 +483,12 @@ def test_the_key_method_twin_matches_the_detector():
     from app.services import key_detect
 
     assert analysis_pending.KEY_METHOD == key_detect.METHOD
+
+
+def test_the_quality_method_twin_matches_the_measurement():
+    from app.services import audio_quality
+
+    assert analysis_pending.QUALITY_METHOD == audio_quality.METHOD
 
 
 def test_pending_counts_new_and_outdated_tracks_and_nothing_else(db):
@@ -505,12 +511,14 @@ def test_pending_counts_new_and_outdated_tracks_and_nothing_else(db):
     _analysed(db, "old-structure.mp3", structure=track_structure.VERSION - 1)
     _analysed(db, "no-lufs.mp3", loudness_measured_at=None)
     _analysed(db, "several.mp3", grid=None, loudness_measured_at=None, key_analyzed_method="older-method")  # one track
+    _analysed(db, "no-quality.mp3", quality_measured_at=None)
+    _analysed(db, "old-quality.mp3", quality_method=analysis_pending.QUALITY_METHOD - 1)
     unscored = _analysed(db, "unscored.mp3")
     row = db.exec(select(TrackBeatgrid).where(TrackBeatgrid.track_id == unscored.id)).one()
     row.downbeat_confidence = None
     db.add(row)
     db.commit()
-    assert analysis_pending.pending(db) == {"new": 2, "outdated": 8}
+    assert analysis_pending.pending(db) == {"new": 2, "outdated": 10}
 
 
 def test_pending_agrees_with_the_runs_own_selections(db, monkeypatch):
@@ -524,13 +532,15 @@ def test_pending_agrees_with_the_runs_own_selections(db, monkeypatch):
     _analysed(db, "old-grid.mp3", grid=beatgrid_detect.VERSION - 1)
     _analysed(db, "old-structure.mp3", structure=track_structure.VERSION - 1)
     _analysed(db, "no-lufs.mp3", loudness_measured_at=None)
+    _analysed(db, "no-quality.mp3", quality_measured_at=None)
     db.commit()
     new = set(db.exec(select(Track.id).where(Track.analyzed_at.is_(None))).all())
     selected = (set(aa._grid_targets(db, force=False, track_ids=None, limit=None))
                 | set(aa._key_targets(db, skip=set(), track_ids=None, limit=None))
-                | set(aa._loudness_targets(db, force=False, track_ids=None, limit=None))) - new
+                | set(aa._loudness_targets(db, force=False, track_ids=None, limit=None))
+                | set(aa._quality_targets(db, force=False, track_ids=None, limit=None))) - new
     counts = analysis_pending.pending(db)
-    assert counts == {"new": len(new), "outdated": len(selected)} == {"new": 1, "outdated": 4}
+    assert counts == {"new": len(new), "outdated": len(selected)} == {"new": 1, "outdated": 5}
 
 
 def test_pending_leaves_out_a_switched_off_folder(db, tmp_path, monkeypatch, clean_mappings):
@@ -549,7 +559,9 @@ def test_pending_route_and_its_cost_on_a_large_library(client):
         for n in range(5000):
             track = Track(absolute_path=f"/music/{n}.mp3", file_name=f"{n}.mp3",
                           **({} if n % 10 == 0 else dict(analyzed_at=DONE, key_analyzed="8A", loudness_measured_at=DONE,
-                                                         key_analyzed_method=analysis_pending.KEY_METHOD)))
+                                                         key_analyzed_method=analysis_pending.KEY_METHOD,
+                                                         quality_measured_at=DONE,
+                                                         quality_method=analysis_pending.QUALITY_METHOD)))
             session.add(track)
             session.flush()
             if n % 10:
