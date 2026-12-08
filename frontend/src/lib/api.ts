@@ -486,8 +486,8 @@ export const api = {
       body: JSON.stringify({ ...body, ...profileField() }),
     }),
 
-  /** Set-less next-track / bridge suggestions (Flow Finder). */
-  recommend: (body: { after_track_id: number; before_track_id?: number; limit?: number }) =>
+  /** Set-less next-track / bridge suggestions (Flow Finder; the decks' next-up strip also sends a direction off «Ελεύθερα»). */
+  recommend: (body: { after_track_id: number; before_track_id?: number; limit?: number; energy_direction?: "hold" | "up" | "down" }) =>
     req<Recommendation[]>("/recommend", { method: "POST", body: JSON.stringify({ ...body, ...profileField() }) }),
 
   // play history

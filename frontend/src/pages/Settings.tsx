@@ -129,6 +129,7 @@ export default function Settings() {
   const [libraryProfile, setLibraryProfile] = usePref("libraryProfile");
   const [cueSuggestions, setCueSuggestions] = usePref("cueSuggestions");
   const [deckRating, setDeckRating] = usePref("deckRating");
+  const [deckNextUp, setDeckNextUp] = usePref("deckNextUp");
   const [crossfaderCurve, setCrossfaderCurvePref] = usePref("crossfaderCurve");
   const [pitchRange, setPitchRange] = usePref("pitchRange");
   const [resetOnLoad, setResetOnLoad] = usePref("resetOnLoad");
@@ -557,6 +558,12 @@ export default function Settings() {
                 help="Με δύο decks, κάτω από το FX κάθε deck: η κατάσταση και δύο μπάρες, «Ενέργεια» και «Σκοτεινότητα»· με ένα deck, οι δύο μπάρες κάτω από τον τίτλο. Ένα κλικ στη μπάρα γράφει την τιμή κάτω από τον δείκτη (1 αριστερά, 10 δεξιά)· το μήνυμα δείχνει την παλιά και τη νέα τιμή και έχει «Αναίρεση» για 6 δευτερόλεπτα."
                 checked={deckRating}
                 onCheckedChange={setDeckRating}
+              />
+              <SettingToggle
+                label="Προτάσεις επόμενου track στα decks"
+                help="Με δύο decks, μια λωρίδα κάτω από τα στοιχεία των decks: όσο παίζει ένα deck, οι τρεις πρώτες προτάσεις για το άλλο deck, με το track που παίζει ως αφετηρία, και η δική της «Ενέργεια». Κλικ σε μια πρόταση: φορτώνεται στο άλλο deck χωρίς να ξεκινήσει· ποτέ σε deck που παίζει, σε μετάβαση ή όσο τρέχει μίξη set. Λείπουν τα tracks των δύο decks και όσα φόρτωσες τις τελευταίες τέσσερις ώρες. Η λωρίδα μπαίνει μόνο όταν το παράθυρο έχει χώρο χωρίς να μικρύνουν οι κυματομορφές."
+                checked={deckNextUp}
+                onCheckedChange={setDeckNextUp}
               />
             </SettingsCard>
             <SettingsCard title="Mixer">

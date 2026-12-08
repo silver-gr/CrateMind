@@ -56,6 +56,7 @@ The full syntax reference is in [`SEARCH_SYNTAX.md`](SEARCH_SYNTAX.md).
 - Listening to the queue's track on deck A or B.
 - In the queue, keys 1–5 give the energy band («ηρεμία» (calm), «ζέσταμα» (warm-up), «ροή» (flow), «ώθηση», «αιχμή») and with Shift the darkness band; 6–8 the melody band («υφή» (texture), «μοτίβα» (motifs), «μελωδικό» (melodic), as do M and Shift + M), O, B, R, L the role («άνοιγμα» (opener), «γέφυρα» (bridge), «ανάσα» (breather), «κλείσιμο» (closer)) and W, A, X the status. While a deck has a track, Option + 1–5 (Alt on Windows) writes the energy and Option + 6–8 the melody, while the plain digits go to the cues; the queue «Παιγμένα χωρίς ενέργεια» (Played without energy) shows the tracks you played without rating them.
 - «Γρήγορη βαθμολογία στα decks» (Quick rating on the decks; «Ρυθμίσεις» › «Decks», off by default): status, energy and darkness in bands, with one click under each deck and with «Αναίρεση» (Undo).
+- «Προτάσεις επόμενου track στα decks» (Next-track suggestions on the decks; «Ρυθμίσεις» › «Decks», off by default): with two decks, while one deck plays, a strip under the decks' facts row shows the first three suggestions for the other deck, with its own «Ενέργεια» (Energy); a click loads the suggestion onto the other deck without starting it, never onto a deck that plays. It shows only when the window has room for it without making the waveforms smaller.
 
 ### Sets and suggestions
 
