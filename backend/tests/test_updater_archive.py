@@ -330,10 +330,18 @@ def test_an_unpacked_app_with_other_ids_fails_and_one_without_a_name_is_unknown(
 
 # -- the signature (minisign, as the plugin's minisign-verify reads it) -------------------------------------
 
+def ed25519_flag() -> list[str]:
+    """minisign 2 makes SLH-DSA keys unless given -E; 0.12 (the CI runner's Homebrew bottle) makes Ed25519 keys and has
+    no -E. The plugin reads Ed25519 only."""
+    shown = subprocess.run([MINISIGN, "-h"], capture_output=True, text=True)
+    return ["-E"] if "Ed25519 key instead" in shown.stdout + shown.stderr else []
+
+
 def minisign_key(folder: Path) -> tuple[Path, Path]:
     folder.mkdir(parents=True, exist_ok=True)
     public, secret = folder / "key.pub", folder / "key.sec"
-    subprocess.run([MINISIGN, "-G", "-E", "-W", "-p", str(public), "-s", str(secret)], check=True, capture_output=True)
+    subprocess.run([MINISIGN, "-G", *ed25519_flag(), "-W", "-p", str(public), "-s", str(secret)],
+                   check=True, capture_output=True)
     return public, secret
 
 
