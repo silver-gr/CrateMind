@@ -114,6 +114,8 @@ fn install_busy(arguments: &serde_json::Value) -> Result<bool, String> {
     native_actions::strict_keys(arguments, &["busy"])?;
     arguments.get("busy").and_then(|v| v.as_bool()).ok_or_else(|| "Μη έγκυρες παράμετροι ενημέρωσης".to_string())
 }
+/// `update_check_now` takes no argument.
+fn check_now_arguments(arguments: &serde_json::Value) -> Result<(), String> { native_actions::strict_keys(arguments, &[]) }
 // One quit check at a time: a request while one runs is dropped (its close was already prevented).
 static QUIT_CHECK: AtomicBool = AtomicBool::new(false);
 // "1" while deck A or B plays; never throws. wry JSON-encodes the result, so the callback receives "\"1\"".
@@ -355,13 +357,14 @@ pub fn run() {
                             #[cfg(target_os = "macos")]
                             let _ = window.eval(titlebar_script(window.is_fullscreen().unwrap_or(false)));
                             let _ = window.eval(host_script());
-                            // The updater's state, for a page loaded after its last change.
-                            let _ = window.eval(update_flow::page_script(&update_flow::current()));
                             // First backend load of this cycle: hand off from the splash to main.
-                            if !page_loaded.swap(true, Ordering::AcqRel) {
+                            if !page_loaded.swap(true, Ordering::SeqCst) {
                                 let _ = window.show(); let _ = window.set_focus();
                                 if let Some(splash) = window.app_handle().get_webview_window("splash") { let _ = splash.hide(); }
                             }
+                            // The updater's state, read after the flag the publisher checks is set: a change the
+                            // publisher dropped before then is in this read (both sides SeqCst).
+                            let _ = window.eval(update_flow::page_script(&update_flow::current()));
                         }
                     }
                 });
@@ -469,17 +472,19 @@ pub fn run() {
             {
                 let (publish_window, publish_origin, publish_loaded) = (window.clone(), navigation.clone(), loaded.clone());
                 let _publish = move |state: &update_flow::UpdateState| {
-                    if publish_loaded.load(Ordering::Acquire) && publish_origin.lock().is_ok_and(|g| g.is_some()) {
+                    if publish_loaded.load(Ordering::SeqCst) && publish_origin.lock().is_ok_and(|g| g.is_some()) {
                         let _ = publish_window.eval(update_flow::page_script(state));
                     }
                 };
                 #[cfg(windows)]
                 {
                     let switch_data = data.clone();
-                    updates::start(&data, move || storage::load_update_switch(&switch_data).unwrap_or_else(|why| {
-                        update_flow::log(&format!("automatic checks off: {why}"));
-                        false
-                    }), _publish);
+                    // An unreadable switch is read again at every due tick: its reason is logged once, until it changes.
+                    let reason = std::sync::Mutex::new(None);
+                    updates::start(&data, move || match storage::load_update_switch(&switch_data) {
+                        Ok(on) => { update_flow::log_changed(&reason, None); on }
+                        Err(why) => { update_flow::log_changed(&reason, Some(&format!("automatic checks off: {why}"))); false }
+                    }, _publish);
                 }
                 // The Mac updater comes in a later stage: until then the shell says no updater runs here.
                 #[cfg(not(windows))]
@@ -582,7 +587,7 @@ pub fn run() {
                                 }
                                 if action == "update_check_now" {
                                     // «Έλεγχος τώρα»: wakes the updater, which checks only when idle and not within a minute.
-                                    let result = native_actions::strict_keys(&arguments, &[]).and_then(|_| {
+                                    let result = check_now_arguments(&arguments).and_then(|_| {
                                         if update_flow::wake() { Ok((false, serde_json::Value::Null)) } else { Err("Αυτή η εγκατάσταση δεν ενημερώνεται μόνη της.".into()) }
                                     });
                                     let _ = running.send(&native_actions::result_record(&id, result));
@@ -672,7 +677,7 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::{install_busy, install_question, menu_screens, menu_script, splash_origin, splash_size, startup_url_for, BASE_SCREENS, LOADED_JS, PLAYING_JS, SPLASH_SIZE, SPLASH_SIZE_LARGE};
+    use super::{check_now_arguments, install_busy, install_question, menu_screens, menu_script, splash_origin, splash_size, startup_url_for, BASE_SCREENS, LOADED_JS, PLAYING_JS, SPLASH_SIZE, SPLASH_SIZE_LARGE};
     #[test]
     fn the_install_question_names_the_version_and_its_argument_is_strict() {
         assert_eq!(install_question("1.0.1"), "Το CrateMind θα κλείσει για να εγκατασταθεί η v1.0.1 και θα ανοίξει ξανά μόνο του. Ένα deck έχει track ή τρέχει μια εργασία. Κλείσιμο τώρα;");
@@ -685,6 +690,10 @@ mod tests {
         // A loaded deck is one with a length, playing or paused; the close question still asks only for a playing one.
         assert!(LOADED_JS.contains("s.A.durationMs>0") && LOADED_JS.contains("s.B.durationMs>0") && LOADED_JS.contains("catch(e){return \"0\"}"));
         assert!(PLAYING_JS.contains("s.A.playing===true"));
+        assert_eq!(check_now_arguments(&serde_json::json!({})), Ok(()));
+        for bad in [serde_json::json!({"x": 1}), serde_json::json!(null), serde_json::json!([])] {
+            assert!(check_now_arguments(&bad).is_err(), "{bad}");
+        }
     }
     use crate::security;
     #[test]

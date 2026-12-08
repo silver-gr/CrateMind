@@ -22,6 +22,7 @@ SPEC.loader.exec_module(proof)
 WORKFLOW = (ROOT / ".github/workflows/windows.yml").read_text(encoding="utf-8")
 LIB_RS = (ROOT / "native/src-tauri/src/lib.rs").read_text(encoding="utf-8")
 UPDATES_RS = (ROOT / "native/src-tauri/src/updates.rs").read_text(encoding="utf-8")
+UPDATE_FLOW_RS = (ROOT / "native/src-tauri/src/update_flow.rs").read_text(encoding="utf-8")
 QA_JS = (ROOT / "native/src-tauri/src/qa.js").read_text(encoding="utf-8")
 
 GOOD_LOG = "\n".join([
@@ -110,6 +111,8 @@ def test_the_update_log_outcomes():
     assert proof.update_outcome(done, "1.0.1") == "downloaded"
     assert proof.update_outcome("1 up to date\n", "1.0.1") == "update check ended without a download: 1 up to date"
     assert proof.update_outcome("1 download failed: checksum\n", "1.0.1").endswith("download failed: checksum")
+    for line in ("2 check stalled", "4 download stalled", "2 1.0.1-rc.1 is not a stable release; not offered"):
+        assert proof.update_outcome(line + "\n", "1.0.1") == "update check ended without a download: " + line
     # Another version downloaded is not the one the feed offers.
     assert proof.update_outcome("3 downloaded 1.0.2; installs when CrateMind closes\n", "1.0.1") is None
 
@@ -138,10 +141,12 @@ def test_the_start_phases_and_lines_are_the_shells_own():
 
 def test_the_update_log_lines_are_the_updaters_own():
     assert 'log(&format!("downloaded {version}; installs when CrateMind closes"))' in UPDATES_RS
-    assert 'log(&format!("applying {version} on exit"))' in UPDATES_RS
+    # The exit step's lines are decided in update_flow.rs (`exit_outcome`, tested with cargo test on every platform).
+    assert 'format!("applying {version} on exit")' in UPDATE_FLOW_RS
+    assert "update_flow::exit_outcome(restart, &stage)" in UPDATES_RS
     assert 'std::env::var_os("CRATEMIND_UPDATE_TEST_DIR")' in UPDATES_RS
-    for line in ("check failed", "download failed", "download skipped", "no update feed published yet", "up to date"):
-        assert line in UPDATES_RS
+    for line in proof.UPDATE_FAILURE_MARKERS:
+        assert line in UPDATES_RS, line
 
 
 def test_the_required_checks_are_probes_of_qa_js():

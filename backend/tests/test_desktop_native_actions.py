@@ -301,6 +301,7 @@ def test_update_actions_take_nothing_from_the_page_and_install_now_waits_for_rec
 
 
 def test_busy_counts_jobs_names_runs_and_recording_conversions(monkeypatch):
+    from sqlalchemy.exc import OperationalError
     from sqlmodel import Session
     from app.db import get_engine, init_db
     from app.desktop_runtime import native_actions
@@ -325,6 +326,14 @@ def test_busy_counts_jobs_names_runs_and_recording_conversions(monkeypatch):
         session.add(job)
         session.commit()
     assert native_actions._work_running() is False
+    # A database that cannot be read counts as work, so the shell asks first instead of the button doing nothing.
+    def locked(session):
+        raise OperationalError("UPDATE jobs", {}, Exception("database is locked"))
+    monkeypatch.setattr(worker, "recover_orphan_jobs", locked)
+    assert native_actions._work_running() is True
+    c, protocol = client()
+    assert c.post("/api/desktop/native-actions", json={"action": "update_install_now", "arguments": {}}).status_code == 200
+    assert protocol.calls == [("update_install_now", {"busy": True})]
 
 
 def test_a_conversion_counts_while_it_runs_and_ends_either_way(tmp_path, monkeypatch):

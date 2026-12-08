@@ -108,6 +108,15 @@ export function updateChipText(state: UpdateState | null): { full: string; short
   return null;
 }
 
+/** What a live region says for the state: the phase, never the percent (a download would otherwise be read out at every
+ *  5% step); "" in every state the bar shows nothing for. The title bar keeps one such region mounted, since a region
+ *  that arrives already filled is usually not announced. */
+export function updateAnnouncement(state: UpdateState | null): string {
+  const text = updateChipText(state);
+  if (!state || !text) return "";
+  return state.phase === "downloading" ? `Λήψη της ενημέρωσης ${updateVersionText(state.version)}` : text.full;
+}
+
 /** «Έλεγχος τώρα»: the shell checks when it is idle and not within a minute of the last check. */
 export function checkNow(): Promise<unknown> {
   return nativeAction("update_check_now");

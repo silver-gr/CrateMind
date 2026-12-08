@@ -26,6 +26,10 @@ describe("the Windows updates card", () => {
     expect(card).toContain("void installNow();");
     expect(card).toContain("disabled={pressed || !mayCheckNow(state, now)}");
     expect(card).toContain('srText=""');
+    // The live region says the phase; the percent stays in the visible words, out of it.
+    expect(card).toContain('const announce = state?.phase === "downloading" ? updateAnnouncement(state) : row.label;');
+    expect(card).toContain('<span role="status" className="sr-only">{announce}</span>');
+    expect(card).toContain("aria-hidden={announce === row.label || undefined}");
     expect(card).toContain("if (isDesktopRuntime() && !isMacPlatform()) return <AppUpdateSettings />;");
   });
 });

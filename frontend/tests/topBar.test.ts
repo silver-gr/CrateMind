@@ -9,8 +9,9 @@ mock.module("../src/lib/audio/master-tap.worklet.js?worker&url", () => ({ defaul
 mock.module("../src/lib/audio/masterTap.worker.ts?worker&url", () => ({ default: "/test/masterTap.worker.js" }));
 (globalThis as { __MAXIMIZER__?: boolean }).__MAXIMIZER__ = true;
 mock.module("virtual:maximizer-engine", () => ({ loadMaximizer: async () => new ArrayBuffer(8), createMaximizer: () => { throw new Error("not stubbed"); } }));
-const { ANALYSIS_DECK_PAUSE, AnalysisChip, analysisChipText, analysisPercent, analysisState, clockText, UpdateChip, UPDATE_TIERS } = await import("../src/components/layout/TopBar");
+const { ANALYSIS_DECK_PAUSE, AnalysisChip, analysisChipText, analysisPercent, analysisState, clockText, UpdateChip, UPDATE_CHIP_GONE, UPDATE_STATIC, UPDATE_TIERS } = await import("../src/components/layout/TopBar");
 
+const { updateAnnouncement } = await import("../src/lib/appUpdate");
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
 describe("top bar readouts", () => {
@@ -145,7 +146,7 @@ describe("the bar over the title strip", () => {
     // The controller status stands left of the meter and REC right of it, both placed beside the meter's box, so the
     // meter stays on the centre line whatever their widths.
     const centre = row.slice(row.indexOf('<div className="relative flex items-center">'));
-    const status = centre.indexOf("{desktop && <ControllerStatus update={updating} />}");
+    const status = centre.indexOf("{desktop && <ControllerStatus update={updating} macJob={!windows && job} />}");
     const meter = centre.indexOf("<LoudnessBarButton outside={outside} />");
     const rec = centre.indexOf("<TopBarRecord outside={outside} />");
     expect(status).toBeGreaterThan(-1);
@@ -248,31 +249,57 @@ describe("the update chip", () => {
     expect(ready).toContain('data-status="done"');
     expect(ready).toContain("Ενημέρωση v1.0.1 έτοιμη");
     expect(ready).toContain("Εγκατάσταση τώρα");
-    expect(ready).toMatch(/data-update-install[^>]*class="[^"]*bg-cm-cyan/);
+    // The theme's primary pair (near-white letters on the light theme's darker cyan), and a focus ring that shows on it.
+    expect(ready).toMatch(/data-update-install[^>]*class="[^"]*bg-primary text-primary-foreground/);
+    expect(ready).toMatch(/data-update-install[^>]*class="[^"]*focus-visible:outline-offset-2 focus-visible:outline-cm-text/);
+    expect(ready).not.toMatch(/data-update-install[^>]*class="[^"]*(text-black|text-cm-muted|outline-cm-cyan)/);
     expect(ready).not.toMatch(/<button[^>]*>(?:(?!<\/button>).)*<button/s); // no nested button
     for (const html of [found, downloading, ready]) {
       expect(html).not.toContain('role="img"'); // srText="": the button's own name says it
-      expect(html).toContain('role="status"');
+      expect(html).not.toContain('role="status"'); // the bar's own region, mounted before the chip, announces it
     }
-    // The status line says the phase, never the percent.
-    expect(downloading).toContain('<span role="status" class="sr-only">Λήψη της ενημέρωσης v1.0.1</span>');
+    // The bar's region says the phase, never the percent, and is there (empty) before any phase shows.
+    const say = (state: Record<string, unknown>) => updateAnnouncement({ ...base, ...state } as never);
+    expect(say({ phase: "found" })).toBe("Βρέθηκε ενημέρωση v1.0.1");
+    expect(say({ phase: "downloading", percent: 40 })).toBe("Λήψη της ενημέρωσης v1.0.1");
+    expect(say({ phase: "ready" })).toBe("Ενημέρωση v1.0.1 έτοιμη");
+    for (const phase of ["idle", "checking", "unavailable"]) expect(say({ phase })).toBe("");
+    expect(updateAnnouncement(null)).toBe("");
+    const bar = read("../src/components/layout/TopBar.tsx");
+    expect(bar).toContain('<span role="status" data-update-announce className="sr-only">{updateAnnouncement(update)}</span>');
+    expect(bar.indexOf("data-update-announce")).toBeLessThan(bar.indexOf("{updating && update && <UpdateChip state={update} windows={windows} job={job} />}"));
     for (const phase of ["idle", "checking", "unavailable"]) expect(chip({ phase })).toBe("");
   });
   test("stands after the job chips, takes the wordmark's place and narrows the controller status", () => {
     const bar = read("../src/components/layout/TopBar.tsx");
     const scan = bar.indexOf("{scan !== null && <ScanChip state={scan} />}");
-    const update = bar.indexOf("{updating && update && <UpdateChip state={update} />}");
+    const update = bar.indexOf("{updating && update && <UpdateChip state={update} windows={windows} job={job} />}");
     expect(scan).toBeGreaterThan(0);
     expect(update).toBeGreaterThan(scan);
     expect(bar).toContain('updating ? "hidden" : WORDMARK_TIERS.any');
-    expect(bar).toContain('<ControllerStatus update={updating} />');
+    expect(bar).toContain('<ControllerStatus update={updating} macJob={!windows && job} />');
     expect(bar).toContain('chip: "@max-[1040px]/topbar:hidden", name: "sr-only"');
-    expect(bar).toContain("@max-[960px]/topbar:static");
-    // Literal classes (Tailwind reads the source), short forms where the full ones give way.
-    expect(UPDATE_TIERS).toEqual({
-      full: "@max-[1515px]/topbar:hidden", short: "hidden @max-[1515px]/topbar:inline",
-      readyFull: "@max-[1750px]/topbar:hidden", readyShort: "hidden @max-[1750px]/topbar:inline",
+    expect(bar).toContain('chip: "@max-[1135px]/topbar:hidden", name: "sr-only"');
+    expect(bar).toContain("updating ? (!windows && job ? UPDATE_STATIC.macJob : UPDATE_STATIC.idle)");
+    expect(bar).toContain('className={cn("flex shrink-0 items-center gap-1.5", job && UPDATE_CHIP_GONE)}');
+    expect(bar).toContain("<UpdateChip state={update} windows={windows} job={job} />");
+    // Literal classes (Tailwind reads the source), measured per host and with or without a job chip; the short forms
+    // stand where the full ones give way.
+    const point = (cls: string) => Number(/@max-\[(\d+)px\]/.exec(cls)?.[1]);
+    expect(UPDATE_STATIC).toEqual({ idle: "@max-[960px]/topbar:static @max-[960px]/topbar:ml-1.5", macJob: "@max-[1135px]/topbar:static @max-[1135px]/topbar:ml-1.5" });
+    expect(UPDATE_CHIP_GONE).toBe("@max-[745px]/topbar:hidden");
+    const points: Record<string, number> = {};
+    for (const host of ["mac", "windows"] as const) for (const job of ["idle", "job"] as const) for (const form of ["progress", "ready"] as const) {
+      const tier = UPDATE_TIERS[host][job][form];
+      expect(tier.short).toBe(`hidden ${tier.full.replace(":hidden", ":inline")}`);
+      points[`${host}.${job}.${form}`] = point(tier.full);
+    }
+    expect(points).toEqual({
+      "mac.idle.progress": 1155, "mac.idle.ready": 1525, "mac.job.progress": 1650, "mac.job.ready": 1945,
+      "windows.idle.progress": 975, "windows.idle.ready": 1385, "windows.job.progress": 1380, "windows.job.ready": 1730,
     });
+    // Each full form gives way before the meter joins the row.
+    for (const value of Object.values(points)) expect(value).toBeGreaterThan(960);
     expect(bar).toMatch(/className=\{cn\(barChip, "hover:text-cm-text", ready && tiers\.full\)\}/);
   });
 });

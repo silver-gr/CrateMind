@@ -5,7 +5,7 @@ import { followAnalysisJob } from "../../lib/bpmUpdates";
 import { cn } from "../../lib/cn";
 import { isDesktopRuntime } from "../../lib/desktopRuntime";
 import { Compass, DjController, RefreshCw } from "../../lib/icons";
-import { INSTALL_NOW, installNow, updateChipText, updateVersionText, useAppUpdate, type UpdateState } from "../../lib/appUpdate";
+import { INSTALL_NOW, installNow, updateAnnouncement, updateChipText, useAppUpdate, type UpdateState } from "../../lib/appUpdate";
 import { usePref } from "../../lib/prefs";
 import { useMidiConnected } from "../../lib/mixer";
 import { useTwoDeck } from "../../lib/player";
@@ -164,23 +164,41 @@ export const WORDMARK_TIERS = { large: "@max-[1515px]/topbar:hidden", small: "hi
 const CONTROLLER_TIERS = { chip: "@max-[900px]/topbar:hidden", name: "@max-[1765px]/topbar:sr-only", full: "@max-[1805px]/topbar:sr-only" } as const;
 /** While the update chip shows, the controller status is its icon alone, and goes under a 1,040 px bar (the plan's rule). */
 const CONTROLLER_TIERS_UPDATE = { chip: "@max-[1040px]/topbar:hidden", name: "sr-only", full: "sr-only" } as const;
+/** The same beside a job chip on the Mac, where the meter joins the row under 1,135 px (`UPDATE_STATIC.macJob`): the status,
+ * which stands left of the meter, goes with it, or it would lie over the chip. */
+const CONTROLLER_TIERS_UPDATE_JOB = { chip: "@max-[1135px]/topbar:hidden", name: "sr-only", full: "sr-only" } as const;
 
 /**
- * Where the update chip shows its full words; under these points it shows the short form («v1.0», «42%», [⟳ v1.0]),
- * which is no wider than the small wordmark (86 px) it stands in for. Found and Downloading are about as wide as the
- * large wordmark, so they share its point; Ready with «Εγκατάσταση τώρα» is about 117 px wider, so its point is 234 px
- * further out. Estimated from the bar's 13.75 px type and the measured chips above (2026-12-08), not measured in a test
- * page; the meter's static point moves out to 960 px while the chip shows for the same reason.
+ * Where the update chip shows its full words, per host and with or without a job chip beside it; under these points it
+ * shows the short form («v1.0.1», «42%», [⟳ v1.0.1]). Measured on 2026-12-08 in a test page that mounts this bar
+ * (headless Chromium, both themes' type, the worst case: both left panel buttons, «MAX», version 1.0.1, «λήψη 100%», and
+ * for "job" the widest job chip, a paused analysis «Ανάλυση 100% · παύση», 209 px): the full forms are 222 px (Found),
+ * 250 (Downloading) and 396 (Ready with «Εγκατάσταση τώρα»), the short ones 94, 78 and 99 px (wider than the small
+ * wordmark's 86, which the plan assumed; no overlap was measured with them). Each point is the narrowest container in
+ * which the full form ended 12 px before the controller status or the meter, plus 10 to 15 px. Container widths: the
+ * window less 109 px on the Mac, less 165 on Windows. "progress" serves Found and Downloading (Downloading's is wider).
  */
 export const UPDATE_TIERS = {
-  full: "@max-[1515px]/topbar:hidden", short: "hidden @max-[1515px]/topbar:inline",
-  readyFull: "@max-[1750px]/topbar:hidden", readyShort: "hidden @max-[1750px]/topbar:inline",
+  mac: {
+    idle: { progress: { full: "@max-[1155px]/topbar:hidden", short: "hidden @max-[1155px]/topbar:inline" }, ready: { full: "@max-[1525px]/topbar:hidden", short: "hidden @max-[1525px]/topbar:inline" } },
+    job: { progress: { full: "@max-[1650px]/topbar:hidden", short: "hidden @max-[1650px]/topbar:inline" }, ready: { full: "@max-[1945px]/topbar:hidden", short: "hidden @max-[1945px]/topbar:inline" } },
+  },
+  windows: {
+    idle: { progress: { full: "@max-[975px]/topbar:hidden", short: "hidden @max-[975px]/topbar:inline" }, ready: { full: "@max-[1385px]/topbar:hidden", short: "hidden @max-[1385px]/topbar:inline" } },
+    job: { progress: { full: "@max-[1380px]/topbar:hidden", short: "hidden @max-[1380px]/topbar:inline" }, ready: { full: "@max-[1730px]/topbar:hidden", short: "hidden @max-[1730px]/topbar:inline" } },
+  },
 } as const;
+/** Where the meter leaves the centre and joins the row while the chip shows (875 px without it). On the Mac beside a
+ * job chip the short form reached the controller status and the meter up to a 1,121 px container (measured as above).
+ * Beside a job chip under a 745 px container the row no longer fits with the chip (REC reached the right group on the Mac,
+ * and on Windows with the nav bar on the right), so the chip goes there; Settings still shows the update. */
+export const UPDATE_STATIC = { idle: "@max-[960px]/topbar:static @max-[960px]/topbar:ml-1.5", macJob: "@max-[1135px]/topbar:static @max-[1135px]/topbar:ml-1.5" } as const;
+export const UPDATE_CHIP_GONE = "@max-[745px]/topbar:hidden";
 
 /** Plain text that ignores the pointer, so it drags the window like the empty strip. */
-function ControllerStatus({ update }: { update: boolean }) {
+function ControllerStatus({ update, macJob = false }: { update: boolean; macJob?: boolean }) {
   const connected = useMidiConnected();
-  const tiers = update ? CONTROLLER_TIERS_UPDATE : CONTROLLER_TIERS;
+  const tiers = update ? (macJob ? CONTROLLER_TIERS_UPDATE_JOB : CONTROLLER_TIERS_UPDATE) : CONTROLLER_TIERS;
   return (
     <div className={cn(barChip, "pointer-events-none border-transparent px-1 dark:border-transparent", tiers.chip)}>
       <DjController aria-hidden className={cn("size-4", connected ? "text-cm-cyan" : "text-cm-faint")} />
@@ -233,19 +251,17 @@ export function ScanChip({ state }: { state: ScanState }) {
 /**
  * The app's update, after the job chips (plan .omc/plans/2026-12-08-title-bar-updates.md): «Βρέθηκε ενημέρωση v1.0»,
  * «Ενημέρωση v1.0 · λήψη 42%» with the ring, then «Ενημέρωση v1.0 έτοιμη» with the cyan «Εγκατάσταση τώρα», a sibling of
- * the text button, never inside it. The text opens Settings › «Ενημερώσεις». It appears without a transition; the hidden
- * status line changes only with the phase.
+ * the text button, never inside it. The text opens Settings › «Ενημερώσεις». It appears without a transition. Its live
+ * region is the bar's own (`updateAnnouncement`), mounted before the chip, so the first phase is announced too.
  */
-export function UpdateChip({ state }: { state: UpdateState }) {
+export function UpdateChip({ state, windows = false, job = false }: { state: UpdateState; windows?: boolean; job?: boolean }) {
   const text = updateChipText(state);
   if (!text) return null;
   const ready = state.phase === "ready";
-  const tiers = ready ? { full: UPDATE_TIERS.readyFull, short: UPDATE_TIERS.readyShort } : { full: UPDATE_TIERS.full, short: UPDATE_TIERS.short };
+  const tiers = UPDATE_TIERS[windows ? "windows" : "mac"][job ? "job" : "idle"][ready ? "ready" : "progress"];
   const mark = state.phase === "found" ? "pending" : state.phase === "downloading" ? "running" : "done";
   return (
-    <div data-update-chip={state.phase} className="flex shrink-0 items-center gap-1.5">
-      {/* Announced once per phase, never per percent. */}
-      <span role="status" className="sr-only">{state.phase === "downloading" ? `Λήψη της ενημέρωσης ${updateVersionText(state.version)}` : text.full}</span>
+    <div data-update-chip={state.phase} className={cn("flex shrink-0 items-center gap-1.5", job && UPDATE_CHIP_GONE)}>
       <Tip side="bottom" text={text.label}>
         {/* Ready's short form is the install button alone. */}
         <button type="button" aria-label={text.label} onClick={() => openSettings("updates")}
@@ -258,7 +274,7 @@ export function UpdateChip({ state }: { state: UpdateState }) {
       {ready && (
         <Tip side="bottom" text={text.install ?? INSTALL_NOW}>
           <button type="button" aria-label={text.install} onClick={() => { void installNow(); }} data-update-install
-            className={cn(barChip, "border-cm-cyan bg-cm-cyan text-black/85 hover:bg-cm-cyan/90 dark:border-cm-cyan")}>
+            className={cn(barChip, "border-primary bg-primary text-primary-foreground hover:bg-primary/90 dark:border-primary focus-visible:outline-offset-2 focus-visible:outline-cm-text")}>
             <RefreshCw aria-hidden className="size-4" />
             <span className={cn("whitespace-nowrap", tiers.full)}>{INSTALL_NOW}</span>
             <span className={cn("whitespace-nowrap font-mono tabular-nums", tiers.short)}>{text.short}</span>
@@ -343,6 +359,7 @@ export default function TopBar() {
   const update = useAppUpdate();
   // While the update chip shows, it takes the wordmark's place (and its version).
   const updating = updateChipText(update) !== null;
+  const job = analysis !== null || scan !== null;
   const clock = useClock();
   // The bar's button stands at the bar's end of the top bar. On the right it adds 37.5 px to the right group, so that
   // group's drop points move out by 75 px (computed from the measured ones, not measured again).
@@ -400,13 +417,15 @@ export default function TopBar() {
         </div>
         {analysis !== null && <AnalysisChip state={analysis} />}
         {scan !== null && <ScanChip state={scan} />}
-        {updating && update && <UpdateChip state={update} />}
-        <div className={cn("absolute inset-0 flex items-center justify-center", updating ? "@max-[960px]/topbar:static @max-[960px]/topbar:ml-1.5" : "@max-[875px]/topbar:static @max-[875px]/topbar:ml-1.5")}>
+        {/* Always mounted and empty until a phase shows: a live region that arrives filled is usually not announced. */}
+        <span role="status" data-update-announce className="sr-only">{updateAnnouncement(update)}</span>
+        {updating && update && <UpdateChip state={update} windows={windows} job={job} />}
+        <div className={cn("absolute inset-0 flex items-center justify-center", updating ? (!windows && job ? UPDATE_STATIC.macJob : UPDATE_STATIC.idle) : "@max-[875px]/topbar:static @max-[875px]/topbar:ml-1.5")}>
           <div className="relative flex items-center">
             {/* The controller status, left of the meter (the owner, 2026-12-04; right of REC before): both are placed
                 beside the meter's box, so the meter stays on the centre line whatever their widths. */}
             <div className="absolute inset-y-0 right-full mr-3 flex items-center">
-              {desktop && <ControllerStatus update={updating} />}
+              {desktop && <ControllerStatus update={updating} macJob={!windows && job} />}
             </div>
             <LoudnessBarButton outside={outside} />
             {/* REC grows to the right, so the meter never moves. */}

@@ -11,9 +11,9 @@ use std::{
     io::Write,
     path::{Path, PathBuf},
     sync::{
-        atomic::AtomicBool,
-        mpsc::{Receiver, RecvTimeoutError, Sender, TryRecvError},
-        Mutex, OnceLock,
+        atomic::{AtomicBool, Ordering::SeqCst},
+        mpsc::{self, Receiver, RecvTimeoutError, Sender, TryRecvError},
+        Arc, Mutex, OnceLock,
     },
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
@@ -202,6 +202,35 @@ pub fn ready_at_start(version: &str, previous_log: &str) -> UpdateState {
 #[derive(Debug, PartialEq, Eq)]
 pub enum Waited<T> { Done(T), Stalled, Lost }
 
+/// Clears the worker's flag when the worker ends, also by a panic.
+struct Alive(Arc<AtomicBool>);
+impl Drop for Alive { fn drop(&mut self) { self.0.store(false, SeqCst); } }
+
+/// Runs `work` on a worker thread and returns where its result arrives. `alive` is set until the worker ends (cleared
+/// before the result is sent), so a caller that gave a stalled worker up refuses new calls only while it still runs.
+pub fn spawn_worker<T: Send + 'static>(alive: &Arc<AtomicBool>, work: impl FnOnce() -> T + Send + 'static) -> Receiver<T> {
+    let (tx, rx) = mpsc::channel();
+    alive.store(true, SeqCst);
+    let guard = Alive(alive.clone());
+    std::thread::spawn(move || {
+        let result = work();
+        drop(guard);
+        let _ = tx.send(result);
+    });
+    rx
+}
+
+/// Logs `message` only when it is not the last one logged through `memo`; `None` forgets it (a reason that would repeat
+/// on every tick, such as an unreadable switch, is logged once until it changes or goes away). True when it logged.
+pub fn log_changed(memo: &Mutex<Option<String>>, message: Option<&str>) -> bool {
+    let Ok(mut last) = memo.lock() else { return false };
+    match message {
+        None => { *last = None; false }
+        Some(message) if last.as_deref() == Some(message) => false,
+        Some(message) => { *last = Some(message.to_string()); drop(last); log(message); true }
+    }
+}
+
 /// Waits for a worker's result. `limit` runs from the start and again from each progress report, so with progress it is
 /// a no-progress limit. A worker that ends without a result (a panic) is `Lost`.
 pub fn wait_with_stall<T>(result: &Receiver<T>, progress: Option<&Receiver<i16>>, limit: Duration, on_progress: &mut dyn FnMut(i16)) -> Waited<T> {
@@ -301,6 +330,41 @@ impl Loop<'_> {
         }
     }
 }
+
+// ---- The exit hand-over ---------------------------------------------------------------------------------------------
+
+/// How far the adapter's exit step got (Windows `updates::on_exit`; the steps themselves log their own lines).
+#[derive(Debug, PartialEq, Eq)]
+pub enum ExitStage {
+    /// A download or a repair still runs.
+    Busy,
+    /// No downloaded update newer than the installed version.
+    NothingPending,
+    /// Update.exe could not be restored from the package.
+    RepairFailed,
+    /// Update.exe was started with this version, or there was no asset to hand over (None).
+    Applied(Option<String>),
+    /// Starting Update.exe failed.
+    ApplyFailed(String),
+}
+
+/// What the exit step logs and whether it reopens the app (only after «Εγκατάσταση τώρα», `restart`, and only when no
+/// hand-over happened). The Windows proof reads `applying <v> on exit`.
+pub fn exit_outcome(restart: bool, stage: &ExitStage) -> (Option<String>, Option<&'static str>) {
+    let reopen = |why: &'static str| restart.then_some(why);
+    match stage {
+        ExitStage::Busy => (Some("update deferred: a download or repair is still running".into()), reopen("update not installed")),
+        ExitStage::NothingPending | ExitStage::Applied(None) => (None, reopen("no update to install")),
+        ExitStage::RepairFailed => (Some("update deferred: updater repair failed".into()), reopen("update not installed")),
+        ExitStage::Applied(Some(version)) if restart => (Some(format!("applying {version} now, then restarting")), None),
+        ExitStage::Applied(Some(version)) => (Some(format!("applying {version} on exit")), None),
+        ExitStage::ApplyFailed(error) => (Some(format!("apply failed: {error}")), reopen("update not installed")),
+    }
+}
+
+/// The arguments Update.exe restarts the app with: this process's only after «Εγκατάσταση τώρα»; an ordinary close
+/// passes none, as before (the hand-over the Windows proof covers).
+pub fn apply_args<T: Clone>(restart: bool, args: &[T]) -> Vec<T> { if restart { args.to_vec() } else { Vec::new() } }
 
 /// Drains a channel without blocking (for tests and the adapter).
 pub fn drained<T>(rx: &Receiver<T>) -> Vec<T> {
@@ -536,22 +600,116 @@ mod tests {
         assert!(start.elapsed() >= Duration::from_millis(80));
         drop(tx);
         assert_eq!(wait_with_stall(&rx, None, Duration::from_millis(80), &mut |_| {}), Waited::Lost);
-        // Progress every 40 ms keeps a 120 ms limit alive for 300 ms; the result arrives after the progress stops.
+        // Progress every 20 ms keeps a 600 ms limit alive for 800 ms; the result arrives after the progress stops. The wide
+        // margin (580 ms of scheduler delay before a false stall) keeps the test steady on a loaded runner.
         let (tx, rx) = mpsc::channel::<&str>();
         let (ptx, prx) = mpsc::channel::<i16>();
         let worker = std::thread::spawn(move || {
-            for p in [10, 20, 30, 40, 50, 60, 70] { std::thread::sleep(Duration::from_millis(40)); let _ = ptx.send(p); }
+            for p in 1..=40 { std::thread::sleep(Duration::from_millis(20)); let _ = ptx.send(p); }
             drop(ptx);
             let _ = tx.send("done");
         });
         let mut seen = vec![];
-        assert_eq!(wait_with_stall(&rx, Some(&prx), Duration::from_millis(120), &mut |p| seen.push(p)), Waited::Done("done"));
-        assert_eq!(seen, vec![10, 20, 30, 40, 50, 60, 70]);
+        let start = Instant::now();
+        assert_eq!(wait_with_stall(&rx, Some(&prx), Duration::from_millis(600), &mut |p| seen.push(p)), Waited::Done("done"));
+        assert!(start.elapsed() >= Duration::from_millis(600), "the progress outlasted the limit");
+        assert_eq!(seen, (1..=40).collect::<Vec<i16>>());
         worker.join().unwrap();
         // No progress at all: the limit holds.
         let (_tx, rx) = mpsc::channel::<&str>();
         let (_ptx, prx) = mpsc::channel::<i16>();
-        assert_eq!(wait_with_stall(&rx, Some(&prx), Duration::from_millis(60), &mut |_| {}), Waited::Stalled);
+        let start = Instant::now();
+        assert_eq!(wait_with_stall(&rx, Some(&prx), Duration::from_millis(100), &mut |_| {}), Waited::Stalled);
+        assert!(start.elapsed() >= Duration::from_millis(100));
+    }
+
+    /// A feed whose check takes 90 s of the fake clock; the first receives two «Έλεγχος τώρα» meanwhile.
+    struct SlowFeed<'a> { clock: &'a FakeClock, wake: Sender<()>, checks: usize }
+    impl Feed for SlowFeed<'_> {
+        fn check(&mut self) -> Result<Option<String>, Failure> {
+            self.checks += 1;
+            if self.checks == 1 { let _ = self.wake.send(()); let _ = self.wake.send(()); }
+            self.clock.now.set(self.clock.now.get() + 90);
+            Ok(None)
+        }
+        fn download(&mut self, _: &mut dyn FnMut(Option<u8>)) -> Result<(), Failure> { Ok(()) }
+    }
+
+    #[test]
+    fn wakes_that_arrive_during_a_check_are_answered_by_it() {
+        let _guard = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        set(UpdateState::default());
+        let clock = FakeClock::new(1_000_000 + 3600);
+        let (tx, rx) = mpsc::channel();
+        let mut feed = SlowFeed { clock: &clock, wake: tx, checks: 0 };
+        // Left in the channel, they would start a second check right away: the first took longer than WAKE_GAP.
+        Loop { feed: &mut feed, clock: &clock, wake: &rx, switch: &|| true, publish: &|_| {}, hook: false }.run();
+        assert_eq!(feed.checks, 1);
+    }
+
+    #[test]
+    fn found_stays_its_dwell_before_the_download() {
+        let _guard = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        set(UpdateState::default());
+        assert!(FOUND_DWELL >= Duration::from_secs(3));
+        let clock = FakeClock::new(1_000_000 + 600);
+        let mut feed = FakeFeed::new(vec![Ok(Some("1.0.1".into()))]);
+        let (_tx, rx) = mpsc::channel();
+        let seen = RefCell::new(Vec::new());
+        let publish = |s: &UpdateState| seen.borrow_mut().push((s.phase, clock.now()));
+        Loop { feed: &mut feed, clock: &clock, wake: &rx, switch: &|| true, publish: &publish, hook: false }.run();
+        let seen = seen.into_inner();
+        let at = |phase: Phase| seen.iter().find(|(p, _)| *p == phase).map(|(_, t)| *t).unwrap();
+        assert_eq!(at(Phase::Downloading) - at(Phase::Found), FOUND_DWELL.as_secs());
+        set(UpdateState::default());
+    }
+
+    #[test]
+    fn a_worker_is_alive_until_it_ends_and_a_panic_ends_it_too() {
+        let alive = Arc::new(AtomicBool::new(false));
+        let (go, wait) = mpsc::channel::<()>();
+        let result = spawn_worker(&alive, move || { let _ = wait.recv(); 7 });
+        assert!(alive.load(SeqCst), "set before the worker runs");
+        go.send(()).unwrap();
+        assert_eq!(result.recv(), Ok(7));
+        assert!(!alive.load(SeqCst), "cleared before the result is sent");
+        let result = spawn_worker(&alive, || -> u8 { panic!("worker failed") });
+        assert!(result.recv().is_err(), "a panic sends nothing");
+        assert!(!alive.load(SeqCst));
+    }
+
+    #[test]
+    fn a_repeated_reason_is_logged_once() {
+        let memo = Mutex::new(None);
+        assert!(log_changed(&memo, Some("automatic checks off: unreadable")));
+        assert!(!log_changed(&memo, Some("automatic checks off: unreadable")));
+        assert!(log_changed(&memo, Some("automatic checks off: other")));
+        assert!(!log_changed(&memo, None));
+        assert!(log_changed(&memo, Some("automatic checks off: other")), "logged again after it went away");
+    }
+
+    #[test]
+    fn the_exit_step_logs_and_reopens_only_after_install_now() {
+        let v = || Some("1.0.1".to_string());
+        // An ordinary close: the proof's line, nothing reopened, no arguments for Update.exe.
+        assert_eq!(exit_outcome(false, &ExitStage::Applied(v())), (Some("applying 1.0.1 on exit".into()), None));
+        assert_eq!(exit_outcome(true, &ExitStage::Applied(v())), (Some("applying 1.0.1 now, then restarting".into()), None));
+        assert_eq!(exit_outcome(false, &ExitStage::Applied(None)), (None, None));
+        assert_eq!(exit_outcome(true, &ExitStage::Applied(None)), (None, Some("no update to install")));
+        assert_eq!(exit_outcome(false, &ExitStage::NothingPending), (None, None));
+        assert_eq!(exit_outcome(true, &ExitStage::NothingPending), (None, Some("no update to install")));
+        let busy = Some("update deferred: a download or repair is still running".to_string());
+        assert_eq!(exit_outcome(false, &ExitStage::Busy), (busy.clone(), None));
+        assert_eq!(exit_outcome(true, &ExitStage::Busy), (busy, Some("update not installed")));
+        let repair = Some("update deferred: updater repair failed".to_string());
+        assert_eq!(exit_outcome(false, &ExitStage::RepairFailed), (repair.clone(), None));
+        assert_eq!(exit_outcome(true, &ExitStage::RepairFailed), (repair, Some("update not installed")));
+        let failed = ExitStage::ApplyFailed("access denied".into());
+        assert_eq!(exit_outcome(false, &failed), (Some("apply failed: access denied".into()), None));
+        assert_eq!(exit_outcome(true, &failed), (Some("apply failed: access denied".into()), Some("update not installed")));
+        let args = ["--qa-app-data", "C:\\qa", "--qa-run"];
+        assert!(apply_args(false, &args).is_empty());
+        assert_eq!(apply_args(true, &args), args.to_vec());
     }
 
     #[test]

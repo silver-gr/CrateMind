@@ -126,12 +126,21 @@ def advisory(report: object) -> list[str]:
     return notes
 
 
+# Every way a check or download in updates.rs ends without a download: the proof fails on the line at once rather
+# than waiting out its timeout (tests/test_windows_proof.py checks each is in updates.rs).
+UPDATE_FAILURE_MARKERS = (
+    "check failed", "download failed", "download skipped", "no update feed published yet", "up to date",
+    "check stalled", "download stalled", "is not a stable release; not offered", "refused: an earlier stalled request",
+    "updater unavailable",
+)
+
+
 def update_outcome(log: str, version: str) -> str | None:
     """"downloaded" once updates.log says the feed version is ready to install, a failure text when the
     check ended any other way, None while it has not finished yet."""
     if f"downloaded {version};" in log:
         return "downloaded"
-    for marker in ("check failed", "download failed", "download skipped", "no update feed published yet", "up to date"):
+    for marker in UPDATE_FAILURE_MARKERS:
         for line in log.splitlines():
             if marker in line:
                 return "update check ended without a download: " + line.strip()[:300]

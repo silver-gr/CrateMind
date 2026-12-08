@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { APP_VERSION } from "../lib/appInfo";
 import {
-  UPDATE_AUTO_HELP, UPDATE_AUTO_LABEL, INSTALL_NOW, checkNow, installNow, mayCheckNow, updateRow, useAppUpdate,
+  UPDATE_AUTO_HELP, UPDATE_AUTO_LABEL, INSTALL_NOW, checkNow, installNow, mayCheckNow, updateAnnouncement, updateRow, useAppUpdate,
 } from "../lib/appUpdate";
 import { isDesktopRuntime } from "../lib/desktopRuntime";
 import { ArrowDownCircle, RefreshCw } from "../lib/icons";
@@ -47,6 +47,8 @@ export function AppUpdateSettings() {
     return () => window.clearInterval(timer);
   }, []);
   const row = updateRow(state, pressed);
+  // The live region says the phase, never each 5% step of a download; the visible words carry the percent.
+  const announce = state?.phase === "downloading" ? updateAnnouncement(state) : row.label;
   const check = () => {
     setPressed(true);
     window.setTimeout(() => setPressed(false), MIN_CHECK_MS);
@@ -58,7 +60,10 @@ export function AppUpdateSettings() {
       <SettingToggle label={UPDATE_AUTO_LABEL} help={UPDATE_AUTO_HELP} checked={on} onCheckedChange={setOn} />
       <SettingRow
         mark={row.mark ? <StatusMark size={16} status={row.mark} progress={row.progress} srText="" /> : undefined}
-        label={<span role="status" data-update-phase={state?.phase ?? "none"}>{row.label}</span>}
+        label={<>
+          <span role="status" className="sr-only">{announce}</span>
+          <span aria-hidden={announce === row.label || undefined} data-update-phase={state?.phase ?? "none"}>{row.label}</span>
+        </>}
         help={row.help ?? undefined}
       >
         {row.install && (

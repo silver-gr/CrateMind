@@ -3,7 +3,7 @@
 //! closes, after the backend has stopped; «Εγκατάσταση τώρα» closes the app for that and reopens it. Changes only the
 //! Velopack install folder (%LocalAppData%\CrateMind.Preview); in app data it only writes logs/updates.log (and keeps the
 //! previous session's copy as updates.prev.log), through `update_flow::log`.
-use crate::update_flow::{self, log, Failure, Feed, UpdateState, Waited};
+use crate::update_flow::{self, log, ExitStage, Failure, Feed, UpdateState, Waited};
 use std::{
     ffi::OsString,
     fs,
@@ -110,21 +110,31 @@ fn failure(error: &velopack::Error) -> Failure {
 
 /// Velopack sets no timeout on its GitHub requests, so each call runs on a worker thread and is given up when it stalls
 /// (`update_flow::wait_with_stall`). A stalled worker may still hold `busy` (so `on_exit` defers), and no later call
-/// starts in that session.
+/// starts while it runs (`worker`, cleared when it ends).
 struct WindowsFeed {
     manager: Arc<UpdateManager>,
     info: Option<UpdateInfo>,
-    stalled: bool,
+    worker: Arc<AtomicBool>,
+}
+
+impl WindowsFeed {
+    /// A worker given up as stalled still runs: refuse, with a line in the log.
+    fn refused(&self, what: &str) -> bool {
+        let running = self.worker.load(SeqCst);
+        if running {
+            log(&format!("{what} refused: an earlier stalled request is still running"));
+        }
+        running
+    }
 }
 
 impl Feed for WindowsFeed {
     fn check(&mut self) -> Result<Option<String>, Failure> {
-        if self.stalled {
+        if self.refused("check") {
             return Err(Failure::Network);
         }
-        let (tx, rx) = mpsc::channel();
         let manager = self.manager.clone();
-        std::thread::spawn(move || { let _ = tx.send(manager.check_for_updates()); });
+        let rx = update_flow::spawn_worker(&self.worker, move || manager.check_for_updates());
         match update_flow::wait_with_stall(&rx, None, update_flow::CHECK_STALL, &mut |_| {}) {
             Waited::Done(Ok(UpdateCheck::UpdateAvailable(info))) => {
                 let version = info.TargetFullRelease.Version.clone();
@@ -149,7 +159,6 @@ impl Feed for WindowsFeed {
             }
             Waited::Stalled => {
                 log("check stalled");
-                self.stalled = true;
                 Err(Failure::Network)
             }
             Waited::Lost => {
@@ -161,16 +170,15 @@ impl Feed for WindowsFeed {
 
     fn download(&mut self, progress: &mut dyn FnMut(Option<u8>)) -> Result<(), Failure> {
         let Some(info) = self.info.clone() else { return Err(Failure::Other) };
-        if self.stalled {
+        if self.refused("download") {
             return Err(Failure::Network);
         }
         let version = info.TargetFullRelease.Version.clone();
         log(&format!("downloading {version}"));
-        let (tx, rx) = mpsc::channel();
         let (steps, reports) = mpsc::channel::<i16>();
         let manager = self.manager.clone();
         // The sender moves into the call and drops when it returns.
-        std::thread::spawn(move || { let _ = tx.send(busy(|| manager.download_updates(&info, Some(steps)))); });
+        let rx = update_flow::spawn_worker(&self.worker, move || busy(|| manager.download_updates(&info, Some(steps))));
         match update_flow::wait_with_stall(&rx, Some(&reports), update_flow::DOWNLOAD_STALL, &mut |value| progress(update_flow::percent(value))) {
             Waited::Done(Some(Ok(()))) => {
                 log(&format!("downloaded {version}; installs when CrateMind closes"));
@@ -186,7 +194,6 @@ impl Feed for WindowsFeed {
             }
             Waited::Stalled => {
                 log("download stalled");
-                self.stalled = true;
                 Err(Failure::Network)
             }
             Waited::Lost => {
@@ -220,12 +227,13 @@ pub fn start(data: &Path, switch: impl Fn() -> bool + Send + 'static, publish: i
         let manager = match UpdateManager::new_boxed(source(), None, None) {
             Ok(manager) => Arc::new(manager),
             Err(error) => {
-                log(&format!("check failed: {error}"));
-                let state = update_flow::set(UpdateState { error: Some(Failure::Other), ..UpdateState::default() });
+                // Settings then says this install does not update itself, and offers no «Έλεγχος τώρα» that could not act.
+                log(&format!("updater unavailable: {error}"));
+                let state = update_flow::set(UpdateState { phase: update_flow::Phase::Unavailable, ..UpdateState::default() });
                 return publish(&state);
             }
         };
-        let mut feed = WindowsFeed { manager, info: None, stalled: false };
+        let mut feed = WindowsFeed { manager, info: None, worker: Arc::new(AtomicBool::new(false)) };
         update_flow::Loop { feed: &mut feed, clock: &update_flow::SystemClock, wake: &woken, switch: &switch, publish: &publish, hook }.run();
     });
 }
@@ -243,39 +251,37 @@ fn reopen(args: &[OsString], why: &str) {
 
 /// Called from `RunEvent::Exit`, after the backend has stopped: hands a downloaded update to Update.exe, which waits for
 /// this process to exit and then installs it. With «Εγκατάσταση τώρα» (`update_flow::RESTART`) it reopens the app
-/// afterwards, with this process's arguments (so a QA run reopens on its fixture).
+/// afterwards, with this process's arguments (so a QA run reopens on its fixture); an ordinary close passes none. What it
+/// logs and when it reopens is `update_flow::exit_outcome`, tested on every platform.
 pub fn on_exit() {
     EXITING.store(true, SeqCst);
     let restart = update_flow::RESTART.load(SeqCst);
     let args: Vec<OsString> = std::env::args_os().skip(1).collect();
-    if BUSY.load(SeqCst) {
-        log("update deferred: a download or repair is still running");
-        if restart { reopen(&args, "update not installed"); }
-        return;
-    }
-    let Some((locator, package, _)) = pending() else {
-        if restart { reopen(&args, "no update to install"); }
-        return;
-    };
-    // Velopack launches Update.exe without checking it, so a failed repair must block the apply.
-    if !repair_updater(&locator, &package) {
-        log("update deferred: updater repair failed");
-        if restart { reopen(&args, "update not installed"); }
-        return;
-    }
-    let applied = UpdateManager::new_boxed(Box::new(NoneSource {}), None, None).and_then(|manager| {
-        let Some(asset) = manager.get_update_pending_restart() else { return Ok(None) };
-        manager.wait_exit_then_apply_updates(&asset, false, restart, args.clone())?;
-        Ok(Some(asset.Version))
-    });
-    match applied {
-        Ok(Some(version)) if restart => log(&format!("applying {version} now, then restarting")),
-        Ok(Some(version)) => log(&format!("applying {version} on exit")),
-        Ok(None) if restart => reopen(&args, "no update to install"),
-        Ok(None) => {}
-        Err(error) => {
-            log(&format!("apply failed: {error}"));
-            if restart { reopen(&args, "update not installed"); }
+    let stage = if BUSY.load(SeqCst) {
+        ExitStage::Busy
+    } else {
+        match pending() {
+            None => ExitStage::NothingPending,
+            // Velopack launches Update.exe without checking it, so a failed repair must block the apply.
+            Some((locator, package, _)) if !repair_updater(&locator, &package) => ExitStage::RepairFailed,
+            Some(_) => {
+                let applied = UpdateManager::new_boxed(Box::new(NoneSource {}), None, None).and_then(|manager| {
+                    let Some(asset) = manager.get_update_pending_restart() else { return Ok(None) };
+                    manager.wait_exit_then_apply_updates(&asset, false, restart, update_flow::apply_args(restart, &args))?;
+                    Ok(Some(asset.Version))
+                });
+                match applied {
+                    Ok(version) => ExitStage::Applied(version),
+                    Err(error) => ExitStage::ApplyFailed(error.to_string()),
+                }
+            }
         }
+    };
+    let (line, why) = update_flow::exit_outcome(restart, &stage);
+    if let Some(line) = line {
+        log(&line);
+    }
+    if let Some(why) = why {
+        reopen(&args, why);
     }
 }
