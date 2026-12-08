@@ -200,7 +200,10 @@ describe("the window", () => {
     }
     expect(html).toContain('href="/glossary#beatgrid"');
     expect(html).toContain('href="/glossary"');
-    expect(html).toContain(`href="${REPOSITORY_BLOB}docs/SEARCH_SYNTAX.md"`);
+    expect(html).toContain(`href="${REPOSITORY_BLOB}docs/SEARCH_SYNTAX.el.md"`);
+    // The language line is for GitHub readers: the window, Greek-only until v1.1, leaves it out.
+    expect(read("docs/FIRST_STEPS.md")).toContain("[English](FIRST_STEPS.en.md)");
+    expect(html).not.toContain("FIRST_STEPS.en.md");
     expect(html).not.toContain('href="#');
   });
 });

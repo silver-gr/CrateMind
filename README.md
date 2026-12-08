@@ -2,7 +2,7 @@
 
 # CrateMind
 
-*CrateMind's interface and documentation are in Greek only.*
+*CrateMind's interface is in Greek only. This page and the user guides are also in English.*
 
 **Η εφαρμογή είναι μόνο στα ελληνικά.** Το CrateMind είναι ένα πρόγραμμα για DJ που προετοιμάζουν και εξασκούνται στο σπίτι τους: διαβάζει τη μουσική σου, μετράει BPM, key και beatgrid, σου αφήνει να βαθμολογήσεις κάθε track με τον δικό σου τρόπο, σε βοηθά να χτίσεις sets με προτάσεις που εξηγούν το γιατί, και τα παίζει σε δύο decks με mixer, με ή χωρίς controller.
 
@@ -70,7 +70,7 @@
 
 ## Τι κάνει, με λίγα λόγια
 
-- **Συλλογή:** διαβάζει MP3, FLAC, WAV, AIFF, M4A, OGG και Opus (ένα AIFF χωρίς τίτλο ή καλλιτέχνη στα ID3 tags του δίνει τα δικά του πεδία NAME και AUTH). Αναζήτηση με φίλτρα (`energy:7+ bpm:140-150 status:approved`, όλη η σύνταξη στο [`docs/SEARCH_SYNTAX.md`](docs/SEARCH_SYNTAX.md)), έτοιμα φίλτρα, crates, διπλότυπα, ιστορικό αναπαραγωγής.
+- **Συλλογή:** διαβάζει MP3, FLAC, WAV, AIFF, M4A, OGG και Opus (ένα AIFF χωρίς τίτλο ή καλλιτέχνη στα ID3 tags του δίνει τα δικά του πεδία NAME και AUTH). Αναζήτηση με φίλτρα (`energy:7+ bpm:140-150 status:approved`, όλη η σύνταξη στο [`docs/SEARCH_SYNTAX.md`](docs/SEARCH_SYNTAX.el.md)), έτοιμα φίλτρα, crates, διπλότυπα, ιστορικό αναπαραγωγής.
 - **Ανάλυση:** δικό του BPM, key, beatgrid και δομή (πού μπαίνει και πού σταματά το μπάσο, γραμμές φράσης κάθε 8 bars), και ένταση (LUFS). Όλα γίνονται στον υπολογιστή σου. Το εύρος BPM που ψάχνει η ανάλυση αλλάζει στις Ρυθμίσεις › «Ανάλυση» › «Εύρος BPM ανάλυσης», και χωριστά για κάθε φάκελο στις Ρυθμίσεις › «Συλλογή» › «Συνδεδεμένοι φάκελοι». Tracks που αναλύθηκαν ήδη κρατούν το BPM τους· για να τα ξαναμετρήσεις με άλλο εύρος, δεξί κλικ σε tracks ή σε ένα crate › «Ανάλυση BPM…».
 - **Βαθμολογία:** κατάσταση, ρόλος στο set, ενέργεια, σκοτεινότητα, μελωδία, υποείδος, φωνή, σημειώσεις. Με το ποντίκι, με το πληκτρολόγιο στον «Χαρακτηρισμός tracks» ή με τα pads του controller.
 - **Sets:** προτάσεις για το επόμενο track ή για ένα track-γέφυρα ανάμεσα σε δύο, με τους λόγους τους (δεν είναι «AI»: είναι διαφανής βαθμολογία από tempo, key, είδος και τις δικές σου σημειώσεις). Καμπύλες ενέργειας, προειδοποιήσεις, μεταβάσεις που ακούς και ρυθμίζεις, και αναπαραγωγή όλου του set ως μία μίξη.
@@ -113,7 +113,7 @@
 - Δεν υπάρχει έξοδος ακουστικών (προακρόαση) ακόμη.
 - Λίστες από άλλα προγράμματα (M3U, Traktor, rekordbox) δεν εισάγονται ακόμη.
 - Το beatgrid διορθώνεται μόνο ως προς το πρώτο beat του μέτρου (εργαλείο DOWNBEAT): δεν υπάρχει λεπτή μετατόπιση ή διόρθωση του tempo του.
-- Ένας controller: το Numark Mixtrack Platinum FX, και μόνο στην εφαρμογή για υπολογιστή. Οι τρόποι των pads «Jump» (FADER CUTS), το Shift στα pads της «Κατάσταση» (SAMPLE), η διάταξη της «Βαθμολόγηση» (AUTO LOOP), το jog nudge και τα sliders των εφέ από το knob BEATS δεν έχουν δοκιμαστεί ακόμη στον ίδιο τον controller.
+- Ένας controller: το Numark Mixtrack Platinum FX, και μόνο στην εφαρμογή για υπολογιστή. Οι τρόποι των pads «Άλματα» (FADER CUTS), το Shift στα pads της «Κατάσταση» (SAMPLE), η διάταξη της «Βαθμολόγηση» (AUTO LOOP), το jog nudge και τα sliders των εφέ από το knob BEATS δεν έχουν δοκιμαστεί ακόμη στον ίδιο τον controller.
 - Η εφαρμογή είναι μόνο στα ελληνικά, και μερικές λέξεις μένουν αγγλικές (BPM, beatgrid, tag, export).
 - Δεν υπάρχει έκδοση για Linux ούτε για Mac με Intel.
 - Η εγγραφή δεν ξεκινά με λιγότερα από 2 GB ελεύθερα στον φάκελο εξαγωγών, και σταματά μόνη της όταν ο δίσκος σχεδόν γεμίσει ή στο όριο των 4 GB ενός WAV (περίπου 4 ώρες)· το αρχείο κρατιέται ως εκεί. Κάνε μια σύντομη δοκιμαστική εγγραφή πριν από ένα πραγματικό set.
@@ -138,13 +138,13 @@
 | [`docs/FEATURES.md`](docs/FEATURES.md) | Όλες οι δυνατότητες και τα όριά τους, με τα ονόματα της εφαρμογής |
 | [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md) | Τι υπόσχεται η 1.x για τη συλλογή, τα πακέτα μεταφοράς και τις ρυθμίσεις σου |
 | [`docs/PRIVACY.md`](docs/PRIVACY.md) | Τι φεύγει από τον υπολογιστή σου, και πότε |
-| [`docs/SEARCH_SYNTAX.md`](docs/SEARCH_SYNTAX.md) | Η πλήρης σύνταξη της αναζήτησης: πεδία, εύρη, `OR`, `sort:`, `limit:` (στα αγγλικά) |
+| [`docs/SEARCH_SYNTAX.el.md`](docs/SEARCH_SYNTAX.el.md) | Η πλήρης σύνταξη της αναζήτησης: πεδία, εύρη, `OR`, `sort:`, `limit:` |
 | [`docs/BEATGRID_DETECTION.md`](docs/BEATGRID_DETECTION.md) | Το beatgrid του CrateMind: μέθοδος, μετρημένη ακρίβεια, όρια (στα αγγλικά) |
 | [`docs/KEY_DETECTION.md`](docs/KEY_DETECTION.md) | Η ανίχνευση key: μέθοδος, μετρημένη ακρίβεια, όρια (στα αγγλικά) |
 | [`docs/TRACK_STRUCTURE.md`](docs/TRACK_STRUCTURE.md) | Δομή και φράσεις: μέθοδος, μετρήσεις, όρια (στα αγγλικά) |
-| [`docs/LOUDNESS_GUIDE.md`](docs/LOUDNESS_GUIDE.md) | Auto Gain, limiter και Maximizer (στα αγγλικά) |
+| [`docs/LOUDNESS_GUIDE.el.md`](docs/LOUDNESS_GUIDE.el.md) | Auto Gain, limiter και Maximizer |
 | [`docs/TAURI_DESKTOP_OPERATIONS.md`](docs/TAURI_DESKTOP_OPERATIONS.md) | Build και έλεγχοι της εφαρμογής για υπολογιστή (στα αγγλικά) |
-| [`docs/ROADMAP_AND_IDEAS.md`](docs/ROADMAP_AND_IDEAS.md) | Μακροπρόθεσμες ιδέες |
+| [`docs/ROADMAP_AND_IDEAS.md`](docs/ROADMAP_AND_IDEAS.md) | Μακροπρόθεσμες ιδέες (στα αγγλικά) |
 
 ## Για προγραμματιστές
 

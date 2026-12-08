@@ -15,7 +15,7 @@ with the numbers CrateMind actually uses, and when a Maximizer is worth it.
 
 For a normal set of professionally mastered tracks: Auto Gain on, limiter on, Maximizer off.
 
-Auto Gain and the limiter are both **off until you switch them on**: the «Ένταση ακρόασης» button in the top bar of the
+Auto Gain is **on from the start**; the limiter is **off until you switch it on**: the «Ένταση ακρόασης» button in the top bar of the
 window opens them, and shows the gain Auto Gain gave the current track.
 
 ## A few terms
@@ -54,7 +54,7 @@ What CrateMind does:
 - It never turns down a track that is already at or below −18 LUFS.
 - The change stays between −24 dB and +12 dB.
 - A reading that cannot be real is not trusted: a peak above +6 dBFS (a damaged spot in the file) is ignored, and a
-  track that measures louder than 0 LUFS gets no Auto Gain at all («Auto Gain: μη διαθέσιμο για αυτό το track»).
+  track that measures louder than 0 LUFS gets no Auto Gain at all («Auto Gain: μη διαθέσιμο για αυτό το κομμάτι»).
 
 Examples:
 

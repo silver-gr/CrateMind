@@ -77,9 +77,13 @@ export function linkGlossaryTerms(blocks: readonly Block[], terms = GUIDE_GLOSSA
   return blocks.map(walk);
 }
 
+/** The guide's language line («Ελληνικά · English», for readers on GitHub). The app is Greek-only until v1.1, so the
+ *  window leaves it out. */
+export const LANGUAGE_LINE = /^\*\*Ελληνικά\*\* · \[English\]\([^)\n]*\)\n+/m;
+
 /** The guide as the window shows it, read once. */
 export const FIRST_STEPS = (() => {
-  const guide = readGuide(FIRST_STEPS_SOURCE);
+  const guide = readGuide(FIRST_STEPS_SOURCE.replace(LANGUAGE_LINE, ""));
   return { ...guide, blocks: linkGlossaryTerms(guide.blocks) };
 })();
 
