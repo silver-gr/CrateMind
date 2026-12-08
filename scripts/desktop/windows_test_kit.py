@@ -47,13 +47,17 @@ with a marker file (ci-test-kit.txt). It is a test, never a release.
    feed reports only 50% and 100%), then «Ενημέρωση ... έτοιμη» with
    «Εγκατάσταση τώρα».
 6. Try «Εγκατάσταση τώρα»: with a track on a deck it asks first; while REC records it
-   refuses. CrateMind closes, installs and reopens. «Σχετικά με το CrateMind» then
-   says {kit}, and %LOCALAPPDATA%\\CrateMind.Preview\\current holds ci-test-kit.txt.
+   refuses. CrateMind closes, installs and reopens by itself.
    Or close CrateMind normally while it says «έτοιμη»: it installs on close.
+   The app's own version (splash, title bar, «Σχετικά με το CrateMind») stays
+   {version}: the kit is this same build, packed under {kit}. The update shows in
+   %LOCALAPPDATA%\\CrateMind.Preview\\current: sq.version names {kit}, and
+   ci-test-kit.txt is there.
 7. The log: %APPDATA%\\gr.x3lixi.cratemind.preview\\logs\\updates.log (this session)
-   and updates.prev.log (the one before, which holds the install line).
+   and updates.prev.log (the one before): the install line is
+   «applying {kit} now, then restarting» or «applying {kit} on exit».
 
-Afterwards your install says {kit}. Before installing a real release by hand,
+Afterwards Velopack counts your install as {kit}. Before installing a real release by hand,
 uninstall again (step 2); your library stays.
 """
 
