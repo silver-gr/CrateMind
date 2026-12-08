@@ -185,7 +185,10 @@
         for(const field of ['canonical_name','normalized_name','typical_bpm_min','typical_bpm_max','energy_min','energy_max','set_role_hints_json']){
           if(sealed[field]!==pending[field])throw Error('Genre confirmation changed preserved artist field: '+field);
         }
-        if(Array.from(card(pendingName).querySelectorAll('button')).some(node=>['Επιβεβαίωση είδους','Διόρθωση','Ορισμός είδους'].includes(node.textContent.trim())))throw Error('Confirmed Luna artist still exposes editing actions');
+        // A confirmed card offers only «Διόρθωση» (since 2026-12-07, canCorrectGenre), never confirm or set again.
+        const sealedButtons=Array.from(card(pendingName).querySelectorAll('button')).map(node=>node.textContent.trim());
+        if(sealedButtons.some(text=>['Επιβεβαίωση είδους','Ορισμός είδους'].includes(text)))throw Error('Confirmed Luna artist still offers confirming or setting its genre');
+        if(!sealedButtons.includes('Διόρθωση'))throw Error('Confirmed Luna artist lost its «Διόρθωση»');
         return {visible_artist_ids:[71002,71003],legacy_hidden:true,single_genres:true,sources_collapsed:true,comparison_hidden:true,confirmed:sealed.review.state,confirmation_clicked:clicked,numeric_profile_preserved:true};
       }finally{await navigate('/library')}
     });
