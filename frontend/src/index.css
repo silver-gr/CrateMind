@@ -741,8 +741,9 @@ body {
       color: var(--cm-text);
     }
 
+    /* A list may light its rows in its own colour (the FX list: its deck's). */
     &[data-state="checked"], &[aria-pressed="true"], &[aria-selected="true"] {
-      color: var(--cm-cyan);
+      color: var(--cm-menu-accent, var(--cm-cyan));
     }
 
     /* A destructive entry keeps its rose text under the pointer and lights in rose, never in the neutral hover. */
