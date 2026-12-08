@@ -36,7 +36,7 @@ jobs:
           bun-version: '1.4.5'
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master on 2026-12-01
         with:
-          toolchain: '1.100.0'
+          toolchain: '1.100.1'
           targets: x86_64-pc-windows-msvc
       - name: Isolated Python core environment
         shell: bash
@@ -189,7 +189,7 @@ jobs:
           bun-version: '1.4.5'
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master on 2026-12-01
         with:
-          toolchain: '1.100.0'
+          toolchain: '1.100.1'
       - name: Python desktop environment
         working-directory: backend
         run: UV_PROJECT_ENVIRONMENT=.venv-desktop uv sync --locked --python 3.13.18 --no-default-groups --group desktop
