@@ -10,8 +10,8 @@ import { getMixSession } from "../lib/mix/mixSession";
 import { detailTrack, useTrackMenu, type TrackMenuSubject } from "../lib/menus/useTrackMenu";
 import { TRACKS_REMOVED, type TracksRemovedDetail } from "../lib/libraryRemoval";
 import {
-  NEXT_UP_DEBOUNCE_MS, excludedTracks, keepAnchor, keepAnswer, keptAnchor, keptAnswer, liveAnchor, loadRefusal, nextUpBody,
-  nextUpKey, nextUpView, resolveAnchor, shownSuggestions, withoutRemoved, type NextUpAnswer,
+  askNextUp, excludedTracks, keepAnchor, keepAnswer, keepDirection, keptAnchor, keptAnswer, keptDirection, liveAnchor, loadRefusal,
+  nextUpKey, nextUpView, resolveAnchor, sessionDeckLoads, shownSuggestions, withoutRemoved, type NextUpAnswer,
 } from "../lib/nextUp";
 import { deckIsPlaying, usePlayer, type DeckId } from "../lib/player";
 import { usePref } from "../lib/prefs";
@@ -30,9 +30,10 @@ const mixRunning = () => {
  * «Προτάσεις επόμενου track στα decks» (Prefs.deckNextUp; DeckViewSlot mounts it only while the switch is on): a row under
  * the facts row, laid out as that row is (deck A's half, the 132 px centre, deck B's half). While a deck plays, the half of
  * the OTHER deck holds the recommender's first three suggestions after the playing track (lib/nextUp.ts), and the playing
- * deck's half holds the strip's own «Ενέργεια» (DJ profile; page state, «Ελεύθερα» at every start). A click loads a card
+ * deck's half holds the strip's own «Ενέργεια» (DJ profile; kept in memory for the app's run, «Ελεύθερα» at every start). A click loads a card
  * onto that deck, paused; a right-click opens the track menu. It asks the backend only when the playing track, the target
- * deck, the direction or the library profile changes (after NEXT_UP_DEBOUNCE_MS), and never while no deck has played.
+ * deck, the direction or the library profile changes (after NEXT_UP_DEBOUNCE_MS, `askNextUp`), or when the failure line is
+ * clicked, and never while no deck has played.
  */
 export default function NextUpStrip() {
   const { slots, load } = usePlayer();
@@ -41,7 +42,8 @@ export default function NextUpStrip() {
   const [profile] = usePref("libraryProfile");
   const [keyFormat] = usePref("keyFormat");
   const dj = profile === "dj";
-  const [chosen, setChosen] = useState<EnergyDirection>("free");
+  const [chosen, setChosenState] = useState<EnergyDirection>(keptDirection);
+  const setChosen = (next: EnergyDirection) => { keepDirection(next); setChosenState(next); };
   const direction: EnergyDirection = dj ? chosen : "free";
 
   const ids = { A: slots.A.track?.id ?? null, B: slots.B.track?.id ?? null };
@@ -54,22 +56,11 @@ export default function NextUpStrip() {
   const setResult = (next: NextUpAnswer) => { keepAnswer(next); setResultState(next); };
   const anchorRef = useRef(anchor);
   anchorRef.current = anchor;
-  useEffect(() => {
-    const asked = anchorRef.current;
-    if (!key || !asked) return;
-    const kept = keptAnswer();
-    if (kept?.key === key) { setResultState(kept); return; }
-    let live = true;
-    const answer = (recs: Recommendation[], failed: boolean) => {
-      if (live) setResult({ key, anchorTrackId: asked.trackId, target: asked.target, recs, failed });
-    };
-    const timer = window.setTimeout(() => {
-      api.recommend(nextUpBody(asked, direction)).then(recs => answer(recs, false)).catch(() => answer([], true));
-    }, NEXT_UP_DEBOUNCE_MS);
-    return () => { live = false; window.clearTimeout(timer); };
-    // The key holds the anchor's track, its target, the direction and the profile: nothing else asks again.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  // A click on the failure line asks the same question once more (a failed answer is never kept, so it is not reused).
+  const [retry, setRetry] = useState(0);
+  // The key holds the anchor's track, its target, the direction and the profile: nothing else asks again.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => askNextUp(key, anchorRef.current, direction, api.recommend, setResult), [key, retry]);
 
   // A removal from the library: its tracks leave the cards (ids are given out again; the kept answer is cleaned by lib/removedTracks.ts).
   useEffect(() => {
@@ -85,7 +76,7 @@ export default function NextUpStrip() {
   // Cards for this target only: after a deck change the old ones belong to the other half. Stale ones dim while the new answer comes.
   const own = result && target && result.target === target ? result : null;
   const stale = own !== null && own.key !== key;
-  const cards = own ? shownSuggestions(own.recs, excludedTracks(ids, recentLoads, Date.now())) : [];
+  const cards = own ? shownSuggestions(own.recs, excludedTracks(ids, [...recentLoads, ...sessionDeckLoads()], Date.now())) : [];
   const blocked = target !== null && play.playing[target];
   const view = nextUpView(own !== null, stale, own?.failed ?? false, cards.length);
 
@@ -104,7 +95,7 @@ export default function NextUpStrip() {
       if (again) { toast.error(again, { id: "next-up" }); return; }
       if (load(target, detailTrack(d), { play: false, ifIdle: true })) toast(`Φορτώθηκε στο Deck ${target}`, { id: "next-up" });
       else toast.error(`Το Deck ${target} παίζει — δεν φορτώθηκε`, { id: "next-up" });
-    }).catch(() => { if (seq === loadSeq.current) toast.error("Δεν ήταν δυνατή η φόρτωση του track", { id: "next-up" }); });
+    }).catch(() => { if (seq === loadSeq.current) toast.error("Δεν ήταν δυνατή η φόρτωση του κομματιού.", { id: "next-up" }); });
   };
 
   const { menu, dialogs } = useTrackMenu({});
@@ -112,7 +103,12 @@ export default function NextUpStrip() {
   const note = (text: string) => <span className="truncate px-2 text-2xs text-cm-faint">{text}</span>;
   const cardsHalf = (deck: DeckId) => (
     <div data-next-up-cards={deck} style={deckVar(deck)} className={cn("flex min-w-0 flex-1 items-center gap-1.5", deck === "A" && "flex-row-reverse")}>
-      {view === "failed" ? note("Δεν ήταν δυνατή η πρόταση tracks")
+      {view === "failed" ? (
+          <button type="button" data-next-up-retry onClick={() => { setResultState(null); setRetry(n => n + 1); }}
+            className="truncate rounded-md px-2 text-2xs text-cm-faint hover:text-cm-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan/60">
+            Οι προτάσεις δεν ήρθαν · Δοκίμασε ξανά
+          </button>
+        )
         : view === "none" ? note("Καμία πρόταση")
         : view === "searching" ? note("Ψάχνω προτάσεις…")
         : (

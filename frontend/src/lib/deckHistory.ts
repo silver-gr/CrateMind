@@ -1,4 +1,5 @@
 import { errorStatus } from "./labels";
+import { noteSessionLoad } from "./nextUp";
 import { getPref, setPref } from "./prefs";
 
 /** One deck load, kept per device in the prefs blob (`recentDeckLoads`). */
@@ -17,6 +18,7 @@ export function recordDeckLoad(list: DeckLoad[], trackId: number, deck: "A" | "B
 
 /** Records a deck load in the prefs blob; PlayerProvider's `load` calls it for every load. */
 export function rememberDeckLoad(trackId: number, deck: "A" | "B", at = Date.now()): void {
+  noteSessionLoad(trackId, deck, at);
   setPref("recentDeckLoads", recordDeckLoad(getPref("recentDeckLoads"), trackId, deck, at));
 }
 

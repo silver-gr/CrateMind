@@ -7,10 +7,12 @@ import { DECK_DEFAULT_HEIGHT } from "../src/lib/playerLayout";
 import { WAVE_DEFAULT_HEIGHT } from "../src/lib/deckView";
 import { getDeckPlayState, noteDeckPlaying, resetLastPlayingDeck, subscribeDeckPlayState } from "../src/lib/lastPlayingDeck";
 import {
-  NEXT_UP_COUNT, NEXT_UP_HEIGHT, NEXT_UP_LIMIT, NEXT_UP_RECENT_MS, excludedTracks, forgetNextUp, keepAnchor, keepAnswer,
-  keptAnchor, keptAnswer, liveAnchor, loadRefusal, nextUpBody, nextUpFits, nextUpKey, nextUpView, resetNextUp, resolveAnchor,
-  shownSuggestions, withoutRemoved, type NextUpAnchor, type NextUpAnswer,
+  NEXT_UP_COUNT, NEXT_UP_DEBOUNCE_MS, NEXT_UP_HEIGHT, NEXT_UP_LIMIT, NEXT_UP_RECENT_MS, askNextUp, excludedTracks, forgetNextUp,
+  keepAnchor, keepAnswer, keepDirection, keptAnchor, keptAnswer, keptDirection, liveAnchor, loadRefusal, nextUpBody, nextUpFits,
+  nextUpKey, nextUpView, resetNextUp, resolveAnchor, sessionDeckLoads, shownSuggestions, withoutRemoved, type NextUpAnchor,
+  type NextUpAnswer,
 } from "../src/lib/nextUp";
+import { DECK_HISTORY_CAP, recordDeckLoad, rememberDeckLoad } from "../src/lib/deckHistory";
 import { DEFAULT_PREFS } from "../src/lib/prefs";
 import type { Recommendation } from "../src/lib/types";
 
@@ -193,16 +195,135 @@ describe("where it stands", () => {
     const users = ["DeckDock", "MiniPlayer", "DeckFacts", "layout/AppShell"].map(f => read(`../src/components/${f}.tsx`));
     for (const source of users) expect(source).not.toContain("NextUpStrip");
   });
-  test("the strip asks only from an effect keyed on the question, after the debounce, and loads paused and never over a playing deck", () => {
+  test("the strip asks only through askNextUp from one effect keyed on the question and a retry, and loads paused and never over a playing deck", () => {
     const strip = read("../src/components/NextUpStrip.tsx");
-    expect(strip).toContain("}, [key]);");
-    expect(strip).toContain("NEXT_UP_DEBOUNCE_MS");
+    expect(strip).toContain("useEffect(() => askNextUp(key, anchorRef.current, direction, api.recommend, setResult), [key, retry]);");
+    expect(strip.match(/api\.recommend/g)?.length).toBe(1);
+    expect(strip.match(/askNextUp\(/g)?.length).toBe(1);
     expect(strip).toContain("{ play: false, ifIdle: true }");
-    expect(strip.match(/api\.recommend\(/g)?.length).toBe(1);
     expect(strip).toContain("nextUpKey(anchor, direction, profile)");
+    // The retry is a click on the failure line only.
+    expect(strip.match(/setRetry\(/g)?.length).toBe(1);
     // Only the latest click loads, and none after the strip unmounted.
     expect(strip).toContain("if (seq !== loadSeq.current) return;");
     expect(strip).toContain("useEffect(() => () => { loadSeq.current++; }, []);");
+  });
+});
+
+describe("the requests askNextUp makes", () => {
+  const anchor: NextUpAnchor = { from: "A", target: "B", trackId: 7 };
+  const key = nextUpKey(anchor, "free", "dj");
+  // A manual clock: `set` records the wait, `run` fires every pending one, `clear` drops one.
+  const clock = () => {
+    const waits = new Map<number, { run: () => void; ms: number }>();
+    let next = 1;
+    return {
+      waits,
+      timers: { set: (run: () => void, ms: number) => { const id = next++; waits.set(id, { run, ms }); return id; }, clear: (id: number) => { waits.delete(id); } },
+      fire: () => { const due = [...waits.values()]; waits.clear(); for (const w of due) w.run(); },
+    };
+  };
+  const recommender = (result: Recommendation[] | Error = [rec(1)]) => {
+    const bodies: unknown[] = [];
+    return { bodies, recommend: (body: unknown) => { bodies.push(body); return result instanceof Error ? Promise.reject(result) : Promise.resolve(result); } };
+  };
+  const flush = () => new Promise(resolve => setTimeout(resolve, 0));
+
+  test("no question (no deck has played, or the switch is off and nothing mounts) sends nothing and waits for nothing", () => {
+    const c = clock();
+    const r = recommender();
+    const answers: NextUpAnswer[] = [];
+    askNextUp(null, null, "free", r.recommend, a => answers.push(a), c.timers)();
+    c.fire();
+    expect(c.waits.size).toBe(0);
+    expect(r.bodies).toHaveLength(0);
+    expect(answers).toHaveLength(0);
+  });
+  test("one request, only after the 600 ms wait, with Flow Finder's body", async () => {
+    expect(NEXT_UP_DEBOUNCE_MS).toBe(600);
+    const c = clock();
+    const r = recommender([rec(1), rec(2)]);
+    const answers: NextUpAnswer[] = [];
+    askNextUp(key, anchor, "up", r.recommend, a => answers.push(a), c.timers);
+    expect(r.bodies).toHaveLength(0);
+    expect([...c.waits.values()].map(w => w.ms)).toEqual([NEXT_UP_DEBOUNCE_MS]);
+    c.fire();
+    await flush();
+    expect(r.bodies).toEqual([{ after_track_id: 7, limit: NEXT_UP_LIMIT, energy_direction: "up" }]);
+    expect(answers).toEqual([{ key: key as string, anchorTrackId: 7, target: "B", recs: [rec(1), rec(2)], failed: false }]);
+  });
+  test("a question changed or dropped inside the wait sends nothing (the effect's cleanup)", () => {
+    const c = clock();
+    const r = recommender();
+    const cancel = askNextUp(key, anchor, "free", r.recommend, () => {}, c.timers);
+    cancel();
+    c.fire();
+    expect(r.bodies).toHaveLength(0);
+  });
+  test("an answer that arrives after the cleanup is dropped", async () => {
+    const c = clock();
+    const r = recommender();
+    const answers: NextUpAnswer[] = [];
+    const cancel = askNextUp(key, anchor, "free", r.recommend, a => answers.push(a), c.timers);
+    c.fire();
+    cancel();
+    await flush();
+    expect(r.bodies).toHaveLength(1);
+    expect(answers).toHaveLength(0);
+  });
+  test("a remount on the same question reuses the kept answer at once and sends nothing", () => {
+    const kept: NextUpAnswer = { key: key as string, anchorTrackId: 7, target: "B", recs: [rec(3)], failed: false };
+    keepAnswer(kept);
+    const c = clock();
+    const r = recommender();
+    const answers: NextUpAnswer[] = [];
+    askNextUp(key, anchor, "free", r.recommend, a => answers.push(a), c.timers);
+    expect(c.waits.size).toBe(0);
+    expect(r.bodies).toHaveLength(0);
+    expect(answers).toEqual([kept]);
+  });
+  test("a failure is answered as failed and is not kept, so asking again (the retry) sends one more request", async () => {
+    const c = clock();
+    const r = recommender(new Error("503"));
+    const answers: NextUpAnswer[] = [];
+    const onAnswer = (a: NextUpAnswer) => { answers.push(a); keepAnswer(a); };
+    askNextUp(key, anchor, "free", r.recommend, onAnswer, c.timers);
+    c.fire();
+    await flush();
+    expect(answers.map(a => a.failed)).toEqual([true]);
+    expect(keptAnswer()).toBeNull();
+    askNextUp(key, anchor, "free", r.recommend, onAnswer, c.timers);
+    c.fire();
+    await flush();
+    expect(r.bodies).toHaveLength(2);
+  });
+});
+
+describe("what lasts beyond a remount", () => {
+  test("the chosen direction is kept for the app's run and starts on «Ελεύθερα»", () => {
+    expect(keptDirection()).toBe("free");
+    keepDirection("up");
+    expect(keptDirection()).toBe("up");
+    resetNextUp();
+    expect(keptDirection()).toBe("free");
+    const strip = read("../src/components/NextUpStrip.tsx");
+    expect(strip).toContain("useState<EnergyDirection>(keptDirection)");
+  });
+  test("every load of the run counts for four hours, past the 20 the kept list holds", () => {
+    let kept: ReturnType<typeof recordDeckLoad> = [];
+    const now = 1_000_000_000;
+    for (let id = 1; id <= DECK_HISTORY_CAP + 15; id++) {
+      kept = recordDeckLoad(kept, id, "A", now - 1000 * id);
+      rememberDeckLoad(id, "A", now - 1000 * id);
+    }
+    expect(kept).toHaveLength(DECK_HISTORY_CAP);
+    const out = excludedTracks(ids(null, null), [...kept, ...sessionDeckLoads()], now);
+    for (let id = 1; id <= DECK_HISTORY_CAP + 15; id++) expect(out.has(id)).toBe(true);
+    // Still four hours, and a removal forgets its ids (they are given out again).
+    expect(excludedTracks(ids(null, null), sessionDeckLoads(), now + NEXT_UP_RECENT_MS + 1000 * 40).size).toBe(0);
+    forgetNextUp([1, 2]);
+    expect(sessionDeckLoads().some(l => l.id === 1 || l.id === 2)).toBe(false);
+    expect(read("../src/components/NextUpStrip.tsx")).toContain("[...recentLoads, ...sessionDeckLoads()]");
   });
 });
 

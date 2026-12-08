@@ -74,7 +74,11 @@ export function nextUpBody(anchor: NextUpAnchor, direction: EnergyDirection): { 
   return { after_track_id: anchor.trackId, limit: NEXT_UP_LIMIT, ...directionField(direction) };
 }
 
-/** Left out of the cards: the tracks on either deck and the tracks loaded on a deck within the last four hours. */
+/**
+ * Left out of the cards: the tracks on either deck and the tracks loaded on a deck within the last four hours. `recentLoads`
+ * is the kept list (`recentDeckLoads`, at most 20) and this run's own loads (`sessionDeckLoads`, uncapped), so a long set
+ * keeps out everything it loaded inside the four hours, and a restart still keeps out the last 20.
+ */
 export function excludedTracks(trackIds: Record<DeckId, number | null>, recentLoads: readonly DeckLoad[], now: number): Set<number> {
   const out = new Set<number>();
   for (const id of [trackIds.A, trackIds.B]) if (id != null) out.add(id);
@@ -110,6 +114,32 @@ export function nextUpView(answered: boolean, stale: boolean, failed: boolean, s
   return shown === 0 ? "none" : "cards";
 }
 
+/**
+ * Asks the strip's question: nothing without one; the kept answer at once when it answers this very question (a remount);
+ * else one request after NEXT_UP_DEBOUNCE_MS. The returned function cancels the wait, and an answer after it is dropped.
+ * NextUpStrip runs it from one effect keyed on the question (and on a retry after a failure), never per frame.
+ */
+export function askNextUp(
+  key: string | null,
+  anchor: NextUpAnchor | null,
+  direction: EnergyDirection,
+  recommend: (body: ReturnType<typeof nextUpBody>) => Promise<Recommendation[]>,
+  onAnswer: (answer: NextUpAnswer) => void,
+  timers: { set: (run: () => void, ms: number) => number; clear: (id: number) => void } = { set: (run, ms) => window.setTimeout(run, ms), clear: id => window.clearTimeout(id) },
+): () => void {
+  if (!key || !anchor) return () => {};
+  const kept = keptAnswer();
+  if (kept?.key === key) { onAnswer(kept); return () => {}; }
+  let live = true;
+  const answer = (recs: Recommendation[], failed: boolean) => {
+    if (live) onAnswer({ key, anchorTrackId: anchor.trackId, target: anchor.target, recs, failed });
+  };
+  const timer = timers.set(() => {
+    recommend(nextUpBody(anchor, direction)).then(recs => answer(recs, false)).catch(() => answer([], true));
+  }, NEXT_UP_DEBOUNCE_MS);
+  return () => { live = false; timers.clear(timer); };
+}
+
 /** One answer of the recommender: for `key`, cards for `target`. */
 export interface NextUpAnswer { key: string; anchorTrackId: number; target: DeckId; recs: Recommendation[]; failed: boolean }
 
@@ -117,12 +147,21 @@ export interface NextUpAnswer { key: string; anchorTrackId: number; target: Deck
  * Kept for the app's run, so a remount (the panel folds and comes back, the window crosses the strip's room, the panel
  * moves between top and bottom) neither asks the same question again nor loses the anchor of a paused deck.
  */
-const memory: { answer: NextUpAnswer | null; anchor: NextUpAnchor | null } = { answer: null, anchor: null };
+const memory: { answer: NextUpAnswer | null; anchor: NextUpAnchor | null; direction: EnergyDirection; loads: Map<number, DeckLoad> } = {
+  answer: null, anchor: null, direction: "free", loads: new Map(),
+};
 
 export function keptAnswer(): NextUpAnswer | null { return memory.answer; }
 export function keepAnswer(answer: NextUpAnswer): void { if (!answer.failed) memory.answer = answer; }
 export function keptAnchor(): NextUpAnchor | null { return memory.anchor; }
 export function keepAnchor(anchor: NextUpAnchor | null): void { memory.anchor = anchor; }
+/** The strip's «Ενέργεια» survives a remount (a resize across the strip's room, the panel moving); the app starts on «Ελεύθερα». */
+export function keptDirection(): EnergyDirection { return memory.direction; }
+export function keepDirection(direction: EnergyDirection): void { memory.direction = direction; }
+
+/** Every deck load of this app run, one per track (its latest), in memory only: `rememberDeckLoad` notes each one. */
+export function noteSessionLoad(id: number, deck: DeckId, at: number): void { memory.loads.set(id, { id, deck, at }); }
+export function sessionDeckLoads(): DeckLoad[] { return [...memory.loads.values()]; }
 
 /** An answer without the removed tracks; null when its anchor was removed (the id may be given out again). */
 export function withoutRemoved(answer: NextUpAnswer | null, removed: ReadonlySet<number>): NextUpAnswer | null {
@@ -130,12 +169,13 @@ export function withoutRemoved(answer: NextUpAnswer | null, removed: ReadonlySet
   return answer.recs.some(rec => removed.has(rec.track_id)) ? { ...answer, recs: answer.recs.filter(rec => !removed.has(rec.track_id)) } : answer;
 }
 
-/** `tracks.id` is given out again: a removal drops the removed tracks from the kept answer and anchor (lib/removedTracks.ts). */
+/** `tracks.id` is given out again: a removal drops the removed tracks from the kept answer, anchor and session loads (lib/removedTracks.ts). */
 export function forgetNextUp(trackIds: readonly number[]): void {
   const removed = new Set(trackIds);
   memory.answer = withoutRemoved(memory.answer, removed);
   if (memory.anchor && removed.has(memory.anchor.trackId)) memory.anchor = null;
+  for (const id of removed) memory.loads.delete(id);
 }
 
 /** For tests. */
-export function resetNextUp(): void { memory.answer = null; memory.anchor = null; }
+export function resetNextUp(): void { memory.answer = null; memory.anchor = null; memory.direction = "free"; memory.loads.clear(); }
