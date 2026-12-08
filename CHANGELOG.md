@@ -6,6 +6,43 @@ CrateMind was at 0.x while the desktop app was a preview; from 1.0 on, `docs/COM
 
 ---
 
+## [1.0.0-rc.2] - 2026-12-08 — Updates in the title bar, and the Mac app updates itself
+
+The second release candidate for 1.0. The app now updates itself on the Mac as well as on Windows, and both show it in the title bar: «Βρέθηκε ενημέρωση v1.0», then «Ενημέρωση v1.0 · λήψη 42%», then «Ενημέρωση v1.0 έτοιμη» with a button «Εγκατάσταση τώρα». An update installs when you close CrateMind, or at once with that button, which closes the app, installs and opens it again. The user-facing documents now come in Greek and English.
+
+> **After updating:** nothing changes in your library: no backup, no new column, no scan.
+>
+> - **Install rc.2 by hand, once, on every machine:** it is a GitHub pre-release, and no installed app takes a pre-release by itself. Every version up to rc.1 needs the rc.2 DMG or `Setup.exe` from its release page: on the Mac, rc.1 and older only showed a notice for stable releases; on Windows, rc.0 and rc.1 never read pre-releases. From rc.2 on, the Mac app installs the next stable release (1.0.0) by itself.
+> - **Mac: check «Αυτόματες ενημερώσεις».** The switch is the same setting as the old «Έλεγχος για νέα έκδοση κάθε μέρα», so a Mac on which that daily notice was turned off reaches rc.2 with automatic updates off. Turn it on in «Ρυθμίσεις» › «Σύστημα» › «Ενημερώσεις».
+> - **Test versions stay manual:** rc.2 will not update itself to rc.3 or any later rc, on either platform. Only plain releases (1.0.0, 1.0.1, …) are ever offered.
+> - **Mac: run it from Applications.** A copy opened straight from the DMG, or from the temporary place macOS runs a downloaded app from until you move it, does not update itself, and «Ρυθμίσεις» › «Σύστημα» › «Ενημερώσεις» says so. If installing needs the Mac's administrator password, an ordinary quit leaves the update for «Εγκατάσταση τώρα», which asks for the password.
+> - **What ships untried:** a real Mac update (the first is planned from rc.2 to rc.3 on the owner's Mac, with a test address), the password prompt, the reopening after «Εγκατάσταση τώρα» on the Mac, and on Windows the question when a deck holds a track and the refusal while «REC» records. Tried on a real Windows PC with a test update from a local folder: the title bar's states, and «Εγκατάσταση τώρα» closing the app, installing and reopening it. Proven in CI: the Windows build installs, starts and updates itself once with the new updater, and the Mac update archive is checked against the signed, notarized app in every build.
+
+### Added
+
+- **The Mac app updates itself** — about two minutes after it opens, and then once a day while it stays open, the Mac app asks GitHub for a newer version, downloads it in the background, checks its signature and installs it when you close the app. Each update is signed with CrateMind's own key, and the version is part of the signature, so an archive for another version is refused. The app itself inside the update is the same Developer ID signed, notarized app as the DMG's. A downloaded update is kept, so a quit before installing fetches nothing again.
+- **Updates in the title bar, on both platforms** — the title bar shows an update that was found, its download with a ring and the percent, and «Εγκατάσταση τώρα» once it is ready; in a narrow window only «v1.0», «42%» or the install button. A click on the words opens «Ρυθμίσεις» › «Σύστημα» › «Ενημερώσεις». Errors never show in the title bar: Settings says what went wrong in one line.
+- **«Εγκατάσταση τώρα»** — closes CrateMind, installs the update and opens the app again, in the title bar and in Settings. It is refused while «REC» records; when a deck holds a track or a scan or analysis runs, it asks once first.
+- **«Αυτόματες ενημερώσεις»** — one switch in «Ρυθμίσεις» › «Σύστημα» › «Ενημερώσεις» for both platforms, on by default (Windows had no switch; on the Mac it takes over the old «Έλεγχος για νέα έκδοση κάθε μέρα», so a Mac that had turned that off keeps it off). Off, nothing is checked by itself; «Έλεγχος τώρα» still checks and downloads, and an update already downloaded still installs on close.
+- **Greek and English documents** — the README, «Πρώτα βήματα», the feature list, the compatibility promise, the privacy page, the security policy and the problem template are written in Greek and now have an English twin (`NAME.en.md`); the loudness guide and the search syntax are written in English and now have a Greek one (`NAME.el.md`). Each file links to its twin at the top.
+
+### Changed
+
+- **Windows updates follow the same rhythm** — two minutes after opening, as before, and now also once a day while the app stays open (an hour later after a failed check). A check that gets no answer is given up after two minutes, and a download after ten minutes without progress, so a stuck connection can no longer hold the update for the whole session. Only plain releases are offered.
+- **The title bar keeps its buttons** — «Επιλογή φόντου», the theme switch and the clock stay whenever they fit, and give way (the clock first) only when they would reach the «Ένταση ακρόασης» meter or «REC»; until now they went at fixed window widths chosen for a recording, so they vanished in windows where nothing was in the way. The page's panel buttons and the navigation bar's never go; on Windows the right panel's button moves beside the left ones only when it would reach «REC».
+- **What leaves the computer** — `docs/PRIVACY.md` lists the update requests per platform: Windows asks `api.github.com` and downloads from `github.com` and GitHub's file servers; the Mac reads `latest.json` from `github.com` and downloads from the same servers. The Mac's old daily request to `api.github.com` is gone. No request carries anything from your collection or names your version.
+- **`updates.log` on the Mac too** — the update log (and the previous session's `updates.prev.log`) is now written on the Mac as well, in the logs folder («Ρυθμίσεις» › «Σύστημα» › «Άνοιγμα φακέλου logs»).
+- **`docs/README.md` is retired** — its search syntax lives on as `docs/SEARCH_SYNTAX.md`, with two outdated lines corrected; the developer start is in the README's «Για προγραμματιστές» and the user workflow in «Πρώτα βήματα».
+- **Build tools** — the Rust toolchain pin moves to 1.100.1, and `serde_json` to 1.0.157, which fixes two published advisories (RUSTSEC-2026-0649 and RUSTSEC-2026-0650) in the version before.
+
+### Fixed
+
+- **Confirming an artist during research** — a confirmation made in «Καλλιτέχνες» while the research call for that artist was starting could wait on the job's write; the job now saves the artist's review before the call starts.
+- **A test that crashed now and then** — the backend suite sometimes died inside SQLite while an artist research test ran: test fakes read the database from the research call's thread. They no longer do; the app itself was not affected.
+- **Documents** — the Greek documents link to the Greek search page and loudness guide; the loudness guide says Auto Gain is on by default; the glossary no longer says the Maximizer is only in personal builds; a sub-genre label the app never shows is gone from the search page.
+
+---
+
 ## [1.0.0-rc.1] - 2026-12-08 — Release candidate for 1.0: the Maximizer in every download, the Windows app tried by hand, and recommendation cards that match the Library
 
 The release candidate for 1.0. It is the rc.0 test build with a few changes on top: the built-in Maximizer, until now only in the developer's own builds, is part of every download; the Windows app was tried by hand on a real PC and is no longer labelled a preview; the recommendation cards show BPM, key and sub-genre the way the Library does, and the message at the end of a scan or an analysis makes its counts stand out. Try it for a few days; 1.0.0 follows. Everything in the rc.0 notes below still applies when you come from 0.10.0.
