@@ -115,7 +115,7 @@ export function CuePads({ deck, trackId, state, slots, canCapture, canSeek, onCa
                       <span className="font-mono text-[clamp(9px,26cqw,17px)] tracking-tighter tabular-nums">{formatClock(ghost.time_s)}</span>
                     </span>
                   ) : (
-                    <Plus aria-hidden className="size-[clamp(10px,20cqw,15px)] opacity-0 transition-opacity duration-150 group-hover/pad:opacity-100 group-focus-within/pad:opacity-100" />
+                    <Plus aria-hidden className="size-[clamp(12px,28cqw,22px)] opacity-0 transition-opacity duration-150 group-hover/pad:opacity-100 group-focus-within/pad:opacity-100" />
                   )}
                 </> : <>
                 <span className="max-w-full truncate pr-4 text-2xs font-bold leading-none">{index + 1}<span className="ml-1 text-[8px] font-medium">{cue ? cue.kind !== "cue" ? CUE_KIND_LABELS[cue.kind] : "" : ghost ? ghost.label : "+"}</span></span>
@@ -127,7 +127,7 @@ export function CuePads({ deck, trackId, state, slots, canCapture, canSeek, onCa
               <Popover open={editing === index} onOpenChange={open => openEditor(open ? index : null)}>
                 <PopoverTrigger asChild>
                   <button type="button" disabled={pending} title={`Ρυθμίσεις pad ${index + 1}`} aria-label={`Ρυθμίσεις pad ${index + 1}`}
-                    className={cn("absolute right-0 top-0 rounded-md p-1.5 text-cm-muted opacity-0 transition-opacity duration-150 hover:text-cm-text focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-cm-cyan group-hover/pad:opacity-100 [@media(hover:none)]:opacity-100", editing === index && "opacity-100")}><SettingsIcon className="size-2.5" /></button>
+                    className={cn("absolute right-0 top-0 rounded-md p-1 text-cm-muted opacity-0 transition-opacity duration-150 hover:text-cm-text focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-cm-cyan group-hover/pad:opacity-100 [@media(hover:none)]:opacity-100", editing === index && "opacity-100")}><SettingsIcon className="size-3.5" /></button>
                 </PopoverTrigger>
                 <PopoverContent data-player-cues side="top" align="end" className="w-[320px] max-w-[calc(100vw-24px)] p-3">
                   <p className="mb-2 text-sm font-semibold">Pad {index + 1}</p>

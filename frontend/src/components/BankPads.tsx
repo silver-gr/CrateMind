@@ -106,9 +106,12 @@ const fill = (tint: number): CSSProperties | undefined => tint ? {
 const COMPACT = {
   box: "p-1", number: "text-[clamp(11px,26cqw,19px)]", word: "text-[clamp(8px,14cqw,12px)]", small: "text-[clamp(7px,12cqw,10px)]",
   value: "text-[clamp(10px,27cqw,22px)]", time: "text-[clamp(10px,24cqw,20px)]", icon: "size-[clamp(10px,19cqw,16px)]", star: "size-[clamp(6px,11cqw,10px)]",
+  // A bar jump's landing time and its «bars»; a band's name over its meter.
+  jump: "text-[clamp(8px,15cqw,13px)]", band: "text-[clamp(9px,17cqw,15px)]",
 };
 const SINGLE: typeof COMPACT = {
   box: "p-1.5", number: "text-2xs", word: "text-2xs", small: "text-[9px]", value: "text-base", time: "text-sm", icon: "size-3.5", star: "size-2.5",
+  jump: "text-xs", band: "text-xs",
 };
 
 type FaceKind = "bars" | "part" | "meter" | "stars" | "digit" | "word";
@@ -127,13 +130,13 @@ function PadFace({ face, pad, kind, landing, size }: { face: BankPadFace; pad: n
     <>
       <span className="flex min-w-0 items-start justify-between gap-1">
         {number}
-        <span className={cn("truncate pt-px font-mono leading-none tabular-nums text-cm-faint", size.small)}>
+        <span className={cn("truncate pt-px font-mono leading-none tabular-nums text-cm-faint", size.jump)}>
           {landing == null ? "—" : <><span className="@max-[72px]/pad:hidden">→ </span>{formatClock(landing)}</>}
         </span>
       </span>
       <span className="flex min-w-0 items-baseline whitespace-nowrap leading-none">
         <span className={cn("cm-pad-ink font-mono font-medium tracking-tighter tabular-nums", size.value)}>{face.label}</span>
-        <span className={cn("ml-0.5 text-cm-faint @max-[60px]/pad:hidden", size.small)}>{face.caption}</span>
+        <span className={cn("ml-0.5 text-cm-faint @max-[60px]/pad:hidden", size.jump)}>{face.caption}</span>
       </span>
     </>
   );
@@ -153,7 +156,7 @@ function PadFace({ face, pad, kind, landing, size }: { face: BankPadFace; pad: n
       <>
         {number}
         <span className="flex min-w-0 flex-col">
-          <span className={cn("line-clamp-2 font-semibold leading-[1.1] text-cm-text", size.word)}>{face.label}</span>
+          <span className={cn("line-clamp-2 font-semibold leading-[1.1] text-cm-text", size.band)}>{face.label}</span>
           <span aria-hidden className="mt-1 flex gap-0.5">
             {Array.from({ length: count }, (_, i) => (
               <span key={i} className="h-[3px] min-w-0 flex-1 rounded-full" style={{ background: i < band ? fillColor(scale, i, count) : "var(--cm-track)" }} />
