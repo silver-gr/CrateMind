@@ -191,6 +191,19 @@ def test_assign_stores_families_and_keeps_them_for_a_few_new_tracks(db):
     fam.assign(session, force=True)
     assert all(_families(db)[t] == f for t, f in stored.items())
 
+    # a forced analysis re-measures every vector first, and detect_sounds clears each row's method (not its number):
+    # every row is new to the step, yet the regrouping keeps the numbers through the old ones it was handed
+    # (numbers from an earlier history, so they differ from the cluster order a fresh run would number by)
+    moved = {f: 10 + i for i, f in enumerate(sorted({f for f in stored.values()}, reverse=True))}
+    for row in session.exec(select(TrackSound)).all():
+        row.family, row.family_method = moved[row.family], None
+        session.add(row)
+    session.commit()
+    assert fam.stale(db)
+    fam.assign(session, force=True)
+    assert all(_families(db)[t] == moved[f] for t, f in stored.items())
+    assert {r.family_method for r in session.exec(select(TrackSound)).all()} == {fam.METHOD}
+
 
 def test_force_clusters_again_and_a_stop_changes_nothing(db, monkeypatch):
     session = db
@@ -274,11 +287,37 @@ def test_a_new_vector_clears_the_family_and_the_analysis_step_groups_again(db, m
         session.exec(select(TrackSound).where(TrackSound.track_id == groups[2][1])).one().vector))
     aa.detect_sounds(session, [track.id])
     row = session.exec(select(TrackSound).where(TrackSound.track_id == track_id)).one()
-    assert row.family is None and row.family_method is None
+    held = _families(db)[groups[2][1]]
+    assert row.family == held and row.family_method is None      # the number stays as a hint, the family is gone
+    assert fam.stale(db)
     assert aa.detect_families(db) == {"families": 3}
     session.refresh(row)
     assert row.family == _families(db)[groups[2][1]]
     assert aa.detect_families(db) == {"families": 0}      # nothing stale: the step does nothing
+
+
+def test_the_step_waits_for_the_decks_and_an_error_in_its_selection_never_fails_the_run(db, monkeypatch):
+    _library(db)
+    waited = []
+    monkeypatch.setattr(aa, "_wait_for_decks", lambda engine, job_id: waited.append(job_id))
+    assert aa.detect_families(db) == {"families": 3}
+    assert waited == [None]
+    assert aa.detect_families(db) == {"families": 0}            # nothing stale: no wait either
+    assert waited == [None]
+
+    def broken(session):
+        raise RuntimeError("database is locked")
+    monkeypatch.setattr(fam, "stale", broken)
+    assert aa.detect_families(db) == {"families": 0, "families_failed": 1}
+
+
+def test_a_stop_while_the_decks_play_skips_the_step(db, monkeypatch):
+    _library(db)
+    stopped = []
+    monkeypatch.setattr(aa, "_wait_for_decks", lambda engine, job_id: stopped.append(1))
+    monkeypatch.setattr(aa, "stop_requested", lambda: bool(stopped))
+    assert aa.detect_families(db) == {"families": 0}
+    assert stopped == [1] and set(_families(db).values()) == {None}
 
 
 def test_a_stop_skips_the_step(db, monkeypatch):

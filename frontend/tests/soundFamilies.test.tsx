@@ -6,7 +6,7 @@ import { api } from "../src/lib/api";
 import { parseQueryChips } from "../src/lib/queryChips";
 import { translateJobMessage } from "../src/lib/labels";
 import {
-  RETRY_AFTER_MS, TRAIT_WORDS, countAmong, loadSoundFamilies, namesOf, resetSoundFamilies, familyBpm, familyEnergy, familyName, familyNames, familyOfTrack, familyStyle, familyToken,
+  RETRY_AFTER_MS, TRAIT_WORDS, countAmong, invalidateSoundFamilies, loadSoundFamilies, onSoundFamilies, soundFamiliesWanted, namesOf, resetSoundFamilies, familyBpm, familyEnergy, familyName, familyNames, familyOfTrack, familyStyle, familyToken,
   type SoundFamiliesResult, type SoundFamily,
 } from "../src/lib/soundFamilies";
 import { FamilyTile, SubstyleMix, familiesNotice } from "../src/pages/SoundFamilies";
@@ -151,6 +151,38 @@ test("the shared answer is asked once, kept, and a failure waits before the next
     expect(RETRY_AFTER_MS).toBeGreaterThan(5000);
     await expect(loadSoundFamilies(true)).rejects.toThrow("down"); // «Ανανέωση» always asks
     expect(calls).toBe(4);
+  } finally {
+    api.getSoundFamilies = real;
+    resetSoundFamilies();
+  }
+});
+
+test("an analysis with no view mounted marks the answer stale: the next mount asks again, and a failure is heard", async () => {
+  const real = api.getSoundFamilies;
+  const first: SoundFamiliesResult = { method: "families-v1", measured: 60, assigned: 0, min_tracks: 50, families: [] };
+  const second: SoundFamiliesResult = { ...first, assigned: 60, families: [family()] };
+  let calls = 0;
+  try {
+    resetSoundFamilies();
+    api.getSoundFamilies = () => { calls += 1; return Promise.resolve(calls === 1 ? first : second); };
+    await loadSoundFamilies();
+    expect(soundFamiliesWanted()).toBe(false);
+    invalidateSoundFamilies();                                   // ANALYSIS_FINISHED while nothing listens
+    expect(calls).toBe(1);
+    expect(soundFamiliesWanted()).toBe(true);                    // so the next mount asks
+    expect(await loadSoundFamilies()).toBe(second);
+    expect(calls).toBe(2);
+    expect(soundFamiliesWanted()).toBe(false);
+
+    const heard: boolean[] = [];
+    const off = onSoundFamilies(failed => heard.push(failed));
+    api.getSoundFamilies = () => { calls += 1; return Promise.reject(new Error("down")); };
+    invalidateSoundFamilies();                                   // a mounted view asks at once
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(calls).toBe(3);
+    expect(heard).toEqual([true]);                               // the view can say the refresh failed
+    expect(soundFamiliesWanted()).toBe(true);                    // still stale: a later mount tries again
+    off();
   } finally {
     api.getSoundFamilies = real;
     resetSoundFamilies();

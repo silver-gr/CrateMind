@@ -135,10 +135,12 @@ export const RETRY_AFTER_MS = 30_000;
 
 let pending: Promise<SoundFamiliesResult> | null = null;
 let kept: SoundFamiliesResult | null = null;
+let stale = false;            // the kept answer is older than the last analysis or removal: the next mount asks again
 let failedAt = 0;
-const listeners = new Set<() => void>();
+const listeners = new Set<(failed: boolean) => void>();
 
-/** The shared answer: one request at a time; `fresh` asks again even when an answer is kept. */
+/** The shared answer: one request at a time; `fresh` asks again even when an answer is kept. Every listener hears
+ *  how the request ended (a failure keeps the kept answer). */
 export function loadSoundFamilies(fresh = false): Promise<SoundFamiliesResult> {
   if (!fresh && !pending && Date.now() - failedAt < RETRY_AFTER_MS) return Promise.reject(new Error("recent failure"));
   if (fresh || !pending) {
@@ -147,12 +149,14 @@ export function loadSoundFamilies(fresh = false): Promise<SoundFamiliesResult> {
     request.then(value => {
       if (pending !== request) return;
       kept = value;
+      stale = false;
       failedAt = 0;
-      listeners.forEach(fn => fn());
+      listeners.forEach(fn => fn(false));
     }, () => {
       if (pending !== request) return;
       pending = null;
       failedAt = Date.now();
+      listeners.forEach(fn => fn(true));
     });
   }
   return pending;
@@ -162,16 +166,36 @@ export function loadSoundFamilies(fresh = false): Promise<SoundFamiliesResult> {
 export function resetSoundFamilies() {
   pending = null;
   kept = null;
+  stale = false;
   failedAt = 0;
+}
+
+/** After an analysis or a removal: the kept answer still shows, but is marked stale, so a mounted view asks again
+ *  now and the next mount asks again too (not only while a view happens to be mounted). */
+export function invalidateSoundFamilies() {
+  pending = null;
+  failedAt = 0;
+  stale = true;
+  if (listeners.size) loadSoundFamilies(true).catch(() => {});
+}
+
+/** Whether a mount must ask: no answer yet, or the kept one is stale. */
+export function soundFamiliesWanted(): boolean {
+  return !kept || stale;
+}
+
+/** Hears how each request ends (`failed` true for a failure); returns the unsubscribe. */
+export function onSoundFamilies(fn: (failed: boolean) => void): () => void {
+  listeners.add(fn);
+  return () => { listeners.delete(fn); };
 }
 
 let watching = false;
 function watch() {
   if (watching || typeof window === "undefined") return;
   watching = true;
-  const again = () => { pending = null; failedAt = 0; if (listeners.size) loadSoundFamilies(true).catch(() => {}); };
-  window.addEventListener(ANALYSIS_FINISHED, again);
-  window.addEventListener(TRACKS_REMOVED, again);
+  window.addEventListener(ANALYSIS_FINISHED, invalidateSoundFamilies);
+  window.addEventListener(TRACKS_REMOVED, invalidateSoundFamilies);
 }
 
 /** The families, loaded once and shared; `failed` when the last read did not go through (the kept answer, if any,
@@ -183,10 +207,9 @@ export function useSoundFamilies(): { data: SoundFamiliesResult | null; failed: 
   useEffect(() => {
     alive.current = true;
     watch();
-    const fn = () => { if (alive.current) { setFailed(false); tick(n => n + 1); } };
-    listeners.add(fn);
-    if (!kept) loadSoundFamilies().catch(() => { if (alive.current) setFailed(true); });
-    return () => { alive.current = false; listeners.delete(fn); };
+    const off = onSoundFamilies(bad => { if (alive.current) { setFailed(bad); tick(n => n + 1); } });
+    if (soundFamiliesWanted()) loadSoundFamilies().catch(() => { if (alive.current) setFailed(true); });
+    return () => { alive.current = false; off(); };
   }, []);
   const reload = () => {
     setFailed(false);

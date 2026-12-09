@@ -6,11 +6,12 @@ weighing TEMPO_WEIGHT), each row scaled to unit length, so the clustering follow
 list ranks by, with the tempo added: without it a family's BPM ran over 55 BPM (10th to 90th percentile) on the
 owner's library, about what a random split gives, since the vector holds the groove's shape but not its speed. Spherical k-means: k-means++ seeding from a fixed seed, N_INIT starts, the start with
 the least spread kept. k is chosen per library from K_MIN..K_MAX (never more than one family per PER_FAMILY tracks)
-by the mean silhouette on a fixed sample, the smallest k within K_TOLERANCE of the best: measured on the owner's
-library, .omc/research/night-2026-12-09/sound-families/.
+by the mean silhouette on a fixed sample, the smallest k within K_TOLERANCE of the best: measured on a copy of the
+owner's library (the lane's report, outside the repository: CrateMind-night2/reports/sound-families/).
 
-The result is derived data: `track_sounds.family` (1-based) and `family_method`, written only by `assign`, the step
-the analysis runs after the sound vectors. A run with few new vectors (at most NEW_SHARE of the library) gives
+The result is derived data: `track_sounds.family` (1-based) and `family_method`, written by `assign`, the step the
+analysis runs after the sound vectors. A family counts only with `family_method == METHOD`: a re-measured vector
+loses its method in detect_sounds but keeps its number, which a full regrouping takes as the hint for `renumber`. A run with few new vectors (at most NEW_SHARE of the library) gives
 each new one the family whose centre is nearest and leaves every other track where it was; any other run clusters
 again, and the new families take the old numbers they overlap most, so `family:N` and a family's place stay put
 across runs as far as the music allows. Nothing here reads a file or names a family: the route gives the facts
@@ -256,6 +257,9 @@ def assign(session: Session, *, force: bool = False, stop=None) -> dict:
         x = unit_rows(sp, _bpms(sp, rows))
         old = np.array([by_id[int(t)].family if by_id[int(t)].family_method == METHOD and by_id[int(t)].family else 0
                         for t in sp.ids], dtype=int)
+        # The number a row held, of any method: a re-measured vector (detect_sounds clears only the method) or an
+        # older METHOD is still new here, but a full regrouping keeps its number where the family survives.
+        hint = np.array([by_id[int(t)].family or 0 for t in sp.ids], dtype=int)
         new_rows = old == 0
         kept = np.unique(old[~new_rows])
         ks = k_candidates(old.size)
@@ -270,7 +274,7 @@ def assign(session: Session, *, force: bool = False, stop=None) -> dict:
             labels, _ = choose(x, stop=stop)
             if labels is None:
                 return {"families": 0, "families_new": 0, "stopped": True}
-            families = renumber(labels, old)
+            families = renumber(labels, hint)
         given = {int(t): int(f) for t, f in zip(sp.ids, families)}
         count, new = int(np.unique(families).size), int(new_rows.sum())
     for r in rows:
