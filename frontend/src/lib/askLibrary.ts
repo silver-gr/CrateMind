@@ -235,10 +235,12 @@ function readKey(words: Word[], i: number, mark: number): { code: Camelot; used:
 }
 
 /** The longest lexicon entry that starts at `i`. */
-function lexAt(words: Word[], i: number): { concept: Concept; used: number } | null {
+function lexAt(words: Word[], i: number): { concept: Concept; used: number; stem: boolean } | null {
   for (const entry of LEX) {
     if (i + entry.words.length > words.length) continue;
-    if (entry.words.every((p, k) => wordIs(words[i + k].w, p))) return { concept: entry.concept, used: entry.words.length };
+    if (entry.words.every((p, k) => wordIs(words[i + k].w, p))) {
+      return { concept: entry.concept, used: entry.words.length, stem: entry.words.some((p, k) => p.endsWith("*") && words[i + k].w !== p.slice(0, -1)) };
+    }
   }
   return null;
 }
@@ -361,6 +363,9 @@ export function translatePhrase(phrase: string, artists?: readonly ArtistEntry[]
     }
 
     const lex = lexAt(words, i);
+    // A word the lexicon takes only by its stem is an artist's whole name first («WeirdBass» is not «weird»).
+    const named = lex?.used === 1 && lex.stem && index ? index.get(looseFold(words[i].raw)) : undefined;
+    if (named) { emitArtist(named); i++; continue; }
     if (lex) {
       const { concept } = lex;
       let tokens: string[] | undefined;

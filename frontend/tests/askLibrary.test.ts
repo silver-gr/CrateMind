@@ -1,127 +1,18 @@
 import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { askPhrase, askSuggestion, phraseWords, translatePhrase } from "../src/lib/askLibrary";
 import { tokenizeQuery } from "../src/lib/queryGrammar";
 import { applyPick, artistEntries } from "../src/lib/searchSuggest";
 
+// Shared with backend/tests/test_ask_library_queries.py, which runs every query through services/search.py.
 // Made-up names only (never the owner's library).
-const ARTISTS = artistEntries([
-  { name: "Astrix", track_count: 40 }, { name: "Ace Ventura", track_count: 30 }, { name: "S.U.N. Project", track_count: 5 },
-  { name: "Μάνος Ψάλτης", track_count: 3 }, { name: "Dark Whisper", track_count: 2 },
-]);
+const VECTORS = JSON.parse(readFileSync(new URL("../../backend/tests/fixtures/twins/ask_library.json", import.meta.url), "utf8")) as
+  { artists: string[]; rows: { phrase: string; query: string | null }[] };
+const ARTISTS = artistEntries(VECTORS.artists.map((name, i) => ({ name, track_count: 40 - i })));
 const read = (phrase: string) => translatePhrase(phrase, ARTISTS)?.query ?? null;
 
-/** Phrase → query. Greek with and without accents, capitals, English, Greeklish and mixed. */
-const TABLE: [string, string | null][] = [
-  // the owner's examples
-  ["σκοτεινά γύρω στα 148 σε 8A που δεν έπαιξα τον τελευταίο μήνα", "darkness:5+ bpm:146-150 key:8A not_recent:30"],
-  ["εγκεκριμένα full on 145-147 για κορύφωση", "status:approved substyle:full-on bpm:145-147 energy:9+ OR role:peak"],
-  ["dark forest 150+ never played", "darkness:5+ substyle:forest bpm:150+ never_played"],
-  ["μελωδικά πρωινά χωρίς φωνητικά", "melody:7+ darkness:0-2 -vocal:vocal"],
-  ["ό,τι δεν έχει ενέργεια", "no_energy"],
-  // accents, capitals, final sigma
-  ["σκοτεινα γυρω στα 148 σε 8a που δεν επαιξα τον τελευταιο μηνα", "darkness:5+ bpm:146-150 key:8A not_recent:30"],
-  ["ΣΚΟΤΕΙΝΑ FOREST", "darkness:5+ substyle:forest"],
-  ["Σκοτεινός full-on", "darkness:5+ substyle:full-on"],
-  ["μελωδικές ανάσες", "melody:7+ role:reset"],
-  ["χωρις ενεργεια", "no_energy"],
-  ["no energy yet", "no_energy yet"],
-  // darkness levels
-  ["πολύ σκοτεινά hi-tech πάνω από 150", "darkness:7+ substyle:hi-tech bpm:150+"],
-  ["λίγο σκοτεινά morning full on", "darkness:3-4 substyle:morning-full-on"],
-  ["βαθύ σκοτάδι", "darkness:9+"],
-  ["darkest psycore", "darkness:9+ substyle:psycore"],
-  ["όχι σκοτεινά", "-darkness:5+"],
-  ["φωτεινά uplifting goa", "darkness:0-2 substyle:goa"],
-  ["very dark twilight", "darkness:7+ substyle:twilight"],
-  // energy
-  ["ήρεμα για άνοιγμα", "energy:0-2 role:opener"],
-  ["ζέσταμα 140-145", "energy:3-4 bpm:140-145"],
-  ["ροή μελωδικά", "energy:5-6 melody:7+"],
-  ["ώθηση darkpsy", "energy:7-8 substyle:darkpsy"],
-  ["αιχμή hi tech", "energy:9+ substyle:hi-tech"],
-  ["high energy dark psy", "energy:7+ substyle:darkpsy"],
-  ["χαμηλή ενέργεια progressive", "energy:0-4 substyle:prog-psy"],
-  ["πολύ ενέργεια", "energy:7+"],
-  ["low energy chill", "energy:0-4"],
-  // melody
-  ["υφή χωρίς μελωδία", "melody:0-3"],
-  ["όχι μελωδικά", "melody:0-3"],
-  ["λίγο μελωδικά", "melody:4-6"],
-  ["μοτίβα και υφή", "melody:0-3"],
-  ["textural forest", "melody:0-3 substyle:forest"],
-  // statuses and roles
-  ["approved or bangers by astrix", "status:approved,weapon artist:\"Astrix\""],
-  ["όχι bangers", "-status:weapon"],
-  ["δοκιμαστικά ή αποσυρμένα", "status:testing,retired"],
-  ["αποφυγή", "status:avoid"],
-  ["γέφυρα ή ανάσα", "role:bridge OR role:reset"],
-  ["closers for the end", "role:closer end"],
-  ["peak time bangers", "energy:9+ OR role:peak status:weapon"],
-  ["χωρίς ρίσκο ανάσα ή κλείσιμο", "-risky role:reset OR role:closer"],
-  ["ρισκο", "risky"],
-  ["ασφαλή κλεισίματα", "-risky role:closer"],
-  // voice
-  ["με φωνητικά", "vocal:vocal"],
-  ["με ομιλία", "vocal:samples"],
-  ["instrumental goa", "-vocal:vocal substyle:goa"],
-  ["δεν έχει φωνή", "-vocal:vocal"],
-  // sub-genres in their many names
-  ["prog psy", "substyle:prog-psy"],
-  ["προοδευτικά", "substyle:prog-psy"],
-  ["morning fullon", "substyle:morning-full-on"],
-  ["night full-on", "substyle:night-full-on"],
-  ["forest ή darkpsy", "substyle:forest OR substyle:darkpsy"],
-  ["zenonesque", "substyle:zenonesque"],
-  ["psytrance", "substyle:psytrance"],
-  // BPM
-  ["between 145 and 147 bpm", "bpm:145-147"],
-  ["145 έως 147", "bpm:145-147"],
-  ["από 145 μέχρι 148", "bpm:145-148"],
-  ["κάτω από 145", "bpm:145-"],
-  ["150 και πάνω", "bpm:150+"],
-  ["over 150", "bpm:150+"],
-  ["~148", "bpm:146-150"],
-  ["148 bpm", "bpm:148-148"],
-  ["145–147", "bpm:145-147"],
-  // keys
-  ["compatible with 8A around 140", "key:8A,9A,7A,8B bpm:138-142"],
-  ["σε 8Α και 9Α", "key:8A,9A"],
-  ["key A minor", "key:8A"],
-  ["σε Am", "key:8A"],
-  ["F#m", "key:11A"],
-  ["που ταιριάζουν με 5B", "key:5B,6B,4B,5A"],
-  ["όχι σε 8A", "-key:8A"],
-  // recency
-  ["not played recently dark", "not_recent:30 darkness:5+"],
-  ["πρόσφατα παιγμένα", "played_recently:30"],
-  ["δεν έπαιξα 2 μήνες", "not_recent:60"],
-  ["δεν παίχτηκαν τις τελευταίες δύο εβδομάδες", "not_recent:14"],
-  ["δεν έχω παίξει ποτέ", "never_played"],
-  ["άπαιχτα", "never_played"],
-  ["played this week", "played_recently:7"],
-  ["haven't played in a year", "not_recent:365"],
-  ["που έπαιξα", "plays:1+"],
-  ["ξεχασμένα bangers", "not_recent:90 status:weapon"],
-  // artists by name
-  ["ace ventura melodic prog", "artist:\"Ace Ventura\" melody:7+ substyle:prog-psy"],
-  ["sun project", "artist:\"S.U.N. Project\""],
-  ["μανος ψαλτης σκοτεινά", "artist:\"Μάνος Ψάλτης\" darkness:5+"],
-  ["dark whisper", "artist:\"Dark Whisper\""],
-  ["χωρίς astrix", "-artist:\"Astrix\""],
-  // Greeklish
-  ["skotina melodika", "darkness:5+ melody:7+"],
-  ["prwina xwris fwnitika", "darkness:0-2 melody:7+ -vocal:vocal"],
-  // the rest stays free text
-  ["in a dark mood", "darkness:5+ mood"],
-  ["σκοτεινά mandragora", "darkness:5+ mandragora"],
-  ["dark χωρίς kicks", "darkness:5+ -kicks"],
-  ["χρειάζονται downbeat", "needs_downbeat"],
-  ["χωρίς χαρακτηρισμό", "untagged"],
-  // nothing understood: no row
-  ["mandragora shiva moon", null],
-  ["θέλω κάτι", null],
-  ["Am techno", null],
-];
+/** Phrase → query: Greek with and without accents, capitals, English, Greeklish and mixed, and phrases it must not read. */
+const TABLE: [string, string | null][] = VECTORS.rows.map(row => [row.phrase, row.query]);
 
 test(`the reader turns ${TABLE.length} phrases into the expected queries`, () => {
   expect(TABLE.length).toBeGreaterThanOrEqual(60);
