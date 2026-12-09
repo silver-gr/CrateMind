@@ -92,7 +92,12 @@ export interface Prefs {
   pitchRange: StartPitchRange; // «Εύρος pitch fader»: the span of a deck nobody has touched since the start (lib/mixer.ts setStartPitchRange)
   loadStartPoint: LoadStartPoint; // «Σημείο εκκίνησης στη φόρτωση»: where a loaded track starts (lib/loadSettings.ts loadStartSeconds)
   resetOnLoad: boolean; // «Μηδενισμός EQ, FILTER και FX στη φόρτωση»: a load sets the deck's HIGH, MID, LOW and FILTER to neutral and its FX off (lib/loadSettings.ts)
+  nowPlaying: boolean; // Settings › «Σύστημα» › «Now playing για streams»: the heard track goes to now-playing.txt/.json in the export folder (lib/useNowPlaying.ts)
+  setClocks: SetClockPlan[]; // Set Builder «Ρολόι βραδιάς»: per set, its start time, slot end and mix overlap, newest first (lib/setClock.ts sanitises it)
 }
+
+/** One set's «Ρολόι βραδιάς» plan: "HH:MM" start, optional "HH:MM" slot end, the overlap of each mix in seconds. */
+export type SetClockPlan = { setId: number; start: string; end: string | null; overlap: number };
 
 export const DEFAULT_PREFS: Prefs = {
   density: "comfortable",
@@ -153,6 +158,8 @@ export const DEFAULT_PREFS: Prefs = {
   pitchRange: "8",
   loadStartPoint: "file",
   resetOnLoad: false,
+  nowPlaying: false,
+  setClocks: [],
 };
 
 /**

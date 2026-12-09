@@ -1,5 +1,7 @@
 import { api } from "./api";
 import { getMixSession, stopMixSession } from "./mix/mixSession";
+import { getPref, setPref } from "./prefs";
+import { withPlan } from "./setClock";
 import { forgetSetTarget } from "./setTargets";
 import type { DJSet } from "./types";
 
@@ -11,9 +13,12 @@ export async function duplicateSetById(id: number, title: string): Promise<DJSet
   return copy;
 }
 
-/** Deletes a set (after its confirmation): a running mix of it stops and it leaves the «Προσθήκη σε set» order. */
+/** Deletes a set (after its confirmation): a running mix of it stops, it leaves the «Προσθήκη σε set» order and its
+ *  «Ρολόι βραδιάς» plan is dropped. */
 export async function deleteSetAndCleanUp(id: number): Promise<void> {
   await api.deleteSet(id);
   if (getMixSession().setId === id) stopMixSession("set-deleted");
   forgetSetTarget(id);
+  // Its «Ρολόι βραδιάς» plan goes with it: set ids are given out again, and a new set must not find an old plan.
+  setPref("setClocks", withPlan(getPref("setClocks"), id, null));
 }

@@ -8,7 +8,9 @@ import { usePref, type LibraryProfile } from "../lib/prefs";
 import { bandAction, type TagKeyAction } from "../lib/tagKeys";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Reorder, useDragControls, useReducedMotion, type DragControls } from "motion/react";
-import { ChevronDown, ChevronUp, Link2, ListMusic, Moon, Music2, Play, Split, X, Zap } from "../lib/icons";
+import { ChevronDown, ChevronUp, Clock, Link2, ListMusic, Moon, Music2, Play, Split, X, Zap } from "../lib/icons";
+import type { SetClockPlan } from "../lib/prefs";
+import { setClock, type Drift } from "../lib/setClock";
 import { ROLE_LOOK } from "../lib/roleLook";
 import { ROLE_LABEL, ROLE_MEANING, ROLE_VALUES, roleParts, type RoleValue } from "../lib/tasteProfile";
 import type { ChipTone } from "../lib/queryChips";
@@ -65,7 +67,14 @@ interface Props {
   onRateEnergy?: (row: SetTrackRow, action: TagKeyAction | null) => void;
   /** The library profile; the stored preference when absent. */
   profile?: LibraryProfile;
+  /** «Ρολόι βραδιάς»: with a plan each row shows its start on the clock and the list ends with the set's end. */
+  clockPlan?: SetClockPlan | null;
+  /** The row (by its `position`) a deck plays now, and how far it is from the plan. */
+  clockDrift?: { position: number; drift: Drift } | null;
 }
+
+const DRIFT_TONE = { on: "chartreuse", ahead: "cyan", behind: "amber" } as const;
+export const DRIFT_TITLE = "Πόσο μπροστά ή πίσω από το πλάνο του «Ρολόι βραδιάς» παίζει αυτό το κομμάτι τώρα";
 
 /**
  * Whether a press on `target` must not start the card's drag onto a deck: the reorder grip (its own drag) and the energy
@@ -136,6 +145,8 @@ export default function SetTimeline({
   rowAction,
   onRateEnergy,
   profile,
+  clockPlan = null,
+  clockDrift = null,
 }: Props) {
   const [storedProfile] = usePref("libraryProfile");
   const libraryProfile = profile ?? storedProfile;
@@ -170,6 +181,9 @@ export default function SetTimeline({
     );
   }
 
+  // Computed on the list as it stands, so the times follow a row while it is dragged.
+  const clock = clockPlan ? setClock(localOrder.map(row => row.track.duration), clockPlan) : null;
+
   const commit = () => {
     const before = dragStartOrder.current;
     dragStartOrder.current = null;
@@ -180,7 +194,7 @@ export default function SetTimeline({
     }
   };
 
-  return (
+  return (<>
     <Reorder.Group
       as="div"
       ref={listRef}
@@ -201,6 +215,8 @@ export default function SetTimeline({
         const transition = next ? transitions?.[pairKey(row.track.id, next.track.id)] : undefined;
         const offer = next ? offers[pairKey(row.track.id, next.track.id)] : undefined;
         const carry = offer && carryChip(offer);
+        const time = clock?.rows[i];
+        const rowDrift = clockDrift?.position === row.position ? clockDrift.drift : null;
         const curBpm = effectiveBpm(row.track);
         const nextBpm = effectiveBpm(next?.track);
         const delta =
@@ -256,6 +272,12 @@ export default function SetTimeline({
                 <span className="grid h-5 w-5 place-items-center rounded-md bg-cm-cyan/10 font-mono text-2xs tabular-nums text-cm-cyan/80">
                   {i + 1}
                 </span>
+                {time && (
+                  <span data-set-column="clock" className="w-11 text-right font-mono text-xs tabular-nums text-cm-text"
+                    aria-label={`Μπαίνει στις ${time.time}${time.approx ? " περίπου" : ""}`}>
+                    {time.approx ? "≈" : ""}{time.time}
+                  </span>
+                )}
               </div>
 
               {/* The play button lies over the cover, as in the Library's table (the owner, 2026-12-05; a round button
@@ -291,6 +313,12 @@ export default function SetTimeline({
               </div>
 
               <div className="flex shrink-0 items-center gap-1.5">
+                {rowDrift && (
+                  <span data-set-drift={rowDrift.tone} className="contents">
+                    <SmartChip tone={DRIFT_TONE[rowDrift.tone]} icon={Clock} title={DRIFT_TITLE}
+                      className="px-1.5 py-0 font-mono text-2xs tabular-nums">{rowDrift.text}</SmartChip>
+                  </span>
+                )}
                 {libraryProfile === "dj" && roleParts(row.profile?.set_role).filter((code): code is RoleValue => (ROLE_VALUES as readonly string[]).includes(code)).map(code => (
                   <SmartChip key={code} tone={ROLE_LOOK[code].tone} icon={ROLE_LOOK[code].icon} title={ROLE_MEANING[code]} className="px-1.5 py-0 text-2xs">{capFirst(ROLE_LABEL[code])}</SmartChip>
                 ))}
@@ -428,5 +456,12 @@ export default function SetTimeline({
         );
       })}
     </Reorder.Group>
-  );
+    {clock && (
+      <p data-set-clock-end className="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-4 pb-2 text-xs text-cm-muted">
+        <Clock aria-hidden="true" className="size-3.5 text-cm-cyan" />
+        <span>Τέλος set <span className="font-mono font-semibold tabular-nums text-cm-text">{clock.approx ? "≈ " : ""}{clock.end}</span></span>
+        {clock.slot && <span data-slot-state={clock.slot.kind} className={clock.slot.kind === "over" ? "text-cm-amber" : clock.slot.kind === "on" ? "text-cm-chartreuse" : undefined}>· {clock.slot.text}</span>}
+      </p>
+    )}
+  </>);
 }

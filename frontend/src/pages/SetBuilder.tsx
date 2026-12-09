@@ -25,6 +25,9 @@ import { RECS_LIMIT, clampPage, pageCountFor, pageRangeLabel, pageSlice } from "
 import { Pager } from "../components/ui/Pager";
 import { newestPairNotes } from "../lib/transitionNote";
 import SetTimeline from "../components/SetTimeline";
+import { SetClockPanel } from "../components/SetClockPanel";
+import { planFor, setClock, withPlan } from "../lib/setClock";
+import { useSetClockDrift } from "../lib/useSetClockDrift";
 import SetActions from "../components/SetActions";
 import { SET_EXPORTS, setMenuEntries, type SetExportFormat } from "../lib/menus/setMenu";
 import { transitionMenuEntries } from "../lib/menus/transitionMenu";
@@ -106,6 +109,8 @@ function Stat({ label, value, icon: Icon }: { label: string; value: string | num
     </div>
   );
 }
+
+const NO_ROWS: SetTrackRow[] = [];
 
 // How many candidates one search brings; the panel says so when the list stops there.
 const CANDIDATES_LIMIT = 300;
@@ -200,6 +205,12 @@ export default function SetBuilder() {
   const [transitions, setTransitions] = useState<Record<string, SetTransition>>({});
   const [elsewhere, setElsewhere] = useState<CarriedTransition[]>([]);
   const { play, current: playerTrack, playingTrackId, load, slots, deckIsPlaying } = usePlayer();
+  // «Ρολόι βραδιάς»: the open set's plan (a per-device preference per set) and, while a deck plays one of its tracks, the drift.
+  const [setClocks] = usePref("setClocks");
+  const clockPlan = planFor(setClocks, loadedSetId === setId ? setId : null);
+  const clockRows = loadedSetId === setId ? rows : NO_ROWS;
+  const clock = clockPlan ? setClock(clockRows.map(row => row.track.duration), clockPlan) : null;
+  const clockDrift = useSetClockDrift(clockRows, clockPlan);
   const previewPress = useRef(createSecondPress());
   const mixPress = useRef(createSecondPress());
   const setMix = useSetMixState(setId);
@@ -943,6 +954,8 @@ export default function SetBuilder() {
               rows={loadedSetId === setId ? rows : []}
               disabled={savingOrder}
               playingTrackId={playingTrackId}
+              clockPlan={clockPlan}
+              clockDrift={clockDrift}
               selectedTrackId={selection?.source === "set" ? selectedTrack?.id : null}
               onSelect={trackId => setSelection({ trackId, source: "set", setId })}
               pairNotes={pairNotes}
@@ -1075,6 +1088,11 @@ export default function SetBuilder() {
                 </div>
               )}
             </GlassPanel>
+          )}
+
+          {setId !== null && (
+            <SetClockPanel key={setId} plan={clockPlan} clock={clock} disabled={loadedSetId !== setId}
+              onChange={next => setPref("setClocks", withPlan(getPref("setClocks"), setId, next))} />
           )}
 
           {/* recommended next */}

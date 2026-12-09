@@ -632,6 +632,12 @@ export const api = {
   stopGigCopy: () => req<{ job: CopyJob | null }>("/gig-copy/stop", { method: "POST" }),
   pickGigCopyFolder: () => req<{ canceled: boolean; picked: string | null }>("/gig-copy/pick", { method: "POST" }),
 
+  // «Now playing» for streams (backend api/now_playing.py): the two files' paths in the export folder, and one write,
+  // sent by lib/useNowPlaying.ts only while its switch is on (429 within a second of the last write).
+  nowPlayingFiles: () => req<{ folder: string; txt: string; json: string }>("/now-playing"),
+  writeNowPlaying: (body: { track_id: number; deck: "A" | "B"; started_at: string }) =>
+    req<{ written: boolean; txt: string; json: string; line: string }>("/now-playing", { method: "POST", body: JSON.stringify(body) }),
+
   // Optional conversions from old profile fields (backend api/taste_conversions.py). A real call needs the count
   // the DJ confirmed (`expected`); the caller announces what was written (lib/tasteConversions.ts).
   tasteConversions: () => req<TasteConversionsOverview>("/taste-conversions"),

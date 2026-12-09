@@ -3,6 +3,7 @@ import { PAD_MODE_HELP } from "../lib/bankPads";
 import { PAD_BANK_BUTTON, PAD_BANK_LABEL } from "../lib/padBank";
 import { MasterHostSection } from "../components/MasterHostSection";
 import { TestToolsSettings } from "../components/TestToolsSettings";
+import { NowPlayingSettings } from "../components/NowPlayingSettings";
 import BackgroundPicker from "../components/backgrounds/BackgroundPicker";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -905,6 +906,7 @@ export default function Settings() {
                 {isDesktopRuntime() && <ExportFolderSettings onChanged={load} />}
               </SettingsCard>
             )}
+            <NowPlayingSettings folder={outputDir} />
             <UpdateSettings />
             <SettingsCard title="Σχετικά">
               <SettingRow
