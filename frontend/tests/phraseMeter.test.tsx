@@ -169,6 +169,6 @@ describe("the row as rendered", () => {
     const settings = source("pages/Settings.tsx");
     const at = settings.indexOf("label={PHRASE_METER_LABEL}");
     expect(at).toBeGreaterThan(settings.indexOf('label="Βοηθός σημείου μίξης"'));
-    expect(at).toBeLessThan(settings.indexOf('<SettingsCard title="Αναπαραγωγή">'));
+    expect(at).toBeLessThan(settings.indexOf('<SettingsCard id={anchorDomId("deck-play")} title="Αναπαραγωγή">'));
   });
 });

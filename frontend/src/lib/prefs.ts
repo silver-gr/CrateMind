@@ -28,6 +28,8 @@ export type CrossfaderCurve = "smooth" | "cut" | "off";
 export type StartPitchRange = "8" | "16" | "50";
 /** «Σημείο εκκίνησης στη φόρτωση» in Settings › Decks: the file's start (today), the earliest saved cue, or the first beat (lib/loadSettings.ts). */
 export type LoadStartPoint = "file" | "cue" | "beat";
+/** «Τι νέο»: which tour this install has been offered, the ambient switch, the entry card, the tips seen (lib/tour.ts sanitises it). */
+export type WhatsNewPrefs = { tour: string; hints: boolean; card: "pending" | "done"; seen: string[] };
 export const LIBRARY_PANEL_TABS: readonly LibraryPanelTab[] = ["filters", "artists", "history"];
 export function isLibraryPanelTab(value: unknown): value is LibraryPanelTab {
   return LIBRARY_PANEL_TABS.includes(value as LibraryPanelTab);
@@ -111,6 +113,7 @@ export interface Prefs {
   oscOut: boolean; // Settings › «Σύστημα» › «Έξοδος OSC»: the decks' state goes out as OSC over UDP to this computer only (lib/useOscOut.ts)
   oscPort: number; // its UDP port, 1024..65535
   analyzeOnLoad: boolean; // «Ανάλυση στη φόρτωση»: a track never analysed is analysed when it is loaded on a deck (lib/useAnalyzeOnLoad.ts)
+  whatsNew: WhatsNewPrefs | null; // «Τι νέο στην 1.0»: the tour's state; null = never initialised (read it through lib/tour.ts readTourState)
 }
 
 /** One set's «Ρολόι βραδιάς» plan: "HH:MM" start, optional "HH:MM" slot end, the overlap of each mix in seconds. */
@@ -193,6 +196,7 @@ export const DEFAULT_PREFS: Prefs = {
   oscOut: false,
   oscPort: 9000,
   analyzeOnLoad: false,
+  whatsNew: null,
 };
 
 /**

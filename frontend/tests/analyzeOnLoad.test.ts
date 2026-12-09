@@ -237,7 +237,7 @@ describe("the wiring", () => {
     const settings = source("pages/Settings.tsx");
     const at = settings.indexOf('label="Ανάλυση στη φόρτωση"');
     expect(at).toBeGreaterThan(settings.indexOf('<SettingsCard title="Φόρτωση">'));
-    expect(at).toBeLessThan(settings.indexOf('<SettingsCard title="Cues και βαθμολογία">'));
+    expect(at).toBeLessThan(settings.indexOf('<SettingsCard id={anchorDomId("deck-cues")} title="Cues και βαθμολογία">'));
     expect(settings.indexOf('<SettingsCard title="Φόρτωση">')).toBeGreaterThan(-1);
     expect(DEFAULT_PREFS.analyzeOnLoad).toBe(false);
   });

@@ -8,7 +8,7 @@ CrateMind was at 0.x while the desktop app was a preview; from 1.0 on, `docs/COM
 
 ## [1.0.0-rc.4] - 2026-12-09 — Sound similarity and a file quality check, set planning and gig tools, and deck features modelled on djay Pro 6
 
-The fourth release candidate for 1.0, and by far the largest: 45 additions built in two batches. The analysis now measures each file's quality and each track's sound, which gives the Library a replacement list for suspect files, a similar-sound drawer, sound families and a mini waveform per row; two more views chart the gaps of your collection and your play history. Sets can be planned, reordered and played without being saved, and prepared for a gig (a checklist, a copy to USB, a set clock, a Rekordbox export). The decks gain next-track suggestions, key shift, part loops, phrase sync, actions at the end of a part, coloured parts on the waveforms and two new effects. Almost every new deck feature is off until you turn it on, so the decks you know behave as before.
+The fourth release candidate for 1.0, and by far the largest: 46 additions built in two batches. The analysis now measures each file's quality and each track's sound, which gives the Library a replacement list for suspect files, a similar-sound drawer, sound families and a mini waveform per row; two more views chart the gaps of your collection and your play history. Sets can be planned, reordered and played without being saved, and prepared for a gig (a checklist, a copy to USB, a set clock, a Rekordbox export). The decks gain next-track suggestions, key shift, part loops, phrase sync, actions at the end of a part, coloured parts on the waveforms and two new effects. Almost every new deck feature is off until you turn it on, so the decks you know behave as before.
 
 > **After updating:** the library gains new columns and one new table, so the app takes a backup before it opens the library the first time; nothing is removed or rewritten, and no audio file is touched.
 >
@@ -65,6 +65,7 @@ The fourth release candidate for 1.0, and by far the largest: 45 additions built
 - **«Οπτικά»** — a full-window visual driven by the music, for a projector or a stream: Line Spiral or Prismatic Burst, bursting on the beat and moving with the bass, mids and highs, with each new track's artist and title shown for five seconds. It opens from the command palette, from the «Οπτικά» button in the top bar's background popover or with ⌘⇧O (Ctrl+Shift+O), and Escape leaves it. The decks' keys and the controller keep working under it.
 - **OSC output** — «Έξοδος OSC» in Settings › «Σύστημα» (off by default) sends each deck's state (track, BPM, key, playing, position, beat in the bar, section, level, loop) once a second, and at once when a deck starts or stops, as OSC over UDP to this computer only (127.0.0.1, the port you choose), for visuals and lighting software. It is a state feed, not a beat clock.
 - **Two glossary entries** — «Λεξικό όρων» explains «Sync φράσης» and «Ενέργειες στο τέλος του μέρους».
+- **«Τι νέο στην 1.0»** — after an update one small card offers a list of the new features in steps, each with «Δείξε μου»; small tips for them then appear one at a time where they apply, each once, and «Συμβουλές για τα νέα» turns them off.
 
 ### Changed
 

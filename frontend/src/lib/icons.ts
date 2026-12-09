@@ -149,6 +149,7 @@ export {
   IconSelector as ChevronsUpDown,
   IconAppWindow as AppWindow,
   IconSpiral as Spiral,
+  IconBulb as Lightbulb,
 } from "@tabler/icons-react";
 /** The type of an icon component from this module (and of our own in lib/panelIcons.tsx). */
 export type AppIcon = typeof import("@tabler/icons-react").IconX;

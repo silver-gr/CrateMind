@@ -18,6 +18,7 @@ import { announceExport } from "../lib/exportDone";
 import { ExportFolderSettings } from "../components/ExportFolderSettings";
 import { APP_VERSION, openAbout } from "../lib/appInfo";
 import { openFirstSteps } from "../lib/firstSteps";
+import { HINTS_HELP, HINTS_LABEL, openWhatsNew, updateTourState, useTourState, WHATS_NEW_TITLE } from "../lib/tour";
 import { api } from "../lib/api";
 import type { Job } from "../lib/types";
 import { pollJob, type JobConnection } from "../lib/jobPolling";
@@ -139,6 +140,7 @@ export default function Settings() {
   const [reduceMotion, setReduceMotion] = usePref("reduceMotion");
   const [defaultQueue, setDefaultQueue] = usePref("defaultQueue");
   const [libraryProfile, setLibraryProfile] = usePref("libraryProfile");
+  const tour = useTourState();
   const [cueSuggestions, setCueSuggestions] = usePref("cueSuggestions");
   const [deckRating, setDeckRating] = usePref("deckRating");
   const [deckNextUp, setDeckNextUp] = usePref("deckNextUp");
@@ -582,7 +584,7 @@ export default function Settings() {
                 onCheckedChange={setAnalyzeOnLoad}
               />
             </SettingsCard>
-            <SettingsCard title="Cues και βαθμολογία">
+            <SettingsCard id={anchorDomId("deck-cues")} title="Cues και βαθμολογία">
               <SettingToggle
                 label="Προτεινόμενα cues από τη δομή"
                 help="Σε κομμάτια με καθαρή δομή, τα άδεια pads 5–8 δείχνουν προτάσεις: Πρώτο μπάσο, Break, Πριν το drop, Τέλος μπάσου. Πάτημα: η αναπαραγωγή πηγαίνει εκεί· τίποτα δεν αποθηκεύεται μέχρι να πατήσεις «Κράτα ως cue» στις ρυθμίσεις του pad."
@@ -603,7 +605,7 @@ export default function Settings() {
                 onCheckedChange={setDeckNextUp}
               />
             </SettingsCard>
-            <SettingsCard title="Mixer">
+            <SettingsCard id={anchorDomId("deck-mixer")} title="Mixer">
               <SettingRow
                 label="Crossfader"
                 help="Ομαλό: στη μέση ακούγονται και τα δύο decks ολόκληρα. Απότομο: κάθε deck φτάνει σε όλη του την ένταση μόλις ο crossfader φύγει λίγο από την άκρη του άλλου deck. Ανενεργό: ο crossfader δεν κόβει κανένα deck, ούτε από την οθόνη ούτε από τον controller· οι μεταβάσεις γίνονται με τα faders και το EQ. Οι αυτόματες μεταβάσεις δεν επηρεάζονται."
@@ -641,7 +643,7 @@ export default function Settings() {
                 onCheckedChange={setPreTrigger}
               />
             </SettingsCard>
-            <SettingsCard title="Αναπαραγωγή">
+            <SettingsCard id={anchorDomId("deck-play")} title="Αναπαραγωγή">
               <SettingToggle
                 label={PURE_PLAY_LABEL}
                 help={PURE_PLAY_HELP}
@@ -796,7 +798,7 @@ export default function Settings() {
         return (
           <>
             {capabilities.analysis && (
-              <SettingsCard title="BPM & Key" description="Τοπική ανάλυση tempo και τονικότητας. Κάθε ανάλυση φτιάχνει και το beatgrid του CrateMind.">
+              <SettingsCard id={anchorDomId("bpm-key")} title="BPM & Key" description="Τοπική ανάλυση tempo και τονικότητας. Κάθε ανάλυση φτιάχνει και το beatgrid του CrateMind.">
                 <SettingRow label="Εργαλεία" help="Εντοπίζονται αυτόματα. Η εφαρμογή για υπολογιστή τα έχει ενσωματωμένα.">
                   <SmartChip tone={hasFfmpeg ? "cyan" : "rose"} icon={hasFfmpeg ? CheckCircle2 : TriangleAlert}>
                     ffmpeg {hasFfmpeg ? "βρέθηκε" : "λείπει"}
@@ -965,6 +967,16 @@ export default function Settings() {
               <SettingRow label="Πρώτα βήματα" help="Ο οδηγός της εφαρμογής: από τον πρώτο φάκελο ως το πρώτο set, την εγγραφή και τα αντίγραφα ασφαλείας.">
                 <Button variant="outline" size="sm" onClick={openFirstSteps}>Άνοιγμα</Button>
               </SettingRow>
+              <SettingRow label={WHATS_NEW_TITLE} help="Τα νέα της έκδοσης σε βήματα, με «Δείξε μου» για το καθένα.">
+                <Button variant="outline" size="sm" onClick={openWhatsNew}>Άνοιγμα</Button>
+              </SettingRow>
+              <SettingToggle
+                label={HINTS_LABEL}
+                help={HINTS_HELP}
+                checked={tour?.hints ?? false}
+                onCheckedChange={next => updateTourState(s => ({ ...s, hints: next }))}
+                disabled={!tour}
+              />
               <SettingRow label="Λεξικό όρων" help="Οι όροι της εφαρμογής με απλά λόγια: dB, LUFS, limiter, EQ, Sync, Camelot και άλλοι.">
                 <Button asChild variant="outline" size="sm"><Link to="/glossary">Άνοιγμα</Link></Button>
               </SettingRow>

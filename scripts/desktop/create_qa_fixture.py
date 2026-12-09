@@ -141,10 +141,11 @@ def main():
         "root_key": "qa-library", "logical_prefix": "/Original/Library", "logical_flavor": "posix",
         "local_prefix": str(media), "enabled": True,
     }]})
-    # Answer the first-launch profile chooser up front; its modal would otherwise block every UI probe.
+    # Answer the first-launch profile chooser up front; its modal would otherwise block every UI probe. The «Τι νέο» tour is
+    # preset as offered and closed (card done, tips off), so its card never stands over a control the probes use.
     atomic_json(root / "preferences.json", {
         "cratemind-theme": "light",
-        "cratemind:prefs:v1": json.dumps({"libraryProfile": "dj", "profileChosen": True}),
+        "cratemind:prefs:v1": json.dumps({"libraryProfile": "dj", "profileChosen": True, "whatsNew": {"tour": "1.0", "hints": False, "card": "done", "seen": []}}),
     })
     atomic_json(root / "native-qa-provenance.json", {"tracks": descriptors})
     atomic_json(root / "native-qa-fixtures.json", {"tracks": [

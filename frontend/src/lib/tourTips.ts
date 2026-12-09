@@ -1,0 +1,269 @@
+/**
+ * «Τι νέο στην 1.0»: the 28 tips, in registry order (the ambient priority and the window's order). Pure data: the
+ * coach (components/TourCoach.tsx) shows them ambiently and walks them, the window (components/WhatsNewDialog.tsx)
+ * lists them. Every anchor's `text` occurs in its `file` and every label a body quotes exists in the source
+ * (tests/tourTips.test.ts), so a renamed control fails the test before a tip points at nothing.
+ */
+import type { TourAnchor, TourTarget, TourTip } from "./tour";
+
+const SET_MENU: TourAnchor = { selector: '[data-tour="set-menu"]', file: "components/SetActions.tsx", text: 'data-tour="set-menu"' };
+const FACTS_ROW: TourAnchor = { selector: "[data-deck-facts-row]", file: "components/DeckViewSlot.tsx", text: "data-deck-facts-row" };
+const FACTS_HALF: TourAnchor = { selector: "[data-deck-facts-half]", file: "components/DeckFacts.tsx", text: "data-deck-facts-half" };
+const VIEW = (id: string): TourAnchor => ({
+  selector: `[data-tour="view-${id}"]`, file: "components/library/LibraryViewSwitch.tsx", text: "`view-${id}`",
+});
+
+/** A switch closed in Settings: the bubble's one button leads there. */
+const toSettings = (target: string): { show: TourTarget; action: { label: string; target: TourTarget } } => ({
+  show: { kind: "settings", target },
+  action: { label: "Στις Ρυθμίσεις", target: { kind: "settings", target } },
+});
+
+export const TOUR_TIPS: readonly TourTip[] = [
+  // ── «Μετά την ενημέρωση» ─────────────────────────────────────────────
+  {
+    id: "analysis", group: "start",
+    title: "Τρέξε μία ανάλυση",
+    body: "Η ποιότητα αρχείων, ο παρόμοιος ήχος, οι οικογένειες και οι κυματομορφές λίστας γεμίζουν με ένα «BPM + Key · μόνο νέα», που διαβάζει κάθε αρχείο μία φορά. Σταματά όποτε θες και περιμένει όσο παίζεις με δύο decks.",
+    ambient: true, where: { path: "/library" },
+    anchor: { selector: '[data-tour="analysis-waiting"]', file: "components/library/AnalysisWaitingLine.tsx", text: 'data-tour="analysis-waiting"' },
+    show: { kind: "settings", target: "bpm-key" },
+  },
+  {
+    id: "defaults", group: "start",
+    title: "Τι άνοιξε μόνο του",
+    body: "Φαίνονται χωρίς να ανοίξεις κάτι: τα χρώματα των μερών στις κυματομορφές, το chip οικογένειας ήχου στην κάρτα του κομματιού και, στο προφίλ DJ, το chip ποιότητας αρχείου και η πρόταση «Σκοτεινότητα» στα αβαθμολόγητα. Τα υπόλοιπα είναι μενού, προβολές ή διακόπτες, κλειστοί μέχρι να τους ανοίξεις.",
+    ambient: false,
+  },
+
+  // ── «Αρχεία» ─────────────────────────────────────────────────────────
+  {
+    id: "quality", group: "library",
+    title: "Ποιότητα αρχείων",
+    body: "Η ανάλυση βλέπει πού σταματούν τα πρίμα: ένα «320 kbps» που κόβεται στα 16 kHz φτιάχτηκε από χειρότερη πηγή και ακούγεται θαμπό σε μεγάλο ηχοσύστημα. Η «Λίστα αντικατάστασης» βάζει πρώτα τα bangers, τα εγκεκριμένα και όσα έπαιξες πρόσφατα.",
+    ambient: true, where: { path: "/library" },
+    anchor: { selector: '[data-fact="quality"]:not([data-quality="unknown"])', file: "components/MeasuredFacts.tsx", text: 'data-fact="quality"' },
+    fallback: VIEW("replace"),
+    show: { kind: "go", path: "/library", view: "replace" },
+    action: { label: "Άνοιξε τη λίστα", target: { kind: "go", path: "/library", view: "replace" } },
+  },
+  {
+    id: "similar-sound", group: "library",
+    title: "Παρόμοιος ήχος",
+    body: "Το κουμπί με το αυτί, στην κάρτα του κομματιού, ανοίγει τα 12 της συλλογής που ακούγονται πιο κοντά σε αυτό, σε ηχόχρωμα και groove. Από το μενού της στήλης «Track», το «Ταξινόμηση κατά ήχο» βάζει όλη τη λίστα σε αυτή τη σειρά.",
+    ambient: true, where: { path: "/library" },
+    anchor: { selector: '[data-tour="similar-sound"]', file: "components/ProfileEditor.tsx", text: 'data-tour="similar-sound"' },
+    show: { kind: "go", path: "/library" },
+  },
+  {
+    id: "families", group: "library",
+    title: "Οικογένειες ήχου",
+    body: "Η συλλογή χωρισμένη σε ομάδες κομματιών που ακούγονται παρόμοια, με όνομα από υποείδος, tempo και χαρακτήρα. Το chip στην κάρτα λέει σε ποια ανήκει το κομμάτι και φέρνει τα υπόλοιπά της.",
+    ambient: true, where: { path: "/library" },
+    anchor: { selector: "[data-sound-family]", file: "components/SoundFamilyChip.tsx", text: "data-sound-family" },
+    fallback: VIEW("families"),
+    show: { kind: "go", path: "/library", view: "families" },
+    action: { label: "Δες τις οικογένειες", target: { kind: "go", path: "/library", view: "families" } },
+  },
+  {
+    id: "gaps", group: "library", profile: "dj",
+    title: "Κενά και στατιστικά",
+    body: "Το «Κενά» μετρά τα κομμάτια που μπορείς να παίξεις ανά key × tempo και ενέργεια × υποείδος και δείχνει πού είσαι αδύναμος δίπλα σε αυτά που παίζεις. Το «Στατιστικά» διαβάζει το ιστορικό: τι παίζεις πραγματικά και πώς κινείσαι σε key και tempo.",
+    ambient: true, where: { path: "/library" },
+    anchor: VIEW("gaps"),
+    show: { kind: "go", path: "/library", view: "gaps" },
+  },
+  {
+    id: "ask", group: "library", profile: "dj",
+    title: "Ρώτα τη συλλογή",
+    body: "Γράψε στην αναζήτηση τι θες με απλά λόγια, όπως «σκοτεινά γύρω στα 148 σε 8A που δεν έπαιξα τον τελευταίο μήνα». Η πρώτη πρόταση, «Κατάλαβα:», το δείχνει ως φίλτρα και τρέχει μόνο αν τη διαλέξεις.",
+    ambient: true, where: { path: "/library" },
+    anchor: { selector: "[data-library-search]", file: "pages/Library.tsx", text: "data-library-search=" },
+    show: { kind: "go", path: "/library", view: "table" },
+  },
+  {
+    id: "list-wave", group: "library",
+    title: "Κυματομορφή στη λίστα",
+    body: "Δύο νέες στήλες, «Κυματομορφή» και «Ποιότητα», κλειστές μέχρι να τις ανοίξεις από τις «Στήλες». Ένα κλικ στην κυματομορφή παίζει το κομμάτι από εκεί, ή το φορτώνει σε παύση στο άλλο deck όταν ήδη παίζει ένα.",
+    ambient: true, where: { path: "/library", view: "table" },
+    anchor: { selector: "[data-head-tools]", file: "components/TrackTable.tsx", text: "data-head-tools" },
+    show: { kind: "go", path: "/library", view: "table" },
+  },
+  {
+    id: "rating-hints", group: "library", profile: "dj",
+    title: "Πρόταση σκοτεινότητας",
+    body: "Το διακεκομμένο περίγραμμα είναι πρόταση από κομμάτια με παρόμοιο ήχο που έχεις ήδη βαθμολογήσει. Δεν γράφεται τίποτα μέχρι να πατήσεις εσύ μια ζώνη.",
+    ambient: true, where: { path: "/library" },
+    anchor: { selector: "[data-hint]", file: "components/ui/BandMeter.tsx", text: "data-hint=" },
+    show: { kind: "go", path: "/library" },
+  },
+  {
+    id: "palette", group: "library",
+    title: "Παλέτα: κομμάτια και εντολές",
+    body: "Το ⌘K (Ctrl+K) βρίσκει πλέον και κομμάτια: Enter τα ανοίγει, ⌥1 / ⌥2 (Alt+1 / Alt+2) τα φορτώνει στα decks, Tab δείχνει τι άλλο γίνεται. Δέχεται και εντολές όπως «sync A», «loop B» ή «επόμενο από το set».",
+    ambient: true, where: { path: "/dashboard" },
+    anchor: { selector: '[data-tour="palette"]', file: "components/layout/NavBar.tsx", text: 'data-tour="palette"' },
+    needsAnchor: false,
+    show: { kind: "stay" },
+    action: { label: "Άνοιξέ την", target: { kind: "palette" } },
+  },
+
+  // ── «Sets» ───────────────────────────────────────────────────────────
+  {
+    id: "auto-set", group: "sets", profile: "dj",
+    title: "Αυτόματο set, καλύτερη σειρά",
+    body: "Στο «…»: το «Αυτόματο set…» σχεδιάζει νέο set από ένα πρώτο κομμάτι, για τη διάρκεια και την καμπύλη ενέργειας που διαλέγεις. Το «Βελτίωση σειράς…» προτείνει καλύτερη σειρά για το ανοιχτό set και την αποθηκεύει ως νέο.",
+    ambient: true, where: { path: "/sets" },
+    anchor: SET_MENU,
+    show: { kind: "go", path: "/sets" },
+  },
+  {
+    id: "automix", group: "sets",
+    title: "Αυτόματη μίξη χωρίς set",
+    body: "Δεξί κλικ σε επιλογή ή σε crate, «Αυτόματη μίξη…»: η λίστα παίζει στα δύο decks χωρίς να φτιαχτεί set. Το «Απλή αναπαραγωγή» παίζει κάθε κομμάτι ολόκληρο στο tempo του, με σύντομο fade.",
+    ambient: true, where: { path: "/library", view: "table" },
+    anchor: { selector: "[data-bulk-bar]", file: "pages/Library.tsx", text: "data-bulk-bar" },
+    show: { kind: "go", path: "/library", view: "table" },
+  },
+  {
+    id: "set-clock", group: "sets",
+    title: "Ρολόι βραδιάς",
+    body: "Δώσε ώρα έναρξης και κάθε γραμμή του set δείχνει τι ώρα ξεκινά, με το «Τέλος set» στο τέλος. Όσο παίζεις το set, η γραμμή που παίζει λέει αν είσαι «πίσω», «μπροστά» ή «στην ώρα».",
+    ambient: true, where: { path: "/sets" },
+    anchor: { selector: "[data-set-clock]", file: "components/SetClockPanel.tsx", text: "data-set-clock" },
+    show: { kind: "go", path: "/sets" },
+  },
+
+  // ── «Πριν από το gig» ────────────────────────────────────────────────
+  {
+    id: "prep", group: "gig", profile: "dj",
+    title: "Γρήγορη προετοιμασία",
+    body: "Περνά ένα set ή μια επιλογή κομμάτι-κομμάτι και λέει τι λείπει: ελεγμένη αρχή του bar και προτεινόμενα cues, με ένα πλήκτρο ανά διόρθωση. Το «Κράτα τα cues όλης της λίστας…» τα αποθηκεύει μαζικά σε άδεια pads 5–8, ποτέ πάνω σε δικό σου cue.",
+    ambient: true, where: { path: "/sets" },
+    anchor: SET_MENU,
+    show: { kind: "go", path: "/sets" },
+    action: { label: "Άνοιξέ τη", target: { kind: "go", path: "/prep" } },
+  },
+  {
+    id: "gig-prep", group: "gig",
+    title: "Προετοιμασία gig και Rekordbox",
+    body: "Το «Προετοιμασία gig…» ελέγχει κάθε κομμάτι του set (αρχείο, grid, cue, ένταση) και αντιγράφει το set σε φάκελο ή USB, με επαλήθευση κάθε αντιγράφου. Στο «Εξαγωγή» υπάρχει και «Rekordbox (XML)», που δεν έχει δοκιμαστεί ακόμα σε Rekordbox ή CDJ.",
+    ambient: true, where: { path: "/sets" },
+    anchor: SET_MENU,
+    show: { kind: "go", path: "/sets" },
+  },
+  {
+    id: "mirror", group: "gig", desktop: true,
+    title: "Αντίγραφο μουσικής",
+    body: "Μονόδρομο αντίγραφο των φακέλων μουσικής σε άλλον δίσκο: αντιγράφει ό,τι είναι νέο ή άλλαξε, και η «Επαλήθευση» συγκρίνει μετά κάθε αρχείο με το πρωτότυπο. Από το αντίγραφο δεν σβήνεται ποτέ τίποτα.",
+    ambient: true, where: { path: "/dashboard" },
+    ...toSettings("mirror"),
+  },
+
+  // ── «Decks» ──────────────────────────────────────────────────────────
+  {
+    id: "wave-options", group: "decks",
+    title: "Ζουμ, playhead, χρώματα μερών",
+    body: "Το κουμπί «Ρυθμίσεις κυματομορφών», κάτω από τις κυματομορφές, έχει ζουμ (2 ως 32 bars) και θέση playhead στο 1/3 ή στο 1/4. Η λεπτή χρωματιστή λωρίδα δείχνει τα μέρη του κομματιού και σβήνει από το ίδιο κουμπί.",
+    ambient: true, area: "decks",
+    anchor: { selector: 'button[aria-label="Ρυθμίσεις κυματομορφών"]', file: "components/WaveViewMenu.tsx", text: 'aria-label="Ρυθμίσεις κυματομορφών"' },
+    when: f => f.loaded.A || f.loaded.B,
+    show: { kind: "stay" },
+  },
+  {
+    id: "part-loop-sync", group: "decks",
+    title: "Loop στο μέρος, Sync φράσης",
+    body: "Στο μενού του deck (δεξί κλικ): το «Loop στο μέρος» κάνει loop ολόκληρο το μέρος που παίζει, και το «Sync φράσης» φέρνει την επόμενη αλλαγή μέρους μαζί με του άλλου deck. Όπου κάτι δεν γίνεται, το μενού γράφει τον λόγο.",
+    ambient: true, area: "decks",
+    anchor: FACTS_HALF,
+    when: f => f.loaded.A && f.loaded.B,
+    show: { kind: "stay" },
+  },
+  {
+    id: "key-shift", group: "decks",
+    title: "Τονικότητα ±2 ημιτόνια",
+    body: "Όταν τα keys των δύο decks δεν δένουν, το chip δίπλα στο key προτείνει τη μικρότερη μετατόπιση που ταιριάζει. Όλες οι επιλογές (±1, ±2, με key lock) είναι στο μενού του deck, «Τονικότητα», και μηδενίζουν σε κάθε νέα φόρτωση.",
+    ambient: true, area: "decks",
+    anchor: { selector: "[data-key-shift-offer]", file: "components/DeckFacts.tsx", text: "data-key-shift-offer" },
+    fallback: FACTS_HALF,
+    show: { kind: "stay" },
+  },
+  {
+    id: "mix-helpers", group: "decks",
+    title: "Δύο βοηθοί μίξης",
+    body: "Κλειστοί στις Ρυθμίσεις › Decks › «Mixer»: ο «Μετρητής φράσεων» δείχνει το μέρος και το bar κάθε deck και αν αλλάζουν μέρος μαζί. Ο «Βοηθός σημείου μίξης» μετρά αντίστροφα για το πάτημα που ρίχνει το drop σου πάνω σε αλλαγή μέρους του deck που παίζει.",
+    ambient: true, area: "decks",
+    anchor: FACTS_ROW,
+    when: f => f.loaded.A && f.loaded.B && (!f.prefs.phraseMeter || !f.prefs.mixPointHelper),
+    ...toSettings("deck-mixer"),
+  },
+  {
+    id: "pre-trigger", group: "decks",
+    title: "Ενέργειες στο τέλος μέρους",
+    body: "Με τον διακόπτη «Ενέργειες στο τέλος του μέρους» βάζεις σε αναμονή άλμα, παύση ή loop, και εκτελείται πάνω στο beat μόλις τελειώσει το μέρος που παίζει. Shift + κλικ σε σημάδι μέρους ή σε cue pad, ή από το μενού του deck «Στο τέλος του μέρους».",
+    ambient: true, area: "decks",
+    anchor: FACTS_ROW,
+    when: f => (f.loaded.A || f.loaded.B) && !f.prefs.preTrigger,
+    ...toSettings("deck-mixer"),
+  },
+  {
+    id: "next-up", group: "decks",
+    title: "Προτάσεις επόμενου track",
+    body: "Μια σειρά κάτω από τα στοιχεία των decks με τις τρεις καλύτερες προτάσεις για το deck που δεν παίζει, και ένα κλικ φορτώνει την καθεμία σε παύση. Είναι κλειστή και εμφανίζεται μόνο σε παράθυρο με αρκετό ύψος.",
+    ambient: true, area: "decks",
+    anchor: FACTS_ROW,
+    when: f => (f.loaded.A || f.loaded.B) && !f.prefs.deckNextUp,
+    ...toSettings("deck-cues"),
+  },
+  {
+    id: "filter-fx", group: "decks",
+    title: "FILTER με εφέ, νέα εφέ",
+    body: "Το FILTER μπορεί να φέρνει μαζί echo ή reverb, πιο δυνατά όσο το γυρνάς, και ορίζεται ανά deck στο «Mixer». Στη λίστα εφέ μπήκαν το «Shepard Tone» και το «Elastic Echo».",
+    ambient: true, area: "decks",
+    anchor: FACTS_ROW,
+    when: f => (f.loaded.A || f.loaded.B) && f.prefs.filterFxA === "none" && f.prefs.filterFxB === "none",
+    ...toSettings("deck-mixer"),
+  },
+  {
+    id: "pure-play", group: "decks",
+    title: "Καθαρή αναπαραγωγή στο 0%",
+    body: "Με τον διακόπτη ανοιχτό, στο 0% pitch το deck παίζει τον ήχο του αρχείου δείγμα προς δείγμα, χωρίς το time-stretch, που ακόμα και στο 0% τον πειράζει ελάχιστα. Το «0.0%» γίνεται κυανό όσο ισχύει, και μόλις κουνήσεις το tempo το deck γυρίζει μόνο του στο time-stretch.",
+    ambient: true, area: "decks",
+    anchor: FACTS_ROW,
+    when: f => (f.loaded.A || f.loaded.B) && !f.prefs.purePlay,
+    ...toSettings("deck-play"),
+  },
+  {
+    id: "controller", group: "decks", desktop: true,
+    title: "Shift στο controller",
+    body: "Shift + Sync πατά το «Sync φράσης» και Shift + AUTO LOOP κάνει loop στο μέρος που παίζει. Ακολουθούν τον χάρτη του Mixxx για το Mixtrack και δεν έχουν επιβεβαιωθεί ακόμα στη συσκευή.",
+    ambient: false,
+    show: { kind: "settings", target: "controller" },
+  },
+
+  // ── «Μετά το set / stream» ───────────────────────────────────────────
+  {
+    id: "rec-report", group: "after",
+    title: "Αναφορά ηχογράφησης",
+    body: "Μετρά μια έτοιμη ηχογράφηση: ένταση στον χρόνο, άλματα έντασης από κομμάτι σε κομμάτι και σημεία κολλημένα στον limiter, όπου δηλαδή έσπρωχνες πιο δυνατά απ' όσο χωράει. Μόνο διαβάζει το αρχείο, περίπου ένα τέταρτο του δευτερολέπτου ανά λεπτό ηχογράφησης.",
+    ambient: true, where: { path: "/history" },
+    anchor: { selector: "[data-recording-review]", file: "pages/PlayHistory.tsx", text: "data-recording-review" },
+    show: { kind: "go", path: "/history" },
+  },
+  {
+    id: "youtube", group: "after",
+    title: "Πακέτο για YouTube",
+    body: "Για κάθε ηχογράφηση: λίστα κεφαλαίων με τον χρόνο κάθε κομματιού από το ιστορικό, και MP4 με σταθερή εικόνα πάνω στον ήχο της ηχογράφησης. Τίποτα δεν ανεβαίνει πουθενά.",
+    ambient: true, where: { path: "/history" },
+    anchor: { selector: '[data-tour="youtube-pack"]', file: "pages/PlayHistory.tsx", text: 'data-tour="youtube-pack"' },
+    when: f => f.recorded || f.has("[data-recording-review]"),
+    show: { kind: "go", path: "/history" },
+  },
+  {
+    id: "stream", group: "after",
+    title: "Stream και οπτικά",
+    body: "Το «Οπτικά» (⌘⇧O ή Ctrl+Shift+O) γεμίζει το παράθυρο με εικόνα που κινείται με τη μουσική, για προβολέα ή stream. Στο «Σύστημα», δύο κλειστοί διακόπτες: «Now playing για streams» για το OBS και «Έξοδος OSC» για λογισμικό visuals ή φωτισμού.",
+    ambient: false,
+    show: { kind: "settings", target: "now-playing" },
+  },
+];

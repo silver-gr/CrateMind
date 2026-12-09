@@ -57,7 +57,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   {
     id: "system",
     label: "Σύστημα",
-    keywords: "backup αντίγραφο αντίγραφα ασφαλείας κρατιούνται επαναφορά επαναφέρω ημέρες μέρες χώρος json εξαγωγή metadata μεταφορά άλλη συσκευή ανταλλαγή διαδρομές output φάκελος εξαγωγών εγγραφών αλλαγή φακέλου κατάσταση υγεία βάση δεδομένων τελευταία εργασία ffprobe fpcalc σχετικά έκδοση άδεια συντελεστές πρώτα βήματα οδηγός βοήθεια λεξικό όρων αρχείο καταγραφής logs now playing stream streaming obs τίτλος track που παίζει σφάλμα αναφορά προβλήματος εργαλεία δοκιμών developer προγραμματιστή ακουστικά έξοδος mixtrack διαγνωστικό osc udp θύρα οπτικά φωτισμός resolume touchdesigner",
+    keywords: "backup αντίγραφο αντίγραφα ασφαλείας κρατιούνται επαναφορά επαναφέρω ημέρες μέρες χώρος json εξαγωγή metadata μεταφορά άλλη συσκευή ανταλλαγή διαδρομές output φάκελος εξαγωγών εγγραφών αλλαγή φακέλου κατάσταση υγεία βάση δεδομένων τελευταία εργασία ffprobe fpcalc σχετικά έκδοση άδεια συντελεστές πρώτα βήματα οδηγός βοήθεια λεξικό όρων αρχείο καταγραφής logs now playing stream streaming obs τίτλος track που παίζει σφάλμα αναφορά προβλήματος εργαλεία δοκιμών developer προγραμματιστή ακουστικά έξοδος mixtrack διαγνωστικό osc udp θύρα οπτικά φωτισμός resolume touchdesigner τι νέο συμβουλές ξενάγηση",
   },
 ];
 
@@ -93,6 +93,10 @@ export const SETTINGS_ANCHORS: readonly SettingsAnchor[] = [
   { id: "now-playing", section: "system", label: "Now playing για streams" },
   { id: "osc-out", section: "system", label: "Έξοδος OSC" },
   { id: "test-tools", section: "system", label: "Εργαλεία δοκιμών" },
+  { id: "deck-cues", section: "decks", label: "Cues και βαθμολογία" },
+  { id: "deck-mixer", section: "decks", label: "Mixer" },
+  { id: "deck-play", section: "decks", label: "Αναπαραγωγή" },
+  { id: "bpm-key", section: "analysis", label: "BPM & Key" },
 ];
 
 /** The DOM id of a group, for links and scrolling. */

@@ -977,6 +977,15 @@ body {
 /* Windows' own caption buttons stand over everything (WindowControls.tsx) and cannot be pressed under the mode. */
 :root[data-visuals] [data-window-controls] { display: none !important; }
 
+/* «Τι νέο στην 1.0» (components/TourCoach.tsx): the control a tip stands beside. The suggested band's pill keeps its own
+   dashed outline, which is what its tip talks about. */
+[data-tour-on]:not([data-hint]) { outline: 2px solid var(--cm-cyan); outline-offset: 3px; border-radius: 8px; }
+/* Each facts half clips what leaves it (overflow-hidden, 2 px of room): the line goes inside. */
+[data-deck-facts] [data-tour-on] { outline-offset: -2px; }
+/* The table's head tools show only while the header row is hovered: lit, they show. */
+[data-head-tools][data-tour-on] [data-head-tool] { opacity: 1; }
+:root[data-visuals] [data-tour-bubble] { display: none !important; }
+
 /* ── Reduced motion: kill all the pure-CSS motion + shadcn/Radix overlay anims ── */
 @media (prefers-reduced-motion: reduce) {
   .cm-rail-in { animation: none; }

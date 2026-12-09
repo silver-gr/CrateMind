@@ -16,7 +16,7 @@ interface Props {
 export default function SetActions({ onNew, onAutoSet, onManage, entries }: Props) {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger aria-label="Ενέργειες set" title="Ενέργειες set"
+      <DropdownMenuTrigger aria-label="Ενέργειες set" data-tour="set-menu" title="Ενέργειες set"
         className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border surface-field text-cm-muted transition hover:bg-cm-cyan/10 hover:text-cm-cyan focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan data-[state=open]:bg-cm-cyan/10 data-[state=open]:text-cm-cyan">
         <span aria-hidden="true" className="mb-1 text-xl leading-none">…</span>
       </DropdownMenuTrigger>

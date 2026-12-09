@@ -64,7 +64,7 @@ export function NavBarEntries({ groups, vertical, onSearch }: Pick<NavBarProps, 
       ])}
       {line("line-end")}
       {named("search", <TipWithKey shortcut={isMacPlatform() ? "⌘K" : "Ctrl+K"}>Αναζήτηση</TipWithKey>, (
-        <button type="button" onClick={onSearch} aria-label="Αναζήτηση (⌘K)" className={itemClass}
+        <button type="button" onClick={onSearch} aria-label="Αναζήτηση (⌘K)" data-tour="palette" className={itemClass}
           data-open={paletteOpen ? "" : undefined}><Face icon={Search} short="Αναζήτηση" small={!vertical} /></button>
       ))}
     </>

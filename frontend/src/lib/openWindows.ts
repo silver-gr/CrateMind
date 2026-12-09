@@ -1,9 +1,10 @@
 import { useSyncExternalStore } from "react";
 
-/** The app windows without a route of their own (the command palette, «Ρυθμίσεις», «Πρώτα βήματα», «Πακέτο για YouTube»): while one of
- *  the first two is open, its nav bar item is lit as the page you are on is, and while any is open the toasts stand in
- *  the window's corner and the deck-restore question waits. Each window reports its own state. */
-export type AppWindow = "palette" | "settings" | "guide" | "video";
+/** The app windows without a route of their own (the command palette, «Ρυθμίσεις», «Πρώτα βήματα», «Πακέτο για YouTube»,
+ *  «Τι νέο στην 1.0»): while one of the first two is open, its nav bar item is lit as the page you are on is, and while
+ *  any is open the toasts stand in the window's corner and the deck-restore question waits. Each window reports its own
+ *  state. */
+export type AppWindow = "palette" | "settings" | "guide" | "video" | "whatsnew";
 
 const open = new Set<AppWindow>();
 const listeners = new Set<() => void>();

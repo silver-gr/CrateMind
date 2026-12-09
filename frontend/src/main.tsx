@@ -9,6 +9,7 @@ import { isDesktopRuntime, interceptExternalLinks } from "./lib/desktopRuntime";
 import { loadPreferences, preferenceStorage } from "./lib/preferenceStorage";
 import { applyTheme, getTheme } from "./lib/theme";
 import { getPref, moveOldDefaultBackground } from "./lib/prefs";
+import { initTour } from "./lib/tour";
 import { installMidiBridge } from "./lib/midi";
 import { installDeckEventLog } from "./lib/deckEventLog";
 import { setCrossfaderCurve, setStartPitchRange } from "./lib/mixer";
@@ -42,6 +43,7 @@ async function bootstrap() {
   try {
     await loadPreferences();
     moveOldDefaultBackground(preferenceStorage); // before the preferences are first read
+    initTour(); // «Τι νέο στην 1.0»: an updated install is offered the tour; a fresh one stores nothing before the profile question
     applyTheme(getTheme());
     // In-app «Μειωμένη κίνηση» before the first render, so CSS and layout effects already see it (AppShell keeps it in sync).
     document.documentElement.toggleAttribute("data-reduce-motion", getPref("reduceMotion"));

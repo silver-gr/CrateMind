@@ -26,7 +26,7 @@ export function AnalysisWaitingLine() {
   const text = pending && waitingText(pending);
   if (!text || job !== null) return null;
   return (
-    <div role="status" className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-cm-muted">
+    <div role="status" data-tour="analysis-waiting" className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-cm-muted">
       <span>{text}</span>
       <Button type="button" variant="outline" size="xs" disabled={starting}
         onClick={() => { setStarting(true); void analyzeWaiting().finally(() => setStarting(false)); }}>

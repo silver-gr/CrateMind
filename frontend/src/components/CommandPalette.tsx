@@ -10,6 +10,7 @@ import { energyMapTitle } from "../lib/energyMapAxes";
 import { getPref, usePref } from "../lib/prefs";
 import { openAbout } from "../lib/appInfo";
 import { openFirstSteps } from "../lib/firstSteps";
+import { openWhatsNew, WHATS_NEW_TITLE } from "../lib/tour";
 import { quickPresets } from "../lib/profileCopy";
 import { preferenceStorage } from "../lib/preferenceStorage";
 import { TOP_BAR_HEIGHT } from "../lib/deckView";
@@ -84,6 +85,7 @@ import {
   Scan,
   SettingsIcon,
   Signpost,
+  Lightbulb,
   Sun,
   Tags,
   Pencil,
@@ -220,7 +222,7 @@ const commandIcon = (command: PaletteCommand) =>
   command.kind === "rate" ? (command.scale === "darkness" ? Moon : command.scale === "melody" ? Music2 : Gauge) : COMMAND_ICON[command.kind];
 
 /** The names of the palette's rows that are pages but not in NAV (see `namesAPage`). */
-const EXTRA_PAGE_NAMES = [["Σχετικά με το CrateMind"], ["Πρώτα βήματα", "βοήθεια", "οδηγός"], ["Λεξικό όρων"], ["Σάρωση για νέα μουσική", "scan"], ["Επιλογή φόντου", "φόντο"], ["Οπτικά σε όλο το παράθυρο", "οπτικά", "visuals"], ["Ρυθμίσεις", "settings"]];
+const EXTRA_PAGE_NAMES = [["Σχετικά με το CrateMind"], ["Πρώτα βήματα", "βοήθεια", "οδηγός"], [WHATS_NEW_TITLE, "νέα", "ξενάγηση"], ["Λεξικό όρων"], ["Σάρωση για νέα μουσική", "scan"], ["Επιλογή φόντου", "φόντο"], ["Οπτικά σε όλο το παράθυρο", "οπτικά", "visuals"], ["Ρυθμίσεις", "settings"]];
 
 /** A command row's value in the list: `cmd:` and its key, so the palette's filter can tell it from a page row. */
 const COMMAND_VALUE = "cmd:";
@@ -582,6 +584,10 @@ export default function CommandPalette() {
               <CommandItem value="Πρώτα βήματα" keywords={["βοήθεια", "οδηγός", "ξεκίνημα", "πώς", "guide"]} onSelect={() => { setOpen(false); openFirstSteps(); }}>
                 <Signpost className="h-4 w-4" />
                 <span>Πρώτα βήματα</span>
+              </CommandItem>
+              <CommandItem value={WHATS_NEW_TITLE} keywords={["νέα", "ενημέρωση", "ξενάγηση", "συμβουλές", "tour", "whats new"]} onSelect={() => { setOpen(false); openWhatsNew(); }}>
+                <Lightbulb className="h-4 w-4" />
+                <span>{WHATS_NEW_TITLE}</span>
               </CommandItem>
               <CommandItem value="Λεξικό όρων" keywords={["βοήθεια", "όροι", "εξηγήσεις", "LUFS", "limiter", "Sync", "Camelot"]} onSelect={() => go("/glossary")}>
                 <BookOpen className="h-4 w-4" />

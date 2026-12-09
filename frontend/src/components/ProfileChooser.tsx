@@ -1,5 +1,6 @@
 import { beginFirstRun } from "../lib/firstRun";
 import { setPref, type LibraryProfile } from "../lib/prefs";
+import { FRESH_TOUR_STATE } from "../lib/tour";
 import { GlassPanel } from "./ui/GlassPanel";
 
 const OPTIONS: { profile: LibraryProfile; title: string; text: string }[] = [
@@ -17,6 +18,7 @@ export function ProfileChooser() {
   function choose(profile: LibraryProfile) {
     setPref("libraryProfile", profile);
     beginFirstRun();
+    setPref("whatsNew", FRESH_TOUR_STATE);
     setPref("profileChosen", true);
   }
 
