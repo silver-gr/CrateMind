@@ -33,6 +33,7 @@ describe("«Προτάσεις από τον ήχο»", () => {
     expect(hintPercent(hint)).toBe("Πρόταση · 74%");
     expect(hintText("darkness", hint)).toStartWith("Πρόταση · 74%: λίγο.");
     expect(hintText("darkness", hint)).toContain("Δεν γράφεται μόνη της");
+    expect(hintText("darkness", hint)).toContain("Το 74% λέει πόσο συμφωνούν");   // agreement, not a measured chance
     expect(meterCaption("darkness", null, hint)).toBe("πρόταση: λίγο");
     expect(meterCaption("darkness", 4, hint)).toBe("λίγο");
     expect(meterCaption("darkness", null, null)).toBe("—");

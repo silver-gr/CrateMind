@@ -34,7 +34,7 @@ export function hintPercent(hint: BandHint): string {
 /** The tooltip of a suggested band: what it is, why, and that only a press writes it. */
 export function hintText(scale: BandScale, hint: BandHint): string {
   const band = BANDS[scale][hint.band - 1];
-  return `${hintPercent(hint)}: ${band.name}. ${band.meaning} Από τον ήχο του track και τις βαθμολογίες σου σε κομμάτια που ακούγονται κοντά. Δεν γράφεται μόνη της: πάτα τη ζώνη για να την κρατήσεις.`;
+  return `${hintPercent(hint)}: ${band.name}. ${band.meaning} Το ${Math.floor(hint.confidence * 100)}% λέει πόσο συμφωνούν τα πιο κοντινά βαθμολογημένα κομμάτια σου, στον ήχο και στο BPM· δεν είναι βεβαιότητα. Δεν γράφεται μόνη της: πάτα τη ζώνη για να την κρατήσεις.`;
 }
 
 /** The words beside a meter: the stored band's caption, or, with nothing stored and a suggestion, «πρόταση: ροή». */
