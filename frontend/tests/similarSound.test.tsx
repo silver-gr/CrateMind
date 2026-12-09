@@ -49,7 +49,7 @@ test("the job end names the sounds the analysis measured, from the worker's own 
   expect(worker).toContain('(f", sounds {sounds}" if sounds else "")');
   const text = translateJobMessage("analyzed 3, failed 0, loudness 2, sounds 12, phase failures 1");
   expect(text).toContain("Ανάλυση ήχου: 12");
-  expect(text).toContain("Αποτυχίες σε beatgrid/key/LUFS/ποιότητα/ήχο: 1");
+  expect(text).toContain("Αποτυχίες σε beatgrid/key/LUFS/ποιότητα/ήχο/κυματομορφή: 1");
   expect(text).not.toMatch(/sounds|phase failures/);
 });
 

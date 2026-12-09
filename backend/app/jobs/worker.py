@@ -272,17 +272,20 @@ def _fingerprint_note(result: dict) -> str:
 
 def _grid_note(result: dict) -> str:
     """Job-message suffix for the beat grids, track structures, re-analysed keys, loudness, file-quality
-    measurements, sound vectors and sound families («Οικογένειες ήχου», their number when the run grouped them) a
-    run made, then the files those phases could not read (nothing for a zero)."""
+    measurements, sound vectors, sound families («Οικογένειες ήχου», their number when the run grouped them) and list
+    waveforms («Κυματομορφές λίστας», the strip files the last phase made) a run made, then the files those phases
+    could not read (nothing for a zero)."""
     grids, structures, keys = result.get("grids", 0), result.get("structures", 0), result.get("keys", 0)
     loudness, quality, sounds = result.get("loudness", 0), result.get("quality", 0), result.get("sounds", 0)
     families = result.get("families", 0)
+    strips = result.get("strips", 0)
     failed = sum(result.get(k, 0) for k in ("grids_failed", "structures_failed", "keys_failed", "loudness_failed",
-                                            "quality_failed", "sounds_failed", "families_failed"))
+                                            "quality_failed", "sounds_failed", "families_failed", "strips_failed"))
     return ((f", beatgrids {grids}" if grids else "") + (f", structures {structures}" if structures else "")
             + (f", keys {keys}" if keys else "") + (f", loudness {loudness}" if loudness else "")
             + (f", quality {quality}" if quality else "") + (f", sounds {sounds}" if sounds else "")
             + (f", families {families}" if families else "")
+            + (f", waveforms {strips}" if strips else "")
             + (f", phase failures {failed}" if failed else ""))
 
 

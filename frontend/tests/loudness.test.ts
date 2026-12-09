@@ -20,7 +20,7 @@ describe("track loudness (LUFS)", () => {
     expect(translateJobMessage("analyzed 0, failed 0, beatgrids 2, loudness 340"))
       .toBe("Αναλύθηκαν: 0, Απέτυχαν: 0, Beatgrids: 2, Μέτρηση LUFS: 340");
     expect(translateJobMessage("analyzed 0, failed 0, phase failures 28"))
-      .toBe("Αναλύθηκαν: 0, Απέτυχαν: 0, Αποτυχίες σε beatgrid/key/LUFS/ποιότητα/ήχο: 28");
+      .toBe("Αναλύθηκαν: 0, Απέτυχαν: 0, Αποτυχίες σε beatgrid/key/LUFS/ποιότητα/ήχο/κυματομορφή: 28");
   });
 
   test("search chips show signed specs with a real minus and never the raw key", () => {
