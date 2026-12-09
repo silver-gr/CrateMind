@@ -280,6 +280,18 @@ FOLLOWUP_ROUTES = [{
      "backend/tests/test_set_manage.py::test_summary_lists_every_set_with_track_count_and_length"),
     ("POST", "/api/sets/{set_id}", "backend/tests/test_set_manage.py::test_rename_changes_only_the_title_and_audits"),
 )] + [{
+    # «Αυτόματο set»: the plan only reads the catalog (the recommender's scoring); the create makes a NEW set
+    # with its set_tracks and an audit row, never touching an existing set, tracks or audio files.
+    "method": "POST",
+    "path": path,
+    "profiles": ["web", "desktop-core"],
+    "desktop_guard": "allow_shared",
+    "verification_owner": "sets",
+    "oracle": oracle,
+} for path, oracle in (
+    ("/api/set-plan", "backend/tests/test_set_planner.py::test_route_plans_and_refuses_therapy_and_bad_input"),
+    ("/api/set-plan/create", "backend/tests/test_set_planner.py::test_create_saves_a_new_set_in_order_and_audits"),
+)] + [{
     # Play history: writes touch only CrateMind's own play_events, the tracks'
     # play stats, sets/set_tracks and an audit row; never audio, tags or djay files.
     "method": method,

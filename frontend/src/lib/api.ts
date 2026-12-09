@@ -36,6 +36,9 @@ import type {
   DeckRescueBody,
   DeckRescueSnapshot,
   DJSet,
+  SetPlan,
+  SetPlanArc,
+  SetPlanRequest,
   SetSummary,
   DuplicateGroup,
   MovedTracks,
@@ -507,6 +510,13 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ ...body, ...profileField() }),
     }),
+
+  /** «Αυτόματο set»: a planned set from a start track; the backend writes nothing. */
+  planSet: (body: SetPlanRequest) =>
+    req<SetPlan>("/set-plan", { method: "POST", body: JSON.stringify({ ...body, ...profileField() }) }),
+  /** Saves an accepted plan as a NEW set, in its order. */
+  createSetFromPlan: (body: { title: string; track_ids: number[]; target_duration?: number; arc?: SetPlanArc }) =>
+    req<DJSet>("/set-plan/create", { method: "POST", body: JSON.stringify(body) }),
 
   /** Set-less next-track / bridge suggestions (Flow Finder; the decks' next-up strip also sends a direction off «Ελεύθερα»). */
   recommend: (body: { after_track_id: number; before_track_id?: number; limit?: number; energy_direction?: Exclude<EnergyDirection, "free"> }) =>
