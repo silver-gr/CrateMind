@@ -73,6 +73,6 @@ describe("the ⌘K palette's height", () => {
     expect(palette).toContain("preferenceStorage.setItem(PALETTE_HEIGHT_KEY");
     expect(palette).not.toContain("cursor-col-resize");
     // The list fills the box instead of stopping at 300 px.
-    expect(palette).toContain('<CommandList className="max-h-none min-h-0 flex-1">');
+    expect(palette).toContain('<CommandList className="max-h-none min-h-0 flex-1"');
   });
 });

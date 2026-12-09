@@ -1,5 +1,6 @@
 import { preferenceStorage } from "../lib/preferenceStorage";
 import { setActiveSet } from "../lib/activeSet";
+import { setOpenTrack } from "../lib/openTrack";
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -525,7 +526,8 @@ export default function Library() {
     void select(id);
   }, [select]);
 
-  // ?track=<id> (Set Builder's «Προετοιμασία gig…») opens that track in the inspector's «Κομμάτι» tab, then leaves the URL.
+  // ?track=<id> (Set Builder's «Προετοιμασία gig…» and the command palette's Enter on a track) opens that track in the
+  // inspector's «Κομμάτι» tab, then leaves the URL; `q` stays.
   const trackParam = params.get("track");
   useEffect(() => {
     if (trackParam === null) return;
@@ -537,6 +539,18 @@ export default function Library() {
       return next;
     }, { replace: true });
   }, [trackParam, setParams, selectFromUser]);
+
+  // The open track, with its profile, for the command palette's «ενέργεια 4» when no deck plays (lib/openTrack.ts).
+  useEffect(() => {
+    if (!selected) { setOpenTrack(null); return; }
+    const { track, profile: p } = selected;
+    setOpenTrack({
+      ...track,
+      personal_status: p?.personal_status ?? track.personal_status ?? null,
+      energy: p?.energy ?? null, darkness: p?.darkness ?? null, melody: p?.melody ?? null, set_role: p?.set_role ?? null,
+    });
+  }, [selected]);
+  useEffect(() => () => setOpenTrack(null), []);
 
   // Suggestions under the search: artists (one light read of names on the field's first focus) and tracks (the blank list
   // already in memory, indexed once per rows array). They never fetch the blank list, and a keystroke only scans what is here.

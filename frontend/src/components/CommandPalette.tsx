@@ -1,12 +1,13 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { defaultFilter } from "cmdk";
 import { toast } from "sonner";
 import { api } from "../lib/api";
-import { usePlayer, type DeckId } from "../lib/player";
+import { deckIsPlaying, usePlayer, useTwoDeck, type DeckId } from "../lib/player";
 import type { Track } from "../lib/types";
 import { filterRoutes, useCapabilities } from "../lib/capabilities";
 import { energyMapTitle } from "../lib/energyMapAxes";
-import { usePref } from "../lib/prefs";
+import { getPref, usePref } from "../lib/prefs";
 import { openAbout } from "../lib/appInfo";
 import { openFirstSteps } from "../lib/firstSteps";
 import { quickPresets } from "../lib/profileCopy";
@@ -31,8 +32,26 @@ import {
   CommandList,
   CommandSeparator,
 } from "./ui/command";
-import { Kbd } from "./ui/KeyboardHint";
-import { openSettingsHref } from "../lib/settingsWindow";
+import { Kbd, Keys } from "./ui/KeyboardHint";
+import { isMacPlatform, openSettings, openSettingsHref } from "../lib/settingsWindow";
+import { SETTINGS_SECTIONS } from "../lib/settingsSections";
+import { blankList } from "../lib/libraryListCache";
+import { writeRating } from "../lib/fastRating";
+import { getActiveSet } from "../lib/activeSet";
+import { getOpenTrack } from "../lib/openTrack";
+import { lastPlayingDeck } from "../lib/lastPlayingDeck";
+import { deckTransportOf, transportOwnerOf } from "../lib/mix/deckTransport";
+import { getMixSession, useMixStatus } from "../lib/mix/mixSession";
+import { useSyncLock } from "../lib/mixer";
+import type { DeckCommand } from "../lib/midi";
+import {
+  PALETTE_TRACKS, REASONS, RECENT_KEY, addSetReason, alreadyHolds, changeText, commandAction, commandFromKey, commandKey, commandLabel,
+  completeCommand, describeCommand, loadReason, matchTracks, namesAPage, needsServerSearch, paletteEntries, parseCommands, parseRecent,
+  pushRecent, rowsById, shownValues, trackLine,
+  type PaletteCommand, type PaletteWorld,
+} from "../lib/paletteCommands";
+import { CommandRow } from "./PaletteRow";
+import { runAddToSet, runCommand, runLoad, type PaletteIo } from "../lib/paletteRun";
 import { viewFromLibraryHref } from "../lib/libraryViews";
 import { noteWindowOpen } from "../lib/openWindows";
 import { scanForNewMusic } from "../lib/jobRun";
@@ -68,6 +87,17 @@ import {
   Pencil,
   Replace,
   ListCheck,
+  ChevronLeft,
+  CircleDot,
+  Disc3,
+  Eject,
+  Gauge,
+  Link2,
+  ListPlus,
+  Music2,
+  Repeat,
+  SkipForward,
+  Waypoints,
 } from "../lib/icons";
 
 export const NAV = [
@@ -178,7 +208,37 @@ function usePaletteHeight(open: boolean) {
   return { frame, height, onPointerDown, onKeyDown, reset: () => choose(null, true) };
 }
 
-/** Global ⌘K / Ctrl+K command palette: jump to a screen or a Library crate, or load a track on a deck. */
+/** What the palette's footer and keys act on: the highlighted track, or the track of an open action list. */
+const TRACK_VALUE = /^track-(\d+)$/;
+
+const COMMAND_ICON: Record<PaletteCommand["kind"], typeof Hash> = {
+  rate: Gauge, status: CircleDot, role: Waypoints, sync: Link2, loop: Repeat, eject: Eject, next: SkipForward,
+};
+const commandIcon = (command: PaletteCommand) =>
+  command.kind === "rate" ? (command.scale === "darkness" ? Moon : command.scale === "melody" ? Music2 : Gauge) : COMMAND_ICON[command.kind];
+
+/** The names of the palette's rows that are pages but not in NAV (see `namesAPage`). */
+const EXTRA_PAGE_NAMES = [["Σχετικά με το CrateMind"], ["Πρώτα βήματα", "βοήθεια", "οδηγός"], ["Λεξικό όρων"], ["Σάρωση για νέα μουσική", "scan"], ["Επιλογή φόντου", "φόντο"], ["Ρυθμίσεις", "settings"]];
+
+/** A command row's value in the list: `cmd:` and its key, so the palette's filter can tell it from a page row. */
+const COMMAND_VALUE = "cmd:";
+
+/**
+ * cmdk's filter for the palette: the track and command rows are matched already (matchTracks, parseCommands), so each
+ * scores the same and keeps the order the palette gave it; a score cmdk computed against an earlier search would
+ * otherwise reorder them. Every other row is filtered as cmdk always did.
+ */
+function paletteFilter(value: string, search: string, keywords?: string[]): number {
+  return TRACK_VALUE.test(value) || value.startsWith(COMMAND_VALUE) ? 1 : defaultFilter(value, search, keywords);
+}
+
+const readRecent = (): string[] => { try { return parseRecent(preferenceStorage.getItem(RECENT_KEY)); } catch { return []; } };
+
+/**
+ * Global ⌘K / Ctrl+K command palette: jump to a screen, a view, a settings section or a crate; find a track by its
+ * title or artist and open it, load it on a deck or add it to the set; and typed DJ commands («ενέργεια 4», «sync A»,
+ * «επόμενο από το set»), each saying what it will do before Enter. Recent commands come first.
+ */
 export default function CommandPalette() {
   const [open, setOpen] = useState(false);
   useEffect(() => { noteWindowOpen("palette", open); return () => noteWindowOpen("palette", false); }, [open]);
@@ -189,26 +249,52 @@ export default function CommandPalette() {
   const nav = filterRoutes(NAV, capabilities, profile)
     .map(item => item.to === "/energy-maps" ? { ...item, label: energyMapTitle(profile) } : item);
   const presets = quickPresets(profile).map(p => ({ ...p, icon: PRESET_ICONS[p.q] ?? Hash }));
-  const { load } = usePlayer();
+  const { load, eject, slots } = usePlayer();
+  const twoDeck = useTwoDeck();
+  useMixStatus(); // the rows' guards follow a set mix starting or stopping
+  const syncLock = useSyncLock(); // and «sync» says whether it turns the lock on or off
   const size = usePaletteHeight(open);
   const [theme, setTheme] = useTheme();
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState<Track | null>(null);
+  /** The text typed before Tab opened a track's actions, given back on the way back to the list. */
+  const [before, setBefore] = useState("");
+  /** The highlight was moved by the arrows or the pointer since the text last changed (see `onInputKey`'s Enter). */
+  const moved = useRef(false);
+  const [highlighted, setHighlighted] = useState("");
+  const [recent, setRecent] = useState<string[]>([]);
   const [found, setFound] = useState<{ text: string; tracks: Track[] }>({ text: "", tracks: [] });
   const searchText = search.trim();
-  const tracks = open && searchText.length >= 2 && found.text === searchText ? found.tracks : [];
 
-  // Two or more typed letters search the library (the Library's search language), a moment after typing stops.
+  // Tracks come from the Library's list in memory (no request per keystroke, and the 3-4 s blank list is never fetched
+  // for this). Without that list, or for the Library's search language (a field, a negation, quotes), the typed text is
+  // sent once to the search after typing stops, as the palette always did.
+  const rows = open ? blankList()?.rows ?? null : null;
+  const entries = useMemo(() => paletteEntries(rows), [rows]);
+  const local = entries !== null && !needsServerSearch(searchText);
+  const matched: Track[] = !open || page || searchText.length < 2 || !local ? []
+    : matchTracks(searchText, entries).map(entry => rowsById(rows!).get(entry.id)).filter((row): row is Track => !!row);
+  // Nothing in the shown titles and artists: the search (album, file name, comment, a stored spelling) is asked once.
+  const ask = !local || matched.length === 0;
+  const tracks: Track[] = matched.length > 0 ? matched : found.text === searchText ? found.tracks : [];
+
   useEffect(() => {
-    if (!open || searchText.length < 2) return;
+    if (!open || page || !ask || searchText.length < 2) return;
     let current = true;
     const timer = window.setTimeout(() => {
-      api.listTracks(searchText, 8).then(rows => { if (current) setFound({ text: searchText, tracks: rows }); }).catch(() => {});
+      api.listTracks(searchText, PALETTE_TRACKS).then(rows => { if (current) setFound({ text: searchText, tracks: rows }); }).catch(() => {});
     }, 200);
     return () => { current = false; window.clearTimeout(timer); };
-  }, [open, searchText]);
+  }, [open, page, ask, searchText]);
 
-  // The palette stays mounted, so every way of closing it starts the next ⌘K empty.
-  useEffect(() => { if (!open) setSearch(""); }, [open]);
+  // The palette stays mounted, so every way of closing it starts the next ⌘K empty, on its first list.
+  useEffect(() => {
+    if (open) setRecent(readRecent());
+    else { setSearch(""); setPage(null); setBefore(""); setHighlighted(""); }
+  }, [open]);
+
+  // A new text starts with cmdk's first row highlighted, not one the arrows chose for the earlier text.
+  useEffect(() => { moved.current = false; }, [searchText, page]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -228,102 +314,345 @@ export default function CommandPalette() {
     };
   }, []);
 
-  function loadTrack(deck: DeckId, track: Track) {
-    setOpen(false);
-    if (!load(deck, track, { play: false, ifIdle: true })) toast(`Το Deck ${deck} παίζει — δεν φορτώθηκε`);
+  /** The decks and the app as they are now: read at each render for the rows, and again at the press. */
+  const readWorld = (): PaletteWorld => {
+    const deck = (d: DeckId) => {
+      const transport = deckTransportOf(d);
+      return { track: slots[d].track, playing: deckIsPlaying(d), owned: transportOwnerOf(d) !== null, onEngine: !!transport?.onEngine, ready: !!transport?.ready };
+    };
+    const mix = getMixSession();
+    const active = getActiveSet();
+    const last = getPref("setsLastId");
+    return {
+      profile, twoDeck,
+      mixRunning: mix.mode === "set" && mix.status !== "idle" && mix.status !== "stopping",
+      decks: { A: deck("A"), B: deck("B") },
+      lastPlaying: lastPlayingDeck(),
+      syncLock,
+      openTrack: getOpenTrack(),
+      set: active ? { id: active.id, title: active.title, from: "active" } : last !== null ? { id: last, title: null, from: "last" } : null,
+    };
+  };
+  const world = open ? readWorld() : null;
+
+  const io: PaletteIo = {
+    load: (deck, track) => load(deck, track, { play: false, ifIdle: true }),
+    eject,
+    deckCommand: (deck, cmd) => { window.dispatchEvent(new CustomEvent<DeckCommand>("cratemind:deck", { detail: { deck, cmd, value: 0 } })); },
+    write: (action, track, values) => writeRating(action, track, values, profile),
+    readSet: async id => {
+      const { set, tracks } = await api.getSet(id);
+      return { title: set.title, tracks: tracks.map(row => row.track) };
+    },
+    addSetTrack: (setId, trackId) => api.addSetTrack(setId, trackId),
+    toast: { success: message => { toast.success(message); }, info: message => { toast(message); }, error: message => { toast.error(message); } },
+  };
+
+  function remember(key: string) {
+    const next = pushRecent(readRecent(), key);
+    try { preferenceStorage.setItem(RECENT_KEY, JSON.stringify(next)); } catch { /* recent commands are a convenience */ }
   }
 
   function go(to: string) {
     setOpen(false);
+    if (nav.some(n => n.to === to)) remember(`nav:${to}`); // the rows «Πρόσφατα» can show again
     // «Ρυθμίσεις» and «Επιλογή φόντου» open the Settings window over the page instead of leaving it.
     if (!openSettingsHref(to)) navigate(viewFromLibraryHref(to, here.pathname, here.search));
   }
+
+  function settings(id: string) {
+    setOpen(false);
+    remember(`settings:${id}`);
+    openSettings(id);
+  }
+
+  function command(cmd: PaletteCommand) {
+    setOpen(false);
+    remember(`cmd:${commandKey(cmd)}`);
+    void runCommand(cmd, readWorld(), io);
+  }
+
+  /** Enter on a track: the Library with the track open in its inspector (the Library's search stays when it is open). */
+  function openInLibrary(track: Track) {
+    setOpen(false);
+    const params = new URLSearchParams(here.pathname === "/library" ? here.search : "");
+    params.delete("view");
+    params.set("track", String(track.id));
+    navigate(`/library?${params.toString()}`);
+  }
+
+  function loadOn(deck: DeckId, track: Track) {
+    if (!runLoad(deck, track, readWorld(), io)) return;
+    setOpen(false);
+  }
+
+  function addToSet(track: Track) {
+    setOpen(false);
+    void runAddToSet(track, readWorld(), io);
+  }
+
+  function rateTrack(track: Track, cmd: PaletteCommand) {
+    setOpen(false);
+    const action = commandAction(cmd, profile);
+    if (action && alreadyHolds(cmd, track, profile)) { toast(`Το «${track.title || track.file_name}» το έχει ήδη. Δεν γράφτηκε τίποτα.`); return; }
+    if (action) void writeRating(action, { id: track.id, title: track.title || track.file_name }, shownValues(track, action), profile);
+  }
+
+  /** The track the keys act on: the open action list's, else the highlighted row's. */
+  const keyTrack = (): Track | null => {
+    if (page) return page;
+    const id = TRACK_VALUE.exec(highlighted)?.[1];
+    return id ? tracks.find(track => track.id === Number(id)) ?? null : null;
+  };
+
+  function back() {
+    setPage(null);
+    setSearch(before);
+  }
+
+  function onInputKey(e: ReactKeyboardEvent<HTMLInputElement>) {
+    if (e.nativeEvent.isComposing) return;
+    if (["ArrowDown", "ArrowUp", "Home", "End", "PageDown", "PageUp"].includes(e.key) || (e.ctrlKey && ["n", "j", "p", "k"].includes(e.key))) moved.current = true;
+    // A command still missing its value (or deck letter) never runs on a plain Enter: the arrows or a click choose it.
+    if (e.key === "Enter" && enterHeld) { e.preventDefault(); return; }
+    if (page && e.key === "Backspace" && search === "") { e.preventDefault(); back(); return; }
+    const track = keyTrack();
+    if (!track) return;
+    const plainAlt = e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey;
+    // ⌥1 / ⌥2 / ⌥S by the physical key: on a Mac, Option + 1 types «¡».
+    if (plainAlt && (e.code === "Digit1" || e.code === "Digit2")) { e.preventDefault(); loadOn(e.code === "Digit1" ? "A" : "B", track); return; }
+    if (plainAlt && e.code === "KeyS") { e.preventDefault(); addToSet(track); return; }
+    if (!page && e.key === "Tab" && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey) { e.preventDefault(); setBefore(search); setPage(track); setSearch(""); }
+  }
+
+  function onEscape(event: KeyboardEvent) {
+    // In a track's action list, Escape with an empty field goes back to the list; with text it empties the field.
+    if (page && search === "") { event.preventDefault(); back(); }
+  }
+
+  const commands = world && !page ? parseCommands(searchText, profile) : [];
+  const complete = world && !page ? completeCommand(searchText, profile) !== null : false;
+  const namesPage = namesAPage(searchText, [
+    ...nav.map(n => [n.label, ...("keywords" in n && n.keywords ? n.keywords : [])]),
+    ...EXTRA_PAGE_NAMES, ...SETTINGS_SECTIONS.map(section => [section.label]), ...presets.map(p => [p.label]),
+  ]);
+  // cmdk highlights the first row in the list, so the order of the groups below is what Enter acts on. Pages first
+  // when the text names one (so «sets» still goes to Sets), else the tracks. A command typed in full stands before
+  // both. A verb alone or a partial word stands after them when the text names a page or a track (so «ενέργεια» still
+  // opens the energy maps and a name being typed its track), else first; either way a plain Enter never runs it
+  // (`enterHeld`).
+  const pagesFirst = tracks.length === 0 || namesPage;
+  const commandsFirst = complete || (!namesPage && tracks.length === 0);
+  const enterHeld = !complete && !moved.current && highlighted.startsWith(COMMAND_VALUE);
+  const recentRows = world && !page && searchText === "" ? recent.map(key => recentRow(key)).filter(row => row !== null) : [];
+  const alt = isMacPlatform() ? "⌥" : "Alt+";
+  const footerTrack = open ? keyTrack() : null;
+
+  function recentRow(key: string): ReactNode | null {
+    if (key.startsWith("cmd:")) {
+      const cmd = commandFromKey(key.slice(4), profile);
+      return cmd && world ? <CommandRow key={key} value={`recent ${key}`} view={describeCommand(cmd, world)} icon={commandIcon(cmd)} onSelect={() => command(cmd)} /> : null;
+    }
+    if (key.startsWith("nav:")) {
+      const item = nav.find(n => n.to === key.slice(4));
+      return item ? (
+        <CommandItem key={key} value={`recent ${key}`} onSelect={() => go(item.to)}>
+          <item.icon className="h-4 w-4" />
+          <span>{item.label}</span>
+        </CommandItem>
+      ) : null;
+    }
+    if (key.startsWith("settings:")) {
+      const section = SETTINGS_SECTIONS.find(item => item.id === key.slice(9));
+      return section ? (
+        <CommandItem key={key} value={`recent ${key}`} onSelect={() => settings(section.id)}>
+          <SettingsIcon className="h-4 w-4" />
+          <span>Ρυθμίσεις · {section.label}</span>
+        </CommandItem>
+      ) : null;
+    }
+    return null;
+  }
+
+  const trackActions = (track: Track) => {
+    if (!world) return null;
+    const loads = (["A", "B"] as const).map(deck => {
+      const reason = loadReason(world, deck, track);
+      return (
+        <CommandRow key={deck} value={`Φόρτωση στο Deck ${deck}`} icon={Disc3} onSelect={() => loadOn(deck, track)}
+          view={{ label: `Φόρτωση στο Deck ${deck}`, detail: reason ?? `Cued, χωρίς αναπαραγωγή · ${alt}${deck === "A" ? 1 : 2}`, reason }} />
+      );
+    });
+    const setReason = addSetReason(world);
+    const ratings: PaletteCommand[] = profile === "dj"
+      ? [...parseCommands("ενέργεια", profile), ...parseCommands("σκοτάδι", profile), ...parseCommands("μελωδία", profile), ...parseCommands("κατάσταση", profile), ...parseCommands("ρόλος", profile)]
+      : parseCommands("κατάσταση", profile);
+    return (
+      <>
+        <CommandGroup heading={trackLine(track)}>
+          <CommandRow value="Άνοιγμα στα Αρχεία" icon={FileAudio} onSelect={() => openInLibrary(track)}
+            view={{ label: "Άνοιγμα στα Αρχεία", detail: "Το track στην καρτέλα «Track» των Αρχείων", reason: null }} />
+          {loads}
+          <CommandRow value="Προσθήκη στο set" icon={ListPlus} onSelect={() => addToSet(track)}
+            view={{ label: "Προσθήκη στο set", detail: setReason ?? `Στο τέλος του «${world.set!.title}» · ${alt}S`, reason: setReason }} />
+        </CommandGroup>
+        <CommandGroup heading="Βαθμολογία">
+          {ratings.map(cmd => (
+            <CommandRow key={commandKey(cmd)} value={commandLabel(cmd, profile)} icon={commandIcon(cmd)} onSelect={() => rateTrack(track, cmd)}
+              view={{ label: commandLabel(cmd, profile), detail: changeText(cmd, track, profile), reason: null }} />
+          ))}
+        </CommandGroup>
+      </>
+    );
+  };
+
+  const commandGroup = commands.length > 0 && world && (
+    <CommandGroup heading="Εντολές" forceMount>
+      {commands.map(cmd => (
+        // forceMount: parsed already (`paletteFilter` keeps their order).
+        <CommandRow key={commandKey(cmd)} value={`${COMMAND_VALUE}${commandKey(cmd)}`} force
+          view={describeCommand(cmd, world)} icon={commandIcon(cmd)} onSelect={() => command(cmd)} />
+      ))}
+    </CommandGroup>
+  );
+
+  const trackGroup = tracks.length > 0 && (
+    <CommandGroup heading="Tracks" forceMount>
+      {tracks.map(track => (
+        // forceMount: the rows are matched already (matchTracks); cmdk's own filter would drop most of them.
+        <CommandItem key={track.id} value={`track-${track.id}`} forceMount onSelect={() => openInLibrary(track)}>
+          <Music4 className="h-4 w-4" />
+          <span className="min-w-0 truncate">{track.title || track.file_name}{track.artist ? ` · ${track.artist}` : ""}</span>
+          {track.missing && <span className="ml-auto shrink-0 text-2xs text-cm-amber">{REASONS.missing}</span>}
+        </CommandItem>
+      ))}
+    </CommandGroup>
+  );
 
   return (
     <CommandDialog
       open={open}
       onOpenChange={setOpen}
       title="Εντολές"
-      description="Πλοήγηση και γρήγορη αναζήτηση"
+      description="Πλοήγηση, tracks και εντολές για τα decks"
       // A fixed height (the user's, or about 70% of the window) with a fixed top: filtering never moves or resizes the box.
       // transition-none: the content's duration-240 would otherwise animate every height step of a drag.
       className="flex flex-col transition-none"
       style={size.frame && size.height !== null ? { top: size.frame.top, height: size.height } : undefined}
+      commandProps={{ value: highlighted, onValueChange: setHighlighted, filter: paletteFilter }}
+      onEscapeKeyDown={onEscape}
     >
-      <CommandInput placeholder="Πήγαινε σε… ή ψάξε crate ή κομμάτι" value={search} onValueChange={setSearch} />
-      <CommandList className="max-h-none min-h-0 flex-1">
-        {tracks.length === 0 && <CommandEmpty>Κανένα αποτέλεσμα.</CommandEmpty>}
-        <CommandGroup heading="Πλοήγηση">
-          {nav.map((n) => (
-            <CommandItem key={n.to} value={n.label} keywords={"keywords" in n ? n.keywords : undefined} onSelect={() => go(n.to)}>
-              <n.icon className="h-4 w-4" />
-              <span>{n.label}</span>
-            </CommandItem>
-          ))}
-          <CommandItem value="Σχετικά με το CrateMind" keywords={["έκδοση", "άδεια", "συντελεστές"]} onSelect={() => { setOpen(false); openAbout(); }}>
-            <Info className="h-4 w-4" />
-            <span>Σχετικά με το CrateMind</span>
-          </CommandItem>
-          <CommandItem value="Πρώτα βήματα" keywords={["βοήθεια", "οδηγός", "ξεκίνημα", "πώς", "guide"]} onSelect={() => { setOpen(false); openFirstSteps(); }}>
-            <Signpost className="h-4 w-4" />
-            <span>Πρώτα βήματα</span>
-          </CommandItem>
-          <CommandItem value="Λεξικό όρων" keywords={["βοήθεια", "όροι", "εξηγήσεις", "LUFS", "limiter", "Sync", "Camelot"]} onSelect={() => go("/glossary")}>
-            <BookOpen className="h-4 w-4" />
-            <span>Λεξικό όρων</span>
-          </CommandItem>
-        </CommandGroup>
-        <CommandSeparator />
-        <CommandGroup heading="Συλλογή">
-          <CommandItem value="Σάρωση για νέα μουσική" keywords={["scan", "νέα", "μουσική", "φάκελος", "έλεγχος αλλαγών", "προσθήκη"]}
-            onSelect={() => { setOpen(false); void scanForNewMusic(); }}>
-            <Scan className="h-4 w-4" />
-            <span>Σάρωση για νέα μουσική</span>
-          </CommandItem>
-        </CommandGroup>
-        <CommandSeparator />
-        {/* The top bar's two buttons drop out in a narrow window; these keep them in reach (Settings > «Εμφάνιση» too). */}
-        <CommandGroup heading="Εμφάνιση">
-          <CommandItem value={theme === "dark" ? "Εναλλαγή σε Ηλιακό Φως (Solar Void)" : "Εναλλαγή σε Νυχτερινό Κενό (Night Void)"}
-            keywords={["θέμα", "φωτεινό", "σκοτεινό"]} onSelect={() => { setOpen(false); setTheme(theme === "dark" ? "light" : "dark"); }}>
-            {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            <span>{theme === "dark" ? "Εναλλαγή σε Ηλιακό Φως (Solar Void)" : "Εναλλαγή σε Νυχτερινό Κενό (Night Void)"}</span>
-          </CommandItem>
-          <CommandItem value="Επιλογή φόντου" keywords={["φόντο", "background", "Balatro"]} onSelect={() => go("/settings?section=appearance")}>
-            <ImageIcon className="h-4 w-4" />
-            <span>Επιλογή φόντου</span>
-          </CommandItem>
-        </CommandGroup>
-        <CommandSeparator />
-        <CommandGroup heading="Γρήγορα crates">
-          {presets.map((p) => (
-            <CommandItem
-              key={p.q}
-              value={`crate ${p.label}`}
-              onSelect={() => go(`/library?q=${encodeURIComponent(p.q)}`)}
-            >
-              <p.icon className="h-4 w-4" />
-              <span>{p.label}</span>
-            </CommandItem>
-          ))}
-        </CommandGroup>
-        {tracks.length > 0 && (
-          <CommandGroup heading="Tracks" forceMount>
-            {tracks.flatMap(track => (["A", "B"] as const).map(deck => (
-              // forceMount: the library search already matched these rows; cmdk's own filter would drop most of them.
-              <CommandItem key={`${track.id}-${deck}`} value={`track-${track.id}-${deck}`} forceMount onSelect={() => loadTrack(deck, track)}>
-                <Music4 className="h-4 w-4" />
-                <span className="min-w-0 truncate">{track.title || track.file_name}{track.artist ? ` · ${track.artist}` : ""}</span>
-                <span className="ml-auto shrink-0 text-2xs text-cm-faint">Φόρτωση στο Deck {deck}</span>
+      {page && (
+        <div className="flex items-center gap-2 border-b border-cm-border px-3 py-2 text-xs text-cm-muted">
+          <button type="button" onClick={back} aria-label="Πίσω στη λίστα"
+            className="inline-flex h-6 w-6 items-center justify-center rounded-md hover:bg-cm-contrast/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan">
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <Music4 className="h-4 w-4 shrink-0" />
+          <span className="min-w-0 truncate text-cm-text">{trackLine(page)}</span>
+        </div>
+      )}
+      <CommandInput placeholder={page ? "Τι να γίνει με αυτό το track;" : "Σελίδα, track ή εντολή: «ενέργεια 4», «sync A», «επόμενο»…"}
+        value={search} onValueChange={setSearch} onKeyDown={onInputKey} />
+      <CommandList className="max-h-none min-h-0 flex-1" onPointerMove={() => { moved.current = true; }}>
+        {page ? trackActions(page) : (
+          <>
+            {tracks.length === 0 && commands.length === 0 && <CommandEmpty>Κανένα αποτέλεσμα.</CommandEmpty>}
+            {recentRows.length > 0 && (
+              <>
+                <CommandGroup heading="Πρόσφατα">{recentRows}</CommandGroup>
+                <CommandSeparator />
+              </>
+            )}
+            {commandsFirst && commandGroup}
+            {!pagesFirst && trackGroup}
+            <CommandGroup heading="Πλοήγηση">
+              {nav.map((n) => (
+                <CommandItem key={n.to} value={n.label} keywords={"keywords" in n ? n.keywords : undefined} onSelect={() => go(n.to)}>
+                  <n.icon className="h-4 w-4" />
+                  <span>{n.label}</span>
+                </CommandItem>
+              ))}
+              <CommandItem value="Σχετικά με το CrateMind" keywords={["έκδοση", "άδεια", "συντελεστές"]} onSelect={() => { setOpen(false); openAbout(); }}>
+                <Info className="h-4 w-4" />
+                <span>Σχετικά με το CrateMind</span>
               </CommandItem>
-            )))}
-          </CommandGroup>
+              <CommandItem value="Πρώτα βήματα" keywords={["βοήθεια", "οδηγός", "ξεκίνημα", "πώς", "guide"]} onSelect={() => { setOpen(false); openFirstSteps(); }}>
+                <Signpost className="h-4 w-4" />
+                <span>Πρώτα βήματα</span>
+              </CommandItem>
+              <CommandItem value="Λεξικό όρων" keywords={["βοήθεια", "όροι", "εξηγήσεις", "LUFS", "limiter", "Sync", "Camelot"]} onSelect={() => go("/glossary")}>
+                <BookOpen className="h-4 w-4" />
+                <span>Λεξικό όρων</span>
+              </CommandItem>
+            </CommandGroup>
+            <CommandSeparator />
+            <CommandGroup heading="Συλλογή">
+              <CommandItem value="Σάρωση για νέα μουσική" keywords={["scan", "νέα", "μουσική", "φάκελος", "έλεγχος αλλαγών", "προσθήκη"]}
+                onSelect={() => { setOpen(false); void scanForNewMusic(); }}>
+                <Scan className="h-4 w-4" />
+                <span>Σάρωση για νέα μουσική</span>
+              </CommandItem>
+            </CommandGroup>
+            <CommandSeparator />
+            {/* The top bar's two buttons drop out in a narrow window; these keep them in reach (Settings > «Εμφάνιση» too). */}
+            <CommandGroup heading="Εμφάνιση">
+              <CommandItem value={theme === "dark" ? "Εναλλαγή σε Ηλιακό Φως (Solar Void)" : "Εναλλαγή σε Νυχτερινό Κενό (Night Void)"}
+                keywords={["θέμα", "φωτεινό", "σκοτεινό"]} onSelect={() => { setOpen(false); setTheme(theme === "dark" ? "light" : "dark"); }}>
+                {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                <span>{theme === "dark" ? "Εναλλαγή σε Ηλιακό Φως (Solar Void)" : "Εναλλαγή σε Νυχτερινό Κενό (Night Void)"}</span>
+              </CommandItem>
+              <CommandItem value="Επιλογή φόντου" keywords={["φόντο", "background", "Balatro"]} onSelect={() => go("/settings?section=appearance")}>
+                <ImageIcon className="h-4 w-4" />
+                <span>Επιλογή φόντου</span>
+              </CommandItem>
+            </CommandGroup>
+            <CommandSeparator />
+            {/* Each section of the Settings window by name; the name alone, so a setting's word does not list them all. */}
+            <CommandGroup heading="Ρυθμίσεις">
+              {SETTINGS_SECTIONS.map(section => (
+                <CommandItem key={section.id} value={`Ρυθμίσεις · ${section.label}`} keywords={["ρυθμίσεις", "settings"]} onSelect={() => settings(section.id)}>
+                  <SettingsIcon className="h-4 w-4" />
+                  <span>Ρυθμίσεις · {section.label}</span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+            <CommandSeparator />
+            <CommandGroup heading="Γρήγορα crates">
+              {presets.map((p) => (
+                <CommandItem
+                  key={p.q}
+                  value={`crate ${p.label}`}
+                  onSelect={() => go(`/library?q=${encodeURIComponent(p.q)}`)}
+                >
+                  <p.icon className="h-4 w-4" />
+                  <span>{p.label}</span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+            {!commandsFirst && commandGroup}
+            {pagesFirst && trackGroup}
+          </>
         )}
       </CommandList>
-      <div className="flex items-center gap-3 border-t border-cm-border px-3 py-2 text-2xs text-cm-faint">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-cm-border px-3 py-2 text-2xs text-cm-faint" data-palette-keys>
         <span className="inline-flex items-center gap-1"><Kbd>↑↓</Kbd> επιλογή</span>
-        <span className="inline-flex items-center gap-1"><Kbd>↵</Kbd> άνοιγμα</span>
-        <span className="ml-auto inline-flex items-center gap-1"><Kbd>Esc</Kbd> κλείσιμο</span>
+        {footerTrack ? (
+          <>
+            {!page && <span className="inline-flex items-center gap-1"><Kbd>↵</Kbd> στα Αρχεία</span>}
+            <span className="inline-flex items-center gap-1"><Keys combo={`${alt}1`} /> Deck A</span>
+            <span className="inline-flex items-center gap-1"><Keys combo={`${alt}2`} /> Deck B</span>
+            <span className="inline-flex items-center gap-1"><Keys combo={`${alt}S`} /> στο set</span>
+            {page
+              ? <span className="inline-flex items-center gap-1"><Kbd>⌫</Kbd> πίσω</span>
+              : <span className="inline-flex items-center gap-1"><Kbd>Tab</Kbd> ενέργειες</span>}
+          </>
+        ) : enterHeld ? (
+          <span className="inline-flex items-center gap-1"><Kbd>↵</Kbd> γράψε την τιμή ή το deck, ή διάλεξε με <Kbd>↑↓</Kbd></span>
+        ) : (
+          <span className="inline-flex items-center gap-1"><Kbd>↵</Kbd> άνοιγμα</span>
+        )}
+        <span className="ml-auto inline-flex items-center gap-1"><Kbd>Esc</Kbd> {page ? "πίσω" : "κλείσιμο"}</span>
       </div>
       {size.frame && size.height !== null && (
         // The bottom edge: drag, arrows or Home / End change the height; a double-click returns to the default.
