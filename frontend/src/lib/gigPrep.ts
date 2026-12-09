@@ -43,8 +43,8 @@ export interface GigRowView { position: number; place: number; track: Track; lab
 
 export const GIG_TITLE = "Προετοιμασία gig";
 export const GIG_MENU = "Προετοιμασία gig…";
-export const GIG_DESCRIPTION = "Τι χρειάζεται κάθε track του set πριν το gig. Τίποτα δεν αλλάζει από εδώ: κάθε γραμμή δείχνει πού διορθώνεται.";
-export const ALL_READY = "Όλα τα tracks είναι έτοιμα.";
+export const GIG_DESCRIPTION = "Τι χρειάζεται κάθε κομμάτι του set πριν το gig. Τίποτα δεν αλλάζει από εδώ: κάθε γραμμή δείχνει πού διορθώνεται.";
+export const ALL_READY = "Όλα τα κομμάτια είναι έτοιμα.";
 
 export const FILE_TEXT: Record<Exclude<FileState, "ok">, { text: string; hint: string; fix: GigFix }> = {
   missing: { text: "Λείπει το αρχείο", hint: "Το αρχείο δεν βρίσκεται εκεί που το ξέρει η συλλογή: μετακινήθηκε, μετονομάστηκε ή σβήστηκε. Μια σάρωση βρίσκει όσα μετακινήθηκαν.", fix: "library" },
@@ -52,17 +52,17 @@ export const FILE_TEXT: Record<Exclude<FileState, "ok">, { text: string; hint: s
   disabled: { text: "Ο φάκελος είναι απενεργοποιημένος", hint: "Ο φάκελος μουσικής του κομματιού είναι απενεργοποιημένος στις Ρυθμίσεις › «Συλλογή».", fix: "folders" },
   unreadable: { text: "Το αρχείο δεν διαβάζεται", hint: "Το αρχείο υπάρχει, αλλά δεν ανοίγει για ανάγνωση (δικαιώματα ή χαλασμένος δίσκος).", fix: "library" },
 };
-export const BPM_MISSING = { text: "Χωρίς BPM", hint: "Χωρίς BPM δεν δουλεύουν το Sync και οι μεταβάσεις. Γράψε το BPM στο track, ή τρέξε την ανάλυση." };
+export const BPM_MISSING = { text: "Χωρίς BPM", hint: "Χωρίς BPM δεν δουλεύουν το Sync και οι μεταβάσεις. Γράψε το BPM του κομματιού, ή τρέξε την ανάλυση." };
 export const KEY_MISSING = { text: "Χωρίς key", hint: "Το CrateMind δεν ξέρει το key του κομματιού. Διάλεξέ το με το μολύβι δίπλα στο key, ή τρέξε την ανάλυση." };
 export const keyUncertain = (key: string) => ({
   text: `Αβέβαιο key (${key}?)`,
   hint: "Οι αναλύσεις διαφωνούν ή δεν είναι σίγουρες για το key. Άκουσέ το και διάλεξε το σωστό με το μολύβι δίπλα στο key.",
 });
-export const CUES_MISSING = { text: "Χωρίς cue", hint: "Το track δεν έχει κανένα cue. Φόρτωσέ το σε deck και βάλε ένα στα pads." };
+export const CUES_MISSING = { text: "Χωρίς cue", hint: "Το κομμάτι δεν έχει κανένα cue. Φόρτωσέ το σε deck και βάλε ένα στα pads." };
 export const LOUDNESS_MISSING = { text: "Χωρίς μέτρηση LUFS", hint: "Η ένταση του κομματιού δεν έχει μετρηθεί, οπότε το Auto Gain δεν ξέρει πόσο να το διορθώσει. Τρέξε «BPM + Key · μόνο νέα»." };
 export const MIX_UNMEASURED = "Δεν έχει αναλυθεί";
 export const MIX_UNKNOWN = "Mix: άγνωστο";
-const STATUS_HINT = "Η κατάσταση του κομματιού λέει να μην παιχτεί. Άλλαξέ την στο track, ή βγάλ' το από το set.";
+const STATUS_HINT = "Η κατάσταση του κομματιού λέει να μην παιχτεί. Άλλαξέ την στην κάρτα του κομματιού, ή βγάλ' το από το set.";
 const RISK_HINT = "Σημειωμένο ως ρίσκο για το floor. Δεν σημαίνει λάθος: σκέψου μόνο πότε το βάζεις.";
 
 export const FIX_TEXT: Record<GigFix, string> = {
@@ -116,6 +116,7 @@ const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 export interface GigSummary {
   rows: GigRowView[];
   ready: number;
+  /** How many tracks cannot play at all: the file is missing, away, switched off or unreadable. */
   stops: number;
   /** How many tracks fail each check, in `CHECK_ORDER`. */
   counts: { id: GigCheckId; text: string; count: number }[];
@@ -137,7 +138,7 @@ export function gigSummary(check: GigCheck): GigSummary {
   return {
     rows,
     ready: rows.filter(row => row.lines.length === 0).length,
-    stops: rows.filter(row => row.lines.some(line => line.tone === "stop")).length,
+    stops: rows.filter(row => row.lines.some(line => line.id === "file")).length,
     counts: CHECK_ORDER.map(({ id, text }) => ({ id, text, count: failing(id) })).filter(c => c.count > 0),
     warnings: warningLines(check, check.rows.map(row => row.position)),
     total: check.total_duration,
@@ -145,7 +146,7 @@ export function gigSummary(check: GigCheck): GigSummary {
 }
 
 export const readyText = (ready: number, total: number) =>
-  total === 0 ? "Το set δεν έχει tracks." : ready === total ? ALL_READY : `${ready} από ${total} tracks έτοιμα`;
+  total === 0 ? "Το set δεν έχει κομμάτια." : ready === total ? ALL_READY : `${ready} από ${total} κομμάτια έτοιμα`;
 
 // ---- «Αντιγραφή σε φάκελο / USB» -------------------------------------------------------------------------------
 
@@ -206,5 +207,8 @@ export function jobText(job: CopyJob): string {
     case "error": return job.message || "Η αντιγραφή απέτυχε.";
   }
 }
+
+/** What the live region says: the phase, never the percent (a screen reader would read every poll). */
+export const jobAnnouncement = (job: CopyJob): string => (job.state === "running" ? "Αντιγραφή σε εξέλιξη." : jobText(job));
 
 export const jobPercent = (job: CopyJob) => (job.work_bytes > 0 ? Math.min(100, Math.floor((100 * job.done_bytes) / job.work_bytes)) : 0);

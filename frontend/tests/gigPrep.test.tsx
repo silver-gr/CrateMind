@@ -107,6 +107,9 @@ describe("the summary", () => {
     ]));
     expect(summary.ready).toBe(1);
     expect(summary.stops).toBe(1);
+    // No BPM or a retired status is work to do, but the file plays: only a file problem «δεν παίζει όπως είναι».
+    const playable = gigSummary(check([ready({ track: track({ bpm: null }), profile: { personal_status: "retired" } })]));
+    expect(playable.stops).toBe(0);
     expect(summary.counts).toEqual([{ id: "file", text: "Αρχείο", count: 1 }, { id: "cues", text: "Cues", count: 2 }]);
     expect(summary.rows.map(row => row.place)).toEqual([1, 2, 3]);
     expect(summary.warnings).toEqual([{ position: 2, from: 1, to: 2, text: "Άλμα BPM 140 → 150" }]);
@@ -114,8 +117,8 @@ describe("the summary", () => {
 
   test("the ready line", () => {
     expect(readyText(3, 3)).toBe(ALL_READY);
-    expect(readyText(1, 3)).toBe("1 από 3 tracks έτοιμα");
-    expect(readyText(0, 0)).toBe("Το set δεν έχει tracks.");
+    expect(readyText(1, 3)).toBe("1 από 3 κομμάτια έτοιμα");
+    expect(readyText(0, 0)).toBe("Το set δεν έχει κομμάτια.");
   });
 });
 
@@ -196,6 +199,8 @@ describe("the views", () => {
   test("a running copy shows its progress and a stop; a finished one the folder", () => {
     const running = panel({ job: job() });
     expect(running).toContain("Αντιγραφή 1 από 4 · 25%");
+    // The live region says the phase only; the percent is shown, never read out on every poll.
+    expect(running.match(/<span[^>]*aria-live="polite"[^>]*>([^<]*)</)?.[1]).toBe("Αντιγραφή σε εξέλιξη.");
     expect(button(running, STOP_COPY)).toBeTruthy();
     expect(running).not.toContain(START_COPY + "</button>");
     expect(panel({ job: job({ state: "done" }) })).toContain("Εμφάνιση φακέλου");

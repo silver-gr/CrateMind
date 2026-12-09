@@ -21,6 +21,12 @@ from app.services import gig_copy
 from app.services.gig_copy import NAME_UNITS, _units, file_names, folder_name, safe_part
 
 
+@pytest.fixture(autouse=True)
+def _roomy(monkeypatch):
+    """Free space is the test's own choice, never the developer's disk (a test that wants a full disk sets it)."""
+    monkeypatch.setattr(gig_copy.shutil, "disk_usage", lambda path: type("U", (), {"free": 100 * 10**9})())
+
+
 def _snapshot(path: Path) -> tuple[bytes, int, int, int]:
     stat = path.stat()
     return path.read_bytes(), stat.st_size, stat.st_mtime_ns, stat.st_ino
@@ -269,6 +275,8 @@ def test_one_copy_at_a_time(client, tmp_path, monkeypatch):
     assert client.post(f"/api/sets/{set_id}/gig-copy", json={}).status_code == 200
     busy = client.post(f"/api/sets/{set_id}/gig-copy", json={})
     assert busy.status_code == 409 and busy.json()["detail"] == gig_copy.BUSY
+    from app.desktop_runtime.native_actions import _work_running
+    assert gig_copy.running() and _work_running()  # «Εγκατάσταση τώρα» asks before closing under a copy
     gate.set()
     assert _wait(client)["state"] == "done"
 
@@ -322,3 +330,81 @@ def test_sizes_read_as_the_frontend_writes_them():
     vectors = json.loads((Path(__file__).parent / "fixtures/twins/size_text.json").read_text(encoding="utf-8"))
     for size, text in vectors["vectors"]:
         assert gig_copy.size_text(size) == text, size
+
+
+def test_crlf_and_ctrl_z_bytes_come_out_identical_and_every_open_is_binary(tmp_path, monkeypatch):
+    """Windows opens files in text mode unless O_BINARY is given; a text-mode copy would rewrite these bytes."""
+    source = tmp_path / "a.mp3"
+    data = b"ID3\r\n\x1a\x00\n\r" * 3000 + os.urandom(2000)
+    source.write_bytes(data)
+    fake = 1 << 29  # stands in for O_BINARY on a system without it; taken off before the real open
+    flags = []
+    real_open = os.open
+
+    def opening(path, mode, *rest):
+        flags.append(mode)
+        return real_open(path, mode & ~fake, *rest)
+
+    monkeypatch.setattr(gig_copy, "BINARY", fake)
+    monkeypatch.setattr(gig_copy.os, "open", opening)
+    gig_copy.copy_verified(source, tmp_path / "copy.mp3", threading.Event(), lambda n: None)
+    assert (tmp_path / "copy.mp3").read_bytes() == data
+    assert len(flags) == 3 and all(mode & fake for mode in flags)
+
+
+def test_the_catalogs_or_musics_volume_keeps_a_recordings_room(tmp_path, monkeypatch):
+    from app.config import get_settings
+
+    settings = get_settings()
+    settings.db_file.parent.mkdir(parents=True, exist_ok=True)
+    shared = tmp_path / "out"
+    shared.mkdir()
+    if shared.stat().st_dev != settings.db_file.parent.stat().st_dev:
+        pytest.skip("UNKNOWN: the test folder and the catalog are on different volumes here")
+    assert gig_copy._floor(shared) == gig_copy.SHARED_FLOOR
+
+    class Stick:  # a volume of its own: neither the catalog nor a music folder lives there
+        def stat(self):
+            return type("S", (), {"st_dev": -4242})()
+
+    assert gig_copy._floor(Stick()) == gig_copy.MARGIN
+
+    files = _library(tmp_path, 1)
+    set_id, _ = _set(files)
+    size = files[0].stat().st_size
+    monkeypatch.setattr(gig_copy.shutil, "disk_usage",
+                        lambda path: type("U", (), {"free": size + gig_copy.MARGIN + 1})())
+    from app.db import get_engine
+
+    with Session(get_engine()) as s:
+        assert gig_copy.plan(s, set_id, "export", True)["enough"] is False  # 64 MB spare is not enough here
+
+
+def test_the_apps_own_export_folder_picked_is_that_folder_whatever_folder_is_chosen(client, tmp_path, monkeypatch):
+    from app.config import get_settings
+    from app.services import export_folder
+
+    default = get_settings().output_path
+    default.mkdir(parents=True, exist_ok=True)
+
+    def away(settings=None):
+        raise export_folder.ExportFolderError(409, export_folder.AWAY.format(folder="/Volumes/Gone"))
+
+    monkeypatch.setattr(gig_copy.export_folder, "for_writing", away)  # a chosen folder on an unplugged drive
+    client.app.state.parent_protocol = _Shell(default)
+    picked = client.post("/api/gig-copy/pick")
+    assert picked.status_code == 200 and picked.json()["picked"] == str(default.resolve())
+    files = _library(tmp_path, 1)
+    set_id, _ = _set(files)
+    plan = client.get(f"/api/sets/{set_id}/gig-copy/plan?destination=picked")
+    assert plan.status_code == 200 and plan.json()["parent"] == str(default.resolve())
+
+
+def test_an_artist_without_a_safe_name_is_unknown_and_a_hash_name_stays_in_the_playlist():
+    from app.services.export_names import UNKNOWN_ARTIST
+
+    assert file_names([("?", "Title", "x.mp3", ".mp3"), ("...", "T", "y.mp3", ".mp3")], numbered=False) == [
+        f"{UNKNOWN_ARTIST} - Title.mp3", f"{UNKNOWN_ARTIST} - T.mp3"]
+    item = gig_copy._Item(0, 1, "#1 - x", None, "ok", None, 1, "#1 - x.mp3")
+    lines = gig_copy._playlist("Set", [item]).splitlines()
+    assert lines[-1] == "./#1 - x.mp3"

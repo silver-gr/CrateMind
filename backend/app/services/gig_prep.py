@@ -38,7 +38,7 @@ def file_state(track: Track) -> tuple[str, Path | None]:
             return "away", None
         return "missing", None
     try:
-        fd = os.open(path, os.O_RDONLY)
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_BINARY", 0))
     except FileNotFoundError:
         return "missing", None
     except IsADirectoryError:

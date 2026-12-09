@@ -36,7 +36,8 @@ INSTALL_WHILE_RECORDING = "Η εγκατάσταση γίνεται όταν τ�
 
 
 def _work_running() -> bool:
-    """A job (scan, analysis, research…) waits or runs, a names run waits or runs, or a recording is being converted.
+    """A job (scan, analysis, research…) waits or runs, a names run waits or runs, a recording is being converted, or
+    a gig copy («Αντιγραφή σε φάκελο / USB») runs.
     Any doubt counts as work (a locked database while an analysis writes, say): the shell then asks before it closes,
     where an error here would leave «Εγκατάσταση τώρα» doing nothing."""
     try:
@@ -44,8 +45,8 @@ def _work_running() -> bool:
         from ..db import get_engine
         from ..models import Job
         from ..jobs import worker
-        from ..services import names_store, recorder
-        if recorder.converting() or names_store.run_state()["state"] != "idle":
+        from ..services import gig_copy, names_store, recorder
+        if recorder.converting() or gig_copy.running() or names_store.run_state()["state"] != "idle":
             return True
         with Session(get_engine()) as session:
             worker.recover_orphan_jobs(session)  # a job left "running" by a crash is not work

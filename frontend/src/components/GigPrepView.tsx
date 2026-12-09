@@ -10,7 +10,7 @@ import { COUNT_NUMBER } from "./ui/CountText";
 import { formatSetDuration } from "../lib/setDuration";
 import {
   COPY_HELP, COPY_TITLE, DEST_EXPORT, DEST_PICKED, FIX_TEXT, NO_ROOM, NUMBERED, PICK_FOLDER, SHOW_FOLDER, START_COPY,
-  STOP_COPY, fat32Note, jobPercent, jobText, planText, readyText,
+  STOP_COPY, fat32Note, jobAnnouncement, jobPercent, jobText, planText, readyText,
   type CopyDestination, type CopyJob, type CopyPlan, type GigFix, type GigLine, type GigRowView, type GigSummary, type GigTone,
 } from "../lib/gigPrep";
 
@@ -68,7 +68,7 @@ export function GigChecklist({ summary, filter, onFilter, onFix }: {
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <p className="text-sm text-cm-text" data-gig-ready>
           {total > 0 && summary.ready < total
-            ? <><b className={COUNT_NUMBER}>{summary.ready}</b> από <b className={COUNT_NUMBER}>{total}</b> tracks έτοιμα</>
+            ? <><b className={COUNT_NUMBER}>{summary.ready}</b> από <b className={COUNT_NUMBER}>{total}</b> κομμάτια έτοιμα</>
             : readyText(summary.ready, total)}
           {summary.stops > 0 && <span className="text-cm-rose"> · {summary.stops} δεν παίζουν όπως είναι</span>}
         </p>
@@ -105,7 +105,7 @@ export function GigChecklist({ summary, filter, onFilter, onFix }: {
           </div>
           {shown.length > 0
             ? <ul className={`mt-1.5 ${BOX}`}>{shown.map(row => <Row key={row.position} row={row} onFix={onFix} />)}</ul>
-            : <p className="mt-1.5 text-xs text-cm-muted">Κανένα track δεν θέλει δουλειά.</p>}
+            : <p className="mt-1.5 text-xs text-cm-muted">Κανένα κομμάτι δεν θέλει δουλειά.</p>}
         </div>
       )}
     </section>
@@ -170,11 +170,12 @@ export function GigCopyPanel({
         </div>
       )}
       {job && (
-        <div className="flex items-center gap-2 text-xs text-cm-text" aria-live="polite" data-gig-job={job.state}>
+        <div className="flex items-center gap-2 text-xs text-cm-text" data-gig-job={job.state}>
           <StatusMark status={MARK[job.state]} progress={running ? jobPercent(job) / 100 : undefined} srText="" />
-          <span className={`min-w-0 flex-1 ${job.state === "error" ? "text-cm-rose" : ""}`}>{jobText(job)}</span>
+          <span className={`min-w-0 flex-1 ${job.state === "error" ? "text-cm-rose" : ""}`} aria-hidden="true">{jobText(job)}</span>
         </div>
       )}
+      <span className="sr-only" aria-live="polite" data-gig-announce>{job ? jobAnnouncement(job) : ""}</span>
       <div className="flex flex-wrap justify-end gap-2">
         {desktop && job && job.state !== "running" && (
           <Button type="button" size="sm" variant="outline" onClick={onReveal}><FolderOpen aria-hidden="true" />{SHOW_FOLDER}</Button>

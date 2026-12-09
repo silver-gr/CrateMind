@@ -37,6 +37,10 @@ NAME_UNITS = 120      # a file name with its extension (FAT32/exFAT allow 255; W
 FOLDER_UNITS = 80
 CHUNK = 1 << 20
 MARGIN = 64 << 20     # free space kept beyond the copies, playlist and tracklist
+# On the volume of the catalog or of a music folder the copy leaves what a set recording needs to start
+# (recorder.MIN_FREE_TO_START), so the library, its backups and a REC never meet a full disk.
+SHARED_FLOOR = 2 * 1024**3
+BINARY = getattr(os, "O_BINARY", 0)  # Windows: without it os.open is text mode (CRLF and 0x1A are rewritten)
 FAT32_MAX = (4 << 30) - 1
 TRACKLIST = "tracklist.txt"
 DEVICES = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
@@ -122,7 +126,7 @@ def file_names(entries: list[tuple[str | None, str | None, str, str]], numbered:
         room = NAME_UNITS - _units(ext) - 5  # « (99)» stays possible
         number = f"{index:0{width}d} - " if numbered else ""
         title = title or Path(original).stem
-        stem = safe_part(f"{number}{safe_part(artist or export_names.UNKNOWN_ARTIST)} - {safe_part(title)}", room)
+        stem = safe_part(f"{number}{safe_part(artist, fallback=export_names.UNKNOWN_ARTIST)} - {safe_part(title)}", room)
         name, n = stem + ext, 2
         while name.casefold() in seen:
             name, n = f"{stem} ({n}){ext}", n + 1
@@ -182,11 +186,35 @@ def _parent_check(folder: Path, settings=None) -> Path:
     except OSError:
         resolved = None
     if resolved is not None and resolved == default:  # the app's own export folder lives in its data: allowed
-        return export_folder.for_writing(settings)
+        if reason := export_folder.music_conflict(default, export_folder.music_folders(settings)):
+            raise GigCopyError(422, reason)
+        return default
     root = export_folder._desktop_root(settings)
     if reason := export_folder.check(folder, music=export_folder.music_folders(settings), app_data=root):
         raise GigCopyError(422, reason)
     return folder.resolve()
+
+
+def _floor(parent: Path, settings=None) -> int:
+    """Free space a copy into `parent` must leave: `SHARED_FLOOR` on the volume of the catalog or of a music
+    folder, else `MARGIN` (a USB stick of its own may be filled)."""
+    settings = settings or get_settings()
+    try:
+        device = parent.stat().st_dev
+    except OSError:
+        return SHARED_FLOOR
+    for other in (settings.db_file.parent, *export_folder.music_folders(settings)):
+        try:
+            if other.stat().st_dev == device:
+                return SHARED_FLOOR
+        except OSError:
+            continue
+    return MARGIN
+
+
+def running() -> bool:
+    """A copy is under way (the app must not close or restart under it without asking)."""
+    return _job is not None and _job.state == "running"
 
 
 def _parent(destination: str) -> Path:
@@ -258,13 +286,14 @@ def plan(session: Session, set_id: int, destination: str, numbered: bool) -> dic
     dj_set, items = _items(session, set_id, numbered)
     total = sum(item.size for item in items if item.state == "ok")
     free = shutil.disk_usage(parent).free
+    floor = _floor(parent)
     return {
         "destination": destination, "parent": str(parent),
         "folder": _free_folder(parent, folder_name(dj_set.title, set_id, date.today())),
         "numbered": numbered,
         "items": [{"position": i.position, "track_id": i.track_id, "label": i.label, "state": i.state,
                    "name": i.name, "size": i.size} for i in items],
-        "total_bytes": total, "free_bytes": free, "enough": free >= total + MARGIN,
+        "total_bytes": total, "free_bytes": free, "enough": free >= total + floor,
         "over_fat32": sum(1 for i in items if i.state == "ok" and i.size > FAT32_MAX),
         "picked": str(_picked) if _picked else None,
     }
@@ -313,10 +342,10 @@ def copy_verified(source: Path, dest: Path, stop: threading.Event, progress) -> 
     digest = hashlib.sha256()
     created = False  # only a `.part` this call created is ever removed
     try:
-        src = os.open(source, os.O_RDONLY)
+        src = os.open(source, os.O_RDONLY | BINARY)
         try:
             before = os.fstat(src)
-            out = os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+            out = os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL | BINARY, 0o644)
             created = True
             try:
                 _no_cache(out)
@@ -338,7 +367,7 @@ def copy_verified(source: Path, dest: Path, stop: threading.Event, progress) -> 
             raise GigCopyError(409, CHANGED.format(name=dest.name))
         check = hashlib.sha256()
         size = 0
-        back = os.open(part, os.O_RDONLY)
+        back = os.open(part, os.O_RDONLY | BINARY)
         try:
             _no_cache(back)
             while chunk := os.read(back, CHUNK):
@@ -367,7 +396,7 @@ def _playlist(title: str, items: list[_Item]) -> str:
     lines = ["#EXTM3U", f"#PLAYLIST:{' '.join(title.split())}"]
     for item in items:
         lines.append(f"#EXTINF:{int(item.duration) if item.duration else -1},{' '.join(item.label.split())}")
-        lines.append(item.name)
+        lines.append(f"./{item.name}" if item.name.startswith("#") else item.name)  # «#…» would read as a comment
     return "\n".join(lines) + "\n"
 
 
@@ -434,8 +463,9 @@ def start(session: Session, set_id: int, destination: str, numbered: bool) -> di
             raise GigCopyError(409, NOTHING)
         total = sum(item.size for item in copy)
         free = shutil.disk_usage(parent).free
-        if free < total + MARGIN:
-            raise GigCopyError(409, NO_ROOM.format(need=size_text(total + MARGIN), free=size_text(free)))
+        floor = _floor(parent)
+        if free < total + floor:
+            raise GigCopyError(409, NO_ROOM.format(need=size_text(total + floor), free=size_text(free)))
         title = dj_set.title or f"Set {set_id}"
         name = _free_folder(parent, folder_name(dj_set.title, set_id, date.today()))
         folder = parent / name
