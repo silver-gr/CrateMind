@@ -1079,3 +1079,43 @@ describe("plain play", () => {
     c.dispose();
   });
 });
+
+// ---------------------------------------------------------------------------------------------------------------
+// «Συνέχεια με προτάσεις»: only a live list session (no set) keeps going with suggestions.
+
+describe("endless", () => {
+  const listStart = (o: { setId?: number | null; mode?: "set" | "preview"; endless?: boolean; tracks?: Track[] } = {}) =>
+    nextStep({ ...getMixSession(), status: "idle" }, {
+      type: "start", id: 1, mode: o.mode ?? "set", setId: o.setId === undefined ? null : o.setId, setTitle: "x", tracks: o.tracks ?? T,
+      transitions: [], startIndex: 0, restore, endless: o.endless,
+    });
+
+  test("setEndless flips the flag only on a live list session, and changes nothing else", () => {
+    const list = listStart();
+    expect(list.endless).toBe(false);
+    const on = nextStep(list, { type: "setEndless", on: true });
+    expect(on.endless).toBe(true);
+    expect({ ...on, endless: false }).toEqual(list);
+    expect(nextStep(on, { type: "setEndless", on: true })).toBe(on);
+    const set = listStart({ setId: 7 });
+    expect(nextStep(set, { type: "setEndless", on: true })).toBe(set);
+    const preview = listStart({ mode: "preview" });
+    expect(nextStep(preview, { type: "setEndless", on: true })).toBe(preview);
+    const idle = { ...list, status: "idle" as const };
+    expect(nextStep(idle, { type: "setEndless", on: true })).toBe(idle);
+    const stopping = { ...list, status: "stopping" as const };
+    expect(nextStep(stopping, { type: "setEndless", on: true })).toBe(stopping);
+  });
+
+  test("a start asks for it only on a list session", () => {
+    expect(listStart({ endless: true }).endless).toBe(true);
+    expect(listStart({ endless: true, setId: 7 }).endless).toBe(false);
+    expect(listStart({ endless: true, mode: "preview" }).endless).toBe(false);
+  });
+
+  test("the last track's end still ends an endless list session", () => {
+    const s = { ...listStart({ endless: true, tracks: [T[0]] }), status: "playing" as const };
+    expect(s.endless).toBe(true);
+    expect(nextStep(s, { type: "ended" }).status).toBe("idle");
+  });
+});

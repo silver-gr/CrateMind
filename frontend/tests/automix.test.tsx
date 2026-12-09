@@ -7,13 +7,14 @@ import {
 } from "../src/lib/automix";
 import { crateMenuEntries, type CrateMenuContext } from "../src/lib/menus/crateMenu";
 import type { MenuEntry } from "../src/lib/menus/entries";
-import { selectionMenuEntries, type TrackMenuContext } from "../src/lib/menus/trackMenu";
+import { deckMenuEntries } from "../src/lib/menus/deckMenu";
+import { MENU_REASONS, selectionMenuEntries, trackMenuEntries, type TrackMenuContext } from "../src/lib/menus/trackMenu";
 import type { SavedSearch, Track } from "../src/lib/types";
 
 const repo = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
 const source = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
 const track = (id: number, over: Partial<Track> = {}): Track =>
-  ({ id, title: `T${id}`, artist: `A${id}`, file_name: `t${id}.mp3`, missing: false, duration: 300, bpm: 140, ...over }) as Track;
+  ({ id, title: `T${id}`, artist: `A${id}`, file_name: `t${id}.mp3`, absolute_path: `/Music/t${id}.mp3`, missing: false, duration: 300, bpm: 140, ...over }) as Track;
 const crate = (over: Partial<SavedSearch> = {}): SavedSearch =>
   ({ id: 4, name: "Night", query: "bpm:140-150", pinned: false, sort_order: 0, count: 37, ...over });
 
@@ -59,6 +60,7 @@ describe("the track list", () => {
     expect(listTitle({ kind: "tracks", tracks }, 24)).toBe("Επιλογή · 24 κομμάτια");
     expect(listTitle({ kind: "tracks", tracks }, 1_200)).toBe("Επιλογή · 1.200 κομμάτια");
     expect(listTitle({ kind: "crate", crate: crate() }, 37)).toBe("Night");
+    expect(listTitle({ kind: "from", track: track(5) }, 2)).toBe("Από: A5 – T5");
     expect(describeList({ kind: "tracks", tracks }, tracks)).toBe("24 κομμάτια · 2 ώ 41 λ");
     expect(describeList({ kind: "crate", crate: crate() }, tracks)).toBe("Crate «Night» · 24 κομμάτια · 2 ώ 41 λ");
     expect(skippedNote(0)).toBeNull();
@@ -97,6 +99,28 @@ describe("the menus", () => {
     expect(got).toEqual([tracks]);
   });
 
+  test("the track menu offers «Αυτόματη μίξη από εδώ…» only with the action, right after «Προτάσεις από εδώ»", () => {
+    const ctx = trackCtx({ flowFinder: () => {} });
+    expect(labels(trackMenuEntries(track(1), ctx))).not.toContain("Αυτόματη μίξη από εδώ…");
+    const got: Track[] = [];
+    const t = track(1);
+    const entries = trackMenuEntries(t, { ...ctx, automixFrom: x => { got.push(x); } });
+    const names = labels(entries);
+    expect(names.indexOf("Αυτόματη μίξη από εδώ…")).toBe(names.indexOf("Προτάσεις από εδώ") + 1);
+    select(entries, "Αυτόματη μίξη από εδώ…");
+    expect(got).toEqual([t]);
+    const missing = trackMenuEntries(track(2, { missing: true }), { ...ctx, automixFrom: () => {} })
+      .find(e => e.type !== "separator" && e.label === "Αυτόματη μίξη από εδώ…");
+    expect(missing).toMatchObject({ disabled: true, reason: MENU_REASONS.missing });
+  });
+
+  test("the deck menu never shows it", () => {
+    expect(labels(deckMenuEntries("A", track(1), trackCtx({ flowFinder: () => {} }), () => {}))).not.toContain("Αυτόματη μίξη από εδώ…");
+    const lines = source("lib/menus/useTrackMenu.tsx").split("\n").filter(line => line.includes("automixFrom"));
+    expect(lines.length).toBeGreaterThan(0);
+    for (const line of lines) expect(line).toContain("trackMenuEntries(");
+  });
+
   test("the crate menu offers it only with the action, right after «Άνοιγμα»", () => {
     expect(labels(crateMenuEntries(crate(), crateCtx()))).not.toContain("Αυτόματη μίξη…");
     const got: SavedSearch[] = [];
@@ -110,7 +134,7 @@ describe("the menus", () => {
 
 describe("the dialog's view", () => {
   const props = (over: Partial<AutomixViewProps> = {}): AutomixViewProps => ({
-    description: "3 κομμάτια · 15 λ", form: { mode: "mix", sort: false }, onForm: () => {}, timing: false, onTiming: () => {},
+    description: "3 κομμάτια · 15 λ", form: { mode: "mix", sort: false, endless: false }, onForm: () => {}, timing: false, onTiming: () => {},
     numbers: null, notes: [], loading: null, error: null, onRetry: () => {}, tracks: [track(1), track(2), track(3)],
     keyFormat: "camelot", canStart: true, onStart: () => {}, onCancel: () => {}, ...over,
   });
@@ -133,7 +157,7 @@ describe("the dialog's view", () => {
     expect(failed).toContain("Δεν βρέθηκε");
     expect(failed).toContain(AUTOMIX_COPY.retry);
     const numbers = { before: { transitions: 2, key_known: 2, key_compatible: 0, jumps: 2 }, after: { transitions: 2, key_known: 2, key_compatible: 2, jumps: 0 } };
-    expect(html({ form: { mode: "mix", sort: true }, numbers })).toContain(sortLine(numbers.before, numbers.after));
+    expect(html({ form: { mode: "mix", sort: true, endless: false }, numbers })).toContain(sortLine(numbers.before, numbers.after));
     expect(html({ notes: [AUTOMIX_COPY.cut] })).toContain("Τα πρώτα 500 κομμάτια.");
   });
 
@@ -143,8 +167,21 @@ describe("the dialog's view", () => {
     expect(startDisabled(markup)).toBe(true);
   });
 
+  test("from one track: two rows, no sort, «Συνέχεια με προτάσεις» on and fixed; no pick disables «Έναρξη»", () => {
+    const markup = html({ from: true, tracks: [track(1), track(2)] });
+    expect(markup).toContain("A1 – T1");
+    expect(markup).toContain("A2 – T2");
+    expect(markup).not.toContain(AUTOMIX_COPY.sort);
+    const endless = markup.slice(markup.indexOf("data-automix-endless"));
+    expect(endless).toMatch(/^[^>]*>\s*<button[^>]*aria-checked="true"[^>]*disabled=""/);
+    const none = html({ from: true, tracks: [track(1)], notes: [AUTOMIX_COPY.noPick], canStart: false });
+    expect(none).toContain("Δεν βρέθηκε επόμενο κομμάτι για αυτό.");
+    expect(startDisabled(none)).toBe(true);
+    expect(html()).toContain(AUTOMIX_COPY.sort);
+  });
+
   test("«Απλή αναπαραγωγή» has no «Χρονισμός από τη δομή»", () => {
-    const markup = html({ form: { mode: "play", sort: false } });
+    const markup = html({ form: { mode: "play", sort: false, endless: false } });
     expect(markup).not.toContain(AUTOMIX_COPY.timing);
     expect(markup).toContain(AUTOMIX_COPY.playHelp);
   });

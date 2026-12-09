@@ -6,7 +6,7 @@ import itertools
 from sqlalchemy import text
 from sqlmodel import Session
 
-from app.models import Track, TrackDJProfile
+from app.models import DuplicateGroup, DuplicateGroupTrack, Track, TrackDJProfile
 from app.services.automix import flow_order, tempo_seed
 from app.services.set_reorder import MOVE_COST, Problem, arc_cost, edge
 
@@ -144,3 +144,32 @@ def test_problem_move_cost_default_is_todays():
     free = Problem(pair=[[0.0, 0.0], [0.0, 0.0]], jump=[[False, False], [False, False]], bands=[None, None],
                    move_cost=0.0)
     assert arc_cost(free, 0, 1) == 0.0
+
+
+def test_recommend_route_takes_exclude_ids_with_their_duplicate_copies(client):
+    a = _track(bpm=140.0, key_text="8A", duration=300.0)
+    x = _track(bpm=140.0, key_text="8A", duration=300.0)
+    x_copy = _track(bpm=141.0, key_text="8A", duration=300.0)
+    x_edit = _track(bpm=140.0, key_text="8A", duration=300.0)
+    other = _track(bpm=141.0, key_text="8A", duration=300.0)
+    with Session(_engine()) as session:
+        group = DuplicateGroup(status="needs_review")
+        session.add(group)
+        session.commit()
+        session.refresh(group)
+        for track_id, role in ((x, None), (x_copy, None), (x_edit, "different_edit")):
+            session.add(DuplicateGroupTrack(group_id=group.id, track_id=track_id, role=role))
+        session.commit()
+
+    def listed(**body) -> list[int]:
+        response = client.post("/api/recommend", json={"after_track_id": a, **body})
+        assert response.status_code == 200
+        return [row["track_id"] for row in response.json()]
+
+    plain = listed()
+    assert x in plain
+    without = listed(exclude_ids=[x])
+    assert x not in without and x_copy not in without
+    assert x_edit in without and other in without
+    assert client.post("/api/recommend", json={"after_track_id": a, "exclude_ids": list(range(2001))}).status_code == 422
+    assert listed(exclude_ids=[]) == plain

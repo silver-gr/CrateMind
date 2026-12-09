@@ -20,6 +20,8 @@ export interface AutomixViewProps {
   /** «Χρονισμός από τη δομή» (the preference itself). */
   timing: boolean;
   onTiming: (on: boolean) => void;
+  /** «Αυτόματη μίξη από εδώ…»: no sort, and «Συνέχεια με προτάσεις» always on. */
+  from?: boolean;
   /** The sort's numbers, shown only for an order that changed. */
   numbers: { before: AutomixNumbers; after: AutomixNumbers } | null;
   notes: string[];
@@ -52,11 +54,21 @@ export function AutomixView(p: AutomixViewProps) {
       </div>
 
       <div className="space-y-3">
-        <label className="flex items-start gap-2 text-sm text-cm-text" data-automix-sort>
-          <Switch className="mt-0.5" checked={p.form.sort} onCheckedChange={sort => { if (sort !== p.form.sort) p.onForm({ sort }); }} />
+        {!p.from && (
+          <label className="flex items-start gap-2 text-sm text-cm-text" data-automix-sort>
+            <Switch className="mt-0.5" checked={p.form.sort} onCheckedChange={sort => { if (sort !== p.form.sort) p.onForm({ sort }); }} />
+            <span>
+              {AUTOMIX_COPY.sort}
+              <span className="block text-xs text-cm-faint">{AUTOMIX_COPY.sortHelp}</span>
+            </span>
+          </label>
+        )}
+        <label className="flex items-start gap-2 text-sm text-cm-text" data-automix-endless>
+          <Switch className="mt-0.5" checked={p.from || p.form.endless} disabled={p.from}
+            onCheckedChange={endless => { if (endless !== p.form.endless) p.onForm({ endless }); }} />
           <span>
-            {AUTOMIX_COPY.sort}
-            <span className="block text-xs text-cm-faint">{AUTOMIX_COPY.sortHelp}</span>
+            {AUTOMIX_COPY.endless}
+            <span className="block text-xs text-cm-faint">{AUTOMIX_COPY.endlessHelp}</span>
           </span>
         </label>
         {mix && (

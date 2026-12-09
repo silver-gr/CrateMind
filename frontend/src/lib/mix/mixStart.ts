@@ -80,14 +80,14 @@ function loadPair(deps: Pick<PreviewDeps, "load">, first: Track, second: Track):
 /** «Αυτόματη μίξη»: a list (no saved set) on the two decks, as startSetMix loads it. False with fewer than two tracks. */
 export function startListMix(
   deps: Pick<PreviewDeps, "load" | "mixer">,
-  input: { title: string; tracks: Track[]; transitions: SetTransition[]; plain: boolean },
+  input: { title: string; tracks: Track[]; transitions: SetTransition[]; plain: boolean; endless?: boolean },
 ): boolean {
   const [first, second] = input.tracks;
   if (!first || !second) return false;
   loadPair(deps, first, second);
   startMixSession({
     mode: "set", setId: null, setTitle: input.title, tracks: input.tracks, transitions: input.plain ? [] : input.transitions,
-    startIndex: 0, restore: restoreOf(deps.mixer), plain: input.plain,
+    startIndex: 0, restore: restoreOf(deps.mixer), plain: input.plain, endless: input.endless,
   });
   return true;
 }

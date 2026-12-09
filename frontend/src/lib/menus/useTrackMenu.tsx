@@ -187,7 +187,7 @@ export function useTrackMenu(options: TrackMenuOptions): {
         const loaded = subject.kind === "ref" && lazy?.id === subject.id ? lazy : null;
         const track = subject.kind === "track" ? subject.track : loaded?.track;
         if (!track) return [{ type: "label", label: loaded?.failed ? "Δεν φορτώθηκε το κομμάτι" : "Φόρτωση…" }];
-        return trackMenuEntries(track, context(subject.kind === "track" && subject.inOwnSet), subject.placeItems);
+        return trackMenuEntries(track, { ...context(subject.kind === "track" && subject.inOwnSet), automixFrom: t => openAutomix({ kind: "from", track: t }) }, subject.placeItems);
       },
       onOpenChange(open, subject) {
         if (!open) return;

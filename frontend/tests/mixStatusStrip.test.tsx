@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { statusText, stripTitle } from "../src/components/MixStatusStrip";
 import { getMixSession, type MixSession } from "../src/lib/mix/mixSession";
 import { PRESET_LABELS, presetLabel } from "../src/lib/transitions/copy";
@@ -29,5 +30,19 @@ describe("the mix strip", () => {
     const label = presetLabel(blend.preset, blend.resolved_preset);
     expect(label).not.toBe(PRESET_LABELS.fade);
     expect(statusText(session(), 0).endsWith(label)).toBe(true);
+  });
+});
+
+describe("the strip and «Συνέχεια με προτάσεις»", () => {
+  test("an endless list session on its last track is looking for the next one", () => {
+    const last = { queue: [{ trackId: 1, track: track(1), transition: null }], setId: null };
+    expect(statusText(session({ ...last, endless: true }), 0)).toBe("ψάχνω επόμενο…");
+    expect(statusText(session({ ...last, endless: false }), 0)).toBe("τελευταίο track");
+  });
+
+  test("the toggle is pressed while endless is on and flips it", () => {
+    const text = readFileSync(new URL("../src/components/MixStatusStrip.tsx", import.meta.url), "utf8");
+    expect(text).toContain("aria-pressed={s.endless}");
+    expect(text).toContain("setMixEndless(!s.endless)");
   });
 });

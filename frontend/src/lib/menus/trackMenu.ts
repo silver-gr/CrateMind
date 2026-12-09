@@ -1,4 +1,4 @@
-import { Activity, CircleDot, ListCheck, Copy, Download, Disc3, DoubleTempo, FileAudio, Folder, FolderOpen, Gauge, HalfTempo, Layers, ListMusic, Music2, RotateCcw, Trash2, UserRound, Play, Plus, SlidersHorizontal, Workflow, X } from "../icons";
+import { Activity, CircleDot, ListCheck, Copy, Download, Disc3, DoubleTempo, FileAudio, Folder, FolderOpen, Gauge, HalfTempo, Layers, ListMusic, Music2, Repeat, RotateCcw, Trash2, UserRound, Play, Plus, SlidersHorizontal, Workflow, X } from "../icons";
 import { editorStatus, statusLabel, statusValues } from "../labels";
 import { REMOVE_ITEM } from "../libraryRemoval";
 import { REKORDBOX_ITEM } from "../rekordboxExport";
@@ -61,6 +61,8 @@ export interface TrackMenuContext {
   prep?(tracks: Track[]): void;
   /** «Αυτόματη μίξη…»: the selection as a mix, with no set made. */
   automix?(tracks: Track[]): void;
+  /** «Αυτόματη μίξη από εδώ…»: this track and the recommender's next ones as a mix (never in a deck menu). */
+  automixFrom?(track: Track): void;
 }
 
 export const MENU_REASONS = {
@@ -119,7 +121,7 @@ function setsEntry(tracks: Track[], ctx: TrackMenuContext): MenuEntry {
 export function trackMenuEntries(track: Track, ctx: TrackMenuContext, placeItems: MaybeEntry[] = []): MenuEntry[] {
   const missing = track.missing && MENU_REASONS.missing;
   const mix = ctx.mixRunning && MENU_REASONS.mix;
-  const { play, load, setStatus, bpm, analyze, flowFinder, openArtist, reveal, edit, remove } = ctx;
+  const { play, load, setStatus, bpm, analyze, flowFinder, automixFrom, openArtist, reveal, edit, remove } = ctx;
   const hasBpm = effectiveBpm(track) != null;
   const shown = editorStatus(track.personal_status, ctx.profile);
   const artist = track.artist?.trim() ?? "";
@@ -161,6 +163,7 @@ export function trackMenuEntries(track: Track, ctx: TrackMenuContext, placeItems
     analyze && { type: "item", icon: Activity, label: "Ανάλυση BPM…", onSelect: () => analyze([track]) },
     SEPARATOR,
     flowFinder && ctx.profile === "dj" && { type: "item", icon: Workflow, label: "Προτάσεις από εδώ", onSelect: () => flowFinder(track) },
+    automixFrom && { type: "item", icon: Repeat, label: "Αυτόματη μίξη από εδώ…", ...disabledBy(missing), onSelect: () => automixFrom(track) },
     openArtist && !(artist && ctx.artistFiltered?.(artist)) && {
       type: "item", icon: UserRound, label: "Tracks του καλλιτέχνη",
       ...disabledBy(!artist && MENU_REASONS.noArtist), onSelect: () => openArtist(artist),

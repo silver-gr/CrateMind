@@ -1,11 +1,15 @@
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import AutomixDialog from "./AutomixDialog";
+import { api } from "../lib/api";
+import { detailTrack } from "../lib/menus/useTrackMenu";
 import { deckTransportOf } from "../lib/mix/deckTransport";
+import { runEndlessFeed } from "../lib/mix/endlessFeed";
 import { announceMix, runConductor, type Conductor } from "../lib/mix/mixSession";
 import { getMixer, setCrossfader, setDeckKeylock, setDeckPitch, setDeckRangePitch } from "../lib/mixer";
 import { playbackContext } from "../lib/playbackAudio";
 import { usePlayer } from "../lib/player";
+import { excludedTracks, sessionDeckLoads } from "../lib/nextUp";
 import { getPref } from "../lib/prefs";
 import { peekTrackStructure } from "../lib/trackStructureStore";
 
@@ -39,6 +43,16 @@ export default function MixConductor() {
     conductor.current = c;
     return () => { c.dispose(); conductor.current = null; };
   }, []);
+
+  // «Συνέχεια με προτάσεις»: an endless list session asks the recommender for its next track when its list ends.
+  useEffect(() => runEndlessFeed({
+    recommend: api.recommend,
+    getTrack: id => api.getTrack(id).then(detailTrack),
+    resolve: (a, b) => api.automixPlan({ track_ids: [a, b] }).then(r => r.transitions[0] ?? null),
+    excluded: () => excludedTracks({ A: slotsRef.current.A.track?.id ?? null, B: slotsRef.current.B.track?.id ?? null },
+      [...getPref("recentDeckLoads"), ...sessionDeckLoads()], Date.now()),
+    toast: message => { toast(message); },
+  }), []);
 
   // A load or an eject on either deck is news for the session.
   useEffect(() => { conductor.current?.step(); }, [slots]);

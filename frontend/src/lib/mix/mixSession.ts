@@ -46,6 +46,8 @@ export interface MixSession {
   skipped: boolean;
   /** «Απλή αναπαραγωγή»: whole tracks at their own tempo, a 4-bar fade, no cues, no saved transitions. */
   plain: boolean;
+  /** A list session keeps going with the recommender's next track when its list ends (lib/mix/endlessFeed.ts). */
+  endless: boolean;
 }
 
 /** Expected-slot tokens before a real one is seen: the caller loaded it (ADOPT; a loaded slot's token is ≥ 1) or the conductor must (TO_LOAD). */
@@ -64,6 +66,7 @@ export interface StartInput {
   mode: "set" | "preview"; setId: number | null; setTitle: string; tracks: Track[]; transitions: SetTransition[]; startIndex: number;
   restore: MixSession["restore"];
   plain?: boolean;
+  endless?: boolean;
 }
 
 /** The incoming deck as the conductor sees it: ready and paused, playing (the user took it), or not ready. */
@@ -83,6 +86,7 @@ export type MixEvent =
   | { type: "ejected"; deck: DeckId }
   | { type: "readyTimeout" }
   | { type: "setChanged"; tracks: Track[]; transitions: SetTransition[] }
+  | { type: "setEndless"; on: boolean }
   /** `outPlaying`: the current deck is playing (a paused deck never skips). */
   | { type: "skip"; now: number; outPlaying: boolean }
   | { type: "stop"; reason: string }
@@ -97,7 +101,7 @@ const LAST_CHANCE_S = 2;
 const IDLE: MixSession = {
   id: 0, status: "idle", mode: "set", setId: null, setTitle: "", queue: [], index: 0, currentDeck: "A", expected: { A: null, B: null },
   ready: { A: false, B: false }, transitionAt: null, transitionPreset: null, restore: null, error: null, attempt: 0, replans: 0,
-  forceCut: false, skipped: false, plain: false,
+  forceCut: false, skipped: false, plain: false, endless: false,
 };
 
 export const otherDeck = (d: DeckId): DeckId => (d === "A" ? "B" : "A");
@@ -130,7 +134,7 @@ export function nextStep(s: MixSession, e: MixEvent): MixSession {
       const queue = toQueue(e.tracks.slice(Math.max(0, e.startIndex)), e.plain ? [] : e.transitions);
       if (!queue.length) return s;
       return {
-        ...IDLE, id: e.id, plain: e.plain ?? false, status: "loading", mode: e.mode, setId: e.setId, setTitle: e.setTitle, queue, index: 0, currentDeck: "A",
+        ...IDLE, id: e.id, plain: e.plain ?? false, endless: !!e.endless && e.mode === "set" && e.setId === null, status: "loading", mode: e.mode, setId: e.setId, setTitle: e.setTitle, queue, index: 0, currentDeck: "A",
         expected: { A: { trackId: queue[0].trackId, token: ADOPT }, B: queue[1] ? { trackId: queue[1].trackId, token: ADOPT } : null },
         transitionPreset: presetOf(queue[0]),
         // Replacing a live session keeps the user's values from before the first one.
@@ -227,6 +231,8 @@ export function nextStep(s: MixSession, e: MixEvent): MixSession {
       }
       return { ...s, queue, index: 0, expected, ready, transitionPreset: presetOf(next ? queue[0] : undefined) };
     }
+    case "setEndless":
+      return live(s) && s.mode === "set" && s.setId === null && s.endless !== e.on ? { ...s, endless: e.on } : s;
     case "skip":
       return canSkip(s, e.now, e.outPlaying) ? { ...s, status: "armed", skipped: true, attempt: s.attempt + 1 } : s;
     case "stop":
@@ -272,6 +278,7 @@ export const mixOutPlaying = (): boolean => transports(state.currentDeck)?.playi
 /** Called after the caller loaded the first pair inside the click gesture (B then A). */
 export function startMixSession(input: StartInput): void { dispatchMix({ type: "start", id: ++seq, ...input }); }
 export function stopMixSession(reason: string): void { dispatchMix({ type: "stop", reason }); }
+export function setMixEndless(on: boolean): void { dispatchMix({ type: "setEndless", on }); }
 export function skipToTransition(): void { dispatchMix({ type: "skip", now: mixClock(), outPlaying: mixOutPlaying() }); }
 export function notifyMixSetChanged(setId: number, tracks: Track[], transitions: SetTransition[]): void {
   if (state.setId === setId) dispatchMix({ type: "setChanged", tracks, transitions });

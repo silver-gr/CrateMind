@@ -542,7 +542,7 @@ export const api = {
     req<AutomixPlan>("/transitions/auto", { method: "POST", body: JSON.stringify({ ...body, ...profileField() }), signal }),
 
   /** Set-less next-track / bridge suggestions (Flow Finder; the decks' next-up strip also sends a direction off «Ελεύθερα»). */
-  recommend: (body: { after_track_id: number; before_track_id?: number; limit?: number; energy_direction?: Exclude<EnergyDirection, "free"> }) =>
+  recommend: (body: { after_track_id: number; before_track_id?: number; limit?: number; energy_direction?: Exclude<EnergyDirection, "free">; exclude_ids?: number[] }) =>
     req<Recommendation[]>("/recommend", { method: "POST", body: JSON.stringify({ ...body, ...profileField() }) }),
 
   // play history

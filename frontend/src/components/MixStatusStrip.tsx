@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { Button } from "./ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
-import { SkipForward, X } from "../lib/icons";
+import { Repeat, SkipForward, X } from "../lib/icons";
 import {
-  canSkip, inTransitionWindow, mixClock, mixOutPlaying, skipToTransition, stopMixSession, useMixAnnouncement, useMixSession, type MixSession,
+  canSkip, inTransitionWindow, mixClock, mixOutPlaying, setMixEndless, skipToTransition, stopMixSession, useMixAnnouncement, useMixSession,
+  type MixSession,
 } from "../lib/mix/mixSession";
 import { MIX_COPY, PRESET_LABELS, presetLabel } from "../lib/transitions/copy";
 import type { Track } from "../lib/types";
@@ -30,7 +31,7 @@ export function statusText(s: MixSession, now: number): string {
     case "transitioning": return `μετάβαση · ${label}`;
     case "stopping": return "διακοπή…";
     default:
-      if (!next) return "τελευταίο track";
+      if (!next) return s.endless ? "ψάχνω επόμενο…" : "τελευταίο track";
       return s.transitionAt == null ? `σε αναμονή · ${label}` : `${MIX_COPY.transitionTo} ${clockText(s.transitionAt - now)} · ${label}`;
   }
 }
@@ -65,6 +66,18 @@ export default function MixStatusStrip() {
         </span>
       )}
       <span aria-live="off" className="ml-auto shrink-0 font-mono tabular-nums text-cm-cyan">{statusText(s, now)}</span>
+      {s.mode === "set" && s.setId === null && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button type="button" variant="ghost" size="icon-xs" aria-label="Συνέχεια με προτάσεις" aria-pressed={s.endless}
+              onClick={() => setMixEndless(!s.endless)}
+              className={`motion-safe:active:scale-95 ${s.endless ? "text-cm-cyan" : ""}`}>
+              <Repeat />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Συνέχεια με προτάσεις όταν τελειώσει η λίστα</TooltipContent>
+        </Tooltip>
+      )}
       <Tooltip>
         <TooltipTrigger asChild>
           {/* aria-disabled, not disabled: a disabled button gets no hover or focus, so its tooltip would be unreachable. */}

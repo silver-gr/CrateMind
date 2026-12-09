@@ -5,6 +5,7 @@ import { totalDurationLabel } from "./libraryExtras";
 import { JUMP_PERCENT } from "./setReorder";
 import type { SetTransition } from "./transitions/types";
 import type { SavedSearch, Track } from "./types";
+import { trackLine } from "./visuals";
 
 /** The most tracks one automix plays (twin of AUTOMIX_MAX in backend/app/services/automix.py). */
 export const AUTOMIX_MAX = 500;
@@ -22,7 +23,8 @@ export interface AutomixPlan {
   transitions: SetTransition[];
 }
 
-export type AutomixSource = { kind: "tracks"; tracks: Track[] } | { kind: "crate"; crate: SavedSearch };
+/** `from`: «Αυτόματη μίξη από εδώ…», one track and the recommender's next one, then on with suggestions. */
+export type AutomixSource = { kind: "tracks"; tracks: Track[] } | { kind: "crate"; crate: SavedSearch } | { kind: "from"; track: Track };
 
 // ---- the open source (null: the dialog is closed) ----
 let source: AutomixSource | null = null;
@@ -34,8 +36,8 @@ export function closeAutomix(): void { if (source === null) return; source = nul
 export const useAutomixSource = (): AutomixSource | null => useSyncExternalStore(subscribeSource, getSource, getSource);
 
 // ---- the form, kept for the app's run ----
-export interface AutomixForm { mode: "mix" | "play"; sort: boolean }
-let form: AutomixForm = { mode: "mix", sort: false };
+export interface AutomixForm { mode: "mix" | "play"; sort: boolean; endless: boolean }
+let form: AutomixForm = { mode: "mix", sort: false, endless: false };
 const formListeners = new Set<() => void>();
 const subscribeForm = (l: () => void) => { formListeners.add(l); return () => { formListeners.delete(l); }; };
 export const getAutomixForm = (): AutomixForm => form;
@@ -68,9 +70,11 @@ export const planKey = (ids: readonly number[], sort: boolean): string => `${sor
 
 const countText = (count: number) => `${count.toLocaleString("el-GR")} ${count === 1 ? "κομμάτι" : "κομμάτια"}`;
 
-/** The mix's title on the strip: «Επιλογή · 24 κομμάτια», or the crate's name. */
+/** The mix's title on the strip: «Επιλογή · 24 κομμάτια», the crate's name, or «Από: Καλλιτέχνης – τίτλος». */
 export function listTitle(src: AutomixSource, count: number): string {
-  return src.kind === "crate" ? src.crate.name : `Επιλογή · ${countText(count)}`;
+  if (src.kind === "crate") return src.crate.name;
+  if (src.kind === "from") return `Από: ${trackLine(src.track) ?? ""}`;
+  return `Επιλογή · ${countText(count)}`;
 }
 
 /** The dialog's description: «24 κομμάτια · 2 ώ 41 λ», or «Crate «Night» · 37 κομμάτια · 3 ώ 12 λ». */
@@ -96,6 +100,10 @@ export const AUTOMIX_COPY = {
   sort: "Ταξινόμηση για ροή",
   sortHelp: "Η σειρά αλλάζει ώστε τα διπλανά κομμάτια να ταιριάζουν σε tempo και key. Η λίστα σου δεν αλλάζει.",
   timing: "Χρονισμός από τη δομή",
+  endless: "Συνέχεια με προτάσεις",
+  endlessHelp: "Όταν τελειώσει η λίστα, το επόμενο κομμάτι έρχεται από τις προτάσεις.",
+  picking: "Ψάχνω το επόμενο κομμάτι…",
+  noPick: "Δεν βρέθηκε επόμενο κομμάτι για αυτό.",
   timingHelp: "Η είσοδος πέφτει στο πρώτο μπάσο και η έξοδος σε γραμμή φράσης, όπου υπάρχει μετρημένη δομή. Ισχύει για όλες τις μεταβάσεις.",
   cut: `Τα πρώτα ${AUTOMIX_MAX} κομμάτια.`,
   tooMany: `Η ταξινόμηση δέχεται έως ${AUTOMIX_SORT_MAX} κομμάτια.`,
