@@ -33,6 +33,7 @@ import { LibraryViewBody } from "../components/library/LibraryViewBody";
 import { libraryView, libraryViews, type LibraryViewId } from "../lib/libraryViews";
 import { DeckMatchFabs, FAB, FAB_PLAIN } from "../components/library/DeckMatchFabs";
 import { NamesQuickFilters } from "../components/NamesQuickFilters";
+import { PinnedCrateChips } from "../components/library/PinnedCrateChips";
 import { TagCloudBody, useTagList } from "../components/TagCloudBody";
 import FlowFinderPanel from "../components/FlowFinderPanel";
 import SimilarSoundPanel from "../components/SimilarSoundPanel";
@@ -147,6 +148,7 @@ export default function Library() {
   });
   const [drawer, setDrawer] = useState<"tags" | "flow" | "sound" | null>(null);
   const [crateRevision, setCrateRevision] = useState(0);
+  const [pinRevision, setPinRevision] = useState(0);
   // «Ομαδοποίηση»: the persisted choice; a failed first crate fetch falls back to «Καμία» here only.
   const [storedGroupBy, setStoredGroupBy] = usePref("libraryGroupBy");
   const [keyFormat] = usePref("keyFormat");
@@ -981,6 +983,7 @@ export default function Library() {
                   </SmartChip>
                 ))}
                 <NamesQuickFilters query={query} onApply={runQuery} />
+                <PinnedCrateChips query={query} onApply={runQuery} revision={pinRevision} />
         </section>
       )}
       <div ref={fabsRow} data-library-fabs className="relative flex w-full items-center justify-end gap-2">
@@ -1281,7 +1284,7 @@ export default function Library() {
               onOpen={runQuery}
               canSave={Boolean(query.trim())}
               onSave={saveCrate}
-              onChanged={bumpMembership}
+              onChanged={() => { bumpMembership(); setPinRevision(r => r + 1); }}
             />
             </GlassPanel>
           </TabsContent>
