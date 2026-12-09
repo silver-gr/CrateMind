@@ -7,7 +7,8 @@ The model is a transparent k-nearest-neighbours vote over the tracks he rated:
 - each present track with a sound vector is a point: its BPM in force (z-scored over those tracks; unknown is the
   mean) beside its sound (sound_similarity's scaled timbre and groove parts, reduced to `PCA_DIMS` principal
   components and scaled so the sound block weighs about one BPM standard deviation, `SOUND_SCALE`);
-- the distance to a track of the same artist (`tracks.artist_normalized`, never empty) is multiplied by `SAME_ARTIST`,
+- the distance to a track of the same artist (`tracks.artist_normalized`, never empty or a placeholder credit such as
+  «Unknown Artist») is multiplied by `SAME_ARTIST`,
   so the artist's own rated tracks count first;
 - the `K` nearest rated tracks vote with weight 1 / (`VOTE_EASE` + distance); the band with the most weight is the
   suggestion and its share of the weight is `confidence` (the page's «Πρόταση · 74%»). The share says how far the
@@ -86,6 +87,7 @@ def build_points(sp: sound_similarity.Space, bpms: dict[int, Optional[float]], a
 
 
 def _load(session: Session) -> Optional[Points]:
+    from .artist_intelligence import PLACEHOLDER_ARTISTS
     from .tempo import effective_bpm
 
     sp = sound_similarity.space(session)
@@ -96,7 +98,8 @@ def _load(session: Session) -> Optional[Points]:
     for track in session.exec(select(Track).where(Track.missing == False)).all():  # noqa: E712
         if track.id in wanted:
             bpms[track.id] = effective_bpm(track)
-            artists[track.id] = track.artist_normalized or ""
+            key = track.artist_normalized or ""
+            artists[track.id] = "" if key in PLACEHOLDER_ARTISTS else key   # «Unknown Artist» is no one artist
     return build_points(sp, bpms, artists)
 
 

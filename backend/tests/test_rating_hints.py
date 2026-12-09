@@ -117,3 +117,22 @@ def test_a_track_without_a_vector_or_a_small_library_gets_none(client):
         session.commit()
     assert client.get(f"/api/tracks/{ids[-1]}/rating-hints").json()["hints"] == {}   # too few ratings
     assert client.get(f"/api/tracks/{plain.id}/rating-hints").json()["hints"] == {}  # no vector
+
+
+def test_a_placeholder_credit_is_no_one_artist(db):
+    # Twenty «Unknown Artist» tracks rated band 1 must not pull a seed of that credit towards them.
+    rng = np.random.default_rng(4)
+    ids = []
+    for i in range(41):
+        track = Track(absolute_path=f"/x/{i}.wav", file_name=f"{i}.wav", bpm=145.0,
+                      artist_normalized="unknown artist" if i < 20 or i == 40 else f"act{i}")
+        db.add(track)
+        db.commit()
+        ids.append(track.id)
+        db.add(TrackSound(track_id=track.id, method=sf.METHOD, vector=_vec(rng, -1.0 if i < 20 else 1.0)))
+        if i < 40:
+            db.add(TrackDJProfile(track_id=track.id, darkness=2 if i < 20 else 8))
+    db.commit()
+    pts = rh._load(db)
+    assert pts.artist[pts.row[ids[40]]] == ""
+    assert rh.hints_for(db, ids[40])["darkness"]["band"] == 4
