@@ -1,5 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "../lib/api";
+import { TRACKS_REMOVED } from "../lib/libraryRemoval";
+import { EmptyLibraryGate } from "../components/EmptyLibrary";
 import type { CollectionGaps as Report, GapCell, GapTrack } from "../lib/types";
 import { GlassPanel } from "../components/ui/GlassPanel";
 import { SectionHeader } from "../components/ui/SectionHeader";
@@ -98,7 +100,7 @@ function Legend() {
   return (
     <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-cm-muted">
       <span className="inline-flex items-center gap-1.5"><span aria-hidden className="size-3 rounded-sm ring-2 ring-cm-cyan ring-inset" />Εδώ παίζεις πολύ</span>
-      <span className="inline-flex items-center gap-1.5"><span aria-hidden className="size-3 rounded-sm border border-dashed border-cm-amber" />Λίγα tracks εδώ, δίπλα σε γεμάτο κελί</span>
+      <span className="inline-flex items-center gap-1.5"><span aria-hidden className="size-3 rounded-sm border border-dashed border-cm-amber" />Λίγα κομμάτια εδώ, δίπλα σε γεμάτο κελί</span>
     </div>
   );
 }
@@ -112,7 +114,7 @@ function GapList({ cells, name, onShow }: { cells: GapCell[]; name: (row: string
         <li key={cellId(cell.row, cell.col)} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
           <span className="min-w-0 flex-1">
             <span className="font-medium text-cm-text">{name(cell.row, cell.col)}</span>
-            <span className="text-cm-muted"> · {cell.count === 0 ? "κανένα track" : tracksText(cell.count)}, δίπλα σε {name(cell.gap!.row, cell.gap!.col)} με {tracksText(cell.gap!.count)}</span>
+            <span className="text-cm-muted"> · {cell.count === 0 ? "κανένα κομμάτι" : tracksText(cell.count)}, δίπλα σε {name(cell.gap!.row, cell.gap!.col)} με {tracksText(cell.gap!.count)}</span>
           </span>
           {cell.count > 0 && (
             <Button size="xs" variant="outline" onClick={() => onShow(cell)}>Προβολή <ArrowRight aria-hidden /></Button>
@@ -123,10 +125,13 @@ function GapList({ cells, name, onShow }: { cells: GapCell[]; name: (row: string
   );
 }
 
-/** The first LIST_SHOWN rows of a list, and a button for the rest the report sent. */
+/** The first LIST_SHOWN rows of a list, and a button for the rest the report sent (which can be fewer than `total`). */
 export const LIST_SHOWN = 12;
 
-function TrackList({ tracks, detail, onOpen, empty }: { tracks: GapTrack[]; detail: (track: GapTrack) => ReactNode; onOpen: (id: number) => void; empty: string }) {
+/** The list's toggle: «Όλα τα 30», or «Τα πρώτα 60 από 240» when the report sent only the first ones. */
+export const moreText = (sent: number, total: number) => total > sent ? `Τα πρώτα ${sent} από ${total.toLocaleString("el-GR")}` : `Όλα τα ${sent}`;
+
+function TrackList({ tracks, total, detail, onOpen, empty }: { tracks: GapTrack[]; total: number; detail: (track: GapTrack) => ReactNode; onOpen: (id: number) => void; empty: string }) {
   const [all, setAll] = useState(false);
   if (!tracks.length) return <p className="text-sm text-cm-muted">{empty}</p>;
   const shown = all ? tracks : tracks.slice(0, LIST_SHOWN);
@@ -148,7 +153,7 @@ function TrackList({ tracks, detail, onOpen, empty }: { tracks: GapTrack[]; deta
     </ul>
     {tracks.length > LIST_SHOWN && (
       <Button size="xs" variant="ghost" className="mt-2" aria-expanded={all} onClick={() => setAll(value => !value)}>
-        {all ? "Λιγότερα" : `Όλα τα ${tracks.length}`}
+        {all ? "Λιγότερα" : moreText(tracks.length, total)}
       </Button>
     )}
     </>
@@ -201,12 +206,12 @@ export function CollectionGapsReport({ report, query, onQuery, onOpenTrack, now 
           Key και tempo
         </SectionHeader>
         <p className="mb-3 text-sm text-cm-muted">
-          Πόσα tracks έχεις σε κάθε key και ζώνη tempo. Ένα BPM κάτω από 100 μετράει διπλό. Γεμάτο κελί: από {km.busy} tracks· κενό: έως {km.thin}, δίπλα σε γεμάτο κελί ή κελί που παίζεις πολύ, ένα βήμα πιο πέρα στον τροχό (8A: 7A, 9A) στο ίδιο tempo.
+          Πόσα κομμάτια έχεις σε κάθε key και ζώνη tempo. Ένα BPM κάτω από 100 μετράει διπλό. Γεμάτο κελί: από {tracksText(km.busy)}· κενό: έως {km.thin}, δίπλα σε γεμάτο κελί ή κελί που παίζεις πολύ, ένα βήμα πιο πέρα στον τροχό (8A: 7A, 9A) στο ίδιο tempo.
         </p>
         {tempoCols.length ? (
           <GapGrid label="Tracks ανά key και tempo" rows={keyRows} cols={tempoCols} cells={keyCells} query={query} report={report} onQuery={onQuery}
             hue={ci => 200 + (ci / Math.max(1, tempoCols.length - 1)) * 90} />
-        ) : <p className="text-sm text-cm-muted">Κανένα track με key και BPM.</p>}
+        ) : <p className="text-sm text-cm-muted">Κανένα κομμάτι με key και BPM.</p>}
         <Legend />
         {(km.no_key > 0 || km.no_tempo > 0) && (
           <p className="mt-2 text-xs text-cm-muted">Εκτός χάρτη: {fmt(km.no_key)} χωρίς key, {fmt(km.no_tempo)} χωρίς BPM.</p>
@@ -221,12 +226,12 @@ export function CollectionGapsReport({ report, query, onQuery, onOpenTrack, now 
       <GlassPanel className="min-w-0 p-4 @xl/view:p-5">
         <SectionHeader right={<span className="text-xs text-cm-muted">{fmt(em.cells.filter(c => c.gap).length)} κενά</span>}>Ενέργεια και υποείδος</SectionHeader>
         <p className="mb-3 text-sm text-cm-muted">
-          Η ενέργεια που έχεις δώσει, ανά υποείδος (το δικό του ή το επιβεβαιωμένο είδος του καλλιτέχνη). Κενό: λίγα tracks σε μια ζώνη, δίπλα σε γεμάτη ζώνη του ίδιου υποείδους.
+          Η ενέργεια που έχεις δώσει, ανά υποείδος (το δικό του ή το επιβεβαιωμένο είδος του καλλιτέχνη). Κενό: λίγα κομμάτια σε μια ζώνη, δίπλα σε γεμάτη ζώνη του ίδιου υποείδους.
         </p>
         {energyRows.length ? (
           <GapGrid label="Tracks ανά υποείδος και ενέργεια" rows={energyRows} cols={energyCols} cells={energyCells} query={query} report={report} onQuery={onQuery}
             hue={ci => 120 + ci * 25} compact />
-        ) : <p className="text-sm text-cm-muted">Κανένα track με υποείδος.</p>}
+        ) : <p className="text-sm text-cm-muted">Κανένα κομμάτι με υποείδος.</p>}
         {(em.no_substyle > 0 || em.other_substyle > 0) && (
           <p className="mt-2 text-xs text-cm-muted">Εκτός χάρτη: {fmt(em.no_substyle)} χωρίς υποείδος{em.other_substyle > 0 ? `, ${fmt(em.other_substyle)} με άλλο υποείδος` : ""}.</p>
         )}
@@ -247,7 +252,7 @@ export function CollectionGapsReport({ report, query, onQuery, onOpenTrack, now 
           <p className="mb-3 text-sm text-cm-muted">
             {fmt(report.gems.total)} εγκεκριμένα και bangers που δεν έχεις παίξει {report.gems.days} μέρες ή ποτέ. Πρώτα τα bangers, μετά όσα έπαιζες πιο συχνά.
           </p>
-          <TrackList tracks={report.gems.tracks} onOpen={onOpenTrack} empty="Τα έχεις παίξει όλα πρόσφατα."
+          <TrackList tracks={report.gems.tracks} total={report.gems.total} onOpen={onOpenTrack} empty="Τα έχεις παίξει όλα πρόσφατα."
             detail={track => (
               <span className="flex flex-col items-end gap-0.5">
                 <StatusBadge status={track.status} />
@@ -260,9 +265,9 @@ export function CollectionGapsReport({ report, query, onQuery, onOpenTrack, now 
             <span className="inline-flex items-center gap-1.5"><Flame aria-hidden className="size-4 text-cm-amber" />Πολυπαιγμένα</span>
           </SectionHeader>
           <p className="mb-3 text-sm text-cm-muted">
-            {fmt(report.most_played.total)} tracks που έπαιξες σε {report.most_played.min_sessions} ή περισσότερα sessions τις τελευταίες {report.most_played.days} μέρες.
+            {tracksText(report.most_played.total)} που έπαιξες σε {report.most_played.min_sessions} ή περισσότερα sessions τις τελευταίες {report.most_played.days} μέρες.
           </p>
-          <TrackList tracks={report.most_played.tracks} onOpen={onOpenTrack} empty="Κανένα track σε περισσότερα από ένα session."
+          <TrackList tracks={report.most_played.tracks} total={report.most_played.total} onOpen={onOpenTrack} empty="Κανένα κομμάτι σε περισσότερα από ένα session."
             detail={track => (
               <span className="flex flex-col items-end gap-0.5">
                 <span className="font-semibold text-cm-text">{track.sessions} sessions</span>
@@ -297,6 +302,13 @@ export default function CollectionGaps({ query, onQuery, onOpenTrack }: LibraryV
     return () => controller.abort();
   }, [revision, query]);
 
+  // Rows of a removed track would open nothing, or another track once its id is given out again: count again.
+  useEffect(() => {
+    const again = () => setRevision(r => r + 1);
+    window.addEventListener(TRACKS_REMOVED, again);
+    return () => window.removeEventListener(TRACKS_REMOVED, again);
+  }, []);
+
   const scoped = query.trim() !== "";
   const cold = loading && report === null;
 
@@ -306,7 +318,7 @@ export default function CollectionGaps({ query, onQuery, onOpenTrack }: LibraryV
         className="mx-auto w-full max-w-7xl"
         title="Κενά συλλογής"
         count={report ? tracksText(report.total) : undefined}
-        subtitle={`Τα tracks που μπορείς να παίξεις (εγκεκριμένα, bangers, δοκιμή)${scoped ? " της αναζήτησης" : ""}: πού είναι λίγα και πού πολλά.${scoped && queryHasLimit(query) ? ` ${LIMIT_NOTE}` : ""}`}
+        subtitle={`Τα κομμάτια που μπορείς να παίξεις (εγκεκριμένα, bangers, δοκιμή)${scoped ? " της αναζήτησης" : ""}: πού είναι λίγα και πού πολλά.${scoped && queryHasLimit(query) ? ` ${LIMIT_NOTE}` : ""}`}
         actions={
           <Button variant="outline" size="sm" aria-label="Ανανέωση δεδομένων" disabled={loading} onClick={() => setRevision(r => r + 1)}>
             <RefreshCw aria-hidden="true" className={loading ? "motion-safe:animate-spin" : ""} /><span>Ανανέωση</span>
@@ -326,12 +338,17 @@ export default function CollectionGaps({ query, onQuery, onOpenTrack }: LibraryV
             </div>
           ) : cold ? (
             <LoadingLine label="Μέτρηση της συλλογής…" />
-          ) : report && report.total === 0 ? (
-            <EmptyState icon={ChartGridDots} title={scoped ? "Κανένα track για παίξιμο στην αναζήτηση" : "Κανένα track για παίξιμο ακόμη"}>
-              {scoped
-                ? "Άλλαξε ή καθάρισε την αναζήτηση. Ο χάρτης μετρά μόνο εγκεκριμένα, bangers και tracks σε δοκιμή."
-                : "Ο χάρτης μετρά τα εγκεκριμένα, τα bangers και τα tracks σε δοκιμή. Δώσε κατάσταση στα tracks σου στο «Αξιολόγηση» ή στα Αρχεία."}
+          ) : report && report.total === 0 && scoped ? (
+            <EmptyState icon={ChartGridDots} title="Κανένα κομμάτι για παίξιμο στην αναζήτηση">
+              Άλλαξε ή καθάρισε την αναζήτηση. Ο χάρτης μετρά μόνο εγκεκριμένα, bangers και κομμάτια σε δοκιμή.
             </EmptyState>
+          ) : report && report.total === 0 ? (
+            // No track at all: how to add music (the gate); tracks but none rated playable: how to rate them.
+            <EmptyLibraryGate>
+              <EmptyState icon={ChartGridDots} title="Κανένα κομμάτι για παίξιμο ακόμη">
+                Ο χάρτης μετρά τα εγκεκριμένα, τα bangers και τα κομμάτια σε δοκιμή. Δώσε κατάσταση στα κομμάτια σου στο «Αξιολόγηση» ή στα Αρχεία.
+              </EmptyState>
+            </EmptyLibraryGate>
           ) : report && (
             <CollectionGapsReport report={report} query={query} onQuery={onQuery} onOpenTrack={onOpenTrack} />
           )}

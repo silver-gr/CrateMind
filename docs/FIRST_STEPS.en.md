@@ -49,11 +49,12 @@ Later on:
 - **Views:** the switch above the list changes from «Tracks» to:
   - «Ενέργεια» (Energy; «Χάρτες ενέργειας», Energy maps): how many tracks you have in each band of energy and darkness,
   - «Αρμονία» (Harmony): how many tracks you have in each key and which keys go together,
+  - «Κενά» (Gaps; «Κενά συλλογής», Collection gaps): where the tracks you can play are few and where many, by key and tempo and by energy and sub-genre, with «Ξεχασμένα διαμάντια» (Forgotten gems) you have not played for a while and «Πολυπαιγμένα» (Most played),
   - «Δομή» (Structure; «Δομή και φράσεις», Structure and phrases): the map of each track (intro, drops, breaks, outro) and the mix points, with loading into a deck exactly there,
   - «Ονόματα» (Names): answers and corrections for the clean artist and title names, which change only what you see in the app (their switch is in Settings › «Metadata» › «Καθαρά ονόματα» (Clean names), off at the start),
   - «Διπλότυπα» (Duplicates): groups with the same track twice, with a suggestion of which one to keep. Nothing is deleted by itself.
 
-  The «Ενέργεια», «Αρμονία» and «Δομή» views count what the search shows; a click on a band or a key returns to the list with those tracks.
+  The «Ενέργεια», «Αρμονία», «Κενά» and «Δομή» views count what the search shows; a click on a band, a key or a cell returns to the list with those tracks.
 
 ## 4. Rating
 

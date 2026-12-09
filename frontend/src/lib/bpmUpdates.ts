@@ -81,16 +81,19 @@ export function bpmChangeText(action: BpmAction, before: number | null | undefin
   return `${what}: ${oneDecimal(before)} → ${oneDecimal(after)}`;
 }
 
-/** A `bpm:` filter can drop or gain a track whose BPM just changed, so the list must reload. */
+/** The fields that read a track's BPM: `bpm:`, and `tempo:` (the BPM folded into the psy octave). */
+const BPM_FIELDS = ["bpm", "tempo"];
+
+/** A `bpm:` or `tempo:` filter can drop or gain a track whose BPM just changed, so the list must reload. */
 export function queryHasBpmFilter(query: string): boolean {
-  return tokenizeQuery(query).some(token => token.field?.toLowerCase() === "bpm");
+  return tokenizeQuery(query).some(token => BPM_FIELDS.includes(token.field?.toLowerCase() ?? ""));
 }
 
-/** Whether a list under `query` must reload after an update of `fields`: a `bpm:` filter after a BPM change, a `key:`
- * filter after a key picked by hand (or its reset). */
+/** Whether a list under `query` must reload after an update of `fields`: a `bpm:` or `tempo:` filter after a BPM
+ * change, a `key:` filter after a key picked by hand (or its reset). */
 export function queryFollowsUpdate(query: string, fields: BpmFields): boolean {
-  const wanted = "key_manual" in fields ? "key" : "bpm";
-  return tokenizeQuery(query).some(token => token.field?.toLowerCase() === wanted);
+  const wanted = "key_manual" in fields ? ["key"] : BPM_FIELDS;
+  return tokenizeQuery(query).some(token => wanted.includes(token.field?.toLowerCase() ?? ""));
 }
 
 /** Button logic: one request at a time; a trigger while one is pending is ignored, a failure clears it.

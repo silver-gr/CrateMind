@@ -8,7 +8,8 @@ that are also *playable*: status approved, banger (`weapon`) or testing, and not
   bands from `BAND_START` to `BAND_END`, with one band below and one above. Whole-number bounds read as `bpm:` does:
   the band 140-144 is [139.5, 144.5).
 - Energy band (the five DJ bands, and no energy) x sub-genre (the pickable ones; the track's own sub-genre, else its
-  artist's confirmed genre, as the Library shows it).
+  artist's confirmed genre, as the Library shows it). A track lands in every row whose `substyle:` term matches it, the
+  way the search reads that term (a folded part of the name: «Hi-Tech » and «dark hi-tech» are hi-tech rows too).
 
 Every row, column and cell carries the search term that selects exactly its tracks, so a click in the view narrows the
 Library's search to the cell (`tests/test_collection_gaps.py` compares each cell's count with that search's).
@@ -24,7 +25,7 @@ sub-genre. `busy` is the BUSY_QUANTILE of those cells' non-empty counts (at leas
 
 The lists: «Ξεχασμένα διαμάντια» are the approved and banger tracks not played for `GEM_DAYS` days or never
 (`GEM_QUERY`, the same tracks), banger first, then the ones played most before, then the longest unplayed;
-«Πολυπαιγμένα» are the tracks played in at least `MOST_PLAYED_MIN_SESSIONS` sessions of the last `RECENT_DAYS` days.
+«Πολυπαιγμένα» are the playable tracks played in at least `MOST_PLAYED_MIN_SESSIONS` sessions of the last `RECENT_DAYS` days.
 A session is the history page's (`groupSessions` in frontend/src/lib/playHistory.ts): plays in start order, a new one
 when a play starts more than `SESSION_GAP_S` after the latest end so far (twin vectors:
 backend/tests/fixtures/twins/play_sessions.json).
@@ -45,11 +46,14 @@ from ..models import PlayEvent, Track, TrackDJProfile
 from . import search, taste_profile
 from .musical_key import ALL_CAMELOT
 from .sql_ids import ids_in
+from .text_fold import fold_text
 
 PLAYABLE_STATUSES = ("approved", "weapon", "testing")
 PLAYABLE_QUERY = "status:approved,weapon,testing -missing"
 GEM_DAYS = 90
 GEM_QUERY = f"status:approved,weapon not_recent:{GEM_DAYS} -missing"
+# GEM_QUERY without its `not_recent:` (which reads the clock): the report applies the days against its own `now`.
+GEM_SCOPE = "status:approved,weapon -missing"
 GEM_LIMIT = 60
 
 FOLD_BELOW = 100.0
@@ -129,11 +133,24 @@ def energy_term(band: int | str) -> str:
     return f"energy:{lo}-{taste_profile.band_value('energy', band)}"
 
 
+def _longer(substyle: str) -> list[str]:
+    return [other for other in SUBSTYLES if other != substyle and substyle in other]
+
+
 def substyle_term(substyle: str) -> str:
     """`substyle:` matches a part of the name, so a name that holds another one (full-on in morning-full-on) leaves
     the longer ones out."""
-    others = [other for other in SUBSTYLES if other != substyle and substyle in other]
-    return " ".join([f"substyle:{substyle}", *(f"-substyle:{other}" for other in others)])
+    return " ".join([f"substyle:{substyle}", *(f"-substyle:{other}" for other in _longer(substyle))])
+
+
+def substyle_rows(value: str | None) -> list[str]:
+    """The energy map's rows a track's sub-genre lands in: those whose `substyle_term` the search matches it with
+    (a folded part of the name, the longer names left out). None, one, or for a name such as «forest hi-tech», two."""
+    folded = fold_text(value or "")
+    if not folded:
+        return []
+    return [s for s in SUBSTYLES
+            if fold_text(s) in folded and not any(fold_text(other) in folded for other in _longer(s))]
 
 
 # --- the rules --------------------------------------------------------------
@@ -274,14 +291,17 @@ def collection_gaps(session: Session, q: str = "", now: datetime | None = None) 
         if key is not None and band is not None:
             key_counts[(key, band)] += 1
             key_plays[(key, band)] += plays
-        substyle = own if own and own.strip() else by_artist.get(artist or "")
+        # As the search's `substyle:` reads it: the track's own value when it is not empty (blanks included),
+        # else its artist's confirmed genre.
+        substyle = own if own else by_artist.get(artist or "")
+        landed = substyle_rows(substyle)
         if not substyle:
             no_substyle += 1
-        elif substyle not in SUBSTYLES:
+        elif not landed:
             other_substyle += 1
-        else:
-            energy_counts[(substyle, energy_band(energy))] += 1
-            energy_plays[(substyle, energy_band(energy))] += plays
+        for row in landed:
+            energy_counts[(row, energy_band(energy))] += 1
+            energy_plays[(row, energy_band(energy))] += plays
 
     def key_neighbours(cell):
         # Harmonic neighbours at the same tempo (a few BPM are a pitch-fader move, a key is not), one step round the
@@ -316,7 +336,7 @@ def collection_gaps(session: Session, q: str = "", now: datetime | None = None) 
         },
         "played_days": PLAYED_DAYS,
         "gems": _gems(session, q, now),
-        "most_played": _most_played(session, q, now),
+        "most_played": _most_played(session, set(track_ids), now),
         "elapsed_ms": round((time.perf_counter() - started) * 1000, 1),
     }
 
@@ -329,7 +349,8 @@ def _named(session: Session, tracks: list[Track]) -> dict[int, dict]:
 
 
 def _brief(row: dict, profile: TrackDJProfile | None) -> dict:
-    return {"id": row["id"], "artist": row.get("artist"), "title": row.get("title"),
+    # An untagged file is named by its file name, as the Library's table names it.
+    return {"id": row["id"], "artist": row.get("artist"), "title": row.get("title") or row.get("file_name"),
             "status": profile.personal_status if profile else None, "play_count": row.get("play_count") or 0,
             "last_played_at": row.get("last_played_at")}
 
@@ -340,13 +361,17 @@ def gem_order(status: str | None, play_count: int, last_played_jd: float | None,
 
 
 def _gems(session: Session, q: str, now: datetime) -> dict:
-    found = set(search.ids(session, GEM_QUERY))
+    # GEM_QUERY's tracks, with its `not_recent:` days counted from `now` (the search counts from the clock; the two
+    # agree whenever `now` is the present, as it is for the route).
+    scope = set(search.ids(session, GEM_SCOPE))
     if q.strip():
-        found &= set(search._within_ids(session, q))
-    rows = session.exec(
+        scope &= set(search._within_ids(session, q))
+    cutoff = _days_ago(now, GEM_DAYS)
+    rows = [row for row in session.exec(
         select(Track.id, TrackDJProfile.personal_status, Track.play_count, func.julianday(Track.last_played_at))
-        .join(TrackDJProfile, TrackDJProfile.track_id == Track.id).where(ids_in(Track.id, found))
-    ).all()
+        .join(TrackDJProfile, TrackDJProfile.track_id == Track.id).where(ids_in(Track.id, scope))
+    ).all() if row[3] is None or row[3] < cutoff]
+    found = {row[0] for row in rows}
     ranked = sorted(rows, key=lambda r: gem_order(r[1], r[2] or 0, r[3], r[0]))[:GEM_LIMIT]
     return {"total": len(found), "days": GEM_DAYS, "query": GEM_QUERY, "tracks": _tracks(session, [r[0] for r in ranked])}
 
@@ -360,17 +385,24 @@ def _tracks(session: Session, ids: list[int], extra: dict[int, dict] | None = No
     return [{**_brief(named[i], profiles.get(i)), **(extra or {}).get(i, {})} for i in ids if i in named]
 
 
-def _most_played(session: Session, q: str, now: datetime) -> dict:
-    start = func.julianday(PlayEvent.played_at)
-    end = func.coalesce(func.julianday(PlayEvent.ended_at),
-                        start + func.coalesce(PlayEvent.played_seconds, 0) / _DAY_S)
-    plays = session.exec(
-        select(PlayEvent.id, PlayEvent.track_id, start, end).where(start >= _days_ago(now, RECENT_DAYS))).all()
-    sessions = sessions_by_track((pid, tid, s * _DAY_S, e * _DAY_S) for pid, tid, s, e in plays if s is not None)
-    scope = set(search.ids(session, "-missing"))
-    if q.strip():
-        scope &= set(search._within_ids(session, q))
-    counts = Counter(tid for _pid, tid, s, _e in plays if s is not None)
+def _seconds(moment: datetime) -> float:
+    """A stored time in seconds since 1970. Stored times are UTC without an offset. Not through SQLite's julianday:
+    a day count near 2.46e6 turned into seconds is off by about 3e-5 s, which split a break of exactly 30 minutes."""
+    return (moment if moment.tzinfo else moment.replace(tzinfo=UTC)).timestamp()
+
+
+def _most_played(session: Session, scope: set[int], now: datetime) -> dict:
+    rows = session.exec(
+        select(PlayEvent.id, PlayEvent.track_id, PlayEvent.played_at, PlayEvent.ended_at, PlayEvent.played_seconds)
+        .where(func.julianday(PlayEvent.played_at) >= _days_ago(now, RECENT_DAYS))).all()
+    plays = []
+    for pid, tid, played_at, ended_at, played_seconds in rows:
+        if played_at is None:
+            continue
+        start = _seconds(played_at)
+        plays.append((pid, tid, start, _seconds(ended_at) if ended_at else start + (played_seconds or 0)))
+    sessions = sessions_by_track(plays)
+    counts = Counter(tid for _pid, tid, _s, _e in plays)
     chosen = sorted((tid for tid, n in sessions.items() if n >= MOST_PLAYED_MIN_SESSIONS and tid in scope),
                     key=lambda tid: (-sessions[tid], -counts[tid], tid))
     extra = {tid: {"sessions": sessions[tid], "recent_plays": counts[tid]} for tid in chosen}

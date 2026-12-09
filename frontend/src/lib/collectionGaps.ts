@@ -62,21 +62,22 @@ export function rankedGaps(map: Pick<GapMap<unknown, unknown>, "cells">, limit =
     .slice(0, limit);
 }
 
-/** «1 track», «9 tracks». */
-export const tracksText = (n: number) => `${n.toLocaleString("el-GR")} ${n === 1 ? "track" : "tracks"}`;
+/** «1 κομμάτι», «9 κομμάτια» (a count says «κομμάτια»). */
+export const tracksText = (n: number) => `${n.toLocaleString("el-GR")} ${n === 1 ? "κομμάτι" : "κομμάτια"}`;
 
 /** What a cell says in its tooltip and to a screen reader. */
 export function cellText(where: string, cell: GapCell | undefined, near?: string): string {
   const count = cell?.count ?? 0;
-  const parts = [`${where}: ${count === 0 ? "κανένα track" : tracksText(count)}`];
+  const parts = [`${where}: ${count === 0 ? "κανένα κομμάτι" : tracksText(count)}`];
   if (cell?.core) parts.push(`εδώ παίζεις πολύ (${cell.plays} παιξίματα)`);
-  if (cell?.gap) parts.push(`λίγα tracks εδώ, δίπλα σε ${near ?? cell.gap.row} με ${tracksText(cell.gap.count)}`);
+  if (cell?.gap) parts.push(`λίγα κομμάτια εδώ, δίπλα σε ${near ?? cell.gap.row} με ${tracksText(cell.gap.count)}`);
   return parts.join(" · ");
 }
 
 const DAY_MS = 86_400_000;
 
-/** «ποτέ», «σήμερα», «πριν 12 μέρες», «πριν 4 μήνες», «πριν 2 χρόνια». The backend sends UTC without an offset. */
+/** «ποτέ», «σήμερα», «πριν 12 μέρες», «πριν 4 μήνες», «πριν 2 χρόνια» (never «1 μήνες»: from 60 days the months start
+ *  at 2, from 730 the years). The backend sends UTC without an offset. */
 export function sinceText(iso: string | null | undefined, now = Date.now()): string {
   if (!iso) return "ποτέ";
   const at = Date.parse(/(Z|[+-]\d\d:?\d\d)$/.test(iso) ? iso : `${iso}Z`);
@@ -84,6 +85,6 @@ export function sinceText(iso: string | null | undefined, now = Date.now()): str
   const days = Math.max(0, Math.floor((now - at) / DAY_MS));
   if (days === 0) return "σήμερα";
   if (days < 60) return days === 1 ? "πριν 1 μέρα" : `πριν ${days} μέρες`;
-  if (days < 730) return `πριν ${Math.floor(days / 30.44)} μήνες`;
-  return `πριν ${Math.floor(days / 365.25)} χρόνια`;
+  if (days < 730) return `πριν ${Math.max(2, Math.floor(days / 30.44))} μήνες`;
+  return `πριν ${Math.max(2, Math.floor(days / 365.25))} χρόνια`;
 }

@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
-import { CollectionGapsReport } from "../src/pages/CollectionGaps";
+import { CollectionGapsReport, moreText } from "../src/pages/CollectionGaps";
+import { queryFollowsUpdate, queryHasBpmFilter } from "../src/lib/bpmUpdates";
+import { toggleTerms } from "../src/lib/libraryExtras";
 import {
   cellQuery, cellText, energyColLabel, heat, keyRowsInOrder, rankedGaps, shownTempoCols, sinceText, tempoLabel,
 } from "../src/lib/collectionGaps";
@@ -18,7 +20,8 @@ test("sessions follow the vectors the backend reads too", () => {
   };
   expect(data.cases.length).toBeGreaterThan(0);
   for (const item of data.cases) {
-    const sessions = groupSessions(item.plays, data.gap_minutes * 60_000).reverse().map(s => s.plays.map(p => p.id));
+    // With the default gap, the one the history page uses (usePlayHistoryList calls groupSessions without one).
+    const sessions = groupSessions(item.plays).reverse().map(s => s.plays.map(p => p.id));
     expect(sessions, item.name).toEqual(item.sessions);
   }
   // The backend's gap is the same 30 minutes.
@@ -69,8 +72,8 @@ test("heat, the ranked gaps, a cell's words and its search", () => {
   ];
   expect(rankedGaps({ cells: gaps }).map(cell => cell.row)).toEqual(["4A", "1A"]);
   expect(rankedGaps({ cells: gaps }, 1)).toHaveLength(1);
-  expect(cellText("8A · 180–184 BPM", gaps[2])).toBe("8A · 180–184 BPM: 5 tracks · εδώ παίζεις πολύ (9 παιξίματα)");
-  expect(cellText("4A · x", gaps[1], "5A · x")).toBe("4A · x: κανένα track · λίγα tracks εδώ, δίπλα σε 5A · x με 12 tracks");
+  expect(cellText("8A · 180–184 BPM", gaps[2])).toBe("8A · 180–184 BPM: 5 κομμάτια · εδώ παίζεις πολύ (9 παιξίματα)");
+  expect(cellText("4A · x", gaps[1], "5A · x")).toBe("4A · x: κανένα κομμάτι · λίγα κομμάτια εδώ, δίπλα σε 5A · x με 12 κομμάτια");
   expect(cellQuery({ query: "status:approved,weapon,testing -missing" }, "key:8A", "tempo:180-184"))
     .toBe("status:approved,weapon,testing -missing key:8A tempo:180-184");
 });
@@ -83,6 +86,22 @@ test("how long ago, in Greek", () => {
   expect(sinceText("2026-11-01T12:00:00Z", now)).toBe("πριν 38 μέρες");
   expect(sinceText("2026-06-01T12:00:00Z", now)).toBe("πριν 6 μήνες");
   expect(sinceText("2023-01-01T00:00:00Z", now)).toBe("πριν 3 χρόνια");
+  // Never «1 μήνες» or «1 χρόνια», and never back in time from one day to the next.
+  const ago = (days: number) => sinceText(new Date(now - days * 86_400_000).toISOString(), now);
+  expect([59, 60, 61, 729, 730, 731].map(ago)).toEqual(
+    ["πριν 59 μέρες", "πριν 2 μήνες", "πριν 2 μήνες", "πριν 23 μήνες", "πριν 2 χρόνια", "πριν 2 χρόνια"]);
+});
+
+test("a tempo: filter follows a BPM change, and a deck chip replaces it", () => {
+  expect(queryHasBpmFilter("status:approved tempo:180-184")).toBe(true);
+  expect(queryFollowsUpdate("key:8A tempo:180-184", { bpm: 182 })).toBe(true);
+  expect(queryFollowsUpdate("tempo:180-184", { key_manual: "8A" })).toBe(false);
+  expect(toggleTerms("key:8A tempo:180-184", ["bpm:144-150", "key:8A,9A,8B"])).toBe("bpm:144-150 key:8A,9A,8B");
+});
+
+test("a capped list says it holds the first ones", () => {
+  expect(moreText(30, 30)).toBe("Όλα τα 30");
+  expect(moreText(60, 240)).toBe("Τα πρώτα 60 από 240");
 });
 
 const REPORT: CollectionGaps = {
@@ -138,9 +157,9 @@ test("the report draws both maps, the gaps and the two lists", () => {
   expect(html).toContain(">185–189<");
   expect(html).not.toContain(">175–179<");
   // A cell with tracks is a button named by what it holds; the played-most one is outlined, a gap is marked.
-  expect(html).toContain('aria-label="8A · 180–184 BPM: 9 tracks · εδώ παίζεις πολύ (16 παιξίματα)"');
-  expect(html).toContain('aria-label="9A · 180–184 BPM: 1 track · λίγα tracks εδώ, δίπλα σε 8A · 180–184 BPM με 9 tracks"');
-  expect(html).toContain('role="img" title="7A · 180–184 BPM: κανένα track');
+  expect(html).toContain('aria-label="8A · 180–184 BPM: 9 κομμάτια · εδώ παίζεις πολύ (16 παιξίματα)"');
+  expect(html).toContain('aria-label="9A · 180–184 BPM: 1 κομμάτι · λίγα κομμάτια εδώ, δίπλα σε 8A · 180–184 BPM με 9 κομμάτια"');
+  expect(html).toContain('role="img" title="7A · 180–184 BPM: κανένα κομμάτι');
   expect(html.match(/data-core-cell=""/g)).toHaveLength(2);
   expect(html.match(/data-gap-cell=""/g)).toHaveLength(3);
   // The minor keys come before the major ones.
@@ -172,5 +191,8 @@ test("the view reads the Library's search and says when a limit: is in it", () =
   expect(source).toContain("api.collectionGaps(controller.signal, query)");
   expect(source).toContain("queryHasLimit(query)");
   expect(source).toContain("narrowQuery(query, cellQuery(report, row.term, col.term))");
+  // It follows a removal, and an empty library gets the first-run notices.
+  expect(source).toContain("addEventListener(TRACKS_REMOVED");
+  expect(source).toContain("<EmptyLibraryGate>");
   expect(read("../src/lib/api.ts")).toContain("/tracks/collection-gaps");
 });

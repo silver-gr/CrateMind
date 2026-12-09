@@ -198,9 +198,7 @@ def test_the_maps_count_only_the_playable_tracks(db):
     assert em["no_substyle"] == 4  # slow, fast, nokey, nobpm
 
 
-def test_every_cell_term_selects_exactly_its_tracks(db):
-    _library(db)
-    report = cg.collection_gaps(db, "", NOW)
+def _check_cell_terms(db, report):
     cols = {c["id"]: c["term"] for c in report["key_map"]["cols"]}
     checked = 0
     for cell in report["key_map"]["cells"]:
@@ -214,6 +212,27 @@ def test_every_cell_term_selects_exactly_its_tracks(db):
         assert search.count(db, term) == cell["count"], cell
         checked += 1
     assert checked >= 10
+
+
+def test_every_cell_term_selects_exactly_its_tracks(db):
+    _library(db)
+    _check_cell_terms(db, cg.collection_gaps(db, "", NOW))
+
+
+def test_odd_sub_genre_values_land_where_the_search_finds_them(db):
+    ids = _library(db)
+    odd = {name: _add(db, name, substyle=value, energy=8) for name, value in (
+        ("cased", "Hi-Tech"), ("padded", " hi-tech "), ("longer", "dark hi-tech"), ("two", "forest hi-tech"),
+        ("unknown", "minimal techno"))}
+    blank = _add(db, "blank", substyle="   ", energy=8, artist="Forest Act")  # a blank own value: no artist fallback
+    report = cg.collection_gaps(db, "", NOW)
+    _check_cell_terms(db, report)
+    assert _cell(report, "energy_map", "hi-tech", 4)["count"] == 8 + 4  # cased, padded, longer, two
+    assert _cell(report, "energy_map", "forest", 4)["count"] == 1  # two
+    assert report["energy_map"]["other_substyle"] == 2  # unknown, blank
+    assert cg.substyle_rows("Morning-Full-On") == ["morning-full-on"]
+    assert cg.substyle_rows("   ") == [] and cg.substyle_rows(None) == []
+    assert ids and odd and blank
 
 
 def test_the_busy_cell_is_played_most_and_its_thin_neighbour_is_a_gap(db):
@@ -239,16 +258,36 @@ def test_the_report_follows_the_search(db):
 
 
 def test_gems_are_the_ready_filters_tracks(db):
-    ids = _library(db)
-    report = cg.collection_gaps(db, "", NOW)
-    gems = report["gems"]
+    _library(db)
+    # Counted from the present, the report's gems are exactly the ready filter's (whose `not_recent:` reads the clock).
+    gems = cg.collection_gaps(db, "", datetime.now(UTC))["gems"]
     expected = set(search.ids(db, cg.GEM_QUERY))
     assert gems["total"] == len(expected)
     assert {t["id"] for t in gems["tracks"]} == expected
-    assert ids["thin"] in expected and ids["busy0"] not in expected and ids["testing"] not in expected
-    assert ids["missing"] not in expected
+    assert cg.GEM_QUERY.replace(f" not_recent:{cg.GEM_DAYS}", "") == cg.GEM_SCOPE
+
+
+def test_gems_count_their_days_from_the_reports_now(db):
+    ids = _library(db)
+    gems = cg.collection_gaps(db, "", NOW)["gems"]
+    expected = {ids[name] for name in ("thin", "half", "morning", "slow", "fast", "nokey", "nobpm", "byartist")}
+    assert {t["id"] for t in gems["tracks"]} == expected and gems["total"] == len(expected)
     # All approved and never played but one, played 200 days ago: it comes first.
     assert gems["tracks"][0]["id"] == ids["thin"]
+    # A hundred days on, the bangers last played five days before NOW are gems too, and come first.
+    later = cg.collection_gaps(db, "", NOW + timedelta(days=100))["gems"]
+    assert {t["id"] for t in later["tracks"]} == expected | {ids[f"busy{n}"] for n in range(8)}
+    assert later["tracks"][0]["status"] == "weapon"
+
+
+def test_an_untagged_file_is_named_by_its_file_name(db):
+    ids = _library(db)
+    track = db.get(Track, ids["thin"])
+    track.title, track.file_name = "", "thin.wav"
+    db.add(track)
+    db.commit()
+    gems = cg.collection_gaps(db, "", NOW)["gems"]
+    assert next(t for t in gems["tracks"] if t["id"] == ids["thin"])["title"] == "thin.wav"
 
 
 def test_most_played_counts_sessions_of_the_last_days(db):
@@ -263,6 +302,41 @@ def test_most_played_counts_sessions_of_the_last_days(db):
     assert narrowed["most_played"]["total"] == 0
 
 
+def test_most_played_lists_only_playable_tracks(db):
+    ids = _library(db)
+    for name in ("retired", "avoid"):
+        for days in (3, 30):
+            db.add(PlayEvent(track_id=ids[name], played_at=NOW - timedelta(days=days),
+                             ended_at=NOW - timedelta(days=days) + timedelta(minutes=6), played_seconds=360, deck="A"))
+    db.commit()
+    chosen = {t["id"] for t in cg.collection_gaps(db, "", NOW)["most_played"]["tracks"]}
+    assert chosen == {ids[f"busy{n}"] for n in range(8)}
+
+
+def test_a_break_of_exactly_the_gap_stays_one_session_through_the_database(db):
+    # Stored times, read back through the database: SQLite's julianday turned into seconds split 306 of the 1,380
+    # minute-aligned 30-minute breaks of a day (20:10 then 20:40 among them).
+    track = _add(db, "evening", status="weapon")
+    other = _add(db, "other", status="weapon")
+    day = NOW.replace(hour=0, minute=0) - timedelta(days=2)
+    for minute in range(0, 1380, 7):
+        start = day + timedelta(minutes=minute)
+        db.add(PlayEvent(track_id=track, played_at=start, ended_at=start, played_seconds=0, deck="A"))
+    db.commit()
+    most = cg.collection_gaps(db, "", NOW)["most_played"]
+    assert all(t["id"] != track for t in most["tracks"])  # never two sessions: each break is 7 minutes
+    first = day - timedelta(days=1) + timedelta(minutes=5)  # 00:05 then 00:35: one of the pairs julianday split
+    for start in (first, first + timedelta(minutes=30)):
+        db.add(PlayEvent(track_id=other, played_at=start, ended_at=start, played_seconds=0, deck="A"))
+    db.commit()
+    assert all(t["id"] != other for t in cg.collection_gaps(db, "", NOW)["most_played"]["tracks"])
+    for minute in range(1380):
+        a = day + timedelta(minutes=minute)
+        b = a + timedelta(minutes=30)
+        assert cg.sessions_by_track([(1, 1, cg._seconds(a.replace(tzinfo=None)), cg._seconds(a.replace(tzinfo=None))),
+                                     (2, 1, cg._seconds(b.replace(tzinfo=None)), cg._seconds(b))]) == {1: 1}
+
+
 def test_tempo_token_folds_half_time_and_keeps_whole_number_edges(db):
     ids = _library(db)
     found = set(search.ids(db, "tempo:180-184"))
@@ -273,6 +347,16 @@ def test_tempo_token_folds_half_time_and_keeps_whole_number_edges(db):
     assert ids["slow"] not in set(search.ids(db, "tempo:130+"))
     assert ids["nobpm"] in set(search.ids(db, "-tempo:100+"))
     assert ids["half"] in set(search.ids(db, "tempo:182"))
+
+
+def test_tempo_token_edges_are_the_bands_edges_for_fractional_bpms(db):
+    # The view's band of a BPM and the band's term must agree on every edge, the folded half-time ones included.
+    edges = (129.49, 129.5, 134.49, 134.5, 144.49, 144.5, 219.49, 219.5, 99.9, 100.0, 64.74, 64.75, 72.25)
+    ids = {bpm: _add(db, f"edge{bpm}", bpm=bpm) for bpm in edges}
+    bands = cg.tempo_bands()
+    for bpm, track_id in ids.items():
+        holding = [band["id"] for band in bands if track_id in set(search.ids(db, band["term"]))]
+        assert holding == [cg.tempo_band(bpm)], bpm
 
 
 def test_route_answers_the_report_and_writes_nothing(client):
