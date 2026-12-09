@@ -92,6 +92,7 @@ describe("a removed track's id can be given to another file", () => {
     for (const forget of ["forgetTrackCues", "forgetDownbeats", "forgetBeatGrids", "forgetStructures", "forgetGridMeasured", "forgetArtwork"]) {
       expect(module).toContain(`${forget}(trackIds);`);
     }
+    expect(module).toContain("forgetCueBatchTracks(trackIds);");
     expect(source("lib/trackCues.ts")).toContain("for (const id of trackIds) stores.delete(id);");
     expect(source("lib/trackDownbeat.ts")).toContain("for (const id of trackIds) stores.delete(id);");
     expect(source("lib/beatGrid.ts")).toContain("for (const id of trackIds) dtoCache.delete(id);");

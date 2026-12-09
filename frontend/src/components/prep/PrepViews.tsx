@@ -3,11 +3,14 @@
 import { useEffect, useMemo, useRef, type MouseEvent } from "react";
 import { StructureMap } from "../StructureMap";
 import { Button } from "../ui/button";
+import { CountText } from "../ui/CountText";
 import { Keys } from "../ui/KeyboardHint";
 import { LoadingLine } from "../ui/LoadingLine";
 import { SmartChip } from "../ui/SmartChip";
+import { StatusMark } from "../ui/StatusMark";
 import { barIndexAt, beatPosition, timeAtBeat, type BeatGrid } from "../../lib/beatGrid";
 import { cn } from "../../lib/cn";
+import { batchProgressText, cuesInTracks } from "../../lib/cueBatch";
 import { Check, CircleDashed, SkipForward } from "../../lib/icons";
 import { trackLine } from "../../lib/menus/trackMenu";
 import { firstBassTime, PREP_KEYS, PREP_MAX, type BarState, type PrepAction, type PrepNeeds, type PrepSession } from "../../lib/prepQueue";
@@ -242,6 +245,36 @@ function BarRuler({ grid, refS, bassS, duration, uncertain }: { grid: BeatGrid; 
         <span aria-hidden className="absolute inset-y-0 w-0.5 bg-cm-cyan" style={{ left: x(bassS) }}>
           <span className="absolute bottom-0.5 left-1.5 text-2xs text-cm-cyan">μπάσο</span>
         </span>
+      )}
+    </div>
+  );
+}
+
+/**
+ * «Κράτα τα cues όλης της λίστας…»: the batch's progress with «Διακοπή» (the count and the write), or the last batch of
+ * the app's run with «Αναίρεση». Nothing while neither exists.
+ */
+export function PrepBatchBar({ progress, last, onStop, onUndo }: {
+  progress: { phase: "count" | "write" | "undo"; done: number; total: number } | null;
+  last: { title: string; cues: number; tracks: number } | null;
+  onStop(): void; onUndo(): void;
+}) {
+  if (!progress && !last) return null;
+  return (
+    <div data-prep-batch role="status" aria-live="polite" className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-cm-border px-6 py-2 text-ui">
+      {progress ? (
+        <>
+          <StatusMark size={14} status="running" progress={progress.total > 0 ? progress.done / progress.total : null} srText="" />
+          <span className="text-cm-text">{batchProgressText(progress.phase, progress.done, progress.total)}</span>
+          {progress.phase !== "undo" && <Button type="button" onMouseDown={keepFocus} size="xs" variant="outline" onClick={onStop}>Διακοπή</Button>}
+        </>
+      ) : last && (
+        <>
+          <span className="text-cm-text">Τελευταίο μαζικό κράτημα</span>
+          <span className="min-w-0 truncate text-cm-muted">{last.title}</span>
+          <CountText text={cuesInTracks(last.cues, last.tracks)} />
+          <Button type="button" onMouseDown={keepFocus} size="xs" variant="outline" onClick={onUndo}>Αναίρεση</Button>
+        </>
       )}
     </div>
   );

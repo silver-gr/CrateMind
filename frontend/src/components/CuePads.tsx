@@ -84,13 +84,15 @@ export function CuePads({ deck, trackId, state, slots, canCapture, canSeek, onCa
       <div className={PAD_GRID} role="group" aria-label="Cue pads 1–8">
         {slots.map((_, index) => {
           const { cue, ghost, pending } = padAt(index);
+          // A cue's own name, shown on the pad face in place of its millisecond line.
+          const name = cue?.label?.trim() || null;
           return (
             <div key={index} data-cue-id={cue?.id} data-cue-number={index + 1} style={{ "--pad-color": cueColor(index + 1).colorValue } as React.CSSProperties}
               className={cn("group/pad relative isolate rounded-lg", compact && "@container/pad",
                 " border border-[var(--pad-color)]/40 bg-cm-panel-2 shadow-[0_3px_0_color-mix(in_srgb,var(--pad-color)_25%,var(--color-cm-panel)),0_5px_9px_#0002] transition-[opacity,box-shadow]", ghost ? "border-dashed opacity-65 hover:opacity-90" : !cue && "opacity-45 hover:opacity-80")}>
               <button data-cue-pad type="button" data-cue-ghost={ghost ? "" : undefined} disabled={pending || (cue || ghost ? !canSeek : !canCapture || !state.loaded)}
-                aria-label={cue ? `Pad ${index + 1}: ${CUE_KIND_LABELS[cue.kind]} ${formatCueTime(cue.position_ms)}` : ghost ? `Pad ${index + 1}: ${suggestionTitle(ghost)}` : `Ανάθεση pad ${index + 1} στο τρέχον σημείο`}
-                title={cue ? `${cue.label || CUE_KIND_LABELS[cue.kind]} · πλήκτρο ${index + 1}` : ghost ? suggestionTitle(ghost) : "Πάτησε για cue στο τρέχον σημείο"}
+                aria-label={cue ? `Pad ${index + 1}: ${CUE_KIND_LABELS[cue.kind]} ${formatCueTime(cue.position_ms)}${name ? ` · ${name}` : ""}` : ghost ? `Pad ${index + 1}: ${suggestionTitle(ghost)}` : `Ανάθεση pad ${index + 1} στο τρέχον σημείο`}
+                title={cue ? name ? `${name} · ${formatCueTime(cue.position_ms)} · πλήκτρο ${index + 1}` : `${CUE_KIND_LABELS[cue.kind]} · πλήκτρο ${index + 1}` : ghost ? suggestionTitle(ghost) : "Πάτησε για cue στο τρέχον σημείο"}
                 onClick={event => {
                   // A Control-click is the Mac's right-click: it opens the pad's menu and never presses the pad.
                   if (event.ctrlKey) return;
@@ -104,7 +106,12 @@ export function CuePads({ deck, trackId, state, slots, canCapture, canSeek, onCa
                   compact && "p-1 @max-4xl/player:p-1")}>
                 {compact ? <>
                   <span className="text-[clamp(11px,26cqw,19px)] font-bold leading-none">{index + 1}</span>
-                  {cue ? (
+                  {cue && name ? (
+                    <span className="cm-pad-ink flex max-w-full flex-col items-start gap-px leading-none">
+                      <span className="max-w-full truncate text-[clamp(7px,17cqw,10px)]">{name}</span>
+                      <span className="font-mono text-[clamp(9px,26cqw,17px)] tracking-tighter tabular-nums">{formatCueTime(cue.position_ms).split(".")[0]}</span>
+                    </span>
+                  ) : cue ? (
                     <span className="cm-pad-ink flex flex-col items-start gap-px whitespace-nowrap font-mono leading-none tabular-nums">
                       <span className="text-[clamp(10px,31cqw,23px)] tracking-tighter">{formatCueTime(cue.position_ms).split(".")[0]}</span>
                       <span className="text-[clamp(8px,22cqw,15px)] tracking-tight opacity-60">.{formatCueTime(cue.position_ms).split(".")[1]}</span>
@@ -118,7 +125,7 @@ export function CuePads({ deck, trackId, state, slots, canCapture, canSeek, onCa
                     <Plus aria-hidden className="size-[clamp(12px,28cqw,22px)] opacity-0 transition-opacity duration-150 group-hover/pad:opacity-100 group-focus-within/pad:opacity-100" />
                   )}
                 </> : <>
-                <span className="max-w-full truncate pr-4 text-2xs font-bold leading-none">{index + 1}<span className="ml-1 text-[8px] font-medium">{cue ? cue.kind !== "cue" ? CUE_KIND_LABELS[cue.kind] : "" : ghost ? ghost.label : "+"}</span></span>
+                <span className="max-w-full truncate pr-4 text-2xs font-bold leading-none">{index + 1}<span className="ml-1 text-[8px] font-medium">{cue ? (cue.kind !== "cue" ? CUE_KIND_LABELS[cue.kind] : name ?? "") : ghost ? ghost.label : "+"}</span></span>
                 {ghost && <span className="font-mono text-legend leading-none text-cm-muted tabular-nums @max-4xl/player:text-[8px]">{formatClock(ghost.time_s)}</span>}
                 {cue && <span className="cm-pad-ink font-mono text-legend leading-none tabular-nums @max-4xl/player:text-[8px]">{formatCueTime(cue.position_ms)}</span>}
                 </>}

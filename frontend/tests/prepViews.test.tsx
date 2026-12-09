@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
-import { BAR_TEXT, PrepList, PrepTrackView, type PrepTrackViewProps } from "../src/components/prep/PrepViews";
+import { BAR_TEXT, PrepBatchBar, PrepList, PrepTrackView, type PrepTrackViewProps } from "../src/components/prep/PrepViews";
 import { TooltipProvider } from "../src/components/ui/tooltip";
 import type { BeatGrid } from "../src/lib/beatGrid";
 import { advance, prepNeeds, startSession } from "../src/lib/prepQueue";
@@ -137,5 +137,35 @@ describe("the walk's list", () => {
     expect(out.match(/aria-current="true"/g)).toHaveLength(1);
     expect(out).not.toContain("Μόνο τα πρώτα");
     expect(renderToString(<PrepList tracks={tracks} session={session} cut onPick={() => {}} />)).toContain("Μόνο τα πρώτα 500 κομμάτια");
+  });
+});
+
+describe("the batch bar («Κράτα τα cues όλης της λίστας…»)", () => {
+  const bar = (props: Partial<Parameters<typeof PrepBatchBar>[0]>) =>
+    renderToString(<PrepBatchBar progress={null} last={null} onStop={() => {}} onUndo={() => {}} {...props} />);
+  test("nothing while there is neither a batch nor a last one", () => {
+    expect(bar({})).toBe("");
+  });
+  test("each phase with its line; «Διακοπή» only for the count and the write", () => {
+    const count = bar({ progress: { phase: "count", done: 120, total: 468 } });
+    expect(count).toContain("Έλεγχος 120 από 468…");
+    expect(count).toContain("Διακοπή");
+    expect(count).toContain('role="status"');
+    expect(count).toContain("data-prep-batch");
+    const write = bar({ progress: { phase: "write", done: 40, total: 61 }, last: { title: "Set «X»", cues: 3, tracks: 1 } });
+    expect(write).toContain("Αποθήκευση 40 από 61…");
+    expect(write).toContain("Διακοπή");
+    expect(write).not.toContain("Αναίρεση</button>");
+    const undo = bar({ progress: { phase: "undo", done: 10, total: 61 } });
+    expect(undo).toContain("Αναίρεση 10 από 61…");
+    expect(undo).not.toContain("Διακοπή");
+  });
+  test("the last batch of the run with «Αναίρεση»", () => {
+    const out = bar({ last: { title: "Set «Friday 2026»", cues: 212, tracks: 61 } });
+    expect(out).toContain("Τελευταίο μαζικό κράτημα");
+    expect(out).toContain("Set «Friday 2026»");
+    expect(out.replace(/<[^>]+>/g, "")).toContain("212 cues σε 61 κομμάτια");
+    expect(out).toContain("Αναίρεση</button>");
+    expect(bar({ last: { title: "Επιλογή", cues: 1, tracks: 1 } }).replace(/<[^>]+>/g, "")).toContain("1 cue σε 1 κομμάτι");
   });
 });

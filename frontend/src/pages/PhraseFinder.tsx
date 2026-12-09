@@ -16,6 +16,7 @@ import { AudioWaveform, Search } from "../lib/icons";
 import { useTrackMenu } from "../lib/menus/useTrackMenu";
 import { deckTransportOf } from "../lib/mix/deckTransport";
 import { usePlayer, type DeckId } from "../lib/player";
+import { useCueRules } from "../lib/padGhosts";
 import { usePref } from "../lib/prefs";
 import { effectiveBpm } from "../lib/tempo";
 import { useDownbeat } from "../lib/trackDownbeat";
@@ -98,13 +99,14 @@ export default function PhraseFinder({ rows, rowsLoading, onQuery, onOpenTrack }
 
   // «Προτεινόμενα cues από τη δομή»: the points a deck would suggest, on the grid a deck would build (asked for only with the switch on).
   const [suggest] = usePref("cueSuggestions");
+  const rules = useCueRules();
   const gridDto = useBeatGridDto(suggest ? selectedId : null);
   const userDownbeat = useDownbeat(suggest ? selectedId : null).value;
   const suggestions = useMemo(() => {
     if (!suggest || !selected || !shown?.structure) return [];
     const entry = shown.cues.find(cue => cue.kind === "entry")?.position_ms;
-    return cueSuggestions(shown.structure, buildBeatGrid(gridDto, effectiveBpm(selected), entry != null ? entry / 1000 : null, userDownbeat), durationOf(selected, shown.structure));
-  }, [suggest, selected, shown, gridDto, userDownbeat]);
+    return cueSuggestions(shown.structure, buildBeatGrid(gridDto, effectiveBpm(selected), entry != null ? entry / 1000 : null, userDownbeat), durationOf(selected, shown.structure), rules);
+  }, [suggest, selected, shown, gridDto, userDownbeat, rules]);
 
   function loadOnDeck(deck: DeckId, track: Track, seconds?: number) {
     const transport = deckTransportOf(deck);
@@ -237,7 +239,7 @@ export default function PhraseFinder({ rows, rowsLoading, onQuery, onOpenTrack }
                     <div>
                       <h3 className="mb-2 micro-label text-cm-faint">Σημεία μίξης</h3>
                       <ul className="divide-y divide-cm-contrast/8">
-                        {padMixPoints(mixPoints(shown.structure.sections), suggestions).map(point => {
+                        {padMixPoints(mixPoints(shown.structure.sections), suggestions, rules.preDropBars).map(point => {
                           const saved = shown.cues.some(cue => Math.abs(cue.position_ms / 1000 - point.time_s) <= SAME_CUE_S);
                           return (
                             // In a narrow panel the buttons wrap under the point's name, at the row's right.
