@@ -1,4 +1,4 @@
-import { Disc3, DoubleTempo, Eject, HalfTempo, Lock, Music2, Repeat, RotateCcw } from "../icons";
+import { ArrowLeftRight, ChevronLeft, ChevronRight, Disc3, DoubleTempo, Eject, HalfTempo, Lock, Music2, Repeat, RotateCcw } from "../icons";
 import { KEY_SHIFT_ORDER, keyShiftLabel, keyShiftText, shiftedCode } from "../keyShift";
 import type { DeckId } from "../player";
 import type { Track } from "../types";
@@ -28,6 +28,20 @@ export interface DeckControls {
   keyShift?: KeyShiftControls;
   /** «Loop στο μέρος»: the part at the playhead («Break · 16 bars»); null or left out: there is none. */
   sectionLoop?: string | null;
+  /** «Sync φράσης» and the ±1 bar move; left out, the menu has no such entry. */
+  phrase?: PhraseControls;
+}
+
+/** A deck's «Sync φράσης» as the menu shows it, read when it opens. */
+export interface PhraseControls {
+  /** Why the press cannot act now (the check stays, disabled); null when it can. */
+  reason: string | null;
+  /** Why the ±1 bar move cannot act now; null when it can. */
+  nudgeReason: string | null;
+  /** The two decks change part together and Sync holds this deck. */
+  lit: boolean;
+  sync(): void;
+  nudge(bars: 1 | -1): void;
 }
 
 /** A deck's «Μετατόπιση τονικότητας» as the menu shows it: the shift now, the track's own key, and why it cannot act. */
@@ -61,7 +75,8 @@ export function deckControlReasons(transport: { onEngine: boolean; ready: boolea
   };
 }
 
-/** «Loop» (on or off, over the part at the playhead, ÷2, ×2) and «Key lock», the facts row's loop group and the pitch strip's KEY. */
+/** «Loop» (on or off, over the part at the playhead, ÷2, ×2) and «Key lock», the facts row's loop group and the pitch strip's
+ * KEY, then «Τονικότητα» and «Sync φράσης» when the deck gives them. */
 function controlEntries(c: DeckControls): MenuEntry[] {
   return [
     {
@@ -78,6 +93,7 @@ function controlEntries(c: DeckControls): MenuEntry[] {
     },
     { type: "check", icon: Lock, label: "Key lock", checked: c.keylock, disabled: c.keylockReason !== null, reason: c.keylockReason ?? undefined, onSelect: c.toggleKeylock },
     ...(c.keyShift ? [keyShiftEntry(c.keyShift)] : []),
+    ...(c.phrase ? [phraseEntry(c.phrase)] : []),
   ];
 }
 
@@ -97,6 +113,21 @@ export function keyShiftEntry(k: KeyShiftControls): MenuEntry {
       }),
       SEPARATOR,
       { type: "item", icon: RotateCcw, label: own ? `Επαναφορά (${own})` : "Επαναφορά", disabled: k.shift === 0, onSelect: () => k.set(0) },
+    ],
+  };
+}
+
+/**
+ * «Sync φράσης»: the press (Sync, then the move that puts this deck's part change on the other deck's), then 1 bar back or
+ * forward. The submenu itself is never disabled; each entry carries its own reason.
+ */
+export function phraseEntry(p: PhraseControls): MenuEntry {
+  return {
+    type: "sub", icon: ArrowLeftRight, label: "Sync φράσης",
+    entries: [
+      { type: "check", icon: ArrowLeftRight, label: "Sync φράσης", checked: p.lit, disabled: p.reason !== null, reason: p.reason ?? undefined, onSelect: p.sync },
+      { type: "item", icon: ChevronLeft, label: "1 bar πίσω", disabled: p.nudgeReason !== null, reason: p.nudgeReason ?? undefined, onSelect: () => p.nudge(-1) },
+      { type: "item", icon: ChevronRight, label: "1 bar μπροστά", disabled: p.nudgeReason !== null, reason: p.nudgeReason ?? undefined, onSelect: () => p.nudge(1) },
     ],
   };
 }
