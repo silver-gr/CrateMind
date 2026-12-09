@@ -197,3 +197,20 @@ def test_save_route_refuses_a_changed_set(client):
     from app.db import get_engine
     with Session(get_engine()) as s:
         assert len(s.exec(select(DJSet)).all()) == 1
+
+
+def test_a_track_twice_in_a_set_keeps_both_rows(client):
+    """Rows are named by position, so a repeated track keeps both rows and each its own note."""
+    seed_set(client)
+    from app.db import get_engine
+    with Session(get_engine()) as s:
+        s.add(SetTrack(set_id=1, position=60, track_id=1, note="again"))
+        s.commit()
+    body = client.get("/api/sets/1/order-proposal", params={"keep_ends": "false", "max_shift": 1000}).json()
+    assert sorted(body["order"]) == list(range(7))
+    rows = [body["rows"][i] for i in body["order"]]
+    saved = client.post("/api/sets/1/order-proposal/save", json={
+        "ordered_positions": [r["position"] for r in rows], "ordered_track_ids": [r["track_id"] for r in rows],
+    }).json()
+    tracks = client.get(f"/api/sets/{saved['id']}").json()["tracks"]
+    assert sorted(t["note"] for t in tracks) == sorted(["n0", "n1", "n2", "n3", "n4", "n5", "again"])
