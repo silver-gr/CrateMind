@@ -32,6 +32,7 @@ import { deleteSetAndCleanUp, duplicateSetById } from "../lib/setActions";
 import AddToOtherSetMenu from "../components/AddToOtherSetMenu";
 import DeleteSetDialog from "../components/DeleteSetDialog";
 import ManageSetsDialog from "../components/ManageSetsDialog";
+import AutoSetDialog, { type PlanStart } from "../components/AutoSetDialog";
 import RenameSetDialog from "../components/RenameSetDialog";
 import { apiMessage } from "../lib/facets";
 import SetKeyPath from "../components/SetKeyPath";
@@ -141,6 +142,7 @@ export default function SetBuilder() {
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [renaming, setRenaming] = useState<{ id: number; title: string } | null>(null);
   const [managing, setManaging] = useState(false);
+  const [autoSet, setAutoSet] = useState(false);
   const [query, setQuery] = useState("");
   const [selection, setSelection] = useState<{ trackId: number; source: "candidate" | "set"; setId: number | null } | null>(null);
   const [keyWheelSource, setKeyWheelSource] = useState<KeyWheelSource>("last");
@@ -852,6 +854,19 @@ export default function SetBuilder() {
     remove: requestDelete,
   });
 
+  // «Αυτόματο set»: the tracks a plan may start on, the selection first, then the decks and the open set's last.
+  function autoSetStarts(): PlanStart[] {
+    const starts: PlanStart[] = [];
+    const offer = (key: string, label: string, track: Track | null | undefined) => {
+      if (track && !starts.some(start => start.track.id === track.id)) starts.push({ key, label, track });
+    };
+    offer("selection", "Επιλεγμένο", selectedTrack);
+    offer("deck-a", "Deck A", slots.A.track);
+    offer("deck-b", "Deck B", slots.B.track);
+    offer("last", "Τελευταίο του set", lastTrack);
+    return starts;
+  }
+
   return (
     <div className="flex h-full flex-col">
       {/* body */}
@@ -989,7 +1004,8 @@ export default function SetBuilder() {
                   {sets.map(set => <SelectItem key={set.id} value={String(set.id)}>{set.title}</SelectItem>)}
                 </SelectContent>
               </Select>
-              <SetActions onNew={newSet} onManage={() => setManaging(true)} entries={setEntries} />
+              <SetActions onNew={newSet} onAutoSet={libraryProfile === "dj" ? () => setAutoSet(true) : undefined}
+                onManage={() => setManaging(true)} entries={setEntries} />
             </div>
             {savingOrder && <p role="status" className="mt-1.5 text-2xs text-cm-faint">Αποθήκευση αλλαγών…</p>}
           </div>
@@ -1142,6 +1158,10 @@ export default function SetBuilder() {
     {trackMenuDialogs}
     <DeleteSetDialog target={deleting} busy={deleteBusy} onCancel={() => setDeleting(null)} onConfirm={() => { void confirmDelete(); }} />
     <RenameSetDialog target={renaming} onCancel={() => setRenaming(null)} onRenamed={() => { setRenaming(null); loadSets().catch(() => {}); }} />
+    {libraryProfile === "dj" && (
+      <AutoSetDialog open={autoSet} onOpenChange={setAutoSet} starts={autoSetStarts()}
+        onCreated={created => { void loadSets().then(() => selectSet(created.id)); }} />
+    )}
     <ManageSetsDialog open={managing} onOpenChange={setManaging} openSetId={setId} onChanged={deleted => { void afterManageSets(deleted); }} />
     {editorPair && (
       <TransitionEditorDialog

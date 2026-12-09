@@ -1,17 +1,19 @@
-import { Layers, Plus } from "../lib/icons";
+import { Layers, Plus, Spline } from "../lib/icons";
 import { SEPARATOR, type MenuEntry } from "../lib/menus/entries";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuEntries, DropdownMenuTrigger } from "./ui/dropdown-menu";
 
 interface Props {
   onNew: () => void;
+  /** «Αυτόματο set…» (DJ profile only: the planner reads DJ energy bands); without it the entry is not offered. */
+  onAutoSet?: () => void;
   /** Opens «Διαχείριση sets»: every set at once. */
   onManage: () => void;
   /** The open set's menu (`setMenuEntries`): the same list as a right-click on the set. */
   entries: MenuEntry[];
 }
 
-/** The Set Builder's «…»: «Νέο set» and «Διαχείριση sets…», then the open set's menu. */
-export default function SetActions({ onNew, onManage, entries }: Props) {
+/** The Set Builder's «…»: «Νέο set», «Αυτόματο set…» and «Διαχείριση sets…», then the open set's menu. */
+export default function SetActions({ onNew, onAutoSet, onManage, entries }: Props) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger aria-label="Ενέργειες set" title="Ενέργειες set"
@@ -21,6 +23,7 @@ export default function SetActions({ onNew, onManage, entries }: Props) {
       <DropdownMenuContent align="end" className="w-60">
         <DropdownMenuEntries entries={[
           { type: "item", icon: Plus, label: "Νέο set", onSelect: onNew },
+          ...(onAutoSet ? [{ type: "item" as const, icon: Spline, label: "Αυτόματο set…", onSelect: onAutoSet }] : []),
           { type: "item", icon: Layers, label: "Διαχείριση sets…", onSelect: onManage },
           SEPARATOR, ...entries,
         ]} />

@@ -522,6 +522,71 @@ export interface DJSet {
   notes?: string | null;
 }
 
+/** «Αυτόματο set»: the energy arc presets (`set_planner.ARCS`, `api/set_plan.py`'s `arc`). */
+export type SetPlanArc = "journey" | "steady" | "rising" | "peak_first";
+
+/** POST /set-plan: what the planner is asked (DJ profile only). */
+export interface SetPlanRequest {
+  start_track_id: number;
+  end_track_id?: number;
+  minutes?: number;
+  track_count?: number;
+  arc: SetPlanArc;
+  /** BPM either side of the start (and end) tempo; null: no corridor. */
+  bpm_drift: number | null;
+  exclude_played_days?: number;
+  exclude_in_sets: boolean;
+  approved_only: boolean;
+  energy_rated_only: boolean;
+}
+
+/** One row of a planned set; `reasons` are the recommender's, for the transition INTO this row. */
+export interface SetPlanRow {
+  track_id: number;
+  artist?: string | null;
+  title?: string | null;
+  file_name?: string | null;
+  bpm: number | null;
+  key: string | null;
+  key_uncertain: boolean;
+  energy: number | null;
+  /** 1-5, null for a track without an energy rating. */
+  energy_band: number | null;
+  personal_status: string;
+  set_role: string | null;
+  style: string | null;
+  duration: number | null;
+  start_seconds: number;
+  score: number | null;
+  match: number | null;
+  reasons: string[];
+  /** The arc's band for this position. */
+  target_band: number | null;
+  /** The track was scored to lead into the end track too. */
+  into_end: boolean;
+}
+
+export interface SetPlanSummary {
+  track_count: number;
+  duration_seconds: number;
+  /** The limits left no way to the length (or to the end track): the plan is shorter than asked. */
+  short: boolean;
+  arc: SetPlanArc;
+  key_pairs: number;
+  key_compatible: number;
+  bpm_min: number;
+  bpm_max: number;
+  mean_match: number | null;
+  energy_rated: number;
+  on_arc: number;
+  milliseconds: number;
+}
+
+export interface SetPlan {
+  rows: SetPlanRow[];
+  summary: SetPlanSummary;
+}
+
 /** GET /sets/summary: a set with its track count and total length («Διαχείριση sets»). */
 export interface SetSummary extends DJSet {
   created_at: string;
