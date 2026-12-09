@@ -1,10 +1,10 @@
-import { AudioWaveform, BarChart3, Boxes, Clusters, Hash, KeyRound, Pencil, Replace } from "./icons";
+import { AudioWaveform, BarChart3, Boxes, ChartLine, Clusters, Hash, KeyRound, Pencil, Replace } from "./icons";
 import { energyMapTitle } from "./energyMapAxes";
 import type { LibraryProfile } from "./prefs";
 import type { Track } from "./types";
 
 /** The screens that live inside the Library, drawn in the place of its track table (`/library?view=<id>`). */
-export type LibraryViewId = "energy" | "key" | "tags" | "phrases" | "families" | "names" | "duplicates" | "replace";
+export type LibraryViewId = "energy" | "key" | "tags" | "phrases" | "families" | "stats" | "names" | "duplicates" | "replace";
 
 export interface LibraryViewInfo {
   id: LibraryViewId;
@@ -30,15 +30,17 @@ const VIEWS: readonly LibraryViewInfo[] = [
   // «Οικογένειες ήχου» (lib/soundFamilies.ts): its counts are the whole library's, and with a search it says how many of
   // each family the search shows, so the search controls stay with it.
   { id: "families", label: "Οικογένειες ήχου", short: "Ήχος", icon: Clusters, route: "/sound-families", usesQuery: true },
+  { id: "stats", label: "Στατιστικά DJ", short: "Στατιστικά", icon: ChartLine, route: "/dj-stats", usesQuery: false },
   { id: "names", label: "Καθαρισμός ονομάτων", short: "Ονόματα", icon: Pencil, route: "/names", usesQuery: false },
   { id: "duplicates", label: "Διπλότυπα", short: "Διπλότυπα", icon: Boxes, route: "/duplicates", usesQuery: false },
   // The files the quality check calls suspect (pages/ReplaceList.tsx); new in 2026-12, so its address is new too.
   { id: "replace", label: "Λίστα αντικατάστασης", short: "Ποιότητα", icon: Replace, route: "/replace-list", usesQuery: false },
 ];
 
-/** Which views each library profile has, in the switcher's order. In the DJ profile the tags stay the «Ετικέτες» drawer. */
+/** Which views each library profile has, in the switcher's order. In the DJ profile the tags stay the «Ετικέτες» drawer;
+ *  «Στατιστικά DJ» reads the DJ profile's energy bands, so therapy has no such view. */
 const PROFILE_VIEWS: Record<LibraryProfile, readonly LibraryViewId[]> = {
-  dj: ["energy", "key", "phrases", "families", "names", "duplicates", "replace"],
+  dj: ["energy", "key", "phrases", "families", "stats", "names", "duplicates", "replace"],
   therapy: ["energy", "tags", "families", "names", "duplicates", "replace"],
 };
 

@@ -40,6 +40,7 @@ describe("native «Οθόνες» menu", () => {
       { route: "key-harmony", label: "Αρμονία" },
       { route: "phrase-finder", label: "Δομή και φράσεις" },
       { route: "sound-families", label: "Οικογένειες ήχου" },
+      { route: "dj-stats", label: "Στατιστικά DJ" },
       { route: "names", label: "Καθαρισμός ονομάτων" },
       { route: "duplicates", label: "Διπλότυπα" },
     ]);

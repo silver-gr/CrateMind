@@ -27,7 +27,7 @@ def test_approved_routes_screens_guards_and_oracles_have_acceptance_owners():
     report = inventory.validate_inventory(*documents())
     assert report == {
         "baseline_routes": 104, "retained_routes": 93, "deferred_routes": 11,
-        "planned_routes": 9, "screens": 27,
+        "planned_routes": 9, "screens": 28,
         "behavioral_parity": "not established by inventory",
     }
 
@@ -210,7 +210,7 @@ def test_playback_loudness_is_a_separately_owned_followup_for_both_profiles(prof
                               "GET /api/sets/{str}/transitions", "POST /api/sets/{str}/transitions",
                               "DELETE /api/sets/{str}/transitions/{str}/{str}",
                               "GET /api/sets/{str}/transitions/elsewhere",
-                              "GET /api/history", "POST /api/history/plays", "POST /api/history/plays/{str}",
+                              "GET /api/history", "GET /api/history/stats", "POST /api/history/plays", "POST /api/history/plays/{str}",
                               "POST /api/history/delete", "POST /api/history/save-set",
                               "POST /api/recordings/start", "POST /api/recordings/{str}/chunk",
                               "POST /api/recordings/{str}/stop", "POST /api/recordings/convert",

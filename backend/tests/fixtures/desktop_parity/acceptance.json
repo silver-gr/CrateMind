@@ -1346,6 +1346,15 @@
       "verification_owner": "sound_families",
       "acceptance": "«Οικογένειες ήχου» view of «Αρχεία» (old address redirects): stored sound families, read-only; a click narrows the search with family:N."
     },
+    "/dj-stats": {
+      "source": "frontend/src/pages/DjStats.tsx",
+      "status": "retained",
+      "behaviors": [
+        "plays"
+      ],
+      "verification_owner": "play_history",
+      "acceptance": "«Στατιστικά DJ» Library view: read-only statistics of the recorded deck plays (GET /api/history/stats)."
+    },
     "/history": {
       "source": "frontend/src/pages/PlayHistory.tsx",
       "status": "retained",

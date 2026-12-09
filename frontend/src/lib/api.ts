@@ -3,6 +3,7 @@ import type { DesktopConfig, LibraryRoot } from "./desktopRuntime";
 import type { ExchangePreview, ExchangeExport } from "./libraryExchange";
 import type { SetStoryReading } from "./setStory";
 import { reorderQuery, type OrderProposal, type ReorderOptions } from "./setReorder";
+import type { DjStats } from "./djStats";
 import type { LlmSettingsView, LlmTestResult } from "./llmSettings";
 import type { BackupsOverview, RestoreRequested } from "./backups";
 import type { ExportFolder, ExportFolderChoice } from "./exportFolder";
@@ -545,6 +546,8 @@ export const api = {
     req<PlayRecord>(`/history/plays/${id}`, { method: "POST", body: JSON.stringify(body) }),
   historyDeletePlays: (ids: number[]) =>
     req<{ deleted: number }>("/history/delete", { method: "POST", body: JSON.stringify({ ids }) }),
+  /** «Στατιστικά DJ»: read-only, computed from the recorded deck plays. */
+  djStats: () => req<DjStats>("/history/stats"),
   historySaveSet: (playIds: number[], title: string) =>
     req<{ set_id: number; track_count: number }>("/history/save-set", { method: "POST", body: JSON.stringify({ play_ids: playIds, title }) }),
 

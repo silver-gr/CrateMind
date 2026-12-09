@@ -10,6 +10,7 @@ const BODY: Record<LibraryViewId, LazyExoticComponent<ComponentType<LibraryViewP
   tags: lazy(() => import("../../pages/TagCloud")),
   phrases: lazy(() => import("../../pages/PhraseFinder")),
   families: lazy(() => import("../../pages/SoundFamilies")),
+  stats: lazy(() => import("../../pages/DjStats")),
   names: lazy(() => import("../../pages/Names")),
   duplicates: lazy(() => import("../../pages/Duplicates")),
   replace: lazy(() => import("../../pages/ReplaceList")),

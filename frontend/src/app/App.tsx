@@ -72,6 +72,7 @@ function AppContent() {
             <Route path="/duplicates" element={<ViewAlias id="duplicates" />} />
             <Route path="/replace-list" element={<ViewAlias id="replace" />} />
             <Route path="/sound-families" element={<ViewAlias id="families" />} />
+            <Route path="/dj-stats" element={<ViewAlias id="stats" />} />
             <Route path="/settings" element={<SettingsRoute />} />
             <Route path="/glossary" element={<Glossary />} />
             <Route path="/prep" element={<Prep />} />
