@@ -653,6 +653,9 @@ def test_restore_is_refused_while_work_is_running(tmp_path, monkeypatch):
             patch.setattr(recorder, "_session", object())
             assert recorder.active() and refused(route.BUSY_RECORDING)
         assert not recorder.active()
+        with monkeypatch.context() as patch:  # a set video under way («Πακέτο για YouTube»)
+            patch.setattr(route.set_video, "rendering", lambda: True)
+            assert refused(route.BUSY_VIDEO)
         assert client.post(f"/api/backups/{old.name}/restore").status_code == 200
 
 

@@ -21,6 +21,8 @@ The requests have no content and do not say which version you have: GitHub sees 
 
 Nothing else leaves: no audio, no file paths, no ratings or history.
 
+A recording's «Πακέτο για YouTube» (YouTube package: the tracklist with times and the MP4 video) is made on your computer, in the export folder, and is not uploaded anywhere: you upload it to YouTube yourself, if you want to.
+
 ## Log files
 
 The log files stay in the `logs` folder of the data folder and are not sent anywhere. If you attach them to a problem report, look at them first: they may contain file paths from your computer.

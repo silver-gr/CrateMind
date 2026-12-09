@@ -80,6 +80,12 @@ def run_server(init: dict, protocol) -> int:
                 from ..services.media_tools import media_tools
                 media_tools.stop_all()
                 try:
+                    # A set video under way: its ffmpeg ends and its .part.mp4 goes, never an orphan left behind.
+                    from ..services import set_video
+                    set_video.stop()
+                except Exception:  # never block shutdown
+                    logging.getLogger(__name__).exception("set_video_stop_failed")
+                try:
                     # Analysis children must not outlive the dataset lease.
                     from ..jobs import worker
                     worker.stop_analysis_processes(2)

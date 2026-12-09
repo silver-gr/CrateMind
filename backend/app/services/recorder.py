@@ -1,8 +1,8 @@
 """Set recording: the master bus as a 24-bit stereo WAV in the export folder.
 
 The router picks the destination through the export guard (outside every library
-root); this module only ever creates a new file there (exclusive create, never an
-overwrite). The header sizes are patched after every chunk, so a crash or a quit
+root); this module only ever creates new files there (exclusive create, never an
+overwrite): the WAV, and beside it a small JSON file with the time it started (`set_video.write_sidecar`). The header sizes are patched after every chunk, so a crash or a quit
 leaves a valid WAV up to the last chunk written. One recording at a time.
 """
 from __future__ import annotations
@@ -17,6 +17,7 @@ import uuid
 import wave
 from functools import lru_cache
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import BinaryIO
 
@@ -30,7 +31,7 @@ MAX_DATA_BYTES = 0xFFFFFFFF - (HEADER_BYTES - 8)
 MIN_FREE_TO_START = 2 * 1024**3
 MIN_FREE_WHILE_RECORDING = 200 * 1024**2
 # The only files this module (and the reveal bridge) will name, convert or delete.
-RECORDING_NAME = re.compile(r"CrateMind-recording-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}(-\d+)?\.(wav|m4a)")
+RECORDING_NAME = re.compile(r"CrateMind-recording-[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}(-[0-9]+)?\.(wav|m4a)")
 AAC_BITRATES = (128, 256)
 CONVERT_TIMEOUT_S = 30 * 60
 FSYNC_EVERY = 10  # chunks (~10 s): a power loss never leaves a header ahead of the data on disk
@@ -108,6 +109,10 @@ def start(destinations, sample_rate: int) -> dict:
         if _session is not None:  # a reloaded page never strands a file open
             _end(_session)
         for path in destinations:
+            # A name an earlier take of the same minute used is never given again: its WAV may have become AAC
+            # (the .m4a and its start file stay), and a new WAV there would be hidden and take the old start time.
+            if os.path.lexists(path.with_suffix(".m4a")) or os.path.lexists(path.with_suffix(".json")):
+                continue
             if _free_bytes(path.parent) < MIN_FREE_TO_START:
                 raise RecordingError(409, "Λιγότερα από 2 GB ελεύθερα στον φάκελο export· η εγγραφή δεν ξεκίνησε.")
             try:
@@ -121,6 +126,9 @@ def start(destinations, sample_rate: int) -> dict:
                 handle.close()
                 raise RecordingError(409, "Δεν γράφτηκε το αρχείο της εγγραφής στον δίσκο.") from error
             _session = _Session(id=uuid.uuid4().hex, path=path, file=handle, sample_rate=sample_rate)
+            # When the recording started, for its YouTube chapters (services/set_video.py): a JSON file beside it.
+            from .set_video import write_sidecar
+            write_sidecar(path, datetime.now(UTC), sample_rate)
             return _status(_session)
         raise RecordingError(409, "Δεν βρέθηκε ελεύθερο όνομα αρχείου για την εγγραφή.")
 
@@ -239,6 +247,9 @@ def _convert_to_aac(out_dir: Path, name: str, bitrate: int, ffmpeg: str | None, 
     with _lock:
         if _session is not None and _session.path == source:
             raise RecordingError(409, "Η εγγραφή συνεχίζεται ακόμα.")
+    from .set_video import rendering_source  # a video being made reads this WAV: it is not deleted under it
+    if rendering_source() == name:
+        raise RecordingError(409, "Φτιάχνεται βίντεο από αυτή την εγγραφή· κρατήθηκε ως WAV.")
     target = source.with_suffix(".m4a")
     partial = source.with_name(source.stem + ".part.m4a")
     if target.exists() or partial.exists():

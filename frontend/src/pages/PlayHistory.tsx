@@ -7,7 +7,8 @@ import { HoldButton } from "../components/ui/HoldButton";
 import { KeyLabel } from "../components/ui/KeyBadge";
 import { formatKey, shownKey, keyColor } from "../lib/camelot";
 import { cn } from "../lib/cn";
-import { HistoryIcon, ListMusic, Play, Trash2 } from "../lib/icons";
+import { HistoryIcon, ListMusic, Movie, Play, Trash2 } from "../lib/icons";
+import { openSetVideo } from "../lib/setVideo";
 import { usePlayer } from "../lib/player";
 import {
   clock, dayLabel, groupSessionDays, playEndMs, playSourceLabel, playStartMs, playsLabel, trackName, tracksLabel, type PlaySession,
@@ -76,6 +77,7 @@ export default function PlayHistory() {
       {trackMenuDialogs}
       <PageHeader icon={HistoryIcon} title="Ιστορικό" count={plays ? playsLabel(plays.length, hasMore) : null}
         subtitle="Ό,τι ακούστηκε πραγματικά στα decks, ομαδοποιημένο σε sessions (νέο session μετά από 30′ σιωπής)."
+        actions={<Button size="sm" variant="outline" onClick={() => openSetVideo()}><Movie aria-hidden="true" /> Πακέτο για YouTube…</Button>}
         className="px-4 sm:px-6" />
       {plays === null && !failed ? <LoadingLine label="Φόρτωση ιστορικού…" className="py-8" />
         : failed && plays === null ? (

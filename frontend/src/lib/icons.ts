@@ -45,6 +45,7 @@ export {
   IconChevronDown as ChevronDown,
   IconDeviceFloppy as Save,
   IconPhoto as ImageIcon,
+  IconMovie as Movie,
   IconVinyl as Disc3,
   IconBroadcast as Radio,
   IconClock as Clock,

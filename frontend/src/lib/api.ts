@@ -56,6 +56,9 @@ import type {
   PlayRecord,
   Profile,
   RecordingConverted,
+  RecordingFile,
+  RecordingTracklist,
+  RecordingVideoStatus,
   RecordingStatus,
   Recommendation,
   SavedSearch,
@@ -541,6 +544,25 @@ export const api = {
   /** No timeout: a 90-minute set takes about a minute. */
   recordingConvert: (file: string, bitrate: 128 | 256) =>
     req<RecordingConverted>("/recordings/convert", { method: "POST", body: JSON.stringify({ file, bitrate }) }),
+  // «Πακέτο για YouTube» (lib/setVideo.ts): a finished recording, by its file name in the export folder
+  recordingFiles: () => req<RecordingFile[]>("/recordings/files"),
+  recordingTracklist: (file: string) => req<RecordingTracklist>(`/recordings/files/${encodeURIComponent(file)}/tracklist`),
+  /** The whole recording's waveform, white on a transparent ground (the still picture tints it). */
+  recordingWaveform: async (file: string): Promise<Blob> => {
+    const res = await send(`/recordings/files/${encodeURIComponent(file)}/waveform`, {});
+    if (!res.ok) {
+      let detail = res.statusText;
+      try { const body = await res.json(); if (typeof body.detail === "string") detail = body.detail; } catch { /* ignore */ }
+      throw apiError(res.status, translateApiError(res.status, detail));
+    }
+    return res.blob();
+  },
+  /** `image`: the still picture (PNG or JPEG); none for the waveform on black that ffmpeg makes alone. */
+  recordingVideoStart: (file: string, image: Blob | null) =>
+    req<RecordingVideoStatus>(`/recordings/files/${encodeURIComponent(file)}/video`,
+      { method: "POST", ...(image ? { body: image, headers: { "Content-Type": "application/octet-stream" } } : {}) }),
+  recordingVideoStatus: () => req<RecordingVideoStatus>("/recordings/video"),
+  recordingVideoStop: () => req<RecordingVideoStatus>("/recordings/video", { method: "DELETE" }),
 
   // export
   exportArtifact: (
