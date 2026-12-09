@@ -586,7 +586,7 @@ export default function Settings() {
                 />
               </SettingRow>
             </SettingsCard>
-            <SettingsCard title="Ήχος">
+            <SettingsCard title="Αναπαραγωγή">
               <SettingToggle
                 label={PURE_PLAY_LABEL}
                 help={PURE_PLAY_HELP}
