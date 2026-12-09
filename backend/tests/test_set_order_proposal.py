@@ -137,8 +137,20 @@ def seed_set(client):
         s.commit()
 
 
+def library_rows():
+    """Every row the proposal could touch: the sets, their rows with notes, and the audit log."""
+    from app.db import get_engine
+    with Session(get_engine()) as s:
+        return (
+            [(d.id, d.title, d.notes) for d in s.exec(select(DJSet).order_by(DJSet.id)).all()],
+            [(r.set_id, r.position, r.track_id, r.note) for r in s.exec(select(SetTrack).order_by(SetTrack.set_id, SetTrack.position)).all()],
+            len(s.exec(select(AuditLog)).all()),
+        )
+
+
 def test_proposal_route_reads_only_and_improves_the_keys(client):
     seed_set(client)
+    before = library_rows()
     res = client.get("/api/sets/1/order-proposal", params={"keep_ends": "false", "max_shift": 1000})
     assert res.status_code == 200
     body = res.json()
@@ -148,7 +160,8 @@ def test_proposal_route_reads_only_and_improves_the_keys(client):
     assert len(body["transitions_after"]) == 5
     assert [r["key"] for r in body["rows"]] == KEYS
     assert [r["position"] for r in body["rows"]] == [0, 10, 20, 30, 40, 50]
-    # the set itself is unchanged
+    # nothing was written: no set, no row, no note, no audit row
+    assert library_rows() == before
     assert [t["track"]["id"] for t in client.get("/api/sets/1").json()["tracks"]] == [1, 2, 3, 4, 5, 6]
 
 
@@ -192,6 +205,62 @@ def test_an_option_change_reuses_the_numbers_until_a_write(client, monkeypatch):
         s.commit()
     client.get("/api/sets/1/order-proposal")
     assert len(calls) == 2
+
+
+def test_a_replaced_question_answers_409_and_its_search_stops(client, monkeypatch):
+    """A newer question for the same set (the dialog's next option) replaces a queued or running one."""
+    from app.api import set_reorder as route
+    seed_set(client)
+    real = route.improve
+    stops = []
+
+    def newer_meanwhile(problem, options, stop=None, **k):
+        route._LATEST[1] += 1000  # a newer question for set 1 arrives during this search
+        stops.append(stop())
+        return real(problem, options, stop=stop, **k)
+
+    monkeypatch.setattr(route, "improve", newer_meanwhile)
+    res = client.get("/api/sets/1/order-proposal")
+    assert res.status_code == 409 and res.json()["detail"] == route.REPLACED
+    assert stops == [True]
+    monkeypatch.setattr(route, "improve", real)
+    assert client.get("/api/sets/1/order-proposal").status_code == 200  # the next question is answered
+
+
+def test_a_stop_ends_the_search_early():
+    problem = random_problem(3, 40)
+    asked = []
+    order = improve(problem, Options(keep_ends=False, max_shift=None), stop=lambda: asked.append(1) or True)
+    assert len(asked) == 1 and sorted(order) == list(range(40))
+    assert improve(problem, Options(keep_ends=False, max_shift=None), stop=lambda: False) == improve(
+        problem, Options(keep_ends=False, max_shift=None))
+
+
+def test_a_set_over_the_cap_is_refused_in_greek(client, monkeypatch):
+    from app.api import set_reorder as route
+    seed_set(client)
+    monkeypatch.setattr(route, "MAX_REORDER_ROWS", 5)
+    res = client.get("/api/sets/1/order-proposal")
+    assert res.status_code == 422 and "έως 5 κομμάτια" in res.json()["detail"]
+
+
+def test_two_texture_tracks_are_no_key_clash_in_the_dj_profile(client):
+    """8A → 1A clashes, unless both are rated «υφή» (as Set Builder's key flag and «Αυτόματο» read it)."""
+    from app.api.set_reorder import build
+    from app.db import get_engine
+    seed_set(client)
+    with Session(get_engine()) as s:
+        tracks = [s.get(Track, i) for i in range(1, 7)]
+        _, plain = build(s, tracks)
+        for track_id in (1, 2):
+            s.get(TrackDJProfile, track_id).melody = 2
+        s.commit()
+        _, texture = build(s, tracks)
+        _, therapy = build(s, tracks, dj=False)
+    assert plain.compatible[0][1] is False
+    assert texture.compatible[0][1] is True and texture.compatible[1][0] is True
+    assert texture.compatible[0][3] is False  # one «υφή» side keeps the clash
+    assert therapy.compatible[0][1] is False
 
 
 def test_a_noted_clash_is_scored(client):

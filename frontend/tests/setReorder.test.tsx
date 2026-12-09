@@ -58,7 +58,7 @@ test("the four numbers say which got better", () => {
   expect(lines.map(line => line.better)).toEqual([true, true, true, null]);
   expect(lines[0].before).toBe("1/3 · 33%");
   expect(lines[0].after).toBe("3/3 · 100%");
-  expect(lines[3].after).toBe("2 tracks · έως 1 θέση");
+  expect(lines[3].after).toBe("2 κομμάτια · έως 1 θέση");
   expect(statLines({ before: summary(), after: summary() })[3].after).toBe("καμία");
   expect(nothingBetter({ after: summary() })).toBe(true);
   // A match that reads the same after rounding is not marked better.
@@ -69,7 +69,7 @@ test("a step says its key and its tempo in Greek", () => {
   expect(stepText(step(0, 1, true))).toBe("συμβατό key · BPM +0,4%");
   expect(stepText(step(0, 1, false, true))).toBe("σύγκρουση key · άλμα BPM +5,2%");
   expect(stepText({ ...step(0, 1, null), bpm_step_pct: null })).toBe("key άγνωστο");
-  expect(stepText({ ...step(0, 2, null), same: true })).toBe("το ίδιο track δύο φορές στη σειρά");
+  expect(stepText({ ...step(0, 2, null), same: true })).toBe("το ίδιο κομμάτι δύο φορές στη σειρά");
 });
 
 test("an untagged row shows its file's name", () => {
@@ -87,8 +87,10 @@ test("the jump label's percent is the backend's JUMP_SHARE", () => {
 test("the dialog asks once per change, aborts a stale question and never saves past an error", () => {
   // The dialog's effects need a DOM, which bun test here has not: these read its source (as taggingQueueGroups does).
   const source = readFileSync(join(import.meta.dir, "../src/components/SetReorderDialog.tsx"), "utf8");
-  expect(source).toContain("if (setId === null) { setOptions(DEFAULT_REORDER); setProposal(null); setError(null); setLoading(false); }");
-  expect(source).toContain("return () => ask.abort();");
+  expect(source).toContain("if (setId === null) { setOptions(DEFAULT_REORDER); setProposal(null); setError(null); setLoading(false); asked.current = false; }");
+  expect(source).toContain("return () => { clearTimeout(timer); ask.abort(); };");
+  // An option change waits OPTION_PAUSE_MS for the next one; the first question of an opening goes at once.
+  expect(source).toContain("const wait = asked.current ? OPTION_PAUSE_MS : 0;");
   expect(source).toContain("api.orderProposal(setId, options, ask.signal)");
   expect(source).toMatch(/disabled=\{saving \|\| loading \|\| error !== null \|\|/);
   expect(source).toContain("if (shift !== options.shift)");
@@ -116,10 +118,17 @@ test("the view shows both orders, marks the moved rows and pins the ends", () =>
   expect(html).toContain("↑1");
   expect(html).toContain("↓1");
   // The ends are held while «Πρώτο και τελευταίο» is on: their pins are pressed and disabled.
-  const pins = html.match(/<button[^>]*aria-label="(Ξεκαρφίτσωμα|Καρφίτσωμα στη θέση του)[^"]*"[^>]*>/g) ?? [];
+  const pins = html.match(/<button[^>]*aria-label="(Ξεκαρφίτσωμα|Καρφίτσωμα στη θέση του|Καρφιτσωμένο)[^"]*"[^>]*>/g) ?? [];
   expect(pins.length).toBe(4);
   expect(pins.filter(pin => pin.includes('aria-pressed="true"')).length).toBe(2);
-  expect(pins.filter(pin => pin.includes(" disabled=\"\"")).length).toBe(2);
+  const disabled = pins.filter(pin => pin.includes(" disabled=\"\""));
+  expect(disabled.length).toBe(2);
+  // A disabled pin keeps its reason as a native title; the others name themselves in the app's bubble.
+  expect(disabled.every(pin => pin.includes('title="Το πρώτο και το τελευταίο μένουν στη θέση τους"'))).toBe(true);
+  expect(pins.filter(pin => pin.includes('data-tip="Καρφίτσωμα στη θέση του"')).length).toBe(2);
+  // The move mark and the step dots explain themselves in the app's bubble too, never a native title.
+  expect(html).toContain('data-tip="1 θέση νωρίτερα"');
+  expect(html).toContain('data-tip="συμβατό key');
   expect(html).not.toContain("Δεν βρέθηκε καλύτερη σειρά");
 });
 
@@ -128,7 +137,7 @@ test("the view says when too few rows were free to move", () => {
   const html = renderToStaticMarkup(
     <SetReorderView proposal={held} options={DEFAULT_REORDER} onOptions={noop} loading={false} error={null} />,
   );
-  expect(html).toContain("Λιγότερα από δύο tracks μένουν ελεύθερα");
+  expect(html).toContain("Λιγότερα από δύο κομμάτια μένουν ελεύθερα");
   expect(html).not.toContain("Δεν βρέθηκε καλύτερη σειρά");
 });
 

@@ -5,6 +5,7 @@ new set «<title> (νέα σειρά)». The original set, its rows and its save
 """
 from __future__ import annotations
 
+import itertools
 import threading
 import time
 from typing import Literal
@@ -24,19 +25,28 @@ from ..services.set_reorder import (
 )
 from ..services.musical_key import to_camelot
 from ..services.sql_ids import ids_in
-from ..services.taste_profile import band_of
+from ..services.taste_profile import band_of, texture_pair
 from .sets import _ordered_tracks
 
 router = APIRouter(tags=["sets"])
 
 NEW_ORDER_SUFFIX = " (νέα σειρά)"
+# The largest set the proposal takes: `build` scores every ordered pair (about 0.1 ms each, 4 s for 206 rows) and
+# keeps six n×n tables, so a 1,000-row set would wait about 100 s. The owner's largest set has 206 rows.
+MAX_REORDER_ROWS = 300
 
 # The last set's numbers (`build` is most of a 206-row set's wait, and an option change does not change them), kept
-# while no commit reached the library (`library_stamp`); None stamp, nothing is kept. One search at a time: clicks
-# that come faster than a search queue behind it instead of sharing the CPU with it.
+# while no commit reached the library (`library_stamp`); None stamp, nothing is kept. One build at a time, so a
+# question asked during the first build waits for it and reuses its tables instead of building them again beside it.
+# One search at a time: clicks that come faster than a search queue behind it instead of sharing the CPU with it.
+# A sync route runs to its end after the dialog gave up on it, so each question for a set takes a number
+# (`_LATEST`), and a question a newer one for the same set has replaced skips its search, or stops it, and answers 409.
 _BUILT: dict[tuple, tuple[tuple, Problem, PairFacts]] = {}
-_BUILT_LOCK = threading.Lock()
+_BUILD_LOCK = threading.Lock()
 _SEARCH_LOCK = threading.Lock()
+_ASKED = itertools.count(1)
+_LATEST: dict[int, int] = {}
+REPLACED = "Μια νεότερη ερώτηση για το ίδιο set πήρε τη θέση αυτής."
 
 
 def _step(a: float | None, b: float | None) -> float | None:
@@ -55,6 +65,7 @@ def build(session: Session, tracks: list[Track], dj: bool = True) -> tuple[Probl
     contexts = [recommender.build_context(session, t, recent_days=None, dj=dj) for t in tracks]
     keys = [effective_key(t) for t in tracks]
     bpms = [effective_bpm(t) for t in tracks]
+    melodies = [p.melody if dj and p else None for p in profiles]
     newest: dict[tuple[int, int], TrackPairNote] = {}
     ids = sorted({t.id for t in tracks})
     if ids:
@@ -86,7 +97,8 @@ def build(session: Session, tracks: list[Track], dj: bool = True) -> tuple[Probl
             pair[i][j] = value
             match[i][j] = fit
             points, reason = key_fit(keys[i], keys[j])
-            compatible[i][j] = None if reason is None else points > 0
+            # Two «υφή» tracks are a good key pair, as Set Builder's key flag and «Αυτόματο» count them (DJ profile).
+            compatible[i][j] = None if reason is None else points > 0 or texture_pair(melodies[i], melodies[j])
             s = _step(bpms[i], bpms[j])
             step[i][j] = None if s is None else round(100 * s, 1)
             jump[i][j] = s is not None and abs(s) > JUMP_SHARE
@@ -96,18 +108,17 @@ def build(session: Session, tracks: list[Track], dj: bool = True) -> tuple[Probl
 
 
 def _built(session: Session, set_id: int, links: list[tuple[SetTrack, Track]], dj: bool) -> tuple[Problem, PairFacts]:
-    stamp = library_stamp()
     key = (set_id, dj, tuple((link.position, tr.id) for link, tr in links))
-    with _BUILT_LOCK:
+    with _BUILD_LOCK:
+        stamp = library_stamp()
         held = _BUILT.get(key)
         if stamp is not None and held is not None and held[0] == stamp:
             return held[1], held[2]
-    problem, facts = build(session, [tr for _, tr in links], dj=dj)
-    with _BUILT_LOCK:
+        problem, facts = build(session, [tr for _, tr in links], dj=dj)
         _BUILT.clear()
         if stamp is not None:
             _BUILT[key] = (stamp, problem, facts)
-    return problem, facts
+        return problem, facts
 
 
 def _rows(session: Session, links: list[tuple[SetTrack, Track]]) -> list[dict]:
@@ -133,8 +144,17 @@ def order_proposal(set_id: int, keep_ends: bool = True, max_shift: int = Query(8
     how many places a row may move (8 by default), and `free` lets a row move anywhere."""
     if session.get(DJSet, set_id) is None:
         raise HTTPException(404, "set not found")
+    asked = next(_ASKED)
+    _LATEST[set_id] = asked
+
+    def replaced() -> bool:
+        return _LATEST.get(set_id) != asked
+
     started = time.perf_counter()
     links = _ordered_tracks(session, set_id)
+    if len(links) > MAX_REORDER_ROWS:
+        raise HTTPException(422, f"Η βελτίωση σειράς δέχεται set έως {MAX_REORDER_ROWS} κομμάτια· αυτό έχει "
+                                 f"{len(links)}.")
     problem, facts = _built(session, set_id, links, dj=profile == "dj")
     rows = _rows(session, links)
     # The search reads nothing more: let the read transaction go before the CPU work.
@@ -143,7 +163,11 @@ def order_proposal(set_id: int, keep_ends: bool = True, max_shift: int = Query(8
     options = Options(keep_ends=keep_ends, pinned=frozenset(by_position[p] for p in pinned if p in by_position),
                       max_shift=None if free or max_shift >= len(links) else max_shift)
     with _SEARCH_LOCK:
-        order = improve(problem, options)
+        if replaced():
+            raise HTTPException(409, REPLACED)
+        order = improve(problem, options, stop=replaced)
+    if replaced():
+        raise HTTPException(409, REPLACED)
     original = list(range(len(links)))
     return {
         "set_id": set_id,

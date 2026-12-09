@@ -20,7 +20,7 @@ from __future__ import annotations
 import math
 import random
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import Callable, Optional
 
 from .recommender import fold_bpm
 
@@ -141,14 +141,24 @@ def _swap_part(problem: Problem, order: list[int], p: int, q: int) -> float:
 
 
 class _Budget:
-    """`SEARCH_BUDGET` units, spent by each delta looked at."""
+    """`SEARCH_BUDGET` units, spent by each delta looked at. `stop`, asked every `STOP_EVERY` spends, ends the
+    search early (the route's newer question for the same set): only an answer nobody waits for is cut short."""
 
-    def __init__(self, units: int):
+    STOP_EVERY = 2048
+
+    def __init__(self, units: int, stop: Optional[Callable[[], bool]] = None):
         self.left = units
+        self.stop = stop
+        self.stopped = False
+        self._count = 0
 
     def spend(self, kind: int, lo: int, hi: int) -> bool:
         self.left -= 6 if kind == 0 else 2 * (hi - lo + 3)
-        return self.left >= 0
+        if self.stop is not None:
+            self._count += 1
+            if self._count % self.STOP_EVERY == 0 and self.stop():
+                self.stopped = True
+        return self.left >= 0 and not self.stopped
 
 
 def _delta(problem: Problem, old: list[int], new: list[int], kind: int, lo: int, hi: int) -> float:
@@ -250,9 +260,11 @@ def _anneal(problem: Problem, start: list[int], free: list[int], max_shift: Opti
     return best, best_score
 
 
-def improve(problem: Problem, options: Options = Options(), seed: int = SEED) -> list[int]:
+def improve(problem: Problem, options: Options = Options(), seed: int = SEED,
+            stop: Optional[Callable[[], bool]] = None) -> list[int]:
     """The proposed order (row indexes). Deterministic for a given problem, options and seed; never scores
-    below the original order (which it returns when nothing beats it)."""
+    below the original order (which it returns when nothing beats it). A `stop` that answers true cuts the
+    search short, and that answer is no longer deterministic: the caller discards it."""
     original = list(range(problem.size))
     free = free_positions(problem.size, options)
     if len(free) < 2:
@@ -261,12 +273,14 @@ def improve(problem: Problem, options: Options = Options(), seed: int = SEED) ->
     left = 0
     for run in range(RUNS):
         # Each run may spend its share and whatever the runs before it left.
-        budget = _Budget(SEARCH_BUDGET // RUNS + left)
+        budget = _Budget(SEARCH_BUDGET // RUNS + left, stop)
         order, _ = _anneal(problem, original, free, options.max_shift, random.Random(seed + run), budget)
         order, value = _climb(problem, order, free, options.max_shift, budget)
         left = max(0, budget.left)
         if value > best_score + 1e-9:
             best, best_score = order, value
+        if budget.stopped:
+            break
     return best
 
 

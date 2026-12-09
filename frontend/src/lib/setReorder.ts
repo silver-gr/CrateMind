@@ -130,7 +130,7 @@ export function statLines(p: Pick<OrderProposal, "before" | "after">): StatLine[
     },
     {
       id: "moved", label: "Μετακινήσεις", before: "—",
-      after: a.moved ? `${a.moved} tracks · έως ${a.max_shift} ${a.max_shift === 1 ? "θέση" : "θέσεις"}` : "καμία",
+      after: a.moved ? `${a.moved} ${a.moved === 1 ? "κομμάτι" : "κομμάτια"} · έως ${a.max_shift} ${a.max_shift === 1 ? "θέση" : "θέσεις"}` : "καμία",
       better: null,
     },
   ];
@@ -143,7 +143,7 @@ export function stepsInto(steps: readonly ReorderStep[]): (ReorderStep | null)[]
 
 /** The step's few words: «συμβατό key» / «σύγκρουση key» and the BPM step when it jumps. */
 export function stepText(step: ReorderStep): string {
-  if (step.same) return "το ίδιο track δύο φορές στη σειρά";
+  if (step.same) return "το ίδιο κομμάτι δύο φορές στη σειρά";
   const key = step.compatible === null ? "key άγνωστο" : step.compatible ? "συμβατό key" : "σύγκρουση key";
   if (step.bpm_step_pct === null) return key;
   const pct = `${step.bpm_step_pct > 0 ? "+" : ""}${step.bpm_step_pct.toLocaleString("el-GR")}%`;
