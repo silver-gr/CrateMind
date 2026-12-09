@@ -14,11 +14,14 @@ from __future__ import annotations
 
 import csv
 import io
+import math
 import re
 from datetime import UTC, datetime
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from urllib.parse import quote
 
+from sqlalchemy import func, or_
 from sqlmodel import Session, select
 
 from ..models import Track, TrackDJProfile
@@ -34,7 +37,7 @@ VERDICT_LABEL = {"ok": "OK", "transcode": "Ύποπτο transcode", "clipped": "
 
 RECENT_DAYS = 90            # a track played within this many days is in use
 HIGH, MID, LOW = 1, 2, 3
-PRIORITY_WORD = {HIGH: "Υψηλή", MID: "Μεσαία", LOW: "Χαμηλή"}
+PRIORITY_WORD = {HIGH: "Υψηλή", MID: "Μεσαία", LOW: "Χαμηλή"}   # the page's PRIORITY_LABEL (twin vectors)
 STATES = ("replace", "pending", "ignored", "replaced")
 
 # Where «Αναζήτηση» looks: the store's name and its search address, the words appended percent-encoded (UTF-8).
@@ -194,9 +197,13 @@ def build(session: Session, profile: str = "dj", now: datetime | None = None) ->
         counts[row["state"]] += 1
         if row["state"] == "replace":
             verdicts[row["quality"]] += 1
-    unmeasured = session.exec(select(Track.id).where(Track.missing.is_(False), Track.quality_measured_at.is_(None),
-                                                     Track.quality_before_change.is_(None))).all()
-    return {"rows": rows, "counts": counts, "verdicts": verdicts, "unmeasured": len(unmeasured),
+    # Never measured, or changed since: everything the check has still to read, except the files listed as waiting.
+    unmeasured = session.exec(select(func.count()).select_from(Track).where(
+        Track.missing.is_(False), Track.quality_measured_at.is_(None),
+        or_(Track.quality_before_change.is_(None), Track.quality_before_change.not_in(SUSPECT)))).one()
+    measured = session.exec(select(func.count()).select_from(Track).where(
+        Track.missing.is_(False), Track.quality_measured_at.is_not(None))).one()
+    return {"rows": rows, "counts": counts, "verdicts": verdicts, "unmeasured": unmeasured, "measured": measured,
             "stores": [{"store": key, "name": name, "base": base} for key, name, base in STORES]}
 
 
@@ -224,10 +231,11 @@ def set_ignored(session: Session, track_ids: list[int], ignored: bool) -> list[i
 # ---- grouping and the exports ----------------------------------------------------------------------------------
 
 def group_key(row: dict, by: str) -> str:
-    """What a row is grouped by: its shown artist (case folded) or its folder."""
+    """What a row is grouped by: its shown artist (lower case) or its folder. The page's `groupKey` and `groupRows`
+    give the same keys and labels (backend/tests/fixtures/twins/replace_rows.json)."""
     if by == "folder":
         return row["folder"]
-    return (row["artist"] or "").strip().casefold()
+    return (row["artist"] or "").strip().lower()
 
 
 def groups(rows: list[dict], by: str) -> list[tuple[str, list[dict]]]:
@@ -241,36 +249,62 @@ def groups(rows: list[dict], by: str) -> list[tuple[str, list[dict]]]:
 def _group_label(row: dict, by: str) -> str:
     if by == "folder":
         return row["folder"]
-    return row["artist"] or export_names.UNKNOWN_ARTIST
+    return (row["artist"] or "").strip() or export_names.UNKNOWN_ARTIST
+
+
+def _round1(value: float) -> Decimal:
+    """One decimal as `toLocaleString` gives it: from the shortest digits of the number, a tie rounded up."""
+    return Decimal(repr(float(value))).quantize(Decimal("0.1"), ROUND_HALF_UP)
 
 
 def _khz(hz: int | float | None) -> str:
+    """«~16,5 kHz»: the page's `kHz` (lib/fileQuality.ts)."""
     if not hz:
         return ""
-    return f"~{hz / 1000:.1f}".replace(".", ",") + " kHz"
+    return f"~{_round1(hz / 1000):,.1f}".replace(",", "\0").replace(".", ",").replace("\0", ".") + " kHz"
+
+
+_LOSSY = {"mp3": "MP3", "aac": "AAC", "vorbis": "Ogg Vorbis", "opus": "Opus", "wmav2": "WMA"}
+_PCM_INT = re.compile(r"^pcm_[su](\d+)")
+_PCM_FLOAT = re.compile(r"^pcm_f(\d+)")
 
 
 def _claim(row: dict) -> str:
+    """What the file says it is: «MP3 320 kbps», «AIFF 24-bit», «FLAC»; the page's `claimText`
+    (lib/fileQuality.ts), compared through backend/tests/fixtures/twins/replace_rows.json."""
     codec = (row["codec"] or "").lower()
     ext = (row["extension"] or "").lower().lstrip(".")
     if codec.startswith("pcm_"):
-        return "AIFF" if ext in ("aif", "aiff") else "WAV"
+        whole, floating = _PCM_INT.match(codec), _PCM_FLOAT.match(codec)
+        depth = f"{whole[1]}-bit" if whole else f"{floating[1]}-bit float" if floating else None
+        box = "AIFF" if ext in ("aif", "aiff") else "WAV" if ext == "wav" else ext.upper()
+        return f"{box} {depth}" if depth else box
     if codec in ("flac", "alac"):
         return codec.upper()
-    name = {"mp3": "MP3", "aac": "AAC", "vorbis": "Ogg Vorbis", "opus": "Opus"}.get(codec, codec.upper())
-    kbps = row["kbps"] or (round(row["bitrate"] / 1000) if row["bitrate"] else None)
-    return f"{name} {kbps} kbps" if name and kbps else name
+    name = _LOSSY.get(codec, codec.upper())
+    if not name:
+        return ""
+    kbps = row["kbps"] or (math.floor(row["bitrate"] / 1000 + 0.5) if row["bitrate"] else None)   # Math.round
+    return f"{name} {kbps} kbps" if kbps else name
+
+
+def _greek_number(value: float) -> str:
+    """At most one decimal, a decimal comma, '.' between thousands: `toLocaleString("el-GR",
+    { maximumFractionDigits: 1 })`."""
+    text = f"{_round1(value):,.1f}".rstrip("0").rstrip(".")
+    return text.replace(",", "\0").replace(".", ",").replace("\0", ".")
 
 
 def _numbers(row: dict) -> str:
+    """The numbers behind a verdict, one line: the page's `qualityNumbers` (same twin vectors)."""
     parts = []
     if row["cutoff_hz"]:
-        parts.append(f"αποκοπή {_khz(row['cutoff_hz'])}")
+        parts.append(f"Αποκοπή {_khz(row['cutoff_hz'])}")
     claim = _claim(row)
     if claim:
         parts.append(f"δηλώνει {claim}")
     if row["clips"]:
-        parts.append(f"clipping {row['clips']:.1f}".replace(".", ",") + "/λεπτό")
+        parts.append(f"clipping {_greek_number(row['clips'])}/λεπτό")
     if row["errors"]:
         parts.append(f"σφάλματα αποκωδικοποίησης: {row['errors']}")
     return " · ".join(parts)
@@ -289,8 +323,10 @@ CSV_HEADERS = ("Προτεραιότητα", "Γιατί", "Καλλιτέχνη
 
 
 def to_csv(rows: list[dict]) -> str:
+    """';' between fields, as the app's own CSV export (exporter_csv): Excel under Greek settings splits on ';',
+    and the cells hold decimal commas and comma-joined reasons."""
     buffer = io.StringIO()
-    writer = csv.writer(buffer)
+    writer = csv.writer(buffer, delimiter=";")
     writer.writerow(CSV_HEADERS)
     for row in rows:
         links = {link["store"]: link["url"] for link in store_links(row["search"])}

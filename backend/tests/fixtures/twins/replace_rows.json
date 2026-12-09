@@ -1,0 +1,353 @@
+{
+ "priority": {
+  "1": "Υψηλή",
+  "2": "Μεσαία",
+  "3": "Χαμηλή"
+ },
+ "rows": [
+  {
+   "id": 1,
+   "artist": "Beta",
+   "folder": "lib/x"
+  },
+  {
+   "id": 2,
+   "artist": "Alpha",
+   "folder": "lib/y"
+  },
+  {
+   "id": 3,
+   "artist": "beta ",
+   "folder": "lib/x"
+  },
+  {
+   "id": 4,
+   "artist": "  ",
+   "folder": "lib/Y"
+  },
+  {
+   "id": 5,
+   "artist": null,
+   "folder": "lib/y/z"
+  },
+  {
+   "id": 6,
+   "artist": "ΔΑΣΟΣ",
+   "folder": "lib/x"
+  },
+  {
+   "id": 7,
+   "artist": "δασος",
+   "folder": "lib/y"
+  },
+  {
+   "id": 8,
+   "artist": "Δάσος",
+   "folder": "lib/x"
+  },
+  {
+   "id": 9,
+   "artist": "Straße",
+   "folder": "lib/Y"
+  },
+  {
+   "id": 10,
+   "artist": "STRASSE",
+   "folder": "lib/y/z"
+  },
+  {
+   "id": 11,
+   "artist": "İkon",
+   "folder": "lib/x"
+  },
+  {
+   "id": 12,
+   "artist": "ikon",
+   "folder": "lib/y"
+  },
+  {
+   "id": 13,
+   "artist": "Σκοτεινό Δάσος",
+   "folder": "lib/x"
+  },
+  {
+   "id": 14,
+   "artist": " Σκοτεινό δάσος",
+   "folder": "lib/Y"
+  }
+ ],
+ "groups": {
+  "artist": [
+   {
+    "key": "beta",
+    "label": "Beta",
+    "ids": [
+     1,
+     3
+    ]
+   },
+   {
+    "key": "alpha",
+    "label": "Alpha",
+    "ids": [
+     2
+    ]
+   },
+   {
+    "key": "",
+    "label": "Άγνωστος καλλιτέχνης",
+    "ids": [
+     4,
+     5
+    ]
+   },
+   {
+    "key": "δασος",
+    "label": "ΔΑΣΟΣ",
+    "ids": [
+     6,
+     7
+    ]
+   },
+   {
+    "key": "δάσος",
+    "label": "Δάσος",
+    "ids": [
+     8
+    ]
+   },
+   {
+    "key": "straße",
+    "label": "Straße",
+    "ids": [
+     9
+    ]
+   },
+   {
+    "key": "strasse",
+    "label": "STRASSE",
+    "ids": [
+     10
+    ]
+   },
+   {
+    "key": "i̇kon",
+    "label": "İkon",
+    "ids": [
+     11
+    ]
+   },
+   {
+    "key": "ikon",
+    "label": "ikon",
+    "ids": [
+     12
+    ]
+   },
+   {
+    "key": "σκοτεινό δάσος",
+    "label": "Σκοτεινό Δάσος",
+    "ids": [
+     13,
+     14
+    ]
+   }
+  ],
+  "folder": [
+   {
+    "key": "lib/x",
+    "label": "lib/x",
+    "ids": [
+     1,
+     3,
+     6,
+     8,
+     11,
+     13
+    ]
+   },
+   {
+    "key": "lib/y",
+    "label": "lib/y",
+    "ids": [
+     2,
+     7,
+     12
+    ]
+   },
+   {
+    "key": "lib/Y",
+    "label": "lib/Y",
+    "ids": [
+     4,
+     9,
+     14
+    ]
+   },
+   {
+    "key": "lib/y/z",
+    "label": "lib/y/z",
+    "ids": [
+     5,
+     10
+    ]
+   }
+  ]
+ },
+ "files": [
+  {
+   "codec": "mp3",
+   "extension": "mp3",
+   "kbps": 320,
+   "bitrate": 320000,
+   "cutoff_hz": 16538,
+   "clips": null,
+   "errors": null,
+   "claim": "MP3 320 kbps",
+   "numbers": "Αποκοπή ~16,5 kHz · δηλώνει MP3 320 kbps"
+  },
+  {
+   "codec": "mp3",
+   "extension": ".MP3",
+   "kbps": null,
+   "bitrate": 191500,
+   "cutoff_hz": null,
+   "clips": 3.25,
+   "errors": 0,
+   "claim": "MP3 192 kbps",
+   "numbers": "δηλώνει MP3 192 kbps · clipping 3,3/λεπτό"
+  },
+  {
+   "codec": "pcm_s24le",
+   "extension": "aiff",
+   "kbps": null,
+   "bitrate": 2116800,
+   "cutoff_hz": 15990,
+   "clips": 0.15,
+   "errors": null,
+   "claim": "AIFF 24-bit",
+   "numbers": "Αποκοπή ~16,0 kHz · δηλώνει AIFF 24-bit · clipping 0,2/λεπτό"
+  },
+  {
+   "codec": "pcm_s16le",
+   "extension": "wav",
+   "kbps": null,
+   "bitrate": null,
+   "cutoff_hz": null,
+   "clips": 1234.5,
+   "errors": 2,
+   "claim": "WAV 16-bit",
+   "numbers": "δηλώνει WAV 16-bit · clipping 1.234,5/λεπτό · σφάλματα αποκωδικοποίησης: 2"
+  },
+  {
+   "codec": "pcm_f32le",
+   "extension": "w64",
+   "kbps": null,
+   "bitrate": null,
+   "cutoff_hz": null,
+   "clips": null,
+   "errors": null,
+   "claim": "W64 32-bit float",
+   "numbers": "δηλώνει W64 32-bit float"
+  },
+  {
+   "codec": "pcm_mulaw",
+   "extension": "wav",
+   "kbps": null,
+   "bitrate": null,
+   "cutoff_hz": null,
+   "clips": 0.04,
+   "errors": null,
+   "claim": "WAV",
+   "numbers": "δηλώνει WAV · clipping 0/λεπτό"
+  },
+  {
+   "codec": "flac",
+   "extension": "flac",
+   "kbps": null,
+   "bitrate": 900000,
+   "cutoff_hz": 19000,
+   "clips": 2.35,
+   "errors": null,
+   "claim": "FLAC",
+   "numbers": "Αποκοπή ~19,0 kHz · δηλώνει FLAC · clipping 2,4/λεπτό"
+  },
+  {
+   "codec": "alac",
+   "extension": "m4a",
+   "kbps": null,
+   "bitrate": null,
+   "cutoff_hz": null,
+   "clips": null,
+   "errors": null,
+   "claim": "ALAC",
+   "numbers": "δηλώνει ALAC"
+  },
+  {
+   "codec": "wmav2",
+   "extension": "wma",
+   "kbps": 128,
+   "bitrate": null,
+   "cutoff_hz": null,
+   "clips": null,
+   "errors": null,
+   "claim": "WMA 128 kbps",
+   "numbers": "δηλώνει WMA 128 kbps"
+  },
+  {
+   "codec": "aac",
+   "extension": "m4a",
+   "kbps": null,
+   "bitrate": null,
+   "cutoff_hz": 21950,
+   "clips": 999.95,
+   "errors": 7,
+   "claim": "AAC",
+   "numbers": "Αποκοπή ~22,0 kHz · δηλώνει AAC · clipping 1.000/λεπτό · σφάλματα αποκωδικοποίησης: 7"
+  },
+  {
+   "codec": "mp3",
+   "extension": "mp3",
+   "kbps": null,
+   "bitrate": 192500,
+   "cutoff_hz": 1234560,
+   "clips": null,
+   "errors": null,
+   "claim": "MP3 193 kbps",
+   "numbers": "Αποκοπή ~1.234,6 kHz · δηλώνει MP3 193 kbps"
+  },
+  {
+   "codec": "vorbis",
+   "extension": "ogg",
+   "kbps": 160,
+   "bitrate": 160000,
+   "cutoff_hz": null,
+   "clips": null,
+   "errors": null,
+   "claim": "Ogg Vorbis 160 kbps",
+   "numbers": "δηλώνει Ogg Vorbis 160 kbps"
+  },
+  {
+   "codec": "weird_codec",
+   "extension": "xyz",
+   "kbps": null,
+   "bitrate": null,
+   "cutoff_hz": null,
+   "clips": null,
+   "errors": null,
+   "claim": "WEIRD_CODEC",
+   "numbers": "δηλώνει WEIRD_CODEC"
+  },
+  {
+   "codec": null,
+   "extension": "mp3",
+   "kbps": null,
+   "bitrate": null,
+   "cutoff_hz": null,
+   "clips": null,
+   "errors": null,
+   "claim": "",
+   "numbers": ""
+  }
+ ]
+}

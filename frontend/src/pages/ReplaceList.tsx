@@ -5,7 +5,7 @@ import { announceExport } from "../lib/exportDone";
 import { QUALITY_LABEL, QUALITY_TONE, qualityTitle, type QualityVerdict } from "../lib/fileQuality";
 import {
   PRIORITY_LABEL, STATE_LABEL, SUSPECT_VERDICTS, firstGroups, groupRows, listSummary, rowVerdict, storeLinks, verdictText,
-  visibleRows, type ReplaceGroupBy, type ReplaceList as ReplaceListData, type ReplaceRow, type ReplaceState,
+  visibleRows, withIgnored, type ReplaceGroupBy, type ReplaceList as ReplaceListData, type ReplaceRow, type ReplaceState,
   type ReplaceStore, type ReplaceUsage, type SuspectVerdict,
 } from "../lib/replaceList";
 import type { LibraryViewProps } from "../lib/libraryViews";
@@ -126,16 +126,22 @@ export default function ReplaceList({ onOpenTrack }: Partial<Pick<LibraryViewPro
   // The export writes what the page lists under the filters, in its order: every group, not only the drawn ones.
   const orderedIds = useMemo(() => groups.flatMap(group => group.rows.map(row => row.id)), [groups]);
 
+  // The answer names the rows whose mark changed: the list follows them here, with no new read of the whole list.
+  const apply = (ids: number[], ignored: boolean) => setData(prev => (prev ? withIgnored(prev, ids, ignored) : prev));
+
   async function ignore(row: ReplaceRow, ignored: boolean) {
     setBusy(true);
     try {
-      await api.ignoreQuality([row.id], ignored);
-      await load();
+      apply((await api.ignoreQuality([row.id], ignored)).track_ids, ignored);
       const name = row.title || row.artist || "το αρχείο";
       if (ignored) {
         toast.success(`«${name}»: δεν θα εμφανίζεται πια στη λίστα.`, {
-          description: "Αν αλλάξει το αρχείο, μετριέται ξανά.",
-          action: { label: "Αναίρεση", onClick: () => void api.ignoreQuality([row.id], false).then(load, error => toast.error((error as Error).message)) },
+          description: "Μια αλλαγή μόνο στα tags δεν το φέρνει πίσω· ένα αρχείο άλλης διάρκειας στη θέση του μετριέται από την αρχή.",
+          action: {
+            label: "Αναίρεση",
+            onClick: () => void api.ignoreQuality([row.id], false).then(answer => apply(answer.track_ids, false),
+              error => toast.error((error as Error).message)),
+          },
         });
       } else {
         toast.success(`«${name}»: ξανά στη λίστα αντικατάστασης.`);
@@ -215,7 +221,7 @@ export default function ReplaceList({ onOpenTrack }: Partial<Pick<LibraryViewPro
                   ))}
                 </div>
               )}
-              {data.rows.length === 0 && data.unmeasured > 0 ? (
+              {data.rows.length === 0 && data.measured === 0 && data.unmeasured > 0 ? (
                 <EmptyLibraryGate>
                   <EmptyState icon={Replace} title="Ο έλεγχος ποιότητας δεν έχει τρέξει ακόμη">
                     Τρέξε «BPM + Key · μόνο νέα» από τις Ρυθμίσεις › «Ανάλυση»: μετρά κάθε αρχείο μία φορά και η λίστα γεμίζει.

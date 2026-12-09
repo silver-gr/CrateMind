@@ -44,8 +44,11 @@ export interface ReplaceList {
   rows: ReplaceRow[];
   counts: Record<ReplaceState, number>;
   verdicts: Record<SuspectVerdict, number>;
-  /** Present tracks the quality check has not measured yet. */
+  /** Present tracks the quality check has not measured yet (never, or not since their file changed), apart from the
+   *  files listed as waiting. */
   unmeasured: number;
+  /** Present tracks the quality check has measured: 0 means it never ran. */
+  measured: number;
   stores: ReplaceStore[];
 }
 
@@ -75,7 +78,8 @@ export function storeLinks(stores: readonly ReplaceStore[], words: string): { st
 
 export interface ReplaceFilter {
   state: ReplaceState;
-  /** The verdicts shown; empty shows every one. Only the list «Για αντικατάσταση» and «Αγνοημένα» read it. */
+  /** The verdicts shown; empty shows every one. «Αντικαταστάθηκαν» never reads it: its rows are no longer suspect and
+   *  the page shows no verdict chips there, so a choice made on another tab must not empty it. */
   verdicts: ReadonlySet<SuspectVerdict>;
   usage: ReplaceUsage;
 }
@@ -88,12 +92,33 @@ export function rowVerdict(row: Pick<ReplaceRow, "quality" | "previous" | "state
 export function visibleRows(rows: readonly ReplaceRow[], filter: ReplaceFilter): ReplaceRow[] {
   return rows.filter(row => row.state === filter.state
     && (filter.usage === "all" || row.priority === 1)
-    && (filter.verdicts.size === 0 || filter.verdicts.has(rowVerdict(row) as SuspectVerdict)));
+    && (filter.state === "replaced" || filter.verdicts.size === 0 || filter.verdicts.has(rowVerdict(row) as SuspectVerdict)));
 }
 
-/** What a row is grouped by: the artist (case folded, as the backend's `group_key`) or the folder. */
+/** The list after «Αγνόησε» (or its undo) changed these rows, as the backend would now send it: a listed file moves
+ *  between «Για αντικατάσταση» and «Αγνοημένα» and the counts follow, so a click needs no new read of the whole list.
+ *  Rows in another state (waiting, replaced) never move. */
+export function withIgnored(list: ReplaceList, ids: readonly number[], ignored: boolean): ReplaceList {
+  const changed = new Set(ids);
+  const from: ReplaceState = ignored ? "replace" : "ignored";
+  const to: ReplaceState = ignored ? "ignored" : "replace";
+  const counts = { ...list.counts };
+  const verdicts = { ...list.verdicts };
+  const rows = list.rows.map(row => {
+    if (!changed.has(row.id) || row.state !== from) return row;
+    counts[from] -= 1;
+    counts[to] += 1;
+    const verdict = row.quality as SuspectVerdict;
+    if (verdict in verdicts) verdicts[verdict] += ignored ? -1 : 1;
+    return { ...row, state: to };
+  });
+  return { ...list, rows, counts, verdicts };
+}
+
+/** What a row is grouped by: the artist (lower case) or the folder. The backend's `group_key` and `groups` give the
+ *  same keys and labels for the Markdown export (backend/tests/fixtures/twins/replace_rows.json). */
 export function groupKey(row: Pick<ReplaceRow, "artist" | "folder">, by: ReplaceGroupBy): string {
-  return by === "folder" ? row.folder : (row.artist ?? "").trim().toLocaleLowerCase("el");
+  return by === "folder" ? row.folder : (row.artist ?? "").trim().toLowerCase();
 }
 
 export interface ReplaceGroup { key: string; label: string; rows: ReplaceRow[]; high: number }

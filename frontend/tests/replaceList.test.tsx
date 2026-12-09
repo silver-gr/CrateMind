@@ -1,8 +1,9 @@
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { QUALITY_LABEL } from "../src/lib/fileQuality";
+import { QUALITY_LABEL, claimText, qualityNumbers } from "../src/lib/fileQuality";
 import {
-  bestCopyNote, firstGroups, groupRows, listSummary, storeLinks, storeUrl, verdictText, visibleRows,
+  PRIORITY_LABEL, bestCopyNote, firstGroups, groupRows, listSummary, storeLinks, storeUrl, verdictText, visibleRows,
+  withIgnored,
   type ReplaceRow, type ReplaceStore,
 } from "../src/lib/replaceList";
 import { ReplaceRowView } from "../src/pages/ReplaceList";
@@ -50,6 +51,40 @@ test("the verdict labels the exports write are the page's", async () => {
   expect(pairs).toEqual({ ...QUALITY_LABEL });
 });
 
+test("the exports' priority words, groups, claims and numbers are the page's (twin vectors)", async () => {
+  const vectors = JSON.parse(await read("backend/tests/fixtures/twins/replace_rows.json")) as {
+    priority: Record<string, string>;
+    rows: { id: number; artist: string | null; folder: string }[];
+    groups: Record<"artist" | "folder", { key: string; label: string; ids: number[] }[]>;
+    files: { codec: string | null; extension: string; kbps: number | null; bitrate: number | null; cutoff_hz: number | null;
+      clips: number | null; errors: number | null; claim: string; numbers: string }[];
+  };
+  expect(Object.fromEntries(Object.entries(PRIORITY_LABEL).map(([tier, word]) => [tier, word]))).toEqual(vectors.priority);
+  const rows = vectors.rows.map(r => row(r.id, { artist: r.artist, folder: r.folder }));
+  for (const by of ["artist", "folder"] as const) {
+    expect(groupRows(rows, by).map(g => ({ key: g.key, label: g.label, ids: g.rows.map(r => r.id) }))).toEqual(vectors.groups[by]);
+  }
+  for (const file of vectors.files) {
+    const track = { codec: file.codec, extension: file.extension, quality_kbps: file.kbps, bitrate: file.bitrate,
+      quality_cutoff_hz: file.cutoff_hz, quality_clips: file.clips, quality_errors: file.errors };
+    expect([claimText(track) ?? "", qualityNumbers(track)]).toEqual([file.claim, file.numbers]);
+  }
+});
+
+test("«Αγνόησε» and its undo move the rows and the counts as the backend would", () => {
+  const list = {
+    rows: [row(1), row(2, { quality: "clipped" }), row(3, { state: "pending", quality: null, previous: "transcode" })],
+    counts: { replace: 2, pending: 1, ignored: 0, replaced: 0 },
+    verdicts: { transcode: 1, damaged: 0, clipped: 1, low: 0 }, unmeasured: 0, measured: 2, stores: [],
+  };
+  const kept = withIgnored(list, [2, 3], true);                  // a waiting row never moves
+  expect(kept.rows.map(r => r.state)).toEqual(["replace", "ignored", "pending"]);
+  expect(kept.counts).toEqual({ replace: 1, pending: 1, ignored: 1, replaced: 0 });
+  expect(kept.verdicts).toEqual({ transcode: 1, damaged: 0, clipped: 0, low: 0 });
+  expect(withIgnored(kept, [2], false)).toEqual(list);
+  expect(withIgnored(kept, [2], true)).toEqual(kept);            // already kept: nothing changes
+});
+
 test("filters: one state, the high priority alone, and any chosen verdicts", () => {
   const rows = [row(1, { priority: 1 }), row(2, { quality: "clipped" }), row(3, { state: "ignored" }),
     row(4, { state: "pending", quality: null, previous: "low", priority: 1 }), row(5, { state: "replaced", quality: "ok", previous: "transcode" })];
@@ -61,6 +96,8 @@ test("filters: one state, the high priority alone, and any chosen verdicts", () 
   // A waiting file is filtered by the verdict it had.
   expect(visibleRows(rows, { state: "pending", verdicts: new Set(["low"] as const), usage: "all" }).map(r => r.id)).toEqual([4]);
   expect(visibleRows(rows, { state: "replaced", verdicts: all, usage: "all" }).map(r => r.id)).toEqual([5]);
+  // A verdict chosen on another tab never empties «Αντικαταστάθηκαν», where no chip is shown to clear it.
+  expect(visibleRows(rows, { state: "replaced", verdicts: new Set(["transcode"] as const), usage: "all" }).map(r => r.id)).toEqual([5]);
 });
 
 test("groups stand where their first row stands, and whole groups are drawn first", () => {

@@ -68,12 +68,13 @@ def test_the_list_orders_by_priority_then_verdict_then_status_then_the_last_play
     _track(db, 7, "ok", status="weapon")                                           # not on the list
     _track(db, 8, "transcode", status="weapon", missing=True)                      # gone: not on the list
     _track(db, 9, None)                                                            # unmeasured
+    _track(db, 10, None, quality_before_change="ok")                               # an OK file retagged: unmeasured
     data = rl.build(db, now=NOW)
     assert [row["id"] for row in data["rows"]] == [2, 4, 3, 1, 6, 5]
     assert [row["priority"] for row in data["rows"]] == [1, 1, 1, 1, 2, 3]
     assert data["verdicts"] == {"damaged": 1, "transcode": 3, "clipped": 1, "low": 1}
     assert data["counts"] == {"replace": 6, "pending": 0, "ignored": 0, "replaced": 0}
-    assert data["unmeasured"] == 1
+    assert (data["unmeasured"], data["measured"]) == (2, 7)                       # 1-7 measured; 8 is missing
     assert [store["store"] for store in data["stores"]] == ["bandcamp", "beatport", "juno", "traxsource", "soundcloud"]
     row = data["rows"][0]
     assert row["search"] == "Act Title 2" and row["reasons"] == ["banger"] and row["folder"] == "lib/a"
@@ -100,6 +101,21 @@ def test_search_words_drop_the_noise_and_a_placeholder_artist():
     assert rl.search_text("Άγνωστος καλλιτέχνης", "Solo") == "Solo"
     assert rl.search_text("  A   B ", " C  [Remix] ") == "A B C [Remix]"
     assert rl.store_links("") == [] and rl.store_links("   ") == []
+
+
+def test_the_export_helpers_match_their_twin_vectors():
+    from tests.fixtures.twins import make_replace_rows as make
+
+    vectors = json.loads((TWINS.parent / "replace_rows.json").read_text(encoding="utf-8"))
+    assert vectors["priority"] == {str(tier): word for tier, word in rl.PRIORITY_WORD.items()}
+    assert vectors["rows"] == [{"id": i + 1, "artist": a, "folder": make.FOLDERS[i % len(make.FOLDERS)]}
+                               for i, a in enumerate(make.ARTISTS)]
+    for by in ("artist", "folder"):
+        got = [{"key": rl.group_key(members[0], by), "label": label, "ids": [r["id"] for r in members]}
+               for label, members in rl.groups(vectors["rows"], by)]
+        assert got == vectors["groups"][by]
+    for file in vectors["files"]:
+        assert (rl._claim(file), rl._numbers(file)) == (file["claim"], file["numbers"])
 
 
 def test_store_addresses_are_percent_encoded_utf8_and_match_the_twin_vectors():
@@ -163,8 +179,68 @@ def test_a_changed_file_waits_for_a_new_measurement_then_reads_as_replaced(db):
     assert rl.build(db, now=NOW)["rows"][0]["state"] == "replace"
 
 
-def test_a_relinked_better_copy_takes_neither_the_mark_nor_the_old_verdict():
-    assert {"quality_ignored_at", "quality_before_change"} <= scanner.QUALITY_COLUMNS
+def test_a_retag_keeps_the_ignore_and_new_audio_drops_it(db, tmp_path):
+    import os
+    import shutil
+
+    import pytest
+
+    from tests.conftest import make_wav
+
+    ffprobe = shutil.which("ffprobe")
+    if not ffprobe:
+        pytest.skip("UNKNOWN: no ffprobe on PATH, so the scanner reads no duration to compare")
+    lib = tmp_path / "lib"
+    a = make_wav(lib / "a.wav", seconds=2.0, freq_seed=1)
+    scanner.scan(db, [lib], ffprobe=ffprobe)
+    track = db.exec(select(Track)).one()
+    assert track.duration                                           # a duration to compare, or the rule cannot act
+    track.quality, track.quality_measured_at, track.quality_ignored_at = "transcode", NOW, NOW
+    db.add(track)
+    db.commit()
+
+    def rescan(seconds: float, seed: int) -> None:
+        make_wav(a, seconds=seconds, freq_seed=seed)
+        os.utime(a, (a.stat().st_atime, a.stat().st_mtime + 5))
+        scanner.scan(db, [lib], ffprobe=ffprobe)
+        db.refresh(track)
+
+    rescan(2.0, 2)                                                  # same length, new bytes: a tag editor's write
+    assert (track.quality, track.quality_before_change) == (None, "transcode")
+    assert track.quality_ignored_at is not None                     # his «keep this file» survives the retag
+    track.quality, track.quality_measured_at = "transcode", NOW     # measured again: back under «Αγνοημένα»
+    db.add(track)
+    db.commit()
+    assert rl.build(db, now=NOW)["rows"][0]["state"] == "ignored"
+    rescan(4.0, 3)                                                  # another length: new audio, measured afresh
+    assert track.quality is None and track.quality_ignored_at is None
+
+
+def _moved_pair(db):
+    old = _track(db, 1, "transcode", missing=True, quick_hash="same", quality_ignored_at=NOW)
+    new = _track(db, 2, None, quick_hash="same")
+    return old.id, new.id
+
+
+def test_a_moved_file_keeps_its_ignore_and_its_verdict(db):
+    old, new = _moved_pair(db)
+    assert scanner._merge_moved(db) == 1                            # the same bytes at a new path
+    db.commit()
+    db.expire_all()
+    row = db.get(Track, new)
+    assert (row.quality, row.quality_ignored_at is not None) == ("transcode", True)
+    assert {r["id"]: r["state"] for r in rl.build(db, now=NOW)["rows"]} == {new: "ignored"}
+    assert db.get(Track, old) is None
+
+
+def test_a_relinked_better_copy_takes_neither_the_mark_nor_the_old_verdict(db):
+    old, new = _moved_pair(db)
+    assert scanner.merge_tracks(db, [(old, new)], keep_new=scanner._EMBEDDED_COLUMNS | scanner.QUALITY_COLUMNS) == 1
+    db.commit()
+    db.expire_all()
+    row = db.get(Track, new)
+    assert all(getattr(row, column) is None for column in scanner.QUALITY_COLUMNS)
+    assert rl.build(db, now=NOW)["rows"] == []                      # off the list until it is measured
 
 
 # ---- the best copy in a duplicate group --------------------------------------------------------------------
@@ -231,10 +307,12 @@ def test_route_lists_ignores_and_exports(client, tmp_path):
     answer = client.post("/api/quality/replace-list/export",
                          json={"format": "csv", "track_ids": [2, 1, 3], "overwrite": True}).json()
     assert answer["count"] == 2 and Path(answer["path"]) == out / "cratemind-replace-list.csv"
-    rows = list(csv.reader(io.StringIO((out / "cratemind-replace-list.csv").read_text(encoding="utf-8-sig"))))
+    rows = list(csv.reader(io.StringIO((out / "cratemind-replace-list.csv").read_text(encoding="utf-8-sig")), delimiter=";"))
     assert rows[0] == list(rl.CSV_HEADERS)
+    assert (out / "cratemind-replace-list.csv").read_text(encoding="utf-8-sig").splitlines()[0].count(";") == \
+        len(rl.CSV_HEADERS) - 1                                    # ';' as the app's CSV: Greek Excel splits on it
     assert [row[2] for row in rows[1:]] == ["Act | B", "Σκοτεινό Δάσος"]           # the page's order, ok file left out
-    assert rows[2][0] == "Υψηλή" and rows[2][4] == "Ύποπτο transcode" and "αποκοπή ~16,5 kHz" in rows[2][5]
+    assert rows[2][0] == "Υψηλή" and rows[2][4] == "Ύποπτο transcode" and "Αποκοπή ~16,5 kHz" in rows[2][5]
     assert rows[2][7].startswith("https://bandcamp.com/search?q=%CE%A3")
     # Without overwrite an existing list is refused; with it the file is replaced.
     assert client.post("/api/quality/replace-list/export",

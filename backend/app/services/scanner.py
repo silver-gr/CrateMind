@@ -45,13 +45,14 @@ QUALITY_COLUMNS = frozenset({"quality", "quality_cutoff_hz", "quality_kbps", "qu
                              "quality_method", "quality_measured_at", "quality_ignored_at", "quality_before_change"})
 
 
-def _forget_quality(track: Track) -> None:
+def _forget_quality(track: Track, keep_ignore: bool = False) -> None:
     """Clear the file-quality columns, so the next analysis measures the file again. The verdict it had is kept as
-    `quality_before_change` (a file cleared twice before a measurement keeps the first), and a «keep this file»
-    mark goes with the bytes it was made for."""
+    `quality_before_change` (a file cleared twice before a measurement keeps the first). The owner's «keep this
+    file» mark goes with new audio, and stays (`keep_ignore`) when only the tags changed."""
     if track.quality is not None:
         track.quality_before_change = track.quality
-    for column in QUALITY_COLUMNS - {"quality_before_change"}:
+    kept = {"quality_before_change"} | ({"quality_ignored_at"} if keep_ignore else set())
+    for column in QUALITY_COLUMNS - kept:
         setattr(track, column, None)
 
 
@@ -369,11 +370,14 @@ def _refresh_track(
         _apply_columns(existing, record, _FILE_COLUMNS)
         # Tag edits change size/mtime but never the duration: a new duration means new audio,
         # so its stored loudness (Auto Gain's gain and peak cap) no longer applies.
-        if before is not None and existing.duration is not None and abs(before - existing.duration) > 0.5:
+        new_audio = before is not None and existing.duration is not None and abs(before - existing.duration) > 0.5
+        if new_audio:
             playback_loudness.clear(existing)
         # File quality is measured from these bytes: any change (a better copy put in the same place) measures it
-        # again with the next analysis, and the old verdict is not shown meanwhile.
-        _forget_quality(existing)
+        # again with the next analysis, and the old verdict is not shown meanwhile. «Αγνόησε» outlives a retag
+        # (Traktor, Mp3tag, a touch): only a new duration, or none to compare, drops it.
+        same_audio = before is not None and existing.duration is not None and not new_audio
+        _forget_quality(existing, keep_ignore=same_audio)
         session.add(existing)
         session.flush()
         reindex_track(session, existing.id, commit=False)

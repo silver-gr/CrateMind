@@ -99,6 +99,7 @@ describe("the search chips", () => {
     expect(parseQueryChips("quality:suspect").map(c => c.label)).toEqual(["ποιότητα ύποπτη"]);
     expect(parseQueryChips("quality:transcode,clipped").map(c => c.label)).toEqual(["ποιότητα ύποπτο transcode ή clipping"]);
     expect(parseQueryChips("quality:unmeasured").map(c => c.label)).toEqual(["ποιότητα χωρίς έλεγχο"]);
+    expect(parseQueryChips("quality:ignored").map(c => c.label)).toEqual(["ποιότητα αγνοημένη"]);
     expect(parseQueryChips("cutoff:16-")[0].label).toContain("kHz");
   });
 });
