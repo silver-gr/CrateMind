@@ -107,7 +107,10 @@ describe("source pins", () => {
     expect(text.indexOf('usePref("preTrigger")')).toBeLessThan(early);
     expect(text.indexOf("usePreTrigger(deck ?? null)")).toBeLessThan(early);
   });
-  test("Settings names the switch", () => {
-    expect(src("pages/Settings.tsx")).toContain('label="Ενέργειες στο τέλος του μέρους"');
+  test("Settings names both switches and lists the Shift shortcuts, flat", () => {
+    const text = src("pages/Settings.tsx");
+    expect(text).toContain('label="Ενέργειες στο τέλος του μέρους"');
+    expect(text).toContain('label="Shift + cue pad: άλμα στο τέλος του μέρους"');
+    expect(text).toContain("SHIFT_SHORTCUT_HELP.map(");
   });
 });

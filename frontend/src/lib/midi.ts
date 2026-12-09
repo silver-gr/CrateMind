@@ -13,6 +13,8 @@ import { deckLayerWarningDue, describeMidiOutputs, noteRawMidi, noteUnhandledMid
 import { deckTransportOf, transportOwnerOf } from "./mix/deckTransport";
 import { ccToBipolar, getMixer, releaseBends, setCrossfader, setDeckBend, setDeckEq, setDeckFilter, setDeckPitchFromController, setDeckTrim, setCueGain, setCueMix, setMasterGain, setMidiConnected, setMixerVolume, toggleKeylock, type EqBand } from "./mixer";
 import { pressJumpPad } from "./jumpPadActions";
+import { phraseSyncPress } from "./phraseSyncActions";
+import { queuePad, queueToggle } from "./preTriggerStore";
 import { getPadBank, resetPadBanks, setPadBank, setPadShift, type PadBank } from "./padBank";
 import { lastPlayingDeck } from "./lastPlayingDeck";
 import type { DeckId } from "./player";
@@ -73,6 +75,12 @@ export type MidiOutput =
   | { kind: "pair"; deck: DeckId; rating: number }
   /** Status bank, Shift + pad 6: the deck's track goes to the Library's active set. */
   | { kind: "set-add"; deck: DeckId }
+  /** Shift + Sync: «Sync φράσης» (lib/phraseSyncActions.ts). */
+  | { kind: "phrase-sync"; deck: DeckId }
+  /** «Ενέργειες στο τέλος του μέρους» (lib/preTriggerStore.ts): Shift + Play queues a pause (a start on a paused deck), and
+   * with «Shift + cue pad: άλμα στο τέλος του μέρους» on, Shift + a cue pad queues the jump to its cue. */
+  | { kind: "pretrigger"; deck: DeckId; action: "toggle" }
+  | { kind: "pretrigger"; deck: DeckId; action: "pad"; pad: number }
   | { kind: "mixer"; control: "volume"; deck: DeckId; value: number }
   | { kind: "mixer"; control: "crossfader"; value: number }
   | { kind: "mixer"; control: "eq"; deck: DeckId; band: EqBand; value: number }
@@ -111,8 +119,13 @@ export type MidiState = {
  * `playing`: whether that deck plays now. A jog turn that does not nudge does nothing on a playing deck, with Shift or
  * without: a scrub would stop it and start it again. Absent means never playing, so the jog seeks.
  * `fxPick`: «Τα κουμπιά FX διαλέγουν εφέ» is on, so the six FX buttons pick effects; absent or false, they are transition notes.
+ * `preTrigger`: «Ενέργειες στο τέλος του μέρους» is on, so Shift + Play queues. `shiftPadQueue`: «Shift + cue pad: άλμα στο
+ * τέλος του μέρους» is on too, so Shift + a cue pad queues its jump instead of deleting the cue. Absent means off.
  */
-export type MidiContext = { tagRoute: boolean; now: number; nudge?: (deck: DeckId) => boolean; playing?: (deck: DeckId) => boolean; fxPick?: boolean };
+export type MidiContext = {
+  tagRoute: boolean; now: number; nudge?: (deck: DeckId) => boolean; playing?: (deck: DeckId) => boolean; fxPick?: boolean;
+  preTrigger?: boolean; shiftPadQueue?: boolean;
+};
 export const createMidiState = (): MidiState => ({
   shift: false, loadPressedAt: { A: null, B: null }, pitchMsb: { A: null, B: null }, bank: { A: "cue", B: "cue" }, paddle: { A: null, B: null },
   cuts: { A: false, B: false }, cutPads: { A: 0, B: 0 }, cutPressedAt: 0, cutGuardUntil: 0,
@@ -173,18 +186,20 @@ export const CUT_GUARD_HOLD_MS = 5000;
 export const CUT_GUARD_TAIL_MS = 300;
 const cutGuarded = (state: MidiState, now: number) =>
   now < state.cutGuardUntil || ((state.cutPads.A | state.cutPads.B) !== 0 && now - state.cutPressedAt < CUT_GUARD_HOLD_MS);
-/** Auto Loop row (9(4+n)) with Shift variants in the comment: 40 on/off (41), 34 half (36 loop in), 35 double (37 loop out). */
-const LOOP_NOTES: Record<number, DeckCommand["cmd"]> = { 0x40: "loop-toggle", 0x34: "loop-half", 0x35: "loop-double", 0x36: "loop-in", 0x37: "loop-out" };
+/** Auto Loop row (9(4+n)), Shift variants after the slash: 40 on/off / 41 loop over the part at the playhead («Loop στο
+ * μέρος», value 0; Mixxx's map, unconfirmed on the hardware), 34 half / 36 loop in, 35 double / 37 loop out. */
+const LOOP_NOTES: Record<number, DeckCommand["cmd"]> = { 0x40: "loop-toggle", 0x41: "loop-section", 0x34: "loop-half", 0x35: "loop-double", 0x36: "loop-in", 0x37: "loop-out" };
 
 /** A pad press off /tag: what it does depends on the deck's pad bank. Shift + pad is d1 >= 0x1C. In the jump bank the Shift
  * button's own state counts too: whether the pads change their notes with Shift in FADER CUTS mode is unconfirmed. */
-function padOutputs(deck: DeckId, d1: number, bank: PadBank, shiftHeld: boolean): MidiOutput[] {
+function padOutputs(deck: DeckId, d1: number, bank: PadBank, shiftHeld: boolean, queue = false): MidiOutput[] {
   const pad = (d1 - 0x14) % 8;
   const shifted = d1 >= 0x1c;
   if (bank === "jump") return [{ kind: "jump", deck, pad, shifted: shifted || shiftHeld }];
   if (bank === "tag") return [{ kind: "deck", deck, cmd: "tag", value: pad + (shifted ? 8 : 0) }];
   if (bank === "status" && shifted) return pad < 5 ? [{ kind: "pair", deck, rating: pad + 1 }] : pad === 5 ? [{ kind: "set-add", deck }] : [];
   if (bank === "status") return pad < STATUS_PAD_KEYS.length ? [{ kind: "deck", deck, cmd: "status", value: pad }] : [];
+  if (shifted && queue) return [{ kind: "pretrigger", deck, action: "pad", pad }];
   return [{ kind: "deck", deck, cmd: shifted ? "pad-delete" : "pad", value: pad }];
 }
 
@@ -221,13 +236,13 @@ export function decodeMidi(
     }
   }
   if (press && status === 0x94 && d1 >= 0x14 && d1 <= 0x23) {
-    if (!ctx.tagRoute) return padOutputs("A", d1, state.bank.A, state.shift);
+    if (!ctx.tagRoute) return padOutputs("A", d1, state.bank.A, state.shift, !!(ctx.preTrigger && ctx.shiftPadQueue));
     // The rating bank's layout through /tag's keys (a DJ's Shift + pads 6-8 are A, W, X).
     const pad = tagRoutePadKey(d1 - 0x14);
     return [key(pad.key, pad.code, pad.shiftKey)];
   }
   if (press && status === 0x95 && d1 >= 0x14 && d1 <= (ctx.tagRoute ? 0x1a : 0x23)) {
-    if (!ctx.tagRoute) return padOutputs("B", d1, state.bank.B, state.shift);
+    if (!ctx.tagRoute) return padOutputs("B", d1, state.bank.B, state.shift, !!(ctx.preTrigger && ctx.shiftPadQueue));
     // The profile's own list (both hold seven keys), so therapy keeps «M» on pad 7.
     const k = statusPadKeys()[d1 - 0x14];
     return [key(k, `Key${k.toUpperCase()}`)];
@@ -299,8 +314,11 @@ export function decodeMidi(
     return press ? [{ kind: "deck", deck: deckOf(ch), cmd: "cue", value: d1 === 0x05 ? 1 : 0 }]
       : [{ kind: "deck", deck: deckOf(ch), cmd: "cue-release", value: 0 }];
   }
-  // Sync: 02 (one-shot). Shift + Sync (03) is unused.
+  // Sync: 02 (one-shot). Shift + Sync (03): «Sync φράσης». Shift + Play (04), with «Ενέργειες στο τέλος του μέρους» on: a
+  // pause at the end of the part (a start on a paused deck). Both bytes are Mixxx's map, unconfirmed on the hardware.
   if (press && (status === 0x90 || status === 0x91) && d1 === 0x02) return [{ kind: "deck", deck: deckOf(ch), cmd: "sync", value: 0 }];
+  if (press && (status === 0x90 || status === 0x91) && d1 === 0x03) return [{ kind: "phrase-sync", deck: deckOf(ch) }];
+  if (press && (status === 0x90 || status === 0x91) && d1 === 0x04 && ctx.preTrigger) return [{ kind: "pretrigger", deck: deckOf(ch), action: "toggle" }];
   // Browse push: 07 unshifted = play the selection, 06 with Shift = cycle list focus (hardware capture; the Mixxx map has them swapped).
   if (press && status === 0x9f && d1 === 0x07) return [{ kind: "action", action: { type: "play" } }];
   if (press && status === 0x9f && d1 === 0x06) return [{ kind: "action", action: { type: "cycle-focus" } }];
@@ -415,6 +433,14 @@ export function nudgeAllowed(deck: { playing: boolean; onEngine: boolean } | nul
   return deck !== null && deck.playing && deck.onEngine && !owned && (bendDir === 0 || nudging);
 }
 
+/** The controller's Shift combinations, for the Settings list (Controller › «Συντομεύσεις με Shift»). */
+export const SHIFT_SHORTCUT_HELP: readonly { keys: string; text: string }[] = [
+  { keys: "Shift + Sync", text: "Sync φράσης" },
+  { keys: "Shift + AUTO LOOP", text: "Loop στο μέρος που παίζει" },
+  { keys: "Shift + Play", text: "Play ή παύση στο τέλος του μέρους, με ανοιχτό το «Ενέργειες στο τέλος του μέρους»" },
+  { keys: "Shift + cue pad", text: "Άλμα στο cue στο τέλος του μέρους, με ανοιχτό τον διακόπτη από πάνω· αλλιώς σβήνει το cue" },
+];
+
 /** A mixer or FX move cannot stop or start a deck, so the deck log (lib/deckEventLog.ts) does not count it as an input. */
 const reachesDeck = (o: MidiOutput) => o.kind !== "mixer" && o.kind !== "fxrack";
 
@@ -451,7 +477,10 @@ export function installMidiBridge(): () => void {
     const detail = (e as CustomEvent).detail;
     if (!Array.isArray(detail)) return;
     heard = true;
-    const ctx: MidiContext = { tagRoute: window.location.pathname === "/tag", now: performance.now(), nudge: canNudge, playing: isPlaying, fxPick: getPref("fxButtonsPickEffect") };
+    const ctx: MidiContext = {
+      tagRoute: window.location.pathname === "/tag", now: performance.now(), nudge: canNudge, playing: isPlaying, fxPick: getPref("fxButtonsPickEffect"),
+      preTrigger: getPref("preTrigger"), shiftPadQueue: getPref("preTriggerShiftPad"),
+    };
     for (const m of detail) {
       if (!Array.isArray(m) || m.length !== 3 || !m.every((n) => Number.isInteger(n) && n >= 0 && n <= 255)) continue;
       const msg = m as [number, number, number];
@@ -513,6 +542,14 @@ export function installMidiBridge(): () => void {
           else if (o.control === "step") { const on = controllerStep(o.value, deckTempo, fxDeck()); if (on) setFxPickerPeek(on); }
           else if (o.control === "pick") controllerPick(o.button, deckTempo, fxDeck());
           else controllerStore(o.button, fxDeck());
+        } else if (o.kind === "phrase-sync") {
+          // Transport, as a jump: not guarded by hasOpenSurface.
+          bus.flush();
+          phraseSyncPress(o.deck);
+        } else if (o.kind === "pretrigger") {
+          bus.flush();
+          if (o.action === "toggle") queueToggle(o.deck);
+          else queuePad(o.deck, o.pad);
         } else if (!hasOpenSurface()) {
           bus.flush();
           window.dispatchEvent(new CustomEvent<MidiAction>("cratemind:midi-action", { detail: o.action }));
