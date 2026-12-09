@@ -1,0 +1,287 @@
+// «Αναφορά ηχογράφησης»: an honest review of a finished set recording (backend services/recording_review.py). The
+// window is components/RecordingReviewDialog.tsx, opened from «Ιστορικό» for a session a recording overlaps. Pure
+// helpers here: the shapes the backend answers with, which recordings overlap a session, the Greek words for every
+// moment and total, and the chart's geometry.
+
+export type ReviewStartKnown = "exact" | "file" | "minute" | "unknown";
+
+export interface RecordingReviewFile {
+  file: string;
+  seconds: number | null;
+  started_at: string | null;
+  start_known: ReviewStartKnown;
+  audio: "wav" | "aac";
+  measured: boolean;
+}
+
+export interface RecordingReviewJob {
+  state: "idle" | "running" | "done" | "failed" | "stopped";
+  file: string | null;
+  progress: number;
+  error: string | null;
+}
+
+export interface ReviewPlay {
+  play_id: number;
+  track_id: number;
+  deck: "A" | "B" | null;
+  start: number;
+  end: number | null;
+  label: string;
+}
+
+export type ReviewFlag = "jump" | "drop" | "dip";
+
+export interface ReviewTransition {
+  start: number;
+  end: number;
+  from_play: number;
+  to_play: number;
+  from: string;
+  to: string;
+  before_lufs: number | null;
+  after_lufs: number | null;
+  lowest_lufs: number | null;
+  change_lu: number | null;
+  dip_lu: number | null;
+  gap_s: number | null;
+  flags: ReviewFlag[];
+}
+
+export type MomentKind = "clip" | "codec_peak" | "pinned" | "silence" | ReviewFlag;
+
+export interface ReviewMoment {
+  kind: MomentKind;
+  start: number;
+  end: number;
+  value: number | null;
+  tracks: string[];
+  digital_zero?: boolean;
+  edge?: "start" | "end" | null;
+}
+
+export interface RecordingReview {
+  file: string;
+  audio: "wav" | "aac";
+  started_at: string | null;
+  start_known: ReviewStartKnown;
+  seconds: number;
+  integrated_lufs: number | null;
+  loudness_range_lu: number | null;
+  true_peak_dbtp: number | null;
+  sample_peak_dbfs: number | null;
+  seconds_at_ceiling: number;
+  seconds_over_ceiling: number;
+  seconds_clipped: number;
+  curve_step_s: number;
+  curve: (number | null)[];
+  ceiling_dbfs: number;
+  step_lu: number;
+  silence_count: number;
+  silence_seconds: number;
+  plays: ReviewPlay[];
+  transitions: ReviewTransition[];
+  moments: ReviewMoment[];
+}
+
+/** The recordings whose time overlaps a session's [startMs, endMs], newest first (as the backend lists them). */
+export function overlapping(files: readonly RecordingReviewFile[], startMs: number, endMs: number): RecordingReviewFile[] {
+  return files.filter(file => {
+    if (!file.started_at || file.seconds == null) return false;
+    const from = Date.parse(file.started_at);
+    if (!Number.isFinite(from)) return false;
+    // A minute's slack: a start known only from the name may be up to a minute early.
+    const slack = file.start_known === "minute" ? 60_000 : 0;
+    return from - slack <= endMs && from + file.seconds * 1000 + slack >= startMs;
+  });
+}
+
+const MINUS = "−";
+
+/** «−8.4», «+3.0», «0.0»: one decimal, a true minus sign. */
+export function signed(value: number, plus = false): string {
+  const text = Math.abs(value).toFixed(1);
+  if (text === "0.0") return "0.0";
+  return value < 0 ? `${MINUS}${text}` : plus ? `+${text}` : text;
+}
+
+/** «12:34», «1:02:03»: a time into the recording (negative: before REC, shown as 0:00). */
+export function stamp(seconds: number): string {
+  const total = Math.max(0, Math.round(seconds));
+  const h = Math.floor(total / 3600), m = Math.floor(total / 60) % 60, s = total % 60;
+  return h ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
+}
+
+/** «2:30» for a length; «4,5″» under ten seconds (the seconds mark «Ιστορικό» uses). */
+export function lengthText(seconds: number): string {
+  if (seconds < 10) return `${seconds.toLocaleString("el-GR", { maximumFractionDigits: 1 })}″`;
+  return stamp(seconds);
+}
+
+/** A share of the recording, «12%»; «<1%» for a little; «0%» for none. */
+export function shareText(part: number, whole: number): string {
+  if (part <= 0 || whole <= 0) return "0%";
+  const share = (part / whole) * 100;
+  return share < 1 ? "<1%" : `${Math.round(share)}%`;
+}
+
+export const KIND_LABEL: Record<MomentKind, string> = {
+  clip: "Clipping",
+  codec_peak: "Κορυφή στο 0 dBFS",
+  pinned: "Στο όριο του limiter",
+  silence: "Σιωπή",
+  jump: "Άλμα έντασης",
+  drop: "Πτώση έντασης",
+  dip: "Βύθισμα στη μετάβαση",
+};
+
+/** The tone a moment's mark and label take: rose for what was heard as a fault, amber for a warning, muted for a fact. */
+export function kindTone(moment: ReviewMoment): "rose" | "amber" | "muted" {
+  if (moment.kind === "clip") return "rose";
+  if (moment.kind === "silence") return moment.edge ? "muted" : "rose";
+  if (moment.kind === "codec_peak") return "muted";
+  return "amber";
+}
+
+/** One line on what a moment is, in plain Greek. */
+export function momentDetail(moment: ReviewMoment, review: Pick<RecordingReview, "transitions">): string {
+  const length = lengthText(Math.max(0, moment.end - moment.start));
+  switch (moment.kind) {
+    case "clip":
+      return `Ο ήχος έφτασε στο 0 dBFS για ${length}: ακούγεται παραμόρφωση.`;
+    case "codec_peak":
+      return `Κορυφή ${signed(moment.value ?? 0)} dBFS για ${length}. Στο AAC μπορεί να είναι της κωδικοποίησης· το WAV θα το έλεγε σίγουρα.`;
+    case "pinned":
+      return `Ο ήχος έμεινε πατημένος στο −1 dBFS για ${length}: ο limiter δούλευε συνέχεια και το δυνατό μέρος χάνει δυναμική.`;
+    case "silence": {
+      const what = moment.digital_zero ? "Απόλυτη σιωπή (ψηφιακό μηδέν)" : "Σχεδόν σιωπή (κάτω από −60 dBFS)";
+      const where = moment.edge === "start" ? " στην αρχή της εγγραφής" : moment.edge === "end" ? " στο τέλος της εγγραφής" : "";
+      return `${what} για ${length}${where}.`;
+    }
+    default: {
+      const move = review.transitions.find(t => t.start === moment.start && t.end === moment.end && t.flags.includes(moment.kind as ReviewFlag));
+      const before = move?.before_lufs, after = move?.after_lufs;
+      if (moment.kind === "dip") {
+        return `Μέσα στη μετάβαση η ένταση έπεσε ${signed(moment.value ?? 0)} LU κάτω από την πιο σιγανή πλευρά`
+          + (move?.lowest_lufs != null ? ` (έως ${signed(move.lowest_lufs)} LUFS).` : ".");
+      }
+      const word = moment.kind === "jump" ? "ανέβηκε" : "έπεσε";
+      return `Η ένταση ${word} ${signed(Math.abs(moment.value ?? 0))} LU`
+        + (before != null && after != null ? `: από ${signed(before)} σε ${signed(after)} LUFS.` : ".");
+    }
+  }
+}
+
+/** Where a moment stands among the tracks: «A → B» for a hand-over, the tracks heard otherwise. */
+export function momentTracks(moment: ReviewMoment): string {
+  if (moment.kind === "jump" || moment.kind === "drop" || moment.kind === "dip") return moment.tracks.join(" → ");
+  return moment.tracks.join(" · ");
+}
+
+export type MomentFilter = "all" | "transitions" | "silences" | "peaks";
+
+export function inFilter(moment: ReviewMoment, filter: MomentFilter): boolean {
+  switch (filter) {
+    case "all": return true;
+    case "transitions": return moment.kind === "jump" || moment.kind === "drop" || moment.kind === "dip";
+    case "silences": return moment.kind === "silence";
+    case "peaks": return moment.kind === "clip" || moment.kind === "codec_peak" || moment.kind === "pinned";
+  }
+}
+
+/** A moment the DJ would want to hear again: everything but the silence before the first track and after the last. */
+export const isFlag = (moment: ReviewMoment) => !(moment.kind === "silence" && moment.edge) && moment.kind !== "codec_peak";
+
+/** What the report says about where its times come from. */
+export function startNote(review: Pick<RecordingReview, "start_known">): string | null {
+  switch (review.start_known) {
+    case "exact":
+    case "file":
+      return null;
+    case "minute":
+      return "Η ώρα έναρξης της εγγραφής είναι γνωστή μόνο ως το λεπτό: οι μεταβάσεις και τα κομμάτια μπορεί να απέχουν έως ένα λεπτό από τον ήχο.";
+    case "unknown":
+      return "Η ώρα έναρξης της εγγραφής δεν βρέθηκε: η αναφορά δείχνει μόνο την ένταση, χωρίς κομμάτια και μεταβάσεις.";
+  }
+}
+
+export const AAC_NOTE = "Η εγγραφή είναι AAC: οι κορυφές ανεβαίνουν λίγο από την κωδικοποίηση (έως 0,7 dB στα 256 kbps, έως 3 dB στα 128), οπότε το clipping και ο χρόνος πάνω από το όριο μετρώνται σίγουρα μόνο σε WAV.";
+
+/** A sentence on the whole set, from the totals. */
+export function verdict(review: RecordingReview): string {
+  const flags = review.moments.filter(isFlag);
+  const share = review.seconds > 0 ? review.seconds_at_ceiling / review.seconds : 0;
+  const parts: string[] = [];
+  if (!flags.length) parts.push("Δεν βρέθηκε τίποτα να ελέγξεις: καμία σιωπή μέσα στο set, κανένα clipping, καμία μετάβαση με άλμα 3 LU.");
+  else parts.push(`${flags.length.toLocaleString("el-GR")} ${flags.length === 1 ? "σημείο" : "σημεία"} για να τα ακούσεις ξανά.`);
+  if (share >= 0.25) parts.push(`Το ${Math.round(share * 100)}% της εγγραφής είναι πατημένο στο όριο του limiter: το Auto Gain ή ένα χαμηλότερο TRIM θα άφηνε χώρο.`);
+  return parts.join(" ");
+}
+
+// --- the chart ------------------------------------------------------------------------------------------------------
+
+export interface ChartScale {
+  top: number;
+  bottom: number;
+}
+
+/** The loudness axis: from the loudest 3 s rounded up to 3 LU (at least −3) down to 30 LU under it. */
+export function chartScale(curve: readonly (number | null)[]): ChartScale {
+  const heard = curve.filter((v): v is number => v != null);
+  const loudest = heard.length ? Math.max(...heard) : -10;
+  const top = Math.min(0, Math.ceil((loudest + 1) / 3) * 3);
+  return { top, bottom: top - 30 };
+}
+
+/** The curve as SVG path data in a width × height box; a gap (silence) breaks the line. */
+export function curvePath(curve: readonly (number | null)[], step: number, seconds: number, width: number, height: number,
+  scale: ChartScale): string {
+  if (seconds <= 0) return "";
+  const x = (t: number) => (t / seconds) * width;
+  const y = (v: number) => ((scale.top - Math.max(scale.bottom, Math.min(scale.top, v))) / (scale.top - scale.bottom)) * height;
+  let path = "";
+  let pen = false;
+  curve.forEach((value, i) => {
+    if (value == null) { pen = false; return; }
+    // Each value is the 3 s window that ends there; drawn at its middle.
+    const point = `${x((i + 0.5) * step).toFixed(1)},${y(value).toFixed(1)}`;
+    path += pen ? `L${point}` : `M${point}`;
+    pen = true;
+  });
+  return path;
+}
+
+/** Time ticks every 5, 10, 15 or 30 minutes (about six over the recording). */
+export function timeTicks(seconds: number): number[] {
+  const steps = [60, 300, 600, 900, 1800, 3600];
+  const step = steps.find(s => seconds / s <= 7) ?? 3600;
+  const out: number[] = [];
+  for (let t = step; t < seconds - step * 0.3; t += step) out.push(t);
+  return out;
+}
+
+/** The loudness value (and time) nearest to a point of the chart, for the crosshair. */
+export function valueAt(curve: readonly (number | null)[], step: number, t: number): number | null {
+  const i = Math.min(curve.length - 1, Math.max(0, Math.floor(t / step)));
+  return curve[i] ?? null;
+}
+
+/** The tracks heard at a time (bands overlap during a hand-over). */
+export function playsAt(plays: readonly ReviewPlay[], t: number, seconds: number): ReviewPlay[] {
+  return plays.filter(p => p.start <= t && (p.end ?? seconds) >= t);
+}
+
+/** The bands of the tracks, clipped to the recording: each play's [start, end] in seconds, with its lane. */
+export function bands(plays: readonly ReviewPlay[], seconds: number): { play: ReviewPlay; from: number; to: number; lane: 0 | 1 }[] {
+  const out: { play: ReviewPlay; from: number; to: number; lane: 0 | 1 }[] = [];
+  let lastLane: 0 | 1 = 1;
+  for (const play of plays) {
+    const from = Math.max(0, play.start), to = Math.min(seconds, play.end ?? seconds);
+    if (to <= from) continue;
+    // Deck A above, deck B below; a play without a deck takes the lane the previous one did not.
+    const lane: 0 | 1 = play.deck === "A" ? 0 : play.deck === "B" ? 1 : (lastLane === 0 ? 1 : 0);
+    lastLane = lane;
+    out.push({ play, from, to, lane });
+  }
+  return out;
+}

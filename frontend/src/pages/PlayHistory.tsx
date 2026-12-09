@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PageHeader } from "../components/ui/PageHeader";
 import { EmptyState } from "../components/ui/EmptyState";
 import { EmptyLibraryGate } from "../components/EmptyLibrary";
@@ -7,7 +7,10 @@ import { HoldButton } from "../components/ui/HoldButton";
 import { KeyLabel } from "../components/ui/KeyBadge";
 import { formatKey, shownKey, keyColor } from "../lib/camelot";
 import { cn } from "../lib/cn";
-import { HistoryIcon, ListMusic, Play, Trash2 } from "../lib/icons";
+import { HistoryIcon, ListMusic, Play, RecordingReport, Trash2 } from "../lib/icons";
+import RecordingReviewDialog from "../components/RecordingReviewDialog";
+import { api } from "../lib/api";
+import { overlapping, type RecordingReviewFile } from "../lib/recordingReview";
 import { usePlayer } from "../lib/player";
 import {
   clock, dayLabel, groupSessionDays, playEndMs, playSourceLabel, playStartMs, playsLabel, trackName, tracksLabel, type PlaySession,
@@ -37,11 +40,22 @@ export default function PlayHistory() {
   const { plays, sessions, hasMore, failed, loadingMore, busy, loadOlder, remove: removePlays, saveAsSet } = usePlayHistoryList({ enabled: true });
   const [selectedKey, setSelectedKey] = useState<number | null>(null);
   const deleteButton = useRef<HTMLButtonElement>(null);
+  // «Αναφορά ηχογράφησης»: the recordings of the export folder, read once per visit; a failed read offers none.
+  const [recordings, setRecordings] = useState<RecordingReviewFile[]>([]);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  // Read again each time the window closes, so a review made meanwhile shows on the next open.
+  useEffect(() => {
+    if (reviewOpen) return;
+    let live = true;
+    api.recordingReviews().then(answer => { if (live) setRecordings(answer.recordings); }, () => {});
+    return () => { live = false; };
+  }, [reviewOpen]);
 
   // By membership: a session's key (its first play) changes when that play is deleted or older plays load.
   const selected = sessions.find(s => s.plays.some(play => play.id === selectedKey)) ?? sessions[0] ?? null;
   // While older pages remain, the oldest loaded session may be cut at the page boundary.
   const partial = hasMore && selected === sessions[sessions.length - 1];
+  const sessionRecordings = selected ? overlapping(recordings, selected.startMs, selected.endMs) : [];
 
   async function remove(ids: number[], message: string) {
     // Keep the selection on what is left of the selected session (decided before the list changes).
@@ -74,6 +88,7 @@ export default function PlayHistory() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       {trackMenuDialogs}
+      <RecordingReviewDialog open={reviewOpen} onOpenChange={setReviewOpen} files={sessionRecordings} />
       <PageHeader icon={HistoryIcon} title="Ιστορικό" count={plays ? playsLabel(plays.length, hasMore) : null}
         subtitle="Ό,τι ακούστηκε πραγματικά στα decks, ομαδοποιημένο σε sessions (νέο session μετά από 30′ σιωπής)."
         className="px-4 sm:px-6" />
@@ -119,6 +134,11 @@ export default function PlayHistory() {
                   </p>
                 </div>
                 {partial && <span className="w-full text-xs text-cm-muted">Φόρτωσε παλιότερα για όλο το session.</span>}
+                {sessionRecordings.length > 0 && (
+                  <Button type="button" size="sm" variant="soft" data-recording-review onClick={() => setReviewOpen(true)}>
+                    <RecordingReport />Αναφορά ηχογράφησης
+                  </Button>
+                )}
                 <Button type="button" size="sm" variant="soft" disabled={busy || partial} onClick={() => void saveAsSet(selected)}>
                   <ListMusic />Αποθήκευση ως set
                 </Button>

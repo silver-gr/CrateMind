@@ -5,6 +5,7 @@ import type { SetStoryReading } from "./setStory";
 import type { LlmSettingsView, LlmTestResult } from "./llmSettings";
 import type { BackupsOverview, RestoreRequested } from "./backups";
 import type { ExportFolder, ExportFolderChoice } from "./exportFolder";
+import type { RecordingReview, RecordingReviewFile, RecordingReviewJob } from "./recordingReview";
 import type {
   NameAnswer,
   NameAnswerInput,
@@ -523,6 +524,13 @@ export const api = {
   /** No timeout: a 90-minute set takes about a minute. */
   recordingConvert: (file: string, bitrate: 128 | 256) =>
     req<RecordingConverted>("/recordings/convert", { method: "POST", body: JSON.stringify({ file, bitrate }) }),
+  // «Αναφορά ηχογράφησης» (backend services/recording_review.py): a recording is named by its file name, never a path.
+  recordingReviews: () => req<{ recordings: RecordingReviewFile[] }>("/recordings/reviews"),
+  recordingReview: (file: string) => req<RecordingReview>(`/recordings/reviews/${encodeURIComponent(file)}`),
+  recordingReviewStart: (file: string) =>
+    req<RecordingReviewJob>(`/recordings/reviews/${encodeURIComponent(file)}`, { method: "POST" }),
+  recordingReviewJob: () => req<RecordingReviewJob>("/recordings/review-job"),
+  recordingReviewStop: () => req<RecordingReviewJob>("/recordings/review-job", { method: "DELETE" }),
 
   // export
   exportArtifact: (

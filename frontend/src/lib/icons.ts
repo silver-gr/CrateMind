@@ -67,6 +67,7 @@ export {
   IconFilter2 as ListFilter,
   IconRoute as Waypoints,
   IconActivity as Activity,
+  IconReportAnalytics as RecordingReport,
   IconMusic as Music4,
   IconFolders as FolderTree,
   IconSitemap as Workflow,
