@@ -88,6 +88,7 @@ import {
 import { useSettingsTarget } from "../lib/settingsWindow";
 import { useTheme } from "../lib/theme";
 import { clearRawMidi, clearUnhandledMidi, formatUnhandled, setRawMidiLog, useRawMidiLog, useUnhandledMidi } from "../lib/midiDiagnostics";
+import { SHIFT_SHORTCUT_HELP } from "../lib/midi";
 import { DECK_EVENTS_MAX, eventWallTime, useDeckEvents } from "../lib/deckEventLog";
 import { FxButtonRows } from "../components/FxButtonSettings";
 import {
@@ -148,6 +149,7 @@ export default function Settings() {
   const [purePlayPref, setPurePlayPref] = usePref("purePlay");
   const [mixPointHelper, setMixPointHelper] = usePref("mixPointHelper");
   const [phraseMeter, setPhraseMeter] = usePref("phraseMeter");
+  const [preTrigger, setPreTrigger] = usePref("preTrigger");
   const [loadStartPoint, setLoadStartPoint] = usePref("loadStartPoint");
   const [keyFormat, setKeyFormat] = usePref("keyFormat");
   const [fileGenreChip, setFileGenreChip] = usePref("fileGenreChip");
@@ -632,6 +634,12 @@ export default function Settings() {
                 onCheckedChange={setMixPointHelper}
               />
               <SettingToggle label={PHRASE_METER_LABEL} help={PHRASE_METER_HELP} checked={phraseMeter} onCheckedChange={setPhraseMeter} />
+              <SettingToggle
+                label="Ενέργειες στο τέλος του μέρους"
+                help="Με δύο decks, σε deck που παίζει: Shift + κλικ σε σημάδι μέρους της μικρής κυματομορφής ή σε cue pad βάζει το άλμα σε αναμονή, και γίνεται μόλις τελειώσει το μέρος που παίζει, πάνω στο beat (ή στο τέλος του loop, αν παίζει loop). Το μενού του deck έχει «Στο τέλος του μέρους»: παύση, επόμενο drop, επόμενο break, πρώτο μπάσο, loop στο επόμενο μέρος. Χωράνε έως 4 ενέργειες στη σειρά και η παύση είναι πάντα η τελευταία. Το chip στη γραμμή κάτω από τις κυματομορφές δείχνει τι περιμένει· ένα κλικ πάνω του, ή δικό σου άλμα, play ή παύση στο deck, τα ακυρώνει. Σε deck σε παύση, ⌘ + κλικ (Ctrl + κλικ στα Windows) σε σημάδι μέρους το πάει εκεί και το ξεκινά μόνο του μαζί με το επόμενο μέρος του deck που παίζει· ο ήχος του μπαίνει όσο είναι ανοιχτό το fader του. Χρειάζεται beatgrid που εμπιστεύεται το Sync και μετρημένη δομή."
+                checked={preTrigger}
+                onCheckedChange={setPreTrigger}
+              />
             </SettingsCard>
             <SettingsCard title="Αναπαραγωγή">
               <SettingToggle
@@ -1041,6 +1049,8 @@ function ControllerSettings() {
   const entries = useUnhandledMidi();
   const [jogNudge, setJogNudge] = usePref("jogNudge");
   const [fxPick, setFxPick] = usePref("fxButtonsPickEffect");
+  const [preTrigger] = usePref("preTrigger");
+  const [shiftPad, setShiftPad] = usePref("preTriggerShiftPad");
   return (
     <SettingsCard
       id={anchorDomId("controller")}
@@ -1060,6 +1070,25 @@ function ControllerSettings() {
         onCheckedChange={setFxPick}
       />
       <FxButtonRows />
+      <SettingToggle
+        label="Shift + cue pad: άλμα στο τέλος του μέρους"
+        help="Στην ομάδα Cue του controller, Shift + pad βάζει το άλμα στο cue του pad σε αναμονή για το τέλος του μέρους, αντί να σβήνει το cue. Όσο είναι ανοιχτό, το cue σβήνεται από το μενού του pad στην οθόνη («Διαγραφή cue…»). Θέλει ανοιχτό το «Ενέργειες στο τέλος του μέρους» (Decks › Mixer)."
+        checked={shiftPad}
+        onCheckedChange={setShiftPad}
+        disabled={!preTrigger}
+      />
+      <div className="px-4 pt-1.5">
+        <p data-setting-row className="text-ui text-cm-text">Συντομεύσεις με Shift</p>
+        <ul aria-label="Συντομεύσεις του controller με Shift" className="mt-1 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
+          {SHIFT_SHORTCUT_HELP.map(row => (
+            <li key={row.keys} className="contents">
+              <span className="font-mono text-cm-faint">{row.keys}</span>
+              <span className="text-cm-muted">{row.text}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-1 text-xs text-cm-faint">Τα Shift + Sync, Shift + Play και Shift + AUTO LOOP ακολουθούν τον χάρτη του Mixxx και δεν έχουν επιβεβαιωθεί στη συσκευή· αν ένα δεν κάνει τίποτα, δες τα «Μηνύματα χωρίς αντιστοίχιση».</p>
+      </div>
       <div className="px-4 pt-1.5">
         <details className="group/pads min-w-0">
           <summary data-setting-row className="flex cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-ui text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan [&::-webkit-details-marker]:hidden">

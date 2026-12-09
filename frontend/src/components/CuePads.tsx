@@ -5,6 +5,8 @@ import { cuePadMenuEntries } from "../lib/menus/cuePadMenu";
 import { SEPARATOR, type MenuSource } from "../lib/menus/entries";
 import { setPadBank, usePadBank } from "../lib/padBank";
 import type { DeckId } from "../lib/player";
+import { getPref } from "../lib/prefs";
+import { queuePad, usePreTrigger } from "../lib/preTriggerStore";
 import { LayoutGrid, Plus, SettingsIcon } from "../lib/icons";
 import type { CuePadSlots } from "../lib/cuePads";
 import { formatClock, suggestionTitle, type CueSuggestion } from "../lib/trackStructure";
@@ -48,6 +50,7 @@ export function CuePads({ deck, trackId, state, slots, canCapture, canSeek, onCa
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [pendingSlot, setPendingSlot] = useState<number | null>(null);
   const bank = usePadBank(deck);
+  const queued = usePreTrigger(deck ?? null);
   const padAt = (index: number) => {
     const cue = state.cues.find(cue => cue.id === slots[index]) ?? null;
     const ghost = cue ? null : ghosts?.[index] ?? null;
@@ -86,16 +89,20 @@ export function CuePads({ deck, trackId, state, slots, canCapture, canSeek, onCa
           const { cue, ghost, pending } = padAt(index);
           // A cue's own name, shown on the pad face in place of its millisecond line.
           const name = cue?.label?.trim() || null;
+          // «Ενέργειες στο τέλος του μέρους»: a jump this pad queued (Shift + click) waits.
+          const waiting = queued.items.some(i => i.pad === index);
           return (
-            <div key={index} data-cue-id={cue?.id} data-cue-number={index + 1} style={{ "--pad-color": cueColor(index + 1).colorValue } as React.CSSProperties}
+            <div key={index} data-cue-id={cue?.id} data-cue-number={index + 1} data-pending={waiting ? "" : undefined} style={{ "--pad-color": cueColor(index + 1).colorValue } as React.CSSProperties}
               className={cn("group/pad relative isolate rounded-lg", compact && "@container/pad",
-                " border border-[var(--pad-color)]/40 bg-cm-panel-2 shadow-[0_3px_0_color-mix(in_srgb,var(--pad-color)_25%,var(--color-cm-panel)),0_5px_9px_#0002] transition-[opacity,box-shadow]", ghost ? "border-dashed opacity-65 hover:opacity-90" : !cue && "opacity-45 hover:opacity-80")}>
+                " border border-[var(--pad-color)]/40 bg-cm-panel-2 shadow-[0_3px_0_color-mix(in_srgb,var(--pad-color)_25%,var(--color-cm-panel)),0_5px_9px_#0002] transition-[opacity,box-shadow]", ghost ? "border-dashed opacity-65 hover:opacity-90" : !cue && "opacity-45 hover:opacity-80",
+                waiting && "motion-safe:animate-pulse")}>
               <button data-cue-pad type="button" data-cue-ghost={ghost ? "" : undefined} disabled={pending || (cue || ghost ? !canSeek : !canCapture || !state.loaded)}
                 aria-label={cue ? `Pad ${index + 1}: ${CUE_KIND_LABELS[cue.kind]} ${formatCueTime(cue.position_ms)}${name ? ` · ${name}` : ""}` : ghost ? `Pad ${index + 1}: ${suggestionTitle(ghost)}` : `Ανάθεση pad ${index + 1} στο τρέχον σημείο`}
                 title={cue ? name ? `${name} · ${formatCueTime(cue.position_ms)} · πλήκτρο ${index + 1}` : `${CUE_KIND_LABELS[cue.kind]} · πλήκτρο ${index + 1}` : ghost ? suggestionTitle(ghost) : "Πάτησε για cue στο τρέχον σημείο"}
                 onClick={event => {
                   // A Control-click is the Mac's right-click: it opens the pad's menu and never presses the pad.
                   if (event.ctrlKey) return;
+                  if (compact && deck && event.shiftKey && getPref("preTrigger")) { queuePad(deck, index); return; }
                   if (cue) onSeek(cue.position_ms);
                   else if (ghost) onSeek(Math.round(ghost.time_s * 1000));
                   else create(index);

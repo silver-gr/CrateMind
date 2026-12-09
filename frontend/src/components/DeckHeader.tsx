@@ -63,7 +63,7 @@ export function DeckOverview({ deck, track, time, duration, progress, drawRef, p
       </div>
       <CueMarkers compact cues={cues} slots={cueSlots} duration={seekDuration} canSeek={seekReady}
         onSeek={positionMs => onCueSeek(positionMs / 1000)} />
-      <StructureMarkers trackId={track.id} duration={seekDuration} canSeek={seekReady} onSeek={onSeek} coloured={sectionsOn} />
+      <StructureMarkers deck={deck} trackId={track.id} duration={seekDuration} canSeek={seekReady} onSeek={onSeek} coloured={sectionsOn} />
       <input data-playback-shortcuts type="range" min={0} max={seekDuration} step={0.1}
         value={Number.isFinite(time) ? Math.max(0, Math.min(seekDuration, time)) : 0}
         disabled={!seekReady}

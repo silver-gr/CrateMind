@@ -19,6 +19,7 @@ import type { Track } from "../lib/types";
 import { cn } from "../lib/cn";
 import { ArtistLink } from "./ArtistLink";
 import { MixPointChip } from "./MixPointChip";
+import { PreTriggerChip } from "./PreTriggerChip";
 import { Tip } from "./ui/tooltip";
 import { usePurePlaying } from "../lib/audio/purePlayState";
 import { PURE_PLAYING_TIP } from "../lib/purePlayText";
@@ -166,6 +167,7 @@ export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo
   const sounding = soundingKey(base, shift);
   // «Βοηθός σημείου μίξης»: this half publishes its playhead for the other half's chip, only while the switch is on.
   const [mixHelper] = usePref("mixPointHelper");
+  const [preTriggerOn] = usePref("preTrigger");
   const clockPlaying = mixHelper ? deckTransportOf(deck)?.playing ?? false : false;
   useEffect(() => {
     if (!mixHelper) return;
@@ -184,7 +186,9 @@ export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo
       <div className={cn("flex h-[30px] min-w-0 shrink-0 items-center gap-3 @max-[380px]/facts:gap-2", mirrored && "flex-row-reverse",
         // While the mix-point chip shows, the loop controls and then the part's name give it room first; once the countdown
         // loses its «Ξεκίνα σε», the deck's own bar count goes too, so two bare bar counts never stand side by side.
-        mixHelper && "@max-[760px]/facts:[&:has([data-mix-point])_[data-facts-loop]]:hidden @max-[650px]/facts:[&:has([data-mix-point])_[data-facts-part-name]]:hidden @max-[570px]/facts:[&:has([data-mix-point-count])_[data-facts-next-part]]:hidden")}>
+        mixHelper && "@max-[760px]/facts:[&:has([data-mix-point])_[data-facts-loop]]:hidden @max-[650px]/facts:[&:has([data-mix-point])_[data-facts-part-name]]:hidden @max-[570px]/facts:[&:has([data-mix-point-count])_[data-facts-next-part]]:hidden",
+        // «Ενέργειες στο τέλος του μέρους»: the waiting chip takes the same room first.
+        preTriggerOn && "@max-[760px]/facts:[&:has([data-pre-trigger])_[data-facts-loop]]:hidden @max-[650px]/facts:[&:has([data-pre-trigger])_[data-facts-part-name]]:hidden")}>
         {/* Once the title has dropped out, this takes its room, so the numbers stay beside the playhead. */}
         <span aria-hidden className="hidden min-w-0 flex-1 @max-[600px]/facts:block" />
         <span className={cn("min-w-0 flex-1 truncate text-xs text-cm-muted @max-[600px]/facts:hidden", mirrored && "text-right")} title={track.artist ? `${title} · ${track.artist}` : title}>
@@ -203,6 +207,7 @@ export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo
           <LoopStep deck={deck} cmd="loop-double" text="×2" tip="Διπλό μήκος loop" />
         </span>
         {mixHelper && <MixPointChip deck={deck} trackId={track.id} time={time} duration={duration} grid={grid} />}
+        {preTriggerOn && <PreTriggerChip deck={deck} />}
         {part && (
           <Tip side="bottom" text="Bars μέχρι το επόμενο μέρος του κομματιού">
           <span data-facts-next-part className="flex shrink-0 items-baseline gap-1.5 tabular-nums">

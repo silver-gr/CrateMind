@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { toast } from "sonner";
 import { deckBeatsIndex, getFxRack, resetFxRack } from "../src/lib/fxRack";
 import { resetLastPlayingDeck } from "../src/lib/lastPlayingDeck";
-import { BROWSE_SHIFT_MULTIPLIER, CUT_GUARD_HOLD_MS, CUT_GUARD_TAIL_MS, isUnhandled, CUE_GAIN_CC, CUE_MIX_CC, GUARDED_DECK_COMMANDS, isDeckCommandBlocked, JOG_FLUSH_MS, JOG_NUDGE_RELEASE_MS, JOG_SECONDS_PER_TICK, JOG_SHIFT_SECONDS_PER_TICK, PITCH_TOP_IS_SLOWER, LOAD_HOLD_MS, PADDLE_HOLD, PADDLE_LATCH, PADDLE_RELEASE, createDeckBus, createJogNudge, createMidiState, decodeMidi, installMidiBridge, nudgeAllowed, type DeckCommand } from "../src/lib/midi";
+import { BROWSE_SHIFT_MULTIPLIER, CUT_GUARD_HOLD_MS, CUT_GUARD_TAIL_MS, isUnhandled, CUE_GAIN_CC, CUE_MIX_CC, GUARDED_DECK_COMMANDS, isDeckCommandBlocked, JOG_FLUSH_MS, JOG_NUDGE_RELEASE_MS, JOG_SECONDS_PER_TICK, JOG_SHIFT_SECONDS_PER_TICK, PITCH_TOP_IS_SLOWER, LOAD_HOLD_MS, PADDLE_HOLD, PADDLE_LATCH, PADDLE_RELEASE, createDeckBus, createJogNudge, createMidiState, decodeMidi, heldBack, installMidiBridge, nudgeAllowed, SHIFT_SHORTCUT_HELP, type DeckCommand } from "../src/lib/midi";
 import { getPadBank, resetPadBanks, setPadBank } from "../src/lib/padBank";
 import { registerDeckTransport, setTransportOwner, type DeckTransport } from "../src/lib/mix/deckTransport";
 import { getMixer, resetMixer } from "../src/lib/mixer";
@@ -227,14 +227,15 @@ describe("decodeMidi", () => {
     } finally { resetPrefs(); }
   });
 
-  test("loop row: 40 on/off, 34 half, 35 double, Shift 36 loop in / 37 loop out, 41 unused", () => {
+  test("loop row: 40 on/off, Shift 41 loop over the part, 34 half, 35 double, Shift 36 loop in / 37 loop out", () => {
     const s = createMidiState();
     expect(decodeMidi([0x94, 0x40, 127], s)).toEqual([deck("A", "loop-toggle")]);
     expect(decodeMidi([0x95, 0x34, 127], s)).toEqual([deck("B", "loop-half")]);
     expect(decodeMidi([0x95, 0x35, 127], s)).toEqual([deck("B", "loop-double")]);
     expect(decodeMidi([0x94, 0x36, 127], s)).toEqual([deck("A", "loop-in")]);
     expect(decodeMidi([0x94, 0x37, 127], s)).toEqual([deck("A", "loop-out")]);
-    expect(decodeMidi([0x94, 0x41, 127], s)).toEqual([]);
+    expect(decodeMidi([0x94, 0x41, 127], s)).toEqual([deck("A", "loop-section")]);
+    expect(decodeMidi([0x95, 0x41, 127], s)).toEqual([deck("B", "loop-section")]);
     expect(decodeMidi([0x94, 0x40, 0], s)).toEqual([]);
   });
 
@@ -276,13 +277,48 @@ describe("decodeMidi", () => {
     expect(decodeMidi([0x90, 0x01, 127], s)).toEqual([deck("A", "cue", 0)]);
   });
 
-  test("Sync: 02 press is one-shot, release and Shift + Sync (03) are ignored", () => {
+  test("Sync: 02 press is one-shot and its release is ignored; Shift + Sync (03) is «Sync φράσης»", () => {
     const s = createMidiState();
     expect(decodeMidi([0x90, 0x02, 127], s)).toEqual([deck("A", "sync")]);
     expect(decodeMidi([0x91, 0x02, 127], s)).toEqual([deck("B", "sync")]);
     expect(decodeMidi([0x90, 0x02, 0], s)).toEqual([]);
     expect(decodeMidi([0x80, 0x02, 0], s)).toEqual([]);
-    expect(decodeMidi([0x90, 0x03, 127], s)).toEqual([]);
+    expect(decodeMidi([0x90, 0x03, 127], s)).toEqual([{ kind: "phrase-sync", deck: "A" }]);
+    expect(decodeMidi([0x91, 0x03, 127], s)).toEqual([{ kind: "phrase-sync", deck: "B" }]);
+    expect(decodeMidi([0x90, 0x03, 0], s)).toEqual([]);
+  });
+
+  test("«Ενέργειες στο τέλος του μέρους»: Shift + Play and Shift + cue pad only with their switches", () => {
+    const off = { tagRoute: false, now: 0 };
+    const only = [{ tagRoute: false, now: 0, preTrigger: true }, { tagRoute: false, now: 0, shiftPadQueue: true }];
+    const both = { tagRoute: false, now: 0, preTrigger: true, shiftPadQueue: true };
+    // Without both switches Shift + pad still deletes; without «Ενέργειες στο τέλος του μέρους» Shift + Play is unmapped.
+    for (const ctx of [off, ...only]) expect(decodeMidi([0x94, 0x1e, 127], createMidiState(), ctx)).toEqual([deck("A", "pad-delete", 2)]);
+    for (const ctx of [off, only[1]]) expect(isUnhandled(decodeMidi([0x90, 0x04, 127], createMidiState(), ctx))).toBe(true);
+    for (const ctx of [only[0], both]) {
+      expect(decodeMidi([0x90, 0x04, 127], createMidiState(), ctx)).toEqual([{ kind: "pretrigger", deck: "A", action: "toggle" }]);
+      expect(decodeMidi([0x91, 0x04, 127], createMidiState(), ctx)).toEqual([{ kind: "pretrigger", deck: "B", action: "toggle" }]);
+      // Play with Shift held is still Play.
+      const s = createMidiState();
+      decodeMidi([0x90, 0x20, 127], s, ctx);
+      expect(decodeMidi([0x90, 0x00, 127], s, ctx)).toEqual([deck("A", "toggle")]);
+    }
+    expect(decodeMidi([0x94, 0x1e, 127], createMidiState(), both)).toEqual([{ kind: "pretrigger", deck: "A", action: "pad", pad: 2 }]);
+    expect(decodeMidi([0x95, 0x23, 127], createMidiState(), both)).toEqual([{ kind: "pretrigger", deck: "B", action: "pad", pad: 7 }]);
+    expect(decodeMidi([0x94, 0x16, 127], createMidiState(), both)).toEqual([deck("A", "pad", 2)]);
+    // The other banks and /tag give what they gave.
+    for (const [bank, note] of [[0x0d, 0x1e], [0x0b, 0x1e], [0x07, 0x1e], [0x0b, 0x14]] as const) {
+      const a = createMidiState(), b = createMidiState();
+      decodeMidi([0x94, bank, 127], a, off); decodeMidi([0x94, bank, 127], b, both);
+      expect(decodeMidi([0x94, note, 127], b, both)).toEqual(decodeMidi([0x94, note, 127], a, off));
+    }
+    expect(decodeMidi([0x94, 0x1e, 127], createMidiState(), { ...both, tagRoute: true })).toEqual(decodeMidi([0x94, 0x1e, 127], createMidiState(), tag));
+    // No new output is a deck command but the section loop, and none is held back behind a dialog.
+    const outs = [decodeMidi([0x90, 0x03, 127], createMidiState(), both), decodeMidi([0x90, 0x04, 127], createMidiState(), both), decodeMidi([0x94, 0x1e, 127], createMidiState(), both)].flat();
+    expect(outs.every(o => o.kind !== "deck")).toBe(true);
+    expect(decodeMidi([0x94, 0x41, 127], createMidiState(), both)).toEqual([deck("A", "loop-section")]);
+    for (const o of outs) expect(heldBack(o, true)).toBe(false);
+    expect(SHIFT_SHORTCUT_HELP.length).toBe(4);
   });
 
   test("Cue and Sync on a deck channel do not collide with Load (9F 02/03)", () => {
@@ -819,6 +855,16 @@ describe("the bridge and the on-screen pad banks", () => {
       expect(sent.length).toBe(2);
       expect(noticed()).toBe(true);
     } finally { globalThis.document = savedDocument; }
+  });
+
+  test("Shift + Sync presses «Sync φράσης» (with no decks it says why); Shift + Play does nothing with the switch off", () => {
+    const sent: unknown[] = [];
+    window.addEventListener("cratemind:deck", e => sent.push((e as CustomEvent).detail));
+    const said = (text: string) => toast.getToasts().some(x => "title" in x && x.title === text);
+    window.dispatchEvent(new CustomEvent("cratemind:midi", { detail: [[0x90, 0x03, 127]] }));
+    expect(said("Sync φράσης: το Deck A είναι άδειο.")).toBe(true);
+    window.dispatchEvent(new CustomEvent("cratemind:midi", { detail: [[0x90, 0x04, 127]] }));
+    expect(sent).toEqual([]);
   });
 
   test("a controller that goes takes the banks back to Cue", () => {
