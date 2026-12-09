@@ -1,8 +1,10 @@
 """«Οικογένειες ήχου»: the library's sound vectors grouped into families of tracks that sound alike (NumPy only).
 
 The space is sound_similarity's (each dimension z-scored over the library, the blocks weighed; a track without a
-groove has a zero groove part), each row scaled to unit length, so the clustering follows the same cosine the
-«Παρόμοιος ήχος» list ranks by. Spherical k-means: k-means++ seeding from a fixed seed, N_INIT starts, the start with
+groove has a zero groove part) plus one tempo column (the log of the BPM the groove was folded with, z-scored,
+weighing TEMPO_WEIGHT), each row scaled to unit length, so the clustering follows the cosine the «Παρόμοιος ήχος»
+list ranks by, with the tempo added: without it a family's BPM ran over 55 BPM (10th to 90th percentile) on the
+owner's library, about what a random split gives, since the vector holds the groove's shape but not its speed. Spherical k-means: k-means++ seeding from a fixed seed, N_INIT starts, the start with
 the least spread kept. k is chosen per library from K_MIN..K_MAX (never more than one family per PER_FAMILY tracks)
 by the mean silhouette on a fixed sample, the smallest k within K_TOLERANCE of the best: measured on the owner's
 library, .omc/research/night-2026-12-09/sound-families/.
@@ -32,6 +34,7 @@ K_MIN, K_MAX = 12, 30
 K_STEP = 2
 PER_FAMILY = 25            # at most one family per this many tracks
 MIN_TRACKS = 2 * PER_FAMILY  # fewer measured tracks than this: no families
+TEMPO_WEIGHT = 0.5          # the tempo column's weight beside the similarity's blocks (timbre 2.25, groove 1.25)
 K_TOLERANCE = 0.01         # the smallest k whose silhouette is within this of the best
 SILHOUETTE_SAMPLE = 1500
 NEW_SHARE = 0.1
@@ -52,9 +55,30 @@ TRAIT_MIN_Z = 0.5
 
 # --- the clustering (pure) -------------------------------------------------
 
-def unit_rows(sp: sound_similarity.Space) -> np.ndarray:
-    x = np.hstack([sp.timbre, sp.groove])
+def tempo_part(bpms: np.ndarray) -> np.ndarray:
+    """One column: the log BPM z-scored over the tracks that have one, scaled to weigh TEMPO_WEIGHT (zero, the
+    library's average, where the BPM is unknown)."""
+    bpms = np.asarray(bpms, dtype=float)
+    known = np.isfinite(bpms) & (bpms > 0)
+    col = np.zeros(bpms.size)
+    if known.sum() >= 2:
+        logs = np.log(bpms[known])
+        col[known] = (logs - logs.mean()) / max(float(logs.std()), sound_similarity.STD_FLOOR)
+    return col[:, None] * np.sqrt(TEMPO_WEIGHT)
+
+
+def unit_rows(sp: sound_similarity.Space, bpms: np.ndarray | None = None) -> np.ndarray:
+    """The rows the families are made of: the similarity space, with the tempo column when `bpms` (in the space's
+    row order, NaN for none) is given, each row scaled to unit length."""
+    parts = [sp.timbre, sp.groove] + ([tempo_part(bpms)] if bpms is not None else [])
+    x = np.hstack(parts)
     return x / np.maximum(np.linalg.norm(x, axis=1, keepdims=True), 1e-12)
+
+
+def _bpms(sp: sound_similarity.Space, rows: list[TrackSound]) -> np.ndarray:
+    """The BPM each vector's groove was folded with (track_sounds.bpm), in the space's row order."""
+    folded = {r.track_id: r.bpm for r in rows}
+    return np.array([folded.get(int(t)) or np.nan for t in sp.ids], dtype=float)
 
 
 def _seed_centres(x: np.ndarray, k: int, rng: np.random.Generator) -> np.ndarray:
@@ -180,11 +204,12 @@ def _rows(session: Session) -> list[TrackSound]:
 
 def stale(session: Session) -> bool:
     """Whether a present track with a vector has no family of this method yet (the step's own selection)."""
-    sp = sound_similarity.build_space([(r.track_id, r.vector) for r in _rows(session) if r.vector is not None])
-    if sp is None or sp.ids.size < MIN_TRACKS:
+    rows = _rows(session)
+    usable = [r.track_id for r in rows if r.vector is not None and sound_features.from_bytes(r.vector) is not None]
+    if len(usable) < MIN_TRACKS:
         return False
-    have = {r.track_id for r in _rows(session) if r.family is not None and r.family_method == METHOD}
-    return any(int(t) not in have for t in sp.ids)
+    have = {r.track_id for r in rows if r.family is not None and r.family_method == METHOD}
+    return any(t not in have for t in usable)
 
 
 def assign(session: Session, *, force: bool = False) -> dict:
@@ -203,7 +228,7 @@ def assign(session: Session, *, force: bool = False) -> dict:
         if changed:
             session.commit()
         return {"families": 0, "families_new": 0}
-    x = unit_rows(sp)
+    x = unit_rows(sp, _bpms(sp, rows))
     old = np.array([by_id[int(t)].family if by_id[int(t)].family_method == METHOD and by_id[int(t)].family else 0
                     for t in sp.ids], dtype=int)
     new_rows = old == 0
@@ -277,7 +302,7 @@ def summary(session: Session) -> dict:
     tracks = {t.id: t for t in session.exec(select(Track).where(Track.id.in_(ids))).all()}
     profiles = {p.track_id: p for p in session.exec(select(TrackDJProfile).where(TrackDJProfile.track_id.in_(ids))).all()}
     by_artist = confirmed_substyles(session)
-    x = unit_rows(sp)
+    x = unit_rows(sp, _bpms(sp, rows))
     keys = {t.artist_normalized for t in tracks.values() if t.artist_normalized}
     # The artist key follows «Καθαρά ονόματα» (artist_catalog.py): the name is the one «Καλλιτέχνες» shows.
     names = dict(session.exec(select(ArtistProfile.normalized_name, ArtistProfile.canonical_name)
@@ -315,7 +340,10 @@ def summary(session: Session) -> dict:
         })
     out.sort(key=lambda f: (f["bpm_median"] is None, f["bpm_median"] or 0, -f["count"], f["id"]))
     from .canonical_library import overlay
-    overlay([e for f in out for e in f["examples"]], session)
+    overlay([e for f in out for e in f["examples"]], session)   # the names the lists show
+    keep = ("track_id", "artist", "title", "file_name", "bpm")
+    for f in out:
+        f["examples"] = [{k: e.get(k) for k in keep} for e in f["examples"]]
     return {"method": METHOD, "measured": measured, "assigned": int((fam > 0).sum()), "min_tracks": MIN_TRACKS,
             "families": out}
 

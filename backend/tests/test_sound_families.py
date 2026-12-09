@@ -68,6 +68,29 @@ def test_silhouette_is_high_for_clear_groups_and_low_for_noise():
     assert fam.silhouette(noise, np.arange(100) % 4, np.arange(100)) < 0.1
 
 
+def test_the_tempo_column_is_a_z_scored_log_bpm_with_zero_for_none():
+    col = fam.tempo_part(np.array([140.0, 180.0, np.nan, 0.0]))[:, 0] / np.sqrt(fam.TEMPO_WEIGHT)
+    assert col[2] == 0.0 and col[3] == 0.0
+    assert np.isclose(col[0], -col[1]) and np.isclose(abs(col[0]), 1.0)
+    assert not fam.tempo_part(np.array([np.nan, 150.0])).any()   # one BPM is no spread: zero
+
+
+def test_the_tempo_splits_sounds_that_are_alike():
+    rng = np.random.default_rng(2)
+    width = sf.block_slices()["groove_known"].start
+    centre = rng.standard_normal(width)
+    rows = []
+    for i in range(80):
+        v = np.zeros(sf.DIM, dtype=np.float32)
+        v[:width] = centre + 0.05 * rng.standard_normal(width)
+        v[sf.block_slices()["groove_known"]] = 1.0
+        rows.append((i + 1, sf.to_bytes(v)))
+    sp = ss.build_space(rows)
+    bpms = np.array([140.0] * 40 + [180.0] * 40)
+    labels, _ = fam.kmeans(fam.unit_rows(sp, bpms), 2)
+    assert _same_partition(labels, (bpms > 160).astype(int))
+
+
 def test_renumber_keeps_the_old_numbers_by_overlap():
     old = np.array([3, 3, 3, 7, 7, 7, 0, 0])
     labels = np.array([1, 1, 1, 0, 0, 2, 2, 2])
