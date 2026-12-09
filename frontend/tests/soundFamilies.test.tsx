@@ -16,7 +16,7 @@ const python = read("../../backend/app/services/sound_families.py");
 function family(over: Partial<SoundFamily> = {}): SoundFamily {
   return {
     id: 3, count: 30, track_ids: Array.from({ length: 30 }, (_, i) => 100 + i), bpm: [175, 185], bpm_median: 180,
-    substyles: [{ key: "hi-tech", share: 0.7 }, { key: "darkpsy", share: 0.2 }], energy_band: 4, energy_rated: 0.5,
+    substyles: [{ key: "hi-tech", share: 0.7 }, { key: "darkpsy", share: 0.2 }], substyle_known: 0.9, energy_band: 4, energy_rated: 0.5,
     artists: [{ name: "Artist A", count: 12 }, { name: "Artist B", count: 4 }], traits: ["dense", "airy"],
     examples: [{ track_id: 100, artist: "Artist A", title: "First", bpm: 180 }, { track_id: 101, artist: null, title: "", file_name: "f.mp3", bpm: null }],
     ...over,
@@ -27,7 +27,7 @@ test("the trait codes are the backend's, each with Greek words", () => {
   const block = /TRAITS: dict\[str, tuple\[str, int, str, str\]\] = \{([\s\S]*?)\n\}/.exec(python);
   expect(block).not.toBeNull();
   const codes = [...block![1].matchAll(/\("\w+", \d+, "(\w+)", "(\w+)"\)/g)].flatMap(m => [m[1], m[2]]);
-  expect(codes.length).toBe(10);
+  expect(codes.length).toBe(8);
   expect(Object.keys(TRAIT_WORDS).sort()).toEqual([...codes].sort());
   for (const { word, tip } of Object.values(TRAIT_WORDS)) {
     expect(word).toMatch(/[α-ω]/);
@@ -37,25 +37,27 @@ test("the trait codes are the backend's, each with Greek words", () => {
 
 test("a family is named by its sub-genre, its BPM range and its strongest trait", () => {
   expect(familyName(family())).toBe("Hi-Tech 175-185 · πυκνό");
-  expect(familyStyle(family({ substyles: [{ key: "full-on", share: 0.3 }, { key: "twilight", share: 0.3 }] }))).toBe("Full-On / Twilight");
-  expect(familyStyle(family({ substyles: [{ key: "full-on", share: 0.3 }, { key: "twilight", share: 0.1 }, { key: "goa", share: 0.1 }] }))).toBe("Μικτό");
+  // shares are read among the tracks that have a sub-genre
+  expect(familyStyle(family({ substyles: [{ key: "hi-tech", share: 0.3 }], substyle_known: 0.5 }))).toBe("Hi-Tech");
+  expect(familyStyle(family({ substyles: [{ key: "full-on", share: 0.3 }, { key: "twilight", share: 0.3 }], substyle_known: 0.9 }))).toBe("Full-On / Twilight");
+  expect(familyStyle(family({ substyles: [{ key: "full-on", share: 0.3 }, { key: "twilight", share: 0.1 }, { key: "goa", share: 0.1 }], substyle_known: 0.9 }))).toBe("Μικτό");
   // too few tracks with a sub-genre: the name goes without one
-  expect(familyStyle(family({ substyles: [{ key: "forest", share: 0.2 }] }))).toBeNull();
-  expect(familyName(family({ substyles: [], traits: [] }))).toBe("175-185");
+  expect(familyStyle(family({ substyles: [{ key: "forest", share: 0.2 }], substyle_known: 0.2 }))).toBeNull();
+  expect(familyName(family({ substyles: [], substyle_known: 0, traits: [] }))).toBe("175-185");
   expect(familyBpm(family({ bpm: [145, 145] }))).toBe("145");
-  expect(familyName(family({ substyles: [], bpm: null, traits: ["warm"] }))).toBe("Οικογένεια 3 · ζεστό");
-  expect(familyName(family({ substyles: [], bpm: null, traits: [] }))).toBe("Οικογένεια 3");
+  expect(familyName(family({ substyles: [], substyle_known: 0, bpm: null, traits: ["clean"] }))).toBe("Οικογένεια 3 · καθαρό");
+  expect(familyName(family({ substyles: [], substyle_known: 0, bpm: null, traits: [] }))).toBe("Οικογένεια 3");
   expect(familyEnergy(family())).toBe("ώθηση");
   expect(familyEnergy(family({ energy_band: null }))).toBeNull();
 });
 
 test("two families never share a name", () => {
-  const twins = [family({ id: 1 }), family({ id: 2, traits: ["dense", "warm"] }), family({ id: 4, traits: ["dense", "airy"], artists: [] }),
+  const twins = [family({ id: 1 }), family({ id: 2, traits: ["dense", "clean"] }), family({ id: 4, traits: ["dense", "airy"], artists: [] }),
     family({ id: 5, traits: ["dense", "airy"], artists: [] })];
   const names = familyNames(twins);
   expect(new Set(names.values()).size).toBe(4);
   expect(names.get(1)).toBe("Hi-Tech 175-185 · πυκνό · αέρινο · Artist A");
-  expect(names.get(2)).toBe("Hi-Tech 175-185 · πυκνό · ζεστό");
+  expect(names.get(2)).toBe("Hi-Tech 175-185 · πυκνό · καθαρό");
   expect(names.get(4)).toBe("Hi-Tech 175-185 · πυκνό · αέρινο · #4");
   expect(familyNames([family()]).get(3)).toBe("Hi-Tech 175-185 · πυκνό");
 });
@@ -97,7 +99,7 @@ test("a tile shows the name, counts, traits, the mix and the tracks nearest its 
   expect(mix).toContain("Hi-Tech");
   expect(mix).toContain("70%");
   expect(mix).toContain("χωρίς υποείδος 10%");
-  expect(renderToStaticMarkup(<SubstyleMix family={family({ substyles: [] })} />)).toContain("Χωρίς υποείδος");
+  expect(renderToStaticMarkup(<SubstyleMix family={family({ substyles: [], substyle_known: 0 })} />)).toContain("Χωρίς υποείδος");
 });
 
 test("the view says why there are no families, and the chip shows only a track's own", () => {

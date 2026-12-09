@@ -20,13 +20,15 @@ const pct = (share: number) => `${Math.round(share * 100)}%`;
 const tracksWord = (n: number) => (n === 1 ? "track" : "tracks");
 
 /** The sub-genre mix of a family: one bar in the sub-genres' colours, then the three largest with their glyphs. */
-export function SubstyleMix({ family }: { family: Pick<SoundFamily, "substyles"> }) {
-  const known = family.substyles.reduce((sum, s) => sum + s.share, 0);
+export function SubstyleMix({ family }: { family: Pick<SoundFamily, "substyles" | "substyle_known"> }) {
+  const known = family.substyle_known;
+  const listed = family.substyles.reduce((sum, s) => sum + s.share, 0);
   if (!family.substyles.length) return <p className="text-xs text-cm-faint">Χωρίς υποείδος στα κομμάτια της.</p>;
   return (
     <div data-substyle-mix>
       <div className="flex h-1.5 overflow-hidden rounded-full bg-cm-contrast/10" aria-hidden="true">
         {family.substyles.map(s => <span key={s.key} style={{ width: pct(s.share), backgroundColor: substyleColor(s.key) }} />)}
+        {known - listed > 0.005 && <span className="bg-cm-contrast/30" style={{ width: pct(known - listed) }} />}
       </div>
       <ul className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-cm-muted">
         {family.substyles.slice(0, 3).map(s => {
@@ -140,7 +142,7 @@ export default function SoundFamilies({ query, rows, onQuery, onOpenTrack }: Lib
         title="Οικογένειες ήχου"
         count={data?.families.length ? `${fmt(data.families.length)} οικογένειες` : undefined}
         subtitle={<>
-          Κομμάτια που ακούγονται παρόμοια (ηχόχρωμα και groove), από την ανάλυση ήχου. Το όνομα λέει τι έχουν κοινό: υποείδος, BPM και ένα χαρακτηριστικό του ήχου.
+          Κομμάτια που ακούγονται παρόμοια (ηχόχρωμα, groove και tempo), από την ανάλυση ήχου. Το όνομα λέει τι έχουν κοινό: υποείδος, BPM και ένα χαρακτηριστικό του ήχου.
           {scoped && ` Ο αριθμός «στην αναζήτηση» μετρά όσα δείχνει τώρα η αναζήτηση.${queryHasLimit(query) ? ` ${LIMIT_NOTE}` : ""}`}
         </>}
         actions={

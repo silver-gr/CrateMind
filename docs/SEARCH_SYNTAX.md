@@ -83,7 +83,7 @@ keeps them. The analysis job («BPM + Key · μόνο νέα») measures every t
 measured yet; Auto Gain measures a track on first play if the job has not. What Auto Gain, the limiter
 and the Maximizer each do to the sound, and when to use which: [LOUDNESS_GUIDE.md](LOUDNESS_GUIDE.md).
 
-`family:` filters by «Οικογένειες ήχου», the families of tracks that sound alike (timbre and groove) that the
+`family:` filters by «Οικογένειες ήχου», the families of tracks that sound alike (timbre, groove and tempo) that the
 analysis job («BPM + Key · μόνο νέα») groups the library into after it measures each track's sound. The view
 «Οικογένειες ήχου» in «Αρχεία» names each family and writes its number into the search when you open it:
 

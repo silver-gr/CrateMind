@@ -20,11 +20,13 @@ export interface SoundFamily {
   id: number;
   count: number;
   track_ids: number[];
-  /** BPM 10th and 90th percentile, rounded; null when no track has a BPM. */
+  /** BPM of most of its tracks (25th and 75th percentile), rounded; null when no track has a BPM. */
   bpm: [number, number] | null;
   bpm_median: number | null;
   /** Most common sub-genres (the track's own, else its confirmed artist's genre), share of the whole family. */
   substyles: { key: string; share: number }[];
+  /** Share of the family's tracks with a known sub-genre. */
+  substyle_known: number;
   /** Median energy band (1-5) when at least a quarter of the family is rated. */
   energy_band: number | null;
   energy_rated: number;
@@ -44,8 +46,6 @@ export interface SoundFamiliesResult {
 /** The sound traits a family can show, with their words. The codes are the backend's
  *  (sound_families.TRAIT_CODES; tests/soundFamilies.test.ts reads them out of the Python file). */
 export const TRAIT_WORDS: Record<string, { word: string; tip: string }> = {
-  bright: { word: "φωτεινό", tip: "Περισσότερη ενέργεια στις ψηλές συχνότητες από τον μέσο όρο της συλλογής." },
-  warm: { word: "ζεστό", tip: "Ο ήχος γέρνει στις χαμηλές και μεσαίες συχνότητες." },
   dense: { word: "πυκνό", tip: "Γεμάτο φάσμα, κοντά στον θόρυβο: πολλά hats, FX και παραμόρφωση." },
   clean: { word: "καθαρό", tip: "Τονικός ήχος με λίγο θόρυβο: καθαρά synths και κενά ανάμεσα στους ήχους." },
   deep_sub: { word: "βαθύ μπάσο", tip: "Πολλή ενέργεια κάτω από τα 60 Hz." },
@@ -56,17 +56,21 @@ export const TRAIT_WORDS: Record<string, { word: string; tip: string }> = {
   steady: { word: "ίσιο groove", tip: "Το kick και το μπάσο κινούνται λίγο μέσα στο beat: ένα πιο συνεχές χαμηλό." },
 };
 
-const STYLE_ALONE = 0.4;   // one sub-genre names the family from this share of its tracks
-const STYLE_PAIR = 0.55;   // two sub-genres of at least 0.2 each together from this share
-const STYLE_SEEN = 0.25;   // under this share with a known sub-genre, the family is named without one
+// Shares among the family's tracks that have a sub-genre (the owner's library has none on about a third).
+const STYLE_ALONE = 0.5;   // one sub-genre names the family from this share
+const STYLE_PAIR = 0.45;   // two together from this share, the second at least STYLE_SECOND
+const STYLE_SECOND = 0.2;
+const STYLE_SEEN = 0.25;   // under this share of the family with a sub-genre at all, the family is named without one
 
 /** The sub-genre part of a family's name: one, two joined by «/», «Μικτό», or null when too few tracks have one. */
-export function familyStyle(family: Pick<SoundFamily, "substyles">): string | null {
+export function familyStyle(family: Pick<SoundFamily, "substyles" | "substyle_known">): string | null {
   const [first, second] = family.substyles;
-  const known = family.substyles.reduce((sum, s) => sum + s.share, 0);
+  const known = family.substyle_known;
   if (!first || known < STYLE_SEEN) return null;
-  if (first.share >= STYLE_ALONE) return valueLabel(first.key);
-  if (second && second.share >= 0.2 && first.share + second.share >= STYLE_PAIR) return `${valueLabel(first.key)} / ${valueLabel(second.key)}`;
+  if (first.share / known >= STYLE_ALONE) return valueLabel(first.key);
+  if (second && second.share / known >= STYLE_SECOND && (first.share + second.share) / known >= STYLE_PAIR) {
+    return `${valueLabel(first.key)} / ${valueLabel(second.key)}`;
+  }
   return "Μικτό";
 }
 
@@ -77,19 +81,21 @@ export function familyBpm(family: Pick<SoundFamily, "bpm">): string | null {
 }
 
 /** A family's name from what its tracks share: «Hi-Tech 175-185 · πυκνό». */
-export function familyName(family: Pick<SoundFamily, "id" | "substyles" | "bpm" | "traits">): string {
+export function familyName(family: Pick<SoundFamily, "id" | "substyles" | "substyle_known" | "bpm" | "traits">): string {
   const head = [familyStyle(family), familyBpm(family)].filter(Boolean).join(" ");
   const trait = family.traits[0] ? TRAIT_WORDS[family.traits[0]]?.word : undefined;
   if (!head) return trait ? `Οικογένεια ${family.id} · ${trait}` : `Οικογένεια ${family.id}`;
   return trait ? `${head} · ${trait}` : head;
 }
 
-/** Every family's name, made unique: a name two families share takes their second trait, then their main artist,
- *  then the family's number. */
+/** Every family's name, made unique: a name two families share takes their second trait, then their third, then
+ *  their main artist, then the family's number. A step adds a word only to the families that have one, so it often
+ *  sets one of them apart and leaves the other as it was. */
 export function familyNames(families: readonly SoundFamily[]): Map<number, string> {
   const names = new Map(families.map(f => [f.id, familyName(f)]));
   const steps: ((f: SoundFamily) => string | null)[] = [
     f => (f.traits[1] ? TRAIT_WORDS[f.traits[1]]?.word ?? null : null),
+    f => (f.traits[2] ? TRAIT_WORDS[f.traits[2]]?.word ?? null : null),
     f => (f.artists[0] && f.artists[0].count / f.count >= 0.3 ? f.artists[0].name : null),
     f => `#${f.id}`,
   ];

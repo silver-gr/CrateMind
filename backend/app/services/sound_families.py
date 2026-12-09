@@ -34,23 +34,24 @@ K_MIN, K_MAX = 12, 30
 K_STEP = 2
 PER_FAMILY = 25            # at most one family per this many tracks
 MIN_TRACKS = 2 * PER_FAMILY  # fewer measured tracks than this: no families
-TEMPO_WEIGHT = 0.5          # the tempo column's weight beside the similarity's blocks (timbre 2.25, groove 1.25)
+TEMPO_WEIGHT = 1.0          # the tempo column's weight beside the similarity's blocks (timbre 2.25, groove 1.25)
 K_TOLERANCE = 0.01         # the smallest k whose silhouette is within this of the best
 SILHOUETTE_SAMPLE = 1500
 NEW_SHARE = 0.1
 EXAMPLES = 4
 
 # A family's sound trait: one dimension of the vector (block, index inside it), read as the family's mean z-score.
-# High means the first code, low the second. The page words them (lib/soundFamilies.ts, compared by a test).
+# High means the first code, low the second. The page words them (lib/soundFamilies.ts, compared by a test). The
+# spectral centroid is left out: on the owner's library a family's mean centroid and mean flatness moved together
+# (every family's two z within 0.15 of each other), so «φωτεινό» would only repeat «πυκνό».
 TRAITS: dict[str, tuple[str, int, str, str]] = {
-    "brightness": ("shape", 0, "bright", "warm"),     # log spectral centroid, mean over the frames
     "noise": ("shape", 2, "dense", "clean"),          # log spectral flatness: noise-like and full against tonal
     "sub": ("balance", 0, "deep_sub", "light_sub"),   # share of the energy at 20-60 Hz
     "air": ("balance", 5, "airy", "dark_top"),        # share of the energy at 6-11 kHz
     "pump": ("depth", 0, "pumping", "steady"),        # how hard the low band (kick and bass) moves on the beat
 }
 TRAIT_CODES = tuple(code for _, _, high, low in TRAITS.values() for code in (high, low))
-TRAIT_MIN_Z = 0.5
+TRAIT_MIN_Z = 0.35         # 11 of the 12 families on the owner's library show one
 
 
 # --- the clustering (pure) -------------------------------------------------
@@ -270,7 +271,7 @@ def _z_block(sp: sound_similarity.Space, block: str, index: int) -> np.ndarray:
 
 
 def traits(sp: sound_similarity.Space, mask: np.ndarray) -> list[str]:
-    """At most two trait codes of the rows in `mask`, strongest first: a mean z of TRAIT_MIN_Z or more either way.
+    """At most three trait codes of the rows in `mask`, strongest first: a mean z of TRAIT_MIN_Z or more either way.
     The pump is read only over the rows that have a groove."""
     found = []
     for block, index, high, low in TRAITS.values():
@@ -282,7 +283,7 @@ def traits(sp: sound_similarity.Space, mask: np.ndarray) -> list[str]:
         if abs(mean) >= TRAIT_MIN_Z:
             found.append((abs(mean), high if mean > 0 else low))
     found.sort(key=lambda item: -item[0])
-    return [code for _, code in found[:2]]
+    return [code for _, code in found[:3]]
 
 
 def summary(session: Session) -> dict:
@@ -328,9 +329,10 @@ def summary(session: Session) -> dict:
             "id": family,
             "count": len(members),
             "track_ids": members,
-            "bpm": [round(float(np.percentile(bpms, 10))), round(float(np.percentile(bpms, 90)))] if bpms else None,
+            "bpm": [round(float(np.percentile(bpms, 25))), round(float(np.percentile(bpms, 75)))] if bpms else None,
             "bpm_median": round(float(np.median(bpms)), 1) if bpms else None,
             "substyles": [{"key": k, "share": round(n / len(members), 3)} for k, n in Counter(styles).most_common(4)],
+            "substyle_known": round(len(styles) / len(members), 3),
             "energy_band": int(np.median(energies)) if energies and len(energies) >= max(3, 0.25 * len(members)) else None,
             "energy_rated": round(len(energies) / len(members), 3),
             "artists": [{"name": names.get(a, a), "count": n} for a, n in artists.most_common(3)],

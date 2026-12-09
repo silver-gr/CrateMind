@@ -208,7 +208,7 @@ def test_traits_read_the_family_mean_of_one_dimension(db):
     groups = _library(db)
     rows = session.exec(select(TrackSound).order_by(TrackSound.track_id)).all()
     # make group 0 much brighter than the rest: its log centroid dimension high
-    at = sf.block_slices()["shape"].start
+    at = sf.block_slices()["shape"].start + 2          # the log flatness, mean over the frames
     for r in rows:
         v = sf.from_bytes(r.vector).copy()
         v[at] = 9.0 if r.track_id in groups[0] else 0.0
@@ -217,10 +217,9 @@ def test_traits_read_the_family_mean_of_one_dimension(db):
     session.commit()
     sp = ss.build_space([(r.track_id, r.vector) for r in rows])
     mask = np.isin(sp.ids, groups[0])
-    assert fam.traits(sp, mask)[0] == "bright"
-    assert "warm" in fam.traits(sp, ~mask) or fam.traits(sp, ~mask)[0] != "bright"
-    assert set(fam.TRAIT_CODES) == {"bright", "warm", "dense", "clean", "deep_sub", "light_sub", "airy", "dark_top",
-                                    "pumping", "steady"}
+    assert fam.traits(sp, mask)[0] == "dense"
+    assert "dense" not in fam.traits(sp, ~mask)
+    assert set(fam.TRAIT_CODES) == {"dense", "clean", "deep_sub", "light_sub", "airy", "dark_top", "pumping", "steady"}
 
 
 def test_route_serves_the_stored_families(client):
@@ -238,7 +237,7 @@ def test_route_serves_the_stored_families(client):
     first = body["families"][0]
     assert sorted(first["track_ids"]) == sorted(groups[0]) and first["id"] == stored[groups[0][0]]
     assert first["count"] == 30 and first["bpm"] == [140, 140]
-    assert first["substyles"] == [{"key": "hi-tech", "share": 1.0}]
+    assert first["substyles"] == [{"key": "hi-tech", "share": 1.0}] and first["substyle_known"] == 1.0
     assert first["energy_band"] == 4 and first["energy_rated"] == 1.0
     assert first["artists"][0]["count"] == 30
     assert len(first["examples"]) == fam.EXAMPLES and {"track_id", "artist", "title", "bpm"} <= set(first["examples"][0])
