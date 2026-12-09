@@ -428,7 +428,10 @@ export function translateJobMessage(message: string): string {
   const fingerprints = /, fingerprints (\d+)$/i.exec(message);
   if (fingerprints) return `${translateJobMessage(message.slice(0, fingerprints.index))}, Fingerprints: ${fingerprints[1]}`;
   const phaseFailures = /, phase failures (\d+)$/i.exec(message);
-  if (phaseFailures) return `${translateJobMessage(message.slice(0, phaseFailures.index))}, Αποτυχίες σε beatgrid/key/LUFS/ποιότητα/ήχο: ${phaseFailures[1]}`;
+  if (phaseFailures) return `${translateJobMessage(message.slice(0, phaseFailures.index))}, Αποτυχίες σε beatgrid/key/LUFS/ποιότητα/ήχο/κυματομορφή: ${phaseFailures[1]}`;
+  // The list-waveform phase (services/waveform_strip.py) is the last one: ", waveforms N" after ", families N".
+  const waveforms = /, waveforms (\d+)$/i.exec(message);
+  if (waveforms) return `${translateJobMessage(message.slice(0, waveforms.index))}, Κυματομορφές λίστας: ${waveforms[1]}`;
   // A run that grouped the sound vectors into families («Οικογένειες ήχου») adds ", families N" after ", sounds N".
   const families = /, families (\d+)$/i.exec(message);
   if (families) return `${translateJobMessage(message.slice(0, families.index))}, Οικογένειες ήχου: ${families[1]}`;

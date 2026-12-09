@@ -88,7 +88,7 @@ describe("the job message", () => {
     const parts = [...worker.matchAll(/f", (beatgrids|structures|keys|loudness|quality|phase failures) \{/g)].map(m => m[1]);
     expect(parts).toEqual(["beatgrids", "structures", "keys", "loudness", "quality", "phase failures"]);
     expect(translateJobMessage("analyzed 2, failed 0, loudness 3, quality 4, phase failures 1"))
-      .toBe("Αναλύθηκαν: 2, Απέτυχαν: 0, Μέτρηση LUFS: 3, Έλεγχος ποιότητας: 4, Αποτυχίες σε beatgrid/key/LUFS/ποιότητα/ήχο: 1");
+      .toBe("Αναλύθηκαν: 2, Απέτυχαν: 0, Μέτρηση LUFS: 3, Έλεγχος ποιότητας: 4, Αποτυχίες σε beatgrid/key/LUFS/ποιότητα/ήχο/κυματομορφή: 1");
     expect(translateJobMessage("analyzed 0, failed 0, quality 12")).toBe("Αναλύθηκαν: 0, Απέτυχαν: 0, Έλεγχος ποιότητας: 12");
   });
 });

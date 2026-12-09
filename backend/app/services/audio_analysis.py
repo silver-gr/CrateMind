@@ -57,6 +57,7 @@ from . import (
     playback_loudness,
     sound_features,
     track_structure,
+    waveform_strip,
 )
 from .analysis_pending import unscored_grid as _unscored_grid  # one definition: the Library's count reads it too
 from .bpm_consensus import (  # noqa: F401  re-exported for existing callers
@@ -232,10 +233,10 @@ def _source_path(track, note: bool = True) -> Optional[str]:
 
 
 @contextlib.contextmanager
-def _pool():
+def _pool(width: Optional[int] = None):
     """The thread pool of one analysis phase. When the phase fails, the tracks still queued are dropped: nobody
-    is left to store their results, so working through them would only cost time."""
-    ex = concurrent.futures.ThreadPoolExecutor(max_workers=_workers())
+    is left to store their results, so working through them would only cost time. `width` caps the workers."""
+    ex = concurrent.futures.ThreadPoolExecutor(max_workers=_workers() if width is None else max(1, min(width, _workers())))
     try:
         yield ex
     except BaseException:
@@ -1269,6 +1270,84 @@ def detect_quality(session, track_ids: list[int], *, job=None, done: int = 0) ->
     return {"quality": measured, "quality_failed": failed}
 
 
+STRIP_WORKERS = 2   # wd._decode starts ffmpeg through media_tools, which runs two at a time in one process
+
+
+def _strip_stat(absolute_path: str) -> Optional[os.stat_result]:
+    """The stat of the track's audio file, or None when it cannot be reached now (its folder is switched off or away,
+    the file is gone). Quiet: nothing is noted as away by a selection."""
+    from .library_paths import resolve_source_path
+    try:
+        path = Path(resolve_source_path(absolute_path))      # Path(): test stand-ins return a plain string
+        return path.stat() if path.is_file() else None
+    except OSError:                                          # PathResolutionError is an OSError
+        return None
+
+
+def _strip_targets(session, *, track_ids: list[int] | None, limit: int | None) -> list[int]:
+    """Present tracks whose file is reachable and has no current list-waveform file (waveform_strip.current: same
+    size and modified time). No `force`: a strip is a function of the file and the method alone. Nothing without
+    ffmpeg. Tracks longer than waveform_strip.MAX_SECONDS are left out. An error here never fails the analysis."""
+    if not waveform_strip.ffmpeg():
+        return []
+    try:
+        stmt = select(Track.id, Track.absolute_path, Track.duration).where(Track.missing == False)  # noqa: E712
+        if track_ids is not None:
+            stmt = stmt.where(ids_in(Track.id, track_ids))
+        found: list[int] = []
+        for track_id, absolute_path, duration in session.exec(stmt.order_by(Track.id)).all():
+            if duration is not None and duration > waveform_strip.MAX_SECONDS:
+                continue
+            stat = _strip_stat(absolute_path)
+            if stat is None:
+                continue
+            if not waveform_strip.current(track_id, stat.st_size, stat.st_mtime_ns):
+                found.append(track_id)
+                if limit is not None and len(found) >= limit:
+                    break
+        return found
+    except Exception as exc:  # noqa: BLE001  the list waveforms never fail the analysis
+        session.rollback()
+        logger.warning("strip_selection_failed error=%s", exc)
+        return []
+
+
+def detect_strips(session, track_ids: list[int], *, job=None, done: int = 0) -> dict:
+    """Make the list-waveform file of `track_ids` (services/waveform_strip.py; ffmpeg only reads the audio). Writes
+    only cache files, never a table. A file that fails stores nothing and is tried again next run."""
+    made = failed = 0
+    if not track_ids or stop_requested() or not waveform_strip.ffmpeg():
+        return {"strips": 0, "strips_failed": 0}
+    tracks = {t.id: t for t in session.exec(select(Track).where(ids_in(Track.id, track_ids))).all()}
+    after_decks = _after_decks(session, job)
+    with _pool(STRIP_WORKERS) as ex:
+        futures, paths = {}, {}
+        for t in tracks.values():
+            if (path := _source_path(t)) is None:
+                done += 1                                   # its folder is switched off or away: left as it is
+                continue
+            paths[t.id] = path
+            futures[ex.submit(after_decks(waveform_strip.make_strip_file), t.id, path)] = t.id
+        if job is not None:                                 # the skipped tracks are done already
+            job.processed = done
+            session.add(job)
+            session.commit()
+        for count, finished in enumerate(_completed(futures), start=1):
+            child_diagnostics.progress()
+            track_id = futures[finished]
+            try:
+                made += bool(finished.result())             # False: the file changed while read, neither made nor failed
+            except Exception as exc:  # noqa: BLE001  one bad file never stops the run
+                logger.warning("strip_failed track_id=%s error=%s", track_id, exc)
+                _note_gone(track_id, paths.get(track_id))
+                failed += 1
+            if job is not None:
+                job.processed = done + count
+                session.add(job)
+            session.commit()
+    return {"strips": made, "strips_failed": failed}
+
+
 def analyze_all(
     session,
     *,
@@ -1376,9 +1455,10 @@ def analyze_all(
     loudness_ids = _loudness_targets(session, force=force, track_ids=track_ids, limit=limit)
     quality_ids = _quality_targets(session, force=force, track_ids=track_ids, limit=limit)
     sound_ids = _sound_targets(session, force=force, track_ids=track_ids, limit=limit)
+    strip_ids = _strip_targets(session, track_ids=track_ids, limit=limit)
     if job is not None:
         job.total = (len(tracks) + len(grid_ids) + len(key_ids) + len(loudness_ids) + len(quality_ids)
-                     + len(sound_ids))
+                     + len(sound_ids) + len(strip_ids))
         session.add(job)
         session.commit()
 
@@ -1694,6 +1774,9 @@ def analyze_all(
                            done=len(locally_processed) + len(grid_ids) + len(key_ids) + len(loudness_ids)
                            + len(quality_ids))
     sounds.update(detect_families(session, force=force and track_ids is None, job=job))
+    strips = detect_strips(session, strip_ids, job=job,
+                           done=len(locally_processed) + len(grid_ids) + len(key_ids) + len(loudness_ids)
+                           + len(quality_ids) + len(sound_ids))
 
     disagreements = sum(t.bpm_disagreement is True for t in tracks)
     consensus = sum(t.bpm_consensus is not None for t in tracks)
@@ -1704,6 +1787,7 @@ def analyze_all(
         **loudness,
         **quality,
         **sounds,
+        **strips,
         "analyzed": analyzed,
         "failed": failed,
         "validated": validated,

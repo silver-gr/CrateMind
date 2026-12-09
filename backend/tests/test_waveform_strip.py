@@ -344,3 +344,135 @@ def test_the_cost_of_a_strip_for_a_seven_minute_track(client, tmp_path):
     mean = sum(seconds) / len(seconds)
     print(f'mean {mean:.2f} s, estimate for 4,400 tracks {mean * 2200 / 60:.0f} min')
     assert mean <= 5.0
+
+
+# The phase (S2): selection, counts, stop and the wiring in analyze_all. No decode: ws.ffmpeg is replaced.
+def _rows(db, *specs):
+    from app.models import Track
+    rows = []
+    for path, fields in specs:
+        row = Track(absolute_path=str(path), **fields)
+        db.add(row)
+        rows.append(row)
+    db.commit()
+    return rows
+
+
+def test_the_selection_takes_reachable_tracks_without_a_current_strip(db, tmp_path, monkeypatch):
+    from app.services import audio_analysis as aa
+    from tests.conftest import make_wav
+    monkeypatch.setattr(ws, 'ffmpeg', lambda: '/x/ffmpeg')
+    lib = tmp_path / 'lib'
+    files = {name: make_wav(lib / f'{name}.wav', seconds=0.2, freq_seed=i + 1)
+             for i, name in enumerate(('here', 'kept', 'changed', 'garbage', 'lost', 'long', 'empty'))}
+    here, kept, changed, garbage, gone, lost, long, empty = _rows(
+        db, (files['here'], {}), (files['kept'], {}), (files['changed'], {}), (files['garbage'], {}),
+        (lib / 'gone.wav', {}), (files['lost'], {'missing': True}),
+        (files['long'], {'duration': ws.MAX_SECONDS + 1}), (files['empty'], {}))
+    strip = (1.0, bytes([10, 0]) * ws.COLUMNS)
+    ws._write_strip(kept.id, wf._signature(files['kept']), strip)
+    ws._write_strip(changed.id, wf._signature(files['changed']), strip)
+    os.utime(files['changed'], ns=(1, 1))
+    ws._strip_file(garbage.id).write_bytes(b'junk')
+    ws._write_strip(empty.id, wf._signature(files['empty']), None)
+    expected = sorted([here.id, changed.id, garbage.id])
+    assert aa._strip_targets(db, track_ids=None, limit=None) == expected
+    assert aa._strip_targets(db, track_ids=[kept.id, changed.id], limit=None) == [changed.id]
+    assert aa._strip_targets(db, track_ids=None, limit=1) == [expected[0]]
+    monkeypatch.setattr(ws, 'ffmpeg', lambda: None)
+    assert aa._strip_targets(db, track_ids=None, limit=None) == []
+
+
+def test_the_phase_counts_made_unchanged_and_failed_files(db, monkeypatch):
+    from app.models import Job
+    from app.services import audio_analysis as aa
+    monkeypatch.setattr(ws, 'ffmpeg', lambda: '/x/ffmpeg')
+    monkeypatch.setattr(aa, '_source_path', lambda t: t.absolute_path)
+    calls = []
+
+    def fake(track_id, path):
+        calls.append(path)
+        if path == '/broken.wav':
+            raise ValueError('audio decoding failed')
+        return path == '/made.wav'
+    monkeypatch.setattr(ws, 'make_strip_file', fake)
+    tracks = _rows(db, ('/made.wav', {}), ('/changed.wav', {}), ('/broken.wav', {}))
+    ids = [t.id for t in tracks]
+    job = Job(kind='analyze')
+    db.add(job)
+    db.commit()
+    assert aa.detect_strips(db, ids, job=job, done=5) == {'strips': 1, 'strips_failed': 1}
+    assert job.processed == 8
+    calls.clear()
+    monkeypatch.setattr(aa, '_source_path', lambda t: None)
+    assert aa.detect_strips(db, ids, job=job, done=5) == {'strips': 0, 'strips_failed': 0}
+    assert job.processed == 8 and calls == []
+    monkeypatch.setattr(aa, '_source_path', lambda t: t.absolute_path)
+    monkeypatch.setattr(ws, 'ffmpeg', lambda: None)
+    assert aa.detect_strips(db, ids, job=job, done=5) == {'strips': 0, 'strips_failed': 0}
+    assert calls == []
+
+
+def test_the_phase_stops_between_tracks_and_waits_for_the_decks(db, monkeypatch, tmp_path):
+    from app.api import deck_rescue
+    from app.services import audio_analysis as aa
+
+    stop = tmp_path / 'plan.json.stop'
+    monkeypatch.setattr(aa, '_stop_file', stop)
+    monkeypatch.setattr(aa, '_workers', lambda: 1)
+    monkeypatch.setattr(aa, 'PLAYBACK_POLL_S', 0.01)
+    monkeypatch.setattr(aa, '_source_path', lambda t: t.absolute_path)
+    monkeypatch.setattr(ws, 'ffmpeg', lambda: '/x/ffmpeg')
+    events, playing = [], [True, True]
+    monkeypatch.setattr(deck_rescue, 'deck_playing', lambda: bool(playing) and (events.append('deck') or playing.pop()))
+
+    def make(track_id, path):
+        events.append(path)
+        stop.touch()                                            # «Διακοπή» while the first track is read
+        return True
+
+    monkeypatch.setattr(ws, 'make_strip_file', make)
+    tracks = _rows(db, *((f'/{n}.wav', {}) for n in 'abc'))
+    result = aa.detect_strips(db, [t.id for t in tracks])
+    assert events == ['deck', 'deck', '/a.wav']                 # waited while a set played, then one track only
+    assert result == {'strips': 1, 'strips_failed': 0}
+
+
+def test_analyze_all_makes_the_strips_last_and_never_again_for_a_current_one(db, tmp_path, monkeypatch):
+    from datetime import UTC, datetime
+
+    from app.models import Job
+    from app.services import audio_analysis as aa
+    from tests.conftest import make_wav
+    for name in ('_grid_targets', '_key_targets', '_loudness_targets', '_quality_targets', '_sound_targets'):
+        monkeypatch.setattr(aa, name, lambda *a, **k: [])
+    monkeypatch.setattr(aa, 'analyze_file', lambda *a, **k: pytest.fail('first pass ran'))
+    monkeypatch.setattr(ws, 'ffmpeg', lambda: '/x/ffmpeg')
+    calls = []
+
+    def fake(track_id, path):
+        calls.append((track_id, path))
+        return True
+    monkeypatch.setattr(ws, 'make_strip_file', fake)
+    wav = make_wav(tmp_path / 'lib' / 'one.wav', seconds=0.2, freq_seed=1)
+    now = datetime.now(UTC)
+    track, _ = _rows(db, (wav, {'analyzed_at': now}), ('/nowhere.wav', {'analyzed_at': now}))
+    job = Job(kind='analyze')
+    db.add(job)
+    db.commit()
+    result = aa.analyze_all(db, only_unprocessed=True, local_only=True, job=job)
+    assert (result['strips'], result['strips_failed']) == (1, 0)
+    assert (job.total, job.processed) == (1, 1)
+    assert calls == [(track.id, str(wav))]
+    ws._write_strip(track.id, wf._signature(wav), (1.0, bytes([10, 0]) * ws.COLUMNS))
+    monkeypatch.setattr(aa, 'analyze_file', lambda path, **_: aa.AnalysisResult(bpm=140.0, key='8A'))
+    result = aa.analyze_all(db, force=True, local_only=True)
+    assert calls == [(track.id, str(wav))]
+    assert result['strips'] == 0
+
+
+def test_the_job_message_names_the_list_waveforms():
+    from app.jobs.worker import _grid_note
+    assert _grid_note({'sounds': 4, 'families': 18, 'strips': 3}) == ', sounds 4, families 18, waveforms 3'
+    assert _grid_note({'strips': 0, 'strips_failed': 2}) == ', phase failures 2'
+    assert _grid_note({'strips': 5, 'quality_failed': 1, 'strips_failed': 1}) == ', waveforms 5, phase failures 2'
