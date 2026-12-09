@@ -34,6 +34,7 @@ from app.models import (
     TrackDownbeat,
     TrackName,
     TrackPairNote,
+    TrackSound,
     TrackSoundCloudMatch,
     TrackStructure,
     TrackTag,
@@ -80,6 +81,7 @@ def _everything(session: Session, track_id: int, other_id: int) -> dict:
         TrackDownbeat(track_id=track_id, downbeat_s=0.5),
         TrackBeatgrid(track_id=track_id, source="cratemind", bpm=140.0, straight=True, anchor_s=0.1),
         TrackStructure(track_id=track_id, version=4, data="{}"),
+        TrackSound(track_id=track_id, method="sound-v1", vector=b"\0\0\0\0"),
         Fingerprint(track_id=track_id, chromaprint="AQAA"),
         TrackName(track_id=track_id, artist="A", title="T"),
         NameDecision(kind="track", track_id=track_id, value="A | T"),
@@ -268,7 +270,7 @@ def test_a_removed_track_takes_every_row_that_names_it_and_nothing_else(db, tmp_
     assert kept["track_dj_profile"][0]["notes"] == "keep me" and kept["set_tracks"][0]["note"] == "the drop"
     assert kept["track_tags"][0]["tag_name"] == f"tag-{gone}"
     assert {name for name, rule in ((t, r) for (t, _c), r in library_removal.RULES.items()) if rule == "archive"} <= set(kept)
-    assert not {"fingerprints", "track_beatgrids", "track_structures", "track_names"} & set(kept)
+    assert not {"fingerprints", "track_beatgrids", "track_structures", "track_sounds", "track_names"} & set(kept)
     assert json.loads(row.after_json) == {"batch": header.id, "scope": "tracks", "path": "/music/gone.mp3"}
 
     # The bundle was taken before the write: it verifies, and it still holds the track and its rating.

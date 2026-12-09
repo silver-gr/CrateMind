@@ -208,6 +208,9 @@ export function translateRecommendationReason(reason: string): string {
     .replace(/^darkness step ([1-5])->([1-5])$/i, (_, from: string, to: string) =>
       `άλμα σκοτεινότητας: ${BANDS.darkness[Number(from) - 1].name} → ${BANDS.darkness[Number(to) - 1].name}`)
     .replace(/^role match: (.+)$/i, "ταιριαστός ρόλος: $1")
+    // «Παρόμοιος ήχος» (recommender.py SOUND_WEIGHT): the candidate's sound is far nearer, or far farther, than the others'.
+    .replace(/^similar sound$/i, "παρόμοιος ήχος")
+    .replace(/^different sound$/i, "διαφορετικός ήχος")
     .replace(/^weapon$/i, "banger")
     .replace(/^approved$/i, "εγκεκριμένο")
     .replace(/^testing$/i, "δοκιμή")

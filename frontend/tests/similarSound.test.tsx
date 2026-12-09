@@ -53,3 +53,11 @@ test("the track card and the Library carry the «Παρόμοιος ήχος» d
   const djBlock = library.slice(library.indexOf("{isDj && (\n        <>\n          <LibraryDrawer"));
   expect(djBlock.indexOf('id="library-sound-drawer"')).toBeGreaterThan(djBlock.indexOf("</>\n      )}"));
 });
+
+test("the recommender's sound reasons read in Greek", async () => {
+  const { translateRecommendationReason } = await import("../src/lib/labels");
+  const python = read("../../backend/app/services/recommender.py");
+  const reasons = [...python.matchAll(/reasons\.append\("([+-] (?:similar|different) sound)"\)/g)].map(m => m[1]);
+  expect(reasons).toEqual(["+ similar sound", "- different sound"]);
+  expect(reasons.map(translateRecommendationReason)).toEqual(["+ παρόμοιος ήχος", "- διαφορετικός ήχος"]);
+});

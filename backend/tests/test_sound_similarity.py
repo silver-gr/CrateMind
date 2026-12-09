@@ -214,3 +214,34 @@ def test_worker_note_names_the_sounds():
 def test_frontend_twin_of_the_alike_share():
     ts = (Path(__file__).resolve().parents[2] / "frontend/src/lib/similarSound.ts").read_text(encoding="utf-8")
     assert float(re.search(r"export const ALIKE_PERCENTILE = ([\d.]+);", ts).group(1)) == ss.ALIKE_PERCENTILE
+
+
+def test_the_recommender_term_acts_only_in_a_bridge_and_on_tracks_with_a_sound(db, monkeypatch):
+    from app.services import recommender
+
+    names = ("a", "b", "twin", "far", "mid")
+    ids = _library(db, [("a", 1.0, 0.3), ("b", 1.02, 0.3), ("twin", 1.01, 0.3), ("far", -2.0, 2.0), ("mid", 0.2, 1.0)],
+                   **{name: {"bpm": 145.0, "key_text": "8A"} for name in names})
+    plain = Track(absolute_path="/x/plain.mp3", file_name="plain.mp3", bpm=145.0, key_text="8A")
+    db.add(plain)
+    db.commit()
+
+    def ranked(bridge=True):
+        ctx = recommender.build_context(db, db.get(Track, ids["a"]), db.get(Track, ids["b"]) if bridge else None,
+                                        recent_days=None)
+        return {r["track_id"]: r for r in recommender.recommend(db, ctx, limit=50)}
+
+    assert recommender.SOUND_WEIGHT > 0
+    on, next_on = ranked(), ranked(bridge=False)
+    monkeypatch.setattr(recommender, "SOUND_WEIGHT", 0.0)
+    off, next_off = ranked(), ranked(bridge=False)
+    assert next_on == next_off                                                       # a next-track request: no term
+    assert on[plain.id]["score"] == off[plain.id]["score"]                           # no vector: no term
+    assert on[ids["twin"]]["score"] > off[ids["twin"]]["score"] and on[ids["far"]]["score"] < off[ids["far"]]["score"]
+    assert all(on[t]["match"] == off[t]["match"] for t in off)                        # rank only, never the match
+    assert not any("sound" in reason for r in off.values() for reason in r["reasons"])
+
+    monkeypatch.setattr(recommender, "SOUND_WEIGHT", 0.75)
+    db.exec(TrackSound.__table__.delete().where(TrackSound.track_id == ids["b"]))      # B without a vector
+    db.commit()
+    assert {t: r["score"] for t, r in ranked().items()} == {t: r["score"] for t, r in off.items()}
