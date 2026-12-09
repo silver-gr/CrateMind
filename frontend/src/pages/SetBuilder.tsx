@@ -33,6 +33,7 @@ import AddToOtherSetMenu from "../components/AddToOtherSetMenu";
 import DeleteSetDialog from "../components/DeleteSetDialog";
 import ManageSetsDialog from "../components/ManageSetsDialog";
 import RenameSetDialog from "../components/RenameSetDialog";
+import SetReorderDialog from "../components/SetReorderDialog";
 import { apiMessage } from "../lib/facets";
 import SetKeyPath from "../components/SetKeyPath";
 import TrackTable, { type TrackTableHandle } from "../components/TrackTable";
@@ -140,6 +141,8 @@ export default function SetBuilder() {
   const [deleting, setDeleting] = useState<{ id: number; title: string; trackCount: number } | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [renaming, setRenaming] = useState<{ id: number; title: string } | null>(null);
+  // «Βελτίωση σειράς…»: the open set's proposal (DJ profile).
+  const [reordering, setReordering] = useState<{ id: number; title: string } | null>(null);
   const [managing, setManaging] = useState(false);
   const [query, setQuery] = useState("");
   const [selection, setSelection] = useState<{ trackId: number; source: "candidate" | "set"; setId: number | null } | null>(null);
@@ -846,6 +849,10 @@ export default function SetBuilder() {
     busy: setId === null || loadedSetId !== setId || savingOrder,
     mix: { running: setMix !== "idle", disabled: mixDisabled, toggle: toggleSetMix },
     markPlayed: { disabled: setId === null, run: () => void markPlayed() },
+    improveOrder: libraryProfile === "dj" ? {
+      disabled: setId === null || loadedSetId !== setId || savingOrder || rows.length < 3,
+      run: () => { if (setId !== null) setReordering({ id: setId, title: sets.find(set => set.id === setId)?.title ?? "" }); },
+    } : undefined,
     exportAs: fmt => void doExport(fmt),
     duplicate: () => void duplicateSet(),
     rename: () => { if (setId !== null) setRenaming({ id: setId, title: sets.find(set => set.id === setId)?.title ?? "" }); },
@@ -1141,6 +1148,8 @@ export default function SetBuilder() {
     {duplicateDialog}
     {trackMenuDialogs}
     <DeleteSetDialog target={deleting} busy={deleteBusy} onCancel={() => setDeleting(null)} onConfirm={() => { void confirmDelete(); }} />
+    <SetReorderDialog target={reordering} onClose={() => setReordering(null)}
+      onSaved={created => { setReordering(null); loadSets().then(() => selectSet(created.id)).catch(() => {}); }} />
     <RenameSetDialog target={renaming} onCancel={() => setRenaming(null)} onRenamed={() => { setRenaming(null); loadSets().catch(() => {}); }} />
     <ManageSetsDialog open={managing} onOpenChange={setManaging} openSetId={setId} onChanged={deleted => { void afterManageSets(deleted); }} />
     {editorPair && (

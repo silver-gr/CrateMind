@@ -2,6 +2,7 @@ import type { BackendCapabilities } from "./capabilities";
 import type { DesktopConfig, LibraryRoot } from "./desktopRuntime";
 import type { ExchangePreview, ExchangeExport } from "./libraryExchange";
 import type { SetStoryReading } from "./setStory";
+import { reorderQuery, type OrderProposal, type ReorderOptions } from "./setReorder";
 import type { LlmSettingsView, LlmTestResult } from "./llmSettings";
 import type { BackupsOverview, RestoreRequested } from "./backups";
 import type { ExportFolder, ExportFolderChoice } from "./exportFolder";
@@ -465,6 +466,14 @@ export const api = {
   removeSetTrack: (setId: number, trackId: number, position: number) =>
     req<unknown>(`/sets/${setId}/tracks/${trackId}?position=${position}`, { method: "DELETE" }),
   setAnalysis: (setId: number) => req<SetAnalysis>(`/sets/${setId}/analysis`),
+  /** «Βελτίωση σειράς»: a better order for the set (read-only; the set is not changed). */
+  orderProposal: (setId: number, options: ReorderOptions) =>
+    req<OrderProposal>(`/sets/${setId}/order-proposal?${reorderQuery(options, isTherapy() ? "therapy" : "dj")}`),
+  /** Saves an order of the set's rows as a NEW set «… (νέα σειρά)»; the original stays as it is. */
+  saveOrderAsNewSet: (setId: number, ordered_positions: number[], ordered_track_ids: number[]) =>
+    req<DJSet>(`/sets/${setId}/order-proposal/save`, {
+      method: "POST", body: JSON.stringify({ ordered_positions, ordered_track_ids }),
+    }),
   /** «Η αφήγηση του set»: the reader's chapters for the set as it stands. */
   setStory: (setId: number) => req<{ reading: SetStoryReading }>(`/sets/${setId}/story`).then(body => body.reading),
   /** One transition per adjacent pair, in set order (a saved row or the Auto resolution). */

@@ -1,0 +1,111 @@
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { renderToStaticMarkup } from "react-dom/server";
+import { SetReorderView } from "../src/components/SetReorderDialog";
+import { setMenuEntries } from "../src/lib/menus/setMenu";
+import {
+  DEFAULT_REORDER, NEW_ORDER_SUFFIX, moveLabel, moveText, nothingBetter, reorderQuery, statLines, stepText,
+  type OrderProposal, type ReorderSummary,
+} from "../src/lib/setReorder";
+
+const noop = () => {};
+
+function summary(over: Partial<ReorderSummary> = {}): ReorderSummary {
+  return {
+    transitions: 3, key_known: 3, key_compatible: 1, key_share: 0.333, jumps: 2, mean_match: 40, score: 10,
+    moved: 0, max_shift: 0, mean_shift: 0, arc_off: 0, arc_rated: 0, ...over,
+  };
+}
+
+const step = (from_row: number, to_row: number, compatible: boolean | null, jump = false) =>
+  ({ from_row, to_row, compatible, match: 50, bpm_step_pct: jump ? 5.2 : 0.4, jump, score: 1 });
+
+const proposal: OrderProposal = {
+  set_id: 1,
+  rows: [0, 1, 2, 3].map(row => ({
+    row, position: row * 10, track_id: row + 1, artist: `Artist ${row}`, title: `Title ${row}`, bpm: 145, key: "8A", energy: null,
+  })),
+  order: [0, 2, 1, 3],
+  before: summary(),
+  after: summary({ key_compatible: 3, key_share: 1, jumps: 0, mean_match: 70, moved: 2, max_shift: 1, mean_shift: 0.5 }),
+  transitions_before: [step(0, 1, false, true), step(1, 2, true), step(2, 3, false, true)],
+  transitions_after: [step(0, 2, true), step(2, 1, true), step(1, 3, true)],
+  pinned: [],
+  elapsed_ms: 5,
+};
+
+test("the query sends the options as the route reads them", () => {
+  expect(reorderQuery(DEFAULT_REORDER, "dj")).toBe("keep_ends=true&max_shift=8");
+  expect(reorderQuery({ keepEnds: false, shift: "free", pinned: [10, 30] }, "therapy"))
+    .toBe("keep_ends=false&max_shift=1000&pinned=10&pinned=30&profile=therapy");
+});
+
+test("a row's move reads up or down from where it was", () => {
+  expect(moveLabel(4, 1)).toBe("↑3");
+  expect(moveLabel(1, 3)).toBe("↓2");
+  expect(moveLabel(2, 2)).toBeNull();
+  expect(moveText(2, 1)).toBe("1 θέση νωρίτερα");
+  expect(moveText(1, 4)).toBe("3 θέσεις αργότερα");
+});
+
+test("the four numbers say which got better", () => {
+  const lines = statLines(proposal);
+  expect(lines.map(line => line.label)).toEqual(["Συμβατά keys", "Άλματα BPM πάνω από 4%", "Μέσο match", "Μετακινήσεις"]);
+  expect(lines.map(line => line.better)).toEqual([true, true, true, null]);
+  expect(lines[0].before).toBe("1/3 · 33%");
+  expect(lines[0].after).toBe("3/3 · 100%");
+  expect(lines[3].after).toBe("2 tracks · έως 1 θέση");
+  expect(statLines({ before: summary(), after: summary() })[3].after).toBe("καμία");
+  expect(nothingBetter({ after: summary() })).toBe(true);
+  // A match that reads the same after rounding is not marked better.
+  expect(statLines({ before: summary({ mean_match: 55.8 }), after: summary({ mean_match: 56.2 }) })[2].better).toBeNull();
+});
+
+test("a step says its key and its tempo in Greek", () => {
+  expect(stepText(step(0, 1, true))).toBe("συμβατό key · BPM +0,4%");
+  expect(stepText(step(0, 1, false, true))).toBe("σύγκρουση key · άλμα BPM +5,2%");
+  expect(stepText({ ...step(0, 1, null), bpm_step_pct: null })).toBe("key άγνωστο");
+});
+
+test("the new set's suffix is the backend's", () => {
+  const source = readFileSync(join(import.meta.dir, "../../backend/app/api/set_reorder.py"), "utf8");
+  expect(source).toContain(`NEW_ORDER_SUFFIX = "${NEW_ORDER_SUFFIX}"`);
+});
+
+test("the set menu offers it only when the page passes it", () => {
+  const base = { exportAs: noop, duplicate: noop, rename: noop, remove: noop };
+  const labels = (entries: ReturnType<typeof setMenuEntries>) => entries.flatMap(e => ("label" in e ? [e.label] : []));
+  expect(labels(setMenuEntries(base))).not.toContain("Βελτίωση σειράς…");
+  expect(labels(setMenuEntries({ ...base, improveOrder: { disabled: false, run: noop } }))).toContain("Βελτίωση σειράς…");
+});
+
+test("the view shows both orders, marks the moved rows and pins the ends", () => {
+  const html = renderToStaticMarkup(
+    <SetReorderView proposal={proposal} options={DEFAULT_REORDER} onOptions={noop} loading={false} error={null} />,
+  );
+  expect(html).toContain('aria-label="Τώρα"');
+  expect(html).toContain('aria-label="Νέα σειρά"');
+  expect((html.match(/data-moved=""/g) ?? []).length).toBe(2);
+  expect(html).toContain("↑1");
+  expect(html).toContain("↓1");
+  // The ends are held while «Πρώτο και τελευταίο» is on: their pins are pressed and disabled.
+  const pins = html.match(/<button[^>]*aria-label="(Ξεκαρφίτσωμα|Καρφίτσωμα στη θέση του)[^"]*"[^>]*>/g) ?? [];
+  expect(pins.length).toBe(4);
+  expect(pins.filter(pin => pin.includes('aria-pressed="true"')).length).toBe(2);
+  expect(pins.filter(pin => pin.includes(" disabled=\"\"")).length).toBe(2);
+  expect(html).not.toContain("Δεν βρέθηκε καλύτερη σειρά");
+});
+
+test("the view says when nothing is better, and waits without a proposal", () => {
+  const same = { ...proposal, order: [0, 1, 2, 3], after: summary() };
+  const html = renderToStaticMarkup(
+    <SetReorderView proposal={same} options={{ ...DEFAULT_REORDER, pinned: [10] }} onOptions={noop} loading={false} error={null} />,
+  );
+  expect(html).toContain("Δεν βρέθηκε καλύτερη σειρά");
+  expect((html.match(/aria-pressed="true"/g) ?? []).length).toBeGreaterThanOrEqual(3);
+  const waiting = renderToStaticMarkup(<SetReorderView proposal={null} options={DEFAULT_REORDER} onOptions={noop} loading error={null} />);
+  expect(waiting).toContain("Υπολογισμός νέας σειράς…");
+  const failed = renderToStaticMarkup(<SetReorderView proposal={null} options={DEFAULT_REORDER} onOptions={noop} loading={false} error="x" />);
+  expect(failed).toContain('role="alert"');
+});
