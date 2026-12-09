@@ -22,6 +22,7 @@ describe("the layer", () => {
   test("covers the window, names itself, and offers the scenes, the name switch and the exit, in Greek", () => {
     const html = render();
     expect(html).toContain('role="region"');
+    expect(html).toContain('tabindex="-1"');
     expect(html).toContain('aria-label="Οπτικά"');
     expect(html).toContain("fixed inset-0 z-50");
     for (const scene of VISUALS_SCENES) expect(html).toContain(scene.label);
@@ -140,8 +141,11 @@ describe("the wiring (read from source)", () => {
     expect(mode).toContain("!isVisualsShortcut(event, mac) || hasOpenSurface()");
   });
 
-  test("the page is marked while it is open: the toasts hide and the app's background stays still", () => {
+  test("the page is marked while it is open: the toasts hide, the app under it is inert, its background stays still", () => {
     expect(mode).toContain('document.documentElement.setAttribute("data-visuals", "")');
+    expect(mode).toContain('app?.setAttribute("inert", "")');
+    expect(mode).toContain('app?.removeAttribute("inert")');
+    expect(mode).toContain('focus.matches(":focus-visible")'); // only a keyboard focus holds the controls
     expect(css).toContain(":root[data-visuals] [data-sonner-toaster] { display: none !important; }");
     expect(src("components/layout/SoftAuroraBackground.tsx")).toContain('covered ? "visuals"');
   });

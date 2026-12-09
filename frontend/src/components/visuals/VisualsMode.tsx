@@ -168,13 +168,20 @@ function VisualsScreen() {
     return () => window.removeEventListener("keydown", onKey, true);
   }, []);
 
-  // Marks the page (index.css hides the toasts and SoftAuroraBackground stills itself), and leaves full screen on close.
+  // Marks the page (index.css hides the toasts and SoftAuroraBackground stills itself), makes the app under it inert (Tab
+  // stays in the controls and a screen reader reads the mode alone; window key listeners, the decks' keys among them,
+  // still hear every key), and leaves full screen on close.
   useEffect(() => {
     document.documentElement.setAttribute("data-visuals", "");
+    const app = document.getElementById("root");
+    app?.setAttribute("inert", "");
+    // Focus would stay on an element under the layer: put it on the layer itself.
+    root.current?.focus({ preventScroll: true });
     const onFullscreen = () => setFullscreen(document.fullscreenElement === root.current && root.current !== null);
     document.addEventListener("fullscreenchange", onFullscreen);
     return () => {
       document.documentElement.removeAttribute("data-visuals");
+      app?.removeAttribute("inert");
       document.removeEventListener("fullscreenchange", onFullscreen);
       if (document.fullscreenElement && document.fullscreenElement === root.current) void document.exitFullscreen?.().catch(() => {});
     };

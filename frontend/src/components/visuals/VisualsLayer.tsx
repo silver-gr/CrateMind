@@ -32,9 +32,9 @@ export interface VisualsLayerProps {
 /** What the mode draws, with no state of its own (render-tested). */
 export function VisualsLayer({ rootRef, scene, awake, reduce, name, trackNames, fullscreen, onWake, onScene, onTrackNames, onFullscreen, onExit, children }: VisualsLayerProps) {
   return (
-    <div ref={rootRef} role="region" aria-label="Οπτικά" data-visuals={scene} data-awake={awake ? "" : undefined}
+    <div ref={rootRef} role="region" aria-label="Οπτικά" tabIndex={-1} data-visuals={scene} data-awake={awake ? "" : undefined}
       onPointerMove={onWake} onPointerDown={onWake} onFocusCapture={onWake}
-      className={cn("fixed inset-0 z-50 overflow-hidden bg-black text-white", !awake && "cursor-none")}>
+      className={cn("fixed inset-0 z-50 overflow-hidden bg-black text-white outline-none", !awake && "cursor-none")}>
       <div aria-hidden className="absolute inset-0">{children}</div>
 
       {/* One live region that stays, so a screen reader hears each new name; the picture's line is its own, hidden copy. */}
