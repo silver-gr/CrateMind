@@ -1,0 +1,408 @@
+{
+ "cases": [
+  {
+   "name": "plain playing deck in a drop",
+   "input": {
+    "track": {
+     "title": "Drop Track",
+     "artist": "Some Artist",
+     "file_name": "drop.mp3"
+    },
+    "telemetry": {
+     "playing": true,
+     "bpm": 148,
+     "rate": 1.25,
+     "positionMs": 61500,
+     "durationMs": 420000,
+     "barPhase": 0.25,
+     "loop": false
+    },
+    "key": "8A",
+    "keyShift": 1,
+    "structure": {
+     "quality": 0.9,
+     "sections": [
+      {
+       "start_s": 0,
+       "beats": 64,
+       "bass": false,
+       "level": 0.25
+      },
+      {
+       "start_s": 30,
+       "beats": 32,
+       "bass": true,
+       "level": 0.5,
+       "kind": "buildup"
+      },
+      {
+       "start_s": 60,
+       "beats": 128,
+       "bass": true,
+       "level": 0.875
+      },
+      {
+       "start_s": 300,
+       "beats": 64,
+       "bass": false,
+       "level": 0.25
+      }
+     ]
+    },
+    "gain": 0.5
+   },
+   "deck": {
+    "title": "Drop Track",
+    "artist": "Some Artist",
+    "playing": true,
+    "bpm": 185,
+    "key": "3A",
+    "position": 61.5,
+    "duration": 420,
+    "beat": 1,
+    "section": "drop",
+    "gain": 0.5,
+    "loop": false
+   }
+  },
+  {
+   "name": "no track",
+   "input": {
+    "track": null,
+    "telemetry": {
+     "playing": true,
+     "bpm": 148,
+     "rate": 1.25,
+     "positionMs": 61500,
+     "durationMs": 420000,
+     "barPhase": 0.25,
+     "loop": false
+    },
+    "key": "8A",
+    "keyShift": 0,
+    "structure": null,
+    "gain": 1
+   },
+   "deck": null
+  },
+  {
+   "name": "no telemetry",
+   "input": {
+    "track": {
+     "title": "Drop Track",
+     "artist": "Some Artist",
+     "file_name": "drop.mp3"
+    },
+    "telemetry": null,
+    "key": "8A",
+    "keyShift": 0,
+    "structure": null,
+    "gain": 1
+   },
+   "deck": null
+  },
+  {
+   "name": "untitled paused track",
+   "input": {
+    "track": {
+     "title": "   ",
+     "artist": null,
+     "file_name": "untitled.wav"
+    },
+    "telemetry": {
+     "playing": false,
+     "bpm": 0,
+     "rate": 1,
+     "positionMs": 0,
+     "durationMs": 0,
+     "barPhase": -1,
+     "loop": true
+    },
+    "key": null,
+    "keyShift": 0,
+    "structure": null,
+    "gain": 1
+   },
+   "deck": {
+    "title": "untitled.wav",
+    "artist": "",
+    "playing": false,
+    "bpm": 0,
+    "key": "",
+    "position": 0,
+    "duration": 0,
+    "beat": -1,
+    "section": "",
+    "gain": 1,
+    "loop": true
+   }
+  },
+  {
+   "name": "long title and an unreadable key are cut",
+   "input": {
+    "track": {
+     "title": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "artist": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "file_name": "x.mp3"
+    },
+    "telemetry": {
+     "playing": true,
+     "bpm": 148,
+     "rate": 1,
+     "positionMs": 61500,
+     "durationMs": 420000,
+     "barPhase": 0.5,
+     "loop": false
+    },
+    "key": "zzzzzzzzzzzzzzzzzzzz",
+    "keyShift": 2,
+    "structure": null,
+    "gain": 1
+   },
+   "deck": {
+    "title": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "artist": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "playing": true,
+    "bpm": 148,
+    "key": "zzzzzzzzzzzz",
+    "position": 61.5,
+    "duration": 420,
+    "beat": 2,
+    "section": "",
+    "gain": 1,
+    "loop": false
+   }
+  },
+  {
+   "name": "a lone surrogate is dropped",
+   "input": {
+    "track": {
+     "title": "Ti\ud83dtle",
+     "artist": "Ar\udc00tist",
+     "file_name": "x.mp3"
+    },
+    "telemetry": {
+     "playing": true,
+     "bpm": 148,
+     "rate": 1,
+     "positionMs": 61500,
+     "durationMs": 420000,
+     "barPhase": 0,
+     "loop": false
+    },
+    "key": "E minor",
+    "keyShift": 0,
+    "structure": null,
+    "gain": 1
+   },
+   "deck": {
+    "title": "Title",
+    "artist": "Artist",
+    "playing": true,
+    "bpm": 148,
+    "key": "9A",
+    "position": 61.5,
+    "duration": 420,
+    "beat": 0,
+    "section": "",
+    "gain": 1,
+    "loop": false
+   }
+  },
+  {
+   "name": "out-of-range numbers are clamped high",
+   "input": {
+    "track": {
+     "title": "Drop Track",
+     "artist": "Some Artist",
+     "file_name": "drop.mp3"
+    },
+    "telemetry": {
+     "playing": true,
+     "bpm": 900,
+     "rate": 1.5,
+     "positionMs": 9000000000.0,
+     "durationMs": 9000000000.0,
+     "barPhase": -1,
+     "loop": true
+    },
+    "key": "~8A",
+    "keyShift": 0,
+    "structure": {
+     "quality": 0.9,
+     "sections": [
+      {
+       "start_s": 0,
+       "beats": 64,
+       "bass": false,
+       "level": 0.25
+      },
+      {
+       "start_s": 30,
+       "beats": 32,
+       "bass": true,
+       "level": 0.5,
+       "kind": "buildup"
+      },
+      {
+       "start_s": 60,
+       "beats": 128,
+       "bass": true,
+       "level": 0.875
+      },
+      {
+       "start_s": 300,
+       "beats": 64,
+       "bass": false,
+       "level": 0.25
+      }
+     ]
+    },
+    "gain": 3
+   },
+   "deck": {
+    "title": "Drop Track",
+    "artist": "Some Artist",
+    "playing": true,
+    "bpm": 999,
+    "key": "8A",
+    "position": 86400,
+    "duration": 86400,
+    "beat": -1,
+    "section": "outro",
+    "gain": 1,
+    "loop": true
+   }
+  },
+  {
+   "name": "out-of-range numbers are clamped low",
+   "input": {
+    "track": {
+     "title": "Drop Track",
+     "artist": "Some Artist",
+     "file_name": "drop.mp3"
+    },
+    "telemetry": {
+     "playing": true,
+     "bpm": -10,
+     "rate": 1,
+     "positionMs": -500,
+     "durationMs": -1,
+     "barPhase": 1.5,
+     "loop": false
+    },
+    "key": "8A",
+    "keyShift": -1,
+    "structure": {
+     "quality": 0.9,
+     "sections": [
+      {
+       "start_s": 0,
+       "beats": 64,
+       "bass": false,
+       "level": 0.25
+      },
+      {
+       "start_s": 30,
+       "beats": 32,
+       "bass": true,
+       "level": 0.5,
+       "kind": "buildup"
+      },
+      {
+       "start_s": 60,
+       "beats": 128,
+       "bass": true,
+       "level": 0.875
+      },
+      {
+       "start_s": 300,
+       "beats": 64,
+       "bass": false,
+       "level": 0.25
+      }
+     ]
+    },
+    "gain": -1
+   },
+   "deck": {
+    "title": "Drop Track",
+    "artist": "Some Artist",
+    "playing": true,
+    "bpm": 0,
+    "key": "1A",
+    "position": 0,
+    "duration": 0,
+    "beat": 4,
+    "section": "intro",
+    "gain": 0,
+    "loop": false
+   }
+  },
+  {
+   "name": "an unsure structure names no section",
+   "input": {
+    "track": {
+     "title": "Drop Track",
+     "artist": "Some Artist",
+     "file_name": "drop.mp3"
+    },
+    "telemetry": {
+     "playing": true,
+     "bpm": 148,
+     "rate": 1.25,
+     "positionMs": 61500,
+     "durationMs": 420000,
+     "barPhase": 0.25,
+     "loop": false
+    },
+    "key": "8A",
+    "keyShift": 0,
+    "structure": {
+     "quality": 0.5,
+     "sections": [
+      {
+       "start_s": 0,
+       "beats": 64,
+       "bass": false,
+       "level": 0.25
+      },
+      {
+       "start_s": 30,
+       "beats": 32,
+       "bass": true,
+       "level": 0.5,
+       "kind": "buildup"
+      },
+      {
+       "start_s": 60,
+       "beats": 128,
+       "bass": true,
+       "level": 0.875
+      },
+      {
+       "start_s": 300,
+       "beats": 64,
+       "bass": false,
+       "level": 0.25
+      }
+     ]
+    },
+    "gain": 0.5
+   },
+   "deck": {
+    "title": "Drop Track",
+    "artist": "Some Artist",
+    "playing": true,
+    "bpm": 185,
+    "key": "8A",
+    "position": 61.5,
+    "duration": 420,
+    "beat": 1,
+    "section": "",
+    "gain": 0.5,
+    "loop": false
+   }
+  }
+ ]
+}

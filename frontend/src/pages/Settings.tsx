@@ -4,6 +4,7 @@ import { PAD_BANK_BUTTON, PAD_BANK_LABEL } from "../lib/padBank";
 import { MasterHostSection } from "../components/MasterHostSection";
 import { TestToolsSettings } from "../components/TestToolsSettings";
 import { NowPlayingSettings } from "../components/NowPlayingSettings";
+import { OscOutSettings } from "../components/OscOutSettings";
 import BackgroundPicker from "../components/backgrounds/BackgroundPicker";
 import { SECTION_COLOURS_HELP, SECTION_COLOURS_LABEL } from "../lib/sectionSpans";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -937,6 +938,7 @@ export default function Settings() {
               </SettingsCard>
             )}
             <NowPlayingSettings folder={outputDir} />
+            <OscOutSettings />
             <UpdateSettings />
             <SettingsCard title="Σχετικά">
               <SettingRow
