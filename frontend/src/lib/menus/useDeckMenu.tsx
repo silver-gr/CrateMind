@@ -6,6 +6,7 @@ import { appliedKeyShift } from "../keyShift";
 import { getMixer, setDeckKeyShift, toggleKeylock } from "../mixer";
 import { deckTransportOf, transportOwnerOf } from "../mix/deckTransport";
 import { getMixSession } from "../mix/mixSession";
+import { sectionLoopOf } from "../sectionLoop";
 import { usePlayer, useTwoDeck, type DeckId } from "../player";
 import type { Track } from "../types";
 import { DECK_REASONS, deckControlReasons, type DeckControls } from "./deckMenu";
@@ -34,6 +35,8 @@ function deckControls(deck: DeckId, track: Track): DeckControls {
     toggleKeylock: () => toggleKeylock(deck),
     // The element fallback plays no transpose, as it cannot key lock: key lock's reason, and no shift named (it sounds none).
     keyShift: { shift: appliedKeyShift(fx, transport?.onEngine ?? false), key: shownKey(track), reason: shiftReason, set: n => setDeckKeyShift(deck, n) },
+    // The part at the playhead when the menu opens; the loop itself is made for the playhead at the click.
+    sectionLoop: transport ? sectionLoopOf(track.id, transport.grid, transport.bpm, transport.position(), transport.duration)?.label ?? null : null,
   };
 }
 

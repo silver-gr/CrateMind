@@ -115,7 +115,8 @@ describe("deck menu: loop and key lock", () => {
     const entries = withControls(controls({ looping: true, keylock: true }, calls));
     const loop = find(entries, "Loop");
     if (loop.type !== "sub") throw new Error("not a submenu");
-    expect(labels(loop.entries)).toEqual(["Loop ενεργό", "Μισό μήκος loop (÷2)", "Διπλό μήκος loop (×2)"]);
+    expect(labels(loop.entries)).toEqual(["Loop ενεργό", "Loop στο μέρος", "Μισό μήκος loop (÷2)", "Διπλό μήκος loop (×2)"]);
+    expect(state(find(loop.entries, "Loop στο μέρος"))).toEqual({ disabled: true, reason: "χωρίς μετρημένο μέρος εδώ" });
     expect(find(loop.entries, "Loop ενεργό")).toMatchObject({ type: "check", checked: true });
     // Every loop entry and «Key lock» carries an icon (the owner, 2026-12-07).
     for (const entry of [...loop.entries, find(entries, "Key lock")]) expect((entry as { icon?: unknown }).icon).toBeDefined();
@@ -127,6 +128,19 @@ describe("deck menu: loop and key lock", () => {
       { name: "loop", args: ["loop-toggle"] }, { name: "loop", args: ["loop-half"] }, { name: "loop", args: ["loop-double"] },
       { name: "keylock", args: [] },
     ]);
+  });
+
+  test("«Loop στο μέρος» names the part at the playhead and sends the section loop command", () => {
+    const calls: Calls = [];
+    const loop = find(withControls(controls({ sectionLoop: "Break · 16 bars" }, calls)), "Loop");
+    if (loop.type !== "sub") throw new Error("not a submenu");
+    const part = find(loop.entries, "Loop στο μέρος: Break · 16 bars");
+    expect(state(part)).toEqual({ disabled: false, reason: undefined });
+    expect((part as { icon?: unknown }).icon).toBeDefined();
+    select(part);
+    expect(calls).toEqual([{ name: "loop", args: ["loop-section"] }]);
+    const none = find(withControls(controls({ sectionLoop: null })), "Loop");
+    expect(none.type === "sub" && state(find(none.entries, "Loop στο μέρος"))).toEqual({ disabled: true, reason: "χωρίς μετρημένο μέρος εδώ" });
   });
 
   test("where they cannot act they are disabled with the reason, never hidden", () => {
@@ -251,6 +265,7 @@ describe("pad editor and wiring", () => {
     expect(hook).toContain("controls: twoDeck ? deckControls(deck, shown) : null");
     expect(hook).toContain('window.dispatchEvent(new CustomEvent<DeckCommand>("cratemind:deck", { detail: { deck, cmd, value: 0 } }));');
     expect(hook).toContain("toggleKeylock: () => toggleKeylock(deck),");
+    expect(hook).toContain("sectionLoopOf(");
     expect(source("components/DeckFacts.tsx")).toContain('window.dispatchEvent(new CustomEvent<DeckCommand>("cratemind:deck", { detail: { deck, cmd, value: 0 } }));');
     expect(source("components/PitchStrip.tsx")).toContain("toggleKeylock(deck)");
     // The single deck plays on the element: no engine is ever chosen without two decks, so it can neither loop nor key lock.

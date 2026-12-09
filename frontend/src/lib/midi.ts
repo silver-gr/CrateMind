@@ -36,7 +36,7 @@ export type MidiAction =
 export type DeckCommand = {
   deck: DeckId;
   cmd: "toggle" | "seek" | "pad" | "pad-delete" | "cue" | "cue-release" | "sync" | "range" | "tag" | "status" | "note"
-    | "loop-toggle" | "loop-half" | "loop-double" | "loop-in" | "loop-out";
+    | "loop-toggle" | "loop-half" | "loop-double" | "loop-in" | "loop-out" | "loop-section";
   value: number;
 };
 

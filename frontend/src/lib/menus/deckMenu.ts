@@ -9,7 +9,7 @@ import { MENU_REASONS, trackMenuEntries, type TrackMenuContext } from "./trackMe
 export const pickDeck = () => true as const;
 
 /** The loop commands the facts row's buttons and the controller's AUTO LOOP row send (`cratemind:deck`). */
-export type DeckLoopCommand = "loop-toggle" | "loop-half" | "loop-double";
+export type DeckLoopCommand = "loop-toggle" | "loop-half" | "loop-double" | "loop-section";
 
 /**
  * A two-deck deck's loop and key lock, read when the menu opens. The single deck has neither: it plays on a plain
@@ -26,6 +26,8 @@ export interface DeckControls {
   toggleKeylock(): void;
   /** «Τονικότητα» (key shift); left out, the menu has no such entry. */
   keyShift?: KeyShiftControls;
+  /** «Loop στο μέρος»: the part at the playhead («Break · 16 bars»); null or left out: there is none. */
+  sectionLoop?: string | null;
 }
 
 /** A deck's «Μετατόπιση τονικότητας» as the menu shows it: the shift now, the track's own key, and why it cannot act. */
@@ -59,13 +61,17 @@ export function deckControlReasons(transport: { onEngine: boolean; ready: boolea
   };
 }
 
-/** «Loop» (on or off, ÷2, ×2) and «Key lock», the facts row's loop group and the pitch strip's KEY. */
+/** «Loop» (on or off, over the part at the playhead, ÷2, ×2) and «Key lock», the facts row's loop group and the pitch strip's KEY. */
 function controlEntries(c: DeckControls): MenuEntry[] {
   return [
     {
       type: "sub", icon: Repeat, label: "Loop", disabled: c.loopReason !== null, reason: c.loopReason ?? undefined,
       entries: [
         { type: "check", icon: Repeat, label: "Loop ενεργό", checked: c.looping, onSelect: () => c.loop("loop-toggle") },
+        {
+          type: "item", icon: Repeat, label: c.sectionLoop ? `Loop στο μέρος: ${c.sectionLoop}` : "Loop στο μέρος",
+          disabled: !c.sectionLoop, reason: c.sectionLoop ? undefined : "χωρίς μετρημένο μέρος εδώ", onSelect: () => c.loop("loop-section"),
+        },
         { type: "item", icon: HalfTempo, label: "Μισό μήκος loop (÷2)", onSelect: () => c.loop("loop-half") },
         { type: "item", icon: DoubleTempo, label: "Διπλό μήκος loop (×2)", onSelect: () => c.loop("loop-double") },
       ],
