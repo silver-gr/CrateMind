@@ -39,7 +39,7 @@ def _write_wav(path: Path, audio: np.ndarray) -> None:
 
 
 def synthetic_set() -> np.ndarray:
-    """90 s: A, a smooth hand-over to B, a cut to a louder C (a jump), 2 s of digital zero, a clip, a pinned stretch."""
+    """99 s: A, a smooth hand-over to B, a cut to a louder C (a jump), 2 s of digital zero, a clip, a pinned stretch."""
     a = _noise(36, 0.2, 1)
     b = _noise(30, 0.2, 2)
     fade = np.linspace(0, 1, 6 * RATE)[:, None]
@@ -52,8 +52,8 @@ def synthetic_set() -> np.ndarray:
     d = _noise(8, 0.3, 4)  # 72-80
     clip = _noise(0.5, 1.0, 5)  # 80-80.5: full scale
     clip[::7] = 1.0
-    e = _noise(4.5, 0.3, 6)  # 80.5-85
-    pinned = np.sign(_noise(12, 1.0, 7)) * 10 ** (-1.05 / 20)  # 85-97: held at the ceiling
+    e = _noise(6.5, 0.3, 6)  # 80.5-87
+    pinned = np.sign(_noise(12, 1.0, 7)) * 10 ** (-1.05 / 20)  # 87-99: held at the ceiling
     return np.concatenate([head, b[6 * RATE:], c, zero, d, clip, e, pinned])
 
 
@@ -66,13 +66,13 @@ needs_ffmpeg = pytest.mark.skipif(not (shutil.which("ffmpeg") and shutil.which("
 
 def test_blocks_find_clips_pinned_stretches_silences_and_totals():
     peaks = np.full(400, 0.2)  # 40 s at about -14 dBFS
-    peaks[50:52] = 1.0  # a clip at 5.0-5.2
+    peaks[20:22] = 1.0  # a clip at 2.0-2.2
     peaks[100:250] = 10 ** (-1.02 / 20)  # 10-25: pinned 15 s
     peaks[300:315] = 0.0  # 30-31.5: digital zero
     peaks[350:355] = 0.0005  # 35-35.5: quiet but too short to count
     peaks[360:375] = 0.0005  # 36-37.5: quiet, not zero
     out = rr.analyse_blocks(peaks)
-    assert out["clips"] == [(5.0, 5.2, 0.0)]
+    assert out["clips"] == [(2.0, 2.2, 0.0)]
     assert out["pinned"] == [(10.0, 25.0)]
     assert out["silences"] == [(30.0, 31.5, True), (36.0, 37.5, False)]
     assert out["seconds_at_ceiling"] == pytest.approx(15.2)
@@ -144,6 +144,14 @@ def test_moments_name_the_tracks_around_and_mark_the_edges():
         ("silence", 0.0, "start"), ("silence", 40.0, None), ("clip", 50.0, None), ("pinned", 60.0, None),
         ("silence", 98.5, "end")]
     assert out[1]["tracks"] == ["Alpha"] and out[2]["tracks"] == ["Beta"]
+    # In an AAC recording a peak at full scale may be the encoder's: never called a clip there.
+    assert [m["kind"] for m in rr.moments(measured, spans, [], lossy=True)][2] == "codec_peak"
+
+
+def test_a_pause_between_two_tracks_is_no_dip_but_keeps_its_jump():
+    curve = [-10.0] * 10 + [None] * 2 + [-4.0] * 10
+    moves = rr.transitions([_span(1, 1, 0, 30), _span(2, 2, 36, 66)], curve, 66.0)
+    assert moves[0]["gap_s"] == 6.0 and moves[0]["flags"] == ["jump"]
 
 
 # --- the start of a recording ---------------------------------------------------------------------------------------
@@ -181,13 +189,13 @@ def test_a_synthetic_recording_is_measured_without_being_touched(tmp_path):
     _write_wav(path, synthetic_set())
     before, stat = _digest(path), path.stat()
     shares = []
-    measured = rr.measure(path, shutil.which("ffmpeg"), shutil.which("ffprobe"), 97.0, shares.append)
+    measured = rr.measure(path, shutil.which("ffmpeg"), shutil.which("ffprobe"), 99.0, shares.append)
     assert _digest(path) == before and path.stat().st_mtime_ns == stat.st_mtime_ns
-    assert measured["seconds"] == pytest.approx(97.0, abs=0.01) and measured["sample_rate"] == RATE
+    assert measured["seconds"] == pytest.approx(99.0, abs=0.01) and measured["sample_rate"] == RATE
     assert shares and all(0 < s < 1 for s in shares)
-    assert len(measured["curve"]) == 32
+    assert len(measured["curve"]) == 33
     assert [(s, e) for s, e, _ in measured["clips"]] == [(80.0, 80.5)]
-    assert measured["pinned"] == [(85.0, 97.0)]
+    assert measured["pinned"] == [(87.0, 99.0)]
     assert measured["silences"] == [(70.0, 72.0, True)]
     assert measured["seconds_over_ceiling"] == pytest.approx(0.5)
     assert measured["true_peak_dbtp"] >= 0 and measured["integrated_lufs"] is not None
@@ -201,7 +209,7 @@ def test_a_stop_leaves_nothing_kept(tmp_path):
     path = tmp_path / "CrateMind-recording-2026-12-08_21-31.wav"
     _write_wav(path, synthetic_set())
     with pytest.raises(rr.Stopped):
-        rr.measure(path, shutil.which("ffmpeg"), shutil.which("ffprobe"), 97.0, stopped=lambda: True)
+        rr.measure(path, shutil.which("ffmpeg"), shutil.which("ffprobe"), 99.0, stopped=lambda: True)
 
 
 # --- the routes -----------------------------------------------------------------------------------------------------
@@ -260,14 +268,14 @@ def test_routes_measure_keep_and_report_with_the_plays(client, tmp_path):
     assert client.get("/api/recordings/reviews").json()["recordings"][0]["measured"] is True
 
     report = client.get(f"/api/recordings/reviews/{name}").json()
-    assert report["start_known"] == "exact" and report["seconds"] == pytest.approx(97.0, abs=0.01)
+    assert report["start_known"] == "exact" and report["seconds"] == pytest.approx(99.0, abs=0.01)
     assert [p["label"] for p in report["plays"]] == ["Test - Alpha", "Test - Beta", "Test - Gamma"]
     assert [p["start"] for p in report["plays"]] == [-10.0, 30.0, 60.0]
     moves = report["transitions"]
     assert [(m["start"], m["end"]) for m in moves] == [(30.0, 36.0), (60.0, 60.0)]
-    assert moves[0]["flags"] == [] and moves[1]["flags"] == ["jump"]
+    assert moves[0]["flags"] == [] and moves[1]["flags"] == ["jump"] and moves[0]["gap_s"] is None
     kinds = [(m["kind"], m["start"]) for m in report["moments"]]
-    assert kinds == [("jump", 60.0), ("silence", 70.0), ("clip", 80.0), ("pinned", 85.0)]
+    assert kinds == [("jump", 60.0), ("silence", 70.0), ("clip", 80.0), ("pinned", 87.0)]
     assert report["moments"][2]["tracks"] == ["Test - Gamma"]
     assert report["silence_count"] == 1 and report["silence_seconds"] == 2.0
 

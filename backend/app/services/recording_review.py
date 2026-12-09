@@ -47,6 +47,8 @@ PINNED_DBFS = -1.5  # peaks within half a dB of the ceiling: the limiter is hold
 OVER_DBFS = -0.95  # peaks above the ceiling (a little room for rounding)
 PINNED_MIN_S = 10.0
 MERGE_GAP_S = 1.0
+PINNED_GAP_S = 5.0  # one long squeeze with short breaths is one moment, not ten
+GAP_S = 1.0  # the outgoing track ended this long before the incoming one came in: a pause, not a blend
 STEP_LU = 3.0
 LEVEL_SPAN_S = 30.0
 LEVEL_MIN_POINTS = 2
@@ -171,7 +173,7 @@ def analyse_blocks(peaks: np.ndarray, block_s: float = BLOCK_S) -> dict:
         level = 20 * np.log10(peaks)
     clips = [(s, e, round(float(level[int(round(s / block_s)):int(round(e / block_s))].max()), 2))
              for s, e in _runs(level >= CLIP_DBFS, block_s, MERGE_GAP_S)]
-    pinned = [(s, e) for s, e in _runs(level >= PINNED_DBFS, block_s, MERGE_GAP_S) if e - s >= PINNED_MIN_S]
+    pinned = [(s, e) for s, e in _runs(level >= PINNED_DBFS, block_s, PINNED_GAP_S) if e - s >= PINNED_MIN_S]
     silences = []
     for s, e in _runs(level < SILENCE_DBFS, block_s):
         if e - s > SILENCE_MIN_S:
@@ -385,19 +387,22 @@ def transitions(spans: list[Span], curve: list[float | None], seconds: float, st
         dip = None
         if lowest is not None and before is not None and after is not None:
             dip = round(min(before, after) - lowest, 1)
+        gap = round(inc.start - out_end, 1) if inc.start - out_end > GAP_S else None
         flags = []
         if jump is not None and abs(jump) >= STEP_LU:
             flags.append("jump" if jump > 0 else "drop")
-        if dip is not None and dip >= STEP_LU:
+        if dip is not None and dip >= STEP_LU and gap is None:  # a pause shows as a silence of its own
             flags.append("dip")
         result.append({"start": round(w0, 1), "end": round(w1, 1), "from_play": out.play_id, "to_play": inc.play_id,
                        "from": out.label, "to": inc.label, "before_lufs": before, "after_lufs": after,
-                       "lowest_lufs": lowest, "change_lu": jump, "dip_lu": dip, "flags": flags})
+                       "lowest_lufs": lowest, "change_lu": jump, "dip_lu": dip, "gap_s": gap, "flags": flags})
     return result
 
 
-def moments(measured: dict, spans: list[Span], moves: list[dict]) -> list[dict]:
-    """Every flagged moment, in time order, with the tracks heard around it (the ones playing at its start)."""
+def moments(measured: dict, spans: list[Span], moves: list[dict], lossy: bool = False) -> list[dict]:
+    """Every flagged moment, in time order, with the tracks heard around it (the ones playing at its start).
+    In an AAC recording a peak at full scale may be the encoder's own overshoot (measured on a stand-in: up to 0.7 dB
+    at 256 kbps, 3 dB at 128 kbps over the WAV it was made from), so there it is a "codec_peak", not a clip."""
     seconds = measured.get("seconds") or 0.0
 
     def around(t: float) -> list[str]:
@@ -406,7 +411,8 @@ def moments(measured: dict, spans: list[Span], moves: list[dict]) -> list[dict]:
 
     out = []
     for s, e, peak in measured.get("clips", []):
-        out.append({"kind": "clip", "start": s, "end": e, "value": peak, "tracks": around(s)})
+        out.append({"kind": "codec_peak" if lossy else "clip", "start": s, "end": e, "value": peak,
+                    "tracks": around(s)})
     for s, e in measured.get("pinned", []):
         out.append({"kind": "pinned", "start": s, "end": e, "value": round(e - s, 1), "tracks": around(s)})
     for s, e, zero in measured.get("silences", []):
@@ -547,7 +553,7 @@ def report(session, folder: Path, name: str, ffprobe: str | None) -> dict:
         "plays": [{"play_id": s.play_id, "track_id": s.track_id, "deck": s.deck, "start": s.start, "end": s.end,
                    "label": s.label} for s in spans],
         "transitions": moves,
-        "moments": moments(measured, spans, moves),
+        "moments": moments(measured, spans, moves, lossy=path.suffix == ".m4a"),
     }
 
 
