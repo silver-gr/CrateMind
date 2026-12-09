@@ -18,12 +18,15 @@ across runs as far as the music allows. Nothing here reads a file or names a fam
 """
 from __future__ import annotations
 
+import threading
 from collections import Counter
+
 import numpy as np
 from sqlmodel import Session, select
 
 from ..models import ArtistProfile, Track, TrackDJProfile, TrackSound
 from . import sound_features, sound_similarity
+from .sql_ids import ids_in
 from .taste_profile import band_of
 
 METHOD = "families-v1"
@@ -100,6 +103,12 @@ def _normalise(c: np.ndarray) -> np.ndarray:
     return c / np.maximum(np.linalg.norm(c, axis=1, keepdims=True), 1e-12)
 
 
+def _centres(x: np.ndarray, labels: np.ndarray, k: int) -> np.ndarray:
+    onehot = np.zeros((x.shape[0], k))
+    onehot[np.arange(x.shape[0]), labels] = 1.0
+    return _normalise(onehot.T @ x)
+
+
 def kmeans(x: np.ndarray, k: int, seed: int = SEED, n_init: int = N_INIT) -> tuple[np.ndarray, np.ndarray]:
     """(labels 0..k-1, unit centres) of unit rows `x`; the same input and seed always give the same answer."""
     rng = np.random.default_rng(seed)
@@ -112,15 +121,21 @@ def kmeans(x: np.ndarray, k: int, seed: int = SEED, n_init: int = N_INIT) -> tup
             if np.array_equal(new, labels):
                 break
             labels = new
-            for j in range(k):
-                members = x[labels == j]
-                if members.size:
-                    centres[j] = members.sum(axis=0)
-                else:  # an empty family takes the row farthest from its own centre
-                    far = int(np.argmin(np.einsum("ij,ij->i", x, centres[labels])))
-                    centres[j] = x[far]
-                    labels[far] = j
-            centres = _normalise(centres)
+            counts = np.bincount(labels, minlength=k)
+            centres = _centres(x, labels, k)
+            for j in np.flatnonzero(counts == 0):
+                # An empty family takes the row that fits its own (unit) centre worst, never the last row of a family.
+                fit = np.einsum("ij,ij->i", x, centres[labels])
+                fit[counts[labels] <= 1] = np.inf
+                far = int(np.argmin(fit))
+                if not np.isfinite(fit[far]):
+                    break
+                donor = labels[far]
+                labels[far] = j
+                counts[donor] -= 1
+                counts[j] = 1
+                centres[j] = x[far]
+                centres[donor] = _normalise(x[labels == donor].sum(axis=0, keepdims=True))[0]
         spread = float(np.sum(1.0 - np.einsum("ij,ij->i", x, centres[labels])))
         if best is None or spread < best[0] - 1e-9:
             best = (spread, labels.copy(), centres.copy())
@@ -129,13 +144,15 @@ def kmeans(x: np.ndarray, k: int, seed: int = SEED, n_init: int = N_INIT) -> tup
 
 
 def silhouette(x: np.ndarray, labels: np.ndarray, sample: np.ndarray) -> float:
-    """Mean silhouette (cosine distance) of the `sample` rows against every row."""
+    """Mean silhouette (cosine distance) of the `sample` rows against every row; 0 with fewer than two families."""
     k = int(labels.max()) + 1
-    d = 1.0 - x[sample] @ x.T
-    counts = np.bincount(labels, minlength=k).astype(float)
-    sums = np.zeros((sample.size, k))
-    for j in range(k):
-        sums[:, j] = d[:, labels == j].sum(axis=1)
+    counts = np.bincount(labels, minlength=k).astype(np.float64)
+    if (counts > 0).sum() < 2:
+        return 0.0
+    d = 1.0 - x[sample].astype(np.float32) @ x.T.astype(np.float32)
+    onehot = np.zeros((x.shape[0], k), dtype=np.float32)
+    onehot[np.arange(x.shape[0]), labels] = 1.0
+    sums = (d @ onehot).astype(np.float64)
     own = labels[sample]
     rows = np.arange(sample.size)
     a = sums[rows, own] / np.maximum(counts[own] - 1, 1)
@@ -156,8 +173,9 @@ def k_candidates(n: int) -> list[int]:
     return list(range(low, top + 1, K_STEP)) or [top]
 
 
-def choose(x: np.ndarray, seed: int = SEED) -> tuple[np.ndarray, list[tuple[int, float]]]:
-    """(labels, [(k, silhouette)]) for the chosen k: the smallest whose silhouette is within K_TOLERANCE of the best."""
+def choose(x: np.ndarray, seed: int = SEED, stop=None) -> tuple[np.ndarray | None, list[tuple[int, float]]]:
+    """(labels, [(k, silhouette)]) for the chosen k: the smallest whose silhouette is within K_TOLERANCE of the best.
+    `stop`, asked before each k, ends the choice early: the labels are then None."""
     ks = k_candidates(x.shape[0])
     if not ks:
         return np.zeros(x.shape[0], dtype=int), []
@@ -165,6 +183,8 @@ def choose(x: np.ndarray, seed: int = SEED) -> tuple[np.ndarray, list[tuple[int,
     sample = np.sort(rng.choice(x.shape[0], size=min(SILHOUETTE_SAMPLE, x.shape[0]), replace=False))
     scored, runs = [], {}
     for k in ks:
+        if stop is not None and stop():
+            return None, scored
         labels, _ = kmeans(x, k, seed)
         runs[k] = labels
         scored.append((k, silhouette(x, labels, sample)))
@@ -203,55 +223,69 @@ def _rows(session: Session) -> list[TrackSound]:
     ).all())
 
 
+def _usable(rows: list[TrackSound]) -> list[int]:
+    return [r.track_id for r in rows if r.vector is not None and sound_features.from_bytes(r.vector) is not None]
+
+
+def _with_family(session: Session) -> set[int]:
+    """Every track whose track_sounds row holds a family, present or not, of any method."""
+    return set(session.exec(select(TrackSound.track_id).where(TrackSound.family.is_not(None))).all())
+
+
 def stale(session: Session) -> bool:
-    """Whether a present track with a vector has no family of this method yet (the step's own selection)."""
+    """The step's own selection: a present track with a vector and no family of this method yet, or a family stored
+    where none belongs (a missing track, a vector of an older method, a library that fell under MIN_TRACKS)."""
     rows = _rows(session)
-    usable = [r.track_id for r in rows if r.vector is not None and sound_features.from_bytes(r.vector) is not None]
+    usable = _usable(rows)
     if len(usable) < MIN_TRACKS:
-        return False
+        usable = []
     have = {r.track_id for r in rows if r.family is not None and r.family_method == METHOD}
-    return any(t not in have for t in usable)
+    return any(t not in have for t in usable) or bool(_with_family(session) - set(usable))
 
 
-def assign(session: Session, *, force: bool = False) -> dict:
-    """Give every present track with a vector its family and store it; {"families": k, "families_new": n}.
-    `force` clusters again even when only a few vectors are new."""
+def assign(session: Session, *, force: bool = False, stop=None) -> dict:
+    """Give every present track with a vector its family and store it; {"families": k, "families_new": n}. Every
+    other track_sounds row loses a family it held. `force` clusters again even when only a few vectors are new; a
+    `stop` during the choice of k leaves every row as it was ({"stopped": True})."""
     rows = _rows(session)
     by_id = {r.track_id: r for r in rows}
     sp = sound_similarity.build_space([(r.track_id, r.vector) for r in rows if r.vector is not None])
-    if sp is None or sp.ids.size < MIN_TRACKS:
-        changed = 0
-        for r in rows:
-            if r.family is not None or r.family_method is not None:
-                r.family, r.family_method = None, None
-                session.add(r)
-                changed += 1
-        if changed:
-            session.commit()
-        return {"families": 0, "families_new": 0}
-    x = unit_rows(sp, _bpms(sp, rows))
-    old = np.array([by_id[int(t)].family if by_id[int(t)].family_method == METHOD and by_id[int(t)].family else 0
-                    for t in sp.ids], dtype=int)
-    new_rows = old == 0
-    kept = np.unique(old[~new_rows])
-    if (not force and new_rows.sum() <= NEW_SHARE * old.size and kept.size >= 2
-            and (~new_rows).sum() >= MIN_TRACKS):
-        families = old.copy()
-        if new_rows.any():
-            centres = _normalise(np.stack([x[old == f].sum(axis=0) for f in kept]))
-            families[new_rows] = kept[np.argmax(x[new_rows] @ centres.T, axis=1)]
-    else:
-        labels, _ = choose(x)
-        families = renumber(labels, old)
-    given = {int(t): int(f) for t, f in zip(sp.ids, families)}
+    given: dict[int, int] = {}
+    count = new = 0
+    if sp is not None and sp.ids.size >= MIN_TRACKS:
+        x = unit_rows(sp, _bpms(sp, rows))
+        old = np.array([by_id[int(t)].family if by_id[int(t)].family_method == METHOD and by_id[int(t)].family else 0
+                        for t in sp.ids], dtype=int)
+        new_rows = old == 0
+        kept = np.unique(old[~new_rows])
+        ks = k_candidates(old.size)
+        # Only a few new vectors, and the families still fit the library's size: place the new ones, move nothing.
+        if (not force and new_rows.sum() <= NEW_SHARE * old.size and ks and ks[0] <= kept.size <= ks[-1]
+                and (~new_rows).sum() >= MIN_TRACKS):
+            families = old.copy()
+            if new_rows.any():
+                centres = _normalise(np.stack([x[old == f].sum(axis=0) for f in kept]))
+                families[new_rows] = kept[np.argmax(x[new_rows] @ centres.T, axis=1)]
+        else:
+            labels, _ = choose(x, stop=stop)
+            if labels is None:
+                return {"families": 0, "families_new": 0, "stopped": True}
+            families = renumber(labels, old)
+        given = {int(t): int(f) for t, f in zip(sp.ids, families)}
+        count, new = int(np.unique(families).size), int(new_rows.sum())
     for r in rows:
         family = given.get(r.track_id)
         method = METHOD if family is not None else None
         if r.family != family or r.family_method != method:
             r.family, r.family_method = family, method
             session.add(r)
+    leftover = _with_family(session) - set(given) - {r.track_id for r in rows}
+    if leftover:
+        for r in session.exec(select(TrackSound).where(ids_in(TrackSound.track_id, leftover))).all():
+            r.family, r.family_method = None, None
+            session.add(r)
     session.commit()
-    return {"families": int(np.unique(families).size), "families_new": int(new_rows.sum())}
+    return {"families": count, "families_new": new}
 
 
 # --- what the page shows ---------------------------------------------------
@@ -270,44 +304,76 @@ def _z_block(sp: sound_similarity.Space, block: str, index: int) -> np.ndarray:
     raise KeyError(block)
 
 
-def traits(sp: sound_similarity.Space, mask: np.ndarray) -> list[str]:
+def trait_z(sp: sound_similarity.Space) -> dict[str, np.ndarray]:
+    """Each trait dimension's z-score per row, read once per summary."""
+    return {name: _z_block(sp, block, index) for name, (block, index, _, _) in TRAITS.items()}
+
+
+def traits(sp: sound_similarity.Space, mask: np.ndarray, z: dict[str, np.ndarray] | None = None) -> list[str]:
     """At most three trait codes of the rows in `mask`, strongest first: a mean z of TRAIT_MIN_Z or more either way.
     The pump is read only over the rows that have a groove."""
+    z = z if z is not None else trait_z(sp)
     found = []
-    for block, index, high, low in TRAITS.values():
-        z = _z_block(sp, block, index)
+    for name, (block, _, high, low) in TRAITS.items():
         rows = mask & sp.known if block == "depth" else mask
         if rows.sum() == 0:
             continue
-        mean = float(z[rows].mean())
+        mean = float(z[name][rows].mean())
         if abs(mean) >= TRAIT_MIN_Z:
             found.append((abs(mean), high if mean > 0 else low))
     found.sort(key=lambda item: -item[0])
     return [code for _, code in found[:3]]
 
 
+_SUMMARY_LOCK = threading.Lock()
+_summary_cache: tuple[object, dict] | None = None
+
+
 def summary(session: Session) -> dict:
-    """The families as the page shows them: per family its tracks, the facts its name is made of and a few tracks
-    that sound most like it (nearest its centre). Read-only."""
-    from .artist_intelligence import confirmed_substyles
+    """The families as the page shows them, kept while the library stamp holds (as sound_similarity.space): per
+    family its tracks, the facts its name is made of and a few tracks that sound most like it (nearest its centre).
+    Read-only. The caller must not change the answer."""
+    global _summary_cache
+    from .canonical_library import catalog_session_matches
+    from .library_stamp import library_stamp
+
+    stamp = library_stamp() if catalog_session_matches(session) else None
+    if stamp is None:
+        return _summary(session)
+    with _SUMMARY_LOCK:
+        if _summary_cache is not None and _summary_cache[0] == stamp:
+            return _summary_cache[1]
+        built = _summary(session)
+        _summary_cache = (stamp, built)
+        return built
+
+
+def _summary(session: Session) -> dict:
+    from .artist_intelligence import PLACEHOLDER_ARTISTS, confirmed_substyles
     from .tempo import effective_bpm
 
     rows = [r for r in _rows(session) if r.vector is not None]
     sp = sound_similarity.build_space([(r.track_id, r.vector) for r in rows])
     family_of = {r.track_id: r.family for r in rows if r.family is not None and r.family_method == METHOD}
-    measured = 0 if sp is None else int(sp.ids.size)
-    if sp is None or not family_of:
+    measured = len(_usable(rows))
+    if sp is None or not family_of or measured < MIN_TRACKS:
         return {"method": METHOD, "measured": measured, "assigned": 0, "min_tracks": MIN_TRACKS, "families": []}
     ids = [int(t) for t in sp.ids]
     fam = np.array([family_of.get(t, 0) for t in ids])
-    tracks = {t.id: t for t in session.exec(select(Track).where(Track.id.in_(ids))).all()}
-    profiles = {p.track_id: p for p in session.exec(select(TrackDJProfile).where(TrackDJProfile.track_id.in_(ids))).all()}
+    tracks = {t.id: t for t in session.exec(select(Track).where(ids_in(Track.id, ids))).all()}
+    profiles = dict(session.exec(select(TrackDJProfile.track_id, TrackDJProfile).where(
+        ids_in(TrackDJProfile.track_id, ids))).all())
     by_artist = confirmed_substyles(session)
     x = unit_rows(sp, _bpms(sp, rows))
+    z = trait_z(sp)
     keys = {t.artist_normalized for t in tracks.values() if t.artist_normalized}
-    # The artist key follows «Καθαρά ονόματα» (artist_catalog.py): the name is the one «Καλλιτέχνες» shows.
+    # The artist key follows «Καθαρά ονόματα» (artist_catalog.py): the name is the one «Καλλιτέχνες» shows; a key
+    # without a profile shows a track's own artist, never the key itself.
     names = dict(session.exec(select(ArtistProfile.normalized_name, ArtistProfile.canonical_name)
-                              .where(ArtistProfile.normalized_name.in_(keys))).all()) if keys else {}
+                              .where(ids_in(ArtistProfile.normalized_name, keys))).all()) if keys else {}
+    for t in tracks.values():
+        if t.artist_normalized and t.artist_normalized not in names and t.artist:
+            names[t.artist_normalized] = t.artist
 
     out = []
     for family in sorted(set(int(f) for f in fam if f > 0)):
@@ -322,7 +388,8 @@ def summary(session: Session) -> dict:
                 styles.append(style)
         energies = [band_of("energy", p.energy) for t in members if (p := profiles.get(t)) and p.energy is not None]
         energies = [e for e in energies if e is not None]
-        artists = Counter(key for t in members if (key := tracks[t].artist_normalized))
+        artists = Counter(key for t in members
+                          if (key := tracks[t].artist_normalized) and key not in PLACEHOLDER_ARTISTS and key in names)
         centre = _normalise(x[mask].sum(axis=0, keepdims=True))[0]
         near = np.flatnonzero(mask)[np.argsort(-(x[mask] @ centre), kind="stable")][:EXAMPLES]
         out.append({
@@ -335,8 +402,8 @@ def summary(session: Session) -> dict:
             "substyle_known": round(len(styles) / len(members), 3),
             "energy_band": int(np.median(energies)) if energies and len(energies) >= max(3, 0.25 * len(members)) else None,
             "energy_rated": round(len(energies) / len(members), 3),
-            "artists": [{"name": names.get(a, a), "count": n} for a, n in artists.most_common(3)],
-            "traits": traits(sp, mask),
+            "artists": [{"name": names[a], "count": n} for a, n in artists.most_common(3)],
+            "traits": traits(sp, mask, z),
             "examples": [{"track_id": ids[i], "artist": tracks[ids[i]].artist, "title": tracks[ids[i]].title,
                           "file_name": tracks[ids[i]].file_name, "bpm": effective_bpm(tracks[ids[i]])} for i in near],
         })

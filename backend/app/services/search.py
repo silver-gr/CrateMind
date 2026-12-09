@@ -294,13 +294,16 @@ def _compile_family(session: Session, field: str, val: str):
     """`family:3` or `family:3,7` («Οικογένειες ήχου»): the tracks the last clustering put in those families
     (services/sound_families.py). A list item that is not a whole number is skipped; with none it matches nothing."""
     from ..models import TrackSound
+    from . import sound_features
     from .sound_families import METHOD
 
-    numbers = [int(part) for part in val.split(",") if part.strip().isdigit()]
+    parts = [part.strip() for part in val.split(",")]
+    numbers = [int(part) for part in parts if part.isascii() and part.isdigit() and 0 < len(part) <= 6]
     if not numbers:
         return false()
-    return Track.id.in_(select(TrackSound.track_id).where(TrackSound.family.in_(numbers),
-                                                          TrackSound.family_method == METHOD))
+    return Track.id.in_(select(TrackSound.track_id).where(
+        TrackSound.family.in_(numbers), TrackSound.family_method == METHOD,
+        TrackSound.method == sound_features.METHOD, TrackSound.vector.is_not(None)))
 
 
 def _compile_recency(session: Session, field: str, val: str):

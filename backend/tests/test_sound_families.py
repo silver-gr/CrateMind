@@ -59,6 +59,30 @@ def test_choose_keeps_k_modest_and_prefers_the_smallest_near_the_best():
     assert np.array_equal(labels, again)
 
 
+def test_an_empty_family_takes_a_row_and_never_the_last_of_another():
+    a, b = np.eye(4)[0], np.eye(4)[1]
+    x = np.vstack([np.tile(a, (50, 1)), np.tile(b, (10, 1))])   # two sounds only, four families asked
+    labels, centres = fam.kmeans(x, 4)
+    assert sorted(np.bincount(labels, minlength=4).tolist())[0] >= 1
+    assert np.allclose(np.linalg.norm(centres, axis=1), 1.0)
+    assert np.array_equal(labels, fam.kmeans(x, 4)[0])
+    assert fam.silhouette(x, np.zeros(60, dtype=int), np.arange(60)) == 0.0     # one family: no silhouette
+
+
+def test_the_tolerance_keeps_a_smaller_k_near_the_best(monkeypatch):
+    x, _ = _blobs(4, 100)
+    scores = {12: 0.49, 14: 0.50, 16: 0.40}
+    monkeypatch.setattr(fam, "kmeans", lambda x, k, seed=fam.SEED: (np.arange(len(x)) % k, None))
+    monkeypatch.setattr(fam, "silhouette", lambda x, labels, sample: scores[int(labels.max()) + 1])
+    labels, scored = fam.choose(x)
+    assert [k for k, _ in scored] == [12, 14, 16] and int(labels.max()) + 1 == 12
+    monkeypatch.setattr(fam, "K_TOLERANCE", 0.0)
+    assert int(fam.choose(x)[0].max()) + 1 == 14
+    asked = []
+    labels, scored = fam.choose(x, stop=lambda: asked.append(1) or len(asked) > 1)
+    assert labels is None and len(scored) == 1
+
+
 def test_silhouette_is_high_for_clear_groups_and_low_for_noise():
     x, truth = _blobs(4, 25, spread=0.05)
     sample = np.arange(len(x))
@@ -125,7 +149,7 @@ def _library(session: Session, groups: int = 3, per: int = 30, seed: int = 11) -
             session.add(track)
             session.commit()
             out.setdefault(g, []).append(track.id)
-            session.add(TrackSound(track_id=track.id, method=sf.METHOD, vector=_vector(centres[g], rng)))
+            session.add(TrackSound(track_id=track.id, method=sf.METHOD, vector=_vector(centres[g], rng), bpm=140.0 + 10 * g))
             if g == 0:
                 session.add(TrackDJProfile(track_id=track.id, psy_substyle="hi-tech", energy=8))
     session.commit()
@@ -168,13 +192,75 @@ def test_assign_stores_families_and_keeps_them_for_a_few_new_tracks(db):
     assert all(_families(db)[t] == f for t, f in stored.items())
 
 
+def test_force_clusters_again_and_a_stop_changes_nothing(db, monkeypatch):
+    session = db
+    _library(session)
+    fam.assign(session)
+    before = _families(session)
+    calls = []
+    real = fam.choose
+    monkeypatch.setattr(fam, "choose", lambda x, seed=fam.SEED, stop=None: calls.append(1) or real(x, seed, stop))
+    fam.assign(session)
+    assert calls == []                                          # nothing new: no clustering
+    fam.assign(session, force=True)
+    assert calls == [1] and _families(session) == before
+    for row in session.exec(select(TrackSound)).all():
+        row.family = None
+        session.add(row)
+    session.commit()
+    assert fam.assign(session, force=True, stop=lambda: True) == {"families": 0, "families_new": 0, "stopped": True}
+    assert set(_families(session).values()) == {None}
+
+
+def test_families_that_no_longer_fit_the_library_are_made_again(db):
+    session = db
+    _library(session)
+    fam.assign(session)
+    # one family per track: far more families than the library's size allows, so the next run clusters again
+    for i, row in enumerate(session.exec(select(TrackSound).order_by(TrackSound.track_id)).all()):
+        row.family = i + 1
+        session.add(row)
+    session.commit()
+    late = Track(absolute_path="/x/late.mp3", file_name="late.mp3")
+    session.add(late)
+    session.commit()
+    rng = np.random.default_rng(5)
+    session.add(TrackSound(track_id=late.id, method=sf.METHOD,
+                           vector=_vector(np.zeros(sf.block_slices()["groove_known"].start), rng)))
+    session.commit()
+    assert fam.assign(session)["families"] == 3
+
+
+def test_a_missing_track_loses_its_family(db):
+    session = db
+    groups = _library(session)
+    fam.assign(session)
+    gone = session.get(Track, groups[0][0])
+    gone.missing = True
+    session.add(gone)
+    session.commit()
+    assert fam.stale(session)
+    fam.assign(session)
+    assert _families(session)[gone.id] is None
+    assert not fam.stale(session)
+
+
 def test_too_few_tracks_have_no_family(db):
     session = db
     _library(session, groups=2, per=10)
-    assert not fam.stale(db)
-    assert fam.assign(db) == {"families": 0, "families_new": 0}
-    assert set(_families(db).values()) == {None}
-    assert fam.summary(db)["families"] == []
+    assert not fam.stale(session)
+    assert fam.assign(session) == {"families": 0, "families_new": 0}
+    assert set(_families(session).values()) == {None}
+    assert fam.summary(session)["families"] == []
+    # families stored before the library fell under the minimum are stale and go
+    for row in session.exec(select(TrackSound)).all():
+        row.family, row.family_method = 1, fam.METHOD
+        session.add(row)
+    session.commit()
+    assert fam.stale(session)
+    assert fam.summary(session)["families"] == [] and fam.summary(session)["measured"] == 20
+    fam.assign(session)
+    assert set(_families(session).values()) == {None}
 
 
 def test_a_new_vector_clears_the_family_and_the_analysis_step_groups_again(db, monkeypatch):
@@ -239,7 +325,7 @@ def test_route_serves_the_stored_families(client):
     assert first["count"] == 30 and first["bpm"] == [140, 140]
     assert first["substyles"] == [{"key": "hi-tech", "share": 1.0}] and first["substyle_known"] == 1.0
     assert first["energy_band"] == 4 and first["energy_rated"] == 1.0
-    assert first["artists"][0]["count"] == 30
+    assert first["artists"][0] == {"name": "Artist 0", "count": 30}   # no profile: the track's own artist
     assert len(first["examples"]) == fam.EXAMPLES and {"track_id", "artist", "title", "bpm"} <= set(first["examples"][0])
     assert all(e["track_id"] in groups[0] for e in first["examples"])
     assert set(first["traits"]) <= set(fam.TRAIT_CODES)
@@ -260,6 +346,16 @@ def test_family_search_token(client):
     assert ids(f"family:{number},{other}") == sorted(groups[1] + groups[2])
     assert ids(f"-family:{number}") == sorted(groups[0] + groups[2])
     assert ids("family:x") == [] and ids(f"family:{number} bpm:140") == []
+    # odd values match nothing and never fail the search
+    for odd in ("family:²", "-family:²", "family:99999999999999999999", "family:-1", "family:"):
+        assert client.get("/api/tracks", params={"q": odd}).status_code == 200
+    assert ids("family:²") == []
+    with Session(get_engine()) as session:                     # a track without a vector is outside every family
+        plain = Track(absolute_path="/x/plain.mp3", file_name="plain.mp3")
+        session.add(plain)
+        session.commit()
+        plain_id = plain.id
+    assert plain_id in ids(f"-family:{number}") and plain_id not in ids(f"family:{number}")
     with Session(get_engine()) as session:                     # an older method's numbers never match
         for row in session.exec(select(TrackSound)).all():
             row.family_method = "families-v0"

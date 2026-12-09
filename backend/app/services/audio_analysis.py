@@ -977,13 +977,18 @@ def sound_vector_for(path: str, duration: Optional[float], bpm: Optional[float])
 
 def detect_families(session, *, force: bool = False) -> dict:
     """«Οικογένειες ήχου»: after the vectors, group them into families (services/sound_families.py, NumPy only), when
-    a present track with a vector has no family yet, or on a forced run. Its own selection; skipped after a stop."""
+    a present track with a vector has no family yet, a family is stored where none belongs, or on a forced run. Its
+    own selection; skipped after a stop, and a stop during the choice of k leaves the families as they were."""
     from . import sound_families
 
     if stop_requested() or not (force or sound_families.stale(session)):
         return {"families": 0}
     try:
-        return {"families": sound_families.assign(session, force=force)["families"]}
+        def stop() -> bool:
+            child_diagnostics.progress()                        # each k is a step, so a long choice is not a hang
+            return stop_requested()
+
+        return {"families": sound_families.assign(session, force=force, stop=stop)["families"]}
     except Exception as exc:  # noqa: BLE001  the families never fail the analysis
         session.rollback()
         logger.warning("families_failed error=%s", exc)

@@ -2,10 +2,11 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { SoundFamilyChipView } from "../src/components/SoundFamilyChip";
+import { api } from "../src/lib/api";
 import { parseQueryChips } from "../src/lib/queryChips";
 import { translateJobMessage } from "../src/lib/labels";
 import {
-  TRAIT_WORDS, countAmong, familyBpm, familyEnergy, familyName, familyNames, familyOfTrack, familyStyle, familyToken,
+  RETRY_AFTER_MS, TRAIT_WORDS, countAmong, loadSoundFamilies, namesOf, resetSoundFamilies, familyBpm, familyEnergy, familyName, familyNames, familyOfTrack, familyStyle, familyToken,
   type SoundFamiliesResult, type SoundFamily,
 } from "../src/lib/soundFamilies";
 import { FamilyTile, SubstyleMix, familiesNotice } from "../src/pages/SoundFamilies";
@@ -90,7 +91,11 @@ test("a tile shows the name, counts, traits, the mix and the tracks nearest its 
   expect(html).toContain("First");
   expect(html).toContain("f.mp3");                                  // no title: the file name
   expect(html).toContain("Προβολή 30 tracks");
+  expect(html).toContain("</span> κομμάτια");                  // a count in a sentence says «κομμάτια»
   expect(html).not.toContain("στην αναζήτηση");
+  // therapy rates another scale: no DJ energy band
+  expect(renderToStaticMarkup(<FamilyTile family={family()} name="x" among={null} scoped={false} showEnergy={false} onShow={() => {}} onOpenTrack={() => {}} />))
+    .not.toContain("· ενέργεια");
   const scoped = renderToStaticMarkup(<FamilyTile family={family()} name="x" among={0} scoped onShow={() => {}} onOpenTrack={() => {}} />);
   expect(scoped).toContain("στην αναζήτηση");
   expect(scoped).toContain("Προβολή 0 tracks");
@@ -113,6 +118,8 @@ test("the view says why there are no families, and the chip shows only a track's
   expect(chip).toContain('data-sound-family="3"');
   expect(chip).toContain("Hi-Tech 175-185 · πυκνό");
   expect(chip).toContain("<button");
+  expect(chip).toContain('data-tip="Οικογένεια ήχου: δείξε τα 30 κομμάτια της"');
+  expect(namesOf(data)).toBe(namesOf(data));                     // built once per answer
   expect(renderToStaticMarkup(<SoundFamilyChipView data={data} trackId={101} />)).not.toContain("<button");
   expect(renderToStaticMarkup(<SoundFamilyChipView data={data} trackId={5} onShow={() => {}} />)).toBe("");
   expect(renderToStaticMarkup(<SoundFamilyChipView data={null} trackId={101} />)).toBe("");
@@ -122,4 +129,30 @@ test("the card and the Library wire the chip to the family's search", () => {
   expect(read("../src/components/ProfileEditor.tsx")).toContain("<SoundFamilyChip trackId={detail.track.id} onShow={onSoundFamily} />");
   expect(read("../src/pages/Library.tsx")).toContain("onSoundFamily={family => queryFromView(familyToken(family))}");
   expect(read("../src/pages/SoundFamilies.tsx")).toContain("onQuery(narrowQuery(query, familyToken(family.id)))");
+});
+
+test("the shared answer is asked once, kept, and a failure waits before the next mount asks again", async () => {
+  const real = api.getSoundFamilies;
+  const answer: SoundFamiliesResult = { method: "families-v1", measured: 60, assigned: 60, min_tracks: 50, families: [family()] };
+  let calls = 0;
+  try {
+    resetSoundFamilies();
+    api.getSoundFamilies = () => { calls += 1; return Promise.resolve(answer); };
+    expect(await loadSoundFamilies()).toBe(answer);
+    await loadSoundFamilies();
+    expect(calls).toBe(1);
+    await loadSoundFamilies(true);
+    expect(calls).toBe(2);
+    resetSoundFamilies();
+    api.getSoundFamilies = () => { calls += 1; return Promise.reject(new Error("down")); };
+    await expect(loadSoundFamilies()).rejects.toThrow("down");
+    await expect(loadSoundFamilies()).rejects.toThrow("recent failure");
+    expect(calls).toBe(3);                                       // no second request within RETRY_AFTER_MS
+    expect(RETRY_AFTER_MS).toBeGreaterThan(5000);
+    await expect(loadSoundFamilies(true)).rejects.toThrow("down"); // «Ανανέωση» always asks
+    expect(calls).toBe(4);
+  } finally {
+    api.getSoundFamilies = real;
+    resetSoundFamilies();
+  }
 });

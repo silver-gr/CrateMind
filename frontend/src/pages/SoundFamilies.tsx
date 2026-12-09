@@ -7,11 +7,12 @@ import { LoadingLine } from "../components/ui/LoadingLine";
 import { Button, buttonVariants } from "../components/ui/button";
 import { Tip } from "../components/ui/tooltip";
 import { cn } from "../lib/cn";
+import { usePref } from "../lib/prefs";
 import { ArrowRight, Clusters, RefreshCw, TriangleAlert, SUBSTYLE_ICON, substyleColor } from "../lib/icons";
 import { valueLabel } from "../lib/labels";
 import { LIMIT_NOTE, narrowQuery, queryHasLimit, type LibraryViewProps } from "../lib/libraryViews";
 import {
-  TRAIT_WORDS, countAmong, familyEnergy, familyNames, familyToken, useSoundFamilies,
+  TRAIT_WORDS, countAmong, familyEnergy, familyToken, namesOf, useSoundFamilies,
   type SoundFamiliesResult, type SoundFamily,
 } from "../lib/soundFamilies";
 
@@ -47,16 +48,18 @@ export function SubstyleMix({ family }: { family: Pick<SoundFamily, "substyles" 
   );
 }
 
-export function FamilyTile({ family, name, among, scoped, onShow, onOpenTrack }: {
+export function FamilyTile({ family, name, among, scoped, showEnergy = true, onShow, onOpenTrack }: {
   family: SoundFamily;
   name: string;
   /** How many of its tracks the Library's search shows (only with a search). */
   among: number | null;
   scoped: boolean;
+  /** The DJ profile's energy band (therapy rates another scale). */
+  showEnergy?: boolean;
   onShow: () => void;
   onOpenTrack: (id: number) => void;
 }) {
-  const energy = familyEnergy(family);
+  const energy = showEnergy ? familyEnergy(family) : null;
   const shown = among ?? family.count;
   return (
     <GlassPanel data-family={family.id} className={cn("flex min-w-0 flex-col p-4", scoped && among === 0 && "opacity-60")}>
@@ -65,7 +68,7 @@ export function FamilyTile({ family, name, among, scoped, onShow, onOpenTrack }:
         <span className="shrink-0 font-mono text-xs tabular-nums text-cm-faint">#{family.id}</span>
       </div>
       <p className="mt-1 text-xs leading-5 text-cm-muted">
-        <span className="tabular-nums text-cm-text">{fmt(family.count)}</span> {tracksWord(family.count)}
+        <span className="tabular-nums text-cm-text">{fmt(family.count)}</span> {family.count === 1 ? "κομμάτι" : "κομμάτια"}
         {scoped && among !== null && <> · <span className="tabular-nums text-cm-text">{fmt(among)}</span> στην αναζήτηση</>}
         {family.bpm_median !== null && <> · διάμεσο <span className="tabular-nums text-cm-text">{Math.round(family.bpm_median)}</span> BPM</>}
         {energy && <> · ενέργεια <span className="text-cm-text">{energy}</span></>}
@@ -92,7 +95,7 @@ export function FamilyTile({ family, name, among, scoped, onShow, onOpenTrack }:
           <ul className="divide-y divide-cm-border rounded-lg border border-cm-border">
             {family.examples.map(ex => (
               <li key={ex.track_id}>
-                <button type="button" onClick={() => onOpenTrack(ex.track_id)} title={`${ex.artist ?? ""} — ${ex.title || ex.file_name || ""}`}
+                <button type="button" onClick={() => onOpenTrack(ex.track_id)} title={[ex.artist, ex.title || ex.file_name].filter(Boolean).join(" — ")}
                   className="flex w-full min-w-0 items-baseline gap-2 px-2.5 py-1.5 text-left text-xs hover:bg-cm-contrast/5 focus-visible:outline-2 focus-visible:outline-cm-cyan">
                   <span className="min-w-0 flex-1 truncate"><span className="text-cm-text">{ex.title || ex.file_name || "χωρίς τίτλο"}</span>
                     {ex.artist && <span className="text-cm-muted"> · {ex.artist}</span>}</span>
@@ -131,7 +134,8 @@ export default function SoundFamilies({ query, rows, onQuery, onOpenTrack }: Lib
   const { data, failed, reload } = useSoundFamilies();
   const scoped = query.trim() !== "";
   const rowIds = useMemo(() => new Set(rows.map(r => r.id)), [rows]);
-  const names = useMemo(() => familyNames(data?.families ?? []), [data]);
+  const names = useMemo(() => (data ? namesOf(data) : new Map<number, string>()), [data]);
+  const [profile] = usePref("libraryProfile");
   const notice = data ? familiesNotice(data) : null;
   const waiting = data && data.families.length ? data.measured - data.assigned : 0;
 
@@ -167,15 +171,20 @@ export default function SoundFamilies({ query, rows, onQuery, onOpenTrack }: Lib
             }>{notice.body}</EmptyState>
           ) : (
             <>
+              {failed && (
+                <p role="alert" className="text-xs text-cm-rose">Η ανανέωση δεν έγινε· δείχνονται οι οικογένειες που φορτώθηκαν πριν.</p>
+              )}
               {waiting > 0 && (
                 <p data-families-waiting className="text-xs text-cm-muted">
-                  {fmt(waiting)} {waiting === 1 ? "κομμάτι περιμένει" : "κομμάτια περιμένουν"} οικογένεια: θα μπουν στην επόμενη «BPM + Key · μόνο νέα».
+                  {waiting === 1
+                    ? "1 κομμάτι περιμένει οικογένεια: θα μπει στην επόμενη «BPM + Key · μόνο νέα»."
+                    : `${fmt(waiting)} κομμάτια περιμένουν οικογένεια: θα μπουν στην επόμενη «BPM + Key · μόνο νέα».`}
                 </p>
               )}
               <div className="grid items-stretch gap-3 @2xl/view:grid-cols-2 @6xl/view:grid-cols-3">
                 {data.families.map(family => (
                   <FamilyTile key={family.id} family={family} name={names.get(family.id) ?? `Οικογένεια ${family.id}`}
-                    among={scoped ? countAmong(family, rowIds) : null} scoped={scoped}
+                    among={scoped ? countAmong(family, rowIds) : null} scoped={scoped} showEnergy={profile === "dj"}
                     onShow={() => onQuery(narrowQuery(query, familyToken(family.id)))} onOpenTrack={onOpenTrack} />
                 ))}
               </div>

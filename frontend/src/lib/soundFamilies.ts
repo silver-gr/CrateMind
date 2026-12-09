@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { ANALYSIS_FINISHED } from "./bpmUpdates";
 import { TRACKS_REMOVED } from "./libraryRemoval";
@@ -130,48 +130,90 @@ export const familyToken = (id: number) => `family:${id}`;
 
 // --- one shared answer per app run, asked again after an analysis or a removal -----------------------------
 
+/** After a failed read, the next mount waits this long before asking again (the track card mounts per track). */
+export const RETRY_AFTER_MS = 30_000;
+
 let pending: Promise<SoundFamiliesResult> | null = null;
 let kept: SoundFamiliesResult | null = null;
+let failedAt = 0;
 const listeners = new Set<() => void>();
 
+/** The shared answer: one request at a time; `fresh` asks again even when an answer is kept. */
 export function loadSoundFamilies(fresh = false): Promise<SoundFamiliesResult> {
+  if (!fresh && !pending && Date.now() - failedAt < RETRY_AFTER_MS) return Promise.reject(new Error("recent failure"));
   if (fresh || !pending) {
     const request = api.getSoundFamilies();
     pending = request;
     request.then(value => {
       if (pending !== request) return;
       kept = value;
+      failedAt = 0;
       listeners.forEach(fn => fn());
-    }, () => { if (pending === request) pending = null; });
+    }, () => {
+      if (pending !== request) return;
+      pending = null;
+      failedAt = Date.now();
+    });
   }
   return pending;
+}
+
+/** Forgets the shared answer (tests). */
+export function resetSoundFamilies() {
+  pending = null;
+  kept = null;
+  failedAt = 0;
 }
 
 let watching = false;
 function watch() {
   if (watching || typeof window === "undefined") return;
   watching = true;
-  const again = () => { pending = null; if (listeners.size) loadSoundFamilies(true).catch(() => {}); };
+  const again = () => { pending = null; failedAt = 0; if (listeners.size) loadSoundFamilies(true).catch(() => {}); };
   window.addEventListener(ANALYSIS_FINISHED, again);
   window.addEventListener(TRACKS_REMOVED, again);
 }
 
-/** The families, loaded once and shared; `failed` when the read did not go through. */
+/** The families, loaded once and shared; `failed` when the last read did not go through (the kept answer, if any,
+ *  stays in `data`). */
 export function useSoundFamilies(): { data: SoundFamiliesResult | null; failed: boolean; reload: () => void } {
   const [, tick] = useState(0);
   const [failed, setFailed] = useState(false);
+  const alive = useRef(true);
   useEffect(() => {
+    alive.current = true;
     watch();
-    const fn = () => { setFailed(false); tick(n => n + 1); };
+    const fn = () => { if (alive.current) { setFailed(false); tick(n => n + 1); } };
     listeners.add(fn);
-    loadSoundFamilies().then(() => tick(n => n + 1), () => setFailed(true));
-    return () => { listeners.delete(fn); };
+    if (!kept) loadSoundFamilies().catch(() => { if (alive.current) setFailed(true); });
+    return () => { alive.current = false; listeners.delete(fn); };
   }, []);
-  const reload = () => { setFailed(false); loadSoundFamilies(true).catch(() => setFailed(true)); };
+  const reload = () => {
+    setFailed(false);
+    loadSoundFamilies(true).catch(() => { if (alive.current) setFailed(true); });
+  };
   return { data: kept, failed, reload };
 }
 
-/** The family a track belongs to, from the shared answer. */
+const indexes = new WeakMap<SoundFamiliesResult, { byTrack: Map<number, SoundFamily>; names: Map<number, string> }>();
+
+function indexOf(data: SoundFamiliesResult) {
+  let found = indexes.get(data);
+  if (!found) {
+    const byTrack = new Map<number, SoundFamily>();
+    for (const f of data.families) for (const id of f.track_ids) byTrack.set(id, f);
+    found = { byTrack, names: familyNames(data.families) };
+    indexes.set(data, found);
+  }
+  return found;
+}
+
+/** The family a track belongs to, from the shared answer (an index built once per answer). */
 export function familyOfTrack(data: SoundFamiliesResult | null, trackId: number): SoundFamily | null {
-  return data?.families.find(f => f.track_ids.includes(trackId)) ?? null;
+  return data ? indexOf(data).byTrack.get(trackId) ?? null : null;
+}
+
+/** Every family's unique name, built once per answer. */
+export function namesOf(data: SoundFamiliesResult): Map<number, string> {
+  return indexOf(data).names;
 }
