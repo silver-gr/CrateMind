@@ -1,0 +1,238 @@
+// «Καθαρή αναπαραγωγή στο 0%»: a sample-exact path around the vendored Signalsmith stretcher (never edited).
+//
+// The stretcher is not a pass-through at rate 1 (an onset lands 0-2 ms late, depending on where it falls in the 30 ms
+// hop; tones come out a fraction of a Hz sharp). While the deck's time map says rate exactly 1, this path copies the
+// decoded samples straight to the output, frame for frame on the anchor (input sample n sounds at output frame
+// round(n + (output - input) * sampleRate)), and crossfades to and from the stretcher's own output when the rate leaves
+// 1 or comes back to it. The stretcher always runs (so it is warm for an immediate hand-over), and with the switch off
+// and no fade under way process() is the stretcher's own, bit for bit.
+//
+// No worklet globals here: pure-play.worklet.js wraps the stretcher's processor class with `withPurePlay`, and the
+// tests run the same class over the vendored module in a fake worklet scope.
+
+/** The processor name the vendored module registers. */
+export const STRETCH_PROCESSOR = "signalsmith-stretch";
+/** The k-rate AudioParam that turns the path on (>= 0.5) or off. */
+export const PURE_PARAM = "cratemindPurePlay";
+/** Hand-over between the stretcher and the direct path (s). */
+export const HANDOVER_S = 0.025;
+/** A jump inside the direct path (seek, cue jump, nudge, loop wrap, stop) is smoothed over this long (s). */
+export const JUMP_S = 0.004;
+/** The rate must stay exactly 1 this long before the stretcher hands back to the direct path (s). */
+export const HOLD_S = 0.3;
+/** A re-anchor that moves the mapping by at most this many samples keeps the current one (rounding, not a jump). */
+const SAME_MAPPING = 0.75;
+
+/** The time map segment the vendored worklet keeps (only the fields read here). */
+export interface StretchSegment {
+  active: boolean;
+  input: number;
+  output: number;
+  rate: number;
+  semitones: number;
+  loopStart: number;
+  loopEnd: number;
+}
+/** What the vendored processor holds that this path reads (never writes). */
+export interface StretchInternals {
+  wasmReady?: boolean;
+  timeMap: StretchSegment[];
+  audioBuffers: Float32Array[][];
+  audioBuffersStart: number;
+}
+
+/** A segment as it was first seen (the stretcher later moves `input` back on each loop wrap), in frames. */
+type Snap = { active: boolean; direct: boolean; start: number; base: number; loopS: number; loopE: number };
+/** The direct path's frame -> sample mapping. */
+type Mapping = { off: number; loopS: number; loopE: number };
+
+/** The sample index the mapping plays at output frame `frame`. */
+export const mappedIndex = (m: Mapping, frame: number): number => {
+  let idx = frame + m.off;
+  const len = m.loopE - m.loopS;
+  if (len > 0 && idx >= m.loopE) idx = Math.round(idx - len * Math.floor((idx - m.loopS) / len));
+  return idx;
+};
+
+/** Equal-power gains for a fade position 0..1: [out, in]. */
+const ep = (x: number): [number, number] => [Math.cos(x * Math.PI / 2), Math.sin(x * Math.PI / 2)];
+
+export class PurePath {
+  /** Which path the deck is heading for, and the direct path's weight (0 stretcher .. 1 direct). */
+  private direct = false;
+  private mix = 0;
+  /** Frames in a row the time map has allowed the direct path. */
+  private eligibleRun = 0;
+  /** The segment that governed the last frame rendered. */
+  private last: Snap = { active: false, direct: false, start: 0, base: 0, loopS: 0, loopE: 0 };
+  private snaps = new WeakMap<object, Snap>();
+  /** The mapping the direct signal follows, and the sample it played last (null = silence). */
+  private map: Mapping | null = null;
+  private prev: number | null = null;
+  /** A jump fade under way: the old continuation reads from `from`, `left` frames remain of `total`. */
+  private jump: { from: number; left: number } | null = null;
+  /** The last frame was silence (an inactive segment): the next active frame picks its path without a fade. */
+  private silent = true;
+  /** Diagnostics for tests and the CPU measurement: frames rendered on the direct path only. */
+  directFrames = 0;
+  readonly handoverFrames: number;
+  readonly jumpFrames: number;
+  readonly holdFrames: number;
+
+  constructor(private host: StretchInternals, private sampleRate: number) {
+    this.handoverFrames = Math.max(1, Math.round(HANDOVER_S * sampleRate));
+    this.jumpFrames = Math.max(1, Math.round(JUMP_S * sampleRate));
+    this.holdFrames = Math.round(HOLD_S * sampleRate);
+  }
+
+  /** True while the output is the stretcher's own (no fade, not on the direct path). */
+  get idle() { return !this.direct && this.mix === 0 && this.jump === null; }
+  /** True while the output is the direct path's alone. */
+  get pure() { return this.direct && this.mix === 1; }
+
+  private snap(seg: StretchSegment): Snap {
+    let s = this.snaps.get(seg);
+    if (!s) {
+      const sr = this.sampleRate;
+      const loop = seg.loopEnd > seg.loopStart;
+      s = {
+        active: !!seg.active,
+        direct: !!seg.active && seg.rate === 1 && (seg.semitones ?? 0) === 0,
+        start: Math.ceil(seg.output * sr - 1e-6),
+        base: seg.input * sr - seg.output * sr,
+        loopS: loop ? seg.loopStart * sr : 0,
+        loopE: loop ? seg.loopEnd * sr : 0,
+      };
+      this.snaps.set(seg, s);
+    }
+    return s;
+  }
+
+  private mappingOf(s: Snap): Mapping {
+    const m = this.map;
+    // A re-anchor on the same line (a loop set or cleared, a rate re-issued) keeps the mapping: no one-sample jump.
+    if (m && m.loopS === s.loopS && m.loopE === s.loopE && Math.abs(s.base - m.off) <= SAME_MAPPING) return m;
+    return { off: Math.round(s.base), loopS: s.loopS, loopE: s.loopE };
+  }
+
+  private read(c: number, idx: number): number {
+    const host = this.host;
+    let i = idx - host.audioBuffersStart;
+    if (i < 0) return 0;
+    for (const buffer of host.audioBuffers) {
+      const channel = buffer[c % buffer.length];
+      if (i < channel.length) return channel[i];
+      i -= channel.length;
+    }
+    return 0;
+  }
+
+  /**
+   * Renders one quantum. `stretch` is the vendored process(); it always runs, first, into `outputs`. `frame` is the
+   * quantum's first output frame (the worklet's currentFrame).
+   */
+  process(inputs: Float32Array[][], outputs: Float32Array[][], on: boolean, frame: number,
+    stretch: (inputs: Float32Array[][], outputs: Float32Array[][]) => boolean): boolean {
+    // Seen before the stretcher runs: it moves a looping segment's input back as it wraps.
+    const segs = this.host.timeMap.map(seg => this.snap(seg));
+    const result = stretch(inputs, outputs);
+    const out = outputs[0];
+    const n = out?.[0]?.length ?? 0;
+    let k = 0;
+    const governing = (f: number) => {
+      while (k < segs.length && segs[k].start <= f) this.last = segs[k++];
+      return this.last;
+    };
+    if (!this.host.wasmReady || n === 0 || (!on && this.idle)) {
+      governing(frame + n - 1);
+      this.silent = !this.last.active;
+      return result;
+    }
+    const live = (inputs?.[0]?.length ?? 0) > 0;
+    const channels = out.length;
+    const step = 1 / this.handoverFrames;
+    let directOnly = 0;
+    for (let j = 0; j < n; j++) {
+      const f = frame + j;
+      const seg = governing(f);
+      const eligible = on && !live && seg.direct;
+      // The direct signal's mapping: the segment's own when it allows the path, the last one frozen while the
+      // stretcher takes over (it only fades out), none while the deck is stopped.
+      // While nothing of the direct path is heard it just follows the segment (no fade for its jumps).
+      const heard = this.mix > 0 || this.direct;
+      let idx: number | null = null;
+      if (!seg.active) this.map = null;
+      else {
+        if (eligible || this.map === null || !heard) this.map = this.mappingOf(seg);
+        idx = mappedIndex(this.map, f);
+      }
+      // A jump inside the direct path: fade from where the last sample would have continued. A start after silence
+      // needs none (the deck's own fade is closed until the anchor).
+      if (heard && this.prev !== null && idx !== this.prev + 1) this.jump = { from: this.prev + 1, left: this.jumpFrames };
+      else if (!heard) this.jump = null;
+      this.prev = idx;
+
+      if (!seg.active) {
+        this.silent = true;
+        this.eligibleRun = 0;
+      } else if (this.silent) {
+        // Starting from silence: no hand-over, take the path the segment allows at once.
+        this.silent = false;
+        this.direct = eligible;
+        this.mix = eligible ? 1 : 0;
+        this.eligibleRun = eligible ? this.holdFrames : 0;
+      } else if (!eligible) {
+        this.eligibleRun = 0;
+        this.direct = false;
+      } else if (!this.direct && ++this.eligibleRun >= this.holdFrames) this.direct = true;
+      if (seg.active) {
+        if (this.direct && this.mix < 1) this.mix = Math.min(1, this.mix + step);
+        else if (!this.direct && this.mix > 0) this.mix = Math.max(0, this.mix - step);
+      } else if (!on) this.mix = 0;
+
+      const jump = this.jump;
+      let jOld = 0, jNew = 1, from = 0;
+      if (jump) {
+        [jOld, jNew] = ep(1 - jump.left / this.jumpFrames);
+        from = jump.from + (this.jumpFrames - jump.left);
+        if (--jump.left <= 0) this.jump = null;
+      }
+      const mix = this.mix;
+      if (mix === 0) continue;   // the stretcher's sample stands
+      const [gS, gD] = ep(mix);
+      for (let c = 0; c < channels; c++) {
+        let d = idx === null ? 0 : this.read(c, idx);
+        if (jump) d = jNew * d + jOld * this.read(c, from);
+        out[c][j] = mix === 1 ? d : gS * out[c][j] + gD * d;
+      }
+      if (mix === 1 && !jump) directOnly++;
+    }
+    this.directFrames += directOnly;
+    return result;
+  }
+}
+
+/** The processor's AudioParam descriptor for PURE_PARAM. */
+export const PURE_PARAM_DESCRIPTOR = { name: PURE_PARAM, defaultValue: 0, minValue: 0, maxValue: 1, automationRate: "k-rate" as const };
+
+type ProcessorClass = (new (...args: any[]) => StretchInternals & { process(inputs: Float32Array[][], outputs: Float32Array[][], parameters: Record<string, Float32Array>): boolean }) & { parameterDescriptors?: unknown[] };
+
+/**
+ * The vendored processor class with the direct path: one extra k-rate AudioParam, PURE_PARAM, and a process() that
+ * hands to the stretcher's own while it is 0 and nothing fades. `env` gives the worklet's sampleRate and currentFrame.
+ */
+export function withPurePlay<T extends ProcessorClass>(Base: T, env: { sampleRate: () => number; frame: () => number }): T {
+  const descriptors = Base.parameterDescriptors ?? [];
+  return class PurePlayProcessor extends (Base as ProcessorClass) {
+    static get parameterDescriptors() { return [...descriptors, PURE_PARAM_DESCRIPTOR]; }
+    purePath: PurePath;
+    constructor(...args: any[]) {
+      super(...args);
+      this.purePath = new PurePath(this, env.sampleRate());
+    }
+    process(inputs: Float32Array[][], outputs: Float32Array[][], parameters: Record<string, Float32Array>): boolean {
+      const on = (parameters?.[PURE_PARAM]?.[0] ?? 0) >= 0.5;
+      return this.purePath.process(inputs, outputs, on, env.frame(), (i, o) => super.process(i, o, parameters));
+    }
+  } as unknown as T;
+}

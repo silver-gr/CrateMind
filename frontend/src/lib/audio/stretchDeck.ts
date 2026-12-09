@@ -1,7 +1,8 @@
 import type { StretchNode } from "./vendor/SignalsmithStretch.mjs";
 import type { MediaLike } from "../media";
-import { FILTER_Q_DB, LOW_KILL_Q_DB, eqDb, filterParams, lowKillHz } from "../mixer";
+import { FILTER_Q_DB, LOW_KILL_Q_DB, eqDb, filterParams, lowKillHz, setPitchCentreSnap } from "../mixer";
 import { JUNK_BEFORE_AUDIO_MESSAGE, junkBeforeAudio } from "./mp3Junk";
+import { PURE_PARAM } from "./purePlay";
 
 /** Where the track's playhead was at ctx time `output`; `input` is the position then. Pending while output > now. */
 export type Anchor = { input: number; output: number; rate: number; active: boolean };
@@ -99,11 +100,40 @@ const waiting: (() => void)[] = [];
 const acquire = () => decoding < MAX_DECODES ? (decoding++, Promise.resolve()) : new Promise<void>(resolve => waiting.push(resolve));
 const release = () => { const next = waiting.shift(); if (next) next(); else decoding--; };
 
+// «Καθαρή αναπαραγωγή στο 0%» (Settings › Decks, off by default). Off, the worklet scope never sees the wrapper and the
+// engine is exactly the one before it. On, pure-play.worklet.js is loaded before the vendored module, so the stretcher's
+// processor is registered wrapped (purePlay.ts) with one more AudioParam; the switch then moves that param live.
+let purePlay = false;
+const purePlayLoads = new WeakMap<BaseAudioContext, Promise<boolean>>();
+/** Loads the wrapper into the context's worklet scope once; false when it could not (the engine then plays as before). */
+export function loadPurePlay(ctx: BaseAudioContext): Promise<boolean> {
+  let loading = purePlayLoads.get(ctx);
+  if (!loading) {
+    loading = import("./pure-play.worklet.js?worker&url")
+      .then(({ default: url }) => ctx.audioWorklet.addModule(new URL(url, location.href).href))
+      .then(() => true, () => false);
+    purePlayLoads.set(ctx, loading);
+  }
+  return loading;
+}
+/**
+ * Sets «Καθαρή αναπαραγωγή στο 0%» for every deck engine. True when a deck's engine was made before the switch was on
+ * (its worklet has no such path): the switch reaches it only after the app starts again.
+ */
+export function setPurePlay(on: boolean): boolean {
+  purePlay = on;
+  setPitchCentreSnap(on);   // the controller's pitch fader in its centre detent is exactly rate 1
+  let later = false;
+  for (const engine of engines) if (!engine.applyPurePlay()) later = true;
+  return on && later;
+}
+
 async function createStretchNode(ctx: BaseAudioContext): Promise<StretchNode> {
   // Main-thread module (not bundled into the app chunk unless needed) plus the worklet module as a static same-origin URL.
   const [{ default: create }, { default: url }] = await Promise.all([
     import("./vendor/SignalsmithStretch.mjs"), import("./vendor/SignalsmithStretch.mjs?url"),
   ]);
+  if (purePlay) await loadPurePlay(ctx);   // before the vendored module registers its processor
   create.moduleUrl = new URL(url, location.href).href;
   return create(ctx, { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] });
 }
@@ -429,7 +459,15 @@ export class StretchDeck extends EventTarget implements MediaLike {
     if (this.disposed) { drop(); throw new DOMException("The deck was disposed.", "AbortError"); }
     this.lead = latency + LEAD_MARGIN;
     this.node = node;
+    this.applyPurePlay();
     return node;
+  }
+
+  /** Moves the node's «Καθαρή αναπαραγωγή στο 0%» param to the switch; false when the switch is on and the node has none. */
+  applyPurePlay(): boolean {
+    const param = this.node?.parameters?.get?.(PURE_PARAM);
+    if (param) param.value = purePlay ? 1 : 0;
+    return !!param || !purePlay || !this.node;
   }
 
   private fail(error: unknown) {

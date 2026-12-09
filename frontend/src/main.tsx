@@ -12,6 +12,7 @@ import { getPref, moveOldDefaultBackground } from "./lib/prefs";
 import { installMidiBridge } from "./lib/midi";
 import { installDeckEventLog } from "./lib/deckEventLog";
 import { setCrossfaderCurve, setStartPitchRange } from "./lib/mixer";
+import { setPurePlay } from "./lib/audio/stretchDeck";
 import { installScrollFades } from "./lib/scrollFades";
 import { installScrollGlow } from "./lib/scrollGlow";
 import "./lib/pwa"; // SW registration + early beforeinstallprompt capture
@@ -46,6 +47,7 @@ async function bootstrap() {
     document.documentElement.toggleAttribute("data-reduce-motion", getPref("reduceMotion"));
     setCrossfaderCurve(getPref("crossfaderCurve")); // «Crossfader»
     setStartPitchRange(getPref("pitchRange")); // «Εύρος pitch fader»: the decks start with the chosen span
+    setPurePlay(getPref("purePlay")); // «Καθαρή αναπαραγωγή στο 0%»: before any deck engine exists
     if (isDesktopRuntime()) {
       interceptExternalLinks(message => toast.error(message));
       window.addEventListener("pagehide", () => { void preferenceStorage.flush().catch(() => {}); });

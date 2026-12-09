@@ -55,6 +55,8 @@ import {
 } from "@/components/ui/select";
 import { getPref, setPref, usePref } from "../lib/prefs";
 import { setCrossfaderCurve, setStartPitchRange } from "../lib/mixer";
+import { setPurePlay } from "../lib/audio/stretchDeck";
+import { PURE_PLAY_HELP, PURE_PLAY_LABEL, PURE_PLAY_LATER } from "../lib/purePlayText";
 import { preferenceStorage } from "../lib/preferenceStorage";
 import { followAnalysisJob } from "../lib/bpmUpdates";
 import {
@@ -132,6 +134,7 @@ export default function Settings() {
   const [crossfaderCurve, setCrossfaderCurvePref] = usePref("crossfaderCurve");
   const [pitchRange, setPitchRange] = usePref("pitchRange");
   const [resetOnLoad, setResetOnLoad] = usePref("resetOnLoad");
+  const [purePlayPref, setPurePlayPref] = usePref("purePlay");
   const [loadStartPoint, setLoadStartPoint] = usePref("loadStartPoint");
   const [keyFormat, setKeyFormat] = usePref("keyFormat");
   const [fileGenreChip, setFileGenreChip] = usePref("fileGenreChip");
@@ -582,6 +585,14 @@ export default function Settings() {
                   options={[{ value: "8", label: "±8%" }, { value: "16", label: "±16%" }, { value: "50", label: "±50%" }]}
                 />
               </SettingRow>
+            </SettingsCard>
+            <SettingsCard title="Ήχος">
+              <SettingToggle
+                label={PURE_PLAY_LABEL}
+                help={PURE_PLAY_HELP}
+                checked={purePlayPref}
+                onCheckedChange={on => { setPurePlayPref(on); if (setPurePlay(on)) toast(PURE_PLAY_LATER); }}
+              />
             </SettingsCard>
             {isDesktopRuntime() && <ControllerSettings />}
           </>
