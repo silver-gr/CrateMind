@@ -3,8 +3,10 @@ import { ResizeHandle } from "./ui/ResizeHandle";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { FactsCentre, FactsLetter } from "./DeckFacts";
 import NextUpStrip from "./NextUpStrip";
+import PhraseMeterStrip from "./PhraseMeterStrip";
+import { PHRASE_METER_HEIGHT, phraseMeterFits } from "../lib/phraseMeter";
 import { useResizable } from "../lib/useResizable";
-import { WAVE_DEFAULT_HEIGHT, WAVE_MAX_HEIGHT, WAVE_MIN_HEIGHT, deckViewHeight, deckViewMode, fittedWaveHeight, setDeckView } from "../lib/deckView";
+import { TOP_BAR_HEIGHT, WAVE_DEFAULT_HEIGHT, WAVE_MAX_HEIGHT, WAVE_MIN_HEIGHT, deckViewHeight, deckViewMode, fittedWaveHeight, setDeckView } from "../lib/deckView";
 import { usePref } from "../lib/prefs";
 import { quantizeLabel } from "../lib/quantize";
 import { NEXT_UP_HEIGHT, nextUpFits } from "../lib/nextUp";
@@ -58,8 +60,11 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
   const mode = collapsed && fit === "full" ? "headers" : fit;
   // «Προτάσεις επόμενου track στα decks»: a row under the facts row, only where the page keeps its height with it (never from the lanes).
   const [nextUpOn] = usePref("deckNextUp");
-  const nextUp = nextUpOn && nextUpFits(windowHeight, dockHeight, mode, laneHeight);
-  const height = deckViewHeight(mode, laneHeight) + (nextUp ? NEXT_UP_HEIGHT : 0);
+  // «Μετρητής φράσεων»: its row stands first under the facts row; next-up then needs room for both.
+  const [meterOn] = usePref("phraseMeter");
+  const meter = meterOn && phraseMeterFits(windowHeight, dockHeight, mode, laneHeight);
+  const nextUp = nextUpOn && nextUpFits(windowHeight, dockHeight, mode, laneHeight, TOP_BAR_HEIGHT + (meter ? PHRASE_METER_HEIGHT : 0));
+  const height = deckViewHeight(mode, laneHeight) + (nextUp ? NEXT_UP_HEIGHT : 0) + (meter ? PHRASE_METER_HEIGHT : 0);
   useEffect(() => { onHeight(height); }, [height, onHeight]);
   useEffect(() => { setDeckView({ mode }); }, [mode]);
   // Only the mode here: when «deckViewPosition» changes, this (old) panel's cleanup runs after the new panel's ref callbacks,
@@ -195,6 +200,7 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
         {centre}
         {facts("B")}
       </div>
+      {meter && <PhraseMeterStrip />}
       {nextUp && <NextUpStrip />}
     </div>
   );

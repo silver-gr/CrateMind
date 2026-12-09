@@ -11,6 +11,7 @@ import { api } from "../lib/api";
 import { cuePadKeysEnabled, statusBankAction, tagBankAction, writeTagAction } from "../lib/tagKeys";
 import { loadInfoOf, rateTransition, registerLoadInfo } from "../lib/transitionNote";
 import { LOOP_DEFAULT_BEATS, planLoop, type LoopOp } from "../lib/loops";
+import { sectionLoopOf } from "../lib/sectionLoop";
 import { foldNote, forgetOnBpmChange, gridFits, lockStep, loopKeepsBeats, newLock, ownCount, phaseShift, planSync, registerSyncSource, syncSourceOf, type LockState, type SyncFold } from "../lib/deckSync";
 import { createDeckTransportGetter, deckTransportOf, registerDeckTransport, transportOwnerOf } from "../lib/mix/deckTransport";
 import { getMixSession, subscribeMix } from "../lib/mix/mixSession";
@@ -463,7 +464,7 @@ export default function MiniPlayer({
     } else if (cmd === "tag" || cmd === "status") {
       writeBank(cmd === "tag" ? tagBankAction(value) : statusBankAction(value));
     } else if (cmd.startsWith("loop-")) {
-      loopCommand(cmd.slice(5) as LoopOp);
+      loopCommand(cmd.slice(5) as LoopOp | "section", value);
     } else if (cmd === "seek") {
       jogBy(value);
     } else {
@@ -536,10 +537,20 @@ export default function MiniPlayer({
     });
   }
   // Loops live in the stretch engine; an element deck can't loop.
-  function loopCommand(op: LoopOp) {
+  function loopCommand(op: LoopOp | "section", value = 0) {
     const engine = engineRef.current;
     if (!engine || mediaRef.current !== engine || !hasCurrentSource(engine)) {
       if (mediaRef.current !== engine) toast("Φόρτωσε ξανά το κομμάτι για loop");
+      return;
+    }
+    if (op === "section") {
+      // value > 0: a track time inside the part to loop (an explicit place); 0: the part at the playhead.
+      const part = current ? sectionLoopOf(current.id, gridRef.current, deckBpmRef.current, value > 0 ? value : engine.currentTime, engine.duration, value > 0) : null;
+      if (!part) toast("Loop μέρους: εδώ δεν υπάρχει μετρημένο μέρος.");
+      else if (engine.setLoop(part.loop.start, part.loop.end)) toast(`Loop στο μέρος: ${part.label}`);
+      else toast("Loop: δεν χωράει στο κομμάτι.");
+      setLooping(engine.loop !== null);
+      deckDrawRef.current?.();
       return;
     }
     const plan = planLoop(op, { position: engine.currentTime, duration: engine.duration, bpm: deckBpm, loop: engine.loop, beats: loopBeatsRef.current, grid: quantGrid() });

@@ -88,6 +88,7 @@ const DECK_CMD_LABEL: Record<DeckCommand["cmd"], string> = {
   toggle: "Play/Pause", seek: "Jog", pad: "Pad", "pad-delete": "Διαγραφή pad", cue: "Cue", "cue-release": "Cue (άφημα)",
   sync: "Sync", range: "Εύρος pitch", tag: "Pad βαθμολόγησης", status: "Pad κατάστασης", note: "Σημείωση μετάβασης",
   "loop-toggle": "Loop", "loop-half": "Loop ½", "loop-double": "Loop ×2", "loop-in": "Loop in", "loop-out": "Loop out",
+  "loop-section": "Loop μέρους",
 };
 type MixerControl = Extract<MidiOutput, { kind: "mixer" }>["control"];
 const MIXER_LABEL: Record<MixerControl, string> = {

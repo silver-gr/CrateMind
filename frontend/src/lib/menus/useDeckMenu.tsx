@@ -6,6 +6,9 @@ import { appliedKeyShift } from "../keyShift";
 import { getMixer, setDeckKeyShift, toggleKeylock } from "../mixer";
 import { deckTransportOf, transportOwnerOf } from "../mix/deckTransport";
 import { getMixSession } from "../mix/mixSession";
+import { sectionLoopOf } from "../sectionLoop";
+import { PHRASE_MENU_REASONS } from "../phraseSync";
+import { phraseNudgePress, phraseNudgeWhy, phraseSyncPress, readPhraseSync } from "../phraseSyncActions";
 import { usePlayer, useTwoDeck, type DeckId } from "../player";
 import type { Track } from "../types";
 import { DECK_REASONS, deckControlReasons, type DeckControls } from "./deckMenu";
@@ -14,7 +17,7 @@ import { mapMenu, type MenuSource } from "./entries";
 import { detailTrack, useTrackMenu, type TrackMenuSubject } from "./useTrackMenu";
 
 /**
- * A two-deck deck's loop, key lock and key shift as the menu shows them, read when it opens. The entries send what the
+ * A two-deck deck's loop, key lock, key shift and «Sync φράσης» as the menu shows them, read when it opens. The entries send what the
  * on-screen controls send (the `cratemind:deck` loop commands, `toggleKeylock`), so the deck needs no code for them.
  */
 function deckControls(deck: DeckId, track: Track): DeckControls {
@@ -25,6 +28,7 @@ function deckControls(deck: DeckId, track: Track): DeckControls {
   // As the facts row's offer: never while a transition or a set mix holds the deck, where a shift (and the key lock it turns
   // on) would change what it is about to play.
   const shiftReason = reasons.keylock ?? (owned ? DECK_REASONS.transition : getMixSession().status !== "idle" ? MENU_REASONS.mix : null);
+  const read = readPhraseSync(deck), nudgeWhy = phraseNudgeWhy(deck);
   return {
     looping: transport?.engine?.loop != null,
     keylock: getMixer().fx[deck].keylock,
@@ -34,6 +38,15 @@ function deckControls(deck: DeckId, track: Track): DeckControls {
     toggleKeylock: () => toggleKeylock(deck),
     // The element fallback plays no transpose, as it cannot key lock: key lock's reason, and no shift named (it sounds none).
     keyShift: { shift: appliedKeyShift(fx, transport?.onEngine ?? false), key: shownKey(track), reason: shiftReason, set: n => setDeckKeyShift(deck, n) },
+    // The part at the playhead when the menu opens; the loop itself is made for the playhead at the click.
+    sectionLoop: transport ? sectionLoopOf(track.id, transport.grid, transport.bpm, transport.position(), transport.duration)?.label ?? null : null,
+    phrase: {
+      reason: read.ok ? null : PHRASE_MENU_REASONS[read.why],
+      nudgeReason: nudgeWhy === "no-tempo" ? MENU_REASONS.noBpm : nudgeWhy ? PHRASE_MENU_REASONS[nudgeWhy] : null,
+      lit: read.ok && read.aligned && getMixer().syncLock === deck,
+      sync: () => phraseSyncPress(deck),
+      nudge: bars => phraseNudgePress(deck, bars),
+    },
   };
 }
 

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
 import { CueEditor, type CueState } from "../src/components/PlayerCues";
 import type { MenuEntry } from "../src/lib/menus/entries";
-import { DECK_REASONS, deckControlReasons, deckMenuEntries, type DeckControls } from "../src/lib/menus/deckMenu";
+import { DECK_REASONS, deckControlReasons, deckMenuEntries, phraseEntry, type DeckControls, type PhraseControls } from "../src/lib/menus/deckMenu";
 import { cuePadMenuEntries, PAD_REASONS, type CuePadMenuContext } from "../src/lib/menus/cuePadMenu";
 import { MENU_REASONS, type TrackMenuContext } from "../src/lib/menus/trackMenu";
 import type { DJSet, Track, TrackCue } from "../src/lib/types";
@@ -115,7 +115,8 @@ describe("deck menu: loop and key lock", () => {
     const entries = withControls(controls({ looping: true, keylock: true }, calls));
     const loop = find(entries, "Loop");
     if (loop.type !== "sub") throw new Error("not a submenu");
-    expect(labels(loop.entries)).toEqual(["Loop ενεργό", "Μισό μήκος loop (÷2)", "Διπλό μήκος loop (×2)"]);
+    expect(labels(loop.entries)).toEqual(["Loop ενεργό", "Loop στο μέρος", "Μισό μήκος loop (÷2)", "Διπλό μήκος loop (×2)"]);
+    expect(state(find(loop.entries, "Loop στο μέρος"))).toEqual({ disabled: true, reason: "χωρίς μετρημένο μέρος εδώ" });
     expect(find(loop.entries, "Loop ενεργό")).toMatchObject({ type: "check", checked: true });
     // Every loop entry and «Key lock» carries an icon (the owner, 2026-12-07).
     for (const entry of [...loop.entries, find(entries, "Key lock")]) expect((entry as { icon?: unknown }).icon).toBeDefined();
@@ -127,6 +128,19 @@ describe("deck menu: loop and key lock", () => {
       { name: "loop", args: ["loop-toggle"] }, { name: "loop", args: ["loop-half"] }, { name: "loop", args: ["loop-double"] },
       { name: "keylock", args: [] },
     ]);
+  });
+
+  test("«Loop στο μέρος» names the part at the playhead and sends the section loop command", () => {
+    const calls: Calls = [];
+    const loop = find(withControls(controls({ sectionLoop: "Break · 16 bars" }, calls)), "Loop");
+    if (loop.type !== "sub") throw new Error("not a submenu");
+    const part = find(loop.entries, "Loop στο μέρος: Break · 16 bars");
+    expect(state(part)).toEqual({ disabled: false, reason: undefined });
+    expect((part as { icon?: unknown }).icon).toBeDefined();
+    select(part);
+    expect(calls).toEqual([{ name: "loop", args: ["loop-section"] }]);
+    const none = find(withControls(controls({ sectionLoop: null })), "Loop");
+    expect(none.type === "sub" && state(find(none.entries, "Loop στο μέρος"))).toEqual({ disabled: true, reason: "χωρίς μετρημένο μέρος εδώ" });
   });
 
   test("where they cannot act they are disabled with the reason, never hidden", () => {
@@ -144,6 +158,63 @@ describe("deck menu: loop and key lock", () => {
     expect(deckControlReasons({ onEngine: false, ready: true }, false)).toEqual({ loop: DECK_REASONS.reload, keylock: DECK_REASONS.reload });
     expect(deckControlReasons({ onEngine: false, ready: true }, true)).toEqual({ loop: DECK_REASONS.transition, keylock: DECK_REASONS.reload });
     expect(deckControlReasons(null, false)).toEqual({ loop: DECK_REASONS.reload, keylock: DECK_REASONS.reload });
+  });
+});
+
+describe("deck menu: «Sync φράσης»", () => {
+  function controls(over: Partial<DeckControls> = {}, calls: Calls = []): DeckControls {
+    const rec = recorder(calls);
+    return { looping: false, keylock: false, loopReason: null, keylockReason: null, loop: rec("loop"), toggleKeylock: rec("keylock"), ...over };
+  }
+  function phrase(over: Partial<PhraseControls> = {}, calls: Calls = []): PhraseControls {
+    const rec = recorder(calls);
+    return { reason: null, nudgeReason: null, lit: false, sync: rec("sync"), nudge: rec("nudge"), ...over };
+  }
+  const withControls = (c: DeckControls) => deckMenuEntries("A", track(), trackContext(), () => {}, c);
+  const keyShift = { shift: 0, key: "8A", reason: null, set: () => {} };
+
+  test("right after «Key lock» (after «Τονικότητα» when the deck gives it); none without it", () => {
+    const shown = labels(withControls(controls({ phrase: phrase() })));
+    expect(shown.slice(shown.indexOf("Key lock"), shown.indexOf("Key lock") + 2)).toEqual(["Key lock", "Sync φράσης"]);
+    const both = labels(withControls(controls({ phrase: phrase(), keyShift })));
+    expect(both.slice(both.indexOf("Key lock"), both.indexOf("Key lock") + 3)).toEqual(["Key lock", "Τονικότητα", "Sync φράσης"]);
+    expect(labels(withControls(controls()))).not.toContain("Sync φράσης");
+  });
+
+  test("a submenu of the press and the two bar moves, each with an icon, calling what the deck gives", () => {
+    const calls: Calls = [];
+    const sub = find(withControls(controls({ phrase: phrase({}, calls) })), "Sync φράσης");
+    if (sub.type !== "sub") throw new Error("not a submenu");
+    expect(state(sub)).toEqual({ disabled: false, reason: undefined });
+    expect(labels(sub.entries)).toEqual(["Sync φράσης", "1 bar πίσω", "1 bar μπροστά"]);
+    for (const entry of sub.entries) expect((entry as { icon?: unknown }).icon).toBeDefined();
+    expect(sub.entries[0]).toMatchObject({ type: "check", checked: false });
+    for (const entry of sub.entries) select(entry);
+    expect(calls).toEqual([{ name: "sync", args: [] }, { name: "nudge", args: [-1] }, { name: "nudge", args: [1] }]);
+  });
+
+  test("a reason disables only the press, a nudge reason both bar moves; lit checks the press", () => {
+    const entriesOf = (p: PhraseControls) => {
+      const sub = phraseEntry(p);
+      if (sub.type !== "sub") throw new Error("not a submenu");
+      expect(state(sub).disabled).toBe(false);
+      return sub.entries;
+    };
+    const refused = entriesOf(phrase({ reason: "ήδη μαζί" }));
+    expect(state(refused[0])).toEqual({ disabled: true, reason: "ήδη μαζί" });
+    expect(state(refused[1])).toEqual({ disabled: false, reason: undefined });
+    expect(state(refused[2])).toEqual({ disabled: false, reason: undefined });
+    const stuck = entriesOf(phrase({ nudgeReason: "παίζει loop" }));
+    expect(state(stuck[0])).toEqual({ disabled: false, reason: undefined });
+    expect(state(stuck[1])).toEqual({ disabled: true, reason: "παίζει loop" });
+    expect(state(stuck[2])).toEqual({ disabled: true, reason: "παίζει loop" });
+    expect(entriesOf(phrase({ lit: true }))[0]).toMatchObject({ checked: true });
+  });
+
+  test("the hook presses through the phrase actions", () => {
+    const hook = readFileSync(new URL("../src/lib/menus/useDeckMenu.tsx", import.meta.url), "utf8");
+    expect(hook).toContain("sync: () => phraseSyncPress(deck)");
+    expect(hook).toContain("sectionLoopOf(");
   });
 });
 
@@ -251,6 +322,7 @@ describe("pad editor and wiring", () => {
     expect(hook).toContain("controls: twoDeck ? deckControls(deck, shown) : null");
     expect(hook).toContain('window.dispatchEvent(new CustomEvent<DeckCommand>("cratemind:deck", { detail: { deck, cmd, value: 0 } }));');
     expect(hook).toContain("toggleKeylock: () => toggleKeylock(deck),");
+    expect(hook).toContain("sectionLoopOf(");
     expect(source("components/DeckFacts.tsx")).toContain('window.dispatchEvent(new CustomEvent<DeckCommand>("cratemind:deck", { detail: { deck, cmd, value: 0 } }));');
     expect(source("components/PitchStrip.tsx")).toContain("toggleKeylock(deck)");
     // The single deck plays on the element: no engine is ever chosen without two decks, so it can neither loop nor key lock.
