@@ -77,3 +77,19 @@ export function publishDeckTempo(deck: DeckId, tempo: number | null) {
 }
 export const getDeckTempos = () => tempos;
 export const useDeckTempos = () => useSyncExternalStore(subscribe, getDeckTempos, getDeckTempos);
+
+// Each deck's playhead and whether it plays, as its half of the row last drew them: published only while «Βοηθός σημείου
+// μίξης» is on, so the paused deck's chip redraws at the playing deck's own cadence (its `timeupdate`), never per frame.
+export type DeckClock = { time: number; playing: boolean };
+let clocks: Record<DeckId, DeckClock | null> = { A: null, B: null };
+const clockListeners = new Set<() => void>();
+const subscribeClocks = (fn: () => void) => { clockListeners.add(fn); return () => { clockListeners.delete(fn); }; };
+
+export function publishDeckClock(deck: DeckId, clock: DeckClock | null) {
+  const was = clocks[deck];
+  if (was === clock || (was && clock && was.time === clock.time && was.playing === clock.playing)) return;
+  clocks = { ...clocks, [deck]: clock };
+  clockListeners.forEach(fn => fn());
+}
+export const getDeckClocks = () => clocks;
+export const useDeckClocks = () => useSyncExternalStore(subscribeClocks, getDeckClocks, getDeckClocks);

@@ -4,7 +4,9 @@ import { CircleAlert } from "../lib/icons";
 import { ActionContextMenu } from "./ui/context-menu";
 import type { BeatGrid } from "../lib/beatGrid";
 import { shownKey, formatKey, keyColor, uncertainKey, type KeyFormat } from "../lib/camelot";
-import { NEXT_PART_SOON_BARS, keyRelation, lastSeconds, loopText, nextPart, publishDeckTempo, tempoGapText, timeLeftText, useDeckTempos } from "../lib/deckFacts";
+import { NEXT_PART_SOON_BARS, keyRelation, lastSeconds, loopText, nextPart, publishDeckClock, publishDeckTempo, tempoGapText, timeLeftText, useDeckTempos } from "../lib/deckFacts";
+import { deckTransportOf } from "../lib/mix/deckTransport";
+import { usePref } from "../lib/prefs";
 import type { MenuSource } from "../lib/menus/entries";
 import { pickDeck } from "../lib/menus/deckMenu";
 import { useSyncLock } from "../lib/mixer";
@@ -14,6 +16,7 @@ import { useTrackStructure } from "../lib/trackStructureStore";
 import type { Track } from "../lib/types";
 import { cn } from "../lib/cn";
 import { ArtistLink } from "./ArtistLink";
+import { MixPointChip } from "./MixPointChip";
 import { Tip } from "./ui/tooltip";
 
 /** The deck's letter at the outer end of its half, in the deck colour. */
@@ -110,6 +113,14 @@ export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo
     publishDeckTempo(deck, tempo);
     return () => publishDeckTempo(deck, null);
   }, [deck, tempo]);
+  // «Βοηθός σημείου μίξης»: this half publishes its playhead for the other half's chip, only while the switch is on.
+  const [mixHelper] = usePref("mixPointHelper");
+  const playing = mixHelper ? deckTransportOf(deck)?.playing ?? false : false;
+  useEffect(() => {
+    if (!mixHelper) return;
+    publishDeckClock(deck, { time, playing });
+  }, [mixHelper, deck, time, playing]);
+  useEffect(() => (mixHelper ? () => publishDeckClock(deck, null) : undefined), [mixHelper, deck]);
   const structure = useTrackStructure(track.id);
   const part = nextPart(grid, structure?.sections, time, duration);
   const color = keyColor(shownKey(track));
@@ -135,6 +146,7 @@ export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo
           </Tip>
           <LoopStep deck={deck} cmd="loop-double" text="×2" tip="Διπλό μήκος loop" />
         </span>
+        {mixHelper && <MixPointChip deck={deck} trackId={track.id} time={time} duration={duration} grid={grid} />}
         {part && (
           <Tip side="bottom" text="Bars μέχρι το επόμενο μέρος του κομματιού">
           <span className="flex shrink-0 items-baseline gap-1.5 tabular-nums">

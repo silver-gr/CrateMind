@@ -132,6 +132,7 @@ export default function Settings() {
   const [crossfaderCurve, setCrossfaderCurvePref] = usePref("crossfaderCurve");
   const [pitchRange, setPitchRange] = usePref("pitchRange");
   const [resetOnLoad, setResetOnLoad] = usePref("resetOnLoad");
+  const [mixPointHelper, setMixPointHelper] = usePref("mixPointHelper");
   const [loadStartPoint, setLoadStartPoint] = usePref("loadStartPoint");
   const [keyFormat, setKeyFormat] = usePref("keyFormat");
   const [fileGenreChip, setFileGenreChip] = usePref("fileGenreChip");
@@ -582,6 +583,12 @@ export default function Settings() {
                   options={[{ value: "8", label: "±8%" }, { value: "16", label: "±16%" }, { value: "50", label: "±50%" }]}
                 />
               </SettingRow>
+              <SettingToggle
+                label="Βοηθός σημείου μίξης"
+                help="Με δύο decks, όσο το ένα παίζει και το άλλο έχει φορτωμένο track σε παύση: στη γραμμή κάτω από τις κυματομορφές, το deck σε παύση μετρά «Ξεκίνα σε 16 bars» μέχρι τη στιγμή που πρέπει να πατήσεις play, ώστε το πρώτο του drop να πέσει στο κλείσιμο του άλλου track ή σε γραμμή φράσης του τουλάχιστον 16 bars μπροστά. Πορτοκαλί στα τελευταία 4 bars, κυανό στο bar του play. Το «Cue για drop» βάζει το deck σε σημείο όπου ένα play πάνω σε γραμμή φράσης φέρνει το drop στη θέση του. Μετρά με το Sync: πάτα Sync στο deck που μπαίνει. Χρειάζεται beatgrid που εμπιστεύεται το Sync και σίγουρη δομή και στα δύο tracks."
+                checked={mixPointHelper}
+                onCheckedChange={setMixPointHelper}
+              />
             </SettingsCard>
             {isDesktopRuntime() && <ControllerSettings />}
           </>
