@@ -192,6 +192,7 @@ export const api = {
   getTrackStructure: (id: number) => req<TrackStructure>(`/tracks/${id}/structure`),
   /** «Παρόμοιος ήχος»: the tracks whose sound is nearest to this one's, nearest first (read-only). */
   getSimilarSound: (id: number, limit = 12) => req<SimilarSoundResult>(`/tracks/${id}/similar?limit=${limit}`),
+  getRatingHints: (id: number) => req<unknown>(`/tracks/${id}/rating-hints`),
   /** The sections of up to 300 tracks, keyed by track id; tracks without a structure are left out. */
   getTrackStructures: (ids: number[]) => req<Record<string, StructureSummary>>(`/tracks/structures?ids=${ids.join(",")}`),
   getTrackCues: (trackId: number) => req<TrackCue[]>(`/tracks/${trackId}/cues`),

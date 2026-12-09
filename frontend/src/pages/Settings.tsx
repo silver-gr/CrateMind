@@ -53,6 +53,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { RATING_HINTS_HELP } from "../lib/ratingHints";
 import { getPref, setPref, usePref } from "../lib/prefs";
 import { setCrossfaderCurve, setStartPitchRange } from "../lib/mixer";
 import { preferenceStorage } from "../lib/preferenceStorage";
@@ -105,6 +106,7 @@ const LANDING_FLASH_MS = 1400;
 /** How long after the last keystroke the Settings search scrolls to what it found. */
 const SEARCH_LAND_MS = 250;
 
+
 export default function Settings() {
   const capabilities = useCapabilities();
   const [settings, setSettings] = useState<Record<string, unknown> | null>(null);
@@ -135,6 +137,7 @@ export default function Settings() {
   const [loadStartPoint, setLoadStartPoint] = usePref("loadStartPoint");
   const [keyFormat, setKeyFormat] = usePref("keyFormat");
   const [fileGenreChip, setFileGenreChip] = usePref("fileGenreChip");
+  const [ratingHints, setRatingHints] = usePref("ratingHints");
   const [scanFingerprint, setScanFingerprint] = usePref("scanFingerprint");
   const [recordingFormat, setRecordingFormat] = usePref("recordingFormat");
   const [waveformPalette, setWaveformPalette] = usePref("waveformPalette");
@@ -452,6 +455,16 @@ export default function Settings() {
                 onCheckedChange={setFileGenreChip}
               />
             </SettingsCard>
+            {!therapy && (
+              <SettingsCard title="Προτάσεις αξιολόγησης">
+                <SettingToggle
+                  label="Προτάσεις από τον ήχο"
+                  help={RATING_HINTS_HELP}
+                  checked={ratingHints}
+                  onCheckedChange={setRatingHints}
+                />
+              </SettingsCard>
+            )}
           </>
         );
 

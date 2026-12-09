@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { cn } from "../lib/cn";
 import { statusAction, writeRating } from "../lib/fastRating";
 import { SUBSTYLE_ICON } from "../lib/icons";
 import { statusLabel, statusValues, valueLabel } from "../lib/labels";
@@ -6,7 +7,7 @@ import type { ChipTone } from "../lib/queryChips";
 import { bandAction, roleAction, type TagKeyAction } from "../lib/tagKeys";
 import {
   FLOOR_RISK_VALUES, GROUP_LABEL, OLD_ROLE_MEANING, ROLE_FIELD_MEANING, ROLE_LABEL, ROLE_MEANING, ROLE_VALUES, SCALE_MEANING,
-  STATUS_FIELD_MEANING, STATUS_MEANING, VOICE_VALUES, bandCaption, oldRoleText, roleParts, type BandScale,
+  STATUS_FIELD_MEANING, STATUS_MEANING, VOICE_VALUES, oldRoleText, roleParts, type BandScale,
 } from "../lib/tasteProfile";
 import type { Profile, SoundCloudTrackDetail } from "../lib/types";
 import { GlossaryLink } from "./GlossaryLink";
@@ -14,7 +15,9 @@ import { OldProfileFields } from "./OldProfileFields";
 import { ProfileSelect } from "./ProfileSelect";
 import { FloorRiskSwitch, VoiceChips } from "./TasteOptional";
 import { TrackNotes } from "./TrackNotes";
-import { BandMeter } from "./ui/BandMeter";
+import { BandMeter, meterCaption } from "./ui/BandMeter";
+import { usePref } from "../lib/prefs";
+import { useRatingHints } from "../lib/ratingHints";
 import { GlassPanel } from "./ui/GlassPanel";
 import { SectionHeader } from "./ui/SectionHeader";
 import { SmartChip } from "./ui/SmartChip";
@@ -84,14 +87,18 @@ export function DjRatingPanel({ detail }: { detail: SoundCloudTrackDetail }) {
   const status = profile?.personal_status || "unknown";
   const roles = roleParts(profile?.set_role);
   const oldRole = oldRoleText(profile?.set_role);
+  const [hintsOn] = usePref("ratingHints");
+  const hints = useRatingHints(detail.track.id, hintsOn)?.hints;
 
   const meter = (scale: BandScale) => (
     <div key={scale} className="min-w-0">
       <div className="flex items-baseline justify-between gap-2">
         <Tip text={SCALE_MEANING[scale]}><span className={CAPTION}>{SCALE_LABEL[scale]}</span></Tip>
-        <span className="min-w-0 text-right text-xs text-cm-text">{bandCaption(scale, profile?.[scale])}</span>
+        <span className={cn("min-w-0 text-right text-xs", profile?.[scale] == null && hints?.[scale] ? "text-cm-faint" : "text-cm-text")}>
+          {meterCaption(scale, profile?.[scale], hints?.[scale])}
+        </span>
       </div>
-      <BandMeter scale={scale} layout="labelled" label={SCALE_LABEL[scale]} value={profile?.[scale]}
+      <BandMeter scale={scale} layout="labelled" label={SCALE_LABEL[scale]} value={profile?.[scale]} hint={hints?.[scale]}
         onChange={band => write(bandAction(scale, band, "dj"))} className="mt-1 w-full" />
     </div>
   );
