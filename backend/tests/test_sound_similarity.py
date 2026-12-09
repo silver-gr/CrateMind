@@ -155,9 +155,15 @@ def test_similar_route(client):
     body = client.get(f"/api/tracks/{ids['seed']}/similar?limit=5").json()
     assert body["measured"] is True and body["library_measured"] == 3
     assert [i["track_id"] for i in body["items"]] == [ids["twin"], ids["far"]]
-    assert {"title", "artist", "bpm", "key", "style", "personal_status", "percentile", "timbre", "groove"} <= set(body["items"][0])
+    assert {"title", "artist", "bpm", "key", "key_uncertain", "style", "personal_status", "percentile", "timbre",
+            "groove"} <= set(body["items"][0])
     assert client.get(f"/api/tracks/{plain.id}/similar").json() == {
-        "track_id": plain.id, "measured": False, "library_measured": 3, "items": []}
+        "track_id": plain.id, "measured": False, "unmeasurable": False, "library_measured": 3, "items": []}
+    with Session(get_engine()) as session:                  # measured, nothing to measure: no run changes it
+        session.add(TrackSound(track_id=plain.id, method=sf.METHOD, vector=None))
+        session.commit()
+    assert client.get(f"/api/tracks/{plain.id}/similar").json() == {
+        "track_id": plain.id, "measured": False, "unmeasurable": True, "library_measured": 3, "items": []}
     assert client.get("/api/tracks/999999/similar").status_code == 404
     assert client.get(f"/api/tracks/{ids['seed']}/similar?limit=0").status_code == 422
 
@@ -219,9 +225,10 @@ def test_frontend_twin_of_the_alike_share():
 def test_the_recommender_term_acts_only_in_a_bridge_and_on_tracks_with_a_sound(db, monkeypatch):
     from app.services import recommender
 
-    names = ("a", "b", "twin", "far", "mid")
-    ids = _library(db, [("a", 1.0, 0.3), ("b", 1.02, 0.3), ("twin", 1.01, 0.3), ("far", -2.0, 2.0), ("mid", 0.2, 1.0)],
-                   **{name: {"bpm": 145.0, "key_text": "8A"} for name in names})
+    # Enough candidates in between for a deviation of 1.5 to be reachable (with three, the most is sqrt(2)).
+    fillers = [(f"mid{n}", 0.1 + 0.05 * n, 1.0 + 0.1 * n) for n in range(8)]
+    specs = [("a", 1.0, 0.3), ("b", 1.02, 0.3), ("twin", 1.01, 0.3), ("far", -2.0, 2.0), *fillers]
+    ids = _library(db, specs, **{name: {"bpm": 145.0, "key_text": "8A"} for name, _, _ in specs})
     plain = Track(absolute_path="/x/plain.mp3", file_name="plain.mp3", bpm=145.0, key_text="8A")
     db.add(plain)
     db.commit()
@@ -240,8 +247,203 @@ def test_the_recommender_term_acts_only_in_a_bridge_and_on_tracks_with_a_sound(d
     assert on[ids["twin"]]["score"] > off[ids["twin"]]["score"] and on[ids["far"]]["score"] < off[ids["far"]]["score"]
     assert all(on[t]["match"] == off[t]["match"] for t in off)                        # rank only, never the match
     assert not any("sound" in reason for r in off.values() for reason in r["reasons"])
+    assert "+ similar sound" in on[ids["twin"]]["reasons"] and "- different sound" in on[ids["far"]]["reasons"]
 
     monkeypatch.setattr(recommender, "SOUND_WEIGHT", 0.75)
     db.exec(TrackSound.__table__.delete().where(TrackSound.track_id == ids["b"]))      # B without a vector
     db.commit()
     assert {t: r["score"] for t, r in ranked().items()} == {t: r["score"] for t, r in off.items()}
+
+
+def test_a_vector_that_is_not_finite_is_never_read(db):
+    """One NaN row would turn every distance into NaN: a 500 on the route and a free bonus in every bridge."""
+    bad = np.frombuffer(_vec(1.0, 0.3), dtype="<f4").copy()
+    bad[3] = np.nan
+    assert sf.from_bytes(sf.to_bytes(bad)) is None
+    bad[3] = np.inf
+    assert sf.from_bytes(sf.to_bytes(bad)) is None
+    ids = _library(db, [("seed", 1.0, 0.3), ("twin", 1.01, 0.3), ("far", -2.0, 2.0)])
+    broken = Track(absolute_path="/x/broken.mp3", file_name="broken.mp3")
+    db.add(broken)
+    db.commit()
+    db.add(TrackSound(track_id=broken.id, method=sf.METHOD, vector=sf.to_bytes(bad)))
+    db.commit()
+    near = ss.neighbours(db, ids["seed"])
+    assert [n["track_id"] for n in near] == [ids["twin"], ids["far"]]
+    assert all(np.isfinite(n["similarity"]) and np.isfinite(n["percentile"]) for n in near)
+    assert ss.neighbours(db, broken.id) is None
+
+
+def test_the_shares_are_floored_never_rounded_up():
+    assert ss._floor1(97.96) == 97.9 and ss._floor1(89.96) == 89.9 and ss._floor1(100.0) == 100.0
+    assert np.isnan(ss._floor1(float("nan")))
+
+
+def test_a_session_on_another_database_never_takes_the_kept_space(db, monkeypatch):
+    from app.services import canonical_library, library_stamp
+
+    ids = _library(db, [("a", 1.0, 0.3), ("b", 1.1, 0.3)])
+    monkeypatch.setattr(library_stamp, "library_stamp", lambda: ("same",))
+    other = ss.build_space([(999, _vec(1.0, 0.3)), (998, _vec(2.0, 0.3))])
+    monkeypatch.setattr(ss, "_cache", (("same",), other))
+    monkeypatch.setattr(canonical_library, "catalog_session_matches", lambda session: False)
+    assert sorted(ss.space(db).row) == sorted(ids.values())           # read from this session's database
+    monkeypatch.setattr(canonical_library, "catalog_session_matches", lambda session: True)
+    assert ss.space(db) is other                                        # the watched database: the kept space
+
+
+def _decoder(monkeypatch, answers):
+    """decode_audio stubbed: `answers` maps a start to audio or to an exception; every call is recorded."""
+    calls = []
+
+    def decode(path, *, start=0, seconds=0, lead_in=0):
+        calls.append((start, seconds))
+        answer = answers.get(start, answers.get("else"))
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    monkeypatch.setattr(aa, "decode_audio", decode)
+    return calls
+
+
+def test_a_track_of_unknown_or_wrong_length_is_read_from_its_start(monkeypatch):
+    audio = _beat_track(145, offbeat_bass=False, hats=True)
+    empty = RuntimeError("decoded audio was empty")
+    # No known length and a track under a minute: the read at 60 s finds nothing, the start is read once.
+    calls = _decoder(monkeypatch, {60.0: empty, 0: audio})
+    assert aa.sound_vector_for("/x.mp3", None, 145.0) is not None and [c[0] for c in calls] == [60.0, 0]
+    # A 61-67 s track: the read at 60 s gives a few seconds, too few to measure.
+    calls = _decoder(monkeypatch, {60.0: audio[: SR * 3], 0: audio})
+    assert aa.sound_vector_for("/x.mp3", None, 145.0) is not None and [c[0] for c in calls] == [60.0, 0]
+    # A stored length that is too long (a VBR file without its header): the excerpt past the end is left out.
+    starts = [s for s, _ in sf.excerpt_starts(400.0)]
+    calls = _decoder(monkeypatch, {starts[0]: audio, starts[1]: audio, starts[2]: empty})
+    assert aa.sound_vector_for("/x.mp3", 400.0, 145.0) is not None and len(calls) == 3
+    # Nothing to read anywhere: the error stands, so nothing is stored and the next run tries again.
+    _decoder(monkeypatch, {"else": empty})
+    with pytest.raises(RuntimeError):
+        aa.sound_vector_for("/x.mp3", None, 145.0)
+    calls = _decoder(monkeypatch, {"else": empty})
+    with pytest.raises(RuntimeError):
+        aa.sound_vector_for("/x.mp3", 30.0, 145.0)                # read from the start already: no second try
+    assert calls == [(0.0, 30.0)]
+    # A short file that decodes: measured, with nothing to measure (stored as such, never read again).
+    _decoder(monkeypatch, {0.0: audio[: SR * 5]})
+    assert aa.sound_vector_for("/x.mp3", 5.0, 145.0) is None
+
+
+def test_samples_that_are_not_finite_leave_their_excerpt_out(monkeypatch):
+    audio = _beat_track(145, offbeat_bass=False, hats=True)
+    broken = audio.copy()
+    broken[100] = np.nan
+    starts = [s for s, _ in sf.excerpt_starts(400.0)]
+    _decoder(monkeypatch, {starts[0]: broken, starts[1]: audio, starts[2]: audio})
+    assert aa.sound_vector_for("/x.mp3", 400.0, 145.0) is not None
+    _decoder(monkeypatch, {"else": broken})
+    assert aa.sound_vector_for("/x.mp3", 400.0, 145.0) is None
+
+
+def test_a_groove_folded_with_another_bpm_is_measured_again(db):
+    assert sf.groove_stale(145.0, 72.5) and sf.groove_stale(None, 145.0) and sf.groove_stale(145.0, None)
+    assert not sf.groove_stale(145.0, 145.5) and not sf.groove_stale(None, None) and not sf.groove_stale(None, 20.0)
+    rows = {}
+    for name, now, folded, vector in (("same", 145.0, 145.0, True), ("octave", 72.5, 145.0, True),
+                                      ("gained", 145.0, None, True), ("silent", 72.5, 145.0, False)):
+        track = Track(absolute_path=f"/x/{name}.mp3", bpm=now)
+        db.add(track)
+        db.commit()
+        db.add(TrackSound(track_id=track.id, method=sf.METHOD, bpm=folded, vector=_vec(1.0, 0.3) if vector else None))
+        rows[name] = track.id
+    db.commit()
+    assert aa._sound_targets(db, force=False, track_ids=None, limit=None) == sorted([rows["octave"], rows["gained"]])
+    assert aa._sound_targets(db, force=False, track_ids=[rows["gained"]], limit=None) == [rows["gained"]]
+    assert aa._sound_targets(db, force=False, track_ids=None, limit=1) == [min(rows["octave"], rows["gained"])]
+
+
+def test_the_phase_stores_the_bpm_it_folded_with_and_counts_the_tracks_it_left(db, monkeypatch):
+    from sqlmodel import select
+
+    monkeypatch.setattr(aa, "sound_vector_for", lambda path, duration, bpm: np.ones(sf.DIM, dtype=np.float32))
+    here = Track(absolute_path="/here.wav", bpm=145.0)
+    away = [Track(absolute_path=f"/away{n}.wav") for n in range(2)]
+    for track in (here, *away):
+        db.add(track)
+    db.commit()
+    job = __import__("app.jobs.worker", fromlist=["create_job"]).create_job(db, "analyze")
+    monkeypatch.setattr(aa, "_source_path", lambda t: None)
+    aa.detect_sounds(db, [t.id for t in away], job=job)
+    assert job.processed == 2                                   # nothing decoded, both tracks are done
+    monkeypatch.setattr(aa, "_source_path", lambda t: t.absolute_path)
+    aa.detect_sounds(db, [here.id])
+    assert db.exec(select(TrackSound)).one().bpm == 145.0
+
+
+def test_the_phase_stops_between_tracks_and_waits_for_the_decks(db, monkeypatch, tmp_path):
+    from sqlmodel import select
+
+    from app.api import deck_rescue
+
+    stop = tmp_path / "plan.json.stop"
+    monkeypatch.setattr(aa, "_stop_file", stop)
+    monkeypatch.setattr(aa, "_workers", lambda: 1)
+    monkeypatch.setattr(aa, "PLAYBACK_POLL_S", 0.01)
+    monkeypatch.setattr(aa, "_source_path", lambda t: t.absolute_path)
+    events, playing = [], [True, True]
+    monkeypatch.setattr(deck_rescue, "deck_playing", lambda: bool(playing) and (events.append("deck") or playing.pop()))
+
+    def measure(path, duration, bpm):
+        events.append(path)
+        stop.touch()                                            # «Διακοπή» while the first track is measured
+        return np.ones(sf.DIM, dtype=np.float32)
+
+    monkeypatch.setattr(aa, "sound_vector_for", measure)
+    tracks = [Track(absolute_path=f"/{n}.wav") for n in "abc"]
+    for track in tracks:
+        db.add(track)
+    db.commit()
+    result = aa.detect_sounds(db, [t.id for t in tracks])
+    assert events == ["deck", "deck", "/a.wav"]                 # waited while a set played, then one track only
+    assert result == {"sounds": 1, "sounds_failed": 0}
+    assert [r.track_id for r in db.exec(select(TrackSound)).all()] == [tracks[0].id]
+
+
+def test_the_api_process_never_loads_the_dsp_libraries(tmp_path):
+    """/similar and a bridge's sound term run in the API (desktop-core) process, which never imports librosa."""
+    import os
+    import subprocess
+    import sys
+
+    script = f'''
+import sys
+import numpy as np
+from fastapi.testclient import TestClient
+from sqlmodel import Session
+from app.app_factory import create_app
+from app.models import Track, TrackSound
+app = create_app("desktop-core")
+with TestClient(app) as client:
+    from app.db import get_engine
+    ids = []
+    with Session(get_engine(), expire_on_commit=False) as session:
+        for n in range(4):
+            track = Track(absolute_path=f"/x/{{n}}.wav", file_name=f"{{n}}.wav", bpm=145.0)
+            session.add(track)
+            session.commit()
+            vec = np.full({sf.DIM}, float(n), dtype="<f4")
+            vec[::2] *= -1
+            session.add(TrackSound(track_id=track.id, method="{sf.METHOD}", vector=vec.tobytes()))
+            session.commit()
+            ids.append(track.id)
+    assert client.get(f"/api/tracks/{{ids[0]}}/similar").json()["items"], "no neighbours"
+    bridge = client.post("/api/recommend", json={{"after_track_id": ids[0], "before_track_id": ids[1], "need_bridge": True}})
+    assert bridge.status_code == 200, bridge.text
+for name in ("scipy", "librosa", "essentia", "app.services.audio_analysis"):
+    assert name not in sys.modules, name
+'''
+    env = {k: v for k, v in os.environ.items() if not k.startswith("CRATEMIND_")}
+    env.update(CRATEMIND_DB_PATH=str(tmp_path / "catalog.sqlite"), CRATEMIND_BACKUP_DIR=str(tmp_path / "backups"),
+               CRATEMIND_OUTPUT_DIR=str(tmp_path / "out"), CRATEMIND_LIBRARY_ROOTS=str(tmp_path / "lib"),
+               CRATEMIND_RUNTIME_PROFILE="desktop-core")
+    result = subprocess.run([sys.executable, "-c", script], env=env, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr

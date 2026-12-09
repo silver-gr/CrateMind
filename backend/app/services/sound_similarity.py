@@ -12,6 +12,7 @@ Nothing here scores a recommendation; measured on the owner's sets in
 """
 from __future__ import annotations
 
+import math
 import threading
 from dataclasses import dataclass
 from typing import Optional
@@ -85,19 +86,23 @@ def _load(session: Session) -> Optional[Space]:
 
 
 def space(session: Session) -> Optional[Space]:
-    """The library's space, kept while the library stamp holds (rebuilt when it cannot be read)."""
+    """The library's space, kept while the library stamp holds. Built every time for a session on another database
+    (an isolated engine, a backup copy) or when the stamp cannot be read. One build at a time: a second caller waits
+    and takes the first one's space. The stamp is read before the build, so a write that lands during it files the
+    space under the older stamp, and the next call builds again."""
     global _cache
+    from .canonical_library import catalog_session_matches
     from .library_stamp import library_stamp
 
-    stamp = library_stamp()
+    stamp = library_stamp() if catalog_session_matches(session) else None
+    if stamp is None:
+        return _load(session)
     with _LOCK:
-        if stamp is not None and _cache is not None and _cache[0] == stamp:
+        if _cache is not None and _cache[0] == stamp:
             return _cache[1]
-    built = _load(session)
-    if stamp is not None:
-        with _LOCK:
-            _cache = (stamp, built)
-    return built
+        built = _load(session)
+        _cache = (stamp, built)
+        return built
 
 
 def _cos(a: np.ndarray, rows: np.ndarray) -> np.ndarray:
@@ -130,12 +135,18 @@ def _percentile(values: np.ndarray, value: float) -> float:
     return float(100.0 * np.mean(finite < value))
 
 
-def neighbours(session: Session, track_id: int, limit: int = 12, exclude: set[int] | None = None) -> Optional[list[dict]]:
+def _floor1(value: float) -> float:
+    """One decimal, never rounded up: the page says «πιο κοντά από το N%» and must not claim a share not reached."""
+    return value if not math.isfinite(value) else math.floor(value * 10.0) / 10.0
+
+
+def neighbours(session: Session, track_id: int, limit: int = 12, exclude: set[int] | None = None,
+               sp: Optional[Space] = None) -> Optional[list[dict]]:
     """The `limit` nearest present tracks to `track_id` (itself, `exclude` and its open duplicate copies left out),
-    nearest first; None when the track has no vector yet."""
+    nearest first; None when the track has no vector yet. `sp`: the space the caller already read."""
     from .recommender import duplicate_groups
 
-    sp = space(session)
+    sp = sp if sp is not None else space(session)
     if sp is None:
         return None
     sims = similarities(sp, track_id)
@@ -161,9 +172,9 @@ def neighbours(session: Session, track_id: int, limit: int = 12, exclude: set[in
         out.append({
             "track_id": tid,
             "similarity": round(float(whole[i]), 4),
-            "percentile": round(_percentile(whole[others], whole[i]), 1),
-            "timbre": round(t_pct, 1),
-            "groove": None if np.isnan(g_pct) else round(g_pct, 1),
+            "percentile": _floor1(_percentile(whole[others], whole[i])),
+            "timbre": _floor1(t_pct),
+            "groove": None if np.isnan(g_pct) else _floor1(g_pct),
         })
         if len(out) >= limit:
             break

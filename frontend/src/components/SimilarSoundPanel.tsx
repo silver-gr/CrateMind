@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
 import { api } from "../lib/api";
+import { ANALYSIS_FINISHED } from "../lib/bpmUpdates";
 import { bpmColor } from "../lib/bpmColor";
 import { keyColor } from "../lib/camelot";
 import { cn } from "../lib/cn";
 import { Ear, Play } from "../lib/icons";
+import { TRACKS_REMOVED, type TracksRemovedDetail } from "../lib/libraryRemoval";
 import type { DeckId } from "../lib/player";
+import { usePref } from "../lib/prefs";
 import {
   SIMILAR_HINT, SIMILAR_LIMIT, closenessText, emptySimilarText, similarReasons, type SimilarSoundResult,
 } from "../lib/similarSound";
@@ -13,6 +16,7 @@ import { styleKey } from "./RecommendationCard";
 import { EmptyState } from "./ui/EmptyState";
 import { KeyCodePill } from "./ui/KeyBadge";
 import { LoadingLine } from "./ui/LoadingLine";
+import { SmartChip } from "./ui/SmartChip";
 import { StatusBadge } from "./ui/StatusBadge";
 import { SubstylePill } from "./ui/SubstylePill";
 import { Tip } from "./ui/tooltip";
@@ -35,45 +39,68 @@ export default function SimilarSoundPanel({ seed, onOpen, onDeck, onPlay }: {
 }) {
   const [result, setResult] = useState<SimilarSoundResult | null>(null);
   const [failed, setFailed] = useState(false);
-  const seedId = seed?.id;
+  const [keyFormat] = usePref("keyFormat");
+  // The Library's selection is null while the next track loads: keep the last track meanwhile, as Flow Finder does,
+  // so the drawer never flashes «Διάλεξε track» on a click.
+  const [shown, setShown] = useState<Track | null>(seed);
+  if (seed && seed !== shown) setShown(seed);
+  const seedId = shown?.id;
+  // Asked again after an analysis (vectors may have been measured) and after a removal (a neighbour may be gone).
+  const [version, setVersion] = useState(0);
+  useEffect(() => {
+    const again = () => setVersion(v => v + 1);
+    const removed = (event: Event) => {
+      const ids = (event as CustomEvent<TracksRemovedDetail>).detail?.trackIds ?? [];
+      setShown(current => current && ids.includes(current.id) ? null : current);
+      again();
+    };
+    window.addEventListener(ANALYSIS_FINISHED, again);
+    window.addEventListener(TRACKS_REMOVED, removed);
+    return () => {
+      window.removeEventListener(ANALYSIS_FINISHED, again);
+      window.removeEventListener(TRACKS_REMOVED, removed);
+    };
+  }, []);
 
   useEffect(() => {
     if (seedId == null) return;
     let live = true;
-    setResult(null);
     setFailed(false);
     api.getSimilarSound(seedId, SIMILAR_LIMIT)
       .then(answer => { if (live) setResult(answer); })
       .catch(() => { if (live) setFailed(true); });
     return () => { live = false; };
-  }, [seedId]);
+  }, [seedId, version]);
 
-  if (!seed) {
+  // A refresh keeps the rows on screen; another track's answer is never shown under this one's title.
+  const current = result && result.track_id === seedId ? result : null;
+  if (!shown) {
     return (
       <div className="px-5 py-6">
         <EmptyState icon={Ear} title="Διάλεξε track">Διάλεξε ένα track στον πίνακα για να δεις ποια ακούγονται παρόμοια.</EmptyState>
       </div>
     );
   }
-  const empty = result && emptySimilarText(result);
+  const empty = current && emptySimilarText(current);
+  const seedTitle = shown.title || shown.file_name || "χωρίς τίτλο";
   return (
     <div className="space-y-4 px-5 pt-4 pb-8">
       <div>
         <p className="text-xs text-cm-muted">{SIMILAR_HINT}</p>
-        <p className="mt-1 truncate text-ui font-semibold leading-5 text-cm-text" title={seed.title ?? seed.file_name}>
-          {seed.title ?? seed.file_name}
+        <p className="mt-1 truncate text-ui font-semibold leading-5 text-cm-text" title={seedTitle}>
+          {seedTitle}
         </p>
-        <p className="truncate text-xs text-cm-muted">{seed.artist || "—"}</p>
+        <p className="truncate text-xs text-cm-muted">{shown.artist || "—"}</p>
       </div>
       {failed ? (
         <EmptyState icon={Ear} title="Δεν ήταν δυνατή η σύγκριση">Δοκίμασε ξανά σε λίγο.</EmptyState>
-      ) : !result ? (
+      ) : !current ? (
         <LoadingLine label="Σύγκριση ήχου…" />
       ) : empty ? (
         <EmptyState icon={Ear} title={empty.title}>{empty.body}</EmptyState>
       ) : (
         <ol data-similar-list className="divide-y divide-cm-border rounded-lg border border-cm-border">
-          {result.items.map(item => {
+          {current.items.map(item => {
             const reasons = similarReasons(item);
             const title = item.title || item.file_name || "χωρίς τίτλο";
             return (
@@ -105,7 +132,9 @@ export default function SimilarSoundPanel({ seed, onOpen, onDeck, onPlay }: {
                   {item.bpm && bpmColor(item.bpm)
                     ? <span data-bpm-pill style={{ backgroundColor: bpmColor(item.bpm) }} className="rounded-[5px] px-1.5 font-mono text-xs font-bold leading-[19px] tabular-nums text-black/85 light:text-white">{item.bpm.toFixed(0)} BPM</span>
                     : <span className="font-mono tabular-nums">{item.bpm ? `${item.bpm.toFixed(0)} BPM` : "— BPM"}</span>}
-                  {item.key && keyColor(item.key) && <KeyCodePill keyText={item.key} />}
+                  {item.key && (keyColor(item.key)
+                    ? <KeyCodePill keyText={item.key} uncertain={item.key_uncertain} format={keyFormat} />
+                    : <SmartChip tone="violet" className="px-1.5 py-0 font-mono text-2xs">{item.key}</SmartChip>)}
                   {item.style && <SubstylePill value={styleKey(item.style)} className="text-xs leading-[17px]" />}
                   {item.personal_status && item.personal_status !== "unknown" && <StatusBadge status={item.personal_status} />}
                 </div>

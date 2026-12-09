@@ -953,9 +953,22 @@ def detect_grids(session, track_ids: list[int], *, force: bool = False, job=None
 
 def sound_vector_for(path: str, duration: Optional[float], bpm: Optional[float]) -> Optional[np.ndarray]:
     """One file's sound vector from its excerpts (one read-only decode each). Runs on a pool thread.
-    None: the file decoded but held nothing to measure (silence, too short)."""
-    excerpts = [decode_audio(path, start=start, seconds=seconds)
-                for start, seconds in sound_features.excerpt_starts(duration)]
+    None: the file decoded but held nothing to measure (silence, too short). An excerpt that cannot be read (a stored
+    length that is wrong, a VBR file without its header, no length at all) is left out; when no excerpt gave enough
+    audio, the track is read once from its start, as estimate_file_bpm falls back to its intro. Only when that read
+    fails too does the error stand (nothing is stored, and the next run tries again)."""
+    excerpts, failed = [], None
+    starts = sound_features.excerpt_starts(duration)
+    for start, seconds in starts:
+        try:
+            excerpts.append(decode_audio(path, start=start, seconds=seconds))
+        except (RuntimeError, subprocess.TimeoutExpired) as exc:
+            failed = exc
+    enough = any(audio.size >= sound_features.MIN_SECONDS * sound_features.SAMPLE_RATE for audio in excerpts)
+    if not enough and starts[0][0] > 0:
+        excerpts = [decode_audio(path, start=0, seconds=sound_features.EXCERPT_SECONDS * 1.5)]
+    elif not excerpts and failed is not None:
+        raise failed                                    # the read from the start failed: tried again next run
     try:
         return sound_features.track_vector(excerpts, bpm)
     except ValueError:
@@ -963,18 +976,27 @@ def sound_vector_for(path: str, duration: Optional[float], bpm: Optional[float])
 
 
 def _sound_targets(session, *, force: bool, track_ids: list[int] | None, limit: int | None) -> list[int]:
-    """Tracks without a sound vector of the current method (every selected track when forced). Its own
-    selection, like the loudness phase, so a backlog never re-runs BPM, key or providers."""
+    """Tracks without a sound vector of the current method, and tracks whose stored groove was folded with a BPM
+    that no longer fits theirs (`sound_features.groove_stale`: a BPM gained, or an octave fixed since); every
+    selected track when forced. Its own selection, like the loudness phase, so a backlog never re-runs BPM, key or
+    providers."""
     stmt = select(Track.id).where(Track.missing == False)  # noqa: E712
     if track_ids is not None:
         stmt = stmt.where(ids_in(Track.id, track_ids))
     if not force:
         current = select(TrackSound.track_id).where(TrackSound.method == sound_features.METHOD)
         stmt = stmt.where(Track.id.not_in(current))
-    stmt = stmt.order_by(Track.id)
-    if limit is not None:
-        stmt = stmt.limit(limit)
-    return list(session.exec(stmt).all())
+    found = set(session.exec(stmt).all())
+    if not force:
+        kept = select(Track, TrackSound.bpm).join(TrackSound, TrackSound.track_id == Track.id).where(
+            Track.missing == False, TrackSound.method == sound_features.METHOD,  # noqa: E712
+            TrackSound.vector.is_not(None))
+        if track_ids is not None:
+            kept = kept.where(ids_in(Track.id, track_ids))
+        found |= {t.id for t, folded in session.exec(kept).all()
+                  if sound_features.groove_stale(folded, effective_bpm(t))}
+    ordered = sorted(found)
+    return ordered if limit is None else ordered[:limit]
 
 
 def detect_sounds(session, track_ids: list[int], *, job=None, done: int = 0) -> dict:
@@ -986,13 +1008,17 @@ def detect_sounds(session, track_ids: list[int], *, job=None, done: int = 0) -> 
     tracks = {t.id: t for t in session.exec(select(Track).where(ids_in(Track.id, track_ids))).all()}
     after_decks = _after_decks(session, job)
     with _pool() as ex:
-        futures, paths = {}, {}
+        futures, paths, bpms = {}, {}, {}
         for t in tracks.values():
             if (path := _source_path(t)) is None:
                 done += 1                                   # its folder is switched off or away: left as it is
                 continue
-            paths[t.id] = path
-            futures[ex.submit(after_decks(sound_vector_for), path, t.duration, effective_bpm(t))] = t.id
+            paths[t.id], bpms[t.id] = path, effective_bpm(t)
+            futures[ex.submit(after_decks(sound_vector_for), path, t.duration, bpms[t.id])] = t.id
+        if job is not None:                                 # the skipped tracks are done already
+            job.processed = done
+            session.add(job)
+            session.commit()
         for count, finished in enumerate(_completed(futures), start=1):
             child_diagnostics.progress()
             track_id = futures[finished]
@@ -1007,6 +1033,7 @@ def detect_sounds(session, track_ids: list[int], *, job=None, done: int = 0) -> 
                 row = row or TrackSound(track_id=track_id, method=sound_features.METHOD)
                 row.method = sound_features.METHOD
                 row.vector = None if vector is None else sound_features.to_bytes(vector)
+                row.bpm = sound_features.groove_bpm(bpms[track_id])   # what the groove was folded with
                 row.created_at = datetime.now(UTC)
                 session.add(row)
                 measured += 1

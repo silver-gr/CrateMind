@@ -235,6 +235,9 @@ class TrackSound(SQLModel, table=True):
     )
     method: str
     vector: Optional[bytes] = Field(default=None, sa_column=Column(LargeBinary, nullable=True))
+    # The BPM the groove was folded with (sound_features.groove_bpm; None: no groove). A track whose BPM no longer
+    # fits it (`groove_stale`: a BPM gained, an octave fixed) is measured again by the next only-new run.
+    bpm: Optional[float] = None
     created_at: datetime = Field(default_factory=_now)
 
 

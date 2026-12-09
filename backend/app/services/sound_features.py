@@ -23,10 +23,8 @@ from typing import Optional, Sequence
 
 import numpy as np
 
-try:  # librosa is a hard dependency, but stay defensive so import never crashes
-    import librosa
-except Exception:  # pragma: no cover
-    librosa = None
+# librosa is imported inside excerpt_features only: sound_similarity (the API process) imports this module for
+# its layout, and the API and desktop-core processes never load DSP libraries (tests/test_sound_similarity.py).
 
 METHOD = "sound-v1"
 SAMPLE_RATE = 22050
@@ -79,6 +77,20 @@ def excerpt_starts(duration: Optional[float]) -> list[tuple[float, float]]:
     return out
 
 
+def groove_bpm(bpm: Optional[float]) -> Optional[float]:
+    """The BPM the groove is folded with, or None when there is none to fold with."""
+    return float(bpm) if bpm and 40 <= bpm <= 300 else None
+
+
+def groove_stale(stored: Optional[float], now: Optional[float]) -> bool:
+    """Whether a vector whose groove was folded with `stored` no longer fits a track whose BPM is now `now`: a BPM
+    gained or lost, or one that moved beyond the refinement's reach (a ×½ / ×2 octave fix, a typed BPM)."""
+    a, b = groove_bpm(stored), groove_bpm(now)
+    if a is None or b is None:
+        return (a is None) != (b is None)
+    return abs(b / a - 1.0) > GROOVE_SEARCH
+
+
 def _band(freqs: np.ndarray, lo: float, hi: float) -> np.ndarray:
     return (freqs >= lo) & (freqs < hi)
 
@@ -109,9 +121,11 @@ def _groove(envs: np.ndarray, bpm: float) -> tuple[np.ndarray, np.ndarray]:
 
 def excerpt_features(audio: np.ndarray, bpm: Optional[float]) -> np.ndarray:
     """One excerpt's vector (DIM floats) of mono audio at SAMPLE_RATE."""
-    if librosa is None:
-        raise RuntimeError("librosa not available")
+    import librosa
+
     audio = np.asarray(audio, dtype=np.float32)
+    if not np.all(np.isfinite(audio)):  # librosa refuses them with its own error, not a ValueError
+        raise ValueError("non-finite samples")
     spec = np.abs(librosa.stft(audio, n_fft=N_FFT, hop_length=HOP, center=True)) ** 2
     freqs = librosa.fft_frequencies(sr=SAMPLE_RATE, n_fft=N_FFT)
     total = spec.sum(axis=0)
@@ -134,7 +148,7 @@ def excerpt_features(audio: np.ndarray, bpm: Optional[float]) -> np.ndarray:
     bands = np.array([energy[_band(freqs, lo, hi)].sum() for lo, hi in zip(BALANCE_EDGES, BALANCE_EDGES[1:])])
     balance = np.log((bands + EPS) / (bands.sum() + EPS))
 
-    if bpm and 40 <= bpm <= 300:
+    if groove_bpm(bpm) is not None:
         envs = np.stack([10 * np.log10(spec[_band(freqs, lo, hi)].sum(axis=0) + EPS) for lo, hi in GROOVE_BANDS])
         shapes, depth = _groove(envs, float(bpm))
         known = 1.0
@@ -175,7 +189,9 @@ def to_bytes(vec: np.ndarray) -> bytes:
 
 
 def from_bytes(blob: bytes) -> Optional[np.ndarray]:
-    """The stored vector, or None when its length is not this layout's."""
+    """The stored vector, or None when its length is not this layout's or it holds a NaN or an infinity (one such
+    row would turn every distance of the library into NaN)."""
     if not blob or len(blob) != DIM * 4:
         return None
-    return np.frombuffer(blob, dtype="<f4").astype(np.float32)
+    vec = np.frombuffer(blob, dtype="<f4").astype(np.float32)
+    return vec if np.all(np.isfinite(vec)) else None

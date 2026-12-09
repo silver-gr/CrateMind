@@ -11,6 +11,7 @@ missing rating is not a penalty.
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Optional
@@ -255,13 +256,14 @@ def sound_terms(session: Session, ctx: Context, track_ids: list[int]) -> dict[in
     if any(sims is None for sims in found):
         return {}
     whole = sum(sims[0] for sims in found) / len(found)
-    rows = [(tid, space.row[tid]) for tid in track_ids if tid in space.row]
+    # A value that is not finite never scores (sound_features.from_bytes already leaves such vectors out).
+    rows = [(tid, space.row[tid]) for tid in track_ids if tid in space.row and math.isfinite(float(whole[space.row[tid]]))]
     if len(rows) < 2:
         return {}
     values = [float(whole[i]) for _, i in rows]
     mean = sum(values) / len(values)
     spread = (sum((v - mean) ** 2 for v in values) / len(values)) ** 0.5
-    if spread <= 1e-9:
+    if not math.isfinite(spread) or spread <= 1e-9:
         return {}
     return {tid: max(-SOUND_Z_CAP, min(SOUND_Z_CAP, (v - mean) / spread)) for (tid, _), v in zip(rows, values)}
 

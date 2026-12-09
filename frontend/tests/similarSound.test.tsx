@@ -32,6 +32,30 @@ test("an empty answer says why, in Greek", () => {
   for (const text of [emptySimilarText(base), emptySimilarText({ ...base, library_measured: 40 })]) {
     expect(text?.body).toContain("«BPM + Key · μόνο νέα»");
   }
+  // Measured with nothing to measure: no run changes it, so it never sends the DJ to run the analysis again.
+  const silent = emptySimilarText({ ...base, unmeasurable: true, library_measured: 40 });
+  expect(silent?.title).toBe("Ο ήχος αυτού του track δεν μετριέται");
+  expect(silent?.body).not.toContain("μόνο νέα");
+  expect(emptySimilarText({ ...base, unmeasurable: true })?.title).toBe("Ο ήχος αυτού του track δεν μετριέται");
+});
+
+test("the job end names the sounds the analysis measured, from the worker's own words", async () => {
+  const { translateJobMessage } = await import("../src/lib/labels");
+  const worker = read("../../backend/app/jobs/worker.py");
+  expect(worker).toContain('(f", sounds {sounds}" if sounds else "")');
+  const text = translateJobMessage("analyzed 3, failed 0, loudness 2, sounds 12, phase failures 1");
+  expect(text).toContain("Ανάλυση ήχου: 12");
+  expect(text).toContain("Αποτυχίες σε beatgrid/key/LUFS/ήχο: 1");
+  expect(text).not.toMatch(/sounds|phase failures/);
+});
+
+test("the panel keeps the last track while the next one loads and follows analyses and removals", () => {
+  const panel = read("../src/components/SimilarSoundPanel.tsx");
+  expect(panel).toContain("if (seed && seed !== shown) setShown(seed);");
+  expect(panel).toContain("window.addEventListener(ANALYSIS_FINISHED, again);");
+  expect(panel).toContain("window.addEventListener(TRACKS_REMOVED, removed);");
+  expect(panel).toContain("uncertain={item.key_uncertain} format={keyFormat}");
+  expect(panel).not.toContain("title ?? ");
 });
 
 test("the panel asks for a track before it has one", () => {
@@ -50,8 +74,12 @@ test("the track card and the Library carry the «Παρόμοιος ήχος» d
   const library = read("../src/pages/Library.tsx");
   expect(library).toContain('similarSound={{ open: drawer === "sound", controls: "library-sound-drawer"');
   // The drawer stands outside the DJ-only block: therapy has it too.
-  const djBlock = library.slice(library.indexOf("{isDj && (\n        <>\n          <LibraryDrawer"));
-  expect(djBlock.indexOf('id="library-sound-drawer"')).toBeGreaterThan(djBlock.indexOf("</>\n      )}"));
+  const djStart = library.indexOf("{isDj && (\n        <>\n          <LibraryDrawer");
+  expect(djStart).toBeGreaterThanOrEqual(0);
+  const djBlock = library.slice(djStart);
+  const djEnd = djBlock.indexOf("</>\n      )}");
+  expect(djEnd).toBeGreaterThanOrEqual(0);
+  expect(djBlock.indexOf('id="library-sound-drawer"')).toBeGreaterThan(djEnd);
 });
 
 test("the recommender's sound reasons read in Greek", async () => {

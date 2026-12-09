@@ -161,8 +161,10 @@ def build(folder: Path, count: int, identity: bool, seed: int = 7) -> dict[str, 
             })
         if sound_rng.random() < 0.9:
             centre = centres[tracks[-1]["genre"]]
-            sounds.append({"track_id": tid, "method": sound_features.METHOD, "created_at": now,
-                           "vector": struct.pack(f"<{sound_features.DIM}f", *[c + sound_rng.gauss(0, 0.6) for c in centre])})
+            vector = [c + sound_rng.gauss(0, 0.6) for c in centre]
+            vector[-1] = 1.0                                 # groove_known: every made-up track has a BPM
+            sounds.append({"track_id": tid, "method": sound_features.METHOD, "created_at": now, "bpm": bpm,
+                           "vector": struct.pack(f"<{sound_features.DIM}f", *vector)})
     spent["rows_in_memory"] = time.perf_counter() - mark
 
     mark = time.perf_counter()

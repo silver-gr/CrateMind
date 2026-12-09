@@ -4,7 +4,7 @@ from __future__ import annotations
 import pytest
 from sqlmodel import select
 
-from app.models import AuditLog, DJSet, SetTrack, Track, TrackDJProfile
+from app.models import AuditLog, DJSet, SetTrack, Track, TrackDJProfile, TrackSound
 from app.services import scanner
 from tests.conftest import make_wav
 
@@ -102,6 +102,7 @@ def test_new_audio_clears_the_loudness_but_a_same_length_rewrite_keeps_it(db, tm
     row = db.exec(select(Track)).one()
     row.loudness_lufs, row.loudness_peak_db, row.loudness_measured_at = -9.0, -1.5, datetime.now(UTC)
     db.add(row)
+    db.add(TrackSound(track_id=row.id, method="sound-v1", vector=None))   # «Παρόμοιος ήχος» goes with it
     db.commit()
 
     make_wav(a, seconds=2.0, freq_seed=2)                # same length (a tag edit never changes it)
@@ -109,12 +110,14 @@ def test_new_audio_clears_the_loudness_but_a_same_length_rewrite_keeps_it(db, tm
     assert scanner.scan(db, [lib])["updated"] == 1
     db.refresh(row)
     assert (row.loudness_lufs, row.loudness_measured_at is not None) == (-9.0, True)
+    assert db.exec(select(TrackSound)).one().track_id == row.id
 
     make_wav(a, seconds=4.0, freq_seed=2)                # new audio: measured again next analysis
     os.utime(a, (a.stat().st_atime, a.stat().st_mtime + 10))
     scanner.scan(db, [lib])
     db.refresh(row)
     assert (row.loudness_lufs, row.loudness_peak_db, row.loudness_measured_at) == (None, None, None)
+    assert db.exec(select(TrackSound)).all() == []
 
 
 def test_removed_file_marked_missing_not_deleted(db, tmp_path):

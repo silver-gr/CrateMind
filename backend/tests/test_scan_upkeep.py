@@ -12,8 +12,8 @@ import pytest
 from sqlmodel import Session, select
 
 from app.jobs import worker
-from app.models import Job, Track, TrackBeatgrid, TrackStructure
-from app.services import analysis_pending, beatgrid_detect, scanner, track_structure
+from app.models import Job, Track, TrackBeatgrid, TrackSound, TrackStructure
+from app.services import analysis_pending, beatgrid_detect, scanner, sound_features, track_structure
 from app.services import library_paths as paths
 from tests.conftest import make_wav
 
@@ -463,7 +463,7 @@ def test_scan_start_names_the_folders_when_none_is_connected(client, tmp_path, m
 DONE = datetime(2026, 11, 1, tzinfo=UTC)
 
 
-def _analysed(db, name, grid=True, structure=True, **fields):
+def _analysed(db, name, grid=True, structure=True, sound=True, **fields):
     """A track with everything «μόνο νέα» makes, unless a field says otherwise."""
     values = dict(analyzed_at=DONE, bpm_analyzed=140.0, key_analyzed="8A", key_analyzed_method=analysis_pending.KEY_METHOD,
                   loudness_measured_at=DONE)
@@ -476,6 +476,9 @@ def _analysed(db, name, grid=True, structure=True, **fields):
                              anchor_s=0.1, confidence=0.95, downbeat_confidence=0.7))
     if structure is not None:
         db.add(TrackStructure(track_id=track.id, version=track_structure.VERSION if structure is True else structure))
+    if sound is not None:
+        db.add(TrackSound(track_id=track.id, method=sound_features.METHOD if sound is True else sound,
+                          bpm=140.0, vector=b"\0" * (sound_features.DIM * 4)))
     return track
 
 
@@ -504,13 +507,15 @@ def test_pending_counts_new_and_outdated_tracks_and_nothing_else(db):
     _analysed(db, "no-grid.mp3", grid=None, structure=None)                # a run stopped before its grid phase
     _analysed(db, "old-structure.mp3", structure=track_structure.VERSION - 1)
     _analysed(db, "no-lufs.mp3", loudness_measured_at=None)
+    _analysed(db, "no-sound.mp3", sound=None)                              # «Παρόμοιος ήχος» not measured yet
+    _analysed(db, "old-sound.mp3", sound="sound-v0")
     _analysed(db, "several.mp3", grid=None, loudness_measured_at=None, key_analyzed_method="older-method")  # one track
     unscored = _analysed(db, "unscored.mp3")
     row = db.exec(select(TrackBeatgrid).where(TrackBeatgrid.track_id == unscored.id)).one()
     row.downbeat_confidence = None
     db.add(row)
     db.commit()
-    assert analysis_pending.pending(db) == {"new": 2, "outdated": 8}
+    assert analysis_pending.pending(db) == {"new": 2, "outdated": 10}
 
 
 def test_pending_agrees_with_the_runs_own_selections(db, monkeypatch):
@@ -524,13 +529,15 @@ def test_pending_agrees_with_the_runs_own_selections(db, monkeypatch):
     _analysed(db, "old-grid.mp3", grid=beatgrid_detect.VERSION - 1)
     _analysed(db, "old-structure.mp3", structure=track_structure.VERSION - 1)
     _analysed(db, "no-lufs.mp3", loudness_measured_at=None)
+    _analysed(db, "old-sound.mp3", sound="sound-v0")
     db.commit()
     new = set(db.exec(select(Track.id).where(Track.analyzed_at.is_(None))).all())
     selected = (set(aa._grid_targets(db, force=False, track_ids=None, limit=None))
                 | set(aa._key_targets(db, skip=set(), track_ids=None, limit=None))
-                | set(aa._loudness_targets(db, force=False, track_ids=None, limit=None))) - new
+                | set(aa._loudness_targets(db, force=False, track_ids=None, limit=None))
+                | set(aa._sound_targets(db, force=False, track_ids=None, limit=None))) - new
     counts = analysis_pending.pending(db)
-    assert counts == {"new": len(new), "outdated": len(selected)} == {"new": 1, "outdated": 4}
+    assert counts == {"new": len(new), "outdated": len(selected)} == {"new": 1, "outdated": 5}
 
 
 def test_pending_leaves_out_a_switched_off_folder(db, tmp_path, monkeypatch, clean_mappings):
@@ -557,6 +564,7 @@ def test_pending_route_and_its_cost_on_a_large_library(client):
                                           source_version=beatgrid_detect.VERSION - (n % 7 == 0), confidence=0.9,
                                           downbeat_confidence=0.6))
                 session.add(TrackStructure(track_id=track.id, version=track_structure.VERSION))
+                session.add(TrackSound(track_id=track.id, method=sound_features.METHOD))
         session.commit()
     expected = {"new": 500, "outdated": sum(1 for n in range(5000) if n % 10 and n % 7 == 0)}
     assert client.get("/api/scan/analysis-pending").json() == expected

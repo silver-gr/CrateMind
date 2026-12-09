@@ -10,6 +10,8 @@ export interface SimilarSoundItem {
   file_name?: string | null;
   bpm?: number | null;
   key?: string | null;
+  /** The key carries the uncertain mark (musical_key.resolve_key), as on a recommendation card. */
+  key_uncertain?: boolean;
   style?: string | null;
   personal_status?: string | null;
   /** Cosine of the two sounds (whole vector); only the order uses it. */
@@ -23,8 +25,10 @@ export interface SimilarSoundItem {
 
 export interface SimilarSoundResult {
   track_id: number;
-  /** False while the analysis has not measured this track's sound. */
+  /** False while this track has no sound vector to compare. */
   measured: boolean;
+  /** True when the analysis measured the track and found nothing to measure (silence, under 8 s): no run changes it. */
+  unmeasurable?: boolean;
   /** How many tracks of the library can be compared. */
   library_measured: number;
   items: SimilarSoundItem[];
@@ -55,6 +59,9 @@ export function closenessText(percentile: number): string {
 export function emptySimilarText(result: SimilarSoundResult): { title: string; body: string } | null {
   if (result.items.length > 0) return null;
   const run = "Τρέξε «BPM + Key · μόνο νέα» στις Ρυθμίσεις › «Ανάλυση»: μετράει και τον ήχο.";
+  if (result.unmeasurable) {
+    return { title: "Ο ήχος αυτού του track δεν μετριέται", body: "Το αρχείο είναι σιωπηλό ή πολύ σύντομο, οπότε δεν έχει ήχο για σύγκριση." };
+  }
   if (result.library_measured < 2) {
     return { title: "Δεν έχει μετρηθεί ακόμη ο ήχος", body: `Η ανάλυση δεν έχει μετρήσει ακόμη τον ήχο των tracks. ${run}` };
   }
