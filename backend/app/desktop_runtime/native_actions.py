@@ -36,8 +36,8 @@ INSTALL_WHILE_RECORDING = "Η εγκατάσταση γίνεται όταν τ�
 
 
 def _work_running() -> bool:
-    """A job (scan, analysis, research…) waits or runs, a names run waits or runs, a recording is being converted, or a set
-    video is being made.
+    """A job (scan, analysis, research…) waits or runs, a names run waits or runs, a recording is being converted, a set
+    video is being made, or a gig copy («Αντιγραφή σε φάκελο / USB») runs.
     Any doubt counts as work (a locked database while an analysis writes, say): the shell then asks before it closes,
     where an error here would leave «Εγκατάσταση τώρα» doing nothing."""
     try:
@@ -45,8 +45,9 @@ def _work_running() -> bool:
         from ..db import get_engine
         from ..models import Job
         from ..jobs import worker
-        from ..services import names_store, recorder, set_video
-        if recorder.converting() or set_video.rendering() or names_store.run_state()["state"] != "idle":
+        from ..services import gig_copy, names_store, recorder, set_video
+        if (recorder.converting() or set_video.rendering() or gig_copy.running()
+                or names_store.run_state()["state"] != "idle"):
             return True
         with Session(get_engine()) as session:
             worker.recover_orphan_jobs(session)  # a job left "running" by a crash is not work
@@ -114,6 +115,16 @@ def native_action(req: NativeAction, request: Request):
             if path.is_symlink() or not path.is_file():
                 raise HTTPException(404, "Δεν βρέθηκε το αρχείο της εξαγωγής.")
             arguments = {"path": str(path)}
+    elif req.action == "reveal_path" and set(arguments) == {"gig_copy"}:
+        # «Εμφάνιση φακέλου» after «Αντιγραφή σε φάκελο / USB»: the folder the last copy made; never a path from the
+        # renderer (services/gig_copy.py keeps it).
+        from ..services import gig_copy
+        job = gig_copy.status()
+        if arguments["gig_copy"] is not True:
+            raise HTTPException(422, "Μη έγκυρες παράμετροι.")
+        if job is None or not Path(job["folder"]).is_dir():
+            raise HTTPException(404, "Δεν βρέθηκε ο φάκελος της αντιγραφής.")
+        arguments = {"path": job["folder"]}
     elif req.action == "reveal_path" and set(arguments) == {"logs"}:
         # «Άνοιγμα φακέλου logs»: the app's own log folder, with the main log selected once it exists.
         if arguments["logs"] is not True:

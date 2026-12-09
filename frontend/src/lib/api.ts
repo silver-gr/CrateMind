@@ -11,6 +11,7 @@ import type { ReplaceList } from "./replaceList";
 import type { SoundFamiliesResult } from "./soundFamilies";
 import type { EnergyDirection } from "./energyDirection";
 import type { RecordingReview, RecordingReviewFile, RecordingReviewJob } from "./recordingReview";
+import type { CopyDestination, CopyJob, CopyPlan, GigCheck } from "./gigPrep";
 import type {
   NameAnswer,
   NameAnswerInput,
@@ -619,6 +620,17 @@ export const api = {
   exportFolder: () => req<ExportFolder>("/export-folder"),
   chooseExportFolder: () => req<ExportFolderChoice>("/export-folder", { method: "POST" }),
   resetExportFolder: () => req<ExportFolder>("/export-folder", { method: "DELETE" }),
+
+  // Set Builder › «Προετοιμασία gig…» (backend api/gig_prep.py): the checklist reads; the copy only creates files in a
+  // new folder. The backend opens the folder dialog itself and keeps the folder, so the page never names a path.
+  gigCheck: (setId: number) => req<GigCheck>(`/sets/${setId}/gig-check`),
+  gigCopyPlan: (setId: number, destination: CopyDestination, numbered: boolean) =>
+    req<CopyPlan>(`/sets/${setId}/gig-copy/plan?destination=${destination}&numbered=${numbered}`),
+  startGigCopy: (setId: number, destination: CopyDestination, numbered: boolean) =>
+    req<CopyJob>(`/sets/${setId}/gig-copy`, { method: "POST", body: JSON.stringify({ destination, numbered }) }),
+  gigCopyStatus: () => req<{ job: CopyJob | null }>("/gig-copy"),
+  stopGigCopy: () => req<{ job: CopyJob | null }>("/gig-copy/stop", { method: "POST" }),
+  pickGigCopyFolder: () => req<{ canceled: boolean; picked: string | null }>("/gig-copy/pick", { method: "POST" }),
 
   // Optional conversions from old profile fields (backend api/taste_conversions.py). A real call needs the count
   // the DJ confirmed (`expected`); the caller announces what was written (lib/tasteConversions.ts).

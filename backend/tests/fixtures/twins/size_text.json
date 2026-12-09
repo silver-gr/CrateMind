@@ -1,0 +1,41 @@
+{
+ "_doc": "sizes in bytes and how both sides write them: services/gig_copy.size_text and lib/gigPrep.ts sizeText",
+ "vectors": [
+  [
+   0,
+   "0 B"
+  ],
+  [
+   999,
+   "999 B"
+  ],
+  [
+   1000,
+   "1,0 KB"
+  ],
+  [
+   1999,
+   "1,9 KB"
+  ],
+  [
+   840000000,
+   "840,0 MB"
+  ],
+  [
+   1250000000,
+   "1,2 GB"
+  ],
+  [
+   1299999999,
+   "1,2 GB"
+  ],
+  [
+   64000000000,
+   "64,0 GB"
+  ],
+  [
+   4294967295,
+   "4,2 GB"
+  ]
+ ]
+}

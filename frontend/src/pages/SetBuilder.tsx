@@ -33,6 +33,7 @@ import AddToOtherSetMenu from "../components/AddToOtherSetMenu";
 import DeleteSetDialog from "../components/DeleteSetDialog";
 import ManageSetsDialog from "../components/ManageSetsDialog";
 import AutoSetDialog, { type PlanStart } from "../components/AutoSetDialog";
+import GigPrepDialog from "../components/GigPrepDialog";
 import RenameSetDialog from "../components/RenameSetDialog";
 import SetReorderDialog from "../components/SetReorderDialog";
 import { apiMessage } from "../lib/facets";
@@ -146,6 +147,7 @@ export default function SetBuilder() {
   const [reordering, setReordering] = useState<{ id: number; title: string } | null>(null);
   const [managing, setManaging] = useState(false);
   const [autoSet, setAutoSet] = useState(false);
+  const [gigPrep, setGigPrep] = useState(false);
   const [query, setQuery] = useState("");
   const [selection, setSelection] = useState<{ trackId: number; source: "candidate" | "set"; setId: number | null } | null>(null);
   const [keyWheelSource, setKeyWheelSource] = useState<KeyWheelSource>("last");
@@ -855,6 +857,7 @@ export default function SetBuilder() {
       disabled: setId === null || loadedSetId !== setId || savingOrder || rows.length < 4,
       run: () => { if (setId !== null) setReordering({ id: setId, title: sets.find(set => set.id === setId)?.title ?? "" }); },
     } : undefined,
+    gigPrep: { disabled: setId === null || loadedSetId !== setId, run: () => setGigPrep(true) },
     exportAs: fmt => void doExport(fmt),
     duplicate: () => void duplicateSet(),
     rename: () => { if (setId !== null) setRenaming({ id: setId, title: sets.find(set => set.id === setId)?.title ?? "" }); },
@@ -1171,6 +1174,7 @@ export default function SetBuilder() {
       <AutoSetDialog open={autoSet} onOpenChange={setAutoSet} starts={autoSetStarts()}
         onCreated={created => { void loadSets().then(() => selectSet(created.id)); }} />
     )}
+    <GigPrepDialog setId={setId} open={gigPrep} onOpenChange={setGigPrep} />
     <ManageSetsDialog open={managing} onOpenChange={setManaging} openSetId={setId} onChanged={deleted => { void afterManageSets(deleted); }} />
     {editorPair && (
       <TransitionEditorDialog
