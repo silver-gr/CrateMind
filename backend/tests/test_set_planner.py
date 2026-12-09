@@ -243,3 +243,13 @@ def test_the_tempo_turns_towards_the_end_track_in_time(db):
     bpms = [r["bpm"] for r in result["rows"]]
     assert _ids(result)[-1] == end.id and not result["summary"]["short"]
     assert all(abs(b - a) / a <= set_planner.STEP_LIMIT + 1e-9 for a, b in zip(bpms, bpms[1:]))
+
+
+def test_a_half_tempo_track_keeps_the_plan_going(db):
+    """The corridor is read at the start's octave: after a 70 BPM track (mixed as 140) the plan goes on at 140."""
+    start = _track(db, "start", bpm=140.0)
+    half = _track(db, "half", bpm=70.0, personal_status="weapon")
+    for n in range(8):
+        _track(db, n, bpm=140.0)
+    result = plan(db, PlanOptions(start.id, track_count=6, bpm_drift=2.0))
+    assert _ids(result)[1] == half.id and not result["summary"]["short"] and len(result["rows"]) == 6

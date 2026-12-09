@@ -340,13 +340,22 @@ class _State:
     used: frozenset[int]
 
 
-def _step_mask(lib: _Library, state: _State, lo: float, hi: float) -> np.ndarray:
+def _corridor(lib: _Library, s_bpm: float, lo: float, hi: float) -> np.ndarray:
+    """Tracks whose tempo, folded to the start's octave (a half-tempo track mixes as its double), is in the corridor."""
+    with np.errstate(invalid="ignore"):
+        heard = _fold_all(lib.bpm, s_bpm)
+        return (heard >= lo - 1e-9) & (heard <= hi + 1e-9)
+
+
+def _step_mask(lib: _Library, state: _State, corridor: np.ndarray) -> np.ndarray:
+    """Tracks the next step may take: eligible, in the corridor, one step from the previous tempo, unused, and not
+    by the previous track's artist. The step is measured against the previous track's own stored tempo, so a
+    half-tempo track in the plan is followed at its folded tempo."""
     prev = state.path[-1]
     p_bpm = lib.bpm[prev]
     with np.errstate(invalid="ignore"):
         heard = _fold_all(lib.bpm, p_bpm)
-        mask = (lib.eligible & (np.abs(heard - p_bpm) / p_bpm <= STEP_LIMIT + 1e-9)
-                & (heard >= lo - 1e-9) & (heard <= hi + 1e-9))
+        mask = lib.eligible & corridor & (np.abs(heard - p_bpm) / p_bpm <= STEP_LIMIT + 1e-9)
     if state.used:
         mask[list(state.used)] = False
     if lib.artist[prev]:
@@ -433,6 +442,7 @@ def plan(session: Session, opts: PlanOptions) -> dict:
         lo, hi = 0.0, math.inf
     else:
         lo, hi = min(s_bpm, e_bpm) - opts.bpm_drift, max(s_bpm, e_bpm) + opts.bpm_drift
+    corridor = _corridor(lib, s_bpm, lo, hi)
     start_band = int(lib.eband[start]) or None
     target_seconds = opts.minutes * 60.0 if opts.minutes is not None else None
     count = opts.track_count
@@ -467,7 +477,7 @@ def plan(session: Session, opts: PlanOptions) -> dict:
         for state in live:
             stats["states"] += 1
             band = arc_band(opts.arc, share(state), start_band)
-            mask = _step_mask(lib, state, lo, hi)
+            mask = _step_mask(lib, state, corridor)
             if end is not None:
                 mask &= reachable(state)
             if count is not None:
