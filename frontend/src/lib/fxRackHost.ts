@@ -5,8 +5,8 @@ import { deckInput } from "./audio/masterBus";
 import type { Anchor, EngineLoop } from "./audio/stretchDeck";
 import type { BeatGrid } from "./beatGrid";
 import { deckBeatsIndex, deckSlider, getFxRack, release, setAvailable, setNodeState, subscribe, type FxRackDeck } from "./fxRack";
-import { beatsValue, needsBpm, presetById } from "./fxRack/presets";
-import type { FxFromNode, FxToNode } from "./fxRack/types";
+import { beatsIndex, beatsValue, needsBpm, presetById } from "./fxRack/presets";
+import type { FxClockMsg, FxFromNode, FxToNode, FxTrackMsg } from "./fxRack/types";
 import {
   LIST_LOW, beatAt, engineClock, gridTrusted, phiBeat, plainClock, positionIn, releaseBeat, wrapAt,
   type DeckBeat, type EngineView,
@@ -14,7 +14,9 @@ import {
 import type { MediaLike } from "./media";
 import { deckTransportOf } from "./mix/deckTransport";
 import { appliedKeyShift } from "./keyShift";
-import { getMixer } from "./mixer";
+import { getMixer, subscribeMixer } from "./mixer";
+import { FILTER_FX_PRESET, filterFxAmount, filterFxChoice } from "./filterFx";
+import { getPref } from "./prefs";
 import type { DeckId } from "./player";
 import { playbackContext, playbackLatency, setPlaybackBus, setPlaybackInsert, type PlaybackInsert } from "./playbackAudio";
 
@@ -31,6 +33,21 @@ type ClockInputs = {
   anchor: Anchor | null; loop: EngineLoop | null; wraps: number; grid: BeatGrid | null;
   comp: number; bpm: number | null; playing: boolean;
 };
+
+/** «FILTER με εφέ»: a deck's second rack node, after its rack node, playing Echo or Reverb at the amount its FILTER knob sets. */
+interface FilterFxNode {
+  node: AudioWorkletNode;
+  amount: AudioParam;
+  /** The last amount written to the param. */
+  level: number;
+  /** An `engage` went out and no `release` since. */
+  on: boolean;
+  /** The preset id and BEATS index last posted ("" before the first). */
+  preset: string;
+  beats: number;
+  /** After a `fault`: no engage until the knob has been back in its dead zone. */
+  blocked: boolean;
+}
 
 interface Unit {
   deck: DeckId;
@@ -53,6 +70,12 @@ interface Unit {
   horizon: number | null;
   /** The store slice the node was last brought in line with. */
   seen: FxRackDeck;
+  /** The last clock (since the unit was bound) and track messages posted; a filter-FX node built later starts from them. */
+  lastClock: FxClockMsg | null;
+  lastTrack: FxTrackMsg | null;
+  ff: FilterFxNode | null;
+  /** Its processor crashed, or it could not be built: never tried again in this session. */
+  ffDead: boolean;
 }
 
 let units: Record<DeckId, Unit> | null = null;
@@ -62,6 +85,8 @@ let loading = false;
 let failed = false;
 let timer: ReturnType<typeof setInterval> | null = null;
 let unsubscribe: (() => void) | null = null;
+let unsubscribeMixer: (() => void) | null = null;
+let createNode: ((ctx: AudioContext) => AudioWorkletNode) | null = null;
 const keys: Record<DeckId, FxKey> = { A: null, B: null };
 /** True while the host itself releases a deck (track change, eject, lost BPM, fault, leaving two-deck mode). */
 let hostRelease = false;
@@ -76,7 +101,12 @@ function releaseNow(deck: DeckId) {
   }
 }
 
-const post = (unit: Unit, message: FxToNode) => unit.node.port.postMessage(message);
+function post(unit: Unit, message: FxToNode) {
+  unit.node.port.postMessage(message);
+  // The filter-FX node follows the same clock and track; the rack node gets nothing extra.
+  if (message.t === "clock") { unit.lastClock = message; unit.ff?.node.port.postMessage(message); }
+  else if (message.t === "track") { unit.lastTrack = message; unit.ff?.node.port.postMessage(message); }
+}
 const off = (d: FxRackDeck): FxRackDeck => ({ ...d, on: false, held: false, releasing: false });
 const isPhi = (d: FxRackDeck) => {
   const p = presetById(d.preset);
@@ -108,6 +138,7 @@ function unbind(unit: Unit) {
   unit.unwatch = null;
   unit.bound = null;
   unit.clock = null;
+  unit.lastClock = null;
   unit.horizon = null;
   unit.wrapBase = 0;
   unit.snapped = false;
@@ -200,6 +231,91 @@ function follow(unit: Unit) {
   }
 }
 
+const sendFf = (ff: FilterFxNode, message: FxToNode) => ff.node.port.postMessage(message);
+
+function releaseFf(unit: Unit) {
+  const ff = unit.ff;
+  if (!ff?.on) return;
+  ff.on = false;
+  sendFf(ff, { t: "release", atBeat: null });
+}
+
+/** A crashed filter-FX node leaves the chain: the rack node feeds the deck's output again. */
+function dropFf(unit: Unit) {
+  const ff = unit.ff;
+  if (!ff) return;
+  unit.ff = null;
+  unit.ffDead = true;
+  unit.node.disconnect(ff.node);
+  ff.node.disconnect();
+  unit.node.connect(unit.insert.output);
+  toast.error(FAULT);
+}
+
+function onFfNode(unit: Unit, data: FxFromNode) {
+  const ff = unit.ff;
+  // Its `state` never reaches the store: on and tail there belong to the deck's own effect.
+  if (!ff || data?.t !== "fault") return;
+  ff.on = false;
+  ff.blocked = true;
+  toast.error(FAULT);
+}
+
+/** Built only once the unit is bound and has posted a clock and a track; spliced between the rack node and the insert's output. */
+function ensureFf(unit: Unit): FilterFxNode | null {
+  if (unit.ff) return unit.ff;
+  if (unit.ffDead || !ctx || !createNode || !unit.bound || !unit.lastClock || !unit.lastTrack) return null;
+  let node: AudioWorkletNode;
+  try {
+    node = createNode(ctx);
+  } catch {
+    unit.ffDead = true;
+    return null;
+  }
+  const ff: FilterFxNode = { node, amount: node.parameters.get("amount")!, level: 0, on: false, preset: "", beats: 0, blocked: false };
+  node.port.onmessage = ({ data }: MessageEvent<FxFromNode>) => onFfNode(unit, data);
+  node.onprocessorerror = () => dropFf(unit);
+  sendFf(ff, unit.lastClock);
+  sendFf(ff, unit.lastTrack);
+  node.connect(unit.insert.output);
+  unit.node.disconnect(unit.insert.output);
+  unit.node.connect(node);
+  unit.ff = ff;
+  return ff;
+}
+
+/**
+ * «FILTER με εφέ» (lib/filterFx.ts). Runs after each poll of the unit and on every mixer change, never from follow().
+ * With the choice "none" and no node built it does nothing, so the default is the host as it was.
+ */
+function followFilter(unit: Unit) {
+  const choice = filterFxChoice(getPref(unit.deck === "A" ? "filterFxA" : "filterFxB"));
+  if (choice === "none" && !unit.ff) return;
+  const ff = choice === "none" ? unit.ff : ensureFf(unit);
+  if (!ff) return;
+  const amount = filterFxAmount(getMixer().fx[unit.deck].filter);
+  if (amount === 0) ff.blocked = false;
+  if (choice !== "none") {
+    const id = FILTER_FX_PRESET[choice];
+    const preset = presetById(id);
+    const beats = preset ? beatsIndex(preset, getFxRack().decks[unit.deck].beats[id]) : 0;
+    if (id !== ff.preset || beats !== ff.beats) {
+      ff.preset = id;
+      ff.beats = beats;
+      sendFf(ff, { t: "preset", id, beats });
+    }
+  }
+  const want = choice !== "none" && amount > 0 && !ff.blocked && !unit.failed && unit.bound !== null
+    && deckTransportOf(unit.deck)?.bpm != null;
+  if (!want) { releaseFf(unit); return; }
+  // Written only while engaged: at a release the param keeps its last value, because the engine scales a ringing tail by it.
+  if (amount !== ff.level) { ff.amount.value = amount; ff.level = amount; }
+  if (!ff.on) {
+    ff.on = true;
+    sendFf(ff, { t: "engage", lag: ctx ? (ctx.baseLatency || 0) + (ctx.outputLatency || 0) : 0 });
+  }
+}
+
 function pollUnit(unit: Unit) {
   const t = deckTransportOf(unit.deck);
   if (!t) return;
@@ -249,7 +365,7 @@ export function pollFxRack(): void {
   for (const deck of DECKS) {
     const media = deckTransportOf(deck)?.media;
     if (media) setPlaybackBus(media, deckInput(ctx, deck));
-    if (!units[deck].failed) pollUnit(units[deck]);
+    if (!units[deck].failed) { pollUnit(units[deck]); followFilter(units[deck]); }
   }
 }
 
@@ -276,10 +392,11 @@ function createUnit(audio: AudioContext, deck: DeckId, create: (ctx: AudioContex
   const unit: Unit = {
     deck, node, insert: { input, output, fader: node.parameters.get("fader")! }, amount: node.parameters.get("amount")!,
     failed: false, bound: null, unwatch: null, seek: false, trackId: undefined, track: "", clock: null, wrapBase: 0,
-    snapped: false, horizon: null, seen: off(getFxRack().decks[deck]),
+    snapped: false, horizon: null, seen: off(getFxRack().decks[deck]), lastClock: null, lastTrack: null, ff: null, ffDead: false,
   };
   node.port.onmessage = ({ data }: MessageEvent<FxFromNode>) => onNode(unit, data);
   node.onprocessorerror = () => {
+    releaseFf(unit);
     unit.failed = true;
     unbind(unit);
     fail();
@@ -290,6 +407,8 @@ function createUnit(audio: AudioContext, deck: DeckId, create: (ctx: AudioContex
 function begin() {
   if (!units || timer) return;
   unsubscribe = subscribe(() => { if (units) DECKS.forEach(deck => follow(units![deck])); });
+  // The FILTER knob moves between polls. ensureFf still waits for the unit's first bound poll.
+  unsubscribeMixer = subscribeMixer(() => { if (units) for (const deck of DECKS) if (!units[deck].failed) followFilter(units[deck]); });
   for (const deck of DECKS) {
     const unit = units[deck];
     const d = getFxRack().decks[deck];
@@ -318,6 +437,7 @@ async function load(): Promise<void> {
     }
     // Built once per context and never disposed: leaving two-deck mode only unbinds them.
     ctx = audio;
+    createNode = createFxRackNode;
     units = { A: createUnit(audio, "A", createFxRackNode), B: createUnit(audio, "B", createFxRackNode) };
   } catch {
     fail();
@@ -341,8 +461,11 @@ export function stopFxRack(): void {
   running = false;
   if (!units) return;
   for (const deck of DECKS) releaseNow(deck);
+  for (const deck of DECKS) releaseFf(units[deck]);
   unsubscribe?.();
   unsubscribe = null;
+  unsubscribeMixer?.();
+  unsubscribeMixer = null;
   if (timer) clearInterval(timer);
   timer = null;
   for (const deck of DECKS) unbind(units[deck]);
