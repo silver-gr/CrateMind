@@ -99,7 +99,7 @@ export interface Prefs {
   visualsScene: VisualsScene; // «Οπτικά»: the scene the full-window visuals show (lib/visuals.ts)
   visualsTrackNames: boolean; // «Οπτικά»: a new track's name shows for a few seconds over the visuals
   purePlay: boolean; // «Καθαρή αναπαραγωγή στο 0%»: at rate exactly 1 the two-deck engine plays the decoded samples, not the stretcher (lib/audio/purePlay.ts)
-  waveformSections: boolean; // «Χρώματα στα μέρη του κομματιού»: a coloured strip marks each measured part on the deck lanes and seek overviews (lib/sectionSpans.ts)
+  waveformSections: boolean; // «Χρώματα στα μέρη του track»: a coloured strip marks each measured part on the deck lanes and seek overviews (lib/sectionSpans.ts)
   waveformPlayhead: "center" | "third" | "quarter"; // «Θέση playhead»: where the playhead stands on the deck lanes (lib/deckScroll.ts playheadShare)
   phraseMeter: boolean; // «Μετρητής φράσεων»: a strip under the decks' facts row with each deck's part, its bar in it, and «Sync φράσης» (components/PhraseMeterStrip.tsx)
   preTrigger: boolean; // «Ενέργειες στο τέλος του μέρους»: a jump, a pause, a section loop or a start can be queued for the end of the playing part (lib/preTriggerStore.ts)
