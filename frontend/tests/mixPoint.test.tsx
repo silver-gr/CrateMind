@@ -439,7 +439,7 @@ describe("the decks' clocks", () => {
   });
   test("a paused half publishes no playhead, and a chip follows only the other deck's clock", () => {
     // DeckFacts' effects do not run under renderToString, so the two wiring lines are read from the source.
-    expect(readFileSync(new URL("../src/components/DeckFacts.tsx", import.meta.url), "utf8")).toContain("publishDeckClock(deck, { time: playing ? time : 0, playing })");
+    expect(readFileSync(new URL("../src/components/DeckFacts.tsx", import.meta.url), "utf8")).toContain("publishDeckClock(deck, { time: clockPlaying ? time : 0, playing: clockPlaying })");
     const chip = readFileSync(new URL("../src/components/MixPointChip.tsx", import.meta.url), "utf8");
     expect(chip).toContain("useDeckClock(outId)");
     expect(chip).not.toContain("useDeckClocks");
