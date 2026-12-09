@@ -118,7 +118,7 @@ def export_json_backup(req: ExportRequest, session: Session = Depends(get_sessio
 
 @router.post("/rekordbox")
 def export_rekordbox(req: RekordboxExportRequest, session: Session = Depends(get_session)):
-    """One rekordbox.xml in the export folder: a playlist per set (all of them with `all_sets`), per crate and for
+    """One cratemind-rekordbox.xml in the export folder: a playlist per set (all of them with `all_sets`), per crate and for
     the selection, under a «CrateMind» folder. A track whose file is not found is still written (Rekordbox marks it
     missing) and counted in `missing`."""
     from importlib.metadata import PackageNotFoundError, version

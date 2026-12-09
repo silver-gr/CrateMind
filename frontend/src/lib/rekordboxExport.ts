@@ -1,4 +1,4 @@
-// «Εξαγωγή για Rekordbox (XML)»: sets, crates and a selection as one rekordbox.xml in the export folder, for Rekordbox
+// «Εξαγωγή για Rekordbox (XML)»: sets, crates and a selection as one cratemind-rekordbox.xml in the export folder, for Rekordbox
 // and Pioneer CDJs (backend services/exporter_rekordbox.py). Every export replaces the same file, as the page's other
 // exports replace theirs, so Rekordbox's «rekordbox xml» setting can point at it once.
 import { toast } from "sonner";

@@ -240,14 +240,16 @@ class ExportRequest(BaseModel):
 
 
 class RekordboxExportRequest(BaseModel):
-    """«Εξαγωγή για Rekordbox (XML)»: one rekordbox.xml with a playlist per set, per crate and for the selection."""
+    """«Εξαγωγή για Rekordbox (XML)»: one cratemind-rekordbox.xml with a playlist per set, per crate and for the selection."""
     set_ids: list[int] = []
     all_sets: bool = False
     crate_ids: list[int] = []
     track_ids: Optional[list[int]] = None
     selection_name: Optional[str] = None  # the selection's playlist name
-    # The page's saved cue-pad layouts (frontend/src/lib/cuePads.ts) by track id: which cue is hot cue A-H.
-    pads: dict[int, list[Optional[int]]] = {}
+    # The page's saved cue-pad layouts (frontend/src/lib/cuePads.ts) by track id: which cue is hot cue A-H. Typed
+    # loosely on purpose: `exporter_rekordbox.pad_slots` decides what a layout is, as the decks' `validSlots` does
+    # (a slot "1", true or 1.5 is no layout and the default pads apply), never pydantic's coercion.
+    pads: dict[int, list[Any]] = {}
     filename: Optional[str] = None
     overwrite: bool = False
     profile: Literal["dj", "therapy"] = "dj"

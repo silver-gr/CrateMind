@@ -535,7 +535,7 @@ export const api = {
     body: JSON.stringify(fmt === "markdown" ? { ...body, ...profileField() } : body),
   }),
 
-  // «Εξαγωγή για Rekordbox (XML)» (backend services/exporter_rekordbox.py): one rekordbox.xml in the export folder, a
+  // «Εξαγωγή για Rekordbox (XML)» (backend services/exporter_rekordbox.py): one cratemind-rekordbox.xml in the export folder, a
   // playlist per set, crate or selection. `pads`: the deck pads' saved cue layouts, so the hot cues are the pads'.
   exportRekordbox: (body: RekordboxExportBody) => req<RekordboxExported>("/export/rekordbox", {
     method: "POST",

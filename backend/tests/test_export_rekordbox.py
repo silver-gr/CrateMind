@@ -80,7 +80,7 @@ def test_a_set_and_a_crate_become_playlists_in_one_file(client, tmp_path):
     root, out = _export(client, {"set_ids": [lib["set"]], "crate_ids": [lib["crate"]]})
     assert root.tag == "DJ_PLAYLISTS" and root.get("Version") == "1.0.0"
     assert root.find("PRODUCT").get("Name") == "CrateMind"
-    assert Path(out["path"]).name == "rekordbox.xml"
+    assert Path(out["path"]).name == "cratemind-rekordbox.xml"
     assert Path(out["path"]).parent == tmp_path / "out"
     collection = root.find("COLLECTION")
     assert collection.get("Entries") == "3" and len(collection) == 3  # track 2 is in both lists, written once
@@ -140,8 +140,10 @@ def test_a_list_grid_gets_one_tempo_per_steady_section(client, tmp_path):
     t = _track(root, 2)
     assert t.get("Tonality") == "F#m" and t.get("Kind") == "WAV File"
     rows = [(float(e.get("Inizio")), e.get("Bpm"), e.get("Battito")) for e in t.findall("TEMPO")]
-    assert [r[1] for r in rows] == ["145.00", "150.00"]
-    assert rows[0] == (10.0, "145.00", "3")  # beat 0 is two beats before the list's downbeat
+    # A run that hands over to the next takes the hundredth at or below its tempo (no beat drawn twice), so the
+    # first section may read 144.99; the last one, which hands over to nothing, takes the nearest.
+    assert rows[0][1] in ("144.99", "145.00") and rows[1][1] == "150.00"
+    assert (rows[0][0], rows[0][2]) == (10.0, "3")  # beat 0 is two beats before the list's downbeat
     assert rows[1][0] == round(lib["sections"][63], 3) and rows[1][2] == "2"  # beat 63: (63 - 2) % 4 + 1
 
 
@@ -152,8 +154,9 @@ def test_cues_are_memory_cues_and_the_pads_hot_cues(client, tmp_path):
     hot = [(m.get("Num"), m.get("Start"), m.get("Name"), m.get("Red"), m.get("Green"), m.get("Blue"))
            for m in marks if m.get("Num") != "-1"]
     # No saved layout: the first eight cues in time order, as the decks' pads.
-    assert hot == [("0", "30.500", "Entry", "52", "211", "153"), ("1", "100.000", "", "34", "211", "238"),
-                   ("2", "200.250", "Έξοδος", "251", "113", "133")]
+    # Each in its pad's colour (pads 1, 2, 3: cyan, chartreuse, violet), as on the decks.
+    assert hot == [("0", "30.500", "Entry", "62", "216", "231"), ("1", "100.000", "", "178", "228", "107"),
+                   ("2", "200.250", "Έξοδος", "185", "149", "246")]
     memory = [(m.get("Start"), m.get("Type"), m.get("Red")) for m in marks if m.get("Num") == "-1"]
     assert memory == [("30.500", "0", None), ("100.000", "0", None), ("200.250", "0", None)]
 
@@ -162,8 +165,18 @@ def test_a_saved_pad_layout_picks_the_hot_cues(client, tmp_path):
     _library(tmp_path)
     pads = {"1": [None, 12, None, None, None, None, 99, None]}  # cue 99 was deleted: a hole
     root, _ = _export(client, {"track_ids": [1], "pads": pads})
-    hot = [(m.get("Num"), m.get("Start")) for m in _track(root, 1).findall("POSITION_MARK") if m.get("Num") != "-1"]
-    assert hot == [("1", "200.250")]
+    hot = [(m.get("Num"), m.get("Start"), m.get("Green")) for m in _track(root, 1).findall("POSITION_MARK")
+           if m.get("Num") != "-1"]
+    assert hot == [("1", "200.250", "228")]  # pad 2's colour, whatever the cue's kind
+
+
+def test_a_layout_the_decks_would_refuse_gives_the_default_pads(client, tmp_path):
+    _library(tmp_path)
+    for saved in (["12", None, None, None, None, None, None, None], [True, None, None, None, None, None, None, None],
+                  [1.5, None, None, None, None, None, None, None]):
+        root, _ = _export(client, {"track_ids": [1], "pads": {"1": saved}})
+        hot = [m.get("Num") for m in _track(root, 1).findall("POSITION_MARK") if m.get("Num") != "-1"]
+        assert hot == ["0", "1", "2"], saved  # the first eight cues in time order
 
 
 def test_a_track_without_grid_or_cues_and_a_missing_file(client, tmp_path):
@@ -208,17 +221,50 @@ def _rebuild(rows: list, end: float) -> list[tuple[float, int]]:
     return beats
 
 
-def test_a_tempo_between_hundredths_is_re_anchored_before_it_drifts():
-    period = 60 / 145.0037
-    grid = DeckGrid("straight", anchor=1.0, period=period)
-    rows = tempos(grid, 420.0)
-    assert len(rows) > 1 and {r.bpm for r in rows} == {145.0}
-    true = [1.0 + k * period for k in range(-2, int((420 - 1) / period) + 1) if 1.0 + k * period >= 0]
-    drawn = _rebuild(rows, 420.0)
+def _assert_drawn(rows: list, true: list[float], end: float, downbeat: int) -> None:
+    """Rekordbox draws exactly the deck's beats: none missing, none doubled where one TEMPO hands over to the next,
+    each within the tolerance (plus Inizio's three decimals) and with its place in the bar."""
+    drawn = _rebuild(rows, end)
     assert len(drawn) == len(true)
     for (t, place), (k, expected) in zip(drawn, enumerate(true)):
-        assert abs(t - expected) <= BEAT_TOLERANCE_S + 0.0005  # Inizio has three decimals
-        assert place == (k - 2) % 4 + 1  # the anchor (k = 2 here) is beat 1
+        assert abs(t - expected) <= BEAT_TOLERANCE_S + 0.0005
+        assert place == (k - downbeat) % 4 + 1
+
+
+def _steady(bpm: float, anchor: float = 1.0, end: float = 420.0) -> None:
+    period = 60 / bpm
+    rows = tempos(DeckGrid("straight", anchor=anchor, period=period), end)
+    true = [anchor + k * period for k in range(-10, int((end - anchor) / period) + 1) if 0 <= anchor + k * period < end]
+    _assert_drawn(rows, true, end, downbeat=next(k for k in range(len(true)) if abs(true[k] - anchor) < 1e-9))
+
+
+def test_a_tempo_between_hundredths_is_re_anchored_before_it_drifts():
+    rows = tempos(DeckGrid("straight", anchor=1.0, period=60 / 145.0037), 420.0)
+    assert len(rows) > 1 and all(abs(r.bpm - 145.0037) <= 0.01 for r in rows)
+    _steady(145.0037)
+
+
+def test_a_tempo_just_under_a_hundredth_gets_no_extra_beat_at_a_hand_over():
+    # Rounded to the nearest hundredth (145.00), 144.9963 BPM draws its beats early, and each run's last drawn beat
+    # fell 0-3 ms before the next TEMPO's Inizio: 1,020 beats for 1,015.
+    _steady(144.9963)
+    for bpm in (138.004, 141.9951, 144.9999, 145.0, 150.0049, 147.123456):
+        for anchor in (0.0, 0.3337, 1.0005):
+            _steady(bpm, anchor)
+
+
+def test_a_steady_grid_on_a_hundredth_stays_one_tempo():
+    assert len(tempos(DeckGrid("straight", anchor=0.5, period=60 / 145), 420.0)) == 1
+
+
+def test_a_section_change_gets_no_extra_beat_wherever_it_starts():
+    for shift in range(200):
+        start = 10.0 + shift * 0.0137
+        times = [start + k * 60 / 145 for k in range(64)]
+        times += [times[-1] + k * 60 / 150 for k in range(1, 65)]
+        end = times[-1] + 0.2  # the track ends after its last beat
+        rows = tempos(DeckGrid("list", times=tuple(times), down=2), end)
+        _assert_drawn(rows, times, end, downbeat=2)
 
 
 def test_tonality_and_location_helpers():

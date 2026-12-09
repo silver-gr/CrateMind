@@ -24,7 +24,7 @@ export interface SetMenuActions {
   mix?: { running: boolean; disabled: boolean; toggle(): void };
   markPlayed?: { disabled: boolean; run(): void };
   exportAs(fmt: SetExportFormat): void;
-  /** «Rekordbox (XML)»: this set, or with `all` every set, as one rekordbox.xml. */
+  /** «Rekordbox (XML)»: this set, or with `all` every set, as one cratemind-rekordbox.xml. */
   exportRekordbox(all: boolean): void;
   duplicate(): void;
   /** Opens «Μετονομασία set». */

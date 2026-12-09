@@ -1,5 +1,5 @@
 """Rekordbox XML export («Εξαγωγή για Rekordbox (XML)»): sets, crates and a Library selection as one
-`rekordbox.xml` (DJ_PLAYLISTS 1.0.0) in the export folder, so they can be taken to Rekordbox and Pioneer CDJs.
+`cratemind-rekordbox.xml` (DJ_PLAYLISTS 1.0.0) in the export folder, so they can be taken to Rekordbox and Pioneer CDJs.
 
 The format, from public documentation (sources in the module's tests and in AGENTS.md):
 - pyrekordbox's «XML Database Format» page and its `rbxml.py` (attribute list, `file://localhost/` + a
@@ -40,7 +40,9 @@ from .recommender import shown_key
 from .taste_profile import ENERGY_BAND_NAMES, OLD_ROLE_LABEL, ROLE_LABEL, band_of, role_parts
 from .tempo import effective_bpm
 
-FILE_NAME = "rekordbox.xml"
+# Never Rekordbox's own «rekordbox.xml» (its «Export Collection in xml format» default): the export replaces its own
+# file in a folder the user may share with Rekordbox's exports, and Rekordbox's «rekordbox xml» setting takes any name.
+FILE_NAME = "cratemind-rekordbox.xml"
 URL_PREFIX = "file://localhost"
 # The playlists' folder in Rekordbox's «rekordbox xml» tree.
 FOLDER = "CrateMind"
@@ -177,16 +179,30 @@ def _beat_times(grid: DeckGrid, duration: float | None) -> tuple[np.ndarray, int
     return times[keep], grid.down - skipped
 
 
-def _fits(times: np.ndarray, s: int, e: int) -> float | None:
-    """The tempo (0.01 BPM) that keeps beats s..e within BEAT_TOLERANCE_S of a steady grid from beat s, else None."""
-    period = (times[e] - times[s]) / (e - s)
+def _r3(t: float) -> float:
+    """A time as Inizio writes it (three decimals)."""
+    return round(float(t), 3)
+
+
+def _fits(times: np.ndarray, s: int, e: int, last: bool = False) -> float | None:
+    """The tempo (0.01 BPM) of a TEMPO from beat s (at its written Inizio) that keeps beats s..e within
+    BEAT_TOLERANCE_S of the beats, else None.
+
+    A run that hands over to another TEMPO at beat e takes the hundredth at or below the tempo that lands beat e on
+    the next Inizio exactly, so its drawn beats never run early: the run's beat after its last one falls on or after
+    the next Inizio and is not drawn. Rounded to the nearest hundredth, a run's beats could run early and its last
+    drawn beat land 0-3 ms before the next Inizio: two beats in one place. The run that reaches the track's end
+    (`last`) hands over to nothing and takes the nearest hundredth, so a steady grid stays one TEMPO."""
+    start, stop = _r3(times[s]), _r3(times[e])
+    period = (stop - start) / (e - s)
     if period <= 0:
         return None
-    bpm = round(60 / period, 2)
+    exact = 60 / period
+    bpm = round(exact, 2) if last else math.floor(exact * 100 + 1e-6) / 100
     if bpm <= 0:
         return None
     k = np.arange(e - s + 1)
-    if np.max(np.abs(times[s:e + 1] - (times[s] + k * 60 / bpm))) > BEAT_TOLERANCE_S:
+    if np.max(np.abs(times[s:e + 1] - (start + k * 60 / bpm))) > BEAT_TOLERANCE_S:
         return None
     return bpm
 
@@ -198,31 +214,37 @@ def tempos(grid: DeckGrid | None, duration: float | None) -> list[Tempo]:
     times, down = _beat_times(grid, duration)
     if len(times) < 2:
         return []
+    end = len(times) - 1
     out: list[Tempo] = []
     s = 0
-    while s < len(times) - 1:
-        # The longest run from beat s that one tempo holds: double, then halve back to the edge.
-        good, step = s + 1, 1
-        if _fits(times, s, good) is None:
-            s += 1  # two beats that go backwards: skip the first
-            continue
-        while good + step < len(times) and _fits(times, s, good + step) is not None:
-            good += step
-            step *= 2
-        while step > 1:
-            step //= 2
-            if good + step < len(times) and _fits(times, s, good + step) is not None:
+    while s < end:
+        if _fits(times, s, end, last=True) is not None:
+            good = end  # one tempo holds to the end
+        else:
+            # The longest run from beat s that one tempo holds: double, then halve back to the edge.
+            good, step = s + 1, 1
+            if _fits(times, s, good) is None:
+                s += 1  # two beats that go backwards: skip the first
+                continue
+            while good + step < end and _fits(times, s, good + step) is not None:
                 good += step
-        bpm = _fits(times, s, good)
-        out.append(Tempo(round(float(times[s]), 3), bpm, (s - down) % 4 + 1))
+                step *= 2
+            while step > 1:
+                step //= 2
+                if good + step < end and _fits(times, s, good + step) is not None:
+                    good += step
+        bpm = _fits(times, s, good, last=good == end)
+        out.append(Tempo(_r3(times[s]), bpm, (s - down) % 4 + 1))
         s = good
     return out
 
 
 # --- cues --------------------------------------------------------------------------------------------------------
 
-# The pads' colours (CUE_KIND_COLORS in frontend/src/components/PlayerCues.tsx) as Rekordbox's Red/Green/Blue.
-KIND_RGB = {"entry": (52, 211, 153), "exit": (251, 113, 133), "cue": (34, 211, 238)}
+# The pads' colours as Rekordbox's Red/Green/Blue: pad n takes `cueColor(n)` (frontend/src/components/PlayerCues.tsx:
+# cyan, chartreuse, violet, again from pad 4), the dark theme's --cm-cyan, --cm-chartreuse and --cm-violet
+# (frontend/src/index.css) in sRGB. Twin test: tests/test_export_rekordbox_twin.py.
+PAD_RGB = ((62, 216, 231), (178, 228, 107), (185, 149, 246))
 KIND_NAME = {"entry": "Entry", "exit": "Exit"}
 PADS = 8
 
@@ -230,7 +252,7 @@ PADS = 8
 def pad_slots(cues: list[TrackCue], saved: list | None) -> list[int | None]:
     """The cue on each of the deck's eight pads: the page's saved layout (`loadCuePadSlots` in
     frontend/src/lib/cuePads.ts: a valid layout keeps its holes, a deleted cue leaves one), else the first eight
-    cues in time order. Twin: backend/tests/fixtures/twins/cue_pad_vectors.json."""
+    cues in time order. Twin: the "pads" of backend/tests/fixtures/twins/deck_grid_vectors.json."""
     ids = {cue.id for cue in cues}
     if (isinstance(saved, list) and len(saved) == PADS
             and all(x is None or (type(x) is int and x > 0) for x in saved)
@@ -377,7 +399,7 @@ def build(session: Session, playlists: list[tuple[str, list[Track]]], names: exp
             cue = by_id.get(cue_id) if cue_id is not None else None
             if cue is None:
                 continue
-            red, green, blue = KIND_RGB.get(cue.kind, KIND_RGB["cue"])
+            red, green, blue = PAD_RGB[num % len(PAD_RGB)]
             ET.SubElement(node, "POSITION_MARK", {
                 "Name": _text(cue.label or KIND_NAME.get(cue.kind, "")), "Type": "0",
                 "Start": f"{cue.position_ms / 1000:.3f}", "Num": str(num),
