@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
 import { NowPlayingView } from "../src/components/NowPlayingSettings";
 import {
-  NOW_PLAYING_FAILED, NOW_PLAYING_HOLD_MS, NOW_PLAYING_LABEL, NOW_PLAYING_TICK_MS, NOW_PLAYING_TITLE, createNowPlayingSender,
+  NOW_PLAYING_FAILED, NOW_PLAYING_HOLD_MS, NOW_PLAYING_LABEL, NOW_PLAYING_TICK_MS, NOW_PLAYING_TITLE, NOW_PLAYING_TRIES, createNowPlayingSender,
   emptyNowPlaying, stepNowPlaying, type NowPlayingSample, type NowPlayingState, type NowPlayingWrite,
 } from "../src/lib/nowPlaying";
 import { DEFAULT_PREFS } from "../src/lib/prefs";
@@ -131,15 +131,33 @@ describe("sending", () => {
     expect(warnings).toEqual([]);
   });
 
-  test("another failure is dropped and said once, and said again after a write went through", async () => {
-    const { sent, warnings, value } = sender([refusal(409), refusal(409), null, refusal(500)]);
+  test("another failure is tried again on the next ticks, then dropped and said once until a write goes through", async () => {
+    expect(NOW_PLAYING_TRIES).toBe(3);
+    const { sent, warnings, value } = sender([refusal(409), refusal(409), refusal(409), refusal(500), null, refusal(500),
+      refusal(500), refusal(500)]);
     value.queue(write(1)); await settle();
     value.flush(); await settle();
+    value.flush(); await settle();
+    value.flush(); await settle();
+    expect(sent).toEqual([1, 1, 1]);
+    expect(warnings).toEqual([`${NOW_PLAYING_FAILED}: Αιτία.`]);
     value.queue(write(2)); await settle();
+    value.flush(); await settle();
+    expect(sent).toEqual([1, 1, 1, 2, 2]);
     value.queue(write(3)); await settle();
-    value.queue(write(4)); await settle();
-    expect(sent).toEqual([1, 2, 3, 4]);
+    value.flush(); await settle();
+    value.flush(); await settle();
+    expect(sent).toEqual([1, 1, 1, 2, 2, 3, 3, 3]);
     expect(warnings).toEqual([`${NOW_PLAYING_FAILED}: Αιτία.`, `${NOW_PLAYING_FAILED}: Αιτία.`]);
+  });
+
+  test("a file held open for a moment still gets the new line on the next tick, with no warning", async () => {
+    const { sent, warnings, value } = sender([refusal(409), null]);
+    value.queue(write(1)); await settle();
+    value.flush(); await settle();
+    value.flush(); await settle();
+    expect(sent).toEqual([1, 1]);
+    expect(warnings).toEqual([]);
   });
 
   test("after the switch is turned off, an answer still on its way says nothing and nothing more is sent", async () => {

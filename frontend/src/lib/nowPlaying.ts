@@ -15,7 +15,8 @@ export const NOW_PLAYING_TITLE = "Now playing για streams";
 export const NOW_PLAYING_LABEL = "Γράψε το track που ακούγεται σε αρχεία για OBS";
 export const NOW_PLAYING_HELP = "Κάθε φορά που αλλάζει το κομμάτι που ακούγεται στο master, γράφονται δύο αρχεία στον φάκελο εξαγωγών: "
   + "το now-playing.txt με «Καλλιτέχνης - Τίτλος», όπως τα δείχνουν οι λίστες, και το now-playing.json με BPM, key, deck "
-  + "και ώρα έναρξης. Στο OBS διάλεξε «Text» με «Read from file». Τίποτα δεν φεύγει από τον υπολογιστή.";
+  + "και ώρα έναρξης. Σε μια μετάβαση του set, που δεν κουνάει τα faders, το νέο κομμάτι γράφεται λίγα δευτερόλεπτα μετά το τέλος της. "
+  + "Στο OBS διάλεξε «Text» με «Read from file». Τίποτα δεν φεύγει από τον υπολογιστή.";
 export const NOW_PLAYING_FAILED = "Το now playing δεν γράφτηκε";
 
 /** One deck at one tick: its slot's track and load token, the registry's track, play state and gain on the master. */
@@ -81,14 +82,20 @@ export function stepNowPlaying(state: NowPlayingState, samples: NowPlayingSample
   };
 }
 
+/** How many times the sender tries one write that failed for another reason (an OSError's 409, a 500) before it gives up
+ * and warns: one attempt per tick, so a file OBS or an antivirus held open for a moment still gets the new line. */
+export const NOW_PLAYING_TRIES = 3;
+
 /**
  * The hook's sender: one write in flight, the newest write queued. A write refused before anything was written (429
  * within a second of the last, 409 `dataset_busy` during a library exchange) stays queued and `flush` (every tick) sends
- * it again; any other failure drops it and warns once until a write goes through again. After `cancel` (the switch
- * turned off) nothing more is sent or said.
+ * it again; any other failure is tried again on the next ticks, `NOW_PLAYING_TRIES` attempts in all, then dropped with
+ * one warning, said again only after a write went through. After `cancel` (the switch turned off) nothing more is sent
+ * or said.
  */
 export function createNowPlayingSender(send: (write: NowPlayingWrite) => Promise<unknown>, warn: (message: string) => void) {
   let queued: NowPlayingWrite | null = null;
+  let failures = 0;
   let sending = false;
   let warned = false;
   let cancelled = false;
@@ -101,13 +108,15 @@ export function createNowPlayingSender(send: (write: NowPlayingWrite) => Promise
       warned = false;
     }, cause => {
       const { status, code, message } = cause as { status?: number; code?: string; message?: string };
-      if (status === 429 || code === "dataset_busy") return;
-      if (queued === write) queued = null;
+      if (status === 429 || code === "dataset_busy" || queued !== write) return;
+      failures += 1;
+      if (failures < NOW_PLAYING_TRIES) return;
+      queued = null;
       if (!warned && !cancelled) { warned = true; warn(`${NOW_PLAYING_FAILED}: ${message ?? ""}`); }
     }).finally(() => { sending = false; });
   };
   return {
-    queue(write: NowPlayingWrite) { queued = write; flush(); },
+    queue(write: NowPlayingWrite) { queued = write; failures = 0; flush(); },
     flush,
     cancel() { cancelled = true; queued = null; },
   };

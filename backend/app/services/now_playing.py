@@ -31,6 +31,11 @@ from . import export_folder
 TXT_FILE = "now-playing.txt"
 JSON_FILE = "now-playing.json"
 MIN_GAP_S = 1.0
+# Windows refuses to rename over a file another program holds open without delete sharing (OBS reading the line, an
+# antivirus or the indexer looking at the new file) with PermissionError; such a hold lasts milliseconds, so the rename
+# is tried again this many times, `REPLACE_WAIT_S` apart (about 100 ms in all), before the write fails.
+REPLACE_TRIES = 6
+REPLACE_WAIT_S = 0.02
 
 _lock = threading.Lock()
 _last_write: float | None = None
@@ -83,13 +88,25 @@ def _atomic(path: Path, text: str) -> None:
             handle.flush()
             os.fsync(handle.fileno())
         os.chmod(temporary, 0o644)
-        os.replace(temporary, path)
+        _replace(temporary, path)
     except BaseException:
         try:
             os.unlink(temporary)
         except OSError:
             pass
         raise
+
+
+def _replace(source: str, path: Path, *, sleep=time.sleep) -> None:
+    """`os.replace`, tried again on PermissionError (a reader holding `path` open on Windows); any other error at once."""
+    for attempt in range(REPLACE_TRIES):
+        try:
+            os.replace(source, path)
+            return
+        except PermissionError:
+            if attempt == REPLACE_TRIES - 1:
+                raise
+            sleep(REPLACE_WAIT_S)
 
 
 def write(folder: Path, payload: dict, *, clock=time.monotonic) -> bool:

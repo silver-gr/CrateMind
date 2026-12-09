@@ -198,3 +198,37 @@ def test_get_names_the_two_files_without_creating_anything(client, tmp_path, mon
     assert response.json() == {"folder": str(away), "txt": str(away / "now-playing.txt"),
                                "json": str(away / "now-playing.json")}
     assert not (tmp_path / "unplugged").exists()
+
+
+def test_a_rename_refused_for_a_moment_is_tried_again(tmp_path, monkeypatch):
+    """Windows: OBS reading now-playing.txt makes the rename over it fail with PermissionError for a few ms."""
+    real_replace = os.replace
+    refusals = {now_playing.TXT_FILE: 2}
+
+    def held(src, dst):
+        name = os.path.basename(dst)
+        if refusals.get(name, 0) > 0:
+            refusals[name] -= 1
+            raise PermissionError(13, "held open")
+        real_replace(src, dst)
+
+    monkeypatch.setattr(now_playing.os, "replace", held)
+    monkeypatch.setattr(now_playing, "REPLACE_WAIT_S", 0)
+    assert now_playing.write(tmp_path, {"artist": "a", "title": "b"}, clock=lambda: 1.0)
+    assert (tmp_path / now_playing.TXT_FILE).read_text(encoding="utf-8") == "a - b"
+    assert sorted(p.name for p in tmp_path.iterdir()) == [now_playing.JSON_FILE, now_playing.TXT_FILE]
+
+
+def test_a_rename_refused_for_good_fails_after_its_tries(tmp_path, monkeypatch):
+    calls = []
+
+    def held(_src, _dst):
+        calls.append(1)
+        raise PermissionError(13, "held open")
+
+    monkeypatch.setattr(now_playing.os, "replace", held)
+    monkeypatch.setattr(now_playing, "REPLACE_WAIT_S", 0)
+    with pytest.raises(PermissionError):
+        now_playing.write(tmp_path, {"artist": "a", "title": "b"}, clock=lambda: 1.0)
+    assert len(calls) == now_playing.REPLACE_TRIES
+    assert list(tmp_path.iterdir()) == []
