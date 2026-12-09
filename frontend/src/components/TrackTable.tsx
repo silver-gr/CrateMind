@@ -28,7 +28,7 @@ import { SubstylePill } from "./ui/SubstylePill";
 import { ColumnsButton } from "./library/ColumnsButton";
 import { usePref } from "../lib/prefs";
 import { columnOffered, noteSoundCloud } from "../lib/soundcloudSeen";
-import { keyColor, formatKey, shownKey } from "../lib/camelot";
+import { keyColor, formatKey, shownKey, isCompatible, toCamelot } from "../lib/camelot";
 import { valueLabel } from "../lib/labels";
 import { LIBRARY_COLUMNS, MAX_COLUMN_WIDTH, clampColumnWidth, columnLabel, columnMinWidth, type LibraryColumnId } from "../lib/tablePreferences";
 import { tablePreferenceStore, useTablePreferences } from "../lib/useTablePreferences";
@@ -63,6 +63,8 @@ interface Props {
   onPlay?: (track: Track) => void;
   /** A plain click on a row's «Κυματομορφή» strip: audition from that time. */
   onPlayAt?: (track: Track, seconds: number) => void;
+  /** The active deck's key (lib/activeDeckKey.ts): a row whose key mixes with it gets the dashed line round its key pill. */
+  matchKey?: string | null;
   /** "full" = Library (configurable metadata and musical metrics). "compact" = narrow candidate panels. */
   variant?: "full" | "compact";
   /** Active sort column + direction, controlled by the consuming page. */
@@ -186,11 +188,12 @@ function MetricValue({ value, metric }: { value?: number | null; metric: "energy
 }
 
 const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
-  { tracks, loading = false, selectedId, onSelect, onAdd, addDisabled = false, onPlay, onPlayAt, variant = "full", sortKey, sortDir, onSort, selectedIds, onSelectionChange, rows, onToggleGroup, playedIds, rowMenu, headerMenu, headTools, endRoom = 0, trackHeadNote },
+  { tracks, loading = false, selectedId, onSelect, onAdd, addDisabled = false, onPlay, onPlayAt, matchKey, variant = "full", sortKey, sortDir, onSort, selectedIds, onSelectionChange, rows, onToggleGroup, playedIds, rowMenu, headerMenu, headTools, endRoom = 0, trackHeadNote },
   ref,
 ) {
   const selectionAnchor = useRef<number | null>(null);
   const [keyFormat] = usePref("keyFormat");
+  const deckCamelot = useMemo(() => toCamelot(matchKey), [matchKey]);
   const parentRef = useRef<HTMLDivElement>(null);
   const compact = variant === "compact";
   // The full table's rows have air round the 32 px cover (52 px since 2026-12-04, the owner's: 46 read packed).
@@ -632,7 +635,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                       );
                       case "key": return (
                         <div key={id} role="cell" className={cn(compact ? COMPACT_CELL_CLASS : CELL_CLASS, "flex h-full items-center justify-center text-center", compact && GRID_BORDER_L, !harmonicColor && "font-mono text-cm-muted", compactActions && underActions)}>
-                          {harmonicColor ? <KeyPill track={t} format={keyFormat} className={compact ? "px-1" : undefined} /> : <KeyLabel track={t} format={keyFormat} />}
+                          {harmonicColor ? <KeyPill track={t} format={keyFormat} match={deckCamelot !== null && isCompatible(toCamelot(shownKey(t)), deckCamelot)} className={compact ? "px-1" : undefined} /> : <KeyLabel track={t} format={keyFormat} />}
                         </div>
                       );
                       case "loudness": return (

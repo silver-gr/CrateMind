@@ -47,6 +47,7 @@ import { useBrowseList } from "../lib/browseTarget";
 import { Archive, BarChart3, Calendar, CircleDot, Ear, Flame, Folder, Gauge, Hash, KeyRound, Layers, List, ListFilter, ListMusic, Music2, Search, Tags, Waypoints, Workflow, Wrench, X } from "../lib/icons";
 import { FADE_IN } from "../lib/fadeIn";
 import { Tip } from "../components/ui/tooltip";
+import { useActiveDeckKey } from "../lib/activeDeckKey";
 import { usePlayer, type DeckId } from "../lib/player";
 import { chipParts, parseQueryChips } from "../lib/queryChips";
 import { notifyFacetsChanged, useFacets } from "../lib/facets";
@@ -198,6 +199,7 @@ export default function Library() {
   const [soundCloudSummary, setSoundCloudSummary] = useState<SoundCloudSummary | null>(null);
   const [soundCloudReviewOpen, setSoundCloudReviewOpen] = useState(false);
   const { play, load: loadDeck } = usePlayer();
+  const { key: deckKey } = useActiveDeckKey();
   const auditionAt = useAuditionAt();
   const sessionPlays = useSessionPlays();
   const tableRef = useRef<TrackTableHandle>(null);
@@ -1165,6 +1167,7 @@ export default function Library() {
         <div className={cn("min-h-0 min-w-0 flex-1", inView && "invisible absolute inset-0")} inert={inView} aria-hidden={inView || undefined} data-library-table {...browse.bind}>
           <TrackTable
             ref={tableRef}
+            matchKey={deckKey}
             tracks={view}
             loading={loading}
             selectedId={selected?.track.id}

@@ -39,6 +39,10 @@ const KEY_PILL = "rounded-[5px] px-1.5 font-mono text-xs font-bold leading-[19px
 const KEY_PILL_SURE = "inline-block text-black/85 light:text-white";
 /** An uncertain key: the same box with a faint fill and line in the key's colour (as the facts row's chip), and a warning icon. */
 const KEY_PILL_UNSURE = "inline-flex items-center gap-1 align-middle";
+/** A key that mixes with the active deck's: a dashed line round the pill, 2 px off it, in the text colour so it reads on
+ *  every key colour. An outline, so no pill changes size or place. */
+const KEY_PILL_MATCH = "outline-dashed outline-[1.5px] outline-offset-2 outline-cm-text";
+export const KEY_MATCH_TITLE = "Ταιριάζει με το key του deck";
 
 /**
  * A track's key as a pill in the key's own colour (keyColor), or null when the track has no key the wheel knows (the caller
@@ -55,20 +59,23 @@ type KeyPillLook = {
   format?: KeyFormat; className?: string; title?: string;
   /** `title` in the app's tooltip, not the native one: for a pill that stands alone (a list's rows keep the native title). */
   tip?: boolean;
+  /** The key mixes with the active deck's key (a list's rows): the pill gets the dashed line. */
+  match?: boolean;
 };
 
 /** KeyPill for a key already resolved elsewhere (a recommendation carries its shown key and its uncertain mark). */
-export function KeyCodePill({ keyText, uncertain, format, className, title, tip }: KeyPillLook & { keyText?: string | null; uncertain?: boolean }) {
+export function KeyCodePill({ keyText, uncertain, format, className, title, tip, match }: KeyPillLook & { keyText?: string | null; uncertain?: boolean }) {
   const color = keyColor(formatKey(keyText));
   if (!color) return null;
   const code = formatKey(keyText, null, format);
+  if (match) title = title ? `${title} · ${KEY_MATCH_TITLE}` : KEY_MATCH_TITLE;
   if (!uncertain) {
-    const pill = <span data-key-pill="sure" style={{ backgroundColor: color }} title={tip ? undefined : title} className={cn(KEY_PILL, KEY_PILL_SURE, className)}>{code}</span>;
+    const pill = <span data-key-pill="sure" data-key-match={match || undefined} style={{ backgroundColor: color }} title={tip ? undefined : title} className={cn(KEY_PILL, KEY_PILL_SURE, match && KEY_PILL_MATCH, className)}>{code}</span>;
     return tip ? <Tip text={title}>{pill}</Tip> : pill;
   }
   return (
     <Tip text={title ? `${title} · ${UNCERTAIN_KEY_TITLE}` : UNCERTAIN_KEY_TITLE}>
-      <span data-key-pill="unsure" className={cn(KEY_PILL, KEY_PILL_UNSURE, className)}
+      <span data-key-pill="unsure" data-key-match={match || undefined} className={cn(KEY_PILL, KEY_PILL_UNSURE, match && KEY_PILL_MATCH, className)}
         style={{ color, backgroundColor: `color-mix(in oklch, ${color} 14%, transparent)`, boxShadow: `inset 0 0 0 1px color-mix(in oklch, ${color} 45%, transparent)` }}>
         {code}<CircleAlert aria-hidden="true" className="size-3 shrink-0" />
       </span>

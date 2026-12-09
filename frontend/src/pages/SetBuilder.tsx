@@ -67,6 +67,7 @@ import type { AppIcon as LucideIcon } from "../lib/icons";
 import { setKeyStats, formatSetBpmRange } from "../lib/setStats";
 import { ChevronDown, ChevronUp, Clock, Gauge, KeyRound, LibraryIcon, ListMusic, Maximize2, Minimize2, Play, Waypoints, X } from "../lib/icons";
 import { getPref, setPref, usePref } from "../lib/prefs";
+import { useActiveDeckKey } from "../lib/activeDeckKey";
 import { usePlayer, type DeckId } from "../lib/player";
 import { playbackContext } from "../lib/playbackAudio";
 import { isMixable } from "../lib/transitions/mixable";
@@ -207,6 +208,7 @@ export default function SetBuilder() {
   const [transitions, setTransitions] = useState<Record<string, SetTransition>>({});
   const [elsewhere, setElsewhere] = useState<CarriedTransition[]>([]);
   const { play, current: playerTrack, playingTrackId, load, slots, deckIsPlaying } = usePlayer();
+  const { key: deckKey } = useActiveDeckKey();
   // «Ρολόι βραδιάς»: the open set's plan (a per-device preference per set) and, while a deck plays one of its tracks, the drift.
   const [setClocks] = usePref("setClocks");
   const clockPlan = planFor(setClocks, loadedSetId === setId ? setId : null);
@@ -916,6 +918,7 @@ export default function SetBuilder() {
           <div className={`min-h-0 flex-1 ${BROWSE_FOCUS_CLASS}`} {...candidateBrowse.bind}>
             <TrackTable
               ref={candidatesRef}
+              matchKey={deckKey}
               tracks={sortedCandidates}
               sortKey={candidateSort?.key}
               sortDir={candidateSort?.dir}
