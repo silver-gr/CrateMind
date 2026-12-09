@@ -123,11 +123,17 @@ function GapList({ cells, name, onShow }: { cells: GapCell[]; name: (row: string
   );
 }
 
+/** The first LIST_SHOWN rows of a list, and a button for the rest the report sent. */
+export const LIST_SHOWN = 12;
+
 function TrackList({ tracks, detail, onOpen, empty }: { tracks: GapTrack[]; detail: (track: GapTrack) => ReactNode; onOpen: (id: number) => void; empty: string }) {
+  const [all, setAll] = useState(false);
   if (!tracks.length) return <p className="text-sm text-cm-muted">{empty}</p>;
+  const shown = all ? tracks : tracks.slice(0, LIST_SHOWN);
   return (
+    <>
     <ul className="divide-y divide-cm-border rounded-lg border border-cm-border">
-      {tracks.map(track => (
+      {shown.map(track => (
         <li key={track.id}>
           <button type="button" onClick={() => onOpen(track.id)} data-gap-track={track.id}
             className="flex w-full items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-cm-cyan/5 focus-visible:outline-2 focus-visible:outline-cm-cyan">
@@ -140,6 +146,12 @@ function TrackList({ tracks, detail, onOpen, empty }: { tracks: GapTrack[]; deta
         </li>
       ))}
     </ul>
+    {tracks.length > LIST_SHOWN && (
+      <Button size="xs" variant="ghost" className="mt-2" aria-expanded={all} onClick={() => setAll(value => !value)}>
+        {all ? "Λιγότερα" : `Όλα τα ${tracks.length}`}
+      </Button>
+    )}
+    </>
   );
 }
 
@@ -189,7 +201,7 @@ export function CollectionGapsReport({ report, query, onQuery, onOpenTrack, now 
           Key και tempo
         </SectionHeader>
         <p className="mb-3 text-sm text-cm-muted">
-          Πόσα tracks έχεις σε κάθε key και ζώνη tempo. Ένα BPM κάτω από 100 μετράει διπλό. Γεμάτο κελί: από {km.busy} tracks· κενό: έως {km.thin}, δίπλα σε αρμονικό γείτονα (±1 στον τροχό ή το σχετικό key) στο ίδιο tempo.
+          Πόσα tracks έχεις σε κάθε key και ζώνη tempo. Ένα BPM κάτω από 100 μετράει διπλό. Γεμάτο κελί: από {km.busy} tracks· κενό: έως {km.thin}, δίπλα σε γεμάτο κελί ή κελί που παίζεις πολύ, ένα βήμα πιο πέρα στον τροχό (8A: 7A, 9A) στο ίδιο tempo.
         </p>
         {tempoCols.length ? (
           <GapGrid label="Tracks ανά key και tempo" rows={keyRows} cols={tempoCols} cells={keyCells} query={query} report={report} onQuery={onQuery}

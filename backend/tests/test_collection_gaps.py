@@ -227,6 +227,7 @@ def test_the_busy_cell_is_played_most_and_its_thin_neighbour_is_a_gap(db):
     empty = _cell(report, "key_map", "7A", band)  # an empty neighbour is a gap too
     assert empty["count"] == 0 and empty["gap"]["row"] == "8A"
     assert _cell(report, "key_map", "8A", band + 1) is None  # tempo neighbours are not harmonic ones
+    assert _cell(report, "key_map", "8B", band) is None  # nor is the relative key (psytrance is nearly all minor)
 
 
 def test_the_report_follows_the_search(db):

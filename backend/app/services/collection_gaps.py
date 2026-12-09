@@ -16,10 +16,11 @@ Library's search to the cell (`tests/test_collection_gaps.py` compares each cell
 A cell is *played most* when it holds the plays of the last `PLAYED_DAYS` days that, taken from the most played cell
 down, make up half of them (at most `CORE_MAX` cells, each with at least `CORE_MIN_PLAYS`). A cell is a *gap* when it is
 thin (at most `thin` tracks) and a neighbour is busy (at least `busy` tracks) or played most (`gap_rule`). In the key
-map a cell's neighbours are its harmonic neighbours (one step round the wheel, the relative key) in the same tempo band,
-since a few BPM are a pitch-fader move and a key is not; in the energy map, the energy bands either side within the
+map a cell's neighbours are one step round the wheel on the same ring (8A: 7A and 9A) in the same tempo band, since a
+few BPM are a pitch-fader move and a key is not, and the relative key is left out (psytrance is nearly all minor, so
+every busy minor cell made its major twin a gap); in the energy map, the energy bands either side within the
 sub-genre. `busy` is the BUSY_QUANTILE of those cells' non-empty counts (at least BUSY_MIN), `thin` a quarter of it
-(at least THIN_MIN): on the owner's backup (611 playable tracks, 2026-12-08) busy 7, thin 1, 29 key gaps.
+(at least THIN_MIN): on the owner's backup (611 playable tracks, 2026-12-08) busy 7, thin 1.
 
 The lists: «Ξεχασμένα διαμάντια» are the approved and banger tracks not played for `GEM_DAYS` days or never
 (`GEM_QUERY`, the same tracks), banger first, then the ones played most before, then the longest unplayed;
@@ -283,9 +284,11 @@ def collection_gaps(session: Session, q: str = "", now: datetime | None = None) 
             energy_plays[(substyle, energy_band(energy))] += plays
 
     def key_neighbours(cell):
-        # Harmonic neighbours at the same tempo: a few BPM are a pitch-fader move, a key is not.
+        # Harmonic neighbours at the same tempo (a few BPM are a pitch-fader move, a key is not), one step round the
+        # wheel on the same ring: psytrance is nearly all minor, and with the relative key every busy minor cell made
+        # its major twin a gap (20 of 28 on the owner's backup).
         code, band = cell
-        return [(other, band) for other in camelot_neighbours(code)]
+        return [(other, band) for other in camelot_neighbours(code)[:2]]
 
     def energy_neighbours(cell):
         substyle, band = cell

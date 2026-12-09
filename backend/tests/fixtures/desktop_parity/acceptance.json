@@ -1328,6 +1328,16 @@
       "verification_owner": "Tasks 7/17",
       "acceptance": "Show stored tag frequencies and navigate to matching tracks."
     },
+    "/collection-gaps": {
+      "source": "frontend/src/pages/CollectionGaps.tsx",
+      "status": "retained",
+      "behaviors": [
+        "tracks",
+        "plays"
+      ],
+      "verification_owner": "collection_gaps",
+      "acceptance": "«Κενά συλλογής» view of the Library (old-style address redirects to it): playable tracks by key x tempo and energy x sub-genre, gaps, forgotten gems and most played tracks; read-only."
+    },
     "/phrase-finder": {
       "source": "frontend/src/pages/PhraseFinder.tsx",
       "status": "retained",

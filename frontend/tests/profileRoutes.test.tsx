@@ -50,7 +50,7 @@ describe("therapy route policy", () => {
     const dj = filterRoutes(NAV, python, "dj");
     expect(NAV.filter(n => !dj.includes(n)).map(n => n.to)).toEqual(["/tag-cloud"]);
     const therapy = filterRoutes(NAV, python, "therapy");
-    expect(NAV.filter(n => !therapy.includes(n)).map(n => n.to)).toEqual(["/key-harmony", "/phrase-finder"]);
+    expect(NAV.filter(n => !therapy.includes(n)).map(n => n.to)).toEqual(["/key-harmony", "/collection-gaps", "/phrase-finder"]);
   });
 
   test("visibleNavGroups filters items and sub-items and drops empty groups in order", () => {
