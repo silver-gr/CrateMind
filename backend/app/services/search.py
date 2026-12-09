@@ -44,7 +44,7 @@ _PROFILE_NUM = {
     "energy", "intensity", "darkness", "melody", "weirdness", "mixability",
     "confidence", "chaos_level", "tempo_bridge_score", "valence",
 }
-_TRACK_NUM = {"bpm", "year", "rating", "lufs", "plays", "duration"}
+_TRACK_NUM = {"bpm", "tempo", "year", "rating", "lufs", "plays", "duration"}
 
 # field alias -> (model, column, match_kind)
 _STR_FIELDS: dict[str, tuple[str, str, str]] = {
@@ -222,6 +222,28 @@ def _compile_track_num(session: Session, field: str, val: str):
             crit = _parse_numeric(col, val)
         # An unavailable BPM never matches a positive filter; negation includes
         # it, like negating a key filter, rather than dropping SQL NULL rows.
+        return func.coalesce(crit, False) if crit is not None else None
+    if field == "tempo":
+        # The BPM in the psy octave: doubled under 100 (a 72 BPM tag of a 144 track is 144), as «Κενά συλλογής» bins
+        # it (collection_gaps.fold_tempo). Whole numbers read as `bpm:` does: `tempo:140-144` is [139.5, 144.5),
+        # `tempo:220+` is 219.5 and up, `tempo:129-` under 129.5; decimals stay exact.
+        from .collection_gaps import FOLD_BELOW
+
+        col = _bpm_col()
+        tempo = case((col < FOLD_BELOW, col * 2), else_=col)
+        spec = val.strip()
+        whole = re.fullmatch(r"(\d+)-(\d+)", spec)
+        if whole:
+            lo, hi = sorted(map(int, whole.groups()))
+            crit = and_(tempo >= lo - 0.5, tempo < hi + 0.5)
+        elif re.fullmatch(r"\d+\+", spec):
+            crit = tempo >= int(spec[:-1]) - 0.5
+        elif re.fullmatch(r"\d+-", spec):
+            crit = tempo < int(spec[:-1]) + 0.5
+        elif re.fullmatch(r"\d+", spec):
+            crit = and_(tempo >= int(spec) - 0.5, tempo < int(spec) + 0.5)
+        else:
+            crit = _parse_numeric(tempo, spec)
         return func.coalesce(crit, False) if crit is not None else None
     if field == "lufs":
         single = re.fullmatch(r"-?\d+", val.strip())

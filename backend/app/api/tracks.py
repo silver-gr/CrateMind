@@ -244,6 +244,15 @@ def key_stats(q: str = "", session: Session = Depends(get_session)):
     return summarize_keys(session, q)
 
 
+@router.get("/collection-gaps")
+def collection_gaps(q: str = "", session: Session = Depends(get_session)):
+    """«Κενά συλλογής»: the playable tracks (of the search `q`, blank: all) by key x tempo band and energy band x
+    sub-genre, the gaps between them, and the forgotten and most played tracks. Read-only."""
+    from ..services.collection_gaps import collection_gaps as report
+
+    return report(session, q)
+
+
 @router.get("/structures")
 def get_structures(ids: str = Query(max_length=4000), session: Session = Depends(get_session)):
     """The sections of several tracks at once (`ids`: up to 300, comma-separated), for a list's mini
