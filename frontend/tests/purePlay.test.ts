@@ -6,7 +6,7 @@ import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { HANDOVER_S, HOLD_S, JUMP_S, mappedIndex } from "../src/lib/audio/purePlay";
-import { QUANTUM, addBuffers, makeProcessor, render, schedule, testTrack, type Proc } from "./purePlayHarness";
+import { QUANTUM, addBuffers, makeProcessor, render, schedule, send, testTrack, type Proc } from "./purePlayHarness";
 
 const VENDOR_SHA = "10b88bddd671f7e95ec09ab629b6d0a62a86ec4ec56c11e9d78de3675da720db";
 const SECONDS = 24;
@@ -221,6 +221,48 @@ describe("loops, cue jumps and a stop on the direct path", () => {
     const stop = startFrame(sr, stopAt), jump = Math.round(JUMP_S * sr);
     expect(l.subarray(stop + jump).every(v => v === 0)).toBe(true);
     expect(maxStep(l, stop - 4, stop + jump + 4)).toBeLessThan(maxStep(track(sr)[0]));
+  });
+  test("a cue jump that lands inside a loop wrap's fade fades out what is heard, with no click", async () => {
+    const src = track(sr)[0], limit = maxStep(src), jump = Math.round(JUMP_S * sr);
+    const loopStart = 5.9871, loopEnd = 6.2345;
+    const map = { off: offset(sr, 5.8, 1), loopS: loopStart * sr, loopE: loopEnd * sr };
+    // The first wrap after 1.3 s of output.
+    let wrap = Math.round(1.3 * sr);
+    while (mappedIndex(map, wrap) === mappedIndex(map, wrap - 1) + 1) wrap++;
+    for (const after of [8, 24, 48, 96]) {
+      const p = await deck(sr, true);
+      schedule(p, seg(5, 0.2));
+      const land = wrap + after;
+      const [l] = render(p, sr, 0, sr * 2, {
+        pure: () => 1,
+        before: at(p, [[sr, seg(5.8, 1, 1, { loopStart, loopEnd })], [land - 8000, seg(11.111, (land - 0.5) / sr)]]),
+      });
+      expect(maxStep(l, wrap - 4, land + jump + 4)).toBeLessThan(limit);
+      // Exact on the cue's line once its fade is over.
+      expect(mismatches(l, src, land + jump, 2 * sr, offset(sr, 11.111, (land - 0.5) / sr))).toBe(0);
+    }
+  });
+  test("buffers dropped while the deck plays (a load or an eject) decay from the last sample, never step to 0", async () => {
+    const src = track(sr)[0], off = offset(sr, 3, 0.2), jump = Math.round(JUMP_S * sr);
+    // The quantum boundary between 1 and 1.5 s where the sample just before it is loudest: the worst case.
+    let drop = sr;
+    for (let f = sr; f < 1.5 * sr; f += QUANTUM) if (Math.abs(src[f - 1 + off]) > Math.abs(src[drop - 1 + off])) drop = f;
+    expect(Math.abs(src[drop - 1 + off])).toBeGreaterThan(0.2);
+    const p = await deck(sr, true);
+    schedule(p, seg(3, 0.2));
+    // As StretchDeck.load(): halt (an inactive segment 15 ms ahead), then dropBuffers, both before the next quantum.
+    const [l] = render(p, sr, 0, sr * 2, {
+      pure: () => 1,
+      before: f => {
+        if (f !== drop) return;
+        schedule(p, { active: false, input: (drop + off) / sr + 0.015, outputTime: drop / sr + 0.015, loopStart: 0, loopEnd: 0 });
+        send(p, "dropBuffers");
+      },
+    });
+    expect(mismatches(l, src, startFrame(sr, 0.2), drop, off)).toBe(0);
+    // From the drop on, a slow decay (largest step 0.004 here); the old path stepped from the last sample straight to 0.
+    expect(maxStep(l, drop, drop + jump + 4)).toBeLessThan(0.01);
+    expect(l.subarray(drop + jump).every(v => v === 0)).toBe(true);
   });
   test("pause, then play again at rate 1: exact from the new anchor's first frame", async () => {
     const p = await deck(sr, true);
