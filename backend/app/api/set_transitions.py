@@ -11,14 +11,18 @@ from itertools import pairwise
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
 from ..db import get_session
 from ..models import DJSet, SetTrack, SetTransition, Track, TrackDJProfile
 from ..schemas import SetTransitionIn, SetTransitionOut
-from ..services import audit
+from ..services import audit, automix
 from ..services.recommender import effective_bpm, effective_key
+from ..services.set_reorder import summary
 from ..services.set_transitions import PairInput, ProfileHints, anchor_error, resolve_auto
+from ..services.sql_ids import ids_in
+from . import set_reorder as reorder_api
 from .sets import _ordered_tracks
 
 router = APIRouter(tags=["sets"])
@@ -171,3 +175,51 @@ def delete_transition(set_id: int, from_track_id: int, to_track_id: int,
     session.delete(row)
     session.commit()
     return {"removed": True}
+
+
+class AutomixRequest(BaseModel):
+    track_ids: list[int] = Field(max_length=automix.AUTOMIX_MAX)
+    sort: bool = False
+    profile: Literal["dj", "therapy"] = "dj"
+
+
+_NUMBERS = ("transitions", "key_known", "key_compatible", "jumps")
+
+
+@router.post("/transitions/auto")
+def auto_transitions(req: AutomixRequest, session: Session = Depends(get_session)):
+    """«Αυτόματη μίξη»: the «Αυτόματο» transition of each neighbouring pair of a track list (no set), optionally
+    re-ordered for flow (`services/automix.py`). Read-only: the list, its crate and every set stay as they are."""
+    dj = req.profile == "dj"
+    ids = list(dict.fromkeys(req.track_ids))
+    found = {t.id: t for t in session.exec(select(Track).where(ids_in(Track.id, ids))).all()}
+    tracks = [found[i] for i in ids if i in found and not found[i].missing]
+    usable = {t.id for t in tracks}
+    skipped = [i for i in ids if i not in usable]
+    if len(tracks) < 2:
+        raise HTTPException(422, "Χρειάζονται τουλάχιστον δύο κομμάτια με αρχείο.")
+    order = list(range(len(tracks)))
+    sorted_ = False
+    refused: str | None = None
+    before = after = None
+    if req.sort:
+        if len(tracks) > reorder_api.MAX_REORDER_ROWS:
+            refused = "too_many"
+        else:
+            with reorder_api._BUILD_LOCK:
+                problem, facts = reorder_api.build(session, tracks, dj)
+            bpms = [effective_bpm(t) for t in tracks]
+            # The search reads nothing: let the read transaction go before the CPU work, as order_proposal does.
+            session.close()
+            with reorder_api._SEARCH_LOCK:
+                order, sorted_ = automix.flow_order(problem, bpms)
+            given = list(range(len(tracks)))
+            first, last = summary(given, problem, facts), summary(order, problem, facts)
+            before = {k: first[k] for k in _NUMBERS}
+            after = {k: last[k] for k in _NUMBERS}
+            if not sorted_:
+                refused = "no_gain"
+    ordered = [tracks[i] for i in order]
+    transitions = [_out(session, 0, a, b, None, dj) for a, b in pairwise(ordered)]
+    return {"track_ids": [t.id for t in ordered], "skipped": skipped, "sorted": sorted_, "sort_refused": refused,
+            "before": before, "after": after, "transitions": transitions}

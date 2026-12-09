@@ -59,6 +59,8 @@ export interface TrackMenuContext {
   remove?(tracks: Track[]): void;
   /** «Γρήγορη προετοιμασία…»: the selection, one track at a time (pages/Prep.tsx). */
   prep?(tracks: Track[]): void;
+  /** «Αυτόματη μίξη…»: the selection as a mix, with no set made. */
+  automix?(tracks: Track[]): void;
 }
 
 export const MENU_REASONS = {
@@ -181,7 +183,7 @@ export function trackMenuEntries(track: Track, ctx: TrackMenuContext, placeItems
 
 /** Right-click on a checked row while two or more are checked: the menu acts on all of them, in table order. */
 export function selectionMenuEntries(tracks: Track[], ctx: TrackMenuContext): MenuEntry[] {
-  const { analyze, bpmMany, bulkEdit, clearSelection, exportRekordbox, prep, remove } = ctx;
+  const { analyze, automix, bpmMany, bulkEdit, clearSelection, exportRekordbox, prep, remove } = ctx;
   const withBpm = tracks.some(track => effectiveBpm(track) != null);
   const byHand = tracks.some(track => !!track.bpm_consensus_sources?.startsWith("manual:"));
   return tidy([
@@ -200,6 +202,7 @@ export function selectionMenuEntries(tracks: Track[], ctx: TrackMenuContext): Me
     },
     analyze && { type: "item", icon: Activity, label: "Ανάλυση BPM…", onSelect: () => analyze(tracks) },
     prep && { type: "item", icon: ListCheck, label: "Γρήγορη προετοιμασία…", onSelect: () => prep(tracks) },
+    automix && { type: "item", icon: Play, label: "Αυτόματη μίξη…", onSelect: () => automix(tracks) },
     SEPARATOR,
     { type: "item", icon: Copy, label: "Αντιγραφή λίστας", onSelect: () => ctx.copy(tracks.map(trackLine).join("\n")) },
     exportRekordbox && { type: "item", icon: Download, label: REKORDBOX_ITEM, onSelect: () => exportRekordbox(tracks) },

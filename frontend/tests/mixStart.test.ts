@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { MIX_MESSAGES, getMixSession, stopMixSession, dispatchMix, subscribeMix } from "../src/lib/mix/mixSession";
 import {
-  SECOND_PRESS_MS, afterSetMutation, createSecondPress, setMixState, shouldRequireSecondPress, startSetMix, startTransitionPreview,
+  SECOND_PRESS_MS, afterSetMutation, createSecondPress, setMixState, shouldRequireSecondPress, startListMix, startSetMix, startTransitionPreview,
 } from "../src/lib/mix/mixStart";
 import type { DeckId, DeckSlots } from "../src/lib/player";
 import { PRESETS } from "../src/lib/transitions/presets";
@@ -219,5 +219,37 @@ describe("Set Builder wiring", () => {
     expect(src.slice(panel)).not.toContain("{mixButton}");
     // «Σήμανση set ως παιγμένο» lives only in the set's menus now (the owner's choice of 2026-11-29).
     expect(src).not.toContain("Σήμανση set ως παιγμένο");
+  });
+});
+
+describe("startListMix («Αυτόματη μίξη»)", () => {
+  const loads = () => {
+    const calls: string[] = [];
+    const load = (deck: DeckId, t: Track, opts?: { play?: boolean; placed?: string }) => { calls.push(`${deck}:${t.id}:${opts?.play}:${opts?.placed}`); return true; };
+    return { calls, load };
+  };
+
+  test("loads B then A as a set mix loads them and starts a list session with no set", () => {
+    const { calls, load } = loads();
+    expect(startListMix({ load, mixer }, { title: "Επιλογή · 3 κομμάτια", tracks: [track(1), track(2), track(3)], transitions: [row], plain: false })).toBe(true);
+    expect(calls).toEqual(["B:2:false:deck", "A:1:true:deck"]);
+    const s = getMixSession();
+    expect(s).toMatchObject({ mode: "set", setId: null, setTitle: "Επιλογή · 3 κομμάτια", plain: false, status: "loading" });
+    expect(s.queue[0].transition).toEqual(row);
+  });
+
+  test("plain: true leaves every queue transition null though transitions were passed", () => {
+    const { load } = loads();
+    expect(startListMix({ load, mixer }, { title: "x", tracks: [track(1), track(2), track(3)], transitions: [row], plain: true })).toBe(true);
+    const s = getMixSession();
+    expect(s.plain).toBe(true);
+    expect(s.queue.every(q => q.transition === null)).toBe(true);
+  });
+
+  test("one track: false, nothing loaded, nothing started", () => {
+    const { calls, load } = loads();
+    expect(startListMix({ load, mixer }, { title: "x", tracks: [track(1)], transitions: [], plain: false })).toBe(false);
+    expect(calls).toEqual([]);
+    expect(getMixSession().status).toBe("idle");
   });
 });

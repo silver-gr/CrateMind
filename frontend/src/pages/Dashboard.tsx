@@ -2,6 +2,7 @@ import { RECENT_LIST_CAP } from "../lib/libraryLimit";
 import TrackTable from "../components/TrackTable";
 import { useTrackMenu } from "../lib/menus/useTrackMenu";
 import { crateDeleteLabel, crateMenuEntries, focusCrateDelete } from "../lib/menus/crateMenu";
+import { openAutomix } from "../lib/automix";
 import { ActionContextMenu } from "../components/ui/context-menu";
 import { sortTracks, type SortState } from "../lib/trackSort";
 import CompletenessSummary, { useCompletenessMetrics } from '../components/CompletenessSummary';
@@ -484,6 +485,7 @@ export default function Dashboard() {
     entries: (c: SavedSearch) => crateMenuEntries(c, {
       mainCrateId,
       open: crate => nav(libraryHref(crate.query)),
+      automix: crate => openAutomix({ kind: "crate", crate }),
       pin: crate => handlePinCrate(crate),
       toggleMain: crate => handleMainCrate(crate),
       exportRekordbox: crate => void exportForRekordbox({ crate_ids: [crate.id] }),

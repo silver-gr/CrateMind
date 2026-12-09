@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
+import AutomixDialog from "./AutomixDialog";
 import { deckTransportOf } from "../lib/mix/deckTransport";
 import { announceMix, runConductor, type Conductor } from "../lib/mix/mixSession";
 import { getMixer, setCrossfader, setDeckKeylock, setDeckPitch, setDeckRangePitch } from "../lib/mixer";
@@ -8,7 +9,8 @@ import { usePlayer } from "../lib/player";
 import { getPref } from "../lib/prefs";
 import { peekTrackStructure } from "../lib/trackStructureStore";
 
-/** Headless: drives the «Αναπαραγωγή ως μίξη» session (lib/mix/mixSession.ts) from the app shell, across routes. */
+/** Drives the «Αναπαραγωγή ως μίξη» session (lib/mix/mixSession.ts) from the app shell, across routes; renders only the
+ *  «Αυτόματη μίξη» dialog, which portals. */
 export default function MixConductor() {
   const { slots, load } = usePlayer();
   const slotsRef = useRef(slots);
@@ -42,7 +44,7 @@ export default function MixConductor() {
   useEffect(() => { conductor.current?.step(); }, [slots]);
 
   useEffect(() => (import.meta.env.DEV ? installMixCapture() : undefined), []);
-  return null;
+  return <AutomixDialog />;
 }
 
 declare global {

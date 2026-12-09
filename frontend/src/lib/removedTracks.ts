@@ -3,7 +3,7 @@
 import { forgetArtwork } from "../components/ui/Artwork";
 import { api } from "./api";
 import { forgetBeatGrids } from "./beatGrid";
-import { afterSetMutation } from "./mix/mixStart";
+import { afterSetMutation, dropFromListMix } from "./mix/mixStart";
 import { getMixSession } from "./mix/mixSession";
 import { forgetNextUp } from "./nextUp";
 import { forgetPrepTracks } from "./prepQueue";
@@ -24,6 +24,7 @@ export function forgetRemovedTracks(trackIds: readonly number[]): void {
   forgetGridMeasured(trackIds);
   forgetArtwork(trackIds);
   forgetNextUp(trackIds);
+  dropFromListMix(trackIds);
   forgetPrepTracks(trackIds);
 }
 

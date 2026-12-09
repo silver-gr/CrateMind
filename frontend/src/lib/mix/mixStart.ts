@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react";
 import type { DeckId, DeckSlots, LoadOptions } from "../player";
 import type { SetTransition } from "../transitions/types";
 import type { Track } from "../types";
-import { getMixSession, notifyMixSetChanged, startMixSession, subscribeMix, type MixSession } from "./mixSession";
+import { dispatchMix, getMixSession, notifyMixSetChanged, startMixSession, subscribeMix, type MixSession } from "./mixSession";
 
 /** A deck is playing a track outside the set, or a set mix is running (`session`): starting would replace it, so the
  *  button asks for a second press. */
@@ -64,12 +64,43 @@ export function startSetMix(
 ): void {
   const [first, second] = input.tracks;
   if (!first || !second) return;
-  deps.load("B", second, { play: false, placed: "deck" });
-  deps.load("A", first, { play: true, placed: "deck" });
+  loadPair(deps, first, second);
   startMixSession({
     mode: "set", setId: input.setId, setTitle: input.setTitle, tracks: input.tracks, transitions: input.transitions, startIndex: 0,
     restore: restoreOf(deps.mixer),
   });
+}
+
+/** The first pair of a mix: the second track on B (paused), then the first on A (playing). */
+function loadPair(deps: Pick<PreviewDeps, "load">, first: Track, second: Track): void {
+  deps.load("B", second, { play: false, placed: "deck" });
+  deps.load("A", first, { play: true, placed: "deck" });
+}
+
+/** «Αυτόματη μίξη»: a list (no saved set) on the two decks, as startSetMix loads it. False with fewer than two tracks. */
+export function startListMix(
+  deps: Pick<PreviewDeps, "load" | "mixer">,
+  input: { title: string; tracks: Track[]; transitions: SetTransition[]; plain: boolean },
+): boolean {
+  const [first, second] = input.tracks;
+  if (!first || !second) return false;
+  loadPair(deps, first, second);
+  startMixSession({
+    mode: "set", setId: null, setTitle: input.title, tracks: input.tracks, transitions: input.plain ? [] : input.transitions,
+    startIndex: 0, restore: restoreOf(deps.mixer), plain: input.plain,
+  });
+  return true;
+}
+
+/** A removal from the collection reaches a running list mix (its queue is its own; ids are given out again). */
+export function dropFromListMix(trackIds: readonly number[]): void {
+  const s = getMixSession();
+  if (s.mode !== "set" || s.setId !== null || s.status === "idle" || s.status === "stopping") return;
+  const gone = new Set(trackIds);
+  const rest = s.queue.slice(s.index);
+  if (!rest.some(q => gone.has(q.trackId))) return;
+  const kept = rest.filter(q => !gone.has(q.trackId));
+  dispatchMix({ type: "setChanged", tracks: kept.map(q => q.track), transitions: kept.flatMap(q => (q.transition ? [q.transition] : [])) });
 }
 
 /** The header button's state for one set: a running set session for it, one winding down (restoring key lock), or none. */
