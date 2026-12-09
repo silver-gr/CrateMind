@@ -179,7 +179,8 @@ def _build_app(profile: RuntimeProfile) -> FastAPI:
         from .api import (artists, backups, deck_rescue, djay, duplicates, export, export_folder, facets, history,
                           identity, library_removal,
                           llm_settings, names_decisions, names_status, recordings, replace_list, scan, searches,
-                          set_plan, set_transitions, sets, sound_families, tags, taste_conversions, tracks, traktor)
+                          set_plan, set_reorder, set_transitions, sets, sound_families, tags, taste_conversions,
+                          tracks, traktor)
 
         app = FastAPI(title="CrateMind", version="1.0.0-rc.3", lifespan=lifespan)
         app.state.runtime_profile = profile
@@ -202,7 +203,8 @@ def _build_app(profile: RuntimeProfile) -> FastAPI:
             app.include_router(legacy_import.router, prefix="/api")
             for method, path in DEFERRED_ROUTES:
                 app.add_api_route(path, unavailable, methods=[method])
-        for module in (scan, tracks, tags, facets, duplicates, sets, set_plan, set_transitions, searches, export, artists,
+        for module in (scan, tracks, tags, facets, duplicates, sets, set_plan, set_transitions, set_reorder, searches,
+                       export, artists,
                        identity, djay, history, recordings, deck_rescue, llm_settings, names_status, names_decisions,
                        taste_conversions, library_removal, backups, traktor, export_folder, replace_list,
                        sound_families):

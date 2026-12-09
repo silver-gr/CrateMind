@@ -346,6 +346,10 @@ def energy_target(ctx: Context, cand_energy: Optional[int], style: Optional[str]
     return band_of("energy", ctx.target_energy)
 
 
+# The status's quality prior in the rank score (a track's own, not the pair's: «Βελτίωση σειράς» takes it back out).
+STATUS_PRIOR = {"weapon": 12, "approved": 8, "testing": 2}
+
+
 def _signed(score: float, text: str) -> str:
     return ("- " if score < 0 else "+ ") + text
 
@@ -454,7 +458,7 @@ def _score(track: Track, prof: Optional[TrackDJProfile], ctx: Context,
 
     # status is a quality prior; the card's badge shows it, so it adds no reason line
     status = prof.personal_status if prof else "unknown"
-    score += {"weapon": 12, "approved": 8, "testing": 2}.get(status, 0)
+    score += STATUS_PRIOR.get(status, 0)
 
     # rank only, not the match: a role is the DJ's intent for the track, not musical fit between two tracks
     if ctx.need_bridge and bridge_role(prof, ctx.dj):
