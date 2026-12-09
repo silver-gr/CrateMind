@@ -1,6 +1,10 @@
 """The list's mini waveform: compaction of a hand-built CMWD v2 blob, and the read-only batch route."""
 import base64
+import importlib.util
+import json
 import os
+import shutil
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -112,4 +116,67 @@ def test_a_stored_waveform_of_an_older_file_version_or_a_missing_file_is_none(cl
     os.utime(first, ns=(1, 1))                    # the file changed since the waveform was stored
     assert client.get(f'/api/tracks/waveform-strips?ids={a}').json() == {str(a): None}
     first.unlink()                                # the file is away
+    assert client.get(f'/api/tracks/waveform-strips?ids={a}').json() == {str(a): None}
+
+
+TWINS = Path(__file__).parent / 'fixtures' / 'twins'
+VECTORS = json.loads((TWINS / 'wave_strip_vectors.json').read_text(encoding='utf-8'))
+
+
+def test_the_twin_vectors_are_what_their_script_writes():
+    spec = importlib.util.spec_from_file_location('make_wave_strip_vectors', TWINS / 'make_wave_strip_vectors.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert module.render() == (TWINS / 'wave_strip_vectors.json').read_text(encoding='utf-8')
+
+
+@pytest.mark.parametrize('case', VECTORS['cases'], ids=lambda c: c['name'])
+def test_compact_gives_the_twin_vectors(case):
+    """The frontend's decodeStrip reads the same strips (frontend/tests/waveStrip.test.ts)."""
+    duration, strip = ws.compact(base64.b64decode(case['blob']))
+    assert duration == case['duration']
+    assert base64.b64encode(strip).decode('ascii') == case['strip']
+    level, hue, sat = columns(strip)
+    assert (list(level), list(hue), list(sat)) == (case['level'], case['hue'], case['sat'])
+
+
+def test_a_blob_with_no_finite_positive_duration_is_none():
+    for duration in (float('nan'), float('inf'), 0.0, -1.0):
+        assert ws.compact(blob([1] * 10, [0] * 10, [0] * 10, [0] * 10, duration=duration)) is None
+
+
+def test_the_stored_file_is_where_the_detail_route_keeps_it(client):
+    assert ws._cache_file(7) == wf._cache_dir() / f'7-detail-v{wd.VERSION}.bin'
+
+
+def test_a_track_without_a_stored_file_never_reaches_the_music_or_creates_a_folder(client, tmp_path, monkeypatch):
+    from tests.test_audio import _add_track
+    folder = ws._cache_file(1).parent
+    if folder.exists():
+        shutil.rmtree(folder)
+    track = _add_track(str(tmp_path / 'away' / 'gone.wav'), 'wav')
+    monkeypatch.setattr(wd, '_resolve', lambda *args: pytest.fail('resolved the audio path'))
+    assert client.get(f'/api/tracks/waveform-strips?ids={track}').json() == {str(track): None}
+    assert not folder.exists()
+
+
+def test_a_passing_read_error_is_not_kept(client, stored, monkeypatch):
+    a, _, _ = stored
+    real = Path.read_bytes
+    failing = {'on': True}
+
+    def read_bytes(self):
+        if failing['on'] and self.name.endswith('.bin'):
+            raise OSError(24, 'Too many open files')
+        return real(self)
+    monkeypatch.setattr(Path, 'read_bytes', read_bytes)
+    assert client.get(f'/api/tracks/waveform-strips?ids={a}').json() == {str(a): None}
+    failing['on'] = False
+    assert client.get(f'/api/tracks/waveform-strips?ids={a}').json()[str(a)] is not None
+
+
+def test_a_stored_file_over_the_size_limit_is_never_read(client, stored, monkeypatch):
+    a, _, _ = stored
+    monkeypatch.setattr(wd, 'MAX_BYTES', wd.HEADER.size + 10)
+    monkeypatch.setattr(Path, 'read_bytes', lambda self: pytest.fail('read an oversized file'))
     assert client.get(f'/api/tracks/waveform-strips?ids={a}').json() == {str(a): None}

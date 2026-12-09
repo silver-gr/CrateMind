@@ -1,23 +1,49 @@
-import { useLayoutEffect, useRef, useState } from "react";
-import { renderStripRGBA, stripTime, type WaveStrip } from "../lib/waveStrip";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { hoverFraction, renderStripRGBA, stripTime, type WaveStrip } from "../lib/waveStrip";
 import { useWaveStrip } from "../lib/waveStripStore";
 import type { WavePaletteId } from "../lib/wavePalette";
 
-/** Rendered pixels per strip, by size and palette; a strip that is forgotten (a scan, a removal) takes its pixels with it. */
-const rendered = new WeakMap<WaveStrip, Map<string, Uint8ClampedArray<ArrayBuffer>>>();
+/** Rendered pixels of the strips drawn last, by size and palette. Bounded: the store keeps every strip for the app's run,
+ * and a strip's pixels at 2x are about 50 KiB, so only the most recently drawn are kept (a remount on scroll redraws
+ * from here; an older strip is rendered again, about a millisecond). */
+export const RENDERED_STRIPS = 240;
+const SIZES_PER_STRIP = 2;
+const rendered = new Map<WaveStrip, Map<string, Uint8ClampedArray<ArrayBuffer>>>();
 
 export function stripPixels(strip: WaveStrip, width: number, height: number, palette: WavePaletteId): Uint8ClampedArray<ArrayBuffer> {
   let sizes = rendered.get(strip);
-  if (!sizes) { sizes = new Map(); rendered.set(strip, sizes); }
+  if (sizes) rendered.delete(strip);   // moved to the newest end
+  else sizes = new Map();
+  rendered.set(strip, sizes);
+  if (rendered.size > RENDERED_STRIPS) rendered.delete(rendered.keys().next().value!);
   const key = `${width}x${height}:${palette}`;
   let pixels = sizes.get(key);
   if (!pixels) {
     pixels = renderStripRGBA(strip, width, height, palette);
-    if (sizes.size >= 4) sizes.delete(sizes.keys().next().value!);   // a resize leaves the older sizes behind
+    if (sizes.size >= SIZES_PER_STRIP) sizes.delete(sizes.keys().next().value!);   // a resize leaves the older size behind
     sizes.set(key, pixels);
   }
   return pixels;
 }
+
+/** How many strips have rendered pixels kept (for tests). */
+export const renderedStripCount = () => rendered.size;
+
+// The screen's pixel ratio, one listener for every cell: it changes when the window moves to another display or zooms.
+const ratio = () => (typeof window === "undefined" ? 1 : Math.min(3, Math.max(1, window.devicePixelRatio || 1)));
+function subscribeRatio(listener: () => void) {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return () => {};
+  let query: MediaQueryList | null = null;
+  const watch = () => {
+    query?.removeEventListener("change", changed);
+    query = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+    query.addEventListener("change", changed);
+  };
+  function changed() { watch(); listener(); }
+  watch();
+  return () => query?.removeEventListener("change", changed);
+}
+const usePixelRatio = () => useSyncExternalStore(subscribeRatio, ratio, () => 1);
 
 /**
  * «Κυματομορφή» in a Library row: the track's mini waveform on one small canvas, drawn once per size and palette.
@@ -32,23 +58,22 @@ export function WaveStripCell({ trackId, width, height = 26, palette }: { trackI
 function StripCanvas({ strip, width, height, palette }: { strip: WaveStrip; width: number; height: number; palette: WavePaletteId }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [hover, setHover] = useState<number | null>(null);
-  const cssWidth = Math.max(1, Math.round(width));
+  const dpr = usePixelRatio();
+  const cssWidth = Math.max(1, Math.round(width)), cssHeight = Math.max(1, Math.round(height));
   useLayoutEffect(() => {
     const target = canvas.current;
     const context = target?.getContext("2d");
     if (!target || !context) return;
-    const dpr = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
-    const w = Math.round(cssWidth * dpr), h = Math.round(height * dpr);
+    const w = Math.max(1, Math.round(cssWidth * dpr)), h = Math.max(1, Math.round(cssHeight * dpr));
     if (target.width !== w) target.width = w;
     if (target.height !== h) target.height = h;
     context.putImageData(new ImageData(stripPixels(strip, w, h, palette), w, h), 0, 0);
-  }, [strip, cssWidth, height, palette]);
+  }, [strip, cssWidth, cssHeight, palette, dpr]);
   return (
-    <div data-wave-strip className="relative" style={{ width: cssWidth, height }}
+    <div data-wave-strip className="relative" style={{ width: cssWidth, height: cssHeight }}
       onPointerMove={event => {
         if (event.pointerType === "touch") return;
-        const box = event.currentTarget.getBoundingClientRect();
-        setHover(box.width > 0 ? Math.max(0, Math.min(1, (event.clientX - box.left) / box.width)) : null);
+        setHover(hoverFraction(event.clientX, event.currentTarget.getBoundingClientRect()));
       }}
       onPointerLeave={() => setHover(null)}>
       <canvas ref={canvas} role="img" aria-label={`Κυματομορφή, ${stripTime(strip, 1)}`} className="block size-full" />

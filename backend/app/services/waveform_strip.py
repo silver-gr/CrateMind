@@ -16,13 +16,15 @@ Each column holds two bytes (so a strip is at most 240 bytes):
 from __future__ import annotations
 
 import base64
+import math
 from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
 
+from ..config import get_settings
 from . import waveform_detail as wd
-from .waveform import _cache_dir, _signature
+from .waveform import _signature
 
 COLUMNS = 120
 HUE_STEPS = 32
@@ -36,6 +38,8 @@ def compact(blob: bytes, columns: int = COLUMNS) -> tuple[float, bytes] | None:
         return None
     magic, version, _, _rate, _hop, _win, frames, duration, _digest = wd.HEADER.unpack_from(blob)
     if magic != wd.MAGIC or version != wd.VERSION or frames <= 0 or len(blob) != wd.HEADER.size + 5 * frames:
+        return None
+    if not (math.isfinite(duration) and duration > 0):   # NaN or Inf would fail the whole batch's JSON
         return None
     planes = np.frombuffer(blob, np.uint8, offset=wd.HEADER.size).reshape(5, frames).astype(np.float32) / np.float32(255)   # float32: the same bytes on real waveforms, half the time
     rms, red, green, blue = planes[0], planes[2], planes[3], planes[4]
@@ -68,21 +72,34 @@ def compact(blob: bytes, columns: int = COLUMNS) -> tuple[float, bytes] | None:
     return float(duration), out.tobytes()
 
 
+def _cache_file(track_id: int) -> Path:
+    """Where the detail route stores the track's waveform (`waveform._cache_dir`, without creating the folder: this is a
+    read-only route)."""
+    return get_settings().db_file.parent / 'cache' / 'waveforms' / f'{track_id}-detail-v{wd.VERSION}.bin'
+
+
 @lru_cache(maxsize=4096)
 def _stored(cache_path: str, mtime_ns: int, size: int, digest: bytes) -> tuple[float, bytes] | None:
-    """One stored file version, read and reduced once (a strip is a few hundred bytes; the file a few megabytes)."""
-    try:
-        blob = Path(cache_path).read_bytes()
-    except OSError:
-        return None
+    """One stored file version, read and reduced once (a strip is a few hundred bytes; the file a few megabytes).
+    A read error is raised, never cached, so a passing failure does not keep the strip blank."""
+    blob = Path(cache_path).read_bytes()
     if not wd._valid(blob, digest):
         return None
     return compact(blob)
 
 
 def strip_for(track_id: int, absolute_path: str | None) -> dict | None:
-    """The track's strip, or None: no stored detail waveform, or one that no longer matches the file as it is."""
+    """The track's strip, or None: no stored detail waveform, or one that no longer matches the file as it is.
+    The stored file is looked at first, so a track without one (most of a library) costs one local stat and never
+    touches the music volume."""
     if not absolute_path:
+        return None
+    cache = _cache_file(track_id)
+    try:
+        stat = cache.stat()
+    except OSError:
+        return None
+    if not wd.HEADER.size <= stat.st_size <= wd.MAX_BYTES:
         return None
     path = wd._resolve(absolute_path)
     if path is None:
@@ -90,11 +107,9 @@ def strip_for(track_id: int, absolute_path: str | None) -> dict | None:
     try:
         signature = _signature(path)
         digest = wd._digest(signature, wd._lead_in(path, signature))
-        cache = _cache_dir() / f'{track_id}-detail-v{wd.VERSION}.bin'
-        stat = cache.stat()
+        found = _stored(str(cache), stat.st_mtime_ns, stat.st_size, digest)
     except OSError:
         return None
-    found = _stored(str(cache), stat.st_mtime_ns, stat.st_size, digest)
     if found is None:
         return None
     duration, strip = found

@@ -18,7 +18,7 @@ export const HUE_STEPS = 32;
 export const SAT_STEPS = 7;
 
 export function decodeStrip(dto: WaveStripDto | null | undefined): WaveStrip | null {
-  if (!dto || typeof dto.strip !== "string" || !(dto.duration > 0)) return null;
+  if (!dto || typeof dto.strip !== "string" || !Number.isFinite(dto.duration) || !(dto.duration > 0)) return null;
   let raw: string;
   try { raw = atob(dto.strip); } catch { return null; }
   const columns = raw.length >> 1;
@@ -29,8 +29,9 @@ export function decodeStrip(dto: WaveStripDto | null | undefined): WaveStrip | n
 }
 
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
-/** `brightness` of overviewWaveform.ts and waveform_color.py: the level's dB on djay's two-slope scale. */
-function brightness(rms: number) {
+/** `brightness` of overviewWaveform.ts and waveform_color.py: the level's dB on djay's two-slope scale (compared with
+ * the Python one through backend/tests/fixtures/twins/wave_strip_vectors.json). */
+export function brightness(rms: number) {
   if (rms <= 0) return 0;
   const db = 20 * Math.log10(rms);
   return clamp(db < -36 ? .2 * (db + 50) / 14 : .2 + .8 * (db + 36) / 27);
@@ -52,7 +53,8 @@ export function stripColour(colourByte: number, level: number, palette: WavePale
  * The strip as RGBA pixels, `width` × `height` device pixels: one bar per pixel column, mirrored round the middle line,
  * its height the column's level against the track's loudest column (so every track uses its row's height), at least one
  * pixel where there is sound and nothing where there is silence. Colours are lifted (×1.6 on the dark screen) so a
- * 24 px strip reads as clearly as the deck's taller overview.
+ * 24 px strip reads as clearly as the deck's taller overview. A pixel narrower than a column shows the loudest column
+ * it covers, so a short drop or break never falls between two pixels.
  */
 export function renderStripRGBA(strip: WaveStrip, width: number, height: number, palette: WavePaletteId): Uint8ClampedArray<ArrayBuffer> {
   const w = Math.max(1, Math.floor(width)), h = Math.max(1, Math.floor(height));
@@ -64,13 +66,15 @@ export function renderStripRGBA(strip: WaveStrip, width: number, height: number,
   if (!top) return rgba;
   const half = h / 2, rgb: [number, number, number] = [0, 0, 0], lift = palette === "cratemind-light" ? 1 : 1.6;
   for (let x = 0; x < w; x++) {
-    const column = Math.min(n - 1, Math.floor((x + .5) * n / w));
+    const first = Math.min(n - 1, Math.floor(x * n / w)), end = Math.min(n, Math.max(first + 1, Math.floor((x + 1) * n / w)));
+    let column = first;
+    for (let c = first + 1; c < end; c++) if (strip.level[c] > strip.level[column]) column = c;
     const level = strip.level[column];
     if (!level) continue;
     stripColour(strip.colour[column], level, palette, rgb);
     const extent = Math.max(.5, half * level / top);
-    const first = Math.max(0, Math.floor(half - extent)), last = Math.min(h - 1, Math.ceil(half + extent) - 1);
-    for (let y = first; y <= last; y++) {
+    const low = Math.max(0, Math.floor(half - extent)), high = Math.min(h - 1, Math.ceil(half + extent) - 1);
+    for (let y = low; y <= high; y++) {
       // The bar's two outer rows are half-covered when its edge falls inside them, so a low bar is not a hard block.
       const cover = Math.min(1, extent - Math.abs(y + .5 - half) + .5);
       const index = (y * w + x) * 4;
@@ -85,4 +89,9 @@ export function renderStripRGBA(strip: WaveStrip, width: number, height: number,
 export function stripTime(strip: Pick<WaveStrip, "duration">, fraction: number): string {
   const s = Math.max(0, Math.round(clamp(fraction) * strip.duration));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/** Where the pointer is along a strip drawn in `box`: 0..1, or null for a box with no width. */
+export function hoverFraction(clientX: number, box: { left: number; width: number }): number | null {
+  return box.width > 0 ? clamp((clientX - box.left) / box.width) : null;
 }
