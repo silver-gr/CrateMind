@@ -20,6 +20,18 @@ export const clampZoom = (bars: number) =>
 /** Wheel / pinch (ctrl+wheel) zoom: scrolling down widens the view. */
 export const zoomByWheel = (bars: number, deltaY: number) => clampZoom(bars * Math.exp(deltaY * 0.002));
 
+/** The zoom slider's place, 0..1 on a log scale: 0 is 32 bars (widest), 1 is 2 bars, 0.5 is 8. */
+export const zoomToSlider = (bars: number) => Math.log(ZOOM_MAX_BARS / clampZoom(bars)) / Math.log(ZOOM_MAX_BARS / ZOOM_MIN_BARS);
+/** The zoom at a slider place (clamped to 0..1; not a number: the default). */
+export const sliderToZoom = (s: number) => Number.isFinite(s) ? clampZoom(ZOOM_MAX_BARS * (ZOOM_MIN_BARS / ZOOM_MAX_BARS) ** Math.max(0, Math.min(1, s))) : ZOOM_DEFAULT_BARS;
+/** The zoom in words: «8 bars», «5,7 bars» (one decimal, a Greek comma). */
+export function zoomText(bars: number): string {
+  const v = Math.round(clampZoom(bars) * 10) / 10;
+  return `${Number.isInteger(v) ? String(v) : v.toFixed(1).replace(".", ",")} bars`;
+}
+/** A WebKit pinch: the zoom at the gesture's start divided by its scale (spreading the fingers zooms in). */
+export const zoomByPinch = (startBars: number, scale: number) => clampZoom(Number.isFinite(scale) && scale > 0 ? startBars / scale : startBars);
+
 /**
  * Source pixels per second. The window is `bars` bars of the deck's pitched tempo, so its source span is
  * bars*240/bpm whatever the rate (bpm*rate cancels): beat spacing is the same on beatmatched decks and
@@ -87,6 +99,35 @@ export function tileDest(index: number, tileSec: number, position: number, centr
   const x0 = timeColumn(index * tileSec, position, centreDevX, pxPerSecDev);
   const x1 = timeColumn((index + 1) * tileSec, position, centreDevX, pxPerSecDev);
   return { x: x0, w: x1 - x0 };
+}
+
+/** One raster level of lane tiles: density (px per second), tile height and raster dpr, the parts of a tile's key that a zoom or a resize changes. */
+export interface TileLevel { density: number; height: number; dpr: number }
+/** The level to borrow stand-in tiles from while the present level loads: the last fully drawn one, when it differs. */
+export const standInLevel = (settled: TileLevel | null, now: TileLevel): TileLevel | null =>
+  settled && (settled.density !== now.density || settled.height !== now.height || settled.dpr !== now.dpr) ? settled : null;
+/** A missing tile needing more stand-in tiles than this gets none (a level far wider than the present one). */
+const STAND_IN_MAX = 64;
+/**
+ * Where to draw stand-in tiles while the present level's `missing` visible tiles load: `clip`, the missing tiles'
+ * rectangles (device px), and `tiles`, the indexes of the stand-in level (`fbTileSec` seconds a tile) that cover them,
+ * each with its rectangle at the present scale. Empty without a duration or a tile length.
+ */
+export function standInPlan(missing: readonly number[], tileSec: number, fbTileSec: number, position: number, centreDevX: number, pxPerSecDev: number, duration: number): { clip: { x: number; w: number }[]; tiles: { index: number; x: number; w: number }[] } {
+  const none = { clip: [], tiles: [] };
+  if (!(duration > 0 && tileSec > 0 && fbTileSec > 0)) return none;
+  const last = Math.max(0, Math.ceil(duration / fbTileSec) - 1);
+  const clip: { x: number; w: number }[] = [];
+  const indexes = new Set<number>();
+  for (const i of missing) {
+    clip.push(tileDest(i, tileSec, position, centreDevX, pxPerSecDev));
+    const lo = Math.max(0, Math.min(last, Math.floor(i * tileSec / fbTileSec)));
+    const hi = Math.max(0, Math.min(last, Math.ceil((i + 1) * tileSec / fbTileSec) - 1));
+    if (hi - lo + 1 > STAND_IN_MAX) return none;
+    for (let j = lo; j <= hi; j++) indexes.add(j);
+  }
+  const tiles = [...indexes].sort((a, b) => a - b).map(index => ({ index, ...tileDest(index, fbTileSec, position, centreDevX, pxPerSecDev) }));
+  return { clip, tiles };
 }
 
 /** The device-pixel column a track time is drawn in: tiles, beat lines, cues and the on-beat check all use it. */

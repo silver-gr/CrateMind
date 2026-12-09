@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "rea
 import { acquireDetailWaveform, type DetailWaveform } from "../lib/detailWaveform";
 import { BAR_LINE_GUESS_HINT, barLineUncertain, beatsInRange, downbeatAfter, type BeatGrid } from "../lib/beatGrid";
 import { useDownbeat } from "../lib/trackDownbeat";
-import { barLabelEvery, barLabelVisible, clampZoom, createVisualShift, evictLru, isOnBeat, isPhraseDownbeat, lanePress, loopBand, renderDensityTileRGBA, tileBytes, tileDensity, tileDest, tileKey, tileKeyPrefix, tileSeconds, tilesNeeded, timeColumn, viewPxPerSec, zoomByWheel, playheadShare, lanePointTime, TILE_WIDTH_PX, TILE_BYTE_CEILING, LOOP_BAND_FILL, LOOP_BAND_EDGE, LANE_DRAG_PX } from "../lib/deckScroll";
+import { barLabelEvery, barLabelVisible, clampZoom, createVisualShift, evictLru, isOnBeat, isPhraseDownbeat, lanePress, loopBand, renderDensityTileRGBA, tileBytes, tileDensity, tileDest, tileKey, tileKeyPrefix, tileSeconds, tilesNeeded, timeColumn, viewPxPerSec, zoomByWheel, zoomByPinch, playheadShare, lanePointTime, standInLevel, standInPlan, type TileLevel, TILE_WIDTH_PX, TILE_BYTE_CEILING, LOOP_BAND_FILL, LOOP_BAND_EDGE, LANE_DRAG_PX } from "../lib/deckScroll";
 import { DensityTileQueue, DENSITY_MIN_PPS, DENSITY_MAX_PPS, DENSITY_MAX_HEIGHT, type DensityRequest } from "../lib/waveformDensity";
 import { usePref, setPref } from "../lib/prefs";
 import { wavePaletteId } from "../lib/wavePalette";
@@ -94,6 +94,8 @@ export function DeckScrollWaveform({ trackId, revision, bpm, grid, cues, cueSlot
   const frameSoon = () => { eqLane.current.frame ||= requestAnimationFrame(() => { eqLane.current.frame = 0; latestDraw.current(); }); };
   const [detail, setDetail] = useState<{ id: number; data: DetailWaveform | null } | null>(null);
   const tiles = useRef(new Map<string, Tile>());
+  /** The last tile level whose visible tiles were all drawn: its tiles stand in while a new zoom level loads. */
+  const settled = useRef<TileLevel | null>(null);
   const densityQueue = useRef<DensityTileQueue | null>(null);
   const [densityStatus, setDensityStatus] = useState<"loading" | "error" | null>(null);
   const densityStatusRef = useRef<typeof densityStatus>(null);
@@ -258,7 +260,7 @@ export function DeckScrollWaveform({ trackId, revision, bpm, grid, cues, cueSlot
     }
     const tileSec = tileSeconds(density);
     const { visible, keep } = tilesNeeded(position, before, tileSec, data.duration, after);
-    const keepKeys = new Set<string>(), requests: DensityRequest[] = [], missingVisible: string[] = [];
+    const keepKeys = new Set<string>(), requests: DensityRequest[] = [], missingVisible: string[] = [], missingIdx: number[] = [];
     const track = live.current.trackId, selectedPalette = live.current.palette;
     const keyFor = (i: number) => tileKey(track, data.digestHex, selectedPalette, density, tileH, rasterDpr, i);
     const centreTile = Math.floor(position / tileSec);
@@ -288,14 +290,37 @@ export function DeckScrollWaveform({ trackId, revision, bpm, grid, cues, cueSlot
         }
       } else {
         requests.push({ key, trackId: track, detailDigest: data.digestHex, visible: isVisible, tileIndex: i, pixelsPerSecond: density, height: tileH, dpr: rasterDpr });
-        if (isVisible) missingVisible.push(key);
+        if (isVisible) { missingVisible.push(key); missingIdx.push(i); }
+      }
+    }
+    // While visible tiles of this level load (a new zoom), the last fully drawn level's tiles stand in, stretched to this
+    // scale and clipped to the missing tiles. They are touched as recently used but never kept from eviction, never recoloured.
+    const level: TileLevel = { density, height: tileH, dpr: rasterDpr };
+    let covered = false;
+    if (!missingIdx.length) settled.current = level;
+    else {
+      const from = standInLevel(settled.current, level);
+      const plan = from ? standInPlan(missingIdx, tileSec, tileSeconds(from.density), position, cx, pxView * dpr, data.duration) : null;
+      if (from && plan && plan.tiles.length) {
+        ctx.save(); ctx.beginPath();
+        for (const c of plan.clip) ctx.rect(c.x, 0, c.w, ctx.canvas.height);
+        ctx.clip();
+        covered = true;
+        for (const t of plan.tiles) {
+          const key = tileKey(track, data.digestHex, selectedPalette, from.density, from.height, from.dpr, t.index);
+          const tile = tiles.current.get(key);
+          if (!tile) { covered = false; continue; }
+          tiles.current.delete(key); tiles.current.set(key, tile);
+          if (t.w > 0) ctx.drawImage(tile.canvas, 0, 0, TILE_WIDTH_PX, from.height, t.x, 0, t.w, ctx.canvas.height);
+        }
+        ctx.restore();
       }
     }
     ctx.globalAlpha = 1;
     if (eqPainted) eqLane.current.painted = eqNow;
     for (const key of evictLru(tiles.current, keepKeys)) tiles.current.delete(key);
     densityQueue.current?.update(requests);
-    const status = missingVisible.length ? (missingVisible.some(key => densityQueue.current?.failed(key)) ? "error" : "loading") : null;
+    const status = missingVisible.length ? (missingVisible.some(key => densityQueue.current?.failed(key)) ? "error" : covered ? null : "loading") : null;
     if (status !== densityStatusRef.current) { densityStatusRef.current = status; setDensityStatus(status); }
   }
 
@@ -382,7 +407,8 @@ export function DeckScrollWaveform({ trackId, revision, bpm, grid, cues, cueSlot
   // Repaint when something other than the clock changed (paused deck, new grid / cues / zoom / data).
   useEffect(() => { draw(); });
 
-  // Wheel / trackpad pinch (ctrl+wheel) zoom, non-passive so the page does not scroll.
+  // Wheel / trackpad pinch (ctrl+wheel) zoom, non-passive so the page does not scroll. WebKit also sends its own pinch
+  // (gesture events; Chromium and WebView2 never do): the zoom at the gesture's start divided by its scale.
   useEffect(() => {
     const el = wrap.current;
     if (!el) return;
@@ -391,8 +417,20 @@ export function DeckScrollWaveform({ trackId, revision, bpm, grid, cues, cueSlot
       const d = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
       setPref("waveformZoomBars", zoomByWheel(live.current.zoomBars, e.ctrlKey ? d * 3 : d));
     };
+    let pinchStart: number | null = null;
+    const onGestureStart = (e: Event) => { e.preventDefault(); pinchStart = live.current.zoomBars; };
+    const onGestureChange = (e: Event) => { e.preventDefault(); pinchStart ??= live.current.zoomBars; setPref("waveformZoomBars", zoomByPinch(pinchStart, (e as Event & { scale: number }).scale)); };
+    const onGestureEnd = () => { pinchStart = null; };
     el.addEventListener("wheel", onWheel, { passive: false });
-    return () => el.removeEventListener("wheel", onWheel);
+    el.addEventListener("gesturestart", onGestureStart);
+    el.addEventListener("gesturechange", onGestureChange);
+    el.addEventListener("gestureend", onGestureEnd);
+    return () => {
+      el.removeEventListener("wheel", onWheel);
+      el.removeEventListener("gesturestart", onGestureStart);
+      el.removeEventListener("gesturechange", onGestureChange);
+      el.removeEventListener("gestureend", onGestureEnd);
+    };
   }, []);
 
   // One pointer surface: a click seeks to the pointed time (one seek, on a playing deck too), and a drag scrubs through
