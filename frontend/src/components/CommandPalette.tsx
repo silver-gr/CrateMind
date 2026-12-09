@@ -44,6 +44,7 @@ import {
   ChartLine,
   BookOpen,
   Boxes,
+  ChartGridDots,
   Clusters,
   CheckCircle2,
   Crosshair,
@@ -86,6 +87,7 @@ export const NAV = [
   // filter below still works on them.
   { to: "/energy-maps", label: "Χάρτες ενέργειας", icon: BarChart3, keywords: ["energy maps", "energy", "ενέργεια", "χάρτης", "συναίσθημα"] },
   { to: "/key-harmony", label: "Αρμονία", icon: KeyRound, keywords: ["key & harmony", "key", "harmony", "camelot", "τονικότητα", "κλειδί"] },
+  { to: "/collection-gaps", label: "Κενά συλλογής", icon: ChartGridDots, keywords: ["collection gaps", "κενά", "διαμάντια", "πολυπαιγμένα", "gems"] },
   { to: "/tag-cloud", label: "Ετικέτες", icon: Hash, keywords: ["tag cloud", "tags", "σύννεφο"] },
   { to: "/phrase-finder", label: "Δομή και φράσεις", icon: AudioWaveform, keywords: ["phrase finder", "phrase", "structure"] },
   { to: "/sound-families", label: "Οικογένειες ήχου", icon: Clusters, keywords: ["sound families", "families", "οικογένειες", "ήχος", "clusters", "ομάδες"] },

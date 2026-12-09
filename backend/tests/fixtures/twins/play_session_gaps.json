@@ -1,0 +1,42 @@
+{
+  "about": "Plays grouped into sessions: start order (then id), a new session when a play starts more than 30 minutes after the latest end so far. Read by backend/tests/test_collection_gaps.py (collection_gaps.session_index) and frontend/tests/collectionGaps.test.ts (groupSessions in lib/playHistory.ts). `sessions` lists each session's play ids, oldest session first.",
+  "gap_minutes": 30,
+  "cases": [
+    {
+      "name": "one evening, two decks overlapping",
+      "plays": [
+        {"id": 1, "track_id": 10, "played_at": "2026-11-20T21:00:00Z", "ended_at": "2026-11-20T21:07:00Z", "played_seconds": 420},
+        {"id": 2, "track_id": 11, "played_at": "2026-11-20T21:06:00Z", "ended_at": "2026-11-20T21:14:00Z", "played_seconds": 480},
+        {"id": 3, "track_id": 12, "played_at": "2026-11-20T21:13:30Z", "ended_at": "2026-11-20T21:20:00Z", "played_seconds": 390}
+      ],
+      "sessions": [[1, 2, 3]]
+    },
+    {
+      "name": "a break just over and just under the gap",
+      "plays": [
+        {"id": 4, "track_id": 10, "played_at": "2026-11-21T20:00:00Z", "ended_at": "2026-11-21T20:10:00Z", "played_seconds": 600},
+        {"id": 5, "track_id": 11, "played_at": "2026-11-21T20:40:00Z", "ended_at": "2026-11-21T20:45:00Z", "played_seconds": 300},
+        {"id": 6, "track_id": 10, "played_at": "2026-11-21T21:15:01Z", "ended_at": "2026-11-21T21:20:00Z", "played_seconds": 299}
+      ],
+      "sessions": [[4, 5], [6]]
+    },
+    {
+      "name": "no end time: the seconds heard give it, and a long first play holds the session open",
+      "plays": [
+        {"id": 9, "track_id": 20, "played_at": "2026-11-22T18:00:00Z", "ended_at": null, "played_seconds": 3600},
+        {"id": 7, "track_id": 21, "played_at": "2026-11-22T18:10:00Z", "ended_at": "2026-11-22T18:12:00Z", "played_seconds": 120},
+        {"id": 8, "track_id": 22, "played_at": "2026-11-22T19:30:01Z", "ended_at": null, "played_seconds": null}
+      ],
+      "sessions": [[9, 7], [8]]
+    },
+    {
+      "name": "same start: the lower id first, and plays given out of order",
+      "plays": [
+        {"id": 31, "track_id": 1, "played_at": "2026-11-23T10:00:00Z", "ended_at": "2026-11-23T10:05:00Z", "played_seconds": 300},
+        {"id": 30, "track_id": 2, "played_at": "2026-11-23T10:00:00Z", "ended_at": "2026-11-23T10:04:00Z", "played_seconds": 240},
+        {"id": 29, "track_id": 3, "played_at": "2026-11-24T10:00:00Z", "ended_at": "2026-11-24T10:04:00Z", "played_seconds": 240}
+      ],
+      "sessions": [[30, 31], [29]]
+    }
+  ]
+}

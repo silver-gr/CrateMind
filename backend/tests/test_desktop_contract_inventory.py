@@ -27,7 +27,7 @@ def test_approved_routes_screens_guards_and_oracles_have_acceptance_owners():
     report = inventory.validate_inventory(*documents())
     assert report == {
         "baseline_routes": 104, "retained_routes": 93, "deferred_routes": 11,
-        "planned_routes": 9, "screens": 28,
+        "planned_routes": 9, "screens": 29,
         "behavioral_parity": "not established by inventory",
     }
 
@@ -205,7 +205,7 @@ def test_playback_loudness_is_a_separately_owned_followup_for_both_profiles(prof
                               "DELETE /api/facets/{str}", "POST /api/facets/{str}/values",
                               "POST /api/facets/values/{str}", "DELETE /api/facets/values/{str}",
                               "POST /api/facets/presets/{str}", "GET /api/facets/counts",
-                              "GET /api/tracks/folders", "POST /api/recommend",
+                              "GET /api/tracks/folders", "GET /api/tracks/collection-gaps", "POST /api/recommend",
                               "POST /api/tracks/{str}/bpm", "DELETE /api/tracks/{str}/bpm",
                               "GET /api/sets/{str}/transitions", "POST /api/sets/{str}/transitions",
                               "DELETE /api/sets/{str}/transitions/{str}/{str}",
@@ -261,7 +261,7 @@ def test_playback_loudness_is_a_separately_owned_followup_for_both_profiles(prof
         "analysis_stop", "set_story", "set_reorder",
         "automatic_links", "llm_settings", "artist_research_stop", "names_show", "names_decisions",
         "search_suggestions",
-        "measured_facts", "taste_conversions", "scan_stop", "analysis_pending", "library_removal", "backup_restore",
+        "measured_facts", "collection_gaps", "taste_conversions", "scan_stop", "analysis_pending", "library_removal", "backup_restore",
         "traktor_import", "bulk_edit_undo", "manual_key",
         "export_folder", "sound_similarity", "replace_list",
         "rating_hints",

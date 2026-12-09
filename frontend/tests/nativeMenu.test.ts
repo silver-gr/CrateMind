@@ -34,10 +34,11 @@ describe("native «Οθόνες» menu", () => {
   });
 
   test("the profile's views of «Αρχεία» follow «Αρχεία», by their old addresses and full names", () => {
-    expect(menuScreens(groups, libraryViews("dj")).slice(1, 9)).toEqual([
+    expect(menuScreens(groups, libraryViews("dj")).slice(1, 10)).toEqual([
       { route: "library", label: "Αρχεία" },
       { route: "energy-maps", label: "Χάρτες ενέργειας" },
       { route: "key-harmony", label: "Αρμονία" },
+      { route: "collection-gaps", label: "Κενά συλλογής" },
       { route: "phrase-finder", label: "Δομή και φράσεις" },
       { route: "sound-families", label: "Οικογένειες ήχου" },
       { route: "dj-stats", label: "Στατιστικά DJ" },

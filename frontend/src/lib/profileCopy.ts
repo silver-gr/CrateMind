@@ -54,6 +54,10 @@ export function libraryPresets(profile: LibraryProfile = getPref("libraryProfile
       { label: "Για κλείσιμο", q: "role:closer" },
       { label: "Χωρίς play 30η", q: "not_recent:30" },
       { label: "Ξεχασμένα εγκεκριμένα", q: "status:approved not_recent:90" },
+      // «Κενά συλλογής»'s two lists: exactly its gems (GEM_QUERY in backend/app/services/collection_gaps.py), and the
+      // tracks played most lately (plays of all time, any status: near its «Πολυπαιγμένα», not the same list, so not its name).
+      { label: "Ξεχασμένα διαμάντια", q: "status:approved,weapon not_recent:90 -missing" },
+      { label: "Παίζονται συχνά", q: "played_recently:90 plays:3+ sort:-plays" },
       { label: "Αποσυρμένα για ξανά", q: "status:retired not_recent:180" },
       { label: "Δεν παίχτηκαν ποτέ", q: "never_played" },
       {

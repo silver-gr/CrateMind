@@ -88,6 +88,8 @@ export {
   IconStack2 as Layers,
   IconCrown as Crown,
   IconGrid3x3 as Grid3x3,
+  IconChartGridDots as ChartGridDots,
+  IconDiamond as Diamond,
   IconVectorSpline as Spline,
   IconFilter as Filter,
   IconRefresh as RefreshCw,

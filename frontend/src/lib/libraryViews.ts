@@ -1,10 +1,10 @@
-import { AudioWaveform, BarChart3, Boxes, ChartLine, Clusters, Hash, KeyRound, Pencil, Replace } from "./icons";
+import { AudioWaveform, BarChart3, Boxes, ChartGridDots, ChartLine, Clusters, Hash, KeyRound, Pencil, Replace } from "./icons";
 import { energyMapTitle } from "./energyMapAxes";
 import type { LibraryProfile } from "./prefs";
 import type { Track } from "./types";
 
 /** The screens that live inside the Library, drawn in the place of its track table (`/library?view=<id>`). */
-export type LibraryViewId = "energy" | "key" | "tags" | "phrases" | "families" | "stats" | "names" | "duplicates" | "replace";
+export type LibraryViewId = "energy" | "key" | "gaps" | "tags" | "phrases" | "families" | "stats" | "names" | "duplicates" | "replace";
 
 export interface LibraryViewInfo {
   id: LibraryViewId;
@@ -25,6 +25,7 @@ export const TABLE_VIEW_LABEL = "Tracks";
 const VIEWS: readonly LibraryViewInfo[] = [
   { id: "energy", label: "Χάρτες ενέργειας", short: "Ενέργεια", icon: BarChart3, route: "/energy-maps", usesQuery: true },
   { id: "key", label: "Αρμονία", short: "Αρμονία", icon: KeyRound, route: "/key-harmony", usesQuery: true },
+  { id: "gaps", label: "Κενά συλλογής", short: "Κενά", icon: ChartGridDots, route: "/collection-gaps", usesQuery: true },
   { id: "tags", label: "Ετικέτες", short: "Ετικέτες", icon: Hash, route: "/tag-cloud", usesQuery: true },
   { id: "phrases", label: "Δομή και φράσεις", short: "Δομή", icon: AudioWaveform, route: "/phrase-finder", usesQuery: true },
   // «Οικογένειες ήχου» (lib/soundFamilies.ts): its counts are the whole library's, and with a search it says how many of
@@ -40,7 +41,7 @@ const VIEWS: readonly LibraryViewInfo[] = [
 /** Which views each library profile has, in the switcher's order. In the DJ profile the tags stay the «Ετικέτες» drawer;
  *  «Στατιστικά DJ» reads the DJ profile's energy bands, so therapy has no such view. */
 const PROFILE_VIEWS: Record<LibraryProfile, readonly LibraryViewId[]> = {
-  dj: ["energy", "key", "phrases", "families", "stats", "names", "duplicates", "replace"],
+  dj: ["energy", "key", "gaps", "phrases", "families", "stats", "names", "duplicates", "replace"],
   therapy: ["energy", "tags", "families", "names", "duplicates", "replace"],
 };
 

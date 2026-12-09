@@ -7,6 +7,7 @@ import type { LibraryViewId, LibraryViewProps } from "../../lib/libraryViews";
 const BODY: Record<LibraryViewId, LazyExoticComponent<ComponentType<LibraryViewProps>>> = {
   energy: lazy(() => import("../../pages/EnergyMaps")),
   key: lazy(() => import("../../pages/KeyHarmony")),
+  gaps: lazy(() => import("../../pages/CollectionGaps")),
   tags: lazy(() => import("../../pages/TagCloud")),
   phrases: lazy(() => import("../../pages/PhraseFinder")),
   families: lazy(() => import("../../pages/SoundFamilies")),
