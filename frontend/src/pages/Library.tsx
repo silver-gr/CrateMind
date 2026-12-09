@@ -53,6 +53,7 @@ import { getPref, isLibraryPanelTab, setPref, usePref } from "../lib/prefs";
 import { toggleToolbarTab } from "../lib/libraryToolbar";
 import { facetTokenActive, toggleFieldValue } from "../lib/queryGrammar";
 import { applyPick, librarySuggestions, trackEntries } from "../lib/searchSuggest";
+import { askSuggestion } from "../lib/askLibrary";
 import { useArtistNames, useSearchSuggest } from "../lib/useSearchSuggest";
 import { SuggestionsAnchor } from "../components/SearchSuggestions";
 import { mapMenu } from "../lib/menus/entries";
@@ -540,8 +541,14 @@ export default function Library() {
   // Suggestions under the search: artists (one light read of names on the field's first focus) and tracks (the blank list
   // already in memory, indexed once per rows array). They never fetch the blank list, and a keystroke only scans what is here.
   const artistNames = useArtistNames();
+  // «Ρώτα τη συλλογή» (DJ profile): a phrase of plain words, or anything after «?», is also offered read into the
+  // search language as the list's first row («Κατάλαβα: …»); only a pick runs it.
   const suggest = useSearchSuggest({
-    compute: (value, caret) => librarySuggestions(value, caret, artistNames.entries, trackEntries(blankList()?.rows ?? null)),
+    compute: (value, caret) => {
+      const listed = librarySuggestions(value, caret, artistNames.entries, trackEntries(blankList()?.rows ?? null));
+      const ask = isDj ? askSuggestion(value, artistNames.entries) : null;
+      return ask ? [ask, ...listed] : listed;
+    },
     onFocus: () => { artistNames.request(); trackEntries(blankList()?.rows ?? null); },
     onPick: pick => {
       const next = applyPick(query, pick);

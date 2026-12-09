@@ -23,6 +23,7 @@ export {
   IconArchive as Archive,
   IconSettings as SettingsIcon,
   IconSearch as Search,
+  IconMessageQuestion as MessageQuestion,
   IconPlayerPlay as Play,
   IconPlayerPause as Pause,
   IconPlayerPauseFilled as PauseFilled,
