@@ -99,6 +99,18 @@ export interface Prefs {
   visualsScene: VisualsScene; // «Οπτικά»: the scene the full-window visuals show (lib/visuals.ts)
   visualsTrackNames: boolean; // «Οπτικά»: a new track's name shows for a few seconds over the visuals
   purePlay: boolean; // «Καθαρή αναπαραγωγή στο 0%»: at rate exactly 1 the two-deck engine plays the decoded samples, not the stretcher (lib/audio/purePlay.ts)
+  waveformSections: boolean; // «Χρώματα στα μέρη του κομματιού»: a coloured strip marks each measured part on the deck lanes and seek overviews (lib/sectionSpans.ts)
+  waveformPlayhead: "center" | "third" | "quarter"; // «Θέση playhead»: where the playhead stands on the deck lanes (lib/deckScroll.ts playheadShare)
+  phraseMeter: boolean; // «Μετρητής φράσεων»: a strip under the decks' facts row with each deck's part, its bar in it, and «Sync φράσης» (components/PhraseMeterStrip.tsx)
+  preTrigger: boolean; // «Ενέργειες στο τέλος του μέρους»: a jump, a pause, a section loop or a start can be queued for the end of the playing part (lib/preTriggerStore.ts)
+  preTriggerShiftPad: boolean; // «Shift + cue pad: άλμα στο τέλος του μέρους»: on the controller, Shift + a cue pad queues the jump instead of deleting the cue (lib/midi.ts)
+  cuePreDrop: "0" | "4" | "8" | "16"; // «Cue πριν το drop»: bars before the bass returns for the suggested cue of pad 7 (lib/trackStructure.ts cueRulesFrom)
+  cuePointsOff: ("first-bass" | "break" | "pre-drop" | "last-bass")[]; // «Σημεία που προτείνονται»: the suggested cue points switched off; empty = all four
+  filterFxA: "none" | "echo" | "reverb"; // «FILTER με εφέ», Deck A: the FILTER knob also brings in this effect (lib/filterFx.ts)
+  filterFxB: "none" | "echo" | "reverb"; // the same for Deck B
+  oscOut: boolean; // Settings › «Σύστημα» › «Έξοδος OSC»: the decks' state goes out as OSC over UDP to this computer only (lib/useOscOut.ts)
+  oscPort: number; // its UDP port, 1024..65535
+  analyzeOnLoad: boolean; // «Ανάλυση στη φόρτωση»: a track never analysed is analysed when it is loaded on a deck (lib/useAnalyzeOnLoad.ts)
 }
 
 /** One set's «Ρολόι βραδιάς» plan: "HH:MM" start, optional "HH:MM" slot end, the overlap of each mix in seconds. */
@@ -169,6 +181,18 @@ export const DEFAULT_PREFS: Prefs = {
   visualsTrackNames: true,
   purePlay: false,
   mixPointHelper: false,
+  waveformSections: true,
+  waveformPlayhead: "center",
+  phraseMeter: false,
+  preTrigger: false,
+  preTriggerShiftPad: false,
+  cuePreDrop: "8",
+  cuePointsOff: [],
+  filterFxA: "none",
+  filterFxB: "none",
+  oscOut: false,
+  oscPort: 9000,
+  analyzeOnLoad: false,
 };
 
 /**
