@@ -49,6 +49,9 @@ const inStructure: TrackStructure = {
 };
 const inc = (position = IN_ANCHOR, over: Partial<MixDeck> = {}): MixDeck => ({ grid: inGrid, bpm: 150, position, duration: at(120), structure: inStructure, ...over });
 
+// The same playing track with no closing part: its last main section runs to the end.
+const noOutro: TrackStructure = { ...outStructure, sections: [...outStructure.sections.slice(0, 3), section(OUT_BAR, 64, 48, true)] };
+
 const plan = (p: ReturnType<typeof mixPlan>): MixPlan => { if (typeof p === "string") throw new Error(`no plan: ${p}`); return p; };
 
 describe("the incoming deck's drop and the playing deck's lines", () => {
@@ -71,13 +74,36 @@ describe("the incoming deck's drop and the playing deck's lines", () => {
     expect(outgoingTargets(outStructure, outGrid, 56.25 * OUT_BAR, 112 * OUT_BAR).map(t => Math.round(t.time / OUT_BAR))).toContain(56);
     expect(outgoingTargets(outStructure, outGrid, 57.5 * OUT_BAR, 112 * OUT_BAR).map(t => Math.round(t.time / OUT_BAR))).not.toContain(56);
   });
-  test("a drop with a pickup before bar 1 never snaps before 0:00", () => {
+  test("a drop with a pickup before bar 1 keeps its own beat, and never snaps before 0:00", () => {
     const pickup = steady(150, 1.4);   // a beat is 0.4 s, bar 1 at 1.4 s; the bass comes in at 0.2 s, three beats before it
     const early = { ...inStructure, sections: [{ start_s: 0.2, beats: 256, bass: true, level: 0.8 }], anchors: [0.2], phrases: [] };
-    expect(incomingDrop(early, pickup)).toEqual({ time: 1.4, kind: "bass" });
+    expect(incomingDrop(early, pickup)).toMatchObject({ kind: "bass" });
+    expect(incomingDrop(early, pickup)!.time).toBeCloseTo(0.2);
     const cue = cueForDrop(out(90), inc(0, { grid: pickup, structure: early }), 1);
     expect(cue).toMatchObject({ leadBars: 0 });
-    if (typeof cue !== "string") expect(cue.cue).toBeCloseTo(1.4);
+    if (typeof cue !== "string") expect(cue.cue).toBeCloseTo(0.2);
+    // Within half a beat of a bar line before 0:00 (bar 1 at -0.1 s), it takes the beat at or after it.
+    const before = steady(150, -0.1);
+    expect(incomingDrop({ ...early, sections: [{ start_s: 0.05, beats: 256, bass: true, level: 0.8 }] }, before).time).toBeCloseTo(0.3);
+  });
+  test("a bar line that is a guess moves nothing: a point off the bar lines keeps its measured beat", () => {
+    // The same beats with the bar line 1, 2 or 3 beats off (Sync trusts the beats, not which one is the 1).
+    const base = plan(mixPlan(out(50), inc(), 1));
+    for (const k of [1, 2, 3]) {
+      const offIn = steady(150, IN_ANCHOR + k * 0.4);
+      expect(incomingDrop(inStructure, offIn)!.time).toBeCloseTo(at(40));
+      const p = plan(mixPlan(out(50), inc(IN_ANCHOR, { grid: offIn }), 1));
+      expect(p.pressAt).toBeCloseTo(base.pressAt);
+      expect(p.target.time).toBeCloseTo(base.target.time);
+      const offOut = steady(150, k * 0.4);
+      const targets = outgoingTargets(outStructure, offOut, 50 * OUT_BAR, 112 * OUT_BAR);
+      // The closing part and every phrase line ahead stay where they were measured; none is dropped.
+      expect(targets.map(t => Math.round(t.time / OUT_BAR * 100) / 100)).toEqual([96, 56, 64, 72, 80, 88, 96, 104]);
+      const q = plan(mixPlan(out(50, { grid: offOut }), inc(), 1));
+      expect(q.target).toMatchObject({ kind: "outro" });
+      expect(q.target.time).toBeCloseTo(96 * OUT_BAR);
+      expect(q.pressAt).toBeCloseTo(base.pressAt);
+    }
   });
 });
 
@@ -113,7 +139,8 @@ describe("when to press play", () => {
       if (countdown(p.beatsToPress).count === "τώρα") seen = true;
     }
     expect(seen).toBe(true);
-    expect(countdown(plan(mixPlan(out(95.8), cued, 1)).beatsToPress)).toMatchObject({ count: "1", unit: "beat", tone: "now" });
+    expect(countdown(plan(mixPlan(out(95.7), cued, 1)).beatsToPress)).toMatchObject({ count: "2", unit: "beats", tone: "now" });
+    expect(countdown(plan(mixPlan(out(95.8), cued, 1)).beatsToPress)).toMatchObject({ count: "τώρα", tone: "now" });
     // More than a beat late: no line left before the end.
     expect(mixPlan(out(96.3), cued, 1)).toBe("no-target");
   });
@@ -177,7 +204,7 @@ describe("nothing to count, and why", () => {
     expect(mixPointWhyText("past-drop", "A", "B")).toContain("Cue για drop");
   });
   test("every reason has Greek words naming the decks", () => {
-    for (const why of ["grid-out", "grid-in", "structure-out", "structure-in", "loading", "sync", "transition", "no-drop", "past-drop", "no-target"] as const) {
+    for (const why of ["grid-out", "grid-in", "structure-out", "structure-in", "loading", "sync", "out-fallback", "loop", "transition", "no-drop", "past-drop", "no-target"] as const) {
       const text = mixPointWhyText(why, "A", "B");
       expect(text).toMatch(/[α-ωά-ώ]/);
       expect(text).not.toMatch(/grid-|structure-|no-|past-/);
@@ -212,6 +239,22 @@ describe("«Cue για drop»", () => {
     if (typeof cueForDrop(out(90), inc(), 1) !== "string") expect((cueForDrop(out(90), inc(), 1) as { cue: number }).cue).toBeCloseTo(at(40));
     expect(cueForDrop(out(95.5), inc(), 1)).toBe("no-target");
   });
+  test("the countdown keeps to the line the cue was placed for, while the deck stands on that cue", () => {
+    // On a phrase line with no closing part ahead: the cue skips the lines under 16 bars ahead and places 8 bars before the
+    // drop for the line at 88 (press on the line at 80). Without the aim the countdown would take the line at 80 (press now).
+    const cue = cueForDrop(out(72, { structure: noOutro }), inc(), 1);
+    expect(cue).toMatchObject({ leadBars: 8, target: { time: 88 * OUT_BAR, kind: "phrase" } });
+    if (typeof cue === "string") throw new Error(cue);
+    const free = plan(mixPlan(out(72, { structure: noOutro }), inc(cue.cue), 1));
+    expect(countdown(free.beatsToPress).count).toBe("τώρα");
+    const aim = { cue: cue.cue, target: cue.target.time };
+    const kept = plan(mixPlan(out(72, { structure: noOutro }), inc(cue.cue), 1, aim));
+    expect(kept.target.time).toBeCloseTo(88 * OUT_BAR);
+    expect(kept.pressAt).toBeCloseTo(cue.pressAt);
+    expect(countdown(kept.beatsToPress)).toMatchObject({ count: "8", unit: "bars" });
+    // Moved off the cue, the aim no longer holds.
+    expect(plan(mixPlan(out(72, { structure: noOutro }), inc(cue.cue + 0.4), 1, aim)).target.time).toBeCloseTo(80 * OUT_BAR);
+  });
 });
 
 describe("the countdown's words", () => {
@@ -221,7 +264,10 @@ describe("the countdown's words", () => {
     expect(countdown(16)).toMatchObject({ count: "4", unit: "bars", tone: "soon" });
     expect(countdown(5)).toMatchObject({ count: "2", unit: "bars", tone: "soon" });
     expect(countdown(4)).toEqual({ lead: "Ξεκίνα σε", count: "4", unit: "beats", tone: "now" });
-    expect(countdown(0.3)).toEqual({ lead: "Ξεκίνα σε", count: "1", unit: "beat", tone: "now" });
+    expect(countdown(1.2)).toEqual({ lead: "Ξεκίνα σε", count: "2", unit: "beats", tone: "now" });
+    // «τώρα» a beat early: it reaches the screen late and a press takes a reaction, and Sync snaps the start to the beat.
+    expect(countdown(1)).toEqual({ lead: "Ξεκίνα", count: "τώρα", unit: "", tone: "now" });
+    expect(countdown(0.3)).toMatchObject({ count: "τώρα" });
     expect(countdown(0)).toEqual({ lead: "Ξεκίνα", count: "τώρα", unit: "", tone: "now" });
     expect(countdown(-0.9)).toMatchObject({ count: "τώρα" });
     // Just over 4 beats is 2 bars, never «1 bars».
@@ -273,13 +319,13 @@ const facts = (deck: "A" | "B", t: Track, time: number, grid: BeatGrid, duration
   <DeckFacts deck={deck} track={t} time={time} duration={duration} tempo={150} pitch="0.0%" grid={grid} loop={{ beats: 4, on: false }} keyFormat="camelot" />,
 );
 
-async function liveDecks(a: Partial<DeckTransport> = {}, b: Partial<DeckTransport> = {}) {
+async function liveDecks(a: Partial<DeckTransport> = {}, b: Partial<DeckTransport> = {}, playingStructure: TrackStructure = outStructure) {
   undo.push(registerDeckTransport("A", () => transport(901, outGrid, 50 * OUT_BAR, true, 112 * OUT_BAR, a)));
   undo.push(registerDeckTransport("B", () => transport(902, inGrid, IN_ANCHOR, false, at(120), b)));
   undo.push(registerSyncSource("A", () => ({ bpm: 150, engine: true, fx: NEUTRAL_FX })));
   undo.push(registerSyncSource("B", () => ({ bpm: 150, engine: true, fx: NEUTRAL_FX })));
   const original = api.getTrackStructure;
-  (api as { getTrackStructure: typeof api.getTrackStructure }).getTrackStructure = async (id: number) => ({ ...(id === 901 ? outStructure : inStructure), track_id: id });
+  (api as { getTrackStructure: typeof api.getTrackStructure }).getTrackStructure = async (id: number) => ({ ...(id === 901 ? playingStructure : inStructure), track_id: id });
   undo.push(() => { (api as { getTrackStructure: typeof api.getTrackStructure }).getTrackStructure = original; });
   peekTrackStructure(901); peekTrackStructure(902);
   await new Promise(resolve => setTimeout(resolve, 0));
@@ -306,7 +352,7 @@ describe("the facts row", () => {
     setTransportOwner("A", "test");
     const paused = facts("B", track(902), IN_ANCHOR, inGrid, at(120));
     expect(paused).toContain("data-mix-point-why");
-    expect(paused).not.toContain("data-mix-point-count");
+    expect(paused).not.toContain('data-mix-point-count="');
   });
   test("on, with the playing deck not ready (a track switch, a decode): nothing", async () => {
     await liveDecks({ ready: false, duration: 0 });
@@ -318,7 +364,7 @@ describe("the facts row", () => {
     setPref("mixPointHelper", true);
     const paused = facts("B", track(902), IN_ANCHOR, inGrid, at(120));
     expect(paused).toContain("data-mix-point-why");
-    expect(paused).not.toContain("data-mix-point-count");
+    expect(paused).not.toContain('data-mix-point-count="');
   });
   test("«Cue για drop» at the click reads both decks again and seeks only while nothing changed", async () => {
     const seeks: number[] = [];
@@ -343,6 +389,33 @@ describe("the facts row", () => {
     await liveDecks({ ready: false }, { seekTo: (t: number) => { seeks.push(t); } });
     expect(pressCue("B", 902, 901, inGrid, at(120), inStructure, outStructure)).toBe(false);
     expect(seeks).toHaveLength(0);
+  });
+  test("on, with the playing deck on the <audio> fallback or looping: a dash that says why, and no cue", async () => {
+    setPref("mixPointHelper", true);
+    const seeks: number[] = [];
+    await liveDecks({ onEngine: false }, { seekTo: (t: number) => { seeks.push(t); } });
+    let paused = facts("B", track(902), IN_ANCHOR, inGrid, at(120));
+    expect(paused).toContain("data-mix-point-why");
+    expect(paused).toContain("χωρίς τη μηχανή tempo");
+    expect(pressCue("B", 902, 901, inGrid, at(120), inStructure, outStructure)).toBe(false);
+    undo.splice(0).forEach(fn => fn());
+    setPref("mixPointHelper", true);
+    await liveDecks({ engine: { loop: { start: 0, end: 1 } } as unknown as DeckTransport["engine"] }, { seekTo: (t: number) => { seeks.push(t); } });
+    paused = facts("B", track(902), IN_ANCHOR, inGrid, at(120));
+    expect(paused).toContain("παίζει loop");
+    expect(pressCue("B", 902, 901, inGrid, at(120), inStructure, outStructure)).toBe(false);
+    expect(seeks).toHaveLength(0);
+  });
+  test("after «Cue για drop» the chip counts to the line the cue was placed for", async () => {
+    const seeks: number[] = [];
+    await liveDecks({ position: () => 72 * OUT_BAR }, { seekTo: (t: number) => { seeks.push(t); } }, noOutro);
+    setPref("mixPointHelper", true);
+    expect(facts("B", track(902), at(32), inGrid, at(120))).toMatch(/>τώρα<\/span>/);   // no aim yet: the line at 80
+    expect(pressCue("B", 902, 901, inGrid, at(120), inStructure, noOutro)).toBe(true);
+    expect(seeks[0]).toBeCloseTo(at(32));
+    const after = facts("B", track(902), at(32), inGrid, at(120));
+    expect(after).toMatch(/>8<\/span>/);
+    expect(after).not.toMatch(/>τώρα<\/span>/);
   });
   test("on, with no deck playing: nothing", () => {
     setPref("mixPointHelper", true);

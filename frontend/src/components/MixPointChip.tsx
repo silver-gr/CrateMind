@@ -7,7 +7,7 @@ import { cn } from "../lib/cn";
 import { useDeckClock } from "../lib/deckFacts";
 import { planSync, syncSourceOf } from "../lib/deckSync";
 import { deckTransportOf, transportOwnerOf } from "../lib/mix/deckTransport";
-import { countdown, cueForDrop, mixPlan, mixPointWhyText, planTitle, type Countdown, type MixDeck } from "../lib/mixPoint";
+import { countdown, cueForDrop, mixPlan, mixPointWhyText, planTitle, type Countdown, type MixAim, type MixDeck } from "../lib/mixPoint";
 import type { TrackStructure } from "../lib/trackStructure";
 import type { DeckId } from "../lib/player";
 import { useTrackStructureState } from "../lib/trackStructureStore";
@@ -59,6 +59,20 @@ export function MixPointView({ deck, state, cue }: { deck: DeckId; state: MixPoi
 
 const other = (deck: DeckId): DeckId => (deck === "A" ? "B" : "A");
 
+/** What the last «Cue για drop» on each deck placed it for, with the two tracks it was for: the countdown keeps to that target
+ * while the deck stands on the cue (`mixPlan`'s `aim`). */
+const aims: Partial<Record<DeckId, MixAim & { trackId: number; outTrackId: number }>> = {};
+function aimOf(deck: DeckId, trackId: number, outTrackId: number): MixAim | null {
+  const aim = aims[deck];
+  return aim && aim.trackId === trackId && aim.outTrackId === outTrackId ? aim : null;
+}
+/** The playing deck's reason when its own state rules the countdown out: on the <audio> fallback Sync follows its tempo only
+ * and never snaps the beats; looping, its playhead never reaches the target. */
+function playingWhy(t: { onEngine: boolean; engine: { loop: unknown } | null }): "out-fallback" | "loop" | null {
+  if (!t.onEngine) return "out-fallback";
+  return t.engine?.loop ? "loop" : null;
+}
+
 type Structure = TrackStructure | null | undefined;
 
 /**
@@ -71,7 +85,7 @@ export function pressCue(deck: DeckId, trackId: number, outTrackId: number, grid
   const now = deckTransportOf(deck), playing = deckTransportOf(outId);
   if (!now || now.playing || !now.ready || !now.onEngine || now.trackId !== trackId) return false;
   if (!playing || !playing.playing || !playing.ready || playing.trackId !== outTrackId) return false;
-  if (transportOwnerOf(deck) !== null || transportOwnerOf(outId) !== null) return false;
+  if (transportOwnerOf(deck) !== null || transportOwnerOf(outId) !== null || playingWhy(playing)) return false;
   const own = syncSourceOf(deck), ref = syncSourceOf(outId);
   const sync = own && ref ? planSync(own, ref) : null;
   if (!sync?.ok) return false;
@@ -82,6 +96,7 @@ export function pressCue(deck: DeckId, trackId: number, outTrackId: number, grid
   );
   if (typeof fresh === "string") return false;
   now.seekTo(fresh.cue);
+  aims[deck] = { cue: fresh.cue, target: fresh.target.time, trackId, outTrackId };
   return true;
 }
 
@@ -102,6 +117,8 @@ export function MixPointChip({ deck, trackId, time, duration, grid }: { deck: De
   if (transportOwnerOf(deck) !== null || transportOwnerOf(outId) !== null) {
     return <MixPointView deck={deck} state={{ why: why("transition") }} cue={{ title: why("transition"), onCue: null }} />;
   }
+  const playingReason = playingWhy(outT);
+  if (playingReason) return <MixPointView deck={deck} state={{ why: why(playingReason) }} cue={{ title: why(playingReason), onCue: null }} />;
   const outDeck: MixDeck = { grid: outT.grid, bpm: outT.bpm, position: outT.position(), duration: outT.duration, structure: outStructure };
   const inDeck: MixDeck = { grid, bpm: inT.bpm, position: time, duration, structure: inStructure };
   const own = syncSourceOf(deck), ref = syncSourceOf(outId);
@@ -109,7 +126,7 @@ export function MixPointChip({ deck, trackId, time, duration, grid }: { deck: De
   const sync = own && ref && inT.onEngine ? planSync(own, ref) : null;
   if (!sync?.ok) return <MixPointView deck={deck} state={{ why: why("sync") }} cue={{ title: why("sync"), onCue: null }} />;
 
-  const plan = mixPlan(outDeck, inDeck, sync.fold);
+  const plan = mixPlan(outDeck, inDeck, sync.fold, aimOf(deck, trackId, outTrackId));
   if (plan === "loading") return null;
   const state: MixPointState = typeof plan === "string" ? { why: why(plan) } : { count: countdown(plan.beatsToPress), title: planTitle(plan, outId, deck) };
   const placement = cueForDrop(outDeck, inDeck, sync.fold);

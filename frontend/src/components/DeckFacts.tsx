@@ -129,8 +129,9 @@ export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo
     <ActionContextMenu pick={pickDeck} menu={menu}>
     <div data-deck-facts-half role="group" aria-label={`Στοιχεία Deck ${deck}`} className="flex min-w-0 flex-1 flex-col">
       <div className={cn("flex h-[30px] min-w-0 shrink-0 items-center gap-3 @max-[380px]/facts:gap-2", mirrored && "flex-row-reverse",
-        // While the mix-point chip shows, the loop controls and then the part's name give it room first.
-        mixHelper && "@max-[760px]/facts:[&:has([data-mix-point])_[data-facts-loop]]:hidden @max-[650px]/facts:[&:has([data-mix-point])_[data-facts-part-name]]:hidden")}>
+        // While the mix-point chip shows, the loop controls and then the part's name give it room first; once the countdown
+        // loses its «Ξεκίνα σε», the deck's own bar count goes too, so two bare bar counts never stand side by side.
+        mixHelper && "@max-[760px]/facts:[&:has([data-mix-point])_[data-facts-loop]]:hidden @max-[650px]/facts:[&:has([data-mix-point])_[data-facts-part-name]]:hidden @max-[570px]/facts:[&:has([data-mix-point-count])_[data-facts-next-part]]:hidden")}>
         {/* Once the title has dropped out, this takes its room, so the numbers stay beside the playhead. */}
         <span aria-hidden className="hidden min-w-0 flex-1 @max-[600px]/facts:block" />
         <span className={cn("min-w-0 flex-1 truncate text-xs text-cm-muted @max-[600px]/facts:hidden", mirrored && "text-right")} title={track.artist ? `${title} · ${track.artist}` : title}>
@@ -151,7 +152,7 @@ export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo
         {mixHelper && <MixPointChip deck={deck} trackId={track.id} time={time} duration={duration} grid={grid} />}
         {part && (
           <Tip side="bottom" text="Bars μέχρι το επόμενο μέρος του κομματιού">
-          <span className="flex shrink-0 items-baseline gap-1.5 tabular-nums">
+          <span data-facts-next-part className="flex shrink-0 items-baseline gap-1.5 tabular-nums">
             <span className={cn("font-mono text-2xl font-bold leading-none tracking-[-0.02em]", part.bars <= NEXT_PART_SOON_BARS ? "text-cm-amber" : deckInk)}>{part.bars}</span>
             <span className="text-xs font-medium text-cm-muted">bars<span data-facts-part-name className="@max-[470px]/facts:hidden"> → {part.to}</span></span>
           </span>
