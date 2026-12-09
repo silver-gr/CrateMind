@@ -2,10 +2,12 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { ResizeHandle } from "./ui/ResizeHandle";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { FactsCentre, FactsLetter } from "./DeckFacts";
+import NextUpStrip from "./NextUpStrip";
 import { useResizable } from "../lib/useResizable";
 import { WAVE_DEFAULT_HEIGHT, WAVE_MAX_HEIGHT, WAVE_MIN_HEIGHT, deckViewHeight, deckViewMode, fittedWaveHeight, setDeckView } from "../lib/deckView";
 import { usePref } from "../lib/prefs";
 import { quantizeLabel } from "../lib/quantize";
+import { NEXT_UP_HEIGHT, nextUpFits } from "../lib/nextUp";
 import { watchDeckPanelShape } from "../lib/seeThrough";
 import { Blend, ChevronDown, ChevronUp, Columns3 } from "../lib/icons";
 import { cn } from "../lib/cn";
@@ -51,7 +53,10 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
   const laneHeight = fittedWaveHeight(windowHeight, dockHeight, wave.size);
   const fit = deckViewMode(windowHeight, dockHeight, laneHeight);
   const mode = collapsed && fit === "full" ? "headers" : fit;
-  const height = deckViewHeight(mode, laneHeight);
+  // «Προτάσεις επόμενου track στα decks»: a row under the facts row, only where the page keeps its height with it (never from the lanes).
+  const [nextUpOn] = usePref("deckNextUp");
+  const nextUp = nextUpOn && nextUpFits(windowHeight, dockHeight, mode, laneHeight);
+  const height = deckViewHeight(mode, laneHeight) + (nextUp ? NEXT_UP_HEIGHT : 0);
   useEffect(() => { onHeight(height); }, [height, onHeight]);
   useEffect(() => { setDeckView({ mode }); }, [mode]);
   // Only the mode here: when «deckViewPosition» changes, this (old) panel's cleanup runs after the new panel's ref callbacks,
@@ -186,6 +191,7 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
         {centre}
         {facts("B")}
       </div>
+      {nextUp && <NextUpStrip />}
     </div>
   );
 }

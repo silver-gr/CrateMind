@@ -86,6 +86,7 @@ export interface Prefs {
   jogNudge: boolean; // «Jog nudge»: while a deck plays, an unshifted controller jog turn bends its tempo for a moment (lib/midi.ts)
   fxButtonsPickEffect: boolean; // «Τα κουμπιά FX διαλέγουν εφέ»: the six FX buttons set an effect on both decks instead of a transition note (lib/fxButtons.ts)
   fxButtonPresets: string[] | null; // the six FX buttons' effects (preset ids, wire order); null = the printed names' defaults
+  deckNextUp: boolean; // «Προτάσεις επόμενου track στα decks»: a strip under the decks' facts row with the next three suggestions for the deck that is not playing (components/NextUpStrip.tsx)
   deckRating: boolean; // «Γρήγορη βαθμολογία»: the decks show status, energy and darkness controls (components/DeckRatingStrip.tsx)
   crossfaderCurve: CrossfaderCurve; // «Crossfader»: the hand-moved crossfader's gain law (lib/mixer.ts crossfaderGain); transitions never use it
   pitchRange: StartPitchRange; // «Εύρος pitch fader»: the span of a deck nobody has touched since the start (lib/mixer.ts setStartPitchRange)
@@ -146,6 +147,7 @@ export const DEFAULT_PREFS: Prefs = {
   jogNudge: true,
   fxButtonsPickEffect: true,
   fxButtonPresets: null,
+  deckNextUp: false,
   deckRating: false,
   crossfaderCurve: "smooth",
   pitchRange: "8",
