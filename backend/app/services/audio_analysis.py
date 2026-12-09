@@ -1081,8 +1081,9 @@ def _quality_targets(session, *, force: bool, track_ids: list[int] | None, limit
 
 def detect_quality(session, track_ids: list[int], *, job=None, done: int = 0) -> dict:
     """Measure and store the file quality of `track_ids` (ffprobe and ffmpeg only read the files). Writes only the
-    quality columns. A file that is there but gives no audio is stored as damaged; any other failure (a tool
-    missing, a timeout, a file that went away) stores nothing and is tried again next run."""
+    quality columns. A file that is there but gives no audio, or whose decode ends with an error, is stored as
+    damaged; any other failure (a tool missing, a timeout, a file that went away, also during its decode) stores
+    nothing and is tried again next run."""
     measured = failed = 0
     if not track_ids or stop_requested():
         return {"quality": 0, "quality_failed": 0}
@@ -1101,6 +1102,10 @@ def detect_quality(session, track_ids: list[int], *, job=None, done: int = 0) ->
                 logger.warning("quality_failed track_id=%s error=%s", t.id, exc)
                 failed += 1
         done += failed
+        if job is not None:                                 # the tracks left as they are count as done at once
+            job.processed = done
+            session.add(job)
+            session.commit()
         for count, finished in enumerate(_completed(futures), start=1):
             child_diagnostics.progress()
             track = tracks[futures[finished]]
@@ -1120,9 +1125,13 @@ def detect_quality(session, track_ids: list[int], *, job=None, done: int = 0) ->
                 _note_gone(track.id, paths.get(track.id))
                 failed += 1
             else:
-                audio_quality.store(track, result)
-                session.add(track)
-                measured += 1
+                if result["measurement"]["errors"] and _away_folder(paths.get(track.id) or "") is not None:
+                    _note_gone(track.id, paths.get(track.id))   # its drive went away mid-decode: not damaged
+                    failed += 1
+                else:
+                    audio_quality.store(track, result)
+                    session.add(track)
+                    measured += 1
             if job is not None:
                 job.processed = done + count
                 session.add(job)

@@ -7,6 +7,7 @@ import { ATTENTION_QUERIES } from "../src/lib/dashboardStart";
 import {
   QUALITY_LABEL, QUALITY_SUSPECT_QUERY, QUALITY_VERDICTS, claimText, qualityTitle, qualityVerdict, type QualityVerdict,
 } from "../src/lib/fileQuality";
+import { translateJobMessage } from "../src/lib/labels";
 import { parseQueryChips } from "../src/lib/queryChips";
 import { LIBRARY_COLUMNS } from "../src/lib/tablePreferences";
 import { sortTracks } from "../src/lib/trackSort";
@@ -73,6 +74,22 @@ describe("the Library column", () => {
     ];
     expect(sortTracks(rows, { key: "quality", dir: "desc" }).map(t => t.id)).toEqual([6, 4, 2, 5, 1, 3]);
     expect(sortTracks(rows, { key: "quality", dir: "asc" }).at(-1)!.id).toBe(3);
+  });
+  test("no wall is the full band: within a verdict it sorts after a wall, in both directions", () => {
+    const rows = [track(1, { quality: "low" }), track(2, { quality: "low", quality_cutoff_hz: 15_000 })];
+    expect(sortTracks(rows, { key: "quality", dir: "desc" }).map(t => t.id)).toEqual([2, 1]);
+    expect(sortTracks(rows, { key: "quality", dir: "asc" }).map(t => t.id)).toEqual([1, 2]);
+  });
+});
+
+describe("the job message", () => {
+  test("the worker's \", quality N\" reads in Greek, after the loudness count and before the phase failures", () => {
+    const worker = readFileSync(new URL("../../backend/app/jobs/worker.py", import.meta.url), "utf8");
+    const parts = [...worker.matchAll(/f", (beatgrids|structures|keys|loudness|quality|phase failures) \{/g)].map(m => m[1]);
+    expect(parts).toEqual(["beatgrids", "structures", "keys", "loudness", "quality", "phase failures"]);
+    expect(translateJobMessage("analyzed 2, failed 0, loudness 3, quality 4, phase failures 1"))
+      .toBe("Αναλύθηκαν: 2, Απέτυχαν: 0, Μέτρηση LUFS: 3, Έλεγχος ποιότητας: 4, Αποτυχίες σε beatgrid/key/LUFS/ποιότητα: 1");
+    expect(translateJobMessage("analyzed 0, failed 0, quality 12")).toBe("Αναλύθηκαν: 0, Απέτυχαν: 0, Έλεγχος ποιότητας: 12");
   });
 });
 

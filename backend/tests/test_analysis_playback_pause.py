@@ -56,6 +56,16 @@ def test_analysis_waits_while_a_deck_plays_and_says_so(db, monkeypatch):
     monkeypatch.setattr(aa, "PLAYBACK_POLL_S", 0.01)
     monkeypatch.setattr(aa, "_set_job_message", set_message)
     monkeypatch.setattr(aa.playback_loudness, "measure_file", measure)
+    checked = []
+
+    def quality(path):
+        with lock:
+            assert state["left"] == 0, "a file-quality check ran while a deck was playing"
+        checked.append(path)
+        return {"claim": {"kbps": 320, "lossless": False, "sample_rate": 44100},
+                "measurement": {"cutoff_hz": None, "cliff_db": None, "clips_per_min": 0.0, "errors": 0, "seconds": 300.0}}
+
+    monkeypatch.setattr(aa.audio_quality, "measure", quality)
     monkeypatch.setattr(aa, "_grid_targets", lambda *a, **k: [])
     for path in ("/a.wav", "/b.wav"):
         db.add(Track(absolute_path=path, analyzed_at=datetime.now(UTC)))
@@ -66,6 +76,7 @@ def test_analysis_waits_while_a_deck_plays_and_says_so(db, monkeypatch):
     result = aa.analyze_all(db, only_unprocessed=True, local_only=True, job=job)
 
     assert sorted(measured) == ["/a.wav", "/b.wav"] and result["loudness"] == 2
+    assert sorted(checked) == ["/a.wav", "/b.wav"] and result["quality"] == 2
     assert written[0] == aa.PLAYBACK_PAUSE_MESSAGE                        # the row said why it waited
     assert written[-1] == "analyzing 2 new tracks"                         # and got its message back after
     db.refresh(job)

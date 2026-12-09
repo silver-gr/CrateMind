@@ -39,10 +39,15 @@ _NUMBERED_VERSION = re.compile(
 )
 
 
+# The file-quality columns (services/audio_quality.py) describe one file's bytes.
+QUALITY_COLUMNS = frozenset({"quality", "quality_cutoff_hz", "quality_kbps", "quality_clips", "quality_errors",
+                             "quality_method", "quality_measured_at"})
+
+
 def _forget_quality(track: Track) -> None:
-    """Clear the file-quality columns (services/audio_quality.py), so the next analysis measures the file again."""
-    track.quality = track.quality_cutoff_hz = track.quality_kbps = track.quality_clips = None
-    track.quality_errors = track.quality_method = track.quality_measured_at = None
+    """Clear the file-quality columns, so the next analysis measures the file again."""
+    for column in QUALITY_COLUMNS:
+        setattr(track, column, None)
 
 
 def _is_file(p: Path) -> bool:

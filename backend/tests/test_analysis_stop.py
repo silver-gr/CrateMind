@@ -50,6 +50,7 @@ def test_a_stopped_job_finishes_the_current_track_and_keeps_earlier_results(db, 
 
     monkeypatch.setattr(aa, "analyze_file", analyze_file)
     monkeypatch.setattr(aa.playback_loudness, "measure_file", never)
+    monkeypatch.setattr(aa.audio_quality, "measure", never)
     monkeypatch.setattr(aa, "_grid_for", never)
     job = worker.create_job(db, "analyze")
     try:

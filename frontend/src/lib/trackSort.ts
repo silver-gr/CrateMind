@@ -9,6 +9,8 @@ import { effectiveBpm } from "./tempo";
 import { formatKey, toCamelot, shownKey } from "./camelot";
 import { QUALITY_RANK, qualityVerdict } from "./fileQuality";
 
+const NO_WALL_HZ = 30_000;
+
 export type SortKey =
   | "title"
   | "status"
@@ -96,8 +98,9 @@ function cellValue(t: Track, key: SortKey): number | string | null {
       return t.loudness_lufs ?? null;
     case "quality": {
       // The verdict's rank (worst highest), then a lower bandwidth first within it; unmeasured sorts last.
+      // No wall (null) is the full band, the best within its verdict: it reads as a wall above any real one.
       const verdict = qualityVerdict(t);
-      return verdict ? QUALITY_RANK[verdict] * 100_000 - (t.quality_cutoff_hz ?? 0) / 1000 : null;
+      return verdict ? QUALITY_RANK[verdict] * 100_000 - (t.quality_cutoff_hz ?? NO_WALL_HZ) / 1000 : null;
     }
     case "duration":
       return t.duration != null && t.duration > 0 ? t.duration : null;

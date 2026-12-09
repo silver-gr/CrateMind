@@ -38,9 +38,11 @@ def _quality(tid: int, now: str) -> dict:
     """A made-up file-quality verdict (services/audio_quality.py), from its own random stream so the rest of the
     library stays what it was."""
     pick = random.Random(tid * 7919).random()
-    verdict, cutoff, clips = (("transcode", 16_000, 0.0) if pick < 0.04 else ("clipped", 20_200, 14.5) if pick < 0.07
-                              else ("low", 16_500, 0.0) if pick < 0.10 else ("ok", 20_200, 0.0))
-    return {"quality": verdict, "quality_cutoff_hz": cutoff, "quality_kbps": 320, "quality_clips": clips,
+    # Combinations the detector can give: a 320 with a 128's wall, clipping over its 200 events a minute, an honest 128.
+    verdict, cutoff, kbps, clips = (("transcode", 16_538, 320, 0.0) if pick < 0.04
+                                    else ("clipped", 20_069, 320, 240.0) if pick < 0.07
+                                    else ("low", 16_624, 128, 0.0) if pick < 0.10 else ("ok", 20_069, 320, 0.0))
+    return {"quality": verdict, "quality_cutoff_hz": cutoff, "quality_kbps": kbps, "quality_clips": clips,
             "quality_errors": 0, "quality_method": 1, "quality_measured_at": now}
 
 

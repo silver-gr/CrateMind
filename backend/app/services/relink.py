@@ -79,8 +79,10 @@ def merge(session: Session, requested: list[tuple[int, int]]) -> dict:
     `pairs` lists the merged (old, new) pairs, for the identity carry-over the route runs next."""
     current = {(p["old"]["track_id"], p["new"]["track_id"]) for p in candidates(session)["pairs"]}
     accepted = [pair for pair in dict.fromkeys(requested) if pair in current]
-    # The new row's tag columns are what the retagged file holds now: an empty one is a removed tag.
+    # The new row's tag columns are what the retagged file holds now: an empty one is a removed tag. Its quality
+    # columns are its own file's (a better copy of a fake must never take the fake's verdict); unmeasured, the next
+    # analysis measures it.
     merged = scanner.merge_tracks(session, accepted, reason="confirmed same recording",
-                                  keep_new=scanner._EMBEDDED_COLUMNS)
+                                  keep_new=scanner._EMBEDDED_COLUMNS | scanner.QUALITY_COLUMNS)
     session.commit()
     return {"merged": merged, "skipped": len(requested) - merged, "pairs": accepted}

@@ -100,6 +100,14 @@ def test_silence_has_no_reading():
     assert aq.cutoff(flat, 44100) == (None, None)
 
 
+def test_a_very_high_sample_rate_reads_a_wall_without_wrapping():
+    # At 384 kHz a band is 750 Hz wide: "1 kHz down" from a wall near 9 kHz falls under the first band.
+    for rate, wall in ((96000, 20_000), (384000, 9_000), (384000, 20_000)):
+        found, cliff = aq.cutoff(_bands(rate, wall), rate)
+        band = rate / aq.FRAME * aq.BAND_BINS
+        assert found is not None and abs(found - wall) <= band + 1 and np.isfinite(cliff) and cliff > 60
+
+
 # ── the verdict ──────────────────────────────────────────────────────────────────────────────────────────────────
 
 
@@ -118,6 +126,25 @@ def test_the_honest_walls_follow_the_encoder_table():
     assert aq.honest_wall(320) == aq.ENCODER_WALLS[320]
     assert aq.ENCODER_WALLS[192] < aq.honest_wall(224) < aq.ENCODER_WALLS[256]
     assert aq.honest_wall(500) == aq.ENCODER_WALLS[320]           # past the table: its last point
+    assert aq.honest_wall(16) == aq.ENCODER_WALLS[32]             # and under it, its first
+
+
+def test_an_honest_low_bit_rate_under_128_is_low_not_a_transcode():
+    # LAME's walls under 128 kbps (measured in review pass 1); an AAC at 96 kbps with a 15 kHz wall is honest.
+    for kbps in (32, 64, 96, 112):
+        assert aq.verdict(_claim(kbps=kbps), _found(aq.ENCODER_WALLS[kbps])) == "low"
+    assert aq.verdict(_claim("aac", kbps=96), _found(14_987)) == "low"
+    assert aq.verdict(_claim(kbps=126), _found(15_762)) == "low"
+    assert aq.verdict(_claim(kbps=96), _found(aq.ENCODER_WALLS[48])) == "transcode"   # a 96 made from a 48
+
+
+def test_a_file_sampled_at_32_khz_or_less_is_low_and_never_a_lossless_transcode():
+    wav22 = {**_claim("pcm_s16le", lossless=True), "sample_rate": 22050}
+    assert aq.verdict(wav22, _found(None)) == "low"                 # no wall inside, but nothing above 11 kHz
+    assert aq.verdict(wav22, _found(10_500)) == "low"               # the resampler's own wall, not a lossy one
+    wav32 = {**_claim("pcm_s16le", lossless=True), "sample_rate": 32000}
+    assert aq.verdict(wav32, _found(None)) == "ok"                  # 16 kHz of band, the low line itself
+    assert aq.verdict(wav32, _found(15_000)) == "low"
 
 
 def test_a_320_with_a_128_wall_is_a_transcode_and_an_honest_one_is_ok():
@@ -337,6 +364,21 @@ def _music(seconds: float, sr: int = 44100) -> np.ndarray:
     return (mix / np.abs(mix).max() * 0.89).astype(np.float32)
 
 
+@pytest.fixture
+def tools(monkeypatch):
+    """The real ffmpeg and ffprobe, with the settings cache cleared before and after (conftest clears CRATEMIND_*)."""
+    from app.config import get_settings
+
+    ffmpeg, ffprobe = shutil.which("ffmpeg"), shutil.which("ffprobe")
+    if not ffmpeg or not ffprobe:
+        pytest.skip("UNKNOWN: ffmpeg or ffprobe is not installed, so no file could be measured")
+    monkeypatch.setenv("CRATEMIND_FFMPEG_PATH", ffmpeg)
+    monkeypatch.setenv("CRATEMIND_FFPROBE_PATH", ffprobe)
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
+
+
 @pytest.fixture(scope="module")
 def encoded(tmp_path_factory):
     ffmpeg = shutil.which("ffmpeg")
@@ -362,20 +404,223 @@ def encoded(tmp_path_factory):
     convert("honest_128.mp3", "fake.wav", "-c:a", "pcm_s16le")
     write("clipped.wav", np.clip(raw * 4, -1, 1), "-c:a", "pcm_s24le")
     write("silence.wav", np.zeros_like(raw), "-c:a", "pcm_s16le")
+    # dithered 16-bit silence: noise far under any music (about -100 dBFS)
+    write("dither.wav", (np.random.default_rng(3).standard_normal(raw.shape) * 1e-5).astype(np.float32), "-c:a", "pcm_s16le")
+    # quiet but real music, 40 dB down: still music
+    write("quiet.wav", raw * 0.01, "-c:a", "pcm_s24le")
+    # one channel, hard clipped: an upmix to stereo would lower it 3 dB and hide every clip
+    write_mono = raw[:, :1]
+    subprocess.run([ffmpeg, "-v", "error", "-y", "-f", "f32le", "-ar", "44100", "-ac", "1", "-i", "-", "-c:a", "pcm_s24le",
+                    str(folder / "clipped_mono.wav")], input=np.clip(write_mono * 4, -1, 1).astype("<f4").tobytes(), check=True)
+    subprocess.run([ffmpeg, "-v", "error", "-y", "-f", "f32le", "-ar", "44100", "-ac", "1", "-i", "-", "-c:a", "pcm_s24le",
+                    str(folder / "mono.wav")], input=write_mono.astype("<f4").tobytes(), check=True)
     return folder
 
 
 @pytest.mark.parametrize(("name", "expected"), [
     ("master.wav", "ok"), ("honest_320.mp3", "ok"), ("honest_128.mp3", "low"), ("fake_320.mp3", "transcode"),
-    ("fake.wav", "transcode"), ("clipped.wav", "clipped"), ("silence.wav", "unknown"),
+    ("fake.wav", "transcode"), ("clipped.wav", "clipped"), ("silence.wav", "unknown"), ("dither.wav", "unknown"),
+    ("quiet.wav", "ok"), ("clipped_mono.wav", "clipped"), ("mono.wav", "ok"),
 ])
-def test_hand_built_files_get_their_verdicts(encoded, monkeypatch, name, expected):
-    monkeypatch.setenv("CRATEMIND_FFMPEG_PATH", shutil.which("ffmpeg"))
-    monkeypatch.setenv("CRATEMIND_FFPROBE_PATH", shutil.which("ffprobe"))
-    from app.config import get_settings
-
-    get_settings.cache_clear()
+def test_hand_built_files_get_their_verdicts(encoded, tools, name, expected):
     before = (encoded / name).read_bytes()
     result = aq.measure(str(encoded / name))
     assert aq.verdict(result["claim"], result["measurement"]) == expected, result
     assert (encoded / name).read_bytes() == before                  # read only
+
+
+def test_a_long_file_keeps_fewer_frames_and_reads_the_same_wall(encoded, tools, monkeypatch):
+    whole = aq.measure(str(encoded / "honest_128.mp3"))["measurement"]
+    monkeypatch.setattr(aq, "MAX_FRAMES", 16)                    # 20 s is about 215 frames: kept down to 16 or fewer
+    thinned = aq.measure(str(encoded / "honest_128.mp3"))["measurement"]
+    band = 44100 / aq.FRAME * aq.BAND_BINS
+    assert abs(thinned["cutoff_hz"] - whole["cutoff_hz"]) <= band + 1
+    assert thinned["clips_per_min"] == whole["clips_per_min"]            # the clip counter reads every sample
+    assert thinned["seconds"] == whole["seconds"]
+
+
+def test_a_full_scale_sine_frame_reads_about_minus_3_dbfs():
+    # The frame power the silence gate compares is a mean square per channel: a full-scale sine is -3 dBFS.
+    n = aq.FRAME
+    window = np.hanning(n)
+    sine = np.sin(2 * np.pi * 1000.5 * np.arange(n) / 44100)
+    spec = np.fft.rfft(np.stack([sine, sine], axis=1) * window[:, None], axis=0)
+    power = (np.abs(spec) ** 2).sum() * 2 / (n * np.sum(window ** 2) * 2)
+    assert abs(10 * np.log10(power) + 3.0) < 0.2
+
+
+# ── ffprobe's odd answers, a stuck or failing decoder ────────────────────────────────────────────────────────────
+
+
+def _probe_answer(monkeypatch, payload: dict):
+    import json
+
+    class Done:
+        returncode, stdout = 0, json.dumps(payload).encode()
+
+    monkeypatch.setattr(aq.subprocess, "run", lambda *a, **k: Done())
+    monkeypatch.setenv("CRATEMIND_FFPROBE_PATH", "/bin/ffprobe-stand-in")
+    from app.config import get_settings
+
+    get_settings.cache_clear()
+
+
+@pytest.fixture
+def fresh_settings():
+    from app.config import get_settings
+
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
+
+
+def test_a_duration_ffprobe_cannot_give_is_none_not_a_crash(monkeypatch, fresh_settings):
+    _probe_answer(monkeypatch, {"streams": [{"codec_name": "mp3", "bit_rate": "320000", "sample_rate": "44100",
+                                             "channels": 2, "duration": "N/A"}], "format": {"duration": "N/A"}})
+    claim = aq.probe("/x.mp3")
+    assert (claim.duration, claim.kbps) == (None, 320)
+    _probe_answer(monkeypatch, {"streams": [{"codec_name": "mp3", "sample_rate": "N/A", "duration": "N/A"}],
+                                "format": {"duration": "212.4"}})
+    assert (aq.probe("/x.mp3").duration, aq.probe("/x.mp3").sample_rate) == (212.4, None)
+
+
+def test_an_ogg_file_takes_the_containers_bit_rate_only_when_it_holds_nothing_else(monkeypatch, fresh_settings):
+    opus = {"codec_name": "opus", "sample_rate": "48000", "channels": 2}
+    _probe_answer(monkeypatch, {"streams": [opus], "format": {"bit_rate": "96000", "nb_streams": 1}})
+    assert aq.probe("/x.opus").kbps == 96
+    _probe_answer(monkeypatch, {"streams": [opus], "format": {"bit_rate": "1400000", "nb_streams": 2}})
+    assert aq.probe("/x.opus").kbps is None                       # a cover or a video in the same file: unknown
+
+
+def _fake_ffmpeg(tmp_path, monkeypatch, script: str):
+    """A stand-in decoder: a Python script that writes what the test says, never a real file read."""
+    import sys
+
+    tool = tmp_path / "fake-ffmpeg"
+    tool.write_text(f"#!{sys.executable}\nimport sys, time\nout = sys.stdout.buffer\n{script}\n", encoding="utf-8")
+    tool.chmod(0o755)
+    monkeypatch.setenv("CRATEMIND_FFMPEG_PATH", str(tool))
+    from app.config import get_settings
+
+    get_settings.cache_clear()
+
+
+ONE_SECOND = "out.write(bytes(44100 * 8)); out.flush()"
+
+
+def test_a_stuck_decode_is_a_timeout_never_a_damaged_file(tmp_path, monkeypatch, fresh_settings):
+    _fake_ffmpeg(tmp_path, monkeypatch, f"{ONE_SECOND}\ntime.sleep(30)")
+    monkeypatch.setattr(aq, "TIMEOUT_S", 0.5)
+    with pytest.raises(RuntimeError) as raised:
+        aq.measure_file("/x.mp3", 44100)
+    assert not isinstance(raised.value, aq.Unreadable)
+
+
+def test_a_decode_that_ends_with_an_error_is_unreadable(tmp_path, monkeypatch, fresh_settings):
+    # ffmpeg ending non-zero after some audio (a drive unplugged mid-read, a broken file): the phase decides which.
+    _fake_ffmpeg(tmp_path, monkeypatch, f"{ONE_SECOND}\nsys.stderr.write('Input/output error\\n'); sys.exit(1)")
+    with pytest.raises(aq.Unreadable):
+        aq.measure_file("/x.mp3", 44100)
+
+
+def test_the_decoders_error_lines_are_counted_as_they_come(tmp_path, monkeypatch, fresh_settings):
+    _fake_ffmpeg(tmp_path, monkeypatch, "for _ in range(12):\n    out.write(bytes(44100 * 8)); sys.stderr.write('bad frame\\n\\n')")
+    found = aq.measure_file("/x.mp3", 44100)
+    assert (found.errors, found.seconds, found.music) == (12, 12.0, False)
+
+
+def test_a_mono_decode_counts_one_channel(tmp_path, monkeypatch, fresh_settings):
+    hot = "import struct\nout.write(struct.pack('<f', 1.0) * (44100 * 12))"
+    _fake_ffmpeg(tmp_path, monkeypatch, hot)
+    found = aq.measure_file("/x.wav", 44100, channels=1)
+    assert found.seconds == 12.0 and found.clips_per_min == 5.0   # one run in the one channel, over 12 s
+
+
+# ── the phase: away folders, a drive lost mid-decode, a stop, a missing tool ──────────────────────────────────────
+
+
+def test_a_track_whose_folder_is_away_is_left_and_counted_done(db, measured, monkeypatch):
+    from app.services import library_paths
+    from app.services.library_paths import PathResolutionError
+
+    def resolve(path, mappings=None):
+        if path.startswith("/unplugged/"):
+            raise PathResolutionError("/unplugged", "disconnected")
+        return path
+
+    monkeypatch.setattr(library_paths, "resolve_source_path", resolve)
+    here, away = _tracks(db, "/music/a.mp3", "/unplugged/b.mp3")
+    job = Job(kind="analyze")
+    db.add(job)
+    db.commit()
+    result = aa.detect_quality(db, [here.id, away.id], job=job)
+    assert measured == ["/music/a.mp3"] and (result["quality"], result["quality_failed"]) == (1, 0)
+    assert job.processed == 2
+    db.refresh(away)
+    assert away.quality_measured_at is None
+
+
+def test_when_every_track_is_away_the_job_still_counts_them(db, measured, monkeypatch):
+    monkeypatch.setattr(aa, "_source_path", lambda track, note=True: None)
+    rows = _tracks(db, "/a.mp3", "/b.mp3")
+    job = Job(kind="analyze")
+    db.add(job)
+    db.commit()
+    aa.detect_quality(db, [row.id for row in rows], job=job, done=5)
+    db.refresh(job)
+    assert job.processed == 7 and measured == []
+
+
+def test_a_drive_lost_during_the_decode_stores_nothing(db, monkeypatch, tmp_path):
+    gone = tmp_path / "drive/x.mp3"                               # the decoder reported errors and the file is not there
+    monkeypatch.setattr(aa.audio_quality, "measure",
+                        lambda path: {"claim": _claim(), "measurement": _found(errors=3)})
+    track = _tracks(db, gone)[0]
+    result = aa.detect_quality(db, [track.id])
+    db.refresh(track)
+    assert (result["quality"], result["quality_failed"], track.quality_measured_at) == (0, 1, None)
+    there = tmp_path / "there.mp3"
+    there.write_bytes(b"x")
+    track2 = _tracks(db, there)[0]
+    aa.detect_quality(db, [track2.id])
+    db.refresh(track2)
+    assert track2.quality == "damaged"                              # the file is there: its errors are its own
+
+
+def test_a_stop_before_the_phase_measures_nothing(db, measured, monkeypatch):
+    monkeypatch.setattr(aa, "stop_requested", lambda: True)
+    rows = _tracks(db, "/a.mp3")
+    assert aa.detect_quality(db, [rows[0].id]) == {"quality": 0, "quality_failed": 0} and measured == []
+
+
+def test_a_missing_tool_stores_nothing(db, monkeypatch):
+    def missing(path):
+        raise aq.ToolMissing("ffmpeg unavailable")
+
+    monkeypatch.setattr(aa.audio_quality, "measure", missing)
+    track = _tracks(db, "/a.mp3")[0]
+    assert aa.detect_quality(db, [track.id]) == {"quality": 0, "quality_failed": 1}
+    db.refresh(track)
+    assert track.quality_measured_at is None
+
+
+# ── a confirmed relink never hands the old file's verdict to the new file ────────────────────────────────────────
+
+
+def test_a_relinked_better_copy_keeps_its_own_quality(db, monkeypatch):
+    from app.services import relink, scanner
+
+    now = datetime.now(UTC)
+    old = Track(absolute_path="/old/fake.mp3", missing=True, quality="transcode", quality_cutoff_hz=16_538,
+                quality_kbps=320, quality_clips=0.0, quality_errors=0, quality_method=aq.METHOD, quality_measured_at=now)
+    new = Track(absolute_path="/new/real.flac")
+    db.add(old)
+    db.add(new)
+    db.commit()
+    pair = {"old": {"track_id": old.id}, "new": {"track_id": new.id}}
+    monkeypatch.setattr(relink, "candidates", lambda session: {"pairs": [pair]})
+    assert relink.merge(db, [(old.id, new.id)])["merged"] == 1
+    db.expire_all()
+    row = db.get(Track, new.id)
+    assert all(getattr(row, column) is None for column in scanner.QUALITY_COLUMNS)   # measured afresh next run
+    assert aa._quality_targets(db, force=False, track_ids=None, limit=None) == [new.id]
