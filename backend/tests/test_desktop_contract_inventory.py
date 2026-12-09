@@ -252,7 +252,7 @@ def test_playback_loudness_is_a_separately_owned_followup_for_both_profiles(prof
                               "GET /api/tracks/{str}/rating-hints",
                               "GET /api/sound-families",
                               "GET /api/sets/{str}/gig-check", "GET /api/sets/{str}/gig-copy/plan", "POST /api/sets/{str}/gig-copy", "GET /api/gig-copy", "POST /api/gig-copy/stop", "POST /api/gig-copy/pick",
-                              "GET /api/now-playing", "POST /api/now-playing",
+                              "GET /api/now-playing", "POST /api/now-playing", "POST /api/osc-out",
                               "GET /api/music-mirror", "POST /api/music-mirror/destination", "POST /api/music-mirror/run", "POST /api/music-mirror/stop"}
     assert {additions[k]["verification_owner"] for k in additions if k != key} == {
         "djay_import", "waveform_detail", "waveform_density", "track_downbeat", "facets", "triage", "manual_bpm",
@@ -267,7 +267,7 @@ def test_playback_loudness_is_a_separately_owned_followup_for_both_profiles(prof
         "rating_hints",
         "sound_families",
         "gig_prep",
-        "now_playing", "rekordbox_export",
+        "now_playing", "rekordbox_export", "osc_out",
         "music_mirror"}
     assert {additions[k]["desktop_guard"] for k in additions if k.startswith(("POST", "DELETE"))} == {"allow_shared"}
     followup = additions[key]

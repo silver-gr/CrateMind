@@ -636,6 +636,16 @@ FOLLOWUP_ROUTES = [{
     ("GET", "backend/tests/test_now_playing.py::test_get_names_the_two_files_without_creating_anything"),
     ("POST", "backend/tests/test_now_playing.py::test_route_writes_both_files_into_the_export_folder"),
 )] + [{
+    # «Έξοδος OSC» (api/osc_out.py, services/osc_out.py): the page, only while its switch is on, posts both decks'
+    # state once a second; the backend sends it as OSC over UDP to 127.0.0.1 and to no other address. No catalog
+    # read or write, no file, no audio, tag or djay file (exempt from RuntimeBoundary's dataset operations).
+    "method": "POST",
+    "path": "/api/osc-out",
+    "profiles": ["web", "desktop-core"],
+    "desktop_guard": "allow_shared",
+    "verification_owner": "osc_out",
+    "oracle": "backend/tests/test_osc_out.py::test_route_sends_one_bundle_per_deck_to_loopback",
+}] + [{
     # Settings › «Συλλογή» › «Αντίγραφο μουσικής» (api/music_mirror.py). The desktop app only: the web runner
     # registers the four routes and answers 501 on each. POST /destination asks the shell for its folder dialog and
     # writes one key of desktop-config.json; /run copies the music folders' audio files into that folder (opened

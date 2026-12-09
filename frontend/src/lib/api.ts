@@ -15,6 +15,7 @@ import type { RecordingReview, RecordingReviewFile, RecordingReviewJob } from ".
 import type { CopyDestination, CopyJob, CopyPlan, GigCheck } from "./gigPrep";
 import type { RekordboxExportBody, RekordboxExported } from "./rekordboxExport";
 import type { MusicMirror, MusicMirrorChoice } from "./musicMirror";
+import type { OscBody } from "./oscOut";
 import type {
   NameAnswer,
   NameAnswerInput,
@@ -660,6 +661,9 @@ export const api = {
   nowPlayingFiles: () => req<{ folder: string; txt: string; json: string }>("/now-playing"),
   writeNowPlaying: (body: { track_id: number; deck: "A" | "B"; started_at: string }) =>
     req<{ written: boolean; txt: string; json: string; line: string }>("/now-playing", { method: "POST", body: JSON.stringify(body) }),
+  // «Έξοδος OSC» (backend api/osc_out.py): both decks' state, sent by lib/useOscOut.ts only while its switch is on; the
+  // backend sends it as OSC over UDP to 127.0.0.1 only.
+  sendOsc: (body: OscBody) => req<{ sent: number }>("/osc-out", { method: "POST", body: JSON.stringify(body) }),
 
   // Optional conversions from old profile fields (backend api/taste_conversions.py). A real call needs the count
   // the DJ confirmed (`expected`); the caller announces what was written (lib/tasteConversions.ts).
