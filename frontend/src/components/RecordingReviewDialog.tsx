@@ -12,7 +12,7 @@ import { cn } from "../lib/cn";
 import { RecordingReport, StopSquare } from "../lib/icons";
 import {
   AAC_NOTE, axisLabel, bands, chartScale, curvePath, inFilter, isFlag, KIND_LABEL, kindTone, lengthText, momentDetail, momentTracks,
-  playsAt, shareText, signed, stamp, startNote, timeTicks, valueAt, verdict,
+  peaksCutNote, playsAt, shareText, signed, stamp, startNote, timeTicks, unjudged, valueAt, verdict,
   type MomentFilter, type RecordingReview, type RecordingReviewFile, type RecordingReviewJob, type ReviewMoment,
 } from "../lib/recordingReview";
 
@@ -169,6 +169,8 @@ export function ReviewReport({ review }: { review: RecordingReview }) {
   const [picked, setPicked] = useState<string | null>(null);
   const shown = review.moments.filter(m => inFilter(m, filter));
   const note = startNote(review);
+  const open = unjudged(review);
+  const cut = peaksCutNote(review);
   const over = review.seconds_over_ceiling;
   const at = review.seconds_at_ceiling;
   return (
@@ -189,7 +191,8 @@ export function ReviewReport({ review }: { review: RecordingReview }) {
         <Total label="Σιωπές μέσα στο set" value={review.silence_count.toLocaleString("el-GR")}
           note={review.silence_count ? lengthText(review.silence_seconds) : undefined} tone={review.silence_count ? "rose" : undefined} />
         <Total label="Μεταβάσεις" value={review.transitions.length.toLocaleString("el-GR")}
-          note={`${review.transitions.filter(t => t.flags.length).length.toLocaleString("el-GR")} με άλμα ή βύθισμα ${review.step_lu} LU`} />
+          note={`${review.transitions.filter(t => t.flags.length).length.toLocaleString("el-GR")} με άλμα ή βύθισμα ${review.step_lu} LU`
+            + (open ? ` · ${open.toLocaleString("el-GR")} δεν κρίθηκαν` : "")} />
       </div>
       <ReviewChart review={review} onPick={m => { setFilter("all"); setPicked(`${m.kind}-${m.start}`); }} />
       <section aria-labelledby="review-moments" className="space-y-2">
@@ -217,6 +220,7 @@ export function ReviewReport({ review }: { review: RecordingReview }) {
             })}
           </ol>
         )}
+        {cut && <p className="text-xs text-cm-faint">{cut}</p>}
       </section>
       <p className="text-xs text-cm-faint">
         Η αναφορά μετρά, δεν ακούει: ένα break μέσα σε μια μετάβαση μπορεί να είναι σκόπιμο. Η ένταση μετριέται ανά 3 δευτερόλεπτα
@@ -312,11 +316,21 @@ function RecordingReviewBody({ files, initial }: { files: RecordingReviewFile[];
   const [starting, setStarting] = useState(false);
   const current = list.find(entry => entry.file === file) ?? null;
 
-  useEffect(() => { api.recordingReviewJob().then(setJob, () => {}); }, []);
+  // A finished review counts as measured, also one that ended while the window was closed (the list was read before).
+  const take = (status: RecordingReviewJob) => {
+    setJob(status);
+    if (status.state === "done" && status.file) {
+      const done = status.file;
+      setList(entries => entries.map(entry => entry.file === done ? { ...entry, measured: true } : entry));
+    }
+  };
+
+  useEffect(() => { api.recordingReviewJob().then(take, () => {}); }, []);
 
   useEffect(() => {
     setReview(null);
     setFailed(null);
+    setLoading(false);
     if (!current?.measured) return;
     let live = true;
     setLoading(true);
@@ -334,12 +348,7 @@ function RecordingReviewBody({ files, initial }: { files: RecordingReviewFile[];
     const timer = setInterval(() => {
       api.recordingReviewJob().then(status => {
         failures = 0;
-        if (!live) return;
-        setJob(status);
-        if (status.state === "done" && status.file) {
-          const done = status.file;
-          setList(entries => entries.map(entry => entry.file === done ? { ...entry, measured: true } : entry));
-        }
+        if (live) take(status);
       }, () => {
         failures += 1;
         if (live && failures >= POLL_FAILURES_MAX) setJob(currentJob => ({ ...currentJob, state: "failed", error: "Χάθηκε η επαφή με την ανάλυση." }));

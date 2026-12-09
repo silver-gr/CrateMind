@@ -11,12 +11,15 @@ file's size and modified time), never beside the recording and never in a table:
 The plays are read when the report is asked for, so a play deleted from «Ιστορικό» since leaves the report. The plays
 inside the recording's time window give the tracks as bands and each transition window (the incoming track's start
 to the outgoing track's end): each track's own level (the median while it plays alone) and the lowest inside the
-window; a jump between the two tracks or a dip inside the window of 3 LU or more is flagged with its time. Where the recording started is read from a start file beside it when one exists
+window; a jump between the two tracks or a dip inside the window of 3 LU or more is flagged with its time (a dip
+across a pause between two plays only when no silence was found there: a pause is a play that dropped under -40 dB,
+not always a silence). Where the recording started is read from a start file beside it when one exists
 (`<stem>.json` with `started_at`), else from the file: a WAV's last write less its length, a converted AAC file's
 creation (the conversion starts the moment REC stops) less its length, each only when it lands inside the minute the
 name carries; else that minute itself, and the report says the times are approximate.
 
-One measurement runs at a time, in a thread of its own, at a lower priority, with progress and a stop.
+One measurement runs at a time, in a thread of its own, at a lower priority, with progress and a stop, and waits
+while a two-deck set plays (`deck_rescue.deck_playing`, as the analysis does).
 """
 from __future__ import annotations
 
@@ -27,6 +30,7 @@ import re
 import statistics
 import subprocess
 import threading
+import time
 import wave
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -55,7 +59,8 @@ DIP_LU = 3.0
 SILENT_LUFS = -70.0
 NAME_SLACK_BEFORE_S = 5
 NAME_SLACK_AFTER_S = 65
-MOMENTS_MAX = 200
+MOMENTS_MAX = 200  # full-scale peaks listed (clips, or the AAC encoder's peaks); every other moment always is
+PAUSE_POLL_S = 0.2
 TIMEOUT_S = 3 * 3600
 
 BAD_NAME = "Μη έγκυρη εγγραφή."
@@ -236,9 +241,11 @@ def _finite(text: str) -> bool:
 
 
 def ffmpeg_command(ffmpeg: str, path: Path, sample_rate: int | None) -> list[str]:
-    rate = [] if sample_rate else ["-ar", "48000"]
+    # The output rate is always named: every time below is counted at it, and an ebur128 that resamples to 48 kHz
+    # (older builds did) would otherwise stretch every time of a 44.1 kHz recording by 8.8%.
     return [ffmpeg, "-nostdin", "-hide_banner", "-nostats", "-v", "info", "-i", str(path), "-map", "0:a:0", "-vn",
-            "-af", "ebur128=peak=true:framelog=info", "-f", "f32le", "-ac", "2", *rate, "pipe:1"]
+            "-af", "ebur128=peak=true:framelog=info", "-f", "f32le", "-ac", "2", "-ar", str(sample_rate or 48000),
+            "pipe:1"]
 
 
 def probe_rate(ffprobe: str | None, path: Path) -> int | None:
@@ -253,7 +260,8 @@ def probe_rate(ffprobe: str | None, path: Path) -> int | None:
     try:
         out = subprocess.run([ffprobe, "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=sample_rate",
                               "-of", "csv=p=0", str(path)], capture_output=True, text=True, timeout=60,
-                             stdin=subprocess.DEVNULL).stdout.strip()
+                             stdin=subprocess.DEVNULL,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout.strip()
         rate = int(out.splitlines()[0]) if out else 0
         return rate if 8000 <= rate <= 384000 else None
     except (OSError, subprocess.SubprocessError, ValueError):
@@ -265,8 +273,9 @@ class Stopped(Exception):
 
 
 def measure(path: Path, ffmpeg: str, ffprobe: str | None, seconds: float | None = None,
-            progress=lambda share: None, stopped=lambda: False) -> dict:
-    """One read of the recording → the measurement (no plays). Raises Stopped, or RecordingError on a failed read."""
+            progress=lambda share: None, stopped=lambda: False, paused=lambda: False) -> dict:
+    """One read of the recording → the measurement (no plays). Raises Stopped, or RecordingError on a failed read.
+    While `paused()` the read waits between chunks (ffmpeg then waits on the full pipe)."""
     rate = probe_rate(ffprobe, path)
     command = ffmpeg_command(ffmpeg, path, rate)
     rate = rate or 48000
@@ -290,6 +299,10 @@ def measure(path: Path, ffmpeg: str, ffprobe: str | None, seconds: float | None 
         while True:
             if stopped():
                 raise Stopped()
+            while paused():
+                if stopped():
+                    raise Stopped()
+                time.sleep(PAUSE_POLL_S)
             raw = process.stdout.read(block * chunk_blocks * frame_bytes)
             if not raw:
                 break
@@ -371,12 +384,15 @@ def track_levels(spans: list[Span], curve: list[float | None], seconds: float, s
     return levels
 
 
-def transitions(spans: list[Span], curve: list[float | None], seconds: float, step: float = CURVE_STEP_S) -> list[dict]:
+def transitions(spans: list[Span], curve: list[float | None], seconds: float, step: float = CURVE_STEP_S,
+                silences=()) -> list[dict]:
     """Each hand-over between two plays that follow each other (by start): its window (the incoming track's start to
     the outgoing track's end), each track's own level (`track_levels`), and the second-lowest 3 s value inside the
     window (one value alone may be a beat's gap). Flags: the incoming track 3 LU or more louder or quieter than the
-    outgoing one, and a dip of 3 LU or more under the quieter of the two inside the window (not for a pause: the
-    outgoing track ended over a second before the incoming one came in, which is a silence of its own)."""
+    outgoing one, and a dip of 3 LU or more under the quieter of the two inside the window. Across a pause (the
+    outgoing track ended over a second before the incoming one came in) the dip is left to the silence when one of
+    `silences` ((start, end, …) in seconds) lies in the pause; otherwise it stays: a play ends when its deck drops
+    under -40 dB, so a pause can be a quiet hole that is no silence."""
     ordered = sorted(spans, key=lambda s: (s.start, s.play_id))
     levels = dict(zip((s.play_id for s in ordered), track_levels(ordered, curve, seconds, step)))
     result = []
@@ -400,7 +416,8 @@ def transitions(spans: list[Span], curve: list[float | None], seconds: float, st
         flags = []
         if jump is not None and abs(jump) >= STEP_LU:
             flags.append("jump" if jump > 0 else "drop")
-        if dip is not None and dip >= DIP_LU and gap is None:
+        silent = gap is not None and any(s < inc.start and e > out_end for s, e, *_ in silences)
+        if dip is not None and dip >= DIP_LU and not silent:
             flags.append("dip")
         result.append({"start": round(w0, 1), "end": round(w1, 1), "from_play": out.play_id, "to_play": inc.play_id,
                        "from": out.label, "to": inc.label, "before_lufs": before, "after_lufs": after,
@@ -409,8 +426,8 @@ def transitions(spans: list[Span], curve: list[float | None], seconds: float, st
 
 
 def moments(measured: dict, spans: list[Span], moves: list[dict], lossy: bool = False) -> list[dict]:
-    """Every flagged moment, in time order, with the tracks heard around it (the ones playing at its start).
-    In an AAC recording a peak at full scale may be the encoder's own overshoot (measured on a stand-in: up to 0.7 dB
+    """Every flagged moment, in time order, with the tracks heard around it (the ones playing at its start). Only the
+    first MOMENTS_MAX full-scale peaks are listed (`peaks_cut` counts the rest); every other moment always is. In an AAC recording a peak at full scale may be the encoder's own overshoot (measured on a stand-in: up to 0.7 dB
     at 256 kbps, 3 dB at 128 kbps over the WAV it was made from), so there it is a "codec_peak", not a clip."""
     seconds = measured.get("seconds") or 0.0
 
@@ -419,7 +436,7 @@ def moments(measured: dict, spans: list[Span], moves: list[dict], lossy: bool = 
                 if s.start <= t + 0.5 and (s.end if s.end is not None else math.inf) >= t - 0.5]
 
     out = []
-    for s, e, peak in measured.get("clips", []):
+    for s, e, peak in measured.get("clips", [])[:MOMENTS_MAX]:
         out.append({"kind": "codec_peak" if lossy else "clip", "start": s, "end": e, "value": peak,
                     "tracks": around(s)})
     for s, e in measured.get("pinned", []):
@@ -434,7 +451,11 @@ def moments(measured: dict, spans: list[Span], moves: list[dict], lossy: bool = 
                         "value": move["dip_lu"] if flag == "dip" else move["change_lu"],
                         "tracks": [move["from"], move["to"]]})
     out.sort(key=lambda m: (m["start"], m["kind"]))
-    return out[:MOMENTS_MAX]
+    return out
+
+
+def peaks_cut(measured: dict) -> int:
+    return max(0, len(measured.get("clips", [])) - MOMENTS_MAX)
 
 
 def _utc(value: datetime | None) -> datetime | None:
@@ -532,11 +553,12 @@ def list_recordings(folder: Path, ffprobe: str | None) -> list[dict]:
                 continue
             if path.suffix == ".wav" and path.with_suffix(".m4a").exists():
                 continue  # a conversion under way
-            seconds = recording_seconds(path, ffprobe)
+            measured = kept(path)  # its length is on record: no probe of an AAC file on every visit
+            seconds = measured["seconds"] if measured else recording_seconds(path, ffprobe)
             started, known = recording_start(path, seconds)
             out.append({"file": name, "seconds": seconds, "started_at": started.isoformat() if started else None,
                         "start_known": known, "audio": "aac" if path.suffix == ".m4a" else "wav",
-                        "measured": kept(path) is not None})
+                        "measured": measured is not None})
         except OSError:
             continue
     return out
@@ -549,7 +571,8 @@ def report(session, folder: Path, name: str, ffprobe: str | None) -> dict:
         raise RecordingError(404, NOT_MEASURED)
     started, known = recording_start(path, measured["seconds"])
     spans = spans_for(session, started, measured["seconds"]) if started else []
-    moves = transitions(spans, measured["curve"], measured["seconds"], measured.get("curve_step_s", CURVE_STEP_S))
+    moves = transitions(spans, measured["curve"], measured["seconds"], measured.get("curve_step_s", CURVE_STEP_S),
+                        measured["silences"])
     inside = [m for m in measured["silences"] if 0.05 < m[0] and m[1] < measured["seconds"] - 0.15]
     return {
         "file": name, "audio": "aac" if path.suffix == ".m4a" else "wav",
@@ -565,6 +588,7 @@ def report(session, folder: Path, name: str, ffprobe: str | None) -> dict:
                                                           measured.get("curve_step_s", CURVE_STEP_S)))],
         "transitions": moves,
         "moments": moments(measured, spans, moves, lossy=path.suffix == ".m4a"),
+        "peaks_cut": peaks_cut(measured),
     }
 
 
@@ -640,7 +664,10 @@ def _run(job: _Job, path: Path, ffmpeg: str, ffprobe: str | None) -> None:
         def progress(share: float) -> None:
             job.progress = share
 
-        measured = measure(path, ffmpeg, ffprobe, seconds, progress, job.stop.is_set)
+        from ..api import deck_rescue
+
+        measured = measure(path, ffmpeg, ffprobe, seconds, progress, job.stop.is_set,
+                           paused=lambda: deck_rescue.deck_playing())
         if signature(path) != before:  # the file changed while it was read: nothing is kept
             raise RecordingError(409, FAILED)
         measured["signature"] = before

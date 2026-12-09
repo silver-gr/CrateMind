@@ -84,6 +84,8 @@ export interface RecordingReview {
   plays: ReviewPlay[];
   transitions: ReviewTransition[];
   moments: ReviewMoment[];
+  /** Full-scale peaks after the first ones the backend lists (every other moment is always listed). */
+  peaks_cut: number;
 }
 
 /** The recordings whose time overlaps a session's [startMs, endMs], newest first (as the backend lists them). */
@@ -149,7 +151,7 @@ export function kindTone(moment: ReviewMoment): "rose" | "amber" | "muted" {
 }
 
 /** One line on what a moment is, in plain Greek. */
-export function momentDetail(moment: ReviewMoment, review: Pick<RecordingReview, "transitions">): string {
+export function momentDetail(moment: ReviewMoment, review: Pick<RecordingReview, "transitions" | "ceiling_dbfs">): string {
   const length = lengthText(Math.max(0, moment.end - moment.start));
   switch (moment.kind) {
     case "clip":
@@ -157,7 +159,7 @@ export function momentDetail(moment: ReviewMoment, review: Pick<RecordingReview,
     case "codec_peak":
       return `Κορυφή ${signed(moment.value ?? 0)} dBFS για ${length}. Στο AAC μπορεί να είναι της κωδικοποίησης· το WAV θα το έλεγε σίγουρα.`;
     case "pinned":
-      return `Ο ήχος έμεινε πατημένος στο −1 dBFS για ${length}: ο limiter δούλευε συνέχεια και το δυνατό μέρος χάνει δυναμική.`;
+      return `Ο ήχος έμεινε πατημένος στο ${signed(review.ceiling_dbfs)} dBFS για ${length}: ο limiter δούλευε συνέχεια και το δυνατό μέρος χάνει δυναμική.`;
     case "silence": {
       const what = moment.digital_zero ? "Απόλυτη σιωπή (ψηφιακό μηδέν)" : "Σχεδόν σιωπή (κάτω από −60 dBFS)";
       const where = moment.edge === "start" ? " στην αρχή της εγγραφής" : moment.edge === "end" ? " στο τέλος της εγγραφής" : "";
@@ -212,13 +214,32 @@ export function startNote(review: Pick<RecordingReview, "start_known">): string 
 
 export const AAC_NOTE = "Η εγγραφή είναι AAC: οι κορυφές ανεβαίνουν λίγο από την κωδικοποίηση (έως 0,7 dB στα 256 kbps, έως 3 dB στα 128), οπότε το clipping και ο χρόνος πάνω από το όριο μετρώνται σίγουρα μόνο σε WAV.";
 
+/** Hand-overs with no level on a side (a track never alone for 12 s): not judged, so never counted as clean. */
+export const unjudged = (review: Pick<RecordingReview, "transitions">) =>
+  review.transitions.filter(t => t.before_lufs == null || t.after_lufs == null).length;
+
+/** The line under the list when the backend listed only the first full-scale peaks. */
+export function peaksCutNote(review: Pick<RecordingReview, "peaks_cut" | "moments">): string | null {
+  if (!review.peaks_cut) return null;
+  const shown = review.moments.filter(m => m.kind === "clip" || m.kind === "codec_peak").length;
+  return `Δείχνονται οι πρώτες ${shown.toLocaleString("el-GR")} κορυφές στο 0 dBFS· άλλες ${review.peaks_cut.toLocaleString("el-GR")} μετά από αυτές δεν δείχνονται.`;
+}
+
 /** A sentence on the whole set, from the totals. */
 export function verdict(review: RecordingReview): string {
-  const flags = review.moments.filter(isFlag);
+  const flags = review.moments.filter(isFlag).length + (review.audio === "wav" ? review.peaks_cut : 0);
   const share = review.seconds > 0 ? review.seconds_at_ceiling / review.seconds : 0;
+  const open = unjudged(review);
   const parts: string[] = [];
-  if (!flags.length) parts.push("Δεν βρέθηκε τίποτα να ελέγξεις: καμία σιωπή μέσα στο set, κανένα clipping, καμία μετάβαση με άλμα 3 LU.");
-  else parts.push(`${flags.length.toLocaleString("el-GR")} ${flags.length === 1 ? "σημείο" : "σημεία"} για να τα ακούσεις ξανά.`);
+  if (!flags) {
+    const none = ["καμία σιωπή μέσα στο set", "κανένα clipping"];
+    if (open < review.transitions.length || !review.transitions.length) none.push(`καμία μετάβαση με άλμα ${review.step_lu} LU`);
+    parts.push(`Δεν βρέθηκε τίποτα να ελέγξεις: ${none.join(", ")}.`);
+  } else parts.push(`${flags.toLocaleString("el-GR")} ${flags === 1 ? "σημείο" : "σημεία"} για να τα ακούσεις ξανά.`);
+  if (open) {
+    parts.push(`${open.toLocaleString("el-GR")} ${open === 1 ? "μετάβαση δεν κρίθηκε" : "μεταβάσεις δεν κρίθηκαν"}: `
+      + `ένα από τα δύο κομμάτια δεν ακούστηκε μόνο του αρκετά (12 δευτερόλεπτα) για να μετρηθεί η έντασή του.`);
+  }
   if (share >= 0.25) parts.push(`Το ${Math.round(share * 100)}% της εγγραφής είναι πατημένο στο όριο του limiter: το Auto Gain ή ένα χαμηλότερο TRIM θα άφηνε χώρο.`);
   return parts.join(" ");
 }

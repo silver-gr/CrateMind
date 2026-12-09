@@ -148,13 +148,50 @@ def test_moments_name_the_tracks_around_and_mark_the_edges():
     assert [m["kind"] for m in rr.moments(measured, spans, [], lossy=True)][2] == "codec_peak"
 
 
-def test_a_pause_between_two_tracks_is_no_dip_but_keeps_its_jump():
+def test_a_silent_pause_between_two_tracks_is_no_dip_but_keeps_its_jump():
     curve = [-10.0] * 10 + [None] * 2 + [-4.0] * 10 + [-4.0] * 20
     # A blend after the pause: each hand-over reads its own outgoing track's end, never the last one's.
     spans = [_span(1, 1, 0, 30), _span(2, 2, 36, 96), _span(3, 3, 90, 126)]
-    moves = rr.transitions(spans, curve, 126.0)
+    moves = rr.transitions(spans, curve, 126.0, silences=[(30.0, 36.0, True)])
     assert moves[0]["gap_s"] == 6.0 and moves[0]["flags"] == ["jump"]
     assert moves[1]["gap_s"] is None and (moves[1]["start"], moves[1]["end"]) == (90.0, 96.0)
+
+
+def test_a_quiet_pause_that_is_no_silence_is_a_dip():
+    # A faded down to about -40 dB, B in 3 s later: a hole on the floor, but no silence under -60 dBFS.
+    curve = [-10.0] * 10 + [-45.0] + [-10.0] * 10
+    spans = [_span(1, 1, 0, 30), _span(2, 2, 33, 63)]
+    moves = rr.transitions(spans, curve, 63.0)
+    assert moves[0]["gap_s"] == 3.0 and moves[0]["dip_lu"] == 35.0 and moves[0]["flags"] == ["dip"]
+    # A silence elsewhere does not excuse it; one inside the pause does.
+    assert rr.transitions(spans, curve, 63.0, silences=[(50.0, 52.0, True)])[0]["flags"] == ["dip"]
+    assert rr.transitions(spans, curve, 63.0, silences=[(30.5, 32.0, False)])[0]["flags"] == []
+
+
+def test_only_full_scale_peaks_are_capped_and_the_rest_counted():
+    clips = [(float(t), t + 0.1, -0.05) for t in range(rr.MOMENTS_MAX + 50)]
+    measured = {"seconds": 1000.0, "clips": clips, "pinned": [], "silences": [(900.0, 902.0, True)]}
+    moves = [{"start": 950.0, "end": 950.0, "flags": ["jump"], "change_lu": 4.0, "dip_lu": 0.0, "from": "A", "to": "B"}]
+    out = rr.moments(measured, [], moves, lossy=True)
+    assert sum(m["kind"] == "codec_peak" for m in out) == rr.MOMENTS_MAX
+    assert [m["kind"] for m in out[-2:]] == ["silence", "jump"]  # after every peak in time, still listed
+    assert rr.peaks_cut(measured) == 50
+
+
+def test_the_ceiling_is_the_safety_limiters():
+    # One constant in three files: the limiter worklet, the bus meter and this review's "pinned" and "over".
+    root = Path(__file__).resolve().parents[2] / "frontend" / "src" / "lib" / "audio"
+    core = (root / "peak-limiter-core.js").read_text(encoding="utf-8")
+    bus = (root / "masterBus.ts").read_text(encoding="utf-8")
+    assert f"this.ceiling = Math.pow(10, {rr.CEILING_DBFS:g} / 20);" in core
+    assert f"const LIMITER_CEILING = Math.pow(10, {rr.CEILING_DBFS:g} / 20);" in bus
+    assert rr.OVER_DBFS > rr.CEILING_DBFS > rr.PINNED_DBFS
+
+
+def test_the_output_rate_is_always_named():
+    for rate, named in ((44100, "44100"), (None, "48000")):
+        command = rr.ffmpeg_command("ffmpeg", Path("x.wav"), rate)
+        assert command[command.index("-ar") + 1] == named and command[-1] == "pipe:1"
 
 
 # --- the start of a recording ---------------------------------------------------------------------------------------
@@ -286,6 +323,37 @@ def test_routes_measure_keep_and_report_with_the_plays(client, tmp_path):
     with open(path, "ab") as handle:
         handle.write(b"\0" * 6)
     assert client.get(f"/api/recordings/reviews/{name}").status_code == 404
+
+
+@needs_ffmpeg
+def test_the_stop_route_ends_a_review_under_way_and_keeps_nothing(client, tmp_path, monkeypatch):
+    from app.api import deck_rescue
+
+    folder = tmp_path / "out"
+    folder.mkdir(exist_ok=True)
+    name = "CrateMind-recording-2026-12-08_21-36.wav"
+    path = folder / name
+    _write_wav(path, synthetic_set())
+    digest = _digest(path)
+    # Two decks "playing": the review starts ffmpeg, then waits between chunks, so the stop lands mid-read.
+    asked = []
+    monkeypatch.setattr(deck_rescue, "deck_playing", lambda: asked.append(1) or True)
+    assert client.post(f"/api/recordings/reviews/{name}").json()["state"] == "running"
+    deadline = time.monotonic() + 30
+    while not asked and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert asked, "the review never reached its read"
+    assert client.get("/api/recordings/review-job").json()["state"] == "running"
+    status = client.delete("/api/recordings/review-job").json()
+    assert status == {"state": "stopped", "file": name, "progress": 0.0, "error": None}
+    folder_kept = rr.cache_folder()
+    assert not folder_kept.exists() or list(folder_kept.iterdir()) == []
+    assert _digest(path) == digest
+    assert client.get("/api/recordings/reviews").json()["recordings"][0]["measured"] is False
+    # Once the decks stop, the same file is measured to the end.
+    monkeypatch.setattr(deck_rescue, "deck_playing", lambda: False)
+    assert client.post(f"/api/recordings/reviews/{name}").json()["state"] == "running"
+    assert _wait(client)["state"] == "done"
 
 
 def test_routes_refuse_a_bad_name_a_missing_file_and_a_second_job(client, tmp_path, monkeypatch):

@@ -4,8 +4,8 @@ import { renderToString } from "react-dom/server";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { RecordingReviewView, ReviewReport, type RecordingReviewViewProps } from "../src/components/RecordingReviewDialog";
 import {
-  axisLabel, bands, chartScale, curvePath, inFilter, isFlag, KIND_LABEL, momentDetail, overlapping, shareText, signed, stamp, startNote,
-  timeTicks, verdict, type RecordingReview, type RecordingReviewFile, type ReviewMoment,
+  axisLabel, bands, chartScale, curvePath, inFilter, isFlag, KIND_LABEL, momentDetail, overlapping, peaksCutNote, shareText, signed,
+  stamp, startNote, timeTicks, unjudged, verdict, type RecordingReview, type RecordingReviewFile, type ReviewMoment,
 } from "../src/lib/recordingReview";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -34,6 +34,7 @@ function review(patch: Partial<RecordingReview> = {}): RecordingReview {
       { kind: "silence", start: 200, end: 202, value: 2, tracks: ["Test - Beta"], digital_zero: false, edge: null },
       { kind: "pinned", start: 240, end: 255, value: 15, tracks: ["Test - Beta"] },
     ],
+    peaks_cut: 0,
     ...patch,
   };
 }
@@ -79,7 +80,35 @@ describe("numbers and words", () => {
     expect(verdict(review())).toBe("3 σημεία για να τα ακούσεις ξανά.");
     expect(verdict(review({ moments: [], seconds_at_ceiling: 100 }))).toContain("Το 33% της εγγραφής είναι πατημένο");
     expect(verdict(review({ moments: [] }))).toContain("Δεν βρέθηκε τίποτα");
+    expect(momentDetail(review().moments[3], review({ ceiling_dbfs: -2 }))).toContain("πατημένος στο −2.0 dBFS");
     expect(startNote({ start_known: "exact" })).toBeNull();
+  });
+
+  test("a hand-over with no level on a side is not judged, never counted as clean", () => {
+    const blind = review({ moments: [], transitions: [{ ...review().transitions[0], before_lufs: null, change_lu: null, dip_lu: null, flags: [] }] });
+    expect(unjudged(blind)).toBe(1);
+    const text = verdict(blind);
+    expect(text).toContain("Δεν βρέθηκε τίποτα να ελέγξεις: καμία σιωπή μέσα στο set, κανένα clipping.");
+    expect(text).not.toContain("καμία μετάβαση");
+    expect(text).toContain("1 μετάβαση δεν κρίθηκε");
+    expect(renderToString(<ReviewReport review={blind} />)).toContain("1 δεν κρίθηκαν");
+    expect(verdict(review({ moments: [] }))).not.toContain("δεν κρίθηκ");
+  });
+
+  test("peaks the backend did not list are said and, in a WAV, counted", () => {
+    const peak: ReviewMoment = { kind: "clip", start: 5, end: 5.1, value: 0, tracks: [] };
+    const many = review({ moments: [peak], peaks_cut: 40 });
+    expect(peaksCutNote(many)).toBe("Δείχνονται οι πρώτες 1 κορυφές στο 0 dBFS· άλλες 40 μετά από αυτές δεν δείχνονται.");
+    expect(verdict(many)).toBe("41 σημεία για να τα ακούσεις ξανά.");
+    expect(verdict(review({ audio: "aac", moments: [{ ...peak, kind: "codec_peak" }], peaks_cut: 40 }))).toContain("Δεν βρέθηκε τίποτα");
+    expect(peaksCutNote(review())).toBeNull();
+    expect(renderToString(<ReviewReport review={many} />)).toContain("άλλες 40");
+  });
+
+  test("the window takes a review that ended while it was closed as measured", () => {
+    const source = read("../src/components/RecordingReviewDialog.tsx");
+    expect(source).toContain("useEffect(() => { api.recordingReviewJob().then(take, () => {}); }, []);");
+    expect(source).toMatch(/setFailed\(null\);\n\s+setLoading\(false\);/);
     expect(startNote({ start_known: "minute" })).toContain("έως ένα λεπτό");
   });
 });

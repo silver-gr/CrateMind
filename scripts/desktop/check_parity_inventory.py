@@ -306,7 +306,7 @@ FOLLOWUP_ROUTES = [{
     ("GET", "/api/recordings/review-job",
      "backend/tests/test_recording_review.py::test_routes_refuse_a_bad_name_a_missing_file_and_a_second_job"),
     ("DELETE", "/api/recordings/review-job",
-     "backend/tests/test_recording_review.py::test_routes_measure_keep_and_report_with_the_plays"),
+     "backend/tests/test_recording_review.py::test_the_stop_route_ends_a_review_under_way_and_keeps_nothing"),
 )] + [{
     # Deck rescue: one JSON file in CrateMind's own cache folder; never the
     # catalog, audio, tags or djay files.

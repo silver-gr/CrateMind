@@ -201,7 +201,8 @@ def _probe_seconds(ffprobe: str | None, path: Path) -> float | None:
         return None
     try:
         out = subprocess.run([ffprobe, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)],
-                             capture_output=True, text=True, timeout=60).stdout.strip()
+                             capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout.strip()
         return float(out)
     except (OSError, subprocess.SubprocessError, ValueError):
         return None
