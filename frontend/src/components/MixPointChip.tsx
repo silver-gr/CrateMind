@@ -4,10 +4,11 @@
 import type { MouseEvent } from "react";
 import type { BeatGrid } from "../lib/beatGrid";
 import { cn } from "../lib/cn";
-import { useDeckClocks } from "../lib/deckFacts";
+import { useDeckClock } from "../lib/deckFacts";
 import { planSync, syncSourceOf } from "../lib/deckSync";
 import { deckTransportOf, transportOwnerOf } from "../lib/mix/deckTransport";
 import { countdown, cueForDrop, mixPlan, mixPointWhyText, planTitle, type Countdown, type MixDeck } from "../lib/mixPoint";
+import type { TrackStructure } from "../lib/trackStructure";
 import type { DeckId } from "../lib/player";
 import { useTrackStructureState } from "../lib/trackStructureStore";
 import { Tip } from "./ui/tooltip";
@@ -58,17 +59,44 @@ export function MixPointView({ deck, state, cue }: { deck: DeckId; state: MixPoi
 
 const other = (deck: DeckId): DeckId => (deck === "A" ? "B" : "A");
 
+type Structure = TrackStructure | null | undefined;
+
+/**
+ * «Cue για drop» at the click: both decks are read again, and nothing moves unless the other deck still plays the track the
+ * chip was drawn for, ready and with no transition on either deck, and this one still holds `trackId`, paused, ready and on
+ * the engine. The playing deck's grid, tempo and length and the Sync fold are read afresh too. True when it seeked.
+ */
+export function pressCue(deck: DeckId, trackId: number, outTrackId: number, grid: BeatGrid | null, duration: number, inStructure: Structure, outStructure: Structure): boolean {
+  const outId = other(deck);
+  const now = deckTransportOf(deck), playing = deckTransportOf(outId);
+  if (!now || now.playing || !now.ready || !now.onEngine || now.trackId !== trackId) return false;
+  if (!playing || !playing.playing || !playing.ready || playing.trackId !== outTrackId) return false;
+  if (transportOwnerOf(deck) !== null || transportOwnerOf(outId) !== null) return false;
+  const own = syncSourceOf(deck), ref = syncSourceOf(outId);
+  const sync = own && ref ? planSync(own, ref) : null;
+  if (!sync?.ok) return false;
+  const fresh = cueForDrop(
+    { grid: playing.grid, bpm: playing.bpm, position: playing.position(), duration: playing.duration, structure: outStructure },
+    { grid, bpm: now.bpm, position: now.position(), duration, structure: inStructure },
+    sync.fold,
+  );
+  if (typeof fresh === "string") return false;
+  now.seekTo(fresh.cue);
+  return true;
+}
+
 /**
  * The paused deck's chip. Shown only while the other deck plays and this one holds a ready track and is paused; otherwise
- * nothing. Redraws when the playing deck's half publishes its playhead (`useDeckClocks`), so at that deck's own cadence.
+ * nothing. Redraws when the playing deck's half publishes its playhead (`useDeckClock` of that deck only), so at that deck's own cadence.
  */
 export function MixPointChip({ deck, trackId, time, duration, grid }: { deck: DeckId; trackId: number; time: number; duration: number; grid: BeatGrid | null }) {
-  useDeckClocks();
   const outId = other(deck);
+  useDeckClock(outId);
   const outT = deckTransportOf(outId), inT = deckTransportOf(deck);
   const outStructure = useTrackStructureState(outT?.trackId ?? null);
   const inStructure = useTrackStructureState(trackId);
-  if (!outT || !inT || outT.trackId == null || !outT.playing || inT.playing || !inT.ready || inT.trackId !== trackId) return null;
+  if (!outT || !inT || outT.trackId == null || !outT.playing || !outT.ready || inT.playing || !inT.ready || inT.trackId !== trackId) return null;
+  const outTrackId = outT.trackId;
 
   const why = (reason: Parameters<typeof mixPointWhyText>[0]) => mixPointWhyText(reason, outId, deck);
   if (transportOwnerOf(deck) !== null || transportOwnerOf(outId) !== null) {
@@ -77,7 +105,8 @@ export function MixPointChip({ deck, trackId, time, duration, grid }: { deck: De
   const outDeck: MixDeck = { grid: outT.grid, bpm: outT.bpm, position: outT.position(), duration: outT.duration, structure: outStructure };
   const inDeck: MixDeck = { grid, bpm: inT.bpm, position: time, duration, structure: inStructure };
   const own = syncSourceOf(deck), ref = syncSourceOf(outId);
-  const sync = own && ref ? planSync(own, ref) : null;
+  // An incoming deck on the <audio> fallback cannot Sync (MiniPlayer disables its button), so it cannot be counted as synced.
+  const sync = own && ref && inT.onEngine ? planSync(own, ref) : null;
   if (!sync?.ok) return <MixPointView deck={deck} state={{ why: why("sync") }} cue={{ title: why("sync"), onCue: null }} />;
 
   const plan = mixPlan(outDeck, inDeck, sync.fold);
@@ -90,13 +119,7 @@ export function MixPointChip({ deck, trackId, time, duration, grid }: { deck: De
       title: placement.leadBars > 0
         ? `Cue για drop: ${placement.leadBars} bars πριν το drop, ώστε το play σε γραμμή φράσης να το φέρει στη θέση του`
         : "Cue για drop: πάνω στο drop, για play ακριβώς στη γραμμή-στόχο",
-      onCue: () => {
-        // Read again at the press: a deck that started or was taken over meanwhile is left alone.
-        const now = deckTransportOf(deck), playing = deckTransportOf(outId);
-        if (!now || now.playing || !now.ready || now.trackId !== trackId || transportOwnerOf(deck) !== null || !playing) return;
-        const fresh = cueForDrop({ ...outDeck, position: playing.position() }, { ...inDeck, position: now.position() }, sync.fold);
-        if (typeof fresh !== "string") now.seekTo(fresh.cue);
-      },
+      onCue: () => { pressCue(deck, trackId, outTrackId, grid, duration, inStructure, outStructure); },
     };
   return <MixPointView deck={deck} state={state} cue={cue} />;
 }

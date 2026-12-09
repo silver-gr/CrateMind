@@ -118,7 +118,7 @@ export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo
   const playing = mixHelper ? deckTransportOf(deck)?.playing ?? false : false;
   useEffect(() => {
     if (!mixHelper) return;
-    publishDeckClock(deck, { time, playing });
+    publishDeckClock(deck, { time: playing ? time : 0, playing });
   }, [mixHelper, deck, time, playing]);
   useEffect(() => (mixHelper ? () => publishDeckClock(deck, null) : undefined), [mixHelper, deck]);
   const structure = useTrackStructure(track.id);

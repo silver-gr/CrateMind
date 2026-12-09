@@ -8,7 +8,7 @@ mock.module("../src/lib/audio/masterTap.worker.ts?worker&url", () => ({ default:
 (globalThis as { __MAXIMIZER__?: boolean }).__MAXIMIZER__ = true;
 mock.module("virtual:maximizer-engine", () => ({ loadMaximizer: async () => new ArrayBuffer(8), createMaximizer: () => { throw new Error("not stubbed"); } }));
 const { DeckFacts } = await import("../src/components/DeckFacts");
-const { MixPointView } = await import("../src/components/MixPointChip");
+const { MixPointView, pressCue } = await import("../src/components/MixPointChip");
 import { api } from "../src/lib/api";
 import { buildBeatGrid, beatPosition, type BeatGrid } from "../src/lib/beatGrid";
 import { planSync, registerSyncSource } from "../src/lib/deckSync";
@@ -16,7 +16,10 @@ import { NEUTRAL_FX } from "../src/lib/mixer";
 import { registerDeckTransport, setTransportOwner, type DeckTransport } from "../src/lib/mix/deckTransport";
 import { countdown, cueForDrop, incomingDrop, mixPlan, mixPointWhyText, outgoingTargets, planTitle, type MixDeck, type MixPlan } from "../src/lib/mixPoint";
 import { DEFAULT_PREFS, setPref } from "../src/lib/prefs";
-import { peekTrackStructure } from "../src/lib/trackStructureStore";
+import { forgetStructures, peekTrackStructure } from "../src/lib/trackStructureStore";
+import { getDeckClocks, publishDeckClock } from "../src/lib/deckFacts";
+import { readFileSync } from "node:fs";
+import type { ReactElement, ReactNode } from "react";
 import type { StructureSection, TrackStructure } from "../src/lib/trackStructure";
 import type { Track } from "../src/lib/types";
 
@@ -60,11 +63,21 @@ describe("the incoming deck's drop and the playing deck's lines", () => {
     expect(incomingDrop({ ...bassless, anchors: [] }, inGrid)).toEqual({ time: at(32), kind: "phrase" });
     expect(incomingDrop({ ...bassless, anchors: [], phrases: [] }, inGrid)).toBeNull();
   });
-  test("the closing part comes first, then the phrase lines from 16 bars ahead, all before the end", () => {
+  test("the closing part comes first, then the phrase lines from a beat behind the playhead, all before the end", () => {
     const targets = outgoingTargets(outStructure, outGrid, 50 * OUT_BAR, 112 * OUT_BAR);
     expect(targets[0]).toEqual({ time: 96 * OUT_BAR, kind: "outro" });
-    expect(targets.slice(1).map(t => Math.round(t.time / OUT_BAR))).toEqual([72, 80, 88, 96, 104]);
-    expect(targets.every(t => t.kind === "outro" || t.time >= 66 * OUT_BAR)).toBe(true);
+    expect(targets.slice(1).map(t => Math.round(t.time / OUT_BAR))).toEqual([56, 64, 72, 80, 88, 96, 104]);
+    // A line a quarter bar behind is kept (its «τώρα» beat), one a bar and a half behind is not.
+    expect(outgoingTargets(outStructure, outGrid, 56.25 * OUT_BAR, 112 * OUT_BAR).map(t => Math.round(t.time / OUT_BAR))).toContain(56);
+    expect(outgoingTargets(outStructure, outGrid, 57.5 * OUT_BAR, 112 * OUT_BAR).map(t => Math.round(t.time / OUT_BAR))).not.toContain(56);
+  });
+  test("a drop with a pickup before bar 1 never snaps before 0:00", () => {
+    const pickup = steady(150, 1.4);   // a beat is 0.4 s, bar 1 at 1.4 s; the bass comes in at 0.2 s, three beats before it
+    const early = { ...inStructure, sections: [{ start_s: 0.2, beats: 256, bass: true, level: 0.8 }], anchors: [0.2], phrases: [] };
+    expect(incomingDrop(early, pickup)).toEqual({ time: 1.4, kind: "bass" });
+    const cue = cueForDrop(out(90), inc(0, { grid: pickup, structure: early }), 1);
+    expect(cue).toMatchObject({ leadBars: 0 });
+    if (typeof cue !== "string") expect(cue.cue).toBeCloseTo(1.4);
   });
 });
 
@@ -88,6 +101,31 @@ describe("when to press play", () => {
     expect(plan(mixPlan(out(56.2), inc(), 1)).target.kind).toBe("outro");
     expect(countdown(plan(mixPlan(out(56.2), inc(), 1)).beatsToPress)).toMatchObject({ count: "τώρα", tone: "now" });
     expect(plan(mixPlan(out(56.5), inc(), 1)).target.kind).toBe("phrase");
+  });
+  test("a short lead-in (8 bars, from «Cue για drop») counts all the way down to «τώρα» on a phrase line", () => {
+    // Cued 8 bars before the drop; past the closing part's press (bar 88), so the target is the phrase line at 104, press at 96.
+    const cued = inc(at(32));
+    let seen = false;
+    for (let bar = 89; bar <= 96.2 + 1e-9; bar += 0.05) {
+      const p = plan(mixPlan(out(bar), cued, 1));
+      expect(p.target).toEqual({ time: 104 * OUT_BAR, kind: "phrase" });
+      expect(p.beatsToPress).toBeCloseTo((96 - bar) * 4);
+      if (countdown(p.beatsToPress).count === "τώρα") seen = true;
+    }
+    expect(seen).toBe(true);
+    expect(countdown(plan(mixPlan(out(95.8), cued, 1)).beatsToPress)).toMatchObject({ count: "1", unit: "beat", tone: "now" });
+    // More than a beat late: no line left before the end.
+    expect(mixPlan(out(96.3), cued, 1)).toBe("no-target");
+  });
+  test("a deck cued on its drop (no lead-in) reads «τώρα» on the line itself, for the beat after it", () => {
+    const onDrop = inc(at(40));
+    expect(plan(mixPlan(out(95.95), onDrop, 1))).toMatchObject({ target: { kind: "outro" }, leadBeats: 0 });
+    for (const bar of [96, 96.1, 96.2]) {
+      const p = plan(mixPlan(out(bar), onDrop, 1));
+      expect(p.target.kind).toBe("outro");
+      expect(countdown(p.beatsToPress)).toMatchObject({ count: "τώρα", tone: "now" });
+    }
+    expect(plan(mixPlan(out(96.3), onDrop, 1)).target).toEqual({ time: 104 * OUT_BAR, kind: "phrase" });
   });
   test("a drop that would land past the playing track's end gives no plan", () => {
     expect(mixPlan(out(70), inc(), 1)).toBe("no-target");
@@ -186,6 +224,29 @@ describe("the countdown's words", () => {
     expect(countdown(0.3)).toEqual({ lead: "Ξεκίνα σε", count: "1", unit: "beat", tone: "now" });
     expect(countdown(0)).toEqual({ lead: "Ξεκίνα", count: "τώρα", unit: "", tone: "now" });
     expect(countdown(-0.9)).toMatchObject({ count: "τώρα" });
+    // Just over 4 beats is 2 bars, never «1 bars».
+    expect(countdown(4.000002)).toMatchObject({ count: "2", unit: "bars" });
+  });
+  test("the tooltip gives each point its article", () => {
+    const base = plan(mixPlan(out(50), inc(), 1));
+    expect(planTitle({ ...base, drop: { ...base.drop, kind: "phrase" } }, "A", "B")).toContain("η Πρώτη φράση του πέφτει");
+    expect(planTitle({ ...base, drop: { ...base.drop, kind: "bass" } }, "A", "B")).toContain("το Πρώτο μπάσο του πέφτει");
+  });
+  test("a Control-click on «Cue για drop» never seeks (it is the deck menu's)", () => {
+    let pressed = 0;
+    const view = MixPointView({ deck: "B", state: { count: countdown(14), title: "x" }, cue: { title: "Cue για drop", onCue: () => { pressed++; } } });
+    const find = (node: ReactNode): ReactElement<{ onClick?: (e: { ctrlKey: boolean }) => void }> | null => {
+      if (!node || typeof node !== "object") return null;
+      if (Array.isArray(node)) { for (const n of node) { const f = find(n); if (f) return f; } return null; }
+      const el = node as ReactElement<{ children?: ReactNode; onClick?: (e: { ctrlKey: boolean }) => void; "data-mix-point-cue"?: boolean }>;
+      if (el.props?.["data-mix-point-cue"] !== undefined) return el;
+      return find(el.props?.children);
+    };
+    const button = find(view);
+    button?.props.onClick?.({ ctrlKey: true });
+    expect(pressed).toBe(0);
+    button?.props.onClick?.({ ctrlKey: false });
+    expect(pressed).toBe(1);
   });
   test("the chip draws the tone, and a dash with its reason", () => {
     const counting = renderToString(<MixPointView deck="B" state={{ count: countdown(14), title: "x" }} cue={{ title: "Cue για drop", onCue: () => {} }} />);
@@ -202,19 +263,19 @@ describe("the countdown's words", () => {
 
 // The facts row with live decks: B is paused at its first beat, A plays at bar 50.
 const track = (id: number) => ({ id, title: "T", artist: "", file_name: "t.mp3", bpm: 150 }) as unknown as Track;
-const transport = (id: number, grid: BeatGrid, position: number, playing: boolean, duration: number): DeckTransport => ({
+const transport = (id: number, grid: BeatGrid, position: number, playing: boolean, duration: number, over: Partial<DeckTransport> = {}): DeckTransport => ({
   trackId: id, engine: null, media: null, onEngine: true, ready: true, playing, rate: 1, position: () => position, duration, grid, cues: [], bpm: 150, trackBpm: 150,
-  play: () => {}, pause: () => {}, seekTo: () => {},
+  play: () => {}, pause: () => {}, seekTo: () => {}, ...over,
 });
 const undo: (() => void)[] = [];
-afterEach(() => { undo.splice(0).forEach(fn => fn()); setPref("mixPointHelper", DEFAULT_PREFS.mixPointHelper); setTransportOwner("A", null); setTransportOwner("B", null); });
+afterEach(() => { undo.splice(0).forEach(fn => fn()); forgetStructures([901, 902]); publishDeckClock("A", null); publishDeckClock("B", null); setPref("mixPointHelper", DEFAULT_PREFS.mixPointHelper); setTransportOwner("A", null); setTransportOwner("B", null); });
 const facts = (deck: "A" | "B", t: Track, time: number, grid: BeatGrid, duration: number) => renderToString(
   <DeckFacts deck={deck} track={t} time={time} duration={duration} tempo={150} pitch="0.0%" grid={grid} loop={{ beats: 4, on: false }} keyFormat="camelot" />,
 );
 
-async function liveDecks() {
-  undo.push(registerDeckTransport("A", () => transport(901, outGrid, 50 * OUT_BAR, true, 112 * OUT_BAR)));
-  undo.push(registerDeckTransport("B", () => transport(902, inGrid, IN_ANCHOR, false, at(120))));
+async function liveDecks(a: Partial<DeckTransport> = {}, b: Partial<DeckTransport> = {}) {
+  undo.push(registerDeckTransport("A", () => transport(901, outGrid, 50 * OUT_BAR, true, 112 * OUT_BAR, a)));
+  undo.push(registerDeckTransport("B", () => transport(902, inGrid, IN_ANCHOR, false, at(120), b)));
   undo.push(registerSyncSource("A", () => ({ bpm: 150, engine: true, fx: NEUTRAL_FX })));
   undo.push(registerSyncSource("B", () => ({ bpm: 150, engine: true, fx: NEUTRAL_FX })));
   const original = api.getTrackStructure;
@@ -247,10 +308,67 @@ describe("the facts row", () => {
     expect(paused).toContain("data-mix-point-why");
     expect(paused).not.toContain("data-mix-point-count");
   });
+  test("on, with the playing deck not ready (a track switch, a decode): nothing", async () => {
+    await liveDecks({ ready: false, duration: 0 });
+    setPref("mixPointHelper", true);
+    expect(facts("B", track(902), IN_ANCHOR, inGrid, at(120))).not.toContain('data-mix-point="');
+  });
+  test("on, with the paused deck on the <audio> fallback: it cannot Sync, so a dash with the Sync reason", async () => {
+    await liveDecks({}, { onEngine: false });
+    setPref("mixPointHelper", true);
+    const paused = facts("B", track(902), IN_ANCHOR, inGrid, at(120));
+    expect(paused).toContain("data-mix-point-why");
+    expect(paused).not.toContain("data-mix-point-count");
+  });
+  test("«Cue για drop» at the click reads both decks again and seeks only while nothing changed", async () => {
+    const seeks: number[] = [];
+    await liveDecks({}, { seekTo: (t: number) => { seeks.push(t); } });
+    const structures = [inStructure, outStructure] as const;
+    expect(pressCue("B", 902, 901, inGrid, at(120), ...structures)).toBe(true);
+    expect(seeks).toHaveLength(1);
+    expect(seeks[0]).toBeCloseTo(at(8));
+    // Another track on the playing deck, a wrong paused track, a transition: nothing moves.
+    expect(pressCue("B", 902, 903, inGrid, at(120), ...structures)).toBe(false);
+    expect(pressCue("B", 904, 901, inGrid, at(120), ...structures)).toBe(false);
+    setTransportOwner("A", "test");
+    expect(pressCue("B", 902, 901, inGrid, at(120), ...structures)).toBe(false);
+    setTransportOwner("A", null);
+    expect(seeks).toHaveLength(1);
+  });
+  test("«Cue για drop» does nothing once the other deck has stopped or is not ready", async () => {
+    const seeks: number[] = [];
+    await liveDecks({ playing: false }, { seekTo: (t: number) => { seeks.push(t); } });
+    expect(pressCue("B", 902, 901, inGrid, at(120), inStructure, outStructure)).toBe(false);
+    undo.splice(0).forEach(fn => fn());
+    await liveDecks({ ready: false }, { seekTo: (t: number) => { seeks.push(t); } });
+    expect(pressCue("B", 902, 901, inGrid, at(120), inStructure, outStructure)).toBe(false);
+    expect(seeks).toHaveLength(0);
+  });
   test("on, with no deck playing: nothing", () => {
     setPref("mixPointHelper", true);
     undo.push(registerDeckTransport("A", () => transport(901, outGrid, 50 * OUT_BAR, false, 112 * OUT_BAR)));
     undo.push(registerDeckTransport("B", () => transport(902, inGrid, IN_ANCHOR, false, at(120))));
     expect(facts("B", track(902), IN_ANCHOR, inGrid, at(120))).not.toContain('data-mix-point="');
+  });
+});
+
+describe("the decks' clocks", () => {
+  test("a publish that changes nothing is dropped, and a removed clock reads null", () => {
+    publishDeckClock("A", { time: 10, playing: true });
+    const first = getDeckClocks();
+    publishDeckClock("A", { time: 10, playing: true });
+    expect(getDeckClocks()).toBe(first);
+    publishDeckClock("A", { time: 10.25, playing: true });
+    expect(getDeckClocks()).not.toBe(first);
+    expect(getDeckClocks().A).toEqual({ time: 10.25, playing: true });
+    publishDeckClock("A", null);
+    expect(getDeckClocks().A).toBeNull();
+  });
+  test("a paused half publishes no playhead, and a chip follows only the other deck's clock", () => {
+    // DeckFacts' effects do not run under renderToString, so the two wiring lines are read from the source.
+    expect(readFileSync(new URL("../src/components/DeckFacts.tsx", import.meta.url), "utf8")).toContain("publishDeckClock(deck, { time: playing ? time : 0, playing })");
+    const chip = readFileSync(new URL("../src/components/MixPointChip.tsx", import.meta.url), "utf8");
+    expect(chip).toContain("useDeckClock(outId)");
+    expect(chip).not.toContain("useDeckClocks");
   });
 });

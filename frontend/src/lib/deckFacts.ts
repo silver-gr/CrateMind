@@ -80,6 +80,7 @@ export const useDeckTempos = () => useSyncExternalStore(subscribe, getDeckTempos
 
 // Each deck's playhead and whether it plays, as its half of the row last drew them: published only while «Βοηθός σημείου
 // μίξης» is on, so the paused deck's chip redraws at the playing deck's own cadence (its `timeupdate`), never per frame.
+// A paused deck publishes no playhead (time 0), so seeking a paused deck redraws no chip.
 export type DeckClock = { time: number; playing: boolean };
 let clocks: Record<DeckId, DeckClock | null> = { A: null, B: null };
 const clockListeners = new Set<() => void>();
@@ -92,4 +93,8 @@ export function publishDeckClock(deck: DeckId, clock: DeckClock | null) {
   clockListeners.forEach(fn => fn());
 }
 export const getDeckClocks = () => clocks;
-export const useDeckClocks = () => useSyncExternalStore(subscribeClocks, getDeckClocks, getDeckClocks);
+/** One deck's clock: a chip that follows the other deck redraws when that deck's half publishes, never for its own. */
+export const useDeckClock = (deck: DeckId) => {
+  const get = () => clocks[deck];
+  return useSyncExternalStore(subscribeClocks, get, get);
+};
