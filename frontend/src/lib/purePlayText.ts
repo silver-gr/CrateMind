@@ -11,3 +11,5 @@ export const PURE_PLAY_HELP =
   `Μόλις αλλάξει το tempo αναλαμβάνει ο αλγόριθμος, με crossfade ${ms(HANDOVER_S)}· όταν το pitch γυρίσει στο 0 και μείνει εκεί ${sec(HOLD_S)}, ` +
   "ο καθαρός ήχος επιστρέφει. Loops, cues και άλματα παίζουν κανονικά.";
 export const PURE_PLAY_LATER = "Η καθαρή αναπαραγωγή θα ισχύσει από την επόμενη εκκίνηση της εφαρμογής: τα decks έχουν ήδη ξεκινήσει.";
+/** The facts row's «0.0%» while a deck sounds on the direct path. */
+export const PURE_PLAYING_TIP = "Καθαρή αναπαραγωγή: ο ήχος βγαίνει όπως είναι στο αρχείο";

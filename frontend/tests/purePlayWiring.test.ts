@@ -2,10 +2,13 @@
 // switch moving the node's param live, the Settings row and its numbers, and the worklet file wrapping only the stretcher.
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { PURE_PARAM, PURE_PARAM_DESCRIPTOR, STRETCH_PROCESSOR, HANDOVER_S, HOLD_S } from "../src/lib/audio/purePlay";
+import { PURE_MESSAGE, PURE_PARAM, PURE_PARAM_DESCRIPTOR, STRETCH_PROCESSOR, HANDOVER_S, HOLD_S } from "../src/lib/audio/purePlay";
 import { setPurePlay } from "../src/lib/audio/stretchDeck";
 import { DEFAULT_PREFS } from "../src/lib/prefs";
 import { PURE_PLAY_HELP, PURE_PLAY_LABEL } from "../src/lib/purePlayText";
+import { isPurePlaying, setPurePlaying } from "../src/lib/audio/purePlayState";
+import { QUANTUM, addBuffers, makeProcessor, render, schedule, testTrack } from "./purePlayHarness";
+
 import { Node, installLocation, settle, setup, teardown } from "./stretchDeckFakes";
 import { PITCH_CENTRE, deckRate, getMixer, resetMixer, setDeckPitchFromController } from "../src/lib/mixer";
 
@@ -128,5 +131,36 @@ describe("Settings › Decks", () => {
     expect(PURE_PLAY_LABEL).toBe("Καθαρή αναπαραγωγή στο 0%");
     expect(PURE_PLAY_HELP).toContain(`${Math.round(HANDOVER_S * 1000)} ms`);
     expect(PURE_PLAY_HELP).toContain(`${String(HOLD_S).replace(".", ",")} s`);
+  });
+});
+
+describe("the deck shows when it plays on the direct path", () => {
+  afterEach(async () => { setPurePlaying("A", false); setPurePlay(false); await teardown(); });
+  test("the processor posts on each change only, not while stopped", async () => {
+    const sr = 48000, p = await makeProcessor(sr, true);
+    const posted: unknown[] = [];
+    p.port.postMessage = (message: unknown) => { posted.push(message); };
+    const [l, r] = testTrack(sr, 4);
+    addBuffers(p, [l, r]);
+    schedule(p, { active: true, input: 0.5, outputTime: 0.2, rate: 1, semitones: 0, loopStart: 0, loopEnd: 0 });
+    render(p, sr, 0, sr, { pure: () => 1, before: f => { if (f === 0.6 * sr - (0.6 * sr) % QUANTUM) schedule(p, { active: false, input: 0.9, outputTime: 0.6, loopStart: 0, loopEnd: 0 }); } });
+    expect(posted.filter(m => Array.isArray(m) && m[0] === PURE_MESSAGE)).toEqual([[PURE_MESSAGE, true], [PURE_MESSAGE, false]]);
+  });
+  test("the engine forwards it to the deck's store; disposing the engine clears it", async () => {
+    installLocation();
+    const node = new PureNode();
+    const listeners: ((event: { data: unknown }) => void)[] = [];
+    (node.port as any).addEventListener = (_: string, listener: (event: { data: unknown }) => void) => listeners.push(listener);
+    const { deck, load } = setup({ node });
+    deck.label = "A";
+    await load();
+    expect(isPurePlaying("A")).toBe(false);
+    listeners.forEach(listener => listener({ data: [PURE_MESSAGE, true] }));
+    expect(isPurePlaying("A")).toBe(true);
+    listeners.forEach(listener => listener({ data: [PURE_MESSAGE, false] }));
+    expect(isPurePlaying("A")).toBe(false);
+    listeners.forEach(listener => listener({ data: [PURE_MESSAGE, true] }));
+    deck.dispose();
+    expect(isPurePlaying("A")).toBe(false);
   });
 });

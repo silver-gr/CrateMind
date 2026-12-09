@@ -12,6 +12,8 @@
 
 /** The processor name the vendored module registers. */
 export const STRETCH_PROCESSOR = "signalsmith-stretch";
+/** The port message the processor posts when the deck starts or stops playing on the direct path alone: [PURE_MESSAGE, on]. */
+export const PURE_MESSAGE = "cratemindPure";
 /** The k-rate AudioParam that turns the path on (>= 0.5) or off. */
 export const PURE_PARAM = "cratemindPurePlay";
 /** Hand-over between the stretcher and the direct path (s). */
@@ -87,8 +89,8 @@ export class PurePath {
 
   /** True while the output is the stretcher's own (no fade, not on the direct path). */
   get idle() { return !this.direct && this.mix === 0 && this.jump === null; }
-  /** True while the output is the direct path's alone. */
-  get pure() { return this.direct && this.mix === 1; }
+  /** True while the deck sounds on the direct path alone (not while it is stopped). */
+  get pure() { return this.direct && this.mix === 1 && !this.silent; }
 
   private snap(seg: StretchSegment): Snap {
     let s = this.snaps.get(seg);
@@ -230,9 +232,17 @@ export function withPurePlay<T extends ProcessorClass>(Base: T, env: { sampleRat
       super(...args);
       this.purePath = new PurePath(this, env.sampleRate());
     }
+    /** The last direct-path state posted to the main thread (["pure", on], only on a change). */
+    purePosted = false;
     process(inputs: Float32Array[][], outputs: Float32Array[][], parameters: Record<string, Float32Array>): boolean {
       const on = (parameters?.[PURE_PARAM]?.[0] ?? 0) >= 0.5;
-      return this.purePath.process(inputs, outputs, on, env.frame(), (i, o) => super.process(i, o, parameters));
+      const result = this.purePath.process(inputs, outputs, on, env.frame(), (i, o) => super.process(i, o, parameters));
+      const pure = this.purePath.pure;
+      if (pure !== this.purePosted) {
+        this.purePosted = pure;
+        (this as unknown as { port?: MessagePort }).port?.postMessage([PURE_MESSAGE, pure]);
+      }
+      return result;
     }
   } as unknown as T;
 }

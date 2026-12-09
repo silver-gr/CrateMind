@@ -2,7 +2,8 @@ import type { StretchNode } from "./vendor/SignalsmithStretch.mjs";
 import type { MediaLike } from "../media";
 import { FILTER_Q_DB, LOW_KILL_Q_DB, eqDb, filterParams, lowKillHz, setPitchCentreSnap } from "../mixer";
 import { JUNK_BEFORE_AUDIO_MESSAGE, junkBeforeAudio } from "./mp3Junk";
-import { PURE_PARAM } from "./purePlay";
+import { PURE_MESSAGE, PURE_PARAM } from "./purePlay";
+import { setPurePlaying } from "./purePlayState";
 
 /** Where the track's playhead was at ctx time `output`; `input` is the position then. Pending while output > now. */
 export type Anchor = { input: number; output: number; rate: number; active: boolean };
@@ -90,7 +91,7 @@ export const withTimeout = <T>(promise: Promise<T>, ms: number, what: string, co
 const decks = new Map<string, StretchDeck>();
 export function stretchDeckFor(deck: string, ctx: AudioContext, makeNode?: (ctx: BaseAudioContext) => Promise<StretchNode>): StretchDeck {
   let engine = decks.get(deck);
-  if (!engine) decks.set(deck, engine = new StretchDeck(ctx, makeNode));
+  if (!engine) { decks.set(deck, engine = new StretchDeck(ctx, makeNode)); engine.label = deck; }
   return engine;
 }
 
@@ -176,6 +177,8 @@ export class StretchDeck extends EventTarget implements MediaLike {
   private _volume = 1;
   private _muted = false;
   defaultPlaybackRate = 1;
+  /** The deck letter (stretchDeckFor), for «Καθαρή αναπαραγωγή στο 0%»'s indicator. */
+  label = "";
   private onState = () => { if (this.ctx.state === "running") this.tryStart(); };
 
   constructor(private ctx: AudioContext, private makeNode: (ctx: BaseAudioContext) => Promise<StretchNode> = createStretchNode) {
@@ -460,6 +463,11 @@ export class StretchDeck extends EventTarget implements MediaLike {
     this.lead = latency + LEAD_MARGIN;
     this.node = node;
     this.applyPurePlay();
+    // Only the wrapped processor posts this; the vendored main-thread handler ignores an id it did not ask for.
+    node.port.addEventListener?.("message", (event: MessageEvent) => {
+      const data = event.data;
+      if (Array.isArray(data) && data[0] === PURE_MESSAGE && this.label) setPurePlaying(this.label, data[1] === true);
+    });
     return node;
   }
 
@@ -663,6 +671,7 @@ export class StretchDeck extends EventTarget implements MediaLike {
 
   dispose() {
     this.disposed = true;
+    if (this.label) setPurePlaying(this.label, false);
     this.unload();
     for (const [key, engine] of decks) if (engine === this) decks.delete(key);
     this.ctx.removeEventListener("statechange", this.onState);

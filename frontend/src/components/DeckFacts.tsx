@@ -15,6 +15,8 @@ import type { Track } from "../lib/types";
 import { cn } from "../lib/cn";
 import { ArtistLink } from "./ArtistLink";
 import { Tip } from "./ui/tooltip";
+import { usePurePlaying } from "../lib/audio/purePlayState";
+import { PURE_PLAYING_TIP } from "../lib/purePlayText";
 
 /** The deck's letter at the outer end of its half, in the deck colour. */
 export function FactsLetter({ deck }: { deck: "A" | "B" }) {
@@ -112,6 +114,8 @@ export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo
   }, [deck, tempo]);
   const structure = useTrackStructure(track.id);
   const part = nextPart(grid, structure?.sections, time, duration);
+  // «Καθαρή αναπαραγωγή στο 0%»: while the deck sounds on the direct path, its «0.0%» is cyan (never while the switch is off).
+  const pure = usePurePlaying(deck);
   const color = keyColor(shownKey(track));
   const title = track.title || track.file_name;
   return (
@@ -145,7 +149,12 @@ export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo
         )}
         <span className="flex shrink-0 items-baseline gap-1.5 font-mono tabular-nums">
           <span role="group" aria-label={`Tempo, Deck ${deck}`} className="text-xl font-bold leading-none text-cm-text">{tempo != null ? tempo.toFixed(1) : "—"}</span>
-          {pitch && <span className={cn("text-2xs font-semibold @max-[380px]/facts:hidden", pitch === "0.0%" ? "text-cm-muted" : deckInk)}>{pitch}</span>}
+          {pitch && !pure && <span className={cn("text-2xs font-semibold @max-[380px]/facts:hidden", pitch === "0.0%" ? "text-cm-muted" : deckInk)}>{pitch}</span>}
+          {pitch && pure && (
+            <Tip side="bottom" text={PURE_PLAYING_TIP}>
+              <span data-pure-play tabIndex={0} aria-label={`${pitch}, ${PURE_PLAYING_TIP}`} className="text-2xs font-semibold text-cm-cyan focus-visible:outline-2 focus-visible:outline-cm-cyan @max-[380px]/facts:hidden">{pitch}</span>
+            </Tip>
+          )}
         </span>
         <span className="flex h-6 shrink-0 -translate-y-px items-center rounded-md border border-cm-line/20 px-1.5 font-mono text-lg font-bold leading-none text-cm-muted"
           style={color ? { color, borderColor: `color-mix(in oklch, ${color} 40%, transparent)`, backgroundColor: `color-mix(in oklch, ${color} 12%, transparent)` } : undefined}>
