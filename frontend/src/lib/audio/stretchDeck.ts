@@ -51,8 +51,9 @@ export const positionAt = (a: Anchor, now: number, duration: number, loop?: Engi
 /**
  * The stretcher's tempo and transpose. Key lock holds the key (0 semitones against any rate) and then adds the deck's key
  * shift («Μετατόπιση τονικότητας», whole semitones); without key lock the pitch follows the rate like vinyl and a shift
- * plays no part. With no shift every schedule is exactly what it was before the shift existed (the stretcher transposes
- * on every block either way, so a shift costs nothing extra).
+ * plays no part. With no shift every schedule is exactly what it was before the shift existed. The stretcher sets its
+ * transpose on every block either way; a shift made it about 4 µs a 128-frame block slower (35 → 39 µs, under bun on the
+ * owner's Mac, 2026-12-09), about 0.15 % of the block's real time at 48 kHz.
  */
 export const stretchParams = (rate: number, keylock: boolean, keyShift = 0) => ({ rate, semitones: keylock ? (keyShift || 0) : 12 * Math.log2(rate) });
 export const fitsBudget = (duration: number | null | undefined, sampleRate: number, channels = 2) =>
