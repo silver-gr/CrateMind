@@ -3,7 +3,9 @@ import { readFileSync } from "node:fs";
 import { ASK_MAX_CHARS, ASK_MAX_WORDS, SEARCH_WORDS, askPhrase, askSuggestion, phraseWords, translatePhrase } from "../src/lib/askLibrary";
 import { parseQueryChips } from "../src/lib/queryChips";
 import { tokenizeQuery } from "../src/lib/queryGrammar";
+import { libraryPresets } from "../src/lib/profileCopy";
 import { applyPick, artistEntries } from "../src/lib/searchSuggest";
+import { bandCount, bandQuery, type BandScale } from "../src/lib/tasteProfile";
 
 // Shared with backend/tests/test_ask_library_queries.py, which runs every query through services/search.py.
 // Made-up names only (never the owner's library).
@@ -87,7 +89,10 @@ test("a leftover word the search would read as a token is written in quotes, and
   const block = (start: string) => py.slice(py.indexOf(start), py.indexOf("}", py.indexOf(start)));
   const keys = [...block("_BARE_TOKENS: dict[str, Any] = {").matchAll(/^\s+"([a-z_]+)":/gm)].map(m => m[1]);
   const local = [...block("_LOCAL_TOKENS = {").matchAll(/"([a-z_]+)"/g)].map(m => m[1]);
-  const statuses = ["unknown", "testing", "approved", "weapon", "retired", "avoid"];
+  // The statuses search.py takes as bare words come from taste_profile.STATUS_VALUES (`_STATUS_VALUES`).
+  const taste = readFileSync(new URL("../../backend/app/services/taste_profile.py", import.meta.url), "utf8");
+  const statuses = [...(taste.match(/^STATUS_VALUES = \(([^)]*)\)/m)?.[1] ?? "").matchAll(/"([a-z_]+)"/g)].map(m => m[1]);
+  expect(statuses.length).toBeGreaterThan(4);
   expect(keys.length).toBeGreaterThan(8);
   expect(local.length).toBeGreaterThan(3);
   expect([...SEARCH_WORDS].sort()).toEqual([...new Set([...keys, ...local, ...statuses])].sort());
@@ -110,4 +115,30 @@ test("one reading never leaks into the next", () => {
   expect(read("dark forest")).toBe("darkness:5+ substyle:forest");
   expect(read("σκοτεινά ή φωτεινά")).toBe("darkness:5+ OR darkness:0-2");
   expect(read("σκοτεινά")).toBe("darkness:5+");
+});
+
+test("the ready filters' words read as the DJ profile's ready filters, and band words as their bands", () => {
+  // Twins: the reader's words for the ready filters and the queries in libraryPresets("dj") (lib/profileCopy.ts).
+  const preset = (label: string) => libraryPresets("dj").find(p => p.label === label)?.q;
+  for (const [phrase, label] of [["πρωινά", "Πρωινά"], ["νυχτερινά", "Νυχτερινά"], ["βαθιά νύχτα", "Βαθιά νύχτα"], ["για κορύφωση", "Κορύφωση"]]) {
+    expect(preset(label)).toBeDefined();
+    expect(read(phrase)).toBe(preset(label)!);
+  }
+  // Twins: each band word and bandQuery of lib/tasteProfile.ts (a top band written `N+`).
+  const plus = (q: string) => q.replace(/:(\d+)-10$/, ":$1+");
+  const words: Record<BandScale, string[]> = {
+    energy: ["ηρεμία", "ζέσταμα", "ροή", "ώθηση", "αιχμή"],
+    darkness: ["φωτεινά", "λίγο σκοτεινά", "σκοτεινά", "πολύ σκοτεινά", "βαθύ σκοτάδι"],
+    melody: ["υφή", "μοτίβα", "μελωδικά"],
+  };
+  for (const scale of Object.keys(words) as BandScale[]) {
+    expect(words[scale].length).toBe(bandCount(scale));
+    words[scale].forEach((phrase, k) => {
+      // «σκοτεινά» and «πολύ σκοτεινά» read from a band up (`darkness:5+`, `7+`): compare their lower bound only.
+      const want = plus(bandQuery(scale, k + 1));
+      const got = read(phrase)!;
+      if (got.endsWith("+") && !want.endsWith("+")) expect(got.split(":")[1].split("+")[0]).toBe(want.split(":")[1].split("-")[0]);
+      else expect(got).toBe(want);
+    });
+  }
 });

@@ -109,6 +109,10 @@ EXPECTED = {
     "χωρίς χαρακτηρισμό": {"/unrated.wav"},
     "never risky forest": {"/dark-forest.wav"},
     "δοκιμασμένα σκοτεινά": {"/dark-forest.wav"},
+    "σκοτεινά ή μελωδικά": {"/dark-forest.wav", "/bright-morning.wav", "/dark-melodic.wav"},
+    "approved or never played": {"/dark-forest.wav", "/bright-morning.wav", "/dark-melodic.wav", "/unrated.wav"},
+    "πάνω από 145 και κάτω από 150": {"/dark-melodic.wav", "/unrated.wav"},
+    "όχι σκοτεινά η μελωδία": {"/bright-morning.wav"},
 }
 
 

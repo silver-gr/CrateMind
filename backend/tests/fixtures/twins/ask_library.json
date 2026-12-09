@@ -136,6 +136,26 @@
   {"phrase": "όχι forest ή darkpsy", "query": "-substyle:forest -substyle:darkpsy"},
   {"phrase": "dark original mix", "query": "darkness:5+ original mix"},
   {"phrase": "club mix 8A", "query": "club mix key:8A"},
-  {"phrase": "όχι χωρίς χαρακτηρισμό", "query": null}
+  {"phrase": "όχι χωρίς χαρακτηρισμό", "query": null},
+  {"phrase": "πάνω από 145 και κάτω από 150", "query": "bpm:145-150"},
+  {"phrase": "over 145 and under 150", "query": "bpm:145-150"},
+  {"phrase": "above 145 below 150", "query": "bpm:145-150"},
+  {"phrase": "πιο αργά από 140", "query": "bpm:140-"},
+  {"phrase": "faster than 150", "query": "bpm:150+"},
+  {"phrase": "σκοτεινά ή μελωδικά", "query": "darkness:5+ OR melody:7+"},
+  {"phrase": "dark or melodic forest", "query": "darkness:5+ OR melody:7+ substyle:forest"},
+  {"phrase": "approved or never played", "query": "status:approved OR never_played"},
+  {"phrase": "never played or risky", "query": "never_played OR risky"},
+  {"phrase": "σκοτεινά ή πρωινά", "query": null},
+  {"phrase": "δεν θέλω φωνητικά, η ενέργεια ψηλά", "query": "-vocal:vocal ψηλά"},
+  {"phrase": "όχι σκοτεινά η μελωδία", "query": "-darkness:5+ melody:7+"},
+  {"phrase": "όχι forest η darkpsy", "query": "-substyle:forest -substyle:darkpsy"},
+  {"phrase": "σκοτεινά που έπαιξα ποτέ", "query": "darkness:5+ plays:1+"},
+  {"phrase": "σκοτεινά που δεν έπαιξα ποτέ", "query": "darkness:5+ never_played"},
+  {"phrase": "dark tracks I have ever played", "query": "darkness:5+ plays:1+"},
+  {"phrase": "dark tracks with a major drop", "query": "darkness:5+ major drop"},
+  {"phrase": "with a min of 145", "query": "bpm:145+"},
+  {"phrase": "dark A minor", "query": "darkness:5+ key:8A"},
+  {"phrase": "top 100 dark tracks", "query": "top 100 darkness:5+"}
  ]
 }

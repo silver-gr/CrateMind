@@ -137,7 +137,7 @@ const STOP = new Set(`
   tracks track songs song tunes tune music μουσικη ψαι psy trance τρανς set σετ σετακι αυτα αυτο εκεινα στυλ ειδος
   the a an and or of for with in on at to me my i we you show find give get list some any all that which who what
   is are was were be have has had it its this these those from by like kind sort style stuff something everything
-  anything please between μεταξυ αναμεσα πιο αλλα ομως but bpm up need needs ago
+  anything please between μεταξυ αναμεσα πιο αλλα ομως but bpm up need needs ago than ever
   ή κ
 `.trim().split(/\s+/).map(foldText));
 
@@ -152,16 +152,20 @@ export const SEARCH_WORDS = new Set([
 
 /** «δεν», «όχι», «χωρίς», «ποτέ», "not", "no", "without", "never": the next thing it reads is turned around. */
 const NEGATORS = new Set(["δεν", "δε", "οχι", "μη", "μην", "χωρις", "χωρισ", "not", "no", "without", "non", "dont", "doesnt", "havent", "hasnt", "isnt", "arent", "nothing", "xwris", "xoris", "den", "ποτε", "never", "pote"].map(foldText));
-/** «ή» / "or" carries a «όχι» on to the next term («όχι forest ή darkpsy» leaves both out); «και» / "and" only to a
- *  term of the same kind («χωρίς φωνητικά και ομιλία», but «όχι σκοτεινά και μελωδικά» keeps «μελωδικά»). Both carry a
- *  key mark («σε Am και Em»). */
-const CONJ_OR = new Set(["η", "or", "ουτε", "nor"].map(foldText));
+/** «ή» / "or" carries a «όχι» on to the next term («όχι forest ή darkpsy» leaves both out), and between two terms of
+ *  different kinds it is a real OR («σκοτεινά ή μελωδικά»); «και» / "and" carries a «όχι» only to a term of the same
+ *  kind («χωρίς φωνητικά και ομιλία», but «όχι σκοτεινά και μελωδικά» keeps «μελωδικά»). Both carry a key mark
+ *  («σε Am και Em»). «ή» counts only with its accent: folded, it is the article «η», which reads like «και». */
+const CONJ_OR = new Set(["or", "ουτε", "nor"].map(foldText));
 const CONJ_AND = new Set(["και", "κι", "and"].map(foldText));
 const STRONG = new Set(["πολυ", "πολλη", "πολλα", "πολυς", "παρα", "τρομερα", "πραγματικα", "very", "really", "super", "extra", "too", "so", "most"].map(foldText));
 const WEAK = new Set(["λιγο", "λιγη", "λιγα", "λιγακι", "καπως", "ελαφρως", "ελαφρια", "ελαφρα", "slightly", "bit", "somewhat", "mildly", "little", "kinda", "sorta"].map(foldText));
 const ABOUT = new Set(["γυρω", "περιπου", "κοντα", "around", "about", "approx", "approximately", "roughly", "circa", "~"].map(foldText));
 const ABOVE = new Set(["πανω", "πανωαπο", "over", "above", "faster", "more", "beyond", "min", "minimum", "ταχυτερα"].map(foldText));
 const BELOW = new Set(["κατω", "under", "below", "slower", "less", "max", "maximum", "εως", "εωσ", "μεχρι", "upto"].map(foldText));
+/** «πιο αργά από 140», «γρηγορότερα από 150»: a comparative by its stem, read only when a tempo follows. */
+const SLOWER = ["αργ*", "slow*"];
+const FASTER = ["γρηγορ*", "ταχυτερ*", "fast*", "quick*"];
 const RANGE_JOIN = new Set(["-", "εως", "εωσ", "ως", "ωσ", "μεχρι", "με", "to", "and", "until", "till", "through", "κι", "και"].map(foldText));
 const COMPAT = ["συμβατ*", "ταιριαζ*", "compatible", "matching", "mixes", "harmonic*", "αρμονικ*", "δενουν", "δενει"];
 const KEY_MARK = new Set(["σε", "στο", "στα", "in"].map(foldText));
@@ -197,6 +201,8 @@ const LEX: { words: string[]; concept: Concept }[] = LEXICON
   .map((entry, order) => ({ ...entry, order }))
   .sort((a, b) => b.words.length - a.words.length || a.order - b.order);
 const PLAY_P = PLAY.map(w => pattern(w)[0][0]);
+const SLOWER_P = SLOWER.map(w => pattern(w)[0][0]);
+const FASTER_P = FASTER.map(w => pattern(w)[0][0]);
 const COMPAT_P = COMPAT.map(w => pattern(w)[0][0]);
 const UNIT_P = UNIT_DAYS.map(([w, days]) => [pattern(w)[0][0], days] as const);
 const isAny = (word: string, pats: readonly string[]) => pats.some(p => wordIs(word, p));
@@ -232,10 +238,15 @@ export function phraseWords(phrase: string): Word[] {
 
 /** How a clause's parts are written: a comma list, an OR run, or side by side (AND). */
 type Join = "list" | "or" | "and";
-interface Clause { key: string; parts: string[]; join?: Join; implied: boolean; neg: boolean; artist?: boolean }
+/** `orPrev`: joined to the clause before it by an OR («σκοτεινά ή μελωδικά»), not side by side. */
+interface Clause { key: string; parts: string[]; join?: Join; implied: boolean; neg: boolean; artist?: boolean; orPrev?: boolean }
 
 const BPM_MIN = 60;
 const BPM_MAX = 220;
+/** A number on its own, with no «bpm», «γύρω», comparative or range beside it, is a tempo only in this window: "top 100
+ *  dark tracks" is a count. */
+const BARE_BPM_MIN = 120;
+const BARE_BPM_MAX = 200;
 const bpmNumber = (w: string): number | null => {
   const m = w.replace(/bpm$/, "").match(/^~?(\d{2,3}(?:\.\d+)?)$/);
   if (!m) return null;
@@ -251,7 +262,9 @@ function readKey(words: Word[], i: number, mark: number): { code: Camelot; used:
   if (camelot) return { code: { n: Number(camelot[1]), side: camelot[2] === "a" || camelot[2] === "α" ? "A" : "B" }, used: 1 };
   const next = words[i + 1]?.w;
   const note = w.match(/^([a-g])(#|♯|b|♭)?$/);
-  if (note && next && (MINOR.has(next) || MAJOR.has(next))) {
+  // With no «σε» / "key" before it, only a capital note and the whole word: "a major drop", "a min of 145" are no keys.
+  const unmarked = mark === 0 && (words[i].raw[0] !== words[i].raw[0].toUpperCase() || next === "min" || next === "maj");
+  if (note && next && (MINOR.has(next) || MAJOR.has(next)) && !unmarked) {
     const code = toCamelot(`${note[1]}${note[2] ?? ""}${MINOR.has(next) ? "m" : ""}`);
     return code ? { code, used: 2 } : null;
   }
@@ -284,7 +297,9 @@ function readPeriod(words: Word[], from: number): { days: number | "never" | nul
   let count: number | null = null;
   while (i < words.length && i - from < 7) {
     const w = words[i].w;
-    if (w === "ποτε" || w === "never" || w === "ever" || w === "pote") return { days: "never", used: i - from + 1 };
+    // "played never" is never; «έπαιξα ποτέ», "played ever" is ever, and «δεν έπαιξα ποτέ» never by its «δεν».
+    if (w === "never") return { days: "never", used: i - from + 1 };
+    if (w === "ποτε" || w === "ever" || w === "pote") return { days: null, used: i - from + 1 };
     if (count === null && (w.startsWith("προσφατ") || w.startsWith("recent") || w === "lately")) return { days: 30, used: i - from + 1 };
     const days = unitDays(w);
     // "two months ago" reads as "in the last two months"
@@ -323,6 +338,13 @@ export function translatePhrase(phrase: string, artists?: readonly ArtistEntry[]
   const index = artistIndex(artists);
   const clauses: Clause[] = [];
   const free: string[] = [];
+  /** The clause the current term wrote to, for a «ή» after it; and the clause count an OR waits for (see CONJ_OR). */
+  let touched = -1;
+  let orNext = null as number | null;
+  const push = (clause: Clause) => {
+    touched = clauses.length;
+    clauses.push({ ...clause, orPrev: orNext === clauses.length });
+  };
   const add = (key: string, parts: string[], options: { join?: Join; implied?: boolean; neg?: boolean; artist?: boolean } = {}) => {
     const implied = options.implied ?? false;
     const neg = options.neg ?? false;
@@ -330,16 +352,17 @@ export function translatePhrase(phrase: string, artists?: readonly ArtistEntry[]
     const at = clauses.findIndex(c => `${c.key}${c.neg ? "!" : ""}` === id);
     if (at >= 0) {
       const old = clauses[at];
+      touched = at;
       if (options.join && old.join === options.join) {
         for (const part of parts) if (!old.parts.includes(part)) old.parts.push(part);
         return;
       }
       if (!old.implied && implied) return;
       // Copied: `parts` may be the lexicon's own array, which a later merge must never grow.
-      clauses[at] = { key, parts: [...parts], join: options.join, implied, neg, artist: options.artist };
+      clauses[at] = { key, parts: [...parts], join: options.join, implied, neg, artist: options.artist, orPrev: old.orPrev };
       return;
     }
-    clauses.push({ key, parts: [...parts], join: options.join, implied, neg, artist: options.artist });
+    push({ key, parts: [...parts], join: options.join, implied, neg, artist: options.artist });
   };
   /** A term turned around: its own `neg` tokens, kept beside every other «όχι» of its kind (AND). */
   const addNegated = (key: string, tokens: string[]) => add(key, tokens, { join: "and", neg: true });
@@ -352,11 +375,13 @@ export function translatePhrase(phrase: string, artists?: readonly ArtistEntry[]
   let keyMark = 0;
   /** The last term's state, for a «ή» / «και» after it; and the kind a «και» carries a «όχι» on to. */
   // `as`: both are set inside reset(), which the loop's narrowing cannot see.
-  let last = null as { negate: boolean; keyMark: number; compat: boolean; key: string } | null;
+  let last = null as { negate: boolean; keyMark: number; compat: boolean; key: string; clause: number } | null;
   let carryNeg = null as string | null;
+  /** An OR the reader cannot write («σκοτεινά ή πρωινά»: a ready filter of two fields): no reading beats a wrong one. */
+  let unwritable = false;
   const reset = (key: string) => {
-    last = { negate, keyMark, compat, key };
-    negate = false; level = "base"; near = null; compat = false; keyMark = 0; carryNeg = null;
+    last = { negate, keyMark, compat, key, clause: touched };
+    negate = false; level = "base"; near = null; compat = false; keyMark = 0; carryNeg = null; touched = -1; orNext = null;
   };
   /** A «και» carries a «όχι» only on to a term of the kind before it. */
   const takeCarry = (key: string) => { if (!negate && carryNeg === key) negate = true; };
@@ -387,6 +412,8 @@ export function translatePhrase(phrase: string, artists?: readonly ArtistEntry[]
       // «πρόσφατα παιγμένα»: a bare verb adds nothing to a period already read.
       if (!(token === "plays:1+" && clauses.some(c => c.key === "played"))) add("played", [token]);
       i += 1 + period.used;
+      // The verb took the «never»: an «or» after it carries nothing on («never played or risky»).
+      negate = false;
       reset("played");
       continue;
     }
@@ -394,7 +421,7 @@ export function translatePhrase(phrase: string, artists?: readonly ArtistEntry[]
     const bpm = readBpm(words, i);
     if (bpm) {
       takeCarry("bpm");
-      add("bpm", [`${negate ? "-" : ""}bpm:${bpm.spec}`], { neg: negate });
+      add("bpm", [`${negate ? "-" : ""}bpm:${withBound(bpm.spec)}`], { neg: negate });
       i += bpm.used;
       reset("bpm");
       continue;
@@ -442,13 +469,27 @@ export function translatePhrase(phrase: string, artists?: readonly ArtistEntry[]
 
     if (w === "-" || w === "+") { i++; continue; }
     if (NEGATORS.has(w)) { negate = true; i++; continue; }
-    if (last && CONJ_OR.has(w)) { negate = last.negate; keyMark = last.keyMark; compat = last.compat; i++; continue; }
+    if (last && (CONJ_OR.has(w) || words[i].raw.toLowerCase() === "ή")) {
+      negate = last.negate; keyMark = last.keyMark; compat = last.compat;
+      // Between two terms that are not turned around, an OR: written only when the last term's clause is the last one.
+      if (!last.negate && last.clause >= 0 && last.clause === clauses.length - 1) orNext = clauses.length;
+      i++;
+      continue;
+    }
+    // A bare «η» is the article unless the next term is of the last one's kind («όχι forest η darkpsy»).
+    if (last && w === "η") {
+      carryNeg = last.negate ? last.key : null;
+      if (last.key === "key") { keyMark = last.keyMark; compat = last.compat; }
+      i++;
+      continue;
+    }
     if (last && CONJ_AND.has(w)) { keyMark = last.keyMark; compat = last.compat; carryNeg = last.negate ? last.key : null; i++; continue; }
     if (STRONG.has(w)) { level = "strong"; i++; continue; }
     if (WEAK.has(w)) { level = "weak"; i++; continue; }
     if (ABOUT.has(w)) { near = "about"; i++; continue; }
     if (ABOVE.has(w)) { near = "above"; i++; continue; }
     if (BELOW.has(w)) { near = "below"; i++; continue; }
+    if ((isAny(w, SLOWER_P) || isAny(w, FASTER_P)) && tempoAhead(i + 1)) { near = isAny(w, SLOWER_P) ? "below" : "above"; i++; continue; }
     if (w === "up" && words[i + 1]?.w === "to") { near = "below"; i += 2; continue; }
     if (isAny(w, COMPAT_P)) { compat = true; i++; continue; }
     if (KEY_WORD.has(w)) { keyMark = 2; i++; continue; }
@@ -467,7 +508,7 @@ export function translatePhrase(phrase: string, artists?: readonly ArtistEntry[]
       takeCarry("free");
       free.push(text);
       const literal = /\s/.test(text) || text === "OR" || SEARCH_WORDS.has(text.toLowerCase());
-      clauses.push({ key: `free:${clauses.length}`, parts: [`${negate ? "-" : ""}${literal ? `"${text}"` : text}`], implied: false, neg: negate });
+      push({ key: `free:${clauses.length}`, parts: [`${negate ? "-" : ""}${literal ? `"${text}"` : text}`], implied: false, neg: negate });
     }
     i++;
     reset("free");
@@ -476,7 +517,10 @@ export function translatePhrase(phrase: string, artists?: readonly ArtistEntry[]
   function addConcept(concept: Concept, tokens: string[]) {
     if (concept.join) add(concept.key, tokens, { join: concept.join });
     // A ready filter's implied terms («πρωινά») go in field by field, so an explicit «σκοτεινά» replaces only its own.
-    else if (concept.implied) for (const token of tokens) add(fieldOf(token), [token], { implied: true });
+    else if (concept.implied) {
+      if (orNext !== null) unwritable = true;
+      for (const token of tokens) add(fieldOf(token), [token], { implied: true });
+    }
     else add(concept.key, tokens);
   }
 
@@ -485,6 +529,25 @@ export function translatePhrase(phrase: string, artists?: readonly ArtistEntry[]
     const quoted = quotable(name);
     if (quoted) add("artist", [`artist:"${quoted}"`], { join: "or", artist: true, neg: negate });
     reset("artist");
+  }
+
+  /** A tempo within two words after `from` («από 140», "than 150"). */
+  function tempoAhead(from: number): boolean {
+    for (let j = from; j < Math.min(words.length, from + 3); j++) {
+      if (bpmNumber(words[j].w.replace(/[+-]$/, "")) !== null) return true;
+      if (!STOP.has(words[j].w)) return false;
+    }
+    return false;
+  }
+
+  /** «πάνω από 145 και κάτω από 150», "above 145 below 150": a second bound beside the first makes one window. */
+  function withBound(spec: string): string {
+    const old = clauses.find(c => c.key === "bpm" && c.neg === negate)?.parts[0].replace(/^-?bpm:/, "");
+    const bound = (s?: string) => (s && /^\d+(\.\d+)?[+-]$/.test(s) ? { n: Number(s.slice(0, -1)), side: s.slice(-1) } : null);
+    const [a, b] = [bound(old), bound(spec)];
+    if (!a || !b || a.side === b.side) return spec;
+    const [lo, hi] = a.side === "+" ? [a.n, b.n] : [b.n, a.n];
+    return lo <= hi ? `${whole(lo)}-${whole(hi)}` : spec;
   }
 
   function readBpm(list: Word[], at: number): { spec: string; used: number } | null {
@@ -513,7 +576,10 @@ export function translatePhrase(phrase: string, artists?: readonly ArtistEntry[]
     }
     // «150 και πάνω», "150 and up", «150 και κάτω», «150 +»
     const after = list.slice(at + used, at + used + 2).map(x => x.w);
-    if ((after[0] === "και" || after[0] === "and") && after[1]) {
+    // …but «145 και κάτω από 150», "145 and under 150" is a second bound, read on its own.
+    const then = list[at + used + 2]?.w;
+    const bounded = then !== undefined && (then === "απο" || then === "than" || bpmNumber(then.replace(/[+-]$/, "")) !== null);
+    if ((after[0] === "και" || after[0] === "and") && after[1] && !bounded) {
       if (["πανω", "up", "above", "over", "more", "faster"].includes(after[1])) { return { spec: `${whole(n)}+`, used: used + 2 }; }
       if (["κατω", "below", "under", "less", "down", "slower"].includes(after[1])) { return { spec: `${whole(n)}-`, used: used + 2 }; }
     }
@@ -524,16 +590,32 @@ export function translatePhrase(phrase: string, artists?: readonly ArtistEntry[]
       const r = Math.round(n);
       return { spec: `${r - 2}-${r + 2}`, used };
     }
+    const named = used > 1 || /bpm$/.test(list[at].w);
+    if (!named && (n < BARE_BPM_MIN || n > BARE_BPM_MAX)) return null;
     return { spec: Number.isInteger(n) ? `${n}-${n}` : whole(n), used };
   }
 
   const understood = clauses.filter(c => !c.key.startsWith("free:")).length;
-  if (!understood) return null;
+  if (!understood || unwritable) return null;
   // «υφή χωρίς μελωδία» says `melody:0-3` twice: once is enough.
-  const query = [...new Set(clauses.map(clauseText).filter(Boolean))].join(" ");
+  const seen = new Set<string>();
+  let query = "";
+  let prev = "";
+  for (const c of clauses) {
+    const text = clauseText(c);
+    if (!text || seen.has(text)) continue;
+    seen.add(text);
+    if (c.orPrev && prev) {
+      // `a b OR c` is a AND (b OR c): an OR joins two clauses only when each is one term or an OR run.
+      if (!orRun(prev) || !orRun(text)) return null;
+      query += ` OR ${text}`;
+    } else query += query ? ` ${text}` : text;
+    prev = text;
+  }
   return { query, understood, free };
 }
 
+const orRun = (text: string) => text.split(" ").every((t, k) => (k % 2 ? t === "OR" : t !== "OR"));
 const flip = (token: string) => (token === "OR" ? token : token.startsWith("-") ? token.slice(1) : `-${token}`);
 
 function fieldOf(token: string): string {
