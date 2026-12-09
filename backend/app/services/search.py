@@ -290,6 +290,19 @@ def _compile_names(session: Session, field: str, val: str):
     return names_show.search_criterion(val)
 
 
+def _compile_family(session: Session, field: str, val: str):
+    """`family:3` or `family:3,7` («Οικογένειες ήχου»): the tracks the last clustering put in those families
+    (services/sound_families.py). A list item that is not a whole number is skipped; with none it matches nothing."""
+    from ..models import TrackSound
+    from .sound_families import METHOD
+
+    numbers = [int(part) for part in val.split(",") if part.strip().isdigit()]
+    if not numbers:
+        return false()
+    return Track.id.in_(select(TrackSound.track_id).where(TrackSound.family.in_(numbers),
+                                                          TrackSound.family_method == METHOD))
+
+
 def _compile_recency(session: Session, field: str, val: str):
     try:
         days = int(val)
@@ -328,6 +341,7 @@ def _field_compilers() -> dict[str, Any]:
     table["key"] = _compile_key
     table["folder"] = _compile_folder
     table["names"] = _compile_names
+    table["family"] = _compile_family
     table.update({"not_recent": _compile_recency, "played_recently": _compile_recency})
     return table
 

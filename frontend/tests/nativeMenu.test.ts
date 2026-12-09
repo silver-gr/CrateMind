@@ -34,18 +34,20 @@ describe("native «Οθόνες» menu", () => {
   });
 
   test("the profile's views of «Αρχεία» follow «Αρχεία», by their old addresses and full names", () => {
-    expect(menuScreens(groups, libraryViews("dj")).slice(1, 7)).toEqual([
+    expect(menuScreens(groups, libraryViews("dj")).slice(1, 8)).toEqual([
       { route: "library", label: "Αρχεία" },
       { route: "energy-maps", label: "Χάρτες ενέργειας" },
       { route: "key-harmony", label: "Αρμονία" },
       { route: "phrase-finder", label: "Δομή και φράσεις" },
+      { route: "sound-families", label: "Οικογένειες ήχου" },
       { route: "names", label: "Καθαρισμός ονομάτων" },
       { route: "duplicates", label: "Διπλότυπα" },
     ]);
-    expect(menuScreens(groups, libraryViews("therapy")).slice(1, 6)).toEqual([
+    expect(menuScreens(groups, libraryViews("therapy")).slice(1, 7)).toEqual([
       { route: "library", label: "Αρχεία" },
       { route: "energy-maps", label: "Χάρτης συναισθήματος" },
       { route: "tag-cloud", label: "Ετικέτες" },
+      { route: "sound-families", label: "Οικογένειες ήχου" },
       { route: "names", label: "Καθαρισμός ονομάτων" },
       { route: "duplicates", label: "Διπλότυπα" },
     ]);

@@ -140,6 +140,14 @@ FOLLOWUP_ROUTES = [{
     "verification_owner": "sound_similarity",
     "oracle": "backend/tests/test_sound_similarity.py::test_similar_route",
 }, {
+    # Read-only: «Οικογένειες ήχου», the families the analysis stored on track_sounds and the facts that name them.
+    "method": "GET",
+    "path": "/api/sound-families",
+    "profiles": ["web", "desktop-core"],
+    "desktop_guard": "read_source_cache_only",
+    "verification_owner": "sound_families",
+    "oracle": "backend/tests/test_sound_families.py::test_route_serves_the_stored_families",
+}, {
     # Read-only: whether CrateMind's own track_beatgrids row exists for the track (measured, with or without a grid).
     "method": "GET",
     "path": "/api/tracks/{track_id}/grid-measured",

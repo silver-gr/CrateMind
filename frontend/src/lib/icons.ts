@@ -75,6 +75,7 @@ export {
   IconHash as Hash,
   IconWaveform as AudioWaveform,
   IconEar as Ear,
+  IconChartBubble as Clusters,
   IconUser as UserRound,
   IconGauge as Gauge,
   IconRipple as Waves,

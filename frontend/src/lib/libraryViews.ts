@@ -1,10 +1,10 @@
-import { AudioWaveform, BarChart3, Boxes, Hash, KeyRound, Pencil } from "./icons";
+import { AudioWaveform, BarChart3, Boxes, Clusters, Hash, KeyRound, Pencil } from "./icons";
 import { energyMapTitle } from "./energyMapAxes";
 import type { LibraryProfile } from "./prefs";
 import type { Track } from "./types";
 
 /** The screens that live inside the Library, drawn in the place of its track table (`/library?view=<id>`). */
-export type LibraryViewId = "energy" | "key" | "tags" | "phrases" | "names" | "duplicates";
+export type LibraryViewId = "energy" | "key" | "tags" | "phrases" | "families" | "names" | "duplicates";
 
 export interface LibraryViewInfo {
   id: LibraryViewId;
@@ -27,14 +27,17 @@ const VIEWS: readonly LibraryViewInfo[] = [
   { id: "key", label: "Αρμονία", short: "Αρμονία", icon: KeyRound, route: "/key-harmony", usesQuery: true },
   { id: "tags", label: "Ετικέτες", short: "Ετικέτες", icon: Hash, route: "/tag-cloud", usesQuery: true },
   { id: "phrases", label: "Δομή και φράσεις", short: "Δομή", icon: AudioWaveform, route: "/phrase-finder", usesQuery: true },
+  // «Οικογένειες ήχου» (lib/soundFamilies.ts): its counts are the whole library's, and with a search it says how many of
+  // each family the search shows, so the search controls stay with it.
+  { id: "families", label: "Οικογένειες ήχου", short: "Ήχος", icon: Clusters, route: "/sound-families", usesQuery: true },
   { id: "names", label: "Καθαρισμός ονομάτων", short: "Ονόματα", icon: Pencil, route: "/names", usesQuery: false },
   { id: "duplicates", label: "Διπλότυπα", short: "Διπλότυπα", icon: Boxes, route: "/duplicates", usesQuery: false },
 ];
 
 /** Which views each library profile has, in the switcher's order. In the DJ profile the tags stay the «Ετικέτες» drawer. */
 const PROFILE_VIEWS: Record<LibraryProfile, readonly LibraryViewId[]> = {
-  dj: ["energy", "key", "phrases", "names", "duplicates"],
-  therapy: ["energy", "tags", "names", "duplicates"],
+  dj: ["energy", "key", "phrases", "families", "names", "duplicates"],
+  therapy: ["energy", "tags", "families", "names", "duplicates"],
 };
 
 /** The profile's views; the energy view takes the profile's name for it. */

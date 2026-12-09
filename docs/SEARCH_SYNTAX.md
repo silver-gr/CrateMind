@@ -83,6 +83,21 @@ keeps them. The analysis job («BPM + Key · μόνο νέα») measures every t
 measured yet; Auto Gain measures a track on first play if the job has not. What Auto Gain, the limiter
 and the Maximizer each do to the sound, and when to use which: [LOUDNESS_GUIDE.md](LOUDNESS_GUIDE.md).
 
+`family:` filters by «Οικογένειες ήχου», the families of tracks that sound alike (timbre and groove) that the
+analysis job («BPM + Key · μόνο νέα») groups the library into after it measures each track's sound. The view
+«Οικογένειες ήχου» in «Αρχεία» names each family and writes its number into the search when you open it:
+
+```
+family:3             the tracks of family 3
+family:3,7           the tracks of family 3 or 7
+-family:3            every track outside family 3
+```
+
+A family's number stays with it from one run to the next as far as the music allows: a run with a few new
+tracks only places them, and a full regrouping gives each new family the old number it shares most tracks
+with. A track the analysis has not measured belongs to no family, and a value that is not a number matches
+nothing.
+
 `names:` filters by what «Καθαρά ονόματα» (Settings, off by default) stored for a track at its last
 names run:
 

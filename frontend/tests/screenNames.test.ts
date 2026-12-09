@@ -16,6 +16,7 @@ const SCREENS = [
   { to: "/key-harmony", label: "Αρμονία", short: "Αρμονία", english: "key & harmony" },
   { to: "/tag-cloud", label: "Ετικέτες", short: "Ετικέτες", english: "tag cloud" },
   { to: "/phrase-finder", label: "Δομή και φράσεις", short: "Δομή", english: "phrase finder" },
+  { to: "/sound-families", label: "Οικογένειες ήχου", short: "Ήχος", english: "sound families" },
 ];
 
 describe("screen names", () => {
@@ -23,7 +24,7 @@ describe("screen names", () => {
     expect(NAV.length).toBeGreaterThanOrEqual(13);
   });
 
-  test("the four views carry their Greek name in the palette, and their English name finds them", () => {
+  test("the five views carry their Greek name in the palette, and their English name finds them", () => {
     for (const screen of SCREENS) {
       expect(entry(screen.to).label).toBe(screen.label);
       expect(words(screen.to)).toContain(screen.english);

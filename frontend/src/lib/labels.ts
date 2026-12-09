@@ -427,6 +427,9 @@ export function translateJobMessage(message: string): string {
   if (fingerprints) return `${translateJobMessage(message.slice(0, fingerprints.index))}, Fingerprints: ${fingerprints[1]}`;
   const phaseFailures = /, phase failures (\d+)$/i.exec(message);
   if (phaseFailures) return `${translateJobMessage(message.slice(0, phaseFailures.index))}, Αποτυχίες σε beatgrid/key/LUFS/ήχο: ${phaseFailures[1]}`;
+  // A run that grouped the sound vectors into families («Οικογένειες ήχου») adds ", families N" after ", sounds N".
+  const families = /, families (\d+)$/i.exec(message);
+  if (families) return `${translateJobMessage(message.slice(0, families.index))}, Οικογένειες ήχου: ${families[1]}`;
   const sounds = /, sounds (\d+)$/i.exec(message);
   if (sounds) return `${translateJobMessage(message.slice(0, sounds.index))}, Ανάλυση ήχου: ${sounds[1]}`;
   const loudness = /, loudness (\d+)$/i.exec(message);

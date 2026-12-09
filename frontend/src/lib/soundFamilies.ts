@@ -1,0 +1,171 @@
+import { useEffect, useState } from "react";
+import { api } from "./api";
+import { ANALYSIS_FINISHED } from "./bpmUpdates";
+import { TRACKS_REMOVED } from "./libraryRemoval";
+import { valueLabel } from "./labels";
+import { BANDS } from "./tasteProfile";
+
+/** «Οικογένειες ήχου»: the families of tracks that sound alike, as GET /api/sound-families serves them
+ *  (backend/app/services/sound_families.py). The backend gives the facts; the name is written here. */
+
+export interface SoundFamilyExample {
+  track_id: number;
+  artist?: string | null;
+  title?: string | null;
+  file_name?: string | null;
+  bpm?: number | null;
+}
+
+export interface SoundFamily {
+  id: number;
+  count: number;
+  track_ids: number[];
+  /** BPM 10th and 90th percentile, rounded; null when no track has a BPM. */
+  bpm: [number, number] | null;
+  bpm_median: number | null;
+  /** Most common sub-genres (the track's own, else its confirmed artist's genre), share of the whole family. */
+  substyles: { key: string; share: number }[];
+  /** Median energy band (1-5) when at least a quarter of the family is rated. */
+  energy_band: number | null;
+  energy_rated: number;
+  artists: { name: string; count: number }[];
+  traits: string[];
+  examples: SoundFamilyExample[];
+}
+
+export interface SoundFamiliesResult {
+  method: string;
+  measured: number;
+  assigned: number;
+  min_tracks: number;
+  families: SoundFamily[];
+}
+
+/** The sound traits a family can show, with their words. The codes are the backend's
+ *  (sound_families.TRAIT_CODES; tests/soundFamilies.test.ts reads them out of the Python file). */
+export const TRAIT_WORDS: Record<string, { word: string; tip: string }> = {
+  bright: { word: "φωτεινό", tip: "Περισσότερη ενέργεια στις ψηλές συχνότητες από τον μέσο όρο της συλλογής." },
+  warm: { word: "ζεστό", tip: "Ο ήχος γέρνει στις χαμηλές και μεσαίες συχνότητες." },
+  dense: { word: "πυκνό", tip: "Γεμάτο φάσμα, κοντά στον θόρυβο: πολλά hats, FX και παραμόρφωση." },
+  clean: { word: "καθαρό", tip: "Τονικός ήχος με λίγο θόρυβο: καθαρά synths και κενά ανάμεσα στους ήχους." },
+  deep_sub: { word: "βαθύ μπάσο", tip: "Πολλή ενέργεια κάτω από τα 60 Hz." },
+  light_sub: { word: "ελαφρύ μπάσο", tip: "Λίγη ενέργεια κάτω από τα 60 Hz." },
+  airy: { word: "αέρινο", tip: "Πολλή ενέργεια πάνω από τα 6 kHz: hats, αέρας, λάμψη." },
+  dark_top: { word: "μαλακά πρίμα", tip: "Λίγη ενέργεια πάνω από τα 6 kHz." },
+  pumping: { word: "έντονο kick", tip: "Το kick και το μπάσο ανεβοκατεβαίνουν έντονα σε κάθε beat." },
+  steady: { word: "ίσιο groove", tip: "Το kick και το μπάσο κινούνται λίγο μέσα στο beat: ένα πιο συνεχές χαμηλό." },
+};
+
+const STYLE_ALONE = 0.4;   // one sub-genre names the family from this share of its tracks
+const STYLE_PAIR = 0.55;   // two sub-genres of at least 0.2 each together from this share
+const STYLE_SEEN = 0.25;   // under this share with a known sub-genre, the family is named without one
+
+/** The sub-genre part of a family's name: one, two joined by «/», «Μικτό», or null when too few tracks have one. */
+export function familyStyle(family: Pick<SoundFamily, "substyles">): string | null {
+  const [first, second] = family.substyles;
+  const known = family.substyles.reduce((sum, s) => sum + s.share, 0);
+  if (!first || known < STYLE_SEEN) return null;
+  if (first.share >= STYLE_ALONE) return valueLabel(first.key);
+  if (second && second.share >= 0.2 && first.share + second.share >= STYLE_PAIR) return `${valueLabel(first.key)} / ${valueLabel(second.key)}`;
+  return "Μικτό";
+}
+
+export function familyBpm(family: Pick<SoundFamily, "bpm">): string | null {
+  if (!family.bpm) return null;
+  const [lo, hi] = family.bpm;
+  return lo === hi ? `${lo}` : `${lo}-${hi}`;
+}
+
+/** A family's name from what its tracks share: «Hi-Tech 175-185 · πυκνό». */
+export function familyName(family: Pick<SoundFamily, "id" | "substyles" | "bpm" | "traits">): string {
+  const head = [familyStyle(family), familyBpm(family)].filter(Boolean).join(" ");
+  const trait = family.traits[0] ? TRAIT_WORDS[family.traits[0]]?.word : undefined;
+  if (!head) return trait ? `Οικογένεια ${family.id} · ${trait}` : `Οικογένεια ${family.id}`;
+  return trait ? `${head} · ${trait}` : head;
+}
+
+/** Every family's name, made unique: a name two families share takes their second trait, then their main artist,
+ *  then the family's number. */
+export function familyNames(families: readonly SoundFamily[]): Map<number, string> {
+  const names = new Map(families.map(f => [f.id, familyName(f)]));
+  const steps: ((f: SoundFamily) => string | null)[] = [
+    f => (f.traits[1] ? TRAIT_WORDS[f.traits[1]]?.word ?? null : null),
+    f => (f.artists[0] && f.artists[0].count / f.count >= 0.3 ? f.artists[0].name : null),
+    f => `#${f.id}`,
+  ];
+  for (const step of steps) {
+    const seen = new Map<string, SoundFamily[]>();
+    for (const f of families) seen.set(names.get(f.id)!, [...(seen.get(names.get(f.id)!) ?? []), f]);
+    for (const same of seen.values()) {
+      if (same.length < 2) continue;
+      for (const f of same) {
+        const extra = step(f);
+        if (extra) names.set(f.id, `${names.get(f.id)} · ${extra}`);
+      }
+    }
+  }
+  return names;
+}
+
+/** The energy band's name, when the family has one. */
+export function familyEnergy(family: Pick<SoundFamily, "energy_band">): string | null {
+  return family.energy_band ? BANDS.energy[family.energy_band - 1]?.name ?? null : null;
+}
+
+/** How many of the family's tracks are among `ids` (the Library's present list). */
+export function countAmong(family: Pick<SoundFamily, "track_ids">, ids: ReadonlySet<number>): number {
+  let n = 0;
+  for (const id of family.track_ids) if (ids.has(id)) n += 1;
+  return n;
+}
+
+/** The search token of a family. */
+export const familyToken = (id: number) => `family:${id}`;
+
+// --- one shared answer per app run, asked again after an analysis or a removal -----------------------------
+
+let pending: Promise<SoundFamiliesResult> | null = null;
+let kept: SoundFamiliesResult | null = null;
+const listeners = new Set<() => void>();
+
+export function loadSoundFamilies(fresh = false): Promise<SoundFamiliesResult> {
+  if (fresh || !pending) {
+    const request = api.getSoundFamilies();
+    pending = request;
+    request.then(value => {
+      if (pending !== request) return;
+      kept = value;
+      listeners.forEach(fn => fn());
+    }, () => { if (pending === request) pending = null; });
+  }
+  return pending;
+}
+
+let watching = false;
+function watch() {
+  if (watching || typeof window === "undefined") return;
+  watching = true;
+  const again = () => { pending = null; if (listeners.size) loadSoundFamilies(true).catch(() => {}); };
+  window.addEventListener(ANALYSIS_FINISHED, again);
+  window.addEventListener(TRACKS_REMOVED, again);
+}
+
+/** The families, loaded once and shared; `failed` when the read did not go through. */
+export function useSoundFamilies(): { data: SoundFamiliesResult | null; failed: boolean; reload: () => void } {
+  const [, tick] = useState(0);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    watch();
+    const fn = () => { setFailed(false); tick(n => n + 1); };
+    listeners.add(fn);
+    loadSoundFamilies().then(() => tick(n => n + 1), () => setFailed(true));
+    return () => { listeners.delete(fn); };
+  }, []);
+  const reload = () => { setFailed(false); loadSoundFamilies(true).catch(() => setFailed(true)); };
+  return { data: kept, failed, reload };
+}
+
+/** The family a track belongs to, from the shared answer. */
+export function familyOfTrack(data: SoundFamiliesResult | null, trackId: number): SoundFamily | null {
+  return data?.families.find(f => f.track_ids.includes(trackId)) ?? null;
+}

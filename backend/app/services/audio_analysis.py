@@ -975,6 +975,21 @@ def sound_vector_for(path: str, duration: Optional[float], bpm: Optional[float])
         return None
 
 
+def detect_families(session, *, force: bool = False) -> dict:
+    """«Οικογένειες ήχου»: after the vectors, group them into families (services/sound_families.py, NumPy only), when
+    a present track with a vector has no family yet, or on a forced run. Its own selection; skipped after a stop."""
+    from . import sound_families
+
+    if stop_requested() or not (force or sound_families.stale(session)):
+        return {"families": 0}
+    try:
+        return {"families": sound_families.assign(session, force=force)["families"]}
+    except Exception as exc:  # noqa: BLE001  the families never fail the analysis
+        session.rollback()
+        logger.warning("families_failed error=%s", exc)
+        return {"families": 0, "families_failed": 1}
+
+
 def _sound_targets(session, *, force: bool, track_ids: list[int] | None, limit: int | None) -> list[int]:
     """Tracks without a sound vector of the current method, and tracks whose stored groove was folded with a BPM
     that no longer fits theirs (`sound_features.groove_stale`: a BPM gained, or an octave fixed since); every
@@ -1034,6 +1049,7 @@ def detect_sounds(session, track_ids: list[int], *, job=None, done: int = 0) -> 
                 row.method = sound_features.METHOD
                 row.vector = None if vector is None else sound_features.to_bytes(vector)
                 row.bpm = sound_features.groove_bpm(bpms[track_id])   # what the groove was folded with
+                row.family, row.family_method = None, None              # a new vector waits for its family
                 row.created_at = datetime.now(UTC)
                 session.add(row)
                 measured += 1
@@ -1576,6 +1592,7 @@ def analyze_all(
                                done=len(locally_processed) + len(grid_ids) + len(key_ids))
     sounds = detect_sounds(session, sound_ids, job=job,
                            done=len(locally_processed) + len(grid_ids) + len(key_ids) + len(loudness_ids))
+    sounds.update(detect_families(session, force=force and track_ids is None))
 
     disagreements = sum(t.bpm_disagreement is True for t in tracks)
     consensus = sum(t.bpm_consensus is not None for t in tracks)
