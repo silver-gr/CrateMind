@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { api } from "../api";
 import type { DeckCommand } from "../midi";
 import { shownKey } from "../camelot";
+import { appliedKeyShift } from "../keyShift";
 import { getMixer, setDeckKeyShift, toggleKeylock } from "../mixer";
 import { deckTransportOf, transportOwnerOf } from "../mix/deckTransport";
 import { usePlayer, useTwoDeck, type DeckId } from "../player";
@@ -25,8 +26,8 @@ function deckControls(deck: DeckId, track: Track): DeckControls {
     keylockReason: reasons.keylock,
     loop: cmd => { window.dispatchEvent(new CustomEvent<DeckCommand>("cratemind:deck", { detail: { deck, cmd, value: 0 } })); },
     toggleKeylock: () => toggleKeylock(deck),
-    // The element fallback plays no transpose, as it cannot key lock: the same reason.
-    keyShift: { shift: fx.keyShift, key: shownKey(track), reason: reasons.keylock, set: n => setDeckKeyShift(deck, n) },
+    // The element fallback plays no transpose, as it cannot key lock: the same reason, and no shift named (it sounds none).
+    keyShift: { shift: appliedKeyShift(fx, transport?.onEngine ?? false), key: shownKey(track), reason: reasons.keylock, set: n => setDeckKeyShift(deck, n) },
   };
 }
 

@@ -322,7 +322,8 @@ export default function MiniPlayer({
     const m = mediaRef.current;
     if (!m) return;
     if (m !== engineRef.current) { m.playbackRate = m.defaultPlaybackRate = 1; return; }
-    const apply = () => { (m as StretchDeck).keyShift = fx.keyShift; m.preservesPitch = fx.keylock; m.playbackRate = (fx.bend.dir === 0 ? lockRef.current?.rate : null) ?? deckRate(fx, performance.now()); };
+    // Key lock on: the shift first, so turning both on reschedules once; off: key lock first, so a shift ending with it does not reschedule.
+    const apply = () => { if (fx.keylock) { (m as StretchDeck).keyShift = fx.keyShift; m.preservesPitch = true; } else { m.preservesPitch = false; (m as StretchDeck).keyShift = fx.keyShift; } m.playbackRate = (fx.bend.dir === 0 ? lockRef.current?.rate : null) ?? deckRate(fx, performance.now()); };
     apply();
     if (fx.bend.dir === 0) return;
     const timer = setInterval(apply, 50);

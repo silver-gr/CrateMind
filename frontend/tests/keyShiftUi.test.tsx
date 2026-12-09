@@ -8,13 +8,14 @@ mock.module("../src/lib/audio/master-tap.worklet.js?worker&url", () => ({ defaul
 mock.module("../src/lib/audio/masterTap.worker.ts?worker&url", () => ({ default: "/test/masterTap.worker.js" }));
 (globalThis as { __MAXIMIZER__?: boolean }).__MAXIMIZER__ = true;
 mock.module("virtual:maximizer-engine", () => ({ loadMaximizer: async () => new ArrayBuffer(8), createMaximizer: () => { throw new Error("not stubbed"); } }));
-const { DeckFacts, suggestionText } = await import("../src/components/DeckFacts");
+const { DeckFacts, FactsCentre, suggestionText } = await import("../src/components/DeckFacts");
 import { buildBeatGrid } from "../src/lib/beatGrid";
 import { publishDeckKey } from "../src/lib/deckFacts";
 import type { MenuEntry } from "../src/lib/menus/entries";
 import { DECK_REASONS, deckMenuEntries, keyShiftEntry, type DeckControls, type KeyShiftControls } from "../src/lib/menus/deckMenu";
 import type { TrackMenuContext } from "../src/lib/menus/trackMenu";
 import { getMixer, resetMixer, setDeckKeyShift } from "../src/lib/mixer";
+import { setTransportOwner } from "../src/lib/mix/deckTransport";
 import type { DJSet, Track } from "../src/lib/types";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -54,7 +55,10 @@ describe("deck menu: «Τονικότητα»", () => {
 
   test("on the element fallback it stays, disabled with key lock's reason", () => {
     expect(keyShiftEntry(shifts({ reason: DECK_REASONS.reload }))).toMatchObject({ disabled: true, reason: DECK_REASONS.reload });
-    expect(read("../src/lib/menus/useDeckMenu.tsx")).toContain("reason: reasons.keylock, set: n => setDeckKeyShift(deck, n)");
+    const hook = read("../src/lib/menus/useDeckMenu.tsx");
+    expect(hook).toContain("reason: reasons.keylock, set: n => setDeckKeyShift(deck, n)");
+    // A shift left over from the engine is not named on the fallback, where it sounds none.
+    expect(hook).toContain("shift: appliedKeyShift(fx, transport?.onEngine ?? false)");
   });
 
   test("in the deck menu it comes right after «Key lock», only when the deck gives it", () => {
@@ -70,7 +74,7 @@ describe("deck menu: «Τονικότητα»", () => {
 });
 
 describe("the facts row's key pill", () => {
-  afterEach(() => { resetMixer(); publishDeckKey("A", null); publishDeckKey("B", null); });
+  afterEach(() => { resetMixer(); publishDeckKey("A", null); publishDeckKey("B", null); setTransportOwner("A", null); });
   const grid = buildBeatGrid({ bpm: 150, straight: true, anchor_s: 0, first_downbeat_index: 0, beats: null }, null, null)!;
   const track: Track = { id: 611, absolute_path: "/synthetic/a.wav", file_name: "a.wav", extension: "wav", title: "Συνθετικό", artist: "Δοκιμή", key_text: "8A", missing: false, play_count: 0 };
   const half = (props: Partial<Parameters<typeof DeckFacts>[0]> = {}) => renderToString(
@@ -100,7 +104,7 @@ describe("the facts row's key pill", () => {
   test("a paused engine deck whose key clashes with the other deck's offers the shift that mixes; a click is the menu's own action", () => {
     publishDeckKey("B", { key: "3A", shift: 0 });
     const html = half({ onEngine: true }).replace(/<!-- -->/g, "");
-    expect(html).toMatch(/<button[^>]*data-key-shift-offer[^>]*>\+1 → 3A<span[^>]*@max-\[540px\]\/facts:hidden[^>]*> ταιριάζει<\/span><\/button>/);
+    expect(html).toMatch(/<button[^>]*data-key-shift-offer[^>]*>\+1 → 3A<span[^>]*@max-\[760px\]\/facts:hidden[^>]*> ταιριάζει<\/span><\/button>/);
     expect(html).toContain("Μετατόπιση τονικότητας +1 (3A): ταιριάζει με το Deck B (3A). Ανάβει το key lock.");
     expect(read("../src/components/DeckFacts.tsx")).toContain("onClick={e => { if (!e.ctrlKey) setDeckKeyShift(deck, offer.shift); }}");
   });
@@ -127,7 +131,55 @@ describe("the facts row's key pill", () => {
 
   test("MiniPlayer hands the engine the shift and tells the row whether it is on the engine and playing", () => {
     const player = read("../src/components/MiniPlayer.tsx");
-    expect(player).toContain("(m as StretchDeck).keyShift = fx.keyShift; m.preservesPitch = fx.keylock;");
+    expect(player).toContain("if (fx.keylock) { (m as StretchDeck).keyShift = fx.keyShift; m.preservesPitch = true; } else { m.preservesPitch = false; (m as StretchDeck).keyShift = fx.keyShift; }");
     expect(player).toContain("onEngine={onEngine} playing={playing}");
+  });
+
+  test("the offer names the other deck's key as a code: no «~» of an uncertain key, no tag spelling", () => {
+    publishDeckKey("B", { key: "~3A", shift: 0 });
+    expect(half({ onEngine: true })).toContain("ταιριάζει με το Deck B (3A).");
+    publishDeckKey("B", { key: "F minor", shift: 0 }); // 4A
+    expect(half({ onEngine: true })).toContain("ταιριάζει με το Deck B (4A).");
+  });
+
+  test("a shift on a track without a wheel key names no original key", () => {
+    setDeckKeyShift("A", 1);
+    const html = half({ onEngine: true, track: { ...track, key_text: null } }).replace(/<!-- -->/g, "");
+    expect(html).toContain('data-tip="Μετατόπιση τονικότητας +1"');
+    expect(html).toContain("(μετατόπιση τονικότητας +1)");
+    expect(html).not.toContain("αρχικό key");
+  });
+
+  test("no offer while a set mix, a preview or a transition holds the deck", () => {
+    publishDeckKey("B", { key: "3A", shift: 0 });
+    setTransportOwner("A", "mix");
+    expect(half({ onEngine: true })).not.toContain("data-key-shift-offer");
+  });
+
+  test("the offer is the row's one item that shrinks, so it never pushes the time left out", () => {
+    publishDeckKey("B", { key: "3A", shift: 0 });
+    const button = /<button[^>]*data-key-shift-offer[^>]*>/.exec(half({ onEngine: true }))![0];
+    expect(button).toContain("min-w-0");
+    expect(button).toContain("truncate");
+    expect(button).toContain("@max-[660px]/facts:hidden");
+    expect(button).not.toContain("shrink-0");
+  });
+});
+
+describe("the centre cell compares the keys as they sound", () => {
+  afterEach(() => { publishDeckKey("A", null); publishDeckKey("B", null); });
+  const centre = () => renderToString(<FactsCentre />).replace(/<!-- -->/g, "");
+
+  test("each deck's published key moved by its own shift", () => {
+    publishDeckKey("A", { key: "8A", shift: 0 });
+    publishDeckKey("B", { key: "3A", shift: 0 });
+    expect(centre()).toMatch(/KEY <span[^>]*>✕<\/span> 8A · 3A/);
+    publishDeckKey("A", { key: "8A", shift: 1 }); // sounds 3A
+    expect(centre()).toMatch(/KEY <span[^>]*>✓<\/span> 3A · 3A/);
+  });
+
+  test("nothing to compare while a deck has published no key", () => {
+    publishDeckKey("A", { key: "8A", shift: 1 });
+    expect(centre()).not.toContain("KEY");
   });
 });
