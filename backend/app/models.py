@@ -131,6 +131,12 @@ class Track(SQLModel, table=True):
     quality_errors: Optional[int] = None
     quality_method: Optional[int] = Field(default=None, exclude=True)
     quality_measured_at: Optional[datetime] = Field(default=None, exclude=True)
+    # «Λίστα αντικατάστασης» (services/replace_list.py): when the owner chose to keep a suspect file as it is
+    # («Αγνόησε»), and the verdict the file had before its bytes last changed (written by the scanner, so a file put
+    # in place of a transcode shows as waiting for a new measurement, then as replaced). Both cleared or rewritten
+    # with the other quality columns when the file changes.
+    quality_ignored_at: Optional[datetime] = Field(default=None, exclude=True)
+    quality_before_change: Optional[str] = Field(default=None, exclude=True)
 
     # content identity
     quick_hash: Optional[str] = Field(default=None, index=True)

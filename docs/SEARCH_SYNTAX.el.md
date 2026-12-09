@@ -95,7 +95,9 @@ quality:damaged      «Χαλασμένο»: ο αποκωδικοποιητής
 quality:low          «Χαμηλή ποιότητα»: τίμιο αλλά χαμηλό bitrate (κάτω από 192 kbps), ή τείχος κάτω από 16 kHz
 quality:ok           «OK»
 quality:unknown      πολύ λίγη μουσική για μέτρηση (σιωπή)
-quality:suspect      οποιοδήποτε από τα transcode, clipped, damaged και low: τα αρχεία που αξίζει να αντικαταστήσεις πριν από ένα gig
+quality:suspect      οποιοδήποτε από τα transcode, clipped, damaged και low: τα αρχεία που αξίζει να αντικαταστήσεις πριν από ένα gig,
+                     εκτός από όσα κράτησες με «Αγνόησε» στη «Λίστα αντικατάστασης»
+quality:ignored      αυτά τα αρχεία που κράτησες: ύποπτα, αλλά σημειωμένα «Αγνόησε»
 quality:unmeasured   δεν έχει ελεγχθεί ακόμη
 quality:transcode,clipped   οποιοδήποτε από τα δύο
 ```

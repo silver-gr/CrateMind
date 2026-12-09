@@ -153,6 +153,8 @@ def ensure_track_columns() -> None:
         "quality_errors": "INTEGER",
         "quality_method": "INTEGER",
         "quality_measured_at": "TIMESTAMP",
+        "quality_ignored_at": "TIMESTAMP",
+        "quality_before_change": "TEXT",
         # «Καθαρά ονόματα»: the file's own tags, filled by the scanner (never by a migration).
         "raw_artist": "TEXT",
         "raw_title": "TEXT",

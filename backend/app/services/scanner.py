@@ -39,14 +39,19 @@ _NUMBERED_VERSION = re.compile(
 )
 
 
-# The file-quality columns (services/audio_quality.py) describe one file's bytes.
+# The file-quality columns (services/audio_quality.py) describe one file's bytes; the last two are the owner's
+# «Αγνόησε» and the verdict before the bytes last changed («Λίστα αντικατάστασης», services/replace_list.py).
 QUALITY_COLUMNS = frozenset({"quality", "quality_cutoff_hz", "quality_kbps", "quality_clips", "quality_errors",
-                             "quality_method", "quality_measured_at"})
+                             "quality_method", "quality_measured_at", "quality_ignored_at", "quality_before_change"})
 
 
 def _forget_quality(track: Track) -> None:
-    """Clear the file-quality columns, so the next analysis measures the file again."""
-    for column in QUALITY_COLUMNS:
+    """Clear the file-quality columns, so the next analysis measures the file again. The verdict it had is kept as
+    `quality_before_change` (a file cleared twice before a measurement keeps the first), and a «keep this file»
+    mark goes with the bytes it was made for."""
+    if track.quality is not None:
+        track.quality_before_change = track.quality
+    for column in QUALITY_COLUMNS - {"quality_before_change"}:
         setattr(track, column, None)
 
 

@@ -95,7 +95,9 @@ quality:damaged      «Χαλασμένο»: the decoder reported errors, or the
 quality:low          «Χαμηλή ποιότητα»: an honest but low bit rate (under 192 kbps), or a wall under 16 kHz
 quality:ok           «OK»
 quality:unknown      too little music to read (silence)
-quality:suspect      any of transcode, clipped, damaged and low: the files to replace before a gig
+quality:suspect      any of transcode, clipped, damaged and low: the files to replace before a gig,
+                     less the ones kept with «Αγνόησε» in «Λίστα αντικατάστασης»
+quality:ignored      those kept files: suspect, but marked «Αγνόησε»
 quality:unmeasured   not checked yet
 quality:transcode,clipped   either one
 ```
