@@ -10,7 +10,7 @@ import type { AudioDrive } from "../backgrounds/audioDrive";
 import { VisualsLayer } from "./VisualsLayer";
 import { hasOpenSurface } from "../../lib/keyboardGuard";
 import { lastPlayingDeck } from "../../lib/lastPlayingDeck";
-import { deckIsPlaying, usePlayer } from "../../lib/player";
+import { deckIsPlaying, usePlayer, type DeckId } from "../../lib/player";
 import { usePref } from "../../lib/prefs";
 import { isMacPlatform, onNavigateRequest, onSettingsRequest } from "../../lib/settingsWindow";
 import { onAboutRequest } from "../../lib/appInfo";
@@ -18,7 +18,7 @@ import { onFirstStepsRequest } from "../../lib/firstSteps";
 import { useAnyWindowOpen } from "../../lib/openWindows";
 import {
   CONTROLS_IDLE_MS, DEFAULT_VISUALS_SCENE, TRACK_NAME_MS, TRACK_POLL_MS,
-  closeVisuals, isVisualsScene, isVisualsShortcut, nextShownTrack, openVisuals, toggleVisuals, trackLine, useVisualsOpen, type VisualsScene,
+  closeVisuals, isVisualsScene, isVisualsShortcut, nextShownTrack, openVisuals, startedDeck, toggleVisuals, trackLine, useVisualsOpen, type VisualsScene,
 } from "../../lib/visuals";
 import { createBusListener, setVisualsInput, type VisualsListener } from "../../lib/visualsAudio";
 import { openMasterSpectrum } from "../../lib/audio/masterBus";
@@ -114,10 +114,17 @@ function useTrackName(on: boolean): { text: string; id: number } | null {
     if (!on) { setShown(null); return; }
     let hide: ReturnType<typeof setTimeout> | undefined;
     let count = 0;
+    // Only a deck that starts names its track: a deck that stops hands lastPlayingDeck() to the other one, whose track is
+    // not new. Starts over with the effect, so a deck playing when the mode opens counts as started (lastId keeps it quiet
+    // after a hidden window).
+    const wasPlaying: Record<DeckId, boolean> = { A: false, B: false };
     const look = () => {
       if (document.hidden) return;
-      const deck = lastPlayingDeck();
-      const track = deck && deckIsPlaying(deck) ? slotsRef.current[deck].track : null;
+      const now = { A: deckIsPlaying("A"), B: deckIsPlaying("B") };
+      const deck = startedDeck(wasPlaying, now, lastPlayingDeck());
+      wasPlaying.A = now.A;
+      wasPlaying.B = now.B;
+      const track = deck ? slotsRef.current[deck].track : null;
       const next = nextShownTrack(lastId.current, track?.id ?? null);
       lastId.current = next.lastId;
       const text = next.show ? trackLine(track) : null;
@@ -183,9 +190,16 @@ function VisualsScreen() {
   }, []);
 
   // A window of the app (Settings, the palette, «Πρώτα βήματα», «Σχετικά») or a menu item's page would open behind the mode,
-  // under its full screen too: the mode steps aside for it.
+  // under its full screen too: the mode steps aside for it. Only a window that opens while the mode is open: the palette
+  // opens the mode and closes itself in one handler, but reports its close in an effect, so at the mode's first render it
+  // still reads as open.
   const windowOpen = useAnyWindowOpen();
-  useEffect(() => { if (windowOpen) closeVisuals(); }, [windowOpen]);
+  const sawWindow = useRef(windowOpen);
+  useEffect(() => {
+    const opened = windowOpen && !sawWindow.current;
+    sawWindow.current = windowOpen;
+    if (opened) closeVisuals();
+  }, [windowOpen]);
   useEffect(() => {
     const offs = [onAboutRequest(closeVisuals), onFirstStepsRequest(closeVisuals), onSettingsRequest(closeVisuals), onNavigateRequest(closeVisuals)];
     return () => { for (const off of offs) off(); };

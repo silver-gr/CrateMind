@@ -59,6 +59,17 @@ export function trackLine(track: Pick<Track, "artist" | "title" | "file_name"> |
 }
 
 /**
+ * The deck that went from stopped to playing since the last look, or null. When both did, the one that started last
+ * (`last`, lastPlayingDeck()).
+ */
+export function startedDeck(was: Record<"A" | "B", boolean>, now: Record<"A" | "B", boolean>, last: "A" | "B" | null): "A" | "B" | null {
+  const a = now.A && !was.A;
+  const b = now.B && !was.B;
+  if (a && b) return last ?? "A";
+  return a ? "A" : b ? "B" : null;
+}
+
+/**
  * Whether the playing track changed since the last look: a new track id that plays shows its name; nothing playing (null)
  * keeps the last id, so a pause and a play of the same track never show the name again.
  */

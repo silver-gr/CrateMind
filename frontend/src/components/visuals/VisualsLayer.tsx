@@ -36,7 +36,9 @@ export function VisualsLayer({ rootRef, scene, awake, reduce, name, trackNames, 
       onPointerMove={onWake} onPointerDown={onWake} onFocusCapture={onWake}
       /* A key reaches the controls and stops here: the page's own shortcuts under the mode never hear it. */
       onKeyDown={event => event.stopPropagation()}
-      className={cn("fixed inset-0 z-50 overflow-hidden bg-black text-white outline-none", !awake && "cursor-none")}>
+      /* Above the app's z-50 surfaces: a popover the controller opens (Shift + BEATS peeks a deck's FX list) is portalled
+         after the layer and would paint over the picture at the same z-index. */
+      className={cn("fixed inset-0 z-[60] overflow-hidden bg-black text-white outline-none", !awake && "cursor-none")}>
       <div aria-hidden className="absolute inset-0">{children}</div>
 
       {/* One live region that stays, so a screen reader hears each new name; the picture's line is its own, hidden copy. */}

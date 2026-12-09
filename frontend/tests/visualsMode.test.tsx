@@ -4,7 +4,7 @@ import { renderToString } from "react-dom/server";
 import { VisualsLayer, type VisualsLayerProps } from "../src/components/visuals/VisualsLayer";
 import {
   DEFAULT_VISUALS_SCENE, TRACK_NAME_MS, VISUALS_SCENES, closeVisuals, isVisualsScene, isVisualsShortcut, nextShownTrack, openVisuals,
-  toggleVisuals, trackLine, visualsOpen, visualsShortcutText,
+  startedDeck, toggleVisuals, trackLine, visualsOpen, visualsShortcutText,
 } from "../src/lib/visuals";
 import { DEFAULT_PREFS } from "../src/lib/prefs";
 
@@ -24,7 +24,7 @@ describe("the layer", () => {
     expect(html).toContain('role="region"');
     expect(html).toContain('tabindex="-1"');
     expect(html).toContain('aria-label="Οπτικά"');
-    expect(html).toContain("fixed inset-0 z-50");
+    expect(html).toContain("fixed inset-0 z-[60]");
     for (const scene of VISUALS_SCENES) expect(html).toContain(scene.label);
     expect(html).toContain("Όνομα νέου track");
     expect(html).toContain('aria-label="Έξοδος από τα Οπτικά"');
@@ -118,6 +118,27 @@ describe("the store and its rules", () => {
     expect(look(9)).toBe(true);
   });
 
+  test("only a deck that starts names its track: a deck that stops never hands the name back to the other deck's track", () => {
+    // Review pass 2: A plays X, B starts Y, B pauses to restart on the phrase, B plays again.
+    const was = { A: false, B: false };
+    let last: number | null = null;
+    const track = { A: 1, B: 2 } as const;
+    const look = (now: { A: boolean; B: boolean }, lastDeck: "A" | "B" | null) => {
+      const deck = startedDeck(was, now, lastDeck);
+      was.A = now.A; was.B = now.B;
+      const next = nextShownTrack(last, deck ? track[deck] : null);
+      last = next.lastId;
+      return next.show ? deck : null;
+    };
+    expect(look({ A: true, B: false }, "A")).toBe("A"); // X, on open
+    expect(look({ A: true, B: true }, "B")).toBe("B"); // Y starts
+    expect(look({ A: true, B: false }, "A")).toBe(null); // B paused: X is not new
+    expect(look({ A: true, B: true }, "B")).toBe(null); // Y again: not new
+    // Both start in one look: the one that started last.
+    expect(startedDeck({ A: false, B: false }, { A: true, B: true }, "B")).toBe("B");
+    expect(startedDeck({ A: true, B: true }, { A: true, B: true }, "B")).toBe(null);
+  });
+
   test("the preferences: Line Spiral and the names on by default; a stored unknown scene reads as the default", () => {
     expect(DEFAULT_PREFS.visualsScene).toBe(DEFAULT_VISUALS_SCENE);
     expect(DEFAULT_VISUALS_SCENE).toBe("line-spiral");
@@ -160,7 +181,12 @@ describe("the wiring (read from source)", () => {
     expect(src("components/layout/Sidebar.tsx")).toContain("hasOpenSurface() || visualsOpen()");
     expect(src("components/layout/TopBar.tsx")).toContain("hasOpenSurface() || visualsOpen()");
     // A window of the app or a menu item's page would open behind the mode (and its full screen).
-    expect(mode).toContain("if (windowOpen) closeVisuals();");
+    // Only a window that opens while the mode is open: the palette's close is still unreported at the mode's first render.
+    expect(mode).toContain("const sawWindow = useRef(windowOpen);");
+    expect(mode).toContain("const opened = windowOpen && !sawWindow.current;");
+    expect(mode).not.toContain("if (windowOpen) closeVisuals();");
+    // Above the app's z-50 surfaces (the controller's FX list peek is portalled after the layer).
+    expect(src("components/visuals/VisualsLayer.tsx")).toContain("fixed inset-0 z-[60]");
     expect(mode).toContain("onAboutRequest(closeVisuals), onFirstStepsRequest(closeVisuals), onSettingsRequest(closeVisuals), onNavigateRequest(closeVisuals)");
     // The controls hide with a clicked control's focus: it goes back to the layer.
     expect(mode).toContain("root.current.contains(focus)) root.current.focus({ preventScroll: true })");
