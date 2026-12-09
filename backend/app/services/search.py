@@ -425,7 +425,8 @@ def _token_criterion(session: Session, tok: Token, free_terms: list[str], exclud
     neg = tok.neg
     body = f"{tok.field}:{tok.value}" if tok.field else tok.value
 
-    if body in _LOCAL_TOKENS or body.startswith("collections:"):
+    # A quoted word is always text: `"unknown"` (a track pick's title, «Ρώτα τη συλλογή»'s leftover word) is no status.
+    if (body in _LOCAL_TOKENS and not tok.quoted) or body.startswith("collections:"):
         from .library_completeness import local_search_ids
         return _negate(ids_in(Track.id, local_search_ids(session, body)), neg)
 
@@ -442,7 +443,7 @@ def _token_criterion(session: Session, tok: Token, free_terms: list[str], exclud
         crit = compile_field(session, field, val)
         return None if crit is None else _negate(crit, neg)
 
-    compile_bare = _BARE_TOKENS.get(tok.value.lower())
+    compile_bare = None if tok.quoted else _BARE_TOKENS.get(tok.value.lower())
     crit = compile_bare(neg) if compile_bare else None
     if crit is None:
         (exclude_terms if neg else free_terms).append(tok.value)

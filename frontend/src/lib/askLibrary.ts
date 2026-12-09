@@ -34,10 +34,13 @@ interface Concept {
   implied?: boolean;
 }
 
-const band = (field: string, weak: string, base: string, strong: string, neg?: string): Pick<Concept, "tokens" | "neg"> => ({
+// Two band words of one axis are either one («ηρεμία ή ζέσταμα», «μοτίβα και υφή»): a track has one band.
+const band = (field: string, weak: string, base: string, strong: string, neg?: string): Pick<Concept, "tokens" | "neg" | "join"> => ({
   tokens: { weak: [`${field}:${weak}`], base: [`${field}:${base}`], strong: [`${field}:${strong}`] },
   neg: [neg ?? `-${field}:${base}`],
+  join: "or",
 });
+const bandWord = (key: string, tokens: string[], neg?: string[]): Concept => ({ key, tokens: { base: tokens }, neg, join: "or" });
 const fixed = (key: string, tokens: string[], neg?: string[], extra: Partial<Concept> = {}): Concept =>
   ({ key, tokens: { base: tokens }, neg, ...extra });
 const status = (value: string): Concept => ({ key: "status", tokens: { base: [`status:${value}`] }, join: "list" });
@@ -45,35 +48,37 @@ const role = (value: string): Concept => ({ key: "role", tokens: { base: [`role:
 const substyle = (value: string): Concept => ({ key: "substyle", tokens: { base: [`substyle:${value}`] }, join: "or" });
 
 const DARK: Concept = { key: "darkness", ...band("darkness", "3-4", "5+", "7+") };
-const BRIGHT = fixed("darkness", ["darkness:0-2"], ["-darkness:0-2"]);
-const DEEP_DARK = fixed("darkness", ["darkness:9+"], ["-darkness:9+"]);
+const BRIGHT = bandWord("darkness", ["darkness:0-2"], ["-darkness:0-2"]);
+const DEEP_DARK = bandWord("darkness", ["darkness:9+"], ["-darkness:9+"]);
 const ENERGETIC: Concept = { key: "energy", ...band("energy", "5-6", "7+", "9+") };
-const MELODIC: Concept = { key: "melody", tokens: { weak: ["melody:4-6"], base: ["melody:7+"], strong: ["melody:7+"] }, neg: ["melody:0-3"] };
-const TEXTURE = fixed("melody", ["melody:0-3"], ["-melody:0-3"]);
-const PEAK = fixed("peak", ["energy:9+", "OR", "role:peak"], ["-energy:9+", "-role:peak"]);
+const MELODIC: Concept = { key: "melody", tokens: { weak: ["melody:4-6"], base: ["melody:7+"], strong: ["melody:7+"] }, neg: ["melody:0-3"], join: "or" };
+const TEXTURE = bandWord("melody", ["melody:0-3"], ["-melody:0-3"]);
+// A role: «ανοίγματα ή κορύφωση» is one OR run; negated, «όχι για κορύφωση» is `-energy:9+ -role:peak`.
+const PEAK: Concept = { key: "role", tokens: { base: ["energy:9+", "role:peak"] }, join: "or" };
 
 /** Word patterns, longest first at each place: a phrase of three words is tried before its first word alone. */
 const LEXICON: [string, Concept][] = [
   // the energy bands and their everyday words
-  ["ηρεμ*|calm*|ambient", fixed("energy", ["energy:0-2"])],
-  ["χαλαρ*|chill*|relax*|low energy|χαμηλη ενεργεια|χαμηλης ενεργειας", fixed("energy", ["energy:0-4"])],
-  ["ζεσταμα*|warm up|warmup", fixed("energy", ["energy:3-4"])],
-  ["ροη|ροης|flow|flowing|medium energy|mid energy|μετρια ενεργεια|μεσαια ενεργεια", fixed("energy", ["energy:5-6"])],
-  ["ωθηση|ωθησης|ωθητικ*|push*|driving", fixed("energy", ["energy:7-8"])],
-  ["αιχμη|αιχμης|max energy|peak energy", fixed("energy", ["energy:9+"])],
+  ["ηρεμ*|calm*|ambient", bandWord("energy", ["energy:0-2"])],
+  ["χαλαρ*|chill*|relax*|low energy|χαμηλη ενεργεια|χαμηλης ενεργειας", bandWord("energy", ["energy:0-4"])],
+  ["ζεσταμα*|warm up|warmup", bandWord("energy", ["energy:3-4"])],
+  ["ροη|ροης|flow|flowing|medium energy|mid energy|μετρια ενεργεια|μεσαια ενεργεια", bandWord("energy", ["energy:5-6"])],
+  ["ωθηση|ωθησης|ωθητικ*|push*|driving", bandWord("energy", ["energy:7-8"])],
+  ["αιχμη|αιχμης|max energy|peak energy", bandWord("energy", ["energy:9+"])],
   ["ενεργητικ*|energetic|banging|δυνατ*|σκληρ*|hard|επιθετικ*|aggressive|high energy|υψηλη ενεργεια|υψηλης ενεργειας|πολλη ενεργεια", ENERGETIC],
   // «ενέργεια» alone says nothing; «χωρίς ενέργεια», «δεν έχει ενέργεια», "no energy" say there is none yet
-  ["ενεργει*|energy", { key: "energy", tokens: { weak: ["energy:0-4"], strong: ["energy:7+"] }, neg: ["no_energy"] }],
+  ["ενεργει*|energy", { key: "energy", tokens: { weak: ["energy:0-4"], strong: ["energy:7+"] }, neg: ["no_energy"], join: "or" }],
   // darkness
   ["βαθυ σκοταδι|βαθια σκοτεινα|κατασκοτειν*|pitch black|pitch dark|darkest|deep dark|βαθια νυχτα|late night|deep night", DEEP_DARK],
   ["σκοτειν*|σκοταδ*|dark|darker|skotein*|skotin*", DARK],
   ["φωτειν*|bright*|χαρουμεν*|happy|uplifting|ευφορικ*|euphoric|ηλιολουστ*|sunny", BRIGHT],
   // melody
   ["μελωδ*|melod*|melwd*", MELODIC],
-  ["μοτιβ*|riff*", fixed("melody", ["melody:4-6"])],
+  ["μοτιβ*|riff*", bandWord("melody", ["melody:4-6"])],
   ["υφη|υφης|υφες|texture*|textural|ατονικ*|atonal", TEXTURE],
   // the ready filters' times of day
-  ["πρωιν*|morning|prwin*|proin*", { key: "morning", tokens: { base: ["darkness:0-2", "melody:7+"] }, implied: true }],
+  // Negated, a morning track is one that is not both bright and melodic: `-darkness:0-2 OR -melody:7+`.
+  ["πρωιν*|morning|prwin*|proin*", { key: "morning", tokens: { base: ["darkness:0-2", "melody:7+"] }, neg: ["-darkness:0-2", "OR", "-melody:7+"], implied: true }],
   ["νυχτεριν*|βραδιν*|night|nighttime|νυχτα", { key: "darkness", tokens: { base: ["darkness:5-8"] }, implied: true }],
   // sub-genres (substyle: matches a part, so full-on also finds the morning and night full-on)
   ["morning full on|morning fullon|πρωιν* full on|πρωιν* fullon|πρωιν* φουλ ον", substyle("morning-full-on")],
@@ -91,7 +96,9 @@ const LEXICON: [string, Concept][] = [
   // statuses
   ["εγκεκριμεν*|εγκριμεν*|approved|egkekrimen*|egekrimen*", status("approved")],
   ["banger*|weapon*|οπλα|οπλο", status("weapon")],
-  ["υπο δοκιμη|δοκιμ*|testing|to test", status("testing")],
+  // «δοκιμασμένο» is how the app describes a banger (tasteProfile.ts STATUS_MEANING), not «υπό δοκιμή»
+  ["δοκιμασμεν*", status("weapon")],
+  ["υπο δοκιμη|δοκιμη|δοκιμης|δοκιμαστικ*|testing|to test", status("testing")],
   ["αποσυρμεν*|παροπλισμεν*|retired", status("retired")],
   ["αποφυγ*|αποφευγ*|avoid*", status("avoid")],
   // roles
@@ -101,18 +108,23 @@ const LEXICON: [string, Concept][] = [
   ["ανασα|ανασες|ανασας|breather*|reset", role("reset")],
   ["κλεισιμ*|closer*|closing", role("closer")],
   // voice (a negated filter keeps the tracks you never rated: «χωρίς φωνητικά» is everything but a sung voice)
-  ["φωνητικ*|φωνη|φωνες|vocal*|vox|τραγουδιστ*|fwnitik*|fonitik*", fixed("vocal", ["vocal:vocal"], ["-vocal:vocal"])],
-  ["ομιλι*|samples|sample|spoken|speech|διαλογ*", fixed("voice-samples", ["vocal:samples"], ["-vocal:samples"])],
-  ["instrumental*|ορχηστρικ*|οργανικ*", fixed("vocal", ["-vocal:vocal"])],
+  // One voice per track: «φωνητικά ή ομιλία» is an OR run, «χωρίς φωνητικά και ομιλία» leaves both out.
+  ["φωνητικ*|φωνη|φωνες|vocal*|vox|τραγουδιστ*|fwnitik*|fonitik*", { key: "vocal", tokens: { base: ["vocal:vocal"] }, join: "or" }],
+  ["ομιλι*|samples|sample|spoken|speech|διαλογ*", { key: "vocal", tokens: { base: ["vocal:samples"] }, join: "or" }],
+  ["instrumental*|ορχηστρικ*|οργανικ*", fixed("instrumental", ["-vocal:vocal"])],
   // «Ρίσκο για το floor»
   ["ρισκ*|ριψοκινδυν*|risky|risk|weird*|περιεργ*", fixed("risky", ["risky"], ["-risky"])],
   ["ασφαλ*|safe", fixed("risky", ["-risky"], ["risky"])],
   // what still waits for you
-  ["χωρις χαρακτηρισμο|χωρις βαθμολογια|αβαθμολογητ*|unrated|untagged|not rated", fixed("untagged", ["untagged"])],
-  ["χρειαζονται downbeat|χρειαζεται downbeat|needs downbeat|need downbeat|downbeat", fixed("needs_downbeat", ["needs_downbeat"])],
+  // The search has no «has a profile» token (`-untagged` is free text there): negated, it says nothing.
+  ["χωρις χαρακτηρισμο|χωρις βαθμολογια|αβαθμολογητ*|unrated|untagged|not rated", fixed("untagged", ["untagged"], [])],
+  ["χρειαζονται downbeat|χρειαζεται downbeat|needs downbeat|need downbeat", fixed("needs_downbeat", ["needs_downbeat"], ["-needs_downbeat"])],
+  // «χωρίς downbeat» is a track that needs one
+  ["downbeat", fixed("needs_downbeat", ["needs_downbeat"], ["needs_downbeat"])],
+  // A file that is gone; before something the reader knows («missing energy», «λείπει η φωνή») it reads as «χωρίς».
   ["λειπ*|missing", fixed("missing", ["missing"], ["-missing"])],
-  // played, not played: «άπαιχτα» and «ποτέ» alone; the verbs are read with their period below
-  ["απαιχτ*|unplayed|never played|ποτε|never", fixed("played", ["never_played"], ["plays:1+"])],
+  // played, not played: «άπαιχτα» here; «ποτέ» / "never" turn the next term around, the verbs are read with their period
+  ["απαιχτ*|unplayed", fixed("played", ["never_played"], ["plays:1+"])],
   ["προσφατ*|recent*|lately", fixed("played", ["played_recently:30"], ["not_recent:30"])],
   ["ξεχασμεν*|forgotten", fixed("played", ["not_recent:90"], ["played_recently:90"])],
 ];
@@ -125,19 +137,33 @@ const STOP = new Set(`
   tracks track songs song tunes tune music μουσικη ψαι psy trance τρανς set σετ σετακι αυτα αυτο εκεινα στυλ ειδος
   the a an and or of for with in on at to me my i we you show find give get list some any all that which who what
   is are was were be have has had it its this these those from by like kind sort style stuff something everything
-  anything please between μεταξυ αναμεσα
+  anything please between μεταξυ αναμεσα πιο αλλα ομως but bpm up need needs ago
   ή κ
 `.trim().split(/\s+/).map(foldText));
 
-/** «δεν», «όχι», «χωρίς», "not", "no", "without": the next thing it reads is turned around. */
-const NEGATORS = new Set(["δεν", "δε", "οχι", "μη", "μην", "χωρις", "χωρισ", "not", "no", "without", "non", "dont", "doesnt", "havent", "hasnt", "isnt", "arent", "nothing", "xwris", "xoris", "den"].map(foldText));
+/** The words services/search.py reads as a filter on their own (`_BARE_TOKENS`, the statuses, `_LOCAL_TOKENS`): a
+ *  leftover word equal to one is written in quotes, so it stays text. tests/askLibrary.test.ts reads search.py. */
+export const SEARCH_WORDS = new Set([
+  "untagged", "weapons", "approved", "missing", "never_played", "no_energy", "dramatic", "dramatic_transition_candidate",
+  "can_cut_into", "can_cut_out_of", "risky", "needs_downbeat",
+  "unknown", "testing", "weapon", "retired", "avoid",
+  "remote_only", "local_playable", "missing_file", "soundcloud_like", "spotify_like",
+]);
+
+/** «δεν», «όχι», «χωρίς», «ποτέ», "not", "no", "without", "never": the next thing it reads is turned around. */
+const NEGATORS = new Set(["δεν", "δε", "οχι", "μη", "μην", "χωρις", "χωρισ", "not", "no", "without", "non", "dont", "doesnt", "havent", "hasnt", "isnt", "arent", "nothing", "xwris", "xoris", "den", "ποτε", "never", "pote"].map(foldText));
+/** «ή» / "or" carries a «όχι» on to the next term («όχι forest ή darkpsy» leaves both out); «και» / "and" only to a
+ *  term of the same kind («χωρίς φωνητικά και ομιλία», but «όχι σκοτεινά και μελωδικά» keeps «μελωδικά»). Both carry a
+ *  key mark («σε Am και Em»). */
+const CONJ_OR = new Set(["η", "or", "ουτε", "nor"].map(foldText));
+const CONJ_AND = new Set(["και", "κι", "and"].map(foldText));
 const STRONG = new Set(["πολυ", "πολλη", "πολλα", "πολυς", "παρα", "τρομερα", "πραγματικα", "very", "really", "super", "extra", "too", "so", "most"].map(foldText));
 const WEAK = new Set(["λιγο", "λιγη", "λιγα", "λιγακι", "καπως", "ελαφρως", "ελαφρια", "ελαφρα", "slightly", "bit", "somewhat", "mildly", "little", "kinda", "sorta"].map(foldText));
 const ABOUT = new Set(["γυρω", "περιπου", "κοντα", "around", "about", "approx", "approximately", "roughly", "circa", "~"].map(foldText));
 const ABOVE = new Set(["πανω", "πανωαπο", "over", "above", "faster", "more", "beyond", "min", "minimum", "ταχυτερα"].map(foldText));
-const BELOW = new Set(["κατω", "under", "below", "slower", "less", "max", "maximum", "εως", "εωσ", "μεχρι", "upto", "πιο κατω"].map(foldText));
+const BELOW = new Set(["κατω", "under", "below", "slower", "less", "max", "maximum", "εως", "εωσ", "μεχρι", "upto"].map(foldText));
 const RANGE_JOIN = new Set(["-", "εως", "εωσ", "ως", "ωσ", "μεχρι", "με", "to", "and", "until", "till", "through", "κι", "και"].map(foldText));
-const COMPAT = ["συμβατ*", "ταιριαζ*", "compatible", "matching", "mixes", "mix", "harmonic*", "αρμονικ*", "δενουν", "δενει"];
+const COMPAT = ["συμβατ*", "ταιριαζ*", "compatible", "matching", "mixes", "harmonic*", "αρμονικ*", "δενουν", "δενει"];
 const KEY_MARK = new Set(["σε", "στο", "στα", "in"].map(foldText));
 const KEY_WORD = new Set(["key", "keys", "κλειδι", "κλειδια", "τονικοτητα", "τονικοτητες", "κλιμακα", "scale"].map(foldText));
 const MINOR = new Set(["minor", "min", "ελασσονα", "ελασσον", "μινορε", "moll"].map(foldText));
@@ -145,6 +171,8 @@ const MAJOR = new Set(["major", "maj", "μειζονα", "μειζον", "ματ
 
 /** The verbs of playing: «έπαιξα», «παίχτηκε», «παιγμένα», "played". Read with «δεν» before and a period after. */
 const PLAY = ["επαιξ*", "παιξ*", "παιχτ*", "παιγμεν*", "παιζ*", "played", "spun", "epaik*", "paixt*", "paik*"];
+/** «παίξε μου σκοτεινά», «θέλω να παίξω»: asking to play, not a play record. Dropped like a stop word. */
+const PLAY_ASK = new Set(["παιξε", "παιξτε", "παιξω", "παιξουμε", "παιζε", "παιζω", "παιζουμε", "play"].map(foldText));
 const UNIT_DAYS: [string, number][] = [
   ["μερ*", 1], ["ημερ*", 1], ["day*", 1], ["μερα", 1],
   ["εβδομαδ*", 7], ["βδομαδ*", 7], ["week*", 7],
@@ -152,14 +180,14 @@ const UNIT_DAYS: [string, number][] = [
   ["εξαμην*", 180], ["χρον*", 365], ["year*", 365],
 ];
 const NUMBER_WORDS: Record<string, number> = Object.fromEntries(([
-  ["ενα", 1], ["μια", 1], ["ενας", 1], ["one", 1], ["a", 1], ["δυο", 2], ["two", 2], ["τρεις", 3], ["τρια", 3], ["three", 3],
+  ["ενα", 1], ["μια", 1], ["ενας", 1], ["εναν", 1], ["one", 1], ["a", 1], ["δυο", 2], ["two", 2], ["τρεις", 3], ["τρια", 3], ["three", 3],
   ["τεσσερις", 4], ["τεσσερα", 4], ["four", 4], ["πεντε", 5], ["five", 5], ["εξι", 6], ["six", 6], ["εφτα", 7], ["επτα", 7],
   ["seven", 7], ["οκτω", 8], ["οχτω", 8], ["eight", 8], ["εννια", 9], ["nine", 9], ["δεκα", 10], ["ten", 10],
 ] as [string, number][]).map(([word, n]) => [foldText(word), n]));
 /** Words a period may hold between the verb and its unit: «τον τελευταίο μήνα», "in the last two weeks". */
 const PERIOD_FILLER = new Set(["τον", "την", "τις", "το", "τα", "τους", "στον", "στην", "στις", "στο", "στα", "μεσα", "εδω", "αυτο", "αυτον",
   "αυτη", "αυτην", "αυτες", "και", "τελευταιο", "τελευταια", "τελευταιες", "τελευταιους", "τελευταιων", "τελευταιος", "περασμενο", "περασμενη",
-  "the", "in", "for", "past", "last", "this", "over", "within", "during", "πια", "ακομα", "εχω", "εχει", "εχουν", "εχεις"].map(foldText));
+  "the", "in", "for", "past", "last", "this", "over", "within", "during", "πια", "ακομα", "εχω", "εχει", "εχουν", "εχεις", "για", "σε"].map(foldText));
 
 const pattern = (text: string): string[][] => text.split("|").map(p => p.trim().split(/\s+/).map(w => (w.endsWith("*") ? `${foldText(w.slice(0, -1))}*` : foldText(w))));
 const wordIs = (word: string, pat: string) => (pat.endsWith("*") ? word.startsWith(pat.slice(0, -1)) : word === pat);
@@ -179,13 +207,16 @@ const unitDays = (word: string) => UNIT_P.find(([p]) => wordIs(word, p))?.[1] ??
 interface Word { raw: string; w: string }
 
 const SPLIT = /[\s,;!?()«»"“”[\]{}|/·]+/u;
-const EDGE = /^[^\p{L}\p{N}~#+-]+|[^\p{L}\p{N}#+-]+$/gu;
+// ♯ and ♭ stay: «F♯», «B♭ minor» are keys.
+const EDGE = /^[^\p{L}\p{N}~#♯♭+-]+|[^\p{L}\p{N}#♯♭+-]+$/gu;
 const NUMERIC_DASH = /^~?\d+(?:\.\d+)?-(?:\d+(?:\.\d+)?)?$/;
 
-/** The phrase's words: split on spaces and punctuation, «full-on» into two, «145-147» and «150+» kept whole. */
+/** The phrase's words: split on spaces and punctuation, «full-on» into two, «145-147» and «150+» kept whole, and a
+ *  lone «-», «+» or «~» kept as a word («145 - 147», «150 +», «~ 148»). */
 export function phraseWords(phrase: string): Word[] {
   const out: Word[] = [];
   for (const piece of phrase.normalize("NFC").replace(/[–—−]/g, "-").split(SPLIT)) {
+    if (/^[~+-]$/.test(piece)) { out.push({ raw: piece, w: piece }); continue; }
     const raw = piece.replace(EDGE, "");
     if (!raw) continue;
     const parts = NUMERIC_DASH.test(raw) || /^\d/.test(raw) ? [raw] : raw.split("-").filter(Boolean);
@@ -199,7 +230,9 @@ export function phraseWords(phrase: string): Word[] {
 
 // --- reading ---------------------------------------------------------------------------------------------------------
 
-interface Clause { key: string; parts: string[]; join?: "list" | "or"; implied: boolean; neg: boolean; artist?: boolean }
+/** How a clause's parts are written: a comma list, an OR run, or side by side (AND). */
+type Join = "list" | "or" | "and";
+interface Clause { key: string; parts: string[]; join?: Join; implied: boolean; neg: boolean; artist?: boolean }
 
 const BPM_MIN = 60;
 const BPM_MAX = 220;
@@ -254,7 +287,8 @@ function readPeriod(words: Word[], from: number): { days: number | "never" | nul
     if (w === "ποτε" || w === "never" || w === "ever" || w === "pote") return { days: "never", used: i - from + 1 };
     if (count === null && (w.startsWith("προσφατ") || w.startsWith("recent") || w === "lately")) return { days: 30, used: i - from + 1 };
     const days = unitDays(w);
-    if (days !== null) return { days: days * (count ?? 1), used: i - from + 1 };
+    // "two months ago" reads as "in the last two months"
+    if (days !== null) return { days: days * (count ?? 1), used: i - from + 1 + (words[i + 1]?.w === "ago" ? 1 : 0) };
     const n = /^\d{1,3}$/.test(w) ? Number(w) : NUMBER_WORDS[w];
     if (n !== undefined && count === null && n > 0) { count = n; i++; continue; }
     if (!PERIOD_FILLER.has(w)) break;
@@ -289,7 +323,7 @@ export function translatePhrase(phrase: string, artists?: readonly ArtistEntry[]
   const index = artistIndex(artists);
   const clauses: Clause[] = [];
   const free: string[] = [];
-  const add = (key: string, parts: string[], options: { join?: "list" | "or"; implied?: boolean; neg?: boolean; artist?: boolean } = {}) => {
+  const add = (key: string, parts: string[], options: { join?: Join; implied?: boolean; neg?: boolean; artist?: boolean } = {}) => {
     const implied = options.implied ?? false;
     const neg = options.neg ?? false;
     const id = `${key}${neg ? "!" : ""}`;
@@ -300,19 +334,15 @@ export function translatePhrase(phrase: string, artists?: readonly ArtistEntry[]
         for (const part of parts) if (!old.parts.includes(part)) old.parts.push(part);
         return;
       }
-      if (old.implied && !implied) { clauses[at] = { key, parts, join: options.join, implied, neg, artist: options.artist }; return; }
       if (!old.implied && implied) return;
-      clauses[at] = { key, parts, join: options.join, implied, neg, artist: options.artist };
+      // Copied: `parts` may be the lexicon's own array, which a later merge must never grow.
+      clauses[at] = { key, parts: [...parts], join: options.join, implied, neg, artist: options.artist };
       return;
     }
-    clauses.push({ key, parts, join: options.join, implied, neg, artist: options.artist });
+    clauses.push({ key, parts: [...parts], join: options.join, implied, neg, artist: options.artist });
   };
-  const addConcept = (concept: Concept, tokens: string[], neg: boolean) => {
-    if (concept.join) add(concept.key, tokens, { join: concept.join, neg });
-    // A ready filter's implied terms («πρωινά») go in field by field, so an explicit «σκοτεινά» replaces only its own.
-    else if (concept.implied) for (const token of tokens) add(fieldOf(token), [token], { implied: true });
-    else add(concept.key, tokens);
-  };
+  /** A term turned around: its own `neg` tokens, kept beside every other «όχι» of its kind (AND). */
+  const addNegated = (key: string, tokens: string[]) => add(key, tokens, { join: "and", neg: true });
 
   let negate = false;
   let level: Level = "base";
@@ -320,24 +350,35 @@ export function translatePhrase(phrase: string, artists?: readonly ArtistEntry[]
   let compat = false;
   /** 1 after «σε» / "in" (a written key such as «Am» counts), 2 after «κλειδί» / "key" (a bare note counts too). */
   let keyMark = 0;
-  const reset = () => { negate = false; level = "base"; near = null; compat = false; keyMark = 0; };
+  /** The last term's state, for a «ή» / «και» after it; and the kind a «και» carries a «όχι» on to. */
+  // `as`: both are set inside reset(), which the loop's narrowing cannot see.
+  let last = null as { negate: boolean; keyMark: number; compat: boolean; key: string } | null;
+  let carryNeg = null as string | null;
+  const reset = (key: string) => {
+    last = { negate, keyMark, compat, key };
+    negate = false; level = "base"; near = null; compat = false; keyMark = 0; carryNeg = null;
+  };
+  /** A «και» carries a «όχι» only on to a term of the kind before it. */
+  const takeCarry = (key: string) => { if (!negate && carryNeg === key) negate = true; };
 
   let i = 0;
   while (i < words.length) {
     const { w } = words[i];
 
-    // Artists of two words or more first: «Ace Ventura» is a name before it is «ace» and «ventura».
+    // Artists of two words or more first: «Ace Ventura» is a name before it is «ace» and «ventura». «X-Dream» was
+    // split at its dash, so the words are also tried joined.
     if (index) {
       let found: { name: string; used: number } | null = null;
       for (let n = Math.min(MAX_ARTIST_WORDS, words.length - i); n >= 2 && !found; n--) {
-        const name = index.get(looseFold(words.slice(i, i + n).map(x => x.raw).join(" ")));
+        const raws = words.slice(i, i + n).map(x => x.raw);
+        const name = index.get(looseFold(raws.join(" "))) ?? index.get(looseFold(raws.join("")));
         if (name) found = { name, used: n };
       }
       if (found) { emitArtist(found.name); i += found.used; continue; }
     }
 
-    // A play verb with its «δεν» before and its period after.
-    if (isAny(w, PLAY_P) && !lexAt(words, i)) {
+    // A play verb with its «δεν» / «ποτέ» before and its period after.
+    if (isAny(w, PLAY_P) && !PLAY_ASK.has(w) && !lexAt(words, i)) {
       const period = readPeriod(words, i + 1);
       const days = period.days;
       const token = negate
@@ -346,19 +387,26 @@ export function translatePhrase(phrase: string, artists?: readonly ArtistEntry[]
       // «πρόσφατα παιγμένα»: a bare verb adds nothing to a period already read.
       if (!(token === "plays:1+" && clauses.some(c => c.key === "played"))) add("played", [token]);
       i += 1 + period.used;
-      reset();
+      reset("played");
       continue;
     }
 
     const bpm = readBpm(words, i);
-    if (bpm) { add("bpm", [`bpm:${bpm.spec}`]); i += bpm.used; reset(); continue; }
+    if (bpm) {
+      takeCarry("bpm");
+      add("bpm", [`${negate ? "-" : ""}bpm:${bpm.spec}`], { neg: negate });
+      i += bpm.used;
+      reset("bpm");
+      continue;
+    }
 
     const key = readKey(words, i, compat ? 1 : keyMark);
     if (key) {
+      takeCarry("key");
       const codes = [key.code, ...(compat ? neighbors(key.code) : [])].map(c => `key:${camelotCode(c)}`);
       add("key", codes, { join: "list", neg: negate });
       i += key.used;
-      reset();
+      reset("key");
       continue;
     }
 
@@ -368,41 +416,75 @@ export function translatePhrase(phrase: string, artists?: readonly ArtistEntry[]
     if (named) { emitArtist(named); i++; continue; }
     if (lex) {
       const { concept } = lex;
-      let tokens: string[] | undefined;
-      if (!negate) tokens = concept.tokens[level] ?? concept.tokens.base;
-      else if (concept.join) tokens = concept.tokens.base;
-      else tokens = concept.neg ?? concept.tokens.base?.map(t => (t.startsWith("-") ? t.slice(1) : `-${t}`));
-      if (tokens?.length) addConcept(concept, tokens, negate && !!concept.join);
+      // «missing energy», «λείπει η φωνή»: «λείπει» before a term the reader knows is a «χωρίς».
+      if (concept.key === "missing" && !negate) {
+        let j = i + lex.used;
+        while (j < words.length && STOP.has(words[j].w)) j++;
+        if (j < words.length && lexAt(words, j)) { negate = true; i += lex.used; continue; }
+      }
+      takeCarry(concept.key);
+      const base = concept.tokens.base;
+      if (!negate) {
+        const tokens = concept.tokens[level] ?? base;
+        if (tokens?.length) addConcept(concept, tokens);
+      } else {
+        // «όχι πολύ σκοτεινά» is not very dark (`-darkness:7+`), never not dark at all.
+        const graded = level !== "base" ? concept.tokens[level] : undefined;
+        if (graded?.length) addNegated(concept.key, graded.map(flip));
+        else if (concept.neg) { if (concept.neg.length) addNegated(concept.key, concept.neg); }
+        else if (concept.join && base) add(concept.key, base, { join: concept.join, neg: true });
+        else if (base?.length) addNegated(concept.key, base.map(flip));
+      }
       i += lex.used;
-      reset();
+      reset(concept.key);
       continue;
     }
 
+    if (w === "-" || w === "+") { i++; continue; }
     if (NEGATORS.has(w)) { negate = true; i++; continue; }
+    if (last && CONJ_OR.has(w)) { negate = last.negate; keyMark = last.keyMark; compat = last.compat; i++; continue; }
+    if (last && CONJ_AND.has(w)) { keyMark = last.keyMark; compat = last.compat; carryNeg = last.negate ? last.key : null; i++; continue; }
     if (STRONG.has(w)) { level = "strong"; i++; continue; }
     if (WEAK.has(w)) { level = "weak"; i++; continue; }
     if (ABOUT.has(w)) { near = "about"; i++; continue; }
     if (ABOVE.has(w)) { near = "above"; i++; continue; }
     if (BELOW.has(w)) { near = "below"; i++; continue; }
+    if (w === "up" && words[i + 1]?.w === "to") { near = "below"; i += 2; continue; }
     if (isAny(w, COMPAT_P)) { compat = true; i++; continue; }
     if (KEY_WORD.has(w)) { keyMark = 2; i++; continue; }
     if (KEY_MARK.has(w)) { keyMark = Math.max(keyMark, 1); i++; continue; }
-    if (STOP.has(w)) { i++; continue; }
+    if (STOP.has(w) || PLAY_ASK.has(w)) { i++; continue; }
 
     // A single-word artist, only where the word would otherwise be free text.
     const single = index && w.length >= 3 && !/^\d+$/.test(w) ? index.get(looseFold(words[i].raw)) : undefined;
-    if (single) { emitArtist(single); i++; reset(); continue; }
+    if (single) { emitArtist(single); i++; continue; }
 
-    const text = quotable(words[i].raw.replace(/:/g, "").replace(/^[-+~]+/, ""));
-    if (text) { free.push(text); clauses.push({ key: `free:${clauses.length}`, parts: [`${negate ? "-" : ""}${/\s/.test(text) ? `"${text}"` : text}`], implied: false, neg: negate }); }
+    // Free text. A word the search would read as syntax («+OR», "unknown", "dramatic") is written in quotes, which
+    // the search always takes as text; a stop word behind a stray sign («+OR») is dropped.
+    const bare = w.replace(/^[-+~]+/, "");
+    const text = STOP.has(bare) ? null : quotable(words[i].raw.replace(/:/g, "").replace(/^[-+~]+/, ""));
+    if (text) {
+      takeCarry("free");
+      free.push(text);
+      const literal = /\s/.test(text) || text === "OR" || SEARCH_WORDS.has(text.toLowerCase());
+      clauses.push({ key: `free:${clauses.length}`, parts: [`${negate ? "-" : ""}${literal ? `"${text}"` : text}`], implied: false, neg: negate });
+    }
     i++;
-    reset();
+    reset("free");
+  }
+
+  function addConcept(concept: Concept, tokens: string[]) {
+    if (concept.join) add(concept.key, tokens, { join: concept.join });
+    // A ready filter's implied terms («πρωινά») go in field by field, so an explicit «σκοτεινά» replaces only its own.
+    else if (concept.implied) for (const token of tokens) add(fieldOf(token), [token], { implied: true });
+    else add(concept.key, tokens);
   }
 
   function emitArtist(name: string) {
+    takeCarry("artist");
     const quoted = quotable(name);
     if (quoted) add("artist", [`artist:"${quoted}"`], { join: "or", artist: true, neg: negate });
-    reset();
+    reset("artist");
   }
 
   function readBpm(list: Word[], at: number): { spec: string; used: number } | null {
@@ -421,21 +503,21 @@ export function translatePhrase(phrase: string, artists?: readonly ArtistEntry[]
     const n = bpmNumber(w);
     if (n === null) return null;
     const about = near === "about" || list[at].w.startsWith("~");
-    // «145 έως 147», «145 με 147», "145 to 147", «145 - 147»
-    const join = list[at + 1]?.w;
-    const second = list[at + 2] ? bpmNumber(list[at + 2].w) : null;
+    let used = tail(1);
+    // «145 έως 147», «145 με 147», "145 to 147", «145 - 147», "145 bpm to 150 bpm"
+    const join = list[at + used]?.w;
+    const second = list[at + used + 1] ? bpmNumber(list[at + used + 1].w) : null;
     if (join && RANGE_JOIN.has(join) && second !== null) {
       const [lo, hi] = [n, second].sort((a, b) => a - b);
-      return { spec: `${whole(lo)}-${whole(hi)}`, used: tail(3) };
+      return { spec: `${whole(lo)}-${whole(hi)}`, used: tail(used + 2) };
     }
-    let used = tail(1);
-    // «150 και πάνω», "150 and up", «150 και κάτω»
+    // «150 και πάνω», "150 and up", «150 και κάτω», «150 +»
     const after = list.slice(at + used, at + used + 2).map(x => x.w);
     if ((after[0] === "και" || after[0] === "and") && after[1]) {
       if (["πανω", "up", "above", "over", "more", "faster"].includes(after[1])) { return { spec: `${whole(n)}+`, used: used + 2 }; }
       if (["κατω", "below", "under", "less", "down", "slower"].includes(after[1])) { return { spec: `${whole(n)}-`, used: used + 2 }; }
     }
-    if (after[0] === "+" ) used += 1;
+    if (after[0] === "+") return { spec: `${whole(n)}+`, used: used + 1 };
     if (near === "above") return { spec: `${whole(n)}+`, used };
     if (near === "below") return { spec: `${whole(n)}-`, used };
     if (about) {
@@ -447,9 +529,12 @@ export function translatePhrase(phrase: string, artists?: readonly ArtistEntry[]
 
   const understood = clauses.filter(c => !c.key.startsWith("free:")).length;
   if (!understood) return null;
-  const query = clauses.map(clauseText).filter(Boolean).join(" ");
+  // «υφή χωρίς μελωδία» says `melody:0-3` twice: once is enough.
+  const query = [...new Set(clauses.map(clauseText).filter(Boolean))].join(" ");
   return { query, understood, free };
 }
+
+const flip = (token: string) => (token === "OR" ? token : token.startsWith("-") ? token.slice(1) : `-${token}`);
 
 function fieldOf(token: string): string {
   const m = token.replace(/^-/, "").match(/^([a-z_]+):/);
@@ -470,10 +555,16 @@ function clauseText(c: Clause): string {
   return c.parts.join(" ");
 }
 
+/** A longer text is pasted, not asked: the row stays away (and the reader never runs on it per keystroke). */
+export const ASK_MAX_CHARS = 300;
+export const ASK_MAX_WORDS = 40;
+
 /** The phrase to read, or null: a field of at least `ASK_MIN_WORDS` words with no search token in it (no `field:`,
- *  no `-term`, no quotes, no `OR`, no `never_played`-style word), or any text after a leading «?». */
+ *  no `-term`, no quotes, no `OR`, no `never_played`-style word), or any text after a leading «?»; never more than
+ *  `ASK_MAX_CHARS` characters or `ASK_MAX_WORDS` words. */
 export function askPhrase(text: string): string | null {
   const trimmed = text.trim();
+  if (trimmed.length > ASK_MAX_CHARS || trimmed.split(/\s+/).length > ASK_MAX_WORDS) return null;
   if (trimmed.startsWith("?")) {
     const rest = trimmed.slice(1).trim();
     return rest ? rest : null;

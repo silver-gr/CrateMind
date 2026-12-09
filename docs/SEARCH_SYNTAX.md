@@ -165,6 +165,8 @@ Free text and quoting:
 - An excluded word (`-relax`) is exact: it removes «Relax One» but keeps
   «Relaxation Two».
 - Only double quotes quote: `artist:"Μάνος Χατζιδάκις"`, `-"two words"`.
+  A quoted word is always text: `"unknown"` finds the word, never the status
+  `unknown`, and `"missing"` is no `missing` filter.
   Apostrophes are literal, so `Σ' αγαπώ` works as typed. Punctuation-only
   terms are ignored.
 - String fields (`artist:`, `genre:`, …) are accent- and case-insensitive too.
@@ -172,6 +174,14 @@ Free text and quoting:
   and tracks: ↓/↑ choose, Enter or a click applies (an artist becomes
   `artist:"Name"`, a track `artist:"Name" "Title"`), Escape closes the list.
   Enter with nothing chosen searches exactly as typed.
+- «Ρώτα τη συλλογή» (Ask the collection, DJ profile): a phrase of three plain
+  words or more, or any text after a leading `?`, is also offered as the list's
+  first row, «Κατάλαβα: …», read into these tokens without any model or request
+  (`?dark forest 150+ never played` offers
+  `darkness:5+ substyle:forest bpm:150+ never_played`). Words it does not know
+  stay free text; a leftover word the search would read as a token is written
+  in quotes. Enter on the row or a click runs it; plain Enter still searches
+  the typed text.
 
 Vocabularies, valence and folders:
 

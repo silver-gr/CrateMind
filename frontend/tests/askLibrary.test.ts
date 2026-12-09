@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { askPhrase, askSuggestion, phraseWords, translatePhrase } from "../src/lib/askLibrary";
+import { ASK_MAX_CHARS, ASK_MAX_WORDS, SEARCH_WORDS, askPhrase, askSuggestion, phraseWords, translatePhrase } from "../src/lib/askLibrary";
+import { parseQueryChips } from "../src/lib/queryChips";
 import { tokenizeQuery } from "../src/lib/queryGrammar";
 import { applyPick, artistEntries } from "../src/lib/searchSuggest";
 
@@ -78,4 +79,35 @@ test("a phrase reads in well under a millisecond beside 2,000 artists", () => {
   const start = performance.now();
   for (let i = 0; i < 200; i++) translatePhrase("σκοτεινά γύρω στα 148 σε 8A που δεν έπαιξα τον τελευταίο μήνα", many);
   expect((performance.now() - start) / 200).toBeLessThan(2);
+});
+
+test("a leftover word the search would read as a token is written in quotes, and its chip is plain text", () => {
+  // The words services/search.py compiles on their own: `_BARE_TOKENS` (by its literal keys), the statuses, `_LOCAL_TOKENS`.
+  const py = readFileSync(new URL("../../backend/app/services/search.py", import.meta.url), "utf8");
+  const block = (start: string) => py.slice(py.indexOf(start), py.indexOf("}", py.indexOf(start)));
+  const keys = [...block("_BARE_TOKENS: dict[str, Any] = {").matchAll(/^\s+"([a-z_]+)":/gm)].map(m => m[1]);
+  const local = [...block("_LOCAL_TOKENS = {").matchAll(/"([a-z_]+)"/g)].map(m => m[1]);
+  const statuses = ["unknown", "testing", "approved", "weapon", "retired", "avoid"];
+  expect(keys.length).toBeGreaterThan(8);
+  expect(local.length).toBeGreaterThan(3);
+  expect([...SEARCH_WORDS].sort()).toEqual([...new Set([...keys, ...local, ...statuses])].sort());
+  expect(read("dark unknown dramatic")).toBe('darkness:5+ "unknown" "dramatic"');
+  expect(parseQueryChips('"unknown"', [], "dj")[0].label).toBe('"unknown"');
+  expect(parseQueryChips("untagged", [], "dj")[0].label).toBe("χωρίς χαρακτηρισμό");
+});
+
+test("a pasted text is not read: the row stays away past its length or word cap", () => {
+  const words = Array.from({ length: ASK_MAX_WORDS + 1 }, () => "dark");
+  expect(askPhrase(words.join(" "))).toBeNull();
+  expect(askPhrase(`?${words.join(" ")}`)).toBeNull();
+  expect(askPhrase(words.slice(0, ASK_MAX_WORDS).join(" "))).not.toBeNull();
+  expect(askPhrase(`dark forest ${"x".repeat(ASK_MAX_CHARS)}`)).toBeNull();
+});
+
+test("one reading never leaks into the next", () => {
+  // A merged OR run once grew the lexicon's own token array.
+  expect(read("forest ή darkpsy")).toBe("substyle:forest OR substyle:darkpsy");
+  expect(read("dark forest")).toBe("darkness:5+ substyle:forest");
+  expect(read("σκοτεινά ή φωτεινά")).toBe("darkness:5+ OR darkness:0-2");
+  expect(read("σκοτεινά")).toBe("darkness:5+");
 });

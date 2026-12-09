@@ -233,7 +233,7 @@ export function parseQueryChips(
       chip = { label: `${facet.label}: ${shown}`, tone: "violet", value: shown };
     } else if (field) {
       chip = fieldChip(field, value, profile);
-    } else if (BARE[value.toLowerCase()]) {
+    } else if (!quoted && BARE[value.toLowerCase()]) {
       const b = BARE[value.toLowerCase()];
       chip = { label: b.label, tone: b.tone };
     } else {
