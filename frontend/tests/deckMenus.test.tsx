@@ -248,7 +248,7 @@ describe("pad editor and wiring", () => {
 
   test("the deck menu's loop and key lock send what the on-screen controls send, and only with two decks", () => {
     const hook = source("lib/menus/useDeckMenu.tsx");
-    expect(hook).toContain("controls: twoDeck ? deckControls(deck) : null");
+    expect(hook).toContain("controls: twoDeck ? deckControls(deck, shown) : null");
     expect(hook).toContain('window.dispatchEvent(new CustomEvent<DeckCommand>("cratemind:deck", { detail: { deck, cmd, value: 0 } }));');
     expect(hook).toContain("toggleKeylock: () => toggleKeylock(deck),");
     expect(source("components/DeckFacts.tsx")).toContain('window.dispatchEvent(new CustomEvent<DeckCommand>("cratemind:deck", { detail: { deck, cmd, value: 0 } }));');

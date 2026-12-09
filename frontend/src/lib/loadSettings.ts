@@ -1,13 +1,14 @@
 // What a track load does to its deck under Settings › Decks › «Φόρτωση». player.load calls `afterLoad` on every load.
 // A load placed "deck" (deck rescue, a set mix or preview), a deck a transition owns and any load while a set mix runs are
-// left alone; a load placed "seek" (Phrase Finder at a point) gets the reset but no start point.
+// left alone; a load placed "seek" (Phrase Finder at a point) gets the reset but no start point. Every load, whatever its
+// placing, ends the deck's key shift.
 import { api } from "./api";
 import { beatPosition, buildBeatGrid, gridBpm, timeAtBeat, type BeatGrid } from "./beatGrid";
 import { release } from "./fxRack";
 import type { MediaLike } from "./media";
 import { deckTransportOf, transportOwnerOf } from "./mix/deckTransport";
 import { getMixSession } from "./mix/mixSession";
-import { resetDeckTone } from "./mixer";
+import { resetDeckTone, setDeckKeyShift } from "./mixer";
 import type { DeckId, LoadOptions } from "./player";
 import { getPref, type LoadStartPoint } from "./prefs";
 import { quantizeGrid } from "./quantize";
@@ -104,6 +105,9 @@ export function seekWhenLoaded(deck: DeckId, trackId: number, start: Promise<num
 /** Called by player.load after a load went through. */
 export function afterLoad(deck: DeckId, track: Track, placed: LoadOptions["placed"]): void {
   loads[deck] += 1; // any load, placed or not, ends a start-point wait of an earlier one
+  // «Μετατόπιση τονικότητας» belongs to the track it was chosen for: every load, placed or owned too, plays the new track
+  // in its own key. Key lock stays as it is (a deck setting, like the pitch fader).
+  setDeckKeyShift(deck, 0);
   const ctx: LoadContext = { placed: placed === "deck", owned: transportOwnerOf(deck) !== null, mixing: getMixSession().status !== "idle" };
   if (resetsOnLoad(getPref("resetOnLoad"), ctx)) {
     resetDeckTone(deck);

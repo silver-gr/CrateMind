@@ -1,4 +1,5 @@
-import { Disc3, DoubleTempo, Eject, HalfTempo, Lock, Repeat } from "../icons";
+import { Disc3, DoubleTempo, Eject, HalfTempo, Lock, Music2, Repeat, RotateCcw } from "../icons";
+import { KEY_SHIFT_ORDER, keyShiftLabel, keyShiftText, shiftedCode } from "../keyShift";
 import type { DeckId } from "../player";
 import type { Track } from "../types";
 import { SEPARATOR, tidy, type MenuEntry } from "./entries";
@@ -23,6 +24,19 @@ export interface DeckControls {
   keylockReason: string | null;
   loop(cmd: DeckLoopCommand): void;
   toggleKeylock(): void;
+  /** «Τονικότητα» (key shift); left out, the menu has no such entry. */
+  keyShift?: KeyShiftControls;
+}
+
+/** A deck's «Μετατόπιση τονικότητας» as the menu shows it: the shift now, the track's own key, and why it cannot act. */
+export interface KeyShiftControls {
+  /** Semitones, -2..+2. */
+  shift: number;
+  /** The track's shown key before the shift; null when it has none. */
+  key: string | null;
+  /** Why the shift cannot act now (the element fallback plays no transpose); null when it can. */
+  reason: string | null;
+  set(semitones: number): void;
 }
 
 export const DECK_REASONS = {
@@ -57,12 +71,33 @@ function controlEntries(c: DeckControls): MenuEntry[] {
       ],
     },
     { type: "check", icon: Lock, label: "Key lock", checked: c.keylock, disabled: c.keylockReason !== null, reason: c.keylockReason ?? undefined, onSelect: c.toggleKeylock },
+    ...(c.keyShift ? [keyShiftEntry(c.keyShift)] : []),
   ];
 }
 
 /**
- * The menu of a deck with a track loaded: eject, the same track on the other deck, then (two decks only) «Loop» and
- * «Key lock», then the track menu's «Προσθήκη σε set» · «Κατάσταση» · «BPM» and «Tracks του καλλιτέχνη» ·
+ * «Τονικότητα»: +1, −1, +2, −2 semitones (each with the key it gives, «+1 ημιτόνιο → 3A»), then «Επαναφορά» back to the
+ * track's own key. A shift turns key lock on (lib/mixer.ts). On the element fallback it stays, disabled with the reason.
+ */
+export function keyShiftEntry(k: KeyShiftControls): MenuEntry {
+  const own = shiftedCode(k.key, 0);
+  return {
+    type: "sub", icon: Music2, label: k.shift ? `Τονικότητα (${keyShiftText(k.shift)})` : "Τονικότητα",
+    disabled: k.reason !== null, reason: k.reason ?? undefined,
+    entries: [
+      ...KEY_SHIFT_ORDER.map((n): MenuEntry => {
+        const to = shiftedCode(k.key, n);
+        return { type: "radio", label: to ? `${keyShiftLabel(n)} → ${to}` : keyShiftLabel(n), checked: k.shift === n, onSelect: () => k.set(n) };
+      }),
+      SEPARATOR,
+      { type: "item", icon: RotateCcw, label: own ? `Επαναφορά (${own})` : "Επαναφορά", disabled: k.shift === 0, onSelect: () => k.set(0) },
+    ],
+  };
+}
+
+/**
+ * The menu of a deck with a track loaded: eject, the same track on the other deck, then (two decks only) «Loop»,
+ * «Key lock» and «Τονικότητα», then the track menu's «Προσθήκη σε set» · «Κατάσταση» · «BPM» and «Tracks του καλλιτέχνη» ·
  * «Εμφάνιση στον φάκελο» · «Αντιγραφή». Play, loads onto either deck, the place's own set, the profile editor, the
  * analysis and «Προτάσεις» stay out.
  */

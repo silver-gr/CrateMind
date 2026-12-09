@@ -13,6 +13,7 @@ import {
 } from "./fxRackClock";
 import type { MediaLike } from "./media";
 import { deckTransportOf } from "./mix/deckTransport";
+import { appliedKeyShift } from "./keyShift";
 import { getMixer } from "./mixer";
 import type { DeckId } from "./player";
 import { playbackContext, playbackLatency, setPlaybackBus, setPlaybackInsert, type PlaybackInsert } from "./playbackAudio";
@@ -221,8 +222,12 @@ function pollUnit(unit: Unit) {
   const moved = seek || unit.snapped;
   unit.snapped = false;
   // Like MiniPlayer: the element cannot key lock.
-  const keylock = t.onEngine && getMixer().fx[unit.deck].keylock;
-  const key = keys[unit.deck];
+  const fx = getMixer().fx[unit.deck];
+  const keylock = t.onEngine && fx.keylock;
+  // «Μετατόπιση τονικότητας»: the key-tuned effects follow the key the deck plays in, the track's root moved by the shift.
+  const shift = appliedKeyShift(fx, t.onEngine);
+  const own = keys[unit.deck];
+  const key = own && shift !== 0 ? { ...own, pc: (own.pc + shift + 12) % 12 } : own;
   const track = `${key?.pc ?? ""}|${key?.minor ?? ""}|${keylock}`;
   if (track !== unit.track) {
     // A new track clears `unit.track`; any later change is the same track's key arriving or a key-lock toggle.

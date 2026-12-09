@@ -4,10 +4,11 @@ import { CircleAlert } from "../lib/icons";
 import { ActionContextMenu } from "./ui/context-menu";
 import type { BeatGrid } from "../lib/beatGrid";
 import { shownKey, formatKey, keyColor, uncertainKey, type KeyFormat } from "../lib/camelot";
-import { NEXT_PART_SOON_BARS, keyRelation, lastSeconds, loopText, nextPart, publishDeckTempo, tempoGapText, timeLeftText, useDeckTempos } from "../lib/deckFacts";
+import { NEXT_PART_SOON_BARS, keyRelation, lastSeconds, loopText, nextPart, publishDeckKey, publishDeckTempo, soundingKey, tempoGapText, timeLeftText, useDeckKeys, useDeckTempos } from "../lib/deckFacts";
+import { appliedKeyShift, keyShiftMark, keyShiftText, suggestKeyShift, type KeyShiftSuggestion } from "../lib/keyShift";
 import type { MenuSource } from "../lib/menus/entries";
 import { pickDeck } from "../lib/menus/deckMenu";
-import { useSyncLock } from "../lib/mixer";
+import { setDeckKeyShift, useDeckFx, useSyncLock } from "../lib/mixer";
 import type { DeckCommand } from "../lib/midi";
 import { usePlayer, type DeckId } from "../lib/player";
 import { useTrackStructure } from "../lib/trackStructureStore";
@@ -47,6 +48,28 @@ function LoopStep({ deck, cmd, text, tip }: { deck: DeckId; cmd: LoopCmd; text: 
 
 const deckKey = (track: Track | null) => shownKey(track);
 
+/** «+1 → 9A» / «Αρχικό → 8A»: the shift a suggestion offers and the key it gives. */
+export const suggestionText = (s: KeyShiftSuggestion) => `${s.shift === 0 ? "Αρχικό" : keyShiftText(s.shift)} → ${s.code}`;
+
+/**
+ * «+1 → 9A ταιριάζει»: on a paused deck whose key clashes with the other deck's, the one shift that makes them mix; a click
+ * plays the deck in that key (with key lock). A Control-click is the deck menu's, never a press.
+ */
+function KeyShiftOffer({ deck, offer, other }: { deck: DeckId; offer: KeyShiftSuggestion; other: string }) {
+  const otherDeck = deck === "A" ? "B" : "A";
+  const tip = offer.shift === 0
+    ? `Πίσω στο αρχικό key (${offer.code}): ταιριάζει με το Deck ${otherDeck} (${other})`
+    : `Μετατόπιση τονικότητας ${keyShiftText(offer.shift)} (${offer.code}): ταιριάζει με το Deck ${otherDeck} (${other}). Ανάβει το key lock.`;
+  return (
+    <Tip side="bottom" text={tip}>
+      <button type="button" data-key-shift-offer aria-label={`${tip}, Deck ${deck}`} onClick={e => { if (!e.ctrlKey) setDeckKeyShift(deck, offer.shift); }}
+        className="shrink-0 cursor-pointer whitespace-nowrap rounded-[4px] border border-cm-cyan/40 bg-cm-cyan/10 px-1.5 font-mono text-2xs font-bold leading-5 text-cm-cyan transition-colors hover:bg-cm-cyan/20 focus-visible:outline-2 focus-visible:outline-cm-cyan @max-[380px]/facts:hidden">
+        {suggestionText(offer)}<span className="font-sans font-semibold @max-[540px]/facts:hidden"> ταιριάζει</span>
+      </button>
+    </Tip>
+  );
+}
+
 /**
  * The centre cell's two lines, under the playhead: whether the two keys mix («KEY ✓ 8A · 9A», only the mark is coloured), then
  * which deck follows the other while a Sync lock holds («B ακολουθεί A», in the follower's colour), else how far apart the
@@ -56,7 +79,9 @@ export function FactsCentre() {
   const { slots } = usePlayer();
   const follower = useSyncLock();
   const tempos = useDeckTempos();
-  const keys = keyRelation(deckKey(slots.A.track), deckKey(slots.B.track));
+  const shifts = useDeckKeys();
+  // The keys as they sound: a deck's key shift moves its key (lib/keyShift.ts).
+  const keys = keyRelation(soundingKey(deckKey(slots.A.track), shifts.A.shift), soundingKey(deckKey(slots.B.track), shifts.B.shift));
   const gap = tempoGapText(tempos.A, tempos.B);
   return (
     <div className="flex h-[30px] shrink-0 flex-col items-center justify-center gap-1 whitespace-nowrap font-mono text-legend font-bold leading-none">
@@ -85,7 +110,7 @@ export function FactsCentre() {
  * `children` is the overview under the numbers; `compact` (a window too short for it) keeps the numbers alone. A right-click
  * anywhere on the half, the overview included (a right-click never seeks), opens the deck's `menu`.
  */
-export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo, pitch, grid, loop, keyFormat, compact = false, menu, onArtist, children }: {
+export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo, pitch, grid, loop, keyFormat, compact = false, menu, onArtist, onEngine = false, playing = false, children }: {
   deck: "A" | "B";
   mirrored?: boolean;
   track: Track;
@@ -104,15 +129,30 @@ export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo
   menu?: MenuSource<true>;
   /** Opens the Library on the track's artist; without it the artist is plain text. */
   onArtist?: (artist: string) => void;
+  /** The deck plays on the stretch engine (only there does a key shift sound, and only there is one offered). */
+  onEngine?: boolean;
+  /** The deck is playing: a key shift is offered only on a paused deck, the one being prepared. */
+  playing?: boolean;
   children?: ReactNode;
 }) {
   useEffect(() => {
     publishDeckTempo(deck, tempo);
     return () => publishDeckTempo(deck, null);
   }, [deck, tempo]);
+  const fx = useDeckFx(deck);
+  const base = shownKey(track);
+  const shift = appliedKeyShift(fx, onEngine);
+  useEffect(() => {
+    publishDeckKey(deck, { key: base, shift });
+    return () => publishDeckKey(deck, null);
+  }, [deck, base, shift]);
+  const otherKeys = useDeckKeys()[deck === "A" ? "B" : "A"];
+  const other = soundingKey(otherKeys.key, otherKeys.shift);
+  const offer = onEngine && !playing ? suggestKeyShift(base, shift, other) : null;
+  const sounding = soundingKey(base, shift);
   const structure = useTrackStructure(track.id);
   const part = nextPart(grid, structure?.sections, time, duration);
-  const color = keyColor(shownKey(track));
+  const color = keyColor(sounding);
   const title = track.title || track.file_name;
   return (
     <ActionContextMenu pick={pickDeck} menu={menu}>
@@ -147,9 +187,18 @@ export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo
           <span role="group" aria-label={`Tempo, Deck ${deck}`} className="text-xl font-bold leading-none text-cm-text">{tempo != null ? tempo.toFixed(1) : "—"}</span>
           {pitch && <span className={cn("text-2xs font-semibold @max-[380px]/facts:hidden", pitch === "0.0%" ? "text-cm-muted" : deckInk)}>{pitch}</span>}
         </span>
+        {offer && other && <KeyShiftOffer deck={deck} offer={offer} other={other} />}
         <span className="flex h-6 shrink-0 -translate-y-px items-center rounded-md border border-cm-line/20 px-1.5 font-mono text-lg font-bold leading-none text-cm-muted"
           style={color ? { color, borderColor: `color-mix(in oklch, ${color} 40%, transparent)`, backgroundColor: `color-mix(in oklch, ${color} 12%, transparent)` } : undefined}>
-          {formatKey(shownKey(track), null, keyFormat)}
+          {formatKey(sounding, null, keyFormat)}
+          {/* A key shift: the mark after the key it gives («9A ↑1»); the bubble names the track's own key. */}
+          {shift !== 0 && (
+            <Tip side="bottom" text={`Μετατόπιση τονικότητας ${keyShiftText(shift)}: το αρχικό key είναι ${formatKey(base, null, keyFormat)}`}>
+              <span data-key-shift tabIndex={0} className="ml-1 text-xs focus-visible:outline-2 focus-visible:outline-cm-cyan">
+                {keyShiftMark(shift)}<span className="sr-only"> (μετατόπιση τονικότητας {keyShiftText(shift)}, αρχικό key {formatKey(base, null, keyFormat)})</span>
+              </span>
+            </Tip>
+          )}
           {/* An uncertain key: a warning icon whose bubble says why (every chip here is outlined, so the outline cannot say it). */}
           {uncertainKey(track) && (
             <Tip side="bottom" text={UNCERTAIN_KEY_TITLE}>

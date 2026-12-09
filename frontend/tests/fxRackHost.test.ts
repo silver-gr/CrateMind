@@ -8,7 +8,7 @@ const { toast } = await import("sonner");
 const { deckInput } = await import("../src/lib/audio/masterBus");
 const { engage, getFxRack, paddle, release, resetFxRack, selectPreset, setAmount, setBeats, setPhraseRelease, setSlider } = await import("../src/lib/fxRack");
 const { resetPrefs } = await import("../src/lib/prefs");
-const { setDeckKeylock } = await import("../src/lib/mixer");
+const { setDeckKeylock, setDeckKeyShift } = await import("../src/lib/mixer");
 const { FX_RACK_NODE_OPTIONS, FX_RACK_PROCESSOR } = await import("../src/lib/fxRack/types");
 import type { Anchor, EngineLoop } from "../src/lib/audio/stretchDeck";
 import type { BeatGrid } from "../src/lib/beatGrid";
@@ -370,6 +370,31 @@ test("track follows the key, getMixer()'s keylock and the engine", async () => {
   transports.A = transport(new EventTarget()); // the element cannot key lock
   host.pollFxRack();
   expect(a.last("track").keylock).toBe(false);
+});
+
+test("a key shift moves the root the key-tuned effects follow; back to 0 it is the track's own", async () => {
+  const engine = new FakeEngine();
+  transports.A = transport(engine);
+  const { host } = await started("keyshift");
+  const [a] = racks;
+  host.setFxRackKey("A", { pc: 9, minor: true }); // A minor
+  setDeckKeyShift("A", 2); // turns key lock on: B minor
+  host.pollFxRack();
+  expect(a.last("track")).toEqual({ t: "track", rootPc: 11, minor: true, keylock: true, keep: true });
+  setDeckKeyShift("A", -1); // G# minor
+  host.pollFxRack();
+  expect(a.last("track")).toMatchObject({ rootPc: 8, minor: true });
+  setDeckKeyShift("A", 0);
+  host.pollFxRack();
+  expect(a.last("track")).toMatchObject({ rootPc: 9, keylock: true });
+  host.setFxRackKey("A", { pc: 1, minor: false }); // C#: −2 wraps below C to B
+  setDeckKeyShift("A", -2);
+  host.pollFxRack();
+  expect(a.last("track")).toMatchObject({ rootPc: 11, minor: false });
+  transports.A = transport(new EventTarget()); // the element plays no shift
+  host.pollFxRack();
+  expect(a.last("track")).toMatchObject({ rootPc: 1, keylock: false });
+  setDeckKeyShift("A", 0);
 });
 
 describe("engage and release", () => {

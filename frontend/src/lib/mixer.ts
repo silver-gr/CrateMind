@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import type { DeckId } from "./player";
 // Types only: prefs registers a window listener when it loads, and the audio engine (so the desktop bootstrap) imports this file.
 import type { CrossfaderCurve, StartPitchRange } from "./prefs";
+import { clampKeyShift } from "./keyShift";
 
 export type EqBand = "hi" | "mid" | "lo";
 /** Per-deck tone and tempo. Knobs and the fader are -1..1 (0 = flat / 100 %); `bend.since` is the press time in ms. */
@@ -10,6 +11,9 @@ export type DeckFx = {
   bend: { dir: -1 | 0 | 1; since: number }; keylock: boolean;
   /** Pre-EQ level trim, -1..1 (= -12..+12 dB). `range` is the pitch fader's +/- span (a PITCH_RANGES entry). */
   trim: number; range: number;
+  /** «Μετατόπιση τονικότητας»: whole semitones, -2..+2 (lib/keyShift.ts), sounding on the stretch engine with key lock on.
+   *  A non-zero shift turns key lock on; key lock off and every track load set it back to 0. */
+  keyShift: number;
 };
 /** `master`: global attenuation 0..1 (squared taper), applied after the limiter. */
 export type MixerState = { volume: Record<DeckId, number>; crossfader: number; midiConnected: boolean; fx: Record<DeckId, DeckFx>; master: number;
@@ -20,7 +24,7 @@ export type MixerState = { volume: Record<DeckId, number>; crossfader: number; m
   syncLock: DeckId | null };
 
 /** Shared by both decks until touched, and by single-deck mode, so neutral slices keep one identity. */
-export const NEUTRAL_FX: DeckFx = { eq: { hi: 0, mid: 0, lo: 0 }, filter: 0, pitch: 0, bend: { dir: 0, since: 0 }, keylock: false, trim: 0, range: 0.08 };
+export const NEUTRAL_FX: DeckFx = { eq: { hi: 0, mid: 0, lo: 0 }, filter: 0, pitch: 0, bend: { dir: 0, since: 0 }, keylock: false, trim: 0, range: 0.08, keyShift: 0 };
 const initialMixer = (): MixerState => ({ volume: { A: 1, B: 1 }, crossfader: 0, midiConnected: false, fx: { A: NEUTRAL_FX, B: NEUTRAL_FX }, master: 1,
   cueGain: 0.5, cueMix: 0.5, syncLock: null });
 
@@ -167,12 +171,22 @@ export function setDeckBend(deck: DeckId, dir: -1 | 0 | 1, now: number) {
   if (prev.dir === dir) return;
   patchFx(deck, { bend: dir === 0 ? NEUTRAL_FX.bend : { dir, since: now } });
 }
+/** Key lock off also ends a key shift: without key lock the pitch fader moves the key, so the shift would say nothing. */
 export function toggleKeylock(deck: DeckId) {
-  patchFx(deck, { keylock: !state.fx[deck].keylock });
+  setDeckKeylock(deck, !state.fx[deck].keylock);
 }
 /** Mix sessions turn key lock on for both decks and restore the user's values afterwards. */
 export function setDeckKeylock(deck: DeckId, keylock: boolean) {
-  patchFx(deck, { keylock });
+  patchFx(deck, keylock ? { keylock } : { keylock, keyShift: 0 });
+}
+/**
+ * «Μετατόπιση τονικότητας»: the deck's key moved by `semitones` (-2..+2, whole; lib/keyShift.ts clamps). A shift turns
+ * key lock on, as DJ software does, so the key moves by exactly that much whatever the pitch fader says; 0 leaves key lock
+ * as it is. Only the stretch engine plays it (the deck menu disables it on the element fallback).
+ */
+export function setDeckKeyShift(deck: DeckId, semitones: number) {
+  const keyShift = clampKeyShift(semitones);
+  patchFx(deck, keyShift === 0 ? { keyShift } : { keyShift, keylock: true });
 }
 /** Momentary bends must never outlive their button (disconnect, bridge teardown, unmount). */
 export function releaseBends() {
