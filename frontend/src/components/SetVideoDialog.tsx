@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { useLocation, useNavigationType } from "react-router-dom";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { Dialog, DialogContent } from "./ui/dialog";
@@ -42,6 +43,7 @@ export interface SetVideoViewProps {
   video: RecordingVideoStatus;
   starting: boolean;
   onMake: () => void;
+  stopping: boolean;
   onStop: () => void;
   desktop: boolean;
 }
@@ -59,8 +61,10 @@ function markOf(video: RecordingVideoStatus): StatusMarkStatus {
 export function SetVideoView(props: SetVideoViewProps) {
   const { files, file, tracklist, video } = props;
   const current = files?.find(entry => entry.file === file) ?? null;
-  const problems = props.text.trim() ? chapterProblems(props.text) : [];
+  const problems = props.text.trim() ? chapterProblems(props.text, current?.seconds ?? null) : [];
   const running = video.state === "running";
+  // While the picture is drawn (about 20 s) the choices are held too: the video is made of what was chosen at the press.
+  const busy = running || props.starting;
   const ours = video.state !== "idle" && video.source === file;
   return (
     <>
@@ -78,13 +82,14 @@ export function SetVideoView(props: SetVideoViewProps) {
       <div className="scroll-fade-y min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-6 py-5">
         {files === null && !props.failed ? <LoadingLine label="Φόρτωση εγγραφών…" />
           : files !== null && files.length === 0 ? (
-            <p className="text-sm text-cm-muted">Δεν υπάρχει εγγραφή στον φάκελο export. Πάτα REC στην πάνω μπάρα για να γράψεις ένα set.</p>
+            props.failed ? <p role="alert" className="text-ui text-cm-rose">{props.failed}</p>
+              : <p className="text-sm text-cm-muted">Δεν υπάρχει εγγραφή στον φάκελο export. Πάτα REC στην πάνω μπάρα για να γράψεις ένα set.</p>
           ) : (
             <>
               {files && files.length > 0 && (
                 <label className="flex flex-wrap items-center justify-between gap-2">
                   <span className="micro-caption text-cm-faint">Εγγραφή</span>
-                  <Select value={file ?? undefined} onValueChange={props.onFile} disabled={running}>
+                  <Select value={file ?? undefined} onValueChange={props.onFile} disabled={busy}>
                     <SelectTrigger size="sm" className="w-[320px] max-w-full text-ui" aria-label="Εγγραφή"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       {files.map(entry => <SelectItem key={entry.file} value={entry.file}>{recordingLabel(entry)}</SelectItem>)}
@@ -128,14 +133,14 @@ export function SetVideoView(props: SetVideoViewProps) {
                 <h3 id="set-video-mp4" className="micro-label">Βίντεο (MP4, 2560 × 1440)</h3>
                 <label className="block space-y-1">
                   <span className="micro-caption text-cm-faint">Τίτλος στην εικόνα</span>
-                  <Input value={props.title} onChange={event => props.onTitle(event.target.value)} disabled={running || props.still === "own"} maxLength={120} />
+                  <Input value={props.title} onChange={event => props.onTitle(event.target.value)} disabled={busy || props.still === "own"} maxLength={120} />
                 </label>
                 <div className="flex flex-wrap items-center gap-3">
                   <ChoiceSwitch
                     ariaLabel="Εικόνα του βίντεο"
                     value={props.still}
                     onChange={props.onStill}
-                    disabled={running}
+                    disabled={busy}
                     options={[{ value: "wave", label: "Κυματομορφή της εγγραφής" }, { value: "own", label: "Δική μου εικόνα" }]}
                   />
                   {props.still === "own" && (
@@ -143,7 +148,7 @@ export function SetVideoView(props: SetVideoViewProps) {
                       type="file"
                       accept="image/png,image/jpeg"
                       aria-label="Δική μου εικόνα"
-                      disabled={running}
+                      disabled={busy}
                       onChange={event => props.onOwnImage(event.target.files?.[0] ?? null)}
                       className="text-ui text-cm-muted file:mr-3 file:rounded-md file:border file:border-cm-border file:bg-transparent file:px-3 file:py-1 file:text-ui file:text-cm-text"
                     />
@@ -152,13 +157,13 @@ export function SetVideoView(props: SetVideoViewProps) {
                 {current && <p className="text-xs text-cm-faint">{audioNote(current.audio)}</p>}
                 <div className="flex flex-wrap items-center gap-3">
                   {running && ours ? (
-                    <Button size="sm" variant="outline" onClick={props.onStop}><StopSquare aria-hidden="true" /> Διακοπή</Button>
+                    <Button size="sm" variant="outline" disabled={props.stopping} onClick={props.onStop}><StopSquare aria-hidden="true" /> Διακοπή</Button>
                   ) : (
                     <Button size="sm" disabled={!file || props.starting || running || (props.still === "own" && !props.ownImage)} onClick={props.onMake}>
                       <Movie aria-hidden="true" /> Δημιουργία βίντεο
                     </Button>
                   )}
-                  {video.state !== "idle" && (
+                  {ours && (
                     <span role="status" className="flex min-w-0 items-center gap-2 text-ui text-cm-muted">
                       <StatusMark status={markOf(video)} progress={video.state === "running" ? video.share : null} srText="" />
                       <span className="min-w-0 truncate">{videoStatusText(video)}</span>
@@ -180,17 +185,24 @@ export function SetVideoView(props: SetVideoViewProps) {
   );
 }
 
+const POLL_FAILURES_MAX = 10;
+const POLL_LOST = "Η εφαρμογή δεν απαντά· δεν είναι γνωστό αν το βίντεο τελείωσε. Άνοιξε ξανά το παράθυρο σε λίγο.";
+
 function SetVideoBody({ wanted }: { wanted: string | undefined }) {
   const [files, setFiles] = useState<RecordingFile[] | null>(null);
   const [file, setFile] = useState<string | null>(wanted ?? null);
   const [tracklist, setTracklist] = useState<RecordingTracklist | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [text, setText] = useState("");
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useState("DJ set");
   const [still, setStill] = useState<StillChoice>("wave");
   const [ownImage, setOwnImage] = useState<File | null>(null);
   const [video, setVideo] = useState<RecordingVideoStatus>({ state: "idle" });
   const [starting, setStarting] = useState(false);
+  const [stopping, setStopping] = useState(false);
+  // False once the window closed: a picture still being drawn then posts nothing.
+  const mounted = useRef(true);
+  useEffect(() => () => { mounted.current = false; }, []);
 
   useEffect(() => {
     let live = true;
@@ -208,52 +220,78 @@ function SetVideoBody({ wanted }: { wanted: string | undefined }) {
     let live = true;
     setTracklist(null);
     setFailed(null);
+    setText(""); // never the previous recording's chapters under this one
     api.recordingTracklist(file).then(list => {
       if (!live) return;
       setTracklist(list);
       setText(list.text);
-      setTitle("DJ set");
     }, error => { if (live) setFailed((error as Error).message); });
     return () => { live = false; };
   }, [file]);
 
-  // While a video is made the window asks for its progress once a second.
+  // While a video is made the window asks for its progress once a second; an answer that comes after the window
+  // stopped asking (a stop went through meanwhile) is dropped, and ten failed asks in a row end the asking.
   const running = video.state === "running";
   useEffect(() => {
     if (!running) return;
-    const timer = setInterval(() => { api.recordingVideoStatus().then(setVideo, () => {}); }, POLL_MS);
-    return () => clearInterval(timer);
+    let live = true;
+    let failures = 0;
+    const timer = setInterval(() => {
+      api.recordingVideoStatus().then(status => { failures = 0; if (live) setVideo(status); }, () => {
+        failures += 1;
+        if (live && failures >= POLL_FAILURES_MAX) setVideo(current => (current.state === "idle" ? current : { ...current, state: "failed", message: POLL_LOST }));
+      });
+    }, POLL_MS);
+    return () => { live = false; clearInterval(timer); };
   }, [running]);
 
   const make = async () => {
     if (!file) return;
+    const source = file;
     setStarting(true);
     try {
       let image: Blob | null = ownImage;
       if (still === "wave") {
-        const current = files?.find(entry => entry.file === file);
-        const subtitle = [dayText(tracklist?.started_at ?? null), lengthText(current?.seconds ?? null)].filter(Boolean).join(" · ");
+        const current = files?.find(entry => entry.file === source);
+        const subtitle = [dayText(current?.started_at ?? tracklist?.started_at ?? null), lengthText(current?.seconds ?? null)]
+          .filter(Boolean).join(" · ");
         try {
-          image = await drawStill({ title: title.trim() || "DJ set", subtitle }, await api.recordingWaveform(file));
+          image = await drawStill({ title: title.trim() || "DJ set", subtitle }, await api.recordingWaveform(source));
         } catch {
           image = null; // the backend then draws the waveform on black itself
         }
       }
-      setVideo(await api.recordingVideoStart(file, image));
+      if (!mounted.current) return;
+      const status = await api.recordingVideoStart(source, image);
+      if (mounted.current) setVideo(status);
     } catch (error) {
-      setVideo({ state: "failed", id: "", source: file, output: "", seconds: null, done_seconds: 0, share: null, copy_audio: false,
+      if (!mounted.current) return;
+      setVideo({ state: "failed", id: "", source, output: "", seconds: null, done_seconds: 0, share: null, copy_audio: false,
         message: (error as Error).message });
     } finally {
-      setStarting(false);
+      if (mounted.current) setStarting(false);
+    }
+  };
+
+  const stop = async () => {
+    setStopping(true);
+    try {
+      const status = await api.recordingVideoStop();
+      if (mounted.current) setVideo(status);
+    } catch (error) {
+      toast.error((error as Error).message);
+    } finally {
+      if (mounted.current) setStopping(false);
     }
   };
 
   return (
     <SetVideoView
       files={files} file={file} onFile={setFile} tracklist={tracklist} failed={failed} text={text} onText={setText}
-      title={title} onTitle={setTitle} still={still} onStill={setStill} ownImage={ownImage} onOwnImage={setOwnImage}
-      video={video} starting={starting} onMake={() => void make()}
-      onStop={() => { api.recordingVideoStop().then(setVideo, () => {}); }}
+      title={title} onTitle={setTitle} still={still}
+      onStill={choice => { setStill(choice); if (choice === "wave") setOwnImage(null); }}
+      ownImage={ownImage} onOwnImage={setOwnImage}
+      video={video} starting={starting} onMake={() => void make()} stopping={stopping} onStop={() => void stop()}
       desktop={isDesktopRuntime()}
     />
   );

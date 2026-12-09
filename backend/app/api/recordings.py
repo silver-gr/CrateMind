@@ -13,7 +13,7 @@ from sqlmodel import Session
 
 from ..config import get_settings
 from ..db import get_session
-from ..services import recorder, set_video
+from ..services import export_folder, recorder, set_video
 from .export import _dest
 
 router = APIRouter(prefix="/recordings", tags=["recordings"])
@@ -99,22 +99,31 @@ def convert_recording(req: RecordingConvert):
 # recording is named by its file name in the export folder, never by a path; the MP4 is a new file beside it.
 
 def _folder():
+    """For the video: the guarded export folder it writes into (made when it is the app's own and missing)."""
     return _dest("recording.wav", "recording.wav").parent
+
+
+def _read_folder():
+    """For the routes that only read: the same folder, never made, and a chosen folder that is away is a 409."""
+    try:
+        return export_folder.for_reading(get_settings())
+    except export_folder.ExportFolderError as error:
+        raise HTTPException(error.status, error.detail) from error
 
 
 @router.get("/files")
 def list_recording_files():
-    return set_video.list_recordings(_folder(), get_settings().ffprobe)
+    return set_video.list_recordings(_read_folder(), get_settings().ffprobe)
 
 
 @router.get("/files/{name}/tracklist")
 def recording_tracklist(name: str, session: Session = Depends(get_session)):
-    return _run(set_video.tracklist, session, _folder(), name, get_settings().ffprobe)
+    return _run(set_video.tracklist, session, _read_folder(), name, get_settings().ffprobe)
 
 
 @router.get("/files/{name}/waveform")
 def recording_waveform(name: str):
-    path = _run(set_video.recording_file, _folder(), name)
+    path = _run(set_video.recording_file, _read_folder(), name)
     return Response(_run(set_video.waveform_png, get_settings().ffmpeg, path), media_type="image/png",
                     headers={"Cache-Control": "no-store"})
 

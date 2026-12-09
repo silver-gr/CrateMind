@@ -301,11 +301,12 @@ FOLLOWUP_ROUTES = [{
     ("GET", "/api/recordings/files/{name}/tracklist",
      "backend/tests/test_set_video.py::test_tracklist_from_the_plays_heard_inside_the_recording"),
     ("GET", "/api/recordings/files/{name}/waveform",
-     "backend/tests/test_set_video.py::test_a_wav_recording_becomes_aac_320_with_the_waveform_still"),
+     "backend/tests/test_set_video.py::test_the_routes_make_the_waveform_and_a_video_and_stop_it"),
     ("POST", "/api/recordings/files/{name}/video",
-     "backend/tests/test_set_video.py::test_an_aac_recording_becomes_an_mp4_with_its_audio_copied_byte_for_byte"),
-    ("GET", "/api/recordings/video", "backend/tests/test_set_video.py::test_stop_ends_the_render_and_leaves_no_partial_file"),
-    ("DELETE", "/api/recordings/video", "backend/tests/test_set_video.py::test_stop_ends_the_render_and_leaves_no_partial_file"),
+     "backend/tests/test_set_video.py::test_the_routes_make_the_waveform_and_a_video_and_stop_it"),
+    ("GET", "/api/recordings/video", "backend/tests/test_set_video.py::test_the_routes_make_the_waveform_and_a_video_and_stop_it"),
+    ("DELETE", "/api/recordings/video",
+     "backend/tests/test_set_video.py::test_the_routes_make_the_waveform_and_a_video_and_stop_it"),
 )] + [{
     # Deck rescue: one JSON file in CrateMind's own cache folder; never the
     # catalog, audio, tags or djay files.

@@ -16,7 +16,7 @@ from ..config import get_settings
 from ..db import get_session
 from ..jobs import worker
 from ..runtime_profile import RuntimeProfile, get_runtime_profile
-from ..services import names_store, recorder, restore
+from ..services import names_store, recorder, restore, set_video
 from ..services.active_dataset import resolve_active_dataset
 from .scan import _active_job
 
@@ -26,6 +26,7 @@ DESKTOP_ONLY = "Η επαναφορά αντιγράφου ασφαλείας γ
 BUSY_JOB = "Τρέχει σάρωση, ανάλυση ή άλλη εργασία. Περίμενε να τελειώσει ή σταμάτησέ τη, και δοκίμασε ξανά."
 BUSY_NAMES = "Τρέχει ενημέρωση των καθαρών ονομάτων. Περίμενε να τελειώσει και δοκίμασε ξανά."
 BUSY_RECORDING = "Γίνεται εγγραφή. Σταμάτησέ την πρώτα και δοκίμασε ξανά."
+BUSY_VIDEO = "Φτιάχνεται βίντεο για YouTube. Περίμενε να τελειώσει ή σταμάτησέ το, και δοκίμασε ξανά."
 
 
 def _root() -> Path:
@@ -60,6 +61,8 @@ def request_restore(name: str, request: Request, tasks: BackgroundTasks, session
             raise HTTPException(409, BUSY_NAMES)
         if recorder.active():
             raise HTTPException(409, BUSY_RECORDING)
+        if set_video.rendering():
+            raise HTTPException(409, BUSY_VIDEO)
         try:
             waiting = restore.request(root, name)
         except restore.RestoreError as error:

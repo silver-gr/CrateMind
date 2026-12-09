@@ -3,6 +3,7 @@ recording's audio packet for packet, written only as a new file in the export fo
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import time
@@ -12,10 +13,11 @@ from pathlib import Path
 import pytest
 from sqlmodel import Session
 
-from app.models import Track
+from app.models import PlayEvent, Track
 from app.services import recorder, set_video
 from app.services.set_video import Chapter, chapter_text, chapters, stamp
 
+TWINS = json.loads((Path(__file__).parent / "fixtures/twins/set_video_chapters.json").read_text(encoding="utf-8"))
 FFMPEG = shutil.which("ffmpeg")
 FFPROBE = shutil.which("ffprobe")
 needs_ffmpeg = pytest.mark.skipif(not (FFMPEG and FFPROBE), reason="UNKNOWN: no ffmpeg/ffprobe on PATH, the render is not measured")
@@ -60,6 +62,16 @@ def test_a_chapter_shorter_than_ten_seconds_gives_way_to_the_next():
     assert [c.label for c in chapters([(0, None, 1, "X"), (100, None, 2, "Y"), (104, None, 1, "X")], 400)] == ["X"]
     assert [c.label for c in chapters([(0, None, 1, "X"), (395, None, 2, "Y")], 400)] == ["X"]
     assert chapters([], 400) == []
+
+
+def test_the_shared_vectors_with_the_page():
+    """The page (frontend/tests/setVideo.test.tsx) reads the same file: it must accept every stamp written here and
+    find no problem in a text that is ready for YouTube."""
+    assert [stamp(seconds) for seconds, _text in TWINS["stamps"]] == [text for _seconds, text in TWINS["stamps"]]
+    for vector in TWINS["chapters"]:
+        out = chapters([tuple(play) for play in vector["plays"]], vector["length"])
+        assert chapter_text(out) == vector["text"], vector["about"]
+        assert (len(out) >= set_video.MIN_CHAPTERS) == vector["youtube_ready"], vector["about"]
 
 
 def test_chapter_text_reads_hours_from_an_hour_up():
@@ -114,6 +126,29 @@ def test_tracklist_from_the_plays_heard_inside_the_recording(client, tmp_path):
     assert [c["track_id"] for c in body["chapters"]] == [one, two, three]
 
 
+def test_a_play_without_a_deck_is_not_a_chapter(client, tmp_path):
+    """A play logged by hand or with a set has no deck and no end; it never names a chapter (it was not heard here)."""
+    from app.db import get_engine
+
+    rec_start = datetime.now(UTC).replace(microsecond=0) - timedelta(hours=2)
+    _fake_wav(tmp_path / "out", "CrateMind-recording-2026-12-01_20-00.wav", 1800, rec_start)
+    logged, one, two = _track("Logged", "L"), _track("One", "A"), _track("Two", "B")
+    with Session(get_engine()) as session:
+        session.add(PlayEvent(track_id=logged, played_at=rec_start - timedelta(hours=5)))
+        session.add(PlayEvent(track_id=logged, played_at=rec_start + timedelta(minutes=3)))
+        session.commit()
+    _play(client, one, rec_start + timedelta(seconds=30), 400)
+    _play(client, two, rec_start + timedelta(minutes=10), 400, deck="B")
+    body = client.get("/api/recordings/files/CrateMind-recording-2026-12-01_20-00.wav/tracklist").json()
+    assert body["text"] == "0:00 A - One\n10:00 B - Two"
+
+
+def test_a_label_is_one_line():
+    track = Track(id=5, absolute_path="/x/a.wav", file_name="a.wav")
+    assert set_video._label("Art\r\nist", "Ti\ttle\n(Edit)", track) == "Art ist - Ti tle (Edit)"
+    assert set_video._label(None, "  ", track) == "a"
+
+
 def test_the_shown_names_follow_clean_names(client, tmp_path, monkeypatch):
     rec_start = datetime.now(UTC).replace(microsecond=0) - timedelta(hours=1)
     _fake_wav(tmp_path / "out", "CrateMind-recording-2026-12-01_22-00.wav", 600, rec_start)
@@ -139,11 +174,88 @@ def test_a_recording_without_its_start_file_is_approximate(client, tmp_path):
     assert any("κατά προσέγγιση" in note for note in body["notes"])
 
 
+def test_an_odd_name_or_a_vanished_file_never_fails_the_list(client, tmp_path, monkeypatch):
+    folder = tmp_path / "out"
+    _fake_wav(folder, "CrateMind-recording-2026-12-01_21-00.wav", 60, None)
+    _fake_wav(folder, "CrateMind-recording-2026-02-31_25-99.wav", 60, None)  # no such day: no start, still listed
+    (folder / "CrateMind-recording-٢٠٢٦-12-01_21-00.wav").write_bytes(b"")  # not ASCII digits: not a recording
+    rows = client.get("/api/recordings/files").json()
+    assert [(row["file"], row["started_at"] is None) for row in rows] == [
+        ("CrateMind-recording-2026-12-01_21-00.wav", False), ("CrateMind-recording-2026-02-31_25-99.wav", True)]
+    real_stat = Path.stat
+
+    def vanishing(self, *args, **kwargs):  # the WAV went (became AAC) between the listing and its size
+        if self.name == "CrateMind-recording-2026-12-01_21-00.wav" and not args and not kwargs:
+            raise FileNotFoundError(self)
+        return real_stat(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "stat", vanishing)
+    monkeypatch.setattr(Path, "is_file", lambda self: self.exists())
+    rows = client.get("/api/recordings/files").json()
+    assert [row["file"] for row in rows] == ["CrateMind-recording-2026-02-31_25-99.wav"]
+
+
+def test_takes_of_one_minute_list_newest_first():
+    names = ["CrateMind-recording-2026-12-01_21-00.wav", "CrateMind-recording-2026-12-01_21-00-2.m4a",
+             "CrateMind-recording-2026-12-01_21-00-10.wav", "CrateMind-recording-2026-12-01_21-00-9.wav",
+             "CrateMind-recording-2026-12-01_21-01.wav"]
+    assert sorted(names, key=set_video._name_order, reverse=True) == [
+        "CrateMind-recording-2026-12-01_21-01.wav", "CrateMind-recording-2026-12-01_21-00-10.wav",
+        "CrateMind-recording-2026-12-01_21-00-9.wav", "CrateMind-recording-2026-12-01_21-00-2.m4a",
+        "CrateMind-recording-2026-12-01_21-00.wav"]
+
+
+def _local_zone(monkeypatch, zone: str):
+    monkeypatch.setenv("TZ", zone)
+    time.tzset()
+
+
+@pytest.fixture
+def athens(monkeypatch):
+    _local_zone(monkeypatch, "Europe/Athens")
+    yield
+    monkeypatch.undo()
+    time.tzset()
+
+
+def test_a_wav_without_its_start_file_takes_its_last_write_less_its_length(tmp_path, athens):
+    folder = tmp_path / "out"
+    # 2026-10-25 03:30 happens twice in Athens; this take started in the second one (00:30 UTC is the first).
+    path = _fake_wav(folder, "CrateMind-recording-2026-10-25_03-30.wav", 600, None)
+    started = datetime(2026, 10, 25, 1, 30, 20, tzinfo=UTC)
+    os.utime(path, (time.time(), (started + timedelta(seconds=600)).timestamp()))
+    assert set_video.recording_start(path, 600.0) == (started, True)
+    # A last write that does not fit the name's minute: the minute itself.
+    os.utime(path, (time.time(), (started + timedelta(hours=5)).timestamp()))
+    assert set_video.recording_start(path, 600.0) == (datetime(2026, 10, 25, 0, 30, tzinfo=UTC), True)
+
+
 def test_names_and_paths_are_refused(client, tmp_path):
     (tmp_path / "out").mkdir(exist_ok=True)
     assert client.get("/api/recordings/files/notes.txt/tracklist").status_code == 422
     assert client.get("/api/recordings/files/CrateMind-recording-2026-12-01_23-00.wav/tracklist").status_code == 404
     assert client.post("/api/recordings/files/..%2Fx.wav/video").status_code in (404, 422)
+
+
+def test_the_read_routes_never_make_the_folder(client, tmp_path):
+    if (tmp_path / "out").exists():  # the app's start may make its own folder; the routes must not make it again
+        (tmp_path / "out").rmdir()
+    assert client.get("/api/recordings/files").json() == []
+    assert client.get("/api/recordings/files/CrateMind-recording-2026-12-01_23-00.wav/waveform").status_code == 404
+    assert not (tmp_path / "out").exists()
+
+
+def test_a_take_never_reuses_a_name_an_earlier_take_of_the_minute_had(tmp_path):
+    """Take 1 became AAC (its WAV is gone, its .m4a and start file stay): take 2 gets the next name, never take 1's."""
+    folder = tmp_path / "out"
+    folder.mkdir()
+    first = folder / "CrateMind-recording-2026-12-04_21-00.wav"
+    (folder / "CrateMind-recording-2026-12-04_21-00.m4a").write_bytes(b"aac")
+    (folder / "CrateMind-recording-2026-12-04_21-00.json").write_text("{}")
+    second = folder / "CrateMind-recording-2026-12-04_21-00-2.wav"
+    status = recorder.start(iter([first, second]), 48000)
+    assert status["file"] == second.name and not first.exists()
+    assert json.loads(second.with_suffix(".json").read_text())["sample_rate"] == 48000
 
 
 def test_a_recording_keeps_its_start_beside_it_and_is_listed(client, tmp_path):
@@ -228,10 +340,54 @@ def test_a_wav_recording_becomes_aac_320_with_the_waveform_still(tmp_path):
     assert set_video.start(folder, source.name, None, FFMPEG, FFPROBE)["copy_audio"] is False
     done = _wait()
     assert done["state"] == "done", done
-    info = _probe(folder / done["output"])
-    assert {s["codec_type"]: s["codec_name"] for s in info["streams"]} == {"video": "h264", "audio": "aac"}
+    out = folder / done["output"]
+    info = _probe(out)
+    streams = {s["codec_type"]: s for s in info["streams"]}
+    assert {kind: stream["codec_name"] for kind, stream in streams.items()} == {"video": "h264", "audio": "aac"}
+    assert (streams["video"]["width"], streams["video"]["height"]) == (2560, 1440)
+    assert abs(float(info["format"]["duration"]) - 12) < 1.0
+    audio = json.loads(subprocess.run([FFPROBE, "-v", "error", "-select_streams", "a:0", "-show_entries",
+                                       "stream=bit_rate,sample_rate", "-of", "json", str(out)],
+                                      capture_output=True, text=True, check=True).stdout)["streams"][0]
+    assert audio["sample_rate"] == "48000"
+    # A sine is easy to code: the encoder may spend less than 320 kbps, never more than a little over.
+    assert 100_000 <= int(audio["bit_rate"]) <= 340_000, audio
     png = set_video.waveform_png(FFMPEG, source, 400, 100)
     assert png.startswith(b"\x89PNG")
+
+
+@needs_ffmpeg
+def test_a_96_khz_wav_becomes_48_khz_aac(tmp_path):
+    """aac_at (macOS) takes no 88.2, 96 or 192 kHz: the WAV's sound is made 48 kHz on the way."""
+    folder = tmp_path / "out"
+    folder.mkdir()
+    source = folder / "CrateMind-recording-2026-12-02_21-30.wav"
+    subprocess.run([FFMPEG, "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i",
+                    "sine=frequency=220:duration=6:sample_rate=96000", "-ac", "2", "-c:a", "pcm_s24le", str(source)], check=True)
+    set_video.start(folder, source.name, None, FFMPEG, FFPROBE)
+    done = _wait()
+    assert done["state"] == "done", done
+    rate = subprocess.run([FFPROBE, "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=sample_rate",
+                           "-of", "csv=p=0", str(folder / done["output"])], capture_output=True, text=True, check=True).stdout
+    assert rate.strip() == "48000"
+
+
+@needs_ffmpeg
+def test_the_routes_make_the_waveform_and_a_video_and_stop_it(client, tmp_path):
+    folder = tmp_path / "out"
+    source = _aac(folder, "CrateMind-recording-2026-12-02_19-00.m4a", 8)
+    wave = client.get(f"/api/recordings/files/{source.name}/waveform")
+    assert wave.status_code == 200 and wave.content.startswith(b"\x89PNG") and wave.headers["content-type"] == "image/png"
+    assert client.get("/api/recordings/video").json() == {"state": "idle"}
+    assert client.post(f"/api/recordings/files/{source.name}/video", content=b"\x89PNG\r\n\x1a\n" + b"x" * set_video.MAX_IMAGE_BYTES
+                       ).status_code == 413
+    started = client.post(f"/api/recordings/files/{source.name}/video", content=_png(tmp_path / "still.png"))
+    assert started.status_code == 200 and started.json()["state"] == "running"
+    done = _wait()
+    assert done["state"] == "done", done
+    assert client.get("/api/recordings/video").json() == done
+    assert client.delete("/api/recordings/video").json() == done  # nothing to stop: the last status
+    assert (folder / done["output"]).is_file()
 
 
 def test_stop_ends_the_render_and_leaves_no_partial_file(tmp_path, monkeypatch):
@@ -250,9 +406,89 @@ def test_stop_ends_the_render_and_leaves_no_partial_file(tmp_path, monkeypatch):
         time.sleep(0.05)
     assert list(folder.glob("*.part.mp4"))
     assert set_video.status()["state"] == "running"
+    deadline = time.monotonic() + 10
+    while set_video.status()["done_seconds"] == 0 and time.monotonic() < deadline:
+        time.sleep(0.05)
+    running = set_video.status()
+    assert running["done_seconds"] == 1.0 and running["share"] == pytest.approx(1 / 600)
     stopped = set_video.stop()
     assert stopped["state"] == "stopped" and stopped["message"] is None
     assert not list(folder.glob("*.mp4"))
+
+
+def _fake_render(monkeypatch, script: str):
+    """The render's ffmpeg replaced by a shell script; `{target}` is the partial file's path."""
+    monkeypatch.setattr(set_video, "video_codec", lambda ffmpeg: ["-c:v", "x"])
+    monkeypatch.setattr(set_video, "_still", lambda job, workdir, path, image, ffmpeg: workdir / "still.png")
+    monkeypatch.setattr(set_video, "video_command",
+                        lambda ffmpeg, still, src, target, codec, seconds=None: ["/bin/sh", "-c", script.format(target=target)])
+
+
+def test_an_ffmpeg_that_ignores_sigterm_is_killed_on_stop(tmp_path, monkeypatch):
+    folder = tmp_path / "out"
+    source = _fake_wav(folder, "CrateMind-recording-2026-12-02_22-10.wav", 600, None)
+    monkeypatch.setattr(set_video, "KILL_AFTER_S", 0.5)
+    _fake_render(monkeypatch, "trap '' TERM; echo out_time_us=1000000; : > '{target}'; exec sleep 30")
+    set_video.start(folder, source.name, None, "/bin/true", None)
+    deadline = time.monotonic() + 10
+    while not list(folder.glob("*.part.mp4")) and time.monotonic() < deadline:
+        time.sleep(0.05)
+    began = time.monotonic()
+    assert set_video.stop()["state"] == "stopped"
+    assert time.monotonic() - began < 5 and not list(folder.glob("*.mp4"))
+
+
+def test_a_stalled_ffmpeg_ends_the_render(tmp_path, monkeypatch):
+    folder = tmp_path / "out"
+    source = _fake_wav(folder, "CrateMind-recording-2026-12-02_22-20.wav", 600, None)
+    monkeypatch.setattr(set_video, "STALL_S", 1)
+    _fake_render(monkeypatch, "echo out_time_us=1000000; : > '{target}'; exec sleep 30")
+    set_video.start(folder, source.name, None, "/bin/true", None)
+    done = _wait(20)
+    assert done["state"] == "failed" and done["message"] == set_video.STALLED
+    assert not list(folder.glob("*.mp4"))
+
+
+def test_any_failure_ends_the_job_and_odd_progress_is_ignored(tmp_path, monkeypatch):
+    """A job left "running" would refuse every later render: any error ends it as failed."""
+    folder = tmp_path / "out"
+    source = _fake_wav(folder, "CrateMind-recording-2026-12-02_22-30.wav", 600, None)
+    _fake_render(monkeypatch, "echo out_time_us=--5; echo out_time_us=١٢; echo out_time_us=2000000; exit 1")
+    set_video.start(folder, source.name, None, "/bin/true", None)
+    done = _wait(20)
+    assert done["state"] == "failed" and done["message"] == set_video.FAILED and done["done_seconds"] == 2.0
+
+    def broken(*args, **kwargs):
+        raise ValueError("not a RecordingError")
+
+    monkeypatch.setattr(set_video, "video_command", broken)
+    set_video.start(folder, source.name, None, "/bin/true", None)
+    done = _wait(20)
+    assert done["state"] == "failed" and done["message"] == set_video.FAILED and not set_video.rendering()
+
+
+def test_a_stop_asked_before_ffmpeg_starts_ends_it_at_once():
+    job = set_video._Job(id="x", source="s", output="o", total=None, copy_audio=False)
+    job.stop.set()
+    began = time.monotonic()
+    process = set_video._spawn(job, ["/bin/sh", "-c", "exec sleep 30"], stdout=subprocess.DEVNULL)
+    assert process.poll() is not None and time.monotonic() - began < 5
+
+
+def test_the_name_is_given_by_a_link_or_else_a_checked_rename(tmp_path, monkeypatch):
+    partial, target = tmp_path / "v.part.mp4", tmp_path / "v.mp4"
+    partial.write_bytes(b"video")
+    assert set_video._place(partial, target) and target.read_bytes() == b"video" and not partial.exists()
+
+    def no_links(src, dst):
+        raise PermissionError("this disk has no links")  # exFAT
+
+    monkeypatch.setattr(os, "link", no_links)
+    partial.write_bytes(b"second")
+    (tmp_path / "w.mp4").symlink_to(tmp_path / "nowhere.mp4")  # a link that points nowhere is a name too
+    assert set_video._place(partial, tmp_path / "w.mp4") is False and partial.exists()
+    assert set_video._place(partial, tmp_path / "x.mp4") and (tmp_path / "x.mp4").read_bytes() == b"second"
+    assert target.read_bytes() == b"video"
 
 
 def test_refused_while_recording_while_busy_and_with_a_bad_image(tmp_path, monkeypatch):
@@ -269,11 +505,34 @@ def test_refused_while_recording_while_busy_and_with_a_bad_image(tmp_path, monke
     with pytest.raises(recorder.RecordingError) as error:
         set_video.start(folder, source.name, None, None, None)
     assert error.value.detail == set_video.NO_FFMPEG
+    recorder._finish(recorder._session)
+    recorder._session = None
+    monkeypatch.setattr(recorder, "_converting", 1)
+    with pytest.raises(recorder.RecordingError) as error:
+        set_video.start(folder, source.name, None, "/bin/true", None)
+    assert error.value.status == 409 and error.value.detail == set_video.CONVERTING
+    monkeypatch.setattr(recorder, "_converting", 0)
+    monkeypatch.setattr(set_video, "_still", lambda job, workdir, path, image, ffmpeg: workdir / "still.png")
+    monkeypatch.setattr(set_video, "video_command",
+                        lambda ffmpeg, still, src, target, codec, seconds=None: ["/bin/sh", "-c", "exec sleep 30"])
+    set_video.start(folder, source.name, None, "/bin/true", None)
+    with pytest.raises(recorder.RecordingError) as error:
+        set_video.start(folder, source.name, None, "/bin/true", None)
+    assert error.value.status == 409 and error.value.detail == set_video.BUSY
+    # While its video is made, the recording's WAV is not converted (the conversion would delete it under ffmpeg),
+    # and «Εγκατάσταση τώρα» counts it as work.
+    with pytest.raises(recorder.RecordingError) as error:
+        recorder.convert_to_aac(folder, source.name, 256, "/bin/true", None)
+    assert error.value.status == 409 and source.is_file()
+    from app.desktop_runtime import native_actions
+
+    assert native_actions._work_running() is True
 
 
 def test_the_owners_recipe_is_the_command(monkeypatch):
     monkeypatch.setattr(set_video, "_encoders", lambda ffmpeg: " V....D libx264  H.264\n V....D h264_mf  H.264")
-    assert set_video.video_codec("ffmpeg")[:8] == ["-c:v", "libx264", "-tune", "stillimage", "-crf", "18", "-pix_fmt", "yuv420p"]
+    assert set_video.video_codec("ffmpeg") == ["-c:v", "libx264", "-tune", "stillimage", "-crf", "18", "-pix_fmt", "yuv420p",
+                                               "-x264-params", "psy-rd=1.0,0.0"]
     monkeypatch.setattr(set_video, "_encoders", lambda ffmpeg: " V....D h264_mf  H.264 via MediaFoundation")
     assert set_video.video_codec("ffmpeg")[:2] == ["-c:v", "h264_mf"]
     monkeypatch.setattr(set_video, "_encoders", lambda ffmpeg: " A....D aac")
@@ -285,4 +544,21 @@ def test_the_owners_recipe_is_the_command(monkeypatch):
                  "-c:a copy -shortest -movflags +faststart", "pad=2560:1440:(ow-iw)/2:(oh-ih)/2:black"):
         assert part in joined
     wav = " ".join(set_video.video_command("ffmpeg", Path("s.png"), Path("r.wav"), Path("o.part.mp4"), codec))
-    assert "-c:a copy" not in wav and "-b:a 320k" in wav
+    assert "-c:a copy" not in wav and "-b:a 320k -ar 48000" in wav
+
+
+def test_a_failed_encoder_probe_is_tried_again(monkeypatch):
+    calls = []
+
+    def run(command, **kwargs):
+        calls.append(command)
+        if len(calls) == 1:
+            raise subprocess.TimeoutExpired(command, 20)
+        return subprocess.CompletedProcess(command, 0, stdout=" V....D libx264  H.264")
+
+    set_video._encoder_lists.clear()
+    monkeypatch.setattr(set_video.subprocess, "run", run)
+    assert set_video._encoders("probe-ffmpeg") == ""
+    assert "libx264" in set_video._encoders("probe-ffmpeg") and "libx264" in set_video._encoders("probe-ffmpeg")
+    assert len(calls) == 2
+    set_video._encoder_lists.clear()

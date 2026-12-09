@@ -27,19 +27,23 @@ export function savedActions(file: string, reveal: { label: string; onClick: () 
 export const MIN_CHAPTER_S = 10;
 export const MIN_CHAPTERS = 3;
 
-const STAMP = /^\s*(?:(\d+):)?(\d{1,2}):(\d{2})\s+\S/;
+// As the backend's `stamp` writes them and YouTube reads them: m:ss under an hour, h:mm:ss from an hour up (two-digit
+// minutes after the hours; no «75:00» and no «1:5:00»).
+const STAMP = /^\s*(?:([0-9]+):([0-9]{2})|([0-9]{1,2})):([0-9]{2})\s+\S/;
 
 /** The seconds a line's leading stamp names («1:05:03 Artist - Title»), or null for a line without one. */
 export function lineSeconds(line: string): number | null {
   const match = STAMP.exec(line);
   if (!match) return null;
-  const [, h, m, s] = match;
-  if (Number(s) > 59 || (h !== undefined && Number(m) > 59)) return null;
-  return Number(h ?? 0) * 3600 + Number(m) * 60 + Number(s);
+  const [, h, hm, m, s] = match;
+  const minutes = Number(h === undefined ? m : hm);
+  if (Number(s) > 59 || minutes > 59) return null;
+  return Number(h ?? 0) * 3600 + minutes * 60 + Number(s);
 }
 
-/** What YouTube would not take in the edited list, in Greek (empty when it makes chapters of it). */
-export function chapterProblems(text: string): string[] {
+/** What YouTube would not take in the edited list, in Greek (empty when it makes chapters of it). `length` is the
+ *  recording's, in seconds, when known: the last chapter must also last 10 seconds before the end. */
+export function chapterProblems(text: string, length: number | null = null): string[] {
   const stamps = text.split("\n").map(lineSeconds).filter((value): value is number => value !== null);
   const problems: string[] = [];
   if (stamps.length < MIN_CHAPTERS) problems.push("Το YouTube φτιάχνει κεφάλαια μόνο με τρεις ή περισσότερους χρόνους.");
@@ -52,6 +56,10 @@ export function chapterProblems(text: string): string[] {
       problems.push("Κάθε κεφάλαιο πρέπει να κρατά τουλάχιστον 10 δευτερόλεπτα.");
       break;
     }
+  }
+  const last = stamps[stamps.length - 1];
+  if (length !== null && Number.isFinite(length) && last !== undefined && last > 0 && length - last < MIN_CHAPTER_S) {
+    problems.push("Το τελευταίο κεφάλαιο πρέπει να αρχίζει τουλάχιστον 10 δευτερόλεπτα πριν από το τέλος της εγγραφής.");
   }
   return problems;
 }

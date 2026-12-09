@@ -1,0 +1,193 @@
+{
+  "_about": "Shared vectors for «Πακέτο για YouTube»: backend services/set_video.py (stamp, chapters, chapter_text) and frontend lib/setVideo.ts (lineSeconds, chapterProblems). Read by backend/tests/test_set_video.py and frontend/tests/setVideo.test.tsx.",
+  "stamps": [
+    [
+      0,
+      "0:00"
+    ],
+    [
+      9.9,
+      "0:09"
+    ],
+    [
+      61,
+      "1:01"
+    ],
+    [
+      599,
+      "9:59"
+    ],
+    [
+      3599,
+      "59:59"
+    ],
+    [
+      3600,
+      "1:00:00"
+    ],
+    [
+      3725,
+      "1:02:05"
+    ],
+    [
+      4530.7,
+      "1:15:30"
+    ],
+    [
+      36000,
+      "10:00:00"
+    ]
+  ],
+  "rejected_lines": [
+    "1:5:00 A",
+    "75:00 A",
+    "12:5 A",
+    "1:75 A",
+    "1:00:75 A",
+    "1:60:00 A",
+    "no stamp",
+    "0:00"
+  ],
+  "chapters": [
+    {
+      "about": "sorted, clamped, merged; a play that ended before REC is not heard",
+      "plays": [
+        [
+          300,
+          600,
+          2,
+          "B - Two"
+        ],
+        [
+          -40,
+          310,
+          1,
+          "A - One"
+        ],
+        [
+          590,
+          900,
+          2,
+          "B - Two"
+        ],
+        [
+          900,
+          1300,
+          3,
+          "C - Three"
+        ],
+        [
+          -900,
+          -10,
+          9,
+          "Gone"
+        ],
+        [
+          5000,
+          null,
+          8,
+          "Later"
+        ]
+      ],
+      "length": 1800,
+      "text": "0:00 A - One\n5:00 B - Two\n15:00 C - Three",
+      "youtube_ready": true
+    },
+    {
+      "about": "two tracks that both started before REC: the later one opens the video (the ids are in the other order, so a tie broken by id would name the outgoing one)",
+      "plays": [
+        [
+          -300,
+          200,
+          5,
+          "Outgoing"
+        ],
+        [
+          -20,
+          700,
+          1,
+          "Incoming"
+        ],
+        [
+          700,
+          1500,
+          3,
+          "Third"
+        ],
+        [
+          1500,
+          null,
+          4,
+          "Fourth"
+        ]
+      ],
+      "length": 2400,
+      "text": "0:00 Incoming\n11:40 Third\n25:00 Fourth",
+      "youtube_ready": true
+    },
+    {
+      "about": "a play with no end counts only when it starts inside the recording",
+      "plays": [
+        [
+          -3600,
+          null,
+          7,
+          "Logged earlier"
+        ],
+        [
+          0,
+          500,
+          1,
+          "One"
+        ],
+        [
+          500,
+          900,
+          2,
+          "Two"
+        ]
+      ],
+      "length": 1200,
+      "text": "0:00 One\n8:20 Two",
+      "youtube_ready": false
+    },
+    {
+      "about": "a chapter under 10 s gives way; hours from an hour up",
+      "plays": [
+        [
+          0,
+          5,
+          1,
+          "A"
+        ],
+        [
+          4,
+          1800,
+          2,
+          "B"
+        ],
+        [
+          3600,
+          3605,
+          3,
+          "C"
+        ],
+        [
+          3605,
+          5000,
+          4,
+          "D"
+        ],
+        [
+          5000,
+          null,
+          5,
+          "E"
+        ]
+      ],
+      "length": 6000,
+      "text": "0:00 B\n1:00:05 D\n1:23:20 E",
+      "youtube_ready": true
+    }
+  ]
+}

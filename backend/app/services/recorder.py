@@ -31,7 +31,7 @@ MAX_DATA_BYTES = 0xFFFFFFFF - (HEADER_BYTES - 8)
 MIN_FREE_TO_START = 2 * 1024**3
 MIN_FREE_WHILE_RECORDING = 200 * 1024**2
 # The only files this module (and the reveal bridge) will name, convert or delete.
-RECORDING_NAME = re.compile(r"CrateMind-recording-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}(-\d+)?\.(wav|m4a)")
+RECORDING_NAME = re.compile(r"CrateMind-recording-[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}(-[0-9]+)?\.(wav|m4a)")
 AAC_BITRATES = (128, 256)
 CONVERT_TIMEOUT_S = 30 * 60
 FSYNC_EVERY = 10  # chunks (~10 s): a power loss never leaves a header ahead of the data on disk
@@ -109,6 +109,10 @@ def start(destinations, sample_rate: int) -> dict:
         if _session is not None:  # a reloaded page never strands a file open
             _end(_session)
         for path in destinations:
+            # A name an earlier take of the same minute used is never given again: its WAV may have become AAC
+            # (the .m4a and its start file stay), and a new WAV there would be hidden and take the old start time.
+            if os.path.lexists(path.with_suffix(".m4a")) or os.path.lexists(path.with_suffix(".json")):
+                continue
             if _free_bytes(path.parent) < MIN_FREE_TO_START:
                 raise RecordingError(409, "Λιγότερα από 2 GB ελεύθερα στον φάκελο export· η εγγραφή δεν ξεκίνησε.")
             try:
@@ -243,6 +247,9 @@ def _convert_to_aac(out_dir: Path, name: str, bitrate: int, ffmpeg: str | None, 
     with _lock:
         if _session is not None and _session.path == source:
             raise RecordingError(409, "Η εγγραφή συνεχίζεται ακόμα.")
+    from .set_video import rendering_source  # a video being made reads this WAV: it is not deleted under it
+    if rendering_source() == name:
+        raise RecordingError(409, "Φτιάχνεται βίντεο από αυτή την εγγραφή· κρατήθηκε ως WAV.")
     target = source.with_suffix(".m4a")
     partial = source.with_name(source.stem + ".part.m4a")
     if target.exists() or partial.exists():

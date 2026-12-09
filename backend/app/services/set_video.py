@@ -15,6 +15,7 @@ stillimage -crf 18`, yuv420p, 2560 × 1440, `-shortest -movflags +faststart`, an
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
@@ -26,7 +27,6 @@ import uuid
 import wave
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from functools import lru_cache
 from pathlib import Path
 
 from .recorder import RECORDING_NAME, RecordingError, _aac_encoder
@@ -39,6 +39,9 @@ MIN_CHAPTER_S = 10  # YouTube: every chapter at least 10 s
 MIN_CHAPTERS = 3  # YouTube shows chapters only from three
 MAX_IMAGE_BYTES = 25 * 1024 * 1024
 STALL_S = 120  # no progress line from ffmpeg this long: the render is given up
+STILL_TIMEOUT_S = 10 * 60  # the waveform picture of a 4-hour WAV takes about a minute
+KILL_AFTER_S = 5  # an ffmpeg that does not end on SIGTERM this long is killed
+WAV_AUDIO_RATE = 48000  # a WAV becomes AAC at this rate (aac_at takes no 88.2, 96 or 192 kHz; YouTube plays 48 kHz)
 NAME_FALLBACK_SLACK_S = 65  # a WAV's last write less its length must fall inside its name's minute (plus slack)
 
 NOT_FOUND = "Δεν βρέθηκε το αρχείο της εγγραφής."
@@ -70,12 +73,33 @@ def write_sidecar(recording: Path, started_at: datetime, sample_rate: int) -> No
         pass
 
 
-def _name_minute(name: str) -> datetime | None:
-    """The local minute a recording's name carries, as UTC."""
-    match = re.match(r"CrateMind-recording-(\d{4}-\d{2}-\d{2}_\d{2}-\d{2})", name)
+_NAME_PARTS = re.compile(r"(CrateMind-recording-([0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}))(?:-([0-9]+))?\.", re.ASCII)
+
+
+def _name_minutes(name: str) -> list[datetime]:
+    """The local minute a recording's name carries, as UTC: two candidates in the hour a clock goes back (the same
+    local minute happens twice), none for a name whose date does not exist."""
+    match = _NAME_PARTS.match(name)
     if not match:
-        return None
-    return datetime.strptime(match.group(1), "%Y-%m-%d_%H-%M").astimezone().astimezone(UTC)
+        return []
+    out: list[datetime] = []
+    try:
+        local = datetime.strptime(match.group(2), "%Y-%m-%d_%H-%M")
+        for fold in (0, 1):
+            moment = local.replace(fold=fold).astimezone().astimezone(UTC)
+            if moment not in out:
+                out.append(moment)
+    except (ValueError, OSError, OverflowError):
+        return []
+    return out
+
+
+def _name_order(name: str) -> tuple[str, int, str]:
+    """Newest last: the minute, then the take (`-2` after the plain name, `-10` after `-9`)."""
+    match = _NAME_PARTS.match(name)
+    if not match:
+        return (name, 0, name)
+    return (match.group(1), int(match.group(3) or 1), name)
 
 
 def _wav_seconds(path: Path) -> float | None:
@@ -104,17 +128,18 @@ def recording_start(path: Path, seconds: float | None) -> tuple[datetime | None,
             return started.astimezone(UTC), False
     except (OSError, ValueError, KeyError, TypeError):
         pass
-    minute = _name_minute(path.name)
-    if minute is None:
+    minutes = _name_minutes(path.name)
+    if not minutes:
         return None, True
     if path.suffix == ".wav" and seconds is not None:
         try:
             guess = datetime.fromtimestamp(path.stat().st_mtime, UTC) - timedelta(seconds=seconds)
-        except OSError:
+        except (OSError, OverflowError, ValueError):
             guess = None
-        if guess is not None and minute - timedelta(seconds=5) <= guess <= minute + timedelta(seconds=NAME_FALLBACK_SLACK_S):
-            return guess, True
-    return minute, True
+        for minute in minutes:
+            if guess is not None and minute - timedelta(seconds=5) <= guess <= minute + timedelta(seconds=NAME_FALLBACK_SLACK_S):
+                return guess, True
+    return minutes[0], True
 
 
 def recording_file(folder: Path, name: str) -> Path:
@@ -133,17 +158,20 @@ def list_recordings(folder: Path, ffprobe: str | None) -> list[dict]:
     except OSError:
         return []
     out = []
-    for name in sorted(names, reverse=True):
+    for name in sorted(names, key=_name_order, reverse=True):
         path = folder / name
-        if path.is_symlink() or not path.is_file():
+        try:  # a file that goes meanwhile (a WAV that became AAC) is left out, never a failed list
+            if path.is_symlink() or not path.is_file():
+                continue
+            if path.suffix == ".wav" and path.with_suffix(".m4a").exists():
+                continue  # a conversion under way: the AAC file is the recording once it checks out
+            seconds = recording_seconds(path, ffprobe)
+            started, approximate = recording_start(path, seconds)
+            out.append({"file": name, "seconds": seconds, "started_at": started.isoformat() if started else None,
+                        "approximate": approximate, "audio": "aac" if path.suffix == ".m4a" else "wav",
+                        "bytes": path.stat().st_size})
+        except OSError:
             continue
-        if path.suffix == ".wav" and path.with_suffix(".m4a").exists():
-            continue  # a conversion under way: the AAC file is the recording once it checks out
-        seconds = recording_seconds(path, ffprobe)
-        started, approximate = recording_start(path, seconds)
-        out.append({"file": name, "seconds": seconds, "started_at": started.isoformat() if started else None,
-                    "approximate": approximate, "audio": "aac" if path.suffix == ".m4a" else "wav",
-                    "bytes": path.stat().st_size})
     return out
 
 
@@ -168,14 +196,16 @@ def stamp(seconds: float) -> str:
 def chapters(plays: list[tuple[float, float | None, int, str]], length: float | None) -> list[Chapter]:
     """Chapters from plays as (start, end, track id, label), times in seconds from the recording's start.
 
-    A play counts when it was heard inside the recording (it ends after the start, and starts before the end). Sorted
-    by start, clamped at 0; the same track twice in a row is one chapter; a chapter shorter than `MIN_CHAPTER_S` gives
-    way to the next one; the first starts at 0:00 (YouTube needs it there)."""
+    A play counts when it was heard inside the recording (it ends after the start, or, with no end, starts inside it;
+    and starts before the end). Sorted by start, then clamped at 0, so of two tracks that both started before REC the
+    later one opens the video; the same track twice in a row is one chapter; a chapter shorter than `MIN_CHAPTER_S`
+    gives way to the next one; the first starts at 0:00 (YouTube needs it there)."""
     heard = sorted(
-        (max(0.0, start), track_id, label) for start, end, track_id, label in plays
-        if (end is None or end > 0) and (length is None or start < length))
+        (start, track_id, label) for start, end, track_id, label in plays
+        if (end > 0 if end is not None else start >= 0) and (length is None or start < length))
     out: list[Chapter] = []
     for start, track_id, label in heard:
+        start = max(0.0, start)
         if out and out[-1].track_id == track_id:
             continue
         if out and start - out[-1].seconds < MIN_CHAPTER_S:
@@ -201,8 +231,9 @@ def _utc(value: datetime | None) -> datetime | None:
 
 
 def _label(artist: str | None, title: str | None, track) -> str:
-    title = (title or "").strip() or Path(track.absolute_path or "").stem or f"#{track.id}"
-    artist = (artist or "").strip()
+    """One line («Artist - Title»): a line break or tab inside a tag would split the chapter."""
+    title = " ".join((title or "").split()) or " ".join(Path(track.absolute_path or "").stem.split()) or f"#{track.id}"
+    artist = " ".join((artist or "").split())
     return f"{artist} - {title}" if artist else title
 
 
@@ -224,6 +255,8 @@ def tracklist(session, folder: Path, name: str, ffprobe: str | None) -> dict:
         played = func.julianday(PlayEvent.played_at)
         rows = session.exec(
             select(PlayEvent, Track).join(Track, Track.id == PlayEvent.track_id)
+            # Plays the decks recorded (a deck); a play logged by hand or with a set has no deck and no end.
+            .where(PlayEvent.deck.is_not(None))
             .where(played >= func.julianday((started - day).strftime("%Y-%m-%d %H:%M:%S")),
                    played <= func.julianday(end.strftime("%Y-%m-%d %H:%M:%S.%f")))
         ).all()
@@ -282,12 +315,19 @@ def image_kind(data: bytes) -> str | None:
     return None
 
 
-@lru_cache(maxsize=4)
+_encoder_lists: dict[str, str] = {}
+
+
 def _encoders(ffmpeg: str) -> str:
-    try:
-        return subprocess.run([ffmpeg, "-hide_banner", "-encoders"], capture_output=True, text=True, timeout=20).stdout
-    except (OSError, subprocess.SubprocessError):
-        return ""
+    """This ffmpeg's encoder list, kept once read; a probe that failed (a timeout) is tried again next time."""
+    if ffmpeg not in _encoder_lists:
+        try:
+            listed = subprocess.run([ffmpeg, "-hide_banner", "-encoders"], capture_output=True, text=True,
+                                    errors="replace", timeout=20).stdout
+        except (OSError, subprocess.SubprocessError):
+            return ""
+        _encoder_lists[ffmpeg] = listed
+    return _encoder_lists[ffmpeg]
 
 
 def video_codec(ffmpeg: str) -> list[str] | None:
@@ -308,11 +348,13 @@ def video_command(ffmpeg: str, still: Path, source: Path, target: Path, codec: l
     """The owner's recipe: the still looped at 2 frames a second, scaled down only when larger than 2560 × 1440, centred
     on black; the audio copied from an AAC recording, AAC 320 kbps from a WAV. The loop stops a second after the
     recording's length: `-shortest` alone ran a 12 s WAV's video to 43 s (the encoders' buffering), and a picture a
-    second longer than the sound leaves the sound the shorter stream, so no audio packet is cut."""
+    second longer than the sound leaves the sound the shorter stream, so no audio packet is cut. A WAV's sound is
+    made 48 kHz, since aac_at refuses the high rates an interface may record at."""
     loop = ["-t", f"{seconds + 1:.3f}"] if seconds else []
     fit = (f"scale=w='min({VIDEO_W},iw)':h='min({VIDEO_H},ih)':force_original_aspect_ratio=decrease,"
            f"pad={VIDEO_W}:{VIDEO_H}:(ow-iw)/2:(oh-ih)/2:black,setsar=1")
-    audio = ["-c:a", "copy"] if source.suffix == ".m4a" else ["-c:a", _aac_encoder(ffmpeg), "-b:a", f"{WAV_AAC_KBPS}k"]
+    audio = ["-c:a", "copy"] if source.suffix == ".m4a" else [
+        "-c:a", _aac_encoder(ffmpeg), "-b:a", f"{WAV_AAC_KBPS}k", "-ar", str(WAV_AUDIO_RATE)]
     return [ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "error", "-n",
             "-loop", "1", "-framerate", str(FRAMERATE), *loop, "-i", str(still), "-i", str(source),
             "-map", "0:v", "-map", "1:a", "-vf", fit, *codec, *audio,
@@ -343,9 +385,15 @@ _job: _Job | None = None
 
 
 def rendering() -> bool:
-    """Is a set video being made right now? «Εγκατάσταση τώρα» asks before it closes the app while one is."""
+    """Is a set video being made right now? «Εγκατάσταση τώρα» and «Επαναφορά» ask before they close the app."""
     job = _job
     return job is not None and job.state == "running"
+
+
+def rendering_source() -> str | None:
+    """The recording a video is being made from now (its file name), else None: its AAC conversion waits."""
+    job = _job
+    return job.source if job is not None and job.state == "running" else None
 
 
 def _status(job: _Job | None) -> dict:
@@ -359,7 +407,8 @@ def _status(job: _Job | None) -> dict:
 
 
 def status() -> dict:
-    return _status(_job)
+    with _lock:  # a job's end state and its message change together under the lock
+        return _status(_job)
 
 
 def _free_name(folder: Path, recording: Path) -> str:
@@ -403,15 +452,48 @@ def start(folder: Path, name: str, image: bytes | None, ffmpeg: str | None, ffpr
 
 def stop() -> dict:
     """Stops a render under way; its partial file is deleted. Nothing to stop answers the last status."""
-    job = _job
+    with _lock:  # `start` holds the lock until its thread has started, so a job seen here can be joined
+        job = _job
     if job is not None and job.state == "running":
         job.stop.set()
-        process = job.process
+        process = job.process  # read after the flag: `_spawn` sets the process before it reads the flag
         if process is not None and process.poll() is None:
             process.terminate()
         if job.thread is not None:
-            job.thread.join(timeout=15)
+            job.thread.join(timeout=STOP_JOIN_S)
     return status()
+
+
+STOP_JOIN_S = 15
+
+
+def _spawn(job: _Job, command: list[str], **kwargs) -> subprocess.Popen:
+    """Starts an ffmpeg of the job at a lower priority than the app (the decks and a recording come first); a stop
+    asked meanwhile ends it at once."""
+    flags = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0) if os.name == "nt" else 0
+    process = subprocess.Popen(command, stdin=subprocess.DEVNULL, creationflags=flags, **kwargs)
+    if hasattr(os, "setpriority"):
+        with contextlib.suppress(OSError):
+            os.setpriority(os.PRIO_PROCESS, process.pid, 10)
+    job.process = process
+    if job.stop.is_set():
+        _reap(process)
+    return process
+
+
+def _reap(process: subprocess.Popen) -> None:
+    """Ends an ffmpeg: SIGTERM, then a kill when it has not gone `KILL_AFTER_S` later."""
+    if process.poll() is not None:
+        return
+    with contextlib.suppress(OSError):
+        process.terminate()
+    try:
+        process.wait(timeout=KILL_AFTER_S)
+    except subprocess.TimeoutExpired:
+        with contextlib.suppress(OSError):
+            process.kill()
+        with contextlib.suppress(subprocess.SubprocessError):
+            process.wait(timeout=KILL_AFTER_S)
 
 
 def _still(job: _Job, workdir: Path, path: Path, image: bytes | None, ffmpeg: str) -> Path:
@@ -424,18 +506,24 @@ def _still(job: _Job, workdir: Path, path: Path, image: bytes | None, ffmpeg: st
     command = [ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "error", "-i", str(path), "-filter_complex",
                f"aformat=channel_layouts=mono,showwavespic=s=2240x560:colors=0x5ee7ff:draw=full,"
                f"pad={VIDEO_W}:{VIDEO_H}:(ow-iw)/2:(oh-ih)/2:0x0b0d12", "-frames:v", "1", str(still)]
-    job.process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    job.process.wait()
-    if job.process.returncode != 0 or not still.is_file():
+    if job.stop.is_set():
+        raise RecordingError(409, "stopped")
+    process = _spawn(job, command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    deadline = time.monotonic() + STILL_TIMEOUT_S
+    while process.poll() is None:
+        if job.stop.is_set() or time.monotonic() > deadline:
+            _reap(process)
+            break
+        time.sleep(0.2)
+    if process.returncode != 0 or not still.is_file():
         raise RecordingError(409, STILL_FAILED)
     return still
 
 
 def _encode(job: _Job, command: list[str]) -> bool:
     """Runs ffmpeg, reading its progress lines; False when stopped or stalled."""
-    process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                               text=True, bufsize=1)
-    job.process = process
+    process = _spawn(job, command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors="replace",
+                     bufsize=1)
     last = [time.monotonic()]
 
     def watch():
@@ -443,7 +531,7 @@ def _encode(job: _Job, command: list[str]) -> bool:
             if job.stop.is_set() or time.monotonic() - last[0] > STALL_S:
                 if not job.stop.is_set():
                     job.message = STALLED
-                process.terminate()
+                _reap(process)  # its stdout then closes, which ends the reading loop below
                 return
             time.sleep(0.5)
 
@@ -453,7 +541,7 @@ def _encode(job: _Job, command: list[str]) -> bool:
     for line in process.stdout:
         last[0] = time.monotonic()
         key, _, value = line.strip().partition("=")
-        if key == "out_time_us" and value.lstrip("-").isdigit():
+        if key == "out_time_us" and re.fullmatch(r"-?[0-9]{1,15}", value):
             job.done_seconds = max(job.done_seconds, int(value) / 1e6)
     process.wait()
     watcher.join(timeout=2)
@@ -468,11 +556,15 @@ def _place(partial: Path, target: Path) -> bool:
     except FileExistsError:
         return False
     except OSError:
-        if target.exists():
+        if os.path.lexists(target):  # a link that points nowhere is a name too
             return False
-        os.rename(partial, target)
+        try:
+            os.rename(partial, target)
+        except FileExistsError:  # Windows: taken meanwhile; the next name is tried
+            return False
         return True
-    partial.unlink(missing_ok=True)
+    with contextlib.suppress(OSError):  # the video is published; a .part.mp4 left beside it is only clutter
+        partial.unlink()
     return True
 
 
@@ -498,14 +590,19 @@ def _run(job: _Job, folder: Path, path: Path, image: bytes | None, ffmpeg: str, 
                 break
         else:
             raise RecordingError(409, FAILED)
-        job.state = "done"
-        job.done_seconds = job.total or job.done_seconds
-    except (RecordingError, OSError, subprocess.SubprocessError) as error:
-        partial.unlink(missing_ok=True)
-        if job.stop.is_set():
-            job.state, job.message = "stopped", None
-        else:
-            job.state = "failed"
-            job.message = error.detail if isinstance(error, RecordingError) else FAILED
+        with _lock:
+            job.done_seconds = job.total or job.done_seconds
+            job.state = "done"
+    except Exception as error:  # any failure ends the job: a job left "running" would refuse every later render
+        with contextlib.suppress(OSError):
+            partial.unlink(missing_ok=True)
+        with _lock:
+            if job.stop.is_set():
+                job.state, job.message = "stopped", None
+            else:
+                job.state, job.message = "failed", error.detail if isinstance(error, RecordingError) else FAILED
     finally:
         job.process = None
+        if job.state == "running":
+            with _lock:
+                job.state, job.message = "failed", job.message or FAILED

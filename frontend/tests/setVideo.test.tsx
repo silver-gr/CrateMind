@@ -5,12 +5,20 @@ import { MemoryRouter } from "react-router-dom";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { SetVideoView, type SetVideoViewProps } from "../src/components/SetVideoDialog";
 import {
-  MIN_CHAPTER_S, MIN_CHAPTERS, audioNote, chapterProblems, lengthText, lineSeconds, recordingLabel, savedActions, videoStatusText,
+  MIN_CHAPTER_S, MIN_CHAPTERS, STILL_H, STILL_W, audioNote, chapterProblems, lengthText, lineSeconds, recordingLabel, savedActions,
+  videoStatusText,
 } from "../src/lib/setVideo";
 import type { RecordingVideoStatus } from "../src/lib/types";
 
 const repo = new URL("../../", import.meta.url).pathname;
 const read = (path: string) => readFileSync(repo + path, "utf8");
+
+// The vectors the backend's own test feeds services/set_video.py (stamp, chapters, chapter_text).
+const TWINS = JSON.parse(read("backend/tests/fixtures/twins/set_video_chapters.json")) as {
+  stamps: [number, string][];
+  rejected_lines: string[];
+  chapters: { about: string; length: number; text: string; youtube_ready: boolean }[];
+};
 
 // What the backend's tracklist route answers (backend/tests/test_set_video.py builds the same text from plays).
 const TEXT = "0:00 A - One\n6:00 Two\n1:05:03 C - Three";
@@ -23,7 +31,8 @@ function props(over: Partial<SetVideoViewProps> = {}): SetVideoViewProps {
     tracklist: { file: "CrateMind-recording-2026-12-01_21-00.wav", seconds: 7200, started_at: "2026-12-01T19:00:00+00:00", approximate: false,
       chapters: [], text: TEXT, youtube_ready: true, notes: [] },
     failed: null, text: TEXT, onText: noop, title: "Set · 1 Δεκεμβρίου 2026", onTitle: noop, still: "wave", onStill: noop,
-    ownImage: null, onOwnImage: noop, video: { state: "idle" }, starting: false, onMake: noop, onStop: noop, desktop: true,
+    ownImage: null, onOwnImage: noop, video: { state: "idle" }, starting: false, onMake: noop, stopping: false, onStop: noop,
+    desktop: true,
     ...over,
   };
 }
@@ -48,6 +57,31 @@ describe("the chapters' text, as YouTube reads it", () => {
     expect(chapterProblems("0:00 A\n0:05 B\n2:00 C")).toEqual(["Κάθε κεφάλαιο πρέπει να κρατά τουλάχιστον 10 δευτερόλεπτα."]);
     // Lines without a stamp (a heading he added) are left alone.
     expect(chapterProblems(`Tracklist:\n${TEXT}\n\nRecorded with CrateMind`)).toEqual([]);
+  });
+
+  test("twins: every stamp the backend writes is read back; its chapters pass exactly when it calls them ready", () => {
+    for (const [seconds, text] of TWINS.stamps) expect(lineSeconds(`${text} Artist - Title`)).toBe(Math.floor(seconds));
+    for (const line of TWINS.rejected_lines) expect(lineSeconds(line)).toBeNull();
+    for (const vector of TWINS.chapters) {
+      expect({ about: vector.about, ok: chapterProblems(vector.text, vector.length).length === 0 })
+        .toEqual({ about: vector.about, ok: vector.youtube_ready });
+    }
+  });
+
+  test("the last chapter must leave 10 seconds before the recording's end", () => {
+    expect(chapterProblems("0:00 A\n1:00 B\n2:00 C", 125)).toEqual([
+      "Το τελευταίο κεφάλαιο πρέπει να αρχίζει τουλάχιστον 10 δευτερόλεπτα πριν από το τέλος της εγγραφής."]);
+    expect(chapterProblems("0:00 A\n1:00 B\n2:00 C", 130)).toEqual([]);
+    expect(chapterProblems("0:00 A\n1:00 B\n2:00 C", null)).toEqual([]);
+  });
+
+  test("twins: the picture's size and the video's states are the backend's", () => {
+    const backend = read("backend/app/services/set_video.py");
+    expect(backend).toContain(`VIDEO_W, VIDEO_H = ${STILL_W}, ${STILL_H}\n`);
+    const states = /state: str = "running"  # (.+)\n/.exec(backend)?.[1].split(", ") ?? [];
+    expect(states).toEqual(["running", "done", "failed", "stopped"]);
+    const base = { id: "1", source: "a", output: "b", seconds: 1, done_seconds: 0, share: null, copy_audio: true, message: null };
+    for (const state of states) expect(videoStatusText({ ...base, state } as RecordingVideoStatus)).not.toBe("");
   });
 
   test("lengths and the recording's line", () => {
@@ -90,10 +124,25 @@ describe("the window", () => {
     expect(html).toContain("Διακοπή");
     expect(html).not.toContain("Δημιουργία βίντεο");
     expect(html).toContain("Ο πρώτος χρόνος πρέπει να είναι 0:00.");
+    // Another recording's finished video is not this one's status.
+    const other: RecordingVideoStatus = { ...running, state: "failed", source: "CrateMind-recording-2026-11-01_21-00.wav", message: "x" };
+    expect(render({ video: other })).not.toContain('role="status"');
+  });
+
+  test("while the picture is drawn, the choices hold still", () => {
+    const html = render({ starting: true });
+    expect(html).toMatch(/<input[^>]*disabled=""[^>]*value="Set · 1 Δεκεμβρίου 2026"|<input[^>]*value="Set · 1 Δεκεμβρίου 2026"[^>]*disabled=""/);
+    const body = read("frontend/src/components/SetVideoDialog.tsx");
+    expect(body).toContain("const busy = running || props.starting;");
+    expect(body).toContain("if (!mounted.current) return;");
   });
 
   test("no recording yet, and the end states' words", () => {
     expect(render({ files: [], file: null, tracklist: null })).toContain("Δεν υπάρχει εγγραφή στον φάκελο export");
+    // A list that could not be read (an export drive that is away) says why, never «no recording yet».
+    const away = render({ files: [], file: null, tracklist: null, failed: "Ο φάκελος εξαγωγών δεν βρέθηκε" });
+    expect(away).toContain("Ο φάκελος εξαγωγών δεν βρέθηκε");
+    expect(away).not.toContain("Δεν υπάρχει εγγραφή");
     const base = { id: "1", source: "a", output: "b", seconds: 1, done_seconds: 0, share: null, copy_audio: true } as const;
     expect(videoStatusText({ ...base, state: "stopped", message: null })).toBe("Το βίντεο σταμάτησε· δεν κρατήθηκε τίποτα.");
     expect(videoStatusText({ ...base, state: "failed", message: "Δεν βρέθηκε το ffmpeg" })).toBe("Δεν βρέθηκε το ffmpeg");

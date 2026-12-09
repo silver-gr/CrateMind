@@ -197,6 +197,19 @@ def reset(settings=None) -> dict:
     return describe(settings)
 
 
+def for_reading(settings=None) -> Path:
+    """The folder exports and recordings are in now, resolved, for a route that only reads it: nothing is made (the
+    app's own folder may not exist yet), and a chosen folder that is away is a 409, never an empty list."""
+    settings = settings or get_settings()
+    custom = chosen(settings)
+    if custom is not None and not custom.is_dir():
+        raise ExportFolderError(409, AWAY.format(folder=custom))
+    folder = current(settings).resolve()
+    if reason := music_conflict(folder, music_folders(settings)):
+        raise ExportFolderError(422, reason)
+    return folder
+
+
 def for_writing(settings=None) -> Path:
     """The folder an export or a recording writes into now, resolved. The app's own folder is made when it is not
     there yet; a chosen one never is (a disconnected drive's path must not become a folder on the system disk)."""
