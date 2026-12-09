@@ -467,8 +467,8 @@ export const api = {
     req<unknown>(`/sets/${setId}/tracks/${trackId}?position=${position}`, { method: "DELETE" }),
   setAnalysis: (setId: number) => req<SetAnalysis>(`/sets/${setId}/analysis`),
   /** «Βελτίωση σειράς»: a better order for the set (read-only; the set is not changed). */
-  orderProposal: (setId: number, options: ReorderOptions) =>
-    req<OrderProposal>(`/sets/${setId}/order-proposal?${reorderQuery(options, isTherapy() ? "therapy" : "dj")}`),
+  orderProposal: (setId: number, options: ReorderOptions, signal?: AbortSignal) =>
+    req<OrderProposal>(`/sets/${setId}/order-proposal?${reorderQuery(options, isTherapy() ? "therapy" : "dj")}`, { signal }),
   /** Saves an order of the set's rows as a NEW set «… (νέα σειρά)»; the original stays as it is. */
   saveOrderAsNewSet: (setId: number, ordered_positions: number[], ordered_track_ids: number[]) =>
     req<DJSet>(`/sets/${setId}/order-proposal/save`, {

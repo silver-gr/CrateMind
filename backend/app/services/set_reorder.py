@@ -42,6 +42,15 @@ TEMPO_SHAPE_FREE = 2.0
 TEMPO_SHAPE_WINDOW = 2
 # The hill climb tries a row's moves within this many free slots at most (the annealing reaches further).
 CLIMB_REACH = 24
+# Points a transition from a track into the same track (a set that holds it twice) loses: the two copies are never
+# put back to back for a better score (`api/set_reorder.build` gives such a pair this score and no key or match).
+SAME_TRACK_PENALTY = 100.0
+# The search's work cap, in positions and edges looked at (a swap looks at about six, a move or a reversal at its
+# span): a count, not a clock, so the answer stays deterministic. Measured on 2026-12-09 on the owner's two 206-row
+# sets in «Ελεύθερα» (a shared, loaded machine): about 3.5 s, with the same proposal quality as no cap (4 s); the ±8
+# default spends a tenth of it. A longer set stops here instead of running on. Each of the three runs may spend
+# its share and whatever the runs before it left.
+SEARCH_BUDGET = 20_000_000
 SEED = 20261209
 RUNS = 3
 
@@ -121,6 +130,33 @@ def _span(problem: Problem, order: list[int], lo: int, hi: int) -> float:
     return total
 
 
+def _swap_part(problem: Problem, order: list[int], p: int, q: int) -> float:
+    """The part of `score` a swap of positions p < q touches: their arc and the (at most four) edges around them."""
+    last = len(order) - 1
+    total = -arc_cost(problem, order[p], p) - arc_cost(problem, order[q], q)
+    for k in sorted({p - 1, p, q - 1, q}):
+        if 0 <= k < last:
+            total += edge(problem, order[k], order[k + 1])
+    return total
+
+
+class _Budget:
+    """`SEARCH_BUDGET` units, spent by each delta looked at."""
+
+    def __init__(self, units: int):
+        self.left = units
+
+    def spend(self, kind: int, lo: int, hi: int) -> bool:
+        self.left -= 6 if kind == 0 else 2 * (hi - lo + 3)
+        return self.left >= 0
+
+
+def _delta(problem: Problem, old: list[int], new: list[int], kind: int, lo: int, hi: int) -> float:
+    if kind == 0:
+        return _swap_part(problem, new, lo, hi) - _swap_part(problem, old, lo, hi)
+    return _span(problem, new, lo, hi) - _span(problem, old, lo, hi)
+
+
 def free_positions(size: int, options: Options) -> list[int]:
     fixed = set(options.pinned)
     if options.keep_ends and size:
@@ -159,8 +195,9 @@ def _reach(free: list[int], max_shift: Optional[int]) -> int:
     return len(free) if max_shift is None else min(len(free), max_shift)
 
 
-def _climb(problem: Problem, order: list[int], free: list[int], max_shift: Optional[int]) -> tuple[list[int], float]:
-    """First-improvement hill climb over every swap and move within reach until none helps."""
+def _climb(problem: Problem, order: list[int], free: list[int], max_shift: Optional[int],
+           budget: _Budget) -> tuple[list[int], float]:
+    """First-improvement hill climb over every swap and move within reach until none helps (or the budget ends)."""
     current = score(problem, order)
     reach = min(_reach(free, max_shift), CLIMB_REACH)
     improved = True
@@ -168,21 +205,25 @@ def _climb(problem: Problem, order: list[int], free: list[int], max_shift: Optio
         improved = False
         for kind in (0, 1):
             for i in range(len(free)):
-                for j in range(max(0, i - reach), min(len(free), i + reach + 1)):
+                # A swap of i and j is the swap of j and i: each pair once.
+                start = i + 1 if kind == 0 else max(0, i - reach)
+                for j in range(start, min(len(free), i + reach + 1)):
                     new = _apply(order, free, kind, i, j)
                     if new is None:
                         continue
                     lo, hi = free[min(i, j)], free[max(i, j)]
                     if not _within(new, lo, hi, max_shift):
                         continue
-                    delta = _span(problem, new, lo, hi) - _span(problem, order, lo, hi)
+                    if not budget.spend(kind, lo, hi):
+                        return order, current
+                    delta = _delta(problem, order, new, kind, lo, hi)
                     if delta > 1e-9:
                         order, current, improved = new, current + delta, True
     return order, current
 
 
 def _anneal(problem: Problem, start: list[int], free: list[int], max_shift: Optional[int],
-            rng: random.Random) -> tuple[list[int], float]:
+            rng: random.Random, budget: _Budget) -> tuple[list[int], float]:
     order, current = start[:], score(problem, start)
     best, best_score = order[:], current
     steps = min(60000, 1500 * len(free))
@@ -199,7 +240,9 @@ def _anneal(problem: Problem, start: list[int], free: list[int], max_shift: Opti
         lo, hi = free[min(i, j)], free[max(i, j)]
         if not _within(new, lo, hi, max_shift):
             continue
-        delta = _span(problem, new, lo, hi) - _span(problem, order, lo, hi)
+        if not budget.spend(kind, lo, hi):
+            break
+        delta = _delta(problem, order, new, kind, lo, hi)
         if delta >= 0 or rng.random() < math.exp(delta / temp):
             order, current = new, current + delta
             if current > best_score + 1e-9:
@@ -215,9 +258,13 @@ def improve(problem: Problem, options: Options = Options(), seed: int = SEED) ->
     if len(free) < 2:
         return original
     best, best_score = original, score(problem, original)
+    left = 0
     for run in range(RUNS):
-        order, _ = _anneal(problem, original, free, options.max_shift, random.Random(seed + run))
-        order, value = _climb(problem, order, free, options.max_shift)
+        # Each run may spend its share and whatever the runs before it left.
+        budget = _Budget(SEARCH_BUDGET // RUNS + left)
+        order, _ = _anneal(problem, original, free, options.max_shift, random.Random(seed + run), budget)
+        order, value = _climb(problem, order, free, options.max_shift, budget)
+        left = max(0, budget.left)
         if value > best_score + 1e-9:
             best, best_score = order, value
     return best
@@ -226,11 +273,12 @@ def improve(problem: Problem, options: Options = Options(), seed: int = SEED) ->
 @dataclass
 class PairFacts:
     """What the dialog prints for each ordered pair: key compatibility (None without both keys), the
-    recommender's match (0-100, None when it compares nothing) and the folded tempo step in % (None without
-    both tempos)."""
+    recommender's match (0-100, None when it compares nothing), the folded tempo step in % (None without
+    both tempos) and whether both rows are the same track (no key, match or step then)."""
     compatible: list[list[Optional[bool]]]
     match: list[list[Optional[int]]]
     step: list[list[Optional[float]]]
+    same: Optional[list[list[bool]]] = None
 
 
 def transitions(order: list[int], problem: Problem, facts: PairFacts) -> list[dict]:
@@ -242,6 +290,7 @@ def transitions(order: list[int], problem: Problem, facts: PairFacts) -> list[di
             "match": facts.match[a][b],
             "bpm_step_pct": facts.step[a][b],
             "jump": problem.jump[a][b],
+            "same": bool(facts.same and facts.same[a][b]),
             "score": round(edge(problem, a, b), 2),
         })
     return out

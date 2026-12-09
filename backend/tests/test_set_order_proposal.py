@@ -45,9 +45,18 @@ def test_keeps_pinned_rows_and_the_ends_in_place():
 
 def test_honours_how_far_a_row_may_move():
     problem = chain_problem(12, [0, 11, 1, 10, 2, 9, 3, 8, 4, 7, 5, 6])
-    for shift in (1, 2, 3):
+    original = score(problem, list(range(12)))
+    found = []
+    for shift in (2, 3):
         order = improve(problem, Options(keep_ends=False, max_shift=shift))
         assert all(abs(row - pos) <= shift for pos, row in enumerate(order)), (shift, order)
+        assert order != list(range(12)) and score(problem, order) > original  # it did move rows, within the bound
+        found.append(score(problem, order))
+    assert found[1] > found[0]  # more room, a better order
+    # Neighbour pairs only: a bound of one place still finds them, and moves nothing further.
+    pairs = chain_problem(8, [1, 0, 3, 2, 5, 4, 7, 6])
+    order = improve(pairs, Options(keep_ends=False, max_shift=1))
+    assert order == [1, 0, 3, 2, 5, 4, 7, 6]
 
 
 def test_is_deterministic():
@@ -145,10 +154,44 @@ def test_proposal_route_reads_only_and_improves_the_keys(client):
 
 def test_proposal_route_honours_pins_and_ends(client):
     seed_set(client)
-    body = client.get("/api/sets/1/order-proposal", params={"pinned": [20], "max_shift": 1000}).json()
+    body = client.get("/api/sets/1/order-proposal", params={"pinned": [20], "free": "true"}).json()
     assert body["order"][0] == 0 and body["order"][5] == 5 and body["order"][2] == 2
-    assert body["pinned"] == [20]
+    assert body["order"] != list(range(6))  # the free rows did move around the held ones
+    assert body["pinned"] == [20] and body["keep_ends"] is True and body["free_rows"] == 3
     assert client.get("/api/sets/99/order-proposal").status_code == 404
+
+
+def test_free_needs_no_row_count_and_a_shift_has_no_ceiling(client):
+    seed_set(client)
+    free = client.get("/api/sets/1/order-proposal", params={"keep_ends": "false", "free": "true"}).json()
+    wide = client.get("/api/sets/1/order-proposal", params={"keep_ends": "false", "max_shift": 5000})
+    assert wide.status_code == 200 and wide.json()["order"] == free["order"]
+    assert client.get("/api/sets/1/order-proposal", params={"max_shift": 0}).status_code == 422
+
+
+def test_too_few_free_rows_say_so(client):
+    """Three rows with the ends kept leave one to move: the route says how many were free."""
+    seed_set(client)
+    body = client.get("/api/sets/1/order-proposal", params={"pinned": [10, 20, 30]}).json()
+    assert body["free_rows"] == 1 and body["order"] == list(range(6))
+
+
+def test_an_option_change_reuses_the_numbers_until_a_write(client, monkeypatch):
+    from app.api import set_reorder as route
+    seed_set(client)
+    calls = []
+    real = route.build
+    monkeypatch.setattr(route, "build", lambda *a, **k: calls.append(1) or real(*a, **k))
+    route._BUILT.clear()
+    client.get("/api/sets/1/order-proposal")
+    client.get("/api/sets/1/order-proposal", params={"free": "true"})
+    assert len(calls) == 1
+    from app.db import get_engine
+    with Session(get_engine()) as s:
+        s.add(TrackPairNote(from_track_id=1, to_track_id=2, rating=5))
+        s.commit()
+    client.get("/api/sets/1/order-proposal")
+    assert len(calls) == 2
 
 
 def test_a_noted_clash_is_scored(client):
@@ -206,7 +249,7 @@ def test_a_track_twice_in_a_set_keeps_both_rows(client):
     with Session(get_engine()) as s:
         s.add(SetTrack(set_id=1, position=60, track_id=1, note="again"))
         s.commit()
-    body = client.get("/api/sets/1/order-proposal", params={"keep_ends": "false", "max_shift": 1000}).json()
+    body = client.get("/api/sets/1/order-proposal", params={"keep_ends": "false", "free": "true"}).json()
     assert sorted(body["order"]) == list(range(7))
     rows = [body["rows"][i] for i in body["order"]]
     saved = client.post("/api/sets/1/order-proposal/save", json={

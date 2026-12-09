@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { SetReorderView } from "../src/components/SetReorderDialog";
 import { setMenuEntries } from "../src/lib/menus/setMenu";
 import {
-  DEFAULT_REORDER, NEW_ORDER_SUFFIX, moveLabel, moveText, nothingBetter, reorderQuery, statLines, stepText,
+  DEFAULT_REORDER, JUMP_PERCENT, NEW_ORDER_SUFFIX, moveLabel, moveText, nothingBetter, reorderQuery, rowName, statLines, stepText,
   type OrderProposal, type ReorderSummary,
 } from "../src/lib/setReorder";
 
@@ -19,13 +19,15 @@ function summary(over: Partial<ReorderSummary> = {}): ReorderSummary {
 }
 
 const step = (from_row: number, to_row: number, compatible: boolean | null, jump = false) =>
-  ({ from_row, to_row, compatible, match: 50, bpm_step_pct: jump ? 5.2 : 0.4, jump, score: 1 });
+  ({ from_row, to_row, compatible, match: 50, bpm_step_pct: jump ? 5.2 : 0.4, jump, same: false, score: 1 });
 
 const proposal: OrderProposal = {
   set_id: 1,
   rows: [0, 1, 2, 3].map(row => ({
-    row, position: row * 10, track_id: row + 1, artist: `Artist ${row}`, title: `Title ${row}`, bpm: 145, key: "8A", energy: null,
+    row, position: row * 10, track_id: row + 1, artist: `Artist ${row}`, title: `Title ${row}`, file_name: `f${row}.wav`, bpm: 145, key: "8A", energy: null,
   })),
+  keep_ends: true,
+  free_rows: 2,
   order: [0, 2, 1, 3],
   before: summary(),
   after: summary({ key_compatible: 3, key_share: 1, jumps: 0, mean_match: 70, moved: 2, max_shift: 1, mean_shift: 0.5 }),
@@ -38,7 +40,7 @@ const proposal: OrderProposal = {
 test("the query sends the options as the route reads them", () => {
   expect(reorderQuery(DEFAULT_REORDER, "dj")).toBe("keep_ends=true&max_shift=8");
   expect(reorderQuery({ keepEnds: false, shift: "free", pinned: [10, 30] }, "therapy"))
-    .toBe("keep_ends=false&max_shift=1000&pinned=10&pinned=30&profile=therapy");
+    .toBe("keep_ends=false&free=true&pinned=10&pinned=30&profile=therapy");
 });
 
 test("a row's move reads up or down from where it was", () => {
@@ -51,7 +53,8 @@ test("a row's move reads up or down from where it was", () => {
 
 test("the four numbers say which got better", () => {
   const lines = statLines(proposal);
-  expect(lines.map(line => line.label)).toEqual(["Συμβατά keys", "Άλματα BPM πάνω από 4%", "Μέσο match", "Μετακινήσεις"]);
+  expect(lines.map(line => line.label)).toEqual(["Συμβατά keys", "Άλματα BPM πάνω από 4%", "Μέσο ταίριασμα", "Μετακινήσεις"]);
+  expect(lines[2].after).toBe("70%");
   expect(lines.map(line => line.better)).toEqual([true, true, true, null]);
   expect(lines[0].before).toBe("1/3 · 33%");
   expect(lines[0].after).toBe("3/3 · 100%");
@@ -66,6 +69,29 @@ test("a step says its key and its tempo in Greek", () => {
   expect(stepText(step(0, 1, true))).toBe("συμβατό key · BPM +0,4%");
   expect(stepText(step(0, 1, false, true))).toBe("σύγκρουση key · άλμα BPM +5,2%");
   expect(stepText({ ...step(0, 1, null), bpm_step_pct: null })).toBe("key άγνωστο");
+  expect(stepText({ ...step(0, 2, null), same: true })).toBe("το ίδιο track δύο φορές στη σειρά");
+});
+
+test("an untagged row shows its file's name", () => {
+  expect(rowName({ title: "T", artist: "A", file_name: "x.wav" })).toBe("T · A");
+  expect(rowName({ title: "", artist: null, file_name: "untagged.aiff" })).toBe("untagged.aiff");
+  expect(rowName({ title: null, artist: null, file_name: "" })).toBe("Χωρίς τίτλο");
+});
+
+test("the jump label's percent is the backend's JUMP_SHARE", () => {
+  const source = readFileSync(join(import.meta.dir, "../../backend/app/services/set_reorder.py"), "utf8");
+  const share = Number(/^JUMP_SHARE = ([0-9.]+)$/m.exec(source)?.[1]);
+  expect(share * 100).toBeCloseTo(JUMP_PERCENT, 9);
+});
+
+test("the dialog asks once per change, aborts a stale question and never saves past an error", () => {
+  // The dialog's effects need a DOM, which bun test here has not: these read its source (as taggingQueueGroups does).
+  const source = readFileSync(join(import.meta.dir, "../src/components/SetReorderDialog.tsx"), "utf8");
+  expect(source).toContain("if (setId === null) { setOptions(DEFAULT_REORDER); setProposal(null); setError(null); setLoading(false); }");
+  expect(source).toContain("return () => ask.abort();");
+  expect(source).toContain("api.orderProposal(setId, options, ask.signal)");
+  expect(source).toMatch(/disabled=\{saving \|\| loading \|\| error !== null \|\|/);
+  expect(source).toContain("if (shift !== options.shift)");
 });
 
 test("the new set's suffix is the backend's", () => {
@@ -95,6 +121,25 @@ test("the view shows both orders, marks the moved rows and pins the ends", () =>
   expect(pins.filter(pin => pin.includes('aria-pressed="true"')).length).toBe(2);
   expect(pins.filter(pin => pin.includes(" disabled=\"\"")).length).toBe(2);
   expect(html).not.toContain("Δεν βρέθηκε καλύτερη σειρά");
+});
+
+test("the view says when too few rows were free to move", () => {
+  const held = { ...proposal, order: [0, 1, 2, 3], after: summary(), free_rows: 1 };
+  const html = renderToStaticMarkup(
+    <SetReorderView proposal={held} options={DEFAULT_REORDER} onOptions={noop} loading={false} error={null} />,
+  );
+  expect(html).toContain("Λιγότερα από δύο tracks μένουν ελεύθερα");
+  expect(html).not.toContain("Δεν βρέθηκε καλύτερη σειρά");
+});
+
+test("the new order shows the pins it was made with while a newer question runs", () => {
+  const made = { ...proposal, pinned: [] as number[] };
+  const html = renderToStaticMarkup(
+    <SetReorderView proposal={made} options={{ ...DEFAULT_REORDER, pinned: [20] }} onOptions={noop} loading error={null} />,
+  );
+  const newColumn = html.slice(html.indexOf('aria-label="Νέα σειρά"'));
+  // Only the two ends carry a pin mark in the new order; row 20 is pinned in the options alone.
+  expect((newColumn.match(/aria-label="καρφιτσωμένο"/g) ?? []).length).toBe(2);
 });
 
 test("the view says when nothing is better, and waits without a proposal", () => {

@@ -5,6 +5,7 @@ new set «<title> (νέα σειρά)». The original set, its rows and its save
 """
 from __future__ import annotations
 
+import threading
 import time
 from typing import Literal
 
@@ -16,8 +17,10 @@ from ..db import get_session
 from ..models import DJSet, SetTrack, Track, TrackDJProfile, TrackPairNote
 from ..services import audit, recommender
 from ..services.recommender import effective_bpm, effective_key, fold_bpm, key_fit
+from ..services.library_stamp import library_stamp
 from ..services.set_reorder import (
-    JUMP_SHARE, Options, PairFacts, Problem, improve, summary, tempo_shape, transitions,
+    JUMP_SHARE, SAME_TRACK_PENALTY, Options, PairFacts, Problem, free_positions, improve, summary, tempo_shape,
+    transitions,
 )
 from ..services.musical_key import to_camelot
 from ..services.sql_ids import ids_in
@@ -27,6 +30,13 @@ from .sets import _ordered_tracks
 router = APIRouter(tags=["sets"])
 
 NEW_ORDER_SUFFIX = " (νέα σειρά)"
+
+# The last set's numbers (`build` is most of a 206-row set's wait, and an option change does not change them), kept
+# while no commit reached the library (`library_stamp`); None stamp, nothing is kept. One search at a time: clicks
+# that come faster than a search queue behind it instead of sharing the CPU with it.
+_BUILT: dict[tuple, tuple[tuple, Problem, PairFacts]] = {}
+_BUILT_LOCK = threading.Lock()
+_SEARCH_LOCK = threading.Lock()
 
 
 def _step(a: float | None, b: float | None) -> float | None:
@@ -54,12 +64,18 @@ def build(session: Session, tracks: list[Track], dj: bool = True) -> tuple[Probl
             newest[(note.from_track_id, note.to_track_id)] = note
     pair = [[0.0] * n for _ in range(n)]
     jump = [[False] * n for _ in range(n)]
+    same = [[False] * n for _ in range(n)]
     compatible: list[list[bool | None]] = [[None] * n for _ in range(n)]
     match: list[list[int | None]] = [[None] * n for _ in range(n)]
     step: list[list[float | None]] = [[None] * n for _ in range(n)]
     for i in range(n):
         for j in range(n):
             if i == j:
+                continue
+            if tracks[i].id == tracks[j].id:
+                # A set holding a track twice: its two copies back to back are no transition at all.
+                pair[i][j] = -SAME_TRACK_PENALTY
+                same[i][j] = True
                 continue
             value, _, fit, _ = recommender._score(tracks[j], profiles[j], contexts[i], styles[j])
             status = profiles[j].personal_status if profiles[j] else "unknown"
@@ -76,7 +92,22 @@ def build(session: Session, tracks: list[Track], dj: bool = True) -> tuple[Probl
             jump[i][j] = s is not None and abs(s) > JUMP_SHARE
     bands = [band_of("energy", p.energy if p else None) if dj else None for p in profiles]
     problem = Problem(pair=pair, jump=jump, bands=bands, shape=tempo_shape(bpms))
-    return problem, PairFacts(compatible=compatible, match=match, step=step)
+    return problem, PairFacts(compatible=compatible, match=match, step=step, same=same)
+
+
+def _built(session: Session, set_id: int, links: list[tuple[SetTrack, Track]], dj: bool) -> tuple[Problem, PairFacts]:
+    stamp = library_stamp()
+    key = (set_id, dj, tuple((link.position, tr.id) for link, tr in links))
+    with _BUILT_LOCK:
+        held = _BUILT.get(key)
+        if stamp is not None and held is not None and held[0] == stamp:
+            return held[1], held[2]
+    problem, facts = build(session, [tr for _, tr in links], dj=dj)
+    with _BUILT_LOCK:
+        _BUILT.clear()
+        if stamp is not None:
+            _BUILT[key] = (stamp, problem, facts)
+    return problem, facts
 
 
 def _rows(session: Session, links: list[tuple[SetTrack, Track]]) -> list[dict]:
@@ -87,7 +118,7 @@ def _rows(session: Session, links: list[tuple[SetTrack, Track]]) -> list[dict]:
         prof = session.get(TrackDJProfile, tr.id)
         out.append({
             "row": index, "position": link.position, "track_id": tr.id,
-            "artist": shown[tr.id]["artist"], "title": shown[tr.id]["title"],
+            "artist": shown[tr.id]["artist"], "title": shown[tr.id]["title"], "file_name": tr.file_name,
             "bpm": effective_bpm(tr), "key": to_camelot(effective_key(tr)),
             "energy": prof.energy if prof else None,
         })
@@ -95,25 +126,30 @@ def _rows(session: Session, links: list[tuple[SetTrack, Track]]) -> list[dict]:
 
 
 @router.get("/sets/{set_id}/order-proposal")
-def order_proposal(set_id: int, keep_ends: bool = True, max_shift: int | None = Query(8, ge=1, le=1000),
+def order_proposal(set_id: int, keep_ends: bool = True, max_shift: int = Query(8, ge=1), free: bool = False,
                    pinned: list[int] = Query(default=[]), profile: Literal["dj", "therapy"] = "dj",
                    session: Session = Depends(get_session)):
     """A better order for the set's rows (read-only). `pinned` names rows by their set position; `max_shift` is
-    how many places a row may move (8 by default; as many as the set has rows or more means free)."""
+    how many places a row may move (8 by default), and `free` lets a row move anywhere."""
     if session.get(DJSet, set_id) is None:
         raise HTTPException(404, "set not found")
     started = time.perf_counter()
     links = _ordered_tracks(session, set_id)
-    tracks = [tr for _, tr in links]
-    problem, facts = build(session, tracks, dj=profile == "dj")
+    problem, facts = _built(session, set_id, links, dj=profile == "dj")
+    rows = _rows(session, links)
+    # The search reads nothing more: let the read transaction go before the CPU work.
+    session.close()
     by_position = {link.position: index for index, (link, _) in enumerate(links)}
     options = Options(keep_ends=keep_ends, pinned=frozenset(by_position[p] for p in pinned if p in by_position),
-                      max_shift=None if max_shift is not None and max_shift >= len(links) else max_shift)
-    order = improve(problem, options)
+                      max_shift=None if free or max_shift >= len(links) else max_shift)
+    with _SEARCH_LOCK:
+        order = improve(problem, options)
     original = list(range(len(links)))
     return {
         "set_id": set_id,
-        "rows": _rows(session, links),
+        "rows": rows,
+        "keep_ends": keep_ends,
+        "free_rows": len(free_positions(len(links), options)),
         "order": order,
         "before": summary(original, problem, facts),
         "after": summary(order, problem, facts),
@@ -134,23 +170,31 @@ class OrderSave(BaseModel):
 def save_order(set_id: int, req: OrderSave, session: Session = Depends(get_session)):
     """Saves an order of the set's rows as a NEW set «<title> (νέα σειρά)», with each row's note. The original
     set is never changed."""
-    source = session.get(DJSet, set_id)
-    if source is None:
-        raise HTTPException(404, "set not found")
-    links = {link.position: link for link in session.exec(select(SetTrack).where(SetTrack.set_id == set_id)).all()}
-    positions = req.ordered_positions
-    if (len(positions) != len(links) or set(positions) != set(links) or len(set(positions)) != len(positions)
-            or [links[p].track_id for p in positions] != req.ordered_track_ids):
-        raise HTTPException(409, "Το set άλλαξε. Φόρτωσέ το ξανά πριν αποθηκεύσεις τη νέα σειρά.")
-    copy = DJSet(title=f"{source.title}{NEW_ORDER_SUFFIX}", date=source.date, target_duration=source.target_duration,
-                 target_bpm_arc=source.target_bpm_arc, target_energy_arc=source.target_energy_arc, notes=source.notes)
-    session.add(copy)
-    session.flush()
-    for index, position in enumerate(positions):
-        link = links[position]
-        session.add(SetTrack(set_id=copy.id, position=index, track_id=link.track_id, note=link.note))
-    audit.log(session, "set.reorder_copy", "set", copy.id, before={"set_id": set_id},
-              after={"set_id": copy.id, "track_count": len(positions)}, commit=False)
-    session.commit()
+    try:
+        # Reserve the writer before reading the set, as the set routes do: a write that lands between the check and
+        # the copy then waits its turn instead of failing the save.
+        session.connection().exec_driver_sql("BEGIN IMMEDIATE")
+        source = session.get(DJSet, set_id)
+        if source is None:
+            raise HTTPException(404, "set not found")
+        links = {link.position: link for link in session.exec(select(SetTrack).where(SetTrack.set_id == set_id)).all()}
+        positions = req.ordered_positions
+        if (len(positions) != len(links) or set(positions) != set(links) or len(set(positions)) != len(positions)
+                or [links[p].track_id for p in positions] != req.ordered_track_ids):
+            raise HTTPException(409, "Το set άλλαξε. Φόρτωσέ το ξανά πριν αποθηκεύσεις τη νέα σειρά.")
+        copy = DJSet(title=f"{source.title}{NEW_ORDER_SUFFIX}", date=source.date,
+                     target_duration=source.target_duration, target_bpm_arc=source.target_bpm_arc,
+                     target_energy_arc=source.target_energy_arc, notes=source.notes)
+        session.add(copy)
+        session.flush()
+        for index, position in enumerate(positions):
+            link = links[position]
+            session.add(SetTrack(set_id=copy.id, position=index, track_id=link.track_id, note=link.note))
+        audit.log(session, "set.reorder_copy", "set", copy.id, before={"set_id": set_id},
+                  after={"set_id": copy.id, "track_count": len(positions)}, commit=False)
+        session.commit()
+    except BaseException:
+        session.rollback()
+        raise
     session.refresh(copy)
     return copy.model_dump(mode="json")

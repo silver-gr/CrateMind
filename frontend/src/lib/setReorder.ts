@@ -21,13 +21,14 @@ export const SHIFT_CHOICES: { value: ShiftChoice; label: string }[] = [
   { value: "free", label: "Ελεύθερα" },
 ];
 
-/** What the backend reads as "free": as many places as any set has rows. */
-const FREE_SHIFT = 1000;
+/** A step over this share of the tempo (half or double folded) is a jump. Twin of JUMP_SHARE in services/set_reorder.py. */
+export const JUMP_PERCENT = 4;
 
 export function reorderQuery(options: ReorderOptions, profile: string): string {
   const params = new URLSearchParams();
   params.set("keep_ends", String(options.keepEnds));
-  params.set("max_shift", String(options.shift === "free" ? FREE_SHIFT : Number(options.shift)));
+  if (options.shift === "free") params.set("free", "true");
+  else params.set("max_shift", options.shift);
   for (const position of options.pinned) params.append("pinned", String(position));
   if (profile === "therapy") params.set("profile", "therapy");
   return params.toString();
@@ -39,6 +40,7 @@ export interface ReorderRow {
   track_id: number;
   artist: string | null;
   title: string | null;
+  file_name: string;
   bpm: number | null;
   key: string | null;
   energy: number | null;
@@ -51,6 +53,8 @@ export interface ReorderStep {
   match: number | null;
   bpm_step_pct: number | null;
   jump: boolean;
+  /** Both rows are the same track (a set that holds it twice). */
+  same: boolean;
   score: number;
 }
 
@@ -72,6 +76,9 @@ export interface ReorderSummary {
 export interface OrderProposal {
   set_id: number;
   rows: ReorderRow[];
+  /** The options the proposal was made with: whether the ends stayed, and the rows the search could move. */
+  keep_ends: boolean;
+  free_rows: number;
   /** Row indexes in the proposed order. */
   order: number[];
   before: ReorderSummary;
@@ -111,14 +118,14 @@ export interface StatLine {
 export function statLines(p: Pick<OrderProposal, "before" | "after">): StatLine[] {
   const { before: b, after: a } = p;
   const keyText = (s: ReorderSummary) => (s.key_known ? `${s.key_compatible}/${s.key_known} · ${percent(s.key_share)}` : "—");
-  const matchText = (s: ReorderSummary) => (s.mean_match === null ? "—" : String(Math.round(s.mean_match)));
+  const matchText = (s: ReorderSummary) => (s.mean_match === null ? "—" : `${Math.round(s.mean_match)}%`);
   const cmp = (x: number | null, y: number | null, higher: boolean) =>
     (x === null || y === null || x === y ? null : higher ? y > x : y < x);
   return [
     { id: "keys", label: "Συμβατά keys", before: keyText(b), after: keyText(a), better: cmp(b.key_share, a.key_share, true) },
-    { id: "jumps", label: "Άλματα BPM πάνω από 4%", before: String(b.jumps), after: String(a.jumps), better: cmp(b.jumps, a.jumps, false) },
+    { id: "jumps", label: `Άλματα BPM πάνω από ${JUMP_PERCENT}%`, before: String(b.jumps), after: String(a.jumps), better: cmp(b.jumps, a.jumps, false) },
     {
-      id: "match", label: "Μέσο match", before: matchText(b), after: matchText(a),
+      id: "match", label: "Μέσο ταίριασμα", before: matchText(b), after: matchText(a),
       better: cmp(b.mean_match === null ? null : Math.round(b.mean_match), a.mean_match === null ? null : Math.round(a.mean_match), true),
     },
     {
@@ -136,6 +143,7 @@ export function stepsInto(steps: readonly ReorderStep[]): (ReorderStep | null)[]
 
 /** The step's few words: «συμβατό key» / «σύγκρουση key» and the BPM step when it jumps. */
 export function stepText(step: ReorderStep): string {
+  if (step.same) return "το ίδιο track δύο φορές στη σειρά";
   const key = step.compatible === null ? "key άγνωστο" : step.compatible ? "συμβατό key" : "σύγκρουση key";
   if (step.bpm_step_pct === null) return key;
   const pct = `${step.bpm_step_pct > 0 ? "+" : ""}${step.bpm_step_pct.toLocaleString("el-GR")}%`;
@@ -147,4 +155,15 @@ export const NEW_ORDER_SUFFIX = " (νέα σειρά)";
 
 export function nothingBetter(p: Pick<OrderProposal, "after">): boolean {
   return p.after.moved === 0;
+}
+
+/** Fewer than two rows were free to move (the ends and the pins hold the rest): no order can differ. */
+export function tooFewFree(p: Pick<OrderProposal, "free_rows">): boolean {
+  return p.free_rows < 2;
+}
+
+/** A row's name in the lists: title and artist, or the file's name for an untagged file. */
+export function rowName(row: Pick<ReorderRow, "title" | "artist" | "file_name">): string {
+  if (!row.title) return row.file_name || "Χωρίς τίτλο";
+  return [row.title, row.artist].filter(Boolean).join(" · ");
 }

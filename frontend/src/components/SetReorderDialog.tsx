@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api } from "../lib/api";
 import { apiMessage } from "../lib/facets";
 import { Pin } from "../lib/icons";
 import {
-  DEFAULT_REORDER, SHIFT_CHOICES, moveLabel, moveText, nothingBetter, statLines, stepText, stepsInto,
+  DEFAULT_REORDER, SHIFT_CHOICES, moveLabel, moveText, nothingBetter, rowName, statLines, stepText, stepsInto, tooFewFree,
   type OrderProposal, type ReorderOptions, type ReorderRow, type ReorderStep, type ShiftChoice,
 } from "../lib/setReorder";
 import type { DJSet } from "../lib/types";
@@ -29,20 +29,24 @@ export default function SetReorderDialog({ target, onClose, onSaved }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const request = useRef(0);
   const setId = target?.id ?? null;
 
-  useEffect(() => { if (setId !== null) { setOptions(DEFAULT_REORDER); setProposal(null); } }, [setId]);
+  // Closing forgets the session, so the next opening (of this set or another) starts on the defaults with one request.
+  useEffect(() => {
+    if (setId === null) { setOptions(DEFAULT_REORDER); setProposal(null); setError(null); setLoading(false); }
+  }, [setId]);
 
   useEffect(() => {
     if (setId === null) return;
-    const mine = ++request.current;
+    // A newer question, or the closing, aborts this one: a late answer never lands.
+    const ask = new AbortController();
     setLoading(true);
     setError(null);
-    api.orderProposal(setId, options)
-      .then(answer => { if (mine === request.current) setProposal(answer); })
-      .catch(e => { if (mine === request.current) setError(apiMessage(e)); })
-      .finally(() => { if (mine === request.current) setLoading(false); });
+    api.orderProposal(setId, options, ask.signal)
+      .then(answer => { if (!ask.signal.aborted) setProposal(answer); })
+      .catch(e => { if (!ask.signal.aborted) setError(apiMessage(e)); })
+      .finally(() => { if (!ask.signal.aborted) setLoading(false); });
+    return () => ask.abort();
   }, [setId, options]);
 
   async function save() {
@@ -73,7 +77,7 @@ export default function SetReorderDialog({ target, onClose, onSaved }: Props) {
         <SetReorderView proposal={proposal} options={options} onOptions={setOptions} loading={loading} error={error} />
         <DialogFooter>
           <Button type="button" variant="outline" disabled={saving} onClick={onClose}>Κλείσιμο</Button>
-          <Button type="button" disabled={saving || loading || !proposal || nothingBetter(proposal)} onClick={() => void save()}>
+          <Button type="button" disabled={saving || loading || error !== null || !proposal || nothingBetter(proposal)} onClick={() => void save()}>
             {saving ? "Αποθήκευση…" : "Αποθήκευση ως νέο set"}
           </Button>
         </DialogFooter>
@@ -98,17 +102,20 @@ export function SetReorderView({ proposal, options, onOptions, loading, error }:
   });
   const lastRow = proposal ? proposal.rows.length - 1 : -1;
   const fixed = (row: number) => options.keepEnds && (row === 0 || row === lastRow);
+  // The new order shows what it was made with, not the options a newer question is still computing.
+  const madePinned = new Set(proposal?.pinned ?? []);
+  const madeFixed = (row: number) => !!proposal?.keep_ends && (row === 0 || row === lastRow);
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4" aria-busy={loading || undefined}>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <label className="flex items-center gap-2 text-sm text-cm-text">
-          <Switch checked={options.keepEnds} onCheckedChange={keepEnds => onOptions({ ...options, keepEnds })} />
+          <Switch checked={options.keepEnds} onCheckedChange={keepEnds => { if (keepEnds !== options.keepEnds) onOptions({ ...options, keepEnds }); }} />
           Πρώτο και τελευταίο track στη θέση τους
         </label>
         <div className="flex items-center gap-2 text-sm text-cm-text">
           <span>Μετακίνηση έως</span>
           <ChoiceSwitch<ShiftChoice> ariaLabel="Μετακίνηση έως" value={options.shift} options={SHIFT_CHOICES}
-            onChange={shift => onOptions({ ...options, shift })} />
+            onChange={shift => { if (shift !== options.shift) onOptions({ ...options, shift }); }} />
         </div>
         <p className="text-xs text-cm-faint">Η καρφίτσα κρατά ένα track στη θέση του.</p>
       </div>
@@ -133,13 +140,17 @@ export function SetReorderView({ proposal, options, onOptions, loading, error }:
                 ))}
               </dl>
               {nothingBetter(proposal) && (
-                <p role="status" className="text-sm text-cm-muted">Δεν βρέθηκε καλύτερη σειρά με αυτές τις επιλογές: το set μένει όπως είναι.</p>
+                <p role="status" className="text-sm text-cm-muted">
+                  {tooFewFree(proposal)
+                    ? "Λιγότερα από δύο tracks μένουν ελεύθερα να μετακινηθούν: ξεκαρφίτσωσε κάποιο ή άφησε ελεύθερα το πρώτο και το τελευταίο."
+                    : "Δεν βρέθηκε καλύτερη σειρά με αυτές τις επιλογές: το set μένει όπως είναι."}
+                </p>
               )}
               <div className={`grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto md:grid-cols-2 ${loading ? "opacity-60" : ""}`}>
                 <OrderColumn head="Τώρα" rows={proposal.rows} order={proposal.rows.map(r => r.row)}
                   steps={stepsInto(proposal.transitions_before)} pinned={pinned} fixed={fixed} onPin={togglePin} />
                 <OrderColumn head="Νέα σειρά" rows={proposal.rows} order={proposal.order}
-                  steps={stepsInto(proposal.transitions_after)} pinned={pinned} fixed={fixed} showMoves />
+                  steps={stepsInto(proposal.transitions_after)} pinned={madePinned} fixed={madeFixed} showMoves />
               </div>
             </>
           )}
@@ -168,7 +179,7 @@ function OrderColumn({ head, rows, order, steps, pinned, fixed, onPin, showMoves
           const step = steps[at];
           const held = pinned.has(row.position) || fixed(index);
           const move = showMoves ? moveLabel(index, at) : null;
-          const name = [row.title || "Χωρίς τίτλο", row.artist].filter(Boolean).join(" · ");
+          const name = rowName(row);
           return (
             <li key={`${index}`} className={`flex items-center gap-2 px-2 py-1.5 ${move ? "bg-cm-cyan/[0.05]" : ""}`} data-row={index} data-moved={move ? "" : undefined}>
               <span className="w-6 shrink-0 text-right font-mono text-2xs tabular-nums text-cm-faint">{at + 1}</span>

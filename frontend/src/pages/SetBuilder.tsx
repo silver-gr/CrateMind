@@ -850,7 +850,7 @@ export default function SetBuilder() {
     mix: { running: setMix !== "idle", disabled: mixDisabled, toggle: toggleSetMix },
     markPlayed: { disabled: setId === null, run: () => void markPlayed() },
     improveOrder: libraryProfile === "dj" ? {
-      disabled: setId === null || loadedSetId !== setId || savingOrder || rows.length < 3,
+      disabled: setId === null || loadedSetId !== setId || savingOrder || rows.length < 4,
       run: () => { if (setId !== null) setReordering({ id: setId, title: sets.find(set => set.id === setId)?.title ?? "" }); },
     } : undefined,
     exportAs: fmt => void doExport(fmt),
