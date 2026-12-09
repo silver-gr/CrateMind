@@ -6,10 +6,11 @@ import { CommandRow } from "../src/components/PaletteRow";
 import {
   PALETTE_COMMANDS, RECENT_MAX, REASONS, commandFromKey, commandKey, deckReason, describeCommand, loadReason,
   matchTracks, needsServerSearch, nextInSet, nextPlan, parseCommands, parseRecent, pushRecent, ratingTarget, shownValues,
-  commandAction, namesAPage, type PaletteCommand, type PaletteDeck, type PaletteWorld,
+  commandAction, namesAPage, completeCommand, paletteEntries, alreadyHolds, addSetReason, type PaletteCommand, type PaletteDeck, type PaletteWorld,
 } from "../src/lib/paletteCommands";
 import { runAddToSet, runCommand, runLoad, runNext, type PaletteIo } from "../src/lib/paletteRun";
 import { MIN_NEEDLE, trackEntries } from "../src/lib/searchSuggest";
+import { DECK_REASONS, deckControlReasons } from "../src/lib/menus/deckMenu";
 import type { Profile, Track } from "../src/lib/types";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -35,7 +36,7 @@ describe("tracks: matched in memory, accent- and case-insensitive", () => {
     track("Storm", "Ριζά"),
     track("Αέρας", "Ψηλά Βουνά"),
   ];
-  const entries = trackEntries(rows)!;
+  const entries = paletteEntries(rows)!;
   const titles = (text: string) => matchTracks(text, entries).map(entry => entry.title);
 
   test("Greek without accents, in capitals, finds the accented title and the accented artist", () => {
@@ -62,6 +63,17 @@ describe("tracks: matched in memory, accent- and case-insensitive", () => {
     expect(matchTracks("storm", null)).toEqual([]);
   });
 
+  test("every copy is offered, a present one before a missing one; a row without a title by its file name", () => {
+    const old = track("Twin", "Same", { missing: true });
+    const kept = track("Twin", "Same");
+    const untitled = track("", "", { file_name: "loose-file.wav" });
+    const own = paletteEntries([old, kept, untitled])!;
+    expect(matchTracks("twin", own).map(entry => entry.id)).toEqual([kept.id, old.id]);
+    expect(matchTracks("loose", own).map(entry => entry.id)).toEqual([untitled.id]);
+    // The Library's suggestions keep one per name (the lowest id): the palette must not use them.
+    expect(trackEntries([old, kept])!.map(entry => entry.id)).toEqual([old.id]);
+  });
+
   test("the Library's search language goes to the server, as the palette always sent it", () => {
     expect(needsServerSearch("energy:7-9")).toBe(true);
     expect(needsServerSearch('"night rider"')).toBe(true);
@@ -72,7 +84,7 @@ describe("tracks: matched in memory, accent- and case-insensitive", () => {
 
   test("cost: 5,000 tracks, one keystroke well under a frame", () => {
     const many = Array.from({ length: 5000 }, (_, i) => track(`Title ${i} Αστέρι ${i % 97}`, `Artist ${i % 400} Ωκεανός`));
-    const index = trackEntries(many)!;
+    const index = paletteEntries(many)!;
     const times: number[] = [];
     for (const text of ["ar", "art 12", "αστερ", "ωκεαν 3", "title 49"]) {
       const start = performance.now();
@@ -124,6 +136,17 @@ describe("commands: typed in Greek or English, partial words expand", () => {
     expect(keys("επόμενο")).toEqual(["next"]);
     expect(keys("next")).toEqual(["next"]);
     expect(keys("sync 4")).toEqual([]); // a deck command takes no number
+  });
+
+  test("only a command typed in full takes a plain Enter", () => {
+    const full = (text: string) => completeCommand(text, "dj");
+    for (const text of ["ενέργεια 4", "energy ωθηση b", "κατάσταση εγκ", "ρόλος γέφυρα", "sync A", "loop b", "eject B", "επόμενο", "next", "επόμενο από το set", "εν 4"]) {
+      expect(full(text)).not.toBeNull();
+    }
+    // A verb alone, a deck command without its letter, a partial word: none (so «ενέργεια» still opens the energy maps).
+    for (const text of ["ενέργεια", "energy", "κατάσταση", "status", "ρόλος", "σκοτάδι", "αφαίρεση", "eject", "sync", "loop", "εν", "συ", "με", "επ", "lo", "ne", "ενέργεια A", "κατάσταση α"]) {
+      expect(full(text)).toBeNull();
+    }
   });
 
   test("screen names start no command, so navigation stays as it was", () => {
@@ -189,6 +212,8 @@ describe("the track a rating writes to", () => {
     expect(view).toEqual({ label: "Ενέργεια: ώθηση", detail: "Deck A (παίζει): Four – Rated · ενέργεια ροή → ώθηση", reason: null });
     const same = describeCommand({ kind: "rate", scale: "energy", band: 3, deck: null }, world({ decks: { A: idle(rated), B: idle() } }));
     expect(same.detail).toEndWith("το έχει ήδη");
+    expect(alreadyHolds({ kind: "rate", scale: "energy", band: 3, deck: null }, rated, "dj")).toBe(true);
+    expect(alreadyHolds({ kind: "rate", scale: "energy", band: 4, deck: null }, rated, "dj")).toBe(false);
   });
 
   test("shown values go with the write only when the track carries them (so «Αναίρεση» restores what was there)", () => {
@@ -223,6 +248,24 @@ describe("guards: never onto a playing deck, never under a transition or a set m
     expect(deckReason(world({ decks: { ...both, B: idle(b, { ready: false }) } }), "loop", "B")).toBe(REASONS.loading);
     expect(deckReason(world({ decks: both, mixRunning: true }), "eject", "B")).toBe(REASONS.mix);
     expect(deckReason(world(), "loop", "A")).toBe("το Deck A είναι άδειο");
+    // Sync needs the engine, as the deck's own button does; turning a lock off always can.
+    expect(deckReason(world({ decks: { ...both, B: idle(b, { onEngine: false }) } }), "sync", "B")).toBe(REASONS.reload);
+    expect(deckReason(world({ decks: { A: idle(a), B: idle() }, syncLock: "A" }), "sync", "A")).toBeNull();
+  });
+
+  test("the deck menu's words and rule (lib/menus/deckMenu.ts)", () => {
+    for (const [key, text] of Object.entries(DECK_REASONS)) expect(REASONS[key as keyof typeof DECK_REASONS]).toBe(text);
+    const a2 = track("Alpha2", "One");
+    for (const onEngine of [true, false]) for (const ready of [true, false]) for (const owned of [true, false]) {
+      const w = world({ decks: { A: idle(a2, { onEngine, ready, owned }), B: idle(b) } });
+      expect(deckReason(w, "loop", "A")).toBe(deckControlReasons({ onEngine, ready }, owned).loop);
+    }
+  });
+
+  test("sync says whether it turns the lock on or off", () => {
+    const both = { A: idle(a), B: idle(b) };
+    expect(describeCommand({ kind: "sync", deck: "A" }, world({ decks: both })).detail).toStartWith("Ταιριάζει το tempo του Deck A");
+    expect(describeCommand({ kind: "sync", deck: "A" }, world({ decks: both, syncLock: "A" })).detail).toStartWith("Sync ανενεργό");
   });
 
   test("a refused command is shown with its reason", () => {
@@ -237,8 +280,15 @@ describe("next track from the set", () => {
   test("the decks decide where it goes", () => {
     expect(nextPlan(world())).toEqual({ deck: "A", after: null });
     expect(nextPlan(world({ decks: { A: idle(a, { playing: true }), B: idle() } }))).toEqual({ deck: "B", after: a });
-    expect(nextPlan(world({ decks: { A: idle(), B: idle(a) }, twoDeck: false }))).toEqual({ reason: REASONS.twoDeck });
+    // One deck shown: the next track goes to the other deck, as the palette's own loads may.
+    expect(nextPlan(world({ decks: { A: idle(a, { playing: true }), B: idle() }, twoDeck: false }))).toEqual({ deck: "B", after: a });
     expect(nextPlan(world({ decks: { A: idle(a, { playing: true }), B: idle(null, { owned: true }) } }))).toEqual({ reason: REASONS.transition });
+  });
+  test("the row names a track it would replace on the other deck", () => {
+    const b2 = track("Cued", "Two");
+    const set = { id: 1, title: "Friday", from: "active" as const };
+    const view = describeCommand({ kind: "next" }, world({ decks: { A: idle(a, { playing: true }), B: idle(b2) }, set }));
+    expect(view.detail).toEndWith("αντί για «Cued»");
   });
   test("the row after the track, the first row, the end, a track not in the set", () => {
     expect(nextInSet([5, 6, 7], 6)).toBe(7);
@@ -321,6 +371,18 @@ describe("running: through the app's own paths, with the guards read again at th
     expect(again.calls.map(call => call[0])).toEqual(["info"]);
     const noSet = fakeIo();
     expect(await runAddToSet(a, world(), noSet.io)).toBe(false);
+    // The set opened last in «Χτίσιμο set» is read by «επόμενο», never written by «Προσθήκη στο set».
+    const last = { id: 4, title: null, from: "last" as const };
+    expect(addSetReason(world({ set: last }))).toBe(REASONS.noSet);
+    const lastIo = fakeIo([a]);
+    expect(await runAddToSet(b, world({ set: last }), lastIo.io)).toBe(false);
+    expect(lastIo.calls.map(call => call[0])).toEqual(["info"]);
+  });
+
+  test("a rating the track already holds (same band) writes nothing, as its row said", async () => {
+    const { io, calls } = fakeIo();
+    await runCommand({ kind: "rate", scale: "energy", band: 1, deck: "A" }, world({ decks: { A: idle(a), B: idle() } }), io);
+    expect(calls.map(call => call[0])).toEqual(["info"]);
   });
 });
 
@@ -359,10 +421,21 @@ describe("rows and wiring", () => {
     expect(palette).toContain('new CustomEvent<DeckCommand>("cratemind:deck"');
     expect(palette).toContain("load(deck, track, { play: false, ifIdle: true })");
     expect(palette).toContain("blankList()?.rows");
-    expect(palette).toContain("trackEntries(rows)");
+    expect(palette).toContain("paletteEntries(rows)");
+    expect(palette).not.toContain("trackEntries(");
     // The blank list is never fetched for the palette.
     expect(palette).not.toMatch(/listTracks\(""/);
     expect(palette).not.toContain("beginBlankFetch");
+  });
+
+  test("each opening starts on cmdk's first row; matched rows keep the palette's order", () => {
+    const palette = read("../src/components/CommandPalette.tsx");
+    // A highlight left from the last opening would match no row, and Enter would do nothing.
+    expect(palette).toContain('setHighlighted(""); }');
+    expect(palette).toContain("filter: paletteFilter");
+    expect(palette).not.toContain("useEffect(() => { if (firstRow)");
+    // Back from a track's actions gives the typed text back.
+    expect(palette).toContain("setSearch(before)");
   });
 
   test("Enter on a track opens it in the Library, which reads ?track= and drops it", () => {

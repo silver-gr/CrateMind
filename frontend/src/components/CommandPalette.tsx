@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { defaultFilter } from "cmdk";
 import { toast } from "sonner";
 import { api } from "../lib/api";
 import { deckIsPlaying, usePlayer, useTwoDeck, type DeckId } from "../lib/player";
@@ -35,17 +36,18 @@ import { Kbd, Keys } from "./ui/KeyboardHint";
 import { isMacPlatform, openSettings, openSettingsHref } from "../lib/settingsWindow";
 import { SETTINGS_SECTIONS } from "../lib/settingsSections";
 import { blankList } from "../lib/libraryListCache";
-import { trackEntries } from "../lib/searchSuggest";
 import { writeRating } from "../lib/fastRating";
 import { getActiveSet } from "../lib/activeSet";
 import { getOpenTrack } from "../lib/openTrack";
 import { lastPlayingDeck } from "../lib/lastPlayingDeck";
 import { deckTransportOf, transportOwnerOf } from "../lib/mix/deckTransport";
 import { getMixSession, useMixStatus } from "../lib/mix/mixSession";
+import { useSyncLock } from "../lib/mixer";
 import type { DeckCommand } from "../lib/midi";
 import {
-  PALETTE_TRACKS, REASONS, RECENT_KEY, changeText, commandAction, commandFromKey, commandKey, commandLabel, describeCommand,
-  loadReason, matchTracks, namesAPage, needsServerSearch, parseCommands, parseRecent, pushRecent, rowsById, shownValues, trackLine,
+  PALETTE_TRACKS, REASONS, RECENT_KEY, addSetReason, alreadyHolds, changeText, commandAction, commandFromKey, commandKey, commandLabel,
+  completeCommand, describeCommand, loadReason, matchTracks, namesAPage, needsServerSearch, paletteEntries, parseCommands, parseRecent,
+  pushRecent, rowsById, shownValues, trackLine,
   type PaletteCommand, type PaletteWorld,
 } from "../lib/paletteCommands";
 import { CommandRow } from "./PaletteRow";
@@ -207,6 +209,18 @@ const commandIcon = (command: PaletteCommand) =>
 /** The names of the palette's rows that are pages but not in NAV (see `namesAPage`). */
 const EXTRA_PAGE_NAMES = [["Σχετικά με το CrateMind"], ["Πρώτα βήματα", "βοήθεια", "οδηγός"], ["Λεξικό όρων"], ["Σάρωση για νέα μουσική", "scan"], ["Επιλογή φόντου", "φόντο"], ["Ρυθμίσεις", "settings"]];
 
+/** A command row's value in the list: `cmd:` and its key, so the palette's filter can tell it from a page row. */
+const COMMAND_VALUE = "cmd:";
+
+/**
+ * cmdk's filter for the palette: the track and command rows are matched already (matchTracks, parseCommands), so each
+ * scores the same and keeps the order the palette gave it; a score cmdk computed against an earlier search would
+ * otherwise reorder them. Every other row is filtered as cmdk always did.
+ */
+function paletteFilter(value: string, search: string, keywords?: string[]): number {
+  return TRACK_VALUE.test(value) || value.startsWith(COMMAND_VALUE) ? 1 : defaultFilter(value, search, keywords);
+}
+
 const readRecent = (): string[] => { try { return parseRecent(preferenceStorage.getItem(RECENT_KEY)); } catch { return []; } };
 
 /**
@@ -227,10 +241,15 @@ export default function CommandPalette() {
   const { load, eject, slots } = usePlayer();
   const twoDeck = useTwoDeck();
   useMixStatus(); // the rows' guards follow a set mix starting or stopping
+  const syncLock = useSyncLock(); // and «sync» says whether it turns the lock on or off
   const size = usePaletteHeight(open);
   const [theme, setTheme] = useTheme();
   const [search, setSearch] = useState("");
   const [page, setPage] = useState<Track | null>(null);
+  /** The text typed before Tab opened a track's actions, given back on the way back to the list. */
+  const [before, setBefore] = useState("");
+  /** The highlight was moved by the arrows or the pointer since the text last changed (see `onInputKey`'s Enter). */
+  const moved = useRef(false);
   const [highlighted, setHighlighted] = useState("");
   const [recent, setRecent] = useState<string[]>([]);
   const [found, setFound] = useState<{ text: string; tracks: Track[] }>({ text: "", tracks: [] });
@@ -240,26 +259,31 @@ export default function CommandPalette() {
   // for this). Without that list, or for the Library's search language (a field, a negation, quotes), the typed text is
   // sent once to the search after typing stops, as the palette always did.
   const rows = open ? blankList()?.rows ?? null : null;
-  const entries = useMemo(() => trackEntries(rows), [rows]);
+  const entries = useMemo(() => paletteEntries(rows), [rows]);
   const local = entries !== null && !needsServerSearch(searchText);
-  const tracks: Track[] = !open || page || searchText.length < 2 ? []
-    : local ? matchTracks(searchText, entries).map(entry => rowsById(rows!).get(entry.id)).filter((row): row is Track => !!row)
-      : found.text === searchText ? found.tracks : [];
+  const matched: Track[] = !open || page || searchText.length < 2 || !local ? []
+    : matchTracks(searchText, entries).map(entry => rowsById(rows!).get(entry.id)).filter((row): row is Track => !!row);
+  // Nothing in the shown titles and artists: the search (album, file name, comment, a stored spelling) is asked once.
+  const ask = !local || matched.length === 0;
+  const tracks: Track[] = matched.length > 0 ? matched : found.text === searchText ? found.tracks : [];
 
   useEffect(() => {
-    if (!open || page || local || searchText.length < 2) return;
+    if (!open || page || !ask || searchText.length < 2) return;
     let current = true;
     const timer = window.setTimeout(() => {
       api.listTracks(searchText, PALETTE_TRACKS).then(rows => { if (current) setFound({ text: searchText, tracks: rows }); }).catch(() => {});
     }, 200);
     return () => { current = false; window.clearTimeout(timer); };
-  }, [open, page, local, searchText]);
+  }, [open, page, ask, searchText]);
 
   // The palette stays mounted, so every way of closing it starts the next ⌘K empty, on its first list.
   useEffect(() => {
     if (open) setRecent(readRecent());
-    else { setSearch(""); setPage(null); }
+    else { setSearch(""); setPage(null); setBefore(""); setHighlighted(""); }
   }, [open]);
+
+  // A new text starts with cmdk's first row highlighted, not one the arrows chose for the earlier text.
+  useEffect(() => { moved.current = false; }, [searchText, page]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -293,6 +317,7 @@ export default function CommandPalette() {
       mixRunning: mix.mode === "set" && mix.status !== "idle" && mix.status !== "stopping",
       decks: { A: deck("A"), B: deck("B") },
       lastPlaying: lastPlayingDeck(),
+      syncLock,
       openTrack: getOpenTrack(),
       set: active ? { id: active.id, title: active.title, from: "active" } : last !== null ? { id: last, title: null, from: "last" } : null,
     };
@@ -358,6 +383,7 @@ export default function CommandPalette() {
   function rateTrack(track: Track, cmd: PaletteCommand) {
     setOpen(false);
     const action = commandAction(cmd, profile);
+    if (action && alreadyHolds(cmd, track, profile)) { toast(`Το «${track.title || track.file_name}» το έχει ήδη. Δεν γράφτηκε τίποτα.`); return; }
     if (action) void writeRating(action, { id: track.id, title: track.title || track.file_name }, shownValues(track, action), profile);
   }
 
@@ -368,33 +394,45 @@ export default function CommandPalette() {
     return id ? tracks.find(track => track.id === Number(id)) ?? null : null;
   };
 
+  function back() {
+    setPage(null);
+    setSearch(before);
+  }
+
   function onInputKey(e: ReactKeyboardEvent<HTMLInputElement>) {
     if (e.nativeEvent.isComposing) return;
-    if (page && e.key === "Backspace" && search === "") { e.preventDefault(); setPage(null); return; }
+    if (["ArrowDown", "ArrowUp", "Home", "End", "PageDown", "PageUp"].includes(e.key) || (e.ctrlKey && ["n", "j", "p", "k"].includes(e.key))) moved.current = true;
+    // A command still missing its value (or deck letter) never runs on a plain Enter: the arrows or a click choose it.
+    if (e.key === "Enter" && enterHeld) { e.preventDefault(); return; }
+    if (page && e.key === "Backspace" && search === "") { e.preventDefault(); back(); return; }
     const track = keyTrack();
     if (!track) return;
     const plainAlt = e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey;
     // ⌥1 / ⌥2 / ⌥S by the physical key: on a Mac, Option + 1 types «¡».
     if (plainAlt && (e.code === "Digit1" || e.code === "Digit2")) { e.preventDefault(); loadOn(e.code === "Digit1" ? "A" : "B", track); return; }
     if (plainAlt && e.code === "KeyS") { e.preventDefault(); addToSet(track); return; }
-    if (!page && e.key === "Tab" && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey) { e.preventDefault(); setPage(track); setSearch(""); }
+    if (!page && e.key === "Tab" && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey) { e.preventDefault(); setBefore(search); setPage(track); setSearch(""); }
   }
 
   function onEscape(event: KeyboardEvent) {
     // In a track's action list, Escape with an empty field goes back to the list; with text it empties the field.
-    if (page && search === "") { event.preventDefault(); setPage(null); }
+    if (page && search === "") { event.preventDefault(); back(); }
   }
 
   const commands = world && !page ? parseCommands(searchText, profile) : [];
-  // Pages first when the text names one (so «sets» still goes to Sets), else the tracks; a command always first.
-  const pagesFirst = tracks.length === 0 || namesAPage(searchText, [
+  const complete = world && !page ? completeCommand(searchText, profile) !== null : false;
+  const namesPage = namesAPage(searchText, [
     ...nav.map(n => [n.label, ...("keywords" in n && n.keywords ? n.keywords : [])]),
     ...EXTRA_PAGE_NAMES, ...SETTINGS_SECTIONS.map(section => [section.label]), ...presets.map(p => [p.label]),
   ]);
-  const ready = world ? commands.find(cmd => describeCommand(cmd, world).reason === null) : undefined;
-  const firstRow = ready ? `${searchText} ${commandKey(ready)}` : !pagesFirst ? `track-${tracks[0].id}` : null;
-  // cmdk picks its first row before the matched rows mount, so the row Enter should act on is chosen here.
-  useEffect(() => { if (firstRow) setHighlighted(firstRow); }, [firstRow]);
+  // cmdk highlights the first row in the list, so the order of the groups below is what Enter acts on. Pages first
+  // when the text names one (so «sets» still goes to Sets), else the tracks. A command typed in full stands before
+  // both. A verb alone or a partial word stands after them when the text names a page or a track (so «ενέργεια» still
+  // opens the energy maps and a name being typed its track), else first; either way a plain Enter never runs it
+  // (`enterHeld`).
+  const pagesFirst = tracks.length === 0 || namesPage;
+  const commandsFirst = complete || (!namesPage && tracks.length === 0);
+  const enterHeld = !complete && !moved.current && highlighted.startsWith(COMMAND_VALUE);
   const recentRows = world && !page && searchText === "" ? recent.map(key => recentRow(key)).filter(row => row !== null) : [];
   const alt = isMacPlatform() ? "⌥" : "Alt+";
   const footerTrack = open ? keyTrack() : null;
@@ -434,7 +472,7 @@ export default function CommandPalette() {
           view={{ label: `Φόρτωση στο Deck ${deck}`, detail: reason ?? `Cued, χωρίς αναπαραγωγή · ${alt}${deck === "A" ? 1 : 2}`, reason }} />
       );
     });
-    const setName = world.set ? (world.set.title ? `«${world.set.title}»` : "το set που άνοιξες τελευταίο") : null;
+    const setReason = addSetReason(world);
     const ratings: PaletteCommand[] = profile === "dj"
       ? [...parseCommands("ενέργεια", profile), ...parseCommands("σκοτάδι", profile), ...parseCommands("μελωδία", profile), ...parseCommands("κατάσταση", profile), ...parseCommands("ρόλος", profile)]
       : parseCommands("κατάσταση", profile);
@@ -445,7 +483,7 @@ export default function CommandPalette() {
             view={{ label: "Άνοιγμα στα Αρχεία", detail: "Το track στην καρτέλα «Track» των Αρχείων", reason: null }} />
           {loads}
           <CommandRow value="Προσθήκη στο set" icon={ListPlus} onSelect={() => addToSet(track)}
-            view={{ label: "Προσθήκη στο set", detail: setName ? `Στο τέλος του ${setName} · ${alt}S` : REASONS.noSet, reason: setName ? null : REASONS.noSet }} />
+            view={{ label: "Προσθήκη στο set", detail: setReason ?? `Στο τέλος του «${world.set!.title}» · ${alt}S`, reason: setReason }} />
         </CommandGroup>
         <CommandGroup heading="Βαθμολογία">
           {ratings.map(cmd => (
@@ -456,6 +494,16 @@ export default function CommandPalette() {
       </>
     );
   };
+
+  const commandGroup = commands.length > 0 && world && (
+    <CommandGroup heading="Εντολές" forceMount>
+      {commands.map(cmd => (
+        // forceMount: parsed already (`paletteFilter` keeps their order).
+        <CommandRow key={commandKey(cmd)} value={`${COMMAND_VALUE}${commandKey(cmd)}`} force
+          view={describeCommand(cmd, world)} icon={commandIcon(cmd)} onSelect={() => command(cmd)} />
+      ))}
+    </CommandGroup>
+  );
 
   const trackGroup = tracks.length > 0 && (
     <CommandGroup heading="Tracks" forceMount>
@@ -480,12 +528,12 @@ export default function CommandPalette() {
       // transition-none: the content's duration-240 would otherwise animate every height step of a drag.
       className="flex flex-col transition-none"
       style={size.frame && size.height !== null ? { top: size.frame.top, height: size.height } : undefined}
-      commandProps={{ value: highlighted, onValueChange: setHighlighted }}
+      commandProps={{ value: highlighted, onValueChange: setHighlighted, filter: paletteFilter }}
       onEscapeKeyDown={onEscape}
     >
       {page && (
         <div className="flex items-center gap-2 border-b border-cm-border px-3 py-2 text-xs text-cm-muted">
-          <button type="button" onClick={() => { setPage(null); setSearch(""); }} aria-label="Πίσω στη λίστα"
+          <button type="button" onClick={back} aria-label="Πίσω στη λίστα"
             className="inline-flex h-6 w-6 items-center justify-center rounded-md hover:bg-cm-contrast/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan">
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -495,7 +543,7 @@ export default function CommandPalette() {
       )}
       <CommandInput placeholder={page ? "Τι να γίνει με αυτό το track;" : "Σελίδα, track ή εντολή: «ενέργεια 4», «sync A», «επόμενο»…"}
         value={search} onValueChange={setSearch} onKeyDown={onInputKey} />
-      <CommandList className="max-h-none min-h-0 flex-1">
+      <CommandList className="max-h-none min-h-0 flex-1" onPointerMove={() => { moved.current = true; }}>
         {page ? trackActions(page) : (
           <>
             {tracks.length === 0 && commands.length === 0 && <CommandEmpty>Κανένα αποτέλεσμα.</CommandEmpty>}
@@ -505,15 +553,7 @@ export default function CommandPalette() {
                 <CommandSeparator />
               </>
             )}
-            {commands.length > 0 && world && (
-              <CommandGroup heading="Εντολές" forceMount>
-                {commands.map(cmd => (
-                  // forceMount: parsed already. The group stands first and its first row is highlighted (`firstRow`).
-                  <CommandRow key={commandKey(cmd)} value={`${searchText} ${commandKey(cmd)}`} keywords={[searchText]} force
-                    view={describeCommand(cmd, world)} icon={commandIcon(cmd)} onSelect={() => command(cmd)} />
-                ))}
-              </CommandGroup>
-            )}
+            {commandsFirst && commandGroup}
             {!pagesFirst && trackGroup}
             <CommandGroup heading="Πλοήγηση">
               {nav.map((n) => (
@@ -579,6 +619,7 @@ export default function CommandPalette() {
                 </CommandItem>
               ))}
             </CommandGroup>
+            {!commandsFirst && commandGroup}
             {pagesFirst && trackGroup}
           </>
         )}
@@ -595,6 +636,8 @@ export default function CommandPalette() {
               ? <span className="inline-flex items-center gap-1"><Kbd>⌫</Kbd> πίσω</span>
               : <span className="inline-flex items-center gap-1"><Kbd>Tab</Kbd> ενέργειες</span>}
           </>
+        ) : enterHeld ? (
+          <span className="inline-flex items-center gap-1"><Kbd>↵</Kbd> γράψε την τιμή ή το deck, ή διάλεξε με <Kbd>↑↓</Kbd></span>
         ) : (
           <span className="inline-flex items-center gap-1"><Kbd>↵</Kbd> άνοιγμα</span>
         )}

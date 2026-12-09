@@ -6,7 +6,7 @@
  * player.
  */
 import {
-  commandAction, deckReason, loadReason, nextInSet, nextPlan, ratingTarget, shownValues, trackLine,
+  addSetReason, alreadyHolds, commandAction, deckReason, loadReason, nextInSet, nextPlan, ratingTarget, shownValues, trackLine,
   type DeckId, type PaletteCommand, type PaletteWorld,
 } from "./paletteCommands";
 import type { TagKeyAction } from "./tagKeys";
@@ -40,6 +40,7 @@ export async function runCommand(command: PaletteCommand, world: PaletteWorld, i
   if (command.kind === "rate" || command.kind === "status" || command.kind === "role") {
     const target = ratingTarget(world, command.deck);
     if ("reason" in target) { io.toast.info(`Δεν γράφτηκε τίποτα: ${target.reason}.`); return false; }
+    if (alreadyHolds(command, target.track, world.profile)) { io.toast.info(`Το «${titleOf(target.track)}» το έχει ήδη. Δεν γράφτηκε τίποτα.`); return false; }
     const action = commandAction(command, world.profile)!;
     return io.write(action, { id: target.track.id, title: titleOf(target.track) }, shownValues(target.track, action));
   }
@@ -71,9 +72,9 @@ export async function runNext(world: PaletteWorld, io: PaletteIo): Promise<boole
   return runLoad(plan.deck, track, world, io);
 }
 
-/** Adds `track` to the end of the set «επόμενο από το set» reads, unless it is already in it (Shift + pad 6's rule). */
+/** Adds `track` to the end of the Library's «Ενεργό set», unless it is already in it (Shift + pad 6's rule). */
 export async function runAddToSet(track: Track, world: PaletteWorld, io: PaletteIo): Promise<boolean> {
-  if (!world.set) { io.toast.info("Διάλεξε πρώτα «Ενεργό set» στα Αρχεία ή άνοιξε ένα set στο «Χτίσιμο set». Δεν γράφτηκε τίποτα."); return false; }
+  if (addSetReason(world) || !world.set) { io.toast.info("Διάλεξε πρώτα «Ενεργό set» στα Αρχεία. Δεν γράφτηκε τίποτα."); return false; }
   try {
     const set = await io.readSet(world.set.id);
     if (set.tracks.some(row => row.id === track.id)) { io.toast.info(`Το «${titleOf(track)}» υπάρχει ήδη στο «${set.title}». Δεν προστέθηκε ξανά.`); return false; }

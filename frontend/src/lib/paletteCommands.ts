@@ -16,6 +16,7 @@ import { bestMatch, looseFold, MIN_NEEDLE, type TrackEntry } from "./searchSugge
 import { BANDS, ROLE_LABEL, ROLE_VALUES, bandOf, type BandScale, type RoleValue } from "./tasteProfile";
 import { bandAction, roleAction, writeLabel, type TagKeyAction } from "./tagKeys";
 import { statusAction } from "./fastRating";
+import { DECK_REASONS, deckControlReasons } from "./menus/deckMenu";
 import type { Profile, Track } from "./types";
 
 export type DeckId = "A" | "B";
@@ -31,18 +32,41 @@ export const RECENT_KEY = "cratemind:palette-recent";
 
 // --- tracks -----------------------------------------------------------------------------------------------------
 
-type TrackHit = { entry: TrackEntry; best: number; sum: number; title: number };
+/** One Library row as the palette matches it: every row, copies included (the palette acts on one id, so a present
+ *  copy must never hide behind a missing one with the same name), and a row without a title by its file name. */
+export type PaletteEntry = TrackEntry & { missing: boolean };
+
+const paletteMemo = new WeakMap<readonly Track[], readonly PaletteEntry[]>();
+
+/** The Library rows as palette entries, in the list's order. Built once per rows array. */
+export function paletteEntries(rows: readonly Track[] | null): readonly PaletteEntry[] | null {
+  if (!rows) return null;
+  const known = paletteMemo.get(rows);
+  if (known) return known;
+  const out: PaletteEntry[] = [];
+  for (const row of rows) {
+    const title = ((row.title ?? "").trim() || (row.file_name ?? "").trim());
+    const loose = looseFold(title);
+    if (!loose) continue;
+    const artist = (row.artist ?? "").trim();
+    out.push({ id: row.id, title, artist, loose, by: looseFold(artist), missing: !!row.missing });
+  }
+  paletteMemo.set(rows, out);
+  return out;
+}
+
+type TrackHit<E> = { entry: E; best: number; sum: number; title: number };
 
 /**
  * The tracks whose title and artist hold every typed word (each word at the start of the text, at the start of a
  * word, or inside one), best first: the whole phrase at the start of the title or the artist, then words that start
  * words, then the title's order. At most `limit`.
  */
-export function matchTracks(text: string, entries: readonly TrackEntry[] | null, limit = PALETTE_TRACKS): TrackEntry[] {
+export function matchTracks<E extends TrackEntry & { missing?: boolean }>(text: string, entries: readonly E[] | null, limit = PALETTE_TRACKS): E[] {
   const phrase = looseFold(text);
   if (!entries || phrase.length < MIN_NEEDLE) return [];
   const words = phrase.split(" ").filter(Boolean);
-  const hits: TrackHit[] = [];
+  const hits: TrackHit<E>[] = [];
   for (const entry of entries) {
     let sum = 0;
     let all = true;
@@ -60,7 +84,8 @@ export function matchTracks(text: string, entries: readonly TrackEntry[] | null,
     const both = bestMatch(`${entry.by} ${entry.loose}`, phrase)?.tier ?? 3;
     hits.push({ entry, best: Math.min(title, artist, both), sum, title });
   }
-  hits.sort((a, b) => a.best - b.best || a.sum - b.sum || a.title - b.title
+  // A present copy before a missing one of the same rank.
+  hits.sort((a, b) => a.best - b.best || a.sum - b.sum || a.title - b.title || Number(!!a.entry.missing) - Number(!!b.entry.missing)
     || (a.entry.loose < b.entry.loose ? -1 : a.entry.loose > b.entry.loose ? 1 : a.entry.id - b.entry.id));
   return hits.slice(0, limit).map(hit => hit.entry);
 }
@@ -149,6 +174,22 @@ export function parseCommands(text: string, profile: LibraryProfile): PaletteCom
   return out.slice(0, PALETTE_COMMANDS);
 }
 
+/**
+ * The command the typed text names in full, the only one that may take a plain Enter: a band, status or role with its
+ * value typed (one choice left), a deck command with its deck letter, or «επόμενο» spelled out. A verb alone or a
+ * partial word («εν», «lo») names none, so Enter keeps opening a page or a track while a name is still being typed.
+ */
+export function completeCommand(text: string, profile: LibraryProfile): PaletteCommand | null {
+  const commands = parseCommands(text, profile);
+  if (commands.length !== 1) return null;
+  const command = commands[0];
+  const words = looseFold(text).split(" ").filter(Boolean);
+  const rest = words.slice(1).filter(word => !DECK_WORDS[word] && !FILLER.has(word));
+  if (command.kind === "next") return VERBS.next.includes(words[0]) ? command : null;
+  if (command.kind === "sync" || command.kind === "loop" || command.kind === "eject") return words.slice(1).some(word => DECK_WORDS[word]) ? command : null;
+  return rest.length > 0 ? command : null;
+}
+
 /** A stable key: the row's identity in the list, and what «Πρόσφατα» stores. */
 export function commandKey(command: PaletteCommand): string {
   switch (command.kind) {
@@ -207,17 +248,19 @@ export interface PaletteWorld {
   lastPlaying: DeckId | null;
   /** The track open in the Library's inspector, with its profile (lib/openTrack.ts). */
   openTrack: Track | null;
-  /** The set «επόμενο από το set» reads: the Library's «Ενεργό set», else the set opened last in «Χτίσιμο set». */
+  /** The set «επόμενο από το set» reads: the Library's «Ενεργό set», else the set opened last in «Χτίσιμο set».
+   *  «Προσθήκη στο set» writes only to the active one, as Shift + pad 6 does. */
   set: { id: number; title: string | null; from: "active" | "last" } | null;
+  /** The deck whose Sync is on (`getMixer().syncLock`): its «sync» turns the lock off, as the deck's button does. */
+  syncLock?: DeckId | null;
 }
 
 export const REASONS = {
   mix: "τρέχει μίξη set",
-  transition: "σε μετάβαση",
+  // The deck menu's own words for the same states (lib/menus/deckMenu.ts).
+  ...DECK_REASONS,
   playing: "παίζει",
   twoDeck: "μόνο με δύο decks",
-  reload: "φόρτωσε ξανά το track",
-  loading: "φορτώνει",
   missing: "λείπει το αρχείο",
   noTarget: "κανένα track σε deck ή ανοιχτό στα Αρχεία",
   whichDeck: "και τα δύο decks έχουν track: γράψε A ή B",
@@ -282,11 +325,18 @@ export function deckReason(world: PaletteWorld, kind: "sync" | "loop" | "eject",
   if (state.owned) return REASONS.transition;
   if (kind === "eject") return state.playing ? REASONS.playing : null;
   if (!world.twoDeck) return REASONS.twoDeck;
-  if (kind === "sync") {
-    const other: DeckId = deck === "A" ? "B" : "A";
-    return world.decks[other].track ? null : empty(other);
-  }
-  return !state.onEngine ? REASONS.reload : state.ready ? null : REASONS.loading;
+  // The deck menu's rule: loop needs the engine with the track decoded; Sync, like key lock, needs the engine.
+  const controls = deckControlReasons({ onEngine: state.onEngine, ready: state.ready }, state.owned);
+  if (kind === "loop") return controls.loop;
+  if (world.syncLock === deck) return null; // turning the lock off always works
+  if (controls.keylock) return controls.keylock;
+  const other: DeckId = deck === "A" ? "B" : "A";
+  return world.decks[other].track ? null : empty(other);
+}
+
+/** Why «Προσθήκη στο set» cannot write: no «Ενεργό set» chosen in the Library (the set opened last is never written). */
+export function addSetReason(world: PaletteWorld): string | null {
+  return world.set?.from === "active" ? null : REASONS.noSet;
 }
 
 /** Why a track cannot be loaded on `deck` now (the track menu's rules, and never under a transition); null when it can. */
@@ -339,12 +389,15 @@ export function describeCommand(command: PaletteCommand, world: PaletteWorld): C
     const plan = nextPlan(world);
     if ("reason" in plan) return refuse(plan.reason);
     const after = plan.after ? `μετά το «${plan.after.title || plan.after.file_name}»` : "το πρώτο του";
-    return { label, detail: `Φορτώνει στο Deck ${plan.deck} ${after}, από ${named}`, reason: null };
+    const cued = world.decks[plan.deck].track;
+    const instead = cued ? ` · αντί για «${cued.title || cued.file_name}»` : "";
+    return { label, detail: `Φορτώνει στο Deck ${plan.deck} ${after}, από ${named}${instead}`, reason: null };
   }
   const reason = deckReason(world, command.kind, command.deck);
   if (reason) return refuse(reason);
   const track = world.decks[command.deck].track!;
-  const what = command.kind === "sync" ? `Ταιριάζει το tempo του Deck ${command.deck} στο άλλο deck`
+  const what = command.kind === "sync"
+    ? world.syncLock === command.deck ? `Sync ανενεργό: το Deck ${command.deck} σταματά να ακολουθεί το άλλο deck` : `Ταιριάζει το tempo του Deck ${command.deck} στο άλλο deck`
     : command.kind === "loop" ? "Loop ενεργό ή ανενεργό"
       : "Βγάζει το track από το deck";
   return { label, detail: `${what} · ${trackLine(track)}`, reason: null };
@@ -354,9 +407,16 @@ export function describeCommand(command: PaletteCommand, world: PaletteWorld): C
 export function changeText(command: PaletteCommand, track: Track, profile: LibraryProfile): string {
   const action = commandAction(command, profile);
   if (!action) return "";
+  return alreadyHolds(command, track, profile) ? "το έχει ήδη" : writeLabel(action, shownValues(track, action), profile);
+}
+
+/** True when the track already holds what the command writes (a DJ band counts by band, as the meters do): then the
+ *  palette writes nothing, as its row said. False when the track came without the field. */
+export function alreadyHolds(command: PaletteCommand, track: Track, profile: LibraryProfile): boolean {
+  const action = commandAction(command, profile);
+  if (!action) return false;
   const values = shownValues(track, action);
-  const same = values && Object.keys(action.patch).every(key => sameValue(command, key, values, action));
-  return same ? "το έχει ήδη" : writeLabel(action, values, profile);
+  return !!values && Object.keys(action.patch).every(key => sameValue(command, key, values, action));
 }
 
 /** True when the track already holds what the command writes (a DJ band counts by band, as the meters do). */
@@ -380,8 +440,8 @@ export function nextPlan(world: PaletteWorld): { deck: DeckId; after: Track | nu
       : loaded.length === 1 ? loaded[0]
         : loaded.length === 2 ? world.lastPlaying : null;
   if (loaded.length === 2 && !from) return { reason: REASONS.whichDeck };
+  // With one deck shown, cueing the other deck opens the two-deck dock, as the palette's own loads do.
   const deck: DeckId = from ? (from === "A" ? "B" : "A") : "A";
-  if (!world.twoDeck && from) return { reason: REASONS.twoDeck };
   if (world.decks[deck].owned) return { reason: REASONS.transition };
   if (world.decks[deck].playing) return { reason: `το Deck ${deck} παίζει` };
   return { deck, after: from ? world.decks[from].track : null };
