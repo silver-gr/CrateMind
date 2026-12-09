@@ -666,9 +666,19 @@ export interface DuplicateGroup {
     absolute_path: string;
     /** The last scan did not find the file. */
     missing?: boolean;
+    /** The file-quality verdict and its numbers (lib/fileQuality.ts); null before the analysis measured it. */
+    quality?: string | null;
+    quality_cutoff_hz?: number | null;
+    quality_kbps?: number | null;
+    quality_clips?: number | null;
+    quality_errors?: number | null;
+    codec?: string | null;
+    bitrate?: number | null;
   }[];
   /** A suggestion only; `reason` is a key for `keeperReasonLabel`. */
   suggested_keep?: { track_id: number; reason: string } | null;
+  /** The copies with the best quality verdict, when every copy is measured and the verdicts differ; else empty. */
+  best_quality?: number[];
 }
 
 export interface MovedTrack {

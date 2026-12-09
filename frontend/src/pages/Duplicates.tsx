@@ -23,6 +23,9 @@ import { Boxes, CheckCircle2, Ban, Loader2, Crosshair, Trash2 } from "../lib/ico
 import { REMOVE_ITEM, TRACKS_REMOVED } from "../lib/libraryRemoval";
 import { useLibraryRemoval } from "../lib/useLibraryRemoval";
 import type { LibraryViewProps } from "../lib/libraryViews";
+import { QUALITY_LABEL, QUALITY_TONE, qualityTitle, qualityVerdict } from "../lib/fileQuality";
+import { bestCopyNote } from "../lib/replaceList";
+import { SmartChip } from "../components/ui/SmartChip";
 
 // The last «Μετακινημένα κομμάτια» answer, kept while the app runs: the call decodes fingerprints and can take
 // seconds, so a return to the view shows it at once and reads it again in the background. A removal or a merge
@@ -339,7 +342,18 @@ export default function Duplicates({ onQuery }: Partial<Pick<LibraryViewProps, "
                               λείπει το αρχείο
                             </span>
                           )}
-                          {g.suggested_keep?.track_id === t.track_id && (
+                          {/* The copy's quality verdict, shown when the copies differ, so «Καλύτερη ποιότητα» says why. */}
+                          {(g.best_quality?.length ?? 0) > 0 && qualityVerdict(t) && (
+                            <SmartChip tone={QUALITY_TONE[qualityVerdict(t)!]} title={qualityTitle(t)} className="px-1.5 py-0.5 text-2xs">
+                              {QUALITY_LABEL[qualityVerdict(t)!]}
+                            </SmartChip>
+                          )}
+                          {bestCopyNote(g.tracks, g.best_quality, t.track_id) && (
+                            <span data-best-quality className="rounded-full border border-cm-chartreuse/25 bg-cm-chartreuse/10 px-2 py-0.5 text-2xs text-cm-chartreuse">
+                              {bestCopyNote(g.tracks, g.best_quality, t.track_id)}
+                            </span>
+                          )}
+                          {g.suggested_keep?.track_id === t.track_id && g.suggested_keep.reason !== "quality" && (
                             <span className="rounded-full border border-cm-cyan/25 bg-cm-cyan/10 px-2 py-0.5 text-2xs text-cm-cyan">
                               Προτεινόμενο για κράτημα
                               {keeperReasonLabel(g.suggested_keep.reason) ? `: ${keeperReasonLabel(g.suggested_keep.reason)}` : ""}

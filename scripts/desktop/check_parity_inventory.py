@@ -474,6 +474,20 @@ FOLLOWUP_ROUTES = [{
     "verification_owner": "library_removal",
     "oracle": "backend/tests/test_library_removal.py::test_removal_routes_count_write_and_refuse",
 } for method in ("GET", "POST")] + [{
+    # «Λίστα αντικατάστασης»: the suspect files in priority order (catalog reads), «Αγνόησε» and its undo (one
+    # tracks column and an audit row), and the list's CSV / Markdown in the export folder. No audio file is opened,
+    # and nothing is fetched: the stores' search addresses are only opened by the owner's click.
+    "method": method,
+    "path": path,
+    "profiles": ["web", "desktop-core"],
+    "desktop_guard": "read_source_cache_only" if method == "GET" else "allow_shared",
+    "verification_owner": "replace_list",
+    "oracle": oracle,
+} for method, path, oracle in (
+    ("GET", "/api/quality/replace-list", "backend/tests/test_replace_list.py::test_route_lists_ignores_and_exports"),
+    ("POST", "/api/quality/ignore", "backend/tests/test_replace_list.py::test_route_lists_ignores_and_exports"),
+    ("POST", "/api/quality/replace-list/export", "backend/tests/test_replace_list.py::test_route_lists_ignores_and_exports"),
+)] + [{
     # Settings › «Αντίγραφα ασφαλείας»: the kept backup bundles and restoring one. The desktop app only:
     # the web runner registers the three routes and answers 501 on each. A request reads the library, writes
     # a bundle, a pin and an intent file in the dataset root; the swap itself is made by the next start

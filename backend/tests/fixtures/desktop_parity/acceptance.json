@@ -1361,6 +1361,13 @@
       "verification_owner": "names_decisions",
       "acceptance": "«Καθαρισμός ονομάτων» page: the name engine's questions, pattern questions, look rows, changed rows and the owner's answers with undo; catalog rows only, no audio file or tag is written."
     },
+    "/replace-list": {
+      "source": "frontend/src/pages/ReplaceList.tsx",
+      "status": "retained",
+      "behaviors": [],
+      "verification_owner": "replace_list",
+      "acceptance": "«Λίστα αντικατάστασης» view (the old-style address redirects to /library?view=replace): the suspect files in priority order with store search links the owner opens himself, «Αγνόησε» with undo, CSV/Markdown export into the export folder; no audio file is opened, moved or written and the app requests nothing from a store."
+    },
     "/duplicates": {
       "source": "frontend/src/pages/Duplicates.tsx",
       "status": "retained",

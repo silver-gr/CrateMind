@@ -63,6 +63,7 @@ import {
   Sun,
   Tags,
   Pencil,
+  Replace,
 } from "../lib/icons";
 
 export const NAV = [
@@ -84,6 +85,7 @@ export const NAV = [
   { to: "/phrase-finder", label: "Δομή και φράσεις", icon: AudioWaveform, keywords: ["phrase finder", "phrase", "structure"] },
   { to: "/duplicates", label: "Διπλότυπα", icon: Boxes, keywords: ["duplicates", "ίδια", "μετακινημένα"] },
   { to: "/names", label: "Καθαρισμός ονομάτων", icon: Pencil, keywords: ["ονόματα", "names", "καθαρά ονόματα", "τίτλοι"] },
+  { to: "/replace-list", label: "Λίστα αντικατάστασης", icon: Replace, keywords: ["ποιότητα", "transcode", "αντικατάσταση", "replace", "bandcamp", "beatport"] },
   { to: "/settings", label: "Ρυθμίσεις", icon: SettingsIcon },
 ];
 

@@ -10,7 +10,7 @@ from ..jobs import worker
 from ..models import DuplicateGroup, DuplicateGroupTrack, Track
 from ..schemas import DuplicateResolve
 from ..services import audit, relink
-from ..services.duplicate_detector import suggest_keeper
+from ..services.duplicate_detector import best_quality, suggest_keeper
 from ..services.tempo import effective_bpm
 from .scan import _require_idle
 
@@ -37,7 +37,7 @@ def list_duplicates(status: str = "needs_review", session: Session = Depends(get
                 continue
             if not tr.missing:
                 files.append({"track_id": tr.id, "extension": tr.extension, "codec": tr.codec, "bitrate": tr.bitrate,
-                              "duration": tr.duration, "has_taste": tr.id in taste})
+                              "duration": tr.duration, "has_taste": tr.id in taste, "quality": tr.quality})
             members.append({
                 "track_id": tr.id,
                 "role": link.role,
@@ -48,10 +48,18 @@ def list_duplicates(status: str = "needs_review", session: Session = Depends(get
                 "extension": tr.extension,
                 "absolute_path": tr.absolute_path,
                 "missing": bool(tr.missing),
+                # The file-quality verdict and its numbers, so the view can say why one copy is better.
+                "quality": tr.quality,
+                "quality_cutoff_hz": tr.quality_cutoff_hz,
+                "quality_kbps": tr.quality_kbps,
+                "quality_clips": tr.quality_clips,
+                "quality_errors": tr.quality_errors,
+                "codec": tr.codec,
+                "bitrate": tr.bitrate,
             })
         # A suggestion only: nothing is preselected, and no file is ever deleted.
         out.append({"id": g.id, "reason": g.reason, "status": g.status, "tracks": members,
-                    "suggested_keep": suggest_keeper(files)})
+                    "suggested_keep": suggest_keeper(files), "best_quality": best_quality(files)})
     from ..services.canonical_library import overlay
     overlay([track for group in out for track in group["tracks"]], session)
     return out

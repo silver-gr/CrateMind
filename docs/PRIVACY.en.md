@@ -15,6 +15,8 @@ The requests have no content and do not say which version you have: GitHub sees 
 
 **Artist research, only when you start it.** The research sends to the AI provider you have set in «Ρυθμίσεις» › «Ανάλυση» (Analysis) › «Μοντέλο AI» (AI model) the artist's name, their other names and up to five of their tracks from your collection (title, artist, genre, album, label). The provider searches the web and keeps whatever its own terms provide for. «Δοκιμή σύνδεσης» (Test connection) on the same page sends one request, with the key, to the address written in the form, even if you have not saved it; it asks only for the list of models and sends nothing from your collection. With no provider set up and no test, nothing is sent. The API key stays only on your computer and goes only to the provider address you have written.
 
+**Store searches, only on your own click.** In «Λίστα αντικατάστασης» (Replace list; «Αρχεία» › «Ποιότητα») every file has search links for Bandcamp (`bandcamp.com/search`), Beatport (`www.beatport.com/search`), Juno Download (`www.junodownload.com/search`), Traxsource (`www.traxsource.com/search`) and SoundCloud (`soundcloud.com/search`). The app sends nothing by itself: when you press a link, your browser opens a search for that track's artist and title, and the store sees those words, your IP address and whatever your browser sends to any page.
+
 **Installation on Windows.** If Microsoft WebView2 is missing from the computer, the installer downloads it from Microsoft.
 
 Nothing else leaves: no audio, no file paths, no ratings or history.

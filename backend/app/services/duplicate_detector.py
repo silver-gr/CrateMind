@@ -77,21 +77,43 @@ def _is_lossless(member: dict) -> bool:
         or codec.startswith("pcm_")
 
 
+# How good a measured copy is (services/audio_quality.py): an honest file first, then one that clips (the master's
+# fault, so a replacement clips too), an honest low bit rate, a transcode (the same audio as the low file it came
+# from, under a false claim), a damaged one last. `unknown` (silence) and an unmeasured copy have no rank.
+QUALITY_ORDER = {"ok": 4, "clipped": 3, "low": 2, "transcode": 1, "damaged": 0}
+# Why `suggest_keeper` chose a copy, in the order it weighs them (frontend lib/relink.ts gives each its Greek).
+KEEPER_REASONS = ("quality", "lossless", "bitrate", "taste", "longer")
+
+
+def best_quality(members: list[dict]) -> list[int]:
+    """The ids of the copies with the best quality verdict, when every copy is measured and the verdicts differ;
+    else []. «Καλύτερη ποιότητα» in the Duplicates view: a hint only, nothing is kept or removed by it."""
+    ranks = [QUALITY_ORDER.get(member.get("quality") or "") for member in members]
+    if len(members) < 2 or any(rank is None for rank in ranks) or len(set(ranks)) < 2:
+        return []
+    top = max(ranks)
+    return [member["track_id"] for member, rank in zip(members, ranks) if rank == top]
+
+
 def suggest_keeper(members: list[dict]) -> dict | None:
-    """Which available file of a duplicate group looks best to keep, and the first reason it wins: lossless over
-    lossy, then the higher bitrate (lossy files only, in 32 kbps steps: lossless bitrates say nothing about
-    quality), then the one with the user's work or plays, then the longer one. None when nothing tells them apart."""
+    """Which available file of a duplicate group looks best to keep, and the first reason it wins: the better
+    quality verdict when every copy is measured and the verdicts differ (`best_quality`), then lossless over lossy,
+    then the higher bitrate (lossy files only, in 32 kbps steps: lossless bitrates say nothing about quality), then
+    the one with the user's work or plays, then the longer one. None when nothing tells them apart."""
     if len(members) < 2:
         return None
+    measured = bool(best_quality(members))
 
     def rank(member: dict) -> tuple:
         lossless = _is_lossless(member)
-        return (lossless, 0 if lossless else round((member.get("bitrate") or 0) / 32000),
-                bool(member.get("has_taste")), round(member.get("duration") or 0))
+        quality = (QUALITY_ORDER[member["quality"]],) if measured else ()
+        return quality + (lossless, 0 if lossless else round((member.get("bitrate") or 0) / 32000),
+                          bool(member.get("has_taste")), round(member.get("duration") or 0))
 
     ordered = sorted(members, key=rank, reverse=True)
     best, second = rank(ordered[0]), rank(ordered[1])
-    for reason, mine, other in zip(("lossless", "bitrate", "taste", "longer"), best, second):
+    reasons = KEEPER_REASONS if measured else KEEPER_REASONS[1:]
+    for reason, mine, other in zip(reasons, best, second):
         if mine != other:
             return {"track_id": ordered[0]["track_id"], "reason": reason}
     return None

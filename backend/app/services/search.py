@@ -291,25 +291,32 @@ def _compile_names(session: Session, field: str, val: str):
 
 
 # `quality:` (services/audio_quality.py): one verdict, a comma list of them, `suspect` (any verdict that asks for a
-# better copy) or `unmeasured`. An unknown word matches nothing.
+# better copy, less the files the owner chose to keep, «Αγνόησε» in «Λίστα αντικατάστασης»), `ignored` (those kept
+# files) or `unmeasured`. An unknown word matches nothing. A plain verdict names every file with it, kept or not.
 _QUALITY_SUSPECT = ("transcode", "clipped", "damaged", "low")
 _QUALITY_VALUES = {"ok", "unknown", *_QUALITY_SUSPECT}
 
 
 def _compile_quality(session: Session, field: str, val: str):
     verdicts: set[str] = set()
-    unmeasured = False
+    suspect = unmeasured = ignored = False
     for word in (part.strip().lower() for part in val.split(",")):
         if word == "suspect":
-            verdicts.update(_QUALITY_SUSPECT)
+            suspect = True
         elif word == "unmeasured":
             unmeasured = True
+        elif word == "ignored":
+            ignored = True
         elif word in _QUALITY_VALUES:
             verdicts.add(word)
     crits = []
     if verdicts:
         # COALESCE: a negated filter (`-quality:transcode`) keeps the tracks not measured yet.
         crits.append(func.coalesce(Track.quality, "").in_(sorted(verdicts)))
+    if suspect:
+        crits.append(and_(func.coalesce(Track.quality, "").in_(_QUALITY_SUSPECT), Track.quality_ignored_at.is_(None)))
+    if ignored:
+        crits.append(and_(func.coalesce(Track.quality, "").in_(_QUALITY_SUSPECT), Track.quality_ignored_at.is_not(None)))
     if unmeasured:
         crits.append(Track.quality_measured_at.is_(None))
     return or_(*crits) if crits else false()

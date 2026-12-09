@@ -257,10 +257,11 @@ import { BANDS, BAND_SCALES, VOICE_LABEL, bandCount, bandRange, type BandScale, 
 import { NAMES_TOKEN_LABEL } from "./namesLabels";
 import { QUALITY_LABEL, QUALITY_VERDICTS, type QualityVerdict } from "./fileQuality";
 
-/** `quality:transcode,clipped` in Greek: the verdicts' labels, «ύποπτη» for `suspect`, «χωρίς έλεγχο» for `unmeasured`. */
+/** `quality:transcode,clipped` in Greek: the verdicts' labels, «ύποπτη» for `suspect`, «χωρίς έλεγχο» for `unmeasured`,
+ *  «αγνοημένη» for `ignored`. */
 function qualityChipValue(value: string): string {
   const words = value.split(",").map(part => part.trim().toLowerCase()).filter(Boolean).map(part =>
-    part === "suspect" ? "ύποπτη" : part === "unmeasured" ? "χωρίς έλεγχο"
+    part === "suspect" ? "ύποπτη" : part === "unmeasured" ? "χωρίς έλεγχο" : part === "ignored" ? "αγνοημένη"
       : (QUALITY_VERDICTS as readonly string[]).includes(part) ? QUALITY_LABEL[part as QualityVerdict].toLowerCase() : part);
   return [...new Set(words)].join(" ή ") || value;
 }
