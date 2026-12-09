@@ -27,7 +27,7 @@ export function MixPointView({ deck, state, cue }: { deck: DeckId; state: MixPoi
       {"count" in state ? (
         <Tip side="bottom" text={state.title}>
           <span data-mix-point-count={state.count.tone} className="flex shrink-0 items-baseline gap-1 tabular-nums">
-            <span className="text-xs font-medium text-cm-muted @max-[540px]/facts:hidden">{state.count.lead}</span>
+            <span className="text-xs font-medium text-cm-muted @max-[570px]/facts:hidden">{state.count.lead}</span>
             <span className={cn("font-mono text-xl font-bold leading-none", TONE[state.count.tone])}>{state.count.count}</span>
             {state.count.unit && <span className="text-xs font-medium text-cm-muted">{state.count.unit}</span>}
           </span>
@@ -35,20 +35,20 @@ export function MixPointView({ deck, state, cue }: { deck: DeckId; state: MixPoi
       ) : (
         <Tip side="bottom" text={state.why}>
           <span data-mix-point-why tabIndex={0} className="shrink-0 text-xs font-medium text-cm-faint focus-visible:outline-2 focus-visible:outline-cm-cyan">
-            <span className="@max-[540px]/facts:hidden">Ξεκίνα σε </span>—
+            <span className="@max-[570px]/facts:hidden">Ξεκίνα σε </span>—
           </span>
         </Tip>
       )}
       {cue.onCue ? (
         <Tip side="bottom" text={cue.title}>
           <button type="button" data-mix-point-cue onClick={press} aria-label={`${cue.title}, Deck ${deck}`}
-            className="shrink-0 cursor-pointer rounded-[4px] border border-cm-line/20 px-1.5 text-2xs font-semibold leading-5 text-cm-muted transition-colors hover:border-cm-line/40 hover:text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan dark:border-white/10 dark:hover:border-white/25 @max-[470px]/facts:hidden">
+            className="shrink-0 cursor-pointer rounded-[4px] border border-cm-line/20 px-1.5 text-2xs font-semibold leading-5 text-cm-muted transition-colors hover:border-cm-line/40 hover:text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan dark:border-white/10 dark:hover:border-white/25 @max-[500px]/facts:hidden">
             Cue για drop
           </button>
         </Tip>
       ) : (
         <button type="button" data-mix-point-cue disabled title={cue.title}
-          className="shrink-0 cursor-not-allowed rounded-[4px] border border-cm-line/10 px-1.5 text-2xs font-semibold leading-5 text-cm-faint opacity-60 disabled:pointer-events-auto dark:border-white/5 @max-[470px]/facts:hidden">
+          className="shrink-0 cursor-not-allowed rounded-[4px] border border-cm-line/10 px-1.5 text-2xs font-semibold leading-5 text-cm-faint opacity-60 disabled:pointer-events-auto dark:border-white/5 @max-[500px]/facts:hidden">
           Cue για drop
         </button>
       )}

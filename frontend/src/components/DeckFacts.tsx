@@ -128,14 +128,16 @@ export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo
   return (
     <ActionContextMenu pick={pickDeck} menu={menu}>
     <div data-deck-facts-half role="group" aria-label={`Στοιχεία Deck ${deck}`} className="flex min-w-0 flex-1 flex-col">
-      <div className={cn("flex h-[30px] min-w-0 shrink-0 items-center gap-3 @max-[380px]/facts:gap-2", mirrored && "flex-row-reverse")}>
+      <div className={cn("flex h-[30px] min-w-0 shrink-0 items-center gap-3 @max-[380px]/facts:gap-2", mirrored && "flex-row-reverse",
+        // While the mix-point chip shows, the loop controls and then the part's name give it room first.
+        mixHelper && "@max-[760px]/facts:[&:has([data-mix-point])_[data-facts-loop]]:hidden @max-[650px]/facts:[&:has([data-mix-point])_[data-facts-part-name]]:hidden")}>
         {/* Once the title has dropped out, this takes its room, so the numbers stay beside the playhead. */}
         <span aria-hidden className="hidden min-w-0 flex-1 @max-[600px]/facts:block" />
         <span className={cn("min-w-0 flex-1 truncate text-xs text-cm-muted @max-[600px]/facts:hidden", mirrored && "text-right")} title={track.artist ? `${title} · ${track.artist}` : title}>
           <span className="font-semibold text-cm-text">{title}</span>{track.artist && " · "}{track.artist && <ArtistLink artist={track.artist} onOpen={onArtist} />}
         </span>
         {/* The loop's controls: what the controller's AUTO LOOP row does (on or off, half, double), for a deck without one. */}
-        <span role="group" aria-label={`Loop, Deck ${deck}`} className="flex shrink-0 items-center gap-0.5 @max-[540px]/facts:hidden">
+        <span data-facts-loop role="group" aria-label={`Loop, Deck ${deck}`} className="flex shrink-0 items-center gap-0.5 @max-[540px]/facts:hidden">
           <LoopStep deck={deck} cmd="loop-half" text="÷2" tip="Μισό μήκος loop" />
           <Tip side="bottom" text={loop.on ? "Τρέχει loop · πάτησε για έξοδο" : "Πάτησε για loop με αυτό το μήκος, σε beats"}>
           <button type="button" aria-pressed={loop.on} onClick={e => sendLoop(e, deck, "loop-toggle")}
@@ -151,7 +153,7 @@ export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo
           <Tip side="bottom" text="Bars μέχρι το επόμενο μέρος του κομματιού">
           <span className="flex shrink-0 items-baseline gap-1.5 tabular-nums">
             <span className={cn("font-mono text-2xl font-bold leading-none tracking-[-0.02em]", part.bars <= NEXT_PART_SOON_BARS ? "text-cm-amber" : deckInk)}>{part.bars}</span>
-            <span className="text-xs font-medium text-cm-muted">bars<span className="@max-[470px]/facts:hidden"> → {part.to}</span></span>
+            <span className="text-xs font-medium text-cm-muted">bars<span data-facts-part-name className="@max-[470px]/facts:hidden"> → {part.to}</span></span>
           </span>
           </Tip>
         )}

@@ -237,7 +237,7 @@ describe("the facts row", () => {
     expect(paused).toContain('data-mix-point-count="plain"');
     expect(paused).toMatch(/>6<\/span>/);
     expect(paused).toContain("data-mix-point-cue");
-    expect(facts("A", track(901), 50 * OUT_BAR, outGrid, 112 * OUT_BAR)).not.toContain("data-mix-point");
+    expect(facts("A", track(901), 50 * OUT_BAR, outGrid, 112 * OUT_BAR)).not.toContain('data-mix-point="');
   });
   test("on, while a transition owns a deck: a dash that says why", async () => {
     await liveDecks();
@@ -251,6 +251,6 @@ describe("the facts row", () => {
     setPref("mixPointHelper", true);
     undo.push(registerDeckTransport("A", () => transport(901, outGrid, 50 * OUT_BAR, false, 112 * OUT_BAR)));
     undo.push(registerDeckTransport("B", () => transport(902, inGrid, IN_ANCHOR, false, at(120))));
-    expect(facts("B", track(902), IN_ANCHOR, inGrid, at(120))).not.toContain("data-mix-point");
+    expect(facts("B", track(902), IN_ANCHOR, inGrid, at(120))).not.toContain('data-mix-point="');
   });
 });

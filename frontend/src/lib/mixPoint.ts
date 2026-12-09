@@ -178,5 +178,5 @@ export function countdown(beatsToPress: number): Countdown {
 /** The chip's tooltip: «Πάτα play στο Deck B στη γραμμή που δείχνει η μέτρηση: το Drop του πέφτει στο Κλείσιμο του Deck A (με Sync).» */
 export function planTitle(plan: MixPlan, out: string, inc: string): string {
   const where = plan.target.kind === "outro" ? `στο ${TARGET_TEXT.outro} του Deck ${out}` : `σε γραμμή φράσης του Deck ${out}`;
-  return `Πάτα play στο Deck ${inc} όταν η μέτρηση φτάσει στο μηδέν: το ${DROP_TEXT[plan.drop.kind]} του πέφτει ${where}. Με Sync στο Deck ${inc}.`;
+  return `Πάτα play στο Deck ${inc} όταν η μέτρηση γράψει «τώρα»: το ${DROP_TEXT[plan.drop.kind]} του πέφτει ${where}. Με Sync στο Deck ${inc}.`;
 }
