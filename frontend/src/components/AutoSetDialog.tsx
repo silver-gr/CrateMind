@@ -67,10 +67,10 @@ export function AutoSetForm({ form, starts, onChange }: FormProps) {
       <div className="space-y-1.5">
         <span className="micro-caption block text-cm-faint">Διάρκεια</span>
         <div className="flex items-center gap-2">
-          <ChoiceSwitch<LengthKind> value={form.lengthKind} ariaLabel="Μονάδα διάρκειας"
+          <ChoiceSwitch<LengthKind> value={form.lengthKind} ariaLabel="Μονάδα διάρκειας" className="shrink-0 flex-nowrap"
             options={[{ value: "minutes", label: "Λεπτά" }, { value: "tracks", label: "Tracks" }]}
             onChange={lengthKind => set({ lengthKind })} />
-          <Input inputMode="numeric" aria-label={form.lengthKind === "minutes" ? "Λεπτά" : "Αριθμός tracks"} className="h-8 w-20 font-mono"
+          <Input inputMode="numeric" aria-label={form.lengthKind === "minutes" ? "Λεπτά" : "Αριθμός tracks"} className="h-8 font-mono" wrapperClassName="w-24"
             value={form.lengthKind === "minutes" ? form.minutes : form.tracks}
             onChange={event => set(form.lengthKind === "minutes" ? { minutes: event.target.value } : { tracks: event.target.value })} />
         </div>
@@ -122,7 +122,8 @@ function Check({ checked, onChange, children }: { checked: boolean; onChange: (c
 export function PlanArcCurve({ plan }: { plan: SetPlan }) {
   const { target, actual } = planArc(plan.rows);
   const n = plan.rows.length;
-  const x = (i: number) => (n > 1 ? (i / (n - 1)) * 100 : 50);
+  // 2 units in from each side, so the first and last dots are not cut by the edge.
+  const x = (i: number) => (n > 1 ? 2 + (i / (n - 1)) * 96 : 50);
   const y = (band: number) => 36 - ((band - 1) / 4) * 32;
   const line = target.map((band, i) => (band ? `${x(i)},${y(band)}` : null)).filter(Boolean).join(" ");
   return (
