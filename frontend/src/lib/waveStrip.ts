@@ -91,6 +91,11 @@ export function stripTime(strip: Pick<WaveStrip, "duration">, fraction: number):
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
+/** Where a click at `fraction` of the strip starts the audition: never inside the last 2 s. */
+export function pickSeconds(strip: Pick<WaveStrip, "duration">, fraction: number): number {
+  return Math.max(0, Math.min(clamp(fraction) * strip.duration, strip.duration - 2));
+}
+
 /** Where the pointer is along a strip drawn in `box`: 0..1, or null for a box with no width. */
 export function hoverFraction(clientX: number, box: { left: number; width: number }): number | null {
   return box.width > 0 ? clamp((clientX - box.left) / box.width) : null;

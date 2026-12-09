@@ -71,6 +71,7 @@ import { hasSortToken, librarySideBySide, totalDurationLabel } from "../lib/libr
 import { INSPECTOR_WIDTH, PageLeftRail, PageRail, PageRailContext, useLeftRailShown } from "../lib/pageRail";
 import { RIGHT_PANEL_KEY, usePagePanel } from "../lib/pagePanels";
 import { useSessionPlays } from "../lib/useSessionPlays";
+import { useAuditionAt } from "../lib/auditionAt";
 import { beginBlankFetch, blankList, rememberBlankScroll, storeBlankList } from "../lib/libraryListCache";
 import { countLabel, cutNotice, isCut, loadCapped } from "../lib/libraryLimit";
 import { TRACKS_REMOVED, type TracksRemovedDetail } from "../lib/libraryRemoval";
@@ -193,6 +194,7 @@ export default function Library() {
   const [soundCloudSummary, setSoundCloudSummary] = useState<SoundCloudSummary | null>(null);
   const [soundCloudReviewOpen, setSoundCloudReviewOpen] = useState(false);
   const { play, load: loadDeck } = usePlayer();
+  const auditionAt = useAuditionAt();
   const sessionPlays = useSessionPlays();
   const tableRef = useRef<TrackTableHandle>(null);
   const tableBox = useRef<HTMLDivElement>(null);
@@ -1125,6 +1127,7 @@ export default function Library() {
             selectedId={selected?.track.id}
             onSelect={selectFromUser}
             onPlay={playFromTable}
+            onPlayAt={(track, seconds) => { void select(track.id); auditionAt(track, seconds); }}
             onAdd={activeSetId !== null ? addToActiveSet : undefined}
             sortKey={serverSorted ? undefined : sort?.key}
             sortDir={serverSorted ? undefined : sort?.dir}

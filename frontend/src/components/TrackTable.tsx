@@ -61,6 +61,8 @@ interface Props {
   onAdd?: (id: number) => void;
   addDisabled?: boolean;
   onPlay?: (track: Track) => void;
+  /** A plain click on a row's «Κυματομορφή» strip: audition from that time. */
+  onPlayAt?: (track: Track, seconds: number) => void;
   /** "full" = Library (configurable metadata and musical metrics). "compact" = narrow candidate panels. */
   variant?: "full" | "compact";
   /** Active sort column + direction, controlled by the consuming page. */
@@ -184,7 +186,7 @@ function MetricValue({ value, metric }: { value?: number | null; metric: "energy
 }
 
 const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
-  { tracks, loading = false, selectedId, onSelect, onAdd, addDisabled = false, onPlay, variant = "full", sortKey, sortDir, onSort, selectedIds, onSelectionChange, rows, onToggleGroup, playedIds, rowMenu, headerMenu, headTools, endRoom = 0, trackHeadNote },
+  { tracks, loading = false, selectedId, onSelect, onAdd, addDisabled = false, onPlay, onPlayAt, variant = "full", sortKey, sortDir, onSort, selectedIds, onSelectionChange, rows, onToggleGroup, playedIds, rowMenu, headerMenu, headTools, endRoom = 0, trackHeadNote },
   ref,
 ) {
   const selectionAnchor = useRef<number | null>(null);
@@ -663,7 +665,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                       }
                       case "wave": return (
                         <div key={id} role="cell" data-wave-cell className="flex h-full min-w-0 items-center px-3">
-                          <WaveStripCell trackId={t.id} width={waveWidth} palette={wavePalette} />
+                          <WaveStripCell trackId={t.id} width={waveWidth} palette={wavePalette} onPick={onPlayAt && !t.missing ? seconds => onPlayAt(t, seconds) : undefined} />
                         </div>
                       );
                       case "add": return (
