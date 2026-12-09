@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import type { BeatGrid } from "../src/lib/beatGrid";
-import { cueSuggestions, formatBars, ghostPads, isPhraseTime, mapBlocks, mixPoints, padMixPoints, sectionKinds, sectionMarks, sectionNames, structureDuration, structureSummary, suggestionTitle, type StructureSection } from "../src/lib/trackStructure";
+import { readFileSync } from "node:fs";
+import { DEFAULT_PREFS } from "../src/lib/prefs";
+import { CUE_POINT_IDS, cueRulesFrom, DEFAULT_CUE_RULES, cueSuggestions, formatBars, ghostPads, isPhraseTime, mapBlocks, mixPoints, padMixPoints, sectionKinds, sectionMarks, sectionNames, structureDuration, structureSummary, suggestionTitle, type StructureSection } from "../src/lib/trackStructure";
 
 const sec = (start_s: number, beats: number, bass: boolean, level = 0.5): StructureSection => ({ start_s, beats, bass, level });
 // Intro 32 bars, bass, a break, bass, outro 16 bars (0.4 s per beat).
@@ -142,5 +144,71 @@ describe("preset cues from structure", () => {
     expect(rows.map(r => [r.label, r.pad])).toEqual([["Πρώτο μπάσο", 5], ["Break", 6], ["Πριν το drop", 7], ["Επιστροφή μπάσου", null], ["Τέλος μπάσου", 8]]);
     expect(rows[2].detail).toBe("8 bars πριν επιστρέψει το μπάσο");
     expect(padMixPoints(mixPoints(track), [])).toEqual(mixPoints(track).map(p => ({ ...p, pad: null })));
+  });
+});
+
+describe("cue placement rules («Σημεία που προτείνονται», «Cue πριν το drop»)", () => {
+  const grid: BeatGrid = { kind: "straight", anchor: 0.2, period: 0.4, estimated: false, overridden: false, source: "cratemind" };
+  const common = { quality: 0.9, sections: track, anchors: [51.4, 179.4] };
+  const build = (start_s: number, beats: number): StructureSection => ({ start_s, beats, bass: true, level: 0.6, kind: "buildup" });
+  const built = { quality: 0.9, sections: [sec(0.2, 64, false, 0.3), build(25.8, 64), sec(51.4, 256, true, 1), sec(153.8, 64, false, 0.4), build(179.4, 32), sec(192.2, 224, true, 0.95), sec(281.8, 64, false, 0.2)], anchors: [51.4, 192.2] };
+  const rules = (preDropBars: 0 | 4 | 8 | 16, off: string[] = []) => ({ off: new Set(off as never[]), preDropBars });
+  const pad7 = (s: Parameters<typeof cueSuggestions>[0], r: ReturnType<typeof rules>) => cueSuggestions(s, grid, 307.4, r).find(c => c.slot === 6) ?? null;
+
+  test("the default rules give exactly the suggestions from before", () => {
+    for (const s of [common, built]) expect(cueSuggestions(s, grid, 307.4)).toEqual(cueSuggestions(s, grid, 307.4, DEFAULT_CUE_RULES));
+    expect(DEFAULT_CUE_RULES.preDropBars).toBe(8);
+    expect(DEFAULT_CUE_RULES.off.size).toBe(0);
+  });
+  test("each point switched off removes exactly its own pad, and the slots never move", () => {
+    const all = cueSuggestions(common, grid, 307.4);
+    CUE_POINT_IDS.forEach((id, i) => {
+      expect(cueSuggestions(common, grid, 307.4, rules(8, [id]))).toEqual(all.filter(s => s.slot !== i + 4));
+    });
+    expect(cueSuggestions(common, grid, 307.4, rules(8, [...CUE_POINT_IDS]))).toEqual([]);
+  });
+  test("a rule never makes a track pass: a gate-failing track gets nothing under every rule set", () => {
+    for (const bars of [0, 4, 8, 16] as const) for (const off of [[], ["break"], [...CUE_POINT_IDS]]) {
+      expect(cueSuggestions({ ...common, quality: 0.79 }, grid, 307.4, rules(bars, off))).toEqual([]);
+      expect(cueSuggestions(common, null, 307.4, rules(bars, off))).toEqual([]);
+      expect(cueSuggestions({ ...common, anchors: [51.4] }, grid, 307.4, rules(bars, off))).toEqual([]);
+    }
+  });
+  test("pad 7 moves with the bars before the drop", () => {
+    const four = pad7(common, rules(4));
+    expect([four?.label, +(four?.time_s ?? 0).toFixed(3)]).toEqual(["Πριν το drop", 173]);
+    expect(pad7(common, rules(16))).toBeNull(); // a 16-bar break: 16 bars before the return is the break itself
+    const zero = pad7(common, rules(0));
+    expect([zero?.label, +(zero?.time_s ?? 0).toFixed(3), zero?.source_s]).toEqual(["Επιστροφή μπάσου", 179.4, 179.4]);
+    const drop = pad7(built, rules(0));
+    expect([drop?.label, +(drop?.time_s ?? 0).toFixed(3)]).toEqual(["Drop", 192.2]);
+    const long = pad7(built, rules(16));
+    expect([long?.label, +(long?.time_s ?? 0).toFixed(3)]).toEqual(["Πριν το drop", 166.6]);
+  });
+  test("a break with no main part after it gives nothing (it used to throw)", () => {
+    const tail = { quality: 0.9, sections: [sec(0.2, 128, false), sec(51.4, 256, true), sec(153.8, 64, false), build(179.4, 32), sec(192.2, 64, false)], anchors: [51.4] };
+    expect(cueSuggestions(tail, grid, 230, DEFAULT_CUE_RULES)).toEqual([]);
+  });
+  test("the rules from the preferences: anything unknown is the default", () => {
+    expect(cueRulesFrom({})).toEqual(DEFAULT_CUE_RULES);
+    expect(cueRulesFrom({ cuePreDrop: 7, cuePointsOff: "x" })).toEqual(DEFAULT_CUE_RULES);
+    expect(cueRulesFrom(DEFAULT_PREFS)).toEqual(DEFAULT_CUE_RULES);
+    expect(cueRulesFrom({ cuePreDrop: "0" }).preDropBars).toBe(0);
+    expect(cueRulesFrom({ cuePreDrop: "4" }).preDropBars).toBe(4);
+    expect(cueRulesFrom({ cuePreDrop: "16" }).preDropBars).toBe(16);
+    expect(cueRulesFrom({ cuePreDrop: 16 }).preDropBars).toBe(8);
+    expect([...cueRulesFrom({ cuePointsOff: ["break", "nope", 3, "last-bass"] }).off]).toEqual(["break", "last-bass"]);
+  });
+  test("the Phrase Finder list with the drop itself on pad 7 adds no extra row", () => {
+    const rows = padMixPoints(mixPoints(track), cueSuggestions(common, grid, 307.4, { off: new Set(), preDropBars: 0 }), 0);
+    expect(rows.map(r => [r.label, r.pad])).toEqual([["Πρώτο μπάσο", 5], ["Break", 6], ["Επιστροφή μπάσου", 7], ["Τέλος μπάσου", 8]]);
+    expect(rows.some(r => r.kind === "pre-drop")).toBe(false);
+    expect(padMixPoints(mixPoints(track), cueSuggestions(common, grid, 307.4, rules(4)), 4).find(r => r.kind === "pre-drop")?.detail).toBe("4 bars πριν επιστρέψει το μπάσο");
+  });
+  test("the preference types are the four point ids, in pad order", () => {
+    const prefs = readFileSync(new URL("../src/lib/prefs.ts", import.meta.url), "utf8");
+    expect(prefs).toContain(`cuePointsOff: ("first-bass" | "break" | "pre-drop" | "last-bass")[]`);
+    expect(prefs).toContain(`cuePreDrop: "0" | "4" | "8" | "16"`);
+    expect([...CUE_POINT_IDS]).toEqual(["first-bass", "break", "pre-drop", "last-bass"]);
   });
 });

@@ -21,6 +21,7 @@ import { seekWhenLoaded } from "../lib/loadSettings";
 import { deckTransportOf } from "../lib/mix/deckTransport";
 import { detailTrack } from "../lib/menus/useTrackMenu";
 import { usePlayer, type DeckId } from "../lib/player";
+import { useCueRules } from "../lib/padGhosts";
 import { preferenceStorage } from "../lib/preferenceStorage";
 import {
   acceptedDownbeat, advance, bassBeatInBar, bassDownbeat, dropHandedTracks, followList, goTo, handedTracks, keepSuggested,
@@ -185,7 +186,8 @@ function PrepTrack({ track, actions, position, onNext, onSkip }: {
   const grid = useMemo<BeatGrid | null | undefined>(
     () => (dto === undefined || !downbeat.ready ? undefined : buildBeatGrid(dto, bpm, entry != null ? entry / 1000 : null, downbeat.value)),
     [dto, downbeat.ready, downbeat.value, bpm, entry]);
-  const suggestions = useMemo(() => (grid && structure ? cueSuggestions(structure, grid, duration) : []), [grid, structure, duration]);
+  const rules = useCueRules();
+  const suggestions = useMemo(() => (grid && structure ? cueSuggestions(structure, grid, duration, rules) : []), [grid, structure, duration, rules]);
   const cuesFailed = !!cueState.error && !cueState.loaded;
   const needs = prepNeeds({ grid, downbeatReady: downbeat.ready, downbeatFailed: downbeat.failed, structure, suggestions, cues: cueState.cues, cuesLoaded: cueState.loaded, cuesFailed, slots: layout.slots });
   const refS = grid ? referenceTime(grid, structure) : null;
