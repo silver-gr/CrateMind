@@ -271,9 +271,10 @@ def get_structures(ids: str = Query(max_length=4000), session: Session = Depends
 
 @router.get("/waveform-strips")
 def get_waveform_strips(ids: str = Query(max_length=4000), session: Session = Depends(get_session)):
-    """The list's mini waveforms («Κυματομορφή») of several tracks at once (`ids`: up to 300, comma-separated), made
-    from the stored detail waveforms only (services/waveform_strip.py): nothing is decoded. A known track without a
-    stored waveform answers null; an unknown id is left out."""
+    """The list's mini waveforms («Κυματομορφή») of several tracks at once (`ids`: up to 300, comma-separated), read
+    from each track's strip file, which the analysis makes, else from its stored detail waveform
+    (services/waveform_strip.py): the route decodes nothing. A known track with neither answers null; an unknown id is
+    left out."""
     from ..services import waveform_strip
 
     try:
