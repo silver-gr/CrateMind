@@ -16,6 +16,8 @@ const inFlight = new Map<number, number>();
 const wanted = new Map<number, number>();
 /** Bumped for an id whose answer on its way must not be kept (a removal, a scan's end, a newly stored waveform). */
 const generation = new Map<number, number>();
+/** Strips still shown after a scan's end while their tracks are asked for again (so the column does not blink). */
+const stale = new Set<number>();
 const listeners = new Set<() => void>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 let sending = false;   // one request at a time: a fast scroll queues ids, it never piles up requests
@@ -38,14 +40,16 @@ async function flush() {
   if (!ids.length) return;
   ids.forEach(id => { queued.delete(id); inFlight.set(id, generationOf(id)); });
   sending = true;
-  // A failed request counts as "none" until the next analysis or reload, so a broken route is not asked on every scroll.
-  const found = await api.getWaveformStrips(ids).catch((): Record<string, null> => ({}));
+  // A failed request leaves its tracks unknown (a stale strip stays shown): a cell asks again when it is shown again, never
+  // on its own, so a broken route is not asked in a loop.
+  const found = await api.getWaveformStrips(ids).catch(() => null);
   sending = false;
   for (const id of ids) {
     const askedAt = inFlight.get(id);
     inFlight.delete(id);
-    if (askedAt === generationOf(id)) strips.set(id, decodeStrip(found[id]));
-    else if (wanted.has(id) && !strips.has(id)) queued.add(id);   // a stale answer: a shown cell asks again
+    if (found && askedAt === generationOf(id)) { strips.set(id, decodeStrip(found[id])); stale.delete(id); }
+    else if (!wanted.has(id)) { if (stale.has(id)) { strips.delete(id); stale.delete(id); } }   // asked again on its next show
+    else if (found && (!strips.has(id) || stale.has(id))) queued.add(id);   // a stale answer: a shown cell asks again
   }
   notify();
   schedule(0);
@@ -56,6 +60,9 @@ export function requestWaveStrips(ids: readonly number[]): void {
   for (const id of ids) if (!strips.has(id) && !inFlight.has(id)) queued.add(id);
   schedule(60);
 }
+
+/** What is known of one track's strip now (for tests; a cell reads it through `useWaveStrip`). */
+export const knownWaveStrip = (trackId: number): WaveStrip | null | undefined => strips.get(trackId);
 
 /** One track's strip: undefined while not known yet, null when it has none. A cell asks for its own track (the store sends
  * one request per burst of rows) and re-renders only when its own entry changes, never the whole list; the cells exist
@@ -72,19 +79,26 @@ export function useWaveStrip(trackId: number): WaveStrip | null | undefined {
  * again, and an answer on its way (made before the waveform was stored) is not kept. */
 export function noteDetailWaveform(trackId: number): void {
   invalidate(trackId);
-  if (strips.get(trackId) === null) { strips.delete(trackId); notify(); }
+  if (strips.get(trackId) === null) { strips.delete(trackId); stale.delete(trackId); notify(); }
 }
 
-/** A scan or an analysis ended (files may have changed): forget every strip, so the rows on screen ask again. */
+/** A scan or an analysis ended (files may have changed): every strip is asked for again. A shown row keeps its strip until
+ * the new answer lands (so the column does not blink), the others are forgotten; ids queued and not sent yet stay queued,
+ * since their answer will already be the new one. */
 export function clearWaveStrips(): void {
   for (const id of inFlight.keys()) invalidate(id);
-  strips.clear(); queued.clear(); stopIfIdle(); notify();
+  for (const id of [...strips.keys()]) {
+    if (wanted.has(id)) { stale.add(id); if (!inFlight.has(id)) queued.add(id); }
+    else { strips.delete(id); stale.delete(id); }
+  }
+  notify();
+  schedule(0);
 }
 if (typeof window !== "undefined") window.addEventListener(ANALYSIS_FINISHED, clearWaveStrips);
 
 /** Tracks left the library: their ids can be given to other files, so what is known under them goes. */
 export function forgetWaveStrips(trackIds: readonly number[]): void {
-  for (const id of trackIds) { invalidate(id); strips.delete(id); queued.delete(id); }
+  for (const id of trackIds) { invalidate(id); strips.delete(id); stale.delete(id); queued.delete(id); }
   stopIfIdle();
   notify();
 }
@@ -97,6 +111,8 @@ export function showWaveStripCell(trackId: number): () => void {
     if (left > 0) { wanted.set(trackId, left); return; }
     wanted.delete(trackId);
     queued.delete(trackId);   // scrolled away before it was asked for
+    // A stale strip not on its way is forgotten, so the row asks again when it comes back.
+    if (stale.has(trackId) && !inFlight.has(trackId)) { strips.delete(trackId); stale.delete(trackId); }
     stopIfIdle();
   };
 }

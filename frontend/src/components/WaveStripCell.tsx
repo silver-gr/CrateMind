@@ -29,7 +29,8 @@ export function stripPixels(strip: WaveStrip, width: number, height: number, pal
 /** How many strips have rendered pixels kept (for tests). */
 export const renderedStripCount = () => rendered.size;
 
-// The screen's pixel ratio, one listener for every cell: it changes when the window moves to another display or zooms.
+// The screen's pixel ratio: it changes when the window moves to another display or zooms. Each drawn cell watches it with
+// a `matchMedia` listener of its own (a few dozen on screen at most).
 const ratio = () => (typeof window === "undefined" ? 1 : Math.min(3, Math.max(1, window.devicePixelRatio || 1)));
 function subscribeRatio(listener: () => void) {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") return () => {};

@@ -271,7 +271,7 @@ def get_waveform_strips(ids: str = Query(max_length=4000), session: Session = De
     except ValueError:
         raise HTTPException(422, "Τα ids πρέπει να είναι ακέραιοι.") from None
     if len(track_ids) > waveform_strip.MAX_IDS:
-        raise HTTPException(422, f"Το πολύ {waveform_strip.MAX_IDS} tracks ανά αίτημα.")
+        raise HTTPException(422, f"Το πολύ {waveform_strip.MAX_IDS} κομμάτια ανά αίτημα.")
     rows = session.exec(select(Track.id, Track.absolute_path).where(ids_in(Track.id, track_ids))).all()
     return {str(track_id): waveform_strip.strip_for(track_id, path) for track_id, path in rows}
 

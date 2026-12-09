@@ -2,7 +2,7 @@ import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { brightness, decodeStrip, hoverFraction, HUE_STEPS, renderStripRGBA, SAT_STEPS, stripColour, stripTime, type WaveStrip } from "../src/lib/waveStrip";
 import { api } from "../src/lib/api";
-import { clearWaveStrips, forgetWaveStrips, noteDetailWaveform, requestWaveStrips, showWaveStripCell, STRIP_BATCH, useWaveStrip } from "../src/lib/waveStripStore";
+import { clearWaveStrips, forgetWaveStrips, knownWaveStrip, noteDetailWaveform, requestWaveStrips, showWaveStripCell, STRIP_BATCH, useWaveStrip } from "../src/lib/waveStripStore";
 import { RENDERED_STRIPS, renderedStripCount, stripPixels } from "../src/components/WaveStripCell";
 import { LIBRARY_COLUMNS, readTablePreferences } from "../src/lib/tablePreferences";
 
@@ -169,6 +169,53 @@ describe("the store", () => {
     expect(route.asked[1]).toEqual([5, 6, 7]);   // each asked again, since a cell still shows it
     await route.release();
     hide.forEach(h => h());
+  });
+
+  test("a scan's end keeps ids queued and not sent yet, so a shown cell is still asked for", async () => {
+    const route = heldRoute(() => ({ duration: 30, strip: encode([[100, red]]) }));
+    const hide = showWaveStripCell(42);
+    requestWaveStrips([42]);
+    clearWaveStrips();             // inside the 60 ms before the batch leaves
+    await tick();
+    expect(route.asked).toEqual([[42]]);
+    await route.release();
+    expect(knownWaveStrip(42)).not.toBeUndefined();
+    hide();
+  });
+
+  test("a scan's end keeps a shown strip until its new answer lands, and forgets the others", async () => {
+    let level = 100;
+    const route = heldRoute(() => ({ duration: 30, strip: encode([[level, red]]) }));
+    const hide = showWaveStripCell(43);
+    requestWaveStrips([43, 44]);
+    await tick();
+    await route.release();
+    const first = knownWaveStrip(43);
+    expect(first).toBeTruthy();
+    level = 50;
+    clearWaveStrips();
+    expect(knownWaveStrip(43)).toBe(first);       // still drawn: no blink
+    expect(knownWaveStrip(44)).toBeUndefined();   // no cell shows it
+    await tick();
+    expect(route.asked[1]).toEqual([43]);
+    await route.release();
+    expect(knownWaveStrip(43)).not.toBe(first);
+    hide();
+  });
+
+  test("a failed request leaves its tracks unknown, and a cell shown again asks again", async () => {
+    const asked: number[][] = [];
+    spy = spyOn(api, "getWaveformStrips").mockImplementation(async (ids: number[]) => { asked.push(ids); throw new Error("503"); });
+    const hide = showWaveStripCell(45);
+    requestWaveStrips([45]);
+    await tick();
+    await tick();
+    expect(asked).toEqual([[45]]);              // asked once, not in a loop
+    expect(knownWaveStrip(45)).toBeUndefined();
+    hide();
+    requestWaveStrips([45]);                    // the row scrolled back
+    await tick();
+    expect(asked).toHaveLength(2);
   });
 
   test("a stale answer for a track no cell shows is dropped and not asked again", async () => {
