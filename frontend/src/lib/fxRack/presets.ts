@@ -81,7 +81,7 @@ const ROOM_COLOUR: SliderSpec = {
   place: "beside", path: ["reverb", "damp"], lo: 0.9, hi: 0, scale: "lin", unit: "bright",
 };
 
-/** All 66 presets in table order. */
+/** All presets in table order: the 66 of the frozen engine copy, then the rows added since. */
 export const FX_PRESETS: readonly FxPreset[] = [
   // Βασικά
   row({ n: 1, id: "echo", name: "Echo", line: "Ηχώ συγχρονισμένη στο beat", family: "basic", star: 1,
@@ -359,6 +359,17 @@ export const FX_PRESETS: readonly FxPreset[] = [
   row({ n: 66, id: "spinback", name: "Spinback", line: "Γρήγορο γύρισμα πίσω και σβήσιμο", family: "psytrance",
     beats: opts([1 / 2, 1, 2], 1), release: X,
     ins: { slicer: { prog: "spin", rate: L(-1, -3, "rho") }, filters: [{ type: "lp", hz: E(20000, 2000) }] } }),
+  // Rows added after the frozen engine copy in tests/fxRackBase (its 66 rows stay the table's first 66, in order). A new
+  // row is always appended here, whatever its family: the picker files it under its family, and tests/fxRackNull.test.ts
+  // lists the appended ids.
+  row({ n: 67, id: "shepard-tone", name: "Shepard Tone", line: "Ήχος που ανεβαίνει χωρίς τέλος στον τόνο του κομματιού, μία οκτάβα κάθε BEATS", family: "noise", flags: "PK",
+    beats: opts([4, 8, 16], 1), release: { kind: "C", genFadeBeats: 0.25 },
+    gens: [{ source: { kind: "shepard", hz: 55, key: { lo: 32.7, hi: 65.4 }, partials: 8, cycleBeats: "beats" }, level: send(0.25),
+      reverb: { t60Beats: 4, wet: 0.4 } }] }),
+  row({ n: 68, id: "elastic-echo", name: "Elastic Echo", line: "Ηχώ ταινίας με χρόνο που αλλάζει: όσο ανεβάζεις το WET κονταίνει, και ο τόνος της γλιστράει", family: "reverb-echo",
+    beats: opts([1 / 2, 3 / 4, 1, 1.5], 1), release: T,
+    delay: { mode: "tape", timeBeats: "beats", timeMul: E(1, 0.5), fb: L(0.4, 0.85), drive: 1.5,
+      loop: [{ type: "hp", hz: 200 }, { type: "lp", hz: 5000 }], wow: { hz: 0.5, ms: 1 }, slewMs: 250, send: send(0.85) } }),
 ];
 
 /** Picker families, in order, with their Greek headings. */

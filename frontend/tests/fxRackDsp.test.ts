@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { DelayBlock, Reverb } from "../src/lib/fxRack/blocks";
 import { NodeClock } from "../src/lib/fxRack/clock";
 import { FxRackEngine, setupDelay, softClip, type BlockContext } from "../src/lib/fxRack/core";
-import { FX_PRESETS, presetById } from "../src/lib/fxRack/presets";
+import { FX_PRESETS, curveValue, presetById } from "../src/lib/fxRack/presets";
 import { createSlicer } from "../src/lib/fxRack/slicer";
 import type { CurveInputs, FxClockMsg, FxFromNode, FxPreset, FxToNode, QuantumClock } from "../src/lib/fxRack/types";
 
@@ -225,7 +225,10 @@ describe("delay", () => {
       else if (d.mode === "dual" && Array.isArray(bv)) {
         const a = Math.round(bv[0] * 12), b = Math.round(bv[1] * 12), g = (x: number, y: number): number => (y ? g(y, x % y) : x);
         period = Math.round((((a * b) / g(a, b)) / 12) * fpb);
-      } else period = Math.round((d.timeBeats === undefined || d.timeBeats === "beats" ? ctx.beats : d.timeBeats) * fpb);
+      } else {
+        const mul = d.timeMul === undefined ? 1 : Math.min(4, Math.max(0.05, curveValue(d.timeMul, FULL)));
+        period = Math.round((d.timeBeats === undefined || d.timeBeats === "beats" ? ctx.beats : d.timeBeats) * mul * fpb);
+      }
       const total = 7 * period, inL = new Float32Array(N), inR = new Float32Array(N), oL = new Float32Array(total), oR = new Float32Array(total);
       for (let off = 0; off < total; off += N) {
         inL.fill(0);

@@ -26,16 +26,16 @@ const gatesOf = (p: FxPreset): GateParams[] =>
   [p.ins?.gate, p.reverb?.gate, ...(p.gens ?? []).map(g => g.gate)].filter((g): g is GateParams => g !== undefined);
 
 describe("preset table", () => {
-  test("66 rows in table order with unique kebab-case ids and unique names", () => {
-    expect(FX_PRESETS.map(p => p.n)).toEqual(Array.from({ length: 66 }, (_, i) => i + 1));
-    expect(new Set(FX_PRESETS.map(p => p.id)).size).toBe(66);
-    expect(new Set(FX_PRESETS.map(p => p.name)).size).toBe(66);
+  test("68 rows in table order with unique kebab-case ids and unique names", () => {
+    expect(FX_PRESETS.map(p => p.n)).toEqual(Array.from({ length: 68 }, (_, i) => i + 1));
+    expect(new Set(FX_PRESETS.map(p => p.id)).size).toBe(68);
+    expect(new Set(FX_PRESETS.map(p => p.name)).size).toBe(68);
     for (const p of FX_PRESETS) expect(p.id).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
   });
 
   test("own-named presets have a Greek line, every preset a line and a known family, every family presets", () => {
     const families = FX_FAMILIES.map(f => f.id);
-    const ownNamed = (n: number) => n === 13 || (n >= 21 && n <= 35) || (n >= 45 && n <= 63);
+    const ownNamed = (n: number) => n === 13 || (n >= 21 && n <= 35) || (n >= 45 && n <= 63) || n >= 67;
     for (const p of FX_PRESETS) {
       expect(p.line.length).toBeGreaterThan(0);
       if (ownNamed(p.n)) expect(p.line).toMatch(/[Ͱ-Ͽ]/);
