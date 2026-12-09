@@ -48,6 +48,14 @@ describe("«Προτάσεις από τον ήχο»", () => {
     expect(parsed).toEqual({ track_id: 3, hints: { darkness: { band: 2, confidence: 0.6 } } });
   });
 
+  test("a rating write keeps the shown hint until the new answer lands, and another track's never shows", () => {
+    // renderToString runs no effects, so the hook is read as text: no clearing before the refetch, a track check last.
+    const src = root("frontend/src/lib/ratingHints.ts");
+    const effect = src.slice(src.indexOf("const kept = cache.get(trackId);"), src.indexOf("}, [trackId, enabled, version]);"));
+    expect(effect).not.toContain("setState(null);\n    let live");
+    expect(src).toContain("return enabled && state?.track_id === trackId ? state : null;");
+  });
+
   test("on by default, since it writes nothing", () => {
     expect(DEFAULT_PREFS.ratingHints).toBe(true);
   });

@@ -35,7 +35,9 @@ def test_the_nearest_rated_tracks_decide():
     rated = {i: 1 for i in range(1, 16)} | {i: 4 for i in range(16, 31)}
     got = rh.suggest(pts, 31, rated, 5)
     assert got["band"] == 4 and 0.5 < got["confidence"] <= 1.0   # whitened components: the noise votes a little too
-    assert rh.suggest(pts, 3, rated, 5)["band"] == 1          # a rated track never votes for itself
+    # A rated track never votes for itself: rated 2 among band-4 tracks only, its own vote (distance 0) would show.
+    alone = {i: 4 for i in range(1, 31)} | {3: 2}
+    assert rh.suggest(pts, 3, alone, 5) == {"band": 4, "confidence": 1.0}
     assert rh.suggest(pts, 999, rated, 5) is None             # no vector
     few = {i: rated[i] for i in list(rated)[: rh.MIN_RATED - 1]}
     assert rh.suggest(pts, 31, few, 5) is None                # too little to learn from

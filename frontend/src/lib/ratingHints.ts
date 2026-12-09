@@ -19,7 +19,7 @@ export type RatingHints = {
 
 /** «Προτάσεις από τον ήχο»: what the switch does, and that it never writes (lib/ratingHints.ts). */
 export const RATING_HINTS_HELP =
-  "Όταν ένα track δεν έχει ακόμα «Σκοτεινότητα», η ζώνη που προτείνουν τα πιο κοντινά βαθμολογημένα κομμάτια σου (στον ήχο και στο BPM, πρώτα του ίδιου καλλιτέχνη) φαίνεται με διακεκομμένο περίγραμμα, στο «Χαρακτηρισμός tracks» και στην «Αξιολόγηση track». Δεν γράφεται τίποτα μόνο του: μόνο το πάτημά σου κρατά μια τιμή. Η ενέργεια και η μελωδία δεν έχουν ακόμα πρόταση, γιατί στις μετρήσεις δεν βγήκαν αρκετά καλές.";
+  "Όταν ένα κομμάτι δεν έχει ακόμα «Σκοτεινότητα», η ζώνη που προτείνουν τα πιο κοντινά βαθμολογημένα κομμάτια σου (στον ήχο και στο BPM, πρώτα του ίδιου καλλιτέχνη) φαίνεται με διακεκομμένο περίγραμμα, στο «Χαρακτηρισμός tracks» και στην «Αξιολόγηση track». Δεν γράφεται τίποτα μόνο του: μόνο το πάτημά σου κρατά μια τιμή. Η ενέργεια και η μελωδία δεν έχουν ακόμα πρόταση, γιατί στις μετρήσεις δεν βγήκαν αρκετά καλές.";
 
 const cache = new Map<number, RatingHints>();
 let listening = false;
@@ -62,7 +62,8 @@ export function useRatingHints(trackId: number | null | undefined, enabled: bool
     if (trackId == null || !enabled) { setState(null); return; }
     const kept = cache.get(trackId);
     if (kept) { setState(kept); return; }
-    setState(null);
+    // No setState(null) here: after a rating write (a version bump) the old answer for this track stays until the new
+    // one lands, so the dashed band does not blink on every press; another track's answer is never returned (below).
     let live = true;
     api.getRatingHints(trackId).then(raw => {
       const parsed = parseHints(raw);
@@ -72,5 +73,5 @@ export function useRatingHints(trackId: number | null | undefined, enabled: bool
     }).catch(() => { if (live) setState(null); });
     return () => { live = false; };
   }, [trackId, enabled, version]);
-  return state;
+  return enabled && state?.track_id === trackId ? state : null;
 }
