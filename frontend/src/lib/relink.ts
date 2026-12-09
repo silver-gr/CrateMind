@@ -54,6 +54,7 @@ export function saveDeclined(declined: readonly string[]): void {
 }
 
 const KEEPER_REASONS: Record<string, string> = {
+  quality: "καλύτερη ποιότητα αρχείου",
   lossless: "αρχείο χωρίς απώλειες (lossless)",
   bitrate: "υψηλότερο bitrate",
   taste: "έχει δικά σου δεδομένα ή ιστορικό",

@@ -27,7 +27,7 @@ def test_approved_routes_screens_guards_and_oracles_have_acceptance_owners():
     report = inventory.validate_inventory(*documents())
     assert report == {
         "baseline_routes": 104, "retained_routes": 93, "deferred_routes": 11,
-        "planned_routes": 9, "screens": 24,
+        "planned_routes": 9, "screens": 25,
         "behavioral_parity": "not established by inventory",
     }
 
@@ -238,7 +238,9 @@ def test_playback_loudness_is_a_separately_owned_followup_for_both_profiles(prof
                               "POST /api/import/traktor", "GET /api/import/traktor",
                               "POST /api/tracks/batch-profile/{str}/undo",
                               "POST /api/tracks/{str}/key", "DELETE /api/tracks/{str}/key",
-                              "GET /api/export-folder", "POST /api/export-folder", "DELETE /api/export-folder"}
+                              "GET /api/export-folder", "POST /api/export-folder", "DELETE /api/export-folder",
+                              "GET /api/quality/replace-list", "POST /api/quality/ignore",
+                              "POST /api/quality/replace-list/export"}
     assert {additions[k]["verification_owner"] for k in additions if k != key} == {
         "djay_import", "waveform_detail", "waveform_density", "track_downbeat", "facets", "triage", "manual_bpm",
         "set_transitions", "track_structure", "recommendations", "play_history",
@@ -247,7 +249,7 @@ def test_playback_loudness_is_a_separately_owned_followup_for_both_profiles(prof
         "search_suggestions",
         "measured_facts", "taste_conversions", "scan_stop", "analysis_pending", "library_removal", "backup_restore",
         "traktor_import", "bulk_edit_undo", "manual_key",
-        "export_folder"}
+        "export_folder", "replace_list"}
     assert {additions[k]["desktop_guard"] for k in additions if k.startswith(("POST", "DELETE"))} == {"allow_shared"}
     followup = additions[key]
     assert followup["desktop_guard"] == "read_source_cache_only"

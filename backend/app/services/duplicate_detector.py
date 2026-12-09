@@ -81,6 +81,8 @@ def _is_lossless(member: dict) -> bool:
 # fault, so a replacement clips too), an honest low bit rate, a transcode (the same audio as the low file it came
 # from, under a false claim), a damaged one last. `unknown` (silence) and an unmeasured copy have no rank.
 QUALITY_ORDER = {"ok": 4, "clipped": 3, "low": 2, "transcode": 1, "damaged": 0}
+# Why `suggest_keeper` chose a copy, in the order it weighs them (frontend lib/relink.ts gives each its Greek).
+KEEPER_REASONS = ("quality", "lossless", "bitrate", "taste", "longer")
 
 
 def best_quality(members: list[dict]) -> list[int]:
@@ -110,7 +112,7 @@ def suggest_keeper(members: list[dict]) -> dict | None:
 
     ordered = sorted(members, key=rank, reverse=True)
     best, second = rank(ordered[0]), rank(ordered[1])
-    reasons = (("quality",) if measured else ()) + ("lossless", "bitrate", "taste", "longer")
+    reasons = KEEPER_REASONS if measured else KEEPER_REASONS[1:]
     for reason, mine, other in zip(reasons, best, second):
         if mine != other:
             return {"track_id": ordered[0]["track_id"], "reason": reason}

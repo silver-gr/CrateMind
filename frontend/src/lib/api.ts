@@ -5,6 +5,7 @@ import type { SetStoryReading } from "./setStory";
 import type { LlmSettingsView, LlmTestResult } from "./llmSettings";
 import type { BackupsOverview, RestoreRequested } from "./backups";
 import type { ExportFolder, ExportFolderChoice } from "./exportFolder";
+import type { ReplaceList } from "./replaceList";
 import type {
   NameAnswer,
   NameAnswerInput,
@@ -430,6 +431,15 @@ export const api = {
     req<SoundCloudImportResult>("/soundcloud/import-batch", {
       method: "POST",
       body: JSON.stringify(body),
+    }),
+
+  // «Λίστα αντικατάστασης» (lib/replaceList.ts): the suspect files, «Αγνόησε» and its undo, the list's export.
+  replaceList: () => req<ReplaceList>(`/quality/replace-list${isTherapy() ? "?profile=therapy" : ""}`),
+  ignoreQuality: (trackIds: number[], ignored: boolean) =>
+    req<{ changed: number; track_ids: number[] }>("/quality/ignore", { method: "POST", body: JSON.stringify({ track_ids: trackIds, ignored }) }),
+  exportReplaceList: (body: { format: "csv" | "markdown"; group: "artist" | "folder"; track_ids: number[] }) =>
+    req<{ path: string; count: number }>("/quality/replace-list/export", {
+      method: "POST", body: JSON.stringify({ ...body, ...profileField(), overwrite: true }),
     }),
 
   // duplicates

@@ -1,10 +1,10 @@
-import { AudioWaveform, BarChart3, Boxes, Hash, KeyRound, Pencil } from "./icons";
+import { AudioWaveform, BarChart3, Boxes, Hash, KeyRound, Pencil, Replace } from "./icons";
 import { energyMapTitle } from "./energyMapAxes";
 import type { LibraryProfile } from "./prefs";
 import type { Track } from "./types";
 
 /** The screens that live inside the Library, drawn in the place of its track table (`/library?view=<id>`). */
-export type LibraryViewId = "energy" | "key" | "tags" | "phrases" | "names" | "duplicates";
+export type LibraryViewId = "energy" | "key" | "tags" | "phrases" | "names" | "duplicates" | "replace";
 
 export interface LibraryViewInfo {
   id: LibraryViewId;
@@ -29,12 +29,14 @@ const VIEWS: readonly LibraryViewInfo[] = [
   { id: "phrases", label: "Δομή και φράσεις", short: "Δομή", icon: AudioWaveform, route: "/phrase-finder", usesQuery: true },
   { id: "names", label: "Καθαρισμός ονομάτων", short: "Ονόματα", icon: Pencil, route: "/names", usesQuery: false },
   { id: "duplicates", label: "Διπλότυπα", short: "Διπλότυπα", icon: Boxes, route: "/duplicates", usesQuery: false },
+  // The files the quality check calls suspect (pages/ReplaceList.tsx); new in 2026-12, so its address is new too.
+  { id: "replace", label: "Λίστα αντικατάστασης", short: "Ποιότητα", icon: Replace, route: "/replace-list", usesQuery: false },
 ];
 
 /** Which views each library profile has, in the switcher's order. In the DJ profile the tags stay the «Ετικέτες» drawer. */
 const PROFILE_VIEWS: Record<LibraryProfile, readonly LibraryViewId[]> = {
-  dj: ["energy", "key", "phrases", "names", "duplicates"],
-  therapy: ["energy", "tags", "names", "duplicates"],
+  dj: ["energy", "key", "phrases", "names", "duplicates", "replace"],
+  therapy: ["energy", "tags", "names", "duplicates", "replace"],
 };
 
 /** The profile's views; the energy view takes the profile's name for it. */

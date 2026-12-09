@@ -11,6 +11,7 @@ const BODY: Record<LibraryViewId, LazyExoticComponent<ComponentType<LibraryViewP
   phrases: lazy(() => import("../../pages/PhraseFinder")),
   names: lazy(() => import("../../pages/Names")),
   duplicates: lazy(() => import("../../pages/Duplicates")),
+  replace: lazy(() => import("../../pages/ReplaceList")),
 };
 
 /** The view drawn in the table's place. An error in one view leaves the Library standing, and another view starts clean. */

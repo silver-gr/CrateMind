@@ -56,8 +56,8 @@ describe("moved tracks", () => {
 
 test("every keeper reason of the backend has Greek text", async () => {
   const detector = await Bun.file(`${import.meta.dir}/../../backend/app/services/duplicate_detector.py`).text();
-  const reasons = /zip\(\(([^)]+)\)/.exec(detector)?.[1].match(/[a-z]+/g) ?? [];
-  expect(reasons).toEqual(["lossless", "bitrate", "taste", "longer"]);
+  const reasons = /KEEPER_REASONS = \(([^)]+)\)/.exec(detector)?.[1].match(/[a-z]+/g) ?? [];
+  expect(reasons).toEqual(["quality", "lossless", "bitrate", "taste", "longer"]);
   for (const reason of reasons) expect(keeperReasonLabel(reason)).toMatch(/[Ͱ-Ͽ]/);
   expect(keeperReasonLabel("something_else")).toBe("");
 });
