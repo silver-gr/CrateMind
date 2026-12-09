@@ -148,6 +148,7 @@ export default function Settings() {
   const [purePlayPref, setPurePlayPref] = usePref("purePlay");
   const [mixPointHelper, setMixPointHelper] = usePref("mixPointHelper");
   const [phraseMeter, setPhraseMeter] = usePref("phraseMeter");
+  const [preTrigger, setPreTrigger] = usePref("preTrigger");
   const [loadStartPoint, setLoadStartPoint] = usePref("loadStartPoint");
   const [keyFormat, setKeyFormat] = usePref("keyFormat");
   const [fileGenreChip, setFileGenreChip] = usePref("fileGenreChip");
@@ -632,6 +633,12 @@ export default function Settings() {
                 onCheckedChange={setMixPointHelper}
               />
               <SettingToggle label={PHRASE_METER_LABEL} help={PHRASE_METER_HELP} checked={phraseMeter} onCheckedChange={setPhraseMeter} />
+              <SettingToggle
+                label="Ενέργειες στο τέλος του μέρους"
+                help="Με δύο decks, σε deck που παίζει: Shift + κλικ σε σημάδι μέρους της μικρής κυματομορφής ή σε cue pad βάζει το άλμα σε αναμονή, και γίνεται μόλις τελειώσει το μέρος που παίζει, πάνω στο beat (ή στο τέλος του loop, αν παίζει loop). Το μενού του deck έχει «Στο τέλος του μέρους»: παύση, επόμενο drop, επόμενο break, πρώτο μπάσο, loop στο επόμενο μέρος. Χωράνε έως 4 ενέργειες στη σειρά και η παύση είναι πάντα η τελευταία. Το chip στη γραμμή κάτω από τις κυματομορφές δείχνει τι περιμένει· ένα κλικ πάνω του, ή δικό σου άλμα, play ή παύση στο deck, τα ακυρώνει. Σε deck σε παύση, ⌘ + κλικ (Ctrl + κλικ στα Windows) σε σημάδι μέρους το πάει εκεί και το ξεκινά μόνο του μαζί με το επόμενο μέρος του deck που παίζει· ο ήχος του μπαίνει όσο είναι ανοιχτό το fader του. Χρειάζεται beatgrid που εμπιστεύεται το Sync και μετρημένη δομή."
+                checked={preTrigger}
+                onCheckedChange={setPreTrigger}
+              />
             </SettingsCard>
             <SettingsCard title="Αναπαραγωγή">
               <SettingToggle

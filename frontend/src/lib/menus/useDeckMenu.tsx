@@ -9,6 +9,8 @@ import { getMixSession } from "../mix/mixSession";
 import { sectionLoopOf } from "../sectionLoop";
 import { PHRASE_MENU_REASONS } from "../phraseSync";
 import { phraseNudgePress, phraseNudgeWhy, phraseSyncPress, readPhraseSync } from "../phraseSyncActions";
+import { getPref } from "../prefs";
+import { cancelAll, runSectionEnd, sectionEndState } from "../preTriggerStore";
 import { usePlayer, useTwoDeck, type DeckId } from "../player";
 import type { Track } from "../types";
 import { DECK_REASONS, deckControlReasons, type DeckControls } from "./deckMenu";
@@ -47,6 +49,8 @@ function deckControls(deck: DeckId, track: Track): DeckControls {
       sync: () => phraseSyncPress(deck),
       nudge: bars => phraseNudgePress(deck, bars),
     },
+    // «Στο τέλος του μέρους», only with «Ενέργειες στο τέλος του μέρους» on.
+    sectionEnd: getPref("preTrigger") ? { ...sectionEndState(deck), run: id => { runSectionEnd(deck, id); }, cancel: () => cancelAll(deck) } : undefined,
   };
 }
 

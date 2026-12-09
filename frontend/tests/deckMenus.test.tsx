@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
 import { CueEditor, type CueState } from "../src/components/PlayerCues";
 import type { MenuEntry } from "../src/lib/menus/entries";
-import { DECK_REASONS, deckControlReasons, deckMenuEntries, phraseEntry, type DeckControls, type PhraseControls } from "../src/lib/menus/deckMenu";
+import { DECK_REASONS, deckControlReasons, deckMenuEntries, phraseEntry, type DeckControls, type PhraseControls, type SectionEndControls } from "../src/lib/menus/deckMenu";
 import { cuePadMenuEntries, PAD_REASONS, type CuePadMenuContext } from "../src/lib/menus/cuePadMenu";
 import { MENU_REASONS, type TrackMenuContext } from "../src/lib/menus/trackMenu";
 import type { DJSet, Track, TrackCue } from "../src/lib/types";
@@ -340,5 +340,52 @@ describe("pad editor and wiring", () => {
     expect(source("index.css")).toContain(".cm-context-menu { background: linear-gradient(var(--cm-overlay), var(--cm-overlay)), var(--cm-bg); }");
     expect(menu.match(/cn\(CONTENT_CLASS, OPAQUE_CLASS,/g)?.length).toBe(2);
     expect(source("components/ui/dropdown-menu.tsx")).not.toContain("OPAQUE_CLASS");
+  });
+});
+
+describe("deck menu: «Στο τέλος του μέρους»", () => {
+  const base: DeckControls = { looping: false, keylock: false, loopReason: null, keylockReason: null, loop: () => {}, toggleKeylock: () => {} };
+  const rows: SectionEndControls["rows"] = [
+    { id: "pause", label: "Παύση", checked: false, reason: null },
+    { id: "drop", label: "Επόμενο drop · 0:26", checked: true, reason: "περιμένουν ήδη 4" },
+    { id: "break", label: "Επόμενο break · 1:17", checked: false, reason: "περιμένουν ήδη 4" },
+    { id: "bass", label: "Πρώτο μπάσο", checked: false, reason: "δεν υπάρχει πιο κάτω" },
+    { id: "loop", label: "Loop στο επόμενο μέρος", checked: true, reason: null },
+  ];
+  function sectionEnd(over: Partial<SectionEndControls> = {}, calls: Calls = []): SectionEndControls {
+    const rec = recorder(calls);
+    return { reason: null, pending: 2, rows, run: rec("run"), cancel: rec("cancel"), ...over };
+  }
+  const entries = (s?: SectionEndControls) => deckMenuEntries("A", track(), trackContext(), () => {}, { ...base, sectionEnd: s });
+
+  test("none without the controls; with them, right after «Loop»", () => {
+    expect(labels(entries())).not.toContain("Στο τέλος του μέρους");
+    const shown = labels(entries(sectionEnd()));
+    expect(shown.indexOf("Στο τέλος του μέρους")).toBe(shown.indexOf("Loop") + 1);
+  });
+
+  test("the rows in order, then «Ακύρωση όλων»; checks, reasons and the calls", () => {
+    const calls: Calls = [];
+    const sub = find(entries(sectionEnd({}, calls)), "Στο τέλος του μέρους");
+    if (sub.type !== "sub") throw new Error("not a submenu");
+    expect(state(sub)).toEqual({ disabled: false, reason: undefined });
+    expect(labels(sub.entries)).toEqual(["Παύση", "Επόμενο drop · 0:26", "Επόμενο break · 1:17", "Πρώτο μπάσο", "Loop στο επόμενο μέρος", "—", "Ακύρωση όλων"]);
+    expect(sub.entries.slice(0, 5).map(e => e.type === "check" && e.checked)).toEqual([false, true, false, false, true]);
+    // A row with a reason is disabled unless it is checked (a press then takes it back).
+    expect(state(find(sub.entries, "Επόμενο drop · 0:26"))).toEqual({ disabled: false, reason: "περιμένουν ήδη 4" });
+    expect(state(find(sub.entries, "Επόμενο break · 1:17"))).toEqual({ disabled: true, reason: "περιμένουν ήδη 4" });
+    expect(state(find(sub.entries, "Πρώτο μπάσο"))).toEqual({ disabled: true, reason: "δεν υπάρχει πιο κάτω" });
+    for (const entry of sub.entries) if (entry.type !== "separator") expect((entry as { icon?: unknown }).icon).toBeDefined();
+    select(find(sub.entries, "Παύση"));
+    select(find(sub.entries, "Loop στο επόμενο μέρος"));
+    select(find(sub.entries, "Ακύρωση όλων"));
+    expect(calls).toEqual([{ name: "run", args: ["pause"] }, { name: "run", args: ["loop"] }, { name: "cancel", args: [] }]);
+  });
+
+  test("the submenu disabled with its reason; «Ακύρωση όλων» disabled with nothing waiting", () => {
+    expect(state(find(entries(sectionEnd({ reason: DECK_REASONS.transition })), "Στο τέλος του μέρους"))).toEqual({ disabled: true, reason: DECK_REASONS.transition });
+    const sub = find(entries(sectionEnd({ pending: 0 })), "Στο τέλος του μέρους");
+    if (sub.type !== "sub") throw new Error("not a submenu");
+    expect(state(find(sub.entries, "Ακύρωση όλων")).disabled).toBe(true);
   });
 });
