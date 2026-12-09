@@ -23,8 +23,8 @@ function review(patch: Partial<RecordingReview> = {}): RecordingReview {
     curve: Array.from({ length: 100 }, (_, i) => (i === 40 ? null : -10 - (i % 5))), ceiling_dbfs: -1, step_lu: 3,
     silence_count: 1, silence_seconds: 2,
     plays: [
-      { play_id: 1, track_id: 1, deck: "A", start: -10, end: 130, label: "Test - Alpha" },
-      { play_id: 2, track_id: 2, deck: "B", start: 120, end: 300, label: "Test - Beta" },
+      { play_id: 1, track_id: 1, deck: "A", start: -10, end: 130, label: "Test - Alpha", level_lufs: -10 },
+      { play_id: 2, track_id: 2, deck: "B", start: 120, end: 300, label: "Test - Beta", level_lufs: -14.2 },
     ],
     transitions: [{ start: 120, end: 130, from_play: 1, to_play: 2, from: "Test - Alpha", to: "Test - Beta", before_lufs: -10,
       after_lufs: -14.2, lowest_lufs: -15, change_lu: -4.2, dip_lu: 1, gap_s: null, flags: ["drop"] }],
@@ -66,7 +66,7 @@ describe("numbers and words", () => {
 
   test("a moment says what it is in plain Greek", () => {
     const r = review();
-    expect(momentDetail(r.moments[1], r)).toBe("Η ένταση έπεσε 4.2 LU: από −10.0 σε −14.2 LUFS.");
+    expect(momentDetail(r.moments[1], r)).toBe("Το επόμενο κομμάτι παίζει 4.2 LU πιο σιγανά από το προηγούμενο: −10.0 → −14.2 LUFS.");
     expect(momentDetail(r.moments[2], r)).toBe("Σχεδόν σιωπή (κάτω από −60 dBFS) για 2″.");
     expect(momentDetail(r.moments[0], r)).toContain("στην αρχή της εγγραφής");
     expect(momentDetail({ kind: "codec_peak", start: 1, end: 1.2, value: -0.05, tracks: [] }, r)).toContain("AAC");

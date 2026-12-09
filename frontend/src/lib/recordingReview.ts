@@ -28,6 +28,8 @@ export interface ReviewPlay {
   start: number;
   end: number | null;
   label: string;
+  /** The track's own level: the median short-term loudness while it plays alone (null: never alone for 12 s). */
+  level_lufs: number | null;
 }
 
 export type ReviewFlag = "jump" | "drop" | "dip";
@@ -165,9 +167,9 @@ export function momentDetail(moment: ReviewMoment, review: Pick<RecordingReview,
         return `Μέσα στη μετάβαση η ένταση έπεσε ${signed(moment.value ?? 0)} LU κάτω από την πιο σιγανή πλευρά`
           + (move?.lowest_lufs != null ? ` (έως ${signed(move.lowest_lufs)} LUFS).` : ".");
       }
-      const word = moment.kind === "jump" ? "ανέβηκε" : "έπεσε";
-      return `Η ένταση ${word} ${signed(Math.abs(moment.value ?? 0))} LU`
-        + (before != null && after != null ? `: από ${signed(before)} σε ${signed(after)} LUFS.` : ".");
+      const word = moment.kind === "jump" ? "πιο δυνατά" : "πιο σιγανά";
+      return `Το επόμενο κομμάτι παίζει ${signed(Math.abs(moment.value ?? 0))} LU ${word} από το προηγούμενο`
+        + (before != null && after != null ? `: ${signed(before)} → ${signed(after)} LUFS.` : ".");
     }
   }
 }

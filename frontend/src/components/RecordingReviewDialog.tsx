@@ -108,7 +108,7 @@ export function ReviewChart({ review, onPick }: { review: RecordingReview; onPic
             <g key={play.play_id}>
               <rect x={x(from)} y={LANES_TOP + lane * (LANE_H + LANE_GAP)} width={Math.max(1, x(to) - x(from) - 2)} height={LANE_H} rx={4}
                 fill={`var(${lane === 0 ? "--cm-deck-a" : "--cm-deck-b"})`} opacity={0.28}>
-                <title>{`${play.label} · ${stamp(from)}–${stamp(to)}`}</title>
+                <title>{`${play.label} · ${stamp(from)}–${stamp(to)}${play.level_lufs == null ? "" : ` · ${signed(play.level_lufs)} LUFS`}`}</title>
               </rect>
             </g>
           ))}
@@ -219,8 +219,8 @@ export function ReviewReport({ review }: { review: RecordingReview }) {
         )}
       </section>
       <p className="text-xs text-cm-faint">
-        Η αναφορά μετρά, δεν ακούει: ένα break ή μια εισαγωγή μπορεί να είναι πιο σιγανά από επιλογή σου. Η ένταση μετριέται ανά 3 δευτερόλεπτα
-        (short-term LUFS), πριν και μετά από κάθε μετάβαση έως 30 δευτερόλεπτα από το κάθε κομμάτι μόνο του.
+        Η αναφορά μετρά, δεν ακούει: ένα break μέσα σε μια μετάβαση μπορεί να είναι σκόπιμο. Η ένταση μετριέται ανά 3 δευτερόλεπτα
+        (short-term LUFS)· η ένταση κάθε κομματιού είναι η διάμεσή του όσο παίζει μόνο του, οπότε τα breaks του δεν τη μετακινούν.
       </p>
     </div>
   );

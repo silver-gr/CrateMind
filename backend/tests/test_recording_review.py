@@ -149,9 +149,12 @@ def test_moments_name_the_tracks_around_and_mark_the_edges():
 
 
 def test_a_pause_between_two_tracks_is_no_dip_but_keeps_its_jump():
-    curve = [-10.0] * 10 + [None] * 2 + [-4.0] * 10
-    moves = rr.transitions([_span(1, 1, 0, 30), _span(2, 2, 36, 66)], curve, 66.0)
+    curve = [-10.0] * 10 + [None] * 2 + [-4.0] * 10 + [-4.0] * 20
+    # A blend after the pause: each hand-over reads its own outgoing track's end, never the last one's.
+    spans = [_span(1, 1, 0, 30), _span(2, 2, 36, 96), _span(3, 3, 90, 126)]
+    moves = rr.transitions(spans, curve, 126.0)
     assert moves[0]["gap_s"] == 6.0 and moves[0]["flags"] == ["jump"]
+    assert moves[1]["gap_s"] is None and (moves[1]["start"], moves[1]["end"]) == (90.0, 96.0)
 
 
 # --- the start of a recording ---------------------------------------------------------------------------------------
@@ -343,3 +346,12 @@ def test_a_failed_read_is_a_greek_failure(tmp_path):
     with pytest.raises(RecordingError) as error:
         rr.measure(path, ffmpeg, shutil.which("ffprobe"), None)
     assert error.value.detail == rr.FAILED
+
+
+def test_a_breakdown_before_the_hand_over_is_no_jump():
+    # The outgoing track's last 24 s alone are a breakdown 10 LU down; its own level is its median, so the incoming
+    # track at the same level is no jump (a 30 s window before the hand-over read 9.5 LU on a stand-in set).
+    curve = [-10.0] * 30 + [-20.0] * 8 + [-10.0] * 2 + [-10.0] * 30
+    moves = rr.transitions([_span(1, 1, 0, 120), _span(2, 2, 114, 210)], curve, 210.0)
+    assert moves[0]["before_lufs"] == -10.0 and moves[0]["after_lufs"] == -10.0 and moves[0]["flags"] == []
+    assert rr.track_levels([_span(1, 1, 0, 120), _span(2, 2, 114, 210)], curve, 210.0) == [-10.0, -10.0]

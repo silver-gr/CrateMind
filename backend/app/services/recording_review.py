@@ -10,8 +10,8 @@ file's size and modified time), never beside the recording and never in a table:
 
 The plays are read when the report is asked for, so a play deleted from «Ιστορικό» since leaves the report. The plays
 inside the recording's time window give the tracks as bands and each transition window (the incoming track's start
-to the outgoing track's end): the loudness before and after it, and the lowest inside it; a jump or a dip of 3 LU or
-more is flagged with its time. Where the recording started is read from a start file beside it when one exists
+to the outgoing track's end): each track's own level (the median while it plays alone) and the lowest inside the
+window; a jump between the two tracks or a dip inside the window of 3 LU or more is flagged with its time. Where the recording started is read from a start file beside it when one exists
 (`<stem>.json` with `started_at`), else from the file: a WAV's last write less its length, a converted AAC file's
 creation (the conversion starts the moment REC stops) less its length, each only when it lands inside the minute the
 name carries; else that minute itself, and the report says the times are approximate.
@@ -50,8 +50,8 @@ MERGE_GAP_S = 1.0
 PINNED_GAP_S = 5.0  # one long squeeze with short breaths is one moment, not ten
 GAP_S = 1.0  # the outgoing track ended this long before the incoming one came in: a pause, not a blend
 STEP_LU = 3.0
-LEVEL_SPAN_S = 30.0
-LEVEL_MIN_POINTS = 2
+LEVEL_MIN_POINTS = 4  # 12 s of a track alone
+DIP_LU = 3.0
 SILENT_LUFS = -70.0
 NAME_SLACK_BEFORE_S = 5
 NAME_SLACK_AFTER_S = 65
@@ -355,34 +355,43 @@ def _points(curve: list[float | None], step: float, lo: float, hi: float) -> lis
     return out
 
 
-def _level(values: list[float | None]) -> float | None:
-    heard = [v for v in values if v is not None]
-    return round(statistics.median(heard), 1) if len(heard) >= LEVEL_MIN_POINTS else None
+def track_levels(spans: list[Span], curve: list[float | None], seconds: float, step: float = CURVE_STEP_S) -> list[float | None]:
+    """Each play's own level: the median short-term loudness while it plays alone (no other play overlapping), at
+    least 12 s of it; None when it never plays alone that long. A median of the whole solo stretch is not moved by a
+    breakdown, as a 30 s window before a hand-over was (measured on twelve stand-in sets of the owner's tracks: the
+    30 s windows flagged 10 hand-overs that were fine; the medians none)."""
+    ordered = sorted(spans, key=lambda s: (s.start, s.play_id))
+    levels = []
+    for n, span in enumerate(ordered):
+        lo = max(span.start, ordered[n - 1].end if n and ordered[n - 1].end is not None else -math.inf, 0.0)
+        later = [s.start for s in ordered[n + 1:]]
+        hi = min(span.end if span.end is not None else (later[0] if later else seconds), min(later, default=math.inf), seconds)
+        heard = [v for v in _points(curve, step, lo, hi) if v is not None]
+        levels.append(round(statistics.median(heard), 1) if len(heard) >= LEVEL_MIN_POINTS else None)
+    return levels
 
 
 def transitions(spans: list[Span], curve: list[float | None], seconds: float, step: float = CURVE_STEP_S) -> list[dict]:
-    """Each hand-over between two plays that follow each other (by start): its window, the loudness before (the
-    outgoing track alone) and after (the incoming one alone, up to 30 s each), the lowest 3 s value inside, and the
-    flags: a jump of 3 LU or more, a dip of 3 LU or more under the quieter side."""
+    """Each hand-over between two plays that follow each other (by start): its window (the incoming track's start to
+    the outgoing track's end), each track's own level (`track_levels`), and the second-lowest 3 s value inside the
+    window (one value alone may be a beat's gap). Flags: the incoming track 3 LU or more louder or quieter than the
+    outgoing one, and a dip of 3 LU or more under the quieter of the two inside the window (not for a pause: the
+    outgoing track ended over a second before the incoming one came in, which is a silence of its own)."""
     ordered = sorted(spans, key=lambda s: (s.start, s.play_id))
-    pairs = [(a, b) for a, b in zip(ordered, ordered[1:]) if a.track_id != b.track_id]
-    windows = []
-    for out, inc in pairs:
-        out_end = out.end if out.end is not None else inc.start
-        windows.append((min(inc.start, out_end), max(inc.start, out_end)))
+    levels = dict(zip((s.play_id for s in ordered), track_levels(ordered, curve, seconds, step)))
     result = []
-    for n, ((out, inc), (w0, w1)) in enumerate(zip(pairs, windows)):
+    for out, inc in zip(ordered, ordered[1:]):
+        if out.track_id == inc.track_id:
+            continue
+        out_end = out.end if out.end is not None else inc.start
+        w0, w1 = min(inc.start, out_end), max(inc.start, out_end)
         if w1 < 0 or w0 > seconds:
             continue
-        prev_end = windows[n - 1][1] if n else -math.inf
-        next_start = windows[n + 1][0] if n + 1 < len(windows) else math.inf
-        before_lo = max(w0 - LEVEL_SPAN_S, prev_end, out.start, 0.0)
-        after_hi = min(w1 + LEVEL_SPAN_S, next_start, inc.end if inc.end is not None else math.inf, seconds)
-        before = _level(_points(curve, step, before_lo, w0))
-        after = _level(_points(curve, step, w1, after_hi))
+        before, after = levels[out.play_id], levels[inc.play_id]
         # Every 3 s value whose window touches the hand-over (one value for a cut).
-        inside = [v for i, v in enumerate(curve) if (i + 1) * step > w0 and (i + 1) * step - step < max(w1, w0 + 1e-6)]
-        lowest = min((SILENT_LUFS if v is None else v) for v in inside) if inside else None
+        inside = sorted(SILENT_LUFS if v is None else v for i, v in enumerate(curve)
+                        if (i + 1) * step > w0 and (i + 1) * step - step < max(w1, w0 + 1e-6))
+        lowest = inside[min(1, len(inside) - 1)] if inside else None
         jump = round(after - before, 1) if before is not None and after is not None else None
         dip = None
         if lowest is not None and before is not None and after is not None:
@@ -391,7 +400,7 @@ def transitions(spans: list[Span], curve: list[float | None], seconds: float, st
         flags = []
         if jump is not None and abs(jump) >= STEP_LU:
             flags.append("jump" if jump > 0 else "drop")
-        if dip is not None and dip >= STEP_LU and gap is None:  # a pause shows as a silence of its own
+        if dip is not None and dip >= DIP_LU and gap is None:
             flags.append("dip")
         result.append({"start": round(w0, 1), "end": round(w1, 1), "from_play": out.play_id, "to_play": inc.play_id,
                        "from": out.label, "to": inc.label, "before_lufs": before, "after_lufs": after,
@@ -551,7 +560,9 @@ def report(session, folder: Path, name: str, ffprobe: str | None) -> dict:
         "ceiling_dbfs": CEILING_DBFS, "step_lu": STEP_LU,
         "silence_count": len(inside), "silence_seconds": round(sum(e - s for s, e, _ in inside), 1),
         "plays": [{"play_id": s.play_id, "track_id": s.track_id, "deck": s.deck, "start": s.start, "end": s.end,
-                   "label": s.label} for s in spans],
+                   "label": s.label, "level_lufs": level}
+                  for s, level in zip(spans, track_levels(spans, measured["curve"], measured["seconds"],
+                                                          measured.get("curve_step_s", CURVE_STEP_S)))],
         "transitions": moves,
         "moments": moments(measured, spans, moves, lossy=path.suffix == ".m4a"),
     }
