@@ -32,7 +32,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   {
     id: "decks",
     label: "Decks",
-    keywords: "σημείο εκκίνησης αρχή αρχείου πρώτο cue πρώτο beat φόρτωση μηδενισμός eq filter φίλτρο fx στη φόρτωση mixer crossfader καμπύλη ομαλό απότομο ανενεργό εύρος pitch fader tempo αυτόματη αναπαραγωγή επιλογής προτεινόμενα cues δομή pads γρήγορη βαθμολογία ενέργεια σκοτεινότητα προτάσεις επόμενου track επόμενο controller midi jog nudge bend κουμπιά fx εφέ hpf lpf flanger echo reverb phaser επαναφορά μηνύματα χωρίς αντιστοίχιση καταγραφή όλων των μηνυμάτων παύσεις και εκκινήσεις των decks",
+    keywords: "σημείο εκκίνησης αρχή αρχείου πρώτο cue πρώτο beat φόρτωση μηδενισμός eq filter φίλτρο fx στη φόρτωση mixer crossfader καμπύλη ομαλό απότομο ανενεργό εύρος pitch fader tempo αυτόματη αναπαραγωγή επιλογής προτεινόμενα cues δομή pads γρήγορη βαθμολογία ενέργεια σκοτεινότητα προτάσεις επόμενου track επόμενο controller midi jog nudge bend κουμπιά fx εφέ hpf lpf flanger echo reverb phaser επαναφορά μηνύματα χωρίς αντιστοίχιση καταγραφή όλων των μηνυμάτων παύσεις και εκκινήσεις των decks βοηθός σημείου μίξης σημείο μίξης ξεκίνα drop cue για drop",
   },
   {
     id: "audio",

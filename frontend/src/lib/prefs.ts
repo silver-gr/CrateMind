@@ -92,6 +92,7 @@ export interface Prefs {
   crossfaderCurve: CrossfaderCurve; // «Crossfader»: the hand-moved crossfader's gain law (lib/mixer.ts crossfaderGain); transitions never use it
   pitchRange: StartPitchRange; // «Εύρος pitch fader»: the span of a deck nobody has touched since the start (lib/mixer.ts setStartPitchRange)
   loadStartPoint: LoadStartPoint; // «Σημείο εκκίνησης στη φόρτωση»: where a loaded track starts (lib/loadSettings.ts loadStartSeconds)
+  mixPointHelper: boolean; // «Βοηθός σημείου μίξης»: the paused deck's half of the facts row counts down to the press that lands its drop on a phrase line of the playing deck (lib/mixPoint.ts)
   resetOnLoad: boolean; // «Μηδενισμός EQ, FILTER και FX στη φόρτωση»: a load sets the deck's HIGH, MID, LOW and FILTER to neutral and its FX off (lib/loadSettings.ts)
   nowPlaying: boolean; // Settings › «Σύστημα» › «Now playing για streams»: the heard track goes to now-playing.txt/.json in the export folder (lib/useNowPlaying.ts)
   setClocks: SetClockPlan[]; // Set Builder «Ρολόι βραδιάς»: per set, its start time, slot end and mix overlap, newest first (lib/setClock.ts sanitises it)
@@ -167,6 +168,7 @@ export const DEFAULT_PREFS: Prefs = {
   visualsScene: "line-spiral",
   visualsTrackNames: true,
   purePlay: false,
+  mixPointHelper: false,
 };
 
 /**

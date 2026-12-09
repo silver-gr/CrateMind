@@ -4,10 +4,11 @@ import { CircleAlert } from "../lib/icons";
 import { ActionContextMenu } from "./ui/context-menu";
 import type { BeatGrid } from "../lib/beatGrid";
 import { shownKey, formatKey, keyColor, uncertainKey, type KeyFormat } from "../lib/camelot";
-import { NEXT_PART_SOON_BARS, keyRelation, lastSeconds, loopText, nextPart, publishDeckKey, publishDeckTempo, soundingKey, tempoGapText, timeLeftText, useDeckKeys, useDeckTempos } from "../lib/deckFacts";
+import { NEXT_PART_SOON_BARS, keyRelation, lastSeconds, loopText, nextPart, publishDeckClock, publishDeckKey, publishDeckTempo, soundingKey, tempoGapText, timeLeftText, useDeckKeys, useDeckTempos } from "../lib/deckFacts";
 import { appliedKeyShift, keyShiftMark, keyShiftText, shiftedCode, suggestKeyShift, type KeyShiftSuggestion } from "../lib/keyShift";
+import { usePref } from "../lib/prefs";
 import type { MenuSource } from "../lib/menus/entries";
-import { transportOwnerOf } from "../lib/mix/deckTransport";
+import { deckTransportOf, transportOwnerOf } from "../lib/mix/deckTransport";
 import { useMixStatus } from "../lib/mix/mixSession";
 import { pickDeck } from "../lib/menus/deckMenu";
 import { setDeckKeyShift, useDeckFx, useSyncLock } from "../lib/mixer";
@@ -17,6 +18,7 @@ import { useTrackStructure } from "../lib/trackStructureStore";
 import type { Track } from "../lib/types";
 import { cn } from "../lib/cn";
 import { ArtistLink } from "./ArtistLink";
+import { MixPointChip } from "./MixPointChip";
 import { Tip } from "./ui/tooltip";
 import { usePurePlaying } from "../lib/audio/purePlayState";
 import { PURE_PLAYING_TIP } from "../lib/purePlayText";
@@ -162,6 +164,14 @@ export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo
   const offer = onEngine && !playing && !held ? suggestKeyShift(base, shift, other) : null;
   const baseCode = shiftedCode(base, 0);
   const sounding = soundingKey(base, shift);
+  // «Βοηθός σημείου μίξης»: this half publishes its playhead for the other half's chip, only while the switch is on.
+  const [mixHelper] = usePref("mixPointHelper");
+  const clockPlaying = mixHelper ? deckTransportOf(deck)?.playing ?? false : false;
+  useEffect(() => {
+    if (!mixHelper) return;
+    publishDeckClock(deck, { time: clockPlaying ? time : 0, playing: clockPlaying });
+  }, [mixHelper, deck, time, clockPlaying]);
+  useEffect(() => (mixHelper ? () => publishDeckClock(deck, null) : undefined), [mixHelper, deck]);
   const structure = useTrackStructure(track.id);
   const part = nextPart(grid, structure?.sections, time, duration);
   // «Καθαρή αναπαραγωγή στο 0%»: while the deck sounds on the direct path, its «0.0%» is cyan (never while the switch is off).
@@ -171,14 +181,17 @@ export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo
   return (
     <ActionContextMenu pick={pickDeck} menu={menu}>
     <div data-deck-facts-half role="group" aria-label={`Στοιχεία Deck ${deck}`} className="flex min-w-0 flex-1 flex-col">
-      <div className={cn("flex h-[30px] min-w-0 shrink-0 items-center gap-3 @max-[380px]/facts:gap-2", mirrored && "flex-row-reverse")}>
+      <div className={cn("flex h-[30px] min-w-0 shrink-0 items-center gap-3 @max-[380px]/facts:gap-2", mirrored && "flex-row-reverse",
+        // While the mix-point chip shows, the loop controls and then the part's name give it room first; once the countdown
+        // loses its «Ξεκίνα σε», the deck's own bar count goes too, so two bare bar counts never stand side by side.
+        mixHelper && "@max-[760px]/facts:[&:has([data-mix-point])_[data-facts-loop]]:hidden @max-[650px]/facts:[&:has([data-mix-point])_[data-facts-part-name]]:hidden @max-[570px]/facts:[&:has([data-mix-point-count])_[data-facts-next-part]]:hidden")}>
         {/* Once the title has dropped out, this takes its room, so the numbers stay beside the playhead. */}
         <span aria-hidden className="hidden min-w-0 flex-1 @max-[600px]/facts:block" />
         <span className={cn("min-w-0 flex-1 truncate text-xs text-cm-muted @max-[600px]/facts:hidden", mirrored && "text-right")} title={track.artist ? `${title} · ${track.artist}` : title}>
           <span className="font-semibold text-cm-text">{title}</span>{track.artist && " · "}{track.artist && <ArtistLink artist={track.artist} onOpen={onArtist} />}
         </span>
         {/* The loop's controls: what the controller's AUTO LOOP row does (on or off, half, double), for a deck without one. */}
-        <span role="group" aria-label={`Loop, Deck ${deck}`} className="flex shrink-0 items-center gap-0.5 @max-[540px]/facts:hidden">
+        <span data-facts-loop role="group" aria-label={`Loop, Deck ${deck}`} className="flex shrink-0 items-center gap-0.5 @max-[540px]/facts:hidden">
           <LoopStep deck={deck} cmd="loop-half" text="÷2" tip="Μισό μήκος loop" />
           <Tip side="bottom" text={loop.on ? "Τρέχει loop · πάτησε για έξοδο" : "Πάτησε για loop με αυτό το μήκος, σε beats"}>
           <button type="button" aria-pressed={loop.on} onClick={e => sendLoop(e, deck, "loop-toggle")}
@@ -189,11 +202,12 @@ export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo
           </Tip>
           <LoopStep deck={deck} cmd="loop-double" text="×2" tip="Διπλό μήκος loop" />
         </span>
+        {mixHelper && <MixPointChip deck={deck} trackId={track.id} time={time} duration={duration} grid={grid} />}
         {part && (
           <Tip side="bottom" text="Bars μέχρι το επόμενο μέρος του κομματιού">
-          <span className="flex shrink-0 items-baseline gap-1.5 tabular-nums">
+          <span data-facts-next-part className="flex shrink-0 items-baseline gap-1.5 tabular-nums">
             <span className={cn("font-mono text-2xl font-bold leading-none tracking-[-0.02em]", part.bars <= NEXT_PART_SOON_BARS ? "text-cm-amber" : deckInk)}>{part.bars}</span>
-            <span className="text-xs font-medium text-cm-muted">bars<span className="@max-[470px]/facts:hidden"> → {part.to}</span></span>
+            <span className="text-xs font-medium text-cm-muted">bars<span data-facts-part-name className="@max-[470px]/facts:hidden"> → {part.to}</span></span>
           </span>
           </Tip>
         )}
