@@ -115,6 +115,16 @@ export interface Track {
   /** Whole-track integrated loudness (LUFS) and true peak (dBTP); null until measured (or silent). */
   loudness_lufs?: number | null;
   loudness_peak_db?: number | null;
+  /** The file's codec as ffprobe names it (`mp3`, `aac`, `pcm_s24be`, `flac`). */
+  codec?: string | null;
+  /** File quality (backend services/audio_quality.py, lib/fileQuality.ts): a verdict code, the measured bandwidth (Hz),
+   * the audio stream's own kbps (lossy files), clipping events per minute and the decoder's error lines; null until
+   * the analysis measures the file. */
+  quality?: string | null;
+  quality_cutoff_hz?: number | null;
+  quality_kbps?: number | null;
+  quality_clips?: number | null;
+  quality_errors?: number | null;
   analyzed_at?: string | null;
   analysis_error?: string | null;
   play_count: number;

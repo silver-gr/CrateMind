@@ -83,6 +83,33 @@ keeps them. The analysis job («BPM + Key · μόνο νέα») measures every t
 measured yet; Auto Gain measures a track on first play if the job has not. What Auto Gain, the limiter
 and the Maximizer each do to the sound, and when to use which: [LOUDNESS_GUIDE.md](LOUDNESS_GUIDE.md).
 
+`quality:` filters by the file-quality check («Ποιότητα», the Library column of
+that name), which the analysis job makes once per file: is the file what it
+claims to be?
+
+```
+quality:transcode    «Ύποπτο transcode»: the spectrum stops at a lossy encoder's wall far below
+                     what the file claims (a "320 kbps" MP3, a WAV, AIFF or FLAC made from a smaller MP3)
+quality:clipped      «Clipping»: many places where the audio sticks at full scale
+quality:damaged      «Χαλασμένο»: the decoder reported errors, or the file gave no audio
+quality:low          «Χαμηλή ποιότητα»: an honest but low bit rate (under 192 kbps), or a wall under 16 kHz
+quality:ok           «OK»
+quality:unknown      too little music to read (silence)
+quality:suspect      any of transcode, clipped, damaged and low: the files to replace before a gig
+quality:unmeasured   not checked yet
+quality:transcode,clipped   either one
+```
+
+Any other word matches nothing, and a negated filter (`-quality:ok`) keeps the
+tracks not checked yet. `cutoff:` filters by the wall's frequency in kHz (the
+«Αποκοπή» in the column's tooltip): `cutoff:16-` (16 kHz or lower), `cutoff:19.5+`,
+`cutoff:15-17`, `cutoff:16` (the whole kHz, 15.5 to 16.5). A file with no wall
+(a full-band file, or a master that only rolls off slowly) counts at its full
+band, half its sample rate (22.05 kHz at 44.1 kHz), so `cutoff:19.5+` finds it
+and `sort:-cutoff` puts it first. An unchecked, damaged or unreadable file never
+matches, and `-cutoff:17-` keeps it. The check only reads the file;
+replacing it is up to you.
+
 `names:` filters by what «Καθαρά ονόματα» (Settings, off by default) stored for a track at its last
 names run:
 
@@ -141,7 +168,7 @@ Sorting and size: `sort:<field>` orders the result, `sort:-<field>` in reverse,
 and `limit:N` keeps only the first N tracks in that order. Fields: `bpm`,
 `key` (round the Camelot wheel, 1A, 1B, 2A … 12B, and low to high BPM within a
 key), `energy` (and the other 1–10 axes: `darkness`, `melody`, `valence`, …),
-`added`, `played` (last played), `plays`, `lufs`, `duration`, `title`, `artist`. Tracks
+`added`, `played` (last played), `plays`, `lufs`, `cutoff`, `duration`, `title`, `artist`. Tracks
 without a value go last either way. Several `sort:` tokens sort by the first,
 then the next (`sort:-energy sort:bpm`). Both tokens apply to the whole search
 wherever they stand and never join an `OR`; an unknown field or a `limit:`

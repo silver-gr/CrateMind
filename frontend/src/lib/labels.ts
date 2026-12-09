@@ -76,6 +76,8 @@ const FIELD_LABELS: Record<string, string> = {
   played_recently: "πρόσφατα παιγμένο",
   lufs: "LUFS",
   duration: "διάρκεια",
+  quality: "ποιότητα",
+  cutoff: "αποκοπή",
 };
 
 const VALUE_LABELS: Record<string, string> = {
@@ -422,7 +424,10 @@ export function translateJobMessage(message: string): string {
   const fingerprints = /, fingerprints (\d+)$/i.exec(message);
   if (fingerprints) return `${translateJobMessage(message.slice(0, fingerprints.index))}, Fingerprints: ${fingerprints[1]}`;
   const phaseFailures = /, phase failures (\d+)$/i.exec(message);
-  if (phaseFailures) return `${translateJobMessage(message.slice(0, phaseFailures.index))}, Αποτυχίες σε beatgrid/key/LUFS: ${phaseFailures[1]}`;
+  if (phaseFailures) return `${translateJobMessage(message.slice(0, phaseFailures.index))}, Αποτυχίες σε beatgrid/key/LUFS/ποιότητα: ${phaseFailures[1]}`;
+  // The file-quality phase (services/audio_quality.py) comes after the loudness one: ", quality N".
+  const quality = /, quality (\d+)$/i.exec(message);
+  if (quality) return `${translateJobMessage(message.slice(0, quality.index))}, Έλεγχος ποιότητας: ${quality[1]}`;
   const loudness = /, loudness (\d+)$/i.exec(message);
   if (loudness) return `${translateJobMessage(message.slice(0, loudness.index))}, Μέτρηση LUFS: ${loudness[1]}`;
   const keys = /, keys (\d+)$/i.exec(message);

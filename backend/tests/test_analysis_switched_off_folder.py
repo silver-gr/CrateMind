@@ -29,6 +29,10 @@ def folders(monkeypatch):
     monkeypatch.setattr(library_paths, "resolve_source_path", resolve)
     measured = []
     monkeypatch.setattr(playback_loudness, "measure_file", lambda path: measured.append(path) or (-9.0, -0.5))
+    # The quality phase follows the same rule for an away folder; test_audio_quality.py covers it
+    # (test_a_track_whose_folder_is_away_is_left_and_counted_done).
+    from app.services import audio_analysis
+    monkeypatch.setattr(audio_analysis, "_quality_targets", lambda *a, **k: [])
     return measured
 
 

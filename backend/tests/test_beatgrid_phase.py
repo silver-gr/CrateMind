@@ -18,8 +18,10 @@ STRUCTURE = ts.Structure(quality=0.9, sections=(ts.Section(0.25, 32, False, 0.4)
 
 @pytest.fixture(autouse=True)
 def no_loudness_phase(monkeypatch):
-    """The loudness phase has its own tests (test_loudness_phase.py); here it selects nothing."""
+    """The loudness and quality phases have their own tests (test_loudness_phase.py, test_audio_quality.py); here they
+    select nothing."""
     monkeypatch.setattr(aa, "_loudness_targets", lambda *a, **k: [])
+    monkeypatch.setattr(aa, "_quality_targets", lambda *a, **k: [])
 
 
 @pytest.fixture

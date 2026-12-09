@@ -123,6 +123,7 @@ def test_the_analysis_decode_hears_the_click_where_the_deck_plays_it(tmp_path):
 
 def test_only_grids_off_the_decks_time_zero_are_measured_again(db, tmp_path, monkeypatch):
     monkeypatch.setattr(aa, "_loudness_targets", lambda *a, **k: [])
+    monkeypatch.setattr(aa, "_quality_targets", lambda *a, **k: [])
     monkeypatch.setattr(aa, "analyze_file", lambda path, **_: pytest.fail("BPM and key are not run again"))
     monkeypatch.setattr(aa, "_structure_for", lambda *a: pytest.fail("the structure comes with the new grid"))
     grid = bd.GridResult(bpm=145.0, anchor_s=0.3, confidence=0.97, residual_ms=0.4, downbeat_confidence=0.6)

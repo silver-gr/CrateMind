@@ -43,7 +43,7 @@ export function ReanalyzeButton({ disabled, onConfirm }: { disabled: boolean; on
           <DialogHeader>
             <DialogTitle>Επανανάλυση όλης της συλλογής;</DialogTitle>
             <DialogDescription>
-              Μετράει ξανά BPM, key, beatgrid και ένταση (LUFS) {tracks} της συλλογής.
+              Μετράει ξανά BPM, key, beatgrid, ένταση (LUFS) και ποιότητα αρχείου {tracks} της συλλογής.
             </DialogDescription>
           </DialogHeader>
           <ul className="list-disc space-y-1.5 pl-5 text-sm text-cm-muted">

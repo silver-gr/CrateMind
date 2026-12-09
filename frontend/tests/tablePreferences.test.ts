@@ -31,10 +31,10 @@ describe("Library column preferences", () => {
     expect(createTablePreferenceStore(storage).getSnapshot()).toEqual(store.getSnapshot());
   });
 
-  test("defaults hide only valence, genre, created date, and last-played date", () => {
+  test("defaults hide only valence, file quality, genre, created date, and last-played date", () => {
     const preferences = readTablePreferences(null);
     expect(Object.entries(preferences.visibility).filter(([, visible]) => !visible).map(([id]) => id))
-      .toEqual(["valence", "genre", "last", "plays", "created"]);
+      .toEqual(["valence", "quality", "genre", "last", "plays", "created"]);
     expect(preferences.visibility.melody).toBe(true);
     expect(preferences.visibility.weirdness).toBe(true);
   });

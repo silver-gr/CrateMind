@@ -39,6 +39,17 @@ _NUMBERED_VERSION = re.compile(
 )
 
 
+# The file-quality columns (services/audio_quality.py) describe one file's bytes.
+QUALITY_COLUMNS = frozenset({"quality", "quality_cutoff_hz", "quality_kbps", "quality_clips", "quality_errors",
+                             "quality_method", "quality_measured_at"})
+
+
+def _forget_quality(track: Track) -> None:
+    """Clear the file-quality columns, so the next analysis measures the file again."""
+    for column in QUALITY_COLUMNS:
+        setattr(track, column, None)
+
+
 def _is_file(p: Path) -> bool:
     try:
         return p.is_file()
@@ -355,6 +366,9 @@ def _refresh_track(
         # so its stored loudness (Auto Gain's gain and peak cap) no longer applies.
         if before is not None and existing.duration is not None and abs(before - existing.duration) > 0.5:
             playback_loudness.clear(existing)
+        # File quality is measured from these bytes: any change (a better copy put in the same place) measures it
+        # again with the next analysis, and the old verdict is not shown meanwhile.
+        _forget_quality(existing)
         session.add(existing)
         session.flush()
         reindex_track(session, existing.id, commit=False)

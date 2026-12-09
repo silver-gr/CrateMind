@@ -1,3 +1,4 @@
+import { QUALITY_SUSPECT_QUERY } from "./fileQuality";
 import type { DJSet, SavedSearch, Track } from "./types";
 
 /** The hero crate: the user's main crate, or the «Bangers» preset when none is set (or it was deleted). */
@@ -52,6 +53,8 @@ export const ATTENTION_QUERIES: readonly { key: string; label: string; query: st
   { key: "double_bpm", label: "Πάνω από 200 BPM (πιθανό διπλό)", query: "bpm:200+" },
   { key: "long_tracks", label: "Πάνω από 10 λεπτά (πιθανό mix)", query: "duration:10m+" },
   { key: "new_untagged", label: "Νέα χωρίς χαρακτηρισμό (30 ημέρες)", query: "untagged added:30" },
+  // The file-quality check (lib/fileQuality.ts): transcodes, clipping, damaged and low-quality files, to replace before a gig.
+  { key: "quality", label: "Αρχεία ύποπτης ποιότητας", query: QUALITY_SUSPECT_QUERY },
 ];
 
 export function libraryHref(query: string): string {
