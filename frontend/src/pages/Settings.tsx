@@ -60,6 +60,7 @@ import { getPref, setPref, usePref } from "../lib/prefs";
 import { setCrossfaderCurve, setStartPitchRange } from "../lib/mixer";
 import { setPurePlay } from "../lib/audio/stretchDeck";
 import { PURE_PLAY_HELP, PURE_PLAY_LABEL, PURE_PLAY_LATER } from "../lib/purePlayText";
+import { PHRASE_METER_HELP, PHRASE_METER_LABEL } from "../lib/phraseMeter";
 import { preferenceStorage } from "../lib/preferenceStorage";
 import { followAnalysisJob } from "../lib/bpmUpdates";
 import {
@@ -141,6 +142,7 @@ export default function Settings() {
   const [resetOnLoad, setResetOnLoad] = usePref("resetOnLoad");
   const [purePlayPref, setPurePlayPref] = usePref("purePlay");
   const [mixPointHelper, setMixPointHelper] = usePref("mixPointHelper");
+  const [phraseMeter, setPhraseMeter] = usePref("phraseMeter");
   const [loadStartPoint, setLoadStartPoint] = usePref("loadStartPoint");
   const [keyFormat, setKeyFormat] = usePref("keyFormat");
   const [fileGenreChip, setFileGenreChip] = usePref("fileGenreChip");
@@ -614,6 +616,7 @@ export default function Settings() {
                 checked={mixPointHelper}
                 onCheckedChange={setMixPointHelper}
               />
+              <SettingToggle label={PHRASE_METER_LABEL} help={PHRASE_METER_HELP} checked={phraseMeter} onCheckedChange={setPhraseMeter} />
             </SettingsCard>
             <SettingsCard title="Αναπαραγωγή">
               <SettingToggle
