@@ -24,7 +24,8 @@ from sqlalchemy import text
 from sqlmodel import Session, select
 
 from ..models import Track, TrackDJProfile
-from .musical_key import resolve_key, to_camelot
+from .musical_key import to_camelot
+from .recommender import shown_key
 from .taste_profile import band_of
 from .tempo import effective_bpm
 
@@ -245,9 +246,7 @@ def compute(session: Session, now: float | None = None, tz: tzinfo | None = None
     substyle: dict[int, str | None] = {}
     for tid, track in tracks.items():
         bpm_of[tid] = effective_bpm(track)
-        key_of[tid] = to_camelot(resolve_key(track.key_text, track.key_djay, track.key_analyzed,
-                                             track.key_analyzed_confidence, track.key_analyzed_method,
-                                             track.key_traktor, track.key_manual).key)
+        key_of[tid] = to_camelot(shown_key(track).key)
         prof = profiles.get(tid)
         band[tid] = band_of("energy", prof.energy) if prof else None
         substyle[tid] = (prof.psy_substyle if prof and prof.psy_substyle else None) \
