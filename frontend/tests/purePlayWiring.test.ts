@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { PURE_MESSAGE, PURE_PARAM, PURE_PARAM_DESCRIPTOR, STRETCH_PROCESSOR, HANDOVER_S, HOLD_S } from "../src/lib/audio/purePlay";
-import { setPurePlay } from "../src/lib/audio/stretchDeck";
+import { noteStretchRegistration, setPurePlay } from "../src/lib/audio/stretchDeck";
 import { DEFAULT_PREFS } from "../src/lib/prefs";
 import { PURE_PLAY_HELP, PURE_PLAY_LABEL } from "../src/lib/purePlayText";
 import { isPurePlaying, setPurePlaying } from "../src/lib/audio/purePlayState";
@@ -11,6 +11,7 @@ import { QUANTUM, addBuffers, makeProcessor, render, schedule, testTrack } from 
 
 import { Node, installLocation, settle, setup, teardown } from "./stretchDeckFakes";
 import { PITCH_CENTRE, deckRate, getMixer, resetMixer, setDeckPitchFromController } from "../src/lib/mixer";
+import { createMidiState, decodeMidi } from "../src/lib/midi";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
@@ -52,12 +53,47 @@ describe("the switch", () => {
     setup({ node: new PureNode() });
     expect(setPurePlay(true)).toBe(false);
   });
+  test("an engine with no node yet needs a restart when its context's processor was registered without the path", () => {
+    const { ctx } = setup({ node: new PureNode() });
+    noteStretchRegistration(ctx as any, false);
+    noteStretchRegistration(ctx as any, true);   // only the first registration counts
+    expect(setPurePlay(true)).toBe(true);
+    const other = setup({ node: new PureNode() });
+    noteStretchRegistration(other.ctx as any, true);
+    expect(setPurePlay(true)).toBe(true);   // the first engine still asks
+  });
+  test("the loader records how the context's processor is registered, after the wrapper is in", () => {
+    const src = read("../src/lib/audio/stretchDeck.ts");
+    const body = src.slice(src.indexOf("async function createStretchNode"));
+    expect(body.indexOf("noteStretchRegistration(ctx, wrapped)")).toBeGreaterThan(body.indexOf("await loadPurePlay(ctx)"));
+    expect(body.indexOf("noteStretchRegistration(ctx, wrapped)")).toBeLessThan(body.indexOf("return create(ctx"));
+  });
+  test("a return to exactly 1 after a sub-1e-6 rate (a Sync lock let go) reaches the worklet while the switch is on", async () => {
+    const { deck, node, load } = setup({ node: new PureNode() });
+    await load();
+    await deck.play();
+    deck.playbackRate = 1.01;
+    deck.playbackRate = 1 + 3e-7;   // a lock's last trim: base 1 plus a tiny phase shift
+    expect(node.last().rate).toBe(1 + 3e-7);
+    setPurePlay(false);
+    deck.playbackRate = 1;
+    expect(node.last().rate).toBe(1 + 3e-7);   // off: the old dead band, as before
+    setPurePlay(true);
+    deck.playbackRate = 1;
+    expect(node.last().rate).toBe(1);
+  });
 });
 
 describe("the controller's pitch fader at its centre", () => {
   afterEach(() => { setPurePlay(false); resetMixer(); });
-  /** The 14-bit fader value the MIDI decoder makes of a raw position (midi.ts, top slower). */
-  const fader = (raw: number) => (raw / 16383) * 2 - 1;
+  /** The value midi.ts's decoder makes of a raw 14-bit fader position (CC 0x09 coarse, then 0x29 fine, deck A). */
+  const fader = (raw: number) => {
+    const state = createMidiState();
+    decodeMidi([0xb0, 0x09, raw >> 7], state);
+    const [out] = decodeMidi([0xb0, 0x29, raw & 0x7f], state);
+    if (out?.kind !== "mixer" || out.control !== "pitch") throw new Error("no pitch output");
+    return out.value;
+  };
   test("on: the four raw steps around the centre are exactly rate 1; the next one is not", () => {
     setPurePlay(true);
     for (const raw of [8190, 8191, 8192, 8193]) {
@@ -85,7 +121,7 @@ describe("loading", () => {
   test("the wrapper is loaded into the worklet scope only while the switch is on, and before the vendored module", () => {
     const src = read("../src/lib/audio/stretchDeck.ts");
     const body = src.slice(src.indexOf("async function createStretchNode"));
-    const load = body.indexOf("if (purePlay) await loadPurePlay(ctx);");
+    const load = body.indexOf("const wrapped = purePlay && await loadPurePlay(ctx);");
     expect(load).toBeGreaterThan(0);
     expect(load).toBeLessThan(body.indexOf("return create(ctx"));
     expect(src).toContain('import("./pure-play.worklet.js?worker&url")');

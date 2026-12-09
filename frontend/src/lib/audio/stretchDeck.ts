@@ -106,6 +106,12 @@ const release = () => { const next = waiting.shift(); if (next) next(); else dec
 // processor is registered wrapped (purePlay.ts) with one more AudioParam; the switch then moves that param live.
 let purePlay = false;
 const purePlayLoads = new WeakMap<BaseAudioContext, Promise<boolean>>();
+/** Whether a context's stretcher processor was registered with the path (the first node made there decides, for good). */
+const registeredWithPath = new WeakMap<BaseAudioContext, boolean>();
+/** Records how the context's stretcher processor is registered; only the first call per context counts. */
+export function noteStretchRegistration(ctx: BaseAudioContext, withPath: boolean) {
+  if (!registeredWithPath.has(ctx)) registeredWithPath.set(ctx, withPath);
+}
 /** Loads the wrapper into the context's worklet scope once; false when it could not (the engine then plays as before). */
 export function loadPurePlay(ctx: BaseAudioContext): Promise<boolean> {
   let loading = purePlayLoads.get(ctx);
@@ -134,7 +140,8 @@ async function createStretchNode(ctx: BaseAudioContext): Promise<StretchNode> {
   const [{ default: create }, { default: url }] = await Promise.all([
     import("./vendor/SignalsmithStretch.mjs"), import("./vendor/SignalsmithStretch.mjs?url"),
   ]);
-  if (purePlay) await loadPurePlay(ctx);   // before the vendored module registers its processor
+  const wrapped = purePlay && await loadPurePlay(ctx);   // before the vendored module registers its processor
+  noteStretchRegistration(ctx, wrapped);
   create.moduleUrl = new URL(url, location.href).href;
   return create(ctx, { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] });
 }
@@ -225,7 +232,10 @@ export class StretchDeck extends EventTarget implements MediaLike {
 
   get playbackRate() { return this._rate; }
   set playbackRate(value: number) {
-    if (!Number.isFinite(value) || value <= 0 || Math.abs(value - this._rate) < 1e-6) return;
+    if (!Number.isFinite(value) || value <= 0 || value === this._rate) return;
+    // A change under 1e-6 is dropped, but a return to exactly 1 while «Καθαρή αναπαραγωγή στο 0%» is on is not: after a
+    // Sync lock the rate can sit 1e-7 off, and only exactly 1 lets the direct path take over.
+    if (Math.abs(value - this._rate) < 1e-6 && !(purePlay && value === 1)) return;
     this._rate = value;
     this.reschedule();
   }
@@ -471,11 +481,16 @@ export class StretchDeck extends EventTarget implements MediaLike {
     return node;
   }
 
-  /** Moves the node's «Καθαρή αναπαραγωγή στο 0%» param to the switch; false when the switch is on and the node has none. */
+  /**
+   * Moves the node's «Καθαρή αναπαραγωγή στο 0%» param to the switch; false when the switch is on and this deck cannot
+   * have the path before a restart: its node has none, or its context's processor was already registered without it
+   * (a node made, or being made, before the switch was on).
+   */
   applyPurePlay(): boolean {
     const param = this.node?.parameters?.get?.(PURE_PARAM);
     if (param) param.value = purePlay ? 1 : 0;
-    return !!param || !purePlay || !this.node;
+    if (!purePlay || param) return true;
+    return !this.node && registeredWithPath.get(this.ctx) !== false;
   }
 
   private fail(error: unknown) {
