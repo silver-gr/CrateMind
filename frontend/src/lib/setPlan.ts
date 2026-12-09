@@ -111,9 +111,20 @@ export function planKey(row: Pick<SetPlanRow, "key" | "key_uncertain">): string 
   return (code ? camelotCode(code) : row.key) + (row.key_uncertain ? "?" : "");
 }
 
-/** A recommender reason in Greek; «B» is the plan's end track here. */
+/** The recommender's «A» and «B» as a plan reads them: the previous row and the plan's end track. */
+const PLAN_AB: readonly [string, string][] = [
+  ["→ προς B ", "→ προς το τελικό track: "],
+  ["BPM ανάμεσα σε A και B:", "BPM ανάμεσα στο προηγούμενο και στο τελικό track:"],
+  ["BPM εκτός διαδρομής A→B:", "BPM εκτός διαδρομής προς το τελικό track:"],
+  ["σημείωση A→αυτό", "σημείωση προηγούμενο→αυτό"],
+  ["σημείωση αυτό→B", "σημείωση αυτό→τελικό track"],
+  ["μετάβαση A→αυτό", "μετάβαση από το προηγούμενο σε αυτό"],
+  ["μετάβαση αυτό→B", "μετάβαση από αυτό στο τελικό track"],
+];
+
+/** A recommender reason in Greek; «A» is the previous row and «B» the plan's end track here. */
 export function planReasonText(reason: string): string {
-  return translateRecommendationReason(reason).replace("→ προς B ", "→ προς το τελικό track: ");
+  return PLAN_AB.reduce((text, [from, to]) => text.replace(from, to), translateRecommendationReason(reason));
 }
 
 const countWord = (n: number) => `${n} ${n === 1 ? "κομμάτι" : "κομμάτια"}`;
@@ -137,6 +148,9 @@ export function planArcText(summary: SetPlanSummary): string {
 /** Said when the limits left no way to the asked length or to the end track. */
 export function planShortText(summary: SetPlanSummary, withEnd: boolean): string | null {
   if (!summary.short) return null;
+  if (summary.capped)
+    return `Το σχέδιο σταμάτησε στο όριο των ${PLAN_MAX_TRACKS} κομματιών (${formatSetDuration(summary.duration_seconds)}). `
+      + "Για μεγαλύτερο set, φτιάξε ένα δεύτερο από το τελευταίο του track.";
   return `Τα όρια άφησαν μόνο ${countWord(summary.track_count)}${withEnd ? " και κανέναν δρόμο ως το τελικό track" : ""}. `
     + "Δοκίμασε μεγαλύτερη απόκλιση BPM ή λιγότερους αποκλεισμούς.";
 }

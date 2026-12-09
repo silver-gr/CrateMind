@@ -571,6 +571,8 @@ export interface SetPlanSummary {
   duration_seconds: number;
   /** The limits left no way to the length (or to the end track): the plan is shorter than asked. */
   short: boolean;
+  /** In minutes: the plan stopped at the track cap (`set_planner.MAX_TRACKS`), not at the limits. */
+  capped: boolean;
   arc: SetPlanArc;
   key_pairs: number;
   key_compatible: number;

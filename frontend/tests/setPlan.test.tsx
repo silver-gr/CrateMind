@@ -25,7 +25,7 @@ const plan: SetPlan = {
   rows: [row(1, { energy_band: 2, target_band: 2 }), row(2, { energy_band: 4 }), row(3, { into_end: true,
     reasons: ["+ → into B key adjacent 8a->9a", "- played recently"] }), row(4)],
   summary: {
-    track_count: 4, duration_seconds: 1680, short: false, arc: "journey", key_pairs: 3, key_compatible: 3,
+    track_count: 4, duration_seconds: 1680, short: false, capped: false, arc: "journey", key_pairs: 3, key_compatible: 3,
     bpm_min: 145, bpm_max: 145, mean_match: 88, energy_rated: 2, on_arc: 1, milliseconds: 120,
   },
 };
@@ -83,6 +83,9 @@ describe("the words", () => {
     expect(energyBandName(5)).toBe("αιχμή");
     expect(energyBandName(null)).toBe("—");
     expect(planReasonText("+ → into B key adjacent 8a->9a")).toBe("+ → προς το τελικό track: γειτονικό key 8A→9A");
+    expect(planReasonText("+ BPM between A and B: 140->142->144")).toBe("+ BPM ανάμεσα στο προηγούμενο και στο τελικό track: 140→142→144");
+    expect(planReasonText("+ noted this→B worked: 4/5")).toBe("+ σημείωση αυτό→τελικό track δούλεψε: 4/5");
+    expect(planReasonText("- σημειώθηκε ότι η μετάβαση A→αυτό δεν δούλεψε")).toBe("- σημειώθηκε ότι η μετάβαση από το προηγούμενο σε αυτό δεν δούλεψε");
     expect(defaultPlanTitle(new Date(2026, 11, 9))).toBe("Αυτόματο set · 9/12");
   });
 
@@ -91,6 +94,9 @@ describe("the words", () => {
     const short = planShortText({ ...plan.summary, short: true }, true)!;
     expect(short).toContain("μόνο 4 κομμάτια");
     expect(short).toContain("τελικό track");
+    const capped = planShortText({ ...plan.summary, short: true, capped: true, track_count: 80 }, true)!;
+    expect(capped).toContain("όριο των 80 κομματιών");
+    expect(capped).not.toContain("απόκλιση BPM");
   });
 });
 

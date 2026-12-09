@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { api } from "../lib/api";
 import { apiMessage } from "../lib/facets";
@@ -201,27 +201,32 @@ export default function AutoSetDialog({ open, onOpenChange, starts, onCreated }:
   const [title, setTitle] = useState("");
   const [busy, setBusy] = useState<"plan" | "create" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Every change of the form or opening moves it on, so a plan that answers for older options is dropped.
+  const planAsk = useRef(0);
 
   // Each opening starts on the first offered track (the selection before a deck) and on no plan.
   useEffect(() => {
     if (!open) return;
+    planAsk.current += 1;
     setForm(current => ({ ...current, startId: starts[0]?.track.id ?? null, endId: null }));
     setPlan(null);
     setError(null);
     setTitle(defaultPlanTitle(new Date()));
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  function change(next: PlanForm) { setForm(next); setPlan(null); setError(null); }
+  function change(next: PlanForm) { planAsk.current += 1; setForm(next); setPlan(null); setError(null); }
 
   async function makePlan() {
     const body = planRequest(form);
     if (typeof body === "string") { setError(body); return; }
+    const ask = ++planAsk.current;
     setBusy("plan");
     setError(null);
     try {
-      setPlan(await api.planSet(body));
+      const made = await api.planSet(body);
+      if (ask === planAsk.current) setPlan(made);
     } catch (e) {
-      setError(apiMessage(e));
+      if (ask === planAsk.current) setError(apiMessage(e));
     } finally {
       setBusy(null);
     }
