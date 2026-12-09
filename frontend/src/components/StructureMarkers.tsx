@@ -1,18 +1,44 @@
+import type { CSSProperties } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { cn } from "../lib/cn";
-import { formatClock, mixPoints } from "../lib/trackStructure";
+import { formatClock, mixPoints, STRUCTURE_SURE } from "../lib/trackStructure";
 import { useTrackStructure } from "../lib/trackStructureStore";
+import { MIX_POINT_SECTION, SECTION_COLOR, sectionSpans, type SectionSpan } from "../lib/sectionSpans";
+
+/**
+ * The track's parts as a 4 px strip along the bottom of a deck's mini waveform, each in its colour («Χρώματα στα μέρη
+ * του track»): full height where the bass plays, half where it does not, fainter for an unsure structure. It takes no pointer.
+ */
+export function SectionStripView({ spans, duration, unsure }: { spans: readonly SectionSpan[]; duration: number; unsure: boolean }) {
+  return (
+    <div data-section-strip aria-hidden className={cn("pointer-events-none absolute inset-x-0 bottom-0 h-1", unsure && "opacity-45")}>
+      {spans.map((s, i) => (
+        <span key={i} data-section-kind={s.kind} className="absolute bottom-0"
+          style={{ left: `${s.start_s / duration * 100}%`, width: `${(s.end_s - s.start_s) / duration * 100}%`, height: s.bass ? "100%" : "50%", backgroundColor: SECTION_COLOR[s.kind] }} />
+      ))}
+    </div>
+  );
+}
+
+/** The strip for a track's measured structure; nothing without one or without a duration. */
+export function SectionStrip({ trackId, duration }: { trackId: number; duration: number }) {
+  const structure = useTrackStructure(trackId);
+  if (!structure || !(Number.isFinite(duration) && duration > 0)) return null;
+  return <SectionStripView spans={sectionSpans(structure.sections, duration)} duration={duration} unsure={structure.quality < STRUCTURE_SURE} />;
+}
 
 /**
  * The track's mix points along a deck's mini waveform: a small tick on its bottom edge where the bass comes in (bright)
  * or stops (dim). The cue flags keep the top edge. Hover names the point and how long what starts there lasts; a click
- * moves the deck there. Nothing is drawn for a track without a measured structure.
+ * moves the deck there. Nothing is drawn for a track without a measured structure. `coloured` (the parts' colours on):
+ * the ticks stand on the parts' strip, in the colour of the part that starts there.
  */
-export function StructureMarkers({ trackId, duration, canSeek, onSeek }: {
+export function StructureMarkers({ trackId, duration, canSeek, onSeek, coloured = false }: {
   trackId: number;
   duration: number;
   canSeek: boolean;
   onSeek: (seconds: number) => void;
+  coloured?: boolean;
 }) {
   const structure = useTrackStructure(trackId);
   if (!structure || !Number.isFinite(duration) || duration <= 0) return null;
@@ -26,7 +52,8 @@ export function StructureMarkers({ trackId, duration, canSeek, onSeek }: {
           <Tooltip key={`${point.kind}-${point.time_s}`} delayDuration={120}>
             <TooltipTrigger asChild>
               <button type="button" data-structure-marker={point.kind} disabled={!canSeek} aria-label={`${point.label} ${clock}, ${point.detail}`}
-                className="group/mark pointer-events-auto absolute bottom-0 z-30 -ml-[7px] flex h-3.5 w-3.5 cursor-pointer items-end justify-center outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan/60 disabled:cursor-default"
+                className={coloured ? "group/mark pointer-events-auto absolute bottom-1 z-30 -ml-[7px] flex h-2.5 w-3.5 cursor-pointer items-end justify-center outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan/60 disabled:cursor-default"
+                  : "group/mark pointer-events-auto absolute bottom-0 z-30 -ml-[7px] flex h-3.5 w-3.5 cursor-pointer items-end justify-center outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan/60 disabled:cursor-default"}
                 style={{ left: `clamp(7px, ${pct}%, calc(100% - 7px))` }}
                 onPointerDown={event => event.stopPropagation()}
                 onClick={event => {
@@ -37,7 +64,8 @@ export function StructureMarkers({ trackId, duration, canSeek, onSeek }: {
                 onKeyDown={event => event.stopPropagation()}
                 onKeyUp={event => event.stopPropagation()}>
                 <span aria-hidden className={cn("h-[5px] w-[6px] transition-colors duration-150 [clip-path:polygon(50%_0,100%_100%,0_100%)] group-hover/mark:bg-cm-text group-focus-visible/mark:bg-cm-text",
-                  bassIn ? "bg-cm-text/80" : "bg-cm-text/35")} />
+                  coloured ? "bg-[var(--tick)]" : bassIn ? "bg-cm-text/80" : "bg-cm-text/35")}
+                  style={coloured ? { "--tick": SECTION_COLOR[MIX_POINT_SECTION[point.kind]] } as CSSProperties : undefined} />
               </button>
             </TooltipTrigger>
             <TooltipContent side="top" className="text-left">
