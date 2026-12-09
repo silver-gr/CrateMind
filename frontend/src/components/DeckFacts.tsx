@@ -1,15 +1,18 @@
-import { useEffect, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { UNCERTAIN_KEY_TITLE } from "./ui/KeyBadge";
 import { CircleAlert } from "../lib/icons";
 import { ActionContextMenu } from "./ui/context-menu";
 import type { BeatGrid } from "../lib/beatGrid";
 import { shownKey, formatKey, keyColor, uncertainKey, type KeyFormat } from "../lib/camelot";
-import { NEXT_PART_SOON_BARS, keyRelation, lastSeconds, loopText, nextPart, publishDeckTempo, tempoGapText, timeLeftText, useDeckTempos } from "../lib/deckFacts";
+import { NEXT_PART_SOON_BARS, keyRelation, lastSeconds, loopText, nextPart, publishDeckKey, publishDeckTempo, soundingKey, tempoGapText, timeLeftText, useDeckKeys, useDeckTempos } from "../lib/deckFacts";
+import { appliedKeyShift, keyShiftMark, keyShiftText, shiftedCode, suggestKeyShift, type KeyShiftSuggestion } from "../lib/keyShift";
 import type { MenuSource } from "../lib/menus/entries";
+import { transportOwnerOf } from "../lib/mix/deckTransport";
+import { useMixStatus } from "../lib/mix/mixSession";
 import { pickDeck } from "../lib/menus/deckMenu";
-import { useSyncLock } from "../lib/mixer";
+import { setDeckKeyShift, useDeckFx, useSyncLock } from "../lib/mixer";
 import type { DeckCommand } from "../lib/midi";
-import { usePlayer, type DeckId } from "../lib/player";
+import type { DeckId } from "../lib/player";
 import { useTrackStructure } from "../lib/trackStructureStore";
 import type { Track } from "../lib/types";
 import { cn } from "../lib/cn";
@@ -47,7 +50,31 @@ function LoopStep({ deck, cmd, text, tip }: { deck: DeckId; cmd: LoopCmd; text: 
   );
 }
 
-const deckKey = (track: Track | null) => shownKey(track);
+/** «+1 → 9A» / «Αρχικό → 8A»: the shift a suggestion offers and the key it gives. */
+export const suggestionText = (s: KeyShiftSuggestion) => `${s.shift === 0 ? "Αρχικό" : keyShiftText(s.shift)} → ${s.code}`;
+
+/**
+ * «+1 → 9A ταιριάζει»: on a paused deck whose key clashes with the other deck's, the one shift that makes them mix; a click
+ * plays the deck in that key (with key lock). A Control-click is the deck menu's, never a press. Keys are Camelot codes here,
+ * as in the menu's «Τονικότητα». It is the one item of the row that gives way: it shrinks (and truncates) before anything
+ * else, drops «ταιριάζει» under 760 px and itself under 660 px of room (the row's widest texts take about 545 px there).
+ */
+function KeyShiftOffer({ deck, offer, other: otherText }: { deck: DeckId; offer: KeyShiftSuggestion; other: string }) {
+  const otherDeck = deck === "A" ? "B" : "A";
+  // «3A», never the stored text: no «~» of an uncertain key and no tag spelling («06m», «A# minor»).
+  const other = shiftedCode(otherText, 0) ?? otherText;
+  const tip = offer.shift === 0
+    ? `Πίσω στο αρχικό key (${offer.code}): ταιριάζει με το Deck ${otherDeck} (${other})`
+    : `Μετατόπιση τονικότητας ${keyShiftText(offer.shift)} (${offer.code}): ταιριάζει με το Deck ${otherDeck} (${other}). Ανάβει το key lock.`;
+  return (
+    <Tip side="bottom" text={tip}>
+      <button type="button" data-key-shift-offer aria-label={`${tip}, Deck ${deck}`} onClick={e => { if (!e.ctrlKey) setDeckKeyShift(deck, offer.shift); }}
+        className="min-w-0 cursor-pointer truncate rounded-[4px] border border-cm-cyan/40 bg-cm-cyan/10 px-1.5 font-mono text-2xs font-bold leading-5 text-cm-cyan transition-colors hover:bg-cm-cyan/20 focus-visible:outline-2 focus-visible:outline-cm-cyan @max-[660px]/facts:hidden">
+        {suggestionText(offer)}<span className="font-sans font-semibold @max-[760px]/facts:hidden"> ταιριάζει</span>
+      </button>
+    </Tip>
+  );
+}
 
 /**
  * The centre cell's two lines, under the playhead: whether the two keys mix («KEY ✓ 8A · 9A», only the mark is coloured), then
@@ -55,10 +82,12 @@ const deckKey = (track: Track | null) => shownKey(track);
  * two tempos are («Δ 1.1 BPM»). Each line is left out while a deck has nothing to compare.
  */
 export function FactsCentre() {
-  const { slots } = usePlayer();
   const follower = useSyncLock();
   const tempos = useDeckTempos();
-  const keys = keyRelation(deckKey(slots.A.track), deckKey(slots.B.track));
+  const decks = useDeckKeys();
+  // The keys as they sound: a deck's key shift moves its key (lib/keyShift.ts). Key and shift come from the same entry, which
+  // each half publishes before paint, so a new track never shows for a frame with the old track's shift.
+  const keys = keyRelation(soundingKey(decks.A.key, decks.A.shift), soundingKey(decks.B.key, decks.B.shift));
   const gap = tempoGapText(tempos.A, tempos.B);
   return (
     <div className="flex h-[30px] shrink-0 flex-col items-center justify-center gap-1 whitespace-nowrap font-mono text-legend font-bold leading-none">
@@ -87,7 +116,7 @@ export function FactsCentre() {
  * `children` is the overview under the numbers; `compact` (a window too short for it) keeps the numbers alone. A right-click
  * anywhere on the half, the overview included (a right-click never seeks), opens the deck's `menu`.
  */
-export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo, pitch, grid, loop, keyFormat, compact = false, menu, onArtist, children }: {
+export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo, pitch, grid, loop, keyFormat, compact = false, menu, onArtist, onEngine = false, playing = false, children }: {
   deck: "A" | "B";
   mirrored?: boolean;
   track: Track;
@@ -106,17 +135,38 @@ export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo
   menu?: MenuSource<true>;
   /** Opens the Library on the track's artist; without it the artist is plain text. */
   onArtist?: (artist: string) => void;
+  /** The deck plays on the stretch engine (only there does a key shift sound, and only there is one offered). */
+  onEngine?: boolean;
+  /** The deck is playing: a key shift is offered only on a paused deck, the one being prepared. */
+  playing?: boolean;
   children?: ReactNode;
 }) {
   useEffect(() => {
     publishDeckTempo(deck, tempo);
     return () => publishDeckTempo(deck, null);
   }, [deck, tempo]);
+  const fx = useDeckFx(deck);
+  const base = shownKey(track);
+  const shift = appliedKeyShift(fx, onEngine);
+  // Published before paint (the centre cell reads it) and taken back in the same layout phase: when a half remounts in one
+  // commit (its portal slot swapped, «deckViewPosition» moved), React runs the old half's layout cleanup before the new
+  // half's layout effect, while a passive cleanup would run after it and leave the deck with no key (DeckViewSlot's trap).
+  useLayoutEffect(() => {
+    publishDeckKey(deck, { key: base, shift });
+    return () => publishDeckKey(deck, null);
+  }, [deck, base, shift]);
+  const otherKeys = useDeckKeys()[deck === "A" ? "B" : "A"];
+  const other = soundingKey(otherKeys.key, otherKeys.shift);
+  // Never while a set mix, a preview or a transition holds the deck: a shift there would change what it is about to play.
+  const held = useMixStatus() !== "idle" || transportOwnerOf(deck) !== null;
+  const offer = onEngine && !playing && !held ? suggestKeyShift(base, shift, other) : null;
+  const baseCode = shiftedCode(base, 0);
+  const sounding = soundingKey(base, shift);
   const structure = useTrackStructure(track.id);
   const part = nextPart(grid, structure?.sections, time, duration);
   // «Καθαρή αναπαραγωγή στο 0%»: while the deck sounds on the direct path, its «0.0%» is cyan (never while the switch is off).
   const pure = usePurePlaying(deck);
-  const color = keyColor(shownKey(track));
+  const color = keyColor(sounding);
   const title = track.title || track.file_name;
   return (
     <ActionContextMenu pick={pickDeck} menu={menu}>
@@ -156,9 +206,18 @@ export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo
             </Tip>
           )}
         </span>
+        {offer && other && <KeyShiftOffer deck={deck} offer={offer} other={other} />}
         <span className="flex h-6 shrink-0 -translate-y-px items-center rounded-md border border-cm-line/20 px-1.5 font-mono text-lg font-bold leading-none text-cm-muted"
           style={color ? { color, borderColor: `color-mix(in oklch, ${color} 40%, transparent)`, backgroundColor: `color-mix(in oklch, ${color} 12%, transparent)` } : undefined}>
-          {formatKey(shownKey(track), null, keyFormat)}
+          {formatKey(sounding, null, keyFormat)}
+          {/* A key shift: the mark after the key it gives («9A ↑1»); the bubble names the track's own key. */}
+          {shift !== 0 && (
+            <Tip side="bottom" text={`Μετατόπιση τονικότητας ${keyShiftText(shift)}${baseCode ? `: το αρχικό key είναι ${formatKey(baseCode, null, keyFormat)}` : ""}`}>
+              <span data-key-shift tabIndex={0} className="ml-1 text-xs focus-visible:outline-2 focus-visible:outline-cm-cyan">
+                {keyShiftMark(shift)}<span className="sr-only"> (μετατόπιση τονικότητας {keyShiftText(shift)}{baseCode ? `, αρχικό key ${formatKey(baseCode, null, keyFormat)}` : ""})</span>
+              </span>
+            </Tip>
+          )}
           {/* An uncertain key: a warning icon whose bubble says why (every chip here is outlined, so the outline cannot say it). */}
           {uncertainKey(track) && (
             <Tip side="bottom" text={UNCERTAIN_KEY_TITLE}>

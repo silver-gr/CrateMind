@@ -1,10 +1,11 @@
-// The facts row under the two waveforms: what each deck's half and the centre cell print. Pure helpers, plus the one
-// value the centre cell cannot read from a store: each deck's tempo as its own half shows it.
+// The facts row under the two waveforms: what each deck's half and the centre cell print. Pure helpers, plus the
+// values the centre cell cannot read from a store: each deck's tempo and its key shift as its own half shows them.
 import { useSyncExternalStore } from "react";
 import { snapToBar, timeAtBeat, beatPosition, type BeatGrid } from "./beatGrid";
 import { barsBetween } from "./barsFromPlayhead";
 import { camelotCode, isCompatible, toCamelot } from "./camelot";
 import { isPhraseDownbeat } from "./deckScroll";
+import { shiftedCode } from "./keyShift";
 import { sectionNames, type StructureSection } from "./trackStructure";
 import type { DeckId } from "./player";
 
@@ -77,3 +78,27 @@ export function publishDeckTempo(deck: DeckId, tempo: number | null) {
 }
 export const getDeckTempos = () => tempos;
 export const useDeckTempos = () => useSyncExternalStore(subscribe, getDeckTempos, getDeckTempos);
+
+/** One deck's key as its half of the row knows it: the track's shown key and the key shift that sounds (0 off the engine). */
+export type DeckKey = { key: string | null; shift: number };
+const NO_KEY: DeckKey = { key: null, shift: 0 };
+// Each half publishes its deck's key and shift, so the other half can offer a shift and the centre cell compares sounding keys.
+let deckKeys: Record<DeckId, DeckKey> = { A: NO_KEY, B: NO_KEY };
+const keyListeners = new Set<() => void>();
+const subscribeKeys = (fn: () => void) => { keyListeners.add(fn); return () => { keyListeners.delete(fn); }; };
+
+export function publishDeckKey(deck: DeckId, value: DeckKey | null) {
+  const next = value ?? NO_KEY;
+  const prev = deckKeys[deck];
+  if (prev.key === next.key && prev.shift === next.shift) return;
+  deckKeys = { ...deckKeys, [deck]: next };
+  keyListeners.forEach(fn => fn());
+}
+export const getDeckKeys = () => deckKeys;
+export const useDeckKeys = () => useSyncExternalStore(subscribeKeys, getDeckKeys, getDeckKeys);
+
+/** The key a deck sounds in: its shown key moved by the shift, as a Camelot code; the key as it is without a shift or a wheel key. */
+export function soundingKey(key: string | null | undefined, shift: number): string | null {
+  if (!key) return null;
+  return shift ? shiftedCode(key, shift) ?? key : key;
+}

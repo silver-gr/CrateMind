@@ -322,7 +322,8 @@ export default function MiniPlayer({
     const m = mediaRef.current;
     if (!m) return;
     if (m !== engineRef.current) { m.playbackRate = m.defaultPlaybackRate = 1; return; }
-    const apply = () => { m.preservesPitch = fx.keylock; m.playbackRate = (fx.bend.dir === 0 ? lockRef.current?.rate : null) ?? deckRate(fx, performance.now()); };
+    // Key lock on: the shift first, so turning both on reschedules once; off: key lock first, so a shift ending with it does not reschedule.
+    const apply = () => { if (fx.keylock) { (m as StretchDeck).keyShift = fx.keyShift; m.preservesPitch = true; } else { m.preservesPitch = false; (m as StretchDeck).keyShift = fx.keyShift; } m.playbackRate = (fx.bend.dir === 0 ? lockRef.current?.rate : null) ?? deckRate(fx, performance.now()); };
     apply();
     if (fx.bend.dir === 0) return;
     const timer = setInterval(apply, 50);
@@ -1064,7 +1065,7 @@ export default function MiniPlayer({
   // A quiet line in the deck's colour sets the overview apart from the numbers above it; the overview runs from rail to rail.
   // A seek out of a loop ends it inside the engine and a rescued deck gets its loop back there, so the chip asks the engine.
   const factsPortal = twoDeck && view.facts && createPortal(
-    <DeckFacts deck={deck} mirrored={mirrored} track={current} time={time} duration={duration} grid={grid} keyFormat={keyFormat} compact={view.mode === "compact"} menu={deckMenu.menu} onArtist={openArtist}
+    <DeckFacts deck={deck} mirrored={mirrored} track={current} time={time} duration={duration} grid={grid} keyFormat={keyFormat} compact={view.mode === "compact"} menu={deckMenu.menu} onArtist={openArtist} onEngine={onEngine} playing={playing}
       tempo={deckBpm != null ? deckBpm * (onEngine ? faderRate(fx) : 1) : null} pitch={onEngine ? formatPitchPercent(faderRate(fx)) : null}
       loop={{ beats: loopBeats, on: engineRef.current?.loop != null }}>
       <DeckOverview deck={deck} track={current} time={time} duration={duration} progress={duration > 0 ? time / duration : 0} className="-mx-2 h-[26px] w-[calc(100%+1rem)] shrink-0 before:pointer-events-none before:absolute before:inset-x-0 before:-top-px before:h-px before:bg-[var(--deck)] before:opacity-35"

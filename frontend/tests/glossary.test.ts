@@ -4,6 +4,7 @@ import { eqDb, LOW_KILL_START, PITCH_RANGES, trimDb } from "../src/lib/mixer";
 import { MAX_TEMPO_DEVIATION, STRETCH_WARN } from "../src/lib/transitions/planner";
 import { NEXT_PART_SOON_BARS } from "../src/lib/deckFacts";
 import { PEAK_HOLD_MS } from "../src/lib/masterMeter";
+import { KEY_SHIFT_MAX, shiftCamelot, shiftedCode } from "../src/lib/keyShift";
 import { readFileSync } from "node:fs";
 import { NAME_STATUSES, NAME_STATUS_COUNT_LABEL, NAMES_TOKENS, UNKNOWN_ARTIST } from "../src/lib/namesLabels";
 import { SETTINGS_ANCHORS, SETTINGS_SECTIONS } from "../src/lib/settingsSections";
@@ -149,7 +150,7 @@ describe("glossary", () => {
 
   test("the requested terms are all there", () => {
     for (const id of ["db", "peak", "clipping", "headroom", "lufs", "gain-trim", "auto-gain", "limiter", "safety-limiter", "maximizer",
-      "eq", "filter", "crossfader", "bpm", "beatgrid", "phrase", "key", "sync", "quantize", "loop", "hot-cue", "stretch", "echo-out", "fingerprint"]) {
+      "eq", "filter", "crossfader", "bpm", "beatgrid", "phrase", "key", "sync", "quantize", "loop", "hot-cue", "stretch", "key-shift", "echo-out", "fingerprint"]) {
       expect(byId(id)).toBeDefined();
     }
   });
@@ -187,6 +188,11 @@ describe("glossary", () => {
     expect(text("file-quality")).toContain(`τείχος πάνω από ${khz(margin)} kHz κάτω`);
     expect(text("file-quality")).toContain(`τείχος κάτω από τα ${khz(lossless)} kHz`);
     expect(text("file-quality")).toContain(`κάτω από ${lowKbps} kbps`);
+    // «Μετατόπιση τονικότητας» (lib/keyShift.ts): the largest shift, the wheel steps a semitone moves, and the example.
+    expect(text("key-shift")).toContain(`κατά 1 ή ${KEY_SHIFT_MAX} ημιτόνια`);
+    expect((shiftCamelot({ n: 1, side: "A" }, 1).n - 1)).toBe(7);
+    expect(text("key-shift")).toContain("επτά θέσεις στον τροχό Camelot");
+    expect(text("key-shift")).toContain(`το 5A με +1 γίνεται ${shiftedCode("5A", 1)}`);
   });
 
   test("«εκτός master» names the way out the REC refusal gives", () => {

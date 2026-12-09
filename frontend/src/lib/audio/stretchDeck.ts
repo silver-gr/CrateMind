@@ -50,7 +50,14 @@ export const positionAt = (a: Anchor, now: number, duration: number, loop?: Engi
   if (loop && loop.end > loop.start && raw >= loop.end) raw = loop.start + ((raw - loop.start) % (loop.end - loop.start));
   return Math.min(Math.max(raw, 0), duration);
 };
-export const stretchParams = (rate: number, keylock: boolean) => ({ rate, semitones: keylock ? 0 : 12 * Math.log2(rate) });
+/**
+ * The stretcher's tempo and transpose. Key lock holds the key (0 semitones against any rate) and then adds the deck's key
+ * shift («Μετατόπιση τονικότητας», whole semitones); without key lock the pitch follows the rate like vinyl and a shift
+ * plays no part. With no shift every schedule is exactly what it was before the shift existed. The stretcher sets its
+ * transpose on every block either way; a shift made it about 4 µs a 128-frame block slower (35 → 39 µs, under bun on the
+ * owner's Mac, 2026-12-09), about 0.15 % of the block's real time at 48 kHz.
+ */
+export const stretchParams = (rate: number, keylock: boolean, keyShift = 0) => ({ rate, semitones: keylock ? (keyShift || 0) : 12 * Math.log2(rate) });
 export const fitsBudget = (duration: number | null | undefined, sampleRate: number, channels = 2) =>
   duration == null || duration * sampleRate * channels * 4 <= MAX_DECODED_BYTES;
 /** Per-load choice; a null duration is checked again after decode. */
@@ -180,6 +187,7 @@ export class StretchDeck extends EventTarget implements MediaLike {
   private _rate = 1;
   private disposed = false;
   private _keylock = true;
+  private _keyShift = 0;
   private loop_: EngineLoop | null = null;
   private _volume = 1;
   private _muted = false;
@@ -245,6 +253,14 @@ export class StretchDeck extends EventTarget implements MediaLike {
     this._keylock = value;
     this.reschedule();
   }
+  /** «Μετατόπιση τονικότητας»: extra transpose in semitones while key lock holds the key; 0 = none (MiniPlayer sets it from the deck's fx). */
+  get keyShift() { return this._keyShift; }
+  set keyShift(value: number) {
+    const next = Number.isFinite(value) ? value || 0 : 0;
+    if (next === this._keyShift) return;
+    this._keyShift = next;
+    if (this._keylock) this.reschedule();
+  }
 
   /** The active loop, or null. */
   get loop(): EngineLoop | null { return this.loop_; }
@@ -268,7 +284,7 @@ export class StretchDeck extends EventTarget implements MediaLike {
     if (this.anchor.active) {
       const output = now + this.lead;
       this.anchor = { input, output, rate: this._rate, active: true };
-      node.schedule({ active: true, input, outputTime: output, ...stretchParams(this._rate, this._keylock), ...this.loopFields() });
+      node.schedule({ active: true, input, outputTime: output, ...stretchParams(this._rate, this._keylock, this._keyShift), ...this.loopFields() });
     } else {
       this.anchor = { ...this.anchor, input, output: now };
       if (outside) node.schedule({ active: false, input, outputTime: now, loopStart: 0, loopEnd: 0 });
@@ -307,7 +323,7 @@ export class StretchDeck extends EventTarget implements MediaLike {
     const input = base + deltaS;
     if (base >= this.duration_ || input < 0 || input >= this.duration_) return false; // a deck at its end stays ended
     this.anchor = { input, output, rate: this._rate, active: true };
-    node.schedule({ active: true, input, outputTime: output, ...stretchParams(this._rate, this._keylock), ...this.loopFields() });
+    node.schedule({ active: true, input, outputTime: output, ...stretchParams(this._rate, this._keylock, this._keyShift), ...this.loopFields() });
     return true;
   }
 
@@ -317,7 +333,7 @@ export class StretchDeck extends EventTarget implements MediaLike {
     const a = this.anchor;
     if (!node || !this.loaded || !a.active) return;
     const now = this.ctx.currentTime;
-    const params = { ...stretchParams(this._rate, this._keylock), ...this.loopFields() };
+    const params = { ...stretchParams(this._rate, this._keylock, this._keyShift), ...this.loopFields() };
     if (a.output > now) {
       this.anchor = { ...a, rate: this._rate };
       node.schedule({ active: true, input: a.input, outputTime: a.output, ...params });
@@ -567,7 +583,7 @@ export class StretchDeck extends EventTarget implements MediaLike {
   /** Anchors at `output`, mutes until then, resolves any pending play() and starts the ticker. */
   private start(node: StretchNode, now: number, output: number, input: number) {
     this.anchor = { input, output, rate: this._rate, active: true };
-    node.schedule({ active: true, input, outputTime: output, ...stretchParams(this._rate, this._keylock), ...this.loopFields() });
+    node.schedule({ active: true, input, outputTime: output, ...stretchParams(this._rate, this._keylock, this._keyShift), ...this.loopFields() });
     const gain = this.fade.gain;
     gain.cancelScheduledValues(now);
     gain.setValueAtTime(0, now);

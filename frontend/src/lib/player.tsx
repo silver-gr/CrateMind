@@ -8,7 +8,7 @@ import { rememberDeckLoad } from "./deckHistory";
 import { unlockPlaybackAudio } from "./playbackAudio";
 import { toast } from "sonner";
 import type { MediaLike } from "./media";
-import { getMixer, isTwoDeck, useMidiConnected } from "./mixer";
+import { getMixer, isTwoDeck, setDeckKeyShift, useMidiConnected } from "./mixer";
 import { noteDeckPlaying } from "./lastPlayingDeck";
 import { afterLoad } from "./loadSettings";
 
@@ -172,7 +172,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     load(route.deck, track, { play: route.play });
     if (!route.play) toast(`Φορτώθηκε στο Deck ${route.deck}`);
   };
-  const eject = (deck: DeckId) => commit(ejectFromSlots(slotsRef.current, deck));
+  // An empty deck keeps no key shift («Μετατόπιση τονικότητας» belongs to the track it was chosen for).
+  const eject = (deck: DeckId) => { setDeckKeyShift(deck, 0); commit(ejectFromSlots(slotsRef.current, deck)); };
   // A manual BPM fix or a finished analysis updates the loaded tracks without reloading the decks.
   useEffect(() => {
     function onBpmUpdated(e: Event) {
@@ -199,7 +200,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       window.removeEventListener(PROFILE_UPDATED, onProfileUpdated);
     };
   }, []);
-  const clear = () => commit(clearSlots(slotsRef.current));
+  const clear = () => { setDeckKeyShift("A", 0); setDeckKeyShift("B", 0); commit(clearSlots(slotsRef.current)); };
 
   return (
     <PlayerCtx.Provider value={{ current: slots.A.track, token: slots.A.token, slots, play: playRouted, playRouted, load, eject, deckIsPlaying, clear, ...playback }}>
