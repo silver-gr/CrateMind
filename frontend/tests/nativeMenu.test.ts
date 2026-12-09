@@ -34,7 +34,7 @@ describe("native «Οθόνες» menu", () => {
   });
 
   test("the profile's views of «Αρχεία» follow «Αρχεία», by their old addresses and full names", () => {
-    expect(menuScreens(groups, libraryViews("dj")).slice(1, 8)).toEqual([
+    expect(menuScreens(groups, libraryViews("dj")).slice(1, 9)).toEqual([
       { route: "library", label: "Αρχεία" },
       { route: "energy-maps", label: "Χάρτες ενέργειας" },
       { route: "key-harmony", label: "Αρμονία" },
