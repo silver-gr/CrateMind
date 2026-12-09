@@ -13,7 +13,7 @@ import { SectionHeader } from "./ui/SectionHeader";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 
 export const SET_CLOCK_TITLE = "Ρολόι βραδιάς";
-export const SET_CLOCK_HELP = "Γράψε την ώρα που ξεκινάς: κάθε track δείχνει την ώρα που μπαίνει, και όσο παίζει ένα track του set, πόσο μπροστά ή πίσω από το πλάνο είσαι.";
+export const SET_CLOCK_HELP = "Γράψε την ώρα που ξεκινάς: κάθε κομμάτι δείχνει την ώρα που μπαίνει, και όσο παίζει ένα κομμάτι του set, πόσο μπροστά ή πίσω από το πλάνο είσαι.";
 export const BAD_TIME = "Γράψε ώρα σαν 02:00.";
 const SLOT_TONE = { over: "text-cm-amber", under: "text-cm-muted", on: "text-cm-chartreuse" } as const;
 
@@ -26,24 +26,26 @@ type Props = {
 };
 
 function TimeField({ label, value, placeholder, onCommit, disabled, optional }: {
-  label: string; value: string; placeholder: string; onCommit: (text: string) => boolean; disabled?: boolean; optional?: boolean;
+  /** Stores the text; answers the text the field shows now (the time written as "HH:MM", "" when cleared), or null when it
+   *  is no time. */
+  label: string; value: string; placeholder: string; onCommit: (text: string) => string | null; disabled?: boolean; optional?: boolean;
 }) {
   const [text, setText] = useState(value);
   const [bad, setBad] = useState(false);
   useEffect(() => { setText(value); setBad(false); }, [value]);
-  const commit = () => {
-    const trimmed = text.trim();
-    if (trimmed === value) { setBad(false); return; }
-    const ok = onCommit(trimmed);
-    setBad(!ok);
+  const commit = (typed: string) => {
+    const trimmed = typed.trim();
+    const shown = trimmed === value ? value : onCommit(trimmed);
+    setBad(shown === null);
+    if (shown !== null) setText(shown);
   };
   return (
     <label className="block min-w-0">
       <span className="micro-caption text-cm-faint">{label}{optional && <span className="font-normal"> · προαιρετικό</span>}</span>
       <Input value={text} placeholder={placeholder} inputMode="numeric" disabled={disabled} aria-invalid={bad || undefined}
-        className="mt-1 h-8 font-mono tabular-nums" onClear={() => { setText(""); if (value !== "") setBad(!onCommit("")); }}
-        onChange={event => setText(event.target.value)} onBlur={commit}
-        onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); commit(); } }} />
+        className="mt-1 h-8 font-mono tabular-nums" onClear={() => commit("")}
+        onChange={event => setText(event.target.value)} onBlur={() => commit(text)}
+        onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); commit(text); } }} />
       {bad && <span role="alert" className="mt-1 block text-2xs text-cm-rose">{BAD_TIME}</span>}
     </label>
   );
@@ -54,19 +56,20 @@ export function SetClockPanel({ plan, clock, onChange, disabled }: Props) {
   const end = plan?.end ?? "";
   const overlap = plan?.overlap ?? 0;
   const commitStart = (text: string) => {
-    if (text === "") { onChange(null); return true; }
+    if (text === "") { onChange(null); return ""; }
     const minutes = parseClock(text);
-    if (minutes === null) return false;
-    onChange({ start: normalise(minutes), end: plan?.end ?? null, overlap });
-    return true;
+    if (minutes === null) return null;
+    const shown = normalise(minutes);
+    if (shown !== plan?.start) onChange({ start: shown, end: plan?.end ?? null, overlap });
+    return shown;
   };
   const commitEnd = (text: string) => {
-    if (text === "") { if (plan) onChange({ ...plan, end: null }); return true; }
+    if (text === "") { if (plan?.end) onChange({ start: plan.start, end: null, overlap }); return ""; }
     const minutes = parseClock(text);
-    if (minutes === null) return false;
-    if (!plan) return false;
-    onChange({ start: plan.start, end: normalise(minutes), overlap });
-    return true;
+    if (minutes === null || !plan) return null;
+    const shown = normalise(minutes);
+    if (shown !== plan.end) onChange({ start: plan.start, end: shown, overlap });
+    return shown;
   };
   return (
     <GlassPanel className="p-4" data-set-clock>
@@ -98,7 +101,9 @@ export function SetClockPanel({ plan, clock, onChange, disabled }: Props) {
           {clock.slot && <p data-slot-state={clock.slot.kind} className={cn("text-xs", SLOT_TONE[clock.slot.kind])}>{clock.slot.text}</p>}
           {clock.unknown > 0 && (
             <p className="text-2xs text-cm-faint">
-              {clock.unknown === 1 ? "1 track δεν έχει διάρκεια" : `${clock.unknown} tracks δεν έχουν διάρκεια`}: οι ώρες μετά από αυτό είναι κατά προσέγγιση («≈»).
+              {clock.unknown === 1
+                ? "1 κομμάτι δεν έχει διάρκεια: οι ώρες μετά από αυτό είναι κατά προσέγγιση («≈»)."
+                : `${clock.unknown} κομμάτια δεν έχουν διάρκεια: οι ώρες μετά από αυτά είναι κατά προσέγγιση («≈»).`}
             </p>
           )}
           <Button variant="ghost" size="xs" className="-ml-2 text-cm-muted" disabled={disabled} onClick={() => onChange(null)}>

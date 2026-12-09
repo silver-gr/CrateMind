@@ -41,6 +41,34 @@ def test_line_joins_artist_and_title():
     assert now_playing.line("  ", " Title ") == "Title"
     assert now_playing.line("Artist", "") == "Artist"
     assert now_playing.line(None, None) == ""
+    assert now_playing.line("Art\nist", "Ti\r\ntle\t x") == "Art ist - Ti tle x"
+
+
+def test_a_failed_write_says_why_in_greek_without_the_system_text(client, tmp_path, monkeypatch):
+    track_id = _make(title="x")
+
+    def full(*_args, **_kwargs):
+        raise OSError(28, "No space left on device", str(tmp_path / "out" / ".now-playing.json.tmp"))
+
+    monkeypatch.setattr(now_playing, "write", full)
+    response = _post(client, track_id)
+    assert response.status_code == 409
+    detail = response.json()["detail"]
+    assert detail == "Ο δίσκος του φακέλου εξαγωγών είναι γεμάτος."
+    assert "No space" not in detail and "28" not in detail and "tmp" not in detail
+    from app.api.now_playing import write_failure
+
+    assert write_failure(OSError(5, "Input/output error")) == "Ο φάκελος εξαγωγών δεν δέχτηκε την εγγραφή."
+
+
+def test_an_export_folder_that_is_away_answers_409_and_is_never_created(client, tmp_path, monkeypatch):
+    from app.services import export_folder
+
+    away = tmp_path / "unplugged" / "exports"
+    monkeypatch.setattr(export_folder, "chosen", lambda settings=None: away)  # a chosen folder on a drive that is gone
+    response = _post(client, _make(title="x"))
+    assert response.status_code == 409
+    assert not (tmp_path / "unplugged").exists()
 
 
 def test_write_replaces_whole_files_and_leaves_no_temporary(tmp_path, monkeypatch):
@@ -137,8 +165,10 @@ def test_route_answers_404_for_an_unknown_track_and_writes_nothing(client, tmp_p
     assert not (tmp_path / "out" / "now-playing.txt").exists()
 
 
-def test_never_writes_into_a_music_folder(client, tmp_path, monkeypatch):
+def test_never_writes_into_a_music_folder(client, tmp_path, monkeypatch, request):
     import app.config as cfg
+
+    request.addfinalizer(cfg.get_settings.cache_clear)  # the env goes back at teardown; the cached settings must too
 
     music = tmp_path / "lib"
     (music / "out").mkdir(parents=True)
@@ -150,9 +180,21 @@ def test_never_writes_into_a_music_folder(client, tmp_path, monkeypatch):
     assert list((music / "out").iterdir()) == []
 
 
-def test_get_names_the_two_files_without_creating_anything(client, tmp_path):
-    body = client.get("/api/now-playing").json()
+def test_get_names_the_two_files_without_creating_anything(client, tmp_path, monkeypatch):
     out = tmp_path / "out"
+    before = sorted(p.name for p in out.iterdir()) if out.exists() else None
+    body = client.get("/api/now-playing").json()
     assert Path(body["txt"]).name == "now-playing.txt" and Path(body["json"]).name == "now-playing.json"
     assert Path(body["folder"]).resolve() == out.resolve() or Path(body["folder"]) == out
-    assert not (out / "now-playing.txt").exists()
+    after = sorted(p.name for p in out.iterdir()) if out.exists() else None
+    assert after == before
+    # A chosen folder that is away is named, never created (a GET that wrote or made the folder would fail here).
+    from app.services import export_folder
+
+    away = tmp_path / "unplugged" / "exports"
+    monkeypatch.setattr(export_folder, "chosen", lambda settings=None: away)
+    response = client.get("/api/now-playing")
+    assert response.status_code == 200
+    assert response.json() == {"folder": str(away), "txt": str(away / "now-playing.txt"),
+                               "json": str(away / "now-playing.json")}
+    assert not (tmp_path / "unplugged").exists()

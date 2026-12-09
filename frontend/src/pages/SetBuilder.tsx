@@ -1065,7 +1065,7 @@ export default function SetBuilder() {
           )}
 
           {setId !== null && (
-            <SetClockPanel plan={clockPlan} clock={clock} disabled={loadedSetId !== setId}
+            <SetClockPanel key={setId} plan={clockPlan} clock={clock} disabled={loadedSetId !== setId}
               onChange={next => setPref("setClocks", withPlan(getPref("setClocks"), setId, next))} />
           )}
 

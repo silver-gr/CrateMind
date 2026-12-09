@@ -6,14 +6,12 @@ import { useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "./api";
-import { errorStatus } from "./labels";
 import { deckGain, getMixer, isTwoDeck } from "./mixer";
-import { NOW_PLAYING_FAILED, emptyNowPlaying, stepNowPlaying, type NowPlayingSample, type NowPlayingWrite } from "./nowPlaying";
+import { NOW_PLAYING_TICK_MS, createNowPlayingSender, emptyNowPlaying, stepNowPlaying, type NowPlayingSample } from "./nowPlaying";
 import { deckPlayback, usePlayer } from "./player";
 import { isTaggingScreen } from "./playHistory";
 import { usePref } from "./prefs";
 
-const TICK_MS = 1_000;
 
 export function useNowPlaying() {
   const [enabled] = usePref("nowPlaying");
@@ -27,22 +25,11 @@ export function useNowPlaying() {
   useEffect(() => {
     if (!enabled) return;
     let state = emptyNowPlaying();
-    let queued: NowPlayingWrite | null = null;
-    let sending = false;
-    let warned = false;
     let last = Date.now();
-
-    function send(write: NowPlayingWrite) {
-      sending = true;
-      api.writeNowPlaying({ track_id: write.trackId, deck: write.deck, started_at: new Date(write.startedAt).toISOString() })
-        .then(() => { if (queued === write) queued = null; }, cause => {
-          // 429: within a second of the last write; the next tick sends it again. Anything else is said once and dropped.
-          if (errorStatus(cause) === 429) return;
-          if (queued === write) queued = null;
-          if (!warned) { warned = true; toast.error(`${NOW_PLAYING_FAILED}: ${(cause as Error).message}`); }
-        })
-        .finally(() => { sending = false; });
-    }
+    const sender = createNowPlayingSender(
+      write => api.writeNowPlaying({ track_id: write.trackId, deck: write.deck, started_at: new Date(write.startedAt).toISOString() }),
+      message => toast.error(message),
+    );
 
     const timer = window.setInterval(() => {
       const now = Date.now();
@@ -61,9 +48,9 @@ export function useNowPlaying() {
       });
       const step = stepNowPlaying(state, samples, now, dt, true, !isTaggingScreen(pathRef.current));
       state = step.state;
-      if (step.write) queued = step.write;
-      if (queued && !sending) send(queued);
-    }, TICK_MS);
-    return () => window.clearInterval(timer);
+      if (step.write) sender.queue(step.write);
+      else sender.flush();
+    }, NOW_PLAYING_TICK_MS);
+    return () => { window.clearInterval(timer); sender.cancel(); };
   }, [enabled]);
 }

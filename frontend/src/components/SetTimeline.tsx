@@ -74,7 +74,7 @@ interface Props {
 }
 
 const DRIFT_TONE = { on: "chartreuse", ahead: "cyan", behind: "amber" } as const;
-export const DRIFT_TITLE = "Πόσο μπροστά ή πίσω από το πλάνο του «Ρολόι βραδιάς» παίζει αυτό το track τώρα";
+export const DRIFT_TITLE = "Πόσο μπροστά ή πίσω από το πλάνο του «Ρολόι βραδιάς» παίζει αυτό το κομμάτι τώρα";
 
 /**
  * Whether a press on `target` must not start the card's drag onto a deck: the reorder grip (its own drag) and the energy

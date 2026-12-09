@@ -33,13 +33,14 @@ export function NowPlayingView({ on, onChange, files, desktop, onOpen }: {
   );
 }
 
-export function NowPlayingSettings() {
+/** `folder`: the export folder Settings shows in «Διαδρομές»; the paths are read again whenever it changes there. */
+export function NowPlayingSettings({ folder }: { folder?: string }) {
   const [on, setOn] = usePref("nowPlaying");
   const [files, setFiles] = useState<Files | null>(null);
   useEffect(() => {
     let active = true;
     api.nowPlayingFiles().then(value => { if (active) setFiles(value); }, () => {});
     return () => { active = false; };
-  }, []);
+  }, [folder]);
   return <NowPlayingView on={on} onChange={setOn} files={files} desktop={isDesktopRuntime()} onOpen={openExportFolder} />;
 }

@@ -886,7 +886,7 @@ export default function Settings() {
                 {isDesktopRuntime() && <ExportFolderSettings onChanged={load} />}
               </SettingsCard>
             )}
-            <NowPlayingSettings />
+            <NowPlayingSettings folder={outputDir} />
             <UpdateSettings />
             <SettingsCard title="Σχετικά">
               <SettingRow

@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
 import { NowPlayingView } from "../src/components/NowPlayingSettings";
 import {
-  NOW_PLAYING_HOLD_MS, NOW_PLAYING_LABEL, NOW_PLAYING_TITLE, emptyNowPlaying, stepNowPlaying,
-  type NowPlayingSample, type NowPlayingState,
+  NOW_PLAYING_FAILED, NOW_PLAYING_HOLD_MS, NOW_PLAYING_LABEL, NOW_PLAYING_TICK_MS, NOW_PLAYING_TITLE, createNowPlayingSender,
+  emptyNowPlaying, stepNowPlaying, type NowPlayingSample, type NowPlayingState, type NowPlayingWrite,
 } from "../src/lib/nowPlaying";
 import { DEFAULT_PREFS } from "../src/lib/prefs";
 import { matchSettingsSections, resolveSettingsTarget, SETTINGS_SECTIONS } from "../src/lib/settingsSections";
@@ -70,6 +70,13 @@ describe("which track is announced", () => {
     expect(writes.map(write => write.trackId)).toEqual([1, 1]);
   });
 
+  test("a tie in gain keeps the deck already waiting, never a new track on the deck announced before", () => {
+    const shown = { deck: "A" as const, token: 1, trackId: 1 };
+    const start: NowPlayingState = { shown, pending: { deck: "B", token: 1, trackId: 2, since: 999_000, heldMs: 2000 } };
+    const { writes } = run([[deck("A", 3, { token: 2 }), deck("B", 2)]], true, true, start);
+    expect(writes).toEqual([{ at: 1_000_000, trackId: 2, deck: "B", startedAt: 999_000 }]);
+  });
+
   test("on /tag nothing counts, as for the play history", () => {
     expect(run(times(10, [deck("A", 1)]), true, false).writes).toEqual([]);
   });
@@ -78,19 +85,71 @@ describe("which track is announced", () => {
 describe("the hook and the backend", () => {
   const hook = readFileSync(new URL("../src/lib/useNowPlaying.ts", import.meta.url), "utf8");
 
-  test("the hook runs no timer while the switch is off and retries a refused write on its next tick", () => {
+  test("the hook runs no timer while the switch is off, and is mounted once in the shell (read from source)", () => {
     expect(hook).toContain("if (!enabled) return;");
-    expect(hook).toContain("errorStatus(cause) === 429");
+    expect(hook).toContain("sender.cancel()");
     const shell = readFileSync(new URL("../src/components/layout/AppShell.tsx", import.meta.url), "utf8");
     expect(shell).toContain("useNowPlaying();");
   });
 
-  test("the hold and the one-a-second limit are what the backend expects", () => {
+  test("the tick is never faster than the backend's one write a second, and the hold spans whole ticks", () => {
     const service = readFileSync(new URL("../../backend/app/services/now_playing.py", import.meta.url), "utf8");
     expect(service).toContain('TXT_FILE = "now-playing.txt"');
     expect(service).toContain('JSON_FILE = "now-playing.json"');
-    expect(service).toContain("MIN_GAP_S = 1.0");
-    expect(hook).toContain("const TICK_MS = 1_000;");
+    const gap = Number(/^MIN_GAP_S = ([\d.]+)$/m.exec(service)?.[1]);
+    expect(Number.isFinite(gap)).toBe(true);
+    expect(NOW_PLAYING_TICK_MS).toBeGreaterThanOrEqual(gap * 1000);
+    expect(NOW_PLAYING_HOLD_MS).toBeGreaterThanOrEqual(NOW_PLAYING_TICK_MS);
+    expect(hook).toContain("NOW_PLAYING_TICK_MS);");
+  });
+});
+
+describe("sending", () => {
+  const write = (trackId: number): NowPlayingWrite => ({ trackId, deck: "A", startedAt: 1 });
+  const refusal = (status: number, code?: string) => Object.assign(new Error("Αιτία."), { status }, code ? { code } : {});
+  const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+
+  function sender(answers: (Error | null)[]) {
+    const sent: number[] = [];
+    const warnings: string[] = [];
+    const queue = [...answers];
+    const value = createNowPlayingSender(next => {
+      sent.push(next.trackId);
+      const answer = queue.shift() ?? null;
+      return answer ? Promise.reject(answer) : Promise.resolve();
+    }, message => warnings.push(message));
+    return { sent, warnings, value };
+  }
+
+  test("a write refused as too soon or during a library exchange is sent again on the next tick", async () => {
+    const { sent, warnings, value } = sender([refusal(429), refusal(409, "dataset_busy"), null]);
+    value.queue(write(1)); await settle();
+    value.flush(); await settle();
+    value.flush(); await settle();
+    value.flush(); await settle();
+    expect(sent).toEqual([1, 1, 1]);
+    expect(warnings).toEqual([]);
+  });
+
+  test("another failure is dropped and said once, and said again after a write went through", async () => {
+    const { sent, warnings, value } = sender([refusal(409), refusal(409), null, refusal(500)]);
+    value.queue(write(1)); await settle();
+    value.flush(); await settle();
+    value.queue(write(2)); await settle();
+    value.queue(write(3)); await settle();
+    value.queue(write(4)); await settle();
+    expect(sent).toEqual([1, 2, 3, 4]);
+    expect(warnings).toEqual([`${NOW_PLAYING_FAILED}: Αιτία.`, `${NOW_PLAYING_FAILED}: Αιτία.`]);
+  });
+
+  test("after the switch is turned off, an answer still on its way says nothing and nothing more is sent", async () => {
+    const { sent, warnings, value } = sender([refusal(500)]);
+    value.queue(write(1));
+    value.cancel();
+    await settle();
+    value.queue(write(2)); value.flush(); await settle();
+    expect(sent).toEqual([1]);
+    expect(warnings).toEqual([]);
   });
 });
 

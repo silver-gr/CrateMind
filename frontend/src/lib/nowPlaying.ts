@@ -6,12 +6,14 @@ import type { DeckId } from "./player";
 
 /** A deck must lead the master this long before it is announced: a short cue-in or a fader slip never is. */
 export const NOW_PLAYING_HOLD_MS = 3_000;
+/** How often the hook samples the decks; never under the backend's one write a second (`MIN_GAP_S`). */
+export const NOW_PLAYING_TICK_MS = 1_000;
 /** A tick never counts more than this (a sleep/wake gap or a throttled timer). */
 export const NOW_PLAYING_MAX_TICK_MS = 2_000;
 
 export const NOW_PLAYING_TITLE = "Now playing για streams";
 export const NOW_PLAYING_LABEL = "Γράψε το track που ακούγεται σε αρχεία για OBS";
-export const NOW_PLAYING_HELP = "Κάθε φορά που αλλάζει το track που ακούγεται στο master, γράφονται δύο αρχεία στον φάκελο εξαγωγών: "
+export const NOW_PLAYING_HELP = "Κάθε φορά που αλλάζει το κομμάτι που ακούγεται στο master, γράφονται δύο αρχεία στον φάκελο εξαγωγών: "
   + "το now-playing.txt με «Καλλιτέχνης - Τίτλος», όπως τα δείχνουν οι λίστες, και το now-playing.json με BPM, key, deck "
   + "και ώρα έναρξης. Στο OBS διάλεξε «Text» με «Read from file». Τίποτα δεν φεύγει από τον υπολογιστή.";
 export const NOW_PLAYING_FAILED = "Το now playing δεν γράφτηκε";
@@ -40,12 +42,18 @@ export type NowPlayingWrite = { trackId: number; deck: DeckId; startedAt: number
 
 export const emptyNowPlaying = (): NowPlayingState => ({ shown: null, pending: null });
 
+const asCandidate = (sample: NowPlayingSample): Candidate => ({ deck: sample.deck, token: sample.token, trackId: sample.trackId as number });
+
 const same = (a: Candidate | null, b: Candidate | null) =>
   !!a && !!b && a.deck === b.deck && a.token === b.token && a.trackId === b.trackId;
 
+/** On a tie in gain: the track already announced first, then the one already waiting, so a tie never restarts a hold. */
+const tieRank = (state: NowPlayingState, sample: NowPlayingSample) =>
+  same(state.shown, asCandidate(sample)) ? 2 : same(state.pending, asCandidate(sample)) ? 1 : 0;
+
 /**
  * One tick. The heard decks are those playing their slot's track at an audible gain (`counting` is false on /tag, where
- * the play history counts nothing either); the leader is the loudest, the one already announced on a tie. A new leader
+ * the play history counts nothing either); the leader is the loudest; on a tie, the one already announced, then the one already waiting. A new leader
  * is announced once it has led for `NOW_PLAYING_HOLD_MS`, with the time it began to lead. Silence (both decks paused or
  * faded out) announces nothing and keeps the last line, as a stream overlay should. Off, nothing is kept or written.
  */
@@ -57,10 +65,10 @@ export function stepNowPlaying(state: NowPlayingState, samples: NowPlayingSample
   let leader: NowPlayingSample | null = null;
   for (const sample of heard) {
     if (!leader || sample.gain > leader.gain
-      || (sample.gain === leader.gain && state.shown?.deck === sample.deck)) leader = sample;
+      || (sample.gain === leader.gain && tieRank(state, sample) > tieRank(state, leader))) leader = sample;
   }
   if (!leader) return { state: { ...state, pending: null }, write: null };
-  const candidate: Candidate = { deck: leader.deck, token: leader.token, trackId: leader.trackId as number };
+  const candidate = asCandidate(leader);
   if (same(state.shown, candidate)) return { state: { ...state, pending: null }, write: null };
   const step = Math.min(Math.max(dtMs, 0), NOW_PLAYING_MAX_TICK_MS);
   const pending = state.pending && same(state.pending, candidate)
@@ -70,5 +78,37 @@ export function stepNowPlaying(state: NowPlayingState, samples: NowPlayingSample
   return {
     state: { shown: candidate, pending: null },
     write: { trackId: candidate.trackId, deck: candidate.deck, startedAt: pending.since },
+  };
+}
+
+/**
+ * The hook's sender: one write in flight, the newest write queued. A write refused before anything was written (429
+ * within a second of the last, 409 `dataset_busy` during a library exchange) stays queued and `flush` (every tick) sends
+ * it again; any other failure drops it and warns once until a write goes through again. After `cancel` (the switch
+ * turned off) nothing more is sent or said.
+ */
+export function createNowPlayingSender(send: (write: NowPlayingWrite) => Promise<unknown>, warn: (message: string) => void) {
+  let queued: NowPlayingWrite | null = null;
+  let sending = false;
+  let warned = false;
+  let cancelled = false;
+  const flush = () => {
+    if (cancelled || sending || !queued) return;
+    const write = queued;
+    sending = true;
+    send(write).then(() => {
+      if (queued === write) queued = null;
+      warned = false;
+    }, cause => {
+      const { status, code, message } = cause as { status?: number; code?: string; message?: string };
+      if (status === 429 || code === "dataset_busy") return;
+      if (queued === write) queued = null;
+      if (!warned && !cancelled) { warned = true; warn(`${NOW_PLAYING_FAILED}: ${message ?? ""}`); }
+    }).finally(() => { sending = false; });
+  };
+  return {
+    queue(write: NowPlayingWrite) { queued = write; flush(); },
+    flush,
+    cancel() { cancelled = true; queued = null; },
   };
 }

@@ -360,8 +360,10 @@ def test_a_stored_value_that_is_not_a_folder_path_counts_as_no_choice(tmp_path, 
 def test_every_export_path_reads_the_folder_through_the_one_module():
     """No exporter, recording or reveal may go back to the default folder on its own."""
     sources = {path: (ROOT / "backend/app" / path).read_text(encoding="utf-8") for path in (
-        "api/export.py", "api/recordings.py", "api/artists.py", "desktop_runtime/native_actions.py", "app_factory.py")}
+        "api/export.py", "api/recordings.py", "api/artists.py", "desktop_runtime/native_actions.py", "app_factory.py",
+        "api/now_playing.py", "services/now_playing.py")}
     for path, text in sources.items():
         assert "output_path" not in text, path
     assert "export_folder.for_writing" in sources["api/export.py"]
     assert "from .export import _dest" in sources["api/recordings.py"]
+    assert "export_folder.for_writing" in sources["services/now_playing.py"]

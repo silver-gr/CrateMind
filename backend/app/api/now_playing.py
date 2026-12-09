@@ -3,6 +3,7 @@ is on, sends the track heard on the master and the backend writes now-playing.tx
 folder. Catalog reads only; no audio file, tag or djay file, and never a music folder."""
 from __future__ import annotations
 
+import errno
 from datetime import datetime
 from typing import Literal
 
@@ -18,6 +19,22 @@ from ..services import export_folder, now_playing
 router = APIRouter(prefix="/now-playing", tags=["export"])
 
 TOO_SOON = "Το now playing γράφεται το πολύ μία φορά το δευτερόλεπτο· ξαναδοκίμασε σε λίγο."
+
+
+_CAUSES = {
+    errno.ENOSPC: "Ο δίσκος του φακέλου εξαγωγών είναι γεμάτος.",
+    errno.EDQUOT: "Ο δίσκος του φακέλου εξαγωγών είναι γεμάτος.",
+    errno.EACCES: "Ο φάκελος εξαγωγών δεν επιτρέπει εγγραφή.",
+    errno.EPERM: "Ο φάκελος εξαγωγών δεν επιτρέπει εγγραφή.",
+    errno.EROFS: "Ο φάκελος εξαγωγών είναι μόνο για ανάγνωση.",
+    errno.ENOENT: "Ο φάκελος εξαγωγών δεν βρέθηκε.",
+}
+
+
+def write_failure(error: OSError) -> str:
+    """The Greek cause of a failed write; never the system's own English text, a number or a path. The page puts
+    «Το now playing δεν γράφτηκε:» in front."""
+    return _CAUSES.get(error.errno, "Ο φάκελος εξαγωγών δεν δέχτηκε την εγγραφή.")
 
 
 class NowPlayingRequest(BaseModel):
@@ -43,7 +60,7 @@ def write_now_playing(body: NowPlayingRequest, session: Session = Depends(get_se
     except export_folder.ExportFolderError as error:
         raise HTTPException(error.status, error.detail) from error
     except OSError as error:
-        raise HTTPException(409, f"Το now playing δεν γράφτηκε στον φάκελο εξαγωγών: {error.strerror or error}") from error
+        raise HTTPException(409, write_failure(error)) from None
     if not written:
         raise HTTPException(429, TOO_SOON)
     return {"written": True, "txt": str(folder / now_playing.TXT_FILE), "json": str(folder / now_playing.JSON_FILE),

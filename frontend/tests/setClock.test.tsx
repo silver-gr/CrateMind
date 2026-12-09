@@ -4,7 +4,7 @@ import { SetClockPanel, SET_CLOCK_HELP } from "../src/components/SetClockPanel";
 import SetTimeline from "../src/components/SetTimeline";
 import { DEFAULT_PREFS } from "../src/lib/prefs";
 import {
-  clockText, drift, parseClock, planFor, playingRow, secondsOfDay, setClock, SET_CLOCKS_MAX, withPlan,
+  clockText, drift, driftDeck, parseClock, planFor, playingRow, secondsOfDay, setClock, SET_CLOCKS_MAX, withPlan,
 } from "../src/lib/setClock";
 import type { SetTrackRow } from "../src/lib/types";
 
@@ -66,6 +66,16 @@ describe("the plan's times", () => {
     expect(clock.approx).toBe(true);
   });
 
+  test("the mix into a track without a length counts as 0, so the set is never shorter than the tracks before it", () => {
+    const clock = setClock([360, null], { start: "02:00", end: null, overlap: 60 })!;
+    expect(clock.length).toBe(360);
+    expect(clock.end).toBe("02:06");
+    expect(clock.rows.map(row => [row.time, row.approx])).toEqual([["02:00", false], ["02:06", true]]);
+    expect(setClock([60, null], { start: "02:00", end: null, overlap: 60 })!.length).toBe(60);
+    const after = setClock([360, null, 420], { start: "02:00", end: null, overlap: 60 })!;
+    expect(after.length).toBe(360 + 420);
+  });
+
   test("the slot end says how far past or before it the set ends, across midnight too", () => {
     const over = setClock(minutes(60, 72), { start: "02:00", end: "04:00", overlap: 0 })!;
     expect(over.slot).toEqual({ kind: "over", minutes: 12, text: "+12 λεπτά μετά το τέλος του slot" });
@@ -98,6 +108,21 @@ describe("drift", () => {
     expect(playingRow([7, 8, 7], 9, clock, "02:00", 30, at(2, 0, 40))).toBeNull();
   });
 
+  test("the drift follows the deck heard on the master that plays a set track", () => {
+    const d = (deck: "A" | "B", trackId: number | null, gain = 1, playing = true) => ({ deck, trackId, playing, currentTime: 10, gain });
+    const set = [7, 8];
+    // A track outside the set cued on the other deck, even at full gain, does not hide the chip.
+    expect(driftDeck([d("A", 99), d("B", 8, 0.5)], set)?.deck).toBe("B");
+    // The next set track started at fader 0 to beatmatch does not take the chip from the one heard.
+    expect(driftDeck([d("A", 7), d("B", 8, 0)], set)?.deck).toBe("A");
+    expect(driftDeck([d("A", 7, 0), d("B", 8)], set)?.deck).toBe("B");
+    // The same track on both decks: the louder.
+    expect(driftDeck([d("A", 7, 0.2), d("B", 7, 0.9)], set)?.deck).toBe("B");
+    // Nothing heard: the first playing set deck; nothing playing: none.
+    expect(driftDeck([d("A", 99), d("B", 8, 0)], set)?.deck).toBe("B");
+    expect(driftDeck([d("A", 7, 1, false), d("B", 99)], set)).toBeNull();
+  });
+
   test("seconds of the day follow the local clock", () => {
     const date = new Date(2026, 11, 9, 2, 3, 4, 500);
     expect(secondsOfDay(date.getTime())).toBe(at(2, 3, 4.5));
@@ -124,6 +149,8 @@ describe("storing plans", () => {
     expect(plans).toHaveLength(SET_CLOCKS_MAX);
     expect(plans[0].setId).toBe(99);
     expect(JSON.stringify(plans).length).toBeLessThan(4000);
+    // The argument's set id wins over one carried inside the plan.
+    expect(withPlan([], 5, { setId: 6, start: "02:00", end: null, overlap: 0 } as never)[0].setId).toBe(5);
   });
 });
 

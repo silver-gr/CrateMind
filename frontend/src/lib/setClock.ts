@@ -2,6 +2,8 @@
 // row then shows the clock time it starts at, from the tracks' lengths less a mix overlap per transition, and the set's
 // end says how it sits against the slot. While a deck plays a row of the set, that row says how far ahead or behind the
 // plan he is. Pure: the plan is kept per set in the preferences (`Prefs.setClocks`); nothing here reads a deck.
+import { AUDIBLE_GAIN } from "./playHistory";
+import type { DeckId } from "./player";
 import type { SetClockPlan } from "./prefs";
 
 const DAY = 86_400;
@@ -46,7 +48,7 @@ export function withPlan(plans: unknown, setId: number, plan: Omit<SetClockPlan,
   const rest = (Array.isArray(plans) ? plans : [])
     .map(item => planFor([item], (item as SetClockPlan | null)?.setId ?? null))
     .filter((item): item is SetClockPlan => item !== null && item.setId !== setId);
-  return (plan ? [{ setId, ...plan }, ...rest] : rest).slice(0, SET_CLOCKS_MAX);
+  return (plan ? [{ ...plan, setId }, ...rest] : rest).slice(0, SET_CLOCKS_MAX);
 }
 
 export type ClockRow = {
@@ -88,16 +90,18 @@ export function setClock(durations: readonly (number | null | undefined)[], plan
   let offset = 0;
   let approx = false;
   let unknown = 0;
+  const lengthOf = (raw: number | null | undefined) => (typeof raw === "number" && Number.isFinite(raw) && raw > 0 ? raw : null);
   durations.forEach((raw, i) => {
     rows.push({ offset, time: clockText(start + offset), approx });
-    const known = typeof raw === "number" && Number.isFinite(raw) && raw > 0;
-    if (!known) { unknown += 1; approx = true; }
-    const length = known ? raw : 0;
-    const next = durations[i + 1];
-    const mix = i + 1 < durations.length
-      ? Math.min(overlap, length, typeof next === "number" && Number.isFinite(next) && next > 0 ? next : overlap)
-      : 0;
-    offset += length - mix;
+    const length = lengthOf(raw);
+    if (length === null) { unknown += 1; approx = true; }
+    // The mix into a track without a length is unknown too: it counts as 0 (so the set never gets shorter than the
+    // tracks before it), and that track's start is «≈» when an overlap could have applied.
+    const hasNext = i + 1 < durations.length;
+    const next = hasNext ? lengthOf(durations[i + 1]) : null;
+    if (hasNext && next === null && Math.min(overlap, length ?? 0) > 0) approx = true;
+    const mix = hasNext ? Math.min(overlap, length ?? 0, next ?? 0) : 0;
+    offset += (length ?? 0) - mix;
   });
   const endMin = plan.end ? parseClock(plan.end) : null;
   let slot: SlotState | null = null;
@@ -143,6 +147,23 @@ export function playingRow(trackIds: readonly number[], trackId: number, clock: 
     if (value && (!best || Math.abs(value.seconds) < Math.abs(best.drift.seconds))) best = { index, drift: value };
   });
   return best;
+}
+
+/** One deck at one tick, for the drift: its registry's track, play state and gain on the master (1 for a single deck). */
+export type DriftDeck = { deck: DeckId; trackId: number | null; playing: boolean; currentTime: number; gain: number };
+
+/**
+ * The deck the drift follows: of the playing decks that hold a track of the set, the one heard loudest on the master;
+ * when none of them is heard (a set track cued at fader 0 while something else plays), the first that plays. Never a
+ * deck that plays a track outside the set, so a cue on the other deck does not hide the chip.
+ */
+export function driftDeck(decks: readonly DriftDeck[], setTrackIds: readonly number[]): DriftDeck | null {
+  const inSet = decks.filter(deck => deck.playing && deck.trackId !== null && setTrackIds.includes(deck.trackId));
+  let best: DriftDeck | null = null;
+  for (const deck of inSet) {
+    if (deck.gain >= AUDIBLE_GAIN && (!best || deck.gain > best.gain)) best = deck;
+  }
+  return best ?? inSet[0] ?? null;
 }
 
 /** Seconds of the local day for a time in ms. */

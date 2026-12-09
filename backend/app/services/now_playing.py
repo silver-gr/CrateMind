@@ -43,8 +43,9 @@ def files(settings=None) -> dict:
 
 
 def line(artist: str | None, title: str | None) -> str:
-    """«Artist - Title»; one of the two alone when the other is empty."""
-    artist, title = (artist or "").strip(), (title or "").strip()
+    """«Artist - Title» on one line (a line break or tab inside a tag becomes a space); one of the two alone when the
+    other is empty."""
+    artist, title = " ".join((artist or "").split()), " ".join((title or "").split())
     if artist and title:
         return f"{artist} - {title}"
     return title or artist
