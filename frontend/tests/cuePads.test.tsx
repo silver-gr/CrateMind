@@ -245,3 +245,46 @@ describe("the pad layout outside React (the batch keep of «Γρήγορη πρ�
     expect(loadCuePadSlots(db, 42, [cue(1), cue(2), cue(9)])).toEqual(moved);
   });
 });
+
+describe("a cue's name on its pad", () => {
+  const named = (id: number, ms: number, label: string | null, kind: TrackCue["kind"] = "cue"): TrackCue => ({ ...cue(id, ms, kind), label });
+  const render = (cues: TrackCue[], compact: boolean) => {
+    const state: CueState = { cues, loading: false, loaded: true, error: null, pendingKinds: new Set(), pendingCueIds: new Set(),
+      createCue: async () => cue(9), updateCue: async () => cue(9), deleteCue: async () => {}, refresh: async () => {} };
+    const slots = [...cues.map(c => c.id), ...Array(8 - cues.length).fill(null)];
+    return renderToString(<CuePads trackId={42} state={state} slots={slots} canCapture canSeek compact={compact} onCapture={() => {}} onSeek={() => {}} onAssign={() => {}} onCreate={async () => {}} />);
+  };
+  // One pad's markup, from its wrapper to the settings button that follows its face.
+  const pad = (html: string, id: number) => {
+    const start = html.indexOf(`data-cue-id="${id}"`);
+    return html.slice(start, html.indexOf("Ρυθμίσεις pad", start));
+  };
+  const cues = [named(1, 61_500, "Drop"), named(2, 2500, null), named(3, 1000, "Intro mix", "entry"), named(4, 4000, "  ")];
+  test("two decks: a labelled cue shows its name and m:ss, with no millisecond line", () => {
+    const html = render(cues, true);
+    const drop = pad(html, 1);
+    expect(drop).toContain(">Drop</span>");
+    expect(drop).toContain(">1:01</span>");
+    const ms = /tracking-tight opacity-60">\.(?:<!-- -->)?(\d{3})<\/span>/;
+    expect(drop).not.toMatch(ms);
+    expect(pad(html, 2).match(ms)?.[1]).toBe("500");
+    expect(pad(html, 4).match(ms)?.[1]).toBe("000");    // a label of spaces is no name
+  });
+  test("one deck: a plain cue's word is its name, an entry or exit cue keeps its kind", () => {
+    const html = render(cues, false);
+    expect(pad(html, 1)).toContain('font-medium">Drop</span>');
+    expect(pad(html, 2)).toContain('font-medium"></span>');
+    expect(pad(html, 3)).toContain('font-medium">Entry</span>');
+    expect(pad(html, 3)).not.toContain('font-medium">Intro mix</span>');
+  });
+  test("the name joins the accessible name and the tooltip", () => {
+    const html = render(cues, false);
+    expect(html).toContain('aria-label="Pad 1: Cue 1:01.500 · Drop"');
+    expect(html).toContain('title="Drop · 1:01.500 · πλήκτρο 1"');
+    expect(html).toContain('aria-label="Pad 3: Entry 0:01.000 · Intro mix"');
+    expect(html).toContain('title="Intro mix · 0:01.000 · πλήκτρο 3"');
+    expect(html).toContain('aria-label="Pad 2: Cue 0:02.500"');
+    expect(html).toContain('title="Cue · πλήκτρο 2"');
+    expect(render([named(5, 1000, null)], true)).toContain("Pad 1: Cue 0:01.000");
+  });
+});
