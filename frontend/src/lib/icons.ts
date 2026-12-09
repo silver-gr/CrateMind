@@ -141,6 +141,7 @@ export {
   IconCheck as Check,
   IconChecklist as Checklist,
   IconDeviceUsb as Usb,
+  IconListCheck as ListCheck,
   IconSelector as ChevronsUpDown,
   IconAppWindow as AppWindow,
 } from "@tabler/icons-react";

@@ -29,6 +29,7 @@ import { SetClockPanel } from "../components/SetClockPanel";
 import { planFor, setClock, withPlan } from "../lib/setClock";
 import { useSetClockDrift } from "../lib/useSetClockDrift";
 import SetActions from "../components/SetActions";
+import { prepHref } from "../lib/prepQueue";
 import { SET_EXPORTS, setMenuEntries, type SetExportFormat } from "../lib/menus/setMenu";
 import { transitionMenuEntries } from "../lib/menus/transitionMenu";
 import { deleteSetAndCleanUp, duplicateSetById } from "../lib/setActions";
@@ -869,6 +870,7 @@ export default function SetBuilder() {
       run: () => { if (setId !== null) setReordering({ id: setId, title: sets.find(set => set.id === setId)?.title ?? "" }); },
     } : undefined,
     gigPrep: { disabled: setId === null || loadedSetId !== setId, run: () => setGigPrep(true) },
+    prep: libraryProfile === "dj" && setId !== null ? () => navigate(prepHref({ kind: "set", setId })) : undefined,
     exportAs: fmt => void doExport(fmt),
     duplicate: () => void duplicateSet(),
     rename: () => { if (setId !== null) setRenaming({ id: setId, title: sets.find(set => set.id === setId)?.title ?? "" }); },

@@ -57,6 +57,7 @@ import { useArtistNames, useSearchSuggest } from "../lib/useSearchSuggest";
 import { SuggestionsAnchor } from "../components/SearchSuggestions";
 import { mapMenu } from "../lib/menus/entries";
 import { trackLine } from "../lib/menus/trackMenu";
+import { handOffTracks, prepHref } from "../lib/prepQueue";
 import { useTrackMenu, type TrackMenuSubject } from "../lib/menus/useTrackMenu";
 import { columnMenuEntries } from "../lib/menus/columnMenu";
 import { tablePreferenceStore, useTablePreferences } from "../lib/useTablePreferences";
@@ -803,6 +804,7 @@ export default function Library() {
       setBulkRequest(n => n + 1);
     },
     clearSelection: () => setSelectedIds(new Set()),
+    prep: isDj ? list => { handOffTracks(list); navigate(prepHref({ kind: "tracks", ids: list.map(track => track.id) })); } : undefined,
     remove: list => void removal.request({
       scope: "tracks", track_ids: list.map(track => track.id), name: list.length === 1 ? trackLine(list[0]) : undefined,
     }),

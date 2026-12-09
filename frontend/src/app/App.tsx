@@ -23,6 +23,7 @@ const TaggingQueue = lazy(() => import("../pages/TaggingQueue"));
 const Artists = lazy(() => import("../pages/Artists"));
 const PlayHistory = lazy(() => import("../pages/PlayHistory"));
 const Glossary = lazy(() => import("../pages/Glossary"));
+const Prep = lazy(() => import("../pages/Prep"));
 
 /**
  * The old address of a screen that is now a view of «Αρχεία» redirects to the view (`viewAliasHref`), still behind
@@ -73,6 +74,7 @@ function AppContent() {
             <Route path="/sound-families" element={<ViewAlias id="families" />} />
             <Route path="/settings" element={<SettingsRoute />} />
             <Route path="/glossary" element={<Glossary />} />
+            <Route path="/prep" element={<Prep />} />
             <Route path="/names" element={<ViewAlias id="names" />} />
           </Routes> : (
             <div className="p-6 text-sm text-cm-text">

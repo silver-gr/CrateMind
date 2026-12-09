@@ -208,3 +208,9 @@ export function useTrackCues(trackId: number | null) {
     refresh: bindings.refresh,
   };
 }
+
+/** The cues a track's store holds now (null: never read in this run). For a write made after its page left. */
+export function cachedTrackCues(trackId: number): TrackCue[] | null {
+  const store = stores.get(trackId);
+  return store?.loaded ? store.snapshot.cues : null;
+}

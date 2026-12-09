@@ -1,4 +1,4 @@
-import { ArrowUpDown, CheckCircle2, Checklist, Copy, Download, ListMusic, Pencil, Play, Trash2, X } from "../icons";
+import { ArrowUpDown, CheckCircle2, Checklist, Copy, Download, ListCheck, ListMusic, Pencil, Play, Trash2, X } from "../icons";
 import { GIG_MENU } from "../gigPrep";
 import { MIX_COPY } from "../transitions/copy";
 import { SEPARATOR, tidy, type MenuEntry } from "./entries";
@@ -27,6 +27,8 @@ export interface SetMenuActions {
   improveOrder?: { disabled: boolean; run(): void };
   /** Opens «Προετοιμασία gig»: the set's checklist and «Αντιγραφή σε φάκελο / USB». */
   gigPrep?: { disabled: boolean; run(): void };
+  /** «Γρήγορη προετοιμασία…»: the set's tracks, one at a time (DJ profile). */
+  prep?(): void;
   exportAs(fmt: SetExportFormat): void;
   duplicate(): void;
   /** Opens «Μετονομασία set». */
@@ -37,7 +39,7 @@ export interface SetMenuActions {
 
 export function setMenuEntries(a: SetMenuActions): MenuEntry[] {
   const busy = !!a.busy;
-  const { open, active, mix, markPlayed, improveOrder, gigPrep } = a;
+  const { open, active, mix, markPlayed, improveOrder, gigPrep, prep } = a;
   return tidy([
     open && { type: "item", icon: ListMusic, label: "Άνοιγμα στο Χτίσιμο set", onSelect: open },
     active && { type: "check", label: "Ενεργό set", checked: active.checked, onSelect: active.toggle },
@@ -48,6 +50,7 @@ export function setMenuEntries(a: SetMenuActions): MenuEntry[] {
     markPlayed && { type: "item", icon: CheckCircle2, label: "Σήμανση set ως παιγμένο", disabled: markPlayed.disabled, onSelect: markPlayed.run },
     improveOrder && { type: "item", icon: ArrowUpDown, label: "Βελτίωση σειράς…", disabled: improveOrder.disabled, onSelect: improveOrder.run },
     gigPrep && { type: "item", icon: Checklist, label: GIG_MENU, disabled: gigPrep.disabled, onSelect: gigPrep.run },
+    prep && { type: "item", icon: ListCheck, label: "Γρήγορη προετοιμασία…", disabled: busy, onSelect: prep },
     SEPARATOR,
     {
       type: "sub", icon: Download, label: "Εξαγωγή", disabled: busy,
