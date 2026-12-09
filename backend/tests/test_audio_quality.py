@@ -312,7 +312,7 @@ def test_quality_and_cutoff_tokens(db):
     rows = {}
     for name, verdict, wall in (("ok", "ok", None), ("tc", "transcode", 16_100), ("clip", "clipped", 20_069),
                                 ("low", "low", 16_624), ("dmg", "damaged", None), ("unk", "unknown", None)):
-        rows[name] = Track(absolute_path=f"/{name}.mp3", file_name=f"{name}.mp3", quality=verdict,
+        rows[name] = Track(absolute_path=f"/{name}.mp3", file_name=f"{name}.mp3", quality=verdict, sample_rate=44100,
                            quality_cutoff_hz=wall, quality_method=1, quality_measured_at=now)
     rows["new"] = Track(absolute_path="/new.mp3", file_name="new.mp3")
     for row in rows.values():
@@ -332,10 +332,13 @@ def test_quality_and_cutoff_tokens(db):
     assert names("quality:nonsense") == set()
     assert names("cutoff:17-") == {"tc", "low"}
     assert names("cutoff:17") == {"low"}                         # 16.5 to 17.5 kHz
-    assert names("cutoff:19.5+") == {"clip"}
+    assert names("cutoff:19.5+") == {"clip", "ok"}               # a full-band file reads at half its rate, 22.05 kHz
+    assert names("cutoff:22") == {"ok"}
     assert names("-cutoff:17-") == {"ok", "clip", "dmg", "unk", "new"}
     order = [track.id for track in search.search(db, "cutoff:1+ sort:cutoff")]
-    assert order == [rows["tc"].id, rows["low"].id, rows["clip"].id]
+    assert order == [rows["tc"].id, rows["low"].id, rows["clip"].id, rows["ok"].id]
+    order = [track.id for track in search.search(db, "sort:-cutoff")][:4]
+    assert order == [rows["ok"].id, rows["clip"].id, rows["low"].id, rows["tc"].id]   # the widest first, unread last
 
 
 def test_the_search_page_documents_both_fields():
@@ -439,13 +442,15 @@ def test_a_long_file_keeps_fewer_frames_and_reads_the_same_wall(encoded, tools, 
     assert thinned["seconds"] == whole["seconds"]
 
 
-def test_a_full_scale_sine_frame_reads_about_minus_3_dbfs():
-    # The frame power the silence gate compares is a mean square per channel: a full-scale sine is -3 dBFS.
+@pytest.mark.parametrize("channels", [1, 2, 6])
+def test_a_full_scale_sine_frame_reads_about_minus_3_dbfs(channels):
+    # The frame power the silence gate compares is a mean square per channel (the module's own factor, which
+    # measure_file applies): a full-scale sine is -3 dBFS whatever the channel count.
     n = aq.FRAME
     window = np.hanning(n)
     sine = np.sin(2 * np.pi * 1000.5 * np.arange(n) / 44100)
-    spec = np.fft.rfft(np.stack([sine, sine], axis=1) * window[:, None], axis=0)
-    power = (np.abs(spec) ** 2).sum() * 2 / (n * np.sum(window ** 2) * 2)
+    spec = np.fft.rfft(np.stack([sine] * channels, axis=1) * window[:, None], axis=0)
+    power = (np.abs(spec[:n // 2]) ** 2).sum() * aq.mean_square_factor(channels)
     assert abs(10 * np.log10(power) + 3.0) < 0.2
 
 
@@ -534,6 +539,43 @@ def test_a_mono_decode_counts_one_channel(tmp_path, monkeypatch, fresh_settings)
     _fake_ffmpeg(tmp_path, monkeypatch, hot)
     found = aq.measure_file("/x.wav", 44100, channels=1)
     assert found.seconds == 12.0 and found.clips_per_min == 5.0   # one run in the one channel, over 12 s
+
+
+def test_clipping_is_counted_per_channel_so_mono_and_stereo_read_alike(tmp_path, monkeypatch, fresh_settings):
+    # The same clipped audio, once mono and once in both channels of a stereo file: the same reading.
+    _fake_ffmpeg(tmp_path, monkeypatch, "import struct\nout.write(struct.pack('<ff', 1.0, 1.0) * (44100 * 12))")
+    stereo = aq.measure_file("/x.wav", 44100, channels=2)
+    assert stereo.seconds == 12.0 and stereo.clips_per_min == 5.0     # a run in each channel, per channel
+
+
+def test_a_read_that_fails_once_is_read_again_and_only_the_second_counts(monkeypatch):
+    # One USB hiccup (no audio, or decoder errors) never stores a good file as damaged; a file that fails twice is.
+    good = {"claim": _claim(), "measurement": _found(None)}
+    hiccup = {"claim": _claim(), "measurement": _found(None, errors=2)}
+    for first in (aq.Unreadable("ffmpeg exit 1"), hiccup):
+        reads = [first, good]
+
+        def once(path, reads=reads):
+            answer = reads.pop(0)
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+
+        monkeypatch.setattr(aq, "_measure_once", once)
+        assert aq.measure("/x.mp3") is good and reads == []
+    monkeypatch.setattr(aq, "_measure_once", lambda path: hiccup)
+    twice = aq.measure("/x.mp3")
+    assert aq.verdict(twice["claim"], twice["measurement"]) == "damaged"
+    calls = []
+
+    def broken(path):
+        calls.append(path)
+        raise aq.Unreadable("no audio stream")
+
+    monkeypatch.setattr(aq, "_measure_once", broken)
+    with pytest.raises(aq.Unreadable):
+        aq.measure("/x.mp3")
+    assert len(calls) == 2
 
 
 # ── the phase: away folders, a drive lost mid-decode, a stop, a missing tool ──────────────────────────────────────

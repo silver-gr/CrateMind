@@ -9,8 +9,8 @@ count into 32-bit floats through a pipe; nothing is written) measures:
   claims to be. A full-band file and a master that simply rolls off slowly have no wall (None);
 - the wall's depth (`cliff_db`): the music just below it against the level after it;
 - clipping: runs of `CLIP_RUN` or more consecutive samples at or above `CLIP_LEVEL` in one channel,
-  per minute of audio (`clips_per_min`). The file is decoded at its own channel count: a mono file upmixed to
-  stereo would lose 3 dB and never reach full scale;
+  per minute of audio and per channel (`clips_per_min`), so a mono file and a stereo one read alike. The file
+  is decoded at its own channel count: a mono file upmixed to stereo would lose 3 dB and never reach full scale;
 - the decoder's own error lines (`errors`): a damaged stream.
 
 The claim comes from ffprobe (codec, the audio stream's own bit rate, which leaves the cover art out,
@@ -61,7 +61,8 @@ TRANSCODE_MARGIN_HZ = 1_500  # a lossy file whose wall is this far under its cla
 LOSSLESS_WALL_HZ = 19_000    # a lossless file with a wall under this was made from a lossy one
 LOW_KBPS = 192               # a lossy file under this bit rate is honest but low
 LOW_WALL_HZ = 16_000         # and so is any file whose wall stands under this
-CLIPPED_PER_MIN = 200.0      # clipping events per minute that make a file "clipped"
+CLIPPED_PER_MIN = 100.0      # clipping events per minute and channel that make a file "clipped" (200 a minute over
+                             # both channels of a stereo file, the measured threshold; review pass 2 made it per channel)
 DAMAGED_ERRORS = 1           # decoder error lines that make a file "damaged"
 _LOSSLESS = {"flac", "alac", "wavpack", "ape", "tta", "mlp", "truehd"}
 
@@ -233,6 +234,13 @@ def cutoff(spectrum: np.ndarray, sample_rate: int) -> tuple[int | None, float | 
     return best if best is not None else (None, None)
 
 
+def mean_square_factor(channels: int) -> float:
+    """A Hann-windowed frame's one-sided power, summed over its bins and channels, to its mean square per channel
+    (Parseval): 1.0 is a full-scale square wave, 0 dBFS."""
+    window = np.hanning(FRAME).astype(np.float32).astype(np.float64)
+    return 2.0 / (FRAME * float(np.sum(window ** 2)) * channels)
+
+
 def measure_file(path: str, sample_rate: int, channels: int = 2) -> Measurement:
     """Decode the whole file once (read-only) and measure. Raises ToolMissing without ffmpeg, RuntimeError on a
     timeout (nothing is stored: the next run tries again) and Unreadable when ffmpeg gives no audio or ends with an
@@ -241,8 +249,7 @@ def measure_file(path: str, sample_rate: int, channels: int = 2) -> Measurement:
     if not ffmpeg:
         raise ToolMissing("ffmpeg unavailable")
     window = np.hanning(FRAME).astype(np.float32)[:, None]
-    # A frame's one-sided power, summed over its bins and channels, to its mean square per channel (Parseval).
-    to_mean_square = 2.0 / (FRAME * float(np.sum(window.astype(np.float64) ** 2)) * channels)
+    to_mean_square = mean_square_factor(channels)
     width = channels * 4
     block_bytes = FRAME * BLOCK_FRAMES * width
     frames: list[np.ndarray] = []
@@ -316,12 +323,25 @@ def measure_file(path: str, sample_rate: int, channels: int = 2) -> Measurement:
     edge, cliff = cutoff(spectrum, sample_rate) if spectrum is not None else (None, None)
     seconds = samples / sample_rate
     clips = runs.close()
-    return Measurement(cutoff_hz=edge, cliff_db=cliff, clips_per_min=round(clips / (seconds / 60), 2) if seconds else 0.0,
+    per_min = clips / channels / (seconds / 60) if seconds else 0.0     # per channel: the same audio reads the same
+    return Measurement(cutoff_hz=edge, cliff_db=cliff, clips_per_min=round(per_min, 2),
                        errors=stderr_lines[0], seconds=round(seconds, 1), music=spectrum is not None)
 
 
 def measure(path: str) -> dict:
-    """Probe and measure one file: a plain dict for the analysis pool (it crosses a process boundary)."""
+    """Probe and measure one file: a plain dict for the analysis pool (it crosses a process boundary). A read that
+    gives no audio or reports decoder errors is made once more, and only the second read counts: one USB hiccup
+    never stores a good file as damaged (a really damaged file fails both)."""
+    try:
+        result = _measure_once(path)
+    except Unreadable:
+        return _measure_once(path)
+    if result["measurement"]["errors"] >= DAMAGED_ERRORS:
+        return _measure_once(path)
+    return result
+
+
+def _measure_once(path: str) -> dict:
     claim = probe(path)
     if not claim.sample_rate or claim.sample_rate <= 0:
         raise Unreadable("no sample rate")

@@ -104,8 +104,10 @@ Any other word matches nothing, and a negated filter (`-quality:ok`) keeps the
 tracks not checked yet. `cutoff:` filters by the wall's frequency in kHz (the
 «Αποκοπή» in the column's tooltip): `cutoff:16-` (16 kHz or lower), `cutoff:19.5+`,
 `cutoff:15-17`, `cutoff:16` (the whole kHz, 15.5 to 16.5). A file with no wall
-(a full-band file, or a master that only rolls off slowly) and an unchecked one
-never match, and `-cutoff:17-` keeps them. The check only reads the file;
+(a full-band file, or a master that only rolls off slowly) counts at its full
+band, half its sample rate (22.05 kHz at 44.1 kHz), so `cutoff:19.5+` finds it
+and `sort:-cutoff` puts it first. An unchecked, damaged or unreadable file never
+matches, and `-cutoff:17-` keeps it. The check only reads the file;
 replacing it is up to you.
 
 `names:` filters by what «Καθαρά ονόματα» (Settings, off by default) stored for a track at its last
