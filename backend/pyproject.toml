@@ -1,6 +1,6 @@
 [project]
 name = "cratemind-backend"
-version = "1.0.0rc3"
+version = "1.0.0rc4"
 description = "CrateMind — local-first DJ intelligence layer (backend)"
 requires-python = ">=3.12"
 license = "GPL-3.0-only"
