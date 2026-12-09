@@ -1337,6 +1337,15 @@
       "verification_owner": "Tasks 7/17",
       "acceptance": "Phrase Finder page: measured phrase lines per track (built in d659256)."
     },
+    "/dj-stats": {
+      "source": "frontend/src/pages/DjStats.tsx",
+      "status": "retained",
+      "behaviors": [
+        "plays"
+      ],
+      "verification_owner": "play_history",
+      "acceptance": "«Στατιστικά DJ» Library view: read-only statistics of the recorded deck plays (GET /api/history/stats)."
+    },
     "/history": {
       "source": "frontend/src/pages/PlayHistory.tsx",
       "status": "retained",
