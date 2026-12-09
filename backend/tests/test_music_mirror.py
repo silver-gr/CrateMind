@@ -156,6 +156,43 @@ def test_same_size_and_bytes_with_another_time_is_unchanged(library):
     assert not (dest / mm.PREVIOUS_DIR).exists()
 
 
+def test_a_time_shift_on_every_file_never_stops_a_copy_for_room(library, monkeypatch):
+    """FAT across summer time, another time zone, music moved by a tool that drops times: same bytes, other times.
+    Those files are hashed, not written, so they need no room."""
+    music, dest, found = library
+    mm.run_copy(found, dest)
+    for path in (music / "Psy" / "one.mp3", music / "Psy" / "two.flac", music / NFD_DIR / NFD_FILE):
+        st = path.stat()
+        os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns + 3600 * 10**9))
+    monkeypatch.setattr(mm, "_free", lambda _dest: mm.RESERVE_BYTES + 10)
+    record = mm.run_copy(found, dest)
+    assert (record["status"], record["copied"], record["unchanged"], record["needed"]) == ("done", 0, 3, 0)
+    assert mm.run_copy(found, dest)["unchanged"] == 3    # the copies took the new times
+
+
+def test_a_music_drive_pulled_in_the_middle_stops_the_run(library, monkeypatch):
+    music, dest, found = library
+    calls: list[int] = []
+    pull = [True]
+
+    def pull_after_the_first_file():
+        calls.append(1)
+        if pull[0] and len(calls) == 2:
+            music.rename(music.with_name("Pulled"))
+
+    monkeypatch.setattr(mm, "_wait_for_decks", pull_after_the_first_file)
+    record = mm.run_copy(found, dest)
+    assert (record["status"], record["copied"], record["failed"]) == ("music_away", 1, 0)
+    music.with_name("Pulled").rename(music)
+    pull[0] = False
+    assert mm.run_copy(found, dest)["status"] == "done"
+    calls.clear()
+    pull[0] = True
+    record = mm.run_verify(found, dest)
+    assert (record["status"], record["matched"], record["failed"]) == ("music_away", 1, 0)
+    music.with_name("Pulled").rename(music)
+
+
 def test_files_only_in_the_copy_are_listed_and_never_deleted(library):
     music, dest, found = library
     mm.run_copy(found, dest)
@@ -515,6 +552,56 @@ def test_folder_names_in_the_copy_are_unique(tmp_path, monkeypatch):
     assert [(s.name, s.path) for s in found] == [("Music (2)", b)] and away == [str(unplugged)]
 
 
+def test_a_folder_keeps_its_name_in_the_copy_when_another_of_the_same_name_comes_or_goes(tmp_path, monkeypatch):
+    """root_keys are random: a new folder may sort before an old one. Names a run used are kept by key."""
+    import json
+    from types import SimpleNamespace
+
+    from app.services import library_paths
+
+    root = tmp_path / "app-data"
+    root.mkdir()
+    x, y, z = (tmp_path / side / "Music" for side in "xyz")
+    for folder in (x, y, z):
+        folder.mkdir(parents=True)
+    mapping = lambda key, path: library_paths.LibraryRootMapping(key, str(path), "posix", str(path))  # noqa: E731
+    current: list = []
+    monkeypatch.setattr(library_paths, "load_path_mappings", lambda _settings: tuple(current))
+    monkeypatch.setattr(mm, "_app_data", lambda _settings: root)
+    settings = SimpleNamespace(roots=[])
+
+    def names():
+        found, _away, every = mm._named(settings)
+        (root / mm.RECORD_FILE).write_text(json.dumps({mm.NAMES_KEY: every}))   # as `start` keeps them
+        return [(source.name, source.path) for source in found]
+
+    current[:] = [mapping("b", x)]
+    assert names() == [("Music", x)]
+    current[:] = [mapping("a", y), mapping("b", x)]         # «a» sorts first, but «Music» is x's
+    assert names() == [("Music (2)", y), ("Music", x)]
+    current[:] = [mapping("a", y), mapping("c", z)]         # x removed: y keeps its name, z never takes x's
+    assert names() == [("Music (2)", y), ("Music (3)", z)]
+
+
+def test_a_whole_drive_gets_a_folder_name_every_drive_takes():
+    assert mm._base_name("E:\\") == "E" and mm._base_name("E:") == "E"
+    assert mm._base_name("/") == "Μουσική" and mm._base_name("/Volumes/A:B?. ") == "AB"
+    assert mm._base_name("/Volumes/Drive/Ψυχεδέλεια/") == "Ψυχεδέλεια"
+
+
+def test_file_errors_reach_the_page_in_greek():
+    import json
+
+    from app.services import export_folder
+
+    assert export_folder.error_text(OSError(errno.ENOSPC, "No space left on device")) == export_folder.FILES_FAILED
+    assert export_folder.error_text(json.JSONDecodeError("Expecting value", "", 0)) == export_folder.FILES_FAILED
+    assert export_folder.error_text(ValueError("Μη συμβατή έκδοση ρυθμίσεων.")) == "Μη συμβατή έκδοση ρυθμίσεων."
+    for route in ("api/music_mirror.py", "api/export_folder.py"):
+        text = (Path(mm.__file__).parents[1] / route).read_text(encoding="utf-8")
+        assert "str(error)" not in text and "export_folder.error_text(error)" in text, route
+
+
 # ---- through the desktop routes ------------------------------------------------------------------------------
 
 def test_routes_choose_run_verify_and_report(tmp_path, monkeypatch):
@@ -558,7 +645,8 @@ def test_routes_choose_run_verify_and_report(tmp_path, monkeypatch):
         assert client.post("/api/music-mirror/run", json={"kind": "nope"}).status_code == 422
         assert client.post("/api/music-mirror/stop").status_code == 200
     assert _snapshot(music) == before
-    assert (root / mm.RECORD_FILE).is_file()
+    import json
+    assert "Music" in json.loads((root / mm.RECORD_FILE).read_text(encoding="utf-8"))[mm.NAMES_KEY].values()
 
 
 def test_a_run_under_way_refuses_a_second_and_stops_on_request(tmp_path, monkeypatch):

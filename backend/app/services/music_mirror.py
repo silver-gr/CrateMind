@@ -14,11 +14,17 @@ What it never does:
 
 Each run takes only new and changed files: same size and modification time (within `MTIME_SLACK_NS`, for drives that
 keep coarse times) is unchanged; same size with another time is compared by hash. A file is copied to a temporary
-name beside its place, synced to the drive, read back and compared by SHA-256 with what was read from the source,
-given the source's modification time and only then renamed into place. A stop (between files), a crash or a full
+name beside its place, synced to the drive (F_FULLFSYNC on macOS), read back and compared by SHA-256 with what was
+read from the source, given the source's modification time and only then renamed into place. That read-back mostly
+comes from the system's cache, so it proves the write call, not the drive's surface: «Επαλήθευση» after the drive was
+unplugged and plugged in again reads the drive itself, and the card says so. A stop (between files), a crash or a full
 drive leaves every file either whole in place or not there, so the next run resumes where this one ended.
 
 «Επαλήθευση» reads both sides again (read-only on both) and compares their hashes.
+
+Each music folder's folder in the copy is named once, from its own name, and kept (`names` in `music-mirror.json`, by
+`root_key`): adding, removing or plugging in another folder of the same name never renames it, so two folders' copies
+never mix.
 
 The destination is the `mirror_dir` key of `desktop-config.json` (written under the file's one lock, as every
 writer of that file); the last run of each kind is `music-mirror.json` beside it, in the app's data folder. Nothing
@@ -67,6 +73,7 @@ SAME_VOLUME = ("Ο φάκελος βρίσκεται στον ίδιο δίσκ�
 NOT_WRITABLE = "Η εφαρμογή δεν μπορεί να γράψει σε αυτόν τον φάκελο. Διάλεξε άλλον ή έλεγξε τα δικαιώματά του."
 NO_DESTINATION = "Διάλεξε πρώτα τον φάκελο του αντιγράφου."
 AWAY = "Ο φάκελος του αντιγράφου δεν βρέθηκε: {folder}. Σύνδεσε τον δίσκο του ή διάλεξε άλλον."
+NAMES_KEY = "names"                        # music-mirror.json: root_key → its folder in the copy
 NO_SOURCES = "Κανένας ενεργός φάκελος μουσικής δεν είναι συνδεδεμένος αυτή τη στιγμή."
 RUNNING = "Τρέχει ήδη αντιγραφή ή επαλήθευση. Περίμενε να τελειώσει ή σταμάτησέ την."
 DESKTOP_ONLY = "Το αντίγραφο μουσικής γίνεται μόνο από την εφαρμογή desktop."
@@ -236,43 +243,71 @@ def choose(folder: Path, settings=None) -> dict:
 
 # ---- what is copied ----------------------------------------------------------------------------------------------
 
+_UNSAFE = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+
+
+def _safe(name: object) -> str | None:
+    """`name` as a folder name every drive takes (Windows refuses `<>:"/\\|?*`, control characters and a trailing dot
+    or space), or None when nothing is left."""
+    if not isinstance(name, str) or len(name) > 255:
+        return None
+    clean = _UNSAFE.sub("", _nfc(name)).strip(" .")
+    return clean or None
+
+
 def _base_name(prefix: str) -> str:
-    return _nfc(re.split(r"[\\/]", prefix.rstrip("\\/"))[-1]) or "Μουσική"
+    """The last part of a music folder's path, made safe: a whole drive on Windows («E:\\») is «E»."""
+    return _safe(re.split(r"[\\/]", prefix.rstrip("\\/"))[-1]) or "Μουσική"
 
 
-def sources(settings=None) -> tuple[list[Source], list[str]]:
-    """The switched-on music folders that are connected, each with its folder's name in the copy (its own name, with
-    « (2)» … when two share one), and the switched-on ones that are away. The names are given over every configured
-    folder, connected, away or switched off, sorted by key: a folder keeps its name in the copy whichever drives are
-    plugged in, so one never lands in another's folder."""
-    settings = settings or get_settings()
+def _named(settings) -> tuple[list[Source], list[str], dict[str, str]]:
+    """`sources`, and every folder's name by its key (the kept ones and those given now), for `start` to keep."""
     from .library_paths import PathResolutionError, _connected, load_path_mappings
 
+    root = _app_data(settings)
+    kept = _records(root).get(NAMES_KEY) if root is not None else None
+    kept = kept if isinstance(kept, dict) else {}
     mappings = load_path_mappings(settings)
-    every: list[tuple[str, Path | None, str | None]] = []   # (its base name, the connected path, or why not)
+    every: list[tuple[str, str, Path | None, str | None]] = []   # (key, base name, the connected path, or why not)
     if mappings:
         for mapping in sorted(mappings, key=lambda m: m.root_key):
             prefix = mapping.local_prefix or mapping.logical_prefix
             try:
-                every.append((_base_name(prefix), _connected(mapping), None))
+                every.append((mapping.root_key, _base_name(prefix), _connected(mapping), None))
             except PathResolutionError as error:
-                every.append((_base_name(prefix), None, None if error.state == "disabled" else prefix))
+                every.append((mapping.root_key, _base_name(prefix), None, None if error.state == "disabled" else prefix))
     else:
-        for root in settings.roots:
-            every.append((_base_name(str(root)), root, None) if root.is_dir() else (_base_name(str(root)), None, str(root)))
-    named: list[Source] = []
-    away: list[str] = []
+        for root_path in settings.roots:
+            key, base = str(root_path), _base_name(str(root_path))
+            every.append((key, base, root_path, None) if root_path.is_dir() else (key, base, None, str(root_path)))
+    names: dict[str, str] = {}
     used = {_nfc(PREVIOUS_DIR).casefold()}
-    for base, path, gone in every:
+    for key in sorted(kept):                                # a kept name stays, also for a folder no longer listed,
+        name = _safe(kept[key])                             # whose copy is still there
+        if isinstance(key, str) and name is not None and name == kept[key] and name.casefold() not in used:
+            names[key] = name
+            used.add(name.casefold())
+    for key, base, _path, _gone in every:
+        if key in names:
+            continue
         name, n = base, 1
         while name.casefold() in used:
             n += 1
             name = f"{base} ({n})"
+        names[key] = name
         used.add(name.casefold())
-        if path is not None:
-            named.append(Source(name, path))
-        elif gone is not None:
-            away.append(gone)
+    named = [Source(names[key], path) for key, _base, path, _gone in every if path is not None]
+    away = [gone for _key, _base, path, gone in every if path is None and gone is not None]
+    return named, away, names
+
+
+def sources(settings=None) -> tuple[list[Source], list[str]]:
+    """The switched-on music folders that are connected, each with its folder's name in the copy, and the switched-on
+    ones that are away. A folder's name is its own (« (2)» … when another has it) and, once a run has used it, kept by
+    its key in `music-mirror.json`, so adding, removing or unplugging another folder of the same name never renames
+    it and one folder's files never land in another's copy. New names are given over every configured folder,
+    connected, away or switched off, sorted by key, after the kept ones."""
+    named, away, _names = _named(settings or get_settings())
     return named, away
 
 
@@ -396,7 +431,11 @@ def plan(found: list[Source], dest: Path) -> dict:
             items.append(Item(source.name, rel, path, target, st.st_size, state))
         only += [f"{source.name}/{rel}" for rel in sorted(set(copies) - matched) if not _under(rel, unlisted)]
     pending = [item for item in items if item.state in {"new", "changed", "check"}]
-    return {"items": items, "needed": sum(item.size for item in pending), "files": len(items),
+    # «check» items are hashed first and copied only when they differ (a full drive then stops the run cleanly), so
+    # they are not counted as room needed: a time shift on every file (FAT across summer time, another time zone,
+    # music moved to a new drive by a tool that drops times) must never make every run «δεν χωράει».
+    return {"items": items, "needed": sum(item.size for item in pending if item.state != "check"),
+            "to_check": sum(item.size for item in pending if item.state == "check"), "files": len(items),
             "pending": len(pending), "only_in_copy": only, "links": links, "temps": temps, "free": _free(dest)}
 
 
@@ -608,6 +647,12 @@ def _wait_for_decks() -> None:
         _progress["waiting"] = False
 
 
+def _music_gone(item: Item, found: list[Source]) -> bool:
+    """The music folder of `item` is no longer there (its drive was pulled): every next file of it would fail too."""
+    root = next((source.path for source in found if source.name == item.source_name), None)
+    return root is not None and not available(root)
+
+
 def _failure(failures: list, item: Item, reason: str) -> None:
     if len(failures) < LIST_MAX:
         failures.append({"path": f"{item.source_name}/{item.rel}".rstrip("/"), "reason": reason})
@@ -662,7 +707,8 @@ def run_copy(found: list[Source], dest: Path, away: list[str] | None = None) -> 
     if free is not None and found_plan["needed"] > max(0, free - RESERVE_BYTES):
         record["status"] = "no_room"
         return _finished(record)
-    _set_progress(kind="copy", phase="copying", files_total=len(pending), bytes_total=found_plan["needed"])
+    _set_progress(kind="copy", phase="copying", files_total=len(pending),
+                  bytes_total=found_plan["needed"] + found_plan["to_check"])
     previous = dest / PREVIOUS_DIR / datetime.now().strftime("%Y-%m-%d %H.%M.%S")
     for item in pending:
         _wait_for_decks()
@@ -686,12 +732,12 @@ def run_copy(found: list[Source], dest: Path, away: list[str] | None = None) -> 
         except DestinationAway:
             record["status"] = "away"
             break
-        except FileFailed as failure:
+        except (FileFailed, OSError) as failure:
+            if _music_gone(item, found):
+                record["status"] = "music_away"             # the music drive was pulled: nothing more can be read
+                break
             record["failed"] += 1
-            _failure(record["failures"], item, failure.reason)
-        except OSError:
-            record["failed"] += 1
-            _failure(record["failures"], item, "read")
+            _failure(record["failures"], item, failure.reason if isinstance(failure, FileFailed) else "read")
         _progress["files_done"] += 1
         _progress["bytes_done"] += item.size
     else:
@@ -736,6 +782,9 @@ def run_verify(found: list[Source], dest: Path, away: list[str] | None = None) -
                     record["differs"] += 1
                     _failure(record["failures"], item, "differs")
             except OSError:
+                if _music_gone(item, found):
+                    record["status"] = "music_away"
+                    break
                 record["failed"] += 1
                 _failure(record["failures"], item, "read")
         _progress["files_done"] += 1
@@ -800,9 +849,14 @@ def start(kind: str, settings=None) -> dict:
             raise MirrorError(409, AWAY.format(folder=dest))
         if reason := check(dest, music=export_folder.music_folders(settings), app_data=root, writable=kind == "copy"):
             raise MirrorError(422, reason)
-        found, away = sources(settings)
+        found, away, names = _named(settings)
         if not found:
             raise MirrorError(409, NO_SOURCES)
+        records = _records(root)
+        if records.get(NAMES_KEY) != names:                 # the names this run uses are kept before it writes
+            from ..desktop_runtime.preferences import atomic_json
+            records[NAMES_KEY] = names
+            atomic_json(root / RECORD_FILE, records)
         _stop.clear()
         _progress = None
         _set_progress(kind=kind, phase="planning")

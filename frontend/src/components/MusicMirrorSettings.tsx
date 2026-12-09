@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { api } from "../lib/api";
 import { apiMessage } from "../lib/facets";
-import { recordCounts, recordMark, STATUS_TEXT, type MusicMirror } from "../lib/musicMirror";
+import { recordCounts, recordMark, statusText, type MusicMirror } from "../lib/musicMirror";
 import { MusicMirrorView } from "./MusicMirrorView";
 
 export function MusicMirrorSettings() {
@@ -27,7 +27,7 @@ export function MusicMirrorSettings() {
     setError("");
     const record = ended && !next.running ? (ended === "copy" ? next.last_copy : next.last_verify) : null;
     if (record) {
-      const text = `${record.kind === "copy" ? "Αντίγραφο μουσικής" : "Επαλήθευση αντιγράφου"}: ${STATUS_TEXT[record.status] ?? STATUS_TEXT.failed}`;
+      const text = `${record.kind === "copy" ? "Αντίγραφο μουσικής" : "Επαλήθευση αντιγράφου"}: ${statusText(record)}`;
       const description = record.status === "failed" || record.status === "no_room" ? undefined : recordCounts(record);
       if (recordMark(record) === "done") toast.success(text, { description });
       else toast.warning(text, { description });

@@ -17,7 +17,9 @@ import {
   recordCounts,
   recordHead,
   recordMark,
+  recordNotes,
   STATUS_TEXT,
+  statusText,
   STOP,
   VERIFY,
   type MirrorRecord,
@@ -141,6 +143,20 @@ describe("the words of a record", () => {
     expect(folderLines(EMPTY)).toEqual(["/Volumes/Drive/Music"]);
     expect(folderLines({ ...READY, destination: { path: "E:\\Backup\\", available: true }, folders: [{ name: "Music", path: "D:\\Music" }] }))
       .toEqual(["D:\\Music → E:\\Backup\\Music"]);
+  });
+
+  test("a run that left out folders that were not connected is never a pass", () => {
+    const partial: MirrorRecord = { ...COPY, failed: 0, away: ["/Volumes/Other/Music"] };
+    expect(recordMark(partial)).toBe("cancelled");
+    expect(statusText(partial)).toBe("Ολοκληρώθηκε, χωρίς τους φακέλους που δεν ήταν συνδεδεμένοι");
+    expect(recordHead(partial, "UTC")).toContain("χωρίς τους φακέλους που δεν ήταν συνδεδεμένοι");
+    expect(recordNotes(partial)).toEqual(["Δεν ήταν συνδεδεμένοι και δεν αντιγράφηκαν: /Volumes/Other/Music."]);
+    const verify: MirrorRecord = { ...partial, kind: "verify", matched: 3, differs: 0, missing: 0 };
+    expect(recordMark(verify)).toBe("cancelled");
+    expect(recordNotes(verify)).toEqual(["Δεν ήταν συνδεδεμένοι και δεν ελέγχθηκαν: /Volumes/Other/Music."]);
+    expect(statusText({ ...COPY, failed: 0 })).toBe("Ολοκληρώθηκε");
+    expect(recordMark({ ...COPY, failed: 0, status: "music_away" })).toBe("failed");
+    expect(read("frontend/src/components/MusicMirrorSettings.tsx")).toContain("${statusText(record)}");
   });
 
   test("every word is Greek", () => {

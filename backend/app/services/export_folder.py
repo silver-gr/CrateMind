@@ -33,6 +33,9 @@ NOT_WRITABLE = "Η εφαρμογή δεν μπορεί να γράψει σε �
 AWAY = ("Ο φάκελος εξαγωγών δεν βρέθηκε: {folder}. Σύνδεσε τον δίσκο του ή διάλεξε άλλον στις Ρυθμίσεις › «Σύστημα» › "
         "«Διαδρομές».")
 DESKTOP_ONLY = "Ο φάκελος εξαγωγών αλλάζει μόνο από την εφαρμογή desktop."
+FILES_FAILED = ("Η ενέργεια δεν ολοκληρώθηκε: ένα αρχείο ή ένας φάκελος δεν διαβάστηκε ή δεν γράφτηκε. Έλεγξε ότι ο "
+                "δίσκος είναι συνδεδεμένος και έχει ελεύθερο χώρο, και δοκίμασε ξανά.")
+DIALOG_FAILED = "Το παράθυρο επιλογής φακέλου δεν άνοιξε. Δοκίμασε ξανά."
 
 _lock = threading.Lock()
 
@@ -42,6 +45,13 @@ class ExportFolderError(Exception):
         super().__init__(detail)
         self.status = status
         self.detail = detail
+
+
+def error_text(error: Exception) -> str:
+    """A route's words for an OSError or ValueError: the error's own text only when it is already Greek (the desktop
+    config's own refusals), else FILES_FAILED, never Python's English («[Errno 28] No space left on device: …»)."""
+    text = str(error) if isinstance(error, ValueError) else ""
+    return text if any("\u0370" <= ch <= "\u03ff" for ch in text) else FILES_FAILED
 
 
 def _desktop_root(settings) -> Path | None:

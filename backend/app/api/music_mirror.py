@@ -16,7 +16,7 @@ from pydantic import BaseModel
 
 from ..config import get_settings
 from ..runtime_profile import RuntimeProfile, get_runtime_profile
-from ..services import music_mirror
+from ..services import export_folder, music_mirror
 
 router = APIRouter(prefix="/music-mirror", tags=["music-mirror"])
 
@@ -37,8 +37,8 @@ def _run(fn, *args):
         return fn(*args)
     except music_mirror.MirrorError as error:
         raise HTTPException(error.status, error.detail) from error
-    except (ValueError, OSError) as error:  # desktop-config.json that cannot be read or written
-        raise HTTPException(422, str(error)) from error
+    except (ValueError, OSError) as error:  # desktop-config.json that cannot be read or written, a folder that is gone
+        raise HTTPException(422, export_folder.error_text(error)) from error
 
 
 @router.get("")
@@ -58,7 +58,7 @@ def choose_mirror_destination(request: Request):
     try:
         picked = protocol.request("pick_export_dir", {})  # the shell's one-folder dialog (its title names exports)
     except (ValueError, TimeoutError) as error:
-        raise HTTPException(503, str(error)) from error
+        raise HTTPException(503, export_folder.DIALOG_FAILED) from error
     value = picked.get("value")
     if picked.get("canceled") or not isinstance(value, str) or not value:
         return {"canceled": True, **music_mirror.describe(settings)}

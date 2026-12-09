@@ -4,7 +4,7 @@
 // tests/musicMirror.test.tsx compares with the Python file.
 import { backupDate, backupSize } from "./backups";
 
-export type MirrorStatus = "done" | "stopped" | "full" | "no_room" | "away" | "failed";
+export type MirrorStatus = "done" | "stopped" | "full" | "no_room" | "away" | "music_away" | "failed";
 export type MirrorReason =
   | "read" | "write" | "read_back" | "changed" | "link" | "missing" | "differs" | "clash" | "unlisted" | "unlisted_copy";
 
@@ -59,12 +59,13 @@ export type MusicMirrorChoice = MusicMirror & { canceled: boolean };
 export const MIRROR_TITLE = "Αντίγραφο μουσικής";
 export const MIRROR_DESCRIPTION = "Αντιγράφει τα αρχεία ήχου των ενεργών φακέλων μουσικής σε άλλον δίσκο, έναν φάκελο "
   + "για κάθε φάκελο μουσικής, μαζί με τους υποφακέλους που παραλείπει η σάρωση. Κάθε φορά παίρνει μόνο τα νέα και τα "
-  + "αλλαγμένα αρχεία και ελέγχει κάθε αντίγραφο διαβάζοντάς το ξανά. Τη μουσική σου μόνο τη διαβάζει. Στο αντίγραφο δεν "
+  + "αλλαγμένα αρχεία, και ένα αρχείο μπαίνει στη θέση του μόνο ολόκληρο και ελεγμένο. Τη μουσική σου μόνο τη διαβάζει. Στο αντίγραφο δεν "
   + "σβήνει τίποτα: ό,τι δεν υπάρχει πια στη μουσική μένει εκεί, και ένα αρχείο που άλλαξε κρατά την προηγούμενη "
   + "εκδοχή του στον φάκελο «Προηγούμενες εκδοχές (CrateMind)».";
 export const DEST_LABEL = "Φάκελος αντιγράφου";
 export const DEST_NONE = "Δεν έχει επιλεγεί ακόμη.";
-export const DEST_HELP = "Σε άλλον δίσκο από τη μουσική: ένα αντίγραφο στον ίδιο δίσκο δεν σε προστατεύει αν ο δίσκος χαλάσει ή χαθεί.";
+export const DEST_HELP = "Σε άλλον δίσκο από τη μουσική: ένα αντίγραφο στον ίδιο δίσκο δεν σε προστατεύει αν ο δίσκος χαλάσει ή χαθεί. "
+  + "Ούτε σε άλλο διαμέρισμα (partition) του ίδιου δίσκου: αυτό η εφαρμογή δεν μπορεί να το καταλάβει.";
 export const CHOOSE = "Επιλογή φακέλου…";
 export const CHANGE = "Αλλαγή φακέλου…";
 export const FOLDERS_LABEL = "Τι αντιγράφεται";
@@ -75,7 +76,8 @@ export const VERIFY = "Επαλήθευση";
 export const STOP = "Διακοπή";
 export const IDLE_HELP = "Η πρώτη αντιγραφή παίρνει όλη τη μουσική και μπορεί να κρατήσει πολύ· μπορείς να τη "
   + "σταματήσεις και να συνεχίσεις αργότερα από εκεί που έμεινε. Η «Επαλήθευση» διαβάζει ξανά και τις δύο πλευρές και "
-  + "τις συγκρίνει, χωρίς να αλλάζει τίποτα.";
+  + "τις συγκρίνει, χωρίς να αλλάζει τίποτα. Για να διαβαστεί ο ίδιος ο δίσκος και όχι όσα θυμάται ακόμη ο υπολογιστής, "
+  + "αποσύνδεσε και ξανασύνδεσε τον δίσκο του αντιγράφου πριν από την «Επαλήθευση».";
 export const LAST_COPY = "Τελευταία αντιγραφή";
 export const LAST_VERIFY = "Τελευταία επαλήθευση";
 export const ONLY_IN_COPY = "Μόνο στο αντίγραφο";
@@ -90,6 +92,7 @@ export const STATUS_TEXT: Record<MirrorStatus, string> = {
   full: "Σταμάτησε: ο δίσκος του αντιγράφου γέμισε",
   no_room: "Δεν ξεκίνησε: δεν χωράει στον δίσκο του αντιγράφου",
   away: "Σταμάτησε: ο δίσκος του αντιγράφου αποσυνδέθηκε",
+  music_away: "Σταμάτησε: ένας φάκελος μουσικής αποσυνδέθηκε",
   failed: "Απέτυχε",
 };
 
@@ -106,12 +109,20 @@ export const REASON_TEXT: Record<MirrorReason, string> = {
   unlisted_copy: "ο φάκελος του αντιγράφου δεν διαβάστηκε· τα αρχεία του δεν ελέγχθηκαν",
 };
 
-/** The mark of a finished run: a check when all went well, a bar for a stop, a cross for anything else. */
+/** The mark of a finished run: a check when all went well, a cross for a problem, and a bar for a run that did not
+ *  cover everything (a stop, or switched-on folders that were not connected): never a pass for a part. */
 export function recordMark(record: MirrorRecord): "done" | "failed" | "cancelled" {
   if (record.status === "stopped") return "cancelled";
   if (record.status !== "done") return "failed";
   const problems = record.kind === "copy" ? record.failed ?? 0 : (record.differs ?? 0) + (record.missing ?? 0) + (record.failed ?? 0);
-  return problems > 0 ? "failed" : "done";
+  if (problems > 0) return "failed";
+  return record.away?.length ? "cancelled" : "done";
+}
+
+/** How a run ended, in words: a run that left out folders that were not connected does not say «Ολοκληρώθηκε» alone. */
+export function statusText(record: MirrorRecord): string {
+  const text = STATUS_TEXT[record.status] ?? STATUS_TEXT.failed;
+  return record.status === "done" && record.away?.length ? `${text}, χωρίς τους φακέλους που δεν ήταν συνδεδεμένοι` : text;
 }
 
 /** The counts of a finished run, for CountText (a size is not in it: CountText reads «1,2» as two numbers). */
@@ -126,7 +137,7 @@ export function recordCounts(record: MirrorRecord): string {
 
 /** The line above the counts: when, how it ended, and for a copy what it wrote or why it did not start. */
 export function recordHead(record: MirrorRecord, timeZone?: string): string {
-  const head = `${backupDate(record.finished_at, timeZone)} · ${STATUS_TEXT[record.status] ?? STATUS_TEXT.failed}`;
+  const head = `${backupDate(record.finished_at, timeZone)} · ${statusText(record)}`;
   if (record.kind !== "copy") return head;
   if (record.status === "no_room" && record.needed != null && record.free != null)
     return `${head}: χρειάζονται ${backupSize(record.needed)}`
@@ -139,7 +150,8 @@ export function recordHead(record: MirrorRecord, timeZone?: string): string {
 export function recordNotes(record: MirrorRecord): string[] {
   const notes: string[] = [];
   if (record.links) notes.push(`${files(record.links)} ήταν σύνδεσμοι (links) έξω από τον φάκελο μουσικής και δεν αντιγράφηκαν.`);
-  if (record.away?.length) notes.push(`Δεν ήταν συνδεδεμένοι και δεν αντιγράφηκαν: ${record.away.join(", ")}.`);
+  if (record.away?.length)
+    notes.push(`Δεν ήταν συνδεδεμένοι και δεν ${record.kind === "copy" ? "αντιγράφηκαν" : "ελέγχθηκαν"}: ${record.away.join(", ")}.`);
   return notes;
 }
 
