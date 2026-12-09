@@ -107,7 +107,8 @@ class Item:
     source: Path
     target: Path             # where the copy is (or goes): an existing copy keeps its own spelling of the name
     size: int
-    state: str               # "new", "changed" (other size), "check" (same size, other time), "same"
+    state: str               # "new", "changed" (other size), "check" (same size, other time), "same", "blocked"
+                             # (its folder in the copy is a link), "unreadable" (could not be stat'ed)
 
 
 # ---- the destination ---------------------------------------------------------------------------------------------
@@ -274,21 +275,38 @@ def plan(found: list[Source], dest: Path) -> dict:
     items: list[Item] = []
     only: list[str] = []
     temps: list[Path] = []
+    unreadable: list[Item] = []
+    blocked: set[str] = set()
     links = 0
+    real = dest.resolve()
     for source in found:
         files, left = _audio_files(source.path)
         links += left
         folder = dest / source.name
-        copies, _ = _audio_files(folder, temps=temps) if folder.is_dir() else ({}, 0)
+        if folder.is_symlink() or (folder.exists() and folder.resolve() != real / source.name):
+            blocked.add(source.name)                        # a link in its place: nothing is read or written there
+            copies = {}
+        else:
+            copies, _ = _audio_files(folder, temps=temps) if folder.is_dir() else ({}, 0)
         for rel, path in files.items():
-            st = path.stat()
+            try:
+                st = path.stat()
+            except OSError:
+                unreadable.append(Item(source.name, rel, path, folder, 0, "unreadable"))
+                continue
+            if source.name in blocked:
+                items.append(Item(source.name, rel, path, folder, st.st_size, "blocked"))
+                continue
             target = copies.get(rel)
             if target is None:
                 items.append(Item(source.name, rel, path, folder.joinpath(*path.relative_to(source.path).parts),
                                   st.st_size, "new"))
                 continue
-            there = target.stat()
-            if there.st_size != st.st_size:
+            try:
+                there = target.stat()
+            except OSError:
+                there = None
+            if there is None or there.st_size != st.st_size:
                 state = "changed"
             elif abs(there.st_mtime_ns - st.st_mtime_ns) <= MTIME_SLACK_NS:
                 state = "same"
@@ -296,10 +314,10 @@ def plan(found: list[Source], dest: Path) -> dict:
                 state = "check"
             items.append(Item(source.name, rel, path, target, st.st_size, state))
         only += [f"{source.name}/{rel}" for rel in sorted(set(copies) - set(files))]
-    pending = [item for item in items if item.state != "same"]
-    return {"items": items, "needed": sum(item.size for item in pending), "files": len(items),
+    pending = [item for item in items if item.state in {"new", "changed", "check"}]
+    return {"items": items, "needed": sum(item.size for item in pending), "files": len(items) + len(unreadable),
             "pending": len(pending), "only_in_copy": only, "links": links, "temps": temps,
-            "free": _free(dest)}
+            "unreadable": unreadable, "free": _free(dest)}
 
 
 def _free(dest: Path) -> int | None:
@@ -348,7 +366,7 @@ def _full(error: OSError) -> bool:
     return error.errno in {errno.ENOSPC, getattr(errno, "EDQUOT", -1)}
 
 
-def copy_one(item: Item, dest_folder: Path, previous: Path) -> None:
+def copy_one(item: Item, dest: Path, previous: Path) -> None:
     """Copies one file into place as the module docstring says. The source is opened "rb" and stat'ed, nothing
     else. Raises FileFailed with a reason code, or DestinationFull."""
     try:
@@ -358,7 +376,8 @@ def copy_one(item: Item, dest_folder: Path, previous: Path) -> None:
     parent = item.target.parent
     try:
         parent.mkdir(parents=True, exist_ok=True)
-        inside = parent.resolve(strict=True).is_relative_to(dest_folder.resolve(strict=True))
+        real = dest.resolve(strict=True)
+        inside = parent.resolve(strict=True).is_relative_to(real / item.source_name)
     except OSError as error:
         if _full(error):
             raise DestinationFull from error
@@ -423,7 +442,14 @@ def copy_one(item: Item, dest_folder: Path, previous: Path) -> None:
             os.utime(temp, ns=(before.st_atime_ns, before.st_mtime_ns))
             if os.path.lexists(item.target):                # keep the earlier copy: nothing in the copy is ever lost
                 kept = previous / item.source_name / Path(item.rel)
+                top = previous.parent                       # «Προηγούμενες εκδοχές (CrateMind)» itself
+                if top.is_symlink() or (top.exists() and top.resolve() != real / PREVIOUS_DIR):
+                    raise FileFailed("link")                # checked before a folder is made through it
                 kept.parent.mkdir(parents=True, exist_ok=True)
+                if not kept.parent.resolve(strict=True).is_relative_to(real / PREVIOUS_DIR):
+                    raise FileFailed("link")
+                if os.path.lexists(kept):
+                    raise FileFailed("write")
                 os.rename(item.target, kept)
             os.replace(temp, item.target)
         except OSError as error:
@@ -483,7 +509,14 @@ def run_copy(found: list[Source], dest: Path, away: list[str] | None = None) -> 
                   links=found_plan["links"], needed=found_plan["needed"], free=found_plan["free"])
     items = found_plan["items"]
     record["unchanged"] = sum(1 for item in items if item.state == "same")
-    pending = [item for item in items if item.state != "same"]
+    for item in found_plan["unreadable"]:
+        record["failed"] += 1
+        _failure(record["failures"], item, "read")
+    for item in items:
+        if item.state == "blocked":
+            record["failed"] += 1
+            _failure(record["failures"], item, "link")
+    pending = [item for item in items if item.state in {"new", "changed", "check"}]
     free = found_plan["free"]
     if free is not None and found_plan["needed"] > max(0, free - RESERVE_BYTES):
         record["status"] = "no_room"
@@ -495,7 +528,6 @@ def run_copy(found: list[Source], dest: Path, away: list[str] | None = None) -> 
         if _stop.is_set():
             record["status"] = "stopped"
             break
-        folder = dest / item.source_name
         _progress["current"] = f"{item.source_name}/{item.rel}"
         try:
             if item.state == "check" and digest(item.source) == digest(item.target):
@@ -503,7 +535,7 @@ def run_copy(found: list[Source], dest: Path, away: list[str] | None = None) -> 
                 os.utime(item.target, ns=(st.st_atime_ns, st.st_mtime_ns))  # the time only, so no hash next run
                 record["unchanged"] += 1
             else:
-                copy_one(item, folder, previous)
+                copy_one(item, dest, previous)
                 record["copied"] += 1
                 record["copied_bytes"] += item.size
         except DestinationFull:
@@ -530,8 +562,15 @@ def run_verify(found: list[Source], dest: Path, away: list[str] | None = None) -
               "away": list(away or [])}
     _set_progress(kind="verify", phase="planning")
     found_plan = plan(found, dest)
-    items = found_plan["items"]
+    items = [item for item in found_plan["items"] if item.state != "blocked"]
     record.update(only_in_copy=len(found_plan["only_in_copy"]), only_in_copy_list=found_plan["only_in_copy"][:LIST_MAX])
+    for item in found_plan["unreadable"]:
+        record["failed"] += 1
+        _failure(record["failures"], item, "read")
+    for item in found_plan["items"]:
+        if item.state == "blocked":
+            record["failed"] += 1
+            _failure(record["failures"], item, "link")
     _set_progress(kind="verify", phase="verifying", files_total=len(items), bytes_total=sum(i.size for i in items))
     for item in items:
         _wait_for_decks()

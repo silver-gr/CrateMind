@@ -197,6 +197,31 @@ def test_a_linked_folder_in_the_copy_is_never_written_through(library, tmp_path)
     assert list(victim.iterdir()) == []
 
 
+def test_a_copy_folder_that_is_a_link_into_the_music_is_never_used(library):
+    music, dest, found = library
+    (dest / "Music").symlink_to(music, target_is_directory=True)
+    before = _snapshot(music)
+    record = mm.run_copy(found, dest)
+    assert (record["copied"], record["failed"], record["unchanged"]) == (0, 3, 0)
+    assert {failure["reason"] for failure in record["failures"]} == {"link"}
+    assert _snapshot(music) == before
+    verify = mm.run_verify(found, dest)
+    assert verify["matched"] == 0 and verify["failed"] == 3
+
+
+def test_earlier_versions_are_never_moved_through_a_link(library, tmp_path):
+    music, dest, found = library
+    mm.run_copy(found, dest)
+    victim = tmp_path / "victim"
+    victim.mkdir()
+    (dest / mm.PREVIOUS_DIR).symlink_to(victim, target_is_directory=True)
+    _write(music / "Psy" / "one.mp3", b"retagged" * 600, 1_700_100_000)
+    record = mm.run_copy(found, dest)
+    assert record["copied"] == 0 and [f["reason"] for f in record["failures"]] == ["link"]
+    assert list(victim.iterdir()) == []
+    assert (dest / "Music/Psy/one.mp3").read_bytes() == b"one" * 1000     # the earlier copy stays in place
+
+
 def test_an_nfc_copy_of_an_nfd_name_is_the_same_file(library):
     music, dest, found = library
     nfc = dest / "Music" / unicodedata.normalize("NFC", NFD_DIR) / unicodedata.normalize("NFC", NFD_FILE)
