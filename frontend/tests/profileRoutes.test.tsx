@@ -19,7 +19,7 @@ const source = (path: string) => readFileSync(new URL(`../src/${path}`, import.m
 
 describe("therapy route policy", () => {
   test("therapy hides the DJ-only routes and their subpaths, keeps the rest", () => {
-    expect(THERAPY_HIDDEN_ROUTES).toEqual(["/flow", "/key-harmony", "/phrase-finder"]);
+    expect(THERAPY_HIDDEN_ROUTES).toEqual(["/flow", "/key-harmony", "/phrase-finder", "/dj-stats"]);
     for (const route of THERAPY_HIDDEN_ROUTES) {
       expect(canAccessRoute(python, route, "therapy")).toBe(false);
       expect(canAccessRoute(python, `${route}/x?y=1`, "therapy")).toBe(false);
@@ -50,7 +50,7 @@ describe("therapy route policy", () => {
     const dj = filterRoutes(NAV, python, "dj");
     expect(NAV.filter(n => !dj.includes(n)).map(n => n.to)).toEqual(["/tag-cloud"]);
     const therapy = filterRoutes(NAV, python, "therapy");
-    expect(NAV.filter(n => !therapy.includes(n)).map(n => n.to)).toEqual(["/key-harmony", "/phrase-finder"]);
+    expect(NAV.filter(n => !therapy.includes(n)).map(n => n.to)).toEqual(["/key-harmony", "/phrase-finder", "/dj-stats"]);
   });
 
   test("visibleNavGroups filters items and sub-items and drops empty groups in order", () => {

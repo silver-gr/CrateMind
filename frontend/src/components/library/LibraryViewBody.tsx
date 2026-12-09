@@ -9,6 +9,7 @@ const BODY: Record<LibraryViewId, LazyExoticComponent<ComponentType<LibraryViewP
   key: lazy(() => import("../../pages/KeyHarmony")),
   tags: lazy(() => import("../../pages/TagCloud")),
   phrases: lazy(() => import("../../pages/PhraseFinder")),
+  stats: lazy(() => import("../../pages/DjStats")),
   names: lazy(() => import("../../pages/Names")),
   duplicates: lazy(() => import("../../pages/Duplicates")),
 };

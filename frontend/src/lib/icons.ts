@@ -71,6 +71,7 @@ export {
   IconFolders as FolderTree,
   IconSitemap as Workflow,
   IconChartBar as BarChart3,
+  IconChartLine as ChartLine,
   IconKey as KeyRound,
   IconHash as Hash,
   IconWaveform as AudioWaveform,
