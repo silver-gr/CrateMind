@@ -5,6 +5,7 @@ import type { SetStoryReading } from "./setStory";
 import type { LlmSettingsView, LlmTestResult } from "./llmSettings";
 import type { BackupsOverview, RestoreRequested } from "./backups";
 import type { ExportFolder, ExportFolderChoice } from "./exportFolder";
+import type { MusicMirror, MusicMirrorChoice } from "./musicMirror";
 import type {
   NameAnswer,
   NameAnswerInput,
@@ -552,6 +553,11 @@ export const api = {
   exportFolder: () => req<ExportFolder>("/export-folder"),
   chooseExportFolder: () => req<ExportFolderChoice>("/export-folder", { method: "POST" }),
   resetExportFolder: () => req<ExportFolder>("/export-folder", { method: "DELETE" }),
+  musicMirror: () => req<MusicMirror>("/music-mirror"),
+  chooseMusicMirror: () => req<MusicMirrorChoice>("/music-mirror/destination", { method: "POST" }),
+  runMusicMirror: (kind: "copy" | "verify") =>
+    req<MusicMirror>("/music-mirror/run", { method: "POST", body: JSON.stringify({ kind }) }),
+  stopMusicMirror: () => req<MusicMirror>("/music-mirror/stop", { method: "POST" }),
 
   // Optional conversions from old profile fields (backend api/taste_conversions.py). A real call needs the count
   // the DJ confirmed (`expected`); the caller announces what was written (lib/tasteConversions.ts).

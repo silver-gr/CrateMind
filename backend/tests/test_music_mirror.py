@@ -1,0 +1,334 @@
+"""«Αντίγραφο μουσικής» (services/music_mirror.py, api/music_mirror.py): a one-way copy of the music onto another drive.
+
+Every folder is made under tmp_path, with small hand-made files named like audio (the copy never decodes them). The
+"other drive" is a folder of tmp_path: `_device` is patched to tell it apart, since tmp_path is one volume.
+"""
+from __future__ import annotations
+
+import errno
+import os
+import re
+import unicodedata
+from pathlib import Path
+
+import pytest
+
+from app.services import music_mirror as mm
+
+
+@pytest.fixture(autouse=True)
+def _clean():
+    mm._stop.clear()
+    yield
+    mm.stop()
+    mm.wait()
+    mm._stop.clear()
+
+
+def _snapshot(folder: Path) -> dict[str, tuple[bytes, int, int]]:
+    """Every file below `folder` (links not followed) with its bytes, modification time and inode."""
+    out = {}
+    for directory, _dirs, files in os.walk(folder):
+        for name in files:
+            path = Path(directory) / name
+            if path.is_symlink():
+                continue
+            st = path.stat()
+            out[str(path.relative_to(folder))] = (path.read_bytes(), st.st_mtime_ns, st.st_ino)
+    return out
+
+
+def _write(path: Path, data: bytes, mtime: int | None = None) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+    if mtime is not None:
+        os.utime(path, (mtime, mtime))
+    return path
+
+
+NFD_DIR = unicodedata.normalize("NFD", "Ψυχεδέλεια")
+NFD_FILE = unicodedata.normalize("NFD", "Τρανς ένα.mp3")
+
+
+@pytest.fixture
+def library(tmp_path, monkeypatch):
+    music = tmp_path / "drive-a" / "Music"
+    _write(music / "Psy" / "one.mp3", b"one" * 1000, 1_700_000_000)
+    _write(music / "Psy" / "two.flac", b"two" * 2000, 1_700_000_100)
+    _write(music / NFD_DIR / NFD_FILE, b"greek" * 500, 1_700_000_200)
+    _write(music / "Psy" / "cover.jpg", b"not audio")
+    _write(music / ".hidden" / "skip.mp3", b"hidden folder")
+    _write(music / "Psy" / "._one.mp3", b"mac side file")
+    outside = tmp_path / "elsewhere"
+    _write(outside / "far.mp3", b"far away")
+    (music / "Psy" / "link-out.mp3").symlink_to(outside / "far.mp3")
+    (music / "Linked folder").symlink_to(outside, target_is_directory=True)
+    dest = tmp_path / "drive-b" / "Copy"
+    dest.mkdir(parents=True)
+    drive_b = (tmp_path / "drive-b").resolve()
+    monkeypatch.setattr(mm, "_device", lambda path: 2 if Path(path).resolve().is_relative_to(drive_b) else 1)
+    return music, dest, [mm.Source("Music", music)]
+
+
+def _files(folder: Path) -> list[str]:
+    return sorted(unicodedata.normalize("NFC", str(p.relative_to(folder))) for p in folder.rglob("*") if p.is_file())
+
+
+def test_a_copy_takes_every_audio_file_and_leaves_the_music_as_it_was(library):
+    music, dest, found = library
+    before = _snapshot(music)
+    record = mm.run_copy(found, dest)
+    assert record["status"] == "done", record
+    assert record["copied"] == 3 and record["unchanged"] == 0 and record["failed"] == 0
+    assert record["links"] == 1                             # the link that leads out of the music folder
+    assert _files(dest) == sorted(["Music/Psy/one.mp3", "Music/Psy/two.flac",
+                                   unicodedata.normalize("NFC", f"Music/{NFD_DIR}/{NFD_FILE}")])
+    for rel in ("Psy/one.mp3", "Psy/two.flac", f"{NFD_DIR}/{NFD_FILE}"):
+        source, copy = music / rel, dest / "Music" / rel
+        assert copy.read_bytes() == source.read_bytes()
+        assert copy.stat().st_mtime_ns == source.stat().st_mtime_ns
+    assert _snapshot(music) == before                      # bytes, times and inodes of the source: untouched
+    assert not list(dest.rglob(f"{mm.TEMP_PREFIX}*"))
+
+    again = mm.run_copy(found, dest)
+    assert (again["copied"], again["unchanged"], again["status"]) == (0, 3, "done")
+    assert _snapshot(music) == before
+
+
+def test_a_changed_file_is_copied_again_and_the_earlier_copy_is_kept(library):
+    music, dest, found = library
+    mm.run_copy(found, dest)
+    _write(music / "Psy" / "one.mp3", b"retagged" * 600, 1_700_100_000)        # another size
+    _write(music / "Psy" / "two.flac", b"TWO" * 2000, 1_700_100_000)            # same size, other bytes and time
+    record = mm.run_copy(found, dest)
+    assert (record["copied"], record["unchanged"]) == (2, 1), record
+    assert (dest / "Music/Psy/one.mp3").read_bytes() == b"retagged" * 600
+    assert (dest / "Music/Psy/two.flac").read_bytes() == b"TWO" * 2000
+    kept = sorted(p.relative_to(dest / mm.PREVIOUS_DIR) for p in (dest / mm.PREVIOUS_DIR).rglob("*") if p.is_file())
+    assert [str(p.relative_to(p.parts[0])) for p in kept] == ["Music/Psy/one.mp3", "Music/Psy/two.flac"]
+    assert (dest / mm.PREVIOUS_DIR / kept[0]).read_bytes() == b"one" * 1000
+
+
+def test_same_size_and_bytes_with_another_time_is_unchanged(library):
+    music, dest, found = library
+    mm.run_copy(found, dest)
+    os.utime(music / "Psy" / "one.mp3", (1_800_000_000, 1_800_000_000))
+    record = mm.run_copy(found, dest)
+    assert (record["copied"], record["unchanged"]) == (0, 3)
+    assert (dest / "Music/Psy/one.mp3").stat().st_mtime_ns == (music / "Psy/one.mp3").stat().st_mtime_ns
+    assert not (dest / mm.PREVIOUS_DIR).exists()
+
+
+def test_files_only_in_the_copy_are_listed_and_never_deleted(library):
+    music, dest, found = library
+    mm.run_copy(found, dest)
+    (music / "Psy" / "two.flac").rename(music.parent / "moved-away.flac")
+    _write(dest / "Music" / "Old" / "mine.wav", b"kept")
+    record = mm.run_copy(found, dest)
+    assert record["only_in_copy"] == 2
+    assert record["only_in_copy_list"] == ["Music/Old/mine.wav", "Music/Psy/two.flac"]
+    assert (dest / "Music/Psy/two.flac").is_file() and (dest / "Music/Old/mine.wav").read_bytes() == b"kept"
+
+
+def test_a_stopped_run_resumes_and_an_unfinished_temporary_file_is_cleared(library, monkeypatch):
+    music, dest, found = library
+    real = mm.copy_one
+
+    def once(*args):
+        real(*args)
+        mm._stop.set()                                      # «Διακοπή» pressed while the first file was copied
+
+    monkeypatch.setattr(mm, "copy_one", once)
+    first = mm.run_copy(found, dest)
+    assert (first["status"], first["copied"]) == ("stopped", 1)
+    monkeypatch.setattr(mm, "copy_one", real)
+    mm._stop.clear()
+    leftover = _write(dest / "Music" / "Psy" / f"{mm.TEMP_PREFIX}abc.part", b"half a file")   # a crash's leftover
+    second = mm.run_copy(found, dest)
+    assert (second["status"], second["copied"], second["unchanged"]) == ("done", 2, 1)
+    assert not leftover.exists()
+    assert len(_files(dest)) == 3
+
+
+def test_a_full_drive_stops_cleanly(library, monkeypatch):
+    music, dest, found = library
+    calls = []
+
+    def full(fd):
+        calls.append(fd)
+        if len(calls) == 2:
+            raise OSError(errno.ENOSPC, "No space left on device")
+        os.fsync(fd)
+
+    monkeypatch.setattr(mm, "_full_sync", full)
+    record = mm.run_copy(found, dest)
+    assert (record["status"], record["copied"]) == ("full", 1)
+    assert len(_files(dest)) == 1                           # the first file whole, nothing of the second
+    assert not list(dest.rglob(f"{mm.TEMP_PREFIX}*"))
+
+
+def test_no_run_starts_when_the_files_cannot_fit(library, monkeypatch):
+    music, dest, found = library
+    monkeypatch.setattr(mm, "_free", lambda _dest: mm.RESERVE_BYTES + 10)
+    record = mm.run_copy(found, dest)
+    assert record["status"] == "no_room" and record["copied"] == 0 and record["needed"] > 10
+    assert _files(dest) == []
+
+
+def test_a_copy_that_reads_back_wrong_is_not_kept(library, monkeypatch):
+    music, dest, found = library
+    real = mm.digest
+    monkeypatch.setattr(mm, "digest", lambda path: "x" if path.name.startswith(mm.TEMP_PREFIX) else real(path))
+    record = mm.run_copy(found, dest)
+    assert record["failed"] == 3 and record["copied"] == 0
+    assert {failure["reason"] for failure in record["failures"]} == {"read_back"}
+    assert _files(dest) == []
+
+
+def test_a_linked_folder_in_the_copy_is_never_written_through(library, tmp_path):
+    music, dest, found = library
+    victim = tmp_path / "victim"
+    victim.mkdir()
+    (dest / "Music").mkdir()
+    (dest / "Music" / "Psy").symlink_to(victim, target_is_directory=True)
+    record = mm.run_copy(found, dest)
+    assert record["copied"] == 1 and record["failed"] == 2
+    assert {failure["reason"] for failure in record["failures"]} == {"link"}
+    assert list(victim.iterdir()) == []
+
+
+def test_an_nfc_copy_of_an_nfd_name_is_the_same_file(library):
+    music, dest, found = library
+    nfc = dest / "Music" / unicodedata.normalize("NFC", NFD_DIR) / unicodedata.normalize("NFC", NFD_FILE)
+    source = music / NFD_DIR / NFD_FILE
+    _write(nfc, source.read_bytes())
+    os.utime(nfc, ns=(source.stat().st_atime_ns, source.stat().st_mtime_ns))
+    record = mm.run_copy(found, dest)
+    assert record["copied"] == 2 and record["unchanged"] == 1 and record["only_in_copy"] == 0
+
+
+def test_verify_compares_both_sides_and_writes_nothing(library):
+    music, dest, found = library
+    mm.run_copy(found, dest)
+    copy = dest / "Music/Psy/one.mp3"
+    st = copy.stat()
+    copy.write_bytes(b"ONE" * 1000)                         # damaged on the copy's drive, same size and time
+    os.utime(copy, ns=(st.st_atime_ns, st.st_mtime_ns))
+    (dest / "Music/Psy/two.flac").unlink()
+    before_music, before_copy = _snapshot(music), _snapshot(dest)
+    record = mm.run_verify(found, dest)
+    assert (record["matched"], record["differs"], record["missing"]) == (1, 1, 1), record
+    assert {f["reason"] for f in record["failures"]} == {"differs", "missing"}
+    assert _snapshot(music) == before_music and _snapshot(dest) == before_copy
+
+
+# ---- the check -----------------------------------------------------------------------------------------------
+
+def test_the_check_refuses_music_app_data_same_drive_missing_and_unwritable(tmp_path, monkeypatch):
+    music = tmp_path / "Music"
+    (music / "Psy").mkdir(parents=True)
+    app_data = tmp_path / "app-data"
+    (app_data / "backups").mkdir(parents=True)
+    same_drive = tmp_path / "Copy on the same drive"
+    same_drive.mkdir()
+    (tmp_path / "a-file").write_text("x")
+
+    def check(folder):
+        return mm.check(folder, music=[music], app_data=app_data)
+
+    assert check(tmp_path / "nowhere") == mm.NOT_FOUND
+    assert check(tmp_path / "a-file") == mm.NOT_FOUND
+    assert check(music) == mm.IS_MUSIC
+    assert check(music / "Psy") == mm.IN_MUSIC.format(music=music)
+    assert check(tmp_path) == mm.HOLDS_MUSIC.format(music=music)
+    assert check(app_data / "backups") == mm.IN_APP_DATA
+    assert check(same_drive) == mm.SAME_VOLUME.format(music=music)   # tmp_path is one volume
+    other = (tmp_path / "other").resolve()
+    other.mkdir()
+    monkeypatch.setattr(mm, "_device", lambda path: 2 if Path(path).resolve().is_relative_to(other) else 1)
+    assert check(other) is None
+    assert os.listdir(other) == []
+    if os.name == "posix" and os.geteuid() != 0:
+        other.chmod(0o500)
+        try:
+            assert check(other) == mm.NOT_WRITABLE
+        finally:
+            other.chmod(0o700)
+
+
+def test_reasons_are_greek():
+    for name in ("NOT_FOUND", "IS_MUSIC", "IN_MUSIC", "HOLDS_MUSIC", "IN_APP_DATA", "SAME_VOLUME", "NOT_WRITABLE",
+                 "NO_DESTINATION", "AWAY", "NO_SOURCES", "RUNNING", "DESKTOP_ONLY", "PREVIOUS_DIR"):
+        assert re.search(r"[Ͱ-Ͽ]", getattr(mm, name)), name
+
+
+def test_folder_names_in_the_copy_are_unique(tmp_path, monkeypatch):
+    a, b = tmp_path / "x" / "Music", tmp_path / "y" / "Music"
+    a.mkdir(parents=True)
+    b.mkdir(parents=True)
+    monkeypatch.setenv("CRATEMIND_LIBRARY_ROOTS", f"{a},{b},{tmp_path / 'gone'}")
+    import app.config as cfg
+    cfg.get_settings.cache_clear()
+    try:
+        found, away = mm.sources()
+    finally:
+        cfg.get_settings.cache_clear()
+    assert [(s.name, s.path) for s in found] == [("Music", a), ("Music (2)", b)]
+    assert away == [str(tmp_path / "gone")]
+
+
+# ---- through the desktop routes ------------------------------------------------------------------------------
+
+def test_routes_choose_run_verify_and_report(tmp_path, monkeypatch):
+    from tests.test_export_folder import _dataset, _launch
+
+    root, music, _resting = _dataset(tmp_path)
+    _write(music / "Psy" / "a.mp3", b"a" * 100, 1_700_000_000)
+    _write(music / "Psy" / "b.wav", b"b" * 200, 1_700_000_000)
+    drive_b = (tmp_path / "drive-b").resolve()
+    dest = drive_b / "Backup"
+    dest.mkdir(parents=True)
+    monkeypatch.setattr(mm, "_device", lambda path: 2 if Path(path).resolve().is_relative_to(drive_b) else 1)
+    before = _snapshot(music)
+    with _launch(monkeypatch, root) as (client, shell):
+        state = client.get("/api/music-mirror").json()
+        assert state["destination"] is None and state["running"] is None and state["last_copy"] is None
+        assert [folder["name"] for folder in state["folders"]] == ["Music"]   # the switched-off folder is not taken
+        assert client.post("/api/music-mirror/run", json={"kind": "copy"}).status_code == 409   # no destination yet
+
+        shell.picked = music / "Psy"
+        refused = client.post("/api/music-mirror/destination")
+        assert refused.status_code == 422 and "μουσικής" in refused.json()["detail"]
+        shell.picked = None
+        assert client.post("/api/music-mirror/destination").json()["canceled"] is True
+        shell.picked = dest
+        chosen = client.post("/api/music-mirror/destination")
+        assert chosen.status_code == 200, chosen.text
+        assert chosen.json()["destination"] == {"path": str(dest), "available": True}
+        assert [action for action, _ in shell.calls] == ["pick_export_dir"] * 3
+
+        assert client.post("/api/music-mirror/run", json={"kind": "copy"}).status_code == 200
+        mm.wait()
+        last = client.get("/api/music-mirror").json()["last_copy"]
+        assert (last["status"], last["copied"], last["destination"]) == ("done", 2, str(dest))
+        assert (dest / "Music/Psy/b.wav").read_bytes() == b"b" * 200
+
+        assert client.post("/api/music-mirror/run", json={"kind": "verify"}).status_code == 200
+        mm.wait()
+        verify = client.get("/api/music-mirror").json()["last_verify"]
+        assert (verify["status"], verify["matched"]) == ("done", 2)
+        assert client.post("/api/music-mirror/run", json={"kind": "nope"}).status_code == 422
+        assert client.post("/api/music-mirror/stop").status_code == 200
+    assert _snapshot(music) == before
+    assert (root / mm.RECORD_FILE).is_file()
+
+
+def test_the_web_runner_answers_501(tmp_path, monkeypatch):
+    from tests.test_export_folder import _dataset, _launch
+
+    root, _music, _resting = _dataset(tmp_path)
+    with _launch(monkeypatch, root, profile="web") as (client, _shell):
+        assert client.get("/api/music-mirror").status_code == 501
+        assert client.post("/api/music-mirror/destination").status_code == 501
+        assert client.post("/api/music-mirror/run", json={"kind": "copy"}).status_code == 501
+        assert client.post("/api/music-mirror/stop").status_code == 501
