@@ -2,8 +2,11 @@
 import base64
 import importlib.util
 import json
+import math
 import os
 import shutil
+import subprocess
+import time
 from pathlib import Path
 
 import numpy as np
@@ -180,3 +183,164 @@ def test_a_stored_file_over_the_size_limit_is_never_read(client, stored, monkeyp
     monkeypatch.setattr(wd, 'MAX_BYTES', wd.HEADER.size + 10)
     monkeypatch.setattr(Path, 'read_bytes', lambda self: pytest.fail('read an oversized file'))
     assert client.get(f'/api/tracks/waveform-strips?ids={a}').json() == {str(a): None}
+
+
+# The phase's strip file (S1). Tests without needs_ffmpeg replace ws.ffmpeg and never decode.
+needs_ffmpeg = pytest.mark.skipif(not shutil.which('ffmpeg'), reason='UNKNOWN: no ffmpeg on PATH, so no strip was decoded')
+
+
+def _strip(client, track_id):
+    return client.get(f'/api/tracks/waveform-strips?ids={track_id}').json()[str(track_id)]
+
+
+@needs_ffmpeg
+def test_a_strip_file_gives_the_bytes_the_detail_file_would_give(client, tmp_path):
+    from tests.conftest import make_wav
+    from tests.test_audio import _add_track
+    ws._stored.cache_clear()
+    wav = make_wav(tmp_path / 'lib' / 'one.wav', seconds=2.0, freq_seed=3)
+    a = _add_track(str(wav), 'wav')
+    assert ws.make_strip_file(a, str(wav)) is True
+    assert ws._strip_file(a).exists()
+    assert not ws._cache_file(a).exists()         # the decode stayed in memory
+    answer = _strip(client, a)
+    _, detail = wd.get_or_compute_detail(a, str(wav))
+    duration, strip = ws.compact(detail)
+    assert base64.b64decode(answer['strip']) == strip
+    assert answer['duration'] == round(duration, 3)
+
+
+def test_a_valid_detail_file_is_reused_without_a_decode(stored, monkeypatch):
+    a, _, first = stored
+    monkeypatch.setattr(wd, '_decode', lambda *args, **kwargs: pytest.fail('decoded audio'))
+    monkeypatch.setattr(ws, 'ffmpeg', lambda: None)
+    assert ws.make_strip_file(a, str(first)) is True
+    assert ws._read_strip(a)[3] == ws.compact(ws._cache_file(a).read_bytes())[1]
+
+
+def test_the_route_serves_a_strip_file_without_a_detail_file(client, stored, tmp_path, monkeypatch):
+    _, b, _ = stored
+    second = tmp_path / 'lib' / 'two.wav'
+    strip = bytes([100, 15]) * ws.COLUMNS
+    ws._write_strip(b, wf._signature(second), (1.5, strip))
+    monkeypatch.setattr(wd, '_decode', lambda *args, **kwargs: pytest.fail('decoded audio'))
+    monkeypatch.setattr(wf, '_decode', lambda *args, **kwargs: pytest.fail('decoded audio'))
+    assert _strip(client, b) == {'duration': 1.5, 'strip': base64.b64encode(strip).decode('ascii')}
+    assert not ws._cache_file(b).exists()
+
+
+def test_a_strip_file_of_an_older_file_version_is_none(client, stored, tmp_path):
+    _, b, _ = stored
+    second = tmp_path / 'lib' / 'two.wav'
+    old = second.stat()
+    ws._write_strip(b, wf._signature(second), (1.5, bytes([100, 15]) * ws.COLUMNS))
+    os.utime(second, ns=(1, 1))
+    new = second.stat()
+    assert _strip(client, b) is None
+    assert ws.current(b, new.st_size, new.st_mtime_ns) is False
+    assert ws.current(b, old.st_size, old.st_mtime_ns) is True
+
+
+def test_the_empty_marker_draws_nothing_and_never_falls_back(client, stored, tmp_path):
+    a, b, first = stored
+    second = tmp_path / 'lib' / 'two.wav'
+    ws._write_strip(b, wf._signature(second), None)
+    assert ws._strip_file(b).stat().st_size == 32
+    assert _strip(client, b) is None
+    stat = second.stat()
+    assert ws.current(b, stat.st_size, stat.st_mtime_ns) is True
+    assert _strip(client, a) is not None          # the valid detail file serves a strip ...
+    ws._write_strip(a, wf._signature(first), None)
+    assert _strip(client, a) is None              # ... until a current empty marker says there is nothing to draw
+
+
+def test_a_strip_file_that_is_not_whole_or_of_this_version_is_none(db):
+    track = 5
+    file = ws._strip_file(track)
+    file.parent.mkdir(parents=True, exist_ok=True)
+    assert ws._read_strip(track) is None          # no file
+
+    def header(magic=ws.STRIP_MAGIC, version=ws.STRIP_VERSION, columns=2, duration=1.0):
+        return ws.STRIP_HEADER.pack(magic, version, columns, duration, 10, 20)
+
+    good = header() + bytes(4)
+    file.write_bytes(good)
+    assert ws._read_strip(track) == (1.0, 10, 20, bytes(4))
+    for raw in (good[:31],
+                header(magic=b'XXXX') + bytes(4),
+                header(version=ws.STRIP_VERSION + 1) + bytes(4),
+                header(columns=ws.COLUMNS + 1) + bytes(2 * (ws.COLUMNS + 1)),
+                header() + bytes(6),
+                header(duration=math.nan) + bytes(4)):
+        file.write_bytes(raw)
+        assert ws._read_strip(track) is None, raw[:12]
+
+
+@needs_ffmpeg
+def test_making_a_strip_only_reads_the_audio_file(client, tmp_path):
+    from tests.conftest import make_wav
+    from tests.test_audio import _add_track
+    wav = make_wav(tmp_path / 'lib' / 'one.wav', seconds=1.0, freq_seed=4)
+    a = _add_track(str(wav), 'wav')
+
+    def files():
+        return {p for p in tmp_path.rglob('*') if p.is_file() and 'sqlite' not in p.name}
+    before_files = files()
+    before = (wav.read_bytes(), wav.stat().st_mtime_ns, wav.stat().st_ino)
+    assert ws.make_strip_file(a, str(wav)) is True
+    assert (wav.read_bytes(), wav.stat().st_mtime_ns, wav.stat().st_ino) == before
+    assert files() - before_files == {ws._strip_file(a)}
+    assert before_files <= files()
+
+
+def test_no_strip_without_a_decoder_or_when_the_file_changes_while_read(client, tmp_path, monkeypatch):
+    from tests.conftest import make_wav
+    from tests.test_audio import _add_track
+    wav = make_wav(tmp_path / 'lib' / 'one.wav', seconds=1.0, freq_seed=5)
+    a = _add_track(str(wav), 'wav')
+    monkeypatch.setattr(ws, 'ffmpeg', lambda: None)
+    monkeypatch.setattr(wd, '_decode', lambda *args, **kwargs: pytest.fail('decoded audio'))
+    assert ws.make_strip_file(a, str(wav)) is False
+    assert not ws._strip_file(a).exists()
+    monkeypatch.setattr(ws, 'ffmpeg', lambda: '/x/ffmpeg')
+    monkeypatch.setattr(wd, '_decode', lambda *args: (os.utime(args[0], ns=(5, 5)), b'')[1])
+    assert ws.make_strip_file(a, str(wav)) is False
+    assert not ws._strip_file(a).exists()
+
+
+def test_the_strip_inputs_are_the_method_now():
+    from app.services import mp3_timing
+    # when this fails: raise STRIP_VERSION, then update STRIP_INPUTS
+    assert ws.STRIP_INPUTS == (wd.VERSION, wd.WIN, wd.HOP, wf.RATE, mp3_timing.TIMELINE,
+                               ws.COLUMNS, ws.HUE_STEPS, ws.SAT_STEPS)
+
+
+@pytest.mark.skipif(os.environ.get('STRIP_COST') != '1' or not shutil.which('ffmpeg'),
+                    reason='UNKNOWN: the cost of one strip is measured only with STRIP_COST=1 and ffmpeg on PATH')
+def test_the_cost_of_a_strip_for_a_seven_minute_track(client, tmp_path):
+    from tests.test_audio import _add_track
+    ffmpeg = shutil.which('ffmpeg')
+    lib = tmp_path / 'lib'
+    lib.mkdir()
+    noise = ['-f', 'lavfi', '-i', 'anoisesrc=d=420:c=pink:r=44100:a=0.4', '-ac', '2']
+    sources = {
+        'pink-320.mp3': [*noise, '-c:a', 'libmp3lame', '-b:a', '320k'],
+        'tones.flac': ['-f', 'lavfi', '-i', 'sine=f=55:d=420:r=44100', '-f', 'lavfi', '-i', 'sine=f=3000:d=420:r=44100',
+                       '-filter_complex', 'amix=inputs=2', '-ac', '2', '-c:a', 'flac'],
+        'pink-256.m4a': [*noise, '-c:a', 'aac', '-b:a', '256k'],
+    }
+    seconds = []
+    for name, args in sources.items():
+        out = lib / name
+        subprocess.run([ffmpeg, '-nostdin', '-v', 'error', '-y', *args, str(out)],
+                       stdin=subprocess.DEVNULL, check=True)
+        track = _add_track(str(out), out.suffix[1:])
+        start = time.perf_counter()
+        assert ws.make_strip_file(track, str(out)) is True
+        took = time.perf_counter() - start
+        assert len(ws._read_strip(track)[3]) == 2 * ws.COLUMNS
+        print(f'{name}: {took:.2f} s')
+        seconds.append(took)
+    mean = sum(seconds) / len(seconds)
+    print(f'mean {mean:.2f} s, estimate for 4,400 tracks {mean * 2200 / 60:.0f} min')
+    assert mean <= 5.0

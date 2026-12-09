@@ -1,10 +1,16 @@
-"""A list's mini waveform («Κυματομορφή»): about 120 columns of level and colour, made from the stored detail waveform.
+"""A list's mini waveform («Κυματομορφή»): about 120 columns of level and colour.
 
-Nothing is decoded here. The source of a strip is the CMWD v2 file the detail route keeps in the waveform cache
-(`waveform_detail.get_or_compute_detail`, written the first time a deck loads the track); a track without that file has
-no strip. The stored file counts only while it still belongs to the track's audio file: its digest must equal the one the
-file has now (stat and, for an MP3, the lead-in header), exactly as the detail route checks it, so a track whose file is
-away, changed, or whose id was given to another file answers none.
+A strip comes from the analysis phase's strip file (`make_strip_file`, `<id>-strip-v{STRIP_VERSION}.bin` in the waveform
+cache: a 32-byte header and the strip, valid while the audio file keeps the size and modified time it was made from),
+else from the CMWD v2 file the detail route keeps in the waveform cache (`waveform_detail.get_or_compute_detail`,
+written the first time a deck loads the track). Nothing is decoded on the route. The stored detail file counts only
+while it still belongs to the track's audio file: its digest must equal the one the file has now (stat and, for an MP3,
+the lead-in header), exactly as the detail route checks it, so a track whose file is away, changed, or whose id was
+given to another file answers none.
+
+The phase decodes a track once, in memory, keeps only the strip and never writes a detail file. A strip's bytes depend
+on the method as well as the file, but the phase compares only size and modified time: a change to `compact`, to the
+detail analysis or to any value in `STRIP_INPUTS` needs `STRIP_VERSION + 1`.
 
 Each column holds two bytes (so a strip is at most 240 bytes):
   level  the column's RMS on the stored scale (the track's highest peak is 255), mean-square pooled;
@@ -17,6 +23,9 @@ from __future__ import annotations
 
 import base64
 import math
+import os
+import struct
+import tempfile
 from functools import lru_cache
 from pathlib import Path
 
@@ -24,12 +33,21 @@ import numpy as np
 
 from ..config import get_settings
 from . import waveform_detail as wd
-from .waveform import _signature
+from .waveform import RATE, _signature
 
 COLUMNS = 120
 HUE_STEPS = 32
 SAT_STEPS = 7
 MAX_IDS = 300
+STRIP_MAGIC = b'CMWS'
+STRIP_VERSION = 1
+# magic, version, columns, duration, the audio file's size and mtime_ns (signed: a date before 1970 is negative)
+STRIP_HEADER = struct.Struct('<4sHHdQq')
+assert STRIP_HEADER.size == 32
+# Everything a strip's bytes depend on besides the audio file. A change to one of them, to compact() or to
+# waveform_color's analysis needs STRIP_VERSION + 1 (the phase compares only size and mtime), then this tuple.
+STRIP_INPUTS = (2, 40, 40, 44100, 'playback-zero-v1', 120, 32, 7)
+MAX_SECONDS = (wd.MAX_BYTES - wd.HEADER.size) / 5 * wd.HOP / RATE   # about 3 h 23 min: longer, the detail analysis refuses
 
 
 def compact(blob: bytes, columns: int = COLUMNS) -> tuple[float, bytes] | None:
@@ -88,26 +106,122 @@ def _stored(cache_path: str, mtime_ns: int, size: int, digest: bytes) -> tuple[f
     return compact(blob)
 
 
+def ffmpeg() -> str | None:
+    """The decoder the phase uses (tests replace this function)."""
+    return get_settings().ffmpeg
+
+
+def _strip_file(track_id: int) -> Path:
+    """The phase's strip file of the track, beside the detail file (never creates the folder)."""
+    return _cache_file(track_id).parent / f'{track_id}-strip-v{STRIP_VERSION}.bin'
+
+
+def _read_strip(track_id: int) -> tuple[float, int, int, bytes] | None:
+    """(duration, source size, source mtime_ns, strip) of the stored strip file; None when there is none or it is
+    not a whole file of this version. Never cached, so a passing read error is not kept."""
+    file = _strip_file(track_id)
+    try:
+        size = file.stat().st_size        # first: a missing file is never read
+        if not STRIP_HEADER.size <= size <= STRIP_HEADER.size + 2 * COLUMNS:
+            return None
+        raw = file.read_bytes()
+    except OSError:
+        return None
+    if len(raw) < STRIP_HEADER.size:
+        return None
+    magic, version, columns, duration, source_size, source_mtime = STRIP_HEADER.unpack_from(raw)
+    if magic != STRIP_MAGIC or version != STRIP_VERSION or columns > COLUMNS:
+        return None
+    if len(raw) != STRIP_HEADER.size + 2 * columns:
+        return None
+    if columns > 0 and not (math.isfinite(duration) and duration > 0):
+        return None
+    return duration, source_size, source_mtime, raw[STRIP_HEADER.size:]
+
+
+def current(track_id: int, size: int, mtime_ns: int) -> bool:
+    """Whether the track has a strip file made from an audio file of this size and modified time."""
+    found = _read_strip(track_id)
+    return found is not None and (found[1], found[2]) == (size, mtime_ns)
+
+
+def _write_strip(track_id: int, signature: dict, found: tuple[float, bytes] | None) -> None:
+    """Replace the track's strip file atomically; `found` None writes the empty marker (measured, nothing to draw)."""
+    duration, strip = found or (0.0, b'')
+    data = STRIP_HEADER.pack(STRIP_MAGIC, STRIP_VERSION, len(strip) // 2, duration,
+                             signature['size'], signature['mtime_ns']) + strip
+    folder = _strip_file(track_id).parent
+    folder.mkdir(parents=True, exist_ok=True)
+    temp = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=folder, delete=False) as f:
+            temp = f.name
+            f.write(data)
+        os.replace(temp, _strip_file(track_id))
+    finally:
+        if temp and os.path.exists(temp):
+            os.unlink(temp)
+
+
+def make_strip_file(track_id: int, path: str) -> bool:
+    """One track's strip file, on an analysis pool thread. The audio file is only read. True: written for the file as
+    it is now. False: nothing written (no decoder, or the file changed while it was read; the next run tries again).
+    Raises (OSError, ValueError, subprocess errors) when the file cannot be read or decoded: nothing is written."""
+    src = Path(path)
+    signature = _signature(src)
+    lead_in = wd._lead_in(src, signature)
+    digest = wd._digest(signature, lead_in)
+    found = None
+    reused = False
+    detail = _cache_file(track_id)
+    try:
+        if wd.HEADER.size <= detail.stat().st_size <= wd.MAX_BYTES:
+            blob = detail.read_bytes()
+            if wd._valid(blob, digest):
+                found = compact(blob)
+                reused = found is not None
+    except OSError:
+        pass
+    if not reused:
+        binary = ffmpeg()
+        if not binary:
+            return False
+        blob = wd._decode(src, binary, digest, lead_in)   # kept in memory, never written
+        found = compact(blob) if blob else None
+    if _signature(src) != signature:
+        return False
+    _write_strip(track_id, signature, found)
+    return True
+
+
 def strip_for(track_id: int, absolute_path: str | None) -> dict | None:
-    """The track's strip, or None: no stored detail waveform, or one that no longer matches the file as it is.
-    The stored file is looked at first, so a track without one (most of a library) costs one local stat and never
-    touches the music volume."""
+    """The track's strip, or None: the phase's strip file for the file as it is, else the stored detail waveform;
+    None when neither matches the file as it is. The stored files are looked at first, so a track without one costs
+    one or two local stats and never touches the music volume."""
     if not absolute_path:
         return None
+    made = _read_strip(track_id)
     cache = _cache_file(track_id)
     try:
         stat = cache.stat()
+        if not wd.HEADER.size <= stat.st_size <= wd.MAX_BYTES:
+            stat = None
     except OSError:
-        return None
-    if not wd.HEADER.size <= stat.st_size <= wd.MAX_BYTES:
-        return None
-    path = wd._resolve(absolute_path)
+        stat = None
+    if made is None and stat is None:
+        return None                      # nothing stored: one or two local stats, the music volume is never touched
+    path = wd._resolve(absolute_path)    # keep this exact call: a test replaces wd._resolve
     if path is None:
         return None
     try:
         signature = _signature(path)
-        digest = wd._digest(signature, wd._lead_in(path, signature))
-        found = _stored(str(cache), stat.st_mtime_ns, stat.st_size, digest)
+        if made is not None and (made[1], made[2]) == (signature['size'], signature['mtime_ns']):
+            found = (made[0], made[3]) if made[3] else None     # nothing to draw: no fallback to the detail file
+        elif stat is None:
+            return None
+        else:
+            digest = wd._digest(signature, wd._lead_in(path, signature))
+            found = _stored(str(cache), stat.st_mtime_ns, stat.st_size, digest)
     except OSError:
         return None
     if found is None:
