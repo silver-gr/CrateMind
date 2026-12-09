@@ -9,6 +9,7 @@ import { useCapabilities } from "../../lib/capabilities";
 import { usePref } from "../../lib/prefs";
 import { toggleMainCrate } from "../../lib/dashboardStart";
 import { crateDeleteLabel, crateMenuEntries, focusCrateDelete } from "../../lib/menus/crateMenu";
+import { exportForRekordbox } from "../../lib/rekordboxExport";
 import { AnalyzeBpmDialog } from "../AnalyzeBpmDialog";
 import { ActionContextMenu } from "../ui/context-menu";
 import { GlassCard } from "../ui/GlassCard";
@@ -149,6 +150,7 @@ export default function LibraryCrates({
       toggleMain: crate => setMainCrateId(toggleMainCrate(mainCrateId, crate.id)),
       edit: openEdit,
       analyze: canAnalyze ? openAnalyze : undefined,
+      exportRekordbox: crate => void exportForRekordbox({ crate_ids: [crate.id] }),
       remove: focusCrateDelete,
     }),
   };

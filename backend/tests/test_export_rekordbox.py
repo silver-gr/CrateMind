@@ -33,7 +33,7 @@ def _library(tmp_path: Path) -> dict:
         s.add_all([
             Track(id=1, absolute_path=str(greek), file_name=GREEK_FILE, extension=".mp3", artist="Άλφα & Ωμέγα",
                   title="Νύχτα <1>", album="Δίσκος", genre="Psytrance", file_size=32, duration=420.0,
-                  bitrate=320, sample_rate=44100, bpm=145.0, key_text="8A", play_count=3),
+                  bitrate=320_000, sample_rate=44100, bpm=145.0, key_text="8A", play_count=3),
             Track(id=2, absolute_path=str(plain), file_name="plain.wav", extension=".wav", artist="List",
                   title="Two Tempos", duration=60.0, bpm=145.0, key_analyzed="F# minor"),
             Track(id=3, absolute_path=str(lib / "gone.flac"), file_name="gone.flac", extension=".flac",

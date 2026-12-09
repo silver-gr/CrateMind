@@ -1,5 +1,6 @@
 import { CheckCircle2, Copy, Download, ListMusic, Pencil, Play, Trash2, X } from "../icons";
 import { MIX_COPY } from "../transitions/copy";
+import { REKORDBOX_ALL_SETS, REKORDBOX_LABEL } from "../rekordboxExport";
 import { SEPARATOR, tidy, type MenuEntry } from "./entries";
 
 export const SET_EXPORTS = [
@@ -23,6 +24,8 @@ export interface SetMenuActions {
   mix?: { running: boolean; disabled: boolean; toggle(): void };
   markPlayed?: { disabled: boolean; run(): void };
   exportAs(fmt: SetExportFormat): void;
+  /** «Rekordbox (XML)»: this set, or with `all` every set, as one rekordbox.xml. */
+  exportRekordbox(all: boolean): void;
   duplicate(): void;
   /** Opens «Μετονομασία set». */
   rename(): void;
@@ -44,9 +47,14 @@ export function setMenuEntries(a: SetMenuActions): MenuEntry[] {
     SEPARATOR,
     {
       type: "sub", icon: Download, label: "Εξαγωγή", disabled: busy,
-      entries: SET_EXPORTS.map(({ fmt, label }): MenuEntry => ({
-        type: "item", label: fmt === "json-backup" ? "JSON (metadata συλλογής)" : label, onSelect: () => a.exportAs(fmt),
-      })),
+      entries: [
+        ...SET_EXPORTS.map(({ fmt, label }): MenuEntry => ({
+          type: "item", label: fmt === "json-backup" ? "JSON (metadata συλλογής)" : label, onSelect: () => a.exportAs(fmt),
+        })),
+        SEPARATOR,
+        { type: "item", label: REKORDBOX_LABEL, onSelect: () => a.exportRekordbox(false) },
+        { type: "item", label: REKORDBOX_ALL_SETS, onSelect: () => a.exportRekordbox(true) },
+      ],
     },
     { type: "item", icon: Pencil, label: "Μετονομασία…", disabled: busy, onSelect: a.rename },
     { type: "item", icon: Copy, label: "Δημιουργία αντιγράφου", disabled: busy, onSelect: a.duplicate },

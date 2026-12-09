@@ -21,6 +21,7 @@ import type { DJSet, SoundCloudTrackDetail, Track } from "../types";
 import { useSetTrackAddition } from "../useSetTrackAddition";
 import { mapMenu, type MaybeEntry, type MenuEntry, type MenuSource } from "./entries";
 import { deckMenuEntries, type DeckControls } from "./deckMenu";
+import { exportForRekordbox } from "../rekordboxExport";
 import { selectionMenuEntries, trackLine, trackMenuEntries, type TrackMenuContext } from "./trackMenu";
 
 /**
@@ -170,6 +171,7 @@ export function useTrackMenu(options: TrackMenuOptions): {
         } : undefined,
         copy: text => void copyText(text),
         bulkEdit: o.bulkEdit,
+        exportRekordbox: tracks => void exportForRekordbox({ track_ids: tracks.map(track => track.id) }),
         clearSelection: o.clearSelection,
         remove: o.remove,
       };

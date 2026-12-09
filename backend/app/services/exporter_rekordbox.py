@@ -351,7 +351,8 @@ def build(session: Session, playlists: list[tuple[str, list[Track]]], names: exp
             "Size": str(t.file_size or 0), "TotalTime": str(int(t.duration or 0)),
             "DiscNumber": "0", "TrackNumber": "0", "Year": str(t.year or 0),
             "AverageBpm": _bpm_text(tempo) if tempo else "0.00", "DateAdded": added,
-            "BitRate": str(t.bitrate or 0), "SampleRate": str(t.sample_rate or 0),
+            "BitRate": str(round((t.bitrate or 0) / 1000)),  # stored in bit/s (ffprobe), Rekordbox reads kbit/s
+            "SampleRate": str(t.sample_rate or 0),
             "Comments": _text(comment or t.comment), "PlayCount": str(t.play_count or 0), "Rating": "0",
             "Location": location(path), "Remixer": "", "Tonality": tonality(shown_key(t).key),
             "Label": _text(t.label), "Mix": "",

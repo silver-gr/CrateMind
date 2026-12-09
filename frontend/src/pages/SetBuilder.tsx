@@ -4,6 +4,7 @@ import { motion } from "motion/react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { announceExport } from "../lib/exportDone";
+import { exportForRekordbox } from "../lib/rekordboxExport";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../components/ui/dialog";
 import { Input } from "../components/ui/input";
 import { SearchField } from "../components/ui/SearchField";
@@ -847,6 +848,7 @@ export default function SetBuilder() {
     mix: { running: setMix !== "idle", disabled: mixDisabled, toggle: toggleSetMix },
     markPlayed: { disabled: setId === null, run: () => void markPlayed() },
     exportAs: fmt => void doExport(fmt),
+    exportRekordbox: all => { if (all) void exportForRekordbox({ all_sets: true }); else if (setId !== null) void exportForRekordbox({ set_ids: [setId] }); },
     duplicate: () => void duplicateSet(),
     rename: () => { if (setId !== null) setRenaming({ id: setId, title: sets.find(set => set.id === setId)?.title ?? "" }); },
     remove: requestDelete,
