@@ -656,6 +656,12 @@ def test_restore_is_refused_while_work_is_running(tmp_path, monkeypatch):
         with monkeypatch.context() as patch:  # a set video under way («Πακέτο για YouTube»)
             patch.setattr(route.set_video, "rendering", lambda: True)
             assert refused(route.BUSY_VIDEO)
+        with monkeypatch.context() as patch:  # a set copied to a folder
+            patch.setattr(route.gig_copy, "running", lambda: True)
+            assert refused(route.BUSY_GIG_COPY)
+        with monkeypatch.context() as patch:  # «Αντίγραφο μουσικής» copying or checking
+            patch.setattr(route.music_mirror, "_running", lambda: True)
+            assert refused(route.BUSY_MUSIC_COPY)
         assert client.post(f"/api/backups/{old.name}/restore").status_code == 200
 
 
