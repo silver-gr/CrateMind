@@ -58,6 +58,7 @@ import {
 import { RATING_HINTS_HELP } from "../lib/ratingHints";
 import { getPref, setPref, usePref } from "../lib/prefs";
 import { setCrossfaderCurve, setStartPitchRange } from "../lib/mixer";
+import { FilterFxSettings } from "../components/FilterFxSettings";
 import { setPurePlay } from "../lib/audio/stretchDeck";
 import { PURE_PLAY_HELP, PURE_PLAY_LABEL, PURE_PLAY_LATER } from "../lib/purePlayText";
 import { preferenceStorage } from "../lib/preferenceStorage";
@@ -597,6 +598,7 @@ export default function Settings() {
                   options={[{ value: "smooth", label: "Ομαλό" }, { value: "cut", label: "Απότομο" }, { value: "off", label: "Ανενεργό" }]}
                 />
               </SettingRow>
+              <FilterFxSettings />
               <SettingRow
                 label="Εύρος pitch fader"
                 help="Το εύρος με το οποίο ξεκινά κάθε deck. Το κουμπί εύρους του controller το αλλάζει ανά deck όπως πριν."

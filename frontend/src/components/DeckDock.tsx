@@ -7,6 +7,7 @@ import { Hint, Tip } from "./ui/tooltip";
 import { Slider } from "./ui/slider";
 import { VuMeter } from "./ui/VuMeter";
 import { usePref } from "../lib/prefs";
+import { FILTER_FX_ARIA, FILTER_FX_KNOB, filterFxChoice } from "../lib/filterFx";
 import { watchMixerShape } from "../lib/seeThrough";
 import { useDeckView } from "../lib/deckView";
 import { quantizeLabel } from "../lib/quantize";
@@ -50,6 +51,9 @@ const deckColour = (deck: DeckId) => ({ "--deck": deck === "A" ? "var(--cm-deck-
  */
 function KnobColumn({ deck, area }: { deck: DeckId; area: string }) {
   const fx = useDeckFx(deck);
+  // «FILTER με εφέ» (Settings › Decks › «Mixer»): the knob's name says which effect comes in with it. The pill stays the filter's.
+  const [filterFxPref] = usePref(deck === "A" ? "filterFxA" : "filterFxB");
+  const filterFx = filterFxChoice(filterFxPref);
   // The names are 10 px in the row's old 13 px line, so «FILTER» sits inside the 46 px column and no row moves.
   const label = "-mt-[3px] -mb-px text-legend leading-[13px] [@container(max-height:130px)]:hidden";
   return (
@@ -59,7 +63,7 @@ function KnobColumn({ deck, area }: { deck: DeckId; area: string }) {
       <Knob label="HIGH" controlId={KNOB_ID.eq(deck, "hi")} value={fx.eq.hi} valueText={eqText} labelClassName={label} onChange={v => setDeckEq(deck, "hi", v)} />
       <Knob label="MID" controlId={KNOB_ID.eq(deck, "mid")} value={fx.eq.mid} valueText={eqText} labelClassName={label} onChange={v => setDeckEq(deck, "mid", v)} />
       <Knob label="LOW" controlId={KNOB_ID.eq(deck, "lo")} value={fx.eq.lo} valueText={lowText} labelClassName={label} onChange={v => setDeckEq(deck, "lo", v)} />
-      <Knob label="FILTER" controlId={KNOB_ID.filter(deck)} value={fx.filter} valueText={filterText} labelClassName={label} onChange={v => setDeckFilter(deck, v)} />
+      <Knob label={FILTER_FX_KNOB[filterFx]} ariaLabel={FILTER_FX_ARIA[filterFx]} controlId={KNOB_ID.filter(deck)} value={fx.filter} valueText={filterText} labelClassName={label} onChange={v => setDeckFilter(deck, v)} />
     </div>
   );
 }

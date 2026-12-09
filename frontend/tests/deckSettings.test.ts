@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import {
   CUT_TRAVEL, NEUTRAL_FX, PITCH_RANGE, crossfaderGain, cycleRange, deckGain, getMixer, mixCentreRoom, resetDeckTone, resetMixer, setDeckEq, setDeckFilter,
-  setCrossfaderCurve, setDeckKeylock, setDeckPitch, setDeckRangePitch, setDeckTrim, setMixerVolume, setStartPitchRange, type MixerState,
+  setCrossfaderCurve, setDeckKeylock, setDeckPitch, setDeckRangePitch, setDeckTrim, setMixerVolume, setStartPitchRange, subscribeMixer, type MixerState,
 } from "../src/lib/mixer";
 import { afterLoad, loadStartSeconds, resetsOnLoad, seekWhenLoaded } from "../src/lib/loadSettings";
 import { buildBeatGrid, type BeatGrid } from "../src/lib/beatGrid";
@@ -346,8 +346,39 @@ describe("«Σημείο εκκίνησης στη φόρτωση»", () => {
   });
 });
 
+describe("«FILTER με εφέ»", () => {
+  test("is off on both decks by default", () => {
+    expect(DEFAULT_PREFS.filterFxA).toBe("none");
+    expect(DEFAULT_PREFS.filterFxB).toBe("none");
+  });
+
+  test("subscribeMixer hears a mixer change until it is removed", () => {
+    expect(typeof subscribeMixer).toBe("function");
+    let heard = 0;
+    const off = subscribeMixer(() => { heard += 1; });
+    setDeckFilter("A", 0.2);
+    expect(heard).toBeGreaterThan(0);
+    off();
+    const before = heard;
+    setDeckFilter("A", 0.4);
+    expect(heard).toBe(before);
+    resetMixer();
+  });
+
+  test("the host follows the knob only after a poll and on mixer changes, never from follow(), and does nothing when off", () => {
+    const host = read("../src/lib/fxRackHost.ts");
+    expect(host).toContain('if (choice === "none" && !unit.ff) return;');
+    const start = host.indexOf("function follow(unit: Unit)");
+    const end = host.indexOf("function releaseFf");
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    expect(host.slice(start, end)).not.toContain("followFilter(");
+    expect(host).toContain("if (!units[deck].failed) { pollUnit(units[deck]); followFilter(units[deck]); }");
+  });
+});
+
 test("the section search finds every new row in «Decks»", () => {
-  for (const q of ["crossfader", "απότομο", "εύρος pitch", "μηδενισμός", "σημείο εκκίνησης", "πρώτο beat"]) {
+  for (const q of ["crossfader", "απότομο", "εύρος pitch", "μηδενισμός", "σημείο εκκίνησης", "πρώτο beat", "filter με εφέ"]) {
     expect(matchSettingsSections(SETTINGS_SECTIONS, q).map(section => section.id), q).toContain("decks");
   }
 });

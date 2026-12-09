@@ -49,6 +49,8 @@ const subscribe = (listener: () => void) => {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
 };
+/** For a host that reads the mixer imperatively (lib/fxRackHost.ts, «FILTER με εφέ»). */
+export const subscribeMixer = subscribe;
 export const useMixer = () => useSyncExternalStore(subscribe, getMixer, getMixer);
 export const useMidiConnected = () => useSyncExternalStore(subscribe, () => state.midiConnected, () => state.midiConnected);
 /** Immutable slice, replaced only when that deck's fx change. */
