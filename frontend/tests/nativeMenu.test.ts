@@ -34,7 +34,7 @@ describe("native «Οθόνες» menu", () => {
   });
 
   test("the profile's views of «Αρχεία» follow «Αρχεία», by their old addresses and full names", () => {
-    expect(menuScreens(groups, libraryViews("dj")).slice(1, 10)).toEqual([
+    expect(menuScreens(groups, libraryViews("dj")).slice(1, 11)).toEqual([
       { route: "library", label: "Αρχεία" },
       { route: "energy-maps", label: "Χάρτες ενέργειας" },
       { route: "key-harmony", label: "Αρμονία" },
@@ -44,14 +44,16 @@ describe("native «Οθόνες» menu", () => {
       { route: "dj-stats", label: "Στατιστικά DJ" },
       { route: "names", label: "Καθαρισμός ονομάτων" },
       { route: "duplicates", label: "Διπλότυπα" },
+      { route: "replace-list", label: "Λίστα αντικατάστασης" },
     ]);
-    expect(menuScreens(groups, libraryViews("therapy")).slice(1, 7)).toEqual([
+    expect(menuScreens(groups, libraryViews("therapy")).slice(1, 8)).toEqual([
       { route: "library", label: "Αρχεία" },
       { route: "energy-maps", label: "Χάρτης συναισθήματος" },
       { route: "tag-cloud", label: "Ετικέτες" },
       { route: "sound-families", label: "Οικογένειες ήχου" },
       { route: "names", label: "Καθαρισμός ονομάτων" },
       { route: "duplicates", label: "Διπλότυπα" },
+      { route: "replace-list", label: "Λίστα αντικατάστασης" },
     ]);
     // Without «Αρχεία» in the list there is nothing for them to follow.
     expect(menuScreens([], libraryViews("dj")).map(s => s.route)).toEqual(["artists", "history", "glossary"]);
