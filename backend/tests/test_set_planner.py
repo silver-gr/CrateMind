@@ -229,3 +229,17 @@ def test_status_prior_is_read_from_the_recommender():
     assert set_planner._status_points("weapon") > set_planner._status_points("approved") > 0
     assert set_planner._status_points("unknown") == 0
     assert recommender.key_fit("8a", "8a")[0] == set_planner._KEY[set_planner._CAM_INDEX["8a"], set_planner._CAM_INDEX["8a"]]
+
+
+def test_the_tempo_turns_towards_the_end_track_in_time(db):
+    """A far end track is reached: the plan leaves the start's tempo early enough, never more than one step a time."""
+    start = _track(db, "start", bpm=140.0, personal_status="weapon")
+    end = _track(db, "end", bpm=160.0)
+    for n in range(12):  # a crowd of strong tracks at the start's tempo that would hold a greedy plan there
+        _track(db, f"stay{n}", bpm=140.0, personal_status="weapon")
+    for bpm in range(141, 160):
+        _track(db, f"ramp{bpm}", bpm=float(bpm))
+    result = plan(db, PlanOptions(start.id, end_track_id=end.id, track_count=10, bpm_drift=None))
+    bpms = [r["bpm"] for r in result["rows"]]
+    assert _ids(result)[-1] == end.id and not result["summary"]["short"]
+    assert all(abs(b - a) / a <= set_planner.STEP_LIMIT + 1e-9 for a, b in zip(bpms, bpms[1:]))

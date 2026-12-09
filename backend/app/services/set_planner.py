@@ -47,8 +47,8 @@ STEADY_DEFAULT_BAND = 3
 STEP_LIMIT = 0.04
 # A track without a duration counts as this long in a set measured in minutes.
 FALLBACK_SECONDS = 420.0
-MAX_TRACKS = 60
-MAX_MINUTES = 360
+MAX_TRACKS = 80
+MAX_MINUTES = 600
 RECENT_DAYS = 30  # the recommender's own "played recently" window (build_context's default)
 _ENERGY_BANDS = len(BAND_VALUES["energy"])
 
@@ -374,6 +374,30 @@ def _reaches_end(lib: _Library, end: int) -> np.ndarray:
     return ok
 
 
+def _hops_to_end(lib: _Library, end: int) -> np.ndarray:
+    """For every track, the fewest steps (each at most STEP_LIMIT, at the folded tempo) from its tempo to the end
+    track's over the tempos the library can place; inf where no path exists. Counted on the distinct tempos,
+    so it ignores which tracks a plan has already used: a plan can still be cut short, and says so."""
+    values = np.unique(np.append(lib.bpm[lib.eligible], lib.bpm[end]))
+    n = len(values)
+    step = np.zeros((n, n), dtype=bool)  # step[i, j]: from tempo i to tempo j is one allowed step
+    for i, v in enumerate(values):
+        step[i] = np.abs(_fold_all(values, v) - v) / v <= STEP_LIMIT + 1e-9
+    hops = np.full(n, np.inf)
+    hops[int(np.searchsorted(values, lib.bpm[end]))] = 0
+    frontier = hops == 0
+    for d in range(1, n + 1):
+        nxt = ~np.isfinite(hops) & step[:, frontier].any(axis=1)
+        if not nxt.any():
+            break
+        hops[nxt] = d
+        frontier = nxt
+    out = np.full(len(lib.bpm), np.inf)
+    known = ~np.isnan(lib.bpm)
+    out[known] = hops[np.searchsorted(values, lib.bpm[known])]
+    return out
+
+
 def plan(session: Session, opts: PlanOptions) -> dict:
     """The planned set: its rows with every transition's reasons, the arc, and a summary. Reads only."""
     started = time.perf_counter()
@@ -414,6 +438,18 @@ def plan(session: Session, opts: PlanOptions) -> dict:
     count = opts.track_count
     end_seconds = float(lib.seconds[end]) if end is not None else 0.0
     into_end = _reaches_end(lib, end) if end is not None else None
+    end_hops = _hops_to_end(lib, end) if end is not None else None
+    usual_seconds = float(np.median(lib.seconds[lib.eligible])) if lib.eligible.any() else FALLBACK_SECONDS
+
+    def reachable(state: _State) -> np.ndarray:
+        """Tracks from which the end track's tempo can still be reached in the steps left (`_hops_to_end`; in
+        minutes, the steps left are counted with the library's usual track length, rounded down)."""
+        if count is not None:
+            steps = count - 1 - len(state.path)
+        else:
+            left = target_seconds - state.elapsed - lib.seconds - end_seconds
+            steps = 1 + np.maximum(0, np.floor(left / usual_seconds))
+        return end_hops <= steps
 
     def share(state: _State) -> float:
         if count is not None:
@@ -432,6 +468,8 @@ def plan(session: Session, opts: PlanOptions) -> dict:
             stats["states"] += 1
             band = arc_band(opts.arc, share(state), start_band)
             mask = _step_mask(lib, state, lo, hi)
+            if end is not None:
+                mask &= reachable(state)
             if count is not None:
                 penult = end is not None and len(state.path) + 2 == count
                 groups = [(mask & into_end, True)] if penult else [(mask, False)]
