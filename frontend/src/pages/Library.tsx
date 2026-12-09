@@ -1259,7 +1259,7 @@ export default function Library() {
         fallbackFocus={() => inspectorRef.current}
       >
         <SimilarSoundPanel seed={selected?.track ?? null} onOpen={selectFromUser}
-          onDeck={(deck, id) => { api.getTrack(id).then(d => loadOnDeck(deck, d.track)).catch(() => toast.error("Το track δεν φορτώθηκε")); }}
+          onDeck={(deck, id) => { api.getTrack(id).then(d => loadOnDeck(deck, d.track)).catch(() => toast.error("Το κομμάτι δεν φορτώθηκε")); }}
           onPlay={id => { api.getTrack(id).then(d => play(d.track)).catch(() => toast.error("Αδυναμία αναπαραγωγής")); }} />
       </LibraryDrawer>
       </div>

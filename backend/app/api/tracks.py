@@ -411,11 +411,12 @@ def get_similar(track_id: int, limit: int = Query(12, ge=1, le=50), session: Ses
     """«Παρόμοιος ήχος»: the present tracks whose sound (timbre and groove) is nearest to this one's, nearest first
     (services/sound_similarity.py). Read-only. `measured` is false while the track has no sound vector to compare;
     `unmeasurable` is true when the analysis measured it and found nothing to measure (silence, under 8 s), which no
-    further run changes; `library_measured` counts the tracks that can be compared."""
+    further run changes; `missing` is true when the track's file is missing (the analysis never reads it, so a run
+    cannot help); `library_measured` counts the tracks that can be compared."""
     from ..services import sound_features, sound_similarity
     from ..services.recommender import artist_genre, shown_key, track_style
 
-    _cue_track(session, track_id)
+    seed = _cue_track(session, track_id)
     space = sound_similarity.space(session)          # one snapshot for the list and the count
     found = sound_similarity.neighbours(session, track_id, limit=limit, sp=space)
     unmeasurable = found is None and session.exec(select(TrackSound.id).where(
@@ -441,7 +442,7 @@ def get_similar(track_id: int, limit: int = Query(12, ge=1, le=50), session: Ses
     from ..services.canonical_library import overlay
     overlay(items, session)
     return {"track_id": track_id, "measured": found is not None, "unmeasurable": unmeasurable,
-            "library_measured": 0 if space is None else len(space.ids), "items": items}
+            "missing": bool(seed.missing), "library_measured": 0 if space is None else len(space.ids), "items": items}
 
 
 class BpmOctave(BaseModel):

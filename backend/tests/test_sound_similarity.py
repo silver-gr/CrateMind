@@ -158,12 +158,19 @@ def test_similar_route(client):
     assert {"title", "artist", "bpm", "key", "key_uncertain", "style", "personal_status", "percentile", "timbre",
             "groove"} <= set(body["items"][0])
     assert client.get(f"/api/tracks/{plain.id}/similar").json() == {
-        "track_id": plain.id, "measured": False, "unmeasurable": False, "library_measured": 3, "items": []}
+        "track_id": plain.id, "measured": False, "unmeasurable": False, "missing": False, "library_measured": 3,
+        "items": []}
     with Session(get_engine()) as session:                  # measured, nothing to measure: no run changes it
         session.add(TrackSound(track_id=plain.id, method=sf.METHOD, vector=None))
         session.commit()
     assert client.get(f"/api/tracks/{plain.id}/similar").json() == {
-        "track_id": plain.id, "measured": False, "unmeasurable": True, "library_measured": 3, "items": []}
+        "track_id": plain.id, "measured": False, "unmeasurable": True, "missing": False, "library_measured": 3,
+        "items": []}
+    with Session(get_engine()) as session:                  # a missing file is never compared: say so, not "run it"
+        session.get(Track, ids["twin"]).missing = True
+        session.commit()
+    gone = client.get(f"/api/tracks/{ids['twin']}/similar").json()
+    assert gone["measured"] is False and gone["missing"] is True and gone["library_measured"] == 2
     assert client.get("/api/tracks/999999/similar").status_code == 404
     assert client.get(f"/api/tracks/{ids['seed']}/similar?limit=0").status_code == 422
 
@@ -272,6 +279,31 @@ def test_a_vector_that_is_not_finite_is_never_read(db):
     assert [n["track_id"] for n in near] == [ids["twin"], ids["far"]]
     assert all(np.isfinite(n["similarity"]) and np.isfinite(n["percentile"]) for n in near)
     assert ss.neighbours(db, broken.id) is None
+
+
+def test_a_track_without_a_groove_is_ranked_on_the_same_scale():
+    """A track without a BPM counts as the library's average groove beside a seed that has one, never as timbre alone:
+    a timbre-only cosine runs higher, which put the one such track of the owner's library into 329 of 4,364 lists."""
+    sp = ss.Space(
+        ids=np.array([1, 2, 3]),
+        timbre=np.array([[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.9, 0.3, 0.0]]),
+        groove=np.array([[1.0, 0.0], [0.0, 0.0], [0.8, 0.2]]),
+        known=np.array([True, False, True]),
+        row={1: 0, 2: 1, 3: 2},
+    )
+    whole, timbre, groove = ss.similarities(sp, 1)
+    assert whole[1] == pytest.approx(1 / np.sqrt(2))          # the seed's full vector against [timbre, 0]
+    assert whole[2] > whole[1]                                  # the groove that agrees wins over no groove at all
+    assert timbre[1] == pytest.approx(1.0) and np.isnan(groove[1])
+    whole, _, groove = ss.similarities(sp, 2)                   # a seed without a groove: timbre alone, every row
+    assert whole[2] == pytest.approx(0.9 / np.sqrt(0.9))
+    assert np.isnan(groove).sum() == 3
+
+
+def test_the_analysis_rate_is_the_rate_the_features_assume():
+    """decode_audio resamples to audio_analysis.SAMPLE_RATE; the frame rate, band edges and groove fold assume
+    sound_features.SAMPLE_RATE."""
+    assert sf.SAMPLE_RATE == aa.SAMPLE_RATE
 
 
 def test_the_shares_are_floored_never_rounded_up():

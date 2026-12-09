@@ -25,8 +25,8 @@ test("the closeness never rounds up and never claims the whole library", () => {
 test("an empty answer says why, in Greek", () => {
   const base: SimilarSoundResult = { track_id: 1, measured: false, library_measured: 0, items: [] };
   expect(emptySimilarText(base)?.title).toBe("Δεν έχει μετρηθεί ακόμη ο ήχος");
-  expect(emptySimilarText({ ...base, library_measured: 40 })?.title).toBe("Ο ήχος αυτού του track δεν έχει μετρηθεί");
-  expect(emptySimilarText({ ...base, measured: true, library_measured: 40 })?.title).toBe("Κανένα άλλο track");
+  expect(emptySimilarText({ ...base, library_measured: 40 })?.title).toBe("Ο ήχος αυτού του κομματιού δεν έχει μετρηθεί");
+  expect(emptySimilarText({ ...base, measured: true, library_measured: 40 })?.title).toBe("Κανένα άλλο κομμάτι");
   expect(emptySimilarText({ ...base, measured: true, library_measured: 40, items: [{
     track_id: 2, similarity: 0.9, percentile: 99, timbre: 99, groove: 80 }] })).toBeNull();
   for (const text of [emptySimilarText(base), emptySimilarText({ ...base, library_measured: 40 })]) {
@@ -34,9 +34,13 @@ test("an empty answer says why, in Greek", () => {
   }
   // Measured with nothing to measure: no run changes it, so it never sends the DJ to run the analysis again.
   const silent = emptySimilarText({ ...base, unmeasurable: true, library_measured: 40 });
-  expect(silent?.title).toBe("Ο ήχος αυτού του track δεν μετριέται");
+  expect(silent?.title).toBe("Ο ήχος αυτού του κομματιού δεν μετριέται");
   expect(silent?.body).not.toContain("μόνο νέα");
-  expect(emptySimilarText({ ...base, unmeasurable: true })?.title).toBe("Ο ήχος αυτού του track δεν μετριέται");
+  expect(emptySimilarText({ ...base, unmeasurable: true })?.title).toBe("Ο ήχος αυτού του κομματιού δεν μετριέται");
+  // A missing file: the analysis never reads it, so the panel never sends the DJ to run it.
+  const gone = emptySimilarText({ ...base, missing: true, library_measured: 40 });
+  expect(gone?.title).toBe("Το αρχείο αυτού του κομματιού λείπει");
+  expect(gone?.body).not.toContain("μόνο νέα");
 });
 
 test("the job end names the sounds the analysis measured, from the worker's own words", async () => {
@@ -60,7 +64,7 @@ test("the panel keeps the last track while the next one loads and follows analys
 
 test("the panel asks for a track before it has one", () => {
   const html = renderToStaticMarkup(<SimilarSoundPanel seed={null} onOpen={() => {}} onDeck={() => {}} onPlay={() => {}} />);
-  expect(html).toContain("Διάλεξε track");
+  expect(html).toContain("Διάλεξε κομμάτι");
 });
 
 test("the track card and the Library carry the «Παρόμοιος ήχος» drawer in both profiles", () => {

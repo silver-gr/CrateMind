@@ -41,7 +41,7 @@ export default function SimilarSoundPanel({ seed, onOpen, onDeck, onPlay }: {
   const [failed, setFailed] = useState(false);
   const [keyFormat] = usePref("keyFormat");
   // The Library's selection is null while the next track loads: keep the last track meanwhile, as Flow Finder does,
-  // so the drawer never flashes «Διάλεξε track» on a click.
+  // so the drawer never flashes «Διάλεξε κομμάτι» on a click.
   const [shown, setShown] = useState<Track | null>(seed);
   if (seed && seed !== shown) setShown(seed);
   const seedId = shown?.id;
@@ -77,7 +77,7 @@ export default function SimilarSoundPanel({ seed, onOpen, onDeck, onPlay }: {
   if (!shown) {
     return (
       <div className="px-5 py-6">
-        <EmptyState icon={Ear} title="Διάλεξε track">Διάλεξε ένα track στον πίνακα για να δεις ποια ακούγονται παρόμοια.</EmptyState>
+        <EmptyState icon={Ear} title="Διάλεξε κομμάτι">Διάλεξε ένα κομμάτι στον πίνακα για να δεις ποια ακούγονται παρόμοια.</EmptyState>
       </div>
     );
   }

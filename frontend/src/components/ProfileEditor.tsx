@@ -356,7 +356,7 @@ export default function ProfileEditor({
           );
           // «Παρόμοιος ήχος» (both profiles): the drawer of the tracks that sound like this one.
           const soundButton = similarSound && (
-            <Tip text="Παρόμοιος ήχος: tracks που ακούγονται σαν αυτό">
+            <Tip text="Παρόμοιος ήχος: κομμάτια που ακούγονται σαν αυτό">
               <Button ref={similarSound.buttonRef} type="button" size={therapy ? "icon-sm" : "icon-xs"} variant="outline" aria-label="Παρόμοιος ήχος"
                 aria-expanded={similarSound.open} aria-controls={similarSound.controls} onClick={similarSound.onToggle}
                 className={cn("text-cm-cyan aria-expanded:border-cm-cyan/50 aria-expanded:bg-cm-cyan/15", !therapy && "w-full")}>

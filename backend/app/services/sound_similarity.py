@@ -2,8 +2,9 @@
 
 Every stored vector of the current method (sound_features.METHOD) of a present track is z-scored per dimension
 over the library (the spread floored at STD_FLOOR), each block is scaled so that it weighs BLOCK_WEIGHTS[block]
-whatever its number of dimensions, and two tracks are compared by the cosine of their scaled vectors. The groove
-block counts only between two tracks whose groove is known (a BPM); otherwise the timbre alone decides.
+whatever its number of dimensions, and two tracks are compared by the cosine of their scaled vectors. A track
+whose groove is unknown (no BPM) has a zero groove part, the library's average; a seed without a groove is compared
+on timbre alone (see `similarities`).
 
 A neighbour's `percentile` is the share of the library farther from the seed than it (100: nothing closer than
 it). `timbre` and `groove` are the same share for each block alone, so the list can say which part is alike.
@@ -113,16 +114,20 @@ def _cos(a: np.ndarray, rows: np.ndarray) -> np.ndarray:
 
 def similarities(sp: Space, track_id: int) -> Optional[tuple[np.ndarray, np.ndarray, np.ndarray]]:
     """(whole, timbre, groove) cosine of every row with the seed; None when the seed has no vector.
-    The groove column is NaN where either side's groove is unknown."""
+    The groove column is NaN where either side's groove is unknown.
+
+    Every row of `whole` is on one scale. A seed with a groove is compared on timbre and groove with every row, and a
+    row without a groove counts as the library's average groove (its z-scored groove part is zero), never as timbre
+    alone: a timbre-only cosine runs higher (the groove part only adds norm), which lifted the tracks without a BPM
+    into almost every list. A seed without a groove is compared on timbre alone with every row."""
     i = sp.row.get(int(track_id))
     if i is None:
         return None
     both = sp.known & sp.known[i]
-    whole_rows = np.where(both[:, None], np.hstack([sp.timbre, sp.groove]),
-                          np.hstack([sp.timbre, np.zeros_like(sp.groove)]))
-    seed_both = np.hstack([sp.timbre[i], sp.groove[i]])
-    seed_timbre = np.hstack([sp.timbre[i], np.zeros_like(sp.groove[i])])
-    whole = np.where(both, _cos(seed_both, whole_rows), _cos(seed_timbre, whole_rows))
+    if sp.known[i]:
+        whole = _cos(np.hstack([sp.timbre[i], sp.groove[i]]), np.hstack([sp.timbre, sp.groove]))
+    else:
+        whole = _cos(sp.timbre[i], sp.timbre)
     timbre = _cos(sp.timbre[i], sp.timbre)
     groove = np.where(both, _cos(sp.groove[i], sp.groove), np.nan)
     return whole, timbre, groove

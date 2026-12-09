@@ -29,6 +29,8 @@ export interface SimilarSoundResult {
   measured: boolean;
   /** True when the analysis measured the track and found nothing to measure (silence, under 8 s): no run changes it. */
   unmeasurable?: boolean;
+  /** True when the track's file is missing: the analysis never reads it, so no run changes it. */
+  missing?: boolean;
   /** How many tracks of the library can be compared. */
   library_measured: number;
   items: SimilarSoundItem[];
@@ -39,7 +41,7 @@ export const ALIKE_PERCENTILE = 90;
 export const SIMILAR_LIMIT = 12;
 
 export const SIMILAR_TITLE = "Παρόμοιος ήχος";
-export const SIMILAR_HINT = "Tracks με παρόμοιο ηχόχρωμα και groove, πέρα από BPM, key και είδος";
+export const SIMILAR_HINT = "Κομμάτια με παρόμοιο ηχόχρωμα και groove, πέρα από BPM, key και είδος";
 
 /** The parts of the sound the two tracks share, for the row's chips. */
 export function similarReasons(item: Pick<SimilarSoundItem, "timbre" | "groove">): string[] {
@@ -60,13 +62,16 @@ export function emptySimilarText(result: SimilarSoundResult): { title: string; b
   if (result.items.length > 0) return null;
   const run = "Τρέξε «BPM + Key · μόνο νέα» στις Ρυθμίσεις › «Ανάλυση»: μετράει και τον ήχο.";
   if (result.unmeasurable) {
-    return { title: "Ο ήχος αυτού του track δεν μετριέται", body: "Το αρχείο είναι σιωπηλό ή πολύ σύντομο, οπότε δεν έχει ήχο για σύγκριση." };
+    return { title: "Ο ήχος αυτού του κομματιού δεν μετριέται", body: "Το αρχείο είναι σιωπηλό ή πολύ σύντομο, οπότε δεν έχει ήχο για σύγκριση." };
+  }
+  if (!result.measured && result.missing) {
+    return { title: "Το αρχείο αυτού του κομματιού λείπει", body: "Η ανάλυση δεν διαβάζει αρχεία που λείπουν, οπότε δεν μετράει τον ήχο του. Σύνδεσε τον δίσκο του ή φέρε το αρχείο πίσω και κάνε σάρωση." };
   }
   if (result.library_measured < 2) {
-    return { title: "Δεν έχει μετρηθεί ακόμη ο ήχος", body: `Η ανάλυση δεν έχει μετρήσει ακόμη τον ήχο των tracks. ${run}` };
+    return { title: "Δεν έχει μετρηθεί ακόμη ο ήχος", body: `Η ανάλυση δεν έχει μετρήσει ακόμη τον ήχο των κομματιών. ${run}` };
   }
   if (!result.measured) {
-    return { title: "Ο ήχος αυτού του track δεν έχει μετρηθεί", body: `Η ανάλυση δεν το έχει μετρήσει ακόμη. ${run}` };
+    return { title: "Ο ήχος αυτού του κομματιού δεν έχει μετρηθεί", body: `Η ανάλυση δεν το έχει μετρήσει ακόμη. ${run}` };
   }
-  return { title: "Κανένα άλλο track", body: "Δεν βρέθηκε άλλο track με μετρημένο ήχο για σύγκριση." };
+  return { title: "Κανένα άλλο κομμάτι", body: "Δεν βρέθηκε άλλο κομμάτι με μετρημένο ήχο για σύγκριση." };
 }
