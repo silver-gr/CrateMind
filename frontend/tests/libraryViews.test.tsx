@@ -82,14 +82,14 @@ test("the switcher is a ChoiceSwitch: «Tracks», then the profile's views, each
   const html = renderToStaticMarkup(<LibraryViewSwitch value="key" profile="dj" onChange={() => {}} />);
   expect(html).toContain('data-slot="choice-switch"');
   expect(html).toContain('aria-label="Προβολή συλλογής"');
-  expect(html.match(/<button/g)).toHaveLength(7);
+  expect(html.match(/<button/g)).toHaveLength(8);
   expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
   // The caption is what shows; the full name is the option's accessible name, with no tooltip (as the nav bar's captions).
   expect(html).not.toContain("title=");
   expect(html).toContain('<span aria-hidden="true">Δομή</span><span class="sr-only">Δομή και φράσεις</span>');
   expect(html.indexOf("Tracks")).toBeLessThan(html.indexOf("Ενέργεια"));
   const therapy = renderToStaticMarkup(<LibraryViewSwitch value="table" profile="therapy" onChange={() => {}} />);
-  expect(therapy.match(/<button/g)).toHaveLength(6);
+  expect(therapy.match(/<button/g)).toHaveLength(7);
   expect(therapy).toContain('<span aria-hidden="true">Συναίσθημα</span><span class="sr-only">Χάρτης συναισθήματος</span>');
   expect(therapy).not.toContain("Δομή και φράσεις");
   const source = read("../src/components/library/LibraryViewSwitch.tsx");
