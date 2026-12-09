@@ -266,6 +266,7 @@ FOLLOWUP_ROUTES = [{
     "oracle": oracle,
 } for method, path, oracle in (
     ("GET", "/api/history", "backend/tests/test_play_history.py::test_list_orders_pages_and_overlays_tracks"),
+    ("GET", "/api/history/stats", "backend/tests/test_dj_stats.py::test_route_reads_and_writes_nothing"),
     ("POST", "/api/history/plays", "backend/tests/test_play_history.py::test_create_logs_play_and_bumps_stats"),
     ("POST", "/api/history/plays/{play_id}",
      "backend/tests/test_play_history.py::test_update_is_monotonic_and_keeps_counts"),

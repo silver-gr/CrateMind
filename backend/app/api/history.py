@@ -74,6 +74,13 @@ def list_history(before_id: int | None = None, limit: int = Query(500, ge=1, le=
     return {"plays": plays, "has_more": len(rows) > limit}
 
 
+@router.get("/history/stats")
+def history_stats(session: Session = Depends(get_session)):
+    """«Στατιστικά DJ»: what the recorded plays say about the DJ's playing (services/dj_stats.py). Read-only."""
+    from ..services import dj_stats
+    return dj_stats.compute(session)
+
+
 @router.post("/history/plays")
 def create_play(req: PlayCreate, session: Session = Depends(get_session)):
     try:

@@ -1,0 +1,168 @@
+{
+ "about": "Play sessions: backend services/dj_stats.group_sessions and frontend lib/playHistory.ts groupSessions read these cases (sessions oldest first, plays by start then id).",
+ "cases": [
+  {
+   "name": "two decks overlap, a gap of over 30 minutes starts a new session",
+   "plays": [
+    {
+     "id": 1,
+     "start": "2026-11-20T20:00:00Z",
+     "end": "2026-11-20T20:06:00Z",
+     "seconds": 360
+    },
+    {
+     "id": 2,
+     "start": "2026-11-20T20:05:00Z",
+     "end": "2026-11-20T20:12:00Z",
+     "seconds": 420
+    },
+    {
+     "id": 3,
+     "start": "2026-11-20T20:42:30Z",
+     "end": "2026-11-20T20:50:00Z",
+     "seconds": 450
+    },
+    {
+     "id": 4,
+     "start": "2026-11-20T20:50:00Z",
+     "end": "2026-11-20T20:55:00Z",
+     "seconds": 300
+    }
+   ],
+   "sessions": [
+    [
+     1,
+     2
+    ],
+    [
+     3,
+     4
+    ]
+   ]
+  },
+  {
+   "name": "a start exactly 30 minutes after the end stays in the session",
+   "plays": [
+    {
+     "id": 1,
+     "start": "2026-11-20T20:00:00Z",
+     "end": "2026-11-20T20:10:00Z",
+     "seconds": 600
+    },
+    {
+     "id": 2,
+     "start": "2026-11-20T20:40:00Z",
+     "end": "2026-11-20T20:45:00Z",
+     "seconds": 300
+    }
+   ],
+   "sessions": [
+    [
+     1,
+     2
+    ]
+   ]
+  },
+  {
+   "name": "a long play keeps the session open past a shorter one",
+   "plays": [
+    {
+     "id": 1,
+     "start": "2026-11-20T20:00:00Z",
+     "end": "2026-11-20T21:00:00Z",
+     "seconds": 3600
+    },
+    {
+     "id": 2,
+     "start": "2026-11-20T20:05:00Z",
+     "end": "2026-11-20T20:10:00Z",
+     "seconds": 300
+    },
+    {
+     "id": 3,
+     "start": "2026-11-20T21:25:00Z",
+     "end": "2026-11-20T21:30:00Z",
+     "seconds": 300
+    }
+   ],
+   "sessions": [
+    [
+     1,
+     2,
+     3
+    ]
+   ]
+  },
+  {
+   "name": "no recorded end: the start plus the seconds heard; neither: the start alone",
+   "plays": [
+    {
+     "id": 1,
+     "start": "2026-11-20T20:00:00Z",
+     "end": null,
+     "seconds": 1200
+    },
+    {
+     "id": 2,
+     "start": "2026-11-20T20:49:00Z",
+     "end": null,
+     "seconds": null
+    },
+    {
+     "id": 3,
+     "start": "2026-11-20T21:20:00Z",
+     "end": null,
+     "seconds": 60
+    },
+    {
+     "id": 4,
+     "start": "2026-11-20T21:51:30Z",
+     "end": null,
+     "seconds": 30
+    }
+   ],
+   "sessions": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ],
+    [
+     4
+    ]
+   ]
+  },
+  {
+   "name": "equal starts are ordered by id, and the input order does not matter",
+   "plays": [
+    {
+     "id": 9,
+     "start": "2026-11-20T20:10:00Z",
+     "end": "2026-11-20T20:12:00Z",
+     "seconds": 120
+    },
+    {
+     "id": 3,
+     "start": "2026-11-20T20:10:00Z",
+     "end": "2026-11-20T20:11:00Z",
+     "seconds": 60
+    },
+    {
+     "id": 5,
+     "start": "2026-11-20T20:00:00Z",
+     "end": "2026-11-20T20:02:00Z",
+     "seconds": 120
+    }
+   ],
+   "sessions": [
+    [
+     5,
+     3,
+     9
+    ]
+   ]
+  }
+ ]
+}
