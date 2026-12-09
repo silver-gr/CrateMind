@@ -4,7 +4,7 @@
     NO_CRATEMIND_ENV_FILE=1 backend/.venv/bin/python scripts/synthetic_library.py <new folder> <tracks> [--identity]
 
 Writes `<folder>/cratemind.sqlite` (tracks with tags, measured BPM/key/LUFS, raw tags, half of them rated, a beat grid
-and a structure for most, a made-up sound vector for «Παρόμοιος ήχος») and, with `--identity`, an `identity.sqlite` beside it (one local entity and recording per
+and a structure for most, a made-up sound vector for «Παρόμοιος ήχος», grouped into «Οικογένειες ήχου») and, with `--identity`, an `identity.sqlite` beside it (one local entity and recording per
 track, a SoundCloud source for a third). Every name is generated; nothing is read from any other library. It refuses a
 folder that already exists, and sets every CRATEMIND_* path itself, so it cannot reach the developer's `.env` or data.
 Print: seconds per step. The server for the folder is started with the same variables (see `env_for`)."""
@@ -100,7 +100,7 @@ def build(folder: Path, count: int, identity: bool, seed: int = 7) -> dict[str, 
     os.environ.update(env_for(folder))
     sys.path.insert(0, str(ROOT / "backend"))
     from app import db as dbmod
-    from app.services import artist_catalog, canonical_library, sound_features
+    from app.services import artist_catalog, canonical_library, sound_families, sound_features
     from app.services.artist_normalizer import normalize_primary_artist_name
     from sqlmodel import Session
 
@@ -200,6 +200,9 @@ def build(folder: Path, count: int, identity: bool, seed: int = 7) -> dict[str, 
         artist_catalog.rebuild_artist_profiles(session)
         session.commit()
         spent["artist_rebuild"] = time.perf_counter() - mark
+        mark = time.perf_counter()
+        sound_families.assign(session)                     # «Οικογένειες ήχου», as the analysis step would
+        spent["sound_families"] = time.perf_counter() - mark
 
     if identity:
         mark = time.perf_counter()

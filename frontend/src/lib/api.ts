@@ -7,6 +7,7 @@ import type { BackupsOverview, RestoreRequested } from "./backups";
 import type { ExportFolder, ExportFolderChoice } from "./exportFolder";
 import type { SimilarSoundResult } from "./similarSound";
 import type { ReplaceList } from "./replaceList";
+import type { SoundFamiliesResult } from "./soundFamilies";
 import type {
   NameAnswer,
   NameAnswerInput,
@@ -194,6 +195,8 @@ export const api = {
   /** «Παρόμοιος ήχος»: the tracks whose sound is nearest to this one's, nearest first (read-only). */
   getSimilarSound: (id: number, limit = 12) => req<SimilarSoundResult>(`/tracks/${id}/similar?limit=${limit}`),
   getRatingHints: (id: number) => req<unknown>(`/tracks/${id}/rating-hints`),
+  /** «Οικογένειες ήχου»: the families the analysis grouped the library into, with the facts that name them (read-only). */
+  getSoundFamilies: () => req<SoundFamiliesResult>("/sound-families"),
   /** The sections of up to 300 tracks, keyed by track id; tracks without a structure are left out. */
   getTrackStructures: (ids: number[]) => req<Record<string, StructureSummary>>(`/tracks/structures?ids=${ids.join(",")}`),
   getTrackCues: (trackId: number) => req<TrackCue[]>(`/tracks/${trackId}/cues`),

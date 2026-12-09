@@ -23,6 +23,7 @@ import CanonicalTrackCard from "./CanonicalTrackCard";
 import { TrackNotes } from "./TrackNotes";
 import { DjOptionalPanel, DjRatingPanel, DjTrackFacts, STATUS_TONE } from "./DjRatingPanel";
 import { MeasuredFactChips } from "./MeasuredFacts";
+import { SoundFamilyChip } from "./SoundFamilyChip";
 import { usePref } from "../lib/prefs";
 import { keyColor, keyFromAnalysis, keySourceText, shownKey } from "../lib/camelot";
 import { KeyPicker } from "./KeyPicker";
@@ -82,6 +83,7 @@ export default function ProfileEditor({
   footerTarget,
   flowFinder,
   similarSound,
+  onSoundFamily,
 }: {
   detail: SoundCloudTrackDetail;
   onSaved: () => void | Promise<void>;
@@ -94,6 +96,8 @@ export default function ProfileEditor({
   flowFinder?: { open: boolean; controls: string; onToggle(): void; buttonRef: Ref<HTMLButtonElement> };
   /** The Library's «Παρόμοιος ήχος» drawer (both profiles): the tracks that sound like this one. */
   similarSound?: { open: boolean; controls: string; onToggle(): void; buttonRef: Ref<HTMLButtonElement> };
+  /** «Οικογένειες ήχου»: shows the tracks of the family whose chip was pressed. */
+  onSoundFamily?: (family: number) => void;
 }) {
   const capabilities = useCapabilities();
   const [keyFormat] = usePref("keyFormat");
@@ -321,6 +325,8 @@ export default function ProfileEditor({
         </div>
         {/* Loudness, mix readiness and the longest break, as chips under the pills (DJ profile; the owner, 2026-12-05). */}
         {!therapy && <MeasuredFactChips track={detail.track} />}
+        {/* «Οικογένειες ήχου» (both profiles): the family the track's sound fell into. */}
+        <SoundFamilyChip trackId={detail.track.id} onShow={onSoundFamily} />
 
         {/* Provenance indicator when BPM or Key originates from algorithmic audio analysis */}
         {((tempoSource != null && tempoSource !== "metadata") ||

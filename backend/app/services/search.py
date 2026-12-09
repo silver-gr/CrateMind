@@ -339,6 +339,22 @@ def _compile_cutoff(session: Session, field: str, val: str):
     return func.coalesce(crit, False) if crit is not None else None
 
 
+def _compile_family(session: Session, field: str, val: str):
+    """`family:3` or `family:3,7` («Οικογένειες ήχου»): the tracks the last clustering put in those families
+    (services/sound_families.py). A list item that is not a whole number is skipped; with none it matches nothing."""
+    from ..models import TrackSound
+    from . import sound_features
+    from .sound_families import METHOD
+
+    parts = [part.strip() for part in val.split(",")]
+    numbers = [int(part) for part in parts if part.isascii() and part.isdigit() and 0 < len(part) <= 6]
+    if not numbers:
+        return false()
+    return Track.id.in_(select(TrackSound.track_id).where(
+        TrackSound.family.in_(numbers), TrackSound.family_method == METHOD,
+        TrackSound.method == sound_features.METHOD, TrackSound.vector.is_not(None)))
+
+
 def _compile_recency(session: Session, field: str, val: str):
     try:
         days = int(val)
@@ -379,6 +395,7 @@ def _field_compilers() -> dict[str, Any]:
     table["names"] = _compile_names
     table["quality"] = _compile_quality
     table["cutoff"] = _compile_cutoff
+    table["family"] = _compile_family
     table.update({"not_recent": _compile_recency, "played_recently": _compile_recency})
     return table
 

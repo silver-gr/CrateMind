@@ -1337,6 +1337,15 @@
       "verification_owner": "Tasks 7/17",
       "acceptance": "Phrase Finder page: measured phrase lines per track (built in d659256)."
     },
+    "/sound-families": {
+      "source": "frontend/src/pages/SoundFamilies.tsx",
+      "status": "retained",
+      "behaviors": [
+        "tracks"
+      ],
+      "verification_owner": "sound_families",
+      "acceptance": "«Οικογένειες ήχου» view of «Αρχεία» (old address redirects): stored sound families, read-only; a click narrows the search with family:N."
+    },
     "/history": {
       "source": "frontend/src/pages/PlayHistory.tsx",
       "status": "retained",

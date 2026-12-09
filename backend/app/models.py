@@ -255,6 +255,11 @@ class TrackSound(SQLModel, table=True):
     # The BPM the groove was folded with (sound_features.groove_bpm; None: no groove). A track whose BPM no longer
     # fits it (`groove_stale`: a BPM gained, an octave fixed) is measured again by the next only-new run.
     bpm: Optional[float] = None
+    # «Οικογένειες ήχου» (services/sound_families.py): the family the track's vector fell into (1-based) and the
+    # clustering method that put it there. Derived: the analysis step after the vectors writes them, and a new vector
+    # clears them until that step runs.
+    family: Optional[int] = None
+    family_method: Optional[str] = None
     created_at: datetime = Field(default_factory=_now)
 
 

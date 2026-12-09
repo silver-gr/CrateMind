@@ -70,6 +70,7 @@ function AppContent() {
             <Route path="/phrase-finder" element={<ViewAlias id="phrases" />} />
             <Route path="/duplicates" element={<ViewAlias id="duplicates" />} />
             <Route path="/replace-list" element={<ViewAlias id="replace" />} />
+            <Route path="/sound-families" element={<ViewAlias id="families" />} />
             <Route path="/settings" element={<SettingsRoute />} />
             <Route path="/glossary" element={<Glossary />} />
             <Route path="/names" element={<ViewAlias id="names" />} />

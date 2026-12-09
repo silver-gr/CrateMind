@@ -983,6 +983,34 @@ def sound_vector_for(path: str, duration: Optional[float], bpm: Optional[float])
         return None
 
 
+def detect_families(session, *, force: bool = False, job=None) -> dict:
+    """«Οικογένειες ήχου»: after the vectors, group them into families (services/sound_families.py, NumPy only), when
+    a present track with a vector has no family yet, a family is stored where none belongs, or on a forced run. Its
+    own selection; it waits while a deck plays, as every phase does, is skipped after a stop, and a stop during the
+    choice of k leaves the families as they were. An error, its selection's included, never fails the analysis."""
+    from . import sound_families
+
+    if stop_requested():
+        return {"families": 0}
+    try:
+        if not (force or sound_families.stale(session)):
+            return {"families": 0}
+        session.commit()            # end the selection's read before the wait writes the job row's pause message
+        _wait_for_decks(session.get_bind(), None if job is None else job.id)
+        if stop_requested():
+            return {"families": 0}
+
+        def stop() -> bool:
+            child_diagnostics.progress()                        # each k is a step, so a long choice is not a hang
+            return stop_requested()
+
+        return {"families": sound_families.assign(session, force=force, stop=stop)["families"]}
+    except Exception as exc:  # noqa: BLE001  the families never fail the analysis
+        session.rollback()
+        logger.warning("families_failed error=%s", exc)
+        return {"families": 0, "families_failed": 1}
+
+
 def _sound_targets(session, *, force: bool, track_ids: list[int] | None, limit: int | None) -> list[int]:
     """Tracks without a sound vector of the current method, and tracks whose stored groove was folded with a BPM
     that no longer fits theirs (`sound_features.groove_stale`: a BPM gained, or an octave fixed since); every
@@ -1042,6 +1070,7 @@ def detect_sounds(session, track_ids: list[int], *, job=None, done: int = 0) -> 
                 row.method = sound_features.METHOD
                 row.vector = None if vector is None else sound_features.to_bytes(vector)
                 row.bpm = sound_features.groove_bpm(bpms[track_id])   # what the groove was folded with
+                row.family_method = None    # a new vector waits for its family; the old number stays as the regrouping's hint
                 row.created_at = datetime.now(UTC)
                 session.add(row)
                 measured += 1
@@ -1664,6 +1693,7 @@ def analyze_all(
     sounds = detect_sounds(session, sound_ids, job=job,
                            done=len(locally_processed) + len(grid_ids) + len(key_ids) + len(loudness_ids)
                            + len(quality_ids))
+    sounds.update(detect_families(session, force=force and track_ids is None, job=job))
 
     disagreements = sum(t.bpm_disagreement is True for t in tracks)
     consensus = sum(t.bpm_consensus is not None for t in tracks)

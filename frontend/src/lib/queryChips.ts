@@ -190,6 +190,11 @@ function fieldChip(field: string, value: string, profile: LibraryProfile): Query
   // The path is shown as typed: valueLabel would turn "_" into spaces.
   if (f === "folder") return { label: `φάκελος ${value}`, tone: "muted", value };
   if (f === "artist_review") return { label: `${fieldLabel(f)} ${valueLabel(value)}`, tone: "amber", value: valueLabel(value) };
+  // «Οικογένειες ήχου» (lib/soundFamilies.ts): the family's number, as the view writes it.
+  if (f === "family") {
+    const numbers = value.split(",").filter(Boolean).join(", ");
+    return { label: `οικογένεια ήχου ${numbers}`, tone: "violet", value: numbers };
+  }
   if (f === "names") return { label: NAMES_TOKEN_LABEL[value.toLowerCase()] ?? "Ονόματα", tone: "amber" };
   if (f === "quality") {
     const label = qualityChipValue(value);

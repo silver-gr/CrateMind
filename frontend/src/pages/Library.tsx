@@ -36,6 +36,7 @@ import { TagCloudBody, useTagList } from "../components/TagCloudBody";
 import FlowFinderPanel from "../components/FlowFinderPanel";
 import SimilarSoundPanel from "../components/SimilarSoundPanel";
 import { SIMILAR_TITLE } from "../lib/similarSound";
+import { familyToken } from "../lib/soundFamilies";
 import { api } from "../lib/api";
 import { useSetTrackAddition } from "../lib/useSetTrackAddition";
 import { hasProviderWorkflows, useCapabilities } from "../lib/capabilities";
@@ -1178,6 +1179,7 @@ export default function Library() {
                   onReviewSoundCloud={providerWorkflows ? () => setSoundCloudReviewOpen(true) : undefined}
                   flowFinder={isDj ? { open: drawer === "flow", controls: "library-flow-drawer", onToggle: () => toggleDrawer("flow"), buttonRef: flowButtonRef } : undefined}
                   similarSound={{ open: drawer === "sound", controls: "library-sound-drawer", onToggle: () => toggleDrawer("sound"), buttonRef: soundButtonRef }}
+                  onSoundFamily={family => queryFromView(familyToken(family))}
                 />
               ) : selectionLoading ? (
                 <GlassPanel className="p-4"><p role="status" className="py-6 text-center text-sm text-cm-muted">Φόρτωση track…</p></GlassPanel>
