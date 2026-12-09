@@ -26,6 +26,7 @@ import { Pager } from "../components/ui/Pager";
 import { newestPairNotes } from "../lib/transitionNote";
 import SetTimeline from "../components/SetTimeline";
 import SetActions from "../components/SetActions";
+import { prepHref } from "../lib/prepQueue";
 import { SET_EXPORTS, setMenuEntries, type SetExportFormat } from "../lib/menus/setMenu";
 import { transitionMenuEntries } from "../lib/menus/transitionMenu";
 import { deleteSetAndCleanUp, duplicateSetById } from "../lib/setActions";
@@ -846,6 +847,7 @@ export default function SetBuilder() {
     busy: setId === null || loadedSetId !== setId || savingOrder,
     mix: { running: setMix !== "idle", disabled: mixDisabled, toggle: toggleSetMix },
     markPlayed: { disabled: setId === null, run: () => void markPlayed() },
+    prep: libraryProfile === "dj" && setId !== null ? () => navigate(prepHref({ kind: "set", setId })) : undefined,
     exportAs: fmt => void doExport(fmt),
     duplicate: () => void duplicateSet(),
     rename: () => { if (setId !== null) setRenaming({ id: setId, title: sets.find(set => set.id === setId)?.title ?? "" }); },

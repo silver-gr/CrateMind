@@ -60,6 +60,8 @@ export interface TrackMenuOptions {
   clearSelection?(): void;
   /** «Αφαίρεση από τη συλλογή…» (lib/useLibraryRemoval.tsx); a place that does not pass it does not offer it. */
   remove?(tracks: Track[]): void;
+  /** «Γρήγορη προετοιμασία…» for a selection; a place that does not pass it does not offer it. */
+  prep?(tracks: Track[]): void;
 }
 
 const mixRunning = () => {
@@ -172,6 +174,7 @@ export function useTrackMenu(options: TrackMenuOptions): {
         bulkEdit: o.bulkEdit,
         clearSelection: o.clearSelection,
         remove: o.remove,
+        prep: o.prep,
       };
     };
     return {

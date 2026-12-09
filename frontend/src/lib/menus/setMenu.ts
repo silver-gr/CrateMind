@@ -1,4 +1,4 @@
-import { CheckCircle2, Copy, Download, ListMusic, Pencil, Play, Trash2, X } from "../icons";
+import { CheckCircle2, Copy, Download, ListCheck, ListMusic, Pencil, Play, Trash2, X } from "../icons";
 import { MIX_COPY } from "../transitions/copy";
 import { SEPARATOR, tidy, type MenuEntry } from "./entries";
 
@@ -22,6 +22,8 @@ export interface SetMenuActions {
   active?: { checked: boolean; toggle(): void };
   mix?: { running: boolean; disabled: boolean; toggle(): void };
   markPlayed?: { disabled: boolean; run(): void };
+  /** «Γρήγορη προετοιμασία…»: the set's tracks, one at a time (DJ profile). */
+  prep?(): void;
   exportAs(fmt: SetExportFormat): void;
   duplicate(): void;
   /** Opens «Μετονομασία set». */
@@ -32,7 +34,7 @@ export interface SetMenuActions {
 
 export function setMenuEntries(a: SetMenuActions): MenuEntry[] {
   const busy = !!a.busy;
-  const { open, active, mix, markPlayed } = a;
+  const { open, active, mix, markPlayed, prep } = a;
   return tidy([
     open && { type: "item", icon: ListMusic, label: "Άνοιγμα στο Χτίσιμο set", onSelect: open },
     active && { type: "check", label: "Ενεργό set", checked: active.checked, onSelect: active.toggle },
@@ -41,6 +43,7 @@ export function setMenuEntries(a: SetMenuActions): MenuEntry[] {
       disabled: mix.disabled, onSelect: mix.toggle,
     },
     markPlayed && { type: "item", icon: CheckCircle2, label: "Σήμανση set ως παιγμένο", disabled: markPlayed.disabled, onSelect: markPlayed.run },
+    prep && { type: "item", icon: ListCheck, label: "Γρήγορη προετοιμασία…", disabled: busy, onSelect: prep },
     SEPARATOR,
     {
       type: "sub", icon: Download, label: "Εξαγωγή", disabled: busy,

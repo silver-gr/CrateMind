@@ -1,4 +1,4 @@
-import { Activity, CircleDot, Copy, Disc3, DoubleTempo, FileAudio, Folder, FolderOpen, Gauge, HalfTempo, Layers, ListMusic, Music2, RotateCcw, Trash2, UserRound, Play, Plus, SlidersHorizontal, Workflow, X } from "../icons";
+import { Activity, CircleDot, ListCheck, Copy, Disc3, DoubleTempo, FileAudio, Folder, FolderOpen, Gauge, HalfTempo, Layers, ListMusic, Music2, RotateCcw, Trash2, UserRound, Play, Plus, SlidersHorizontal, Workflow, X } from "../icons";
 import { editorStatus, statusLabel, statusValues } from "../labels";
 import { REMOVE_ITEM } from "../libraryRemoval";
 import { STATUS_LOOK } from "../roleLook";
@@ -54,6 +54,8 @@ export interface TrackMenuContext {
   clearSelection?(): void;
   /** «Αφαίρεση από τη συλλογή…»: the tracks' records, never their files; its dialog counts and asks first. */
   remove?(tracks: Track[]): void;
+  /** «Γρήγορη προετοιμασία…»: the selection, one track at a time (pages/Prep.tsx). */
+  prep?(tracks: Track[]): void;
 }
 
 export const MENU_REASONS = {
@@ -176,7 +178,7 @@ export function trackMenuEntries(track: Track, ctx: TrackMenuContext, placeItems
 
 /** Right-click on a checked row while two or more are checked: the menu acts on all of them, in table order. */
 export function selectionMenuEntries(tracks: Track[], ctx: TrackMenuContext): MenuEntry[] {
-  const { analyze, bpmMany, bulkEdit, clearSelection, remove } = ctx;
+  const { analyze, bpmMany, bulkEdit, clearSelection, prep, remove } = ctx;
   const withBpm = tracks.some(track => effectiveBpm(track) != null);
   const byHand = tracks.some(track => !!track.bpm_consensus_sources?.startsWith("manual:"));
   return tidy([
@@ -194,6 +196,7 @@ export function selectionMenuEntries(tracks: Track[], ctx: TrackMenuContext): Me
       ]),
     },
     analyze && { type: "item", icon: Activity, label: "Ανάλυση BPM…", onSelect: () => analyze(tracks) },
+    prep && { type: "item", icon: ListCheck, label: "Γρήγορη προετοιμασία…", onSelect: () => prep(tracks) },
     SEPARATOR,
     { type: "item", icon: Copy, label: "Αντιγραφή λίστας", onSelect: () => ctx.copy(tracks.map(trackLine).join("\n")) },
     SEPARATOR,

@@ -131,6 +131,7 @@ export {
   IconSignRight as Signpost,
   IconPencil as Pencil,
   IconCheck as Check,
+  IconListCheck as ListCheck,
   IconSelector as ChevronsUpDown,
   IconAppWindow as AppWindow,
 } from "@tabler/icons-react";

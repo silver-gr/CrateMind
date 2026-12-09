@@ -63,6 +63,7 @@ import {
   Sun,
   Tags,
   Pencil,
+  ListCheck,
 } from "../lib/icons";
 
 export const NAV = [
@@ -75,6 +76,8 @@ export const NAV = [
   // Its nav bar caption and that caption's earlier English name stay as search words.
   { to: "/tag", label: "Χαρακτηρισμός tracks", icon: Tags, keywords: ["αξιολόγηση", "tagging"] },
   { to: "/sets", label: "Χτίσιμο set", icon: ListMusic, keywords: ["set builder", "sets"] },
+  // «Γρήγορη προετοιμασία» (pages/Prep.tsx): without a list it walks the tracks that need a downbeat.
+  { to: "/prep", label: "Γρήγορη προετοιμασία", icon: ListCheck, keywords: ["downbeat", "cues", "προετοιμασία", "gig", "prep"] },
   { to: "/library?panel=history", label: "Ιστορικό", icon: HistoryIcon },
   // Views of «Αρχεία» (lib/libraryViews.ts), reached by their old addresses, which redirect to the view, so the profile
   // filter below still works on them.

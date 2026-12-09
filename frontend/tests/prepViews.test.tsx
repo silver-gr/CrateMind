@@ -1,0 +1,97 @@
+import { describe, expect, test } from "bun:test";
+import { renderToString } from "react-dom/server";
+import { BAR_TEXT, PrepList, PrepTrackView, type PrepTrackViewProps } from "../src/components/prep/PrepViews";
+import { TooltipProvider } from "../src/components/ui/tooltip";
+import type { BeatGrid } from "../src/lib/beatGrid";
+import { advance, prepNeeds, startSession } from "../src/lib/prepQueue";
+import { cueSuggestions, type TrackStructure } from "../src/lib/trackStructure";
+import type { Track, TrackCue } from "../src/lib/types";
+
+const at = (beat: number) => beat * 0.4;
+const grid: BeatGrid = { kind: "straight", anchor: 0, period: 0.4, estimated: false, overridden: false, source: "cratemind", barConfidence: 0.3 };
+const structure: TrackStructure = {
+  track_id: 7, version: 4, quality: 0.9, phrases: [], anchors: [at(64), at(256)],
+  sections: [
+    { start_s: at(0), beats: 64, bass: false, level: 0.3 },
+    { start_s: at(64), beats: 128, bass: true, level: 0.9 },
+    { start_s: at(192), beats: 64, bass: false, level: 0.4 },
+    { start_s: at(256), beats: 128, bass: true, level: 0.9 },
+    { start_s: at(384), beats: 64, bass: false, level: 0.3 },
+  ],
+};
+const duration = at(448);
+const suggestions = cueSuggestions(structure, grid, duration);
+const track = { id: 7, title: "Test Title", artist: "Test Artist", file_name: "t.mp3", duration } as Track;
+const empty = () => Array(8).fill(null) as (number | null)[];
+
+function view(props: Partial<PrepTrackViewProps> & { cues?: TrackCue[]; slots?: (number | null)[] } = {}) {
+  const g = "grid" in props ? props.grid : grid;
+  const cues = props.cues ?? [];
+  const needs = props.needs ?? prepNeeds({ grid: g, downbeatReady: true, structure, suggestions: g ? cueSuggestions(structure, g, duration) : [], cues, cuesLoaded: true, slots: props.slots ?? empty() });
+  return renderToString(
+    <TooltipProvider>
+      <PrepTrackView track={track} position="3 / 40" needs={needs} grid={g} structure={structure} duration={duration} bpm={150}
+        cues={cues} cueError={null} downbeatValue={null} bassTarget={null} bassBeat={1} refS={at(64)} keeping={false}
+        run={() => {}} onNext={() => {}} onSkip={() => {}} {...props} />
+    </TooltipProvider>,
+  );
+}
+
+describe("one track of the walk", () => {
+  test("a guessed bar line and four suggested cues: both named in amber, every action with its key cap", () => {
+    const out = view();
+    expect(out).toContain("Χρειάζεται downbeat");
+    expect(out).toContain("4 προτεινόμενα cues");
+    expect(out).toContain(BAR_TEXT.guess);
+    for (const caps of ["D", "[", "]", "K", "Enter", "P", "A", "B", "Space"]) expect(out).toContain(`data-keys="${caps}"`);
+    expect(out.match(/θα κρατηθεί/g)).toHaveLength(4);
+    expect(out).toContain("Track 3 / 40");
+    expect(out).toContain("data-bar-ruler");
+    expect(out).toMatch(/17\?</);     // the ruler numbers the bars with «?» while the bar line is a guess
+    expect(out).not.toContain("Δεν λείπει τίποτα");
+  });
+  test("the cue keep button is off once every pad holds its cue", () => {
+    const cues = suggestions.map((s, i) => ({ id: 100 + i, track_id: 7, position_ms: Math.round(s.time_s * 1000), kind: "cue", label: s.label, created_at: "", updated_at: "" }) as TrackCue);
+    const slots = empty(); suggestions.forEach((s, i) => { slots[s.slot] = 100 + i; });
+    const out = view({ cues, slots, grid: { ...grid, overridden: true }, downbeatValue: at(64) });
+    expect(out).toContain("Δεν λείπει τίποτα");
+    expect(out).toContain(BAR_TEXT.yours);
+    expect(out.match(/υπάρχει ήδη cue/g)).toHaveLength(4);
+    expect(out).toMatch(/<button[^>]*disabled=""[^>]*>Κράτα τα cues/);
+    expect(out).toContain("Επαναφορά στο grid");
+    expect(out).not.toMatch(/\d\?</);
+  });
+  test("«Το 1 στο μπάσο» only when the bass falls elsewhere, with the beat named", () => {
+    expect(view()).not.toContain("Το 1 στο μπάσο");
+    const out = view({ bassBeat: 3, bassTarget: at(66) });
+    expect(out).toContain("Το 1 στο μπάσο");
+    expect(out).toContain("πέφτει στο beat 3 του bar");
+    expect(out).toContain('data-keys="M"');
+  });
+  test("no grid to act on: no bar controls, and no cue is offered", () => {
+    const out = view({ grid: null, refS: null, bassBeat: null });
+    expect(out).toContain(BAR_TEXT.none);
+    expect(out).not.toContain('data-keys="D"');
+    expect(out).toContain("δεν δίνει προτεινόμενα cues");
+  });
+  test("still loading: it says so and claims nothing", () => {
+    const needs = prepNeeds({ grid: undefined, downbeatReady: false, structure: undefined, suggestions: [], cues: [], cuesLoaded: false, slots: empty() });
+    const out = view({ needs, grid: undefined, structure: undefined });
+    expect(out).toContain("Διαβάζονται τα στοιχεία του track");
+    expect(out).not.toContain("Δεν λείπει τίποτα");
+    expect(out).not.toContain("Χρειάζεται downbeat");
+  });
+});
+
+describe("the walk's list", () => {
+  test("marks each track done or skipped, and shows where the walk is", () => {
+    const tracks = [1, 2, 3].map(id => ({ id, title: `T${id}`, artist: "A", file_name: `${id}.mp3` }) as Track);
+    const session = advance(advance(startSession([1, 2, 3]), "done"), "skipped");
+    const out = renderToString(<PrepList tracks={tracks} session={session} cut={false} onPick={() => {}} />);
+    expect(out).toContain('aria-label="έτοιμο"');
+    expect(out).toContain('aria-label="παραλείφθηκε"');
+    expect(out.match(/aria-current="true"/g)).toHaveLength(1);
+    expect(out).not.toContain("Μόνο τα πρώτα");
+    expect(renderToString(<PrepList tracks={tracks} session={session} cut onPick={() => {}} />)).toContain("Μόνο τα πρώτα 500 tracks");
+  });
+});
