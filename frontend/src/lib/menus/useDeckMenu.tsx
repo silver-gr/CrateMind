@@ -5,9 +5,11 @@ import { shownKey } from "../camelot";
 import { appliedKeyShift } from "../keyShift";
 import { getMixer, setDeckKeyShift, toggleKeylock } from "../mixer";
 import { deckTransportOf, transportOwnerOf } from "../mix/deckTransport";
+import { getMixSession } from "../mix/mixSession";
 import { usePlayer, useTwoDeck, type DeckId } from "../player";
 import type { Track } from "../types";
-import { deckControlReasons, type DeckControls } from "./deckMenu";
+import { DECK_REASONS, deckControlReasons, type DeckControls } from "./deckMenu";
+import { MENU_REASONS } from "./trackMenu";
 import { mapMenu, type MenuSource } from "./entries";
 import { detailTrack, useTrackMenu, type TrackMenuSubject } from "./useTrackMenu";
 
@@ -17,8 +19,12 @@ import { detailTrack, useTrackMenu, type TrackMenuSubject } from "./useTrackMenu
  */
 function deckControls(deck: DeckId, track: Track): DeckControls {
   const transport = deckTransportOf(deck);
-  const reasons = deckControlReasons(transport, transportOwnerOf(deck) !== null);
+  const owned = transportOwnerOf(deck) !== null;
+  const reasons = deckControlReasons(transport, owned);
   const fx = getMixer().fx[deck];
+  // As the facts row's offer: never while a transition or a set mix holds the deck, where a shift (and the key lock it turns
+  // on) would change what it is about to play.
+  const shiftReason = reasons.keylock ?? (owned ? DECK_REASONS.transition : getMixSession().status !== "idle" ? MENU_REASONS.mix : null);
   return {
     looping: transport?.engine?.loop != null,
     keylock: getMixer().fx[deck].keylock,
@@ -26,8 +32,8 @@ function deckControls(deck: DeckId, track: Track): DeckControls {
     keylockReason: reasons.keylock,
     loop: cmd => { window.dispatchEvent(new CustomEvent<DeckCommand>("cratemind:deck", { detail: { deck, cmd, value: 0 } })); },
     toggleKeylock: () => toggleKeylock(deck),
-    // The element fallback plays no transpose, as it cannot key lock: the same reason, and no shift named (it sounds none).
-    keyShift: { shift: appliedKeyShift(fx, transport?.onEngine ?? false), key: shownKey(track), reason: reasons.keylock, set: n => setDeckKeyShift(deck, n) },
+    // The element fallback plays no transpose, as it cannot key lock: key lock's reason, and no shift named (it sounds none).
+    keyShift: { shift: appliedKeyShift(fx, transport?.onEngine ?? false), key: shownKey(track), reason: shiftReason, set: n => setDeckKeyShift(deck, n) },
   };
 }
 

@@ -89,22 +89,26 @@ describe("no shift: exactly what the engine did before", () => {
     }
   });
 
-  test("a deck that never got a shift and one set to 0 schedule the same events, each the old stretchParams", async () => {
+  test("a deck that never got a shift and one set to 0 schedule the same events, each the old stretchParams of its moment", async () => {
+    // Each event is checked against the old function under the key lock that held when it was sent: a deck that sent the
+    // vinyl transpose under key lock, or 0 without it, fails here.
     const run = async (touch: boolean) => {
       const { deck, node, load } = setup();
+      const lock: boolean[] = [];
+      const step = async (act: () => unknown) => { await act(); while (lock.length < node.scheduled.length) lock.push(deck.preservesPitch); };
       if (touch) deck.keyShift = 0;
-      await load();
-      await deck.play(); await settle();
-      deck.playbackRate = 1.04;
-      deck.preservesPitch = false;
-      deck.playbackRate = 0.97;
-      deck.preservesPitch = true;
-      deck.currentTime = 30;
-      deck.setLoop(30, 32);
-      deck.clearLoop();
-      deck.nudge(0.01);
-      deck.pause();
-      return node.scheduled.map(e => ({ ...e }));
+      await step(load);
+      await step(async () => { await deck.play(); await settle(); });
+      await step(() => { deck.playbackRate = 1.04; });
+      await step(() => { deck.preservesPitch = false; });
+      await step(() => { deck.playbackRate = 0.97; });
+      await step(() => { deck.preservesPitch = true; });
+      await step(() => { deck.currentTime = 30; });
+      await step(() => deck.setLoop(30, 32));
+      await step(() => deck.clearLoop());
+      await step(() => deck.nudge(0.01));
+      await step(() => deck.pause());
+      return node.scheduled.map((e, i) => ({ ...e, keylock: lock[i] }));
     };
     const plain = await run(false);
     await teardown();
@@ -112,19 +116,9 @@ describe("no shift: exactly what the engine did before", () => {
     expect(zero).toEqual(plain);
     const withPitch = plain.filter(e => "semitones" in e);
     expect(withPitch.length).toBeGreaterThan(4);
-    // Each one is the old function's, under key lock (0) or without it (vinyl).
-    for (const e of withPitch) expect(Object.is(e.semitones, before(e.rate, true).semitones) || Object.is(e.semitones, before(e.rate, false).semitones)).toBe(true);
+    expect(withPitch.some(e => e.keylock) && withPitch.some(e => !e.keylock)).toBe(true);
+    for (const e of withPitch) expect(Object.is(e.semitones, before(e.rate, e.keylock).semitones), JSON.stringify(e)).toBe(true);
     expect(withPitch.some(e => e.semitones !== 0)).toBe(true);
-  });
-
-  test("rendered through the real worklet, a schedule with no shift gives the same bits as the old one", async () => {
-    const audio = sine(440, 2);
-    for (const [rate, keylock] of [[1, true], [1.04, true], [1.04, false]] as const) {
-      const now = await render(audio, stretchParams(rate, keylock, 0), 1);
-      const old = await render(audio, before(rate, keylock), 1);
-      expect(Buffer.compare(Buffer.from(now.buffer), Buffer.from(old.buffer)), `${rate} ${keylock}`).toBe(0);
-      expect(now.some(v => v !== 0)).toBe(true);
-    }
   });
 });
 

@@ -146,9 +146,13 @@ export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo
   const fx = useDeckFx(deck);
   const base = shownKey(track);
   const shift = appliedKeyShift(fx, onEngine);
-  // Published before paint (the centre cell reads it), and taken back only when the half goes.
-  useLayoutEffect(() => { publishDeckKey(deck, { key: base, shift }); }, [deck, base, shift]);
-  useEffect(() => () => publishDeckKey(deck, null), [deck]);
+  // Published before paint (the centre cell reads it) and taken back in the same layout phase: when a half remounts in one
+  // commit (its portal slot swapped, «deckViewPosition» moved), React runs the old half's layout cleanup before the new
+  // half's layout effect, while a passive cleanup would run after it and leave the deck with no key (DeckViewSlot's trap).
+  useLayoutEffect(() => {
+    publishDeckKey(deck, { key: base, shift });
+    return () => publishDeckKey(deck, null);
+  }, [deck, base, shift]);
   const otherKeys = useDeckKeys()[deck === "A" ? "B" : "A"];
   const other = soundingKey(otherKeys.key, otherKeys.shift);
   // Never while a set mix, a preview or a transition holds the deck: a shift there would change what it is about to play.

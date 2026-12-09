@@ -56,7 +56,8 @@ describe("deck menu: «Τονικότητα»", () => {
   test("on the element fallback it stays, disabled with key lock's reason", () => {
     expect(keyShiftEntry(shifts({ reason: DECK_REASONS.reload }))).toMatchObject({ disabled: true, reason: DECK_REASONS.reload });
     const hook = read("../src/lib/menus/useDeckMenu.tsx");
-    expect(hook).toContain("reason: reasons.keylock, set: n => setDeckKeyShift(deck, n)");
+    expect(hook).toContain("reason: shiftReason, set: n => setDeckKeyShift(deck, n)");
+    expect(hook).toContain("const shiftReason = reasons.keylock ?? (owned ? DECK_REASONS.transition : getMixSession().status !== \"idle\" ? MENU_REASONS.mix : null);");
     // A shift left over from the engine is not named on the fallback, where it sounds none.
     expect(hook).toContain("shift: appliedKeyShift(fx, transport?.onEngine ?? false)");
   });
@@ -163,6 +164,17 @@ describe("the facts row's key pill", () => {
     expect(button).toContain("truncate");
     expect(button).toContain("@max-[660px]/facts:hidden");
     expect(button).not.toContain("shrink-0");
+  });
+});
+
+describe("the published key survives a remount in one commit", () => {
+  // React runs an unmounting half's layout cleanup before the mounting half's layout effect, but its passive cleanup after
+  // it; a portal slot swap («deckViewPosition») remounts both halves in one commit. So the key is cleared in the layout
+  // effect that publishes it, never in a passive cleanup (measured with React 19 on a fake DOM, review pass 2).
+  test("the cleanup that clears the key belongs to the layout effect", () => {
+    const src = read("../src/components/DeckFacts.tsx");
+    expect(src).toMatch(/useLayoutEffect\(\(\) => \{\s*publishDeckKey\(deck, \{ key: base, shift \}\);\s*return \(\) => publishDeckKey\(deck, null\);\s*\}, \[deck, base, shift\]\);/);
+    expect(src).not.toMatch(/useEffect\([^;]*publishDeckKey\(deck, null\)/);
   });
 });
 
