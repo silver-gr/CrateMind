@@ -2,10 +2,12 @@ import type { ReactElement, ReactNode } from "react";
 import { Popover as PopoverPrimitive } from "radix-ui";
 import { cn } from "../lib/cn";
 import { FADE_IN } from "../lib/fadeIn";
-import { Music2, UserRound } from "../lib/icons";
+import { MessageQuestion, Music2, UserRound } from "../lib/icons";
+import { parseQueryChips } from "../lib/queryChips";
 import { NAV_BAR_BOTTOM_LIFT } from "../lib/navBar";
 import { markRange, optionId, type Suggestion } from "../lib/searchSuggest";
 import type { SearchSuggest } from "../lib/useSearchSuggest";
+import { SmartChip } from "./ui/SmartChip";
 
 const stay = (e: { preventDefault(): void }) => e.preventDefault();
 
@@ -76,7 +78,23 @@ function Marked({ text, needle }: { text: string; needle: string }) {
 
 const GROUPS = [{ kind: "artist", title: "Καλλιτέχνες" }, { kind: "track", title: "Tracks" }, { kind: "by", title: "Tracks των καλλιτεχνών" }] as const;
 /** Which group a row stands in: a track offered for its artist's name has a group of its own, after the titles. */
-const groupOf = (option: Suggestion) => (option.kind === "artist" ? "artist" : option.via === "artist" ? "by" : "track");
+const groupOf = (option: Suggestion) => (option.kind === "ask" ? "ask" : option.kind === "artist" ? "artist" : option.via === "artist" ? "by" : "track");
+
+/** «Κατάλαβα: …»: what the phrase was read as, in the chips the search bar shows (DJ profile words). */
+function AskRow({ query }: { query: string }) {
+  const chips = parseQueryChips(query, [], "dj");
+  return (
+    <>
+      <MessageQuestion aria-hidden="true" className="size-3.5 shrink-0 self-start mt-1.5 text-cm-cyan" />
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 py-0.5">
+        <span className="font-medium text-cm-cyan">Κατάλαβα:</span>
+        {chips.map((chip, i) => (
+          <SmartChip key={`${chip.label}-${i}`} tone={chip.tone} className="px-2 py-0.5">{chip.label}</SmartChip>
+        ))}
+      </span>
+    </>
+  );
+}
 
 /** The list itself: pure markup. The highlighted row is `aria-selected` only (no hover style), so the row that looks
  *  chosen is always the row Enter picks. */
@@ -101,7 +119,7 @@ export function SuggestionListbox({ id, label, grouped, options, active, onActiv
       onClick={() => onPick(index)}
       className="flex min-h-8 cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-ui leading-5 text-cm-text select-none aria-selected:bg-(--cm-hover)"
     >
-      {option.kind === "artist" ? (
+      {option.kind === "ask" ? <AskRow query={option.query} /> : option.kind === "artist" ? (
         <>
           <UserRound aria-hidden="true" className="size-3.5 shrink-0 text-cm-faint" />
           <span className="min-w-0 flex-1 truncate"><Marked text={option.name} needle={option.needle} /></span>
@@ -121,6 +139,7 @@ export function SuggestionListbox({ id, label, grouped, options, active, onActiv
   const indexed = options.map((option, index) => ({ option, index }));
   return (
     <div role="listbox" id={id} aria-label={label} onPointerLeave={onLeave}>
+      {grouped && indexed.filter(item => item.option.kind === "ask").map(item => row(item.option, item.index))}
       {grouped
         ? GROUPS.map(group => {
           const rows = indexed.filter(item => groupOf(item.option) === group.kind);

@@ -23,7 +23,9 @@ export interface TrackEntry { id: number; title: string; artist: string; stored?
  *  A track with `via: "artist"` is offered for its artist's name, not its own title (`by` in its entry is that name, folded). */
 export type Suggestion =
   | { kind: "artist"; name: string; count: number; needle: string; from: number; to: number }
-  | { kind: "track"; id: number; title: string; artist: string; stored?: string; via?: "artist"; needle: string; from: number; to: number };
+  | { kind: "track"; id: number; title: string; artist: string; stored?: string; via?: "artist"; needle: string; from: number; to: number }
+  /** «Κατάλαβα: …»: the whole field read as a phrase (lib/askLibrary.ts); a pick runs `query` in place of what is typed. */
+  | { kind: "ask"; query: string; needle: string; from: number; to: number };
 
 const NOT_WORD = /[^\p{L}\p{N}\s]/gu;
 const HAS_WORD = /[\p{L}\p{N}]/u;
@@ -255,6 +257,7 @@ const isOr = (t: QueryToken) => !t.field && !t.neg && !t.quoted && t.value === "
  * tab's one-artist rule). Every other token stays byte for byte; tokens are joined by single spaces.
  */
 export function applyPick(query: string, pick: Suggestion): { query: string; caret: number } {
+  if (pick.kind === "ask") return { query: pick.query, caret: pick.query.length };
   const artist = quotable(pick.kind === "artist" ? pick.name : pick.stored ?? pick.artist);
   const title = pick.kind === "track" ? quotable(pick.title) : null;
   const inserted = [artist !== null ? `artist:"${artist}"` : null, title !== null ? `"${title}"` : null]
