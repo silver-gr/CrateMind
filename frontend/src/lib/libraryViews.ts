@@ -1,10 +1,10 @@
-import { AudioWaveform, BarChart3, Boxes, Hash, KeyRound, Pencil } from "./icons";
+import { AudioWaveform, BarChart3, Boxes, ChartGridDots, Hash, KeyRound, Pencil } from "./icons";
 import { energyMapTitle } from "./energyMapAxes";
 import type { LibraryProfile } from "./prefs";
 import type { Track } from "./types";
 
 /** The screens that live inside the Library, drawn in the place of its track table (`/library?view=<id>`). */
-export type LibraryViewId = "energy" | "key" | "tags" | "phrases" | "names" | "duplicates";
+export type LibraryViewId = "energy" | "key" | "gaps" | "tags" | "phrases" | "names" | "duplicates";
 
 export interface LibraryViewInfo {
   id: LibraryViewId;
@@ -25,6 +25,7 @@ export const TABLE_VIEW_LABEL = "Tracks";
 const VIEWS: readonly LibraryViewInfo[] = [
   { id: "energy", label: "Χάρτες ενέργειας", short: "Ενέργεια", icon: BarChart3, route: "/energy-maps", usesQuery: true },
   { id: "key", label: "Αρμονία", short: "Αρμονία", icon: KeyRound, route: "/key-harmony", usesQuery: true },
+  { id: "gaps", label: "Κενά συλλογής", short: "Κενά", icon: ChartGridDots, route: "/collection-gaps", usesQuery: true },
   { id: "tags", label: "Ετικέτες", short: "Ετικέτες", icon: Hash, route: "/tag-cloud", usesQuery: true },
   { id: "phrases", label: "Δομή και φράσεις", short: "Δομή", icon: AudioWaveform, route: "/phrase-finder", usesQuery: true },
   { id: "names", label: "Καθαρισμός ονομάτων", short: "Ονόματα", icon: Pencil, route: "/names", usesQuery: false },
@@ -33,7 +34,7 @@ const VIEWS: readonly LibraryViewInfo[] = [
 
 /** Which views each library profile has, in the switcher's order. In the DJ profile the tags stay the «Ετικέτες» drawer. */
 const PROFILE_VIEWS: Record<LibraryProfile, readonly LibraryViewId[]> = {
-  dj: ["energy", "key", "phrases", "names", "duplicates"],
+  dj: ["energy", "key", "gaps", "phrases", "names", "duplicates"],
   therapy: ["energy", "tags", "names", "duplicates"],
 };
 

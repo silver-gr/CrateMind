@@ -66,6 +66,7 @@ function AppContent() {
             <Route path="/flow" element={<Navigate to="/library" replace />} />
             <Route path="/energy-maps" element={<ViewAlias id="energy" />} />
             <Route path="/key-harmony" element={<ViewAlias id="key" />} />
+            <Route path="/collection-gaps" element={<ViewAlias id="gaps" />} />
             <Route path="/tag-cloud" element={<ViewAlias id="tags" />} />
             <Route path="/phrase-finder" element={<ViewAlias id="phrases" />} />
             <Route path="/duplicates" element={<ViewAlias id="duplicates" />} />

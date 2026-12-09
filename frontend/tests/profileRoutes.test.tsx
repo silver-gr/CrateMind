@@ -19,7 +19,7 @@ const source = (path: string) => readFileSync(new URL(`../src/${path}`, import.m
 
 describe("therapy route policy", () => {
   test("therapy hides the DJ-only routes and their subpaths, keeps the rest", () => {
-    expect(THERAPY_HIDDEN_ROUTES).toEqual(["/flow", "/key-harmony", "/phrase-finder"]);
+    expect(THERAPY_HIDDEN_ROUTES).toEqual(["/flow", "/key-harmony", "/collection-gaps", "/phrase-finder"]);
     for (const route of THERAPY_HIDDEN_ROUTES) {
       expect(canAccessRoute(python, route, "therapy")).toBe(false);
       expect(canAccessRoute(python, `${route}/x?y=1`, "therapy")).toBe(false);
@@ -142,6 +142,8 @@ describe("profile copy", () => {
       { label: "Για κλείσιμο", q: "role:closer" },
       { label: "Χωρίς play 30η", q: "not_recent:30" },
       { label: "Ξεχασμένα εγκεκριμένα", q: "status:approved not_recent:90" },
+      { label: "Ξεχασμένα διαμάντια", q: "status:approved,weapon not_recent:90 -missing" },
+      { label: "Πολυπαιγμένα", q: "played_recently:90 plays:3+ sort:-plays" },
       { label: "Αποσυρμένα για ξανά", q: "status:retired not_recent:180" },
       { label: "Δεν παίχτηκαν ποτέ", q: "never_played" },
       { label: "Bangers για γέφυρα κορύφωσης", q: "status:approved darkness:7+ energy:7+ bpm:150-160 role:bridge not_recent:30", flagship: true },

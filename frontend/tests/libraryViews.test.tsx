@@ -10,23 +10,23 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf
 
 test("each profile has its own views, in the switcher's order", () => {
   // In the DJ profile the tags stay the Library's «Ετικέτες» drawer; therapy has no key or phrase screen.
-  expect(libraryViews("dj").map(view => view.id)).toEqual(["energy", "key", "phrases", "names", "duplicates"]);
+  expect(libraryViews("dj").map(view => view.id)).toEqual(["energy", "key", "gaps", "phrases", "names", "duplicates"]);
   expect(libraryViews("therapy").map(view => view.id)).toEqual(["energy", "tags", "names", "duplicates"]);
-  expect(libraryViews("dj").map(view => view.label)).toEqual(["Χάρτες ενέργειας", "Αρμονία", "Δομή και φράσεις", "Καθαρισμός ονομάτων", "Διπλότυπα"]);
-  expect(libraryViews("dj").map(view => view.short)).toEqual(["Ενέργεια", "Αρμονία", "Δομή", "Ονόματα", "Διπλότυπα"]);
+  expect(libraryViews("dj").map(view => view.label)).toEqual(["Χάρτες ενέργειας", "Αρμονία", "Κενά συλλογής", "Δομή και φράσεις", "Καθαρισμός ονομάτων", "Διπλότυπα"]);
+  expect(libraryViews("dj").map(view => view.short)).toEqual(["Ενέργεια", "Αρμονία", "Κενά", "Δομή", "Ονόματα", "Διπλότυπα"]);
   expect(libraryViews("therapy").map(view => view.short)).toEqual(["Συναίσθημα", "Ετικέτες", "Ονόματα", "Διπλότυπα"]);
   // The energy view is named as the page was, per profile.
   for (const profile of ["dj", "therapy"] as const) expect(libraryViews(profile)[0].label).toBe(energyMapTitle(profile));
   expect(TABLE_VIEW_LABEL).toBe("Tracks");
 });
 
-test("a view keeps its old address, and only four of them read the Library's search", () => {
+test("a view keeps its old address, and only five of them read the Library's search", () => {
   const all = [...libraryViews("dj"), ...libraryViews("therapy")];
   const routes = Object.fromEntries(all.map(view => [view.id, view.route]));
   expect(routes).toEqual({
-    energy: "/energy-maps", key: "/key-harmony", tags: "/tag-cloud", phrases: "/phrase-finder", names: "/names", duplicates: "/duplicates",
+    energy: "/energy-maps", key: "/key-harmony", gaps: "/collection-gaps", tags: "/tag-cloud", phrases: "/phrase-finder", names: "/names", duplicates: "/duplicates",
   });
-  expect([...new Set(all.filter(view => view.usesQuery).map(view => view.id))].sort()).toEqual(["energy", "key", "phrases", "tags"]);
+  expect([...new Set(all.filter(view => view.usesQuery).map(view => view.id))].sort()).toEqual(["energy", "gaps", "key", "phrases", "tags"]);
   // One word of at most 10 letters, as the nav bar's captions were.
   for (const view of all) expect(view.short).toMatch(/^\S{1,10}$/);
 });
@@ -81,7 +81,7 @@ test("the switcher is a ChoiceSwitch: «Tracks», then the profile's views, each
   const html = renderToStaticMarkup(<LibraryViewSwitch value="key" profile="dj" onChange={() => {}} />);
   expect(html).toContain('data-slot="choice-switch"');
   expect(html).toContain('aria-label="Προβολή συλλογής"');
-  expect(html.match(/<button/g)).toHaveLength(6);
+  expect(html.match(/<button/g)).toHaveLength(7);
   expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
   // The caption is what shows; the full name is the option's accessible name, with no tooltip (as the nav bar's captions).
   expect(html).not.toContain("title=");

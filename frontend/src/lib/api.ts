@@ -46,6 +46,7 @@ import type {
   TraktorImportReport,
   TraktorImportStatus,
   KeyStats,
+  CollectionGaps,
   KeyUpdate,
   PairNote,
   PlayHistoryEntry,
@@ -257,6 +258,9 @@ export const api = {
   /** `q`: the statistics of only the tracks that search selects; blank, every track. */
   keyStats: (signal?: AbortSignal, q?: string) =>
     req<KeyStats>(q?.trim() ? `/tracks/key-stats?q=${encodeURIComponent(q)}` : "/tracks/key-stats", { signal }),
+
+  collectionGaps: (signal?: AbortSignal, q?: string) =>
+    req<CollectionGaps>(q?.trim() ? `/tracks/collection-gaps?q=${encodeURIComponent(q)}` : "/tracks/collection-gaps", { signal }),
 
   // artists
   listArtists: (opts?: {

@@ -14,6 +14,59 @@ export interface KeyStats {
   counts: Record<string, number>;
 }
 
+/** «Κενά συλλογής» (GET /tracks/collection-gaps, backend/app/services/collection_gaps.py). */
+export interface GapCell {
+  /** A key map row is a Camelot code; an energy map row a sub-genre id. */
+  row: string;
+  /** A key map column is a tempo band id; an energy map column an energy band (1-5) or "none". */
+  col: number | string;
+  count: number;
+  /** Plays of the cell's tracks in the last `played_days` days. */
+  plays: number;
+  /** Among the cells that hold half those plays. */
+  core: boolean;
+  /** Thin beside a busy or played-most neighbour: that neighbour. */
+  gap?: { row: string; col: number | string; count: number };
+}
+
+export interface GapMap<Row, Col> {
+  rows: Row[];
+  cols: Col[];
+  busy: number;
+  thin: number;
+  /** Only the cells with tracks or a gap. */
+  cells: GapCell[];
+}
+
+export interface GapTrack {
+  id: number;
+  artist: string | null;
+  title: string | null;
+  status: string | null;
+  play_count: number;
+  last_played_at: string | null;
+  sessions?: number;
+  recent_plays?: number;
+}
+
+export interface CollectionGaps {
+  total: number;
+  /** The search term of a playable track: every cell's search starts with it. */
+  query: string;
+  key_map: GapMap<{ id: string; term: string }, { id: number; lo: number | null; hi: number | null; term: string }> & {
+    no_key: number;
+    no_tempo: number;
+  };
+  energy_map: GapMap<{ id: string; term: string }, { id: number | string; term: string }> & {
+    no_substyle: number;
+    other_substyle: number;
+  };
+  played_days: number;
+  gems: { total: number; days: number; query: string; tracks: GapTrack[] };
+  most_played: { total: number; days: number; min_sessions: number; tracks: GapTrack[] };
+  elapsed_ms: number;
+}
+
 /** What «Εισαγωγή key» from Traktor did (backend/app/services/traktor_import.py COUNTS). */
 export interface TraktorImportReport {
   entries: number;

@@ -162,6 +162,8 @@ function fieldChip(field: string, value: string, profile: LibraryProfile): Query
   }
   const range = rangeLabel("", value).trim();
   if (f === "bpm") return { label: `${range} BPM`.replace(/^ /, ""), tone: "blue", value: range };
+  // `tempo:` is BPM with a half-time tempo doubled («Κενά συλλογής» writes it).
+  if (f === "tempo") return { label: `tempo ${range}`.trim(), tone: "blue", value: range };
   if (f === "plays") return { label: `${range} παιξίματα`, tone: "amber", value: range };
   if (f === "limit") return { label: `πρώτα ${value}`, tone: "muted", value };
   if (f === "key") {
