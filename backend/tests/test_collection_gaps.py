@@ -11,10 +11,12 @@ from sqlmodel import Session, select
 from app.db import get_engine, reindex_track
 from app.models import ArtistProfile, ArtistReview, AuditLog, PlayEvent, Track, TrackDJProfile
 from app.services import collection_gaps as cg
+from app.services import dj_stats
 from app.services import search
 
 NOW = datetime(2026, 12, 8, 22, 0, tzinfo=UTC)
 TWINS = Path(__file__).parent / "fixtures" / "twins" / "play_session_gaps.json"
+STATS_TWINS = Path(__file__).parent / "fixtures" / "twins" / "play_sessions.json"
 
 
 # --- pure parts -------------------------------------------------------------
@@ -114,6 +116,41 @@ def test_sessions_follow_the_shared_vectors():
                 (pl[2], pl[0]) for pl in plays if pl[0] == item[0])):
             grouped[number].append(play_id)
         assert grouped == case["sessions"], case["name"]
+
+
+def _all_session_vectors():
+    """Both twin files' cases as (name, [(play id, track id, start, end)], sessions): `play_session_gaps.json` (this
+    module's) and `play_sessions.json` (dj_stats'), so neither backend copy of the session rule misses the other's cases."""
+    out = []
+    for case in json.loads(TWINS.read_text(encoding="utf-8"))["cases"]:
+        plays = []
+        for p in case["plays"]:
+            start = _seconds(p["played_at"])
+            end = _seconds(p["ended_at"]) if p["ended_at"] else start + (p["played_seconds"] or 0)
+            plays.append((p["id"], p["track_id"], start, end))
+        out.append((case["name"], plays, case["sessions"]))
+    for case in json.loads(STATS_TWINS.read_text(encoding="utf-8"))["cases"]:
+        plays = []
+        for p in case["plays"]:
+            start = _seconds(p["start"])
+            plays.append((p["id"], p["id"], start, dj_stats.play_end(start, _seconds(p["end"]) if p["end"] else None, p["seconds"])))
+        out.append((case["name"], plays, case["sessions"]))
+    return out
+
+
+def test_both_backend_session_rules_agree_on_every_shared_vector():
+    assert cg.SESSION_GAP_S == dj_stats.SESSION_GAP_S
+    cases = _all_session_vectors()
+    assert cases, "UNKNOWN: no session vectors"
+    for name, plays, sessions in cases:
+        order = sorted(plays, key=lambda pl: (pl[2], pl[0]))
+        index = cg.session_index(plays)
+        grouped = [[] for _ in range(max(index.values()) + 1)]
+        for pl in order:
+            grouped[index[pl[0]]].append(pl[0])
+        assert grouped == sessions, f"collection_gaps: {name}"
+        got = dj_stats.group_sessions([dj_stats.Play(*pl) for pl in plays])
+        assert [[p.id for p in s] for s in got] == sessions, f"dj_stats: {name}"
 
 
 def test_sessions_by_track_counts_each_session_once():
