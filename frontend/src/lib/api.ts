@@ -13,6 +13,7 @@ import type { EnergyDirection } from "./energyDirection";
 import type { RecordingReview, RecordingReviewFile, RecordingReviewJob } from "./recordingReview";
 import type { CopyDestination, CopyJob, CopyPlan, GigCheck } from "./gigPrep";
 import type { RekordboxExportBody, RekordboxExported } from "./rekordboxExport";
+import type { MusicMirror, MusicMirrorChoice } from "./musicMirror";
 import type {
   NameAnswer,
   NameAnswerInput,
@@ -628,6 +629,11 @@ export const api = {
   exportFolder: () => req<ExportFolder>("/export-folder"),
   chooseExportFolder: () => req<ExportFolderChoice>("/export-folder", { method: "POST" }),
   resetExportFolder: () => req<ExportFolder>("/export-folder", { method: "DELETE" }),
+  musicMirror: () => req<MusicMirror>("/music-mirror"),
+  chooseMusicMirror: () => req<MusicMirrorChoice>("/music-mirror/destination", { method: "POST" }),
+  runMusicMirror: (kind: "copy" | "verify") =>
+    req<MusicMirror>("/music-mirror/run", { method: "POST", body: JSON.stringify({ kind }) }),
+  stopMusicMirror: () => req<MusicMirror>("/music-mirror/stop", { method: "POST" }),
 
   // Set Builder › «Προετοιμασία gig…» (backend api/gig_prep.py): the checklist reads; the copy only creates files in a
   // new folder. The backend opens the folder dialog itself and keeps the folder, so the page never names a path.

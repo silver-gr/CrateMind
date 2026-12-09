@@ -35,6 +35,7 @@ import { TraktorKeyCard } from "../components/TraktorKeyCard";
 import { UpdateSettings } from "../components/UpdateSettings";
 import { DesktopLibrarySettings } from "../components/DesktopLibrarySettings";
 import { LibraryRemovalSettings } from "../components/LibraryRemovalSettings";
+import { MusicMirrorSettings } from "../components/MusicMirrorSettings";
 import { LibraryExchangeSettings } from "../components/LibraryExchangeSettings";
 import { BackupRestoreSettings } from "../components/BackupRestoreSettings";
 import { JSON_EXPORT_LABEL, jsonExportHelp } from "../lib/backups";
@@ -742,6 +743,7 @@ export default function Settings() {
                 </Button>
               </SettingRow>
             </SettingsCard>
+            {capabilities.native_dialogs && <MusicMirrorSettings />}
             <LibraryRemovalSettings />
           </>
         );

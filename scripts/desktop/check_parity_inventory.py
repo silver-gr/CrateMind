@@ -619,6 +619,23 @@ FOLLOWUP_ROUTES = [{
     ("GET", "backend/tests/test_now_playing.py::test_get_names_the_two_files_without_creating_anything"),
     ("POST", "backend/tests/test_now_playing.py::test_route_writes_both_files_into_the_export_folder"),
 )] + [{
+    # Settings › «Συλλογή» › «Αντίγραφο μουσικής» (api/music_mirror.py). The desktop app only: the web runner
+    # registers the four routes and answers 501 on each. POST /destination asks the shell for its folder dialog and
+    # writes one key of desktop-config.json; /run copies the music folders' audio files into that folder (opened
+    # read-only at the source, never deleting in the copy) or reads both sides to compare them; /stop ends a run.
+    # No catalog row, tag or djay file.
+    "method": method,
+    "path": path,
+    "profiles": ["web", "desktop-core"],
+    "desktop_guard": "read_source_cache_only" if method == "GET" else "allow_shared",
+    "verification_owner": "music_mirror",
+    "oracle": "backend/tests/test_music_mirror.py::test_routes_choose_run_verify_and_report",
+} for method, path in (
+    ("GET", "/api/music-mirror"),
+    ("POST", "/api/music-mirror/destination"),
+    ("POST", "/api/music-mirror/run"),
+    ("POST", "/api/music-mirror/stop"),
+)] + [{
     # «Αναίρεση» of one bulk edit (services/bulk_edit.undo_batch): restores the before values the batch's
     # audit rows recorded, only where a track still holds what the batch wrote. Catalog rows only
     # (track_dj_profile, track_tags, audit_log, the search index); no audio file, tag or djay file.

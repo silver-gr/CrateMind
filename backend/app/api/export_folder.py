@@ -31,8 +31,8 @@ def _run(fn, *args):
         return fn(*args)
     except export_folder.ExportFolderError as error:
         raise HTTPException(error.status, error.detail) from error
-    except (ValueError, OSError) as error:  # desktop-config.json that cannot be read or written
-        raise HTTPException(422, str(error)) from error
+    except (ValueError, OSError) as error:  # desktop-config.json that cannot be read or written, a folder that is gone
+        raise HTTPException(422, export_folder.error_text(error)) from error
 
 
 @router.get("")
@@ -51,7 +51,7 @@ def choose_export_folder(request: Request):
     try:
         picked = protocol.request("pick_export_dir", {})
     except (ValueError, TimeoutError) as error:
-        raise HTTPException(503, str(error)) from error
+        raise HTTPException(503, export_folder.DIALOG_FAILED) from error
     value = picked.get("value")
     if picked.get("canceled") or not isinstance(value, str) or not value:
         return {"canceled": True, **export_folder.describe(settings)}
