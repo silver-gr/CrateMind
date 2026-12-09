@@ -6,12 +6,14 @@ import contextlib
 import sys
 from datetime import datetime
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
+from sqlmodel import Session
 
 from ..config import get_settings
-from ..services import recorder
+from ..db import get_session
+from ..services import export_folder, recorder, recording_review
 from .export import _dest
 
 router = APIRouter(prefix="/recordings", tags=["recordings"])
@@ -91,3 +93,50 @@ def convert_recording(req: RecordingConvert):
     settings = get_settings()
     out_dir = _dest("recording.wav", "recording.wav").parent  # the guarded export folder (outside every library root)
     return _run(recorder.convert_to_aac, out_dir, req.file, req.bitrate, settings.ffmpeg, settings.ffprobe)
+
+
+# «Αναφορά ηχογράφησης» (services/recording_review.py): a finished recording measured once (read-only), its report
+# built on every read from that measurement and the plays inside its time window. A recording is named by its file
+# name in the export folder, never by a path; the measurement is kept in CrateMind's own cache folder.
+
+def _review_folder():
+    """The export folder as it is now, only read: never made, and a chosen folder that is away is a 409."""
+    folder = export_folder.current(get_settings())
+    if not folder.is_dir():
+        if export_folder.chosen(get_settings()) is not None:
+            raise HTTPException(409, export_folder.AWAY.format(folder=folder))
+        return None
+    return folder.resolve()
+
+
+@router.get("/reviews")
+def list_recording_reviews():
+    folder = _review_folder()
+    return {"recordings": [] if folder is None else recording_review.list_recordings(folder, get_settings().ffprobe)}
+
+
+@router.get("/review-job")
+def recording_review_status():
+    return recording_review.status()
+
+
+@router.delete("/review-job")
+def stop_recording_review():
+    return recording_review.stop()
+
+
+@router.get("/reviews/{name}")
+def recording_review_report(name: str, session: Session = Depends(get_session)):
+    folder = _review_folder()
+    if folder is None:
+        raise HTTPException(404, recording_review.NOT_FOUND)
+    return _run(recording_review.report, session, folder, name, get_settings().ffprobe)
+
+
+@router.post("/reviews/{name}")
+def start_recording_review(name: str):
+    folder = _review_folder()
+    if folder is None:
+        raise HTTPException(404, recording_review.NOT_FOUND)
+    settings = get_settings()
+    return _run(recording_review.start, folder, name, settings.ffmpeg, settings.ffprobe)
