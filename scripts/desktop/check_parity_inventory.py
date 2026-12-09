@@ -354,6 +354,20 @@ FOLLOWUP_ROUTES = [{
     "verification_owner": "set_story",
     "oracle": "backend/tests/test_set_story.py::test_story_route_reads_the_set_in_order",
 }] + [{
+    # «Βελτίωση σειράς»: the proposal reads the set's rows, profiles and pair notes and stores nothing; the save
+    # creates a NEW set (sets, set_tracks) and an audit row, never changing the original. No audio, tags or djay files.
+    "method": method,
+    "path": path,
+    "profiles": ["web", "desktop-core"],
+    "desktop_guard": "read_source_cache_only" if method == "GET" else "allow_shared",
+    "verification_owner": "set_reorder",
+    "oracle": oracle,
+} for method, path, oracle in (
+    ("GET", "/api/sets/{set_id}/order-proposal",
+     "backend/tests/test_set_order_proposal.py::test_proposal_route_reads_only_and_improves_the_keys"),
+    ("POST", "/api/sets/{set_id}/order-proposal/save",
+     "backend/tests/test_set_order_proposal.py::test_save_route_makes_a_new_set_and_leaves_the_original"),
+)] + [{
     # Automatic source links: the lists read the identity catalog; an undo revokes
     # only a ledger row an automatic rule wrote (a pair of remote records too) and
     # restores the recordings as they were. Never audio, tags or djay files.
