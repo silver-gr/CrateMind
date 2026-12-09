@@ -97,6 +97,7 @@ export interface Prefs {
   setClocks: SetClockPlan[]; // Set Builder «Ρολόι βραδιάς»: per set, its start time, slot end and mix overlap, newest first (lib/setClock.ts sanitises it)
   visualsScene: VisualsScene; // «Οπτικά»: the scene the full-window visuals show (lib/visuals.ts)
   visualsTrackNames: boolean; // «Οπτικά»: a new track's name shows for a few seconds over the visuals
+  purePlay: boolean; // «Καθαρή αναπαραγωγή στο 0%»: at rate exactly 1 the two-deck engine plays the decoded samples, not the stretcher (lib/audio/purePlay.ts)
 }
 
 /** One set's «Ρολόι βραδιάς» plan: "HH:MM" start, optional "HH:MM" slot end, the overlap of each mix in seconds. */
@@ -165,6 +166,7 @@ export const DEFAULT_PREFS: Prefs = {
   setClocks: [],
   visualsScene: "line-spiral",
   visualsTrackNames: true,
+  purePlay: false,
 };
 
 /**

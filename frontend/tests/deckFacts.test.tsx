@@ -14,6 +14,8 @@ import { getDeckTempos, keyRelation, lastSeconds, loopText, nextPart, publishDec
 import type { StructureSection } from "../src/lib/trackStructure";
 import type { Track } from "../src/lib/types";
 import { artistLibraryHref } from "../src/components/ArtistLink";
+import { setPurePlaying } from "../src/lib/audio/purePlayState";
+import { PURE_PLAYING_TIP } from "../src/lib/purePlayText";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
@@ -122,6 +124,18 @@ describe("one deck's half of the facts row", () => {
     expect(html).toMatch(/aria-label="Tempo, Deck A"[^>]*>145\.0</);
     expect(html).toContain("-0.7%");
     expect(html.replace(/<!-- -->/g, "")).toContain("Συνθετικό</span> · <span>Δοκιμή</span>");
+  });
+  test("«Καθαρή αναπαραγωγή στο 0%»: while the deck plays on the direct path its «0.0%» is cyan with a tip; otherwise as before", () => {
+    const before = half({ pitch: "0.0%" });
+    expect(before).not.toContain("data-pure-play");
+    setPurePlaying("A", true);
+    try {
+      const html = half({ pitch: "0.0%" });
+      expect(html).toContain("data-pure-play");
+      expect(html).toContain(`aria-label="0.0%, ${PURE_PLAYING_TIP}"`);
+      expect(html).toMatch(/data-pure-play[^>]*text-cm-cyan/);
+    } finally { setPurePlaying("A", false); }
+    expect(half({ pitch: "0.0%" })).toBe(before);
   });
   test("the artist is plain text by itself and a link to the Library when the player passes onArtist", () => {
     // The loop's three buttons are the row's only buttons then.

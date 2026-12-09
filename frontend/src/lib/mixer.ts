@@ -115,10 +115,19 @@ export function pickupCrossed(target: number, last: number | null, v: number): b
   if (Math.abs(v - target) <= PICKUP_EPSILON) return true;
   return last !== null && Math.sign(last - target) !== Math.sign(v - target);
 }
+/**
+ * The controller's centre detent as exactly 0, only while «Καθαρή αναπαραγωγή στο 0%» is on (lib/audio/purePlay.ts needs a
+ * rate of exactly 1, and the 14-bit fader has no centre value: 8191 and 8192 read ±0.00006). Four raw steps around the
+ * centre (8190-8193) read 0; off, the fader reads as it always has.
+ */
+export const PITCH_CENTRE = 0.0003;
+let centreSnap = false;
+export function setPitchCentreSnap(on: boolean) { centreSnap = on; }
 /** Physical pitch fader (-1..1): applies unless a software move is waiting to be picked up. */
 export function setDeckPitchFromController(deck: DeckId, value: number) {
   if (!Number.isFinite(value)) return;
-  const v = clamp(value, -1, 1);
+  const raw = clamp(value, -1, 1);
+  const v = centreSnap && Math.abs(raw) <= PITCH_CENTRE ? 0 : raw;
   const last = lastCtl[deck];
   lastCtl[deck] = v;
   if (state.syncLock === deck) {

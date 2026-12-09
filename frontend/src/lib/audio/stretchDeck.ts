@@ -1,7 +1,9 @@
 import type { StretchNode } from "./vendor/SignalsmithStretch.mjs";
 import type { MediaLike } from "../media";
-import { FILTER_Q_DB, LOW_KILL_Q_DB, eqDb, filterParams, lowKillHz } from "../mixer";
+import { FILTER_Q_DB, LOW_KILL_Q_DB, eqDb, filterParams, lowKillHz, setPitchCentreSnap } from "../mixer";
 import { JUNK_BEFORE_AUDIO_MESSAGE, junkBeforeAudio } from "./mp3Junk";
+import { PURE_MESSAGE, PURE_PARAM } from "./purePlay";
+import { setPurePlaying } from "./purePlayState";
 
 /** Where the track's playhead was at ctx time `output`; `input` is the position then. Pending while output > now. */
 export type Anchor = { input: number; output: number; rate: number; active: boolean };
@@ -89,7 +91,7 @@ export const withTimeout = <T>(promise: Promise<T>, ms: number, what: string, co
 const decks = new Map<string, StretchDeck>();
 export function stretchDeckFor(deck: string, ctx: AudioContext, makeNode?: (ctx: BaseAudioContext) => Promise<StretchNode>): StretchDeck {
   let engine = decks.get(deck);
-  if (!engine) decks.set(deck, engine = new StretchDeck(ctx, makeNode));
+  if (!engine) { decks.set(deck, engine = new StretchDeck(ctx, makeNode)); engine.label = deck; }
   return engine;
 }
 
@@ -99,11 +101,47 @@ const waiting: (() => void)[] = [];
 const acquire = () => decoding < MAX_DECODES ? (decoding++, Promise.resolve()) : new Promise<void>(resolve => waiting.push(resolve));
 const release = () => { const next = waiting.shift(); if (next) next(); else decoding--; };
 
+// «Καθαρή αναπαραγωγή στο 0%» (Settings › Decks, off by default). Off, the worklet scope never sees the wrapper and the
+// engine is exactly the one before it. On, pure-play.worklet.js is loaded before the vendored module, so the stretcher's
+// processor is registered wrapped (purePlay.ts) with one more AudioParam; the switch then moves that param live.
+let purePlay = false;
+const purePlayLoads = new WeakMap<BaseAudioContext, Promise<boolean>>();
+/** Whether a context's stretcher processor was registered with the path (the first node made there decides, for good). */
+const registeredWithPath = new WeakMap<BaseAudioContext, boolean>();
+/** Records how the context's stretcher processor is registered; only the first call per context counts. */
+export function noteStretchRegistration(ctx: BaseAudioContext, withPath: boolean) {
+  if (!registeredWithPath.has(ctx)) registeredWithPath.set(ctx, withPath);
+}
+/** Loads the wrapper into the context's worklet scope once; false when it could not (the engine then plays as before). */
+export function loadPurePlay(ctx: BaseAudioContext): Promise<boolean> {
+  let loading = purePlayLoads.get(ctx);
+  if (!loading) {
+    loading = import("./pure-play.worklet.js?worker&url")
+      .then(({ default: url }) => ctx.audioWorklet.addModule(new URL(url, location.href).href))
+      .then(() => true, () => false);
+    purePlayLoads.set(ctx, loading);
+  }
+  return loading;
+}
+/**
+ * Sets «Καθαρή αναπαραγωγή στο 0%» for every deck engine. True when a deck's engine was made before the switch was on
+ * (its worklet has no such path): the switch reaches it only after the app starts again.
+ */
+export function setPurePlay(on: boolean): boolean {
+  purePlay = on;
+  setPitchCentreSnap(on);   // the controller's pitch fader in its centre detent is exactly rate 1
+  let later = false;
+  for (const engine of engines) if (!engine.applyPurePlay()) later = true;
+  return on && later;
+}
+
 async function createStretchNode(ctx: BaseAudioContext): Promise<StretchNode> {
   // Main-thread module (not bundled into the app chunk unless needed) plus the worklet module as a static same-origin URL.
   const [{ default: create }, { default: url }] = await Promise.all([
     import("./vendor/SignalsmithStretch.mjs"), import("./vendor/SignalsmithStretch.mjs?url"),
   ]);
+  const wrapped = purePlay && await loadPurePlay(ctx);   // before the vendored module registers its processor
+  noteStretchRegistration(ctx, wrapped);
   create.moduleUrl = new URL(url, location.href).href;
   return create(ctx, { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] });
 }
@@ -146,6 +184,8 @@ export class StretchDeck extends EventTarget implements MediaLike {
   private _volume = 1;
   private _muted = false;
   defaultPlaybackRate = 1;
+  /** The deck letter (stretchDeckFor), for «Καθαρή αναπαραγωγή στο 0%»'s indicator. */
+  label = "";
   private onState = () => { if (this.ctx.state === "running") this.tryStart(); };
 
   constructor(private ctx: AudioContext, private makeNode: (ctx: BaseAudioContext) => Promise<StretchNode> = createStretchNode) {
@@ -192,7 +232,10 @@ export class StretchDeck extends EventTarget implements MediaLike {
 
   get playbackRate() { return this._rate; }
   set playbackRate(value: number) {
-    if (!Number.isFinite(value) || value <= 0 || Math.abs(value - this._rate) < 1e-6) return;
+    if (!Number.isFinite(value) || value <= 0 || value === this._rate) return;
+    // A change under 1e-6 is dropped, but a return to exactly 1 while «Καθαρή αναπαραγωγή στο 0%» is on is not: after a
+    // Sync lock the rate can sit 1e-7 off, and only exactly 1 lets the direct path take over.
+    if (Math.abs(value - this._rate) < 1e-6 && !(purePlay && value === 1)) return;
     this._rate = value;
     this.reschedule();
   }
@@ -429,7 +472,25 @@ export class StretchDeck extends EventTarget implements MediaLike {
     if (this.disposed) { drop(); throw new DOMException("The deck was disposed.", "AbortError"); }
     this.lead = latency + LEAD_MARGIN;
     this.node = node;
+    this.applyPurePlay();
+    // Only the wrapped processor posts this; the vendored main-thread handler ignores an id it did not ask for.
+    node.port.addEventListener?.("message", (event: MessageEvent) => {
+      const data = event.data;
+      if (Array.isArray(data) && data[0] === PURE_MESSAGE && this.label) setPurePlaying(this.label, data[1] === true);
+    });
     return node;
+  }
+
+  /**
+   * Moves the node's «Καθαρή αναπαραγωγή στο 0%» param to the switch; false when the switch is on and this deck cannot
+   * have the path before a restart: its node has none, or its context's processor was already registered without it
+   * (a node made, or being made, before the switch was on).
+   */
+  applyPurePlay(): boolean {
+    const param = this.node?.parameters?.get?.(PURE_PARAM);
+    if (param) param.value = purePlay ? 1 : 0;
+    if (!purePlay || param) return true;
+    return !this.node && registeredWithPath.get(this.ctx) !== false;
   }
 
   private fail(error: unknown) {
@@ -625,6 +686,7 @@ export class StretchDeck extends EventTarget implements MediaLike {
 
   dispose() {
     this.disposed = true;
+    if (this.label) setPurePlaying(this.label, false);
     this.unload();
     for (const [key, engine] of decks) if (engine === this) decks.delete(key);
     this.ctx.removeEventListener("statechange", this.onState);
