@@ -5,7 +5,8 @@
 import { backupDate, backupSize } from "./backups";
 
 export type MirrorStatus = "done" | "stopped" | "full" | "no_room" | "away" | "failed";
-export type MirrorReason = "read" | "write" | "read_back" | "changed" | "link" | "missing" | "differs";
+export type MirrorReason =
+  | "read" | "write" | "read_back" | "changed" | "link" | "missing" | "differs" | "clash" | "unlisted" | "unlisted_copy";
 
 export type MirrorRecord = {
   kind: "copy" | "verify";
@@ -25,6 +26,7 @@ export type MirrorRecord = {
   links?: number;
   needed?: number;
   free?: number | null;
+  reserve?: number;
   // verify
   matched?: number;
   differs?: number;
@@ -99,6 +101,9 @@ export const REASON_TEXT: Record<MirrorReason, string> = {
   link: "ένας φάκελος του αντιγράφου οδηγεί αλλού (σύνδεσμος)· δεν γράφτηκε",
   missing: "λείπει από το αντίγραφο",
   differs: "διαφέρει από τη μουσική",
+  clash: "ένα άλλο αρχείο του ίδιου φακέλου έχει το ίδιο όνομα με άλλα κεφαλαία· ο δίσκος του αντιγράφου κρατά ένα από τα δύο",
+  unlisted: "ο φάκελος της μουσικής δεν διαβάστηκε· τα αρχεία του δεν ελέγχθηκαν",
+  unlisted_copy: "ο φάκελος του αντιγράφου δεν διαβάστηκε· τα αρχεία του δεν ελέγχθηκαν",
 };
 
 /** The mark of a finished run: a check when all went well, a bar for a stop, a cross for anything else. */
@@ -124,7 +129,9 @@ export function recordHead(record: MirrorRecord, timeZone?: string): string {
   const head = `${backupDate(record.finished_at, timeZone)} · ${STATUS_TEXT[record.status] ?? STATUS_TEXT.failed}`;
   if (record.kind !== "copy") return head;
   if (record.status === "no_room" && record.needed != null && record.free != null)
-    return `${head}: χρειάζονται ${backupSize(record.needed)}, ελεύθερα ${backupSize(record.free)}.`;
+    return `${head}: χρειάζονται ${backupSize(record.needed)}`
+      + (record.reserve ? ` και ${backupSize(record.reserve)} να μείνουν ελεύθερα στον δίσκο` : "")
+      + `, ελεύθερα ${backupSize(record.free)}.`;
   return record.copied_bytes ? `${head} · γράφτηκαν ${backupSize(record.copied_bytes)}` : head;
 }
 
@@ -161,7 +168,8 @@ export function progressText(run: MirrorProgress): string {
 /** The music folders a copy takes, each with where it lands: «Music → /Volumes/Backup/Music». */
 export function folderLines(state: MusicMirror): string[] {
   const base = state.destination?.path;
-  return state.folders.map(folder => (base ? `${folder.path} → ${base}/${folder.name}` : folder.path));
+  const sep = base && base.includes("\\") && !base.includes("/") ? "\\" : "/";   // a Windows path keeps its own
+  return state.folders.map(folder => (base ? `${folder.path} → ${base.replace(/[\\/]+$/, "")}${sep}${folder.name}` : folder.path));
 }
 
 /** A chosen folder that is not there: nothing can be copied until it is back or another is chosen. */

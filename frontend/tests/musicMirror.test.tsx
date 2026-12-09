@@ -68,8 +68,10 @@ describe("the codes are the backend's", () => {
   test("every failure reason has Greek, and nothing more", () => {
     const reasons = new Set([
       ...[...python.matchAll(/FileFailed\("(\w+)"\)/g)].map(m => m[1]),
-      ...[...python.matchAll(/_failure\(record\["failures"\], item, (?:failure\.reason|"(\w+)")\)/g)].map(m => m[1]).filter(Boolean),
+      ...[...python.matchAll(/_failure\(record\["failures"\], item, (?:failure\.reason|item\.state|"(\w+)")\)/g)].map(m => m[1]).filter(Boolean),
+      ...[...(python.match(/PROBLEM_STATES = \(([^)]*)\)/)?.[1] ?? "").matchAll(/"(\w+)"/g)].map(m => m[1]),
     ]);
+    expect(python).toMatch(/PROBLEM_STATES = \("read", "link", "clash", "unlisted", "unlisted_copy"\)/);
     expect([...reasons].sort()).toEqual(Object.keys(REASON_TEXT).sort());
   });
 
@@ -88,9 +90,9 @@ describe("the card", () => {
     expect(html).toContain("ένα αντίγραφο στον ίδιο δίσκο δεν σε προστατεύει");
   });
 
-  test("a destination and a folder: copy now; verify only once a copy was made", () => {
+  test("a destination and a folder: copy now or verify (a drive filled before verifies too)", () => {
     expect(button(render(READY), COPY_NOW)).not.toContain(DISABLED);
-    expect(button(render(READY), VERIFY)).toContain(DISABLED);
+    expect(button(render(READY), VERIFY)).not.toContain(DISABLED);
     const html = render({ ...READY, last_copy: COPY });
     expect(button(html, VERIFY)).not.toContain(DISABLED);
     expect(button(html, CHANGE)).not.toContain(DISABLED);
@@ -130,11 +132,15 @@ describe("the words of a record", () => {
     expect(recordMark({ ...COPY, status: "stopped" })).toBe("cancelled");
     expect(recordHead({ ...COPY, status: "no_room", needed: 70 * 1024 ** 3, free: 14 * 1024 ** 3 }, "UTC"))
       .toContain("χρειάζονται 70 GB, ελεύθερα 14 GB");
+    expect(recordHead({ ...COPY, status: "no_room", needed: 10 * 1024 ** 3, free: 10.2 * 1024 ** 3, reserve: 512 * 1024 ** 2 }, "UTC"))
+      .toContain("χρειάζονται 10 GB και 512 MB να μείνουν ελεύθερα στον δίσκο, ελεύθερα 10,2 GB");
     const verify: MirrorRecord = { ...COPY, kind: "verify", matched: 4370, differs: 1, missing: 2, failed: 0 };
     expect(recordCounts(verify)).toBe("Ίδια: 4.370, Διαφέρουν: 1, Λείπουν από το αντίγραφο: 2, Αποτυχίες ανάγνωσης: 0, μόνο στο αντίγραφο: 2");
     expect(recordMark(verify)).toBe("failed");
     expect(failureLine({ path: "x", reason: "unknown" })).toBe("x: δεν διαβάστηκε");
     expect(folderLines(EMPTY)).toEqual(["/Volumes/Drive/Music"]);
+    expect(folderLines({ ...READY, destination: { path: "E:\\Backup\\", available: true }, folders: [{ name: "Music", path: "D:\\Music" }] }))
+      .toEqual(["D:\\Music → E:\\Backup\\Music"]);
   });
 
   test("every word is Greek", () => {

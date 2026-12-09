@@ -32,11 +32,13 @@ from __future__ import annotations
 import errno
 import hashlib
 import os
+import re
 import stat
 import tempfile
 import threading
 import time
 import unicodedata
+from contextlib import suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -86,6 +88,10 @@ class DestinationFull(Exception):
     """The destination drive ran out of room in the middle of a file (that file's temporary copy is gone)."""
 
 
+class DestinationAway(Exception):
+    """The destination folder is no longer there, or no longer on the drive it was on when the run began."""
+
+
 class FileFailed(Exception):
     """One file could not be copied or checked; `reason` is a code the page puts into Greek (lib/musicMirror.ts)."""
 
@@ -107,8 +113,15 @@ class Item:
     source: Path
     target: Path             # where the copy is (or goes): an existing copy keeps its own spelling of the name
     size: int
-    state: str               # "new", "changed" (other size), "check" (same size, other time), "same", "blocked"
-                             # (its folder in the copy is a link), "unreadable" (could not be stat'ed)
+    state: str               # "new", "changed" (other size), "check" (same size, other time), "same", or one of
+                             # PROBLEM_STATES, which is also the failure's reason code
+
+
+# An item in one of these states is not copied or compared: it is a failure whose reason is its state. "read": the
+# file could not be stat'ed; "link": its folder in the copy is a link; "clash": another file of the music folder has
+# the same name up to capitals (a drive that ignores case keeps one of the two); "unlisted": a folder of the music
+# that could not be listed (rel is the folder; "" for the music folder itself); "unlisted_copy": the same in the copy.
+PROBLEM_STATES = ("read", "link", "clash", "unlisted", "unlisted_copy")
 
 
 # ---- the destination ---------------------------------------------------------------------------------------------
@@ -142,14 +155,32 @@ def _device(path: Path) -> int:
     return os.stat(path).st_dev
 
 
-def check(folder: Path, *, music: list[Path], app_data: Path | None) -> str | None:
+def _mounted(folder: Path) -> bool:
+    """False for a folder under /Volumes/<name> whose drive is not mounted: macOS can leave the empty mount point
+    behind on the system disk, where a copy must never be written."""
+    try:
+        _require_mounted_volume(folder)
+    except OSError:
+        return False
+    return True
+
+
+def available(folder: Path) -> bool:
+    """The chosen folder is there, on its own drive (not a mount point left behind by an ejected one)."""
+    return _mounted(folder) and folder.is_dir()
+
+
+def check(folder: Path, *, music: list[Path], app_data: Path | None, writable: bool = True) -> str | None:
     """Why `folder` cannot take the copy, in Greek; None when it can. Music folders that are not there (a drive
-    that is away) count for every rule but the volume one."""
+    that is away) count for every rule but the volume one. `writable=False` (for «Επαλήθευση», which only reads)
+    leaves out the write test, the one check that creates something (a hidden file, gone at once)."""
     if not folder.is_absolute():
         return NOT_FOUND
     try:
         folder = folder.resolve(strict=True)
     except OSError:
+        return NOT_FOUND
+    if not _mounted(folder):
         return NOT_FOUND
     if not folder.is_dir():
         return NOT_FOUND
@@ -173,7 +204,7 @@ def check(folder: Path, *, music: list[Path], app_data: Path | None) -> str | No
                 return SAME_VOLUME.format(music=item)
         except OSError:
             continue
-    if not export_folder._writable(folder):
+    if writable and not export_folder._writable(folder):
         return NOT_WRITABLE
     return None
 
@@ -205,50 +236,63 @@ def choose(folder: Path, settings=None) -> dict:
 
 # ---- what is copied ----------------------------------------------------------------------------------------------
 
+def _base_name(prefix: str) -> str:
+    return _nfc(re.split(r"[\\/]", prefix.rstrip("\\/"))[-1]) or "Μουσική"
+
+
 def sources(settings=None) -> tuple[list[Source], list[str]]:
     """The switched-on music folders that are connected, each with its folder's name in the copy (its own name, with
-    « (2)» … when two share one), and the switched-on ones that are away. Sorted by key, so names stay put."""
+    « (2)» … when two share one), and the switched-on ones that are away. The names are given over every configured
+    folder, connected, away or switched off, sorted by key: a folder keeps its name in the copy whichever drives are
+    plugged in, so one never lands in another's folder."""
     settings = settings or get_settings()
     from .library_paths import PathResolutionError, _connected, load_path_mappings
 
     mappings = load_path_mappings(settings)
-    found: list[Path] = []
-    away: list[str] = []
+    every: list[tuple[str, Path | None, str | None]] = []   # (its base name, the connected path, or why not)
     if mappings:
         for mapping in sorted(mappings, key=lambda m: m.root_key):
+            prefix = mapping.local_prefix or mapping.logical_prefix
             try:
-                found.append(_connected(mapping))
+                every.append((_base_name(prefix), _connected(mapping), None))
             except PathResolutionError as error:
-                if error.state != "disabled":
-                    away.append(mapping.local_prefix or mapping.logical_prefix)
+                every.append((_base_name(prefix), None, None if error.state == "disabled" else prefix))
     else:
         for root in settings.roots:
-            if root.is_dir():
-                found.append(root)
-            else:
-                away.append(str(root))
+            every.append((_base_name(str(root)), root, None) if root.is_dir() else (_base_name(str(root)), None, str(root)))
     named: list[Source] = []
+    away: list[str] = []
     used = {_nfc(PREVIOUS_DIR).casefold()}
-    for path in found:
-        base = _nfc(path.name) or "Μουσική"
+    for base, path, gone in every:
         name, n = base, 1
         while name.casefold() in used:
             n += 1
             name = f"{base} ({n})"
         used.add(name.casefold())
-        named.append(Source(name, path))
+        if path is not None:
+            named.append(Source(name, path))
+        elif gone is not None:
+            away.append(gone)
     return named, away
 
 
-def _audio_files(root: Path, *, temps: list[Path] | None = None) -> tuple[dict[str, Path], int]:
+def _key(rel: str) -> str:
+    """How a drive that ignores case and Unicode form tells two names apart (most do: APFS, HFS+, exFAT, NTFS)."""
+    return _nfc(rel).casefold()
+
+
+def _audio_files(root: Path, *, temps: list[Path] | None = None, copy: bool = False
+                 ) -> tuple[dict[str, Path], int, list[str]]:
     """Every audio file below `root` by its NFC relative path, never entering a hidden or system folder or a linked
-    one, and leaving out a linked file that points out of `root`; and how many links were left out. With `temps`,
-    the copy's own unfinished temporary files are gathered there."""
+    one, and leaving out a linked file that points out of `root` (in the copy, `copy=True`, every linked file: a link
+    is not a copy); how many links were left out; and the folders that could not be listed, relative to `root` ("" for
+    `root` itself). With `temps`, the copy's own unfinished temporary files are gathered there."""
     out: dict[str, Path] = {}
     links = 0
+    errors: list[OSError] = []
     real = root.resolve()
-    for directory, dirs, files in os.walk(root):           # followlinks=False: a linked folder is listed, not entered
-        here = Path(directory)
+    for directory, dirs, files in os.walk(root, onerror=errors.append):   # followlinks=False: a linked folder is
+        here = Path(directory)                                               # listed, not entered
         dirs[:] = sorted(name for name in dirs if not _hidden(name) and not (here / name).is_symlink())
         for name in sorted(files):
             if temps is not None and name.startswith(TEMP_PREFIX):
@@ -258,6 +302,8 @@ def _audio_files(root: Path, *, temps: list[Path] | None = None) -> tuple[dict[s
                 continue
             path = here / name
             if path.is_symlink():
+                if copy:
+                    continue
                 try:
                     inside = path.resolve(strict=True).is_relative_to(real)
                 except OSError:
@@ -266,42 +312,77 @@ def _audio_files(root: Path, *, temps: list[Path] | None = None) -> tuple[dict[s
                     links += 1
                     continue
             out[_nfc(path.relative_to(root).as_posix())] = path
-    return out, links
+    unlisted = []
+    for error in errors:
+        try:
+            rel = Path(error.filename).relative_to(root).as_posix()
+        except (TypeError, ValueError):
+            rel = ""
+        unlisted.append("" if rel == "." else _nfc(rel))
+    return out, links, sorted(set(unlisted))
+
+
+def _under(rel: str, folders: list[str]) -> bool:
+    """`rel` lies in one of `folders` (relative paths; "" is the whole folder), up to case and Unicode form."""
+    key = _key(rel)
+    return any(not folder or key.startswith(_key(folder) + "/") for folder in folders)
 
 
 def plan(found: list[Source], dest: Path) -> dict:
     """What a copy would do, reading only (stat and directory listings on both sides): the items, the bytes to
-    write, the files only in the copy and the destination's free room. Pure: the dry run of the measurements."""
+    write, the files only in the copy and the destination's free room. Pure: the dry run of the measurements.
+
+    A file of the music matches its copy by name up to case and Unicode form, as most drives compare names: an exact
+    match first, else the copy whose name differs only in that. A folder that could not be listed, on either side,
+    is a problem item, and no file under it is called new, missing or only in the copy."""
     items: list[Item] = []
     only: list[str] = []
     temps: list[Path] = []
-    unreadable: list[Item] = []
-    blocked: set[str] = set()
     links = 0
     real = dest.resolve()
     for source in found:
-        files, left = _audio_files(source.path)
-        links += left
         folder = dest / source.name
-        if folder.is_symlink() or (folder.exists() and folder.resolve() != real / source.name):
-            blocked.add(source.name)                        # a link in its place: nothing is read or written there
-            copies = {}
-        else:
-            copies, _ = _audio_files(folder, temps=temps) if folder.is_dir() else ({}, 0)
-        for rel, path in files.items():
+        if not available(source.path):                     # the music drive was pulled or its folder is gone
+            items.append(Item(source.name, "", source.path, folder, 0, "unlisted"))
+            continue
+        files, left, unlisted = _audio_files(source.path)
+        links += left
+        items += [Item(source.name, rel, source.path / rel, folder, 0, "unlisted") for rel in unlisted]
+        blocked = folder.is_symlink() or (folder.exists() and folder.resolve() != real / source.name)
+        copies: dict[str, Path] = {}
+        unlisted_copy: list[str] = []
+        if not blocked and folder.is_dir():
+            copies, _, unlisted_copy = _audio_files(folder, temps=temps, copy=True)
+            items += [Item(source.name, rel, source.path / rel, folder / rel, 0, "unlisted_copy")
+                      for rel in unlisted_copy]
+        folded: dict[str, list[str]] = {}
+        for rel in sorted(copies):
+            folded.setdefault(_key(rel), []).append(rel)
+        matched: set[str] = set()
+        seen: set[str] = set()
+        for rel, path in sorted(files.items()):
             try:
                 st = path.stat()
             except OSError:
-                unreadable.append(Item(source.name, rel, path, folder, 0, "unreadable"))
+                items.append(Item(source.name, rel, path, folder, 0, "read"))
                 continue
-            if source.name in blocked:
-                items.append(Item(source.name, rel, path, folder, st.st_size, "blocked"))
+            if blocked:
+                items.append(Item(source.name, rel, path, folder, st.st_size, "link"))
                 continue
-            target = copies.get(rel)
-            if target is None:
+            key = _key(rel)
+            if key in seen:                                 # «Psy/A.mp3» beside «Psy/a.mp3»: one place in the copy
+                items.append(Item(source.name, rel, path, folder, st.st_size, "clash"))
+                continue
+            seen.add(key)
+            if _under(rel, unlisted_copy):
+                continue                                    # its folder in the copy is the problem item
+            twin = rel if rel in copies else next(iter(folded.get(key, [])), None)
+            if twin is None:
                 items.append(Item(source.name, rel, path, folder.joinpath(*path.relative_to(source.path).parts),
                                   st.st_size, "new"))
                 continue
+            matched.add(twin)
+            target = copies[twin]
             try:
                 there = target.stat()
             except OSError:
@@ -313,11 +394,10 @@ def plan(found: list[Source], dest: Path) -> dict:
             else:
                 state = "check"
             items.append(Item(source.name, rel, path, target, st.st_size, state))
-        only += [f"{source.name}/{rel}" for rel in sorted(set(copies) - set(files))]
+        only += [f"{source.name}/{rel}" for rel in sorted(set(copies) - matched) if not _under(rel, unlisted)]
     pending = [item for item in items if item.state in {"new", "changed", "check"}]
-    return {"items": items, "needed": sum(item.size for item in pending), "files": len(items) + len(unreadable),
-            "pending": len(pending), "only_in_copy": only, "links": links, "temps": temps,
-            "unreadable": unreadable, "free": _free(dest)}
+    return {"items": items, "needed": sum(item.size for item in pending), "files": len(items),
+            "pending": len(pending), "only_in_copy": only, "links": links, "temps": temps, "free": _free(dest)}
 
 
 def _free(dest: Path) -> int | None:
@@ -366,24 +446,66 @@ def _full(error: OSError) -> bool:
     return error.errno in {errno.ENOSPC, getattr(errno, "EDQUOT", -1)}
 
 
+def _twin(folder: Path, name: str) -> str | None:
+    """An entry of `folder` named `name` up to case and Unicode form, on a drive that tells them apart."""
+    key = _key(name)
+    try:
+        return next((entry for entry in sorted(os.listdir(folder)) if _key(entry) == key), None)
+    except OSError:
+        return None
+
+
+def _folder_in(dest: Path, parts: tuple[str, ...]) -> Path:
+    """The folder dest/parts…, made one level at a time below `dest`, which must already be there: `dest` itself is
+    never made, so a pulled drive is never re-created on another disk. An existing folder whose name differs only in
+    case or Unicode form is used in place of a new one. A part that is a link raises FileFailed("link") before
+    anything is made through it, and one that is a file FileFailed("write"); other errors are the OSError."""
+    here = dest
+    for part in parts:
+        step = here / part
+        try:
+            st = os.lstat(step)
+        except FileNotFoundError:
+            if (twin := _twin(here, part)) is not None:
+                step = here / twin
+            else:
+                with suppress(FileExistsError):
+                    os.mkdir(step)
+            st = os.lstat(step)
+        if stat.S_ISLNK(st.st_mode):
+            raise FileFailed("link")                        # a folder of the copy is a link that leads elsewhere
+        if not stat.S_ISDIR(st.st_mode):
+            raise FileFailed("write")
+        here = step
+    return here
+
+
+def _destination_here(dest: Path, device: int) -> bool:
+    """`dest` is still the folder the run began on: there, not a link, on the same drive."""
+    try:
+        return available(dest) and not dest.is_symlink() and _device(dest) == device
+    except OSError:
+        return False
+
+
 def copy_one(item: Item, dest: Path, previous: Path) -> None:
     """Copies one file into place as the module docstring says. The source is opened "rb" and stat'ed, nothing
-    else. Raises FileFailed with a reason code, or DestinationFull."""
+    else. Raises FileFailed with a reason code, DestinationFull or DestinationAway. `previous` is this run's folder
+    of earlier versions (dest/PREVIOUS_DIR/<run>)."""
     try:
         before = item.source.stat()
     except OSError as error:
         raise FileFailed("read") from error
-    parent = item.target.parent
+    if not available(dest) or dest.is_symlink():
+        raise DestinationAway
+    parts = item.target.relative_to(dest / item.source_name).parts   # its own spelling for a copy already there
     try:
-        parent.mkdir(parents=True, exist_ok=True)
-        real = dest.resolve(strict=True)
-        inside = parent.resolve(strict=True).is_relative_to(real / item.source_name)
+        parent = _folder_in(dest, (item.source_name, *parts[:-1]))
     except OSError as error:
         if _full(error):
             raise DestinationFull from error
         raise FileFailed("write") from error
-    if not inside:
-        raise FileFailed("link")                            # a folder of the copy is a link that leads elsewhere
+    target = parent / parts[-1]
     try:
         fd, temp_name = tempfile.mkstemp(prefix=TEMP_PREFIX, suffix=".part", dir=parent)
     except OSError as error:
@@ -434,31 +556,27 @@ def copy_one(item: Item, dest: Path, previous: Path) -> None:
             raise FileFailed("read_back") from error
         if not same:
             raise FileFailed("read_back")
-        try:
+        with suppress(OSError):                             # a drive without permissions (exFAT) keeps its own
             os.chmod(temp, stat.S_IMODE(before.st_mode) | stat.S_IRUSR | stat.S_IWUSR)
-        except OSError:
-            pass                                            # a drive without permissions (exFAT) keeps its own
-        try:
+        with suppress(OSError):                             # FAT refuses a time before 1980: the copy is still whole
             os.utime(temp, ns=(before.st_atime_ns, before.st_mtime_ns))
-            if os.path.lexists(item.target):                # keep the earlier copy: nothing in the copy is ever lost
-                kept = previous / item.source_name / Path(item.rel)
-                top = previous.parent                       # «Προηγούμενες εκδοχές (CrateMind)» itself
-                if top.is_symlink() or (top.exists() and top.resolve() != real / PREVIOUS_DIR):
-                    raise FileFailed("link")                # checked before a folder is made through it
-                kept.parent.mkdir(parents=True, exist_ok=True)
-                if not kept.parent.resolve(strict=True).is_relative_to(real / PREVIOUS_DIR):
-                    raise FileFailed("link")
-                if os.path.lexists(kept):
-                    raise FileFailed("write")
-                os.rename(item.target, kept)
-            os.replace(temp, item.target)
+        try:
+            if os.path.lexists(target):                     # keep the earlier copy: nothing in the copy is ever lost
+                folder = _folder_in(dest, (previous.parent.name, previous.name, item.source_name, *parts[:-1]))
+                kept, n = folder / parts[-1], 1
+                while os.path.lexists(kept):                # two runs in one second, or a clock set back
+                    n += 1
+                    kept = folder / f"{Path(parts[-1]).stem} ({n}){Path(parts[-1]).suffix}"
+                os.rename(target, kept)
+            os.replace(temp, target)
         except OSError as error:
             if _full(error):
                 raise DestinationFull from error
             raise FileFailed("write") from error
         _sync_dir(parent)
     finally:
-        temp.unlink(missing_ok=True)
+        with suppress(OSError):                             # never hides why the copy failed (a pulled drive, EROFS)
+            temp.unlink(missing_ok=True)
 
 
 # ---- runs --------------------------------------------------------------------------------------------------------
@@ -492,7 +610,29 @@ def _wait_for_decks() -> None:
 
 def _failure(failures: list, item: Item, reason: str) -> None:
     if len(failures) < LIST_MAX:
-        failures.append({"path": f"{item.source_name}/{item.rel}", "reason": reason})
+        failures.append({"path": f"{item.source_name}/{item.rel}".rstrip("/"), "reason": reason})
+
+
+def _problems(record: dict, items: list[Item]) -> None:
+    """Counts the plan's problem items (PROBLEM_STATES) as failures, each with its state as the reason."""
+    for item in items:
+        if item.state in PROBLEM_STATES:
+            record["failed"] += 1
+            _failure(record["failures"], item, item.state)
+
+
+def _same_unchanged(item: Item) -> bool:
+    """«check»: same size, another time. True when both sides hash alike and the source did not change meanwhile;
+    the copy then takes the source's time (when its drive allows), so the next run need not hash it again."""
+    before = item.source.stat()
+    if digest(item.source) != digest(item.target):
+        return False
+    after = item.source.stat()
+    if (after.st_size, after.st_mtime_ns) != (before.st_size, before.st_mtime_ns):
+        raise FileFailed("changed")
+    with suppress(OSError):
+        os.utime(item.target, ns=(after.st_atime_ns, after.st_mtime_ns))
+    return True
 
 
 def run_copy(found: list[Source], dest: Path, away: list[str] | None = None) -> dict:
@@ -500,24 +640,25 @@ def run_copy(found: list[Source], dest: Path, away: list[str] | None = None) -> 
     started = _now()
     record = {"kind": "copy", "destination": str(dest), "started_at": started, "status": "done", "copied": 0,
               "copied_bytes": 0, "unchanged": 0, "failed": 0, "failures": [], "only_in_copy": 0,
-              "only_in_copy_list": [], "links": 0, "away": list(away or []), "needed": 0, "free": None}
+              "only_in_copy_list": [], "links": 0, "away": list(away or []), "needed": 0, "free": None,
+              "reserve": RESERVE_BYTES}
     _set_progress(kind="copy", phase="planning")
+    try:
+        device = _device(dest)
+    except OSError:
+        record["status"] = "away"
+        return _finished(record)
     found_plan = plan(found, dest)
     for temp in found_plan["temps"]:                      # our own unfinished files from a run that never ended
-        temp.unlink(missing_ok=True)
+        with suppress(OSError):                             # one that cannot go stays for the next run
+            temp.unlink(missing_ok=True)
+    free = _free(dest) if found_plan["temps"] else found_plan["free"]   # with the room those files held
     record.update(only_in_copy=len(found_plan["only_in_copy"]), only_in_copy_list=found_plan["only_in_copy"][:LIST_MAX],
-                  links=found_plan["links"], needed=found_plan["needed"], free=found_plan["free"])
+                  links=found_plan["links"], needed=found_plan["needed"], free=free)
     items = found_plan["items"]
     record["unchanged"] = sum(1 for item in items if item.state == "same")
-    for item in found_plan["unreadable"]:
-        record["failed"] += 1
-        _failure(record["failures"], item, "read")
-    for item in items:
-        if item.state == "blocked":
-            record["failed"] += 1
-            _failure(record["failures"], item, "link")
+    _problems(record, items)
     pending = [item for item in items if item.state in {"new", "changed", "check"}]
-    free = found_plan["free"]
     if free is not None and found_plan["needed"] > max(0, free - RESERVE_BYTES):
         record["status"] = "no_room"
         return _finished(record)
@@ -528,11 +669,12 @@ def run_copy(found: list[Source], dest: Path, away: list[str] | None = None) -> 
         if _stop.is_set():
             record["status"] = "stopped"
             break
+        if not _destination_here(dest, device):
+            record["status"] = "away"                       # the drive was pulled: every next file would fail
+            break
         _progress["current"] = f"{item.source_name}/{item.rel}"
         try:
-            if item.state == "check" and digest(item.source) == digest(item.target):
-                st = item.source.stat()
-                os.utime(item.target, ns=(st.st_atime_ns, st.st_mtime_ns))  # the time only, so no hash next run
+            if item.state == "check" and _same_unchanged(item):
                 record["unchanged"] += 1
             else:
                 copy_one(item, dest, previous)
@@ -541,17 +683,20 @@ def run_copy(found: list[Source], dest: Path, away: list[str] | None = None) -> 
         except DestinationFull:
             record["status"] = "full"
             break
+        except DestinationAway:
+            record["status"] = "away"
+            break
         except FileFailed as failure:
             record["failed"] += 1
             _failure(record["failures"], item, failure.reason)
         except OSError:
             record["failed"] += 1
             _failure(record["failures"], item, "read")
-        if not dest.is_dir():
-            record["status"] = "away"                       # the drive was pulled: every next file would fail
-            break
         _progress["files_done"] += 1
         _progress["bytes_done"] += item.size
+    else:
+        if record["status"] == "done" and not _destination_here(dest, device):
+            record["status"] = "away"
     return _finished(record)
 
 
@@ -561,21 +706,23 @@ def run_verify(found: list[Source], dest: Path, away: list[str] | None = None) -
               "differs": 0, "missing": 0, "failed": 0, "failures": [], "only_in_copy": 0, "only_in_copy_list": [],
               "away": list(away or [])}
     _set_progress(kind="verify", phase="planning")
+    try:
+        device = _device(dest)
+    except OSError:
+        record["status"] = "away"
+        return _finished(record)
     found_plan = plan(found, dest)
-    items = [item for item in found_plan["items"] if item.state != "blocked"]
+    items = [item for item in found_plan["items"] if item.state not in PROBLEM_STATES]
     record.update(only_in_copy=len(found_plan["only_in_copy"]), only_in_copy_list=found_plan["only_in_copy"][:LIST_MAX])
-    for item in found_plan["unreadable"]:
-        record["failed"] += 1
-        _failure(record["failures"], item, "read")
-    for item in found_plan["items"]:
-        if item.state == "blocked":
-            record["failed"] += 1
-            _failure(record["failures"], item, "link")
+    _problems(record, found_plan["items"])
     _set_progress(kind="verify", phase="verifying", files_total=len(items), bytes_total=sum(i.size for i in items))
     for item in items:
         _wait_for_decks()
         if _stop.is_set():
             record["status"] = "stopped"
+            break
+        if not _destination_here(dest, device):
+            record["status"] = "away"
             break
         _progress["current"] = f"{item.source_name}/{item.rel}"
         if item.state == "new":
@@ -591,11 +738,11 @@ def run_verify(found: list[Source], dest: Path, away: list[str] | None = None) -
             except OSError:
                 record["failed"] += 1
                 _failure(record["failures"], item, "read")
-        if not dest.is_dir():
-            record["status"] = "away"
-            break
         _progress["files_done"] += 1
         _progress["bytes_done"] += item.size
+    else:
+        if record["status"] == "done" and not _destination_here(dest, device):
+            record["status"] = "away"
     return _finished(record)
 
 
@@ -626,12 +773,12 @@ def _records(root: Path) -> dict:
 
 
 def _keep(root: Path, record: dict) -> None:
+    """Called with `_lock` held, so a reader never sees a run that ended without its record."""
     from ..desktop_runtime.preferences import atomic_json
 
-    with _lock:
-        records = _records(root)
-        records[record["kind"]] = record
-        atomic_json(root / RECORD_FILE, records)
+    records = _records(root)
+    records[record["kind"]] = record
+    atomic_json(root / RECORD_FILE, records)
 
 
 def start(kind: str, settings=None) -> dict:
@@ -649,9 +796,9 @@ def start(kind: str, settings=None) -> dict:
         dest = chosen(settings)
         if dest is None:
             raise MirrorError(409, NO_DESTINATION)
-        if not dest.is_dir():
+        if not available(dest):
             raise MirrorError(409, AWAY.format(folder=dest))
-        if reason := check(dest, music=export_folder.music_folders(settings), app_data=root):
+        if reason := check(dest, music=export_folder.music_folders(settings), app_data=root, writable=kind == "copy"):
             raise MirrorError(422, reason)
         found, away = sources(settings)
         if not found:
@@ -668,10 +815,11 @@ def start(kind: str, settings=None) -> dict:
             except Exception as error:  # noqa: BLE001  (recorded, so the card says it failed)
                 record = {"kind": kind, "destination": str(dest), "started_at": _now(), "finished_at": _now(),
                           "status": "failed", "error": type(error).__name__}
-            try:
-                _keep(root, record)
-            finally:
-                _progress = None
+            with _lock:                                     # the record and the end of the run, at once
+                try:
+                    _keep(root, record)
+                finally:
+                    _progress = None
 
         _thread = threading.Thread(target=work, name="music-mirror", daemon=True)
         _thread.start()
@@ -679,11 +827,13 @@ def start(kind: str, settings=None) -> dict:
 
 
 def stop() -> bool:
-    """«Διακοπή»: the run ends after the file it is on (which is finished whole or not kept)."""
-    if not _running():
-        return False
-    _stop.set()
-    return True
+    """«Διακοπή»: the run ends after the file it is on (which is finished whole or not kept). Under the lock, so a
+    late press never stops a run started after it."""
+    with _lock:
+        if not _running() or _progress is None:
+            return False
+        _stop.set()
+        return True
 
 
 def wait(timeout: float = 30.0) -> None:
@@ -699,15 +849,21 @@ def describe(settings=None) -> dict:
     root = _app_data(settings)
     dest = chosen(settings)
     found, away = sources(settings)
-    records = _records(root) if root is not None else {}
-    progress = dict(_progress) if _running() and _progress is not None else None
-    if progress is not None:
-        progress["stopping"] = _stop.is_set()
+    with _lock:                                             # the run under way and the records, as of one moment
+        progress = dict(_progress) if _running() and _progress is not None else None
+        if progress is not None:
+            progress["stopping"] = _stop.is_set()
+        records = _records(root) if root is not None else {}
+
+    def mine(record):                                       # a run on another folder says nothing about this one
+        return record if isinstance(record, dict) and dest is not None and record.get("destination") == str(dest) \
+            else None
+
     return {
-        "destination": None if dest is None else {"path": str(dest), "available": dest.is_dir()},
+        "destination": None if dest is None else {"path": str(dest), "available": available(dest)},
         "folders": [{"name": source.name, "path": str(source.path)} for source in found],
         "away": away,
         "running": progress,
-        "last_copy": records.get("copy"),
-        "last_verify": records.get("verify"),
+        "last_copy": mine(records.get("copy")),
+        "last_verify": mine(records.get("verify")),
     }

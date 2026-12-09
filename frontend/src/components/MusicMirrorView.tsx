@@ -106,7 +106,7 @@ export function MusicMirrorView({ state, busy, error, onChoose, onCopy, onVerify
         {run
           ? <Button variant="outline" size="sm" disabled={run.stopping} onClick={onStop}>{STOP}</Button>
           : <>
-              <Button variant="outline" size="sm" disabled={locked || !ready || !state?.last_copy} onClick={onVerify}>{VERIFY}</Button>
+              <Button variant="outline" size="sm" disabled={locked || !ready} onClick={onVerify}>{VERIFY}</Button>
               <Button size="sm" disabled={locked || !ready} onClick={onCopy}>{COPY_NOW}</Button>
             </>}
       </SettingRow>
