@@ -32,7 +32,7 @@ const reason = (entry: MenuEntry) => ("reason" in entry ? entry.reason : undefin
 describe("set menu", () => {
   function actions(over: Partial<SetMenuActions> = {}, calls: Calls = []): SetMenuActions {
     const rec = recorder(calls);
-    return { exportAs: rec("export"), duplicate: rec("duplicate"), rename: rec("rename"), remove: rec("remove"), ...over };
+    return { exportAs: rec("export"), exportRekordbox: rec("rekordbox"), duplicate: rec("duplicate"), rename: rec("rename"), remove: rec("remove"), ...over };
   }
 
   test("Library: open, active set, then export, rename, copy and delete", () => {
@@ -59,9 +59,11 @@ describe("set menu", () => {
     expect(disabled(find(entries, "Αναπαραγωγή ως μίξη"))).toBe(true);
     expect(labels(setMenuEntries(actions({ mix: { running: true, disabled: false, toggle: rec("mix") } })))[0]).toBe("Διακοπή μίξης");
     const exports = sub(entries, "Εξαγωγή");
-    expect(labels(exports)).toEqual(["M3U", "CSV", "Markdown", "JSON (metadata συλλογής)"]);
+    expect(labels(exports)).toEqual(["M3U", "CSV", "Markdown", "JSON (metadata συλλογής)", "—", "Rekordbox (XML)", "Rekordbox (XML), όλα τα sets"]);
     select(exports[3]);
-    expect(calls).toEqual([{ name: "export", args: ["json-backup"] }]);
+    select(exports[5]);
+    select(exports[6]);
+    expect(calls).toEqual([{ name: "export", args: ["json-backup"] }, { name: "rekordbox", args: [false] }, { name: "rekordbox", args: [true] }]);
   });
 
   test("busy disables export, rename, copy and delete, not the mix", () => {

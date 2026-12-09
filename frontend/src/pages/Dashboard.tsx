@@ -17,6 +17,7 @@ import { useNavigate } from "react-router-dom";
 import { viewHref } from "../lib/libraryViews";
 import { toast } from "sonner";
 import { announceExport } from "../lib/exportDone";
+import { exportForRekordbox } from "../lib/rekordboxExport";
 import { useReveal } from "../lib/useReveal";
 import { useListMotion } from "../lib/useListMotion";
 import { useCapabilities } from "../lib/capabilities";
@@ -485,6 +486,7 @@ export default function Dashboard() {
       open: crate => nav(libraryHref(crate.query)),
       pin: crate => handlePinCrate(crate),
       toggleMain: crate => handleMainCrate(crate),
+      exportRekordbox: crate => void exportForRekordbox({ crate_ids: [crate.id] }),
       remove: focusCrateDelete,
     }),
   };

@@ -1,6 +1,7 @@
-import { Activity, CircleDot, ListCheck, Copy, Disc3, DoubleTempo, FileAudio, Folder, FolderOpen, Gauge, HalfTempo, Layers, ListMusic, Music2, RotateCcw, Trash2, UserRound, Play, Plus, SlidersHorizontal, Workflow, X } from "../icons";
+import { Activity, CircleDot, ListCheck, Copy, Download, Disc3, DoubleTempo, FileAudio, Folder, FolderOpen, Gauge, HalfTempo, Layers, ListMusic, Music2, RotateCcw, Trash2, UserRound, Play, Plus, SlidersHorizontal, Workflow, X } from "../icons";
 import { editorStatus, statusLabel, statusValues } from "../labels";
 import { REMOVE_ITEM } from "../libraryRemoval";
+import { REKORDBOX_ITEM } from "../rekordboxExport";
 import { STATUS_LOOK } from "../roleLook";
 import type { BpmFactor } from "../bpmUpdates";
 import type { DeckId } from "../player";
@@ -51,6 +52,8 @@ export interface TrackMenuContext {
   reveal?(track: Track): void;
   copy(text: string): void;
   bulkEdit?(): void;
+  /** «Εξαγωγή για Rekordbox (XML)»: a selection's tracks as one playlist. */
+  exportRekordbox?(tracks: Track[]): void;
   clearSelection?(): void;
   /** «Αφαίρεση από τη συλλογή…»: the tracks' records, never their files; its dialog counts and asks first. */
   remove?(tracks: Track[]): void;
@@ -178,7 +181,7 @@ export function trackMenuEntries(track: Track, ctx: TrackMenuContext, placeItems
 
 /** Right-click on a checked row while two or more are checked: the menu acts on all of them, in table order. */
 export function selectionMenuEntries(tracks: Track[], ctx: TrackMenuContext): MenuEntry[] {
-  const { analyze, bpmMany, bulkEdit, clearSelection, prep, remove } = ctx;
+  const { analyze, bpmMany, bulkEdit, clearSelection, exportRekordbox, prep, remove } = ctx;
   const withBpm = tracks.some(track => effectiveBpm(track) != null);
   const byHand = tracks.some(track => !!track.bpm_consensus_sources?.startsWith("manual:"));
   return tidy([
@@ -199,6 +202,7 @@ export function selectionMenuEntries(tracks: Track[], ctx: TrackMenuContext): Me
     prep && { type: "item", icon: ListCheck, label: "Γρήγορη προετοιμασία…", onSelect: () => prep(tracks) },
     SEPARATOR,
     { type: "item", icon: Copy, label: "Αντιγραφή λίστας", onSelect: () => ctx.copy(tracks.map(trackLine).join("\n")) },
+    exportRekordbox && { type: "item", icon: Download, label: REKORDBOX_ITEM, onSelect: () => exportRekordbox(tracks) },
     SEPARATOR,
     remove && { type: "item", icon: Trash2, label: REMOVE_ITEM, danger: true, onSelect: () => remove(tracks) },
     SEPARATOR,

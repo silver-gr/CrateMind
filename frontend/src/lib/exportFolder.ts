@@ -25,7 +25,7 @@ export function exportFolderHelp(folder: ExportFolder | null): string {
   const now = folder === null ? "" : folder.chosen
     ? " Τώρα είναι ένας φάκελος που διάλεξες."
     : " Τώρα είναι ο φάκελος της εφαρμογής, μέσα στα δεδομένα της.";
-  return `Εδώ γράφονται οι εξαγωγές (M3U8, CSV, Markdown, JSON) και οι εγγραφές των sets.${now} ${EXPORT_REPLACES} `
+  return `Εδώ γράφονται οι εξαγωγές (M3U8, CSV, Markdown, JSON, Rekordbox XML) και οι εγγραφές των sets.${now} ${EXPORT_REPLACES} `
     + "Με μια αλλαγή φακέλου, ό,τι γράφτηκε ως τότε μένει στον φάκελο όπου γράφτηκε: τίποτα δεν μετακινείται ή σβήνεται.";
 }
 

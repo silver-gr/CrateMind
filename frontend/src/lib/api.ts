@@ -12,6 +12,7 @@ import type { SoundFamiliesResult } from "./soundFamilies";
 import type { EnergyDirection } from "./energyDirection";
 import type { RecordingReview, RecordingReviewFile, RecordingReviewJob } from "./recordingReview";
 import type { CopyDestination, CopyJob, CopyPlan, GigCheck } from "./gigPrep";
+import type { RekordboxExportBody, RekordboxExported } from "./rekordboxExport";
 import type {
   NameAnswer,
   NameAnswerInput,
@@ -600,6 +601,13 @@ export const api = {
     method: "POST",
     // The set report names roles and energy bands only in the DJ profile; a DJ request is as it was.
     body: JSON.stringify(fmt === "markdown" ? { ...body, ...profileField() } : body),
+  }),
+
+  // «Εξαγωγή για Rekordbox (XML)» (backend services/exporter_rekordbox.py): one cratemind-rekordbox.xml in the export folder, a
+  // playlist per set, crate or selection. `pads`: the deck pads' saved cue layouts, so the hot cues are the pads'.
+  exportRekordbox: (body: RekordboxExportBody) => req<RekordboxExported>("/export/rekordbox", {
+    method: "POST",
+    body: JSON.stringify({ ...body, ...profileField() }),
   }),
 
   // import (desktop backend only — restores a JSON backup's taste metadata)

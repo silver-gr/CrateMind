@@ -628,6 +628,16 @@ FOLLOWUP_ROUTES = [{
     "desktop_guard": "allow_shared",
     "verification_owner": "bulk_edit_undo",
     "oracle": "backend/tests/test_bulk_undo.py::test_undo_restores_profile_and_tags_exactly",
+}, {
+    # «Εξαγωγή για Rekordbox (XML)» (services/exporter_rekordbox.py): reads the catalog and checks that each
+    # track's file exists; writes one rekordbox.xml into the export folder (export_folder.for_writing), never
+    # beside the music, never into a DJ app's files.
+    "method": "POST",
+    "path": "/api/export/rekordbox",
+    "profiles": ["web", "desktop-core"],
+    "desktop_guard": "allow_shared",
+    "verification_owner": "rekordbox_export",
+    "oracle": "backend/tests/test_export_rekordbox.py::test_nothing_is_written_beside_the_music",
 }] + [{
     # Set Builder › «Προετοιμασία gig…» (api/gig_prep.py). The check reads the set's rows and opens each audio file
     # read-only (4 KB). The copy reads the set's audio files and only creates files in a NEW folder of the export

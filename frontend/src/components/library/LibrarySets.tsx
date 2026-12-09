@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useListMotion } from "../../lib/useListMotion";
 import { toast } from "sonner";
 import { announceExport } from "../../lib/exportDone";
+import { exportForRekordbox, REKORDBOX_ITEM } from "../../lib/rekordboxExport";
 import { api } from "../../lib/api";
 import { apiMessage } from "../../lib/facets";
 import type { DJSet } from "../../lib/types";
@@ -30,6 +31,8 @@ function fmtDate(d?: string | null): string | null {
     return d;
   }
 }
+
+const EXPORT_CHIP = "relative flex h-7 min-w-10 items-center justify-center rounded-lg border border-cm-contrast/10 bg-cm-contrast/5 px-1.5 font-mono text-2xs text-cm-muted transition-[background-color,border-color,color,scale] duration-150 hover:border-cm-violet/30 hover:bg-cm-violet/12 hover:text-cm-violet motion-safe:active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-violet/60 disabled:cursor-not-allowed disabled:opacity-40 after:absolute after:inset-x-0 after:-inset-y-1.5";
 
 const EXPORT_FMTS = [
   { fmt: "m3u" as const, label: "M3U" },
@@ -119,6 +122,7 @@ export default function LibrarySets({
       open: () => navigate(`/sets?id=${s.id}`),
       active: { checked: activeSetId === s.id, toggle: () => onActiveSetChange(activeSetId === s.id ? null : s.id) },
       exportAs: fmt => void handleExport(s, fmt),
+      exportRekordbox: all => void exportForRekordbox(all ? { all_sets: true } : { set_ids: [s.id] }),
       duplicate: () => void duplicate(s),
       rename: () => setRenaming(s),
       remove: () => void requestDelete(s),
@@ -185,12 +189,17 @@ export default function LibrarySets({
                       type="button"
                       disabled={exporting === s.id}
                       onClick={() => handleExport(s, fmt)}
-                      className="relative flex h-7 min-w-10 items-center justify-center rounded-lg border border-cm-contrast/10 bg-cm-contrast/5 px-1.5 font-mono text-2xs text-cm-muted transition-[background-color,border-color,color,scale] duration-150 hover:border-cm-violet/30 hover:bg-cm-violet/12 hover:text-cm-violet motion-safe:active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-violet/60 disabled:cursor-not-allowed disabled:opacity-40 after:absolute after:inset-x-0 after:-inset-y-1.5"
+                      className={EXPORT_CHIP}
                     >
                       {exporting === s.id ? <Loader2 className="h-3 w-3 animate-spin" /> : label}
                     </button>
                     </Tip>
                   ))}
+                  <Tip text={REKORDBOX_ITEM}>
+                  <button type="button" disabled={exporting === s.id} onClick={() => void exportForRekordbox({ set_ids: [s.id] })} className={EXPORT_CHIP}>
+                    XML
+                  </button>
+                  </Tip>
                   <Tip text="Άνοιγμα στο Χτίσιμο set">
                   <button
                     type="button"

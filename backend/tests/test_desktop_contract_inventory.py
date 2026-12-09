@@ -243,7 +243,7 @@ def test_playback_loudness_is_a_separately_owned_followup_for_both_profiles(prof
                               "POST /api/taste-conversions/batches/{str}/undo",
                               "POST /api/scan/{str}/stop", "GET /api/scan/analysis-pending", "GET /api/library-removal", "POST /api/library-removal", "GET /api/backups", "POST /api/backups/{str}/restore", "DELETE /api/backups/outcome",
                               "POST /api/import/traktor", "GET /api/import/traktor",
-                              "POST /api/tracks/batch-profile/{str}/undo",
+                              "POST /api/tracks/batch-profile/{str}/undo", "POST /api/export/rekordbox",
                               "POST /api/tracks/{str}/key", "DELETE /api/tracks/{str}/key",
                               "GET /api/export-folder", "POST /api/export-folder", "DELETE /api/export-folder",
                               "GET /api/tracks/{str}/similar",
@@ -266,7 +266,7 @@ def test_playback_loudness_is_a_separately_owned_followup_for_both_profiles(prof
         "rating_hints",
         "sound_families",
         "gig_prep",
-        "now_playing"}
+        "now_playing", "rekordbox_export"}
     assert {additions[k]["desktop_guard"] for k in additions if k.startswith(("POST", "DELETE"))} == {"allow_shared"}
     followup = additions[key]
     assert followup["desktop_guard"] == "read_source_cache_only"
