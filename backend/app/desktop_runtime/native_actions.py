@@ -113,6 +113,16 @@ def native_action(req: NativeAction, request: Request):
             if path.is_symlink() or not path.is_file():
                 raise HTTPException(404, "Δεν βρέθηκε το αρχείο της εξαγωγής.")
             arguments = {"path": str(path)}
+    elif req.action == "reveal_path" and set(arguments) == {"gig_copy"}:
+        # «Εμφάνιση φακέλου» after «Αντιγραφή σε φάκελο / USB»: the folder the last copy made; never a path from the
+        # renderer (services/gig_copy.py keeps it).
+        from ..services import gig_copy
+        job = gig_copy.status()
+        if arguments["gig_copy"] is not True:
+            raise HTTPException(422, "Μη έγκυρες παράμετροι.")
+        if job is None or not Path(job["folder"]).is_dir():
+            raise HTTPException(404, "Δεν βρέθηκε ο φάκελος της αντιγραφής.")
+        arguments = {"path": job["folder"]}
     elif req.action == "reveal_path" and set(arguments) == {"logs"}:
         # «Άνοιγμα φακέλου logs»: the app's own log folder, with the main log selected once it exists.
         if arguments["logs"] is not True:

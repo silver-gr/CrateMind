@@ -132,10 +132,12 @@ def folder_name(title: str | None, set_id: int, day: date) -> str:
 
 
 def size_text(size: int) -> str:
-    """«1,2 GB», «840 MB»: the Greek decimal comma, powers of 1000 as a file manager shows them."""
-    for unit, scale in (("GB", 1e9), ("MB", 1e6), ("KB", 1e3)):
+    """«1,2 GB», «840,0 MB»: powers of 1000 as a file manager shows them, one decimal cut down (never rounded up),
+    with the Greek comma. Twin of `sizeText` in frontend/src/lib/gigPrep.ts (fixtures/twins/size_text.json)."""
+    for unit, scale in (("GB", 10**9), ("MB", 10**6), ("KB", 10**3)):
         if size >= scale:
-            return f"{size / scale:.1f}".replace(".", ",") + f" {unit}"
+            tenths = size * 10 // scale
+            return f"{tenths // 10},{tenths % 10} {unit}"
     return f"{size} B"
 
 

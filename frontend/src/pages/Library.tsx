@@ -519,6 +519,19 @@ export default function Library() {
     void select(id);
   }, [select]);
 
+  // ?track=<id> (Set Builder's «Προετοιμασία gig…») opens that track in the inspector's «Κομμάτι» tab, then leaves the URL.
+  const trackParam = params.get("track");
+  useEffect(() => {
+    if (trackParam === null) return;
+    const id = Number(trackParam);
+    if (Number.isInteger(id) && id > 0) { setPref("libraryInspectorHidden", false); selectFromUser(id); }
+    setParams(current => {
+      const next = new URLSearchParams(current);
+      next.delete("track");
+      return next;
+    }, { replace: true });
+  }, [trackParam, setParams, selectFromUser]);
+
   // Suggestions under the search: artists (one light read of names on the field's first focus) and tracks (the blank list
   // already in memory, indexed once per rows array). They never fetch the blank list, and a keystroke only scans what is here.
   const artistNames = useArtistNames();

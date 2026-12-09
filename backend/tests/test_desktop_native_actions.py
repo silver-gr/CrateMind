@@ -346,3 +346,20 @@ def test_a_conversion_counts_while_it_runs_and_ends_either_way(tmp_path, monkeyp
     with pytest.raises(recorder.RecordingError):
         recorder.convert_to_aac(tmp_path, "x.wav", 192, "ffmpeg", None)
     assert seen == [True] and recorder.converting() is False
+
+
+def test_reveal_gig_copy_shows_only_the_folder_the_last_copy_made(tmp_path, monkeypatch):
+    from app.services import gig_copy
+
+    c, protocol = client()
+    assert c.post("/api/desktop/native-actions", json={"action": "reveal_path",
+                                                       "arguments": {"gig_copy": True}}).status_code == 404
+    folder = tmp_path / "Set 2026-12-09"
+    folder.mkdir()
+    monkeypatch.setattr(gig_copy, "status", lambda: {"folder": str(folder)})
+    for value in (False, 1, "x", str(tmp_path)):
+        response = c.post("/api/desktop/native-actions", json={"action": "reveal_path", "arguments": {"gig_copy": value}})
+        assert response.status_code == 422
+    ok = c.post("/api/desktop/native-actions", json={"action": "reveal_path", "arguments": {"gig_copy": True}})
+    assert ok.status_code == 200, ok.text
+    assert protocol.calls == [("reveal_path", {"path": str(folder)})]

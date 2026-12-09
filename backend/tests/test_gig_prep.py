@@ -308,3 +308,9 @@ def test_a_picked_folder_takes_the_copy_and_a_music_folder_is_refused(client, tm
     job = _wait(client)
     assert job["state"] == "done" and Path(job["folder"]).parent == stick.resolve()
     assert (stick / "theirs.txt").read_text() == "δικό τους"
+
+
+def test_sizes_read_as_the_frontend_writes_them():
+    vectors = json.loads((Path(__file__).parent / "fixtures/twins/size_text.json").read_text(encoding="utf-8"))
+    for size, text in vectors["vectors"]:
+        assert gig_copy.size_text(size) == text, size

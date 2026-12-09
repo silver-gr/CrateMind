@@ -32,6 +32,7 @@ import { deleteSetAndCleanUp, duplicateSetById } from "../lib/setActions";
 import AddToOtherSetMenu from "../components/AddToOtherSetMenu";
 import DeleteSetDialog from "../components/DeleteSetDialog";
 import ManageSetsDialog from "../components/ManageSetsDialog";
+import GigPrepDialog from "../components/GigPrepDialog";
 import RenameSetDialog from "../components/RenameSetDialog";
 import { apiMessage } from "../lib/facets";
 import SetKeyPath from "../components/SetKeyPath";
@@ -141,6 +142,7 @@ export default function SetBuilder() {
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [renaming, setRenaming] = useState<{ id: number; title: string } | null>(null);
   const [managing, setManaging] = useState(false);
+  const [gigPrep, setGigPrep] = useState(false);
   const [query, setQuery] = useState("");
   const [selection, setSelection] = useState<{ trackId: number; source: "candidate" | "set"; setId: number | null } | null>(null);
   const [keyWheelSource, setKeyWheelSource] = useState<KeyWheelSource>("last");
@@ -846,6 +848,7 @@ export default function SetBuilder() {
     busy: setId === null || loadedSetId !== setId || savingOrder,
     mix: { running: setMix !== "idle", disabled: mixDisabled, toggle: toggleSetMix },
     markPlayed: { disabled: setId === null, run: () => void markPlayed() },
+    gigPrep: { disabled: setId === null || loadedSetId !== setId, run: () => setGigPrep(true) },
     exportAs: fmt => void doExport(fmt),
     duplicate: () => void duplicateSet(),
     rename: () => { if (setId !== null) setRenaming({ id: setId, title: sets.find(set => set.id === setId)?.title ?? "" }); },
@@ -1142,6 +1145,7 @@ export default function SetBuilder() {
     {trackMenuDialogs}
     <DeleteSetDialog target={deleting} busy={deleteBusy} onCancel={() => setDeleting(null)} onConfirm={() => { void confirmDelete(); }} />
     <RenameSetDialog target={renaming} onCancel={() => setRenaming(null)} onRenamed={() => { setRenaming(null); loadSets().catch(() => {}); }} />
+    <GigPrepDialog setId={setId} open={gigPrep} onOpenChange={setGigPrep} />
     <ManageSetsDialog open={managing} onOpenChange={setManaging} openSetId={setId} onChanged={deleted => { void afterManageSets(deleted); }} />
     {editorPair && (
       <TransitionEditorDialog
