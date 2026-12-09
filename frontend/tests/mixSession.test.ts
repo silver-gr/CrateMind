@@ -17,7 +17,7 @@ import { resetPrefs } from "../src/lib/prefs";
 import { MIX_COPY } from "../src/lib/transitions/copy";
 import { HAND_PRESETS } from "../src/lib/transitions/presets";
 import type { SetTransition } from "../src/lib/transitions/types";
-import type { Track } from "../src/lib/types";
+import type { Track, TrackCue } from "../src/lib/types";
 
 const track = (id: number): Track => ({ id, title: `T${id}`, file_name: `t${id}.mp3` }) as Track;
 const T = [track(1), track(2), track(3)];
@@ -276,7 +276,7 @@ class FakeMedia extends EventTarget {
   emit(type: string) { this.dispatchEvent(new Event(type)); }
 }
 
-type Deck = { media: FakeMedia; ready: boolean; trackId: number | null; grid: BeatGrid | null };
+type Deck = { media: FakeMedia; ready: boolean; trackId: number | null; grid: BeatGrid | null; cues?: TrackCue[] };
 let decks: Record<DeckId, Deck>;
 let slots: DeckSlots;
 let mixer: MixerState;
@@ -289,7 +289,7 @@ const transport = (d: DeckId): DeckTransport | null => {
   const m = x.media;
   return {
     trackId: x.trackId, engine: m as unknown as StretchDeck, media: m as unknown as MediaLike, onEngine: true, ready: x.ready,
-    playing: !m.paused, rate: m.playbackRate, position: () => m.currentTime, duration: m.duration, grid: x.grid, cues: [], bpm: 120,
+    playing: !m.paused, rate: m.playbackRate, position: () => m.currentTime, duration: m.duration, grid: x.grid, cues: x.cues ?? [], bpm: 120,
     play: () => { log.push([m.name, "transport-play"]); void m.play(); },
     pause: () => m.pause(),
     seekTo: s => { log.push([m.name, "seekTo", s]); m.held = s; },
@@ -1016,6 +1016,66 @@ describe("conductor: the hand presets", () => {
     expect([inn.eq.hi[0], inn.eq.mid[0], inn.eq.lo[0]]).toEqual([-1, -1, -1]);
     expect([inn.eq.hi.at(-2), inn.eq.mid.at(-2), inn.eq.lo.at(-2), out.eq.lo.at(-2)]).toEqual([0, 0, -1, 0]);
     expect([inn.eq.lo.at(-1), out.eq.lo.at(-1), out.volume.at(-1)]).toEqual([0, -1, 0]);
+    c.dispose();
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// «Απλή αναπαραγωγή»: whole tracks at their own tempo, a 4-bar fade, no cues, no saved transitions.
+
+const cue = (track_id: number, kind: TrackCue["kind"], seconds: number): TrackCue =>
+  ({ id: track_id * 100 + seconds, track_id, position_ms: seconds * 1000, kind, label: null, created_at: "", updated_at: "" });
+
+describe("plain play", () => {
+  test("reducer: a plain start carries no transition and reads «fade»; without plain the saved ones stay", () => {
+    const idle = { ...getMixSession(), status: "idle" as const };
+    const input = { type: "start" as const, id: 1, mode: "set" as const, setId: null, setTitle: "x", tracks: T, transitions: TR, startIndex: 0, restore };
+    const plain = nextStep(idle, { ...input, plain: true });
+    expect(plain.plain).toBe(true);
+    expect(plain.queue[0].transition).toBeNull();
+    expect(plain.transitionPreset).toBe("fade");
+    const mixed = nextStep(idle, input);
+    expect(mixed.plain).toBe(false);
+    expect(mixed.queue[0].transition).toBe(TR[0]);
+    const re = nextStep({ ...plain, status: "playing" }, { type: "setChanged", tracks: [T[0], T[2], T[1]], transitions: [blend(1, 3), blend(3, 2)] });
+    expect(re.queue.every(q => q.transition === null)).toBe(true);
+  });
+
+  /** As startSet, but a list session with `plain`. */
+  function startPlain() {
+    slots = { A: { track: T[0], token: 5, autoPlay: true }, B: { track: T[1], token: 3, autoPlay: false } };
+    startMixSession({ mode: "set", setId: null, setTitle: "x", tracks: T, transitions: TR, startIndex: 0, restore, plain: true });
+  }
+
+  test("conductor: cues, structure and tempo are ignored; the incoming pitch goes to 0; a 4-bar fade from 0:00", () => {
+    decks.A.cues = [cue(1, "exit", 180)];
+    decks.B.cues = [cue(2, "entry", 30)];
+    decks.B.grid = { ...grid120, period: 60 / 126 };
+    mixer.fx.B.pitch = 0.5;
+    const asked: number[] = [];
+    const sections = { sections: [{ start_s: 0, beats: 64, bass: false, level: 1 }, { start_s: 32, beats: 64, bass: true, level: 1 }] };
+    const c = conduct({ ...makeDeps(), structure: id => { asked.push(id); return sections; } });
+    startPlain();
+    at(10);
+    expect(getMixSession().plain).toBe(true);
+    expect(getMixSession().transitionAt).toBe(30); // outStartS 190 (200 − 4 bars − 1) from 170 at ctx 10
+    expect(log).toContainEqual(["mixer", "rangePitch", "B", 0.16, 0]);
+    expect(asked).toEqual([]);
+    at(26);
+    expect(getMixSession().status).toBe("armed");
+    expect(writes("B", "playAt")).toEqual([["B", "playAt", 30, 0, 1]]);
+    c.dispose();
+  });
+
+  test("conductor: without a grid on the incoming deck the plain hand-over is a cut at the outgoing track's end", () => {
+    decks.B.grid = null;
+    const c = conduct(makeDeps());
+    startPlain();
+    at(10);
+    expect(getMixSession().transitionAt).toBe(40); // the track's end, 200 from 170
+    at(32);
+    expect(getMixSession().status).toBe("armed");
+    expect(writes("B", "playAt")).toEqual([["B", "playAt", 40, 0, 1]]);
     c.dispose();
   });
 });

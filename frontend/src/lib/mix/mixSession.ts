@@ -44,6 +44,8 @@ export interface MixSession {
   forceCut: boolean;
   /** «Παράλειψη» was used for this transition (at most once). */
   skipped: boolean;
+  /** «Απλή αναπαραγωγή»: whole tracks at their own tempo, a 4-bar fade, no cues, no saved transitions. */
+  plain: boolean;
 }
 
 /** Expected-slot tokens before a real one is seen: the caller loaded it (ADOPT; a loaded slot's token is ≥ 1) or the conductor must (TO_LOAD). */
@@ -61,6 +63,7 @@ export const MIX_MESSAGES = {
 export interface StartInput {
   mode: "set" | "preview"; setId: number | null; setTitle: string; tracks: Track[]; transitions: SetTransition[]; startIndex: number;
   restore: MixSession["restore"];
+  plain?: boolean;
 }
 
 /** The incoming deck as the conductor sees it: ready and paused, playing (the user took it), or not ready. */
@@ -94,7 +97,7 @@ const LAST_CHANCE_S = 2;
 const IDLE: MixSession = {
   id: 0, status: "idle", mode: "set", setId: null, setTitle: "", queue: [], index: 0, currentDeck: "A", expected: { A: null, B: null },
   ready: { A: false, B: false }, transitionAt: null, transitionPreset: null, restore: null, error: null, attempt: 0, replans: 0,
-  forceCut: false, skipped: false,
+  forceCut: false, skipped: false, plain: false,
 };
 
 export const otherDeck = (d: DeckId): DeckId => (d === "A" ? "B" : "A");
@@ -124,10 +127,10 @@ const freshPair = { transitionAt: null, replans: 0, forceCut: false, skipped: fa
 export function nextStep(s: MixSession, e: MixEvent): MixSession {
   switch (e.type) {
     case "start": {
-      const queue = toQueue(e.tracks.slice(Math.max(0, e.startIndex)), e.transitions);
+      const queue = toQueue(e.tracks.slice(Math.max(0, e.startIndex)), e.plain ? [] : e.transitions);
       if (!queue.length) return s;
       return {
-        ...IDLE, id: e.id, status: "loading", mode: e.mode, setId: e.setId, setTitle: e.setTitle, queue, index: 0, currentDeck: "A",
+        ...IDLE, id: e.id, plain: e.plain ?? false, status: "loading", mode: e.mode, setId: e.setId, setTitle: e.setTitle, queue, index: 0, currentDeck: "A",
         expected: { A: { trackId: queue[0].trackId, token: ADOPT }, B: queue[1] ? { trackId: queue[1].trackId, token: ADOPT } : null },
         transitionPreset: presetOf(queue[0]),
         // Replacing a live session keeps the user's values from before the first one.
@@ -202,7 +205,7 @@ export function nextStep(s: MixSession, e: MixEvent): MixSession {
     case "setChanged": {
       if (!live(s)) return s;
       const cur = s.queue[s.index];
-      const entries = toQueue(e.tracks, e.transitions);
+      const entries = toQueue(e.tracks, s.plain ? [] : e.transitions);
       const pos = entries.findIndex(q => q.trackId === cur.trackId);
       if (pos < 0) return stopWith(s, MIX_MESSAGES.trackRemoved);
       let queue = entries.slice(pos);
@@ -312,6 +315,8 @@ const READY_TIMEOUT_MS = 15_000;
 export const STRUCTURE_WAIT_MS = 1500;
 /** A row-less pair (e.g. right after a reorder) mixes as «Ξεθώριασμα». */
 const DEFAULT_PARAMS: TransitionParams = { ...PRESETS.fade, preset: "fade", out_anchor_s: null, in_anchor_s: null, tempo_match: true };
+/** «Απλή αναπαραγωγή»: the incoming track from 0:00 (wins over cues and structure) at its own tempo (no rate: pitch 0). */
+export const PLAIN_PARAMS: TransitionParams = { ...PRESETS.fade, preset: "fade", out_anchor_s: null, in_anchor_s: 0, tempo_match: false };
 
 const laneOf = (t: DeckTransport): LaneInput =>
   ({ trackId: t.trackId ?? 0, grid: t.grid, duration: t.duration, cues: t.cues, rate: t.rate, onEngine: t.onEngine });
@@ -400,6 +405,7 @@ export function runConductor(deps: ConductorDeps): Conductor {
     deps.setDeckKeylock("A", true);
     deps.setDeckKeylock("B", true);
     const m = deps.getMixer();
+    if (s.plain) for (const d of ["A", "B"] as const) if (m.fx[d].pitch !== 0) deps.setDeckRangePitch(d, m.fx[d].range, 0);
     if (!m.midiConnected) deps.setCrossfader(0);
     const xf = m.midiConnected ? m.crossfader : 0;
     if (m.volume.A === 0 || m.volume.B === 0 || Math.abs(xf) > mixCentreRoom(getCrossfaderCurve())) deps.toast("Για τη μίξη: ανέβασε τα faders και των δύο decks και κέντραρε το crossfader");
@@ -469,14 +475,14 @@ export function runConductor(deps: ConductorDeps): Conductor {
     const inn = deps.transport(otherDeck(s.currentDeck));
     if (!entry || !s.queue[s.index + 1] || !out?.media) return null;
     const inReady = s.ready[otherDeck(s.currentDeck)] && inn?.ready;
-    const inLane: LaneInput = inReady && inn ? laneOf(inn)
+    const inLane: LaneInput = inReady && inn ? (s.plain ? { ...laneOf(inn), cues: [] } : laneOf(inn))
       : { trackId: 0, grid: out.grid, duration: Number.MAX_VALUE, cues: [], rate: 1, onEngine: out.onEngine };
-    let params = entry.transition ?? DEFAULT_PARAMS;
+    let params = s.plain ? PLAIN_PARAMS : entry.transition ?? DEFAULT_PARAMS;
     if (outAnchor != null) params = { ...params, out_anchor_s: outAnchor };
-    const outLane = laneOf(out);
+    const outLane = s.plain ? { ...laneOf(out), cues: [] } : laneOf(out);
     // Structure only once the incoming deck is ready and never for a forced cut: until then the plan, and with it the
     // arm deadline, is today's, so a late deck does not turn into a cut minutes early.
-    if (deps.structure && inReady && !s.forceCut) {
+    if (deps.structure && inReady && !s.forceCut && !s.plain) {
       outLane.structure = deps.structure(entry.trackId) ?? null;
       inLane.structure = deps.structure(s.queue[s.index + 1].trackId) ?? null;
       if (s.mode === "set") outLane.notBeforeS = out.position() + out.rate;   // 1 s ahead of the playhead
@@ -572,7 +578,7 @@ export function runConductor(deps: ConductorDeps): Conductor {
     if (s.status === "idle") return;
     if (!session) setUp(s);
     // Asking starts the fetch: the pair's structures load while the decks do.
-    if (deps.structure) for (const q of s.queue.slice(s.index, s.index + 2)) deps.structure(q.trackId);
+    if (deps.structure && !s.plain) for (const q of s.queue.slice(s.index, s.index + 2)) deps.structure(q.trackId);
     syncSlots(s);
     if (state !== s) return; // re-run on the new state
     syncReady(s);

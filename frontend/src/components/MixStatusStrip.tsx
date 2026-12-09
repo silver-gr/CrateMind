@@ -17,11 +17,13 @@ const clockText = (s: number) => {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
 };
 
-function statusText(s: MixSession, now: number): string {
+export const stripTitle = (s: MixSession): string => s.mode === "preview" ? "Προεπισκόπηση" : `${s.plain ? "Αναπαραγωγή" : MIX_COPY.mix}: ${s.setTitle}`;
+
+export function statusText(s: MixSession, now: number): string {
   const entry = s.queue[s.index];
   const next = s.queue[s.index + 1];
   const t = entry?.transition;
-  const label = s.forceCut ? MIX_COPY.cut : t ? presetLabel(t.preset, t.resolved_preset) : PRESET_LABELS.fade;
+  const label = s.forceCut ? MIX_COPY.cut : s.plain || !t ? PRESET_LABELS.fade : presetLabel(t.preset, t.resolved_preset);
   switch (s.status) {
     case "loading": return "φόρτωση…";
     case "armed": return "ετοιμασία…";
@@ -48,7 +50,7 @@ export default function MixStatusStrip() {
   return (
     <div role="region" aria-label="Μίξη set" className="glass relative z-20 flex h-7 shrink-0 items-center gap-2 border-t border-cm-line/20 px-3 text-xs dark:border-white/8">
       <span className="max-w-[28%] shrink-0 truncate font-medium text-cm-text">
-        {s.mode === "preview" ? "Προεπισκόπηση" : `${MIX_COPY.mix}: ${s.setTitle}`}
+        {stripTitle(s)}
       </span>
       {current && (
         <span className="flex min-w-0 items-baseline gap-1.5">
