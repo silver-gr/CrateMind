@@ -508,6 +508,16 @@ FOLLOWUP_ROUTES = [{
     "desktop_guard": "allow_shared",
     "verification_owner": "bulk_edit_undo",
     "oracle": "backend/tests/test_bulk_undo.py::test_undo_restores_profile_and_tags_exactly",
+}, {
+    # «Εξαγωγή για Rekordbox (XML)» (services/exporter_rekordbox.py): reads the catalog and checks that each
+    # track's file exists; writes one rekordbox.xml into the export folder (export_folder.for_writing), never
+    # beside the music, never into a DJ app's files.
+    "method": "POST",
+    "path": "/api/export/rekordbox",
+    "profiles": ["web", "desktop-core"],
+    "desktop_guard": "allow_shared",
+    "verification_owner": "rekordbox_export",
+    "oracle": "backend/tests/test_export_rekordbox.py::test_nothing_is_written_beside_the_music",
 }]
 # Separately authorized changes to a captured route's desktop disposition. They
 # are applied to copies by effective_routes(); the historical capture keeps its

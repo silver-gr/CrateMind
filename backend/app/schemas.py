@@ -239,6 +239,20 @@ class ExportRequest(BaseModel):
     profile: Literal["dj", "therapy"] = "dj"
 
 
+class RekordboxExportRequest(BaseModel):
+    """«Εξαγωγή για Rekordbox (XML)»: one rekordbox.xml with a playlist per set, per crate and for the selection."""
+    set_ids: list[int] = []
+    all_sets: bool = False
+    crate_ids: list[int] = []
+    track_ids: Optional[list[int]] = None
+    selection_name: Optional[str] = None  # the selection's playlist name
+    # The page's saved cue-pad layouts (frontend/src/lib/cuePads.ts) by track id: which cue is hot cue A-H.
+    pads: dict[int, list[Optional[int]]] = {}
+    filename: Optional[str] = None
+    overwrite: bool = False
+    profile: Literal["dj", "therapy"] = "dj"
+
+
 class ScanRequest(BaseModel):
     mode: Literal["full", "delta"] = "full"
     roots: Optional[list[str]] = None  # override configured roots
