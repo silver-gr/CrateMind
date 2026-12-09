@@ -140,6 +140,14 @@ FOLLOWUP_ROUTES = [{
     "verification_owner": "sound_similarity",
     "oracle": "backend/tests/test_sound_similarity.py::test_similar_route",
 }, {
+    # Read-only: «Προτάσεις από τον ήχο», a suggested band from the stored sound vectors and ratings; writes nothing.
+    "method": "GET",
+    "path": "/api/tracks/{track_id}/rating-hints",
+    "profiles": ["web", "desktop-core"],
+    "desktop_guard": "read_source_cache_only",
+    "verification_owner": "rating_hints",
+    "oracle": "backend/tests/test_rating_hints.py::test_rating_hints_route_reads_only",
+}, {
     # Read-only: whether CrateMind's own track_beatgrids row exists for the track (measured, with or without a grid).
     "method": "GET",
     "path": "/api/tracks/{track_id}/grid-measured",

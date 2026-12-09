@@ -68,6 +68,7 @@ export interface Prefs {
   libraryFacetPanel: { open: boolean; collapsed: string[]; tab: LibraryPanelTab }; // Library side panel: shown, the folded «Φίλτρα» sections, and its tab
   libraryGroupBy: GroupKey; // Library «Ομαδοποίηση»: the track list split into collapsible sections
   updateCheck: boolean; // desktop app, Settings › «Ενημερώσεις» › «Αυτόματες ενημερώσεις»: the shell reads it (storage.rs load_update_switch)
+  ratingHints: boolean; // «Προτάσεις από τον ήχο»: an empty DJ rating meter shows the band its nearest rated tracks suggest (dashed); it writes nothing
   fileGenreChip: boolean; // the inspector's track card also shows the genre written in the file's tags (off: only CrateMind's sub-genre matters)
   testTools: boolean; // Settings › «Σύστημα» › «Εργαλεία δοκιμών»: shows the hardware checks (the headphone output check, CueProbeSection)
   scanFingerprint: boolean; // Settings › «Σάρωση» › «Fingerprint στα νέα tracks»: a scan fingerprints the tracks it adds (sent as fingerprint_new)
@@ -127,6 +128,7 @@ export const DEFAULT_PREFS: Prefs = {
   libraryFacetPanel: { open: false, collapsed: [], tab: "filters" },
   libraryGroupBy: "none",
   updateCheck: true,
+  ratingHints: true, // on by default: it only draws a dashed outline and writes nothing (a press is the DJ's own rating)
   fileGenreChip: false,
   testTools: false,
   scanFingerprint: true,

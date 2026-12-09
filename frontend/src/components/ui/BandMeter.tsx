@@ -22,6 +22,33 @@ export function fillColor(scale: BandScale, i: number, count: number): string {
 
 const CLEAR_HINT = "Πάτα ξανά τη φωτισμένη ζώνη για καθάρισμα.";
 
+/** A suggested band for a meter with no value («Προτάσεις από τον ήχο», lib/ratingHints.ts): 1-based, and the share
+ *  of the nearest rated tracks that agree (0..1). */
+export type BandHint = { band: number; confidence: number };
+
+/** The suggestion's words: «Πρόταση · 74%», the tooltip's first part and the caption beside the meter. */
+export function hintPercent(hint: BandHint): string {
+  return `Πρόταση · ${Math.floor(hint.confidence * 100)}%`;
+}
+
+/** The tooltip of a suggested band: what it is, why, and that only a press writes it. */
+export function hintText(scale: BandScale, hint: BandHint): string {
+  const band = BANDS[scale][hint.band - 1];
+  return `${hintPercent(hint)}: ${band.name}. ${band.meaning} Το ${Math.floor(hint.confidence * 100)}% λέει πόσο συμφωνούν τα πιο κοντινά βαθμολογημένα κομμάτια σου, στον ήχο και στο BPM· δεν είναι βεβαιότητα. Δεν γράφεται μόνη της: πάτα τη ζώνη για να την κρατήσεις.`;
+}
+
+/** The words beside a meter: the stored band's caption, or, with nothing stored and a suggestion, «πρόταση: ροή». */
+export function meterCaption(scale: BandScale, value: number | null | undefined, hint: BandHint | null | undefined): string {
+  const shown = shownHint(scale, value, hint);
+  return shown ? `πρόταση: ${BANDS[scale][shown.band - 1].name}` : bandCaption(scale, value);
+}
+
+/** The hint a meter shows: only while nothing is stored, and only for a band the scale has. */
+export function shownHint(scale: BandScale, value: number | null | undefined, hint: BandHint | null | undefined): BandHint | null {
+  if (hint == null || bandOf(scale, value) != null) return null;
+  return hint.band >= 1 && hint.band <= bandCount(scale) ? hint : null;
+}
+
 /** The one line a meter says about itself: its tooltip, or its native title on a row a sweeping pointer crosses. */
 export function bandMeterText(scale: BandScale, value: number | null | undefined, label: string, interactive: boolean): string {
   const lit = bandOf(scale, value);
@@ -58,6 +85,7 @@ export function BandMeter({
   nativeTitle = false,
   className,
   pillClassName,
+  hint,
 }: {
   scale: BandScale;
   value?: number | null;
@@ -70,9 +98,12 @@ export function BandMeter({
   nativeTitle?: boolean;
   className?: string;
   pillClassName?: string;
+  /** A suggested band, drawn as a dashed outline while the meter has no value (`layout="labelled"` only). */
+  hint?: BandHint | null;
 }) {
   const count = bandCount(scale);
   const lit = bandOf(scale, value);
+  const suggested = layout === "labelled" ? shownHint(scale, value, hint) : null;
   const bands = BANDS[scale];
   const pillStyle = (i: number): CSSProperties =>
     ({ background: lit != null && i < lit ? fillColor(scale, i, count) : "var(--cm-track)" });
@@ -83,18 +114,25 @@ export function BandMeter({
       <div role="group" aria-label={ariaLabel ?? label} className={cn("flex items-start gap-1", className)}>
         {bands.map((band, i) => {
           const on = lit === i + 1;
-          const text = `${band.name}: ${band.meaning}${on && onChange ? " Πάτα ξανά για καθάρισμα." : ""}`;
+          const hinted = suggested?.band === i + 1;
+          const text = hinted && suggested ? hintText(scale, suggested)
+            : `${band.name}: ${band.meaning}${on && onChange ? " Πάτα ξανά για καθάρισμα." : ""}`;
           const face = (
             <>
-              <span className={cn(pill, "block w-full")} style={pillStyle(i)} />
+              <span data-hint={hinted ? "" : undefined} className={cn(pill, "block w-full",
+                hinted && "outline-1 outline-offset-2 outline-dashed")}
+                style={hinted ? {
+                  background: `color-mix(in oklch, ${fillColor(scale, i, count)} 35%, var(--cm-track))`,
+                  outlineColor: fillColor(scale, i, count),
+                } : pillStyle(i)} />
               <span className={cn("mt-1 block text-center text-2xs leading-tight wrap-anywhere",
-                on ? "font-semibold text-cm-text" : "text-cm-faint")}>{band.name}</span>
+                on ? "font-semibold text-cm-text" : hinted ? "text-cm-muted" : "text-cm-faint")}>{band.name}</span>
             </>
           );
           return (
             <Tip key={band.name} text={text} side={tipSide}>
               {onChange ? (
-                <button type="button" aria-label={`${label}: ${band.name}`} aria-pressed={on}
+                <button type="button" aria-label={hinted ? `${label}: ${band.name} (πρόταση)` : `${label}: ${band.name}`} aria-pressed={on}
                   onClick={() => onChange(bandPress(scale, value, i + 1))}
                   className="min-w-0 flex-1 cursor-pointer rounded-sm pt-1 hover:brightness-125 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cm-cyan">
                   {face}

@@ -20,7 +20,7 @@ import { axisLabel, editorStatus, errorStatus, fieldLabel, statusLabel, statusVa
 import { hasPlaybackKeyOwner, usePlayer, useTwoDeck, type DeckId } from "../lib/player";
 import { useBrowseList } from "../lib/browseTarget";
 import { bandAction, digitFromEvent, isCueJumpKey, optionDigitAction, queueShortcuts, roleAction, tagKeyAction } from "../lib/tagKeys";
-import { GROUP_LABEL, OLD_ROLE_MEANING, ROLE_LABEL, ROLE_MEANING, bandCaption, oldRoleText, roleParts, type BandScale, type RoleValue } from "../lib/tasteProfile";
+import { GROUP_LABEL, OLD_ROLE_MEANING, ROLE_LABEL, ROLE_MEANING, oldRoleText, roleParts, type BandScale, type RoleValue } from "../lib/tasteProfile";
 import type { ChipTone } from "../lib/queryChips";
 import type { Facet, FacetValue, FolderCount, Profile, Track, Tag } from "../lib/types";
 import { BPM_UPDATED, type BpmUpdatedDetail } from "../lib/bpmUpdates";
@@ -36,7 +36,8 @@ import { GlassPanel } from "../components/ui/GlassPanel";
 import { IntelRow } from "../components/ui/IntelRow";
 import { KeyLabel, KeyPill } from "../components/ui/KeyBadge";
 import { KeyboardHint, Kbd } from "../components/ui/KeyboardHint";
-import { BandMeter } from "../components/ui/BandMeter";
+import { BandMeter, meterCaption } from "../components/ui/BandMeter";
+import { useRatingHints } from "../lib/ratingHints";
 import { Segmented } from "../components/ui/Segmented";
 import { Tip } from "../components/ui/tooltip";
 import { measuredRailRows } from "../lib/measuredFacts";
@@ -345,6 +346,8 @@ export default function TaggingQueue() {
   const measuredFacts = useMeasuredFacts(therapy ? null : current ?? null);
   const measuredRows = therapy ? [] : measuredRailRows(measuredFacts.readiness, measuredFacts.longest);
   const currentId = current?.id;
+  const [hintsOn] = usePref("ratingHints");
+  const hints = useRatingHints(currentId, hintsOn && !therapy)?.hints;
   const currentIdRef = useRef(currentId);
   currentIdRef.current = currentId;
   // Controller browse: the cursor is the queue position (move = previous / next).
@@ -599,9 +602,11 @@ export default function TaggingQueue() {
             <Icon className={cn("h-3 w-3", iconClass)} />
             {label}
           </span>
-          <span className="min-w-0 text-right text-xs text-cm-text">{bandCaption(scale, value)}</span>
+          <span className={cn("min-w-0 text-right text-xs", value == null && hints?.[scale] ? "text-cm-faint" : "text-cm-text")}>
+            {meterCaption(scale, value, hints?.[scale])}
+          </span>
         </div>
-        <BandMeter scale={scale} layout="labelled" label={label} value={value} className="w-full"
+        <BandMeter scale={scale} layout="labelled" label={label} value={value} hint={hints?.[scale]} className="w-full"
           onChange={(band) => { const action = bandAction(scale, band, "dj"); rate(action.patch, action.label); }} />
       </GlassPanel>
     );

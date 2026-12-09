@@ -442,7 +442,8 @@ def test_the_phase_stops_between_tracks_and_waits_for_the_decks(db, monkeypatch,
 
 
 def test_the_api_process_never_loads_the_dsp_libraries(tmp_path):
-    """/similar and a bridge's sound term run in the API (desktop-core) process, which never imports librosa."""
+    """/similar, /rating-hints and a bridge's sound term run in the API (desktop-core) process, which never imports
+    librosa."""
     import os
     import subprocess
     import sys
@@ -471,6 +472,7 @@ with TestClient(app) as client:
     assert client.get(f"/api/tracks/{{ids[0]}}/similar").json()["items"], "no neighbours"
     bridge = client.post("/api/recommend", json={{"after_track_id": ids[0], "before_track_id": ids[1], "need_bridge": True}})
     assert bridge.status_code == 200, bridge.text
+    assert client.get(f"/api/tracks/{{ids[0]}}/rating-hints").status_code == 200
 for name in ("scipy", "librosa", "essentia", "app.services.audio_analysis"):
     assert name not in sys.modules, name
 '''

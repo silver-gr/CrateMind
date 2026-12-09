@@ -445,6 +445,18 @@ def get_similar(track_id: int, limit: int = Query(12, ge=1, le=50), session: Ses
             "missing": bool(seed.missing), "library_measured": 0 if space is None else len(space.ids), "items": items}
 
 
+@router.get("/{track_id}/rating-hints")
+def get_rating_hints(track_id: int, session: Session = Depends(get_session)):
+    """«Προτάσεις από τον ήχο»: for each rating kind that is on (services/rating_hints.py KINDS) and still empty on this
+    track, the band its nearest rated tracks (by BPM and sound, the artist's own first) suggest, with the share of their
+    weight behind it. Read-only: a suggestion becomes a rating only when the DJ presses it."""
+    from ..services import rating_hints
+
+    _cue_track(session, track_id)
+    return {"track_id": track_id, "hints": rating_hints.hints_for(session, track_id),
+            "kinds": [k for k, cfg in rating_hints.KINDS.items() if cfg["on"]]}
+
+
 class BpmOctave(BaseModel):
     """One of the two: `factor` (×½ / ×2 of the BPM in force) or `value` (a BPM typed by hand)."""
     factor: Literal[0.5, 2] | None = None

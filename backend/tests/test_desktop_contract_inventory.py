@@ -241,7 +241,8 @@ def test_playback_loudness_is_a_separately_owned_followup_for_both_profiles(prof
                               "GET /api/export-folder", "POST /api/export-folder", "DELETE /api/export-folder",
                               "GET /api/tracks/{str}/similar",
                               "GET /api/quality/replace-list", "POST /api/quality/ignore",
-                              "POST /api/quality/replace-list/export"}
+                              "POST /api/quality/replace-list/export",
+                              "GET /api/tracks/{str}/rating-hints"}
     assert {additions[k]["verification_owner"] for k in additions if k != key} == {
         "djay_import", "waveform_detail", "waveform_density", "track_downbeat", "facets", "triage", "manual_bpm",
         "set_transitions", "track_structure", "recommendations", "play_history",
@@ -250,7 +251,8 @@ def test_playback_loudness_is_a_separately_owned_followup_for_both_profiles(prof
         "search_suggestions",
         "measured_facts", "taste_conversions", "scan_stop", "analysis_pending", "library_removal", "backup_restore",
         "traktor_import", "bulk_edit_undo", "manual_key",
-        "export_folder", "sound_similarity", "replace_list"}
+        "export_folder", "sound_similarity", "replace_list",
+        "rating_hints"}
     assert {additions[k]["desktop_guard"] for k in additions if k.startswith(("POST", "DELETE"))} == {"allow_shared"}
     followup = additions[key]
     assert followup["desktop_guard"] == "read_source_cache_only"
