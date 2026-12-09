@@ -499,6 +499,20 @@ FOLLOWUP_ROUTES = [{
     ("POST", "backend/tests/test_export_folder.py::test_routes_show_choose_and_reset_the_folder"),
     ("DELETE", "backend/tests/test_export_folder.py::test_routes_show_choose_and_reset_the_folder"),
 )] + [{
+    # «Now playing» for streams (api/now_playing.py, services/now_playing.py): GET names the two files in the export
+    # folder; POST, sent by the page only while its switch is on, writes now-playing.txt and now-playing.json there
+    # (export_folder.for_writing: never a music folder), each through a temporary file renamed over the old one, at
+    # most once a second. Catalog reads only; no audio file, tag or djay file.
+    "method": method,
+    "path": "/api/now-playing",
+    "profiles": ["web", "desktop-core"],
+    "desktop_guard": "read_source_cache_only" if method == "GET" else "allow_shared",
+    "verification_owner": "now_playing",
+    "oracle": oracle,
+} for method, oracle in (
+    ("GET", "backend/tests/test_now_playing.py::test_get_names_the_two_files_without_creating_anything"),
+    ("POST", "backend/tests/test_now_playing.py::test_route_writes_both_files_into_the_export_folder"),
+)] + [{
     # «Αναίρεση» of one bulk edit (services/bulk_edit.undo_batch): restores the before values the batch's
     # audit rows recorded, only where a track still holds what the batch wrote. Catalog rows only
     # (track_dj_profile, track_tags, audit_log, the search index); no audio file, tag or djay file.

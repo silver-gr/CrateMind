@@ -19,6 +19,8 @@ The requests have no content and do not say which version you have: GitHub sees 
 
 Nothing else leaves: no audio, no file paths, no ratings or history.
 
+**Now playing for streams: nothing leaves.** The switch in «Ρυθμίσεις» › «Σύστημα» › «Now playing για streams» (Now playing for streams; off by default) writes the artist, title, BPM, key, deck and start time of the track being heard into two files in the export folder (`now-playing.txt`, `now-playing.json`). The app sends them nowhere; they are read by whatever program on your computer you point at them (OBS, for example), and what that program does with them is up to it.
+
 ## Log files
 
 The log files stay in the `logs` folder of the data folder and are not sent anywhere. If you attach them to a problem report, look at them first: they may contain file paths from your computer.

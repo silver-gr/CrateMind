@@ -40,6 +40,7 @@ import { useMaximizer } from "../../lib/useMaximizer";
 import { useMasterHostWatcher } from "../../lib/masterHost";
 import { useFxRack } from "../../lib/useFxRack";
 import { usePlayHistory } from "../../lib/usePlayHistory";
+import { useNowPlaying } from "../../lib/useNowPlaying";
 import { useDeckRescue } from "../../lib/useDeckRescue";
 import { PageMark } from "./PageMark";
 import { useAnyWindowOpen } from "../../lib/openWindows";
@@ -61,6 +62,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   useMasterHostWatcher(twoDeck);
   useFxRack(twoDeck);
   usePlayHistory();
+  useNowPlaying();
   useDeckRescue();
   useSeeThroughChrome();
   useRestoreOutcome();

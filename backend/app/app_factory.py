@@ -177,7 +177,7 @@ def _build_app(profile: RuntimeProfile) -> FastAPI:
     with runtime_profile(profile):
         from .config import get_settings
         from .api import (artists, backups, deck_rescue, djay, duplicates, export, export_folder, facets, history,
-                          identity, library_removal,
+                          identity, library_removal, now_playing,
                           llm_settings, names_decisions, names_status, recordings, scan, searches, set_transitions,
                           sets, tags, taste_conversions, tracks, traktor)
 
@@ -204,7 +204,7 @@ def _build_app(profile: RuntimeProfile) -> FastAPI:
                 app.add_api_route(path, unavailable, methods=[method])
         for module in (scan, tracks, tags, facets, duplicates, sets, set_transitions, searches, export, artists,
                        identity, djay, history, recordings, deck_rescue, llm_settings, names_status, names_decisions,
-                       taste_conversions, library_removal, backups, traktor, export_folder):
+                       taste_conversions, library_removal, backups, traktor, export_folder, now_playing):
             if profile is RuntimeProfile.DESKTOP_CORE:
                 from fastapi import APIRouter
                 router = APIRouter()

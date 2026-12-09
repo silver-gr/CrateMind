@@ -57,7 +57,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   {
     id: "system",
     label: "Σύστημα",
-    keywords: "backup αντίγραφο αντίγραφα ασφαλείας κρατιούνται επαναφορά επαναφέρω ημέρες μέρες χώρος json εξαγωγή metadata μεταφορά άλλη συσκευή ανταλλαγή διαδρομές output φάκελος εξαγωγών εγγραφών αλλαγή φακέλου κατάσταση υγεία βάση δεδομένων τελευταία εργασία ffprobe fpcalc σχετικά έκδοση άδεια συντελεστές πρώτα βήματα οδηγός βοήθεια λεξικό όρων αρχείο καταγραφής logs σφάλμα αναφορά προβλήματος εργαλεία δοκιμών developer προγραμματιστή ακουστικά έξοδος mixtrack διαγνωστικό",
+    keywords: "backup αντίγραφο αντίγραφα ασφαλείας κρατιούνται επαναφορά επαναφέρω ημέρες μέρες χώρος json εξαγωγή metadata μεταφορά άλλη συσκευή ανταλλαγή διαδρομές output φάκελος εξαγωγών εγγραφών αλλαγή φακέλου κατάσταση υγεία βάση δεδομένων τελευταία εργασία ffprobe fpcalc σχετικά έκδοση άδεια συντελεστές πρώτα βήματα οδηγός βοήθεια λεξικό όρων αρχείο καταγραφής logs now playing stream streaming obs τίτλος track που παίζει σφάλμα αναφορά προβλήματος εργαλεία δοκιμών developer προγραμματιστή ακουστικά έξοδος mixtrack διαγνωστικό",
   },
 ];
 
@@ -89,6 +89,7 @@ export const SETTINGS_ANCHORS: readonly SettingsAnchor[] = [
   { id: "backup", section: "system", label: "Αντίγραφα ασφαλείας" },
   { id: "status", section: "system", label: "Κατάσταση" },
   { id: "updates", section: "system", label: "Ενημερώσεις" },
+  { id: "now-playing", section: "system", label: "Now playing για streams" },
   { id: "test-tools", section: "system", label: "Εργαλεία δοκιμών" },
 ];
 
