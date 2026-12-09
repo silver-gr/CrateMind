@@ -201,7 +201,7 @@ export function jobText(job: CopyJob): string {
   const files = `${job.done_files} από ${job.total_files}`;
   switch (job.state) {
     case "running": return `Αντιγραφή ${files} · ${jobPercent(job)}%`;
-    case "done": return `Αντιγράφηκαν και ελέγχθηκαν ${job.total_files} ${job.total_files === 1 ? "αρχείο" : "αρχεία"}${job.skipped ? ` · ${job.skipped} έλειπαν` : ""}.`;
+    case "done": return `Αντιγράφηκαν και ελέγχθηκαν ${job.total_files} ${job.total_files === 1 ? "αρχείο" : "αρχεία"}${job.skipped ? ` · ${job.skipped} ${job.skipped === 1 ? "έλειπε" : "έλειπαν"}` : ""}.`;
     case "stopped": return `Η αντιγραφή διακόπηκε μετά από ${files} αρχεία. Όσα αντιγράφηκαν έμειναν στον φάκελο, χωρίς M3U8 και tracklist.`;
     case "error": return job.message || "Η αντιγραφή απέτυχε.";
   }

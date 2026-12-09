@@ -148,7 +148,7 @@ describe("the copy's words", () => {
   test("the job, while it runs and after", () => {
     expect(jobPercent(job())).toBe(25);
     expect(jobText(job())).toBe("Αντιγραφή 1 από 4 · 25%");
-    expect(jobText(job({ state: "done", done_files: 4, skipped: 1 }))).toBe("Αντιγράφηκαν και ελέγχθηκαν 4 αρχεία · 1 έλειπαν.");
+    expect(jobText(job({ state: "done", done_files: 4, skipped: 1 }))).toBe("Αντιγράφηκαν και ελέγχθηκαν 4 αρχεία · 1 έλειπε.");
     expect(jobText(job({ state: "stopped" }))).toContain("διακόπηκε μετά από 1 από 4");
     expect(jobText(job({ state: "error", message: "Χάλασε." }))).toBe("Χάλασε.");
   });

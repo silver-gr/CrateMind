@@ -45,7 +45,7 @@ function Row({ row, onFix }: { row: GigRowView; onFix: (row: GigRowView, fix: Gi
         )}
       </div>
       {row.lines.length > 0 && (
-        <div className="flex shrink-0 flex-col items-end gap-1">
+        <div className="flex max-w-[45%] shrink-0 flex-wrap justify-end gap-1">
           {fixesOf(row.lines).map(fix => (
             <Button key={fix} type="button" size="xs" variant="outline" onClick={() => onFix(row, fix)}>{FIX_TEXT[fix]}</Button>
           ))}

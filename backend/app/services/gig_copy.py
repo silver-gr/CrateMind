@@ -107,12 +107,16 @@ def safe_part(text: str | None, limit: int = NAME_UNITS, fallback: str = UNKNOWN
     return clean
 
 
-def file_names(entries: list[tuple[str | None, str | None, str, str]], numbered: bool) -> list[str]:
+def file_names(entries: list[tuple[str | None, str | None, str, str]], numbered: bool,
+               places: list[int] | None = None, total: int | None = None) -> list[str]:
     """One file name per (artist, title, original file name, extension), in set order and unique without regard to
-    case: «01 - Artist - Title.mp3» when `numbered`, else «Artist - Title.mp3»."""
-    width = max(2, len(str(len(entries))))
+    case: «01 - Artist - Title.mp3» when `numbered`, else «Artist - Title.mp3». `places` are the rows' places in the
+    set (1-based; default 1, 2, 3 …) and `total` the set's length, so a number matches the set and the tracklist even
+    when a missing file leaves a gap."""
+    places = places or list(range(1, len(entries) + 1))
+    width = max(2, len(str(total or len(entries))))
     names, seen = [], set()
-    for index, (artist, title, original, ext) in enumerate(entries, start=1):
+    for index, (artist, title, original, ext) in zip(places, entries, strict=True):
         ext = safe_part(ext.lower(), 10, "") if ext else ""
         ext = "." + ext.lstrip(".") if ext.strip(".") else ""
         room = NAME_UNITS - _units(ext) - 5  # « (99)» stays possible
@@ -228,8 +232,9 @@ def _items(session: Session, set_id: int, numbered: bool) -> tuple[DJSet, list[_
                 state, path = "unreadable", None
         artist, title = export_names.of(track, names)
         found.append((link, track, state, path, size, artist, title))
-    ok = [f for f in found if f[2] == "ok"]
-    named = iter(file_names([(f[5], f[6], f[1].file_name or "", (f[3].suffix if f[3] else "")) for f in ok], numbered))
+    ok = [(place, f) for place, f in enumerate(found, start=1) if f[2] == "ok"]
+    named = iter(file_names([(f[5], f[6], f[1].file_name or "", (f[3].suffix if f[3] else "")) for _, f in ok], numbered,
+                            places=[place for place, _ in ok], total=len(found)))
     items = []
     for link, track, state, path, size, artist, title in found:
         label = f"{artist or export_names.UNKNOWN_ARTIST} - {title or track.file_name}"
@@ -306,11 +311,13 @@ def copy_verified(source: Path, dest: Path, stop: threading.Event, progress) -> 
     if dest.exists() or part.exists():
         raise GigCopyError(409, EXISTS.format(name=dest.name))
     digest = hashlib.sha256()
+    created = False  # only a `.part` this call created is ever removed
     try:
         src = os.open(source, os.O_RDONLY)
         try:
             before = os.fstat(src)
             out = os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+            created = True
             try:
                 _no_cache(out)
                 while chunk := os.read(src, CHUNK):
@@ -348,10 +355,11 @@ def copy_verified(source: Path, dest: Path, stop: threading.Event, progress) -> 
             raise GigCopyError(409, EXISTS.format(name=dest.name))
         os.rename(part, dest)
     except BaseException:
-        try:
-            part.unlink()
-        except FileNotFoundError:
-            pass
+        if created:
+            try:
+                part.unlink()
+            except FileNotFoundError:
+                pass
         raise
 
 

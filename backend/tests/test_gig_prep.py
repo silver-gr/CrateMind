@@ -142,6 +142,9 @@ def test_file_names_are_numbered_in_set_order_and_unique_without_regard_to_case(
     numbered = file_names([("A", "T", "a.mp3", ".mp3")] * 12, numbered=True)
     assert numbered[0] == "01 - A - T.mp3" and numbered[11] == "12 - A - T.mp3"
     assert len(set(n.casefold() for n in numbered)) == 12  # a number makes each unique
+    # The set's own places: a missing second row leaves a gap, so «03» is the third row as in the tracklist.
+    assert file_names([("A", "T", "a", ".mp3"), ("B", "U", "b", ".mp3")], True, places=[1, 3], total=120) == [
+        "001 - A - T.mp3", "003 - B - U.mp3"]
     assert file_names([("A", "T", "a", "")], numbered=False) == ["A - T"]
 
 
@@ -168,7 +171,7 @@ def test_a_copy_makes_a_new_folder_with_verified_files_a_playlist_and_a_tracklis
     out = Path(plan["parent"])
     assert out == (tmp_path / "out").resolve()
     assert [item["state"] for item in plan["items"]] == ["ok", "missing", "ok", "ok"]
-    assert [item["name"] for item in plan["items"]] == ["01 - Β - Τρία.mp3", None, "02 - Α - Ένα.mp3", "03 - Γ - Δύο.mp3"]
+    assert [item["name"] for item in plan["items"]] == ["01 - Β - Τρία.mp3", None, "03 - Α - Ένα.mp3", "04 - Γ - Δύο.mp3"]
     assert plan["total_bytes"] == sum(f.stat().st_size for f in files) and plan["enough"] is True
     assert not any(out.iterdir()) if out.exists() else True  # the plan writes nothing
 
@@ -180,7 +183,7 @@ def test_a_copy_makes_a_new_folder_with_verified_files_a_playlist_and_a_tracklis
     folder = Path(job["folder"])
     assert folder.parent == out and folder.name.startswith("Πρωινό set ")
     listing = sorted(p.name for p in folder.iterdir())
-    assert listing == ["01 - Β - Τρία.mp3", "02 - Α - Ένα.mp3", "03 - Γ - Δύο.mp3", "tracklist.txt", "Πρωινό set.m3u8"]
+    assert listing == ["01 - Β - Τρία.mp3", "03 - Α - Ένα.mp3", "04 - Γ - Δύο.mp3", "tracklist.txt", "Πρωινό set.m3u8"]
     for name, source in zip(listing[:3], [files[2], files[0], files[1]]):
         assert hashlib.sha256((folder / name).read_bytes()).digest() == hashlib.sha256(source.read_bytes()).digest()
     playlist = (folder / "Πρωινό set.m3u8").read_text(encoding="utf-8").splitlines()
@@ -206,6 +209,11 @@ def test_a_copy_never_overwrites_an_existing_file(tmp_path):
     with pytest.raises(gig_copy.GigCopyError):
         gig_copy.copy_verified(source, dest, threading.Event(), lambda n: None)
     assert dest.read_bytes() == b"mine" and not (tmp_path / "dest.mp3.part").exists()
+    other = tmp_path / "other.mp3.part"  # a `.part` this copy did not make is never removed
+    other.write_bytes(b"theirs")
+    with pytest.raises(gig_copy.GigCopyError):
+        gig_copy.copy_verified(source, tmp_path / "other.mp3", threading.Event(), lambda n: None)
+    assert other.read_bytes() == b"theirs" and not (tmp_path / "other.mp3").exists()
 
 
 def test_a_copy_that_does_not_read_back_equal_is_refused_and_leaves_nothing(tmp_path, monkeypatch):
