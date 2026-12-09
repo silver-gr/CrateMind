@@ -73,11 +73,12 @@ export const tileDensity = (pxPerSecView: number) => 2 ** (Math.round(Math.log2(
 export const drawScale = (pxPerSecView: number, tilePxPerSec: number) => pxPerSecView / tilePxPerSec;
 export const tileSeconds = (tilePxPerSec: number) => TILE_WIDTH_PX / tilePxPerSec;
 
-/** Inclusive tile index range covering the view plus one neighbour either side (clamped to the track). */
-export function tilesNeeded(position: number, halfSpanSec: number, tileSec: number, duration: number): { visible: [number, number]; keep: [number, number] } {
+/** Inclusive tile index range covering the view plus one neighbour either side (clamped to the track). `halfSpanSec` is the
+ *  span before the playhead and `afterSec` the span after it (the same by default, a centre playhead). */
+export function tilesNeeded(position: number, halfSpanSec: number, tileSec: number, duration: number, afterSec = halfSpanSec): { visible: [number, number]; keep: [number, number] } {
   const last = Math.max(0, Math.ceil(duration / tileSec) - 1);
   const lo = Math.max(0, Math.min(last, Math.floor((position - halfSpanSec) / tileSec)));
-  const hi = Math.max(0, Math.min(last, Math.floor((position + halfSpanSec) / tileSec)));
+  const hi = Math.max(0, Math.min(last, Math.floor((position + afterSec) / tileSec)));
   return { visible: [lo, hi], keep: [Math.max(0, lo - 1), Math.min(last, hi + 1)] };
 }
 
@@ -201,9 +202,16 @@ const PHRASE_TOLERANCE_S = 0.02;
 export const isPhraseDownbeat = (phrases: readonly number[] | undefined, time: number, bar: number | null) =>
   phrases ? isPhraseTime(phrases, time, PHRASE_TOLERANCE_S) : isPhraseBar(bar);
 
-/** A bar number is skipped where the deck chip (left 32 px), the playhead caps (centre ±8 px) or the downbeat overlay would cover it. */
-export function barLabelVisible(left: number, width: number, laneWidth: number, overlayLeft: number | null): boolean {
-  const mid = laneWidth / 2;
+/** A bar number is skipped where the deck chip (left 32 px), the playhead caps (±8 px round `playheadLeft`, the lane's centre by default) or the downbeat overlay would cover it. */
+export function barLabelVisible(left: number, width: number, laneWidth: number, overlayLeft: number | null, playheadLeft = laneWidth / 2): boolean {
+  const mid = playheadLeft;
   if (left < 32 || (left < mid + 8 && left + width > mid - 8)) return false;
   return overlayLeft == null || left + width <= overlayLeft - 4;
 }
+
+/** «Θέση playhead» (`Prefs.waveformPlayhead`): the share of the lane's width left of the playhead. Anything else stored is the centre. */
+export const playheadShare = (value: unknown): number => value === "third" ? 1 / 3 : value === "quarter" ? 0.25 : 0.5;
+
+/** The track time under a lane x (CSS px from the lane's left), with the playhead at `share` of the width; never before 0. */
+export const lanePointTime = (x: number, width: number, share: number, position: number, secondsPerPx: number) =>
+  Math.max(0, position + (x - width * share) * secondsPerPx);

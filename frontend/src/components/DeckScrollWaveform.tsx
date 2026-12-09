@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "rea
 import { acquireDetailWaveform, type DetailWaveform } from "../lib/detailWaveform";
 import { BAR_LINE_GUESS_HINT, barLineUncertain, beatsInRange, downbeatAfter, type BeatGrid } from "../lib/beatGrid";
 import { useDownbeat } from "../lib/trackDownbeat";
-import { barLabelEvery, barLabelVisible, clampZoom, createVisualShift, evictLru, isOnBeat, isPhraseDownbeat, lanePress, loopBand, renderDensityTileRGBA, tileBytes, tileDensity, tileDest, tileKey, tileKeyPrefix, tileSeconds, tilesNeeded, timeColumn, viewPxPerSec, zoomByWheel, TILE_WIDTH_PX, TILE_BYTE_CEILING, LOOP_BAND_FILL, LOOP_BAND_EDGE, LANE_DRAG_PX } from "../lib/deckScroll";
+import { barLabelEvery, barLabelVisible, clampZoom, createVisualShift, evictLru, isOnBeat, isPhraseDownbeat, lanePress, loopBand, renderDensityTileRGBA, tileBytes, tileDensity, tileDest, tileKey, tileKeyPrefix, tileSeconds, tilesNeeded, timeColumn, viewPxPerSec, zoomByWheel, playheadShare, lanePointTime, TILE_WIDTH_PX, TILE_BYTE_CEILING, LOOP_BAND_FILL, LOOP_BAND_EDGE, LANE_DRAG_PX } from "../lib/deckScroll";
 import { DensityTileQueue, DENSITY_MIN_PPS, DENSITY_MAX_PPS, DENSITY_MAX_HEIGHT, type DensityRequest } from "../lib/waveformDensity";
 import { usePref, setPref } from "../lib/prefs";
 import { wavePaletteId } from "../lib/wavePalette";
@@ -36,7 +36,7 @@ const PLAYHEAD_ON_BEAT = "var(--cm-deck-b)";
 interface Tile { canvas: HTMLCanvasElement; bytes: number; eq?: TileEq }
 
 /**
- * Scrolling signed-PCM density waveform under a fixed centre playhead. It owns no clock: the host rAF calls `drawRef.current()`
+ * Scrolling signed-PCM density waveform under the playhead (the lane's centre by default). It owns no clock: the host rAF calls `drawRef.current()`
  * each frame, and the position is read from the media (`getPlayback`) at that moment. No React state per frame.
  */
 export function DeckScrollWaveform({ trackId, revision, bpm, grid, cues, cueSlots, getPlayback, drawRef, eqDeck, eqEngine, onScrub, onScrubHold, onSeek, durationS, edge, className }: {
@@ -71,6 +71,7 @@ export function DeckScrollWaveform({ trackId, revision, bpm, grid, cues, cueSlot
   const [strongGrid] = usePref("waveformStrongGrid");
   const [translucent] = usePref("waveformTranslucent");
   const [followEq] = usePref("waveformFollowEq");
+  const [playheadPref] = usePref("waveformPlayhead");
   // Canvas cannot read CSS variables: theme tokens are resolved once per theme and cached.
   const [theme] = useTheme();
   // CrateMind's colours differ per app theme, so the theme is part of the palette (and of every tile's key).
@@ -101,7 +102,7 @@ export function DeckScrollWaveform({ trackId, revision, bpm, grid, cues, cueSlot
   /** The outer-edge overlay's left edge in CSS px, so bar numbers are not drawn under it. */
   const overlayBox = useRef<{ left: number } | null>(null);
   const [shift] = useState(() => createVisualShift());
-  const live = useRef({ detail: null as DetailWaveform | null, grid, cues, cueSlots, bpm, zoomBars, trackId, palette, getPlayback, effBpm: null as number | null, strongGrid, translucent, edge, light: theme === "light", marks: NO_MARKS, eqDeck: followEq ? eqDeck : undefined, eqEngine });
+  const live = useRef({ detail: null as DetailWaveform | null, grid, cues, cueSlots, bpm, zoomBars, trackId, palette, getPlayback, effBpm: null as number | null, strongGrid, translucent, edge, light: theme === "light", marks: NO_MARKS, eqDeck: followEq ? eqDeck : undefined, eqEngine, playhead: playheadPref });
   const loaded = detail?.id === trackId;
   const downbeat = useDownbeat(trackId);
   const effBpm = useMemo(() => grid ? 60 / (grid.kind === "straight" ? grid.period : medianPeriod(grid)) : null, [grid]);
@@ -131,9 +132,10 @@ export function DeckScrollWaveform({ trackId, revision, bpm, grid, cues, cueSlot
     ctx.clearRect(0, 0, el.width, el.height);
     if (!play) return;
     const pxView = viewPxPerSec(w, clampZoom(L.zoomBars), L.effBpm ?? L.bpm ?? 120);
-    const half = w / 2 / pxView;
-    const cx = Math.round(w / 2 * dpr);
-    const t0 = play.position - half, t1 = play.position + half;
+    const head = playheadShare(L.playhead);
+    const before = w * head / pxView, after = w * (1 - head) / pxView;
+    const cx = Math.round(w * head * dpr);
+    const t0 = play.position - before, t1 = play.position + after;
     if (L.eqDeck) {
       // A transition's own EQ counts while it owns the deck or the deck has played for half a second: the engine's
       // stage reports stale values once a paused deck sends it silence (measured in WebKit), so a paused deck shows the knobs alone.
@@ -144,7 +146,7 @@ export function DeckScrollWaveform({ trackId, revision, bpm, grid, cues, cueSlot
     } else eqLane.current.key = null;
     // The loop band is drawn here, every frame, over the tiles: it is never part of a tile or of a tile's key. Without a loop this is one check.
     const band = play.loop ? loopBand(play.loop, play.position, cx, pxView * dpr, el.width) : null;
-    if (L.detail) drawTiles(ctx, L.detail, play.position, pxView, cx, dpr, h, half);
+    if (L.detail) drawTiles(ctx, L.detail, play.position, pxView, cx, dpr, h, before, after);
     if (band) {
       // The fill lies over the waveform and under the grid, so beat lines, bar numbers and cues keep their full strength.
       ctx.fillStyle = color(PLAYHEAD);
@@ -214,7 +216,7 @@ export function DeckScrollWaveform({ trackId, revision, bpm, grid, cues, cueSlot
     ctx.globalAlpha = 1;
     ctx.fillRect(cx - Math.round(dpr), 0, Math.max(2, Math.round(2 * dpr)), el.height);
   }
-  live.current = { detail: detail?.id === trackId ? detail.data : null, grid, cues, cueSlots, bpm, zoomBars, trackId, palette, getPlayback: () => shift(getPlayback(), performance.now()), effBpm, strongGrid, translucent, edge, light: theme === "light", marks, eqDeck: followEq ? eqDeck : undefined, eqEngine };
+  live.current = { detail: detail?.id === trackId ? detail.data : null, grid, cues, cueSlots, bpm, zoomBars, trackId, palette, getPlayback: () => shift(getPlayback(), performance.now()), effBpm, strongGrid, translucent, edge, light: theme === "light", marks, eqDeck: followEq ? eqDeck : undefined, eqEngine, playhead: playheadPref };
   drawRef.current = draw;
   const latestDraw = useRef(draw);
   latestDraw.current = draw;
@@ -243,19 +245,19 @@ export function DeckScrollWaveform({ trackId, revision, bpm, grid, cues, cueSlot
     if (drawRef.current === latestDraw.current) drawRef.current = null;
   }, [drawRef]);
 
-  function drawTiles(ctx: CanvasRenderingContext2D, data: DetailWaveform, position: number, pxView: number, cx: number, dpr: number, h: number, half: number) {
+  function drawTiles(ctx: CanvasRenderingContext2D, data: DetailWaveform, position: number, pxView: number, cx: number, dpr: number, h: number, before: number, after: number) {
     // Cap raster dimensions and reserve LRU room for visible tiles plus neighbours.
     let rasterDpr = Math.max(.5, Math.min(8, dpr, DENSITY_MAX_HEIGHT / h));
     let density = 0, tileH = 0;
     for (;;) {
       density = Math.max(DENSITY_MIN_PPS, Math.min(DENSITY_MAX_PPS, tileDensity(pxView * rasterDpr)));
       tileH = Math.max(2, Math.min(DENSITY_MAX_HEIGHT, Math.round(h * rasterDpr)));
-      const estimatedTiles = Math.ceil(2 * half * density / TILE_WIDTH_PX) + 4;
+      const estimatedTiles = Math.ceil((before + after) * density / TILE_WIDTH_PX) + 4;
       if (estimatedTiles * tileBytes(TILE_WIDTH_PX, tileH) <= TILE_BYTE_CEILING || rasterDpr <= .5) break;
       rasterDpr = Math.max(.5, rasterDpr * .8);
     }
     const tileSec = tileSeconds(density);
-    const { visible, keep } = tilesNeeded(position, half, tileSec, data.duration);
+    const { visible, keep } = tilesNeeded(position, before, tileSec, data.duration, after);
     const keepKeys = new Set<string>(), requests: DensityRequest[] = [], missingVisible: string[] = [];
     const track = live.current.trackId, selectedPalette = live.current.palette;
     const keyFor = (i: number) => tileKey(track, data.digestHex, selectedPalette, density, tileH, rasterDpr, i);
@@ -327,7 +329,7 @@ export function DeckScrollWaveform({ trackId, revision, bpm, grid, cues, cueSlot
         const label = `${b.bar}${guess}`;
         const pad = Math.round(2 * dpr);
         const tx = x + Math.round(3 * dpr);
-        if (!barLabelVisible(tx / dpr, ctx.measureText(label).width / dpr + 4, w, overlayBox.current?.left ?? null)) continue;
+        if (!barLabelVisible(tx / dpr, ctx.measureText(label).width / dpr + 4, w, overlayBox.current?.left ?? null, w * playheadShare(live.current.playhead))) continue;
         ctx.globalAlpha = ls.box;
         ctx.fillStyle = ink.halo;
         ctx.fillRect(tx - pad, ty - Math.round(1 * dpr), ctx.measureText(label).width + 2 * pad, Math.round((ls.size + 2) * dpr));
@@ -441,7 +443,7 @@ export function DeckScrollWaveform({ trackId, revision, bpm, grid, cues, cueSlot
         const play = live.current.getPlayback();
         if (!play) return;
         const rect = e.currentTarget.getBoundingClientRect();
-        onSeek(Math.max(0, play.position + (e.clientX - rect.left - rect.width / 2) * secondsPerPx()));
+        onSeek(lanePointTime(e.clientX - rect.left, rect.width, playheadShare(live.current.playhead), play.position, secondsPerPx()));
       }}
       onPointerCancel={() => { if (drag.current?.moved && drag.current.scrub) onScrubHold(false); drag.current = null; }}
     >

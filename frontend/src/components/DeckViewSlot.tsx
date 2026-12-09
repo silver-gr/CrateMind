@@ -10,6 +10,8 @@ import { quantizeLabel } from "../lib/quantize";
 import { NEXT_UP_HEIGHT, nextUpFits } from "../lib/nextUp";
 import { watchDeckPanelShape } from "../lib/seeThrough";
 import { Blend, ChevronDown, ChevronUp, Columns3 } from "../lib/icons";
+import { playheadShare } from "../lib/deckScroll";
+import { WaveViewMenu } from "./WaveViewMenu";
 import { cn } from "../lib/cn";
 
 /** The lane's identity colour on the screen (rail, chip, tint, the djay badge). */
@@ -25,7 +27,7 @@ const spineBtn = "flex size-5 items-center justify-center rounded-[5px] transiti
 
 /**
  * Two-deck panel under the top bar, right of the sidebar (`top`), or between the page and the dock (`bottom`), laid out like djay: both scrolling lanes stacked edge
- * to edge in one screen (dark glass in Night Void, white glass in Solar Void) with a shared centre playhead, then the facts row: each deck's
+ * to edge in one screen (dark glass in Night Void, white glass in Solar Void) with a shared playhead, then the facts row: each deck's
  * numbers and overview, mirrored around a centre cell with the key relation, the Sync state and the fold and view toggles. It only provides
  * the slots: each MiniPlayer portals its own lane and its own half of the facts row, so no media is owned here.
  * Reports its height through `onHeight` so the shell can fold it into --cm-player-height and the Toaster.
@@ -38,6 +40,7 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
   const [translucent, setTranslucent] = usePref("waveformTranslucent");
   const [strongGrid, setStrongGrid] = usePref("waveformStrongGrid");
   const [quantize, setQuantize] = usePref("quantize");
+  const [playhead] = usePref("waveformPlayhead");
   const [windowHeight, setWindowHeight] = useState(() => window.innerHeight);
   useEffect(() => {
     const onResize = () => setWindowHeight(window.innerHeight);
@@ -108,7 +111,7 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
     </div>
   );
 
-  // The centre cell sits exactly under the playhead, so the screen's centre axis lands on it. stopPropagation keeps clicks from seeking.
+  // The centre cell sits exactly under the playhead at its default, centre position, so the screen's centre axis lands on it. stopPropagation keeps clicks from seeking.
   // Between the two decks' inner rails it is a cell of its own: the same glass with the backdrop's colours pushed up.
   // Its buttons' tooltips open away from the lanes: under the row when the screen is on top, over it when at the bottom.
   const tipSide = position === "top" ? "bottom" : "top";
@@ -146,6 +149,7 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
                 </TooltipTrigger>
                 <TooltipContent side={tipSide}>Έντονο beatgrid</TooltipContent>
               </Tooltip>
+              <WaveViewMenu tipSide={tipSide} buttonClass={spineBtn} />
             </div>
           )}
           {/* «Q», Quantize for both decks: here since 2026-12-03 (the owner's choice), in the mixer only while this row has no buttons. */}
@@ -182,8 +186,8 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
               top line takes over. */}
           <span aria-hidden data-deck-screen-corner className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-4 rounded-b-2xl border-x border-cm-border-hi" />
           {/* Shared playhead caps (decorative); the line itself is drawn by each lane's canvas and joins through the seam. */}
-          <span aria-hidden className="pointer-events-none absolute left-1/2 top-0 z-20 -translate-x-1/2 border-x-[5px] border-t-[6px] border-x-transparent border-t-[var(--cm-playhead)]" />
-          <span aria-hidden className="pointer-events-none absolute bottom-0 left-1/2 z-20 -translate-x-1/2 border-x-[5px] border-b-[6px] border-x-transparent border-b-[var(--cm-playhead)]" />
+          <span aria-hidden className="pointer-events-none absolute top-0 z-20 -translate-x-1/2 border-x-[5px] border-t-[6px] border-x-transparent border-t-[var(--cm-playhead)]" style={{ left: `${playheadShare(playhead) * 100}%` }} />
+          <span aria-hidden className="pointer-events-none absolute bottom-0 z-20 -translate-x-1/2 border-x-[5px] border-b-[6px] border-x-transparent border-b-[var(--cm-playhead)]" style={{ left: `${playheadShare(playhead) * 100}%` }} />
         </div>
       )}
       <div data-deck-facts-row className="flex min-h-0 flex-1">
