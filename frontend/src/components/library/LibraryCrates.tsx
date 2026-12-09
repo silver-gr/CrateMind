@@ -9,6 +9,7 @@ import { useCapabilities } from "../../lib/capabilities";
 import { usePref } from "../../lib/prefs";
 import { toggleMainCrate } from "../../lib/dashboardStart";
 import { crateDeleteLabel, crateMenuEntries, focusCrateDelete } from "../../lib/menus/crateMenu";
+import { openAutomix } from "../../lib/automix";
 import { exportForRekordbox } from "../../lib/rekordboxExport";
 import { AnalyzeBpmDialog } from "../AnalyzeBpmDialog";
 import { ActionContextMenu } from "../ui/context-menu";
@@ -146,6 +147,7 @@ export default function LibraryCrates({
     entries: (s: SavedSearch) => crateMenuEntries(s, {
       mainCrateId,
       open: crate => onOpen(crate.query),
+      automix: crate => openAutomix({ kind: "crate", crate }),
       pin: crate => void handlePin(crate),
       toggleMain: crate => setMainCrateId(toggleMainCrate(mainCrateId, crate.id)),
       edit: openEdit,

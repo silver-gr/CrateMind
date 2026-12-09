@@ -2,7 +2,8 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { artworkAsk, artworkSrc } from "../src/components/ui/Artwork";
 import { api } from "../src/lib/api";
-import { dispatchMix, getMixSession, startMixSession, stopMixSession } from "../src/lib/mix/mixSession";
+import { MIX_MESSAGES, dispatchMix, getMixSession, startMixSession, stopMixSession } from "../src/lib/mix/mixSession";
+import { dropFromListMix } from "../src/lib/mix/mixStart";
 import { followRemovalInMix, forgetRemovedTracks } from "../src/lib/removedTracks";
 import { clearStructureCache, peekTrackStructure } from "../src/lib/trackStructureStore";
 import type { TrackStructure } from "../src/lib/trackStructure";
@@ -117,5 +118,33 @@ describe("a removed track's id can be given to another file", () => {
       expect([file, text.split("<Artwork").length - 1]).toEqual([file, uses]);
       expect([file, text.split("modified_time}").length - 1 >= uses]).toEqual([file, true]);
     }
+  });
+});
+
+describe("a running list mix («Αυτόματη μίξη») follows a removal from the collection", () => {
+  afterEach(() => { stopMixSession("test"); dispatchMix({ type: "stopped" }); });
+  const startList = (setId: number | null) => startMixSession({
+    mode: "set", setId, setTitle: "Επιλογή", tracks: [1, 2, 3, 4].map(track), transitions: [blend(1, 2), blend(2, 3), blend(3, 4)],
+    startIndex: 0, restore,
+  });
+
+  test("a queued track that left the collection leaves the queue; the mix goes on", () => {
+    startList(null);
+    forgetRemovedTracks([3]);
+    expect(queue()).toEqual([1, 2, 4]);
+    expect(getMixSession().status).toBe("loading");
+  });
+
+  test("the playing track removed: the mix stops with its reason", () => {
+    startList(null);
+    forgetRemovedTracks([1]);
+    expect(getMixSession().status).toBe("stopping");
+    expect(getMixSession().error).toBe(MIX_MESSAGES.trackRemoved);
+  });
+
+  test("a saved set's mix is left to its set (followRemovalInMix)", () => {
+    startList(7);
+    dropFromListMix([3]);
+    expect(queue()).toEqual([1, 2, 3, 4]);
   });
 });

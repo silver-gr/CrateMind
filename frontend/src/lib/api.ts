@@ -2,6 +2,7 @@ import type { BackendCapabilities } from "./capabilities";
 import type { DesktopConfig, LibraryRoot } from "./desktopRuntime";
 import type { ExchangePreview, ExchangeExport } from "./libraryExchange";
 import type { SetStoryReading } from "./setStory";
+import type { AutomixPlan } from "./automix";
 import { reorderQuery, type OrderProposal, type ReorderOptions } from "./setReorder";
 import type { DjStats } from "./djStats";
 import type { LlmSettingsView, LlmTestResult } from "./llmSettings";
@@ -536,9 +537,12 @@ export const api = {
   /** Saves an accepted plan as a NEW set, in its order. */
   createSetFromPlan: (body: { title: string; track_ids: number[]; target_duration?: number; arc?: SetPlanArc }) =>
     req<DJSet>("/set-plan/create", { method: "POST", body: JSON.stringify(body) }),
+  /** «Αυτόματη μίξη»: the «Αυτόματο» transition of each neighbouring pair of a track list, optionally re-ordered for flow (read-only). */
+  automixPlan: (body: { track_ids: number[]; sort?: boolean }, signal?: AbortSignal) =>
+    req<AutomixPlan>("/transitions/auto", { method: "POST", body: JSON.stringify({ ...body, ...profileField() }), signal }),
 
   /** Set-less next-track / bridge suggestions (Flow Finder; the decks' next-up strip also sends a direction off «Ελεύθερα»). */
-  recommend: (body: { after_track_id: number; before_track_id?: number; limit?: number; energy_direction?: Exclude<EnergyDirection, "free"> }) =>
+  recommend: (body: { after_track_id: number; before_track_id?: number; limit?: number; energy_direction?: Exclude<EnergyDirection, "free">; exclude_ids?: number[] }) =>
     req<Recommendation[]>("/recommend", { method: "POST", body: JSON.stringify({ ...body, ...profileField() }) }),
 
   // play history

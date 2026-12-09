@@ -211,6 +211,8 @@ class RecommendQuery(BaseModel):
     profile: Literal["dj", "therapy"] = "dj"
     # Set Builder's «Ενέργεια» direction; "free" («Ελεύθερα») scores exactly as a request without it.
     energy_direction: Literal["free", "hold", "up", "down"] = "free"
+    # Left out with their open duplicate copies; only the set-less route (POST /api/recommend) reads it.
+    exclude_ids: list[int] = Field(default_factory=list, max_length=2000)
 
 
 class SavedSearchCreate(BaseModel):

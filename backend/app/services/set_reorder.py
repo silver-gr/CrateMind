@@ -73,6 +73,8 @@ class Problem:
     jump: list[list[bool]]
     bands: list[Optional[int]]
     shape: Optional[list[list[float]]] = None
+    # Points for each row off its place; 0 for a search with no original order to keep (services/automix.py).
+    move_cost: float = MOVE_COST
     size: int = field(init=False)
 
     def __post_init__(self):
@@ -105,7 +107,7 @@ def edge(problem: Problem, a: int, b: int) -> float:
 
 def arc_cost(problem: Problem, row: int, position: int) -> float:
     """What row costs at position: its energy band off the original band there, and the move itself."""
-    moved = MOVE_COST if row != position else 0.0
+    moved = problem.move_cost if row != position else 0.0
     if problem.shape is not None:
         moved += problem.shape[row][position]
     have, want = problem.bands[row], problem.bands[position]

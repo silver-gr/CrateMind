@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { Button } from "./ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
-import { SkipForward, X } from "../lib/icons";
+import { Repeat, SkipForward, X } from "../lib/icons";
 import {
-  canSkip, inTransitionWindow, mixClock, mixOutPlaying, skipToTransition, stopMixSession, useMixAnnouncement, useMixSession, type MixSession,
+  canSkip, inTransitionWindow, mixClock, mixOutPlaying, setMixEndless, skipToTransition, stopMixSession, useMixAnnouncement, useMixSession,
+  type MixSession,
 } from "../lib/mix/mixSession";
 import { MIX_COPY, PRESET_LABELS, presetLabel } from "../lib/transitions/copy";
 import type { Track } from "../lib/types";
@@ -17,18 +18,20 @@ const clockText = (s: number) => {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
 };
 
-function statusText(s: MixSession, now: number): string {
+export const stripTitle = (s: MixSession): string => s.mode === "preview" ? "Προεπισκόπηση" : `${s.plain ? "Αναπαραγωγή" : MIX_COPY.mix}: ${s.setTitle}`;
+
+export function statusText(s: MixSession, now: number): string {
   const entry = s.queue[s.index];
   const next = s.queue[s.index + 1];
   const t = entry?.transition;
-  const label = s.forceCut ? MIX_COPY.cut : t ? presetLabel(t.preset, t.resolved_preset) : PRESET_LABELS.fade;
+  const label = s.forceCut ? MIX_COPY.cut : s.plain || !t ? PRESET_LABELS.fade : presetLabel(t.preset, t.resolved_preset);
   switch (s.status) {
     case "loading": return "φόρτωση…";
     case "armed": return "ετοιμασία…";
     case "transitioning": return `μετάβαση · ${label}`;
     case "stopping": return "διακοπή…";
     default:
-      if (!next) return "τελευταίο track";
+      if (!next) return s.endless ? "ψάχνω επόμενο…" : "τελευταίο track";
       return s.transitionAt == null ? `σε αναμονή · ${label}` : `${MIX_COPY.transitionTo} ${clockText(s.transitionAt - now)} · ${label}`;
   }
 }
@@ -48,7 +51,7 @@ export default function MixStatusStrip() {
   return (
     <div role="region" aria-label="Μίξη set" className="glass relative z-20 flex h-7 shrink-0 items-center gap-2 border-t border-cm-line/20 px-3 text-xs dark:border-white/8">
       <span className="max-w-[28%] shrink-0 truncate font-medium text-cm-text">
-        {s.mode === "preview" ? "Προεπισκόπηση" : `${MIX_COPY.mix}: ${s.setTitle}`}
+        {stripTitle(s)}
       </span>
       {current && (
         <span className="flex min-w-0 items-baseline gap-1.5">
@@ -63,6 +66,18 @@ export default function MixStatusStrip() {
         </span>
       )}
       <span aria-live="off" className="ml-auto shrink-0 font-mono tabular-nums text-cm-cyan">{statusText(s, now)}</span>
+      {s.mode === "set" && s.setId === null && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button type="button" variant="ghost" size="icon-xs" aria-label="Συνέχεια με προτάσεις" aria-pressed={s.endless}
+              onClick={() => setMixEndless(!s.endless)}
+              className={`motion-safe:active:scale-95 ${s.endless ? "text-cm-cyan" : ""}`}>
+              <Repeat />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Συνέχεια με προτάσεις όταν τελειώσει η λίστα</TooltipContent>
+        </Tooltip>
+      )}
       <Tooltip>
         <TooltipTrigger asChild>
           {/* aria-disabled, not disabled: a disabled button gets no hover or focus, so its tooltip would be unreachable. */}

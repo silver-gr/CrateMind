@@ -385,7 +385,7 @@ def recommend_free(req: RecommendQuery, session: Session = Depends(get_session))
     before = session.get(Track, req.before_track_id) if req.before_track_id is not None else None
     if after is None or (req.before_track_id is not None and before is None):
         raise HTTPException(404, "track not found")
-    return _recommend(session, req, after, before)
+    return _recommend(session, req, after, before, exclude_ids=req.exclude_ids)
 
 
 def _recommend(session: Session, req: RecommendQuery, after, before, exclude_ids=()):

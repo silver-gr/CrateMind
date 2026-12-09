@@ -7,6 +7,7 @@ import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../../components/ui/dialog";
 import { Input } from "../../components/ui/input";
 import { api } from "../api";
+import { openAutomix } from "../automix";
 import { useCapabilities } from "../capabilities";
 import { copyText } from "../clipboard";
 import { nativeAction } from "../desktopRuntime";
@@ -181,12 +182,12 @@ export function useTrackMenu(options: TrackMenuOptions): {
     };
     return {
       entries(subject): MenuEntry[] {
-        if (subject.kind === "selection") return selectionMenuEntries(subject.tracks, context());
+        if (subject.kind === "selection") return selectionMenuEntries(subject.tracks, { ...context(), automix: tracks => openAutomix({ kind: "tracks", tracks }) });
         if (subject.kind === "deck") return deckMenuEntries(subject.deck, subject.track, context(), subject.eject, subject.controls);
         const loaded = subject.kind === "ref" && lazy?.id === subject.id ? lazy : null;
         const track = subject.kind === "track" ? subject.track : loaded?.track;
         if (!track) return [{ type: "label", label: loaded?.failed ? "Δεν φορτώθηκε το κομμάτι" : "Φόρτωση…" }];
-        return trackMenuEntries(track, context(subject.kind === "track" && subject.inOwnSet), subject.placeItems);
+        return trackMenuEntries(track, { ...context(subject.kind === "track" && subject.inOwnSet), automixFrom: t => openAutomix({ kind: "from", track: t }) }, subject.placeItems);
       },
       onOpenChange(open, subject) {
         if (!open) return;
