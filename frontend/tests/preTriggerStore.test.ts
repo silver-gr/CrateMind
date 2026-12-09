@@ -575,3 +575,187 @@ describe("the deck menu's state", () => {
     expect(st.rows.every(r => !r.checked && r.reason === null)).toBe(true);
   });
 });
+
+describe("Pre-Align", () => {
+  async function aligned(rate = 1) {
+    const w = await world();
+    await w.play("A", 20, rate);
+    await w.park("B", 0);
+    w.a.log.length = 0; w.b.log.length = 0;
+    return w;
+  }
+
+  for (const [rate, change] of [[1, undefined], [1.03, undefined], [1, 1.03]] as const) {
+    test(`seeks the paused deck once and starts it on the other deck's boundary (A at ${rate}${change ? `, then ${change}` : ""})`, async () => {
+      const w = await aligned(rate);
+      expect(w.store.preAlign("B", 76.8, "Break")).toBe(true);
+      await settle();
+      expect(w.b.log.filter(e => e === "seeking").length).toBe(1);
+      expect(w.decks.B.currentTime).toBeCloseTo(76.8, 9);
+      expect(w.store.getPreTrigger("B").items[0]).toMatchObject({ kind: "start", source: 76.8, label: "Break" });
+      expect(w.store.getPreTrigger("B").items[0].target).toBeCloseTo(76.8, 9);
+      w.tick();
+      if (change) w.decks.A.playbackRate = change;
+      const node = w.b.node;
+      expect(node.scheduled.filter((s: { active: boolean }) => s.active).length).toBe(0);
+      let tB = 0;
+      for (let i = 0; i < 400 && w.decks.B.paused; i++) {
+        const e = w.timers.soonest()!;
+        w.advance(e.ms / 1000);
+        tB = w.decks.A.timeOf(B1)!;
+        w.timers.run(e.id);
+      }
+      expect(w.decks.B.paused).toBe(false);
+      const s = node.last();
+      expect(s.active).toBe(true);
+      expect(s.input).toBeCloseTo(76.8, 9);
+      expect(Math.abs(s.outputTime - tB)).toBeLessThan(1e-9);
+      await settle();
+      expect(w.toasts).toEqual([]);
+      expect(w.store.getPreTrigger("B").items).toEqual([]);
+    });
+  }
+
+  test("under a beat late it plays and catches up; later it does not start", async () => {
+    for (const late of [0.1, 0.5]) {
+      const w = await aligned();
+      w.store.preAlign("B", 76.8, "Break");
+      await settle();
+      w.tick();
+      const ahead = () => w.decks.A.timeOf(B1)! - w.decks.B.landsAt();
+      for (let i = 0; i < 400 && ahead() - w.timers.soonest()!.ms / 1000 > 0.2; i++) w.tick();
+      const e = w.timers.soonest()!;
+      w.advance(ahead() + late);
+      const tB = w.decks.A.timeOf(B1)!;
+      w.timers.run(e.id);
+      if (late < 0.4) {
+        expect(w.decks.B.paused).toBe(false);
+        const s = w.decks.B.startsAt!;
+        expect(Math.abs(w.decks.B.positionAt(s) - (s - tB) * w.decks.B.playbackRate - 76.8)).toBeLessThan(1e-9);
+        expect(w.toasts).toEqual([]);
+      } else {
+        expect(w.decks.B.paused).toBe(true);
+        expect(w.toasts).toEqual([refusalText("start-late", "A")]);
+      }
+      await teardown();
+    }
+  });
+
+  test("a seek or a play on the paused deck clears it with no toast", async () => {
+    for (const act of [(d: StretchDeck) => { d.currentTime = 40; }, (d: StretchDeck) => { void d.play(); }]) {
+      const w = await aligned();
+      w.store.preAlign("B", 76.8, "Break");
+      await settle();
+      act(w.decks.B);
+      await settle();
+      expect(w.store.getPreTrigger("B").items).toEqual([]);
+      expect(w.toasts).toEqual([]);
+      await teardown();
+    }
+  });
+
+  test("the other deck seeking, pausing, ending or reloading cancels it with the toast", async () => {
+    const acts: ((d: StretchDeck) => void)[] = [
+      d => { d.currentTime = 40; }, d => { d.pause(); }, d => { d.dispatchEvent(new Event("ended")); }, d => { d.dispatchEvent(new Event("loadedmetadata")); },
+    ];
+    for (const act of acts) {
+      const w = await aligned();
+      w.store.preAlign("B", 76.8, "Break");
+      await settle();
+      act(w.decks.A);
+      await settle();
+      expect(w.store.getPreTrigger("B").items).toEqual([]);
+      expect(w.toasts).toEqual([refusalText("start-cancelled", "A")]);
+      await teardown();
+    }
+  });
+
+  test("every refusal, and none of them seeks", async () => {
+    type W = Awaited<ReturnType<typeof aligned>>;
+    const cases: [string, (w: W) => void | Promise<void>][] = [
+      [refusalText("start-playing"), async w => { await w.play("B", 3); }],
+      [refusalText("start-own-loop"), w => { w.decks.B.setLoop(1, 3); }],
+      [refusalText("start-none"), w => { w.decks.A.pause(); }],
+      [refusalText("start-other-fallback", "A"), w => { w.cfg.A.onEngine = false; }],
+      [refusalText("start-other-loop", "A"), w => { w.decks.A.setLoop(19.2, 20.8); }],
+      [refusalText("transition"), () => { setTransportOwner("A", "transition"); }],
+      [refusalText("start-other-grid", "A"), w => { w.cfg.A.grid = { ...grid, estimated: true }; }],
+      [refusalText("loading"), w => { w.structures.set(1, undefined); }],
+      [refusalText("start-other-last", "A"), async w => { await w.play("A", 160); }],
+    ];
+    for (const [text, prepare] of cases) {
+      const w = await aligned();
+      await prepare(w);
+      await settle();
+      const at = w.decks.B.currentTime;
+      w.b.log.length = 0;
+      expect(w.store.preAlign("B", 76.8, "Break")).toBe(false);
+      await settle();
+      expect(w.toasts).toEqual([text]);
+      expect(w.b.log).not.toContain("seeking");
+      expect(w.decks.B.currentTime).toBe(at);
+      setTransportOwner("A", null);
+      await teardown();
+    }
+  });
+
+  test("the same section twice toggles it off with no second seek; another section replaces it", async () => {
+    const w = await aligned();
+    w.store.preAlign("B", 76.8, "Break");
+    await settle();
+    expect(w.store.preAlign("B", 76.8, "Break")).toBe(true);
+    await settle();
+    expect(w.store.getPreTrigger("B").items).toEqual([]);
+    expect(w.b.log.filter(e => e === "seeking").length).toBe(1);
+    w.store.preAlign("B", 76.8, "Break");
+    await settle();
+    w.store.preAlign("B", 102.4, "Κύριο μέρος");
+    await settle();
+    expect(w.store.getPreTrigger("B").items.map(i => i.target)).toEqual([102.4]);
+  });
+
+  test("queueToggle: a pause on a playing deck, a start from where a paused one stands, none when nothing plays", async () => {
+    const w = await aligned();
+    await w.park("B", 33);
+    w.store.queueToggle("A");
+    expect(w.store.getPreTrigger("A").items.map(i => i.kind)).toEqual(["pause"]);
+    w.store.queueToggle("B");
+    expect(w.store.getPreTrigger("B").items[0]).toMatchObject({ kind: "start", target: 33, source: null, label: "" });
+    w.store.cancelAll("A"); w.store.cancelAll("B");
+    w.decks.A.pause();
+    expect(w.store.queueToggle("B")).toBe(false);
+    expect(w.toasts).toEqual([refusalText("start-none")]);
+  });
+});
+
+describe("two decks on one boundary", () => {
+  test("a waiting start fires before the other deck's jump; one that cannot fire is cancelled with the toast", async () => {
+    for (const sameBoundary of [true, false]) {
+      const w = await world();
+      await w.play("A", 20);
+      await w.park("B", 0);
+      w.store.preAlign("B", 76.8, "Break");
+      await settle();
+      if (sameBoundary) w.tick();                 // B's first step fixes its boundary at A's next part
+      w.timers.pending.clear();                    // from here B's own timer never comes
+      const order: string[] = [];
+      for (const [id, node] of [["A", w.a.node], ["B", w.b.node]] as const) {
+        const schedule = node.schedule.bind(node);
+        node.schedule = (e: unknown) => { order.push(id); schedule(e); };
+      }
+      w.store.queueJump("A", { time: X, label: "x" });
+      for (let i = 0; i < 400 && !order.includes("A"); i++) w.tick();
+      if (sameBoundary) {
+        expect(order).toEqual(["B", "A"]);
+        expect(w.decks.B.paused).toBe(false);
+        expect(w.toasts).toEqual([]);
+      } else {
+        expect(order).toEqual(["A"]);
+        expect(w.decks.B.paused).toBe(true);
+        expect(w.toasts).toEqual([refusalText("start-cancelled", "A")]);
+      }
+      expect(w.store.getPreTrigger("B").items).toEqual([]);
+      await teardown();
+    }
+  });
+});

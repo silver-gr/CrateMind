@@ -94,13 +94,13 @@ describe("source pins", () => {
   test("CuePads: Shift + click queues right after the Control-click guard", () => {
     expect(src("components/CuePads.tsx")).toMatch(/if \(event\.ctrlKey\) return;\n\s*if \(compact && deck && event\.shiftKey && getPref\("preTrigger"\)\) \{ queuePad\(deck, index\); return; \}/);
   });
-  test("StructureMarkers: a menu or a queue never falls through to a seek", () => {
+  test("StructureMarkers: a menu, a queue or an align never falls through to a seek", () => {
     const text = src("components/StructureMarkers.tsx");
     const at = text.indexOf("tickClick(");
     const seek = text.indexOf("onSeek(point.time_s);", at);
     expect(at).toBeGreaterThan(0);
     const between = text.slice(at, seek);
-    for (const what of ["menu", "queue"]) expect(between).toMatch(new RegExp(`if \\(what === "${what}"\\)[^\\n]*return;`));
+    for (const what of ["menu", "queue", "align"]) expect(between).toMatch(new RegExp(`if \\(what === "${what}"\\)[^\\n]*return;`));
     // The hooks come before the early return (rules of hooks).
     const early = text.indexOf("if (!structure || !Number.isFinite(duration) || duration <= 0) return null;");
     expect(early).toBeGreaterThan(0);

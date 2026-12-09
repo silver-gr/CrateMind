@@ -4,7 +4,7 @@ import { cn } from "../lib/cn";
 import type { DeckId } from "../lib/player";
 import { usePref } from "../lib/prefs";
 import { tickClick } from "../lib/preTrigger";
-import { queueJump, usePreTrigger } from "../lib/preTriggerStore";
+import { preAlign, queueJump, usePreTrigger } from "../lib/preTriggerStore";
 import { isMacPlatform } from "../lib/settingsWindow";
 import { formatClock, mixPoints, STRUCTURE_SURE } from "../lib/trackStructure";
 import { useTrackStructure } from "../lib/trackStructureStore";
@@ -37,8 +37,9 @@ export function SectionStrip({ trackId, duration }: { trackId: number; duration:
  * or stops (dim). The cue flags keep the top edge. Hover names the point and how long what starts there lasts; a click
  * moves the deck there. Nothing is drawn for a track without a measured structure. `coloured` (the parts' colours on):
  * the ticks stand on the parts' strip, in the colour of the part that starts there. With `deck` and «Ενέργειες στο τέλος
- * του μέρους» on, Shift + click queues the jump for the end of the playing part; a queued point pulses cyan. A Mac
- * Control-click is the deck menu's and never seeks.
+ * του μέρους» on, Shift + click queues the jump for the end of the playing part and ⌘ + click (Ctrl elsewhere) starts a
+ * paused deck from the point together with the other deck's next part; a queued point pulses cyan. A Mac Control-click is
+ * the deck menu's and never seeks.
  */
 export function StructureMarkers({ deck, trackId, duration, canSeek, onSeek, coloured = false }: {
   deck?: DeckId;
@@ -73,6 +74,7 @@ export function StructureMarkers({ deck, trackId, duration, canSeek, onSeek, col
                   const what = tickClick(event, isMacPlatform(), on && deck != null);
                   if (what === "menu") return;                       // the Mac's right-click is the deck menu's, never a seek
                   if (what === "queue") { queueJump(deck!, { time: point.time_s, label: `${point.label} ${clock}`, source: point.time_s }); return; }
+                  if (what === "align") { preAlign(deck!, point.time_s, point.label); return; }
                   onSeek(point.time_s);
                 }}
                 onKeyDown={event => event.stopPropagation()}
@@ -85,7 +87,7 @@ export function StructureMarkers({ deck, trackId, duration, canSeek, onSeek, col
             <TooltipContent side="top" className="text-left">
               <span className="font-medium">{point.label} · <span className="font-mono tabular-nums">{clock}</span></span>
               <span className="block text-cm-muted">{point.detail}</span>
-              {on && deck && <span className="block text-cm-faint">Shift + κλικ: πήγαινε εδώ στο τέλος του μέρους</span>}
+              {on && deck && <span className="block text-cm-faint">Shift + κλικ: πήγαινε εδώ στο τέλος του μέρους · {isMacPlatform() ? "⌘" : "Ctrl"} + κλικ σε deck σε παύση: ξεκίνα από εδώ μαζί με το επόμενο μέρος του άλλου deck</span>}
             </TooltipContent>
           </Tooltip>
         );
