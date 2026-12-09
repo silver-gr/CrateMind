@@ -27,6 +27,8 @@ export const LIBRARY_COLUMNS = [
   { id: "quality", label: "Ποιότητα", width: 140, sortKey: "quality", hidden: true },
   { id: "duration", label: "Διάρκεια", width: 96, minWidth: 72, sortKey: "duration" },
   { id: "structure", label: "Δομή", width: 132, minWidth: 72 },
+  // The mini waveform from the stored detail waveform (lib/waveStrip.ts); hidden until switched on, so nothing is asked for.
+  { id: "wave", label: "Κυματομορφή", width: 148, minWidth: 96, hidden: true },
   { id: "genre", label: "Είδος", width: 72, sortKey: "genre", hidden: true },
   { id: "substyle", label: "Υποείδος", width: 124, sortKey: "substyle" },
   { id: "soundcloud-plays", label: "SC Plays", width: 65, sortKey: "soundcloud_plays" },

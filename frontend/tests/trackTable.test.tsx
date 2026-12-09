@@ -280,3 +280,24 @@ test("the role cell is Set Builder's outlined chip with its icon, right after th
   // Set Builder's status is the Library table's filled pill.
   expect(sets).toContain("<StatusBadge status={row.profile?.personal_status} solid />");
 });
+
+test("«Κυματομορφή»: a row with a stored strip draws it in its own cell, only while the column is shown", async () => {
+  const { api } = await import("../src/lib/api");
+  const { clearWaveStrips, requestWaveStrips } = await import("../src/lib/waveStripStore");
+  const strips = spyOn(api, "getWaveformStrips").mockImplementation(async (ids: number[]) =>
+    Object.fromEntries(ids.map(id => [String(id), { duration: 90, strip: btoa(String.fromCharCode(200, 7, 100, 95)) }])));
+  try {
+    requestWaveStrips([fixture.id]);
+    await new Promise(resolve => setTimeout(resolve, 120));
+    const hidden = render({ compact: false, play: false, add: false });
+    expect(hidden).not.toContain("data-wave-cell");
+    virtualizerSpy?.mockRestore(); storageSpy?.mockRestore();
+    const shown = render({ compact: false, play: false, add: false, visibility: { wave: true } });
+    expect(shown).toContain("data-wave-cell");
+    expect(shown).toContain('aria-label="Κυματομορφή, 1:30"');
+    expect(shown).toContain("Κυματομορφή");   // the head
+  } finally {
+    strips.mockRestore();
+    clearWaveStrips();
+  }
+});

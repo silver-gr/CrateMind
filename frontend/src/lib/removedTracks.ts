@@ -10,6 +10,7 @@ import { forgetPrepTracks } from "./prepQueue";
 import { forgetTrackCues } from "./trackCues";
 import { forgetDownbeats } from "./trackDownbeat";
 import { forgetStructures } from "./trackStructureStore";
+import { forgetWaveStrips } from "./waveStripStore";
 import { forgetGridMeasured } from "./useMeasuredFacts";
 
 /** `tracks.id` is given out again (no AUTOINCREMENT): the next scanned file can take a removed track's id, so nothing
@@ -19,6 +20,7 @@ export function forgetRemovedTracks(trackIds: readonly number[]): void {
   forgetDownbeats(trackIds);
   forgetBeatGrids(trackIds);
   forgetStructures(trackIds);
+  forgetWaveStrips(trackIds);
   forgetGridMeasured(trackIds);
   forgetArtwork(trackIds);
   forgetNextUp(trackIds);

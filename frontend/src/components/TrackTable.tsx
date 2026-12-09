@@ -6,6 +6,9 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { StructureStrip } from "./StructureStrip";
 import { structureDuration } from "../lib/trackStructure";
 import { useStructureSummaries } from "../lib/trackStructureStore";
+import { WaveStripCell } from "./WaveStripCell";
+import { wavePaletteId } from "../lib/wavePalette";
+import { useTheme } from "../lib/theme";
 import { cn } from "../lib/cn";
 import { ChevronDown, ChevronRight, ChevronUp, ListFilter, Play, Plus, ThumbsUp, Clock, Layers, Moon, Music2, Zap } from "../lib/icons";
 import type { SoundCloudListTrack, Track } from "../lib/types";
@@ -229,6 +232,10 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
     }) : [],
     showStructure,
   );
+  // «Κυματομορφή»: each cell asks for its own track's strip (lib/waveStripStore.ts); the cells exist only while shown.
+  const [palettePref] = usePref("waveformPalette");
+  const [theme] = useTheme();
+  const wavePalette = wavePaletteId(palettePref, theme);
 
   useImperativeHandle(
     ref,
@@ -293,6 +300,8 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
     ...(onAdd ? [{ id: "add", label: "", size: 36 } as ColMeta] : []),
   ];
   const fullWidth = FULL_COLS.reduce((total, column) => total + column.size, 0);
+  // The strip fills its cell less the cell's 12 px sides.
+  const waveWidth = Math.max(1, (FULL_COLS.find(column => column.id === "wave")?.size ?? 0) - 24);
   // Header and rows share one scroll viewport, so their grid width and scrollbar gutter are identical.
   // Old compact resize preferences must never force candidate panels wider.
   // Compact rows give their whole width to the track: play and add have no column. They lie over the BPM and Key cells of
@@ -652,6 +661,11 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                           </div>
                         );
                       }
+                      case "wave": return (
+                        <div key={id} role="cell" data-wave-cell className="flex h-full min-w-0 items-center px-3">
+                          <WaveStripCell trackId={t.id} width={waveWidth} palette={wavePalette} />
+                        </div>
+                      );
                       case "add": return (
                         <div key={id} role="cell" className="flex h-full items-center justify-center px-1">
                           <button type="button" onClick={event => { event.stopPropagation(); onAdd?.(t.id); }} disabled={addDisabled} aria-label="Προσθήκη στο set" title="Προσθήκη στο set"

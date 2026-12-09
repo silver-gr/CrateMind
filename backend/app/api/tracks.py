@@ -269,6 +269,23 @@ def get_structures(ids: str = Query(max_length=4000), session: Session = Depends
     return {str(row.track_id): {"quality": row.quality, "sections": json.loads(row.data)["sections"]} for row in rows}
 
 
+@router.get("/waveform-strips")
+def get_waveform_strips(ids: str = Query(max_length=4000), session: Session = Depends(get_session)):
+    """The list's mini waveforms («Κυματομορφή») of several tracks at once (`ids`: up to 300, comma-separated), made
+    from the stored detail waveforms only (services/waveform_strip.py): nothing is decoded. A known track without a
+    stored waveform answers null; an unknown id is left out."""
+    from ..services import waveform_strip
+
+    try:
+        track_ids = list(dict.fromkeys(int(part) for part in ids.split(",") if part.strip()))
+    except ValueError:
+        raise HTTPException(422, "Τα ids πρέπει να είναι ακέραιοι.") from None
+    if len(track_ids) > waveform_strip.MAX_IDS:
+        raise HTTPException(422, f"Το πολύ {waveform_strip.MAX_IDS} κομμάτια ανά αίτημα.")
+    rows = session.exec(select(Track.id, Track.absolute_path).where(ids_in(Track.id, track_ids))).all()
+    return {str(track_id): waveform_strip.strip_for(track_id, path) for track_id, path in rows}
+
+
 @router.get("/{track_id}")
 def get_track(track_id: int, session: Session = Depends(get_session)):
     track = session.get(Track, track_id)
