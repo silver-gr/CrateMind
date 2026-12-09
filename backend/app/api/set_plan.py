@@ -47,7 +47,7 @@ def plan_set(req: PlanRequest, session: Session = Depends(get_session)):
 class PlanCreate(BaseModel):
     title: str
     track_ids: list[int] = Field(min_length=1, max_length=set_planner.MAX_TRACKS)
-    target_duration: Optional[int] = Field(None, ge=1, le=set_planner.MAX_MINUTES)  # minutes
+    target_duration: Optional[int] = Field(None, ge=1)  # minutes: a plan may end past the asked length
     arc: Optional[Literal["journey", "steady", "rising", "peak_first"]] = None
 
 

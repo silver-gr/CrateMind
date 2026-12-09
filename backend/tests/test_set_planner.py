@@ -253,3 +253,60 @@ def test_a_half_tempo_track_keeps_the_plan_going(db):
         _track(db, n, bpm=140.0)
     result = plan(db, PlanOptions(start.id, track_count=6, bpm_drift=2.0))
     assert _ids(result)[1] == half.id and not result["summary"]["short"] and len(result["rows"]) == 6
+
+
+def test_an_end_track_with_an_ineligible_fastest_track(db):
+    """`_hops_to_end` looks up only the tempos it counted: a retired or excluded track faster than every eligible one
+    (once an IndexError, so a 500) is simply never a step."""
+    start = _track(db, "start", bpm=140.0, personal_status="approved")
+    end = _track(db, "end", bpm=142.0, personal_status="approved")
+    for n in range(6):
+        _track(db, n, bpm=141.0, personal_status="approved")
+    _track(db, "fast-retired", bpm=180.0, personal_status="retired")
+    _track(db, "fast-unrated", bpm=181.0)
+    for opts in (PlanOptions(start.id, end_track_id=end.id, track_count=5),
+                 PlanOptions(start.id, end_track_id=end.id, track_count=5, approved_only=True)):
+        result = plan(db, opts)
+        assert _ids(result)[-1] == end.id and not result["summary"]["short"]
+
+
+def test_a_half_tempo_end_track_bounds_the_corridor_at_its_mixed_tempo(db):
+    """An end stored at 70 (mixed as 140) after a 150 start: the corridor is 136-154 with ±4, not 66-154."""
+    start = _track(db, "start", bpm=150.0)
+    end = _track(db, "end", bpm=70.0)
+    for bpm in (146.0, 142.0, 140.0, 139.0):
+        for j in range(2):
+            _track(db, f"r{bpm}-{j}", bpm=bpm)
+    for bpm in (135.0, 131.0, 127.0, 123.0, 119.0):  # strong tracks below the corridor that would pull the plan down
+        for j in range(3):
+            _track(db, f"low{bpm}-{j}", bpm=bpm, personal_status="weapon")
+    result = plan(db, PlanOptions(start.id, end_track_id=end.id, minutes=50, bpm_drift=4.0))
+    assert _ids(result)[-1] == end.id
+    assert all(136.0 - 1e-9 <= r["bpm"] <= 154.0 + 1e-9 for r in result["rows"][:-1])
+    assert set_planner._octave(70.0, 150.0) == 140.0 and set_planner._octave(280.0, 150.0) == 140.0
+
+
+def test_a_plan_in_minutes_stops_at_the_track_cap(db):
+    """In minutes a plan never has more rows than «Δημιουργία set» takes, with or without an end track, and a plan
+    the cap stopped says so (`capped`)."""
+    start = _track(db, "start", bpm=140.0, duration=420.0)
+    end = _track(db, "end", bpm=150.0, duration=420.0)  # five steps away: the plan must turn before the cap
+    for n in range(set_planner.MAX_TRACKS + 10):
+        _track(db, n, bpm=140.0, duration=420.0, personal_status="weapon")
+    for bpm in (142.0, 144.0, 146.0, 148.0):
+        _track(db, f"ramp{bpm}", bpm=bpm, duration=420.0)
+    free = plan(db, PlanOptions(start.id, minutes=set_planner.MAX_MINUTES, bpm_drift=None))
+    assert len(free["rows"]) == set_planner.MAX_TRACKS and free["summary"]["capped"] and free["summary"]["short"]
+    closed = plan(db, PlanOptions(start.id, end_track_id=end.id, minutes=set_planner.MAX_MINUTES, bpm_drift=None))
+    assert len(closed["rows"]) == set_planner.MAX_TRACKS and _ids(closed)[-1] == end.id
+    assert closed["summary"]["capped"]
+    whole = plan(db, PlanOptions(start.id, minutes=60))
+    assert not whole["summary"]["capped"] and not whole["summary"]["short"]
+
+
+def test_create_takes_a_plan_longer_than_the_asked_length(client):
+    """A 600-minute plan ends past 600 minutes; «Δημιουργία set» saves it with its real length."""
+    with Session(dbmod.get_engine()) as db:
+        ids = [_track(db, n).id for n in range(set_planner.MAX_TRACKS)]
+    res = client.post("/api/set-plan/create", json={"title": "Μεγάλο", "track_ids": ids, "target_duration": 640})
+    assert res.status_code == 200 and res.json()["target_duration"] == 640

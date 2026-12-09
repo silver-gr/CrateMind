@@ -340,6 +340,16 @@ class _State:
     used: frozenset[int]
 
 
+def _octave(bpm: float, ref: float) -> float:
+    """`bpm` halved or doubled to the octave nearest `ref` (within a factor of √2): an end track stored at half or
+    double tempo bounds the corridor at the tempo it mixes at, however far that lies from the start."""
+    while bpm > ref * math.sqrt(2):
+        bpm /= 2
+    while bpm * math.sqrt(2) < ref:
+        bpm *= 2
+    return bpm
+
+
 def _corridor(lib: _Library, s_bpm: float, lo: float, hi: float) -> np.ndarray:
     """Tracks whose tempo, folded to the start's octave (a half-tempo track mixes as its double), is in the corridor."""
     with np.errstate(invalid="ignore"):
@@ -401,9 +411,13 @@ def _hops_to_end(lib: _Library, end: int) -> np.ndarray:
             break
         hops[nxt] = d
         frontier = nxt
+    # Only the eligible tempos and the end's are in `values`: any other track (retired, excluded, a tempo above
+    # them all) gets inf, which is harmless, since a step never takes a track that is not eligible.
     out = np.full(len(lib.bpm), np.inf)
-    known = ~np.isnan(lib.bpm)
-    out[known] = hops[np.searchsorted(values, lib.bpm[known])]
+    known = np.flatnonzero(~np.isnan(lib.bpm))
+    at = np.minimum(np.searchsorted(values, lib.bpm[known]), n - 1)
+    hit = values[at] == lib.bpm[known]
+    out[known[hit]] = hops[at[hit]]
     return out
 
 
@@ -437,7 +451,7 @@ def plan(session: Session, opts: PlanOptions) -> dict:
         raise PlanError("Με τελικό track, το set χρειάζεται τουλάχιστον 3 tracks.")
 
     s_bpm = float(lib.bpm[start])
-    e_bpm = rec.fold_bpm(float(lib.bpm[end]), s_bpm) if end is not None else s_bpm
+    e_bpm = _octave(float(lib.bpm[end]), s_bpm) if end is not None else s_bpm
     if opts.bpm_drift is None:
         lo, hi = 0.0, math.inf
     else:
@@ -453,12 +467,13 @@ def plan(session: Session, opts: PlanOptions) -> dict:
 
     def reachable(state: _State) -> np.ndarray:
         """Tracks from which the end track's tempo can still be reached in the steps left (`_hops_to_end`; in
-        minutes, the steps left are counted with the library's usual track length, rounded down)."""
+        minutes, the steps left are counted with the library's usual track length, rounded down, and never past
+        the MAX_TRACKS rows a plan may have)."""
         if count is not None:
             steps = count - 1 - len(state.path)
         else:
             left = target_seconds - state.elapsed - lib.seconds - end_seconds
-            steps = 1 + np.maximum(0, np.floor(left / usual_seconds))
+            steps = np.minimum(1 + np.maximum(0, np.floor(left / usual_seconds)), MAX_TRACKS - 1 - len(state.path))
         return end_hops <= steps
 
     def share(state: _State) -> float:
@@ -486,6 +501,8 @@ def plan(session: Session, opts: PlanOptions) -> dict:
             else:
                 if end is None:
                     groups = [(mask, False)]
+                elif len(state.path) + 2 >= MAX_TRACKS:  # the last row the track cap leaves before the end track
+                    groups = [(mask & into_end, True)]
                 else:  # a candidate whose length reaches the target is the last before the end track
                     reaching = state.elapsed + lib.seconds + end_seconds >= target_seconds
                     groups = [(mask & ~reaching, False), (mask & reaching & into_end, True)]
@@ -499,7 +516,8 @@ def plan(session: Session, opts: PlanOptions) -> dict:
                         child = _close(lib, child, end, opts, share, start_band)
                         done.append(child)
                     elif (count is not None and len(child.path) == count) or (
-                            count is None and end is None and child.elapsed >= target_seconds):
+                            count is None and end is None
+                            and (child.elapsed >= target_seconds or len(child.path) >= MAX_TRACKS)):
                         done.append(child)
                     else:
                         children.append(child)
@@ -516,9 +534,14 @@ def plan(session: Session, opts: PlanOptions) -> dict:
     best = min(pool, key=lambda s: (-(s.total / max(1, len(s.edges))), tuple(lib.tracks[i].id for i in s.path)))
     if count is not None and len(best.path) < count:
         short = True
+    # In minutes, a plan also stops at MAX_TRACKS rows (what «Δημιουργία set» takes): then the cap, not the
+    # limits, made it short, and the summary says which.
+    capped = target_seconds is not None and best.elapsed < target_seconds and len(best.path) >= MAX_TRACKS
     if target_seconds is not None and best.elapsed < target_seconds:
         short = True
-    return _result(session, lib, best, opts, start_band, short, stats, time.perf_counter() - started)
+    result = _result(session, lib, best, opts, start_band, short, stats, time.perf_counter() - started)
+    result["summary"]["capped"] = capped
+    return result
 
 
 def _distinct(states: list[_State]) -> list[_State]:
