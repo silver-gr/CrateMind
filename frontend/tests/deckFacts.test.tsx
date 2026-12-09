@@ -143,7 +143,7 @@ describe("one deck's half of the facts row", () => {
     // The loop's group (÷2, the chip, ×2) drops out as one.
     expect(html).toMatch(/aria-label="Loop, Deck A" class="[^"]*@max-\[540px\]\/facts:hidden[^>]*>.*>LOOP 4</);
     expect(html).toMatch(/@max-\[380px\]\/facts:hidden[^>]*>-0\.7%</);
-    expect(read("../src/components/DeckFacts.tsx")).toContain('<span className="@max-[470px]/facts:hidden"> → {part.to}</span>');
+    expect(read("../src/components/DeckFacts.tsx")).toContain('<span data-facts-part-name className="@max-[470px]/facts:hidden"> → {part.to}</span>');
     for (const label of ['aria-label="Υπόλοιπο χρόνου, Deck A"', 'aria-label="Tempo, Deck A"']) {
       expect(html.match(new RegExp(`${label}[^>]*>`))?.[0]).not.toContain("hidden");
     }
