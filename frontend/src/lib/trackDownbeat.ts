@@ -45,20 +45,24 @@ function load(store: DownbeatStore) {
     .finally(() => { store.loading = false; });
 }
 
-/** Optimistic write (null = reset), queued behind earlier writes; rolls back only if the store still holds this request's value. */
-function write(store: DownbeatStore, next: number | null): Promise<void> {
+/** Optimistic write (null = reset), queued behind earlier writes; rolls back only if the store still holds this request's
+ * value. Resolves true when the server took it (a failure has already rolled back and toasted). */
+function write(store: DownbeatStore, next: number | null): Promise<boolean> {
   publish(store, { value: next });
-  store.chain = store.chain.then(async () => {
+  const done = store.chain.then(async () => {
     try {
       if (next == null) await api.deleteTrackDownbeat(store.trackId);
       else await api.setTrackDownbeat(store.trackId, next);
       store.saved = next;
+      return true;
     } catch (error) {
       if (store.snapshot.value === next) publish(store, { value: store.saved });
       toast.error(error instanceof Error ? `Αποτυχία αποθήκευσης downbeat: ${error.message}` : "Αποτυχία αποθήκευσης downbeat.");
+      return false;
     }
   });
-  return store.chain;
+  store.chain = done.then(() => {});
+  return done;
 }
 
 /** The user's downbeat for a track, shared by every deck showing it. `ready` is false until the first read lands. */
@@ -72,8 +76,8 @@ export function useDownbeat(trackId: number | null) {
       },
       getSnapshot: () => store?.snapshot ?? emptySnapshot,
       ensureLoaded: () => { if (store) load(store); },
-      set: (seconds: number) => (store ? write(store, seconds) : Promise.resolve()),
-      reset: () => (store ? write(store, null) : Promise.resolve()),
+      set: (seconds: number) => (store ? write(store, seconds) : Promise.resolve(false)),
+      reset: () => (store ? write(store, null) : Promise.resolve(false)),
     };
   }, [trackId]);
   const snapshot = useSyncExternalStore(bindings.subscribe, bindings.getSnapshot, bindings.getSnapshot);

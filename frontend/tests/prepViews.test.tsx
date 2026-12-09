@@ -74,10 +74,26 @@ describe("one track of the walk", () => {
     expect(out).not.toContain('data-keys="D"');
     expect(out).toContain("δεν δίνει προτεινόμενα cues");
   });
+  test("no beatgrid: unknown, never «Δεν λείπει τίποτα»", () => {
+    const out = view({ grid: null, refS: null, bassBeat: null });
+    expect(out).toContain("Άγνωστο");
+    expect(out).not.toContain("Δεν λείπει τίποτα");
+  });
+  test("a failed downbeat read says so rather than loading for ever", () => {
+    const needs = prepNeeds({ grid: undefined, downbeatReady: false, downbeatFailed: true, structure, suggestions: [], cues: [], cuesLoaded: true, slots: empty() });
+    const out = view({ needs, grid: undefined });
+    expect(out).toContain(BAR_TEXT.failed);
+    expect(out).not.toContain("Φόρτωση beatgrid");
+    expect(out).toContain("Άγνωστο");
+  });
+  test("while the cues load, no pad reads «υπάρχει ήδη cue»", () => {
+    const needs = prepNeeds({ grid, downbeatReady: true, structure, suggestions, cues: [], cuesLoaded: false, slots: empty() });
+    expect(view({ needs })).not.toContain("υπάρχει ήδη cue");
+  });
   test("still loading: it says so and claims nothing", () => {
     const needs = prepNeeds({ grid: undefined, downbeatReady: false, structure: undefined, suggestions: [], cues: [], cuesLoaded: false, slots: empty() });
     const out = view({ needs, grid: undefined, structure: undefined });
-    expect(out).toContain("Διαβάζονται τα στοιχεία του track");
+    expect(out).toContain("Διαβάζονται τα στοιχεία του κομματιού");
     expect(out).not.toContain("Δεν λείπει τίποτα");
     expect(out).not.toContain("Χρειάζεται downbeat");
   });
@@ -92,6 +108,6 @@ describe("the walk's list", () => {
     expect(out).toContain('aria-label="παραλείφθηκε"');
     expect(out.match(/aria-current="true"/g)).toHaveLength(1);
     expect(out).not.toContain("Μόνο τα πρώτα");
-    expect(renderToString(<PrepList tracks={tracks} session={session} cut onPick={() => {}} />)).toContain("Μόνο τα πρώτα 500 tracks");
+    expect(renderToString(<PrepList tracks={tracks} session={session} cut onPick={() => {}} />)).toContain("Μόνο τα πρώτα 500 κομμάτια");
   });
 });

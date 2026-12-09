@@ -16,14 +16,17 @@ export const PREP_MAX = 500;
 export type PrepSource =
   | { kind: "set"; setId: number }
   | { kind: "query"; q: string }
-  | { kind: "tracks"; ids: number[] };
+  | { kind: "tracks"; ids: number[]; cut?: true };
 
 export const PREP_PATH = "/prep";
 
 /** The page's address for a source. */
 export function prepHref(source: PrepSource): string {
   if (source.kind === "set") return `${PREP_PATH}?set=${source.setId}`;
-  if (source.kind === "tracks") return `${PREP_PATH}?ids=${source.ids.slice(0, PREP_MAX).join(",")}`;
+  if (source.kind === "tracks") {
+    const cut = source.cut || source.ids.length > PREP_MAX;
+    return `${PREP_PATH}?ids=${source.ids.slice(0, PREP_MAX).join(",")}${cut ? "&cut=1" : ""}`;
+  }
   return source.q === PREP_DEFAULT_QUERY ? PREP_PATH : `${PREP_PATH}?q=${encodeURIComponent(source.q)}`;
 }
 
@@ -34,8 +37,10 @@ export function parsePrepSource(search: string): PrepSource {
   if (params.has("set") && Number.isSafeInteger(set) && set > 0) return { kind: "set", setId: set };
   const raw = params.get("ids");
   if (raw != null) {
-    const ids = [...new Set(raw.split(",").map(Number).filter(id => Number.isSafeInteger(id) && id > 0))].slice(0, PREP_MAX);
-    if (ids.length) return { kind: "tracks", ids };
+    const all = [...new Set(raw.split(",").map(Number).filter(id => Number.isSafeInteger(id) && id > 0))];
+    const ids = all.slice(0, PREP_MAX);
+    // A selection over PREP_MAX: the address holds the first ones only and says so («cut»), so the list's notice shows.
+    if (ids.length) return all.length > PREP_MAX || params.get("cut") === "1" ? { kind: "tracks", ids, cut: true } : { kind: "tracks", ids };
   }
   const q = params.get("q")?.trim();
   return { kind: "query", q: q || PREP_DEFAULT_QUERY };
@@ -48,13 +53,14 @@ export const sourceKey = (source: PrepSource): string =>
 // ── What one track needs ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * The bar line: `none` no grid to act on (none, or a plain estimate from the BPM), `guess` CrateMind's own grid with a
+ * The bar line: `failed` the user's downbeat could not be read (unknown; read again when the track opens again), `none` no grid to act on (none, or a plain estimate from the BPM), `guess` CrateMind's own grid with a
  * bar line it is unsure of (the deck's «?»), `unscored` its own grid measured before the bar line was scored, `sure`
  * a bar line it trusts (or djay's grid), `yours` the user's downbeat. `loading` until the grid and the downbeat are read.
  */
-export type BarState = "loading" | "none" | "guess" | "unscored" | "sure" | "yours";
+export type BarState = "loading" | "failed" | "none" | "guess" | "unscored" | "sure" | "yours";
 
-export function barState(grid: BeatGrid | null | undefined, downbeatReady: boolean): BarState {
+export function barState(grid: BeatGrid | null | undefined, downbeatReady: boolean, downbeatFailed = false): BarState {
+  if (!downbeatReady && downbeatFailed) return "failed";
   if (grid === undefined || !downbeatReady) return "loading";
   if (!grid || (grid.estimated && !grid.overridden)) return "none";
   if (grid.overridden) return "yours";
@@ -70,7 +76,7 @@ export interface PrepNeeds {
   bar: BarState;
   /** `loading`, `none` (no structure), `unsure` (below STRUCTURE_SURE), `sure`. */
   structure: "loading" | "none" | "unsure" | "sure";
-  /** The suggested cues the decks show on pads 5–8 (empty without a structure or a trusted grid). */
+  /** The suggested cues the decks show on pads 5–8 (empty without a structure or a trusted grid, and until the cues are read). */
   suggested: CueSuggestion[];
   /** The ones on an empty pad with no saved cue within a beat: what «Κράτα τα cues» stores. */
   keep: CueSuggestion[];
@@ -78,29 +84,38 @@ export interface PrepNeeds {
   /** Everything is read and nothing is missing. */
   ready: boolean;
   loading: boolean;
+  /** Something could not be read or measured (no beatgrid, a failed read): never counted as ready. */
+  unknown: boolean;
 }
 
 export interface PrepInputs {
   /** The grid the decks would build (`buildBeatGrid` with the user's downbeat): undefined while loading. */
   grid: BeatGrid | null | undefined;
   downbeatReady: boolean;
+  /** The downbeat read failed (useDownbeat's `failed`). */
+  downbeatFailed?: boolean;
   structure: TrackStructure | null | undefined;
   /** `cueSuggestions` for this track and grid. */
   suggestions: readonly CueSuggestion[];
   cues: readonly TrackCue[];
   cuesLoaded: boolean;
+  /** The cue read failed and nothing is loaded. */
+  cuesFailed?: boolean;
   slots: CuePadSlots;
 }
 
-export function prepNeeds({ grid, downbeatReady, structure, suggestions, cues, cuesLoaded, slots }: PrepInputs): PrepNeeds {
-  const bar = barState(grid, downbeatReady);
+export function prepNeeds({ grid, downbeatReady, downbeatFailed = false, structure, suggestions, cues, cuesLoaded, cuesFailed = false, slots }: PrepInputs): PrepNeeds {
+  const bar = barState(grid, downbeatReady, downbeatFailed);
   const structureState = structure === undefined ? "loading" : !structure ? "none" : structure.quality >= STRUCTURE_SURE ? "sure" : "unsure";
-  const keep = cuesLoaded ? ghostPads(suggestions, slots, cues).filter((s): s is CueSuggestion => s != null) : [];
-  const loading = bar === "loading" || structureState === "loading" || !cuesLoaded;
+  // Until the cues are read nothing tells a free pad from a taken one, so no suggestion is shown yet.
+  const suggested = cuesLoaded ? [...suggestions] : [];
+  const keep = cuesLoaded ? ghostPads(suggested, slots, cues).filter((s): s is CueSuggestion => s != null) : [];
+  const loading = bar === "loading" || structureState === "loading" || (!cuesLoaded && !cuesFailed);
+  const unknown = bar === "failed" || bar === "none" || (!cuesLoaded && cuesFailed);
   const todo: PrepTodo[] = [];
   if (bar === "guess" || bar === "unscored") todo.push("downbeat");
   if (keep.length) todo.push("cues");
-  return { bar, structure: structureState, suggested: [...suggestions], keep, todo, ready: !loading && todo.length === 0, loading };
+  return { bar, structure: structureState, suggested, keep, todo, ready: !loading && !unknown && todo.length === 0, loading, unknown };
 }
 
 // ── The bar line ─────────────────────────────────────────────────────────────────────────────────────
@@ -120,7 +135,7 @@ export function referenceTime(grid: BeatGrid, structure: Pick<TrackStructure, "s
 export function acceptedDownbeat(grid: BeatGrid, refS: number, durationS?: number | null): number {
   let v = snapToBar(grid, refS, "nearest");
   if (v < 0) v = snapToBar(grid, refS, "up");
-  return durationS != null && durationS > 0 && v > durationS ? snapToBar(grid, durationS, "down") : Math.max(0, v);
+  return Math.max(0, durationS != null && durationS > 0 && v > durationS ? snapToBar(grid, durationS, "down") : v);
 }
 
 /** «−1 beat» / «+1 beat»: the bar line one beat earlier or later, as the deck's DOWNBEAT ◀ ▶ moves it. */
@@ -159,6 +174,31 @@ export interface KeepIo {
 }
 
 export interface KeepResult { kept: { slot: number; cue: TrackCue }[]; failed: number }
+
+/**
+ * The KeepIo of a track's cue store. The cues (and the pads read from them) are read from the store again on every call,
+ * since a deck key, a pad or the controller may save a cue to the same track while a keep or an undo runs; `known` (the
+ * cues at the press, plus this io's own writes) stands in only when the store holds nothing (it was forgotten).
+ */
+export function storeKeepIo(trackId: number, deps: {
+  read(): readonly TrackCue[] | null;
+  known: readonly TrackCue[];
+  slots(cues: readonly TrackCue[]): CuePadSlots;
+  createCue(input: TrackCueCreate): Promise<TrackCue>;
+  deleteCue(cueId: number): Promise<void>;
+  assign(slot: number, cueId: number | null): void;
+}): KeepIo {
+  let known = [...deps.known];
+  const cues = () => deps.read() ?? known;
+  return {
+    trackId: () => trackId,
+    cues,
+    slots: () => deps.slots(cues()),
+    createCue: async input => { const cue = await deps.createCue(input); known = [...known.filter(c => c.id !== cue.id), cue]; return cue; },
+    deleteCue: async cueId => { await deps.deleteCue(cueId); known = known.filter(c => c.id !== cueId); },
+    assign: deps.assign,
+  };
+}
 
 /**
  * «Κράτα τα cues»: each suggestion becomes an ordinary cue (never entry or exit) on its pad, one after another. Before
@@ -205,7 +245,7 @@ export type PrepMark = "done" | "skipped";
 export interface PrepSession { ids: number[]; at: number; marks: Partial<Record<number, PrepMark>> }
 
 export function startSession(ids: readonly number[]): PrepSession {
-  return { ids: [...ids], at: 0, marks: {} };
+  return { ids: [...ids], at: ids.length ? 0 : -1, marks: {} };
 }
 
 /** The first unmarked track after `from`, then from the start; null when every track is marked. */
@@ -264,6 +304,17 @@ export function followList(session: PrepSession | undefined, ids: readonly numbe
   return { ids: [...ids], at, marks };
 }
 
+/** Each source's walk, kept while the app runs (by `sourceKey`): a return to the page goes on where it stopped. */
+export const prepSessions = new Map<string, PrepSession>();
+
+/** Tracks left the library: their ids are given out again, so no walk may keep them or their marks. */
+export function forgetPrepTracks(trackIds: readonly number[]): void {
+  const gone = new Set(trackIds);
+  for (const [key, session] of prepSessions) {
+    if (session.ids.some(id => gone.has(id))) prepSessions.set(key, followList(session, session.ids.filter(id => !gone.has(id))));
+  }
+}
+
 // ── Keys ─────────────────────────────────────────────────────────────────────────────────────────────
 
 export type PrepAction = "accept" | "earlier" | "later" | "bass" | "keep" | "next" | "skip" | "deckA" | "deckB";
@@ -299,9 +350,11 @@ let handed: { ids: string; tracks: unknown[] } | null = null;
 export function handOffTracks<T extends { id: number }>(tracks: readonly T[]): void {
   handed = { ids: tracks.slice(0, PREP_MAX).map(t => t.id).join(","), tracks: tracks.slice(0, PREP_MAX) };
 }
-/** The handed rows when they are exactly these ids (else the page reads them itself). */
-export function takeHandedTracks<T>(ids: readonly number[]): T[] | null {
-  const found = handed && handed.ids === ids.join(",") ? (handed.tracks as T[]) : null;
-  handed = null;
-  return found;
+/**
+ * The handed rows when they are exactly these ids (else the page reads them itself). Only a look: a read that is
+ * dropped (React's development double effect) leaves them for the next one, and the page drops them once its list landed.
+ */
+export function handedTracks<T>(ids: readonly number[]): T[] | null {
+  return handed && handed.ids === ids.join(",") ? (handed.tracks as T[]) : null;
 }
+export function dropHandedTracks(): void { handed = null; }

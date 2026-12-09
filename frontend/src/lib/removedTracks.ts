@@ -5,6 +5,7 @@ import { api } from "./api";
 import { forgetBeatGrids } from "./beatGrid";
 import { afterSetMutation } from "./mix/mixStart";
 import { getMixSession } from "./mix/mixSession";
+import { forgetPrepTracks } from "./prepQueue";
 import { forgetTrackCues } from "./trackCues";
 import { forgetDownbeats } from "./trackDownbeat";
 import { forgetStructures } from "./trackStructureStore";
@@ -19,6 +20,7 @@ export function forgetRemovedTracks(trackIds: readonly number[]): void {
   forgetStructures(trackIds);
   forgetGridMeasured(trackIds);
   forgetArtwork(trackIds);
+  forgetPrepTracks(trackIds);
 }
 
 /** A set mix runs from its own queue, whatever page is open: when its set lost rows, the set is read again and the mix

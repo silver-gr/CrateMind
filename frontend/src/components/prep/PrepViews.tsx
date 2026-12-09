@@ -21,7 +21,7 @@ export function PrepList({ tracks, session, cut, onPick }: { tracks: Track[]; se
   return (
     <nav aria-label="Λίστα προετοιμασίας" className="relative min-h-[30%] shrink-0 @3xl/prep:w-[clamp(260px,32%,420px)] @3xl/prep:min-h-0">
       <div className="scroll-fade-y absolute inset-0 overflow-y-auto px-3 py-3 pb-24">
-        {cut && <p role="note" className="px-2 pb-2 text-2xs leading-4 text-cm-muted">{`Μόνο τα πρώτα ${PREP_MAX.toLocaleString("el-GR")} tracks.`}</p>}
+        {cut && <p role="note" className="px-2 pb-2 text-2xs leading-4 text-cm-muted">{`Μόνο τα πρώτα ${PREP_MAX.toLocaleString("el-GR")} κομμάτια.`}</p>}
         <ol className="space-y-0.5">
           {session.ids.map((id, i) => {
             const track = byId.get(id);
@@ -53,7 +53,8 @@ export function PrepList({ tracks, session, cut, onPick }: { tracks: Track[]; se
 
 export const BAR_TEXT: Record<BarState, string> = {
   loading: "",
-  none: "Δεν υπάρχει beatgrid του CrateMind ή του djay για αυτό το track: η αρχή του bar δεν ορίζεται εδώ.",
+  failed: "Το downbeat αυτού του κομματιού δεν διαβάστηκε: η αρχή του bar είναι άγνωστη. Γίνεται νέα προσπάθεια όταν ξανανοίξεις το κομμάτι.",
+  none: "Δεν υπάρχει beatgrid του CrateMind ή του djay για αυτό το κομμάτι: η αρχή του bar δεν ορίζεται εδώ.",
   guess: "Η αρχή του bar είναι εκτίμηση: το CrateMind δεν είναι σίγουρο ποιο beat είναι το 1.",
   unscored: "Το grid μετρήθηκε πριν το CrateMind αρχίσει να ελέγχει ποιο beat είναι το 1: τίποτα δεν λέει αν η αρχή του bar είναι σωστή.",
   sure: "Η αρχή του bar είναι σίγουρη.",
@@ -100,9 +101,10 @@ export function PrepTrackView({ track, position, needs, grid, structure, duratio
       </header>
 
       <div data-prep-todo className="flex flex-wrap items-center gap-2" aria-live="polite">
-        {needs.loading ? <span className="text-xs text-cm-muted">Διαβάζονται τα στοιχεία του track…</span>
+        {needs.loading ? <span className="text-xs text-cm-muted">Διαβάζονται τα στοιχεία του κομματιού…</span>
           : needs.ready ? <SmartChip tone="cyan" icon={Check}>Δεν λείπει τίποτα</SmartChip>
           : <>
+            {needs.unknown && <SmartChip tone="muted">Άγνωστο</SmartChip>}
             {needs.todo.includes("downbeat") && <SmartChip tone="amber">Χρειάζεται downbeat</SmartChip>}
             {needs.todo.includes("cues") && <SmartChip tone="amber">{needs.keep.length === 1 ? "1 προτεινόμενο cue" : `${needs.keep.length} προτεινόμενα cues`}</SmartChip>}
           </>}
@@ -141,7 +143,7 @@ export function PrepTrackView({ track, position, needs, grid, structure, duratio
           <>
             <p className={cn("text-sm", needs.bar === "guess" || needs.bar === "unscored" ? "text-cm-amber" : "text-cm-muted")}>{BAR_TEXT[needs.bar]}</p>
             {grid && canMoveBar && refS != null && <BarRuler grid={grid} refS={refS} uncertain={needs.bar === "guess" || needs.bar === "unscored"}
-              bassS={structure ? firstBassTime(structure) : null} duration={duration} />}
+              bassS={structure && needs.structure === "sure" ? firstBassTime(structure) : null} duration={duration} />}
             {bassBeat != null && (
               <p className="text-xs text-cm-muted">{bassBeat === 1
                 ? "Το πρώτο μπάσο πέφτει στο 1 του bar, όπως συνήθως σε ένα drop."
@@ -163,7 +165,7 @@ export function PrepTrackView({ track, position, needs, grid, structure, duratio
       <section aria-labelledby="prep-cues" className="space-y-3">
         <h3 id="prep-cues" className="micro-label text-cm-faint">Cues στα pads 5–8</h3>
         {cueError ? <p role="alert" className="text-sm text-cm-rose">Τα cues δεν φορτώθηκαν: {cueError}</p>
-          : needs.suggested.length === 0 ? <p className="text-sm text-cm-muted">{needs.loading ? "" : "Η δομή αυτού του track δεν δίνει προτεινόμενα cues."}</p>
+          : needs.suggested.length === 0 ? <p className="text-sm text-cm-muted">{needs.loading ? "" : "Η δομή αυτού του κομματιού δεν δίνει προτεινόμενα cues."}</p>
           : (
             <>
               <ul className="divide-y divide-cm-border rounded-lg border border-cm-border">
@@ -183,7 +185,7 @@ export function PrepTrackView({ track, position, needs, grid, structure, duratio
         <Button type="button" size="sm" variant="ghost" onClick={onSkip}>Παράλειψη <Keys combo={PREP_KEYS.skip} /></Button>
         <Button type="button" size="sm" variant="soft" onClick={onNext}>Επόμενο <Keys combo={PREP_KEYS.next} /></Button>
       </footer>
-      <p className="text-xs text-cm-faint">Με το track σε ένα deck, το <Keys combo="Space" /> το παίζει και το σταματά, όπως παντού.</p>
+      <p className="text-xs text-cm-faint">Με το κομμάτι σε ένα deck, το <Keys combo="Space" /> το παίζει και το σταματά, όπως παντού.</p>
     </article>
   );
 }
@@ -207,8 +209,9 @@ function BarRuler({ grid, refS, bassS, duration, uncertain }: { grid: BeatGrid; 
   const t0 = timeAtBeat(grid, first), t1 = timeAtBeat(grid, first + 16);
   const x = (t: number) => `${((t - t0) / (t1 - t0)) * 100}%`;
   const inside = (t: number) => t >= t0 && t <= t1 && (duration <= 0 || t <= duration);
+  const bassShown = bassS != null && inside(bassS);
   return (
-    <div data-bar-ruler role="img" aria-label={`Τέσσερα bars γύρω από το πρώτο μπάσο${uncertain ? ", η αρχή του bar είναι εκτίμηση" : ""}`}
+    <div data-bar-ruler role="img" aria-label={`Τέσσερα bars γύρω από ${bassShown ? "το πρώτο μπάσο" : "την αρχή του bar"}${uncertain ? ", η αρχή του bar είναι εκτίμηση" : ""}`}
       className="relative h-14 rounded-lg border border-cm-border bg-cm-contrast/5">
       {beats.map(n => {
         const t = timeAtBeat(grid, n);
@@ -221,7 +224,7 @@ function BarRuler({ grid, refS, bassS, duration, uncertain }: { grid: BeatGrid; 
           </span>
         );
       })}
-      {bassS != null && inside(bassS) && (
+      {bassShown && (
         <span aria-hidden className="absolute inset-y-0 w-0.5 bg-cm-cyan" style={{ left: x(bassS) }}>
           <span className="absolute bottom-0.5 left-1.5 text-2xs text-cm-cyan">μπάσο</span>
         </span>

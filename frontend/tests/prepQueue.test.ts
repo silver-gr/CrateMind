@@ -2,9 +2,10 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { barLineUncertain, beatPosition, buildBeatGrid, type BeatGrid } from "../src/lib/beatGrid";
 import {
-  acceptedDownbeat, advance, barState, bassBeatInBar, bassDownbeat, followList, goTo, keepSuggested, nextOpen, parsePrepSource,
-  prepHref, prepKeyAction, prepNeeds, PREP_DEFAULT_QUERY, PREP_KEYS, progress, referenceTime, reopenSkipped, shiftedDownbeat,
-  startSession, undoKeep, type KeepIo,
+  acceptedDownbeat, advance, barState, bassBeatInBar, bassDownbeat, dropHandedTracks, followList, forgetPrepTracks, goTo,
+  handedTracks, handOffTracks, keepSuggested, nextOpen, parsePrepSource, prepHref, prepKeyAction, prepNeeds, prepSessions,
+  PREP_DEFAULT_QUERY, PREP_KEYS, PREP_MAX, progress, referenceTime, reopenSkipped, shiftedDownbeat, startSession, storeKeepIo,
+  undoKeep, type KeepIo,
 } from "../src/lib/prepQueue";
 import { cueSuggestions, type CueSuggestion, type TrackStructure } from "../src/lib/trackStructure";
 import type { BeatGridDto, Track, TrackCue, TrackCueCreate } from "../src/lib/types";
@@ -47,6 +48,22 @@ describe("the source of a walk", () => {
     }
     expect(prepHref({ kind: "query", q: PREP_DEFAULT_QUERY })).toBe("/prep");
   });
+  test("a selection over the cap keeps its first tracks and says it was cut", () => {
+    const ids = Array.from({ length: PREP_MAX + 20 }, (_, i) => i + 1);
+    const href = prepHref({ kind: "tracks", ids });
+    expect(href.endsWith("&cut=1")).toBe(true);
+    const source = parsePrepSource(href.replace("/prep", ""));
+    expect(source).toEqual({ kind: "tracks", ids: ids.slice(0, PREP_MAX), cut: true });
+    expect(parsePrepSource(`?ids=${ids.join(",")}`)).toEqual(source);
+  });
+  test("the handed rows survive a read that is dropped, and go once the page drops them", () => {
+    handOffTracks([{ id: 3 }, { id: 5 }]);
+    expect(handedTracks([3, 5])).toEqual([{ id: 3 }, { id: 5 }]);
+    expect(handedTracks([3, 5])).toEqual([{ id: 3 }, { id: 5 }]);   // React's development double effect reads twice
+    expect(handedTracks([3])).toBeNull();
+    dropHandedTracks();
+    expect(handedTracks([3, 5])).toBeNull();
+  });
 });
 
 describe("what a track needs", () => {
@@ -88,6 +105,20 @@ describe("what a track needs", () => {
     expect(needs.keep).toEqual([]);
     expect(needs.ready).toBe(false);
   });
+  test("no suggestion is shown before the cues are read, so no pad reads «υπάρχει ήδη cue» meanwhile", () => {
+    const needs = prepNeeds({ grid: guessed, downbeatReady: true, structure, suggestions, cues: [], cuesLoaded: false, slots: empty() });
+    expect(needs.suggested).toEqual([]);
+  });
+  test("a failed read or a track without a beatgrid is unknown, never ready and never loading for ever", () => {
+    const base = { structure, suggestions: [], cues: [], slots: empty() };
+    const downbeatLost = prepNeeds({ ...base, grid: undefined, downbeatReady: false, downbeatFailed: true, cuesLoaded: true });
+    expect(downbeatLost.bar).toBe("failed");
+    expect([downbeatLost.loading, downbeatLost.unknown, downbeatLost.ready]).toEqual([false, true, false]);
+    const cuesLost = prepNeeds({ ...base, grid: { ...guessed, overridden: true }, downbeatReady: true, cuesLoaded: false, cuesFailed: true });
+    expect([cuesLost.loading, cuesLost.unknown, cuesLost.ready]).toEqual([false, true, false]);
+    const noGrid = prepNeeds({ ...base, grid: null, downbeatReady: true, cuesLoaded: true });
+    expect([noGrid.bar, noGrid.unknown, noGrid.ready]).toEqual(["none", true, false]);
+  });
   test("an unsure structure says so and suggests nothing", () => {
     const needs = prepNeeds({ grid: { ...guessed, barConfidence: 0.9 }, downbeatReady: true, structure: { ...structure, quality: 0.5 }, suggestions: [], cues: [], cuesLoaded: true, slots: empty() });
     expect(needs.structure).toBe("unsure");
@@ -114,6 +145,10 @@ describe("the bar line", () => {
     const earlier = buildBeatGrid(dto, 150, null, shiftedDownbeat(grid, ref, -1, DURATION))!;
     expect(((beatPosition(later, at(65)) % 4) + 4) % 4).toBeCloseTo(0, 5);
     expect(((beatPosition(earlier, at(63)) % 4) + 4) % 4).toBeCloseTo(0, 5);
+  });
+  test("«Σωστό» never stores a point before the start, even with the first bar past the end", () => {
+    const late: BeatGrid = { ...guessed, anchor: 30 };
+    expect(acceptedDownbeat(late, 31, 10)).toBeGreaterThanOrEqual(0);
   });
   test("where the first bass falls in the bar, and the downbeat that puts it on the 1", () => {
     expect(bassBeatInBar(guessed, structure)).toBe(1);
@@ -149,6 +184,35 @@ function fakeIo(cues: TrackCue[], slots: (number | null)[], between?: (n: number
 }
 
 describe("«Κράτα τα cues»", () => {
+  test("the store's io reads the cues again on every call: a cue another writer saved meanwhile keeps its pad", async () => {
+    const store: TrackCue[] = [];          // the track's cue store, which a deck or the controller also writes to
+    const pads = empty();                   // the saved pad layout; a pad naming a cue the cues do not hold reads empty
+    let nextId = 500, writes = 0;
+    const io = storeKeepIo(7, {
+      read: () => store,
+      known: [],
+      slots: cues => pads.map(id => (id != null && cues.some(c => c.id === id) ? id : null)),
+      createCue: async input => {
+        if (writes++ === 0) { store.push(cue(9, 1)); pads[5] = 9; }   // another writer takes pad 6 during the first write
+        const made = { ...cue(nextId++, input.position_ms), label: input.label ?? null };
+        store.push(made);
+        return made;
+      },
+      deleteCue: async id => { store.splice(store.findIndex(c => c.id === id), 1); },
+      assign: (slot, id) => { pads[slot] = id; },
+    });
+    const { kept } = await keepSuggested(io, suggestions);
+    expect(kept.map(k => k.slot)).toEqual([4, 6, 7]);
+    expect(pads[5]).toBe(9);
+    expect(store.filter(c => c.id >= 500)).toHaveLength(3);
+  });
+  test("without the store the io falls back on the cues at the press and its own writes", async () => {
+    const io = storeKeepIo(7, { read: () => null, known: [cue(1, 1000)], slots: () => empty(), createCue: async () => cue(2, 2000), deleteCue: async () => {}, assign: () => {} });
+    await io.createCue({ position_ms: 2000, kind: "cue" });
+    expect(io.cues().map(c => c.id)).toEqual([1, 2]);
+    await io.deleteCue(1);
+    expect(io.cues().map(c => c.id)).toEqual([2]);
+  });
   test("stores each suggestion as an ordinary cue on its pad, in pad order", async () => {
     const { io, log, slots } = fakeIo([], empty());
     const result = await keepSuggested(io, [...suggestions].reverse());
@@ -195,6 +259,21 @@ describe("«Κράτα τα cues»", () => {
 });
 
 describe("the walk", () => {
+  test("an empty list starts over (at -1), as a followed empty list does", () => {
+    expect(startSession([]).at).toBe(-1);
+    expect(followList(undefined, []).at).toBe(-1);
+  });
+  test("a removed track leaves every walk with its mark, since its id is given out again", () => {
+    let s = startSession([1, 2, 3]);
+    s = advance(s, "done");
+    prepSessions.set("test:removed", s);
+    forgetPrepTracks([1, 9]);
+    const after = prepSessions.get("test:removed")!;
+    expect(after.ids).toEqual([2, 3]);
+    expect(after.marks[1]).toBeUndefined();
+    expect(after.ids[after.at]).toBe(2);
+    prepSessions.delete("test:removed");
+  });
   test("«Επόμενο» and «Παράλειψη» mark the track and go to the next open one, wrapping once", () => {
     let s = startSession([1, 2, 3, 4]);
     s = advance(s, "done");
