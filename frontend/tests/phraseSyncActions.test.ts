@@ -121,6 +121,9 @@ describe("pressPhraseSync", () => {
       ["fallback-ref", c => ({ B: fakeDeck(2, 38.4, c.B, { onEngine: false }) })],
       ["loading", () => ({ structure: undefined })],
       ["loading", c => ({ B: fakeDeck(2, 38.4, c.B, { ready: false }) })],
+      // A deck on the element fallback that never became ready says what the deck menu's other entries say.
+      ["fallback-own", c => ({ A: fakeDeck(1, 32, c.A, { onEngine: false, ready: false }) })],
+      ["transition", c => ({ owners: { A: "mix" }, A: fakeDeck(1, 32, c.A, { ready: false }) })],
       ["empty-own", () => ({ A: null })],
       ["empty-ref", () => ({ B: null })],
       ["sync", () => ({ sources: { A: { bpm: null, engine: true, fx: NEUTRAL_FX }, B: { bpm: 150, engine: true, fx: NEUTRAL_FX } } })],

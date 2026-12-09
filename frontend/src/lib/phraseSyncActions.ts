@@ -52,10 +52,11 @@ export function readPhraseSync(deck: DeckId, io: PhraseIo = liveIo): PhraseRead 
   const own = io.transport(deck), ref = io.transport(other);
   if (!own || own.trackId === null) return { ok: false, why: "empty-own" };
   if (!ref || ref.trackId === null) return { ok: false, why: "empty-ref" };
-  if (!own.ready || !ref.ready) return { ok: false, why: "loading" };
   if (io.owner(deck) || io.owner(other)) return { ok: false, why: "transition" };
   if (!io.mixIdle()) return { ok: false, why: "mix" };
+  // The deck menu's order (deckControlReasons): a transition, then the element fallback, then a load still under way.
   if (!own.onEngine) return { ok: false, why: "fallback-own" };
+  if (!own.ready || !ref.ready) return { ok: false, why: "loading" };
   if (ref.playing && !ref.onEngine) return { ok: false, why: "fallback-ref" };
   if (own.playing !== ref.playing) return { ok: false, why: own.playing ? "ref-paused" : "own-paused" };
   if (own.engine?.loop) return { ok: false, why: "loop-own" };
