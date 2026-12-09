@@ -154,6 +154,18 @@ async function mutateCue<T>(
   }
 }
 
+function createIn(store: CueStore, input: TrackCueCreate): Promise<TrackCue> {
+  return mutateCue(store, { kind: input.kind },
+    () => api.createTrackCue(store.trackId, input),
+    (cue, cues) => [...cues.filter((existing) => existing.id !== cue.id), cue]);
+}
+
+async function deleteIn(store: CueStore, cueId: number): Promise<void> {
+  await mutateCue(store, { cueId },
+    () => api.deleteTrackCue(store.trackId, cueId),
+    (_, cues) => cues.filter((cue) => cue.id !== cueId));
+}
+
 function requireStore(store: CueStore | null): CueStore {
   if (!store) throw new Error("Δεν έχει επιλεγεί κομμάτι για το cue.");
   return store;
@@ -176,24 +188,14 @@ export function useTrackCues(trackId: number | null) {
       refresh: async () => {
         if (store) await fetchCues(store);
       },
-      createCue: async (input: TrackCueCreate) => {
-        const target = requireStore(store);
-        return mutateCue(target, { kind: input.kind },
-          () => api.createTrackCue(target.trackId, input),
-          (cue, cues) => [...cues.filter((existing) => existing.id !== cue.id), cue]);
-      },
+      createCue: async (input: TrackCueCreate) => createIn(requireStore(store), input),
       updateCue: async (cueId: number, input: TrackCueUpdate) => {
         const target = requireStore(store);
         return mutateCue(target, { cueId },
           () => api.updateTrackCue(target.trackId, cueId, input),
           (cue, cues) => [...cues.filter((existing) => existing.id !== cue.id), cue]);
       },
-      deleteCue: async (cueId: number) => {
-        const target = requireStore(store);
-        await mutateCue(target, { cueId },
-          () => api.deleteTrackCue(target.trackId, cueId),
-          (_, cues) => cues.filter((cue) => cue.id !== cueId));
-      },
+      deleteCue: async (cueId: number) => deleteIn(requireStore(store), cueId),
     };
   }, [trackId]);
 
@@ -213,4 +215,19 @@ export function useTrackCues(trackId: number | null) {
 export function cachedTrackCues(trackId: number): TrackCue[] | null {
   const store = stores.get(trackId);
   return store?.loaded ? store.snapshot.cues : null;
+}
+
+/** The same store outside React, for a write that spans many tracks. */
+export function trackCueAccess(trackId: number): { load(): Promise<TrackCue[]>; createCue(input: TrackCueCreate): Promise<TrackCue>; deleteCue(cueId: number): Promise<void> } {
+  return {
+    load: async () => {
+      const store = storeFor(trackId);
+      // A failed read rejects on the first pass; the second only covers a read that a concurrent write invalidated.
+      for (let i = 0; i < 2 && !store.loaded; i++) await (store.inFlight ?? fetchCues(store));
+      if (!store.loaded) throw new Error("Τα cues δεν διαβάστηκαν.");
+      return store.snapshot.cues;
+    },
+    createCue: input => createIn(storeFor(trackId), input),
+    deleteCue: cueId => deleteIn(storeFor(trackId), cueId),
+  };
 }

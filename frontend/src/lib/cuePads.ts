@@ -5,6 +5,7 @@ import type { TrackCue } from "./types";
 export type CuePadSlots = (number | null)[];
 type Layouts = Record<string, CuePadSlots>;
 type Storage = Pick<typeof preferenceStorage, "getItem" | "setItem">;
+export type CuePadStorage = Storage;
 const layoutListeners = new Set<(trackId: number, slots: CuePadSlots) => void>();
 const emptySlots = (): CuePadSlots => Array(8).fill(null);
 // Fixed buckets keep desktop preference keys bounded and distribute layout size.
@@ -41,6 +42,23 @@ export function assignCuePad(slots: CuePadSlots, index: number, cueId: number | 
   if (!Number.isInteger(index) || index < 0 || index > 7) return slots;
   return slots.map((id, slot) => slot === index ? cueId : cueId !== null && id === cueId ? null : id);
 }
+/**
+ * What a visit does (the hook's effect): a track with cues and no valid saved layout gets its time-order layout saved,
+ * so a write made without a visit (the batch keep of «Γρήγορη προετοιμασία») never moves the cues already on pads 1–8.
+ */
+export function settleTrackPads(storage: CuePadStorage, trackId: number, cues: TrackCue[]): void {
+  if (validSlots(readLayouts(storage, trackId)[trackId])) return;
+  const slots = loadCuePadSlots(storage, trackId, cues);
+  if (slots.some(id => id !== null)) saveCuePadSlots(storage, trackId, slots);
+}
+/** The hook's assign, outside React. Returns the saved slots. */
+export function assignTrackPad(storage: CuePadStorage, trackId: number, index: number, cueId: number | null): CuePadSlots {
+  // Read the track's mapping afresh: concurrent capture completions merge.
+  const saved = readLayouts(storage, trackId)[trackId];
+  const slots = assignCuePad(validSlots(saved) ? saved : emptySlots(), index, cueId);
+  saveCuePadSlots(storage, trackId, slots);
+  return slots;
+}
 export function useCuePadLayout(trackId: number | null, cues: TrackCue[], ready: boolean) {
   const [layout, setLayout] = useState<{ trackId: number; slots: CuePadSlots } | null>(null);
   useEffect(() => {
@@ -62,10 +80,7 @@ export function useCuePadLayout(trackId: number | null, cues: TrackCue[], ready:
   }, [trackId, ready, cues]);
   const assign = useCallback((index: number, cueId: number | null) => {
     if (trackId === null) return;
-    // Read the captured track's mapping afresh: concurrent capture completions merge.
-    const saved = readLayouts(preferenceStorage, trackId)[trackId];
-    const slots = assignCuePad(validSlots(saved) ? saved : emptySlots(), index, cueId);
-    saveCuePadSlots(preferenceStorage, trackId, slots);
+    const slots = assignTrackPad(preferenceStorage, trackId, index, cueId);
     setLayout(previous => previous?.trackId === trackId ? { trackId, slots } : previous);
   }, [trackId]);
   return { slots: layout?.trackId === trackId ? layout.slots : emptySlots(), assign };

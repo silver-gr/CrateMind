@@ -5,13 +5,19 @@
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { toast } from "sonner";
-import { PrepList, PrepTrackView } from "../components/prep/PrepViews";
+import { BulkConfirmDialog } from "../components/names/BulkConfirmDialog";
+import { keepFocus, PrepBatchBar, PrepList, PrepTrackView } from "../components/prep/PrepViews";
 import { Button } from "../components/ui/button";
+import { CountText } from "../components/ui/CountText";
 import { EmptyState } from "../components/ui/EmptyState";
 import { LoadingLine } from "../components/ui/LoadingLine";
 import { PageHeader } from "../components/ui/PageHeader";
 import { api } from "../lib/api";
 import { buildBeatGrid, snapToBar, timeAfterBars, useBeatGridDtoState, type BeatGrid } from "../lib/beatGrid";
+import {
+  batchConfirm, batchDoneText, batchFailedText, batchNothingText, batchUndoFailedText, batchUndoText, getLastCueBatch, liveBatchIo,
+  planBatch, runBatch, setLastCueBatch, undoBatch, type BatchPlan,
+} from "../lib/cueBatch";
 import { loadCuePadSlots, useCuePadLayout } from "../lib/cuePads";
 import { Check, ListCheck } from "../lib/icons";
 import { isTypingTarget } from "../lib/keyboardGuard";
@@ -31,12 +37,16 @@ import {
 import { effectiveBpm } from "../lib/tempo";
 import { useDownbeat } from "../lib/trackDownbeat";
 import { cachedTrackCues, useTrackCues } from "../lib/trackCues";
-import { cueSuggestions, structureDuration } from "../lib/trackStructure";
+import { cueSuggestions, structureDuration, type CueRules } from "../lib/trackStructure";
 import { useTrackStructureState } from "../lib/trackStructureStore";
 import type { Track } from "../lib/types";
 
 type ListState = { key: string; title: string; tracks: Track[]; cut: boolean } | { key: string; error: string | null };
 type Actions = Partial<Record<PrepAction | "reset", () => void>>;
+/** «Κράτα τα cues όλης της λίστας…»: the count, its confirmation (with the rules it counted with), the write, an undo. */
+type BatchState =
+  | { phase: "count" | "write" | "undo"; done: number; total: number }
+  | { phase: "confirm"; plan: BatchPlan; title: string; cut: boolean; rules: CueRules };
 
 const UNDO_MS = 8000;
 
@@ -78,10 +88,35 @@ export default function Prep() {
   const [session, setSessionState] = useState<PrepSession | null>(null);
   const [reload, setReload] = useState(0);
   const actions = useRef<{ page: Actions; track: Actions }>({ page: {}, track: {} });
+  const rules = useCueRules();
+  const [batch, setBatch] = useState<BatchState | null>(null);
+  const [lastBatch, setLastBatch] = useState(getLastCueBatch);
+  const [trackKeeping, setTrackKeeping] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
+  const writingRef = useRef(false);
+  const mounted = useRef(true);
+  const busyRef = useRef(false);
+  busyRef.current = batch !== null;
 
-  // A removal elsewhere: the list is read again (forgetRemovedTracks has already dropped the ids from the walk).
   useEffect(() => {
-    const onRemoved = () => setReload(n => n + 1);
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+  // Leaving the page or another list stops a batch; a confirmation of the old list closes.
+  useEffect(() => () => {
+    abortRef.current?.abort();
+    setBatch(b => (b?.phase === "confirm" ? null : b));
+  }, [key]);
+
+  // A removal elsewhere: the list is read again (forgetRemovedTracks has already dropped the ids from the walk and the
+  // last batch's undo); a running batch stops, and a confirmation that may name removed tracks closes.
+  useEffect(() => {
+    const onRemoved = () => {
+      abortRef.current?.abort();
+      setBatch(b => (b?.phase === "confirm" ? null : b));
+      setLastBatch(getLastCueBatch());
+      setReload(n => n + 1);
+    };
     window.addEventListener(TRACKS_REMOVED, onRemoved);
     return () => window.removeEventListener(TRACKS_REMOVED, onRemoved);
   }, []);
@@ -119,6 +154,7 @@ export default function Prep() {
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.defaultPrevented || e.isComposing) return;
+      if (busyRef.current) return;
       const action = prepKeyAction({ code: e.code, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey, repeat: e.repeat, targetTag: (e.target as HTMLElement | null)?.tagName });
       if (!action || isTypingTarget(e.target)) return;
       const run = actions.current.page[action] ?? actions.current.track[action];
@@ -130,12 +166,85 @@ export default function Prep() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  async function startBatch() {
+    if (!loaded || batch || trackKeeping) return;
+    const abort = new AbortController();
+    abortRef.current = abort;
+    const { tracks, title, cut } = loaded;
+    const counted = rules;
+    setBatch({ phase: "count", done: 0, total: tracks.length });
+    try {
+      const plan = await planBatch(liveBatchIo(), tracks, counted, {
+        signal: abort.signal,
+        onProgress: (done, total) => { if (mounted.current && !abort.signal.aborted) setBatch({ phase: "count", done, total }); },
+      });
+      if (plan.stopped || abort.signal.aborted || !mounted.current) { setBatch(null); return; }
+      if (plan.cues === 0) { toast(batchNothingText(plan.counts)); setBatch(null); return; }
+      setBatch({ phase: "confirm", plan, title, cut, rules: counted });
+    } catch {
+      setBatch(null);
+    }
+  }
+
+  async function writeBatch() {
+    if (batch?.phase !== "confirm" || writingRef.current) return;
+    writingRef.current = true;
+    // The rules of the count are the rules of the write.
+    const { plan, title, rules: counted } = batch;
+    const abort = new AbortController();
+    abortRef.current = abort;
+    setBatch({ phase: "write", done: 0, total: plan.tracks.length });
+    try {
+      const result = await runBatch(liveBatchIo(), plan.tracks, counted, {
+        signal: abort.signal,
+        onProgress: (done, total) => { if (mounted.current) setBatch({ phase: "write", done, total }); },
+      });
+      if (result.kept.length) setLastCueBatch({ title, kept: result.kept });
+      if (result.kept.length) toast.success(<CountText text={batchDoneText(result)} />);
+      else toast(batchDoneText(result));
+      if (result.failed) toast.error(batchFailedText(result.failed));
+      if (mounted.current) setLastBatch(getLastCueBatch());
+    } finally {
+      writingRef.current = false;
+      if (mounted.current) setBatch(null);
+    }
+  }
+
+  async function undoLast() {
+    const last = getLastCueBatch();
+    if (batch || !last || !last.kept.length) return;
+    const abort = new AbortController();
+    abortRef.current = abort;
+    setBatch({ phase: "undo", done: 0, total: new Set(last.kept.map(k => k.trackId)).size });
+    try {
+      const result = await undoBatch(liveBatchIo(), last.kept, {
+        signal: abort.signal,
+        onProgress: (done, total) => { if (mounted.current) setBatch({ phase: "undo", done, total }); },
+      });
+      setLastCueBatch(result.left.length ? { title: last.title, kept: result.left } : null);
+      // Nothing removed or changed and some failed: «Τα cues είχαν ήδη αφαιρεθεί.» would be false, so only the error shows.
+      if (!(result.removed === 0 && result.changed === 0 && result.failed > 0)) toast(<CountText text={batchUndoText(result)} />);
+      if (result.failed > 0) toast.error(batchUndoFailedText);
+    } finally {
+      if (mounted.current) { setLastBatch(getLastCueBatch()); setBatch(null); }
+    }
+  }
+
   const subtitle = "Ένα κομμάτι τη φορά: έλεγξε την αρχή του bar και κράτα τα προτεινόμενα cues, με ένα πλήκτρο το καθένα. Φόρτωσε το κομμάτι σε ένα deck για να το ακούσεις.";
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col @container/prep">
       <PageHeader icon={ListCheck} title="Γρήγορη προετοιμασία"
         count={counts ? `${counts.total - counts.left} από ${counts.total}` : null}
-        subtitle={loaded ? <><span className="text-cm-text">{loaded.title}</span> · {subtitle}</> : subtitle} />
+        subtitle={loaded ? <><span className="text-cm-text">{loaded.title}</span> · {subtitle}</> : subtitle}
+        actions={loaded && loaded.tracks.length > 0 ? (
+          <Button type="button" onMouseDown={keepFocus} size="sm" variant="outline" disabled={batch !== null || trackKeeping} onClick={() => void startBatch()}>Κράτα τα cues όλης της λίστας…</Button>
+        ) : undefined} />
+      <PrepBatchBar
+        progress={batch && batch.phase !== "confirm" ? batch : null}
+        last={lastBatch && { title: lastBatch.title, cues: lastBatch.kept.length, tracks: new Set(lastBatch.kept.map(k => k.trackId)).size }}
+        onStop={() => abortRef.current?.abort()} onUndo={() => void undoLast()} />
+      <BulkConfirmDialog confirm={batch?.phase === "confirm" ? batchConfirm(batch.plan, batch.cut, lastBatch != null) : null} busy={false}
+        onCancel={() => setBatch(b => (b?.phase === "confirm" ? null : b))} onConfirm={() => void writeBatch()} />
       {!list || list.key !== key ? <LoadingLine label="Φόρτωση λίστας…" />
         : "error" in list ? <p role="alert" className="px-6 py-5 text-sm text-cm-rose">{list.error ? `Η λίστα δεν φορτώθηκε: ${list.error}` : "Η λίστα δεν φορτώθηκε."}</p>
         : list.tracks.length === 0 ? (
@@ -152,7 +261,7 @@ export default function Prep() {
             <section aria-label="Track" className="relative min-h-0 min-w-0 flex-1 border-t border-cm-border @3xl/prep:border-t-0 @3xl/prep:border-l">
               <div className="scroll-fade-y absolute inset-0 overflow-y-auto px-6 py-5 pb-24">
                 {current ? (
-                  <PrepTrack key={current.id} track={current} actions={actions}
+                  <PrepTrack key={current.id} track={current} actions={actions} busy={batch !== null} onKeeping={setTrackKeeping}
                     position={`${session.at + 1} / ${session.ids.length}`}
                     onNext={ready => setSession(advance(session, ready ? "done" : "checked"))} onSkip={() => setSession(advance(session, "skipped"))} />
                 ) : (
@@ -170,8 +279,11 @@ export default function Prep() {
   );
 }
 
-function PrepTrack({ track, actions, position, onNext, onSkip }: {
+function PrepTrack({ track, actions, position, onNext, onSkip, busy, onKeeping }: {
   track: Track; actions: MutableRefObject<{ page: Actions; track: Actions }>; position: string; onNext(ready: boolean): void; onSkip(): void;
+  /** A batch of the whole list is in any phase: this track's write actions do nothing. */
+  busy: boolean;
+  onKeeping(keeping: boolean): void;
 }) {
   const id = track.id;
   const { load } = usePlayer();
@@ -216,8 +328,9 @@ function PrepTrack({ track, actions, position, onNext, onSkip }: {
   });
 
   async function keep() {
-    if (keeping || !needs.keep.length || needs.cuesWait) return;
+    if (busy || keeping || !needs.keep.length || needs.cuesWait) return;
     setKeeping(true);
+    onKeeping(true);
     try {
       const { kept, failed } = await keepSuggested(cueIo(), needs.keep);
       if (failed) toast.error(failed === 1 ? "Ένα cue δεν αποθηκεύτηκε." : `${failed} cues δεν αποθηκεύτηκαν.`);
@@ -234,7 +347,7 @@ function PrepTrack({ track, actions, position, onNext, onSkip }: {
           }),
         },
       });
-    } finally { setKeeping(false); }
+    } finally { setKeeping(false); onKeeping(false); }
   }
 
   function loadOnDeck(deck: DeckId) {
@@ -247,13 +360,14 @@ function PrepTrack({ track, actions, position, onNext, onSkip }: {
   }
 
   const bassTarget = grid && structure && bassBeat != null && bassBeat !== 1 ? bassDownbeat(grid, structure) : null;
+  // While a batch of the whole list runs, this track's write actions do nothing.
   const own: Actions = {
-    accept: canMoveBar && refS != null && grid ? () => writeDownbeat(acceptedDownbeat(grid, refS, duration), "Η αρχή του bar επιβεβαιώθηκε") : undefined,
-    earlier: canMoveBar && refS != null && grid ? () => writeDownbeat(shiftedDownbeat(grid, refS, -1, duration), "Αρχή του bar ένα beat νωρίτερα") : undefined,
-    later: canMoveBar && refS != null && grid ? () => writeDownbeat(shiftedDownbeat(grid, refS, 1, duration), "Αρχή του bar ένα beat αργότερα") : undefined,
-    bass: canMoveBar && bassTarget != null ? () => writeDownbeat(bassTarget, "Το 1 του bar μπήκε εκεί που μπαίνει το μπάσο") : undefined,
-    reset: downbeat.value != null ? () => writeDownbeat(null, "Η αρχή του bar γύρισε στο grid") : undefined,
-    keep: needs.keep.length && !needs.cuesWait && !keeping ? () => void keep() : undefined,
+    accept: !busy && canMoveBar && refS != null && grid ? () => writeDownbeat(acceptedDownbeat(grid, refS, duration), "Η αρχή του bar επιβεβαιώθηκε") : undefined,
+    earlier: !busy && canMoveBar && refS != null && grid ? () => writeDownbeat(shiftedDownbeat(grid, refS, -1, duration), "Αρχή του bar ένα beat νωρίτερα") : undefined,
+    later: !busy && canMoveBar && refS != null && grid ? () => writeDownbeat(shiftedDownbeat(grid, refS, 1, duration), "Αρχή του bar ένα beat αργότερα") : undefined,
+    bass: !busy && canMoveBar && bassTarget != null ? () => writeDownbeat(bassTarget, "Το 1 του bar μπήκε εκεί που μπαίνει το μπάσο") : undefined,
+    reset: !busy && downbeat.value != null ? () => writeDownbeat(null, "Η αρχή του bar γύρισε στο grid") : undefined,
+    keep: !busy && needs.keep.length && !needs.cuesWait && !keeping ? () => void keep() : undefined,
     next: () => onNext(needs.ready),
     deckA: () => loadOnDeck("A"),
     deckB: () => loadOnDeck("B"),
@@ -269,6 +383,6 @@ function PrepTrack({ track, actions, position, onNext, onSkip }: {
   return (
     <PrepTrackView track={track} position={position} needs={needs} grid={grid} structure={structure} duration={duration} bpm={bpm}
       cues={cueState.cues} cueError={cueState.error && !cueState.loaded ? cueState.error : null} downbeatValue={downbeat.value}
-      bassTarget={bassTarget} bassBeat={bassBeat} refS={refS} keeping={keeping} run={run} onNext={() => onNext(needs.ready)} onSkip={onSkip} />
+      bassTarget={bassTarget} bassBeat={bassBeat} refS={refS} keeping={keeping || busy} run={run} onNext={() => onNext(needs.ready)} onSkip={onSkip} />
   );
 }

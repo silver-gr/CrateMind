@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { renderToString } from "react-dom/server";
 import { CuePads } from "../src/components/CuePads";
-import { assignCuePad, loadCuePadSlots, saveCuePadSlots } from "../src/lib/cuePads";
+import { assignCuePad, assignTrackPad, loadCuePadSlots, saveCuePadSlots, settleTrackPads } from "../src/lib/cuePads";
 import { cuePadIndex, suppressPlaybackShortcut } from "../src/lib/keyboardGuard";
 import { activateAudio, hasPlaybackKeyOwner, ownsPlaybackKeys, releaseAudio, reportPlayback } from "../src/lib/player";
 import { CueList, CueMarkers, cueColor, cuePresentation, type CueState } from "../src/components/PlayerCues";
@@ -215,5 +215,33 @@ describe("playback keyboard ownership", () => {
     expect(html).not.toContain("Πρώτο μπάσο");
     expect(render({})).not.toContain("data-cue-ghost");
     expect(render({})).not.toContain("border-dashed");
+  });
+});
+
+describe("the pad layout outside React (the batch keep of «Γρήγορη προετοιμασία»)", () => {
+  test("settleTrackPads saves the time-order layout once and never overwrites a valid saved one", () => {
+    const db = storage();
+    const cues = [cue(5, 3000), cue(4, 1000)];
+    settleTrackPads(db, 42, cues);
+    const key = [...db.values.keys()][0];
+    expect(JSON.parse(db.values.get(key)!)["42"]).toEqual([4, 5, null, null, null, null, null, null]);
+    saveCuePadSlots(db, 42, [null, null, 5, 4, null, null, null, null]);
+    settleTrackPads(db, 42, [...cues, cue(6, 500)]);
+    expect(JSON.parse(db.values.get(key)!)["42"]).toEqual([null, null, 5, 4, null, null, null, null]);
+  });
+  test("settleTrackPads saves nothing for a track without cues", () => {
+    const db = storage();
+    settleTrackPads(db, 42, []);
+    expect(db.values.size).toBe(0);
+  });
+  test("assignTrackPad is assignCuePad on the saved layout, or an empty one, and saves it", () => {
+    const db = storage();
+    const first = assignTrackPad(db, 42, 4, 9);
+    expect(first).toEqual(assignCuePad(Array(8).fill(null), 4, 9));
+    expect(loadCuePadSlots(db, 42, [cue(9)])).toEqual(first);
+    saveCuePadSlots(db, 42, [1, 2, null, null, 9, null, null, null]);
+    const moved = assignTrackPad(db, 42, 6, 9);
+    expect(moved).toEqual(assignCuePad([1, 2, null, null, 9, null, null, null], 6, 9));
+    expect(loadCuePadSlots(db, 42, [cue(1), cue(2), cue(9)])).toEqual(moved);
   });
 });
