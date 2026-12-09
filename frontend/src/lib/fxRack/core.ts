@@ -682,6 +682,10 @@ class Voice {
           g.dropMs = src.dropMs;
           g.bodyDecayMs = src.bodyDecayMs;
           g.noiseDecayMs = src.noiseDecayMs;
+        } else if (src.kind === "shepard") {
+          g.f1 = keyHz(ctx.rootPc, src.key, src.hz) * (ctx.rootPc === null ? 1 : ctx.keyRate);
+          g.partials = src.partials;
+          g.cycleBeats = ref(src.cycleBeats, ctx);
         }
         const bv = this.beatsValue;
         g.hits = gp.hits && bv && typeof bv === "object" && "hits" in bv ? HIT_KINDS[bv.hits] : -1;

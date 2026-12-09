@@ -3,7 +3,9 @@
 // copy and through the live engine with the same input and the same events, and the two outputs must have the same bits.
 // A stored digest would not do: the engine calls Math.sin, exp, pow and tan, whose last bit may differ between
 // platforms, and both engines here run in one process. A change meant to alter how a preset or a block sounds replaces
-// the six copied files and their hashes below, in the same commit.
+// the six copied files and their hashes below, in the same commit. Rows appended after the copy's 66 are not in it: only
+// the table's first 66 are compared here, and tests/fxRackNewPresets.test.ts measures the others. Appending needs no new
+// copy while no older preset or block changes its bits.
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -40,6 +42,7 @@ function input(fs: number): [Float32Array, Float32Array] {
 
 /** Every BEATS index of a preset ([0] without BEATS). */
 const beatsCases = (p: (typeof FX_PRESETS)[number]) => (p.beats ? p.beats.options.map((_, i) => i) : [0]);
+const FROZEN = FX_PRESETS.slice(0, BASE_PRESETS.length);
 
 describe("the frozen engine copy", () => {
   test("tests/fxRackBase is e592d776's engine, byte for byte", () => {
@@ -49,9 +52,10 @@ describe("the frozen engine copy", () => {
     }
   });
 
-  test("the live table has the copy's presets, in its order", () => {
-    expect(FX_PRESETS.map(p => p.id)).toEqual(BASE_PRESETS.map(p => p.id));
-    expect(FX_PRESETS.map(p => p.beats)).toEqual(BASE_PRESETS.map(p => p.beats));
+  test("the live table starts with the copy's presets, in its order; the rows added since follow", () => {
+    expect(FROZEN.map(p => p.id)).toEqual(BASE_PRESETS.map(p => p.id));
+    expect(FROZEN.map(p => p.beats)).toEqual(BASE_PRESETS.map(p => p.beats));
+    expect(FX_PRESETS.slice(BASE_PRESETS.length).map(p => p.id)).toEqual(["shepard-tone"]);
   });
 });
 
@@ -61,7 +65,7 @@ describe("the rack sounds as on e592d776", () => {
     const differing: unknown[] = [];
     for (const fs of [48000, 44100]) {
       const [xl, xr] = input(fs);
-      for (const p of FX_PRESETS) {
+      for (const p of FROZEN) {
         for (const beats of fs === 48000 ? beatsCases(p) : [p.beats?.def ?? 0]) {
           const events = wetWalk(fs, { id: p.id, beats });
           const live = render(FxRackEngine, createSlicer, fs, xl, xr, events);
@@ -75,7 +79,7 @@ describe("the rack sounds as on e592d776", () => {
       }
     }
     expect(differing).toEqual([]);
-    expect(cases).toBe(FX_PRESETS.reduce((n, p) => n + beatsCases(p).length, 0) + FX_PRESETS.length);
+    expect(cases).toBe(FROZEN.reduce((n, p) => n + beatsCases(p).length, 0) + FROZEN.length);
   }, 120000);
 
   test("the comparison bites: one WET step a millionth higher gives other bits", () => {

@@ -192,7 +192,10 @@ export type InsertChain = {
   gainDb?: Curve;
 };
 
-/** N sources: white noise, two alternating PolyBLEP tones (f2 = f1·2^(interval/12)), a clap, a snare. */
+/**
+ * N sources: white noise, two alternating PolyBLEP tones (f2 = f1·2^(interval/12)), a clap, a snare, a stack of octave
+ * partials that glides up for ever (Shepard).
+ */
 export type GenSource =
   | { kind: "noise" }
   | { kind: "tones"; hz: number; key: KeyTune; interval: number; q: number; stepBeats: BeatsRef; transposeSt?: Curve }
@@ -200,7 +203,8 @@ export type GenSource =
   | {
     kind: "snare"; bodyHz: number; dropPct: number; dropMs: number; bodyDecayMs: number; noiseHz: number;
     noiseDecayMs: number;
-  };
+  }
+  | { kind: "shepard"; hz: number; key: KeyTune; partials: number; cycleBeats: BeatsRef };
 /**
  * N: a generator added to the wet sum. `level` is absolute × the live fader; `rms` scales it by the input RMS (22, 23),
  * `follow` by the input envelope; `hits` triggers it on the BEATS hit pattern. Its own filters, gate, flanger and reverb.
