@@ -12,7 +12,10 @@ import { hasOpenSurface } from "../../lib/keyboardGuard";
 import { lastPlayingDeck } from "../../lib/lastPlayingDeck";
 import { deckIsPlaying, usePlayer } from "../../lib/player";
 import { usePref } from "../../lib/prefs";
-import { isMacPlatform } from "../../lib/settingsWindow";
+import { isMacPlatform, onNavigateRequest, onSettingsRequest } from "../../lib/settingsWindow";
+import { onAboutRequest } from "../../lib/appInfo";
+import { onFirstStepsRequest } from "../../lib/firstSteps";
+import { useAnyWindowOpen } from "../../lib/openWindows";
 import {
   CONTROLS_IDLE_MS, DEFAULT_VISUALS_SCENE, TRACK_NAME_MS, TRACK_POLL_MS,
   closeVisuals, isVisualsScene, isVisualsShortcut, nextShownTrack, openVisuals, toggleVisuals, trackLine, useVisualsOpen, type VisualsScene,
@@ -105,17 +108,18 @@ function useTrackName(on: boolean): { text: string; id: number } | null {
   const slotsRef = useRef(slots);
   slotsRef.current = slots;
   const [shown, setShown] = useState<{ text: string; id: number } | null>(null);
+  // Kept across a hidden window: showing it again never announces the same track as new.
+  const lastId = useRef<number | null>(null);
   useEffect(() => {
     if (!on) { setShown(null); return; }
-    let lastId: number | null = null;
     let hide: ReturnType<typeof setTimeout> | undefined;
     let count = 0;
     const look = () => {
       if (document.hidden) return;
       const deck = lastPlayingDeck();
       const track = deck && deckIsPlaying(deck) ? slotsRef.current[deck].track : null;
-      const next = nextShownTrack(lastId, track?.id ?? null);
-      lastId = next.lastId;
+      const next = nextShownTrack(lastId.current, track?.id ?? null);
+      lastId.current = next.lastId;
       const text = next.show ? trackLine(track) : null;
       if (!text) return;
       clearTimeout(hide);
@@ -139,7 +143,7 @@ class SceneBoundary extends Component<{ children: ReactNode }, { failed: boolean
 function Scene({ scene, paused, drive }: { scene: VisualsScene; paused: boolean; drive: () => AudioDrive | null }) {
   // The background's own profiles (SoftAuroraBackground.tsx), always on the dark ground, with the deck's beat and the sound.
   if (scene === "prismatic-burst") {
-    return <PrismaticBurst colors={["#22d3ee", "#3b82f6", "#a5f3fc"]} animationType="rotate3d" intensity={2} speed={0.4} zoom={1} rayWidth={1} rayCount={0} distort={0} twist={1.6} flow={0.6} centerFade={1} glow={0} grain={0.8} mouseInteraction={false} clickBurst={false} intro paused={paused} dpr={1} beat={playingBeat} drive={drive} />;
+    return <PrismaticBurst colors={["#22d3ee", "#3b82f6", "#a5f3fc"]} animationType="rotate3d" intensity={2} speed={0.4} zoom={1} rayWidth={1} rayCount={0} distort={0} twist={1.6} flow={0.6} centerFade={1} glow={0} grain={0.8} mouseInteraction={false} clickBurst={false} intro={!paused} paused={paused} dpr={1} beat={playingBeat} drive={drive} />;
   }
   return <LineSpiral colors={["#eafff7", "#4ff0c0", "#2f7bff"]} colorSpread={1.6} lines={6} streaks={0.8} mouseInteraction={false} paused={paused} dpr={1} beat={playingBeat} drive={drive} />;
 }
@@ -164,8 +168,27 @@ function VisualsScreen() {
       event.preventDefault();
       closeVisuals();
     };
+    // The page under the mode never hears a key: its shortcuts (/tag's ratings, the Library's J/K, Cmd+K, ?) would act on a
+    // page nobody sees. The decks' keys and the shortcuts above ran earlier in this capture phase; a key aimed inside the
+    // layer reaches its controls and stops at the layer (`onKeyDown` below), and any other key stops here.
+    const hold = (event: KeyboardEvent) => {
+      if (!(event.target instanceof Node && root.current?.contains(event.target))) event.stopPropagation();
+    };
     window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
+    window.addEventListener("keydown", hold, true);
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("keydown", hold, true);
+    };
+  }, []);
+
+  // A window of the app (Settings, the palette, «Πρώτα βήματα», «Σχετικά») or a menu item's page would open behind the mode,
+  // under its full screen too: the mode steps aside for it.
+  const windowOpen = useAnyWindowOpen();
+  useEffect(() => { if (windowOpen) closeVisuals(); }, [windowOpen]);
+  useEffect(() => {
+    const offs = [onAboutRequest(closeVisuals), onFirstStepsRequest(closeVisuals), onSettingsRequest(closeVisuals), onNavigateRequest(closeVisuals)];
+    return () => { for (const off of offs) off(); };
   }, []);
 
   // Marks the page (index.css hides the toasts and SoftAuroraBackground stills itself), makes the app under it inert (Tab
@@ -175,15 +198,17 @@ function VisualsScreen() {
     document.documentElement.setAttribute("data-visuals", "");
     const app = document.getElementById("root");
     app?.setAttribute("inert", "");
+    // The layer itself: React detaches the ref before this effect's cleanup runs.
+    const layer = root.current;
     // Focus would stay on an element under the layer: put it on the layer itself.
-    root.current?.focus({ preventScroll: true });
-    const onFullscreen = () => setFullscreen(document.fullscreenElement === root.current && root.current !== null);
+    layer?.focus({ preventScroll: true });
+    const onFullscreen = () => setFullscreen(layer !== null && document.fullscreenElement === layer);
     document.addEventListener("fullscreenchange", onFullscreen);
     return () => {
       document.documentElement.removeAttribute("data-visuals");
       app?.removeAttribute("inert");
       document.removeEventListener("fullscreenchange", onFullscreen);
-      if (document.fullscreenElement && document.fullscreenElement === root.current) void document.exitFullscreen?.().catch(() => {});
+      if (layer && document.fullscreenElement === layer) void document.exitFullscreen?.().catch(() => {});
     };
   }, []);
 
@@ -198,7 +223,12 @@ function VisualsScreen() {
       const held = focus instanceof HTMLElement && focus.matches(":focus-visible")
         && root.current?.querySelector("[data-visuals-controls]")?.contains(focus);
       if (held) idle.current = setTimeout(rest, CONTROLS_IDLE_MS);
-      else setAwake(false);
+      else {
+        // A clicked control keeps its focus: give it back to the layer, so Space and the deck keys are the decks' again
+        // (first: the layer's focus wakes the controls, and the hide below must come after it).
+        if (root.current && focus instanceof HTMLElement && focus !== root.current && root.current.contains(focus)) root.current.focus({ preventScroll: true });
+        setAwake(false);
+      }
     };
     idle.current = setTimeout(rest, CONTROLS_IDLE_MS);
   }, []);
@@ -213,7 +243,8 @@ function VisualsScreen() {
     <VisualsLayer rootRef={root} scene={scene} awake={awake} reduce={reduce} name={name} trackNames={trackNames}
       fullscreen={canFullscreen ? fullscreen : null} onWake={wake} onScene={setScene} onTrackNames={setTrackNames}
       onFullscreen={toggleFullscreen} onExit={closeVisuals}>
-      <SceneBoundary key={scene}>
+      {/* Keyed by the reduced motion too: the renderers read the system's setting once, when they start. */}
+      <SceneBoundary key={`${scene}:${reduce}`}>
         <Suspense fallback={null}>
           <Scene scene={scene} paused={reduce} drive={drive} />
         </Suspense>

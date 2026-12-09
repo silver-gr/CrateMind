@@ -24,6 +24,7 @@ class Node {
 class Context {
   state = "running";
   currentTime = 2;
+  sampleRate = 48000;
   destination = new Node();
   gains: Node[] = [];
   createGain() { const node = new Node(); this.gains.push(node); return node; }
@@ -463,6 +464,11 @@ test("the visuals' listener: opening the mode connects nothing until a frame rea
   expect(context.analysers).toEqual([]);
   expect(listener.read(1000)).not.toBeNull();
   expect(output.connections).toEqual([context.destination, context.analysers[0]]);
+  // The tap's -30 dB in every bin is heard: each band rises off silence on the next frame.
+  const heard = listener.read(1100);
+  expect(heard!.bass).toBeGreaterThan(0);
+  expect(heard!.mid).toBeGreaterThan(0);
+  expect(heard!.high).toBeGreaterThan(0);
   listener.close();
   expect(output.connections).toEqual([context.destination]);
   expect(input.connections).toEqual([output]);

@@ -46,10 +46,11 @@ export function isVisualsShortcut(event: KeyLike, mac: boolean): boolean {
 }
 export const visualsShortcutText = (mac: boolean) => (mac ? "⌘⇧O" : "Ctrl+Shift+O");
 
-/** A track's line as the lists show it: «artist – title», the title alone without an artist, null without a track. */
-export function trackLine(track: Pick<Track, "artist" | "title"> | null | undefined): string | null {
+/** A track's line as the lists show it: «artist – title», the title alone without an artist, the file's name for a file
+ *  without a title tag (as the decks do), null without a track. */
+export function trackLine(track: Pick<Track, "artist" | "title" | "file_name"> | null | undefined): string | null {
   if (!track) return null;
-  const title = (track.title ?? "").trim();
+  const title = (track.title ?? "").trim() || (track.file_name ?? "").trim();
   const artist = (track.artist ?? "").trim();
   if (!title && !artist) return null;
   if (!artist) return title;

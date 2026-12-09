@@ -974,6 +974,8 @@ body {
 @media (prefers-reduced-motion: reduce) { .cm-visuals-name { animation: none; } }
 :root[data-reduce-motion] .cm-visuals-name { animation: none; }
 :root[data-visuals] [data-sonner-toaster] { display: none !important; }
+/* Windows' own caption buttons stand over everything (WindowControls.tsx) and cannot be pressed under the mode. */
+:root[data-visuals] [data-window-controls] { display: none !important; }
 
 /* ── Reduced motion: kill all the pure-CSS motion + shadcn/Radix overlay anims ── */
 @media (prefers-reduced-motion: reduce) {

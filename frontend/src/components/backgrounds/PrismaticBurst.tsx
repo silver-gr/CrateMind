@@ -657,7 +657,8 @@ const PrismaticBurst = ({
       beatIndex: null as number | null,
       drive: null as AudioDrive | null
     };
-    const pulses: { age: number }[] = [];
+    /** A burst's age (s) and its strength against a click's (a beat's `power`; none: a click). */
+    const pulses: { age: number; power?: number }[] = [];
     const pulseData = new Float32Array(MAX_PULSES * 4);
     let raf = 0;
     let last = 0;
@@ -713,7 +714,7 @@ const PrismaticBurst = ({
       pulses.forEach((pulse, index) => {
         const life = pulse.age / PULSE_LIFE;
         pulseData.set(
-          [pulse.age * 1.7, 1.6 * Math.pow(1 - life, 1.6), 0.2 + pulse.age * 0.16, 0.35 * Math.exp(-pulse.age * 7)],
+          [pulse.age * 1.7, 1.6 * (pulse.power ?? 1) * Math.pow(1 - life, 1.6), 0.2 + pulse.age * 0.16, 0.35 * (pulse.power ?? 1) * Math.exp(-pulse.age * 7)],
           index * 4
         );
       });
@@ -847,7 +848,7 @@ const PrismaticBurst = ({
           const power = step.fire ? drivenPower(step.power, sound) : kickBurst(step.index !== null, sound);
           if (power > 0) {
             if (pulses.length >= MAX_PULSES) pulses.shift();
-            pulses.push({ age: 0 });
+            pulses.push({ age: 0, power });
             state.kick = Math.min(5, state.kick + 2.4 * power);
           }
         }
@@ -911,7 +912,14 @@ const PrismaticBurst = ({
       return { x, y, inside: x >= 0 && y >= 0 && x <= rect.width && y <= rect.height };
     };
 
+    // Without mouse interaction only the hover animation reads the pointer: no frame for a move (and no ease after it).
+    const follows = () => {
+      const s = settingsRef.current;
+      return (s.mouseInteraction && !reduce) || s.animation === 2;
+    };
+
     const onPointerMove = (event: PointerEvent) => {
+      if (!follows()) return;
       const point = locate(event);
       pointer.x = point.x;
       pointer.y = point.y;
@@ -920,6 +928,7 @@ const PrismaticBurst = ({
     };
 
     const onPointerDown = (event: PointerEvent) => {
+      if (!follows()) return;
       const point = locate(event);
       if (!point.inside) return;
       pointer.x = point.x;
@@ -935,6 +944,7 @@ const PrismaticBurst = ({
     };
 
     const onPointerLeave = () => {
+      if (!follows()) return;
       pointer.inside = false;
       wake();
     };
@@ -968,7 +978,7 @@ const PrismaticBurst = ({
         resize();
         return;
       }
-      if (!raf) render();
+      if (!raf && visible && !document.hidden) render();
       wake();
     };
 

@@ -111,7 +111,7 @@ export function BackgroundSettingsButton({ className }: { className?: string }) 
   const [open, setOpen] = useState(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <Tip side="bottom" text="Επιλογή φόντου">
+      <Tip side="bottom" text="Επιλογή φόντου" off={open}>
         <PopoverTrigger asChild>
           <button type="button" aria-label="Επιλογή φόντου" className={cn(barIcon, className)}>
             <ImageIcon aria-hidden />

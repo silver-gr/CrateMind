@@ -20,6 +20,7 @@ import { ThemeToggle } from "../ui/ThemeToggle";
 import { BackgroundSettingsButton, LoudnessBarButton, barIcon } from "./AppearanceControls";
 import { isMacPlatform, openSettings } from "../../lib/settingsWindow";
 import { hasOpenSurface } from "../../lib/keyboardGuard";
+import { visualsOpen } from "../../lib/visuals";
 import { RIGHT_PANEL_KEY, isRightPanelShortcut, pagePanelsSnapshot, panelToggleLabel, togglePagePanel, usePagePanels, type PanelSide } from "../../lib/pagePanels";
 import { navBarShortcutText, navBarToggleLabel, toggleNavBar, useNavBarHidden } from "../../lib/navBarState";
 import EchoText from "../ui/EchoText";
@@ -381,7 +382,7 @@ function useRightPanelShortcut() {
   useEffect(() => {
     const mac = isMacPlatform();
     const onKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || !isRightPanelShortcut(event, mac) || hasOpenSurface() || !pagePanelsSnapshot().right) return;
+      if (event.defaultPrevented || !isRightPanelShortcut(event, mac) || hasOpenSurface() || visualsOpen() || !pagePanelsSnapshot().right) return;
       event.preventDefault();
       togglePagePanel("right");
     };

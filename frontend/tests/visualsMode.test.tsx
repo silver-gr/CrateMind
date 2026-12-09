@@ -96,11 +96,14 @@ describe("the store and its rules", () => {
   });
 
   test("a track's line as the lists show it", () => {
-    expect(trackLine({ artist: "A", title: "T" })).toBe("A – T");
-    expect(trackLine({ artist: "", title: "T" })).toBe("T");
-    expect(trackLine({ artist: null, title: " T " })).toBe("T");
-    expect(trackLine({ artist: "A", title: "" })).toBe("A");
-    expect(trackLine({ artist: "", title: "" })).toBeNull();
+    expect(trackLine({ artist: "A", title: "T", file_name: "f.wav" })).toBe("A – T");
+    expect(trackLine({ artist: "", title: "T", file_name: "f.wav" })).toBe("T");
+    expect(trackLine({ artist: null, title: " T ", file_name: "f.wav" })).toBe("T");
+    expect(trackLine({ artist: "A", title: "", file_name: "" })).toBe("A");
+    expect(trackLine({ artist: "", title: "", file_name: "" })).toBeNull();
+    // A file without tags is named by its file, as on the decks.
+    expect(trackLine({ artist: "", title: "", file_name: "untagged.wav" })).toBe("untagged.wav");
+    expect(trackLine({ artist: "A", title: null, file_name: "untagged.aif" })).toBe("A – untagged.aif");
     expect(trackLine(null)).toBeNull();
   });
 
@@ -148,6 +151,27 @@ describe("the wiring (read from source)", () => {
     expect(mode).toContain('focus.matches(":focus-visible")'); // only a keyboard focus holds the controls
     expect(css).toContain(":root[data-visuals] [data-sonner-toaster] { display: none !important; }");
     expect(src("components/layout/SoftAuroraBackground.tsx")).toContain('covered ? "visuals"');
+  });
+
+  test("the page under it hears no key, its windows close the mode, and a hidden control gives its focus back", () => {
+    // Keys: the decks' (earlier in the window's capture phase) still act; the page's shortcuts never do.
+    expect(mode).toContain("root.current?.contains(event.target))) event.stopPropagation()");
+    expect(src("components/visuals/VisualsLayer.tsx")).toContain("onKeyDown={event => event.stopPropagation()}");
+    expect(src("components/layout/Sidebar.tsx")).toContain("hasOpenSurface() || visualsOpen()");
+    expect(src("components/layout/TopBar.tsx")).toContain("hasOpenSurface() || visualsOpen()");
+    // A window of the app or a menu item's page would open behind the mode (and its full screen).
+    expect(mode).toContain("if (windowOpen) closeVisuals();");
+    expect(mode).toContain("onAboutRequest(closeVisuals), onFirstStepsRequest(closeVisuals), onSettingsRequest(closeVisuals), onNavigateRequest(closeVisuals)");
+    // The controls hide with a clicked control's focus: it goes back to the layer.
+    expect(mode).toContain("root.current.contains(focus)) root.current.focus({ preventScroll: true })");
+    // Full screen ends with the mode (the ref is gone by the cleanup), and Windows' caption buttons hide under it.
+    expect(mode).toContain("const layer = root.current;");
+    expect(mode).toContain("if (layer && document.fullscreenElement === layer)");
+    expect(css).toContain(":root[data-visuals] [data-window-controls] { display: none !important; }");
+    expect(src("components/layout/WindowControls.tsx")).toContain("data-window-controls");
+    // Reduced motion: no intro, and a change of the system's setting starts the scene again.
+    expect(mode).toContain("intro={!paused} paused={paused}");
+    expect(mode).toContain("<SceneBoundary key={`${scene}:${reduce}`}>");
   });
 
   test("the name's animation lasts TRACK_NAME_MS and rests under reduced motion", () => {

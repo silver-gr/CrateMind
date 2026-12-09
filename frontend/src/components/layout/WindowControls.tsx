@@ -25,6 +25,7 @@ export default function WindowControls() {
     <div
       role="group"
       aria-label="Έλεγχοι παραθύρου"
+      data-window-controls
       className="fixed right-0 top-0 z-[2147483000] flex"
       style={{ ...NO_DRAG, height: "var(--cm-titlebar-height)" }}
     >

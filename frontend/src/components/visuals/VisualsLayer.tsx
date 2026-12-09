@@ -34,6 +34,8 @@ export function VisualsLayer({ rootRef, scene, awake, reduce, name, trackNames, 
   return (
     <div ref={rootRef} role="region" aria-label="Οπτικά" tabIndex={-1} data-visuals={scene} data-awake={awake ? "" : undefined}
       onPointerMove={onWake} onPointerDown={onWake} onFocusCapture={onWake}
+      /* A key reaches the controls and stops here: the page's own shortcuts under the mode never hear it. */
+      onKeyDown={event => event.stopPropagation()}
       className={cn("fixed inset-0 z-50 overflow-hidden bg-black text-white outline-none", !awake && "cursor-none")}>
       <div aria-hidden className="absolute inset-0">{children}</div>
 

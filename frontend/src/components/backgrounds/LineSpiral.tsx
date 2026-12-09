@@ -914,6 +914,8 @@ const LineSpiral = ({
     };
 
     const onPointerMove = (event: PointerEvent) => {
+      // Nothing reads the pointer without mouse interaction: no frame for a move.
+      if (!settingsRef.current.mouseInteraction || reduce) return;
       const spot = locate(event);
       const { pointer } = state;
       if (spot.inside && !pointer.placed) {
@@ -986,7 +988,7 @@ const LineSpiral = ({
     resize();
     wake();
     wakeRef.current = () => {
-      if (!raf) render();
+      if (!raf && alive && visible && !document.hidden && !lost) render();
       wake();
     };
 
