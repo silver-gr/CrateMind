@@ -4,7 +4,7 @@ import { renderToString } from "react-dom/server";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { RecordingReviewView, ReviewReport, type RecordingReviewViewProps } from "../src/components/RecordingReviewDialog";
 import {
-  bands, chartScale, curvePath, inFilter, isFlag, KIND_LABEL, momentDetail, overlapping, shareText, signed, stamp, startNote,
+  axisLabel, bands, chartScale, curvePath, inFilter, isFlag, KIND_LABEL, momentDetail, overlapping, shareText, signed, stamp, startNote,
   timeTicks, verdict, type RecordingReview, type RecordingReviewFile, type ReviewMoment,
 } from "../src/lib/recordingReview";
 
@@ -86,7 +86,8 @@ describe("numbers and words", () => {
 
 describe("the chart", () => {
   test("the scale starts above the loudest value and spans 30 LU; a silence breaks the line", () => {
-    expect(chartScale([-10, -7.2, null])).toEqual({ top: -6, bottom: -36 });
+    expect(chartScale([-10, -7.2, null])).toEqual({ top: -5, bottom: -35 });
+    expect([axisLabel(-25), axisLabel(0)]).toEqual(["−25", "0"]);
     expect(chartScale([-0.5])).toEqual({ top: 0, bottom: -30 });
     const path = curvePath([-10, -10, null, -20], 3, 12, 120, 30, { top: 0, bottom: -30 });
     expect(path).toBe("M15.0,10.0L45.0,10.0M105.0,20.0");

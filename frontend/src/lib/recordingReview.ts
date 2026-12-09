@@ -100,6 +100,9 @@ export function overlapping(files: readonly RecordingReviewFile[], startMs: numb
 
 const MINUS = "−";
 
+/** «−20» for an axis: a whole number, a true minus sign. */
+export const axisLabel = (value: number) => (value < 0 ? `${MINUS}${Math.abs(Math.round(value))}` : `${Math.round(value)}`);
+
 /** «−8.4», «+3.0», «0.0»: one decimal, a true minus sign. */
 export function signed(value: number, plus = false): string {
   const text = Math.abs(value).toFixed(1);
@@ -114,9 +117,9 @@ export function stamp(seconds: number): string {
   return h ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
 }
 
-/** «2:30» for a length; «4,5″» under ten seconds (the seconds mark «Ιστορικό» uses). */
+/** «2:30» for a length; «4.5″» under ten seconds (the seconds mark «Ιστορικό» uses). */
 export function lengthText(seconds: number): string {
-  if (seconds < 10) return `${seconds.toLocaleString("el-GR", { maximumFractionDigits: 1 })}″`;
+  if (seconds < 10) return `${Number(seconds.toFixed(1))}″`;  // a point, as every LU and dB value beside it
   return stamp(seconds);
 }
 
@@ -227,11 +230,11 @@ export interface ChartScale {
   bottom: number;
 }
 
-/** The loudness axis: from the loudest 3 s rounded up to 3 LU (at least −3) down to 30 LU under it. */
+/** The loudness axis: from 1 LU over the loudest 3 s, rounded up to 5 LU (0 at most), down to 30 LU under it. */
 export function chartScale(curve: readonly (number | null)[]): ChartScale {
   const heard = curve.filter((v): v is number => v != null);
   const loudest = heard.length ? Math.max(...heard) : -10;
-  const top = Math.min(0, Math.ceil((loudest + 1) / 3) * 3);
+  const top = Math.min(0, Math.ceil((loudest + 1) / 5) * 5);
   return { top, bottom: top - 30 };
 }
 

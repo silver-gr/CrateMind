@@ -11,7 +11,7 @@ import { api } from "../lib/api";
 import { cn } from "../lib/cn";
 import { RecordingReport, StopSquare } from "../lib/icons";
 import {
-  AAC_NOTE, bands, chartScale, curvePath, inFilter, isFlag, KIND_LABEL, kindTone, lengthText, momentDetail, momentTracks,
+  AAC_NOTE, axisLabel, bands, chartScale, curvePath, inFilter, isFlag, KIND_LABEL, kindTone, lengthText, momentDetail, momentTracks,
   playsAt, shareText, signed, stamp, startNote, timeTicks, valueAt, verdict,
   type MomentFilter, type RecordingReview, type RecordingReviewFile, type RecordingReviewJob, type ReviewMoment,
 } from "../lib/recordingReview";
@@ -79,7 +79,7 @@ export function ReviewChart({ review, onPick }: { review: RecordingReview; onPic
       <div className="flex">
         <div aria-hidden="true" className="relative h-56 w-10 shrink-0 font-mono text-2xs text-cm-faint">
           {levels.map(level => (
-            <span key={level} className="absolute right-1.5 -translate-y-1/2 tabular-nums" style={{ top: `${(y(level) / CHART_H) * 100}%` }}>{signed(level)}</span>
+            <span key={level} className="absolute right-1.5 -translate-y-1/2 tabular-nums" style={{ top: `${(y(level) / CHART_H) * 100}%` }}>{axisLabel(level)}</span>
           ))}
         </div>
         <svg
