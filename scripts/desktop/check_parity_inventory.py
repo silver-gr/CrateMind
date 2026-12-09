@@ -140,6 +140,14 @@ FOLLOWUP_ROUTES = [{
     "verification_owner": "sound_similarity",
     "oracle": "backend/tests/test_sound_similarity.py::test_similar_route",
 }, {
+    # Read-only: the Library's «Ταξινόμηση κατά ήχο», every comparable track id nearest first from the stored vectors.
+    "method": "GET",
+    "path": "/api/tracks/{track_id}/similar-order",
+    "profiles": ["web", "desktop-core"],
+    "desktop_guard": "read_source_cache_only",
+    "verification_owner": "sound_similarity",
+    "oracle": "backend/tests/test_sound_similarity.py::test_similar_order_route",
+}, {
     # Read-only: «Προτάσεις από τον ήχο», a suggested band from the stored sound vectors and ratings; writes nothing.
     "method": "GET",
     "path": "/api/tracks/{track_id}/rating-hints",

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
-import SimilarSoundPanel from "../src/components/SimilarSoundPanel";
+import SimilarSoundPanel, { SimilarSortButton } from "../src/components/SimilarSoundPanel";
 import {
   ALIKE_PERCENTILE, closenessText, emptySimilarText, similarReasons, type SimilarSoundResult,
 } from "../src/lib/similarSound";
@@ -92,4 +92,13 @@ test("the recommender's sound reasons read in Greek", async () => {
   const reasons = [...python.matchAll(/reasons\.append\("([+-] (?:similar|different) sound)"\)/g)].map(m => m[1]);
   expect(reasons).toEqual(["+ similar sound", "- different sound"]);
   expect(reasons.map(translateRecommendationReason)).toEqual(["+ παρόμοιος ήχος", "- διαφορετικός ήχος"]);
+});
+
+test("«Ταξινόμηση της λίστας» says whether the list is ordered by this track, and orders by the shown track", () => {
+  const on = renderToStaticMarkup(<SimilarSortButton pressed onClick={() => {}} />);
+  expect(on).toContain("Ταξινόμηση της λίστας");
+  expect(on).toContain('aria-pressed="true"');
+  expect(renderToStaticMarkup(<SimilarSortButton pressed={false} onClick={() => {}} />)).toContain('aria-pressed="false"');
+  const panel = read("../src/components/SimilarSoundPanel.tsx");
+  expect(panel).toContain("{onSortList && current?.measured && <SimilarSortButton pressed={sortedBy === seedId} onClick={() => onSortList(shown)} />}");
 });
