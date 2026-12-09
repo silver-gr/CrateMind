@@ -106,6 +106,8 @@ export type ShortDelayParams = { ms: Curve; lfo?: Lfo; fb: Curve; mix: Curve };
 export type DelayParams = {
   mode: "digital" | "pingpong" | "dual" | "tape" | "comb";
   timeBeats?: BeatsRef;
+  /** Multiplies the time (Elastic Echo: by WET); absent = 1. Meant for tape mode, whose read head slews. */
+  timeMul?: Curve;
   combHz?: number;
   key?: KeyTune;
   fb: Curve;

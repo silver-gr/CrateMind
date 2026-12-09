@@ -1,10 +1,11 @@
 // The presets appended after the frozen engine copy's 66 rows, which the null test cannot cover. The comments give the
 // values measured on 2026-12-09.
 import { describe, expect, test } from "bun:test";
-import { GEN_KINDS, Generator } from "../src/lib/fxRack/blocks";
-import { FxRackEngine } from "../src/lib/fxRack/core";
+import { DelayBlock, GEN_KINDS, Generator } from "../src/lib/fxRack/blocks";
+import { FxRackEngine, setupDelay } from "../src/lib/fxRack/core";
+import { FX_PRESETS, presetById } from "../src/lib/fxRack/presets";
 import { createSlicer } from "../src/lib/fxRack/slicer";
-import { N, TRACK, fpbOf, kicks, maxD2, onQ, pink, render, rms, sameBits, straightClock, wetWalk } from "./fxRackRig";
+import { N, TRACK, bestLag, burst, fpbOf, kicks, maxD2, onQ, pink, render, rms, sameBits, sine, straightClock, voiceOf, wetWalk } from "./fxRackRig";
 
 const fs = 48000, fpb = fpbOf(fs);
 
@@ -121,5 +122,97 @@ describe("Shepard Tone: through the engine", () => {
         }
       }
     }
+  });
+});
+
+describe("Elastic Echo", () => {
+  const el = presetById("elastic-echo")!;
+  const quantum = { beat: 0, beatsPerFrame: 1 / fpb, framesPerBeat: fpb, playing: true, jumped: false };
+  const ctx = (beats: number) => ({ fs, fpb, beats, beatsValue: beats, rootPc: 9, keyRate: 1 });
+  const wet = (a: number) => ({ a, m: a, rho: 1, t: 1e6 });
+
+  test("rows 67 and 68 close the table", () => {
+    expect(FX_PRESETS.slice(66).map(p => [p.n, p.id, p.name, p.family])).toEqual([
+      [67, "shepard-tone", "Shepard Tone", "noise"], [68, "elastic-echo", "Elastic Echo", "reverb-echo"],
+    ]);
+    const s = presetById("shepard-tone")!;
+    expect([s.phrase, s.key, s.noBpm, s.macro, s.slider, s.release.kind, s.beats]).toEqual([true, true, false, false, undefined, "C", { options: [4, 8, 16], def: 1 }]);
+    expect([el.phrase, el.key, el.noBpm, el.macro, el.slider, el.release.kind, el.beats]).toEqual([false, false, false, false, undefined, "T", { options: [1 / 2, 3 / 4, 1, 1.5], def: 1 }]);
+    expect(el.delay!.timeMul).toEqual({ c: "E", from: 1, to: 0.5 });
+    for (const p of [s, el]) expect(p.line).toMatch(/[Ͱ-Ͽ]/);
+  });
+
+  test("the read length is BEATS × 0.5^WET, and a delay without timeMul keeps its own", () => {
+    for (const beats of el.beats!.options as number[]) for (const a of [0, 0.25, 0.5, 1]) {
+      const b = new DelayBlock(fs);
+      setupDelay(b, el.delay!, wet(a), ctx(beats), quantum, true);
+      expect(Math.abs(b.tap0.cur - (beats * fpb * 0.5 ** a - b.phaseDelay(1000)))).toBeLessThan(1e-6);
+      expect(b.tap1.cur).toBe(b.tap0.cur);
+    }
+    const b = new DelayBlock(fs);
+    setupDelay(b, presetById("tape-echo")!.delay!, wet(1), ctx(0.5), quantum, true);
+    expect(b.tap0.cur).toBe(0.5 * fpb - b.phaseDelay(1000));
+  });
+
+  /** The first echo's lag behind a 1 kHz burst `after` s into a voice engaged at 0.5 s, at WET `a`. */
+  function firstEcho(rate: number, a: number, beatsIndex: number, after: number) {
+    const want = (el.beats!.options[beatsIndex] as number) * fpbOf(rate) * 0.5 ** a;
+    const start = onQ(0.5 * rate) + onQ(after * rate), len = Math.round(0.02 * rate);
+    const x = burst(rate, 1000, 20, 0.01, start, onQ(start + want + len + 4096));
+    const out = render(FxRackEngine, createSlicer, rate, x, x, [
+      { at: 0, msg: straightClock(rate) },
+      { at: 0, msg: TRACK },
+      // WET from frame 0: smoothed also while idle, so the voice starts on the settled value, its head on the time.
+      { at: 0, msg: { t: "preset", id: "elastic-echo", beats: beatsIndex }, amount: a },
+      { at: onQ(0.5 * rate), msg: { t: "engage", lag: 0 } },
+    ]);
+    const heard = out.l.map((v, i) => v - x[i]);
+    return { want, lag: bestLag(heard, x, start, len, Math.round(want) - 80, Math.round(want) + 80).lag, out };
+  }
+
+  test("at full WET the first echo comes in half the time", () => {
+    // The read length is already short by the loop's phase delay, so the echo lands on BEATS × 0.5^WET give or take
+    // the wow's ±1 ms (48 frames at 48 kHz; measured up to 47.7). The ratio: within 0.6 %.
+    for (const rate of [48000, 44100]) for (let b = 0; b < 4; b++) for (const after of [0.25, 1]) {
+      const full = firstEcho(rate, 1, b, after), low = firstEcho(rate, 0.001, b, after);
+      for (const e of [full, low]) {
+        expect(Math.abs(e.lag - e.want)).toBeLessThan(60);
+        expect(e.out.clipped).toBe(0);
+        expect(e.out.msgs.some(m => m.t === "fault")).toBe(false);
+      }
+      expect(Math.abs(full.lag / low.lag / (0.5 / 0.5 ** 0.001) - 1)).toBeLessThan(0.02);
+    }
+  });
+
+  test("a jump of WET glides the read head there: no step, no click", () => {
+    const x = sine(fs, 440, onQ(4 * fs), 0.05), step = onQ(2 * fs), until = step + onQ(0.7 * fs);
+    const run = (from: number, to: number) => {
+      const curs: number[] = [];
+      const out = render(FxRackEngine, createSlicer, fs, x, x, [
+        { at: 0, msg: straightClock(fs) },
+        { at: 0, msg: TRACK },
+        { at: 0, msg: { t: "preset", id: "elastic-echo", beats: 1 }, amount: from },
+        { at: onQ(0.5 * fs), msg: { t: "engage", lag: 0 } },
+        { at: step, amount: to },
+      ], (_frame, engine) => curs.push(voiceOf(engine)?.delay.tap0.cur ?? Number.NaN));
+      return { out, curs };
+    };
+    const glide = run(0.001, 1), steady = run(1, 1);
+    const i0 = step / N, long = 0.75 * fpb * 0.5 ** 0.001, short = 0.75 * fpb * 0.5, end = glide.curs.at(-1)!;
+    expect(Math.abs(glide.curs[i0 - 1] - long)).toBeLessThan(1);
+    expect(Math.abs(end - short)).toBeLessThan(1);
+    for (let i = i0; i < glide.curs.length; i++) {
+      // Never back; per quantum at most 128 frames' share of the 250 ms slew over the whole way (80; measured 70).
+      const moved = glide.curs[i - 1] - glide.curs[i];
+      expect(moved >= 0 && moved <= (N / (0.25 * fs)) * (long - short) + 1).toBe(true);
+    }
+    const seconds = ((glide.curs.indexOf(end) - i0) * N) / fs;
+    expect(seconds > 0.25 && seconds < 0.7).toBe(true); // measured 0.47 s
+    const d2 = (o: { l: Float32Array; r: Float32Array }) => Math.max(maxD2(o.l, step, until), maxD2(o.r, step, until));
+    // Measured 4.6 × the steady run (echoes up to 1.55 × faster while the head moves); a head that jumps: 340 ×.
+    expect(d2(glide.out)).toBeLessThan(10 * d2(steady.out));
+    expect(glide.out.clipped).toBe(0);
+    expect(glide.out.l.every(Number.isFinite)).toBe(true);
+    expect(glide.out.msgs.some(m => m.t === "fault")).toBe(false);
   });
 });

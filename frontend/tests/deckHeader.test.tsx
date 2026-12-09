@@ -411,7 +411,7 @@ describe('FX picker', () => {
     const favourites = html.slice(fav, basic);
     expect(items(favourites)).toHaveLength(10);
     expect(favourites.indexOf('>Polyrhythmic Delay<')).toBeLessThan(favourites.indexOf('>Chromatic Juggle<'));
-    expect(items(html)).toHaveLength(77);
+    expect(items(html)).toHaveLength(78);
     expect(html.split('>Echo<span class="sr-only"> (επιλεγμένο)</span>')).toHaveLength(3);
     expect(html).toContain('placeholder="Αναζήτηση εφέ…"');
     // No tooltip on a row or on its star: one stood on screen wherever the pointer rested in the list.
@@ -433,9 +433,9 @@ describe('FX picker', () => {
   test('with the six buttons\' effects, each effect names the button or buttons that hold it', () => {
     const html = renderToString(<FxRackPanel deck="A" presetId="echo" noBpm={false} buttons={['highpass', 'echo', 'flanger', 'echo', 'reverb', 'phaser']} onPick={() => {}} />);
     const all = items(html);
-    expect(all).toHaveLength(77);
+    expect(all).toHaveLength(78);
     // Every row carries its effect's id (written before the cmdk attributes): the right-click menu reads it.
-    expect(html.split('data-fx-id="')).toHaveLength(78);
+    expect(html.split('data-fx-id="')).toHaveLength(79);
     expect(html).toContain('data-fx-id="echo"');
     const item = (name: string) => all.find(chunk => chunk.includes(`>${name}<`)) ?? '';
     expect(item('Echo')).toContain('>LPF·ECHO<');

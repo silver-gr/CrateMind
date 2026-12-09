@@ -167,7 +167,9 @@ export function setupDelay(b: DelayBlock, d: DelaySend, v: CurveInputs, ctx: Blo
   }
   const t = d.timeBeats ?? "beats";
   const pair = t === "beats" && Array.isArray(ctx.beatsValue) ? (ctx.beatsValue as readonly [number, number]) : null;
-  b.setTimes(fitFrames(pair ? pair[0] : ref(t, ctx), ctx.fpb, b.maxFrames), fitFrames(pair ? pair[1] : ref(t, ctx), ctx.fpb, b.maxFrames), slew, 1000);
+  // timeMul (Elastic Echo): absent it is 1, and x · 1 is x bit for bit, so no other preset moves.
+  const mul = d.timeMul === undefined ? 1 : clamp(curveValue(d.timeMul, v), 0.05, 4);
+  b.setTimes(fitFrames((pair ? pair[0] : ref(t, ctx)) * mul, ctx.fpb, b.maxFrames), fitFrames((pair ? pair[1] : ref(t, ctx)) * mul, ctx.fpb, b.maxFrames), slew, 1000);
 }
 
 /** A delay time in frames; one that does not fit the line halves BEATS until it does. */

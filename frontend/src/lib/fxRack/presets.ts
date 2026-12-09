@@ -366,6 +366,10 @@ export const FX_PRESETS: readonly FxPreset[] = [
     beats: opts([4, 8, 16], 1), release: { kind: "C", genFadeBeats: 0.25 },
     gens: [{ source: { kind: "shepard", hz: 55, key: { lo: 32.7, hi: 65.4 }, partials: 8, cycleBeats: "beats" }, level: send(0.25),
       reverb: { t60Beats: 4, wet: 0.4 } }] }),
+  row({ n: 68, id: "elastic-echo", name: "Elastic Echo", line: "Ηχώ ταινίας με χρόνο που αλλάζει: όσο ανεβάζεις το WET κονταίνει, και ο τόνος της γλιστράει", family: "reverb-echo",
+    beats: opts([1 / 2, 3 / 4, 1, 1.5], 1), release: T,
+    delay: { mode: "tape", timeBeats: "beats", timeMul: E(1, 0.5), fb: L(0.4, 0.85), drive: 1.5,
+      loop: [{ type: "hp", hz: 200 }, { type: "lp", hz: 5000 }], wow: { hz: 0.5, ms: 1 }, slewMs: 250, send: send(0.85) } }),
 ];
 
 /** Picker families, in order, with their Greek headings. */

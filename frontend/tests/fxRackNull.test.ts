@@ -55,7 +55,7 @@ describe("the frozen engine copy", () => {
   test("the live table starts with the copy's presets, in its order; the rows added since follow", () => {
     expect(FROZEN.map(p => p.id)).toEqual(BASE_PRESETS.map(p => p.id));
     expect(FROZEN.map(p => p.beats)).toEqual(BASE_PRESETS.map(p => p.beats));
-    expect(FX_PRESETS.slice(BASE_PRESETS.length).map(p => p.id)).toEqual(["shepard-tone"]);
+    expect(FX_PRESETS.slice(BASE_PRESETS.length).map(p => p.id)).toEqual(["shepard-tone", "elastic-echo"]);
   });
 });
 
