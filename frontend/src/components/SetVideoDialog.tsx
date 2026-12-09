@@ -123,7 +123,7 @@ export function SetVideoView(props: SetVideoViewProps) {
                       <ul className="space-y-0.5 text-ui text-cm-amber">{problems.map(problem => <li key={problem}>{problem}</li>)}</ul>
                     )}
                     <p className="text-xs text-cm-faint">
-                      Οι χρόνοι βγαίνουν από το «Ιστορικό»: η στιγμή που κάθε track άρχισε να ακούγεται στα decks. Διόρθωσε ό,τι θέλεις πριν την αντιγραφή.
+                      Οι χρόνοι βγαίνουν από το «Ιστορικό»: η στιγμή που κάθε κομμάτι άρχισε να ακούγεται στα decks. Διόρθωσε ό,τι θέλεις πριν την αντιγραφή.
                     </p>
                   </>
                 )}
@@ -169,7 +169,7 @@ export function SetVideoView(props: SetVideoViewProps) {
                       <span className="min-w-0 truncate">{videoStatusText(video)}</span>
                     </span>
                   )}
-                  {video.state === "done" && props.desktop && (
+                  {ours && video.state === "done" && props.desktop && (
                     <Button size="sm" variant="outline" onClick={() => revealExport(video.output)}>
                       <FolderOpen aria-hidden="true" /> Εμφάνιση στον φάκελο
                     </Button>

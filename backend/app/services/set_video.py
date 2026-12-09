@@ -55,6 +55,17 @@ BAD_IMAGE = "Η εικόνα πρέπει να είναι PNG ή JPEG, έως 25
 FAILED = "Το βίντεο δεν φτιάχτηκε· η εγγραφή έμεινε όπως ήταν."
 STALLED = "Το ffmpeg σταμάτησε να προχωρά· το βίντεο δεν φτιάχτηκε."
 STILL_FAILED = "Δεν φτιάχτηκε η εικόνα του βίντεο από την κυματομορφή."
+NO_ROOM = ("Δεν υπάρχει αρκετός χώρος στον δίσκο για το βίντεο: χρειάζεται περίπου {need} MB και να μένουν "
+           "ελεύθερα 2 GB για τις εγγραφές.")
+# The output's size, over-guessed: the audio (an AAC recording's own bytes, or 320 kbps for a WAV) plus the picture,
+# measured at about 0.5 KB a frame at 2 frames a second (1 KB a second), counted at 4 KB a second for a busy picture.
+VIDEO_BYTES_PER_S = 4 * 1024
+VIDEO_BYTES_FIXED = 16 * 1024**2
+UNKNOWN_LENGTH_S = 4 * 3600  # a recording whose length cannot be read is counted as four hours
+# A partial video left by a backend that was killed (a crash, a force quit): only ever CrateMind's own name, and only
+# once it has not been written to for longer than a live render can go without a progress line.
+_STALE_PART = re.compile(
+    r"CrateMind-recording-[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}(-[0-9]+)?-youtube(-[0-9]+)?\.part\.mp4", re.ASCII)
 
 
 def sidecar_path(recording: Path) -> Path:
@@ -279,7 +290,7 @@ def tracklist(session, folder: Path, name: str, ffprobe: str | None) -> dict:
         notes.append("Η ώρα έναρξης αυτής της εγγραφής δεν κρατήθηκε (εγγραφή παλαιότερης έκδοσης): οι χρόνοι είναι "
                      "κατά προσέγγιση, έως ένα λεπτό. Διόρθωσέ τους πριν τους αντιγράψεις.")
     if not items:
-        notes.append("Δεν βρέθηκαν tracks του «Ιστορικού» μέσα στην εγγραφή. Γράψε τη λίστα με το χέρι.")
+        notes.append("Δεν βρέθηκαν κομμάτια του «Ιστορικού» μέσα στην εγγραφή. Γράψε τη λίστα με το χέρι.")
     elif len(items) < MIN_CHAPTERS:
         notes.append("Το YouTube δείχνει κεφάλαια μόνο με τρία ή περισσότερα· εδώ είναι λιγότερα.")
     return {"file": name, "seconds": seconds, "started_at": started.isoformat() if started else None,
@@ -298,13 +309,24 @@ def waveform_png(ffmpeg: str | None, path: Path, width: int = 2400, height: int 
     command = [ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "error", "-i", str(path), "-filter_complex",
                f"aformat=channel_layouts=mono,showwavespic=s={width}x{height}:colors=white:draw=full", "-frames:v", "1",
                "-f", "image2pipe", "-c:v", "png", "-"]
+    from . import recorder
+
+    if recorder.active():  # a full decode during a live set leads nowhere: the video is refused while REC runs
+        raise RecordingError(409, RECORDING)
     try:
-        done = subprocess.run(command, capture_output=True, timeout=10 * 60)
-    except (OSError, subprocess.SubprocessError) as error:
+        process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                   stderr=subprocess.DEVNULL, creationflags=_LOW_PRIORITY)
+    except OSError as error:
         raise RecordingError(409, STILL_FAILED) from error
-    if done.returncode != 0 or not done.stdout.startswith(b"\x89PNG"):
+    _lower(process)
+    try:
+        out, _err = process.communicate(timeout=STILL_TIMEOUT_S)
+    except subprocess.SubprocessError as error:
+        _reap(process)
+        raise RecordingError(409, STILL_FAILED) from error
+    if process.returncode != 0 or not out.startswith(b"\x89PNG"):
         raise RecordingError(409, STILL_FAILED)
-    return done.stdout
+    return out
 
 
 def image_kind(data: bytes) -> str | None:
@@ -411,6 +433,47 @@ def status() -> dict:
         return _status(_job)
 
 
+def estimated_bytes(path: Path, seconds: float | None) -> int:
+    """About how large the MP4 of this recording will be, rounded up (see `VIDEO_BYTES_PER_S`)."""
+    size = path.stat().st_size
+    if path.suffix == ".m4a" or not seconds:
+        audio = size  # copied as it is; a WAV of unknown length is never larger as AAC than as PCM
+    else:
+        audio = int(seconds * WAV_AAC_KBPS * 1000 / 8)
+    return audio + int((seconds or UNKNOWN_LENGTH_S) * VIDEO_BYTES_PER_S) + VIDEO_BYTES_FIXED
+
+
+def _check_room(folder: Path, path: Path, seconds: float | None) -> None:
+    """Refuses a video that would leave less free room than a recording needs to start (`MIN_FREE_TO_START`): a
+    recording may start while the video is made, and the recorder stops at 200 MB free."""
+    from . import recorder
+
+    need = estimated_bytes(path, seconds)
+    try:
+        free = recorder._free_bytes(folder)
+    except OSError:
+        return  # the room cannot be read: ffmpeg then fails on its own and the partial file goes
+    if free - need < recorder.MIN_FREE_TO_START:
+        raise RecordingError(409, NO_ROOM.format(need=max(1, round(need / 1024**2))))
+
+
+def _drop_stale_parts(folder: Path) -> None:
+    """Deletes the partial videos a killed backend left (never while a render of this process runs: the caller holds
+    the lock and has checked). Each one is CrateMind's own name and untouched for longer than `STALL_S`."""
+    try:
+        entries = list(folder.iterdir())
+    except OSError:
+        return
+    now = time.time()
+    for entry in entries:
+        if not _STALE_PART.fullmatch(entry.name):
+            continue
+        with contextlib.suppress(OSError):
+            info = entry.lstat()
+            if entry.is_file() and not entry.is_symlink() and now - info.st_mtime > STALL_S:
+                entry.unlink()
+
+
 def _free_name(folder: Path, recording: Path) -> str:
     for n in range(1, 100):
         name = video_name(recording, n)
@@ -440,9 +503,11 @@ def start(folder: Path, name: str, image: bytes | None, ffmpeg: str | None, ffpr
     with _lock:
         if rendering():
             raise RecordingError(409, BUSY)
+        _drop_stale_parts(folder)
+        total = recording_seconds(path, ffprobe)
+        _check_room(folder, path, total)
         output = _free_name(folder, path)
-        job = _Job(id=uuid.uuid4().hex, source=name, output=output, total=recording_seconds(path, ffprobe),
-                   copy_audio=path.suffix == ".m4a")
+        job = _Job(id=uuid.uuid4().hex, source=name, output=output, total=total, copy_audio=path.suffix == ".m4a")
         job.thread = threading.Thread(target=_run, args=(job, folder, path, image, ffmpeg, ffprobe, codec),
                                       name="set-video", daemon=True)
         _job = job
@@ -465,16 +530,21 @@ def stop() -> dict:
 
 
 STOP_JOIN_S = 15
+_LOW_PRIORITY = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0) if os.name == "nt" else 0
+
+
+def _lower(process: subprocess.Popen) -> None:
+    """Nice 10 where the system has it (Windows takes `_LOW_PRIORITY` at the start instead)."""
+    if hasattr(os, "setpriority"):
+        with contextlib.suppress(OSError):
+            os.setpriority(os.PRIO_PROCESS, process.pid, 10)
 
 
 def _spawn(job: _Job, command: list[str], **kwargs) -> subprocess.Popen:
     """Starts an ffmpeg of the job at a lower priority than the app (the decks and a recording come first); a stop
     asked meanwhile ends it at once."""
-    flags = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0) if os.name == "nt" else 0
-    process = subprocess.Popen(command, stdin=subprocess.DEVNULL, creationflags=flags, **kwargs)
-    if hasattr(os, "setpriority"):
-        with contextlib.suppress(OSError):
-            os.setpriority(os.PRIO_PROCESS, process.pid, 10)
+    process = subprocess.Popen(command, stdin=subprocess.DEVNULL, creationflags=_LOW_PRIORITY, **kwargs)
+    _lower(process)
     job.process = process
     if job.stop.is_set():
         _reap(process)

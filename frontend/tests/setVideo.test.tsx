@@ -114,6 +114,9 @@ describe("the window", () => {
     expect(html).toContain("Έτοιμο: CrateMind-recording-2026-12-01_21-00-youtube.mp4");
     expect(html).toContain("Εμφάνιση στον φάκελο");
     expect(render({ files, video: done, desktop: false })).not.toContain("Εμφάνιση στον φάκελο");
+    // Another recording's finished video is never shown from this one's picker.
+    const otherFiles = [{ ...files[0], file: "CrateMind-recording-2026-11-30_21-00.wav" }];
+    expect(render({ files: otherFiles, file: otherFiles[0].file, video: done })).not.toContain("Εμφάνιση στον φάκελο");
   });
 
   test("while its video is made: the share and «Διακοπή»; a broken list is named", () => {

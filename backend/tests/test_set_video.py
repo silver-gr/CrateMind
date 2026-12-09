@@ -24,6 +24,12 @@ needs_ffmpeg = pytest.mark.skipif(not (FFMPEG and FFPROBE), reason="UNKNOWN: no 
 
 
 @pytest.fixture(autouse=True)
+def _room_on_the_disk(monkeypatch):
+    """The free-room checks see 10 GB: this machine's own disk decides nothing here (one test sets its own)."""
+    monkeypatch.setattr(recorder, "_free_bytes", lambda _folder: 10 * 1024**3)
+
+
+@pytest.fixture(autouse=True)
 def _no_job_left():
     yield
     set_video.stop()
@@ -562,3 +568,69 @@ def test_a_failed_encoder_probe_is_tried_again(monkeypatch):
     assert "libx264" in set_video._encoders("probe-ffmpeg") and "libx264" in set_video._encoders("probe-ffmpeg")
     assert len(calls) == 2
     set_video._encoder_lists.clear()
+
+
+def test_a_video_that_would_crowd_out_a_recording_is_refused(tmp_path, monkeypatch):
+    """A recording may start while a video is made: the video must leave the room a recording needs to start."""
+    folder = tmp_path / "out"
+    source = _fake_wav(folder, "CrateMind-recording-2026-12-03_20-00.wav", 3 * 3600, None)
+    need = set_video.estimated_bytes(source, 3 * 3600)
+    assert need >= 3 * 3600 * 320_000 // 8  # 320 kbps of audio, about 430 MB, plus the picture
+    aac = folder / "CrateMind-recording-2026-12-03_21-00.m4a"
+    aac.write_bytes(b"x" * 1000)
+    assert set_video.estimated_bytes(aac, 60) == 1000 + 60 * set_video.VIDEO_BYTES_PER_S + set_video.VIDEO_BYTES_FIXED
+    _fake_render(monkeypatch, "echo out_time_us=1000000; exec sleep 30")
+    monkeypatch.setattr(recorder, "_free_bytes", lambda _folder: recorder.MIN_FREE_TO_START + need - 1)
+    with pytest.raises(recorder.RecordingError) as error:
+        set_video.start(folder, source.name, None, "/bin/true", None)
+    assert error.value.status == 409 and error.value.detail.startswith("Δεν υπάρχει αρκετός χώρος")
+    assert not set_video.rendering() and not list(folder.glob("*.mp4"))
+    monkeypatch.setattr(recorder, "_free_bytes", lambda _folder: recorder.MIN_FREE_TO_START + need + 1)
+    assert set_video.start(folder, source.name, None, "/bin/true", None)["state"] == "running"
+
+
+def test_partial_videos_a_killed_backend_left_are_cleared(tmp_path, monkeypatch):
+    folder = tmp_path / "out"
+    source = _fake_wav(folder, "CrateMind-recording-2026-12-03_22-00.wav", 60, None)
+    old = time.time() - set_video.STALL_S - 60
+    stale = [folder / "CrateMind-recording-2026-12-03_22-00-youtube.part.mp4",
+             folder / "CrateMind-recording-2026-11-01_20-00-2-youtube-3.part.mp4"]
+    fresh = folder / "CrateMind-recording-2026-11-02_20-00-youtube.part.mp4"  # maybe another app's render: kept
+    others = [folder / "my-youtube.part.mp4", folder / "CrateMind-recording-2026-11-03_20-00-youtube.mp4"]
+    for path in [*stale, fresh, *others]:
+        path.write_bytes(b"x")
+    for path in [*stale, *others]:
+        os.utime(path, (old, old))
+    _fake_render(monkeypatch, "echo out_time_us=1000000; exec sleep 30")
+    started = set_video.start(folder, source.name, None, "/bin/true", None)
+    assert started["output"] == "CrateMind-recording-2026-12-03_22-00-youtube.mp4"  # its name is free again
+    assert not any(path.exists() for path in stale)
+    assert fresh.exists() and all(path.exists() for path in others)
+
+
+def test_the_waveform_is_not_drawn_while_a_set_records(client, tmp_path, monkeypatch):
+    """Decoding an older recording whole during a live set leads nowhere: the video would be refused anyway."""
+    folder = tmp_path / "out"
+    source = _fake_wav(folder, "CrateMind-recording-2026-12-03_23-00.wav", 60, None)
+
+    def no_ffmpeg(*args, **kwargs):
+        raise AssertionError("ffmpeg must not run while a set records")
+
+    recorder.start(iter([folder / "CrateMind-recording-2026-12-04_00-00.wav"]), 48000)
+    monkeypatch.setattr(set_video.subprocess, "Popen", no_ffmpeg)
+    response = client.get(f"/api/recordings/files/{source.name}/waveform")
+    assert response.status_code == 409 and response.json()["detail"] == set_video.RECORDING
+
+
+def test_the_route_stops_a_running_render(client, tmp_path, monkeypatch):
+    folder = tmp_path / "out"
+    source = _fake_wav(folder, "CrateMind-recording-2026-12-04_01-00.wav", 600, None)
+    _fake_render(monkeypatch, "echo out_time_us=1000000; : > '{target}'; exec sleep 30")
+    assert client.post(f"/api/recordings/files/{source.name}/video", content=b"").json()["state"] == "running"
+    deadline = time.monotonic() + 10
+    while not list(folder.glob("*.part.mp4")) and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert list(folder.glob("*.part.mp4"))
+    stopped = client.delete("/api/recordings/video")
+    assert stopped.status_code == 200 and stopped.json()["state"] == "stopped"
+    assert not set_video.rendering() and not list(folder.glob("*.mp4"))
