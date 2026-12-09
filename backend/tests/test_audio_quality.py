@@ -217,7 +217,7 @@ def measured(monkeypatch):
         return {"claim": _claim(kbps=320), "measurement": _found(16_538)}
 
     monkeypatch.setattr(aa.audio_quality, "measure", fake)
-    for name in ("_grid_targets", "_key_targets", "_loudness_targets"):
+    for name in ("_grid_targets", "_key_targets", "_loudness_targets", "_sound_targets"):
         monkeypatch.setattr(aa, name, lambda *a, **k: [])
     monkeypatch.setattr(aa, "analyze_file", lambda path, **_: pytest.fail("first pass ran"))
     return calls

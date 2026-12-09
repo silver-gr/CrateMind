@@ -24,6 +24,7 @@ from ..models import (
     TrackCue,
     TrackDJProfile,
     TrackDownbeat,
+    TrackSound,
     TrackSoundCloudMatch,
     TrackStructure,
     TrackTag,
@@ -403,6 +404,45 @@ def get_grid_measured(track_id: int, session: Session = Depends(get_session)):
     row = session.exec(select(TrackBeatgrid.id).where(
         TrackBeatgrid.track_id == track_id, TrackBeatgrid.source == beatgrid_detect.SOURCE)).first()
     return {"measured": row is not None}
+
+
+@router.get("/{track_id}/similar")
+def get_similar(track_id: int, limit: int = Query(12, ge=1, le=50), session: Session = Depends(get_session)):
+    """«Παρόμοιος ήχος»: the present tracks whose sound (timbre and groove) is nearest to this one's, nearest first
+    (services/sound_similarity.py). Read-only. `measured` is false while the track has no sound vector to compare;
+    `unmeasurable` is true when the analysis measured it and found nothing to measure (silence, under 8 s), which no
+    further run changes; `missing` is true when the track's file is missing (the analysis never reads it, so a run
+    cannot help); `library_measured` counts the tracks that can be compared."""
+    from ..services import sound_features, sound_similarity
+    from ..services.recommender import artist_genre, shown_key, track_style
+
+    seed = _cue_track(session, track_id)
+    space = sound_similarity.space(session)          # one snapshot for the list and the count
+    found = sound_similarity.neighbours(session, track_id, limit=limit, sp=space)
+    unmeasurable = found is None and session.exec(select(TrackSound.id).where(
+        TrackSound.track_id == track_id, TrackSound.method == sound_features.METHOD,
+        TrackSound.vector.is_(None))).first() is not None
+    items = []
+    for near in found or []:
+        track = session.get(Track, near["track_id"])
+        if track is None:
+            continue
+        prof = session.get(TrackDJProfile, track.id)
+        items.append({
+            **near,
+            "artist": track.artist,
+            "title": track.title,
+            "file_name": track.file_name,
+            "bpm": effective_bpm(track),
+            "key": effective_key(track),
+            "key_uncertain": shown_key(track).uncertain,
+            "style": track_style(track, prof, artist_genre(session, track)),
+            "personal_status": prof.personal_status if prof else "unknown",
+        })
+    from ..services.canonical_library import overlay
+    overlay(items, session)
+    return {"track_id": track_id, "measured": found is not None, "unmeasurable": unmeasurable,
+            "missing": bool(seed.missing), "library_measured": 0 if space is None else len(space.ids), "items": items}
 
 
 class BpmOctave(BaseModel):

@@ -34,12 +34,14 @@ import { DeckMatchFabs, FAB, FAB_PLAIN } from "../components/library/DeckMatchFa
 import { NamesQuickFilters } from "../components/NamesQuickFilters";
 import { TagCloudBody, useTagList } from "../components/TagCloudBody";
 import FlowFinderPanel from "../components/FlowFinderPanel";
+import SimilarSoundPanel from "../components/SimilarSoundPanel";
+import { SIMILAR_TITLE } from "../lib/similarSound";
 import { api } from "../lib/api";
 import { useSetTrackAddition } from "../lib/useSetTrackAddition";
 import { hasProviderWorkflows, useCapabilities } from "../lib/capabilities";
 import { isTypingTarget } from "../lib/keyboardGuard";
 import { useBrowseList } from "../lib/browseTarget";
-import { Archive, BarChart3, Calendar, CircleDot, Flame, Folder, Gauge, Hash, KeyRound, Layers, List, ListFilter, ListMusic, Music2, Search, Tags, Waypoints, Workflow, Wrench, X } from "../lib/icons";
+import { Archive, BarChart3, Calendar, CircleDot, Ear, Flame, Folder, Gauge, Hash, KeyRound, Layers, List, ListFilter, ListMusic, Music2, Search, Tags, Waypoints, Workflow, Wrench, X } from "../lib/icons";
 import { FADE_IN } from "../lib/fadeIn";
 import { Tip } from "../components/ui/tooltip";
 import { usePlayer, type DeckId } from "../lib/player";
@@ -136,7 +138,7 @@ export default function Library() {
     const initial = params.get("tab");
     return initial === "crates" || initial === "sets" ? initial : "track";
   });
-  const [drawer, setDrawer] = useState<"tags" | "flow" | null>(null);
+  const [drawer, setDrawer] = useState<"tags" | "flow" | "sound" | null>(null);
   const [crateRevision, setCrateRevision] = useState(0);
   // «Ομαδοποίηση»: the persisted choice; a failed first crate fetch falls back to «Καμία» here only.
   const [storedGroupBy, setStoredGroupBy] = usePref("libraryGroupBy");
@@ -152,6 +154,7 @@ export default function Library() {
   const hasMembership = useRef(false);
   const tagsButtonRef = useRef<HTMLButtonElement>(null);
   const flowButtonRef = useRef<HTMLButtonElement>(null);
+  const soundButtonRef = useRef<HTMLButtonElement>(null);
   const { facets } = useFacets();
   // A return to the blank list shows the cached rows at once; the mount effect refreshes them in the background.
   const [tracks, setTracks] = useState<Track[]>(() => blankList(appliedQuery)?.rows ?? []);
@@ -812,7 +815,7 @@ export default function Library() {
   const historyMenu = useMemo(() => mapMenu(trackMenu, (track: Track): TrackMenuSubject => ({ kind: "ref", id: track.id })), [trackMenu]);
 
   const chips = query.trim() ? parseQueryChips(query, facets) : [];
-  const toggleDrawer = (next: "tags" | "flow") => setDrawer(current => (current === next ? null : next));
+  const toggleDrawer = (next: "tags" | "flow" | "sound") => setDrawer(current => (current === next ? null : next));
 
   /* «Ομαδοποίηση» stands in the table's header row, beside the column controls and apart from them (the owner,
      2026-12-04; in the toolbar's second row before): shown with them while the header row is hovered, and always, in
@@ -1174,6 +1177,7 @@ export default function Library() {
                   onLoadDeck={(deck) => loadOnDeck(deck, selected.track)}
                   onReviewSoundCloud={providerWorkflows ? () => setSoundCloudReviewOpen(true) : undefined}
                   flowFinder={isDj ? { open: drawer === "flow", controls: "library-flow-drawer", onToggle: () => toggleDrawer("flow"), buttonRef: flowButtonRef } : undefined}
+                  similarSound={{ open: drawer === "sound", controls: "library-sound-drawer", onToggle: () => toggleDrawer("sound"), buttonRef: soundButtonRef }}
                 />
               ) : selectionLoading ? (
                 <GlassPanel className="p-4"><p role="status" className="py-6 text-center text-sm text-cm-muted">Φόρτωση track…</p></GlassPanel>
@@ -1244,6 +1248,20 @@ export default function Library() {
           </LibraryDrawer>
         </>
       )}
+      <LibraryDrawer
+        open={drawer === "sound"}
+        id="library-sound-drawer"
+        title={SIMILAR_TITLE}
+        icon={Ear}
+        width={`min(${rightPanelWidth}px, calc(100% - 48px))`}
+        onClose={() => setDrawer(null)}
+        returnFocus={() => soundButtonRef.current}
+        fallbackFocus={() => inspectorRef.current}
+      >
+        <SimilarSoundPanel seed={selected?.track ?? null} onOpen={selectFromUser}
+          onDeck={(deck, id) => { api.getTrack(id).then(d => loadOnDeck(deck, d.track)).catch(() => toast.error("Το κομμάτι δεν φορτώθηκε")); }}
+          onPlay={id => { api.getTrack(id).then(d => play(d.track)).catch(() => toast.error("Αδυναμία αναπαραγωγής")); }} />
+      </LibraryDrawer>
       </div>
       <Dialog open={nameDialog !== null} onOpenChange={open => { if (!open && !savingName) setNameDialog(null); }}>
         <DialogContent aria-describedby={undefined}>

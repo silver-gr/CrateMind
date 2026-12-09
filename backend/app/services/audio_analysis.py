@@ -48,8 +48,16 @@ except Exception as exc:  # pragma: no cover
     if get_settings().essentia_enabled:
         logger.error("essentia_import_failed error=%s", _ESSENTIA_IMPORT_ERROR)
 
-from ..models import Job, Track, TrackBeatgrid, TrackStructure
-from . import audio_quality, beatgrid_detect, key_detect, mp3_timing, playback_loudness, track_structure
+from ..models import Job, Track, TrackBeatgrid, TrackSound, TrackStructure
+from . import (
+    audio_quality,
+    beatgrid_detect,
+    key_detect,
+    mp3_timing,
+    playback_loudness,
+    sound_features,
+    track_structure,
+)
 from .analysis_pending import unscored_grid as _unscored_grid  # one definition: the Library's count reads it too
 from .bpm_consensus import (  # noqa: F401  re-exported for existing callers
     HALF_TEMPO_THRESHOLD,
@@ -951,6 +959,99 @@ def detect_grids(session, track_ids: list[int], *, force: bool = False, job=None
     return {"grids": made, "grids_failed": failed, "structures": structures, "structures_failed": structures_failed}
 
 
+def sound_vector_for(path: str, duration: Optional[float], bpm: Optional[float]) -> Optional[np.ndarray]:
+    """One file's sound vector from its excerpts (one read-only decode each). Runs on a pool thread.
+    None: the file decoded but held nothing to measure (silence, too short). An excerpt that cannot be read (a stored
+    length that is wrong, a VBR file without its header, no length at all) is left out; when no excerpt gave enough
+    audio, the track is read once from its start, as estimate_file_bpm falls back to its intro. Only when that read
+    fails too does the error stand (nothing is stored, and the next run tries again)."""
+    excerpts, failed = [], None
+    starts = sound_features.excerpt_starts(duration)
+    for start, seconds in starts:
+        try:
+            excerpts.append(decode_audio(path, start=start, seconds=seconds))
+        except (RuntimeError, subprocess.TimeoutExpired) as exc:
+            failed = exc
+    enough = any(audio.size >= sound_features.MIN_SECONDS * sound_features.SAMPLE_RATE for audio in excerpts)
+    if not enough and starts[0][0] > 0:
+        excerpts = [decode_audio(path, start=0, seconds=sound_features.EXCERPT_SECONDS * 1.5)]
+    elif not excerpts and failed is not None:
+        raise failed                                    # the read from the start failed: tried again next run
+    try:
+        return sound_features.track_vector(excerpts, bpm)
+    except ValueError:
+        return None
+
+
+def _sound_targets(session, *, force: bool, track_ids: list[int] | None, limit: int | None) -> list[int]:
+    """Tracks without a sound vector of the current method, and tracks whose stored groove was folded with a BPM
+    that no longer fits theirs (`sound_features.groove_stale`: a BPM gained, or an octave fixed since); every
+    selected track when forced. Its own selection, like the loudness phase, so a backlog never re-runs BPM, key or
+    providers."""
+    stmt = select(Track.id).where(Track.missing == False)  # noqa: E712
+    if track_ids is not None:
+        stmt = stmt.where(ids_in(Track.id, track_ids))
+    if not force:
+        current = select(TrackSound.track_id).where(TrackSound.method == sound_features.METHOD)
+        stmt = stmt.where(Track.id.not_in(current))
+    found = set(session.exec(stmt).all())
+    if not force:
+        kept = select(Track, TrackSound.bpm).join(TrackSound, TrackSound.track_id == Track.id).where(
+            Track.missing == False, TrackSound.method == sound_features.METHOD,  # noqa: E712
+            TrackSound.vector.is_not(None))
+        if track_ids is not None:
+            kept = kept.where(ids_in(Track.id, track_ids))
+        found |= {t.id for t, folded in session.exec(kept).all()
+                  if sound_features.groove_stale(folded, effective_bpm(t))}
+    ordered = sorted(found)
+    return ordered if limit is None else ordered[:limit]
+
+
+def detect_sounds(session, track_ids: list[int], *, job=None, done: int = 0) -> dict:
+    """Measure and store the sound vector of `track_ids` (ffmpeg only reads the files). Writes only
+    track_sounds rows. A file that fails to decode stores nothing and is tried again next run."""
+    measured = failed = 0
+    if not track_ids or stop_requested():
+        return {"sounds": 0, "sounds_failed": 0}
+    tracks = {t.id: t for t in session.exec(select(Track).where(ids_in(Track.id, track_ids))).all()}
+    after_decks = _after_decks(session, job)
+    with _pool() as ex:
+        futures, paths, bpms = {}, {}, {}
+        for t in tracks.values():
+            if (path := _source_path(t)) is None:
+                done += 1                                   # its folder is switched off or away: left as it is
+                continue
+            paths[t.id], bpms[t.id] = path, effective_bpm(t)
+            futures[ex.submit(after_decks(sound_vector_for), path, t.duration, bpms[t.id])] = t.id
+        if job is not None:                                 # the skipped tracks are done already
+            job.processed = done
+            session.add(job)
+            session.commit()
+        for count, finished in enumerate(_completed(futures), start=1):
+            child_diagnostics.progress()
+            track_id = futures[finished]
+            try:
+                vector = finished.result()
+            except Exception as exc:  # noqa: BLE001  one bad file never stops the run
+                logger.warning("sound_failed track_id=%s error=%s", track_id, exc)
+                _note_gone(track_id, paths.get(track_id))
+                failed += 1
+            else:
+                row = session.exec(select(TrackSound).where(TrackSound.track_id == track_id)).first()
+                row = row or TrackSound(track_id=track_id, method=sound_features.METHOD)
+                row.method = sound_features.METHOD
+                row.vector = None if vector is None else sound_features.to_bytes(vector)
+                row.bpm = sound_features.groove_bpm(bpms[track_id])   # what the groove was folded with
+                row.created_at = datetime.now(UTC)
+                session.add(row)
+                measured += 1
+            if job is not None:
+                job.processed = done + count
+                session.add(job)
+            session.commit()
+    return {"sounds": measured, "sounds_failed": failed}
+
+
 def _key_targets(session, *, skip: set[int], track_ids: list[int] | None, limit: int | None) -> list[int]:
     """Tracks whose key came from an older key method (or none recorded): the key phase re-keys them
     without running BPM or providers again. `skip`: tracks this run's first pass analyses anyway (it
@@ -1245,8 +1346,10 @@ def analyze_all(
     key_ids = _key_targets(session, skip=first_pass, track_ids=track_ids, limit=limit)
     loudness_ids = _loudness_targets(session, force=force, track_ids=track_ids, limit=limit)
     quality_ids = _quality_targets(session, force=force, track_ids=track_ids, limit=limit)
+    sound_ids = _sound_targets(session, force=force, track_ids=track_ids, limit=limit)
     if job is not None:
-        job.total = len(tracks) + len(grid_ids) + len(key_ids) + len(loudness_ids) + len(quality_ids)
+        job.total = (len(tracks) + len(grid_ids) + len(key_ids) + len(loudness_ids) + len(quality_ids)
+                     + len(sound_ids))
         session.add(job)
         session.commit()
 
@@ -1558,6 +1661,9 @@ def analyze_all(
                                done=len(locally_processed) + len(grid_ids) + len(key_ids))
     quality = detect_quality(session, quality_ids, job=job,
                              done=len(locally_processed) + len(grid_ids) + len(key_ids) + len(loudness_ids))
+    sounds = detect_sounds(session, sound_ids, job=job,
+                           done=len(locally_processed) + len(grid_ids) + len(key_ids) + len(loudness_ids)
+                           + len(quality_ids))
 
     disagreements = sum(t.bpm_disagreement is True for t in tracks)
     consensus = sum(t.bpm_consensus is not None for t in tracks)
@@ -1567,6 +1673,7 @@ def analyze_all(
         **keys,
         **loudness,
         **quality,
+        **sounds,
         "analyzed": analyzed,
         "failed": failed,
         "validated": validated,

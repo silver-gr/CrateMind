@@ -473,6 +473,7 @@ def _change_summary(local_backup: Path | None, incoming_backup: Path) -> tuple[d
               "track_beatgrids": "Beatgrids",
               "track_downbeats": "Downbeat των tracks",
               "track_structures": "Δομή των tracks",
+              "track_sounds": "Ήχος των tracks",
               "tag_writes": "Εγγραφές tags σε αρχεία",
               "name_decisions": "Αποφάσεις ονομάτων",
               "facets": "Λεξιλόγια"}

@@ -233,6 +233,25 @@ class TrackStructure(SQLModel, table=True):
     created_at: datetime = Field(default_factory=_now)
 
 
+class TrackSound(SQLModel, table=True):
+    """A track's sound (timbre and groove) as services/sound_features.py measured it, for «Παρόμοιος ήχος»
+    (CrateMind-owned and derived: the analysis measures it again from the audio). `vector` is float32 bytes in
+    the layout of `method`; None records a file that decoded but had nothing to measure, so it is not read again."""
+
+    __tablename__ = "track_sounds"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    track_id: int = Field(
+        sa_column=Column(Integer, ForeignKey("tracks.id", ondelete="CASCADE"), nullable=False, unique=True)
+    )
+    method: str
+    vector: Optional[bytes] = Field(default=None, sa_column=Column(LargeBinary, nullable=True))
+    # The BPM the groove was folded with (sound_features.groove_bpm; None: no groove). A track whose BPM no longer
+    # fits it (`groove_stale`: a BPM gained, an octave fixed) is measured again by the next only-new run.
+    bpm: Optional[float] = None
+    created_at: datetime = Field(default_factory=_now)
+
+
 class ArtistProfile(SQLModel, table=True):
     __tablename__ = "artist_profiles"
 

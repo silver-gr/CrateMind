@@ -72,6 +72,7 @@ RULES: dict[tuple[str, str], str] = {
     ("fingerprints", "track_id"): "drop",
     ("track_beatgrids", "track_id"): "drop",
     ("track_structures", "track_id"): "drop",
+    ("track_sounds", "track_id"): "drop",
     ("track_names", "track_id"): "drop",
     ("tag_writes", "track_id"): "unlink",
 }

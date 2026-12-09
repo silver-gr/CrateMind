@@ -11,6 +11,7 @@ missing rating is not a penalty.
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Optional
@@ -224,6 +225,47 @@ BRIDGE_ROLE_BONUS = 6.0
 # status. Not measurable: no past set records the direction the DJ wanted, so the eval never sends one
 # (2026-11-30: its ranks are byte-identical with and without this term). A first value, judged in use.
 RESET_ROLE_BONUS = 4.0
+
+
+# «Παρόμοιος ήχος» as a rank term, in a bridge only: points per standard deviation by which a candidate's sound
+# (sound_similarity.py; the mean of its similarity to A and to B) is nearer than the other candidates'. Rank only,
+# not the match. It acts only when A, B and the candidate all have a sound vector, so a library without vectors, a
+# seed without one and every next-track request score exactly as before; 0 turns it off. Measured 2026-12-09 on a
+# copy of a backup (717 next pairs, 706 bridge triples of 10 sets; .omc/research/night-2026-12-09/sounds-like):
+# similarity alone ranks the real next track far below the scorer (next hit@96 7% against 32%); as a term it moved
+# next-track requests within noise at every weight tried (0.1-12; MRR change CI spans zero), so it is not used there,
+# and raised the bridge MRR at every weight. At 0.75, through eval.py: bridge hit@12 9.8 -> 10.1%, hit@48 18.8 ->
+# 19.7%, hit@96 27.8 -> 27.5%, MRR 0.0379 -> 0.0441 (change +0.0062, bootstrap 95% CI +0.0020..+0.0111; 9 of the 10
+# sets gain); next-track ranks byte-identical.
+SOUND_WEIGHT = 0.75
+SOUND_Z_CAP = 3.0          # a candidate's distance from the others' mean counts up to this many deviations
+SOUND_REASON_Z = 1.5       # nearer than this (or farther than minus this) and the card says so
+
+
+def sound_terms(session: Session, ctx: Context, track_ids: list[int]) -> dict[int, float]:
+    """track id -> the candidate's sound score in deviations, capped (empty when the term cannot act)."""
+    seeds = [i for i in (ctx.after_track_id, ctx.before_track_id) if i is not None]
+    if not SOUND_WEIGHT or len(seeds) < 2:  # a bridge only: A and B
+        return {}
+    from . import sound_similarity
+
+    space = sound_similarity.space(session)
+    if space is None:
+        return {}
+    found = [sound_similarity.similarities(space, seed) for seed in seeds]
+    if any(sims is None for sims in found):
+        return {}
+    whole = sum(sims[0] for sims in found) / len(found)
+    # A value that is not finite never scores (sound_features.from_bytes already leaves such vectors out).
+    rows = [(tid, space.row[tid]) for tid in track_ids if tid in space.row and math.isfinite(float(whole[space.row[tid]]))]
+    if len(rows) < 2:
+        return {}
+    values = [float(whole[i]) for _, i in rows]
+    mean = sum(values) / len(values)
+    spread = (sum((v - mean) ** 2 for v in values) / len(values)) ** 0.5
+    if not math.isfinite(spread) or spread <= 1e-9:
+        return {}
+    return {tid: max(-SOUND_Z_CAP, min(SOUND_Z_CAP, (v - mean) / spread)) for (tid, _), v in zip(rows, values)}
 
 
 def _roles(value: Optional[str]) -> set[str]:
@@ -557,7 +599,7 @@ def recommend(session: Session, ctx: Context, limit: int = 20) -> list[dict]:
     excluded = set(ctx.exclude_ids) | {i for i in (ctx.after_track_id, ctx.before_track_id) if i is not None}
     excluded_groups = set().union(*(groups.get(i, set()) for i in excluded))
 
-    results: list[dict] = []
+    candidates = []
     for track, prof, genre in rows:
         if track.id in excluded or groups.get(track.id, set()) & excluded_groups:
             continue
@@ -566,8 +608,20 @@ def recommend(session: Session, ctx: Context, limit: int = 20) -> list[dict]:
             continue
         if ctx.approved_only and status not in ("approved", "weapon"):
             continue
+        candidates.append((track, prof, genre, status))
+    sound = sound_terms(session, ctx, [track.id for track, *_ in candidates])
+
+    results: list[dict] = []
+    for track, prof, genre, status in candidates:
         style = track_style(track, prof, genre)
         score, reasons, match, tempo_dist = _score(track, prof, ctx, style)
+        z = sound.get(track.id)
+        if z is not None:
+            score += SOUND_WEIGHT * z
+            if z >= SOUND_REASON_Z:
+                reasons.append("+ similar sound")
+            elif z <= -SOUND_REASON_Z:
+                reasons.append("- different sound")
 
         # transition memory: did you note these pairings worked before?
         note_a = from_a.get(track.id)

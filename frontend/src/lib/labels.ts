@@ -210,6 +210,9 @@ export function translateRecommendationReason(reason: string): string {
     .replace(/^darkness step ([1-5])->([1-5])$/i, (_, from: string, to: string) =>
       `άλμα σκοτεινότητας: ${BANDS.darkness[Number(from) - 1].name} → ${BANDS.darkness[Number(to) - 1].name}`)
     .replace(/^role match: (.+)$/i, "ταιριαστός ρόλος: $1")
+    // «Παρόμοιος ήχος» (recommender.py SOUND_WEIGHT): the candidate's sound is far nearer, or far farther, than the others'.
+    .replace(/^similar sound$/i, "παρόμοιος ήχος")
+    .replace(/^different sound$/i, "διαφορετικός ήχος")
     .replace(/^weapon$/i, "banger")
     .replace(/^approved$/i, "εγκεκριμένο")
     .replace(/^testing$/i, "δοκιμή")
@@ -418,13 +421,17 @@ export function translateJobMessage(message: string): string {
   // Scan warnings follow the counts as "; <warning>" parts; the anchored summaries below read the counts without them.
   const cut = message.indexOf("; ");
   if (cut > 0) return translateJobMessage(message.slice(0, cut)) + translateJobMessage(message.slice(cut));
-  // A run that built beatgrids or track structures, re-analysed keys or measured loudness appends ", beatgrids N", ", structures N",
-  // ", keys N" and ", loudness N", then ", phase failures N"; the summaries below are anchored, so they are set aside first.
+  // A run that built beatgrids or track structures, re-analysed keys, measured loudness or sound vectors appends ", beatgrids N",
+  // ", structures N", ", keys N", ", loudness N" and ", sounds N", then ", phase failures N"; the summaries below are anchored,
+  // so they are set aside first.
   // A scan that fingerprinted the tracks it added ends its counts with ", fingerprints N" (jobs/worker.py _fingerprint_note).
   const fingerprints = /, fingerprints (\d+)$/i.exec(message);
   if (fingerprints) return `${translateJobMessage(message.slice(0, fingerprints.index))}, Fingerprints: ${fingerprints[1]}`;
   const phaseFailures = /, phase failures (\d+)$/i.exec(message);
-  if (phaseFailures) return `${translateJobMessage(message.slice(0, phaseFailures.index))}, Αποτυχίες σε beatgrid/key/LUFS/ποιότητα: ${phaseFailures[1]}`;
+  if (phaseFailures) return `${translateJobMessage(message.slice(0, phaseFailures.index))}, Αποτυχίες σε beatgrid/key/LUFS/ποιότητα/ήχο: ${phaseFailures[1]}`;
+  // The sound-vector phase («Παρόμοιος ήχος») is the last one: ", sounds N".
+  const sounds = /, sounds (\d+)$/i.exec(message);
+  if (sounds) return `${translateJobMessage(message.slice(0, sounds.index))}, Ανάλυση ήχου: ${sounds[1]}`;
   // The file-quality phase (services/audio_quality.py) comes after the loudness one: ", quality N".
   const quality = /, quality (\d+)$/i.exec(message);
   if (quality) return `${translateJobMessage(message.slice(0, quality.index))}, Έλεγχος ποιότητας: ${quality[1]}`;

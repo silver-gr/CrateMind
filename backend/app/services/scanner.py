@@ -24,7 +24,7 @@ from sqlalchemy import text
 from sqlmodel import Session, select
 
 from ..db import reindex_track
-from ..models import Job, NameDecision, Track
+from ..models import Job, NameDecision, Track, TrackSound
 from . import audit, ffprobe_reader, hashing, metadata_reader, playback_loudness, scan_skips
 from .artist_normalizer import normalize_primary_artist_name
 from .identity_matching import CandidateIndex, normalized_item, score_candidate
@@ -363,9 +363,11 @@ def _refresh_track(
         before = existing.duration
         _apply_columns(existing, record, _FILE_COLUMNS)
         # Tag edits change size/mtime but never the duration: a new duration means new audio,
-        # so its stored loudness (Auto Gain's gain and peak cap) no longer applies.
+        # so its stored loudness (Auto Gain's gain and peak cap) and its sound («Παρόμοιος ήχος») no longer apply.
         if before is not None and existing.duration is not None and abs(before - existing.duration) > 0.5:
             playback_loudness.clear(existing)
+            for sound in session.exec(select(TrackSound).where(TrackSound.track_id == existing.id)).all():
+                session.delete(sound)
         # File quality is measured from these bytes: any change (a better copy put in the same place) measures it
         # again with the next analysis, and the old verdict is not shown meanwhile.
         _forget_quality(existing)

@@ -38,6 +38,7 @@ def grid_calls(monkeypatch):
     monkeypatch.setattr(aa, "_grid_for", fake)
     monkeypatch.setattr(aa, "_structure_for", lambda *a: pytest.fail("a track without a current grid gets both at once"))
     monkeypatch.setattr(aa, "analyze_file", lambda path, **_: aa.AnalysisResult(bpm=140.0, key="A minor"))
+    monkeypatch.setattr(aa, "_sound_targets", lambda *a, **k: [])          # the sound phase has its own tests
     return calls
 
 
@@ -154,6 +155,7 @@ def test_a_stored_grid_only_gets_its_structure(db, monkeypatch):
     """The backlog: grids from before structures existed are read, not measured again or rewritten."""
     monkeypatch.setattr(aa, "analyze_file", lambda path, **_: aa.AnalysisResult(bpm=140.0, key="A minor"))
     monkeypatch.setattr(aa, "_grid_for", lambda *a: pytest.fail("the grid is current"))
+    monkeypatch.setattr(aa, "_sound_targets", lambda *a, **k: [])
     calls = []
 
     def structure_for(path, bpm, anchor_s, beats, confidence, downbeat, track_bpm):
@@ -323,6 +325,7 @@ def test_pressing_half_or_double_re_reads_the_structure_only(db, monkeypatch):
 
     monkeypatch.setattr(aa, "analyze_file", lambda path, **_: aa.AnalysisResult(bpm=140.0, key="A minor"))
     monkeypatch.setattr(aa, "_grid_for", lambda *a: pytest.fail("the grid is current"))
+    monkeypatch.setattr(aa, "_sound_targets", lambda *a, **k: [])
     calls = []
 
     def structure_for(path, bpm, anchor_s, beats, confidence, downbeat, track_bpm):
