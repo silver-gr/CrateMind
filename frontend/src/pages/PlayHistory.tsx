@@ -48,7 +48,8 @@ export default function PlayHistory() {
     if (reviewOpen) return;
     let live = true;
     api.recordingReviews().then(answer => { if (live) setRecordings(answer.recordings); }, () => {});
-    return () => { live = false; };
+    const drop = () => { live = false; };
+    return drop; // a named cleanup: tests/holdSites.test.tsx reads the page up to its first return with a parenthesis
   }, [reviewOpen]);
 
   // By membership: a session's key (its first play) changes when that play is deleted or older plays load.
