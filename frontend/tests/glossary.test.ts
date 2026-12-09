@@ -5,6 +5,8 @@ import { MAX_TEMPO_DEVIATION, STRETCH_WARN } from "../src/lib/transitions/planne
 import { NEXT_PART_SOON_BARS } from "../src/lib/deckFacts";
 import { PEAK_HOLD_MS } from "../src/lib/masterMeter";
 import { KEY_SHIFT_MAX, shiftCamelot, shiftedCode } from "../src/lib/keyShift";
+import { PHRASE_FALLBACK_BARS } from "../src/lib/phraseSync";
+import { QUEUE_MAX } from "../src/lib/preTrigger";
 import { readFileSync } from "node:fs";
 import { NAME_STATUSES, NAME_STATUS_COUNT_LABEL, NAMES_TOKENS, UNKNOWN_ARTIST } from "../src/lib/namesLabels";
 import { SETTINGS_ANCHORS, SETTINGS_SECTIONS } from "../src/lib/settingsSections";
@@ -150,7 +152,7 @@ describe("glossary", () => {
 
   test("the requested terms are all there", () => {
     for (const id of ["db", "peak", "clipping", "headroom", "lufs", "gain-trim", "auto-gain", "limiter", "safety-limiter", "maximizer",
-      "eq", "filter", "crossfader", "bpm", "beatgrid", "phrase", "key", "sync", "quantize", "loop", "hot-cue", "stretch", "key-shift", "echo-out", "fingerprint"]) {
+      "eq", "filter", "crossfader", "bpm", "beatgrid", "phrase", "key", "sync", "quantize", "loop", "hot-cue", "stretch", "key-shift", "phrase-sync", "section-end", "echo-out", "fingerprint"]) {
       expect(byId(id)).toBeDefined();
     }
   });
@@ -193,6 +195,10 @@ describe("glossary", () => {
     expect((shiftCamelot({ n: 1, side: "A" }, 1).n - 1)).toBe(7);
     expect(text("key-shift")).toContain("επτά θέσεις στον τροχό Camelot");
     expect(text("key-shift")).toContain(`το 5A με +1 γίνεται ${shiftedCode("5A", 1)}`);
+    // «Sync φράσης» (lib/phraseSync.ts): the phrase length without a sure structure; «Ενέργειες στο τέλος του μέρους»
+    // (lib/preTrigger.ts): how many actions a deck's queue holds.
+    expect(text("phrase-sync")).toContain(`φράσεις των ${PHRASE_FALLBACK_BARS} bars`);
+    expect(text("section-end")).toContain(`έως ${QUEUE_MAX} ενέργειες`);
   });
 
   test("«εκτός master» names the way out the REC refusal gives", () => {

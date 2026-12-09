@@ -268,3 +268,13 @@ describe("the Settings card", () => {
     expect(matchSettingsAnchor("system", "osc")?.id).toBe("osc-out");
   });
 });
+
+describe("the privacy pages", () => {
+  test("both name «Έξοδος OSC» and its one destination, 127.0.0.1", () => {
+    for (const path of ["../../docs/PRIVACY.md", "../../docs/PRIVACY.en.md"]) {
+      const page = read(path);
+      expect(page).toContain("«Έξοδος OSC»");
+      expect(page).toContain("127.0.0.1");
+    }
+  });
+});

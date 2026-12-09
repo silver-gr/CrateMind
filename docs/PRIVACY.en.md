@@ -25,6 +25,8 @@ A recording's «Πακέτο για YouTube» (YouTube package: the tracklist wi
 
 **Now playing for streams: nothing leaves.** The switch in «Ρυθμίσεις» › «Σύστημα» › «Now playing για streams» (Now playing for streams; off by default) writes the artist, title, BPM, key, deck and start time of the track being heard into two files in the export folder (`now-playing.txt`, `now-playing.json`). The app sends them nowhere; they are read by whatever program on your computer you point at them (OBS, for example), and what that program does with them is up to it.
 
+**OSC output: nothing leaves the computer.** The switch in «Ρυθμίσεις» › «Σύστημα» › «Έξοδος OSC» (OSC output; off by default) sends the state of the two decks (title, artist, BPM, key, whether it plays, position, length, beat, the part of the track, level on the master, loop) as OSC messages over UDP to the address 127.0.0.1, that is, only to the same computer, on the port you set. The app sends them to no other address; they are read by whatever program on your computer listens on that port, and what that program does with them is up to it.
+
 ## Log files
 
 The log files stay in the `logs` folder of the data folder and are not sent anywhere. If you attach them to a problem report, look at them first: they may contain file paths from your computer.
