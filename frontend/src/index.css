@@ -961,6 +961,21 @@ body {
   from { opacity: 0; }
 }
 .cm-rail-in { animation: cm-rail-in var(--cm-dur-fast) var(--ease-out) both; }
+/* «Οπτικά» (components/visuals/VisualsMode.tsx): a new track's name rises in, stays, and fades over the last 18% of its
+   5 s (TRACK_NAME_MS); under reduced motion it simply shows and goes. While the mode is open, nothing of the app shows over
+   it: the toasts wait hidden (they are the app's, not the screen's). */
+@keyframes cm-visuals-name {
+  0% { opacity: 0; translate: 0 10px; }
+  8% { opacity: 1; translate: 0 0; }
+  82% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.cm-visuals-name { animation: cm-visuals-name 5000ms var(--ease-out) both; }
+@media (prefers-reduced-motion: reduce) { .cm-visuals-name { animation: none; } }
+:root[data-reduce-motion] .cm-visuals-name { animation: none; }
+:root[data-visuals] [data-sonner-toaster] { display: none !important; }
+/* Windows' own caption buttons stand over everything (WindowControls.tsx) and cannot be pressed under the mode. */
+:root[data-visuals] [data-window-controls] { display: none !important; }
 
 /* ── Reduced motion: kill all the pure-CSS motion + shadcn/Radix overlay anims ── */
 @media (prefers-reduced-motion: reduce) {

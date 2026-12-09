@@ -31,7 +31,8 @@ describe("Quiet Void, the still CSS background, is the default", () => {
     expect(shell).toContain('const SoftAurora = lazy(() => import("../SoftAurora"));');
     expect(shell).toContain('const Balatro = lazy(() => import("../backgrounds/Balatro"));');
     // Quiet Void is drawn before the reduced-motion and hidden-page fallbacks are even considered.
-    expect(shell).toContain('{isQuiet(background) ? <QuietBackground drift={background === "quiet-drift" && !reduce} paused={!visible} />');
+    // (Paused too while «Οπτικά» covers the window.)
+    expect(shell).toContain('{isQuiet(background) ? <QuietBackground drift={background === "quiet-drift" && !reduce} paused={!visible || covered} />');
     expect(shell).toMatch(/default: return <Grainient colors=\{\["#090a20", "#4a1fb5", "#00d8f0", "#e6fcb8"\]\}/);
     expect(shell).toMatch(/case "balatro": return <Balatro /);
   });

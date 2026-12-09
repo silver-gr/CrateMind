@@ -13,6 +13,7 @@ import { cn } from "../../lib/cn";
 import MetallicPaint from "../ui/MetallicPaint";
 import { useTheme } from "../../lib/theme";
 import { hasOpenSurface } from "../../lib/keyboardGuard";
+import { visualsOpen } from "../../lib/visuals";
 import {
   CloudDownload,
   FileAudio,
@@ -151,7 +152,7 @@ export default function Sidebar({ onPlacement }: { onPlacement?: (placement: Nav
   // or menu is open (Settings included): a floating bar would paint over the modal's backdrop and take its clicks.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || !isNavBarShortcut(event, mac) || hasOpenSurface()) return;
+      if (event.defaultPrevented || !isNavBarShortcut(event, mac) || hasOpenSurface() || visualsOpen()) return;
       event.preventDefault();
       toggleNavBar();
     };

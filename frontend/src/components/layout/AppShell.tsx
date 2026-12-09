@@ -13,6 +13,7 @@ import ShortcutsDialog from "../ShortcutsDialog";
 import AboutDialog from "../AboutDialog";
 import FirstStepsDialog from "../FirstStepsDialog";
 import SetVideoDialog from "../SetVideoDialog";
+import VisualsMode from "../visuals/VisualsMode";
 import SettingsDialog from "../SettingsDialog";
 import InstallPrompt from "../InstallPrompt";
 import Sidebar from "./Sidebar";
@@ -216,6 +217,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
         <AboutDialog />
         <FirstStepsDialog />
         <SetVideoDialog />
+        <VisualsMode />
         {/* Not keyed by profile: the profile switch lives inside it. */}
         <SettingsDialog />
         <InstallPrompt />

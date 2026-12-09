@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, jest, test } from "bun:test";
-import { addMasterTap, deckInput, masterInput, openMasterMeter, removeMasterTap, setDeckSink, setMasterInsert, withMasterDip } from "../src/lib/audio/masterBus";
+import { addMasterTap, deckInput, masterInput, openMasterMeter, openMasterSpectrum, removeMasterTap, setDeckSink, setMasterInsert, SPECTRUM_FFT, withMasterDip } from "../src/lib/audio/masterBus";
+import { createBusListener } from "../src/lib/visualsAudio";
 
 class Parameter {
   value = 1;
@@ -23,6 +24,7 @@ class Node {
 class Context {
   state = "running";
   currentTime = 2;
+  sampleRate = 48000;
   destination = new Node();
   gains: Node[] = [];
   createGain() { const node = new Node(); this.gains.push(node); return node; }
@@ -35,6 +37,8 @@ class Analyser extends Node {
   fftSize = 0;
   peak = 0;
   getFloatTimeDomainData(buf: Float32Array) { buf.fill(0); buf[1] = -this.peak; }
+  smoothingTimeConstant = 0.8;
+  getFloatFrequencyData(buf: Float32Array) { buf.fill(-30); }
 }
 
 function bus(state = "running") {
@@ -421,4 +425,56 @@ test("«LIM» lights only while the safety limiter is in the path and what reach
   plain.context.analysers[0].peak = 2;
   expect(unlimited.read().limiting).toBe(false);
   unlimited.close();
+});
+
+test("«Οπτικά»'s spectrum: none without a bus, one analyser off out (onward to nothing), and gone with the last close", () => {
+  const context = new Context();
+  expect(openMasterSpectrum(context as unknown as BaseAudioContext)).toBeNull();
+  expect(context.analysers).toEqual([]);
+  const { context: ctx2, ctx, input, output } = bus();
+  const first = openMasterSpectrum(ctx)!;
+  const second = openMasterSpectrum(ctx)!;
+  expect(ctx2.analysers.length).toBe(1);
+  const [analyser] = ctx2.analysers;
+  expect(analyser.fftSize).toBe(SPECTRUM_FFT);
+  expect(analyser.smoothingTimeConstant).toBe(0);
+  expect(analyser.connections).toEqual([]);
+  expect(input.connections).toEqual([output]); // the path is untouched
+  expect(output.connections).toEqual([ctx2.destination, analyser]);
+  const bins = new Float32Array(SPECTRUM_FFT / 2);
+  expect(first.read(bins)).toBe(true);
+  expect(bins[3]).toBe(-30);
+  setMasterInsert(ctx, new Node() as unknown as AudioNode); // an insert leaves it on out
+  expect(output.connections).toContain(analyser);
+  setDeckSink(ctx, new Node() as unknown as AudioNode); // the decks go to the VST3 host: nothing to read
+  expect(second.read(bins)).toBe(false);
+  setDeckSink(ctx, null);
+  setMasterInsert(ctx, null);
+  first.close();
+  first.close();
+  expect(output.connections).toContain(analyser); // the other user still reads
+  second.close();
+  expect(output.connections).toEqual([ctx2.destination]);
+  expect(input.connections).toEqual([output]);
+});
+
+test("the visuals' listener: opening the mode connects nothing until a frame reads, and closing leaves no analyser", () => {
+  const { context, ctx, input, output } = bus();
+  const listener = createBusListener(() => openMasterSpectrum(ctx));
+  expect(context.analysers).toEqual([]);
+  expect(listener.read(1000)).not.toBeNull();
+  expect(output.connections).toEqual([context.destination, context.analysers[0]]);
+  // The tap's -30 dB in every bin is heard: each band rises off silence on the next frame.
+  const heard = listener.read(1100);
+  expect(heard!.bass).toBeGreaterThan(0);
+  expect(heard!.mid).toBeGreaterThan(0);
+  expect(heard!.high).toBeGreaterThan(0);
+  listener.close();
+  expect(output.connections).toEqual([context.destination]);
+  expect(input.connections).toEqual([output]);
+  // Open and close again: a new analyser, and again none left.
+  const again = createBusListener(() => openMasterSpectrum(ctx));
+  again.read(2000);
+  again.close();
+  expect(output.connections).toEqual([context.destination]);
 });

@@ -6,6 +6,7 @@ import { preferenceStorage } from "./preferenceStorage";
  */
 import { useEffect, useState } from "react";
 import type { BackgroundId } from "../components/backgrounds/backgrounds";
+import type { VisualsScene } from "./visuals";
 import type { GroupKey } from "./libraryGrouping";
 import { normalizeToolbarTab, type LibraryToolbarTab } from "./libraryToolbar";
 import type { DjRangeKey } from "./tempoRanges";
@@ -94,6 +95,8 @@ export interface Prefs {
   resetOnLoad: boolean; // «Μηδενισμός EQ, FILTER και FX στη φόρτωση»: a load sets the deck's HIGH, MID, LOW and FILTER to neutral and its FX off (lib/loadSettings.ts)
   nowPlaying: boolean; // Settings › «Σύστημα» › «Now playing για streams»: the heard track goes to now-playing.txt/.json in the export folder (lib/useNowPlaying.ts)
   setClocks: SetClockPlan[]; // Set Builder «Ρολόι βραδιάς»: per set, its start time, slot end and mix overlap, newest first (lib/setClock.ts sanitises it)
+  visualsScene: VisualsScene; // «Οπτικά»: the scene the full-window visuals show (lib/visuals.ts)
+  visualsTrackNames: boolean; // «Οπτικά»: a new track's name shows for a few seconds over the visuals
 }
 
 /** One set's «Ρολόι βραδιάς» plan: "HH:MM" start, optional "HH:MM" slot end, the overlap of each mix in seconds. */
@@ -160,6 +163,8 @@ export const DEFAULT_PREFS: Prefs = {
   resetOnLoad: false,
   nowPlaying: false,
   setClocks: [],
+  visualsScene: "line-spiral",
+  visualsTrackNames: true,
 };
 
 /**

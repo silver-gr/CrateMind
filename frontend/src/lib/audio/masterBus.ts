@@ -23,6 +23,13 @@ interface Bus {
   sink: AudioNode | null;
   /** The level meter's read-only taps (openMasterMeter); null while no meter is open. */
   meter: Meter | null;
+  /** «Οπτικά»'s read-only spectrum tap on `out` (openMasterSpectrum); null while the mode is closed. */
+  spectrum: Spectrum | null;
+}
+
+interface Spectrum {
+  analyser: AnalyserNode;
+  users: number;
 }
 
 interface Meter {
@@ -44,7 +51,7 @@ function busFor(ctx: BaseAudioContext): Bus {
   let bus = buses.get(ctx);
   if (!bus) {
     bus = { input: ctx.createGain(), output: ctx.createGain(), insert: null, limiter: null, taps: new Set(), dips: 0, decks: {},
-      deckDips: 0, sink: null, meter: null };
+      deckDips: 0, sink: null, meter: null, spectrum: null };
     bus.input.connect(bus.output);
     bus.output.connect(ctx.destination);
     buses.set(ctx, bus);
@@ -279,4 +286,51 @@ export async function withMasterDip(ctx: BaseAudioContext, fn: () => void | Prom
     if (--bus.dips === 0) ramp(ctx, bus.output.gain, 1);
     if (decks && --bus.deckDips === 0) rampDecks(ctx, bus, 1);
   }
+}
+
+/** The FFT size of «Οπτικά»'s spectrum tap: 1,024 bins, about 21 Hz each at 44.1 kHz, enough to keep a kick apart from the bass. */
+export const SPECTRUM_FFT = 2048;
+
+export interface MasterSpectrum {
+  /** The bins of `out` in dB (getFloatFrequencyData), into `into` (SPECTRUM_FFT / 2 long); false while there is nothing to
+   *  read (the decks feed the VST3 host's tap, or the context is not running), and then `into` is left as it was. */
+  read(into: Float32Array<ArrayBuffer>): boolean;
+  readonly sampleRate: number;
+  close(): void;
+}
+
+/**
+ * A read-only spectrum of what the speakers hear, for «Οπτικά» (components/visuals/VisualsMode.tsx); null while there is no bus
+ * (it never builds one). One analyser hangs off `out` like a tap, connected onward to nothing, so the audio path never
+ * changes; rewire and setDeckSink leave `out`'s edges to it alone. It exists only while a spectrum is open, and the last
+ * close takes it off.
+ */
+export function openMasterSpectrum(ctx: BaseAudioContext): MasterSpectrum | null {
+  const bus = buses.get(ctx);
+  if (!bus) return null;
+  if (!bus.spectrum) {
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = SPECTRUM_FFT;
+    analyser.smoothingTimeConstant = 0; // the visuals smooth per band themselves (lib/visualsAudio.ts)
+    bus.output.connect(analyser);
+    bus.spectrum = { analyser, users: 0 };
+  }
+  const spectrum = bus.spectrum;
+  spectrum.users++;
+  let open = true;
+  return {
+    sampleRate: ctx.sampleRate,
+    read(into) {
+      if (!open || bus.sink !== null || ctx.state !== "running") return false;
+      spectrum.analyser.getFloatFrequencyData(into);
+      return true;
+    },
+    close() {
+      if (!open) return;
+      open = false;
+      if (--spectrum.users > 0) return;
+      try { bus.output.disconnect(spectrum.analyser); } catch { /* already gone */ }
+      if (bus.spectrum === spectrum) bus.spectrum = null;
+    },
+  };
 }

@@ -80,7 +80,7 @@ describe("Cmd+B shows and hides the nav bar", () => {
   });
   test("it does nothing while a dialog or menu is open, so the floating bar never lands over Settings' backdrop", () => {
     const sidebar = read("../src/components/layout/Sidebar.tsx");
-    expect(sidebar).toContain("if (event.defaultPrevented || !isNavBarShortcut(event, mac) || hasOpenSurface()) return;");
+    expect(sidebar).toContain("if (event.defaultPrevented || !isNavBarShortcut(event, mac) || hasOpenSurface() || visualsOpen()) return;");
     expect(sidebar).toContain('import { hasOpenSurface } from "../../lib/keyboardGuard";');
   });
   test("the tooltips and the shortcuts sheet show it", () => {
@@ -187,7 +187,7 @@ describe("the right panel's shortcut", () => {
   });
   test("the top bar handles it: only on a page with a right panel, never behind a dialog", () => {
     const bar = read("../src/components/layout/TopBar.tsx");
-    expect(bar).toContain("if (event.defaultPrevented || !isRightPanelShortcut(event, mac) || hasOpenSurface() || !pagePanelsSnapshot().right) return;");
+    expect(bar).toContain("if (event.defaultPrevented || !isRightPanelShortcut(event, mac) || hasOpenSurface() || visualsOpen() || !pagePanelsSnapshot().right) return;");
     expect(bar).toMatch(/event\.preventDefault\(\);\s*togglePagePanel\("right"\);/);
     expect(bar).toMatch(/export default function TopBar\(\) \{\s*useRightPanelShortcut\(\);/);
     // No native menu item owns the key, so the page sees it in every host.

@@ -1,0 +1,214 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { renderToString } from "react-dom/server";
+import { VisualsLayer, type VisualsLayerProps } from "../src/components/visuals/VisualsLayer";
+import {
+  DEFAULT_VISUALS_SCENE, TRACK_NAME_MS, VISUALS_SCENES, closeVisuals, isVisualsScene, isVisualsShortcut, nextShownTrack, openVisuals,
+  startedDeck, toggleVisuals, trackLine, visualsOpen, visualsShortcutText,
+} from "../src/lib/visuals";
+import { DEFAULT_PREFS } from "../src/lib/prefs";
+
+const src = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
+const css = src("index.css");
+
+const noop = () => {};
+const props = (over: Partial<VisualsLayerProps> = {}): VisualsLayerProps => ({
+  scene: "line-spiral", awake: true, reduce: false, name: null, trackNames: true, fullscreen: null,
+  onScene: noop, onTrackNames: noop, onFullscreen: noop, onExit: noop, ...over,
+});
+const render = (over: Partial<VisualsLayerProps> = {}) => renderToString(<VisualsLayer {...props(over)} />);
+
+describe("the layer", () => {
+  test("covers the window, names itself, and offers the scenes, the name switch and the exit, in Greek", () => {
+    const html = render();
+    expect(html).toContain('role="region"');
+    expect(html).toContain('tabindex="-1"');
+    expect(html).toContain('aria-label="Οπτικά"');
+    expect(html).toContain("fixed inset-0 z-[60]");
+    for (const scene of VISUALS_SCENES) expect(html).toContain(scene.label);
+    expect(html).toContain("Όνομα νέου track");
+    expect(html).toContain('aria-label="Έξοδος από τα Οπτικά"');
+    expect(html).toContain("Esc");
+    expect(html).not.toContain("Πλήρης οθόνη"); // no element full screen in this host
+    expect(html).not.toContain("Μειωμένη κίνηση");
+  });
+
+  test("the controls show only while awake, and the pointer hides with them", () => {
+    const awake = render();
+    expect(awake).toContain("data-awake");
+    expect(awake).not.toContain("cursor-none");
+    const asleep = render({ awake: false });
+    expect(asleep).toContain("pointer-events-none opacity-0");
+    expect(asleep).toContain("cursor-none");
+  });
+
+  test("full screen is offered where the host has it, and says which way it goes", () => {
+    expect(render({ fullscreen: false })).toContain("Πλήρης οθόνη");
+    expect(render({ fullscreen: true })).toContain("Έξοδος από πλήρη οθόνη");
+  });
+
+  test("a new track's line shows over the picture, with one live region that stays", () => {
+    const html = render({ name: { text: "Artist – Title", id: 3 } });
+    expect(html).toContain("data-visuals-track");
+    expect(html).toContain("cm-visuals-name");
+    expect(html.match(/role="status"/g)?.length).toBe(1);
+    expect(html.split("Artist – Title").length - 1).toBe(2); // the live region and the line
+    expect(render()).toContain('role="status"');
+    expect(render()).not.toContain("data-visuals-track");
+  });
+
+  test("reduced motion says the picture stays still", () => {
+    expect(render({ reduce: true })).toContain("Μειωμένη κίνηση: η εικόνα μένει ακίνητη.");
+  });
+
+  test("the scene is the child it is given, under the controls", () => {
+    const html = render({ children: <canvas data-test-scene /> });
+    expect(html.indexOf("data-test-scene")).toBeLessThan(html.indexOf("data-visuals-controls"));
+  });
+});
+
+describe("the store and its rules", () => {
+  test("open, close and toggle", () => {
+    closeVisuals();
+    expect(visualsOpen()).toBe(false);
+    openVisuals();
+    expect(visualsOpen()).toBe(true);
+    toggleVisuals();
+    expect(visualsOpen()).toBe(false);
+    toggleVisuals();
+    closeVisuals();
+    expect(visualsOpen()).toBe(false);
+  });
+
+  test("Cmd+Shift+O on a Mac, Ctrl+Shift+O elsewhere, by the key's place (a Greek layout types «ο»)", () => {
+    const key = (over: Partial<Parameters<typeof isVisualsShortcut>[0]>) =>
+      ({ key: "o", code: "KeyO", metaKey: false, ctrlKey: false, altKey: false, shiftKey: true, ...over });
+    expect(isVisualsShortcut(key({ metaKey: true }), true)).toBe(true);
+    expect(isVisualsShortcut(key({ metaKey: true, key: "ο" }), true)).toBe(true);
+    expect(isVisualsShortcut(key({ ctrlKey: true }), false)).toBe(true);
+    expect(isVisualsShortcut(key({ ctrlKey: true }), true)).toBe(false);
+    expect(isVisualsShortcut(key({ metaKey: true, shiftKey: false }), true)).toBe(false);
+    expect(isVisualsShortcut(key({ metaKey: true, altKey: true }), true)).toBe(false);
+    expect(isVisualsShortcut(key({ metaKey: true, repeat: true }), true)).toBe(false);
+    expect(isVisualsShortcut(key({ metaKey: true, code: "KeyP", key: "p" }), true)).toBe(false);
+    expect(visualsShortcutText(true)).toBe("⌘⇧O");
+    expect(visualsShortcutText(false)).toBe("Ctrl+Shift+O");
+  });
+
+  test("a track's line as the lists show it", () => {
+    expect(trackLine({ artist: "A", title: "T", file_name: "f.wav" })).toBe("A – T");
+    expect(trackLine({ artist: "", title: "T", file_name: "f.wav" })).toBe("T");
+    expect(trackLine({ artist: null, title: " T ", file_name: "f.wav" })).toBe("T");
+    expect(trackLine({ artist: "A", title: "", file_name: "" })).toBe("A");
+    expect(trackLine({ artist: "", title: "", file_name: "" })).toBeNull();
+    // A file without tags is named by its file, as on the decks.
+    expect(trackLine({ artist: "", title: "", file_name: "untagged.wav" })).toBe("untagged.wav");
+    expect(trackLine({ artist: "A", title: null, file_name: "untagged.aif" })).toBe("A – untagged.aif");
+    expect(trackLine(null)).toBeNull();
+  });
+
+  test("the name shows for a new playing track only: a pause and a play of the same track never show it again", () => {
+    let last: number | null = null;
+    const look = (id: number | null) => { const next = nextShownTrack(last, id); last = next.lastId; return next.show; };
+    expect(look(null)).toBe(false);
+    expect(look(7)).toBe(true); // on open, the track that plays
+    expect(look(7)).toBe(false);
+    expect(look(null)).toBe(false); // paused
+    expect(look(7)).toBe(false); // the same track again
+    expect(look(9)).toBe(true);
+  });
+
+  test("only a deck that starts names its track: a deck that stops never hands the name back to the other deck's track", () => {
+    // Review pass 2: A plays X, B starts Y, B pauses to restart on the phrase, B plays again.
+    const was = { A: false, B: false };
+    let last: number | null = null;
+    const track = { A: 1, B: 2 } as const;
+    const look = (now: { A: boolean; B: boolean }, lastDeck: "A" | "B" | null) => {
+      const deck = startedDeck(was, now, lastDeck);
+      was.A = now.A; was.B = now.B;
+      const next = nextShownTrack(last, deck ? track[deck] : null);
+      last = next.lastId;
+      return next.show ? deck : null;
+    };
+    expect(look({ A: true, B: false }, "A")).toBe("A"); // X, on open
+    expect(look({ A: true, B: true }, "B")).toBe("B"); // Y starts
+    expect(look({ A: true, B: false }, "A")).toBe(null); // B paused: X is not new
+    expect(look({ A: true, B: true }, "B")).toBe(null); // Y again: not new
+    // Both start in one look: the one that started last.
+    expect(startedDeck({ A: false, B: false }, { A: true, B: true }, "B")).toBe("B");
+    expect(startedDeck({ A: true, B: true }, { A: true, B: true }, "B")).toBe(null);
+  });
+
+  test("the preferences: Line Spiral and the names on by default; a stored unknown scene reads as the default", () => {
+    expect(DEFAULT_PREFS.visualsScene).toBe(DEFAULT_VISUALS_SCENE);
+    expect(DEFAULT_VISUALS_SCENE).toBe("line-spiral");
+    expect(DEFAULT_PREFS.visualsTrackNames).toBe(true);
+    expect(isVisualsScene("prismatic-burst")).toBe(true);
+    expect(isVisualsScene("heatwave")).toBe(false);
+  });
+});
+
+describe("the wiring (read from source)", () => {
+  const mode = src("components/visuals/VisualsMode.tsx");
+
+  test("closed, the mode renders nothing; open, the listener only while the picture moves on a visible page", () => {
+    expect(mode).toContain("if (!open || typeof document === \"undefined\") return null;");
+    expect(mode).toContain("useDrive(visible && !reduce)");
+    expect(mode).toContain("made.close();");
+    expect(mode).toContain("existingPlaybackContext()"); // never builds a context
+    expect(mode).not.toContain("playbackContext()\n");
+    expect(mode).not.toMatch(/\bplaybackContext\(/);
+  });
+
+  test("Escape leaves unless a dialog or menu is open over it, and the shortcut never fires under one", () => {
+    expect(mode).toContain('event.key !== "Escape" || event.defaultPrevented || hasOpenSurface()');
+    expect(mode).toContain("!isVisualsShortcut(event, mac) || hasOpenSurface()");
+  });
+
+  test("the page is marked while it is open: the toasts hide, the app under it is inert, its background stays still", () => {
+    expect(mode).toContain('document.documentElement.setAttribute("data-visuals", "")');
+    expect(mode).toContain('app?.setAttribute("inert", "")');
+    expect(mode).toContain('app?.removeAttribute("inert")');
+    expect(mode).toContain('focus.matches(":focus-visible")'); // only a keyboard focus holds the controls
+    expect(css).toContain(":root[data-visuals] [data-sonner-toaster] { display: none !important; }");
+    expect(src("components/layout/SoftAuroraBackground.tsx")).toContain('covered ? "visuals"');
+  });
+
+  test("the page under it hears no key, its windows close the mode, and a hidden control gives its focus back", () => {
+    // Keys: the decks' (earlier in the window's capture phase) still act; the page's shortcuts never do.
+    expect(mode).toContain("root.current?.contains(event.target))) event.stopPropagation()");
+    expect(src("components/visuals/VisualsLayer.tsx")).toContain("onKeyDown={event => event.stopPropagation()}");
+    expect(src("components/layout/Sidebar.tsx")).toContain("hasOpenSurface() || visualsOpen()");
+    expect(src("components/layout/TopBar.tsx")).toContain("hasOpenSurface() || visualsOpen()");
+    // A window of the app or a menu item's page would open behind the mode (and its full screen).
+    // Only a window that opens while the mode is open: the palette's close is still unreported at the mode's first render.
+    expect(mode).toContain("const sawWindow = useRef(windowOpen);");
+    expect(mode).toContain("const opened = windowOpen && !sawWindow.current;");
+    expect(mode).not.toContain("if (windowOpen) closeVisuals();");
+    // Above the app's z-50 surfaces (the controller's FX list peek is portalled after the layer).
+    expect(src("components/visuals/VisualsLayer.tsx")).toContain("fixed inset-0 z-[60]");
+    expect(mode).toContain("onAboutRequest(closeVisuals), onFirstStepsRequest(closeVisuals), onSettingsRequest(closeVisuals), onNavigateRequest(closeVisuals)");
+    // The controls hide with a clicked control's focus: it goes back to the layer.
+    expect(mode).toContain("root.current.contains(focus)) root.current.focus({ preventScroll: true })");
+    // Full screen ends with the mode (the ref is gone by the cleanup), and Windows' caption buttons hide under it.
+    expect(mode).toContain("const layer = root.current;");
+    expect(mode).toContain("if (layer && document.fullscreenElement === layer)");
+    expect(css).toContain(":root[data-visuals] [data-window-controls] { display: none !important; }");
+    expect(src("components/layout/WindowControls.tsx")).toContain("data-window-controls");
+    // Reduced motion: no intro, and a change of the system's setting starts the scene again.
+    expect(mode).toContain("intro={!paused} paused={paused}");
+    expect(mode).toContain("<SceneBoundary key={`${scene}:${reduce}`}>");
+  });
+
+  test("the name's animation lasts TRACK_NAME_MS and rests under reduced motion", () => {
+    expect(css).toContain(`.cm-visuals-name { animation: cm-visuals-name ${TRACK_NAME_MS}ms`);
+    expect(css).toContain(":root[data-reduce-motion] .cm-visuals-name { animation: none; }");
+  });
+
+  test("the ways in: the command palette, the background popover in the top bar, and the shortcuts sheet", () => {
+    expect(src("components/CommandPalette.tsx")).toContain("openVisuals()");
+    expect(src("components/layout/AppearanceControls.tsx")).toContain("openVisuals()");
+    expect(src("components/ShortcutsDialog.tsx")).toContain("Οπτικά σε όλο το παράθυρο");
+    expect(src("components/layout/AppShell.tsx")).toContain("<VisualsMode />");
+  });
+});
