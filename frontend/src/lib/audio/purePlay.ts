@@ -112,9 +112,10 @@ export class PurePath {
 
   private mappingOf(s: Snap): Mapping {
     const m = this.map;
-    // A re-anchor on the same line (a loop set or cleared, a rate re-issued) keeps the mapping: no one-sample jump.
-    if (m && m.loopS === s.loopS && m.loopE === s.loopE && Math.abs(s.base - m.off) <= SAME_MAPPING) return m;
-    return { off: Math.round(s.base), loopS: s.loopS, loopE: s.loopE };
+    // A re-anchor on the same line (a loop set or cleared, a rate re-issued) keeps the offset: no one-sample jump.
+    const same = m !== null && Math.abs(s.base - m.off) <= SAME_MAPPING;
+    if (same && m.loopS === s.loopS && m.loopE === s.loopE) return m;
+    return { off: same ? m.off : Math.round(s.base), loopS: s.loopS, loopE: s.loopE };
   }
 
   private read(c: number, idx: number): number {

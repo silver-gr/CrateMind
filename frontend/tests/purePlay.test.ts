@@ -184,6 +184,17 @@ describe("loops, cue jumps and a stop on the direct path", () => {
     expect(inFade).toBe(wraps * jump);
     expect(maxStep(l, sr, 4 * sr)).toBeLessThan(maxStep(src));
   });
+  test("a loop set on the playhead keeps the sample line even when the re-anchor rounds the other way (no fade)", async () => {
+    const p = await deck(sr, true);
+    // The first anchor's offset is x.49 samples, the loop's re-anchor (main-thread float) x.51: one line, not a jump.
+    const out1 = 0.2, in1 = 3 + 0.49 / sr, out2 = 1, in2 = in1 + 0.8 + 0.02 / sr;
+    schedule(p, seg(in1, out1));
+    const [l] = render(p, sr, 0, sr * 2, { pure: () => 1, before: at(p, [[sr, seg(in2, out2, 1, { loopStart: 3.5, loopEnd: 4.5 })]]) });
+    const off = offset(sr, in1, out1);
+    expect(off).not.toBe(offset(sr, in2, out2));
+    // Exact on the first line from the start up to the wrap (at 4.5 s of track, output 1.7 s).
+    expect(mismatches(l, track(sr)[0], startFrame(sr, out1), Math.floor(1.69 * sr), off)).toBe(0);
+  });
   test("a cue jump lands at its anchor exactly, after a short fade from the old place", async () => {
     const p = await deck(sr, true);
     schedule(p, seg(3, 0.2));
