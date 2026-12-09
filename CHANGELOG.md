@@ -8,6 +8,10 @@ CrateMind was at 0.x while the desktop app was a preview; from 1.0 on, `docs/COM
 
 ## [Unreleased]
 
+### Added
+
+- **Pioneer DJ DDJ-FLX4, untried** — a second controller beside the Numark Mixtrack Platinum FX, in the desktop app, one at a time (the Mixtrack wins when both are plugged in). It was built from AlphaTheta's official MIDI list and Mixxx's mapping, with tests but without the controller: **nobody has tried it on a real DDJ-FLX4 yet, on the Mac or on Windows**. Transport, Sync, TEMPO, jog (nudge on a playing deck, a seek on a stopped one, never a scrub of a playing deck), loops, the mixer, BROWSE and LOAD work as on the Mixtrack; HOT CUE, PAD FX1, BEAT JUMP and SAMPLER choose the pad banks the screen shows (the SHIFT pad modes do nothing and say so); BEAT FX drives the deck CH SELECT names, and with CH1&CH2 the deck that played last; SHIFT + PLAY/PAUSE is key lock. CrateMind keeps the unit awake every 200 ms, lights its transport, loop, pad and mode buttons and its meters, and never sends it a Mixtrack message. The top bar, the pad rail and «Ρυθμίσεις» › «Decks» › «Controller» name the FLX4's own buttons. `docs/CONTROLLER_HARDWARE_CHECKS.md` is the sheet for the first session with one.
+
 ### Changed
 
 - **The first update check comes ten seconds after opening** — it was two minutes. The rest of the rhythm is as before: once a day while the app stays open, an hour later after a failed check.

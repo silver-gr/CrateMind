@@ -4,7 +4,7 @@
 // The lines live in memory (Settings › Decks › Controller shows them); the ones written during a set recording go with
 // its stop request, and the backend prints them to its stderr, which the desktop shell copies into cratemind.log.
 import { useSyncExternalStore } from "react";
-import type { MidiOutput } from "./midi";
+import type { ControllerDecoder, MidiOutput } from "./midi";
 import { describeMidiOutputs } from "./midiDiagnostics";
 import { deckTransportOf, transportOwnerOf } from "./mix/deckTransport";
 import type { DeckId } from "./player";
@@ -51,9 +51,9 @@ export function deckEventLine(e: {
   return parts.join(" · ").slice(0, DECK_EVENT_CHARS);
 }
 
-/** "MIDI B1 06 7F με Shift (Deck B · Jog)". */
-export function describeMidiInput(msg: readonly [number, number, number], shift: boolean, outputs: readonly MidiOutput[]): string {
-  return `MIDI ${msg.map(hex).join(" ")}${shift ? " με Shift" : ""} (${describeMidiOutputs(outputs, false, msg as [number, number, number])})`;
+/** "MIDI B1 06 7F με Shift (Deck B · Jog)". `controller`: another controller than the Mixtrack (its decoder names its bytes). */
+export function describeMidiInput(msg: readonly [number, number, number], shift: boolean, outputs: readonly MidiOutput[], controller?: ControllerDecoder): string {
+  return `MIDI ${msg.map(hex).join(" ")}${shift ? " με Shift" : ""} (${describeMidiOutputs(outputs, false, msg as [number, number, number], undefined, controller)})`;
 }
 
 type Described = { closest(selector: string): Described | null; getAttribute(name: string): string | null; textContent: string | null };
@@ -72,14 +72,14 @@ export const describeKey = (code: string, mods: { shift: boolean; ctrl: boolean;
 
 // The last input: one slot, overwritten by each press and put into words only when a deck event is written.
 type LastInput =
-  | { kind: "midi"; at: number; msg: readonly [number, number, number]; shift: boolean; outputs: readonly MidiOutput[] }
+  | { kind: "midi"; at: number; msg: readonly [number, number, number]; shift: boolean; outputs: readonly MidiOutput[]; controller?: ControllerDecoder }
   | { kind: "key"; at: number; code: string; mods: { shift: boolean; ctrl: boolean; alt: boolean; meta: boolean } }
   | { kind: "pointer"; at: number; target: Described | null };
 let last: LastInput | null = null;
 
 /** The MIDI bridge, for a message that became something other than a mixer or FX move (those cannot stop a deck). */
-export function noteMidiInput(msg: readonly [number, number, number], shift: boolean, outputs: readonly MidiOutput[], now: number): void {
-  last = { kind: "midi", at: now, msg, shift, outputs };
+export function noteMidiInput(msg: readonly [number, number, number], shift: boolean, outputs: readonly MidiOutput[], now: number, controller?: ControllerDecoder): void {
+  last = { kind: "midi", at: now, msg, shift, outputs, controller };
 }
 export function noteKeyInput(code: string, mods: { shift: boolean; ctrl: boolean; alt: boolean; meta: boolean }, now: number): void {
   last = { kind: "key", at: now, code, mods };
@@ -88,7 +88,7 @@ export function notePointerInput(target: Described | null, now: number): void {
   last = { kind: "pointer", at: now, target };
 }
 const inputText = (i: LastInput) =>
-  i.kind === "midi" ? describeMidiInput(i.msg, i.shift, i.outputs) : i.kind === "key" ? describeKey(i.code, i.mods) : describePointer(i.target);
+  i.kind === "midi" ? describeMidiInput(i.msg, i.shift, i.outputs, i.controller) : i.kind === "key" ? describeKey(i.code, i.mods) : describePointer(i.target);
 
 let events: readonly DeckEvent[] = [];
 let total = 0;

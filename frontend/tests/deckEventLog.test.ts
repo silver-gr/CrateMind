@@ -5,6 +5,7 @@ import {
   eventClock, eventWallTime, getDeckEvents, noteDeck, noteKeyInput, noteMidiInput, notePointerInput, resetDeckEventLog, setRecordingClock,
 } from "../src/lib/deckEventLog";
 import { registerDeckTransport, setTransportOwner, type DeckTransport } from "../src/lib/mix/deckTransport";
+import { createFlx4Decoder } from "../src/lib/midiFlx4";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
@@ -50,6 +51,16 @@ describe("deck event lines", () => {
     expect(describePointer(el({}, { [controls]: el({}, {}, "  Sync  ") }))).toBe("κλικ «Sync»");
     expect(describePointer(el({}))).toBe("κλικ");
     expect(describePointer(null)).toBe("κλικ");
+  });
+
+  test("a DDJ-FLX4 message is named by its own decoder: 90 20 7F is BEAT JUMP mode, never the Mixtrack's Shift", () => {
+    const flx4 = createFlx4Decoder();
+    const outputs = flx4.decode([0x90, 0x20, 0x7f], { tagRoute: false, now: 0 });
+    expect(describeMidiInput([0x90, 0x20, 0x7f], false, outputs, flx4)).toBe("MIDI 90 20 7F (Deck A · Ομάδα pads: Άλματα)");
+    expect(describeMidiInput([0x90, 0x20, 0x7f], false, [])).toBe("MIDI 90 20 7F (Shift πατημένο)"); // the Mixtrack's reading, kept
+    noteMidiInput([0x90, 0x3f, 0x7f], true, [], 0, flx4);
+    noteDeck("A", "pause", 5);
+    expect(getDeckEvents()[0].text).toContain("MIDI 90 3F 7F με Shift (Shift πατημένο)");
   });
 });
 
@@ -115,6 +126,6 @@ describe("where the log is written from", () => {
   test("the recorder sends its own lines with every stop, and the bridge counts no mixer or FX move as an input", () => {
     const recorder = read("../src/lib/recorder.ts");
     expect(recorder.match(/deckEventsSince\(s\.eventMark\)/g)).toHaveLength(2);
-    expect(read("../src/lib/midi.ts")).toContain("if (outputs.some(reachesDeck)) noteMidiInput(msg, state.shift, outputs, ctx.now);");
+    expect(read("../src/lib/midi.ts")).toContain("if (outputs.some(reachesDeck)) noteMidiInput(msg, dec.shift(), outputs, ctx.now, dec === mixtrack ? undefined : dec);");
   });
 });

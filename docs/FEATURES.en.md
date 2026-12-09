@@ -143,7 +143,9 @@ Two-deck playback decodes the track and uses the Signalsmith Stretch engine (WAS
 
 ### Controller
 
-The Numark Mixtrack Platinum FX is supported, **only in the desktop app**: MIDI is handled by the native shell (Tauri), and the web app has no MIDI.
+Two controllers are supported, the Numark Mixtrack Platinum FX and the Pioneer DJ DDJ-FLX4, **only in the desktop app**: MIDI is handled by the native shell (Tauri), and the web app has no MIDI. One controller works at a time; with both plugged in, the Mixtrack is the one used. The top bar names the one connected.
+
+#### Numark Mixtrack Platinum FX
 
 - Transport, cue, pads, pitch/bend, EQ/filter/trim/master, Sync and loops.
 - Browsing and loading from the active list («Αρχεία», «Χαρακτηρισμός tracks» and the two lists of «Χτίσιμο set»), with playback going to a free deck.
@@ -153,6 +155,21 @@ The Numark Mixtrack Platinum FX is supported, **only in the desktop app**: MIDI 
 - The FX paddles control each deck's effect. Wet/Dry and the Beats knob, of which the controller has one each, change one deck at a time: the one that played last, else the one whose effect you turned on last. Shift + Beats changes, one step at a time, one deck's effect (the one that played last, else the one whose effect you turned on last) and, while you hold Shift, shows its list. With «Τα κουμπιά FX διαλέγουν εφέ» (The FX buttons pick effects; «Ρυθμίσεις» › «Decks» › «Controller», on by default), the six FX buttons put their effect on that same deck instead of a transition note (the other deck keeps its own), and Shift + button stores on the button the effect that deck has now. The headphone knobs move «CUE GAIN» and «CUE MIX» on screen, with no effect on the sound yet. When you turn a controller knob (EQ, TRIM, FILTER, CUE GAIN, CUE MIX, Wet/Dry), the on-screen knob shows its value.
 - Each FX button's effect is set in «Ρυθμίσεις» › «Decks» › «Controller» (six rows: HPF, LPF, FLANGER, ECHO, REVERB, PHASER, with «Επαναφορά» (Reset)) or with a right-click on an effect in a deck's effect list («Βάλε στο κουμπί FX» (Put on an FX button)); a small label in the list shows which button holds each effect. On effects that have a slider in BEATS' place, the Beats knob moves the slider. The sliders have not been tried on the controller yet.
 - In «Ρυθμίσεις» › «Decks», «Controller»: the list «Μηνύματα χωρίς αντιστοίχιση» (Unmapped messages), «Καταγραφή όλων των μηνυμάτων» (Log all messages: each message with what CrateMind understood, in memory only) and «Jog nudge όταν παίζει το deck» (Jog nudge while the deck plays; on by default). The jog never stops or moves a playing deck: there only the nudge applies, and with Shift, with a bend button held or with the nudge off, turning it does nothing; on a stopped deck it moves the position as before. The list «Παύσεις και εκκινήσεις των decks» (Deck pauses and starts) writes one line each time a deck stops or starts, with the last thing you did before it (controller, key or click); the lines written during a recording also go into the app's log file when the recording stops.
+
+#### Pioneer DJ DDJ-FLX4 (untried)
+
+**Not yet tried on a real DDJ-FLX4, on the Mac or on Windows.** It was built from the maker's official MIDI list and from Mixxx's mapping, with tests but without the controller itself. If something does not do what it says here, «Καταγραφή όλων των μηνυμάτων» (Log all messages; «Ρυθμίσεις» › «Decks» › «Controller») shows what it sends and what CrateMind understood.
+
+- It connects over USB with no setup; while it is connected, CrateMind sends it every 200 ms the message that keeps its Bluetooth MIDI off. No Mixtrack message ever reaches the DDJ-FLX4.
+- PLAY/PAUSE, CUE (SHIFT + CUE: to the start of the track), BEAT SYNC (Sync; SHIFT + BEAT SYNC: pitch range 8, 16, 50%; a long press does nothing), TEMPO (pitch). SHIFT + PLAY/PAUSE: the deck's key lock (the DDJ-FLX4 has no button of its own for it).
+- Jog (the top and the side ring): like the Mixtrack's jog. On a playing deck only the nudge, with «Jog nudge όταν παίζει το deck» (Jog nudge while the deck plays) on; on a stopped deck it moves the position, faster with SHIFT. It never stops or moves a playing deck, and does not scratch.
+- Loops: IN starts a loop, OUT closes it, 4 BEAT/EXIT turns the loop on or leaves it, CUE/LOOP CALL ◁ ▷ halve or double its length.
+- Mixer: TRIM, EQ HI, MID, LOW, CFX (the deck's FILTER), the faders and the crossfader. HEADPHONES MIX moves «CUE MIX» on screen, with no effect on the sound. MASTER LEVEL, HEADPHONES LEVEL and MIC LEVEL work inside the DDJ-FLX4 itself and CrateMind does not change them; the headphone CUE buttons, MASTER CUE, SMART CFX and SMART FADER do nothing yet.
+- BROWSE knob: turning moves through the list (ten rows at a time with SHIFT), a press changes list, SHIFT + press plays the selection (the opposite of the Mixtrack, as in rekordbox). LOAD: load onto the deck; held for almost a second: add to the set; SHIFT + LOAD: empties the deck, if it is not playing.
+- Pads: the four buttons above the pads choose the pad bank as on the Mixtrack: HOT CUE (cue pads), PAD FX1 («Βαθμολόγηση», Rating), BEAT JUMP («Άλματα», Jumps), SAMPLER («Κατάσταση», Status). The pads follow the bank the screen shows, however you changed it, and do what the Mixtrack's pads do in the same bank (SHIFT + pad for the second row). With SHIFT the four buttons put the DDJ-FLX4 into KEYBOARD, PAD FX2, BEAT LOOP or KEY SHIFT: there the pads do nothing, and a message says to press one of the four buttons again without SHIFT. The BEAT JUMP pads are not rekordbox's beat jumps.
+- BEAT FX: the CH SELECT switch picks the deck; at CH1&CH2, or before you move it, the buttons work on the deck that played last, else on the one whose effect you turned on last. FX SELECT: next effect (SHIFT: previous). BEAT ◁ ▷: length in beats, or the slider in BEATS' place. LEVEL/DEPTH: WET. ON/OFF: one press turns the effect on, a second turns it off. The Mixtrack's FX buttons and their settings are hidden while the DDJ-FLX4 is connected.
+- Lights: PLAY, CUE, BEAT SYNC, IN and OUT (while a loop runs), the pad bank's button, the pads and each channel's level meter. All go dark when CrateMind closes.
+- Not there yet: the BEAT LOOP and KEY SHIFT pad modes, holding ON/OFF for an effect while held, CH1&CH2 on both decks at once, Quantize from SHIFT + headphone CUE, the load light, and the headphone output (after 1.0, for every controller).
 
 ### Desktop and web
 
@@ -175,7 +192,7 @@ For the web and desktop apps to share the same collection, set `CRATEMIND_DATASE
 - Single user, local only: no accounts and no cloud sync.
 - The Windows version has no official signature, so SmartScreen shows a warning. The macOS DMG is signed and notarized; a local macOS build is ad-hoc signed only. Every Windows version, before it is published, is installed, opened and updated automatically on a GitHub Windows machine, and 1.0 was also tried on a real Windows computer. The Mac app's self-update has not yet been tried end to end on a real Mac (the update archive is checked in every CI build), while on Windows the update states in the top bar and «Εγκατάσταση τώρα» (Install now) were tried on a real computer with a test update from a local folder. There is no Linux version.
 - The interface is in Greek only; some texts are still in English.
-- The controller support is limited to one model, and to the desktop app.
+- The controller support is limited to two models (Numark Mixtrack Platinum FX, Pioneer DJ DDJ-FLX4), and to the desktop app. The DDJ-FLX4 has not been tried on a real controller yet, on the Mac or on Windows.
 - The beatgrid can be corrected only for bar 1 (downbeat tool): there is no fine grid shift or tempo correction yet.
 - djay's cues are not imported.
 - In suggestions, a track at half or double tempo (within 4 %) is compared at the folded tempo, with 3 points fewer; a 3:4 jump is not folded. The genre is based on tags and on the artist research, so tracks without them are compared only on tempo and key.
@@ -200,6 +217,7 @@ These are intentions, not commitments.
 **Soon**
 
 - Trying on the controller the jog nudge, the jump pads, the pads on Shift + SAMPLE, the new layout of the rating pads and the effects' sliders, and tuning the pitch bend.
+- Trying the DDJ-FLX4 on a real controller, on the Mac and on Windows.
 - Headphone output for pre-listening (cue).
 - The second phase of the deck view: a redesign of the pitch/SYNC area, a transport row and an alternative horizontal deck layout.
 - Grid editing (fine shift, tempo correction).

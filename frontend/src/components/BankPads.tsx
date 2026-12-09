@@ -6,7 +6,8 @@ import { jumpPadTargets, pressJumpPad } from "../lib/jumpPadActions";
 import { hasOpenSurface } from "../lib/keyboardGuard";
 import type { MenuSource } from "../lib/menus/entries";
 import type { DeckCommand } from "../lib/midi";
-import { PAD_BANKS, PAD_BANK_BUTTON, PAD_BANK_LABEL, setPadBank, usePadShift, type PadBank } from "../lib/padBank";
+import { usePadBankButtons } from "../lib/controllers";
+import { PAD_BANKS, PAD_BANK_LABEL, setPadBank, usePadShift, type PadBank } from "../lib/padBank";
 import type { DeckId } from "../lib/player";
 import { usePref } from "../lib/prefs";
 import { addDeckTrackToActiveSet, ratePreviousTransition } from "../lib/setPads";
@@ -49,6 +50,7 @@ function useJumpTargets(deck: DeckId, shifted: boolean, on: boolean): readonly (
  */
 function PadBankRail({ deck, bank, mirrored }: { deck: DeckId; bank: PadBank; mirrored?: boolean }) {
   const shifted = usePadShift();
+  const buttons = usePadBankButtons(); // the connected controller's mode buttons (the Mixtrack's with none)
   return (
     <div role="radiogroup" aria-orientation="vertical" aria-label={`Ομάδα pads του Deck ${deck}`} data-pad-bank-switch
       className="flex w-6 shrink-0 flex-col gap-0.5 rounded-lg bg-[var(--cm-well)] p-0.5 ring-1 ring-cm-border ring-inset @max-[180px]/pads:hidden">
@@ -56,7 +58,7 @@ function PadBankRail({ deck, bank, mirrored }: { deck: DeckId; bank: PadBank; mi
         const Icon = PAD_BANK_ICON[item];
         const on = item === bank;
         return (
-          <Tip key={item} text={`${PAD_BANK_LABEL[item]} · κουμπί ${PAD_BANK_BUTTON[item]} στον controller`} side={mirrored ? "left" : "right"}>
+          <Tip key={item} text={`${PAD_BANK_LABEL[item]} · κουμπί ${buttons[item]} στον controller`} side={mirrored ? "left" : "right"}>
           <button type="button" role="radio" aria-checked={on} aria-label={on && shifted ? `${PAD_BANK_LABEL[item]}, με Shift` : PAD_BANK_LABEL[item]}
             onClick={event => { if (!event.ctrlKey) setPadBank(deck, item); }}
             className={cn("flex min-h-0 flex-1 items-center justify-center rounded-md outline-none transition-colors focus-visible:ring-2 focus-visible:ring-cm-cyan",

@@ -11,7 +11,12 @@ use std::{
 };
 
 const BATCH_MAX: usize = 256;
-type Active = (MidiInputConnection<mpsc::Sender<[u8; 3]>>, Option<MidiOutputConnection>, String);
+// One controller at a time; the Mixtrack wins when both are plugged in.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Device { PlatinumFx, Flx4 }
+type Msg = (Device, [u8; 3]);
+struct Port { name: String, device: Device }
+type Active = (MidiInputConnection<mpsc::Sender<Msg>>, Option<MidiOutputConnection>, Port);
 // SysEx values from Mixxx's Numark Mixtrack Platinum FX script.
 const SYSEX_EXIT_DEMO: [u8; 6] = [0xF0, 0x7E, 0x00, 0x06, 0x01, 0xF7]; // exit demo lightshow
 const SYSEX_STATUS: [u8; 7] = [0xF0, 0x00, 0x20, 0x7F, 0x03, 0x01, 0xF7];
@@ -28,6 +33,9 @@ const LED_CUTS: u8 = 0x09;
 const RANGE_PCT_DEFAULT: u8 = 8; // the pitch-range LED (90+ch 0E) shows the span in percent
 // Returns a primitive string and never throws; wry JSON-encodes it, so the callback receives a JSON string literal.
 const SNAPSHOT_JS: &str = r#"(()=>{try{const f=window.__cratemindDecks;const s=typeof f==="function"?JSON.stringify(f()):"";return typeof s==="string"?s:""}catch(e){return ""}})()"#;
+// DDJ-FLX4 keep-alive / position query, reverse engineered by Mixxx (Pioneer-DDJ-FLX4-script.js lines 174-176, commit 3eb7d1e3; commit c64ba3178f: "prevents the controller from entering BT pairing mode while connected"). Not in the official list.
+const FLX4_KEEPALIVE: [u8; 12] = [0xF0, 0x00, 0x40, 0x05, 0x00, 0x00, 0x04, 0x05, 0x00, 0x50, 0x02, 0xF7];
+const KEEPALIVE_EVERY: u32 = 4; // ticks: 200 ms, Mixxx's period (script line 315)
 
 fn forwardable(msg: &[u8]) -> Option<[u8; 3]> {
     match *msg {
@@ -44,6 +52,40 @@ fn status_script(connected: bool) -> String {
     format!("window.dispatchEvent(new CustomEvent(\"cratemind:midi-status\",{{detail:{{connected:{connected}}}}}))")
 }
 
+// The page picks its decoder by the event that carries the bytes: FLX4 bytes must never reach the Mixtrack decoder.
+fn script_for(device: Device, batch: &[[u8; 3]]) -> String {
+    match device {
+        Device::PlatinumFx => script(batch),
+        Device::Flx4 => format!("window.dispatchEvent(new CustomEvent(\"cratemind:midi-flx4\",{{detail:{}}}))", serde_json::to_string(batch).unwrap()),
+    }
+}
+
+// No device and the Mixtrack keep today's events byte for byte; only the FLX4 is named. Fixed text, never the port name.
+fn status_script_for(device: Option<Device>) -> String {
+    match device {
+        None => status_script(false),
+        Some(Device::PlatinumFx) => status_script(true),
+        Some(Device::Flx4) => "window.dispatchEvent(new CustomEvent(\"cratemind:midi-status\",{detail:{connected:true,device:\"ddj-flx4\"}}))".into(),
+    }
+}
+
+// One batch holds one device's messages; a message of the other device ends it and is handed back to start the next.
+fn batch_of(first: Msg, mut next: impl FnMut() -> Option<Msg>) -> (Device, Vec<[u8; 3]>, Option<Msg>) {
+    let (device, mut batch) = (first.0, vec![first.1]);
+    while batch.len() < BATCH_MAX {
+        match next() { Some((d, m)) if d == device => batch.push(m), Some(other) => return (device, batch, Some(other)), None => break }
+    }
+    (device, batch, None)
+}
+
+// Port names for the log, once per change; an empty list is stored but not logged.
+fn ports_seen(last: &mut Vec<String>, names: Vec<String>) -> Option<String> {
+    if *last == names { return None; }
+    let line = (!names.is_empty()).then(|| names.join(", "));
+    *last = names;
+    line
+}
+
 fn input() -> Result<MidiInput, midir::InitError> {
     let mut input = MidiInput::new("CrateMind")?;
     input.ignore(Ignore::All);
@@ -56,16 +98,40 @@ fn is_platinum_fx(name: &str) -> bool {
     name.contains("mixtrack") && name.contains("platinum")
 }
 
-fn port_is_mixtrack(input: &MidiInput, port: &midir::MidiInputPort) -> bool {
-    input.port_name(port).is_ok_and(|name| is_platinum_fx(&name))
+// The DDJ-FLX4 only (never an FLX2, FLX6, FLX10 or DDJ-400). Separators are ignored: the OS port string is unknown on
+// every OS (Windows may say "MIDIIN2 (DDJ-FLX4)"). Used for input and output, as `is_platinum_fx`.
+fn is_flx4(name: &str) -> bool {
+    name.to_lowercase().chars().filter(|c| !matches!(c, '-' | '_' | ' ')).collect::<String>().contains("flx4")
 }
 
-fn connect_output() -> Result<Option<MidiOutputConnection>, String> {
+fn device_of(name: &str) -> Option<Device> {
+    if is_platinum_fx(name) { Some(Device::PlatinumFx) } else if is_flx4(name) { Some(Device::Flx4) } else { None }
+}
+
+// What goes out once the output opens, when the page has loaded, and last at shutdown. No Mixtrack SysEx ever reaches the FLX4.
+fn hello(device: Device) -> Vec<Vec<u8>> {
+    match device { Device::PlatinumFx => vec![SYSEX_EXIT_DEMO.to_vec(), SYSEX_STATUS.to_vec()], Device::Flx4 => vec![FLX4_KEEPALIVE.to_vec()] }
+}
+// The Mixtrack dumps its control positions on the status request; the connect-time dump lands before the page loads.
+fn on_page_load(device: Device) -> Vec<Vec<u8>> {
+    match device { Device::PlatinumFx => vec![SYSEX_STATUS.to_vec()], Device::Flx4 => vec![] }
+}
+fn goodbye(device: Device) -> Vec<Vec<u8>> {
+    match device { Device::PlatinumFx => vec![SYSEX_SHUTDOWN.to_vec()], Device::Flx4 => vec![] }
+}
+// Sent every KEEPALIVE_EVERY ticks while an FLX4 output is open, outside the diff; a failed send is retried on the next one.
+fn keepalive(device: Device, tick: u32) -> Option<&'static [u8]> {
+    (device == Device::Flx4 && tick.is_multiple_of(KEEPALIVE_EVERY)).then_some(&FLX4_KEEPALIVE[..])
+}
+
+fn output_names(out: &MidiOutput) -> Vec<String> { out.ports().iter().filter_map(|p| out.port_name(p).ok()).collect() }
+
+fn connect_output(device: Device, seen: &mut Vec<String>) -> Result<Option<MidiOutputConnection>, String> {
     let out = MidiOutput::new("CrateMind").map_err(|e| e.to_string())?;
-    let Some(port) = out.ports().into_iter().find(|p| out.port_name(p).is_ok_and(|n| is_platinum_fx(&n))) else { return Ok(None) };
+    if let Some(line) = ports_seen(seen, output_names(&out)) { eprintln!("CrateMind midi: output ports seen: {line}"); }
+    let Some(port) = out.ports().into_iter().find(|p| out.port_name(p).is_ok_and(|n| device_of(&n) == Some(device))) else { return Ok(None) };
     let mut conn = out.connect(&port, "cratemind-out").map_err(|e| e.to_string())?;
-    conn.send(&SYSEX_EXIT_DEMO).map_err(|e| e.to_string())?;
-    conn.send(&SYSEX_STATUS).map_err(|e| e.to_string())?;
+    for m in hello(device) { conn.send(&m).map_err(|e| e.to_string())?; }
     Ok(Some(conn))
 }
 
@@ -215,38 +281,113 @@ fn off_messages() -> Vec<Vec<u8>> {
     snapshot_messages(&Snapshot::default()).into_iter().map(|mut m| { if matches!(m[0] & 0xF0, 0x90 | 0x94) { m[2] = 0x00; } m }).collect()
 }
 
+// DDJ-FLX4 lights, from today's snapshot (no telemetry change). Every byte is the `out` of a row of
+// backend/tests/fixtures/twins/flx4_midi.json ([L] = AlphaTheta's official MIDI list); the official list gives only 00 and 7F.
+const FLX4_PLAY: u8 = 0x0B; // [L] 1-1
+const FLX4_CUE: u8 = 0x0C; // [L] 1-2
+const FLX4_SYNC: u8 = 0x58; // [L] 1-10
+const FLX4_LOOP_IN: u8 = 0x10; // [L] 1-5
+const FLX4_LOOP_OUT: u8 = 0x11; // [L] 1-6
+const FLX4_VU_CC: u8 = 0x02; // [L] 3-15, status B0/B1
+// The pad-mode button of each bank, indexed by the telemetry's bank code (cue 0, tag 1, status 2, jump 3): HOT CUE, PAD FX1, SAMPLER, BEAT JUMP.
+const FLX4_MODE_NOTES: [u8; 4] = [0x1B, 0x1E, 0x22, 0x20];
+// Their SHIFT notes (the unit's own pad modes, dark in CrateMind): always sent 00.
+const FLX4_SHIFT_MODE_NOTES: [u8; 4] = [0x69, 0x6B, 0x6F, 0x6D];
+// Pad statuses: deck A plain / SHIFT layer, deck B plain / SHIFT layer ([L] p.3-5).
+const FLX4_PAD_STATUS: [[u8; 2]; 2] = [[0x97, 0x98], [0x99, 0x9A]];
+// Pads lit in the status bank: plain layer, SHIFT layer (the pads that write something there).
+const FLX4_STATUS_LIT: [u8; 2] = [7, 6];
+// The meter: off, then the lower bound of each of the five segments ([L] 3-15; below 0x26 off is inferred).
+const FLX4_VU_STEPS: [u8; 6] = [0x00, 0x26, 0x41, 0x57, 0x65, 0x77];
+
+fn flx4_vu(level: f64) -> u8 {
+    let v = (level.clamp(0.0, 1.0) * 127.0).round() as u8;
+    *FLX4_VU_STEPS.iter().rev().find(|&&s| v >= s).unwrap()
+}
+
+// One layer's eight pad lights: dark when unloaded or on /tag; the tag bank lights all eight, the status bank the pads that act.
+fn flx4_pad_lights(deck: Option<&Deck>, tag_route: bool, layer: usize) -> [bool; 8] {
+    match deck {
+        Some(d) if !tag_route => match d.bank { 1 => [true; 8], 2 => std::array::from_fn(|i| i < usize::from(FLX4_STATUS_LIT[layer])), _ => d.pads },
+        _ => [false; 8],
+    }
+}
+
+fn flx4_deck_messages(ch: u8, deck: Option<&Deck>, tag_route: bool) -> Vec<Vec<u8>> {
+    let d = deck.cloned().unwrap_or_default();
+    let led = |on: bool| if on { 0x7F } else { 0x00 };
+    let statuses = FLX4_PAD_STATUS[usize::from(ch)];
+    // Pad bases 40-70 (the unit's KEYBOARD, PAD FX2, BEAT LOOP and KEY SHIFT modes) are always dark, and go first.
+    let mut m: Vec<Vec<u8>> = statuses.iter().flat_map(|&s| (4..8u8).flat_map(move |b| (0..8u8).map(move |i| vec![s, b * 0x10 + i, 0x00]))).collect();
+    m.extend([
+        vec![0x90 + ch, FLX4_PLAY, led(d.playing)], vec![0x90 + ch, FLX4_CUE, led(d.cue_set)], vec![0x90 + ch, FLX4_SYNC, led(d.sync_flash)],
+        vec![0x90 + ch, FLX4_LOOP_IN, led(d.loop_on)], vec![0x90 + ch, FLX4_LOOP_OUT, led(d.loop_on)],
+    ]);
+    m.extend(FLX4_MODE_NOTES.iter().enumerate().map(|(code, n)| vec![0x90 + ch, *n, led(deck.is_some() && usize::from(d.bank) == code)]));
+    m.extend(FLX4_SHIFT_MODE_NOTES.iter().map(|n| vec![0x90 + ch, *n, 0x00]));
+    // The layer's lights at bases 00-30 (HOT CUE, PAD FX1, BEAT JUMP, SAMPLER), whatever mode the unit is in.
+    for (layer, &s) in statuses.iter().enumerate() {
+        let lit = flx4_pad_lights(deck, tag_route, layer);
+        m.extend((0..4u8).flat_map(|b| (0..8u8).map(move |i| vec![s, b * 0x10 + i, led(lit[usize::from(i)])])));
+    }
+    m.push(vec![0xB0 + ch, FLX4_VU_CC, flx4_vu(d.level)]);
+    m
+}
+
+fn flx4_snapshot_messages(snap: &Snapshot) -> Vec<Vec<u8>> {
+    (0..2u8).flat_map(|ch| flx4_deck_messages(ch, snap.decks[usize::from(ch)].as_ref(), snap.tag_route)).collect()
+}
+
+// Unloaded is already every light 00 and the meter 00.
+fn flx4_off_messages() -> Vec<Vec<u8>> { flx4_snapshot_messages(&Snapshot::default()) }
+
+fn messages_for(device: Device, snap: &Snapshot) -> Vec<Vec<u8>> {
+    match device { Device::PlatinumFx => snapshot_messages(snap), Device::Flx4 => flx4_snapshot_messages(snap) }
+}
+fn off_for(device: Device) -> Vec<Vec<u8>> {
+    match device { Device::PlatinumFx => off_messages(), Device::Flx4 => flx4_off_messages() }
+}
+
+fn device_in(active: &Option<Active>) -> Device { active.as_ref().map_or(Device::PlatinumFx, |a| a.2.device) }
+
 fn shutdown(active: &mut Option<Active>, fb: &mut Feedback) {
     // Last thing sent, so it bypasses the diff.
-    send_all(active, fb, &off_messages());
-    if let Some((_, Some(out), _)) = active { let _ = out.send(&SYSEX_SHUTDOWN); std::thread::sleep(Duration::from_millis(20)); }
+    let device = device_in(active);
+    send_all(active, fb, &off_for(device));
+    if let Some((_, Some(out), _)) = active { for m in goodbye(device) { let _ = out.send(&m); } std::thread::sleep(Duration::from_millis(20)); }
 }
 
 /// An input connection that has no output yet.
 fn needs_output<I, O, N>(active: &Option<(I, Option<O>, N)>) -> bool { matches!(active, Some((_, None, _))) }
 
-fn connect(tx: &mpsc::Sender<[u8; 3]>) -> Result<Option<Active>, String> {
+fn connect(tx: &mpsc::Sender<Msg>, out_seen: &mut Vec<String>) -> Result<Option<Active>, String> {
     let probe = input().map_err(|e| e.to_string())?;
-    let Some(port) = probe.ports().into_iter().find(|p| port_is_mixtrack(&probe, p)) else { return Ok(None) };
-    let name = probe.port_name(&port).map_err(|e| e.to_string())?;
+    let ports = probe.ports();
+    let named: Vec<_> = ports.iter().map(|p| probe.port_name(p).ok().and_then(|n| device_of(&n))).collect();
+    // The Mixtrack first, then the FLX4.
+    let Some((i, device)) = [Device::PlatinumFx, Device::Flx4].into_iter().find_map(|d| named.iter().position(|n| *n == Some(d)).map(|i| (i, d))) else { return Ok(None) };
+    let port = &ports[i];
+    let name = probe.port_name(port).map_err(|e| e.to_string())?;
     let conn = probe
-        .connect(&port, "cratemind-in", |_, msg, tx| { if let Some(m) = forwardable(msg) { let _ = tx.send(m); } }, tx.clone())
+        .connect(port, "cratemind-in", move |_, msg, tx| { if let Some(m) = forwardable(msg) { let _ = tx.send((device, m)); } }, tx.clone())
         .map_err(|e| e.to_string())?;
     // Output failure is non-fatal: the input keeps working.
-    let out = connect_output().unwrap_or_else(|e| { eprintln!("CrateMind midi: output failed: {e}"); None });
-    Ok(Some((conn, out, name)))
+    let out = connect_output(device, out_seen).unwrap_or_else(|e| { eprintln!("CrateMind midi: output failed: {e}"); None });
+    Ok(Some((conn, out, Port { name, device })))
 }
 
 // The backend origin intentionally has no invoke handler/capabilities, so events go in via eval, not IPC.
 pub fn spawn(window: tauri::WebviewWindow, stop: Arc<AtomicBool>, allowed: AllowedOrigin, loaded: Arc<AtomicBool>) -> std::thread::JoinHandle<()> {
-    let (tx, rx) = mpsc::channel::<[u8; 3]>();
+    let (tx, rx) = mpsc::channel::<Msg>();
     let (status_window, status_allowed) = (window.clone(), allowed.clone());
     std::thread::spawn(move || {
-        while let Ok(first) = rx.recv() {
-            let mut batch = vec![first];
-            while batch.len() < BATCH_MAX { match rx.try_recv() { Ok(m) => batch.push(m), Err(_) => break } }
+        let mut pending: Option<Msg> = None;
+        while let Some(first) = pending.take().or_else(|| rx.recv().ok()) {
+            let (device, batch, rest) = batch_of(first, || rx.try_recv().ok());
+            pending = rest;
             if allowed.lock().is_ok_and(|g| g.is_some()) {
                 if batch.len() >= 16 { eprintln!("CrateMind midi: forwarded {} messages", batch.len()); }
-                let _ = window.eval(script(&batch));
+                let _ = window.eval(script_for(device, &batch));
             } else {
                 eprintln!("CrateMind midi: dropped {} messages (page not ready)", batch.len());
             }
@@ -260,18 +401,23 @@ pub fn spawn(window: tauri::WebviewWindow, stop: Arc<AtomicBool>, allowed: Allow
         let (cb_tx, cb_rx) = mpsc::sync_channel::<(u64, String)>(1);
         let cur_gen = Arc::new(AtomicU64::new(0));
         let (mut link, mut fb, mut tick) = (Link::default(), Feedback::default(), 0u32);
+        let (mut last_ports_seen, mut out_seen) = (Vec::<String>::new(), Vec::<String>::new());
         while !stop.load(Ordering::Acquire) {
+            if let Some((_, Some(out), port)) = &mut active { if let Some(k) = keepalive(port.device, tick) { let _ = out.send(k); } }
             if tick % STATUS_EVERY == 0 {
-                if let Some((_, _, name)) = &active {
-                    if !lister.ports().iter().any(|p| lister.port_name(p).is_ok_and(|n| &n == name)) {
-                        eprintln!("CrateMind midi: disconnected {name}");
+                if let Some((_, _, port)) = &active {
+                    if !lister.ports().iter().any(|p| lister.port_name(p).is_ok_and(|n| n == port.name)) {
+                        eprintln!("CrateMind midi: disconnected {}", port.name);
                         active = None;
                     }
                 }
                 if active.is_none() {
-                    match connect(&tx) {
-                        Ok(Some((conn, out, name))) => { eprintln!("CrateMind midi: connected {name}"); active = Some((conn, out, name)); fb.clear(); link.restart();
-                            let msgs = fb.changed(snapshot_messages(&Snapshot::default())); send_all(&mut active, &mut fb, &msgs);
+                    // An unmatched port is never opened, so without this line a controller whose name the match misses is invisible.
+                    let names = lister.ports().iter().filter_map(|p| lister.port_name(p).ok()).collect();
+                    if let Some(line) = ports_seen(&mut last_ports_seen, names) { eprintln!("CrateMind midi: ports seen: {line}"); }
+                    match connect(&tx, &mut out_seen) {
+                        Ok(Some((conn, out, port))) => { eprintln!("CrateMind midi: connected {}", port.name); let device = port.device; active = Some((conn, out, port)); fb.clear(); link.restart();
+                            let msgs = fb.changed(messages_for(device, &Snapshot::default())); send_all(&mut active, &mut fb, &msgs);
                         }
                         Ok(None) => {}
                         Err(e) => eprintln!("CrateMind midi: connect failed: {e}"),
@@ -279,20 +425,22 @@ pub fn spawn(window: tauri::WebviewWindow, stop: Arc<AtomicBool>, allowed: Allow
                 } else if needs_output(&active) {
                     // The input came up without its output (after a hot-plug the output can be listed a scan later, or another
                     // app held it): retry every scan, so LEDs and screens start without a replug. Only the first error is logged (in connect).
-                    if let Ok(Some(out)) = connect_output() {
+                    let device = device_in(&active);
+                    if let Ok(Some(out)) = connect_output(device, &mut out_seen) {
                         eprintln!("CrateMind midi: output connected");
                         if let Some((_, slot, _)) = &mut active { *slot = Some(out); }
                         // Nothing reached the controller so far, though the diff remembers the defaults: send them in full.
                         fb.clear(); link.restart();
-                        let msgs = fb.changed(snapshot_messages(&Snapshot::default())); send_all(&mut active, &mut fb, &msgs);
+                        let msgs = fb.changed(messages_for(device, &Snapshot::default())); send_all(&mut active, &mut fb, &msgs);
                     }
                 }
-                if allowed.lock().is_ok_and(|g| g.is_some()) { let _ = window.eval(status_script(active.is_some())); }
-                // The controller dumps its control positions on SYSEX_STATUS; the connect-time dump lands before the page loads, so ask again once it has.
+                if allowed.lock().is_ok_and(|g| g.is_some()) { let _ = window.eval(status_script_for(active.as_ref().map(|a| a.2.device))); }
+                // The connect-time position dump lands before the page loads, so ask again once it has (`on_page_load`).
                 let is_loaded = loaded.load(Ordering::Acquire);
                 if is_loaded && !was_loaded {
-                    if let Some((_, Some(out), _)) = &mut active {
-                        if out.send(&SYSEX_STATUS).is_ok() { eprintln!("CrateMind midi: requested control positions"); }
+                    if let Some((_, Some(out), port)) = &mut active {
+                        let msgs = on_page_load(port.device);
+                        if !msgs.is_empty() && msgs.iter().all(|m| out.send(m).is_ok()) { eprintln!("CrateMind midi: requested control positions"); }
                     }
                 }
                 was_loaded = is_loaded;
@@ -300,7 +448,8 @@ pub fn spawn(window: tauri::WebviewWindow, stop: Arc<AtomicBool>, allowed: Allow
             // Feedback: ready = output connected, authenticated origin set, page loaded (diagnostic() clears the origin but not `loaded`).
             let ready = matches!(&active, Some((_, Some(_), _))) && allowed.lock().is_ok_and(|g| g.is_some()) && loaded.load(Ordering::Acquire);
             let step = link.step(ready, Instant::now());
-            if step.reset { let msgs = fb.changed(snapshot_messages(&Snapshot::default())); send_all(&mut active, &mut fb, &msgs); }
+            let device = device_in(&active);
+            if step.reset { let msgs = fb.changed(messages_for(device, &Snapshot::default())); send_all(&mut active, &mut fb, &msgs); }
             cur_gen.store(link.gen, Ordering::Release);
             if let Some(gen) = step.request {
                 let (cb_tx, cur_gen) = (cb_tx.clone(), cur_gen.clone());
@@ -309,7 +458,7 @@ pub fn spawn(window: tauri::WebviewWindow, stop: Arc<AtomicBool>, allowed: Allow
             }
             while let Ok((gen, raw)) = cb_rx.try_recv() {
                 if !link.accept(gen) { continue; }
-                if let Some(snap) = parse_snapshot(&raw) { let msgs = fb.changed(snapshot_messages(&snap)); send_all(&mut active, &mut fb, &msgs); }
+                if let Some(snap) = parse_snapshot(&raw) { let msgs = fb.changed(messages_for(device, &snap)); send_all(&mut active, &mut fb, &msgs); }
             }
             tick = tick.wrapping_add(1);
             std::thread::sleep(TICK);
@@ -642,5 +791,216 @@ mod tests {
         assert!(fb.changed(defaults.clone()).is_empty());
         fb.clear();
         assert_eq!(fb.changed(defaults.clone()), defaults);
+    }
+
+    #[test]
+    fn only_ddj_flx4_ports_match() {
+        for name in ["DDJ-FLX4", "DDJ-FLX4 MIDI 1", "MIDIIN2 (DDJ-FLX4)", "Pioneer DDJ-FLX4", "ddj flx4", "DDJ_FLX4", "FLX4"] {
+            assert!(is_flx4(name), "{name}");
+            assert_eq!(device_of(name), Some(Device::Flx4), "{name}");
+        }
+        for name in ["DDJ-FLX6", "DDJ-FLX10", "DDJ-FLX2", "DDJ-400", "DDJ-REV1", "Mixtrack Platinum FX", "Mixtrack Pro FX", ""] {
+            assert!(!is_flx4(name), "{name}");
+        }
+        for name in ["Mixtrack Platinum FX", "MixTrack Platinum FX MIDI 1", "Numark Mixtrack Platinum FX", "MIXTRACK PLATINUM FX"] {
+            assert_eq!(device_of(name), Some(Device::PlatinumFx), "{name}");
+        }
+        assert_eq!((device_of("DDJ-FLX6"), device_of("Launchkey"), device_of("")), (None, None, None));
+        // The port-name log: once per change, an empty list stored but not logged.
+        let mut seen = Vec::new();
+        assert_eq!(ports_seen(&mut seen, vec![]), None);
+        assert_eq!(ports_seen(&mut seen, vec!["IAC".into(), "DDJ-FLX4".into()]), Some("IAC, DDJ-FLX4".into()));
+        assert_eq!(ports_seen(&mut seen, vec!["IAC".into(), "DDJ-FLX4".into()]), None);
+        assert_eq!(ports_seen(&mut seen, vec![]), None);
+        assert!(seen.is_empty());
+        assert_eq!(ports_seen(&mut seen, vec!["IAC".into()]), Some("IAC".into()));
+    }
+
+    #[test]
+    fn the_mixtrack_path_is_byte_for_byte_today() {
+        for snap in [Snapshot::default(), Snapshot { tag_route: false, decks: [Some(loaded()), None] }, Snapshot { tag_route: true, decks: [Some(loaded()), Some(Deck { bank: 2, ..loaded() })] }] {
+            assert_eq!(messages_for(Device::PlatinumFx, &snap), snapshot_messages(&snap));
+        }
+        assert_eq!(off_for(Device::PlatinumFx), off_messages());
+        let batch = [[0x90, 0x00, 0x7F], [0xB0, 0x06, 0x41]];
+        assert_eq!(script_for(Device::PlatinumFx, &batch), script(&batch));
+        assert_eq!(status_script_for(Some(Device::PlatinumFx)), status_script(true));
+        assert_eq!(status_script_for(None), status_script(false));
+        assert!((0..100).all(|t| keepalive(Device::PlatinumFx, t).is_none()));
+        assert_eq!(hello(Device::PlatinumFx), vec![SYSEX_EXIT_DEMO.to_vec(), SYSEX_STATUS.to_vec()]);
+        assert_eq!(hello(Device::PlatinumFx), vec![vec![0xF0, 0x7E, 0x00, 0x06, 0x01, 0xF7], vec![0xF0, 0x00, 0x20, 0x7F, 0x03, 0x01, 0xF7]]);
+        assert_eq!(on_page_load(Device::PlatinumFx), vec![vec![0xF0, 0x00, 0x20, 0x7F, 0x03, 0x01, 0xF7]]);
+        assert_eq!(goodbye(Device::PlatinumFx), vec![vec![0xF0, 0x00, 0x20, 0x7F, 0x02, 0xF7]]);
+    }
+
+    #[test]
+    fn flx4_events_name_their_device() {
+        assert_eq!(script_for(Device::Flx4, &[[0x90, 0x0B, 0x7F]]), "window.dispatchEvent(new CustomEvent(\"cratemind:midi-flx4\",{detail:[[144,11,127]]}))");
+        assert_eq!(status_script_for(Some(Device::Flx4)), "window.dispatchEvent(new CustomEvent(\"cratemind:midi-status\",{detail:{connected:true,device:\"ddj-flx4\"}}))");
+        // The forwarder never mixes devices in one batch and never drops the message that ends a batch.
+        let mut queue = vec![(Device::PlatinumFx, [0x90, 1, 2]), (Device::Flx4, [0x90, 0x0B, 0x7F]), (Device::Flx4, [0x90, 0x0C, 0x7F])].into_iter();
+        let (device, batch, rest) = batch_of((Device::PlatinumFx, [0x90, 0, 1]), || queue.next());
+        assert_eq!((device, batch, rest), (Device::PlatinumFx, vec![[0x90, 0, 1], [0x90, 1, 2]], Some((Device::Flx4, [0x90, 0x0B, 0x7F]))));
+        let (device, batch, rest) = batch_of(rest.unwrap(), || queue.next());
+        assert_eq!((device, batch, rest), (Device::Flx4, vec![[0x90, 0x0B, 0x7F], [0x90, 0x0C, 0x7F]], None));
+        let mut many = std::iter::repeat_n((Device::Flx4, [0xB0, 0x21, 0x41]), BATCH_MAX + 5);
+        assert_eq!(batch_of((Device::Flx4, [0xB0, 0x21, 0x41]), || many.next()).1.len(), BATCH_MAX);
+    }
+
+    #[test]
+    fn flx4_keepalive_every_200_ms() {
+        for t in 0..100 { assert_eq!(keepalive(Device::Flx4, t), (t % 4 == 0).then_some(&FLX4_KEEPALIVE[..]), "{t}"); }
+        assert_eq!(KEEPALIVE_EVERY * TICK.as_millis() as u32, 200);
+        assert_eq!(FLX4_KEEPALIVE, [0xF0, 0x00, 0x40, 0x05, 0x00, 0x00, 0x04, 0x05, 0x00, 0x50, 0x02, 0xF7]);
+    }
+
+    fn flx4_snapshots() -> Vec<Snapshot> {
+        let mut snaps = vec![Snapshot::default()];
+        for bank in 0..4 { for tag_route in [false, true] { snaps.push(Snapshot { tag_route, decks: [Some(Deck { bank, ..loaded() }), Some(Deck { bank, cue_set: true, sync_flash: true, loop_on: true, playing: false, level: 1.0, ..loaded() })] }); } }
+        snaps
+    }
+
+    #[test]
+    fn flx4_never_gets_mixtrack_sysex() {
+        assert_eq!(hello(Device::Flx4), vec![vec![0xF0, 0x00, 0x40, 0x05, 0x00, 0x00, 0x04, 0x05, 0x00, 0x50, 0x02, 0xF7]]);
+        assert_eq!(on_page_load(Device::Flx4), Vec::<Vec<u8>>::new());
+        assert_eq!(goodbye(Device::Flx4), Vec::<Vec<u8>>::new());
+        let mixtrack_sysex = |m: &Vec<u8>| m.starts_with(&[0xF0, 0x00, 0x20, 0x7F]) || m.starts_with(&[0xF0, 0x7E]);
+        let mut all = hello(Device::Flx4);
+        all.extend(on_page_load(Device::Flx4));
+        all.extend(goodbye(Device::Flx4));
+        all.extend(off_for(Device::Flx4));
+        for snap in flx4_snapshots() { all.extend(messages_for(Device::Flx4, &snap)); }
+        assert!(all.iter().all(|m| !mixtrack_sysex(m)));
+        assert!(all.iter().filter(|m| m[0] != 0xF0).all(|m| m.len() == 3));
+        // Off: every light 00 and both meters 00.
+        let off = off_for(Device::Flx4);
+        assert_eq!(off.len(), 2 * 142);
+        assert!(off.iter().all(|m| m[2] == 0x00));
+        assert!(off.contains(&vec![0xB0, 0x02, 0x00]) && off.contains(&vec![0xB1, 0x02, 0x00]));
+    }
+
+    #[test]
+    fn flx4_deck_messages_cover_transport_loop_modes_pads_and_vu() {
+        let d = Deck { cue_set: true, loop_on: true, sync_flash: false, ..loaded() }; // playing, pads 1 and 8, level 0.5, cue bank
+        let m = flx4_deck_messages(1, Some(&d), false);
+        assert_eq!(m.len(), 142);
+        let mut want: Vec<Vec<u8>> = [0x99, 0x9A].iter().flat_map(|&s| (4..8u8).flat_map(move |b| (0..8u8).map(move |i| vec![s, b * 0x10 + i, 0x00]))).collect();
+        want.extend([vec![0x91, 0x0B, 0x7F], vec![0x91, 0x0C, 0x7F], vec![0x91, 0x58, 0x00], vec![0x91, 0x10, 0x7F], vec![0x91, 0x11, 0x7F]]);
+        want.extend([vec![0x91, 0x1B, 0x7F], vec![0x91, 0x1E, 0x00], vec![0x91, 0x22, 0x00], vec![0x91, 0x20, 0x00]]);
+        want.extend([vec![0x91, 0x69, 0x00], vec![0x91, 0x6B, 0x00], vec![0x91, 0x6F, 0x00], vec![0x91, 0x6D, 0x00]]);
+        for s in [0x99, 0x9A] { for b in 0..4u8 { for i in 0..8u8 { want.push(vec![s, b * 0x10 + i, if i == 0 || i == 7 { 0x7F } else { 0x00 }]); } } }
+        want.push(vec![0xB1, 0x02, 0x26]); // level 0.5: 64 of 127, the first segment (0x26-0x40)
+        assert_eq!(m, want);
+        // Bank 2 (status) lights SAMPLER only; its SHIFT note and the other six stay dark.
+        let s = flx4_deck_messages(1, Some(&Deck { bank: 2, ..loaded() }), false);
+        assert!(s.contains(&vec![0x91, 0x22, 0x7F]) && s.contains(&vec![0x91, 0x6F, 0x00]));
+        for n in [0x1B, 0x1E, 0x20, 0x69, 0x6B, 0x6D] { assert!(s.contains(&vec![0x91, n, 0x00]), "{n:02X}"); }
+        // Each bank lights its own button: cue 1B, tag 1E, status 22, jump 20; deck A on 90.
+        for (bank, note) in [(0, 0x1B), (1, 0x1E), (2, 0x22), (3, 0x20)] {
+            let a = flx4_deck_messages(0, Some(&Deck { bank, ..loaded() }), false);
+            assert_eq!(a.iter().filter(|m| m[0] == 0x90 && m[2] == 0x7F && FLX4_MODE_NOTES.contains(&m[1])).map(|m| m[1]).collect::<Vec<_>>(), vec![note]);
+        }
+        // Unloaded: every light dark, no mode lit.
+        assert!(flx4_deck_messages(0, None, false).iter().all(|m| m[2] == 0x00));
+        // Only changes go out: a play press resends its own light.
+        let mut fb = Feedback::default();
+        fb.changed(flx4_deck_messages(0, Some(&loaded()), false));
+        assert_eq!(fb.changed(flx4_deck_messages(0, Some(&Deck { playing: false, ..loaded() }), false)), vec![vec![0x90, 0x0B, 0x00]]);
+    }
+
+    #[test]
+    fn flx4_pads_follow_the_bank_on_both_layers_and_go_dark_on_tag_and_unloaded() {
+        let pads = [true, false, true, false, false, false, false, true];
+        // The eight values of one layer at bases 00-30 (all four equal), and bases 40-70 dark and first.
+        let layer = |m: &[Vec<u8>], status: u8| -> [bool; 8] {
+            let at = |base: u8| -> Vec<u8> { (0..8u8).map(|i| m.iter().find(|x| x[0] == status && x[1] == base + i).expect("pad light")[2]).collect() };
+            let first = at(0x00);
+            for base in [0x10, 0x20, 0x30] { assert_eq!(at(base), first, "{status:02X} base {base:02X}"); }
+            for base in [0x40, 0x50, 0x60, 0x70] { assert!(at(base).iter().all(|v| *v == 0x00), "{status:02X} base {base:02X}"); }
+            std::array::from_fn(|i| first[i] == 0x7F)
+        };
+        for ch in 0..2u8 {
+            let [plain, shift] = FLX4_PAD_STATUS[usize::from(ch)];
+            let msgs = |bank: u8, tag_route: bool| flx4_deck_messages(ch, Some(&Deck { bank, pads, ..loaded() }), tag_route);
+            for bank in [0, 3] { let m = msgs(bank, false); assert_eq!((layer(&m, plain), layer(&m, shift)), (pads, pads), "bank {bank}"); }
+            let tag = msgs(1, false);
+            assert_eq!((layer(&tag, plain), layer(&tag, shift)), ([true; 8], [true; 8]));
+            let status = msgs(2, false);
+            assert_eq!((layer(&status, plain), layer(&status, shift)), ([true, true, true, true, true, true, true, false], [true, true, true, true, true, true, false, false]));
+            for bank in 0..4 { let m = msgs(bank, true); assert_eq!((layer(&m, plain), layer(&m, shift)), ([false; 8], [false; 8]), "/tag bank {bank}"); }
+            let none = flx4_deck_messages(ch, None, false);
+            assert_eq!((layer(&none, plain), layer(&none, shift)), ([false; 8], [false; 8]));
+            for bank in 0..4 {
+                let m = msgs(bank, false);
+                assert_eq!(m.len(), 142);
+                assert!(m[..64].iter().all(|x| [plain, shift].contains(&x[0]) && x[1] >= 0x40 && x[2] == 0x00), "bases 40-70 first");
+                assert_eq!(m.iter().filter(|x| x[0] == plain || x[0] == shift).count(), 128);
+            }
+        }
+        assert_eq!(flx4_snapshot_messages(&Snapshot { tag_route: false, decks: [Some(loaded()), None] }).len(), 284);
+    }
+
+    #[test]
+    fn flx4_vu_lights_whole_segments() {
+        let levels = [0.0, 0.29, 0.30, 0.51, 0.69, 0.80, 0.94, 1.0, 7.0, -1.0];
+        assert_eq!(levels.map(flx4_vu), [0x00, 0x00, 0x26, 0x41, 0x57, 0x65, 0x77, 0x77, 0x77, 0x00]);
+        // The diff sends one meter message per segment change and nothing inside a segment.
+        let mut fb = Feedback::default();
+        let at = |level: f64| flx4_deck_messages(0, Some(&Deck { level, ..loaded() }), false);
+        fb.changed(at(0.30));
+        assert!(fb.changed(at(0.40)).is_empty());
+        assert_eq!(fb.changed(at(0.51)), vec![vec![0xB0, 0x02, 0x41]]);
+        assert_eq!(fb.changed(at(0.0)), vec![vec![0xB0, 0x02, 0x00]]);
+    }
+
+    #[test]
+    fn flx4_bytes_are_ones_the_unit_accepts() {
+        let file: serde_json::Value = serde_json::from_str(include_str!("../../../backend/tests/fixtures/twins/flx4_midi.json")).unwrap();
+        let rows = file["rows"].as_array().filter(|r| !r.is_empty()).expect("UNKNOWN: flx4_midi.json has no rows");
+        let pair = |v: &serde_json::Value| -> Option<[u8; 2]> { let a = v.as_array()?; Some([a.first()?.as_u64()? as u8, a.get(1)?.as_u64()? as u8]) };
+        let accepted: std::collections::HashSet<[u8; 2]> = rows.iter().filter(|r| r["agreement"] != "DISPUTED").filter_map(|r| pair(&r["out"])).collect();
+        assert!(!accepted.is_empty(), "UNKNOWN: no light bytes in flx4_midi.json");
+        let mut never: Vec<[u8; 2]> = [0x90u8, 0x91].iter().flat_map(|&s| [0x0E, 0x48, 0x4C, 0x4E, 0x4D, 0x50, 0x54, 0x68, 0x60].map(|n| [s, n])).collect();
+        never.extend([[0x94, 0x47], [0x95, 0x47], [0x94, 0x43], [0x95, 0x43], [0x96, 0x00], [0x96, 0x01], [0x9F, 0x00], [0x9F, 0x01]]);
+        let key = |m: &Vec<u8>| [m[0], m[1]];
+        let loaded_keys: std::collections::BTreeSet<[u8; 2]> = messages_for(Device::Flx4, &flx4_snapshots()[1]).iter().map(key).collect();
+        for snap in flx4_snapshots() {
+            let m = messages_for(Device::Flx4, &snap);
+            assert!(!m.is_empty());
+            for msg in &m {
+                assert_eq!(msg.len(), 3, "{msg:02X?}");
+                assert!(accepted.contains(&key(msg)), "{msg:02X?} is not a light the official list gives");
+                assert!(!never.contains(&key(msg)), "{msg:02X?} is never sent until tried");
+                if msg[0] & 0xF0 == 0x90 { assert!(matches!(msg[2], 0x00 | 0x7F), "{msg:02X?}"); }
+            }
+            assert_eq!(m.iter().map(key).collect::<std::collections::BTreeSet<_>>(), loaded_keys);
+        }
+        assert_eq!(off_for(Device::Flx4).iter().map(key).collect::<std::collections::BTreeSet<_>>(), loaded_keys);
+        let bytes = |v: &serde_json::Value| -> Vec<u8> { v.as_array().expect("UNKNOWN: fixture field missing").iter().map(|n| n.as_u64().unwrap() as u8).collect() };
+        assert_eq!(bytes(&file["keepalive"]), FLX4_KEEPALIVE.to_vec());
+        assert_eq!(bytes(&file["meter"]["steps"]), FLX4_VU_STEPS.to_vec());
+        assert_eq!(file["meter"]["cc"].as_u64(), Some(u64::from(FLX4_VU_CC)));
+    }
+
+    #[test]
+    fn the_device_functions_are_the_only_senders() {
+        let source = include_str!("midi.rs");
+        let code = source.split_once("mod tests").map_or(source, |(code, _)| code);
+        let body = |sig: &str| -> &str {
+            let start = code.find(sig).unwrap_or_else(|| panic!("UNKNOWN: `{sig}` not found in midi.rs"));
+            let open = start + code[start..].find('{').unwrap_or_else(|| panic!("UNKNOWN: no body for `{sig}`"));
+            let mut depth = 0;
+            for (i, c) in code[open..].char_indices() {
+                match c { '{' => depth += 1, '}' => { depth -= 1; if depth == 0 { return &code[open..=open + i]; } } _ => {} }
+            }
+            panic!("UNKNOWN: unbalanced body for `{sig}`")
+        };
+        for sig in ["pub fn spawn(", "fn shutdown(", "fn connect_output("] {
+            let b = body(sig);
+            for banned in ["snapshot_messages(", "off_messages(", "SYSEX_", "status_script(", "eval(script("] {
+                assert!(!b.contains(banned), "`{sig}` holds `{banned}`: send through the device functions");
+            }
+        }
     }
 }

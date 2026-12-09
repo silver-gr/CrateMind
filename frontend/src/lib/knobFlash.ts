@@ -25,9 +25,11 @@ export const KNOB_ID = {
  * deck's slider in BEATS' place; on an effect that keeps its stepper nothing listens there. */
 export function knobMove(o: MidiOutput, fxDeck: DeckId | null = null): { id: string; value: number; key?: string; relative?: true } | null {
   if (o.kind === "fxrack") {
-    if (!fxDeck) return null;
-    if (o.control === "amount") return { id: KNOB_ID.fxWet(fxDeck), value: o.value, key: "fxWet" };
-    if (o.control === "beats") return { id: KNOB_ID.fxSlider(fxDeck), value: o.value, relative: true };
+    // A DDJ-FLX4 output may name its deck (its CH SELECT switch); else the shared knob's one deck.
+    const deck = ("deck" in o ? o.deck : undefined) ?? fxDeck;
+    if (!deck) return null;
+    if (o.control === "amount") return { id: KNOB_ID.fxWet(deck), value: o.value, key: "fxWet" };
+    if (o.control === "beats") return { id: KNOB_ID.fxSlider(deck), value: o.value, relative: true };
     return null;
   }
   if (o.kind !== "mixer") return null;

@@ -13,6 +13,8 @@ import { Tip } from "./ui/tooltip";
 import { ActionContextMenu } from "./ui/context-menu";
 import { usePref } from "../lib/prefs";
 import { isDesktopRuntime } from "../lib/desktopRuntime";
+import { useControllerDevice } from "../lib/controllers";
+import { showsFxButtons } from "../lib/controllerUi";
 import type { MenuSource } from "../lib/menus/entries";
 import { fxButtonMenuEntries } from "../lib/menus/fxButtonMenu";
 import { FX_BUTTON_LABELS, buttonsHolding, pickerFxButtons, setFxButtonPreset } from "../lib/fxButtons";
@@ -166,6 +168,7 @@ export function FxRackPicker({ deck, mirrored, presetId, noBpm, disabled }: { de
   if (peek) peeked.current = true; else if (!open) peeked.current = false;
   const [fxPick] = usePref("fxButtonsPickEffect");
   const [fxSaved] = usePref("fxButtonPresets");
+  const device = useControllerDevice(); // the six FX buttons are the Mixtrack's
   const name = presetById(presetId)?.name ?? "";
   return (
     <Popover open={open || peek} onOpenChange={next => { setOpen(next && !peek); if (!next) setFxPickerPeek(null); }}>
@@ -182,7 +185,7 @@ export function FxRackPicker({ deck, mirrored, presetId, noBpm, disabled }: { de
       <PopoverContent side="top" align={mirrored ? "end" : "start"} collisionPadding={12} className="cm-fx-picker w-80 overflow-hidden p-0"
         onOpenAutoFocus={e => { if (peek) e.preventDefault(); }} onCloseAutoFocus={e => { if (peeked.current) e.preventDefault(); }}
         style={{ "--deck": deck === "A" ? "var(--cm-deck-a)" : "var(--cm-deck-b)", "--cm-menu-accent": "var(--deck)" } as CSSProperties}>
-        <FxRackPanel key={peek ? presetId : "own"} deck={deck} presetId={presetId} noBpm={noBpm} buttons={pickerFxButtons(isDesktopRuntime(), fxPick, fxSaved)} assignable={!peek} onPick={() => { setOpen(false); setFxPickerPeek(null); }} />
+        <FxRackPanel key={peek ? presetId : "own"} deck={deck} presetId={presetId} noBpm={noBpm} buttons={pickerFxButtons(showsFxButtons(isDesktopRuntime(), device), fxPick, fxSaved)} assignable={!peek} onPick={() => { setOpen(false); setFxPickerPeek(null); }} />
       </PopoverContent>
     </Popover>
   );
