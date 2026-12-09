@@ -201,7 +201,8 @@ function SuggestionRow({ s, keep }: { s: CueSuggestion; keep: boolean }) {
 
 /** Four bars of beats around the first bass, on the grid as it stands: bar numbers on the downbeats, the bass entrance marked. */
 function BarRuler({ grid, refS, bassS, duration, uncertain }: { grid: BeatGrid; refS: number; bassS: number | null; duration: number; uncertain: boolean }) {
-  const first = 4 * Math.floor(beatPosition(grid, refS) / 4 + 1e-6) - 8;
+  let first = 4 * Math.floor(beatPosition(grid, refS) / 4 + 1e-6) - 8;
+  while (timeAtBeat(grid, first) < -1e-3) first += 4;   // near the start: the four bars from the first one
   const beats = Array.from({ length: 17 }, (_, i) => first + i);
   const t0 = timeAtBeat(grid, first), t1 = timeAtBeat(grid, first + 16);
   const x = (t: number) => `${((t - t0) / (t1 - t0)) * 100}%`;
@@ -216,13 +217,13 @@ function BarRuler({ grid, refS, bassS, duration, uncertain }: { grid: BeatGrid; 
         const bar = barIndexAt(grid, t + 1e-3);
         return (
           <span key={n} aria-hidden className={cn("absolute bottom-0 w-px", down ? "h-9 bg-cm-text/70" : "h-4 bg-cm-text/25")} style={{ left: x(t) }}>
-            {down && bar > 0 && <span className="absolute -top-4 left-1 font-mono text-2xs text-cm-muted tabular-nums">{`${bar}${uncertain ? "?" : ""}`}</span>}
+            {down && bar > 0 && n < first + 16 && <span className="absolute -top-4 left-1 font-mono text-2xs text-cm-muted tabular-nums">{`${bar}${uncertain ? "?" : ""}`}</span>}
           </span>
         );
       })}
       {bassS != null && inside(bassS) && (
         <span aria-hidden className="absolute inset-y-0 w-0.5 bg-cm-cyan" style={{ left: x(bassS) }}>
-          <span className="absolute top-0.5 left-1.5 text-2xs text-cm-cyan">μπάσο</span>
+          <span className="absolute bottom-0.5 left-1.5 text-2xs text-cm-cyan">μπάσο</span>
         </span>
       )}
     </div>

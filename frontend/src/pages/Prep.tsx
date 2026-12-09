@@ -116,7 +116,7 @@ export default function Prep() {
 
   const subtitle = "Ένα track τη φορά: έλεγξε την αρχή του bar και κράτα τα προτεινόμενα cues, με ένα πλήκτρο το καθένα. Φόρτωσε το track σε ένα deck για να το ακούσεις.";
   return (
-    <div className="flex min-h-0 flex-1 flex-col @container/prep">
+    <div className="flex h-full min-h-0 flex-1 flex-col @container/prep">
       <PageHeader icon={ListCheck} title="Γρήγορη προετοιμασία"
         count={counts ? `${counts.done + counts.skipped} από ${counts.total}` : null}
         subtitle={loaded ? <><span className="text-cm-text">{loaded.title}</span> · {subtitle}</> : subtitle} />

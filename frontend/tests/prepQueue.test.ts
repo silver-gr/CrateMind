@@ -7,7 +7,11 @@ import {
   startSession, undoKeep, type KeepIo,
 } from "../src/lib/prepQueue";
 import { cueSuggestions, type CueSuggestion, type TrackStructure } from "../src/lib/trackStructure";
-import type { BeatGridDto, TrackCue, TrackCueCreate } from "../src/lib/types";
+import type { BeatGridDto, Track, TrackCue, TrackCueCreate } from "../src/lib/types";
+import { THERAPY_HIDDEN_ROUTES } from "../src/lib/capabilities";
+import type { MenuEntry } from "../src/lib/menus/entries";
+import { setMenuEntries } from "../src/lib/menus/setMenu";
+import { selectionMenuEntries, type TrackMenuContext } from "../src/lib/menus/trackMenu";
 
 // 150 BPM, beat 0 at 0:00: a common psytrance shape (64-beat intro, a 16-bar break between two bass parts, an outro).
 const PERIOD = 0.4;
@@ -264,5 +268,34 @@ describe("the page writes only through the decks' stores", () => {
   test("a deck is loaded paused, never played", () => {
     expect(page).toContain("play: false");
     expect(page).not.toMatch(/play: true|playRouted|\.play\(/);
+  });
+});
+
+describe("the ways in", () => {
+  const track = (id: number) => ({ id, file_name: `t${id}.mp3`, absolute_path: `/fixture/t${id}.mp3`, extension: ".mp3", artist: "A", title: `T${id}`, play_count: 0, missing: false }) as Track;
+  const context = (over: Partial<TrackMenuContext> = {}): TrackMenuContext => ({
+    profile: "dj", deckPlaying: { A: false, B: false }, mixRunning: false, sets: [], ownSetId: null,
+    addToSet: () => {}, newSet: () => {}, copy: () => {}, ...over,
+  });
+  const labelsOf = (entries: MenuEntry[]) => entries.map(e => ("label" in e ? e.label : "—"));
+  test("the selection menu offers it only where the place passes it, for the whole selection", () => {
+    const picked = [track(3), track(1)];
+    expect(labelsOf(selectionMenuEntries(picked, context()))).not.toContain("Γρήγορη προετοιμασία…");
+    const got: number[][] = [];
+    const entry = selectionMenuEntries(picked, context({ prep: list => got.push(list.map(t => t.id)) })).find(e => "label" in e && e.label === "Γρήγορη προετοιμασία…");
+    (entry as Extract<MenuEntry, { type: "item" }>).onSelect();
+    expect(got).toEqual([[3, 1]]);
+  });
+  test("the set menu offers it only where the place passes it", () => {
+    const base = { exportAs: () => {}, duplicate: () => {}, rename: () => {}, remove: () => {} };
+    expect(labelsOf(setMenuEntries(base))).not.toContain("Γρήγορη προετοιμασία…");
+    expect(labelsOf(setMenuEntries({ ...base, prep: () => {} }))).toContain("Γρήγορη προετοιμασία…");
+  });
+  test("Set Builder and the Library pass it in the DJ profile only; the route is hidden in therapy", () => {
+    const sets = readFileSync(new URL("../src/pages/SetBuilder.tsx", import.meta.url), "utf8");
+    const library = readFileSync(new URL("../src/pages/Library.tsx", import.meta.url), "utf8");
+    expect(sets).toContain('prep: libraryProfile === "dj" && setId !== null');
+    expect(library).toContain("prep: isDj ?");
+    expect(THERAPY_HIDDEN_ROUTES).toContain("/prep");
   });
 });

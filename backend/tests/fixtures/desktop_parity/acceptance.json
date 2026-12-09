@@ -1354,6 +1354,13 @@
       "verification_owner": "glossary",
       "acceptance": "Glossary page: static plain-Greek explanations of the app's terms, with search and per-term anchors; no API calls."
     },
+    "/prep": {
+      "source": "frontend/src/pages/Prep.tsx",
+      "status": "retained",
+      "behaviors": [],
+      "verification_owner": "prep_queue",
+      "acceptance": "Quick prep page (DJ profile): walks a set, a selection or a search one track at a time; writes only the existing cue and downbeat routes through the decks' stores (frontend/tests/prepQueue.test.ts); no new route."
+    },
     "/names": {
       "source": "frontend/src/pages/Names.tsx",
       "status": "retained",
