@@ -132,6 +132,14 @@ FOLLOWUP_ROUTES = [{
     "verification_owner": "track_structure",
     "oracle": "backend/tests/test_track_structure.py::test_structure_routes_serve_stored_rows_only",
 }, {
+    # Read-only: the list's mini waveforms, reduced from the detail waveforms already in the waveform cache; no decode.
+    "method": "GET",
+    "path": "/api/tracks/waveform-strips",
+    "profiles": ["web", "desktop-core"],
+    "desktop_guard": "read_source_cache_only",
+    "verification_owner": "waveform_strip",
+    "oracle": "backend/tests/test_waveform_strip.py::test_route_serves_stored_strips_only",
+}, {
     # Read-only: whether CrateMind's own track_beatgrids row exists for the track (measured, with or without a grid).
     "method": "GET",
     "path": "/api/tracks/{track_id}/grid-measured",
