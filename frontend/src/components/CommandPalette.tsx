@@ -36,6 +36,7 @@ import { openSettingsHref } from "../lib/settingsWindow";
 import { viewFromLibraryHref } from "../lib/libraryViews";
 import { noteWindowOpen } from "../lib/openWindows";
 import { scanForNewMusic } from "../lib/jobRun";
+import { openVisuals } from "../lib/visuals";
 import {
   Archive,
   AudioWaveform,
@@ -50,6 +51,7 @@ import {
   Hash,
   HistoryIcon,
   ImageIcon,
+  Spiral,
   Info,
   KeyRound,
   LayoutDashboard,
@@ -281,6 +283,11 @@ export default function CommandPalette() {
           <CommandItem value="Επιλογή φόντου" keywords={["φόντο", "background", "Balatro"]} onSelect={() => go("/settings?section=appearance")}>
             <ImageIcon className="h-4 w-4" />
             <span>Επιλογή φόντου</span>
+          </CommandItem>
+          <CommandItem value="Οπτικά σε όλο το παράθυρο" keywords={["οπτικά", "visuals", "VJ", "προβολέας", "projector", "stream", "πλήρης οθόνη", "Line Spiral"]}
+            onSelect={() => { setOpen(false); openVisuals(); }}>
+            <Spiral className="h-4 w-4" />
+            <span>Οπτικά σε όλο το παράθυρο</span>
           </CommandItem>
         </CommandGroup>
         <CommandSeparator />

@@ -1,5 +1,9 @@
 import { useRef, useState } from "react";
-import { ImageIcon, Volume2 } from "../../lib/icons";
+import { ImageIcon, Spiral, Volume2 } from "../../lib/icons";
+import { openVisuals, visualsShortcutText } from "../../lib/visuals";
+import { isMacPlatform } from "../../lib/settingsWindow";
+import { Button } from "../ui/button";
+import { Keys } from "../ui/KeyboardHint";
 import { usePlayer } from "../../lib/player";
 import { usePref } from "../../lib/prefs";
 import { MAXIMIZER_BUILT } from "../../lib/audio/maximizer";
@@ -103,8 +107,10 @@ export const barIcon = "pointer-events-auto flex size-6 shrink-0 items-center ju
 
 /** «Επιλογή φόντου» in the top bar, right of the centre: the popover hangs under the bar from the button's right edge. */
 export function BackgroundSettingsButton({ className }: { className?: string }) {
+  // Controlled, so «Οπτικά» can close it: an open popover is an open surface, which would hold back the mode's Escape.
+  const [open, setOpen] = useState(false);
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <Tip side="bottom" text="Επιλογή φόντου">
         <PopoverTrigger asChild>
           <button type="button" aria-label="Επιλογή φόντου" className={cn(barIcon, className)}>
@@ -115,6 +121,12 @@ export function BackgroundSettingsButton({ className }: { className?: string }) 
       <PopoverContent side="bottom" align="end" sideOffset={2} collisionPadding={8} className="w-72 max-w-[calc(100vw-1rem)]">
         <BackgroundPicker />
         <p className="mt-2 text-2xs text-cm-muted">Προσαρμόζεται στο θέμα της εφαρμογής. Η μειωμένη κίνηση κρατά το φόντο στατικό.</p>
+        <Button type="button" variant="outline" size="sm" className="mt-3 w-full justify-start" data-visuals-open
+          onClick={() => { setOpen(false); openVisuals(); }}>
+          <Spiral aria-hidden />
+          Οπτικά σε όλο το παράθυρο
+          <Keys combo={visualsShortcutText(isMacPlatform())} className="ml-auto" />
+        </Button>
       </PopoverContent>
     </Popover>
   );

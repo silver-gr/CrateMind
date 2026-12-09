@@ -1,0 +1,67 @@
+// «Οπτικά»: a full-window visual driven by the music, for a gig, a projector or a stream (components/visuals/VisualsMode.tsx).
+// This module is its state and its pure rules; the mode reads the master bus only while it is open (lib/visualsAudio.ts).
+import { useSyncExternalStore } from "react";
+import type { Track } from "./types";
+
+/** The scenes the mode can show: renderers that take the deck's beat and the sound (components/backgrounds). */
+export const VISUALS_SCENES = [
+  { value: "line-spiral", label: "Line Spiral" },
+  { value: "prismatic-burst", label: "Prismatic Burst" },
+] as const;
+export type VisualsScene = (typeof VISUALS_SCENES)[number]["value"];
+export const DEFAULT_VISUALS_SCENE: VisualsScene = "line-spiral";
+
+export const isVisualsScene = (value: unknown): value is VisualsScene => VISUALS_SCENES.some(scene => scene.value === value);
+
+/** How long a new track's name stays, its fade included (ms; the fade is the last 18%, index.css `cm-visuals-name`). */
+export const TRACK_NAME_MS = 5000;
+/** The controls show while the pointer moves and go (with the pointer itself) this long after it rests. */
+export const CONTROLS_IDLE_MS = 2200;
+/** How often the mode looks for a new track on the playing deck (ms). */
+export const TRACK_POLL_MS = 500;
+
+let isOpen = false;
+const listeners = new Set<() => void>();
+function publish(next: boolean) {
+  if (isOpen === next) return;
+  isOpen = next;
+  for (const listener of listeners) listener();
+}
+
+export const openVisuals = () => publish(true);
+export const closeVisuals = () => publish(false);
+export const toggleVisuals = () => publish(!isOpen);
+export const visualsOpen = () => isOpen;
+
+const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
+export const useVisualsOpen = () => useSyncExternalStore(subscribe, visualsOpen, () => false);
+
+type KeyLike = { key: string; code?: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; repeat?: boolean };
+
+/** Cmd+Shift+O on a Mac, Ctrl+Shift+O elsewhere («Ο» for «Οπτικά»; `code` keeps it on the O key under a Greek layout). */
+export function isVisualsShortcut(event: KeyLike, mac: boolean): boolean {
+  if (event.repeat || event.altKey || !event.shiftKey) return false;
+  if (mac ? !event.metaKey || event.ctrlKey : !event.ctrlKey || event.metaKey) return false;
+  return event.code === "KeyO" || (event.code === undefined && event.key.toLowerCase() === "o");
+}
+export const visualsShortcutText = (mac: boolean) => (mac ? "⌘⇧O" : "Ctrl+Shift+O");
+
+/** A track's line as the lists show it: «artist – title», the title alone without an artist, null without a track. */
+export function trackLine(track: Pick<Track, "artist" | "title"> | null | undefined): string | null {
+  if (!track) return null;
+  const title = (track.title ?? "").trim();
+  const artist = (track.artist ?? "").trim();
+  if (!title && !artist) return null;
+  if (!artist) return title;
+  if (!title) return artist;
+  return `${artist} – ${title}`;
+}
+
+/**
+ * Whether the playing track changed since the last look: a new track id that plays shows its name; nothing playing (null)
+ * keeps the last id, so a pause and a play of the same track never show the name again.
+ */
+export function nextShownTrack(lastId: number | null, playingId: number | null): { lastId: number | null; show: boolean } {
+  if (playingId === null) return { lastId, show: false };
+  return { lastId: playingId, show: playingId !== lastId };
+}

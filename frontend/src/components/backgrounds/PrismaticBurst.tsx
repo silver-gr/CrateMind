@@ -1,12 +1,16 @@
 /** React Bits / David Haz. Adapted from e12c22192ac7b4b452c5e2feb9b586d74765d696.
  * https://github.com/DavidHDev/react-bits/blob/e12c22192ac7b4b452c5e2feb9b586d74765d696/src/ts-default/Backgrounds/PrismaticBurst/PrismaticBurst.tsx
  * License: MIT + Commons Clause; see REACT_BITS_LICENSE.txt.
- * CrateMind: 30fps/DPR limits, ready/failure signals, local pointer events, safe disposal.
+ * CrateMind: 30fps/DPR limits, ready/failure signals, local pointer events, safe disposal; `beat` and `drive` (2026-12-09,
+ * «Οπτικά»): a click's burst on each beat of the playing deck (or on a kick when no beat is known), stronger over a full
+ * bass, the rotation hurried by the bass and the rays brightened by the highs (`./audioDrive.ts`). Without them, as before.
  */
 'use client';
 
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 
+import { drivenPower, exposureBoost, kickBurst, paceBoost, type AudioDrive } from './audioDrive';
+import { beatStep, type BeatReading } from './beatPulses';
 import './PrismaticBurst.css';
 
 const BLOOM_LEVELS = 4;
@@ -41,6 +45,10 @@ export interface PrismaticBurstProps {
   dpr?: number;
   className?: string;
   style?: CSSProperties;
+  /** Read once a moving frame: the playing deck's beat; each new beat bursts as a click does. */
+  beat?: () => BeatReading | null;
+  /** Read once a moving frame: the music's band energies and kick (null when nothing can be heard). */
+  drive?: () => AudioDrive | null;
 }
 
 interface Settings {
@@ -69,6 +77,8 @@ interface Settings {
   lightMode: boolean;
   paused: boolean;
   dpr?: number;
+  beat?: () => BeatReading | null;
+  drive?: () => AudioDrive | null;
 }
 
 type Uniforms = Record<string, WebGLUniformLocation | null>;
@@ -483,7 +493,9 @@ const PrismaticBurst = ({
   paused = false,
   dpr,
   className = '',
-  style
+  style,
+  beat,
+  drive
 }: PrismaticBurstProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -515,7 +527,9 @@ const PrismaticBurst = ({
     scale: clamp(resolution ?? QUALITY[quality] ?? QUALITY.high, MIN_SCALE, 1),
     lightMode,
     paused,
-    dpr
+    dpr,
+    beat,
+    drive
   };
 
   useEffect(() => {
@@ -638,7 +652,10 @@ const PrismaticBurst = ({
       touch: 0,
       governor: 1,
       slow: 0,
-      quick: 0
+      quick: 0,
+      /** The last whole beat `beat` reported, and the last frame's sound (`drive`), for the rays' brightness. */
+      beatIndex: null as number | null,
+      drive: null as AudioDrive | null
     };
     const pulses: { age: number }[] = [];
     const pulseData = new Float32Array(MAX_PULSES * 4);
@@ -712,7 +729,7 @@ const PrismaticBurst = ({
       gl.uniform2f(b.uResolution, sceneWidth, sceneHeight);
       gl.uniform1f(b.uTime, state.time);
       gl.uniform1f(b.uPhase, t);
-      gl.uniform1f(b.uIntensity, s.intensity);
+      gl.uniform1f(b.uIntensity, s.intensity * exposureBoost(state.drive));
       gl.uniformMatrix3fv(b.uOrient, false, orient);
       gl.uniform1i(b.uColorCount, s.colors.length);
       gl.uniform1f(b.uDistort, s.distort);
@@ -819,9 +836,21 @@ const PrismaticBurst = ({
       const rush = 3 * Math.pow(1 - state.intro, 2);
       const running = !s.paused && !reduce;
       if (running) {
+        const sound = s.drive?.() ?? null;
+        state.drive = sound;
         state.time += dt;
-        state.phase += dt * s.speed * (1 + rush) + state.kick * dt;
+        state.phase += dt * s.speed * (1 + rush) * paceBoost(sound) + state.kick * dt;
         state.flow += dt * s.flow * 1.2;
+        if (s.beat || s.drive) {
+          const step = beatStep(state.beatIndex, s.beat?.() ?? null);
+          state.beatIndex = step.index;
+          const power = step.fire ? drivenPower(step.power, sound) : kickBurst(step.index !== null, sound);
+          if (power > 0) {
+            if (pulses.length >= MAX_PULSES) pulses.shift();
+            pulses.push({ age: 0 });
+            state.kick = Math.min(5, state.kick + 2.4 * power);
+          }
+        }
       }
       state.kick *= Math.exp(-dt * 3.5);
       if (state.kick < 1e-3) state.kick = 0;

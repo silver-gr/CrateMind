@@ -1,6 +1,7 @@
 import { Component, Suspense, lazy, useEffect, useRef, useState, type ReactNode } from "react";
 import { DEFAULT_PREFS, usePref } from "../../lib/prefs";
 import { useTheme } from "../../lib/theme";
+import { useVisualsOpen } from "../../lib/visuals";
 import { AIRY_BACKGROUNDS, QUIET_BACKGROUNDS, VIVID_BACKGROUNDS, isBackgroundId, type BackgroundId } from "../backgrounds/backgrounds";
 import grainUrl from "../backgrounds/grain.png";
 import { playingBeat } from "../backgrounds/beatPulses";
@@ -123,14 +124,17 @@ export default function SoftAuroraBackground() {
     document.addEventListener("visibilitychange", update);
     return () => document.removeEventListener("visibilitychange", update);
   }, []);
+  // «Οπτικά» covers the whole window: the background underneath stays still meanwhile (no second WebGL loop).
+  const covered = useVisualsOpen();
   const background = isBackgroundId(selected) ? selected : DEFAULT_PREFS.background;
   const reduce = Boolean(osReduce || prefReduce);
+  const still = reduce ? "reduced-motion" : !visible ? "page-hidden" : covered ? "visuals" : null;
   return (
     <div aria-hidden className="cm-background" data-background={background}
       data-vivid={(VIVID_BACKGROUNDS as readonly string[]).includes(background) ? "" : undefined}
       data-airy={(AIRY_BACKGROUNDS as readonly string[]).includes(background) ? "" : undefined}>
-      {isQuiet(background) ? <QuietBackground drift={background === "quiet-drift" && !reduce} paused={!visible} />
-        : reduce || !visible ? <StaticBackground reason={reduce ? "reduced-motion" : "page-hidden"} /> : <GuardedRenderer key={background} background={background} light={theme === "light"} />}
+      {isQuiet(background) ? <QuietBackground drift={background === "quiet-drift" && !reduce} paused={!visible || covered} />
+        : still ? <StaticBackground reason={still} /> : <GuardedRenderer key={background} background={background} light={theme === "light"} />}
     </div>
   );
 }

@@ -3,12 +3,15 @@
  * License: MIT + Commons Clause; see REACT_BITS_LICENSE.txt.
  * CrateMind: bounded DPR, 30fps cap, ready signal, initialization failure surfaced to fallback; `beat` (2026-12-09, the
  * owner's: "simulate a mouse click on each beat of the playing music … move it around a bit so the epicentre is not always
- * the same"): a click's burst on each beat the callback reports, from a point that wanders (`./beatPulses.ts`).
+ * the same"): a click's burst on each beat the callback reports, from a point that wanders (`./beatPulses.ts`); `drive`
+ * (2026-12-09, «Οπτικά»): the sound itself, read once a frame: the bass strengthens the beat's burst and speeds the tunnel,
+ * the highs brighten it, the mids hurry the colours, and a kick bursts when no beat is known (`./audioDrive.ts`).
  */
 'use client';
 
 import { useEffect, useRef, useState, type HTMLAttributes } from 'react';
 
+import { drivenPower, exposureBoost, hueBoost, kickBurst, paceBoost, type AudioDrive } from './audioDrive';
 import { BEAT_SURGE, beatOrigin, beatStep, type BeatReading } from './beatPulses';
 import './LineSpiral.css';
 
@@ -53,6 +56,8 @@ export interface LineSpiralProps extends HTMLAttributes<HTMLDivElement> {
   dpr?: number;
   /** Read once a drawn frame: where the music's beat stands, or null when nothing plays. Each new beat bursts as a click does. */
   beat?: () => BeatReading | null;
+  /** Read once a moving frame: the music's band energies and kick (null when nothing can be heard). None: drawn as before. */
+  drive?: () => AudioDrive | null;
 }
 
 type ProgramName = 'scene' | 'down' | 'shrink' | 'blur' | 'up' | 'composite';
@@ -429,6 +434,7 @@ const LineSpiral = ({
   paused = false,
   dpr,
   beat,
+  drive,
   className = '',
   ...rest
 }: LineSpiralProps) => {
@@ -467,7 +473,8 @@ const LineSpiral = ({
     lightMode,
     paused,
     dpr,
-    beat
+    beat,
+    drive
   };
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
@@ -550,7 +557,9 @@ const LineSpiral = ({
       pulses: [] as Pulse[],
       /** The last whole beat the `beat` callback reported (null: nothing playing), and how many beats have burst. */
       beatIndex: null as number | null,
-      beats: 0
+      beats: 0,
+      /** The last frame's sound (`drive`), for the exposure; null without one. */
+      drive: null as AudioDrive | null
     };
     let raf = 0;
     let last = 0;
@@ -713,7 +722,7 @@ const LineSpiral = ({
       gl.uniform1f(u.uIntroHead, done ? 0 : 1 - eased);
       draw(scene, targets.scene, w, h);
 
-      const exposure = 2.6 * s.brightness;
+      const exposure = 2.6 * s.brightness * exposureBoost(state.drive);
       let source = targets.scene;
       targets.levels.forEach((level, index) => {
         const pass = index === 0 ? down : shrink;
@@ -824,19 +833,22 @@ const LineSpiral = ({
         state.frame += 1;
         state.intro += dt;
         state.surge *= Math.exp(-dt / 0.5);
+        const sound = s.drive?.() ?? null;
+        state.drive = sound;
         const ramp = clamp(state.intro / INTRO_SECONDS, 0, 1);
-        const pace = s.speed * (0.4 + 0.6 * ramp * ramp) * (1 + state.surge * 3);
+        const pace = s.speed * (0.4 + 0.6 * ramp * ramp) * (1 + state.surge * 3) * paceBoost(sound);
         state.travel += dt * pace * 1.6;
         state.spin += dt * s.spin * (1 + state.surge * 2);
-        state.hue += dt * s.colorSpeed * 0.1;
+        state.hue += dt * s.colorSpeed * 0.1 * hueBoost(sound);
         state.wave += dt * (0.45 + Math.abs(s.speed) * 0.2);
         state.streak += dt * (0.8 + state.surge * 2);
         state.pulses = state.pulses.filter(pulse => state.clock - pulse.start < PULSE_SECONDS);
         const step = beatStep(state.beatIndex, s.beat?.() ?? null);
         state.beatIndex = step.index;
-        if (step.fire) {
-          state.surge = Math.min(1.5, state.surge + BEAT_SURGE * step.power);
-          state.pulses.push({ start: state.clock, at: beatOrigin(state.beats, state.width / state.height), power: step.power });
+        const power = step.fire ? drivenPower(step.power, sound) : kickBurst(step.index !== null, sound);
+        if (power > 0) {
+          state.surge = Math.min(1.5, state.surge + BEAT_SURGE * power);
+          state.pulses.push({ start: state.clock, at: beatOrigin(state.beats, state.width / state.height), power });
           state.beats += 1;
           while (state.pulses.length > MAX_PULSES) state.pulses.shift();
         }

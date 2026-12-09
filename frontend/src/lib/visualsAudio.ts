@@ -1,0 +1,146 @@
+// «Οπτικά»'s ears: band energies and a kick onset from the master bus, for the visuals (components/visuals/VisualsMode.tsx).
+// The listener only reads the bus's spectrum tap (openMasterSpectrum: one analyser off `out`, connected onward to nothing),
+// opens it on its first read and closes it with the mode; it never builds a bus or an AudioContext, so a single deck that
+// plays natively stays off the bus (and the visuals then follow only the deck's beat).
+import type { AudioDrive } from "../components/backgrounds/audioDrive";
+import { SPECTRUM_FFT, type MasterSpectrum } from "./audio/masterBus";
+
+/** The three bands in Hz: the kick and the bass line, the body (leads, pads, the snare), and the hats and air. */
+export const BANDS = { bass: [30, 140], mid: [140, 2500], high: [2500, 14000] } as const;
+export type Band = keyof typeof BANDS;
+
+/** A band quieter than this (dB of mean bin power) is silence: 0, and its loudness memory keeps falling. */
+export const SILENCE_DB = -95;
+/** A band reads 1 at the loudest it reached in the last few seconds and 0 this far below it. */
+export const RANGE_DB = 24;
+/** How fast that remembered loudest falls when the music gets quieter, so a quiet break still moves the picture. */
+export const PEAK_FALL_DB_PER_S = 3;
+/** The shown energy rises this fast and falls this slowly (time constants, s). */
+export const ATTACK_S = 0.02;
+export const RELEASE_S = 0.22;
+/** A kick: the bass rises this much above its own recent level within a frame, from at least this level, and not again
+ *  before this gap (0.22 s: a kick every beat up to about 270 BPM). */
+export const KICK_RISE = 0.18;
+export const KICK_FLOOR = 0.45;
+export const KICK_GAP_S = 0.22;
+/** The time constant of the bass's recent level that a kick rises above. */
+export const KICK_AVERAGE_S = 0.25;
+
+/** A band's level in dB: the mean of its bins' power (bins in dB, as getFloatFrequencyData gives them). */
+export function bandDb(bins: ArrayLike<number>, sampleRate: number, fftSize: number, band: readonly [number, number]): number {
+  const hz = sampleRate / fftSize;
+  const from = Math.max(1, Math.ceil(band[0] / hz));
+  const to = Math.min(bins.length - 1, Math.floor(band[1] / hz));
+  if (to < from) return -Infinity;
+  let sum = 0;
+  for (let i = from; i <= to; i++) {
+    const db = bins[i];
+    if (Number.isFinite(db)) sum += Math.pow(10, db / 10);
+  }
+  return sum > 0 ? 10 * Math.log10(sum / (to - from + 1)) : -Infinity;
+}
+
+/** One band's memory: the loudest it reached lately (dB) and the shown, smoothed energy (0..1). */
+export interface BandState {
+  peakDb: number;
+  level: number;
+}
+export const QUIET_BAND: BandState = { peakDb: -Infinity, level: 0 };
+
+/** Where `db` stands against the remembered loudest, 0..1 (no smoothing), and the new loudest. */
+export function normalise(peakDb: number, db: number, dt: number): { peakDb: number; value: number } {
+  const fallen = Number.isFinite(peakDb) ? peakDb - PEAK_FALL_DB_PER_S * Math.max(0, dt) : -Infinity;
+  if (!(db > SILENCE_DB)) return { peakDb: fallen, value: 0 };
+  const peak = Math.max(db, fallen);
+  return { peakDb: peak, value: Math.min(1, Math.max(0, (db - (peak - RANGE_DB)) / RANGE_DB)) };
+}
+
+/** One step of the shown energy toward `target`: up in ATTACK_S, down in RELEASE_S. */
+export function smooth(level: number, target: number, dt: number): number {
+  if (dt <= 0) return level;
+  const tau = target > level ? ATTACK_S : RELEASE_S;
+  return level + (target - level) * (1 - Math.exp(-dt / tau));
+}
+
+/** The kick detector's memory: the bass's recent level and when the last kick was (s, on the caller's clock). */
+export interface OnsetState {
+  average: number;
+  lastKick: number;
+}
+export const QUIET_ONSET: OnsetState = { average: 0, lastKick: -Infinity };
+
+/** One frame of the kick detector on the bass's raw (unsmoothed) value at time `now` (s): the kick's strength, else 0. */
+export function onsetStep(state: OnsetState, bass: number, now: number, dt: number): { state: OnsetState; kick: number } {
+  const rise = bass - state.average;
+  const kick = rise > KICK_RISE && bass >= KICK_FLOOR && now - state.lastKick >= KICK_GAP_S
+    ? Math.min(1, rise / (2 * KICK_RISE))
+    : 0;
+  const average = dt > 0 ? state.average + (bass - state.average) * (1 - Math.exp(-dt / KICK_AVERAGE_S)) : state.average;
+  return { state: { average, lastKick: kick > 0 ? now : state.lastKick }, kick };
+}
+
+/** The whole analysis's memory between frames. */
+export interface DriveState {
+  bands: Record<Band, BandState>;
+  onset: OnsetState;
+}
+export const quietDrive = (): DriveState => ({ bands: { bass: QUIET_BAND, mid: QUIET_BAND, high: QUIET_BAND }, onset: QUIET_ONSET });
+
+/** One frame from a spectrum (dB bins) at time `now`, `dt` after the last: the drive and the next memory. */
+export function driveStep(state: DriveState, bins: ArrayLike<number>, sampleRate: number, fftSize: number, now: number, dt: number): { state: DriveState; drive: AudioDrive } {
+  const raw = {} as Record<Band, number>;
+  const bands = {} as Record<Band, BandState>;
+  for (const band of Object.keys(BANDS) as Band[]) {
+    const { peakDb, value } = normalise(state.bands[band].peakDb, bandDb(bins, sampleRate, fftSize, BANDS[band]), dt);
+    raw[band] = value;
+    bands[band] = { peakDb, level: smooth(state.bands[band].level, value, dt) };
+  }
+  const onset = onsetStep(state.onset, raw.bass, now, dt);
+  return {
+    state: { bands, onset: onset.state },
+    drive: { bass: bands.bass.level, mid: bands.mid.level, high: bands.high.level, kick: onset.kick },
+  };
+}
+
+/** A frame source for the visuals: `read` once a drawn frame (null while nothing can be heard), `close` with the mode. */
+export interface VisualsListener {
+  read(now: number): AudioDrive | null;
+  close(): void;
+}
+
+/** A stand-in for the bus, for the screenshot harness and tests (window.__cratemindVisuals in a dev build). */
+let stand: ((now: number) => AudioDrive | null) | null = null;
+export function setVisualsInput(input: ((now: number) => AudioDrive | null) | null): void {
+  stand = input;
+}
+
+/**
+ * Listens to the master bus through `open` (VisualsMode: openMasterSpectrum on the existing playback context, never a new
+ * one). The tap is opened on the first read that finds a bus, and closed by `close`.
+ */
+export function createBusListener(open: () => MasterSpectrum | null): VisualsListener {
+  let spectrum: MasterSpectrum | null = null;
+  let closed = false;
+  let state = quietDrive();
+  let last = 0;
+  const bins = new Float32Array(SPECTRUM_FFT / 2);
+  return {
+    read(now) {
+      if (closed) return null;
+      if (stand) return stand(now);
+      spectrum ??= open();
+      if (!spectrum || !spectrum.read(bins)) { last = 0; return null; }
+      const seconds = now / 1000;
+      const dt = last ? Math.min(0.1, seconds - last) : 0;
+      last = seconds;
+      const step = driveStep(state, bins, spectrum.sampleRate, SPECTRUM_FFT, seconds, dt);
+      state = step.state;
+      return step.drive;
+    },
+    close() {
+      closed = true;
+      spectrum?.close();
+      spectrum = null;
+    },
+  };
+}
