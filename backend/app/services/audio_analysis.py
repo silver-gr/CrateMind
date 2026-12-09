@@ -109,6 +109,15 @@ PLAYBACK_PAUSE_MESSAGE = "Σε παύση όσο παίζει ένα deck"
 PLAYBACK_POLL_S = 2.0
 _pause_lock = threading.Lock()
 _paused_jobs: dict[int, Optional[str]] = {}  # job id -> its message before the pause, put back after it
+_decks_wait = True  # False only in the child of an «Ανάλυση στη φόρτωση» job (ignore_decks)
+
+
+def ignore_decks() -> None:
+    """This process analyses the one track a deck load asked for: it does not wait for the decks to stop
+    (_wait_for_decks) and never runs the library-wide families step (analyze_all). Called by worker._run_analyze
+    in the spawned child only; nothing sets the flag back."""
+    global _decks_wait
+    _decks_wait = False
 
 
 def _set_job_message(engine, job_id: int, message: Optional[str]) -> Optional[str]:
@@ -129,6 +138,8 @@ def _wait_for_decks(engine, job_id: Optional[int]) -> None:
     """Hold a track back while a deck plays (api/deck_rescue.deck_playing), so analysis never competes with a live
     set. Runs on a pool thread before each track; the job row says why meanwhile. The caller's session holds no write
     while it waits, and terminating the child still stops it."""
+    if not _decks_wait:
+        return
     from ..api.deck_rescue import deck_playing
 
     while deck_playing() and not stop_requested():
@@ -1455,7 +1466,8 @@ def analyze_all(
     loudness_ids = _loudness_targets(session, force=force, track_ids=track_ids, limit=limit)
     quality_ids = _quality_targets(session, force=force, track_ids=track_ids, limit=limit)
     sound_ids = _sound_targets(session, force=force, track_ids=track_ids, limit=limit)
-    strip_ids = _strip_targets(session, track_ids=track_ids, limit=limit)
+    # An on-load job makes no list waveform: the deck's own load already builds the detail waveform it comes from.
+    strip_ids = _strip_targets(session, track_ids=track_ids, limit=limit) if _decks_wait else []
     if job is not None:
         job.total = (len(tracks) + len(grid_ids) + len(key_ids) + len(loudness_ids) + len(quality_ids)
                      + len(sound_ids) + len(strip_ids))
@@ -1773,7 +1785,8 @@ def analyze_all(
     sounds = detect_sounds(session, sound_ids, job=job,
                            done=len(locally_processed) + len(grid_ids) + len(key_ids) + len(loudness_ids)
                            + len(quality_ids))
-    sounds.update(detect_families(session, force=force and track_ids is None, job=job))
+    if _decks_wait:  # an on-load job (ignore_decks) reads one track: the families wait for the next ordinary run
+        sounds.update(detect_families(session, force=force and track_ids is None, job=job))
     strips = detect_strips(session, strip_ids, job=job,
                            done=len(locally_processed) + len(grid_ids) + len(key_ids) + len(loudness_ids)
                            + len(quality_ids) + len(sound_ids))

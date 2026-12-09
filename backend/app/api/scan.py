@@ -4,14 +4,15 @@ from __future__ import annotations
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import JSONResponse
 from sqlmodel import Session, select
 
 from ..config import get_settings
 from ..db import get_session
 from ..jobs import worker
-from ..models import Job, Track
+from ..models import Job, Track, TrackBeatgrid
 from ..schemas import AnalyzeRequest, ScanRequest
-from ..services import analysis_pending
+from ..services import analysis_pending, beatgrid_detect
 from ..services.bulk_edit import _scope_ids
 from ..services.sql_ids import ids_in
 
@@ -92,6 +93,24 @@ def _launch_analyze(session: Session, plan: dict, force: bool, limit: int | None
     return job
 
 
+ALREADY_ANALYSED = "Το κομμάτι είναι ήδη αναλυμένο."
+
+
+def _waits_for_analysis(session: Session, track_id: int) -> bool:
+    """«Ανάλυση στη φόρτωση»: whether an on-load job would do anything for this track. Never analysed, or analysed
+    with no CrateMind grid row (the rule of GET /tracks/{id}/grid-measured) and no decode error (the rule of
+    analysis_pending: a file that never decodes is not tried at every load)."""
+    track = session.get(Track, track_id)
+    if track is None or track.missing:
+        return False
+    if track.analyzed_at is None:
+        return True
+    if (track.analysis_error or "").startswith("decode:"):
+        return False
+    return session.exec(select(TrackBeatgrid.id).where(
+        TrackBeatgrid.track_id == track_id, TrackBeatgrid.source == beatgrid_detect.SOURCE)).first() is None
+
+
 def _start_scoped_analyze(req: AnalyzeRequest, session: Session):
     # Scoped jobs never call providers, so their credentials are not checked.
     ids = _analysis_scope(session, req)
@@ -101,8 +120,12 @@ def _start_scoped_analyze(req: AnalyzeRequest, session: Session):
         raise HTTPException(400, "Δεν βρέθηκε το ffmpeg. Χρειάζεται για την ανάλυση ήχου.")
     if not ids:
         raise HTTPException(400, "Δεν βρέθηκαν κομμάτια για ανάλυση")
+    if req.on_load and not _waits_for_analysis(session, ids[0]):
+        # A code, so the page settles the track instead of asking at every load (a plain 409 means "busy").
+        return JSONResponse(status_code=409, content={"detail": ALREADY_ANALYSED, "code": "already_analyzed"})
     _require_idle(session)
-    plan = {"tempo_range": req.tempo_range, "root_ranges": {}, "track_ids": ids, "scoped": True}
+    plan = {"tempo_range": req.tempo_range, "root_ranges": req.root_ranges if req.on_load else {},
+            "track_ids": ids, "scoped": True, **({"on_load": True} if req.on_load else {})}
     return _launch_analyze(session, plan, False, None)
 
 

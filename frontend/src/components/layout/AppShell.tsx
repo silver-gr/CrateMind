@@ -45,6 +45,7 @@ import { usePlayHistory } from "../../lib/usePlayHistory";
 import { useNowPlaying } from "../../lib/useNowPlaying";
 import { useOscOut } from "../../lib/useOscOut";
 import { useDeckRescue } from "../../lib/useDeckRescue";
+import { useAnalyzeOnLoad } from "../../lib/useAnalyzeOnLoad";
 import { PageMark } from "./PageMark";
 import { useAnyWindowOpen } from "../../lib/openWindows";
 import { useSeeThroughChrome, watchDockCorners } from "../../lib/seeThrough";
@@ -68,6 +69,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   useNowPlaying();
   useOscOut();
   useDeckRescue();
+  useAnalyzeOnLoad();
   useSeeThroughChrome();
   useRestoreOutcome();
   // The library opened without today's launch backup (backend db.py LaunchBackupFailed): say why, until closed.
