@@ -225,8 +225,9 @@ def _compile_track_num(session: Session, field: str, val: str):
         return func.coalesce(crit, False) if crit is not None else None
     if field == "tempo":
         # The BPM in the psy octave: doubled under 100 (a 72 BPM tag of a 144 track is 144), as «Κενά συλλογής» bins
-        # it (collection_gaps.fold_tempo). Whole numbers read as `bpm:` does: `tempo:140-144` is [139.5, 144.5),
-        # `tempo:220+` is 219.5 and up, `tempo:129-` under 129.5; decimals stay exact.
+        # it (collection_gaps.fold_tempo). Whole numbers are rounded as the Library shows them: `tempo:140-144` is
+        # [139.5, 144.5), `tempo:182` [181.5, 182.5) (unlike `bpm:182`, which is exact), `tempo:220+` 219.5 and up,
+        # `tempo:129-` under 129.5; decimals stay exact.
         from .collection_gaps import FOLD_BELOW
 
         col = _bpm_col()

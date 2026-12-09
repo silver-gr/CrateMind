@@ -54,6 +54,24 @@ function rangeSpecs(profile: LibraryProfile): RangeSpec[] {
   ];
 }
 
+/**
+ * The BPM row also stands for a `tempo:` band (the one a «Κενά συλλογής» cell writes): it shows that band while no
+ * `bpm:` token is there, and a move or a clear drops it, so the two never filter one list at once.
+ */
+const ALSO_READS: Partial<Record<RangeSpec["field"], string>> = { bpm: "tempo" };
+
+function rangeBounds(query: string, spec: RangeSpec): [number, number] | null {
+  const other = ALSO_READS[spec.field];
+  return boundsFromQuery(query, spec.field, spec.min, spec.max)
+    ?? (other ? boundsFromQuery(query, other, spec.min, spec.max) : null);
+}
+
+function writeRange(query: string, field: RangeSpec["field"], range: [number, number] | null): string {
+  const other = ALSO_READS[field];
+  const base = other && tokenizeQuery(query).some(t => !t.neg && t.field?.toLowerCase() === other) ? setRangeToken(query, other, null) : query;
+  return setRangeToken(base, field, range);
+}
+
 /** The query without the tokens this panel writes: positive facet values, the slider ranges and the «Ετικέτες» chips' tags. */
 export function clearPanelTokens(query: string, facets: readonly Facet[], specs: readonly RangeSpec[], tagQueries: readonly string[] = []): string {
   let next = query;
@@ -66,13 +84,13 @@ export function clearPanelTokens(query: string, facets: readonly Facet[], specs:
     }
   }
   // Every token the slider shows (`lo-hi`, `N`, `N+`, `N-`) is the panel's own.
-  for (const spec of specs) if (boundsFromQuery(next, spec.field, spec.min, spec.max)) next = setRangeToken(next, spec.field, null);
+  for (const spec of specs) if (rangeBounds(next, spec)) next = writeRange(next, spec.field, null);
   return next;
 }
 
 function hasPanelTokens(query: string, facets: readonly Facet[], specs: readonly RangeSpec[], tagQueries: readonly string[]): boolean {
   return facets.some(facet => facet.values.some(value => facetTokenActive(query, facet.key, value.value)))
-    || specs.some(spec => boundsFromQuery(query, spec.field, spec.min, spec.max) !== null)
+    || specs.some(spec => rangeBounds(query, spec) !== null)
     || tagQueries.some(q => termsActive(query, [q]));
 }
 
@@ -180,7 +198,7 @@ const KEYBOARD_COMMIT_MS = 400;
 
 function RangeControl({ spec, draft, onApply }: { spec: RangeSpec; draft: string; onApply(next: string): void }) {
   // `energy:7`, `energy:8+` and `bpm:150-` show what they filter, not «όλα».
-  const current = boundsFromQuery(draft, spec.field, spec.min, spec.max);
+  const current = rangeBounds(draft, spec);
   const clamp = (n: number) => Math.min(spec.max, Math.max(spec.min, n));
   const lo = current ? clamp(current[0]) : spec.min;
   const hi = current ? clamp(current[1]) : spec.max;
@@ -208,7 +226,7 @@ function RangeControl({ spec, draft, onApply }: { spec: RangeSpec; draft: string
         onValueCommit={([a, b]) => {
           // The full range is no filter, so it writes no token.
           const range: [number, number] | null = a <= spec.min && b >= spec.max ? null : [a, b];
-          const apply = () => onApply(setRangeToken(draft, spec.field, range));
+          const apply = () => onApply(writeRange(draft, spec.field, range));
           clearTimeout(pendingCommit.current);
           if (keyboard.current) pendingCommit.current = setTimeout(apply, KEYBOARD_COMMIT_MS);
           else apply();

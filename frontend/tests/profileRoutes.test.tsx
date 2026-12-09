@@ -143,7 +143,7 @@ describe("profile copy", () => {
       { label: "Χωρίς play 30η", q: "not_recent:30" },
       { label: "Ξεχασμένα εγκεκριμένα", q: "status:approved not_recent:90" },
       { label: "Ξεχασμένα διαμάντια", q: "status:approved,weapon not_recent:90 -missing" },
-      { label: "Πολυπαιγμένα", q: "played_recently:90 plays:3+ sort:-plays" },
+      { label: "Παίζονται συχνά", q: "played_recently:90 plays:3+ sort:-plays" },
       { label: "Αποσυρμένα για ξανά", q: "status:retired not_recent:180" },
       { label: "Δεν παίχτηκαν ποτέ", q: "never_played" },
       { label: "Bangers για γέφυρα κορύφωσης", q: "status:approved darkness:7+ energy:7+ bpm:150-160 role:bridge not_recent:30", flagship: true },

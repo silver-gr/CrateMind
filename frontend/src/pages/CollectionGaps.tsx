@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "../lib/api";
 import { TRACKS_REMOVED } from "../lib/libraryRemoval";
+import { PROFILE_UPDATED } from "../lib/profileUpdates";
+import { BPM_UPDATED } from "../lib/bpmUpdates";
 import { EmptyLibraryGate } from "../components/EmptyLibrary";
 import type { CollectionGaps as Report, GapCell, GapTrack } from "../lib/types";
 import { GlassPanel } from "../components/ui/GlassPanel";
@@ -302,11 +304,14 @@ export default function CollectionGaps({ query, onQuery, onOpenTrack }: LibraryV
     return () => controller.abort();
   }, [revision, query]);
 
-  // Rows of a removed track would open nothing, or another track once its id is given out again: count again.
+  // Count again after a write that can move a track: a removal (its rows would open nothing, or another track once
+  // the id is given out again), a status, energy or sub-genre written in the inspector beside the view (a retired gem
+  // leaves the list) and a BPM change (another tempo band). A bulk edit's events land in one render, so one count.
   useEffect(() => {
     const again = () => setRevision(r => r + 1);
-    window.addEventListener(TRACKS_REMOVED, again);
-    return () => window.removeEventListener(TRACKS_REMOVED, again);
+    const events = [TRACKS_REMOVED, PROFILE_UPDATED, BPM_UPDATED];
+    for (const name of events) window.addEventListener(name, again);
+    return () => { for (const name of events) window.removeEventListener(name, again); };
   }, []);
 
   const scoped = query.trim() !== "";

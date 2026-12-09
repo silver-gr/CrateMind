@@ -191,8 +191,10 @@ test("the view reads the Library's search and says when a limit: is in it", () =
   expect(source).toContain("api.collectionGaps(controller.signal, query)");
   expect(source).toContain("queryHasLimit(query)");
   expect(source).toContain("narrowQuery(query, cellQuery(report, row.term, col.term))");
-  // It follows a removal, and an empty library gets the first-run notices.
-  expect(source).toContain("addEventListener(TRACKS_REMOVED");
+  // It follows a removal and a profile or BPM write (a retired gem leaves the list), and an empty library gets the
+  // first-run notices.
+  expect(source).toContain("[TRACKS_REMOVED, PROFILE_UPDATED, BPM_UPDATED]");
+  expect(source).toContain("window.addEventListener(name, again)");
   expect(source).toContain("<EmptyLibraryGate>");
   expect(read("../src/lib/api.ts")).toContain("/tracks/collection-gaps");
 });

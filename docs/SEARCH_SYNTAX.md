@@ -63,8 +63,9 @@ ranges). Decimal bounds (`bpm:139.8-145.2`) stay exact.
 
 `tempo:` is `bpm:` with a half-time tempo doubled: a BPM under 100 counts twice over, so a
 144 BPM track tagged 72 is found by `tempo:140-144` (and not by `bpm:140-144`). Whole numbers
-read as for `bpm:` (`tempo:140-144`, `tempo:182`); `tempo:220+` is 219.5 and up and `tempo:129-`
-under 129.5. «Κενά συλλογής» in the Library counts its tempo bands this way and writes these
+are rounded as the Library shows the BPM: `tempo:140-144` is 139.5 to under 144.5, and a single
+`tempo:182` is 181.5 to under 182.5 (where `bpm:182` is exactly 182); `tempo:220+` is 219.5 and up
+and `tempo:129-` under 129.5. «Κενά συλλογής» in the Library counts its tempo bands this way and writes these
 tokens when you click a cell.
 
 `substyle:` matches a track's substyle as the Library shows it: its own, or,

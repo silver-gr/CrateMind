@@ -144,6 +144,13 @@ describe("facet panel view", () => {
     expect(clearPanelTokens("ambient energy:8+ bpm:150- -energy:3", [], specs)).toBe("ambient -energy:3");
   });
 
+  test("the BPM row shows a «Κενά συλλογής» `tempo:` band and clears it with its own range", () => {
+    expect(render("key:8A tempo:180-184", null)).toContain("180–184");
+    expect(button(render("tempo:129-", null), "Καθαρισμός φίλτρων")).not.toContain('aria-disabled="true"');
+    const specs = [{ field: "bpm" as const, label: "BPM", min: 60, max: 300, thumbLabels: ["a", "b"] as [string, string] }];
+    expect(clearPanelTokens("key:8A tempo:180-184 -tempo:150", [], specs)).toBe("key:8A -tempo:150");
+  });
+
   test("sections expose aria-expanded and aria-controls; no facet key leaks", () => {
     const html = render("purpose:χαλαρωση -voice:*", null);
     expect(html).toMatch(/aria-expanded="true"[^>]*aria-controls="[^"]+"|aria-controls="[^"]+"[^>]*aria-expanded="true"/);
