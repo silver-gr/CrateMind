@@ -471,6 +471,21 @@ def get_similar(track_id: int, limit: int = Query(12, ge=1, le=50), session: Ses
             "missing": bool(seed.missing), "library_measured": 0 if space is None else len(space.ids), "items": items}
 
 
+@router.get("/{track_id}/similar-order")
+def get_similar_order(track_id: int, session: Session = Depends(get_session)):
+    """The Library's «Ταξινόμηση κατά ήχο»: every comparable present track id, nearest first. Read-only; the flags are /similar's."""
+    from ..services import sound_features, sound_similarity
+
+    seed = _cue_track(session, track_id)            # 404 for an unknown id
+    space = sound_similarity.space(session)
+    ids = sound_similarity.order(space, track_id)
+    unmeasurable = ids is None and session.exec(select(TrackSound.id).where(
+        TrackSound.track_id == track_id, TrackSound.method == sound_features.METHOD,
+        TrackSound.vector.is_(None))).first() is not None
+    return {"track_id": track_id, "measured": ids is not None, "unmeasurable": unmeasurable, "missing": bool(seed.missing),
+            "library_measured": 0 if space is None else len(space.ids), "ids": ids or []}
+
+
 @router.get("/{track_id}/rating-hints")
 def get_rating_hints(track_id: int, session: Session = Depends(get_session)):
     """«Προτάσεις από τον ήχο»: for each rating kind that is on (services/rating_hints.py KINDS) and still empty on this

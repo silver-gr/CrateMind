@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { brightness, decodeStrip, hoverFraction, HUE_STEPS, renderStripRGBA, SAT_STEPS, stripColour, stripTime, type WaveStrip } from "../src/lib/waveStrip";
+import { brightness, decodeStrip, hoverFraction, HUE_STEPS, pickSeconds, renderStripRGBA, SAT_STEPS, stripColour, stripTime, type WaveStrip } from "../src/lib/waveStrip";
 import { api } from "../src/lib/api";
 import { clearWaveStrips, forgetWaveStrips, knownWaveStrip, noteDetailWaveform, requestWaveStrips, showWaveStripCell, STRIP_BATCH, useWaveStrip } from "../src/lib/waveStripStore";
 import { RENDERED_STRIPS, renderedStripCount, stripPixels } from "../src/components/WaveStripCell";
@@ -92,6 +92,27 @@ describe("the strip format", () => {
     expect(hoverFraction(50, { left: 100, width: 200 })).toBe(0);
     expect(hoverFraction(400, { left: 100, width: 200 })).toBe(1);
     expect(hoverFraction(150, { left: 100, width: 0 })).toBeNull();
+  });
+
+  test("a click auditions from the time clicked, never inside the last 2 s", () => {
+    expect(pickSeconds({ duration: 300 }, 0)).toBe(0);
+    expect(pickSeconds({ duration: 300 }, 1)).toBe(298);
+    expect(pickSeconds({ duration: 300 }, .5)).toBe(150);
+    expect(pickSeconds({ duration: 1 }, .5)).toBe(0);
+    expect(pickSeconds({ duration: 1 }, 1)).toBe(0);
+    expect(pickSeconds({ duration: 300 }, -1)).toBe(0);
+    expect(pickSeconds({ duration: 300 }, 2)).toBe(298);
+  });
+
+  test("the cell's click: a modifier stays the row's, no width does nothing, then it stops the row's click", () => {
+    const cell = readFileSync(new URL("../src/components/WaveStripCell.tsx", import.meta.url), "utf8");
+    const modifiers = cell.indexOf("if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;");
+    const noWidth = cell.indexOf("if (fraction == null) return;");
+    const stop = cell.indexOf("event.stopPropagation();");
+    expect(modifiers).toBeGreaterThan(-1);
+    expect(noWidth).toBeGreaterThan(modifiers);
+    expect(stop).toBeGreaterThan(noWidth);
+    expect(cell).toContain("onPick(pickSeconds(strip, fraction));");
   });
 
   test("rendered pixels are kept for the most recent strips only, and two sizes each", () => {
@@ -251,7 +272,7 @@ describe("the store", () => {
     const table = readFileSync(new URL("../src/components/TrackTable.tsx", import.meta.url), "utf8");
     // The table never subscribes to the store: the cell is rendered only in the «Κυματομορφή» column's case.
     expect(table).not.toContain('from "../lib/waveStripStore"');
-    expect(table).toContain('<WaveStripCell trackId={t.id} width={waveWidth} palette={wavePalette} />');
+    expect(table).toContain('<WaveStripCell trackId={t.id} width={waveWidth} palette={wavePalette} onPick={onPlayAt && !t.missing ? seconds => onPlayAt(t, seconds) : undefined} />');
     expect(typeof useWaveStrip).toBe("function");
   });
 

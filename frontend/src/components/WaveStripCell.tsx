@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { hoverFraction, renderStripRGBA, stripTime, type WaveStrip } from "../lib/waveStrip";
+import { hoverFraction, pickSeconds, renderStripRGBA, stripTime, type WaveStrip } from "../lib/waveStrip";
 import { useWaveStrip } from "../lib/waveStripStore";
 import type { WavePaletteId } from "../lib/wavePalette";
 
@@ -48,15 +48,17 @@ const usePixelRatio = () => useSyncExternalStore(subscribeRatio, ratio, () => 1)
 
 /**
  * «Κυματομορφή» in a Library row: the track's mini waveform on one small canvas, drawn once per size and palette.
- * Hover shows the time under the pointer; a click is the row's (it opens the track), so the cell takes none itself.
+ * Hover shows the time under the pointer. With `onPick`, a plain click auditions the track from the time clicked (the
+ * cell takes that click; a click with a modifier stays the row's: the selection, the Mac's menu); without it a click is
+ * the row's (it opens the track), so the cell takes none itself.
  */
-export function WaveStripCell({ trackId, width, height = 26, palette }: { trackId: number; width: number; height?: number; palette: WavePaletteId }) {
+export function WaveStripCell({ trackId, width, height = 26, palette, onPick }: { trackId: number; width: number; height?: number; palette: WavePaletteId; onPick?: (seconds: number) => void }) {
   const strip = useWaveStrip(trackId);
   // Nothing while unknown or when the track has no stored waveform (it was never loaded on a deck).
-  return strip ? <StripCanvas strip={strip} width={width} height={height} palette={palette} /> : null;
+  return strip ? <StripCanvas strip={strip} width={width} height={height} palette={palette} onPick={onPick} /> : null;
 }
 
-function StripCanvas({ strip, width, height, palette }: { strip: WaveStrip; width: number; height: number; palette: WavePaletteId }) {
+function StripCanvas({ strip, width, height, palette, onPick }: { strip: WaveStrip; width: number; height: number; palette: WavePaletteId; onPick?: (seconds: number) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [hover, setHover] = useState<number | null>(null);
   const dpr = usePixelRatio();
@@ -71,13 +73,20 @@ function StripCanvas({ strip, width, height, palette }: { strip: WaveStrip; widt
     context.putImageData(new ImageData(stripPixels(strip, w, h, palette), w, h), 0, 0);
   }, [strip, cssWidth, cssHeight, palette, dpr]);
   return (
-    <div data-wave-strip className="relative" style={{ width: cssWidth, height: cssHeight }}
+    <div data-wave-strip className={onPick ? "relative cursor-pointer" : "relative"} style={{ width: cssWidth, height: cssHeight }}
+      onClick={onPick && (event => {
+        if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;   // the row's (selection, the Mac's menu)
+        const fraction = hoverFraction(event.clientX, event.currentTarget.getBoundingClientRect());
+        if (fraction == null) return;                       // hoverFraction is number | null
+        event.stopPropagation();
+        onPick(pickSeconds(strip, fraction));
+      })}
       onPointerMove={event => {
         if (event.pointerType === "touch") return;
         setHover(hoverFraction(event.clientX, event.currentTarget.getBoundingClientRect()));
       }}
       onPointerLeave={() => setHover(null)}>
-      <canvas ref={canvas} role="img" aria-label={`Κυματομορφή, ${stripTime(strip, 1)}`} className="block size-full" />
+      <canvas ref={canvas} role="img" aria-label={`Κυματομορφή, ${stripTime(strip, 1)}${onPick ? ", κλικ για ακρόαση από το σημείο" : ""}`} className="block size-full" />
       {hover != null && (
         <>
           <span aria-hidden className="pointer-events-none absolute inset-y-0 w-px bg-cm-text/70" style={{ left: `${hover * 100}%` }} />

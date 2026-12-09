@@ -184,3 +184,16 @@ def neighbours(session: Session, track_id: int, limit: int = 12, exclude: set[in
         if len(out) >= limit:
             break
     return out
+
+
+def order(sp: Optional[Space], track_id: int) -> Optional[list[int]]:
+    """Every comparable track but the seed, nearest first, by the drawer's own order key; None without a space or when
+    the seed has no vector. Open duplicate copies are all kept: a sort needs every row."""
+    if sp is None:
+        return None
+    sims = similarities(sp, track_id)
+    if sims is None:
+        return None
+    whole = sims[0]
+    return [int(sp.ids[i]) for i in np.lexsort((sp.ids, -whole))
+            if int(sp.ids[i]) != int(track_id) and np.isfinite(whole[i])]

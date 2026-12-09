@@ -33,6 +33,7 @@ import { LibraryViewBody } from "../components/library/LibraryViewBody";
 import { libraryView, libraryViews, type LibraryViewId } from "../lib/libraryViews";
 import { DeckMatchFabs, FAB, FAB_PLAIN } from "../components/library/DeckMatchFabs";
 import { NamesQuickFilters } from "../components/NamesQuickFilters";
+import { PinnedCrateChips } from "../components/library/PinnedCrateChips";
 import { TagCloudBody, useTagList } from "../components/TagCloudBody";
 import FlowFinderPanel from "../components/FlowFinderPanel";
 import SimilarSoundPanel from "../components/SimilarSoundPanel";
@@ -71,6 +72,9 @@ import { hasSortToken, librarySideBySide, totalDurationLabel } from "../lib/libr
 import { INSPECTOR_WIDTH, PageLeftRail, PageRail, PageRailContext, useLeftRailShown } from "../lib/pageRail";
 import { RIGHT_PANEL_KEY, usePagePanel } from "../lib/pagePanels";
 import { useSessionPlays } from "../lib/useSessionPlays";
+import { useAuditionAt } from "../lib/auditionAt";
+import { useSoundSort } from "../lib/useSoundSort";
+import { sortBySound, soundOrderNote } from "../lib/soundSort";
 import { beginBlankFetch, blankList, rememberBlankScroll, storeBlankList } from "../lib/libraryListCache";
 import { countLabel, cutNotice, isCut, loadCapped } from "../lib/libraryLimit";
 import { TRACKS_REMOVED, type TracksRemovedDetail } from "../lib/libraryRemoval";
@@ -144,6 +148,7 @@ export default function Library() {
   });
   const [drawer, setDrawer] = useState<"tags" | "flow" | "sound" | null>(null);
   const [crateRevision, setCrateRevision] = useState(0);
+  const [pinRevision, setPinRevision] = useState(0);
   // «Ομαδοποίηση»: the persisted choice; a failed first crate fetch falls back to «Καμία» here only.
   const [storedGroupBy, setStoredGroupBy] = usePref("libraryGroupBy");
   const [keyFormat] = usePref("keyFormat");
@@ -193,6 +198,7 @@ export default function Library() {
   const [soundCloudSummary, setSoundCloudSummary] = useState<SoundCloudSummary | null>(null);
   const [soundCloudReviewOpen, setSoundCloudReviewOpen] = useState(false);
   const { play, load: loadDeck } = usePlayer();
+  const auditionAt = useAuditionAt();
   const sessionPlays = useSessionPlays();
   const tableRef = useRef<TrackTableHandle>(null);
   const tableBox = useRef<HTMLDivElement>(null);
@@ -583,8 +589,11 @@ export default function Library() {
 
   // Sorted (and, when grouped, flattened visible) view feeds BOTH the table and J/K math, so scrollToIndex stays aligned.
   // A `sort:` token orders the rows on the server; the column headers then step aside.
+  // «Ταξινόμηση κατά ήχο» outranks a `sort:` token and a column sort; the stored column sort is kept for «Κανονική σειρά».
+  const soundSort = useSoundSort();
+  const soundOrder = soundSort.order;
   const serverSorted = hasSortToken(appliedQuery);
-  const sorted = useMemo(() => (serverSorted ? tracks : sortTracks(tracks, sort)), [tracks, sort, serverSorted]);
+  const sorted = useMemo(() => (soundOrder ? sortBySound(tracks, soundOrder.seedId, soundOrder.ids) : serverSorted ? tracks : sortTracks(tracks, sort)), [tracks, sort, serverSorted, soundOrder]);
   // The rows stop at the list cap while the library (or the search) holds more: the count line and a note say so.
   const cut = tracks.length > 0 && isCut(tracks.length, total);
   const totalSeconds = useMemo(() => tracks.reduce((sum, t) => sum + (t.duration ?? 0), 0), [tracks]);
@@ -641,9 +650,11 @@ export default function Library() {
     return profile === "dj" ? options : options.filter(option => !DJ_ONLY_GROUPS.has(option.value));
   }, [profile]);
 
-  // Header click: asc → desc → cleared (back to server order).
+  // Header click: asc → desc → cleared (back to server order). From a sound sort a header click always gives ascending.
   function toggleSort(key: SortKey) {
-    applySort(!sort || sort.key !== key
+    const fromSound = soundOrder !== null;
+    soundSort.clear();
+    applySort(fromSound || !sort || sort.key !== key
       ? { key, dir: "asc" }
       : sort.dir === "asc" ? { key, dir: "desc" } : null);
   }
@@ -836,12 +847,35 @@ export default function Library() {
   const tablePreferences = useTablePreferences();
   const headerMenu = {
     entries: (id: LibraryColumnId) => columnMenuEntries(id, {
-      sort,
-      setSort: serverSorted ? undefined : applySort,
+      sort: soundOrder ? null : sort,
+      setSort: serverSorted ? undefined : next => { soundSort.clear(); applySort(next); },
       visibility: tablePreferences.visibility,
       setVisible: (column, visible) => tablePreferenceStore.setVisible(column, visible),
       resetWidth: column => tablePreferenceStore.resetWidths(column),
       resetWidths: () => tablePreferenceStore.resetWidths(),
+      sound: {
+        playing: (() => {
+          const checked = soundSort.seed?.kind === "playing";
+          const { deck, track } = soundSort.playing;
+          return {
+            checked,
+            disabled: !checked && !track,
+            reason: !deck ? "κανένα deck δεν έχει παίξει ακόμη" : !track ? `το Deck ${deck} είναι άδειο` : undefined,
+            onSelect: checked ? soundSort.clear : () => soundSort.sortBy({ kind: "playing" }),
+          };
+        })(),
+        selected: (() => {
+          const sel = selected?.track;
+          const checked = soundSort.seed?.kind === "track" && soundSort.seed.id === sel?.id;
+          return {
+            checked,
+            disabled: !checked && !sel,
+            reason: !sel ? "διάλεξε πρώτα ένα track" : undefined,
+            onSelect: checked || !sel ? soundSort.clear : () => soundSort.sortBy({ kind: "track", id: sel.id, label: sel.title || sel.file_name }),
+          };
+        })(),
+        clear: soundSort.seed ? soundSort.clear : undefined,
+      },
     }),
   };
   const rowMenu = useMemo(() => mapMenu(trackMenu, (track: Track): TrackMenuSubject =>
@@ -949,6 +983,7 @@ export default function Library() {
                   </SmartChip>
                 ))}
                 <NamesQuickFilters query={query} onApply={runQuery} />
+                <PinnedCrateChips query={query} onApply={runQuery} revision={pinRevision} />
         </section>
       )}
       <div ref={fabsRow} data-library-fabs className="relative flex w-full items-center justify-end gap-2">
@@ -1069,7 +1104,17 @@ export default function Library() {
           ? <span className="tabular-nums text-cm-amber">{countLabel(tracks.length, total)}</span>
           : <><NumberCount value={tracks.length} /> κομμάτια · {totalDurationLabel(totalSeconds)}</>}</>}
       </span>
-      {serverSorted && <span className="shrink-0 whitespace-nowrap text-2xs text-cm-muted" title="Η σειρά ορίζεται από το sort: στην αναζήτηση">· σειρά από sort:</span>}
+      {soundOrder ? (
+        <span data-sound-sort className="flex min-w-0 items-center gap-1 text-2xs text-cm-muted">
+          <span className="truncate" title={soundOrderNote(soundOrder)}>· {soundOrderNote(soundOrder)}</span>
+          <Tip text="Κανονική σειρά">
+            <button type="button" aria-label="Κανονική σειρά" onClick={soundSort.clear}
+              className="inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded hover:bg-cm-contrast/10 hover:text-cm-text">
+              <X className="size-3" />
+            </button>
+          </Tip>
+        </span>
+      ) : serverSorted && <span className="shrink-0 whitespace-nowrap text-2xs text-cm-muted" title="Η σειρά ορίζεται από το sort: στην αναζήτηση">· σειρά από sort:</span>}
     </span>
   );
 
@@ -1125,9 +1170,10 @@ export default function Library() {
             selectedId={selected?.track.id}
             onSelect={selectFromUser}
             onPlay={playFromTable}
+            onPlayAt={(track, seconds) => { void select(track.id); auditionAt(track, seconds); }}
             onAdd={activeSetId !== null ? addToActiveSet : undefined}
-            sortKey={serverSorted ? undefined : sort?.key}
-            sortDir={serverSorted ? undefined : sort?.dir}
+            sortKey={serverSorted || soundOrder ? undefined : sort?.key}
+            sortDir={serverSorted || soundOrder ? undefined : sort?.dir}
             onSort={serverSorted ? undefined : toggleSort}
             playedIds={sessionPlays}
             selectedIds={selectedIds}
@@ -1238,7 +1284,7 @@ export default function Library() {
               onOpen={runQuery}
               canSave={Boolean(query.trim())}
               onSave={saveCrate}
-              onChanged={bumpMembership}
+              onChanged={() => { bumpMembership(); setPinRevision(r => r + 1); }}
             />
             </GlassPanel>
           </TabsContent>
@@ -1299,6 +1345,8 @@ export default function Library() {
         fallbackFocus={() => inspectorRef.current}
       >
         <SimilarSoundPanel seed={selected?.track ?? null} onOpen={selectFromUser}
+          sortedBy={soundSort.seed?.kind === "track" ? soundSort.seed.id : null}
+          onSortList={track => soundSort.seed?.kind === "track" && soundSort.seed.id === track.id ? soundSort.clear() : soundSort.sortBy({ kind: "track", id: track.id, label: track.title || track.file_name })}
           onDeck={(deck, id) => { api.getTrack(id).then(d => loadOnDeck(deck, d.track)).catch(() => toast.error("Το κομμάτι δεν φορτώθηκε")); }}
           onPlay={id => { api.getTrack(id).then(d => play(d.track)).catch(() => toast.error("Αδυναμία αναπαραγωγής")); }} />
       </LibraryDrawer>
