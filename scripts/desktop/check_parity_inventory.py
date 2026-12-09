@@ -332,6 +332,27 @@ FOLLOWUP_ROUTES = [{
     ("DELETE", "/api/recordings/video",
      "backend/tests/test_set_video.py::test_the_routes_make_the_waveform_and_a_video_and_stop_it"),
 )] + [{
+    # «Αναφορά ηχογράφησης» (services/recording_review.py): lists the recordings of the export folder, measures one
+    # read-only with ffmpeg and keeps the measurement as a JSON file in CrateMind's own cache folder; the report reads
+    # play_events. Never writes a recording, audio sources, tags, the catalog's rows or djay files.
+    "method": method,
+    "path": path,
+    "profiles": ["web", "desktop-core"],
+    "desktop_guard": "read_source_cache_only" if method == "GET" else "allow_shared",
+    "verification_owner": "recording_review",
+    "oracle": oracle,
+} for method, path, oracle in (
+    ("GET", "/api/recordings/reviews",
+     "backend/tests/test_recording_review.py::test_routes_measure_keep_and_report_with_the_plays"),
+    ("GET", "/api/recordings/reviews/{name}",
+     "backend/tests/test_recording_review.py::test_routes_measure_keep_and_report_with_the_plays"),
+    ("POST", "/api/recordings/reviews/{name}",
+     "backend/tests/test_recording_review.py::test_routes_measure_keep_and_report_with_the_plays"),
+    ("GET", "/api/recordings/review-job",
+     "backend/tests/test_recording_review.py::test_routes_refuse_a_bad_name_a_missing_file_and_a_second_job"),
+    ("DELETE", "/api/recordings/review-job",
+     "backend/tests/test_recording_review.py::test_the_stop_route_ends_a_review_under_way_and_keeps_nothing"),
+)] + [{
     # Deck rescue: one JSON file in CrateMind's own cache folder; never the
     # catalog, audio, tags or djay files.
     "method": method,

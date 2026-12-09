@@ -9,6 +9,7 @@ import type { SimilarSoundResult } from "./similarSound";
 import type { ReplaceList } from "./replaceList";
 import type { SoundFamiliesResult } from "./soundFamilies";
 import type { EnergyDirection } from "./energyDirection";
+import type { RecordingReview, RecordingReviewFile, RecordingReviewJob } from "./recordingReview";
 import type {
   NameAnswer,
   NameAnswerInput,
@@ -563,6 +564,13 @@ export const api = {
       { method: "POST", ...(image ? { body: image, headers: { "Content-Type": "application/octet-stream" } } : {}) }),
   recordingVideoStatus: () => req<RecordingVideoStatus>("/recordings/video"),
   recordingVideoStop: () => req<RecordingVideoStatus>("/recordings/video", { method: "DELETE" }),
+  // «Αναφορά ηχογράφησης» (backend services/recording_review.py): a recording is named by its file name, never a path.
+  recordingReviews: () => req<{ recordings: RecordingReviewFile[] }>("/recordings/reviews"),
+  recordingReview: (file: string) => req<RecordingReview>(`/recordings/reviews/${encodeURIComponent(file)}`),
+  recordingReviewStart: (file: string) =>
+    req<RecordingReviewJob>(`/recordings/reviews/${encodeURIComponent(file)}`, { method: "POST" }),
+  recordingReviewJob: () => req<RecordingReviewJob>("/recordings/review-job"),
+  recordingReviewStop: () => req<RecordingReviewJob>("/recordings/review-job", { method: "DELETE" }),
 
   // export
   exportArtifact: (
