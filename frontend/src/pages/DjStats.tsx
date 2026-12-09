@@ -47,8 +47,8 @@ export default function DjStats({ onQuery, onOpenTrack }: LibraryViewProps) {
   }, []);
 
   const subtitle = stats
-    ? `Από ό,τι ακούστηκε στα decks: ${playsLabel(stats.totals.plays, false)} σε ${stats.totals.sessions} sessions (νέο session μετά από 30′ σιωπής).`
-      + (stats.totals.without_deck ? ` ${stats.totals.without_deck} παλιές εγγραφές χωρίς deck δεν μετρούν.` : "")
+    ? `Από ό,τι ακούστηκε στα decks: ${playsLabel(stats.totals.plays, false)} σε ${stats.totals.sessions} sessions (νέο session μετά από 30′ σιωπής· μια παύση δεν μετρά).`
+      + (stats.totals.without_deck ? ` ${stats.totals.without_deck} εγγραφές χωρίς deck (π.χ. set σημειωμένο ως παιγμένο) δεν μετρούν εδώ.` : "")
     : "Από ό,τι ακούστηκε στα decks.";
 
   return (
@@ -161,9 +161,9 @@ export function StatsBody({ stats, period, onPeriod, listCounts, onQuery, onOpen
         <SectionHeader>Λίστες</SectionHeader>
         <div className="grid gap-3 @2xl/view:grid-cols-2">
           <ListButton title="Εγκεκριμένα που δεν έπαιξες ποτέ" query={NEVER_PLAYED_APPROVED} count={listCounts.never} onQuery={onQuery}
-            text="Εγκεκριμένα και Banger κομμάτια που δεν έχουν ακουστεί ποτέ σε deck." />
+            text="Εγκεκριμένα και Banger κομμάτια που δεν έχουν παιχτεί ποτέ." />
           <ListButton title="Πολυπαιγμένα" query={MOST_PLAYED} count={listCounts.most} onQuery={onQuery}
-            text="Τα κομμάτια με 5 αναπαραγωγές ή περισσότερες, τα πιο παιγμένα πρώτα." />
+            text="Τα κομμάτια με 5 αναπαραγωγές ή περισσότερες, τα πιο παιγμένα πρώτα. Μετρά κάθε καταγεγραμμένη αναπαραγωγή, και τα sets σημειωμένα ως παιγμένα." />
         </div>
       </GlassPanel>
     </>
@@ -267,7 +267,7 @@ function TopList({ caption, rows }: { caption: string; rows: Row[] }) {
 
 function KeySteps({ steps }: { steps: Stats["key_steps"] }) {
   const total = KEY_STEPS.reduce((sum, s) => sum + steps[s.step], 0);
-  if (!total) return <p className="text-xs text-cm-muted">Δεν υπάρχουν ακόμη διαδοχικά tracks σε session.</p>;
+  if (!total) return <p className="text-xs text-cm-muted">Δεν υπάρχουν ακόμη διαδοχικά κομμάτια σε session.</p>;
   const max = Math.max(1, ...KEY_STEPS.map(s => steps[s.step]));
   return (
     <div className="space-y-2">
@@ -280,14 +280,14 @@ function KeySteps({ steps }: { steps: Stats["key_steps"] }) {
           <span className="text-right font-mono tabular-nums text-cm-text">{share(steps[step], total)} <span className="text-cm-faint">{steps[step]}</span></span>
         </div>
       ))}
-      <p className="pt-1 text-2xs text-cm-faint">Από key σε key ανάμεσα σε διαδοχικά tracks του ίδιου session, με το key που δείχνει η συλλογή.</p>
+      <p className="pt-1 text-2xs text-cm-faint">Από key σε key ανάμεσα σε διαδοχικά κομμάτια του ίδιου session, με το key που δείχνει η συλλογή.</p>
     </div>
   );
 }
 
 function Jumps({ jumps }: { jumps: Stats["bpm_jumps"] }) {
   const known = jumps.bins.reduce((sum, b) => sum + b.count, 0);
-  if (!known) return <p className="text-xs text-cm-muted">Δεν υπάρχουν ακόμη διαδοχικά tracks με BPM.</p>;
+  if (!known) return <p className="text-xs text-cm-muted">Δεν υπάρχουν ακόμη διαδοχικά κομμάτια με BPM.</p>;
   const labelled = new Set([-jumps.clip, -jumps.clip / 2, 0, jumps.clip / 2, jumps.clip]);
   return (
     <div>
@@ -308,14 +308,14 @@ function Jumps({ jumps }: { jumps: Stats["bpm_jumps"] }) {
 
 function EnergyPosition({ bins }: { bins: number[][] }) {
   const { rated, total } = ratedPlays(bins);
-  if (!total) return <p className="text-xs text-cm-muted">Χρειάζονται sessions με τουλάχιστον τρία tracks.</p>;
+  if (!total) return <p className="text-xs text-cm-muted">Χρειάζονται sessions με τουλάχιστον τρία κομμάτια.</p>;
   const shares = positionShares(bins);
   return (
     <div>
       <div role="img" aria-label="Ζώνες ενέργειας ανά δέκατο του session" className="flex h-32 items-stretch gap-1">
         {shares.map((row, i) => (
           <div key={i} className="flex min-w-0 flex-1 flex-col-reverse overflow-hidden rounded-sm"
-            title={`${i * 10}–${(i + 1) * 10}% του session: ${bins[i].reduce((a, b) => a + b, 0)} tracks`}>
+            title={`${i * 10}–${(i + 1) * 10}% του session: ${playsLabel(bins[i].reduce((a, b) => a + b, 0), false)}`}>
             {row.map((part, band) => part > 0 && <span key={band} style={{ height: `${part * 100}%`, background: BAND_COLOR[band] }} />)}
           </div>
         ))}

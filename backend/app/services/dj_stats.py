@@ -1,13 +1,17 @@
 """«Στατιστικά DJ»: what the play history says about the DJ's own playing. Read-only.
 
-It reads `play_events` (only the plays a deck recorded: `deck` set; older rows logged without a deck, such as a whole
+It reads `play_events` (only the plays a deck recorded: `deck` set; rows logged without a deck, such as a whole
 set marked as played at one moment, carry no real time and are counted apart), the tracks they name, their DJ profiles
 and their artists' confirmed genres. Nothing here writes.
 
 Sessions follow the history page's rule (`groupSessions` in `frontend/src/lib/playHistory.ts`, its twin): plays
-ascending by (start, id), a new session when a play starts more than 30 minutes after the running maximum end; a
-play's end is `ended_at`, else its start plus `played_seconds`. Both sides read
-`backend/tests/fixtures/twins/play_sessions.json`.
+ascending by (start, id), a new session when a play starts more than 30 minutes after the running maximum end. Both
+sides read `backend/tests/fixtures/twins/play_sessions.json`, where a play's end is `ended_at`, else its start plus
+`played_seconds` (`play_end`). The statistics feed that rule the end of what was heard instead (`heard_end`: at most
+start plus `played_seconds`), because `ended_at` is the last moment the track was heard, which after a deck was paused
+for hours lies hours later: on the owner's history 39 plays did so and «Ώρες στα decks» read 79 h for 56 h heard. So a
+deck paused for over 30 minutes ends a session here and not on the history page, and the hours, the session lengths,
+the BPM curve and the energy positions count no pause.
 
 Times are read through SQLite's `julianday`, since stored `played_at` text mixes ' ' and 'T…Z' forms.
 """
@@ -61,6 +65,13 @@ def play_end(start: float, ended: float | None, seconds: float | None) -> float:
     if ended is not None:
         return ended
     return start + (seconds or 0.0)
+
+
+def heard_end(start: float, ended: float | None, seconds: float | None) -> float:
+    """The end of what was heard: the recorded end, but never later than the start plus the seconds heard (a pause
+    keeps `ended_at` running on)."""
+    end = play_end(start, ended, seconds)
+    return min(end, start + seconds) if seconds is not None else end
 
 
 def group_sessions(plays: list[Play], gap_s: float = SESSION_GAP_S) -> list[list[Play]]:
@@ -199,9 +210,11 @@ def _read_plays(session: Session) -> tuple[list[Play], int]:
         if not deck or start_jd is None:
             without_deck += 1
             continue
-        start = (start_jd - _UNIX_JD) * 86400
-        end = (end_jd - _UNIX_JD) * 86400 if end_jd is not None else None
-        plays.append(Play(play_id, track_id, start, max(start, play_end(start, end, seconds))))
+        # Rounded to the millisecond, as the frontend twin's times are: julianday's float puts an end and a start
+        # exactly 30 minutes apart a hair over the gap.
+        start = round((start_jd - _UNIX_JD) * 86400, 3)
+        end = round((end_jd - _UNIX_JD) * 86400, 3) if end_jd is not None else None
+        plays.append(Play(play_id, track_id, start, max(start, heard_end(start, end, seconds))))
     return plays, without_deck
 
 
@@ -221,14 +234,15 @@ def _months_between(first: str, last: str) -> list[str]:
     return out
 
 
-_PLACEHOLDERS = {"", "unknown artist", "unknown", "various artists", "va", "misc", "άγνωστος καλλιτέχνης"}
-
-
 def compute(session: Session, now: float | None = None, tz: tzinfo | None = None) -> dict:
     """The whole statistics payload. `now` (unix seconds) and `tz` (for the months) default to the clock and the
     machine's own zone."""
-    from .artist_intelligence import confirmed_substyles
+    from .artist_intelligence import PLACEHOLDER_ARTISTS, confirmed_substyles
     from .canonical_library import overlay
+    from .names_show import UNKNOWN_ARTIST
+
+    # Placeholder credits never rank as artists: the one list, by its shown names (its act keys are no shown name).
+    placeholders = {k for k in PLACEHOLDER_ARTISTS if not k.startswith("act:")} | {"", UNKNOWN_ARTIST.casefold()}
 
     now = time.time() if now is None else now
     plays, without_deck = _read_plays(session)
@@ -284,7 +298,7 @@ def compute(session: Session, now: float | None = None, tz: tzinfo | None = None
         per_style: Counter[str] = Counter()
         for p in inside:
             artist = (shown.get(p.track_id, {}).get("artist") or "").strip()
-            if artist.casefold() not in _PLACEHOLDERS:
+            if artist.casefold() not in placeholders:
                 per_artist[artist.casefold()] += 1
                 artist_label.setdefault(artist.casefold(), artist)
             per_style[substyle.get(p.track_id) or ""] += 1

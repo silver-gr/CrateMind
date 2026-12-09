@@ -52,11 +52,11 @@ export const PERIODS: { value: DjStatsPeriod; label: string }[] = [
 ];
 
 export const KEY_STEPS: { step: KeyStep; label: string; hint: string }[] = [
-  { step: "same", label: "Ίδιο key", hint: "Το επόμενο track στο ίδιο key." },
+  { step: "same", label: "Ίδιο key", hint: "Το επόμενο κομμάτι στο ίδιο key." },
   { step: "adjacent", label: "±1 στον τροχό", hint: "Ένα βήμα στον τροχό Camelot, ίδιο γράμμα (π.χ. 8A → 9A)." },
   { step: "relative", label: "Σχετικό", hint: "Ίδιος αριθμός, άλλο γράμμα: από minor σε major και πίσω (π.χ. 8A → 8B)." },
   { step: "other", label: "Άλλη αλλαγή", hint: "Κάθε άλλο βήμα: μεγαλύτερο άλμα ή διαγώνια κίνηση." },
-  { step: "unknown", label: "Άγνωστο key", hint: "Ένα από τα δύο tracks δεν έχει key." },
+  { step: "unknown", label: "Άγνωστο key", hint: "Ένα από τα δύο κομμάτια δεν έχει key." },
 ];
 
 /** A view reads a curve point only when this many sessions reached that minute: one session is no median. */

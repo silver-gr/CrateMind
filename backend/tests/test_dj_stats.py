@@ -201,3 +201,49 @@ def test_route_reads_and_writes_nothing(client, tmp_path):
     assert body["totals"]["sessions"] == 1 and body["key_steps"]["adjacent"] == 1
     assert set(body) == {"totals", "months", "top", "bpm_curve", "key_steps", "bpm_jumps", "energy_by_position", "pairs"}
     assert _digest(tmp_path / "test.sqlite") == before
+
+
+def test_heard_end_caps_a_paused_play():
+    assert dj_stats.heard_end(0.0, 9 * 3600.0, 719.0) == 719.0        # paused for hours: what was heard
+    assert dj_stats.heard_end(0.0, 300.0, 360.0) == 300.0             # never past the recorded end
+    assert dj_stats.heard_end(0.0, 300.0, None) == 300.0
+    assert dj_stats.heard_end(0.0, None, 200.0) == 200.0
+
+
+def test_a_paused_deck_counts_no_pause(db):
+    ids = _seed(db)
+    t = datetime(2026, 12, 1, 2, 0, tzinfo=UTC)
+    _play(db, ids["a"], t, 6)
+    # b starts 5 minutes in, is heard 12 minutes, then sits paused until the morning.
+    db.add(PlayEvent(track_id=ids["b"], deck="B", played_at=t + timedelta(minutes=5),
+                     ended_at=t + timedelta(hours=9), played_seconds=12 * 60))
+    _play(db, ids["e"], t + timedelta(hours=9, minutes=1), 6)
+    db.commit()
+    out = dj_stats.compute(db, now=(t + timedelta(days=1)).timestamp(), tz=UTC)
+    totals = out["totals"]
+    assert totals["sessions"] == 2
+    assert totals["hours"] == pytest.approx((17 + 6) / 60, abs=0.01)
+    assert totals["longest_minutes"] == 17.0
+    assert max(p["minute"] for p in out["bpm_curve"]) == 16
+
+
+def test_a_start_exactly_the_gap_after_an_end_stays_through_the_database(db):
+    ids = _seed(db)
+    t = datetime(2026, 12, 1, 20, 0, 0, 123456, tzinfo=UTC)
+    for i in range(40):  # many starts, so a julianday rounding hair would show on some of them
+        start = t + timedelta(days=i, seconds=i * 7.123)
+        _play(db, ids["a"], start, 5)
+        _play(db, ids["b"], start + timedelta(minutes=35), 5)  # 5 minutes heard, then exactly 30 minutes of silence
+    db.commit()
+    assert dj_stats.compute(db, now=(t + timedelta(days=60)).timestamp(), tz=UTC)["totals"]["sessions"] == 40
+
+
+def test_placeholder_credits_never_rank(db):
+    ids = _seed(db)
+    track = db.get(Track, ids["e"])
+    track.artist = "Downloaded by MediaHuman"
+    db.add(track)
+    _play(db, ids["e"], datetime(2026, 12, 1, 20, 0, tzinfo=UTC), 5)
+    db.commit()
+    out = dj_stats.compute(db, now=datetime(2026, 12, 2, tzinfo=UTC).timestamp(), tz=UTC)
+    assert out["top"]["all"]["artists"] == []
