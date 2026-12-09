@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "rea
 import { acquireDetailWaveform, type DetailWaveform } from "../lib/detailWaveform";
 import { BAR_LINE_GUESS_HINT, barLineUncertain, beatsInRange, downbeatAfter, type BeatGrid } from "../lib/beatGrid";
 import { useDownbeat } from "../lib/trackDownbeat";
-import { barLabelEvery, barLabelVisible, clampZoom, createVisualShift, evictLru, isOnBeat, isPhraseDownbeat, lanePress, loopBand, renderDensityTileRGBA, tileBytes, tileDensity, tileDest, tileKey, tileKeyPrefix, tileSeconds, tilesNeeded, timeColumn, viewPxPerSec, zoomByWheel, zoomByPinch, playheadShare, lanePointTime, standInLevel, standInPlan, type TileLevel, TILE_WIDTH_PX, TILE_BYTE_CEILING, LOOP_BAND_FILL, LOOP_BAND_EDGE, LANE_DRAG_PX } from "../lib/deckScroll";
+import { barLabelEvery, barLabelVisible, clampZoom, createVisualShift, evictLru, isOnBeat, isPhraseDownbeat, lanePress, loopBand, renderDensityTileRGBA, tileBytes, tileDensity, tileDest, tileKey, tileKeyPrefix, tileSeconds, tilesNeeded, timeColumn, viewPxPerSec, zoomByWheel, zoomByPinch, playheadShare, lanePointTime, standInLevel, standInPlan, type TileLevel, sectionBands, SECTION_STRIP_PX, SECTION_STRIP_ALPHA, SECTION_STRIP_UNSURE_ALPHA, TILE_WIDTH_PX, TILE_BYTE_CEILING, LOOP_BAND_FILL, LOOP_BAND_EDGE, LANE_DRAG_PX } from "../lib/deckScroll";
 import { DensityTileQueue, DENSITY_MIN_PPS, DENSITY_MAX_PPS, DENSITY_MAX_HEIGHT, type DensityRequest } from "../lib/waveformDensity";
 import { usePref, setPref } from "../lib/prefs";
 import { wavePaletteId } from "../lib/wavePalette";
@@ -17,10 +17,12 @@ import { laneEqKey, recolourTile, type TileEq } from "../lib/waveEqTile";
 import type { StretchDeck } from "../lib/audio/stretchDeck";
 import type { DeckId } from "../lib/player";
 import { transportOwnerOf } from "../lib/mix/deckTransport";
-import { sectionMarks, type SectionMark } from "../lib/trackStructure";
+import { sectionMarks, STRUCTURE_SURE, type SectionMark } from "../lib/trackStructure";
 import { useTrackStructure } from "../lib/trackStructureStore";
+import { SECTION_COLOR, sectionSpans, type SectionSpan } from "../lib/sectionSpans";
 
 const NO_MARKS: SectionMark[] = [];
+const NO_SPANS: SectionSpan[] = [];
 
 /**
  * `cueing`: paused or jogging, when the playhead lights green on a beat so a scrub lands on it.
@@ -72,6 +74,7 @@ export function DeckScrollWaveform({ trackId, revision, bpm, grid, cues, cueSlot
   const [translucent] = usePref("waveformTranslucent");
   const [followEq] = usePref("waveformFollowEq");
   const [playheadPref] = usePref("waveformPlayhead");
+  const [sectionsOn] = usePref("waveformSections");
   // Canvas cannot read CSS variables: theme tokens are resolved once per theme and cached.
   const [theme] = useTheme();
   // CrateMind's colours differ per app theme, so the theme is part of the palette (and of every tile's key).
@@ -104,13 +107,16 @@ export function DeckScrollWaveform({ trackId, revision, bpm, grid, cues, cueSlot
   /** The outer-edge overlay's left edge in CSS px, so bar numbers are not drawn under it. */
   const overlayBox = useRef<{ left: number } | null>(null);
   const [shift] = useState(() => createVisualShift());
-  const live = useRef({ detail: null as DetailWaveform | null, grid, cues, cueSlots, bpm, zoomBars, trackId, palette, getPlayback, effBpm: null as number | null, strongGrid, translucent, edge, light: theme === "light", marks: NO_MARKS, eqDeck: followEq ? eqDeck : undefined, eqEngine, playhead: playheadPref });
+  const live = useRef({ detail: null as DetailWaveform | null, grid, cues, cueSlots, bpm, zoomBars, trackId, palette, getPlayback, effBpm: null as number | null, strongGrid, translucent, edge, light: theme === "light", marks: NO_MARKS, eqDeck: followEq ? eqDeck : undefined, eqEngine, playhead: playheadPref, spans: NO_SPANS, unsure: false });
   const loaded = detail?.id === trackId;
   const downbeat = useDownbeat(trackId);
   const effBpm = useMemo(() => grid ? 60 / (grid.kind === "straight" ? grid.period : medianPeriod(grid)) : null, [grid]);
   // Where the track's parts start (bass in, break, …), from its measured structure; none for a track without one.
   const structure = useTrackStructure(trackId);
   const marks = useMemo(() => structure ? sectionMarks(structure.sections) : NO_MARKS, [structure]);
+  // «Χρώματα στα μέρη του track»: the parts as spans for the strip on the outer edge and the labels' colour bars.
+  const spans = useMemo(() => structure && sectionsOn ? sectionSpans(structure.sections, durationS ?? 0) : NO_SPANS, [structure, sectionsOn, durationS]);
+  const unsure = !!structure && structure.quality < STRUCTURE_SURE;
 
   useEffect(() => {
     const held = acquireDetailWaveform(trackId, revision);
@@ -156,6 +162,18 @@ export function DeckScrollWaveform({ trackId, revision, bpm, grid, cues, cueSlot
       ctx.fillRect(band.x, 0, band.w, el.height);
       ctx.globalAlpha = 1;
     }
+    // The parts' strip on the outer edge, drawn here every frame (never in a tile): full height where the bass plays, half
+    // where it does not, fainter for an unsure structure. The grid, bar numbers, loop edges, cues and the playhead come after.
+    if (L.spans.length) {
+      const sh = Math.max(2, Math.round(SECTION_STRIP_PX * dpr));
+      ctx.globalAlpha = L.unsure ? SECTION_STRIP_UNSURE_ALPHA : SECTION_STRIP_ALPHA;
+      for (const b of sectionBands(L.spans, play.position, cx, pxView * dpr, el.width)) {
+        const s = L.spans[b.index], hh = s.bass ? sh : Math.max(1, sh >> 1);
+        ctx.fillStyle = color(SECTION_COLOR[s.kind]);
+        ctx.fillRect(b.x, L.edge === "top" ? 0 : el.height - hh, b.w, hh);
+      }
+      ctx.globalAlpha = 1;
+    }
     if (L.grid) drawBeats(ctx, L.grid, t0, t1, play.position, pxView, cx, w, dpr, h);
     if (band) {
       // Its two ends: one CSS pixel each, inside the band, over the beat line a quantized loop starts and ends on; cues and the playhead come after.
@@ -195,17 +213,21 @@ export function DeckScrollWaveform({ trackId, revision, bpm, grid, cues, cueSlot
       const ink = gridColors(L.light);
       const pad = Math.round(3 * dpr), box = Math.round(12 * dpr);
       const y = L.edge === "top" ? el.height - Math.round(27 * dpr) : Math.round(15 * dpr);
+      // With the parts' colours on, a 3 px bar in the part's colour (taken by index) leads each label.
+      const barW = L.spans.length === L.marks.length ? Math.round(3 * dpr) : 0;
       ctx.font = `600 ${Math.round(9 * dpr)}px "JetBrains Mono Variable", ui-monospace, monospace`;
       ctx.textBaseline = "middle";
-      for (const mark of L.marks) {
+      for (let i = 0; i < L.marks.length; i++) {
+        const mark = L.marks[i];
         if (mark.time_s < t0 || mark.time_s > t1) continue;
         const x = timeColumn(mark.time_s, play.position, cx, pxView * dpr) + Math.round(3 * dpr);
         ctx.globalAlpha = 0.5;
         ctx.fillStyle = ink.halo;
-        ctx.fillRect(x, y, ctx.measureText(mark.text).width + 2 * pad, box);
+        ctx.fillRect(x, y, barW + ctx.measureText(mark.text).width + 2 * pad, box);
+        if (barW) { ctx.globalAlpha = L.unsure ? SECTION_STRIP_UNSURE_ALPHA : SECTION_STRIP_ALPHA; ctx.fillStyle = color(SECTION_COLOR[L.spans[i].kind]); ctx.fillRect(x, y, barW, box); }
         ctx.globalAlpha = mark.bass ? 0.85 : 0.55;
         ctx.fillStyle = ink.beat;
-        ctx.fillText(mark.text, x + pad, y + box / 2 + Math.round(dpr / 2));
+        ctx.fillText(mark.text, x + barW + pad, y + box / 2 + Math.round(dpr / 2));
       }
       ctx.globalAlpha = 1;
     }
@@ -218,7 +240,7 @@ export function DeckScrollWaveform({ trackId, revision, bpm, grid, cues, cueSlot
     ctx.globalAlpha = 1;
     ctx.fillRect(cx - Math.round(dpr), 0, Math.max(2, Math.round(2 * dpr)), el.height);
   }
-  live.current = { detail: detail?.id === trackId ? detail.data : null, grid, cues, cueSlots, bpm, zoomBars, trackId, palette, getPlayback: () => shift(getPlayback(), performance.now()), effBpm, strongGrid, translucent, edge, light: theme === "light", marks, eqDeck: followEq ? eqDeck : undefined, eqEngine, playhead: playheadPref };
+  live.current = { detail: detail?.id === trackId ? detail.data : null, grid, cues, cueSlots, bpm, zoomBars, trackId, palette, getPlayback: () => shift(getPlayback(), performance.now()), effBpm, strongGrid, translucent, edge, light: theme === "light", marks, eqDeck: followEq ? eqDeck : undefined, eqEngine, playhead: playheadPref, spans, unsure };
   drawRef.current = draw;
   const latestDraw = useRef(draw);
   latestDraw.current = draw;

@@ -2,7 +2,7 @@ import type { CSSProperties, MutableRefObject, ReactNode, RefObject } from "reac
 import { Artwork } from "./ui/Artwork";
 import { TrackWaveform } from "./ui/TrackWaveform";
 import { CueMarkers } from "./PlayerCues";
-import { StructureMarkers } from "./StructureMarkers";
+import { SectionStrip, StructureMarkers } from "./StructureMarkers";
 import { FxRackRow } from "./FxRackRow";
 import { OverviewHover } from "./OverviewHover";
 import { ActionContextMenu } from "./ui/context-menu";
@@ -13,6 +13,7 @@ import type { CuePadSlots } from "../lib/cuePads";
 import type { MenuSource } from "../lib/menus/entries";
 import { pickDeck } from "../lib/menus/deckMenu";
 import { cn } from "../lib/cn";
+import { usePref } from "../lib/prefs";
 import { ArtistLink } from "./ArtistLink";
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${(seconds % 60).toString().padStart(2, "0")}`;
@@ -46,11 +47,14 @@ export function DeckOverview({ deck, track, time, duration, progress, drawRef, p
 }) {
   const seekDuration = Number.isFinite(duration) && duration > 0 ? duration : 0;
   const seekReady = canSeek && seekDuration > 0;
+  const [sectionsOn] = usePref("waveformSections");
   return (
     // The cue flags' hit area is cut to the top 12 px, so most of this short strip still seeks under them.
     <div data-player-waveform className={cn("relative rounded-[4px] focus-within:ring-1 focus-within:ring-cm-cyan/70 [&_[data-player-cues]]:h-3", className)}>
       <div className="absolute inset-0 overflow-hidden rounded-[4px] bg-cm-contrast/6">
         <TrackWaveform spectral trackId={track.id} sourceRevision={track.modified_time} progress={progress} drawRef={drawRef} className="absolute inset-0" />
+        {/* «Χρώματα στα μέρη του track»: the parts' strip along the bottom, under the played part's dim. */}
+        {sectionsOn && <SectionStrip trackId={track.id} duration={seekDuration} />}
         {/* The host rAF moves this element; the played part is dimmed by its child, so the dim costs no JS. */}
         <div ref={playheadRef} className="pointer-events-none absolute inset-0 z-10 will-change-transform" style={{ transform: `translateX(${progress * 100}%)` }}>
           <div aria-hidden className="absolute inset-y-0 right-full w-full bg-cm-bg/55" />
@@ -59,7 +63,7 @@ export function DeckOverview({ deck, track, time, duration, progress, drawRef, p
       </div>
       <CueMarkers compact cues={cues} slots={cueSlots} duration={seekDuration} canSeek={seekReady}
         onSeek={positionMs => onCueSeek(positionMs / 1000)} />
-      <StructureMarkers trackId={track.id} duration={seekDuration} canSeek={seekReady} onSeek={onSeek} />
+      <StructureMarkers trackId={track.id} duration={seekDuration} canSeek={seekReady} onSeek={onSeek} coloured={sectionsOn} />
       <input data-playback-shortcuts type="range" min={0} max={seekDuration} step={0.1}
         value={Number.isFinite(time) ? Math.max(0, Math.min(seekDuration, time)) : 0}
         disabled={!seekReady}

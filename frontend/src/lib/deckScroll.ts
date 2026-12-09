@@ -152,6 +152,27 @@ export function loopBand(loop: { start: number; end: number }, position: number,
   return { x, w: right - x, startEdge: a >= 0, endEdge: b <= widthDev };
 }
 
+/** The parts' strip on a lane's outer edge («Χρώματα στα μέρη του track»): its height in CSS px and its strengths (sure, unsure structure). */
+export const SECTION_STRIP_PX = 4;
+export const SECTION_STRIP_ALPHA = 0.9;
+export const SECTION_STRIP_UNSURE_ALPHA = 0.45;
+
+/**
+ * Where each span (track seconds) lies on a lane, in device pixels: the columns `timeColumn` gives its start and end, clipped
+ * to the lane. Neighbours share a column, so there is no gap or overlap; a span off the lane (or a scale that is not a
+ * number) is left out. `index` is the span's place in `spans`.
+ */
+export function sectionBands(spans: readonly { start_s: number; end_s: number }[], position: number, centreDevX: number, pxPerSecDev: number, widthDev: number): { x: number; w: number; index: number }[] {
+  const out: { x: number; w: number; index: number }[] = [];
+  spans.forEach((span, index) => {
+    const a = timeColumn(span.start_s, position, centreDevX, pxPerSecDev);
+    const b = timeColumn(span.end_s, position, centreDevX, pxPerSecDev);
+    const x = Math.max(0, a), right = Math.min(widthDev, b);
+    if (right > x) out.push({ x, w: right - x, index });
+  });
+  return out;
+}
+
 /** True when a beat line is drawn in the playhead's own column, so exactly one drawn position per beat counts. */
 export const isOnBeat = (grid: BeatGrid, position: number, centreDevX: number, pxPerSecDev: number) =>
   beatsInRange(grid, position - 1 / pxPerSecDev, position + 1 / pxPerSecDev)

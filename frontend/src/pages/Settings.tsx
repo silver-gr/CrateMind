@@ -5,6 +5,7 @@ import { MasterHostSection } from "../components/MasterHostSection";
 import { TestToolsSettings } from "../components/TestToolsSettings";
 import { NowPlayingSettings } from "../components/NowPlayingSettings";
 import BackgroundPicker from "../components/backgrounds/BackgroundPicker";
+import { SECTION_COLOURS_HELP, SECTION_COLOURS_LABEL } from "../lib/sectionSpans";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { viewHref } from "../lib/libraryViews";
@@ -149,6 +150,7 @@ export default function Settings() {
   const [recordingFormat, setRecordingFormat] = usePref("recordingFormat");
   const [waveformPalette, setWaveformPalette] = usePref("waveformPalette");
   const [waveformFollowEq, setWaveformFollowEq] = usePref("waveformFollowEq");
+  const [waveformSections, setWaveformSections] = usePref("waveformSections");
   const [deckViewPosition, setDeckViewPosition] = usePref("deckViewPosition");
   const [navBarPosition, setNavBarPosition] = usePref("navBarPosition");
   const [navBarAutoHide, setNavBarAutoHide] = usePref("navBarAutoHide");
@@ -539,6 +541,7 @@ export default function Settings() {
                 checked={waveformFollowEq}
                 onCheckedChange={setWaveformFollowEq}
               />
+              <SettingToggle label={SECTION_COLOURS_LABEL} help={SECTION_COLOURS_HELP} checked={waveformSections} onCheckedChange={setWaveformSections} />
             </SettingsCard>
           </>
         );

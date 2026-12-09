@@ -1,12 +1,14 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { Tip } from "./ui/tooltip";
 import { ChoiceSwitch } from "./ui/ChoiceSwitch";
 import { Slider } from "./ui/slider";
 import { Button } from "./ui/button";
+import { Switch } from "./ui/switch";
 import { SlidersHorizontal } from "../lib/icons";
 import { usePref } from "../lib/prefs";
 import { clampZoom, sliderToZoom, zoomText, zoomToSlider, ZOOM_DEFAULT_BARS } from "../lib/deckScroll";
+import { SECTION_COLOURS_HELP, SECTION_COLOURS_LABEL } from "../lib/sectionSpans";
 import { cn } from "../lib/cn";
 
 type PlayheadPlace = "center" | "third" | "quarter";
@@ -25,6 +27,8 @@ export function WaveViewMenu({ tipSide, buttonClass }: { tipSide: "top" | "botto
   const [open, setOpen] = useState(false);
   const [zoomBars, setZoomBars] = usePref("waveformZoomBars");
   const [playheadPref, setPlayhead] = usePref("waveformPlayhead");
+  const [sections, setSections] = usePref("waveformSections");
+  const id = useId();
   const playhead: PlayheadPlace = playheadPref === "third" || playheadPref === "quarter" ? playheadPref : "center";
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -52,6 +56,13 @@ export function WaveViewMenu({ tipSide, buttonClass }: { tipSide: "top" | "botto
           <div className="micro-caption text-cm-faint">Θέση playhead</div>
           <ChoiceSwitch size="xs" ariaLabel="Θέση playhead" value={playhead} onChange={setPlayhead} options={PLAYHEAD_PLACES} />
           <p className="text-2xs text-cm-muted">Πιο αριστερά βλέπεις περισσότερα από όσα έρχονται.</p>
+        </div>
+        <div className="flex items-start gap-2.5">
+          <Switch id={id} size="sm" className="mt-[3px]" checked={sections} onCheckedChange={setSections} aria-label={SECTION_COLOURS_LABEL} />
+          <div className="min-w-0">
+            <label htmlFor={id} className="cursor-pointer text-ui leading-5 font-medium text-cm-text">{SECTION_COLOURS_LABEL}</label>
+            <p className="mt-0.5 text-2xs text-cm-muted">{SECTION_COLOURS_HELP}</p>
+          </div>
         </div>
       </PopoverContent>
     </Popover>
