@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
 import { BAR_TEXT, PrepList, PrepTrackView, type PrepTrackViewProps } from "../src/components/prep/PrepViews";
 import { TooltipProvider } from "../src/components/ui/tooltip";
@@ -43,7 +44,11 @@ describe("one track of the walk", () => {
     expect(out).toContain("Χρειάζεται downbeat");
     expect(out).toContain("4 προτεινόμενα cues");
     expect(out).toContain(BAR_TEXT.guess);
-    for (const caps of ["D", "[", "]", "K", "Enter", "P", "A", "B", "Space"]) expect(out).toContain(`data-keys="${caps}"`);
+    for (const caps of ["D", "[", "]", "K", "Enter", "P", "A", "B"]) expect(out).toContain(`data-keys="${caps}"`);
+    expect(out).not.toContain('data-keys="Space"');    // Space plays the deck that last started, not always this track's
+    // K waits for the bar line: the cues would stay a beat off once it is fixed.
+    expect(out).toMatch(/<button[^>]*disabled=""[^>]*>Κράτα τα cues/);
+    expect(out).toContain("Πρώτα η αρχή του bar");
     expect(out.match(/θα κρατηθεί/g)).toHaveLength(4);
     expect(out).toContain("Track 3 / 40");
     expect(out).toContain("data-bar-ruler");
@@ -99,6 +104,27 @@ describe("one track of the walk", () => {
   });
 });
 
+describe("the cue keep and the bar line's chip", () => {
+  test("once the bar line is the user's, K is offered", () => {
+    const out = view({ grid: { ...grid, overridden: true }, downbeatValue: at(64) });
+    expect(out).not.toMatch(/<button[^>]*disabled=""[^>]*>Κράτα τα cues/);
+    expect(out).not.toContain("Πρώτα η αρχή του bar");
+    expect(out).toContain("Αποθηκεύονται μόνο σε άδεια pads");
+  });
+  test("an unscored grid is not called «Χρειάζεται downbeat» (the «Mix» row says «άγνωστο» for it)", () => {
+    const out = view({ grid: { ...grid, barConfidence: undefined } });
+    expect(out).toContain("Αρχή του bar χωρίς έλεγχο");
+    expect(out).not.toContain("Χρειάζεται downbeat");
+    expect(out).toContain('data-keys="D"');
+  });
+  test("no button keeps the focus a click gives it, so Enter never presses it again", () => {
+    const src = readFileSync(new URL("../src/components/prep/PrepViews.tsx", import.meta.url), "utf8");
+    const buttons = src.match(/<(?:Button|button) [^>]*/g) ?? [];
+    expect(buttons.length).toBeGreaterThan(8);
+    for (const b of buttons) expect(b).toContain("onMouseDown={keepFocus}");
+  });
+});
+
 describe("the walk's list", () => {
   test("marks each track done or skipped, and shows where the walk is", () => {
     const tracks = [1, 2, 3].map(id => ({ id, title: `T${id}`, artist: "A", file_name: `${id}.mp3` }) as Track);
@@ -106,6 +132,8 @@ describe("the walk's list", () => {
     const out = renderToString(<PrepList tracks={tracks} session={session} cut={false} onPick={() => {}} />);
     expect(out).toContain('aria-label="έτοιμο"');
     expect(out).toContain('aria-label="παραλείφθηκε"');
+    const checked = advance(startSession([1, 2, 3]), "checked");
+    expect(renderToString(<PrepList tracks={tracks} session={checked} cut={false} onPick={() => {}} />)).toContain('aria-label="ελέγχθηκε, δεν είναι έτοιμο"');
     expect(out.match(/aria-current="true"/g)).toHaveLength(1);
     expect(out).not.toContain("Μόνο τα πρώτα");
     expect(renderToString(<PrepList tracks={tracks} session={session} cut onPick={() => {}} />)).toContain("Μόνο τα πρώτα 500 κομμάτια");

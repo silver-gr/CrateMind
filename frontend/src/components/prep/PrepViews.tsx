@@ -1,6 +1,6 @@
 // The views of «Γρήγορη προετοιμασία» (pages/Prep.tsx): the walk's list and one track's card. Props only: the page
 // reads the data and owns the writes, so these render under bun test.
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, type MouseEvent } from "react";
 import { StructureMap } from "../StructureMap";
 import { Button } from "../ui/button";
 import { Keys } from "../ui/KeyboardHint";
@@ -8,11 +8,22 @@ import { LoadingLine } from "../ui/LoadingLine";
 import { SmartChip } from "../ui/SmartChip";
 import { barIndexAt, beatPosition, timeAtBeat, type BeatGrid } from "../../lib/beatGrid";
 import { cn } from "../../lib/cn";
-import { Check, SkipForward } from "../../lib/icons";
+import { Check, CircleDashed, SkipForward } from "../../lib/icons";
 import { trackLine } from "../../lib/menus/trackMenu";
 import { firstBassTime, PREP_KEYS, PREP_MAX, type BarState, type PrepAction, type PrepNeeds, type PrepSession } from "../../lib/prepQueue";
 import { formatClock, type CueSuggestion, type TrackStructure } from "../../lib/trackStructure";
 import type { Track, TrackCue } from "../../lib/types";
+
+/**
+ * A click never leaves the page's focus on a button: Chromium and WebView2 focus a clicked button, and Enter, the key for
+ * «Επόμενο», would then press that button again (a second «−1 beat»). The press also lets go of an earlier focus, so
+ * Enter moves on; a button reached with Tab still takes Enter as its own.
+ */
+export function keepFocus(e: MouseEvent) {
+  e.preventDefault();
+  const active = document.activeElement;
+  if (active instanceof HTMLElement && active !== document.body) active.blur();
+}
 
 export function PrepList({ tracks, session, cut, onPick }: { tracks: Track[]; session: PrepSession; cut: boolean; onPick(index: number): void }) {
   const byId = useMemo(() => new Map(tracks.map(t => [t.id, t])), [tracks]);
@@ -30,7 +41,7 @@ export function PrepList({ tracks, session, cut, onPick }: { tracks: Track[]; se
             const here = i === session.at;
             return (
               <li key={id} ref={here ? currentRef : undefined}>
-                <button type="button" onClick={() => onPick(i)} aria-current={here ? "true" : undefined}
+                <button type="button" onMouseDown={keepFocus} onClick={() => onPick(i)} aria-current={here ? "true" : undefined}
                   className={cn("flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan",
                     here ? "row-current" : "hover:bg-cm-contrast/5")}>
                   <span className="w-8 shrink-0 text-right font-mono text-2xs text-cm-faint tabular-nums">{i + 1}</span>
@@ -39,6 +50,7 @@ export function PrepList({ tracks, session, cut, onPick }: { tracks: Track[]; se
                     <span className="block truncate text-2xs text-cm-faint">{track.artist}</span>
                   </span>
                   {mark === "done" && <Check aria-label="έτοιμο" className="size-4 shrink-0 text-cm-cyan" />}
+                  {mark === "checked" && <CircleDashed aria-label="ελέγχθηκε, δεν είναι έτοιμο" className="size-4 shrink-0 text-cm-amber" />}
                   {mark === "skipped" && <SkipForward aria-label="παραλείφθηκε" className="size-4 shrink-0 text-cm-faint" />}
                 </button>
               </li>
@@ -95,8 +107,8 @@ export function PrepTrackView({ track, position, needs, grid, structure, duratio
           <p className="truncate text-sm text-cm-muted">{[track.artist, bpm != null ? `${bpm.toFixed(bpm % 1 ? 1 : 0)} BPM` : null, duration > 0 ? formatClock(duration) : null].filter(Boolean).join(" · ")}</p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <Button type="button" size="sm" variant="outline" onClick={() => run("deckA")} aria-label="Φόρτωση στο Deck A, σε παύση">→ Deck A <Keys combo={PREP_KEYS.deckA} /></Button>
-          <Button type="button" size="sm" variant="outline" onClick={() => run("deckB")} aria-label="Φόρτωση στο Deck B, σε παύση">→ Deck B <Keys combo={PREP_KEYS.deckB} /></Button>
+          <Button type="button" onMouseDown={keepFocus} size="sm" variant="outline" onClick={() => run("deckA")} aria-label="Φόρτωση στο Deck A, σε παύση">→ Deck A <Keys combo={PREP_KEYS.deckA} /></Button>
+          <Button type="button" onMouseDown={keepFocus} size="sm" variant="outline" onClick={() => run("deckB")} aria-label="Φόρτωση στο Deck B, σε παύση">→ Deck B <Keys combo={PREP_KEYS.deckB} /></Button>
         </div>
       </header>
 
@@ -105,7 +117,7 @@ export function PrepTrackView({ track, position, needs, grid, structure, duratio
           : needs.ready ? <SmartChip tone="cyan" icon={Check}>Δεν λείπει τίποτα</SmartChip>
           : <>
             {needs.unknown && <SmartChip tone="muted">Άγνωστο</SmartChip>}
-            {needs.todo.includes("downbeat") && <SmartChip tone="amber">Χρειάζεται downbeat</SmartChip>}
+            {needs.todo.includes("downbeat") && <SmartChip tone="amber">{needs.bar === "unscored" ? "Αρχή του bar χωρίς έλεγχο" : "Χρειάζεται downbeat"}</SmartChip>}
             {needs.todo.includes("cues") && <SmartChip tone="amber">{needs.keep.length === 1 ? "1 προτεινόμενο cue" : `${needs.keep.length} προτεινόμενα cues`}</SmartChip>}
           </>}
         {!needs.loading && needs.structure !== "sure" && (
@@ -151,11 +163,11 @@ export function PrepTrackView({ track, position, needs, grid, structure, duratio
             )}
             {canMoveBar && (
               <div className="flex flex-wrap items-center gap-2">
-                <Button type="button" size="sm" variant={needs.todo.includes("downbeat") ? "soft" : "outline"} onClick={() => run("accept")}>Σωστό <Keys combo={PREP_KEYS.accept} /></Button>
-                <Button type="button" size="sm" variant="outline" onClick={() => run("earlier")} aria-label="Η αρχή του bar ένα beat νωρίτερα">−1 beat <Keys combo={PREP_KEYS.earlier} /></Button>
-                <Button type="button" size="sm" variant="outline" onClick={() => run("later")} aria-label="Η αρχή του bar ένα beat αργότερα">+1 beat <Keys combo={PREP_KEYS.later} /></Button>
-                {bassTarget != null && <Button type="button" size="sm" variant="outline" onClick={() => run("bass")}>Το 1 στο μπάσο <Keys combo={PREP_KEYS.bass} /></Button>}
-                {downbeatValue != null && <Button type="button" size="sm" variant="ghost" onClick={() => run("reset")}>Επαναφορά στο grid</Button>}
+                <Button type="button" onMouseDown={keepFocus} size="sm" variant={needs.todo.includes("downbeat") ? "soft" : "outline"} onClick={() => run("accept")}>Σωστό <Keys combo={PREP_KEYS.accept} /></Button>
+                <Button type="button" onMouseDown={keepFocus} size="sm" variant="outline" onClick={() => run("earlier")} aria-label="Η αρχή του bar ένα beat νωρίτερα">−1 beat <Keys combo={PREP_KEYS.earlier} /></Button>
+                <Button type="button" onMouseDown={keepFocus} size="sm" variant="outline" onClick={() => run("later")} aria-label="Η αρχή του bar ένα beat αργότερα">+1 beat <Keys combo={PREP_KEYS.later} /></Button>
+                {bassTarget != null && <Button type="button" onMouseDown={keepFocus} size="sm" variant="outline" onClick={() => run("bass")}>Το 1 στο μπάσο <Keys combo={PREP_KEYS.bass} /></Button>}
+                {downbeatValue != null && <Button type="button" onMouseDown={keepFocus} size="sm" variant="ghost" onClick={() => run("reset")}>Επαναφορά στο grid</Button>}
               </div>
             )}
           </>
@@ -172,20 +184,22 @@ export function PrepTrackView({ track, position, needs, grid, structure, duratio
                 {needs.suggested.map(s => <SuggestionRow key={s.slot} s={s} keep={needs.keep.includes(s)} />)}
               </ul>
               <div className="flex flex-wrap items-center gap-2">
-                <Button type="button" size="sm" variant={needs.keep.length ? "soft" : "outline"} disabled={!needs.keep.length || keeping} onClick={() => run("keep")}>
+                <Button type="button" onMouseDown={keepFocus} size="sm" variant={needs.keep.length && !needs.cuesWait ? "soft" : "outline"} disabled={!needs.keep.length || needs.cuesWait || keeping} onClick={() => run("keep")}>
                   {keeping ? "Αποθήκευση…" : "Κράτα τα cues"} <Keys combo={PREP_KEYS.keep} />
                 </Button>
-                <span className="text-xs text-cm-muted">Αποθηκεύονται μόνο σε άδεια pads, ποτέ πάνω σε υπάρχον cue.</span>
+                <span className={cn("text-xs", needs.cuesWait ? "text-cm-amber" : "text-cm-muted")}>{needs.cuesWait
+                  ? "Πρώτα η αρχή του bar: τα cues πέφτουν στα bars, οπότε πάτα «Σωστό» ή διόρθωσέ τη, και μετά κράτα τα."
+                  : "Αποθηκεύονται μόνο σε άδεια pads, ποτέ πάνω σε υπάρχον cue."}</span>
               </div>
             </>
           )}
       </section>
 
       <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-cm-border pt-4">
-        <Button type="button" size="sm" variant="ghost" onClick={onSkip}>Παράλειψη <Keys combo={PREP_KEYS.skip} /></Button>
-        <Button type="button" size="sm" variant="soft" onClick={onNext}>Επόμενο <Keys combo={PREP_KEYS.next} /></Button>
+        <Button type="button" onMouseDown={keepFocus} size="sm" variant="ghost" onClick={onSkip}>Παράλειψη <Keys combo={PREP_KEYS.skip} /></Button>
+        <Button type="button" onMouseDown={keepFocus} size="sm" variant="soft" onClick={onNext}>Επόμενο <Keys combo={PREP_KEYS.next} /></Button>
       </footer>
-      <p className="text-xs text-cm-faint">Με το κομμάτι σε ένα deck, το <Keys combo="Space" /> το παίζει και το σταματά, όπως παντού.</p>
+      <p className="text-xs text-cm-faint">Για να το ακούσεις, πάτα play στο deck όπου το φόρτωσες: φορτώνεται σε παύση.</p>
     </article>
   );
 }

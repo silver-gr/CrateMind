@@ -25,7 +25,7 @@ import { preferenceStorage } from "../lib/preferenceStorage";
 import {
   acceptedDownbeat, advance, bassBeatInBar, bassDownbeat, dropHandedTracks, followList, goTo, handedTracks, keepSuggested,
   parsePrepSource, prepKeyAction, prepNeeds, prepSessions as sessions, PREP_DEFAULT_QUERY, PREP_MAX, progress, referenceTime,
-  reopenSkipped, shiftedDownbeat, sourceKey, storeKeepIo, undoKeep, type PrepAction, type PrepSession, type PrepSource,
+  prepEndCounts, reopenSkipped, shiftedDownbeat, sourceKey, storeKeepIo, undoKeep, type PrepAction, type PrepSession, type PrepSource,
 } from "../lib/prepQueue";
 import { effectiveBpm } from "../lib/tempo";
 import { useDownbeat } from "../lib/trackDownbeat";
@@ -111,10 +111,9 @@ export default function Prep() {
   const current = currentId != null ? byId.get(currentId) ?? null : null;
   const counts = loaded && session ? progress(session) : null;
 
-  actions.current.page = session && current ? {
-    next: () => setSession(advance(session, "done")),
-    skip: () => setSession(advance(session, "skipped")),
-  } : {};
+  // «Επόμενο» is the track's own action (it marks the track done only when nothing is missing); «Παράλειψη» is the page's.
+  actions.current.page = session && current ? { skip: () => setSession(advance(session, "skipped")) } : {};
+  const notReady = counts ? counts.skipped + counts.checked : 0;
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -134,7 +133,7 @@ export default function Prep() {
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col @container/prep">
       <PageHeader icon={ListCheck} title="Γρήγορη προετοιμασία"
-        count={counts ? `${counts.done + counts.skipped} από ${counts.total}` : null}
+        count={counts ? `${counts.total - counts.left} από ${counts.total}` : null}
         subtitle={loaded ? <><span className="text-cm-text">{loaded.title}</span> · {subtitle}</> : subtitle} />
       {!list || list.key !== key ? <LoadingLine label="Φόρτωση λίστας…" />
         : "error" in list ? <p role="alert" className="px-6 py-5 text-sm text-cm-rose">{list.error ? `Η λίστα δεν φορτώθηκε: ${list.error}` : "Η λίστα δεν φορτώθηκε."}</p>
@@ -154,11 +153,11 @@ export default function Prep() {
                 {current ? (
                   <PrepTrack key={current.id} track={current} actions={actions}
                     position={`${session.at + 1} / ${session.ids.length}`}
-                    onNext={() => setSession(advance(session, "done"))} onSkip={() => setSession(advance(session, "skipped"))} />
+                    onNext={ready => setSession(advance(session, ready ? "done" : "checked"))} onSkip={() => setSession(advance(session, "skipped"))} />
                 ) : (
                   <EmptyState icon={Check} title="Τέλος της λίστας"
-                    action={counts && counts.skipped > 0 ? <Button type="button" size="sm" variant="outline" onClick={() => setSession(reopenSkipped(session))}>Ξανά όσα παρέλειψες</Button> : undefined}>
-                    {counts ? `Έτοιμα ${counts.done}, παραλείφθηκαν ${counts.skipped}.` : null} Τα cues και τα downbeats είναι ήδη αποθηκευμένα.{" "}
+                    action={notReady > 0 ? <Button type="button" size="sm" variant="outline" onClick={() => setSession(reopenSkipped(session))}>Ξανά όσα δεν είναι έτοιμα</Button> : undefined}>
+                    {counts ? `${prepEndCounts(counts)} ` : null}Ό,τι άλλαξες είναι ήδη αποθηκευμένο.{" "}
                     <Link to="/sets" className="text-cm-cyan underline-offset-4 hover:underline">Στο Χτίσιμο set</Link>
                   </EmptyState>
                 )}
@@ -171,7 +170,7 @@ export default function Prep() {
 }
 
 function PrepTrack({ track, actions, position, onNext, onSkip }: {
-  track: Track; actions: MutableRefObject<{ page: Actions; track: Actions }>; position: string; onNext(): void; onSkip(): void;
+  track: Track; actions: MutableRefObject<{ page: Actions; track: Actions }>; position: string; onNext(ready: boolean): void; onSkip(): void;
 }) {
   const id = track.id;
   const { load } = usePlayer();
@@ -215,7 +214,7 @@ function PrepTrack({ track, actions, position, onNext, onSkip }: {
   });
 
   async function keep() {
-    if (keeping || !needs.keep.length) return;
+    if (keeping || !needs.keep.length || needs.cuesWait) return;
     setKeeping(true);
     try {
       const { kept, failed } = await keepSuggested(cueIo(), needs.keep);
@@ -252,7 +251,8 @@ function PrepTrack({ track, actions, position, onNext, onSkip }: {
     later: canMoveBar && refS != null && grid ? () => writeDownbeat(shiftedDownbeat(grid, refS, 1, duration), "Αρχή του bar ένα beat αργότερα") : undefined,
     bass: canMoveBar && bassTarget != null ? () => writeDownbeat(bassTarget, "Το 1 του bar μπήκε εκεί που μπαίνει το μπάσο") : undefined,
     reset: downbeat.value != null ? () => writeDownbeat(null, "Η αρχή του bar γύρισε στο grid") : undefined,
-    keep: needs.keep.length && !keeping ? () => void keep() : undefined,
+    keep: needs.keep.length && !needs.cuesWait && !keeping ? () => void keep() : undefined,
+    next: () => onNext(needs.ready),
     deckA: () => loadOnDeck("A"),
     deckB: () => loadOnDeck("B"),
   };
@@ -267,6 +267,6 @@ function PrepTrack({ track, actions, position, onNext, onSkip }: {
   return (
     <PrepTrackView track={track} position={position} needs={needs} grid={grid} structure={structure} duration={duration} bpm={bpm}
       cues={cueState.cues} cueError={cueState.error && !cueState.loaded ? cueState.error : null} downbeatValue={downbeat.value}
-      bassTarget={bassTarget} bassBeat={bassBeat} refS={refS} keeping={keeping} run={run} onNext={onNext} onSkip={onSkip} />
+      bassTarget={bassTarget} bassBeat={bassBeat} refS={refS} keeping={keeping} run={run} onNext={() => onNext(needs.ready)} onSkip={onSkip} />
   );
 }

@@ -80,6 +80,12 @@ export interface PrepNeeds {
   suggested: CueSuggestion[];
   /** The ones on an empty pad with no saved cue within a beat: what «Κράτα τα cues» stores. */
   keep: CueSuggestion[];
+  /**
+   * «Κράτα τα cues» waits for the bar line: the suggestions sit on the grid's bar lines, so cues kept while the bar line
+   * is a guess, unscored, or sure but with the first bass off the 1 would stay a beat off after the bar line is fixed
+   * (a saved cue within a beat blocks the corrected suggestion). The user's own bar line («Σωστό» included) lets them go.
+   */
+  cuesWait: boolean;
   todo: PrepTodo[];
   /** Everything is read and nothing is missing. */
   ready: boolean;
@@ -115,7 +121,9 @@ export function prepNeeds({ grid, downbeatReady, downbeatFailed = false, structu
   const todo: PrepTodo[] = [];
   if (bar === "guess" || bar === "unscored") todo.push("downbeat");
   if (keep.length) todo.push("cues");
-  return { bar, structure: structureState, suggested, keep, todo, ready: !loading && !unknown && todo.length === 0, loading, unknown };
+  const bassBeat = bassBeatInBar(grid, structure);
+  const cuesWait = keep.length > 0 && (bar === "guess" || bar === "unscored" || (bar === "sure" && bassBeat != null && bassBeat !== 1));
+  return { bar, structure: structureState, suggested, keep, cuesWait, todo, ready: !loading && !unknown && todo.length === 0, loading, unknown };
 }
 
 // ── The bar line ─────────────────────────────────────────────────────────────────────────────────────
@@ -224,15 +232,20 @@ export async function keepSuggested(io: KeepIo, suggestions: readonly CueSuggest
   return result;
 }
 
-/** «Αναίρεση»: the kept cues go again (a cue deleted meanwhile is skipped), and their pads empty where they still hold them. */
+/**
+ * «Αναίρεση»: the kept cues go again (a cue deleted meanwhile is skipped), and their pads empty where they still hold
+ * them. The pad is read before the delete: after it the pads (read through the cues, as `loadCuePadSlots` does) no
+ * longer name the cue, while the saved layout still would, and ids are given out again.
+ */
 export async function undoKeep(io: KeepIo, kept: KeepResult["kept"]): Promise<{ removed: number; failed: number }> {
   let removed = 0, failed = 0;
   for (const { slot, cue } of kept) {
     if (!io.cues().some(c => c.id === cue.id)) continue;
+    const onPad = io.trackId() === cue.track_id && io.slots()[slot] === cue.id;
     try {
       await io.deleteCue(cue.id);
       removed += 1;
-      if (io.trackId() === cue.track_id && io.slots()[slot] === cue.id) io.assign(slot, null);
+      if (onPad) io.assign(slot, null);
     } catch { failed += 1; }
   }
   return { removed, failed };
@@ -240,8 +253,11 @@ export async function undoKeep(io: KeepIo, kept: KeepResult["kept"]): Promise<{ 
 
 // ── The walk ─────────────────────────────────────────────────────────────────────────────────────────
 
-/** A track the user moved on from: `done` («Επόμενο»), `skipped` («Παράλειψη»). */
-export type PrepMark = "done" | "skipped";
+/**
+ * A track the user moved on from: `done` («Επόμενο» with nothing missing), `checked` («Επόμενο» while something is still
+ * missing, unknown or loading: never counted as ready), `skipped` («Παράλειψη»).
+ */
+export type PrepMark = "done" | "checked" | "skipped";
 export interface PrepSession { ids: number[]; at: number; marks: Partial<Record<number, PrepMark>> }
 
 export function startSession(ids: readonly number[]): PrepSession {
@@ -276,7 +292,7 @@ export function goTo(session: PrepSession, index: number): PrepSession {
   return { ...session, at: index, marks };
 }
 
-/** The skipped tracks open again, from the first of them. */
+/** The tracks that are not ready (skipped, or checked with something missing) open again, from the first of them. */
 export function reopenSkipped(session: PrepSession): PrepSession {
   const marks: PrepSession["marks"] = {};
   for (const [id, mark] of Object.entries(session.marks)) if (mark === "done") marks[Number(id)] = mark;
@@ -284,13 +300,22 @@ export function reopenSkipped(session: PrepSession): PrepSession {
   return { ...session, marks, at: first };
 }
 
-export function progress(session: PrepSession): { done: number; skipped: number; total: number; left: number } {
-  let done = 0, skipped = 0;
+export function progress(session: PrepSession): { done: number; checked: number; skipped: number; total: number; left: number } {
+  let done = 0, checked = 0, skipped = 0;
   for (const id of session.ids) {
     if (session.marks[id] === "done") done += 1;
+    else if (session.marks[id] === "checked") checked += 1;
     else if (session.marks[id] === "skipped") skipped += 1;
   }
-  return { done, skipped, total: session.ids.length, left: session.ids.length - done - skipped };
+  return { done, checked, skipped, total: session.ids.length, left: session.ids.length - done - checked - skipped };
+}
+
+/** The end screen's counts: a track moved on from while something was missing is never counted as ready. */
+export function prepEndCounts(c: Pick<ReturnType<typeof progress>, "done" | "checked" | "skipped">): string {
+  const parts = [`Έτοιμα ${c.done}`];
+  if (c.checked) parts.push(`ελέγχθηκαν χωρίς να είναι έτοιμα ${c.checked}`);
+  parts.push(`παραλείφθηκαν ${c.skipped}`);
+  return `${parts.join(", ")}.`;
 }
 
 /** A new list for the same source keeps the marks of the tracks still in it and the current track when it is still there. */

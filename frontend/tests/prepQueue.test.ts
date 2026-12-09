@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { barLineUncertain, beatPosition, buildBeatGrid, type BeatGrid } from "../src/lib/beatGrid";
 import {
   acceptedDownbeat, advance, barState, bassBeatInBar, bassDownbeat, dropHandedTracks, followList, forgetPrepTracks, goTo,
-  handedTracks, handOffTracks, keepSuggested, nextOpen, parsePrepSource, prepHref, prepKeyAction, prepNeeds, prepSessions,
+  handedTracks, handOffTracks, keepSuggested, nextOpen, parsePrepSource, prepEndCounts, prepHref, prepKeyAction, prepNeeds, prepSessions,
   PREP_DEFAULT_QUERY, PREP_KEYS, PREP_MAX, progress, referenceTime, reopenSkipped, shiftedDownbeat, startSession, storeKeepIo,
   undoKeep, type KeepIo,
 } from "../src/lib/prepQueue";
@@ -93,6 +93,22 @@ describe("what a track needs", () => {
     expect(done.todo).toEqual([]);
     expect(done.ready).toBe(true);
   });
+  test("«Κράτα τα cues» waits for the bar line: kept on a guessed one, the cues would stay a beat off after M", () => {
+    const base = { downbeatReady: true, structure, cuesLoaded: true, cues: [], slots: empty() };
+    const needs = (grid: BeatGrid) => prepNeeds({ ...base, grid, suggestions: cueSuggestions(structure, grid, DURATION) });
+    expect(needs(guessed).cuesWait).toBe(true);
+    expect(needs({ ...guessed, barConfidence: undefined }).cuesWait).toBe(true);           // unscored
+    expect(needs({ ...guessed, barConfidence: 0.9 }).cuesWait).toBe(false);               // sure, bass on the 1
+    const offBass: BeatGrid = { ...guessed, anchor: at(1), barConfidence: 0.9 };            // sure, but the bass falls on beat 4
+    expect(bassBeatInBar(offBass, structure)).toBe(4);
+    expect(needs(offBass).cuesWait).toBe(true);
+    expect(needs({ ...offBass, overridden: true }).cuesWait).toBe(false);                 // the user's own bar line («Σωστό»)
+    expect(needs({ ...guessed, overridden: true }).cuesWait).toBe(false);
+    // Nothing to keep: nothing waits.
+    const slots = empty(); suggestions.forEach((s, i) => { slots[s.slot] = 100 + i; });
+    const full = prepNeeds({ ...base, grid: guessed, suggestions, slots, cues: suggestions.map((s, i) => cue(100 + i, Math.round(s.time_s * 1000))) });
+    expect([full.keep.length, full.cuesWait]).toEqual([0, false]);
+  });
   test("never offers a pad that holds a cue, or a point with a saved cue within a beat", () => {
     const slots = empty(); slots[4] = 1;                                     // pad 5 holds a cue elsewhere
     const near = cue(2, Math.round((suggestions[1].time_s + 0.2) * 1000));    // half a beat from «Break»
@@ -167,7 +183,8 @@ function fakeIo(cues: TrackCue[], slots: (number | null)[], between?: (n: number
   const io: KeepIo = {
     trackId: () => 7,
     cues: () => cues,
-    slots: () => slots,
+    // As loadCuePadSlots reads them: a saved pad naming a cue the cues no longer hold reads empty.
+    slots: () => slots.map(id => (id != null && cues.some(c => c.id === id) ? id : null)),
     createCue: async (input: TrackCueCreate) => {
       between?.(writes++);
       if (input.label === "boom") throw new Error("nope");
@@ -252,7 +269,8 @@ describe("«Κράτα τα cues»", () => {
     expect(undone).toEqual({ removed: 3, failed: 0 });
     expect(log.filter(l => l.startsWith("delete"))).toHaveLength(3);
     expect(slots[5]).toBe(77);
-    expect(slots[6]).toBeNull();
+    expect(slots[4]).toBeNull();
+    expect(slots[6]).toBeNull();                                    // the saved layout itself, not only the filtered read
     expect(slots[7]).toBeNull();
     expect(cues.map(c => c.id)).toEqual([77]);
   });
@@ -287,7 +305,7 @@ describe("the walk", () => {
     expect(nextOpen(s, 3)).toBe(2);
     s = advance(advance(s, "done"), "done");
     expect(s.at).toBe(-1);
-    expect(progress(s)).toEqual({ done: 3, skipped: 1, total: 4, left: 0 });
+    expect(progress(s)).toEqual({ done: 3, checked: 0, skipped: 1, total: 4, left: 0 });
   });
   test("the skipped tracks can be opened again; the done ones stay done", () => {
     let s = startSession([1, 2, 3]);
@@ -295,7 +313,23 @@ describe("the walk", () => {
     expect(s.at).toBe(-1);
     s = reopenSkipped(s);
     expect(s.at).toBe(0);
-    expect(progress(s)).toEqual({ done: 1, skipped: 0, total: 3, left: 2 });
+    expect(progress(s)).toEqual({ done: 1, checked: 0, skipped: 0, total: 3, left: 2 });
+  });
+  test("a track moved on from while something was missing is «checked», never counted as ready, and opens again", () => {
+    let s = startSession([1, 2, 3]);
+    s = advance(advance(advance(s, "checked"), "done"), "skipped");
+    expect(progress(s)).toEqual({ done: 1, checked: 1, skipped: 1, total: 3, left: 0 });
+    expect(prepEndCounts(progress(s))).toBe("Έτοιμα 1, ελέγχθηκαν χωρίς να είναι έτοιμα 1, παραλείφθηκαν 1.");
+    expect(prepEndCounts({ done: 2, checked: 0, skipped: 0 })).toBe("Έτοιμα 2, παραλείφθηκαν 0.");
+    s = reopenSkipped(s);
+    expect(s.at).toBe(0);
+    expect(s.marks).toEqual({ 2: "done" });
+  });
+  test("«Επόμενο» marks done only when nothing is missing (the page passes needs.ready)", () => {
+    const page = readFileSync(new URL("../src/pages/Prep.tsx", import.meta.url), "utf8");
+    expect(page).toContain('advance(session, ready ? "done" : "checked")');
+    expect(page).toContain("next: () => onNext(needs.ready)");
+    expect(page).not.toContain('advance(session, "done")');
   });
   test("a new list for the same source keeps the marks and the current track that are still in it", () => {
     let s = startSession([1, 2, 3, 4]);
