@@ -319,7 +319,7 @@ export default function CommandPalette() {
 
   function go(to: string) {
     setOpen(false);
-    remember(`nav:${to}`);
+    if (nav.some(n => n.to === to)) remember(`nav:${to}`); // the rows «Πρόσφατα» can show again
     // «Ρυθμίσεις» and «Επιλογή φόντου» open the Settings window over the page instead of leaving it.
     if (!openSettingsHref(to)) navigate(viewFromLibraryHref(to, here.pathname, here.search));
   }
