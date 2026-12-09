@@ -6,7 +6,11 @@ import { STRETCH_PROCESSOR, withPurePlay } from "./purePlay";
 const register = globalThis.registerProcessor;
 if (typeof register === "function" && !globalThis.__cratemindPurePlay) {
   globalThis.__cratemindPurePlay = true;
-  const env = { sampleRate: () => sampleRate, frame: () => currentFrame };
+  // WebKit's worklet scope may lack currentFrame; the quantum's first frame is then read from currentTime.
+  const env = {
+    sampleRate: () => sampleRate,
+    frame: () => (typeof currentFrame === "number" ? currentFrame : Math.round(currentTime * sampleRate)),
+  };
   globalThis.registerProcessor = function (name, processor) {
     return register.call(globalThis, name, name === STRETCH_PROCESSOR ? withPurePlay(processor, env) : processor);
   };
