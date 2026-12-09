@@ -508,7 +508,31 @@ FOLLOWUP_ROUTES = [{
     "desktop_guard": "allow_shared",
     "verification_owner": "bulk_edit_undo",
     "oracle": "backend/tests/test_bulk_undo.py::test_undo_restores_profile_and_tags_exactly",
-}]
+}] + [{
+    # Set Builder › «Προετοιμασία gig…» (api/gig_prep.py). The check reads the set's rows and opens each audio file
+    # read-only (4 KB). The copy reads the set's audio files and only creates files in a NEW folder of the export
+    # folder or of a folder picked through the shell's dialog (kept in the backend; a music folder or the app's
+    # data is refused), never overwriting; nothing in the catalog, an audio file, a tag or a djay file changes.
+    "method": method,
+    "path": path,
+    "profiles": ["web", "desktop-core"],
+    "desktop_guard": "read_source_cache_only" if method == "GET" else "allow_shared",
+    "verification_owner": "gig_prep",
+    "oracle": oracle,
+} for method, path, oracle in (
+    ("GET", "/api/sets/{set_id}/gig-check",
+     "backend/tests/test_gig_prep.py::test_the_check_reads_files_grids_downbeats_structures_and_cues_in_set_order"),
+    ("GET", "/api/sets/{set_id}/gig-copy/plan",
+     "backend/tests/test_gig_prep.py::test_a_copy_makes_a_new_folder_with_verified_files_a_playlist_and_a_tracklist"),
+    ("POST", "/api/sets/{set_id}/gig-copy",
+     "backend/tests/test_gig_prep.py::test_a_copy_makes_a_new_folder_with_verified_files_a_playlist_and_a_tracklist"),
+    ("GET", "/api/gig-copy",
+     "backend/tests/test_gig_prep.py::test_a_copy_makes_a_new_folder_with_verified_files_a_playlist_and_a_tracklist"),
+    ("POST", "/api/gig-copy/stop",
+     "backend/tests/test_gig_prep.py::test_a_stopped_copy_keeps_finished_files_and_removes_only_its_part_file"),
+    ("POST", "/api/gig-copy/pick",
+     "backend/tests/test_gig_prep.py::test_a_picked_folder_takes_the_copy_and_a_music_folder_is_refused"),
+)]
 # Separately authorized changes to a captured route's desktop disposition. They
 # are applied to copies by effective_routes(); the historical capture keeps its
 # original classification.
