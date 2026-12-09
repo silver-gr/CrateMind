@@ -37,7 +37,6 @@ import { SETTINGS_SECTIONS } from "../lib/settingsSections";
 import { blankList } from "../lib/libraryListCache";
 import { trackEntries } from "../lib/searchSuggest";
 import { writeRating } from "../lib/fastRating";
-import { writeLabel } from "../lib/tagKeys";
 import { getActiveSet } from "../lib/activeSet";
 import { getOpenTrack } from "../lib/openTrack";
 import { lastPlayingDeck } from "../lib/lastPlayingDeck";
@@ -45,8 +44,8 @@ import { deckTransportOf, transportOwnerOf } from "../lib/mix/deckTransport";
 import { getMixSession, useMixStatus } from "../lib/mix/mixSession";
 import type { DeckCommand } from "../lib/midi";
 import {
-  PALETTE_TRACKS, REASONS, RECENT_KEY, commandAction, commandFromKey, commandKey, commandLabel, describeCommand,
-  loadReason, matchTracks, needsServerSearch, parseCommands, parseRecent, pushRecent, rowsById, shownValues, trackLine,
+  PALETTE_TRACKS, REASONS, RECENT_KEY, changeText, commandAction, commandFromKey, commandKey, commandLabel, describeCommand,
+  loadReason, matchTracks, namesAPage, needsServerSearch, parseCommands, parseRecent, pushRecent, rowsById, shownValues, trackLine,
   type PaletteCommand, type PaletteWorld,
 } from "../lib/paletteCommands";
 import { CommandRow } from "./PaletteRow";
@@ -204,6 +203,9 @@ const COMMAND_ICON: Record<PaletteCommand["kind"], typeof Hash> = {
 };
 const commandIcon = (command: PaletteCommand) =>
   command.kind === "rate" ? (command.scale === "darkness" ? Moon : command.scale === "melody" ? Music2 : Gauge) : COMMAND_ICON[command.kind];
+
+/** The names of the palette's rows that are pages but not in NAV (see `namesAPage`). */
+const EXTRA_PAGE_NAMES = [["Σχετικά με το CrateMind"], ["Πρώτα βήματα", "βοήθεια", "οδηγός"], ["Λεξικό όρων"], ["Σάρωση για νέα μουσική", "scan"], ["Επιλογή φόντου", "φόντο"], ["Ρυθμίσεις", "settings"]];
 
 const readRecent = (): string[] => { try { return parseRecent(preferenceStorage.getItem(RECENT_KEY)); } catch { return []; } };
 
@@ -384,6 +386,15 @@ export default function CommandPalette() {
   }
 
   const commands = world && !page ? parseCommands(searchText, profile) : [];
+  // Pages first when the text names one (so «sets» still goes to Sets), else the tracks; a command always first.
+  const pagesFirst = tracks.length === 0 || namesAPage(searchText, [
+    ...nav.map(n => [n.label, ...("keywords" in n && n.keywords ? n.keywords : [])]),
+    ...EXTRA_PAGE_NAMES, ...SETTINGS_SECTIONS.map(section => [section.label]), ...presets.map(p => [p.label]),
+  ]);
+  const ready = world ? commands.find(cmd => describeCommand(cmd, world).reason === null) : undefined;
+  const firstRow = ready ? `${searchText} ${commandKey(ready)}` : !pagesFirst ? `track-${tracks[0].id}` : null;
+  // cmdk picks its first row before the matched rows mount, so the row Enter should act on is chosen here.
+  useEffect(() => { if (firstRow) setHighlighted(firstRow); }, [firstRow]);
   const recentRows = world && !page && searchText === "" ? recent.map(key => recentRow(key)).filter(row => row !== null) : [];
   const alt = isMacPlatform() ? "⌥" : "Alt+";
   const footerTrack = open ? keyTrack() : null;
@@ -437,18 +448,27 @@ export default function CommandPalette() {
             view={{ label: "Προσθήκη στο set", detail: setName ? `Στο τέλος του ${setName} · ${alt}S` : REASONS.noSet, reason: setName ? null : REASONS.noSet }} />
         </CommandGroup>
         <CommandGroup heading="Βαθμολογία">
-          {ratings.map(cmd => {
-            const action = commandAction(cmd, profile)!;
-            const values = shownValues(track, action);
-            return (
-              <CommandRow key={commandKey(cmd)} value={commandLabel(cmd, profile)} icon={commandIcon(cmd)} onSelect={() => rateTrack(track, cmd)}
-                view={{ label: commandLabel(cmd, profile), detail: writeLabel(action, values, profile), reason: null }} />
-            );
-          })}
+          {ratings.map(cmd => (
+            <CommandRow key={commandKey(cmd)} value={commandLabel(cmd, profile)} icon={commandIcon(cmd)} onSelect={() => rateTrack(track, cmd)}
+              view={{ label: commandLabel(cmd, profile), detail: changeText(cmd, track, profile), reason: null }} />
+          ))}
         </CommandGroup>
       </>
     );
   };
+
+  const trackGroup = tracks.length > 0 && (
+    <CommandGroup heading="Tracks" forceMount>
+      {tracks.map(track => (
+        // forceMount: the rows are matched already (matchTracks); cmdk's own filter would drop most of them.
+        <CommandItem key={track.id} value={`track-${track.id}`} forceMount onSelect={() => openInLibrary(track)}>
+          <Music4 className="h-4 w-4" />
+          <span className="min-w-0 truncate">{track.title || track.file_name}{track.artist ? ` · ${track.artist}` : ""}</span>
+          {track.missing && <span className="ml-auto shrink-0 text-2xs text-cm-amber">{REASONS.missing}</span>}
+        </CommandItem>
+      ))}
+    </CommandGroup>
+  );
 
   return (
     <CommandDialog
@@ -460,7 +480,7 @@ export default function CommandPalette() {
       // transition-none: the content's duration-240 would otherwise animate every height step of a drag.
       className="flex flex-col transition-none"
       style={size.frame && size.height !== null ? { top: size.frame.top, height: size.height } : undefined}
-      commandProps={{ onValueChange: setHighlighted }}
+      commandProps={{ value: highlighted, onValueChange: setHighlighted }}
       onEscapeKeyDown={onEscape}
     >
       {page && (
@@ -488,12 +508,13 @@ export default function CommandPalette() {
             {commands.length > 0 && world && (
               <CommandGroup heading="Εντολές" forceMount>
                 {commands.map(cmd => (
-                  // The typed text is each row's value, so cmdk's score puts the commands first.
+                  // forceMount: parsed already. The group stands first and its first row is highlighted (`firstRow`).
                   <CommandRow key={commandKey(cmd)} value={`${searchText} ${commandKey(cmd)}`} keywords={[searchText]} force
                     view={describeCommand(cmd, world)} icon={commandIcon(cmd)} onSelect={() => command(cmd)} />
                 ))}
               </CommandGroup>
             )}
+            {!pagesFirst && trackGroup}
             <CommandGroup heading="Πλοήγηση">
               {nav.map((n) => (
                 <CommandItem key={n.to} value={n.label} keywords={"keywords" in n ? n.keywords : undefined} onSelect={() => go(n.to)}>
@@ -558,18 +579,7 @@ export default function CommandPalette() {
                 </CommandItem>
               ))}
             </CommandGroup>
-            {tracks.length > 0 && (
-              <CommandGroup heading="Tracks" forceMount>
-                {tracks.map(track => (
-                  // forceMount: the rows are matched already; cmdk's own filter would drop most of them.
-                  <CommandItem key={track.id} value={`track-${track.id}`} forceMount onSelect={() => openInLibrary(track)}>
-                    <Music4 className="h-4 w-4" />
-                    <span className="min-w-0 truncate">{track.title || track.file_name}{track.artist ? ` · ${track.artist}` : ""}</span>
-                    {track.missing && <span className="ml-auto shrink-0 text-2xs text-cm-amber">{REASONS.missing}</span>}
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            )}
+            {pagesFirst && trackGroup}
           </>
         )}
       </CommandList>

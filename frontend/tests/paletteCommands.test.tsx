@@ -6,7 +6,7 @@ import { CommandRow } from "../src/components/PaletteRow";
 import {
   PALETTE_COMMANDS, RECENT_MAX, REASONS, commandFromKey, commandKey, deckReason, describeCommand, loadReason,
   matchTracks, needsServerSearch, nextInSet, nextPlan, parseCommands, parseRecent, pushRecent, ratingTarget, shownValues,
-  commandAction, type PaletteCommand, type PaletteDeck, type PaletteWorld,
+  commandAction, namesAPage, type PaletteCommand, type PaletteDeck, type PaletteWorld,
 } from "../src/lib/paletteCommands";
 import { runAddToSet, runCommand, runLoad, runNext, type PaletteIo } from "../src/lib/paletteRun";
 import { MIN_NEEDLE, trackEntries } from "../src/lib/searchSuggest";
@@ -147,6 +147,20 @@ describe("commands: typed in Greek or English, partial words expand", () => {
     expect(commandFromKey("rate:energy:4:", "therapy")).toBeNull();
     expect(commandFromKey("sync:C", "dj")).toBeNull();
     expect(commandFromKey("delete:everything", "dj")).toBeNull();
+  });
+});
+
+describe("pages or tracks first", () => {
+  const pages = [["Sets", "playlists"], ["Αρχεία", "library"], ["Καθαρισμός ονομάτων", "names"], ["Ρυθμίσεις · Ήχος"]];
+  test("a typed page name keeps the pages first (no track called «Sunsets» takes Enter from «sets»)", () => {
+    expect(namesAPage("sets", pages)).toBe(true);
+    expect(namesAPage("αρχ", pages)).toBe(true);
+    expect(namesAPage("ηχ", pages)).toBe(true); // a later word of a name
+    expect(namesAPage("ονοματ", pages)).toBe(true);
+  });
+  test("a loose letter match is not a page name, so the tracks come first", () => {
+    expect(namesAPage("αστρα", pages)).toBe(false); // «Καθαρισμός ονομάτων» holds α, σ, τ, ρ, α in order
+    expect(namesAPage("storm", pages)).toBe(false);
   });
 });
 

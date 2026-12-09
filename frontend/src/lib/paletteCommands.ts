@@ -330,11 +330,7 @@ export function describeCommand(command: PaletteCommand, world: PaletteWorld): C
   if (command.kind === "rate" || command.kind === "status" || command.kind === "role") {
     const target = ratingTarget(world, command.deck);
     if ("reason" in target) return refuse(target.reason);
-    const action = commandAction(command, world.profile)!;
-    const values = shownValues(target.track, action);
-    const change = writeLabel(action, values, world.profile);
-    const same = values && Object.keys(action.patch).every(key => sameValue(command, key, values, action));
-    return { label, detail: `${target.where}: ${trackLine(target.track)} · ${same ? "το έχει ήδη" : change}`, reason: null };
+    return { label, detail: `${target.where}: ${trackLine(target.track)} · ${changeText(command, target.track, world.profile)}`, reason: null };
   }
   if (command.kind === "next") {
     if (world.mixRunning) return refuse(REASONS.mix);
@@ -352,6 +348,15 @@ export function describeCommand(command: PaletteCommand, world: PaletteWorld): C
     : command.kind === "loop" ? "Loop ενεργό ή ανενεργό"
       : "Βγάζει το track από το deck";
   return { label, detail: `${what} · ${trackLine(track)}`, reason: null };
+}
+
+/** What a rating, status or role command will change on `track`: «ενέργεια ροή → ώθηση», or «το έχει ήδη». */
+export function changeText(command: PaletteCommand, track: Track, profile: LibraryProfile): string {
+  const action = commandAction(command, profile);
+  if (!action) return "";
+  const values = shownValues(track, action);
+  const same = values && Object.keys(action.patch).every(key => sameValue(command, key, values, action));
+  return same ? "το έχει ήδη" : writeLabel(action, values, profile);
 }
 
 /** True when the track already holds what the command writes (a DJ band counts by band, as the meters do). */
@@ -407,4 +412,18 @@ export function parseRecent(stored: string | null | undefined): string[] {
 /** The list with `key` first, once, at most `RECENT_MAX`. */
 export function pushRecent(list: readonly string[], key: string): string[] {
   return [key, ...list.filter(item => item !== key)].slice(0, RECENT_MAX);
+}
+
+/**
+ * Whether the typed text names a page or a setting: a word of a row's name or keywords starts with it (folded). Then the
+ * palette lists the pages before the tracks, so «sets» still goes to Sets and never to a track called «Sunsets»;
+ * otherwise the tracks come first and the first one is highlighted.
+ */
+export function namesAPage(text: string, rows: readonly (readonly string[])[]): boolean {
+  const needle = looseFold(text);
+  if (needle.length < MIN_NEEDLE) return true;
+  return rows.some(names => names.some(name => {
+    const loose = looseFold(name);
+    return loose.startsWith(needle) || loose.includes(` ${needle}`);
+  }));
 }

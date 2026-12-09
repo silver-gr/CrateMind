@@ -124,7 +124,7 @@ test("the Library hosts the views: params kept, the table kept mounted and inert
   // No setParams call replaces the whole address: every one edits a copy of the present params.
   expect(library).not.toMatch(/setParams\(\s*\w+\s*\?\s*\{/);
   expect(library).not.toContain("setParams({");
-  expect(library.match(/const next = new URLSearchParams\(current\);/g)).toHaveLength(4);
+  expect(library.match(/const next = new URLSearchParams\(current\);/g)).toHaveLength(5); // tab, panel, track (the palette), and two more
   // A search keeps a view that reads it; from one that ignores it, and from a view's own link, the table comes back.
   expect(library).toContain("const runQuery = (q: string) => setParams(searchParams(q, viewUsesQuery));");
   expect(library).toContain("const queryFromView = useCallback((q: string) => setParams(searchParams(q, false)), [setParams, searchParams]);");
