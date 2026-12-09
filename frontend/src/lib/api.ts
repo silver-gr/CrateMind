@@ -109,13 +109,19 @@ export type AnalyzeOptions = {
   trackIds?: number[];
   query?: string;
   dryRun?: boolean;
+  /** «Ανάλυση στη φόρτωση»: with one track id; the job analyses only what the track lacks, in its folder's window. */
+  onLoad?: boolean;
 };
 
 /** Request body for POST /scan/analyze. Stale stored window keys are sent as the default, never as a 422. */
 export function analyzeRequestBody(opts: AnalyzeOptions = {}): Record<string, unknown> {
   const tempo_range = isTempoRangeKey(opts.tempoRange) ? opts.tempoRange : DEFAULT_DJ_RANGE;
   const scope = opts.trackIds ? { track_ids: opts.trackIds } : opts.query !== undefined ? { query: opts.query } : null;
-  if (scope) return { tempo_range, ...scope, ...(opts.dryRun ? { dry_run: true } : {}) };
+  if (scope) return {
+    tempo_range, ...scope,
+    ...(opts.onLoad ? { on_load: true, root_ranges: validRootRanges(opts.rootRanges) } : {}),
+    ...(opts.dryRun ? { dry_run: true } : {}),
+  };
   return { force: opts.force ?? false, limit: opts.limit ?? null, tempo_range, root_ranges: validRootRanges(opts.rootRanges) };
 }
 

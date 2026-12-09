@@ -604,8 +604,12 @@ def _run_analyze(job_id: int, force: bool, limit: Optional[int], plan_path: Opti
     audio_analysis.stop_on_file(stop_file(plan_path) if plan_path else None)
     # A scoped job re-analyses exactly its tracks, primary-only.
     scoped = bool(plan.get("scoped"))
+    on_load = bool(plan.get("on_load"))
     if scoped:
-        force, limit = True, None
+        # «Ανάλυση στη φόρτωση» fills in only what its one track lacks, as a scan does for its new tracks.
+        force, limit = not on_load, None
+    if on_load:
+        audio_analysis.ignore_decks()
     # Desktop never contacts providers; its environment disables them too.
     local_only = scoped or get_runtime_profile() is RuntimeProfile.DESKTOP_CORE
     with Session(get_engine()) as session:

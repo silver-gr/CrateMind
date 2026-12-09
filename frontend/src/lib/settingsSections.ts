@@ -32,7 +32,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   {
     id: "decks",
     label: "Decks",
-    keywords: "σημείο εκκίνησης αρχή αρχείου πρώτο cue πρώτο beat φόρτωση μηδενισμός eq filter φίλτρο fx στη φόρτωση mixer crossfader καμπύλη ομαλό απότομο ανενεργό εύρος pitch fader tempo αυτόματη αναπαραγωγή επιλογής προτεινόμενα cues δομή pads γρήγορη βαθμολογία ενέργεια σκοτεινότητα προτάσεις επόμενου track επόμενο controller midi jog nudge bend κουμπιά fx εφέ hpf lpf flanger echo reverb phaser επαναφορά μηνύματα χωρίς αντιστοίχιση καταγραφή όλων των μηνυμάτων παύσεις και εκκινήσεις των decks βοηθός σημείου μίξης σημείο μίξης ξεκίνα drop cue για drop",
+    keywords: "σημείο εκκίνησης αρχή αρχείου πρώτο cue πρώτο beat φόρτωση μηδενισμός eq filter φίλτρο fx στη φόρτωση ανάλυση mixer crossfader καμπύλη ομαλό απότομο ανενεργό εύρος pitch fader tempo αυτόματη αναπαραγωγή επιλογής προτεινόμενα cues δομή pads γρήγορη βαθμολογία ενέργεια σκοτεινότητα προτάσεις επόμενου track επόμενο controller midi jog nudge bend κουμπιά fx εφέ hpf lpf flanger echo reverb phaser επαναφορά μηνύματα χωρίς αντιστοίχιση καταγραφή όλων των μηνυμάτων παύσεις και εκκινήσεις των decks βοηθός σημείου μίξης σημείο μίξης ξεκίνα drop cue για drop",
   },
   {
     id: "audio",
@@ -126,10 +126,13 @@ function hasEvery(text: string, terms: string[]): boolean {
 export function matchSettingsSections<T extends SettingsSection>(sections: readonly T[], query: string): T[] {
   const terms = words(query);
   if (terms.length === 0) return [...sections];
-  return sections.filter(section => {
+  const hits = sections.filter(section => {
     const groups = SETTINGS_ANCHORS.filter(anchor => anchor.section === section.id).map(anchor => anchor.label).join(" ");
     return hasEvery(`${section.label} ${groups} ${section.keywords}`, terms);
   });
+  // A section the query names comes first: «ανάλυση» opens «Ανάλυση», not a section that only holds such a setting.
+  const named = hits.filter(section => hasEvery(section.label, terms));
+  return [...named, ...hits.filter(section => !named.includes(section))];
 }
 
 /** The group of `section` whose heading holds every word of the query, for search to scroll to; null when none does. */

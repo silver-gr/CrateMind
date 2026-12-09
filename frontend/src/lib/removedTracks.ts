@@ -1,6 +1,7 @@
 // What follows a removal from the library outside the pages (they follow TRACKS_REMOVED themselves): the per-track
 // stores forget the removed ids, and a running set mix is told about the rows its set lost.
 import { forgetArtwork } from "../components/ui/Artwork";
+import { forgetAnalyzeOnLoad } from "./analyzeOnLoad";
 import { api } from "./api";
 import { forgetBeatGrids } from "./beatGrid";
 import { afterSetMutation } from "./mix/mixStart";
@@ -22,6 +23,7 @@ export function forgetRemovedTracks(trackIds: readonly number[]): void {
   forgetStructures(trackIds);
   forgetWaveStrips(trackIds);
   forgetGridMeasured(trackIds);
+  forgetAnalyzeOnLoad(trackIds);
   forgetArtwork(trackIds);
   forgetNextUp(trackIds);
   forgetPrepTracks(trackIds);

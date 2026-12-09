@@ -139,6 +139,7 @@ export default function Settings() {
   const [crossfaderCurve, setCrossfaderCurvePref] = usePref("crossfaderCurve");
   const [pitchRange, setPitchRange] = usePref("pitchRange");
   const [resetOnLoad, setResetOnLoad] = usePref("resetOnLoad");
+  const [analyzeOnLoad, setAnalyzeOnLoad] = usePref("analyzeOnLoad");
   const [purePlayPref, setPurePlayPref] = usePref("purePlay");
   const [mixPointHelper, setMixPointHelper] = usePref("mixPointHelper");
   const [loadStartPoint, setLoadStartPoint] = usePref("loadStartPoint");
@@ -563,6 +564,12 @@ export default function Settings() {
                 help="Όταν φορτώνεις κομμάτι σε ένα deck, τα HIGH, MID, LOW και FILTER του γυρίζουν στη μέση και το FX του σβήνει· το TRIM, τα faders και το pitch μένουν. Όχι στην επαναφορά των decks ούτε σε μίξη set. Η εφαρμογή δεν μπορεί να γυρίσει τα knobs του controller: μόλις κουνήσεις ένα, ο ήχος πάει εκεί που δείχνει το knob. Με controller, λοιπόν, σβήνει κυρίως το FX και ό,τι είχες ρυθμίσει στην οθόνη."
                 checked={resetOnLoad}
                 onCheckedChange={setResetOnLoad}
+              />
+              <SettingToggle
+                label="Ανάλυση στη φόρτωση"
+                help="Όταν φορτώνεις σε deck ένα κομμάτι που δεν έχει αναλυθεί ακόμη, το CrateMind το αναλύει αμέσως (BPM, key, beatgrid, δομή, ένταση), χωρίς να περιμένει να σταματήσουν τα decks. Αναλύει μόνο αυτό το κομμάτι, σε χαμηλή προτεραιότητα· η πρόοδος φαίνεται στην επάνω μπάρα και, μόλις τελειώσει, το deck δείχνει το beatgrid και τα μέρη του. Δεν ξεκινά όσο τρέχει σάρωση ή άλλη ανάλυση."
+                checked={analyzeOnLoad}
+                onCheckedChange={setAnalyzeOnLoad}
               />
             </SettingsCard>
             <SettingsCard title="Cues και βαθμολογία">
