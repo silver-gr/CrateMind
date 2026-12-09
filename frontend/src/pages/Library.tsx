@@ -1109,8 +1109,10 @@ export default function Library() {
         </PageLeftRail>
         {/* The table's column: the view switcher over it (never over the side panels), then the table or a view. */}
         <div data-library-column className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <div data-library-views className="flex shrink-0 items-center overflow-x-auto px-3 py-1.5 [scrollbar-width:none]">
-          <LibraryViewSwitch value={libView} profile={profile} onChange={showView} className="shrink-0" />
+        {/* The DJ profile's ten options are about 860 px wide: narrower, they wrap onto a second line rather than scroll
+            out of sight (a hidden scrollbar left the last views unseen at common laptop widths). */}
+        <div data-library-views className="flex shrink-0 items-center px-3 py-1.5">
+          <LibraryViewSwitch value={libView} profile={profile} onChange={showView} className="max-w-full flex-wrap gap-y-0.5" />
         </div>
         <div ref={tableBox} className="relative flex min-h-0 min-w-0 flex-1">
         {/* While a view shows, the table stays mounted (its scroll place and selection survive) but is out of sight,

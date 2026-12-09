@@ -112,9 +112,9 @@ test("a view's head: title, count, subtitle and actions, inset as the views' bod
   expect(bare).not.toContain("<p");
 });
 
-test("the seven page files are the view bodies, loaded when first shown", () => {
+test("the ten page files are the view bodies, loaded when first shown", () => {
   const body = read("../src/components/library/LibraryViewBody.tsx");
-  for (const [id, file] of Object.entries({ energy: "EnergyMaps", key: "KeyHarmony", tags: "TagCloud", phrases: "PhraseFinder", families: "SoundFamilies", stats: "DjStats", names: "Names", duplicates: "Duplicates", replace: "ReplaceList" })) {
+  for (const [id, file] of Object.entries({ energy: "EnergyMaps", key: "KeyHarmony", gaps: "CollectionGaps", tags: "TagCloud", phrases: "PhraseFinder", families: "SoundFamilies", stats: "DjStats", names: "Names", duplicates: "Duplicates", replace: "ReplaceList" })) {
     expect(body).toContain(`${id}: lazy(() => import("../../pages/${file}")),`);
   }
   expect(body).toContain('<ErrorBoundary scope="page" resetKey={view}>');
@@ -143,6 +143,9 @@ test("the Library hosts the views: params kept, the table kept mounted and inert
   const column = library.indexOf("data-library-column");
   expect(column).toBeGreaterThan(library.indexOf("</PageLeftRail>"));
   expect(library.indexOf("<LibraryViewSwitch value={libView} profile={profile} onChange={showView}")).toBeGreaterThan(column);
+  // Ten options do not fit a laptop's table column: they wrap onto a second line, never scroll out of sight.
+  expect(library).toContain('<div data-library-views className="flex shrink-0 items-center px-3 py-1.5">');
+  expect(library).toContain('onChange={showView} className="max-w-full flex-wrap gap-y-0.5" />');
   // The table stays mounted while a view shows: invisible, inert, out of the flow.
   expect(library).toContain('<div className={cn("min-h-0 min-w-0 flex-1", inView && "invisible absolute inset-0")} inert={inView} aria-hidden={inView || undefined} data-library-table {...browse.bind}>');
   expect(library).not.toMatch(/\{!inView && \(?\s*<div[^>]*data-library-table/);
