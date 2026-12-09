@@ -181,14 +181,19 @@ function VisualsScreen() {
   }, []);
 
   // The controls and the pointer show while the pointer moves, and go CONTROLS_IDLE_MS after it rests (never while the
-  // keyboard focus is inside them).
+  // keyboard's focus is inside them; a mouse click leaves its focus there too, and that one does not hold them).
   const idle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const wake = useCallback(() => {
     setAwake(true);
     clearTimeout(idle.current);
-    idle.current = setTimeout(() => {
-      if (!root.current?.querySelector("[data-visuals-controls]")?.contains(document.activeElement)) setAwake(false);
-    }, CONTROLS_IDLE_MS);
+    const rest = () => {
+      const focus = document.activeElement;
+      const held = focus instanceof HTMLElement && focus.matches(":focus-visible")
+        && root.current?.querySelector("[data-visuals-controls]")?.contains(focus);
+      if (held) idle.current = setTimeout(rest, CONTROLS_IDLE_MS);
+      else setAwake(false);
+    };
+    idle.current = setTimeout(rest, CONTROLS_IDLE_MS);
   }, []);
   useEffect(() => { wake(); return () => clearTimeout(idle.current); }, [wake]);
 

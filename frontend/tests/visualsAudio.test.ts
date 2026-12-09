@@ -100,6 +100,24 @@ describe("the kick", () => {
   });
 });
 
+test("a rolling bass between the kicks (three 16ths a little softer than the kick) rarely counts", () => {
+  let state = QUIET_ONSET;
+  let onBeat = 0, offBeat = 0;
+  const beat = 60 / 145, fps = 30;
+  for (let frame = 0; frame < fps * 20; frame++) {
+    const t = frame / fps;
+    const sixteenth = Math.floor(((t % beat) / beat) * 4);
+    const inNote = ((t % (beat / 4)) / (beat / 4)) < 0.45;
+    const level = !inNote ? 0.3 : sixteenth === 0 ? 1 : 0.8; // the kick, then the bass notes
+    const step = onsetStep(state, level, t, 1 / fps);
+    state = step.state;
+    if (step.kick > 0) { if (sixteenth === 0) onBeat++; else offBeat++; }
+  }
+  // The gap blocks the two 16ths after a found kick; a 16th counts only after a kick the 30 fps frames missed.
+  expect(offBeat).toBeLessThanOrEqual(Math.ceil(0.15 * onBeat));
+  expect(onBeat).toBeGreaterThanOrEqual(Math.floor(0.8 * (20 / beat)));
+});
+
 describe("one frame of the drive", () => {
   test("bass-heavy, bright and silent spectra", () => {
     let state = quietDrive();

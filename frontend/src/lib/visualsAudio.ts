@@ -18,13 +18,23 @@ export const PEAK_FALL_DB_PER_S = 3;
 /** The shown energy rises this fast and falls this slowly (time constants, s). */
 export const ATTACK_S = 0.02;
 export const RELEASE_S = 0.22;
-/** A kick: the bass rises this much above its own recent level within a frame, from at least this level, and not again
- *  before this gap (0.22 s: a kick every beat up to about 270 BPM). */
-export const KICK_RISE = 0.18;
+/**
+ * The kick is read on its own narrow band, apart from the shown bass: a psytrance bass rolls on the three 16ths between the
+ * kicks, and the wider band took a third of those for kicks. A kick: the kick band rises above its own recent level by at
+ * least KICK_RISE and by at least KICK_SHARE of the largest rise of the last second or so, from at least KICK_FLOOR, and
+ * not again before KICK_GAP_S (a kick every beat up to 180 BPM; a 16th after a kick never counts). Measured on 30 fps
+ * analyser spectra of 48 of the owner's psytrance tracks against their CrateMind grids (the visuals lane's report, 2026-12-09):
+ * on 24 held-out tracks, 74% of the grid's beats found (breakdowns without a kick included) and 88% of the kicks on a
+ * beat, where the first version (whole bass band, fixed rise 0.18, gap 0.22 s) found 66% at 75%.
+ */
+export const KICK_BAND = [40, 100] as const;
+export const KICK_RISE = 0.12;
+export const KICK_SHARE = 0.85;
 export const KICK_FLOOR = 0.45;
-export const KICK_GAP_S = 0.22;
-/** The time constant of the bass's recent level that a kick rises above. */
-export const KICK_AVERAGE_S = 0.25;
+export const KICK_GAP_S = 0.33;
+/** The time constants of the kick band's recent level that a kick rises above, and of the largest recent rise. */
+export const KICK_AVERAGE_S = 0.4;
+export const KICK_PEAK_S = 1;
 
 /** A band's level in dB: the mean of its bins' power (bins in dB, as getFloatFrequencyData gives them). */
 export function bandDb(bins: ArrayLike<number>, sampleRate: number, fftSize: number, band: readonly [number, number]): number {
@@ -62,42 +72,46 @@ export function smooth(level: number, target: number, dt: number): number {
   return level + (target - level) * (1 - Math.exp(-dt / tau));
 }
 
-/** The kick detector's memory: the bass's recent level and when the last kick was (s, on the caller's clock). */
+/** The kick detector's memory: the kick band's recent level, its largest recent rise, and when the last kick was (s). */
 export interface OnsetState {
   average: number;
+  peakRise: number;
   lastKick: number;
 }
-export const QUIET_ONSET: OnsetState = { average: 0, lastKick: -Infinity };
+export const QUIET_ONSET: OnsetState = { average: 0, peakRise: 0, lastKick: -Infinity };
 
-/** One frame of the kick detector on the bass's raw (unsmoothed) value at time `now` (s): the kick's strength, else 0. */
-export function onsetStep(state: OnsetState, bass: number, now: number, dt: number): { state: OnsetState; kick: number } {
-  const rise = bass - state.average;
-  const kick = rise > KICK_RISE && bass >= KICK_FLOOR && now - state.lastKick >= KICK_GAP_S
-    ? Math.min(1, rise / (2 * KICK_RISE))
+/** One frame of the kick detector on the kick band's raw (normalised, unsmoothed) value at time `now` (s): the kick's
+ *  strength (how far it rose, 0..1), else 0. */
+export function onsetStep(state: OnsetState, level: number, now: number, dt: number): { state: OnsetState; kick: number } {
+  const rise = level - state.average;
+  const peakRise = Math.max(rise, dt > 0 ? state.peakRise * Math.exp(-dt / KICK_PEAK_S) : state.peakRise);
+  const kick = rise > KICK_RISE && rise >= KICK_SHARE * peakRise && level >= KICK_FLOOR && now - state.lastKick >= KICK_GAP_S
+    ? Math.min(1, rise / 0.5)
     : 0;
-  const average = dt > 0 ? state.average + (bass - state.average) * (1 - Math.exp(-dt / KICK_AVERAGE_S)) : state.average;
-  return { state: { average, lastKick: kick > 0 ? now : state.lastKick }, kick };
+  const average = dt > 0 ? state.average + (level - state.average) * (1 - Math.exp(-dt / KICK_AVERAGE_S)) : state.average;
+  return { state: { average, peakRise, lastKick: kick > 0 ? now : state.lastKick }, kick };
 }
 
 /** The whole analysis's memory between frames. */
 export interface DriveState {
   bands: Record<Band, BandState>;
+  /** The kick band's remembered loudest (dB). */
+  kickPeakDb: number;
   onset: OnsetState;
 }
-export const quietDrive = (): DriveState => ({ bands: { bass: QUIET_BAND, mid: QUIET_BAND, high: QUIET_BAND }, onset: QUIET_ONSET });
+export const quietDrive = (): DriveState => ({ bands: { bass: QUIET_BAND, mid: QUIET_BAND, high: QUIET_BAND }, kickPeakDb: -Infinity, onset: QUIET_ONSET });
 
 /** One frame from a spectrum (dB bins) at time `now`, `dt` after the last: the drive and the next memory. */
 export function driveStep(state: DriveState, bins: ArrayLike<number>, sampleRate: number, fftSize: number, now: number, dt: number): { state: DriveState; drive: AudioDrive } {
-  const raw = {} as Record<Band, number>;
   const bands = {} as Record<Band, BandState>;
   for (const band of Object.keys(BANDS) as Band[]) {
     const { peakDb, value } = normalise(state.bands[band].peakDb, bandDb(bins, sampleRate, fftSize, BANDS[band]), dt);
-    raw[band] = value;
     bands[band] = { peakDb, level: smooth(state.bands[band].level, value, dt) };
   }
-  const onset = onsetStep(state.onset, raw.bass, now, dt);
+  const kickBand = normalise(state.kickPeakDb, bandDb(bins, sampleRate, fftSize, KICK_BAND), dt);
+  const onset = onsetStep(state.onset, kickBand.value, now, dt);
   return {
-    state: { bands, onset: onset.state },
+    state: { bands, kickPeakDb: kickBand.peakDb, onset: onset.state },
     drive: { bass: bands.bass.level, mid: bands.mid.level, high: bands.high.level, kick: onset.kick },
   };
 }

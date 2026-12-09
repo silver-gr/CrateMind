@@ -124,9 +124,10 @@ export function BackgroundSettingsButton({ className }: { className?: string }) 
         <Button type="button" variant="outline" size="sm" className="mt-3 w-full justify-start" data-visuals-open
           onClick={() => { setOpen(false); openVisuals(); }}>
           <Spiral aria-hidden />
-          Οπτικά σε όλο το παράθυρο
+          Οπτικά
           <Keys combo={visualsShortcutText(isMacPlatform())} className="ml-auto" />
         </Button>
+        <p className="mt-1.5 text-2xs text-cm-muted">Μία εικόνα σε όλο το παράθυρο που ακολουθεί τη μουσική, για προβολέα ή stream.</p>
       </PopoverContent>
     </Popover>
   );
