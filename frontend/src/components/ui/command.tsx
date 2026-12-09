@@ -34,6 +34,8 @@ function CommandDialog({
   className,
   style,
   showCloseButton = false,
+  commandProps,
+  onEscapeKeyDown,
   ...props
 }: React.ComponentProps<typeof Dialog> & {
   title?: string
@@ -41,6 +43,9 @@ function CommandDialog({
   className?: string
   style?: React.CSSProperties
   showCloseButton?: boolean
+  /** cmdk's root: the highlighted row (`value` / `onValueChange`), its own filter. */
+  commandProps?: Omit<React.ComponentProps<typeof CommandPrimitive>, "children" | "className">
+  onEscapeKeyDown?: React.ComponentProps<typeof DialogContent>["onEscapeKeyDown"]
 }) {
   return (
     <Dialog {...props}>
@@ -54,8 +59,9 @@ function CommandDialog({
         className={cn("top-[18%] translate-y-0 overflow-hidden p-0 sm:max-w-xl", className)}
         style={style}
         showCloseButton={showCloseButton}
+        onEscapeKeyDown={onEscapeKeyDown}
       >
-        <Command className="**:data-[slot=command-input-wrapper]:h-12 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:micro-label [&_[cmdk-group-heading]]:pt-3 [&_[cmdk-group-heading]]:text-cm-faint [&_[cmdk-group]]:px-2 [&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0 [&_[cmdk-input-wrapper]_svg]:h-5 [&_[cmdk-input-wrapper]_svg]:w-5 [&_[cmdk-input]]:h-12 [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-3 [&_[cmdk-item]_svg]:h-5 [&_[cmdk-item]_svg]:w-5">
+        <Command {...commandProps} className="**:data-[slot=command-input-wrapper]:h-12 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:micro-label [&_[cmdk-group-heading]]:pt-3 [&_[cmdk-group-heading]]:text-cm-faint [&_[cmdk-group]]:px-2 [&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0 [&_[cmdk-input-wrapper]_svg]:h-5 [&_[cmdk-input-wrapper]_svg]:w-5 [&_[cmdk-input]]:h-12 [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-3 [&_[cmdk-item]_svg]:h-5 [&_[cmdk-item]_svg]:w-5">
           {children}
         </Command>
       </DialogContent>
