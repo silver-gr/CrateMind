@@ -1,4 +1,5 @@
 import { api } from "./api";
+import { noteDetailWaveform } from "./waveStripStore";
 
 /** CMWD v2: linear RMS/peak on a shared scale, plus independently analysed frequency RGB. */
 export interface DetailWaveform {
@@ -70,6 +71,7 @@ async function fetchDetail(id: number, revision: number, signal: AbortSignal): P
   if (result.status !== 200) throw new Error("detail waveform: unexpected 304");
   const data = parseDetailWaveform(result.data);
   remember(id, { revision, etag: result.etag, data });
+  noteDetailWaveform(id);   // the backend stored it: the list's mini waveform can be made now
   return data;
 }
 

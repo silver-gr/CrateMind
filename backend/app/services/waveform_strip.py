@@ -37,7 +37,7 @@ def compact(blob: bytes, columns: int = COLUMNS) -> tuple[float, bytes] | None:
     magic, version, _, _rate, _hop, _win, frames, duration, _digest = wd.HEADER.unpack_from(blob)
     if magic != wd.MAGIC or version != wd.VERSION or frames <= 0 or len(blob) != wd.HEADER.size + 5 * frames:
         return None
-    planes = np.frombuffer(blob, np.uint8, offset=wd.HEADER.size).reshape(5, frames).astype(np.float64) / 255
+    planes = np.frombuffer(blob, np.uint8, offset=wd.HEADER.size).reshape(5, frames).astype(np.float32) / np.float32(255)   # float32: the same bytes on real waveforms, half the time
     rms, red, green, blue = planes[0], planes[2], planes[3], planes[4]
     # Take back the grey the analysis blends into quiet frames (`waveform_color.analyze`: level * hue + .2 * (1 - level));
     # where too little level is left to tell the hue, the frame counts as white, as on the overview.
