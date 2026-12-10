@@ -122,6 +122,18 @@ describe("zoom", () => {
     expect(wheelGate(g, -60, 1320, 160, 50)).toBe(-1);
   });
 
+  test("wheelGate: the kept remainder stays under one step, so a reversed event never steps the old way", () => {
+    const g: WheelGesture = { at: -Infinity, travel: 0 };
+    expect(wheelGate(g, 4, 0, 160, 50)).toBe(1);
+    expect(wheelGate(g, 120, 20, 160, 50)).toBe(1);
+    expect(g.travel).toBe(20);
+    expect(wheelGate(g, -1, 40, 160, 50)).toBe(0);
+    // A Windows-style spin: 100 px notches, then one back.
+    const w: WheelGesture = { at: -Infinity, travel: 0 };
+    for (let i = 0; i < 4; i++) expect(wheelGate(w, 100, i * 40, 160, 50)).toBe(1);
+    expect(wheelGate(w, -100, 160, 160, 50)).toBe(-1);
+  });
+
   test("the stage takes the wheel: Shift steps through the gate, Ctrl (a pinch) stays smooth", () => {
     expect(waveform).toContain("const el = stage.current;");
     expect(waveform).toMatch(/if \(e\.shiftKey\) \{\s*const px = knobWheelPx\(e\);\s*const step = wheelGate\(/);
@@ -161,11 +173,18 @@ describe("toasts stand clear of the editor", () => {
   test("the editor is an app window and a press on a toast is never a press outside it", () => {
     expect(src("lib/openWindows.ts")).toContain('"transition"');
     expect(dialog).toContain('noteWindowOpen("transition", open)');
+    // The editor is only ever mounted open and closed by unmounting (SetColumn), so this cleanup is its one unregistration.
+    expect(dialog).toContain('return () => noteWindowOpen("transition", false)');
     expect(dialog).toContain('closest("[data-sonner-toaster]")');
     expect(src("components/TourCoach.tsx")).toMatch(/OTHER_WINDOWS[^\n]*"transition"/);
     expect(TOAST_BAND).toBe(104);
   });
 });
+
+const cardLoopsTab = (d: string) => {
+  const card = d.slice(d.indexOf('role="alertdialog"'), d.indexOf("</DialogContent>"));
+  return /onKeyDown=\{e => \{[\s\S]*e\.key !== "Tab"[\s\S]*first\.focus\(\)[\s\S]*last\.focus\(\)/.test(card);
+};
 
 describe("header and the unsaved-changes card", () => {
   test("icons in the title and on «Αποθήκευση»", () => {
@@ -177,7 +196,12 @@ describe("header and the unsaved-changes card", () => {
 
   test("the card dims the editor, Escape goes back, and its three buttons stand in order", () => {
     expect(dialog).toContain("inert={confirmClose}");
-    expect(dialog).toMatch(/onEscapeKeyDown=\{e => \{ if \(confirmClose\) \{ e\.preventDefault\(\); keepEditing\(\); \} \}\}/);
+    // Escape follows the card's disabled buttons: while its save runs it does nothing (the body stays inert).
+    expect(dialog).toMatch(/onEscapeKeyDown=\{e => \{ if \(confirmClose\) \{ e\.preventDefault\(\); if \(!saving\) keepEditing\(\); \} \}\}/);
+    // A second close request while the card is open keeps the control the card hands the focus back to.
+    expect(dialog).toMatch(/if \(!dirty\) \{ onClose\(\); return; \}\s*if \(confirmClose\) return;/);
+    // The card loops Tab over its own buttons (the dialog's loop would wrap onto the inert editor).
+    expect(cardLoopsTab(dialog)).toBe(true);
     const card = dialog.slice(dialog.indexOf('role="alertdialog"'));
     const block = card.slice(0, card.indexOf("</DialogContent>"));
     const trash = block.indexOf("<Trash2"), pencil = block.indexOf("<Pencil"), save = block.indexOf("<Save");

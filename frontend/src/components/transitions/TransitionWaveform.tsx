@@ -406,16 +406,19 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
   useEffect(() => {
     const el = wrap.current, c = canvas.current;
     if (!el || !c) return;
-    const fit = () => {
-      const r = el.getBoundingClientRect();
+    // The layout box, never getBoundingClientRect(): the dialog opens from a 0.96 scale, and a transform fires no
+    // ResizeObserver, so a size read during it would stay for good (the hit tests then miss the drawn edges).
+    const fit = (entries?: ResizeObserverEntry[]) => {
+      const box = entries?.[0]?.contentRect;
+      const w = box?.width ?? el.offsetWidth, h = box?.height ?? el.offsetHeight;
       const dpr = window.devicePixelRatio || 1;
-      size.current = { w: r.width, h: r.height, dpr };
-      c.width = Math.max(1, Math.round(r.width * dpr));
-      c.height = Math.max(1, Math.round(r.height * dpr));
+      size.current = { w, h, dpr };
+      c.width = Math.max(1, Math.round(w * dpr));
+      c.height = Math.max(1, Math.round(h * dpr));
       stableDraw();
     };
     fit();
-    const ro = new ResizeObserver(fit);
+    const ro = new ResizeObserver(entries => fit(entries));
     ro.observe(el);
     return () => ro.disconnect();
   }, [stableDraw]);
@@ -440,30 +443,35 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
     stableDraw();
   }
 
-  /** Spring the drawn window to its snapped target (opacity pulse only under reduced motion), then commit. */
+  /** Commit the snapped target at once (so a close or a preview right after the release sees it), then spring only the
+   *  drawing from where the drag left it (an opacity pulse under reduced motion). */
   function settle(target: WindowState) {
     const from = pending.current ?? target;
     const same = Math.abs(from.outStartS - target.outStartS) < 1e-6 && Math.abs(from.inStartS - target.inStartS) < 1e-6;
-    if (same || live.current.reduce) {
-      commit(target);
-      if (!same) {
-        pulse.current?.stop();
-        pulse.current = animate(0.4, 1, { duration: 0.15, ease: "easeOut", onUpdate: v => { bracketAlpha.current = v; stableDraw(); } });
-      }
+    commit(target);
+    if (same) return;
+    if (live.current.reduce) {
+      pulse.current?.stop();
+      pulse.current = animate(0.4, 1, { duration: 0.15, ease: "easeOut", onUpdate: v => { bracketAlpha.current = v; stableDraw(); } });
       return;
     }
-    const controls = animate(0, 1, {
+    pending.current = from;
+    anim.current = animate(0, 1, {
       type: "spring", bounce: 0, duration: 0.3,
       onUpdate: p => {
         pending.current = { outStartS: from.outStartS + (target.outStartS - from.outStartS) * p, inStartS: from.inStartS + (target.inStartS - from.inStartS) * p, bars: target.bars };
         stableDraw();
       },
-      onComplete: () => { anim.current = null; commit(target); },
+      onComplete: () => { anim.current = null; pending.current = null; stableDraw(); },
     });
-    anim.current = controls;
   }
 
-  const localX = (e: { clientX: number }) => e.clientX - (wrap.current?.getBoundingClientRect().left ?? 0);
+  /** Into the canvas's layout pixels (the dialog's open and close animations scale the box on screen). */
+  const localX = (e: { clientX: number }) => {
+    const r = wrap.current?.getBoundingClientRect();
+    if (!r) return e.clientX;
+    return r.width > 0 ? (e.clientX - r.left) * (size.current.w / r.width) : e.clientX - r.left;
+  };
 
   function hitAt(x: number): WindowHit {
     const { winStart, winEnd } = maps(shown());
@@ -558,6 +566,7 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
         const { outMap } = maps(shown());
         P.onSeek(Math.min(P.out.duration, Math.max(0, audioToSource(outMap, xToAudio(geom(), x)))));
       }
+      pending.current = null; // a press that stopped a settle spring leaves no in-between drawn: the props are committed
       stableDraw();
       return;
     }
@@ -571,7 +580,8 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
   function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     if (drag.current) return;
     const P = live.current.props;
-    const ws = shown();
+    // During a settle spring the committed window is the props' one: step from it, not from the drawn in-between.
+    const ws = anim.current ? { outStartS: P.window.outStartS, bars: P.window.bars, inStartS: P.in.anchorS } : shown();
     let next: WindowState | null = null;
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
       const dir = e.key === "ArrowRight" ? 1 : -1;
