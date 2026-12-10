@@ -25,10 +25,52 @@ export const VIEW_MIN_BARS = 2;
 export const VIEW_MAX_BARS = 32;
 export const BAR_STEPS = [1, 2, 4, 8, 16, 32] as const;
 
+/** The editor's stage (the two lanes and the strip under them): fixed heights, never the window's, so no control on
+ *  or under the lanes moves while the window, a flag chip or a hint changes. */
+export const LANE_HEIGHT = 176;
+/** CSS px between the outgoing (top) and incoming (bottom) lanes; the window's grips sit in it. */
+export const LANE_GAP = 6;
+export const LANES_HEIGHT = 2 * LANE_HEIGHT + LANE_GAP;
+/** The strip under the lanes: the warnings at its start, «Διάρκεια» at its centre. */
+export const STRIP_HEIGHT = 36;
+export const STAGE_HEIGHT = LANES_HEIGHT + STRIP_HEIGHT;
+
+/** The view's zoom, 2..32 bars of the outgoing lane; not a number is 8. */
+export const clampViewBars = (bars: number): number =>
+  Number.isFinite(bars) ? Math.min(VIEW_MAX_BARS, Math.max(VIEW_MIN_BARS, bars)) : 8;
+
+/** One zoom step: √2, so two steps halve or double the view. `dir` 1 shows more bars (zoom out), -1 fewer. Rounded to
+ *  a millionth, so eight steps from 32 land on 2 exactly and the ends' buttons turn off. */
+export const ZOOM_STEP = Math.SQRT2;
+export const zoomStep = (bars: number, dir: 1 | -1): number => clampViewBars(Math.round(bars * ZOOM_STEP ** dir * 1e6) / 1e6);
+
+/** A wheel gesture for Shift + wheel zoom: the time of its last event and the travel not yet stepped. */
+export interface WheelGesture { at: number; travel: number }
+
+/**
+ * The decks' knobs' wheel rule, pure: an event more than `gapMs` after the previous one starts a gesture and steps by
+ * its sign at once; within a gesture the travel adds up and steps once per `stepPx`, keeping the remainder. `px` 0 is
+ * no event (the gesture is left as it was). Returns the step: 1 (more bars), -1 or 0.
+ */
+export function wheelGate(g: WheelGesture, px: number, t: number, gapMs: number, stepPx: number): -1 | 0 | 1 {
+  if (!px) return 0;
+  const fresh = t - g.at > gapMs;
+  g.at = t;
+  if (fresh) {
+    g.travel = 0;
+    return px > 0 ? 1 : -1;
+  }
+  g.travel += px;
+  if (Math.abs(g.travel) < stepPx) return 0;
+  const dir = g.travel > 0 ? 1 : -1;
+  g.travel -= dir * stepPx;
+  return dir;
+}
+
 /** Waveform-only copy (the rest of the editor's strings live in `copy.ts`). */
 export const WAVEFORM_COPY = {
   label: "Παράθυρο μετάβασης",
-  hint: "Σύρε το παράθυρο ή τα άκρα του. Βέλη: 1 beat, Shift: 1 bar, Alt: είσοδος, [ ]: διάρκεια.",
+  hint: "Σύρε το παράθυρο ή τα άκρα του. Βέλη: 1 beat, Shift: 1 bar, Alt: είσοδος, [ ]: διάρκεια. Ροδέλα: μετακίνηση προβολής, Shift + ροδέλα: ζουμ.",
 } as const;
 
 const EPS = 1e-6;

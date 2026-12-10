@@ -151,6 +151,9 @@ export {
   IconAppWindow as AppWindow,
   IconSpiral as Spiral,
   IconBulb as Lightbulb,
+  IconZoomIn as ZoomIn,
+  IconZoomOut as ZoomOut,
+  IconZoomReset as ZoomReset,
 } from "@tabler/icons-react";
 /** The type of an icon component from this module (and of our own in lib/panelIcons.tsx). */
 export type AppIcon = typeof import("@tabler/icons-react").IconX;

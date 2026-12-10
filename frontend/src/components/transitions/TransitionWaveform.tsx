@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type MutableRefObject, type PointerEvent } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type MutableRefObject, type PointerEvent, type ReactNode } from "react";
 import { animate, useReducedMotion } from "motion/react";
-import { cn } from "../../lib/cn";
 import { usePref } from "../../lib/prefs";
 import { useTheme } from "../../lib/theme";
 import { barSeconds, timeAfterBars } from "../../lib/beatGrid";
@@ -12,10 +11,12 @@ import type { CurveSet, Lane } from "../../lib/transitions/curves";
 import { phraseBars } from "../../lib/transitions/structurePlacement";
 import type { LoopBeats } from "../../lib/transitions/types";
 import {
-  audioToSource, audioToX, barsLabel, curveLevel, curvePolyline, DRAG_THRESHOLD_PX, hitTestWindow, laneBeats, laneColumns, nudgeInLane,
-  playheadXs, rubberband, snapWindow, sourceToAudio, stepBars, stepBeat, viewGeometry, VIEW_MAX_BARS, VIEW_MIN_BARS,
-  WAVEFORM_COPY, windowAudioS, windowDescription, xToAudio, type LaneMap, type LaneSpec, type ViewGeometry, type WindowHit, type WindowState,
+  audioToSource, audioToX, clampViewBars, curveLevel, curvePolyline, DRAG_THRESHOLD_PX, hitTestWindow, LANE_GAP, LANE_HEIGHT, LANES_HEIGHT,
+  laneBeats, laneColumns, nudgeInLane, playheadXs, rubberband, snapWindow, sourceToAudio, STAGE_HEIGHT, stepBars, stepBeat, STRIP_HEIGHT,
+  viewGeometry, WAVEFORM_COPY, wheelGate, windowAudioS, windowDescription, xToAudio, zoomStep,
+  type LaneMap, type LaneSpec, type ViewGeometry, type WheelGesture, type WindowHit, type WindowState,
 } from "../../lib/transitions/dualWaveform";
+import { knobWheelPx, WHEEL_GAP_MS, WHEEL_PX } from "../ui/Knob";
 
 export type { LaneSpec } from "../../lib/transitions/dualWaveform";
 
@@ -44,15 +45,27 @@ export interface TransitionWaveformProps {
   onZoomChange?(bars: number): void;
   /** Click (no drag): seek the outgoing deck to this source second. */
   onSeek?(outS: number): void;
-  className?: string;
+  /** The length a drag of the window's edge would give, while it runs; null once it ends. */
+  onLiveBars?(bars: number | null): void;
+  /** Controls drawn over the stage at fixed places: siblings of the lanes, never inside them (the lanes capture the
+   *  pointer on press and read the arrow keys). */
+  slots?: StageSlots;
+}
+
+/** What the editor puts on the stage: «Παράθυρο» at the outgoing lane's top right, the zoom at the incoming lane's
+ *  bottom left, «Είσοδος» at its bottom right, the warnings and «Διάρκεια» in the strip under the lanes. */
+export interface StageSlots {
+  outCorner?: ReactNode;
+  inStart?: ReactNode;
+  inCorner?: ReactNode;
+  stripStart?: ReactNode;
+  stripCenter?: ReactNode;
 }
 
 type DragMode = "body" | "in" | "start" | "end" | "click";
 interface Drag { mode: DragMode; pointerId: number; startX: number; origin: WindowState; moved: boolean }
 interface LaneCache { key: string; canvas: HTMLCanvasElement | null }
 
-const LANE_GAP = 6; // CSS px between the outgoing (top) and incoming (bottom) lanes
-const BADGE_H = 22; // room under the lanes for the «N bars» badge
 const HANDLE_W = 8;
 const HANDLE_H = 28;
 /** The preview playheads share the decks' playhead colour (the app's cyan in both themes). */
@@ -74,18 +87,20 @@ function useDetail(trackId: number, revision: number | null | undefined): Detail
 /** Two stacked zoomed waveforms (outgoing above, incoming below) on one audio axis, with the bar grid, the draggable
  *  N-bar window, the loop region, the automation curves and the preview playheads. */
 export function TransitionWaveform(props: TransitionWaveformProps) {
-  const { out, in: inn, window: win, view, drawRef, className } = props;
+  const { out, in: inn, window: win, view, drawRef, slots } = props;
+  const stage = useRef<HTMLDivElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const badge = useRef<HTMLDivElement>(null);
+  /** The last length handed to `onLiveBars` during an edge drag (null: none). */
+  const liveBars = useRef<number | null>(null);
   const describedBy = useId();
   const [palette] = usePref("waveformPalette");
   const [strongGrid] = usePref("waveformStrongGrid");
   const [prefReduce] = usePref("reduceMotion");
   const osReduce = useReducedMotion();
   const [theme] = useTheme();
-  const [zoom, setZoom] = useState(() => clampZoom(view.bars));
-  useEffect(() => { setZoom(clampZoom(view.bars)); }, [view.bars]);
+  const [zoom, setZoom] = useState(() => clampViewBars(view.bars));
+  useEffect(() => { setZoom(clampViewBars(view.bars)); }, [view.bars]);
   const outDetail = useDetail(out.trackId, out.revision);
   const inDetail = useDetail(inn.trackId, inn.revision);
 
@@ -107,7 +122,7 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
   // A zoom of the user's own (not one the view prop set) goes to the parent, so the overview's viewport follows it.
   useEffect(() => {
     const P = live.current.props;
-    if (zoom !== clampZoom(P.view.bars)) P.onZoomChange?.(zoom);
+    if (zoom !== clampViewBars(P.view.bars)) P.onZoomChange?.(zoom);
   }, [zoom]);
 
   function color(name: string): string {
@@ -141,10 +156,9 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
     return viewGeometry({ centerAudioS: P.view.centerAudioS, bars: live.current.zoom }, barAudio, size.current.w);
   }
 
+  /** The two lanes' fixed bands: never the window's height, so nothing on or under them moves with it. */
   function lanes() {
-    const lanesH = Math.max(2, size.current.h - BADGE_H);
-    const mid = lanesH / 2;
-    return { out: { top: 0, bottom: mid - LANE_GAP / 2 }, in: { top: mid + LANE_GAP / 2, bottom: lanesH }, bottom: lanesH };
+    return { out: { top: 0, bottom: LANE_HEIGHT }, in: { top: LANE_HEIGHT + LANE_GAP, bottom: LANES_HEIGHT }, bottom: LANES_HEIGHT };
   }
 
   /** The lane's waveform columns and grid, rendered once per (view, transform, size, palette, theme) into an offscreen canvas. */
@@ -372,15 +386,6 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
         ctx.fillRect(Math.round(x * dpr) - lw / 2, band.top * dpr, lw, (band.bottom - band.top) * dpr);
       }
     }
-
-    const bd = badge.current;
-    if (bd) {
-      const text = barsLabel(ws.bars);
-      if (bd.textContent !== text) bd.textContent = text;
-      const cx = Math.min(Math.max((x0 + x1) / 2, bd.offsetWidth / 2), w - bd.offsetWidth / 2);
-      bd.style.transform = `translateX(${Math.round(cx - bd.offsetWidth / 2)}px)`;
-      bd.style.opacity = x1 < 0 || x0 > w ? "0" : String(bracketAlpha.current);
-    }
   }
 
   const drawLatest = useRef(draw);
@@ -525,6 +530,8 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
         const bars = Math.max(1, Math.min(32, Math.round((end - atS) / bar)));
         pending.current = snapWindow({ ...o, outStartS: timeAfterBars(P.out.grid, end, -bars), bars }, bounds.out, bounds.in, "beat");
       }
+      const nowBars = pending.current.bars;
+      if (nowBars !== (liveBars.current ?? o.bars)) { liveBars.current = nowBars; P.onLiveBars?.(nowBars); }
     }
     stableDraw();
   }
@@ -542,6 +549,7 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
     if (!d || d.pointerId !== e.pointerId) return;
     drag.current = null;
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    if (liveBars.current !== null) { liveBars.current = null; live.current.props.onLiveBars?.(null); }
     const P = live.current.props;
     const x = localX(e);
     setCursor(hitAt(x), false);
@@ -580,15 +588,24 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
     commit(snapWindow(next, { grid: P.out.grid, duration: P.out.duration, rate: P.out.rate }, { grid: P.in.grid, duration: P.in.duration, rate: P.in.rate }, "beat"));
   }
 
-  // Wheel pans, Shift+wheel (or a pinch) zooms 2..32 bars around the centre. Non-passive so the dialog does not scroll.
+  // Over the whole stage (its corner controls and strip too): the wheel pans; Shift + wheel steps the zoom by √2 as the
+  // decks' knobs step (one step when a gesture starts, then one per 50 px of travel); Ctrl + wheel (a trackpad pinch)
+  // zooms smoothly. Zoom is 2..32 bars around the centre. Non-passive so the dialog does not scroll.
   useEffect(() => {
-    const el = wrap.current;
+    const el = stage.current;
     if (!el) return;
+    const gesture: WheelGesture = { at: -Infinity, travel: 0 };
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      if (e.shiftKey || e.ctrlKey) {
+      if (e.ctrlKey) {
         const delta = e.deltaY || e.deltaX;
-        setZoom(z => clampZoom(z * Math.exp(delta * 0.002)));
+        setZoom(z => clampViewBars(z * Math.exp(delta * 0.002)));
+        return;
+      }
+      if (e.shiftKey) {
+        const px = knobWheelPx(e);
+        const step = wheelGate(gesture, px, e.timeStamp, WHEEL_GAP_MS, WHEEL_PX);
+        if (step) setZoom(z => zoomStep(z, step));
         return;
       }
       const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
@@ -603,40 +620,50 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
 
   return (
     <div
-      ref={wrap}
-      role="group"
-      tabIndex={0}
-      aria-label={WAVEFORM_COPY.label}
-      aria-describedby={describedBy}
-      aria-keyshortcuts="ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight Alt+ArrowLeft Alt+ArrowRight [ ]"
-      data-transition-waveform
-      className={cn(
-        "relative min-h-40 touch-none select-none overflow-hidden rounded-lg bg-black/80 ring-1 ring-white/10 outline-none dark:bg-black/40",
-        "focus-visible:ring-2 focus-visible:ring-ring",
-        className,
-      )}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={e => endDrag(e, false)}
-      onPointerCancel={e => endDrag(e, true)}
-      onPointerLeave={() => { if (!drag.current && hover.current) { hover.current = null; stableDraw(); } }}
-      onKeyDown={onKeyDown}
+      ref={stage}
+      data-theme="dark"
+      data-transition-stage
+      className="@container/stage relative shrink-0 select-none overflow-hidden rounded-lg bg-black/80 text-cm-text ring-1 ring-white/10 dark:bg-black/40"
+      style={{ height: STAGE_HEIGHT }}
     >
-      <canvas ref={canvas} className="absolute inset-0 h-full w-full" aria-hidden="true" />
       <div
-        ref={badge}
-        aria-hidden="true"
-        className="pointer-events-none absolute bottom-0.5 left-0 rounded-md bg-black/70 px-1.5 py-0.5 font-mono text-2xs leading-none text-white/90 tabular-nums ring-1 ring-white/15"
+        ref={wrap}
+        role="group"
+        tabIndex={0}
+        aria-label={WAVEFORM_COPY.label}
+        aria-describedby={describedBy}
+        aria-keyshortcuts="ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight Alt+ArrowLeft Alt+ArrowRight [ ]"
+        data-transition-waveform
+        className="absolute inset-x-0 top-0 touch-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        style={{ height: LANES_HEIGHT }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={e => endDrag(e, false)}
+        onPointerCancel={e => endDrag(e, true)}
+        onPointerLeave={() => { if (!drag.current && hover.current) { hover.current = null; stableDraw(); } }}
+        onKeyDown={onKeyDown}
       >
-        {barsLabel(win.bars)}
+        <canvas ref={canvas} className="absolute inset-0 h-full w-full" aria-hidden="true" />
+        <span id={describedBy} className="sr-only">
+          {windowDescription(out.grid, win.outStartS, win.bars)}. {WAVEFORM_COPY.hint}
+        </span>
       </div>
-      <span id={describedBy} className="sr-only">
-        {windowDescription(out.grid, win.outStartS, win.bars)}. {WAVEFORM_COPY.hint}
-      </span>
+      {slots?.outCorner && <div data-lane-corner="out" className="absolute top-1.5 right-1.5">{slots.outCorner}</div>}
+      {slots?.inStart && <div data-lane-corner="in-start" className="absolute left-1.5" style={{ bottom: STRIP_HEIGHT + 6 }}>{slots.inStart}</div>}
+      {slots?.inCorner && <div data-lane-corner="in" className="absolute right-1.5" style={{ bottom: STRIP_HEIGHT + 6 }}>{slots.inCorner}</div>}
+      <StageStrip start={slots?.stripStart} center={slots?.stripCenter} />
     </div>
   );
 }
 
-function clampZoom(bars: number): number {
-  return Number.isFinite(bars) ? Math.min(VIEW_MAX_BARS, Math.max(VIEW_MIN_BARS, bars)) : 8;
+/** The strip under the lanes: the warnings at its start, «Διάρκεια» fixed at its centre, an empty end cell that keeps the
+ *  centre at the centre. Its cells never wrap: a chip that does not fit is cut, the strip never grows. */
+export function StageStrip({ start, center }: { start?: ReactNode; center?: ReactNode }) {
+  return (
+    <div data-stage-strip className="absolute inset-x-0 bottom-0 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 px-2" style={{ height: STRIP_HEIGHT }}>
+      <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">{start}</div>
+      <div className="flex items-center">{center}</div>
+      <div aria-hidden="true" />
+    </div>
+  );
 }
