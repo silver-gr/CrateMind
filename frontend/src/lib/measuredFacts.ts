@@ -97,12 +97,13 @@ export const BREAK_NONE_HINT = "Η μετρημένη δομή δεν δείχν
 export const BREAK_HINT = "Μετρημένο από το μπάσο, γι' αυτό «≈»: ένα break που κρατά το μπάσο δεν φαίνεται, και η μέθοδος δεν έχει μετρημένη ακρίβεια.";
 
 /** One shown line of a fact: ready, something missing, or unknown. `mono`: a number. */
-export type FactLine = { text: string; hint: string; tone: "ok" | "missing" | "unknown"; mono?: boolean };
+/** `good` marks the one line that says all is well («Έτοιμο για mix»): the track card draws it green with a check. */
+export type FactLine = { text: string; hint: string; tone: "ok" | "missing" | "unknown"; mono?: boolean; good?: true };
 
 /** The «Mix» row's lines; null while loading (the cell stays empty). */
 export function readinessLines(readiness: MixReadiness): FactLine[] | null {
   if (readiness.state === "loading") return null;
-  if (readiness.state === "ready") return [{ text: MIX_READY_TEXT, hint: MIX_READY_HINT, tone: "ok" }];
+  if (readiness.state === "ready") return [{ text: MIX_READY_TEXT, hint: MIX_READY_HINT, tone: "ok", good: true }];
   if (readiness.state === "unknown") return [{ text: UNKNOWN_TEXT, hint: UNKNOWN_HINT[readiness.reason], tone: "unknown" }];
   return readiness.gates.map(gate => ({ text: GATE_TEXT[gate], hint: GATE_HINT[gate], tone: "missing" as const }));
 }

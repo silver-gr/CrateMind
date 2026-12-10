@@ -69,6 +69,7 @@ The fourth release candidate for 1.0, and by far the largest: 46 additions built
 
 ### Changed
 
+- **A calmer track card** — on the Library's track card the key's pencil and the BPM's «×½», «×2», pencil and reset (now an icon) appear only while the pointer is on that pill, or with Tab; the two pills keep their place. The file-quality chip carries a file icon with «Αρχείο» in the chip's own colour, and «Έτοιμο για mix» is green with a check mark.
 - **The first update check comes ten seconds after opening** — it was two minutes. The rest of the rhythm is as before: once a day while the app stays open, an hour later after a failed check.
 - **Why the app cannot update itself** — when the app runs from the DMG or a temporary place, or is a build that never updates itself, «Ρυθμίσεις» › «Σύστημα» › «Ενημερώσεις» now says so in an outlined info box.
 - **The dark icon is back** — the app icon is «dark-original» again: the logo with its navy inside, no glow, the four corner colours and the inner band.

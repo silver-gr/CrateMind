@@ -81,7 +81,7 @@ export function KeyPicker({ track, format }: { track: Track; format?: KeyFormat 
         <PopoverTrigger asChild>
           <button type="button" aria-label="Key με το χέρι" aria-disabled={busy || undefined}
             className={cn(
-              "inline-flex h-6 min-w-7 cursor-pointer items-center justify-center rounded-md border border-cm-contrast/10 bg-cm-contrast/5 px-1.5 text-cm-muted transition",
+              "inline-flex h-6 min-w-[22px] cursor-pointer items-center justify-center rounded-md border border-cm-contrast/10 bg-cm-contrast/5 px-1 text-cm-muted transition",
               "hover:border-cm-cyan/40 hover:text-cm-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan aria-disabled:cursor-default aria-disabled:opacity-40 aria-expanded:border-cm-cyan/40 aria-expanded:text-cm-text",
             )}>
             <Pencil aria-hidden="true" className="size-3" />

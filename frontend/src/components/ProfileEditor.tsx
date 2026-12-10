@@ -86,6 +86,16 @@ export { ProfileSelect } from "./ProfileSelect";
 
 const countFormat = new Intl.NumberFormat("el-GR");
 
+/** The key's pencil and the BPM's buttons on the track card (the owner, 2026-12-10): invisible (opacity only, so Tab still
+ *  reaches them and screen readers always have them) and taking no pointer, until the pointer is on that side's pill or its
+ *  shown buttons (each pill its own), keyboard focus is in the row and :focus-visible (never focus-within: a mouse click on
+ *  «×2» leaves the focus there), the key wheel is open (its trigger's aria-expanded), or the device cannot hover. A 150 ms
+ *  fade, none under reduced motion. */
+const KB_SHOWN = "group-has-[:focus-visible]/kb:pointer-events-auto group-has-[:focus-visible]/kb:opacity-100 group-has-[[aria-expanded=true]]/kb:pointer-events-auto group-has-[[aria-expanded=true]]/kb:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100";
+const KB_BASE = "pointer-events-none inline-flex items-center opacity-0 motion-safe:transition-opacity motion-safe:duration-150 hover:pointer-events-auto hover:opacity-100";
+const KEY_TOOLS = `${KB_BASE} group-has-[[data-kb-key]:hover]/kb:pointer-events-auto group-has-[[data-kb-key]:hover]/kb:opacity-100 ${KB_SHOWN}`;
+const BPM_TOOLS = `${KB_BASE} group-has-[[data-kb-bpm]:hover]/kb:pointer-events-auto group-has-[[data-kb-bpm]:hover]/kb:opacity-100 ${KB_SHOWN}`;
+
 export default function ProfileEditor({
   detail,
   onSaved,
@@ -310,30 +320,47 @@ export default function ProfileEditor({
           </p>
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5 font-mono text-xs">
-          {/* The key first, so the two filled pills stand together and the BPM's buttons stay beside the BPM (the owner, 2026-12-05). */}
-          {/* The key picked by hand: the pencil opens the key wheel (the owner, 2026-12-06). It stands on the key pill's
-              outer side, as the BPM's buttons stand on the BPM's, so the two filled pills still stand together. */}
-          <KeyPicker track={detail.track} format={keyFormat} />
-          {keyColor(shownKey(detail.track))
-            ? <KeyPill track={detail.track} format={keyFormat} title={keySourceText(detail.track)} tip className="rounded-md px-2 leading-[22px]" />
-            : (
-              <span className="min-w-0 max-w-full wrap-anywhere rounded-md border border-cm-contrast/10 bg-cm-contrast/5 px-2 py-0.5 text-cm-muted" title={keySourceText(detail.track)}>
-                <KeyLabel track={detail.track} format={keyFormat} />
-              </span>
-            )}
-          {bpm != null && bpmColor(bpm)
-            ? <span data-bpm-pill style={{ backgroundColor: bpmColor(bpm) }} title={bpmDescription(detail.track)} className="rounded-md px-2 font-bold leading-[22px] tabular-nums text-black/85 light:text-white">{bpm.toFixed(0)} BPM</span>
-            : <span className="rounded-md border border-cm-contrast/10 bg-cm-contrast/5 px-2 py-0.5 text-cm-muted" title={bpmDescription(detail.track)}>χωρίς BPM</span>}
-          <BpmOctaveButtons track={detail.track} />
-          {/* The genre written in the file's own tags, only when asked for in Settings and only when there is one (the
-              owner, 2026-12-05: it stood here always, with a placeholder when the file had none; the sub-genre is what matters). */}
-          {fileGenreChip && detail.track.genre && (
+        {/* The key first, so the two filled pills stand together and the BPM's buttons stay beside the BPM (the owner, 2026-12-05).
+            The key picked by hand: the pencil opens the key wheel (the owner, 2026-12-06). Since 2026-12-10 (the owner: "the pencil
+            icons and halve/double should only show on key & BPM pills hover") each pill's buttons fade in only while the pointer is
+            on that pill or its buttons, keyboard focus is in the row, the key wheel is open or the device cannot hover. A
+            three-column grid with equal side columns keeps the buttons' room, so the pills stand on the card's centre line and
+            never move under the pointer. The grid takes no pointer; each tools wrapper touches its pill (the gaps are the
+            wrappers' own padding), so moving from a pill onto its shown buttons never leaves the hover area. */}
+        <div data-key-bpm className="group/kb pointer-events-none -mx-2 mt-3 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center font-mono text-xs">
+          <span data-kb-tools className={cn(KEY_TOOLS, "justify-self-end pr-1")}>
+            <KeyPicker track={detail.track} format={keyFormat} />
+          </span>
+          <span data-kb-pills className="pointer-events-auto inline-flex min-w-0 items-center gap-1.5">
+            <span data-kb-key className="inline-flex min-w-0">
+              {keyColor(shownKey(detail.track))
+                ? <KeyPill track={detail.track} format={keyFormat} title={keySourceText(detail.track)} tip className="rounded-md px-2 leading-[22px]" />
+                : (
+                  <span className="min-w-0 max-w-full wrap-anywhere rounded-md border border-cm-contrast/10 bg-cm-contrast/5 px-2 py-0.5 text-cm-muted" title={keySourceText(detail.track)}>
+                    <KeyLabel track={detail.track} format={keyFormat} />
+                  </span>
+                )}
+            </span>
+            <span data-kb-bpm className="inline-flex min-w-0">
+              {bpm != null && bpmColor(bpm)
+                ? <span data-bpm-pill style={{ backgroundColor: bpmColor(bpm) }} title={bpmDescription(detail.track)} className="rounded-md px-2 font-bold leading-[22px] tabular-nums text-black/85 light:text-white">{bpm.toFixed(0)} BPM</span>
+                : <span className="rounded-md border border-cm-contrast/10 bg-cm-contrast/5 px-2 py-0.5 text-cm-muted" title={bpmDescription(detail.track)}>χωρίς BPM</span>}
+            </span>
+          </span>
+          <span data-kb-tools className={cn(BPM_TOOLS, "justify-self-start pl-1")}>
+            <BpmOctaveButtons track={detail.track} />
+          </span>
+        </div>
+        {/* The genre written in the file's own tags, only when asked for in Settings and only when there is one (the
+            owner, 2026-12-05: it stood here always, with a placeholder when the file had none; the sub-genre is what matters).
+            A line of its own under the key and BPM since 2026-12-10, so that row keeps its three columns. */}
+        {fileGenreChip && detail.track.genre && (
+          <div className="mt-1.5 flex justify-center font-mono text-xs">
             <span data-file-genre className="min-w-0 max-w-full wrap-anywhere rounded-md border border-cm-contrast/10 bg-cm-contrast/5 px-2 py-0.5 text-cm-muted">
               {detail.track.genre}
             </span>
-          )}
-        </div>
+          </div>
+        )}
         {/* Loudness, mix readiness and the longest break, as chips under the pills (DJ profile; the owner, 2026-12-05). */}
         {!therapy && <MeasuredFactChips track={detail.track} />}
         {/* «Οικογένειες ήχου» (both profiles): the family the track's sound fell into. */}
