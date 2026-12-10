@@ -37,7 +37,7 @@ test("the clear button is a 24 px box with a soft hover, never an opaque block",
 });
 
 test("every page's plain search goes through SearchField, and the two main query bars share one wrapper", () => {
-  for (const file of ["pages/Glossary.tsx", "pages/SetBuilder.tsx", "components/library/LibraryArtists.tsx", "pages/Collections.tsx",
+  for (const file of ["pages/Glossary.tsx", "components/library/LibraryArtists.tsx", "pages/Collections.tsx",
     "pages/UnifiedLibrary.tsx", "pages/CollectionProvenance.tsx", "pages/Recovery.tsx", "pages/CanonicalMetadata.tsx"]) {
     expect(read(file)).toContain("<SearchField");
   }

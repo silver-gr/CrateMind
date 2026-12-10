@@ -84,6 +84,5 @@ test("the pages ask through the cap, and the artist lists ask for every artist",
   expect(dashboard.match(/api\.listTracks\(RECENT_QUERY, RECENT_LIST_CAP\)/g)).toHaveLength(2);
   expect(dashboard).not.toContain('listTracks("added:30", 0)');
   expect(RECENT_LIST_CAP).toBeLessThanOrEqual(LIBRARY_LIST_CAP);
-  expect(source("pages/SetBuilder.tsx")).toContain("firstRowsNote(candidates.length, CANDIDATES_LIMIT)");
   expect(source("pages/PhraseFinder.tsx")).toContain("firstRowsNote(tracks.length, LIST_SIZE)");
 });

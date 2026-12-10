@@ -54,7 +54,7 @@ describe("a resize handle's press: a click folds the panel, a drag resizes it", 
   });
   test("every side panel's handle hides its own panel", () => {
     expect(read("../src/pages/SetBuilder.tsx")).toContain('onClick: () => setPref("setsAnalysisFolded", true),');
-    expect(read("../src/pages/SetBuilder.tsx")).toContain('onClick: () => setPref("setsCandidatesFolded", true),');
+    expect(read("../src/pages/SetBuilder.tsx")).not.toContain("setsCandidatesFolded");   // the candidates panel left on 2026-12-10
     expect(read("../src/pages/Library.tsx")).toContain('onClick: () => setPref("libraryInspectorHidden", true),');
     expect(read("../src/pages/TaggingQueue.tsx")).toContain('onClick: () => setPref("tagPanelHidden", true),');
     expect(read("../src/components/library/LibrarySidePanel.tsx")).toContain('onClick: () => setPref("libraryFacetPanel", { ...getPref("libraryFacetPanel"), open: false }),');
@@ -124,17 +124,14 @@ describe("a page tells the top bar which side panels it has", () => {
   test("each page's panels: the Library and Set Builder both sides, the tagging page its right panel, and no other page", () => {
     const sides = (path: string) => [...read(path).matchAll(/usePagePanel\("(left|right)"/g)].map(match => match[1]);
     expect(sides("../src/pages/Library.tsx")).toEqual(["left", "right"]);
-    expect(sides("../src/pages/SetBuilder.tsx")).toEqual(["left", "right"]);
+    expect(sides("../src/pages/SetBuilder.tsx")).toEqual(["right"]);   // its candidates panel left on 2026-12-10
     expect(sides("../src/pages/TaggingQueue.tsx")).toEqual(["right"]);
     for (const page of ["../src/pages/Dashboard.tsx", "../src/pages/Glossary.tsx", "../src/pages/Settings.tsx"]) expect(sides(page)).toEqual([]);
   });
   test("a hidden panel takes no room: no folded strip is left, and its content stays mounted", () => {
     const sets = read("../src/pages/SetBuilder.tsx");
     expect(sets).not.toContain("w-6 bg-cm-bg-2/40");
-    expect(sets).toContain('${candidatesFolded ? "hidden" : "flex"}');
     expect(sets).toContain('${analysisFolded ? "hidden" : "flex"}');
-    expect(sets).toContain("<PageLeftRail empty={candidatesFolded}>");
-    expect(sets).not.toContain("{!candidatesFolded && (");
     expect(sets).not.toContain("{!analysisFolded && (");
     expect(read("../src/pages/TaggingQueue.tsx")).toContain('${panelHidden ? "hidden" : "flex"}');
     expect(read("../src/pages/Library.tsx")).toContain(': "gap-0 border-t", inspectorHidden && "hidden")}');
@@ -160,12 +157,11 @@ describe("a page tells the top bar which side panels it has", () => {
     expect(button).toContain('className={cn(panelToggleButton, pressed && "bg-cm-cyan/15 text-cm-cyan hover:bg-cm-cyan/25 hover:text-cm-cyan", className)}');
     expect(button).not.toContain("bg-cm-contrast/8 text-cm-text");
   });
-  test("a left panel wears its own glyph beside the sidebar's: the Library's open tab, Set Builder's library mark", () => {
+  test("a left panel wears its own glyph beside the sidebar's: the Library's open tab", () => {
     const library = read("../src/pages/Library.tsx");
     expect(library).toContain("const openTab = LIBRARY_PANEL_TAB_LABELS.find(item => item.value === facetPanel.tab);");
     expect(library).toContain('usePagePanel("left", "Φίλτρα, καλλιτέχνες και ιστορικό", openTab?.panelName ?? "φίλτρων", facetPanel.open,');
     expect(library).toContain("    openTab?.icon);");
-    expect(read("../src/pages/SetBuilder.tsx")).toContain("() => setCandidatesFolded(!candidatesFolded), LibraryIcon);");
     expect(read("../src/components/layout/TopBar.tsx")).toContain("<PanelToggle side={side} icon={panel.icon} title={panel.title}");
     // The store republishes when only the glyph changes (a tab change in the Library's left panel).
     expect(read("../src/lib/pagePanels.ts")).toContain("now.shown === panel.shown && now.icon === panel.icon)");

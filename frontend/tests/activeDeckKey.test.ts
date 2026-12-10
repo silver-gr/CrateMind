@@ -31,8 +31,8 @@ describe("which deck the lists match against", () => {
     expect(source).toContain('return at("B") > at("A") ? "B" : "A";');
     expect(source).toContain("if (held.length < 2) return held[0] ?? null;");
   });
-  test("both lists pass the key to their table", () => {
-    for (const page of ["Library", "SetBuilder"]) {
+  test("the Library passes the key to its table", () => {
+    for (const page of ["Library"]) {
       const text = readFileSync(new URL(`../src/pages/${page}.tsx`, import.meta.url), "utf8");
       expect(text).toContain("matchKey={deckKey}");
     }

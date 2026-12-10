@@ -58,7 +58,6 @@ export interface Prefs {
   navBarAutoHide: boolean; // that bar hides by itself and comes when the pointer rests at its edge
   dockCollapsed: boolean; // bottom deck dock folded to a thin strip (decks stay mounted and keep playing)
   deckViewCollapsed: boolean; // two-deck waveform panel folded to a thin strip (waveforms unmount; playback unaffected)
-  setsCandidatesFolded: boolean; // Set Builder: the candidates panel hidden (it takes no room; the top bar's button shows it)
   setsAnalysisFolded: boolean; // Set Builder: the «Επιλεγμένο set» panel hidden, likewise
   libraryInspectorHidden: boolean; // Library: the inspector («Κομμάτι / Crates / Sets») hidden
   tagPanelHidden: boolean; // «Χαρακτηρισμός tracks»: the right panel (keys and track facts) hidden
@@ -145,7 +144,6 @@ export const DEFAULT_PREFS: Prefs = {
   navBarAutoHide: false,
   dockCollapsed: false,
   deckViewCollapsed: false,
-  setsCandidatesFolded: false,
   setsAnalysisFolded: false,
   libraryInspectorHidden: false,
   tagPanelHidden: false,

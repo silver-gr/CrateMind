@@ -10,7 +10,7 @@ import { isMacPlatform } from "./settingsWindow";
 
 export type PanelSide = "left" | "right";
 /**
- * `title` names the panel («Υποψήφια tracks»); `name` is what follows «Απόκρυψη» / «Εμφάνιση» («υποψηφίων tracks»). `icon` is the
+ * `title` names the panel («Επιλεγμένο set»); `name` is what follows «Απόκρυψη» / «Εμφάνιση» («επιλεγμένου set»). `icon` is the
  * glyph of its top-bar button, when the panel has one of its own (the Library's left panel shows its open tab's): without it
  * the button is the side's panel glyph, which beside the sidebar's own would read as the same button twice.
  */

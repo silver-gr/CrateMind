@@ -1,4 +1,3 @@
-import { firstRowsNote } from "../lib/libraryLimit";
 import { useCallback, useEffect, useState, useMemo, useRef } from "react";
 import { motion } from "motion/react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -7,10 +6,8 @@ import { announceExport } from "../lib/exportDone";
 import { exportForRekordbox } from "../lib/rekordboxExport";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../components/ui/dialog";
 import { Input } from "../components/ui/input";
-import { SearchField } from "../components/ui/SearchField";
 import { Button } from "../components/ui/button";
 import SpecularButton from "../components/ui/SpecularButton";
-import { sortTracks, type SortState } from "../lib/trackSort";
 import RecommendationCard from "../components/RecommendationCard";
 import EnergyDirectionControl from "../components/EnergyDirectionControl";
 import { withDirection, type EnergyDirection } from "../lib/energyDirection";
@@ -37,14 +34,13 @@ import GigPrepDialog from "../components/GigPrepDialog";
 import RenameSetDialog from "../components/RenameSetDialog";
 import SetReorderDialog from "../components/SetReorderDialog";
 import { apiMessage } from "../lib/facets";
-import TrackTable, { type TrackTableHandle } from "../components/TrackTable";
 import { BROWSE_FOCUS_CLASS, focusBrowseList, useBrowseList } from "../lib/browseTarget";
 import { GlassPanel } from "../components/ui/GlassPanel";
 import KeyWheelSourceControl from "../components/KeyWheelSourceControl";
 import { SectionHeader } from "../components/ui/SectionHeader";
 import { ResizeHandle } from "../components/ui/ResizeHandle";
 import { useResizable } from "../lib/useResizable";
-import { LEFT_PANEL_WIDTH, PageLeftRail, PageRail, SIDE_PANEL_WIDTH } from "../lib/pageRail";
+import { PageRail, SIDE_PANEL_WIDTH } from "../lib/pageRail";
 import { RIGHT_PANEL_KEY, usePagePanel } from "../lib/pagePanels";
 import { setNavBarHidden } from "../lib/navBarState";
 import { api } from "../lib/api";
@@ -55,7 +51,7 @@ import { eitherMenu, mapMenu, SEPARATOR, type MenuSource } from "../lib/menus/en
 import { detailTrack, useTrackMenu, type TrackMenuSubject } from "../lib/menus/useTrackMenu";
 import { KEY_WHEEL_SOURCE_LABELS, type KeyWheelSource } from "../lib/keyWheelSource";
 import { recommendationSourceIsCurrent, recommendationSourceKey, recommendationSourceRequest, resolveRecommendationSource, type RecommendationSource } from "../lib/recommendationSource";
-import { ChevronDown, ChevronUp, LibraryIcon, Maximize2, Minimize2, Play, Waypoints, X } from "../lib/icons";
+import { ChevronDown, ChevronUp, Maximize2, Minimize2, Play, Waypoints, X } from "../lib/icons";
 import { getPref, setPref, usePref } from "../lib/prefs";
 import { useActiveDeckKey } from "../lib/activeDeckKey";
 import { usePlayer, type DeckId } from "../lib/player";
@@ -96,8 +92,6 @@ const transitionsByPair = (list: SetTransition[]) =>
 
 const NO_ROWS: SetTrackRow[] = [];
 
-// How many candidates one search brings; the panel says so when the list stops there.
-const CANDIDATES_LIMIT = 300;
 /** How long a closing menu takes (its fade), as in PlayHistory and the crate menu: a field it opens waits for it. */
 const MENU_CLOSE_MS = 300;
 
@@ -119,11 +113,6 @@ export default function SetBuilder() {
   activeSetId.current = setId;
   const loadVersion = useRef(0);
   const [analysis, setAnalysis] = useState<SetAnalysis | null>(null);
-  const [candidates, setCandidates] = useState<Track[]>([]);
-  const [candidatesLoading, setCandidatesLoading] = useState(false);
-  const [candidateSort, setCandidateSort] = useState<SortState | null>(null);
-  const candidatesNote = firstRowsNote(candidates.length, CANDIDATES_LIMIT);
-  const sortedCandidates = useMemo(() => sortTracks(candidates, candidateSort), [candidates, candidateSort]);
   // "transition" opens the transition editor for the pair starting at `index`; "new" opens the new-set dialog.
   const [dialog, setDialog] = useState<{ kind: "new" } | { kind: "transition"; index: number } | null>(null);
   const [titleInput, setTitleInput] = useState("");
@@ -136,8 +125,9 @@ export default function SetBuilder() {
   const [managing, setManaging] = useState(false);
   const [autoSet, setAutoSet] = useState(false);
   const [gigPrep, setGigPrep] = useState(false);
-  const [query, setQuery] = useState("");
-  const [selection, setSelection] = useState<{ trackId: number; source: "candidate" | "set"; setId: number | null } | null>(null);
+  // The page's one selection: a row of the open set (the candidates panel left on 2026-12-10, the owner's: tracks come
+  // from «Αρχεία», the suggestions and the controller, and a split view of the Library and the set is planned).
+  const [selection, setSelection] = useState<{ trackId: number; source: "set"; setId: number | null } | null>(null);
   const [recommendationSource, setRecommendationSource] = useState<KeyWheelSource>("last");
   const [fetchedPlayingTrack, setFetchedPlayingTrack] = useState<Track | null>(null);
 
@@ -155,19 +145,6 @@ export default function SetBuilder() {
     onClick: () => setPref("setsAnalysisFolded", true),
   });
 
-  const {
-    size: candidatesWidth,
-    isDragging: isCandidatesDragging,
-    handleProps: candidatesHandleProps,
-  } = useResizable({
-    direction: "horizontal",
-    initial: LEFT_PANEL_WIDTH,
-    min: 240,
-    max: 600,
-    storageKey: "cm:setbuilder-candidates-width",
-    reverse: false,
-    onClick: () => setPref("setsCandidatesFolded", true),
-  });
   const [recs, setRecs] = useState<Recommendation[]>([]);
   const [recPage, setRecPage] = useState(1);
   // Added cards leave the list; keep the page inside it.
@@ -201,26 +178,17 @@ export default function SetBuilder() {
   const mixPress = useRef(createSecondPress());
   const setMix = useSetMixState(setId);
   const setTracks = loadedSetId === setId ? rows.map(row => row.track) : [];
-  // Controller browse: two lists, focus follows the page's single selection source.
-  const candidatesRef = useRef<TrackTableHandle>(null);
-  const candidateBrowse = useBrowseList("setbuilder-candidates", {
-    rows: () => sortedCandidates,
-    onCursor: (track, index) => { setSelection({ trackId: track.id, source: "candidate", setId: null }); candidatesRef.current?.scrollToIndex(index); },
-    addToSet: track => { void add(track.id); },
-  }, selection?.source === "candidate" ? selection.trackId : undefined);
+  // Controller browse: the set's rows.
   const setBrowse = useBrowseList("setbuilder-set", {
     rows: () => setTracks,
     onCursor: track => setSelection({ trackId: track.id, source: "set", setId }),
   }, selection?.source === "set" && selection.setId === setId ? selection.trackId : undefined);
   useEffect(() => {
-    if (selection) focusBrowseList(selection.source === "set" ? "setbuilder-set" : "setbuilder-candidates");
+    if (selection) focusBrowseList("setbuilder-set");
   }, [selection?.source]); // eslint-disable-line react-hooks/exhaustive-deps
-  const selectedTrack = selection?.source === "set"
-    ? selection.setId === setId ? setTracks.find(track => track.id === selection.trackId) : undefined
-    : candidates.find(track => track.id === selection?.trackId);
+  const selectedTrack = selection && selection.setId === setId ? setTracks.find(track => track.id === selection.trackId) : undefined;
   const knownPlayingTrack = playingTrackId === null ? undefined
     : setTracks.find(track => track.id === playingTrackId)
-      ?? candidates.find(track => track.id === playingTrackId)
       ?? (playerTrack?.id === playingTrackId ? playerTrack : undefined);
   const playingTrack = knownPlayingTrack
     ?? (fetchedPlayingTrack?.id === playingTrackId ? fetchedPlayingTrack : null);
@@ -329,14 +297,12 @@ export default function SetBuilder() {
     return () => window.removeEventListener(PROFILE_UPDATED, onProfileUpdated);
   }, []);
 
-  // Tracks were removed from the library while this page is open (Settings is a window over it): the candidates drop
-  // them, the open set is read again without their rows, and a running mix of it follows the rows that are left.
+  // Tracks were removed from the library while this page is open (Settings is a window over it): the open set is read
+  // again without their rows, and a running mix of it follows the rows that are left.
   useEffect(() => {
     function onTracksRemoved(e: Event) {
       const detail = (e as CustomEvent<TracksRemovedDetail>).detail;
       if (!detail) return;
-      const gone = new Set(detail.trackIds);
-      setCandidates(current => current.filter(track => !gone.has(track.id)));
       const id = activeSetId.current;
       if (id === null) return;
       loadSet(id).then(fresh => {
@@ -401,16 +367,6 @@ export default function SetBuilder() {
     }
   }, [setId, loadSet]);
   useEffect(() => () => { ++recRequest.current; recContext.current = null; }, []);
-  // One request per keystroke: only the latest answer may land, since the rows of the one before stay on screen.
-  const candidatesRequest = useRef(0);
-  useEffect(() => {
-    const request = ++candidatesRequest.current;
-    setCandidatesLoading(true);
-    api
-      .listTracks(query, CANDIDATES_LIMIT)
-      .then(found => { if (request === candidatesRequest.current) setCandidates(found); })
-      .finally(() => { if (request === candidatesRequest.current) setCandidatesLoading(false); });
-  }, [query]);
 
   // Active set is driven through the URL so deep links and the switcher agree.
   const selectSet = (id: number) => setParams({ id: String(id) });
@@ -499,10 +455,9 @@ export default function SetBuilder() {
           if (context?.setId === id && recommendationContextIsCurrent(context)) {
             const excluded = new Set([...rows.map(row => row.track.id), trackId]);
             // Explicit bridges keep their endpoints; last-track mode follows the addition.
-            const addedTrack = candidates.find(track => track.id === trackId)
-              ?? recs.find(rec => rec.track_id === trackId);
+            const addedTrack = recs.find(rec => rec.track_id === trackId);
             const source = context.source?.source === "last"
-              ? { source: "last" as const, track: { id: trackId, title: addedTrack?.title ?? null, file_name: addedTrack && "file_name" in addedTrack ? addedTrack.file_name : String(trackId) } }
+              ? { source: "last" as const, track: { id: trackId, title: addedTrack?.title ?? null, file_name: String(trackId) } }
               : context.source;
             if (source?.source === "last") pendingRecommendationTail.current = { setId: id, trackId };
             const nextContext = { setId: id, source, body: withDirection(source ? recommendationSourceRequest(source) : context.body, directionNow()) };
@@ -741,7 +696,6 @@ export default function SetBuilder() {
   const recsParent = useListMotion<HTMLDivElement>();
   const recsList = useRef<HTMLDivElement | null>(null);
   const recsListRef = useCallback((node: HTMLDivElement | null) => { recsList.current = node; recsParent(node); }, [recsParent]);
-  const [candidatesFolded, setCandidatesFolded] = usePref("setsCandidatesFolded");
   const [analysisFolded, setAnalysisFolded] = usePref("setsAnalysisFolded");
   const [libraryProfile] = usePref("libraryProfile");
   // Scrolls to a timeline row and focuses it: the key path, the risk list and the warnings all land the same way.
@@ -750,15 +704,13 @@ export default function SetBuilder() {
     row?.scrollIntoView({ block: "center", behavior: "auto" });
     row?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
   };
-  const focused = candidatesFolded && analysisFolded;
-  // «Εστίαση στο set»: one tap hides/shows both side panels and the nav bar.
+  const focused = analysisFolded;
+  // «Εστίαση στο set»: one tap hides/shows the side panel and the nav bar.
   const setFocus = useCallback((on: boolean) => {
-    setCandidatesFolded(on);
     setAnalysisFolded(on);
     setNavBarHidden(on);
-  }, [setCandidatesFolded, setAnalysisFolded]);
-  // The top bar's buttons show and hide the two panels (a hidden panel takes no room: it comes back from there).
-  usePagePanel("left", "Υποψήφια tracks", "υποψηφίων tracks", !candidatesFolded, () => setCandidatesFolded(!candidatesFolded), LibraryIcon);
+  }, [setAnalysisFolded]);
+  // The top bar's button shows and hides the panel (a hidden panel takes no room: it comes back from there).
   usePagePanel("right", "Επιλεγμένο set", "επιλεγμένου set", !analysisFolded, () => setAnalysisFolded(!analysisFolded));
   // A portrait phone starts focused so the set list gets the whole width.
   const autoFocused = useRef(false);
@@ -793,8 +745,8 @@ export default function SetBuilder() {
     </button>
   );
 
-  // Track menus: candidates and recommendations add to the open set; a set row adds move and remove.
-  const { menu: trackMenu, trackRows: candidateMenu, dialogs: trackMenuDialogs } = useTrackMenu({
+  // Track menus: recommendations add to the open set; a set row adds move and remove.
+  const { menu: trackMenu, dialogs: trackMenuDialogs } = useTrackMenu({
     ownSet: {
       id: setId,
       title: sets.find(set => set.id === setId)?.title ?? null,
@@ -882,51 +834,6 @@ export default function SetBuilder() {
     <div className="flex h-full flex-col">
       {/* body */}
       <div className="flex min-h-0 flex-1">
-        {/* candidates: without a sidebar column, in the shell's left column, from under the top bar down */}
-        <PageLeftRail empty={candidatesFolded}>
-        <div
-          style={{ width: `${candidatesWidth}px` }}
-          className={`relative shrink-0 flex-col border-r border-cm-contrast/10 ${candidatesFolded ? "hidden" : "flex"}`}
-        >
-          {/* No line under this block: the list's caption row below is round at the top and draws its own edge. */}
-          <div className="p-3">
-            <SectionHeader>Υποψήφια tracks</SectionHeader>
-            <SearchField
-              size="sm"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="φίλτρο υποψηφίων…"
-            />
-            {candidatesNote && <p role="note" className="mt-2 text-2xs leading-4 text-cm-muted">{candidatesNote}</p>}
-          </div>
-          <div className={`min-h-0 flex-1 ${BROWSE_FOCUS_CLASS}`} {...candidateBrowse.bind}>
-            <TrackTable
-              ref={candidatesRef}
-              matchKey={deckKey}
-              tracks={sortedCandidates}
-              sortKey={candidateSort?.key}
-              sortDir={candidateSort?.dir}
-              onSort={key => setCandidateSort(prev => ({key, dir: prev?.key === key && prev.dir === "asc" ? "desc" : "asc"}))}
-              loading={candidatesLoading}
-              variant="compact"
-              selectedId={selection?.source === "candidate" ? selectedTrack?.id : undefined}
-              onSelect={trackId => setSelection({ trackId, source: "candidate", setId: null })}
-              onPlay={play}
-              onAdd={add}
-              addDisabled={setId === null || savingOrder || loadedSetId !== setId}
-              rowMenu={candidateMenu}
-            />
-          </div>
-          <ResizeHandle
-            orientation="vertical"
-            isDragging={isCandidatesDragging}
-            ariaLabel="Αλλαγή πλάτους υποψηφίων tracks"
-            className="absolute -right-1.5 inset-y-0 z-30"
-            collapse={{ side: "right" }}
-            {...candidatesHandleProps}
-          />
-        </div>
-        </PageLeftRail>
 
         {/* timeline */}
         <div className="relative flex min-w-0 flex-1 flex-col">

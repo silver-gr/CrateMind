@@ -210,13 +210,10 @@ describe("TrackTable while a search runs", () => {
     forgetLibraryState();
   });
 
-  test("the Library's count line keeps the last count, and Set Builder lets only the latest answer land", () => {
+  test("the Library's count line keeps the last count", () => {
     const library = readFileSync(new URL("../src/pages/Library.tsx", import.meta.url), "utf8");
     expect(library).toContain('{loading && tracks.length === 0 ? "Φόρτωση…" : <>');
     expect(library).toContain('className={cn("truncate whitespace-nowrap text-2xs text-cm-muted", STALE_FADE, loading && STALE_DIM)}');
-    const sets = readFileSync(new URL("../src/pages/SetBuilder.tsx", import.meta.url), "utf8");
-    expect(sets).toContain(".then(found => { if (request === candidatesRequest.current) setCandidates(found); })");
-    expect(sets).toContain(".finally(() => { if (request === candidatesRequest.current) setCandidatesLoading(false); })");
   });
 });
 
