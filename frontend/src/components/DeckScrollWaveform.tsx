@@ -2,12 +2,12 @@ import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "rea
 import { acquireDetailWaveform, type DetailWaveform } from "../lib/detailWaveform";
 import { BAR_LINE_GUESS_HINT, barLineUncertain, beatsInRange, downbeatAfter, type BeatGrid } from "../lib/beatGrid";
 import { useDownbeat } from "../lib/trackDownbeat";
-import { barLabelEvery, barLabelVisible, clampZoom, createVisualShift, evictLru, isOnBeat, isPhraseDownbeat, lanePress, loopBand, renderDensityTileRGBA, tileBytes, tileDensity, tileDest, tileKey, tileKeyPrefix, tileSeconds, tilesNeeded, timeColumn, viewPxPerSec, zoomByWheel, zoomByPinch, playheadShare, lanePointTime, standInLevel, standInPlan, type TileLevel, sectionBands, SECTION_STRIP_PX, SECTION_STRIP_ALPHA, SECTION_STRIP_UNSURE_ALPHA, TILE_WIDTH_PX, TILE_BYTE_CEILING, LOOP_BAND_FILL, LOOP_BAND_EDGE, LANE_DRAG_PX } from "../lib/deckScroll";
+import { barLabelEvery, barLabelVisible, clampZoom, createVisualShift, evictLru, isOnBeat, isPhraseDownbeat, lanePress, loopBand, renderDensityTileRGBA, tileBytes, tileDensity, tileDest, tileKey, tileKeyPrefix, tileSeconds, tilesNeeded, timeColumn, viewPxPerSec, zoomByWheel, zoomByPinch, playheadShare, lanePointTime, standInLevel, standInPlan, type TileLevel, sectionBands, laneBarLabel, SECTION_STRIP_ALPHA, SECTION_STRIP_UNSURE_ALPHA, LANE_TINT_ALPHA, LANE_TINT_UNSURE_ALPHA, LANE_LINE_PX, LANE_TAG_ALPHA, LANE_TAG_UNSURE_ALPHA, LANE_TAG_PAD_PX, TILE_WIDTH_PX, TILE_BYTE_CEILING, LOOP_BAND_FILL, LOOP_BAND_EDGE, LANE_DRAG_PX } from "../lib/deckScroll";
 import { DensityTileQueue, DENSITY_MIN_PPS, DENSITY_MAX_PPS, DENSITY_MAX_HEIGHT, type DensityRequest } from "../lib/waveformDensity";
 import { usePref, setPref } from "../lib/prefs";
 import { wavePaletteId } from "../lib/wavePalette";
 import { gridColors, gridStyle } from "../lib/gridStyle";
-import { useTheme } from "../lib/theme";
+import { useTheme, type Theme } from "../lib/theme";
 import { waveCueMarker } from "./PlayerCues";
 import type { CuePadSlots } from "../lib/cuePads";
 import type { TrackCue } from "../lib/types";
@@ -18,11 +18,24 @@ import type { StretchDeck } from "../lib/audio/stretchDeck";
 import type { DeckId } from "../lib/player";
 import { transportOwnerOf } from "../lib/mix/deckTransport";
 import { sectionMarks, STRUCTURE_SURE, type SectionMark } from "../lib/trackStructure";
-import { useTrackStructure } from "../lib/trackStructureStore";
-import { SECTION_COLOR, sectionSpans, type SectionSpan } from "../lib/sectionSpans";
+import { useDeckStructure } from "../lib/trackStructureStore";
+import { partColour, SECTION_COLOR, sectionSpans, type SectionSpan } from "../lib/sectionSpans";
+import { partSpans, phraseBlocks, type PhraseBlocks } from "../lib/phraseBlocks";
+import type { SectionKind } from "../lib/trackStructure";
 
 const NO_MARKS: SectionMark[] = [];
 const NO_SPANS: SectionSpan[] = [];
+const NO_BANDS: { x: number; w: number; index: number }[] = [];
+
+/**
+ * Sets a part's colour as the fill. False when the engine cannot take it (no `oklch()`, or the token is not resolved yet):
+ * the caller then skips the fill, so a part keeps its frequency colours instead of turning black.
+ */
+function partFill(ctx: CanvasRenderingContext2D, kind: SectionKind, theme: Theme): boolean {
+  ctx.fillStyle = "#000";
+  ctx.fillStyle = partColour(kind, theme);
+  return ctx.fillStyle !== "#000000";
+}
 
 /**
  * `cueing`: paused or jogging, when the playhead lights green on a beat so a scrub lands on it.
@@ -72,7 +85,11 @@ export function DeckScrollWaveform({ trackId, revision, bpm, grid, cues, cueSlot
   const [palettePref] = usePref("waveformPalette");
   const [strongGrid] = usePref("waveformStrongGrid");
   const [translucent] = usePref("waveformTranslucent");
-  const [followEq] = usePref("waveformFollowEq");
+  const [followEqPref] = usePref("waveformFollowEq");
+  // «Χρώμα στις μεγάλες κυματομορφές» «Μέρη»: each part in its flat colour, so the tiles no longer follow the EQ.
+  const [laneColor] = usePref("laneColor");
+  const followEq = followEqPref && laneColor !== "sections";
+  const [laneBarNumbers] = usePref("laneBarNumbers");
   const [playheadPref] = usePref("waveformPlayhead");
   const [sectionsOn] = usePref("waveformSections");
   // Canvas cannot read CSS variables: theme tokens are resolved once per theme and cached.
@@ -107,16 +124,23 @@ export function DeckScrollWaveform({ trackId, revision, bpm, grid, cues, cueSlot
   /** The outer-edge overlay's left edge in CSS px, so bar numbers are not drawn under it. */
   const overlayBox = useRef<{ left: number } | null>(null);
   const [shift] = useState(() => createVisualShift());
-  const live = useRef({ detail: null as DetailWaveform | null, grid, cues, cueSlots, bpm, zoomBars, trackId, palette, getPlayback, effBpm: null as number | null, strongGrid, translucent, edge, light: theme === "light", marks: NO_MARKS, eqDeck: followEq ? eqDeck : undefined, eqEngine, playhead: playheadPref, spans: NO_SPANS, unsure: false });
+  const live = useRef({ detail: null as DetailWaveform | null, grid, cues, cueSlots, bpm, zoomBars, trackId, palette, getPlayback, effBpm: null as number | null, strongGrid, translucent, edge, light: theme === "light", marks: NO_MARKS, eqDeck: followEq ? eqDeck : undefined, eqEngine, playhead: playheadPref, spans: NO_SPANS, unsure: false, pb: null as PhraseBlocks | null, partColours: false, sectionsOn: false, tags: false, barMode: "phrase" as "phrase" | "continuous", theme: theme as Theme });
   const loaded = detail?.id === trackId;
   const downbeat = useDownbeat(trackId);
   const effBpm = useMemo(() => grid ? 60 / (grid.kind === "straight" ? grid.period : medianPeriod(grid)) : null, [grid]);
-  // Where the track's parts start (bass in, break, …), from its measured structure; none for a track without one.
-  const structure = useTrackStructure(trackId);
+  // Where the track's parts start (bass in, break, …), from its measured structure; none for a track without one. The deck's
+  // structure keeps the track's last answer while an analysis's new one is on its way.
+  const structure = useDeckStructure(trackId) ?? null;
   const marks = useMemo(() => structure ? sectionMarks(structure.sections) : NO_MARKS, [structure]);
-  // «Χρώματα στα μέρη του track»: the parts as spans for the strip on the outer edge and the labels' colour bars.
-  const spans = useMemo(() => structure && sectionsOn ? sectionSpans(structure.sections, durationS ?? 0) : NO_SPANS, [structure, sectionsOn, durationS]);
+  // The parts and their phrase blocks on this deck's grid (null without a structure or a grid they can stand on).
+  const duration = durationS ?? (detail?.id === trackId ? detail.data?.duration : undefined) ?? 0;
+  const pb = useMemo(() => phraseBlocks(structure, grid, duration), [structure, grid, duration]);
+  // The parts as spans, for the part colours, the tint and the outer-edge line (and the marks' colour bars): on the blocks'
+  // bar lines when there are blocks, else at the measured section starts.
+  const spans = useMemo(() => !structure ? NO_SPANS : pb ? partSpans(pb, duration) : sectionSpans(structure.sections, durationS ?? 0), [structure, pb, duration, durationS]);
   const unsure = !!structure && structure.quality < STRUCTURE_SURE;
+  const partColours = laneColor === "sections";
+  const barMode = laneBarNumbers === "continuous" ? "continuous" : "phrase";
 
   useEffect(() => {
     const held = acquireDetailWaveform(trackId, revision);
@@ -155,6 +179,22 @@ export function DeckScrollWaveform({ trackId, revision, bpm, grid, cues, cueSlot
     // The loop band is drawn here, every frame, over the tiles: it is never part of a tile or of a tile's key. Without a loop this is one check.
     const band = play.loop ? loopBand(play.loop, play.position, cx, pxView * dpr, el.width) : null;
     if (L.detail) drawTiles(ctx, L.detail, play.position, pxView, cx, dpr, h, before, after);
+    // The parts, drawn here every frame (never in a tile): «Μέρη» colours the waveform's own pixels flat in each part's colour
+    // (source-atop), then «Επισήμανση μερών» lays a soft tint of the part behind it (destination-over). Fainter for an unsure structure.
+    const bands = L.spans.length && (L.partColours || L.sectionsOn) ? sectionBands(L.spans, play.position, cx, pxView * dpr, el.width) : NO_BANDS;
+    if (L.partColours && bands.length) {
+      ctx.globalCompositeOperation = "source-atop";
+      ctx.globalAlpha = L.unsure ? SECTION_STRIP_UNSURE_ALPHA : 1;
+      for (const b of bands) if (partFill(ctx, L.spans[b.index].kind, L.theme)) ctx.fillRect(b.x, 0, b.w, el.height);
+      ctx.globalCompositeOperation = "source-over";
+    }
+    if (L.sectionsOn && bands.length) {
+      ctx.globalCompositeOperation = "destination-over";
+      ctx.globalAlpha = L.unsure ? LANE_TINT_UNSURE_ALPHA : LANE_TINT_ALPHA;
+      for (const b of bands) if (partFill(ctx, L.spans[b.index].kind, L.theme)) ctx.fillRect(b.x, 0, b.w, el.height);
+      ctx.globalCompositeOperation = "source-over";
+    }
+    ctx.globalAlpha = 1;
     if (band) {
       // The fill lies over the waveform and under the grid, so beat lines, bar numbers and cues keep their full strength.
       ctx.fillStyle = color(PLAYHEAD);
@@ -162,15 +202,13 @@ export function DeckScrollWaveform({ trackId, revision, bpm, grid, cues, cueSlot
       ctx.fillRect(band.x, 0, band.w, el.height);
       ctx.globalAlpha = 1;
     }
-    // The parts' strip on the outer edge, drawn here every frame (never in a tile): full height where the bass plays, half
-    // where it does not, fainter for an unsure structure. The grid, bar numbers, loop edges, cues and the playhead come after.
-    if (L.spans.length) {
-      const sh = Math.max(2, Math.round(SECTION_STRIP_PX * dpr));
+    // «Επισήμανση μερών»: a line in the part's colour on the outer edge, LANE_LINE_PX where the bass plays and one pixel where
+    // it does not. The grid, bar numbers and tags, loop edges, cues and the playhead come after.
+    if (L.sectionsOn && bands.length) {
       ctx.globalAlpha = L.unsure ? SECTION_STRIP_UNSURE_ALPHA : SECTION_STRIP_ALPHA;
-      for (const b of sectionBands(L.spans, play.position, cx, pxView * dpr, el.width)) {
-        const s = L.spans[b.index], hh = s.bass ? sh : Math.max(1, sh >> 1);
-        ctx.fillStyle = color(SECTION_COLOR[s.kind]);
-        ctx.fillRect(b.x, L.edge === "top" ? 0 : el.height - hh, b.w, hh);
+      for (const b of bands) {
+        const s = L.spans[b.index], lh = Math.max(1, Math.round((s.bass ? LANE_LINE_PX : 1) * dpr));
+        if (partFill(ctx, s.kind, L.theme)) ctx.fillRect(b.x, L.edge === "top" ? 0 : el.height - lh, b.w, lh);
       }
       ctx.globalAlpha = 1;
     }
@@ -208,13 +246,14 @@ export function DeckScrollWaveform({ trackId, revision, bpm, grid, cues, cueSlot
       ctx.textAlign = "start";
     }
     // Part starts: a short dim label («Break · 16 bars») one row in from the inner edge, clear of the cue tags there and of
-    // the bar numbers on the outer edge. Parts with bass read a little brighter than parts without.
-    if (L.marks.length) {
+    // the bar numbers on the outer edge. Parts with bass read a little brighter than parts without. Not while the parts are
+    // tagged beside their bar numbers («1 Drop»).
+    if (L.marks.length && !L.tags) {
       const ink = gridColors(L.light);
       const pad = Math.round(3 * dpr), box = Math.round(12 * dpr);
       const y = L.edge === "top" ? el.height - Math.round(27 * dpr) : Math.round(15 * dpr);
       // With the parts' colours on, a 3 px bar in the part's colour (taken by index) leads each label.
-      const barW = L.spans.length === L.marks.length ? Math.round(3 * dpr) : 0;
+      const barW = L.sectionsOn && L.spans.length === L.marks.length ? Math.round(3 * dpr) : 0;
       ctx.font = `600 ${Math.round(9 * dpr)}px "JetBrains Mono Variable", ui-monospace, monospace`;
       ctx.textBaseline = "middle";
       for (let i = 0; i < L.marks.length; i++) {
@@ -240,7 +279,7 @@ export function DeckScrollWaveform({ trackId, revision, bpm, grid, cues, cueSlot
     ctx.globalAlpha = 1;
     ctx.fillRect(cx - Math.round(dpr), 0, Math.max(2, Math.round(2 * dpr)), el.height);
   }
-  live.current = { detail: detail?.id === trackId ? detail.data : null, grid, cues, cueSlots, bpm, zoomBars, trackId, palette, getPlayback: () => shift(getPlayback(), performance.now()), effBpm, strongGrid, translucent, edge, light: theme === "light", marks, eqDeck: followEq ? eqDeck : undefined, eqEngine, playhead: playheadPref, spans, unsure };
+  live.current = { detail: detail?.id === trackId ? detail.data : null, grid, cues, cueSlots, bpm, zoomBars, trackId, palette, getPlayback: () => shift(getPlayback(), performance.now()), effBpm, strongGrid, translucent, edge, light: theme === "light", marks, eqDeck: followEq ? eqDeck : undefined, eqEngine, playhead: playheadPref, spans, unsure, pb, partColours, sectionsOn, tags: sectionsOn && pb != null, barMode, theme };
   drawRef.current = draw;
   const latestDraw = useRef(draw);
   latestDraw.current = draw;
@@ -350,7 +389,11 @@ export function DeckScrollWaveform({ trackId, revision, bpm, grid, cues, cueSlot
     const dim = g.estimated && !g.overridden ? 0.7 : 1;
     const style = gridStyle(live.current.strongGrid);
     const { label: ls } = style;
-    ctx.font = `${ls.weight} ${Math.round(ls.size * dpr)}px "JetBrains Mono Variable", ui-monospace, monospace`;
+    const L = live.current;
+    const numFont = `${ls.weight} ${Math.round(ls.size * dpr)}px "JetBrains Mono Variable", ui-monospace, monospace`;
+    const tagFont = `600 ${Math.round(ls.size * dpr)}px "JetBrains Mono Variable", ui-monospace, monospace`;
+    const tagPad = Math.round(LANE_TAG_PAD_PX * dpr), boxH = Math.round((ls.size + 2) * dpr);
+    ctx.font = numFont;
     ctx.textBaseline = "top";
     const H = Math.round(h * dpr);
     const ink = gridColors(live.current.light);
@@ -371,18 +414,43 @@ export function DeckScrollWaveform({ trackId, revision, bpm, grid, cues, cueSlot
       ctx.globalAlpha = line.alpha * dim;
       ctx.fillStyle = b.downbeat ? ink.bar : ink.beat;
       ctx.fillRect(x - (lw >> 1), 0, lw, H);
-      // Zoomed out, every 4th bar is numbered, and so is each measured phrase line (they can start on any bar).
-      if (b.bar != null && ((b.bar - 1) % every === 0 || (trusted && g.phrases != null && isPhraseDownbeat(g.phrases, b.time, b.bar)))) {
-        const label = `${b.bar}${guess}`;
-        const pad = Math.round(2 * dpr);
-        const tx = x + Math.round(3 * dpr);
-        if (!barLabelVisible(tx / dpr, ctx.measureText(label).width / dpr + 4, w, overlayBox.current?.left ?? null, w * playheadShare(live.current.playhead))) continue;
+      // Zoomed out, every 4th bar is numbered, and so is each measured phrase line (they can start on any bar). By phrase (the
+      // default), bars count from 1 in each phrase block, and negative before the first; a part's start carries its tag («1 Drop»).
+      const label = laneBarLabel(b, { grid: g, pb: L.pb, mode: L.barMode, every, trusted, guess, tags: L.tags });
+      if (!label) continue;
+      const pad = Math.round(2 * dpr);
+      const tx = x + Math.round(3 * dpr);
+      const numW = label.text ? ctx.measureText(label.text).width : 0;
+      let tagW = 0;
+      if (label.tag) {
+        ctx.font = tagFont;
+        tagW = ctx.measureText(label.tag.text).width + 2 * tagPad;
+        ctx.font = numFont;
+      }
+      // The number and its tag are checked together: either both are drawn or neither.
+      const left = label.text ? tx : tx - pad;
+      const width = label.tag ? (label.text ? numW + pad : 0) + tagW + 2 * dpr : numW + 4 * dpr;
+      if (!barLabelVisible(left / dpr, width / dpr, w, overlayBox.current?.left ?? null, w * playheadShare(L.playhead))) continue;
+      if (label.text) {
         ctx.globalAlpha = ls.box;
         ctx.fillStyle = ink.halo;
-        ctx.fillRect(tx - pad, ty - Math.round(1 * dpr), ctx.measureText(label).width + 2 * pad, Math.round((ls.size + 2) * dpr));
-        ctx.globalAlpha = live.current.light ? Math.min(1, ls.alpha * 1.5) : ls.alpha; // deep ink on white reads fainter than lime on black
+        ctx.fillRect(tx - pad, ty - Math.round(1 * dpr), numW + 2 * pad, boxH);
+        ctx.globalAlpha = L.light ? Math.min(1, ls.alpha * 1.5) : ls.alpha; // deep ink on white reads fainter than lime on black
         ctx.fillStyle = ink.bar;
-        ctx.fillText(label, tx, ty);
+        ctx.fillText(label.text, tx, ty);
+      }
+      if (label.tag) {
+        // The tag's box in the part's colour, right after the number's box, with black text on the dark screen and white on the light one.
+        const bx = label.text ? tx + numW + pad : tx - pad;
+        const coloured = partFill(ctx, label.tag.kind, L.theme);
+        if (!coloured) ctx.fillStyle = ink.halo;
+        ctx.globalAlpha = coloured ? (L.unsure ? LANE_TAG_UNSURE_ALPHA : LANE_TAG_ALPHA) : ls.box;
+        ctx.fillRect(bx, ty - Math.round(1 * dpr), tagW, boxH);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = coloured ? (L.light ? "#ffffff" : "#000000") : ink.bar;
+        ctx.font = tagFont;
+        ctx.fillText(label.tag.text, bx + tagPad, ty);
+        ctx.font = numFont;
       }
     }
     ctx.globalAlpha = 1;

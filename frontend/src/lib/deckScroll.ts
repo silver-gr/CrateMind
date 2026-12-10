@@ -1,8 +1,9 @@
-import { beatsInRange, type BeatGrid } from "./beatGrid";
+import { beatPosition, beatsInRange, type BeatGrid } from "./beatGrid";
 import type { DetailWaveform } from "./detailWaveform";
 import type { DensityTile } from "./waveformDensity";
 import { PHRASE_BARS } from "./gridStyle";
-import { isPhraseTime } from "./trackStructure";
+import { isPhraseTime, type SectionKind } from "./trackStructure";
+import { blockBarLabel, type PhraseBlocks } from "./phraseBlocks";
 import { hostDelaySeconds } from "./hostDelay";
 import { waveformColor, type WavePaletteId } from "./wavePalette";
 
@@ -171,6 +172,53 @@ export function sectionBands(spans: readonly { start_s: number; end_s: number }[
     if (right > x) out.push({ x, w: right - x, index });
   });
   return out;
+}
+
+/**
+ * «Επισήμανση μερών» on the lanes, drawn per frame (never in a tile): a soft tint of each part's colour behind the waveform
+ * (sure, unsure structure), a line on the outer edge (LANE_LINE_PX CSS px where the bass plays, 1 where not) and a tag
+ * («1 Drop») after the bar number where a part starts (its box's strength, its padding in CSS px).
+ */
+export const LANE_TINT_ALPHA = 0.16;
+export const LANE_TINT_UNSURE_ALPHA = 0.08;
+export const LANE_LINE_PX = 2;
+export const LANE_TAG_ALPHA = 0.9;
+export const LANE_TAG_UNSURE_ALPHA = 0.45;
+export const LANE_TAG_PAD_PX = 2;
+
+/** A lane's label at one downbeat: the bar number (`text`, empty for a tag alone) and the part it starts, if tagged. */
+export type LaneBarLabel = { text: string; tag: { text: string; kind: SectionKind } | null };
+
+/**
+ * The label a lane draws at a downbeat, or null for none. «phrase» with blocks: the bar in its phrase block
+ * (`blockBarLabel`: 1 at each block's start, −1, −2 … before the first), shown at 1 and every `every` bars after it, at
+ * every `every` bars before the first block, and on a measured phrase line; nothing left of 0:00. «continuous», or no
+ * blocks: today's rule (bar 1, every `every` bars, measured phrase lines) and text. `tags` (with blocks): a part start at
+ * or after 0:00 gets its part's name as a tag and is labelled even where `every` would skip it; in «continuous» a part
+ * start before bar 1 has its tag alone. `guess` («?») follows the number.
+ */
+export function laneBarLabel(beat: { time: number; downbeat: boolean; bar: number | null }, o: {
+  grid: BeatGrid; pb: PhraseBlocks | null; mode: "phrase" | "continuous"; every: number; trusted: boolean; guess: string; tags: boolean;
+}): LaneBarLabel | null {
+  if (!beat.downbeat) return null;
+  const { grid, pb, every, guess } = o;
+  const phraseLine = o.trusted && grid.phrases != null && isPhraseDownbeat(grid.phrases, beat.time, beat.bar);
+  const tagsOn = o.tags && pb != null && beat.time >= 0;
+  if (o.mode === "phrase" && pb) {
+    if (beat.time < 0) return null;
+    const { n, part } = blockBarLabel(pb, Math.round(beatPosition(grid, beat.time) / 4), "phrase");
+    const tag = tagsOn && part ? { text: part.name, kind: part.kind } : null;
+    const counted = n != null && (n > 0 ? (n - 1) % every === 0 : -n % every === 0);
+    const text = n == null ? "" : `${n < 0 ? `\u2212${-n}` : n}${guess}`;
+    if (!text && !tag) return null;
+    if (!counted && !phraseLine && !tag) return null;
+    return { text, tag };
+  }
+  const part = tagsOn ? blockBarLabel(pb!, Math.round(beatPosition(grid, beat.time) / 4), "continuous").part : null;
+  const tag = part ? { text: part.name, kind: part.kind } : null;
+  const numbered = beat.bar != null && ((beat.bar - 1) % every === 0 || phraseLine);
+  if (!numbered && !tag) return null;
+  return { text: beat.bar != null ? `${beat.bar}${guess}` : "", tag };
 }
 
 /** True when a beat line is drawn in the playhead's own column, so exactly one drawn position per beat counts. */
