@@ -5,7 +5,7 @@ workflow `.github/workflows/projectm-wasm.yml` runs it on a push to the branch `
 `projectm.wasm`, `projectm-4.1.8-source.tar.gz` and `SHA256SUMS`.
 
 - projectM: <https://github.com/projectM-visualizer/projectm>, tag `v4.1.8`, commit
-  `4967dc003e5206d7df3ff447287f7609c47d2343`, unmodified, LGPL-2.1-or-later, with its submodule `vendor/projectm-eval` at
+  `4967dc003e5206d7df3ff447287f7609c47d2343`, LGPL-2.1-or-later (`build.sh` changes one flag in its `CMakeLists.txt`), with its submodule `vendor/projectm-eval` at
   `e8c311e86f4d8c082e96e02b6a33525034eee6d4` (MIT).
 - The wrapper and `build.sh` derive from koel's (<https://github.com/koel/projectm-wasm>, commit
   `e138270f36a5584220248ec9906b7726b79bf513`), LGPL-2.1-only; `COPYING` is the licence text.

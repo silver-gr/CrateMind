@@ -31,25 +31,27 @@ mkdir build/source/projectm-4.1.8-source/cratemind
 cp build.sh projectm_wrapper.cpp COPYING README.md build/source/projectm-4.1.8-source/cratemind/
 tar -czf dist/projectm-4.1.8-source.tar.gz -C build/source projectm-4.1.8-source
 
+# projectM's CMake file asks for Emscripten's JavaScript exceptions, which cannot be mixed with native ones: its two lines
+# (compile and link) take the native flag. This is the only change to projectM, made after its source was packed above.
+[ "$(grep -c '"SHELL:-s NO_DISABLE_EXCEPTION_CATCHING"' build/projectm/CMakeLists.txt)" = 2 ]
+sed -i.orig 's/"SHELL:-s NO_DISABLE_EXCEPTION_CATCHING"/"-fwasm-exceptions"/' build/projectm/CMakeLists.txt
+
 docker run --rm --platform linux/amd64 -u "$(id -u):$(id -g)" -e EM_CACHE=/src/build/em-cache \
   -v "$PWD":/src -w /src "$EMSDK_IMAGE" bash -lc '
   set -euo pipefail
 
-  # Native WebAssembly exceptions, on every object and the link: projectM throws on a preset it cannot compile and
-  # catches that itself; without them each throw aborts the whole module.
-  EH="-fwasm-exceptions"
-
   emcmake cmake -G "Unix Makefiles" -S build/projectm -B build/projectm-build \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX=/src/build/install \
-    -DCMAKE_C_FLAGS="$EH" -DCMAKE_CXX_FLAGS="$EH" \
     -DBUILD_SHARED_LIBS=OFF \
     -DBUILD_TESTING=NO \
     -DENABLE_PLAYLIST=NO
   emmake cmake --build build/projectm-build --parallel
   emmake cmake --install build/projectm-build
 
-  em++ -O3 -std=c++17 $EH projectm_wrapper.cpp \
+  # Native WebAssembly exceptions here too: projectM throws on a preset it cannot compile and catches that itself; without
+  # them on the link each throw aborts the whole module.
+  em++ -O3 -std=c++17 -fwasm-exceptions projectm_wrapper.cpp \
     -Ibuild/install/include \
     build/projectm-build/src/libprojectM/libprojectM-4.a \
     build/projectm-build/vendor/projectm-eval/projectm-eval/libprojectM_eval.a \
