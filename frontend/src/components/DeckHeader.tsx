@@ -1,6 +1,7 @@
-import type { CSSProperties, MutableRefObject, ReactNode, RefObject } from "react";
+import { useMemo, type CSSProperties, type MutableRefObject, type ReactNode, type RefObject } from "react";
 import { Artwork } from "./ui/Artwork";
 import { TrackWaveform } from "./ui/TrackWaveform";
+import type { OverviewPart } from "./ui/SpectralOverview";
 import { CueMarkers } from "./PlayerCues";
 import { SectionStrip, StructureMarkers } from "./StructureMarkers";
 import { FxRackRow } from "./FxRackRow";
@@ -14,6 +15,10 @@ import type { MenuSource } from "../lib/menus/entries";
 import { pickDeck } from "../lib/menus/deckMenu";
 import { cn } from "../lib/cn";
 import { usePref } from "../lib/prefs";
+import { phraseBlocks, partSpans } from "../lib/phraseBlocks";
+import { sectionSpans } from "../lib/sectionSpans";
+import { STRUCTURE_SURE } from "../lib/trackStructure";
+import { useDeckStructure } from "../lib/trackStructureStore";
 import { ArtistLink } from "./ArtistLink";
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${(seconds % 60).toString().padStart(2, "0")}`;
@@ -24,7 +29,8 @@ function elapsed(time: number): string {
 
 /**
  * A deck's overview in the facts row under the waveforms: the whole track, wide and short, for seeking. The played part is
- * dimmed, the pad-cue flags hang from the top edge and the bass ticks stand on the bottom edge. The canvas ignores the
+ * dimmed, the pad-cue flags hang from the top edge and the bass ticks stand on the bottom edge. With «Χρώμα στις μικρές
+ * κυματομορφές» on «Μέρη» each part is drawn in its colour (`SpectralOverview`'s `parts`). The canvas ignores the
  * pointer; the invisible range input on top does the seeking, and the hover («+16 bars») listens on the wrapper.
  */
 export function DeckOverview({ deck, track, time, duration, progress, drawRef, playheadRef, canSeek, onSeek, onCueSeek = onSeek, cues = [], cueSlots, grid = null, className }: {
@@ -48,13 +54,33 @@ export function DeckOverview({ deck, track, time, duration, progress, drawRef, p
   const seekDuration = Number.isFinite(duration) && duration > 0 ? duration : 0;
   const seekReady = canSeek && seekDuration > 0;
   const [sectionsOn] = usePref("waveformSections");
+  const [blocksPref] = usePref("overviewBlocks");
+  const [colourPref] = usePref("overviewColor");
+  // Stored values are read defensively: anything but "frequency" is «Μέρη»; the block row only when exactly on (the panel's
+  // height counts it the same way).
+  const colour = colourPref === "frequency" ? "frequency" : "sections";
+  const blocksOn = blocksPref === true;
+  // The 4 px strip and the ticks standing on it: exactly the old look, only while the parts show nowhere else.
+  const strip = Boolean(sectionsOn) && !blocksOn && colour === "frequency";
+  const structure = useDeckStructure(track.id);
+  // «Μέρη»: the parts on the blocks' bar lines (else the sections as measured), as shares of the width. One array per
+  // (structure, grid, duration, colour), since this re-renders at the deck's timeupdate while it plays.
+  const parts = useMemo((): OverviewPart[] | undefined => {
+    if (colour !== "sections" || !structure) return undefined;
+    const pb = phraseBlocks(structure, grid, seekDuration);
+    const spans = pb ? partSpans(pb, seekDuration) : sectionSpans(structure.sections, seekDuration);
+    const whole = seekDuration > 0 ? seekDuration : spans[spans.length - 1]?.end_s ?? 0;
+    if (!(whole > 0) || spans.length === 0) return undefined;
+    return spans.map(s => ({ start: s.start_s / whole, end: s.end_s / whole, kind: s.kind }));
+  }, [structure, grid, seekDuration, colour]);
+  const unsure = structure != null && structure.quality < STRUCTURE_SURE;
   return (
     // The cue flags' hit area is cut to the top 12 px, so most of this short strip still seeks under them.
     <div data-player-waveform className={cn("relative rounded-[4px] focus-within:ring-1 focus-within:ring-cm-cyan/70 [&_[data-player-cues]]:h-3", className)}>
       <div className="absolute inset-0 overflow-hidden rounded-[4px] bg-cm-contrast/6">
-        <TrackWaveform spectral trackId={track.id} sourceRevision={track.modified_time} progress={progress} drawRef={drawRef} className="absolute inset-0" />
-        {/* «Χρώματα στα μέρη του track»: the parts' strip along the bottom, under the played part's dim. */}
-        {sectionsOn && <SectionStrip trackId={track.id} duration={seekDuration} />}
+        <TrackWaveform spectral trackId={track.id} sourceRevision={track.modified_time} progress={progress} drawRef={drawRef} parts={parts} unsure={unsure} className="absolute inset-0" />
+        {/* «Επισήμανση μερών» with the frequency colours and no block row: the parts' strip along the bottom, under the played part's dim. */}
+        {strip && <SectionStrip trackId={track.id} duration={seekDuration} />}
         {/* The host rAF moves this element; the played part is dimmed by its child, so the dim costs no JS. */}
         <div ref={playheadRef} className="pointer-events-none absolute inset-0 z-10 will-change-transform" style={{ transform: `translateX(${progress * 100}%)` }}>
           <div aria-hidden className="absolute inset-y-0 right-full w-full bg-cm-bg/55" />
@@ -63,7 +89,7 @@ export function DeckOverview({ deck, track, time, duration, progress, drawRef, p
       </div>
       <CueMarkers compact cues={cues} slots={cueSlots} duration={seekDuration} canSeek={seekReady}
         onSeek={positionMs => onCueSeek(positionMs / 1000)} />
-      <StructureMarkers deck={deck} trackId={track.id} duration={seekDuration} canSeek={seekReady} onSeek={onSeek} coloured={sectionsOn} />
+      <StructureMarkers deck={deck} trackId={track.id} duration={seekDuration} canSeek={seekReady} onSeek={onSeek} coloured={strip} />
       <input data-playback-shortcuts type="range" min={0} max={seekDuration} step={0.1}
         value={Number.isFinite(time) ? Math.max(0, Math.min(seekDuration, time)) : 0}
         disabled={!seekReady}

@@ -16,6 +16,10 @@ import type { Track } from "../src/lib/types";
 import { artistLibraryHref } from "../src/components/ArtistLink";
 import { setPurePlaying } from "../src/lib/audio/purePlayState";
 import { PURE_PLAYING_TIP } from "../src/lib/purePlayText";
+import { api } from "../src/lib/api";
+import { DEFAULT_PREFS, setPref } from "../src/lib/prefs";
+import { forgetStructures, peekTrackStructure } from "../src/lib/trackStructureStore";
+import type { TrackStructure } from "../src/lib/trackStructure";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
@@ -195,5 +199,98 @@ describe("the facts live inside the deck", () => {
   test("the controller's telemetry snapshot is not what feeds the row", () => {
     expect(read("../src/components/DeckFacts.tsx")).not.toContain("deckTelemetry");
     expect(read("../src/lib/deckFacts.ts")).not.toContain("deckTelemetry");
+  });
+});
+
+describe("the place in the phrase («14/16 · Drop»)", () => {
+  // The same layout, its first section 3 bars in: bars 0-2 come before the first block. Blocks: intro 13, main 16 + 16,
+  // break 16, main 16 + 16, closing 8 (lib/phraseBlocks.ts).
+  const ID = 9611;
+  const placed: Track = { id: ID, absolute_path: "/synthetic/p.wav", file_name: "p.wav", extension: "wav", title: "Φράσεις", key_text: "8A", missing: false, play_count: 0 };
+  const laid = [{ ...section(3, 13, false) }, ...sections.slice(1)];
+  const structure: TrackStructure = { track_id: ID, version: 4, quality: 0.9, sections: laid, anchors: [16 * bar, 64 * bar], phrases: Array.from({ length: 13 }, (_, i) => i * 8 * bar) };
+  const original = api.getTrackStructure;
+  afterEach(() => {
+    (api as { getTrackStructure: typeof api.getTrackStructure }).getTrackStructure = original;
+    forgetStructures([ID]);
+    setPref("factsPartView", DEFAULT_PREFS.factsPartView);
+    setPref("overviewBlocks", DEFAULT_PREFS.overviewBlocks);
+  });
+  const seed = async () => {
+    (api as { getTrackStructure: typeof api.getTrackStructure }).getTrackStructure = async (id: number) => ({ ...structure, track_id: id });
+    peekTrackStructure(ID);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(peekTrackStructure(ID)).toBeTruthy();
+  };
+  const at = (time: number, props: Partial<Parameters<typeof DeckFacts>[0]> = {}) => renderToString(
+    <DeckFacts deck="A" track={placed} time={time} duration={duration} tempo={150} pitch="0.0%" grid={grid} loop={{ beats: 4, on: false }} keyFormat="camelot" {...props}>
+      <i data-overview />
+    </DeckFacts>).replace(/<!-- -->/g, "");
+  const place = (html: string) => {
+    const start = html.lastIndexOf("<span", html.indexOf("data-facts-place"));
+    return start < 0 || !html.includes("data-facts-place") ? "" : html.slice(start, html.indexOf("</span></span>", start) + 14);
+  };
+
+  test("by default: the bar in the block, the block's length and the part in its colour, with a tooltip", async () => {
+    expect(DEFAULT_PREFS.factsPartView).toBe("phrase");
+    await seed();
+    const html = place(at(20.5 * bar));
+    expect(html).toContain("data-facts-next-part");
+    expect(html.replace(/<[^>]+>/g, "")).toBe("5/16· Κύριο μέρος");
+    expect(html).toContain('data-tip="Bar 5 από 16 της φράσης · Κύριο μέρος · 28 bars ως το Break"');
+    expect(html).toMatch(/data-facts-part-name="true" class="[^"]*@max-\[470px\]\/facts:hidden[^"]*" style="color:var\(--cm-magenta\)"/);
+    expect(html).not.toContain("text-cm-amber");
+    // The countdown's text is not shown beside it.
+    expect(at(20.5 * bar)).not.toContain("bars<span");
+  });
+
+  test("amber in the part's last 8 bars, not at 9", async () => {
+    await seed();
+    expect(place(at(39.5 * bar))).not.toContain("text-cm-amber");
+    const soon = place(at(40.5 * bar));
+    expect(soon.replace(/<[^>]+>/g, "")).toBe("9/16· Κύριο μέρος");
+    expect(soon).toMatch(/text-cm-amber[^>]*>9</);
+    expect(soon).toContain("8 bars ως το Break");
+    expect(place(at(100.5 * bar))).toContain("ως το τέλος");
+  });
+
+  test("before the first block: «−3 · Εισαγωγή», muted, and «Εισαγωγή σε 3 bars»", async () => {
+    await seed();
+    const html = place(at(0.5 * bar));
+    expect(html.replace(/<[^>]+>/g, "")).toBe("−3· Εισαγωγή");
+    expect(html).toContain('data-tip="Εισαγωγή σε 3 bars"');
+    expect(html).not.toContain("var(--cm-chartreuse)");
+    expect(html).toMatch(/text-cm-muted[^>]*>−3</);
+  });
+
+  test("after the last block nothing; with «16 bars → Break» chosen the countdown as before", async () => {
+    await seed();
+    expect(at(104 * bar + 0.1)).not.toContain("data-facts-next-part");
+    setPref("factsPartView", "countdown");
+    const html = at(20.5 * bar);
+    expect(html).not.toContain("data-facts-place");
+    expect(html).toMatch(/data-facts-next-part[^>]*>.*>28<.*bars<span data-facts-part-name="true" class="@max-\[470px\]\/facts:hidden"> → Break<\/span>/);
+    // A stored value that is no choice reads as the phrase view.
+    setPref("factsPartView", "other" as "phrase");
+    expect(at(20.5 * bar)).toContain("data-facts-place");
+  });
+
+  test("without blocks (no structure) the countdown shows in either choice", () => {
+    const phrased: BeatGrid = { ...grid, phrases: [0, 8 * bar, 16 * bar, 24 * bar] };
+    const html = renderToString(<DeckFacts deck="A" track={{ ...placed, id: 9612 }} time={9.5 * bar} duration={duration} tempo={150} pitch="0.0%" grid={phrased} loop={{ beats: 4, on: false }} keyFormat="camelot" />);
+    expect(html).not.toContain("data-facts-place");
+    expect(html.replace(/<!-- -->/g, "")).toContain("> → Φράση</span>");
+  });
+
+  test("the block row follows the overview, only with «Γραμμή φράσεων» exactly on and never in compact", async () => {
+    await seed();
+    const html = at(20.5 * bar);
+    expect(html.indexOf("data-phrase-blocks")).toBeGreaterThan(html.indexOf("data-overview"));
+    expect(html).toMatch(/<button[^>]*data-phrase-block="main"[^>]*data-active=""/);
+    expect(at(20.5 * bar, { compact: true })).not.toContain("data-phrase-blocks");
+    setPref("overviewBlocks", false);
+    expect(at(20.5 * bar)).not.toContain("data-phrase-blocks");
+    setPref("overviewBlocks", "yes" as unknown as boolean);
+    expect(at(20.5 * bar)).not.toContain("data-phrase-blocks");
   });
 });
