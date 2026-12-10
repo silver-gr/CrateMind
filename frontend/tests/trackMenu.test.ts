@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { MenuEntry } from "../src/lib/menus/entries";
 import { MENU_REASONS, selectionMenuEntries, trackLine, trackMenuEntries, type TrackMenuContext } from "../src/lib/menus/trackMenu";
 import { STATUS_LOOK } from "../src/lib/roleLook";
+import { djBulkFields } from "../src/lib/bulkFields";
 import { STATUS_VALUES, type DJSet, type Track } from "../src/lib/types";
 
 const track = (over: Partial<Track> = {}): Track => ({
@@ -253,5 +254,37 @@ describe("selection menu", () => {
   test("the count is formatted in Greek", () => {
     const many = Array.from({ length: 1234 }, (_, i) => track({ id: i + 1 }));
     expect(labels(selectionMenuEntries(many, context()))[0]).toBe("1.234 επιλεγμένα κομμάτια");
+  });
+});
+
+describe("selection menu: «Μαζική επεξεργασία» in the DJ profile", () => {
+  const tracks = [track({ id: 1 }), track({ id: 2 })];
+  const fields = djBulkFields(["goa", "psytrance"]);
+
+  test("a submenu (no «…») of the fields, then «Περισσότερα στη μπάρα»; each value is written at once on the whole selection", () => {
+    const calls: Calls = [];
+    const entries = selectionMenuEntries(tracks, context({ bulkFields: fields, bulkSet: (...args: unknown[]) => { calls.push({ name: "bulkSet", args }); } }, calls));
+    expect(labels(entries)).toContain("Μαζική επεξεργασία");
+    expect(labels(entries)).not.toContain("Μαζική επεξεργασία…");
+    const bulk = sub(entries, "Μαζική επεξεργασία");
+    expect(labels(bulk.entries)).toEqual([
+      "Κατάσταση", "Υποείδος", "Ρόλος στο set", "Ενέργεια", "Σκοτεινότητα", "Μελωδία", "Φωνή", "Ρίσκο για το floor", "—", "Περισσότερα στη μπάρα",
+    ]);
+    select(find(sub(bulk.entries, "Κατάσταση").entries, "Banger"));
+    select(find(sub(bulk.entries, "Ενέργεια").entries, "Ώθηση"));
+    select(find(sub(bulk.entries, "Ρόλος στο set").entries, "Γέφυρα"));
+    select(find(bulk.entries, "Περισσότερα στη μπάρα"));
+    expect(calls).toEqual([
+      { name: "bulkSet", args: [tracks, { personal_status: "weapon" }, "Κατάσταση: Banger"] },
+      { name: "bulkSet", args: [tracks, { energy: 8 }, "Ενέργεια: Ώθηση"] },
+      { name: "bulkSet", args: [tracks, { set_role: "bridge" }, "Ρόλος στο set: Γέφυρα"] },
+      { name: "bulkEdit", args: [] },
+    ]);
+  });
+
+  test("therapy, or a place with no writer, keeps the one item that shows the bar", () => {
+    const set = (...args: unknown[]) => void args;
+    expect(labels(selectionMenuEntries(tracks, context({ profile: "therapy", bulkFields: fields, bulkSet: set })))).toContain("Μαζική επεξεργασία…");
+    expect(labels(selectionMenuEntries(tracks, context()))).toContain("Μαζική επεξεργασία…");
   });
 });

@@ -59,6 +59,9 @@ export interface TrackMenuOptions {
   /** Tracks whose profile or BPM analysis changed from the menu. */
   onChanged?(ids: number[]): void;
   bulkEdit?(): void;
+  /** The DJ profile's bulk fields and their writer: the selection menu's «Μαζική επεξεργασία» submenu. */
+  bulkFields?: TrackMenuContext["bulkFields"];
+  bulkSet?: TrackMenuContext["bulkSet"];
   clearSelection?(): void;
   /** «Αφαίρεση από τη συλλογή…» (lib/useLibraryRemoval.tsx); a place that does not pass it does not offer it. */
   remove?(tracks: Track[]): void;
@@ -174,6 +177,8 @@ export function useTrackMenu(options: TrackMenuOptions): {
         } : undefined,
         copy: text => void copyText(text),
         bulkEdit: o.bulkEdit,
+        bulkFields: o.bulkFields,
+        bulkSet: o.bulkSet,
         exportRekordbox: tracks => void exportForRekordbox({ track_ids: tracks.map(track => track.id) }),
         clearSelection: o.clearSelection,
         remove: inOwnSet ? undefined : o.remove,

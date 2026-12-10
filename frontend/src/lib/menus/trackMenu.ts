@@ -9,6 +9,7 @@ import type { LibraryProfile } from "../prefs";
 import { orderSetTargets } from "../setTargets";
 import { effectiveBpm } from "../tempo";
 import type { DJSet, Track } from "../types";
+import { bulkFieldEntries, type BulkField, type BulkPatch } from "../bulkFields";
 import { SEPARATOR, tidy, type MaybeEntry, type MenuEntry } from "./entries";
 
 /**
@@ -52,6 +53,10 @@ export interface TrackMenuContext {
   reveal?(track: Track): void;
   copy(text: string): void;
   bulkEdit?(): void;
+  /** The DJ profile's bulk fields (lib/bulkFields.ts): with `bulkSet`, «Μαζική επεξεργασία» is a submenu of them. */
+  bulkFields?: readonly BulkField[];
+  /** Writes one field's value on every track of the selection at once; `what` names it for the toast. */
+  bulkSet?(tracks: Track[], patch: BulkPatch, what: string): void;
   /** «Εξαγωγή για Rekordbox (XML)»: a selection's tracks as one playlist. */
   exportRekordbox?(tracks: Track[]): void;
   clearSelection?(): void;
@@ -184,9 +189,29 @@ export function trackMenuEntries(track: Track, ctx: TrackMenuContext, placeItems
   ]);
 }
 
+/**
+ * «Μαζική επεξεργασία»: in the DJ profile a submenu that sets one field on the whole selection at once (the owner,
+ * 2026-12-10), then «Περισσότερα στη μπάρα» for the bar's draft and its «Όλα τα αποτελέσματα»; elsewhere the one item
+ * that shows the bar, as before.
+ */
+function bulkEntry(tracks: Track[], ctx: TrackMenuContext): MaybeEntry {
+  const { bulkEdit, bulkSet, bulkFields } = ctx;
+  if (ctx.profile !== "dj" || !bulkSet || !bulkFields?.length) {
+    return bulkEdit && { type: "item", icon: Layers, label: "Μαζική επεξεργασία…", onSelect: bulkEdit };
+  }
+  return {
+    type: "sub", icon: Layers, label: "Μαζική επεξεργασία",
+    entries: tidy([
+      ...bulkFieldEntries(bulkFields, (field, option) => bulkSet(tracks, { [field.key]: option.value }, `${field.label}: ${option.label}`)),
+      SEPARATOR,
+      bulkEdit && { type: "item", icon: SlidersHorizontal, label: "Περισσότερα στη μπάρα", onSelect: bulkEdit },
+    ]),
+  };
+}
+
 /** Right-click on a checked row while two or more are checked: the menu acts on all of them, in table order. */
 export function selectionMenuEntries(tracks: Track[], ctx: TrackMenuContext): MenuEntry[] {
-  const { analyze, automix, bpmMany, bulkEdit, clearSelection, exportRekordbox, prep, remove } = ctx;
+  const { analyze, automix, bpmMany, clearSelection, exportRekordbox, prep, remove } = ctx;
   const withBpm = tracks.some(track => effectiveBpm(track) != null);
   const byHand = tracks.some(track => !!track.bpm_consensus_sources?.startsWith("manual:"));
   return tidy([
@@ -194,7 +219,7 @@ export function selectionMenuEntries(tracks: Track[], ctx: TrackMenuContext): Me
     ownSetEntry(tracks, ctx),
     setsEntry(tracks, ctx),
     SEPARATOR,
-    bulkEdit && { type: "item", icon: Layers, label: "Μαζική επεξεργασία…", onSelect: bulkEdit },
+    bulkEntry(tracks, ctx),
     bpmMany && {
       type: "sub", icon: Gauge, label: "BPM",
       entries: tidy([
