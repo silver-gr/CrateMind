@@ -411,7 +411,7 @@ export const api = {
     req<Job>("/scan/analyze", { method: "POST", body: JSON.stringify(analyzeRequestBody(opts)) }),
   stopAnalyze: (jobId: number) => req<Job>(`/scan/analyze/${jobId}/stop`, { method: "POST", body: "{}" }),
   stopScan: (jobId: number) => req<Job>(`/scan/${jobId}/stop`, { method: "POST", body: "{}" }),
-  /** Tracks that wait for work «BPM + Key · μόνο νέα» would do: a count, read once per Library visit. */
+  /** Tracks that wait for work «Ανάλυση · μόνο νέα» would do: a count, read once per Library visit. */
   analysisPending: () => req<{ new: number; outdated: number }>("/scan/analysis-pending"),
   analyzeDryRun: (opts: { tempoRange: TempoRangeKey; trackIds?: number[]; query?: string }) =>
     req<{ matched: number }>("/scan/analyze", {

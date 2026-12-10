@@ -430,7 +430,7 @@ describe("the step's screens", () => {
     expect(html).toContain("Μετά η ανάλυση.");
     expect(html).toContain("Σε μεγάλη συλλογή κρατά ώρες");
     expect(html).toContain("Δεν χρειάζεται να περιμένεις.");
-    expect(html).toContain("«BPM + Key · μόνο νέα»");
+    expect(html).toContain("«Ανάλυση · μόνο νέα»");
     // A quit during the walk leaves files outside: the panel says how the rest come in.
     expect(html).toContain("τα υπόλοιπα του φακέλου μπαίνουν με το «Έλεγχος αλλαγών»");
     expect(html).toContain('href="/settings?section=scan"');
@@ -446,7 +446,7 @@ describe("the step's screens", () => {
   });
 
   test("the two buttons the panel names exist in Settings", () => {
-    expect(read("pages/Settings.tsx")).toContain("BPM + Key · μόνο νέα");
+    expect(read("pages/Settings.tsx")).toContain("Ανάλυση · μόνο νέα");
     expect(read("pages/Settings.tsx")).toContain('"Έλεγχος αλλαγών"');
   });
 

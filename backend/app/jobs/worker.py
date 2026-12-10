@@ -445,7 +445,7 @@ def _analyze_scan_additions(job_id: int, track_ids: list[int], tempo_range: str 
 SCAN_STOPPED = "Διακόπηκε η σάρωση"  # the frontend reads a message that starts with «Διακόπηκε» as a stopped job
 
 
-_RESUME = "Ό,τι έμεινε από την ανάλυση το συμπληρώνει το «BPM + Key · μόνο νέα»"
+_RESUME = "Ό,τι έμεινε από την ανάλυση το συμπληρώνει η «Ανάλυση · μόνο νέα»"
 
 
 def _stopped_in_analysis(job: Job) -> str:
@@ -473,7 +473,7 @@ def _away_note(result: dict) -> str:
     away = sorted((result.get("unreachable") or {}).items(), key=lambda item: -item[1])
     parts = [f"; {folder}: ο φάκελος δεν είναι διαθέσιμος και "
              + ("1 κομμάτι έμεινε" if count == 1 else f"{count} κομμάτια έμειναν")
-             + " χωρίς ανάλυση (σύνδεσε τον δίσκο και τρέξε «BPM + Key · μόνο νέα»)" for folder, count in away[:3]]
+             + " χωρίς ανάλυση (σύνδεσε τον δίσκο και τρέξε «Ανάλυση · μόνο νέα»)" for folder, count in away[:3]]
     if len(away) > 3:
         left = sum(count for _folder, count in away[3:])
         parts.append(f"; άλλοι {len(away) - 3} φάκελοι δεν είναι διαθέσιμοι ({left} κομμάτια χωρίς ανάλυση)")
@@ -799,8 +799,8 @@ def _monitor_analyze_process(process: mp.Process, job_id: int, engine: Engine, r
                 if job is not None and job.status in {"pending", "running"}:
                     _finish(session, job, "done", stopped_message(job))
         # «Μόνο νέα» skips tracks analysed before, so a scoped job resumes only by re-running it.
-        resume = "ξανάτρεξε «Ανάλυση BPM» στην ίδια επιλογή ή crate" if scoped else "συνέχισε με «BPM + Key · Μόνο νέα»"
-        _worker_failed(job_id, f"Η ανάλυση BPM/key σταμάτησε πριν ολοκληρωθεί (κωδικός {exit_code}). Όσα αποθηκεύτηκαν διατηρούνται· {resume}.", engine=engine)
+        resume = "ξανάτρεξε «Ανάλυση» στην ίδια επιλογή ή crate" if scoped else "συνέχισε με «Ανάλυση · μόνο νέα»"
+        _worker_failed(job_id, f"Η ανάλυση σταμάτησε πριν ολοκληρωθεί (κωδικός {exit_code}). Όσα αποθηκεύτηκαν διατηρούνται· {resume}.", engine=engine)
     finally:
         with _ANALYSIS_LOCK:  # released only now, so orphan recovery never overwrites the final state
             if _analysis_process is process:

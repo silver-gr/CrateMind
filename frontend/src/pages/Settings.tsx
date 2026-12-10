@@ -832,7 +832,7 @@ export default function Settings() {
                 ) : (
                   <SettingRow
                     label="Εύρος BPM ανάλυσης"
-                    help="Ισχύει για νέες αναλύσεις. Για κομμάτια που έχουν ήδη αναλυθεί, χρησιμοποίησε «Ανάλυση BPM» σε επιλογή ή crate."
+                    help="Ισχύει για νέες αναλύσεις. Για κομμάτια που έχουν ήδη αναλυθεί, χρησιμοποίησε «Ανάλυση» σε επιλογή ή crate."
                   >
                     <Select value={isDjRangeKey(djTempoRange) ? djTempoRange : DEFAULT_DJ_RANGE} onValueChange={value => setDjTempoRange(value as DjRangeKey)}>
                       <SelectTrigger size="sm" className="w-[210px] max-w-full text-xs" aria-label="Εύρος BPM ανάλυσης">
@@ -852,7 +852,7 @@ export default function Settings() {
                 >
                   <SpecularButton onClick={() => runAnalyze(false)} disabled={busy || !hasFfmpeg} size="sm">
                     {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <AudioWaveform className="h-3.5 w-3.5" />}
-                    BPM + Key · μόνο νέα
+                    Ανάλυση · μόνο νέα
                   </SpecularButton>
                   <ReanalyzeButton disabled={busy || !hasFfmpeg} onConfirm={() => runAnalyze(true)} />
                 </SettingRow>

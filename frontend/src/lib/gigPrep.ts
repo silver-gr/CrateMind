@@ -59,7 +59,7 @@ export const keyUncertain = (key: string) => ({
   hint: "Οι αναλύσεις διαφωνούν ή δεν είναι σίγουρες για το key. Άκουσέ το και διάλεξε το σωστό με το μολύβι δίπλα στο key.",
 });
 export const CUES_MISSING = { text: "Χωρίς cue", hint: "Το κομμάτι δεν έχει κανένα cue. Φόρτωσέ το σε deck και βάλε ένα στα pads." };
-export const LOUDNESS_MISSING = { text: "Χωρίς μέτρηση LUFS", hint: "Η ένταση του κομματιού δεν έχει μετρηθεί, οπότε το Auto Gain δεν ξέρει πόσο να το διορθώσει. Τρέξε «BPM + Key · μόνο νέα»." };
+export const LOUDNESS_MISSING = { text: "Χωρίς μέτρηση LUFS", hint: "Η ένταση του κομματιού δεν έχει μετρηθεί, οπότε το Auto Gain δεν ξέρει πόσο να το διορθώσει. Τρέξε «Ανάλυση · μόνο νέα»." };
 export const MIX_UNMEASURED = "Δεν έχει αναλυθεί";
 export const MIX_UNKNOWN = "Mix: άγνωστο";
 const STATUS_HINT = "Η κατάσταση του κομματιού λέει να μην παιχτεί. Άλλαξέ την στην κάρτα του κομματιού, ή βγάλ' το από το set.";

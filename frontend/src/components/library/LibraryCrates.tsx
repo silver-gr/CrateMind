@@ -69,7 +69,7 @@ export default function LibraryCrates({
   const [editName, setEditName] = useState("");
   const [editQuery, setEditQuery] = useState("");
 
-  // «Ανάλυση BPM» on one crate
+  // «Ανάλυση» on one crate
   const [analyzeTarget, setAnalyzeTarget] = useState<SavedSearch | null>(null);
   // The dialog stays mounted once opened: hiding it mid-job only hides it, and reopening shows the job.
   const [analyzeOpen, setAnalyzeOpen] = useState(false);
@@ -437,11 +437,11 @@ function CrateCard({ s, onOpen, onPin, mainCrateId, onToggleMain, onEdit, onAnal
         </button>
         </Tip>
         {onAnalyze && (
-          <Tip text="Ανάλυση BPM">
+          <Tip text="Ανάλυση">
           <button
             type="button"
             onClick={onAnalyze}
-            aria-label={`Ανάλυση BPM για ${s.name}`}
+            aria-label={`Ανάλυση για ${s.name}`}
             className="relative flex size-8 items-center justify-center rounded-lg transition-[background-color,color,scale] duration-150 motion-safe:active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 after:absolute after:-inset-1.5 text-cm-faint hover:bg-cm-contrast/8 hover:text-cm-text focus-visible:ring-cm-cyan/60"
           >
             <AudioWaveform className="size-4" />

@@ -96,6 +96,7 @@ The fourth release candidate for 1.0, and by far the largest: 46 additions built
 - **Energy, darkness and melody as bands in the table** — in the DJ profile the three columns light their bands, as the rating controls do, with no 1–10 number, and share one width; «Ρυθμίσεις» › «Εμφάνιση» › «Πίνακας των Αρχείων» brings the bar with the number back. Therapy keeps the bar.
 - **Text size and row height for the Library's table** — «Μέγεθος γραμμάτων» («Μικρά», «Κανονικά», «Μεγάλα», «Πολύ μεγάλα») and «Ύψος γραμμών» («Πυκνές», «Κανονικές», «Άνετες») in «Ρυθμίσεις» › «Εμφάνιση» › «Πίνακας των Αρχείων» and behind a button in the Library tools; larger text raises a row as far as the title and the artist need. «Κανονικά» and «Κανονικές» are the table as before.
 - **«Χτίσιμο set» without «Υποψήφια tracks»** — the left panel with its search is gone; tracks reach the set from «Αρχεία» (right-click › «Προσθήκη σε set»), from «Επόμενα προτεινόμενα» and from the controller. «Εστίαση στο set» now hides the right panel and the navigation bar.
+- **«Ανάλυση» everywhere** — the analysis does more than BPM and key now (beat grid, structure, file quality, fingerprints, LUFS), so its button is «Ανάλυση · μόνο νέα» (was «BPM + Key · μόνο νέα»), the track, selection and crate menus say «Ανάλυση» (was «Ανάλυση BPM…»), the bulk bar «Ανάλυση tracks», and the top bar's chip and the job messages say «ανάλυση» alone.
 
 ### Fixed
 

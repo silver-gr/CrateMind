@@ -44,7 +44,7 @@ describe("track menu", () => {
     expect(labels(trackMenuEntries(track(), context()))).toEqual([
       "Αναπαραγωγή", "Φόρτωση στο Deck A", "Φόρτωση στο Deck B",
       "—", "Προσθήκη στο «Open»", "Προσθήκη σε set",
-      "—", "Επεξεργασία προφίλ", "Κατάσταση", "BPM", "Ανάλυση BPM…",
+      "—", "Επεξεργασία προφίλ", "Κατάσταση", "BPM", "Ανάλυση",
       "—", "Προτάσεις από εδώ", "Tracks του καλλιτέχνη", "Εμφάνιση στον φάκελο", "Αντιγραφή",
     ]);
   });
@@ -222,7 +222,7 @@ describe("selection menu", () => {
   test("the count, then the set, bulk, copy and clear groups", () => {
     expect(labels(selectionMenuEntries(tracks, context()))).toEqual([
       "2 επιλεγμένα κομμάτια", "Προσθήκη στο «Open»", "Προσθήκη σε set",
-      "—", "Μαζική επεξεργασία…", "Ανάλυση BPM…",
+      "—", "Μαζική επεξεργασία…", "Ανάλυση",
       "—", "Αντιγραφή λίστας",
       "—", "Καθαρισμός επιλογής",
     ]);
@@ -233,7 +233,7 @@ describe("selection menu", () => {
     const entries = selectionMenuEntries(tracks, context({}, calls));
     select(find(entries, "Προσθήκη στο «Open»"));
     select(find(sub(entries, "Προσθήκη σε set").entries, "Newest"));
-    select(find(entries, "Ανάλυση BPM…"));
+    select(find(entries, "Ανάλυση"));
     select(find(entries, "Αντιγραφή λίστας"));
     expect(calls).toEqual([
       { name: "addToOwnSet", args: [tracks] },
@@ -245,7 +245,7 @@ describe("selection menu", () => {
 
   test("without analysis or a bulk editor those items are hidden, and no active set disables the own-set item", () => {
     const entries = selectionMenuEntries(tracks, context({ analyze: undefined, bulkEdit: undefined, ownSetTitle: null }));
-    expect(labels(entries)).not.toContain("Ανάλυση BPM…");
+    expect(labels(entries)).not.toContain("Ανάλυση");
     expect(labels(entries)).not.toContain("Μαζική επεξεργασία…");
     expect(state(find(entries, "Προσθήκη στο ενεργό set"))).toEqual({ disabled: true, reason: MENU_REASONS.noActiveSet });
   });

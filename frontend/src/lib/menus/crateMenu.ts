@@ -28,7 +28,7 @@ export function crateMenuEntries(crate: SavedSearch, ctx: CrateMenuContext): Men
     { type: "check", label: "Κύριο crate", checked: ctx.mainCrateId === crate.id, onSelect: () => ctx.toggleMain(crate) },
     SEPARATOR,
     edit && { type: "item", icon: Wrench, label: "Επεξεργασία…", onSelect: () => edit(crate) },
-    analyze && { type: "item", icon: Activity, label: "Ανάλυση BPM…", onSelect: () => analyze(crate) },
+    analyze && { type: "item", icon: Activity, label: "Ανάλυση", onSelect: () => analyze(crate) },
     exportRekordbox && { type: "item", icon: Download, label: REKORDBOX_ITEM, onSelect: () => exportRekordbox(crate) },
     SEPARATOR,
     { type: "item", icon: Trash2, label: "Διαγραφή crate…", danger: true, onSelect: () => ctx.remove(crate) },

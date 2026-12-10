@@ -132,7 +132,7 @@ export const scanForNewMusic = () =>
   }),
     "Η σάρωση ξεκίνησε. Η πρόοδός της φαίνεται στην επάνω μπάρα.");
 
-/** «BPM + Key · μόνο νέα», as the button in Settings starts it. */
+/** «Ανάλυση · μόνο νέα», as the button in Settings starts it. */
 export const analyzeWaiting = () =>
   start(() => api.startAnalyze({ force: false, tempoRange: activeTempoRange(), rootRanges: activeRootRanges() }),
     "Η ανάλυση ξεκίνησε. Η πρόοδός της φαίνεται στην επάνω μπάρα.");
@@ -157,7 +157,7 @@ export async function analyzeLoadedTrack(trackId: number): Promise<StartResult> 
 
 export type AnalysisPending = { new: number; outdated: number };
 
-/** One calm sentence for the tracks «BPM + Key · μόνο νέα» would take; null when none waits. */
+/** One calm sentence for the tracks «Ανάλυση · μόνο νέα» would take; null when none waits. */
 export function waitingText({ new: fresh, outdated }: AnalysisPending): string | null {
   const count = (n: number) => n.toLocaleString("el-GR");
   const news = fresh === 1 ? "1 νέο κομμάτι" : `${count(fresh)} νέα κομμάτια`;

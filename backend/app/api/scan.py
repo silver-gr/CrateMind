@@ -86,7 +86,7 @@ def _launch_analyze(session: Session, plan: dict, force: bool, limit: int | None
     if not started:
         Path(plan_path).unlink(missing_ok=True)
         job.status = "error"
-        job.error = "Μια ανάλυση BPM/key εκτελείται ήδη."
+        job.error = "Μια ανάλυση εκτελείται ήδη."
         session.add(job)
         session.commit()
         raise HTTPException(409, job.error)
@@ -187,7 +187,7 @@ def stop_scan(job_id: int, session: Session = Depends(get_session)):
 
 @router.get("/analysis-pending")
 def analysis_pending_count(session: Session = Depends(get_session)):
-    """How many tracks wait for work «BPM + Key · μόνο νέα» would do (services/analysis_pending.py): a count, read-only."""
+    """How many tracks wait for work «Ανάλυση · μόνο νέα» would do (services/analysis_pending.py): a count, read-only."""
     return analysis_pending.pending(session)
 
 

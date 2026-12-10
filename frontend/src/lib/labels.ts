@@ -137,7 +137,7 @@ const JOB_KIND_LABELS: Record<string, string> = {
   names: "Καθαρισμός ονομάτων",
   fingerprint: "Fingerprint",
   duplicate_scan: "Διπλότυπα",
-  analyze: "Ανάλυση BPM + key",
+  analyze: "Ανάλυση",
   artist_enrich: "Εμπλουτισμός καλλιτεχνών",
   djay_import: "Import beatgrid djay",
 };
@@ -455,7 +455,7 @@ export function translateJobMessage(message: string): string {
     .replace(/, merged moved (\d+)/i, ", Συγχωνεύτηκαν μετακινημένα: $1")
     .replace(/, analyzed (\d+), analysis failed (\d+)/i, ", Αναλύθηκαν: $1, Αποτυχίες ανάλυσης: $2")
     .replace(/new-track analysis failed/i, "η ανάλυση νέων κομματιών απέτυχε")
-    .replace(/^analyzing (\d+) new tracks$/i, "Ανάλυση BPM και key για $1 νέα tracks")
+    .replace(/^analyzing (\d+) new tracks$/i, "Ανάλυση $1 νέων tracks")
     .replace(/^fingerprinting (\d+) new tracks$/i, "Fingerprints για $1 νέα tracks")
     .replace(/^analyzed (\d+), failed (\d+), essentia (\d+), validation failed (\d+)$/i, "Αναλύθηκαν: $1, Απέτυχαν: $2, Essentia: $3, Αποτυχίες validation: $4")
     .replace(/^fingerprinted (\d+)$/i, "Δημιουργήθηκαν fingerprints για $1 κομμάτια")

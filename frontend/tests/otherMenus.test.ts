@@ -88,7 +88,7 @@ describe("crate menu", () => {
 
   test("the Crates tab shows every item; delete is last and rose", () => {
     expect(labels(crateMenuEntries(crate(), ctx()))).toEqual([
-      "Άνοιγμα", "Καρφίτσωμα", "Κύριο crate", "—", "Επεξεργασία…", "Ανάλυση BPM…", "—", "Διαγραφή crate…",
+      "Άνοιγμα", "Καρφίτσωμα", "Κύριο crate", "—", "Επεξεργασία…", "Ανάλυση", "—", "Διαγραφή crate…",
     ]);
     expect(find(crateMenuEntries(crate(), ctx()), "Διαγραφή crate…")).toMatchObject({ danger: true });
   });

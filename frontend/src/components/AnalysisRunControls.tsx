@@ -53,7 +53,7 @@ export function ReanalyzeButton({ disabled, onConfirm }: { disabled: boolean; on
             </li>
             <li>Όσα έχεις ορίσει εσύ μένουν όπως είναι: το BPM που διόρθωσες με το χέρι, τα cues, τα sets και τα tags.</li>
             <li>Μερικά κομμάτια μπορεί να βγουν με άλλο BPM, συνήθως διπλάσιο. Το διορθώνεις με «×½».</li>
-            <li>Αν απλώς πρόσθεσες μουσική, αρκεί το «BPM + Key · μόνο νέα».</li>
+            <li>Αν απλώς πρόσθεσες μουσική, αρκεί το «Ανάλυση · μόνο νέα».</li>
             <li>Ο δίσκος με τη μουσική πρέπει να μείνει συνδεδεμένος μέχρι να τελειώσει.</li>
           </ul>
           <DialogFooter>
@@ -129,7 +129,7 @@ export function ScanStopRow({ job }: { job: Job | null }) {
   return (
     <SettingRow
       label={<span className="inline-flex items-center gap-2"><StatusMark status="running" progress={walking ? null : jobShare(job)} srText="" />Σάρωση σε εξέλιξη</span>}
-      help={`${scanProgressText(job, timeLeftText(jobSecondsLeft(job.id)))} Η «Διακοπή» κρατά όσα διαβάστηκαν και αναλύθηκαν ως τώρα· κανένα κομμάτι δεν σημειώνεται ότι λείπει από σάρωση που δεν τελείωσε, και τα υπόλοιπα τα παίρνει η επόμενη σάρωση ή το «BPM + Key · μόνο νέα».`}
+      help={`${scanProgressText(job, timeLeftText(jobSecondsLeft(job.id)))} Η «Διακοπή» κρατά όσα διαβάστηκαν και αναλύθηκαν ως τώρα· κανένα κομμάτι δεν σημειώνεται ότι λείπει από σάρωση που δεν τελείωσε, και τα υπόλοιπα τα παίρνει η επόμενη σάρωση ή το «Ανάλυση · μόνο νέα».`}
     >
       <Button variant="outline" size="sm" disabled={stopping === job.id} onClick={stop}>
         {stopping === job.id ? <><Loader2 className="h-3.5 w-3.5 animate-spin" />Σταματά…</> : "Διακοπή"}

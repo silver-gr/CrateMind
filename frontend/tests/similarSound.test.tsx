@@ -30,7 +30,7 @@ test("an empty answer says why, in Greek", () => {
   expect(emptySimilarText({ ...base, measured: true, library_measured: 40, items: [{
     track_id: 2, similarity: 0.9, percentile: 99, timbre: 99, groove: 80 }] })).toBeNull();
   for (const text of [emptySimilarText(base), emptySimilarText({ ...base, library_measured: 40 })]) {
-    expect(text?.body).toContain("«BPM + Key · μόνο νέα»");
+    expect(text?.body).toContain("«Ανάλυση · μόνο νέα»");
   }
   // Measured with nothing to measure: no run changes it, so it never sends the DJ to run the analysis again.
   const silent = emptySimilarText({ ...base, unmeasurable: true, library_measured: 40 });

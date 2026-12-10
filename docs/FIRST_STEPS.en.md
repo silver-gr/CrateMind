@@ -33,7 +33,7 @@ You don't have to wait: tracks appear in «Αρχεία» as the scan goes on, a
 Later on:
 
 - **New music:** in «Αρχεία», the tools button at the bottom right («Εργαλεία συλλογής», Collection tools) has «Σάρωση για νέα μουσική» (Scan for new music). It finds new, changed and moved files and analyses the new ones. «Έλεγχος αλλαγών» (Check for changes) in Settings › «Συλλογή» › «Σάρωση» does the same.
-- **Analysis left half-way:** Settings › «Ανάλυση» › «BPM + Key · μόνο νέα» (BPM + Key · new only).
+- **Analysis left half-way:** Settings › «Ανάλυση» › «Ανάλυση · μόνο νέα» (BPM + Key · new only).
 - **A subfolder you don't want in the collection** (e.g. downloads, samples): Settings › «Συλλογή», under the music folder, «Παράλειψη υποφακέλου…» (Skip subfolder…). The scan no longer goes in there. Whatever is already in the collection stays; it leaves through «Αφαίρεση από τη συλλογή» (Remove from collection).
 - **Wrong BPM:** right-click the track › «BPM» › «Μισό BPM (×½)» (Half BPM) or «Διπλό BPM (×2)» (Double BPM). For another value, press the pencil next to the BPM in the «Track» tab (it shows when the pointer is over the BPM) and type the number. «Επαναφορά αυτόματου BPM» (Reset automatic BPM) turns it back.
 - **Key:** if the file has a key in its tags, that is what shows. Otherwise CrateMind shows its own, or the one that two of CrateMind, djay and Traktor agree on, if you have imported theirs (Settings › «Ανάλυση»). A «?» next to the key means it is not certain. If the key is wrong, press the pencil next to it in the «Track» tab (it shows when the pointer is over the key) and pick it on the wheel: your own key counts above all the others, and «Επαναφορά key» (Reset key) removes it.

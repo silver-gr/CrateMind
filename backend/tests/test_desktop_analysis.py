@@ -68,7 +68,7 @@ def test_desktop_analyze_route_reports_busy_in_greek(db, monkeypatch):
     with TestClient(create_app(RuntimeProfile.DESKTOP_CORE)) as client:
         response = client.post("/api/scan/analyze", json={})
         assert response.status_code == 409
-        assert response.json()["detail"] == "Μια ανάλυση BPM/key εκτελείται ήδη."
+        assert response.json()["detail"] == "Μια ανάλυση εκτελείται ήδη."
         active = worker.create_job(db, "scan")  # another job is active
         response = client.post("/api/scan/analyze", json={})
         assert response.status_code == 409
@@ -179,7 +179,7 @@ def test_analysis_child_crash_records_greek_error(db):
     db.expire_all()
     refreshed = db.get(Job, job.id)
     assert refreshed.status == "error"
-    assert refreshed.error == "Η ανάλυση BPM/key σταμάτησε πριν ολοκληρωθεί (κωδικός -11). Όσα αποθηκεύτηκαν διατηρούνται· συνέχισε με «BPM + Key · Μόνο νέα»."
+    assert refreshed.error == "Η ανάλυση σταμάτησε πριν ολοκληρωθεί (κωδικός -11). Όσα αποθηκεύτηκαν διατηρούνται· συνέχισε με «BPM + Key · Μόνο νέα»."
 
 
 def test_scoped_analysis_crash_says_to_rerun_the_scope(db):
@@ -194,7 +194,7 @@ def test_scoped_analysis_crash_says_to_rerun_the_scope(db):
     refreshed = db.get(Job, job.id)
     assert refreshed.status == "error"
     assert "Μόνο νέα" not in refreshed.error
-    assert refreshed.error.endswith("ξανάτρεξε «Ανάλυση BPM» στην ίδια επιλογή ή crate.")
+    assert refreshed.error.endswith("ξανάτρεξε «Ανάλυση» στην ίδια επιλογή ή crate.")
 
 
 def test_stop_analysis_processes_waits_for_the_job_to_release_its_reservation(monkeypatch):

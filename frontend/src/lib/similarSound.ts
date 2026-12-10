@@ -60,7 +60,7 @@ export function closenessText(percentile: number): string {
 /** What the panel says when it has no rows; null when it has rows to show. */
 export function emptySimilarText(result: SimilarSoundResult): { title: string; body: string } | null {
   if (result.items.length > 0) return null;
-  const run = "Τρέξε «BPM + Key · μόνο νέα» στις Ρυθμίσεις › «Ανάλυση»: μετράει και τον ήχο.";
+  const run = "Τρέξε «Ανάλυση · μόνο νέα» στις Ρυθμίσεις › «Ανάλυση»: μετράει και τον ήχο.";
   if (result.unmeasurable) {
     return { title: "Ο ήχος αυτού του κομματιού δεν μετριέται", body: "Το αρχείο είναι σιωπηλό ή πολύ σύντομο, οπότε δεν έχει ήχο για σύγκριση." };
   }

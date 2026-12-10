@@ -278,7 +278,7 @@ export function ScanProgress({ autoStart, running }: { autoStart: boolean; runni
           Άφησε το CrateMind ανοιχτό μέχρι να τελειώσει. Αν το κλείσεις νωρίτερα, όσα κομμάτια βρέθηκαν μένουν στη
           συλλογή: τα υπόλοιπα του φακέλου μπαίνουν με το «Έλεγχος αλλαγών» στις{" "}
           <SettingsLink to="/settings?section=scan" className="text-cm-cyan hover:underline">Ρυθμίσεις › «Συλλογή»</SettingsLink>{" "}
-          και η ανάλυση συνεχίζεται από Ρυθμίσεις › «Ανάλυση» › «BPM + Key · μόνο νέα». Την πρόοδο τη βλέπεις και στις{" "}
+          και η ανάλυση συνεχίζεται από Ρυθμίσεις › «Ανάλυση» › «Ανάλυση · μόνο νέα». Την πρόοδο τη βλέπεις και στις{" "}
           <SettingsLink to="/settings?section=status" className="text-cm-cyan hover:underline">Ρυθμίσεις › «Σύστημα»</SettingsLink>.
         </p>
         <p className="flex items-center gap-1.5 text-xs text-cm-muted">

@@ -58,8 +58,8 @@ export function analysisState(job: Pick<Job, "kind" | "status" | "processed" | "
 /** The chip's visible text after «Ανάλυση», and its tooltip. */
 export function analysisChipText({ percent, waiting, left }: AnalysisState): { value: string; label: string } {
   return waiting
-    ? { value: `${percent}% · παύση`, label: `Η ανάλυση BPM και key περιμένει όσο παίζουν τα decks (${percent}%). Συνεχίζει μόλις σταματήσουν. Άνοιγμα της ανάλυσης στις Ρυθμίσεις` }
-    : { value: `${percent}%`, label: `Ανάλυση BPM και key σε εξέλιξη: ${percent}%${left ? `, ${left}` : ""}. Άνοιγμα της ανάλυσης στις Ρυθμίσεις` };
+    ? { value: `${percent}% · παύση`, label: `Η ανάλυση περιμένει όσο παίζουν τα decks (${percent}%). Συνεχίζει μόλις σταματήσουν. Άνοιγμα της ανάλυσης στις Ρυθμίσεις` }
+    : { value: `${percent}%`, label: `Ανάλυση σε εξέλιξη: ${percent}%${left ? `, ${left}` : ""}. Άνοιγμα της ανάλυσης στις Ρυθμίσεις` };
 }
 
 /**

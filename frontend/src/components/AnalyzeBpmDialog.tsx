@@ -29,7 +29,7 @@ export function jobProgressText(job: Job, matched?: number | null): string {
 }
 
 /**
- * «Ανάλυση BPM» on a selection, a search or a crate: confirms the server's
+ * «Ανάλυση» on a selection, a search or a crate: confirms the server's
  * dry-run count, starts a scoped (primary-only) analysis with the chosen
  * window, follows it to the end, then reloads the caller's rows. Closing the
  * dialog while the job runs only hides it: the job is followed to the end anyway.
@@ -117,7 +117,7 @@ export function AnalyzeBpmDialog({
     <Dialog open={open} onOpenChange={close}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Ανάλυση BPM</DialogTitle>
+          <DialogTitle>Ανάλυση</DialogTitle>
           <DialogDescription>
             {countError
               || (matched === null

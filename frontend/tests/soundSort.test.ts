@@ -38,9 +38,9 @@ describe("unsortableText", () => {
   test("a missing file", () => {
     expect(unsortableText(answer({ missing: true }))!.title).toBe("Το αρχείο αυτού του κομματιού λείπει");
   });
-  test("not measured yet names «BPM + Key · μόνο νέα»", () => {
-    expect(unsortableText(answer({}))!.body).toContain("BPM + Key · μόνο νέα");
-    expect(unsortableText(answer({ library_measured: 1 }))!.body).toContain("BPM + Key · μόνο νέα");
+  test("not measured yet names «Ανάλυση · μόνο νέα»", () => {
+    expect(unsortableText(answer({}))!.body).toContain("Ανάλυση · μόνο νέα");
+    expect(unsortableText(answer({ library_measured: 1 }))!.body).toContain("Ανάλυση · μόνο νέα");
   });
 });
 

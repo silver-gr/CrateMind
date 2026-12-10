@@ -213,7 +213,7 @@ export default function PhraseFinder({ rows, rowsLoading, onQuery, onOpenTrack }
               {!shown ? <LoadingLine label="Φόρτωση δομής…" className="py-6" />
                 : !shown.structure ? (
                   <EmptyState icon={AudioWaveform} title="Χωρίς δομή">
-                    Είτε δεν έχει μετρηθεί ακόμα (τρέξε «BPM + Key · μόνο νέα» στις Ρυθμίσεις), είτε το μπάσο του δεν ξεχωρίζει καθαρά σε μέρη, είτε δεν έχει βέβαιο beatgrid.
+                    Είτε δεν έχει μετρηθεί ακόμα (τρέξε «Ανάλυση · μόνο νέα» στις Ρυθμίσεις), είτε το μπάσο του δεν ξεχωρίζει καθαρά σε μέρη, είτε δεν έχει βέβαιο beatgrid.
                   </EmptyState>
                 ) : (
                   <>

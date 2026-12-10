@@ -120,14 +120,14 @@ export function familiesNotice(data: SoundFamiliesResult): { title: string; body
   if (data.families.length) return null;
   if (data.measured === 0) {
     return { title: "Ο ήχος των κομματιών δεν έχει μετρηθεί ακόμη",
-      body: "Οι οικογένειες βγαίνουν από την ανάλυση ήχου. Τρέξε «BPM + Key · μόνο νέα» στις Ρυθμίσεις › «Ανάλυση»: μετρά τον ήχο κάθε κομματιού και μετά τα ομαδοποιεί." };
+      body: "Οι οικογένειες βγαίνουν από την ανάλυση ήχου. Τρέξε «Ανάλυση · μόνο νέα» στις Ρυθμίσεις › «Ανάλυση»: μετρά τον ήχο κάθε κομματιού και μετά τα ομαδοποιεί." };
   }
   if (data.measured < data.min_tracks) {
     return { title: "Λίγα κομμάτια για οικογένειες",
       body: `Χρειάζονται τουλάχιστον ${fmt(data.min_tracks)} κομμάτια με μετρημένο ήχο· τώρα είναι ${fmt(data.measured)}.` };
   }
   return { title: "Οι οικογένειες δεν έχουν φτιαχτεί ακόμη",
-    body: "Ο ήχος έχει μετρηθεί, αλλά τα κομμάτια δεν έχουν ομαδοποιηθεί. Τρέξε «BPM + Key · μόνο νέα» στις Ρυθμίσεις › «Ανάλυση»." };
+    body: "Ο ήχος έχει μετρηθεί, αλλά τα κομμάτια δεν έχουν ομαδοποιηθεί. Τρέξε «Ανάλυση · μόνο νέα» στις Ρυθμίσεις › «Ανάλυση»." };
 }
 
 export default function SoundFamilies({ query, rows, onQuery, onOpenTrack }: LibraryViewProps) {
@@ -177,8 +177,8 @@ export default function SoundFamilies({ query, rows, onQuery, onOpenTrack }: Lib
               {waiting > 0 && (
                 <p data-families-waiting className="text-xs text-cm-muted">
                   {waiting === 1
-                    ? "1 κομμάτι περιμένει οικογένεια: θα μπει στην επόμενη «BPM + Key · μόνο νέα»."
-                    : `${fmt(waiting)} κομμάτια περιμένουν οικογένεια: θα μπουν στην επόμενη «BPM + Key · μόνο νέα».`}
+                    ? "1 κομμάτι περιμένει οικογένεια: θα μπει στην επόμενη «Ανάλυση · μόνο νέα»."
+                    : `${fmt(waiting)} κομμάτια περιμένουν οικογένεια: θα μπουν στην επόμενη «Ανάλυση · μόνο νέα».`}
                 </p>
               )}
               <div className="grid items-stretch gap-3 @2xl/view:grid-cols-2 @6xl/view:grid-cols-3">

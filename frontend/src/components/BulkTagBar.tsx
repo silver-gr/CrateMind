@@ -57,7 +57,7 @@ export function BulkTagBar({
   /** After a write: reload the list. An «Αναίρεση» passes the rows that were selected when the edit was made, to be
    *  selected again where the reloaded list still shows them. */
   onApplied: (reselect?: readonly number[]) => void | Promise<void>;
-  /** `capabilities.analysis`: shows «Ανάλυση BPM» on the same scope. */
+  /** `capabilities.analysis`: shows «Ανάλυση tracks» on the same scope. */
   canAnalyze?: boolean;
   /** Raised by the selection menu's «Μαζική επεξεργασία…»: the bar acts on «Επιλεγμένα» again. */
   scopeSelectedRequest?: number;
@@ -215,7 +215,7 @@ export function BulkTagBar({
       <div className="ml-auto flex items-center gap-2">
         {canAnalyze && <>
           <Button type="button" variant="outline" size="sm" className="h-7 px-2 text-xs" disabled={busy} onClick={() => setAnalyzing(true)}>
-            Ανάλυση BPM
+            Ανάλυση tracks
           </Button>
           <AnalyzeBpmDialog
             scope={effectiveScope === "selected" ? { trackIds: [...selectedIds] } : { query }}

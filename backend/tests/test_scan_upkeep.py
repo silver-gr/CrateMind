@@ -1,6 +1,6 @@
 """Scan upkeep: hidden and system names are left out without ever turning a known track into a missing one,
 «Διακοπή» on a scan keeps what was read, a music folder that is away is named, and the Library's count of tracks
-that wait for «BPM + Key · μόνο νέα». Every file is a tiny WAV built here in tmp_path; analysis is stubbed."""
+that wait for «Ανάλυση · μόνο νέα». Every file is a tiny WAV built here in tmp_path; analysis is stubbed."""
 from __future__ import annotations
 
 import json
@@ -229,7 +229,7 @@ def test_a_scan_stopped_in_its_walk_skips_the_analysis_and_says_so(db, monkeypat
     assert job.status == "done" and job.error is None
     assert job.message.startswith("Διακόπηκε η σάρωση στα 7 αρχεία. Όσα διαβάστηκαν κρατήθηκαν")
     # the next scan analyses only what it adds itself: the tracks this walk added wait for «μόνο νέα»
-    assert "Τρέξε ξανά τη σάρωση για τα υπόλοιπα. Ό,τι έμεινε από την ανάλυση το συμπληρώνει το «BPM + Key · μόνο νέα» · " in job.message
+    assert "Τρέξε ξανά τη σάρωση για τα υπόλοιπα. Ό,τι έμεινε από την ανάλυση το συμπληρώνει η «Ανάλυση · μόνο νέα» · " in job.message
     assert " · added 2, updated 0, unchanged 5, missing 0, skipped duplicates 0" in job.message
     assert callable(seen["stop"]) and seen["stop"]() is False      # the flag is cleared when the job ends
 
@@ -286,7 +286,7 @@ def test_a_scan_stopped_in_its_analysis_keeps_the_analysed_tracks_and_says_where
     job, _seen = _scan_job(db, monkeypatch, dict(BASE), analyze)
     assert job.status == "done"
     assert job.message.startswith("Διακόπηκε η σάρωση στην ανάλυση των νέων κομματιών (βήμα 3 από 8). Όσα αναλύθηκαν κρατήθηκαν.")
-    assert "«BPM + Key · μόνο νέα» · added 2," in job.message and ", analyzed 1, analysis failed 0" in job.message
+    assert "«Ανάλυση · μόνο νέα» · added 2," in job.message and ", analyzed 1, analysis failed 0" in job.message
 
 
 def test_a_scan_analysis_child_terminated_by_the_stop_is_a_stop_not_a_failure(db, monkeypatch):
@@ -356,9 +356,9 @@ def test_the_end_of_an_analysis_names_the_folders_that_were_away():
     assert worker._away_note({}) == "" and worker._away_note({"unreachable": {}}) == ""
     note = worker._away_note({"unreachable": {"/Volumes/USB": 12, "/Music/one": 1}})
     assert note == ("; /Volumes/USB: ο φάκελος δεν είναι διαθέσιμος και 12 κομμάτια έμειναν χωρίς ανάλυση"
-                    " (σύνδεσε τον δίσκο και τρέξε «BPM + Key · μόνο νέα»)"
+                    " (σύνδεσε τον δίσκο και τρέξε «Ανάλυση · μόνο νέα»)"
                     "; /Music/one: ο φάκελος δεν είναι διαθέσιμος και 1 κομμάτι έμεινε χωρίς ανάλυση"
-                    " (σύνδεσε τον δίσκο και τρέξε «BPM + Key · μόνο νέα»)")
+                    " (σύνδεσε τον δίσκο και τρέξε «Ανάλυση · μόνο νέα»)")
     many = worker._away_note({"unreachable": {f"/f{n}": n + 1 for n in range(5)}})
     assert many.count("; ") == 4 and many.endswith("; άλλοι 2 φάκελοι δεν είναι διαθέσιμοι (3 κομμάτια χωρίς ανάλυση)")
     assert all("; " not in part for part in many.split("; "))
@@ -458,7 +458,7 @@ def test_scan_start_names_the_folders_when_none_is_connected(client, tmp_path, m
                                          "Σύνδεσε τον δίσκο και δοκίμασε ξανά.")
 
 
-# ── Tracks that wait for «BPM + Key · μόνο νέα» ─────────────────────────────────────────────────────────────────
+# ── Tracks that wait for «Ανάλυση · μόνο νέα» ─────────────────────────────────────────────────────────────────
 
 DONE = datetime(2026, 11, 1, tzinfo=UTC)
 

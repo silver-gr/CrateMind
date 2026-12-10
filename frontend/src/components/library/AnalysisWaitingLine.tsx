@@ -5,7 +5,7 @@ import { analyzeWaiting, useRunningJob, waitingText, type AnalysisPending } from
 import { Button } from "../ui/button";
 
 /**
- * One calm line under the Library's toolbar when tracks wait for work «BPM + Key · μόνο νέα» would do (new files, or
+ * One calm line under the Library's toolbar when tracks wait for work «Ανάλυση · μόνο νέα» would do (new files, or
  * an analysis from before an update raised a method), with the count and the button. One count request per visit and
  * one after each scan or analysis that ends; nothing per keystroke. It shows nothing while a job runs, while the count
  * is not known (a failed read is not "none wait") and when none waits.
@@ -30,7 +30,7 @@ export function AnalysisWaitingLine() {
       <span>{text}</span>
       <Button type="button" variant="outline" size="xs" disabled={starting}
         onClick={() => { setStarting(true); void analyzeWaiting().finally(() => setStarting(false)); }}>
-        BPM + Key · μόνο νέα
+        Ανάλυση · μόνο νέα
       </Button>
     </div>
   );
