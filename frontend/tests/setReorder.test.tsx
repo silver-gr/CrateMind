@@ -192,3 +192,17 @@ test("both lists' rows have one fixed height and the dialog stands on whole pixe
   expect(source).toContain('export const ROW_HEIGHT = "h-9"');
   expect(source).toContain("inset-0 m-auto flex h-fit max-h-[88vh] translate-x-0 translate-y-0");
 });
+
+test("inside the h-fit dialog nothing grows from a 0% basis, which WebKit reads as 0 and collapses the dialog", () => {
+  const html = renderToStaticMarkup(
+    <SetReorderView proposal={proposal} options={DEFAULT_REORDER} onOptions={noop} loading={false} error={null} />,
+  );
+  // The two boxes that grow down the dialog's column: the view itself and the scrolling lists (a row's title is flex-1
+  // across the row, which is fine).
+  const view = html.match(/^<div class="([^"]*)"/)?.[1] ?? "";
+  const lists = html.match(/<div class="([^"]*overflow-y-auto[^"]*)"/)?.[1] ?? "";
+  for (const cls of [view, lists]) {
+    expect(cls).toContain("min-h-0 flex-auto");
+    expect(cls).not.toMatch(/\bflex-1\b/);
+  }
+});

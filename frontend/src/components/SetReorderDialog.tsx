@@ -119,7 +119,10 @@ export function SetReorderView({ proposal, options, onOptions, loading, error }:
   const madePinned = new Set(proposal?.pinned ?? []);
   const madeFixed = (row: number) => !!proposal?.keep_ends && (row === 0 || row === lastRow);
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4" aria-busy={loading || undefined}>
+    // flex-auto, never flex-1, here and on the lists: the dialog is h-fit, and WebKit counts a 0% basis as 0 there, so with
+    // flex-1 the Mac app drew the dialog as tall as its header and spilled the numbers and lists out under it (measured in a
+    // WKWebView: 0 px against 396 px). An auto basis gives both engines the content's height, capped by max-h-[88vh].
+    <div className="flex min-h-0 flex-auto flex-col gap-4" aria-busy={loading || undefined}>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <label className="flex items-center gap-2 text-sm text-cm-text">
           <Switch checked={options.keepEnds} onCheckedChange={keepEnds => { if (keepEnds !== options.keepEnds) onOptions({ ...options, keepEnds }); }} />
@@ -161,7 +164,7 @@ export function SetReorderView({ proposal, options, onOptions, loading, error }:
                     : "Δεν βρέθηκε καλύτερη σειρά με αυτές τις επιλογές: το set μένει όπως είναι."}
                 </p>
               )}
-              <div className={`grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto md:grid-cols-2 ${loading ? "opacity-60" : ""}`}>
+              <div className={`grid min-h-0 flex-auto grid-cols-1 gap-4 overflow-y-auto md:grid-cols-2 ${loading ? "opacity-60" : ""}`}>
                 <OrderColumn head="Τώρα" rows={proposal.rows} order={proposal.rows.map(r => r.row)}
                   steps={stepsInto(proposal.transitions_before)} pinned={pinned} fixed={fixed} onPin={togglePin} />
                 <OrderColumn head="Νέα σειρά" rows={proposal.rows} order={proposal.order}
