@@ -177,3 +177,82 @@ test("web table widths and visibility survive a new localStorage-backed preferen
   expect(restored.widths.track).toBe(510);
   expect(restored.visibility).toMatchObject({ created: true, darkness: false });
 });
+
+describe("the split's column set («Ενεργό set δίπλα στα Αρχεία»)", () => {
+  const OWNER = ["track", "status", "role", "energy", "darkness", "melody", "bpm", "key", "duration", "wave", "substyle", "last"];
+  const shown = (visibility: Record<string, boolean>) => Object.entries(visibility).filter(([, on]) => on).map(([id]) => id).sort();
+
+  test("defaults: the owner's twelve; therapy turns darkness off and valence on", () => {
+    expect(shown(readTablePreferences(null, null, "dj", "split").visibility)).toEqual([...OWNER].sort());
+    expect(shown(readTablePreferences(null, null, "therapy", "split").visibility))
+      .toEqual([...OWNER.filter(id => id !== "darkness"), "valence"].sort());
+  });
+
+  test("split maps are stored under `split`, per profile, and an invalid one is ignored", () => {
+    let profile: "dj" | "therapy" = "dj";
+    const storage = memoryStorage();
+    const store = createTablePreferenceStore(storage, () => profile);
+    store.setVisible("loudness", true, "split");
+    profile = "therapy";
+    store.setVisible("bpm", false, "split");
+    const stored = JSON.parse(storage.getItem(TABLE_PREFERENCES_KEY)!);
+    expect(stored.split.dj.loudness).toBe(true);
+    expect(stored.split.therapy.bpm).toBe(false);
+    expect(store.getSnapshot("split").visibility.bpm).toBe(false);
+    profile = "dj";
+    expect(store.getSnapshot("split").visibility).toMatchObject({ loudness: true, bpm: true });
+    for (const split of [[1, 2], "x", { dj: "nope" }]) {
+      const raw = JSON.stringify({ version: 2, widths: {}, visibility: {}, split });
+      expect(shown(readTablePreferences(raw, null, "dj", "split").visibility)).toEqual([...OWNER].sort());
+    }
+    // Over-long stored JSON is ignored as a whole, as before.
+    const long = JSON.stringify({ version: 2, widths: {}, visibility: {}, split: { dj: { loudness: true }, pad: "x".repeat(9000) } });
+    expect(readTablePreferences(long, null, "dj", "split").visibility.loudness).toBe(false);
+  });
+
+  test("a main save with no split stored is today's JSON byte for byte", () => {
+    const storage = memoryStorage();
+    const store = createTablePreferenceStore(storage, () => "dj");
+    store.setVisible("genre", true);
+    const saved = storage.getItem(TABLE_PREFERENCES_KEY)!;
+    expect(saved.startsWith('{"version":2,"rev":1,"widths":{')).toBe(true);
+    expect(Object.keys(JSON.parse(saved))).toEqual(["version", "rev", "widths", "visibility"]);
+    expect(saved).not.toContain('"split"');
+  });
+
+  test("a split save keeps the main visibility and the widths; widths are shared; each set keeps the other's map", () => {
+    const storage = memoryStorage();
+    const store = createTablePreferenceStore(storage, () => "dj");
+    store.setVisible("genre", true);
+    store.setWidth("bpm", 90);
+    store.setVisible("genre", false, "split");
+    store.setVisible("created", true);
+    const stored = JSON.parse(storage.getItem(TABLE_PREFERENCES_KEY)!);
+    expect(Object.keys(stored)).toEqual(["version", "rev", "widths", "visibility", "split"]);
+    expect(stored.visibility.dj).toMatchObject({ genre: true, created: true });
+    expect(stored.split.dj.genre).toBe(false);
+    expect(store.getSnapshot("split").widths.bpm).toBe(90);
+    expect(store.getSnapshot("main").visibility.genre).toBe(true);
+    expect(store.getSnapshot("split").visibility.genre).toBe(false);
+    // Two stores over one storage, interleaved, still keep each other's writes.
+    const other = createTablePreferenceStore(storage, () => "dj");
+    other.setVisible("plays", true, "split");
+    store.setVisible("quality", true);
+    expect(other.getSnapshot("split").visibility).toMatchObject({ plays: true, genre: false });
+    expect(store.getSnapshot().visibility).toMatchObject({ quality: true, genre: true, created: true });
+  });
+
+  test("a width written while split reaches a subscriber that reads the split's snapshot", () => {
+    const storage = memoryStorage();
+    const store = createTablePreferenceStore(storage, () => "dj");
+    let calls = 0;
+    const unsubscribe = store.subscribe(() => { calls++; });
+    store.setWidth("track", 500);
+    expect(calls).toBe(1);
+    expect(store.getSnapshot("split").widths.track).toBe(500);
+    store.resetWidths();
+    expect(calls).toBe(2);
+    expect(store.getSnapshot("split").widths.track).toBe(LIBRARY_COLUMNS.find(c => c.id === "track")!.width);
+    unsubscribe();
+  });
+});

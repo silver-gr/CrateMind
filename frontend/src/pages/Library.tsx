@@ -43,8 +43,8 @@ import { api } from "../lib/api";
 import { useSetTrackAddition } from "../lib/useSetTrackAddition";
 import { hasProviderWorkflows, useCapabilities } from "../lib/capabilities";
 import { isTypingTarget } from "../lib/keyboardGuard";
-import { useBrowseList } from "../lib/browseTarget";
-import { Archive, BarChart3, Calendar, CircleDot, Ear, Flame, Folder, Gauge, Hash, KeyRound, Layers, List, ListFilter, ListMusic, Music2, Search, Tags, Waypoints, Workflow, Wrench, X } from "../lib/icons";
+import { BROWSE_FOCUS_CLASS, focusBrowseList, useBrowseList } from "../lib/browseTarget";
+import { Archive, BarChart3, Calendar, CircleDot, Ear, Flame, Folder, Gauge, Hash, KeyRound, Layers, List, ListFilter, ListMusic, Music2, Search, SplitView, Tags, Waypoints, Workflow, Wrench, X } from "../lib/icons";
 import { FADE_IN } from "../lib/fadeIn";
 import { Tip } from "../components/ui/tooltip";
 import { useActiveDeckKey } from "../lib/activeDeckKey";
@@ -72,6 +72,8 @@ import { sortTracks, type SortKey } from "../lib/trackSort";
 import { hasSortToken, librarySideBySide, totalDurationLabel } from "../lib/libraryExtras";
 import { INSPECTOR_WIDTH, PageLeftRail, PageRail, PageRailContext, useLeftRailShown } from "../lib/pageRail";
 import { RIGHT_PANEL_KEY, usePagePanel } from "../lib/pagePanels";
+import SetSplitColumn from "../components/library/SetSplitColumn";
+import { SPLIT_NAME, SPLIT_NO_ROOM, SPLIT_TITLE, splitRoom } from "../lib/librarySplit";
 import { useSessionPlays } from "../lib/useSessionPlays";
 import { useAuditionAt } from "../lib/auditionAt";
 import { useSoundSort } from "../lib/useSoundSort";
@@ -124,6 +126,12 @@ const GROUP_ICON: Record<GroupKey, typeof List> = {
   none: List, status: CircleDot, energy: BarChart3, role: Waypoints, substyle: Tags, bpm: Gauge, key: KeyRound,
   genre: Music2, year: Calendar, folder: Folder, crates: Archive,
 };
+
+/**
+ * The tools bar in a narrow Library part (the active set beside it): its controls wrap, and the open bar takes the
+ * room the row leaves, on two lines if it must. Closed it keeps `h-10` and `max-w-0`, so the row keeps its height.
+ */
+const TOOLS_BAR_SPLIT = "[&>div]:flex-wrap [&>div]:justify-end [&>div]:whitespace-normal group-hover/tools:h-auto group-hover/tools:py-1.5 group-has-[[aria-expanded=true]]/tools:h-auto group-has-[[aria-expanded=true]]/tools:py-1.5";
 
 export default function Library() {
   const { addToSet, addManyToSet, duplicateDialog } = useSetTrackAddition();
@@ -260,6 +268,9 @@ export default function Library() {
     () => { const now = getPref("libraryFacetPanel"); setPref("libraryFacetPanel", { ...now, open: !now.open }); },
     openTab?.icon);
   usePagePanel("right", "Track, crates και sets", "στοιχείων track", !inspectorHidden, () => setInspectorHidden(!inspectorHidden));
+  // «Ενεργό set δίπλα στα Αρχεία»: the active set beside the table, in the page column (components/library/SetSplitColumn.tsx).
+  const [splitPref] = usePref("librarySplit");
+  usePagePanel("split", SPLIT_TITLE, SPLIT_NAME, splitPref, () => setPref("librarySplit", !getPref("librarySplit")), SplitView);
 
   // Wide enough, the inspector sits beside the table in the shell's right rail (so beside a dock in the page column it runs to
   // the window's bottom, as in Set Builder); narrower, it stacks under the table in the page. The page's own width leaves out a
@@ -271,6 +282,9 @@ export default function Library() {
   const panelStatic = useMediaQuery(LIBRARY_PANEL_STATIC_QUERY);
   const pageRef = useRef<HTMLDivElement>(null);
   const [wide, setWide] = useState(true);
+  // The page column's width while the split is on (0 = not measured yet, and always 0 with the split off, so the page
+  // renders no more often than before).
+  const [pageWidth, setPageWidth] = useState(0);
   const leftRailed = leftRailShown && wide && panelStatic;
   useLayoutEffect(() => {
     const el = pageRef.current;
@@ -281,13 +295,16 @@ export default function Library() {
       const leftOut = left?.closest("[data-page-left-rail]") ? left.getBoundingClientRect().width : 0;
       const width = el.getBoundingClientRect().width + leftOut;
       setWide(railed => librarySideBySide(width, rightPanelWidth, railAvailable && railed));
+      setPageWidth(splitPref ? Math.round(el.getBoundingClientRect().width) : 0);
     };
     update(); // before the first paint, so the inspector never starts in the wrong place
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(update);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [rightPanelWidth, railAvailable, leftRailShown]);
+  }, [rightPanelWidth, railAvailable, leftRailShown, splitPref]);
+  const room = splitRoom(pageWidth);
+  const splitShown = splitPref && wide && room !== null;
 
   const listRequest = useRef(0);
   const load = useCallback(async (q: string, background = false) => {
@@ -714,10 +731,22 @@ export default function Library() {
     else if (added === 0) toast(`Όλα υπάρχουν ήδη στο «${title}»`);
   }
 
-  function newSetForCrate() {
+  // Stable, as every prop the set column takes (it is memo'd; the page renders on every keystroke in the search).
+  const newSetForCrate = useCallback(() => {
     setNameInput("");
     setNameDialog({ kind: "set" });
-  }
+  }, []);
+  const addToSetRef = useRef(addToSet);
+  addToSetRef.current = addToSet;
+  const stableAddToSet = useCallback((setId: number, trackId: number) => addToSetRef.current(setId, trackId), []);
+  // A track dropped on the set column is appended to the active set, with the same question for a repeat as «+».
+  const dropOnSet = useCallback(async (track: Track) => {
+    if (activeSetId === null) {
+      toast(setsState === "ready" ? "Δεν υπάρχει set. Φτιάξε ένα με «Νέο set»." : "Τα sets δεν έχουν φορτωθεί ακόμη.");
+      return;
+    }
+    if (await stableAddToSet(activeSetId, track.id)) toast.success(`Προστέθηκε «${track.title || track.file_name}» στο set`);
+  }, [activeSetId, setsState, stableAddToSet]);
 
   function saveCrate() {
     setNameInput(query.slice(0, 40));
@@ -795,6 +824,29 @@ export default function Library() {
       else void addToActiveSet(track.id);
     },
   }, selected?.track.id);
+  // The split: the controller's knob takes the set's list while a view hides the table, and the table's otherwise
+  // (also when the set column is hidden for want of room). With the split off nothing changes.
+  useEffect(() => { if (splitPref) focusBrowseList(splitShown && inView ? "library-set" : "library"); }, [splitPref, splitShown, inView]);
+  useEffect(() => { if (splitShown) refreshSets(); }, [splitShown, refreshSets]);
+  // The Library part's place on screen while split: the bulk bar centres on it, the «Ετικέτες» drawer opens at its edge.
+  const partRef = useRef<HTMLDivElement>(null);
+  const [partBox, setPartBox] = useState<{ left: number; width: number } | null>(null);
+  useLayoutEffect(() => {
+    const part = partRef.current, page = pageRef.current;
+    if (!splitShown || !part || !page) { setPartBox(null); return; }
+    const note = () => {
+      const box = part.getBoundingClientRect();
+      const left = Math.round(box.left), width = Math.round(box.width);
+      setPartBox(now => (now && now.left === left && now.width === width ? now : { left, width }));
+    };
+    note();
+    window.addEventListener("resize", note);
+    // The page too: a left panel or the nav bar shown or hidden moves the part without resizing it.
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(note);
+    observer?.observe(part);
+    observer?.observe(pageRef.current!);
+    return () => { window.removeEventListener("resize", note); observer?.disconnect(); };
+  }, [splitShown]);
 
   const [bulkRequest, setBulkRequest] = useState(0);
   // The bulk bar shows while rows are selected; a new selection always starts on «Επιλεγμένα», never on «Όλα».
@@ -839,7 +891,7 @@ export default function Library() {
     const buttons = new MutationObserver(() => { for (const box of row.children) sizes.observe(box); note(); });
     buttons.observe(row, { childList: true });
     return () => { sizes.disconnect(); buttons.disconnect(); };
-  }, [bulkShown]);
+  }, [bulkShown, partBox]);
   // «Αφαίρεση από τη συλλογή…» for the menu's track or the checked selection; the page follows TRACKS_REMOVED.
   const removal = useLibraryRemoval();
   const { menu: trackMenu, dialogs: trackMenuDialogs } = useTrackMenu({
@@ -870,13 +922,14 @@ export default function Library() {
   // A checked row while two or more are checked acts on the whole selection, in table order; any other row on itself.
   const tableOrder = grouped ? grouped.order : sorted;
   // A column header: its sort (unless a `sort:` token rules), the «Στήλες» choices and the width resets.
-  const tablePreferences = useTablePreferences();
+  const columnSet = splitShown ? "split" : "main";
+  const tablePreferences = useTablePreferences(columnSet);
   const headerMenu = {
     entries: (id: LibraryColumnId) => columnMenuEntries(id, {
       sort: soundOrder ? null : sort,
       setSort: serverSorted ? undefined : next => { soundSort.clear(); applySort(next); },
       visibility: tablePreferences.visibility,
-      setVisible: (column, visible) => tablePreferenceStore.setVisible(column, visible),
+      setVisible: (column, visible) => tablePreferenceStore.setVisible(column, visible, columnSet),
       resetWidth: column => tablePreferenceStore.resetWidths(column),
       resetWidths: () => tablePreferenceStore.resetWidths(),
       sound: {
@@ -950,13 +1003,18 @@ export default function Library() {
      the dock) as they otherwise stand over the dock: 12 and 5 px (the owner, 2026-12-05: at the lists' full clearance,
      72 px, the row hung 29 px over the bar). */
   const NAV_RISE = "max(0px, calc(var(--cm-dock-clearance, 0px) - 17px))";
+  const MIXER_ZONE = { width: "calc((var(--cm-mixer-left, var(--cm-solid-left, 0px)) + var(--cm-mixer-w, var(--cm-solid-width, 100vw)) / 2) * 2)", bottom: `calc(var(--cm-player-height, 64px) + 5px + ${NAV_RISE})` };
+  // While split the bar centres on the Library part and stays inside it (`--cm-bulk-max`), clear of the set.
+  const bulkZone: CSSProperties = splitShown && partBox
+    ? { width: `${(partBox.left + partBox.width / 2) * 2}px`, bottom: MIXER_ZONE.bottom, "--cm-bulk-max": `${partBox.width - 24}px` } as CSSProperties
+    : MIXER_ZONE;
   const bulkBar = typeof document === "undefined" ? null : createPortal(
     <div data-bulk-zone className="pointer-events-none fixed left-0 z-40 flex justify-center"
-      style={{ width: "calc((var(--cm-mixer-left, var(--cm-solid-left, 0px)) + var(--cm-mixer-w, var(--cm-solid-width, 100vw)) / 2) * 2)", bottom: `calc(var(--cm-player-height, 64px) + 5px + ${NAV_RISE})` }}>
+      style={bulkZone}>
       <section ref={bulkBox} id="library-bulk-bar" aria-label="Μαζική επεξεργασία" hidden={!bulkShown} data-bulk-bar
         // A right margin of twice the shift moves the centred bar left by the shift.
         style={bulkShift ? { marginRight: bulkShift * 2 } : undefined}
-        className={cn("cm-nav-panel pointer-events-auto flex motion-safe:transition-[margin] motion-safe:duration-150 w-max max-w-[min(calc(100vw-2rem),64rem)] items-center gap-2 rounded-2xl border border-cm-contrast/10 bg-cm-bg-2/90 py-2 pr-2 pl-3 shadow-cm-3 backdrop-blur-xl [&>*:first-child]:min-w-0 [&>*:first-child]:flex-1", FADE_IN)}>
+        className={cn("cm-nav-panel pointer-events-auto flex motion-safe:transition-[margin] motion-safe:duration-150 w-max max-w-[min(calc(100vw-2rem),var(--cm-bulk-max,64rem))] items-center gap-2 rounded-2xl border border-cm-contrast/10 bg-cm-bg-2/90 py-2 pr-2 pl-3 shadow-cm-3 backdrop-blur-xl [&>*:first-child]:min-w-0 [&>*:first-child]:flex-1", FADE_IN)}>
         <BulkTagBar
                 canAnalyze={capabilities.analysis}
                 scopeSelectedRequest={bulkRequest}
@@ -1089,7 +1147,7 @@ export default function Library() {
         {/* The tools: their bar opens in the row, to the button's left, while the pointer is on either, while one of its
             lists is open, or after a press on the button (which also closes it). Closed, its controls are out of reach. */}
         <div data-library-tools className="group/tools pointer-events-auto flex items-center">
-          <div data-tools-bar className="invisible flex h-10 max-w-0 items-center gap-2 overflow-hidden rounded-2xl border border-transparent opacity-0 transition-opacity duration-150 group-hover/tools:visible group-hover/tools:mr-2 group-hover/tools:max-w-none group-hover/tools:border-cm-border-hi group-hover/tools:bg-cm-bg-2/90 group-hover/tools:px-2 group-hover/tools:opacity-100 group-hover/tools:shadow-cm-3 group-hover/tools:backdrop-blur-md group-has-[[aria-expanded=true]]/tools:visible group-has-[[aria-expanded=true]]/tools:mr-2 group-has-[[aria-expanded=true]]/tools:max-w-none group-has-[[aria-expanded=true]]/tools:border-cm-border-hi group-has-[[aria-expanded=true]]/tools:bg-cm-bg-2/90 group-has-[[aria-expanded=true]]/tools:px-2 group-has-[[aria-expanded=true]]/tools:opacity-100 group-has-[[aria-expanded=true]]/tools:shadow-cm-3 group-has-[[aria-expanded=true]]/tools:backdrop-blur-md [&>div]:flex-nowrap [&>div]:whitespace-nowrap">
+          <div data-tools-bar className={cn("invisible flex h-10 max-w-0 items-center gap-2 overflow-hidden rounded-2xl border border-transparent opacity-0 transition-opacity duration-150 group-hover/tools:visible group-hover/tools:mr-2 group-hover/tools:max-w-none group-hover/tools:border-cm-border-hi group-hover/tools:bg-cm-bg-2/90 group-hover/tools:px-2 group-hover/tools:opacity-100 group-hover/tools:shadow-cm-3 group-hover/tools:backdrop-blur-md group-has-[[aria-expanded=true]]/tools:visible group-has-[[aria-expanded=true]]/tools:mr-2 group-has-[[aria-expanded=true]]/tools:max-w-none group-has-[[aria-expanded=true]]/tools:border-cm-border-hi group-has-[[aria-expanded=true]]/tools:bg-cm-bg-2/90 group-has-[[aria-expanded=true]]/tools:px-2 group-has-[[aria-expanded=true]]/tools:opacity-100 group-has-[[aria-expanded=true]]/tools:shadow-cm-3 group-has-[[aria-expanded=true]]/tools:backdrop-blur-md [&>div]:flex-nowrap [&>div]:whitespace-nowrap", splitShown && TOOLS_BAR_SPLIT)}>
             <LibraryTools
               sets={sets}
               setsState={setsState}
@@ -1145,6 +1203,9 @@ export default function Library() {
     </span>
   );
 
+  // While split, the «Ετικέτες» drawer opens at the Library part's right edge (the part starts at the page's left).
+  const tagsRight = splitShown && partBox ? pageWidth - partBox.width : undefined;
+
   return (
     <>
       {duplicateDialog}
@@ -1152,7 +1213,7 @@ export default function Library() {
       {removal.dialog}
       <div ref={pageRef} className="@container relative h-full min-w-0 overflow-hidden">
       <div className={cn("flex h-full", wide ? "flex-row overflow-hidden" : "flex-col overflow-y-auto")}>
-      <div className={cn("flex min-w-0 shrink-0 flex-col", wide && "min-h-0 flex-1")}>
+      <div ref={partRef} data-library-part className={cn("flex min-w-0 shrink-0 flex-col", wide && "min-h-0 flex-1", splitShown && "@container/library")}>
         {/* Nothing stands over the table any more (the owner, 2026-12-04) but a notice that has something to say: the
             search, the filters, the tools and the bulk editor float over the table (`floatLayer`, `bulkBar`), the count
             is in the table's first column head, «Ομαδοποίηση» at the head row's end. */}
@@ -1160,6 +1221,7 @@ export default function Library() {
           {error && <div className="mt-2 text-xs text-cm-rose">{error}</div>}
           {cut && <p role="note" data-list-cut className="mt-2 text-xs leading-5 text-cm-muted">{cutNotice(tracks.length, total, appliedQuery)}</p>}
           {capabilities.analysis && <AnalysisWaitingLine />}
+          {splitPref && !splitShown && pageWidth > 0 && <p role="note" data-split-no-room className="mt-2 text-xs leading-5 text-cm-muted">{SPLIT_NO_ROOM}</p>}
         </div>
         <div className={cn("relative flex", wide ? "min-h-0 flex-1" : "h-[min(55dvh,28rem)] min-h-48")}>
         {/* Without a sidebar column and side by side: in the shell's left column, from under the top bar down. */}
@@ -1189,7 +1251,7 @@ export default function Library() {
         <div ref={tableBox} className="relative flex min-h-0 min-w-0 flex-1">
         {/* While a view shows, the table stays mounted (its scroll place and selection survive) but is out of sight,
             out of reach and out of the flow; the view is drawn in its place. */}
-        <div className={cn("min-h-0 min-w-0 flex-1", inView && "invisible absolute inset-0")} inert={inView} aria-hidden={inView || undefined} data-library-table {...browse.bind}>
+        <div className={cn("min-h-0 min-w-0 flex-1", inView && "invisible absolute inset-0", splitShown && !inView && BROWSE_FOCUS_CLASS)} inert={inView} aria-hidden={inView || undefined} data-library-table {...browse.bind}>
           <TrackTable
             ref={tableRef}
             matchKey={deckKey}
@@ -1212,6 +1274,7 @@ export default function Library() {
             headerMenu={headerMenu}
             headTools={groupingTool}
             trackHeadNote={countNote}
+            columnSet={columnSet}
             // Room for everything that floats over the table's bottom: the layer, 12 px each side, and the search a row
             // higher while the bulk bar shows.
             endRoom={24 + Math.max(40, floatHeight) + (bulkShown ? 40 + searchLift : 0)}
@@ -1233,6 +1296,12 @@ export default function Library() {
         </div>
 
       </div>
+
+      {/* The active set, mounted while the split is on, hidden (not unmounted) while the page has no room for it. */}
+      {splitPref && <SetSplitColumn room={splitShown ? room : null} sets={sets} setsState={setsState} activeSetId={activeSetId}
+        onActiveSetChange={chooseActiveSet} onCreateSet={newSetForCrate} onRetrySets={refreshSets} onSetsChanged={onSetsChanged}
+        trackMenu={trackMenu} selectedTrackId={selected?.track.id} onOpenTrack={selectFromUser}
+        addToSet={stableAddToSet} onDropTrack={dropOnSet} />}
 
       {/* side by side: in the shell's right rail, so beside a dock in the page column it runs to the window's bottom */}
       <PageRail inline={!wide}>
@@ -1351,7 +1420,8 @@ export default function Library() {
             id="library-tags-drawer"
             title="Ετικέτες"
             icon={Hash}
-            width={`min(${rightPanelWidth}px, calc(100% - 48px))`}
+            right={tagsRight}
+            width={tagsRight === undefined ? `min(${rightPanelWidth}px, calc(100% - 48px))` : `min(${rightPanelWidth}px, calc(100% - ${tagsRight + 48}px))`}
             onClose={() => setDrawer(null)}
             returnFocus={() => tagsButtonRef.current}
             fallbackFocus={() => inspectorRef.current}

@@ -272,3 +272,16 @@ test("«Άνοιγμα στο Χτίσιμο set» is one phrase everywhere, wit
     expect(source).not.toContain(quoted);
   }
 });
+
+test("the transition menu leaves «Βρες track-γέφυρα» out without a bridge, and a set row's menu has no library removal", async () => {
+  const { transitionMenuEntries } = await import("../src/lib/menus/transitionMenu");
+  const noop = () => {};
+  const base = { hasTransition: true, mixable: true, hasNote: true, preview: noop, edit: noop, note: noop, clearNote: noop };
+  const labels = (entries: { type: string; label?: string }[]) => entries.map(entry => entry.type === "item" ? entry.label : entry.type);
+  const withBridge = labels(transitionMenuEntries({ ...base, bridge: noop }) as never);
+  const without = labels(transitionMenuEntries(base) as never);
+  expect(withBridge).toContain("Βρες track-γέφυρα");
+  expect(without).toEqual(withBridge.filter(label => label !== "Βρες track-γέφυρα"));
+  const menu = readFileSync(new URL("../src/lib/menus/useTrackMenu.tsx", import.meta.url), "utf8");
+  expect(menu).toContain("remove: inOwnSet ? undefined : o.remove,");
+});

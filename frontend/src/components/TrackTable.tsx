@@ -29,7 +29,7 @@ import { columnOffered, noteSoundCloud } from "../lib/soundcloudSeen";
 import { keyColor, formatKey, shownKey, isCompatible, toCamelot } from "../lib/camelot";
 import { axisLabel, valueLabel } from "../lib/labels";
 import { BandMeter } from "./ui/BandMeter";
-import { LIBRARY_COLUMNS, MAX_COLUMN_WIDTH, clampColumnWidth, columnLabel, columnMinWidth, type LibraryColumnId } from "../lib/tablePreferences";
+import { LIBRARY_COLUMNS, MAX_COLUMN_WIDTH, clampColumnWidth, columnLabel, columnMinWidth, type ColumnSet, type LibraryColumnId } from "../lib/tablePreferences";
 import { tablePreferenceStore, useTablePreferences } from "../lib/useTablePreferences";
 import { clickSelect } from "../lib/selection";
 import { isMacPlatform } from "../lib/settingsWindow";
@@ -91,6 +91,8 @@ interface Props {
   endRoom?: number;
   /** Shown in the track column's head after its name (the Library's count of the tracks on show). */
   trackHeadNote?: ReactNode;
+  /** Which columns show: the full table's set, or the one it keeps while the active set stands beside it. */
+  columnSet?: ColumnSet;
 }
 
 /** Unix-seconds epoch → YYYY-MM-DD (local). Used for filesystem created/modified. */
@@ -193,7 +195,7 @@ function MetricValue({ value, metric }: { value?: number | null; metric: "energy
 }
 
 const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
-  { tracks, loading = false, selectedId, onSelect, onAdd, addDisabled = false, onPlay, onPlayAt, matchKey, variant = "full", sortKey, sortDir, onSort, selectedIds, onSelectionChange, rows, onToggleGroup, playedIds, rowMenu, headerMenu, headTools, endRoom = 0, trackHeadNote },
+  { tracks, loading = false, selectedId, onSelect, onAdd, addDisabled = false, onPlay, onPlayAt, matchKey, variant = "full", sortKey, sortDir, onSort, selectedIds, onSelectionChange, rows, onToggleGroup, playedIds, rowMenu, headerMenu, headTools, endRoom = 0, trackHeadNote, columnSet = "main" },
   ref,
 ) {
   const selectionAnchor = useRef<number | null>(null);
@@ -216,7 +218,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
   const textVars = compact ? undefined : tableTextVars(fontSize);
   // Rows start under the header only where it scrolls with them (the full table); the compact header sits above the scroller.
   const headerOffset = compact ? 0 : HEADER_HEIGHT;
-  const preferences = useTablePreferences();
+  const preferences = useTablePreferences(columnSet);
   const [resizePreview, setResizePreview] = useState<{ id: LibraryColumnId; width: number } | null>(null);
   const resizeCleanup = useRef<((unmount?: boolean) => void) | null>(null);
   useEffect(() => () => { resizeCleanup.current?.(true); }, []);
@@ -436,7 +438,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
       {!compact && (
         <div data-head-tools className="absolute right-3.5 top-1.5 z-30 flex items-center gap-2">
           {headTools}
-          <ColumnsButton className="bg-cm-bg-2/80 opacity-0 backdrop-blur-sm transition-opacity hover:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100" />
+          <ColumnsButton set={columnSet} className="bg-cm-bg-2/80 opacity-0 backdrop-blur-sm transition-opacity hover:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100" />
         </div>
       )}
       {!compact && <span aria-hidden data-table-top className="pointer-events-none absolute inset-x-0 top-0 z-30 h-4 rounded-t-2xl border-x border-t border-cm-border" />}

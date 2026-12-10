@@ -27,7 +27,8 @@ describe("the set's risk list and warnings, in Greek", () => {
   });
 
   test("a pair note rated from the controller reloads the open set's analysis too", () => {
-    const page = readFileSync(new URL("../src/pages/SetBuilder.tsx", import.meta.url), "utf8");
+    // The open set's listeners live in the hook «Χτίσιμο set» shares with the Library's set column.
+    const page = readFileSync(new URL("../src/lib/useSetEditor.ts", import.meta.url), "utf8");
     const listener = page.slice(page.indexOf("// A transition note was rated from the controller"), page.indexOf('window.removeEventListener("cratemind:pair-note", reload)'));
     expect(listener).toContain("api.listAllPairNotes()");
     expect(listener).toContain("if (id !== null) api.setAnalysis(id).then(next => { if (alive && activeSetId.current === id) { setAnalysis(next); setAnalysisRows(rowsRef.current); } })");

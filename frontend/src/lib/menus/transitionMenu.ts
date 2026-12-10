@@ -12,7 +12,8 @@ export interface TransitionMenuContext {
   hasNote: boolean;
   preview(): void;
   edit(): void;
-  bridge(): void;
+  /** «Βρες track-γέφυρα»; left out where no suggestions can show (the Library's set column). */
+  bridge?(): void;
   /** Puts the row's note field into editing, with the focus. */
   note(): void;
   /** Empties the note's text; its rating and type stay. */
@@ -27,7 +28,7 @@ export function transitionMenuEntries(ctx: TransitionMenuContext): MenuEntry[] {
     },
     { type: "item", icon: SlidersHorizontal, label: `${MIX_COPY.editorTitle}…`, disabled: !ctx.hasTransition, onSelect: ctx.edit },
     SEPARATOR,
-    { type: "item", icon: Split, label: "Βρες track-γέφυρα", onSelect: ctx.bridge },
+    ...(ctx.bridge ? [{ type: "item", icon: Split, label: "Βρες track-γέφυρα", onSelect: ctx.bridge } satisfies MenuEntry] : []),
     // No ellipsis: the note is edited on the row itself, no dialog opens.
     { type: "item", icon: Link2, label: "Σημείωση μετάβασης", onSelect: ctx.note },
     ...(ctx.hasNote ? [{ type: "item", icon: Trash2, label: "Διαγραφή σημείωσης", danger: true, onSelect: ctx.clearNote } satisfies MenuEntry] : []),

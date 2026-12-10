@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { AppIcon as LucideIcon } from "../../lib/icons";
+import type { PanelSide } from "../../lib/pagePanels";
 import { cn } from "../../lib/cn";
 import { PanelLeft, PanelRight } from "../../lib/icons";
 import { Keys } from "./KeyboardHint";
@@ -20,7 +21,7 @@ export function TipWithKey({ children, shortcut }: { children: ReactNode; shortc
  * aria-pressed, so the name does not change with the state.
  */
 export function PanelToggle({ side, icon, label, title, pressed, shortcut, onToggle, tooltipSide = "bottom", className }: {
-  side: "left" | "right";
+  side: PanelSide;
   /** The panel's own glyph in place of the side's panel glyph. */
   icon?: LucideIcon;
   label: string;

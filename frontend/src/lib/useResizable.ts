@@ -20,6 +20,12 @@ export interface UseResizableOptions {
    * right-click on the handle (every handle, clickable or not) and Enter on the focused handle reset the size.
    */
   onClick?: () => void;
+  /**
+   * A cap below `max` that may change between renders (the room a window leaves; the Library's set column). A drag, the
+   * arrows, Home and End stay under it; a stored size above it is kept (it is checked against `max`), so a wider width
+   * survives a narrow window, and a press that never moves stores the size as it was.
+   */
+  limit?: number;
 }
 
 /** A clickable handle's double-click: nothing (the first click already folded the panel). */
@@ -41,7 +47,9 @@ export function useResizable({
   storageKey,
   reverse = false,
   onClick,
+  limit,
 }: UseResizableOptions) {
+  const cap = limit === undefined ? max : Math.max(min, Math.min(max, limit));
   const click = useRef(onClick);
   click.current = onClick;
   const clickable = Boolean(onClick);
@@ -92,13 +100,13 @@ export function useResizable({
 
       setIsDragging(true);
       const startCoord = direction === "horizontal" ? e.clientX : e.clientY;
-      const startSize = sizeRef.current;
+      const startSize = Math.min(cap, sizeRef.current);
 
       const cursor = direction === "horizontal" ? "col-resize" : "row-resize";
       document.body.style.cursor = cursor;
       document.body.style.userSelect = "none";
 
-      let latestSize = startSize;
+      let latestSize = sizeRef.current;
       const clickAction = click.current;
       // The farthest the press went from its start: within the slop it resizes nothing, and its release is a click.
       let travel = 0;
@@ -108,7 +116,7 @@ export function useResizable({
         travel = Math.max(travel, Math.abs(currentCoord - startCoord));
         if (clickAction && pressIsClick(travel)) return;
         const delta = (currentCoord - startCoord) * (reverse ? -1 : 1);
-        const clamped = Math.round(Math.max(min, Math.min(max, startSize + delta)));
+        const clamped = Math.round(Math.max(min, Math.min(cap, startSize + delta)));
         latestSize = clamped;
         setSize(clamped);
       }
@@ -126,7 +134,7 @@ export function useResizable({
       window.addEventListener("pointermove", onPointerMove);
       window.addEventListener("pointerup", onPointerUp);
     },
-    [direction, min, max, reverse, persist],
+    [direction, min, cap, reverse, persist],
   );
 
   // Keyboard path for the separator: arrows step (growing the way a drag would), Home/End go to the limits, Enter resets.
@@ -135,17 +143,18 @@ export function useResizable({
       const grow = direction === "horizontal" ? "ArrowRight" : "ArrowDown";
       const shrink = direction === "horizontal" ? "ArrowLeft" : "ArrowUp";
       let next: number;
-      if (e.key === grow || e.key === shrink) next = sizeRef.current + ((e.key === grow) !== reverse ? 16 : -16);
+      if (e.key === grow || e.key === shrink) next = Math.min(cap, sizeRef.current) + ((e.key === grow) !== reverse ? 16 : -16);
       else if (e.key === "Home") next = min;
-      else if (e.key === "End") next = max;
+      else if (e.key === "End") next = cap;
       else if (e.key === "Enter") next = initial;
       else return;
       e.preventDefault();
-      next = Math.max(min, Math.min(max, next));
+      // Enter stores `initial`, as a right-click's reset does; the other keys stay under the cap.
+      next = e.key === "Enter" ? Math.max(min, Math.min(max, next)) : Math.max(min, Math.min(cap, next));
       setSize(next);
       persist(next);
     },
-    [direction, reverse, min, max, initial, persist],
+    [direction, reverse, min, max, cap, initial, persist],
   );
 
   // A right-click on the handle puts the size back to its default (what a double-click did before a click came to fold
@@ -174,9 +183,9 @@ export function useResizable({
       onDoubleClick: clickable ? NO_RESET : reset,
       onContextMenu,
       onKeyDown,
-      "aria-valuenow": size,
+      "aria-valuenow": Math.min(cap, size),
       "aria-valuemin": min,
-      "aria-valuemax": max,
+      "aria-valuemax": cap,
     },
   };
 }
