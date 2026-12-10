@@ -11,7 +11,7 @@ import butterchurn from "butterchurn";
 import presetsModule from "butterchurn-presets";
 import {
   MILKDROP_BLEND_AUTO_S, MILKDROP_BLEND_HAND_S, MILKDROP_CYCLE_S, MILKDROP_FPS, MILKDROP_MAX_DT_S, MILKDROP_MAX_FAILURES,
-  MILKDROP_STILL_FRAMES, MILKDROP_STILL_PER_FRAME, onMilkdropStep, playableNames, playlist, presetAt, publishMilkdropView,
+  MILKDROP_RESIZE_SETTLE_MS, MILKDROP_STEP_GAP_MS, MILKDROP_STILL_FRAMES, MILKDROP_STILL_PER_FRAME, onMilkdropStep, playableNames, playlist, presetAt, publishMilkdropView,
   renderSize, stepPlaylist, type Playlist,
 } from "../../lib/milkdrop";
 import { getPref, setPref, usePref } from "../../lib/prefs";
@@ -82,8 +82,11 @@ export default function MilkDropScene({ paused, wave }: { paused: boolean; wave:
     // A preset that landed and has not drawn yet: it counts as working (and a hand pick is remembered) only once it draws.
     let landed: { name: string; hand: boolean } | null = null;
     let loading = false;
-    // A hand step pressed during a load: the latest wins, and it runs when the load lands.
+    // A hand step pressed during a load or inside MILKDROP_STEP_GAP_MS of the last landing: the latest wins, and it runs
+    // once both have passed (`release` is the gap's timer).
     let queued: 1 | -1 | null = null;
+    let lastChange = -Infinity;
+    let release = 0;
     // Something to draw: a preset landed and its render has not thrown since.
     let drawable = false;
     // Drawn seconds since the last change (the automatic change counts drawn time only).
@@ -105,6 +108,7 @@ export default function MilkDropScene({ paused, wave }: { paused: boolean; wave:
         if (!alive) return;
         loading = false;
         if (!linked()) { drawable = false; breakPreset(name, target); return; }
+        lastChange = performance.now();
         list = target;
         drawable = true;
         sinceChange = 0;
@@ -137,7 +141,19 @@ export default function MilkDropScene({ paused, wave }: { paused: boolean; wave:
 
     const step = (dir: 1 | -1) => {
       if (!alive) return;
-      if (loading) { queued = dir; return; }
+      const wait = lastChange + MILKDROP_STEP_GAP_MS - performance.now();
+      if (loading || wait > 0) {
+        queued = dir;
+        if (!loading && !release) {
+          release = window.setTimeout(() => {
+            release = 0;
+            const held = queued;
+            queued = null;
+            if (held !== null) step(held);
+          }, wait);
+        }
+        return;
+      }
       const next = stepPlaylist(list, dir, broken);
       if (next) load(next, paused ? 0 : MILKDROP_BLEND_HAND_S, true);
     };
@@ -188,7 +204,9 @@ export default function MilkDropScene({ paused, wave }: { paused: boolean; wave:
       wake();
     };
     document.addEventListener("visibilitychange", onVisibility);
-    const resize = new ResizeObserver(() => {
+    let resizeTimer = 0;
+    const applySize = () => {
+      resizeTimer = 0;
       if (!alive) return;
       const next = renderSize(el.clientWidth, el.clientHeight);
       if (next.width === size.width && next.height === size.height) return;
@@ -198,6 +216,11 @@ export default function MilkDropScene({ paused, wave }: { paused: boolean; wave:
       try { viz.setRendererSize(next.width, next.height); } catch { fail(); return; }
       // setRendererSize draws the current frame again at the new size: a finished still is shown as it is.
       if (paused && drawable && still <= 0) showStill();
+    };
+    const resize = new ResizeObserver(() => {
+      if (!alive) return;
+      clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(applySize, MILKDROP_RESIZE_SETTLE_MS);
     });
     resize.observe(el);
     const internal = viz.internalCanvas;
@@ -211,6 +234,8 @@ export default function MilkDropScene({ paused, wave }: { paused: boolean; wave:
       alive = false;
       if (raf) cancelAnimationFrame(raf);
       raf = 0;
+      clearTimeout(release);
+      clearTimeout(resizeTimer);
       offStep();
       document.removeEventListener("visibilitychange", onVisibility);
       resize.disconnect();

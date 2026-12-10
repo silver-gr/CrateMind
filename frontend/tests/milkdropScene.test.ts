@@ -21,8 +21,16 @@ interface Run {
   views: md.MilkdropView[];
   /** drawImage calls on the visible canvas. */
   shownCopies: number;
+  /** The blend each load asked for. */
+  blends: number[];
+  /** setRendererSize calls. */
+  resizes: number;
+  /** Lets a held load land. */
+  release: () => void;
   frames: (n: number) => Promise<void>;
   resize: (w: number, h: number) => Promise<void>;
+  /** The box takes a new size and the observer hears it, with no time passing. */
+  observe: (w: number, h: number) => void;
   cleanup: () => void;
 }
 
@@ -33,6 +41,9 @@ interface Opts {
   renderThrows?: (name: string, nth: number) => boolean;
   /** `name`'s shaders do not link. */
   unlinked?: (name: string) => boolean;
+  auto?: boolean;
+  /** Loads land only when `release` is called. */
+  held?: boolean;
 }
 
 function run(opts: Opts = {}): Run {
@@ -40,7 +51,8 @@ function run(opts: Opts = {}): Run {
   const pack = Object.fromEntries(names.map(n => [n, { n }]));
   const r: Run = {
     failed: false, loads: [], prefs: { visualsMilkdropPreset: opts.remembered ?? "" }, views: [], shownCopies: 0,
-    frames: async () => {}, resize: async () => {}, cleanup: () => {},
+    blends: [], resizes: 0, release: () => {}, frames: async () => {}, resize: async () => {}, observe: () => {},
+    cleanup: () => {},
   };
   const ctx2d = (counts: boolean) => ({ drawImage: () => { if (counts) r.shownCopies++; } });
   const shownCtx = ctx2d(true);
@@ -61,12 +73,14 @@ function run(opts: Opts = {}): Run {
     },
     renderer,
     internalCanvas: {},
-    loadPreset: (p: { n: string }) => {
+    loadPreset: (p: { n: string }, blend: number) => {
       r.loads.push(p.n);
+      r.blends.push(blend);
       current = p.n;
       renderer.warpShader.shaderProgram = program(p.n);
       renderer.compShader.shaderProgram = program(p.n);
-      return Promise.resolve();
+      if (!opts.held) return Promise.resolve();
+      return new Promise<void>(res => { r.release = res; });
     },
     render: () => {
       const nth = (draws.get(current) ?? 0) + 1;
@@ -75,10 +89,22 @@ function run(opts: Opts = {}): Run {
       output.drawImage(viz.internalCanvas, 0, 0);
     },
     setCanvas: (c: { getContext: () => typeof output }) => { output = c.getContext(); },
-    setRendererSize() {},
+    setRendererSize() { r.resizes++; },
     loseGLContext() {},
   };
   let frameQueue: ((t: number) => void)[] = [];
+  // One manual clock for frames and timers.
+  let t = 0;
+  let timers: { id: number; due: number; fn: () => void }[] = [];
+  let timerId = 0;
+  const runTimers = () => {
+    for (;;) {
+      const due = timers.filter(x => x.due <= t).sort((a, b) => a.due - b.due)[0];
+      if (!due) return;
+      timers = timers.filter(x => x !== due);
+      due.fn();
+    }
+  };
   let observed: (() => void) | null = null;
   const scope: Record<string, unknown> = {
     ...md,
@@ -87,7 +113,7 @@ function run(opts: Opts = {}): Run {
     butterchurn: { createVisualizer: () => viz },
     pack,
     paused: opts.paused ?? false,
-    auto: { current: false },
+    auto: { current: opts.auto ?? false },
     waveRef: { current: () => ({}) },
     setFailed: () => { r.failed = true; },
     getPref: (k: string) => r.prefs[k],
@@ -100,22 +126,32 @@ function run(opts: Opts = {}): Run {
       hidden: false, addEventListener() {}, removeEventListener() {},
       createElement: () => ({ width: 0, height: 0, getContext: () => ctx2d(false) }),
     },
+    performance: { now: () => t },
+    window: { setTimeout: (fn: () => void, ms: number) => { timers.push({ id: ++timerId, due: t + ms, fn }); return timerId; } },
+    clearTimeout: (id: number) => { timers = timers.filter(x => x.id !== id); },
     ResizeObserver: class { constructor(fn: () => void) { observed = fn; } observe() {} disconnect() {} },
   };
   const effect = new Function(...Object.keys(scope), `${body}\nreturn effect;`)(...Object.values(scope)) as () => (() => void) | void;
   const settle = async () => { for (let i = 0; i < 4; i++) await Promise.resolve(); };
-  let t = 0;
   r.frames = async (n: number) => {
     for (let i = 0; i < n && !r.failed; i++) {
       await settle();
       const queue = frameQueue;
       frameQueue = [];
       t += 40;
+      runTimers();
       for (const f of queue) f(t);
     }
     await settle();
   };
-  r.resize = async (w: number, h: number) => { el.clientWidth = w; el.clientHeight = h; observed?.(); await settle(); };
+  r.observe = (w: number, h: number) => { el.clientWidth = w; el.clientHeight = h; observed?.(); };
+  // The box takes its new size; the observer's settle timer then runs.
+  r.resize = async (w: number, h: number) => {
+    r.observe(w, h);
+    t += md.MILKDROP_RESIZE_SETTLE_MS;
+    runTimers();
+    await settle();
+  };
   r.cleanup = effect() ?? (() => {});
   return r;
 }
@@ -144,7 +180,7 @@ describe("a preset counts as working only once it drew", () => {
     const r = run({ remembered: "p0" });
     await r.frames(5);
     md.stepMilkdrop(1);
-    await r.frames(5);
+    await r.frames(10);
     expect(r.prefs.visualsMilkdropPreset).toBe(r.loads[1]);
     r.cleanup();
   });
@@ -195,6 +231,54 @@ describe("under reduced motion the picture never moves", () => {
     expect(r.shownCopies).toBe(2);
     await r.frames(60);
     expect(r.shownCopies).toBe(2);
+    r.cleanup();
+  });
+});
+
+describe("changes", () => {
+  test("presses during a load make one more load, in the latest direction", async () => {
+    const r = run({ held: true });
+    md.stepMilkdrop(1); md.stepMilkdrop(1); md.stepMilkdrop(-1);
+    r.release();
+    await r.frames(10);
+    expect(r.loads.length).toBe(2);
+    r.release();
+    await r.frames(10);
+    expect(r.loads.length).toBe(2);
+    r.cleanup();
+  });
+
+  test("hand steps come at most once every MILKDROP_STEP_GAP_MS after a landing, the latest press winning", async () => {
+    const r = run();
+    await r.frames(1);
+    // Ten presses a second for two seconds (Enter held on «Επόμενο» repeats faster still).
+    for (let i = 0; i < 20; i++) { md.stepMilkdrop(1); await r.frames(3); }
+    await r.frames(20);
+    const changes = r.loads.length - 1;
+    expect(changes).toBeGreaterThan(0);
+    // 2.8 s of presses and the last one's wait: a change no sooner than MILKDROP_STEP_GAP_MS after the one before.
+    expect(changes).toBeLessThanOrEqual(Math.ceil((20 * 3 * 40 + 20 * 40) / md.MILKDROP_STEP_GAP_MS));
+    r.cleanup();
+  });
+
+  test("the automatic change comes after 30 s of drawn time, blended, and is not remembered", async () => {
+    const r = run({ auto: true, remembered: "p0" });
+    await r.frames(740);
+    expect(r.loads.length).toBe(1);
+    await r.frames(20);
+    expect(r.loads.length).toBe(2);
+    expect(r.blends[1]).toBe(md.MILKDROP_BLEND_AUTO_S);
+    expect(r.prefs.visualsMilkdropPreset).toBe("p0");
+    r.cleanup();
+  });
+
+  test("a box resized many times in a row resizes the renderer once", async () => {
+    const r = run();
+    await r.frames(2);
+    for (let i = 0; i < 30; i++) r.observe(810 + i, 610 + i);
+    expect(r.resizes).toBe(0);
+    await r.resize(900, 700);
+    expect(r.resizes).toBe(1);
     r.cleanup();
   });
 });
