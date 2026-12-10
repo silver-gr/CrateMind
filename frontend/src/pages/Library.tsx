@@ -6,7 +6,7 @@ import { createPortal, flushSync } from "react-dom";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import TrackTable, { STALE_DIM, STALE_FADE, type TrackTableHandle } from "../components/TrackTable";
-import ProfileEditor from "../components/ProfileEditor";
+import ProfileEditor, { SUBSTYLES } from "../components/ProfileEditor";
 import SoundCloudReviewDrawer from "../components/SoundCloudReviewDrawer";
 import { LibraryTools, type SetsState } from "../components/LibraryTools";
 import { BulkTagBar } from "../components/BulkTagBar";
@@ -89,6 +89,8 @@ import { axisLabel } from "../lib/labels";
 import { announceProfile } from "../lib/profileUpdates";
 import { queueRowFields } from "../lib/queuePaging";
 import { stillShown } from "../lib/selection";
+import { djBulkFields } from "../lib/bulkFields";
+import { applyBulkProfile } from "../lib/bulkUndo";
 import { LIBRARY_COLUMNS, columnLabel, type LibraryColumnId } from "../lib/tablePreferences";
 import type { DJSet, SearchMembership, SoundCloudSummary, SoundCloudTrackDetail, Track } from "../lib/types";
 
@@ -892,6 +894,18 @@ export default function Library() {
     buttons.observe(row, { childList: true });
     return () => { sizes.disconnect(); buttons.disconnect(); };
   }, [bulkShown, partBox]);
+  // The DJ profile's bulk fields: the selection menu's «Μαζική επεξεργασία» submenu and the bulk bar's «Τιμή» menu.
+  const bulkFields = useMemo(() => (isDj ? djBulkFields(SUBSTYLES) : undefined), [isDj]);
+  /* After a value set from the selection menu, and after its «Αναίρεση»: the list again, the same rows still selected
+     (unlike the bar's edit, which clears the selection), so another field can be set at once. Read through a ref, so an
+     «Αναίρεση» pressed seconds later reloads with the page as it is then. */
+  const reloadKeeping = useRef<(ids: readonly number[]) => Promise<void>>(async () => {});
+  reloadKeeping.current = async ids => {
+    bumpMembership();
+    const rows = await load(params.get("q") ?? "", true);
+    if (rows) setSelectedIds(stillShown(ids, rows));
+    if (selected) await select(selected.track.id);
+  };
   // «Αφαίρεση από τη συλλογή…» for the menu's track or the checked selection; the page follows TRACKS_REMOVED.
   const removal = useLibraryRemoval();
   const { menu: trackMenu, dialogs: trackMenuDialogs } = useTrackMenu({
@@ -913,6 +927,11 @@ export default function Library() {
       // The menu named the selected tracks, whose bar is already showing: it must not stay on «Όλα».
       setBulkRequest(n => n + 1);
     },
+    bulkFields,
+    bulkSet: isDj ? (list, patch, what) => {
+      const ids = list.map(track => track.id);
+      void applyBulkProfile(ids, patch, what, () => reloadKeeping.current(ids));
+    } : undefined,
     clearSelection: () => setSelectedIds(new Set()),
     prep: isDj ? list => { handOffTracks(list); navigate(prepHref({ kind: "tracks", ids: list.map(track => track.id) })); } : undefined,
     remove: list => void removal.request({
@@ -1018,6 +1037,7 @@ export default function Library() {
         <BulkTagBar
                 canAnalyze={capabilities.analysis}
                 scopeSelectedRequest={bulkRequest}
+                fields={bulkFields}
                 selectedIds={selectedIds}
                 query={appliedQuery}
                 onApplied={async reselect => {
