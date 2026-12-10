@@ -262,7 +262,7 @@ describe("the MilkDrop scene", () => {
     expect(DEFAULT_PREFS.visualsMilkdropAuto).toBe(true);
     expect(DEFAULT_PREFS.visualsMilkdropPreset).toBe("");
     expect(mode).toContain('lazy(() => import("./MilkDropScene"))');
-    expect(mode).toContain('useWave(visible && !reduce && scene === "milkdrop")');
+    expect(mode).toContain('useWave(visible && !reduce && scene === "milkdrop" && milkdropView.state !== "failed")');
     expect(mode).toContain("componentDidCatch");
     expect(mode).toContain('data-visuals-fallback="renderer-error"');
     expect(mode).toContain("setWave:");

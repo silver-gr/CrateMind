@@ -20,6 +20,13 @@ export const MILKDROP_STILL_FRAMES = 60;
 export const MILKDROP_STILL_PER_FRAME = 3;
 /** Presets that fail one after another before the scene gives up (a host whose WebGL cannot draw them). */
 export const MILKDROP_MAX_FAILURES = 5;
+/** The shortest gap in ms between a preset that landed and the next change by hand: fast «Επόμενο» presses (or Enter held
+ * on the button) would otherwise cut one preset's picture into another's many times a second, past the flash screen's limit of
+ * 3 flashes a second. A press inside the gap waits for it (the latest press wins). */
+export const MILKDROP_STEP_GAP_MS = 340;
+/** A resize is applied once its box has kept one size this long (ms): Butterchurn's resize is costly, and a window dragged
+ * by its edge reports a new size on every frame. Meanwhile the canvas's CSS stretches the last frame. */
+export const MILKDROP_RESIZE_SETTLE_MS = 150;
 
 /**
  * Presets of butterchurn-presets' `base` pack that never play, each with its reason. The flash screen
@@ -132,6 +139,9 @@ export function publishMilkdropView(next: MilkdropView): void {
 const subscribeView = (listener: () => void) => { viewListeners.add(listener); return () => { viewListeners.delete(listener); }; };
 const viewSnapshot = () => view;
 export const useMilkdropView = (): MilkdropView => useSyncExternalStore(subscribeView, viewSnapshot, () => LOADING);
+/** The store without React, for tests. */
+export const milkdropView = viewSnapshot;
+export const onMilkdropView = subscribeView;
 
 /** A hand step (`Επόμενο` / `Προηγούμενο`) for the scene; dropped when no scene listens (its chunk still loads). */
 const stepListeners = new Set<(dir: 1 | -1) => void>();
