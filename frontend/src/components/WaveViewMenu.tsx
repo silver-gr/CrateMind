@@ -5,7 +5,7 @@ import { ChoiceSwitch } from "./ui/ChoiceSwitch";
 import { Slider } from "./ui/slider";
 import { Button } from "./ui/button";
 import { Switch } from "./ui/switch";
-import { SlidersHorizontal } from "../lib/icons";
+import { RotateCcw, SlidersHorizontal } from "../lib/icons";
 import { usePref } from "../lib/prefs";
 import { clampZoom, sliderToZoom, zoomText, zoomToSlider, ZOOM_DEFAULT_BARS } from "../lib/deckScroll";
 import { SECTION_COLOURS_HELP, SECTION_COLOURS_LABEL } from "../lib/sectionSpans";
@@ -49,7 +49,7 @@ export function WaveViewMenu({ tipSide, buttonClass }: { tipSide: "top" | "botto
             aria-label="Ζουμ κυματομορφών" aria-valuetext={zoomText(zoomBars)} />
           <div className="flex items-start justify-between gap-2">
             <p className="text-2xs text-cm-muted">Και με τη ροδέλα ή με τσίμπημα στο trackpad, πάνω στις κυματομορφές. Ισχύει και για τα δύο decks.</p>
-            <Button type="button" size="xs" variant="ghost" disabled={clampZoom(zoomBars) === ZOOM_DEFAULT_BARS} onClick={() => setZoomBars(ZOOM_DEFAULT_BARS)}>Επαναφορά</Button>
+            <Button type="button" size="xs" variant="ghost" disabled={clampZoom(zoomBars) === ZOOM_DEFAULT_BARS} onClick={() => setZoomBars(ZOOM_DEFAULT_BARS)}><RotateCcw aria-hidden />Επαναφορά</Button>
           </div>
         </div>
         <div className="space-y-1.5">
@@ -57,12 +57,14 @@ export function WaveViewMenu({ tipSide, buttonClass }: { tipSide: "top" | "botto
           <ChoiceSwitch size="xs" ariaLabel="Θέση playhead" value={playhead} onChange={setPlayhead} options={PLAYHEAD_PLACES} />
           <p className="text-2xs text-cm-muted">Πιο αριστερά βλέπεις περισσότερα από όσα έρχονται.</p>
         </div>
-        <div className="flex items-start gap-2.5">
-          <Switch id={id} size="sm" className="mt-[3px]" checked={sections} onCheckedChange={setSections} aria-label={SECTION_COLOURS_LABEL} />
-          <div className="min-w-0">
-            <label htmlFor={id} className="cursor-pointer text-ui leading-5 font-medium text-cm-text">{SECTION_COLOURS_LABEL}</label>
-            <p className="mt-0.5 text-2xs text-cm-muted">{SECTION_COLOURS_HELP}</p>
+        {/* The switch and its label on one centred row, the help under the label (the owner, 2026-12-10: the switch sat
+            about 3 px above the label's line). */}
+        <div>
+          <div className="flex items-center gap-2.5">
+            <Switch id={id} size="sm" checked={sections} onCheckedChange={setSections} aria-label={SECTION_COLOURS_LABEL} />
+            <label htmlFor={id} className="min-w-0 cursor-pointer text-ui leading-5 font-medium text-cm-text">{SECTION_COLOURS_LABEL}</label>
           </div>
+          <p className="mt-0.5 pl-[34px] text-2xs text-cm-muted">{SECTION_COLOURS_HELP}</p>
         </div>
       </PopoverContent>
     </Popover>

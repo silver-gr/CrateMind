@@ -87,6 +87,8 @@ The fourth release candidate for 1.0, and by far the largest: 46 additions built
 - **«Αναπαραγωγή» and buttons that fill under the pointer** — the track menu's and the track card's play is called «Αναπαραγωγή» (it was «Ακρόαση»); on the track card, play, the suggestions and «Παρόμοιος ήχος» fill with cyan under the pointer (and while their drawer is open), and «→ A» / «→ B» fill with their deck's colour.
 - **The removal toast opens the backup's folder** — after «Αφαίρεση από τη συλλογή» the toast names the backup as «…/backups/cratemind-…» on one row and offers «Εμφάνιση στον φάκελο» in the desktop app.
 - **A slimmer title bar** — the title bar's icon buttons are 2 px smaller, REC and the volume button 8 px shorter (still centred, the meter's LEDs as they were), and «LIM» 4 px shorter; the Library's left panel button names the open tab in its tooltip («Απόκρυψη ιστορικού»).
+- **Short tracks on the Dashboard** — «Θέλουν προσοχή» counts the tracks under three minutes («Κάτω από 3 λεπτά (πιθανά κομμένο)», `duration:3m-`), beside the ones over ten.
+- **The waveform options line up** — in «Ρυθμίσεις κυματομορφών» the «Χρώματα στα μέρη του track» switch stands level with its name, and «Επαναφορά» under «Ζουμ» carries the reset icon.
 
 ### Fixed
 

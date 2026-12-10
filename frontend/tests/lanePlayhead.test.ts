@@ -100,7 +100,7 @@ describe('the wiring', () => {
     const src = read('../src/components/WaveViewMenu.tsx');
     for (const text of ['Ρυθμίσεις κυματομορφών', 'Θέση playhead', 'Κέντρο', 'Στο 1/3', 'Στο 1/4', 'ChoiceSwitch', 'off={open}', 'aria-expanded:']) expect(src).toContain(text);
     for (const text of ['data-[state=open]:', 'text-[', 'title=']) expect(src).not.toContain(text);
-    expect(src).toContain('import { SlidersHorizontal } from "../lib/icons";');
+    expect(src).toContain('import { RotateCcw, SlidersHorizontal } from "../lib/icons";');
     expect(src).not.toMatch(/from ["'](lucide-react|@tabler\/icons-react)/);
   });
 });
