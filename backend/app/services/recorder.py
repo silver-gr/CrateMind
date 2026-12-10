@@ -464,10 +464,10 @@ def _drop_if_empty(s: _Session, part: _AacPart) -> bool:
         return False
     with contextlib.suppress(OSError):
         os.unlink(part.path)
+    if os.path.lexists(part.path):
+        return False  # the start file stays with the audio file it describes
     with contextlib.suppress(OSError):
         os.unlink(part.path.with_name(part.path.stem + ".json"))
-    if os.path.lexists(part.path):
-        return False
     if s.files and s.files[-1] == part.path.name:
         s.files.pop()
     return True
@@ -481,7 +481,8 @@ def _replace_encoder(s: _Session, why: str) -> None:
     with contextlib.suppress(OSError, ValueError):
         print(f"CrateMind recorder: the AAC encoder of {part.path.name} ended ({why}, exit {part.process.returncode})",
               file=sys.stderr, flush=True)
-    _drop_if_empty(s, part)
+    if _drop_if_empty(s, part) and not s.files:
+        given = 0  # the dropped file was the recording's only one: nothing is heard in two files
     s.deaths += 1
     again = s.deaths == 1 and bool(s.ffmpeg)  # a crash or a kill rarely repeats; a second death goes to WAV
     try:

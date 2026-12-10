@@ -6,6 +6,7 @@ with UNKNOWN where ffmpeg (or ffprobe) is missing. Every file is written under t
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import struct
 import subprocess
@@ -570,3 +571,40 @@ def test_an_encoder_that_wrote_nothing_before_a_stop_leaves_only_the_wav(tmp_pat
     assert np.allclose(read_wav(tmp_path / done["file"]), data, atol=1e-6)
     assert notes(done) == [(recorder.NOTE_NO_ENCODER, "warning")]
     assert "overlap_s" not in side(tmp_path / done["file"])
+
+
+def _replace_an_unwritten_encoder(tmp_path, monkeypatch) -> tuple[dict, Path]:
+    fakes(monkeypatch, EXIT_UNWRITTEN, COPY)
+    started = start_aac(tmp_path)
+    recorder.append(started["id"], 0, tone(CHUNK).tobytes())
+    first = recorder._session.part
+    assert until(lambda: first.process.poll() is not None)
+    recorder.append(started["id"], 1, tone(CHUNK, CHUNK).tobytes())
+    assert recorder._session.part is not first
+    return started, first.path
+
+
+def test_an_unwritten_encoder_replaced_mid_recording_claims_no_overlap(tmp_path, monkeypatch):
+    """Review pass 2, P2-1: the dropped empty file was the only one, so nothing is heard in two files."""
+    started, _ = _replace_an_unwritten_encoder(tmp_path, monkeypatch)
+    done = recorder.stop(started["id"])
+    assert len(done["files"]) == 1 and done["files"][0].endswith(".m4a")
+    assert "overlap_s" not in side(tmp_path / done["files"][0])
+    assert notes(done) == [(recorder.NOTE_AAC_AGAIN.format(name=done["files"][0]), "warning")]
+
+
+def test_an_empty_file_windows_will_not_delete_keeps_its_start_file(tmp_path, monkeypatch):
+    """Review pass 2, P2-2: the start file goes only once the empty audio file is gone."""
+    real = os.unlink
+
+    def held(path, *args, **kwargs):
+        if str(path).endswith(".m4a"):
+            raise PermissionError(13, "held")
+        return real(path, *args, **kwargs)
+
+    monkeypatch.setattr(os, "unlink", held)
+    started, first = _replace_an_unwritten_encoder(tmp_path, monkeypatch)
+    monkeypatch.setattr(os, "unlink", real)
+    done = recorder.stop(started["id"])
+    assert done["files"][0] == first.name and side(first)["started_at"]
+    assert side(tmp_path / done["files"][1])["follows"] == first.name
