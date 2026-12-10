@@ -11,6 +11,12 @@ declare module "butterchurn" {
     setRendererSize(width: number, height: number): void;
     loseGLContext(): void;
     readonly internalCanvas: OffscreenCanvas | HTMLCanvasElement;
+    setCanvas(canvas: HTMLCanvasElement): void;
+    readonly gl: WebGL2RenderingContext | null;
+    readonly renderer?: {
+      warpShader?: { shaderProgram?: WebGLProgram };
+      compShader?: { shaderProgram?: WebGLProgram };
+    };
   }
   const butterchurn: {
     createVisualizer(

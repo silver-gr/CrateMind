@@ -132,6 +132,9 @@ export function publishMilkdropView(next: MilkdropView): void {
 const subscribeView = (listener: () => void) => { viewListeners.add(listener); return () => { viewListeners.delete(listener); }; };
 const viewSnapshot = () => view;
 export const useMilkdropView = (): MilkdropView => useSyncExternalStore(subscribeView, viewSnapshot, () => LOADING);
+/** The store without React, for tests. */
+export const milkdropView = viewSnapshot;
+export const onMilkdropView = subscribeView;
 
 /** A hand step (`Επόμενο` / `Προηγούμενο`) for the scene; dropped when no scene listens (its chunk still loads). */
 const stepListeners = new Set<(dir: 1 | -1) => void>();

@@ -3,8 +3,8 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { WAVE_FRAMES } from "../src/lib/audio/masterBus";
 import {
-  MILKDROP_MAX_AREA, MILKDROP_SKIPPED, onMilkdropStep, playableNames, playlist, presetAt, publishMilkdropView, renderSize,
-  shuffle, stepMilkdrop, stepPlaylist, useMilkdropView,
+  MILKDROP_MAX_AREA, MILKDROP_SKIPPED, milkdropView, onMilkdropStep, onMilkdropView, playableNames, playlist, presetAt,
+  publishMilkdropView, renderSize, shuffle, stepMilkdrop, stepPlaylist,
 } from "../src/lib/milkdrop";
 
 const root = new URL("..", import.meta.url).pathname;
@@ -36,6 +36,14 @@ describe("the packages", () => {
     expect(dist).toContain("this.numSamps = 512;");
     expect(dist).toContain("this.fftSize = this.numSamps * 2;");
     expect(WAVE_FRAMES).toBe(1024);
+  });
+
+  test("the internals the scene reads are where it reads them (setCanvas, the shaders' programs, the WebGL context)", () => {
+    const dist = read("node_modules/butterchurn/dist/butterchurn.js");
+    for (const piece of ["setCanvas(canvas) {", "this.outputGl.drawImage(this.internalCanvas, 0, 0);",
+      "this.warpShader.updateShader(warpText);", "this.compShader.updateShader(compText);",
+      "this.shaderProgram = this.gl.createProgram();", "this.gl = this.internalCanvas.getContext(\"webgl2\""])
+      expect(dist).toContain(piece);
   });
 });
 
@@ -85,9 +93,19 @@ describe("the drawing size", () => {
 });
 
 describe("the view store and the step channel", () => {
-  test("a published view reaches the hook's store; a step reaches its subscriber only while subscribed", () => {
-    expect(typeof useMilkdropView).toBe("function");
+  test("a published view reaches the store's subscribers once per change, and only while subscribed", () => {
+    const seen: string[] = [];
+    const off = onMilkdropView(() => seen.push(milkdropView().state));
     publishMilkdropView({ preset: "x", state: "ready" });
+    publishMilkdropView({ preset: "x", state: "ready" }); // the same view: no call
+    publishMilkdropView({ preset: null, state: "failed" });
+    off();
+    publishMilkdropView({ preset: null, state: "loading" }); // unsubscribed: no call
+    expect(seen).toEqual(["ready", "failed"]);
+    expect(milkdropView()).toEqual({ preset: null, state: "loading" });
+  });
+
+  test("a step reaches its subscriber only while subscribed", () => {
     const steps: number[] = [];
     stepMilkdrop(1); // no subscriber: dropped
     const off = onMilkdropStep(dir => steps.push(dir));
@@ -96,7 +114,6 @@ describe("the view store and the step channel", () => {
     off();
     stepMilkdrop(1);
     expect(steps).toEqual([-1, 1]);
-    publishMilkdropView({ preset: null, state: "loading" });
   });
 });
 
@@ -134,9 +151,10 @@ describe("the scene's source", () => {
 });
 
 describe("the licence of the code Butterchurn inlines", () => {
-  test("names the three packages and holds the Apache License 2.0 text", () => {
+  test("names the inlined code and holds the Apache License 2.0 and BSD-3-Clause texts", () => {
     const text = read("public/licenses/butterchurn-bundled.txt");
-    for (const name of ["eel-wasm", "@assemblyscript/loader", "ecma-proposal-math-extensions"]) expect(text).toContain(name);
+    for (const name of ["eel-wasm", "@assemblyscript/loader", "ecma-proposal-math-extensions", "ieee754"]) expect(text).toContain(name);
+    expect(text).toContain("Copyright 2008 Fair Oaks Labs, Inc.");
     expect(text).toContain("Apache License");
     expect(text).toContain("Version 2.0, January 2004");
     expect(text).toContain("TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION");

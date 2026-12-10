@@ -61,11 +61,26 @@ export default function MilkDropScene({ paused, wave }: { paused: boolean; wave:
       fail();
       return;
     }
+    // Under reduced motion the still is built on a detached canvas and only the finished frame is copied onto the visible
+    // one (Butterchurn copies every render onto its output canvas, so the still would otherwise play fast in plain view).
+    const shown = canvas.getContext("2d");
+    if (paused) viz.setCanvas(document.createElement("canvas"));
+    const showStill = () => { shown?.drawImage(viz.internalCanvas, 0, 0); };
+    // Butterchurn links each preset's warp and composition programs without checking them: a rejected shader throws nowhere.
+    const linked = () => {
+      const gl = viz.gl;
+      if (!gl || gl.isContextLost()) return true; // a lost context is onLost's to report
+      const r = viz.renderer;
+      return [r?.warpShader?.shaderProgram, r?.compShader?.shaderProgram]
+        .every(p => !p || gl.getProgramParameter(p, gl.LINK_STATUS));
+    };
 
     const silent = silentWave();
     const broken = new Set<string>();
     let list: Playlist = playlist(names, getPref("visualsMilkdropPreset"), Date.now() >>> 0);
     let failures = 0;
+    // A preset that landed and has not drawn yet: it counts as working (and a hand pick is remembered) only once it draws.
+    let landed: { name: string; hand: boolean } | null = null;
     let loading = false;
     // A hand step pressed during a load: the latest wins, and it runs when the load lands.
     let queued: 1 | -1 | null = null;
@@ -89,12 +104,12 @@ export default function MilkDropScene({ paused, wave }: { paused: boolean; wave:
       landing.then(() => {
         if (!alive) return;
         loading = false;
-        failures = 0;
+        if (!linked()) { drawable = false; breakPreset(name, target); return; }
         list = target;
         drawable = true;
         sinceChange = 0;
         publishMilkdropView({ preset: name, state: "ready" });
-        if (hand) setPref("visualsMilkdropPreset", name);
+        landed = { name, hand };
         if (paused) still = MILKDROP_STILL_FRAMES;
         if (queued !== null) {
           const dir = queued;
@@ -130,6 +145,11 @@ export default function MilkDropScene({ paused, wave }: { paused: boolean; wave:
     const draw = (elapsedTime: number, audioLevels: WaveFrame) => {
       try {
         viz.render({ audioLevels, elapsedTime });
+        if (landed) {
+          failures = 0;
+          if (landed.hand) setPref("visualsMilkdropPreset", landed.name);
+          landed = null;
+        }
         return true;
       } catch {
         drawable = false; // until the next load lands
@@ -146,6 +166,7 @@ export default function MilkDropScene({ paused, wave }: { paused: boolean; wave:
         if (!drawable || still <= 0) return;
         for (let i = 0; i < MILKDROP_STILL_PER_FRAME && still > 0 && drawable; i++, still--) draw(1 / MILKDROP_FPS, silent);
         if (still > 0) raf = requestAnimationFrame(frame);
+        else if (drawable) showStill();
         return;
       }
       raf = requestAnimationFrame(frame);
@@ -175,7 +196,8 @@ export default function MilkDropScene({ paused, wave }: { paused: boolean; wave:
       canvas.width = next.width;
       canvas.height = next.height;
       try { viz.setRendererSize(next.width, next.height); } catch { fail(); return; }
-      if (paused && drawable) { still = MILKDROP_STILL_FRAMES; wake(); }
+      // setRendererSize draws the current frame again at the new size: a finished still is shown as it is.
+      if (paused && drawable && still <= 0) showStill();
     });
     resize.observe(el);
     const internal = viz.internalCanvas;

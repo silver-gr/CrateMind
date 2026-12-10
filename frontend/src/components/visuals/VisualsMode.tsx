@@ -195,9 +195,10 @@ function VisualsScreen() {
   const reduce = useReducedMotion();
   const visible = usePageVisible();
   const drive = useDrive(visible && !reduce);
-  const wave = useWave(visible && !reduce && scene === "milkdrop");
-  const [milkdropAuto, setMilkdropAuto] = usePref("visualsMilkdropAuto");
   const milkdropView = useMilkdropView();
+  // A failed scene shows its fallback until the scene changes: no tap while nothing reads it.
+  const wave = useWave(visible && !reduce && scene === "milkdrop" && milkdropView.state !== "failed");
+  const [milkdropAuto, setMilkdropAuto] = usePref("visualsMilkdropAuto");
   const name = useTrackName(trackNames && visible);
   const root = useRef<HTMLDivElement>(null);
   const [awake, setAwake] = useState(true);
