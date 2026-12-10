@@ -25,7 +25,7 @@ describe("track structure helpers", () => {
   });
   test("mix points: first bass, each break and return, the end of the bass", () => {
     expect(mixPoints(track).map(p => [p.kind, p.time_s])).toEqual([["first-bass", 51.4], ["break", 153.8], ["return", 179.4], ["last-out", 281.8]]);
-    expect(mixPoints(track).map(p => p.label)).toEqual(["Πρώτο μπάσο", "Break", "Επιστροφή μπάσου", "Τέλος μπάσου"]);
+    expect(mixPoints(track).map(p => p.label)).toEqual(["Πρώτο μπάσο", "Break", "Drop", "Τέλος μπάσου"]);
     expect(mixPoints(track).map(p => p.detail)).toEqual(["μετά από 32 bars εισαγωγής", "κρατάει 16 bars", "παίζει 64 bars", "κλείσιμο 16 bars"]);
     expect(mixPoints([sec(0, 64, true), sec(26, 32, false)])[0].detail).toBe("από την αρχή");
     expect(structureDuration(track)).toBeCloseTo(281.8 + 64 * 0.4, 1);
@@ -34,7 +34,7 @@ describe("track structure helpers", () => {
   test("section marks name each part and its length for the scrolling waveform", () => {
     expect(sectionMarks(track).map(m => [m.time_s, m.text, m.bass])).toEqual([
       [0.2, "Εισαγωγή · 32 bars", false], [51.4, "Μπάσο · 64 bars", true], [153.8, "Break · 16 bars", false],
-      [179.4, "Μπάσο · 64 bars", true], [281.8, "Κλείσιμο · 16 bars", false]]);
+      [179.4, "Drop · 64 bars", true], [281.8, "Κλείσιμο · 16 bars", false]]);
   });
   test("map blocks cover the whole track once", () => {
     const blocks = mapBlocks(track, 310);
@@ -61,7 +61,7 @@ describe("build-ups and drops (method version 4)", () => {
   test("a build-up is its own kind, and the main part after it is the «Drop»", () => {
     expect(sectionKinds(built)).toEqual(["intro", "buildup", "main", "break", "buildup", "main", "outro"]);
     expect(sectionNames(built)).toEqual(["Εισαγωγή", "Build-up", "Drop", "Break", "Build-up", "Drop", "Κλείσιμο"]);
-    expect(sectionNames(track)).toEqual(["Εισαγωγή", "Κύριο μέρος", "Break", "Κύριο μέρος", "Κλείσιμο"]);       // a row without kinds reads as before
+    expect(sectionNames(track)).toEqual(["Εισαγωγή", "Κύριο μέρος", "Break", "Drop", "Κλείσιμο"]);       // a row without kinds: the bass returning after a break is a «Drop» too
     expect(sectionMarks(built).map(m => m.text)).toEqual(["Εισαγωγή · 16 bars", "Build-up · 16 bars", "Drop · 64 bars", "Break · 16 bars", "Build-up · 8 bars", "Drop · 56 bars", "Κλείσιμο · 16 bars"]);
     expect(mapBlocks(built, 310).map(b => [b.kind, b.bass])).toEqual([["intro", false], ["buildup", true], ["main", true], ["break", false], ["buildup", true], ["main", true], ["outro", false]]);
   });
@@ -141,7 +141,7 @@ describe("preset cues from structure", () => {
   });
   test("the Phrase Finder list carries the pad numbers and the extra point", () => {
     const rows = padMixPoints(mixPoints(track), cueSuggestions(common, grid, 307.4));
-    expect(rows.map(r => [r.label, r.pad])).toEqual([["Πρώτο μπάσο", 5], ["Break", 6], ["Πριν το drop", 7], ["Επιστροφή μπάσου", null], ["Τέλος μπάσου", 8]]);
+    expect(rows.map(r => [r.label, r.pad])).toEqual([["Πρώτο μπάσο", 5], ["Break", 6], ["Πριν το drop", 7], ["Drop", null], ["Τέλος μπάσου", 8]]);
     expect(rows[2].detail).toBe("8 bars πριν επιστρέψει το μπάσο");
     expect(padMixPoints(mixPoints(track), [])).toEqual(mixPoints(track).map(p => ({ ...p, pad: null })));
   });
@@ -179,7 +179,7 @@ describe("cue placement rules («Σημεία που προτείνονται»,
     expect([four?.label, +(four?.time_s ?? 0).toFixed(3)]).toEqual(["Πριν το drop", 173]);
     expect(pad7(common, rules(16))).toBeNull(); // a 16-bar break: 16 bars before the return is the break itself
     const zero = pad7(common, rules(0));
-    expect([zero?.label, +(zero?.time_s ?? 0).toFixed(3), zero?.source_s]).toEqual(["Επιστροφή μπάσου", 179.4, 179.4]);
+    expect([zero?.label, +(zero?.time_s ?? 0).toFixed(3), zero?.source_s]).toEqual(["Drop", 179.4, 179.4]);
     const drop = pad7(built, rules(0));
     expect([drop?.label, +(drop?.time_s ?? 0).toFixed(3)]).toEqual(["Drop", 192.2]);
     const long = pad7(built, rules(16));
@@ -201,7 +201,7 @@ describe("cue placement rules («Σημεία που προτείνονται»,
   });
   test("the Phrase Finder list with the drop itself on pad 7 adds no extra row", () => {
     const rows = padMixPoints(mixPoints(track), cueSuggestions(common, grid, 307.4, { off: new Set(), preDropBars: 0 }), 0);
-    expect(rows.map(r => [r.label, r.pad])).toEqual([["Πρώτο μπάσο", 5], ["Break", 6], ["Επιστροφή μπάσου", 7], ["Τέλος μπάσου", 8]]);
+    expect(rows.map(r => [r.label, r.pad])).toEqual([["Πρώτο μπάσο", 5], ["Break", 6], ["Drop", 7], ["Τέλος μπάσου", 8]]);
     expect(rows.some(r => r.kind === "pre-drop")).toBe(false);
     expect(padMixPoints(mixPoints(track), cueSuggestions(common, grid, 307.4, rules(4)), 4).find(r => r.kind === "pre-drop")?.detail).toBe("4 bars πριν επιστρέψει το μπάσο");
   });

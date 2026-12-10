@@ -1,18 +1,12 @@
-// «Χρώματα στα μέρη του track»: the parts as spans, their place on a lane, the overview's strip and coloured ticks,
-// and that the switch off leaves the overview as it was.
-import { afterEach, describe, expect, test } from 'bun:test';
+// «Επισήμανση μερών»: the parts as spans, their place on a lane, the overview's strip, and the words the switch is shown
+// with. The deck overview's test is in tests/overviewParts.test.tsx, the lane's wiring in tests/laneParts.test.ts.
+import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { renderToStaticMarkup, renderToString } from 'react-dom/server';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { sectionBands, timeColumn } from '../src/lib/deckScroll';
-import { MIX_POINT_SECTION, SECTION_COLOR, SECTION_COLOURS_HELP, SECTION_COLOURS_LABEL, sectionSpans } from '../src/lib/sectionSpans';
-import { sectionKinds, sectionMarks, sectionNames, structureDuration, type StructureSection, type TrackStructure } from '../src/lib/trackStructure';
+import { MIX_POINT_SECTION, SECTION_COLOR, SECTION_COLOURS_HELP, SECTION_COLOURS_LABEL, SECTION_COLOURS_SHORT, sectionSpans } from '../src/lib/sectionSpans';
+import { sectionKinds, sectionMarks, sectionNames, structureDuration, type StructureSection } from '../src/lib/trackStructure';
 import { SectionStripView } from '../src/components/StructureMarkers';
-import { DeckOverview } from '../src/components/DeckHeader';
-import { TooltipProvider } from '../src/components/ui/tooltip';
-import { api } from '../src/lib/api';
-import { DEFAULT_PREFS, setPref } from '../src/lib/prefs';
-import { forgetStructures, peekTrackStructure } from '../src/lib/trackStructureStore';
-import type { Track } from '../src/lib/types';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
@@ -94,76 +88,16 @@ describe('the overview strip', () => {
   });
 });
 
-describe('the deck overview with the switch on and off', () => {
-  const ID = 9301;
-  const track: Track = { id: ID, absolute_path: '/synthetic/parts.wav', file_name: 'parts.wav', extension: 'wav', title: 'Μέρη', missing: false, play_count: 0 };
-  const structure: TrackStructure = { track_id: ID, version: 4, quality: 0.9, sections, anchors: [16 * BAR, 72 * BAR], phrases: [] };
-  const original = api.getTrackStructure;
-  afterEach(() => {
-    (api as { getTrackStructure: typeof api.getTrackStructure }).getTrackStructure = original;
-    forgetStructures([ID]);
-    setPref('waveformSections', DEFAULT_PREFS.waveformSections);
-  });
-  const overview = () => renderToString(<TooltipProvider><DeckOverview deck="A" track={track} time={10} duration={DURATION} progress={0.05}
-    drawRef={{ current: null }} playheadRef={{ current: null }} canSeek onSeek={() => {}} /></TooltipProvider>);
-  const firstTick = (html: string) => {
-    const at = html.lastIndexOf('<button', html.indexOf('data-structure-marker'));
-    if (html.indexOf('data-structure-marker') < 0 || at < 0) throw new Error('no tick rendered: the structure store was not seeded');
-    return html.slice(at, html.indexOf('</button>', at) + '</button>'.length);
-  };
-
-  test('on by default: the strip and ticks in the colour of their part; off: the overview as before', async () => {
-    expect(DEFAULT_PREFS.waveformSections).toBe(true);
-    (api as { getTrackStructure: typeof api.getTrackStructure }).getTrackStructure = async (id: number) => ({ ...structure, track_id: id });
-    peekTrackStructure(ID);
-    await new Promise(resolve => setTimeout(resolve, 0));
-    expect(peekTrackStructure(ID)).toBeTruthy();
-
-    setPref('waveformSections', true);
-    const on = overview();
-    expect(on).toContain('data-section-strip');
-    const tick = firstTick(on);
-    expect(tick).toContain('bottom-1');
-    expect(tick).toContain('h-2.5');
-    expect(tick).toContain('bg-[var(--tick)]');
-    expect(tick).toMatch(/--tick:var\(--cm-[\w-]+\)/);
-    expect(tick).not.toContain('background-color');
-    expect(tick).toContain('group-hover/mark:bg-cm-text');
-
-    setPref('waveformSections', false);
-    const off = overview();
-    expect(off).not.toContain('data-section-strip');
-    expect(off).not.toContain('--tick');
-    const plain = firstTick(off);
-    expect(plain).toContain('bottom-0');
-    expect(plain).toContain('h-3.5');
-    expect(plain).toMatch(/bg-cm-text\/(80|35)/);
-  });
-});
-
 describe('the wiring', () => {
-  const src = read('../src/components/DeckScrollWaveform.tsx');
-  test('the lane draws the strip per frame, between the loop fill and the grid, never in a tile', () => {
-    const strip = src.indexOf('if (L.spans.length)');
-    expect(strip).toBeGreaterThan(src.indexOf('ctx.globalAlpha = LOOP_BAND_FILL;'));
-    expect(strip).toBeLessThan(src.indexOf('if (L.grid) drawBeats('));
-    expect(src).toContain('const barW = L.spans.length === L.marks.length ? Math.round(3 * dpr) : 0;');
-    expect(src).toContain('barW + ctx.measureText(mark.text).width + 2 * pad');
-    const body = src.slice(src.indexOf('function drawTiles('), src.indexOf('function drawBeats('));
-    expect(body).not.toMatch(/sectionBands|SECTION_|\.spans/);
-    const keyLine = read('../src/lib/deckScroll.ts').split('\n').find(line => line.startsWith('export const tileKey'))!;
-    expect(keyLine).not.toMatch(/section|span/i);
-    expect(src.split('requestAnimationFrame(').length - 1).toBe(1);
-    expect(src).toContain('usePref("waveformSections")');
-  });
   test('the popover and Settings bind the same switch with the same words', () => {
-    for (const file of ['../src/components/WaveViewMenu.tsx', '../src/pages/Settings.tsx']) {
-      const text = read(file);
-      for (const word of ['SECTION_COLOURS_LABEL', 'SECTION_COLOURS_HELP', '"waveformSections"']) expect(text).toContain(word);
-    }
-    expect(read('../src/lib/sectionSpans.ts')).toContain('Χρώματα στα μέρη του track');
-    expect(SECTION_COLOURS_LABEL).toBe('Χρώματα στα μέρη του track');
+    const settings = read('../src/components/WaveformStructureSettings.tsx');
+    for (const word of ['SECTION_COLOURS_LABEL', 'SECTION_COLOURS_HELP', '"waveformSections"']) expect(settings).toContain(word);
+    const popover = read('../src/components/WaveViewMenu.tsx');
+    for (const word of ['SECTION_COLOURS_LABEL', 'SECTION_COLOURS_SHORT', '"waveformSections"']) expect(popover).toContain(word);
+    expect(read('../src/lib/sectionSpans.ts')).toContain('Επισήμανση μερών');
+    expect(SECTION_COLOURS_LABEL).toBe('Επισήμανση μερών');
     expect(SECTION_COLOURS_HELP.length).toBeGreaterThan(0);
+    expect(SECTION_COLOURS_SHORT.length).toBeGreaterThan(0);
     const mark = read('../src/lib/trackStructure.ts').split('\n').find(line => line.startsWith('export type SectionMark '))!;
     expect(mark).not.toContain('kind');
   });

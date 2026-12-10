@@ -5,6 +5,7 @@ import { assignCuePad, assignTrackPad, loadCuePadSlots, saveCuePadSlots, settleT
 import { cuePadIndex, suppressPlaybackShortcut } from "../src/lib/keyboardGuard";
 import { activateAudio, hasPlaybackKeyOwner, ownsPlaybackKeys, releaseAudio, reportPlayback } from "../src/lib/player";
 import { CueList, CueMarkers, cueColor, cuePresentation, type CueState } from "../src/components/PlayerCues";
+import { SECTION_COLOR } from "../src/lib/sectionSpans";
 import type { TrackCue } from "../src/lib/types";
 import type { MediaLike } from "../src/lib/media";
 
@@ -215,6 +216,26 @@ describe("playback keyboard ownership", () => {
     expect(html).not.toContain("Πρώτο μπάσο");
     expect(render({})).not.toContain("data-cue-ghost");
     expect(render({})).not.toContain("border-dashed");
+  });
+  test("a part's start suggested on a pad («Μέρη του track») takes its part's colour; a mix suggestion keeps the pad's", () => {
+    const state: CueState = { cues: [], loading: false, loaded: true, error: null, pendingKinds: new Set(), pendingCueIds: new Set(),
+      createCue: async () => cue(3), updateCue: async () => cue(3), deleteCue: async () => {}, refresh: async () => {} };
+    const slots = [null, null, null, null, null, null, null, null];
+    const render = (ghosts: object[]) => renderToString(<CuePads trackId={42} state={state} slots={slots} canCapture canSeek onCapture={() => {}} onSeek={() => {}} onAssign={() => {}} onCreate={async () => {}} ghosts={ghosts as never} onKeep={async () => {}} />);
+    const padStyle = (html: string, n: number) => html.match(new RegExp(`data-cue-number="${n}"[^>]*style="([^"]*)"`))?.[1] ?? "";
+    const part = (slot: number, label: string, kind: string) => ({ slot, label, time_s: slot * 30, source_s: slot * 30, beat_s: 0.4, kind });
+    const parts = render([part(0, "Εισαγωγή", "intro"), part(1, "Drop", "main"), part(2, "Break", "break"), null, null, null, null, part(7, "Κλείσιμο", "outro")]);
+    expect(padStyle(parts, 1)).toBe(`--pad-color:${SECTION_COLOR.intro}`);
+    expect(padStyle(parts, 2)).toBe(`--pad-color:${SECTION_COLOR.main}`);
+    expect(padStyle(parts, 3)).toBe(`--pad-color:${SECTION_COLOR.break}`);
+    expect(padStyle(parts, 8)).toBe(`--pad-color:${SECTION_COLOR.outro}`);
+    expect(padStyle(parts, 4)).toBe(`--pad-color:${cueColor(4).colorValue}`);
+    expect(parts.match(/border-dashed/g)).toHaveLength(4);
+    // A mix suggestion (no kind) is drawn exactly as before: the pad's own colour, the same markup.
+    const mixGhost = { slot: 4, label: "Πρώτο μπάσο", time_s: 51.4, source_s: 51.4, beat_s: 0.4 };
+    const mix = render([null, null, null, null, mixGhost, null, null, null]);
+    expect(padStyle(mix, 5)).toBe(`--pad-color:${cueColor(5).colorValue}`);
+    expect(mix).toBe(render([null, null, null, null, { ...mixGhost, kind: undefined }, null, null, null]));
   });
 });
 

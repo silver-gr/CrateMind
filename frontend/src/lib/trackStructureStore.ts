@@ -1,5 +1,5 @@
 // Track structures as the Library list and the decks read them: fetched once per track, kept until an analysis finishes.
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { api } from "./api";
 import { ANALYSIS_FINISHED } from "./bpmUpdates";
 import type { StructureSummary, TrackStructure } from "./trackStructure";
@@ -66,6 +66,25 @@ export function useTrackStructureState(trackId: number | null): TrackStructure |
 /** The same for the decks: null while loading too. */
 export function useTrackStructure(trackId: number | null): TrackStructure | null {
   return useTrackStructureState(trackId) ?? null;
+}
+
+/** What a deck shows of a track's structure: `value` as the store gives it, except that while the store asks again for the
+ *  same id (an analysis ended: every structure is forgotten) the last defined value stays. A different id never shows the old one. */
+export type KeptStructure = { trackId: number; value: TrackStructure | null } | null;
+export function keptStructure(kept: KeptStructure, trackId: number | null, value: TrackStructure | null | undefined): { kept: KeptStructure; value: TrackStructure | null | undefined } {
+  if (trackId == null) return { kept: null, value };
+  if (value !== undefined) return { kept: { trackId, value }, value };
+  const same = kept?.trackId === trackId ? kept : null;
+  return { kept: same, value: same ? same.value : undefined };
+}
+
+/** The decks' structure: as `useTrackStructureState`, but the track's last structure stays while an analysis's new answer is on its way. */
+export function useDeckStructure(trackId: number | null): TrackStructure | null | undefined {
+  const value = useTrackStructureState(trackId);
+  const kept = useRef<KeptStructure>(null);
+  const next = keptStructure(kept.current, trackId, value);
+  kept.current = next.kept;
+  return next.value;
 }
 
 /** The same, outside React: undefined while loading (an unknown track is asked for), null when it has none. */

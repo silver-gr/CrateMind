@@ -64,7 +64,7 @@ describe("phraseMap", () => {
     const s = structure([sec(0, 16, false), sec(64 * 0.4, 0.5, true), sec(66 * 0.4, 15.5, false), sec(128 * 0.4, 16, true)]);
     const m = map(deck(0, s));
     expect(m.bounds).toEqual([0, 64, 128, 192]);
-    expect(m.names).toEqual(["Εισαγωγή", "Κύριο μέρος", "Κύριο μέρος", END_NAME]);
+    expect(m.names).toEqual(["Εισαγωγή", "Κύριο μέρος", "Drop", END_NAME]);   // the bass after the short stop returns: «Drop»
   });
   test("an unsure or missing structure counts phrases from the grid's phrase lines, extended in 8-bar steps", () => {
     const lined: BeatGrid = { ...G, phrases: [0, 32 * 0.4, 64 * 0.4] };

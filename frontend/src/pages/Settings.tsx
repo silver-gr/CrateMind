@@ -8,7 +8,7 @@ import { TestToolsSettings } from "../components/TestToolsSettings";
 import { NowPlayingSettings } from "../components/NowPlayingSettings";
 import { OscOutSettings } from "../components/OscOutSettings";
 import BackgroundPicker from "../components/backgrounds/BackgroundPicker";
-import { SECTION_COLOURS_HELP, SECTION_COLOURS_LABEL } from "../lib/sectionSpans";
+import { FactsPartSetting, WaveformStructureSettings } from "../components/WaveformStructureSettings";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { viewHref } from "../lib/libraryViews";
@@ -163,7 +163,6 @@ export default function Settings() {
   const [recordingFormat, setRecordingFormat] = usePref("recordingFormat");
   const [waveformPalette, setWaveformPalette] = usePref("waveformPalette");
   const [waveformFollowEq, setWaveformFollowEq] = usePref("waveformFollowEq");
-  const [waveformSections, setWaveformSections] = usePref("waveformSections");
   const [deckViewPosition, setDeckViewPosition] = usePref("deckViewPosition");
   const [navBarPosition, setNavBarPosition] = usePref("navBarPosition");
   const [navBarAutoHide, setNavBarAutoHide] = usePref("navBarAutoHide");
@@ -570,7 +569,7 @@ export default function Settings() {
                 checked={waveformFollowEq}
                 onCheckedChange={setWaveformFollowEq}
               />
-              <SettingToggle label={SECTION_COLOURS_LABEL} help={SECTION_COLOURS_HELP} checked={waveformSections} onCheckedChange={setWaveformSections} />
+              <WaveformStructureSettings />
             </SettingsCard>
           </>
         );
@@ -606,7 +605,7 @@ export default function Settings() {
             <SettingsCard id={anchorDomId("deck-cues")} title="Cues και βαθμολογία">
               <SettingToggle
                 label="Προτεινόμενα cues από τη δομή"
-                help="Σε κομμάτια με καθαρή δομή, τα άδεια pads 5–8 δείχνουν προτάσεις: Πρώτο μπάσο, Break, Πριν το drop, Τέλος μπάσου. Πάτημα: η αναπαραγωγή πηγαίνει εκεί· τίποτα δεν αποθηκεύεται μέχρι να πατήσεις «Κράτα ως cue» στις ρυθμίσεις του pad."
+                help="Σε κομμάτια με μετρημένη δομή, τα άδεια pads δείχνουν προτάσεις (δες «Τι προτείνουν τα pads»). Πάτημα: η αναπαραγωγή πηγαίνει εκεί· τίποτα δεν αποθηκεύεται μέχρι να πατήσεις «Κράτα ως cue» στις ρυθμίσεις του pad."
                 checked={cueSuggestions}
                 onCheckedChange={setCueSuggestions}
               />
@@ -654,6 +653,7 @@ export default function Settings() {
                 checked={mixPointHelper}
                 onCheckedChange={setMixPointHelper}
               />
+              <FactsPartSetting />
               <SettingToggle label={PHRASE_METER_LABEL} help={PHRASE_METER_HELP} checked={phraseMeter} onCheckedChange={setPhraseMeter} />
               <SettingToggle
                 label="Ενέργειες στο τέλος του μέρους"

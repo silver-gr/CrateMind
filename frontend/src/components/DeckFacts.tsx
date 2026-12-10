@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { UNCERTAIN_KEY_TITLE } from "./ui/KeyBadge";
 import { CircleAlert } from "../lib/icons";
 import { ActionContextMenu } from "./ui/context-menu";
@@ -14,11 +14,14 @@ import { pickDeck } from "../lib/menus/deckMenu";
 import { setDeckKeyShift, useDeckFx, useSyncLock } from "../lib/mixer";
 import type { DeckCommand } from "../lib/midi";
 import type { DeckId } from "../lib/player";
-import { useTrackStructure } from "../lib/trackStructureStore";
+import { useDeckStructure } from "../lib/trackStructureStore";
+import { blockIndexAt, blockSpot, blocksMissing, phraseBlocks, spotText, type BlockSpot } from "../lib/phraseBlocks";
+import { SECTION_COLOR } from "../lib/sectionSpans";
 import type { Track } from "../lib/types";
 import { cn } from "../lib/cn";
 import { ArtistLink } from "./ArtistLink";
 import { MixPointChip } from "./MixPointChip";
+import { PhraseBlockRow } from "./PhraseBlockRow";
 import { PreTriggerChip } from "./PreTriggerChip";
 import { Tip } from "./ui/tooltip";
 import { usePurePlaying } from "../lib/audio/purePlayState";
@@ -79,6 +82,33 @@ function KeyShiftOffer({ deck, offer, other: otherText }: { deck: DeckId; offer:
   );
 }
 
+/** «Bar 14 από 16 της φράσης · Drop · 3 bars ως το Break»; before the first block «Εισαγωγή σε 3 bars». */
+export function placeTip(spot: BlockSpot): string {
+  const bars = (n: number) => `${n} ${n === 1 ? "bar" : "bars"}`;
+  if (spot.at === "before") return `${spot.part.name} σε ${bars(Math.abs(spot.bar))}`;
+  if (spot.at === "after") return "";
+  return `Bar ${spot.bar} από ${spot.bars} της φράσης · ${spot.part.name} · ${bars(spot.barsToPartEnd)} ως ${spot.next ? `το ${spot.next.name}` : "το τέλος"}`;
+}
+
+/**
+ * «14/16 · Drop»: the bar in the phrase block (amber in the part's last 8 bars), the block's length and the part's name in
+ * its colour; before the first block «−3 · Εισαγωγή», muted. The part's name drops out first on a narrow half, as the
+ * countdown's does (both keep `data-facts-next-part` and `data-facts-part-name` for the chips' room rules).
+ */
+function PhrasePlace({ spot, place }: { spot: BlockSpot; place: NonNullable<ReturnType<typeof spotText>> }) {
+  const before = spot.at === "before";
+  return (
+    <Tip side="bottom" text={placeTip(spot)}>
+      <span data-facts-next-part data-facts-place className="flex shrink-0 items-baseline tabular-nums">
+        <span className={cn("font-mono text-2xl font-bold leading-none tracking-[-0.02em]", before ? "text-cm-muted" : place.soon ? "text-cm-amber" : deckInk)}>{place.num}</span>
+        {place.den && <span className="font-mono text-xs font-medium text-cm-muted">{place.den}</span>}
+        <span data-facts-part-name className={cn("ml-1.5 text-xs font-semibold @max-[470px]/facts:hidden", before && "text-cm-muted")}
+          style={before || !place.kind ? undefined : { color: SECTION_COLOR[place.kind] }}>· {place.name}</span>
+      </span>
+    </Tip>
+  );
+}
+
 /**
  * The centre cell's two lines, under the playhead: whether the two keys mix («KEY ✓ 8A · 9A», only the mark is coloured), then
  * which deck follows the other while a Sync lock holds («B ακολουθεί A», in the follower's colour), else how far apart the
@@ -112,11 +142,13 @@ export function FactsCentre() {
 /**
  * One deck's half of the facts row under the waveforms, drawn inside the deck's own tree (MiniPlayer portals it into the row),
  * so its numbers and its overview come from the same source. From the playhead outwards: time left, key, tempo with the
- * pitch, bars to the next part, the loop size, title and artist, the deck's letter. Deck B is mirrored, so both time-left
+ * pitch, the place in the phrase («14/16 · Drop», or the bars to the next part with «Ένδειξη μέρους» on the countdown or
+ * without phrase blocks), the loop size, title and artist, the deck's letter. Deck B is mirrored, so both time-left
  * numbers and both keys flank the centre. A narrow half drops, in this order: title, «LOOP», the part's name, the pitch
  * (at 600, 540, 470 and 380 px of room inside the half: windows under about 1380, 1260, 1120 and 940 px); the time left, the
  * key, the tempo and the bars number never hide. The steps leave room for the widest texts («-10:00», «10A», «LOOP 16»).
- * `children` is the overview under the numbers; `compact` (a window too short for it) keeps the numbers alone. A right-click
+ * `children` is the overview under the numbers, and with «Γραμμή φράσεων» on the phrase block row follows it; `compact` (a
+ * window too short for them) keeps the numbers alone. A right-click
  * anywhere on the half, the overview included (a right-click never seeks), opens the deck's `menu`.
  */
 export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo, pitch, grid, loop, keyFormat, compact = false, menu, onArtist, onEngine = false, playing = false, children }: {
@@ -174,8 +206,18 @@ export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo
     publishDeckClock(deck, { time: clockPlaying ? time : 0, playing: clockPlaying });
   }, [mixHelper, deck, time, clockPlaying]);
   useEffect(() => (mixHelper ? () => publishDeckClock(deck, null) : undefined), [mixHelper, deck]);
-  const structure = useTrackStructure(track.id);
-  const part = nextPart(grid, structure?.sections, time, duration);
+  // The structure is read once here, kept while an analysis's new answer is on its way, and feeds the countdown, the
+  // place in the phrase and the block row under the overview.
+  const structure = useDeckStructure(track.id);
+  const pb = useMemo(() => phraseBlocks(structure, grid, duration), [structure, grid, duration]);
+  const [blocksPref] = usePref("overviewBlocks");
+  const [partView] = usePref("factsPartView");
+  // «Ένδειξη μέρους»: anything but "countdown" stored reads as the place in the phrase; without blocks the countdown shows.
+  const phrase = partView !== "countdown" && pb != null;
+  const spot = phrase ? blockSpot(pb, time) : null;
+  const place = spot ? spotText(spot) : null;
+  const part = phrase ? null : nextPart(grid, structure?.sections, time, duration);
+  const active = pb ? blockIndexAt(pb, time) : -1;
   // «Καθαρή αναπαραγωγή στο 0%»: while the deck sounds on the direct path, its «0.0%» is cyan (never while the switch is off).
   const pure = usePurePlaying(deck);
   const color = keyColor(sounding);
@@ -208,6 +250,7 @@ export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo
         </span>
         {mixHelper && <MixPointChip deck={deck} trackId={track.id} time={time} duration={duration} grid={grid} />}
         {preTriggerOn && <PreTriggerChip deck={deck} />}
+        {spot && place && <PhrasePlace spot={spot} place={place} />}
         {part && (
           <Tip side="bottom" text="Bars μέχρι το επόμενο μέρος του κομματιού">
           <span data-facts-next-part className="flex shrink-0 items-baseline gap-1.5 tabular-nums">
@@ -253,6 +296,10 @@ export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo
         <span className="flex shrink-0"><FactsLetter deck={deck} /></span>
       </div>
       {!compact && children}
+      {/* «Γραμμή φράσεων»: given the blocks and which is lit, never the time, so it re-renders only when the lit block changes. */}
+      {!compact && blocksPref === true && (
+        <PhraseBlockRow deck={deck} pb={pb} duration={duration} active={active} loading={structure === undefined} missing={structure === undefined ? null : blocksMissing(structure, grid)} />
+      )}
     </div>
     </ActionContextMenu>
   );

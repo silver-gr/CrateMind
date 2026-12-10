@@ -189,7 +189,7 @@ On three samples of 150 tracks each (the version 3 sample; a second drawn the sa
 
 In version 1, 82–84% of anchors sat on the detected bar line, and in 55–63% of tracks every anchor did. Where an anchor is one beat off, the section's own changes side with the bar line about four times as often as with the anchor (above), so version 2 moves it onto the bar line; 94.8% of lines sat on it in version 2's library figures. An anchor two beats off stays: nothing measured says which way it should go.
 
-So the deck draws a phrase line only where it is also a downbeat of the deck's grid. A phrase line that falls inside a bar is left out on the deck, and the Phrase Finder page still lists it. A deck with measured phrase lines shows them 8 bars apart; a deck without them keeps the old count, every 4 bars from bar 1. The decks also draw the measured parts as a coloured strip on both scrolling lanes and on the two decks' seek overviews («Χρώματα στα μέρη του track», `frontend/src/lib/sectionSpans.ts`), with the mix-point ticks in the colour of the part that starts there.
+So the deck draws a phrase line only where it is also a downbeat of the deck's grid. A phrase line that falls inside a bar is left out on the deck, and the Phrase Finder page still lists it. A deck with measured phrase lines shows them 8 bars apart; a deck without them keeps the old count, every 4 bars from bar 1. The decks also draw the measured parts in their colours (`frontend/src/lib/sectionSpans.ts`): on the scrolling lanes «Επισήμανση μερών» lays a soft tint, an outer-edge line and part tags, and the two decks' seek overviews take the parts' colours («Χρώμα στις μικρές κυματομορφές») with the phrase block row under them («Γραμμή φράσεων», `frontend/src/lib/phraseBlocks.ts`); only with «Συχνότητες» and the block row off do the overviews keep the thin strip with the mix-point ticks in their part's colour.
 
 ## Transitions timed from the structure
 
@@ -225,7 +225,7 @@ The taste profile shows the longest break of a sure structure as «Μεγαλύ�
 - The tempo octave follows the track's BPM only by one octave (×½ or ×2), and only within 3%; a BPM at 3/2 of the grid keeps the grid's beats. After a ×½ / ×2 the structure is read again on the next «Ανάλυση · μόνο νέα» run; until then the old lines are shown.
 - Beat lists in the wrong octave: the deck does not fold a beat list (only a steady grid), so a list at half the track's tempo keeps its own beats: the lines sit on the deck's bars but come every 16 real bars, so lengths in bars read double.
 - Beat lists (tracks with a timing jump): the beat count runs through the jump. The next anchor corrects it.
-- Sections without bass are named by position only: before the first bass «Εισαγωγή», between bass sections «Break», after the last «Κλείσιμο». A bass section is «Build-up» when step 8 says so, «Drop» right after one, and «Κύριο μέρος» otherwise: the bass coming back after a plain break is not called a drop.
+- Sections without bass are named by position only: before the first bass «Εισαγωγή», between bass sections «Break», after the last «Κλείσιμο». A bass section is «Build-up» when step 8 says so, «Drop» right after one or after a break (every return of the bass, since 2026-12-10, as djay Pro 6 names it), and «Κύριο μέρος» otherwise, which is the first bass after the intro. Only the names follow this rule: the kinds, the times, the cue suggestions and the OSC section codes (`drop` only after a build-up) are as before.
 
 ## Re-measuring
 
