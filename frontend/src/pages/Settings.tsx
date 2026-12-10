@@ -1,4 +1,5 @@
 import { PlaybackOptions } from "../components/PlaybackOptions";
+import { ThemeSwitch } from "../components/ThemeSwitch";
 import { FONT_SIZE_LABEL, FONT_SIZE_OPTIONS, ROW_SIZE_LABEL, ROW_SIZE_OPTIONS, TABLE_SIZE_HELP, fontSizeOf, rowSizeOf } from "../lib/tableLook";
 import { PAD_MODE_HELP } from "../lib/bankPads";
 import { PAD_BANK_BUTTON, PAD_BANK_LABEL } from "../lib/padBank";
@@ -89,7 +90,7 @@ import {
   type SettingsSectionId,
 } from "../lib/settingsSections";
 import { useSettingsTarget } from "../lib/settingsWindow";
-import { useTheme } from "../lib/theme";
+import { useThemeChoice } from "../lib/theme";
 import { clearRawMidi, clearUnhandledMidi, formatUnhandled, setRawMidiLog, useRawMidiLog, useUnhandledMidi } from "../lib/midiDiagnostics";
 import { SHIFT_SHORTCUT_HELP } from "../lib/midi";
 import { DECK_EVENTS_MAX, eventWallTime, useDeckEvents } from "../lib/deckEventLog";
@@ -179,7 +180,7 @@ export default function Settings() {
     else delete next[root];
     setTempoRangeByRoot(next);
   }
-  const [theme, setTheme] = useTheme();
+  const [themeChoice, setThemeChoice] = useThemeChoice();
   const [backupKeep, setBackupKeep] = useState(() => {
     const stored = isDesktopRuntime() ? preferenceStorage.getItem(BACKUP_KEEP_KEY) : null;
     return stored && BACKUP_KEEP_DAYS.includes(stored) ? stored : "3";
@@ -497,12 +498,7 @@ export default function Settings() {
           <>
             <SettingsCard title="Θέμα">
               <SettingRow label="Θέμα εμφάνισης">
-                <ChoiceGroup
-                  ariaLabel="Θέμα εμφάνισης"
-                  value={theme}
-                  onChange={setTheme}
-                  options={[{ value: "dark", label: "Νυχτερινό Κενό" }, { value: "light", label: "Ηλιακό Φως" }]}
-                />
+                <ThemeSwitch value={themeChoice} onChange={setThemeChoice} />
               </SettingRow>
               <SettingRow label="Φόντο" help="Προσαρμόζεται στο θέμα της εφαρμογής. Η μειωμένη κίνηση κρατά το φόντο στατικό.">
                 <BackgroundPicker compact hideLabel />

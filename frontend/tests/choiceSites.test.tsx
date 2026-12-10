@@ -31,7 +31,7 @@ describe("Settings' ChoiceGroup is the sliding switch", () => {
     const row = read("../src/components/settings/SettingRow.tsx");
     expect(row).toContain('return <ChoiceSwitch value={value} options={options} onChange={onChange} ariaLabel={ariaLabel} disabled={disabled} size="sm" />;');
     expect(row).not.toContain("aria-pressed:bg-cm-cyan/14"); // one lit look, in ChoiceSwitch
-    expect((read("../src/pages/Settings.tsx").match(/<ChoiceGroup\b/g) ?? []).length).toBe(16);
+    expect((read("../src/pages/Settings.tsx").match(/<ChoiceGroup\b/g) ?? []).length).toBe(15);
   });
   test("options that wrap onto two lines get no sliding box: each lights in place, as before", () => {
     expect(wraps([2, 2, 34])).toBe(true);

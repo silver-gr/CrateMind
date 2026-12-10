@@ -248,7 +248,7 @@ describe("the bar over the title strip", () => {
     expect(palette).toContain('setTheme(theme === "dark" ? "light" : "dark")');
     expect(palette).toContain('onSelect={() => go("/settings?section=appearance")}');
     const settings = read("../src/pages/Settings.tsx");
-    expect(settings).toContain('ariaLabel="Θέμα εμφάνισης"');
+    expect(settings).toContain("<ThemeSwitch value={themeChoice} onChange={setThemeChoice} />");   // «Θέμα εμφάνισης», components/ThemeSwitch.tsx
     expect(settings).toContain("<BackgroundPicker compact hideLabel />");
   });
   test("no transform, so text, borders and the meter's gaps land on whole pixels", () => {

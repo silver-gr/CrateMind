@@ -59,3 +59,42 @@ export const SplitView = (() => {
 
 export const PanelLeft = panelIcon(5.6, "PanelLeft");
 export const PanelRight = panelIcon(14.6, "PanelRight");
+
+/**
+ * «Ηλιακό Φως» in the theme switch: a psychedelic sun, the owner's ask of 2026-12-10 ("a sun that is psyish - set in
+ * cyan, chartreuse icon with white outlines"): eight wavy rays alternating cyan and chartreuse round a chartreuse disc
+ * with a cyan spiral, every shape outlined in white. Its colours are its own and fixed in both themes (it ignores `color`). Exported through
+ * lib/icons.ts as PsySun.
+ */
+export const PsySun = (() => {
+  const CYAN = "#2fd9f2", LIME = "#b6f23a";
+  const rays = Array.from({ length: 8 }, (_, i) => i * 45);
+  const Icon = forwardRef<SVGSVGElement, AppIconProps>(({ size = 24, color: _color, stroke: _stroke, strokeWidth: _width, title: _title, ...props }, ref) => (
+    <svg ref={ref} xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" strokeLinejoin="round" strokeLinecap="round" {...props}>
+      {rays.map((angle, i) => (
+        <path key={angle} transform={`rotate(${angle} 12 12)`} d="M10.4 6.1C10 4.3 13.1 3.7 12.3.8 14.7 2.7 13.8 4.7 13.6 6.1z"
+          fill={i % 2 ? LIME : CYAN} stroke="white" strokeWidth={0.7} />
+      ))}
+      <circle cx="12" cy="12" r="5.3" fill={LIME} stroke="white" strokeWidth={1} />
+      <path d="M12 12c0-.8 1-1 1.5-.3.7.9-.2 2.2-1.4 2.2-1.6 0-2.4-1.8-1.6-3.2 1-1.8 3.7-1.8 4.7 0" fill="none" stroke={CYAN} strokeWidth={1.4} />
+    </svg>
+  ));
+  Icon.displayName = "PsySun";
+  return Icon as AppIcon;
+})();
+
+/**
+ * «Σύστημα» in the theme switch: a circle half dark, half light, outlined. Its fills are its own (it ignores `color`).
+ * Exported through lib/icons.ts as SystemTheme.
+ */
+export const SystemTheme = (() => {
+  const Icon = forwardRef<SVGSVGElement, AppIconProps>(({ size = 24, color: _color, stroke: _stroke, strokeWidth: _width, title: _title, ...props }, ref) => (
+    <svg ref={ref} xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" {...props}>
+      <path d="M12 3.5a8.5 8.5 0 0 0 0 17z" fill="#15161b" />
+      <path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="#eef0f4" />
+      <circle cx="12" cy="12" r="8.5" fill="none" stroke="var(--cm-cyan)" strokeWidth={1.4} />
+    </svg>
+  ));
+  Icon.displayName = "SystemTheme";
+  return Icon as AppIcon;
+})();

@@ -9,21 +9,50 @@ import { preferenceStorage } from "./preferenceStorage";
 import { useEffect, useState } from "react";
 
 export type Theme = "dark" | "light";
+/** What the owner chose: a theme, or «Σύστημα», which follows the system's light or dark appearance (since 2026-12-10). */
+export type ThemeChoice = Theme | "system";
 
 export const THEME_STORAGE_KEY = "cratemind-theme";
 // Solid browser-owned window controls and the PWA's matching edge patches.
 export const BROWSER_THEME_COLORS: Record<Theme, string> = { dark: "#141518", light: "#f2f3f6" };
 const listeners = new Set<(t: Theme) => void>();
 
-export function getTheme(): Theme {
+const DARK_QUERY = "(prefers-color-scheme: dark)";
+/** The system's appearance; dark where it cannot be read. */
+export function systemTheme(): Theme {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return "dark";
+  return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+}
+
+/** The stored choice; anything else reads as "dark", the default. */
+export function getThemeChoice(): ThemeChoice {
   if (typeof window === "undefined") return "dark";
   try {
     const val = preferenceStorage.getItem(THEME_STORAGE_KEY);
-    if (val === "light" || val === "dark") return val;
+    if (val === "light" || val === "dark" || val === "system") return val;
   } catch {
     /* ignore */
   }
   return "dark";
+}
+
+/** The theme in force: the choice, or the system's appearance for «Σύστημα». */
+export function getTheme(): Theme {
+  const choice = getThemeChoice();
+  return choice === "system" ? systemTheme() : choice;
+}
+
+let followingSystem = false;
+/** Once, at start (main.tsx): while «Σύστημα» is chosen, a change of the system's appearance is applied at once. */
+export function followSystemTheme(): void {
+  if (followingSystem || typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+  followingSystem = true;
+  window.matchMedia(DARK_QUERY).addEventListener("change", () => {
+    if (getThemeChoice() !== "system") return;
+    const theme = systemTheme();
+    applyTheme(theme);
+    listeners.forEach((fn) => fn(theme));
+  });
 }
 
 export function applyTheme(theme: Theme): void {
@@ -49,9 +78,15 @@ export function applyTheme(theme: Theme): void {
 }
 
 export function setTheme(theme: Theme): void {
+  setThemeChoice(theme);
+}
+
+/** Stores the choice and applies the theme it gives; every `useTheme` and `useThemeChoice` follows. */
+export function setThemeChoice(choice: ThemeChoice): void {
+  const theme = choice === "system" ? systemTheme() : choice;
   applyTheme(theme);
   try {
-    preferenceStorage.setItem(THEME_STORAGE_KEY, theme);
+    preferenceStorage.setItem(THEME_STORAGE_KEY, choice);
   } catch {
     /* ignore */
   }
@@ -88,4 +123,17 @@ export function useTheme(): [Theme, (t: Theme) => void] {
   }, []);
 
   return [theme, setTheme];
+}
+
+/** The stored choice («Σύστημα» included), for Settings' switch. */
+export function useThemeChoice(): [ThemeChoice, (choice: ThemeChoice) => void] {
+  const [choice, setLocalChoice] = useState<ThemeChoice>(getThemeChoice);
+  useEffect(() => {
+    const fn = () => setLocalChoice(getThemeChoice());
+    listeners.add(fn);
+    return () => {
+      listeners.delete(fn);
+    };
+  }, []);
+  return [choice, setThemeChoice];
 }
