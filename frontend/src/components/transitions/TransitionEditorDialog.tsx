@@ -216,8 +216,9 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
     if (saving || !dirty) return !dirty;
     setSaving(true);
     try {
-      const row = await api.saveSetTransition(setId, savePayload(state));
-      dispatch({ type: "saved", row });
+      const body = savePayload(state);
+      const row = await api.saveSetTransition(setId, body);
+      dispatch({ type: "saved", row, sent: body });
       toast.success(MIX_COPY.saved);
       announceSaved(row);
       return true;

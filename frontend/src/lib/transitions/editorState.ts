@@ -16,7 +16,8 @@ export type EditorAction =
   | { type: "load"; row: SetTransition }
   /** «Επαναφορά σε Αυτόματο»: the server's Auto row after the delete; anchors are re-resolved. */
   | { type: "reset"; row: SetTransition }
-  | { type: "saved"; row: SetTransition }
+  /** The server's row after a save; `sent` is what was posted, so an edit made while the save was on its way stays. */
+  | { type: "saved"; row: SetTransition; sent: TransitionParams }
   | { type: "preset"; preset: Preset }
   /** A curve or loop change from the parameter rows; the preset follows (`presetFor`). */
   | { type: "params"; patch: Partial<TransitionParams> }
@@ -58,8 +59,11 @@ const leaveAuto = (s: EditorState, next: TransitionParams): TransitionParams =>
 export function editorReducer(s: EditorState, a: EditorAction): EditorState {
   switch (a.type) {
     case "load":
-    case "saved":
       return initEditor(a.row);
+    case "saved": {
+      const next = initEditor(a.row);
+      return same(s.draft, a.sent) ? next : { ...next, draft: s.draft };
+    }
     case "reset":
       return initEditor({ ...a.row, out_anchor_s: null, in_anchor_s: null });
     case "preset": {

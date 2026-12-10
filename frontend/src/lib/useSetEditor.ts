@@ -71,7 +71,7 @@ export function useSetEditor(setId: number | null, { followOutsideWrites = false
     setAnalysis(nextAnalysis);
     setAnalysisRows(data.tracks);
     setPairNotes(newestPairNotes(notes)); // newest note per ordered pair wins
-    setTransitions(transitionsByPair(nextTransitions ?? []));
+    if (nextTransitions) setTransitions(transitionsByPair(nextTransitions));
     setElsewhere(nextElsewhere);
     return { tracks: data.tracks.map(row => row.track), transitions: nextTransitions };
   }, []);

@@ -37,10 +37,21 @@ describe("editorReducer: dirty tracking", () => {
 
   test("a save makes the saved row the new clean baseline", () => {
     const s = run(initEditor(savedRow()), { type: "preset", preset: "blend" });
-    const saved = run(s, { type: "saved", row: savedRow({ preset: "blend", ...PRESETS.blend }) });
+    const saved = run(s, { type: "saved", row: savedRow({ preset: "blend", ...PRESETS.blend }), sent: savePayload(s) });
     expect(isDirty(saved)).toBe(false);
     expect(saved.draft.preset).toBe("blend");
     expect(saved.row.preset).toBe("blend");
+  });
+
+  test("an edit made while the save was on its way survives it and stays unsaved", () => {
+    const s = run(initEditor(savedRow()), { type: "tempoMatch", on: false });
+    const sent = savePayload(s);
+    const moved = run(s, { type: "window", outStartS: 184, bars: s.draft.bars });
+    const saved = run(moved, { type: "saved", row: savedRow({ tempo_match: false }), sent });
+    expect(saved.draft.out_anchor_s).toBe(184);
+    expect(saved.clean.out_anchor_s).toBe(180);
+    expect(saved.row.tempo_match).toBe(false);
+    expect(isDirty(saved)).toBe(true);
   });
 });
 
