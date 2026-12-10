@@ -51,7 +51,7 @@ function harness(opts: {
   let t = 0;
   const pcm = new Float32Array(1024).fill(0.5);
   let wave: Float32Array | null = pcm;
-  const options = { auto: opts.auto ?? true, favouritesOnly: opts.favouritesOnly ?? false };
+  const options = { auto: opts.auto ?? true, favouritesOnly: opts.favouritesOnly ?? false, seconds: opts.seconds ?? 30 };
   const favourites = new Set(opts.favourites ?? []);
   const controller = createProjectmController({
     makeCanvas: () => { const c = new FakeCanvas(); canvases.push(c); return c; },
@@ -72,7 +72,7 @@ function harness(opts: {
     favourites: () => favourites,
     options: () => options,
     failed: () => { failed++; },
-    settings: { seconds: opts.seconds ?? 30, fps: 60, reduce: opts.reduce ?? false, remembered: "", seed: 1, hidden: false },
+    settings: { fps: 60, reduce: opts.reduce ?? false, remembered: "", seed: 1, hidden: false },
   });
   const flush = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
   /** Answers what the fake workers were sent, as the policy says. */
@@ -224,6 +224,15 @@ describe("changes", () => {
     expect(shownCanvas.style.opacity).toBe("1"); // no brightness dip under the fade
     expect(h.canvases[0].style.transition).toBe(`opacity ${MILKDROP_BLEND_AUTO_S}s linear`);
     expect(h.remembered).toEqual([]); // an automatic change is not a pick by hand
+  });
+
+  test("a time picked while a preset plays counts for that preset", async () => {
+    const h = harness({ seconds: 300 });
+    await h.advance(20_000);
+    const first = h.last()?.preset;
+    h.options.seconds = 10;
+    await h.advance(5000);
+    expect(h.last()?.preset).not.toBe(first);
   });
 
   test("«Χρόνος ανά preset» is the whole round, the warm-up and the fade included", async () => {

@@ -51,6 +51,12 @@ export const MILKDROP_MAX_AREA = 1920 * 1080;
 export const SECONDS_MIN = 10;
 export const SECONDS_MAX = 300;
 export const SECONDS_DEFAULT = 30;
+/** The quick choices of the controls in «Οπτικά»; a time set between them in Settings joins the list. */
+const SECONDS_CHOICES = [10, 15, 20, 30, 45, 60, 120, 300];
+export const secondsChoices = (seconds: number): number[] =>
+  SECONDS_CHOICES.includes(seconds) ? SECONDS_CHOICES : [...SECONDS_CHOICES, seconds].sort((a, b) => a - b);
+export const secondsLabel = (seconds: number): string =>
+  seconds % 60 ? `${seconds} δευτ.` : seconds === 60 ? "1 λεπτό" : `${seconds / 60} λεπτά`;
 /** «Ρυθμός καρέ» (`visualsMilkdropFps`): 60 by default (the owner, 2026-12-10). The presets are told the rate, but most
  *  step once per frame whatever it is, so they still move faster at 60 than at 30. */
 export const FPS_CHOICES = [30, 60] as const;

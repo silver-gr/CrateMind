@@ -54,12 +54,12 @@ export interface ControllerDeps {
   remember(name: string): void;
   favourites(): ReadonlySet<string>;
   /** The panel's switches, read live. */
-  options(): { auto: boolean; favouritesOnly: boolean };
+  options(): { auto: boolean; favouritesOnly: boolean; seconds: number };
   /** The scene gave up: the shell throws to its error boundary. */
   failed(): void;
   /** The names the folder holds, for the panel; null while unknown. */
   listed?(names: string[] | null): void;
-  settings: { seconds: number; fps: number; reduce: boolean; remembered: string; seed: number; hidden: boolean };
+  settings: { fps: number; reduce: boolean; remembered: string; seed: number; hidden: boolean };
 }
 
 export interface Controller {
@@ -92,7 +92,7 @@ export function createProjectmController(deps: ControllerDeps): Controller {
   const { fps, reduce } = deps.settings;
   // «Χρόνος ανά preset» is the whole round: the clock starts when a fade ends, so the next change's warm-up and fade come
   // out of it (10 s measured 13.7 s before). The shortest choice, 10 s, leaves 6.3.
-  const seconds = deps.settings.seconds - SPARE_WARM_S - MILKDROP_BLEND_AUTO_S;
+  const roundSeconds = () => deps.options().seconds - SPARE_WARM_S - MILKDROP_BLEND_AUTO_S;
   let alive = true;
   let sceneFailed = false;
   let visible = !deps.settings.hidden;
@@ -434,7 +434,7 @@ export function createProjectmController(deps: ControllerDeps): Controller {
 
   function prewarm(back: Layer) {
     if (reduce || hostStop || !showing || !visible) return;
-    if (drawn < Math.max(1, seconds - PREWARM_S) * 1000) return;
+    if (drawn < Math.max(1, roundSeconds() - PREWARM_S) * 1000) return;
     const index = stepIndex(list, 1, eligible);
     if (index === null) return;
     const name = list.order[index];
@@ -568,7 +568,7 @@ export function createProjectmController(deps: ControllerDeps): Controller {
         const messages = pcmMessages(samples, running.length);
         running.forEach((layer, i) => post(layer, messages[i].message, messages[i].transfer));
       }
-      if (deps.options().auto && !hostStop && showing && phase === "idle" && !want && drawn >= seconds * 1000) {
+      if (deps.options().auto && !hostStop && showing && phase === "idle" && !want && drawn >= roundSeconds() * 1000) {
         wantNext(1, false);
         if (!want) drawn = 0; // nothing else to play: look again after another period
       }

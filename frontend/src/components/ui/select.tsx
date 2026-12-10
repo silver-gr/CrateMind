@@ -54,10 +54,14 @@ function SelectContent({
   position = "popper",
   align = "center",
   sideOffset = 4,
+  container,
   ...props
-}: React.ComponentProps<typeof SelectPrimitive.Content>) {
+}: React.ComponentProps<typeof SelectPrimitive.Content> & {
+  /** Where the list is drawn, for a select inside a layer that covers the page («Οπτικά», in full screen too); else the body. */
+  container?: HTMLElement | null
+}) {
   return (
-    <SelectPrimitive.Portal>
+    <SelectPrimitive.Portal container={container}>
       <SelectPrimitive.Content
         data-slot="select-content"
         className={cn(

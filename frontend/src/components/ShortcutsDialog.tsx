@@ -43,6 +43,7 @@ export default function ShortcutsDialog() {
             <KeyboardHint keys={["⌘", "\\"]} label="Αρχεία: ενεργό set δίπλα στον πίνακα" />
             <KeyboardHint keys={["⌘", "⇧", "O"]} label="Οπτικά σε όλο το παράθυρο" />
             <KeyboardHint keys={["←", "→"]} label="Οπτικά, MilkDrop: προηγούμενο / επόμενο preset" />
+            <KeyboardHint keys={["F"]} label="Οπτικά, MilkDrop: το preset στα αγαπημένα ή εκτός" />
             <KeyboardHint keys={["J"]} label="Επόμενο track" />
             <KeyboardHint keys={["K"]} label="Προηγούμενο track" />
             <KeyboardHint keys={["Esc"]} label="Κλείσιμο διαλόγου" />

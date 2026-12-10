@@ -9,7 +9,7 @@ import { api } from "../../lib/api";
 import { getPref, setPref } from "../../lib/prefs";
 import {
   MILKDROP_RESIZE_SETTLE_MS, PCM_SAMPLES, PROJECTM_WORKER_URL, bytesToPcm, fpsOf, milkdropFavourites, onMilkdropStep,
-  publishMilkdropView, renderSize, resolutionOf, secondsOf, setMilkdropListed,
+  publishMilkdropView, renderSize, resolutionOf, setMilkdropListed,
 } from "../../lib/projectm";
 import { createProjectmController, type CanvasLike, type WorkerLike } from "../../lib/projectmController";
 import type { WaveFrame } from "../../lib/visualsAudio";
@@ -18,7 +18,7 @@ export interface MilkDropSceneProps {
   paused: boolean;
   wave: () => WaveFrame;
   /** The panel's switches, read live. */
-  options: () => { auto: boolean; favouritesOnly: boolean };
+  options: () => { auto: boolean; favouritesOnly: boolean; seconds: number };
 }
 
 export default function MilkDropScene({ paused, wave, options }: MilkDropSceneProps) {
@@ -62,7 +62,6 @@ export default function MilkDropScene({ paused, wave, options }: MilkDropScenePr
       failed: () => setFailed(true),
       listed: setMilkdropListed,
       settings: {
-        seconds: secondsOf(getPref("visualsMilkdropSeconds")),
         fps: fpsOf(getPref("visualsMilkdropFps")),
         reduce: paused,
         remembered: getPref("visualsMilkdropPreset"),

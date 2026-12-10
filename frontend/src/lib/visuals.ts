@@ -18,7 +18,9 @@ export const isVisualsScene = (value: unknown): value is VisualsScene => VISUALS
 /** How long a new track's name stays, its fade included (ms; the fade is the last 18%, index.css `cm-visuals-name`). */
 export const TRACK_NAME_MS = 5000;
 /** The controls show while the pointer moves and go (with the pointer itself) this long after it rests. */
-export const CONTROLS_IDLE_MS = 2200;
+export const CONTROLS_IDLE_MS = 6000;
+/** The line that confirms F while the controls are hidden stays this long (ms). */
+export const FAVOURITE_FLASH_MS = 1800;
 /** How often the mode looks for a new track on the playing deck (ms). */
 export const TRACK_POLL_MS = 500;
 
@@ -50,6 +52,11 @@ export function presetArrow(event: KeyLike): 1 | -1 | null {
   if (event.key === "ArrowRight" || event.key === "ArrowDown") return 1;
   return event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : null;
 }
+
+/** F stars the shown preset or takes the star off (`code` keeps it on the F key under a Greek layout); never with a modifier. */
+export const isFavouriteKey = (event: KeyLike): boolean =>
+  !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey
+  && (event.code === "KeyF" || (event.code === undefined && event.key.toLowerCase() === "f"));
 
 type KeyLike = { key: string; code?: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; repeat?: boolean };
 

@@ -1,5 +1,6 @@
 import { suppressPlaybackShortcut } from "../src/lib/keyboardGuard";
-import { presetArrow, takeVisualsArrows } from "../src/lib/visuals";
+import { secondsChoices, secondsLabel } from "../src/lib/projectm";
+import { CONTROLS_IDLE_MS, isFavouriteKey, presetArrow, takeVisualsArrows } from "../src/lib/visuals";
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
@@ -218,7 +219,7 @@ describe("the wiring (read from source)", () => {
 describe("the MilkDrop scene", () => {
   const mode = src("components/visuals/VisualsMode.tsx");
   const md = (part: Partial<MilkdropPanel>): MilkdropPanel => ({
-    preset: "x", state: "ready", note: null, auto: true, favouritesOnly: false, favourite: false, eligibleFavourites: 1, favouriteFailed: false, available: 42, ...part,
+    preset: "x", state: "ready", note: null, auto: true, seconds: 30, favouritesOnly: false, favourite: false, eligibleFavourites: 1, favouriteFailed: false, available: 42, ...part,
   });
 
   test("its panel shows only on that scene: the preset, «Φόρτωση…» while it loads, the buttons always enabled", () => {
@@ -240,9 +241,9 @@ describe("the MilkDrop scene", () => {
 
   test("the star: one constant name, pressed for a favourite, its title says what a press does; a failed write says so", () => {
     const off = render({ scene: "milkdrop", milkdrop: md({ favourite: false }) });
-    expect(off).toMatch(/aria-label="Αγαπημένο" aria-pressed="false" title="Προσθήκη στα αγαπημένα"/);
+    expect(off).toMatch(/aria-label="Αγαπημένο" aria-pressed="false" title="Προσθήκη στα αγαπημένα \(F\)"/);
     const on = render({ scene: "milkdrop", milkdrop: md({ favourite: true }) });
-    expect(on).toMatch(/aria-label="Αγαπημένο" aria-pressed="true" title="Αφαίρεση από τα αγαπημένα"/);
+    expect(on).toMatch(/aria-label="Αγαπημένο" aria-pressed="true" title="Αφαίρεση από τα αγαπημένα \(F\)"/);
     expect(render({ scene: "milkdrop", milkdrop: md({ preset: null, state: "loading" }) })).not.toContain('aria-label="Αγαπημένο"');
     expect(render({ scene: "milkdrop", milkdrop: md({ favouriteFailed: true }) })).toContain("Δεν αποθηκεύτηκε το αγαπημένο.");
   });
@@ -314,13 +315,13 @@ describe("the MilkDrop scene", () => {
 
 describe("MilkDrop's notes and arrow keys", () => {
   const panel: MilkdropPanel = {
-    preset: "x", state: "ready", note: null, auto: true, favouritesOnly: false, favourite: false, eligibleFavourites: 0, favouriteFailed: false, available: 10184,
+    preset: "x", state: "ready", note: null, auto: true, seconds: 30, favouritesOnly: false, favourite: false, eligibleFavourites: 0, favouriteFailed: false, available: 10184,
   };
 
   test("the count of presets and the arrows' note stand under the controls, on MilkDrop only", () => {
     const html = render({ scene: "milkdrop", milkdrop: panel });
     expect(html).toContain("10.184 διαθέσιμα presets MilkDrop");
-    expect(html).toContain("Με τα βελάκια αλλάζεις preset · Esc για κλείσιμο");
+    expect(html).toContain("Βελάκια: άλλο preset · F: αγαπημένο · Esc: κλείσιμο");
     expect(render({ scene: "milkdrop", milkdrop: { ...panel, available: 1 } })).toContain("1 διαθέσιμο preset MilkDrop");
     expect(render({ scene: "milkdrop", milkdrop: { ...panel, available: null } })).not.toContain("διαθέσιμα");
     expect(render()).not.toContain("data-visuals-notes");
@@ -338,6 +339,35 @@ describe("MilkDrop's notes and arrow keys", () => {
     const key = (name: string, over = {}) => ({ key: name, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...over });
     expect(["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp", "a"].map(name => presetArrow(key(name)))).toEqual([1, 1, -1, -1, null]);
     expect(presetArrow(key("ArrowRight", { metaKey: true }))).toBeNull();
+  });
+
+  test("F stars the preset, on a Greek layout too; with a modifier nothing; with the controls hidden a line says what it did", () => {
+    const key = (over = {}) => ({ key: "φ", code: "KeyF", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...over });
+    expect(isFavouriteKey(key())).toBe(true);
+    expect(isFavouriteKey(key({ code: "KeyG" }))).toBe(false);
+    for (const modifier of ["metaKey", "ctrlKey", "altKey", "shiftKey"]) expect(isFavouriteKey(key({ [modifier]: true }))).toBe(false);
+    const flash = { on: true, id: 1 };
+    expect(render({ scene: "milkdrop", milkdrop: panel, awake: false, favouriteFlash: flash })).toContain("Στα αγαπημένα");
+    expect(render({ scene: "milkdrop", milkdrop: panel, awake: false, favouriteFlash: { on: false, id: 2 } })).toContain("Εκτός αγαπημένων");
+    expect(render({ scene: "milkdrop", milkdrop: panel, awake: true, favouriteFlash: flash })).not.toContain("data-visuals-favourite-flash");
+  });
+
+  test("the time per preset is a list in the panel, off without the automatic change; a time from Settings joins it", () => {
+    const button = (html: string) => html.slice(html.indexOf("<button", html.indexOf("Αυτόματη αλλαγή"))).split("</button>")[0];
+    const on = button(render({ scene: "milkdrop", milkdrop: panel }));
+    expect(on).toContain("data-milkdrop-seconds");
+    expect(on).toContain("30 δευτ.");
+    expect(on).not.toContain('disabled=""');
+    expect(button(render({ scene: "milkdrop", milkdrop: { ...panel, auto: false } }))).toContain('disabled=""');
+    expect(secondsChoices(30)).toEqual([10, 15, 20, 30, 45, 60, 120, 300]);
+    expect(secondsChoices(95)).toEqual([10, 15, 20, 30, 45, 60, 95, 120, 300]);
+    expect([45, 60, 95, 120].map(secondsLabel)).toEqual(["45 δευτ.", "1 λεπτό", "95 δευτ.", "2 λεπτά"]);
+    expect(src("components/visuals/VisualsLayer.tsx")).toContain("container={layer?.current}");
+  });
+
+  test("the controls stay six seconds after the pointer rests, and while the time list is open", () => {
+    expect(CONTROLS_IDLE_MS).toBe(6000);
+    expect(src("components/visuals/VisualsMode.tsx")).toContain(`querySelector('[data-slot="select-content"]')`);
   });
 
   test("while MilkDrop has the arrows no deck seeks on them, and every other deck key still acts", () => {
