@@ -50,7 +50,6 @@ import { KEY_WHEEL_SOURCE_LABELS, type KeyWheelSource } from "../lib/keyWheelSou
 import { recommendationSourceIsCurrent, recommendationSourceKey, recommendationSourceRequest, resolveRecommendationSource, type RecommendationSource } from "../lib/recommendationSource";
 import { Maximize2, Minimize2, Play, Waypoints, X } from "../lib/icons";
 import { getPref, setPref, usePref } from "../lib/prefs";
-import { useActiveDeckKey } from "../lib/activeDeckKey";
 import { usePlayer, type DeckId } from "../lib/player";
 import { setBuilderModal } from "../lib/transitions/editorState";
 import { afterSetMutation, createSecondPress, shouldRequireSecondPress, startSetMix, useSetMixState } from "../lib/mix/mixStart";
@@ -135,7 +134,6 @@ export default function SetBuilder() {
   const directionNow = (): EnergyDirection => (libraryProfile === "dj" ? directionRef.current : "free");
   const pendingRecommendationTail = useRef<{ setId: number; trackId: number } | null>(null);
   const { play, current: playerTrack, playingTrackId, load, slots, deckIsPlaying } = usePlayer();
-  const { key: deckKey } = useActiveDeckKey();
   // «Ρολόι βραδιάς»: the open set's plan (a per-device preference per set) and, while a deck plays one of its tracks, the drift.
   const [setClocks] = usePref("setClocks");
   const clockPlan = planFor(setClocks, loadedSetId === setId ? setId : null);
