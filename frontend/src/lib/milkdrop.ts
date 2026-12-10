@@ -45,6 +45,7 @@ export const MILKDROP_SKIPPED: Readonly<Record<string, string>> = {
     "3 general flashes a second on the whole picture at 145 BPM; 4 on a quarter at 200 BPM, 3 on the whole picture at 220 BPM",
   "yin - 191 - Temporal singularities": "3 general flashes a second on the whole picture at 145 BPM",
   "martin - witchcraft reloaded": "4 general flashes a second on the bottom-right quarter at 200 BPM",
+  "martin - disco mix 4": "4 general flashes a second on the bottom-right quarter at 220 BPM in a second run (0 in the first)",
   "An AdamFX n Martin Infusion 2 flexi - Why The Sky Looks Diffrent Today - AdamFx n Martin Infusion - Tack Tile Disfunction B":
     "3 general flashes a second on the top-left quarter at 220 BPM",
   "suksma - Hexcollie - Julian Carnival - shimmy dumb grid":

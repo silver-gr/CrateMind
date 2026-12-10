@@ -20,14 +20,14 @@ describe("the packages", () => {
   const packText = read("node_modules/butterchurn-presets/base.js");
   const names = [...packText.matchAll(/^presets\[("(?:[^"\\]|\\.)*")\]/gm)].map(m => JSON.parse(m[1]) as string);
 
-  test("the base pack holds 107 presets; every skipped one is among them; 99 play (a version bump fails here on purpose)", () => {
+  test("the base pack holds 107 presets; every skipped one is among them; 98 play (a version bump fails here on purpose)", () => {
     expect(names.length).toBe(107);
     const dist = read("node_modules/butterchurn-presets/dist/base.js");
     for (const name of Object.keys(MILKDROP_SKIPPED)) {
       expect(names).toContain(name);
       expect(dist).toContain(JSON.stringify(name).slice(1, -1));
     }
-    expect(playableNames(names).length).toBe(99);
+    expect(playableNames(names).length).toBe(98);
     expect(playableNames(names)).toEqual(names.filter(name => !(name in MILKDROP_SKIPPED)));
   });
 

@@ -570,6 +570,8 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
       stableDraw();
       return;
     }
+    // A drag the OS cancels (an edge swipe, a lost pen) changes nothing: the window goes back to where it was.
+    if (cancelled) { pending.current = null; stableDraw(); return; }
     const cur = pending.current ?? d.origin;
     const bounds = [{ grid: P.out.grid, duration: P.out.duration, rate: P.out.rate }, { grid: P.in.grid, duration: P.in.duration, rate: P.in.rate }] as const;
     if (d.mode === "body") settle(snapWindow(cur, bounds[0], bounds[1], "bar"));
