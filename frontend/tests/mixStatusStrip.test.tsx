@@ -15,7 +15,7 @@ const blend: SetTransition = {
 const session = (o: Partial<MixSession> = {}): MixSession => ({
   ...getMixSession(), id: 1, status: "playing", mode: "set", setId: 7, setTitle: "Βράδυ",
   queue: [{ trackId: 1, track: track(1), transition: blend }, { trackId: 2, track: track(2), transition: null }], index: 0,
-  transitionAt: null, forceCut: false, ...o,
+  transitionAt: null, forceCut: false, plain: false, endless: false, ...o,   // another file's session may still be in the store
 });
 
 describe("the mix strip", () => {

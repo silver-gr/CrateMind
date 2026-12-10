@@ -1,6 +1,6 @@
 // «Ενέργειες στο τέλος του μέρους» on screen: the chip's texts, the facts row with the switch off and on, and the source pins of
 // the places a click queues from.
-import { afterEach, describe, expect, mock, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
 mock.module("../src/lib/audio/peak-limiter.worklet.js?worker&url", () => ({ default: "/test/peak-limiter.worklet.js" }));
@@ -14,6 +14,7 @@ import { api } from "../src/lib/api";
 import type { StretchDeck } from "../src/lib/audio/stretchDeck";
 import type { BeatGrid } from "../src/lib/beatGrid";
 import { registerDeckTransport, type DeckTransport } from "../src/lib/mix/deckTransport";
+import { stopMixSession } from "../src/lib/mix/mixSession";
 import { DEFAULT_PREFS, setPref } from "../src/lib/prefs";
 import { chipText, chipTitle, type Item } from "../src/lib/preTrigger";
 import { cancelAll, getPreTrigger, queuePause } from "../src/lib/preTriggerStore";
@@ -59,6 +60,7 @@ describe("the facts row", () => {
     bpm: 150, trackBpm: 150, play: () => {}, pause: () => {}, seekTo: () => {},
   });
   const undo: (() => void)[] = [];
+  beforeEach(() => stopMixSession("test"));   // another file's mix may still be in the store, and nothing queues during one
   afterEach(() => { cancelAll("A"); undo.splice(0).forEach(fn => fn()); forgetStructures([951]); setPref("preTrigger", DEFAULT_PREFS.preTrigger); });
   const facts = () => renderToString(<DeckFacts deck="A" track={track} time={5} duration={80} tempo={150} pitch="0.0%" grid={grid} loop={{ beats: 4, on: false }} keyFormat="camelot" />);
 
