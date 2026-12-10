@@ -311,9 +311,9 @@ describe('panel height with the phrase block row («Γραμμή φράσεων�
     expect(nextUpFits(924, 262, 'full', 130, TOP_BAR_HEIGHT, true)).toBe(true);
     expect(nextUpFits(923, 262, 'full', 130, TOP_BAR_HEIGHT, true)).toBe(false);
     expect(nextUpFits(908, 262, 'full', 130)).toBe(true);
-    expect(phraseMeterFits(908, 262, 'full', 130, true)).toBe(true);
-    expect(phraseMeterFits(907, 262, 'full', 130, true)).toBe(false);
-    expect(phraseMeterFits(892, 262, 'full', 130)).toBe(true);
+    expect(phraseMeterFits(930, 262, 'full', 130, true)).toBe(true);
+    expect(phraseMeterFits(929, 262, 'full', 130, true)).toBe(false);
+    expect(phraseMeterFits(914, 262, 'full', 130)).toBe(true);
   });
 });
 

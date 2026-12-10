@@ -9,6 +9,7 @@ import { getPref } from "../lib/prefs";
 import { queuePad, usePreTrigger } from "../lib/preTriggerStore";
 import { LayoutGrid, Plus, SettingsIcon } from "../lib/icons";
 import type { CuePadSlots } from "../lib/cuePads";
+import { SECTION_COLOR } from "../lib/sectionSpans";
 import { formatClock, suggestionTitle, type CueSuggestion } from "../lib/trackStructure";
 import { CUE_KIND_LABELS, cueColor, CueEditor, formatCueTime, PlayerCues, type CueState } from "./PlayerCues";
 import type { TrackCueKind } from "../lib/types";
@@ -87,12 +88,13 @@ export function CuePads({ deck, trackId, state, slots, canCapture, canSeek, onCa
       <div className={PAD_GRID} role="group" aria-label="Cue pads 1–8">
         {slots.map((_, index) => {
           const { cue, ghost, pending } = padAt(index);
-          // A cue's own name, shown on the pad face in place of its millisecond line.
+          // A cue's own name, shown on the pad face in place of its millisecond line. A part's start suggested on an empty
+          // pad («Μέρη του track») takes its part's colour; a mix suggestion keeps the pad's own.
           const name = cue?.label?.trim() || null;
           // «Ενέργειες στο τέλος του μέρους»: a jump this pad queued (Shift + click) waits.
           const waiting = queued.items.some(i => i.pad === index);
           return (
-            <div key={index} data-cue-id={cue?.id} data-cue-number={index + 1} data-pending={waiting ? "" : undefined} style={{ "--pad-color": cueColor(index + 1).colorValue } as React.CSSProperties}
+            <div key={index} data-cue-id={cue?.id} data-cue-number={index + 1} data-pending={waiting ? "" : undefined} style={{ "--pad-color": ghost?.kind ? SECTION_COLOR[ghost.kind] : cueColor(index + 1).colorValue } as React.CSSProperties}
               className={cn("group/pad relative isolate rounded-lg", compact && "@container/pad",
                 " border border-[var(--pad-color)]/40 bg-cm-panel-2 shadow-[0_3px_0_color-mix(in_srgb,var(--pad-color)_25%,var(--color-cm-panel)),0_5px_9px_#0002] transition-[opacity,box-shadow]", ghost ? "border-dashed opacity-65 hover:opacity-90" : !cue && "opacity-45 hover:opacity-80",
                 waiting && "motion-safe:animate-pulse")}>

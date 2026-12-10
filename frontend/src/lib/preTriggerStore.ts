@@ -14,6 +14,7 @@ import type { MediaLike } from "./media";
 import { deckControlReasons, type SectionEndRowId } from "./menus/deckMenu";
 import { MENU_REASONS } from "./menus/trackMenu";
 import { onGrid } from "./mixPoint";
+import { cueSuggestModeOf, ghostsFor } from "./partCues";
 import type { DeckId } from "./player";
 import { preferenceStorage } from "./preferenceStorage";
 import { getPref, getPrefs } from "./prefs";
@@ -22,7 +23,7 @@ import {
   AIM_S, FIRE_S, LOOP_FIRE_S, NEAR_S, PAUSE_AIM_S, PAUSE_FIRE_S, QUEUE_MAX, SECTION_END_REASONS, START_AIM_S, START_FIRE_S,
   enqueue, landing, nextBoundary, refusalText, type Item, type Refusal,
 } from "./preTrigger";
-import { cueRulesFrom, cueSuggestions, formatClock, ghostPads, sectionNames, type TrackStructure } from "./trackStructure";
+import { cueRulesFrom, formatClock, sectionNames, type TrackStructure } from "./trackStructure";
 import { peekTrackStructure } from "./trackStructureStore";
 
 export type Deps = {
@@ -238,7 +239,7 @@ export function createPreTriggerStore(partial: Partial<Deps> = {}) {
       return queueJump(deck, { time, label: `${cue.label?.trim() || `Pad ${pad + 1}`} ${formatClock(time)}`, pad, cue: true });
     }
     const structure = getPref("cueSuggestions") ? deps.structureOf(t.trackId!) : null;
-    const ghost = structure ? ghostPads(cueSuggestions(structure, t.grid, t.duration, cueRulesFrom(getPrefs())), slots, t.cues)[pad] : null;
+    const ghost = structure ? ghostsFor(cueSuggestModeOf(getPref("cueSuggestMode")), structure, t.grid, t.duration, cueRulesFrom(getPrefs()), slots, t.cues)[pad] : null;
     if (ghost) return queueJump(deck, { time: ghost.time_s, label: `${ghost.label} ${formatClock(ghost.time_s)}`, pad, cue: true });
     return refuse("empty-pad");
   }

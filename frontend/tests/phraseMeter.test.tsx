@@ -10,7 +10,10 @@ import type { DeckTransport } from "../src/lib/mix/deckTransport";
 import { NEUTRAL_FX } from "../src/lib/mixer";
 import type { MixDeck } from "../src/lib/mixPoint";
 import { nextUpFits } from "../src/lib/nextUp";
-import { PHRASE_METER_HEIGHT, PHRASE_METER_HELP, buildMeter, meterKey, phraseMeterFits, type MeterSide, type MeterView } from "../src/lib/phraseMeter";
+import {
+  METER_READ_MS, PHRASE_METER_GAP, PHRASE_METER_HEIGHT, PHRASE_METER_HELP, PHRASE_METER_ROW, RULER_DRAW_MS, buildMeter, keptStructureIo,
+  meterKey, phraseMeterFits, rulerClock, type MeterSide, type MeterView,
+} from "../src/lib/phraseMeter";
 import { PHRASE_FALLBACK_BARS, phraseAligned } from "../src/lib/phraseSync";
 import type { PhraseIo } from "../src/lib/phraseSyncActions";
 import type { DeckId } from "../src/lib/player";
@@ -32,14 +35,21 @@ describe("where the row stands", () => {
     }
   });
 
-  test("30 px, only with lanes or headers, from an 892 px window with the default dock; next-up beside it from 938 px", () => {
-    expect(PHRASE_METER_HEIGHT).toBe(30);
+  test("52 px (4 px gap, a 48 px box: a 1 px border round two 21 px rows 4 px apart), only with lanes or headers", () => {
+    expect(PHRASE_METER_HEIGHT).toBe(52);
+    expect(PHRASE_METER_HEIGHT - 4 - 2).toBe(2 * PHRASE_METER_ROW + PHRASE_METER_GAP);
+    expect([PHRASE_METER_ROW, PHRASE_METER_GAP]).toEqual([21, 4]);
     expect(phraseMeterFits(2000, 262, "compact", WAVE_DEFAULT_HEIGHT)).toBe(false);
     expect(phraseMeterFits(2000, 262, "hidden", WAVE_DEFAULT_HEIGHT)).toBe(false);
-    expect(phraseMeterFits(892, 262, "full", WAVE_DEFAULT_HEIGHT)).toBe(true);
-    expect(phraseMeterFits(891, 262, "full", WAVE_DEFAULT_HEIGHT)).toBe(false);
-    expect(nextUpFits(937, 262, "full", WAVE_DEFAULT_HEIGHT, TOP_BAR_HEIGHT + 30)).toBe(false);
-    expect(nextUpFits(938, 262, "full", WAVE_DEFAULT_HEIGHT, TOP_BAR_HEIGHT + 30)).toBe(true);
+  });
+
+  test("from a 914 px window with the default dock (930 with the phrase blocks); next-up beside it from 960 px", () => {
+    expect(phraseMeterFits(914, 262, "full", WAVE_DEFAULT_HEIGHT)).toBe(true);
+    expect(phraseMeterFits(913, 262, "full", WAVE_DEFAULT_HEIGHT)).toBe(false);
+    expect(phraseMeterFits(930, 262, "full", WAVE_DEFAULT_HEIGHT, true)).toBe(true);
+    expect(phraseMeterFits(929, 262, "full", WAVE_DEFAULT_HEIGHT, true)).toBe(false);
+    expect(nextUpFits(959, 262, "full", WAVE_DEFAULT_HEIGHT, TOP_BAR_HEIGHT + PHRASE_METER_HEIGHT)).toBe(false);
+    expect(nextUpFits(960, 262, "full", WAVE_DEFAULT_HEIGHT, TOP_BAR_HEIGHT + PHRASE_METER_HEIGHT)).toBe(true);
   });
 });
 
@@ -69,10 +79,21 @@ function fakeIo(A: Deck, B: Deck, lock: DeckId | null = null): PhraseIo {
 const mix = (d: NonNullable<Deck>): MixDeck => ({ grid: d.grid ?? steady(0.4), bpm: d.bpm ?? 150, position: d.position, duration: DUR, structure: PARTS });
 
 describe("buildMeter", () => {
-  test("each deck's part, its bar and its progress", () => {
+  test("each deck's part and its bar, with no progress: the view changes once a bar", () => {
     const view = buildMeter(fakeIo({ position: 8 * BAR }, { position: 24 * BAR }));
-    expect(view.A?.spot).toEqual({ name: "Εισαγωγή", bar: 9, bars: 16, progress: 0.5, level: "sections", nextName: "Κύριο μέρος" });
+    expect(view.A?.spot).toEqual({ name: "Εισαγωγή", bar: 9, bars: 16, level: "sections", nextName: "Κύριο μέρος" });
     expect(view.B?.spot).toMatchObject({ name: "Κύριο μέρος", bar: 9, bars: 16 });
+    const spotAt = (bar: number) => buildMeter(fakeIo({ position: bar * BAR }, { position: 24 * BAR })).A?.spot;
+    expect(spotAt(8.1)).toEqual(view.A!.spot);
+    expect(spotAt(8.9)).toEqual(view.A!.spot);
+    expect(spotAt(9)).not.toEqual(view.A!.spot);
+  });
+
+  test("an unsure structure counts 8-bar phrases, as before", () => {
+    const io = fakeIo({ position: 8 * BAR }, { position: 24 * BAR });
+    const unsure = buildMeter({ ...io, structure: () => ({ ...PARTS, quality: 0.5 }) });
+    expect(unsure.A?.spot).toMatchObject({ level: "phrases", bar: 1, bars: 8 });
+    expect(unsure.A?.spot && "progress" in unsure.A.spot).toBe(false);
   });
 
   test("the centre says «yes» exactly when the decks change part together", () => {
@@ -111,7 +132,7 @@ describe("buildMeter", () => {
 
 describe("the row as rendered", () => {
   const side = (over: Partial<MeterSide> = {}): MeterSide => ({
-    spot: { name: "Εισαγωγή", bar: 9, bars: 16, progress: 0.5, level: "sections", nextName: "Κύριο μέρος" },
+    spot: { name: "Εισαγωγή", bar: 9, bars: 16, level: "sections", nextName: "Κύριο μέρος" },
     press: { ok: true, bars: 3, title: "Sync φράσης: …" }, nudgeOff: false, lit: false, ...over,
   });
   const render = (view: MeterView) => renderToString(<PhraseMeterView view={view} onSync={() => {}} onNudge={() => {}} />);
@@ -139,14 +160,48 @@ describe("the row as rendered", () => {
     expect(plain(render({ A: side(), B: null, centre: null }))).not.toContain("≈");
   });
 
-  test("half B mirrors half A, with the arrows still back then forward", () => {
-    const html = render({ A: side(), B: side(), centre: null });
-    const b = html.slice(html.indexOf('data-phrase-half="B"'));
-    expect(b.slice(0, 400)).toContain("flex-row-reverse");
-    expect(b).toContain("ml-auto");
-    expect(b.indexOf('data-phrase-nudge="-1"')).toBeLessThan(b.indexOf('data-phrase-nudge="1"'));
-    expect(html.match(/@container\/meter/g)?.length).toBe(2);
-    expect(html).toMatch(/data-phrase-meter[^>]*class="[^"]*shrink-0/);
+  test("two rows, A over B, in four columns: controls, the ruler, the position and the status beside both", () => {
+    const html = render({ A: side(), B: side(), centre: "yes" });
+    expect(html).toMatch(/data-phrase-box[^>]*class="[^"]*grid-cols-\[auto_minmax\(0,1fr\)_auto_64px\] grid-rows-\[21px_21px\][^"]*gap-y-1/);
+    expect(html).toMatch(/data-phrase-meter[^>]*class="[^"]*h-\[52px\] shrink-0 pt-1/);
+    const a = html.indexOf('data-phrase-half="A"'), b = html.indexOf('data-phrase-half="B"');
+    expect(a).toBeGreaterThan(-1);
+    expect(b).toBeGreaterThan(a);
+    expect(html.match(/data-phrase-controls="true" class="col-start-1[^"]*row-start-1/g)).toHaveLength(1);
+    expect(html.match(/data-phrase-controls="true" class="col-start-1[^"]*row-start-2/g)).toHaveLength(1);
+    expect(html.match(/<canvas data-phrase-ruler="[AB]"/g)).toHaveLength(2);
+    expect(html.match(/col-start-2[^"]*row-start-1"><canvas data-phrase-ruler="A"/g)).toHaveLength(1);
+    expect(html.match(/col-start-2[^"]*row-start-2"><canvas data-phrase-ruler="B"/g)).toHaveLength(1);
+    expect(html.match(/data-phrase-position="true" class="col-start-3[^"]*min-w-\[128px\]/g)).toHaveLength(2);
+    expect(html).toMatch(/data-phrase-status="true" class="col-start-4 row-span-2 row-start-1/);
+    // Both decks keep their arrows back then forward, and their letter.
+    for (const deck of ["A", "B"]) {
+      const row = html.slice(html.indexOf(`data-phrase-half="${deck}"`));
+      expect(row.indexOf('data-phrase-nudge="-1"')).toBeLessThan(row.indexOf('data-phrase-nudge="1"'));
+      expect(row.slice(0, 1200)).toContain(`>${deck}</span>`);
+    }
+    // No progress bar: the ruler took its place.
+    expect(html).not.toContain("data-phrase-fill");
+  });
+
+  test("one playhead line across both rulers, at the lanes' playhead share", () => {
+    for (const [share, left] of [[0.5, "50%"], [1 / 3, "33.33333333333333%"], [0.25, "25%"]] as const) {
+      const html = renderToString(<PhraseMeterView view={{ A: side(), B: side(), centre: null }} share={share} onSync={() => {}} onNudge={() => {}} />);
+      expect(html.match(/data-phrase-playhead/g)).toHaveLength(1);
+      expect(html).toMatch(/data-phrase-playhead="true" class="pointer-events-none relative z-10 col-start-2 row-span-2 row-start-1"/);
+      expect(html).toContain(`left:calc(${left} - 1px)`);
+      expect(html).toContain("w-[2px] bg-[var(--cm-playhead)]");
+    }
+    expect(source("components/PhraseMeterStrip.tsx")).toContain('const share = playheadShare(playhead);');
+    expect(source("components/PhraseMeterStrip.tsx")).toContain('usePref("waveformPlayhead")');
+  });
+
+  test("the position keeps today's text: the part · bar/bars, «≈» at the 8-bar fallback, «—» with no grid", () => {
+    const html = plain(render({ A: side(), B: side({ spot: null }), centre: null }));
+    expect(html).toContain("Εισαγωγή");
+    expect(html).toContain("9/16");
+    expect(html).toContain("μετά: Κύριο μέρος");
+    expect(html).toContain("—");
   });
 
   test("a deck with nothing loaded has no controls", () => {
@@ -155,8 +210,10 @@ describe("the row as rendered", () => {
 
   test("the strip reads on a 250 ms timer, draws no frames, sets no type size, and a Control-click never presses", () => {
     const strip = source("components/PhraseMeterStrip.tsx");
-    expect(strip).toContain("setInterval(");
-    expect(strip).toContain("250");
+    expect(METER_READ_MS).toBe(250);
+    expect(RULER_DRAW_MS).toBe(33);
+    expect(strip).toContain("setInterval(tick, METER_READ_MS)");
+    expect(strip).toContain("rulerClock(");
     expect(strip).not.toContain("requestAnimationFrame");
     expect(strip).not.toContain("text-legend");
     expect(strip).not.toMatch(/text-\[(?:clamp\(|[0-9.]+(?:px|rem)\])/);
@@ -170,5 +227,87 @@ describe("the row as rendered", () => {
     const at = settings.indexOf("label={PHRASE_METER_LABEL}");
     expect(at).toBeGreaterThan(settings.indexOf('label="Βοηθός σημείου μίξης"'));
     expect(at).toBeLessThan(settings.indexOf('<SettingsCard id={anchorDomId("deck-play")} title="Αναπαραγωγή">'));
+  });
+});
+
+describe("the panel's io keeps each deck's structure", () => {
+  test("the same track keeps its last structure while the store asks again; a new track never shows the old one", () => {
+    const store = new Map<number, TrackStructure | null | undefined>([[1, PARTS], [2, null]]);
+    const ids: Record<DeckId, number | null> = { A: 1, B: 2 };
+    const base = fakeIo({ position: 8 * BAR }, { position: 24 * BAR });
+    const io = keptStructureIo({ ...base, structure: id => store.get(id), transport: d => { const t = base.transport(d); return t && ids[d] !== null ? { ...t, trackId: ids[d] } : null; } });
+    expect(io.structure(1)).toBe(PARTS);
+    expect(io.structure(2)).toBeNull();
+    store.set(1, undefined); store.set(2, undefined);               // an analysis ended: the store forgets and asks again
+    expect(io.structure(1)).toBe(PARTS);
+    expect(io.structure(2)).toBeNull();
+    expect(io.structure(3)).toBeUndefined();                        // never seen: loading
+    const next = { ...PARTS, quality: 0.7 };
+    store.set(1, next);
+    expect(io.structure(1)).toBe(next);
+    ids.A = 5;                                                      // a new track on deck A: the old one is dropped at the next read
+    io.prune();
+    store.set(1, undefined);
+    expect(io.structure(1)).toBeUndefined();
+    expect(io.structure(2)).toBeNull();                             // still on deck B
+  });
+});
+
+describe("the rulers' clock", () => {
+  function clock() {
+    let playing = false, hidden = false, draws = 0;
+    const listeners = new Set<() => void>();
+    const intervals = new Map<number, { fn: () => void; ms: number }>();
+    let next = 1;
+    const stop = rulerClock({
+      playing: () => playing, hidden: () => hidden, draw: () => { draws++; },
+      subscribe: l => { listeners.add(l); return () => listeners.delete(l); },
+      setInterval: (fn, ms) => { const id = next++; intervals.set(id, { fn, ms }); return id; },
+      clearInterval: h => { intervals.delete(h as number); },
+    });
+    const set = (p: boolean) => { playing = p; listeners.forEach(l => l()); };
+    const beat = () => intervals.forEach(i => i.fn());
+    return { stop, set, beat, intervals, listeners, hide: (h: boolean) => { hidden = h; }, draws: () => draws };
+  }
+  test("no timer at rest; one 33 ms timer while a deck plays; gone when both stop", () => {
+    const c = clock();
+    expect(c.intervals.size).toBe(0);
+    c.set(true);
+    expect([...c.intervals.values()].map(i => i.ms)).toEqual([RULER_DRAW_MS]);
+    c.set(true);
+    expect(c.intervals.size).toBe(1);
+    c.beat(); c.beat();
+    expect(c.draws()).toBe(2);
+    c.set(false);
+    expect(c.intervals.size).toBe(0);
+    c.stop();
+    expect(c.listeners.size).toBe(0);
+  });
+  test("draws nothing while the page is hidden", () => {
+    const c = clock();
+    c.set(true);
+    c.hide(true);
+    c.beat(); c.beat();
+    expect(c.draws()).toBe(0);
+    c.hide(false);
+    c.beat();
+    expect(c.draws()).toBe(1);
+    c.stop();
+    expect(c.intervals.size).toBe(0);
+  });
+  test("the live strip feeds it the decks' play state and keeps no animation frame", () => {
+    const strip = source("components/PhraseMeterStrip.tsx");
+    expect(strip).toContain("subscribe: subscribeDeckPlayState");
+    expect(strip).toContain("playing.A || playing.B");
+    expect(strip).toContain("hidden: () => document.hidden");
+    expect(strip).toContain("if (document.hidden) return;");
+    expect(strip).not.toContain("requestAnimationFrame");
+    // At rest the rulers draw only when a deck moved or the text changed, and after a resize, a theme or a share change.
+    expect(strip).toContain("if (changed || stand !== lastStand.current)");
+    expect(strip).toContain("new ResizeObserver(");
+    expect(strip).toContain("[share, theme]");
+    // The press keeps the live io; the text and the rulers read the kept one.
+    expect(strip).toContain("const io = useMemo(() => keptStructureIo(), []);");
+    expect(strip).toContain("phraseSyncPress(deck, { quietSuccess: true })");
   });
 });
