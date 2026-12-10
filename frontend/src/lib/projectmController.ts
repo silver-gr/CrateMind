@@ -12,7 +12,7 @@ import {
   CONTEXT_LOSS_MAX, CONTEXT_LOSS_WINDOW_MS, HOST_FAILURES_MAX, INIT_DEADLINE_MS, LIST_POLL_MS, LOAD_DEADLINE_MS,
   MILKDROP_BLEND_AUTO_S, MILKDROP_BLEND_HAND_S, MILKDROP_MAX_FAILURES, MILKDROP_STEP_GAP_MS, PCM_SAMPLES, PREWARM_S,
   PROBE_FRAMES, SPARE_WARM_S, STILL_FPS, STILL_FRAMES, eligibleFavourites, pcmMessages, playlist, stepIndex,
-  type FromWorker, type MilkdropNote, type MilkdropView, type Playlist, type PresetFailure, type ToWorker,
+  type FromWorker, type MilkdropNote, type MilkdropTexture, type MilkdropView, type Playlist, type PresetFailure, type ToWorker,
 } from "./projectm";
 
 export interface WorkerLike {
@@ -40,6 +40,8 @@ export interface ControllerDeps {
   makeWorker(): WorkerLike;
   /** The folder's preset names (GET /api/milkdrop/presets); rejects when the backend does not answer. */
   list(): Promise<string[]>;
+  /** The images presets may name, read once before the first load; none when they cannot be read. */
+  textures(): Promise<MilkdropTexture[]>;
   fetchPreset(name: string): Promise<PresetFetch>;
   /** The master's newest samples as floats (−1..1), or null for silence. */
   wave(): Float32Array | null;
@@ -75,6 +77,8 @@ interface Layer {
   dead: boolean;
   /** The preset loaded and probed on this layer. */
   preset: string | null;
+  /** The images were handed to this layer's worker. */
+  textured: boolean;
   /** A still of `preset` at `size` is drawn (reduced motion). */
   stilled: boolean;
   running: boolean;
@@ -107,6 +111,8 @@ export function createProjectmController(deps: ControllerDeps): Controller {
   const cancel = (id: number) => { timers = timers.filter(timer => timer.id !== id); };
 
   let names: string[] | null = null;
+  let textures: MilkdropTexture[] = [];
+  const texturesRead = deps.textures().then(found => { textures = found; }, () => { /* the presets play without them */ });
   let list: Playlist = { order: [], at: -1 };
   const broken = new Set<string>();
   let failures = 0;
@@ -169,7 +175,7 @@ export function createProjectmController(deps: ControllerDeps): Controller {
     canvas.setAttribute("aria-hidden", "true");
     const worker = deps.makeWorker();
     const size = deps.size();
-    const layer: Layer = { canvas, worker, ready: false, dead: false, preset: null, stilled: false, running: false, pending: null, size, initTimer: 0 };
+    const layer: Layer = { canvas, worker, ready: false, dead: false, preset: null, textured: false, stilled: false, running: false, pending: null, size, initTimer: 0 };
     worker.onmessage = event => onMessage(layer, event.data);
     worker.onerror = () => onBroken(layer);
     worker.onmessageerror = () => onBroken(layer);
@@ -355,6 +361,8 @@ export function createProjectmController(deps: ControllerDeps): Controller {
     layer.pending = { id, kind: "load", name, timer };
     layer.preset = null;
     layer.stilled = false;
+    if (!layer.textured && textures.length) post(layer, { type: "textures", textures }); // copied: every worker gets its own
+    layer.textured = true;
     const size = deps.size();
     if (size.width !== layer.size.width || size.height !== layer.size.height) {
       layer.size = size;
@@ -583,7 +591,7 @@ export function createProjectmController(deps: ControllerDeps): Controller {
 
   // ---- the folder ----
   function readList() {
-    deps.list().then(found => {
+    Promise.all([deps.list(), texturesRead]).then(([found]) => {
       if (!alive || sceneFailed) return;
       deps.listed?.(found);
       if (found.length === 0) {

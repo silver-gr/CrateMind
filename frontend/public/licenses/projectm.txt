@@ -1,14 +1,16 @@
 projectM in CrateMind's «Οπτικά» (the MilkDrop scene)
 
-CrateMind ships @koel-project/projectm-wasm 1.0.0 unmodified (frontend/public/projectm/1.0.0/: koel_projectm.wasm and
-koel_projectm.js): projectM 4.1.8 and koel's small wrapper, built to WebAssembly with Emscripten 3.1.53.
+CrateMind ships its own WebAssembly build (frontend/public/projectm/4.1.8-1/: projectm.wasm and projectm.js) of projectM
+4.1.8 and a small wrapper, made with Emscripten 3.1.53. One compiler flag in projectM's CMakeLists.txt is changed by the
+build script; its sources are not.
 
 - projectM 4.1.8 (https://github.com/projectM-visualizer/projectm, tag v4.1.8, commit 4967dc003e5206d7df3ff447287f7609c47d2343):
   GNU Lesser General Public License, version 2.1 or (at your option) any later version.
-- koel's wrapper (https://github.com/koel/projectm-wasm, commit e138270f36a5584220248ec9906b7726b79bf513,
+- The wrapper and the build script (frontend/projectm-source/projectm_wrapper.cpp and build.sh), changed by CrateMind on
+  2026-12-10 from koel's (https://github.com/koel/projectm-wasm, commit e138270f36a5584220248ec9906b7726b79bf513,
   src/koel_projectm.cpp and build.sh): GNU Lesser General Public License, version 2.1 only.
 
-Both notices are kept as they are. The complete corresponding source (the pinned projectM tag with its submodules, the
+The complete corresponding source (the pinned projectM tag with its submodules, the
 wrapper and the build script) is in CrateMind's repository under frontend/projectm-source/ and is attached to each
 GitHub Release that ships the binary. To use a library you built yourself, replace the two files and rebuild CrateMind
 (frontend/projectm-source/README.md says how).
@@ -947,7 +949,8 @@ permissive licensing, and of not having licensing issues being an
 obstacle to adoption, that text has been removed.
 
 ==============================================================================
-libc++ (system/lib/libcxx/LICENSE.TXT), Apache-2.0 WITH LLVM-exception:
+libc++ (system/lib/libcxx/LICENSE.TXT) and libunwind (system/lib/libunwind/LICENSE.TXT, the same text with its own name),
+Apache-2.0 WITH LLVM-exception:
 
 ==============================================================================
 The LLVM Project is under the Apache License v2.0 with LLVM Exceptions:

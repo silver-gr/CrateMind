@@ -9,7 +9,7 @@ import { SETTINGS_ANCHORS, matchSettingsSections, SETTINGS_SECTIONS, resolveSett
 const src = (path: string) => readFileSync(join(import.meta.dir, "../src", path), "utf8");
 const noop = () => {};
 const base: MilkdropSettingsViewProps = {
-  overview: { folder: "/Users/x/Library/Application Support/gr.x3lixi.cratemind.preview/milkdrop", count: 10184, favourites: [], job: null },
+  overview: { folder: "/Users/x/Library/Application Support/gr.x3lixi.cratemind.preview/milkdrop", count: 10184, textures: 67, favourites: [], job: null },
   unreadable: null, desktop: true, seconds: 30, fps: 60, resolution: "full",
   onSeconds: noop, onFps: noop, onResolution: noop, onOpenFolder: noop, onDownload: noop, onStop: noop,
 };
@@ -19,10 +19,12 @@ const job = (part: Partial<MilkdropJob>): MilkdropJob => ({
 });
 
 describe("Settings › «Εμφάνιση» › «MilkDrop»", () => {
-  test("the folder, its count, the flash warning, the two downloads and the three settings, in Greek", () => {
+  test("the folder, its count, the flash warning, the three downloads and the three settings, in Greek", () => {
     const html = render();
     expect(html).toContain('id="settings-milkdrop"');
-    expect(html).toContain("10.184 presets");
+    expect(html).toContain("10.184 presets · 67 εικόνες");
+    expect(html).toContain("Λήψη των εικόνων");
+    expect(html).toContain("υποφάκελο textures");
     expect(html).toContain("gr.x3lixi.cratemind.preview/milkdrop");
     expect(html).toContain("δεν έχουν ελεγχθεί για αναλαμπές");
     expect(html).toContain("φωτοευαισθησία");
@@ -49,7 +51,7 @@ describe("Settings › «Εμφάνιση» › «MilkDrop»", () => {
     expect(running).toContain('role="progressbar"');
     expect(running).toContain('aria-valuenow="50"');
     expect(running).toContain("Διακοπή");
-    expect(running.match(/data-milkdrop-download="[a-z]+"[^>]*disabled=""|disabled=""[^>]*data-milkdrop-download/g)?.length).toBe(2);
+    expect(running.match(/data-milkdrop-download="[a-z]+"[^>]*disabled=""|disabled=""[^>]*data-milkdrop-download/g)?.length).toBe(3);
     expect(jobShare(job({ phase: "publish", bytes: 1, expected: 2 }))).toBeNull();
     expect(jobShare(job({ expected: 0 }))).toBeNull();
     expect(jobLine(job({ published: 3, bytes: 1_048_576 }))).toBe("Λήψη του Cream of the Crop: 1 MB, 3 νέα presets");

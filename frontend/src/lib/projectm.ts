@@ -1,11 +1,11 @@
 // «Οπτικά» › MilkDrop on projectM: the worker protocol, the scene's constants and pure rules, and the small stores the
-// controls read. The engine (koel's projectM 4.1.8 build) runs in public/projectm/1.0.0/projectm-worker.js, one worker per
+// controls read. The engine (our build of projectM 4.1.8) runs in public/projectm/4.1.8-1/projectm-worker.js, one worker per
 // layer on a transferred OffscreenCanvas; lib/projectmController.ts drives two such layers; components/visuals/
 // MilkDropScene.tsx mounts it. Nothing here touches a worker, a canvas or the network.
 import { useSyncExternalStore } from "react";
 
 /** Where the engine's three files are served (same origin, never bundled: the desktop CSP allows 'self' only). */
-export const PROJECTM_BASE = "/projectm/1.0.0/";
+export const PROJECTM_BASE = "/projectm/4.1.8-1/";
 export const PROJECTM_WORKER_URL = `${PROJECTM_BASE}projectm-worker.js`;
 
 /** Samples per PCM message: the master's waveform tap reads this many (WAVE_FRAMES in lib/audio/masterBus.ts). */
@@ -51,8 +51,8 @@ export const MILKDROP_MAX_AREA = 1920 * 1080;
 export const SECONDS_MIN = 10;
 export const SECONDS_MAX = 300;
 export const SECONDS_DEFAULT = 30;
-/** «Ρυθμός καρέ» (`visualsMilkdropFps`): 60 by default (the owner, 2026-12-10). This build has no fps setting, so most
- *  presets move faster at 60 than at 30. */
+/** «Ρυθμός καρέ» (`visualsMilkdropFps`): 60 by default (the owner, 2026-12-10). The presets are told the rate, but most
+ *  step once per frame whatever it is, so they still move faster at 60 than at 30. */
 export const FPS_CHOICES = [30, 60] as const;
 export type MilkdropFps = (typeof FPS_CHOICES)[number];
 export const FPS_DEFAULT: MilkdropFps = 60;
@@ -72,10 +72,14 @@ export const fpsOf = (value: unknown): MilkdropFps => (value === 30 || value ===
 export const resolutionOf = (value: unknown): MilkdropResolution =>
   RESOLUTIONS.some(item => item.value === value) ? (value as MilkdropResolution) : RESOLUTION_DEFAULT;
 
-// ---- Worker protocol (twin: public/projectm/1.0.0/projectm-worker.js) ------------------------------------------------
+// ---- Worker protocol (twin: public/projectm/4.1.8-1/projectm-worker.js) ------------------------------------------------
+
+/** One image file a preset may name (`sampler_worms` → `worms.jpg`). */
+export interface MilkdropTexture { name: string; bytes: ArrayBuffer }
 
 export type ToWorker =
   | { type: "init"; canvas: OffscreenCanvas; width: number; height: number; fps: number }
+  | { type: "textures"; textures: MilkdropTexture[] }
   | { type: "load"; id: number; name: string; bytes: ArrayBuffer; probeFrames: number }
   | { type: "pcm"; samples: Float32Array }
   | { type: "size"; width: number; height: number }
@@ -93,7 +97,7 @@ export type FromWorker =
   | { type: "fatal"; reason: string };
 
 /** Every message type each side sends, as values (tests/projectmWorker.test.ts holds the worker to them). */
-export const TO_WORKER_TYPES = ["init", "load", "pcm", "size", "run", "pause", "still", "dispose"] as const satisfies readonly ToWorker["type"][];
+export const TO_WORKER_TYPES = ["init", "textures", "load", "pcm", "size", "run", "pause", "still", "dispose"] as const satisfies readonly ToWorker["type"][];
 export const FROM_WORKER_TYPES = ["ready", "loaded", "drawn", "aborted", "contextlost", "fatal"] as const satisfies readonly FromWorker["type"][];
 type Missing<A, B> = Exclude<A, B> extends never ? true : false;
 const everyTypeListed: [Missing<ToWorker["type"], (typeof TO_WORKER_TYPES)[number]>, Missing<FromWorker["type"], (typeof FROM_WORKER_TYPES)[number]>] = [true, true];
@@ -274,7 +278,7 @@ export const useMilkdropListed = (): readonly string[] | null => useSyncExternal
 
 // ---- The backend's answers ------------------------------------------------------------------------------------------
 
-export type MilkdropPack = "original" | "cream";
+export type MilkdropPack = "original" | "cream" | "textures";
 export interface MilkdropJob {
   pack: MilkdropPack;
   state: "running" | "done" | "stopped" | "failed";
@@ -290,6 +294,8 @@ export interface MilkdropJob {
 export interface MilkdropOverview {
   folder: string;
   count: number;
+  /** Images in the folder's `textures/`. */
+  textures: number;
   favourites: string[];
   job: MilkdropJob | null;
 }
@@ -297,4 +303,5 @@ export interface MilkdropOverview {
 export const PACKS: readonly { pack: MilkdropPack; label: string; name: string; size: string }[] = [
   { pack: "original", label: "Λήψη των αρχικών presets του MilkDrop", name: "Τα αρχικά presets του MilkDrop", size: "552 presets, περίπου 4,8 MB" },
   { pack: "cream", label: "Λήψη του Cream of the Crop", name: "Cream of the Crop", size: "9.795 presets, περίπου 117 MB (λήψη περίπου 11 MB)" },
+  { pack: "textures", label: "Λήψη των εικόνων", name: "Οι εικόνες", size: "67 εικόνες, περίπου 3,7 MB" },
 ];

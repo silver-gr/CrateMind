@@ -208,8 +208,8 @@ def main() -> int:
         "The licence is in licenses/CrateMind-LICENSE.txt. The complete source code of every release is at",
         "https://github.com/silver-gr/CrateMind (the tag of that release).", "",
         "Python, npm and Rust packages: licenses/THIRD_PARTY_LICENSES.txt, each Python and Rust package with a link to its source.",
-        ("Other bundled code (React Bits, Signalsmith Stretch, AnimateIcons, and projectM 4.1.8 with koel's wrapper, LGPL-2.1, built with Emscripten"
-         " 3.1.53, whose runtime, musl, libc++, libc++abi and dlmalloc notices are in frontend/licenses/projectm.txt): frontend/licenses/."),
+        ("Other bundled code (React Bits, Signalsmith Stretch, AnimateIcons, and projectM 4.1.8 with a wrapper derived from koel's, LGPL-2.1, built with Emscripten"
+         " 3.1.53, whose runtime, musl, libc++, libc++abi, libunwind and dlmalloc notices are in frontend/licenses/projectm.txt): frontend/licenses/."),
         "projectM's complete source: frontend/projectm-source/ in the repository and projectm-4.1.8-source.tar.gz on each GitHub Release.", "",
         "Media tools, run as separate programs (" + inventory["licenses"] + "). Versions:",
         *("  " + tool["version"] for tool in inventory["tools"].values()),

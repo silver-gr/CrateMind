@@ -2,7 +2,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   CONTEXT_LOSS_MAX, HOST_FAILURES_MAX, INIT_DEADLINE_MS, LOAD_DEADLINE_MS, MILKDROP_BLEND_AUTO_S, MILKDROP_BLEND_HAND_S,
-  MILKDROP_MAX_FAILURES, PROBE_FRAMES, SPARE_WARM_S, STILL_FRAMES, type FromWorker, type MilkdropView, type ToWorker,
+  MILKDROP_MAX_FAILURES, PROBE_FRAMES, SPARE_WARM_S, STILL_FRAMES, type FromWorker, type MilkdropTexture, type MilkdropView, type ToWorker,
 } from "../src/lib/projectm";
 import { createProjectmController, type CanvasLike, type PresetFetch, type WorkerLike } from "../src/lib/projectmController";
 
@@ -40,7 +40,7 @@ type Policy = "ok" | "abort" | "hang";
 
 function harness(opts: {
   names?: string[]; reduce?: boolean; seconds?: number; auto?: boolean; favouritesOnly?: boolean; favourites?: string[];
-  fetch?: (name: string) => PresetFetch | "reject"; policy?: (name: string) => Policy; autoReady?: boolean; listFails?: boolean;
+  textures?: () => Promise<MilkdropTexture[]>; fetch?: (name: string) => PresetFetch | "reject"; policy?: (name: string) => Policy; autoReady?: boolean; listFails?: boolean;
 } = {}) {
   const canvases: FakeCanvas[] = [];
   const workers: FakeWorker[] = [];
@@ -58,6 +58,7 @@ function harness(opts: {
     dropCanvas: canvas => { (canvas as FakeCanvas).dropped = true; },
     makeWorker: () => { const w = new FakeWorker(); workers.push(w); return w; },
     list: () => (opts.listFails ? Promise.reject(new Error("down")) : Promise.resolve(opts.names ?? ["a", "b", "c", "d", "e", "f", "g"])),
+    textures: opts.textures ?? (async () => []),
     fetchPreset: async name => {
       const answer = opts.fetch?.(name) ?? { kind: "ok", bytes: new TextEncoder().encode(name).buffer };
       if (answer === "reject") throw new Error("network");
@@ -149,6 +150,36 @@ describe("setup and cleanup", () => {
     await h.advance(INIT_DEADLINE_MS + 100);
     expect(h.failed()).toBe(1);
     expect(h.last()?.state).toBe("failed");
+  });
+});
+
+describe("images", () => {
+  const worms = { name: "worms.jpg", bytes: new Uint8Array([1, 2]).buffer };
+
+  test("every worker gets the images once, before its first preset, also the one that replaces an aborted module", async () => {
+    let aborted = "";
+    const h = harness({ textures: async () => [worms], policy: name => (aborted ||= name) === name ? "abort" : "ok" });
+    await h.advance(200);
+    const loaded = h.workers.filter(w => w.loads().length > 0);
+    expect(loaded.length).toBeGreaterThanOrEqual(2);
+    for (const w of loaded) {
+      expect(w.types().filter(type => type === "textures")).toHaveLength(1);
+      expect(w.types().indexOf("textures")).toBeLessThan(w.types().indexOf("load"));
+    }
+  });
+
+  test("no preset loads before the images were read; a failed read or an empty folder plays without them", async () => {
+    let give: (found: MilkdropTexture[]) => void = () => {};
+    const slow = harness({ textures: () => new Promise(resolve => { give = resolve; }) });
+    await slow.advance(100);
+    expect(slow.workers.every(w => w.loads().length === 0)).toBe(true);
+    give([]);
+    await slow.advance(100);
+    expect(slow.workers.some(w => w.loads().length > 0)).toBe(true);
+    const failed = harness({ textures: () => Promise.reject(new Error("down")) });
+    await failed.advance(100);
+    expect(failed.workers.some(w => w.loads().length > 0)).toBe(true);
+    for (const w of [...slow.workers, ...failed.workers]) expect(w.types()).not.toContain("textures");
   });
 });
 

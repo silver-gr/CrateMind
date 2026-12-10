@@ -1,5 +1,5 @@
 // Settings › «Εμφάνιση» › «MilkDrop»: «Οπτικά»'s MilkDrop scene. The presets live in CrateMind's own folder in its app
-// data (backend api/milkdrop.py): the card counts them, opens the folder on desktop, downloads one of two packs into it, and
+// data (backend api/milkdrop.py): the card counts them, opens the folder on desktop, downloads presets or images into it, and
 // holds the scene's three settings. Nothing here plays: the scene reads the preferences when it starts.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -22,7 +22,10 @@ export const MILKDROP_FPS_HELP =
 export const MILKDROP_RESOLUTION_HELP =
   "«Πλήρης»: όσο το παράθυρο, έως το εμβαδόν του 1920×1080. «Μισή» και «Ένα τέταρτο» κόβουν κάθε πλευρά στο μισό ή στο τέταρτο· η εικόνα απλώνεται στο παράθυρο.";
 
-const PACK_NAME: Record<MilkdropPack, string> = { original: "των αρχικών presets του MilkDrop", cream: "του Cream of the Crop" };
+export const MILKDROP_TEXTURES_HELP =
+  "Κάποια presets ζωγραφίζουν με εικόνες (σύννεφα, ουρανός, κύτταρα…). Χωρίς αυτές παίζουν με κενό στη θέση τους. Δικές σου εικόνες μπαίνουν στον υποφάκελο textures.";
+
+const PACK_NAME: Record<MilkdropPack, string> = { original: "των αρχικών presets του MilkDrop", cream: "του Cream of the Crop", textures: "των εικόνων" };
 const megabytes = (bytes: number) => `${(bytes / 1_048_576).toLocaleString("el-GR", { maximumFractionDigits: 1 })} MB`;
 const count = (n: number) => n.toLocaleString("el-GR");
 
@@ -72,7 +75,7 @@ export function MilkdropSettingsView({ overview, unreadable, desktop, seconds, f
       description="Η σκηνή MilkDrop των «Οπτικών»: projectM με τα presets του δικού της φακέλου.">
       <SettingRow label="Presets" help={MILKDROP_FLASH_WARNING}>
         <span className="text-xs text-cm-muted" data-milkdrop-count>
-          {overview ? `${count(overview.count)} presets` : unreadable ?? "Φόρτωση…"}
+          {overview ? `${count(overview.count)} presets · ${overview.textures === 1 ? "1 εικόνα" : `${count(overview.textures)} εικόνες`}` : unreadable ?? "Φόρτωση…"}
         </span>
       </SettingRow>
       {overview && (
@@ -108,6 +111,7 @@ export function MilkdropSettingsView({ overview, unreadable, desktop, seconds, f
               )}
             </div>
           )}
+          <p className="text-xs text-cm-muted">{MILKDROP_TEXTURES_HELP}</p>
           <p className="text-2xs text-cm-faint">
             {PACKS.map(item => `${item.name}: ${item.size}`).join(" · ")}. Τα πακέτα έρχονται από το GitHub
             του projectM· ένα αρχείο που υπάρχει ήδη στον φάκελο δεν αντικαθίσταται.

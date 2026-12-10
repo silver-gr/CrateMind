@@ -2,7 +2,8 @@
 
 GET `/milkdrop` tells the folder, the preset count, the favourites and the download job; GET `/milkdrop/presets` lists
 the eligible names; GET `/milkdrop/presets/{name}` gives one preset's raw bytes (projectM reads them; nothing here
-decodes them). POST `/milkdrop/favourites` adds or removes one favourite. POST `/milkdrop/download` starts one pack's
+decodes them). GET `/milkdrop/textures` and `/milkdrop/textures/{name}` do the same for the images presets may name.
+POST `/milkdrop/favourites` adds or removes one favourite. POST `/milkdrop/download` starts one pack's
 download (the only outbound request), GET `/milkdrop/job` follows it and DELETE `/milkdrop/job` stops it. Nothing
 here touches the catalog, an audio file, a tag or a DJ app's files (see services/milkdrop_presets.py).
 """
@@ -46,6 +47,17 @@ def list_presets():
 @router.get("/presets/{name}")
 def read_preset(name: str):
     data = _run(milkdrop_presets.read_preset, name)
+    return Response(content=data, media_type="application/octet-stream", headers={"Cache-Control": "no-store"})
+
+
+@router.get("/textures")
+def list_textures():
+    return {"names": _run(milkdrop_presets.textures)}
+
+
+@router.get("/textures/{name}")
+def read_texture(name: str):
+    data = _run(milkdrop_presets.read_texture, name)
     return Response(content=data, media_type="application/octet-stream", headers={"Cache-Control": "no-store"})
 
 

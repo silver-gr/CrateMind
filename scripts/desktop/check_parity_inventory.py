@@ -674,7 +674,7 @@ FOLLOWUP_ROUTES = [{
     # «Οπτικά» › MilkDrop and Settings › «MilkDrop» (api/milkdrop.py, services/milkdrop_presets.py). Reads and writes
     # only CrateMind's own presets folder (`milkdrop/` in its data folder) and `milkdrop-favourites.json` beside it.
     # /download fetches a preset pack's GitHub archive at a pinned commit (no redirects), checks it against a pinned
-    # manifest digest and publishes its `.milk` files into that folder without ever replacing a file; /job follows
+    # manifest digest and publishes its `.milk` files (the texture pack: its images, under `textures/`) into that folder without ever replacing a file; /job follows
     # or stops it. No catalog row, audio file, tag or djay file.
     "method": method,
     "path": path,
@@ -689,6 +689,10 @@ FOLLOWUP_ROUTES = [{
      "backend/tests/test_milkdrop_presets.py::test_routes_describe_list_read_and_favourite"),
     ("GET", "/api/milkdrop/presets/{name}",
      "backend/tests/test_milkdrop_presets.py::test_a_name_with_url_characters_survives_the_round_trip"),
+    ("GET", "/api/milkdrop/textures",
+     "backend/tests/test_milkdrop_presets.py::test_texture_routes_list_and_read"),
+    ("GET", "/api/milkdrop/textures/{name}",
+     "backend/tests/test_milkdrop_presets.py::test_texture_routes_list_and_read"),
     ("POST", "/api/milkdrop/favourites",
      "backend/tests/test_milkdrop_presets.py::test_routes_describe_list_read_and_favourite"),
     ("POST", "/api/milkdrop/download",

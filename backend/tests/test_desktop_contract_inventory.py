@@ -256,6 +256,7 @@ def test_playback_loudness_is_a_separately_owned_followup_for_both_profiles(prof
                               "GET /api/now-playing", "POST /api/now-playing", "POST /api/osc-out",
                               "GET /api/music-mirror", "POST /api/music-mirror/destination", "POST /api/music-mirror/run", "POST /api/music-mirror/stop",
                               "GET /api/milkdrop", "GET /api/milkdrop/presets", "GET /api/milkdrop/presets/{str}",
+                              "GET /api/milkdrop/textures", "GET /api/milkdrop/textures/{str}",
                               "POST /api/milkdrop/favourites", "POST /api/milkdrop/download", "GET /api/milkdrop/job",
                               "DELETE /api/milkdrop/job"}
     assert {additions[k]["verification_owner"] for k in additions if k != key} == {

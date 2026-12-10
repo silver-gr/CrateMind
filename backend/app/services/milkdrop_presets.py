@@ -6,6 +6,10 @@ files, flat: the owner drops his own in (Settings' «Άνοιγμα φακέλο
 a preset's bytes itself, so nothing here decodes one. A folder that is a link, a Windows junction or reparse point,
 or not a directory is refused by every call (`BAD_ROOT`).
 
+Its subfolder `textures/` holds the images presets may name (`sampler_worms` → `worms.jpg`): the third download fills
+it and the owner may drop his own in. A preset whose image is missing still plays, with a blank in its place. The same
+rules hold there (`eligible_texture`, `MAX_TEXTURE_BYTES`), and one scene gets at most `MAX_TEXTURES_BYTES` of them.
+
 One rule, `eligible_name`, says which names count, for the list, the read and a download alike; a file counts when
 `lstat` says it is a regular file (never a link) of at most `MAX_PRESET_BYTES`.
 
@@ -43,6 +47,10 @@ from . import llm_config, recorder
 FOLDER = "milkdrop"
 FAVOURITES_FILE = "milkdrop-favourites.json"
 MAX_PRESET_BYTES = 1 << 20          # 1 MiB; the largest of the owner's 10,184 presets is 168 KB
+TEXTURES = "textures"
+TEXTURE_SUFFIXES = (".jpg", ".jpeg", ".png", ".tga", ".bmp", ".dds", ".dib")  # what projectM looks for
+MAX_TEXTURE_BYTES = 4 << 20         # the pack's largest is 0.9 MB
+MAX_TEXTURES_BYTES = 64 << 20       # every texture goes into each of the scene's two workers
 MAX_NAME_BYTES = 255                # UTF-8, the usual file-system limit
 MAX_FAVOURITES_BYTES = 4 << 20
 TEMP_PREFIX = ".cratemind-download-"
@@ -68,6 +76,7 @@ class Pack:
     max_archive_bytes: int
     max_entries: int     # every entry of the archive, about twice the measured count
     max_milk_bytes: int
+    textures: bool = False  # images for `textures/` instead of presets
 
     @property
     def url(self) -> str:
@@ -92,6 +101,13 @@ PACKS: dict[str, Pack] = {
         members=9_795, milk_bytes=116_691_558, archive_bytes=10_847_153,    # 9,992 entries, largest preset 168 KB
         max_archive_bytes=22_000_000, max_entries=20_000, max_milk_bytes=234_000_000,
     ),
+    "textures": Pack(
+        repo="presets-milkdrop-texture-pack",
+        commit="6368812f27bc747b517218fbf89d21d59afce4d9",
+        digest="f6fe813bbebe8196fe4bfa9262e6a8514df2939942401e19d00ac2201f32b627",
+        members=67, milk_bytes=3_705_230, archive_bytes=3_465_841,             # 70 entries, no licence file
+        max_archive_bytes=7_000_000, max_entries=200, max_milk_bytes=7_410_460, textures=True,
+    ),
 }
 
 # Greek reasons (the page shows them as they are).
@@ -100,7 +116,7 @@ BAD_ROOT = ("Ο φάκελος των presets δεν είναι κανονικό
 NOT_FOUND = "Δεν βρέθηκε το preset."
 BAD_NAME = "Μη έγκυρο όνομα preset."
 UNKNOWN_PACK = "Άγνωστο πακέτο presets."
-BUSY = "Γίνεται ήδη λήψη presets. Περίμενε να τελειώσει ή σταμάτησέ την."
+BUSY = "Γίνεται ήδη λήψη. Περίμενε να τελειώσει ή σταμάτησέ την."
 NO_ROOM = ("Δεν υπάρχει αρκετός ελεύθερος χώρος στον δίσκο. Η λήψη αφήνει πάντα 2 GB ελεύθερα για τη συλλογή "
            "και τις εγγραφές.")
 NO_NETWORK = "Δεν ήταν δυνατή η σύνδεση για τη λήψη. Έλεγξε τη σύνδεση στο διαδίκτυο και δοκίμασε ξανά."
@@ -111,6 +127,7 @@ INTEGRITY = "Τα αρχεία της λήψης δεν είναι αυτά πο
 DAMAGED = "Το αρχείο της λήψης είναι κατεστραμμένο. Δεν προστέθηκε τίποτα."
 FAILED = "Η λήψη απέτυχε. Δοκίμασε ξανά."
 FAVOURITE_FAILED = "Δεν αποθηκεύτηκε το αγαπημένο."
+TEXTURE_NOT_FOUND = "Δεν βρέθηκε η εικόνα."
 PHASE_TEXT = {"download": "Λήψη…", "extract": "Αποσυμπίεση…", "publish": "Προσθήκη στον φάκελο…"}
 
 _lock = threading.Lock()             # the job slot and its status
@@ -165,6 +182,13 @@ def checked_root(settings=None) -> Path:
     return folder
 
 
+def textures_root(settings=None) -> Path:
+    folder = checked_root(settings) / TEXTURES
+    if _odd(folder):
+        raise MilkdropError(409, BAD_ROOT)
+    return folder
+
+
 def ensure_root(settings=None) -> Path:
     """The folder, made if missing (the reveal and a download)."""
     folder = checked_root(settings)
@@ -174,12 +198,12 @@ def ensure_root(settings=None) -> Path:
     return folder
 
 
-def eligible_name(name) -> bool:
-    """A bare `.milk` file name the folder may hold: no path, no control character, no leading dot, at most
+def _bare_name(name, suffixes: tuple[str, ...]) -> bool:
+    """A bare file name with one of `suffixes` that a folder may hold: no path, no control character, no leading dot, at most
     `MAX_NAME_BYTES` in UTF-8, no Windows device name or character Windows refuses. Spaces and `+ ' & $ # %` stay."""
     if type(name) is not str or not name or name.startswith(".") or _BAD_CHARS.search(name):
         return False
-    if not name.lower().endswith(".milk"):
+    if not name.lower().endswith(suffixes):
         return False
     try:
         if len(name.encode("utf-8")) > MAX_NAME_BYTES:  # a name the file system gave back undecoded fails here
@@ -189,6 +213,14 @@ def eligible_name(name) -> bool:
     return name.split(".", 1)[0].rstrip(" ").upper() not in DEVICES
 
 
+def eligible_name(name) -> bool:
+    return _bare_name(name, (".milk",))
+
+
+def eligible_texture(name) -> bool:
+    return _bare_name(name, TEXTURE_SUFFIXES)
+
+
 def _sort_key(name: str) -> tuple[str, str]:
     return name.casefold(), name
 
@@ -196,47 +228,69 @@ def _sort_key(name: str) -> tuple[str, str]:
 def names(settings=None) -> list[str]:
     """The eligible presets, sorted without regard to case, then exactly. Read afresh on every call (for
     10,184 files: 86 ms the first time, 30 ms after; measured 2026-12-10 on the owner's Spotifast folder, read-only)."""
-    folder = checked_root(settings)
-    found: list[str] = []
+    return [name for name, _ in _listed(checked_root(settings), eligible_name, MAX_PRESET_BYTES)]
+
+
+def textures(settings=None) -> list[str]:
+    """The eligible images in the same order, as many as fit in `MAX_TEXTURES_BYTES`."""
+    out: list[str] = []
+    total = 0
+    for name, size in _listed(textures_root(settings), eligible_texture, MAX_TEXTURE_BYTES):
+        if total + size <= MAX_TEXTURES_BYTES:
+            total += size
+            out.append(name)
+    return out
+
+
+def _listed(folder: Path, eligible, limit: int) -> list[tuple[str, int]]:
+    """(name, size) of the regular files in `folder` that `eligible` takes and that hold at most `limit` bytes."""
+    found: list[tuple[str, int]] = []
     try:
         entries = os.scandir(folder)
     except FileNotFoundError:
         return []
     with entries:
         for entry in entries:
-            if not eligible_name(entry.name):
+            if not eligible(entry.name):
                 continue
             try:
                 info = entry.stat(follow_symlinks=False)
             except OSError:
                 continue
-            if stat.S_ISREG(info.st_mode) and info.st_size <= MAX_PRESET_BYTES:
-                found.append(entry.name)
-    return sorted(found, key=_sort_key)
+            if stat.S_ISREG(info.st_mode) and info.st_size <= limit:
+                found.append((entry.name, info.st_size))
+    return sorted(found, key=lambda item: _sort_key(item[0]))
 
 
 def read_preset(name: str, settings=None) -> bytes:
     """A preset's raw bytes. The name must pass `eligible_name`; the file is opened without following a link and the
     opened file itself must be a regular file of at most `MAX_PRESET_BYTES`."""
-    folder = checked_root(settings)
-    if not eligible_name(name):
-        raise MilkdropError(404, NOT_FOUND)
+    return _read(checked_root(settings), name, eligible_name(name), MAX_PRESET_BYTES, NOT_FOUND)
+
+
+def read_texture(name: str, settings=None) -> bytes:
+    return _read(textures_root(settings), name, eligible_texture(name), MAX_TEXTURE_BYTES, TEXTURE_NOT_FOUND)
+
+
+def _read(folder: Path, name: str, eligible: bool, limit: int, missing: str) -> bytes:
+    if not eligible:
+        raise MilkdropError(404, missing)
     try:
         fd = os.open(folder / name, os.O_RDONLY | BINARY | NOFOLLOW | NONBLOCK)
     except OSError as error:
-        raise MilkdropError(404, NOT_FOUND) from error
+        raise MilkdropError(404, missing) from error
     try:
         info = os.fstat(fd)
-        if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_PRESET_BYTES:
-            raise MilkdropError(404, NOT_FOUND)
+        if not stat.S_ISREG(info.st_mode) or info.st_size > limit:
+            raise MilkdropError(404, missing)
         if NOFOLLOW == 0 and os.path.islink(folder / name):  # no O_NOFOLLOW (Windows): refuse a link after the open
-            raise MilkdropError(404, NOT_FOUND)
+            raise MilkdropError(404, missing)
         with os.fdopen(fd, "rb", closefd=False) as stream:
-            data = stream.read(MAX_PRESET_BYTES + 1)
+            data = stream.read(limit + 1)
     finally:
         os.close(fd)
-    if len(data) > MAX_PRESET_BYTES:
-        raise MilkdropError(404, NOT_FOUND)
+    if len(data) > limit:
+        raise MilkdropError(404, missing)
     return data
 
 
@@ -360,7 +414,11 @@ def _full(error: OSError) -> bool:
     return error.errno in {errno.ENOSPC, getattr(errno, "EDQUOT", -1)}
 
 
-def _member_path(member: tarfile.TarInfo) -> tuple[str, str] | None:
+def _limit(pack: Pack) -> int:
+    return MAX_TEXTURE_BYTES if pack.textures else MAX_PRESET_BYTES
+
+
+def _member_path(member: tarfile.TarInfo, pack: Pack) -> tuple[str, str] | None:
     """(relative path below the archive's top folder, bare name) for a member that may be kept, else None. The path
     is checked before the name is taken: no absolute path, no drive, no backslash, no `..` part; regular files only."""
     if not member.isreg():
@@ -374,7 +432,7 @@ def _member_path(member: tarfile.TarInfo) -> tuple[str, str] | None:
     if len(parts) < 2:
         return None
     name = parts[-1]
-    if not eligible_name(name) or member.size > MAX_PRESET_BYTES:
+    if not (eligible_texture if pack.textures else eligible_name)(name) or member.size > _limit(pack):
         return None
     return "/".join(parts[1:]), name
 
@@ -399,15 +457,15 @@ def scan_archive(stream, pack: Pack, out: Path | None, on_progress=None, folder:
                 entries += 1
                 if entries > pack.max_entries:
                     raise _Fail(TOO_LARGE)
-                found = _member_path(member)
+                found = _member_path(member, pack)
                 if found is None:
                     continue
                 rel, name = found
                 source = archive.extractfile(member)
                 if source is None:
                     continue
-                data = source.read(MAX_PRESET_BYTES + 1)
-                if len(data) > MAX_PRESET_BYTES:
+                data = source.read(_limit(pack) + 1)
+                if len(data) > _limit(pack):
                     continue
                 total += len(data)
                 if total > pack.max_milk_bytes:
@@ -472,6 +530,7 @@ def _publish(source: Path, dest: Path) -> bool:
 def _run(pack: Pack, folder: Path, temp: Path) -> None:
     state, message = "failed", FAILED
     published = skipped = 0
+    things = "εικόνες" if pack.textures else "presets"
     try:
         archive_path = temp / "pack.tar.gz"
         _fetch(pack, folder, archive_path)
@@ -485,20 +544,25 @@ def _run(pack: Pack, folder: Path, temp: Path) -> None:
         if result["digest"] != pack.digest:
             raise _Fail(INTEGRITY)
         _set(phase="publish", message=PHASE_TEXT["publish"])
+        target = folder
+        if pack.textures:
+            target = folder / TEXTURES
+            if not _odd(target):
+                target.mkdir(exist_ok=True)
         for item in result["kept"]:
             _checkpoint()
-            if _odd(folder):
+            if _odd(folder) or _odd(target):
                 raise _Fail(BAD_ROOT)
-            if _publish(item["tmp"], folder / item["name"]):
+            if _publish(item["tmp"], target / item["name"]):
                 published += 1
             else:
                 skipped += 1
             _set(published=published, skipped=skipped)
         state = "done"
-        message = f"Προστέθηκαν {published} presets." + (f" {skipped} υπήρχαν ήδη." if skipped else "")
+        message = f"Προστέθηκαν {published} {things}." + (f" {skipped} υπήρχαν ήδη." if skipped else "")
     except _Stopped:
         state = "stopped"
-        message = f"Η λήψη σταμάτησε. Προστέθηκαν {published} presets."
+        message = f"Η λήψη σταμάτησε. Προστέθηκαν {published} {things}."
     except _Fail as reason:
         message = str(reason)
     except OSError as error:
@@ -584,5 +648,6 @@ def forget() -> None:
 
 def describe(settings=None) -> dict:
     folder = checked_root(settings)
-    return {"folder": str(folder), "count": len(names(settings)), "favourites": favourites(settings),
+    return {"folder": str(folder), "count": len(names(settings)), "textures": len(textures(settings)),
+            "favourites": favourites(settings),
             "job": status()}

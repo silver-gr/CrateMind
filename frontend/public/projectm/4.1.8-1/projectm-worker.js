@@ -1,12 +1,12 @@
-// CrateMind «Οπτικά» › MilkDrop: projectM 4.1.8 (koel's WebAssembly build, @koel-project/projectm-wasm 1.0.0) in a classic
+// CrateMind «Οπτικά» › MilkDrop: projectM 4.1.8 (our own WebAssembly build, frontend/projectm-source/) in a classic
 // worker, drawing on the OffscreenCanvas its page transferred. The protocol is frontend/src/lib/projectm.ts; every decision
 // (what to load, when to fade, what failed) is the page's. This file only carries out messages.
 //
-// koel's glue is not an ES module, so it is loaded with importScripts (same origin; the page's CSP allows 'self' and
-// 'wasm-unsafe-eval'). Preset bytes go through the module's heap (_malloc, HEAPU8, _free), never through a cwrap string
-// argument: the glue copies a string argument onto the 64 KiB stack, which a release build does not check.
+// The glue is not an ES module, so it is loaded with importScripts (same origin; the page's CSP allows 'self' and
+// 'wasm-unsafe-eval'). Preset and texture bytes go through the module's heap (_malloc, HEAPU8, _free), never through a
+// string argument on the stack. A call that fails answers a code; a trap still throws, and both end this worker.
 "use strict";
-importScripts("koel_projectm.js");
+importScripts("projectm.js");
 
 /** Samples handed to projectM per frame (the page's analyser reads; projectM keeps its own 576-sample ring). */
 const SAMPLES = 1024;
@@ -42,12 +42,13 @@ function inHeap(bytes) {
 
 function render(samples) {
   new Float32Array(M.HEAPU8.buffer, pcmPtr, SAMPLES).set(samples);
-  M._koel_projectm_add_pcm(pcmPtr, SAMPLES);
-  M._koel_projectm_render();
+  M._pm_pcm(pcmPtr, SAMPLES);
+  if (M._pm_render() !== 0) throw new Error("render");
 }
 
 /** `frames` frames now, inside this message, each 1/rate s after the last on the virtual clock. */
 function drawNow(frames, rate, samples) {
+  M._pm_fps(rate);
   let t = performance.now();
   try {
     for (let i = 0; i < frames; i++) {
@@ -77,6 +78,7 @@ function die() {
 function run(rate) {
   stop();
   fps = rate;
+  M._pm_fps(rate);
   const L = { last: -Infinity, raf: 0, timer: 0 };
   loop = L;
   const schedule = () => {
@@ -116,7 +118,7 @@ async function init(m) {
     });
   }
   try {
-    M = await KoelProjectM({ locateFile: (file) => file, print() {}, printErr() {} });
+    M = await CrateMindProjectM({ locateFile: (file) => file, print() {}, printErr() {} });
   } catch {
     post({ type: "fatal", reason: "module" });
     return;
@@ -126,7 +128,7 @@ async function init(m) {
   let rc;
   try {
     const selector = inHeap(new TextEncoder().encode("#c"));
-    rc = M._koel_projectm_init(selector, m.width, m.height);
+    rc = M._pm_init(selector, m.width, m.height);
     M._free(selector);
   } catch {
     rc = -3;
@@ -142,13 +144,28 @@ async function init(m) {
   post({ type: "ready" });
 }
 
+/** Image files for the presets loaded from now on. One that does not fit is left out: its presets draw a blank. */
+function textures(m) {
+  for (const { name, bytes } of m.textures) {
+    let at = 0, data = 0;
+    try {
+      at = inHeap(new TextEncoder().encode(name));
+      data = inHeap(new Uint8Array(bytes));
+      M._pm_texture(at, data, bytes.byteLength);
+    } catch { /* out of memory: the rest may still fit */ }
+    if (at) M._free(at);
+    if (data) M._free(data);
+  }
+}
+
 function load(m) {
   let ptr = 0;
   try {
     ptr = inHeap(new Uint8Array(m.bytes));
-    M._koel_projectm_load_preset(ptr);
+    const rc = M._pm_load(ptr);
     M._free(ptr);
     ptr = 0;
+    if (rc !== 0) throw new Error("load");
     drawNow(m.probeFrames, fps, live);
   } catch {
     die();
@@ -173,7 +190,7 @@ self.onmessage = (event) => {
   const m = event.data;
   if (m.type === "dispose") {
     stop();
-    if (M && !dead) try { M._koel_projectm_destroy(); } catch { /* already gone */ }
+    if (M && !dead) try { M._pm_destroy(); } catch { /* already gone */ }
     dead = true;
     self.close();
     return;
@@ -182,6 +199,7 @@ self.onmessage = (event) => {
   if (dead || !M || !pcmPtr) return;
   switch (m.type) {
     case "pcm": live.set(m.samples.length === SAMPLES ? m.samples : m.samples.subarray(0, SAMPLES)); break;
+    case "textures": textures(m); break;
     case "load": load(m); break;
     case "still": still(m); break;
     case "run": run(m.fps); break;
@@ -189,7 +207,7 @@ self.onmessage = (event) => {
     case "size":
       canvas.width = m.width;
       canvas.height = m.height;
-      try { M._koel_projectm_resize(m.width, m.height); } catch { die(); post({ type: "aborted", during: "render" }); }
+      try { if (M._pm_resize(m.width, m.height) !== 0) throw new Error("resize"); } catch { die(); post({ type: "aborted", during: "render" }); }
       break;
   }
 };

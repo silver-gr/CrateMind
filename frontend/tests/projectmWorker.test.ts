@@ -1,5 +1,5 @@
-// Runs the real public/projectm/1.0.0/projectm-worker.js under bun, with a fake `self`, `importScripts` and a fake
-// KoelProjectM that records every heap call, fed messages built by lib/projectm.ts (the twin rule).
+// Runs the real public/projectm/4.1.8-1/projectm-worker.js under bun, with a fake `self`, `importScripts` and a fake
+// CrateMindProjectM that records every heap call, fed messages built by lib/projectm.ts (the twin rule).
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { FROM_WORKER_TYPES, PCM_SAMPLES, PROBE_FRAMES, STILL_FRAMES, TO_WORKER_TYPES, pcmMessages, type FromWorker } from "../src/lib/projectm";
 
 const root = join(import.meta.dir, "..");
-const engine = join(root, "public/projectm/1.0.0");
+const engine = join(root, "public/projectm/4.1.8-1");
 const workerSource = readFileSync(join(engine, "projectm-worker.js"), "utf8");
 const sha256 = (path: string) => createHash("sha256").update(readFileSync(path)).digest("hex");
 
@@ -15,20 +15,22 @@ interface FakeModule {
   HEAPU8: Uint8Array;
   _malloc(n: number): number;
   _free(ptr: number): void;
-  _koel_projectm_init(selector: number, w: number, h: number): number;
-  _koel_projectm_load_preset(ptr: number): void;
-  _koel_projectm_add_pcm(ptr: number, count: number): void;
-  _koel_projectm_render(): void;
-  _koel_projectm_resize(w: number, h: number): void;
-  _koel_projectm_destroy(): void;
+  _pm_init(selector: number, w: number, h: number): number;
+  _pm_texture(name: number, bytes: number, size: number): number;
+  _pm_load(ptr: number): number;
+  _pm_pcm(ptr: number, count: number): void;
+  _pm_render(): number;
+  _pm_fps(fps: number): void;
+  _pm_resize(w: number, h: number): number;
+  _pm_destroy(): void;
   cwrap(): never;
 }
 
-function boot(opts: { abortOn?: string; renderAbortAfter?: number } = {}) {
+function boot(opts: { abortOn?: string; refuse?: string; renderAbortAfter?: number; renderFailsAfter?: number } = {}) {
   const posted: FromWorker[] = [];
   const raf: (() => void)[] = [];
   const log = { mallocs: [] as number[], frees: [] as number[], loads: [] as string[], loadBytes: [] as number[], pcm: [] as Float32Array[], renders: 0,
-    times: [] as number[], resizes: [] as number[][], cwrap: 0, grew: 0, documentAtInit: false, selector: "" };
+    times: [] as number[], resizes: [] as number[][], textures: [] as [string, number[]][], fps: [] as number[], cwrap: 0, grew: 0, documentAtInit: false, selector: "" };
   let clock = 1000;
   const perf = { now: () => clock };
   const self: Record<string, unknown> = {
@@ -53,29 +55,36 @@ function boot(opts: { abortOn?: string; renderAbortAfter?: number } = {}) {
       return ptr;
     },
     _free: ptr => { log.frees.push(ptr); },
-    _koel_projectm_init(selector) {
+    _pm_init(selector) {
       log.documentAtInit = typeof (self.document as { querySelector?: unknown } | undefined)?.querySelector === "function";
       log.selector = cString(M.HEAPU8, selector);
       return 0;
     },
-    _koel_projectm_load_preset(ptr) {
+    _pm_texture(name, bytes, size) {
+      log.textures.push([cString(M.HEAPU8, name), [...M.HEAPU8.slice(bytes, bytes + size)]]);
+      return 0;
+    },
+    _pm_fps: fps => { log.fps.push(fps); },
+    _pm_load(ptr) {
       const text = cString(M.HEAPU8, ptr);
       log.loads.push(text);
       log.loadBytes.push(text.length);
       if (opts.abortOn && text.includes(opts.abortOn)) throw new Error("RuntimeError: Aborted()");
+      return opts.refuse && text.includes(opts.refuse) ? 1 : 0;
     },
-    _koel_projectm_add_pcm(ptr, count) { log.pcm.push(new Float32Array(M.HEAPU8.buffer.slice(ptr, ptr + count * 4))); },
-    _koel_projectm_render() {
+    _pm_pcm(ptr, count) { log.pcm.push(new Float32Array(M.HEAPU8.buffer.slice(ptr, ptr + count * 4))); },
+    _pm_render() {
       log.renders++;
       log.times.push(perf.now());
       if (opts.renderAbortAfter !== undefined && log.renders > opts.renderAbortAfter) throw new Error("RuntimeError: Aborted()");
+      return opts.renderFailsAfter !== undefined && log.renders > opts.renderFailsAfter ? -1 : 0;
     },
-    _koel_projectm_resize: (w, h) => { log.resizes.push([w, h]); },
-    _koel_projectm_destroy: () => {},
+    _pm_resize: (w, h) => { log.resizes.push([w, h]); return 0; },
+    _pm_destroy: () => {},
     cwrap: () => { log.cwrap++; throw new Error("cwrap must not be used"); },
   };
   const imported: string[] = [];
-  const run = new Function("self", "importScripts", "performance", "KoelProjectM", "TextEncoder", workerSource);
+  const run = new Function("self", "importScripts", "performance", "CrateMindProjectM", "TextEncoder", workerSource);
   run(self, (url: string) => imported.push(url), perf, async () => M, TextEncoder);
   const send = async (message: unknown) => {
     (self.onmessage as (event: { data: unknown }) => void)({ data: message });
@@ -95,11 +104,11 @@ const canvas = () => ({ width: 0, height: 0, addEventListener: () => {} });
 const init = { type: "init", canvas: canvas(), width: 640, height: 360, fps: 60 };
 
 describe("the engine files", () => {
-  test("koel's build is vendored byte for byte (SHA-256 pinned; frontend/projectm-source/README.md)", () => {
-    expect(sha256(join(engine, "koel_projectm.wasm"))).toBe("df27e5000d6454fee17e9ccd0e21500e5e428fb97b201b48f484dc04ec972385");
-    expect(sha256(join(engine, "koel_projectm.js"))).toBe("7cdd92b7bcfe4d3e3568ffa201846aa8e87094e57d3666af5c3f046dfff220a2");
+  test("our build is vendored byte for byte (SHA-256 pinned; frontend/projectm-source/README.md)", () => {
+    expect(sha256(join(engine, "projectm.wasm"))).toBe("0c9dc8e4389d6bb6df39c7c812a9ef160e479e5317fc3ffd17d9f6212755f81a");
+    expect(sha256(join(engine, "projectm.js"))).toBe("b6b7378094ceafaa98f1d4ec66475784158a09014cf1bb3d310809ccd5a4cf82");
     const readme = readFileSync(join(root, "projectm-source/README.md"), "utf8");
-    expect(readme).toContain("df27e5000d6454fee17e9ccd0e21500e5e428fb97b201b48f484dc04ec972385");
+    expect(readme).toContain("0c9dc8e4389d6bb6df39c7c812a9ef160e479e5317fc3ffd17d9f6212755f81a");
     expect(readme).toContain("4967dc003e5206d7df3ff447287f7609c47d2343");
     expect(readFileSync(join(root, "projectm-source/COPYING"), "utf8")).toContain("GNU LESSER GENERAL PUBLIC LICENSE");
   });
@@ -114,9 +123,9 @@ describe("the engine files", () => {
 });
 
 describe("the worker", () => {
-  test("loads koel's glue with importScripts and handles every page message type; posts only the listed ones", async () => {
+  test("loads the glue with importScripts and handles every page message type; posts only the listed ones", async () => {
     const w = boot();
-    expect(w.imported).toEqual(["koel_projectm.js"]);
+    expect(w.imported).toEqual(["projectm.js"]);
     for (const type of TO_WORKER_TYPES) expect(workerSource).toMatch(new RegExp(`"${type}"`));
     await w.send(init);
     expect(w.posted).toEqual([{ type: "ready" }]);
@@ -182,6 +191,39 @@ describe("the worker", () => {
     const before = w.posted.length;
     await w.send({ type: "load", id: 5, name: "ok", bytes: new TextEncoder().encode("ok").buffer, probeFrames: 10 });
     expect(w.posted.length).toBe(before);
+  });
+
+  test("a preset projectM refuses, and a frame that fails, end like an abort", async () => {
+    const refused = boot({ refuse: "BAD" });
+    await refused.send(init);
+    await refused.send({ type: "load", id: 4, name: "bad", bytes: new TextEncoder().encode("BAD").buffer, probeFrames: 10 });
+    expect(refused.posted.at(-1)).toEqual({ type: "aborted", id: 4, during: "load" });
+    expect(refused.log.renders).toBe(0);
+    const failing = boot({ renderFailsAfter: 3 });
+    await failing.send(init);
+    await failing.send({ type: "load", id: 1, name: "a", bytes: new TextEncoder().encode("a").buffer, probeFrames: 1 });
+    await failing.send({ type: "run", fps: 60 });
+    for (let i = 0; i < 6; i++) failing.frame();
+    expect(failing.posted.at(-1)).toEqual({ type: "aborted", during: "render" });
+  });
+
+  test("images reach projectM by name with their own bytes, and their heap is freed", async () => {
+    const w = boot();
+    await w.send(init);
+    const frees = w.log.frees.length;
+    await w.send({ type: "textures", textures: [{ name: "worms.jpg", bytes: new Uint8Array([255, 0, 7]).buffer }, { name: "sky.png", bytes: new Uint8Array([9]).buffer }] });
+    expect(w.log.textures).toEqual([["worms.jpg", [255, 0, 7]], ["sky.png", [9]]]);
+    expect(w.log.frees.length - frees).toBe(4);
+    expect(w.posted).toHaveLength(1); // nothing to answer
+  });
+
+  test("the presets are told the rate they are drawn at: the run's, and a still's own", async () => {
+    const w = boot();
+    await w.send(init);
+    await w.send({ type: "load", id: 1, name: "a", bytes: new TextEncoder().encode("a").buffer, probeFrames: 1 });
+    await w.send({ type: "run", fps: 30 });
+    await w.send({ type: "still", id: 2, frames: 1, fps: 24 });
+    expect(w.log.fps).toEqual([60, 30, 24]);
   });
 
   test("an abort in the running loop answers `aborted` during render and stops the loop", async () => {

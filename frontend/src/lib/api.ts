@@ -18,7 +18,7 @@ import type { RecordingReview, RecordingReviewFile, RecordingReviewJob } from ".
 import type { CopyDestination, CopyJob, CopyPlan, GigCheck } from "./gigPrep";
 import type { RekordboxExportBody, RekordboxExported } from "./rekordboxExport";
 import type { MusicMirror, MusicMirrorChoice } from "./musicMirror";
-import { favouritesFrom, presetAnswer, type MilkdropJob, type MilkdropOverview, type MilkdropPack } from "./projectm";
+import { favouritesFrom, presetAnswer, type MilkdropJob, type MilkdropOverview, type MilkdropPack, type MilkdropTexture } from "./projectm";
 import type { PresetFetch } from "./projectmController";
 import type { OscBody } from "./oscOut";
 import type {
@@ -678,6 +678,15 @@ export const api = {
     } catch {
       return { kind: "host" };
     }
+  },
+  /** Every image of the folder's `textures/`, bytes included; one that went meanwhile is left out. */
+  milkdropTextures: async (): Promise<MilkdropTexture[]> => {
+    const { names } = await req<{ names: string[] }>("/milkdrop/textures");
+    const read = await Promise.all(names.map(async name => {
+      const res = await fetch(`${BASE}/milkdrop/textures/${encodeURIComponent(name)}`);
+      return res.ok ? { name, bytes: await res.arrayBuffer() } : null;
+    }));
+    return read.filter(item => item !== null);
   },
   setMilkdropFavourite: async (name: string, favourite: boolean): Promise<string[]> => {
     const answer = await req<unknown>("/milkdrop/favourites", { method: "POST", body: JSON.stringify({ name, favourite }) });

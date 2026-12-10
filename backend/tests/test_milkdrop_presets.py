@@ -458,11 +458,86 @@ def test_a_backup_restore_is_refused_while_a_pack_downloads():
     assert "if milkdrop_presets.running():" in source and "raise HTTPException(409, BUSY_MILKDROP)" in source
 
 
+# ---- textures -----------------------------------------------------------------------------------------------------
+
+TEXTURE_TAR = [
+    ("pack-abc123/textures/Worms.jpg", b"worms"),
+    ("pack-abc123/textures/sky.PNG", b"sky"),
+    ("pack-abc123/README.md", b"not an image"),
+    ("pack-abc123/a.milk", b"[preset00]\n"),
+    ("pack-abc123/../up.jpg", b"evil"),
+    ("pack-abc123/textures/link.jpg", tarfile.SYMTYPE, "/etc/hosts"),
+    ("pack-abc123/textures/huge.jpg", b"x" * (mp.MAX_TEXTURE_BYTES + 1)),
+]
+
+
+def _texture_pack(body: bytes) -> mp.Pack:
+    generous = dataclasses.replace(mp.PACKS["textures"], max_entries=10**6, max_milk_bytes=10**9,
+                                   max_archive_bytes=10**9)
+    return dataclasses.replace(generous, digest=mp.scan_archive(io.BytesIO(body), generous, None)["digest"])
+
+
+def test_the_texture_pack_fills_its_own_folder_and_never_replaces_an_image(data, monkeypatch):
+    root = data / "milkdrop"
+    _write(root, "mine.milk")
+    _write(root / "textures", "sky.PNG", b"his own")
+    body = _tar(TEXTURE_TAR)
+    monkeypatch.setitem(mp.PACKS, "textures", _texture_pack(body))
+    monkeypatch.setattr(mp, "_open_url", lambda url, timeout: FakeResponse(body))
+    job = _run("textures")
+    assert (job["state"], job["published"], job["skipped"]) == ("done", 1, 1)
+    assert job["message"] == "Προστέθηκαν 1 εικόνες. 1 υπήρχαν ήδη."
+    assert _folder_files(root / "textures") == {"Worms.jpg": b"worms", "sky.PNG": b"his own"}
+    assert sorted(p.name for p in root.iterdir()) == ["mine.milk", "textures"]
+    assert mp.names() == ["mine.milk"] and mp.textures() == ["sky.PNG", "Worms.jpg"]
+
+
+def test_textures_take_images_only_within_the_total_cap(data, monkeypatch):
+    folder = data / "milkdrop" / "textures"
+    assert mp.textures() == [] and not folder.exists()
+    for name in ("b.jpg", "a.jpg", "c.jpg", "notes.txt", "x.milk", ".hidden.png", "CON.png"):
+        _write(folder, name, b"x" * 10)
+    (folder / "link.jpg").symlink_to(_write(data, "outside.jpg"))
+    assert mp.textures() == ["a.jpg", "b.jpg", "c.jpg"]
+    monkeypatch.setattr(mp, "MAX_TEXTURES_BYTES", 25)
+    assert mp.textures() == ["a.jpg", "b.jpg"]
+    for name in ("link.jpg", "../outside.jpg", "x.milk", "nope.jpg"):
+        with pytest.raises(mp.MilkdropError) as caught:
+            mp.read_texture(name)
+        assert (caught.value.status, caught.value.detail) == (404, mp.TEXTURE_NOT_FOUND)
+
+
+def test_a_textures_folder_that_is_a_link_is_refused_and_never_filled(data, monkeypatch):
+    root = data / "milkdrop"
+    root.mkdir()
+    elsewhere = data / "elsewhere"
+    elsewhere.mkdir()
+    (root / "textures").symlink_to(elsewhere, target_is_directory=True)
+    with pytest.raises(mp.MilkdropError):
+        mp.textures()
+    body = _tar(TEXTURE_TAR)
+    monkeypatch.setitem(mp.PACKS, "textures", _texture_pack(body))
+    monkeypatch.setattr(mp, "_open_url", lambda url, timeout: FakeResponse(body))
+    job = _run("textures")
+    assert (job["state"], job["message"]) == ("failed", mp.BAD_ROOT)
+    assert list(elsewhere.iterdir()) == []
+
+
+def test_texture_routes_list_and_read(client, tmp_path):
+    assert client.get("/api/milkdrop/textures").json() == {"names": []}
+    _write(tmp_path / "milkdrop" / "textures", "worms.jpg", b"\xff\xd8")
+    assert client.get("/api/milkdrop/textures").json() == {"names": ["worms.jpg"]}
+    response = client.get("/api/milkdrop/textures/worms.jpg")
+    assert (response.status_code, response.content) == (200, b"\xff\xd8")
+    assert client.get("/api/milkdrop/textures/nope.jpg").json() == {"detail": mp.TEXTURE_NOT_FOUND}
+    assert client.get("/api/milkdrop").json()["textures"] == 1
+
+
 # ---- the routes ---------------------------------------------------------------------------------------------------
 
 def test_routes_describe_list_read_and_favourite(client, tmp_path):
     root = tmp_path / "milkdrop"  # the web runner's data folder is its database's folder
-    assert client.get("/api/milkdrop").json() == {"folder": str(root), "count": 0, "favourites": [], "job": None}
+    assert client.get("/api/milkdrop").json() == {"folder": str(root), "count": 0, "textures": 0, "favourites": [], "job": None}
     assert client.get("/api/milkdrop/presets").json() == {"names": []}
     _write(root, "b.milk", b"bee")
     _write(root, "A.milk", b"ay")
@@ -477,7 +552,8 @@ def test_routes_describe_list_read_and_favourite(client, tmp_path):
     bad = client.post("/api/milkdrop/favourites", json={"name": "b.txt", "favourite": True})
     assert (bad.status_code, bad.json()["detail"]) == (422, mp.BAD_NAME)
     assert client.post("/api/milkdrop/favourites", json={"name": "b.milk", "favourite": "yes"}).status_code == 422
-    assert client.get("/api/milkdrop").json() == {"folder": str(root), "count": 2, "favourites": ["b.milk"],
+    assert client.get("/api/milkdrop").json() == {"folder": str(root), "count": 2, "textures": 0,
+                                                  "favourites": ["b.milk"],
                                                   "job": None}
 
 
@@ -525,7 +601,7 @@ def test_every_milkdrop_route_is_classified_in_the_parity_inventory():
         pairs = ((c.path, c.original_route) for c in contexts()) if contexts else [(getattr(route, "path", ""), route)]
         served |= {(method, path) for path, candidate in pairs if path.startswith("/api/milkdrop")
                    for method in getattr(candidate, "methods", set())}
-    assert served == classified and len(served) == 7
+    assert served == classified and len(served) == 9
 
 
 # ---- the desktop shell: «Άνοιγμα φακέλου» and the engine files' types ---------------------------------------------
@@ -568,27 +644,27 @@ def test_the_desktop_app_serves_the_engine_files_by_type_and_the_presets(tmp_pat
     desktop = helpers.desktop
 
     resources = tmp_path / "resources"
-    engine = resources / "frontend/projectm/1.0.0"
+    engine = resources / "frontend/projectm/4.1.8-1"
     engine.mkdir(parents=True)
     (resources / "frontend/index.html").write_text('<html lang="el"><body>Δοκιμή</body></html>')
-    (engine / "koel_projectm.wasm").write_bytes(b"\x00asm\x01\x00\x00\x00")
-    (engine / "koel_projectm.js").write_text("var KoelProjectM;")
+    (engine / "projectm.wasm").write_bytes(b"\x00asm\x01\x00\x00\x00")
+    (engine / "projectm.js").write_text("var CrateMindProjectM;")
     (engine / "projectm-worker.js").write_text("self.onmessage = () => {};")
     app_data = tmp_path / "desktop"
     with desktop(app_data, resources) as process:
         cookie = {"Cookie": f"cratemind_{process.init['launch_id']}={process.init['session_secret']}"}
         types = {}
-        for name in ("koel_projectm.wasm", "koel_projectm.js", "projectm-worker.js"):
+        for name in ("projectm.wasm", "projectm.js", "projectm-worker.js"):
             connection = http.client.HTTPConnection("127.0.0.1", process.port, timeout=15)
             try:
-                connection.request("GET", "/projectm/1.0.0/" + name, headers=cookie)
+                connection.request("GET", "/projectm/4.1.8-1/" + name, headers=cookie)
                 response = connection.getresponse()
                 body = response.read()
                 types[name] = (response.status, response.getheader("content-type", "").split(";")[0], len(body) > 0)
             finally:
                 connection.close()
-        assert types == {"koel_projectm.wasm": (200, "application/wasm", True),
-                         "koel_projectm.js": (200, "text/javascript", True),
+        assert types == {"projectm.wasm": (200, "application/wasm", True),
+                         "projectm.js": (200, "text/javascript", True),
                          "projectm-worker.js": (200, "text/javascript", True)}
         _write(app_data / "milkdrop", "desk.milk", b"desk")
         status, value = process.request("GET", "/api/milkdrop/presets")

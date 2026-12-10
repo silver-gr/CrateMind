@@ -1,4 +1,4 @@
-// «Οπτικά»'s MilkDrop scene: projectM (koel's WebAssembly build of 4.1.8) in two Web Workers, each drawing on an
+// «Οπτικά»'s MilkDrop scene: projectM 4.1.8 (our WebAssembly build) in two Web Workers, each drawing on an
 // OffscreenCanvas this shell transfers to it; lib/projectmController.ts decides everything. Reached only through
 // VisualsMode's `lazy(() => import(…))`, so with the mode closed or on another scene no worker starts.
 //
@@ -47,6 +47,7 @@ export default function MilkDropScene({ paused, wave, options }: MilkDropScenePr
       dropCanvas: canvas => { (canvas as unknown as HTMLCanvasElement).remove(); },
       makeWorker: () => new Worker(PROJECTM_WORKER_URL) as unknown as WorkerLike,
       list: () => api.milkdropPresets().then(answer => answer.names),
+      textures: () => api.milkdropTextures(),
       fetchPreset: name => api.milkdropPreset(name),
       wave: () => bytesToPcm(waveRef.current().timeByteArray, floats),
       frame: callback => {
