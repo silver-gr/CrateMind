@@ -3,10 +3,12 @@
 import { useSyncExternalStore } from "react";
 import type { Track } from "./types";
 
-/** The scenes the mode can show: renderers that take the deck's beat and the sound (components/backgrounds). */
+/** The scenes the mode can show: renderers that take the deck's beat and the sound (components/backgrounds), and MilkDrop
+ *  (components/visuals/MilkDropScene.tsx), which takes the master's waveform. */
 export const VISUALS_SCENES = [
   { value: "line-spiral", label: "Line Spiral" },
   { value: "prismatic-burst", label: "Prismatic Burst" },
+  { value: "milkdrop", label: "MilkDrop" },
 ] as const;
 export type VisualsScene = (typeof VISUALS_SCENES)[number]["value"];
 export const DEFAULT_VISUALS_SCENE: VisualsScene = "line-spiral";

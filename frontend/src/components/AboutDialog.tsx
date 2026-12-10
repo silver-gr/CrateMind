@@ -84,6 +84,11 @@ const CREDITS: CreditGroup[] = [
     note: "Με την άδεια του δημιουργού τους.",
   },
   {
+    heading: "Οπτικά",
+    rows: [{ role: "Η σκηνή MilkDrop", names: "Butterchurn" }],
+    note: "Τα presets του MilkDrop είναι έργα των δημιουργών τους, που τα υπογράφουν στο όνομα του κάθε preset.",
+  },
+  {
     heading: "Controller",
     rows: [{ role: "Η βάση για την αντιστοίχιση του Mixtrack Platinum FX", names: "Mixxx" }],
   },

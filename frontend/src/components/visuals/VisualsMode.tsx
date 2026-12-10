@@ -2,7 +2,8 @@
 // once in AppShell; closed, it is one keydown listener (the shortcut) and nothing else: no canvas, no analyser, no timer.
 // Open, it portals one layer over the whole window (the app's chrome, toasts included, is hidden under it), listens to
 // the master bus through a read-only spectrum tap (lib/visualsAudio.ts) and feeds a background renderer the playing
-// deck's beat and the sound. The audio path never changes, and the tap goes when the mode closes or the page hides.
+// deck's beat and the sound (MilkDrop: the master's waveform, through a second read-only tap). The audio path never
+// changes, and the taps go when the mode closes or the page hides.
 import { Component, Suspense, lazy, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { playingBeat } from "../backgrounds/beatPulses";
@@ -20,12 +21,15 @@ import {
   CONTROLS_IDLE_MS, DEFAULT_VISUALS_SCENE, TRACK_NAME_MS, TRACK_POLL_MS,
   closeVisuals, isVisualsScene, isVisualsShortcut, nextShownTrack, openVisuals, startedDeck, toggleVisuals, trackLine, useVisualsOpen, type VisualsScene,
 } from "../../lib/visuals";
-import { createBusListener, setVisualsInput, type VisualsListener } from "../../lib/visualsAudio";
-import { openMasterSpectrum } from "../../lib/audio/masterBus";
+import { createBusListener, createWaveListener, setVisualsInput, setVisualsWave, silentWave, type VisualsListener, type WaveFrame, type WaveListener } from "../../lib/visualsAudio";
+import { openMasterSpectrum, openMasterWave } from "../../lib/audio/masterBus";
+import { publishMilkdropView, stepMilkdrop, useMilkdropView } from "../../lib/milkdrop";
 import { existingPlaybackContext } from "../../lib/playbackAudio";
 
 const LineSpiral = lazy(() => import("../backgrounds/LineSpiral"));
 const PrismaticBurst = lazy(() => import("../backgrounds/PrismaticBurst"));
+// The only way to Butterchurn: its chunk loads when MilkDrop is the scene shown, never before.
+const MilkDrop = lazy(() => import("./MilkDropScene"));
 
 /** The shortcut toggles the mode anywhere, text fields included, but never under a dialog or menu. */
 function useVisualsShortcut() {
@@ -92,12 +96,36 @@ function useDrive(active: boolean): () => AudioDrive | null {
   return useCallback(() => listener.current?.read(performance.now()) ?? null, []);
 }
 
+const SILENT = silentWave();
+
+/**
+ * The MilkDrop scene's waveform listener, only while that scene moves on a visible page (none under reduced motion: its
+ * still frame draws silence). The tap opens on the first read that finds a bus; with none, the frame is silence.
+ */
+function useWave(active: boolean): () => WaveFrame {
+  const listener = useRef<WaveListener | null>(null);
+  useEffect(() => {
+    if (!active) return;
+    const made = createWaveListener(() => {
+      const ctx = existingPlaybackContext();
+      return ctx ? openMasterWave(ctx) : null;
+    });
+    listener.current = made;
+    return () => {
+      made.close();
+      if (listener.current === made) listener.current = null;
+    };
+  }, [active]);
+  return useCallback(() => listener.current?.read(performance.now()) ?? SILENT, []);
+}
+
 /** A development build's hooks for the screenshot harness: a stand-in for the bus, and a track name to show. */
 let showTestName: ((text: string) => void) | null = null;
 if (import.meta.env?.DEV && typeof window !== "undefined") {
   (window as unknown as { __cratemindVisuals: unknown }).__cratemindVisuals = {
     open: openVisuals,
     setInput: setVisualsInput,
+    setWave: setVisualsWave,
     name: (text: string) => showTestName?.(text),
   };
 }
@@ -141,19 +169,24 @@ function useTrackName(on: boolean): { text: string; id: number } | null {
   return shown;
 }
 
-class SceneBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+class SceneBoundary extends Component<{ children: ReactNode; onFail?: () => void }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch() { this.props.onFail?.(); }
   render() { return this.state.failed ? <div className="absolute inset-0" data-visuals-fallback="renderer-error" /> : this.props.children; }
 }
 
-function Scene({ scene, paused, drive }: { scene: VisualsScene; paused: boolean; drive: () => AudioDrive | null }) {
+function Scene({ scene, paused, drive, wave }: { scene: VisualsScene; paused: boolean; drive: () => AudioDrive | null; wave: () => WaveFrame }) {
+  if (scene === "milkdrop") return <MilkDrop paused={paused} wave={wave} />;
   // The background's own profiles (SoftAuroraBackground.tsx), always on the dark ground, with the deck's beat and the sound.
   if (scene === "prismatic-burst") {
     return <PrismaticBurst colors={["#22d3ee", "#3b82f6", "#a5f3fc"]} animationType="rotate3d" intensity={2} speed={0.4} zoom={1} rayWidth={1} rayCount={0} distort={0} twist={1.6} flow={0.6} centerFade={1} glow={0} grain={0.8} mouseInteraction={false} clickBurst={false} intro={!paused} paused={paused} dpr={1} beat={playingBeat} drive={drive} />;
   }
   return <LineSpiral colors={["#eafff7", "#4ff0c0", "#2f7bff"]} colorSpread={1.6} lines={6} streaks={0.8} mouseInteraction={false} paused={paused} dpr={1} beat={playingBeat} drive={drive} />;
 }
+
+/** A MilkDrop failure the scene could not report itself (its chunk did not load): the controls say so. */
+const milkdropFailed = () => publishMilkdropView({ preset: null, state: "failed" });
 
 function VisualsScreen() {
   const [storedScene, setScene] = usePref("visualsScene");
@@ -162,6 +195,9 @@ function VisualsScreen() {
   const reduce = useReducedMotion();
   const visible = usePageVisible();
   const drive = useDrive(visible && !reduce);
+  const wave = useWave(visible && !reduce && scene === "milkdrop");
+  const [milkdropAuto, setMilkdropAuto] = usePref("visualsMilkdropAuto");
+  const milkdropView = useMilkdropView();
   const name = useTrackName(trackNames && visible);
   const root = useRef<HTMLDivElement>(null);
   const [awake, setAwake] = useState(true);
@@ -256,11 +292,12 @@ function VisualsScreen() {
   return (
     <VisualsLayer rootRef={root} scene={scene} awake={awake} reduce={reduce} name={name} trackNames={trackNames}
       fullscreen={canFullscreen ? fullscreen : null} onWake={wake} onScene={setScene} onTrackNames={setTrackNames}
-      onFullscreen={toggleFullscreen} onExit={closeVisuals}>
+      onFullscreen={toggleFullscreen} onExit={closeVisuals}
+      milkdrop={scene === "milkdrop" ? { ...milkdropView, auto: milkdropAuto } : null} onMilkdropStep={stepMilkdrop} onMilkdropAuto={setMilkdropAuto}>
       {/* Keyed by the reduced motion too: the renderers read the system's setting once, when they start. */}
-      <SceneBoundary key={`${scene}:${reduce}`}>
+      <SceneBoundary key={`${scene}:${reduce}`} onFail={scene === "milkdrop" ? milkdropFailed : undefined}>
         <Suspense fallback={null}>
-          <Scene scene={scene} paused={reduce} drive={drive} />
+          <Scene scene={scene} paused={reduce} drive={drive} wave={wave} />
         </Suspense>
       </SceneBoundary>
     </VisualsLayer>
