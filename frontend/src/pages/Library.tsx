@@ -1281,7 +1281,6 @@ export default function Library() {
             onSelect={selectFromUser}
             onPlay={playFromTable}
             onPlayAt={(track, seconds) => { void select(track.id); auditionAt(track, seconds); }}
-            onAdd={activeSetId !== null ? addToActiveSet : undefined}
             sortKey={serverSorted || soundOrder ? undefined : sort?.key}
             sortDir={serverSorted || soundOrder ? undefined : sort?.dir}
             onSort={serverSorted ? undefined : toggleSort}

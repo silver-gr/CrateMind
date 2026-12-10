@@ -4,7 +4,6 @@ import * as virtual from "@tanstack/react-virtual";
 import { readFileSync } from "node:fs";
 import TrackTable from "../src/components/TrackTable";
 import { preferenceStorage } from "../src/lib/preferenceStorage";
-import { formatKey, keyColor } from "../src/lib/camelot";
 import { forgetLibraryState, refreshLibraryState } from "../src/lib/libraryState";
 import type { Track } from "../src/lib/types";
 
@@ -22,7 +21,7 @@ afterEach(() => {
 let virtualizerSpy: ReturnType<typeof spyOn> | undefined;
 let storageSpy: ReturnType<typeof spyOn> | undefined;
 
-function render({ compact = true, play = true, add = true, addDisabled = false, tracks = [fixture], visibility = null as Record<string, boolean> | null,
+function render({ compact = true, play = true, tracks = [fixture], visibility = null as Record<string, boolean> | null,
   selectedId = undefined as number | undefined, selectedIds = undefined as Set<number> | undefined, loading = false } = {}) {
   // SSR does not measure a viewport; provide visible rows without changing the
   // table's sizing/column implementation or touching a real browser or library.
@@ -38,7 +37,7 @@ function render({ compact = true, play = true, add = true, addDisabled = false, 
     : key === "cratemind:table:full:v2" && visibility
       ? JSON.stringify({ version: 2, widths: { bpm: 88 }, visibility }) : null);
   return renderToString(<TrackTable tracks={tracks} variant={compact ? "compact" : "full"}
-    addDisabled={addDisabled} onSelect={() => {}} onPlay={play ? () => {} : undefined} onAdd={add ? () => {} : undefined}
+    onSelect={() => {}} onPlay={play ? () => {} : undefined}
     sortKey="key" sortDir="asc" onSort={() => {}} selectedId={selectedId} loading={loading}
     {...(selectedIds ? { selectedIds, onSelectionChange: () => {} } : {})} />);
 }
@@ -70,17 +69,26 @@ describe("TrackTable candidate panel layout", () => {
     expect(html).toContain("height:40px");
   });
 
-  test.each([[false, false], [true, false], [false, true], [true, true]])(
-    "play and add take no column: three headers, and one overlay cell over BPM and Key when either exists: play=%s add=%s",
-    (play, add) => {
-      const html = render({ play, add });
+  test.each([false, true])(
+    "play takes no column: three headers, and one overlay cell over BPM and Key when it exists: play=%s",
+    play => {
+      const html = render({ play });
       expect(html.match(/role="columnheader"/g)).toHaveLength(3);
-      expect(html.match(/role="cell"/g)).toHaveLength(play || add ? 4 : 3);
-      expect(html.includes("data-row-actions")).toBe(play || add);
+      expect(html.match(/role="cell"/g)).toHaveLength(play ? 4 : 3);
+      expect(html.includes("data-row-actions")).toBe(play);
       expect(html.includes('aria-label="Ακρόαση track"')).toBe(play);
-      expect(html.includes('aria-label="Προσθήκη στο set"')).toBe(add);
     },
   );
+
+  test.each([true, false])("no row carries an add button, and play has no tooltip but the pointer hand: compact=%s", compact => {
+    // The owner, 2026-12-10: the rows' + button is gone (the row menu and a drag add to the set), and the cover's play
+    // button shows no «Ακρόαση» tooltip at all, only the hand.
+    const html = render({ compact });
+    expect(html).not.toContain("Προσθήκη στο set");
+    const play = html.match(/<button[^>]*aria-label="Ακρόαση track"[^>]*>/)?.[0] ?? "";
+    expect(play).not.toContain("title=");
+    expect(play).toContain("cursor-pointer");
+  });
 
   test("the overlay shows on hover, selection or keyboard focus, and BPM and Key fade out under it", () => {
     const idle = render();
@@ -89,7 +97,7 @@ describe("TrackTable candidate panel layout", () => {
     expect(idle.match(/group-hover\/row:opacity-0/g)).toHaveLength(2); // the BPM and the Key cell
   });
 
-  test("preserves full table resizing/scrolling while locking its Add column at 36px", () => {
+  test("preserves full table resizing and scrolling", () => {
     const html = render({ compact: false });
     expect(html).toContain("overflow-x-auto");
     expect(html).toContain('role="separator"');
@@ -97,7 +105,6 @@ describe("TrackTable candidate panel layout", () => {
     expect(grids).toHaveLength(2);
     for (const grid of grids) {
       expect(grid).toContain("88px");
-      expect(grid.endsWith("36px")).toBe(true);
       expect(grid).not.toContain("640px");
     }
     expect(html).toContain("height:52px");
@@ -124,31 +131,6 @@ describe("TrackTable candidate panel layout", () => {
     expect(html).not.toContain("Ρόλος");
     expect([...html.matchAll(/grid-template-columns:([^";]+)/g)].map(match => match[1])[0])
       .toBe([...html.matchAll(/grid-template-columns:([^";]+)/g)].map(match => match[1])[1]);
-  });
-
-  test.each([true, false])("colors the circular Add button from its canonical key: compact=%s", compact => {
-    const html = render({ compact });
-    const button = html.match(/<button[^>]*aria-label="Προσθήκη στο set"[^>]*>.*?<\/button>/)?.[0] ?? "";
-    expect(button).toContain(`--k:${keyColor(formatKey(fixture.key_text, fixture.key_analyzed))}`);
-    expect(button).toContain("border-current/25");
-    expect(button).toContain("bg-current/8");
-    expect(button).toContain("hover:border-current/60");
-    expect(button).toContain("rounded-full");
-    expect(button).toContain('title="Προσθήκη στο set"');
-    expect(button).not.toContain("προσθ.");
-  });
-
-  test("uses a cyan Add-button fallback when the key cannot be recognized", () => {
-    const html = render({ tracks: [{ ...fixture, key_text: "unknown", key_analyzed: null }] });
-    const button = html.match(/<button[^>]*aria-label="Προσθήκη στο set"[^>]*>/)?.[0] ?? "";
-    expect(button).toContain("--k:var(--color-cm-cyan)");
-  });
-
-  test("pending additions keep the add button in place and disable it", () => {
-    const html = render({ addDisabled: true });
-    expect(html.match(/grid-template-columns:minmax\(0,1fr\) 48px 52px/g)).toHaveLength(2);
-    const button = html.match(/<button[^>]*aria-label="Προσθήκη στο set"[^>]*>/)?.[0] ?? "";
-    expect(button).toContain('disabled=""');
   });
 
   test("retains the key-group divider independently of narrow columns", () => {

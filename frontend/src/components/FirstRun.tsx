@@ -282,7 +282,7 @@ export function ScanProgress({ autoStart, running }: { autoStart: boolean; runni
           <SettingsLink to="/settings?section=status" className="text-cm-cyan hover:underline">Ρυθμίσεις › «Σύστημα»</SettingsLink>.
         </p>
         <p className="flex items-center gap-1.5 text-xs text-cm-muted">
-          <ShieldCheck aria-hidden className="size-3.5 shrink-0 text-cm-chartreuse" />
+          <ShieldCheck aria-hidden className="size-5.25 shrink-0 text-cm-chartreuse" />
           Τα αρχεία ήχου δεν τροποποιούνται.
         </p>
       </>}

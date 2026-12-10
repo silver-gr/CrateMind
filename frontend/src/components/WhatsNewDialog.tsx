@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { cn } from "../lib/cn";
 import { useLocation, useNavigationType } from "react-router-dom";
 import { useReducedMotionConfig } from "motion/react";
 import { Dialog as DialogPrimitive } from "radix-ui";
@@ -43,10 +44,59 @@ export function WhatsNewBody({ tips, groups, seen, hints, onHints, onShow, hints
     .map(group => ({ ...group, tips: tips.filter(tip => tip.group === group.id) }))
     .filter(group => group.tips.length > 0);
   const seenCount = tips.filter(tip => seen.includes(tip.id)).length;
+  // The list on the left follows the reading (the owner, 2026-12-10): the group whose part of the list crosses a line a
+  // third down the scroller is lit, and the last one once the list is scrolled to its end. A group picked on the left
+  // stays lit while its own scroll runs (`held`), so the light does not sweep through the groups it passes.
+  const [current, setCurrent] = useState<string | null>(null);
+  const held = useRef<{ id: string; timer: number } | null>(null);
+  const firstGroup = shown[0]?.id ?? null;
+  useEffect(() => {
+    const box = scroller.current;
+    if (!box) return;
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      if (held.current) return;
+      const heads = [...box.querySelectorAll<HTMLElement>("[data-tour-group]")];
+      if (heads.length === 0) return;
+      const rect = box.getBoundingClientRect();
+      const atEnd = box.scrollTop + box.clientHeight >= box.scrollHeight - 2;
+      const line = rect.top + box.clientHeight / 3;
+      const passed = heads.filter(head => head.getBoundingClientRect().top <= line);
+      const head = atEnd && box.scrollTop > 0 ? heads[heads.length - 1] : passed[passed.length - 1] ?? heads[0];
+      setCurrent(head.dataset.tourGroup ?? null);
+    };
+    const onScroll = () => {
+      const hold = held.current;
+      if (hold) {
+        window.clearTimeout(hold.timer);
+        hold.timer = window.setTimeout(() => { held.current = null; }, 150);
+        return;
+      }
+      if (!frame) frame = requestAnimationFrame(measure);
+    };
+    measure();
+    box.addEventListener("scroll", onScroll, { passive: true });
+    const resize = new ResizeObserver(() => { if (!frame) frame = requestAnimationFrame(measure); });
+    resize.observe(box);
+    return () => {
+      box.removeEventListener("scroll", onScroll);
+      resize.disconnect();
+      if (frame) cancelAnimationFrame(frame);
+      if (held.current) window.clearTimeout(held.current.timer);
+      held.current = null;
+    };
+  }, [firstGroup, tips.length]);
   const showGroup = (id: string) => {
     const head = [...(scroller.current?.querySelectorAll<HTMLElement>("[data-tour-group]") ?? [])].find(el => el.dataset.tourGroup === id);
+    if (held.current) window.clearTimeout(held.current.timer);
+    // Held until the scroll it starts has been still for 150 ms; a group already in place starts no scroll, so a timer
+    // lets go of it too.
+    held.current = { id, timer: window.setTimeout(() => { held.current = null; }, 600) };
+    setCurrent(id);
     head?.scrollIntoView({ block: "start", behavior: reduced ? "auto" : "smooth" });
   };
+  const lit = current ?? firstGroup;
 
   return (
     <>
@@ -67,7 +117,11 @@ export function WhatsNewBody({ tips, groups, seen, hints, onHints, onShow, hints
                 <button
                   type="button"
                   onClick={() => showGroup(group.id)}
-                  className="w-full rounded-md px-2 py-1.5 text-left text-ui leading-snug text-cm-muted transition-colors duration-150 hover:bg-cm-contrast/6 hover:text-cm-text focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cm-cyan"
+                  aria-current={lit === group.id ? "location" : undefined}
+                  className={cn(
+                    "w-full rounded-md px-2 py-1.5 text-left text-ui leading-snug transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cm-cyan",
+                    lit === group.id ? "row-current font-medium text-cm-text" : "text-cm-muted hover:bg-cm-contrast/6 hover:text-cm-text",
+                  )}
                 >
                   {group.label}
                 </button>
@@ -107,7 +161,7 @@ export function WhatsNewBody({ tips, groups, seen, hints, onHints, onShow, hints
                         <Button
                           size="xs"
                           variant="outline"
-                          className="shrink-0"
+                          className="shrink-0 self-end"
                           disabled={hintsDisabled}
                           aria-label={`Δείξε μου: ${tip.title}`}
                           onClick={() => onShow(tip.id)}
@@ -131,6 +185,7 @@ export function WhatsNewBody({ tips, groups, seen, hints, onHints, onShow, hints
           checked={hints}
           onCheckedChange={onHints}
           disabled={hintsDisabled}
+          centered
         />
       </footer>
     </>

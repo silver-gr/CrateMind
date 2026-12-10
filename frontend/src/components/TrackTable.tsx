@@ -1,13 +1,13 @@
 import { effectiveBpm, bpmDescription } from "../lib/tempo";
 import { bpmColor } from "../lib/bpmColor";
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
-import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from "react";
+import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { WaveStripCell } from "./WaveStripCell";
 import { wavePaletteId } from "../lib/wavePalette";
 import { useTheme } from "../lib/theme";
 import { cn } from "../lib/cn";
-import { AudioWaveform, ChevronDown, ChevronRight, ChevronUp, ListFilter, Play, Plus, ThumbsUp, Clock, Moon, Music2, Zap } from "../lib/icons";
+import { AudioWaveform, ChevronDown, ChevronRight, ChevronUp, ListFilter, Play, ThumbsUp, Clock, Moon, Music2, Zap } from "../lib/icons";
 import type { SoundCloudListTrack, Track } from "../lib/types";
 import { playedDay, playedWhen } from "../lib/libraryExtras";
 import { isBpmGroupEnd, isKeyGroupEnd, type SortKey } from "../lib/trackSort";
@@ -57,8 +57,6 @@ interface Props {
   loading?: boolean;
   selectedId?: number;
   onSelect: (id: number) => void;
-  onAdd?: (id: number) => void;
-  addDisabled?: boolean;
   onPlay?: (track: Track) => void;
   /** A plain click on a row's «Κυματομορφή» strip: audition from that time. */
   onPlayAt?: (track: Track, seconds: number) => void;
@@ -174,7 +172,7 @@ const RATING_LABEL = { energy: axisLabel("energy", "dj"), darkness: axisLabel("d
 
 /** Full-variant column descriptor — drives the grid template + header row in lockstep. */
 interface ColMeta {
-  id: LibraryColumnId | "add";
+  id: LibraryColumnId;
   label: string;
   size: number;
   sortKey?: SortKey;
@@ -195,7 +193,7 @@ function MetricValue({ value, metric }: { value?: number | null; metric: "energy
 }
 
 const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
-  { tracks, loading = false, selectedId, onSelect, onAdd, addDisabled = false, onPlay, onPlayAt, matchKey, variant = "full", sortKey, sortDir, onSort, selectedIds, onSelectionChange, rows, onToggleGroup, playedIds, rowMenu, headerMenu, headTools, endRoom = 0, trackHeadNote, columnSet = "main" },
+  { tracks, loading = false, selectedId, onSelect, onPlay, onPlayAt, matchKey, variant = "full", sortKey, sortDir, onSort, selectedIds, onSelectionChange, rows, onToggleGroup, playedIds, rowMenu, headerMenu, headTools, endRoom = 0, trackHeadNote, columnSet = "main" },
   ref,
 ) {
   const selectionAnchor = useRef<number | null>(null);
@@ -313,17 +311,17 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
       size: resizePreview?.id === column.id ? resizePreview.width : preferences.widths[column.id],
       resizable: true,
     })),
-    ...(onAdd ? [{ id: "add", label: "", size: 36 } as ColMeta] : []),
   ];
   const fullWidth = FULL_COLS.reduce((total, column) => total + column.size, 0);
   // The strip fills its cell less the cell's 12 px sides.
   const waveWidth = Math.max(1, (FULL_COLS.find(column => column.id === "wave")?.size ?? 0) - 24);
   // Header and rows share one scroll viewport, so their grid width and scrollbar gutter are identical.
   // Old compact resize preferences must never force candidate panels wider.
-  // Compact rows give their whole width to the track: play and add have no column. They lie over the BPM and Key cells of
-  // the row that is hovered, selected or holds keyboard focus (`compactActions` below).
+  // Compact rows give their whole width to the track: play has no column. It lies over the BPM and Key cells of the row
+  // that is hovered, selected or holds keyboard focus (`compactActions` below). (The rows' «Προσθήκη στο set» button is gone
+  // since 2026-12-10, the owner's: the row menu and a drag add to the set.)
   const compactCols = ["minmax(0,1fr)", "48px", "52px"];
-  const compactActions = compact && (onPlay != null || onAdd != null);
+  const compactActions = compact && onPlay != null;
   const gridTemplateColumns = compact
     ? compactCols.join(" ")
     : FULL_COLS.map((c) => `${c.size}px`).join(" ");
@@ -601,8 +599,8 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                           <div data-row-cover className="relative size-8 shrink-0" style={coverPx === 32 ? undefined : { width: coverPx, height: coverPx }}>
                             <Artwork seed={t.id} trackId={t.id} revision={t.modified_time} delayMs={150} className="h-full w-full" glyph={false} />
                             {onPlay && (
-                              <button onClick={event => { event.stopPropagation(); onPlay(t); }} title="Ακρόαση" aria-label="Ακρόαση track" data-playback-toggle
-                                className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/55 text-white opacity-0 outline-none transition-opacity duration-150 group-hover/row:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-cm-cyan [@media(hover:none)]:opacity-100">
+                              <button onClick={event => { event.stopPropagation(); onPlay(t); }} aria-label="Ακρόαση track" data-playback-toggle
+                                className="absolute inset-0 flex cursor-pointer items-center justify-center rounded-lg bg-black/55 text-white opacity-0 outline-none transition-opacity duration-150 group-hover/row:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-cm-cyan [@media(hover:none)]:opacity-100">
                                 <Play className="ml-0.5 size-3.5 fill-current" />
                               </button>
                             )}
@@ -632,16 +630,9 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                         <div key={id} role="cell" data-row-actions className={cn("absolute inset-y-0 right-0 flex w-[100px] items-center justify-center gap-3 transition-opacity duration-150 focus-within:pointer-events-auto focus-within:opacity-100",
                           selected ? "opacity-100" : "pointer-events-none opacity-0 group-hover/row:pointer-events-auto group-hover/row:opacity-100")}>
                           {onPlay && (
-                            <button onClick={event => { event.stopPropagation(); onPlay(t); }} title="Ακρόαση" aria-label="Ακρόαση track" data-playback-toggle
-                              className="flex h-7 w-7 items-center justify-center rounded-full bg-cm-contrast/8 text-cm-cyan transition-[background-color,scale] duration-150 hover:bg-cm-cyan/20 motion-safe:active:scale-[0.95]">
+                            <button onClick={event => { event.stopPropagation(); onPlay(t); }} aria-label="Ακρόαση track" data-playback-toggle
+                              className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-cm-contrast/8 text-cm-cyan transition-[background-color,scale] duration-150 hover:bg-cm-cyan/20 motion-safe:active:scale-[0.95]">
                               <Play className="ml-0.5 h-3 w-3" />
-                            </button>
-                          )}
-                          {onAdd && (
-                            <button type="button" onClick={event => { event.stopPropagation(); onAdd(t.id); }} disabled={addDisabled} aria-label="Προσθήκη στο set" title="Προσθήκη στο set"
-                              style={{ "--k": harmonicColor ?? "var(--color-cm-cyan)" } as CSSProperties}
-                              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-current/25 bg-current/8 text-(--k) transition-[border-color,background-color,scale] duration-150 hover:border-current/60 hover:bg-current/20 motion-safe:active:scale-[0.95] disabled:cursor-not-allowed disabled:opacity-35">
-                              <Plus aria-hidden="true" className="h-3.5 w-3.5" />
                             </button>
                           )}
                         </div>
@@ -683,15 +674,6 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                       case "wave": return (
                         <div key={id} role="cell" data-wave-cell className="flex h-full min-w-0 items-center px-3">
                           <WaveStripCell trackId={t.id} width={waveWidth} palette={wavePalette} theme={theme} duration={t.duration} onPick={onPlayAt && !t.missing ? seconds => onPlayAt(t, seconds) : undefined} />
-                        </div>
-                      );
-                      case "add": return (
-                        <div key={id} role="cell" className="flex h-full items-center justify-center px-1">
-                          <button type="button" onClick={event => { event.stopPropagation(); onAdd?.(t.id); }} disabled={addDisabled} aria-label="Προσθήκη στο set" title="Προσθήκη στο set"
-                            style={{ "--k": harmonicColor ?? "var(--color-cm-cyan)" } as CSSProperties}
-                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-current/25 bg-current/8 text-cm-muted transition-[color,border-color,background-color,scale] duration-150 hover:border-current/60 hover:bg-current/20 group-hover/row:text-(--k) motion-safe:active:scale-[0.95] disabled:cursor-default disabled:opacity-35">
-                            <Plus aria-hidden="true" className="h-3.5 w-3.5" />
-                          </button>
                         </div>
                       );
                       case "role": {

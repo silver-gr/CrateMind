@@ -763,7 +763,7 @@ export default function Settings() {
               />
               <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 pt-2 pb-1.5">
                 <p className="flex items-center gap-1.5 text-xs text-cm-muted">
-                  <ShieldCheck aria-hidden className="h-3.5 w-3.5 shrink-0 text-cm-chartreuse" />
+                  <ShieldCheck aria-hidden className="size-5.25 shrink-0 text-cm-chartreuse" />
                   Τα αρχεία ήχου δεν τροποποιούνται.
                 </p>
                 <SpecularButton onClick={() => runScan()} disabled={busy || roots.length === 0} size="sm">
