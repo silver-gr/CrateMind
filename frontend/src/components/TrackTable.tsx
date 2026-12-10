@@ -24,6 +24,7 @@ import { KeyLabel, KeyPill } from "./ui/KeyBadge";
 import { SubstylePill } from "./ui/SubstylePill";
 import { ColumnsButton } from "./library/ColumnsButton";
 import { usePref } from "../lib/prefs";
+import { fontSizeOf, rowSizeOf, tableCoverPx, tableRowHeight, tableTextVars } from "../lib/tableLook";
 import { columnOffered, noteSoundCloud } from "../lib/soundcloudSeen";
 import { keyColor, formatKey, shownKey, isCompatible, toCamelot } from "../lib/camelot";
 import { axisLabel, valueLabel } from "../lib/labels";
@@ -204,8 +205,15 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
   const deckCamelot = useMemo(() => toCamelot(matchKey), [matchKey]);
   const parentRef = useRef<HTMLDivElement>(null);
   const compact = variant === "compact";
-  // The full table's rows have air round the 32 px cover (52 px since 2026-12-04, the owner's: 46 read packed).
-  const rowHeight = compact ? 40 : 52;
+  const [fontPref] = usePref("libraryFontSize");
+  const [rowPref] = usePref("libraryRowSize");
+  const fontSize = fontSizeOf(fontPref);
+  // The full table's rows have air round the 32 px cover (52 px since 2026-12-04, the owner's: 46 read packed); since
+  // 2026-12-10 its text size and row height are his choice (lib/tableLook.ts), and "normal" for both is that 52 px.
+  const rowHeight = compact ? 40 : tableRowHeight(rowSizeOf(rowPref), fontSize);
+  const coverPx = tableCoverPx(rowHeight);
+  // Every text utility inside reads the scaled sizes from the scroller, header included.
+  const textVars = compact ? undefined : tableTextVars(fontSize);
   // Rows start under the header only where it scrolls with them (the full table); the compact header sits above the scroller.
   const headerOffset = compact ? 0 : HEADER_HEIGHT;
   const preferences = useTablePreferences();
@@ -235,6 +243,8 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
     scrollPaddingStart: headerOffset,
     scrollMargin: headerOffset,
   });
+  // A new row height reaches the rows already measured.
+  useEffect(() => { virtualizer.measure(); }, [rowHeight, virtualizer]);
   // «Κυματομορφή»: each cell asks for its own track's strip and structure (lib/waveStripStore.ts, lib/trackStructureStore.ts);
   // the cells exist only while shown, and the table itself subscribes to neither.
   const [palettePref] = usePref("waveformPalette");
@@ -456,6 +466,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
           compact ? "scroll-fade-y overflow-x-hidden" : "overflow-x-auto",
         )}
         aria-busy={loading}
+        style={textVars}
       >
         {!compact && header}
 
@@ -585,8 +596,8 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                           {/* The play button lies over the cover of the row under the pointer, as in a music app's list
                               (the owner, 2026-12-04; it stood over the status column, beside a tick box). Always shown
                               where nothing can hover. */}
-                          <div data-row-cover className="relative size-8 shrink-0">
-                            <Artwork seed={t.id} trackId={t.id} revision={t.modified_time} delayMs={150} className="h-8 w-8" glyph={false} />
+                          <div data-row-cover className="relative size-8 shrink-0" style={coverPx === 32 ? undefined : { width: coverPx, height: coverPx }}>
+                            <Artwork seed={t.id} trackId={t.id} revision={t.modified_time} delayMs={150} className="h-full w-full" glyph={false} />
                             {onPlay && (
                               <button onClick={event => { event.stopPropagation(); onPlay(t); }} title="Ακρόαση" aria-label="Ακρόαση track" data-playback-toggle
                                 className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/55 text-white opacity-0 outline-none transition-opacity duration-150 group-hover/row:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-cm-cyan [@media(hover:none)]:opacity-100">

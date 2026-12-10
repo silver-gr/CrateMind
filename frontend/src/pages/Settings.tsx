@@ -1,4 +1,5 @@
 import { PlaybackOptions } from "../components/PlaybackOptions";
+import { FONT_SIZE_LABEL, FONT_SIZE_OPTIONS, ROW_SIZE_LABEL, ROW_SIZE_OPTIONS, TABLE_SIZE_HELP, fontSizeOf, rowSizeOf } from "../lib/tableLook";
 import { PAD_MODE_HELP } from "../lib/bankPads";
 import { PAD_BANK_BUTTON, PAD_BANK_LABEL } from "../lib/padBank";
 import { MasterHostSection } from "../components/MasterHostSection";
@@ -165,6 +166,8 @@ export default function Settings() {
   const [navBarPosition, setNavBarPosition] = usePref("navBarPosition");
   const [navBarAutoHide, setNavBarAutoHide] = usePref("navBarAutoHide");
   const [tableRatings, setTableRatings] = usePref("tableRatings");
+  const [libraryFontSize, setLibraryFontSize] = usePref("libraryFontSize");
+  const [libraryRowSize, setLibraryRowSize] = usePref("libraryRowSize");
   const [djTempoRange, setDjTempoRange] = usePref("djTempoRange");
   const [tempoRangeByRoot, setTempoRangeByRoot] = usePref("tempoRangeByRoot");
   const therapy = libraryProfile === "therapy";
@@ -529,8 +532,14 @@ export default function Settings() {
                 onCheckedChange={setNavBarAutoHide}
               />
             </SettingsCard>
-            {!therapy && (
-              <SettingsCard title="Στήλες των Αρχείων">
+            <SettingsCard title="Πίνακας των Αρχείων">
+              <SettingRow label={FONT_SIZE_LABEL} help={TABLE_SIZE_HELP}>
+                <ChoiceGroup ariaLabel={FONT_SIZE_LABEL} value={fontSizeOf(libraryFontSize)} onChange={setLibraryFontSize} options={FONT_SIZE_OPTIONS} />
+              </SettingRow>
+              <SettingRow label={ROW_SIZE_LABEL} help="Στον πίνακα των Αρχείων. Τα ίδια υπάρχουν και στα εργαλεία της συλλογής, στο κουμπί με τα δύο «Τ».">
+                <ChoiceGroup ariaLabel={ROW_SIZE_LABEL} value={rowSizeOf(libraryRowSize)} onChange={setLibraryRowSize} options={ROW_SIZE_OPTIONS} />
+              </SettingRow>
+              {!therapy && (
                 <SettingRow label="Ενέργεια, σκοτεινότητα και μελωδία" help="Πώς τις δείχνει ο πίνακας των Αρχείων. «Ζώνες»: οι ζώνες φωτίζονται ως τη ζώνη του κομματιού, όπως στην αξιολόγηση. «Μπάρα και αριθμός»: μια μπάρα και η αποθηκευμένη τιμή, από 0 έως 10.">
                   <ChoiceGroup
                     ariaLabel="Ενέργεια, σκοτεινότητα και μελωδία"
@@ -539,8 +548,8 @@ export default function Settings() {
                     options={[{ value: "bands", label: "Ζώνες" }, { value: "bar", label: "Μπάρα και αριθμός" }]}
                   />
                 </SettingRow>
-              </SettingsCard>
-            )}
+              )}
+            </SettingsCard>
             <SettingsCard id={anchorDomId("waveforms")} title="Κυματομορφές" description="Πώς φαίνονται οι κυματομορφές στη μπάρα αναπαραγωγής και στα decks.">
               <SettingRow label="Χρώματα κυματομορφής" help="Στα decks, στις μικρές κυματομορφές και στο παράθυρο μετάβασης. «CrateMind»: βιολετί τα μπάσα, πράσινα neon τα μεσαία, κυανά τα πρίμα. «djay»: κόκκινα τα μπάσα, πράσινα τα μεσαία, μπλε τα πρίμα. Στη στήλη «Κυματομορφή» των Αρχείων, ένα κομμάτι με μετρημένη δομή δείχνει τα μέρη του στα δικά τους χρώματα.">
                 <ChoiceGroup

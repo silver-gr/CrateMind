@@ -1,4 +1,9 @@
-import { Radio, Save, Scan } from "../lib/icons";
+import { useState } from "react";
+import { Radio, Save, Scan, TextSize } from "../lib/icons";
+import { usePref } from "../lib/prefs";
+import { FONT_SIZE_LABEL, FONT_SIZE_OPTIONS, ROW_SIZE_LABEL, ROW_SIZE_OPTIONS, TABLE_SIZE_HELP, fontSizeOf, rowSizeOf } from "../lib/tableLook";
+import { ChoiceSwitch } from "./ui/ChoiceSwitch";
+import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { scanForNewMusic, useRunningJob } from "../lib/jobRun";
 import type { DJSet } from "../lib/types";
 import { Button } from "./ui/button";
@@ -60,6 +65,7 @@ export function LibraryTools({
       <Button type="button" variant="outline" size="sm" className={TOOL} onClick={onSaveCrate} disabled={!canSaveCrate}>
         <Save aria-hidden="true" /> Αποθήκευση ως crate
       </Button>
+      <TableSizeButton />
       {onReviewSoundCloud && (
         <Button type="button" variant="outline" size="sm" className={TOOL} onClick={onReviewSoundCloud}>
           <Radio aria-hidden="true" /> Έλεγχος SoundCloud
@@ -69,5 +75,37 @@ export function LibraryTools({
         </Button>
       )}
     </div>
+  );
+}
+
+/** The «Μέγεθος γραμμάτων και ύψος γραμμών» button: the table's text size and row height, the same two choices as Settings › «Εμφάνιση» › «Πίνακας των Αρχείων».
+ *  While it is open its trigger is `aria-expanded`, which keeps the tools bar shown. */
+export function TableSizeButton() {
+  const [open, setOpen] = useState(false);
+  const [font, setFont] = usePref("libraryFontSize");
+  const [row, setRow] = usePref("libraryRowSize");
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <Tip side="bottom" off={open} text="Μέγεθος γραμμάτων και ύψος γραμμών του πίνακα">
+        <PopoverTrigger asChild>
+          {/* An icon alone: the bar is long, and the buttons beside it move left as it opens. */}
+          <Button type="button" variant="outline" size="sm" aria-label="Μέγεθος γραμμάτων και ύψος γραμμών"
+            className="h-7 w-7 px-0 aria-expanded:border-cm-cyan/40 aria-expanded:bg-cm-cyan/18 aria-expanded:text-cm-cyan">
+            <TextSize aria-hidden="true" />
+          </Button>
+        </PopoverTrigger>
+      </Tip>
+      <PopoverContent side="top" align="end" collisionPadding={8} className="w-auto max-w-[calc(100vw-1rem)] space-y-3" data-table-size>
+        <div className="space-y-1.5">
+          <div className="micro-caption text-cm-faint">{FONT_SIZE_LABEL}</div>
+          <ChoiceSwitch size="xs" ariaLabel={FONT_SIZE_LABEL} value={fontSizeOf(font)} onChange={setFont} options={FONT_SIZE_OPTIONS} />
+        </div>
+        <div className="space-y-1.5">
+          <div className="micro-caption text-cm-faint">{ROW_SIZE_LABEL}</div>
+          <ChoiceSwitch size="xs" ariaLabel={ROW_SIZE_LABEL} value={rowSizeOf(row)} onChange={setRow} options={ROW_SIZE_OPTIONS} />
+        </div>
+        <p className="max-w-72 text-2xs text-cm-muted">{TABLE_SIZE_HELP}</p>
+      </PopoverContent>
+    </Popover>
   );
 }

@@ -248,7 +248,7 @@ test("the filled status pill: a capital first letter, BANGER in capitals, 13 px 
 test("the status column shows a filled pill with the status's icon, and rows are 52 px", () => {
   const source = readFileSync(new URL("../src/components/TrackTable.tsx", import.meta.url), "utf8");
   expect(source).toContain("<StatusBadge status={t.personal_status} solid />");
-  expect(source).toContain("const rowHeight = compact ? 40 : 52;");
+  expect(source).toContain("const rowHeight = compact ? 40 : tableRowHeight(rowSizeOf(rowPref), fontSize);");   // 52 px at the normal sizes (tests/tableSize.test.tsx)
   const badge = readFileSync(new URL("../src/components/ui/StatusBadge.tsx", import.meta.url), "utf8");
   expect(badge).toContain('const SOLID: Partial<Record<ChipTone, string>> = { cyan: "bg-cm-cyan", blue: "bg-cm-blue", chartreuse: "bg-cm-chartreuse", rose: "bg-cm-rose", muted: "bg-cm-muted" };');
   expect(badge).toContain("const Icon = STATUS_LOOK[status as keyof typeof STATUS_LOOK]?.icon;");

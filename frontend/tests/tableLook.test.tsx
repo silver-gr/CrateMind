@@ -235,9 +235,10 @@ describe("energy, darkness and melody in the table", () => {
 
   test("Settings offers the choice in the DJ profile only, and its search finds it", () => {
     const settings = read("../src/pages/Settings.tsx");
-    const card = settings.indexOf('<SettingsCard title="Στήλες των Αρχείων">');
+    const card = settings.indexOf('<SettingsCard title="Πίνακας των Αρχείων">');
     expect(card).toBeGreaterThan(-1);
-    expect(settings.lastIndexOf("{!therapy && (", card)).toBeGreaterThan(settings.lastIndexOf('<SettingsCard title="Διάταξη">', card));
+    const ratings = settings.indexOf('label="Ενέργεια, σκοτεινότητα και μελωδία"', card);
+    expect(settings.lastIndexOf("{!therapy && (", ratings)).toBeGreaterThan(card);
     expect(settings).toContain('options={[{ value: "bands", label: "Ζώνες" }, { value: "bar", label: "Μπάρα και αριθμός" }]}');
     expect(matchSettingsSections(SETTINGS_SECTIONS, "ζώνες").map(section => section.id)).toContain("appearance");
   });

@@ -91,7 +91,8 @@ The fourth release candidate for 1.0, and by far the largest: 46 additions built
 - **Short tracks on the Dashboard** — «Θέλουν προσοχή» counts the tracks under three minutes («Κάτω από 3 λεπτά (πιθανά κομμένο)», `duration:3m-`), beside the ones over ten.
 - **The waveform options line up** — in «Ρυθμίσεις κυματομορφών» the «Χρώματα στα μέρη του track» switch stands level with its name, and «Επαναφορά» under «Ζουμ» carries the reset icon.
 - **One column for the waveform and the structure, and a new column order** — «Κυματομορφή» now holds the track's parts in their colours and replaces «Δομή»; it is shown by default and stands first after «Track», followed by «Υποείδος», then the status, the role and the ratings. «Διάρκεια», «LUFS» and the two SoundCloud columns are 50 px wide; a width you had left at its old default moves to the new one once, and a width you tuned stays.
-- **Energy, darkness and melody as bands in the table** — in the DJ profile the three columns light their bands, as the rating controls do, with no 1–10 number, and share one width; «Ρυθμίσεις» › «Εμφάνιση» › «Στήλες των Αρχείων» brings the bar with the number back. Therapy keeps the bar.
+- **Energy, darkness and melody as bands in the table** — in the DJ profile the three columns light their bands, as the rating controls do, with no 1–10 number, and share one width; «Ρυθμίσεις» › «Εμφάνιση» › «Πίνακας των Αρχείων» brings the bar with the number back. Therapy keeps the bar.
+- **Text size and row height for the Library's table** — «Μέγεθος γραμμάτων» («Μικρά», «Κανονικά», «Μεγάλα», «Πολύ μεγάλα») and «Ύψος γραμμών» («Πυκνές», «Κανονικές», «Άνετες») in «Ρυθμίσεις» › «Εμφάνιση» › «Πίνακας των Αρχείων» and behind a button in the Library tools; larger text raises a row as far as the title and the artist need. «Κανονικά» and «Κανονικές» are the table as before.
 
 ### Fixed
 

@@ -10,6 +10,7 @@ import type { VisualsScene } from "./visuals";
 import type { GroupKey } from "./libraryGrouping";
 import { normalizeToolbarTab, type LibraryToolbarTab } from "./libraryToolbar";
 import type { DjRangeKey } from "./tempoRanges";
+import type { TableFontSize, TableRowSize } from "./tableLook";
 
 export type LibraryProfile = "dj" | "therapy";
 /** One deck's saved effect: preset id, amount 0..1, and BEATS indexes by preset id (non-default entries only). */
@@ -103,7 +104,9 @@ export interface Prefs {
   purePlay: boolean; // «Καθαρή αναπαραγωγή στο 0%»: at rate exactly 1 the two-deck engine plays the decoded samples, not the stretcher (lib/audio/purePlay.ts)
   waveformSections: boolean; // «Χρώματα στα μέρη του track»: a coloured strip marks each measured part on the deck lanes and seek overviews (lib/sectionSpans.ts)
   waveformPlayhead: "center" | "third" | "quarter"; // «Θέση playhead»: where the playhead stands on the deck lanes (lib/deckScroll.ts playheadShare)
-  tableRatings: "bands" | "bar"; // Settings › «Εμφάνιση» › «Στήλες των Αρχείων»: energy, darkness and melody in the Library table as their bands or as the 1-10 bar (DJ profile; anything else stored reads as bands)
+  tableRatings: "bands" | "bar"; // Settings › «Εμφάνιση» › «Πίνακας των Αρχείων»: energy, darkness and melody in the Library table as their bands or as the 1-10 bar (DJ profile; anything else stored reads as bands)
+  libraryFontSize: TableFontSize; // Settings › «Εμφάνιση» › «Πίνακας των Αρχείων» and the size button of the Library tools: the table's text size (lib/tableLook.ts; anything unknown reads as "normal")
+  libraryRowSize: TableRowSize; // the same places: the table's row height, raised where larger text needs it (lib/tableLook.ts tableRowHeight)
   phraseMeter: boolean; // «Μετρητής φράσεων»: a strip under the decks' facts row with each deck's part, its bar in it, and «Sync φράσης» (components/PhraseMeterStrip.tsx)
   preTrigger: boolean; // «Ενέργειες στο τέλος του μέρους»: a jump, a pause, a section loop or a start can be queued for the end of the playing part (lib/preTriggerStore.ts)
   preTriggerShiftPad: boolean; // «Shift + cue pad: άλμα στο τέλος του μέρους»: on the controller, Shift + a cue pad queues the jump instead of deleting the cue (lib/midi.ts)
@@ -188,6 +191,8 @@ export const DEFAULT_PREFS: Prefs = {
   waveformSections: true,
   waveformPlayhead: "center",
   tableRatings: "bands",
+  libraryFontSize: "normal",
+  libraryRowSize: "normal",
   phraseMeter: false,
   preTrigger: false,
   preTriggerShiftPad: false,
