@@ -42,7 +42,7 @@ const state = (entry: MenuEntry) => ({ disabled: "disabled" in entry ? !!entry.d
 describe("track menu", () => {
   test("every item in the stable order, grouped by separators", () => {
     expect(labels(trackMenuEntries(track(), context()))).toEqual([
-      "Ακρόαση", "Φόρτωση στο Deck A", "Φόρτωση στο Deck B",
+      "Αναπαραγωγή", "Φόρτωση στο Deck A", "Φόρτωση στο Deck B",
       "—", "Προσθήκη στο «Open»", "Προσθήκη σε set",
       "—", "Επεξεργασία προφίλ", "Κατάσταση", "BPM", "Ανάλυση BPM…",
       "—", "Προτάσεις από εδώ", "Tracks του καλλιτέχνη", "Εμφάνιση στον φάκελο", "Αντιγραφή",
@@ -59,7 +59,7 @@ describe("track menu", () => {
 
   test("a missing file disables play, deck loads and the folder; other items stay", () => {
     const entries = trackMenuEntries(track({ missing: true }), context());
-    for (const label of ["Ακρόαση", "Φόρτωση στο Deck A", "Φόρτωση στο Deck B", "Εμφάνιση στον φάκελο"]) {
+    for (const label of ["Αναπαραγωγή", "Φόρτωση στο Deck A", "Φόρτωση στο Deck B", "Εμφάνιση στον φάκελο"]) {
       expect([label, state(find(entries, label))]).toEqual([label, { disabled: true, reason: MENU_REASONS.missing }]);
     }
     expect(state(find(entries, "Αντιγραφή")).disabled).toBe(false);
@@ -69,9 +69,9 @@ describe("track menu", () => {
     const playing = trackMenuEntries(track(), context({ deckPlaying: { A: true, B: false } }));
     expect(state(find(playing, "Φόρτωση στο Deck A"))).toEqual({ disabled: true, reason: "παίζει" });
     expect(state(find(playing, "Φόρτωση στο Deck B")).disabled).toBe(false);
-    expect(state(find(playing, "Ακρόαση")).disabled).toBe(false);
+    expect(state(find(playing, "Αναπαραγωγή")).disabled).toBe(false);
     const mix = trackMenuEntries(track(), context({ mixRunning: true, deckPlaying: { A: true, B: true } }));
-    for (const label of ["Ακρόαση", "Φόρτωση στο Deck A", "Φόρτωση στο Deck B"]) {
+    for (const label of ["Αναπαραγωγή", "Φόρτωση στο Deck A", "Φόρτωση στο Deck B"]) {
       expect([label, state(find(mix, label))]).toEqual([label, { disabled: true, reason: MENU_REASONS.mix }]);
     }
   });

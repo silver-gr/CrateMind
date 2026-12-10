@@ -127,7 +127,7 @@ export function trackMenuEntries(track: Track, ctx: TrackMenuContext, placeItems
   const artist = track.artist?.trim() ?? "";
   const filename = track.absolute_path.split(/[\\/]/).pop() || track.file_name;
   return tidy([
-    play && { type: "item", icon: Play, label: "Ακρόαση", ...disabledBy(missing, mix), onSelect: () => play(track) },
+    play && { type: "item", icon: Play, label: "Αναπαραγωγή", ...disabledBy(missing, mix), onSelect: () => play(track) },
     ...(["A", "B"] as const).map((deck): MaybeEntry => load && {
       type: "item", icon: Disc3, label: `Φόρτωση στο Deck ${deck}`,
       ...disabledBy(missing, mix, ctx.deckPlaying[deck] && MENU_REASONS.playing),

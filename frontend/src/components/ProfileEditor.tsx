@@ -47,7 +47,18 @@ import {
   Ear,
 } from "../lib/icons";
 
+/** The track card's buttons under the pointer (the owner, 2026-12-10, "our recent go-to"): the small icon buttons fill
+ *  with cyan and their icon is knocked out in the panel's ink, with no outline; an open drawer keeps that fill, as the
+ *  Library's floating buttons do. «→ A» / «→ B» fill with their deck's colour. Dark ink on the dark theme's light
+ *  fills, white on the light theme's darker ones. */
+const FILL_CYAN = "hover:border-transparent hover:bg-cm-cyan hover:text-black/85 light:hover:text-white aria-expanded:border-transparent aria-expanded:bg-cm-cyan aria-expanded:text-black/85 light:aria-expanded:text-white";
+const FILL_DECK = {
+  A: "hover:border-transparent hover:bg-cm-deck-a hover:text-black/85 light:hover:text-white",
+  B: "hover:border-transparent hover:bg-cm-deck-b hover:text-black/85 light:hover:text-white",
+} as const;
+
 // The artist genres in the substyle vocabulary (backend/tests/test_psytrance_genre.py compares them).
+
 export const SUBSTYLES = [
   "goa", "psytrance", "prog-psy", "full-on", "morning-full-on", "night-full-on", "twilight",
   "darkpsy", "forest", "hi-tech", "psycore", "zenonesque",
@@ -349,15 +360,15 @@ export default function ProfileEditor({
             sub-genre and no Flow Finder: its buttons are one centred row. */}
         {(() => {
           const playButton = (
-            <Tip text="Ακρόαση">
-              <Button type="button" size={therapy ? "icon-sm" : "icon-xs"} variant="soft" className={therapy ? undefined : "w-full"} onClick={() => play(detail.track)} aria-label="Ακρόαση">
+            <Tip text="Αναπαραγωγή">
+              <Button type="button" size={therapy ? "icon-sm" : "icon-xs"} variant="soft" className={cn(FILL_CYAN, !therapy && "w-full")} onClick={() => play(detail.track)} aria-label="Αναπαραγωγή">
                 <Play />
               </Button>
             </Tip>
           );
           const deckButton = (deck: "A" | "B") => onLoadDeck && (
             <Tip text={`Φόρτωση στο Deck ${deck}`}>
-              <Button type="button" size="sm" variant="outline" className={therapy ? undefined : "h-9"} onClick={() => onLoadDeck(deck)} aria-label={`Φόρτωση στο Deck ${deck}`}>→ {deck}</Button>
+              <Button type="button" size="sm" variant="outline" className={cn(FILL_DECK[deck], !therapy && "h-9")} onClick={() => onLoadDeck(deck)} aria-label={`Φόρτωση στο Deck ${deck}`}>→ {deck}</Button>
             </Tip>
           );
           // «Παρόμοιος ήχος» (both profiles): the drawer of the tracks that sound like this one.
@@ -365,7 +376,7 @@ export default function ProfileEditor({
             <Tip text="Παρόμοιος ήχος: κομμάτια που ακούγονται σαν αυτό">
               <Button ref={similarSound.buttonRef} type="button" size={therapy ? "icon-sm" : "icon-xs"} variant="outline" aria-label="Παρόμοιος ήχος" data-tour="similar-sound"
                 aria-expanded={similarSound.open} aria-controls={similarSound.controls} onClick={similarSound.onToggle}
-                className={cn("text-cm-cyan aria-expanded:border-cm-cyan/50 aria-expanded:bg-cm-cyan/15", !therapy && "w-full")}>
+                className={cn("text-cm-cyan", FILL_CYAN, !therapy && "w-full")}>
                 <Ear />
               </Button>
             </Tip>
@@ -380,7 +391,7 @@ export default function ProfileEditor({
                   <Tip text="Προτάσεις για το επόμενο track, με αυτό ως Track A">
                     <Button ref={flowFinder.buttonRef} type="button" size="icon-xs" variant="outline" aria-label="Προτάσεις για το επόμενο track"
                       aria-expanded={flowFinder.open} aria-controls={flowFinder.controls} onClick={flowFinder.onToggle}
-                      className="w-full text-cm-cyan aria-expanded:border-cm-cyan/50 aria-expanded:bg-cm-cyan/15">
+                      className={cn("w-full text-cm-cyan", FILL_CYAN)}>
                       <Workflow />
                     </Button>
                   </Tip>
