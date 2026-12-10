@@ -61,7 +61,7 @@ def request_restore(name: str, request: Request, tasks: BackgroundTasks, session
             raise HTTPException(409, BUSY_JOB)
         if names_store.run_state()["state"] != "idle":
             raise HTTPException(409, BUSY_NAMES)
-        if recorder.active():
+        if recorder.active() or recorder.finishing():  # the restart would cut its file's close short
             raise HTTPException(409, BUSY_RECORDING)
         if set_video.rendering():
             raise HTTPException(409, BUSY_VIDEO)

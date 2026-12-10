@@ -11,6 +11,7 @@ import type { GroupKey } from "./libraryGrouping";
 import { normalizeToolbarTab, type LibraryToolbarTab } from "./libraryToolbar";
 import type { DjRangeKey } from "./tempoRanges";
 import type { TableFontSize, TableRowSize } from "./tableLook";
+import { normalizeRecordingFormat, type RecordingFormatPref } from "./recordingCore";
 
 export type LibraryProfile = "dj" | "therapy";
 /** One deck's saved effect: preset id, amount 0..1, and BEATS indexes by preset id (non-default entries only). */
@@ -46,7 +47,7 @@ export interface Prefs {
   maximizer: boolean; // built-in Maximizer on the master bus (master_me)
   maximizerTargetDb: number; // its loudness target, LUFS, -18..-6
   maximizerCeilingDb: number; // its sample-peak ceiling, dB, -3..0
-  recordingFormat: "wav" | "aac256" | "aac128"; // set recordings: kept as WAV, or converted to AAC at stop
+  recordingFormat: RecordingFormatPref; // set recordings: WAV, or AAC written live
   background: BackgroundId;
   waveformZoomBars: number; // deck scroll-waveform zoom, 2..32 bars
   waveformPalette: "theme" | "frequency"; // "theme" = «CrateMind» (lib/wavePalette.ts), "frequency" = «djay»; lanes, overviews, transition editor
@@ -255,6 +256,8 @@ function read(): Prefs {
       ...DEFAULT_PREFS, ...stored, ...resolveProfilePrefs(stored, olderInstall),
       libraryFacetPanel: normalizeFacetPanel(stored?.libraryFacetPanel),
       libraryToolbarTab: normalizeToolbarTab(stored?.libraryToolbarTab),
+      // «AAC 128 kbps» is gone (2026-12-10): a stored 128 kbps choice reads as «AAC 256 kbps»; the next save writes it.
+      recordingFormat: normalizeRecordingFormat(stored?.recordingFormat ?? DEFAULT_PREFS.recordingFormat),
     };
   } catch {
     cache = { ...DEFAULT_PREFS };

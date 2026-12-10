@@ -334,7 +334,7 @@ FOLLOWUP_ROUTES = [{
     ("POST", "/api/history/delete", "backend/tests/test_play_history.py::test_delete_recomputes_stats_and_audits"),
     ("POST", "/api/history/save-set", "backend/tests/test_play_history.py::test_save_set_orders_and_dedupes"),
 )] + [{
-    # Set recording: creates new WAV files only in the guarded export folder;
+    # Set recording: creates new WAV or AAC files only in the guarded export folder;
     # never audio sources, tags, the catalog or djay files.
     "method": "POST",
     "path": path,
@@ -347,7 +347,6 @@ FOLLOWUP_ROUTES = [{
     ("/api/recordings/{rid}/chunk",
      "backend/tests/test_recordings.py::test_retry_is_idempotent_and_a_gap_or_bad_length_is_refused"),
     ("/api/recordings/{rid}/stop", "backend/tests/test_recordings.py::test_round_trip_writes_a_valid_wav_in_the_export_folder"),
-    ("/api/recordings/convert", "backend/tests/test_recordings.py::test_convert_failure_keeps_the_wav"),
 )] + [{
     # «Πακέτο για YouTube» (services/set_video.py): lists the recordings of the export folder, reads their chapters
     # from play_events and their waveform, and makes an MP4 of one as a NEW file beside it (never an overwrite; the

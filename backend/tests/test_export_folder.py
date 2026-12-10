@@ -27,9 +27,7 @@ ROOT = Path(__file__).resolve().parents[2]
 @pytest.fixture(autouse=True)
 def _clean():
     yield
-    if recorder._session is not None:
-        recorder._finish(recorder._session)
-        recorder._session = None
+    recorder.shutdown()
     cfg.get_settings.cache_clear()
     library_paths._read_mappings.cache_clear()
 

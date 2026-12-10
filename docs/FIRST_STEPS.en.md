@@ -117,7 +117,7 @@ In the navigation bar press «Sets» (the «Χτίσιμο set» page, Set build
 
 ## 7. Recording
 
-1. Choose a format in Settings › «Ήχος» › «Εγγραφή» (Recording): WAV (24-bit, about 1 GB an hour), AAC 256 kbps or AAC 128 kbps.
+1. Choose a format in Settings › «Ήχος» › «Εγγραφή» (Recording): WAV (24-bit, about 1 GB an hour) or AAC 256 kbps (about 115 MB an hour, written straight as AAC).
 2. Press the record button in the top bar, to the right of the level meter. Whatever comes out of the master is recorded, effects and safety limiter included.
 3. To stop, press the square button and then «Σίγουρα;» (Sure?).
 4. The message at the end has «Εμφάνιση στον φάκελο».

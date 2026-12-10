@@ -36,7 +36,7 @@ INSTALL_WHILE_RECORDING = "Η εγκατάσταση γίνεται όταν τ�
 
 
 def _work_running() -> bool:
-    """A job (scan, analysis, research…) waits or runs, a names run waits or runs, a recording is being converted, a set
+    """A job (scan, analysis, research…) waits or runs, a names run waits or runs, a stopped recording's file is being closed, a set
     video is being made, a gig copy («Αντιγραφή σε φάκελο / USB») runs, or «Αντίγραφο μουσικής» copies or verifies (it
     has no job row).
     Any doubt counts as work (a locked database while an analysis writes, say): the shell then asks before it closes,
@@ -47,7 +47,7 @@ def _work_running() -> bool:
         from ..models import Job
         from ..jobs import worker
         from ..services import gig_copy, music_mirror, names_store, recorder, set_video
-        if (recorder.converting() or set_video.rendering() or gig_copy.running() or music_mirror._running()
+        if (recorder.finishing() or set_video.rendering() or gig_copy.running() or music_mirror._running()
                 or names_store.run_state()["state"] != "idle"):
             return True
         with Session(get_engine()) as session:

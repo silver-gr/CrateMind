@@ -311,9 +311,9 @@ def test_busy_counts_jobs_names_runs_and_recording_conversions(monkeypatch):
     init_db()
     monkeypatch.setattr(worker, "recover_orphan_jobs", lambda session: 0)
     assert native_actions._work_running() is False
-    monkeypatch.setattr(recorder, "_converting", 1)
+    monkeypatch.setattr(recorder, "_finishing", 1)
     assert native_actions._work_running() is True
-    monkeypatch.setattr(recorder, "_converting", 0)
+    monkeypatch.setattr(recorder, "_finishing", 0)
     monkeypatch.setattr(names_store, "run_state", lambda: {"state": "queued", "cause": "links", "job_id": None})
     assert native_actions._work_running() is True
     monkeypatch.setattr(names_store, "run_state", lambda: {"state": "idle", "cause": None, "job_id": None})
@@ -334,18 +334,6 @@ def test_busy_counts_jobs_names_runs_and_recording_conversions(monkeypatch):
     c, protocol = client()
     assert c.post("/api/desktop/native-actions", json={"action": "update_install_now", "arguments": {}}).status_code == 200
     assert protocol.calls == [("update_install_now", {"busy": True})]
-
-
-def test_a_conversion_counts_while_it_runs_and_ends_either_way(tmp_path, monkeypatch):
-    from app.services import recorder
-    seen = []
-    def fake(*args):
-        seen.append(recorder.converting())
-        raise recorder.RecordingError(409, "x")
-    monkeypatch.setattr(recorder, "_convert_to_aac", fake)
-    with pytest.raises(recorder.RecordingError):
-        recorder.convert_to_aac(tmp_path, "x.wav", 192, "ffmpeg", None)
-    assert seen == [True] and recorder.converting() is False
 
 
 def test_reveal_gig_copy_shows_only_the_folder_the_last_copy_made(tmp_path, monkeypatch):

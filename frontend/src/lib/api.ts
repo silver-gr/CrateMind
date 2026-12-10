@@ -69,7 +69,6 @@ import type {
   PlayHistoryEntry,
   PlayRecord,
   Profile,
-  RecordingConverted,
   RecordingFile,
   RecordingTracklist,
   RecordingVideoStatus,
@@ -579,8 +578,8 @@ export const api = {
   deckRescueClear: () => req<void>("/deck-rescue", { method: "DELETE" }),
 
   // set recording
-  recordingStart: (sampleRate: number, signal?: AbortSignal) =>
-    req<RecordingStatus>("/recordings/start", { method: "POST", body: JSON.stringify({ sample_rate: sampleRate }), signal }),
+  recordingStart: (sampleRate: number, format: "wav" | "aac", signal?: AbortSignal) =>
+    req<RecordingStatus>("/recordings/start", { method: "POST", body: JSON.stringify({ sample_rate: sampleRate, format }), signal }),
   /** `samples`: interleaved stereo float32; `seq` numbers the chunks so a retry is never written twice. */
   recordingChunk: (id: string, seq: number, samples: Float32Array<ArrayBuffer>, signal?: AbortSignal) =>
     req<RecordingStatus>(`/recordings/${encodeURIComponent(id)}/chunk?seq=${seq}`,
@@ -590,8 +589,6 @@ export const api = {
     req<RecordingStatus>(`/recordings/${encodeURIComponent(id)}/stop`,
       { method: "POST", signal, ...(events?.length ? { body: JSON.stringify({ events }) } : {}) }),
   /** No timeout: a 90-minute set takes about a minute. */
-  recordingConvert: (file: string, bitrate: 128 | 256) =>
-    req<RecordingConverted>("/recordings/convert", { method: "POST", body: JSON.stringify({ file, bitrate }) }),
   // «Πακέτο για YouTube» (lib/setVideo.ts): a finished recording, by its file name in the export folder
   recordingFiles: () => req<RecordingFile[]>("/recordings/files"),
   recordingTracklist: (file: string) => req<RecordingTracklist>(`/recordings/files/${encodeURIComponent(file)}/tracklist`),
