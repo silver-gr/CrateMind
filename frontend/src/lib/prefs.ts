@@ -150,7 +150,7 @@ export const DEFAULT_PREFS: Prefs = {
   waveformFollowEq: true,
   waveformTranslucent: false,
   deckViewPosition: "top",
-  navBarPosition: "right",
+  navBarPosition: "left",
   navBarAutoHide: false,
   dockCollapsed: false,
   deckViewCollapsed: false,

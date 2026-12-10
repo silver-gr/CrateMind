@@ -14,7 +14,7 @@ const css = read("../src/index.css");
 describe("the navigation bar is the only navigation", () => {
   test("on the right and pinned by default", () => {
     expect(prefs).toMatch(/navBarPosition: "right" \| "left" \| "bottom";/);
-    expect(prefs).toMatch(/navBarPosition: "right",/);
+    expect(prefs).toMatch(/navBarPosition: "left",/);
     expect(prefs).toMatch(/navBarAutoHide: false,/);
     expect(prefs).not.toContain("sidebarCollapseStyle");
   });
