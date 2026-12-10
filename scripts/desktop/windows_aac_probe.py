@@ -41,14 +41,11 @@ def samples() -> bytes:
 def feed(command: list[str], data: bytes, timeout: float = 120) -> int:
     process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
                                creationflags=NO_WINDOW)
-    try:
-        for at in range(0, len(data), RATE * 8):  # one second a write, as the recorder's feeder does
-            process.stdin.write(data[at:at + RATE * 8])
-            process.stdin.flush()
-        process.stdin.close()
-        _, err = process.communicate(timeout=timeout)
+    try:  # the timeout covers the writes too: an ffmpeg that stops reading never holds the job
+        _, err = process.communicate(input=data, timeout=timeout)
     except (OSError, subprocess.TimeoutExpired) as error:
         process.kill()
+        process.wait()
         print(f"ffmpeg did not take the pipe: {error!r}")
         return -1
     if process.returncode:
