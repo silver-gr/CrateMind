@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { attachBlankListListeners, beginBlankFetch, blankList, clearBlankList, storeBlankList } from "../src/lib/libraryListCache";
 import {
-  REMOVE_ITEM, TRACKS_REMOVED, announceTracksRemoved, backupLine, lostLines, removalConfirm, removedTitle, returningWarning,
+  REMOVE_ITEM, TRACKS_REMOVED, BACKUP_LEAD, announceTracksRemoved, backupBundleName, backupLine, lostLines, removalConfirm, removedTitle, returningWarning, shortBackupPath,
   tracksText, type TracksRemovedDetail,
 } from "../src/lib/libraryRemoval";
 import type { MenuEntry } from "../src/lib/menus/entries";
@@ -108,7 +108,13 @@ describe("the dialog's words", () => {
   test("the result names the count and the backup's place", () => {
     expect(removedTitle(1)).toBe("Αφαιρέθηκε 1 κομμάτι από τη συλλογή");
     expect(removedTitle(214)).toBe("Αφαιρέθηκαν 214 κομμάτια από τη συλλογή");
+    expect(shortBackupPath("/Users/x/Library/Application Support/gr.x3lixi.cratemind.preview/backups/cratemind-20261210T011551392415Z"))
+      .toBe("…/backups/cratemind-20261210T011551392415Z");
+    expect(BACKUP_LEAD).toBe("Αντίγραφο ασφαλείας:");
     expect(backupLine("/data/backups/cratemind-1")).toBe("Αντίγραφο ασφαλείας πριν από την αφαίρεση: /data/backups/cratemind-1");
+    expect(shortBackupPath("C:\\Users\\x\\AppData\\backups\\cratemind-1")).toBe("…/backups/cratemind-1");
+    expect(shortBackupPath("backups/cratemind-1")).toBe("backups/cratemind-1");
+    expect(backupBundleName("/data/backups/cratemind-20261210T011551392415Z")).toBe("cratemind-20261210T011551392415Z");
     expect(tracksText(1)).toBe("1 κομμάτι");
   });
 
@@ -183,7 +189,9 @@ describe("the one flow", () => {
     expect(hook).toContain("if (dry.count === 0) toast.info(NOTHING_TO_REMOVE)");
     expect(hook).toContain("toast.error(apiMessage(reason))");
     // The result says where the backup is and stays until closed.
-    expect(hook).toContain("description: done.backup ? backupLine(done.backup) : undefined, ...TASK_RESULT_TOAST");
+    expect(hook).toContain('description: backup ? <>{BACKUP_LEAD} <span className="whitespace-nowrap">{shortBackupPath(backup)}</span></> : undefined,');
+    expect(hook).toContain('style: { "--cm-toast-cap": "680px" } as CSSProperties,');
+    expect(hook).toContain('{ label: "Εμφάνιση στον φάκελο", onClick: () => void nativeAction("reveal_path", { backup: backupBundleName(backup) })');
   });
 
   test("the dialog is the app's own confirmation, with Cancel focused first", () => {

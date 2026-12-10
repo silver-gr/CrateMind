@@ -2,19 +2,22 @@
 // Settings › «Συλλογή», Duplicates): count first (a dry run), a dialog that names what goes with the tracks, then
 // the write for exactly that count. Records only; the backend never touches a file. The words live in
 // lib/libraryRemoval.ts.
-import { useCallback, useRef, useState, type ReactNode } from "react";
+import { useCallback, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { toast } from "sonner";
 import { BulkConfirmDialog } from "../components/names/BulkConfirmDialog";
 import { api } from "./api";
+import { isDesktopRuntime, nativeAction } from "./desktopRuntime";
 import { apiMessage, notifyFacetsChanged } from "./facets";
 import { TASK_RESULT_TOAST } from "./labels";
 import {
   NOTHING_REMOVED,
   NOTHING_TO_REMOVE,
   announceTracksRemoved,
-  backupLine,
+  BACKUP_LEAD,
+  backupBundleName,
   removalConfirm,
   removedTitle,
+  shortBackupPath,
   type RemovalConfirm,
   type RemovalSubject,
 } from "./libraryRemoval";
@@ -77,7 +80,18 @@ export function useLibraryRemoval(onRemoved?: (result: LibraryRemovalResult) => 
         announceTracksRemoved(done.track_ids, done.set_ids);
         void followRemovalInMix(done.set_ids);
         notifyFacetsChanged(); // the filter panels' counts and the tag lists
-        toast.success(removedTitle(done.removed), { description: done.backup ? backupLine(done.backup) : undefined, ...TASK_RESULT_TOAST });
+        const backup = done.backup;
+        toast.success(removedTitle(done.removed), {
+          // One row: the path cut to «…/backups/<bundle>», never broken inside, and this toast a little wider than
+          // the others' 560 px cap, for the button beside it (the owner, 2026-12-10).
+          description: backup ? <>{BACKUP_LEAD} <span className="whitespace-nowrap">{shortBackupPath(backup)}</span></> : undefined,
+          style: { "--cm-toast-cap": "680px" } as CSSProperties,
+          // The backup's folder, as the export toasts offer theirs (desktop only: the shell opens it).
+          action: backup && isDesktopRuntime()
+            ? { label: "Εμφάνιση στον φάκελο", onClick: () => void nativeAction("reveal_path", { backup: backupBundleName(backup) }).catch(reason => toast.error((reason as Error).message)) }
+            : undefined,
+          ...TASK_RESULT_TOAST,
+        });
         if (done.warning) toast.warning(done.warning, TASK_RESULT_TOAST);
         live.current.onRemoved?.(done);
       }
