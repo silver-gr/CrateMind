@@ -119,7 +119,7 @@ describe("mixReadiness", () => {
 
 describe("the texts", () => {
   test("ready, each missing line with its own hint, unknown, loading", () => {
-    expect(readinessLines({ state: "ready" })).toEqual([{ text: "Έτοιμο για mix", hint: MIX_READY_HINT, tone: "ok" }]);
+    expect(readinessLines({ state: "ready" })).toEqual([{ text: "Έτοιμο για mix", hint: MIX_READY_HINT, tone: "ok", good: true }]);
     expect(readinessLines({ state: "missing", gates: ["downbeat", "grid", "structure"] })).toEqual([
       { text: "Χρειάζεται downbeat", hint: BAR_LINE_GUESS_HINT, tone: "missing" },
       { text: "Αβέβαιο grid", hint: GATE_HINT.grid, tone: "missing" },

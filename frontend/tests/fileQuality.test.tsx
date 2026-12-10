@@ -112,11 +112,19 @@ describe("the inspector's chip", () => {
     expect(html({})).not.toContain('data-fact="quality"');
     const out = html({ quality: "transcode", quality_cutoff_hz: 16_538, quality_kbps: 320 });
     expect(out).toContain('data-fact="quality"');
+    // A coloured chip (2026-12-10): the file icon, then «Αρχείο» in the chip's own colour, then the verdict; nothing grey.
     expect(out).toContain(">Αρχείο<");
+    const chip = out.slice(out.indexOf('data-fact="quality"'));
+    expect(chip).toContain("<svg");
+    expect(chip).not.toContain("text-cm-faint");
+    expect(out).toContain("tabler-icon-file-music");
     expect(out).toContain(">Ύποπτο transcode<");
     expect(out).toContain("text-cm-rose");
     expect(out).toContain("Αποκοπή ~16,5 kHz · δηλώνει MP3 320 kbps");
     for (const verdict of ["clipped", "low"] as QualityVerdict[]) expect(html({ quality: verdict })).toContain("text-cm-amber");
-    expect(html({ quality: "unknown" })).toContain(">άγνωστο<");
+    // Unknown keeps its caption, as «Mix άγνωστο» does, after the same icon.
+    const unknown = html({ quality: "unknown" });
+    expect(unknown).toContain('<span class="text-cm-faint">Αρχείο</span><span>άγνωστο</span>');
+    expect(unknown).toContain("tabler-icon-file-music");
   });
 });

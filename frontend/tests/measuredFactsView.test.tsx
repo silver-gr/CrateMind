@@ -21,6 +21,10 @@ describe("the track card's measured chips", () => {
   test("ready, the break as a bar count with «≈» in mono under its name, and the loudness first when measured", () => {
     const out = html({ state: "ready" }, { state: "bars", bars: 32, start_s: 120 }, -8.26);
     expect(out).toContain("Έτοιμο για mix");
+    // Ready is the green success chip with a check (the owner, 2026-12-10).
+    const ready = out.slice(out.indexOf('data-fact="mix"'), out.indexOf("Έτοιμο για mix"));
+    expect(ready).toContain("text-cm-chartreuse");
+    expect(ready).toContain("<svg");
     expect(out).not.toContain("aria-busy");
     expect(out).toMatch(/>Break<\/span><span class="font-mono tabular-nums">≈ 32 bars<\/span>/);
     expect(out).toContain(`data-tip="${esc(BREAK_HINT)}"`);
