@@ -1,17 +1,26 @@
-import { Plus, Radio, Save, Scan } from "../lib/icons";
+import { Radio, Save, Scan } from "../lib/icons";
 import { scanForNewMusic, useRunningJob } from "../lib/jobRun";
 import type { DJSet } from "../lib/types";
 import { Button } from "./ui/button";
 import { NumberCount } from "./ui/NumberCount";
 import { Tip } from "./ui/tooltip";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
+import SetSelect from "./SetSelect";
+
+/** The set list's state, for the select's placeholder: read, still loading, or a read that failed. */
+export type SetsState = "loading" | "ready" | "failed";
+
+/** What the set select says with no set to show, by the state of the list. */
+export function setsPlaceholder(state: SetsState): string {
+  return state === "loading" ? "Φόρτωση…" : state === "failed" ? "Τα sets δεν φορτώθηκαν" : "Χωρίς sets";
+}
 
 /** The section's buttons at the size of «Μαζική επεξεργασία»'s (28 px, 12 px text), so the toolbar's sections share one row height. */
 const TOOL = "h-7 px-2 text-xs";
 
-/** The library tools, always shown on the toolbar's second row, right after the «Μαζική επεξεργασία» heading (their own folding section until 2026-12-01): the scan for new music, the active set, crates, SoundCloud review. The column list is the arrow at the end of the table's caption row. */
+/** The library tools, always shown on the toolbar's second row, right after the «Μαζική επεξεργασία» heading (their own folding section until 2026-12-01): the scan for new music, the active set (its list starts with «Νέο set»), crates, SoundCloud review. The column list is the arrow at the end of the table's caption row. */
 export function LibraryTools({
   sets,
+  setsState,
   activeSetId,
   onActiveSetChange,
   onCreateSet,
@@ -21,8 +30,9 @@ export function LibraryTools({
   onReviewSoundCloud,
 }: {
   sets: readonly DJSet[];
+  setsState: SetsState;
   activeSetId: number | null;
-  onActiveSetChange: (id: number | null) => void;
+  onActiveSetChange: (id: number) => void;
   onCreateSet: () => void;
   canSaveCrate: boolean;
   onSaveCrate: () => void;
@@ -43,21 +53,10 @@ export function LibraryTools({
         </Button>
       </Tip>
       <label htmlFor="library-active-set" className="text-xs text-cm-faint">Ενεργό set</label>
-      <Select
-        value={activeSetId === null ? "none" : String(activeSetId)}
-        onValueChange={(value) => onActiveSetChange(value === "none" ? null : Number(value))}
-      >
-        <SelectTrigger id="library-active-set" className="h-7 min-w-0 max-w-full cursor-pointer rounded-lg px-2 py-1 text-xs text-cm-text">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="none">— κανένα —</SelectItem>
-          {sets.map((set) => <SelectItem key={set.id} value={String(set.id)}>{set.title}</SelectItem>)}
-        </SelectContent>
-      </Select>
-      <Button type="button" variant="outline" size="sm" className={TOOL} onClick={onCreateSet}>
-        <Plus aria-hidden="true" /> Νέο set
-      </Button>
+      {/* «Νέο set» is the list's first entry: no separate button. */}
+      <SetSelect id="library-active-set" sets={sets} value={activeSetId} onChange={onActiveSetChange} onNew={onCreateSet}
+        placeholder={setsPlaceholder(setsState)}
+        triggerClassName="h-7 min-w-0 max-w-full cursor-pointer rounded-lg px-2 py-1 text-xs text-cm-text" />
       <Button type="button" variant="outline" size="sm" className={TOOL} onClick={onSaveCrate} disabled={!canSaveCrate}>
         <Save aria-hidden="true" /> Αποθήκευση ως crate
       </Button>

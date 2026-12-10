@@ -55,7 +55,7 @@ export async function runCommand(command: PaletteCommand, world: PaletteWorld, i
 /** «Επόμενο track από το set»: the row after the track the decks continue from, cued on the other deck. */
 export async function runNext(world: PaletteWorld, io: PaletteIo): Promise<boolean> {
   if (world.mixRunning) { io.toast.info("Τρέχει μίξη set: το επόμενο track το φορτώνει η ίδια."); return false; }
-  if (!world.set) { io.toast.info("Διάλεξε πρώτα «Ενεργό set» στα Αρχεία ή άνοιξε ένα set στο «Χτίσιμο set»."); return false; }
+  if (!world.set) { io.toast.info("Δεν υπάρχει set. Φτιάξε ένα με «Νέο set» στα Αρχεία."); return false; }
   const plan = nextPlan(world);
   if ("reason" in plan) { io.toast.info(`Επόμενο από το set: ${plan.reason}.`); return false; }
   let set: { title: string; tracks: Track[] };
@@ -72,9 +72,9 @@ export async function runNext(world: PaletteWorld, io: PaletteIo): Promise<boole
   return runLoad(plan.deck, track, world, io);
 }
 
-/** Adds `track` to the end of the Library's «Ενεργό set», unless it is already in it (Shift + pad 6's rule). */
+/** Adds `track` to the end of the active set, unless it is already in it (Shift + pad 6's rule). */
 export async function runAddToSet(track: Track, world: PaletteWorld, io: PaletteIo): Promise<boolean> {
-  if (addSetReason(world) || !world.set) { io.toast.info("Διάλεξε πρώτα «Ενεργό set» στα Αρχεία. Δεν γράφτηκε τίποτα."); return false; }
+  if (addSetReason(world) || !world.set) { io.toast.info("Δεν υπάρχει set. Φτιάξε ένα με «Νέο set» στα Αρχεία. Δεν γράφτηκε τίποτα."); return false; }
   try {
     const set = await io.readSet(world.set.id);
     if (set.tracks.some(row => row.id === track.id)) { io.toast.info(`Το «${titleOf(track)}» υπάρχει ήδη στο «${set.title}». Δεν προστέθηκε ξανά.`); return false; }

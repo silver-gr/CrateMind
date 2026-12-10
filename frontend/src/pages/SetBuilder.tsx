@@ -12,22 +12,17 @@ import { Textarea } from "../components/ui/textarea";
 import { Button } from "../components/ui/button";
 import SpecularButton from "../components/ui/SpecularButton";
 import { sortTracks, type SortState } from "../lib/trackSort";
-import Curve from "../components/Curve";
-import { secondCurve, setCurveCopy } from "../lib/setCurves";
 import RecommendationCard from "../components/RecommendationCard";
-import RepeatedArtists from "../components/RepeatedArtists";
-import SetChecks from "../components/SetChecks";
 import EnergyDirectionControl from "../components/EnergyDirectionControl";
 import { withDirection, type EnergyDirection } from "../lib/energyDirection";
-import { bandOf } from "../lib/tasteProfile";
-import SetStoryPanel from "../components/SetStoryPanel";
+import SetInfoCards from "../components/SetInfoCards";
+import SetKeyWheelCard from "../components/SetKeyWheelCard";
 import { refillSetRecommendations, sameRecommendationEndpoints } from "../lib/setRecommendations";
 import { RECS_LIMIT, clampPage, pageCountFor, pageRangeLabel, pageSlice } from "../lib/paging";
 import { Pager } from "../components/ui/Pager";
 import { newestPairNotes } from "../lib/transitionNote";
 import SetTimeline from "../components/SetTimeline";
-import { SetClockPanel } from "../components/SetClockPanel";
-import { planFor, setClock, withPlan } from "../lib/setClock";
+import { planFor } from "../lib/setClock";
 import { useSetClockDrift } from "../lib/useSetClockDrift";
 import SetActions from "../components/SetActions";
 import { prepHref } from "../lib/prepQueue";
@@ -42,11 +37,9 @@ import GigPrepDialog from "../components/GigPrepDialog";
 import RenameSetDialog from "../components/RenameSetDialog";
 import SetReorderDialog from "../components/SetReorderDialog";
 import { apiMessage } from "../lib/facets";
-import SetKeyPath from "../components/SetKeyPath";
 import TrackTable, { type TrackTableHandle } from "../components/TrackTable";
 import { BROWSE_FOCUS_CLASS, focusBrowseList, useBrowseList } from "../lib/browseTarget";
 import { GlassPanel } from "../components/ui/GlassPanel";
-import { KeyWheel } from "../components/ui/KeyWheel";
 import KeyWheelSourceControl from "../components/KeyWheelSourceControl";
 import { SectionHeader } from "../components/ui/SectionHeader";
 import { ResizeHandle } from "../components/ui/ResizeHandle";
@@ -60,12 +53,9 @@ import { useSetTrackAddition } from "../lib/useSetTrackAddition";
 import { ActionContextMenu } from "../components/ui/context-menu";
 import { eitherMenu, mapMenu, SEPARATOR, type MenuSource } from "../lib/menus/entries";
 import { detailTrack, useTrackMenu, type TrackMenuSubject } from "../lib/menus/useTrackMenu";
-import { formatSetDuration } from "../lib/setDuration";
-import { canonicalCamelot, KEY_WHEEL_SOURCE_LABELS, resolveKeyWheelSource, type KeyWheelSource } from "../lib/keyWheelSource";
+import { KEY_WHEEL_SOURCE_LABELS, type KeyWheelSource } from "../lib/keyWheelSource";
 import { recommendationSourceIsCurrent, recommendationSourceKey, recommendationSourceRequest, resolveRecommendationSource, type RecommendationSource } from "../lib/recommendationSource";
-import type { AppIcon as LucideIcon } from "../lib/icons";
-import { setKeyStats, formatSetBpmRange } from "../lib/setStats";
-import { ChevronDown, ChevronUp, Clock, Gauge, KeyRound, LibraryIcon, ListMusic, Maximize2, Minimize2, Play, Waypoints, X } from "../lib/icons";
+import { ChevronDown, ChevronUp, LibraryIcon, Maximize2, Minimize2, Play, Waypoints, X } from "../lib/icons";
 import { getPref, setPref, usePref } from "../lib/prefs";
 import { useActiveDeckKey } from "../lib/activeDeckKey";
 import { usePlayer, type DeckId } from "../lib/player";
@@ -103,15 +93,6 @@ import type {
 
 const transitionsByPair = (list: SetTransition[]) =>
   Object.fromEntries(list.map(t => [pairKey(t.from_track_id, t.to_track_id), t]));
-
-function Stat({ label, value, icon: Icon }: { label: string; value: string | number; icon: LucideIcon }) {
-  return (
-    <div className="rounded-lg border border-cm-contrast/8 bg-cm-contrast/[0.02] px-2.5 py-2">
-      <div className="flex items-center gap-1.5 micro-caption text-cm-faint"><Icon aria-hidden="true" className="h-3 w-3" />{label}</div>
-      <div className="mt-0.5 font-mono text-sm tabular-nums text-cm-text">{value}</div>
-    </div>
-  );
-}
 
 const NO_ROWS: SetTrackRow[] = [];
 
@@ -158,7 +139,6 @@ export default function SetBuilder() {
   const [gigPrep, setGigPrep] = useState(false);
   const [query, setQuery] = useState("");
   const [selection, setSelection] = useState<{ trackId: number; source: "candidate" | "set"; setId: number | null } | null>(null);
-  const [keyWheelSource, setKeyWheelSource] = useState<KeyWheelSource>("last");
   const [recommendationSource, setRecommendationSource] = useState<KeyWheelSource>("last");
   const [fetchedPlayingTrack, setFetchedPlayingTrack] = useState<Track | null>(null);
 
@@ -213,7 +193,6 @@ export default function SetBuilder() {
   const [setClocks] = usePref("setClocks");
   const clockPlan = planFor(setClocks, loadedSetId === setId ? setId : null);
   const clockRows = loadedSetId === setId ? rows : NO_ROWS;
-  const clock = clockPlan ? setClock(clockRows.map(row => row.track.duration), clockPlan) : null;
   const clockDrift = useSetClockDrift(clockRows, clockPlan);
   const previewPress = useRef(createSecondPress());
   const mixPress = useRef(createSecondPress());
@@ -778,16 +757,6 @@ export default function SetBuilder() {
   }, [setFocus]);
 
   // ---- derived (cheap, in-memory) ------------------------------------------
-  const { counts: keyCounts, distinct: keyCount } = setKeyStats(setTracks);
-  const wheelKeys: Record<KeyWheelSource, string | null> = {
-    playing: playingTrackId === null ? null : canonicalCamelot(playingTrack),
-    selection: canonicalCamelot(selectedTrack),
-    last: canonicalCamelot(lastTrack),
-  };
-  const activeWheelSource = resolveKeyWheelSource(keyWheelSource, wheelKeys);
-  const wheelTrack = activeWheelSource === "playing" ? playingTrack
-    : activeWheelSource === "selection" ? selectedTrack : lastTrack;
-  const bpmRange = formatSetBpmRange(analysis?.bpm_curve ?? []);
   // The editor's pair: rendered only while that pair and its transition row are loaded.
   const editorPair = (() => {
     if (dialog?.kind !== "transition" || setId === null || loadedSetId !== setId) return null;
@@ -1041,66 +1010,8 @@ export default function SetBuilder() {
           </div>
           </ActionContextMenu>
           <aside data-rail-cards className="scroll-fade-y min-h-0 flex-1 space-y-3 overflow-y-auto">
-          <SetStoryPanel setId={loadedSetId} refreshKey={analysis} />
-          {/* set energy curve */}
-          <GlassPanel className="p-4">
-            <SectionHeader>{setCurveCopy(libraryProfile).heading}</SectionHeader>
-            {analysis ? (
-              <div className="space-y-3">
-                {/* DJ: the curves plot bands (1–5), and the energy line breaks where the style moves more than one rung. Therapy: the raw values, and valence in darkness' place. */}
-                {libraryProfile === "dj" ? (
-                  <Curve values={analysis.energy_curve.map(value => bandOf("energy", value))} min={1} max={5} breaks={analysis.style_breaks}
-                    color="var(--color-cm-chartreuse)" height={64} />
-                ) : (
-                  <Curve values={analysis.energy_curve} min={0} max={10} color="var(--color-cm-chartreuse)" height={64} />
-                )}
-                {libraryProfile === "dj" && (analysis.style_breaks?.length ?? 0) > 0 && (
-                  <p className="text-2xs text-cm-faint">Η γραμμή σπάει όπου το είδος αλλάζει πάνω από ένα σκαλί: η ενέργεια βαθμολογείται μέσα στο είδος κάθε κομματιού.</p>
-                )}
-                <div className="grid grid-cols-2 gap-3">
-                  <Curve label="BPM" values={analysis.bpm_curve} color="var(--color-cm-blue)" height={28} />
-                  {libraryProfile === "dj" ? (
-                    <Curve label="Σκοτεινότητα" values={analysis.darkness_curve.map(value => bandOf("darkness", value))} min={1} max={5} color="var(--color-cm-violet)" height={28} />
-                  ) : (
-                    <Curve label={setCurveCopy(libraryProfile).second.label} values={secondCurve(analysis, libraryProfile)} min={0} max={10} color="var(--color-cm-violet)" height={28} />
-                  )}
-                </div>
-              </div>
-            ) : (
-              <div className="text-xs text-cm-faint">Διάλεξε set για να δεις ανάλυση.</div>
-            )}
-          </GlassPanel>
-
-          {/* set stats */}
-          {analysis && (
-            <GlassPanel className="p-4">
-              <SectionHeader>Στατιστικά set</SectionHeader>
-              <div className="grid grid-cols-2 gap-2.5">
-                <Stat icon={Clock} label="Διάρκεια" value={formatSetDuration(analysis.total_duration)} />
-                <Stat icon={ListMusic} label="Tracks" value={analysis.track_count} />
-                <Stat icon={Gauge} label="BPM" value={bpmRange} />
-                <Stat icon={KeyRound} label="Keys" value={keyCount} />
-              </div>
-
-              <SetKeyPath key={setId} rows={rows} disabled={savingOrder}
-                onJump={jumpToRow} />
-
-              <RepeatedArtists artists={analysis.repeated_artists} />
-
-              {libraryProfile === "dj" && <SetChecks analysis={analysis} rows={rows} onJump={jumpToRow} />}
-
-              {analysis.not_approved.length > 0 && (
-                <div className="mt-3 text-2xs text-cm-faint">
-                  {analysis.not_approved.length} χωρίς ανθρώπινη έγκριση
-                </div>
-              )}
-            </GlassPanel>
-          )}
-
-          {setId !== null && (
-            <SetClockPanel key={setId} plan={clockPlan} clock={clock} disabled={loadedSetId !== setId}
-              onChange={next => setPref("setClocks", withPlan(getPref("setClocks"), setId, next))} />
-          )}
+          <SetInfoCards setId={setId} loadedSetId={loadedSetId} rows={rows} analysis={analysis} libraryProfile={libraryProfile}
+            savingOrder={savingOrder} jumpToRow={jumpToRow} clockPlan={clockPlan} />
 
           {/* recommended next */}
           <GlassPanel className="p-4">
@@ -1160,31 +1071,7 @@ export default function SetBuilder() {
             )}
           </GlassPanel>
 
-          {/* key compatibility */}
-          <GlassPanel className="p-4">
-            <SectionHeader>Συμβατότητα key</SectionHeader>
-            <KeyWheelSourceControl value={activeWheelSource} keys={wheelKeys} onChange={setKeyWheelSource}
-              unavailable={{
-                playing: playingTrackId === null ? "Δεν παίζει κομμάτι" : !playingTrack ? "Το κομμάτι δεν είναι διαθέσιμο" : "Χωρίς αναγνωρισμένο key",
-                selection: selectedTrack ? "Χωρίς αναγνωρισμένο key" : "Επίλεξε κομμάτι",
-                last: lastTrack ? "Χωρίς αναγνωρισμένο key" : "Το set είναι άδειο",
-              }} />
-            {activeWheelSource || setTracks.length > 0 ? (
-              <div className="mt-3 flex flex-col items-center gap-2">
-                <KeyWheel counts={keyCounts} selected={activeWheelSource ? wheelKeys[activeWheelSource] : null} size={236} />
-                <div aria-live="polite" className="w-full text-center text-2xs text-cm-muted">
-                  {activeWheelSource ? <>
-                    <div className="truncate" title={wheelTrack?.title || wheelTrack?.file_name}>
-                      {KEY_WHEEL_SOURCE_LABELS[activeWheelSource]}: {wheelTrack?.title || wheelTrack?.file_name}
-                    </div>
-                    <span className="font-mono text-cm-cyan">{wheelKeys[activeWheelSource]}</span> — τα τονισμένα ταιριάζουν αρμονικά
-                  </> : "Επίλεξε κομμάτι με αναγνωρισμένο key για να δεις συμβατότητα."}
-                </div>
-              </div>
-            ) : (
-              <div aria-live="polite" className="mt-3 text-xs text-cm-faint">Πρόσθεσε, επίλεξε ή παίξε κομμάτι με αναγνωρισμένο key για να δεις το wheel.</div>
-            )}
-          </GlassPanel>
+          <SetKeyWheelCard setTracks={setTracks} playingTrackId={playingTrackId} playingTrack={playingTrack} selectedTrack={selectedTrack} />
         </aside>
         </div>
         </PageRail>

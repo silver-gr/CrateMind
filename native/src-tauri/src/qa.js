@@ -192,13 +192,29 @@
         return {visible_artist_ids:[71002,71003],legacy_hidden:true,single_genres:true,sources_collapsed:true,comparison_hidden:true,confirmed:sealed.review.state,confirmation_clicked:clicked,numeric_profile_preserved:true};
       }finally{await navigate('/library')}
     });
+    // «Νέο set» is the first entry of the Library's set select (since 2026-12-10; no separate button). The select opens on
+    // a press, which also opens the tools bar it stands in (a child with aria-expanded=true); Radix picks an option on a
+    // click with no press before it. Without the option in 2 s, the «Sets» tab's «…» (always mounted) has the same entry.
+    const pressOpen=node=>node.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true,pointerType:'mouse',button:0}));
+    const openLibraryNewSet=async()=>{
+      const select=()=>document.querySelector('#library-active-set');
+      const option=()=>Array.from(document.querySelectorAll('[role="option"]')).find(node=>node.textContent.trim()==='Νέο set');
+      try{await wait(()=>select(),5000)}catch{throw Error('Library set select did not render')}
+      pressOpen(select());
+      try{await wait(()=>option(),2000);option().click();return}catch{}
+      const trigger=()=>document.querySelector('button[aria-label="Ενέργειες set"]');
+      const item=()=>Array.from(document.querySelectorAll('[role="menuitem"]')).find(node=>node.textContent.trim()==='Νέο set');
+      document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+      try{await wait(()=>trigger(),2000)}catch{throw Error('Library has neither the set select option nor the set actions button')}
+      pressOpen(trigger());
+      try{await wait(()=>item(),2000)}catch{throw Error('Library New set entry did not appear')}
+      item().click();
+    };
     await probe('library_new_set_dialog',async()=>{
       await navigate('/library');
-      await wait(()=>Array.from(document.querySelectorAll('button')).some(node=>node.textContent.trim()==='Νέο set'));
       const response=await fetch('/api/sets');if(!response.ok)throw await failure('Sets before Library dialog',response);
       const before=await response.json();
-      const action=Array.from(document.querySelectorAll('button')).find(node=>node.textContent.trim()==='Νέο set');
-      action.click();
+      await openLibraryNewSet();
       await wait(()=>document.querySelector('[role="dialog"] input[required]'),2000);
       const dialog=document.querySelector('[role="dialog"]');
       if(!dialog.textContent.includes('Νέο set'))throw Error('Library did not open the New set dialog');
@@ -218,7 +234,7 @@
       const beforeResponse=await fetch('/api/sets');if(!beforeResponse.ok)throw await failure('Sets before fixture creation',beforeResponse);
       const before=await beforeResponse.json();
       const title='Native QA set '+Date.now();
-      Array.from(document.querySelectorAll('button')).find(node=>node.textContent.trim()==='Νέο set').click();
+      await openLibraryNewSet();
       await wait(()=>document.querySelector('[role="dialog"] input[required]'),2000);
       const dialog=document.querySelector('[role="dialog"]');
       const input=dialog.querySelector('input[required]');

@@ -21,7 +21,11 @@ describe("right panels are their cards", () => {
     expect(library).toContain('wide ? "min-h-0 flex-1 overflow-y-auto" : "p-4"');
     expect(library).not.toContain("border-l bg-cm-bg/30");
     // What is not a card by itself gets one, or it would lie on the app's background.
-    expect(library.match(/<GlassPanel className="p-3">\s*<Library(Crates|Sets)/g)).toHaveLength(2);
+    expect(library.match(/<GlassPanel className="p-3">\s*<LibraryCrates/g)).toHaveLength(1);
+    // The «Sets» tab is the active set's panel, which is its own cards (a head card, then Set Builder's cards).
+    expect(library).toMatch(/<TabsContent value="sets"[^>]*>\s*\{\/\*[^*]*\*\/\}\s*<ActiveSetPanel/);
+    expect(library).not.toMatch(/<GlassPanel className="p-3">\s*<ActiveSetPanel/);
+    expect(read("../components/library/ActiveSetPanel.tsx")).toContain('<div className="glass-strong rounded-2xl p-3" data-active-set-head>');
   });
 
   test("Set Builder's «Επιλεγμένο set»: the set picker is a card, the rest scroll edge to edge", () => {

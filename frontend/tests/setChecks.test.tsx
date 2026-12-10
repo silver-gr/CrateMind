@@ -83,7 +83,7 @@ describe("SetChecks", () => {
   });
 
   test("Set Builder shows it in the DJ profile only, and lands every jump the same way", () => {
-    const page = readFileSync(new URL("../src/pages/SetBuilder.tsx", import.meta.url), "utf8");
+    const page = readFileSync(new URL("../src/components/SetInfoCards.tsx", import.meta.url), "utf8");
     expect(page).toContain('{libraryProfile === "dj" && <SetChecks analysis={analysis} rows={rows} onJump={jumpToRow} />}');
     expect(page.match(/onJump=\{jumpToRow\}/g)).toHaveLength(2);
     expect(page.indexOf("<RepeatedArtists")).toBeLessThan(page.indexOf("<SetChecks"));
