@@ -220,9 +220,9 @@ describe("TrackTable while a search runs", () => {
   });
 });
 
-test("column heads: an icon before the name for the ratings and the structure, the icon alone for duration and plays, the name alone elsewhere", async () => {
+test("column heads: an icon before the name for the ratings and the waveform, the icon alone for duration and plays, the name alone elsewhere", async () => {
   const table = await import("../src/components/TrackTable");
-  expect(Object.keys(table.HEAD_ICON_NAMED).sort()).toEqual(["darkness", "energy", "melody", "structure"]);
+  expect(Object.keys(table.HEAD_ICON_NAMED).sort()).toEqual(["darkness", "energy", "melody", "wave"]);
   // The only icon-only heads (the owner, 2026-12-04: "only exceptions").
   expect(Object.keys(table.HEAD_ICON_ALONE).sort()).toEqual(["duration", "plays"]);
   // No icon for the key, the dates, LUFS, BPM, the role or the status.
@@ -281,23 +281,34 @@ test("the role cell is Set Builder's outlined chip with its icon, right after th
   expect(sets).toContain("<StatusBadge status={row.profile?.personal_status} solid />");
 });
 
-test("«Κυματομορφή»: a row with a stored strip draws it in its own cell, only while the column is shown", async () => {
+test("«Κυματομορφή»: a row with a stored strip draws it in its own cell, shown by default and gone when hidden", async () => {
   const { api } = await import("../src/lib/api");
   const { clearWaveStrips, requestWaveStrips } = await import("../src/lib/waveStripStore");
+  const { clearStructureCache, requestStructureSummaries } = await import("../src/lib/trackStructureStore");
   const strips = spyOn(api, "getWaveformStrips").mockImplementation(async (ids: number[]) =>
     Object.fromEntries(ids.map(id => [String(id), { duration: 90, strip: btoa(String.fromCharCode(200, 7, 100, 95)) }])));
+  // The cell draws once both the strip and the structure are known (here: the track has none).
+  const structures = spyOn(api, "getTrackStructures").mockImplementation(async () => ({}));
   try {
     requestWaveStrips([fixture.id]);
+    requestStructureSummaries([fixture.id]);
     await new Promise(resolve => setTimeout(resolve, 120));
-    const hidden = render({ compact: false, play: false, add: false });
+    const hidden = render({ compact: false, play: false, add: false, visibility: { wave: false } });
     expect(hidden).not.toContain("data-wave-cell");
     virtualizerSpy?.mockRestore(); storageSpy?.mockRestore();
-    const shown = render({ compact: false, play: false, add: false, visibility: { wave: true } });
+    const shown = render({ compact: false, play: false, add: false });
     expect(shown).toContain("data-wave-cell");
     expect(shown).toContain('aria-label="Κυματομορφή, 1:30"');
     expect(shown).toContain("Κυματομορφή");   // the head
+    // The hairline after «Track» stands on the track's own head and cell; the status no longer carries one.
+    expect(shown).toContain('class="px-3 micro-caption text-cm-faint relative h-full min-w-0 flex items-center justify-start text-left border-r border-cm-contrast/8"');
+    expect(shown).toContain('class="flex min-w-0 items-center gap-2.5 px-3 border-r border-cm-contrast/8"');
+    expect(shown).toContain('<div role="cell" class="flex h-full min-w-0 items-center justify-center px-1.5"><');
+    expect(shown).not.toContain('items-center justify-center px-1.5 border-l');
   } finally {
     strips.mockRestore();
+    structures.mockRestore();
     clearWaveStrips();
+    clearStructureCache();
   }
 });

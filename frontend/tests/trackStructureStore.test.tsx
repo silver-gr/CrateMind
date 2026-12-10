@@ -1,9 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { renderToString } from "react-dom/server";
 import { api } from "../src/lib/api";
-import { clearStructureCache, peekTrackStructure, requestStructureSummaries, useStructureSummaries, useTrackStructure, useTrackStructureState } from "../src/lib/trackStructureStore";
-import { StructureStrip } from "../src/components/StructureStrip";
-import { TooltipProvider } from "../src/components/ui/tooltip";
+import { clearStructureCache, peekTrackStructure, requestStructureSummaries, useStructureSummary, useTrackStructure, useTrackStructureState } from "../src/lib/trackStructureStore";
 import type { StructureSection, StructureSummary, TrackStructure } from "../src/lib/trackStructure";
 
 const sections: StructureSection[] = [{ start_s: 0.2, beats: 128, bass: false, level: 0.3 }, { start_s: 51.4, beats: 256, bass: true, level: 1 }];
@@ -11,9 +9,13 @@ const original = api.getTrackStructures;
 const settle = () => new Promise(resolve => setTimeout(resolve, 120));
 afterEach(() => { api.getTrackStructures = original; clearStructureCache(); });
 
+// One row's entry, as the Library's «Κυματομορφή» cell reads it (effects do not run under renderToString, so nothing is asked).
+function Row({ id }: { id: number }) {
+  const summary = useStructureSummary(id);
+  return <i>{summary === undefined ? "?" : summary ? "yes" : "none"}</i>;
+}
 function Probe({ ids }: { ids: number[] }) {
-  const map = useStructureSummaries(ids, false);
-  return <span>{ids.map(id => (map.has(id) ? (map.get(id) ? "yes" : "none") : "?")).join(",")}</span>;
+  return <span>{ids.map(id => <Row key={id} id={id} />)}</span>;
 }
 
 describe("structure summaries for the rows on screen", () => {
@@ -24,7 +26,7 @@ describe("structure summaries for the rows on screen", () => {
     requestStructureSummaries([2, 3]);
     await settle();
     expect(calls).toEqual([[1, 2, 3]]);
-    expect(renderToString(<Probe ids={[1, 2, 4]} />)).toContain("yes,none,?");     // 2 has no structure; 4 was never asked
+    expect(renderToString(<Probe ids={[1, 2, 4]} />)).toContain("<i>yes</i><i>none</i><i>?</i>");     // 2 has no structure; 4 was never asked
     requestStructureSummaries([1, 2, 3]);
     await settle();
     expect(calls.length).toBe(1);
@@ -83,14 +85,5 @@ describe("a full structure outside React", () => {
     expect(renderToString(<State id={5} />)).toContain("yes");
     expect(renderToString(<State id={6} />)).toContain("none");
     expect(renderToString(<One id={5} />)).toContain("yes");
-  });
-});
-
-describe("the structure strip of a list row", () => {
-  test("one block per part, tall where the bass plays, and the summary as its label", () => {
-    const html = renderToString(<TooltipProvider><StructureStrip sections={sections} duration={160} /></TooltipProvider>);
-    expect(html).toContain('aria-label="Δομή: Εισαγωγή 32 bars · πρώτο μπάσο 0:51 · 0 breaks"');
-    expect(html.match(/h-\[3px\]/g)?.length).toBe(1);
-    expect(html.match(/h-full bg-cm-text\/40/g)?.length).toBe(1);
   });
 });

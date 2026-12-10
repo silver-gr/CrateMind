@@ -216,10 +216,10 @@ describe("column header menu", () => {
     ]);
   });
 
-  test("«Track» cannot be hidden; a `sort:` token hides the sort; «Δομή» has no sort", () => {
+  test("«Track» cannot be hidden; a `sort:` token hides the sort; «Κυματομορφή» has no sort", () => {
     expect(labels(columnMenuEntries("track", ctx()))).not.toContain("Απόκρυψη στήλης");
     expect(labels(columnMenuEntries("bpm", ctx({ setSort: undefined })))).not.toContain("Ταξινόμηση");
-    expect(labels(columnMenuEntries("structure", ctx()))).not.toContain("Ταξινόμηση");
+    expect(labels(columnMenuEntries("wave", ctx()))).not.toContain("Ταξινόμηση");
     const columns = sub(columnMenuEntries("bpm", ctx()), "Στήλες");
     expect(columns).toHaveLength(LIBRARY_COLUMNS.length);
     expect(disabled(columns[0])).toBe(true);
