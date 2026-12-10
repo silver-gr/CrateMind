@@ -216,8 +216,9 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
     if (saving || !dirty) return !dirty;
     setSaving(true);
     try {
-      const row = await api.saveSetTransition(setId, savePayload(state));
-      dispatch({ type: "saved", row });
+      const body = savePayload(state);
+      const row = await api.saveSetTransition(setId, body);
+      dispatch({ type: "saved", row, sent: body });
       toast.success(MIX_COPY.saved);
       announceSaved(row);
       return true;
@@ -248,6 +249,7 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
   };
   const requestClose = () => {
     if (!dirty) { onClose(); return; }
+    if (confirmClose) return; // the card is already open: keep the control it will hand the focus back to
     const at = document.activeElement;
     returnFocus.current = at instanceof HTMLElement && contentRef.current?.contains(at) ? at : null;
     setConfirmClose(true);
@@ -339,7 +341,7 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
         showCloseButton={false}
         onOpenAutoFocus={focusPresets}
         onKeyDown={onKeyDown}
-        onEscapeKeyDown={e => { if (confirmClose) { e.preventDefault(); keepEditing(); } }}
+        onEscapeKeyDown={e => { if (confirmClose) { e.preventDefault(); if (!saving) keepEditing(); } }}
         // A toast over the editor is closed or acted on, never a press outside it: without this a press on a toast (a
         // swipe to dismiss it, a misclick) would close a clean editor or raise the unsaved-changes card.
         onInteractOutside={e => { const at = e.target; if (at instanceof Element && at.closest("[data-sonner-toaster]")) e.preventDefault(); }}
@@ -461,6 +463,15 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
         {confirmClose && (
           <div className="absolute inset-0 z-20 grid place-items-center p-4">
             <div role="alertdialog" aria-labelledby={confirmTitle} aria-describedby={confirmText}
+              onKeyDown={e => {
+                // The dialog's Tab loop counts the inert editor's buttons, so its wrap goes nowhere: loop the card's own.
+                if (e.key !== "Tab" || e.altKey || e.ctrlKey || e.metaKey) return;
+                const buttons = [...e.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
+                const first = buttons[0], last = buttons[buttons.length - 1];
+                if (!first || !last) return;
+                if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); e.stopPropagation(); first.focus(); }
+                else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); e.stopPropagation(); last.focus(); }
+              }}
               className="w-full max-w-xl rounded-xl border border-cm-amber/35 bg-cm-panel-2 p-5 shadow-cm-3">
               <div className="flex items-start gap-3">
                 <div className="grid size-9 shrink-0 place-items-center rounded-full bg-cm-amber/15 text-cm-amber">

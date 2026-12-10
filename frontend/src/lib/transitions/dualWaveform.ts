@@ -49,8 +49,9 @@ export interface WheelGesture { at: number; travel: number }
 
 /**
  * The decks' knobs' wheel rule, pure: an event more than `gapMs` after the previous one starts a gesture and steps by
- * its sign at once; within a gesture the travel adds up and steps once per `stepPx`, keeping the remainder. `px` 0 is
- * no event (the gesture is left as it was). Returns the step: 1 (more bars), -1 or 0.
+ * its sign at once; within a gesture the travel adds up and steps once per `stepPx`, at most one step per event, keeping
+ * a remainder under one step (so a reversed event never steps the old way). `px` 0 is no event (the gesture is left as
+ * it was). Returns the step: 1 (more bars), -1 or 0.
  */
 export function wheelGate(g: WheelGesture, px: number, t: number, gapMs: number, stepPx: number): -1 | 0 | 1 {
   if (!px) return 0;
@@ -63,7 +64,7 @@ export function wheelGate(g: WheelGesture, px: number, t: number, gapMs: number,
   g.travel += px;
   if (Math.abs(g.travel) < stepPx) return 0;
   const dir = g.travel > 0 ? 1 : -1;
-  g.travel -= dir * stepPx;
+  g.travel %= stepPx;
   return dir;
 }
 
