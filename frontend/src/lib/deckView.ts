@@ -11,23 +11,25 @@ export const DECK_BAR_HEIGHT = 60;
 export const DECK_BAR_COMPACT_HEIGHT = 34;
 /** The top bar over the window's first 40 px, in every host. */
 export const TOP_BAR_HEIGHT = 40;
+/** «Γραμμή φράσεων»: the row of phrase blocks under each deck's seek overview (lib/phraseBlocks.ts), in modes full and headers. */
+export const PHRASE_BLOCKS_HEIGHT = 16;
 /** The routed page always keeps at least this much height. */
 export const MAIN_MIN_HEIGHT = 240;
 
 /** "full": both lanes and the facts row. "headers": the facts row alone. "compact": its numbers alone. */
 export type DeckViewMode = "full" | "headers" | "compact" | "hidden";
 
-/** Both lanes stacked edge to edge plus the facts row; headers-only keeps just the row. */
-export function deckViewHeight(mode: DeckViewMode, waveHeight: number): number {
+/** Both lanes stacked edge to edge plus the facts row; headers-only keeps just the row. `blocks`: the phrase block row under it (not in compact). */
+export function deckViewHeight(mode: DeckViewMode, waveHeight: number, blocks = false): number {
   if (mode === "hidden") return 0;
   if (mode === "compact") return DECK_BAR_COMPACT_HEIGHT;
-  return DECK_BAR_HEIGHT + (mode === "full" ? 2 * waveHeight : 0);
+  return DECK_BAR_HEIGHT + (mode === "full" ? 2 * waveHeight : 0) + (blocks ? PHRASE_BLOCKS_HEIGHT : 0);
 }
 
 /** Full panel if it fits between the top bar and the dock, else the facts row only, else its numbers only, else hidden. */
-export function deckViewMode(windowHeight: number, dockHeight: number, waveHeight: number, chrome = TOP_BAR_HEIGHT): DeckViewMode {
+export function deckViewMode(windowHeight: number, dockHeight: number, waveHeight: number, chrome = TOP_BAR_HEIGHT, blocks = false): DeckViewMode {
   const room = windowHeight - dockHeight - chrome - MAIN_MIN_HEIGHT;
-  return (["full", "headers", "compact"] as const).find(mode => room >= deckViewHeight(mode, waveHeight)) ?? "hidden";
+  return (["full", "headers", "compact"] as const).find(mode => room >= deckViewHeight(mode, waveHeight, blocks)) ?? "hidden";
 }
 
 /**
@@ -35,8 +37,8 @@ export function deckViewMode(windowHeight: number, dockHeight: number, waveHeigh
  * default never folds the lanes away in a window that still has room for smaller ones. Below that it stays the wanted height,
  * and `deckViewMode` then folds the panel as before.
  */
-export function fittedWaveHeight(windowHeight: number, dockHeight: number, wanted: number, chrome = TOP_BAR_HEIGHT): number {
-  const room = Math.floor((windowHeight - dockHeight - chrome - MAIN_MIN_HEIGHT - DECK_BAR_HEIGHT) / 2);
+export function fittedWaveHeight(windowHeight: number, dockHeight: number, wanted: number, chrome = TOP_BAR_HEIGHT, blocks = false): number {
+  const room = Math.floor((windowHeight - dockHeight - chrome - MAIN_MIN_HEIGHT - deckViewHeight("headers", 0, blocks)) / 2);
   return room >= wanted || room < WAVE_MIN_HEIGHT ? wanted : room;
 }
 

@@ -8,7 +8,7 @@ import { Switch } from "./ui/switch";
 import { RotateCcw, SlidersHorizontal } from "../lib/icons";
 import { usePref } from "../lib/prefs";
 import { clampZoom, sliderToZoom, zoomText, zoomToSlider, ZOOM_DEFAULT_BARS } from "../lib/deckScroll";
-import { SECTION_COLOURS_HELP, SECTION_COLOURS_LABEL } from "../lib/sectionSpans";
+import { SECTION_COLOURS_LABEL, SECTION_COLOURS_SHORT } from "../lib/sectionSpans";
 import { cn } from "../lib/cn";
 
 type PlayheadPlace = "center" | "third" | "quarter";
@@ -17,17 +17,22 @@ const PLAYHEAD_PLACES = [
   { value: "third" as const, label: "Στο 1/3" },
   { value: "quarter" as const, label: "Στο 1/4" },
 ];
+const LANE_COLOURS = [{ value: "frequency" as const, label: "Συχνότητες" }, { value: "sections" as const, label: "Μέρη" }];
+const BAR_NUMBERS = [{ value: "phrase" as const, label: "Ανά φράση" }, { value: "continuous" as const, label: "Συνεχής" }];
 
 /**
  * «Ρυθμίσεις κυματομορφών»: the third small button of the facts row's centre cell (mode "full" only), a popover with the
- * lanes' view options. Both decks' lanes read the same preferences. It always opens downwards: the facts row is under
- * the lanes in both panel positions, so the popover opens away from them.
+ * lanes' view options. Both decks' lanes read the same preferences. It opens downwards, away from the lanes, where it
+ * fits; with the panel at the bottom its five rows do not fit over the dock, and it opens upwards over the lanes.
+ * The overview's choices are in Settings only.
  */
 export function WaveViewMenu({ tipSide, buttonClass }: { tipSide: "top" | "bottom"; buttonClass: string }) {
   const [open, setOpen] = useState(false);
   const [zoomBars, setZoomBars] = usePref("waveformZoomBars");
   const [playheadPref, setPlayhead] = usePref("waveformPlayhead");
   const [sections, setSections] = usePref("waveformSections");
+  const [laneColor, setLaneColor] = usePref("laneColor");
+  const [laneBarNumbers, setLaneBarNumbers] = usePref("laneBarNumbers");
   const id = useId();
   const playhead: PlayheadPlace = playheadPref === "third" || playheadPref === "quarter" ? playheadPref : "center";
   return (
@@ -57,6 +62,16 @@ export function WaveViewMenu({ tipSide, buttonClass }: { tipSide: "top" | "botto
           <ChoiceSwitch size="xs" ariaLabel="Θέση playhead" value={playhead} onChange={setPlayhead} options={PLAYHEAD_PLACES} />
           <p className="text-2xs text-cm-muted">Πιο αριστερά βλέπεις περισσότερα από όσα έρχονται.</p>
         </div>
+        <div className="space-y-1.5">
+          <div className="micro-caption text-cm-faint">Χρώμα</div>
+          <ChoiceSwitch size="xs" ariaLabel="Χρώμα στις μεγάλες κυματομορφές" value={laneColor === "sections" ? "sections" : "frequency"} onChange={setLaneColor} options={LANE_COLOURS} />
+          <p className="text-2xs text-cm-muted">Με τα μέρη, οι κυματομορφές δεν ακολουθούν το EQ.</p>
+        </div>
+        <div className="space-y-1.5">
+          <div className="micro-caption text-cm-faint">Αρίθμηση bars</div>
+          <ChoiceSwitch size="xs" ariaLabel="Αρίθμηση bars" value={laneBarNumbers === "continuous" ? "continuous" : "phrase"} onChange={setLaneBarNumbers} options={BAR_NUMBERS} />
+          <p className="text-2xs text-cm-muted">Ανά φράση: 1 στην αρχή κάθε φράσης, αρνητικά πριν από το πρώτο bar.</p>
+        </div>
         {/* The switch and its label on one centred row, the help under the label (the owner, 2026-12-10: the switch sat
             about 3 px above the label's line). */}
         <div>
@@ -64,7 +79,7 @@ export function WaveViewMenu({ tipSide, buttonClass }: { tipSide: "top" | "botto
             <Switch id={id} size="sm" checked={sections} onCheckedChange={setSections} aria-label={SECTION_COLOURS_LABEL} />
             <label htmlFor={id} className="min-w-0 cursor-pointer text-ui leading-5 font-medium text-cm-text">{SECTION_COLOURS_LABEL}</label>
           </div>
-          <p className="mt-0.5 pl-[34px] text-2xs text-cm-muted">{SECTION_COLOURS_HELP}</p>
+          <p className="mt-0.5 pl-[34px] text-2xs text-cm-muted">{SECTION_COLOURS_SHORT}</p>
         </div>
       </PopoverContent>
     </Popover>

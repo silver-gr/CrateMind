@@ -74,7 +74,7 @@ describe("the texts", () => {
     "Τονικότητα", "Sync φράσης", "Μετρητής φράσεων", "Βοηθός σημείου μίξης", "Ενέργειες στο τέλος του μέρους", "Mixer",
     "Ρυθμίσεις κυματομορφών", "Shepard Tone", "Elastic Echo", "Now playing για streams", "Έξοδος OSC",
     "Επαλήθευση", "Απλή αναπαραγωγή", "Τέλος set", "στην ώρα", "Κατάλαβα:", "Σκοτεινότητα", "Track", "Οπτικά", "Σύστημα",
-    "πίσω", "μπροστά",
+    "πίσω", "μπροστά", "Επισήμανση μερών",
   ];
   // Quoted in a body but not a control's label: an example, a typed command, a shown value.
   const NOT_CONTROLS = [

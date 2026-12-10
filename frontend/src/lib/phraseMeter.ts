@@ -13,9 +13,9 @@ import type { DeckTransport } from "./mix/deckTransport";
 export const PHRASE_METER_HEIGHT = 30;
 
 /** Whether the row fits: only with the lanes or their headers shown, and only when the page keeps its least height. */
-export function phraseMeterFits(windowHeight: number, dockHeight: number, mode: DeckViewMode, laneHeight: number): boolean {
+export function phraseMeterFits(windowHeight: number, dockHeight: number, mode: DeckViewMode, laneHeight: number, blocks = false): boolean {
   return (mode === "full" || mode === "headers")
-    && windowHeight - dockHeight - TOP_BAR_HEIGHT - MAIN_MIN_HEIGHT - deckViewHeight(mode, laneHeight) >= PHRASE_METER_HEIGHT;
+    && windowHeight - dockHeight - TOP_BAR_HEIGHT - MAIN_MIN_HEIGHT - deckViewHeight(mode, laneHeight, blocks) >= PHRASE_METER_HEIGHT;
 }
 
 export const PHRASE_METER_LABEL = "Μετρητής φράσεων";

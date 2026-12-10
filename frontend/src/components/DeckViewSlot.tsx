@@ -43,6 +43,9 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
   const [strongGrid, setStrongGrid] = usePref("waveformStrongGrid");
   const [quantize, setQuantize] = usePref("quantize");
   const [playhead] = usePref("waveformPlayhead");
+  // «Γραμμή φράσεων»: 16 px under each deck's seek overview, in modes full and headers.
+  const [blocksOn] = usePref("overviewBlocks");
+  const blocks = blocksOn === true;
   const [windowHeight, setWindowHeight] = useState(() => window.innerHeight);
   useEffect(() => {
     const onResize = () => setWindowHeight(window.innerHeight);
@@ -55,16 +58,16 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
   const factsA = useCallback((el: HTMLElement | null) => setDeckView({ factsA: el }), []);
   const factsB = useCallback((el: HTMLElement | null) => setDeckView({ factsB: el }), []);
   // A short window shows smaller lanes than the stored height before it folds them away.
-  const laneHeight = fittedWaveHeight(windowHeight, dockHeight, wave.size);
-  const fit = deckViewMode(windowHeight, dockHeight, laneHeight);
+  const laneHeight = fittedWaveHeight(windowHeight, dockHeight, wave.size, TOP_BAR_HEIGHT, blocks);
+  const fit = deckViewMode(windowHeight, dockHeight, laneHeight, TOP_BAR_HEIGHT, blocks);
   const mode = collapsed && fit === "full" ? "headers" : fit;
   // «Προτάσεις επόμενου track στα decks»: a row under the facts row, only where the page keeps its height with it (never from the lanes).
   const [nextUpOn] = usePref("deckNextUp");
   // «Μετρητής φράσεων»: its row stands first under the facts row; next-up then needs room for both.
   const [meterOn] = usePref("phraseMeter");
-  const meter = meterOn && phraseMeterFits(windowHeight, dockHeight, mode, laneHeight);
-  const nextUp = nextUpOn && nextUpFits(windowHeight, dockHeight, mode, laneHeight, TOP_BAR_HEIGHT + (meter ? PHRASE_METER_HEIGHT : 0));
-  const height = deckViewHeight(mode, laneHeight) + (nextUp ? NEXT_UP_HEIGHT : 0) + (meter ? PHRASE_METER_HEIGHT : 0);
+  const meter = meterOn && phraseMeterFits(windowHeight, dockHeight, mode, laneHeight, blocks);
+  const nextUp = nextUpOn && nextUpFits(windowHeight, dockHeight, mode, laneHeight, TOP_BAR_HEIGHT + (meter ? PHRASE_METER_HEIGHT : 0), blocks);
+  const height = deckViewHeight(mode, laneHeight, blocks) + (nextUp ? NEXT_UP_HEIGHT : 0) + (meter ? PHRASE_METER_HEIGHT : 0);
   useEffect(() => { onHeight(height); }, [height, onHeight]);
   useEffect(() => { setDeckView({ mode }); }, [mode]);
   // Only the mode here: when «deckViewPosition» changes, this (old) panel's cleanup runs after the new panel's ref callbacks,

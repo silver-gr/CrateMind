@@ -31,7 +31,7 @@ describe("bars to the next part", () => {
   test("counts bar lines to the next section and names it as the app does", () => {
     expect(nextPart(grid, sections, 0, duration)).toEqual({ bars: 16, to: "Κύριο μέρος" });
     expect(nextPart(grid, sections, 32.5 * bar, duration)).toEqual({ bars: 16, to: "Break" });
-    expect(nextPart(grid, sections, 63.9 * bar, duration)).toEqual({ bars: 1, to: "Κύριο μέρος" });
+    expect(nextPart(grid, sections, 63.9 * bar, duration)).toEqual({ bars: 1, to: "Drop" });
     expect(nextPart(grid, sections, 70 * bar, duration)).toEqual({ bars: 26, to: "Κλείσιμο" });
   });
   test("a build-up is named, and the main part after it is the «Drop»", () => {

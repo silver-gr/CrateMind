@@ -189,7 +189,7 @@ describe("where it stands", () => {
     expect(DEFAULT_PREFS.deckNextUp).toBe(false);
     const slot = read("../src/components/DeckViewSlot.tsx");
     expect(slot).toContain('const nextUp = nextUpOn && nextUpFits(');
-    expect(slot).toContain("deckViewHeight(mode, laneHeight) + (nextUp ? NEXT_UP_HEIGHT : 0)");
+    expect(slot).toContain("deckViewHeight(mode, laneHeight, blocks) + (nextUp ? NEXT_UP_HEIGHT : 0)");
     expect(slot).toContain("{nextUp && <NextUpStrip />}");
     // The strip is the only place that asks, and only DeckViewSlot mounts it: off, nothing is rendered or requested.
     const users = ["DeckDock", "MiniPlayer", "DeckFacts", "layout/AppShell"].map(f => read(`../src/components/${f}.tsx`));

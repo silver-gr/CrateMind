@@ -6,6 +6,7 @@ import { NEXT_PART_SOON_BARS } from "../src/lib/deckFacts";
 import { PEAK_HOLD_MS } from "../src/lib/masterMeter";
 import { KEY_SHIFT_MAX, shiftCamelot, shiftedCode } from "../src/lib/keyShift";
 import { PHRASE_FALLBACK_BARS } from "../src/lib/phraseSync";
+import { BLOCK_BARS } from "../src/lib/phraseBlocks";
 import { QUEUE_MAX } from "../src/lib/preTrigger";
 import { readFileSync } from "node:fs";
 import { NAME_STATUSES, NAME_STATUS_COUNT_LABEL, NAMES_TOKENS, UNKNOWN_ARTIST } from "../src/lib/namesLabels";
@@ -178,6 +179,9 @@ describe("glossary", () => {
     // The meter's peak hold (lib/masterMeter.ts) and the facts row's amber count (lib/deckFacts.ts).
     expect(text("peak")).toContain(`${PEAK_HOLD_MS / 1000} δευτερόλεπτο`);
     expect(text("phrase")).toContain(`Από τα ${NEXT_PART_SOON_BARS} bars και κάτω`);
+    // The phrase blocks (lib/phraseBlocks.ts): their usual length.
+    expect(BLOCK_BARS).toBe(16);
+    expect(text("phrase")).toContain(`συνήθως των ${BLOCK_BARS} bars`);
     // The file-quality check (services/audio_quality.py), read from the source.
     const quality = await Bun.file(`${import.meta.dir}/../../backend/app/services/audio_quality.py`).text();
     const walls = Object.fromEntries([...(/^ENCODER_WALLS = \{([^}]*)\}/m.exec(quality)![1]).matchAll(/(\d+): (\d+)_(\d+)/g)]

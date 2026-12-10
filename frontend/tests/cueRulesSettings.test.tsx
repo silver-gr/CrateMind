@@ -19,6 +19,7 @@ const pressed = (html: string, label: string) => {
 afterEach(() => {
   setPref("cuePointsOff", DEFAULT_PREFS.cuePointsOff);
   setPref("cuePreDrop", DEFAULT_PREFS.cuePreDrop);
+  setPref("cueSuggestMode", DEFAULT_PREFS.cueSuggestMode);
 });
 
 describe("the cue placement rows", () => {
@@ -32,6 +33,21 @@ describe("the cue placement rows", () => {
     for (const chip of ["Πρώτο μπάσο · pad 5", "Break · pad 6", "Πριν το drop · pad 7", "Τέλος μπάσου · pad 8"]) expect(pressed(html, chip)).toBe("true");
     for (const choice of ["Στο drop", "4 bars", "8 bars", "16 bars"]) expect(t).toContain(choice);
     expect(html).not.toMatch(/ disabled=""| aria-disabled=/);
+  });
+  test("«Τι προτείνουν τα pads» comes first, on «Σημεία μίξης» by default; the two rule rows say whom they apply to", () => {
+    expect(DEFAULT_PREFS.cueSuggestMode).toBe("mix");
+    const html = render();
+    const t = text(html);
+    expect(t.indexOf("Τι προτείνουν τα pads")).toBeLessThan(t.indexOf("Σημεία που προτείνονται"));
+    expect(t).toContain("Σημεία μίξης: τα pads 5–8 (πρώτο μπάσο, break, πριν το drop, τέλος μπάσου), σε κομμάτια με καθαρή δομή. Μέρη του track: η αρχή κάθε μέρους (εισαγωγή, build-up, drop, break, κλείσιμο) στα άδεια pads, στο χρώμα του μέρους· όταν δεν χωράνε όλα, προηγούνται η αρχή, το πρώτο μπάσο, το κλείσιμο και τα drops. Ένα cue που κρατάς παίρνει το χρώμα του pad του. Η «Γρήγορη προετοιμασία» προτείνει πάντα τα σημεία μίξης.");
+    expect(pressed(html, "Σημεία μίξης")).toBe("true");
+    expect(pressed(html, "Μέρη του track")).toBe("false");
+    expect(t.split("Ισχύει για τα «Σημεία μίξης» και για τη «Γρήγορη προετοιμασία».").length - 1).toBe(2);
+    setPref("cueSuggestMode", "parts");
+    expect(pressed(render(), "Μέρη του track")).toBe("true");
+    // Anything else stored reads as the default.
+    setPref("cueSuggestMode", "nope" as never);
+    expect(pressed(render(), "Σημεία μίξης")).toBe("true");
   });
   test("a point switched off is a chip that is not pressed", () => {
     setPref("cuePointsOff", ["break"]);

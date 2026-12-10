@@ -101,16 +101,22 @@ export interface Prefs {
   visualsScene: VisualsScene; // «Οπτικά»: the scene the full-window visuals show (lib/visuals.ts)
   visualsTrackNames: boolean; // «Οπτικά»: a new track's name shows for a few seconds over the visuals
   purePlay: boolean; // «Καθαρή αναπαραγωγή στο 0%»: at rate exactly 1 the two-deck engine plays the decoded samples, not the stretcher (lib/audio/purePlay.ts)
-  waveformSections: boolean; // «Χρώματα στα μέρη του track»: a coloured strip marks each measured part on the deck lanes and seek overviews (lib/sectionSpans.ts)
+  waveformSections: boolean; // «Επισήμανση μερών»: on the deck lanes a tint, an outer-edge line and a tag («1 Drop») per measured part; on the seek overviews a thin strip while their colour is «Συχνότητες» and «Γραμμή φράσεων» is off (lib/sectionSpans.ts)
   waveformPlayhead: "center" | "third" | "quarter"; // «Θέση playhead»: where the playhead stands on the deck lanes (lib/deckScroll.ts playheadShare)
+  overviewColor: "frequency" | "sections"; // «Χρώμα στις μικρές κυματομορφές»: the decks' seek overviews in the waveform palette or each part in its colour (lib/phraseBlocks.ts partSpans; anything else stored reads as "sections")
+  overviewBlocks: boolean; // «Γραμμή φράσεων»: a row of phrase blocks under each deck's seek overview, 16 px (lib/phraseBlocks.ts)
+  laneColor: "frequency" | "sections"; // «Χρώμα στις μεγάλες κυματομορφές»: the deck lanes in the waveform palette or each part in its flat colour (anything else stored reads as "frequency")
+  laneBarNumbers: "phrase" | "continuous"; // «Αρίθμηση bars»: the deck lanes number bars from 1 in each phrase block, or from the track's start (anything else stored reads as "phrase")
   tableRatings: "bands" | "bar"; // Settings › «Εμφάνιση» › «Πίνακας των Αρχείων»: energy, darkness and melody in the Library table as their bands or as the 1-10 bar (DJ profile; anything else stored reads as bands)
   libraryFontSize: TableFontSize; // Settings › «Εμφάνιση» › «Πίνακας των Αρχείων» and the size button of the Library tools: the table's text size (lib/tableLook.ts; anything unknown reads as "normal")
   libraryRowSize: TableRowSize; // the same places: the table's row height, raised where larger text needs it (lib/tableLook.ts tableRowHeight)
+  factsPartView: "phrase" | "countdown"; // «Ένδειξη μέρους»: each deck's facts row shows «14/16 · Drop» (the bar in the phrase block and the part) or «16 bars → Break» (anything else stored reads as "phrase")
   phraseMeter: boolean; // «Μετρητής φράσεων»: a strip under the decks' facts row with each deck's part, its bar in it, and «Sync φράσης» (components/PhraseMeterStrip.tsx)
   preTrigger: boolean; // «Ενέργειες στο τέλος του μέρους»: a jump, a pause, a section loop or a start can be queued for the end of the playing part (lib/preTriggerStore.ts)
   preTriggerShiftPad: boolean; // «Shift + cue pad: άλμα στο τέλος του μέρους»: on the controller, Shift + a cue pad queues the jump instead of deleting the cue (lib/midi.ts)
   cuePreDrop: "0" | "4" | "8" | "16"; // «Cue πριν το drop»: bars before the bass returns for the suggested cue of pad 7 (lib/trackStructure.ts cueRulesFrom)
   cuePointsOff: ("first-bass" | "break" | "pre-drop" | "last-bass")[]; // «Σημεία που προτείνονται»: the suggested cue points switched off; empty = all four
+  cueSuggestMode: "mix" | "parts"; // «Τι προτείνουν τα pads»: the empty pads suggest the mix points of pads 5–8, or each part's start on every empty pad (anything else stored reads as "mix")
   filterFxA: "none" | "echo" | "reverb"; // «FILTER με εφέ», Deck A: the FILTER knob also brings in this effect (lib/filterFx.ts)
   filterFxB: "none" | "echo" | "reverb"; // the same for Deck B
   oscOut: boolean; // Settings › «Σύστημα» › «Έξοδος OSC»: the decks' state goes out as OSC over UDP to this computer only (lib/useOscOut.ts)
@@ -188,14 +194,20 @@ export const DEFAULT_PREFS: Prefs = {
   mixPointHelper: false,
   waveformSections: true,
   waveformPlayhead: "center",
+  overviewColor: "sections",
+  overviewBlocks: true,
+  laneColor: "frequency",
+  laneBarNumbers: "phrase",
   tableRatings: "bands",
   libraryFontSize: "normal",
   libraryRowSize: "normal",
+  factsPartView: "phrase",
   phraseMeter: false,
   preTrigger: false,
   preTriggerShiftPad: false,
   cuePreDrop: "8",
   cuePointsOff: [],
+  cueSuggestMode: "mix",
   filterFxA: "none",
   filterFxB: "none",
   oscOut: false,

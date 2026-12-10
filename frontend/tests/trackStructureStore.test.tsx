@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { renderToString } from "react-dom/server";
 import { api } from "../src/lib/api";
-import { clearStructureCache, peekTrackStructure, requestStructureSummaries, useStructureSummary, useTrackStructure, useTrackStructureState } from "../src/lib/trackStructureStore";
+import { clearStructureCache, keptStructure, peekTrackStructure, requestStructureSummaries, useDeckStructure, useStructureSummary, useTrackStructure, useTrackStructureState } from "../src/lib/trackStructureStore";
 import type { StructureSection, StructureSummary, TrackStructure } from "../src/lib/trackStructure";
 
 const sections: StructureSection[] = [{ start_s: 0.2, beats: 128, bass: false, level: 0.3 }, { start_s: 51.4, beats: 256, bass: true, level: 1 }];
@@ -85,5 +85,47 @@ describe("a full structure outside React", () => {
     expect(renderToString(<State id={5} />)).toContain("yes");
     expect(renderToString(<State id={6} />)).toContain("none");
     expect(renderToString(<One id={5} />)).toContain("yes");
+  });
+});
+
+describe("the decks' structure keeps the last one while an analysis's new answer is on its way", () => {
+  const full: TrackStructure = { track_id: 5, version: 1, quality: 0.9, sections, anchors: [51.4], phrases: [51.4] };
+  const other: TrackStructure = { ...full, quality: 0.5 };
+  test("keptStructure: the same id keeps its value while the new one is undefined; a new defined value (null too) replaces it; another id never shows it", () => {
+    let step = keptStructure(null, 5, undefined);
+    expect(step.value).toBeUndefined();
+    step = keptStructure(step.kept, 5, full);
+    expect(step.value).toBe(full);
+    step = keptStructure(step.kept, 5, undefined);       // the store asks again after an analysis
+    expect(step.value).toBe(full);
+    step = keptStructure(step.kept, 5, other);
+    expect(step.value).toBe(other);
+    step = keptStructure(step.kept, 5, null);            // a defined "none" replaces it
+    expect(step.value).toBeNull();
+    step = keptStructure(step.kept, 5, undefined);
+    expect(step.value).toBeNull();
+    step = keptStructure(keptStructure(null, 5, full).kept, 6, undefined);
+    expect(step.value).toBeUndefined();
+    expect(step.kept).toBeNull();
+    expect(keptStructure(keptStructure(null, 5, full).kept, null, null)).toEqual({ kept: null, value: null });
+  });
+  test("useDeckStructure renders the store's value as useTrackStructureState does", async () => {
+    const originalOne = api.getTrackStructure;
+    api.getTrackStructure = async id => { if (id !== 5) throw new Error("404"); return full; };
+    function Both({ id }: { id: number | null }) {
+      const a = useTrackStructureState(id), b = useDeckStructure(id);
+      const show = (v: TrackStructure | null | undefined) => (v === undefined ? "loading" : v ? "yes" : "none");
+      return <span>{`${show(a)}|${show(b)}`}</span>;
+    }
+    try {
+      expect(renderToString(<Both id={5} />)).toContain("loading|loading");
+      expect(renderToString(<Both id={null} />)).toContain("none|none");
+      peekTrackStructure(5); peekTrackStructure(6);
+      await settle();
+      expect(renderToString(<Both id={5} />)).toContain("yes|yes");
+      expect(renderToString(<Both id={6} />)).toContain("none|none");
+    } finally {
+      api.getTrackStructure = originalOne;
+    }
   });
 });
