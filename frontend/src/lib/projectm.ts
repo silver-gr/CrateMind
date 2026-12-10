@@ -1,0 +1,300 @@
+// «Οπτικά» › MilkDrop on projectM: the worker protocol, the scene's constants and pure rules, and the small stores the
+// controls read. The engine (koel's projectM 4.1.8 build) runs in public/projectm/1.0.0/projectm-worker.js, one worker per
+// layer on a transferred OffscreenCanvas; lib/projectmController.ts drives two such layers; components/visuals/
+// MilkDropScene.tsx mounts it. Nothing here touches a worker, a canvas or the network.
+import { useSyncExternalStore } from "react";
+
+/** Where the engine's three files are served (same origin, never bundled: the desktop CSP allows 'self' only). */
+export const PROJECTM_BASE = "/projectm/1.0.0/";
+export const PROJECTM_WORKER_URL = `${PROJECTM_BASE}projectm-worker.js`;
+
+/** Samples per PCM message: the master's waveform tap reads this many (WAVE_FRAMES in lib/audio/masterBus.ts). */
+export const PCM_SAMPLES = 1024;
+/** Frames a hidden layer draws right after a load (on a virtual clock, inside the message), so a preset that aborts the
+ *  module does so before it can reach the screen. */
+export const PROBE_FRAMES = 10;
+/** Frames of silence that settle a still frame under reduced motion (2 s of preset time at 30 fps). */
+export const STILL_FRAMES = 60;
+/** The still frame's virtual frame rate. */
+export const STILL_FPS = 30;
+/** Seconds of the visible preset before an automatic change at which the hidden layer loads (and probes) the next one. */
+export const PREWARM_S = 6;
+/** Seconds the incoming layer runs on live sound, still hidden, before its fade: projectM's bass, normalised against its
+ *  own running average, jumps 5–10× on the first frames of sound after silence (step 0 of the plan: frame 1 read bass 7.4–10
+ *  against a steady median of 0.9–1.0 in both engines; after 1 s of warm-up it stayed under 3.3). */
+export const SPARE_WARM_S = 1;
+/** The fade of an automatic change and of one by hand, in seconds. */
+export const MILKDROP_BLEND_AUTO_S = 2.7;
+export const MILKDROP_BLEND_HAND_S = 0.8;
+/** The shortest gap in ms between two landed changes: fast «Επόμενο» presses would otherwise cut presets into each other
+ *  many times a second. A press inside the gap waits for it (the latest direction wins). */
+export const MILKDROP_STEP_GAP_MS = 340;
+/** `init` → `ready`, in visible time (the first WebKit init on a machine took ~1 s in the trial). */
+export const INIT_DEADLINE_MS = 8000;
+/** A load (on the hidden layer) in visible time; a timeout is not the preset's fault. */
+export const LOAD_DEADLINE_MS = 15000;
+/** Presets skipped one after another (missing, aborted) before the scene gives up. */
+export const MILKDROP_MAX_FAILURES = 5;
+/** Host failures and timeouts in a row before changes stop until the next step by hand. */
+export const HOST_FAILURES_MAX = 3;
+/** Lost WebGL contexts within CONTEXT_LOSS_WINDOW_MS before the scene gives up (a crashing GPU process must not loop). */
+export const CONTEXT_LOSS_MAX = 3;
+export const CONTEXT_LOSS_WINDOW_MS = 60_000;
+/** A resize is applied once its box has kept one size this long (ms). */
+export const MILKDROP_RESIZE_SETTLE_MS = 150;
+/** While the folder is empty, its list is read again this often (visible ms): he may be dragging files in. */
+export const LIST_POLL_MS = 5000;
+/** The drawing buffer's area at most for «Πλήρης»: two full projectM instances live at once. */
+export const MILKDROP_MAX_AREA = 1920 * 1080;
+
+/** «Χρόνος ανά preset» (`visualsMilkdropSeconds`). */
+export const SECONDS_MIN = 10;
+export const SECONDS_MAX = 300;
+export const SECONDS_DEFAULT = 30;
+/** «Ρυθμός καρέ» (`visualsMilkdropFps`): 60 by default (the owner, 2026-12-10). This build has no fps setting, so most
+ *  presets move faster at 60 than at 30. */
+export const FPS_CHOICES = [30, 60] as const;
+export type MilkdropFps = (typeof FPS_CHOICES)[number];
+export const FPS_DEFAULT: MilkdropFps = 60;
+/** «Ανάλυση» (`visualsMilkdropResolution`): each side of «Πλήρης» halved or quartered. */
+export const RESOLUTIONS = [
+  { value: "quarter", label: "Ένα τέταρτο", scale: 0.25 },
+  { value: "half", label: "Μισή", scale: 0.5 },
+  { value: "full", label: "Πλήρης", scale: 1 },
+] as const;
+export type MilkdropResolution = (typeof RESOLUTIONS)[number]["value"];
+export const RESOLUTION_DEFAULT: MilkdropResolution = "full";
+
+/** The stored preferences, read defensively (anything else is the default). */
+export const secondsOf = (value: unknown): number =>
+  typeof value === "number" && Number.isFinite(value) ? Math.min(SECONDS_MAX, Math.max(SECONDS_MIN, Math.round(value))) : SECONDS_DEFAULT;
+export const fpsOf = (value: unknown): MilkdropFps => (value === 30 || value === 60 ? value : FPS_DEFAULT);
+export const resolutionOf = (value: unknown): MilkdropResolution =>
+  RESOLUTIONS.some(item => item.value === value) ? (value as MilkdropResolution) : RESOLUTION_DEFAULT;
+
+// ---- Worker protocol (twin: public/projectm/1.0.0/projectm-worker.js) ------------------------------------------------
+
+export type ToWorker =
+  | { type: "init"; canvas: OffscreenCanvas; width: number; height: number; fps: number }
+  | { type: "load"; id: number; name: string; bytes: ArrayBuffer; probeFrames: number }
+  | { type: "pcm"; samples: Float32Array }
+  | { type: "size"; width: number; height: number }
+  | { type: "run"; fps: number }
+  | { type: "pause" }
+  | { type: "still"; id: number; frames: number; fps: number }
+  | { type: "dispose" };
+
+export type FromWorker =
+  | { type: "ready" }
+  | { type: "loaded"; id: number }
+  | { type: "drawn"; id: number }
+  | { type: "aborted"; id?: number; during: "load" | "render" }
+  | { type: "contextlost" }
+  | { type: "fatal"; reason: string };
+
+/** Every message type each side sends, as values (tests/projectmWorker.test.ts holds the worker to them). */
+export const TO_WORKER_TYPES = ["init", "load", "pcm", "size", "run", "pause", "still", "dispose"] as const satisfies readonly ToWorker["type"][];
+export const FROM_WORKER_TYPES = ["ready", "loaded", "drawn", "aborted", "contextlost", "fatal"] as const satisfies readonly FromWorker["type"][];
+type Missing<A, B> = Exclude<A, B> extends never ? true : false;
+const everyTypeListed: [Missing<ToWorker["type"], (typeof TO_WORKER_TYPES)[number]>, Missing<FromWorker["type"], (typeof FROM_WORKER_TYPES)[number]>] = [true, true];
+void everyTypeListed;
+
+/** Why a preset did not come: its file is gone (`missing`), the backend could not answer (`host`: not the preset's
+ *  fault), the module aborted on it, or the load timed out (not the preset's fault). */
+export type PresetFailure = "missing" | "host" | "aborted" | "timeout";
+
+/** A preset fetch's HTTP status, read: 2xx the bytes, 404/410 a file that went, anything else the host's trouble. */
+export function presetAnswer(status: number): "ok" | "missing" | "host" {
+  if (status >= 200 && status < 300) return "ok";
+  return status === 404 || status === 410 ? "missing" : "host";
+}
+
+/** The analyser's time-domain bytes (128 = silence) as projectM's mono floats, −1..1, into `out`. */
+export function bytesToPcm(bytes: ArrayLike<number> | null, out: Float32Array): Float32Array {
+  if (!bytes) return out.fill(0);
+  const n = Math.min(out.length, bytes.length);
+  for (let i = 0; i < n; i++) out[i] = (bytes[i] - 128) / 128;
+  out.fill(0, n);
+  return out;
+}
+
+/** One message per running worker, each with its own copy of the samples (a buffer is transferred to one worker only). */
+export function pcmMessages(samples: Float32Array, recipients: number): { message: ToWorker; transfer: Transferable[] }[] {
+  const out: { message: ToWorker; transfer: Transferable[] }[] = [];
+  for (let i = 0; i < recipients; i++) {
+    const copy = samples.slice();
+    out.push({ message: { type: "pcm", samples: copy }, transfer: [copy.buffer] });
+  }
+  return out;
+}
+
+// ---- Order ----------------------------------------------------------------------------------------------------------
+
+/** mulberry32: a small seeded generator, so one seed always gives one order. */
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** A shuffled copy of `names` (Fisher–Yates): a permutation, the same for the same seed. */
+export function shuffle(names: readonly string[], seed: number): string[] {
+  const out = [...names];
+  const random = mulberry32(seed);
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+/** The order the presets play in, and where it stands (-1 before the first). */
+export interface Playlist {
+  order: readonly string[];
+  at: number;
+}
+
+/** A shuffled playlist, with the preset picked by hand last time first when it is in the folder. */
+export function playlist(names: readonly string[], remembered: string, seed: number): Playlist {
+  const order = shuffle(names, seed);
+  const i = order.indexOf(remembered);
+  if (i > 0) {
+    order.splice(i, 1);
+    order.unshift(remembered);
+  }
+  return { order, at: -1 };
+}
+
+/** The position one step forward or back (wrapping) from `p.at`, past every name `ok` refuses; null when none is left.
+ *  From -1, forward is the first eligible and back the last. The current one counts only when it is the only one left. */
+export function stepIndex(p: Playlist, dir: 1 | -1, ok: (name: string) => boolean): number | null {
+  const n = p.order.length;
+  if (n === 0) return null;
+  const from = p.at < 0 ? (dir === 1 ? -1 : 0) : p.at;
+  for (let k = 1; k <= n; k++) {
+    const at = (((from + dir * k) % n) + n) % n;
+    if (at === p.at) continue;
+    if (ok(p.order[at])) return at;
+  }
+  return null;
+}
+
+/** The favourites that are in the folder. */
+export function eligibleFavourites(names: readonly string[], favourites: ReadonlySet<string>): string[] {
+  return names.filter(name => favourites.has(name));
+}
+
+/** The drawing buffer for a box of `cssW` × `cssH` CSS pixels at `dpr`: «Πλήρης» is the box in device pixels scaled
+ *  down to at most MILKDROP_MAX_AREA, «Μισή» and «Ένα τέταρτο» halve or quarter each side of that; whole pixels, at
+ *  least 1, the aspect kept. */
+export function renderSize(cssW: number, cssH: number, dpr: number, resolution: MilkdropResolution): { width: number; height: number } {
+  const ratio = Number.isFinite(dpr) && dpr > 0 ? dpr : 1;
+  const w = Math.max(1, Math.round(cssW * ratio));
+  const h = Math.max(1, Math.round(cssH * ratio));
+  const fit = Math.min(1, Math.sqrt(MILKDROP_MAX_AREA / (w * h)));
+  let width = Math.max(1, Math.floor(w * fit));
+  let height = Math.max(1, Math.floor(h * fit));
+  while (width * height > MILKDROP_MAX_AREA) {
+    if (width >= height) width--;
+    else height--;
+  }
+  const scale = RESOLUTIONS.find(item => item.value === resolution)?.scale ?? 1;
+  return { width: Math.max(1, Math.floor(width * scale)), height: Math.max(1, Math.floor(height * scale)) };
+}
+
+// ---- What the controls show -----------------------------------------------------------------------------------------
+
+/** The panel's line under the preset: none, the backend did not answer three times, no favourite is left to play. */
+export type MilkdropNote = "host" | "noFavourites" | null;
+export type MilkdropView = { preset: string | null; state: "loading" | "ready" | "empty" | "failed"; note: MilkdropNote };
+
+export const MILKDROP_NOTE_TEXT: Record<Exclude<MilkdropNote, null>, string> = {
+  host: "Δεν ήταν δυνατή η φόρτωση των presets.",
+  noFavourites: "Κανένα αγαπημένο preset δεν είναι διαθέσιμο.",
+};
+
+const LOADING: MilkdropView = { preset: null, state: "loading", note: null };
+let view: MilkdropView = LOADING;
+const viewListeners = new Set<() => void>();
+
+export function publishMilkdropView(next: MilkdropView): void {
+  if (view.preset === next.preset && view.state === next.state && view.note === next.note) return;
+  view = next;
+  for (const listener of viewListeners) listener();
+}
+const subscribeView = (listener: () => void) => { viewListeners.add(listener); return () => { viewListeners.delete(listener); }; };
+const viewSnapshot = () => view;
+export const useMilkdropView = (): MilkdropView => useSyncExternalStore(subscribeView, viewSnapshot, () => LOADING);
+export const milkdropView = viewSnapshot;
+export const onMilkdropView = subscribeView;
+
+/** A hand step («Επόμενο» / «Προηγούμενο») for the scene; dropped when no scene listens. */
+const stepListeners = new Set<(dir: 1 | -1) => void>();
+export function stepMilkdrop(dir: 1 | -1): void {
+  for (const listener of stepListeners) listener(dir);
+}
+export function onMilkdropStep(fn: (dir: 1 | -1) => void): () => void {
+  stepListeners.add(fn);
+  return () => { stepListeners.delete(fn); };
+}
+
+// ---- Favourites (the backend keeps them: milkdrop-favourites.json, never the preference blob) -------------------------
+
+let favourites: ReadonlySet<string> = new Set();
+const favouriteListeners = new Set<() => void>();
+export function setMilkdropFavourites(names: readonly string[]): void {
+  favourites = new Set(names);
+  for (const listener of favouriteListeners) listener();
+}
+export const milkdropFavourites = (): ReadonlySet<string> => favourites;
+const subscribeFavourites = (listener: () => void) => { favouriteListeners.add(listener); return () => { favouriteListeners.delete(listener); }; };
+export const useMilkdropFavourites = (): ReadonlySet<string> => useSyncExternalStore(subscribeFavourites, milkdropFavourites, milkdropFavourites);
+
+/** The answer of POST /api/milkdrop/favourites: the new list, bare or as `{favourites}`. */
+export function favouritesFrom(answer: unknown): string[] | null {
+  const list = Array.isArray(answer) ? answer : (answer as { favourites?: unknown } | null)?.favourites;
+  return Array.isArray(list) && list.every(item => typeof item === "string") ? list : null;
+}
+
+/** The names the folder holds, as the scene last read them (the panel's «Μόνο αγαπημένα» counts eligible favourites). */
+let listed: readonly string[] | null = null;
+const listedListeners = new Set<() => void>();
+export function setMilkdropListed(names: readonly string[] | null): void {
+  listed = names;
+  for (const listener of listedListeners) listener();
+}
+const subscribeListed = (listener: () => void) => { listedListeners.add(listener); return () => { listedListeners.delete(listener); }; };
+const listedSnapshot = () => listed;
+export const useMilkdropListed = (): readonly string[] | null => useSyncExternalStore(subscribeListed, listedSnapshot, listedSnapshot);
+
+// ---- The backend's answers ------------------------------------------------------------------------------------------
+
+export type MilkdropPack = "original" | "cream";
+export interface MilkdropJob {
+  pack: MilkdropPack;
+  state: "running" | "done" | "stopped" | "failed";
+  phase: "download" | "extract" | "publish" | null;
+  published: number;
+  skipped: number;
+  bytes: number;
+  /** The archive's compressed size, for the download phase's bar. */
+  expected: number;
+  /** The backend's Greek line, shown as is (running and terminal). */
+  message: string;
+}
+export interface MilkdropOverview {
+  folder: string;
+  count: number;
+  favourites: string[];
+  job: MilkdropJob | null;
+}
+
+export const PACKS: readonly { pack: MilkdropPack; label: string; name: string; size: string }[] = [
+  { pack: "original", label: "Λήψη των αρχικών presets του MilkDrop", name: "Τα αρχικά presets του MilkDrop", size: "552 presets, περίπου 4,8 MB" },
+  { pack: "cream", label: "Λήψη του Cream of the Crop", name: "Cream of the Crop", size: "9.795 presets, περίπου 117 MB (λήψη περίπου 11 MB)" },
+];

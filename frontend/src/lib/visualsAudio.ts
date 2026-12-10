@@ -159,8 +159,8 @@ export function createBusListener(open: () => MasterSpectrum | null): VisualsLis
   };
 }
 
-/** One frame of the waveform for the MilkDrop scene, as Butterchurn's `render({audioLevels})` takes it: the mono mix and the
- *  two channels as time-domain bytes (128 = silence), each WAVE_FRAMES long. */
+/** One frame of the waveform for the MilkDrop scene: the mono mix and the two channels as time-domain bytes (128 = silence),
+ *  each WAVE_FRAMES long. The scene hands projectM the mono mix as floats (lib/projectm.ts bytesToPcm). */
 export interface WaveFrame {
   timeByteArray: Uint8Array;
   timeByteArrayL: Uint8Array;

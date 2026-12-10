@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
-import { VisualsLayer, type VisualsLayerProps } from "../src/components/visuals/VisualsLayer";
+import { VisualsLayer, type MilkdropPanel, type VisualsLayerProps } from "../src/components/visuals/VisualsLayer";
 import {
   DEFAULT_VISUALS_SCENE, TRACK_NAME_MS, VISUALS_SCENES, closeVisuals, isVisualsScene, isVisualsShortcut, nextShownTrack, openVisuals,
   startedDeck, toggleVisuals, trackLine, visualsOpen, visualsShortcutText,
@@ -215,42 +215,78 @@ describe("the wiring (read from source)", () => {
 
 describe("the MilkDrop scene", () => {
   const mode = src("components/visuals/VisualsMode.tsx");
+  const md = (part: Partial<MilkdropPanel>): MilkdropPanel => ({
+    preset: "x", state: "ready", note: null, auto: true, favouritesOnly: false, favourite: false, eligibleFavourites: 1, favouriteFailed: false, ...part,
+  });
 
   test("its panel shows only on that scene: the preset, «Φόρτωση…» while it loads, the buttons always enabled", () => {
     expect(render()).not.toContain("data-visuals-milkdrop");
-    const ready = render({ scene: "milkdrop", milkdrop: { preset: "Geiss - Cauldron", state: "ready", auto: true } });
+    const ready = render({ scene: "milkdrop", milkdrop: md({ preset: "Geiss - Cauldron" }) });
     expect(ready).toContain("data-visuals-milkdrop=");
     expect(ready).toContain("Geiss - Cauldron");
     expect(ready).toContain('title="Geiss - Cauldron"');
     expect(ready).toContain('aria-label="Προηγούμενο preset"');
     expect(ready).toContain('aria-label="Επόμενο preset"');
     expect(ready).toContain("Αυτόματη αλλαγή");
-    const loading = render({ scene: "milkdrop", milkdrop: { preset: null, state: "loading", auto: true } });
+    expect(ready).toContain("Τα presets δεν έχουν ελεγχθεί για αναλαμπές.");
+    const loading = render({ scene: "milkdrop", milkdrop: md({ preset: null, state: "loading" }) });
     expect(loading).toContain("Φόρτωση…");
     const panel = loading.slice(loading.indexOf("data-visuals-milkdrop="));
     expect(panel.match(/aria-label="(Επόμενο|Προηγούμενο) preset"/g)?.length).toBe(2);
     expect(panel.slice(0, panel.indexOf("Αυτόματη αλλαγή"))).not.toContain('disabled=""');
   });
 
+  test("the star: one constant name, pressed for a favourite, its title says what a press does; a failed write says so", () => {
+    const off = render({ scene: "milkdrop", milkdrop: md({ favourite: false }) });
+    expect(off).toMatch(/aria-label="Αγαπημένο" aria-pressed="false" title="Προσθήκη στα αγαπημένα"/);
+    const on = render({ scene: "milkdrop", milkdrop: md({ favourite: true }) });
+    expect(on).toMatch(/aria-label="Αγαπημένο" aria-pressed="true" title="Αφαίρεση από τα αγαπημένα"/);
+    expect(render({ scene: "milkdrop", milkdrop: md({ preset: null, state: "loading" }) })).not.toContain('aria-label="Αγαπημένο"');
+    expect(render({ scene: "milkdrop", milkdrop: md({ favouriteFailed: true }) })).toContain("Δεν αποθηκεύτηκε το αγαπημένο.");
+  });
+
+  test("«Μόνο αγαπημένα» beside «Αυτόματη αλλαγή»: on only with a favourite in the folder, always able to turn off", () => {
+    const none = render({ scene: "milkdrop", milkdrop: md({ eligibleFavourites: 0 }) });
+    const label = none.slice(none.indexOf("Αυτόματη αλλαγή"), none.indexOf("Μόνο αγαπημένα"));
+    expect(label).toMatch(/role="switch"[^>]*disabled=""/);
+    expect(none).toContain("Δεν υπάρχουν αγαπημένα presets ακόμη.");
+    const turnedOn = render({ scene: "milkdrop", milkdrop: md({ eligibleFavourites: 0, favouritesOnly: true, note: "noFavourites" }) });
+    expect(turnedOn.slice(turnedOn.indexOf("Αυτόματη αλλαγή"), turnedOn.indexOf("Μόνο αγαπημένα"))).not.toContain('disabled=""');
+    expect(turnedOn).toContain("Κανένα αγαπημένο preset δεν είναι διαθέσιμο.");
+    expect(render({ scene: "milkdrop", milkdrop: md({ note: "host" }) })).toContain("Δεν ήταν δυνατή η φόρτωση των presets.");
+  });
+
+  test("an empty folder: a line and «Ρυθμίσεις MilkDrop», no player buttons", () => {
+    const empty = render({ scene: "milkdrop", milkdrop: md({ preset: null, state: "empty" }) });
+    expect(empty).toContain("Δεν υπάρχουν presets ακόμη.");
+    expect(empty).toContain("Ρυθμίσεις MilkDrop");
+    expect(empty).not.toContain('aria-label="Επόμενο preset"');
+    expect(mode).toContain('openSettings("milkdrop")');
+  });
+
+  test("no tooltip inside the mode: it would portal under the layer", () => {
+    expect(src("components/visuals/VisualsLayer.tsx")).not.toMatch(/<Tip\b|from "..\/ui\/tooltip"/);
+  });
+
   test("a failure hides the panel and says so in a live region outside the picture's hidden wrapper", () => {
-    const failed = render({ scene: "milkdrop", milkdrop: { preset: null, state: "failed", auto: true } });
+    const failed = render({ scene: "milkdrop", milkdrop: md({ preset: null, state: "failed" }) });
     expect(failed).not.toContain("data-visuals-milkdrop=");
     expect(failed).toContain("Το MilkDrop δεν λειτουργεί εδώ. Διάλεξε άλλη σκηνή.");
     const line = failed.indexOf("data-visuals-milkdrop-failed");
     expect(failed.lastIndexOf('role="status"', line)).toBeGreaterThan(failed.indexOf("</div>")); // after the aria-hidden wrapper closes
     expect(line).toBeLessThan(failed.indexOf("data-visuals-controls"));
     // While it draws, the region is there and empty.
-    const ready = render({ scene: "milkdrop", milkdrop: { preset: "x", state: "ready", auto: true } });
+    const ready = render({ scene: "milkdrop", milkdrop: md({}) });
     expect(ready).toContain("data-visuals-milkdrop-failed");
     expect(ready).not.toContain("Το MilkDrop δεν λειτουργεί");
     expect(render()).not.toContain("data-visuals-milkdrop-failed");
   });
 
   test("«Αυτόματη αλλαγή» is disabled under reduced motion", () => {
-    const still = render({ scene: "milkdrop", reduce: true, milkdrop: { preset: "x", state: "ready", auto: true } });
+    const still = render({ scene: "milkdrop", reduce: true, milkdrop: md({}) });
     const label = still.slice(still.indexOf("data-visuals-milkdrop="), still.indexOf("Αυτόματη αλλαγή"));
     expect(label).toMatch(/role="switch"[^>]*disabled=""/);
-    const moving = render({ scene: "milkdrop", milkdrop: { preset: "x", state: "ready", auto: true } });
+    const moving = render({ scene: "milkdrop", milkdrop: md({}) });
     const movingLabel = moving.slice(moving.indexOf("data-visuals-milkdrop="), moving.indexOf("Αυτόματη αλλαγή"));
     expect(movingLabel).not.toContain('disabled=""');
   });
@@ -261,6 +297,10 @@ describe("the MilkDrop scene", () => {
     expect(DEFAULT_VISUALS_SCENE).toBe("line-spiral");
     expect(DEFAULT_PREFS.visualsMilkdropAuto).toBe(true);
     expect(DEFAULT_PREFS.visualsMilkdropPreset).toBe("");
+    expect(DEFAULT_PREFS.visualsMilkdropSeconds).toBe(30);
+    expect(DEFAULT_PREFS.visualsMilkdropFps).toBe(60);
+    expect(DEFAULT_PREFS.visualsMilkdropResolution).toBe("full");
+    expect(DEFAULT_PREFS.visualsMilkdropFavouritesOnly).toBe(false);
     expect(mode).toContain('lazy(() => import("./MilkDropScene"))');
     expect(mode).toContain('useWave(visible && !reduce && scene === "milkdrop" && milkdropView.state !== "failed")');
     expect(mode).toContain("componentDidCatch");
@@ -269,4 +309,3 @@ describe("the MilkDrop scene", () => {
     expect(mode).toContain("openMasterWave(ctx)");
   });
 });
-

@@ -671,6 +671,33 @@ FOLLOWUP_ROUTES = [{
     ("POST", "/api/music-mirror/run"),
     ("POST", "/api/music-mirror/stop"),
 )] + [{
+    # «Οπτικά» › MilkDrop and Settings › «MilkDrop» (api/milkdrop.py, services/milkdrop_presets.py). Reads and writes
+    # only CrateMind's own presets folder (`milkdrop/` in its data folder) and `milkdrop-favourites.json` beside it.
+    # /download fetches a preset pack's GitHub archive at a pinned commit (no redirects), checks it against a pinned
+    # manifest digest and publishes its `.milk` files into that folder without ever replacing a file; /job follows
+    # or stops it. No catalog row, audio file, tag or djay file.
+    "method": method,
+    "path": path,
+    "profiles": ["web", "desktop-core"],
+    "desktop_guard": "read_source_cache_only" if method == "GET" else "allow_shared",
+    "verification_owner": "milkdrop",
+    "oracle": oracle,
+} for method, path, oracle in (
+    ("GET", "/api/milkdrop",
+     "backend/tests/test_milkdrop_presets.py::test_routes_describe_list_read_and_favourite"),
+    ("GET", "/api/milkdrop/presets",
+     "backend/tests/test_milkdrop_presets.py::test_routes_describe_list_read_and_favourite"),
+    ("GET", "/api/milkdrop/presets/{name}",
+     "backend/tests/test_milkdrop_presets.py::test_a_name_with_url_characters_survives_the_round_trip"),
+    ("POST", "/api/milkdrop/favourites",
+     "backend/tests/test_milkdrop_presets.py::test_routes_describe_list_read_and_favourite"),
+    ("POST", "/api/milkdrop/download",
+     "backend/tests/test_milkdrop_presets.py::test_download_routes_start_follow_and_stop"),
+    ("GET", "/api/milkdrop/job",
+     "backend/tests/test_milkdrop_presets.py::test_download_routes_start_follow_and_stop"),
+    ("DELETE", "/api/milkdrop/job",
+     "backend/tests/test_milkdrop_presets.py::test_download_routes_start_follow_and_stop"),
+)] + [{
     # «Αναίρεση» of one bulk edit (services/bulk_edit.undo_batch): restores the before values the batch's
     # audit rows recorded, only where a track still holds what the batch wrote. Catalog rows only
     # (track_dj_profile, track_tags, audit_log, the search index); no audio file, tag or djay file.

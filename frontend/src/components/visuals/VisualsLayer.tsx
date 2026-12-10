@@ -6,8 +6,8 @@ import { ChoiceSwitch } from "../ui/ChoiceSwitch";
 import { Keys } from "../ui/KeyboardHint";
 import { Switch } from "../ui/switch";
 import { cn } from "../../lib/cn";
-import { Maximize2, Minimize2, SkipBack, SkipForward, X } from "../../lib/icons";
-import type { MilkdropView } from "../../lib/milkdrop";
+import { Maximize2, Minimize2, SettingsIcon, SkipBack, SkipForward, Star, X } from "../../lib/icons";
+import { MILKDROP_NOTE_TEXT, type MilkdropView } from "../../lib/projectm";
 import { VISUALS_SCENES, type VisualsScene } from "../../lib/visuals";
 
 export interface VisualsLayerProps {
@@ -26,17 +26,32 @@ export interface VisualsLayerProps {
   onTrackNames: (on: boolean) => void;
   onFullscreen: () => void;
   onExit: () => void;
-  /** The MilkDrop scene's preset and state, with its «Αυτόματη αλλαγή»; null on the other scenes. */
-  milkdrop?: (MilkdropView & { auto: boolean }) | null;
+  /** The MilkDrop scene's preset and state with its switches; null on the other scenes. */
+  milkdrop?: MilkdropPanel | null;
   onMilkdropStep?: (dir: 1 | -1) => void;
   onMilkdropAuto?: (on: boolean) => void;
+  onMilkdropFavourite?: (on: boolean) => void;
+  onMilkdropFavouritesOnly?: (on: boolean) => void;
+  onMilkdropSettings?: () => void;
   /** The scene's renderer. */
   children?: ReactNode;
 }
 
+/** What the MilkDrop panel shows. */
+export interface MilkdropPanel extends MilkdropView {
+  auto: boolean;
+  favouritesOnly: boolean;
+  /** The shown preset is a favourite. */
+  favourite: boolean;
+  /** Favourites that are in the folder. */
+  eligibleFavourites: number;
+  /** The last star press could not be saved. */
+  favouriteFailed: boolean;
+}
+
 /** What the mode draws, with no state of its own (render-tested). */
 export function VisualsLayer({ rootRef, scene, awake, reduce, name, trackNames, fullscreen, onWake, onScene, onTrackNames, onFullscreen, onExit,
-  milkdrop = null, onMilkdropStep, onMilkdropAuto, children }: VisualsLayerProps) {
+  milkdrop = null, onMilkdropStep, onMilkdropAuto, onMilkdropFavourite, onMilkdropFavouritesOnly, onMilkdropSettings, children }: VisualsLayerProps) {
   return (
     <div ref={rootRef} role="region" aria-label="Οπτικά" tabIndex={-1} data-visuals={scene} data-awake={awake ? "" : undefined}
       onPointerMove={onWake} onPointerDown={onWake} onFocusCapture={onWake}
@@ -87,30 +102,77 @@ export function VisualsLayer({ rootRef, scene, awake, reduce, name, trackNames, 
           </Button>
         </div>
         {milkdrop && milkdrop.state !== "failed" && (
-          <div data-visuals-milkdrop className="flex flex-wrap items-center justify-end gap-2 rounded-xl border border-cm-border surface-menu p-2 text-cm-text">
-            <div className="flex min-w-0 flex-col px-1">
-              <span className="micro-caption text-cm-faint">Preset</span>
-              {milkdrop.state === "loading" || !milkdrop.preset
-                ? <span className="text-xs text-cm-muted">Φόρτωση…</span>
-                : <span className="max-w-[22rem] truncate text-xs" title={milkdrop.preset}>{milkdrop.preset}</span>}
-            </div>
-            {/* Always enabled: a press during a load waits for it (disabling would drop the focus out of the layer). */}
-            <Button type="button" variant="ghost" size="xs" onClick={() => onMilkdropStep?.(-1)} aria-label="Προηγούμενο preset">
-              <SkipBack aria-hidden />
-              Προηγούμενο
-            </Button>
-            <Button type="button" variant="ghost" size="xs" onClick={() => onMilkdropStep?.(1)} aria-label="Επόμενο preset">
-              <SkipForward aria-hidden />
-              Επόμενο
-            </Button>
-            <label className="flex items-center gap-2 px-1 text-xs text-cm-muted">
-              <Switch size="sm" checked={milkdrop.auto} disabled={reduce} onCheckedChange={on => onMilkdropAuto?.(on)} />
-              Αυτόματη αλλαγή
-            </label>
-          </div>
+          <MilkdropControls view={milkdrop} reduce={reduce} onStep={onMilkdropStep} onAuto={onMilkdropAuto}
+            onFavourite={onMilkdropFavourite} onFavouritesOnly={onMilkdropFavouritesOnly} onSettings={onMilkdropSettings} />
         )}
         {reduce && <p className="rounded-lg surface-menu px-2 py-1 text-2xs text-cm-muted">Μειωμένη κίνηση: η εικόνα μένει ακίνητη.</p>}
       </div>
+    </div>
+  );
+}
+
+const PANEL = "flex flex-col items-end gap-1.5 rounded-xl border border-cm-border surface-menu p-2 text-cm-text";
+const LINE = "px-1 text-2xs text-cm-muted";
+
+/** The MilkDrop panel. Inline lines only: a tooltip would portal under the layer, and toasts are hidden under the mode. */
+function MilkdropControls({ view, reduce, onStep, onAuto, onFavourite, onFavouritesOnly, onSettings }: {
+  view: MilkdropPanel; reduce: boolean;
+  onStep?: (dir: 1 | -1) => void; onAuto?: (on: boolean) => void; onFavourite?: (on: boolean) => void;
+  onFavouritesOnly?: (on: boolean) => void; onSettings?: () => void;
+}) {
+  if (view.state === "empty") {
+    return (
+      <div data-visuals-milkdrop data-milkdrop-empty className={PANEL}>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <span className="px-1 text-xs text-cm-muted">Δεν υπάρχουν presets ακόμη.</span>
+          <Button type="button" variant="outline" size="xs" onClick={onSettings} data-milkdrop-settings>
+            <SettingsIcon aria-hidden />
+            Ρυθμίσεις MilkDrop
+          </Button>
+        </div>
+      </div>
+    );
+  }
+  // The switch can always be turned off; on only with a favourite in the folder.
+  const onlyLocked = !view.favouritesOnly && view.eligibleFavourites === 0;
+  return (
+    <div data-visuals-milkdrop className={PANEL}>
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="flex min-w-0 flex-col px-1">
+          <span className="micro-caption text-cm-faint">Preset</span>
+          {view.preset
+            ? <span className="max-w-[22rem] truncate text-xs" title={view.preset}>{view.preset}</span>
+            : <span className="text-xs text-cm-muted">{view.state === "loading" ? "Φόρτωση…" : "—"}</span>}
+        </div>
+        {view.preset && (
+          <Button type="button" variant="ghost" size="xs" aria-label="Αγαπημένο" aria-pressed={view.favourite}
+            title={view.favourite ? "Αφαίρεση από τα αγαπημένα" : "Προσθήκη στα αγαπημένα"}
+            onClick={() => onFavourite?.(!view.favourite)} data-milkdrop-favourite>
+            <Star aria-hidden className={view.favourite ? "fill-cm-amber text-cm-amber" : undefined} />
+          </Button>
+        )}
+        {/* Always enabled: a press during a load waits for it (disabling would drop the focus out of the layer). */}
+        <Button type="button" variant="ghost" size="xs" onClick={() => onStep?.(-1)} aria-label="Προηγούμενο preset">
+          <SkipBack aria-hidden />
+          Προηγούμενο
+        </Button>
+        <Button type="button" variant="ghost" size="xs" onClick={() => onStep?.(1)} aria-label="Επόμενο preset">
+          <SkipForward aria-hidden />
+          Επόμενο
+        </Button>
+        <label className="flex items-center gap-2 px-1 text-xs text-cm-muted">
+          <Switch size="sm" checked={view.auto} disabled={reduce} onCheckedChange={on => onAuto?.(on)} />
+          Αυτόματη αλλαγή
+        </label>
+        <label className="flex items-center gap-2 px-1 text-xs text-cm-muted" data-milkdrop-favourites-only>
+          <Switch size="sm" checked={view.favouritesOnly} disabled={onlyLocked} onCheckedChange={on => onFavouritesOnly?.(on)} />
+          Μόνο αγαπημένα
+        </label>
+      </div>
+      {onlyLocked && <p className={LINE}>Δεν υπάρχουν αγαπημένα presets ακόμη.</p>}
+      {view.note && <p className={LINE} data-milkdrop-note>{MILKDROP_NOTE_TEXT[view.note]}</p>}
+      {view.favouriteFailed && <p className={LINE} data-milkdrop-favourite-failed>Δεν αποθηκεύτηκε το αγαπημένο.</p>}
+      <p className={LINE}>Τα presets δεν έχουν ελεγχθεί για αναλαμπές.</p>
     </div>
   );
 }

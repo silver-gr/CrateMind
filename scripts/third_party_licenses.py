@@ -48,6 +48,13 @@ RUST_TARGETS = ("aarch64-apple-darwin", "x86_64-pc-windows-msvc")
 VENDORED = [
     ("frontend/src/lib/audio/maximizerEngine/master_me/COPYING", "master_me 1.3.1 (wasm)", "GPL-3.0",
      "the Maximizer's engine; sources and rebuild steps beside the wasm, text in frontend/public/licenses/; GPL-3, 'or later' not stated", None),
+    ("frontend/projectm-source/COPYING", "projectM 4.1.8 (wasm)", "LGPL-2.1-or-later",
+     "«Οπτικά»'s MilkDrop engine, frontend/public/projectm/1.0.0/; provenance, wrapper and rebuild steps in frontend/projectm-source/, texts in frontend/public/licenses/projectm.txt", None),
+    ("frontend/projectm-source/koel_projectm.cpp", "koel projectm-wasm wrapper 1.0.0", "LGPL-2.1-only",
+     "the C wrapper built into the same wasm; source beside it in frontend/projectm-source/", None),
+    ("frontend/public/licenses/projectm.txt", "Emscripten 3.1.53 runtime and libraries (musl, libc++, libc++abi, dlmalloc)",
+     "(MIT OR NCSA) AND MIT AND Apache-2.0 WITH LLVM-exception AND CC0-1.0",
+     "linked into the projectM wasm and its JavaScript glue; texts in frontend/public/licenses/projectm.txt", "permissive"),
     ("frontend/src/lib/audio/vendor/SignalsmithStretch.mjs", "Signalsmith Stretch 1.3.2 (wasm)", "MIT",
      "deck time-stretch worklet; text in frontend/public/licenses/", None),
     ("frontend/src/components/backgrounds/REACT_BITS_LICENSE.txt", "React Bits components", "MIT + Commons Clause",

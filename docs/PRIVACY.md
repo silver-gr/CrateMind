@@ -17,6 +17,8 @@
 
 **Αναζήτηση σε καταστήματα, μόνο με δικό σου κλικ.** Στη «Λίστα αντικατάστασης» (Αρχεία › «Ποιότητα») κάθε αρχείο έχει συνδέσμους αναζήτησης για Bandcamp (`bandcamp.com/search`), Beatport (`www.beatport.com/search`), Juno Download (`www.junodownload.com/search`), Traxsource (`www.traxsource.com/search`) και SoundCloud (`soundcloud.com/search`). Η εφαρμογή δεν στέλνει τίποτα μόνη της: όταν πατήσεις έναν σύνδεσμο, ανοίγει στον browser σου μια αναζήτηση με τον καλλιτέχνη και τον τίτλο εκείνου του κομματιού, και το κατάστημα βλέπει αυτές τις λέξεις, τη διεύθυνση IP σου και ό,τι στέλνει ο browser σου σε κάθε σελίδα.
 
+**Presets του MilkDrop, μόνο όταν πατάς «Λήψη».** Στις Ρυθμίσεις › «Εμφάνιση» › «MilkDrop» τα δύο κουμπιά λήψης κατεβάζουν ένα πακέτο presets από το `codeload.github.com` (τα αποθετήρια `projectM-visualizer/presets-milkdrop-original` και `projectM-visualizer/presets-cream-of-the-crop`, σε σταθερή έκδοση). Το αίτημα δεν έχει περιεχόμενο: το GitHub βλέπει τη διεύθυνση IP σου, όπως σε κάθε λήψη.
+
 **Εγκατάσταση στα Windows.** Αν στον υπολογιστή λείπει το Microsoft WebView2, το πρόγραμμα εγκατάστασης το κατεβάζει από τη Microsoft.
 
 Τίποτα άλλο δεν φεύγει: ούτε ήχος, ούτε διαδρομές αρχείων, ούτε βαθμολογίες ή ιστορικό.

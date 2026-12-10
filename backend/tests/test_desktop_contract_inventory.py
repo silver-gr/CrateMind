@@ -254,7 +254,10 @@ def test_playback_loudness_is_a_separately_owned_followup_for_both_profiles(prof
                               "GET /api/sound-families",
                               "GET /api/sets/{str}/gig-check", "GET /api/sets/{str}/gig-copy/plan", "POST /api/sets/{str}/gig-copy", "GET /api/gig-copy", "POST /api/gig-copy/stop", "POST /api/gig-copy/pick",
                               "GET /api/now-playing", "POST /api/now-playing", "POST /api/osc-out",
-                              "GET /api/music-mirror", "POST /api/music-mirror/destination", "POST /api/music-mirror/run", "POST /api/music-mirror/stop"}
+                              "GET /api/music-mirror", "POST /api/music-mirror/destination", "POST /api/music-mirror/run", "POST /api/music-mirror/stop",
+                              "GET /api/milkdrop", "GET /api/milkdrop/presets", "GET /api/milkdrop/presets/{str}",
+                              "POST /api/milkdrop/favourites", "POST /api/milkdrop/download", "GET /api/milkdrop/job",
+                              "DELETE /api/milkdrop/job"}
     assert {additions[k]["verification_owner"] for k in additions if k != key} == {
         "djay_import", "waveform_detail", "waveform_density", "track_downbeat", "facets", "triage", "manual_bpm",
         "set_transitions", "track_structure", "waveform_strip", "recommendations", "play_history",
@@ -269,7 +272,7 @@ def test_playback_loudness_is_a_separately_owned_followup_for_both_profiles(prof
         "sound_families",
         "gig_prep",
         "now_playing", "rekordbox_export", "osc_out",
-        "music_mirror"}
+        "music_mirror", "milkdrop"}
     assert {additions[k]["desktop_guard"] for k in additions if k.startswith(("POST", "DELETE"))} == {"allow_shared"}
     followup = additions[key]
     assert followup["desktop_guard"] == "read_source_cache_only"

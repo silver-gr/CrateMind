@@ -17,6 +17,8 @@ The requests have no content and do not say which version you have: GitHub sees 
 
 **Store searches, only on your own click.** In «Λίστα αντικατάστασης» (Replace list; «Αρχεία» › «Ποιότητα») every file has search links for Bandcamp (`bandcamp.com/search`), Beatport (`www.beatport.com/search`), Juno Download (`www.junodownload.com/search`), Traxsource (`www.traxsource.com/search`) and SoundCloud (`soundcloud.com/search`). The app sends nothing by itself: when you press a link, your browser opens a search for that track's artist and title, and the store sees those words, your IP address and whatever your browser sends to any page.
 
+**MilkDrop presets, only when you press a download button.** In Settings › «Εμφάνιση» (Appearance) › «MilkDrop» the two download buttons fetch a pack of presets from `codeload.github.com` (the repositories `projectM-visualizer/presets-milkdrop-original` and `projectM-visualizer/presets-cream-of-the-crop`, at a fixed commit). The request has no content: GitHub sees your IP address, as with any download.
+
 **Installation on Windows.** If Microsoft WebView2 is missing from the computer, the installer downloads it from Microsoft.
 
 Nothing else leaves: no audio, no file paths, no ratings or history.

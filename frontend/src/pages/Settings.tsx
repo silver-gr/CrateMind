@@ -9,6 +9,7 @@ import { NowPlayingSettings } from "../components/NowPlayingSettings";
 import { OscOutSettings } from "../components/OscOutSettings";
 import BackgroundPicker from "../components/backgrounds/BackgroundPicker";
 import { FactsPartSetting, WaveformStructureSettings } from "../components/WaveformStructureSettings";
+import { MilkdropSettings } from "../components/MilkdropSettings";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { viewHref } from "../lib/libraryViews";
@@ -571,6 +572,7 @@ export default function Settings() {
               />
               <WaveformStructureSettings />
             </SettingsCard>
+            <MilkdropSettings />
           </>
         );
 

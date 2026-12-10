@@ -37,8 +37,8 @@ INSTALL_WHILE_RECORDING = "Η εγκατάσταση γίνεται όταν τ�
 
 def _work_running() -> bool:
     """A job (scan, analysis, research…) waits or runs, a names run waits or runs, a stopped recording's file is being closed, a set
-    video is being made, a gig copy («Αντιγραφή σε φάκελο / USB») runs, or «Αντίγραφο μουσικής» copies or verifies (it
-    has no job row).
+    video is being made, a gig copy («Αντιγραφή σε φάκελο / USB») runs, «Αντίγραφο μουσικής» copies or verifies, or
+    a MilkDrop preset pack downloads (the last two have no job row).
     Any doubt counts as work (a locked database while an analysis writes, say): the shell then asks before it closes,
     where an error here would leave «Εγκατάσταση τώρα» doing nothing."""
     try:
@@ -46,8 +46,9 @@ def _work_running() -> bool:
         from ..db import get_engine
         from ..models import Job
         from ..jobs import worker
-        from ..services import gig_copy, music_mirror, names_store, recorder, set_video
+        from ..services import gig_copy, milkdrop_presets, music_mirror, names_store, recorder, set_video
         if (recorder.finishing() or set_video.rendering() or gig_copy.running() or music_mirror._running()
+                or milkdrop_presets.running()
                 or names_store.run_state()["state"] != "idle"):
             return True
         with Session(get_engine()) as session:
@@ -126,6 +127,18 @@ def native_action(req: NativeAction, request: Request):
         if job is None or not Path(job["folder"]).is_dir():
             raise HTTPException(404, "Δεν βρέθηκε ο φάκελος της αντιγραφής.")
         arguments = {"path": job["folder"]}
+    elif req.action == "reveal_path" and set(arguments) == {"milkdrop"}:
+        # Settings › «MilkDrop» › «Άνοιγμα φακέλου»: CrateMind's presets folder, made here if missing; never a path
+        # from the renderer (services/milkdrop_presets.py names it).
+        from ..services import milkdrop_presets
+        if arguments["milkdrop"] is not True:
+            raise HTTPException(422, "Μη έγκυρες παράμετροι.")
+        try:
+            arguments = {"path": str(milkdrop_presets.ensure_root())}
+        except milkdrop_presets.MilkdropError as error:
+            raise HTTPException(error.status, error.detail) from error
+        except OSError as error:
+            raise HTTPException(409, "Δεν ήταν δυνατή η δημιουργία του φακέλου των presets.") from error
     elif req.action == "reveal_path" and set(arguments) == {"logs"}:
         # «Άνοιγμα φακέλου logs»: the app's own log folder, with the main log selected once it exists.
         if arguments["logs"] is not True:

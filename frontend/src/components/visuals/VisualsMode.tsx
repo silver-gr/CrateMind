@@ -13,7 +13,7 @@ import { hasOpenSurface } from "../../lib/keyboardGuard";
 import { lastPlayingDeck } from "../../lib/lastPlayingDeck";
 import { deckIsPlaying, usePlayer, type DeckId } from "../../lib/player";
 import { usePref } from "../../lib/prefs";
-import { isMacPlatform, onNavigateRequest, onSettingsRequest } from "../../lib/settingsWindow";
+import { isMacPlatform, onNavigateRequest, onSettingsRequest, openSettings } from "../../lib/settingsWindow";
 import { onAboutRequest } from "../../lib/appInfo";
 import { onFirstStepsRequest } from "../../lib/firstSteps";
 import { useAnyWindowOpen } from "../../lib/openWindows";
@@ -23,12 +23,16 @@ import {
 } from "../../lib/visuals";
 import { createBusListener, createWaveListener, setVisualsInput, setVisualsWave, silentWave, type VisualsListener, type WaveFrame, type WaveListener } from "../../lib/visualsAudio";
 import { openMasterSpectrum, openMasterWave } from "../../lib/audio/masterBus";
-import { publishMilkdropView, stepMilkdrop, useMilkdropView } from "../../lib/milkdrop";
+import {
+  eligibleFavourites, milkdropFavourites, publishMilkdropView, setMilkdropFavourites, stepMilkdrop, useMilkdropFavourites,
+  useMilkdropListed, useMilkdropView,
+} from "../../lib/projectm";
+import { api } from "../../lib/api";
 import { existingPlaybackContext } from "../../lib/playbackAudio";
 
 const LineSpiral = lazy(() => import("../backgrounds/LineSpiral"));
 const PrismaticBurst = lazy(() => import("../backgrounds/PrismaticBurst"));
-// The only way to Butterchurn: its chunk loads when MilkDrop is the scene shown, never before.
+// The only way to projectM: its chunk (and its workers) load when MilkDrop is the scene shown, never before.
 const MilkDrop = lazy(() => import("./MilkDropScene"));
 
 /** The shortcut toggles the mode anywhere, text fields included, but never under a dialog or menu. */
@@ -176,8 +180,11 @@ class SceneBoundary extends Component<{ children: ReactNode; onFail?: () => void
   render() { return this.state.failed ? <div className="absolute inset-0" data-visuals-fallback="renderer-error" /> : this.props.children; }
 }
 
-function Scene({ scene, paused, drive, wave }: { scene: VisualsScene; paused: boolean; drive: () => AudioDrive | null; wave: () => WaveFrame }) {
-  if (scene === "milkdrop") return <MilkDrop paused={paused} wave={wave} />;
+function Scene({ scene, paused, drive, wave, milkdropOptions }: {
+  scene: VisualsScene; paused: boolean; drive: () => AudioDrive | null; wave: () => WaveFrame;
+  milkdropOptions: () => { auto: boolean; favouritesOnly: boolean };
+}) {
+  if (scene === "milkdrop") return <MilkDrop paused={paused} wave={wave} options={milkdropOptions} />;
   // The background's own profiles (SoftAuroraBackground.tsx), always on the dark ground, with the deck's beat and the sound.
   if (scene === "prismatic-burst") {
     return <PrismaticBurst colors={["#22d3ee", "#3b82f6", "#a5f3fc"]} animationType="rotate3d" intensity={2} speed={0.4} zoom={1} rayWidth={1} rayCount={0} distort={0} twist={1.6} flow={0.6} centerFade={1} glow={0} grain={0.8} mouseInteraction={false} clickBurst={false} intro={!paused} paused={paused} dpr={1} beat={playingBeat} drive={drive} />;
@@ -186,7 +193,32 @@ function Scene({ scene, paused, drive, wave }: { scene: VisualsScene; paused: bo
 }
 
 /** A MilkDrop failure the scene could not report itself (its chunk did not load): the controls say so. */
-const milkdropFailed = () => publishMilkdropView({ preset: null, state: "failed" });
+const milkdropFailed = () => publishMilkdropView({ preset: null, state: "failed", note: null });
+
+/** The MilkDrop panel's star: the backend's list, read when the scene opens; a press writes it, and a refused write puts the
+ *  star back and says so in the panel. */
+function useMilkdropStar(on: boolean, preset: string | null) {
+  const favourites = useMilkdropFavourites();
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!on) return;
+    let active = true;
+    api.milkdrop().then(overview => { if (active) setMilkdropFavourites(overview.favourites); }, () => {});
+    return () => { active = false; };
+  }, [on]);
+  useEffect(() => { setFailed(false); }, [preset]);
+  const toggle = useCallback((favourite: boolean) => {
+    if (!preset) return;
+    const before = [...milkdropFavourites()];
+    setMilkdropFavourites(favourite ? [...before.filter(name => name !== preset), preset] : before.filter(name => name !== preset));
+    setFailed(false);
+    api.setMilkdropFavourite(preset, favourite).then(setMilkdropFavourites, () => {
+      setMilkdropFavourites(before);
+      setFailed(true);
+    });
+  }, [preset]);
+  return { favourites, failed, toggle };
+}
 
 function VisualsScreen() {
   const [storedScene, setScene] = usePref("visualsScene");
@@ -199,6 +231,12 @@ function VisualsScreen() {
   // A failed scene shows its fallback until the scene changes: no tap while nothing reads it.
   const wave = useWave(visible && !reduce && scene === "milkdrop" && milkdropView.state !== "failed");
   const [milkdropAuto, setMilkdropAuto] = usePref("visualsMilkdropAuto");
+  const [favouritesOnly, setFavouritesOnly] = usePref("visualsMilkdropFavouritesOnly");
+  const switches = useRef({ auto: milkdropAuto, favouritesOnly });
+  switches.current = { auto: milkdropAuto, favouritesOnly };
+  const milkdropOptions = useCallback(() => switches.current, []);
+  const star = useMilkdropStar(scene === "milkdrop", milkdropView.preset);
+  const listed = useMilkdropListed();
   const name = useTrackName(trackNames && visible);
   const root = useRef<HTMLDivElement>(null);
   const [awake, setAwake] = useState(true);
@@ -294,11 +332,18 @@ function VisualsScreen() {
     <VisualsLayer rootRef={root} scene={scene} awake={awake} reduce={reduce} name={name} trackNames={trackNames}
       fullscreen={canFullscreen ? fullscreen : null} onWake={wake} onScene={setScene} onTrackNames={setTrackNames}
       onFullscreen={toggleFullscreen} onExit={closeVisuals}
-      milkdrop={scene === "milkdrop" ? { ...milkdropView, auto: milkdropAuto } : null} onMilkdropStep={stepMilkdrop} onMilkdropAuto={setMilkdropAuto}>
+      milkdrop={scene === "milkdrop" ? {
+        ...milkdropView, auto: milkdropAuto, favouritesOnly,
+        favourite: milkdropView.preset !== null && star.favourites.has(milkdropView.preset),
+        eligibleFavourites: listed ? eligibleFavourites(listed, star.favourites).length : 0,
+        favouriteFailed: star.failed,
+      } : null}
+      onMilkdropStep={stepMilkdrop} onMilkdropAuto={setMilkdropAuto} onMilkdropFavourite={star.toggle}
+      onMilkdropFavouritesOnly={setFavouritesOnly} onMilkdropSettings={() => openSettings("milkdrop")}>
       {/* Keyed by the reduced motion too: the renderers read the system's setting once, when they start. */}
       <SceneBoundary key={`${scene}:${reduce}`} onFail={scene === "milkdrop" ? milkdropFailed : undefined}>
         <Suspense fallback={null}>
-          <Scene scene={scene} paused={reduce} drive={drive} wave={wave} />
+          <Scene scene={scene} paused={reduce} drive={drive} wave={wave} milkdropOptions={milkdropOptions} />
         </Suspense>
       </SceneBoundary>
     </VisualsLayer>

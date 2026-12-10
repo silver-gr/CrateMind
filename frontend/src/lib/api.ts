@@ -18,6 +18,8 @@ import type { RecordingReview, RecordingReviewFile, RecordingReviewJob } from ".
 import type { CopyDestination, CopyJob, CopyPlan, GigCheck } from "./gigPrep";
 import type { RekordboxExportBody, RekordboxExported } from "./rekordboxExport";
 import type { MusicMirror, MusicMirrorChoice } from "./musicMirror";
+import { favouritesFrom, presetAnswer, type MilkdropJob, type MilkdropOverview, type MilkdropPack } from "./projectm";
+import type { PresetFetch } from "./projectmController";
 import type { OscBody } from "./oscOut";
 import type {
   NameAnswer,
@@ -656,6 +658,37 @@ export const api = {
   runMusicMirror: (kind: "copy" | "verify") =>
     req<MusicMirror>("/music-mirror/run", { method: "POST", body: JSON.stringify({ kind }) }),
   stopMusicMirror: () => req<MusicMirror>("/music-mirror/stop", { method: "POST" }),
+
+  // «Οπτικά» › MilkDrop (backend api/milkdrop.py): CrateMind's own presets folder in its app data, the starred presets,
+  // and one download job at a time. A preset is served as its raw bytes (projectM reads them itself).
+  milkdrop: () => req<MilkdropOverview>("/milkdrop"),
+  milkdropPresets: () => req<{ names: string[] }>("/milkdrop/presets"),
+  /** One preset's bytes; a 404/410 is a file that went, anything else (or no answer) the host's trouble. */
+  milkdropPreset: async (name: string): Promise<PresetFetch> => {
+    let res: Response;
+    try {
+      res = await fetch(`${BASE}/milkdrop/presets/${encodeURIComponent(name)}`);
+    } catch {
+      return { kind: "host" };
+    }
+    const kind = presetAnswer(res.status);
+    if (kind !== "ok") return { kind };
+    try {
+      return { kind: "ok", bytes: await res.arrayBuffer() };
+    } catch {
+      return { kind: "host" };
+    }
+  },
+  setMilkdropFavourite: async (name: string, favourite: boolean): Promise<string[]> => {
+    const answer = await req<unknown>("/milkdrop/favourites", { method: "POST", body: JSON.stringify({ name, favourite }) });
+    const list = favouritesFrom(answer);
+    if (!list) throw new Error("Δεν αποθηκεύτηκε το αγαπημένο.");
+    return list;
+  },
+  downloadMilkdrop: (pack: MilkdropPack) =>
+    req<MilkdropJob>("/milkdrop/download", { method: "POST", body: JSON.stringify({ pack }) }),
+  milkdropJob: () => req<MilkdropJob | null>("/milkdrop/job"),
+  stopMilkdropJob: () => req<MilkdropJob | null>("/milkdrop/job", { method: "DELETE" }),
 
   // Set Builder › «Προετοιμασία gig…» (backend api/gig_prep.py): the checklist reads; the copy only creates files in a
   // new folder. The backend opens the folder dialog itself and keeps the folder, so the page never names a path.

@@ -1,0 +1,359 @@
+// The MilkDrop controller against fake workers, fake canvases, a fake network and a manual page clock.
+import { describe, expect, test } from "bun:test";
+import {
+  CONTEXT_LOSS_MAX, HOST_FAILURES_MAX, INIT_DEADLINE_MS, LOAD_DEADLINE_MS, MILKDROP_BLEND_AUTO_S, MILKDROP_BLEND_HAND_S,
+  MILKDROP_MAX_FAILURES, PROBE_FRAMES, SPARE_WARM_S, STILL_FRAMES, type FromWorker, type MilkdropView, type ToWorker,
+} from "../src/lib/projectm";
+import { createProjectmController, type CanvasLike, type PresetFetch, type WorkerLike } from "../src/lib/projectmController";
+
+class FakeCanvas implements CanvasLike {
+  style = { opacity: "", zIndex: "", transition: "" };
+  attrs = new Map<string, string>();
+  transfers = 0;
+  dropped = false;
+  setAttribute(name: string, value: string) { this.attrs.set(name, value); }
+  removeAttribute(name: string) { this.attrs.delete(name); }
+  transferControlToOffscreen(): OffscreenCanvas {
+    if (this.transfers++ > 0) throw new Error("InvalidStateError: the canvas was already transferred");
+    return { fake: true } as unknown as OffscreenCanvas;
+  }
+}
+
+class FakeWorker implements WorkerLike {
+  sent: { message: ToWorker; transfer?: Transferable[] }[] = [];
+  terminated = false;
+  answered = 0;
+  onmessage: ((event: { data: FromWorker }) => void) | null = null;
+  onerror: ((event: unknown) => void) | null = null;
+  onmessageerror: ((event: unknown) => void) | null = null;
+  postMessage(message: ToWorker, transfer?: Transferable[]) {
+    if (this.terminated) throw new Error("terminated");
+    this.sent.push({ message, transfer });
+  }
+  terminate() { this.terminated = true; }
+  reply(message: FromWorker) { this.onmessage?.({ data: message }); }
+  types() { return this.sent.map(item => item.message.type); }
+  loads() { return this.sent.filter(item => item.message.type === "load").map(item => item.message as Extract<ToWorker, { type: "load" }>); }
+}
+
+type Policy = "ok" | "abort" | "hang";
+
+function harness(opts: {
+  names?: string[]; reduce?: boolean; seconds?: number; auto?: boolean; favouritesOnly?: boolean; favourites?: string[];
+  fetch?: (name: string) => PresetFetch | "reject"; policy?: (name: string) => Policy; autoReady?: boolean; listFails?: boolean;
+} = {}) {
+  const canvases: FakeCanvas[] = [];
+  const workers: FakeWorker[] = [];
+  const views: MilkdropView[] = [];
+  const remembered: string[] = [];
+  let failed = 0;
+  let frames: ((t: number) => void)[] = [];
+  let t = 0;
+  const pcm = new Float32Array(1024).fill(0.5);
+  let wave: Float32Array | null = pcm;
+  const options = { auto: opts.auto ?? true, favouritesOnly: opts.favouritesOnly ?? false };
+  const favourites = new Set(opts.favourites ?? []);
+  const controller = createProjectmController({
+    makeCanvas: () => { const c = new FakeCanvas(); canvases.push(c); return c; },
+    dropCanvas: canvas => { (canvas as FakeCanvas).dropped = true; },
+    makeWorker: () => { const w = new FakeWorker(); workers.push(w); return w; },
+    list: () => (opts.listFails ? Promise.reject(new Error("down")) : Promise.resolve(opts.names ?? ["a", "b", "c", "d", "e", "f", "g"])),
+    fetchPreset: async name => {
+      const answer = opts.fetch?.(name) ?? { kind: "ok", bytes: new TextEncoder().encode(name).buffer };
+      if (answer === "reject") throw new Error("network");
+      return answer;
+    },
+    wave: () => wave,
+    frame: callback => { frames.push(callback); return () => { frames = frames.filter(f => f !== callback); }; },
+    size: () => ({ width: 640, height: 360 }),
+    publish: view => views.push(view),
+    remember: name => remembered.push(name),
+    favourites: () => favourites,
+    options: () => options,
+    failed: () => { failed++; },
+    settings: { seconds: opts.seconds ?? 30, fps: 60, reduce: opts.reduce ?? false, remembered: "", seed: 1, hidden: false },
+  });
+  const flush = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
+  /** Answers what the fake workers were sent, as the policy says. */
+  const respond = () => {
+    for (const w of workers) {
+      if (w.terminated) continue;
+      for (; w.answered < w.sent.length; w.answered++) {
+        const { message } = w.sent[w.answered];
+        if (message.type === "init" && opts.autoReady !== false) w.reply({ type: "ready" });
+        if (message.type === "load") {
+          const policy = opts.policy?.(message.name) ?? "ok";
+          if (policy === "ok") w.reply({ type: "loaded", id: message.id });
+          if (policy === "abort") w.reply({ type: "aborted", id: message.id, during: "load" });
+        }
+        if (message.type === "still") w.reply({ type: "drawn", id: message.id });
+      }
+    }
+  };
+  /** Runs page frames 16 ms apart for `ms` of visible time, answering and settling promises between them. */
+  const advance = async (ms: number) => {
+    const end = t + ms;
+    for (;;) {
+      respond();
+      await flush();
+      respond();
+      if (t >= end) break;
+      t = Math.min(end, t + 16);
+      const due = frames;
+      frames = [];
+      for (const f of due) f(t);
+    }
+  };
+  const last = () => views.at(-1);
+  const live = () => workers.filter(w => !w.terminated);
+  const layerOf = (w: FakeWorker) => canvases[workers.indexOf(w)];
+  return { controller, canvases, workers, views, remembered, advance, last, live, layerOf, options, favourites,
+    failed: () => failed, setWave: (next: Float32Array | null) => { wave = next; }, frameCount: () => frames.length };
+}
+
+/** The canvas that shows (opacity 1, on z 1 or 2). */
+const shown = (h: ReturnType<typeof harness>) => h.canvases.filter(c => !c.dropped && c.style.opacity === "1");
+
+describe("setup and cleanup", () => {
+  test("Strict Mode's setup → cleanup → setup makes fresh canvases and never transfers one element twice", async () => {
+    const first = harness();
+    expect(first.canvases).toHaveLength(2);
+    first.controller.dispose();
+    expect(first.canvases.every(c => c.dropped)).toBe(true);
+    expect(first.workers.every(w => w.terminated)).toBe(true);
+    const second = harness();
+    expect(second.canvases).toHaveLength(2);
+    for (const c of [...first.canvases, ...second.canvases]) expect(c.transfers).toBe(1);
+    expect(second.workers.every(w => w.sent[0].message.type === "init")).toBe(true);
+    second.controller.dispose();
+  });
+
+  test("an unmount with a reply pending publishes nothing", async () => {
+    const h = harness({ policy: () => "hang" });
+    await h.advance(100);
+    const load = h.workers[1].loads()[0];
+    expect(load).toBeDefined();
+    const before = h.views.length;
+    h.controller.dispose();
+    h.workers[1].reply({ type: "loaded", id: load.id });
+    await h.advance(2000);
+    expect(h.views.length).toBe(before);
+  });
+
+  test("init → ready within the deadline, in visible time; no ready gives the failed state", async () => {
+    const h = harness({ autoReady: false });
+    h.controller.setVisible(false);
+    await h.advance(20_000); // hidden: no frames, no clock
+    expect(h.failed()).toBe(0);
+    h.controller.setVisible(true);
+    await h.advance(INIT_DEADLINE_MS + 100);
+    expect(h.failed()).toBe(1);
+    expect(h.last()?.state).toBe("failed");
+  });
+});
+
+describe("changes", () => {
+  test("the first preset: loaded and probed on the hidden layer, promoted only after `loaded`, warmed, then faded in", async () => {
+    const h = harness({ policy: () => "hang" });
+    await h.advance(50);
+    const [visible, hidden] = h.workers;
+    const load = hidden.loads()[0];
+    expect(load.probeFrames).toBe(PROBE_FRAMES);
+    expect(visible.loads()).toHaveLength(0);
+    expect(hidden.types()).not.toContain("run");
+    expect(h.last()?.preset).toBeNull();
+    hidden.reply({ type: "loaded", id: load.id });
+    await h.advance(16);
+    expect(hidden.types()).toContain("run");
+    const canvas = h.canvases[1];
+    expect(canvas.style.zIndex).toBe("2");
+    expect(canvas.style.opacity).toBe("0"); // warming, still transparent
+    expect(h.last()?.preset).toBe(load.name); // published at promotion
+    await h.advance(SPARE_WARM_S * 1000);
+    expect(canvas.style.opacity).toBe("1");
+    expect(canvas.style.transition).toBe(`opacity ${MILKDROP_BLEND_HAND_S}s linear`);
+    await h.advance(MILKDROP_BLEND_HAND_S * 1000 + 50);
+    expect(canvas.style.zIndex).toBe("1");
+    expect(canvas.attrs.has("aria-hidden")).toBe(false);
+    expect(h.canvases[0].attrs.get("aria-hidden")).toBe("true");
+  });
+
+  test("an automatic change: the spare probes the next preset before the change, then fades over the shown layer at full opacity", async () => {
+    const h = harness({ seconds: 10 });
+    await h.advance(3000);
+    const firstName = h.last()?.preset;
+    const shownCanvas = shown(h)[0];
+    await h.advance(4500); // prewarm at 10 − 6 = 4 s of drawn time
+    const spare = h.workers[0];
+    expect(spare.loads().at(-1)?.probeFrames).toBe(PROBE_FRAMES);
+    const nextName = spare.loads().at(-1)?.name;
+    expect(nextName).not.toBe(firstName);
+    await h.advance(5500); // the change starts at 10 s of drawn time; its name is published as the spare goes on top
+    expect(h.last()?.preset).toBe(nextName);
+    expect(shownCanvas.style.opacity).toBe("1"); // no brightness dip under the fade
+    expect(h.canvases[0].style.transition).toBe(`opacity ${MILKDROP_BLEND_AUTO_S}s linear`);
+    expect(h.remembered).toEqual([]); // an automatic change is not a pick by hand
+  });
+
+  test("one transition at a time: presses during a fade keep only the latest direction, which runs after it", async () => {
+    const h = harness({ auto: false });
+    await h.advance(3000);
+    const order = () => h.views.map(v => v.preset).filter((p, i, all) => p && p !== all[i - 1]);
+    const landed = order().length;
+    h.controller.step(1);
+    await h.advance(100);
+    h.controller.step(1);
+    h.controller.step(-1);
+    h.controller.step(1);
+    h.controller.step(-1);
+    await h.advance(5000);
+    expect(order().length).toBe(landed + 2); // the press, then one more: the latest direction
+    expect(h.remembered.length).toBe(2);
+  });
+
+  test("a probe that aborts keeps the picture: its worker and canvas are replaced and the next preset is tried", async () => {
+    const seen: string[] = [];
+    let bad = "";
+    const h = harness({ seconds: 10, names: ["a", "b", "c", "d", "e"], policy: name => {
+      if (!seen.includes(name)) seen.push(name);
+      if (seen.length === 2 && !bad) bad = name; // the first prewarm aborts
+      return name === bad ? "abort" : "ok";
+    } });
+    await h.advance(30_000);
+    expect(bad).not.toBe("");
+    expect(h.failed()).toBe(0);
+    const presets = h.views.map(v => v.preset);
+    expect(presets).not.toContain(bad);
+    expect(h.workers.some(w => w.terminated)).toBe(true);
+    const dropped = h.canvases.filter(c => c.dropped);
+    expect(dropped.length).toBeGreaterThan(0);
+    expect(dropped.every(c => c.style.opacity === "0")).toBe(true); // never the shown one
+    expect(shown(h).length).toBeGreaterThanOrEqual(1);
+  });
+
+  test("the shown worker aborting while drawing fades to the spare's probed preset at once", async () => {
+    const h = harness({ seconds: 10 });
+    await h.advance(6000); // shown, and the spare probed the next one
+    const front = h.live().find(w => h.layerOf(w).style.opacity === "1")!;
+    const spare = h.live().find(w => w !== front)!;
+    const spareName = spare.loads().at(-1)!.name;
+    front.reply({ type: "aborted", during: "render" });
+    await h.advance(SPARE_WARM_S * 1000 + MILKDROP_BLEND_HAND_S * 1000 + 300);
+    expect(h.last()?.preset).toBe(spareName);
+    expect(front.terminated).toBe(true); // replaced once it became the spare
+  });
+});
+
+describe("failures", () => {
+  test("host failures and timeouts never count toward the failed state; three in a row stop changes with a line", async () => {
+    const h = harness({ fetch: () => "reject" });
+    await h.advance(500);
+    expect(h.failed()).toBe(0);
+    expect(h.last()?.note).toBe("host");
+    const loads = h.workers.flatMap(w => w.loads()).length;
+    await h.advance(10_000);
+    expect(h.workers.flatMap(w => w.loads()).length).toBe(loads); // stopped until a step by hand
+    expect(HOST_FAILURES_MAX).toBe(3);
+  });
+
+  test("a load that never answers times out: the worker is replaced, the preset is not blamed", async () => {
+    const h = harness({ policy: () => "hang" });
+    await h.advance(50);
+    await h.advance(LOAD_DEADLINE_MS + 200);
+    expect(h.workers[1].terminated).toBe(true);
+    expect(h.failed()).toBe(0);
+  });
+
+  test("five missing presets in a row give the failed state", async () => {
+    const h = harness({ fetch: () => ({ kind: "missing" }) });
+    await h.advance(1000);
+    expect(MILKDROP_MAX_FAILURES).toBe(5);
+    expect(h.failed()).toBe(1);
+    expect(h.last()?.state).toBe("failed");
+  });
+
+  test("lost contexts: the worker is replaced and the name not blamed; three within a minute give the failed state", async () => {
+    const h = harness();
+    await h.advance(3000);
+    const name = h.last()?.preset;
+    for (let i = 0; i < CONTEXT_LOSS_MAX - 1; i++) {
+      h.live()[0].reply({ type: "contextlost" });
+      await h.advance(3000);
+    }
+    expect(h.failed()).toBe(0);
+    expect(h.views.some(v => v.preset === name)).toBe(true);
+    h.live()[0].reply({ type: "contextlost" });
+    await h.advance(100);
+    expect(h.failed()).toBe(1);
+  });
+});
+
+describe("sound, favourites, reduced motion", () => {
+  test("each running worker gets its own copy of the samples; no sound reads as zeros", async () => {
+    const h = harness({ seconds: 10 });
+    await h.advance(3000);
+    const pcmOf = (w: FakeWorker) => w.sent.filter(item => item.message.type === "pcm");
+    const running = h.live().filter(w => pcmOf(w).length > 0);
+    expect(running.length).toBeGreaterThan(0);
+    await h.advance(9300); // into the warm-up of an automatic change: two layers run
+    const both = h.live().filter(w => pcmOf(w).length > 0);
+    expect(both).toHaveLength(2);
+    const [a, b] = both.map(w => pcmOf(w).at(-1)!);
+    const sa = (a.message as { samples: Float32Array }).samples;
+    const sb = (b.message as { samples: Float32Array }).samples;
+    expect(sa.buffer).not.toBe(sb.buffer);
+    expect(a.transfer?.[0]).toBe(sa.buffer);
+    h.setWave(null);
+    await h.advance(32);
+    const silent = (pcmOf(h.live()[0]).at(-1)!.message as { samples: Float32Array }).samples;
+    expect(silent.every(v => v === 0)).toBe(true);
+  });
+
+  test("«Μόνο αγαπημένα» with no favourite in the folder: nothing loads, the panel says so", async () => {
+    const h = harness({ favouritesOnly: true, favourites: ["gone"] });
+    await h.advance(1000);
+    expect(h.workers.flatMap(w => w.loads())).toHaveLength(0);
+    expect(h.last()?.note).toBe("noFavourites");
+  });
+
+  test("«Μόνο αγαπημένα» with one favourite: it plays and stays", async () => {
+    const h = harness({ favouritesOnly: true, favourites: ["c"], seconds: 10 });
+    await h.advance(30_000);
+    const names = new Set(h.views.map(v => v.preset).filter(Boolean));
+    expect([...names]).toEqual(["c"]);
+  });
+
+  test("reduced motion: the still is built on the hidden layer and swapped in once; nothing runs, no sound, still through hide/show", async () => {
+    const h = harness({ reduce: true });
+    await h.advance(500);
+    const all = h.workers.flatMap(w => w.sent.map(item => item.message));
+    expect(all.some(m => m.type === "run" || m.type === "pcm")).toBe(false);
+    const still = all.find(m => m.type === "still") as Extract<ToWorker, { type: "still" }>;
+    expect(still.frames).toBe(STILL_FRAMES);
+    expect(h.workers.flatMap(w => w.loads())[0].probeFrames).toBe(0);
+    const front = shown(h);
+    expect(front).toHaveLength(1);
+    expect(front[0].style.transition).toBe(""); // no fade
+    h.controller.setVisible(false);
+    h.controller.setVisible(true);
+    await h.advance(500);
+    expect(h.workers.flatMap(w => w.sent.map(item => item.message.type))).not.toContain("run");
+  });
+
+  test("a hand step under reduced motion builds the next still hidden, then swaps; the pick is remembered", async () => {
+    const h = harness({ reduce: true });
+    await h.advance(500);
+    const first = h.last()?.preset;
+    h.controller.step(1);
+    await h.advance(500);
+    expect(h.last()?.preset).not.toBe(first);
+    expect(h.remembered).toEqual([h.last()!.preset!]);
+    expect(h.workers.flatMap(w => w.sent.filter(item => item.message.type === "still"))).toHaveLength(2);
+  });
+
+  test("an empty folder says so, and is read again while empty", async () => {
+    const h = harness({ names: [] });
+    await h.advance(200);
+    expect(h.last()?.state).toBe("empty");
+  });
+});

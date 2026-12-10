@@ -27,7 +27,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   {
     id: "appearance",
     label: "Εμφάνιση",
-    keywords: "θέμα νυχτερινό κενό ηλιακό φως night solar φόντο πυκνότητα μειωμένη κίνηση σύμπτυξη πλαϊνής μπάρας κυματομορφή κυματομορφές μεταφοράς χρώματα συχνότητες θέση decks eq μέρη του track μέρη κομματιού στήλες αρχείων πίνακας ζώνες μπάρα αριθμός ενέργεια σκοτεινότητα μελωδία φράσεις φράση γραμμή φράσεων επισήμανση μερών αρίθμηση bars ανά φράση συνεχής μέρη του track",
+    keywords: "θέμα νυχτερινό κενό ηλιακό φως night solar φόντο πυκνότητα μειωμένη κίνηση σύμπτυξη πλαϊνής μπάρας κυματομορφή κυματομορφές μεταφοράς χρώματα συχνότητες θέση decks eq μέρη του track μέρη κομματιού στήλες αρχείων πίνακας ζώνες μπάρα αριθμός ενέργεια σκοτεινότητα μελωδία φράσεις φράση γραμμή φράσεων επισήμανση μερών αρίθμηση bars ανά φράση συνεχής μέρη του track milkdrop projectm presets οπτικά χρόνος ανά preset ρυθμός καρέ fps ανάλυση αγαπημένα",
   },
   {
     id: "decks",
@@ -74,6 +74,7 @@ export interface SettingsAnchor {
 
 export const SETTINGS_ANCHORS: readonly SettingsAnchor[] = [
   { id: "waveforms", section: "appearance", label: "Κυματομορφές" },
+  { id: "milkdrop", section: "appearance", label: "MilkDrop" },
   { id: "controller", section: "decks", label: "Controller" },
   { id: "playback", section: "audio", label: "Ένταση ακρόασης" },
   { id: "recording", section: "audio", label: "Εγγραφή" },

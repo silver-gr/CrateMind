@@ -344,7 +344,8 @@ export function openMasterSpectrum(ctx: BaseAudioContext): MasterSpectrum | null
   };
 }
 
-/** The waveform tap's frames per read: Butterchurn's `fftSize` (512 samples × 2), the length of the arrays it copies. */
+/** The waveform tap's frames per read: the samples the MilkDrop scene hands projectM each frame (PCM_SAMPLES in
+ *  lib/projectm.ts; projectM keeps its own 576-sample ring and reads its newest 480). */
 export const WAVE_FRAMES = 1024;
 
 export interface MasterWave {

@@ -102,8 +102,12 @@ export interface Prefs {
   setClocks: SetClockPlan[]; // Set Builder «Ρολόι βραδιάς»: per set, its start time, slot end and mix overlap, newest first (lib/setClock.ts sanitises it)
   visualsScene: VisualsScene; // «Οπτικά»: the scene the full-window visuals show (lib/visuals.ts)
   visualsTrackNames: boolean; // «Οπτικά»: a new track's name shows for a few seconds over the visuals
-  visualsMilkdropAuto: boolean; // «Οπτικά»: the MilkDrop scene changes preset by itself every 30 s («Αυτόματη αλλαγή»)
-  visualsMilkdropPreset: string; // «Οπτικά»: the MilkDrop preset last picked by hand, shown first next time ("" none)
+  visualsMilkdropAuto: boolean; // «Οπτικά»: the MilkDrop scene changes preset by itself every `visualsMilkdropSeconds` («Αυτόματη αλλαγή»)
+  visualsMilkdropPreset: string; // «Οπτικά»: the MilkDrop preset (a file name in the presets folder) last picked by hand, shown first next time ("" none)
+  visualsMilkdropSeconds: number; // «Χρόνος ανά preset»: drawn seconds between two automatic changes, 10–300 (lib/projectm.ts secondsOf)
+  visualsMilkdropFps: 30 | 60; // «Ρυθμός καρέ»: the MilkDrop scene's frame rate (lib/projectm.ts fpsOf; 60 by default)
+  visualsMilkdropResolution: "quarter" | "half" | "full"; // «Ανάλυση»: each side of the capped full size, quartered or halved (lib/projectm.ts renderSize)
+  visualsMilkdropFavouritesOnly: boolean; // «Μόνο αγαπημένα»: the MilkDrop scene plays only the presets starred in its panel
   purePlay: boolean; // «Καθαρή αναπαραγωγή στο 0%»: at rate exactly 1 the two-deck engine plays the decoded samples, not the stretcher (lib/audio/purePlay.ts)
   waveformSections: boolean; // «Επισήμανση μερών»: on the deck lanes a tint, an outer-edge line and a tag («1 Drop») per measured part; on the seek overviews a thin strip while their colour is «Συχνότητες» and «Γραμμή φράσεων» is off (lib/sectionSpans.ts)
   waveformPlayhead: "center" | "third" | "quarter"; // «Θέση playhead»: where the playhead stands on the deck lanes (lib/deckScroll.ts playheadShare)
@@ -197,6 +201,10 @@ export const DEFAULT_PREFS: Prefs = {
   visualsTrackNames: true,
   visualsMilkdropAuto: true,
   visualsMilkdropPreset: "",
+  visualsMilkdropSeconds: 30,
+  visualsMilkdropFps: 60,
+  visualsMilkdropResolution: "full",
+  visualsMilkdropFavouritesOnly: false,
   purePlay: false,
   mixPointHelper: false,
   waveformSections: true,

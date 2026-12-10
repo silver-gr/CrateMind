@@ -16,7 +16,7 @@ from ..config import get_settings
 from ..db import get_session
 from ..jobs import worker
 from ..runtime_profile import RuntimeProfile, get_runtime_profile
-from ..services import gig_copy, music_mirror, names_store, recorder, restore, set_video
+from ..services import gig_copy, milkdrop_presets, music_mirror, names_store, recorder, restore, set_video
 from ..services.active_dataset import resolve_active_dataset
 from .scan import _active_job
 
@@ -29,6 +29,7 @@ BUSY_RECORDING = "Γίνεται εγγραφή. Σταμάτησέ την πρ�
 BUSY_VIDEO = "Φτιάχνεται βίντεο για YouTube. Περίμενε να τελειώσει ή σταμάτησέ το, και δοκίμασε ξανά."
 BUSY_GIG_COPY = "Γίνεται αντιγραφή set σε φάκελο. Περίμενε να τελειώσει ή σταμάτησέ την, και δοκίμασε ξανά."
 BUSY_MUSIC_COPY = "Γίνεται αντίγραφο μουσικής σε άλλο δίσκο. Περίμενε να τελειώσει ή σταμάτησέ το, και δοκίμασε ξανά."
+BUSY_MILKDROP = "Γίνεται λήψη presets του MilkDrop. Περίμενε να τελειώσει ή σταμάτησέ τη, και δοκίμασε ξανά."
 
 
 def _root() -> Path:
@@ -69,6 +70,8 @@ def request_restore(name: str, request: Request, tasks: BackgroundTasks, session
             raise HTTPException(409, BUSY_GIG_COPY)
         if music_mirror._running():  # the restart would cut the copy or its check short (native_actions._work_running)
             raise HTTPException(409, BUSY_MUSIC_COPY)
+        if milkdrop_presets.running():  # the restart would cut the download short (native_actions._work_running)
+            raise HTTPException(409, BUSY_MILKDROP)
         try:
             waiting = restore.request(root, name)
         except restore.RestoreError as error:

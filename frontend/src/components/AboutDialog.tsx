@@ -86,8 +86,8 @@ const CREDITS: CreditGroup[] = [
   },
   {
     heading: "Οπτικά",
-    rows: [{ role: "Η σκηνή MilkDrop", names: "Butterchurn" }],
-    note: "Τα presets του MilkDrop είναι έργα των δημιουργών τους, που τα υπογράφουν στο όνομα του κάθε preset.",
+    rows: [{ role: "Η σκηνή MilkDrop", names: "projectM" }],
+    note: "Το CrateMind δεν φέρνει presets μαζί του. Τα presets του MilkDrop είναι έργα των δημιουργών τους, που τα υπογράφουν στο όνομα του κάθε preset.",
   },
   {
     heading: "Controller",
