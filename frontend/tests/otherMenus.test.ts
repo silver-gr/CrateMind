@@ -110,14 +110,19 @@ describe("crate menu", () => {
 describe("transition menu", () => {
   function ctx(over: Partial<TransitionMenuContext> = {}, calls: Calls = []): TransitionMenuContext {
     const rec = recorder(calls);
-    return { hasTransition: true, mixable: true, hasNote: false, preview: rec("preview"), edit: rec("edit"), bridge: rec("bridge"), note: rec("note"), ...over };
+    return { hasTransition: true, mixable: true, hasNote: false, preview: rec("preview"), edit: rec("edit"), bridge: rec("bridge"), note: rec("note"), clearNote: rec("clearNote"), ...over };
   }
 
-  test("preview and edit, then bridge and note", () => {
+  test("preview and edit, then bridge and note; the note opens no dialog, and one with text can be cleared", () => {
     expect(labels(transitionMenuEntries(ctx()))).toEqual([
-      "Προεπισκόπηση μετάβασης", "Επεξεργασία μετάβασης…", "—", "Βρες track-γέφυρα", "Σημείωση μετάβασης…",
+      "Προεπισκόπηση μετάβασης", "Επεξεργασία μετάβασης…", "—", "Βρες track-γέφυρα", "Σημείωση μετάβασης",
     ]);
-    expect(labels(transitionMenuEntries(ctx({ hasNote: true })))[4]).toBe("Επεξεργασία σημείωσης…");
+    const calls: Calls = [];
+    const withNote = transitionMenuEntries(ctx({ hasNote: true }, calls));
+    expect(labels(withNote).slice(3)).toEqual(["Βρες track-γέφυρα", "Σημείωση μετάβασης", "Διαγραφή σημείωσης"]);
+    select(find(withNote, "Σημείωση μετάβασης"));
+    select(find(withNote, "Διαγραφή σημείωσης"));
+    expect(calls.map(call => call.name)).toEqual(["note", "clearNote"]);
   });
 
   test("an unmixable pair disables the preview with the pill's reason; no transition yet disables both", () => {

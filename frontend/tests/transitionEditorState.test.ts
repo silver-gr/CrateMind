@@ -189,10 +189,9 @@ describe("save payload and preview row", () => {
 });
 
 describe("Set Builder modal", () => {
-  test("exactly one modal: the form dialog for a new set or a pair note, the editor for a transition", () => {
+  test("exactly one modal: the form dialog for a new set, the editor for a transition", () => {
     expect(setBuilderModal(null)).toBe(null);
     expect(setBuilderModal({ kind: "new" })).toBe("form");
-    expect(setBuilderModal({ kind: "pair" })).toBe("form");
     expect(setBuilderModal({ kind: "transition" })).toBe("transition");
   });
 });

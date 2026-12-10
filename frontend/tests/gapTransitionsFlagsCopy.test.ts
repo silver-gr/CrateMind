@@ -104,7 +104,7 @@ describe("chips and labels", () => {
   test.each<[number, number, boolean, string | null]>([
     [70, 140, true, null], // half time is no stretch
     [140, 75, true, null], // 6.7 % after the fold
-    [140, 64, true, "Stretch 9 %"], // 9.4 % after the fold
+    [140, 64, true, "Stretch 9%"], // 9.4 % after the fold
     [150, 128, true, "Χωρίς ταίριασμα tempo"],
     [150, 128, false, "Χωρίς ταίριασμα tempo"],
     [140, 64, false, null],

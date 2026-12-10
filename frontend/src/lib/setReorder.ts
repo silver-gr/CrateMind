@@ -108,8 +108,12 @@ const percent = (share: number | null) => (share === null ? "—" : `${Math.roun
 export interface StatLine {
   id: "keys" | "jumps" | "match" | "moved";
   label: string;
-  before: string;
+  /** The set as it is; null where there is nothing to compare (the moves). */
+  before: string | null;
+  /** The proposal's value: the box's large number. */
   after: string;
+  /** A small line under the value instead of «πριν»: how far the moves go. */
+  detail?: string;
   /** Whether the proposal is better on this line: true, false, or null for no judgement (the moves). */
   better: boolean | null;
 }
@@ -129,8 +133,9 @@ export function statLines(p: Pick<OrderProposal, "before" | "after">): StatLine[
       better: cmp(b.mean_match === null ? null : Math.round(b.mean_match), a.mean_match === null ? null : Math.round(a.mean_match), true),
     },
     {
-      id: "moved", label: "Μετακινήσεις", before: "—",
-      after: a.moved ? `${a.moved} ${a.moved === 1 ? "κομμάτι" : "κομμάτια"} · έως ${a.max_shift} ${a.max_shift === 1 ? "θέση" : "θέσεις"}` : "καμία",
+      id: "moved", label: "Μετακινήσεις", before: null,
+      after: a.moved ? `${a.moved} ${a.moved === 1 ? "κομμάτι" : "κομμάτια"}` : "καμία",
+      ...(a.moved ? { detail: `έως ${a.max_shift} ${a.max_shift === 1 ? "θέση" : "θέσεις"}` } : {}),
       better: null,
     },
   ];

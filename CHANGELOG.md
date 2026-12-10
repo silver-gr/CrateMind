@@ -82,6 +82,8 @@ The fourth release candidate for 1.0, and by far the largest: 46 additions built
 - **A click on a list waveform plays** — a plain click on the «Κυματομορφή» strip auditions the track from that point (see above); before, it opened the track as the row does. A click with Shift or Cmd stays the row's.
 - **A Mac Control-click on a part mark** — a Control-click on a section tick of a deck's mini waveform now opens the deck menu and never seeks.
 - **One active set** — the set open last in «Χτίσιμο set» is the active set in «Αρχεία» and for the controller's set pad and the palette; the «Sets» tab of the right panel now shows that set (story, curves, statistics, «Ρολόι βραδιάς», key wheel, its «…» menu) in place of the list of sets, and «Νέο set» is the first entry of the set select. «Επόμενα προτεινόμενα» remains in «Χτίσιμο set».
+- **Thinner pair rows in «Χτίσιμο set»** — the warnings between neighbours (same artist, two vocals, a noted clash) stand as chips on the pair row and the list under «Στατιστικά set» is gone, with the count of tracks without approval; the pair's note is edited in place on the row (click it, Enter saves, Escape cancels) and its dialog is gone, so the rating and type of a note are no longer edited here (the rating still comes from the controller's transition pads); «γέφυρα» and the empty «σημείωση» sit at the row's right end and show under the pointer; a chevron move slides the two rows; «Stretch 11%» and its tooltips lose the space before «%».
+- **«Βελτίωση σειράς» reads cleanly** — the four results show their values again (a long set cut them off), large over a small «πριν»; the rows of the two lists stand level; and the dialog stands on whole pixels so its text is not drawn soft.
 
 ### Fixed
 

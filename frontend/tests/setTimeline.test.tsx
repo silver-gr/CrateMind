@@ -25,7 +25,7 @@ function render(disabled = false, tracks = rows, playingTrackId: number | null =
   return renderToString(
     <SetTimeline rows={tracks} pairNotes={{}} disabled={disabled} playingTrackId={playingTrackId}
       onReorder={noop} onMove={noop} onRemove={noop} onPlay={noop}
-      onBridge={noop} onAddPairNote={noop} />,
+      onBridge={noop} />,
   );
 }
 
@@ -75,7 +75,7 @@ test("timeline selection has its own keyboard control and does not mark paused t
   const noop = () => {};
   const tracks = [rows[0], { ...rows[1], track: { ...rows[1].track, id: 8 } }];
   const html = renderToString(<SetTimeline rows={tracks} pairNotes={{}} selectedTrackId={7} onSelect={noop}
-    onReorder={noop} onMove={noop} onRemove={noop} onPlay={noop} onBridge={noop} onAddPairNote={noop} />);
+    onReorder={noop} onMove={noop} onRemove={noop} onPlay={noop} onBridge={noop} />);
   const selectionButtons = html.match(/<button[^>]*aria-label="Επιλογή track:[^>]*>/g) ?? [];
   expect(selectionButtons).toHaveLength(2);
   expect(selectionButtons[0]).toContain('aria-pressed="true"');
@@ -88,7 +88,7 @@ test("the selected row gets the candidates-list look (cyan wash, inset bar) and 
   const noop = () => {};
   const tracks = [rows[0], { ...rows[1], track: { ...rows[1].track, id: 8 } }];
   const html = renderToString(<SetTimeline rows={tracks} pairNotes={{}} selectedTrackId={8} onSelect={noop}
-    onReorder={noop} onMove={noop} onRemove={noop} onPlay={noop} onBridge={noop} onAddPairNote={noop} />);
+    onReorder={noop} onMove={noop} onRemove={noop} onPlay={noop} onBridge={noop} />);
   const [first, second] = html.match(/<div[^>]*data-set-position="\d"[^>]*>/g) ?? [];
   expect(second).toContain("bg-cm-cyan/12");
   expect(second).toContain("shadow-[inset_2px_0_0_var(--color-cm-cyan)]");
@@ -114,7 +114,7 @@ function renderPills(t: SetTransition | null, mixable: Record<number, boolean> =
   const noop = () => {};
   return renderToString(
     <SetTimeline rows={rowsIn} pairNotes={{}} onReorder={noop} onMove={noop} onRemove={noop} onPlay={noop}
-      onBridge={noop} onAddPairNote={noop}
+      onBridge={noop}
       transitions={t ? { [pairKey(t.from_track_id, t.to_track_id)]: t } : {}} mixable={mixable}
       onEditTransition={noop} onPreviewTransition={noop} />,
   );
@@ -188,7 +188,7 @@ test("a pair with an AIFF track gets an ordinary pill", () => {
 
 test("stretch chips after the pill: amber over 8 % with tempo match on, rose over 16 %, none on «Χωρίς μετάβαση»", () => {
   const at = (from: number, to: number) => [{ ...pair[0], track: { ...pair[0].track, bpm: from } }, { ...pair[1], track: { ...pair[1].track, bpm: to } }];
-  expect(renderPills(transition(), undefined, at(140, 125))).toContain("Stretch 12 %");
+  expect(renderPills(transition(), undefined, at(140, 125))).toContain("Stretch 12%");
   expect(renderPills(transition({ tempo_match: false }), undefined, at(140, 125))).not.toContain("Stretch");
   expect(renderPills(transition(), undefined, at(140, 132))).not.toContain("Stretch");
   expect(renderPills(transition({ resolved_preset: "slam", tempo_match: false }), undefined, at(98, 160))).toContain("Χωρίς ταίριασμα tempo");
@@ -200,7 +200,7 @@ test("the energy meter rates only with onRateEnergy, and then carries the no-dra
   const noop = () => {};
   const rated = renderToString(
     <SetTimeline rows={rows} pairNotes={{}} onReorder={noop} onMove={noop} onRemove={noop} onPlay={noop}
-      onBridge={noop} onAddPairNote={noop} onRateEnergy={noop} />,
+      onBridge={noop} onRateEnergy={noop} />,
   );
   expect(rated.match(/data-set-column="energy" data-no-track-drag=""/g)).toHaveLength(2);
   // The DJ profile rates in five bands, each a button named by its band.
@@ -220,7 +220,7 @@ test("the energy meter: a band press gives the band's write in the DJ profile, t
   const one: SetTrackRow[] = [{ ...rows[0], profile: { track_id: 7, energy: 7 } as SetTrackRow["profile"] }];
   const tree = (profile: "dj" | "therapy") => (
     <SetTimeline rows={one} pairNotes={{}} onReorder={noop} onMove={noop} onRemove={noop} onPlay={noop}
-      onBridge={noop} onAddPairNote={noop} profile={profile} onRateEnergy={noop} />
+      onBridge={noop} profile={profile} onRateEnergy={noop} />
   );
   const dj = renderToString(tree("dj"));
   // A stored 7 reads in «ώθηση» and is not rewritten.
@@ -240,7 +240,7 @@ test("«Απότομη αλλαγή τονικότητας»: not between two «
   const noop = () => {};
   const html = (melodies: [number | null, number | null], profile: "dj" | "therapy" = "dj") => renderToString(
     <SetTimeline rows={keyed(melodies)} pairNotes={{}} onReorder={noop} onMove={noop} onRemove={noop} onPlay={noop}
-      onBridge={noop} onAddPairNote={noop} transitions={{ [pairKey(7, 8)]: long }} mixable={{ 7: true, 8: true }}
+      onBridge={noop} transitions={{ [pairKey(7, 8)]: long }} mixable={{ 7: true, 8: true }}
       onEditTransition={noop} onPreviewTransition={noop} profile={profile} />,
   );
   const flag = "Απότομη αλλαγή τονικότητας";
@@ -256,7 +256,7 @@ test("a set row shows a voice chip for «φωνητικό» and «ομιλία»
   const row = (vocal_density: string | null): SetTrackRow[] => [{ ...rows[0], profile: { track_id: 7, vocal_density } as SetTrackRow["profile"] }];
   const html = (voice: string | null, profile: "dj" | "therapy" = "dj") => renderToString(
     <SetTimeline rows={row(voice)} pairNotes={{}} onReorder={noop} onMove={noop} onRemove={noop} onPlay={noop}
-      onBridge={noop} onAddPairNote={noop} profile={profile} />,
+      onBridge={noop} profile={profile} />,
   );
   expect(html("vocal")).toContain(">φωνητικό<");
   expect(html("samples")).toContain(">ομιλία<");
@@ -274,7 +274,7 @@ test("an unsaved pair that another set has tuned shows «Ρυθμισμένη σ
   };
   const html = (t: SetTransition, elsewhere = [offer]) => renderToString(
     <SetTimeline rows={pair} pairNotes={{}} onReorder={noop} onMove={noop} onRemove={noop} onPlay={noop}
-      onBridge={noop} onAddPairNote={noop} transitions={{ [pairKey(7, 8)]: t }} elsewhere={elsewhere} onUseCarried={noop} />,
+      onBridge={noop} transitions={{ [pairKey(7, 8)]: t }} elsewhere={elsewhere} onUseCarried={noop} />,
   );
   const unsaved = html(transition());
   expect(unsaved).toContain("data-carry-offer");

@@ -179,6 +179,8 @@ export default function Library() {
   selectedIdRef.current = selected?.track.id ?? null;
   const [selectionLoading, setSelectionLoading] = useState(false);
   const [profileFooter, setProfileFooter] = useState<HTMLDivElement | null>(null);
+  // The «Sets» tab's head (the set switcher) stands here, above the scrolling cards, as Set Builder's set picker does.
+  const [setsHead, setSetsHead] = useState<HTMLDivElement | null>(null);
   const selectionRequest = useRef(0);
   const [loading, setLoading] = useState(() => blankList(appliedQuery) === null);
   const [error, setError] = useState<string | null>(null);
@@ -1254,6 +1256,7 @@ export default function Library() {
         <div data-rail-head className={cn("shrink-0 px-4 py-2.5", wide ? "glass-strong rounded-2xl" : "panel-head-edge")}>
           <PanelTabs compact tabs={SIDEBAR_TABS} value={tab} ariaLabel="Καρτέλες εργαλείων" />
         </div>
+        <div ref={setSetsHead} data-sets-head hidden={tab !== "sets"} className={cn("shrink-0", !wide && "px-4 pt-4")} />
         <aside
           ref={inspectorRef}
           id="library-inspector"
@@ -1315,6 +1318,7 @@ export default function Library() {
           <TabsContent value="sets" forceMount className="data-[state=inactive]:hidden">
             {/* The active set's panel is its own cards, as Set Builder's right panel. */}
             <ActiveSetPanel
+              headTarget={setsHead}
               shown={tab === "sets" && !inspectorHidden}
               sets={sets}
               setsState={setsState}

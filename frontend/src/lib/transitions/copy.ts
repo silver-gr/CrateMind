@@ -105,8 +105,8 @@ export interface StretchChip { tone: "amber" | "rose"; label: string; title: str
 export function stretchChip(dev: number | null, params: Pick<TransitionParams, "preset" | "tempo_match">): StretchChip | null {
   if (dev == null || params.preset === "none") return null;
   const pct = Math.round(dev * 100);
-  if (dev > MAX_TEMPO_DEVIATION) return { tone: "rose", label: "Χωρίς ταίριασμα tempo", title: `Τα tempo απέχουν ${pct} %, πάνω από το όριο 16 %: κάθε κομμάτι παίζει στο δικό του tempo` };
-  if (params.tempo_match && dev > STRETCH_WARN) return { tone: "amber", label: `Stretch ${pct} %`, title: `Το επόμενο κομμάτι αλλάζει tempo κατά ${pct} % για να ταιριάξει` };
+  if (dev > MAX_TEMPO_DEVIATION) return { tone: "rose", label: "Χωρίς ταίριασμα tempo", title: `Τα tempo απέχουν ${pct}%, πάνω από το όριο 16%: κάθε κομμάτι παίζει στο δικό του tempo` };
+  if (params.tempo_match && dev > STRETCH_WARN) return { tone: "amber", label: `Stretch ${pct}%`, title: `Το επόμενο κομμάτι αλλάζει tempo κατά ${pct}% για να ταιριάξει` };
   return null;
 }
 

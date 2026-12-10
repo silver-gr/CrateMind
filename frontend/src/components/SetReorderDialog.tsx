@@ -77,7 +77,9 @@ export default function SetReorderDialog({ target, onClose, onSaved }: Props) {
 
   return (
     <Dialog open={target !== null} onOpenChange={open => { if (!open && !saving) onClose(); }}>
-      <DialogContent className="flex max-h-[88vh] flex-col sm:max-w-5xl">
+      {/* Centred by its auto margins, not the shared half-way translate: 88vh is rarely whole pixels, and a box moved by
+          half a pixel drew every line of its text soft. */}
+      <DialogContent className="inset-0 m-auto flex h-fit max-h-[88vh] translate-x-0 translate-y-0 flex-col sm:max-w-5xl">
         <DialogHeader>
           <DialogTitle>Βελτίωση σειράς</DialogTitle>
           <DialogDescription>
@@ -135,16 +137,18 @@ export function SetReorderView({ proposal, options, onOptions, loading, error }:
         : !proposal ? <LoadingLine label="Υπολογισμός νέας σειράς…" className="py-6" />
           : (
             <>
-              <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-cm-border bg-cm-border sm:grid-cols-4" data-reorder-stats>
+              {/* shrink-0: a box that clips (overflow-hidden) may shrink to nothing in a flex column, and with a long set
+                  the lists took the room and cut the values off, leaving the four captions. */}
+              <dl className="grid shrink-0 grid-cols-2 gap-px overflow-hidden rounded-lg border border-cm-border bg-cm-border sm:grid-cols-4" data-reorder-stats>
                 {statLines(proposal).map(line => (
-                  <div key={line.id} className="bg-cm-panel px-3 py-2" data-stat={line.id}>
-                    <dt className="micro-caption text-cm-faint">{line.label}</dt>
-                    <dd className="mt-1 flex items-baseline gap-1.5 font-mono text-sm tabular-nums">
-                      {line.id !== "moved" && (
-                        <><span className="text-cm-muted">{line.before}</span><span aria-hidden="true" className="text-cm-faint">→</span><span className="sr-only"> σε </span></>
-                      )}
-                      <span className={line.better === true ? "font-semibold text-cm-cyan" : line.better === false ? "font-semibold text-cm-rose" : "text-cm-text"}>
+                  <div key={line.id} className="flex flex-col bg-cm-panel px-3 py-2.5" data-stat={line.id}>
+                    <dt className="text-2xs text-cm-faint">{line.label}</dt>
+                    <dd className="mt-0.5 tabular-nums">
+                      <span data-stat-value className={`block truncate text-xl leading-7 font-semibold ${line.better === true ? "text-cm-cyan" : line.better === false ? "text-cm-rose" : "text-cm-text"}`}>
                         {line.after}
+                      </span>
+                      <span className="block truncate text-2xs text-cm-muted">
+                        {line.before !== null ? <>πριν: {line.before}</> : line.detail ?? "\u00a0"}
                       </span>
                     </dd>
                   </div>
@@ -180,6 +184,9 @@ interface ColumnProps {
   showMoves?: boolean;
 }
 
+/** Every row of both lists: 36 px, the pin button (24 px) included. */
+export const ROW_HEIGHT = "h-9";
+
 function OrderColumn({ head, rows, order, steps, pinned, fixed, onPin, showMoves }: ColumnProps) {
   return (
     <section aria-label={head} className="min-w-0">
@@ -192,7 +199,9 @@ function OrderColumn({ head, rows, order, steps, pinned, fixed, onPin, showMoves
           const move = showMoves ? moveLabel(index, at) : null;
           const name = rowName(row);
           return (
-            <li key={`${index}`} className={`flex items-center gap-2 px-2 py-1.5 ${move ? "bg-cm-cyan/[0.05]" : ""}`} data-row={index} data-moved={move ? "" : undefined}>
+            // One fixed height in both lists (ROW_HEIGHT), whatever a row holds, so row N of «Τώρα» stands level with
+            // row N of «Νέα σειρά»: the pin button made the left rows 4 px taller.
+            <li key={`${index}`} className={`${ROW_HEIGHT} flex items-center gap-2 px-2 ${move ? "bg-cm-cyan/[0.05]" : ""}`} data-row={index} data-moved={move ? "" : undefined}>
               <span className="w-6 shrink-0 text-right font-mono text-2xs tabular-nums text-cm-faint">{at + 1}</span>
               <StepMark step={step} />
               <span className="min-w-0 flex-1 truncate text-ui text-cm-text" title={name}>{name}</span>

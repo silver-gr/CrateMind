@@ -8,7 +8,6 @@ import { exportForRekordbox } from "../lib/rekordboxExport";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../components/ui/dialog";
 import { Input } from "../components/ui/input";
 import { SearchField } from "../components/ui/SearchField";
-import { Textarea } from "../components/ui/textarea";
 import { Button } from "../components/ui/button";
 import SpecularButton from "../components/ui/SpecularButton";
 import { sortTracks, type SortState } from "../lib/trackSort";
@@ -20,7 +19,8 @@ import SetKeyWheelCard from "../components/SetKeyWheelCard";
 import { refillSetRecommendations, sameRecommendationEndpoints } from "../lib/setRecommendations";
 import { RECS_LIMIT, clampPage, pageCountFor, pageRangeLabel, pageSlice } from "../lib/paging";
 import { Pager } from "../components/ui/Pager";
-import { newestPairNotes } from "../lib/transitionNote";
+import { newestPairNotes, noteBody } from "../lib/transitionNote";
+import { pairWarnings } from "../lib/setChecks";
 import SetTimeline from "../components/SetTimeline";
 import { planFor } from "../lib/setClock";
 import { useSetClockDrift } from "../lib/useSetClockDrift";
@@ -98,6 +98,8 @@ const NO_ROWS: SetTrackRow[] = [];
 
 // How many candidates one search brings; the panel says so when the list stops there.
 const CANDIDATES_LIMIT = 300;
+/** How long a closing menu takes (its fade), as in PlayHistory and the crate menu: a field it opens waits for it. */
+const MENU_CLOSE_MS = 300;
 
 export default function SetBuilder() {
   const [params, setParams] = useSearchParams();
@@ -122,12 +124,9 @@ export default function SetBuilder() {
   const [candidateSort, setCandidateSort] = useState<SortState | null>(null);
   const candidatesNote = firstRowsNote(candidates.length, CANDIDATES_LIMIT);
   const sortedCandidates = useMemo(() => sortTracks(candidates, candidateSort), [candidates, candidateSort]);
-  // "transition" opens the transition editor for the pair starting at `index`; "new"/"pair" open the form dialog.
-  const [dialog, setDialog] = useState<{ kind: "new" } | { kind: "pair"; from: Track; to: Track; setId: number | null } | { kind: "transition"; index: number } | null>(null);
+  // "transition" opens the transition editor for the pair starting at `index`; "new" opens the new-set dialog.
+  const [dialog, setDialog] = useState<{ kind: "new" } | { kind: "transition"; index: number } | null>(null);
   const [titleInput, setTitleInput] = useState("");
-  const [transitionInput, setTransitionInput] = useState("");
-  const [ratingInput, setRatingInput] = useState("4");
-  const [noteInput, setNoteInput] = useState("");
   const [savingDialog, setSavingDialog] = useState(false);
   const [deleting, setDeleting] = useState<{ id: number; title: string; trackCount: number } | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
@@ -185,6 +184,10 @@ export default function SetBuilder() {
   const directionNow = (): EnergyDirection => (libraryProfile === "dj" ? directionRef.current : "free");
   const pendingRecommendationTail = useRef<{ setId: number; trackId: number } | null>(null);
   const [pairNotes, setPairNotes] = useState<Record<string, PairNote>>({});
+  // The pair whose note field is open (its outgoing row's position): the pair menu's «Σημείωση μετάβασης» opens it.
+  const [editingNote, setEditingNote] = useState<number | null>(null);
+  // The rows the analysis was read with: its warnings name rows by position, the pair rows by their two tracks.
+  const [analysisRows, setAnalysisRows] = useState<SetTrackRow[]>([]);
   const [transitions, setTransitions] = useState<Record<string, SetTransition>>({});
   const [elsewhere, setElsewhere] = useState<CarriedTransition[]>([]);
   const { play, current: playerTrack, playingTrackId, load, slots, deckIsPlaying } = usePlayer();
@@ -293,6 +296,7 @@ export default function SetBuilder() {
     ]);
     if (activeSetId.current !== id || version !== loadVersion.current) return null;
     setAnalysis(nextAnalysis);
+    setAnalysisRows(data.tracks);
     setPairNotes(newestPairNotes(notes)); // newest note per ordered pair wins
     setTransitions(transitionsByPair(nextTransitions ?? []));
     setElsewhere(nextElsewhere);
@@ -352,7 +356,7 @@ export default function SetBuilder() {
     const reload = () => {
       api.listAllPairNotes().then(notes => { if (alive) setPairNotes(newestPairNotes(notes)); }).catch(() => {});
       const id = activeSetId.current;
-      if (id !== null) api.setAnalysis(id).then(next => { if (alive && activeSetId.current === id) setAnalysis(next); }).catch(() => {});
+      if (id !== null) api.setAnalysis(id).then(next => { if (alive && activeSetId.current === id) { setAnalysis(next); setAnalysisRows(rowsRef.current); } }).catch(() => {});
     };
     window.addEventListener("cratemind:pair-note", reload);
     return () => { alive = false; window.removeEventListener("cratemind:pair-note", reload); };
@@ -381,6 +385,8 @@ export default function SetBuilder() {
     setAnalysis(null);
     setTransitions({});
     setElsewhere([]);
+    setAnalysisRows([]);
+    setEditingNote(null);
     setDialog(current => (current?.kind === "transition" ? null : current)); // an editor never follows to another set
     ++recRequest.current;
     recContext.current = null;
@@ -413,18 +419,12 @@ export default function SetBuilder() {
 
   async function saveDialog(e: React.FormEvent) {
     e.preventDefault();
-    if (!dialog) return;
+    if (dialog?.kind !== "new") return;
     setSavingDialog(true);
     try {
-      if (dialog.kind === "new") {
-        if (!titleInput.trim()) return;
-        const created = await api.createSet(titleInput.trim());
-        await loadSets(); selectSet(created.id);
-      } else if (dialog.kind === "pair") {
-        await api.createPairNote({ from_track_id: dialog.from.id, to_track_id: dialog.to.id,
-          transition_type: transitionInput.trim() || null, rating: ratingInput ? Number(ratingInput) : null, notes: noteInput.trim() || null });
-        if (dialog.setId !== null) await loadSet(dialog.setId);
-      }
+      if (!titleInput.trim()) return;
+      const created = await api.createSet(titleInput.trim());
+      await loadSets(); selectSet(created.id);
       setDialog(null);
     } catch { toast.error("Δεν ήταν δυνατή η αποθήκευση"); }
     finally { setSavingDialog(false); }
@@ -665,14 +665,26 @@ export default function SetBuilder() {
     void requestRecommendations(nextContext, new Set(rows.map(row => row.track.id)));
   }
 
-  function addPairNote(i: number) {
-    if (i + 1 >= rows.length) return;
-    const from = rows[i].track, to = rows[i + 1].track;
-    const existing = pairNotes[`${from.id}-${to.id}`];
-    setTransitionInput(existing?.transition_type ?? "");
-    setRatingInput(String(existing?.rating ?? 4));
-    setNoteInput(existing?.notes ?? "");
-    setDialog({ kind: "pair", from, to, setId });
+  /**
+   * A pair's note text, edited on its row: only the text is sent, so the note's rating and type stay (the route
+   * updates the fields it is sent). Shown at once; the announcement reloads the notes and the analysis (a noted clash).
+   */
+  async function saveNote(fromId: number, toId: number, notes: string | null) {
+    const key = `${fromId}-${toId}`;
+    const before = pairNotes[key];
+    setPairNotes(current => ({ ...current, [key]: { ...(before ?? { id: -1, from_track_id: fromId, to_track_id: toId }), notes } }));
+    try {
+      const saved = await api.createPairNote(noteBody(fromId, toId, notes));
+      setPairNotes(current => ({ ...current, [key]: saved }));
+      window.dispatchEvent(new Event("cratemind:pair-note"));
+    } catch {
+      setPairNotes(current => {
+        const next = { ...current };
+        if (before) next[key] = before; else delete next[key];
+        return next;
+      });
+      toast.error("Η σημείωση μετάβασης δεν αποθηκεύτηκε.");
+    }
   }
 
   function editTransition(i: number) {
@@ -764,6 +776,7 @@ export default function SetBuilder() {
     const transition = from && to ? transitions[pairKey(from.track.id, to.track.id)] : undefined;
     return from && to && transition ? { setId, from, to, transition } : null;
   })();
+  const warningsByPair = useMemo(() => pairWarnings(analysis, analysisRows), [analysis, analysisRows]);
   const mixable = useMemo(() => {
     const sampleRate = playbackContext()?.sampleRate ?? 48000;
     return Object.fromEntries(rows.map(row => [row.track.id, isMixable(row.track, sampleRate)]));
@@ -823,11 +836,13 @@ export default function SetBuilder() {
       return transitionMenuEntries({
         hasTransition: !!transitions[pairKey(from.id, to.id)],
         mixable: mixable[from.id] !== false && mixable[to.id] !== false,
-        hasNote: !!pairNotes[`${from.id}-${to.id}`],
+        hasNote: !!pairNotes[`${from.id}-${to.id}`]?.notes,
         preview: () => previewTransition(i),
         edit: () => editTransition(i),
         bridge: () => void bridgeBetween(i),
-        note: () => addPairNote(i),
+        // After the menu has closed and handed the focus back, or the field would open and close on that blur.
+        note: () => { const position = rows[i].position; window.setTimeout(() => setEditingNote(position), MENU_CLOSE_MS); },
+        clearNote: () => void saveNote(from.id, to.id, null),
       });
     },
   };
@@ -940,7 +955,10 @@ export default function SetBuilder() {
               onRemove={remove}
               onPlay={play}
               onBridge={bridgeBetween}
-              onAddPairNote={addPairNote}
+              onSaveNote={(fromId, toId, notes) => void saveNote(fromId, toId, notes)}
+              editingNote={editingNote}
+              onEditingNote={setEditingNote}
+              warnings={libraryProfile === "dj" ? warningsByPair : undefined}
               transitions={transitions}
               mixable={mixable}
               onEditTransition={editTransition}
@@ -1102,13 +1120,9 @@ export default function SetBuilder() {
     )}
     <Dialog open={setBuilderModal(dialog) === "form"} onOpenChange={open => { if (!open && !savingDialog) setDialog(null); }}>
       <DialogContent>
-        <DialogHeader><DialogTitle>{dialog?.kind === "pair" ? `Μετάβαση ${dialog.from.title || dialog.from.file_name} → ${dialog.to.title || dialog.to.file_name}` : "Νέο set"}</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>Νέο set</DialogTitle></DialogHeader>
         <form onSubmit={saveDialog} className="space-y-4">
-          {dialog?.kind === "new" ? <label className="block space-y-2">Τίτλος set<Input autoFocus required value={titleInput} onChange={e => setTitleInput(e.target.value)} /></label> : <>
-            <label className="block space-y-2">Τύπος μετάβασης<Input autoFocus placeholder="long blend, hard cut…" value={transitionInput} onChange={e => setTransitionInput(e.target.value)} /></label>
-            <label className="block space-y-2">Βαθμός 1–5<Input type="number" min={1} max={5} step={1} value={ratingInput} onChange={e => setRatingInput(e.target.value)} /></label>
-            <label className="block space-y-2">Σημείωση<Textarea aria-label="Σημείωση" value={noteInput} onChange={e => setNoteInput(e.target.value)} /></label>
-          </>}
+          <label className="block space-y-2">Τίτλος set<Input autoFocus required value={titleInput} onChange={e => setTitleInput(e.target.value)} /></label>
           <div className="flex justify-end gap-2"><Button type="button" variant="outline" disabled={savingDialog} onClick={() => setDialog(null)}>Ακύρωση</Button><Button type="submit" disabled={savingDialog}>{savingDialog ? "Αποθήκευση…" : "Αποθήκευση"}</Button></div>
         </form>
       </DialogContent>

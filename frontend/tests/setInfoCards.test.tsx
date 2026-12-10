@@ -22,7 +22,10 @@ describe("the set's information cards, shared by Set Builder and the Library", (
     expect(html).toContain("Καμπύλη ενέργειας");
     expect(html).toContain("Στατιστικά set");
     expect(html).toContain("Ρολόι βραδιάς");
-    expect(html).toContain("Μεταβάσεις");
+    // The warnings between neighbours stand on Set Builder's pair rows, and the approval count is gone.
+    expect(html).not.toContain("Μεταβάσεις");
+    expect(html).not.toContain("Άλμα BPM");
+    expect(html).not.toContain("έγκριση");
   });
 
   test("with the Library's props, in therapy: arousal and no checks", () => {

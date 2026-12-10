@@ -120,9 +120,9 @@ describe("stretch chips", () => {
   const on = { preset: "auto", tempo_match: true } as const, off = { preset: "auto", tempo_match: false } as const;
   test("8.0 % none, 8.1 % amber, 16.0 % amber, 16.1 % rose", () => {
     expect(stretchChip(0.08, on)).toBeNull();
-    expect(stretchChip(0.081, on)).toMatchObject({ tone: "amber", label: "Stretch 8 %" });
-    expect(stretchChip(0.12, on)).toMatchObject({ tone: "amber", label: "Stretch 12 %" });
-    expect(stretchChip(0.16, on)).toMatchObject({ tone: "amber", label: "Stretch 16 %" });
+    expect(stretchChip(0.081, on)).toMatchObject({ tone: "amber", label: "Stretch 8%" });
+    expect(stretchChip(0.12, on)).toMatchObject({ tone: "amber", label: "Stretch 12%" });
+    expect(stretchChip(0.16, on)).toMatchObject({ tone: "amber", label: "Stretch 16%" });
     expect(stretchChip(0.161, on)).toMatchObject({ tone: "rose", label: "Χωρίς ταίριασμα tempo" });
     expect(stretchChip(null, on)).toBeNull();
   });
@@ -138,7 +138,7 @@ describe("stretch chips", () => {
     expect(tempoDeviation(98, 160)!).toBeCloseTo(0.225, 9);
     expect(tempoDeviation(0, 120)).toBeNull();
     expect(stretchChip(tempoDeviation(75, 150), on)).toBeNull();
-    expect(stretchChip(tempoDeviation(66, 150), on)).toMatchObject({ tone: "amber", label: "Stretch 12 %" });   // a folded pair
+    expect(stretchChip(tempoDeviation(66, 150), on)).toMatchObject({ tone: "amber", label: "Stretch 12%" });   // a folded pair
   });
   test("tempoMatchRate is null exactly when tempoDeviation is over 16 %", () => {
     for (let out = 60; out <= 200; out += 0.7) for (const inn of [75, 98, 120, 126.3, 140, 145, 160, 174]) {

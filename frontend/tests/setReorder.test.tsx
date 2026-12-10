@@ -58,7 +58,7 @@ test("the four numbers say which got better", () => {
   expect(lines.map(line => line.better)).toEqual([true, true, true, null]);
   expect(lines[0].before).toBe("1/3 · 33%");
   expect(lines[0].after).toBe("3/3 · 100%");
-  expect(lines[3].after).toBe("2 κομμάτια · έως 1 θέση");
+  expect([lines[3].after, lines[3].detail, lines[3].before]).toEqual(["2 κομμάτια", "έως 1 θέση", null]);
   expect(statLines({ before: summary(), after: summary() })[3].after).toBe("καμία");
   expect(nothingBetter({ after: summary() })).toBe(true);
   // A match that reads the same after rounding is not marked better.
@@ -162,4 +162,33 @@ test("the view says when nothing is better, and waits without a proposal", () =>
   expect(waiting).toContain("Υπολογισμός νέας σειράς…");
   const failed = renderToStaticMarkup(<SetReorderView proposal={null} options={DEFAULT_REORDER} onOptions={noop} loading={false} error="x" />);
   expect(failed).toContain('role="alert"');
+});
+
+test("the four numbers: each box's value is its large line, under its caption, with the set as it is under it", () => {
+  const html = renderToStaticMarkup(
+    <SetReorderView proposal={proposal} options={DEFAULT_REORDER} onOptions={noop} loading={false} error={null} />,
+  ).replace(/<!-- -->/g, "");
+  const stats = html.slice(html.indexOf("data-reorder-stats"), html.indexOf("</dl>"));
+  const values = [...stats.matchAll(/<span data-stat-value="true" class="([^"]*)">([^<]*)<\/span>/g)];
+  expect(values.map(match => match[2])).toEqual(["3/3 · 100%", statLines(proposal)[1].after, "70%", "2 κομμάτια"]);
+  for (const [, cls] of values) expect(cls).toContain("text-xl");
+  expect(stats).toContain("πριν: 1/3 · 33%");
+  expect(stats).toContain("έως 1 θέση");
+  // The box never shrinks in the dialog's column: it clipped its values away on a long set.
+  expect(html.match(/<dl [^>]*>/)?.[0]).toContain("shrink-0");
+});
+
+test("both lists' rows have one fixed height and the dialog stands on whole pixels", () => {
+  const source = readFileSync(join(import.meta.dir, "../src/components/SetReorderDialog.tsx"), "utf8");
+  const html = renderToStaticMarkup(
+    <SetReorderView proposal={proposal} options={DEFAULT_REORDER} onOptions={noop} loading={false} error={null} />,
+  );
+  const rows = html.match(/<li [^>]*data-row="\d+"[^>]*>/g) ?? [];
+  expect(rows.length).toBe(8);
+  for (const row of rows) {
+    expect(row).toContain("h-9 ");
+    expect(row).not.toMatch(/\bpy-/);
+  }
+  expect(source).toContain('export const ROW_HEIGHT = "h-9"');
+  expect(source).toContain("inset-0 m-auto flex h-fit max-h-[88vh] translate-x-0 translate-y-0");
 });

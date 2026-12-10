@@ -160,10 +160,10 @@ describe("glossary", () => {
   test("numbers match the code", async () => {
     expect(text("gain-trim")).toContain(`-${trimDb(1)} έως +${trimDb(1)} dB`);
     expect(text("eq")).toContain(`${eqDb(-1)} έως +${eqDb(1)} dB`);
-    expect(text("eq")).toContain(`${Math.round((1 + LOW_KILL_START) * 100)} %`);
+    expect(text("eq")).toContain(`${Math.round((1 + LOW_KILL_START) * 100)}%`);
     expect(text("sync")).toContain(PITCH_RANGES.map(r => r * 100).join(" → "));
-    expect(text("stretch")).toContain(`${STRETCH_WARN * 100} %`);
-    expect(text("stretch")).toContain(`${MAX_TEMPO_DEVIATION * 100} %`);
+    expect(text("stretch")).toContain(`${STRETCH_WARN * 100}%`);
+    expect(text("stretch")).toContain(`${MAX_TEMPO_DEVIATION * 100}%`);
     // Auto Gain (services/playback_loudness.py) and the limiters' ceiling (lib/audio/peak-limiter-core.js), read from the source.
     const loudness = await Bun.file(`${import.meta.dir}/../../backend/app/services/playback_loudness.py`).text();
     const target = /^TARGET_LUFS = (-?\d+)$/m.exec(loudness)![1];

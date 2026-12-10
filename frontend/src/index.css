@@ -961,6 +961,14 @@ body {
   from { opacity: 0; }
 }
 .cm-rail-in { animation: cm-rail-in var(--cm-dur-fast) var(--ease-out) both; }
+/* Set Builder (SetTimeline.tsx): a pair row whose two tracks changed after a chevron move fades and slides in while the
+   rows move (the move is 200 ms on the same curve). Off under reduced motion, OS or in-app. */
+@keyframes cm-pair-in {
+  from { opacity: 0; transform: translateY(-4px); }
+}
+.cm-pair-in { animation: cm-pair-in 200ms var(--ease-out) both; }
+@media (prefers-reduced-motion: reduce) { .cm-pair-in { animation: none; } }
+:root[data-reduce-motion] .cm-pair-in { animation: none; }
 /* «Οπτικά» (components/visuals/VisualsMode.tsx): a new track's name rises in, stays, and fades over the last 18% of its
    5 s (TRACK_NAME_MS); under reduced motion it simply shows and goes. While the mode is open, nothing of the app shows over
    it: the toasts wait hidden (they are the app's, not the screen's). */

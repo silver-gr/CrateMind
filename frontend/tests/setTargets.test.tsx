@@ -44,7 +44,7 @@ test("each set row renders the extra row action before its remove button", () =>
   const rows = [{ position: 0, note: null, track, profile: null }] as unknown as SetTrackRow[];
   const noop = () => {};
   const html = renderToString(<SetTimeline rows={rows} pairNotes={{}} onReorder={noop} onMove={noop} onRemove={noop}
-    onPlay={noop} onBridge={noop} onAddPairNote={noop} rowAction={t => <span data-row-action={t.id} />} />);
+    onPlay={noop} onBridge={noop} rowAction={t => <span data-row-action={t.id} />} />);
   const action = html.indexOf('data-row-action="7"');
   expect(action).toBeGreaterThan(-1);
   expect(action).toBeLessThan(html.indexOf('aria-label="Αφαίρεση από set"'));

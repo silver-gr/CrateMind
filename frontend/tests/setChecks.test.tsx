@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
 import SetChecks from "../src/components/SetChecks";
-import { placeOf, riskLines, riskReasonText, warningLines, warningText, type SetWarning } from "../src/lib/setChecks";
+import SetTimeline from "../src/components/SetTimeline";
+import { pairWarnings, placeOf, riskLines, riskReasonText, warningLines, warningText, type SetWarning } from "../src/lib/setChecks";
 import type { SetAnalysis, SetTrackRow } from "../src/lib/types";
 
 const warning = (over: Partial<SetWarning>): SetWarning => ({ kind: "bpm_jump", from_position: 0, to_position: 1, message: "BPM jump 145->156", ...over });
@@ -29,7 +30,7 @@ describe("the set's risk list and warnings, in Greek", () => {
     const page = readFileSync(new URL("../src/pages/SetBuilder.tsx", import.meta.url), "utf8");
     const listener = page.slice(page.indexOf("// A transition note was rated from the controller"), page.indexOf('window.removeEventListener("cratemind:pair-note", reload)'));
     expect(listener).toContain("api.listAllPairNotes()");
-    expect(listener).toContain("if (id !== null) api.setAnalysis(id).then(next => { if (alive && activeSetId.current === id) setAnalysis(next); })");
+    expect(listener).toContain("if (id !== null) api.setAnalysis(id).then(next => { if (alive && activeSetId.current === id) { setAnalysis(next); setAnalysisRows(rowsRef.current); } })");
   });
 
   test("an unknown reason or kind, or a warning without its numbers, is never shown and never falls back to English", () => {
@@ -59,27 +60,54 @@ describe("the set's risk list and warnings, in Greek", () => {
   });
 });
 
+describe("the pair rows' warning chips", () => {
+  const set = [0, 2, 5].map((position, i) => ({ position, track: { id: [10, 11, 12][i] } }));
+  test("keyed by the two tracks, with the list's own words; a BPM jump is the row's ± BPM pill, so no chip", () => {
+    const chips = pairWarnings({ transition_warnings: [
+      warning({ from_position: 0, to_position: 2, from_bpm: 140, to_bpm: 150 }),
+      warning({ kind: "same_artist", artist: "One", from_position: 0, to_position: 2 }),
+      warning({ kind: "two_vocals", from_position: 2, to_position: 5 }),
+      warning({ kind: "noted_clash", rating: 1, from_position: 2, to_position: 5 }),
+      warning({ kind: "note_clash", from_position: 2, to_position: 5 }),
+      warning({ kind: "two_vocals", from_position: 5, to_position: 9 }),
+    ] }, set);
+    expect(chips).toEqual({
+      "10-11": [{ kind: "same_artist", text: "Ο ίδιος καλλιτέχνης στη σειρά: One", tone: "amber" }],
+      "11-12": [{ kind: "two_vocals", text: "Δύο φωνητικά στη σειρά", tone: "amber" }, { kind: "noted_clash", text: "Σημειωμένο clash (1/5)", tone: "rose" }],
+    });
+    expect(pairWarnings(null, set)).toEqual({});
+  });
+
+  test("the timeline shows them on the pair row, in the DJ profile only", () => {
+    const noop = () => {};
+    const tracks = [10, 11].map((id, position) => ({ position, profile: null, track: { id, file_name: `${id}.mp3`, title: `T${id}`, absolute_path: "/x", extension: ".mp3", play_count: 0, missing: false } })) as unknown as SetTrackRow[];
+    const chips = { "10-11": [{ kind: "two_vocals", text: "Δύο φωνητικά στη σειρά", tone: "amber" as const }] };
+    const html = (profile: "dj" | "therapy") => renderToString(<SetTimeline rows={tracks} pairNotes={{}} onReorder={noop} onMove={noop}
+      onRemove={noop} onPlay={noop} onBridge={noop} warnings={chips} profile={profile} />);
+    expect(html("dj")).toContain('data-pair-warning="two_vocals"');
+    expect(html("dj")).toContain("Δύο φωνητικά στη σειρά");
+    expect(html("therapy")).not.toContain("Δύο φωνητικά στη σειρά");
+  });
+});
+
 describe("SetChecks", () => {
   test("nothing to show renders nothing", () => {
     expect(renderToString(<SetChecks analysis={analysis()} rows={rows} onJump={() => {}} />)).toBe("");
   });
 
-  test("the two blocks show only when they have rows, each row a button that names the place and the reason", () => {
+  test("the risk list only, each row a button that names the place and the reason; the warnings are on the pair rows", () => {
     const html = renderToString(<SetChecks rows={rows} onJump={() => {}} analysis={analysis({
       risky_tracks: [{ position: 2, track_id: 12, label: "Artist - Title", reason: "floor" }],
       transition_warnings: [warning({ from_position: 2, to_position: 5, from_bpm: 145, to_bpm: 156 })],
     })} />).replace(/<!-- -->/g, "");
     expect(html).toContain(">Ρίσκο<");
-    expect(html).toContain(">Μεταβάσεις<");
     expect(html).toContain('title="2. Artist - Title"');
     expect(html).toContain(">ρίσκο για το floor<");
-    expect(html).toContain(">2 → 3<");
-    expect(html).toContain("Άλμα BPM 145 → 156");
-    expect(html.match(/<button/g)).toHaveLength(2);
-    expect(html).not.toContain("BPM jump");
-    const onlyRisk = renderToString(<SetChecks rows={rows} onJump={() => {}} analysis={analysis({ risky_tracks: [{ position: 0, track_id: 10, label: "A - B", reason: "retired" }] })} />);
-    expect(onlyRisk).toContain(">Ρίσκο<");
-    expect(onlyRisk).not.toContain("Μεταβάσεις");
+    expect(html.match(/<button/g)).toHaveLength(1);
+    expect(html).not.toContain("Μεταβάσεις");
+    expect(html).not.toContain("Άλμα BPM");
+    const onlyWarnings = renderToString(<SetChecks rows={rows} onJump={() => {}} analysis={analysis({ transition_warnings: [warning({ from_bpm: 1, to_bpm: 20 })] })} />);
+    expect(onlyWarnings).toBe("");
   });
 
   test("Set Builder shows it in the DJ profile only, and lands every jump the same way", () => {
@@ -87,7 +115,9 @@ describe("SetChecks", () => {
     expect(page).toContain('{libraryProfile === "dj" && <SetChecks analysis={analysis} rows={rows} onJump={jumpToRow} />}');
     expect(page.match(/onJump=\{jumpToRow\}/g)).toHaveLength(2);
     expect(page.indexOf("<RepeatedArtists")).toBeLessThan(page.indexOf("<SetChecks"));
-    expect(page.indexOf("<SetChecks")).toBeLessThan(page.indexOf("χωρίς ανθρώπινη έγκριση"));
+    // The count of tracks without a human approval is gone: each row shows its status.
+    expect(page).not.toContain("χωρίς ανθρώπινη έγκριση");
+    expect(page).not.toContain("not_approved");
     expect(readFileSync(new URL("../src/lib/labels.ts", import.meta.url), "utf8")).not.toContain("translateSetWarning");
   });
 });

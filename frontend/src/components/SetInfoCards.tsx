@@ -95,13 +95,8 @@ export default function SetInfoCards({ setId, loadedSetId, rows, analysis, libra
 
           <RepeatedArtists artists={analysis.repeated_artists} />
 
+          {/* The risk list only: the warnings between neighbours stand on the timeline's pair rows. */}
           {libraryProfile === "dj" && <SetChecks analysis={analysis} rows={rows} onJump={jumpToRow} />}
-
-          {analysis.not_approved.length > 0 && (
-            <div className="mt-3 text-2xs text-cm-faint">
-              {analysis.not_approved.length} χωρίς ανθρώπινη έγκριση
-            </div>
-          )}
         </GlassPanel>
       )}
 

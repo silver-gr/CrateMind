@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "../../lib/api";
@@ -43,9 +44,12 @@ const LOAD_FAILED = "Δεν ήταν δυνατή η φόρτωση του set";
  * The Library inspector's «Sets» tab: the one active set (the set open last in «Χτίσιμο set»), shown as Set Builder's
  * right panel shows it: a head card with the set select, «Άνοιγμα στο Χτίσιμο set» and the set's «…» menu, then its
  * story, curves, statistics, «Ρολόι βραδιάς» and key wheel. «Επόμενα προτεινόμενα» stays in «Χτίσιμο set».
- * It loads only while shown; hidden, a change only marks it stale.
+ * It loads only while shown; hidden, a change only marks it stale. The head card renders into `headTarget` when the
+ * page gives one (a fixed slot above the scrolling cards), else in place.
  */
-export default function ActiveSetPanel({ shown, sets, setsState, onRetrySets, activeSetId, onActiveSetChange, onCreateSet, onSetsChanged, selectedTrack, onOpenTrack }: {
+export default function ActiveSetPanel({ headTarget, shown, sets, setsState, onRetrySets, activeSetId, onActiveSetChange, onCreateSet, onSetsChanged, selectedTrack, onOpenTrack }: {
+  /** Where the head card stands: the page's slot above the scroller. */
+  headTarget?: HTMLElement | null;
   shown: boolean;
   sets: DJSet[];
   activeSetId: number | null;
@@ -288,28 +292,32 @@ export default function ActiveSetPanel({ shown, sets, setsState, onRetrySets, ac
     );
   }
 
+  const head = (
+    <ActionContextMenu menu={{ entries: () => entries }} pick={() => (loaded ? activeSetId : null)}>
+      {/* The tab's head, fixed above its scrolling cards: the set switcher, the way to the set's tracks and its «…». */}
+      <div className="glass-strong rounded-2xl p-3" data-active-set-head>
+        <div className="mb-1.5 micro-label text-cm-faint">Ενεργό set</div>
+        <div className="flex min-w-0 items-center gap-2">
+          <SetSelect sets={sets} value={activeSetId} onChange={onActiveSetChange} onNew={onCreateSet} ariaLabel="Επιλογή set"
+            placeholder={setsPlaceholder(setsState)}
+            triggerClassName="h-9 min-w-0 flex-1 text-sm font-semibold text-cm-text [&>span]:truncate" />
+          {activeSetId !== null && (
+            <Tip text="Άνοιγμα στο Χτίσιμο set">
+              <button type="button" aria-label="Άνοιγμα στο Χτίσιμο set" onClick={() => navigate(`/sets?id=${activeSetId}`)}
+                className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border surface-field text-cm-muted transition hover:bg-cm-cyan/10 hover:text-cm-cyan focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan">
+                <ListMusic className="size-4" />
+              </button>
+            </Tip>
+          )}
+          <SetActions onNew={onCreateSet} onManage={() => setManaging(true)} entries={entries} />
+        </div>
+      </div>
+    </ActionContextMenu>
+  );
+
   return (
     <div className="space-y-3">
-      <ActionContextMenu menu={{ entries: () => entries }} pick={() => (loaded ? activeSetId : null)}>
-        {/* The first card of the tab: the set switcher, the way to the set's tracks and the set's «…». */}
-        <div className="glass-strong rounded-2xl p-3" data-active-set-head>
-          <div className="mb-1.5 micro-label text-cm-faint">Ενεργό set</div>
-          <div className="flex min-w-0 items-center gap-2">
-            <SetSelect sets={sets} value={activeSetId} onChange={onActiveSetChange} onNew={onCreateSet} ariaLabel="Επιλογή set"
-              placeholder={setsPlaceholder(setsState)}
-              triggerClassName="h-9 min-w-0 flex-1 text-sm font-semibold text-cm-text [&>span]:truncate" />
-            {activeSetId !== null && (
-              <Tip text="Άνοιγμα στο Χτίσιμο set">
-                <button type="button" aria-label="Άνοιγμα στο Χτίσιμο set" onClick={() => navigate(`/sets?id=${activeSetId}`)}
-                  className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border surface-field text-cm-muted transition hover:bg-cm-cyan/10 hover:text-cm-cyan focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan">
-                  <ListMusic className="size-4" />
-                </button>
-              </Tip>
-            )}
-            <SetActions onNew={onCreateSet} onManage={() => setManaging(true)} entries={entries} />
-          </div>
-        </div>
-      </ActionContextMenu>
+      {headTarget ? createPortal(head, headTarget) : head}
       {body}
       <DeleteSetDialog target={deleting} busy={deleteBusy} onCancel={() => setDeleting(null)} onConfirm={() => { void confirmDelete(); }} />
       <RenameSetDialog target={renaming} onCancel={() => setRenaming(null)} onRenamed={() => { setRenaming(null); onSetsChanged(); }} />

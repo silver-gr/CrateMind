@@ -101,8 +101,9 @@ export const savePayload = (s: EditorState): TransitionParams & { from_track_id:
 /** The row the preview plays: the unsaved draft for the same pair. */
 export const draftTransition = (s: EditorState): SetTransition => ({ ...s.row, ...paramsOf(s.draft) });
 
-/** Which Set Builder modal is open: the form dialog (new set, pair note) or the transition editor, never both. */
-export function setBuilderModal(dialog: { kind: "new" | "pair" | "transition" } | null): "form" | "transition" | null {
+/** Which Set Builder modal is open: the form dialog (a new set) or the transition editor, never both. A pair note has no
+ *  dialog: it is edited on the pair's row. */
+export function setBuilderModal(dialog: { kind: "new" | "transition" } | null): "form" | "transition" | null {
   if (!dialog) return null;
   return dialog.kind === "transition" ? "transition" : "form";
 }

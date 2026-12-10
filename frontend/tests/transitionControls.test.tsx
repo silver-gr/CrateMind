@@ -247,8 +247,8 @@ describe("TransitionLength: the stretch chip beside the rate", () => {
     renderToStaticMarkup(<TransitionLength bars={8} onBars={noop} onNudgeWindow={noop} onNudgeIn={noop} tempoMatch onTempoMatch={noop} rateText="88,0 %" stretch={stretch} />);
   test("shown with its tooltip when the pair has one, absent otherwise", () => {
     const html = render(stretchChip(0.12, { preset: "blend", tempo_match: true }));
-    expect(html).toContain("Stretch 12 %");
-    expect(html).toContain('data-tip="Το επόμενο κομμάτι αλλάζει tempo κατά 12 % για να ταιριάξει"');
+    expect(html).toContain("Stretch 12%");
+    expect(html).toContain('data-tip="Το επόμενο κομμάτι αλλάζει tempo κατά 12% για να ταιριάξει"');
     expect(render(null)).not.toContain("Stretch");
   });
 });
