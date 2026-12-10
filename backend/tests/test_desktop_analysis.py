@@ -179,7 +179,7 @@ def test_analysis_child_crash_records_greek_error(db):
     db.expire_all()
     refreshed = db.get(Job, job.id)
     assert refreshed.status == "error"
-    assert refreshed.error == "Η ανάλυση σταμάτησε πριν ολοκληρωθεί (κωδικός -11). Όσα αποθηκεύτηκαν διατηρούνται· συνέχισε με «BPM + Key · Μόνο νέα»."
+    assert refreshed.error == "Η ανάλυση σταμάτησε πριν ολοκληρωθεί (κωδικός -11). Όσα αποθηκεύτηκαν διατηρούνται· συνέχισε με «Ανάλυση · μόνο νέα»."
 
 
 def test_scoped_analysis_crash_says_to_rerun_the_scope(db):
