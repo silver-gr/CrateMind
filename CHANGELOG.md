@@ -110,6 +110,7 @@ The fourth release candidate for 1.0, and by far the largest: close to fifty add
 
 - **A quoted word in a search is always text** — a quoted word that is also a search word, such as `"Unknown"`, was read as a filter; in quotes it is now always searched as text, so a track picked from the search suggestions is found by its title.
 - **Suggested cues on a track with no main part after its longest break** — such a track now simply gets no suggested cues; before, computing them failed.
+- **Sharp text in every window** — on the Mac, the text of a dialog could look soft, as if slightly out of focus, depending on the size of the window. All dialogs now stand on whole pixels.
 - **Toasts over the transition editor** — «Η μετάβαση αποθηκεύτηκε» and the editor's other notices lay over «Διάρκεια»; they now stand in the window's corner, which the editor leaves free, and a press on one never closes the editor.
 
 ---

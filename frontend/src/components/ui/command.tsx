@@ -56,7 +56,7 @@ function CommandDialog({
       {/* ⌘K opens many times a day: no enter/exit motion, and anchored high so filtering never moves the box. */}
       <DialogContent
         data-instant
-        className={cn("top-[18%] translate-y-0 overflow-hidden p-0 sm:max-w-xl", className)}
+        className={cn("top-[round(18%,1px)] translate-y-0 overflow-hidden p-0 sm:max-w-xl", className)}
         style={style}
         showCloseButton={showCloseButton}
         onEscapeKeyDown={onEscapeKeyDown}
