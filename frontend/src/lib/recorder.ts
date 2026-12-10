@@ -196,7 +196,9 @@ async function abort(s: Session, error: unknown) {
     action: revealAction(s.files[0] ?? s.file),
     duration: Infinity,
   });
-  await api.recordingStop(s.id, undefined, deckEventsSince(s.eventMark)).catch(() => {}); // already closed when the backend stopped it
+  // A 404: the backend already closed it. An answer may name a file the page never heard of (a WAV tail): its notes say so.
+  const result = await api.recordingStop(s.id, undefined, deckEventsSince(s.eventMark)).catch(() => null);
+  if (result) showNotes(s, result);
 }
 
 function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {

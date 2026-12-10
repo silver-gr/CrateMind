@@ -29,3 +29,14 @@ def test_this_machines_ffmpeg_passes(capsys):
     assert _probe().main(["--ffmpeg", shutil.which("ffmpeg"), "--ffprobe", shutil.which("ffprobe")]) == 0, capsys.readouterr().out
     out = capsys.readouterr().out
     assert "same bytes" in out and "MISMATCH" not in out
+
+
+def test_an_ffmpeg_that_stops_reading_fails_within_the_timeout():
+    """The timeout covers the writes: a child that never reads its stdin cannot hold the CI job."""
+    import sys
+    import time
+
+    probe = _probe()
+    began = time.monotonic()
+    assert probe.feed([sys.executable, "-c", "import time; time.sleep(30)"], b"\0" * (probe.RATE * 8 * 5), timeout=1) == -1
+    assert time.monotonic() - began < 10

@@ -71,6 +71,8 @@ NOTE_AAC_TO_WAV = "Ο κωδικοποιητής AAC σταμάτησε ξανά
 NOTE_END_TO_WAV = "Ο κωδικοποιητής AAC δεν έκλεισε σωστά το {old}· τα τελευταία δευτερόλεπτα γράφτηκαν και στο {name}."
 NOTE_NO_ENCODER = "Ο κωδικοποιητής AAC (ffmpeg) δεν ξεκίνησε· η εγγραφή γράφεται ως WAV."
 OVERLAP_NOTE = " Έως {seconds} δευτερόλεπτα ακούγονται και στα δύο αρχεία."
+TAIL_LOST = ("Τα τελευταία δευτερόλεπτα της εγγραφής ίσως δεν γράφτηκαν: ο δίσκος δεν δέχτηκε το αρχείο τους. "
+             "Κρατήθηκε ό,τι είχε ήδη γραφτεί.")
 
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
@@ -178,7 +180,9 @@ class _WavPart:
         return True
 
     def close(self) -> None:
-        """A flush error at the end loses nothing that the last patched header claims."""
+        """A flush error at the end loses nothing that the last patched header claims. Closing twice is harmless."""
+        if self.file.closed:
+            return
         try:
             self.file.flush()
             os.fsync(self.file.fileno())
@@ -398,6 +402,7 @@ class _Session:
     next_seq: int = 0
     clipped: int = 0
     deaths: int = 0
+    lost: bool = False  # a stop's WAV tail could not be written
 
 
 _lock = threading.Lock()  # guards `_session`, its counters and `_finishing`; a part is never closed under it
@@ -437,16 +442,35 @@ def _open_part(s: _Session, kind: str, seed: bytes = b"", given: int = 0, note: 
                   follows=s.files[-1] if s.files else None, overlap_s=round(given / rate, 3) or None)
     s.part = part
     s.files.append(part.path.name)
-    if note is not None:
-        text = note.format(name=part.path.name, old=old)
-        if math.ceil(given / rate) >= 1:
-            text += OVERLAP_NOTE.format(seconds=math.ceil(given / rate))
-        s.notes.append({"text": text, "level": "info" if note is NOTE_WAV_NEXT else "warning"})
     if seed:
         if isinstance(part, _WavPart):
             part.write(_pcm24(np.frombuffer(seed, dtype="<f4")))
         else:
             part.write(seed)
+    if note is not None:  # only once the seed it may name is written
+        text = note.format(name=part.path.name, old=old)
+        if math.ceil(given / rate) >= 1:
+            text += OVERLAP_NOTE.format(seconds=math.ceil(given / rate))
+        s.notes.append({"text": text, "level": "info" if note is NOTE_WAV_NEXT else "warning"})
+
+
+def _drop_if_empty(s: _Session, part: _AacPart) -> bool:
+    """A dead encoder's file that is still 0 bytes goes, with its start file (best effort: Windows may still hold a
+    just-killed file). True when it is gone."""
+    try:
+        if part.path.stat().st_size != 0:
+            return False
+    except OSError:
+        return False
+    with contextlib.suppress(OSError):
+        os.unlink(part.path)
+    if os.path.lexists(part.path):
+        return False  # the start file stays with the audio file it describes
+    with contextlib.suppress(OSError):
+        os.unlink(part.path.with_name(part.path.stem + ".json"))
+    if s.files and s.files[-1] == part.path.name:
+        s.files.pop()
+    return True
 
 
 def _replace_encoder(s: _Session, why: str) -> None:
@@ -457,14 +481,8 @@ def _replace_encoder(s: _Session, why: str) -> None:
     with contextlib.suppress(OSError, ValueError):
         print(f"CrateMind recorder: the AAC encoder of {part.path.name} ended ({why}, exit {part.process.returncode})",
               file=sys.stderr, flush=True)
-    with contextlib.suppress(OSError):
-        if part.path.stat().st_size == 0:  # best effort: Windows may still hold a just-killed file
-            with contextlib.suppress(OSError):
-                os.unlink(part.path)
-            with contextlib.suppress(OSError):
-                os.unlink(part.path.with_name(part.path.stem + ".json"))
-            if not os.path.lexists(part.path) and s.files and s.files[-1] == part.path.name:
-                s.files.pop()
+    if _drop_if_empty(s, part) and not s.files:
+        given = 0  # the dropped file was the recording's only one: nothing is heard in two files
     s.deaths += 1
     again = s.deaths == 1 and bool(s.ffmpeg)  # a crash or a kill rarely repeats; a second death goes to WAV
     try:
@@ -476,12 +494,10 @@ def _replace_encoder(s: _Session, why: str) -> None:
 
 
 def _quick_close(s: _Session) -> None:
-    """Shutdown, and a start over an open session: within ~2.5 s, with no WAV tail."""
+    """Shutdown, and a start over an open session: the stop path with `SHUTDOWN_CLOSE_S`, so an encoder that will not
+    finish still hands its queue and last seconds to a WAV tail (≈2 s with a stalled encoder, measured)."""
     try:
-        if isinstance(s.part, _AacPart):
-            s.part.close(SHUTDOWN_CLOSE_S)
-        elif s.part is not None:
-            s.part.close()
+        _close(s, SHUTDOWN_CLOSE_S)
     except Exception:
         pass
 
@@ -494,8 +510,17 @@ def _close(s: _Session, timeout: float) -> dict:
             if part.dead() or not part.close(timeout):
                 seed, given = part.abandon()
                 if seed:
-                    _open_part(s, "wav", seed, given, NOTE_END_TO_WAV, old=part.path.name)
-                    s.part.close()
+                    # An encoder that wrote nothing leaves no file: the WAV holds everything and overlaps nothing.
+                    dropped = _drop_if_empty(s, part)
+                    try:
+                        _open_part(s, "wav", seed, 0 if dropped else given,
+                                   NOTE_NO_ENCODER if dropped else NOTE_END_TO_WAV, old=part.path.name)
+                        s.part.close()
+                    except (OSError, RecordingError):
+                        s.lost = True  # the disk refused the tail: STOP must not report a success
+                        if s.part is not part:
+                            with contextlib.suppress(Exception):
+                                s.part.close()
         elif part is not None:
             part.close()
     except (OSError, RecordingError):
@@ -619,12 +644,16 @@ def stop(rid: str) -> dict:
         s = _current(rid)
         _session = None
         _finishing += 1
-    return _finish_detached(s)
+    status = _finish_detached(s)
+    if s.lost:
+        raise RecordingError(409, TAIL_LOST)
+    return status
 
 
 def shutdown() -> None:
-    """The app is closing: the open recording's file is finished within ~2.5 s (an AAC part is killed if it is not
-    done by then: its fragmented file keeps all but its last fragment). Idempotent."""
+    """The app is closing: the open recording's file is finished as a stop finishes it, with `SHUTDOWN_CLOSE_S` (an AAC
+    part not done by then is killed, its fragmented file keeps all but its last fragment, and its queue and last
+    seconds go to a WAV tail). Idempotent."""
     global _session, _finishing
     with _lock:
         s, _session = _session, None

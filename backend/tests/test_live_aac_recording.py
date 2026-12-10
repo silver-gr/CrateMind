@@ -6,6 +6,7 @@ with UNKNOWN where ffmpeg (or ffprobe) is missing. Every file is written under t
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import struct
 import subprocess
@@ -481,3 +482,129 @@ def test_wav_parts_are_read_by_both_consumers(tmp_path, monkeypatch):
         assert recording_review.recording_seconds(path, None) == pytest.approx(1.0)
     starts = [set_video.recording_start(tmp_path / name, 1.0)[0] for name in done["files"]]
     assert [round((s - starts[0]).total_seconds(), 3) for s in starts] == [0.0, 1.0, 2.0]
+
+
+# --- review fixes ------------------------------------------------------------------------------------------------------
+
+EXIT_UNWRITTEN = _PY + ["import time, sys; time.sleep(0.3); sys.exit(1)"]
+
+
+@pytest.mark.parametrize("refuse", ["create", "write"])
+def test_a_tail_the_disk_refuses_ends_the_stop_with_an_error(tmp_path, monkeypatch, refuse):
+    """Review finding 1: a stop whose WAV tail cannot be written never reports a success."""
+    monkeypatch.setattr(recorder, "ENCODER_CLOSE_S", 0.5)
+    fakes(monkeypatch, STALL)
+    started = start_aac(tmp_path)
+    for seq in range(5):
+        recorder.append(started["id"], seq, tone(CHUNK, seq * CHUNK).tobytes())
+    if refuse == "create":
+        real = recorder._create
+
+        def no_wav(folder, ext):
+            if ext == ".wav":
+                raise OSError(28, "No space left on device")
+            return real(folder, ext)
+
+        monkeypatch.setattr(recorder, "_create", no_wav)
+    else:
+        def full(self, pcm):
+            raise OSError(28, "No space left on device")
+
+        monkeypatch.setattr(recorder._WavPart, "write", full)
+    with pytest.raises(recorder.RecordingError) as error:
+        recorder.stop(started["id"])
+    assert (error.value.status, error.value.detail) == (409, recorder.TAIL_LOST)
+    assert not recorder.active() and not recorder.finishing()
+
+
+def test_shutdown_and_a_new_start_hand_a_stalled_encoders_queue_to_a_wav(tmp_path, monkeypatch):
+    """Review finding 2: a start over an open session and the app closing lose nothing a stalled encoder held."""
+    monkeypatch.setattr(recorder, "SHUTDOWN_CLOSE_S", 0.5)
+    fakes(monkeypatch, STALL, STALL)
+    first = start_aac(tmp_path)
+    sent = [tone(CHUNK, seq * CHUNK) for seq in range(10)]
+    for seq, data in enumerate(sent):
+        recorder.append(first["id"], seq, data.tobytes())
+    second = start_aac(tmp_path)
+    tails = list(tmp_path.glob("*.wav"))
+    assert len(tails) == 1 and np.allclose(read_wav(tails[0]), np.concatenate(sent), atol=1e-6)
+    more = [tone(CHUNK, 7 + seq * CHUNK) for seq in range(4)]
+    for seq, data in enumerate(more):
+        recorder.append(second["id"], seq, data.tobytes())
+    recorder.shutdown()
+    tail = [p for p in tmp_path.glob("*.wav") if p != tails[0]]
+    assert len(tail) == 1 and np.allclose(read_wav(tail[0]), np.concatenate(more), atol=1e-6)
+
+
+def test_a_wav_part_that_cannot_follow_ends_with_a_disk_error(tmp_path, monkeypatch):
+    """Review finding 7: a failed WAV rollover is the disk-error ending, never an unhandled error."""
+    monkeypatch.setattr(recorder, "MAX_DATA_BYTES", RATE * 6)
+    real = recorder._create
+    calls = []
+
+    def second_fails(folder, ext):
+        calls.append(ext)
+        if len(calls) == 2:
+            raise OSError(5, "EIO")
+        return real(folder, ext)
+
+    monkeypatch.setattr(recorder, "_create", second_fails)
+    started = recorder.start(tmp_path, RATE, "wav")
+    recorder.append(started["id"], 0, tone(RATE).tobytes())
+    with pytest.raises(recorder.RecordingError) as error:
+        recorder.append(started["id"], 1, tone(RATE, RATE).tobytes())
+    assert (error.value.status, error.value.detail) == (409, recorder.DISK_ERROR)
+    assert not recorder.active()
+    assert len(read_wav(tmp_path / started["file"])) == 2 * RATE
+
+
+def test_an_encoder_that_wrote_nothing_before_a_stop_leaves_only_the_wav(tmp_path, monkeypatch):
+    """Review finding 9: the stop's buttons never point at an empty file."""
+    fakes(monkeypatch, EXIT_UNWRITTEN)
+    started = start_aac(tmp_path)
+    data = tone(CHUNK)
+    recorder.append(started["id"], 0, data.tobytes())
+    assert until(lambda: recorder._session.part.process.poll() is not None)
+    done = recorder.stop(started["id"])
+    assert len(done["files"]) == 1 and done["files"][0].endswith(".wav") and done["file"] == done["files"][0]
+    assert not list(tmp_path.glob("*.m4a")) and len(list(tmp_path.glob("*.json"))) == 1
+    assert np.allclose(read_wav(tmp_path / done["file"]), data, atol=1e-6)
+    assert notes(done) == [(recorder.NOTE_NO_ENCODER, "warning")]
+    assert "overlap_s" not in side(tmp_path / done["file"])
+
+
+def _replace_an_unwritten_encoder(tmp_path, monkeypatch) -> tuple[dict, Path]:
+    fakes(monkeypatch, EXIT_UNWRITTEN, COPY)
+    started = start_aac(tmp_path)
+    recorder.append(started["id"], 0, tone(CHUNK).tobytes())
+    first = recorder._session.part
+    assert until(lambda: first.process.poll() is not None)
+    recorder.append(started["id"], 1, tone(CHUNK, CHUNK).tobytes())
+    assert recorder._session.part is not first
+    return started, first.path
+
+
+def test_an_unwritten_encoder_replaced_mid_recording_claims_no_overlap(tmp_path, monkeypatch):
+    """Review pass 2, P2-1: the dropped empty file was the only one, so nothing is heard in two files."""
+    started, _ = _replace_an_unwritten_encoder(tmp_path, monkeypatch)
+    done = recorder.stop(started["id"])
+    assert len(done["files"]) == 1 and done["files"][0].endswith(".m4a")
+    assert "overlap_s" not in side(tmp_path / done["files"][0])
+    assert notes(done) == [(recorder.NOTE_AAC_AGAIN.format(name=done["files"][0]), "warning")]
+
+
+def test_an_empty_file_windows_will_not_delete_keeps_its_start_file(tmp_path, monkeypatch):
+    """Review pass 2, P2-2: the start file goes only once the empty audio file is gone."""
+    real = os.unlink
+
+    def held(path, *args, **kwargs):
+        if str(path).endswith(".m4a"):
+            raise PermissionError(13, "held")
+        return real(path, *args, **kwargs)
+
+    monkeypatch.setattr(os, "unlink", held)
+    started, first = _replace_an_unwritten_encoder(tmp_path, monkeypatch)
+    monkeypatch.setattr(os, "unlink", real)
+    done = recorder.stop(started["id"])
+    assert done["files"][0] == first.name and side(first)["started_at"]
+    assert side(tmp_path / done["files"][1])["follows"] == first.name
