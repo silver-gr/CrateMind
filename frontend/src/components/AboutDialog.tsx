@@ -74,6 +74,7 @@ const CREDITS: CreditGroup[] = [
       { role: "Κίνηση", names: "Motion" },
       { role: "WebGL για το φόντο aurora", names: "OGL" },
       { role: "Εικονίδια", names: "Lucide" },
+      { role: "Κίνηση των εικονιδίων πλοήγησης", names: "AnimateIcons" },
       { role: "Λίστες με χιλιάδες γραμμές", names: "TanStack Virtual" },
       { role: "Γραμματοσειρές", names: "IBM Plex Sans · Literata · JetBrains Mono · Geist" },
     ],

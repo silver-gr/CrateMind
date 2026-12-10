@@ -315,7 +315,7 @@ describe("see-through (the Mac app, wherever the nav bar stands)", () => {
   });
   test("a floating bar stands under dialogs and the Settings window, and a horizontal one keeps 18 px icons", () => {
     expect(bar).toContain('"pointer-events-none fixed inset-x-0 top-(--cm-titlebar-height) z-40 flex p-2"');
-    expect(bar).toContain('<Icon className={small ? "size-4.5" : "size-6.75"} aria-hidden="true" />');
+    expect(bar).toContain('const size = small ? "size-4.5" : "size-6.75";');
     expect(bar.match(/small=\{!vertical\}/g)).toHaveLength(2);
   });
   test("the shell and the bridge know the action by the same name and one switch", () => {

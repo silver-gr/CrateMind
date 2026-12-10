@@ -52,6 +52,8 @@ VENDORED = [
      "deck time-stretch worklet; text in frontend/public/licenses/", None),
     ("frontend/src/components/backgrounds/REACT_BITS_LICENSE.txt", "React Bits components", "MIT + Commons Clause",
      "adapted source, distributed with the author's permission (frontend/public/licenses/react-bits-permission.txt)", None),
+    ("frontend/public/licenses/animateicons.txt", "AnimateIcons (nav icon animations)", "MIT",
+     "animations adapted onto the app's own Tabler glyphs in frontend/src/components/layout/NavIcons.tsx; text in frontend/public/licenses/", None),
     ("backend/packaging/desktop.spec", "PyInstaller bootloader", "GPL-2.0-or-later WITH Bootloader-exception",
      "the exception lets the frozen app ship under any licence", "permissive"),
     ("backend/packaging/desktop.spec", "CPython runtime", "PSF-2.0", "interpreter frozen into the backend onedir", None),

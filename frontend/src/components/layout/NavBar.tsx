@@ -1,4 +1,4 @@
-import { useRef, type ReactElement, type ReactNode } from "react";
+import { useRef, type ReactElement, type ReactNode, type Ref } from "react";
 import { createPortal } from "react-dom";
 import { NavLink } from "react-router-dom";
 import { cn } from "../../lib/cn";
@@ -10,6 +10,7 @@ import { useWindowOpen } from "../../lib/openWindows";
 import { useNavAutoHide } from "../../lib/useNavAutoHide";
 import { TipWithKey } from "../ui/PanelToggle";
 import { Tip } from "../ui/tooltip";
+import { AnimatedNavIcon, NAV_ICON_SHAPES, SEARCH_SHAPE, type NavIconHandle, type Shape } from "./NavIcons";
 
 type NavIcon = typeof Search;
 export type NavBarItem = { to: string; label: string; short: string; icon: NavIcon };
@@ -25,10 +26,11 @@ const ICON_ITEM = "group/nav flex shrink-0 rounded-lg outline-none focus-visible
 const TILE = "flex size-9 items-center justify-center rounded-lg text-cm-muted transition-colors duration-150 group-hover/nav:bg-cm-contrast/8 group-hover/nav:text-cm-text group-aria-[current=page]/nav:bg-cm-cyan/15 group-aria-[current=page]/nav:text-cm-cyan group-data-open/nav:bg-cm-cyan/15 group-data-open/nav:text-cm-cyan";
 const CAPTION = "max-w-full truncate text-2xs leading-4 text-cm-muted transition-colors duration-150 group-hover/nav:text-cm-text group-aria-[current=page]/nav:font-medium group-aria-[current=page]/nav:text-cm-cyan group-data-open/nav:font-medium group-data-open/nav:text-cm-cyan";
 
-function Face({ icon: Icon, short, small }: { icon: NavIcon; short: string; small: boolean }) {
+function Face({ icon: Icon, short, small, shape, iconRef }: { icon: NavIcon; short: string; small: boolean; shape?: Shape; iconRef?: Ref<NavIconHandle> }) {
+  const size = small ? "size-4.5" : "size-6.75";
   return (
     <>
-      <span className={TILE}><Icon className={small ? "size-4.5" : "size-6.75"} aria-hidden="true" /></span>
+      <span className={TILE}>{shape ? <AnimatedNavIcon ref={iconRef} shape={shape} className={size} /> : <Icon className={size} aria-hidden="true" />}</span>
       {!small && <span className={CAPTION}>{short}</span>}
     </>
   );
@@ -47,6 +49,19 @@ export interface NavBarProps {
 export function NavBarEntries({ groups, vertical, onSearch }: Pick<NavBarProps, "groups" | "onSearch"> & { vertical: boolean }) {
   const paletteOpen = useWindowOpen("palette");
   const settingsOpen = useWindowOpen("settings");
+  // Each icon plays while the pointer is on its item and again on a click (NavIcons.tsx); one stable ref per item.
+  const handles = useRef(new Map<string, NavIconHandle>());
+  const refs = useRef(new Map<string, (handle: NavIconHandle | null) => void>());
+  const refFor = (key: string) => {
+    let set = refs.current.get(key);
+    if (!set) {
+      set = handle => { if (handle) handles.current.set(key, handle); else handles.current.delete(key); };
+      refs.current.set(key, set);
+    }
+    return set;
+  };
+  const play = (key: string) => handles.current.get(key)?.play();
+  const playOn = (key: string) => ({ onMouseEnter: () => play(key), onMouseLeave: () => handles.current.get(key)?.rest() });
   const line = (key: string) => <span key={key} aria-hidden className={vertical ? "my-1 h-px w-8 shrink-0 bg-cm-contrast/10" : "mx-1 h-6 w-px shrink-0 self-center bg-cm-contrast/10"} />;
   const itemClass = vertical ? ITEM : ICON_ITEM;
   // Icons only: the name shows in a tooltip over the bar. With captions there is none.
@@ -56,16 +71,16 @@ export function NavBarEntries({ groups, vertical, onSearch }: Pick<NavBarProps, 
       {groups.flatMap((group, at) => [
         ...(at > 0 ? [line(`line-${at}`)] : []),
         ...group.items.map(item => named(item.to, item.label, (
-          <NavLink key={item.to} to={item.to} onClick={event => openSettingsFromClick(event, item.to)} aria-label={item.label} className={itemClass}
-            data-open={item.to === SETTINGS_PATH && settingsOpen ? "" : undefined}>
-            <Face icon={item.icon} short={item.short} small={!vertical} />
+          <NavLink key={item.to} to={item.to} onClick={event => { play(item.to); openSettingsFromClick(event, item.to); }} aria-label={item.label} className={itemClass}
+            data-open={item.to === SETTINGS_PATH && settingsOpen ? "" : undefined} {...playOn(item.to)}>
+            <Face icon={item.icon} short={item.short} small={!vertical} shape={NAV_ICON_SHAPES[item.to]} iconRef={refFor(item.to)} />
           </NavLink>
         ))),
       ])}
       {line("line-end")}
       {named("search", <TipWithKey shortcut={isMacPlatform() ? "⌘K" : "Ctrl+K"}>Αναζήτηση</TipWithKey>, (
-        <button type="button" onClick={onSearch} aria-label="Αναζήτηση (⌘K)" data-tour="palette" className={itemClass}
-          data-open={paletteOpen ? "" : undefined}><Face icon={Search} short="Αναζήτηση" small={!vertical} /></button>
+        <button type="button" onClick={() => { play("search"); onSearch(); }} aria-label="Αναζήτηση (⌘K)" data-tour="palette" className={itemClass}
+          data-open={paletteOpen ? "" : undefined} {...playOn("search")}><Face icon={Search} short="Αναζήτηση" small={!vertical} shape={SEARCH_SHAPE} iconRef={refFor("search")} /></button>
       ))}
     </>
   );
