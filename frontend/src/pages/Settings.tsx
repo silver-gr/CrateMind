@@ -164,6 +164,7 @@ export default function Settings() {
   const [deckViewPosition, setDeckViewPosition] = usePref("deckViewPosition");
   const [navBarPosition, setNavBarPosition] = usePref("navBarPosition");
   const [navBarAutoHide, setNavBarAutoHide] = usePref("navBarAutoHide");
+  const [tableRatings, setTableRatings] = usePref("tableRatings");
   const [djTempoRange, setDjTempoRange] = usePref("djTempoRange");
   const [tempoRangeByRoot, setTempoRangeByRoot] = usePref("tempoRangeByRoot");
   const therapy = libraryProfile === "therapy";
@@ -528,8 +529,20 @@ export default function Settings() {
                 onCheckedChange={setNavBarAutoHide}
               />
             </SettingsCard>
+            {!therapy && (
+              <SettingsCard title="Στήλες των Αρχείων">
+                <SettingRow label="Ενέργεια, σκοτεινότητα και μελωδία" help="Πώς τις δείχνει ο πίνακας των Αρχείων. «Ζώνες»: οι ζώνες φωτίζονται ως τη ζώνη του κομματιού, όπως στην αξιολόγηση. «Μπάρα και αριθμός»: μια μπάρα και η αποθηκευμένη τιμή, από 0 έως 10.">
+                  <ChoiceGroup
+                    ariaLabel="Ενέργεια, σκοτεινότητα και μελωδία"
+                    value={tableRatings === "bar" ? "bar" : "bands"}
+                    onChange={setTableRatings}
+                    options={[{ value: "bands", label: "Ζώνες" }, { value: "bar", label: "Μπάρα και αριθμός" }]}
+                  />
+                </SettingRow>
+              </SettingsCard>
+            )}
             <SettingsCard id={anchorDomId("waveforms")} title="Κυματομορφές" description="Πώς φαίνονται οι κυματομορφές στη μπάρα αναπαραγωγής και στα decks.">
-              <SettingRow label="Χρώματα κυματομορφής" help="Στα decks, στις μικρές κυματομορφές και στο παράθυρο μετάβασης. «CrateMind»: βιολετί τα μπάσα, πράσινα neon τα μεσαία, κυανά τα πρίμα. «djay»: κόκκινα τα μπάσα, πράσινα τα μεσαία, μπλε τα πρίμα.">
+              <SettingRow label="Χρώματα κυματομορφής" help="Στα decks, στις μικρές κυματομορφές και στο παράθυρο μετάβασης. «CrateMind»: βιολετί τα μπάσα, πράσινα neon τα μεσαία, κυανά τα πρίμα. «djay»: κόκκινα τα μπάσα, πράσινα τα μεσαία, μπλε τα πρίμα. Στη στήλη «Κυματομορφή» των Αρχείων, ένα κομμάτι με μετρημένη δομή δείχνει τα μέρη του στα δικά τους χρώματα.">
                 <ChoiceGroup
                   ariaLabel="Χρώματα κυματομορφής"
                   value={waveformPalette}

@@ -84,7 +84,7 @@ export const TOUR_TIPS: readonly TourTip[] = [
   {
     id: "list-wave", group: "library",
     title: "Κυματομορφή στη λίστα",
-    body: "Δύο νέες στήλες, «Κυματομορφή» και «Ποιότητα», κλειστές μέχρι να τις ανοίξεις από τις «Στήλες». Ένα κλικ στην κυματομορφή παίζει το κομμάτι από εκεί, ή το φορτώνει σε παύση στο άλλο deck όταν ήδη παίζει ένα.",
+    body: "Η στήλη «Κυματομορφή» δείχνει κάθε κομμάτι με τα μέρη του σε χρώματα· η «Ποιότητα» ανοίγει από τις «Στήλες». Ένα κλικ στην κυματομορφή παίζει το κομμάτι από εκεί, ή το φορτώνει σε παύση στο άλλο deck όταν ήδη παίζει ένα.",
     ambient: true, where: { path: "/library", view: "table" },
     anchor: { selector: "[data-head-tools]", file: "components/TrackTable.tsx", text: "data-head-tools" },
     show: { kind: "go", path: "/library", view: "table" },

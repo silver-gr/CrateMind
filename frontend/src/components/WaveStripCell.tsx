@@ -1,5 +1,11 @@
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { hoverFraction, pickSeconds, renderStripRGBA, stripTime, type WaveStrip } from "../lib/waveStrip";
+import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { SECTION_STRIP_UNSURE_ALPHA } from "../lib/deckScroll";
+import { cn } from "../lib/cn";
+import { SECTION_COLOR, sectionSpans, type SectionSpan } from "../lib/sectionSpans";
+import type { Theme } from "../lib/theme";
+import { mapBlocks, STRUCTURE_SURE, structureDuration, structureSummary, type SectionKind, type StructureSummary } from "../lib/trackStructure";
+import { useStructureSummary } from "../lib/trackStructureStore";
+import { hoverFraction, partAt, partColumns, pickSeconds, renderStripRGBA, stripHoverText, stripTime, type WaveStrip } from "../lib/waveStrip";
 import { useWaveStrip } from "../lib/waveStripStore";
 import type { WavePaletteId } from "../lib/wavePalette";
 
@@ -46,23 +52,113 @@ function subscribeRatio(listener: () => void) {
 }
 const usePixelRatio = () => useSyncExternalStore(subscribeRatio, ratio, () => 1);
 
-/**
- * «Κυματομορφή» in a Library row: the track's mini waveform on one small canvas, drawn once per size and palette.
- * Hover shows the time under the pointer. With `onPick`, a plain click auditions the track from the time clicked (the
- * cell takes that click; a click with a modifier stays the row's: the selection, the Mac's menu); without it a click is
- * the row's (it opens the track), so the cell takes none itself.
- */
-export function WaveStripCell({ trackId, width, height = 26, palette, onPick }: { trackId: number; width: number; height?: number; palette: WavePaletteId; onPick?: (seconds: number) => void }) {
-  const strip = useWaveStrip(trackId);
-  // Nothing while unknown or when the track has no stored waveform (it was never loaded on a deck).
-  return strip ? <StripCanvas strip={strip} width={width} height={height} palette={palette} onPick={onPick} /> : null;
+// Canvas cannot read CSS variables: each part colour is resolved once per theme, and kept only once it is not empty (a
+// read before the stylesheet settled is tried again on the next draw).
+const partColours = new Map<string, string>();
+function partColour(theme: Theme, kind: SectionKind): string {
+  const value = SECTION_COLOR[kind];
+  const name = /^var\((--[\w-]+)\)$/.exec(value)?.[1];
+  if (!name) return value;
+  const key = `${theme}:${name}`;
+  let resolved = partColours.get(key);
+  if (!resolved) {
+    resolved = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    if (resolved) partColours.set(key, resolved);
+  }
+  return resolved;
 }
 
-function StripCanvas({ strip, width, height, palette, onPick }: { strip: WaveStrip; width: number; height: number; palette: WavePaletteId; onPick?: (seconds: number) => void }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
+/** The track's structure as the cell shows it: the last one it had for this track stays while an analysis's new answer is
+ *  on its way (the store forgets every structure when an analysis finishes), so the colours do not blink. */
+function useCellStructure(trackId: number): StructureSummary | null | undefined {
+  const value = useStructureSummary(trackId);
+  const kept = useRef<{ trackId: number; value: StructureSummary | null } | null>(null);
+  if (value !== undefined) kept.current = { trackId, value };
+  else if (kept.current?.trackId !== trackId) kept.current = null;
+  return value !== undefined ? value : kept.current?.value;
+}
+
+type CellProps = {
+  trackId: number; width: number; height?: number; palette: WavePaletteId; theme: Theme;
+  /** `track.duration`: the block fallback's length when the track has no strip. */
+  duration?: number | null;
+  onPick?: (seconds: number) => void;
+};
+
+/**
+ * «Κυματομορφή» in a Library row: the track's mini waveform on one small canvas, each bar in the colour of the part it
+ * falls in (`SECTION_COLOR`; laid over the waveform's own colours at 45% for an unsure structure, none without one).
+ * A track with a structure and no strip shows its parts as blocks (the old «Δομή» column's shapes). Hover names the part
+ * and the time under the pointer in one label at the lower-left corner. With `onPick`, a plain click auditions
+ * the track from the time clicked (the cell takes that click; a click with a modifier stays the row's: the selection, the
+ * Mac's menu); without it a click is the row's (it opens the track), so the cell takes none itself.
+ */
+export function WaveStripCell({ trackId, width, height = 26, palette, theme, duration, onPick }: CellProps) {
+  const strip = useWaveStrip(trackId);
+  const structure = useCellStructure(trackId);
+  // Nothing until both are known: the two stores answer in either order, and drawing one before the other would flash
+  // every analysed row (palette colours before the parts' colours, or blocks before the waveform).
+  if (strip === undefined || structure === undefined) return null;
+  const sections = structure && structure.sections.length ? structure : null;   // no sections counts as no structure
+  const unsure = !!sections && !(sections.quality >= STRUCTURE_SURE);
+  if (strip) return <StripCanvas strip={strip} structure={sections} unsure={unsure} width={width} height={height} palette={palette} theme={theme} onPick={onPick} />;
+  if (!sections) return null;   // neither
+  const length = duration != null && duration > 0 ? duration : structureDuration(sections.sections);
+  return <PartBlocks structure={sections} unsure={unsure} duration={length} width={width} height={height} onPick={length > 0 ? onPick : undefined} />;
+}
+
+/** «Κυματομορφή, 6:40, δομή: …, κλικ για ακρόαση από το σημείο». */
+function cellLabel(duration: number, structure: StructureSummary | null, pick: boolean): string {
+  return `Κυματομορφή, ${stripTime({ duration }, 1)}${structure ? `, δομή: ${structureSummary(structure.sections)}` : ""}${pick ? ", κλικ για ακρόαση από το σημείο" : ""}`;
+}
+
+/** The pointer's place (the point a click plays from), the hovered part's outline, and one label pinned at the box's
+ *  lower-left corner with the part's name and the time under the pointer (djay's list waveform). */
+function useHover(duration: number, spans: readonly SectionSpan[], unsure: boolean, onPick?: (seconds: number) => void) {
   const [hover, setHover] = useState<number | null>(null);
+  const handlers = {
+    onClick: onPick && ((event: MouseEvent<HTMLDivElement>) => {
+      if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;   // the row's (selection, the Mac's menu)
+      const fraction = hoverFraction(event.clientX, event.currentTarget.getBoundingClientRect());
+      if (fraction == null) return;                       // hoverFraction is number | null
+      event.stopPropagation();
+      onPick(pickSeconds({ duration }, fraction));
+    }),
+    onPointerMove: (event: PointerEvent<HTMLDivElement>) => {
+      if (event.pointerType === "touch") return;
+      setHover(hoverFraction(event.clientX, event.currentTarget.getBoundingClientRect()));
+    },
+    onPointerLeave: () => setHover(null),
+  };
+  let overlay: ReactNode = null;
+  if (hover != null) {
+    const part = partAt(spans, hover * duration);
+    const time = stripTime({ duration }, hover);
+    const text = stripHoverText(part, unsure, time);
+    overlay = (
+      <>
+        {part && (
+          <span aria-hidden data-part-hover className="pointer-events-none absolute inset-y-0 rounded-sm ring-1 ring-inset ring-cm-text/40"
+            style={{ left: `${part.start_s / duration * 100}%`, width: `${(part.end_s - part.start_s) / duration * 100}%` }} />
+        )}
+        <span aria-hidden className="pointer-events-none absolute inset-y-0 w-px bg-cm-text/70" style={{ left: `${hover * 100}%` }} />
+        <span aria-hidden data-part-label className="pointer-events-none absolute bottom-0 left-0 max-w-full truncate rounded bg-cm-bg-2/90 px-1 leading-4 text-2xs font-semibold text-cm-text shadow-sm">
+          {text.slice(0, text.length - time.length)}<span className="font-mono tabular-nums">{time}</span>
+        </span>
+      </>
+    );
+  }
+  return { handlers, overlay };
+}
+
+function StripCanvas({ strip, structure, unsure, width, height, palette, theme, onPick }: {
+  strip: WaveStrip; structure: StructureSummary | null; unsure: boolean; width: number; height: number; palette: WavePaletteId; theme: Theme;
+  onPick?: (seconds: number) => void;
+}) {
+  const canvas = useRef<HTMLCanvasElement>(null);
   const dpr = usePixelRatio();
   const cssWidth = Math.max(1, Math.round(width)), cssHeight = Math.max(1, Math.round(height));
+  const spans = useMemo(() => (structure ? sectionSpans(structure.sections, strip.duration) : []), [structure, strip.duration]);
   useLayoutEffect(() => {
     const target = canvas.current;
     const context = target?.getContext("2d");
@@ -71,31 +167,50 @@ function StripCanvas({ strip, width, height, palette, onPick }: { strip: WaveStr
     if (target.width !== w) target.width = w;
     if (target.height !== h) target.height = h;
     context.putImageData(new ImageData(stripPixels(strip, w, h, palette), w, h), 0, 0);
-  }, [strip, cssWidth, cssHeight, palette, dpr]);
+    if (!spans.length) return;
+    // The parts' colours over the bars only ("source-atop" keeps every pixel's alpha, so the shape is the strip's own).
+    context.globalCompositeOperation = "source-atop";
+    context.globalAlpha = unsure ? SECTION_STRIP_UNSURE_ALPHA : 1;
+    for (const column of partColumns(spans, strip.duration, w)) {
+      // A colour the engine refuses (an old WebKit without oklch()) leaves the fill as it was: that part keeps its own colours.
+      context.fillStyle = "#000";
+      const colour = partColour(theme, column.kind);
+      if (colour) context.fillStyle = colour;
+      if (context.fillStyle === "#000000") continue;
+      context.fillRect(column.x, 0, column.w, h);
+    }
+    context.globalCompositeOperation = "source-over";
+    context.globalAlpha = 1;
+  }, [strip, spans, unsure, theme, cssWidth, cssHeight, palette, dpr]);
+  const { handlers, overlay } = useHover(strip.duration, spans, unsure, onPick);
   return (
-    <div data-wave-strip className={onPick ? "relative cursor-pointer" : "relative"} style={{ width: cssWidth, height: cssHeight }}
-      onClick={onPick && (event => {
-        if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;   // the row's (selection, the Mac's menu)
-        const fraction = hoverFraction(event.clientX, event.currentTarget.getBoundingClientRect());
-        if (fraction == null) return;                       // hoverFraction is number | null
-        event.stopPropagation();
-        onPick(pickSeconds(strip, fraction));
-      })}
-      onPointerMove={event => {
-        if (event.pointerType === "touch") return;
-        setHover(hoverFraction(event.clientX, event.currentTarget.getBoundingClientRect()));
-      }}
-      onPointerLeave={() => setHover(null)}>
-      <canvas ref={canvas} role="img" aria-label={`Κυματομορφή, ${stripTime(strip, 1)}${onPick ? ", κλικ για ακρόαση από το σημείο" : ""}`} className="block size-full" />
-      {hover != null && (
-        <>
-          <span aria-hidden className="pointer-events-none absolute inset-y-0 w-px bg-cm-text/70" style={{ left: `${hover * 100}%` }} />
-          <span aria-hidden className="pointer-events-none absolute top-0 rounded bg-cm-bg-2/90 px-1 leading-4 font-mono text-2xs tabular-nums text-cm-text shadow-sm"
-            style={hover > .5 ? { right: `${(1 - hover) * 100}%` } : { left: `${hover * 100}%` }}>
-            {stripTime(strip, hover)}
-          </span>
-        </>
-      )}
+    <div data-wave-strip className={onPick ? "relative cursor-pointer" : "relative"} style={{ width: cssWidth, height: cssHeight }} {...handlers}>
+      <canvas ref={canvas} role="img" aria-label={cellLabel(strip.duration, structure, !!onPick)} className="block size-full" />
+      {overlay}
+    </div>
+  );
+}
+
+/** A track with a structure and no strip: its parts as blocks in their colours in a 10 px band, full height where the
+ *  bass plays, 6 px for a build-up and 3 px elsewhere; faint for an unsure structure. */
+function PartBlocks({ structure, unsure, duration, width, height, onPick }: {
+  structure: StructureSummary; unsure: boolean; duration: number; width: number; height: number; onPick?: (seconds: number) => void;
+}) {
+  const cssWidth = Math.max(1, Math.round(width)), cssHeight = Math.max(1, Math.round(height));
+  const spans = useMemo(() => sectionSpans(structure.sections, duration), [structure, duration]);
+  const blocks = mapBlocks(structure.sections, duration);
+  const { handlers, overlay } = useHover(duration, spans, unsure, onPick);
+  return (
+    <div data-wave-strip className={onPick ? "relative cursor-pointer" : "relative"} style={{ width: cssWidth, height: cssHeight }} {...handlers}>
+      <div role="img" aria-label={cellLabel(duration, structure, !!onPick)} data-part-blocks
+        className="absolute inset-x-0 top-1/2 -mt-[5px] h-2.5" style={unsure ? { opacity: SECTION_STRIP_UNSURE_ALPHA } : undefined}>
+        {blocks.map((block, i) => (
+          <span key={i} aria-hidden data-section-kind={block.kind} className={cn("absolute bottom-0 rounded-[1.5px]",
+            block.kind === "buildup" ? "h-[6px]" : block.bass ? "h-full" : "h-[3px]")}
+            style={{ left: `${block.left * 100}%`, width: `max(1px, calc(${block.width * 100}% - 1px))`, backgroundColor: SECTION_COLOR[block.kind] }} />
+        ))}
+      </div>
+      {overlay}
     </div>
   );
 }

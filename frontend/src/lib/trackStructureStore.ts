@@ -11,12 +11,10 @@ const structures = new Map<number, TrackStructure | null>();
 const queued = new Set<number>();
 const inFlight = new Set<number>();
 const listeners = new Set<() => void>();
-let version = 0;
 let timer: ReturnType<typeof setTimeout> | null = null;
 
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
-const snapshot = () => version;
-function notify() { version += 1; listeners.forEach(listener => listener()); }
+function notify() { listeners.forEach(listener => listener()); }
 
 async function flush() {
   const ids = [...queued].slice(0, BATCH);
@@ -34,11 +32,16 @@ export function requestStructureSummaries(ids: readonly number[]): void {
   if (queued.size && timer == null) timer = setTimeout(flush, 60);   // one request for a burst of rows (a scroll, a new page)
 }
 
-/** The sections of the tracks on screen, by track id (missing: not loaded yet; null: the track has no structure). */
-export function useStructureSummaries(ids: readonly number[], enabled = true): ReadonlyMap<number, StructureSummary | null> {
-  useSyncExternalStore(subscribe, snapshot, snapshot);
-  useEffect(() => { if (enabled) requestStructureSummaries(ids); });
-  return summaries;
+/**
+ * One row's sections (the Library's «Κυματομορφή» cell): undefined while loading, null when the track has none. Only
+ * this track's entry is read, so a batch for other rows does not re-render the cell; it asks while the entry is unknown
+ * (the store's 60 ms batch joins the rows of one scroll into one request).
+ */
+export function useStructureSummary(trackId: number): StructureSummary | null | undefined {
+  const own = () => summaries.get(trackId);
+  const value = useSyncExternalStore(subscribe, own, own);
+  useEffect(() => { if (value === undefined) requestStructureSummaries([trackId]); }, [value, trackId]);
+  return value;
 }
 
 /** Ask for a track's full structure, unless it is known or on its way. */

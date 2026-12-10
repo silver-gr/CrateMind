@@ -103,6 +103,7 @@ export interface Prefs {
   purePlay: boolean; // «Καθαρή αναπαραγωγή στο 0%»: at rate exactly 1 the two-deck engine plays the decoded samples, not the stretcher (lib/audio/purePlay.ts)
   waveformSections: boolean; // «Χρώματα στα μέρη του track»: a coloured strip marks each measured part on the deck lanes and seek overviews (lib/sectionSpans.ts)
   waveformPlayhead: "center" | "third" | "quarter"; // «Θέση playhead»: where the playhead stands on the deck lanes (lib/deckScroll.ts playheadShare)
+  tableRatings: "bands" | "bar"; // Settings › «Εμφάνιση» › «Στήλες των Αρχείων»: energy, darkness and melody in the Library table as their bands or as the 1-10 bar (DJ profile; anything else stored reads as bands)
   phraseMeter: boolean; // «Μετρητής φράσεων»: a strip under the decks' facts row with each deck's part, its bar in it, and «Sync φράσης» (components/PhraseMeterStrip.tsx)
   preTrigger: boolean; // «Ενέργειες στο τέλος του μέρους»: a jump, a pause, a section loop or a start can be queued for the end of the playing part (lib/preTriggerStore.ts)
   preTriggerShiftPad: boolean; // «Shift + cue pad: άλμα στο τέλος του μέρους»: on the controller, Shift + a cue pad queues the jump instead of deleting the cue (lib/midi.ts)
@@ -186,6 +187,7 @@ export const DEFAULT_PREFS: Prefs = {
   mixPointHelper: false,
   waveformSections: true,
   waveformPlayhead: "center",
+  tableRatings: "bands",
   phraseMeter: false,
   preTrigger: false,
   preTriggerShiftPad: false,

@@ -3,14 +3,11 @@ import { bpmColor } from "../lib/bpmColor";
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { StructureStrip } from "./StructureStrip";
-import { structureDuration } from "../lib/trackStructure";
-import { useStructureSummaries } from "../lib/trackStructureStore";
 import { WaveStripCell } from "./WaveStripCell";
 import { wavePaletteId } from "../lib/wavePalette";
 import { useTheme } from "../lib/theme";
 import { cn } from "../lib/cn";
-import { ChevronDown, ChevronRight, ChevronUp, ListFilter, Play, Plus, ThumbsUp, Clock, Layers, Moon, Music2, Zap } from "../lib/icons";
+import { AudioWaveform, ChevronDown, ChevronRight, ChevronUp, ListFilter, Play, Plus, ThumbsUp, Clock, Moon, Music2, Zap } from "../lib/icons";
 import type { SoundCloudListTrack, Track } from "../lib/types";
 import { playedDay, playedWhen } from "../lib/libraryExtras";
 import { isBpmGroupEnd, isKeyGroupEnd, type SortKey } from "../lib/trackSort";
@@ -29,7 +26,8 @@ import { ColumnsButton } from "./library/ColumnsButton";
 import { usePref } from "../lib/prefs";
 import { columnOffered, noteSoundCloud } from "../lib/soundcloudSeen";
 import { keyColor, formatKey, shownKey, isCompatible, toCamelot } from "../lib/camelot";
-import { valueLabel } from "../lib/labels";
+import { axisLabel, valueLabel } from "../lib/labels";
+import { BandMeter } from "./ui/BandMeter";
 import { LIBRARY_COLUMNS, MAX_COLUMN_WIDTH, clampColumnWidth, columnLabel, columnMinWidth, type LibraryColumnId } from "../lib/tablePreferences";
 import { tablePreferenceStore, useTablePreferences } from "../lib/useTablePreferences";
 import { clickSelect } from "../lib/selection";
@@ -139,13 +137,15 @@ const HEAD_CLASS = "px-3 micro-caption text-cm-faint";
 /** Compact headers: "SC" plus an icon; the full label stays in the title and aria-label. */
 const HEAD_ICON: Record<string, typeof Play> = { "soundcloud-plays": Play, "soundcloud-likes": ThumbsUp };
 /*
- * Column heads (the owner, 2026-12-04, his third word on it): an icon before the name for the ratings and the structure,
+ * Column heads (the owner, 2026-12-04, his third word on it): an icon before the name for the ratings and the waveform,
  * the icon alone for the two narrow columns it says by itself (the clock for the duration, the play mark for the play
  * count: "only exceptions"), and the name alone elsewhere (the key, the dates, LUFS, BPM, the role, the status). An
  * icon-only head keeps its name as its title and for screen readers.
  */
 export const HEAD_ICON_ALONE: Record<string, typeof Play> = { duration: Clock, plays: Play };
-export const HEAD_ICON_NAMED: Record<string, typeof Play> = { energy: Zap, darkness: Moon, melody: Music2, structure: Layers };
+export const HEAD_ICON_NAMED: Record<string, typeof Play> = { energy: Zap, darkness: Moon, melody: Music2, wave: AudioWaveform };
+/** 50 px columns (the owner's, 2026-12-10): their heads and cells take 4 px sides, so a head fits with its sort arrow. */
+const NARROW_COLUMNS: ReadonlySet<string> = new Set(["duration", "loudness", "soundcloud-plays", "soundcloud-likes"]);
 function headLabel(id: string, label: string) {
   const Icon = HEAD_ICON[id];
   if (Icon) return <span className="inline-flex items-center gap-0.5">SC<Icon aria-hidden="true" className="h-3 w-3 shrink-0" /></span>;
@@ -164,6 +164,10 @@ const HEADER_HEIGHT = 36;
 export const STALE_FADE = "transition-opacity duration-(--cm-dur-fast) ease-out";
 export const STALE_DIM = "opacity-60 delay-200";
 const GRID_BORDER_L = "border-l border-cm-contrast/8";
+/** The hairline after «Track» (the full table only): it parts the track from its values whatever columns are shown. */
+const GRID_BORDER_R = "border-r border-cm-contrast/8";
+/** The DJ ratings the table can draw as their bands (`Prefs.tableRatings`). */
+const RATING_LABEL = { energy: axisLabel("energy", "dj"), darkness: axisLabel("darkness", "dj"), melody: "Μελωδία" } as const;
 
 /** Full-variant column descriptor — drives the grid template + header row in lockstep. */
 interface ColMeta {
@@ -193,6 +197,10 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
 ) {
   const selectionAnchor = useRef<number | null>(null);
   const [keyFormat] = usePref("keyFormat");
+  const [libraryProfile] = usePref("libraryProfile");
+  const [tableRatings] = usePref("tableRatings");
+  // Energy, darkness and melody as their bands, as the rating controls show them; the 1-10 bar in therapy or by choice.
+  const ratingBands = libraryProfile !== "therapy" && tableRatings !== "bar";
   const deckCamelot = useMemo(() => toCamelot(matchKey), [matchKey]);
   const parentRef = useRef<HTMLDivElement>(null);
   const compact = variant === "compact";
@@ -227,17 +235,8 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
     scrollPaddingStart: headerOffset,
     scrollMargin: headerOffset,
   });
-  // «Δομή»: the sections of the tracks on screen only, asked in one request per burst of rows.
-  const showStructure = !compact && preferences.visibility.structure;
-  const structures = useStructureSummaries(
-    showStructure ? virtualizer.getVirtualItems().flatMap(vi => {
-      const row = rows?.[vi.index];
-      const track = row?.kind === "header" ? undefined : tracks[row ? row.index : vi.index];
-      return track ? [track.id] : [];
-    }) : [],
-    showStructure,
-  );
-  // «Κυματομορφή»: each cell asks for its own track's strip (lib/waveStripStore.ts); the cells exist only while shown.
+  // «Κυματομορφή»: each cell asks for its own track's strip and structure (lib/waveStripStore.ts, lib/trackStructureStore.ts);
+  // the cells exist only while shown, and the table itself subscribes to neither.
   const [palettePref] = usePref("waveformPalette");
   const [theme] = useTheme();
   const wavePalette = wavePaletteId(palettePref, theme);
@@ -345,7 +344,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
             })
           : FULL_COLS.map((c) => {
               const active = sortKey === c.sortKey;
-              const isDivider = c.id === "status" || c.id === "bpm" || c.id === "last";
+              const isDivider = c.id === "bpm" || c.id === "last";
               return (
                 <div
                   key={c.id}
@@ -364,7 +363,8 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                     HEAD_CLASS,
                     "relative h-full min-w-0 flex items-center",
                     // A centred head needs no more than 6 px a side: its icon, name and sort arrow must fit a 64 px column.
-                    c.id === "track" ? "justify-start text-left" : "justify-center px-1.5 text-center",
+                    c.id === "track" ? cn("justify-start text-left", GRID_BORDER_R) : "justify-center px-1.5 text-center",
+                    NARROW_COLUMNS.has(c.id) && "px-1",
                     isDivider && GRID_BORDER_L,
                   )}
                 >
@@ -374,7 +374,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                       onClick={() => onSort(c.sortKey!)}
                       title={c.label}
                       aria-label={c.label}
-                      className="flex min-w-0 cursor-pointer items-center gap-1 truncate transition-colors hover:text-cm-text"
+                      className={cn("flex min-w-0 cursor-pointer items-center gap-1 truncate transition-colors hover:text-cm-text", NARROW_COLUMNS.has(c.id) && "gap-0.5")}
                     >
                       {headLabel(c.id, c.label)}
                       {active &&
@@ -581,7 +581,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                           <div className="truncate text-2xs text-cm-faint">{t.artist || "—"}</div>
                         </div>
                       ) : (
-                        <div key={id} role="cell" className="flex min-w-0 items-center gap-2.5 px-3">
+                        <div key={id} role="cell" className={cn("flex min-w-0 items-center gap-2.5 px-3", GRID_BORDER_R)}>
                           {/* The play button lies over the cover of the row under the pointer, as in a music app's list
                               (the owner, 2026-12-04; it stood over the status column, beside a tick box). Always shown
                               where nothing can hover. */}
@@ -606,8 +606,14 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                           </div>
                         </div>
                       );
-                      case "status": return <div key={id} role="cell" className={cn("flex h-full min-w-0 items-center justify-center px-1.5", GRID_BORDER_L)}><StatusBadge status={t.personal_status} solid /></div>;
-                      case "energy": case "darkness": case "valence": case "melody": case "weirdness": return <div key={id} role="cell" className="min-w-0 px-3 text-center"><MetricValue value={t[id]} metric={id} /></div>;
+                      case "status": return <div key={id} role="cell" className="flex h-full min-w-0 items-center justify-center px-1.5"><StatusBadge status={t.personal_status} solid /></div>;
+                      case "energy": case "darkness": case "valence": case "melody": case "weirdness": return (
+                        <div key={id} role="cell" className="min-w-0 px-3 text-center">
+                          {ratingBands && id !== "valence" && id !== "weirdness" && t[id] != null
+                            ? <BandMeter scale={id} value={t[id]} label={RATING_LABEL[id]} nativeTitle className="w-full" pillClassName="h-1.5" />
+                            : <MetricValue value={t[id]} metric={id} />}
+                        </div>
+                      );
                       case "actions": return (
                         // Over the BPM and Key cells (100 px), which fade out under it; out of the pointer's way until it shows.
                         <div key={id} role="cell" data-row-actions className={cn("absolute inset-y-0 right-0 flex w-[100px] items-center justify-center gap-3 transition-opacity duration-150 focus-within:pointer-events-auto focus-within:opacity-100",
@@ -657,21 +663,13 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                         );
                       }
                       case "duration": return (
-                        <div key={id} role="cell" className={cn(CELL_CLASS, "px-1.5 font-mono text-2xs tabular-nums text-cm-muted")}>
+                        <div key={id} role="cell" title={fmtDuration(t.duration)} className={cn(CELL_CLASS, "px-1.5 font-mono text-2xs tabular-nums text-cm-muted")}>
                           {fmtDuration(t.duration)}
                         </div>
                       );
-                      case "structure": {
-                        const structure = structures.get(t.id);
-                        return (
-                          <div key={id} role="cell" className="flex h-full min-w-0 items-center px-3">
-                            {structure && <StructureStrip sections={structure.sections} duration={t.duration != null && t.duration > 0 ? t.duration : structureDuration(structure.sections)} />}
-                          </div>
-                        );
-                      }
                       case "wave": return (
                         <div key={id} role="cell" data-wave-cell className="flex h-full min-w-0 items-center px-3">
-                          <WaveStripCell trackId={t.id} width={waveWidth} palette={wavePalette} onPick={onPlayAt && !t.missing ? seconds => onPlayAt(t, seconds) : undefined} />
+                          <WaveStripCell trackId={t.id} width={waveWidth} palette={wavePalette} theme={theme} duration={t.duration} onPick={onPlayAt && !t.missing ? seconds => onPlayAt(t, seconds) : undefined} />
                         </div>
                       );
                       case "add": return (
@@ -720,6 +718,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                             CELL_CLASS, "text-2xs tabular-nums",
                             id === "last" || id === "added" || id === "created" ? "text-cm-faint" : "text-cm-muted",
                             (id.startsWith("soundcloud-") || id === "plays") && "font-mono",
+                            id.startsWith("soundcloud-") && "px-1",
                             id === "last" && "flex h-full items-center justify-center",
                             id === "last" && GRID_BORDER_L,
                           )}>{value}</div>

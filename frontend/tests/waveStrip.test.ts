@@ -112,7 +112,7 @@ describe("the strip format", () => {
     expect(modifiers).toBeGreaterThan(-1);
     expect(noWidth).toBeGreaterThan(modifiers);
     expect(stop).toBeGreaterThan(noWidth);
-    expect(cell).toContain("onPick(pickSeconds(strip, fraction));");
+    expect(cell).toContain("onPick(pickSeconds({ duration }, fraction));");
   });
 
   test("rendered pixels are kept for the most recent strips only, and two sizes each", () => {
@@ -272,7 +272,9 @@ describe("the store", () => {
     const table = readFileSync(new URL("../src/components/TrackTable.tsx", import.meta.url), "utf8");
     // The table never subscribes to the store: the cell is rendered only in the «Κυματομορφή» column's case.
     expect(table).not.toContain('from "../lib/waveStripStore"');
-    expect(table).toContain('<WaveStripCell trackId={t.id} width={waveWidth} palette={wavePalette} onPick={onPlayAt && !t.missing ? seconds => onPlayAt(t, seconds) : undefined} />');
+    // Nor to the structures: each cell reads its own track's (useStructureSummary), so a batch re-renders only the cells.
+    expect(table).not.toContain('from "../lib/trackStructureStore"');
+    expect(table).toContain('<WaveStripCell trackId={t.id} width={waveWidth} palette={wavePalette} theme={theme} duration={t.duration} onPick={onPlayAt && !t.missing ? seconds => onPlayAt(t, seconds) : undefined} />');
     expect(typeof useWaveStrip).toBe("function");
   });
 
@@ -282,11 +284,11 @@ describe("the store", () => {
   });
 });
 
-test("«Κυματομορφή» is in the column list, hidden by default in both profiles", () => {
+test("«Κυματομορφή» is in the column list, shown by default in both profiles", () => {
   const column = LIBRARY_COLUMNS.find(c => c.id === "wave");
   expect(column?.label).toBe("Κυματομορφή");
-  expect(readTablePreferences(null, null, "dj").visibility.wave).toBe(false);
-  expect(readTablePreferences(null, null, "therapy").visibility.wave).toBe(false);
+  expect(readTablePreferences(null, null, "dj").visibility.wave).toBe(true);
+  expect(readTablePreferences(null, null, "therapy").visibility.wave).toBe(true);
 });
 
 describe("the twin vectors (backend/tests/fixtures/twins/wave_strip_vectors.json)", () => {

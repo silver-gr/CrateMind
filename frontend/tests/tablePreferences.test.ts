@@ -20,8 +20,8 @@ describe("Library column preferences", () => {
       "soundcloud-likes": 48.1875, created: 80.59375, bpm: 90, status: 900, added: "400", unknown: 500 });
     const storage = memoryStorage({ [LEGACY_COLUMN_WIDTHS_KEY]: legacy });
     const store = createTablePreferenceStore(storage);
-    expect(store.getSnapshot().widths).toMatchObject({ track: 381, substyle: 124, energy: 96, key: 52,
-      "soundcloud-likes": 64, created: 81, bpm: 90, status: 640, added: 97 });
+    expect(store.getSnapshot().widths).toMatchObject({ track: 381, substyle: 124, energy: 72, key: 52,
+      "soundcloud-likes": 50, created: 81, bpm: 90, status: 640, added: 97 });
     expect(Object.keys(store.getSnapshot().widths)).toHaveLength(LIBRARY_COLUMNS.length);
     expect(storage.writes).toBe(0);
     store.migrate();
@@ -31,10 +31,10 @@ describe("Library column preferences", () => {
     expect(createTablePreferenceStore(storage).getSnapshot()).toEqual(store.getSnapshot());
   });
 
-  test("defaults hide only valence, file quality, the mini waveform, genre, created date, and the play columns", () => {
+  test("defaults hide only valence, file quality, genre, created date, and the play columns", () => {
     const preferences = readTablePreferences(null);
     expect(Object.entries(preferences.visibility).filter(([, visible]) => !visible).map(([id]) => id))
-      .toEqual(["valence", "quality", "wave", "genre", "last", "plays", "created"]);
+      .toEqual(["valence", "quality", "genre", "last", "plays", "created"]);
     expect(preferences.visibility.melody).toBe(true);
     expect(preferences.visibility.weirdness).toBe(true);
   });
@@ -69,15 +69,15 @@ describe("Library column preferences", () => {
     const invalid = JSON.stringify({ version: 2, widths: { track: -1, bpm: "100", melody: null, weirdness: 1e30 },
       visibility: { track: false, genre: true, energy: 0, created: "yes", invented: true } });
     const preferences = readTablePreferences(invalid);
-    expect(preferences.widths).toMatchObject({ track: 261, bpm: 52, melody: 135, weirdness: 640 });
+    expect(preferences.widths).toMatchObject({ track: 261, bpm: 52, melody: 112, weirdness: 640 });
     expect(preferences.visibility).toMatchObject({ track: true, genre: true, energy: true, created: false });
     expect(Object.keys(preferences.visibility)).toHaveLength(LIBRARY_COLUMNS.length);
   });
 
   test("title and bar columns shrink below their defaults; reset restores the defaults", () => {
-    expect([clampColumnWidth("track", 100), clampColumnWidth("energy", 10), clampColumnWidth("status", 10)]).toEqual([261, 96, 122]);
+    expect([clampColumnWidth("track", 100), clampColumnWidth("energy", 10), clampColumnWidth("status", 10)]).toEqual([261, 72, 122]);
     expect(clampColumnWidth("track", Number.NaN)).toBe(381);
-    expect(readTablePreferences(null).widths).toMatchObject({ track: 381, energy: 136, darkness: 138, melody: 135, weirdness: 139 });
+    expect(readTablePreferences(null).widths).toMatchObject({ track: 381, energy: 112, darkness: 112, melody: 112, weirdness: 139 });
   });
 
   test("size reset preserves visibility and supports resetting a single column", () => {
