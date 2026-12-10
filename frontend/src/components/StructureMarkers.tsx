@@ -11,8 +11,9 @@ import { useTrackStructure } from "../lib/trackStructureStore";
 import { MIX_POINT_SECTION, SECTION_COLOR, sectionSpans, type SectionSpan } from "../lib/sectionSpans";
 
 /**
- * The track's parts as a 4 px strip along the bottom of a deck's mini waveform, each in its colour («Χρώματα στα μέρη
- * του track»): full height where the bass plays, half where it does not, fainter for an unsure structure. It takes no pointer.
+ * The track's parts as a 4 px strip along the bottom of a deck's mini waveform, each in its colour («Επισήμανση μερών», drawn
+ * only with «Συχνότητες» and the block row off: DeckHeader's `strip`): full height where the bass plays, half where it does
+ * not, fainter for an unsure structure. It takes no pointer.
  */
 export function SectionStripView({ spans, duration, unsure }: { spans: readonly SectionSpan[]; duration: number; unsure: boolean }) {
   return (

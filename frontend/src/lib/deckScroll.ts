@@ -153,7 +153,7 @@ export function loopBand(loop: { start: number; end: number }, position: number,
   return { x, w: right - x, startEdge: a >= 0, endEdge: b <= widthDev };
 }
 
-/** The parts' strip on a lane's outer edge («Χρώματα στα μέρη του track»): its height in CSS px and its strengths (sure, unsure structure). */
+/** The parts' strengths on a lane («Επισήμανση μερών»: the outer-edge line, the «Μέρη» colours, the labels' colour bars; sure, unsure structure). `SECTION_STRIP_PX` is the old strip's height, no longer drawn. */
 export const SECTION_STRIP_PX = 4;
 export const SECTION_STRIP_ALPHA = 0.9;
 export const SECTION_STRIP_UNSURE_ALPHA = 0.45;
