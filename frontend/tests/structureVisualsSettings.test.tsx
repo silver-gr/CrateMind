@@ -71,7 +71,7 @@ describe("the Settings rows", () => {
   });
   test("Settings mounts both: the five rows after «Η κυματομορφή ακολουθεί το EQ», the facts row right before «Μετρητής φράσεων»", () => {
     const settings = read("src/pages/Settings.tsx");
-    expect((settings.match(/<ChoiceGroup\b/g) ?? []).length).toBe(16);
+    expect((settings.match(/<ChoiceGroup\b/g) ?? []).length).toBe(15);   // «Θέμα εμφάνισης» is ThemeSwitch since a97efd18
     const at = settings.indexOf("<WaveformStructureSettings />");
     expect(at).toBeGreaterThan(settings.indexOf('label="Η κυματομορφή ακολουθεί το EQ"'));
     expect(settings).toContain("<FactsPartSetting />\n              <SettingToggle label={PHRASE_METER_LABEL}");
