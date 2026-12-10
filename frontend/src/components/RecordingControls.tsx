@@ -44,6 +44,9 @@ function useStillClick(action: () => void) {
   };
 }
 
+/** REC and the volume button in the top bar: 8 px shorter than the other chips (22 px against 30), still centred, with
+ *  smaller words (the owner, 2026-12-10). The controller status and the job chips keep the full height. */
+export const BAR_CHIP_SHORT = "h-[22px] text-[12.5px]";
 export const barChip = "pointer-events-auto flex h-6 shrink-0 items-center gap-1.5 rounded-md border border-cm-line/20 px-2 text-[13.75px] font-semibold text-cm-muted transition dark:border-white/10 focus-visible:outline-2 focus-visible:outline-cm-cyan";
 
 /**
@@ -68,7 +71,7 @@ export function TopBarRecord({ outside }: { outside: boolean }) {
     return (
       <Tip side="bottom" text={label}>
         <button type="button" aria-label={label} disabled={state.status === "starting"} {...startClick}
-          className={cn(barChip, "font-bold tracking-wider hover:text-cm-text disabled:opacity-60", outside && "opacity-45")}>
+          className={cn(barChip, BAR_CHIP_SHORT, "font-bold tracking-wider hover:text-cm-text disabled:opacity-60", outside && "opacity-45")}>
           {dot(false)}REC
         </button>
       </Tip>
@@ -77,7 +80,7 @@ export function TopBarRecord({ outside }: { outside: boolean }) {
   const label = stopLabel(state);
   return (
     <div role="status" aria-live="off"
-      className={cn(barChip, "pointer-events-none border-cm-rose/60 bg-cm-rose/10 pr-0.5 font-bold text-cm-rose tabular-nums shadow-[0_0_8px_-3px_var(--color-cm-rose)] dark:border-cm-rose/60")}>
+      className={cn(barChip, BAR_CHIP_SHORT, "pointer-events-none border-cm-rose/60 bg-cm-rose/10 pr-0.5 font-bold text-cm-rose tabular-nums shadow-[0_0_8px_-3px_var(--color-cm-rose)] dark:border-cm-rose/60")}>
       {dot(true)}
       {/* The red dot and the time alone, with no «REC» word (the owner, 2026-12-04: shorter still). Two minute digits
           from the start («00:01»), so the box keeps its width until the hour. */}
@@ -91,10 +94,10 @@ export function TopBarRecord({ outside }: { outside: boolean }) {
       <Tip side="bottom" text={label}>
         <button type="button" disabled={state.status === "stopping"} aria-label={label} {...stopClick}
           data-rec-stop={state.status === "stopping" ? "saving" : state.armed ? "armed" : "idle"}
-          className={cn("pointer-events-auto flex h-[22px] shrink-0 items-center justify-center rounded-[5px] text-[12.5px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-cm-cyan disabled:opacity-60",
-            state.armed && state.status !== "stopping" ? "w-[64px] bg-cm-rose text-white" : "w-[26px] bg-cm-contrast/8 text-cm-rose hover:bg-cm-rose/20")}>
-          {state.status === "stopping" ? <Loader2 aria-hidden className="size-3.5 motion-safe:animate-spin" />
-            : state.armed ? "Σίγουρα;" : <StopSquare aria-hidden className="size-3.5" />}
+          className={cn("pointer-events-auto flex h-[16px] shrink-0 items-center justify-center rounded-[4px] text-[11px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-cm-cyan disabled:opacity-60",
+            state.armed && state.status !== "stopping" ? "w-[64px] bg-cm-rose text-white" : "w-[20px] bg-cm-contrast/8 text-cm-rose hover:bg-cm-rose/20")}>
+          {state.status === "stopping" ? <Loader2 aria-hidden className="size-[12px] motion-safe:animate-spin" />
+            : state.armed ? "Σίγουρα;" : <StopSquare aria-hidden className="size-[11px]" />}
         </button>
       </Tip>
       </span>

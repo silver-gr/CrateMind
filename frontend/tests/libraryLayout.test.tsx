@@ -111,7 +111,7 @@ test("the inspector's tabs read «Κομμάτι», «Crates» and «Sets», eac
   expect(library).toContain('{ value: "sets", label: "Sets", icon: ListMusic }');
   expect(library).not.toContain("Sets/Playlist");
   const panel = readFileSync(new URL("../src/components/library/LibrarySidePanel.tsx", import.meta.url), "utf8");
-  for (const icon of ["SlidersHorizontal", "UserRound", "HistoryIcon"]) expect(panel).toContain(`icon: ${icon} }`);
+  for (const icon of ["SlidersHorizontal", "UserRound", "HistoryIcon"]) expect(panel).toContain(`icon: ${icon}, panelName: "`);
   const tabs = [{ value: "a", label: "Κομμάτι", icon: Plus }, { value: "b", label: "Crates" }];
   const html = renderToStaticMarkup(<Tabs value="a"><PanelTabs tabs={tabs} value="a" ariaLabel="Δοκιμή" /></Tabs>);
   // The icon shows from a 17.5rem row (a 320 px side panel) with tighter, smaller triggers; from 20rem the triggers take their usual size.

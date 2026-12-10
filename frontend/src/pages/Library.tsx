@@ -253,10 +253,12 @@ export default function Library() {
   });
   // The top bar's buttons show and hide the two panels; the inspector's state is a preference like the side panel's.
   const [inspectorHidden, setInspectorHidden] = usePref("libraryInspectorHidden");
-  // The left panel's top-bar button wears the open tab's glyph (filters, artists or history), so it follows the tab.
-  usePagePanel("left", "Φίλτρα, καλλιτέχνες και ιστορικό", "φίλτρων", facetPanel.open,
+  // The left panel's top-bar button wears the open tab's glyph (filters, artists or history) and names it in its
+  // tooltip («Απόκρυψη ιστορικού»), so both follow the tab.
+  const openTab = LIBRARY_PANEL_TAB_LABELS.find(item => item.value === facetPanel.tab);
+  usePagePanel("left", "Φίλτρα, καλλιτέχνες και ιστορικό", openTab?.panelName ?? "φίλτρων", facetPanel.open,
     () => { const now = getPref("libraryFacetPanel"); setPref("libraryFacetPanel", { ...now, open: !now.open }); },
-    LIBRARY_PANEL_TAB_LABELS.find(item => item.value === facetPanel.tab)?.icon);
+    openTab?.icon);
   usePagePanel("right", "Track, crates και sets", "στοιχείων track", !inspectorHidden, () => setInspectorHidden(!inspectorHidden));
 
   // Wide enough, the inspector sits beside the table in the shell's right rail (so beside a dock in the page column it runs to

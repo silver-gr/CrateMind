@@ -122,31 +122,31 @@ describe("the bar over the title strip", () => {
     expect(right.slice(0, right.indexOf("</div>"))).not.toContain("topbar:hidden");
     // Short icon buttons that take the pointer back; the background's popover hangs under the bar from the button's right edge.
     const controls = read("../src/components/layout/AppearanceControls.tsx");
-    expect(controls).toMatch(/export const barIcon = "pointer-events-auto flex size-6 /);
+    expect(controls).toMatch(/export const barIcon = "pointer-events-auto flex size-\[28px\] /);
     expect(controls).toContain('<PopoverContent side="bottom" align="end" sideOffset={2} collisionPadding={8} className="w-72');
   });
   test("the right group shows what fits beside the centre, and gives way clock, background, theme", () => {
-    // The bar's own sizes: 30 px icon buttons (size-6 at 5 px spacing), 7.5 px gaps (gap-1.5), the clock's 5 px margin.
-    expect(RIGHT_GROUP).toEqual({ icon: 30, gap: 7.5, clockMargin: 5, clearance: 12 });
+    // The bar's own sizes: 28 px icon buttons, 7.5 px gaps (gap-1.5), the clock's 5 px margin.
+    expect(RIGHT_GROUP).toEqual({ icon: 28, gap: 7.5, clockMargin: 5, clearance: 12 });
     const base = { panel: true, nav: false, clock: 60, windows: false };
     const full = rightGroupWidth(RIGHT_GROUP_ALL, base);
-    expect(full).toBe(30 * 3 + 65 + 3 * 7.5);
+    expect(full).toBe(28 * 3 + 65 + 3 * 7.5);
     expect(rightGroup({ ...base, room: full })).toEqual(RIGHT_GROUP_ALL);
     expect(rightGroup({ ...base, room: full - 1 })).toEqual({ panelRight: true, background: true, theme: true, clock: false });
-    expect(rightGroup({ ...base, room: 30 * 3 + 15 })).toEqual({ panelRight: true, background: true, theme: true, clock: false });
-    expect(rightGroup({ ...base, room: 30 * 3 + 14 })).toEqual({ panelRight: true, background: false, theme: true, clock: false });
-    expect(rightGroup({ ...base, room: 67.5 })).toEqual({ panelRight: true, background: false, theme: true, clock: false });
-    expect(rightGroup({ ...base, room: 67 })).toEqual({ panelRight: true, background: false, theme: false, clock: false });
+    expect(rightGroup({ ...base, room: 28 * 3 + 15 })).toEqual({ panelRight: true, background: true, theme: true, clock: false });
+    expect(rightGroup({ ...base, room: 28 * 3 + 14 })).toEqual({ panelRight: true, background: false, theme: true, clock: false });
+    expect(rightGroup({ ...base, room: 63.5 })).toEqual({ panelRight: true, background: false, theme: true, clock: false });
+    expect(rightGroup({ ...base, room: 63 })).toEqual({ panelRight: true, background: false, theme: false, clock: false });
     // The panel button never goes, off Windows, even with no room at all.
     expect(rightGroup({ ...base, room: -200 })).toEqual({ panelRight: true, background: false, theme: false, clock: false });
     // On Windows it moves to the left buttons only when even it would reach REC.
-    expect(rightGroup({ ...base, windows: true, room: 30 })).toEqual({ panelRight: true, background: false, theme: false, clock: false });
-    expect(rightGroup({ ...base, windows: true, room: 29 })).toEqual({ panelRight: false, background: false, theme: false, clock: false });
+    expect(rightGroup({ ...base, windows: true, room: 28 })).toEqual({ panelRight: true, background: false, theme: false, clock: false });
+    expect(rightGroup({ ...base, windows: true, room: 27 })).toEqual({ panelRight: false, background: false, theme: false, clock: false });
     // The nav bar's button on the right is one more item that never goes.
     const nav = { ...base, nav: true };
-    expect(rightGroupWidth(RIGHT_GROUP_ALL, nav)).toBe(full + 37.5);
+    expect(rightGroupWidth(RIGHT_GROUP_ALL, nav)).toBe(full + 35.5);
     expect(rightGroup({ ...nav, room: full })).toEqual({ panelRight: true, background: true, theme: true, clock: false });
-    expect(rightGroup({ ...nav, windows: true, room: 67 })).toEqual({ panelRight: false, background: false, theme: false, clock: false });
+    expect(rightGroup({ ...nav, windows: true, room: 63 })).toEqual({ panelRight: false, background: false, theme: false, clock: false });
     // No right panel on the page: nothing to move, and the three others still give way in order.
     expect(rightGroup({ ...base, panel: false, windows: true, room: 0 })).toEqual({ panelRight: true, background: false, theme: false, clock: false });
     expect(rightGroupWidth({ panelRight: true, background: false, theme: false, clock: false }, { panel: false, nav: false, clock: 60 })).toBe(0);
@@ -201,7 +201,7 @@ describe("the bar over the title strip", () => {
     expect(bar).toContain('className={cn("pointer-events-auto", className)} />');
     expect(bar).toContain('icon={Compass} title="Μπάρα πλοήγησης" label={navBarToggleLabel(hidden)} pressed={!hidden}');
     expect(bar).toContain("title={panel.title} label={panelToggleLabel(panel.name, panel.shown)} pressed={panel.shown}");
-    expect(read("../src/components/ui/PanelToggle.tsx")).toMatch(/export const panelToggleButton = "flex size-6 shrink-0 /);
+    expect(read("../src/components/ui/PanelToggle.tsx")).toMatch(/export const panelToggleButton = "flex size-\[28px\] shrink-0 /);
   });
   test("a change of the corner padding makes WebKit measure the bar again", () => {
     // WebKit keeps a size container's queries when only its own padding changes (seen in the Mac app on leaving full
@@ -256,8 +256,8 @@ describe("the bar over the title strip", () => {
     expect(rec).not.toContain("w-[205px]");
     expect(rec).toContain('<span data-rec-stop-slot className="flex w-[64px] shrink-0 items-center justify-end gap-1.5">');
     // The stop button is a square that keeps its right edge; the second press, on «Σίγουρα;», stops.
-    expect(rec).toContain('state.armed && state.status !== "stopping" ? "w-[64px] bg-cm-rose text-white" : "w-[26px] bg-cm-contrast/8 text-cm-rose hover:bg-cm-rose/20"');
-    expect(rec).toContain(': state.armed ? "Σίγουρα;" : <StopSquare aria-hidden className="size-3.5" />}');
+    expect(rec).toContain('state.armed && state.status !== "stopping" ? "w-[64px] bg-cm-rose text-white" : "w-[20px] bg-cm-contrast/8 text-cm-rose hover:bg-cm-rose/20"');
+    expect(rec).toContain(': state.armed ? "Σίγουρα;" : <StopSquare aria-hidden className="size-[11px]" />}');
     expect(rec).not.toContain('"Διακοπή"');
   });
 });

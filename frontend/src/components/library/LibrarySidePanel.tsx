@@ -14,11 +14,12 @@ import { PanelTabs } from "./PanelTabs";
 import LibraryArtists from "./LibraryArtists";
 import LibraryHistory from "./LibraryHistory";
 
-/** The side panel's tabs, with the icons the toolbar's view toggle shows for them too. */
-export const LIBRARY_PANEL_TAB_LABELS: { value: LibraryPanelTab; label: string; icon: typeof SlidersHorizontal }[] = [
-  { value: "filters", label: "Φίλτρα", icon: SlidersHorizontal },
-  { value: "artists", label: "Καλλιτέχνες", icon: UserRound },
-  { value: "history", label: "Ιστορικό", icon: HistoryIcon },
+/** The side panel's tabs, with the icons the toolbar's view toggle shows for them too, and the name its tooltip gives the
+ *  panel while that tab is open («Απόκρυψη καλλιτεχνών»; the owner, 2026-12-10: it said «φίλτρων» on every tab). */
+export const LIBRARY_PANEL_TAB_LABELS: { value: LibraryPanelTab; label: string; icon: typeof SlidersHorizontal; panelName: string }[] = [
+  { value: "filters", label: "Φίλτρα", icon: SlidersHorizontal, panelName: "φίλτρων" },
+  { value: "artists", label: "Καλλιτέχνες", icon: UserRound, panelName: "καλλιτεχνών" },
+  { value: "history", label: "Ιστορικό", icon: HistoryIcon, panelName: "ιστορικού" },
 ];
 
 /** Static beside the track list from `lg` (the handle shows); below it the panel overlays the list. */

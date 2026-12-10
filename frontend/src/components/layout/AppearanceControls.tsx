@@ -11,7 +11,7 @@ import { cn } from "../../lib/cn";
 import { PlaybackOptions } from "../PlaybackOptions";
 import { LAMP, MasterMeterBar } from "../MasterMeter";
 import { MaximizerControls, MaximizerReductionBar } from "../MaximizerControls";
-import { barChip } from "../RecordingControls";
+import { BAR_CHIP_SHORT, barChip } from "../RecordingControls";
 import { GlossaryLink } from "../GlossaryLink";
 import BackgroundPicker from "../backgrounds/BackgroundPicker";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
@@ -75,7 +75,7 @@ export function LoudnessBarButton({ outside }: { outside: boolean }) {
       <Tip side="bottom" text="Ένταση ακρόασης" off={open}>
       <PopoverTrigger asChild>
         <button type="button" aria-label={`Ένταση ακρόασης · ${label}`}
-          className={cn(barChip, "gap-[10px] bg-cm-contrast/5 px-[7px] hover:bg-cm-contrast/10 aria-expanded:border-cm-cyan/40")}>
+          className={cn(barChip, BAR_CHIP_SHORT, "gap-[10px] bg-cm-contrast/5 px-[7px] hover:bg-cm-contrast/10 aria-expanded:border-cm-cyan/40")}>
           <span className="relative flex size-4 shrink-0 items-center justify-center text-cm-text">
             <Volume2 className="size-3.5" />
             {any && <span aria-hidden className={cn(activeDot, "-right-0.5 -top-0.5 size-1.5")} />}
@@ -103,7 +103,7 @@ export function LoudnessBarButton({ outside }: { outside: boolean }) {
  * The top bar's icon buttons (theme, background): as tall as its chips, a lit square while their popover is open. The open
  * look reads `aria-expanded`: inside `Tip` the tooltip's `data-state` replaces the popover's on the button.
  */
-export const barIcon = "pointer-events-auto flex size-6 shrink-0 items-center justify-center rounded-md text-cm-muted transition hover:bg-cm-contrast/10 hover:text-cm-text motion-safe:active:scale-[0.94] focus-visible:outline-2 focus-visible:outline-cm-cyan aria-expanded:bg-cm-cyan/12 aria-expanded:text-cm-cyan [&_svg]:size-4";
+export const barIcon = "pointer-events-auto flex size-[28px] shrink-0 items-center justify-center rounded-md text-cm-muted transition hover:bg-cm-contrast/10 hover:text-cm-text motion-safe:active:scale-[0.94] focus-visible:outline-2 focus-visible:outline-cm-cyan aria-expanded:bg-cm-cyan/12 aria-expanded:text-cm-cyan [&_svg]:size-[18px]";
 
 /** «Επιλογή φόντου» in the top bar, right of the centre: the popover hangs under the bar from the button's right edge. */
 export function BackgroundSettingsButton({ className }: { className?: string }) {

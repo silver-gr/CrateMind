@@ -153,7 +153,7 @@ describe("a page tells the top bar which side panels it has", () => {
     }
     // One button for the top bar and the rail: the app's tooltip, a 24 px target, the side's panel glyph or the panel's own.
     const button = read("../src/components/ui/PanelToggle.tsx");
-    expect(button).toMatch(/export const panelToggleButton = "flex size-6 shrink-0 /);
+    expect(button).toMatch(/export const panelToggleButton = "flex size-\[28px\] shrink-0 /);
     expect(button).toContain("const Icon = icon ?? (side === \"left\" ? PanelLeft : PanelRight);");
     expect(button).toContain("aria-label={title ?? label} aria-pressed={pressed}");
     // A shown panel's glyph is cyan on a cyan tint; a hidden one's is muted on no fill.
@@ -162,7 +162,9 @@ describe("a page tells the top bar which side panels it has", () => {
   });
   test("a left panel wears its own glyph beside the sidebar's: the Library's open tab, Set Builder's library mark", () => {
     const library = read("../src/pages/Library.tsx");
-    expect(library).toContain("LIBRARY_PANEL_TAB_LABELS.find(item => item.value === facetPanel.tab)?.icon);");
+    expect(library).toContain("const openTab = LIBRARY_PANEL_TAB_LABELS.find(item => item.value === facetPanel.tab);");
+    expect(library).toContain('usePagePanel("left", "Φίλτρα, καλλιτέχνες και ιστορικό", openTab?.panelName ?? "φίλτρων", facetPanel.open,');
+    expect(library).toContain("    openTab?.icon);");
     expect(read("../src/pages/SetBuilder.tsx")).toContain("() => setCandidatesFolded(!candidatesFolded), LibraryIcon);");
     expect(read("../src/components/layout/TopBar.tsx")).toContain("<PanelToggle side={side} icon={panel.icon} title={panel.title}");
     // The store republishes when only the glyph changes (a tab change in the Library's left panel).

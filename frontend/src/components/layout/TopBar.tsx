@@ -202,10 +202,10 @@ export const UPDATE_CHIP_GONE = "@max-[745px]/topbar:hidden";
  * while a set records) and the bar's right end, never by fixed widths. They give way in this order: the clock (information,
  * not a control), then «Επιλογή φόντου», then the theme. The nav bar's button never goes, and neither does the page's right
  * panel button; on Windows that one moves to the left buttons when even it would reach REC (a press there would arm REC's
- * stop), and stays on the right while it fits. The widths are the bar's own: 30 px icon buttons, 7.5 px gaps, the clock's
+ * stop), and stays on the right while it fits. The widths are the bar's own: 28 px icon buttons (30 until 2026-12-10), 7.5 px gaps, the clock's
  * text and its 5 px margin. `room` is the right end less REC's right edge and the 12 px the bar keeps between groups.
  */
-export const RIGHT_GROUP = { icon: 30, gap: 7.5, clockMargin: 5, clearance: 12 } as const;
+export const RIGHT_GROUP = { icon: 28, gap: 7.5, clockMargin: 5, clearance: 12 } as const;
 export type RightGroupInput = { room: number; panel: boolean; nav: boolean; clock: number; windows: boolean };
 export type RightGroup = { panelRight: boolean; background: boolean; theme: boolean; clock: boolean };
 export const RIGHT_GROUP_ALL: RightGroup = { panelRight: true, background: true, theme: true, clock: true };

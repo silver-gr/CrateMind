@@ -8,7 +8,7 @@ import { cn } from "@/lib/cn";
 const METER_TITLE = "Στάθμη master: πόσο δυνατά βγαίνει το σύνολο των δύο deck στα ηχεία και στην εγγραφή, αριστερά και δεξιά. Όσο ο ήχος περνά από plugins VST3 δεν δείχνει τίποτα.";
 /* The lamps are filled (the owner, 2026-12-04: the Library's status pill, "text color becomes the filling color, text
    becomes hollow"): «LIM» grey while dark, amber with its glow while the limiter works. */
-export const LAMP = "flex h-4 shrink-0 items-center justify-center rounded-[4px] px-1 font-mono text-[12.5px] font-bold leading-none text-black/85 light:text-white";
+export const LAMP = "flex h-[16px] shrink-0 items-center justify-center rounded-[4px] px-1 font-mono text-[11px] font-bold leading-none text-black/85 light:text-white";
 const LIM_LAMP = `${LAMP} w-[36px] bg-cm-faint data-[on]:bg-cm-amber data-[on]:shadow-[0_0_8px_-1px_var(--color-cm-amber)]`;
 const LIM_TITLE = "LIM: ανάβει όταν ο ήχος φτάνει πάνω από το όριο και ο limiter ασφαλείας τον χαμηλώνει, για να μη βγει παραμόρφωση.";
 
