@@ -266,7 +266,8 @@ export default function TourCoach() {
     const tip = tipById(w?.ids[w.index]);
     if (!w || !tip) return;
     let hidden: boolean;
-    if (visualsOpen() || blockersSetup()) hidden = true;
+    // The deck-restore question is wide and waits for an answer: a step under it could not be pressed.
+    if (visualsOpen() || blockersSetup() || document.querySelector(".cm-toast-ask") !== null) hidden = true;
     else if (tip.show?.kind === "settings") hidden = OTHER_WINDOWS.some(name => isWindowOpen(name as AppWindow));
     else { const b = blockers(false); hidden = b.surface || b.window; }
     setWalkHidden(hidden);
