@@ -1,14 +1,12 @@
 import { useRef, type MouseEvent, type PointerEvent } from "react";
 import { CLIP_ADVICE, pressStop, startRecording, useRecording, type RecordingState } from "../lib/recorder";
 import { Hint, Tip } from "./ui/tooltip";
-import { formatElapsed } from "../lib/recordingCore";
+import { formatElapsed, RECORDING_FORMAT_LABELS, type RecordingFormatPref } from "../lib/recordingCore";
 import { unlockPlaybackAudio } from "../lib/playbackAudio";
 import { useTwoDeck } from "../lib/player";
 import { usePref } from "../lib/prefs";
 import { cn } from "../lib/cn";
 import { Loader2, StopSquare, TriangleAlert } from "../lib/icons";
-
-const FORMAT_LABELS = { wav: "WAV", aac256: "AAC 256 kbps", aac128: "AAC 128 kbps" } as const;
 
 const dot = (live: boolean) => <span aria-hidden className={`size-1.5 shrink-0 rounded-full bg-cm-rose ${live ? "motion-safe:animate-pulse" : "opacity-70"}`} />;
 
@@ -17,9 +15,9 @@ function stopLabel(state: RecordingState) {
   return state.status === "on" && state.armed ? "Πάτα ξανά για διακοπή" : "Διακοπή εγγραφής";
 }
 
-function startLabel(state: RecordingState, format: keyof typeof FORMAT_LABELS) {
+function startLabel(state: RecordingState, format: RecordingFormatPref) {
   return state.status === "starting" ? "Η εγγραφή ξεκινά…"
-    : `Εγγραφή set (${FORMAT_LABELS[format] ?? "WAV"} στον φάκελο export· η μορφή αλλάζει στις Ρυθμίσεις)`;
+    : `Εγγραφή set (${RECORDING_FORMAT_LABELS[format] ?? "WAV"} στον φάκελο export· η μορφή αλλάζει στις Ρυθμίσεις)`;
 }
 
 function start(twoDeck: boolean) {

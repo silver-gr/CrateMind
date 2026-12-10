@@ -79,6 +79,13 @@ jobs:
           args=()
           for f in build/win-tools/licenses/*; do [ -f "$f" ] && args+=(--license-file "$f"); done
           python scripts/desktop/stage_resources.py --ffmpeg "$(find_tool ffmpeg ffmpeg.exe)" --ffprobe "$(find_tool ffmpeg ffprobe.exe)" --fpcalc "$(find_tool fpcalc fpcalc.exe)" "${args[@]}"
+      # Live AAC recording (services/recorder.py) on this ffmpeg: a binary pipe comes back byte for byte and the
+      # recorder's own command gives a 5 s .m4a (scripts/desktop/windows_aac_probe.py; exit 2 is UNKNOWN and fails).
+      - name: Live AAC recording probe
+        shell: bash
+        run: |
+          find_tool() { find "build/win-tools/$1" -name "$2" -type f | head -n 1; }
+          backend/.venv-desktop/Scripts/python.exe scripts/desktop/windows_aac_probe.py --ffmpeg "$(find_tool ffmpeg ffmpeg.exe)" --ffprobe "$(find_tool ffmpeg ffprobe.exe)"
       - name: Verify packaged resources and HTTP lifecycle
         shell: bash
         run: |

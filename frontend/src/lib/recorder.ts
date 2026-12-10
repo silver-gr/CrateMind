@@ -1,7 +1,7 @@
 // Set recording («Εγγραφή»): master bus out → tap worklet (MessagePort, 256-frame interleaved stereo f32 blocks)
-// → a main-thread queue → numbered POSTs of at most 5 s each, once a second → a 24-bit WAV the backend writes
-// in the export folder. The tap hears exactly what goes to the speakers, after the Maximizer. It never runs with
-// the experimental VST3 plugins: each refuses to start while the other is in use. A chunk's payload is frozen
+// → a main-thread queue → numbered POSTs of at most 5 s each, once a second → the backend's file in the export
+// folder: a 24-bit WAV, or AAC written live by ffmpeg. The tap hears exactly what goes to the speakers, after the
+// Maximizer. It never runs with the experimental VST3 plugins: each refuses to start while the other is in use. A chunk's payload is frozen
 // under its number and retried unchanged, so the backend never writes it twice and never drops blocks added later.
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
@@ -15,8 +15,8 @@ import { deckTransportOf, type DeckTransport } from "./mix/deckTransport";
 import { hasPlaybackGraph, playbackContext } from "./playbackAudio";
 import { getPref } from "./prefs";
 import { savedActions } from "./setVideo";
-import { formatElapsed, isFatal, joinBlocks, takeBatch } from "./recordingCore";
-import type { RecordingConverted, RecordingStatus } from "./types";
+import { backendFormat, formatElapsed, isFatal, joinBlocks, savedDescription, takeBatch } from "./recordingCore";
+import type { RecordingStatus } from "./types";
 
 export type RecordingState =
   | { status: "off" }
@@ -40,8 +40,10 @@ const CLIP_HINT = `Κάποια σημεία ψαλιδίστηκαν· την �
 interface Session {
   id: string;
   file: string;
-  /** Read at REC: changing the setting mid-set does not change this recording. */
-  aacBitrate: 128 | 256 | null;
+  /** Every file the recording has written so far (a WAV every ~4 h, or after an AAC encoder stopped, goes on in a new one). */
+  files: string[];
+  /** How many of the backend's notes were shown already: each is shown once, as it arrives. */
+  notesShown: number;
   ctx: AudioContext;
   tap: AudioWorkletNode;
   port: MessagePort;
@@ -123,6 +125,16 @@ function revealAction(file: string) {
     : undefined;
 }
 
+/** The backend's new notes (a next file, an encoder that stopped), each once: an info note neutral, else a warning. */
+function showNotes(s: Session, status: RecordingStatus) {
+  for (const note of status.notes.slice(s.notesShown)) {
+    if (note.level === "info") toast.message(note.text, { duration: 20_000 });
+    else toast.warning(note.text, { duration: 20_000 });
+  }
+  s.notesShown = Math.max(s.notesShown, status.notes.length);
+  if (status.files.length) s.files = status.files;
+}
+
 /** Sends the pending chunk, or freezes the next batch from the queue as one. A retryable failure keeps it pending. */
 function sendOnce(s: Session): Promise<void> {
   if (s.sending) return s.sending;
@@ -138,6 +150,7 @@ function sendOnce(s: Session): Promise<void> {
     s.pending = null;
     s.lastAck = performance.now();
     s.clipped = status.clipped;
+    showNotes(s, status);
   }, error => {
     if (isFatal(error) || performance.now() - s.lastAck > GIVE_UP_MS) throw error;
   }).finally(() => { s.sending = null; });
@@ -161,31 +174,15 @@ function release(s: Session) {
 }
 
 /** The final message: success, or a warning when the last seconds did not land. */
-function saved(file: string, seconds: number, clipped: number, missing: string | null) {
-  const description = [file, missing, clipped ? CLIP_HINT : null].filter(Boolean).join(" · ");
+function saved(files: string[], seconds: number, clipped: number, missing: string | null) {
+  const description = savedDescription(files, missing, clipped ? CLIP_HINT : null);
+  const actions = savedActions(files[0], revealAction(files[0]));
   if (missing === null) {
-    toast.success(`Η εγγραφή αποθηκεύτηκε (${formatElapsed(seconds)})`, { description, ...savedActions(file, revealAction(file)), duration: 20_000 });
+    toast.success(`Η εγγραφή αποθηκεύτηκε (${formatElapsed(seconds)})`, { description, ...actions, duration: 20_000 });
   } else {
     toast.warning(`Η εγγραφή αποθηκεύτηκε χωρίς τα τελευταία δευτερόλεπτα (${formatElapsed(seconds)})`,
-      { description, ...savedActions(file, revealAction(file)), duration: Infinity });
+      { description, ...actions, duration: Infinity });
   }
-}
-
-/** WAV → AAC after the recording; on failure the WAV stays and the message says so. */
-async function convertThenSave(result: RecordingStatus, bitrate: 128 | 256, missing: string | null) {
-  const loading = toast.loading(`Μετατροπή σε AAC ${bitrate} kbps…`, { description: result.file });
-  let converted: RecordingConverted | null = null;
-  try {
-    converted = await api.recordingConvert(result.file, bitrate);
-  } catch (error) {
-    toast.dismiss(loading);
-    toast.error(`Η μετατροπή σε AAC απέτυχε: ${messageOf(error)}`, {
-      description: `Η εγγραφή κρατήθηκε ως WAV: ${result.file}`, action: revealAction(result.file), duration: Infinity,
-    });
-    return;
-  }
-  toast.dismiss(loading);
-  saved(converted.file, converted.seconds, result.clipped, missing);
 }
 
 async function abort(s: Session, error: unknown) {
@@ -195,8 +192,8 @@ async function abort(s: Session, error: unknown) {
   s.port.close();
   publish({ status: "off" });
   toast.error(`Η εγγραφή σταμάτησε: ${messageOf(error)}`, {
-    description: `${s.file} κρατά ό,τι γράφτηκε ως τότε (${formatElapsed((s.lastAck - s.startedAt) / 1000)} περίπου).`,
-    action: revealAction(s.file),
+    description: `Κρατήθηκε ό,τι γράφτηκε ως τότε (${formatElapsed((s.lastAck - s.startedAt) / 1000)} περίπου): ${s.files.join(", ")}`,
+    action: revealAction(s.files[0] ?? s.file),
     duration: Infinity,
   });
   await api.recordingStop(s.id, undefined, deckEventsSince(s.eventMark)).catch(() => {}); // already closed when the backend stopped it
@@ -228,15 +225,16 @@ export async function startRecording({ twoDeck = true }: { twoDeck?: boolean } =
   try {
     const { default: tapUrl } = await import("./audio/master-tap.worklet.js?worker&url");
     await withTimeout(ctx.audioWorklet.addModule(tapUrl), MODULE_TIMEOUT_MS);
-    started = await api.recordingStart(Math.round(ctx.sampleRate), AbortSignal.timeout(REQUEST_TIMEOUT_MS));
+    // Read at REC: changing the setting mid-set does not change this recording.
+    const format = backendFormat(getPref("recordingFormat"));
+    started = await api.recordingStart(Math.round(ctx.sampleRate), format, AbortSignal.timeout(REQUEST_TIMEOUT_MS));
     const tap = new AudioWorkletNode(ctx, "cratemind-master-tap", {
       numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: "explicit",
       processorOptions: { frames: TAP_FRAMES },
     });
     const channel = new MessageChannel();
     const now = performance.now();
-    const format = getPref("recordingFormat");
-    const s: Session = { id: started.id, file: started.file, aacBitrate: format === "aac256" ? 256 : format === "aac128" ? 128 : null,
+    const s: Session = { id: started.id, file: started.file, files: started.files, notesShown: 0,
       ctx, tap, port: channel.port2, queue: [], queuedSamples: 0,
       capturedFrames: 0, nextSeq: 0, pending: null, sending: null, lastAck: now, startedAt: now, clipped: 0, armed: false, eventMark: deckEventMark() };
     channel.port2.onmessage = ({ data }) => {
@@ -249,6 +247,7 @@ export async function startRecording({ twoDeck = true }: { twoDeck?: boolean } =
     tap.connect(ctx.destination); // silent output: keeps the tap pulled
     addMasterTap(ctx, tap);
     session = s;
+    showNotes(s, started);
     s.timer = setInterval(() => {
       publishRunning(s);
       if (s.queuedSamples > MAX_QUEUE_SECONDS * ctx.sampleRate * 2) {
@@ -303,17 +302,17 @@ export async function stopRecording(): Promise<void> {
   } catch (error) {
     // A 404 here means the backend already closed the file: its own reason is the flush error.
     toast.error(`Η εγγραφή σταμάτησε με σφάλμα: ${messageOf(flushError ?? error)}`, {
-      description: `${s.file} κρατά ό,τι γράφτηκε.`,
-      action: revealAction(s.file),
+      description: `Κρατήθηκε ό,τι γράφτηκε: ${s.files.join(", ")}`,
+      action: revealAction(s.files[0] ?? s.file),
       duration: Infinity,
     });
     publish({ status: "off" });
     return;
   }
-  publish({ status: "off" }); // a new recording may start while the last one converts
+  publish({ status: "off" });
+  showNotes(s, result);
   const missing = incomplete ? (flushError ? messageOf(flushError) : "τα τελευταία δευτερόλεπτα δεν γράφτηκαν") : null;
-  if (s.aacBitrate) await convertThenSave(result, s.aacBitrate, missing);
-  else saved(result.file, result.seconds, result.clipped, missing);
+  saved(result.files.length ? result.files : [result.file], result.seconds, result.clipped, missing);
 }
 
 /** The first press arms for 3 s, the second stops: a stray click mid-set never ends the recording. */

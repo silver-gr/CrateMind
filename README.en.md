@@ -125,7 +125,7 @@ The full list, with the names of the buttons and settings: [`docs/FEATURES.en.md
 - The app is in Greek only, and a few words stay in English (BPM, beatgrid, tag, export).
 - There is no version for Linux or for Intel Macs.
 - The Mac app's self-update has not yet been tried end to end on a real Mac; the update archive is checked in every CI build. On Windows, the update states in the top bar and «Εγκατάσταση τώρα» (Install now) were tried on a real computer with a test update from a local folder (install and reopen); the question when a deck holds a track and the refusal while «REC» records have not been tried there yet.
-- Recording does not start with less than 2 GB free in the export folder, and stops by itself when the disk is almost full or at a WAV's 4 GB limit (about 4 hours); the file is kept up to that point. Make a short test recording before a real set.
+- Recording does not start with less than 2 GB free in the export folder, and stops by itself only when the disk is almost full; the file is kept up to that point. A WAV goes on without a gap in a new file about every 4 hours; AAC has no such limit. Make a short test recording before a real set.
 - On the two decks, a track over about 18 minutes (400 MiB of audio) plays in the simple player, without pitch, key lock, loop and Sync; there, on an audio output with a different sample rate from the file's, short gaps in the sound were measured (a few milliseconds).
 
 Detailed limits per feature: [`docs/FEATURES.en.md#limitations`](docs/FEATURES.en.md#limitations).

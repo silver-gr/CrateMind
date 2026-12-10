@@ -62,6 +62,7 @@ import {
 } from "@/components/ui/select";
 import { RATING_HINTS_HELP } from "../lib/ratingHints";
 import { getPref, setPref, usePref } from "../lib/prefs";
+import { RECORDING_FORMAT_HELP, RECORDING_FORMAT_OPTIONS } from "../lib/recordingCore";
 import { setCrossfaderCurve, setStartPitchRange } from "../lib/mixer";
 import { FilterFxSettings } from "../components/FilterFxSettings";
 import { setPurePlay } from "../lib/audio/stretchDeck";
@@ -687,17 +688,12 @@ export default function Settings() {
               </div>
             </SettingsCard>
             <SettingsCard id={anchorDomId("recording")} title="Εγγραφή">
-              <SettingRow label="Μορφή εγγραφής set"
-                help="WAV: χωρίς απώλειες, ~17 MB/λεπτό. AAC: ~1,9 MB/λεπτό στα 256 kbps, ~1 MB/λεπτό στα 128 kbps. Η εγγραφή γράφεται πρώτα ως WAV και γίνεται AAC όταν σταματήσει· το WAV σβήνεται μόνο αν η μετατροπή πετύχει.">
+              <SettingRow label="Μορφή εγγραφής set" help={RECORDING_FORMAT_HELP}>
                 <ChoiceGroup
                   ariaLabel="Μορφή εγγραφής set"
                   value={recordingFormat}
                   onChange={setRecordingFormat}
-                  options={[
-                    { value: "wav", label: "WAV" },
-                    { value: "aac256", label: "AAC 256 kbps" },
-                    { value: "aac128", label: "AAC 128 kbps" },
-                  ]}
+                  options={RECORDING_FORMAT_OPTIONS}
                 />
               </SettingRow>
             </SettingsCard>

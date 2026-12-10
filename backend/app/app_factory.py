@@ -104,7 +104,18 @@ async def lifespan(app: FastAPI):
             recover_orphan_jobs(session)
         from .services import names_store
         names_store.request_run("launch")  # «Καθαρά ονόματα»: only while its switch is on; near free when nothing changed
+        # Registered last, so it runs first on exit (LIFO): an open set recording's file is finished before the
+        # runtime profile ends and before either lease is released. Within ~2.5 s (bootstrap gives the shutdown 6 s).
+        stack.callback(_close_recording)
         yield
+
+
+def _close_recording() -> None:
+    try:
+        from .services import recorder
+        recorder.shutdown()
+    except Exception as error:  # never stop the rest of the shutdown
+        print(f"CrateMind: the open recording was not closed cleanly: {error!r}", file=sys.stderr, flush=True)
 
 
 # POST routes that touch neither the catalog nor any file: not dataset operations, so they never hold maintenance

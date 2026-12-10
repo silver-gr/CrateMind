@@ -72,8 +72,9 @@ def _background_work_ends_with_its_test():
 def _end_background_work(timeout: float = 30.0) -> None:
     import app.db as dbmod
     from app.jobs import worker
-    from app.services import gig_copy, names_store
+    from app.services import gig_copy, names_store, recorder
 
+    recorder.shutdown()  # a set recording: no encoder child or feeder thread outlives its test
     gig_copy.forget()  # «Αντιγραφή σε φάκελο / USB»: a copy thread (it never reaches the database) and its picked folder
     engine = dbmod._engine  # as the test's own teardown left it (None after `db` and `client`)
     for process in (worker._analysis_process, worker._scan_analysis_process):

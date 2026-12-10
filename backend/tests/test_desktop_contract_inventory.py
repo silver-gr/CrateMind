@@ -213,7 +213,7 @@ def test_playback_loudness_is_a_separately_owned_followup_for_both_profiles(prof
                               "GET /api/history", "GET /api/history/stats", "POST /api/history/plays", "POST /api/history/plays/{str}",
                               "POST /api/history/delete", "POST /api/history/save-set",
                               "POST /api/recordings/start", "POST /api/recordings/{str}/chunk",
-                              "POST /api/recordings/{str}/stop", "POST /api/recordings/convert",
+                              "POST /api/recordings/{str}/stop",
                               "GET /api/recordings/files", "GET /api/recordings/files/{str}/tracklist",
                               "GET /api/recordings/files/{str}/waveform", "POST /api/recordings/files/{str}/video",
                               "GET /api/recordings/video", "DELETE /api/recordings/video",

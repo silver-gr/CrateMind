@@ -1,10 +1,10 @@
-"""Set recording («Εγγραφή»): the master bus as a WAV in the export folder.
+"""Set recording («Εγγραφή»): the master bus as WAV or AAC in the export folder.
 Only the configured output folder is written to; source libraries never are."""
 from __future__ import annotations
 
 import contextlib
 import sys
-from datetime import datetime
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
@@ -26,23 +26,12 @@ DECK_EVENT_CHARS = 300
 
 class RecordingStart(BaseModel):
     sample_rate: int = Field(ge=8000, le=192000)
+    format: Literal["wav", "aac"] = "wav"  # AAC is written live by an ffmpeg child (services/recorder.py)
 
 
 class RecordingStop(BaseModel):
     """`events`: why each deck stopped or started during this recording, one line each, as the page wrote them."""
     events: list[str] = []
-
-
-class RecordingConvert(BaseModel):
-    file: str = Field(max_length=200)
-    bitrate: int
-
-
-def _candidates():
-    stem = f"CrateMind-recording-{datetime.now():%Y-%m-%d_%H-%M}"
-    yield _dest(f"{stem}.wav", f"{stem}.wav")
-    for n in range(2, 100):
-        yield _dest(f"{stem}-{n}.wav", f"{stem}-{n}.wav")
 
 
 def _run(fn, *args):
@@ -54,7 +43,12 @@ def _run(fn, *args):
 
 @router.post("/start")
 def start_recording(req: RecordingStart):
-    return _run(recorder.start, _candidates(), req.sample_rate)
+    settings = get_settings()
+    folder = _dest("recording.wav", "recording.wav").parent  # the guarded export folder (outside every library root)
+    log = settings.db_file.parent / "cache" / "recorder-ffmpeg.log"  # the encoder's stderr, never the backend's own
+    with contextlib.suppress(OSError):  # a log is never a reason to refuse REC
+        log.parent.mkdir(parents=True, exist_ok=True)
+    return _run(recorder.start, folder, req.sample_rate, req.format, settings.ffmpeg, log)
 
 
 @router.post("/{rid}/chunk")
@@ -85,14 +79,6 @@ def stop_recording(rid: str, req: RecordingStop | None = None):
         with contextlib.suppress(OSError, ValueError):  # a closed stderr never fails a stop that went through
             _log_deck_events(str(status.get("file", "")), req.events)
     return status
-
-
-@router.post("/convert")
-def convert_recording(req: RecordingConvert):
-    """A finished WAV → AAC (.m4a) in the same export folder; the WAV goes only once the AAC file checks out."""
-    settings = get_settings()
-    out_dir = _dest("recording.wav", "recording.wav").parent  # the guarded export folder (outside every library root)
-    return _run(recorder.convert_to_aac, out_dir, req.file, req.bitrate, settings.ffmpeg, settings.ffprobe)
 
 
 # «Πακέτο για YouTube» (services/set_video.py): the tracklist as chapters and an MP4 of a finished recording. A

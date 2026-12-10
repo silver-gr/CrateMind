@@ -37,3 +37,28 @@ export function isFatal(error: unknown): boolean {
   const status = error instanceof Error ? Number((error as { status?: unknown }).status) : 0;
   return status >= 400 && status < 500;
 }
+
+/** The set recording's format as a preference: WAV, or AAC 256 kbps written live (`services/recorder.py`). */
+export type RecordingFormatPref = "wav" | "aac256";
+
+export const RECORDING_FORMAT_OPTIONS: { value: RecordingFormatPref; label: string }[] =
+  [{ value: "wav", label: "WAV" }, { value: "aac256", label: "AAC 256 kbps" }];
+
+export const RECORDING_FORMAT_LABELS: Record<RecordingFormatPref, string> = { wav: "WAV", aac256: "AAC 256 kbps" };
+
+export const RECORDING_FORMAT_HELP = "WAV: χωρίς απώλειες, ~17 MB/λεπτό· κάθε περίπου 4 ώρες συνεχίζει χωρίς κενό σε νέο αρχείο. AAC 256 kbps: ~1,9 MB/λεπτό, γράφεται κατευθείαν ως AAC την ώρα της εγγραφής, χωρίς μετατροπή στο τέλος.";
+
+/** A stored value as today's choice: «AAC 128 kbps» is gone and reads as «AAC 256 kbps»; anything else is WAV. */
+export function normalizeRecordingFormat(value: unknown): RecordingFormatPref {
+  return value === "aac256" || value === "aac128" ? "aac256" : "wav";
+}
+
+/** What the start request names. */
+export function backendFormat(pref: RecordingFormatPref): "wav" | "aac" {
+  return pref === "aac256" ? "aac" : "wav";
+}
+
+/** The saved toast's description: the recording's files, then what did not land, then the clipping hint. */
+export function savedDescription(files: readonly string[], missing: string | null, clipHint: string | null): string {
+  return [files.join(" · "), missing, clipHint].filter(Boolean).join(" · ");
+}
