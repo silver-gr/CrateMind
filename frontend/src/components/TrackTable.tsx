@@ -634,7 +634,10 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                         </div>
                       );
                       case "key": return (
-                        <div key={id} role="cell" className={cn(compact ? COMPACT_CELL_CLASS : CELL_CLASS, "flex h-full items-center justify-center text-center", compact && GRID_BORDER_L, !harmonicColor && "font-mono text-cm-muted", compactActions && underActions)}>
+                        <div key={id} role="cell" className={cn(compact ? COMPACT_CELL_CLASS : CELL_CLASS, "flex h-full items-center justify-center text-center", compact && GRID_BORDER_L,
+                          // The match line stands 3.5 px out of the pill; a wide pill (10A with its uncertain mark) fills the
+                          // 52 px column, so the cell's clip would cut the line's sides (seen in Chromium, 2026-12-10).
+                          "has-[[data-key-match]]:overflow-visible", !harmonicColor && "font-mono text-cm-muted", compactActions && underActions)}>
                           {harmonicColor ? <KeyPill track={t} format={keyFormat} match={deckCamelot !== null && isCompatible(toCamelot(shownKey(t)), deckCamelot)} className={compact ? "px-1" : undefined} /> : <KeyLabel track={t} format={keyFormat} />}
                         </div>
                       );
