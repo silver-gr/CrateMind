@@ -166,7 +166,8 @@ describe("the event the pages follow", () => {
     const handler = library.slice(library.indexOf("function onTracksRemoved"), library.indexOf("window.addEventListener(TRACKS_REMOVED"));
     // rows, checks, the open side card, crate bins, sets, then the current query read again
     for (const call of ["setTracks(", "setSelectedIds(", "setSelected(null)", "bumpMembership()", "refreshSets()", "void load("]) expect(handler).toContain(call);
-    expect(source("pages/SetBuilder.tsx")).toContain("window.addEventListener(TRACKS_REMOVED, onTracksRemoved)");
+    // Set Builder's open set reads through the hook it shares with the Library's set column.
+    expect(source("lib/useSetEditor.ts")).toContain("window.addEventListener(TRACKS_REMOVED, onTracksRemoved)");
     expect(source("pages/Dashboard.tsx")).toContain("window.addEventListener(TRACKS_REMOVED, reload)");
     // The one flow announces it, and the facet counts with it.
     const hook = source("lib/useLibraryRemoval.tsx");

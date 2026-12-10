@@ -94,7 +94,7 @@ describe("Cmd+B shows and hides the nav bar", () => {
 
 describe("a page tells the top bar which side panels it has", () => {
   test("a claimed side shows its state, toggles through the page, and empties when the page leaves", () => {
-    expect(pagePanelsSnapshot()).toEqual({ left: null, right: null });
+    expect(pagePanelsSnapshot()).toEqual({ left: null, right: null, split: null });
     let shown = true;
     const release = claimPagePanel("left", () => { shown = !shown; reportPagePanel("left", { title: "Υποψήφια tracks", name: "υποψηφίων tracks", shown }); });
     reportPagePanel("left", { title: "Υποψήφια tracks", name: "υποψηφίων tracks", shown });
@@ -108,7 +108,7 @@ describe("a page tells the top bar which side panels it has", () => {
     reportPagePanel("left", { title: "Υποψήφια tracks", name: "υποψηφίων tracks", shown: false });
     expect(pagePanelsSnapshot()).toBe(before);
     release();
-    expect(pagePanelsSnapshot()).toEqual({ left: null, right: null });
+    expect(pagePanelsSnapshot()).toEqual({ left: null, right: null, split: null });
   });
   test("the next page's claim is not undone by the last page's release", () => {
     const releaseOld = claimPagePanel("right", () => {});
@@ -194,3 +194,29 @@ describe("the right panel's shortcut", () => {
   });
 });
 
+
+describe("the split's shortcut and button («Ενεργό set δίπλα στα Αρχεία»)", () => {
+  const slash = (over: Partial<{ key: string; code: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; repeat: boolean }>) =>
+    ({ key: "\\", code: "Backslash", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, repeat: false, ...over });
+  test("Cmd+\\ on a Mac, Ctrl+\\ elsewhere, on the backslash key, once per press", async () => {
+    const { isSplitShortcut, splitShortcutText } = await import("../src/lib/pagePanels");
+    expect(isSplitShortcut(slash({ metaKey: true }), true)).toBe(true);
+    expect(isSplitShortcut(slash({ ctrlKey: true }), false)).toBe(true);
+    expect(isSplitShortcut({ key: "\\", metaKey: true, ctrlKey: false, altKey: false, shiftKey: false }, true)).toBe(true);
+    expect(isSplitShortcut(slash({ ctrlKey: true }), true)).toBe(false);
+    expect(isSplitShortcut(slash({ metaKey: true }), false)).toBe(false);
+    expect(isSplitShortcut(slash({ metaKey: true, shiftKey: true }), true)).toBe(false);
+    expect(isSplitShortcut(slash({ metaKey: true, altKey: true }), true)).toBe(false);
+    expect(isSplitShortcut(slash({ metaKey: true, repeat: true }), true)).toBe(false);
+    expect(isSplitShortcut(slash({ metaKey: true, key: ".", code: "Period" }), true)).toBe(false);
+    expect(splitShortcutText(true)).toBe("⌘\\");
+    expect(splitShortcutText(false)).toBe("Ctrl+\\");
+  });
+  test("the top bar handles it only on a page that registered the split, never behind a dialog; the sheet lists it", () => {
+    const bar = read("../src/components/layout/TopBar.tsx");
+    expect(bar).toContain("if (event.defaultPrevented || !isSplitShortcut(event, mac) || hasOpenSurface() || visualsOpen() || !pagePanelsSnapshot().split) return;");
+    expect(bar).toMatch(/event\.preventDefault\(\);\s*togglePagePanel\("split"\);/);
+    expect(read("../../native/src-tauri/src/lib.rs")).not.toMatch(/CmdOrCtrl\+\\\\/);
+    expect(read("../src/components/ShortcutsDialog.tsx")).toContain('<KeyboardHint keys={["⌘", "\\\\"]} label="Αρχεία: ενεργό set δίπλα στον πίνακα" />');
+  });
+});

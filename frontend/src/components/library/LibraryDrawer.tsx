@@ -17,6 +17,7 @@ export function LibraryDrawer({
   title,
   icon: Icon,
   width,
+  right,
   onClose,
   returnFocus,
   fallbackFocus,
@@ -28,6 +29,8 @@ export function LibraryDrawer({
   icon: LucideIcon;
   /** CSS width, e.g. `min(384px, calc(100% - 48px))`. */
   width: string;
+  /** Px from the page's right edge, when the drawer opens at the Library part's edge (the active set beside it). */
+  right?: number;
   onClose: () => void;
   returnFocus: () => HTMLElement | null;
   fallbackFocus: () => HTMLElement | null;
@@ -36,7 +39,7 @@ export function LibraryDrawer({
   return (
     <AnimatePresence>
       {open && (
-        <DrawerPanel key={id} id={id} title={title} icon={Icon} width={width} onClose={onClose}
+        <DrawerPanel key={id} id={id} title={title} icon={Icon} width={width} right={right} onClose={onClose}
           returnFocus={returnFocus} fallbackFocus={fallbackFocus}>
           {children}
         </DrawerPanel>
@@ -50,6 +53,7 @@ function DrawerPanel({
   title,
   icon: Icon,
   width,
+  right,
   onClose,
   returnFocus,
   fallbackFocus,
@@ -87,7 +91,7 @@ function DrawerPanel({
       aria-modal="false"
       aria-labelledby={titleId}
       tabIndex={-1}
-      style={{ width }}
+      style={right === undefined ? { width } : { width, right }}
       initial={{ x: "100%", opacity: 0 }}
       animate={{ x: 0, opacity: 1, transition: { duration: 0.3, ease: EASE_DRAWER, opacity: { duration: 0.15 } } }}
       exit={{ x: "100%", opacity: 0, transition: { duration: 0.2, ease: EASE_DRAWER, opacity: { duration: 0.2 } } }}

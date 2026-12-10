@@ -169,9 +169,11 @@ describe("afterSetMutation (Review Focus 3 at the Set Builder boundary)", () => 
 
 describe("Set Builder wiring", () => {
   const src = readFileSync(new URL("../src/pages/SetBuilder.tsx", import.meta.url), "utf8");
-  const body = (name: string) => {
-    const start = src.indexOf(`async function ${name}(`);
-    return src.slice(start, src.indexOf("\n  }\n", start));
+  // The open set's state and edits live in a hook shared with the Library's set column; `add` stays in the page.
+  const hook = readFileSync(new URL("../src/lib/useSetEditor.ts", import.meta.url), "utf8");
+  const body = (name: string, from = name === "add" ? src : hook) => {
+    const start = from.indexOf(`async function ${name}(`);
+    return from.slice(start, from.indexOf("\n  }\n", start));
   };
 
   test("reorder and removal notify the mix only after the API call succeeded; the failure branch reports ok: false", () => {
@@ -191,18 +193,19 @@ describe("Set Builder wiring", () => {
   test("a committed add and a saved or reset transition also reach a running mix of the set", () => {
     const add = body("add");
     expect(add.indexOf("afterSetMutation({ ok: true")).toBeGreaterThan(add.indexOf("addToSet("));
-    const reload = src.slice(src.indexOf('window.addEventListener("cratemind:set-transition"') - 600, src.indexOf('window.addEventListener("cratemind:set-transition"'));
+    const reload = hook.slice(hook.indexOf('window.addEventListener("cratemind:set-transition"') - 600, hook.indexOf('window.addEventListener("cratemind:set-transition"'));
     expect(reload).toContain("afterSetMutation({ ok: true");
   });
 
   test("a failed transitions fetch never empties the running mix's transitions", () => {
-    expect(src).toContain("api.getSetTransitions(id).catch(() => null)");
+    expect(hook).toContain("api.getSetTransitions(id).catch(() => null)");
+    expect(hook).not.toContain("api.getSetTransitions(id).catch(() => [])");
     expect(src).not.toContain("api.getSetTransitions(id).catch(() => [])");
   });
 
   test("the pill's ▶ asks for a second press while a set mix runs", () => {
-    const start = src.indexOf("function previewTransition(");
-    expect(src.slice(start, src.indexOf("\n  }\n", start))).toContain("shouldRequireSecondPress(slots, deckIsPlaying, setTrackIds, getMixSession())");
+    const start = hook.indexOf("function previewTransition(");
+    expect(hook.slice(start, hook.indexOf("\n  }\n", start))).toContain("shouldRequireSecondPress(slots, deckIsPlaying, setTrackIds, getMixSession())");
   });
 
   test("the set header starts the mix from the gesture and offers a stop while it runs", () => {

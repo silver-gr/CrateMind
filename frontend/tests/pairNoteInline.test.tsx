@@ -87,13 +87,17 @@ describe("the pair row in the timeline", () => {
   });
 
   test("the page sends no dialog for a note: the pair menu opens the field after the menu has closed", () => {
-    const page = readFileSync(new URL("../src/pages/SetBuilder.tsx", import.meta.url), "utf8");
-    expect(page).not.toContain('kind: "pair"');
-    expect(page).not.toContain("Βαθμός 1–5");
-    expect(page).toContain("note: () => { const position = rows[i].position; window.setTimeout(() => setEditingNote(position), MENU_CLOSE_MS); },");
-    expect(page).toContain("clearNote: () => void saveNote(from.id, to.id, null),");
-    expect(page).toContain("api.createPairNote(noteBody(fromId, toId, notes))");
-    expect(page).toContain('window.dispatchEvent(new Event("cratemind:pair-note"));');
+    // The set column (its menus) and the hook (its edits) are shared by «Χτίσιμο set» and the Library's set column.
+    const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+    const page = read("../src/pages/SetBuilder.tsx"), column = read("../src/components/SetColumn.tsx"), hook = read("../src/lib/useSetEditor.ts");
+    for (const source of [page, column, hook]) {
+      expect(source).not.toContain('kind: "pair"');
+      expect(source).not.toContain("Βαθμός 1–5");
+    }
+    expect(column).toContain("note: () => { const position = rows[i].position; window.setTimeout(() => setEditingNote(position), MENU_CLOSE_MS); },");
+    expect(column).toContain("clearNote: () => void saveNote(from.id, to.id, null),");
+    expect(hook).toContain("api.createPairNote(noteBody(fromId, toId, notes))");
+    expect(hook).toContain('window.dispatchEvent(new Event("cratemind:pair-note"));');
   });
 });
 

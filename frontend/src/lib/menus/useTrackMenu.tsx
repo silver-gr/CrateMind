@@ -176,7 +176,7 @@ export function useTrackMenu(options: TrackMenuOptions): {
         bulkEdit: o.bulkEdit,
         exportRekordbox: tracks => void exportForRekordbox({ track_ids: tracks.map(track => track.id) }),
         clearSelection: o.clearSelection,
-        remove: o.remove,
+        remove: inOwnSet ? undefined : o.remove,
         prep: o.prep,
       };
     };

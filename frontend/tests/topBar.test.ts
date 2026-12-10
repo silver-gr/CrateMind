@@ -151,6 +151,19 @@ describe("the bar over the title strip", () => {
     expect(rightGroup({ ...base, panel: false, windows: true, room: 0 })).toEqual({ panelRight: true, background: false, theme: false, clock: false });
     expect(rightGroupWidth({ panelRight: true, background: false, theme: false, clock: false }, { panel: false, nav: false, clock: 60 })).toBe(0);
   });
+  test("the split's button counts in the right group before the right panel's, and moves with it on Windows", () => {
+    const base = { panel: true, nav: false, clock: 60, windows: false };
+    expect(rightGroupWidth(RIGHT_GROUP_ALL, { ...base, split: true })).toBe(rightGroupWidth(RIGHT_GROUP_ALL, base) + 28 + 7.5);
+    expect(rightGroupWidth(RIGHT_GROUP_ALL, { ...base, split: false })).toBe(rightGroupWidth(RIGHT_GROUP_ALL, base));
+    // A page with the split and no right panel can still move it to the left on Windows.
+    expect(rightGroup({ ...base, panel: false, split: true, windows: true, room: 27 })).toEqual({ panelRight: false, background: false, theme: false, clock: false });
+    expect(rightGroup({ ...base, panel: false, split: true, windows: false, room: -200 })).toEqual({ panelRight: true, background: false, theme: false, clock: false });
+    const bar = read("../src/components/layout/TopBar.tsx");
+    expect(bar).toContain('{right.panelRight && <PagePanelBarToggle side="split" />}\n          {right.panelRight && <PagePanelBarToggle side="right" />}');
+    expect(bar).toContain('{windows && !right.panelRight && <PagePanelBarToggle side="split" />}\n        {windows && !right.panelRight && <PagePanelBarToggle side="right" />}');
+    expect(bar).toMatch(/useRightPanelShortcut\(\);\s*useSplitShortcut\(\);/);
+    expect(bar).toContain("if (inRow && windows && split && !group.panelRight) room += RIGHT_GROUP.icon + RIGHT_GROUP.gap;");
+  });
   test("the room is measured from the centre cluster, on a size change or a render, never per frame", () => {
     const hook = bar.slice(bar.indexOf("function useRightGroup"), bar.indexOf("/** Plain text that ignores the pointer"));
     expect(hook).toContain("let room = end - recBox.getBoundingClientRect().right - RIGHT_GROUP.clearance;");

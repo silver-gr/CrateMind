@@ -61,6 +61,7 @@ export interface Prefs {
   deckViewCollapsed: boolean; // two-deck waveform panel folded to a thin strip (waveforms unmount; playback unaffected)
   setsAnalysisFolded: boolean; // Set Builder: the «Επιλεγμένο set» panel hidden, likewise
   libraryInspectorHidden: boolean; // Library: the inspector («Κομμάτι / Crates / Sets») hidden
+  librarySplit: boolean; // Library: the active set beside the table («Ενεργό set δίπλα στα Αρχεία», ⌘\; components/library/SetSplitColumn.tsx)
   tagPanelHidden: boolean; // «Χαρακτηρισμός tracks»: the right panel (keys and track facts) hidden
   setsLastId: number | null; // Set Builder: the set that was open last; a visit without ?id= opens it again
   // «Χαρακτηρισμός tracks»: the queue, folder and order chosen last, for the profile they were chosen in (null: never chosen)
@@ -149,6 +150,7 @@ export const DEFAULT_PREFS: Prefs = {
   deckViewCollapsed: false,
   setsAnalysisFolded: false,
   libraryInspectorHidden: false,
+  librarySplit: false,
   tagPanelHidden: false,
   setsLastId: null,
   tagQueue: null,
@@ -262,6 +264,7 @@ function read(): Prefs {
       libraryToolbarTab: normalizeToolbarTab(stored?.libraryToolbarTab),
       // «AAC 128 kbps» is gone (2026-12-10): a stored 128 kbps choice reads as «AAC 256 kbps»; the next save writes it.
       recordingFormat: normalizeRecordingFormat(stored?.recordingFormat ?? DEFAULT_PREFS.recordingFormat),
+      librarySplit: stored?.librarySplit === true,
     };
   } catch {
     cache = { ...DEFAULT_PREFS };

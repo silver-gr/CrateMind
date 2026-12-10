@@ -44,6 +44,16 @@ export const LIBRARY_COLUMNS = [
 ] as const satisfies ReadonlyArray<{ id: string; label: string; width: number; minWidth?: number; sortKey?: SortKey; hidden?: boolean }>;
 
 export type LibraryColumnId = typeof LIBRARY_COLUMNS[number]["id"];
+/**
+ * Which column set a table shows: the full table's («main») or the one it shows while the active set stands beside it
+ * («split», pages/Library.tsx). Widths are shared; only which columns show differs.
+ */
+export type ColumnSet = "main" | "split";
+
+/** The owner's columns for the table beside the set (2026-12-10, `library-columns.png`), in the table's own order. */
+export const SPLIT_DEFAULT_COLUMNS = [
+  "track", "status", "role", "energy", "darkness", "melody", "bpm", "key", "duration", "wave", "substyle", "last",
+] as const satisfies readonly LibraryColumnId[];
 /** A snapshot for one profile: shared widths, that profile's column visibility. */
 export type TablePreferences = {
   version: 2;
@@ -65,6 +75,13 @@ function defaultVisible(column: typeof LIBRARY_COLUMNS[number], profile: Library
   if (profile === "therapy" && column.id === "darkness") return false;
   if (profile === "therapy" && column.id === "valence") return true;
   return !("hidden" in column && column.hidden);
+}
+
+/** The split's defaults: the owner's list; therapy turns darkness off and valence on, as `defaultVisible` does. */
+function defaultSplitVisible(column: typeof LIBRARY_COLUMNS[number], profile: LibraryProfile): boolean {
+  if (profile === "therapy" && column.id === "darkness") return false;
+  if (profile === "therapy" && column.id === "valence") return true;
+  return (SPLIT_DEFAULT_COLUMNS as readonly string[]).includes(column.id);
 }
 
 /**
@@ -124,16 +141,27 @@ function storedVisibility(current: Record<string, unknown> | null): StoredVisibi
   };
 }
 
+/** The split's maps, one per profile; there is no legacy flat form. */
+function storedSplit(current: Record<string, unknown> | null): StoredVisibility {
+  const split = current && record(current.split) ? current.split : null;
+  if (!split) return {};
+  return {
+    ...(record(split.dj) ? { dj: split.dj } : {}),
+    ...(record(split.therapy) ? { therapy: split.therapy } : {}),
+  };
+}
+
 function readStored(raw: string | null) {
   const parsed = parse(raw);
   const current = parsed?.version === 2 ? parsed : null;
-  return { current, visibility: storedVisibility(current) };
+  return { current, visibility: storedVisibility(current), split: storedSplit(current) };
 }
 
 export function readTablePreferences(
-  raw: string | null, legacyRaw: string | null = null, profile: LibraryProfile = getPref("libraryProfile"),
+  raw: string | null, legacyRaw: string | null = null, profile: LibraryProfile = getPref("libraryProfile"), set: ColumnSet = "main",
 ): TablePreferences {
-  const { current, visibility: stored } = readStored(raw);
+  const { current, visibility: storedMain, split: storedSplitMaps } = readStored(raw);
+  const stored = set === "split" ? storedSplitMaps : storedMain;
   const widths: Record<string, unknown> = current && record(current.widths) ? current.widths : current ? {} : parse(legacyRaw) ?? {};
   const oldDefaults = !(current && typeof current.rev === "number" && current.rev >= TABLE_PREFERENCES_REV);
   const width = (column: typeof LIBRARY_COLUMNS[number]) => {
@@ -148,6 +176,7 @@ export function readTablePreferences(
     widths: Object.fromEntries(LIBRARY_COLUMNS.map(column => [column.id, width(column)])) as TablePreferences["widths"],
     visibility: Object.fromEntries(LIBRARY_COLUMNS.map(column => [
       column.id, column.id === "track" ? true
+        : set === "split" ? (typeof visibility[column.id] === "boolean" ? visibility[column.id] : defaultSplitVisible(column, profile))
         : column.id === "wave" ? waveVisible(visibility)
         : typeof visibility[column.id] === "boolean" ? visibility[column.id] : defaultVisible(column, profile),
     ])) as TablePreferences["visibility"],
@@ -156,33 +185,35 @@ export function readTablePreferences(
 
 /**
  * Reads before every edit so separate table instances cannot overwrite each other's preferences.
- * Snapshots are for the active `profile`; a save rewrites only that profile's visibility map.
+ * Snapshots are for the active `profile` and one column set; a save rewrites only that profile's map of that set, and
+ * carries the other set's stored maps along. One store for both sets, so a width written while split reaches every table.
  */
 export function createTablePreferenceStore(storage: PreferenceSource, profile: () => LibraryProfile = () => "dj") {
   const listeners = new Set<() => void>();
-  let lastRaw: string | null | undefined;
-  let lastLegacy: string | null | undefined;
-  let lastProfile: LibraryProfile | undefined;
-  let snapshot: TablePreferences | undefined;
-  function getSnapshot() {
+  const cache: Partial<Record<ColumnSet, { raw: string | null; legacy: string | null; profile: LibraryProfile; snapshot: TablePreferences }>> = {};
+  function getSnapshot(set: ColumnSet = "main") {
     const raw = storage.getItem(TABLE_PREFERENCES_KEY);
     const legacy = storage.getItem(LEGACY_COLUMN_WIDTHS_KEY);
     const active = profile();
-    if (!snapshot || raw !== lastRaw || legacy !== lastLegacy || active !== lastProfile) {
-      lastRaw = raw;
-      lastLegacy = legacy;
-      lastProfile = active;
-      snapshot = readTablePreferences(raw, legacy, active);
+    const kept = cache[set];
+    if (!kept || raw !== kept.raw || legacy !== kept.legacy || active !== kept.profile) {
+      cache[set] = { raw, legacy, profile: active, snapshot: readTablePreferences(raw, legacy, active, set) };
     }
-    return snapshot;
+    return cache[set]!.snapshot;
   }
   function emit() { listeners.forEach(listener => listener()); }
-  function serialize(next: TablePreferences) {
-    const others = readStored(storage.getItem(TABLE_PREFERENCES_KEY)).visibility;
-    return JSON.stringify({ version: 2, rev: TABLE_PREFERENCES_REV, widths: next.widths, visibility: { ...others, [profile()]: next.visibility } });
+  function serialize(next: TablePreferences, set: ColumnSet = "main") {
+    const stored = readStored(storage.getItem(TABLE_PREFERENCES_KEY));
+    const visibility = set === "main" ? { ...stored.visibility, [profile()]: next.visibility } : stored.visibility;
+    const split = set === "split" ? { ...stored.split, [profile()]: next.visibility } : stored.split;
+    // `split` only when a split map exists, so a save with none stored is today's JSON byte for byte.
+    return JSON.stringify({
+      version: 2, rev: TABLE_PREFERENCES_REV, widths: next.widths, visibility,
+      ...(Object.keys(split).length ? { split } : {}),
+    });
   }
-  function save(next: TablePreferences) {
-    storage.setItem(TABLE_PREFERENCES_KEY, serialize(next));
+  function save(next: TablePreferences, set: ColumnSet = "main") {
+    storage.setItem(TABLE_PREFERENCES_KEY, serialize(next, set));
     emit();
     void storage.flush?.().catch(() => {});
   }
@@ -210,10 +241,10 @@ export function createTablePreferenceStore(storage: PreferenceSource, profile: (
       const current = getSnapshot();
       save({ ...current, widths: { ...current.widths, [id]: clampColumnWidth(id, width) } });
     },
-    setVisible(id: LibraryColumnId, visible: boolean) {
+    setVisible(id: LibraryColumnId, visible: boolean, set: ColumnSet = "main") {
       if (id === "track") return;
-      const current = getSnapshot();
-      save({ ...current, visibility: { ...current.visibility, [id]: visible } });
+      const current = getSnapshot(set);
+      save({ ...current, visibility: { ...current.visibility, [id]: visible } }, set);
     },
     resetWidths(id?: LibraryColumnId) {
       const current = getSnapshot();

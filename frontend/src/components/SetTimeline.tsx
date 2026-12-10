@@ -45,7 +45,8 @@ interface Props {
   onMove: (from: number, to: number) => void;
   onRemove: (id: number, position: number) => void;
   onPlay: (track: Track) => void;
-  onBridge: (i: number) => void;
+  /** «γέφυρα» on a pair row; left out, the chip is not drawn (the Library's set column has no suggestions). */
+  onBridge?: (i: number) => void;
   /** Saves a pair's note text (null clears it); its rating and type stay. Absent: the note shows, read only. */
   onSaveNote?: (fromTrackId: number, toTrackId: number, notes: string | null) => void;
   /**
@@ -84,7 +85,23 @@ interface Props {
   clockPlan?: SetClockPlan | null;
   /** The row (by its `position`) a deck plays now, and how far it is from the plan. */
   clockDrift?: { position: number; drift: Drift } | null;
+  /**
+   * What the row's fixed columns follow: the window's width («Χτίσιμο set», the default) or the width of the nearest
+   * `@container/set-rows` (the Library's set column).
+   */
+  fit?: "viewport" | "container";
+  /** The empty set's text; today's by default. */
+  emptyHint?: ReactNode;
 }
+
+/** The breakpoints at which a row's fixed columns show, per `fit`. The viewport strings are the page's own, unchanged. */
+const SHOW = {
+  viewport: { energy: "md:flex", rating: "lg:flex", therapyEnergy: "md:block", tempo: "sm:flex", key: "sm:flex" },
+  container: {
+    energy: "@min-[48rem]/set-rows:flex", rating: "@min-[60rem]/set-rows:flex", therapyEnergy: "@min-[48rem]/set-rows:block",
+    tempo: "@min-[40rem]/set-rows:flex", key: "@min-[40rem]/set-rows:flex",
+  },
+} as const;
 
 const DRIFT_TONE = { on: "chartreuse", ahead: "cyan", behind: "amber" } as const;
 const MARK_TITLE = "Ο βαθμός και ο τύπος της σημείωσης μετάβασης: ο βαθμός αλλάζει από τα pads μετάβασης του controller";
@@ -179,7 +196,10 @@ export default function SetTimeline({
   profile,
   clockPlan = null,
   clockDrift = null,
+  fit = "viewport",
+  emptyHint,
 }: Props) {
+  const show = SHOW[fit];
   const [storedProfile] = usePref("libraryProfile");
   const libraryProfile = profile ?? storedProfile;
   // The OS's reduced motion and the in-app «Μειωμένη κίνηση» (AppShell's MotionConfig).
@@ -234,7 +254,7 @@ export default function SetTimeline({
     return (
       <div className="flex h-full min-h-[18rem] items-center justify-center p-6">
         <EmptyState icon={ListMusic} title="Άδειο set" className="w-full max-w-md">
-          Πρόσθεσε κομμάτια από τα «Αρχεία» (δεξί κλικ › «Προσθήκη σε set») ή από τις προτάσεις.
+          {emptyHint ?? "Πρόσθεσε κομμάτια από τα «Αρχεία» (δεξί κλικ › «Προσθήκη σε set») ή από τις προτάσεις."}
         </EmptyState>
       </div>
     );
@@ -306,7 +326,7 @@ export default function SetTimeline({
             {/* track card */}
             <div draggable={!disabled}
               onPointerDownCapture={(event) => { gripPressed.current = blocksTrackDrag(event.target as HTMLElement); }}
-              onDragStart={(event) => { if (gripPressed.current) event.preventDefault(); else startTrackDrag(event, row.track); }}
+              onDragStart={(event) => { if (gripPressed.current) event.preventDefault(); else startTrackDrag(event, row.track, "set"); }}
               onDragEnd={endTrackDrag}
               data-set-position={row.position} data-playing={playing || undefined} data-selected={selected || undefined} className={cn("group/row glass focus-within:ring-1 focus-within:ring-cm-cyan/50 flex items-center gap-2.5 rounded-xl border px-2.5 py-2 transition-colors hover:border-cm-cyan/25 hover:bg-black/[0.02] dark:hover:bg-white/[0.03] data-[playing=true]:border-cm-cyan/25 data-[playing=true]:bg-black/[0.02] dark:data-[playing=true]:bg-white/[0.03] data-[selected=true]:border-cm-cyan/50", selected ? "border-cm-cyan/50 bg-cm-cyan/12 shadow-[inset_2px_0_0_var(--color-cm-cyan)]" : !playing && "border-black/10 dark:border-white/5")}>
               {/* drag handle + position */}
@@ -394,36 +414,36 @@ export default function SetTimeline({
               {/* The DJ profile's three ratings, each in its own column behind its icon: all three can be rated here when the page
                   passes `onRateEnergy` (its name is older than the other two); darkness and melody drop out first in a narrow row. Therapy keeps its one ten-step meter. */}
               {libraryProfile === "dj" ? (<>
-                <div className="hidden w-24 shrink-0 items-center gap-1.5 md:flex" data-set-column="energy" data-no-track-drag={onRateEnergy ? "" : undefined}>
+                <div className={cn("hidden w-24 shrink-0 items-center gap-1.5", show.energy)} data-set-column="energy" data-no-track-drag={onRateEnergy ? "" : undefined}>
                   <Zap aria-hidden="true" className="size-3.5 shrink-0 text-cm-chartreuse" />
                   <BandMeter scale="energy" layout="meter" nativeTitle value={row.profile?.energy} label={axisLabel("energy", "dj")}
                     className={cn("min-w-0 flex-1", onRateEnergy && "h-3")}
                     onChange={onRateEnergy ? (band) => onRateEnergy(row, bandAction("energy", band, "dj")) : undefined} />
                 </div>
-                <div className="hidden w-24 shrink-0 items-center gap-1.5 lg:flex" data-set-column="darkness" data-no-track-drag={onRateEnergy ? "" : undefined}>
+                <div className={cn("hidden w-24 shrink-0 items-center gap-1.5", show.rating)} data-set-column="darkness" data-no-track-drag={onRateEnergy ? "" : undefined}>
                   <Moon aria-hidden="true" className="size-3.5 shrink-0 text-cm-violet" />
                   <BandMeter scale="darkness" layout="meter" nativeTitle value={row.profile?.darkness} label={axisLabel("darkness", "dj")}
                     className={cn("min-w-0 flex-1", onRateEnergy && "h-3")}
                     onChange={onRateEnergy ? (band) => onRateEnergy(row, bandAction("darkness", band, "dj")) : undefined} />
                 </div>
-                <div className="hidden w-20 shrink-0 items-center gap-1.5 lg:flex" data-set-column="melody" data-no-track-drag={onRateEnergy ? "" : undefined}>
+                <div className={cn("hidden w-20 shrink-0 items-center gap-1.5", show.rating)} data-set-column="melody" data-no-track-drag={onRateEnergy ? "" : undefined}>
                   <Music2 aria-hidden="true" className="size-3.5 shrink-0 text-cm-cyan" />
                   <BandMeter scale="melody" layout="meter" nativeTitle value={row.profile?.melody} label="Μελωδία"
                     className={cn("min-w-0 flex-1", onRateEnergy && "h-3")}
                     onChange={onRateEnergy ? (band) => onRateEnergy(row, bandAction("melody", band, "dj")) : undefined} />
                 </div>
               </>) : (
-                <div className="hidden w-20 shrink-0 text-center md:block" data-set-column="energy" data-no-track-drag={onRateEnergy ? "" : undefined}>
+                <div className={cn("hidden w-20 shrink-0 text-center", show.therapyEnergy)} data-set-column="energy" data-no-track-drag={onRateEnergy ? "" : undefined}>
                   <Segmented value={row.profile?.energy} max={10} ramp="energy" className={cn("w-full", onRateEnergy && "h-3")} ariaLabel={axisLabel("energy", libraryProfile)}
                       title={onRateEnergy ? `${axisLabel("energy", libraryProfile)} ${row.profile?.energy ?? "—"} · κλικ για βαθμολογία` : undefined}
                       onChange={onRateEnergy ? (value) => onRateEnergy(row, ratingAction("energy", value, libraryProfile)) : undefined} />
                 </div>
               )}
-              <div className="hidden w-[68px] shrink-0 flex-col items-start font-mono text-2xs leading-tight text-cm-muted sm:flex" data-set-column="tempo-duration">
+              <div className={cn("hidden w-[68px] shrink-0 flex-col items-start font-mono text-2xs leading-tight text-cm-muted", show.tempo)} data-set-column="tempo-duration">
                 <span className="whitespace-nowrap"><span style={{color: bpmColor(curBpm)}} className="text-ui font-semibold leading-tight tabular-nums">{curBpm?.toFixed(0) ?? "—"}</span>{curBpm != null && <span className="ml-[3px] text-2xs text-cm-text">BPM</span>}</span>
                 <span className="text-xs text-cm-text tabular-nums">{fmtDur(row.track.duration)}</span>
               </div>
-              <div className="hidden w-12 shrink-0 justify-start sm:flex" data-set-column="key">
+              <div className={cn("hidden w-12 shrink-0 justify-start", show.key)} data-set-column="key">
                 {keyColor(formatKey(shownKey(row.track)))
                   ? <KeyPill track={row.track} className="text-ui leading-5" />
                   : <KeyBadge keyText={shownKey(row.track)} uncertain={uncertainKey(row.track)} className="max-w-full" />}
@@ -510,11 +530,13 @@ export default function SetTimeline({
                     setEditingAt(null);
                     if (edit.save) onSaveNote?.(row.track.id, next.track.id, edit.notes);
                   }} />
+                {onBridge && (
                 <span data-pair-bridge className={cn("flex", ON_ROW_HOVER)}>
                   <SmartChip tone="muted" icon={Split} onClick={() => onBridge(i)} title="Βρες track-γέφυρα" className="px-2 py-0.5">
                     γέφυρα
                   </SmartChip>
                 </span>
+                )}
                 </PairIn>
               </div>
             )}

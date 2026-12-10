@@ -6,9 +6,12 @@ export const TRACK_DRAG_TYPE = "application/x-cratemind-track";
 
 // dataTransfer only carries strings, and only on drop; the Track itself stays here while it is dragged.
 let dragged: Track | null = null;
+// Where the drag started ("set" for a set row): a drop zone can ignore its own rows' drags.
+let draggedSource: string | null = null;
 
-export function startTrackDrag(e: DragEvent, track: Track) {
+export function startTrackDrag(e: DragEvent, track: Track, source?: string) {
   dragged = track;
+  draggedSource = source ?? null;
   e.dataTransfer.effectAllowed = "copy";
   e.dataTransfer.setData(TRACK_DRAG_TYPE, String(track.id));
   e.dataTransfer.setData("text/plain", [track.artist, track.title || track.file_name].filter(Boolean).join(" — "));
@@ -25,14 +28,22 @@ export function startTrackDrag(e: DragEvent, track: Track) {
 
 export function endTrackDrag() {
   dragged = null;
+  draggedSource = null;
 }
 
-const isTrackDrag = (e: DragEvent) => Array.from(e.dataTransfer.types).includes(TRACK_DRAG_TYPE);
+/** Whether a drop zone takes a drag: a track's, and not one started where the zone ignores (`ignoreSource`). Pure. */
+export function acceptsTrackDrag(types: readonly string[], source: string | null, ignoreSource?: string): boolean {
+  return types.includes(TRACK_DRAG_TYPE) && !(ignoreSource !== undefined && source === ignoreSource);
+}
 
-/** Drop-zone handlers for a deck; `over` is true while a dragged track hovers it. */
-export function useTrackDrop(onDropTrack: (track: Track) => void) {
+/**
+ * Drop-zone handlers for a deck (or the Library's set column); `over` is true while a dragged track hovers it. A drag
+ * from `ignoreSource` is no drop for it: no `preventDefault`, no `over`, no drop.
+ */
+export function useTrackDrop(onDropTrack: (track: Track) => void, options?: { ignoreSource?: string }) {
   const [over, setOver] = useState(false);
   const depth = useRef(0); // dragenter/dragleave also fire for every child
+  const isTrackDrag = (e: DragEvent) => acceptsTrackDrag(Array.from(e.dataTransfer.types), draggedSource, options?.ignoreSource);
   const handlers = {
     onDragEnter: (e: DragEvent) => {
       if (!isTrackDrag(e)) return;
@@ -57,6 +68,7 @@ export function useTrackDrop(onDropTrack: (track: Track) => void) {
       setOver(false);
       const track = dragged && String(dragged.id) === e.dataTransfer.getData(TRACK_DRAG_TYPE) ? dragged : null;
       dragged = null;
+      draggedSource = null;
       if (track) onDropTrack(track);
     },
   };

@@ -8,17 +8,18 @@ import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import type { AppIcon as LucideIcon } from "./icons";
 import { isMacPlatform } from "./settingsWindow";
 
-export type PanelSide = "left" | "right";
+/** `"split"`: the Library's active set beside the table (pages/Library.tsx), shown and hidden like a panel. */
+export type PanelSide = "left" | "right" | "split";
 /**
  * `title` names the panel («Επιλεγμένο set»); `name` is what follows «Απόκρυψη» / «Εμφάνιση» («επιλεγμένου set»). `icon` is the
  * glyph of its top-bar button, when the panel has one of its own (the Library's left panel shows its open tab's): without it
  * the button is the side's panel glyph, which beside the sidebar's own would read as the same button twice.
  */
 export type PagePanel = { title: string; name: string; shown: boolean; icon?: LucideIcon };
-export type PagePanels = { left: PagePanel | null; right: PagePanel | null };
+export type PagePanels = { left: PagePanel | null; right: PagePanel | null; split: PagePanel | null };
 
-let panels: PagePanels = { left: null, right: null };
-const toggles: Record<PanelSide, (() => void) | null> = { left: null, right: null };
+let panels: PagePanels = { left: null, right: null, split: null };
+const toggles: Record<PanelSide, (() => void) | null> = { left: null, right: null, split: null };
 const listeners = new Set<() => void>();
 
 function publish(side: PanelSide, panel: PagePanel | null) {
@@ -33,7 +34,7 @@ function subscribe(listener: () => void) {
   return () => { listeners.delete(listener); };
 }
 
-const EMPTY: PagePanels = { left: null, right: null };
+const EMPTY: PagePanels = { left: null, right: null, split: null };
 export const usePagePanels = () => useSyncExternalStore(subscribe, () => panels, () => EMPTY);
 
 /** Show or hide the open page's panel on that side; nothing happens on a page without one. */
@@ -76,6 +77,17 @@ export function isRightPanelShortcut(event: KeyLike, mac: boolean): boolean {
 export const rightPanelShortcutText = (mac: boolean) => (mac ? "⌘." : "Ctrl+.");
 /** The same, for this machine: the right panels' header buttons and handles show it. */
 export const RIGHT_PANEL_KEY = rightPanelShortcutText(isMacPlatform());
+
+/** Cmd+\\ on a Mac, Ctrl+\\ elsewhere: shows or hides the active set beside the Library's table. */
+export function isSplitShortcut(event: KeyLike, mac: boolean): boolean {
+  if (event.repeat || event.altKey || event.shiftKey) return false;
+  if (mac ? !event.metaKey || event.ctrlKey : !event.ctrlKey || event.metaKey) return false;
+  return event.code === "Backslash" || (event.code === undefined && event.key === "\\");
+}
+
+/** The split's shortcut as the tooltips and the shortcuts sheet show it. */
+export const splitShortcutText = (mac: boolean) => (mac ? "⌘\\" : "Ctrl+\\");
+export const SPLIT_KEY = splitShortcutText(isMacPlatform());
 
 /** For tests: what the store holds. */
 export const pagePanelsSnapshot = () => panels;
