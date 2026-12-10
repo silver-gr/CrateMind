@@ -37,7 +37,7 @@ const DRAWER = "[role=dialog][aria-modal=false]";
 /** Passes of the 500 ms re-measure a walk step waits for its control after a navigation before it docks. */
 const WAIT_PASSES = 3;
 /** The windows that hide a Settings step of the walk: every app window but Settings («whatsnew» is lane B's name). */
-const OTHER_WINDOWS: readonly string[] = ["palette", "guide", "video", "whatsnew"];
+const OTHER_WINDOWS: readonly string[] = ["palette", "guide", "video", "whatsnew", "transition"];
 
 type Spot = { at: "dock" } | { at: "anchor"; left: number; top: number } | { at: "wait"; passes: number; navigated: boolean };
 type Ambient = { id: string; shownAt: number; touchedAt: number; seen: boolean };

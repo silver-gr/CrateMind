@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { renderToString, renderToStaticMarkup } from "react-dom/server";
 import { CUE_TIME_FIELD, CueEditor, formatCueTime, parseCueTime, type CueState } from "../src/components/PlayerCues";
-import { BARS_FIELD, TransitionLength, parseBars } from "../src/components/transitions/TransitionLength";
+import { BARS_FIELD, DurationPicker, parseBars } from "../src/components/transitions/TransitionLength";
 import { dragValue, draftOutcome, keyStep } from "../src/components/ui/ScrubField";
 import { CONTROL_COPY } from "../src/lib/transitions/copy";
 import { BAR_STEPS } from "../src/lib/transitions/dualWaveform";
@@ -18,7 +18,7 @@ const noop = () => {};
 
 describe("the transition editor's length", () => {
   const render = (bars: number) => renderToStaticMarkup(
-    <TransitionLength bars={bars} onBars={noop} onNudgeWindow={noop} onNudgeIn={noop} tempoMatch onTempoMatch={noop} rateText="—" />,
+    <DurationPicker bars={bars} onBars={noop} />,
   );
 
   test("one field from 1 to 32 bars, read as «5 bars», in place of the list", () => {

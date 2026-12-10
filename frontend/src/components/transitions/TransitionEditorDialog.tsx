@@ -1,14 +1,15 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useReducer, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { api } from "../../lib/api";
 import { barSeconds, buildBeatGrid, snapToBar, timeAfterBars, useBeatGridDto, type BeatGrid } from "../../lib/beatGrid";
 import { shownKey, uncertainKey } from "../../lib/camelot";
 import { cn } from "../../lib/cn";
-import { Pause, Play, RotateCcw, X } from "../../lib/icons";
+import { Blend, Pause, Pencil, Play, RotateCcw, Save, Trash2, TriangleAlert, X } from "../../lib/icons";
 import { deckTransportOf } from "../../lib/mix/deckTransport";
 import { getMixSession, stopMixSession, subscribeMix } from "../../lib/mix/mixSession";
 import { createSecondPress, shouldRequireSecondPress, startTransitionPreview } from "../../lib/mix/mixStart";
 import { getMixer } from "../../lib/mixer";
+import { noteWindowOpen } from "../../lib/openWindows";
 import { playbackContext, unlockPlaybackAudio } from "../../lib/playbackAudio";
 import { usePlayer } from "../../lib/player";
 import { usePref } from "../../lib/prefs";
@@ -18,7 +19,8 @@ import { useDownbeat } from "../../lib/trackDownbeat";
 import { useTrackStructure } from "../../lib/trackStructureStore";
 import { CONTROL_COPY, EDITOR_COPY, MIX_COPY, STRUCTURE_COPY, flagChips, stretchChip, structureHint } from "../../lib/transitions/copy";
 import { sampleCurves } from "../../lib/transitions/curves";
-import { nudgeInLane, snapWindow, stepBeat, windowAudioS, VIEW_MAX_BARS, type LaneSpec, type WindowState } from "../../lib/transitions/dualWaveform";
+import { LANES_HEIGHT, nudgeInLane, snapWindow, STAGE_HEIGHT, stepBeat, windowAudioS, VIEW_MAX_BARS, type LaneSpec, type WindowState } from "../../lib/transitions/dualWaveform";
+import { EDITOR_HEIGHT_CSS, EDITOR_TOP, OVERVIEW_HEIGHT, PLAY_ROW_HEIGHT } from "../../lib/transitions/editorLayout";
 import { draftTransition, editorReducer, initEditor, isDirty, savePayload } from "../../lib/transitions/editorState";
 import { transitionFlags } from "../../lib/transitions/flags";
 import { isMixable } from "../../lib/transitions/mixable";
@@ -30,12 +32,13 @@ import { Artwork } from "../ui/Artwork";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
 import { KeyBadge } from "../ui/KeyBadge";
-import { TransitionLength, formatRate } from "./TransitionLength";
-import { TransitionOverview } from "./TransitionOverview";
+import { Kbd } from "../ui/KeyboardHint";
+import { DurationPicker, EntryNudges, TempoMatch, TransitionWarnings, WindowNudges, ZoomControls, formatRate } from "./TransitionLength";
+import { TAG_SHARE, TransitionOverview, overviewTagDims } from "./TransitionOverview";
 import { TransitionParams } from "./TransitionParams";
 import { TransitionPresets } from "./TransitionPresets";
 import { TransitionStructureTiming } from "./TransitionStructureTiming";
-import { TransitionWaveform } from "./TransitionWaveform";
+import { StageStrip, TransitionWaveform } from "./TransitionWaveform";
 
 export interface TransitionEditorDialogProps {
   open: boolean;
@@ -63,25 +66,53 @@ function useLaneData(track: Track) {
   return { grid, cues, bpm, duration: track.duration ?? 0, structure: useTrackStructure(track.id) };
 }
 
-function LaneHeader({ label, track, bpm, tone }: { label: string; track: Track; bpm: number | null; tone: "out" | "in" }) {
+/** A track's tag, drawn over its end of the overview: cover, «ΕΞΟΔΟΣ» / «ΕΙΣΟΔΟΣ», key, BPM, then title and artist. */
+function LaneTag({ label, track, bpm, tone }: { label: string; track: Track; bpm: number | null; tone: "out" | "in" }) {
   return (
-    <div className="flex min-w-0 items-center gap-2.5">
-      <Artwork seed={track.id} revision={track.modified_time} className="size-8 shrink-0 rounded-md" />
-      <div className="min-w-0 flex-1">
-        <div className={cn("text-legend font-semibold uppercase tracking-wider", tone === "out" ? "text-cm-faint" : "text-cm-cyan/80")}>{label}</div>
-        <div className="truncate text-ui leading-snug">
+    <div className="flex h-10 min-w-0 items-center gap-2 overflow-hidden rounded-md bg-cm-panel/90 py-1 pr-2 pl-1 shadow-sm ring-1 ring-cm-border">
+      <Artwork seed={track.id} revision={track.modified_time} className="size-8 shrink-0 rounded @max-[640px]/ov:hidden" />
+      <div className="min-w-0">
+        <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
+          <span className={cn("text-legend font-semibold uppercase tracking-wider", tone === "out" ? "text-cm-faint" : "text-cm-cyan/80")}>{label}</span>
+          <KeyBadge keyText={shownKey(track)} uncertain={uncertainKey(track)} />
+          <span className="shrink-0 font-mono text-2xs tabular-nums text-cm-muted @max-[520px]/ov:hidden">{bpm != null ? `${bpm.toFixed(1)} BPM` : "— BPM"}</span>
+        </div>
+        <div className="truncate text-xs">
           <span className="font-medium text-cm-text">{trackName(track)}</span>
           {track.artist && <span className="text-cm-muted"> • {track.artist}</span>}
         </div>
       </div>
-      <KeyBadge keyText={shownKey(track)} uncertain={uncertainKey(track)} />
-      <span className="shrink-0 font-mono text-xs tabular-nums text-cm-muted">{bpm != null ? `${bpm.toFixed(1)} BPM` : "— BPM"}</span>
+    </div>
+  );
+}
+
+/** Where a tag stands: at its end of the overview, at most `TAG_SHARE` of its width. It never takes the pointer, so a
+ *  press on it reaches the overview, and it turns faint over the view rectangle or the window's band. */
+function OverviewTag({ side, dim, children }: { side: "out" | "in"; dim: boolean; children: ReactNode }) {
+  return (
+    <div className={cn("pointer-events-none absolute inset-y-1 flex items-center transition-opacity duration-150", side === "out" ? "left-1" : "right-1", dim && "opacity-30")}
+      style={{ maxWidth: `${TAG_SHARE * 100}%` }}>
+      {children}
+    </div>
+  );
+}
+
+/** The stage while it has no lanes (loading, no beatgrid, «Χωρίς μετάβαση»): the same dark screen at the same height,
+ *  the reason in the lanes' place and «Διάρκεια» in the strip, so nothing in the editor moves when the lanes arrive. */
+function StagePlaceholder({ text, center }: { text: string; center: ReactNode }) {
+  return (
+    <div data-theme="dark" data-transition-stage className="@container/stage relative shrink-0 select-none overflow-hidden rounded-lg bg-black/80 text-cm-text ring-1 ring-white/10 dark:bg-black/40"
+      style={{ height: STAGE_HEIGHT }}>
+      <div className="absolute inset-x-0 top-0 grid place-items-center px-6 text-center text-sm text-cm-muted" style={{ height: LANES_HEIGHT }}>{text}</div>
+      <StageStrip center={center} />
     </div>
   );
 }
 
 /**
- * «Επεξεργασία μετάβασης»: one pair's transition, edited on a near-full-screen sheet. The draft lives in
+ * «Επεξεργασία μετάβασης»: one pair's transition, edited in a window of a fixed height (`EDITOR_HEIGHT`, 552 px; the
+ * owner, 2026-12-10): the presets, selects and switches in a left column, the overview, the preview button and the
+ * stage (two lanes of a fixed height with their controls drawn over them) on the right. The draft lives in
  * `editorReducer`; the window is the saved anchors or, until the user moves it, the planner's own choice. Preview plays
  * the unsaved draft on the decks through a preview mix session.
  */
@@ -96,6 +127,11 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
   const [saving, setSaving] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  /** Where the focus was when the unsaved-changes card opened: «Συνέχεια επεξεργασίας» brings it back there. */
+  const returnFocus = useRef<HTMLElement | null>(null);
+  /** The length an edge drag of the window would give, while it runs (the «Διάρκεια» field follows it). */
+  const [liveBars, setLiveBars] = useState<number | null>(null);
   const drawRef = useRef<(() => void) | null>(null);
 
   const out = useLaneData(from.track);
@@ -210,8 +246,20 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
       setSaving(false);
     }
   };
-  const requestClose = () => { if (dirty) setConfirmClose(true); else onClose(); };
+  const requestClose = () => {
+    if (!dirty) { onClose(); return; }
+    const at = document.activeElement;
+    returnFocus.current = at instanceof HTMLElement && contentRef.current?.contains(at) ? at : null;
+    setConfirmClose(true);
+  };
+  const keepEditing = () => {
+    setConfirmClose(false);
+    requestAnimationFrame(() => (returnFocus.current?.isConnected ? returnFocus.current : closeRef.current)?.focus());
+  };
   useEffect(() => { if (!dirty) setConfirmClose(false); }, [dirty]);
+
+  // Toasts stand in the window's corner while the editor is open (it is reported as an app window), never over it.
+  useEffect(() => { noteWindowOpen("transition", open); return () => noteWindowOpen("transition", false); }, [open]);
 
   // ---- preview ------------------------------------------------------------------------------------------------
   const player = usePlayer();
@@ -263,6 +311,7 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
   }, [from.track.id]);
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (confirmClose) return;
     if (e.key !== " " || e.repeat || e.defaultPrevented) return;
     if (e.target instanceof Element && e.target.closest(OWNS_SPACE)) return;
     e.preventDefault();
@@ -276,7 +325,12 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
   };
 
   const description = `${trackName(from.track)} → ${trackName(to.track)}`;
+  const confirmTitle = useId();
+  const confirmText = useId();
   const notice = !mixable ? EDITOR_COPY.unmixable : cut ? EDITOR_COPY.cutNotice : !grids ? EDITOR_COPY.noGrid : null;
+
+  const duration = <DurationPicker bars={liveBars ?? bars} onBars={setBars} />;
+  const dims = lanes ? overviewTagDims(lanes.out, lanes.in, { outStartS, bars }, view) : { out: false, in: false };
 
   return (
     <Dialog open={open} onOpenChange={next => { if (!next) requestClose(); }}>
@@ -285,135 +339,152 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
         showCloseButton={false}
         onOpenAutoFocus={focusPresets}
         onKeyDown={onKeyDown}
+        onEscapeKeyDown={e => { if (confirmClose) { e.preventDefault(); keepEditing(); } }}
+        // A toast over the editor is closed or acted on, never a press outside it: without this a press on a toast (a
+        // swipe to dismiss it, a misclick) would close a clean editor or raise the unsaved-changes card.
+        onInteractOutside={e => { const at = e.target; if (at instanceof Element && at.closest("[data-sonner-toaster]")) e.preventDefault(); }}
+        style={{ top: EDITOR_TOP, height: EDITOR_HEIGHT_CSS }}
         className={cn(
-          // Viewport minus a 1 rem gutter and the native titlebar: insets, never a fixed height.
-          "top-[calc(var(--cm-titlebar-height)+1rem)] right-4 bottom-4 left-4 flex w-auto max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-none",
+          // A fixed height (editorLayout.ts), full width less a 1 rem gutter: the lanes never change size with the window.
+          "right-4 left-4 flex w-auto max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-none",
           // Reduced motion: the sheet only fades.
           "motion-reduce:data-[state=open]:zoom-in-100 motion-reduce:data-[state=closed]:zoom-out-100",
         )}
       >
-        <header className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-black/10 px-4 py-2.5 dark:border-white/10">
-          <div className="flex min-w-0 items-center gap-2">
-            <DialogTitle className="truncate text-base leading-normal font-semibold tracking-tight">{MIX_COPY.editorTitle}</DialogTitle>
-          </div>
-          <DialogDescription className="sr-only">{description}</DialogDescription>
-          <div className="ml-auto flex items-center gap-2">
-            {confirmClose ? (
-              <div role="alert" className="flex items-center gap-2">
-                <span className="text-xs font-medium text-cm-amber">{MIX_COPY.unsaved}</span>
-                <Button size="sm" autoFocus disabled={saving} onClick={async () => { if (await save()) onClose(); }}>
-                  {saving ? EDITOR_COPY.saving : MIX_COPY.save}
+        <div inert={confirmClose} className={cn("flex min-h-0 flex-1 flex-col motion-safe:transition-opacity motion-safe:duration-150", confirmClose && "opacity-35")}>
+          <header className="flex h-12 shrink-0 items-center gap-3 border-b border-black/10 px-4 dark:border-white/10">
+            <DialogTitle className="flex min-w-0 items-center gap-2 text-base leading-normal font-semibold tracking-tight">
+              <Blend aria-hidden="true" className="size-4.5 shrink-0 text-cm-muted" />
+              <span className="truncate">{MIX_COPY.editorTitle}</span>
+            </DialogTitle>
+            <DialogDescription className="sr-only">{description}</DialogDescription>
+            <div className="ml-auto flex items-center gap-2">
+              {state.row.persisted && (
+                <Button size="sm" variant="ghost" disabled={saving} onClick={() => { void resetToAuto(); }} className="text-cm-muted">
+                  <RotateCcw aria-hidden="true" />{MIX_COPY.resetAuto}
                 </Button>
-                <Button size="sm" variant="outline" disabled={saving} onClick={onClose}>{MIX_COPY.discard}</Button>
-              </div>
-            ) : (
-              <>
-                {state.row.persisted && (
-                  <Button size="sm" variant="ghost" disabled={saving} onClick={() => { void resetToAuto(); }} className="text-cm-muted">
-                    <RotateCcw aria-hidden="true" />{MIX_COPY.resetAuto}
-                  </Button>
-                )}
-                <Button size="sm" disabled={!dirty || saving} onClick={() => { void save(); }} className="min-w-28 active:scale-[0.97] motion-reduce:active:scale-100 disabled:opacity-40 disabled:saturate-0">
-                  {saving ? EDITOR_COPY.saving : MIX_COPY.save}
-                </Button>
-              </>
-            )}
-            <Button size="icon" variant="ghost" aria-label={MIX_COPY.close} title={MIX_COPY.close} onClick={requestClose}>
-              <X aria-hidden="true" />
-            </Button>
-          </div>
-        </header>
-
-        {/* Body: the waveform takes the free height; on short or narrow windows the body scrolls instead of overflowing. */}
-        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto py-3">
-          {lanes && (
-            <div className="shrink-0 px-4">
-              <TransitionOverview out={lanes.out} in={lanes.in} window={{ outStartS, bars }} view={view} onViewChange={setCenter} />
+              )}
+              <Button size="sm" disabled={!dirty || saving} onClick={() => { void save(); }} className="min-w-28 active:scale-[0.97] motion-reduce:active:scale-100 disabled:opacity-40 disabled:saturate-0">
+                <Save aria-hidden="true" />{saving ? EDITOR_COPY.saving : MIX_COPY.save}
+              </Button>
+              <Button ref={closeRef} size="icon" variant="ghost" aria-label={MIX_COPY.close} title={MIX_COPY.close} onClick={requestClose}>
+                <X aria-hidden="true" />
+              </Button>
             </div>
-          )}
-          <div className="grid shrink-0 grid-cols-1 gap-x-6 gap-y-2 px-4 md:grid-cols-2">
-            <LaneHeader label={EDITOR_COPY.outgoing} track={from.track} bpm={out.bpm} tone="out" />
-            <LaneHeader label={EDITOR_COPY.incoming} track={to.track} bpm={inn.bpm} tone="in" />
-          </div>
-          <div className="flex min-h-40 flex-1 flex-col px-4">
-            {lanes && !cut ? (
-              <TransitionWaveform
-                className="flex-1"
-                out={lanes.out}
-                in={lanes.in}
-                window={{ outStartS, bars }}
-                view={view}
-                curves={curves}
-                loopBeats={p.loop_beats}
-                playhead={playhead}
-                drawRef={drawRef}
-                onWindowChange={next => { ensureAnchors(); dispatch({ type: "window", ...next }); }}
-                onViewChange={setCenter}
-                onZoomChange={setZoom}
+          </header>
+
+          {/* Body: two columns of fixed heights; only a window shorter than the editor makes it scroll. */}
+          <div className="grid min-h-0 flex-1 grid-cols-[304px_minmax(0,1fr)] gap-4 overflow-y-auto px-4 py-3">
+            <div data-editor-params className="flex min-h-0 min-w-0 flex-col gap-4">
+              <TransitionPresets
+                value={p.preset}
+                autoLocked={!state.auto}
+                onChange={preset => {
+                  if (preset === "auto" && !state.auto) toast(CONTROL_COPY.autoLocked);
+                  else dispatch({ type: "preset", preset });
+                }}
               />
-            ) : (
-              <div className="grid flex-1 place-items-center rounded-lg bg-black/5 px-6 text-center text-sm text-cm-muted ring-1 ring-black/10 dark:bg-white/[0.03] dark:ring-white/10">
-                {notice ?? EDITOR_COPY.loading}
-              </div>
-            )}
-            {notice && lanes && !cut && <p className="mt-1.5 text-2xs text-cm-amber">{notice}</p>}
-          </div>
-          <div className="flex shrink-0 items-center justify-center gap-3">
-            <Button
-              size="icon-lg"
-              className="rounded-full active:scale-[0.96] motion-reduce:active:scale-100"
-              aria-label={previewing ? EDITOR_COPY.stopPreview : MIX_COPY.preview}
-              aria-keyshortcuts="Space"
-              title={`${previewing ? EDITOR_COPY.stopPreview : MIX_COPY.preview} (${EDITOR_COPY.previewHint})`}
-              disabled={!mixable && !previewing}
-              onClick={togglePreview}
-            >
-              {previewing ? <Pause aria-hidden="true" className="size-4" /> : <Play aria-hidden="true" className="ml-0.5 size-4" />}
-            </Button>
-          </div>
-          <div className="shrink-0 px-4">
-            <TransitionPresets
-              value={p.preset}
-              autoLocked={!state.auto}
-              onChange={preset => {
-                if (preset === "auto" && !state.auto) toast(CONTROL_COPY.autoLocked);
-                else dispatch({ type: "preset", preset });
-              }}
-            />
-          </div>
-          <div className="grid shrink-0 grid-cols-1 items-start gap-x-6 gap-y-4 px-4 md:grid-cols-[1fr_320px]">
-            <TransitionParams value={p} onChange={patch => dispatch({ type: "params", patch })} />
-            <div className="flex min-w-0 flex-col gap-2.5">
-              <fieldset disabled={cut} className="min-w-0 disabled:opacity-50">
-                <TransitionLength
-                  bars={bars}
-                  onBars={setBars}
-                  onNudgeWindow={(dir, unit) => {
-                    if (!grids) return;
-                    const t = unit === "bar" ? timeAfterBars(grids.out, outStartS, dir) : stepBeat(grids.out, outStartS, dir);
-                    commitWindow({ outStartS: t, bars, inStartS }, unit);
-                  }}
-                  onNudgeIn={dir => {
-                    if (grids) commitWindow({ outStartS, bars, inStartS: nudgeInLane(grids.in, inStartS, dir) }, "beat");
-                  }}
-                  tempoMatch={p.tempo_match}
-                  onTempoMatch={on => dispatch({ type: "tempoMatch", on })}
-                  rateText={formatRate(p.tempo_match ? rateIn : 1)}
-                  stretch={grids && stretchChip(tempoDeviation(60 / beatOf(grids.out, outStartS), 60 / beatOf(grids.in, inStartS)), p)}
-                  flags={grids && !cut ? flagChips(transitionFlags({ grid: grids.out, structure: out.structure }, { grid: grids.in, structure: inn.structure },
-                    dj ? { ...from.track, melody: from.profile?.melody } : from.track,
-                    dj ? { ...to.track, melody: to.profile?.melody } : to.track, p, { outStartS, inStartS, bars, rateIn })) : undefined}
+              <TransitionParams value={p} onChange={patch => dispatch({ type: "params", patch })} />
+              <div className="mt-auto flex flex-col gap-2">
+                <TempoMatch on={p.tempo_match} disabled={cut} onChange={on => dispatch({ type: "tempoMatch", on })} rateText={formatRate(p.tempo_match ? rateIn : 1)} />
+                {/* A global switch: it stays usable on a «Χωρίς μετάβαση» pair. */}
+                <TransitionStructureTiming
+                  on={timing}
+                  onChange={on => { setTiming(on); setViewState(null); }}
+                  hint={timing && !cut && resolved ? structureHint(resolved.reasons, p.out_anchor_s != null && p.in_anchor_s != null) : null}
                 />
-              </fieldset>
-              {/* Outside the fieldset: a global switch stays usable on a «Χωρίς μετάβαση» pair. */}
-              <TransitionStructureTiming
-                on={timing}
-                onChange={on => { setTiming(on); setViewState(null); }}
-                hint={timing && !cut && resolved ? structureHint(resolved.reasons, p.out_anchor_s != null && p.in_anchor_s != null) : null}
-              />
+              </div>
+            </div>
+
+            <div className="flex min-w-0 flex-col">
+              <div className="@container/ov relative shrink-0" style={{ height: OVERVIEW_HEIGHT }}>
+                {lanes
+                  ? <TransitionOverview out={lanes.out} in={lanes.in} window={{ outStartS, bars }} view={view} onViewChange={setCenter} />
+                  : <div className="absolute inset-0 rounded-md bg-cm-line/5" />}
+                <OverviewTag side="out" dim={dims.out}><LaneTag label={EDITOR_COPY.outgoing} track={from.track} bpm={out.bpm} tone="out" /></OverviewTag>
+                <OverviewTag side="in" dim={dims.in}><LaneTag label={EDITOR_COPY.incoming} track={to.track} bpm={inn.bpm} tone="in" /></OverviewTag>
+              </div>
+              <div data-play-row className="flex shrink-0 items-center justify-center" style={{ height: PLAY_ROW_HEIGHT }}>
+                <Button
+                  size="icon"
+                  className="rounded-full active:scale-[0.96] motion-reduce:active:scale-100"
+                  aria-label={previewing ? EDITOR_COPY.stopPreview : MIX_COPY.preview}
+                  aria-keyshortcuts="Space"
+                  title={`${previewing ? EDITOR_COPY.stopPreview : MIX_COPY.preview} (${EDITOR_COPY.previewHint})`}
+                  disabled={!mixable && !previewing}
+                  onClick={togglePreview}
+                >
+                  {previewing ? <Pause aria-hidden="true" className="size-4" /> : <Play aria-hidden="true" className="ml-0.5 size-4" />}
+                </Button>
+              </div>
+              {lanes && !cut ? (
+                <TransitionWaveform
+                  out={lanes.out}
+                  in={lanes.in}
+                  window={{ outStartS, bars }}
+                  view={view}
+                  curves={curves}
+                  loopBeats={p.loop_beats}
+                  playhead={playhead}
+                  drawRef={drawRef}
+                  onWindowChange={next => { ensureAnchors(); dispatch({ type: "window", ...next }); }}
+                  onViewChange={setCenter}
+                  onZoomChange={setZoom}
+                  onLiveBars={setLiveBars}
+                  slots={{
+                    outCorner: <WindowNudges onNudge={(dir, unit) => {
+                      if (!grids) return;
+                      const t = unit === "bar" ? timeAfterBars(grids.out, outStartS, dir) : stepBeat(grids.out, outStartS, dir);
+                      commitWindow({ outStartS: t, bars, inStartS }, unit);
+                    }} />,
+                    inCorner: <EntryNudges onNudge={dir => {
+                      if (grids) commitWindow({ outStartS, bars, inStartS: nudgeInLane(grids.in, inStartS, dir) }, "beat");
+                    }} />,
+                    stripStart: <TransitionWarnings
+                      unmixable={!mixable}
+                      stretch={grids && stretchChip(tempoDeviation(60 / beatOf(grids.out, outStartS), 60 / beatOf(grids.in, inStartS)), p)}
+                      flags={grids && !cut ? flagChips(transitionFlags({ grid: grids.out, structure: out.structure }, { grid: grids.in, structure: inn.structure },
+                        dj ? { ...from.track, melody: from.profile?.melody } : from.track,
+                        dj ? { ...to.track, melody: to.profile?.melody } : to.track, p, { outStartS, inStartS, bars, rateIn })) : undefined}
+                    />,
+                    inStart: <ZoomControls bars={view.bars} onZoom={setZoom} onReset={() => setViewState(null)} canReset={viewState !== null} />,
+                    stripCenter: duration,
+                  }}
+                />
+              ) : (
+                <StagePlaceholder text={notice ?? EDITOR_COPY.loading} center={cut ? null : duration} />
+              )}
             </div>
           </div>
         </div>
+
+        {confirmClose && (
+          <div className="absolute inset-0 z-20 grid place-items-center p-4">
+            <div role="alertdialog" aria-labelledby={confirmTitle} aria-describedby={confirmText}
+              className="w-full max-w-xl rounded-xl border border-cm-amber/35 bg-cm-panel-2 p-5 shadow-cm-3">
+              <div className="flex items-start gap-3">
+                <div className="grid size-9 shrink-0 place-items-center rounded-full bg-cm-amber/15 text-cm-amber">
+                  <TriangleAlert aria-hidden="true" className="size-5" />
+                </div>
+                <div className="min-w-0 pt-0.5">
+                  <h3 id={confirmTitle} className="text-base font-semibold text-cm-text">{MIX_COPY.unsaved}</h3>
+                  <p id={confirmText} className="mt-1 text-ui text-cm-muted">{MIX_COPY.unsavedText}</p>
+                </div>
+              </div>
+              <div className="mt-5 flex flex-wrap items-center gap-2">
+                <Button variant="destructive" disabled={saving} onClick={onClose} className="mr-auto">
+                  <Trash2 aria-hidden="true" />{MIX_COPY.discard}
+                </Button>
+                <Button variant="outline" disabled={saving} onClick={keepEditing}>
+                  <Pencil aria-hidden="true" />{MIX_COPY.keepEditing}<Kbd>Esc</Kbd>
+                </Button>
+                <Button autoFocus disabled={saving} onClick={async () => { if (await save()) onClose(); }}>
+                  <Save aria-hidden="true" />{saving ? EDITOR_COPY.saving : MIX_COPY.save}
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );
