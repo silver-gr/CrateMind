@@ -25,6 +25,15 @@ interface Bus {
   meter: Meter | null;
   /** «Οπτικά»'s read-only spectrum tap on `out` (openMasterSpectrum); null while the mode is closed. */
   spectrum: Spectrum | null;
+  /** «Οπτικά»'s read-only waveform tap on `out` for the MilkDrop scene (openMasterWave); null while it does not show. */
+  wave: Wave | null;
+}
+
+interface Wave {
+  splitter: ChannelSplitterNode;
+  left: AnalyserNode;
+  right: AnalyserNode;
+  users: number;
 }
 
 interface Spectrum {
@@ -51,7 +60,7 @@ function busFor(ctx: BaseAudioContext): Bus {
   let bus = buses.get(ctx);
   if (!bus) {
     bus = { input: ctx.createGain(), output: ctx.createGain(), insert: null, limiter: null, taps: new Set(), dips: 0, decks: {},
-      deckDips: 0, sink: null, meter: null, spectrum: null };
+      deckDips: 0, sink: null, meter: null, spectrum: null, wave: null };
     bus.input.connect(bus.output);
     bus.output.connect(ctx.destination);
     buses.set(ctx, bus);
@@ -331,6 +340,59 @@ export function openMasterSpectrum(ctx: BaseAudioContext): MasterSpectrum | null
       if (--spectrum.users > 0) return;
       try { bus.output.disconnect(spectrum.analyser); } catch { /* already gone */ }
       if (bus.spectrum === spectrum) bus.spectrum = null;
+    },
+  };
+}
+
+/** The waveform tap's frames per read: Butterchurn's `fftSize` (512 samples × 2), the length of the arrays it copies. */
+export const WAVE_FRAMES = 1024;
+
+export interface MasterWave {
+  /** The time-domain bytes of `out`'s left and right channels (getByteTimeDomainData, 128 = silence), into `left` and
+   *  `right` (WAVE_FRAMES long); false while there is nothing to read (the decks feed the VST3 host's tap, or the context
+   *  is not running), and then both arrays are left as they were. */
+  read(left: Uint8Array<ArrayBuffer>, right: Uint8Array<ArrayBuffer>): boolean;
+  close(): void;
+}
+
+/**
+ * A read-only waveform of what the speakers hear, for «Οπτικά»'s MilkDrop scene (components/visuals/MilkDropScene.tsx); null
+ * while there is no bus (it never builds one). One channel splitter hangs off `out` like a tap, with an analyser on each of its
+ * two outputs, connected onward to nothing, so the audio path never changes; rewire and setDeckSink leave `out`'s edges to it
+ * alone. It exists only while a waveform is open, and the last close takes it off.
+ */
+export function openMasterWave(ctx: BaseAudioContext): MasterWave | null {
+  const bus = buses.get(ctx);
+  if (!bus) return null;
+  if (!bus.wave) {
+    const splitter = ctx.createChannelSplitter(2);
+    const [left, right] = [0, 1].map(() => {
+      const node = ctx.createAnalyser();
+      node.fftSize = WAVE_FRAMES;
+      return node;
+    });
+    bus.output.connect(splitter);
+    splitter.connect(left, 0);
+    splitter.connect(right, 1);
+    bus.wave = { splitter, left, right, users: 0 };
+  }
+  const wave = bus.wave;
+  wave.users++;
+  let open = true;
+  return {
+    read(left, right) {
+      if (!open || bus.sink !== null || ctx.state !== "running") return false;
+      wave.left.getByteTimeDomainData(left);
+      wave.right.getByteTimeDomainData(right);
+      return true;
+    },
+    close() {
+      if (!open) return;
+      open = false;
+      if (--wave.users > 0) return;
+      try { bus.output.disconnect(wave.splitter); } catch { /* already gone */ }
+      wave.splitter.disconnect();
+      if (bus.wave === wave) bus.wave = null;
     },
   };
 }

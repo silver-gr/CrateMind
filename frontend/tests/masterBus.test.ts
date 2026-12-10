@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, jest, test } from "bun:test";
-import { addMasterTap, deckInput, masterInput, openMasterMeter, openMasterSpectrum, removeMasterTap, setDeckSink, setMasterInsert, SPECTRUM_FFT, withMasterDip } from "../src/lib/audio/masterBus";
-import { createBusListener } from "../src/lib/visualsAudio";
+import { addMasterTap, deckInput, masterInput, openMasterMeter, openMasterSpectrum, openMasterWave, removeMasterTap, setDeckSink, setMasterInsert, SPECTRUM_FFT, WAVE_FRAMES, withMasterDip } from "../src/lib/audio/masterBus";
+import { createBusListener, createWaveListener, setVisualsWave } from "../src/lib/visualsAudio";
 
 class Parameter {
   value = 1;
@@ -12,12 +12,15 @@ class Node {
   connections: unknown[] = [];
   /** The input index of each edge, beside `connections`. */
   inputs: number[] = [];
+  /** The output index of each edge (connect's second argument), beside `connections`. */
+  outputs: number[] = [];
   gain = new Parameter();
-  connect(node: unknown, _output = 0, input = 0) { this.connections.push(node); this.inputs.push(input); return node; }
+  connect(node: unknown, output = 0, input = 0) { this.connections.push(node); this.outputs.push(output); this.inputs.push(input); return node; }
   disconnect(node?: unknown) {
-    if (node === undefined) { this.connections = []; this.inputs = []; return; }
+    if (node === undefined) { this.connections = []; this.inputs = []; this.outputs = []; return; }
     if (!this.connections.includes(node)) throw new Error("InvalidAccessError");
     this.inputs = this.inputs.filter((_, i) => this.connections[i] !== node);
+    this.outputs = this.outputs.filter((_, i) => this.connections[i] !== node);
     this.connections = this.connections.filter(other => other !== node);
   }
 }
@@ -30,7 +33,8 @@ class Context {
   createGain() { const node = new Node(); this.gains.push(node); return node; }
   analysers: Analyser[] = [];
   createAnalyser() { const node = new Analyser(); this.analysers.push(node); return node; }
-  createChannelSplitter() { return new Node(); }
+  splitters: Node[] = [];
+  createChannelSplitter() { const node = new Node(); this.splitters.push(node); return node; }
 }
 /** Reports `peak` as its loudest sample. */
 class Analyser extends Node {
@@ -39,6 +43,9 @@ class Analyser extends Node {
   getFloatTimeDomainData(buf: Float32Array) { buf.fill(0); buf[1] = -this.peak; }
   smoothingTimeConstant = 0.8;
   getFloatFrequencyData(buf: Float32Array) { buf.fill(-30); }
+  /** The byte every time-domain read fills. */
+  byte = 128;
+  getByteTimeDomainData(buf: Uint8Array) { buf.fill(this.byte); }
 }
 
 function bus(state = "running") {
@@ -477,4 +484,88 @@ test("the visuals' listener: opening the mode connects nothing until a frame rea
   again.read(2000);
   again.close();
   expect(output.connections).toEqual([context.destination]);
+});
+
+test("«Οπτικά»'s waveform: none without a bus, one splitter and two analysers off out (onward to nothing), gone with the last close", () => {
+  const empty = new Context();
+  expect(openMasterWave(empty as unknown as BaseAudioContext)).toBeNull();
+  expect(empty.splitters).toEqual([]);
+  expect(empty.analysers).toEqual([]);
+  const { context, ctx, input, output } = bus();
+  const first = openMasterWave(ctx)!;
+  const second = openMasterWave(ctx)!;
+  expect(context.splitters.length).toBe(1);
+  expect(context.analysers.length).toBe(2);
+  const [splitter] = context.splitters;
+  const [left, right] = context.analysers;
+  expect(left.fftSize).toBe(WAVE_FRAMES);
+  expect(right.fftSize).toBe(WAVE_FRAMES);
+  expect(splitter.connections).toEqual([left, right]);
+  expect(splitter.outputs).toEqual([0, 1]);
+  expect(left.connections).toEqual([]);
+  expect(right.connections).toEqual([]);
+  expect(input.connections).toEqual([output]); // the path is untouched
+  expect(output.connections).toEqual([context.destination, splitter]); // the destination edge kept
+  left.byte = 200;
+  right.byte = 60;
+  const l = new Uint8Array(WAVE_FRAMES), r = new Uint8Array(WAVE_FRAMES);
+  expect(first.read(l, r)).toBe(true);
+  expect([l[0], r[WAVE_FRAMES - 1]]).toEqual([200, 60]);
+  setMasterInsert(ctx, new Node() as unknown as AudioNode); // an insert leaves it on out
+  expect(output.connections).toContain(splitter);
+  setDeckSink(ctx, new Node() as unknown as AudioNode); // the decks go to the VST3 host: nothing to read
+  l.fill(1);
+  expect(second.read(l, r)).toBe(false);
+  expect(l[0]).toBe(1); // untouched
+  expect(output.connections).toEqual([splitter]);
+  setDeckSink(ctx, null);
+  setMasterInsert(ctx, null);
+  context.state = "suspended";
+  expect(first.read(l, r)).toBe(false);
+  context.state = "running";
+  first.close();
+  first.close();
+  expect(output.connections).toContain(splitter); // the other user still reads
+  expect(first.read(l, r)).toBe(false); // a closed one reads nothing
+  second.close();
+  expect(output.connections).toEqual([context.destination]);
+  expect(splitter.connections).toEqual([]);
+  expect(input.connections).toEqual([output]);
+});
+
+test("the waveform listener: silence without a bus, the tap on the first read, mono the rounded mean, a stand-in opens nothing", () => {
+  const none = createWaveListener(() => null);
+  const quiet = none.read(1);
+  expect(quiet.timeByteArray.length).toBe(WAVE_FRAMES);
+  expect([quiet.timeByteArray[0], quiet.timeByteArrayL[5], quiet.timeByteArrayR[9]]).toEqual([128, 128, 128]);
+  none.close();
+
+  const { context, ctx, output } = bus();
+  const listener = createWaveListener(() => openMasterWave(ctx));
+  expect(context.splitters).toEqual([]); // nothing before a frame reads
+  context.analysers.length = 0;
+  const frame = listener.read(1000);
+  const [left, right] = context.analysers;
+  expect(output.connections).toEqual([context.destination, context.splitters[0]]);
+  left.byte = 200;
+  right.byte = 61;
+  listener.read(1033);
+  expect([frame.timeByteArrayL[0], frame.timeByteArrayR[0], frame.timeByteArray[0]]).toEqual([200, 61, 131]); // (200 + 61 + 1) >> 1
+  context.state = "suspended";
+  expect(listener.read(1066).timeByteArray[0]).toBe(128); // nothing to hear: silence
+  context.state = "running";
+  listener.close();
+  expect(output.connections).toEqual([context.destination]);
+  expect(listener.read(1100).timeByteArrayL[0]).toBe(128);
+
+  // The harness's stand-in fills the frame and never opens the tap.
+  const fresh = bus();
+  setVisualsWave((_now, into) => { into.timeByteArray.fill(7); into.timeByteArrayL.fill(8); into.timeByteArrayR.fill(9); });
+  try {
+    const stand = createWaveListener(() => openMasterWave(fresh.ctx));
+    const got = stand.read(5);
+    expect([got.timeByteArray[0], got.timeByteArrayL[0], got.timeByteArrayR[0]]).toEqual([7, 8, 9]);
+    expect(fresh.context.splitters).toEqual([]);
+    stand.close();
+  } finally { setVisualsWave(null); }
 });

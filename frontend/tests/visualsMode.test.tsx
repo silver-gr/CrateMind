@@ -197,7 +197,7 @@ describe("the wiring (read from source)", () => {
     expect(src("components/layout/WindowControls.tsx")).toContain("data-window-controls");
     // Reduced motion: no intro, and a change of the system's setting starts the scene again.
     expect(mode).toContain("intro={!paused} paused={paused}");
-    expect(mode).toContain("<SceneBoundary key={`${scene}:${reduce}`}>");
+    expect(mode).toContain("<SceneBoundary key={`${scene}:${reduce}`}"); // onFail follows the key (MilkDrop)
   });
 
   test("the name's animation lasts TRACK_NAME_MS and rests under reduced motion", () => {
@@ -212,3 +212,61 @@ describe("the wiring (read from source)", () => {
     expect(src("components/layout/AppShell.tsx")).toContain("<VisualsMode />");
   });
 });
+
+describe("the MilkDrop scene", () => {
+  const mode = src("components/visuals/VisualsMode.tsx");
+
+  test("its panel shows only on that scene: the preset, «Φόρτωση…» while it loads, the buttons always enabled", () => {
+    expect(render()).not.toContain("data-visuals-milkdrop");
+    const ready = render({ scene: "milkdrop", milkdrop: { preset: "Geiss - Cauldron", state: "ready", auto: true } });
+    expect(ready).toContain("data-visuals-milkdrop=");
+    expect(ready).toContain("Geiss - Cauldron");
+    expect(ready).toContain('title="Geiss - Cauldron"');
+    expect(ready).toContain('aria-label="Προηγούμενο preset"');
+    expect(ready).toContain('aria-label="Επόμενο preset"');
+    expect(ready).toContain("Αυτόματη αλλαγή");
+    const loading = render({ scene: "milkdrop", milkdrop: { preset: null, state: "loading", auto: true } });
+    expect(loading).toContain("Φόρτωση…");
+    const panel = loading.slice(loading.indexOf("data-visuals-milkdrop="));
+    expect(panel.match(/aria-label="(Επόμενο|Προηγούμενο) preset"/g)?.length).toBe(2);
+    expect(panel.slice(0, panel.indexOf("Αυτόματη αλλαγή"))).not.toContain('disabled=""');
+  });
+
+  test("a failure hides the panel and says so in a live region outside the picture's hidden wrapper", () => {
+    const failed = render({ scene: "milkdrop", milkdrop: { preset: null, state: "failed", auto: true } });
+    expect(failed).not.toContain("data-visuals-milkdrop=");
+    expect(failed).toContain("Το MilkDrop δεν λειτουργεί εδώ. Διάλεξε άλλη σκηνή.");
+    const line = failed.indexOf("data-visuals-milkdrop-failed");
+    expect(failed.lastIndexOf('role="status"', line)).toBeGreaterThan(failed.indexOf("</div>")); // after the aria-hidden wrapper closes
+    expect(line).toBeLessThan(failed.indexOf("data-visuals-controls"));
+    // While it draws, the region is there and empty.
+    const ready = render({ scene: "milkdrop", milkdrop: { preset: "x", state: "ready", auto: true } });
+    expect(ready).toContain("data-visuals-milkdrop-failed");
+    expect(ready).not.toContain("Το MilkDrop δεν λειτουργεί");
+    expect(render()).not.toContain("data-visuals-milkdrop-failed");
+  });
+
+  test("«Αυτόματη αλλαγή» is disabled under reduced motion", () => {
+    const still = render({ scene: "milkdrop", reduce: true, milkdrop: { preset: "x", state: "ready", auto: true } });
+    const label = still.slice(still.indexOf("data-visuals-milkdrop="), still.indexOf("Αυτόματη αλλαγή"));
+    expect(label).toMatch(/role="switch"[^>]*disabled=""/);
+    const moving = render({ scene: "milkdrop", milkdrop: { preset: "x", state: "ready", auto: true } });
+    const movingLabel = moving.slice(moving.indexOf("data-visuals-milkdrop="), moving.indexOf("Αυτόματη αλλαγή"));
+    expect(movingLabel).not.toContain('disabled=""');
+  });
+
+  test("the scene, its preferences and its wiring", () => {
+    expect(isVisualsScene("milkdrop")).toBe(true);
+    expect(VISUALS_SCENES.at(-1)?.value).toBe("milkdrop");
+    expect(DEFAULT_VISUALS_SCENE).toBe("line-spiral");
+    expect(DEFAULT_PREFS.visualsMilkdropAuto).toBe(true);
+    expect(DEFAULT_PREFS.visualsMilkdropPreset).toBe("");
+    expect(mode).toContain('lazy(() => import("./MilkDropScene"))');
+    expect(mode).toContain('useWave(visible && !reduce && scene === "milkdrop")');
+    expect(mode).toContain("componentDidCatch");
+    expect(mode).toContain('data-visuals-fallback="renderer-error"');
+    expect(mode).toContain("setWave:");
+    expect(mode).toContain("openMasterWave(ctx)");
+  });
+});
+

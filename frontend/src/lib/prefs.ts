@@ -101,6 +101,8 @@ export interface Prefs {
   setClocks: SetClockPlan[]; // Set Builder «Ρολόι βραδιάς»: per set, its start time, slot end and mix overlap, newest first (lib/setClock.ts sanitises it)
   visualsScene: VisualsScene; // «Οπτικά»: the scene the full-window visuals show (lib/visuals.ts)
   visualsTrackNames: boolean; // «Οπτικά»: a new track's name shows for a few seconds over the visuals
+  visualsMilkdropAuto: boolean; // «Οπτικά»: the MilkDrop scene changes preset by itself every 30 s («Αυτόματη αλλαγή»)
+  visualsMilkdropPreset: string; // «Οπτικά»: the MilkDrop preset last picked by hand, shown first next time ("" none)
   purePlay: boolean; // «Καθαρή αναπαραγωγή στο 0%»: at rate exactly 1 the two-deck engine plays the decoded samples, not the stretcher (lib/audio/purePlay.ts)
   waveformSections: boolean; // «Χρώματα στα μέρη του track»: a coloured strip marks each measured part on the deck lanes and seek overviews (lib/sectionSpans.ts)
   waveformPlayhead: "center" | "third" | "quarter"; // «Θέση playhead»: where the playhead stands on the deck lanes (lib/deckScroll.ts playheadShare)
@@ -185,6 +187,8 @@ export const DEFAULT_PREFS: Prefs = {
   setClocks: [],
   visualsScene: "line-spiral",
   visualsTrackNames: true,
+  visualsMilkdropAuto: true,
+  visualsMilkdropPreset: "",
   purePlay: false,
   mixPointHelper: false,
   waveformSections: true,

@@ -3,7 +3,7 @@
 // opens it on its first read and closes it with the mode; it never builds a bus or an AudioContext, so a single deck that
 // plays natively stays off the bus (and the visuals then follow only the deck's beat).
 import type { AudioDrive } from "../components/backgrounds/audioDrive";
-import { SPECTRUM_FFT, type MasterSpectrum } from "./audio/masterBus";
+import { SPECTRUM_FFT, WAVE_FRAMES, type MasterSpectrum, type MasterWave } from "./audio/masterBus";
 
 /** The three bands in Hz: the kick and the bass line, the body (leads, pads, the snare), and the hats and air. */
 export const BANDS = { bass: [30, 140], mid: [140, 2500], high: [2500, 14000] } as const;
@@ -155,6 +155,72 @@ export function createBusListener(open: () => MasterSpectrum | null): VisualsLis
       closed = true;
       spectrum?.close();
       spectrum = null;
+    },
+  };
+}
+
+/** One frame of the waveform for the MilkDrop scene, as Butterchurn's `render({audioLevels})` takes it: the mono mix and the
+ *  two channels as time-domain bytes (128 = silence), each WAVE_FRAMES long. */
+export interface WaveFrame {
+  timeByteArray: Uint8Array;
+  timeByteArrayL: Uint8Array;
+  timeByteArrayR: Uint8Array;
+}
+
+/** A frame of silence. */
+export function silentWave(): WaveFrame {
+  return {
+    timeByteArray: new Uint8Array(WAVE_FRAMES).fill(128),
+    timeByteArrayL: new Uint8Array(WAVE_FRAMES).fill(128),
+    timeByteArrayR: new Uint8Array(WAVE_FRAMES).fill(128),
+  };
+}
+
+/** The waveform's source for the MilkDrop scene: `read` once a drawn frame (always a frame: silence while nothing can be
+ *  heard), `close` with the scene. */
+export interface WaveListener {
+  read(now: number): WaveFrame;
+  close(): void;
+}
+
+/** A stand-in for the bus's waveform, for the screenshot harness and tests (window.__cratemindVisuals.setWave in a dev
+ *  build): it fills the frame it is given. */
+let waveStand: ((now: number, into: WaveFrame) => void) | null = null;
+export function setVisualsWave(input: ((now: number, into: WaveFrame) => void) | null): void {
+  waveStand = input;
+}
+
+/**
+ * Listens to the master bus's waveform through `open` (VisualsMode: openMasterWave on the existing playback context, never a
+ * new one). The tap is opened on the first read that finds a bus, and closed by `close`. The frame's three arrays are its
+ * own and reused on every read.
+ */
+export function createWaveListener(open: () => MasterWave | null): WaveListener {
+  let wave: MasterWave | null = null;
+  let closed = false;
+  const frame = silentWave();
+  const silence = () => {
+    frame.timeByteArray.fill(128);
+    frame.timeByteArrayL.fill(128);
+    frame.timeByteArrayR.fill(128);
+    return frame;
+  };
+  return {
+    read(now) {
+      if (closed) return silence();
+      if (waveStand) { waveStand(now, frame); return frame; }
+      wave ??= open();
+      const left = frame.timeByteArrayL as Uint8Array<ArrayBuffer>;
+      const right = frame.timeByteArrayR as Uint8Array<ArrayBuffer>;
+      if (!wave || !wave.read(left, right)) return silence();
+      const mono = frame.timeByteArray;
+      for (let i = 0; i < mono.length; i++) mono[i] = (left[i] + right[i] + 1) >> 1;
+      return frame;
+    },
+    close() {
+      closed = true;
+      wave?.close();
+      wave = null;
     },
   };
 }
