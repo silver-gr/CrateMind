@@ -14,14 +14,13 @@ export const SET_EXPORTS = [
 export type SetExportFormat = typeof SET_EXPORTS[number]["fmt"];
 
 /**
- * One set's menu, bound to that set by the place: the Library «Sets» tab passes `open` and `active`,
- * the Set Builder passes `mix` and `markPlayed`. The Set Builder's «…» button shows the same list.
+ * One set's menu, bound to that set by the place: the Library's active set panel passes `open`, `markPlayed`,
+ * `gigPrep` and `prep`, the Set Builder adds `mix` and `improveOrder`. Each page's «…» button shows the same list.
  */
 export interface SetMenuActions {
   /** Export, copy and delete wait: no set loaded yet, or a change is saving. */
   busy?: boolean;
   open?(): void;
-  active?: { checked: boolean; toggle(): void };
   mix?: { running: boolean; disabled: boolean; toggle(): void };
   markPlayed?: { disabled: boolean; run(): void };
   /** «Βελτίωση σειράς…» (DJ profile, Set Builder): opens the proposal for a better order. */
@@ -42,10 +41,9 @@ export interface SetMenuActions {
 
 export function setMenuEntries(a: SetMenuActions): MenuEntry[] {
   const busy = !!a.busy;
-  const { open, active, mix, markPlayed, improveOrder, gigPrep, prep } = a;
+  const { open, mix, markPlayed, improveOrder, gigPrep, prep } = a;
   return tidy([
     open && { type: "item", icon: ListMusic, label: "Άνοιγμα στο Χτίσιμο set", onSelect: open },
-    active && { type: "check", label: "Ενεργό set", checked: active.checked, onSelect: active.toggle },
     mix && {
       type: "item", icon: mix.running ? X : Play, label: mix.running ? MIX_COPY.stopMix : MIX_COPY.playAsMix,
       disabled: mix.disabled, onSelect: mix.toggle,

@@ -2,6 +2,7 @@ import type { BackendCapabilities } from "./capabilities";
 import type { DesktopConfig, LibraryRoot } from "./desktopRuntime";
 import type { ExchangePreview, ExchangeExport } from "./libraryExchange";
 import type { SetStoryReading } from "./setStory";
+import { announceSetChanged } from "./setChanges";
 import type { AutomixPlan } from "./automix";
 import { reorderQuery, type OrderProposal, type ReorderOptions } from "./setReorder";
 import type { DjStats } from "./djStats";
@@ -498,18 +499,20 @@ export const api = {
   setSummaries: () => req<SetSummary[]>("/sets/summary"),
   renameSet: (id: number, title: string) =>
     req<DJSet>(`/sets/${id}`, { method: "POST", body: JSON.stringify({ title }) }),
+  // The three row writes announce SET_CHANGED once they went through (the Library's active set panel reloads).
   addSetTrack: (setId: number, trackId: number) =>
     req<unknown>(`/sets/${setId}/tracks`, {
       method: "POST",
       body: JSON.stringify({ track_id: trackId }),
-    }),
+    }).then(result => { announceSetChanged(setId); return result; }),
   reorderSet: (setId: number, ordered_track_ids: number[], ordered_positions?: number[]) =>
     req<unknown>(`/sets/${setId}/tracks/reorder`, {
       method: "PATCH",
       body: JSON.stringify({ ordered_track_ids, ordered_positions }),
-    }),
+    }).then(result => { announceSetChanged(setId); return result; }),
   removeSetTrack: (setId: number, trackId: number, position: number) =>
-    req<unknown>(`/sets/${setId}/tracks/${trackId}?position=${position}`, { method: "DELETE" }),
+    req<unknown>(`/sets/${setId}/tracks/${trackId}?position=${position}`, { method: "DELETE" })
+      .then(result => { announceSetChanged(setId); return result; }),
   setAnalysis: (setId: number) => req<SetAnalysis>(`/sets/${setId}/analysis`),
   /** «Βελτίωση σειράς»: a better order for the set (read-only; the set is not changed). */
   orderProposal: (setId: number, options: ReorderOptions, signal?: AbortSignal) =>

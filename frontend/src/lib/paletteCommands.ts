@@ -248,9 +248,9 @@ export interface PaletteWorld {
   lastPlaying: DeckId | null;
   /** The track open in the Library's inspector, with its profile (lib/openTrack.ts). */
   openTrack: Track | null;
-  /** The set «επόμενο από το set» reads: the Library's «Ενεργό set», else the set opened last in «Χτίσιμο set».
-   *  «Προσθήκη στο set» writes only to the active one, as Shift + pad 6 does. */
-  set: { id: number; title: string | null; from: "active" | "last" } | null;
+  /** The one active set (the set open last in «Χτίσιμο set», else the newest), which «επόμενο από το set» reads and
+   *  «Προσθήκη στο set» writes to, as Shift + pad 6 does. `title` is null until the palette's read of the list lands. */
+  set: { id: number; title: string | null } | null;
   /** The deck whose Sync is on (`getMixer().syncLock`): its «sync» turns the lock off, as the deck's button does. */
   syncLock?: DeckId | null;
 }
@@ -334,9 +334,9 @@ export function deckReason(world: PaletteWorld, kind: "sync" | "loop" | "eject",
   return world.decks[other].track ? null : empty(other);
 }
 
-/** Why «Προσθήκη στο set» cannot write: no «Ενεργό set» chosen in the Library (the set opened last is never written). */
+/** Why «Προσθήκη στο set» cannot write: there is no set at all. */
 export function addSetReason(world: PaletteWorld): string | null {
-  return world.set?.from === "active" ? null : REASONS.noSet;
+  return world.set ? null : REASONS.noSet;
 }
 
 /** Why a track cannot be loaded on `deck` now (the track menu's rules, and never under a transition); null when it can. */
@@ -385,7 +385,7 @@ export function describeCommand(command: PaletteCommand, world: PaletteWorld): C
   if (command.kind === "next") {
     if (world.mixRunning) return refuse(REASONS.mix);
     if (!world.set) return refuse(REASONS.noSet);
-    const named = world.set.title ? `«${world.set.title}»` : "το set που άνοιξες τελευταίο";
+    const named = world.set.title ? `«${world.set.title}»` : "το ενεργό set";
     const plan = nextPlan(world);
     if ("reason" in plan) return refuse(plan.reason);
     const after = plan.after ? `μετά το «${plan.after.title || plan.after.file_name}»` : "το πρώτο του";

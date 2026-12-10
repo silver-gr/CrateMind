@@ -1,5 +1,5 @@
 import { preferenceStorage } from "../lib/preferenceStorage";
-import { setActiveSet } from "../lib/activeSet";
+import { resolveActiveSet } from "../lib/activeSet";
 import { setOpenTrack } from "../lib/openTrack";
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal, flushSync } from "react-dom";
@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import TrackTable, { STALE_DIM, STALE_FADE, type TrackTableHandle } from "../components/TrackTable";
 import ProfileEditor from "../components/ProfileEditor";
 import SoundCloudReviewDrawer from "../components/SoundCloudReviewDrawer";
-import { LibraryTools } from "../components/LibraryTools";
+import { LibraryTools, type SetsState } from "../components/LibraryTools";
 import { BulkTagBar } from "../components/BulkTagBar";
 import { SmartChip } from "../components/ui/SmartChip";
 import { EmptyState } from "../components/ui/EmptyState";
@@ -24,7 +24,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import LibraryCrates from "../components/library/LibraryCrates";
-import LibrarySets from "../components/library/LibrarySets";
+import ActiveSetPanel from "../components/library/ActiveSetPanel";
 import { LibraryDrawer } from "../components/library/LibraryDrawer";
 import { LIBRARY_PANEL_STATIC_QUERY, LIBRARY_PANEL_TAB_LABELS, LibrarySidePanel } from "../components/library/LibrarySidePanel";
 import { PanelTabs } from "../components/library/PanelTabs";
@@ -192,7 +192,15 @@ export default function Library() {
   });
 
   const [sets, setSets] = useState<DJSet[]>([]);
-  const [activeSetId, setActiveSetId] = useState<number | null>(null);
+  // Until the list is read `sets` is empty, which must not read as «no sets»; a failed refresh of a shown list keeps it.
+  const [setsState, setSetsState] = useState<SetsState>("loading");
+  // The one active set: the set open last in «Χτίσιμο set» (`Prefs.setsLastId`), else the newest; picking one here
+  // writes the same preference, so Set Builder opens it next.
+  const [lastSetId] = usePref("setsLastId");
+  const activeSet = resolveActiveSet(sets, lastSetId);
+  const activeSetId = activeSet?.id ?? null;
+  const activeSetTitle = activeSet?.title ?? null;
+  const chooseActiveSet = useCallback((id: number) => setPref("setsLastId", id), []);
   const [nameDialog, setNameDialog] = useState<{ kind: "set" } | { kind: "crate"; query: string } | null>(null);
   const [nameInput, setNameInput] = useState("");
   const [savingName, setSavingName] = useState(false);
@@ -347,9 +355,24 @@ export default function Library() {
     }, { replace: true });
   }, [panelParam, setParams]);
 
-  const refreshSets = useCallback(() => {
-    api.listSets().then(rows => setSets(rows)).catch(() => toast.error("Αποτυχία φόρτωσης sets"));
+  // The one place a stored id whose set is gone is healed: only with a list that was read.
+  const applySets = useCallback((rows: DJSet[]) => {
+    setSets(rows);
+    setSetsState("ready");
+    const next = resolveActiveSet(rows, getPref("setsLastId"))?.id ?? null;
+    if (next !== getPref("setsLastId")) setPref("setsLastId", next);
   }, []);
+  const refreshSets = useCallback(() => {
+    api.listSets().then(applySets).catch(() => {
+      setSetsState(state => (state === "ready" ? state : "failed"));
+      toast.error("Αποτυχία φόρτωσης sets");
+    });
+  }, [applySets]);
+  // Deleted sets leave the list at once (no preference is written for them), then the list is read again.
+  const onSetsChanged = useCallback((deleted?: number[]) => {
+    if (deleted?.length) setSets(current => current.filter(set => !deleted.includes(set.id)));
+    refreshSets();
+  }, [refreshSets]);
   useEffect(() => {
     if (tab === "sets") refreshSets();
   }, [tab, refreshSets]);
@@ -706,10 +729,10 @@ export default function Library() {
       if (nameDialog.kind === "set") {
         const created = await api.createSet(name);
         setSets(current => [created, ...current]);
-        setActiveSetId(created.id);
+        setPref("setsLastId", created.id);
         // Creation already succeeded; a failed refresh must not offer a duplicate retry.
         const refreshed = await api.listSets().catch(() => null);
-        if (refreshed) setSets(refreshed);
+        if (refreshed) applySets(refreshed);
       } else {
         await api.createSearch(name, nameDialog.query);
         setCrateRevision(r => r + 1);
@@ -764,14 +787,11 @@ export default function Library() {
       grouped ? stepVisible(grouped.order, new Set(view.map(t => t.id)), trackId, delta) : null,
     onCursor: (track, index) => { selectFromUser(track.id); tableRef.current?.scrollToIndex(index); },
     addToSet: track => {
-      if (activeSetId === null) toast("Διάλεξε πρώτα ενεργό set");
+      if (activeSetId === null) toast(setsState === "ready" ? "Δεν υπάρχει set. Φτιάξε ένα με «Νέο set»." : "Τα sets δεν έχουν φορτωθεί ακόμη.");
       else void addToActiveSet(track.id);
     },
   }, selected?.track.id);
 
-  const activeSetTitle = sets.find(set => set.id === activeSetId)?.title ?? null;
-  // The controller's set pad (Shift + SAMPLE pad 6) adds to this set from any page.
-  useEffect(() => { setActiveSet(activeSetId !== null && activeSetTitle !== null ? { id: activeSetId, title: activeSetTitle } : null); }, [activeSetId, activeSetTitle]);
   const [bulkRequest, setBulkRequest] = useState(0);
   // The bulk bar shows while rows are selected; a new selection always starts on «Επιλεγμένα», never on «Όλα».
   // Never in a view: the selection is kept for the return to the table, its bar is not shown over another screen.
@@ -1068,8 +1088,9 @@ export default function Library() {
           <div data-tools-bar className="invisible flex h-10 max-w-0 items-center gap-2 overflow-hidden rounded-2xl border border-transparent opacity-0 transition-opacity duration-150 group-hover/tools:visible group-hover/tools:mr-2 group-hover/tools:max-w-none group-hover/tools:border-cm-border-hi group-hover/tools:bg-cm-bg-2/90 group-hover/tools:px-2 group-hover/tools:opacity-100 group-hover/tools:shadow-cm-3 group-hover/tools:backdrop-blur-md group-has-[[aria-expanded=true]]/tools:visible group-has-[[aria-expanded=true]]/tools:mr-2 group-has-[[aria-expanded=true]]/tools:max-w-none group-has-[[aria-expanded=true]]/tools:border-cm-border-hi group-has-[[aria-expanded=true]]/tools:bg-cm-bg-2/90 group-has-[[aria-expanded=true]]/tools:px-2 group-has-[[aria-expanded=true]]/tools:opacity-100 group-has-[[aria-expanded=true]]/tools:shadow-cm-3 group-has-[[aria-expanded=true]]/tools:backdrop-blur-md [&>div]:flex-nowrap [&>div]:whitespace-nowrap">
             <LibraryTools
               sets={sets}
+              setsState={setsState}
               activeSetId={activeSetId}
-              onActiveSetChange={setActiveSetId}
+              onActiveSetChange={chooseActiveSet}
               onCreateSet={newSetForCrate}
               canSaveCrate={Boolean(query.trim())}
               onSaveCrate={saveCrate}
@@ -1292,15 +1313,23 @@ export default function Library() {
             </GlassPanel>
           </TabsContent>
           <TabsContent value="sets" forceMount className="data-[state=inactive]:hidden">
-            <GlassPanel className="p-3">
-            <LibrarySets
+            {/* The active set's panel is its own cards, as Set Builder's right panel. */}
+            <ActiveSetPanel
+              shown={tab === "sets" && !inspectorHidden}
               sets={sets}
+              setsState={setsState}
+              onRetrySets={refreshSets}
               activeSetId={activeSetId}
-              onActiveSetChange={setActiveSetId}
+              onActiveSetChange={chooseActiveSet}
               onCreateSet={newSetForCrate}
-              onSetsChanged={refreshSets}
+              onSetsChanged={onSetsChanged}
+              selectedTrack={selected?.track ?? null}
+              onOpenTrack={id => {
+                void select(id);
+                const i = view.findIndex(t => t.id === id);
+                if (i >= 0 && !inView) tableRef.current?.scrollToIndex(i);
+              }}
             />
-            </GlassPanel>
           </TabsContent>
         </aside>
         {/* Outside the scroll mask: reserves space instead of covering editor fields. */}

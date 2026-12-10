@@ -35,17 +35,20 @@ describe("set menu", () => {
     return { exportAs: rec("export"), exportRekordbox: rec("rekordbox"), duplicate: rec("duplicate"), rename: rec("rename"), remove: rec("remove"), ...over };
   }
 
-  test("Library: open, active set, then export, rename, copy and delete", () => {
+  test("Library: open, «παιγμένο», gig and quick prep, then export, rename, copy and delete; no «Ενεργό set» entry", () => {
     const calls: Calls = [];
     const rec = recorder(calls);
-    const entries = setMenuEntries(actions({ open: rec("open"), active: { checked: true, toggle: rec("active") } }, calls));
-    expect(labels(entries)).toEqual(["Άνοιγμα στο Χτίσιμο set", "Ενεργό set", "—", "Εξαγωγή", "Μετονομασία…", "Δημιουργία αντιγράφου", "—", "Διαγραφή set…"]);
-    expect(find(entries, "Ενεργό set")).toMatchObject({ type: "check", checked: true });
+    const entries = setMenuEntries(actions({
+      open: rec("open"), markPlayed: { disabled: false, run: rec("played") }, gigPrep: { disabled: false, run: rec("gig") }, prep: rec("prep"),
+    }, calls));
+    expect(labels(entries)).toEqual(["Άνοιγμα στο Χτίσιμο set", "Σήμανση set ως παιγμένο", "Προετοιμασία gig…", "Γρήγορη προετοιμασία…", "—",
+      "Εξαγωγή", "Μετονομασία…", "Δημιουργία αντιγράφου", "—", "Διαγραφή set…"]);
+    expect(labels(entries)).not.toContain("Ενεργό set");
     expect(find(entries, "Διαγραφή set…")).toMatchObject({ danger: true });
-    select(find(entries, "Ενεργό set"));
+    select(find(entries, "Άνοιγμα στο Χτίσιμο set"));
     select(find(entries, "Μετονομασία…"));
     select(find(entries, "Διαγραφή set…"));
-    expect(calls.map(c => c.name)).toEqual(["active", "rename", "remove"]);
+    expect(calls.map(c => c.name)).toEqual(["open", "rename", "remove"]);
   });
 
   test("Set Builder: the mix and «παιγμένο» come first; the export list names the JSON backup", () => {
@@ -258,7 +261,7 @@ describe("eitherMenu", () => {
 
 test("«Άνοιγμα στο Χτίσιμο set» is one phrase everywhere, with no quotes inside it", () => {
   const quoted = "Άνοιγμα στο " + "«Χτίσιμο set»";
-  for (const file of ["components/library/LibrarySets.tsx", "lib/menus/setMenu.ts", "pages/Dashboard.tsx", "lib/usePlayHistoryList.ts"]) {
+  for (const file of ["components/library/ActiveSetPanel.tsx", "lib/menus/setMenu.ts", "pages/Dashboard.tsx", "lib/usePlayHistoryList.ts"]) {
     const source = readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
     expect(source).toContain("Άνοιγμα στο Χτίσιμο set");
     expect(source).not.toContain(quoted);

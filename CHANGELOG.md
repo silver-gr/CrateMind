@@ -81,6 +81,7 @@ The fourth release candidate for 1.0, and by far the largest: 46 additions built
 - **Shift + Sync and Shift + AUTO LOOP on the controller** — Shift + Sync now presses «Sync φράσης», and Shift + AUTO LOOP loops the playing part. Both were unmapped; they act whatever the switches say (Mixxx's map, not yet confirmed on the hardware).
 - **A click on a list waveform plays** — a plain click on the «Κυματομορφή» strip auditions the track from that point (see above); before, it opened the track as the row does. A click with Shift or Cmd stays the row's.
 - **A Mac Control-click on a part mark** — a Control-click on a section tick of a deck's mini waveform now opens the deck menu and never seeks.
+- **One active set** — the set open last in «Χτίσιμο set» is the active set in «Αρχεία» and for the controller's set pad and the palette; the «Sets» tab of the right panel now shows that set (story, curves, statistics, «Ρολόι βραδιάς», key wheel, its «…» menu) in place of the list of sets, and «Νέο set» is the first entry of the set select. «Επόμενα προτεινόμενα» remains in «Χτίσιμο set».
 
 ### Fixed
 

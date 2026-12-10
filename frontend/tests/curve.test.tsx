@@ -39,7 +39,7 @@ describe("Curve", () => {
   });
 
   test("Set Builder plots bands and breaks the energy line in the DJ profile, raw values in therapy", () => {
-    const page = readFileSync(new URL("../src/pages/SetBuilder.tsx", import.meta.url), "utf8");
+    const page = readFileSync(new URL("../src/components/SetInfoCards.tsx", import.meta.url), "utf8");
     expect(page).toContain('<Curve values={analysis.energy_curve.map(value => bandOf("energy", value))} min={1} max={5} breaks={analysis.style_breaks}');
     expect(page).toContain('values={analysis.darkness_curve.map(value => bandOf("darkness", value))} min={1} max={5}');
     expect(page).toContain('<Curve values={analysis.energy_curve} min={0} max={10} color="var(--color-cm-chartreuse)" height={64} />');

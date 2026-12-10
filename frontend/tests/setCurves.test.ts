@@ -20,7 +20,7 @@ test("therapy's card is arousal with valence under it: it never rates darkness",
 });
 
 test("Set Builder takes the card's words and its second line from here", () => {
-  const page = readFileSync(new URL("../src/pages/SetBuilder.tsx", import.meta.url), "utf8");
+  const page = readFileSync(new URL("../src/components/SetInfoCards.tsx", import.meta.url), "utf8");
   expect(page).toContain("<SectionHeader>{setCurveCopy(libraryProfile).heading}</SectionHeader>");
   expect(page).toContain("<Curve label={setCurveCopy(libraryProfile).second.label} values={secondCurve(analysis, libraryProfile)} min={0} max={10}");
   expect(page).not.toContain('<Curve label="Σκοτεινότητα" values={analysis.darkness_curve} min={0}');

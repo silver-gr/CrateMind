@@ -38,7 +38,7 @@ import { isMacPlatform, openSettings, openSettingsHref } from "../lib/settingsWi
 import { SETTINGS_SECTIONS } from "../lib/settingsSections";
 import { blankList } from "../lib/libraryListCache";
 import { writeRating } from "../lib/fastRating";
-import { getActiveSet } from "../lib/activeSet";
+import { readActiveSet, type ActiveSet } from "../lib/activeSet";
 import { getOpenTrack } from "../lib/openTrack";
 import { lastPlayingDeck } from "../lib/lastPlayingDeck";
 import { deckTransportOf, transportOwnerOf } from "../lib/mix/deckTransport";
@@ -297,6 +297,17 @@ export default function CommandPalette() {
     else { setSearch(""); setPage(null); setBefore(""); setHighlighted(""); }
   }, [open]);
 
+  // The one active set, read fresh once per open (never per keystroke): until it lands the stored id stands in, so a
+  // stored id whose set is gone is corrected to the newest set, or to none, as soon as the list is read.
+  const [activeSet, setActive] = useState<ActiveSet | null | undefined>(undefined);
+  useEffect(() => {
+    if (!open) return;
+    setActive(undefined);
+    let alive = true;
+    readActiveSet().then(set => { if (alive) setActive(set); }).catch(() => {});
+    return () => { alive = false; };
+  }, [open]);
+
   // A new text starts with cmdk's first row highlighted, not one the arrows chose for the earlier text.
   useEffect(() => { moved.current = false; }, [searchText, page]);
 
@@ -325,8 +336,7 @@ export default function CommandPalette() {
       return { track: slots[d].track, playing: deckIsPlaying(d), owned: transportOwnerOf(d) !== null, onEngine: !!transport?.onEngine, ready: !!transport?.ready };
     };
     const mix = getMixSession();
-    const active = getActiveSet();
-    const last = getPref("setsLastId");
+    const stored = getPref("setsLastId");
     return {
       profile, twoDeck,
       mixRunning: mix.mode === "set" && mix.status !== "idle" && mix.status !== "stopping",
@@ -334,7 +344,7 @@ export default function CommandPalette() {
       lastPlaying: lastPlayingDeck(),
       syncLock,
       openTrack: getOpenTrack(),
-      set: active ? { id: active.id, title: active.title, from: "active" } : last !== null ? { id: last, title: null, from: "last" } : null,
+      set: activeSet !== undefined ? activeSet : (stored !== null ? { id: stored, title: null } : null),
     };
   };
   const world = open ? readWorld() : null;
@@ -498,7 +508,7 @@ export default function CommandPalette() {
             view={{ label: "Άνοιγμα στα Αρχεία", detail: "Το track στην καρτέλα «Track» των Αρχείων", reason: null }} />
           {loads}
           <CommandRow value="Προσθήκη στο set" icon={ListPlus} onSelect={() => addToSet(track)}
-            view={{ label: "Προσθήκη στο set", detail: setReason ?? `Στο τέλος του «${world.set!.title}» · ${alt}S`, reason: setReason }} />
+            view={{ label: "Προσθήκη στο set", detail: setReason ?? (world.set!.title !== null ? `Στο τέλος του «${world.set!.title}» · ${alt}S` : `Στο τέλος του ενεργού set · ${alt}S`), reason: setReason }} />
         </CommandGroup>
         <CommandGroup heading="Βαθμολογία">
           {ratings.map(cmd => (

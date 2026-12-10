@@ -88,7 +88,7 @@ describe("Shift + pad 6: the deck's track to the active set", () => {
   test("no active set, a track already in the set, or no track: a toast and no write", async () => {
     const noSet = fake({ activeSet: () => null });
     expect(await addDeckTrackToActiveSet("A", noSet.io)).toBe(false);
-    expect(noSet.log).toEqual(["info: Προσθήκη στο set: διάλεξε πρώτα «Ενεργό set» στα Αρχεία. Δεν γράφτηκε τίποτα."]);
+    expect(noSet.log).toEqual(["info: Προσθήκη στο set: δεν υπάρχει set. Φτιάξε ένα με «Νέο set» στα Αρχεία. Δεν γράφτηκε τίποτα."]);
     const there = fake({ setTrackIds: async () => [3, 20] });
     expect(await addDeckTrackToActiveSet("B", there.io)).toBe(false);
     expect(there.log).toEqual(["info: Το κομμάτι του Deck B υπάρχει ήδη στο «Σάββατο». Δεν προστέθηκε ξανά."]);
@@ -98,5 +98,12 @@ describe("Shift + pad 6: the deck's track to the active set", () => {
     const gone = fake({ setTrackIds: async () => { throw new Error("404"); } });
     expect(await addDeckTrackToActiveSet("A", gone.io)).toBe(false);
     expect(gone.log).toEqual(["error: Δεν ήταν δυνατή η προσθήκη στο set"]);
+    // The live value reads the set list: a promise, which may also reject.
+    const fresh = fake({ activeSet: async () => ({ id: 9, title: "Κυριακή" }) });
+    expect(await addDeckTrackToActiveSet("A", fresh.io)).toBe(true);
+    expect(fresh.log).toEqual(["add 20 to 9", "ok: Το κομμάτι του Deck A προστέθηκε στο τέλος του «Κυριακή»"]);
+    const unread = fake({ activeSet: async () => { throw new Error("offline"); } });
+    expect(await addDeckTrackToActiveSet("A", unread.io)).toBe(false);
+    expect(unread.log).toEqual(["error: Δεν ήταν δυνατή η προσθήκη στο set"]);
   });
 });

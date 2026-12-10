@@ -110,7 +110,7 @@ In the navigation bar press «Sets» (the «Χτίσιμο set» page, Set build
 
 - **CUE:** the cue pads.
 - **AUTO LOOP («Βαθμολόγηση», Rating):** pads 1 to 5 the energy band, 6 to 8 the melody band; with Shift, 1 to 5 darkness and 6 to 8 εγκεκριμένο, banger, απόφυγε.
-- **SAMPLE («Κατάσταση», Status):** εγκεκριμένο, banger, απόφυγε and the four roles; with Shift, pads 1 to 5 rate the transition from the previous track and pad 6 adds the track to «Ενεργό set» (Active set).
+- **SAMPLE («Κατάσταση», Status):** εγκεκριμένο, banger, απόφυγε and the four roles; with Shift, pads 1 to 5 rate the transition from the previous track and pad 6 adds the track to «Ενεργό set» (Active set: the set you opened last).
 - **FADER CUTS («Άλματα», Jumps):** jumps of 4 to 32 bars back and forward without losing the beat; with Shift, a jump to the parts of the track (first bass, next break and others).
 
 «Άλματα», Shift in «Κατάσταση», the «Βαθμολόγηση» layout and jog nudge have not been tried on the controller itself yet. If something doesn't do what it says, Settings › «Decks» › «Controller» › «Καταγραφή όλων των μηνυμάτων» (Log all messages) shows what the controller sends and what CrateMind understood; send that along with an [issue](https://github.com/silver-gr/CrateMind/issues/new/choose).
