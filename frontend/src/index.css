@@ -989,14 +989,22 @@ body {
 /* Windows' own caption buttons stand over everything (WindowControls.tsx) and cannot be pressed under the mode. */
 :root[data-visuals] [data-window-controls] { display: none !important; }
 
-/* «Τι νέο στην 1.0» (components/TourCoach.tsx): the control a tip stands beside. The suggested band's pill keeps its own
-   dashed outline, which is what its tip talks about. */
-[data-tour-on]:not([data-hint]) { outline: 2px solid var(--cm-cyan); outline-offset: 3px; border-radius: 8px; }
-/* Each facts half clips what leaves it (overflow-hidden, 2 px of room): the line goes inside. */
-[data-deck-facts] [data-tour-on] { outline-offset: -2px; }
+/* «Τι νέο στην 1.0» (components/TourBubble.tsx): the message, and the ring round the control it points at, which lies over
+   the page so that nothing clips it. Both pulse three times when they appear, then rest. */
+.cm-tour-ring { border-radius: 10px; box-shadow: 0 0 0 2px var(--cm-cyan), 0 0 22px 3px oklch(from var(--cm-cyan) l c h / 0.45); }
+.cm-tour-pop { border-color: oklch(from var(--cm-cyan) l c h / 0.65); }
+.cm-tour-ring::after, .cm-tour-pop::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  outline: 2px solid var(--cm-cyan); opacity: 0; animation: cm-tour-pulse 1100ms var(--ease-out) 180ms 3;
+}
+@keyframes cm-tour-pulse { from { opacity: 0.9; outline-offset: 0; } to { opacity: 0; outline-offset: 16px; } }
+@keyframes cm-tour-pop { from { scale: 0.94; } }
+.cm-tour-pop { animation: cm-tour-pop 260ms var(--ease-out); }
+@media (prefers-reduced-motion: reduce) { .cm-tour-pop, .cm-tour-pop::after, .cm-tour-ring::after { animation: none; } }
+:root[data-reduce-motion] .cm-tour-pop, :root[data-reduce-motion] .cm-tour-pop::after, :root[data-reduce-motion] .cm-tour-ring::after { animation: none; }
 /* The table's head tools show only while the header row is hovered: lit, they show. */
 [data-head-tools][data-tour-on] [data-head-tool] { opacity: 1; }
-:root[data-visuals] [data-tour-bubble] { display: none !important; }
+:root[data-visuals] :is([data-tour-bubble], [data-tour-spotlight]) { display: none !important; }
 
 /* ── Reduced motion: kill all the pure-CSS motion + shadcn/Radix overlay anims ── */
 @media (prefers-reduced-motion: reduce) {

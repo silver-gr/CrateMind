@@ -183,16 +183,28 @@ describe("changes", () => {
     await h.advance(3000);
     const firstName = h.last()?.preset;
     const shownCanvas = shown(h)[0];
-    await h.advance(4500); // prewarm at 10 − 6 = 4 s of drawn time
+    await h.advance(3000); // the prewarm, well before the change at 6.3 s of drawn time
     const spare = h.workers[0];
     expect(spare.loads().at(-1)?.probeFrames).toBe(PROBE_FRAMES);
     const nextName = spare.loads().at(-1)?.name;
     expect(nextName).not.toBe(firstName);
-    await h.advance(5500); // the change starts at 10 s of drawn time; its name is published as the spare goes on top
+    await h.advance(3500); // inside the fade; the name was published as the spare went on top
     expect(h.last()?.preset).toBe(nextName);
     expect(shownCanvas.style.opacity).toBe("1"); // no brightness dip under the fade
     expect(h.canvases[0].style.transition).toBe(`opacity ${MILKDROP_BLEND_AUTO_S}s linear`);
     expect(h.remembered).toEqual([]); // an automatic change is not a pick by hand
+  });
+
+  test("«Χρόνος ανά preset» is the whole round, the warm-up and the fade included", async () => {
+    const h = harness({ seconds: 10, names: ["a", "b", "c", "d", "e"] });
+    const changes: number[] = [];
+    for (let t = 0; t < 45_000; t += 100) {
+      const before = h.last()?.preset;
+      await h.advance(100);
+      if (before && h.last()?.preset !== before) changes.push(t);
+    }
+    expect(changes.length).toBeGreaterThanOrEqual(3);
+    for (let i = 1; i < changes.length; i++) expect(Math.abs(changes[i] - changes[i - 1] - 10_000)).toBeLessThan(500);
   });
 
   test("one transition at a time: presses during a fade keep only the latest direction, which runs after it", async () => {

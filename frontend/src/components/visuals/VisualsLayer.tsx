@@ -45,6 +45,8 @@ export interface MilkdropPanel extends MilkdropView {
   favourite: boolean;
   /** Favourites that are in the folder. */
   eligibleFavourites: number;
+  /** Presets in the folder; null until it was read. */
+  available: number | null;
   /** The last star press could not be saved. */
   favouriteFailed: boolean;
 }
@@ -60,12 +62,14 @@ export function VisualsLayer({ rootRef, scene, awake, reduce, name, trackNames, 
       /* Above the app's z-50 surfaces: a popover the controller opens (Shift + BEATS peeks a deck's FX list) is portalled
          after the layer and would paint over the picture at the same z-index. */
       className={cn("fixed inset-0 z-[60] overflow-hidden bg-black text-white outline-none", !awake && "cursor-none")}>
-      <div aria-hidden className="absolute inset-0">{children}</div>
+      {/* isolate: MilkDrop stacks its two canvases by z-index, which must stay inside the picture: without it they covered the
+          controls and took every click (seen in WebKit, 2026-12-10). */}
+      <div aria-hidden className="absolute inset-0 isolate">{children}</div>
 
       {/* One live region that stays, so a screen reader hears each new name; the picture's line is its own, hidden copy. */}
       <span role="status" className="sr-only">{name?.text ?? ""}</span>
       {name && (
-        <div key={name.id} aria-hidden data-visuals-track className="cm-visuals-name pointer-events-none absolute bottom-10 left-10 max-w-[70%]">
+        <div key={name.id} aria-hidden data-visuals-track className="cm-visuals-name pointer-events-none absolute top-10 left-10 max-w-[70%]">
           <p className="truncate text-3xl font-semibold tracking-tight text-white [text-shadow:0_2px_18px_rgb(0_0_0/0.7)]">{name.text}</p>
         </div>
       )}
@@ -79,9 +83,9 @@ export function VisualsLayer({ rootRef, scene, awake, reduce, name, trackNames, 
       )}
 
       <div data-visuals-controls
-        className={cn("absolute top-4 right-4 flex flex-col items-end gap-2 transition-opacity duration-(--cm-dur-fast)",
+        className={cn("absolute inset-x-6 bottom-4 flex flex-col items-center gap-2 transition-opacity duration-(--cm-dur-fast)",
           awake ? "opacity-100" : "pointer-events-none opacity-0")}>
-        <div className="flex flex-wrap items-center justify-end gap-2 rounded-xl border border-cm-border surface-menu p-2 text-cm-text">
+        <div className="flex flex-wrap items-center justify-center gap-2 rounded-xl border border-cm-border surface-menu p-2 text-cm-text">
           <ChoiceSwitch<VisualsScene> value={scene} ariaLabel="Σκηνή" size="xs"
             options={VISUALS_SCENES.map(option => ({ value: option.value, label: option.label }))}
             onChange={onScene} />
@@ -106,12 +110,21 @@ export function VisualsLayer({ rootRef, scene, awake, reduce, name, trackNames, 
             onFavourite={onMilkdropFavourite} onFavouritesOnly={onMilkdropFavouritesOnly} onSettings={onMilkdropSettings} />
         )}
         {reduce && <p className="rounded-lg surface-menu px-2 py-1 text-2xs text-cm-muted">Μειωμένη κίνηση: η εικόνα μένει ακίνητη.</p>}
+        {milkdrop && milkdrop.state !== "failed" && (
+          <div data-visuals-notes className="flex w-full flex-wrap justify-between gap-x-6 gap-y-1 text-xs text-white/80 [&>span:not(:empty)]:rounded-md [&>span:not(:empty)]:bg-black/45 [&>span:not(:empty)]:px-2 [&>span:not(:empty)]:py-1">
+            <span>{milkdrop.available ? presetsAvailable(milkdrop.available) : ""}</span>
+            <span>Με τα βελάκια αλλάζεις preset · Esc για κλείσιμο</span>
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
-const PANEL = "flex flex-col items-end gap-1.5 rounded-xl border border-cm-border surface-menu p-2 text-cm-text";
+const presetsAvailable = (count: number) =>
+  count === 1 ? "1 διαθέσιμο preset MilkDrop" : `${count.toLocaleString("el-GR")} διαθέσιμα presets MilkDrop`;
+
+const PANEL = "flex flex-col items-center gap-1.5 rounded-xl border border-cm-border surface-menu p-2 text-cm-text";
 const LINE = "px-1 text-2xs text-cm-muted";
 
 /** The MilkDrop panel. Inline lines only: a tooltip would portal under the layer, and toasts are hidden under the mode. */
@@ -123,7 +136,7 @@ function MilkdropControls({ view, reduce, onStep, onAuto, onFavourite, onFavouri
   if (view.state === "empty") {
     return (
       <div data-visuals-milkdrop data-milkdrop-empty className={PANEL}>
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="flex flex-wrap items-center justify-center gap-2">
           <span className="px-1 text-xs text-cm-muted">Δεν υπάρχουν presets ακόμη.</span>
           <Button type="button" variant="outline" size="xs" onClick={onSettings} data-milkdrop-settings>
             <SettingsIcon aria-hidden />
@@ -137,11 +150,12 @@ function MilkdropControls({ view, reduce, onStep, onAuto, onFavourite, onFavouri
   const onlyLocked = !view.favouritesOnly && view.eligibleFavourites === 0;
   return (
     <div data-visuals-milkdrop className={PANEL}>
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <div className="flex min-w-0 flex-col px-1">
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        {/* One width for every name: the panel is centred, and the buttons must not move under the pointer at each preset. */}
+        <div className="flex w-72 min-w-0 flex-col px-1">
           <span className="micro-caption text-cm-faint">Preset</span>
           {view.preset
-            ? <span className="max-w-[22rem] truncate text-xs" title={view.preset}>{view.preset}</span>
+            ? <span className="truncate text-xs" title={view.preset}>{view.preset.replace(/\.milk$/i, "")}</span>
             : <span className="text-xs text-cm-muted">{view.state === "loading" ? "Φόρτωση…" : "—"}</span>}
         </div>
         {view.preset && (
@@ -169,10 +183,14 @@ function MilkdropControls({ view, reduce, onStep, onAuto, onFavourite, onFavouri
           Μόνο αγαπημένα
         </label>
       </div>
-      {onlyLocked && <p className={LINE}>Δεν υπάρχουν αγαπημένα presets ακόμη.</p>}
-      {view.note && <p className={LINE} data-milkdrop-note>{MILKDROP_NOTE_TEXT[view.note]}</p>}
-      {view.favouriteFailed && <p className={LINE} data-milkdrop-favourite-failed>Δεν αποθηκεύτηκε το αγαπημένο.</p>}
-      <p className={LINE}>Τα presets δεν έχουν ελεγχθεί για αναλαμπές.</p>
+      {/* One line, whatever it says: the panel stands on the window's bottom, so a second line would lift the buttons away
+          from the pointer (a press on the first star did). */}
+      <p className={cn(LINE, "truncate")}>
+        {view.favouriteFailed ? <span data-milkdrop-favourite-failed>Δεν αποθηκεύτηκε το αγαπημένο. </span>
+          : view.note ? <span data-milkdrop-note>{MILKDROP_NOTE_TEXT[view.note]} </span>
+            : onlyLocked ? <span>Δεν υπάρχουν αγαπημένα presets ακόμη. </span> : null}
+        Τα presets δεν έχουν ελεγχθεί για αναλαμπές.
+      </p>
     </div>
   );
 }

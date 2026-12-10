@@ -118,7 +118,7 @@ export function MilkdropSettingsView({ overview, unreadable, desktop, seconds, f
         <div className="flex w-64 items-center gap-3">
           <Slider min={SECONDS_MIN} max={SECONDS_MAX} step={5} value={[seconds]} aria-label="Χρόνος ανά preset" aria-valuetext={secondsText}
             onValueChange={([next]) => onSeconds(next)} />
-          <span className="w-24 shrink-0 text-right font-mono text-2xs tabular-nums text-cm-text">{secondsText}</span>
+          <span className="w-28 shrink-0 text-right font-mono text-2xs tabular-nums text-cm-text">{secondsText}</span>
         </div>
       </SettingRow>
       <SettingRow label="Ρυθμός καρέ" help={MILKDROP_FPS_HELP}>
@@ -154,6 +154,7 @@ export function MilkdropSettings() {
     if (was === "running" && next.job && next.job.state !== "running") {
       const text = jobEndText(next.job);
       if (next.job.state === "failed") toast.error(text);
+      else if (next.job.state === "stopped") toast.info(text);
       else toast.success(text);
     }
   }, error => { if (alive.current) setUnreadable((error as Error).message || "Δεν ήταν δυνατή η ανάγνωση του φακέλου."); }), []);

@@ -9,6 +9,7 @@ import { cn } from "@/lib/cn";
 import { FADE_IN } from "@/lib/fadeIn";
 import { X } from "@/lib/icons";
 import { TOUR_ID } from "@/lib/tour";
+import type { Box } from "@/lib/tourDom";
 
 export interface TourBubbleProps {
   title: string; body: string;
@@ -24,7 +25,45 @@ export interface TourBubbleProps {
 
 export interface TourCardProps { onOpen(): void; onLater(): void; style?: CSSProperties; className?: string }
 
-const ROOT = "fixed z-[55] w-80 max-w-[calc(100vw-2rem)] rounded-xl border surface-menu cm-dense p-3 text-cm-text shadow-lg";
+const ROOT = "cm-tour-pop fixed z-[55] w-80 max-w-[calc(100vw-2rem)] rounded-xl border surface-menu cm-dense p-3 text-cm-text shadow-lg";
+
+/** Room between the control and the ring round it. */
+const HOLE_PAD = 5;
+const HOLE_RADIUS = 10;
+
+/** The dark layer as one even-odd path: everything (larger than any window; the svg clips it) less the rounded hole. Pure. */
+export function dimPath(hole: Box | null): string {
+  const all = "M0 0H20000V20000H0Z";
+  if (!hole) return all;
+  const { left: x, top: y, width: w, height: h } = hole;
+  const r = Math.min(HOLE_RADIUS, w / 2, h / 2);
+  return `${all}M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}`
+    + `h${2 * r - w}a${r} ${r} 0 0 1 ${-r} ${-r}v${2 * r - h}a${r} ${r} 0 0 1 ${r} ${-r}Z`;
+}
+
+/** The ring's box: the control with HOLE_PAD round it, on whole pixels. */
+export const holeRound = (part: Box): Box => {
+  const left = Math.round(part.left) - HOLE_PAD, top = Math.round(part.top) - HOLE_PAD;
+  return { left, top, width: Math.round(part.width) + 2 * HOLE_PAD, height: Math.round(part.height) + 2 * HOLE_PAD };
+};
+
+/**
+ * What draws the eye to a message (the owner, 2026-12-10): the rest of the app under a dark layer, and a ring that pulses
+ * three times round the control it points at. It takes no pointer, so the decks and every control work through it.
+ */
+export function TourSpotlight({ hole, dim, step }: { hole: Box | null; dim: boolean; step?: string | null }) {
+  return (
+    <div data-tour-spotlight aria-hidden className="pointer-events-none fixed inset-0 z-[54]">
+      {dim && (
+        <svg data-tour-dim className={cn("absolute inset-0 size-full", FADE_IN)}>
+          <path d={dimPath(hole)} fillRule="evenodd" className="fill-black/50 light:fill-black/35" />
+        </svg>
+      )}
+      {/* Keyed by the message: the next one pulses again, while the layer itself stays and never blinks between steps. */}
+      {hole && <span key={step ?? "ring"} data-tour-ring className="cm-tour-ring absolute" style={{ ...hole }} />}
+    </div>
+  );
+}
 
 /** Escape while the focus is inside: close, then let the page's keys work again. Every other key is left alone. */
 function escapeCloses(close: () => void) {

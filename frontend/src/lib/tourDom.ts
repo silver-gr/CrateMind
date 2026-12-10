@@ -6,7 +6,7 @@
 export interface Box { left: number; top: number; width: number; height: number }
 
 /** The element's visible part, or null: one walk up to <body> for `inert`, opacity 0 and clipping ancestors. */
-function visiblePart(el: HTMLElement): Box | null {
+export function visiblePart(el: HTMLElement): Box | null {
   if (!el.isConnected || el.getClientRects().length === 0) return null;
   const own = getComputedStyle(el);
   if (own.visibility === "hidden") return null;

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
-import { TourBubble, TourCard } from "../src/components/TourBubble";
+import { dimPath, holeRound, TourBubble, TourCard, TourSpotlight } from "../src/components/TourBubble";
 
 const read = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
 const noop = () => {};
@@ -88,11 +88,45 @@ describe("the coach's wiring (source)", () => {
     }
   });
 
-  test("index.css holds the three lit-anchor rules", () => {
+  test("index.css: the ring and the message pulse a fixed number of times, rest under reduced motion, and hide under «Οπτικά»", () => {
     const css = read("index.css");
-    expect(css).toContain("[data-tour-on]:not([data-hint]) { outline: 2px solid var(--cm-cyan);");
-    expect(css).toContain("[data-deck-facts] [data-tour-on] { outline-offset: -2px; }");
+    expect(css).toContain("animation: cm-tour-pulse 1100ms var(--ease-out) 180ms 3;");
+    expect(css).toContain(":root[data-reduce-motion] .cm-tour-ring::after { animation: none; }");
     expect(css).toContain("[data-head-tools][data-tour-on] [data-head-tool] { opacity: 1; }");
-    expect(css).toContain(":root[data-visuals] [data-tour-bubble] { display: none !important; }");
+    expect(css).toContain(":root[data-visuals] :is([data-tour-bubble], [data-tour-spotlight]) { display: none !important; }");
+  });
+
+  test("the dark layer takes no pointer, stands under the message, and lifts when the user goes on working", () => {
+    expect(bubble).toContain('data-tour-spotlight aria-hidden className="pointer-events-none fixed inset-0 z-[54]"');
+    expect(bubble).toContain("fixed z-[55]");
+    expect(coach).toContain('window.addEventListener("pointerdown", outside, true);');
+    expect(coach).toContain('window.addEventListener("keydown", outside, true);');
+    expect(coach).toContain("subscribeDeckPlayState(lift)");
+    expect(coach).toContain('event.target.closest("[data-tour-bubble]")');
+  });
+});
+
+describe("the spotlight", () => {
+  const hole = holeRound({ left: 100.4, top: 50.2, width: 80, height: 24 });
+
+  test("the hole leaves room round the control, on whole pixels", () => {
+    expect(hole).toEqual({ left: 95, top: 45, width: 90, height: 34 });
+  });
+
+  test("with a control the layer has a hole and a ring; without one it covers the whole window", () => {
+    const lit = renderToStaticMarkup(<TourSpotlight hole={hole} dim />);
+    expect(lit).toContain("data-tour-ring");
+    expect(lit).toContain('fill-rule="evenodd"');
+    expect(dimPath(hole).match(/M/g)).toHaveLength(2);
+    const card = renderToStaticMarkup(<TourSpotlight hole={null} dim />);
+    expect(card).toContain("data-tour-dim");
+    expect(card).not.toContain("data-tour-ring");
+    expect(dimPath(null).match(/M/g)).toHaveLength(1);
+  });
+
+  test("lifted, the ring stays and the dark layer goes", () => {
+    const html = renderToStaticMarkup(<TourSpotlight hole={hole} dim={false} />);
+    expect(html).toContain("data-tour-ring");
+    expect(html).not.toContain("data-tour-dim");
   });
 });

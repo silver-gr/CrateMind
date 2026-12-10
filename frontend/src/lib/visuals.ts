@@ -38,6 +38,19 @@ export const visualsOpen = () => isOpen;
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 export const useVisualsOpen = () => useSyncExternalStore(subscribe, visualsOpen, () => false);
 
+/** The MilkDrop scene takes the arrow keys (they step its presets): the decks must not seek on them meanwhile, whichever
+ *  window listener runs first (lib/keyboardGuard.ts asks). */
+let arrowsTaken = false;
+export const takeVisualsArrows = (on: boolean) => { arrowsTaken = on; };
+export const visualsTakeArrows = () => arrowsTaken;
+
+/** Which way an arrow key steps the presets: ← and ↑ back, → and ↓ on; null for any other key or with Ctrl, Cmd or Alt. */
+export function presetArrow(event: KeyLike): 1 | -1 | null {
+  if (event.metaKey || event.ctrlKey || event.altKey) return null;
+  if (event.key === "ArrowRight" || event.key === "ArrowDown") return 1;
+  return event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : null;
+}
+
 type KeyLike = { key: string; code?: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; repeat?: boolean };
 
 /** Cmd+Shift+O on a Mac, Ctrl+Shift+O elsewhere («Ο» for «Οπτικά»; `code` keeps it on the O key under a Greek layout). */

@@ -1,3 +1,5 @@
+import { visualsTakeArrows } from "./visuals";
+
 /**
  * Shared guard for global single-key keyboard shortcuts (TaggingQueue rating keys,
  * Library J/K, MiniPlayer playback/seek and listening cues).
@@ -54,6 +56,8 @@ export function isTypingTarget(target: EventTarget | null): boolean {
  * Arrows still belong to focused range/slider controls. */
 export function suppressPlaybackShortcut(target: EventTarget | null, code: string): boolean {
   const el = target as HTMLElement | null;
+  // «Οπτικά» on MilkDrop: the arrows change the preset, never the deck's place.
+  if (code.startsWith("Arrow") && visualsTakeArrows()) return true;
   // A radio group (vocabulary editor) owns roving focus and a resize separator steps its panel:
   // their arrows, Home and End must never seek the deck.
   if (/^Arrow|^(Home|End)$/.test(code) && typeof el?.closest === "function" && el.closest('[role="radiogroup"], [role="separator"]')) return true;

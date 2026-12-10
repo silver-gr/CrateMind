@@ -180,6 +180,15 @@ describe("targets", () => {
     }
   });
 
+  test("a Settings tip names its rows as Settings does, and the button leads where the step stands", () => {
+    const named = TOUR_TIPS.flatMap(tip => tip.show?.kind === "settings" ? (tip.show.rows ?? []).map(row => [tip, row] as const) : []);
+    expect(named.length).toBe(6);
+    for (const [tip, row] of named) {
+      expect(inSource(`"${row}"`), `${tip.id}: ${row}`).toBe(true);
+      expect(tip.action?.target).toEqual(tip.show!);
+    }
+  });
+
   test("every page target is a route, every view exists, and DJ-only places belong to DJ-only tips", () => {
     const app = read("app/App.tsx");
     const djViews = new Set(libraryViews("dj").map(view => view.id) as string[]);

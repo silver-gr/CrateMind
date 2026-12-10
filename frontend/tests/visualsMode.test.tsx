@@ -1,3 +1,5 @@
+import { suppressPlaybackShortcut } from "../src/lib/keyboardGuard";
+import { presetArrow, takeVisualsArrows } from "../src/lib/visuals";
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
@@ -216,7 +218,7 @@ describe("the wiring (read from source)", () => {
 describe("the MilkDrop scene", () => {
   const mode = src("components/visuals/VisualsMode.tsx");
   const md = (part: Partial<MilkdropPanel>): MilkdropPanel => ({
-    preset: "x", state: "ready", note: null, auto: true, favouritesOnly: false, favourite: false, eligibleFavourites: 1, favouriteFailed: false, ...part,
+    preset: "x", state: "ready", note: null, auto: true, favouritesOnly: false, favourite: false, eligibleFavourites: 1, favouriteFailed: false, available: 42, ...part,
   });
 
   test("its panel shows only on that scene: the preset, «Φόρτωση…» while it loads, the buttons always enabled", () => {
@@ -307,5 +309,44 @@ describe("the MilkDrop scene", () => {
     expect(mode).toContain('data-visuals-fallback="renderer-error"');
     expect(mode).toContain("setWave:");
     expect(mode).toContain("openMasterWave(ctx)");
+  });
+});
+
+describe("MilkDrop's notes and arrow keys", () => {
+  const panel: MilkdropPanel = {
+    preset: "x", state: "ready", note: null, auto: true, favouritesOnly: false, favourite: false, eligibleFavourites: 0, favouriteFailed: false, available: 10184,
+  };
+
+  test("the count of presets and the arrows' note stand under the controls, on MilkDrop only", () => {
+    const html = render({ scene: "milkdrop", milkdrop: panel });
+    expect(html).toContain("10.184 διαθέσιμα presets MilkDrop");
+    expect(html).toContain("Με τα βελάκια αλλάζεις preset · Esc για κλείσιμο");
+    expect(render({ scene: "milkdrop", milkdrop: { ...panel, available: 1 } })).toContain("1 διαθέσιμο preset MilkDrop");
+    expect(render({ scene: "milkdrop", milkdrop: { ...panel, available: null } })).not.toContain("διαθέσιμα");
+    expect(render()).not.toContain("data-visuals-notes");
+  });
+
+  test("the picture keeps its own stacking, so no canvas covers the controls", () => {
+    expect(render({ scene: "milkdrop", milkdrop: panel })).toContain('class="absolute inset-0 isolate"');
+  });
+
+  test("the controls stand centred at the bottom", () => {
+    expect(src("components/visuals/VisualsLayer.tsx")).toContain("absolute inset-x-6 bottom-4 flex flex-col items-center");
+  });
+
+  test("an arrow steps the presets; with a modifier, or any other key, nothing", () => {
+    const key = (name: string, over = {}) => ({ key: name, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...over });
+    expect(["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp", "a"].map(name => presetArrow(key(name)))).toEqual([1, 1, -1, -1, null]);
+    expect(presetArrow(key("ArrowRight", { metaKey: true }))).toBeNull();
+  });
+
+  test("while MilkDrop has the arrows no deck seeks on them, and every other deck key still acts", () => {
+    expect(suppressPlaybackShortcut(null, "ArrowRight")).toBe(false);
+    takeVisualsArrows(true);
+    try {
+      expect(suppressPlaybackShortcut(null, "ArrowRight")).toBe(true);
+      expect(suppressPlaybackShortcut(null, "KeyC")).toBe(false);
+    } finally { takeVisualsArrows(false); }
+    expect(src("components/visuals/VisualsMode.tsx")).toContain("takeVisualsArrows(false);");
   });
 });

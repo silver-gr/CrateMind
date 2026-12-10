@@ -14,10 +14,10 @@ const VIEW = (id: string): TourAnchor => ({
 });
 
 /** A switch closed in Settings: the bubble's one button leads there. */
-const toSettings = (target: string): { show: TourTarget; action: { label: string; target: TourTarget } } => ({
-  show: { kind: "settings", target },
-  action: { label: "Στις Ρυθμίσεις", target: { kind: "settings", target } },
-});
+const toSettings = (target: string, ...rows: string[]): { show: TourTarget; action: { label: string; target: TourTarget } } => {
+  const to: TourTarget = rows.length ? { kind: "settings", target, rows } : { kind: "settings", target };
+  return { show: to, action: { label: "Στις Ρυθμίσεις", target: to } };
+};
 
 export const TOUR_TIPS: readonly TourTip[] = [
   // ── «Μετά την ενημέρωση» ─────────────────────────────────────────────
@@ -195,7 +195,7 @@ export const TOUR_TIPS: readonly TourTip[] = [
     ambient: true, area: "decks",
     anchor: FACTS_ROW,
     when: f => f.loaded.A && f.loaded.B && (!f.prefs.phraseMeter || !f.prefs.mixPointHelper),
-    ...toSettings("deck-mixer"),
+    ...toSettings("deck-mixer", "Βοηθός σημείου μίξης", "Μετρητής φράσεων"),
   },
   {
     id: "pre-trigger", group: "decks",
@@ -204,7 +204,7 @@ export const TOUR_TIPS: readonly TourTip[] = [
     ambient: true, area: "decks",
     anchor: FACTS_ROW,
     when: f => (f.loaded.A || f.loaded.B) && !f.prefs.preTrigger,
-    ...toSettings("deck-mixer"),
+    ...toSettings("deck-mixer", "Ενέργειες στο τέλος του μέρους"),
   },
   {
     id: "next-up", group: "decks",
@@ -213,7 +213,7 @@ export const TOUR_TIPS: readonly TourTip[] = [
     ambient: true, area: "decks",
     anchor: FACTS_ROW,
     when: f => (f.loaded.A || f.loaded.B) && !f.prefs.deckNextUp,
-    ...toSettings("deck-cues"),
+    ...toSettings("deck-cues", "Προτάσεις επόμενου track στα decks"),
   },
   {
     id: "filter-fx", group: "decks",
@@ -222,7 +222,7 @@ export const TOUR_TIPS: readonly TourTip[] = [
     ambient: true, area: "decks",
     anchor: FACTS_ROW,
     when: f => (f.loaded.A || f.loaded.B) && f.prefs.filterFxA === "none" && f.prefs.filterFxB === "none",
-    ...toSettings("deck-mixer"),
+    ...toSettings("deck-mixer", "FILTER με εφέ"),
   },
   {
     id: "pure-play", group: "decks",
@@ -231,7 +231,7 @@ export const TOUR_TIPS: readonly TourTip[] = [
     ambient: true, area: "decks",
     anchor: FACTS_ROW,
     when: f => (f.loaded.A || f.loaded.B) && !f.prefs.purePlay,
-    ...toSettings("deck-play"),
+    ...toSettings("deck-play", "Καθαρή αναπαραγωγή στο 0%"),
   },
   {
     id: "controller", group: "decks", desktop: true,

@@ -19,7 +19,8 @@ import { onFirstStepsRequest } from "../../lib/firstSteps";
 import { useAnyWindowOpen } from "../../lib/openWindows";
 import {
   CONTROLS_IDLE_MS, DEFAULT_VISUALS_SCENE, TRACK_NAME_MS, TRACK_POLL_MS,
-  closeVisuals, isVisualsScene, isVisualsShortcut, nextShownTrack, openVisuals, startedDeck, toggleVisuals, trackLine, useVisualsOpen, type VisualsScene,
+  closeVisuals, isVisualsScene, isVisualsShortcut, nextShownTrack, openVisuals, presetArrow, startedDeck, takeVisualsArrows, toggleVisuals, trackLine,
+  useVisualsOpen, type VisualsScene,
 } from "../../lib/visuals";
 import { createBusListener, createWaveListener, setVisualsInput, setVisualsWave, silentWave, type VisualsListener, type WaveFrame, type WaveListener } from "../../lib/visualsAudio";
 import { openMasterSpectrum, openMasterWave } from "../../lib/audio/masterBus";
@@ -264,6 +265,25 @@ function VisualsScreen() {
     };
   }, []);
 
+  // MilkDrop: the arrows step the presets, from anywhere in the mode, and never reach a deck (takeVisualsArrows). A held key
+  // steps once.
+  useEffect(() => {
+    if (scene !== "milkdrop") return;
+    takeVisualsArrows(true);
+    const onKey = (event: KeyboardEvent) => {
+      const dir = presetArrow(event);
+      if (dir === null || event.defaultPrevented || hasOpenSurface()) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) stepMilkdrop(dir);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      takeVisualsArrows(false);
+      window.removeEventListener("keydown", onKey, true);
+    };
+  }, [scene]);
+
   // A window of the app (Settings, the palette, «Πρώτα βήματα», «Σχετικά») or a menu item's page would open behind the mode,
   // under its full screen too: the mode steps aside for it. Only a window that opens while the mode is open: the palette
   // opens the mode and closes itself in one handler, but reports its close in an effect, so at the mode's first render it
@@ -336,7 +356,7 @@ function VisualsScreen() {
         ...milkdropView, auto: milkdropAuto, favouritesOnly,
         favourite: milkdropView.preset !== null && star.favourites.has(milkdropView.preset),
         eligibleFavourites: listed ? eligibleFavourites(listed, star.favourites).length : 0,
-        favouriteFailed: star.failed,
+        favouriteFailed: star.failed, available: listed ? listed.length : null,
       } : null}
       onMilkdropStep={stepMilkdrop} onMilkdropAuto={setMilkdropAuto} onMilkdropFavourite={star.toggle}
       onMilkdropFavouritesOnly={setFavouritesOnly} onMilkdropSettings={() => openSettings("milkdrop")}>

@@ -22,7 +22,8 @@ export const TOUR_GROUPS: readonly { id: TourGroupId; label: string }[] = [
 
 export type TourTarget =
   | { kind: "go"; path: string; view?: LibraryViewId | "table" }   // view only with path "/library"
-  | { kind: "settings"; target: string }                            // a SETTINGS_SECTIONS id or SETTINGS_ANCHORS id
+  /** `rows`: the labels of the rows it is about, scrolled to and lit in the walk (else the whole group is). */
+  | { kind: "settings"; target: string; rows?: readonly string[] }                            // a SETTINGS_SECTIONS id or SETTINGS_ANCHORS id
   | { kind: "palette" }                                              // dispatches the existing window event "cm:palette"
   | { kind: "stay" };                                                // the control is on every page (the decks)
 

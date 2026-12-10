@@ -9,17 +9,18 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { TourBubble, TourCard } from "./TourBubble";
+import { holeRound, TourBubble, TourCard, TourSpotlight } from "./TourBubble";
 import { isDesktopRuntime } from "../lib/desktopRuntime";
 import { firstRunOpen } from "../lib/firstRun";
 import { hasOpenSurface } from "../lib/keyboardGuard";
-import { getDeckPlayState } from "../lib/lastPlayingDeck";
+import { getDeckPlayState, subscribeDeckPlayState } from "../lib/lastPlayingDeck";
 import { libraryView } from "../lib/libraryViews";
 import { getMixSession } from "../lib/mix/mixSession";
 import { anyWindowOpen, isWindowOpen, useAnyWindowOpen, type AppWindow } from "../lib/openWindows";
 import { usePlayer, useTwoDeck } from "../lib/player";
 import { getPref, getPrefs, usePref } from "../lib/prefs";
 import { recordingActive, useRecording } from "../lib/recorder";
+import { anchorDomId } from "../lib/settingsSections";
 import { openSettings, toggleSettings } from "../lib/settingsWindow";
 import {
   blocked, candidate, CARD_DELAY_MS, endedRun, isTextEntry, LAUNCH_QUIET_MS, LINGER_MS, listTips, markSeen, newRun,
@@ -27,7 +28,7 @@ import {
   stepPacing, TICK_MS, TOUR_ID, tourHref, updateTourState, useTourState, walkIds,
   type TourBlockers, type TourFacts, type TourRun, type TourTarget, type TourTip,
 } from "../lib/tour";
-import { findAnchor, placeBubble, type Box } from "../lib/tourDom";
+import { findAnchor, placeBubble, visiblePart, type Box } from "../lib/tourDom";
 import { TOUR_TIPS } from "../lib/tourTips";
 import { visualsOpen } from "../lib/visuals";
 
@@ -39,9 +40,31 @@ const WAIT_PASSES = 3;
 /** The windows that hide a Settings step of the walk: every app window but Settings («whatsnew» is lane B's name). */
 const OTHER_WINDOWS: readonly string[] = ["palette", "guide", "video", "whatsnew", "transition"];
 
-type Spot = { at: "dock" } | { at: "anchor"; left: number; top: number } | { at: "wait"; passes: number; navigated: boolean };
+/** `hole`: what the message points at, left clear of the dark layer (a docked message can point too). */
+type Spot = { at: "dock"; hole?: Box } | { at: "anchor"; left: number; top: number; hole: Box } | { at: "wait"; passes: number; navigated: boolean };
 type Ambient = { id: string; shownAt: number; touchedAt: number; seen: boolean };
 type Walk = { ids: string[]; index: number };
+
+/** See `scrolls`: passes of the 500 ms measure. */
+const SCROLL_TRIES = 4;
+
+/** What a Settings step lights: its rows by their labels, else its group, else the window. */
+function settingsRows(target: string, rows: readonly string[] | undefined): HTMLElement[] {
+  const all = rows?.length ? [...document.querySelectorAll<HTMLElement>(".cm-settings-panel [data-setting-row]")] : [];
+  const named = (rows ?? []).flatMap(label => all.find(row => row.textContent?.trim().startsWith(label)) ?? []);
+  if (named.length) return named;
+  const group = findAnchor(`#${anchorDomId(target)}`) ?? findAnchor(".cm-settings-panel");
+  return group ? [group] : [];
+}
+
+const union = (boxes: (Box | null)[]): Box | null => {
+  const shown = boxes.filter((box): box is Box => box !== null);
+  if (!shown.length) return null;
+  const left = Math.min(...shown.map(b => b.left)), top = Math.min(...shown.map(b => b.top));
+  return {
+    left, top, width: Math.max(...shown.map(b => b.left + b.width)) - left, height: Math.max(...shown.map(b => b.top + b.height)) - top,
+  };
+};
 
 const tipById = (id: string | undefined): TourTip | undefined => TOUR_TIPS.find(tip => tip.id === id);
 const sameTarget = (a: TourTarget | undefined, b: TourTarget | undefined) => JSON.stringify(a) === JSON.stringify(b);
@@ -83,6 +106,9 @@ export default function TourCoach() {
   const bubbleRef = useRef<HTMLDivElement | null>(null);
   const lit = useRef<HTMLElement | null>(null);
   const spotRef = useRef(spot);
+  /** How many more times a Settings step may bring its rows into view: the window scrolls itself while it opens, and a user
+   *  who scrolls away later is left alone. */
+  const scrolls = useRef(0);
   const recorded = useRef(false);
   const lastRecording = useRef(recording.status);
 
@@ -185,7 +211,23 @@ export default function TourCoach() {
     const active = activeTip();
     if (!active) return;
     const { tip, mode } = active;
-    if (mode === "walk" && (tip.show?.kind === "settings" || (!tip.anchor && !tip.fallback) || typingNow())) {
+    if (mode === "walk" && tip.show?.kind === "settings") {
+      // The bubble stays docked; the light falls on the rows the step is about, else on its group, else on the window. The
+      // window opens with the focus in its search, so only a search that holds text counts as typing.
+      const { target: group, rows } = tip.show;
+      const searching = typingNow() && !!(document.activeElement as HTMLInputElement | null)?.value;
+      const found = searching ? [] : settingsRows(group, rows);
+      if (found.length && scrolls.current > 0) {
+        const whole = found.every(row => (visiblePart(row)?.height ?? 0) >= row.getBoundingClientRect().height - 1);
+        scrolls.current = whole ? 0 : scrolls.current - 1;
+        if (!whole) found[0].scrollIntoView({ block: "center" });
+      }
+      const part = union(found.map(visiblePart));
+      light(found.length === 1 ? found[0] : null);
+      putSpot(part ? { at: "dock", hole: holeRound(part) } : { at: "dock" });
+      return;
+    }
+    if (mode === "walk" && ((!tip.anchor && !tip.fallback) || typingNow())) {
       light(null);
       putSpot({ at: "dock" });
       return;
@@ -210,9 +252,9 @@ export default function TourCoach() {
     const bubble = bubbleRef.current;
     const size = { width: bubble?.offsetWidth || 320, height: bubble?.offsetHeight || 140 };
     const place = placeBubble(anchor, size, { width: window.innerWidth, height: window.innerHeight }, dockBox(anchor));
-    if (!place) { light(null); putSpot({ at: "dock" }); return; }
+    const hole = holeRound(visiblePart(target) ?? anchor);
     light(target);
-    putSpot({ at: "anchor", left: Math.round(place.left), top: Math.round(place.top) });
+    putSpot(place ? { at: "anchor", left: Math.round(place.left), top: Math.round(place.top), hole } : { at: "dock", hole });
   }, [activeTip, hideAmbient, light, putSpot]);
 
   // ── The walk ──
@@ -225,6 +267,7 @@ export default function TourCoach() {
     if (tip.show) runTarget(tip.show);
     updateTourState(s => markSeen(s, [tip.id]));
     const next = { ids, index };
+    scrolls.current = SCROLL_TRIES;
     live.current.walk = next;
     light(null);
     spotRef.current = { at: "wait", passes: 0, navigated };
@@ -428,9 +471,33 @@ export default function TourCoach() {
     else if (!live.current.walk && !live.current.ambient) setAnnounce("");
   }, [cardShown]);
 
+  // The dark layer lifts for the message on show as soon as the user goes on working: a press or a key outside the message,
+  // or a deck that starts or stops (the controller). The ring and the message stay; the next message dims again.
+  const messageKey = bubble ? (walk ? `walk-${walk.ids[walk.index]}` : ambient ? `tip-${ambient.id}` : "card") : null;
+  const [lifted, setLifted] = useState<string | null>(null);
+  useEffect(() => {
+    setLifted(null);
+    if (!messageKey) return;
+    const lift = () => setLifted(messageKey);
+    const outside = (event: Event) => {
+      if (!(event.target instanceof Element && event.target.closest("[data-tour-bubble]"))) lift();
+    };
+    window.addEventListener("pointerdown", outside, true);
+    window.addEventListener("keydown", outside, true);
+    const off = subscribeDeckPlayState(lift);
+    return () => {
+      window.removeEventListener("pointerdown", outside, true);
+      window.removeEventListener("keydown", outside, true);
+      off();
+    };
+  }, [messageKey]);
+  const hole = !cardShown && spot.at !== "wait" ? spot.hole ?? null : null;
+
   return (
     <>
       <span role="status" className="sr-only">{announce}</span>
+      {bubble && typeof document !== "undefined"
+        ? createPortal(<TourSpotlight step={messageKey} hole={hole} dim={lifted !== messageKey} />, document.body) : null}
       {bubble && typeof document !== "undefined" ? createPortal(bubble, document.body) : null}
     </>
   );

@@ -85,7 +85,10 @@ interface Layer {
 interface Want { index: number; dir: 1 | -1; hand: boolean; skip: Set<string>; /** The shown picture froze: the short fade. */ quick?: boolean }
 
 export function createProjectmController(deps: ControllerDeps): Controller {
-  const { seconds, fps, reduce } = deps.settings;
+  const { fps, reduce } = deps.settings;
+  // «Χρόνος ανά preset» is the whole round: the clock starts when a fade ends, so the next change's warm-up and fade come
+  // out of it (10 s measured 13.7 s before). The shortest choice, 10 s, leaves 6.3.
+  const seconds = deps.settings.seconds - SPARE_WARM_S - MILKDROP_BLEND_AUTO_S;
   let alive = true;
   let sceneFailed = false;
   let visible = !deps.settings.hidden;
