@@ -174,6 +174,13 @@ def native_action(req: NativeAction, request: Request):
         # The macOS sidebar blur behind the page, for the see-through nav strip (frontend lib/seeThrough.ts).
         if set(arguments) != {"sidebar"} or type(arguments["sidebar"]) is not bool:
             raise HTTPException(422, "Μη έγκυρο υλικό παραθύρου.")
+    elif req.action == "visuals_window":
+        # «Οπτικά» in a window of its own (frontend lib/visualsWindow.ts): open it, close it, or set its full screen.
+        # Exactly one of the three; the shell checks it again and builds the window itself (the page names no address).
+        if not (arguments == {"open": True} or arguments == {"close": True}
+                or (set(arguments) == {"fullscreen"} and type(arguments["fullscreen"]) is bool)) \
+                or any(type(value) is not bool for value in arguments.values()):
+            raise HTTPException(422, "Μη έγκυρη ενέργεια παραθύρου οπτικών.")
     elif req.action in {"master_host_scan", "master_host_stop"}:
         if arguments:
             raise HTTPException(422, "Μη έγκυρες παράμετροι plugin.")

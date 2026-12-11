@@ -42,6 +42,8 @@ fn startup_url_for(windows: bool) -> tauri::Url {
 fn startup_url() -> tauri::Url { startup_url_for(cfg!(windows)) }
 // Unload the app page in main (stops audio), hide it, and show the reset splash card.
 fn show_splash(window: &tauri::WebviewWindow) -> tauri::Result<()> {
+    // The visuals window shows this launch's backend page, which is about to go.
+    close_visuals_window(window.app_handle());
     window.navigate(startup_url())?;
     // Show the splash before hiding main so a splash failure never leaves no window.
     if let Some(splash) = window.app_handle().get_webview_window("splash") { let _ = splash.navigate(startup_url()); splash.show()?; }
@@ -200,6 +202,83 @@ fn menu_screens(arguments: &serde_json::Value) -> Result<Vec<(String, String)>, 
     }
     Ok(screens)
 }
+// No reload and no developer tools from the keyboard, in every window that shows the app's page.
+const KEY_SCRIPT: &str = "document.addEventListener('keydown',e=>{if(e.key==='F5'||e.key==='F12'||((e.ctrlKey||e.metaKey)&&((e.key.toLowerCase()==='r')||(e.shiftKey&&['i','j','c'].includes(e.key.toLowerCase()))))){e.preventDefault();e.stopImmediatePropagation()}},true)";
+
+// «Οπτικά» in a window of its own (the owner, 2026-12-11: "to put it on my 2nd screen"): the same backend page, opened on
+// `?visuals-window=1`, where the frontend mounts the visuals alone (frontend main.tsx, visualsWindow/). The page asks through
+// the `visuals_window` action; it never names an address.
+const VISUALS_LABEL: &str = "visuals";
+/// `visuals_window`'s argument: exactly one of open, close, or a full-screen state.
+#[derive(Debug, PartialEq)]
+enum VisualsAsk { Open, Close, Fullscreen(bool) }
+fn visuals_ask(arguments: &serde_json::Value) -> Result<VisualsAsk, String> {
+    native_actions::strict_keys(arguments, &["open", "close", "fullscreen"])?;
+    let invalid = || "Μη έγκυρη ενέργεια παραθύρου οπτικών".to_string();
+    let map = arguments.as_object().filter(|map| map.len() == 1).ok_or_else(invalid)?;
+    match (map.get("open"), map.get("close"), map.get("fullscreen")) {
+        (Some(serde_json::Value::Bool(true)), None, None) => Ok(VisualsAsk::Open),
+        (None, Some(serde_json::Value::Bool(true)), None) => Ok(VisualsAsk::Close),
+        (None, None, Some(serde_json::Value::Bool(full))) => Ok(VisualsAsk::Fullscreen(*full)),
+        _ => Err(invalid()),
+    }
+}
+/// The page the visuals window shows: this launch's backend, with the mark the frontend reads.
+fn visuals_url(origin: &tauri::Url) -> tauri::Url {
+    let mut url = origin.clone();
+    url.set_path("/");
+    url.set_query(Some("visuals-window=1"));
+    url.set_fragment(None);
+    url
+}
+// The window's own full-screen state, for its page's button (the Mac's green button changes it too).
+fn visuals_fullscreen_script(full: bool) -> &'static str {
+    if full { "document.documentElement.dataset.visualsFullscreen='1'" } else { "document.documentElement.dataset.visualsFullscreen='0'" }
+}
+/// Opens the visuals window, or shows the one that is open. Runs on the supervisor thread only (`install_cookie`).
+/// The window starts on a blank page and is given this launch's session cookie itself before it goes to the backend,
+/// so its first request is authenticated whether or not the platform shares cookies between two webviews. It gets no
+/// capability (its page uses no Tauri call), leaves the backend's origin for nothing, and opens no window of its own.
+fn open_visuals_window(app: &tauri::AppHandle, origin: &tauri::Url, cookie_name: &str, secret: &str) -> Result<(), String> {
+    if let Some(open) = app.get_webview_window(VISUALS_LABEL) {
+        let _ = open.unminimize(); let _ = open.show(); let _ = open.set_focus();
+        return Ok(());
+    }
+    let failed = || "Το παράθυρο των οπτικών δεν άνοιξε.".to_string();
+    let blank = tauri::Url::parse("about:blank").map_err(|_| failed())?;
+    // Only the visuals document: any other page of the backend would start a second full app, with its own player.
+    let page = visuals_url(origin); let load_origin = origin.clone();
+    let window = WebviewWindowBuilder::new(app, VISUALS_LABEL, WebviewUrl::External(blank))
+        .title("CrateMind · Οπτικά").visible(false).inner_size(1280.0, 720.0).min_inner_size(480.0, 270.0)
+        .background_color(tauri::window::Color(0, 0, 0, 255))
+        .devtools(false)
+        .initialization_script(KEY_SCRIPT)
+        .on_navigation(move |url| url.as_str() == "about:blank" || *url == page)
+        .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
+        .on_page_load(move |window, event| {
+            if event.event() == tauri::webview::PageLoadEvent::Finished && security::same_origin(event.url(), &load_origin) {
+                let _ = window.eval(host_script());
+                let _ = window.eval(visuals_fullscreen_script(window.is_fullscreen().unwrap_or(false)));
+            }
+        })
+        .build().map_err(|_| failed())?;
+    let was_full = Arc::new(AtomicBool::new(false));
+    let resized = window.clone();
+    window.on_window_event(move |event| if let tauri::WindowEvent::Resized(_) = event {
+        let full = resized.is_fullscreen().unwrap_or(false);
+        if was_full.swap(full, Ordering::AcqRel) != full { let _ = resized.eval(visuals_fullscreen_script(full)); }
+    });
+    let opened = security::install_cookie(&window, origin, cookie_name, secret)
+        .and_then(|_| window.navigate(visuals_url(origin)).map_err(|e| e.to_string()))
+        .and_then(|_| window.show().map_err(|e| e.to_string()));
+    if opened.is_err() { let _ = window.destroy(); } else { let _ = window.set_focus(); }
+    opened
+}
+/// Closes the visuals window if it is open: asked by its page, and whenever the backend it shows stops.
+fn close_visuals_window(app: &tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window(VISUALS_LABEL) { let _ = window.destroy(); }
+}
+
 /// `set_window_material`'s one argument: whether the macOS sidebar blur stands behind the page.
 fn window_material(arguments: &serde_json::Value) -> Result<bool, String> {
     native_actions::strict_keys(arguments, &["sidebar"])?;
@@ -335,7 +414,7 @@ pub fn run() {
                     const apply = () => {{ if (!document.documentElement) return false; document.documentElement.dataset.theme = '{startup_theme}'; return true; }};
                     if (!apply()) {{ const observer = new MutationObserver(() => {{ if (apply()) observer.disconnect(); }}); observer.observe(document, {{ childList: true, subtree: true }}); }}
                 }})();"#);
-            let key_script = "document.addEventListener('keydown',e=>{if(e.key==='F5'||e.key==='F12'||((e.ctrlKey||e.metaKey)&&((e.key.toLowerCase()==='r')||(e.shiftKey&&['i','j','c'].includes(e.key.toLowerCase()))))){e.preventDefault();e.stopImmediatePropagation()}},true)";
+            let key_script = KEY_SCRIPT;
             let mut window_builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("CrateMind").visible(false).inner_size(1440.0, 900.0).min_inner_size(800.0, 600.0)
                 .background_color(startup_background)
@@ -623,6 +702,19 @@ pub fn run() {
                                     let _ = running.send(&native_actions::result_record(&id, result));
                                     continue;
                                 }
+                                if action == "visuals_window" {
+                                    // Answered at once and never focuses main.
+                                    let app = window.app_handle();
+                                    let result = visuals_ask(&arguments).and_then(|ask| match ask {
+                                        VisualsAsk::Open => open_visuals_window(app, &running.origin, &running.init.cookie_name(), &running.init.session_secret),
+                                        VisualsAsk::Close => { close_visuals_window(app); Ok(()) },
+                                        VisualsAsk::Fullscreen(full) => app.get_webview_window(VISUALS_LABEL)
+                                            .ok_or_else(|| "Το παράθυρο των οπτικών δεν είναι ανοιχτό.".to_string())
+                                            .and_then(|visuals| visuals.set_fullscreen(full).map_err(|e| e.to_string())),
+                                    }).map(|_| (false, serde_json::Value::Null));
+                                    let _ = running.send(&native_actions::result_record(&id, result));
+                                    continue;
+                                }
                                 if action == "restart_for_config" {
                                     let result = native_actions::strict_keys(&arguments, &["revision"]).and_then(|_| arguments.get("revision").filter(|v| v.as_u64().is_some_and(|n| n>0) || v.as_str().is_some_and(protocol::valid_id)).map(|_|()).ok_or("Μη έγκυρη έκδοση ρυθμίσεων".into()));
                                     if result.is_ok() { restart = true; break; }
@@ -656,6 +748,7 @@ pub fn run() {
                     // The host plays the page's stream: tear it down (on the main thread) before the backend stops.
                     #[cfg(target_os = "macos")]
                     { if let Some(master) = &master { let _ = master_host::stop(&master.main); } }
+                    close_visuals_window(window.app_handle());
                     running.stop();
                     let cookie = tauri::webview::Cookie::build((running.init.cookie_name(), "")).domain("127.0.0.1").path("/").build();
                     let _ = window.delete_cookie(cookie);
@@ -707,7 +800,29 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::{check_now_arguments, install_busy, install_question, menu_screens, menu_script, splash_origin, splash_size, startup_url_for, BASE_SCREENS, LOADED_JS, PLAYING_JS, SPLASH_SIZE, SPLASH_SIZE_LARGE};
+    use super::{check_now_arguments, install_busy, install_question, menu_screens, menu_script, splash_origin, splash_size, startup_url_for, visuals_ask, visuals_fullscreen_script, visuals_url, VisualsAsk, BASE_SCREENS, LOADED_JS, PLAYING_JS, SPLASH_SIZE, SPLASH_SIZE_LARGE};
+    #[test]
+    fn the_visuals_window_action_takes_exactly_one_of_three_shapes() {
+        assert_eq!(visuals_ask(&serde_json::json!({"open": true})), Ok(VisualsAsk::Open));
+        assert_eq!(visuals_ask(&serde_json::json!({"close": true})), Ok(VisualsAsk::Close));
+        assert_eq!(visuals_ask(&serde_json::json!({"fullscreen": true})), Ok(VisualsAsk::Fullscreen(true)));
+        assert_eq!(visuals_ask(&serde_json::json!({"fullscreen": false})), Ok(VisualsAsk::Fullscreen(false)));
+        for bad in [serde_json::json!({}), serde_json::json!({"open": false}), serde_json::json!({"close": false}), serde_json::json!({"open": 1}),
+            serde_json::json!({"fullscreen": 1}), serde_json::json!({"fullscreen": "true"}), serde_json::json!({"open": true, "close": true}),
+            serde_json::json!({"open": true, "fullscreen": true}), serde_json::json!({"open": true, "url": "http://example.com"}),
+            serde_json::json!({"url": "http://example.com"}), serde_json::json!(null), serde_json::json!([true])] {
+            assert!(visuals_ask(&bad).is_err(), "{bad}");
+        }
+    }
+    #[test]
+    fn the_visuals_window_shows_this_launch_backend_and_nothing_the_page_names() {
+        let origin = tauri::Url::parse("http://127.0.0.1:49152").unwrap();
+        let url = visuals_url(&origin);
+        assert_eq!(url.as_str(), "http://127.0.0.1:49152/?visuals-window=1");
+        assert!(crate::security::same_origin(&url, &origin));
+        assert_eq!(visuals_fullscreen_script(true), "document.documentElement.dataset.visualsFullscreen='1'");
+        assert_eq!(visuals_fullscreen_script(false), "document.documentElement.dataset.visualsFullscreen='0'");
+    }
     #[test]
     fn the_install_question_names_the_version_and_its_argument_is_strict() {
         assert_eq!(install_question("1.0.1"), "Το CrateMind θα κλείσει για να εγκατασταθεί η v1.0.1 και θα ανοίξει ξανά μόνο του. Ένα deck έχει track ή τρέχει μια εργασία. Κλείσιμο τώρα;");

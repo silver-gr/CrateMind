@@ -237,6 +237,20 @@ def test_menu_screens_reach_the_shell_only_as_in_app_routes_with_short_names():
     assert len(protocol.calls) == 1
 
 
+def test_visuals_window_takes_exactly_one_of_three_shapes():
+    c, protocol = client()
+    good = ({"open": True}, {"close": True}, {"fullscreen": True}, {"fullscreen": False})
+    for arguments in good:
+        assert c.post("/api/desktop/native-actions", json={"action": "visuals_window", "arguments": arguments}).status_code == 200, arguments
+    assert protocol.calls == [("visuals_window", arguments) for arguments in good]
+    bad = ({}, {"open": False}, {"close": False}, {"open": 1}, {"close": 1}, {"fullscreen": 1}, {"fullscreen": "true"}, {"fullscreen": None},
+           {"open": True, "close": True}, {"open": True, "fullscreen": True}, {"open": True, "url": "http://example.com"}, {"url": "http://example.com"})
+    for arguments in bad:
+        response = c.post("/api/desktop/native-actions", json={"action": "visuals_window", "arguments": arguments})
+        assert response.status_code == 422, arguments
+    assert len(protocol.calls) == len(good)
+
+
 def test_window_material_takes_one_switch_and_nothing_else():
     c, protocol = client()
     for on in (True, False):
