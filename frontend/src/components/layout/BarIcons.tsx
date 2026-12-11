@@ -1,6 +1,10 @@
 import { forwardRef, useImperativeHandle, useRef, type ReactNode } from "react";
 import { LazyMotion, domMin, m, useAnimationControls, useReducedMotionConfig, type Variants } from "motion/react";
-import { AudioWaveform, Compass, Moon, Palette, PanelLeft, PanelRight, Repeat, Search, SettingsIcon, SplitView, Sun, Volume2, type AppIcon } from "../../lib/icons";
+import {
+  Activity, AudioWaveform, ChartLine, Clusters, Compass, Copy, FileAlert, HistoryIcon, List, ListFilter,
+  Moon, Palette, PanelLeft, PanelRight, Piano, Puzzle, Repeat, Search, SettingsIcon, SplitView,
+  StarHalf, Sun, Tags, TextSpellcheck, Volume2, Wrench, Zap, type AppIcon,
+} from "../../lib/icons";
 import { AnimatedNavIcon, NAV_ICON_SHAPES, SEARCH_SHAPE, at, CENTRE, type NavIconHandle, type Shape } from "./NavIcons";
 
 /*
@@ -118,10 +122,107 @@ const SPLIT: Shape = [
   { v: slide(-3), parts: [{ d: "M12.75 4.75v14.5" }, { d: "M15.5 9.25h3M15.5 12h3M15.5 14.75h3" }] },
 ];
 
-/** The animated glyph of each icon the top bar shows, by the icon it replaces. */
+// The Library's view switcher, panel toggles and floating controls. The paths are Tabler's.
+const squeeze: Variants = {
+  normal: { scaleX: 1 },
+  animate: (i: number) => ({ scaleX: [1, 0.55, 1], transition: { duration: 0.46, ease: "easeInOut", delay: i * 0.09 } }),
+};
+const pianoKey: Variants = {
+  normal: { scaleY: 1 },
+  animate: (i: number) => ({ scaleY: [1, 1.26, 1], transition: { duration: 0.34, ease: "easeInOut", delay: i * 0.13 } }),
+};
+const flash: Variants = {
+  normal: { opacity: 1, scale: 1 },
+  animate: { opacity: [1, 0.25, 1, 1], scale: [1, 0.95, 1.16, 1], transition: { duration: 0.45, times: [0, 0.18, 0.36, 1] } },
+};
+const shake: Variants = {
+  normal: { x: 0 },
+  animate: { x: [0, -1.5, 1.5, -0.75, 0], transition: { duration: 0.46, ease: "easeInOut" } },
+};
+const trace = (length: number): Variants => ({
+  normal: { strokeDashoffset: 0 },
+  animate: { strokeDashoffset: [0, -length, 0], transition: { duration: 0.62, ease: "easeInOut", times: [0, 0.23, 1] } },
+});
+const rewind: Variants = {
+  normal: { rotate: 0 },
+  animate: { rotate: [0, -70, 8, 0], transition: { duration: 0.58, ease: "easeInOut" } },
+};
+
+const LIST: Shape = [
+  { d: "M9 6l11 0", v: squeeze, custom: 0, o: at(9, 6) },
+  { d: "M9 12l11 0", v: squeeze, custom: 1, o: at(9, 12) },
+  { d: "M9 18l11 0", v: squeeze, custom: 2, o: at(9, 18) },
+  { d: "M5 6l0 .01" },
+  { d: "M5 12l0 .01" },
+  { d: "M5 18l0 .01" },
+];
+const PIANO: Shape = [
+  { d: "M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10" },
+  { d: "M9 19v-6" },
+  { d: "M8 5v8h2v-8", v: pianoKey, custom: 0, o: at(9, 5) },
+  { d: "M15 19v-6" },
+  { d: "M14 5v8h2v-8", v: pianoKey, custom: 1, o: at(15, 5) },
+];
+const PUZZLE: Shape = [
+  { d: "M4 7h3a1 1 0 0 0 1 -1v-1a2 2 0 0 1 4 0v1a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h1a2 2 0 0 1 0 4h-1a1 1 0 0 0 -1 1v3a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-1a2 2 0 0 0 -4 0v1a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h1a2 2 0 0 0 0 -4h-1a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1", v: rock, o: at(12, 12) },
+];
+const COPY: Shape = [
+  { d: "M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666", v: slide(2) },
+  { d: "M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1" },
+];
+const FILE_ALERT: Shape = [{ v: shake, parts: [
+  { d: "M14 3v4a1 1 0 0 0 1 1h4" },
+  { d: "M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2" },
+  { d: "M12 17l.01 0" },
+  { d: "M12 11l0 3" },
+] }];
+const BOLT: Shape = [
+  { d: "M13 3l0 7l6 0l-8 11l0 -7l-6 0l8 -11", v: flash, o: at(12, 12) },
+];
+const SPELLCHECK: Shape = [
+  { d: "M5 15v-7.5a3.5 3.5 0 0 1 7 0v7.5" },
+  { d: "M5 10h7" },
+  { d: "M10 18l3 3l7 -7", v: trace(15), dash: 15 },
+];
+const TAGS: Shape = [
+  { v: sway, o: at(7, 10), parts: [
+    { d: "M3 8v4.172a2 2 0 0 0 .586 1.414l5.71 5.71a2.41 2.41 0 0 0 3.408 0l3.592 -3.592a2.41 2.41 0 0 0 0 -3.408l-5.71 -5.71a2 2 0 0 0 -1.414 -.586h-4.172a2 2 0 0 0 -2 2" },
+    { d: "M7 10h-.01" },
+  ] },
+  { d: "M18 19l1.592 -1.592a4.82 4.82 0 0 0 0 -6.816l-4.592 -4.592" },
+];
+const CLUSTERS: Shape = [
+  { d: "M3 16a3 3 0 1 0 6 0a3 3 0 1 0 -6 0", v: bar, custom: 1, o: at(6, 16) },
+  { d: "M14 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0", v: bar, custom: 2, o: at(16, 19) },
+  { d: "M10 7.5a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0 -9 0", v: bar, custom: 0, o: at(14.5, 7.5) },
+];
+const CHART_LINE: Shape = [
+  { d: "M4 19l16 0" },
+  { d: "M4 15l4 -6l4 2l4 -5l4 4", v: trace(25), dash: 25 },
+];
+const ACTIVITY: Shape = [
+  { d: "M3 12h4l3 8l4 -16l3 8h4", v: trace(43), dash: 43 },
+];
+const HISTORY: Shape = [
+  { d: "M12 8l0 4l2 2", v: rewind, o: at(12, 12) },
+  { d: "M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5" },
+];
+const FILTER_LINES: Shape = [
+  { d: "M4 6h16", v: squeeze, custom: 0, o: at(12, 6) },
+  { d: "M6 12h12", v: squeeze, custom: 1, o: at(12, 12) },
+  { d: "M9 18h6", v: squeeze, custom: 2, o: at(12, 18) },
+];
+const WRENCH: Shape = [
+  { d: "M7 10h3v-3l-3.5 -3.5a6 6 0 0 1 8 8l6 6a2 2 0 0 1 -3 3l-6 -6a6 6 0 0 1 -8 -8l3.5 3.5", v: turn, o: at(9, 9) },
+];
+
+/** Animated glyphs by the stationary icon they replace. */
 export const BAR_ICON_SHAPES: ReadonlyMap<AppIcon, Shape> = new Map<AppIcon, Shape>([
   [Palette, PALETTE], [Sun, SUN], [Moon, MOON], [Volume2, VOLUME], [Repeat, REPEAT], [Compass, COMPASS], [AudioWaveform, WAVEFORM],
   [PanelLeft, PANEL_LEFT], [PanelRight, PANEL_RIGHT], [SplitView, SPLIT], [SettingsIcon, NAV_ICON_SHAPES["/settings"]], [Search, SEARCH_SHAPE],
+  [List, LIST], [Piano, PIANO], [Puzzle, PUZZLE], [Copy, COPY], [FileAlert, FILE_ALERT], [Zap, BOLT],
+  [TextSpellcheck, SPELLCHECK], [Tags, TAGS], [Clusters, CLUSTERS], [ChartLine, CHART_LINE], [Activity, ACTIVITY],
+  [HistoryIcon, HISTORY], [StarHalf, NAV_ICON_SHAPES["/tag"]], [ListFilter, FILTER_LINES], [Wrench, WRENCH],
 ]);
 
 /** An icon the bar has no shape for, moved whole: 2 px towards `dir` and back. */

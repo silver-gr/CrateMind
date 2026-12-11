@@ -31,6 +31,7 @@ import { ContinuePanel } from "../components/library/ContinuePanel";
 import { LIBRARY_PANEL_STATIC_QUERY, LIBRARY_PANEL_TAB_LABELS, LibrarySidePanel } from "../components/library/LibrarySidePanel";
 import { PanelTabs } from "../components/library/PanelTabs";
 import { LibraryViewSwitch } from "../components/library/LibraryViewSwitch";
+import { BarIcon, useIconPlay } from "../components/layout/BarIcons";
 import { LibraryViewBody } from "../components/library/LibraryViewBody";
 import { libraryView, libraryViews, type LibraryViewId } from "../lib/libraryViews";
 import { LIBRARY_PARTS, isLibraryDrawerPart, libraryPartDrawerId, type LibraryDrawerPart, type LibraryPartToggle } from "../lib/libraryParts";
@@ -101,7 +102,7 @@ type SidebarTab = "track" | "crates" | "sets";
 const SIDEBAR_TABS: { value: SidebarTab; label: string; icon: typeof Search }[] = [
   { value: "track", label: "Track", icon: Music2 },
   { value: "crates", label: "Crates", icon: Archive },
-  { value: "sets", label: "Sets", icon: ListMusic },
+  { value: "sets", label: "Set", icon: ListMusic },
 ];
 
 const NO_COLLAPSED: ReadonlySet<string> = new Set();
@@ -193,7 +194,6 @@ export default function Library() {
   const [selectionLoading, setSelectionLoading] = useState(false);
   const [profileFooter, setProfileFooter] = useState<HTMLDivElement | null>(null);
   // The «Sets» tab's head (the set switcher) stands here, above the scrolling cards, as Set Builder's set picker does.
-  const [setsHead, setSetsHead] = useState<HTMLDivElement | null>(null);
   const selectionRequest = useRef(0);
   const [loading, setLoading] = useState(() => blankList(appliedQuery) === null);
   const [error, setError] = useState<string | null>(null);
@@ -229,6 +229,10 @@ export default function Library() {
   const tableBox = useRef<HTMLDivElement>(null);
   // The floating search is a round button until it has the focus (a click, or anything that focuses its field).
   const [searchOpen, setSearchOpen] = useState(false);
+  const searchGlyph = useIconPlay();
+  const presetsGlyph = useIconPlay();
+  const tagsGlyph = useIconPlay();
+  const toolsGlyph = useIconPlay();
   // A view that ignores the search hides its controls: the search folds and the «Ετικέτες» drawer closes with them.
   useEffect(() => {
     if (viewUsesQuery) return;
@@ -1136,10 +1140,11 @@ export default function Library() {
               style={bulkShown ? { marginBottom: searchLift } : undefined}
             >
               <SuggestionsAnchor suggest={suggest} label="Προτάσεις αναζήτησης" grouped above={tableBox.current?.getBoundingClientRect().top ?? 0}>
-              <div title={searchOpen ? undefined : "Αναζήτηση στη συλλογή"} onClick={() => suggest.inputRef.current?.focus()}
+              <div title={searchOpen ? undefined : "Αναζήτηση στη συλλογή"} {...searchGlyph.hover}
+                onClick={() => { searchGlyph.play(); suggest.inputRef.current?.focus(); }}
                 className={cn("flex h-10 items-center rounded-full border border-cm-border-hi bg-cm-bg-2/85 px-3 shadow-cm-3 backdrop-blur-md transition-[border-color,box-shadow] duration-150 focus-within:border-cm-cyan/50 focus-within:ring-[3px] focus-within:ring-cm-cyan/15",
                   searchOpen ? "gap-2" : "cursor-pointer hover:border-cm-cyan/40")}>
-                <Search className={cn("size-4 shrink-0", query.trim() ? "text-cm-cyan" : "text-cm-muted")} />
+                <BarIcon ref={searchGlyph.icon} icon={Search} className={cn("size-4 shrink-0", query.trim() ? "text-cm-cyan" : "text-cm-muted")} />
                 <Input
                   ref={suggest.inputRef}
                   {...suggest.inputProps}
@@ -1179,15 +1184,16 @@ export default function Library() {
             </form>}
         {viewUsesQuery && <Tip side="top" text="Έτοιμα φίλτρα">
           <button type="button" aria-label="Έτοιμα φίλτρα" aria-expanded={presetsOpen} aria-controls={presetsOpen ? "library-presets-bar" : undefined}
-            onClick={() => setToolbarTab(toggleToolbarTab(toolbarTab, "presets"))} className={cn(FAB, FAB_PLAIN, "w-10")}>
-            <ListFilter aria-hidden="true" className="size-4" />
+            {...presetsGlyph.hover} onClick={() => { presetsGlyph.play(); setToolbarTab(toggleToolbarTab(toolbarTab, "presets")); }}
+            className={cn(FAB, FAB_PLAIN, "w-10")}>
+            <BarIcon ref={presetsGlyph.icon} icon={ListFilter} className="size-4" />
           </button>
         </Tip>}
         {isDj && (
           viewUsesQuery && <Tip side="top" text="Ετικέτες">
             <button ref={tagsButtonRef} type="button" aria-label="Ετικέτες" aria-expanded={drawer === "tags"} aria-controls="library-tags-drawer"
-              onClick={() => toggleDrawer("tags")} className={cn(FAB, FAB_PLAIN, "w-10")}>
-              <Hash aria-hidden="true" className="size-4" />
+              {...tagsGlyph.hover} onClick={() => { tagsGlyph.play(); toggleDrawer("tags"); }} className={cn(FAB, FAB_PLAIN, "w-10")}>
+              <BarIcon ref={tagsGlyph.icon} icon={Tags} className="size-4" />
             </button>
           </Tip>
         )}
@@ -1218,9 +1224,10 @@ export default function Library() {
               Track
             </Button>
           </div>
-          <button type="button" aria-label="Εργαλεία συλλογής" title="Εργαλεία συλλογής" aria-expanded={toolsPinned} onClick={() => setToolsPinned(on => !on)}
+          <button type="button" aria-label="Εργαλεία συλλογής" title="Εργαλεία συλλογής" aria-expanded={toolsPinned}
+            {...toolsGlyph.hover} onClick={() => { toolsGlyph.play(); setToolsPinned(on => !on); }}
             className={cn(FAB, FAB_PLAIN, "w-10")}>
-            <Wrench aria-hidden="true" className="size-4" />
+            <BarIcon ref={toolsGlyph.icon} icon={Wrench} className="size-4" />
           </button>
         </div>
       </div>
@@ -1288,12 +1295,9 @@ export default function Library() {
         </PageLeftRail>
         {/* The table's column: the view switcher over it (never over the side panels), then the table or a view. */}
         <div data-library-column className="flex min-h-0 min-w-0 flex-1 flex-col">
-        {/* The DJ profile's ten options are about 860 px wide: narrower, they wrap onto a second line rather than scroll
-            out of sight (a hidden scrollbar left the last views unseen at common laptop widths). */}
-        <div data-library-views className="flex shrink-0 items-center px-3 py-1.5">
+        <div data-library-views className="flex min-w-0 shrink-0 items-center px-3 py-1.5">
           <LibraryViewSwitch value={libView} profile={profile} onChange={showView}
-            drawer={isLibraryDrawerPart(drawer) ? drawer : null} split={splitPref} onPartToggle={togglePart}
-            className="max-w-full flex-wrap gap-y-0.5" />
+            drawer={isLibraryDrawerPart(drawer) ? drawer : null} split={splitPref} onPartToggle={togglePart} />
         </div>
         <div ref={tableBox} className="relative flex min-h-0 min-w-0 flex-1">
         {/* While a view shows, the table stays mounted (its scroll place and selection survive) but is out of sight,
@@ -1373,7 +1377,6 @@ export default function Library() {
         <div data-rail-head className={cn("shrink-0 px-4 py-2.5", wide ? "glass-strong rounded-2xl" : "panel-head-edge")}>
           <PanelTabs compact tabs={SIDEBAR_TABS} value={tab} ariaLabel="Καρτέλες εργαλείων" />
         </div>
-        <div ref={setSetsHead} data-sets-head hidden={tab !== "sets"} className={cn("shrink-0", !wide && "px-4 pt-4")} />
         <aside
           ref={inspectorRef}
           id="library-inspector"
@@ -1435,15 +1438,12 @@ export default function Library() {
           <TabsContent value="sets" forceMount className="data-[state=inactive]:hidden">
             {/* The active set's panel is its own cards, as Set Builder's right panel. */}
             <ActiveSetPanel
-              headTarget={setsHead}
               shown={tab === "sets" && !inspectorHidden}
               sets={sets}
               setsState={setsState}
               onRetrySets={refreshSets}
               activeSetId={activeSetId}
-              onActiveSetChange={chooseActiveSet}
               onCreateSet={newSetForCrate}
-              onSetsChanged={onSetsChanged}
               selectedTrack={selected?.track ?? null}
               onOpenTrack={id => {
                 void select(id);

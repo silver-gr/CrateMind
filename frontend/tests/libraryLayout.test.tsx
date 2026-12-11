@@ -115,9 +115,9 @@ test("PanelTabs sizes its columns and pill from the tab count, inspector and sid
   expect(html).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*tabindex="0"/);
 });
 
-test("the inspector's tabs read «Κομμάτι», «Crates» and «Sets», each with an icon, as the side panel's tabs do", () => {
+test("the inspector's tabs read «Κομμάτι», «Crates» and «Set», each with an icon, as the side panel's tabs do", () => {
   const library = readFileSync(new URL("../src/pages/Library.tsx", import.meta.url), "utf8");
-  expect(library).toContain('{ value: "sets", label: "Sets", icon: ListMusic }');
+  expect(library).toContain('{ value: "sets", label: "Set", icon: ListMusic }');
   expect(library).not.toContain("Sets/Playlist");
   const panel = readFileSync(new URL("../src/components/library/LibrarySidePanel.tsx", import.meta.url), "utf8");
   for (const icon of ["SlidersHorizontal", "UserRound", "HistoryIcon"]) expect(panel).toContain(`icon: ${icon}, panelName: "`);

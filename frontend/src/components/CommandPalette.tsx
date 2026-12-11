@@ -89,7 +89,7 @@ import {
   Signpost,
   Lightbulb,
   Sun,
-  Tags,
+  StarHalf,
   Pencil,
   Replace,
   ListCheck,
@@ -114,7 +114,7 @@ export const NAV = [
   { to: "/library?tab=crates", label: "Crates", icon: Archive, keywords: ["memory crates", "αποθηκευμένες αναζητήσεις"] },
   { to: "/library?tab=sets", label: "Sets", icon: ListMusic, keywords: ["playlists", "λίστες"] },
   // Its nav bar caption and that caption's earlier English name stay as search words.
-  { to: "/tag", label: "Χαρακτηρισμός tracks", icon: Tags, keywords: ["αξιολόγηση", "tagging"] },
+  { to: "/tag", label: "Χαρακτηρισμός tracks", icon: StarHalf, keywords: ["αξιολόγηση", "tagging"] },
   { to: "/sets", label: "Χτίσιμο set", icon: ListMusic, keywords: ["set builder", "sets"] },
   // «Γρήγορη προετοιμασία» (pages/Prep.tsx): without a list it walks the tracks that need a downbeat.
   { to: "/prep", label: "Γρήγορη προετοιμασία", icon: ListCheck, keywords: ["downbeat", "cues", "προετοιμασία", "gig", "prep"] },

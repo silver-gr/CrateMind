@@ -70,9 +70,9 @@ const press = (dy: number): Variants => ({
   normal: { y: 0 },
   animate: { y: [0, dy, 0], transition: { duration: 0.6, ease: "easeInOut" } },
 });
-const swing: Variants = {
-  normal: { rotate: 0 },
-  animate: { rotate: [0, -12, 9, -4, 0], transition: { duration: 0.8, ease: "easeInOut" } },
+const star: Variants = {
+  normal: { rotate: 0, scale: 1 },
+  animate: { rotate: [0, -14, 6, 0], scale: [1, 1.17, 0.97, 1], transition: { duration: 0.55, ease: "easeInOut" } },
 };
 const note: Variants = {
   normal: { rotate: 0, y: 0 },
@@ -145,11 +145,7 @@ const UNIFIED: Shape = [
   { d: "M4 16l8 4l8 -4", v: press(-2) },
 ];
 const RATING: Shape = [
-  { v: swing, o: at(7, 10), parts: [
-    { d: "M3 8v4.172a2 2 0 0 0 .586 1.414l5.71 5.71a2.41 2.41 0 0 0 3.408 0l3.592 -3.592a2.41 2.41 0 0 0 0 -3.408l-5.71 -5.71a2 2 0 0 0 -1.414 -.586h-4.172a2 2 0 0 0 -2 2" },
-    { d: "M7 10h-.01" },
-  ] },
-  { d: "M18 19l1.592 -1.592a4.82 4.82 0 0 0 0 -6.816l-4.592 -4.592" },
+  { d: "M12 17.75l-6.172 3.245l1.179 -6.873l-5 -4.867l6.9 -1l3.086 -6.253l.007 15.748", v: star, o: at(9, 12) },
 ];
 const SETS: Shape = [
   { v: note, o: at(17, 17), parts: [{ d: "M11 17a3 3 0 1 0 6 0a3 3 0 1 0 -6 0" }, { d: "M17 17v-13h4" }] },

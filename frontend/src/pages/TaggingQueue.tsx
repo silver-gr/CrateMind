@@ -80,6 +80,7 @@ import {
   Spline,
   SUBSTYLE_ICON,
   Sun,
+  StarHalf,
   Tags,
   Zap,
 } from "../lib/icons";
@@ -623,7 +624,7 @@ export default function TaggingQueue() {
     <div className="flex h-full flex-col" {...browse.bind}>
       {trackMenuDialogs}
       <PageHeader
-        icon={Tags}
+        icon={StarHalf}
         title="Χαρακτηρισμός tracks"
         subtitle="Δώσε σε κάθε κομμάτι τις τιμές του, γρήγορα και με το πληκτρολόγιο."
         actions={

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { renderToString } from "react-dom/server";
 import SetInfoCards from "../src/components/SetInfoCards";
 import SetKeyWheelCard from "../src/components/SetKeyWheelCard";
+import SetStatsLine from "../src/components/SetStatsLine";
 import type { SetAnalysis, SetTrackRow, Track } from "../src/lib/types";
 
 const analysis: SetAnalysis = {
@@ -22,19 +23,43 @@ describe("the set's information cards, shared by Set Builder and the Library", (
     expect(html).toContain("Καμπύλη ενέργειας");
     expect(html).toContain("Στατιστικά set");
     expect(html).toContain("Ρολόι βραδιάς");
+    const tiles = html.match(/<div class="grid grid-cols-2 gap-2.5">.*?<\/div><\/div><\/div>/)?.[0] ?? "";
+    expect([...tiles.matchAll(/<\/svg>([^<]+)<\/div><div class="[^"]+">([^<]+)<\/div>/g)].map(([, label, value]) => [label, value]))
+      .toEqual([["Διάρκεια", "14&#x27;"], ["Tracks", "2"], ["BPM", "145–146"], ["Keys", "2"]]);
     // The warnings between neighbours stand on Set Builder's pair rows, and the approval count is gone.
     expect(html).not.toContain("Μεταβάσεις");
     expect(html).not.toContain("Άλμα BPM");
     expect(html).not.toContain("έγκριση");
   });
 
-  test("with the Library's props, in therapy: arousal and no checks", () => {
+  test("with therapy props: arousal and no checks", () => {
     const html = renderToString(<SetInfoCards setId={7} loadedSetId={7} rows={rows} analysis={analysis} libraryProfile="therapy"
       savingOrder={false} jumpToRow={() => {}} clockPlan={null} />);
     expect(html).toContain("Καμπύλη διέγερσης");
     expect(html).toContain("Στατιστικά set");
     expect(html).not.toContain("Μεταβάσεις");
     expect(html).not.toContain("Καμπύλη ενέργειας");
+  });
+
+  test("the Library leaves the key path and checks in the card and puts the four readings in one compact line", () => {
+    const withRisk = { ...analysis, risky_tracks: [{ position: 0, track_id: 1, label: "T1", reason: "avoid" as const }] };
+    const cards = renderToString(<SetInfoCards setId={7} loadedSetId={7} rows={rows} analysis={withRisk} libraryProfile="dj"
+      showStatTiles={false} savingOrder={false} jumpToRow={() => {}} clockPlan={null} />);
+    expect(cards).toContain("Στατιστικά set");
+    expect(cards).toContain("Μετάβαση στο track 1: 8A");
+    expect(cards).toContain("data-set-checks");
+    const statsCard = cards.slice(cards.indexOf("Στατιστικά set"), cards.indexOf('aria-label="Διαδρομή key"'));
+    expect(statsCard).not.toContain("grid grid-cols-2 gap-2.5");
+
+    const readings = (html: string) => [...html.matchAll(/role="group" aria-label="([^"]+)" title="([^"]+)"[^>]*>.*?<\/svg>([^<]+)<\/span>/g)]
+      .map(([, name, title, value]) => [name, title, value]);
+    expect(readings(renderToString(<SetStatsLine analysis={analysis} rows={rows} />))).toEqual([
+      ["Tracks", "Tracks", "2"], ["Διάρκεια", "Διάρκεια", "14&#x27;"], ["BPM", "BPM", "145–146 BPM"], ["Keys", "Keys", "2"],
+    ]);
+    const empty = { ...analysis, track_count: 0, total_duration: 0, bpm_curve: [null] };
+    expect(readings(renderToString(<SetStatsLine analysis={empty} rows={[]} />))).toEqual([
+      ["Tracks", "Tracks", "0"], ["Διάρκεια", "Διάρκεια", "0&#x27;"], ["BPM", "BPM", "—"], ["Keys", "Keys", "0"],
+    ]);
   });
 
   test("a set not loaded yet shows no analysis", () => {

@@ -12,6 +12,12 @@ test("the «…» is a menu button", () => {
   const html = renderToString(<SetActions onNew={noop} onManage={noop} entries={entries} />);
   expect(html).toContain('aria-label="Ενέργειες set"');
   expect(html).toContain('aria-haspopup="menu"');
+  expect(html).toContain('title="Ενέργειες set"');
+  const library = renderToString(<SetActions onNew={noop} onManage={noop} entries={entries} tooltip />);
+  expect(library).toContain('aria-label="Ενέργειες set"');
+  expect(library).toContain('aria-haspopup="menu"');
+  expect(library).toContain('data-tip="Ενέργειες set"');
+  expect(library).not.toContain('title="Ενέργειες set"');
 });
 
 test("its menu renders the set's entries: export, rename, copy and delete wait while no set is loaded", () => {

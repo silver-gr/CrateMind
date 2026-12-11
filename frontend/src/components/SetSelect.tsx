@@ -20,7 +20,7 @@ export function SetSelectItems({ sets }: { sets: readonly { id: number; title: s
 }
 
 /**
- * The active set's select, in the Library's tools bar and at the head of its «Sets» tab: picking a set makes it the
+ * The active set's select, in the Library's tools bar and at the head of its set column: picking a set makes it the
  * active one; «Νέο set» asks for a new set and leaves the shown set as it is (the controlled value does not change).
  */
 export default function SetSelect({ sets, value, onChange, onNew, id, ariaLabel, triggerClassName, placeholder = "Χωρίς sets" }: {

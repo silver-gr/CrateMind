@@ -1,4 +1,4 @@
-import { AudioWaveform, BarChart3, Boxes, ChartGridDots, ChartLine, Clusters, Hash, KeyRound, Pencil, Replace } from "./icons";
+import { AudioWaveform, ChartLine, Clusters, Copy, FileAlert, Piano, Puzzle, Tags, TextSpellcheck, Zap, type AppIcon } from "./icons";
 import { energyMapTitle } from "./energyMapAxes";
 import type { LibraryProfile } from "./prefs";
 import type { Track } from "./types";
@@ -10,9 +10,9 @@ export interface LibraryViewInfo {
   id: LibraryViewId;
   /** The screen's full name, as the page was called. */
   label: string;
-  /** One word for the switcher. */
+  /** The screen's short name. */
   short: string;
-  icon: typeof Hash;
+  icon: AppIcon;
   /** The screen's old address, which still redirects to the view. */
   route: string;
   /** The view counts or lists only what the Library's search shows, so the search controls stay with it. */
@@ -23,19 +23,19 @@ export interface LibraryViewInfo {
 export const TABLE_VIEW_LABEL = "Tracks";
 
 const VIEWS: readonly LibraryViewInfo[] = [
-  { id: "energy", label: "Χάρτες ενέργειας", short: "Ενέργεια", icon: BarChart3, route: "/energy-maps", usesQuery: true },
-  { id: "key", label: "Αρμονία", short: "Αρμονία", icon: KeyRound, route: "/key-harmony", usesQuery: true },
-  { id: "gaps", label: "Κενά συλλογής", short: "Κενά", icon: ChartGridDots, route: "/collection-gaps", usesQuery: true },
-  { id: "tags", label: "Ετικέτες", short: "Ετικέτες", icon: Hash, route: "/tag-cloud", usesQuery: true },
+  { id: "energy", label: "Χάρτες ενέργειας", short: "Ενέργεια", icon: Zap, route: "/energy-maps", usesQuery: true },
+  { id: "key", label: "Αρμονία", short: "Αρμονία", icon: Piano, route: "/key-harmony", usesQuery: true },
+  { id: "gaps", label: "Κενά συλλογής", short: "Κενά", icon: Puzzle, route: "/collection-gaps", usesQuery: true },
+  { id: "tags", label: "Ετικέτες", short: "Ετικέτες", icon: Tags, route: "/tag-cloud", usesQuery: true },
   { id: "phrases", label: "Δομή και φράσεις", short: "Δομή", icon: AudioWaveform, route: "/phrase-finder", usesQuery: true },
   // «Οικογένειες ήχου» (lib/soundFamilies.ts): its counts are the whole library's, and with a search it says how many of
   // each family the search shows, so the search controls stay with it.
   { id: "families", label: "Οικογένειες ήχου", short: "Ήχος", icon: Clusters, route: "/sound-families", usesQuery: true },
   { id: "stats", label: "Στατιστικά DJ", short: "Στατιστικά", icon: ChartLine, route: "/dj-stats", usesQuery: false },
-  { id: "names", label: "Καθαρισμός ονομάτων", short: "Ονόματα", icon: Pencil, route: "/names", usesQuery: false },
-  { id: "duplicates", label: "Διπλότυπα", short: "Διπλότυπα", icon: Boxes, route: "/duplicates", usesQuery: false },
+  { id: "names", label: "Καθαρισμός ονομάτων", short: "Ονόματα", icon: TextSpellcheck, route: "/names", usesQuery: false },
+  { id: "duplicates", label: "Διπλότυπα", short: "Διπλότυπα", icon: Copy, route: "/duplicates", usesQuery: false },
   // The files the quality check calls suspect (pages/ReplaceList.tsx); new in 2026-12, so its address is new too.
-  { id: "replace", label: "Λίστα αντικατάστασης", short: "Ποιότητα", icon: Replace, route: "/replace-list", usesQuery: false },
+  { id: "replace", label: "Λίστα αντικατάστασης", short: "Ποιότητα", icon: FileAlert, route: "/replace-list", usesQuery: false },
 ];
 
 /** Which views each library profile has, in the switcher's order. In the DJ profile the tags stay the «Ετικέτες» drawer;

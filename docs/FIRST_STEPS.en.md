@@ -56,7 +56,7 @@ Later on:
 
   The «Ενέργεια», «Αρμονία», «Κενά» and «Δομή» views count what the search shows; a click on a band, a key or a cell returns to the list with those tracks.
 
-- **Beside the views:** «Κατάσταση» (Status) shows collection counts and what needs attention. Click a count to see the matching tracks. «Συνέχεια» (Continue) shows recent deck loads and tracks marked played in the last 30 days. Use «A» or «B» to load a track to that deck. «Sets» opens the active set beside the list.
+- **Beside the views:** «Κατάσταση» (Status) shows collection counts and what needs attention. Click a count to see the matching tracks. «Συνέχεια» (Continue) shows recent deck loads and tracks marked played in the last 30 days. Use «A» or «B» to load a track to that deck. The «Ενεργό set δίπλα στα Αρχεία» icon opens the active set beside the list.
 
 ## 4. Rating
 
@@ -89,7 +89,7 @@ A key always writes its band and never clears a rating. While a deck holds a tra
 In the navigation bar press «Sets» (the «Χτίσιμο set» page, Set building).
 
 1. **New set:** in the right panel («Επιλεγμένο set», Selected set), the «…» button next to the set picker › «Νέο set» (New set). The same is also in «Αρχεία», under «Εργαλεία συλλογής».
-2. **Add tracks:** from «Αρχεία» with right-click › «Προσθήκη σε set» (Add to set), or from «Επόμενα προτεινόμενα» (Next suggestions) in «Χτίσιμο set», or, in «Αρχεία», open the active set beside the table with the title bar's «Ενεργό set δίπλα στα Αρχεία» (Active set beside Files) button (`⌘\` on the Mac, `Ctrl+\` on Windows) and drag tracks into it. You change the order by dragging the tracks.
+2. **Add tracks:** from «Αρχεία» with right-click › «Προσθήκη σε set» (Add to set), or from «Επόμενα προτεινόμενα» (Next suggestions) in «Χτίσιμο set», or, in «Αρχεία», open the active set beside the table with the title bar's «Ενεργό set δίπλα στα Αρχεία» (Active set beside Files) button (`⌘\` on the Mac, `Ctrl+\` on Windows) and drag tracks into it. You change the order by dragging the tracks. The top of the set column has the set picker, compact stats and the «…» menu. «Αναπαραγωγή ως μίξη» (Play as mix) is at the lower right. The right panel's «Set» tab shows the active set's title, stats and cards.
 3. **Ask for suggestions:** in the right panel, «Πρότεινε επόμενο track» (Suggest next track). Each suggestion shows its positive and negative reasons (tempo, key on the Camelot wheel, genre, your notes on the pair). The switch «Ελεύθερα · Κράτα · Ανέβα · Κατέβα» (Free · Hold · Up · Down) says where the energy should go. Between two tracks of the set, «γέφυρα» (bridge) looks for a track that leads from the first to the second.
 4. **Look at the set:** the energy and darkness curves and «Στατιστικά set» (Set statistics) show how it flows, with warnings for sudden BPM jumps, the same artist twice in a row, or risky tracks.
 5. **Listen to the transitions:** between every two tracks there is a transition. ▶ plays it, and a click on it opens the window where you change its type, its length and where it falls.

@@ -208,10 +208,23 @@ describe("Set Builder wiring", () => {
     expect(hook.slice(start, hook.indexOf("\n  }\n", start))).toContain("shouldRequireSecondPress(slots, deckIsPlaying, setTrackIds, getMixSession())");
   });
 
-  test("the set header starts the mix from the gesture and offers a stop while it runs", () => {
-    expect(src).toContain("startSetMix(");
-    expect(src).toContain("MIX_COPY.playAsMix");
-    expect(src).toContain("MIX_COPY.stopMix");
+  test("both set pages share the synchronous gesture, stop, and second-press guard", () => {
+    const mix = readFileSync(new URL("../src/lib/mix/useSetMixButton.tsx", import.meta.url), "utf8");
+    const column = readFileSync(new URL("../src/components/library/SetSplitColumn.tsx", import.meta.url), "utf8");
+    expect(src).toContain("useSetMixButton(editor,");
+    expect(src).toContain('mix: { running: setMix !== "idle", disabled: mixDisabled, toggle: toggleSetMix }');
+    expect(column).toContain("useSetMixButton(editor, title)");
+    expect(column).not.toMatch(/\bmix:/);
+    expect(mix).toContain("MIX_COPY.playAsMix");
+    expect(mix).toContain("MIX_COPY.stopMix");
+    expect(mix).toContain("onClick={toggle} disabled={disabled}");
+    const toggle = mix.match(/\n  function toggle\(\) \{([\s\S]+?)\n  \}/)?.[1] ?? "";
+    expect(toggle).not.toMatch(/\bawait\b/);
+    expect(toggle).toContain('if (state === "active") { stopMixSession("user"); return; }');
+    expect(toggle).toContain("shouldRequireSecondPress(slots, deckIsPlaying,");
+    expect(toggle.indexOf("startSetMix(")).toBeGreaterThan(toggle.indexOf("mixPress.current.reset()"));
+    expect(column).toContain('<div className="pointer-events-none absolute bottom-3 right-4 z-30 flex flex-col items-center gap-2">\n          {mixButton}');
+    expect(column).not.toContain("Εστίαση στο set");
   });
 
   test("the mix button floats at the timeline's bottom right, above the focus button; there is no footer bar and the set panel no longer holds it", () => {

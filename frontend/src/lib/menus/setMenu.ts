@@ -1,4 +1,4 @@
-import { ArrowUpDown, CheckCircle2, Checklist, Copy, Download, ListCheck, ListMusic, Pencil, Play, Trash2, X } from "../icons";
+import { ArrowUpDown, CheckCircle2, Checklist, Copy, Download, ListCheck, Pencil, Play, Trash2, X } from "../icons";
 import { GIG_MENU } from "../gigPrep";
 import { MIX_COPY } from "../transitions/copy";
 import { REKORDBOX_ALL_SETS, REKORDBOX_LABEL } from "../rekordboxExport";
@@ -14,13 +14,12 @@ export const SET_EXPORTS = [
 export type SetExportFormat = typeof SET_EXPORTS[number]["fmt"];
 
 /**
- * One set's menu, bound to that set by the place: the Library's active set panel passes `open`, `markPlayed`,
+ * One set's menu, bound to that set by the place: the Library's set column passes `markPlayed`,
  * `gigPrep` and `prep`, the Set Builder adds `mix` and `improveOrder`. Each page's «…» button shows the same list.
  */
 export interface SetMenuActions {
   /** Export, copy and delete wait: no set loaded yet, or a change is saving. */
   busy?: boolean;
-  open?(): void;
   mix?: { running: boolean; disabled: boolean; toggle(): void };
   markPlayed?: { disabled: boolean; run(): void };
   /** «Βελτίωση σειράς…» (DJ profile, Set Builder): opens the proposal for a better order. */
@@ -41,9 +40,8 @@ export interface SetMenuActions {
 
 export function setMenuEntries(a: SetMenuActions): MenuEntry[] {
   const busy = !!a.busy;
-  const { open, mix, markPlayed, improveOrder, gigPrep, prep } = a;
+  const { mix, markPlayed, improveOrder, gigPrep, prep } = a;
   return tidy([
-    open && { type: "item", icon: ListMusic, label: "Άνοιγμα στο Χτίσιμο set", onSelect: open },
     mix && {
       type: "item", icon: mix.running ? X : Play, label: mix.running ? MIX_COPY.stopMix : MIX_COPY.playAsMix,
       disabled: mix.disabled, onSelect: mix.toggle,

@@ -48,14 +48,13 @@ import { ActionContextMenu } from "../components/ui/context-menu";
 import { detailTrack, useTrackMenu, type TrackMenuSubject } from "../lib/menus/useTrackMenu";
 import { KEY_WHEEL_SOURCE_LABELS, type KeyWheelSource } from "../lib/keyWheelSource";
 import { recommendationSourceIsCurrent, recommendationSourceKey, recommendationSourceRequest, resolveRecommendationSource, type RecommendationSource } from "../lib/recommendationSource";
-import { Maximize2, Minimize2, Play, Waypoints, X } from "../lib/icons";
+import { Maximize2, Minimize2, Waypoints } from "../lib/icons";
 import { getPref, setPref, usePref } from "../lib/prefs";
 import { usePlayer, type DeckId } from "../lib/player";
 import { setBuilderModal } from "../lib/transitions/editorState";
-import { afterSetMutation, createSecondPress, shouldRequireSecondPress, startSetMix, useSetMixState } from "../lib/mix/mixStart";
-import { getMixSession, stopMixSession } from "../lib/mix/mixSession";
-import { getMixer } from "../lib/mixer";
-import { MIX_COPY } from "../lib/transitions/copy";
+import { afterSetMutation } from "../lib/mix/mixStart";
+import { getMixSession } from "../lib/mix/mixSession";
+import { useSetMixButton } from "../lib/mix/useSetMixButton";
 import {
   Select,
   SelectContent,
@@ -133,14 +132,14 @@ export default function SetBuilder() {
   directionRef.current = direction;
   const directionNow = (): EnergyDirection => (libraryProfile === "dj" ? directionRef.current : "free");
   const pendingRecommendationTail = useRef<{ setId: number; trackId: number } | null>(null);
-  const { play, current: playerTrack, playingTrackId, load, slots, deckIsPlaying } = usePlayer();
+  const { play, current: playerTrack, playingTrackId, load, slots } = usePlayer();
   // «Ρολόι βραδιάς»: the open set's plan (a per-device preference per set) and, while a deck plays one of its tracks, the drift.
   const [setClocks] = usePref("setClocks");
   const clockPlan = planFor(setClocks, loadedSetId === setId ? setId : null);
   const clockRows = loadedSetId === setId ? rows : NO_ROWS;
   const clockDrift = useSetClockDrift(clockRows, clockPlan);
-  const mixPress = useRef(createSecondPress());
-  const setMix = useSetMixState(setId);
+  const { state: setMix, disabled: mixDisabled, toggle: toggleSetMix, button: mixButton } =
+    useSetMixButton(editor, sets.find(set => set.id === setId)?.title ?? "");
   const setTracks = loadedSetId === setId ? rows.map(row => row.track) : [];
   // Controller browse: the set's rows.
   const setBrowse = useBrowseList("setbuilder-set", {
@@ -411,20 +410,6 @@ export default function SetBuilder() {
     void requestRecommendations(nextContext, new Set(rows.map(row => row.track.id)));
   }
 
-  // «Αναπαραγωγή ως μίξη»: the whole set on the two decks; the loads happen here, inside the click.
-  function toggleSetMix() {
-    if (setMix === "active") { stopMixSession("user"); return; }
-    if (setMix !== "idle" || setId === null || loadedSetId !== setId || rows.length < 2 || savingOrder) return;
-    const tracks = rows.map(row => row.track);
-    if (shouldRequireSecondPress(slots, deckIsPlaying, new Set(tracks.map(t => t.id))) && !mixPress.current.confirm(Date.now())) {
-      toast(MIX_COPY.pressAgain);
-      return;
-    }
-    mixPress.current.reset();
-    const title = sets.find(set => set.id === setId)?.title ?? "";
-    startSetMix({ load, mixer: getMixer }, { setId, setTitle: title, tracks, transitions: Object.values(transitions) });
-  }
-
   async function markPlayed() {
     if (setId === null) return;
     const r = await api.logSetPlay(setId, {});
@@ -469,17 +454,6 @@ export default function SetBuilder() {
     autoFocused.current = true;
     if (window.matchMedia("(max-width: 767px) and (orientation: portrait)").matches) setFocus(true);
   }, [setFocus]);
-
-  // «Αναπαραγωγή ως μίξη» is a floating button at the timeline's bottom right, above the focus button, whatever panels
-  // are open (the owner's choice of 2026-11-29: a leaner right panel).
-  const mixDisabled = setMix === "stopping" || (setMix === "idle" && (rows.length < 2 || setId === null || loadedSetId !== setId || savingOrder));
-  const mixLabel = setMix === "idle" ? MIX_COPY.playAsMix : MIX_COPY.stopMix;
-  const mixButton = (
-    <button type="button" onClick={toggleSetMix} disabled={mixDisabled} aria-label={mixLabel} title={mixLabel}
-      className={`pointer-events-auto flex size-10 items-center justify-center rounded-full border shadow-lg surface-menu transition focus-visible:outline-2 focus-visible:outline-cm-cyan motion-safe:active:scale-95 disabled:cursor-default disabled:opacity-40 ${setMix === "idle" ? "border-cm-cyan/40 text-cm-cyan enabled:hover:bg-cm-cyan/12" : "border-cm-rose/50 text-cm-rose enabled:hover:bg-cm-rose/12"}`}>
-      {setMix === "idle" ? <Play aria-hidden="true" className="ml-0.5 size-4" /> : <X aria-hidden="true" className="size-4" />}
-    </button>
-  );
 
   // Track menus: recommendations add to the open set; a set row adds move and remove.
   const { menu: trackMenu, dialogs: trackMenuDialogs } = useTrackMenu({

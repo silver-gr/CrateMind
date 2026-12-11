@@ -125,13 +125,15 @@ describe("anchors", () => {
       expect(views.has(view[1]), `${id}: ${view[1]}`).toBe(true);
       expect(anchor.text).toBe("`view-${id}`");
     }
-    expect(read("components/library/LibraryViewSwitch.tsx")).toContain("data-tour={id ? `view-${id}` : undefined}");
+    expect(read("components/library/LibraryViewSwitch.tsx")).toContain("<LibraryGlyphButton {...props} label={label} icon={icon} data-tour={id ? `view-${id}` : undefined}");
   });
 
   test("the new marks sit on their controls", () => {
     expect(read("components/layout/TopBar.tsx")).toContain('<button type="button" data-tour="analysis-waiting"');
     expect(read("components/ProfileEditor.tsx")).toContain('aria-label="Παρόμοιος ήχος" data-tour="similar-sound"');
-    expect(read("components/SetActions.tsx")).toContain('aria-label="Ενέργειες set" data-tour="set-menu"');
+    const actions = read("components/SetActions.tsx");
+    expect(actions).toContain('const label = "Ενέργειες set";');
+    expect(actions).toContain('aria-label={label} data-tour="set-menu"');
     expect(read("components/layout/NavBar.tsx")).toContain('aria-label="Αναζήτηση (⌘K)" data-tour="palette"');
     expect(read("pages/PlayHistory.tsx")).toMatch(/data-tour="youtube-pack" onClick=\{\(\) => openSetVideo\(\)\}>[^<]*<Movie[^>]*\/> Πακέτο για YouTube…/);
   });

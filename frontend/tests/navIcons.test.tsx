@@ -6,7 +6,7 @@ import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import { AnimatedNavIcon, NAV_ICON_SHAPES, SEARCH_SHAPE, type Shape } from "../src/components/layout/NavIcons";
 import { NavBarEntries, type NavBarGroup } from "../src/components/layout/NavBar";
-import { Search } from "../src/lib/icons";
+import { Search, StarHalf } from "../src/lib/icons";
 
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
 const paths = (shape: Shape): string[] => shape.flatMap(part => ("parts" in part ? paths(part.parts) : [part.d]));
@@ -34,6 +34,12 @@ describe("the animated nav glyphs", () => {
     expect(paths(SEARCH_SHAPE).sort()).toEqual(tablerPaths(tablerName("Search")).sort());
   });
 
+  test("rating uses the half star in the nav, the palette and the rating page heading", () => {
+    expect(routes.find(route => route.to === "/tag")?.alias).toBe("StarHalf");
+    expect(read("../src/components/CommandPalette.tsx")).toContain('to: "/tag", label: "Χαρακτηρισμός tracks", icon: StarHalf');
+    expect(read("../src/pages/TaggingQueue.tsx")).toMatch(/<PageHeader\s+icon=\{StarHalf\}\s+title="Χαρακτηρισμός tracks"/);
+  });
+
   test("drawn at the app's stroke and hidden from assistive tech, at rest", () => {
     const html = renderToString(<AnimatedNavIcon shape={NAV_ICON_SHAPES["/settings"]} className="size-6.75" />);
     expect(html).toContain('stroke-width="1.5"');
@@ -51,7 +57,7 @@ describe("the animated nav glyphs", () => {
 });
 
 describe("the bar plays them", () => {
-  const groups: NavBarGroup[] = [{ items: [{ to: "/tag", label: "Χαρακτηρισμός tracks", short: "Αξιολόγηση", icon: Search }] }];
+  const groups: NavBarGroup[] = [{ items: [{ to: "/tag", label: "Χαρακτηρισμός tracks", short: "Αξιολόγηση", icon: StarHalf }] }];
   test("each item draws its page's animated glyph, search included", () => {
     const html = renderToString(<MemoryRouter initialEntries={["/tag"]}><NavBarEntries groups={groups} vertical onSearch={() => {}} /></MemoryRouter>);
     for (const d of [...paths(NAV_ICON_SHAPES["/tag"]), ...paths(SEARCH_SHAPE)]) expect(html).toContain(`d="${d}"`);

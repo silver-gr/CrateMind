@@ -23,7 +23,7 @@ describe("where the export folder opens from", () => {
   });
 
   test("every export announces through the one toast, so each has «Εμφάνιση στον φάκελο» on desktop", () => {
-    for (const file of ["pages/SetBuilder.tsx", "components/library/ActiveSetPanel.tsx", "pages/Settings.tsx"]) {
+    for (const file of ["pages/SetBuilder.tsx", "components/library/SetSplitColumn.tsx", "pages/Settings.tsx"]) {
       const text = source(file);
       expect(text).toContain("announceExport(");
       expect(text).not.toMatch(/toast\.success\(`[^`]*(Εξαγωγή ολοκληρώθηκε|Η εξαγωγή γράφτηκε)/);

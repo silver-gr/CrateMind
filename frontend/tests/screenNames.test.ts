@@ -53,7 +53,8 @@ describe("screen names", () => {
 
   test("no shown string keeps an English screen name", () => {
     const shown = ["pages/KeyHarmony.tsx", "pages/PhraseFinder.tsx", "pages/TagCloud.tsx", "components/library/StatusPanel.tsx", "components/library/ContinuePanel.tsx", "lib/glossary.ts",
-      "lib/menus/trackMenu.ts", "lib/menus/setMenu.ts", "components/library/ActiveSetPanel.tsx", "lib/libraryViews.ts", "lib/energyMapAxes.ts"];
+      "lib/menus/trackMenu.ts", "lib/menus/setMenu.ts", "components/library/ActiveSetPanel.tsx", "components/library/SetSplitColumn.tsx",
+      "lib/libraryViews.ts", "lib/energyMapAxes.ts"];
     const old = [/title="(Key & Harmony|Phrase Finder|Tag Cloud|Flow Finder)"/, /label: "(Energy Maps|Key & Harmony|Tag Cloud|Phrase Finder|Flow Finder[^"]*)"/,
       /στο Set Builder/, /Memory Crates\n/, /"Energy Maps"/];
     for (const file of shown) for (const pattern of old) expect(read(`../src/${file}`)).not.toMatch(pattern);

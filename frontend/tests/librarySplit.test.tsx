@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { LIBRARY_SPLIT_MIN, SET_SPLIT_DEFAULT, SET_SPLIT_MAX, SET_SPLIT_MIN, splitRoom, splitSummary, splitWidth } from "../src/lib/librarySplit";
+import { LIBRARY_SPLIT_MIN, SET_SPLIT_DEFAULT, SET_SPLIT_MAX, SET_SPLIT_MIN, splitRoom, splitWidth } from "../src/lib/librarySplit";
 import { LIBRARY_COLUMNS, SPLIT_DEFAULT_COLUMNS } from "../src/lib/tablePreferences";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -30,11 +30,16 @@ describe("«Ενεργό set δίπλα στα Αρχεία»: widths and room",
     expect(splitWidth(400, 900)).toBe(480);
   });
 
-  test("the head's summary: singular, plural, a missing duration counted as 0", () => {
-    expect(splitSummary([{ track: { duration: 420 } }])).toBe("1 κομμάτι · 7 λ");
-    expect(splitSummary(Array.from({ length: 12 }, () => ({ track: { duration: 375 } })))).toBe("12 κομμάτια · 1 ώ 15 λ");
-    expect(splitSummary([{ track: { duration: 300 } }, { track: { duration: null } }, { track: {} }])).toBe("3 κομμάτια · 5 λ");
-    expect(splitSummary(Array.from({ length: 1200 }, () => ({ track: { duration: 0 } })))).toBe("1.200 κομμάτια · 0 λ");
+  test("the head shares the four stats with the inspector and leaves room for the select and menu", () => {
+    const column = read("../src/components/library/SetSplitColumn.tsx");
+    const head = column.slice(column.indexOf("data-split-head"), column.indexOf("</ActionContextMenu>"));
+    expect(head).toContain("grid-cols-[minmax(0,1fr)_auto]");
+    expect(head).toContain("@min-[30rem]/set-rows:grid-cols-[minmax(8rem,1fr)_minmax(0,auto)_auto]");
+    expect(head).toContain("w-full min-w-0");
+    expect(head).toContain("[&>span]:truncate");
+    expect(head).toMatch(/<SetSelect[\s\S]*\{loaded && editor\.analysis && \(\s*<SetStatsLine analysis=\{editor\.analysis\} rows=\{editor\.rows\}[\s\S]*<SetActions/);
+    expect(head).toContain('className="col-span-full @min-[30rem]/set-rows:col-span-1');
+    expect(head).not.toContain("splitSummary");
   });
 
   test("the split's columns default to the owner's twelve, each a Library column", () => {
@@ -109,6 +114,7 @@ describe("the set column", () => {
     expect(column).toContain("hidden={room === null}");
     expect(column).toContain("data-[size=default]:h-8");
     expect(column).not.toContain("border-l");
-    expect(column).toMatch(/\{activeSetId !== null && \(\s*<Tip text="Άνοιγμα στο Χτίσιμο set">/);
+    expect(column).toMatch(/\{room !== null && \(\s*<ActionContextMenu[^\n]+\n\s*<div data-split-head/);
+    expect(column).not.toContain("Άνοιγμα στο Χτίσιμο set");
   });
 });

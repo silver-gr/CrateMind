@@ -6,14 +6,12 @@ import RepeatedArtists from "./RepeatedArtists";
 import SetChecks from "./SetChecks";
 import SetStoryPanel from "./SetStoryPanel";
 import SetKeyPath from "./SetKeyPath";
+import { setStats } from "./SetStatsLine";
 import { SetClockPanel } from "./SetClockPanel";
 import { setClock, withPlan } from "../lib/setClock";
 import { bandOf } from "../lib/tasteProfile";
-import { formatSetDuration } from "../lib/setDuration";
-import { setKeyStats, formatSetBpmRange } from "../lib/setStats";
 import { getPref, setPref, type Prefs, type SetClockPlan } from "../lib/prefs";
 import type { AppIcon as LucideIcon } from "../lib/icons";
-import { Clock, Gauge, KeyRound, ListMusic } from "../lib/icons";
 import type { SetAnalysis, SetTrackRow } from "../lib/types";
 
 function Stat({ label, value, icon: Icon }: { label: string; value: string | number; icon: LucideIcon }) {
@@ -29,11 +27,11 @@ const NO_ROWS: SetTrackRow[] = [];
 
 /**
  * The open set's information cards: its story, the curves, «Στατιστικά set» and «Ρολόι βραδιάς». Moved as they were
- * from Set Builder's right panel, which renders them in place, and shown for the active set in the Library's «Sets» tab.
+ * from Set Builder's right panel, which renders them in place, and shown for the active set in the Library's «Set» tab.
  * `rows` may still be the previous set's while `loadedSetId` lags `setId`: the key count and the clock read them only
  * once the set is loaded.
  */
-export default function SetInfoCards({ setId, loadedSetId, rows, analysis, libraryProfile, savingOrder, jumpToRow, clockPlan }: {
+export default function SetInfoCards({ setId, loadedSetId, rows, analysis, libraryProfile, savingOrder, jumpToRow, clockPlan, showStatTiles = true }: {
   setId: number | null;
   loadedSetId: number | null;
   rows: SetTrackRow[];
@@ -42,10 +40,10 @@ export default function SetInfoCards({ setId, loadedSetId, rows, analysis, libra
   savingOrder: boolean;
   jumpToRow: (position: number) => void;
   clockPlan: SetClockPlan | null;
+  showStatTiles?: boolean;
 }) {
   const clockRows = loadedSetId === setId ? rows : NO_ROWS;
-  const keyCount = setKeyStats(clockRows.map(row => row.track)).distinct;
-  const bpmRange = formatSetBpmRange(analysis?.bpm_curve ?? []);
+  const stats = analysis && showStatTiles ? setStats(analysis, clockRows) : null;
   const clock = clockPlan ? setClock(clockRows.map(row => row.track.duration), clockPlan) : null;
   return (
     <>
@@ -83,12 +81,14 @@ export default function SetInfoCards({ setId, loadedSetId, rows, analysis, libra
       {analysis && (
         <GlassPanel className="p-4">
           <SectionHeader>Στατιστικά set</SectionHeader>
-          <div className="grid grid-cols-2 gap-2.5">
-            <Stat icon={Clock} label="Διάρκεια" value={formatSetDuration(analysis.total_duration)} />
-            <Stat icon={ListMusic} label="Tracks" value={analysis.track_count} />
-            <Stat icon={Gauge} label="BPM" value={bpmRange} />
-            <Stat icon={KeyRound} label="Keys" value={keyCount} />
-          </div>
+          {stats && (
+            <div className="grid grid-cols-2 gap-2.5">
+              <Stat {...stats.duration} />
+              <Stat {...stats.tracks} />
+              <Stat {...stats.bpm} />
+              <Stat {...stats.keys} />
+            </div>
+          )}
 
           <SetKeyPath key={setId} rows={rows} disabled={savingOrder}
             onJump={jumpToRow} />

@@ -5,12 +5,20 @@
  * as two CSS transitions with no overshoot. The control itself is our ChoiceGroup: toggle buttons, tokens, wrapping.
  * No drag, flick, rubber-band, squash, label copy or motion import.
  */
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 export type ChoiceTone = "cyan" | "violet" | "rose";
-export type ChoiceSwitchSize = "xs" | "sm";
-export interface ChoiceOption<T extends string> { value: T; label: ReactNode; tone?: ChoiceTone; /** This option alone cannot be picked. */ disabled?: boolean }
+export type ChoiceSwitchSize = "xs" | "sm" | "icon";
+export interface ChoiceOption<T extends string> {
+  value: T;
+  label: ReactNode;
+  tone?: ChoiceTone;
+  /** This option alone cannot be picked. */
+  disabled?: boolean;
+  /** Keeps the switch's props on a direct button child, so the sliding thumb can measure it. */
+  renderButton?: (props: ComponentProps<"button">) => ReactNode;
+}
 
 /** A button's place inside the group, as offsetLeft/offsetTop/offsetWidth/offsetHeight give it. */
 export interface ChoiceBox { left: number; top: number; width: number; height: number }
@@ -42,10 +50,12 @@ export function thumbInset(box: ChoiceBox | null, groupWidth: number): { left: n
 const GROUP: Record<ChoiceSwitchSize, string> = {
   xs: "relative inline-flex items-center rounded-lg border surface-field p-0.5",
   sm: "relative inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-lg border surface-field p-0.5",
+  icon: "relative inline-flex shrink-0 items-center rounded-lg border surface-field p-0.5",
 };
 const BUTTON: Record<ChoiceSwitchSize, string> = {
   xs: "h-6 px-2.5 disabled:opacity-40",
   sm: "h-7 px-3 disabled:opacity-50",
+  icon: "size-10 shrink-0 disabled:opacity-50",
 };
 const INK: Record<ChoiceTone, string> = { cyan: "aria-pressed:text-cm-cyan", violet: "aria-pressed:text-cm-violet", rose: "aria-pressed:text-cm-rose" };
 /* The lit look, on the pressed button itself while there is no sliding box (first paint, a wrapped group). */
@@ -68,7 +78,7 @@ export interface ChoiceSwitchProps<T extends string> {
   onChange: (value: T) => void;
   ariaLabel: string;
   disabled?: boolean;
-  /** xs: 24 px buttons (the bulk bar); sm: 28 px (Settings' ChoiceGroup). */
+  /** xs: 24 px buttons (bulk bar), sm: 28 px (Settings), icon: 40 px square (Library). */
   size?: ChoiceSwitchSize;
   className?: string;
 }
@@ -126,24 +136,24 @@ export function ChoiceSwitch<T extends string>({ value, options, onChange, ariaL
           )}
         />
       )}
-      {options.map(option => (
-        <button
-          key={option.value}
-          type="button"
-          aria-pressed={value === option.value}
-          disabled={disabled || option.disabled}
-          onClick={() => onChange(option.value)}
-          className={cn(
+      {options.map(option => {
+        const props: ComponentProps<"button"> = {
+          type: "button",
+          "aria-pressed": value === option.value,
+          disabled: disabled || option.disabled,
+          onClick: () => onChange(option.value),
+          className: cn(
             "relative cursor-pointer rounded-md text-xs font-medium text-cm-muted duration-(--cm-dur-fast) hover:text-cm-text focus-visible:ring-2 focus-visible:ring-cm-cyan/60 focus-visible:outline-none disabled:pointer-events-none",
             BUTTON[size],
             INK[option.tone ?? "cyan"],
             // With the box in place only the text colour eases: the button's own lit look goes at once, so the two never overlap.
             thumb ? "transition-[color]" : cn("transition-[background-color,color,box-shadow]", LIT_PRESSED[option.tone ?? "cyan"]),
-          )}
-        >
-          {option.label}
-        </button>
-      ))}
+          ),
+        };
+        return option.renderButton
+          ? <Fragment key={option.value}>{option.renderButton(props)}</Fragment>
+          : <button key={option.value} {...props}>{option.label}</button>;
+      })}
     </div>
   );
 }

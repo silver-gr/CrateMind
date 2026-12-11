@@ -1,10 +1,10 @@
-import { Activity, HistoryIcon, SplitView, Tags } from "./icons";
+import { Activity, HistoryIcon, SplitView, StarHalf } from "./icons";
 import { SPLIT_TITLE } from "./librarySplit";
 
 export const LIBRARY_PARTS = [
   { id: "status", word: "Κατάσταση", name: "Κατάσταση συλλογής", icon: Activity, kind: "drawer" },
   { id: "continue", word: "Συνέχεια", name: "Συνέχεια: πρόσφατα φορτωμένα και παιγμένα", icon: HistoryIcon, kind: "drawer" },
-  { id: "tag", word: "Αξιολόγηση", name: "Χαρακτηρισμός tracks δίπλα στα Αρχεία", icon: Tags, kind: "split" },
+  { id: "tag", word: "Αξιολόγηση", name: "Χαρακτηρισμός tracks δίπλα στα Αρχεία", icon: StarHalf, kind: "split" },
   { id: "set", word: "Sets", name: SPLIT_TITLE, icon: SplitView, kind: "split" },
 ] as const;
 

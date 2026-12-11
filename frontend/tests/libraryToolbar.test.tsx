@@ -22,7 +22,7 @@ test("the Library's floating row and the bulk bar that follows the selection", (
   const library = readFileSync(new URL("../src/pages/Library.tsx", import.meta.url), "utf8");
   expect(library).toContain('const [toolbarTab, setToolbarTab] = usePref("libraryToolbarTab");');
   // «Έτοιμα φίλτρα» is a floating button that opens its bar over the row (the toolbar's heading before).
-  expect(library).toContain('onClick={() => setToolbarTab(toggleToolbarTab(toolbarTab, "presets"))} className={cn(FAB, FAB_PLAIN, "w-10")}');
+  expect(library).toMatch(/\{\.\.\.presetsGlyph\.hover\} onClick=\{\(\) => \{ presetsGlyph\.play\(\); setToolbarTab\(toggleToolbarTab\(toolbarTab, "presets"\)\); \}\}\s+className=\{cn\(FAB, FAB_PLAIN, "w-10"\)\}/);
   expect(library).toContain('<section id="library-presets-bar" aria-label="Έτοιμα φίλτρα" data-presets-bar style={{ marginBottom: bulkShown ? searchLift + 40 : 0 }}');
   // Nothing stands over the table but a notice that has something to say.
   expect(library).toContain('<div data-library-notices className="bg-cm-bg-2/40 px-3 py-2 empty:hidden [&>*:first-child]:mt-0">');
@@ -77,7 +77,7 @@ test("the Library's floating row and the bulk bar that follows the selection", (
   // or after a press; closed, they are out of reach.
   const tools = library.slice(library.indexOf("data-library-tools"), library.indexOf("  const countNote"));
   expect(tools).toContain("<LibraryTools");
-  expect(tools).toContain('aria-expanded={toolsPinned} onClick={() => setToolsPinned(on => !on)}');
+  expect(tools).toMatch(/aria-expanded=\{toolsPinned\}\s+\{\.\.\.toolsGlyph\.hover\} onClick=\{\(\) => \{ toolsGlyph\.play\(\); setToolsPinned\(on => !on\); \}\}/);
   for (const part of ["invisible", "max-w-0", "group-hover/tools:visible", "group-has-[[aria-expanded=true]]/tools:visible"]) expect(tools).toContain(part);
   // The count stands in the table's first column head, the list's keys at the table's top right under the head row.
   expect(library).toContain("trackHeadNote={countNote}");

@@ -4,6 +4,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { LibraryViewSwitch } from "../src/components/library/LibraryViewSwitch";
 import { ViewHead } from "../src/components/library/ViewHead";
 import { energyMapTitle } from "../src/lib/energyMapAxes";
+import { AudioWaveform, ChartLine, Clusters, Copy, FileAlert, Piano, Puzzle, StarHalf, Tags, TextSpellcheck, Zap } from "../src/lib/icons";
+import { LIBRARY_PARTS } from "../src/lib/libraryParts";
 import { TABLE_VIEW_LABEL, libraryView, libraryViews, narrowQuery, queryHasLimit, viewFromLibraryHref, viewHref } from "../src/lib/libraryViews";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -18,6 +20,12 @@ test("each profile has its own views, in the switcher's order", () => {
   // The energy view is named as the page was, per profile.
   for (const profile of ["dj", "therapy"] as const) expect(libraryViews(profile)[0].label).toBe(energyMapTitle(profile));
   expect(TABLE_VIEW_LABEL).toBe("Tracks");
+});
+
+test("the views and parts use the Library's icon vocabulary", () => {
+  expect(libraryViews("dj").map(view => view.icon)).toEqual([Zap, Piano, Puzzle, AudioWaveform, Clusters, ChartLine, TextSpellcheck, Copy, FileAlert]);
+  expect(libraryViews("therapy").map(view => view.icon)).toEqual([Zap, Tags, Clusters, TextSpellcheck, Copy, FileAlert]);
+  expect(LIBRARY_PARTS.find(part => part.id === "tag")?.icon).toBe(StarHalf);
 });
 
 test("a view keeps its old address, and only five of them read the Library's search", () => {
@@ -80,7 +88,7 @@ test("a search with limit: is named, so the views can say a click may show more 
   for (const file of ["EnergyMaps", "KeyHarmony"]) expect(read(`../src/pages/${file}.tsx`)).toContain("queryHasLimit(query)");
 });
 
-test("the switcher is a ChoiceSwitch: «Tracks», then the profile's views, each named in full", () => {
+test("the switcher is one icon-only ChoiceSwitch: «Tracks», then the profile's views, each named in full", () => {
   const noPartsOpen = { drawer: null, split: false, onPartToggle: () => {} };
   const html = renderToStaticMarkup(<LibraryViewSwitch value="key" profile="dj" onChange={() => {}} {...noPartsOpen} />);
   const views = html.split('<div role="group" aria-label="Πάνελ συλλογής"')[0];
@@ -88,17 +96,28 @@ test("the switcher is a ChoiceSwitch: «Tracks», then the profile's views, each
   expect(html).toContain('aria-label="Προβολή συλλογής"');
   expect(views.match(/<button/g)).toHaveLength(10);
   expect(views.match(/aria-pressed="true"/g)).toHaveLength(1);
-  // The caption is what shows; the full name is the option's accessible name, with no tooltip (as the nav bar's captions).
-  expect(html).not.toContain("title=");
-  expect(html).toContain('<span aria-hidden="true">Δομή</span><span class="sr-only">Δομή και φράσεις</span>');
-  expect(html.indexOf("Tracks")).toBeLessThan(html.indexOf("Ενέργεια"));
+  const checkButton = (button: string, label: string) => {
+    expect(button).toContain(`aria-label="${label}"`);
+    expect(button).toContain(`data-tip="${label}"`);
+    expect(button).toContain("size-10");
+    expect(button).toMatch(/><svg [^>]+class="mx-auto size-6"[^>]*>.*<\/svg><\/button>$/);
+  };
+  for (const [i, button] of [...views.matchAll(/<button[^>]*>.*?<\/button>/g)].entries()) {
+    checkButton(button[0], [TABLE_VIEW_LABEL, ...libraryViews("dj").map(view => view.label)][i]);
+  }
+  expect(views).not.toContain("flex-wrap");
+  // Only the views scroll in a narrow column; the panel toggles stand outside that scroller.
+  expect(views).toContain('<div data-library-view-scroll="true" class="flex min-w-0 overflow-x-auto [scrollbar-width:none]">');
   const therapy = renderToStaticMarkup(<LibraryViewSwitch value="table" profile="therapy" onChange={() => {}} {...noPartsOpen} />);
-  expect(therapy.split('<div role="group" aria-label="Πάνελ συλλογής"')[0].match(/<button/g)).toHaveLength(7);
-  expect(therapy).toContain('<span aria-hidden="true">Συναίσθημα</span><span class="sr-only">Χάρτης συναισθήματος</span>');
+  const therapyButtons = [...therapy.split('<div role="group" aria-label="Πάνελ συλλογής"')[0].matchAll(/<button[^>]*>.*?<\/button>/g)];
+  expect(therapyButtons).toHaveLength(7);
+  for (const [i, button] of therapyButtons.entries()) {
+    checkButton(button[0], [TABLE_VIEW_LABEL, ...libraryViews("therapy").map(view => view.label)][i]);
+  }
   expect(therapy).not.toContain("Δομή και φράσεις");
   const source = read("../src/components/library/LibraryViewSwitch.tsx");
   expect(source).toContain("<ChoiceSwitch ");
-  expect(source.indexOf("<button")).toBeGreaterThan(source.indexOf("data-library-parts"));
+  expect(source).toContain('<Tip text={label} side="bottom">');
 });
 
 test("the parts are independent toggles beside the views in both profiles", () => {
@@ -107,9 +126,18 @@ test("the parts are independent toggles beside the views in both profiles", () =
       drawer="continue" split={true} onPartToggle={() => {}} />);
     const parts = html.slice(html.indexOf("data-library-parts"));
     expect(parts.match(/<button/g)).toHaveLength(3);
-    expect(parts).toContain('data-library-part-toggle="status" aria-label="Κατάσταση συλλογής" aria-pressed="false"');
-    expect(parts).toContain('data-library-part-toggle="continue" aria-label="Συνέχεια: πρόσφατα φορτωμένα και παιγμένα" aria-pressed="true"');
-    expect(parts).toContain('data-library-part-toggle="set" aria-label="Ενεργό set δίπλα στα Αρχεία" aria-pressed="true"');
+    for (const [id, label, pressed] of [
+      ["status", "Κατάσταση συλλογής", "false"],
+      ["continue", "Συνέχεια: πρόσφατα φορτωμένα και παιγμένα", "true"],
+      ["set", "Ενεργό set δίπλα στα Αρχεία", "true"],
+    ]) {
+      const button = parts.match(new RegExp(`<button[^>]*data-library-part-toggle="${id}"[^>]*>.*?</button>`))?.[0] ?? "";
+      expect(button).toContain(`aria-label="${label}"`);
+      expect(button).toContain(`data-tip="${label}"`);
+      expect(button).toContain(`aria-pressed="${pressed}"`);
+      expect(button).toContain("size-10");
+      expect(button).toMatch(/><svg [^>]+class="mx-auto size-6"[^>]*>.*<\/svg><\/button>$/);
+    }
     expect(parts).not.toContain("Αξιολόγηση");
   }
 });
@@ -159,9 +187,9 @@ test("the Library hosts the views: params kept, the table kept mounted and inert
   const column = library.indexOf("data-library-column");
   expect(column).toBeGreaterThan(library.indexOf("</PageLeftRail>"));
   expect(library.indexOf("<LibraryViewSwitch value={libView} profile={profile} onChange={showView}")).toBeGreaterThan(column);
-  // Ten options do not fit a laptop's table column: they wrap onto a second line, never scroll out of sight.
-  expect(library).toContain('<div data-library-views className="flex shrink-0 items-center px-3 py-1.5">');
-  expect(library).toMatch(/<LibraryViewSwitch value=\{libView\} profile=\{profile\} onChange=\{showView\}\s+drawer=\{isLibraryDrawerPart\(drawer\) \? drawer : null\} split=\{splitPref\} onPartToggle=\{togglePart\}\s+className="max-w-full flex-wrap gap-y-0\.5" \/>/);
+  // The icon row fits ordinary table widths; in a smaller column only the views scroll, and the panel toggles stay in sight.
+  expect(library).toContain('<div data-library-views className="flex min-w-0 shrink-0 items-center px-3 py-1.5">');
+  expect(library).toMatch(/<LibraryViewSwitch value=\{libView\} profile=\{profile\} onChange=\{showView\}\s+drawer=\{isLibraryDrawerPart\(drawer\) \? drawer : null\} split=\{splitPref\} onPartToggle=\{togglePart\} \/>/);
   // The table stays mounted while a view shows: invisible, inert, out of the flow.
   expect(library).toContain('<div className={cn("min-h-0 min-w-0 flex-1", inView && "invisible absolute inset-0", splitShown && !inView && BROWSE_FOCUS_CLASS)} inert={inView} aria-hidden={inView || undefined} data-library-table {...browse.bind}>');
   expect(library).not.toMatch(/\{!inView && \(?\s*<div[^>]*data-library-table/);

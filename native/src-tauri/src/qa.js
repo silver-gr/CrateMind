@@ -194,7 +194,7 @@
     });
     // «Νέο set» is the first entry of the Library's set select (since 2026-12-10; no separate button). The select opens on
     // a press, which also opens the tools bar it stands in (a child with aria-expanded=true); Radix picks an option on a
-    // click with no press before it. Without the option in 2 s, the «Sets» tab's «…» (always mounted) has the same entry.
+    // click with no press before it. The set split's «…» has the same entry while the split is visible.
     const pressOpen=node=>node.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true,pointerType:'mouse',button:0}));
     const openLibraryNewSet=async()=>{
       const select=()=>document.querySelector('#library-active-set');

@@ -1,11 +1,14 @@
-// The top bar's animated icons (components/layout/BarIcons.tsx): each one is the glyph the bar showed before, path for
-// path, and its buttons play it on hover and on a click.
+// The top bar and Library use the same Tabler glyphs, path for path, and play them on hover and on a click.
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
 import { BAR_ICON_SHAPES, BarIcon, roundedRect } from "../src/components/layout/BarIcons";
 import type { Shape } from "../src/components/layout/NavIcons";
-import { AudioWaveform, Compass, Heart, Moon, Palette, PanelLeft, PanelRight, Repeat, Search, SettingsIcon, SplitView, Sun, Volume2, type AppIcon } from "../src/lib/icons";
+import {
+  Activity, AudioWaveform, ChartLine, Clusters, Compass, Copy, FileAlert, Heart, HistoryIcon, List, ListFilter,
+  Moon, Palette, PanelLeft, PanelRight, Piano, Puzzle, Repeat, Search, SettingsIcon, SplitView,
+  StarHalf, Sun, Tags, TextSpellcheck, Volume2, Wrench, Zap, type AppIcon,
+} from "../src/lib/icons";
 
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
 const paths = (shape: Shape): string[] => shape.flatMap(part => ("parts" in part ? paths(part.parts) : [part.d]));
@@ -23,10 +26,13 @@ const shapeOf = (icon: AppIcon) => {
   return shape;
 };
 
-describe("the top bar's animated glyphs", () => {
+describe("the top bar and Library's animated glyphs", () => {
   test("a Tabler icon's shape is that icon, path for path", () => {
     const tabler: Array<[string, AppIcon]> = [["Palette", Palette], ["Sun", Sun], ["Moon", Moon], ["Volume2", Volume2], ["Repeat", Repeat],
-      ["Compass", Compass], ["AudioWaveform", AudioWaveform], ["SettingsIcon", SettingsIcon], ["Search", Search]];
+      ["Compass", Compass], ["AudioWaveform", AudioWaveform], ["SettingsIcon", SettingsIcon], ["Search", Search],
+      ["Activity", Activity], ["ChartLine", ChartLine], ["Clusters", Clusters], ["Copy", Copy], ["FileAlert", FileAlert],
+      ["HistoryIcon", HistoryIcon], ["List", List], ["ListFilter", ListFilter], ["Piano", Piano], ["Puzzle", Puzzle],
+      ["StarHalf", StarHalf], ["Tags", Tags], ["TextSpellcheck", TextSpellcheck], ["Wrench", Wrench], ["Zap", Zap]];
     for (const [alias, icon] of tabler) expect(paths(shapeOf(icon)).sort(), alias).toEqual(tablerPaths(tablerName(alias)).sort());
   });
 
@@ -71,6 +77,23 @@ describe("the top bar's animated glyphs", () => {
     ]) {
       expect(read(file)).toContain(mark);
       expect(read(file)).toContain("{...glyph.hover}");
+    }
+  });
+
+  test("the Library plays the switcher and floating glyphs without changing their click targets", () => {
+    const switcher = read("../src/components/library/LibraryViewSwitch.tsx");
+    expect(switcher).toContain('{...glyph.hover} onClick={event => { glyph.play(); onClick?.(event); }}');
+    expect(switcher).toContain('<BarIcon ref={glyph.icon} icon={icon} className="mx-auto size-6" />');
+    const library = read("../src/pages/Library.tsx");
+    for (const [glyph, icon, action] of [
+      ["searchGlyph", "Search", "suggest.inputRef.current?.focus();"],
+      ["presetsGlyph", "ListFilter", 'setToolbarTab(toggleToolbarTab(toolbarTab, "presets"));'],
+      ["tagsGlyph", "Tags", 'toggleDrawer("tags");'],
+      ["toolsGlyph", "Wrench", "setToolsPinned(on => !on);"],
+    ]) {
+      expect(library).toContain(`{...${glyph}.hover}`);
+      expect(library).toContain(`onClick={() => { ${glyph}.play(); ${action} }}`);
+      expect(library).toContain(`<BarIcon ref={${glyph}.icon} icon={${icon}}`);
     }
   });
 });

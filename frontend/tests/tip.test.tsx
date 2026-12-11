@@ -49,7 +49,6 @@ test("the Library's side-panel icon buttons and the set rows' grip and play use 
   for (const [file, texts] of [
     // The crate's trash button is a HoldButton, whose own bubble carries its hint (tests/holdSites.test.tsx).
     ["components/library/LibraryCrates.tsx", ['"Επεξεργασία"', '"Ανάλυση"']],
-    ["components/library/ActiveSetPanel.tsx", ['"Άνοιγμα στο Χτίσιμο set"']],
     ["components/library/LibraryHistory.tsx", ['"Άνοιγμα της σελίδας «Ιστορικό»"']],
     ["components/library/LibraryArtists.tsx", ['"Άνοιγμα της σελίδας «Καλλιτέχνες»"']],
     ["components/SetTimeline.tsx", ['"Σύρε για αλλαγή θέσης ή χρησιμοποίησε τα βέλη"', '"Ακρόαση"']],
@@ -60,6 +59,12 @@ test("the Library's side-panel icon buttons and the set rows' grip and play use 
       expect(source).not.toContain(`title=${text}`);
     }
   }
+  const column = read("components/library/SetSplitColumn.tsx");
+  const actions = read("components/SetActions.tsx");
+  expect(column).toMatch(/<SetActions [^\n]+ entries=\{entries\} tooltip \/>/);
+  expect(actions).toContain('const label = "Ενέργειες set";');
+  expect(actions).toContain("<Tip text={label}>{trigger}</Tip>");
+  expect(actions).toContain("title={tooltip ? undefined : label}");
 });
 
 test("Tip with `off` keeps the child mounted in the same place and shows no text", () => {
