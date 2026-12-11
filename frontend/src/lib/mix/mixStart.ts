@@ -44,6 +44,16 @@ const restoreOf = (mixer: PreviewDeps["mixer"]): MixSession["restore"] => {
   return { keylock: { A: fx.A.keylock, B: fx.B.keylock }, range: { A: fx.A.range, B: fx.B.range } };
 };
 
+export const AUTOMIX_NOW_TITLE = "Automix";
+
+/** Adopt the track already on the deck. The feed supplies the next track. */
+export function startAutomixNow(deps: Pick<PreviewDeps, "mixer">, { deck, track }: { deck: DeckId; track: Track }): void {
+  startMixSession({
+    mode: "set", setId: null, setTitle: AUTOMIX_NOW_TITLE, tracks: [track], transitions: [], startIndex: 0,
+    restore: restoreOf(deps.mixer), endless: true, deck,
+  });
+}
+
 /** Preview one transition on the decks: the outgoing track on A, the incoming on B, both paused; the conductor seeks
  *  A to 4 bars before the window, plays it and arms the transition. Not tied to a set (set edits never reach it). */
 export function startTransitionPreview(deps: PreviewDeps, input: { from: Track; to: Track; transition: SetTransition }): void {

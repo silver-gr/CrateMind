@@ -1,10 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { api } from "../../lib/api";
 import { WORDMARK_VERSION_PARTS } from "../../lib/appInfo";
-import { followAnalysisJob } from "../../lib/bpmUpdates";
+import { ANALYSIS_FINISHED, followAnalysisJob } from "../../lib/bpmUpdates";
+import { useCapabilities } from "../../lib/capabilities";
 import { cn } from "../../lib/cn";
 import { isDesktopRuntime } from "../../lib/desktopRuntime";
-import { Compass, DjController, RefreshCw } from "../../lib/icons";
+import { AudioWaveform, Compass, DjController, RefreshCw } from "../../lib/icons";
+import { TRACKS_REMOVED } from "../../lib/libraryRemoval";
 import { INSTALL_NOW, installNow, updateAnnouncement, updateChipText, useAppUpdate, type UpdateState } from "../../lib/appUpdate";
 import { usePref } from "../../lib/prefs";
 import { useMidiConnected } from "../../lib/mixer";
@@ -12,7 +14,8 @@ import { useTwoDeck } from "../../lib/player";
 import { useOutsideMaster } from "../../lib/recorder";
 import type { Job } from "../../lib/types";
 import { scanPhase } from "../../lib/analysisRun";
-import { DECK_PAUSE, JOB_STARTED, observeJob, setRunningJob, timeLeftText } from "../../lib/jobRun";
+import { DECK_PAUSE, JOB_STARTED, analyzeWaiting, observeJob, setRunningJob, timeLeftText, useRunningJob, waitingText, type AnalysisPending } from "../../lib/jobRun";
+import { AutomixBarButton } from "../AutomixBarButton";
 import { barChip, TopBarRecord } from "../RecordingControls";
 import DecryptedText from "../ui/DecryptedText";
 import { StatusMark } from "../ui/StatusMark";
@@ -131,6 +134,25 @@ function useRunningJobChips(): Chips {
   return state;
 }
 
+/**
+ * The tracks «Ανάλυση · μόνο νέα» would take (new files, or an analysis from before an update raised a method), as one
+ * sentence; null when none waits and while the count is not known (a failed read is not "none wait"). One count request
+ * when the bar mounts and one after each scan, analysis or removal that ends; nothing per page or keystroke.
+ */
+function useAnalysisWaiting(enabled: boolean): string | null {
+  const [pending, setPending] = useState<AnalysisPending | null>(null);
+  useEffect(() => {
+    if (!enabled) { setPending(null); return; }
+    let alive = true;
+    const read = () => { api.analysisPending().then(counts => { if (alive) setPending(counts); }, () => { if (alive) setPending(null); }); };
+    read();
+    window.addEventListener(ANALYSIS_FINISHED, read);
+    window.addEventListener(TRACKS_REMOVED, read);
+    return () => { alive = false; window.removeEventListener(ANALYSIS_FINISHED, read); window.removeEventListener(TRACKS_REMOVED, read); };
+  }, [enabled]);
+  return pending && waitingText(pending);
+}
+
 function useClock(): string {
   const [now, setNow] = useState(() => clockText(new Date()));
   useEffect(() => {
@@ -170,6 +192,21 @@ const CONTROLLER_TIERS_UPDATE = { chip: "@max-[1040px]/topbar:hidden", name: "sr
 const CONTROLLER_TIERS_UPDATE_JOB = { chip: "@max-[1135px]/topbar:hidden", name: "sr-only", full: "sr-only" } as const;
 
 /**
+ * While «Ανάλυση · μόνο νέα» stands in the job chips' place (tracks wait for an analysis). Its full label is wider than
+ * a job chip (WAITING_CHIP_PX against the 134 px the tiers above were measured with), and it is an action where the
+ * controller's name is only a status, so while it shows the large wordmark and the controller's name give way earlier,
+ * by twice the difference (the left group and the status meet in the bar's left half), and the label itself shortens
+ * to «Ανάλυση» and then to its icon in a narrower bar. Container widths, as above.
+ */
+export const WAITING_TIERS = {
+  wordmark: { large: "@max-[1610px]/topbar:hidden", small: "hidden text-base @max-[1610px]/topbar:block", any: "@max-[1040px]/topbar:hidden" },
+  controller: { chip: "@max-[900px]/topbar:hidden", name: "@max-[1860px]/topbar:sr-only", full: "@max-[1900px]/topbar:sr-only" },
+  /** « · μόνο νέα», then «Ανάλυση». */
+  more: "@max-[1270px]/topbar:hidden",
+  word: "@max-[1120px]/topbar:hidden",
+} as const;
+
+/**
  * Where the update chip shows its full words, per host and with or without a job chip beside it; under these points it
  * shows the short form («v1.0.1», «42%», [⟳ v1.0.1]). Measured on 2026-12-08 in a test page that mounts this bar
  * (headless Chromium, both themes' type, the worst case: both left panel buttons, «MAX», version 1.0.1, «λήψη 100%», and
@@ -195,6 +232,8 @@ export const UPDATE_TIERS = {
  * and on Windows with the nav bar on the right), so the chip goes there; Settings still shows the update. */
 export const UPDATE_STATIC = { idle: "@max-[960px]/topbar:static @max-[960px]/topbar:ml-1.5", macJob: "@max-[1135px]/topbar:static @max-[1135px]/topbar:ml-1.5" } as const;
 export const UPDATE_CHIP_GONE = "@max-[745px]/topbar:hidden";
+/** «Automix» keeps its icon and drops its word where the meter narrows. */
+export const AUTOMIX_WORD = "@max-[1250px]/topbar:hidden";
 
 /**
  * The right group's items (the owner, 2026-12-08: "have them always show, unless they go over vols/rec"): what shows is
@@ -266,9 +305,9 @@ function useRightGroup(content: RefObject<HTMLDivElement | null>, centre: RefObj
 }
 
 /** Plain text that ignores the pointer, so it drags the window like the empty strip. */
-function ControllerStatus({ update, macJob = false }: { update: boolean; macJob?: boolean }) {
+function ControllerStatus({ update, macJob = false, waiting = false }: { update: boolean; macJob?: boolean; waiting?: boolean }) {
   const connected = useMidiConnected();
-  const tiers = update ? (macJob ? CONTROLLER_TIERS_UPDATE_JOB : CONTROLLER_TIERS_UPDATE) : CONTROLLER_TIERS;
+  const tiers = update ? (macJob ? CONTROLLER_TIERS_UPDATE_JOB : CONTROLLER_TIERS_UPDATE) : waiting ? WAITING_TIERS.controller : CONTROLLER_TIERS;
   return (
     <div className={cn(barChip, "pointer-events-none border-transparent px-1 dark:border-transparent", tiers.chip)}>
       <DjController aria-hidden className={cn("size-4", connected ? "text-cm-cyan" : "text-cm-faint")} />
@@ -296,6 +335,27 @@ export function AnalysisChip({ state }: { state: AnalysisState }) {
       <span className="@max-[1500px]/topbar:hidden">Ανάλυση</span>
       <span className={cn("whitespace-nowrap font-mono tabular-nums", state.waiting ? "text-cm-muted" : "text-cm-text")}>{value}</span>
     </button>
+    </Tip>
+  );
+}
+
+export const ANALYZE_NEW = "Ανάλυση · μόνο νέα";
+
+/**
+ * Tracks wait for an analysis and no job runs: «Ανάλυση · μόνο νέα» in the job chips' place, with the waveform icon the
+ * same button has in Settings (the owner, 2026-12-11: a button in the title bar, where the analysis shows, in place of the
+ * line the Library had; the count is its tooltip). A press starts the analysis, whose chip then takes this place.
+ */
+export function AnalysisWaitingChip({ text }: { text: string }) {
+  const [starting, setStarting] = useState(false);
+  return (
+    <Tip side="bottom" text={text}>
+      <button type="button" data-tour="analysis-waiting" aria-label={`${ANALYZE_NEW}. ${text}`} disabled={starting}
+        onClick={() => { setStarting(true); void analyzeWaiting().finally(() => setStarting(false)); }}
+        className={cn(barChip, "cursor-pointer text-cm-text hover:border-cm-cyan/50 hover:bg-cm-contrast/10 dark:hover:border-cm-cyan/50 disabled:cursor-default disabled:opacity-60")}>
+        <AudioWaveform aria-hidden className="size-4 shrink-0 text-cm-cyan" />
+        <span className={cn("whitespace-nowrap", WAITING_TIERS.word)}>Ανάλυση<span className={WAITING_TIERS.more}> · μόνο νέα</span></span>
+      </button>
     </Tip>
   );
 }
@@ -414,7 +474,7 @@ function useSplitShortcut() {
  * The top bar, in every host: a layer drawn over the 40 px title strip, which stays bare, drag-only and hidden from assistive
  * tech. The layer ignores the pointer except on its buttons, so every empty stretch still drags the window and a double-click
  * still zooms it. Left: the nav bar's show/hide button and, on a page with a left panel, that panel's; then the wordmark (or
- * the update chip) and a running analysis or scan. Centre, on the window's centre line: «Ένταση ακρόασης» with the master
+ * the update chip) and a running analysis or scan, or «Ανάλυση · μόνο νέα» while tracks wait for one. Centre, on the window's centre line: «Ένταση ακρόασης» with the master
  * meter, the controller status to its left, and REC to its right. Right: the page's right panel button (on a page with one; on Windows it
  * stands after the left buttons when it would reach REC, `rightGroup`), the background and theme buttons, then the clock. The
  * three panel buttons never drop out as the window narrows: a hidden panel takes no room, so they are how it comes back. The corners stay clear for the macOS traffic lights (windowed) and
@@ -447,7 +507,13 @@ export default function TopBar() {
   const update = useAppUpdate();
   // While the update chip shows, it takes the wordmark's place (and its version).
   const updating = updateChipText(update) !== null;
-  const job = analysis !== null || scan !== null;
+  // «Ανάλυση · μόνο νέα»: only while no job runs (the store hears a job this page started before the poll does).
+  const pendingText = useAnalysisWaiting(useCapabilities().analysis);
+  const runningJob = useRunningJob();
+  const waiting = analysis === null && scan === null && runningJob === null ? pendingText : null;
+  // A chip stands in the job chips' place: the update chip's tiers were measured beside the widest of them.
+  const job = analysis !== null || scan !== null || waiting !== null;
+  const wordmark = waiting !== null ? WAITING_TIERS.wordmark : WORDMARK_TIERS;
   const clock = useClock();
   // The bar's button stands at the bar's end of the top bar; on the right it is one more fixed item of the right group.
   const [navPosition] = usePref("navBarPosition");
@@ -483,8 +549,8 @@ export default function TopBar() {
             owner's: "it should not touch the top title bar edge"), with about 7 px of bar above and under its letters.
             The tiers below were measured for the wider 50 px word and are kept: the smaller word only leaves more room. Each
             size is its own EchoText, since the echoes' reach is in pixels; the hidden one has no box and does nothing. */}
-        <div aria-hidden data-top-bar-wordmark className={cn("pointer-events-none flex shrink-0 items-center px-0.5", updating ? "hidden" : WORDMARK_TIERS.any)}>
-          <span data-wordmark-size="large" className={cn("cm-wordmark-big inline-flex items-center gap-[8px]", WORDMARK_TIERS.large)}>
+        <div aria-hidden data-top-bar-wordmark className={cn("pointer-events-none flex shrink-0 items-center px-0.5", updating ? "hidden" : wordmark.any)}>
+          <span data-wordmark-size="large" className={cn("cm-wordmark-big inline-flex items-center gap-[8px]", wordmark.large)}>
             <EchoText text="CrateMind" pinned still={reduceMotion} mode="both" direction="right" echoes={6} offset={9} lag={0.24} fade={0.7} blur={4}
               cursorRadius={280} duration={900} clickBurst={false} echoColors={["var(--cm-cyan)", "var(--cm-violet)"]}
               fontSize="inherit" fontWeight="inherit" className="cm-wordmark-type leading-none" faceClassName="cm-wordmark" />
@@ -504,12 +570,13 @@ export default function TopBar() {
               </span>
             )}
           </span>
-          <span data-wordmark-size="small" className={WORDMARK_TIERS.small}>
+          <span data-wordmark-size="small" className={wordmark.small}>
             <EchoText text="CrateMind" pinned still={reduceMotion} mode="both" direction="right" echoes={6} offset={4.5} lag={0.24} fade={0.7} blur={2}
               cursorRadius={180} duration={900} clickBurst={false} echoColors={["var(--cm-cyan)", "var(--cm-violet)"]}
               fontSize="inherit" fontWeight="inherit" className="cm-wordmark-type leading-none" faceClassName="cm-wordmark" />
           </span>
         </div>
+        {waiting !== null && <AnalysisWaitingChip text={waiting} />}
         {analysis !== null && <AnalysisChip state={analysis} />}
         {scan !== null && <ScanChip state={scan} />}
         {/* Always mounted and empty until a phase shows: a live region that arrives filled is usually not announced. */}
@@ -520,11 +587,13 @@ export default function TopBar() {
             {/* The controller status, left of the meter (the owner, 2026-12-04; right of REC before): both are placed
                 beside the meter's box, so the meter stays on the centre line whatever their widths. */}
             <div className="absolute inset-y-0 right-full mr-3 flex items-center">
-              {desktop && <ControllerStatus update={updating} macJob={!windows && job} />}
+              {desktop && <ControllerStatus update={updating} macJob={!windows && job} waiting={waiting !== null} />}
             </div>
             <LoudnessBarButton outside={outside} />
-            {/* REC grows to the right, so the meter never moves. */}
+            {/* «Automix» (a fixed width), then REC, which grows to the right, so neither the meter nor «Automix» moves.
+                Both stand in the box `useRightGroup` measures, so the right group gives way to them. */}
             <div ref={rec} className="absolute inset-y-0 left-full ml-3 flex items-center gap-3">
+              <AutomixBarButton wordClassName={AUTOMIX_WORD} />
               <TopBarRecord outside={outside} />
             </div>
           </div>

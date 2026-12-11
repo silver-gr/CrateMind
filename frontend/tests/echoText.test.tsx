@@ -34,11 +34,11 @@ test("pinned, the word never moves and no frame loop runs while the pointer rest
   const bar = read("../src/components/layout/TopBar.tsx");
   expect(bar).toContain('<EchoText text="CrateMind" pinned still={reduceMotion} mode="both" direction="right"');
   expect(bar).toContain('clickBurst={false} echoColors={["var(--cm-cyan)", "var(--cm-violet)"]}');
-  expect(bar).toContain('<div aria-hidden data-top-bar-wordmark className={cn("pointer-events-none flex shrink-0 items-center px-0.5", updating ? "hidden" : WORDMARK_TIERS.any)}>');
+  expect(bar).toContain('<div aria-hidden data-top-bar-wordmark className={cn("pointer-events-none flex shrink-0 items-center px-0.5", updating ? "hidden" : wordmark.any)}>');
   // Large in a wide bar, the 16 px one where the large would run into the controller status, none in a narrow bar.
   // The large one is a row since 2026-12-07, so the version chip beside it centres on the word's box.
-  expect(bar).toContain('<span data-wordmark-size="large" className={cn("cm-wordmark-big inline-flex items-center gap-[8px]", WORDMARK_TIERS.large)}>');
-  expect(bar).toContain('<span data-wordmark-size="small" className={WORDMARK_TIERS.small}>');
+  expect(bar).toContain('<span data-wordmark-size="large" className={cn("cm-wordmark-big inline-flex items-center gap-[8px]", wordmark.large)}>');
+  expect(bar).toContain('<span data-wordmark-size="small" className={wordmark.small}>');
   expect(bar).toContain('export const WORDMARK_TIERS = { large: "@max-[1515px]/topbar:hidden", small: "hidden text-base @max-[1515px]/topbar:block", any: "@max-[1040px]/topbar:hidden" } as const;');
   expect(bar.match(/<EchoText text="CrateMind" pinned still=\{reduceMotion\}/g)).toHaveLength(2);
   // Smaller than the bar since 2026-12-05, so the window's edge no longer cuts the letters' tops.

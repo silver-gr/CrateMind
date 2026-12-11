@@ -66,7 +66,6 @@ import { useTrackMenu, type TrackMenuSubject } from "../lib/menus/useTrackMenu";
 import { columnMenuEntries } from "../lib/menus/columnMenu";
 import { tablePreferenceStore, useTablePreferences } from "../lib/useTablePreferences";
 import { cn } from "../lib/cn";
-import { AnalysisWaitingLine } from "../components/library/AnalysisWaitingLine";
 import { ANALYSIS_FINISHED, BPM_UPDATED, applyBpmFields, queryFollowsUpdate, type BpmUpdatedDetail } from "../lib/bpmUpdates";
 import { sortTracks, type SortKey } from "../lib/trackSort";
 import { hasSortToken, librarySideBySide, totalDurationLabel } from "../lib/libraryExtras";
@@ -1240,7 +1239,6 @@ export default function Library() {
         <div data-library-notices className="bg-cm-bg-2/40 px-3 py-2 empty:hidden [&>*:first-child]:mt-0">
           {error && <div className="mt-2 text-xs text-cm-rose">{error}</div>}
           {cut && <p role="note" data-list-cut className="mt-2 text-xs leading-5 text-cm-muted">{cutNotice(tracks.length, total, appliedQuery)}</p>}
-          {capabilities.analysis && <AnalysisWaitingLine />}
           {splitPref && !splitShown && pageWidth > 0 && <p role="note" data-split-no-room className="mt-2 text-xs leading-5 text-cm-muted">{SPLIT_NO_ROOM}</p>}
         </div>
         <div className={cn("relative flex", wide ? "min-h-0 flex-1" : "h-[min(55dvh,28rem)] min-h-48")}>

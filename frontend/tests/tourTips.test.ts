@@ -129,7 +129,7 @@ describe("anchors", () => {
   });
 
   test("the new marks sit on their controls", () => {
-    expect(read("components/library/AnalysisWaitingLine.tsx")).toContain('<div role="status" data-tour="analysis-waiting"');
+    expect(read("components/layout/TopBar.tsx")).toContain('<button type="button" data-tour="analysis-waiting"');
     expect(read("components/ProfileEditor.tsx")).toContain('aria-label="Παρόμοιος ήχος" data-tour="similar-sound"');
     expect(read("components/SetActions.tsx")).toContain('aria-label="Ενέργειες set" data-tour="set-menu"');
     expect(read("components/layout/NavBar.tsx")).toContain('aria-label="Αναζήτηση (⌘K)" data-tour="palette"');

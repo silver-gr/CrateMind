@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { statusText, stripTitle } from "../src/components/MixStatusStrip";
 import { getMixSession, type MixSession } from "../src/lib/mix/mixSession";
+import { AUTOMIX_NOW_TITLE } from "../src/lib/mix/mixStart";
 import { PRESET_LABELS, presetLabel } from "../src/lib/transitions/copy";
 import type { SetTransition } from "../src/lib/transitions/types";
 import type { Track } from "../src/lib/types";
@@ -23,6 +24,11 @@ describe("the mix strip", () => {
     expect(stripTitle(session())).toBe("Μίξη: Βράδυ");
     expect(stripTitle(session({ plain: true }))).toBe("Αναπαραγωγή: Βράδυ");
     expect(stripTitle(session({ mode: "preview" }))).toBe("Προεπισκόπηση");
+  });
+
+  test("Automix is a standalone title for a list session", () => {
+    expect(stripTitle(session({ setId: null, setTitle: AUTOMIX_NOW_TITLE }))).toBe("Automix");
+    expect(stripTitle(session({ setTitle: AUTOMIX_NOW_TITLE }))).toBe("Μίξη: Automix");
   });
 
   test("a plain session always reads «Ξεθώριασμα», even with a transition on its entry", () => {

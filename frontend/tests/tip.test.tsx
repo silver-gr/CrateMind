@@ -110,7 +110,7 @@ test("a bubble opens only under the pointer or on a focus Tab brought, never on 
 test("inside Tip a popover trigger shows its open look through aria-expanded: its data-state is the tooltip's", () => {
   const controls = read("components/layout/AppearanceControls.tsx");
   expect(controls).toMatch(/export const barIcon = "[^"]*aria-expanded:bg-cm-cyan\/12 aria-expanded:text-cm-cyan[^"]*"/);
-  expect(controls).toContain("aria-expanded:border-cm-cyan/40");
+  expect(controls).toContain("aria-expanded:border-cm-cyan/60");
   const picker = read("components/FxRackPicker.tsx");
   expect(picker).toContain("aria-expanded:border-[color-mix(in_oklch,var(--deck)_60%,transparent)] aria-expanded:text-cm-text");
   expect(picker).toContain("group-aria-expanded/fxp:text-[var(--deck)]");

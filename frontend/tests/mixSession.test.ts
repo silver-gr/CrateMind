@@ -58,6 +58,46 @@ describe("reducer", () => {
     expect(playing().status).toBe("playing");
   });
 
+  test("start without a deck retains the previous Deck A session state", () => {
+    expect(started()).toEqual({
+      id: 1, status: "loading", mode: "set", setId: 7, setTitle: "Βράδυ",
+      queue: T.map((track, i) => ({ trackId: track.id, track, transition: TR[i] ?? null })), index: 0, currentDeck: "A",
+      expected: { A: { trackId: 1, token: ADOPT }, B: { trackId: 2, token: ADOPT } },
+      ready: { A: false, B: false }, transitionAt: null, transitionPreset: "auto", restore, error: null, attempt: 0,
+      replans: 0, forceCut: false, skipped: false, plain: false, endless: false,
+    });
+  });
+
+  test("one track on B can adopt, receive and prepare a next track on A, then hand over", () => {
+    const event = {
+      type: "start", id: 1, mode: "set", setId: null, setTitle: "Automix", tracks: [T[0]], transitions: [],
+      startIndex: 0, restore, endless: true, deck: "B",
+    } as const;
+    const idle = { ...getMixSession(), status: "idle" as const };
+    expect(nextStep(idle, { ...event, tracks: T, transitions: TR }).expected).toEqual({
+      A: { trackId: 2, token: ADOPT }, B: { trackId: 1, token: ADOPT },
+    });
+    let s = nextStep(idle, event);
+    expect(s.status).toBe("loading");
+    expect(s.currentDeck).toBe("B");
+    expect(s.expected).toEqual({ A: null, B: { trackId: 1, token: ADOPT } });
+    s = nextStep(s, { type: "slotChanged", deck: "B", token: 3, trackId: 1 });
+    s = nextStep(s, { type: "ready", deck: "B" });
+    expect(s.status).toBe("playing");
+    s = nextStep(s, { type: "setChanged", tracks: T.slice(0, 2), transitions: TR });
+    expect(s.expected.A).toEqual({ trackId: 2, token: TO_LOAD });
+    expect(s.transitionPreset).toBe("auto");
+    s = nextStep(s, { type: "slotChanged", deck: "A", token: 5, trackId: 2 });
+    s = nextStep(s, { type: "ready", deck: "A" });
+    const replaced = nextStep(s, { type: "slotChanged", deck: "A", token: 6, trackId: 3 });
+    expect(replaced.status).toBe("stopping");
+    expect(replaced.error).toBe(MIX_MESSAGES.deckChanged);
+    s = nextStep(s, { type: "tick", now: 18, t0: 22, outEnd: 38 });
+    expect(s.status).toBe("armed");
+    s = nextStep(s, { type: "transitionDone", result: "completed", reason: null });
+    expect(s).toMatchObject({ status: "playing", index: 1, currentDeck: "A", endless: true, error: null });
+  });
+
   test("tick: countdown before the deadline, armed at min(T0 − 4, outEnd − 8)", () => {
     const s = playing();
     const before = nextStep(s, { type: "tick", now: 17.9, t0: 22, outEnd: 38 });
@@ -342,6 +382,42 @@ beforeEach(() => {
 });
 
 describe("conductor", () => {
+  test("an adopted element deck cuts at the end and hands over to the preloaded engine deck", async () => {
+    const deps = makeDeps();
+    const c = conduct({ ...deps, transport: d => {
+      const t = deps.transport(d);
+      return t && d === "B" ? { ...t, onEngine: false, engine: null } : t;
+    } });
+    decks.A.media.pause();
+    decks.B.media.start(170);
+    slots = { A: { track: T[0], token: 5, autoPlay: false }, B: { track: T[1], token: 3, autoPlay: true } };
+    startMixSession({ mode: "set", setId: null, setTitle: "Automix", tracks: [T[1]], transitions: [], startIndex: 0, restore, endless: true, deck: "B" });
+    at(10);
+    expect(getMixSession()).toMatchObject({ status: "playing", currentDeck: "B" });
+    expect(writes("load")).toEqual([]);
+    dispatchMix({ type: "setChanged", tracks: [T[1], T[2]], transitions: [TR[1]] });
+    at(11);
+    expect(writes("load")).toEqual([["load", "A", 3, false]]);
+    decks.A.ready = true;
+    at(32);
+    expect(getMixSession()).toMatchObject({ status: "armed", transitionAt: 40, transitionPreset: "auto", forceCut: false });
+    at(39);
+    expect(writes("A", "playAt")).toEqual([]);
+    at(40);
+    expect(writes("A", "playAt")).toHaveLength(1);
+    at(41);
+    await flush();
+    expect(getMixSession()).toMatchObject({ status: "playing", currentDeck: "A", index: 1, endless: true, error: null });
+    expect(decks.A.media.paused).toBe(false);
+    expect(decks.B.media.paused).toBe(true);
+    expect(toasts).toEqual([]);
+    stopMixSession("user");
+    c.step();
+    expect(decks.A.media.paused).toBe(false);
+    expect(mixer.fx.A.keylock).toBe(restore.keylock.A);
+    c.dispose();
+  });
+
   test("set mode: adopts, waits for readiness, key lock on, crossfader centred, arms at the deadline and completes", async () => {
     const c = conduct(makeDeps());
     startSet();

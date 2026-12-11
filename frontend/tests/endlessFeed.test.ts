@@ -133,6 +133,21 @@ describe("pickNext", () => {
 });
 
 describe("the answer", () => {
+  test("a one-track session on B asks while loading and prepares a suggestion on A", async () => {
+    const { deps, asks } = stubs();
+    feed(deps);
+    startMixSession({ mode: "set", setId: null, setTitle: "Automix", tracks: [track(1)], transitions: [],
+      startIndex: 0, restore, endless: true, deck: "B" });
+    expect(wantsFeed(getMixSession())).toBe(true);
+    expect(asks.map(({ body }) => body.after_track_id)).toEqual([1]);
+    dispatchMix({ type: "ready", deck: "B" });
+    expect(asks).toHaveLength(1);
+    asks[0].answer.resolve([{ track_id: 70 }, { track_id: 9 }]);
+    await settle();
+    expect(queueIds()).toEqual([1, 9]);
+    expect(getMixSession().expected.A).toEqual({ trackId: 9, token: TO_LOAD });
+  });
+
   test("is appended: the free deck expects the pick, with the resolved transition into it", async () => {
     const { deps, asks, resolved } = stubs();
     feed(deps);

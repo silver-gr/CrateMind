@@ -67,6 +67,7 @@ export interface StartInput {
   restore: MixSession["restore"];
   plain?: boolean;
   endless?: boolean;
+  deck?: DeckId;
 }
 
 /** The incoming deck as the conductor sees it: ready and paused, playing (the user took it), or not ready. */
@@ -133,9 +134,13 @@ export function nextStep(s: MixSession, e: MixEvent): MixSession {
     case "start": {
       const queue = toQueue(e.tracks.slice(Math.max(0, e.startIndex)), e.plain ? [] : e.transitions);
       if (!queue.length) return s;
+      const currentDeck = e.deck ?? "A";
+      const expected: MixSession["expected"] = { A: null, B: null };
+      expected[currentDeck] = { trackId: queue[0].trackId, token: ADOPT };
+      if (queue[1]) expected[otherDeck(currentDeck)] = { trackId: queue[1].trackId, token: ADOPT };
       return {
-        ...IDLE, id: e.id, plain: e.plain ?? false, endless: !!e.endless && e.mode === "set" && e.setId === null, status: "loading", mode: e.mode, setId: e.setId, setTitle: e.setTitle, queue, index: 0, currentDeck: "A",
-        expected: { A: { trackId: queue[0].trackId, token: ADOPT }, B: queue[1] ? { trackId: queue[1].trackId, token: ADOPT } : null },
+        ...IDLE, id: e.id, plain: e.plain ?? false, endless: !!e.endless && e.mode === "set" && e.setId === null, status: "loading", mode: e.mode, setId: e.setId, setTitle: e.setTitle, queue, index: 0, currentDeck,
+        expected,
         transitionPreset: presetOf(queue[0]),
         // Replacing a live session keeps the user's values from before the first one.
         restore: live(s) && s.restore ? s.restore : e.restore,
@@ -275,7 +280,7 @@ let transports: (deck: DeckId) => DeckTransport | null = () => null;
 /** The session's current deck is playing (gates «Παράλειψη»). */
 export const mixOutPlaying = (): boolean => transports(state.currentDeck)?.playing ?? false;
 
-/** Called after the caller loaded the first pair inside the click gesture (B then A). */
+/** Adopts the first deck or pair already loaded by the caller. */
 export function startMixSession(input: StartInput): void { dispatchMix({ type: "start", id: ++seq, ...input }); }
 export function stopMixSession(reason: string): void { dispatchMix({ type: "stop", reason }); }
 export function setMixEndless(on: boolean): void { dispatchMix({ type: "setEndless", on }); }

@@ -11,7 +11,7 @@ const LIMITER_HELP = "Περιορίζει τις κορυφές της έντα
 
 /**
  * Auto Gain, Audio Limiter and (personal builds) the Maximizer. `wide`: the low layout of the top bar's popover, the switches
- * in one row with their help as a tooltip; the Maximizer's controls are then the popover's own second column.
+ * in one row with their help under them; the Maximizer's controls are then the popover's own second column.
  */
 export function PlaybackOptions({ status, wide = false }: { status?: string; wide?: boolean }) {
   const [autoGain, setAutoGain] = usePref("autoGain");
@@ -25,14 +25,21 @@ export function PlaybackOptions({ status, wide = false }: { status?: string; wid
     return (
       <div className="space-y-2">
         <div className="grid grid-cols-2 gap-5">
-          <label title={AUTO_GAIN_HELP} className="flex cursor-pointer items-center justify-between gap-3 text-ui text-cm-text">
-            Auto Gain
-            <Switch size="sm" checked={autoGain} onCheckedChange={value => change(value, setAutoGain)} aria-label="Auto Gain" />
-          </label>
-          <label title={LIMITER_HELP} className="flex cursor-pointer items-center justify-between gap-3 text-ui text-cm-text">
-            Audio Limiter
-            <Switch size="sm" checked={limiter} onCheckedChange={value => change(value, setLimiter)} aria-label="Audio Limiter" />
-          </label>
+          {/* The help is written under each switch (a native tooltip before): the panel explains itself. */}
+          <div>
+            <label className="flex cursor-pointer items-center justify-between gap-3 text-ui text-cm-text">
+              Auto Gain
+              <Switch size="sm" checked={autoGain} onCheckedChange={value => change(value, setAutoGain)} aria-label="Auto Gain" />
+            </label>
+            <p className="mt-1 text-2xs leading-snug text-cm-muted">{AUTO_GAIN_HELP}</p>
+          </div>
+          <div>
+            <label className="flex cursor-pointer items-center justify-between gap-3 text-ui text-cm-text">
+              Audio Limiter
+              <Switch size="sm" checked={limiter} onCheckedChange={value => change(value, setLimiter)} aria-label="Audio Limiter" />
+            </label>
+            <p className="mt-1 text-2xs leading-snug text-cm-muted">{LIMITER_HELP}</p>
+          </div>
         </div>
         {status && <p role="status" className="text-2xs leading-snug text-cm-muted">{status}</p>}
       </div>

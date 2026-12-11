@@ -9,9 +9,10 @@ mock.module("../src/lib/audio/master-tap.worklet.js?worker&url", () => ({ defaul
 mock.module("../src/lib/audio/masterTap.worker.ts?worker&url", () => ({ default: "/test/masterTap.worker.js" }));
 (globalThis as { __MAXIMIZER__?: boolean }).__MAXIMIZER__ = true;
 mock.module("virtual:maximizer-engine", () => ({ loadMaximizer: async () => new ArrayBuffer(8), createMaximizer: () => { throw new Error("not stubbed"); } }));
-const { ANALYSIS_DECK_PAUSE, AnalysisChip, analysisChipText, analysisPercent, analysisState, clockText, RIGHT_GROUP, RIGHT_GROUP_ALL, rightGroup, rightGroupWidth, UpdateChip, UPDATE_CHIP_GONE, UPDATE_STATIC, UPDATE_TIERS } = await import("../src/components/layout/TopBar");
+const { ANALYSIS_DECK_PAUSE, ANALYZE_NEW, AnalysisChip, AnalysisWaitingChip, WAITING_TIERS, WORDMARK_TIERS, analysisChipText, analysisPercent, analysisState, clockText, RIGHT_GROUP, RIGHT_GROUP_ALL, rightGroup, rightGroupWidth, UpdateChip, UPDATE_CHIP_GONE, UPDATE_STATIC, UPDATE_TIERS } = await import("../src/components/layout/TopBar");
 
 const { updateAnnouncement } = await import("../src/lib/appUpdate");
+const { loudnessTip } = await import("../src/components/layout/AppearanceControls");
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
 describe("top bar readouts", () => {
@@ -37,6 +38,51 @@ describe("top bar readouts", () => {
     expect(bar).not.toContain("h-0.5");
     expect(bar).toContain("{analysis !== null && <AnalysisChip state={analysis} />}"); // gone with the job
     for (const status of ["done", "failed", "cancelled"]) expect(bar).not.toContain(`status="${status}"`);
+  });
+  test("«Ανάλυση · μόνο νέα» stands in the job chips' place while tracks wait: an icon, the label, the count as its tooltip", () => {
+    const text = "Περιμένουν ανάλυση: 3.959 κομμάτια με ελλιπή ή παλιότερη ανάλυση.";
+    const chip = renderToString(createElement(AnalysisWaitingChip, { text }));
+    expect(chip).toContain('data-tour="analysis-waiting"');
+    expect(chip).toContain(`data-tip="${text}"`);                       // the details are the tooltip (the owner, 2026-12-11)
+    expect(chip).toContain(`aria-label="${ANALYZE_NEW}. ${text}"`);
+    expect(chip).toMatch(/<svg[^>]*class="[^"]*size-4 shrink-0 text-cm-cyan/);
+    // The label shortens to «Ανάλυση» and then to the icon in a narrower bar; the tiers are container widths.
+    expect(chip.replace(/<!-- -->/g, "")).toContain(`<span class="whitespace-nowrap ${WAITING_TIERS.word}">Ανάλυση<span class="${WAITING_TIERS.more}"> · μόνο νέα</span></span>`);
+    expect(ANALYZE_NEW).toBe("Ανάλυση · μόνο νέα");
+    const bar = read("../src/components/layout/TopBar.tsx");
+    const row = bar.slice(bar.indexOf("data-top-bar-wordmark"));
+    expect(row.indexOf("{waiting !== null && <AnalysisWaitingChip text={waiting} />}")).toBeGreaterThan(-1);
+    expect(row.indexOf("{waiting !== null && <AnalysisWaitingChip text={waiting} />}")).toBeLessThan(row.indexOf("{analysis !== null && <AnalysisChip state={analysis} />}"));
+    // While it shows, the large wordmark and the controller's name give way earlier than beside a job chip, never later.
+    const px = (tier: string) => Number(tier.match(/@max-\[(\d+)px\]/)![1]);
+    expect(px(WAITING_TIERS.wordmark.large)).toBeGreaterThan(px(WORDMARK_TIERS.large));
+    expect(px(WAITING_TIERS.wordmark.small)).toBe(px(WAITING_TIERS.wordmark.large));
+    expect(WAITING_TIERS.wordmark.any).toBe(WORDMARK_TIERS.any);
+    expect(px(WAITING_TIERS.controller.name)).toBeGreaterThan(1765);
+    expect(px(WAITING_TIERS.controller.full)).toBeGreaterThan(px(WAITING_TIERS.controller.name));
+    expect(px(WAITING_TIERS.more)).toBeGreaterThan(px(WAITING_TIERS.word));
+    expect(bar).toContain("const wordmark = waiting !== null ? WAITING_TIERS.wordmark : WORDMARK_TIERS;");
+    expect(bar).toContain("waiting ? WAITING_TIERS.controller : CONTROLLER_TIERS;");
+    // It counts as a chip in the job chips' place for the update chip's tiers.
+    expect(bar).toContain("const job = analysis !== null || scan !== null || waiting !== null;");
+  });
+  test("the volume button says it opens a panel: a chevron, the pointer's hand, cyan under the pointer and while open, and a tooltip that names what is on", () => {
+    const controls = read("../src/components/layout/AppearanceControls.tsx");
+    const button = controls.slice(controls.indexOf("export function LoudnessBarButton"), controls.indexOf("export const barIcon"));
+    expect(button).toContain('<Tip side="bottom" text={tip} off={open}>');
+    expect(button).toContain("group/vol cursor-pointer");
+    for (const part of ["hover:border-cm-cyan/50", "dark:hover:border-cm-cyan/50", "aria-expanded:border-cm-cyan/60", "dark:aria-expanded:border-cm-cyan/60", "group-hover/vol:text-cm-cyan", "group-aria-expanded/vol:text-cm-cyan"]) expect(button).toContain(part);
+    expect(button).toContain('<ChevronDown aria-hidden className="size-[10px] transition-transform duration-200 group-aria-expanded/vol:rotate-180 motion-reduce:transition-none" />');
+    expect(loudnessTip({ autoGain: true, limiter: false, maximizer: true })).toBe("Ρυθμίσεις έντασης · ενεργά: Auto Gain, Maximizer");
+    expect(loudnessTip({ autoGain: true, limiter: true, maximizer: true })).toBe("Ρυθμίσεις έντασης · ενεργά: Auto Gain, Audio Limiter, Maximizer");
+    expect(loudnessTip({ autoGain: false, limiter: false, maximizer: false })).toBe("Ρυθμίσεις έντασης · όλα ανενεργά");
+    // What the meter and «LIM» mean is written in the panel, never a native tooltip over the bar's button.
+    const meter = read("../src/components/MasterMeter.tsx");
+    expect(meter).not.toMatch(/title=\{/);
+    expect(controls).toContain("<p data-meter-note");
+    expect(controls).toContain("{LIM_NOTE}");
+    const options = read("../src/components/PlaybackOptions.tsx");
+    expect(options.slice(options.indexOf("if (wide)"), options.indexOf("// Settings ›"))).not.toContain("title=");
   });
   test("the analysis chip shows only while a BPM / key analysis is pending or running", () => {
     expect(analysisPercent({ kind: "analyze", status: "running", processed: 41, total: 100 })).toBe(41);
@@ -193,7 +239,7 @@ describe("the bar over the title strip", () => {
     // The controller status stands left of the meter and REC right of it, both placed beside the meter's box, so the
     // meter stays on the centre line whatever their widths.
     const centre = row.slice(row.indexOf('<div ref={centre} className="relative flex items-center">'));
-    const status = centre.indexOf("{desktop && <ControllerStatus update={updating} macJob={!windows && job} />}");
+    const status = centre.indexOf("{desktop && <ControllerStatus update={updating} macJob={!windows && job} waiting={waiting !== null} />}");
     const meter = centre.indexOf("<LoudnessBarButton outside={outside} />");
     const rec = centre.indexOf("<TopBarRecord outside={outside} />");
     expect(status).toBeGreaterThan(-1);
@@ -201,6 +247,11 @@ describe("the bar over the title strip", () => {
     expect(meter).toBeGreaterThan(status);
     expect(rec).toBeGreaterThan(meter);
     expect(centre).toContain('<div ref={rec} className="absolute inset-y-0 left-full ml-3 flex items-center gap-3">');
+    // «Automix» stands before REC, inside the box the right group is measured against; its word goes where the meter narrows.
+    const automix = centre.indexOf("<AutomixBarButton wordClassName={AUTOMIX_WORD} />");
+    expect(automix).toBeGreaterThan(centre.indexOf("<div ref={rec}"));
+    expect(automix).toBeLessThan(rec);
+    expect(bar).toContain('export const AUTOMIX_WORD = "@max-[1250px]/topbar:hidden";');
     // It gives way to the wordmark in the bar's left half: the name first, then the chip (measured widths, TopBar.tsx).
     expect(bar).toContain('const CONTROLLER_TIERS = { chip: "@max-[900px]/topbar:hidden", name: "@max-[1765px]/topbar:sr-only", full: "@max-[1805px]/topbar:sr-only" } as const;');
     const right = row.slice(row.indexOf('<div className="ml-auto flex items-center gap-1.5">'));
@@ -257,10 +308,10 @@ describe("the bar over the title strip", () => {
     expect(bar).toContain("[--spacing:0.3125rem]");
     const meter = read("../src/components/MasterMeter.tsx");
     // The meter's LEDs are a mask tile of whole pixels (a lamp of step − 1 px, then a 1 px gap), and the bar's row is
-    // 200 px of 4 px LEDs.
+    // 188 px of 4 px LEDs (200 until 2026-12-11: the 12 px went to the button's chevron, so the chip kept its width).
     expect(meter).toContain("const ledMask = (step: number, height: number): string =>");
     expect(meter).toContain("WebkitMaskSize: `${segment}px ${row}px`, maskSize: `${segment}px ${row}px`");
-    expect(read("../src/components/layout/AppearanceControls.tsx")).toContain("row={6} segment={4} className=\"w-40");
+    expect(read("../src/components/layout/AppearanceControls.tsx")).toContain("row={6} segment={4} className=\"w-[188px] @max-[1250px]/topbar:w-[108px]\"");
   });
   test("buttons take the pointer back; REC keeps its width while recording", () => {
     expect(read("../src/components/RecordingControls.tsx")).toContain('export const barChip = "pointer-events-auto');
@@ -323,8 +374,8 @@ describe("the update chip", () => {
     const update = bar.indexOf("{updating && update && <UpdateChip state={update} windows={windows} job={job} />}");
     expect(scan).toBeGreaterThan(0);
     expect(update).toBeGreaterThan(scan);
-    expect(bar).toContain('updating ? "hidden" : WORDMARK_TIERS.any');
-    expect(bar).toContain('<ControllerStatus update={updating} macJob={!windows && job} />');
+    expect(bar).toContain('updating ? "hidden" : wordmark.any');
+    expect(bar).toContain('<ControllerStatus update={updating} macJob={!windows && job} waiting={waiting !== null} />');
     expect(bar).toContain('chip: "@max-[1040px]/topbar:hidden", name: "sr-only"');
     expect(bar).toContain('chip: "@max-[1135px]/topbar:hidden", name: "sr-only"');
     expect(bar).toContain("updating ? (!windows && job ? UPDATE_STATIC.macJob : UPDATE_STATIC.idle)");

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { ImageIcon, Spiral, Volume2 } from "../../lib/icons";
+import { ChevronDown, ImageIcon, Spiral, Volume2 } from "../../lib/icons";
 import { openVisuals, visualsShortcutText } from "../../lib/visuals";
 import { isMacPlatform } from "../../lib/settingsWindow";
 import { Button } from "../ui/button";
@@ -9,7 +9,7 @@ import { usePref } from "../../lib/prefs";
 import { MAXIMIZER_BUILT } from "../../lib/audio/maximizer";
 import { cn } from "../../lib/cn";
 import { PlaybackOptions } from "../PlaybackOptions";
-import { LAMP, MasterMeterBar } from "../MasterMeter";
+import { LAMP, LIM_NOTE, METER_NOTE, MasterMeterBar } from "../MasterMeter";
 import { MaximizerControls, MaximizerReductionBar } from "../MaximizerControls";
 import { BAR_CHIP_SHORT, barChip } from "../RecordingControls";
 import { GlossaryLink } from "../GlossaryLink";
@@ -17,14 +17,20 @@ import BackgroundPicker from "../backgrounds/BackgroundPicker";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { Tip } from "../ui/tooltip";
 
-/** What is on, for the button's name and its cyan dot. */
+/** What is on, for the button's name, its tooltip and its cyan dot. */
 function useProcessing() {
   const [autoGain] = usePref("autoGain");
   const [limiter] = usePref("audioLimiter");
   const [maximizerOn] = usePref("maximizer");
   const maximizer = MAXIMIZER_BUILT && maximizerOn;
-  const label = `Ρυθμίσεις έντασης ήχου · Auto Gain ${autoGain ? "ενεργό" : "ανενεργό"} · Audio Limiter ${limiter ? "ενεργό" : "ανενεργό"}${MAXIMIZER_BUILT ? ` · Maximizer ${maximizer ? "ενεργό" : "ανενεργό"}` : ""}`;
-  return { any: autoGain || limiter || maximizer, maximizer, label };
+  const label = `Ρυθμίσεις έντασης · Auto Gain ${autoGain ? "ενεργό" : "ανενεργό"} · Audio Limiter ${limiter ? "ενεργό" : "ανενεργό"}${MAXIMIZER_BUILT ? ` · Maximizer ${maximizer ? "ενεργό" : "ανενεργό"}` : ""}`;
+  return { any: autoGain || limiter || maximizer, maximizer, label, tip: loudnessTip({ autoGain, limiter, maximizer }) };
+}
+
+/** The button's tooltip, one short line: what a click opens, and which of its switches are on. */
+export function loudnessTip(on: { autoGain: boolean; limiter: boolean; maximizer: boolean }): string {
+  const names = [on.autoGain && "Auto Gain", on.limiter && "Audio Limiter", on.maximizer && "Maximizer"].filter(Boolean);
+  return `Ρυθμίσεις έντασης · ${names.length ? `ενεργά: ${names.join(", ")}` : "όλα ανενεργά"}`;
 }
 
 const activeDot = "absolute rounded-full bg-cm-cyan";
@@ -44,9 +50,10 @@ function LoudnessPanel({ onGlossary }: { onGlossary: () => void }) {
         <GlossaryLink id="auto-gain" onClick={onGlossary} />
       </div>
       <MasterMeterBar live lamp={false} row={10} segment={6} scale className="w-full" peak={peak} />
+      <p data-meter-note className="text-2xs leading-snug text-cm-muted">{METER_NOTE}</p>
       <PlaybackOptions status={processingStatus} wide />
-      <p className="text-2xs leading-snug text-cm-muted">
-        <b className="font-mono font-bold text-cm-text">LIM</b>: ο limiter ασφαλείας του master, πάντα ενεργός· ξεχωριστός από τον Audio Limiter.
+      <p data-lim-note className="text-2xs leading-snug text-cm-muted">
+        <b className="font-mono font-bold text-cm-text">LIM</b>: {LIM_NOTE}
       </p>
     </div>
   );
@@ -61,26 +68,33 @@ function LoudnessPanel({ onGlossary }: { onGlossary: () => void }) {
 
 /**
  * The top bar's centre: one button holding the speaker (cyan dot while Auto Gain, the Limiter or the Maximizer is on), the
- * master meter with «LIM», and «MAX» with its reduction while the Maximizer runs (personal builds). Its popover hangs to the
- * left of the button and below the bar, wide and low, so it never covers the playhead at the window's centre.
+ * master meter with «LIM», and «MAX» with its reduction while the Maximizer runs. It opens the «Ένταση ακρόασης» panel, and
+ * says so (the owner, 2026-12-11: "have it show that it can be clicked and a popup will open"): a chevron after the
+ * speaker, the sign of a button that opens a list or a panel, which turns over while the panel is open; the pointer's hand;
+ * speaker, chevron and outline in cyan under the pointer and while open. Its tooltip names what a click opens and what is
+ * on, in one line; what the meter and «LIM» mean is written in the panel. The chevron's 12 px came off the meter (188 px,
+ * 200 before), so the chip is as wide as the one the bar's tiers were measured with.
  */
 /** «MAX» while the Maximizer runs: the filled lamp in the app's cyan, its reduction bar on a dark track. */
 export const MAX_LAMP = `${LAMP} w-[70px] gap-[5px] bg-cm-cyan`;
 
 export function LoudnessBarButton({ outside }: { outside: boolean }) {
-  const { any, maximizer, label } = useProcessing();
+  const { any, maximizer, label, tip } = useProcessing();
   const [open, setOpen] = useState(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <Tip side="bottom" text="Ένταση ακρόασης" off={open}>
+      <Tip side="bottom" text={tip} off={open}>
       <PopoverTrigger asChild>
-        <button type="button" aria-label={`Ένταση ακρόασης · ${label}`}
-          className={cn(barChip, BAR_CHIP_SHORT, "gap-[10px] bg-cm-contrast/5 px-[7px] hover:bg-cm-contrast/10 aria-expanded:border-cm-cyan/40")}>
-          <span className="relative flex size-4 shrink-0 items-center justify-center text-cm-text">
-            <Volume2 className="size-3.5" />
-            {any && <span aria-hidden className={cn(activeDot, "-right-0.5 -top-0.5 size-1.5")} />}
+        <button type="button" aria-label={`Ένταση ακρόασης · ${label}`} data-loudness-button
+          className={cn(barChip, BAR_CHIP_SHORT, "group/vol cursor-pointer gap-[10px] bg-cm-contrast/5 px-[7px] hover:border-cm-cyan/50 hover:bg-cm-contrast/10 dark:hover:border-cm-cyan/50 aria-expanded:border-cm-cyan/60 aria-expanded:bg-cm-cyan/10 dark:aria-expanded:border-cm-cyan/60")}>
+          <span className="flex shrink-0 items-center gap-[2px] text-cm-text transition-colors group-hover/vol:text-cm-cyan group-aria-expanded/vol:text-cm-cyan">
+            <span className="relative flex size-4 items-center justify-center">
+              <Volume2 aria-hidden className="size-4" />
+              {any && <span aria-hidden className={cn(activeDot, "-right-0.5 -top-0.5 size-1.5")} />}
+            </span>
+            <ChevronDown aria-hidden className="size-[10px] transition-transform duration-200 group-aria-expanded/vol:rotate-180 motion-reduce:transition-none" />
           </span>
-          <MasterMeterBar live outside={outside} row={6} segment={4} className="w-40 @max-[1250px]/topbar:w-24" />
+          <MasterMeterBar live outside={outside} row={6} segment={4} className="w-[188px] @max-[1250px]/topbar:w-[108px]" />
           {maximizer && (
             <span className={MAX_LAMP}>
               MAX<MaximizerReductionBar className="w-6 bg-black/30!" />

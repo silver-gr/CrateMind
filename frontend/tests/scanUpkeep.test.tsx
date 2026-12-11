@@ -164,7 +164,7 @@ describe("time left", () => {
 });
 
 describe("the Library", () => {
-  test("the line about waiting tracks is one sentence, and none when nothing waits", () => {
+  test("the sentence about waiting tracks is one sentence, and none when nothing waits", () => {
     expect(waitingText({ new: 0, outdated: 0 })).toBeNull();
     expect(waitingText({ new: 1, outdated: 0 })).toBe("Περιμένει ανάλυση: 1 νέο κομμάτι.");
     expect(waitingText({ new: 1200, outdated: 0 })).toBe("Περιμένουν ανάλυση: 1.200 νέα κομμάτια.");
@@ -172,14 +172,20 @@ describe("the Library", () => {
     expect(waitingText({ new: 3, outdated: 4278 })).toBe("Περιμένουν ανάλυση: 3 νέα κομμάτια και 4.278 κομμάτια με ελλιπή ή παλιότερη ανάλυση.");
   });
 
-  test("the line asks once per visit and after a job ends, hides while a job runs, and never claims on a failed read", () => {
-    const line = read("../src/components/library/AnalysisWaitingLine.tsx");
-    expect(line).toContain("window.addEventListener(ANALYSIS_FINISHED, read);");
-    expect(line).toContain("}, []);");                                            // not on the query, not on a keystroke
-    expect(line).toContain("() => { if (alive) setPending(null); }");             // unknown is not "none wait"
-    expect(line).toContain("if (!text || job !== null) return null;");
-    expect(line).toContain("Ανάλυση · μόνο νέα");
-    expect(read("../src/pages/Library.tsx")).toContain("{capabilities.analysis && <AnalysisWaitingLine />}");
+  test("the count is asked once when the top bar mounts and after a job or a removal ends, its button hides while a job runs, and a failed read never claims", () => {
+    // Since 2026-12-11 (the owner's) the sentence is the tooltip of «Ανάλυση · μόνο νέα» in the top bar, where a running
+    // analysis shows; the Library has no line any more.
+    const bar = read("../src/components/layout/TopBar.tsx");
+    const hook = bar.slice(bar.indexOf("function useAnalysisWaiting("), bar.indexOf("function useClock("));
+    expect(hook).toContain("window.addEventListener(ANALYSIS_FINISHED, read);");
+    expect(hook).toContain("window.addEventListener(TRACKS_REMOVED, read);");
+    expect(hook).toContain("}, [enabled]);");                                     // not on a page, a query or a keystroke
+    expect(hook).toContain("() => { if (alive) setPending(null); }");             // unknown is not "none wait"
+    expect(hook).toContain("return pending && waitingText(pending);");
+    expect(bar).toContain("const pendingText = useAnalysisWaiting(useCapabilities().analysis);");
+    expect(bar).toContain("const waiting = analysis === null && scan === null && runningJob === null ? pendingText : null;");
+    expect(bar).toContain("{waiting !== null && <AnalysisWaitingChip text={waiting} />}");
+    expect(read("../src/pages/Library.tsx")).not.toContain("AnalysisWaiting");
     expect(read("../../backend/app/api/scan.py")).toContain('@router.get("/analysis-pending")');
   });
 

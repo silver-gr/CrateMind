@@ -5,12 +5,14 @@ import { SILENT_CHANNEL, limUntil, stepChannel } from "@/lib/masterMeter";
 import { existingPlaybackContext } from "@/lib/playbackAudio";
 import { cn } from "@/lib/cn";
 
-const METER_TITLE = "Στάθμη master: πόσο δυνατά βγαίνει το σύνολο των δύο deck στα ηχεία και στην εγγραφή, αριστερά και δεξιά. Όσο ο ήχος περνά από plugins VST3 δεν δείχνει τίποτα.";
+/* What the meter and «LIM» mean, written out in the «Ένταση ακρόασης» panel (the owner, 2026-12-11: a native tooltip over
+   the top bar's button was too much for a hover; the button's own tooltip says what a click opens and what is on). */
+export const METER_NOTE = "Η στάθμη του master, αριστερά (πάνω) και δεξιά (κάτω): πόσο δυνατά βγαίνει το σύνολο των decks στα ηχεία και στην εγγραφή. Όσο ο ήχος περνά από plugins VST3 δεν δείχνει τίποτα.";
+export const LIM_NOTE = "ανάβει όταν ο ήχος περνά το όριο και ο limiter ασφαλείας του master τον χαμηλώνει, για να μη βγει παραμόρφωση. Είναι πάντα ενεργός και ξεχωριστός από τον Audio Limiter.";
 /* The lamps are filled (the owner, 2026-12-04: the Library's status pill, "text color becomes the filling color, text
    becomes hollow"): «LIM» grey while dark, amber with its glow while the limiter works. */
 export const LAMP = "flex h-[16px] shrink-0 items-center justify-center rounded-[4px] px-1 font-mono text-[11px] font-bold leading-none text-black/85 light:text-white";
 const LIM_LAMP = `${LAMP} w-[36px] bg-cm-faint data-[on]:bg-cm-amber data-[on]:shadow-[0_0_8px_-1px_var(--color-cm-amber)]`;
-const LIM_TITLE = "LIM: ανάβει όταν ο ήχος φτάνει πάνω από το όριο και ο limiter ασφαλείας τον χαμηλώνει, για να μη βγει παραμόρφωση.";
 
 interface MeterRefs {
   root: RefObject<HTMLDivElement | null>;
@@ -134,7 +136,7 @@ const SCALE_MARKS = [-30, -20, -12, -6, 0];
 /**
  * The master level lying down, as two rows of LEDs, L over R (the owner, 2026-12-04: "sleek, solid, reliable, handmade";
  * his reference a DJ app's LED meters). Each LED is a small rounded lamp, visible unlit in its own colour, lit whole or
- * not at all; the held peak is one LED that stays lit for 1 s. In the top bar: 200 × 14 px, 4 px LEDs, then the «LIM»
+ * not at all; the held peak is one LED that stays lit for 1 s. In the top bar: 188 × 14 px (200 until 2026-12-11), 4 px LEDs, then the «LIM»
  * lamp and «εκτός master» while the single deck plays outside the bus. In the «Ένταση ακρόασης» panel: larger LEDs and
  * a dB scale under them (`scale`). `peak` writes the held peak as text.
  */
@@ -163,7 +165,7 @@ export function MasterMeterBar({ live, row = 6, segment = 4, className, lamp = t
   const whole = `round(down, 100%, ${segment}px)`;
   return (
     <div ref={refs.root} className="group flex min-w-0 items-center gap-[8px]">
-      <div role="img" aria-label="Στάθμη master" title={METER_TITLE} data-master-meter className={cn("flex shrink-0 flex-col gap-[2px]", className)}>
+      <div role="img" aria-label="Στάθμη master" data-master-meter className={cn("flex shrink-0 flex-col gap-[2px]", className)}>
         {[0, 1].map(i => (
           <div key={i} data-meter-row className="relative"
             style={{ height: row, width: whole, WebkitMaskImage: mask, maskImage: mask, WebkitMaskSize: `${segment}px ${row}px`, maskSize: `${segment}px ${row}px`, WebkitMaskRepeat: "repeat-x", maskRepeat: "repeat-x" }}>
@@ -184,8 +186,7 @@ export function MasterMeterBar({ live, row = 6, segment = 4, className, lamp = t
         )}
       </div>
       {lamp && (
-        <span ref={refs.lim} aria-hidden title={LIM_TITLE}
-          className={LIM_LAMP}>
+        <span ref={refs.lim} aria-hidden className={LIM_LAMP}>
           LIM
         </span>
       )}

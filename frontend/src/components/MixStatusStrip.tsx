@@ -6,6 +6,7 @@ import {
   canSkip, inTransitionWindow, mixClock, mixOutPlaying, setMixEndless, skipToTransition, stopMixSession, useMixAnnouncement, useMixSession,
   type MixSession,
 } from "../lib/mix/mixSession";
+import { AUTOMIX_NOW_TITLE } from "../lib/mix/mixStart";
 import { MIX_COPY, PRESET_LABELS, presetLabel } from "../lib/transitions/copy";
 import type { Track } from "../lib/types";
 
@@ -18,7 +19,11 @@ const clockText = (s: number) => {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
 };
 
-export const stripTitle = (s: MixSession): string => s.mode === "preview" ? "Προεπισκόπηση" : `${s.plain ? "Αναπαραγωγή" : MIX_COPY.mix}: ${s.setTitle}`;
+export function stripTitle(s: MixSession): string {
+  if (s.mode === "preview") return "Προεπισκόπηση";
+  if (s.setId === null && s.setTitle === AUTOMIX_NOW_TITLE) return AUTOMIX_NOW_TITLE;
+  return `${s.plain ? "Αναπαραγωγή" : MIX_COPY.mix}: ${s.setTitle}`;
+}
 
 export function statusText(s: MixSession, now: number): string {
   const entry = s.queue[s.index];

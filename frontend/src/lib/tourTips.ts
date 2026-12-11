@@ -26,7 +26,7 @@ export const TOUR_TIPS: readonly TourTip[] = [
     title: "Τρέξε μία ανάλυση",
     body: "Η ποιότητα αρχείων, ο παρόμοιος ήχος, οι οικογένειες και οι κυματομορφές λίστας γεμίζουν με ένα «Ανάλυση · μόνο νέα», που διαβάζει κάθε αρχείο μία φορά. Σταματά όποτε θες και περιμένει όσο παίζεις με δύο decks.",
     ambient: true, where: { path: "/library" },
-    anchor: { selector: '[data-tour="analysis-waiting"]', file: "components/library/AnalysisWaitingLine.tsx", text: 'data-tour="analysis-waiting"' },
+    anchor: { selector: '[data-tour="analysis-waiting"]', file: "components/layout/TopBar.tsx", text: 'data-tour="analysis-waiting"' },
     show: { kind: "settings", target: "bpm-key" },
   },
   {
