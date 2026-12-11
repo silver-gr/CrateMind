@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, type CSSProperties } from "react";
+import { useEffect, useEffectEvent, useRef, type ComponentProps, type CSSProperties } from "react";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { FacetFilterPanel } from "../FacetFilterPanel";
 import { ResizeHandle } from "../ui/ResizeHandle";
@@ -6,13 +6,16 @@ import { cn } from "../../lib/cn";
 import { hasOpenSurface } from "../../lib/keyboardGuard";
 import { getPref, isLibraryPanelTab, setPref, type LibraryPanelTab } from "../../lib/prefs";
 import { useResizable } from "../../lib/useResizable";
-import { HistoryIcon, UserRound, SlidersHorizontal } from "../../lib/icons";
+import { Boxes, HistoryIcon, UserRound, SlidersHorizontal } from "../../lib/icons";
 import { LEFT_PANEL_WIDTH } from "../../lib/pageRail";
 import type { MenuSource } from "../../lib/menus/entries";
 import type { Track } from "../../lib/types";
 import { PanelTabs } from "./PanelTabs";
 import LibraryArtists from "./LibraryArtists";
 import LibraryHistory from "./LibraryHistory";
+import { LibraryCratesSets } from "./LibraryCratesSets";
+
+export const LIBRARY_SIDE_PANEL_TITLE = "Φίλτρα, καλλιτέχνες, ιστορικό, crates και sets";
 
 /** The side panel's tabs, with the icons the toolbar's view toggle shows for them too, and the name its tooltip gives the
  *  panel while that tab is open («Απόκρυψη καλλιτεχνών»; the owner, 2026-12-10: it said «φίλτρων» on every tab). */
@@ -20,6 +23,7 @@ export const LIBRARY_PANEL_TAB_LABELS: { value: LibraryPanelTab; label: string; 
   { value: "filters", label: "Φίλτρα", icon: SlidersHorizontal, panelName: "φίλτρων" },
   { value: "artists", label: "Καλλιτέχνες", icon: UserRound, panelName: "καλλιτεχνών" },
   { value: "history", label: "Ιστορικό", icon: HistoryIcon, panelName: "ιστορικού" },
+  { value: "crates", label: "Crates & sets", icon: Boxes, panelName: "Crates & sets" },
 ];
 
 /** Static beside the track list from `lg` (the handle shows); below it the panel overlays the list. */
@@ -27,11 +31,11 @@ export const LIBRARY_PANEL_STATIC_QUERY = "(min-width: 64rem)";
 const STATIC_QUERY = LIBRARY_PANEL_STATIC_QUERY;
 
 /**
- * The Library side panel between the main sidebar and the track list: «Φίλτρα» / «Καλλιτέχνες» / «Ιστορικό».
+ * The Library side panel between the main sidebar and the track list.
  * It owns the aside, its width and resize handle, and the tab row; each tab owns its header, padding and
  * scrolling list. Tabs stay mounted (closed too); a tab is `active` only while it shows.
  */
-export function LibrarySidePanel({ railed = false, open, tab, draft, applied, onApply, onOpenArtist, selectedId, onSelect, onSetSaved, trackMenu, returnFocus }: {
+export function LibrarySidePanel({ railed = false, open, tab, draft, applied, onApply, onOpenArtist, selectedId, onSelect, onSetSaved, trackMenu, returnFocus, cratesSets }: {
   /** In the shell's left column (no sidebar column shown): static at its own width, from under the top bar down. */
   railed?: boolean;
   open: boolean;
@@ -43,6 +47,7 @@ export function LibrarySidePanel({ railed = false, open, tab, draft, applied, on
   selectedId?: number;
   onSelect(trackId: number): void;
   onSetSaved(): void;
+  cratesSets: Omit<ComponentProps<typeof LibraryCratesSets>, "active">;
   /** The track menu for the «Ιστορικό» plays. */
   trackMenu?: MenuSource<Track>;
   /** The toolbar button of the shown tab, focused when Escape closes the overlay. */
@@ -51,8 +56,7 @@ export function LibrarySidePanel({ railed = false, open, tab, draft, applied, on
   const panelRef = useRef<HTMLElement>(null);
   const { size, isDragging, handleProps } = useResizable({
     direction: "horizontal",
-    // The tab row is icons with the open tab's caption (PanelTabs `compact`), so it no longer sets the narrowest
-    // width (296 while all three captions showed); 270 is the owner's pick (2026-12-04), and the default too.
+    // The compact tabs show only the active caption. 270 px is the minimum and the default.
     initial: LEFT_PANEL_WIDTH,
     min: LEFT_PANEL_WIDTH,
     max: 440,
@@ -81,15 +85,16 @@ export function LibrarySidePanel({ railed = false, open, tab, draft, applied, on
     <aside
       ref={panelRef}
       id="library-facet-panel"
-      aria-label="Φίλτρα, καλλιτέχνες και ιστορικό"
+      aria-label={LIBRARY_SIDE_PANEL_TITLE}
       style={{ "--library-panel-width": `${size}px` } as CSSProperties}
       className={cn(
         open ? "flex" : "hidden",
         "shrink-0 flex-col border-r border-cm-border",
         railed
           ? "relative w-[var(--library-panel-width)] bg-cm-bg-2/40"
-          : ["absolute inset-y-0 left-0 z-30 w-[min(var(--library-panel-width),calc(100%-48px))] bg-cm-bg shadow-xl",
-            "lg:relative lg:z-auto lg:w-[max(296px,min(var(--library-panel-width),calc(100%-16rem)))] lg:bg-cm-bg-2/40 lg:shadow-none"],
+          // The in-page overlay sits over the table's floating controls and under its drawers.
+          : ["absolute inset-y-0 left-0 z-[35] w-[min(var(--library-panel-width),calc(100%-48px))] bg-cm-bg shadow-xl",
+            "lg:relative lg:z-auto lg:w-[max(270px,min(var(--library-panel-width),calc(100%-16rem)))] lg:bg-cm-bg-2/40 lg:shadow-none"],
       )}
     >
       <Tabs
@@ -111,6 +116,9 @@ export function LibrarySidePanel({ railed = false, open, tab, draft, applied, on
         </TabsContent>
         <TabsContent value="history" forceMount tabIndex={-1} className="flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden">
           <LibraryHistory active={open && tab === "history"} selectedId={selectedId} onSelect={onSelect} onSetSaved={onSetSaved} trackMenu={trackMenu} />
+        </TabsContent>
+        <TabsContent value="crates" forceMount tabIndex={-1} className="flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden">
+          <LibraryCratesSets active={open && tab === "crates"} {...cratesSets} />
         </TabsContent>
       </Tabs>
       <ResizeHandle

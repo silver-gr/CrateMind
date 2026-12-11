@@ -23,12 +23,11 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import LibraryCrates from "../components/library/LibraryCrates";
 import ActiveSetPanel from "../components/library/ActiveSetPanel";
 import { LibraryDrawer } from "../components/library/LibraryDrawer";
 import { StatusPanel } from "../components/library/StatusPanel";
 import { ContinuePanel } from "../components/library/ContinuePanel";
-import { LIBRARY_PANEL_STATIC_QUERY, LIBRARY_PANEL_TAB_LABELS, LibrarySidePanel } from "../components/library/LibrarySidePanel";
+import { LIBRARY_PANEL_STATIC_QUERY, LIBRARY_PANEL_TAB_LABELS, LIBRARY_SIDE_PANEL_TITLE, LibrarySidePanel } from "../components/library/LibrarySidePanel";
 import { PanelTabs } from "../components/library/PanelTabs";
 import { LibraryViewSwitch } from "../components/library/LibraryViewSwitch";
 import { BarIcon, useIconPlay } from "../components/layout/BarIcons";
@@ -98,10 +97,9 @@ import { applyBulkProfile } from "../lib/bulkUndo";
 import { LIBRARY_COLUMNS, columnLabel, type LibraryColumnId } from "../lib/tablePreferences";
 import type { DJSet, SearchMembership, SoundCloudSummary, SoundCloudTrackDetail, Track } from "../lib/types";
 
-type SidebarTab = "track" | "crates" | "sets";
+type SidebarTab = "track" | "sets";
 const SIDEBAR_TABS: { value: SidebarTab; label: string; icon: typeof Search }[] = [
   { value: "track", label: "Track", icon: Music2 },
-  { value: "crates", label: "Crates", icon: Archive },
   { value: "sets", label: "Set", icon: ListMusic },
 ];
 
@@ -159,7 +157,7 @@ export default function Library() {
   const viewUsesQuery = !inView || libraryViews(profile).some(item => item.id === libView && item.usesQuery);
   const [tab, setTab] = useState<SidebarTab>(() => {
     const initial = params.get("tab");
-    return initial === "crates" || initial === "sets" ? initial : "track";
+    return initial === "sets" ? "sets" : "track";
   });
   const [drawer, setDrawer] = useState<"tags" | "flow" | "sound" | LibraryDrawerPart | null>(null);
   const [crateRevision, setCrateRevision] = useState(0);
@@ -270,13 +268,13 @@ export default function Library() {
   });
   // The top bar's buttons show and hide the two panels; the inspector's state is a preference like the side panel's.
   const [inspectorHidden, setInspectorHidden] = usePref("libraryInspectorHidden");
-  // The left panel's top-bar button wears the open tab's glyph (filters, artists or history) and names it in its
+  // The left panel's top-bar button wears the open tab's glyph and names it in its
   // tooltip («Απόκρυψη ιστορικού»), so both follow the tab.
   const openTab = LIBRARY_PANEL_TAB_LABELS.find(item => item.value === facetPanel.tab);
-  usePagePanel("left", "Φίλτρα, καλλιτέχνες και ιστορικό", openTab?.panelName ?? "φίλτρων", facetPanel.open,
+  usePagePanel("left", LIBRARY_SIDE_PANEL_TITLE, openTab?.panelName ?? "φίλτρων", facetPanel.open,
     () => { const now = getPref("libraryFacetPanel"); setPref("libraryFacetPanel", { ...now, open: !now.open }); },
     openTab?.icon);
-  usePagePanel("right", "Track, crates και sets", "στοιχείων track", !inspectorHidden, () => setInspectorHidden(!inspectorHidden));
+  usePagePanel("right", "Track και Set", "στοιχείων track", !inspectorHidden, () => setInspectorHidden(!inspectorHidden));
   // «Ενεργό set δίπλα στα Αρχεία»: the active set beside the table, in the page column (components/library/SetSplitColumn.tsx).
   const [splitPref] = usePref("librarySplit");
   const toggleSplit = useCallback(() => setPref("librarySplit", !getPref("librarySplit")), []);
@@ -581,8 +579,9 @@ export default function Library() {
   const drawerParam = params.get("drawer");
   useEffect(() => {
     if (tabParam === null && panelParam === null && trackParam === null && drawerParam === null) return;
-    if (tabParam === "crates" || tabParam === "sets") { setTab(tabParam); setPref("libraryInspectorHidden", false); }
-    if (isLibraryPanelTab(panelParam)) setPref("libraryFacetPanel", { ...getPref("libraryFacetPanel"), open: true, tab: panelParam });
+    if (tabParam === "sets") { setTab("sets"); setPref("libraryInspectorHidden", false); }
+    const panelTab = isLibraryPanelTab(panelParam) ? panelParam : tabParam === "crates" ? "crates" : null;
+    if (panelTab) setPref("libraryFacetPanel", { ...getPref("libraryFacetPanel"), open: true, tab: panelTab });
     const id = Number(trackParam);
     if (Number.isInteger(id) && id > 0) { setPref("libraryInspectorHidden", false); selectFromUser(id); }
     if (isLibraryDrawerPart(drawerParam)) setDrawer(drawerParam);
@@ -779,6 +778,7 @@ export default function Library() {
         await api.createSearch(name, nameDialog.query);
         setCrateRevision(r => r + 1);
         bumpMembership();
+        setPref("libraryFacetPanel", { ...getPref("libraryFacetPanel"), open: true, tab: "crates" });
         toast.success(`Δημιουργήθηκε το crate "${name}"`);
       }
       setNameDialog(null);
@@ -1291,6 +1291,19 @@ export default function Library() {
           onSetSaved={refreshSets}
           trackMenu={historyMenu}
           returnFocus={() => suggest.inputRef.current}
+          cratesSets={{
+            crates: {
+              revision: crateRevision,
+              onOpen: runQuery,
+              canSave: Boolean(query.trim()),
+              onSave: saveCrate,
+              onChanged: () => { bumpMembership(); setPinRevision(r => r + 1); },
+            },
+            activeSetId,
+            onSelectSet: chooseActiveSet,
+            onCreateSet: newSetForCrate,
+            onSetsChanged,
+          }}
         />
         </PageLeftRail>
         {/* The table's column: the view switcher over it (never over the side panels), then the table or a view. */}
@@ -1386,7 +1399,7 @@ export default function Library() {
           onScroll={(e) => markScrollEdges(e.currentTarget)}
           className={cn("scroll-fade-y min-w-0", wide ? "min-h-0 flex-1 overflow-y-auto" : "p-4")}
         >
-          {/* forceMount: the editor's unsaved draft and a crate's running analysis dialog survive a tab switch. */}
+          {/* forceMount: the editor's unsaved draft survives a tab switch. */}
           <TabsContent value="track" forceMount className="data-[state=inactive]:hidden">
             <div aria-busy={selectionLoading}>
               {selected ? (
@@ -1422,18 +1435,6 @@ export default function Library() {
                 </GlassPanel>
               )}
             </div>
-          </TabsContent>
-          <TabsContent value="crates" forceMount className="data-[state=inactive]:hidden">
-            <GlassPanel className="p-3">
-            <LibraryCrates
-              active={tab === "crates"}
-              revision={crateRevision}
-              onOpen={runQuery}
-              canSave={Boolean(query.trim())}
-              onSave={saveCrate}
-              onChanged={() => { bumpMembership(); setPinRevision(r => r + 1); }}
-            />
-            </GlassPanel>
           </TabsContent>
           <TabsContent value="sets" forceMount className="data-[state=inactive]:hidden">
             {/* The active set's panel is its own cards, as Set Builder's right panel. */}

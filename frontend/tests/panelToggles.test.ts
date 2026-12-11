@@ -139,9 +139,11 @@ describe("a page tells the top bar which side panels it has", () => {
     expect(prefs).toContain("libraryInspectorHidden: false,");
     expect(prefs).toContain("tagPanelHidden: false,");
   });
-  test("a link into the Library's inspector (?tab=crates|sets) and the narrow «Κομμάτι» button show a hidden inspector", () => {
+  test("set links and the narrow «Κομμάτι» button show the inspector, and crate links open the left panel", () => {
     const library = read("../src/pages/Library.tsx");
-    expect(library).toContain('if (tabParam === "crates" || tabParam === "sets") { setTab(tabParam); setPref("libraryInspectorHidden", false); }');
+    expect(library).toContain('if (tabParam === "sets") { setTab("sets"); setPref("libraryInspectorHidden", false); }');
+    expect(library).toContain('const panelTab = isLibraryPanelTab(panelParam) ? panelParam : tabParam === "crates" ? "crates" : null;');
+    expect(library).toContain('if (panelTab) setPref("libraryFacetPanel", { ...getPref("libraryFacetPanel"), open: true, tab: panelTab });');
     expect(library).toContain("if (inspectorHidden) flushSync(() => setInspectorHidden(false));");
   });
   test("no panel has a hide button in its own header (the owner, 2026-11-29): the top bar's buttons show and hide them", () => {
@@ -160,7 +162,7 @@ describe("a page tells the top bar which side panels it has", () => {
   test("a left panel wears its own glyph beside the sidebar's: the Library's open tab", () => {
     const library = read("../src/pages/Library.tsx");
     expect(library).toContain("const openTab = LIBRARY_PANEL_TAB_LABELS.find(item => item.value === facetPanel.tab);");
-    expect(library).toContain('usePagePanel("left", "Φίλτρα, καλλιτέχνες και ιστορικό", openTab?.panelName ?? "φίλτρων", facetPanel.open,');
+    expect(library).toContain('usePagePanel("left", LIBRARY_SIDE_PANEL_TITLE, openTab?.panelName ?? "φίλτρων", facetPanel.open,');
     expect(library).toContain("    openTab?.icon);");
     expect(read("../src/components/layout/TopBar.tsx")).toContain("<PanelToggle side={side} icon={panel.icon} title={panel.title}");
     // The store republishes when only the glyph changes (a tab change in the Library's left panel).

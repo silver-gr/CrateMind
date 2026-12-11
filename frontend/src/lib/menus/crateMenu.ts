@@ -3,7 +3,7 @@ import { REKORDBOX_ITEM } from "../rekordboxExport";
 import type { SavedSearch } from "../types";
 import { SEPARATOR, tidy, type MenuEntry } from "./entries";
 
-/** A crate (saved search). `edit` and `analyze` exist only in the Library «Crates» tab, where their dialogs live. */
+/** A crate (saved search). `edit` and `analyze` open dialogs in the Library's «Crates & sets» tab. */
 export interface CrateMenuContext {
   mainCrateId: number | null;
   open(crate: SavedSearch): void;

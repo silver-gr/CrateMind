@@ -38,7 +38,7 @@ function sortSearches(list: SavedSearch[]): SavedSearch[] {
 }
 
 /**
- * The Library «Crates» tab: saved searches as a single-column list. Clicking a crate runs its query in the
+ * The crates in «Crates & sets»: saved searches as a single-column list. Clicking a crate runs its query in the
  * Library (no navigation). The list refetches whenever the tab becomes active and on every `revision`
  * bump (a crate saved from the Library's name dialog), so new crates and fresh counts show without a remount.
  * `onChanged` tells the Library after a pin, edit or delete (its «Crates» grouping follows the crate list).
@@ -161,93 +161,91 @@ export default function LibraryCrates({
   const unpinned = searches.filter((s) => !s.pinned);
 
   return (
-    <div className="space-y-4">
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        disabled={!canSave}
-        onClick={onSave}
-        title={canSave ? undefined : "Γράψε πρώτα μια αναζήτηση"}
-        className="w-full gap-1.5 border-cm-cyan/25 bg-cm-cyan/12 font-medium text-cm-cyan hover:bg-cm-cyan/20 hover:text-cm-cyan disabled:pointer-events-auto disabled:cursor-not-allowed disabled:opacity-40"
-      >
-        <Save className="h-3.5 w-3.5" />
-        Αποθήκευση αναζήτησης ως crate
-      </Button>
-
-      {/* Content */}
-      {loading ? (
-        <div className="flex items-center justify-center py-20">
-          <Loader2 className="h-6 w-6 animate-spin text-cm-faint" />
-        </div>
-      ) : searches.length === 0 ? (
-        <EmptyState icon={Archive} title="Δεν υπάρχουν crates" className="mt-4">
-          Αποθήκευσε αναζητήσεις ως ζωντανά crates που ενημερώνονται αυτόματα.
-        </EmptyState>
-      ) : (
-        <ActionContextMenu menu={crateMenu} rowSelector="[data-crate-id]" pick={row => searches.find(s => s.id === Number(row.dataset.crateId))}>
-        <div className="space-y-5">
-          {pinned.length > 0 && (
-            <section>
-              <SectionHeader
-                right={
-                  <span className="font-mono text-2xs tabular-nums text-cm-faint">
-                    {pinned.length}
-                  </span>
-                }
-              >
-                Καρφιτσωμένα
-              </SectionHeader>
-              <div className="grid gap-2" ref={pinnedRef}>
-                {pinned.map((s) => (
-                  <CrateCard
-                    key={s.id}
-                    s={s}
-                    onOpen={() => onOpen(s.query)}
-                    onPin={() => handlePin(s)}
-                    mainCrateId={mainCrateId}
-                    onToggleMain={() => setMainCrateId(toggleMainCrate(mainCrateId, s.id))}
-                    onEdit={() => openEdit(s)}
-                    onAnalyze={canAnalyze ? () => openAnalyze(s) : undefined}
-                    onDelete={() => handleDelete(s)}
-                  />
-                ))}
-              </div>
-            </section>
-          )}
-          {unpinned.length > 0 && (
-            <section>
-              {pinned.length > 0 && (
+    <section id="library-crates" aria-label="Crates" className="flex min-h-0 min-w-0 flex-col">
+      <div data-tour="library-crates" className="panel-head-edge flex shrink-0 items-center justify-between px-3 py-1.5">
+        <h2 className="text-sm font-semibold">Crates</h2>
+        <Tip text="Αποθήκευση αναζήτησης ως crate" off={!canSave}>
+          <Button type="button" variant="outline" size="icon-xs" disabled={!canSave} onClick={onSave}
+            aria-label="Αποθήκευση αναζήτησης ως crate" title={canSave ? undefined : "Γράψε πρώτα μια αναζήτηση"}
+            className="disabled:pointer-events-auto disabled:cursor-not-allowed">
+            <Save aria-hidden="true" />
+          </Button>
+        </Tip>
+      </div>
+      <div className="scroll-fade-y min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-2">
+        {loading ? (
+          <div className="flex items-center justify-center py-6">
+            <Loader2 className="h-6 w-6 animate-spin text-cm-faint" />
+          </div>
+        ) : searches.length === 0 ? (
+          <EmptyState icon={Archive} title="Δεν υπάρχουν crates">
+            Αποθήκευσε αναζητήσεις ως ζωντανά crates που ενημερώνονται αυτόματα.
+          </EmptyState>
+        ) : (
+          <ActionContextMenu menu={crateMenu} rowSelector="[data-crate-id]" pick={row => searches.find(s => s.id === Number(row.dataset.crateId))}>
+          <div className="space-y-5">
+            {pinned.length > 0 && (
+              <section>
                 <SectionHeader
                   right={
                     <span className="font-mono text-2xs tabular-nums text-cm-faint">
-                      {unpinned.length}
+                      {pinned.length}
                     </span>
                   }
                 >
-                  Υπόλοιπα
+                  Καρφιτσωμένα
                 </SectionHeader>
-              )}
-              <div className="grid gap-2" ref={unpinnedRef}>
-                {unpinned.map((s) => (
-                  <CrateCard
-                    key={s.id}
-                    s={s}
-                    onOpen={() => onOpen(s.query)}
-                    onPin={() => handlePin(s)}
-                    mainCrateId={mainCrateId}
-                    onToggleMain={() => setMainCrateId(toggleMainCrate(mainCrateId, s.id))}
-                    onEdit={() => openEdit(s)}
-                    onAnalyze={canAnalyze ? () => openAnalyze(s) : undefined}
-                    onDelete={() => handleDelete(s)}
-                  />
-                ))}
-              </div>
-            </section>
-          )}
-        </div>
-        </ActionContextMenu>
-      )}
+                <div className="grid gap-2" ref={pinnedRef}>
+                  {pinned.map((s) => (
+                    <CrateCard
+                      key={s.id}
+                      s={s}
+                      onOpen={() => onOpen(s.query)}
+                      onPin={() => handlePin(s)}
+                      mainCrateId={mainCrateId}
+                      onToggleMain={() => setMainCrateId(toggleMainCrate(mainCrateId, s.id))}
+                      onEdit={() => openEdit(s)}
+                      onAnalyze={canAnalyze ? () => openAnalyze(s) : undefined}
+                      onDelete={() => handleDelete(s)}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
+            {unpinned.length > 0 && (
+              <section>
+                {pinned.length > 0 && (
+                  <SectionHeader
+                    right={
+                      <span className="font-mono text-2xs tabular-nums text-cm-faint">
+                        {unpinned.length}
+                      </span>
+                    }
+                  >
+                    Υπόλοιπα
+                  </SectionHeader>
+                )}
+                <div className="grid gap-2" ref={unpinnedRef}>
+                  {unpinned.map((s) => (
+                    <CrateCard
+                      key={s.id}
+                      s={s}
+                      onOpen={() => onOpen(s.query)}
+                      onPin={() => handlePin(s)}
+                      mainCrateId={mainCrateId}
+                      onToggleMain={() => setMainCrateId(toggleMainCrate(mainCrateId, s.id))}
+                      onEdit={() => openEdit(s)}
+                      onAnalyze={canAnalyze ? () => openAnalyze(s) : undefined}
+                      onDelete={() => handleDelete(s)}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
+          </div>
+          </ActionContextMenu>
+        )}
+      </div>
 
       {analyzeTarget && (
         <AnalyzeBpmDialog
@@ -313,7 +311,7 @@ export default function LibraryCrates({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </section>
   );
 }
 

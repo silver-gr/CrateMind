@@ -24,3 +24,12 @@ test("the event says which set changed, and does nothing without a window", asyn
   expect(() => announceSetChanged(4)).not.toThrow();
   globalThis.window = original;
 });
+
+test("set catalog writes announce separately from the three row writes", () => {
+  const api = readFileSync(new URL("../src/lib/api.ts", import.meta.url), "utf8");
+  expect([...api.matchAll(/\.then\(announceSetCatalogChanged\)/g)]).toHaveLength(6);
+  for (const name of ["createSet", "deleteSet", "renameSet", "saveOrderAsNewSet", "createSetFromPlan", "historySaveSet"]) {
+    const body = api.split(`  ${name}: (`)[1]?.split(/\n  (?:\/\/|\/\*\*|\w+: )/)[0];
+    expect(body, name).toContain(".then(announceSetCatalogChanged)");
+  }
+});

@@ -24,7 +24,7 @@ test("every animated list goes through useListMotion, which also rests under the
 
 test("the lists where one action moves a row animate it; the virtualized table and the set timeline never do", () => {
   for (const file of ["components/library/LibraryCrates.tsx", "pages/SetBuilder.tsx",
-    "pages/Duplicates.tsx", "pages/Names.tsx", "components/names/AnswersList.tsx", "components/ManageSetsDialog.tsx", "pages/PlayHistory.tsx"]) {
+    "pages/Duplicates.tsx", "pages/Names.tsx", "components/names/AnswersList.tsx", "components/ManageSetsList.tsx", "pages/PlayHistory.tsx"]) {
     expect(read(file)).toMatch(/= useListMotion<HTML\w+Element>\(\);/);
   }
   for (const file of ["components/TrackTable.tsx", "components/SetTimeline.tsx", "pages/Artists.tsx", "components/library/LibraryArtists.tsx"]) {
@@ -33,10 +33,10 @@ test("the lists where one action moves a row animate it; the virtualized table a
   // A pager flip or a new filter swaps the whole list: a key makes that a remount, not one move per row.
   expect(read("pages/Names.tsx")).toContain('<div key={start} ref={cards} className="space-y-3">');
   expect(read("components/names/AnswersList.tsx")).toContain("<ul key={start} ref={setList}");
-  expect(read("components/ManageSetsDialog.tsx")).toContain("<ul key={`${filter}|${sort.key}|${sort.desc}`} ref={rows}");
+  expect(read("components/ManageSetsList.tsx")).toContain("<ul key={`${filter}|${sort.key}|${sort.desc}`} ref={rows}");
 });
 
-test("the inspector's Crates tab has no entrance of its own: both inspector tabs behave alike", () => {
+test("the left panel's crates have no entrance animation of their own", () => {
   expect(read("components/library/LibraryCrates.tsx")).not.toMatch(/cm-stagger|entered/);
   expect(read("styles/pages.css")).not.toMatch(/cm-stagger|cm-rise/);
 });

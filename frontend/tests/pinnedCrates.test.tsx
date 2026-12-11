@@ -28,7 +28,7 @@ test("one chip per crate, the one whose query is the search is on, none for an e
   expect(renderToStaticMarkup(<PinnedCrateChipsView crates={[]} query="" onApply={() => {}} />)).toBe("");
 });
 
-test("the wrapper takes only the latest read; the Library mounts it in the bar and bumps it only from the «Crates» tab", () => {
+test("the wrapper takes only the latest read; the Library mounts it in the bar and bumps it only from the left crate list", () => {
   const chips = read("../src/components/library/PinnedCrateChips.tsx");
   expect(chips).toContain("let live = true;");
   expect(chips).toContain("}, [revision]);");
@@ -43,5 +43,6 @@ test("the wrapper takes only the latest read; the Library mounts it in the bar a
   const body = save.slice(0, save.indexOf("\n  }\n"));
   expect(body).toContain("setCrateRevision");   // the slice is the whole function
   expect(body).not.toContain("setPinRevision");
-  expect(library).toContain("onChanged={() => { bumpMembership(); setPinRevision(r => r + 1); }}");
+  expect(library).toMatch(/cratesSets=\{\{\s*crates: \{[^}]*onChanged: \(\) => \{ bumpMembership\(\); setPinRevision\(r => r \+ 1\); \}/);
+  expect(read("../src/components/library/LibraryCratesSets.tsx")).toContain("<LibraryCrates active={active} {...crates} />");
 });

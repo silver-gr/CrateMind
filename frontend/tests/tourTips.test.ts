@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { TOUR_TIPS } from "../src/lib/tourTips";
-import { TOUR_GROUPS, type TourAnchor, type TourFacts, type TourTarget } from "../src/lib/tour";
+import { TOUR_GROUPS, tourHref, type TourAnchor, type TourFacts, type TourTarget } from "../src/lib/tour";
+import { isLibraryPanelTab } from "../src/lib/prefs";
 import { resolveSettingsTarget, SETTINGS_ANCHORS } from "../src/lib/settingsSections";
 import { libraryViews } from "../src/lib/libraryViews";
 import { THERAPY_HIDDEN_ROUTES } from "../src/lib/capabilities";
@@ -74,7 +75,7 @@ describe("the texts", () => {
     "Τονικότητα", "Sync φράσης", "Μετρητής φράσεων", "Βοηθός σημείου μίξης", "Ενέργειες στο τέλος του μέρους", "Mixer",
     "Ρυθμίσεις κυματομορφών", "Shepard Tone", "Elastic Echo", "Now playing για streams", "Έξοδος OSC",
     "Επαλήθευση", "Απλή αναπαραγωγή", "Τέλος set", "στην ώρα", "Κατάλαβα:", "Σκοτεινότητα", "Track", "Οπτικά", "Σύστημα",
-    "πίσω", "μπροστά", "Επισήμανση μερών",
+    "πίσω", "μπροστά", "Επισήμανση μερών", "Crates & sets",
   ];
   // Quoted in a body but not a control's label: an example, a typed command, a shown value.
   const NOT_CONTROLS = [
@@ -198,6 +199,10 @@ describe("targets", () => {
     for (const [id, target] of targets()) {
       if (target.kind !== "go") continue;
       expect(app.includes(`<Route path="${target.path}"`), `${id}: ${target.path}`).toBe(true);
+      if (target.panel) {
+        expect(target.path, id).toBe("/library");
+        expect(isLibraryPanelTab(target.panel), id).toBe(true);
+      }
       if (target.view) {
         expect(target.path, id).toBe("/library");
         expect(target.view === "table" || djViews.has(target.view), `${id}: ${target.view}`).toBe(true);
@@ -206,6 +211,15 @@ describe("targets", () => {
       const djOnlyRoute = THERAPY_HIDDEN_ROUTES.some(route => target.path === route || target.path.startsWith(`${route}/`));
       if (djOnlyView || djOnlyRoute) expect(byId.get(id)?.profile, `${id}: ${target.path} ${target.view ?? ""}`).toBe("dj");
     }
+  });
+
+  test("the automix walk opens the left crates tab and keeps the track-selection anchor as a fallback", () => {
+    const tip = byId.get("automix")!;
+    expect(tip.anchor?.selector).toBe('[data-tour="library-crates"]');
+    expect(tip.fallback?.selector).toBe("[data-bulk-bar]");
+    expect(tip.show).toEqual({ kind: "go", path: "/library", view: "table", panel: "crates" });
+    if (tip.show?.kind !== "go") throw new Error("Missing automix destination");
+    expect(tourHref(tip.show, "/library", "?q=bpm%3A140&view=energy")).toBe("/library?q=bpm%3A140&panel=crates");
   });
 
   test("the two former Dashboard tips are relevant on the Library landing route", () => {

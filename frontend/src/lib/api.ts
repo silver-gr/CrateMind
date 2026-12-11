@@ -2,7 +2,7 @@ import type { BackendCapabilities } from "./capabilities";
 import type { DesktopConfig, LibraryRoot } from "./desktopRuntime";
 import type { ExchangePreview, ExchangeExport } from "./libraryExchange";
 import type { SetStoryReading } from "./setStory";
-import { announceSetChanged } from "./setChanges";
+import { announceSetCatalogChanged, announceSetChanged } from "./setChanges";
 import type { AutomixPlan } from "./automix";
 import { reorderQuery, type OrderProposal, type ReorderOptions } from "./setReorder";
 import type { DjStats } from "./djStats";
@@ -493,13 +493,13 @@ export const api = {
   // sets
   listSets: () => req<DJSet[]>("/sets"),
   createSet: (title: string) =>
-    req<DJSet>("/sets", { method: "POST", body: JSON.stringify({ title }) }),
+    req<DJSet>("/sets", { method: "POST", body: JSON.stringify({ title }) }).then(announceSetCatalogChanged),
   getSet: (id: number) => req<{ set: DJSet; tracks: SetTrackRow[] }>(`/sets/${id}`),
   deleteSet: (id: number) =>
-    req<{ deleted: boolean; set_id: number; track_count: number }>(`/sets/${id}`, { method: "DELETE" }),
-  setSummaries: () => req<SetSummary[]>("/sets/summary"),
+    req<{ deleted: boolean; set_id: number; track_count: number }>(`/sets/${id}`, { method: "DELETE" }).then(announceSetCatalogChanged),
+  setSummaries: (signal?: AbortSignal) => req<SetSummary[]>("/sets/summary", { signal }),
   renameSet: (id: number, title: string) =>
-    req<DJSet>(`/sets/${id}`, { method: "POST", body: JSON.stringify({ title }) }),
+    req<DJSet>(`/sets/${id}`, { method: "POST", body: JSON.stringify({ title }) }).then(announceSetCatalogChanged),
   // The three row writes announce SET_CHANGED once they went through (the Library's active set panel reloads).
   addSetTrack: (setId: number, trackId: number) =>
     req<unknown>(`/sets/${setId}/tracks`, {
@@ -522,7 +522,7 @@ export const api = {
   saveOrderAsNewSet: (setId: number, ordered_positions: number[], ordered_track_ids: number[]) =>
     req<DJSet>(`/sets/${setId}/order-proposal/save`, {
       method: "POST", body: JSON.stringify({ ordered_positions, ordered_track_ids }),
-    }),
+    }).then(announceSetCatalogChanged),
   /** «Η αφήγηση του set»: the reader's chapters for the set as it stands. */
   setStory: (setId: number) => req<{ reading: SetStoryReading }>(`/sets/${setId}/story`).then(body => body.reading),
   /** One transition per adjacent pair, in set order (a saved row or the Auto resolution). */
@@ -549,7 +549,7 @@ export const api = {
     req<SetPlan>("/set-plan", { method: "POST", body: JSON.stringify({ ...body, ...profileField() }) }),
   /** Saves an accepted plan as a NEW set, in its order. */
   createSetFromPlan: (body: { title: string; track_ids: number[]; target_duration?: number; arc?: SetPlanArc }) =>
-    req<DJSet>("/set-plan/create", { method: "POST", body: JSON.stringify(body) }),
+    req<DJSet>("/set-plan/create", { method: "POST", body: JSON.stringify(body) }).then(announceSetCatalogChanged),
   /** «Αυτόματη μίξη»: the «Αυτόματο» transition of each neighbouring pair of a track list, optionally re-ordered for flow (read-only). */
   automixPlan: (body: { track_ids: number[]; sort?: boolean }, signal?: AbortSignal) =>
     req<AutomixPlan>("/transitions/auto", { method: "POST", body: JSON.stringify({ ...body, ...profileField() }), signal }),
@@ -572,7 +572,7 @@ export const api = {
   /** «Στατιστικά DJ»: read-only, computed from the recorded deck plays. */
   djStats: () => req<DjStats>("/history/stats"),
   historySaveSet: (playIds: number[], title: string) =>
-    req<{ set_id: number; track_count: number }>("/history/save-set", { method: "POST", body: JSON.stringify({ play_ids: playIds, title }) }),
+    req<{ set_id: number; track_count: number }>("/history/save-set", { method: "POST", body: JSON.stringify({ play_ids: playIds, title }) }).then(announceSetCatalogChanged),
 
   // deck rescue
   deckRescueGet: () => req<{ snapshot: DeckRescueSnapshot | null; age_s: number | null }>("/deck-rescue"),

@@ -30,7 +30,7 @@ test("pages and panels wait with the loading line, each with its own label", () 
     ["components/NamesSettings.tsx", "if (!status) return <LoadingLine />;"],
     ["components/LlmSettings.tsx", "if (!view || !form) return <LoadingLine />;"],
     ["pages/KeyHarmony.tsx", '<LoadingLine label="Φόρτωση κατανομής keys…" />'],
-    ["components/ManageSetsDialog.tsx", '<LoadingLine label="Φόρτωση sets…"'],
+    ["components/ManageSetsList.tsx", '<LoadingLine label="Φόρτωση sets…"'],
     ["components/TrackTable.tsx", '<LoadingLine label="Φόρτωση tracks…" />'],
   ]) expect(read(file)).toContain(label);
 });

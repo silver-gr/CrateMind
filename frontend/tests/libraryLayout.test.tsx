@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { LibraryTools } from "../src/components/LibraryTools";
+import { LIBRARY_PANEL_TAB_LABELS } from "../src/components/library/LibrarySidePanel";
 import { PanelTabs } from "../src/components/library/PanelTabs";
 import { Tabs } from "../src/components/ui/tabs";
 import { Plus } from "../src/lib/icons";
@@ -42,8 +43,9 @@ test("the SoundCloud review control and pending count follow provider availabili
 
 test("the Library sidebar tabs stay mounted, and the drawers are DJ-only", () => {
   const library = readFileSync(new URL("../src/pages/Library.tsx", import.meta.url), "utf8");
-  // forceMount keeps the editor's draft and a crate's analysis dialog alive across tab switches.
-  expect(library.match(/<TabsContent value="(track|crates|sets)" forceMount className="data-\[state=inactive\]:hidden">/g)).toHaveLength(3);
+  // forceMount keeps the editor's draft alive across tab switches.
+  expect(library.match(/<TabsContent value="(track|sets)" forceMount className="data-\[state=inactive\]:hidden">/g)).toHaveLength(2);
+  expect(library).not.toContain('<TabsContent value="crates"');
   // The save footer is therapy's: the DJ profile's rows save at once.
   expect(library).toContain('hidden={!selected || tab !== "track" || isDj}');
   // The list reloads on the query only, so stripping ?tab= never refetches or clears the selection.
@@ -61,13 +63,16 @@ test("the Library sidebar tabs stay mounted, and the drawers are DJ-only", () =>
   expect(flow).not.toContain("eject(");
 });
 
-test("the side panel keeps its three tabs mounted; the toolbar has no toggle for it", () => {
+test("the side panel keeps its four tabs mounted; the toolbar has no toggle for it", () => {
   const library = readFileSync(new URL("../src/pages/Library.tsx", import.meta.url), "utf8");
   const panel = readFileSync(new URL("../src/components/library/LibrarySidePanel.tsx", import.meta.url), "utf8");
-  expect(panel.match(/<TabsContent value="(filters|artists|history)" forceMount tabIndex=\{-1\} className="flex min-h-0 flex-1 flex-col data-\[state=inactive\]:hidden">/g)).toHaveLength(3);
+  expect(panel.match(/<TabsContent value="(filters|artists|history|crates)" forceMount tabIndex=\{-1\} className="flex min-h-0 flex-1 flex-col data-\[state=inactive\]:hidden">/g)).toHaveLength(4);
   // A tab is active only while it shows; the handle shows only while the panel is static.
-  for (const tab of ["filters", "artists", "history"]) expect(panel).toContain(`active={open && tab === "${tab}"}`);
+  for (const tab of ["filters", "artists", "history", "crates"]) expect(panel).toContain(`active={open && tab === "${tab}"}`);
   expect(panel).toContain('className={cn("absolute inset-y-0 -right-1.5 z-30", railed ? "flex" : "hidden lg:flex")}');
+  // The narrow overlay takes input over the table's floating controls.
+  expect(panel).toContain('absolute inset-y-0 left-0 z-[35]');
+  expect(library).toMatch(/data-library-float className="[^"]*z-30/);
   expect(panel).toContain('storageKey: "cm:library-panel-width"');
   // The toolbar's three toggle buttons are gone (the owner, 2026-12-04): the panel's own tabs choose the view and the
   // top bar's button shows and hides it. ?panel= still opens a tab, then leaves the URL.
@@ -115,13 +120,14 @@ test("PanelTabs sizes its columns and pill from the tab count, inspector and sid
   expect(html).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*tabindex="0"/);
 });
 
-test("the inspector's tabs read «Κομμάτι», «Crates» and «Set», each with an icon, as the side panel's tabs do", () => {
+test("the inspector's tabs read «Track» and «Set», each with an icon, as the side panel's tabs do", () => {
   const library = readFileSync(new URL("../src/pages/Library.tsx", import.meta.url), "utf8");
+  expect(library).toMatch(/\{ value: "track", label: "Track", icon: \w+ \}/);
   expect(library).toContain('{ value: "sets", label: "Set", icon: ListMusic }');
   expect(library).not.toContain("Sets/Playlist");
   const panel = readFileSync(new URL("../src/components/library/LibrarySidePanel.tsx", import.meta.url), "utf8");
-  for (const icon of ["SlidersHorizontal", "UserRound", "HistoryIcon"]) expect(panel).toContain(`icon: ${icon}, panelName: "`);
-  const tabs = [{ value: "a", label: "Κομμάτι", icon: Plus }, { value: "b", label: "Crates" }];
+  for (const icon of ["SlidersHorizontal", "UserRound", "HistoryIcon", "Boxes"]) expect(panel).toContain(`icon: ${icon}, panelName: "`);
+  const tabs = [{ value: "a", label: "Track", icon: Plus }, { value: "b", label: "Set" }];
   const html = renderToStaticMarkup(<Tabs value="a"><PanelTabs tabs={tabs} value="a" ariaLabel="Δοκιμή" /></Tabs>);
   // The icon shows from a 17.5rem row (a 320 px side panel) with tighter, smaller triggers; from 20rem the triggers take their usual size.
   expect(html.match(/<svg/g)).toHaveLength(1);
@@ -129,17 +135,16 @@ test("the inspector's tabs read «Κομμάτι», «Crates» and «Set», each
 });
 
 test("the Library's left panel has compact tabs: icons, the open tab's caption, and a width down to 270 px", () => {
-  const tabs = [{ value: "a", label: "Φίλτρα", icon: Plus }, { value: "b", label: "Καλλιτέχνες", icon: Plus }, { value: "c", label: "Ιστορικό", icon: Plus }];
-  const html = renderToStaticMarkup(<Tabs value="b"><PanelTabs compact tabs={tabs} value="b" ariaLabel="Δοκιμή" /></Tabs>);
+  const html = renderToStaticMarkup(<Tabs value="artists"><PanelTabs compact tabs={LIBRARY_PANEL_TAB_LABELS} value="artists" ariaLabel="Δοκιμή" /></Tabs>);
   // Only the open tab shows its caption; every tab keeps its name for assistive tech, and a closed one in a tooltip.
   expect(html).toContain(">Καλλιτέχνες</span>");
   expect(html).not.toContain(">Φίλτρα</span>");
   expect(html).not.toContain(">Ιστορικό</span>");
-  for (const name of ["Φίλτρα", "Καλλιτέχνες", "Ιστορικό"]) expect(html).toContain(`aria-label="${name}"`);
+  for (const name of ["Φίλτρα", "Καλλιτέχνες", "Ιστορικό", "Crates &amp; sets"]) expect(html).toContain(`aria-label="${name}"`);
   expect(html).toContain('data-tip="Φίλτρα"');
   expect(html).not.toContain('data-tip="Καλλιτέχνες"');
-  // The pill is as wide as the open tab (the row less two 36 px boxes) and stands one box in.
-  expect(html).toContain("width:calc(100% - 78px)");
+  // The pill is as wide as the open tab (the row less three 36 px boxes) and stands one box in.
+  expect(html).toContain("width:calc(100% - 114px)");
   expect(html).toContain("translateX(36px)");
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
   const panel = read("../src/components/library/LibrarySidePanel.tsx");

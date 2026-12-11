@@ -8,8 +8,9 @@ test("a panel pref stored before the tabs reads as «Φίλτρα» and keeps it
   expect(normalizeFacetPanel(undefined)).toEqual(DEFAULT_PREFS.libraryFacetPanel);
 });
 
-test("only the three tab names are panel tabs (an unknown ?panel= is ignored)", () => {
-  expect(["filters", "artists", "history"].every(isLibraryPanelTab)).toBe(true);
-  expect(isLibraryPanelTab("crates")).toBe(false);
+test("only the four tab names are panel tabs (an unknown ?panel= is ignored)", () => {
+  expect(["filters", "artists", "history", "crates"].every(isLibraryPanelTab)).toBe(true);
+  expect(isLibraryPanelTab("sets")).toBe(false);
+  expect(normalizeFacetPanel({ open: true, tab: "crates" }).tab).toBe("crates");
   expect(isLibraryPanelTab(undefined)).toBe(false);
 });

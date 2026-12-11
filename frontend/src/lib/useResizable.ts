@@ -1,5 +1,5 @@
 import { preferenceStorage } from "./preferenceStorage";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
 
 export interface UseResizableOptions {
@@ -8,6 +8,8 @@ export interface UseResizableOptions {
   min: number;
   max: number;
   storageKey?: string;
+  /** A caller-derived pixel size, with a commit callback for the value it persists. */
+  controlled?: { size: number; onCommit(size: number): void };
   /**
    * If true, dragging in the negative direction (left/up) INCREASES the size.
    * Typical for right-docked sidebars (drag handle is on left)
@@ -45,6 +47,7 @@ export function useResizable({
   min,
   max,
   storageKey,
+  controlled,
   reverse = false,
   onClick,
   limit,
@@ -70,11 +73,15 @@ export function useResizable({
   });
 
   const [isDragging, setIsDragging] = useState(false);
-  const sizeRef = useRef(size);
-  sizeRef.current = size;
+  const visibleSize = controlled && !isDragging ? controlled.size : size;
+  const sizeRef = useRef(visibleSize);
+  sizeRef.current = visibleSize;
+  const commit = useRef(controlled?.onCommit);
+  commit.current = controlled?.onCommit;
 
   const persist = useCallback(
     (newSize: number) => {
+      if (commit.current) { commit.current(newSize); return; }
       if (!storageKey || typeof window === "undefined") return;
       try {
         preferenceStorage.setItem(storageKey, String(newSize));
@@ -98,6 +105,7 @@ export function useResizable({
       e.preventDefault();
       e.stopPropagation();
 
+      setSize(sizeRef.current);
       setIsDragging(true);
       const startCoord = direction === "horizontal" ? e.clientX : e.clientY;
       const startSize = Math.min(cap, sizeRef.current);
@@ -128,6 +136,7 @@ export function useResizable({
         document.body.style.userSelect = "";
         setIsDragging(false);
         if (clickAction && pressIsClick(travel)) { clickAction(); return; }
+        if (commit.current && latestSize === startSize) return;
         persist(latestSize);
       }
 
@@ -168,13 +177,8 @@ export function useResizable({
     [reset],
   );
 
-  // Sync back to storage whenever size changes externally if needed
-  useEffect(() => {
-    sizeRef.current = size;
-  }, [size]);
-
   return {
-    size,
+    size: visibleSize,
     setSize,
     isDragging,
     reset,
@@ -183,7 +187,7 @@ export function useResizable({
       onDoubleClick: clickable ? NO_RESET : reset,
       onContextMenu,
       onKeyDown,
-      "aria-valuenow": Math.min(cap, size),
+      "aria-valuenow": Math.min(cap, visibleSize),
       "aria-valuemin": min,
       "aria-valuemax": cap,
     },

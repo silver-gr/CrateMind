@@ -6,7 +6,7 @@
  * walks them on request; components/WhatsNewDialog.tsx lists them. Every write of the state goes through updateTourState.
  */
 import { useMemo } from "react";
-import { getPref, setPref, usePref, type LibraryProfile, type Prefs, type WhatsNewPrefs } from "./prefs";
+import { getPref, setPref, usePref, type LibraryPanelTab, type LibraryProfile, type Prefs, type WhatsNewPrefs } from "./prefs";
 import type { LibraryViewId } from "./libraryViews";
 
 export const TOUR_ID = "1.0";
@@ -21,7 +21,7 @@ export const TOUR_GROUPS: readonly { id: TourGroupId; label: string }[] = [
 ];
 
 export type TourTarget =
-  | { kind: "go"; path: string; view?: LibraryViewId | "table" }   // view only with path "/library"
+  | { kind: "go"; path: string; view?: LibraryViewId | "table"; panel?: LibraryPanelTab }
   /** `rows`: the labels of the rows it is about, scrolled to and lit in the walk (else the whole group is). */
   | { kind: "settings"; target: string; rows?: readonly string[] }                            // a SETTINGS_SECTIONS id or SETTINGS_ANCHORS id
   | { kind: "palette" }                                              // dispatches the existing window event "cm:palette"
@@ -140,6 +140,7 @@ export function tourHref(target: Extract<TourTarget, { kind: "go" }>, pathname: 
   if (target.path !== "/library") return pathname === target.path ? null : target.path;
   const params = new URLSearchParams(pathname === "/library" ? search : "");
   if (target.view && target.view !== "table") params.set("view", target.view); else params.delete("view");
+  if (target.panel) params.set("panel", target.panel);
   params.delete("section");
   const to = `/library${withQuery(params)}`;
   const here = `${pathname}${withQuery(new URLSearchParams(search))}`;

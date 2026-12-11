@@ -15,7 +15,8 @@ test("useResizable's `limit` acts only through `cap`, and keeps today's behaviou
   expect(src).toContain('else if (e.key === "End") next = cap;');
   expect(src).toContain('else if (e.key === "Enter") next = initial;');
   expect(src).toContain('next = e.key === "Enter" ? Math.max(min, Math.min(max, next)) : Math.max(min, Math.min(cap, next));');
-  expect(src).toContain('"aria-valuenow": Math.min(cap, size),');
+  expect(src).toContain("const visibleSize = controlled && !isDragging ? controlled.size : size;");
+  expect(src).toContain('"aria-valuenow": Math.min(cap, visibleSize),');
   expect(src).toContain('"aria-valuemax": cap,');
   // The stored value is still checked against `max`, so a wider stored width survives a narrow window.
   expect(src).toContain("parsed >= min && parsed <= max");
