@@ -1,7 +1,7 @@
 import { beforeEach, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { blankList, clearBlankList, storeBlankList } from "../src/lib/libraryListCache";
-import { LIBRARY_LIST_CAP, RECENT_LIST_CAP, countLabel, cutNotice, firstRowsNote, isCut, loadCapped } from "../src/lib/libraryLimit";
+import { LIBRARY_LIST_CAP, countLabel, cutNotice, firstRowsNote, isCut, loadCapped } from "../src/lib/libraryLimit";
 import type { Track } from "../src/lib/types";
 
 const track = (id: number): Track => ({
@@ -78,11 +78,5 @@ test("the pages ask through the cap, and the artist lists ask for every artist",
   const artists = source("lib/useArtists.ts");
   expect(artists).toContain("const ALL_ARTISTS = 0;");
   expect(artists).not.toMatch(/limit: \d/);
-  // The Dashboard's «Πρόσφατα» never asks for a whole library scanned this month.
-  const dashboard = source("pages/Dashboard.tsx");
-  expect(dashboard).toContain('const RECENT_QUERY = "added:30 sort:-added";');
-  expect(dashboard.match(/api\.listTracks\(RECENT_QUERY, RECENT_LIST_CAP\)/g)).toHaveLength(2);
-  expect(dashboard).not.toContain('listTracks("added:30", 0)');
-  expect(RECENT_LIST_CAP).toBeLessThanOrEqual(LIBRARY_LIST_CAP);
   expect(source("pages/PhraseFinder.tsx")).toContain("firstRowsNote(tracks.length, LIST_SIZE)");
 });

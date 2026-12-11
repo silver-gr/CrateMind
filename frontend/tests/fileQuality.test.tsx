@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
 import { MeasuredFactChipsView } from "../src/components/MeasuredFacts";
 import { TooltipProvider } from "../src/components/ui/tooltip";
-import { ATTENTION_QUERIES } from "../src/lib/dashboardStart";
+import { ATTENTION_QUERIES } from "../src/lib/libraryAttention";
 import {
   QUALITY_LABEL, QUALITY_SUSPECT_QUERY, QUALITY_VERDICTS, claimText, qualityTitle, qualityVerdict, type QualityVerdict,
 } from "../src/lib/fileQuality";
@@ -28,7 +28,7 @@ describe("«Ποιότητα»: the backend's verdicts in Greek", () => {
     expect(QUALITY_LABEL.clipped).toBe("Clipping");
     expect(QUALITY_LABEL.low).toBe("Χαμηλή ποιότητα");
   });
-  test("the Dashboard's line opens the backend's `suspect` set", () => {
+  test("the status drawer's line opens the backend's `suspect` set", () => {
     expect(ATTENTION_QUERIES.find(q => q.key === "quality")?.query).toBe(QUALITY_SUSPECT_QUERY);
     const suspect = /^_QUALITY_SUSPECT = \(([^)]*)\)$/m.exec(search)![1].split(",").map(w => w.trim().replace(/"/g, "")).filter(Boolean);
     expect(suspect.sort()).toEqual(QUALITY_VERDICTS.filter(v => v !== "ok" && v !== "unknown").sort());

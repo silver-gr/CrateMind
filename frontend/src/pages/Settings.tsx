@@ -44,6 +44,7 @@ import { LibraryRemovalSettings } from "../components/LibraryRemovalSettings";
 import { MusicMirrorSettings } from "../components/MusicMirrorSettings";
 import { LibraryExchangeSettings } from "../components/LibraryExchangeSettings";
 import { BackupRestoreSettings } from "../components/BackupRestoreSettings";
+import { MetadataImportSettings } from "../components/MetadataImportSettings";
 import { JSON_EXPORT_LABEL, jsonExportHelp } from "../lib/backups";
 import { VocabularySettings } from "../components/VocabularySettings";
 import { LlmSettings } from "../components/LlmSettings";
@@ -937,6 +938,7 @@ export default function Settings() {
                   Εξαγωγή JSON
                 </SpecularButton>
               </SettingRow>
+              <MetadataImportSettings />
             </SettingsCard>
             {capabilities.library_exchange && <LibraryExchangeSettings desktop={!!capabilities.native_dialogs} />}
             <SettingsCard id={anchorDomId("status")} title="Κατάσταση">

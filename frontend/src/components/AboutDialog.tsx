@@ -81,7 +81,7 @@ const CREDITS: CreditGroup[] = [
   },
   {
     heading: "Φόντα και εφέ",
-    rows: [{ role: "Κινούμενα φόντα, Metallic Paint, Shiny Text", names: "React Bits" }],
+    rows: [{ role: "Κινούμενα φόντα, Metallic Paint", names: "React Bits" }],
     note: "Με την άδεια του δημιουργού τους.",
   },
   {
@@ -97,7 +97,7 @@ const CREDITS: CreditGroup[] = [
 
 type LibraryNumbers = { tracks: number; profiled: number; played: number; sets: number };
 
-/** A few counts from routes the Dashboard already uses. They are a courtesy: on any failure the section is left out. */
+/** A few collection counts. On any failure the section is left out. */
 function useLibraryNumbers(): LibraryNumbers | null {
   const [numbers, setNumbers] = useState<LibraryNumbers | null>(null);
   useEffect(() => {

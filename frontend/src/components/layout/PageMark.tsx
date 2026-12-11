@@ -6,7 +6,7 @@ import { type Theme, useTheme } from "../../lib/theme";
 const NeonLogo = lazy(() => import("../ui/NeonLogo"));
 
 /** The pages that carry the mark (the owner, 2026-12-03): the four the app is worked in. */
-export const PAGE_MARK_ROUTES = ["/dashboard", "/library", "/sets", "/tag"] as const;
+export const PAGE_MARK_ROUTES = ["/library", "/sets", "/tag"] as const;
 
 export const hasPageMark = (pathname: string): boolean =>
   PAGE_MARK_ROUTES.some(route => pathname === route || pathname.startsWith(`${route}/`));

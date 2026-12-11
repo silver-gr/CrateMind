@@ -45,9 +45,6 @@ export function cutNotice(shown: number, total: number | null, query: string): s
   return first + reach + " Η ταξινόμηση από τις στήλες και η ομαδοποίηση αφορούν μόνο όσα φαίνονται (για όλη τη συλλογή: sort: στην αναζήτηση).";
 }
 
-/** «Πρόσφατα» on the Dashboard: the newest tracks of the last 30 days, never the whole of a library scanned this month. */
-export const RECENT_LIST_CAP = 500;
-
 /** The line a short pick list shows when it stopped at its own limit; null while it shows every match. */
 export function firstRowsNote(shown: number, limit: number): string | null {
   return shown >= limit ? `Φαίνονται τα πρώτα ${greek.format(limit)}. Γράψε στην αναζήτηση για να βρεις τα υπόλοιπα.` : null;

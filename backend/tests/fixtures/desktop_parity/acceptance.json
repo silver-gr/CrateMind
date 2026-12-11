@@ -1142,18 +1142,18 @@
         "configuration"
       ],
       "verification_owner": "Tasks 7/17",
-      "acceptance": "Redirect to /dashboard."
+      "acceptance": "Redirect to /library with the table as the default view."
     },
     "/dashboard": {
-      "source": "frontend/src/pages/Dashboard.tsx",
-      "status": "retained",
+      "source": "frontend/src/app/App.tsx",
+      "status": "redirect",
       "behaviors": [
         "configuration",
         "scan",
         "tracks"
       ],
       "verification_owner": "Tasks 7/17",
-      "acceptance": "Dashboard counters, scan/progress and export/import availability remain honest."
+      "acceptance": "Redirect to /library?drawer=status. The Library opens the status drawer, consumes the parameter and shows collection counts."
     },
     "/provenance": {
       "source": "frontend/src/pages/CollectionProvenance.tsx",

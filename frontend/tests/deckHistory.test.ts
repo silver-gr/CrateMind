@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { apiError } from "../src/lib/labels";
-import { DECK_HISTORY_CAP, collectDeckTracks, recordDeckLoad, relativeTime, type DeckLoad } from "../src/lib/deckHistory";
-import { continueColumnCount } from "../src/lib/dashboardStart";
+import { DECK_HISTORY_CAP, collectDeckTracks, recordDeckLoad, relativeTime, RECENT_PLAYS_QUERY, recentPlays, type DeckLoad } from "../src/lib/deckHistory";
 import { DEFAULT_PREFS } from "../src/lib/prefs";
 import { dealColumns } from "../src/lib/masonry";
+import type { Track } from "../src/lib/types";
 
 const source = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
 
@@ -67,12 +67,27 @@ describe("collectDeckTracks", () => {
   });
 });
 
-describe("«Συνέχεια» columns", () => {
-  test("two columns only when each card keeps at least 560px", () => {
-    expect(continueColumnCount(0)).toBe(1);
-    expect(continueColumnCount(884)).toBe(1); // 1536px viewport, default sidebar and rail
-    expect(continueColumnCount(1131)).toBe(1);
-    expect(continueColumnCount(1132)).toBe(2);
+describe("recent plays", () => {
+  const track = (id: number, last_played_at: string | null): Track =>
+    ({ id, absolute_path: `/t${id}.wav`, file_name: `t${id}.wav`, last_played_at } as Track);
+
+  test("recent plays: newest first, never-played dropped, top 8", () => {
+    const rows = [
+      track(1, "2026-10-01T10:00:00"),
+      track(2, null),
+      track(3, "2026-11-02T22:15:00"),
+      track(4, "2026-10-20T09:00:00"),
+      ...Array.from({ length: 8 }, (_, i) => track(10 + i, `2026-09-0${i + 1}T00:00:00`)),
+    ];
+    const out = recentPlays(rows);
+    expect(out).toHaveLength(8);
+    expect(out.slice(0, 3).map((t) => t.id)).toEqual([3, 4, 1]);
+    expect(out.some((t) => t.id === 2)).toBe(false);
+    expect(rows[0].id).toBe(1); // input untouched
+  });
+
+  test("the recent-play query is a real search field, not free text", () => {
+    expect(RECENT_PLAYS_QUERY).toBe("played_recently:30");
   });
 });
 
@@ -80,12 +95,13 @@ describe("masonry", () => {
   test("deals items left to right into column stacks", () => {
     expect(dealColumns(["a", "b", "c"], 2)).toEqual([["a", "c"], ["b"]]);
     expect(dealColumns(["a", "b", "c"], 1)).toEqual([["a", "b", "c"]]);
+    expect(source("pages/Artists.tsx")).toContain('import { dealColumns } from "../lib/masonry"');
   });
 });
 
 describe("deck history source contracts", () => {
   const player = source("lib/player.tsx");
-  const dashboard = source("pages/Dashboard.tsx");
+  const panel = source("components/library/ContinuePanel.tsx");
 
   test("PlayerProvider's load records every committed deck load", () => {
     const load = player.slice(player.indexOf("const load = ("), player.indexOf("const playRouted"));
@@ -102,66 +118,47 @@ describe("deck history source contracts", () => {
     expect(mini).not.toContain("recentDeckLoads");
   });
 
-  test("«Συνέχεια» shows deck loads, logged plays and the last set", () => {
-    expect(dashboard).toContain("Φορτώθηκαν πρόσφατα");
-    expect(dashboard).toContain("Σημειωμένα ως παιγμένα · 30 ημέρες");
-    expect(dashboard).toContain("Τελευταίο set");
-    expect(dashboard).toContain('usePref("recentDeckLoads")');
-    expect(dashboard).toMatch(/api\.getTrack\(/);
-    expect(dashboard).toContain("relativeTime(");
+  test("«Συνέχεια» shows deck loads and logged plays", () => {
+    expect(panel).toContain("Φορτώθηκαν πρόσφατα");
+    expect(panel).toContain("Σημειωμένα ως παιγμένα · 30 ημέρες");
+    expect(panel).toContain('usePref("recentDeckLoads")');
+    expect(panel).toMatch(/api\.getTrack\(/);
+    expect(panel).toContain("relativeTime(");
   });
 
   test("«Συνέχεια» rows colour tempo and key like the Library", () => {
-    const row = dashboard.slice(dashboard.indexOf("function ContinueRow"));
+    const row = panel.slice(panel.indexOf("function ContinueRow"));
     expect(row).toContain("const bpm = effectiveBpm(t);");
     expect(row).toContain("bpmColor(bpm)");
     expect(row).toContain("keyColor(");
     expect(row).toContain("<KeyLabel track={t} format={keyFormat} />");
     expect(row).toMatch(/\} BPM`/);
-    expect(row).toContain("→ Deck A");
-    expect(row).toContain("→ Deck B");
-    expect(dashboard.match(/<ContinueRow\b/g)?.length).toBe(2);
-  });
-
-  test("«Συνέχεια» sizes its columns from its own width, not the viewport", () => {
-    expect(dashboard).toContain("new ResizeObserver(");
-    expect(dashboard).toContain("continueColumnCount(continueWidth)");
-    expect(dashboard).not.toContain("useMediaQuery(\"(min-width: 1536px)\")");
+    expect(row).toContain('aria-label="Φόρτωση στο Deck A"');
+    expect(row).toContain('aria-label="Φόρτωση στο Deck B"');
+    expect(panel.match(/<ContinueRow\b/g)?.length).toBe(2);
   });
 
   test("the deck/time meta truncates instead of hiding the artist or spilling into BPM", () => {
-    const row = dashboard.slice(dashboard.indexOf("function ContinueRow"));
+    const row = panel.slice(panel.indexOf("function ContinueRow"));
     expect(row).toContain('"min-w-0 flex-1 overflow-hidden"');
     expect(row).toContain('"max-w-[60%] shrink-0 truncate text-cm-faint"');
   });
 
   test("«Συνέχεια» patches BPM fixes, refetches after analysis and shows a load error", () => {
-    expect(dashboard).toContain("window.addEventListener(BPM_UPDATED, onBpmUpdated)");
-    expect(dashboard).toContain("window.addEventListener(ANALYSIS_FINISHED, onAnalysisFinished)");
-    expect(dashboard).toContain("[deckLoadIds, analysisTick]");
-    expect(dashboard).toContain("Δεν ήταν δυνατή η φόρτωση των πρόσφατων φορτώσεων.");
+    expect(panel).toContain("window.addEventListener(BPM_UPDATED, onBpmUpdated)");
+    expect(panel).toContain("window.addEventListener(ANALYSIS_FINISHED, onAnalysisFinished)");
+    expect(panel).toContain("[deckLoadIds, analysisTick]");
+    expect(panel).toContain("Δεν ήταν δυνατή η φόρτωση των πρόσφατων φορτώσεων.");
   });
 
   test("prefs drop the per-tab cache when another tab writes the blob", () => {
     const prefs = source("lib/prefs.ts");
     expect(prefs).toMatch(/addEventListener\("storage"[\s\S]*?cache = null;/);
   });
+});
 
-  test("«Συνέχεια» cards use the masonry helper", () => {
-    expect(dashboard).toContain('import { dealColumns } from "../lib/masonry"');
-    expect(dashboard).toContain("dealColumns(");
-    expect(source("pages/Artists.tsx")).toContain('import { dealColumns } from "../lib/masonry"');
-  });
-
-  test("the dashboard star shows on hover or focus, unless it marks the main crate", () => {
-    const star = dashboard.slice(dashboard.indexOf("onClick={(e) => handleMainCrate(c, e)}"), dashboard.indexOf("<Star "));
-    // The main crate's star is always shown, in the amber tint (CRATE_BUTTON_ON).
-    expect(star).toMatch(/\? CRATE_BUTTON_ON\s*: cn\(CRATE_BUTTON_IDLE,/);
-    expect(dashboard).toContain('const CRATE_BUTTON_ON = "bg-cm-amber/12 text-cm-amber hover:bg-cm-amber/20 hover:text-cm-amber"');
-    expect(star).toContain("opacity-0");
-    expect(star).toContain("group-hover:opacity-100");
-    expect(star).toContain("group-focus-within:opacity-100");
-    expect(star).not.toContain("opacity-40");
-    expect(dashboard).toContain("Όρισε ένα crate ως κύριο με το ☆ που εμφανίζεται όταν περνάς πάνω από ένα crate");
-  });
+test("the recent-plays copy names the 30-day window of logged plays", () => {
+  const panel = source("components/library/ContinuePanel.tsx");
+  expect(panel).not.toContain("Δεν έχεις παίξει κάτι ακόμη");
+  expect(panel).toContain("Κανένα καταγεγραμμένο play τις τελευταίες 30 ημέρες.");
 });

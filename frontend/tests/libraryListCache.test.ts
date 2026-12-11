@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { ANALYSIS_FINISHED, BPM_UPDATED } from "../src/lib/bpmUpdates";
 import { FACETS_CHANGED } from "../src/lib/facets";
+import { METADATA_IMPORTED } from "../src/lib/metadataImport";
 import {
   attachBlankListListeners, beginBlankFetch, blankList, clearBlankList, markBlankListStale, patchBlankRow, rememberBlankScroll,
   storeBlankList,
@@ -58,6 +59,17 @@ test("a finished analysis and a facets change mark the list stale and keep its r
   expect(blankList()!.stale).toBe(false);
   target.dispatchEvent(new Event(FACETS_CHANGED));
   expect(blankList()!.stale).toBe(true);
+});
+
+test("an import invalidates the Library's blank list and any fetch that started before the import", () => {
+  storeBlankList([track(1)]);
+  const ticket = beginBlankFetch();
+  target.dispatchEvent(new Event(METADATA_IMPORTED));
+  expect(blankList()).toMatchObject({ stale: true, rows: [{ id: 1 }] });
+  storeBlankList([track(1)], ticket);
+  expect(blankList()?.stale).toBe(true);
+  storeBlankList([track(1, { energy: 7 })]);
+  expect(blankList()).toMatchObject({ stale: false, rows: [{ id: 1, energy: 7 }] });
 });
 
 test("an answer fetched before a write gets the write again, and an older answer never replaces a newer one", () => {

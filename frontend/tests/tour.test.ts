@@ -16,7 +16,7 @@ const TIPS: TourTip[] = [
   tip({ id: "lib-a" }),
   tip({ id: "lib-b", where: { path: "/library", view: "table" } }),
   tip({ id: "dj", profile: "dj", where: { path: "/sets" }, group: "sets" }),
-  tip({ id: "desk", desktop: true, where: { path: "/dashboard" }, group: "gig" }),
+  tip({ id: "desk", desktop: true, where: { path: "/library" }, group: "gig" }),
   tip({ id: "deck", area: "decks", where: undefined, group: "decks", when: f => f.loaded.A }),
   tip({ id: "window", ambient: false, where: undefined, group: "decks", show: undefined }),
   tip({ id: "deck-2", area: "decks", where: undefined, group: "decks" }),
@@ -95,8 +95,8 @@ describe("relevance", () => {
     expect(relevant(libB, facts({ view: "energy" }), true)).toBe(false);
     expect(relevant(dj, facts({ path: "/sets", profile: "therapy" }), true)).toBe(false);
     expect(relevant(dj, facts({ path: "/sets" }), true)).toBe(true);
-    expect(relevant(desk, facts({ path: "/dashboard", desktop: false }), true)).toBe(false);
-    expect(relevant(desk, facts({ path: "/dashboard" }), true)).toBe(true);
+    expect(relevant(desk, facts({ path: "/library", desktop: false }), true)).toBe(false);
+    expect(relevant(desk, facts({ path: "/library" }), true)).toBe(true);
     expect(relevant(TIPS[5], facts(), true)).toBe(false); // window only
   });
 

@@ -12,7 +12,7 @@ const DOT: Record<ChipTone, string> = {
   muted: "bg-cm-faint",
 };
 
-/** A labelled status/coverage row for the Dashboard "Intelligence Status" panel. */
+/** A labelled status or coverage row. */
 export function IntelRow({
   label,
   value,

@@ -32,10 +32,4 @@ describe("status labels", () => {
     }
   });
 
-  test("the Dashboard's «Bangers» says «δοκιμασμένα» on both its tile and its queue, with no «σιγουριά»", () => {
-    const page = read("pages/Dashboard.tsx");
-    expect(page).not.toContain("υψηλή σιγουριά");
-    expect(page).not.toContain("σιγουριά");
-    expect(page.match(/hint: "δοκιμασμένα",/g)).toHaveLength(2);
-  });
 });

@@ -47,7 +47,9 @@ describe("«Ενεργό set δίπλα στα Αρχεία»: widths and room",
 describe("the Library's wiring", () => {
   const library = read("../src/pages/Library.tsx");
   test("the toggle, the measured page width and the column's place", () => {
-    expect(library).toContain('usePagePanel("split", SPLIT_TITLE, SPLIT_NAME, splitPref, () => setPref("librarySplit", !getPref("librarySplit")), SplitView);');
+    expect(library).toContain('const toggleSplit = useCallback(() => setPref("librarySplit", !getPref("librarySplit")), []);');
+    expect(library).toContain('usePagePanel("split", SPLIT_TITLE, SPLIT_NAME, splitPref, toggleSplit, SplitView);');
+    expect(library).toContain('if (part === "set") toggleSplit();');
     expect(library).toContain("const [pageWidth, setPageWidth] = useState(0);");
     expect(library).toContain("setPageWidth(splitPref ? Math.round(el.getBoundingClientRect().width) : 0);");
     expect(library).toContain("}, [rightPanelWidth, railAvailable, leftRailShown, splitPref]);");

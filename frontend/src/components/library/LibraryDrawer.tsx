@@ -1,12 +1,12 @@
 import { useEffect, useEffectEvent, useRef, type ReactNode } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useIsPresent } from "motion/react";
 import { X } from "../../lib/icons";
 import type { AppIcon as LucideIcon } from "../../lib/icons";
 
 const EASE_DRAWER = [0.32, 0.72, 0, 1] as const; // --ease-drawer
 
 /**
- * A non-modal right drawer inside the Library (the «Ετικέτες» cloud and the Flow Finder). It slides over the
+ * A non-modal right drawer inside the Library. It slides over the
  * table and sidebar from the right edge with no scrim, so the table stays usable; reduced motion (MotionConfig)
  * leaves only the fade. Esc closes it unless a layer inside (a Select, a dialog) already handled the key.
  * Focus moves in on open and, when it was inside on close, back to `returnFocus()` (or `fallbackFocus()`).
@@ -61,6 +61,7 @@ function DrawerPanel({
 }: Omit<Parameters<typeof LibraryDrawer>[0], "open">) {
   const panelRef = useRef<HTMLElement>(null);
   const titleId = `${id}-title`;
+  const present = useIsPresent();
 
   function close() {
     const hadFocus = panelRef.current?.contains(document.activeElement) ?? false;
@@ -71,7 +72,7 @@ function DrawerPanel({
     if (!target?.isConnected || document.activeElement !== target) fallbackFocus()?.focus({ preventScroll: true });
   }
   const onEscape = useEffectEvent((e: KeyboardEvent) => {
-    if (e.key === "Escape" && !e.defaultPrevented) close();
+    if (present && e.key === "Escape" && !e.defaultPrevented) close();
   });
 
   useEffect(() => {
@@ -91,6 +92,7 @@ function DrawerPanel({
       aria-modal="false"
       aria-labelledby={titleId}
       tabIndex={-1}
+      inert={!present}
       style={right === undefined ? { width } : { width, right }}
       initial={{ x: "100%", opacity: 0 }}
       animate={{ x: 0, opacity: 1, transition: { duration: 0.3, ease: EASE_DRAWER, opacity: { duration: 0.15 } } }}

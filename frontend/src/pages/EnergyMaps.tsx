@@ -27,7 +27,7 @@ import {
 
 type IconType = ComponentType<{ className?: string }>;
 
-// Energy 1→10: cool → hot. Mirrors the Dashboard energy ramp.
+// Energy 1→10: cool → hot. Mirrors the status drawer's energy ramp.
 const ENERGY_TONES: ChipTone[] = [
   "blue", "blue", "cyan", "cyan", "chartreuse",
   "chartreuse", "amber", "amber", "magenta", "rose",

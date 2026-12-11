@@ -29,7 +29,7 @@ export function claimAnalysisJob(jobId: number): boolean {
 
 /** Window event dispatched after a manual «×½ / ×2», a typed BPM or a reset, and (since 2026-12-06) after a key picked
  * by hand or its reset: CustomEvent<BpmUpdatedDetail>. One event for both, so every view that follows a hand BPM
- * (the Library and its cached list, the decks, the Dashboard, the history lists, «Χαρακτηρισμός tracks») follows a hand
+ * (the Library and its cached list, the decks, «Συνέχεια», the history lists, «Χαρακτηρισμός tracks») follows a hand
  * key with no listener of its own. `fields` holds only what the write changed: the two BPM fields, or `key_manual`. */
 export const BPM_UPDATED = "cratemind:bpm-updated";
 export type BpmFields = Partial<Pick<Track, "bpm_consensus" | "bpm_consensus_sources" | "key_manual">>;

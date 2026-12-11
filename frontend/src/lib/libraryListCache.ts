@@ -1,13 +1,14 @@
 // The Library's blank-query list, kept in memory for the app's lifetime, so a return to the page shows its rows at once
 // while a background refresh runs (`GET /api/tracks` for the blank list takes seconds). Only the blank query is cached: a `sort:`
 // or `limit:` token is a query, and every query is fetched. The cache follows the window events while the Library is
-// unmounted: a profile write or a manual BPM patches its row; a finished analysis or scan and a facets change mark it stale
+// unmounted: a profile write or a manual BPM patches its row; a finished analysis or scan, facets change or import mark it stale
 // (the rows stay; the next mount refreshes them, as every mount does); removed tracks leave the rows at once. A failed
 // refresh never stores anything.
 import { ANALYSIS_FINISHED, BPM_UPDATED, applyBpmFields, type BpmUpdatedDetail } from "./bpmUpdates";
 import { FACETS_CHANGED } from "./facets";
 import { patchTrackProfile } from "./fastRating";
 import { TRACKS_REMOVED, type TracksRemovedDetail } from "./libraryRemoval";
+import { METADATA_IMPORTED } from "./metadataImport";
 import { PROFILE_UPDATED, type ProfileUpdatedDetail } from "./profileUpdates";
 import type { Track } from "./types";
 
@@ -110,12 +111,14 @@ export function attachBlankListListeners(target: EventTarget): () => void {
   target.addEventListener(BPM_UPDATED, onBpm);
   target.addEventListener(ANALYSIS_FINISHED, markBlankListStale);
   target.addEventListener(FACETS_CHANGED, markBlankListStale);
+  target.addEventListener(METADATA_IMPORTED, markBlankListStale);
   target.addEventListener(TRACKS_REMOVED, onRemoved);
   return () => {
     target.removeEventListener(PROFILE_UPDATED, onProfile);
     target.removeEventListener(BPM_UPDATED, onBpm);
     target.removeEventListener(ANALYSIS_FINISHED, markBlankListStale);
     target.removeEventListener(FACETS_CHANGED, markBlankListStale);
+    target.removeEventListener(METADATA_IMPORTED, markBlankListStale);
     target.removeEventListener(TRACKS_REMOVED, onRemoved);
   };
 }

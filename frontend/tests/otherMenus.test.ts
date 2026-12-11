@@ -93,7 +93,7 @@ describe("crate menu", () => {
     expect(find(crateMenuEntries(crate(), ctx()), "Διαγραφή crate…")).toMatchObject({ danger: true });
   });
 
-  test("the Dashboard has no edit or analysis; a pinned crate offers unpin; the main crate is checked", () => {
+  test("optional edit and analysis actions can be absent; a pinned crate offers unpin; the main crate is checked", () => {
     const entries = crateMenuEntries(crate({ pinned: true }), ctx({ edit: undefined, analyze: undefined, mainCrateId: 4 }));
     expect(labels(entries)).toEqual(["Άνοιγμα", "Ξεκαρφίτσωμα", "Κύριο crate", "—", "Διαγραφή crate…"]);
     expect(find(entries, "Κύριο crate")).toMatchObject({ type: "check", checked: true });
@@ -266,7 +266,7 @@ describe("eitherMenu", () => {
 
 test("«Άνοιγμα στο Χτίσιμο set» is one phrase everywhere, with no quotes inside it", () => {
   const quoted = "Άνοιγμα στο " + "«Χτίσιμο set»";
-  for (const file of ["components/library/ActiveSetPanel.tsx", "lib/menus/setMenu.ts", "pages/Dashboard.tsx", "lib/usePlayHistoryList.ts"]) {
+  for (const file of ["components/library/ActiveSetPanel.tsx", "lib/menus/setMenu.ts", "lib/usePlayHistoryList.ts"]) {
     const source = readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
     expect(source).toContain("Άνοιγμα στο Χτίσιμο set");
     expect(source).not.toContain(quoted);

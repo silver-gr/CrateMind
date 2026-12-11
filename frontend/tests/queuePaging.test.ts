@@ -89,6 +89,7 @@ describe("paging", () => {
 
   test("progressLine uses Greek digit grouping", () => {
     expect(progressLine(1240, 6800)).toBe("Χαρακτηρισμένα 1.240 / 6.800");
+    expect(progressLine(1, 2)).toStartWith("Χαρακτηρισμένα");
   });
 });
 

@@ -7,7 +7,7 @@ import { parseQueryChips } from "../../lib/queryChips";
 import { useFacets } from "../../lib/facets";
 import { useCapabilities } from "../../lib/capabilities";
 import { usePref } from "../../lib/prefs";
-import { toggleMainCrate } from "../../lib/dashboardStart";
+import { toggleMainCrate } from "../../lib/mainCrate";
 import { crateDeleteLabel, crateMenuEntries, focusCrateDelete } from "../../lib/menus/crateMenu";
 import { openAutomix } from "../../lib/automix";
 import { exportForRekordbox } from "../../lib/rekordboxExport";

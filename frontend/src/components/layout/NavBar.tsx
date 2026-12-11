@@ -184,7 +184,7 @@ export default function NavBar({ groups, position, autoHide, onSearch, logo }: N
         <nav aria-label="Πλοήγηση" className={vertical ? "scroll-fade-y flex min-h-0 flex-col items-center gap-0.5 overflow-y-auto overflow-x-hidden [scrollbar-width:none]" : "flex items-center gap-1"}>
           {!vertical && logo && (
             <>
-              <NavLink to="/dashboard" tabIndex={-1} aria-hidden="true" data-nav-logo className="block h-8 w-9 shrink-0">{logo}</NavLink>
+              <NavLink to="/library" tabIndex={-1} aria-hidden="true" data-nav-logo className="block h-8 w-9 shrink-0">{logo}</NavLink>
               <span aria-hidden className="mx-1 h-6 w-px shrink-0 self-center bg-cm-contrast/10" />
             </>
           )}

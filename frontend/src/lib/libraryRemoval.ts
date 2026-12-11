@@ -2,7 +2,7 @@
 // which tracks went. Records only: no audio file is deleted, moved or changed. Pure: no fetch, no React.
 import type { LibraryRemovalLost, LibraryRemovalResult } from "./types";
 
-/** Track records were removed: the Library, its cached list, the Set Builder and the Dashboard drop or reload them. */
+/** Track records were removed: the Library, its cached list, the Set Builder and «Κατάσταση» drop or reload them. */
 export const TRACKS_REMOVED = "cratemind:tracks-removed";
 export type TracksRemovedDetail = { trackIds: number[]; setIds: number[] };
 

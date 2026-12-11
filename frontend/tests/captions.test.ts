@@ -31,7 +31,7 @@ test("section and group heads use micro-label, and the day labels look the same 
   expect(read("components/library/LibraryHistory.tsx")).toContain('micro-label text-cm-muted">{day.label}');
 });
 
-test("a card title under a section head is 13 px semibold, as in Settings and on the Dashboard", () => {
+test("a card title under a section head is 13 px semibold, as in Settings", () => {
   expect(read("components/settings/SettingRow.tsx")).toContain(CARD_TITLE);
   for (const [file, count] of [["pages/KeyHarmony.tsx", 2], ["pages/CollectionProvenance.tsx", 1], ["pages/UnifiedLibrary.tsx", 1],
     ["components/LibraryExchangeSettings.tsx", 1], ["components/BpmAnalysisCard.tsx", 1]] as const) {

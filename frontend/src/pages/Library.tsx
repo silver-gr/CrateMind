@@ -26,11 +26,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import LibraryCrates from "../components/library/LibraryCrates";
 import ActiveSetPanel from "../components/library/ActiveSetPanel";
 import { LibraryDrawer } from "../components/library/LibraryDrawer";
+import { StatusPanel } from "../components/library/StatusPanel";
+import { ContinuePanel } from "../components/library/ContinuePanel";
 import { LIBRARY_PANEL_STATIC_QUERY, LIBRARY_PANEL_TAB_LABELS, LibrarySidePanel } from "../components/library/LibrarySidePanel";
 import { PanelTabs } from "../components/library/PanelTabs";
 import { LibraryViewSwitch } from "../components/library/LibraryViewSwitch";
 import { LibraryViewBody } from "../components/library/LibraryViewBody";
 import { libraryView, libraryViews, type LibraryViewId } from "../lib/libraryViews";
+import { LIBRARY_PARTS, isLibraryDrawerPart, libraryPartDrawerId, type LibraryDrawerPart, type LibraryPartToggle } from "../lib/libraryParts";
 import { DeckMatchFabs, FAB, FAB_PLAIN } from "../components/library/DeckMatchFabs";
 import { NamesQuickFilters } from "../components/NamesQuickFilters";
 import { PinnedCrateChips } from "../components/library/PinnedCrateChips";
@@ -78,6 +81,7 @@ import { useAuditionAt } from "../lib/auditionAt";
 import { useSoundSort } from "../lib/useSoundSort";
 import { sortBySound, soundOrderNote } from "../lib/soundSort";
 import { beginBlankFetch, blankList, rememberBlankScroll, storeBlankList } from "../lib/libraryListCache";
+import { METADATA_IMPORTED } from "../lib/metadataImport";
 import { countLabel, cutNotice, isCut, loadCapped } from "../lib/libraryLimit";
 import { TRACKS_REMOVED, type TracksRemovedDetail } from "../lib/libraryRemoval";
 import { useLibraryRemoval } from "../lib/useLibraryRemoval";
@@ -156,7 +160,7 @@ export default function Library() {
     const initial = params.get("tab");
     return initial === "crates" || initial === "sets" ? initial : "track";
   });
-  const [drawer, setDrawer] = useState<"tags" | "flow" | "sound" | null>(null);
+  const [drawer, setDrawer] = useState<"tags" | "flow" | "sound" | LibraryDrawerPart | null>(null);
   const [crateRevision, setCrateRevision] = useState(0);
   const [pinRevision, setPinRevision] = useState(0);
   // «Ομαδοποίηση»: the persisted choice; a failed first crate fetch falls back to «Καμία» here only.
@@ -271,7 +275,8 @@ export default function Library() {
   usePagePanel("right", "Track, crates και sets", "στοιχείων track", !inspectorHidden, () => setInspectorHidden(!inspectorHidden));
   // «Ενεργό set δίπλα στα Αρχεία»: the active set beside the table, in the page column (components/library/SetSplitColumn.tsx).
   const [splitPref] = usePref("librarySplit");
-  usePagePanel("split", SPLIT_TITLE, SPLIT_NAME, splitPref, () => setPref("librarySplit", !getPref("librarySplit")), SplitView);
+  const toggleSplit = useCallback(() => setPref("librarySplit", !getPref("librarySplit")), []);
+  usePagePanel("split", SPLIT_TITLE, SPLIT_NAME, splitPref, toggleSplit, SplitView);
 
   // Wide enough, the inspector sits beside the table in the shell's right rail (so beside a dock in the page column it runs to
   // the window's bottom, as in Set Builder); narrower, it stacks under the table in the page. The page's own width leaves out a
@@ -326,7 +331,7 @@ export default function Library() {
     }
   }, []);
 
-  // honor ?q= from the dashboard / deep links (re-runs when the query changes, not on other params)
+  // Honor ?q= from deep links (re-runs when the query changes, not on other params).
   useEffect(() => {
     setQuery(appliedQuery);
     setSelectedIds(new Set());
@@ -349,33 +354,6 @@ export default function Library() {
     const top = tableRef.current?.scrollTop();
     if (appliedRef.current === "" && top !== undefined) rememberBlankScroll(top);
   }, []);
-
-  // ?tab=crates|sets (palette, dashboard, old /crates and /playlists links) opens that tab, then leaves the URL;
-  // `q` stays, so stripping never refetches. Works again while already on /library. A hidden inspector is shown, or the link
-  // would land on nothing.
-  const tabParam = params.get("tab");
-  useEffect(() => {
-    if (tabParam === null) return;
-    if (tabParam === "crates" || tabParam === "sets") { setTab(tabParam); setPref("libraryInspectorHidden", false); }
-    setParams(current => {
-      const next = new URLSearchParams(current);
-      next.delete("tab");
-      return next;
-    }, { replace: true });
-  }, [tabParam, setParams]);
-
-  // ?panel=filters|artists|history (palette, old /artists and /history entries) opens the side panel on that tab,
-  // then leaves the URL; an unknown value is ignored.
-  const panelParam = params.get("panel");
-  useEffect(() => {
-    if (panelParam === null) return;
-    if (isLibraryPanelTab(panelParam)) setPref("libraryFacetPanel", { ...getPref("libraryFacetPanel"), open: true, tab: panelParam });
-    setParams(current => {
-      const next = new URLSearchParams(current);
-      next.delete("panel");
-      return next;
-    }, { replace: true });
-  }, [panelParam, setParams]);
 
   // The one place a stored id whose set is gone is healed: only with a list that was read.
   const applySets = useCallback((rows: DJSet[]) => {
@@ -573,25 +551,46 @@ export default function Library() {
     }
   }, []);
 
+  // Settings stays over the mounted page. Import can change both search membership and the open track's metadata.
+  useEffect(() => {
+    const onMetadataImported = () => {
+      bumpMembership();
+      void load(appliedQuery, true);
+      const id = selectedIdRef.current;
+      if (id !== null) void select(id);
+    };
+    window.addEventListener(METADATA_IMPORTED, onMetadataImported);
+    return () => window.removeEventListener(METADATA_IMPORTED, onMetadataImported);
+  }, [appliedQuery, bumpMembership, load, select]);
+
   // User picks (table click, J/K, controller cursor) bring the «Κομμάτι» tab forward; select() alone does not.
   const selectFromUser = useCallback((id: number) => {
     setTab("track");
     void select(id);
   }, [select]);
 
-  // ?track=<id> (Set Builder's «Προετοιμασία gig…» and the command palette's Enter on a track) opens that track in the
-  // inspector's «Κομμάτι» tab, then leaves the URL; `q` stays.
+  // Consume the one-time links together, keeping the query and view. A link to an inspector tab or track shows the
+  // inspector, and a track takes precedence over a tab when both are given.
+  const tabParam = params.get("tab");
+  const panelParam = params.get("panel");
   const trackParam = params.get("track");
+  const drawerParam = params.get("drawer");
   useEffect(() => {
-    if (trackParam === null) return;
+    if (tabParam === null && panelParam === null && trackParam === null && drawerParam === null) return;
+    if (tabParam === "crates" || tabParam === "sets") { setTab(tabParam); setPref("libraryInspectorHidden", false); }
+    if (isLibraryPanelTab(panelParam)) setPref("libraryFacetPanel", { ...getPref("libraryFacetPanel"), open: true, tab: panelParam });
     const id = Number(trackParam);
     if (Number.isInteger(id) && id > 0) { setPref("libraryInspectorHidden", false); selectFromUser(id); }
+    if (isLibraryDrawerPart(drawerParam)) setDrawer(drawerParam);
     setParams(current => {
       const next = new URLSearchParams(current);
+      next.delete("tab");
+      next.delete("panel");
       next.delete("track");
+      next.delete("drawer");
       return next;
     }, { replace: true });
-  }, [trackParam, setParams, selectFromUser]);
+  }, [tabParam, panelParam, trackParam, drawerParam, setParams, selectFromUser]);
 
   // The open track, with its profile, for the command palette's «ενέργεια 4» when no deck plays (lib/openTrack.ts).
   useEffect(() => {
@@ -988,7 +987,17 @@ export default function Library() {
   const historyMenu = useMemo(() => mapMenu(trackMenu, (track: Track): TrackMenuSubject => ({ kind: "ref", id: track.id })), [trackMenu]);
 
   const chips = query.trim() ? parseQueryChips(query, facets) : [];
-  const toggleDrawer = (next: "tags" | "flow" | "sound") => setDrawer(current => (current === next ? null : next));
+  const toggleDrawer = (next: NonNullable<typeof drawer>) => setDrawer(current => (current === next ? null : next));
+  function togglePart(part: LibraryPartToggle) {
+    if (part === "set") toggleSplit();
+    else toggleDrawer(part);
+  }
+  const partButton = (part: LibraryDrawerPart) =>
+    pageRef.current?.querySelector<HTMLButtonElement>(`[data-library-part-toggle="${part}"]`) ?? null;
+  function closeStatusForTable() {
+    setDrawer(null);
+    partButton("status")?.focus({ preventScroll: true });
+  }
 
   /* «Ομαδοποίηση» stands in the table's header row, beside the column controls and apart from them (the owner,
      2026-12-04; in the toolbar's second row before): shown with them while the header row is hovered, and always, in
@@ -1253,9 +1262,7 @@ export default function Library() {
       <div ref={pageRef} className="@container relative h-full min-w-0 overflow-hidden">
       <div className={cn("flex h-full", wide ? "flex-row overflow-hidden" : "flex-col overflow-y-auto")}>
       <div ref={partRef} data-library-part className={cn("flex min-w-0 shrink-0 flex-col", wide && "min-h-0 flex-1", splitShown && "@container/library")}>
-        {/* Nothing stands over the table any more (the owner, 2026-12-04) but a notice that has something to say: the
-            search, the filters, the tools and the bulk editor float over the table (`floatLayer`, `bulkBar`), the count
-            is in the table's first column head, «Ομαδοποίηση» at the head row's end. */}
+        {/* Search, filters, tools and bulk edit float over the list. The count and «Ομαδοποίηση» are in its head. */}
         <div data-library-notices className="bg-cm-bg-2/40 px-3 py-2 empty:hidden [&>*:first-child]:mt-0">
           {error && <div className="mt-2 text-xs text-cm-rose">{error}</div>}
           {cut && <p role="note" data-list-cut className="mt-2 text-xs leading-5 text-cm-muted">{cutNotice(tracks.length, total, appliedQuery)}</p>}
@@ -1284,7 +1291,9 @@ export default function Library() {
         {/* The DJ profile's ten options are about 860 px wide: narrower, they wrap onto a second line rather than scroll
             out of sight (a hidden scrollbar left the last views unseen at common laptop widths). */}
         <div data-library-views className="flex shrink-0 items-center px-3 py-1.5">
-          <LibraryViewSwitch value={libView} profile={profile} onChange={showView} className="max-w-full flex-wrap gap-y-0.5" />
+          <LibraryViewSwitch value={libView} profile={profile} onChange={showView}
+            drawer={isLibraryDrawerPart(drawer) ? drawer : null} split={splitPref} onPartToggle={togglePart}
+            className="max-w-full flex-wrap gap-y-0.5" />
         </div>
         <div ref={tableBox} className="relative flex min-h-0 min-w-0 flex-1">
         {/* While a view shows, the table stays mounted (its scroll place and selection survive) but is out of sight,
@@ -1495,6 +1504,26 @@ export default function Library() {
           onDeck={(deck, id) => { api.getTrack(id).then(d => loadOnDeck(deck, d.track)).catch(() => toast.error("Το κομμάτι δεν φορτώθηκε")); }}
           onPlay={id => { api.getTrack(id).then(d => play(d.track)).catch(() => toast.error("Αδυναμία αναπαραγωγής")); }} />
       </LibraryDrawer>
+      {LIBRARY_PARTS.filter(part => part.kind === "drawer").map(({ id, word, icon }) => (
+        <LibraryDrawer
+          key={id}
+          open={drawer === id}
+          id={libraryPartDrawerId(id)}
+          title={word}
+          icon={icon}
+          width="min(420px, calc(100% - 24px))"
+          onClose={() => setDrawer(null)}
+          returnFocus={() => partButton(id)}
+          fallbackFocus={() => inspectorRef.current}
+        >
+          {drawer === id && (id === "status" ? (
+            <StatusPanel
+              onQuery={q => { queryFromView(q); closeStatusForTable(); }}
+              onDuplicates={() => { showView("duplicates"); closeStatusForTable(); }}
+            />
+          ) : <ContinuePanel />)}
+        </LibraryDrawer>
+      ))}
       </div>
       <Dialog open={nameDialog !== null} onOpenChange={open => { if (!open && !savingName) setNameDialog(null); }}>
         <DialogContent aria-describedby={undefined}>

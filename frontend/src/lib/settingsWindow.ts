@@ -5,10 +5,10 @@
  */
 import { createContext, useContext } from "react";
 
-/** The old page's route: a direct visit or bookmark opens the window over the Dashboard (SettingsRoute). */
+/** The old page's route: a direct visit or bookmark opens the window over the Library (SettingsRoute). */
 export const SETTINGS_PATH = "/settings";
 /** Where a direct visit to SETTINGS_PATH lands, under the window. */
-export const SETTINGS_FALLBACK_PATH = "/dashboard";
+export const SETTINGS_FALLBACK_PATH = "/library";
 
 const SETTINGS_EVENT = "cm:settings";
 /** The native menu's screens ask the page to route there (no full page load); see onNavigateRequest. */

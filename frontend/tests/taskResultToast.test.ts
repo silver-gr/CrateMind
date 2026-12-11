@@ -19,7 +19,7 @@ describe("toast lifetimes", () => {
       ["../src/components/AnalyzeBpmDialog.tsx", 2],
       ["../src/pages/Duplicates.tsx", 2],
       ["../src/pages/Artists.tsx", 2],
-      ["../src/pages/Dashboard.tsx", 2],
+      ["../src/components/MetadataImportSettings.tsx", 2],
     ] as const) {
       expect(read(file).match(/TASK_RESULT_TOAST,?\s*\)/g)?.length ?? 0, file).toBe(outcomes);
     }

@@ -37,7 +37,7 @@ export const QUALITY_MEANING: Record<QualityVerdict, string> = {
   unknown: "Δεν μετρήθηκε: πολύ λίγος ήχος ή σιωπή.",
 };
 
-/** The search the Dashboard's line opens: every verdict that asks for a better copy. */
+/** The search «Θέλουν προσοχή» opens for suspect files: every verdict that asks for a better copy. */
 export const QUALITY_SUSPECT_QUERY = "quality:suspect";
 
 export function qualityVerdict(track: Pick<Track, "quality">): QualityVerdict | null {

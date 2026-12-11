@@ -52,7 +52,7 @@ describe("what an empty page says", () => {
   });
 
   test("every page that can be empty asks the gate, and the Library table no longer says «Τρέξε scan»", () => {
-    for (const file of ["components/TrackTable.tsx", "pages/Dashboard.tsx", "pages/Artists.tsx", "pages/TaggingQueue.tsx", "pages/PhraseFinder.tsx",
+    for (const file of ["components/TrackTable.tsx", "pages/Artists.tsx", "pages/TaggingQueue.tsx", "pages/PhraseFinder.tsx",
       "pages/Duplicates.tsx", "pages/EnergyMaps.tsx", "pages/KeyHarmony.tsx", "pages/PlayHistory.tsx", "pages/Names.tsx"]) {
       expect([file, read(file).includes("<EmptyLibraryGate")]).toEqual([file, true]);
     }
@@ -64,16 +64,13 @@ describe("what an empty page says", () => {
     expect(read("pages/TaggingQueue.tsx")).toContain("queueTotal === 0 ? (");
   });
 
-  test("the Dashboard's tiles show «…» only while loading, and it reloads its counts when a scan ends", () => {
-    const page = read("pages/Dashboard.tsx");
-    expect(page).toContain('value: stats["tracks"] !== undefined ? total - untaggedCt : "…"');
-    expect(page).toContain('value: cratesLoaded ? crates.length : "…"');
-    expect(page).not.toContain('crates.length > 0 ? crates.length : "…"');
-    expect(page).toContain('{stats["tracks"] === 0 && <EmptyLibraryGate>{null}</EmptyLibraryGate>}');
+  test("the status drawer reloads empty counts when a scan ends", () => {
+    const page = read("components/library/StatusPanel.tsx");
     // Only a library that read empty reloads its counts at a scan's end; one with tracks keeps today's cost.
-    expect(page).toContain("readEmpty.current = stats[\"tracks\"] === 0;");
-    expect(page).toContain("if (analysisTick > 0 && readEmpty.current) load();");
-    expect(page).not.toContain("}, [load, analysisTick]);");
+    expect(page).toContain("readEmpty.current = stats.tracks === 0;");
+    expect(page).toContain("const onAnalysisFinished = () => { if (readEmpty.current) reload(); };");
+    expect(page).toContain("window.addEventListener(ANALYSIS_FINISHED, onAnalysisFinished)");
+    expect(page).toContain("window.removeEventListener(ANALYSIS_FINISHED, onAnalysisFinished)");
   });
 
   test("a page that shows the state keeps the last answer while it is read again; with no page it is forgotten", async () => {

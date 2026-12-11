@@ -33,7 +33,7 @@ describe("facet cache", () => {
   });
 
   test("a JSON backup import drops the cached vocabularies", () => {
-    const dashboard = readFileSync(new URL("../src/pages/Dashboard.tsx", import.meta.url), "utf8");
-    expect(/await api\.importBackup\(payload\);\s*notifyFacetsChanged\(\);/.test(dashboard)).toBe(true);
+    const settings = readFileSync(new URL("../src/components/MetadataImportSettings.tsx", import.meta.url), "utf8");
+    expect(/await api\.importBackup\(payload\);\s*notifyFacetsChanged\(\);/.test(settings)).toBe(true);
   });
 });

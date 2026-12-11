@@ -205,6 +205,12 @@ describe("targets", () => {
       if (djOnlyView || djOnlyRoute) expect(byId.get(id)?.profile, `${id}: ${target.path} ${target.view ?? ""}`).toBe("dj");
     }
   });
+
+  test("the two former Dashboard tips are relevant on the Library landing route", () => {
+    expect(byId.get("palette")?.where?.path).toBe("/library");
+    expect(byId.get("mirror")?.where?.path).toBe("/library");
+    expect(TOUR_TIPS.some(tip => tip.where?.path === "/dashboard")).toBe(false);
+  });
 });
 
 describe("relevance rules", () => {

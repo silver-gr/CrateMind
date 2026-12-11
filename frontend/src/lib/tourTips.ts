@@ -101,7 +101,7 @@ export const TOUR_TIPS: readonly TourTip[] = [
     id: "palette", group: "library",
     title: "Παλέτα: κομμάτια και εντολές",
     body: "Το ⌘K (Ctrl+K) βρίσκει πλέον και κομμάτια: Enter τα ανοίγει, ⌥1 / ⌥2 (Alt+1 / Alt+2) τα φορτώνει στα decks, Tab δείχνει τι άλλο γίνεται. Δέχεται και εντολές όπως «sync A», «loop B» ή «επόμενο από το set».",
-    ambient: true, where: { path: "/dashboard" },
+    ambient: true, where: { path: "/library" },
     anchor: { selector: '[data-tour="palette"]', file: "components/layout/NavBar.tsx", text: 'data-tour="palette"' },
     needsAnchor: false,
     show: { kind: "stay" },
@@ -156,7 +156,7 @@ export const TOUR_TIPS: readonly TourTip[] = [
     id: "mirror", group: "gig", desktop: true,
     title: "Αντίγραφο μουσικής",
     body: "Μονόδρομο αντίγραφο των φακέλων μουσικής σε άλλον δίσκο: αντιγράφει ό,τι είναι νέο ή άλλαξε, και η «Επαλήθευση» συγκρίνει μετά κάθε αρχείο με το πρωτότυπο. Από το αντίγραφο δεν σβήνεται ποτέ τίποτα.",
-    ambient: true, where: { path: "/dashboard" },
+    ambient: true, where: { path: "/library" },
     ...toSettings("mirror"),
   },
 

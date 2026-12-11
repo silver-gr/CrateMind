@@ -81,7 +81,7 @@ export interface Prefs {
   scanFingerprint: boolean; // Settings › «Σάρωση» › «Fingerprint στα νέα tracks»: a scan fingerprints the tracks it adds (sent as fingerprint_new)
   hasSoundCloud: boolean; // a list once held a track with SoundCloud numbers: only then are the SC columns and the inspector line offered
   libraryToolbarTab: LibraryToolbarTab | null; // Library: «Έτοιμα φίλτρα» open as a floating bar ("presets"), null = closed
-  mainCrateId: number | null; // the dashboard hero's «Κύριο crate» (a saved search id); null shows «Bangers»
+  mainCrateId: number | null; // the «Κύριο crate» marked in the Library (a saved search id)
   recentDeckLoads: { id: number; deck: "A" | "B"; at: number }[]; // dashboard «Φορτώθηκαν πρόσφατα», newest first (deckHistory.ts)
   fxRack: FxRackPrefs | null; // deck FX rack (fxRack.ts); null until first saved, which means the first-run defaults
   masterHostPlugin: string | null; // the VST3 plugin path of the master slot at the last start that succeeded (desktop, macOS)

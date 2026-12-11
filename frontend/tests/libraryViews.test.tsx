@@ -81,22 +81,37 @@ test("a search with limit: is named, so the views can say a click may show more 
 });
 
 test("the switcher is a ChoiceSwitch: «Tracks», then the profile's views, each named in full", () => {
-  const html = renderToStaticMarkup(<LibraryViewSwitch value="key" profile="dj" onChange={() => {}} />);
+  const noPartsOpen = { drawer: null, split: false, onPartToggle: () => {} };
+  const html = renderToStaticMarkup(<LibraryViewSwitch value="key" profile="dj" onChange={() => {}} {...noPartsOpen} />);
+  const views = html.split('<div role="group" aria-label="Πάνελ συλλογής"')[0];
   expect(html).toContain('data-slot="choice-switch"');
   expect(html).toContain('aria-label="Προβολή συλλογής"');
-  expect(html.match(/<button/g)).toHaveLength(10);
-  expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
+  expect(views.match(/<button/g)).toHaveLength(10);
+  expect(views.match(/aria-pressed="true"/g)).toHaveLength(1);
   // The caption is what shows; the full name is the option's accessible name, with no tooltip (as the nav bar's captions).
   expect(html).not.toContain("title=");
   expect(html).toContain('<span aria-hidden="true">Δομή</span><span class="sr-only">Δομή και φράσεις</span>');
   expect(html.indexOf("Tracks")).toBeLessThan(html.indexOf("Ενέργεια"));
-  const therapy = renderToStaticMarkup(<LibraryViewSwitch value="table" profile="therapy" onChange={() => {}} />);
-  expect(therapy.match(/<button/g)).toHaveLength(7);
+  const therapy = renderToStaticMarkup(<LibraryViewSwitch value="table" profile="therapy" onChange={() => {}} {...noPartsOpen} />);
+  expect(therapy.split('<div role="group" aria-label="Πάνελ συλλογής"')[0].match(/<button/g)).toHaveLength(7);
   expect(therapy).toContain('<span aria-hidden="true">Συναίσθημα</span><span class="sr-only">Χάρτης συναισθήματος</span>');
   expect(therapy).not.toContain("Δομή και φράσεις");
   const source = read("../src/components/library/LibraryViewSwitch.tsx");
   expect(source).toContain("<ChoiceSwitch ");
-  expect(source).not.toContain("<button");
+  expect(source.indexOf("<button")).toBeGreaterThan(source.indexOf("data-library-parts"));
+});
+
+test("the parts are independent toggles beside the views in both profiles", () => {
+  for (const profile of ["dj", "therapy"] as const) {
+    const html = renderToStaticMarkup(<LibraryViewSwitch value="energy" profile={profile} onChange={() => {}}
+      drawer="continue" split={true} onPartToggle={() => {}} />);
+    const parts = html.slice(html.indexOf("data-library-parts"));
+    expect(parts.match(/<button/g)).toHaveLength(3);
+    expect(parts).toContain('data-library-part-toggle="status" aria-label="Κατάσταση συλλογής" aria-pressed="false"');
+    expect(parts).toContain('data-library-part-toggle="continue" aria-label="Συνέχεια: πρόσφατα φορτωμένα και παιγμένα" aria-pressed="true"');
+    expect(parts).toContain('data-library-part-toggle="set" aria-label="Ενεργό set δίπλα στα Αρχεία" aria-pressed="true"');
+    expect(parts).not.toContain("Αξιολόγηση");
+  }
 });
 
 test("a view's head: title, count, subtitle and actions, inset as the views' bodies", () => {
@@ -127,8 +142,9 @@ test("the Library hosts the views: params kept, the table kept mounted and inert
   // No setParams call replaces the whole address: every one edits a copy of the present params.
   expect(library).not.toMatch(/setParams\(\s*\w+\s*\?\s*\{/);
   expect(library).not.toContain("setParams({");
-  // ?tab, ?panel, ?track (Set Builder's «Προετοιμασία gig…» and the palette), a search and the view switcher.
-  expect(library.match(/const next = new URLSearchParams\(current\);/g)).toHaveLength(5);
+  // The one-time links share one edit to the current address. Search and view changes edit it independently.
+  expect(library.match(/const next = new URLSearchParams\(current\);/g)).toHaveLength(3);
+  expect(library).toMatch(/if \(isLibraryDrawerPart\(drawerParam\)\) setDrawer\(drawerParam\);[\s\S]*?next\.delete\("tab"\);\s*next\.delete\("panel"\);\s*next\.delete\("track"\);\s*next\.delete\("drawer"\);\s*return next;\s*\}, \{ replace: true \}\);/);
   // A search keeps a view that reads it; from one that ignores it, and from a view's own link, the table comes back.
   expect(library).toContain("const runQuery = (q: string) => setParams(searchParams(q, viewUsesQuery));");
   expect(library).toContain("const queryFromView = useCallback((q: string) => setParams(searchParams(q, false)), [setParams, searchParams]);");
@@ -145,7 +161,7 @@ test("the Library hosts the views: params kept, the table kept mounted and inert
   expect(library.indexOf("<LibraryViewSwitch value={libView} profile={profile} onChange={showView}")).toBeGreaterThan(column);
   // Ten options do not fit a laptop's table column: they wrap onto a second line, never scroll out of sight.
   expect(library).toContain('<div data-library-views className="flex shrink-0 items-center px-3 py-1.5">');
-  expect(library).toContain('onChange={showView} className="max-w-full flex-wrap gap-y-0.5" />');
+  expect(library).toMatch(/<LibraryViewSwitch value=\{libView\} profile=\{profile\} onChange=\{showView\}\s+drawer=\{isLibraryDrawerPart\(drawer\) \? drawer : null\} split=\{splitPref\} onPartToggle=\{togglePart\}\s+className="max-w-full flex-wrap gap-y-0\.5" \/>/);
   // The table stays mounted while a view shows: invisible, inert, out of the flow.
   expect(library).toContain('<div className={cn("min-h-0 min-w-0 flex-1", inView && "invisible absolute inset-0", splitShown && !inView && BROWSE_FOCUS_CLASS)} inert={inView} aria-hidden={inView || undefined} data-library-table {...browse.bind}>');
   expect(library).not.toMatch(/\{!inView && \(?\s*<div[^>]*data-library-table/);

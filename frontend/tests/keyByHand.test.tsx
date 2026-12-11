@@ -105,8 +105,8 @@ describe("a key picked by hand: every view of the track follows", () => {
     expect(patchQueueRow([track(1, OTHER)], 1, { key_manual: "5A" }).map(row => shownKey(row))).toEqual(["5A"]);
   });
 
-  test("the decks, the Dashboard, the Library and the two history lists apply the event's fields whole", () => {
-    for (const file of ["lib/player.tsx", "pages/Dashboard.tsx", "pages/Library.tsx", "lib/libraryListCache.ts", "lib/playHistory.ts"]) {
+  test("the decks, the continue drawer, the Library and the two history lists apply the event's fields whole", () => {
+    for (const file of ["lib/player.tsx", "components/library/ContinuePanel.tsx", "pages/Library.tsx", "lib/libraryListCache.ts", "lib/playHistory.ts"]) {
       expect([file, source(file).includes("applyBpmFields(")]).toEqual([file, true]);
     }
     expect(source("pages/TaggingQueue.tsx")).toContain("patchQueueRow(rows, detail.trackId, detail.fields)");

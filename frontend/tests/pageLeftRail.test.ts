@@ -53,7 +53,7 @@ describe("a page's left panel as the main sidebar", () => {
 
   test("only the Library has a left panel; other pages show no left column in the floating state", () => {
     expect(library.match(/<PageLeftRail\b/g)).toHaveLength(1);
-    for (const page of ["../src/pages/SetBuilder.tsx", "../src/pages/TaggingQueue.tsx", "../src/pages/Glossary.tsx", "../src/pages/Dashboard.tsx", "../src/pages/Settings.tsx"]) {
+    for (const page of ["../src/pages/SetBuilder.tsx", "../src/pages/TaggingQueue.tsx", "../src/pages/Glossary.tsx", "../src/pages/Settings.tsx"]) {
       expect(read(page)).not.toContain("PageLeftRail");
     }
   });

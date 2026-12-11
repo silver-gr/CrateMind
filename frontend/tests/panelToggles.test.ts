@@ -126,7 +126,7 @@ describe("a page tells the top bar which side panels it has", () => {
     expect(sides("../src/pages/Library.tsx")).toEqual(["left", "right"]);
     expect(sides("../src/pages/SetBuilder.tsx")).toEqual(["right"]);   // its candidates panel left on 2026-12-10
     expect(sides("../src/pages/TaggingQueue.tsx")).toEqual(["right"]);
-    for (const page of ["../src/pages/Dashboard.tsx", "../src/pages/Glossary.tsx", "../src/pages/Settings.tsx"]) expect(sides(page)).toEqual([]);
+    for (const page of ["../src/pages/Glossary.tsx", "../src/pages/Settings.tsx"]) expect(sides(page)).toEqual([]);
   });
   test("a hidden panel takes no room: no folded strip is left, and its content stays mounted", () => {
     const sets = read("../src/pages/SetBuilder.tsx");

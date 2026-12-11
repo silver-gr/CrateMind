@@ -9,13 +9,13 @@ import { type Theme, useTheme } from "../../lib/theme";
  * + border-glow only; tilt/particles/magnetism/aspect dropped). A cursor-following
  * glow sweeps the grid and lights each `.bento-card`'s border by proximity.
  * Themed to cm-cyan through the token (no copied hex); suppressed under reduced-motion.
- * The border-glow CSS lives in styles/dashboard.css (`.bento-section[data-glow]`).
+ * The border-glow CSS lives in styles/bento.css (`.bento-section[data-glow]`).
  *
  * Children must be `.bento-card` tiles (give them `rounded-2xl` so the glow ring
  * matches their corners). Wrap the existing grid; pass the grid classes as `className`.
  */
 const EASE = "cubic-bezier(0.215, 0.61, 0.355, 1)";
-const RADIUS = 320; // keep in sync with --glow-radius in styles/dashboard.css
+const RADIUS = 320; // keep in sync with --glow-radius in styles/bento.css
 /** cm-cyan at an alpha, resolved from the live token so it follows the theme. */
 const cyan = (alpha: number) => `oklch(from var(--cm-cyan) l c h / ${alpha})`;
 

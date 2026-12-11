@@ -24,6 +24,7 @@ describe("playing deck electric edge", () => {
   });
 
   test("toggling active only starts or stops the loop; setup never depends on it", () => {
+    expect(read("../src/components/DeckElectricEdge.tsx")).toMatch(/maxFps=\{30\}/);
     const border = read("../src/components/ElectricBorder.tsx");
     expect(border).toContain("}, [color, speed, chaos, borderRadius, lineWidth, octaves, sampleSpacing, maxFps, octavedNoise, getRoundedRectPoint]);");
     expect(border).toContain("if (animationRef.current || !visible || !activeRef.current) return;");

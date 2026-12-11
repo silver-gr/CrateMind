@@ -93,10 +93,10 @@ describe("what the bar draws", () => {
     expect(readFileSync(new URL("../src/components/layout/NavBar.tsx", import.meta.url), "utf8")).toContain('bottom: "items-end justify-center pb-[5px]"');
     expect(NAV_BAR_BOTTOM_LIFT).toBe(72);
     expect(readFileSync(new URL("../src/lib/navBar.ts", import.meta.url), "utf8")).toContain('export const NAV_BAR_BOTTOM_CLEARANCE = "4.5rem";');
-    // The horizontal bar alone starts with the small logo, a link to the Dashboard that is no tab stop.
+    // The horizontal bar alone starts with the small logo, a link to the Library that is no tab stop.
     const barSource = readFileSync(new URL("../src/components/layout/NavBar.tsx", import.meta.url), "utf8");
     expect(barSource).toContain('{!vertical && logo && (');
-    expect(barSource).toContain('<NavLink to="/dashboard" tabIndex={-1} aria-hidden="true" data-nav-logo className="block h-8 w-9 shrink-0">{logo}</NavLink>');
+    expect(barSource).toContain('<NavLink to="/library" tabIndex={-1} aria-hidden="true" data-nav-logo className="block h-8 w-9 shrink-0">{logo}</NavLink>');
     expect(readFileSync(new URL("../src/components/layout/Sidebar.tsx", import.meta.url), "utf8")).toContain("logo={<BrandMark />}");
   });
   test("the page you are on is the only current item", () => {

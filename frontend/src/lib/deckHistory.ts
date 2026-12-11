@@ -1,6 +1,7 @@
 import { errorStatus } from "./labels";
 import { noteSessionLoad } from "./nextUp";
 import { getPref, setPref } from "./prefs";
+import type { Track } from "./types";
 
 /** One deck load, kept per device in the prefs blob (`recentDeckLoads`). */
 export interface DeckLoad {
@@ -43,4 +44,23 @@ export function collectDeckTracks<T extends { id: number }>(
     else if (errorStatus(r.reason) !== 404) failed = true;
   }
   return { found, failed };
+}
+
+/**
+ * Tracks played in the last 30 days (search.py: `played_recently`). Fetched unbounded:
+ * the server lists by artist/title, so a capped page could miss the newest plays.
+ */
+export const RECENT_PLAYS_QUERY = "played_recently:30";
+
+function playedAt(t: Track): number {
+  const ms = t.last_played_at ? Date.parse(t.last_played_at) : NaN;
+  return Number.isNaN(ms) ? 0 : ms;
+}
+
+/** The most recently played tracks first; tracks never played are dropped. */
+export function recentPlays(tracks: Track[], limit = 8): Track[] {
+  return tracks
+    .filter((t) => t.last_played_at)
+    .sort((a, b) => playedAt(b) - playedAt(a))
+    .slice(0, limit);
 }

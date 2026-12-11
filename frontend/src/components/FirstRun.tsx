@@ -146,7 +146,7 @@ export function ChooseFolder() {
       {restarting && <p role="status" className="text-sm text-cm-cyan">Το CrateMind ξανανοίγει με τον φάκελό σου…</p>}
       <Actions>
         <p className="mr-auto max-w-xs text-xs leading-relaxed text-cm-faint">
-          Με το «Αργότερα» το βρίσκεις ξανά από τον Πίνακα και τα Αρχεία, όσο η συλλογή σου είναι άδεια.
+          Με το «Αργότερα» το βρίσκεις ξανά από τα Αρχεία, όσο η συλλογή σου είναι άδεια.
         </p>
         <Button variant="ghost" size="sm" disabled={off} onClick={() => closeFirstRun(true)}>Αργότερα</Button>
         <Button size="sm" disabled={!config || picked.length === 0 || off} onClick={() => void begin()}>Έναρξη σάρωσης</Button>

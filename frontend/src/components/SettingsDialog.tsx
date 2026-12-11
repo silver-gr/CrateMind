@@ -152,7 +152,7 @@ export default function SettingsDialog() {
 
 /**
  * The old page's route: a direct visit, a bookmark or an old link opens the window on its `?section=` (old ids
- * included) over the Dashboard, so the address bar never stays on a route that draws nothing.
+ * included) over the Library, so the address bar never stays on a route that draws nothing.
  */
 export function SettingsRoute() {
   const [params] = useSearchParams();

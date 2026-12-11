@@ -19,7 +19,7 @@ Two things are worth knowing from the start:
    - «Αργά / downtempo (70–125)» (Slow / downtempo): downtempo, chill out, hip-hop, reggae.
 4. Press «Έναρξη σάρωσης» (Start scan). The app closes for a few seconds and reopens with your folder, and the scan starts by itself.
 
-With «Αργότερα» (Later) this screen closes; you can find it again from «Πίνακας» (Dashboard) and «Αρχεία» (Files) for as long as your collection is empty. You add more folders in Settings › «Συλλογή» (Collection) › «Φάκελοι μουσικής» (Music folders) › «Προσθήκη φακέλου» (Add folder).
+With «Αργότερα» (Later) this screen closes; you can find it again from «Αρχεία» (Library) for as long as your collection is empty. You add more folders in Settings › «Συλλογή» (Collection) › «Φάκελοι μουσικής» (Music folders) › «Προσθήκη φακέλου» (Add folder).
 
 ## 2. Scan and analysis
 
@@ -40,7 +40,7 @@ Later on:
 
 ## 3. Files («Αρχεία»)
 
-«Αρχεία» is the list of your whole collection.
+«Αρχεία» (Library) opens at startup and shows your whole collection.
 
 - **One click** on a track opens it in the «Track» tab on the right. With Cmd + click (Ctrl + click on Windows) you select several, with Shift + click a range; a bar for bulk changes then appears. J and K go to the next and the previous track.
 - **Right-click** on a track opens its menu: «Αναπαραγωγή» (Play), «Φόρτωση στο Deck A» / «Φόρτωση στο Deck B» (Load to Deck A / Load to Deck B), «Προσθήκη σε set» (Add to set), «BPM», «Εμφάνιση στον φάκελο» (Show in folder), «Αφαίρεση από τη συλλογή…» and more. Sets, crates, decks and pads have right-click menus too.
@@ -55,6 +55,8 @@ Later on:
   - «Διπλότυπα» (Duplicates): groups with the same track twice, with a suggestion of which one to keep. Nothing is deleted by itself.
 
   The «Ενέργεια», «Αρμονία», «Κενά» and «Δομή» views count what the search shows; a click on a band, a key or a cell returns to the list with those tracks.
+
+- **Beside the views:** «Κατάσταση» (Status) shows collection counts and what needs attention. Click a count to see the matching tracks. «Συνέχεια» (Continue) shows recent deck loads and tracks marked played in the last 30 days. Use «A» or «B» to load a track to that deck. «Sets» opens the active set beside the list.
 
 ## 4. Rating
 
@@ -131,7 +133,7 @@ With a single deck, recording does not start while the track plays «εκτός 
 - **Automatic:** every day you open the app, it keeps a copy of its collection (ratings, cues, sets, history), and always one before a database upgrade. It keeps the last three; you change that, from 1 to 7, in Settings › «Σύστημα» › «Αντίγραφα ασφαλείας» (Backups) › «Αντίγραφα ασφαλείας που κρατιούνται» (Backups kept). The change takes effect the next time you open the app.
 - **Restore:** Settings › «Σύστημα» › «Αντίγραφα ασφαλείας» lists the copies with their date and number of tracks. «Επαναφορά…» (Restore…) brings the collection back to how it was then. It first keeps a copy of the present one, then the app closes and reopens. It cannot be done while a scan, an analysis or a recording is running.
 - **On another computer:** «Μεταφορά πλήρους συλλογής» (Transfer full collection; Settings › «Σύστημα») makes a file that opens in another CrateMind installation. The audio files are moved separately.
-- «Εξαγωγή metadata (JSON)» (Export metadata) **is not** a backup: it has no cues, downbeats, beatgrids or crates.
+- «Εξαγωγή metadata (JSON)» (Export metadata) **is not** a backup: it has no cues, downbeats, beatgrids or crates. Where available, «Εισαγωγή metadata από JSON» (Import metadata from JSON) is next to the export in Settings › «Σύστημα» (System) › «Αντίγραφα ασφαλείας».
 - **Your music is not inside the backups.** For the audio files you need your own copy, on another drive.
 
 ## 9. When something goes wrong

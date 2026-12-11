@@ -37,7 +37,7 @@ test("things that are merely on carry no resting glow", () => {
   expect(renderToStaticMarkup(<StatusBadge status="weapon" />)).not.toMatch(/glow-|shadow-\[/);
   expect(src("components/ui/switch.tsx")).not.toContain("data-[state=checked]:shadow-");
   expect(src("pages/Library.tsx")).not.toContain("glow-chartreuse");
-  expect(src("pages/Dashboard.tsx")).not.toContain("glow-chartreuse");
+  expect(src("components/library/StatusPanel.tsx")).not.toContain("glow-chartreuse");
   // The «Q» button and Set Builder's play button on hover; a playing row keeps its glow (a live state).
   expect(src("components/DeckDock.tsx")).not.toMatch(/text-cm-cyan shadow-\[/);
   expect(src("components/SetTimeline.tsx")).not.toContain("hover:shadow-[");

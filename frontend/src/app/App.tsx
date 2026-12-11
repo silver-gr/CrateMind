@@ -16,7 +16,6 @@ const Recovery = lazy(() => import("../pages/Recovery"));
 const Collections = lazy(() => import("../pages/Collections"));
 const CanonicalMetadata = lazy(() => import("../pages/CanonicalMetadata"));
 const UnifiedLibrary = lazy(() => import("../pages/UnifiedLibrary"));
-const Dashboard = lazy(() => import("../pages/Dashboard"));
 const Library = lazy(() => import("../pages/Library"));
 const SetBuilder = lazy(() => import("../pages/SetBuilder"));
 const TaggingQueue = lazy(() => import("../pages/TaggingQueue"));
@@ -49,8 +48,8 @@ function AppContent() {
       {!profileChosen ? <ProfileChooser /> : firstRun ? <FirstRun /> : <PageTransition key={`${profile}:${location.pathname}`}>
         <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Φόρτωση...</div>}>
           {canAccessRoute(capabilities, location.pathname, profile) ? <Routes location={location}>
-            <Route path="/" element={<Navigate to="/dashboard" replace />} />
-            <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/" element={<Navigate to="/library" replace />} />
+            <Route path="/dashboard" element={<Navigate to="/library?drawer=status" replace />} />
             <Route path="/provenance" element={<CollectionProvenance />} />
             <Route path="/recovery" element={<Recovery />} />
             <Route path="/collections" element={<Collections />} />

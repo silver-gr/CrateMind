@@ -159,7 +159,7 @@ describe("the event the pages follow", () => {
     expect(blankList()?.rows.map(row => row.id)).toEqual([1, 3]);
   });
 
-  test("the Library, its cache, the Set Builder and the Dashboard listen", () => {
+  test("the Library, its cache, the Set Builder and the status drawer listen", () => {
     expect(source("lib/libraryListCache.ts")).toContain("target.addEventListener(TRACKS_REMOVED, onRemoved)");
     const library = source("pages/Library.tsx");
     expect(library).toContain("window.addEventListener(TRACKS_REMOVED, onTracksRemoved)");
@@ -168,7 +168,7 @@ describe("the event the pages follow", () => {
     for (const call of ["setTracks(", "setSelectedIds(", "setSelected(null)", "bumpMembership()", "refreshSets()", "void load("]) expect(handler).toContain(call);
     // Set Builder's open set reads through the hook it shares with the Library's set column.
     expect(source("lib/useSetEditor.ts")).toContain("window.addEventListener(TRACKS_REMOVED, onTracksRemoved)");
-    expect(source("pages/Dashboard.tsx")).toContain("window.addEventListener(TRACKS_REMOVED, reload)");
+    expect(source("components/library/StatusPanel.tsx")).toContain("window.addEventListener(TRACKS_REMOVED, reload)");
     // The one flow announces it, and the facet counts with it.
     const hook = source("lib/useLibraryRemoval.tsx");
     expect(hook).toContain("announceTracksRemoved(done.track_ids, done.set_ids)");
