@@ -62,6 +62,10 @@ describe('settings sections', () => {
     expect(ids('ΚΥΜΑΤΟΜΟΡΦΕΣ')).toContain('appearance');
   });
 
+  test('finds the release history under System', () => {
+    expect(ids('ιστορικο εκδοσεων')).toEqual(['system']);
+  });
+
   test('every word must match', () => {
     expect(ids('beatgrid djay')).toEqual(['analysis']);
     expect(ids('beatgrid maximizer')).toEqual([]);

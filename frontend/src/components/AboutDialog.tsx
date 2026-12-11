@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { Link, useLocation, useNavigationType } from "react-router-dom";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { useReducedMotionConfig } from "motion/react";
 import { Dialog, DialogOverlay, DialogPortal, DIALOG_CLOSE_CLASS } from "./ui/dialog";
 import { AnimatedNumber } from "./ui/AnimatedNumber";
 import { BrandMark } from "./layout/Sidebar";
 import { api } from "../lib/api";
-import { APP_COMMIT, APP_VERSION, onAboutRequest, REPOSITORY, runtimeLabel } from "../lib/appInfo";
+import { APP_COMMIT, APP_VERSION, CHANGELOG_PATH, CHANGELOG_TITLE, onAboutRequest, REPOSITORY, runtimeLabel } from "../lib/appInfo";
 import { MAXIMIZER_BUILT } from "../lib/audio/maximizer";
 import { isDesktopRuntime, LOGS_HELP, openLogsFolder } from "../lib/desktopRuntime";
 import { toast } from "sonner";
@@ -15,11 +16,11 @@ import { Activity, ArrowUpRight, Boxes, KeyRound, Layers, ShieldCheck, SlidersHo
 
 const LINKS = [
   { label: "Πηγαίος κώδικας", href: REPOSITORY },
-  { label: "Τι νέο υπάρχει", href: `${REPOSITORY}/releases` },
   { label: "Άδεια GPL-3.0", href: `${REPOSITORY}/blob/main/LICENSE` },
   // README «Άδεια»: where the licences of third-party packages and tools are kept.
   { label: "Άδειες τρίτων", href: `${REPOSITORY}#%CE%AC%CE%B4%CE%B5%CE%B9%CE%B1` },
 ];
+const FOOTER_LINK_CLASS = "group/link inline-flex items-center gap-0.5 rounded-sm text-xs font-medium text-cm-muted transition-colors duration-150 hover:text-cm-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cm-cyan";
 
 /** CrateMind's own engines (backend/app/services, lib/fxRack); the tone is the icon tile's accent. */
 const ENGINES: { icon: typeof Activity; tone: string; title: string; text: string }[] = [
@@ -198,7 +199,7 @@ function ExternalLink({ href, children }: { href: string; children: ReactNode })
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="group/link inline-flex items-center gap-0.5 rounded-sm text-xs font-medium text-cm-muted transition-colors duration-150 hover:text-cm-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cm-cyan"
+      className={FOOTER_LINK_CLASS}
     >
       {children}
       <ArrowUpRight aria-hidden="true" className="size-3.5 opacity-60 transition-[opacity,translate] duration-150 group-hover/link:-translate-y-px group-hover/link:translate-x-px group-hover/link:opacity-100 motion-reduce:transition-none" />
@@ -322,6 +323,7 @@ function AboutBody() {
 
       <footer className="cm-about-rise shrink-0 space-y-2 border-t border-cm-border bg-cm-bg/25 px-(--about-pad) pb-3.5 pt-3" style={rise(4)}>
         <nav aria-label="Σύνδεσμοι" className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
+          <Link to={CHANGELOG_PATH} replace={false} className={FOOTER_LINK_CLASS}>{CHANGELOG_TITLE}</Link>
           {LINKS.map(link => <ExternalLink key={link.href} href={link.href}>{link.label}</ExternalLink>)}
           {isDesktopRuntime() && (
             <Tip text={LOGS_HELP}>
@@ -349,6 +351,16 @@ export default function AboutDialog() {
   const [open, setOpen] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
   useEffect(() => onAboutRequest(() => setOpen(true)), []);
+
+  // Follow the same navigation as Settings, so both windows close when About opens a page over Settings.
+  const { key } = useLocation();
+  const navigationType = useNavigationType();
+  const seenKey = useRef(key);
+  useEffect(() => {
+    if (seenKey.current === key) return;
+    seenKey.current = key;
+    if (navigationType !== "REPLACE") setOpen(false);
+  }, [key, navigationType]);
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>

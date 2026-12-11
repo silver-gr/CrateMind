@@ -19,7 +19,7 @@ import { hasProviderWorkflows, useCapabilities } from "../lib/capabilities";
 import { isDesktopRuntime, LOGS_HELP, openLogsFolder } from "../lib/desktopRuntime";
 import { announceExport } from "../lib/exportDone";
 import { ExportFolderSettings } from "../components/ExportFolderSettings";
-import { APP_VERSION, openAbout } from "../lib/appInfo";
+import { APP_VERSION, CHANGELOG_PATH, CHANGELOG_TITLE, openAbout } from "../lib/appInfo";
 import { openFirstSteps } from "../lib/firstSteps";
 import { HINTS_HELP, HINTS_LABEL, openWhatsNew, updateTourState, useTourState, WHATS_NEW_TITLE } from "../lib/tour";
 import { api } from "../lib/api";
@@ -979,6 +979,11 @@ export default function Settings() {
                 help={`${APP_VERSION ? `Έκδοση ${APP_VERSION}. ` : ""}Συντελεστές, άδεια και σύνδεσμοι.`}
               >
                 <Button variant="outline" size="sm" onClick={openAbout}>Άνοιγμα</Button>
+              </SettingRow>
+              <SettingRow label={CHANGELOG_TITLE}>
+                <Button asChild variant="outline" size="sm">
+                  <Link to={CHANGELOG_PATH} replace={false} aria-label="Άνοιγμα ιστορικού εκδόσεων">Άνοιγμα</Link>
+                </Button>
               </SettingRow>
               <SettingRow label="Πρώτα βήματα" help="Ο οδηγός της εφαρμογής: από τον πρώτο φάκελο ως το πρώτο set, την εγγραφή και τα αντίγραφα ασφαλείας.">
                 <Button variant="outline" size="sm" onClick={openFirstSteps}>Άνοιγμα</Button>
