@@ -8,6 +8,10 @@ CrateMind was at 0.x while the desktop app was a preview; from 1.0 on, `docs/COM
 
 ## [Unreleased]
 
+### Added
+
+- **«ProjectM» as a background** — the MilkDrop presets of «Οπτικά», faint behind the whole app and moved by the music. Pick it under «Επιλογή φόντου» in the title bar or in Settings › «Εμφάνιση». The popup's switch «Μόνο όταν παίζει μουσική» (off by default) shows it only while a deck plays; a few seconds after the last track it fades to Quiet Void.
+
 ### Fixed
 
 - **A music-folder change no longer ends a recording** — adding, mapping or switching a music folder in Settings › «Συλλογή» restarts CrateMind's service, and it did so in the middle of a set recording: the file was closed there and the decks stopped. It is now refused with the reason while a set records, a YouTube video is made, a set or your music is being copied, or MilkDrop presets download, and the decks play on. The same goes for applying a library from another device («Μεταφορά πλήρους συλλογής»).

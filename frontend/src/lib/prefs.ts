@@ -49,6 +49,7 @@ export interface Prefs {
   maximizerCeilingDb: number; // its sample-peak ceiling, dB, -3..0
   recordingFormat: RecordingFormatPref; // set recordings: WAV, or AAC written live
   background: BackgroundId;
+  backgroundOnlyPlaying: boolean; // «Μόνο όταν παίζει μουσική»: the ProjectM background shows only while a deck plays, else Quiet Void (lib/backgroundMusic.ts)
   waveformZoomBars: number; // deck scroll-waveform zoom, 2..32 bars
   waveformPalette: "theme" | "frequency"; // "theme" = «CrateMind» (lib/wavePalette.ts), "frequency" = «djay»; lanes, overviews, transition editor
   waveformStrongGrid: boolean; // deck scroll-waveform «Έντονο beatgrid»: bolder beat/bar lines than the subtle default
@@ -148,6 +149,7 @@ export const DEFAULT_PREFS: Prefs = {
   maximizerCeilingDb: -1,
   recordingFormat: "wav",
   background: "quiet",
+  backgroundOnlyPlaying: false,
   waveformZoomBars: 8,
   waveformPalette: "theme",
   waveformStrongGrid: false,
