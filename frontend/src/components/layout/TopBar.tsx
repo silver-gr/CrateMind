@@ -404,7 +404,7 @@ export function UpdateChip({ state, windows = false, job = false }: { state: Upd
       {ready && (
         <Tip side="bottom" text={text.install ?? INSTALL_NOW}>
           <button type="button" aria-label={text.install} onClick={() => { void installNow(); }} data-update-install
-            className={cn(barChip, "h-[26px] border-primary bg-primary text-primary-foreground hover:bg-primary/90 dark:border-primary focus-visible:outline-offset-2 focus-visible:outline-cm-text")}>
+            className={cn(barChip, "h-[23px] border-primary bg-primary text-primary-foreground hover:bg-primary/90 dark:border-primary focus-visible:outline-offset-2 focus-visible:outline-cm-text")}>
             <RefreshCw aria-hidden className="size-4" />
             <span className={cn("whitespace-nowrap", tiers.full)}>{INSTALL_NOW}</span>
             <span className={cn("whitespace-nowrap font-mono tabular-nums", tiers.short)}>{text.short}</span>

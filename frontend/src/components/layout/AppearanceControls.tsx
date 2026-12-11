@@ -12,7 +12,7 @@ import { cn } from "../../lib/cn";
 import { PlaybackOptions } from "../PlaybackOptions";
 import { LAMP, LIM_NOTE, METER_NOTE, MasterMeterBar } from "../MasterMeter";
 import { MaximizerControls, MaximizerReductionBar } from "../MaximizerControls";
-import { BAR_CHIP_SHORT, barChip } from "../RecordingControls";
+import { barChip } from "../RecordingControls";
 import { GlossaryLink } from "../GlossaryLink";
 import BackgroundPicker from "../backgrounds/BackgroundPicker";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
@@ -87,7 +87,7 @@ export function LoudnessBarButton({ outside }: { outside: boolean }) {
       <Tip side="bottom" text={tip} off={open}>
       <PopoverTrigger asChild>
         <button type="button" aria-label={`Ένταση ακρόασης · ${label}`} data-loudness-button
-          className={cn(barChip, BAR_CHIP_SHORT, "group/vol cursor-pointer gap-[10px] bg-cm-contrast/5 px-[7px] hover:border-cm-cyan/50 hover:bg-cm-contrast/10 dark:hover:border-cm-cyan/50 aria-expanded:border-cm-cyan/60 aria-expanded:bg-cm-cyan/10 dark:aria-expanded:border-cm-cyan/60")}>
+          className={cn(barChip, "group/vol cursor-pointer gap-[10px] bg-cm-contrast/5 px-[7px] hover:border-cm-cyan/50 hover:bg-cm-contrast/10 dark:hover:border-cm-cyan/50 aria-expanded:border-cm-cyan/60 aria-expanded:bg-cm-cyan/10 dark:aria-expanded:border-cm-cyan/60")}>
           <span className="flex shrink-0 items-center gap-[2px] text-cm-text transition-colors group-hover/vol:text-cm-cyan group-aria-expanded/vol:text-cm-cyan">
             <span className="relative flex size-4 items-center justify-center">
               <Volume2 aria-hidden className="size-4" />

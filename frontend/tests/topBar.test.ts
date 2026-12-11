@@ -346,9 +346,9 @@ describe("the update chip", () => {
     expect(ready).toContain("Εγκατάσταση τώρα");
     // The theme's primary pair (near-white letters on the light theme's darker cyan), and a focus ring that shows on it.
     expect(ready).toMatch(/data-update-install[^>]*class="[^"]*bg-primary text-primary-foreground/);
-    // 4 px shorter than the chip's 30 px box (the owner, 2026-12-08: the filled button read taller beside the chip's
+    // 4 px shorter than the chip's box (27 px since 2026-12-11, so 23) (the owner, 2026-12-08: the filled button read taller beside the chip's
     // faint outline, though the two boxes were equal), centred on the same line.
-    expect(ready).toMatch(/data-update-install[^>]*class="[^"]*h-\[26px\]/);
+    expect(ready).toMatch(/data-update-install[^>]*class="[^"]*h-\[23px\]/);
     expect(ready).toMatch(/data-update-install[^>]*class="[^"]*focus-visible:outline-offset-2 focus-visible:outline-cm-text/);
     expect(ready).not.toMatch(/data-update-install[^>]*class="[^"]*(text-black|text-cm-muted|outline-cm-cyan)/);
     expect(ready).not.toMatch(/<button[^>]*>(?:(?!<\/button>).)*<button/s); // no nested button

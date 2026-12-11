@@ -42,10 +42,10 @@ function useStillClick(action: () => void) {
   };
 }
 
-/** REC and the volume button in the top bar: 8 px shorter than the other chips (22 px against 30), still centred, with
- *  smaller words (the owner, 2026-12-10). The controller status and the job chips keep the full height. */
-export const BAR_CHIP_SHORT = "h-[22px] text-[12.5px]";
-export const barChip = "pointer-events-auto flex h-6 shrink-0 items-center gap-1.5 rounded-md border border-cm-line/20 px-2 text-[13.75px] font-semibold text-cm-muted transition dark:border-white/10 focus-visible:outline-2 focus-visible:outline-cm-cyan";
+/** The top bar's chips: 27 px tall with one text size for all of them (the owner, 2026-12-11: REC and «Automix» "match
+ *  analysis button size text size … (at all) 27px"; from 2026-12-10 to then REC and the volume button were 22 px with
+ *  smaller words beside 30 px job chips). */
+export const barChip = "pointer-events-auto flex h-[27px] shrink-0 items-center gap-1.5 rounded-md border border-cm-line/20 px-2 text-[13.75px] font-semibold text-cm-muted transition dark:border-white/10 focus-visible:outline-2 focus-visible:outline-cm-cyan";
 
 /**
  * REC in the top bar, right of the meter. Idle: «● REC». Recording: «● 12:04», an amber warning mark on clipping and
@@ -69,7 +69,7 @@ export function TopBarRecord({ outside }: { outside: boolean }) {
     return (
       <Tip side="bottom" text={label}>
         <button type="button" aria-label={label} disabled={state.status === "starting"} {...startClick}
-          className={cn(barChip, BAR_CHIP_SHORT, "font-bold tracking-wider hover:text-cm-text disabled:opacity-60", outside && "opacity-45")}>
+          className={cn(barChip, "font-bold tracking-wider hover:text-cm-text disabled:opacity-60", outside && "opacity-45")}>
           {dot(false)}REC
         </button>
       </Tip>
@@ -78,7 +78,7 @@ export function TopBarRecord({ outside }: { outside: boolean }) {
   const label = stopLabel(state);
   return (
     <div role="status" aria-live="off"
-      className={cn(barChip, BAR_CHIP_SHORT, "pointer-events-none border-cm-rose/60 bg-cm-rose/10 pr-0.5 font-bold text-cm-rose tabular-nums shadow-[0_0_8px_-3px_var(--color-cm-rose)] dark:border-cm-rose/60")}>
+      className={cn(barChip, "pointer-events-none border-cm-rose/60 bg-cm-rose/10 pr-0.5 font-bold text-cm-rose tabular-nums shadow-[0_0_8px_-3px_var(--color-cm-rose)] dark:border-cm-rose/60")}>
       {dot(true)}
       {/* The red dot and the time alone, with no «REC» word (the owner, 2026-12-04: shorter still). Two minute digits
           from the start («00:01»), so the box keeps its width until the hour. */}
