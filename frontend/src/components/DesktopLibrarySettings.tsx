@@ -39,8 +39,8 @@ export function DesktopLibrarySettings({ connectedRoots }: { connectedRoots: str
 
   async function save(roots: LibraryRoot[]) {
     await preferenceStorage.flush();
+    await api.patchDesktopConfig(roots); // refused while a set records: the decks must then play on
     stopMediaPlayback();
-    await api.patchDesktopConfig(roots);
     setRestarting(true);
   }
   async function choose(root?: LibraryRoot) {

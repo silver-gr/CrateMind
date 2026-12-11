@@ -156,3 +156,50 @@ def test_real_desktop_handoff_helper_and_restart_preserve_all_state(tmp_path):
         assert restarted.request("GET", "/api/desktop/preferences")[1]["cratemind-theme"] == "light"
         assert {row["name"] for row in restarted.request("GET", "/api/tags")[1]} == {"web tag", "desktop tag", "web return"}
     assert restarted.process.returncode == 0
+
+
+def test_nothing_a_restart_would_cut_lets_the_folders_change_or_an_import_go_ahead(tmp_path, monkeypatch):
+    """A changed music folder restarts the service and an applied import closes it: both are refused while a set
+    records or a file is being written, and nothing is changed. The skipped subfolders need no restart."""
+    from types import SimpleNamespace
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from app import app_factory
+    from app.api import backups
+    from app.desktop_runtime import exchange_control, server
+    from app.services import recorder
+
+    monkeypatch.setattr(app_factory, "create_app", lambda *_args, **_kwargs: FastAPI())
+    monkeypatch.setattr(server, "DesktopAuth", lambda app, *_args, **_kwargs: app)
+    changed, asked = [], []
+
+    def patch_config(_root, patch):
+        changed.append(patch)
+        return {"version": 1, "revision": "r", "library_roots": []}
+
+    monkeypatch.setattr(server, "patch_config", patch_config)
+    monkeypatch.setattr(exchange_control, "load_import_preview", lambda *_args: asked.append("preview"))
+    shell = SimpleNamespace(notify=lambda action, _arguments: asked.append(action), emit=lambda *_a, **_k: None)
+    paths = SimpleNamespace(app_data=tmp_path, frontend=tmp_path)
+    app = server.create_desktop_app({"launch_id": "x", "session_secret": "s" * 43}, paths, shell, None, 1)
+    folders = {"library_roots": []}
+    commit = {"preview_id": "p" * 32, "decision": "import"}
+    with TestClient(app) as client:
+        cases = ((recorder, "_session", object(), backups.BUSY_RECORDING),
+                 (recorder, "_finishing", 1, backups.BUSY_RECORDING),
+                 (backups.set_video, "rendering", lambda: True, backups.BUSY_VIDEO),
+                 (backups.gig_copy, "running", lambda: True, backups.BUSY_GIG_COPY),
+                 (backups.music_mirror, "_running", lambda: True, backups.BUSY_MUSIC_COPY),
+                 (backups.milkdrop_presets, "running", lambda: True, backups.BUSY_MILKDROP))
+        for module, name, value, reason in cases:
+            with monkeypatch.context() as patch:
+                patch.setattr(module, name, value)
+                for response in (client.patch("/api/desktop/config", json=folders),
+                                 client.post("/api/desktop/exchange/commit", json=commit)):
+                    assert (response.status_code, response.json()["detail"]) == (409, reason), (name, response.text)
+                assert client.patch("/api/desktop/config", json={"scan_skips": {}}).status_code == 200
+        assert changed == [{"scan_skips": {}}] * len(cases) and asked == []
+        assert client.patch("/api/desktop/config", json=folders).status_code == 200
+        assert changed[-1] == folders and asked == ["restart_for_config"]

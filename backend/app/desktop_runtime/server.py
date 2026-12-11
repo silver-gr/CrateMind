@@ -49,6 +49,9 @@ def create_desktop_app(init: dict, paths, protocol, lease, port: int):
 
     @app.patch("/api/desktop/config")
     def update_config(tasks: BackgroundTasks, patch: dict = Body(...)):
+        from ..api.backups import work_a_restart_cuts  # never before create_app: it opens the database module
+        if restart_needed(patch) and (reason := work_a_restart_cuts()):
+            raise HTTPException(409, reason)
         try:
             value = patch_config(paths.app_data, patch)
         except (ValueError, OSError, RuntimeError) as exc:

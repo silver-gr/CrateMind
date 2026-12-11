@@ -32,6 +32,23 @@ BUSY_MUSIC_COPY = "Γίνεται αντίγραφο μουσικής σε άλ�
 BUSY_MILKDROP = "Γίνεται λήψη presets του MilkDrop. Περίμενε να τελειώσει ή σταμάτησέ τη, και δοκίμασε ξανά."
 
 
+def work_a_restart_cuts() -> str | None:
+    """Why the service must not restart now, in Greek: a set recording, or a file job that has no `jobs` row and would
+    be cut short. Asked by the restore here, a music-folder change (desktop_runtime/server.py) and an import of a whole
+    library (desktop_runtime/exchange_control.py)."""
+    if recorder.active() or recorder.finishing():  # the restart would cut its file's close short
+        return BUSY_RECORDING
+    if set_video.rendering():
+        return BUSY_VIDEO
+    if gig_copy.running():
+        return BUSY_GIG_COPY
+    if music_mirror._running():  # copying or checking (native_actions._work_running)
+        return BUSY_MUSIC_COPY
+    if milkdrop_presets.running():  # (native_actions._work_running)
+        return BUSY_MILKDROP
+    return None
+
+
 def _root() -> Path:
     settings = get_settings()
     if get_runtime_profile() is not RuntimeProfile.DESKTOP_CORE or not settings.dataset_root:
@@ -62,16 +79,8 @@ def request_restore(name: str, request: Request, tasks: BackgroundTasks, session
             raise HTTPException(409, BUSY_JOB)
         if names_store.run_state()["state"] != "idle":
             raise HTTPException(409, BUSY_NAMES)
-        if recorder.active() or recorder.finishing():  # the restart would cut its file's close short
-            raise HTTPException(409, BUSY_RECORDING)
-        if set_video.rendering():
-            raise HTTPException(409, BUSY_VIDEO)
-        if gig_copy.running():
-            raise HTTPException(409, BUSY_GIG_COPY)
-        if music_mirror._running():  # the restart would cut the copy or its check short (native_actions._work_running)
-            raise HTTPException(409, BUSY_MUSIC_COPY)
-        if milkdrop_presets.running():  # the restart would cut the download short (native_actions._work_running)
-            raise HTTPException(409, BUSY_MILKDROP)
+        if reason := work_a_restart_cuts():
+            raise HTTPException(409, reason)
         try:
             waiting = restore.request(root, name)
         except restore.RestoreError as error:

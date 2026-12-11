@@ -6,6 +6,14 @@ CrateMind was at 0.x while the desktop app was a preview; from 1.0 on, `docs/COM
 
 ---
 
+## [Unreleased]
+
+### Fixed
+
+- **A music-folder change no longer ends a recording** — adding, mapping or switching a music folder in Settings › «Συλλογή» restarts CrateMind's service, and it did so in the middle of a set recording: the file was closed there and the decks stopped. It is now refused with the reason while a set records, a YouTube video is made, a set or your music is being copied, or MilkDrop presets download, and the decks play on. The same goes for applying a library from another device («Μεταφορά πλήρους συλλογής»).
+
+---
+
 ## [1.0.0-rc.4] - 2026-12-10 — Sound similarity and a file quality check, set planning and gig tools, song structure on the decks, the active set beside the Library, and MilkDrop
 
 The fourth release candidate for 1.0, and by far the largest: close to fifty additions. The analysis now measures each file's quality and each track's sound, which gives the Library a replacement list for suspect files, a similar-sound drawer, sound families and a mini waveform per row; two more views chart the gaps of your collection and your play history. Sets can be planned, reordered and played without being saved, and prepared for a gig (a checklist, a copy to USB, a set clock, a Rekordbox export). The decks gain next-track suggestions, key shift, part loops, phrase sync, actions at the end of a part, two new effects, and the song's structure drawn on them after djay Pro 6: phrase blocks, parts in colour and bars counted by phrase. The active set can stand beside the Library, the transition editor is short and keeps still, a recording is written as AAC while you play and no longer stops at 4 GB, and the full-window visuals can play MilkDrop presets. Apart from the structure drawings, almost every new deck feature is off until you turn it on, so the decks you know play as before.

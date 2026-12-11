@@ -81,6 +81,9 @@ def install_exchange_routes(app, paths, protocol, lease):
 
     @app.post("/api/desktop/exchange/commit", status_code=202)
     def commit_library(req: ExchangeCommit, tasks: BackgroundTasks):
+        from ..api.backups import work_a_restart_cuts
+        if reason := work_a_restart_cuts():  # the import closes this service
+            raise HTTPException(409, reason)
         allowed = prepared.get(req.preview_id)
         if allowed is None or allowed[0] <= time.time() or allowed[1] != req.decision:
             raise HTTPException(409, "Η προεπισκόπηση έληξε. Επίλεξε ξανά το αρχείο.")
