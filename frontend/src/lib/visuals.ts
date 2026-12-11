@@ -3,10 +3,12 @@
 import { useSyncExternalStore } from "react";
 import type { Track } from "./types";
 
-/** The scenes the mode can show: renderers that take the deck's beat and the sound (components/backgrounds). */
+/** The scenes the mode can show: renderers that take the deck's beat and the sound (components/backgrounds), and MilkDrop
+ *  (components/visuals/MilkDropScene.tsx), which takes the master's waveform. */
 export const VISUALS_SCENES = [
   { value: "line-spiral", label: "Line Spiral" },
   { value: "prismatic-burst", label: "Prismatic Burst" },
+  { value: "milkdrop", label: "MilkDrop" },
 ] as const;
 export type VisualsScene = (typeof VISUALS_SCENES)[number]["value"];
 export const DEFAULT_VISUALS_SCENE: VisualsScene = "line-spiral";
@@ -16,7 +18,9 @@ export const isVisualsScene = (value: unknown): value is VisualsScene => VISUALS
 /** How long a new track's name stays, its fade included (ms; the fade is the last 18%, index.css `cm-visuals-name`). */
 export const TRACK_NAME_MS = 5000;
 /** The controls show while the pointer moves and go (with the pointer itself) this long after it rests. */
-export const CONTROLS_IDLE_MS = 2200;
+export const CONTROLS_IDLE_MS = 6000;
+/** The line that confirms F while the controls are hidden stays this long (ms). */
+export const FAVOURITE_FLASH_MS = 1800;
 /** How often the mode looks for a new track on the playing deck (ms). */
 export const TRACK_POLL_MS = 500;
 
@@ -35,6 +39,24 @@ export const visualsOpen = () => isOpen;
 
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 export const useVisualsOpen = () => useSyncExternalStore(subscribe, visualsOpen, () => false);
+
+/** The MilkDrop scene takes the arrow keys (they step its presets): the decks must not seek on them meanwhile, whichever
+ *  window listener runs first (lib/keyboardGuard.ts asks). */
+let arrowsTaken = false;
+export const takeVisualsArrows = (on: boolean) => { arrowsTaken = on; };
+export const visualsTakeArrows = () => arrowsTaken;
+
+/** Which way an arrow key steps the presets: ← and ↑ back, → and ↓ on; null for any other key or with Ctrl, Cmd or Alt. */
+export function presetArrow(event: KeyLike): 1 | -1 | null {
+  if (event.metaKey || event.ctrlKey || event.altKey) return null;
+  if (event.key === "ArrowRight" || event.key === "ArrowDown") return 1;
+  return event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : null;
+}
+
+/** F stars the shown preset or takes the star off (`code` keeps it on the F key under a Greek layout); never with a modifier. */
+export const isFavouriteKey = (event: KeyLike): boolean =>
+  !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey
+  && (event.code === "KeyF" || (event.code === undefined && event.key.toLowerCase() === "f"));
 
 type KeyLike = { key: string; code?: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; repeat?: boolean };
 

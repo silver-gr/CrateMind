@@ -89,3 +89,43 @@ describe("bulk edit undo", () => {
     expect(body).toContain("announceTrackTags(result.tag_track_ids);");
   });
 });
+
+describe("a value set from the selection menu (applyBulkProfile)", () => {
+  type Call = [string, string, unknown];
+  const notifier = () => {
+    const calls: Call[] = [];
+    return { calls, notify: { success: (m: string, o: unknown) => { calls.push(["success", m, o]); }, error: (m: string) => { calls.push(["error", m, undefined]); } } };
+  };
+
+  test("one real write of the selected ids, the bar's toast with the value as its line and «Αναίρεση», then the list", async () => {
+    const { calls, notify } = notifier();
+    const sent: unknown[] = [];
+    const order: string[] = [];
+    const { applyBulkProfile } = await import("../src/lib/bulkUndo");
+    await applyBulkProfile([9, 3, 5], { personal_status: "weapon" }, "Κατάσταση: Banger", () => { order.push("after"); },
+      async body => { sent.push(body); return { updated: 3, matched: 3, replaced: 0, dry_run: false, batch_id: 41, changed: 2 }; },
+      notify, () => order.push("facets"));
+    expect(sent).toEqual([{ track_ids: [3, 5, 9], profile: { personal_status: "weapon" }, dry_run: false }]);
+    expect(calls).toHaveLength(1);
+    const [kind, message, options] = calls[0] as [string, string, { description: string; duration: number; action: { label: string } }];
+    expect([kind, message]).toEqual(["success", "Ενημερώθηκαν 2 κομμάτια"]);
+    expect(options.description).toBe("Κατάσταση: Banger");
+    expect(options.duration).toBe(BULK_UNDO_MS);
+    expect(options.action.label).toBe("Αναίρεση");
+    expect(order).toEqual(["facets", "after"]);
+  });
+
+  test("a write that changed nothing has no «Αναίρεση»; a refusal shows the server's words and reloads nothing", async () => {
+    const { applyBulkProfile } = await import("../src/lib/bulkUndo");
+    const quiet = notifier();
+    await applyBulkProfile([1], { energy: 6 }, "Ενέργεια: Ροή", () => {},
+      async () => ({ updated: 1, matched: 1, replaced: 0, dry_run: false, batch_id: null, changed: 0 }), quiet.notify, () => {});
+    expect(quiet.calls).toEqual([["success", "Δεν άλλαξε κανένα κομμάτι: είχαν ήδη αυτές τις τιμές.", { description: "Ενέργεια: Ροή" }]]);
+    const refused = notifier();
+    let reloaded = false;
+    await applyBulkProfile([1], { set_role: "peak" }, "x", () => { reloaded = true; },
+      async () => { throw new Error("Ο ρόλος πρέπει να είναι ένας από τους: άνοιγμα, γέφυρα, ανάσα, κλείσιμο."); }, refused.notify, () => {});
+    expect(refused.calls[0][0]).toBe("error");
+    expect(reloaded).toBe(false);
+  });
+});

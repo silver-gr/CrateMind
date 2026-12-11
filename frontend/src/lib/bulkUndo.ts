@@ -4,7 +4,7 @@
 import { toast } from "sonner";
 import { api } from "./api";
 import { apiMessage, notifyFacetsChanged } from "./facets";
-import type { BatchUndoResult } from "./types";
+import type { BatchEditRequest, BatchEditResult, BatchUndoResult, Profile } from "./types";
 
 /** How long the bulk edit's toast offers «Αναίρεση». */
 export const BULK_UNDO_MS = 10_000;
@@ -58,5 +58,40 @@ export async function undoBulkEdit(
     await after();
   } catch (error) {
     notify.error(apiMessage(error), { id });
+  }
+}
+
+type ApplyNotify = {
+  success: (message: string, options: { description?: string; duration?: number; action?: { label: string; onClick: () => void } }) => unknown;
+  error: (message: string) => unknown;
+};
+
+/**
+ * A bulk edit of the selected tracks with no confirmation: the selection menu's «Μαζική επεξεργασία» values (the owner,
+ * 2026-12-10). One write through the bulk edit, then the bar's own result toast (`bulkAppliedText`, the value set as
+ * its line) with «Αναίρεση» for `BULK_UNDO_MS` when the write made a batch. `after` reloads the caller's list, after
+ * the write and after an undo alike.
+ */
+export async function applyBulkProfile(
+  trackIds: readonly number[],
+  profile: Partial<Profile>,
+  what: string,
+  after: () => void | Promise<void>,
+  send: (body: BatchEditRequest) => Promise<BatchEditResult> = api.batchEdit,
+  notify: ApplyNotify = toast,
+  facetsChanged: () => void = notifyFacetsChanged,
+): Promise<void> {
+  try {
+    const result = await send({ track_ids: [...trackIds].sort((a, b) => a - b), profile: { ...profile }, dry_run: false });
+    const batchId = result.batch_id;
+    notify.success(bulkAppliedText(result.changed ?? result.updated), batchId == null ? { description: what } : {
+      description: what,
+      duration: BULK_UNDO_MS,
+      action: { label: "Αναίρεση", onClick: () => void undoBulkEdit(batchId, after) },
+    });
+    facetsChanged();
+    await after();
+  } catch (error) {
+    notify.error(apiMessage(error));
   }
 }

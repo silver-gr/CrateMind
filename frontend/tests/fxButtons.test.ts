@@ -315,6 +315,7 @@ describe("bridge", () => {
   });
 
   test("the last playing deck: the latest to start while it plays, else the other playing one, else the latest to start", () => {
+    resetLastPlayingDeck();   // another file's deck may still be noted
     expect(lastPlayingDeck()).toBe(null);
     noteDeckPlaying("A", true);
     noteDeckPlaying("B", true);

@@ -93,7 +93,7 @@ export default function PlayHistory() {
       <RecordingReviewDialog open={reviewOpen} onOpenChange={setReviewOpen} files={sessionRecordings} />
       <PageHeader icon={HistoryIcon} title="Ιστορικό" count={plays ? playsLabel(plays.length, hasMore) : null}
         subtitle="Ό,τι ακούστηκε πραγματικά στα decks, ομαδοποιημένο σε sessions (νέο session μετά από 30′ σιωπής)."
-        actions={<Button size="sm" variant="outline" onClick={() => openSetVideo()}><Movie aria-hidden="true" /> Πακέτο για YouTube…</Button>}
+        actions={<Button size="sm" variant="outline" data-tour="youtube-pack" onClick={() => openSetVideo()}><Movie aria-hidden="true" /> Πακέτο για YouTube…</Button>}
         className="px-4 sm:px-6" />
       {plays === null && !failed ? <LoadingLine label="Φόρτωση ιστορικού…" className="py-8" />
         : failed && plays === null ? (

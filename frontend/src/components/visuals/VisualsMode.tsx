@@ -2,7 +2,8 @@
 // once in AppShell; closed, it is one keydown listener (the shortcut) and nothing else: no canvas, no analyser, no timer.
 // Open, it portals one layer over the whole window (the app's chrome, toasts included, is hidden under it), listens to
 // the master bus through a read-only spectrum tap (lib/visualsAudio.ts) and feeds a background renderer the playing
-// deck's beat and the sound. The audio path never changes, and the tap goes when the mode closes or the page hides.
+// deck's beat and the sound (MilkDrop: the master's waveform, through a second read-only tap). The audio path never
+// changes, and the taps go when the mode closes or the page hides.
 import { Component, Suspense, lazy, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { playingBeat } from "../backgrounds/beatPulses";
@@ -12,20 +13,28 @@ import { hasOpenSurface } from "../../lib/keyboardGuard";
 import { lastPlayingDeck } from "../../lib/lastPlayingDeck";
 import { deckIsPlaying, usePlayer, type DeckId } from "../../lib/player";
 import { usePref } from "../../lib/prefs";
-import { isMacPlatform, onNavigateRequest, onSettingsRequest } from "../../lib/settingsWindow";
+import { isMacPlatform, onNavigateRequest, onSettingsRequest, openSettings } from "../../lib/settingsWindow";
 import { onAboutRequest } from "../../lib/appInfo";
 import { onFirstStepsRequest } from "../../lib/firstSteps";
 import { useAnyWindowOpen } from "../../lib/openWindows";
 import {
-  CONTROLS_IDLE_MS, DEFAULT_VISUALS_SCENE, TRACK_NAME_MS, TRACK_POLL_MS,
-  closeVisuals, isVisualsScene, isVisualsShortcut, nextShownTrack, openVisuals, startedDeck, toggleVisuals, trackLine, useVisualsOpen, type VisualsScene,
+  CONTROLS_IDLE_MS, DEFAULT_VISUALS_SCENE, FAVOURITE_FLASH_MS, TRACK_NAME_MS, TRACK_POLL_MS,
+  closeVisuals, isFavouriteKey, isVisualsScene, isVisualsShortcut, nextShownTrack, openVisuals, presetArrow, startedDeck, takeVisualsArrows, toggleVisuals, trackLine,
+  useVisualsOpen, type VisualsScene,
 } from "../../lib/visuals";
-import { createBusListener, setVisualsInput, type VisualsListener } from "../../lib/visualsAudio";
-import { openMasterSpectrum } from "../../lib/audio/masterBus";
+import { createBusListener, createWaveListener, setVisualsInput, setVisualsWave, silentWave, type VisualsListener, type WaveFrame, type WaveListener } from "../../lib/visualsAudio";
+import { openMasterSpectrum, openMasterWave } from "../../lib/audio/masterBus";
+import {
+  eligibleFavourites, milkdropFavourites, publishMilkdropView, secondsOf, setMilkdropFavourites, stepMilkdrop, useMilkdropFavourites,
+  useMilkdropListed, useMilkdropView,
+} from "../../lib/projectm";
+import { api } from "../../lib/api";
 import { existingPlaybackContext } from "../../lib/playbackAudio";
 
 const LineSpiral = lazy(() => import("../backgrounds/LineSpiral"));
 const PrismaticBurst = lazy(() => import("../backgrounds/PrismaticBurst"));
+// The only way to projectM: its chunk (and its workers) load when MilkDrop is the scene shown, never before.
+const MilkDrop = lazy(() => import("./MilkDropScene"));
 
 /** The shortcut toggles the mode anywhere, text fields included, but never under a dialog or menu. */
 function useVisualsShortcut() {
@@ -92,12 +101,36 @@ function useDrive(active: boolean): () => AudioDrive | null {
   return useCallback(() => listener.current?.read(performance.now()) ?? null, []);
 }
 
+const SILENT = silentWave();
+
+/**
+ * The MilkDrop scene's waveform listener, only while that scene moves on a visible page (none under reduced motion: its
+ * still frame draws silence). The tap opens on the first read that finds a bus; with none, the frame is silence.
+ */
+function useWave(active: boolean): () => WaveFrame {
+  const listener = useRef<WaveListener | null>(null);
+  useEffect(() => {
+    if (!active) return;
+    const made = createWaveListener(() => {
+      const ctx = existingPlaybackContext();
+      return ctx ? openMasterWave(ctx) : null;
+    });
+    listener.current = made;
+    return () => {
+      made.close();
+      if (listener.current === made) listener.current = null;
+    };
+  }, [active]);
+  return useCallback(() => listener.current?.read(performance.now()) ?? SILENT, []);
+}
+
 /** A development build's hooks for the screenshot harness: a stand-in for the bus, and a track name to show. */
 let showTestName: ((text: string) => void) | null = null;
 if (import.meta.env?.DEV && typeof window !== "undefined") {
   (window as unknown as { __cratemindVisuals: unknown }).__cratemindVisuals = {
     open: openVisuals,
     setInput: setVisualsInput,
+    setWave: setVisualsWave,
     name: (text: string) => showTestName?.(text),
   };
 }
@@ -141,18 +174,51 @@ function useTrackName(on: boolean): { text: string; id: number } | null {
   return shown;
 }
 
-class SceneBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+class SceneBoundary extends Component<{ children: ReactNode; onFail?: () => void }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch() { this.props.onFail?.(); }
   render() { return this.state.failed ? <div className="absolute inset-0" data-visuals-fallback="renderer-error" /> : this.props.children; }
 }
 
-function Scene({ scene, paused, drive }: { scene: VisualsScene; paused: boolean; drive: () => AudioDrive | null }) {
+function Scene({ scene, paused, drive, wave, milkdropOptions }: {
+  scene: VisualsScene; paused: boolean; drive: () => AudioDrive | null; wave: () => WaveFrame;
+  milkdropOptions: () => { auto: boolean; favouritesOnly: boolean; seconds: number };
+}) {
+  if (scene === "milkdrop") return <MilkDrop paused={paused} wave={wave} options={milkdropOptions} />;
   // The background's own profiles (SoftAuroraBackground.tsx), always on the dark ground, with the deck's beat and the sound.
   if (scene === "prismatic-burst") {
     return <PrismaticBurst colors={["#22d3ee", "#3b82f6", "#a5f3fc"]} animationType="rotate3d" intensity={2} speed={0.4} zoom={1} rayWidth={1} rayCount={0} distort={0} twist={1.6} flow={0.6} centerFade={1} glow={0} grain={0.8} mouseInteraction={false} clickBurst={false} intro={!paused} paused={paused} dpr={1} beat={playingBeat} drive={drive} />;
   }
   return <LineSpiral colors={["#eafff7", "#4ff0c0", "#2f7bff"]} colorSpread={1.6} lines={6} streaks={0.8} mouseInteraction={false} paused={paused} dpr={1} beat={playingBeat} drive={drive} />;
+}
+
+/** A MilkDrop failure the scene could not report itself (its chunk did not load): the controls say so. */
+const milkdropFailed = () => publishMilkdropView({ preset: null, state: "failed", note: null });
+
+/** The MilkDrop panel's star: the backend's list, read when the scene opens; a press writes it, and a refused write puts the
+ *  star back and says so in the panel. */
+function useMilkdropStar(on: boolean, preset: string | null) {
+  const favourites = useMilkdropFavourites();
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!on) return;
+    let active = true;
+    api.milkdrop().then(overview => { if (active) setMilkdropFavourites(overview.favourites); }, () => {});
+    return () => { active = false; };
+  }, [on]);
+  useEffect(() => { setFailed(false); }, [preset]);
+  const toggle = useCallback((favourite: boolean) => {
+    if (!preset) return;
+    const before = [...milkdropFavourites()];
+    setMilkdropFavourites(favourite ? [...before.filter(name => name !== preset), preset] : before.filter(name => name !== preset));
+    setFailed(false);
+    api.setMilkdropFavourite(preset, favourite).then(setMilkdropFavourites, () => {
+      setMilkdropFavourites(before);
+      setFailed(true);
+    });
+  }, [preset]);
+  return { favourites, failed, toggle };
 }
 
 function VisualsScreen() {
@@ -162,6 +228,18 @@ function VisualsScreen() {
   const reduce = useReducedMotion();
   const visible = usePageVisible();
   const drive = useDrive(visible && !reduce);
+  const milkdropView = useMilkdropView();
+  // A failed scene shows its fallback until the scene changes: no tap while nothing reads it.
+  const wave = useWave(visible && !reduce && scene === "milkdrop" && milkdropView.state !== "failed");
+  const [milkdropAuto, setMilkdropAuto] = usePref("visualsMilkdropAuto");
+  const [favouritesOnly, setFavouritesOnly] = usePref("visualsMilkdropFavouritesOnly");
+  const [storedSeconds, setSeconds] = usePref("visualsMilkdropSeconds");
+  const seconds = secondsOf(storedSeconds);
+  const switches = useRef({ auto: milkdropAuto, favouritesOnly, seconds });
+  switches.current = { auto: milkdropAuto, favouritesOnly, seconds };
+  const milkdropOptions = useCallback(() => switches.current, []);
+  const star = useMilkdropStar(scene === "milkdrop", milkdropView.preset);
+  const listed = useMilkdropListed();
   const name = useTrackName(trackNames && visible);
   const root = useRef<HTMLDivElement>(null);
   const [awake, setAwake] = useState(true);
@@ -188,6 +266,25 @@ function VisualsScreen() {
       window.removeEventListener("keydown", hold, true);
     };
   }, []);
+
+  // MilkDrop: the arrows step the presets, from anywhere in the mode, and never reach a deck (takeVisualsArrows). A held key
+  // steps once.
+  useEffect(() => {
+    if (scene !== "milkdrop") return;
+    takeVisualsArrows(true);
+    const onKey = (event: KeyboardEvent) => {
+      const dir = presetArrow(event);
+      if (dir === null || event.defaultPrevented || hasOpenSurface()) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) stepMilkdrop(dir);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      takeVisualsArrows(false);
+      window.removeEventListener("keydown", onKey, true);
+    };
+  }, [scene]);
 
   // A window of the app (Settings, the palette, «Πρώτα βήματα», «Σχετικά») or a menu item's page would open behind the mode,
   // under its full screen too: the mode steps aside for it. Only a window that opens while the mode is open: the palette
@@ -235,7 +332,8 @@ function VisualsScreen() {
     const rest = () => {
       const focus = document.activeElement;
       const held = focus instanceof HTMLElement && focus.matches(":focus-visible")
-        && root.current?.querySelector("[data-visuals-controls]")?.contains(focus);
+        && root.current?.querySelector("[data-visuals-controls]")?.contains(focus)
+        || !!root.current?.querySelector('[data-slot="select-content"]'); // the time list is open
       if (held) idle.current = setTimeout(rest, CONTROLS_IDLE_MS);
       else {
         // A clicked control keeps its focus: give it back to the layer, so Space and the deck keys are the decks' again
@@ -248,6 +346,34 @@ function VisualsScreen() {
   }, []);
   useEffect(() => { wake(); return () => clearTimeout(idle.current); }, [wake]);
 
+  // F: the star, from anywhere in the mode. With the controls hidden a short line says what it did; a refused write brings
+  // them back, since the reason stands there.
+  const favourite = milkdropView.preset !== null && star.favourites.has(milkdropView.preset);
+  const [flash, setFlash] = useState<{ on: boolean; id: number } | null>(null);
+  const toggleStar = useRef(() => {});
+  toggleStar.current = () => {
+    if (milkdropView.preset === null || milkdropView.state === "failed") return;
+    star.toggle(!favourite);
+    setFlash(last => ({ on: !favourite, id: (last?.id ?? 0) + 1 }));
+  };
+  useEffect(() => {
+    if (scene !== "milkdrop") return;
+    const onKey = (event: KeyboardEvent) => {
+      if (!isFavouriteKey(event) || event.defaultPrevented || hasOpenSurface()) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) toggleStar.current();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => { window.removeEventListener("keydown", onKey, true); setFlash(null); };
+  }, [scene]);
+  useEffect(() => {
+    if (!flash) return;
+    const timer = setTimeout(() => setFlash(null), FAVOURITE_FLASH_MS);
+    return () => clearTimeout(timer);
+  }, [flash]);
+  useEffect(() => { if (star.failed) wake(); }, [star.failed, wake]);
+
   const toggleFullscreen = () => {
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
     else void root.current?.requestFullscreen().catch(() => {});
@@ -256,11 +382,18 @@ function VisualsScreen() {
   return (
     <VisualsLayer rootRef={root} scene={scene} awake={awake} reduce={reduce} name={name} trackNames={trackNames}
       fullscreen={canFullscreen ? fullscreen : null} onWake={wake} onScene={setScene} onTrackNames={setTrackNames}
-      onFullscreen={toggleFullscreen} onExit={closeVisuals}>
+      onFullscreen={toggleFullscreen} onExit={closeVisuals}
+      milkdrop={scene === "milkdrop" ? {
+        ...milkdropView, auto: milkdropAuto, favouritesOnly, seconds, favourite,
+        eligibleFavourites: listed ? eligibleFavourites(listed, star.favourites).length : 0,
+        favouriteFailed: star.failed, available: listed ? listed.length : null,
+      } : null}
+      onMilkdropStep={stepMilkdrop} onMilkdropAuto={setMilkdropAuto} onMilkdropSeconds={setSeconds} favouriteFlash={flash} onMilkdropFavourite={star.toggle}
+      onMilkdropFavouritesOnly={setFavouritesOnly} onMilkdropSettings={() => openSettings("milkdrop")}>
       {/* Keyed by the reduced motion too: the renderers read the system's setting once, when they start. */}
-      <SceneBoundary key={`${scene}:${reduce}`}>
+      <SceneBoundary key={`${scene}:${reduce}`} onFail={scene === "milkdrop" ? milkdropFailed : undefined}>
         <Suspense fallback={null}>
-          <Scene scene={scene} paused={reduce} drive={drive} />
+          <Scene scene={scene} paused={reduce} drive={drive} wave={wave} milkdropOptions={milkdropOptions} />
         </Suspense>
       </SceneBoundary>
     </VisualsLayer>

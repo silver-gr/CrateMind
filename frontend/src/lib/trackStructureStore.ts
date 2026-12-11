@@ -1,5 +1,5 @@
 // Track structures as the Library list and the decks read them: fetched once per track, kept until an analysis finishes.
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { api } from "./api";
 import { ANALYSIS_FINISHED } from "./bpmUpdates";
 import type { StructureSummary, TrackStructure } from "./trackStructure";
@@ -11,12 +11,10 @@ const structures = new Map<number, TrackStructure | null>();
 const queued = new Set<number>();
 const inFlight = new Set<number>();
 const listeners = new Set<() => void>();
-let version = 0;
 let timer: ReturnType<typeof setTimeout> | null = null;
 
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
-const snapshot = () => version;
-function notify() { version += 1; listeners.forEach(listener => listener()); }
+function notify() { listeners.forEach(listener => listener()); }
 
 async function flush() {
   const ids = [...queued].slice(0, BATCH);
@@ -34,11 +32,16 @@ export function requestStructureSummaries(ids: readonly number[]): void {
   if (queued.size && timer == null) timer = setTimeout(flush, 60);   // one request for a burst of rows (a scroll, a new page)
 }
 
-/** The sections of the tracks on screen, by track id (missing: not loaded yet; null: the track has no structure). */
-export function useStructureSummaries(ids: readonly number[], enabled = true): ReadonlyMap<number, StructureSummary | null> {
-  useSyncExternalStore(subscribe, snapshot, snapshot);
-  useEffect(() => { if (enabled) requestStructureSummaries(ids); });
-  return summaries;
+/**
+ * One row's sections (the Library's «Κυματομορφή» cell): undefined while loading, null when the track has none. Only
+ * this track's entry is read, so a batch for other rows does not re-render the cell; it asks while the entry is unknown
+ * (the store's 60 ms batch joins the rows of one scroll into one request).
+ */
+export function useStructureSummary(trackId: number): StructureSummary | null | undefined {
+  const own = () => summaries.get(trackId);
+  const value = useSyncExternalStore(subscribe, own, own);
+  useEffect(() => { if (value === undefined) requestStructureSummaries([trackId]); }, [value, trackId]);
+  return value;
 }
 
 /** Ask for a track's full structure, unless it is known or on its way. */
@@ -63,6 +66,25 @@ export function useTrackStructureState(trackId: number | null): TrackStructure |
 /** The same for the decks: null while loading too. */
 export function useTrackStructure(trackId: number | null): TrackStructure | null {
   return useTrackStructureState(trackId) ?? null;
+}
+
+/** What a deck shows of a track's structure: `value` as the store gives it, except that while the store asks again for the
+ *  same id (an analysis ended: every structure is forgotten) the last defined value stays. A different id never shows the old one. */
+export type KeptStructure = { trackId: number; value: TrackStructure | null } | null;
+export function keptStructure(kept: KeptStructure, trackId: number | null, value: TrackStructure | null | undefined): { kept: KeptStructure; value: TrackStructure | null | undefined } {
+  if (trackId == null) return { kept: null, value };
+  if (value !== undefined) return { kept: { trackId, value }, value };
+  const same = kept?.trackId === trackId ? kept : null;
+  return { kept: same, value: same ? same.value : undefined };
+}
+
+/** The decks' structure: as `useTrackStructureState`, but the track's last structure stays while an analysis's new answer is on its way. */
+export function useDeckStructure(trackId: number | null): TrackStructure | null | undefined {
+  const value = useTrackStructureState(trackId);
+  const kept = useRef<KeptStructure>(null);
+  const next = keptStructure(kept.current, trackId, value);
+  kept.current = next.kept;
+  return next.value;
 }
 
 /** The same, outside React: undefined while loading (an unknown track is asked for), null when it has none. */

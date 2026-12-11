@@ -76,7 +76,7 @@ describe("continue", () => {
 
 describe("attention queries", () => {
   test("open the Library with the agreed queries", () => {
-    expect(ATTENTION_QUERIES.map((q) => q.query)).toEqual(["-bpm:0+", "bpm:200+", "duration:10m+", "untagged added:30", "quality:suspect"]);
+    expect(ATTENTION_QUERIES.map((q) => q.query)).toEqual(["-bpm:0+", "bpm:200+", "duration:10m+", "duration:3m-", "untagged added:30", "quality:suspect"]);
     expect(libraryHref("-bpm:0+")).toBe("/library?q=-bpm%3A0%2B");
     expect(libraryHref("duration:10m+")).toBe("/library?q=duration%3A10m%2B");
     expect(libraryHref("")).toBe("/library");

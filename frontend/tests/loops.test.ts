@@ -46,4 +46,24 @@ describe("planLoop", () => {
     expect(planLoop("out", { ...base, position: 1 })).toEqual({ ok: false, reason: "range" });
     expect(planLoop("out", { ...base, bpm: null })).toEqual({ ok: false, reason: "no-bpm" });
   });
+
+  test("an active loop that is not the stored length long is halved and doubled from its own span; the stored length stays", () => {
+    const loop = { start: 10, end: 42 };   // 64 beats at 120 BPM
+    expect(planLoop("half", { ...base, loop })).toEqual({ ok: true, kind: "set", loop: { start: 10, end: 26 }, beats: 4 });
+    expect(planLoop("double", { ...base, loop })).toEqual({ ok: true, kind: "set", loop: { start: 10, end: 74 }, beats: 4 });
+    expect(planLoop("half", { ...base, loop, beats: LOOP_MIN_BEATS })).toMatchObject({ ok: true, kind: "set" });
+    expect(planLoop("double", { ...base, loop: { start: 10, end: 14 }, beats: LOOP_MAX_BEATS })).toEqual({ ok: true, kind: "set", loop: { start: 10, end: 18 }, beats: 32 });
+    expect(planLoop("double", { ...base, position: 250, loop: { start: 250, end: 282 } })).toEqual({ ok: false, reason: "range" });
+    expect(planLoop("half", { ...base, loop: { start: 10, end: 10.1 } })).toEqual({ ok: false, reason: "limit" });
+  });
+
+  test("on a grid the span is counted in the grid's beats; with neither BPM nor grid the old path runs", () => {
+    const grid = { kind: "straight" as const, anchor: 0.1, period: 0.5, estimated: false, overridden: false };
+    const half = planLoop("half", { ...base, position: 10.1, loop: { start: 10.1, end: 42.1 }, grid });
+    if (!half.ok || half.kind !== "set") throw new Error(`not a set: ${JSON.stringify(half)}`);
+    expect(half.loop.start).toBe(10.1);
+    expect(half.loop.end).toBeCloseTo(26.1, 9);
+    expect(half.beats).toBe(4);
+    expect(planLoop("half", { ...base, bpm: null, loop: { start: 10, end: 42 } })).toEqual({ ok: true, kind: "set", loop: { start: 10, end: 26 }, beats: 2 });
+  });
 });

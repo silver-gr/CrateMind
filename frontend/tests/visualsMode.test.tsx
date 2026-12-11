@@ -1,7 +1,10 @@
+import { suppressPlaybackShortcut } from "../src/lib/keyboardGuard";
+import { secondsChoices, secondsLabel } from "../src/lib/projectm";
+import { CONTROLS_IDLE_MS, isFavouriteKey, presetArrow, takeVisualsArrows } from "../src/lib/visuals";
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
-import { VisualsLayer, type VisualsLayerProps } from "../src/components/visuals/VisualsLayer";
+import { VisualsLayer, type MilkdropPanel, type VisualsLayerProps } from "../src/components/visuals/VisualsLayer";
 import {
   DEFAULT_VISUALS_SCENE, TRACK_NAME_MS, VISUALS_SCENES, closeVisuals, isVisualsScene, isVisualsShortcut, nextShownTrack, openVisuals,
   startedDeck, toggleVisuals, trackLine, visualsOpen, visualsShortcutText,
@@ -197,7 +200,7 @@ describe("the wiring (read from source)", () => {
     expect(src("components/layout/WindowControls.tsx")).toContain("data-window-controls");
     // Reduced motion: no intro, and a change of the system's setting starts the scene again.
     expect(mode).toContain("intro={!paused} paused={paused}");
-    expect(mode).toContain("<SceneBoundary key={`${scene}:${reduce}`}>");
+    expect(mode).toContain("<SceneBoundary key={`${scene}:${reduce}`}"); // onFail follows the key (MilkDrop)
   });
 
   test("the name's animation lasts TRACK_NAME_MS and rests under reduced motion", () => {
@@ -210,5 +213,170 @@ describe("the wiring (read from source)", () => {
     expect(src("components/layout/AppearanceControls.tsx")).toContain("openVisuals()");
     expect(src("components/ShortcutsDialog.tsx")).toContain("Οπτικά σε όλο το παράθυρο");
     expect(src("components/layout/AppShell.tsx")).toContain("<VisualsMode />");
+  });
+});
+
+describe("the MilkDrop scene", () => {
+  const mode = src("components/visuals/VisualsMode.tsx");
+  const md = (part: Partial<MilkdropPanel>): MilkdropPanel => ({
+    preset: "x", state: "ready", note: null, auto: true, seconds: 30, favouritesOnly: false, favourite: false, eligibleFavourites: 1, favouriteFailed: false, available: 42, ...part,
+  });
+
+  test("its panel shows only on that scene: the preset, «Φόρτωση…» while it loads, the buttons always enabled", () => {
+    expect(render()).not.toContain("data-visuals-milkdrop");
+    const ready = render({ scene: "milkdrop", milkdrop: md({ preset: "Geiss - Cauldron" }) });
+    expect(ready).toContain("data-visuals-milkdrop=");
+    expect(ready).toContain("Geiss - Cauldron");
+    expect(ready).toContain('title="Geiss - Cauldron"');
+    expect(ready).toContain('aria-label="Προηγούμενο preset"');
+    expect(ready).toContain('aria-label="Επόμενο preset"');
+    expect(ready).toContain("Αυτόματη αλλαγή");
+    expect(ready).toContain("Τα presets δεν έχουν ελεγχθεί για αναλαμπές.");
+    const loading = render({ scene: "milkdrop", milkdrop: md({ preset: null, state: "loading" }) });
+    expect(loading).toContain("Φόρτωση…");
+    const panel = loading.slice(loading.indexOf("data-visuals-milkdrop="));
+    expect(panel.match(/aria-label="(Επόμενο|Προηγούμενο) preset"/g)?.length).toBe(2);
+    expect(panel.slice(0, panel.indexOf("Αυτόματη αλλαγή"))).not.toContain('disabled=""');
+  });
+
+  test("the star: one constant name, pressed for a favourite, its title says what a press does; a failed write says so", () => {
+    const off = render({ scene: "milkdrop", milkdrop: md({ favourite: false }) });
+    expect(off).toMatch(/aria-label="Αγαπημένο" aria-pressed="false" title="Προσθήκη στα αγαπημένα \(F\)"/);
+    const on = render({ scene: "milkdrop", milkdrop: md({ favourite: true }) });
+    expect(on).toMatch(/aria-label="Αγαπημένο" aria-pressed="true" title="Αφαίρεση από τα αγαπημένα \(F\)"/);
+    expect(render({ scene: "milkdrop", milkdrop: md({ preset: null, state: "loading" }) })).not.toContain('aria-label="Αγαπημένο"');
+    expect(render({ scene: "milkdrop", milkdrop: md({ favouriteFailed: true }) })).toContain("Δεν αποθηκεύτηκε το αγαπημένο.");
+  });
+
+  test("«Μόνο αγαπημένα» beside «Αυτόματη αλλαγή»: on only with a favourite in the folder, always able to turn off", () => {
+    const none = render({ scene: "milkdrop", milkdrop: md({ eligibleFavourites: 0 }) });
+    const label = none.slice(none.indexOf("Αυτόματη αλλαγή"), none.indexOf("Μόνο αγαπημένα"));
+    expect(label).toMatch(/role="switch"[^>]*disabled=""/);
+    expect(none).toContain("Δεν υπάρχουν αγαπημένα presets ακόμη.");
+    const turnedOn = render({ scene: "milkdrop", milkdrop: md({ eligibleFavourites: 0, favouritesOnly: true, note: "noFavourites" }) });
+    expect(turnedOn.slice(turnedOn.indexOf("Αυτόματη αλλαγή"), turnedOn.indexOf("Μόνο αγαπημένα"))).not.toContain('disabled=""');
+    expect(turnedOn).toContain("Κανένα αγαπημένο preset δεν είναι διαθέσιμο.");
+    expect(render({ scene: "milkdrop", milkdrop: md({ note: "host" }) })).toContain("Δεν ήταν δυνατή η φόρτωση των presets.");
+  });
+
+  test("an empty folder: a line and «Ρυθμίσεις MilkDrop», no player buttons", () => {
+    const empty = render({ scene: "milkdrop", milkdrop: md({ preset: null, state: "empty" }) });
+    expect(empty).toContain("Δεν υπάρχουν presets ακόμη.");
+    expect(empty).toContain("Ρυθμίσεις MilkDrop");
+    expect(empty).not.toContain('aria-label="Επόμενο preset"');
+    expect(mode).toContain('openSettings("milkdrop")');
+  });
+
+  test("no tooltip inside the mode: it would portal under the layer", () => {
+    expect(src("components/visuals/VisualsLayer.tsx")).not.toMatch(/<Tip\b|from "..\/ui\/tooltip"/);
+  });
+
+  test("a failure hides the panel and says so in a live region outside the picture's hidden wrapper", () => {
+    const failed = render({ scene: "milkdrop", milkdrop: md({ preset: null, state: "failed" }) });
+    expect(failed).not.toContain("data-visuals-milkdrop=");
+    expect(failed).toContain("Το MilkDrop δεν λειτουργεί εδώ. Διάλεξε άλλη σκηνή.");
+    const line = failed.indexOf("data-visuals-milkdrop-failed");
+    expect(failed.lastIndexOf('role="status"', line)).toBeGreaterThan(failed.indexOf("</div>")); // after the aria-hidden wrapper closes
+    expect(line).toBeLessThan(failed.indexOf("data-visuals-controls"));
+    // While it draws, the region is there and empty.
+    const ready = render({ scene: "milkdrop", milkdrop: md({}) });
+    expect(ready).toContain("data-visuals-milkdrop-failed");
+    expect(ready).not.toContain("Το MilkDrop δεν λειτουργεί");
+    expect(render()).not.toContain("data-visuals-milkdrop-failed");
+  });
+
+  test("«Αυτόματη αλλαγή» is disabled under reduced motion", () => {
+    const still = render({ scene: "milkdrop", reduce: true, milkdrop: md({}) });
+    const label = still.slice(still.indexOf("data-visuals-milkdrop="), still.indexOf("Αυτόματη αλλαγή"));
+    expect(label).toMatch(/role="switch"[^>]*disabled=""/);
+    const moving = render({ scene: "milkdrop", milkdrop: md({}) });
+    const movingLabel = moving.slice(moving.indexOf("data-visuals-milkdrop="), moving.indexOf("Αυτόματη αλλαγή"));
+    expect(movingLabel).not.toContain('disabled=""');
+  });
+
+  test("the scene, its preferences and its wiring", () => {
+    expect(isVisualsScene("milkdrop")).toBe(true);
+    expect(VISUALS_SCENES.at(-1)?.value).toBe("milkdrop");
+    expect(DEFAULT_VISUALS_SCENE).toBe("line-spiral");
+    expect(DEFAULT_PREFS.visualsMilkdropAuto).toBe(true);
+    expect(DEFAULT_PREFS.visualsMilkdropPreset).toBe("");
+    expect(DEFAULT_PREFS.visualsMilkdropSeconds).toBe(30);
+    expect(DEFAULT_PREFS.visualsMilkdropFps).toBe(60);
+    expect(DEFAULT_PREFS.visualsMilkdropResolution).toBe("full");
+    expect(DEFAULT_PREFS.visualsMilkdropFavouritesOnly).toBe(false);
+    expect(mode).toContain('lazy(() => import("./MilkDropScene"))');
+    expect(mode).toContain('useWave(visible && !reduce && scene === "milkdrop" && milkdropView.state !== "failed")');
+    expect(mode).toContain("componentDidCatch");
+    expect(mode).toContain('data-visuals-fallback="renderer-error"');
+    expect(mode).toContain("setWave:");
+    expect(mode).toContain("openMasterWave(ctx)");
+  });
+});
+
+describe("MilkDrop's notes and arrow keys", () => {
+  const panel: MilkdropPanel = {
+    preset: "x", state: "ready", note: null, auto: true, seconds: 30, favouritesOnly: false, favourite: false, eligibleFavourites: 0, favouriteFailed: false, available: 10184,
+  };
+
+  test("the count of presets and the arrows' note stand under the controls, on MilkDrop only", () => {
+    const html = render({ scene: "milkdrop", milkdrop: panel });
+    expect(html).toContain("10.184 διαθέσιμα presets MilkDrop");
+    expect(html).toContain("Βελάκια: άλλο preset · F: αγαπημένο · Esc: κλείσιμο");
+    expect(render({ scene: "milkdrop", milkdrop: { ...panel, available: 1 } })).toContain("1 διαθέσιμο preset MilkDrop");
+    expect(render({ scene: "milkdrop", milkdrop: { ...panel, available: null } })).not.toContain("διαθέσιμα");
+    expect(render()).not.toContain("data-visuals-notes");
+  });
+
+  test("the picture keeps its own stacking, so no canvas covers the controls", () => {
+    expect(render({ scene: "milkdrop", milkdrop: panel })).toContain('class="absolute inset-0 isolate"');
+  });
+
+  test("the controls stand centred at the bottom", () => {
+    expect(src("components/visuals/VisualsLayer.tsx")).toContain("absolute inset-x-6 bottom-4 flex flex-col items-center");
+  });
+
+  test("an arrow steps the presets; with a modifier, or any other key, nothing", () => {
+    const key = (name: string, over = {}) => ({ key: name, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...over });
+    expect(["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp", "a"].map(name => presetArrow(key(name)))).toEqual([1, 1, -1, -1, null]);
+    expect(presetArrow(key("ArrowRight", { metaKey: true }))).toBeNull();
+  });
+
+  test("F stars the preset, on a Greek layout too; with a modifier nothing; with the controls hidden a line says what it did", () => {
+    const key = (over = {}) => ({ key: "φ", code: "KeyF", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...over });
+    expect(isFavouriteKey(key())).toBe(true);
+    expect(isFavouriteKey(key({ code: "KeyG" }))).toBe(false);
+    for (const modifier of ["metaKey", "ctrlKey", "altKey", "shiftKey"]) expect(isFavouriteKey(key({ [modifier]: true }))).toBe(false);
+    const flash = { on: true, id: 1 };
+    expect(render({ scene: "milkdrop", milkdrop: panel, awake: false, favouriteFlash: flash })).toContain("Στα αγαπημένα");
+    expect(render({ scene: "milkdrop", milkdrop: panel, awake: false, favouriteFlash: { on: false, id: 2 } })).toContain("Εκτός αγαπημένων");
+    expect(render({ scene: "milkdrop", milkdrop: panel, awake: true, favouriteFlash: flash })).not.toContain("data-visuals-favourite-flash");
+  });
+
+  test("the time per preset is a list in the panel, off without the automatic change; a time from Settings joins it", () => {
+    const button = (html: string) => html.slice(html.indexOf("<button", html.indexOf("Αυτόματη αλλαγή"))).split("</button>")[0];
+    const on = button(render({ scene: "milkdrop", milkdrop: panel }));
+    expect(on).toContain("data-milkdrop-seconds");
+    expect(on).toContain("30 δευτ.");
+    expect(on).not.toContain('disabled=""');
+    expect(button(render({ scene: "milkdrop", milkdrop: { ...panel, auto: false } }))).toContain('disabled=""');
+    expect(secondsChoices(30)).toEqual([10, 15, 20, 30, 45, 60, 120, 300]);
+    expect(secondsChoices(95)).toEqual([10, 15, 20, 30, 45, 60, 95, 120, 300]);
+    expect([45, 60, 95, 120].map(secondsLabel)).toEqual(["45 δευτ.", "1 λεπτό", "95 δευτ.", "2 λεπτά"]);
+    expect(src("components/visuals/VisualsLayer.tsx")).toContain("container={layer?.current}");
+  });
+
+  test("the controls stay six seconds after the pointer rests, and while the time list is open", () => {
+    expect(CONTROLS_IDLE_MS).toBe(6000);
+    expect(src("components/visuals/VisualsMode.tsx")).toContain(`querySelector('[data-slot="select-content"]')`);
+  });
+
+  test("while MilkDrop has the arrows no deck seeks on them, and every other deck key still acts", () => {
+    expect(suppressPlaybackShortcut(null, "ArrowRight")).toBe(false);
+    takeVisualsArrows(true);
+    try {
+      expect(suppressPlaybackShortcut(null, "ArrowRight")).toBe(true);
+      expect(suppressPlaybackShortcut(null, "KeyC")).toBe(false);
+    } finally { takeVisualsArrows(false); }
+    expect(src("components/visuals/VisualsMode.tsx")).toContain("takeVisualsArrows(false);");
   });
 });

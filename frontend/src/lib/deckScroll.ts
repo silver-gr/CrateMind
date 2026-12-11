@@ -1,8 +1,9 @@
-import { beatsInRange, type BeatGrid } from "./beatGrid";
+import { beatPosition, beatsInRange, type BeatGrid } from "./beatGrid";
 import type { DetailWaveform } from "./detailWaveform";
 import type { DensityTile } from "./waveformDensity";
 import { PHRASE_BARS } from "./gridStyle";
-import { isPhraseTime } from "./trackStructure";
+import { isPhraseTime, type SectionKind } from "./trackStructure";
+import { blockBarLabel, type PhraseBlocks } from "./phraseBlocks";
 import { hostDelaySeconds } from "./hostDelay";
 import { waveformColor, type WavePaletteId } from "./wavePalette";
 
@@ -19,6 +20,18 @@ export const clampZoom = (bars: number) =>
 
 /** Wheel / pinch (ctrl+wheel) zoom: scrolling down widens the view. */
 export const zoomByWheel = (bars: number, deltaY: number) => clampZoom(bars * Math.exp(deltaY * 0.002));
+
+/** The zoom slider's place, 0..1 on a log scale: 0 is 32 bars (widest), 1 is 2 bars, 0.5 is 8. */
+export const zoomToSlider = (bars: number) => Math.log(ZOOM_MAX_BARS / clampZoom(bars)) / Math.log(ZOOM_MAX_BARS / ZOOM_MIN_BARS);
+/** The zoom at a slider place (clamped to 0..1; not a number: the default). */
+export const sliderToZoom = (s: number) => Number.isFinite(s) ? clampZoom(ZOOM_MAX_BARS * (ZOOM_MIN_BARS / ZOOM_MAX_BARS) ** Math.max(0, Math.min(1, s))) : ZOOM_DEFAULT_BARS;
+/** The zoom in words: «8 bars», «5,7 bars» (one decimal, a Greek comma). */
+export function zoomText(bars: number): string {
+  const v = Math.round(clampZoom(bars) * 10) / 10;
+  return `${Number.isInteger(v) ? String(v) : v.toFixed(1).replace(".", ",")} bars`;
+}
+/** A WebKit pinch: the zoom at the gesture's start divided by its scale (spreading the fingers zooms in). */
+export const zoomByPinch = (startBars: number, scale: number) => clampZoom(Number.isFinite(scale) && scale > 0 ? startBars / scale : startBars);
 
 /**
  * Source pixels per second. The window is `bars` bars of the deck's pitched tempo, so its source span is
@@ -73,11 +86,12 @@ export const tileDensity = (pxPerSecView: number) => 2 ** (Math.round(Math.log2(
 export const drawScale = (pxPerSecView: number, tilePxPerSec: number) => pxPerSecView / tilePxPerSec;
 export const tileSeconds = (tilePxPerSec: number) => TILE_WIDTH_PX / tilePxPerSec;
 
-/** Inclusive tile index range covering the view plus one neighbour either side (clamped to the track). */
-export function tilesNeeded(position: number, halfSpanSec: number, tileSec: number, duration: number): { visible: [number, number]; keep: [number, number] } {
+/** Inclusive tile index range covering the view plus one neighbour either side (clamped to the track). `halfSpanSec` is the
+ *  span before the playhead and `afterSec` the span after it (the same by default, a centre playhead). */
+export function tilesNeeded(position: number, halfSpanSec: number, tileSec: number, duration: number, afterSec = halfSpanSec): { visible: [number, number]; keep: [number, number] } {
   const last = Math.max(0, Math.ceil(duration / tileSec) - 1);
   const lo = Math.max(0, Math.min(last, Math.floor((position - halfSpanSec) / tileSec)));
-  const hi = Math.max(0, Math.min(last, Math.floor((position + halfSpanSec) / tileSec)));
+  const hi = Math.max(0, Math.min(last, Math.floor((position + afterSec) / tileSec)));
   return { visible: [lo, hi], keep: [Math.max(0, lo - 1), Math.min(last, hi + 1)] };
 }
 
@@ -86,6 +100,35 @@ export function tileDest(index: number, tileSec: number, position: number, centr
   const x0 = timeColumn(index * tileSec, position, centreDevX, pxPerSecDev);
   const x1 = timeColumn((index + 1) * tileSec, position, centreDevX, pxPerSecDev);
   return { x: x0, w: x1 - x0 };
+}
+
+/** One raster level of lane tiles: density (px per second), tile height and raster dpr, the parts of a tile's key that a zoom or a resize changes. */
+export interface TileLevel { density: number; height: number; dpr: number }
+/** The level to borrow stand-in tiles from while the present level loads: the last fully drawn one, when it differs. */
+export const standInLevel = (settled: TileLevel | null, now: TileLevel): TileLevel | null =>
+  settled && (settled.density !== now.density || settled.height !== now.height || settled.dpr !== now.dpr) ? settled : null;
+/** A missing tile needing more stand-in tiles than this gets none (a level far wider than the present one). */
+const STAND_IN_MAX = 64;
+/**
+ * Where to draw stand-in tiles while the present level's `missing` visible tiles load: `clip`, the missing tiles'
+ * rectangles (device px), and `tiles`, the indexes of the stand-in level (`fbTileSec` seconds a tile) that cover them,
+ * each with its rectangle at the present scale. Empty without a duration or a tile length.
+ */
+export function standInPlan(missing: readonly number[], tileSec: number, fbTileSec: number, position: number, centreDevX: number, pxPerSecDev: number, duration: number): { clip: { x: number; w: number }[]; tiles: { index: number; x: number; w: number }[] } {
+  const none = { clip: [], tiles: [] };
+  if (!(duration > 0 && tileSec > 0 && fbTileSec > 0)) return none;
+  const last = Math.max(0, Math.ceil(duration / fbTileSec) - 1);
+  const clip: { x: number; w: number }[] = [];
+  const indexes = new Set<number>();
+  for (const i of missing) {
+    clip.push(tileDest(i, tileSec, position, centreDevX, pxPerSecDev));
+    const lo = Math.max(0, Math.min(last, Math.floor(i * tileSec / fbTileSec)));
+    const hi = Math.max(0, Math.min(last, Math.ceil((i + 1) * tileSec / fbTileSec) - 1));
+    if (hi - lo + 1 > STAND_IN_MAX) return none;
+    for (let j = lo; j <= hi; j++) indexes.add(j);
+  }
+  const tiles = [...indexes].sort((a, b) => a - b).map(index => ({ index, ...tileDest(index, fbTileSec, position, centreDevX, pxPerSecDev) }));
+  return { clip, tiles };
 }
 
 /** The device-pixel column a track time is drawn in: tiles, beat lines, cues and the on-beat check all use it. */
@@ -108,6 +151,74 @@ export function loopBand(loop: { start: number; end: number }, position: number,
   const x = Math.max(0, a), right = Math.min(widthDev, b);
   if (!(right > x)) return null;
   return { x, w: right - x, startEdge: a >= 0, endEdge: b <= widthDev };
+}
+
+/** The parts' strengths on a lane («Επισήμανση μερών»: the outer-edge line, the «Μέρη» colours, the labels' colour bars; sure, unsure structure). `SECTION_STRIP_PX` is the old strip's height, no longer drawn. */
+export const SECTION_STRIP_PX = 4;
+export const SECTION_STRIP_ALPHA = 0.9;
+export const SECTION_STRIP_UNSURE_ALPHA = 0.45;
+
+/**
+ * Where each span (track seconds) lies on a lane, in device pixels: the columns `timeColumn` gives its start and end, clipped
+ * to the lane. Neighbours share a column, so there is no gap or overlap; a span off the lane (or a scale that is not a
+ * number) is left out. `index` is the span's place in `spans`.
+ */
+export function sectionBands(spans: readonly { start_s: number; end_s: number }[], position: number, centreDevX: number, pxPerSecDev: number, widthDev: number): { x: number; w: number; index: number }[] {
+  const out: { x: number; w: number; index: number }[] = [];
+  spans.forEach((span, index) => {
+    const a = timeColumn(span.start_s, position, centreDevX, pxPerSecDev);
+    const b = timeColumn(span.end_s, position, centreDevX, pxPerSecDev);
+    const x = Math.max(0, a), right = Math.min(widthDev, b);
+    if (right > x) out.push({ x, w: right - x, index });
+  });
+  return out;
+}
+
+/**
+ * «Επισήμανση μερών» on the lanes, drawn per frame (never in a tile): a soft tint of each part's colour behind the waveform
+ * (sure, unsure structure), a line on the outer edge (LANE_LINE_PX CSS px where the bass plays, 1 where not) and a tag
+ * («1 Drop») after the bar number where a part starts (its box's strength, its padding in CSS px).
+ */
+export const LANE_TINT_ALPHA = 0.16;
+export const LANE_TINT_UNSURE_ALPHA = 0.08;
+export const LANE_LINE_PX = 2;
+export const LANE_TAG_ALPHA = 0.9;
+export const LANE_TAG_UNSURE_ALPHA = 0.45;
+export const LANE_TAG_PAD_PX = 2;
+
+/** A lane's label at one downbeat: the bar number (`text`, empty for a tag alone) and the part it starts, if tagged. */
+export type LaneBarLabel = { text: string; tag: { text: string; kind: SectionKind } | null };
+
+/**
+ * The label a lane draws at a downbeat, or null for none. «phrase» with blocks: the bar in its phrase block
+ * (`blockBarLabel`: 1 at each block's start, −1, −2 … before the first), shown at 1 and every `every` bars after it, at
+ * every `every` bars before the first block, and on a measured phrase line; nothing left of 0:00. «continuous», or no
+ * blocks: today's rule (bar 1, every `every` bars, measured phrase lines) and text. `tags` (with blocks): a part start at
+ * or after 0:00 gets its part's name as a tag and is labelled even where `every` would skip it; in «continuous» a part
+ * start before bar 1 has its tag alone. `guess` («?») follows the number.
+ */
+export function laneBarLabel(beat: { time: number; downbeat: boolean; bar: number | null }, o: {
+  grid: BeatGrid; pb: PhraseBlocks | null; mode: "phrase" | "continuous"; every: number; trusted: boolean; guess: string; tags: boolean;
+}): LaneBarLabel | null {
+  if (!beat.downbeat) return null;
+  const { grid, pb, every, guess } = o;
+  const phraseLine = o.trusted && grid.phrases != null && isPhraseDownbeat(grid.phrases, beat.time, beat.bar);
+  const tagsOn = o.tags && pb != null && beat.time >= 0;
+  if (o.mode === "phrase" && pb) {
+    if (beat.time < 0) return null;
+    const { n, part } = blockBarLabel(pb, Math.round(beatPosition(grid, beat.time) / 4), "phrase");
+    const tag = tagsOn && part ? { text: part.name, kind: part.kind } : null;
+    const counted = n != null && (n > 0 ? (n - 1) % every === 0 : -n % every === 0);
+    const text = n == null ? "" : `${n < 0 ? `\u2212${-n}` : n}${guess}`;
+    if (!text && !tag) return null;
+    if (!counted && !phraseLine && !tag) return null;
+    return { text, tag };
+  }
+  const part = tagsOn ? blockBarLabel(pb!, Math.round(beatPosition(grid, beat.time) / 4), "continuous").part : null;
+  const tag = part ? { text: part.name, kind: part.kind } : null;
+  const numbered = beat.bar != null && ((beat.bar - 1) % every === 0 || phraseLine);
+  if (!numbered && !tag) return null;
+  return { text: beat.bar != null ? `${beat.bar}${guess}` : "", tag };
 }
 
 /** True when a beat line is drawn in the playhead's own column, so exactly one drawn position per beat counts. */
@@ -201,9 +312,16 @@ const PHRASE_TOLERANCE_S = 0.02;
 export const isPhraseDownbeat = (phrases: readonly number[] | undefined, time: number, bar: number | null) =>
   phrases ? isPhraseTime(phrases, time, PHRASE_TOLERANCE_S) : isPhraseBar(bar);
 
-/** A bar number is skipped where the deck chip (left 32 px), the playhead caps (centre ±8 px) or the downbeat overlay would cover it. */
-export function barLabelVisible(left: number, width: number, laneWidth: number, overlayLeft: number | null): boolean {
-  const mid = laneWidth / 2;
+/** A bar number is skipped where the deck chip (left 32 px), the playhead caps (±8 px round `playheadLeft`, the lane's centre by default) or the downbeat overlay would cover it. */
+export function barLabelVisible(left: number, width: number, laneWidth: number, overlayLeft: number | null, playheadLeft = laneWidth / 2): boolean {
+  const mid = playheadLeft;
   if (left < 32 || (left < mid + 8 && left + width > mid - 8)) return false;
   return overlayLeft == null || left + width <= overlayLeft - 4;
 }
+
+/** «Θέση playhead» (`Prefs.waveformPlayhead`): the share of the lane's width left of the playhead. Anything else stored is the centre. */
+export const playheadShare = (value: unknown): number => value === "third" ? 1 / 3 : value === "quarter" ? 0.25 : 0.5;
+
+/** The track time under a lane x (CSS px from the lane's left), with the playhead at `share` of the width; never before 0. */
+export const lanePointTime = (x: number, width: number, share: number, position: number, secondsPerPx: number) =>
+  Math.max(0, position + (x - width * share) * secondsPerPx);

@@ -1,0 +1,142 @@
+import { describe, expect, test } from "bun:test";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import {
+  FPS_DEFAULT, MILKDROP_MAX_AREA, PCM_SAMPLES, PROBE_FRAMES, RESOLUTIONS, SECONDS_DEFAULT, SPARE_WARM_S, bytesToPcm,
+  eligibleFavourites, favouritesFrom, fpsOf, pcmMessages, playlist, presetAnswer, renderSize, resolutionOf, secondsOf,
+  shuffle, stepIndex,
+} from "../src/lib/projectm";
+import { WAVE_FRAMES } from "../src/lib/audio/masterBus";
+
+const root = join(import.meta.dir, "..");
+const read = (path: string) => readFileSync(join(root, path), "utf8");
+
+describe("the order", () => {
+  const names = Array.from({ length: 40 }, (_, i) => `p${i}.milk`);
+
+  test("a seeded shuffle is a permutation, the same for the same seed", () => {
+    const a = shuffle(names, 7);
+    expect([...a].sort()).toEqual([...names].sort());
+    expect(shuffle(names, 7)).toEqual(a);
+    expect(shuffle(names, 8)).not.toEqual(a);
+  });
+
+  test("the preset picked by hand last time comes first; one not in the folder is ignored", () => {
+    expect(playlist(names, "p17.milk", 3).order[0]).toBe("p17.milk");
+    expect(playlist(names, "gone.milk", 3).order).toEqual(shuffle(names, 3));
+    expect(playlist(names, "", 3).at).toBe(-1);
+  });
+
+  test("a step skips refused names, wraps, and never returns the current one", () => {
+    const p = { order: ["a", "b", "c", "d"], at: -1 };
+    expect(stepIndex(p, 1, () => true)).toBe(0);
+    expect(stepIndex(p, -1, () => true)).toBe(3);
+    expect(stepIndex({ ...p, at: 3 }, 1, () => true)).toBe(0);
+    expect(stepIndex({ ...p, at: 0 }, 1, name => name !== "b")).toBe(2);
+    expect(stepIndex({ ...p, at: 0 }, -1, name => name !== "d")).toBe(2);
+    expect(stepIndex({ ...p, at: 1 }, 1, name => name === "b")).toBeNull(); // only the current one is eligible: it stays
+    expect(stepIndex({ order: [], at: -1 }, 1, () => true)).toBeNull();
+  });
+
+  test("eligible favourites are the listed presets that are starred; a star on a gone file does not count", () => {
+    const fav = new Set(["b", "gone"]);
+    expect(eligibleFavourites(["a", "b", "c"], fav)).toEqual(["b"]);
+    expect(eligibleFavourites(["a", "c"], fav)).toEqual([]);
+  });
+});
+
+describe("the drawing buffer", () => {
+  test("«Πλήρης» is the box in device pixels, capped at the 1920×1080 area with the aspect kept", () => {
+    expect(renderSize(800, 450, 1, "full")).toEqual({ width: 800, height: 450 });
+    expect(renderSize(800, 450, 2, "full")).toEqual({ width: 1600, height: 900 });
+    const big = renderSize(2560, 1440, 2, "full");
+    expect(big.width * big.height).toBeLessThanOrEqual(MILKDROP_MAX_AREA);
+    expect(Math.abs(big.width / big.height - 16 / 9)).toBeLessThan(0.01);
+  });
+
+  test("«Μισή» and «Ένα τέταρτο» halve and quarter each side of that", () => {
+    const full = renderSize(2560, 1440, 2, "full");
+    expect(renderSize(2560, 1440, 2, "half")).toEqual({ width: Math.floor(full.width / 2), height: Math.floor(full.height / 2) });
+    expect(renderSize(2560, 1440, 2, "quarter")).toEqual({ width: Math.floor(full.width / 4), height: Math.floor(full.height / 4) });
+    expect(renderSize(0, 0, 0, "quarter")).toEqual({ width: 1, height: 1 });
+    expect(RESOLUTIONS.map(item => item.label)).toEqual(["Ένα τέταρτο", "Μισή", "Πλήρης"]);
+  });
+
+  test("stored settings read defensively, 60 fps and 30 s by default", () => {
+    expect(FPS_DEFAULT).toBe(60);
+    expect(fpsOf(30)).toBe(30);
+    expect(fpsOf(45)).toBe(60);
+    expect(fpsOf("30")).toBe(60);
+    expect(secondsOf(5)).toBe(10);
+    expect(secondsOf(1000)).toBe(300);
+    expect(secondsOf(Number.NaN)).toBe(SECONDS_DEFAULT);
+    expect(resolutionOf("half")).toBe("half");
+    expect(resolutionOf("4k")).toBe("full");
+  });
+});
+
+describe("answers and sound", () => {
+  test("a preset fetch: 2xx bytes, 404/410 a file that went, anything else the host's trouble", () => {
+    expect(presetAnswer(200)).toBe("ok");
+    expect(presetAnswer(404)).toBe("missing");
+    expect(presetAnswer(410)).toBe("missing");
+    for (const status of [0, 401, 403, 409, 500, 502, 503]) expect(presetAnswer(status)).toBe("host");
+  });
+
+  test("the favourites answer, bare or wrapped", () => {
+    expect(favouritesFrom(["a"])).toEqual(["a"]);
+    expect(favouritesFrom({ favourites: ["a", "b"] })).toEqual(["a", "b"]);
+    expect(favouritesFrom({ favourites: [1] })).toBeNull();
+    expect(favouritesFrom(null)).toBeNull();
+  });
+
+  test("the tap's bytes become floats; silence is zeros", () => {
+    const out = new Float32Array(PCM_SAMPLES);
+    const bytes = new Uint8Array(PCM_SAMPLES).fill(128);
+    bytes[0] = 0;
+    bytes[1] = 255;
+    bytesToPcm(bytes, out);
+    expect(out[0]).toBe(-1);
+    expect(out[1]).toBeCloseTo(127 / 128);
+    expect(out[2]).toBe(0);
+    expect(bytesToPcm(null, out).every(v => v === 0)).toBe(true);
+    expect(PCM_SAMPLES).toBe(WAVE_FRAMES);
+  });
+
+  test("each running worker gets its own copy of the samples; none is shared or the source", () => {
+    const samples = new Float32Array(PCM_SAMPLES).fill(0.5);
+    const two = pcmMessages(samples, 2);
+    expect(two).toHaveLength(2);
+    const [a, b] = two.map(item => (item.message as { samples: Float32Array }).samples);
+    expect(a.buffer).not.toBe(b.buffer);
+    expect(a.buffer).not.toBe(samples.buffer);
+    expect(two[0].transfer[0]).toBe(a.buffer);
+    expect(two[1].transfer[0]).toBe(b.buffer);
+    expect(Array.from(a)).toEqual(Array.from(samples));
+    expect(pcmMessages(samples, 0)).toEqual([]);
+    const silent = pcmMessages(new Float32Array(PCM_SAMPLES), 1);
+    expect((silent[0].message as { samples: Float32Array }).samples.every(v => v === 0)).toBe(true);
+  });
+
+  test("the step-0 numbers the scene stands on", () => {
+    expect(PROBE_FRAMES).toBe(10);
+    expect(SPARE_WARM_S).toBe(1);
+  });
+});
+
+describe("Butterchurn is gone", () => {
+  test("no import of butterchurn anywhere in src/, and no dependency on it", () => {
+    const files: string[] = [];
+    const walk = (dir: string) => {
+      for (const name of readdirSync(dir)) {
+        const path = join(dir, name);
+        if (statSync(path).isDirectory()) walk(path);
+        else if (/\.(ts|tsx)$/.test(name)) files.push(path);
+      }
+    };
+    walk(join(root, "src"));
+    for (const file of files) expect(readFileSync(file, "utf8")).not.toMatch(/from ["']butterchurn|import\(["']butterchurn/);
+    const pkg = JSON.parse(read("package.json")) as { dependencies?: Record<string, string> };
+    expect(Object.keys(pkg.dependencies ?? {}).some(name => name.startsWith("butterchurn"))).toBe(false);
+  });
+});

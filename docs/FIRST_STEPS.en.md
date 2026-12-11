@@ -33,17 +33,17 @@ You don't have to wait: tracks appear in «Αρχεία» as the scan goes on, a
 Later on:
 
 - **New music:** in «Αρχεία», the tools button at the bottom right («Εργαλεία συλλογής», Collection tools) has «Σάρωση για νέα μουσική» (Scan for new music). It finds new, changed and moved files and analyses the new ones. «Έλεγχος αλλαγών» (Check for changes) in Settings › «Συλλογή» › «Σάρωση» does the same.
-- **Analysis left half-way:** Settings › «Ανάλυση» › «BPM + Key · μόνο νέα» (BPM + Key · new only).
+- **Analysis left half-way:** Settings › «Ανάλυση» › «Ανάλυση · μόνο νέα» (Analysis · new only).
 - **A subfolder you don't want in the collection** (e.g. downloads, samples): Settings › «Συλλογή», under the music folder, «Παράλειψη υποφακέλου…» (Skip subfolder…). The scan no longer goes in there. Whatever is already in the collection stays; it leaves through «Αφαίρεση από τη συλλογή» (Remove from collection).
-- **Wrong BPM:** right-click the track › «BPM» › «Μισό BPM (×½)» (Half BPM) or «Διπλό BPM (×2)» (Double BPM). For another value, press the pencil next to the BPM in the «Track» tab and type the number. «Επαναφορά αυτόματου BPM» (Reset automatic BPM) turns it back.
-- **Key:** if the file has a key in its tags, that is what shows. Otherwise CrateMind shows its own, or the one that two of CrateMind, djay and Traktor agree on, if you have imported theirs (Settings › «Ανάλυση»). A «?» next to the key means it is not certain. If the key is wrong, press the pencil next to it in the «Track» tab and pick it on the wheel: your own key counts above all the others, and «Επαναφορά key» (Reset key) removes it.
+- **Wrong BPM:** right-click the track › «BPM» › «Μισό BPM (×½)» (Half BPM) or «Διπλό BPM (×2)» (Double BPM). For another value, press the pencil next to the BPM in the «Track» tab (it shows when the pointer is over the BPM) and type the number. «Επαναφορά αυτόματου BPM» (Reset automatic BPM) turns it back.
+- **Key:** if the file has a key in its tags, that is what shows. Otherwise CrateMind shows its own, or the one that two of CrateMind, djay and Traktor agree on, if you have imported theirs (Settings › «Ανάλυση»). A «?» next to the key means it is not certain. If the key is wrong, press the pencil next to it in the «Track» tab (it shows when the pointer is over the key) and pick it on the wheel: your own key counts above all the others, and «Επαναφορά key» (Reset key) removes it.
 
 ## 3. Files («Αρχεία»)
 
 «Αρχεία» is the list of your whole collection.
 
 - **One click** on a track opens it in the «Track» tab on the right. With Cmd + click (Ctrl + click on Windows) you select several, with Shift + click a range; a bar for bulk changes then appears. J and K go to the next and the previous track.
-- **Right-click** on a track opens its menu: «Ακρόαση» (Listen), «Φόρτωση στο Deck A» / «Φόρτωση στο Deck B» (Load to Deck A / Load to Deck B), «Προσθήκη σε set» (Add to set), «BPM», «Εμφάνιση στον φάκελο» (Show in folder), «Αφαίρεση από τη συλλογή…» and more. Sets, crates, decks and pads have right-click menus too.
+- **Right-click** on a track opens its menu: «Αναπαραγωγή» (Play), «Φόρτωση στο Deck A» / «Φόρτωση στο Deck B» (Load to Deck A / Load to Deck B), «Προσθήκη σε set» (Add to set), «BPM», «Εμφάνιση στον φάκελο» (Show in folder), «Αφαίρεση από τη συλλογή…» and more. Sets, crates, decks and pads have right-click menus too.
 - **Search:** the round button with the magnifying glass at the bottom right. Type words from the title or the artist, or filters: `bpm:140-150`, `key:8A`, `energy:7+`, `status:approved`, `-retired`, `not_recent:30`. The full syntax is in [`docs/SEARCH_SYNTAX.md`](SEARCH_SYNTAX.md). Next to it are «Έτοιμα φίλτρα» (Ready filters) and «Ετικέτες» (Tags). While a deck holds a track, a button in the deck's colour shows the tracks that match it in tempo and key.
 - **The left panel** has the tabs «Φίλτρα» (Filters: status, energy, darkness, melody, role, key on a Camelot wheel), «Καλλιτέχνες» (Artists) and «Ιστορικό» (History). Every choice there simply writes the search for you.
 - **Views:** the switch above the list changes from «Tracks» to:
@@ -87,7 +87,7 @@ A key always writes its band and never clears a rating. While a deck holds a tra
 In the navigation bar press «Sets» (the «Χτίσιμο set» page, Set building).
 
 1. **New set:** in the right panel («Επιλεγμένο set», Selected set), the «…» button next to the set picker › «Νέο set» (New set). The same is also in «Αρχεία», under «Εργαλεία συλλογής».
-2. **Add tracks:** from the left panel «Υποψήφια tracks» (Candidate tracks) with each row's «+», or from «Αρχεία» with right-click › «Προσθήκη σε set». You change the order by dragging the tracks.
+2. **Add tracks:** from «Αρχεία» with right-click › «Προσθήκη σε set» (Add to set), or from «Επόμενα προτεινόμενα» (Next suggestions) in «Χτίσιμο set», or, in «Αρχεία», open the active set beside the table with the title bar's «Ενεργό set δίπλα στα Αρχεία» (Active set beside Files) button (`⌘\` on the Mac, `Ctrl+\` on Windows) and drag tracks into it. You change the order by dragging the tracks.
 3. **Ask for suggestions:** in the right panel, «Πρότεινε επόμενο track» (Suggest next track). Each suggestion shows its positive and negative reasons (tempo, key on the Camelot wheel, genre, your notes on the pair). The switch «Ελεύθερα · Κράτα · Ανέβα · Κατέβα» (Free · Hold · Up · Down) says where the energy should go. Between two tracks of the set, «γέφυρα» (bridge) looks for a track that leads from the first to the second.
 4. **Look at the set:** the energy and darkness curves and «Στατιστικά set» (Set statistics) show how it flows, with warnings for sudden BPM jumps, the same artist twice in a row, or risky tracks.
 5. **Listen to the transitions:** between every two tracks there is a transition. ▶ plays it, and a click on it opens the window where you change its type, its length and where it falls.
@@ -110,7 +110,7 @@ In the navigation bar press «Sets» (the «Χτίσιμο set» page, Set build
 
 - **CUE (HOT CUE):** the cue pads.
 - **AUTO LOOP (PAD FX1), «Βαθμολόγηση» (Rating):** pads 1 to 5 the energy band, 6 to 8 the melody band; with Shift, 1 to 5 darkness and 6 to 8 εγκεκριμένο, banger, απόφυγε.
-- **SAMPLE (SAMPLER), «Κατάσταση» (Status):** εγκεκριμένο, banger, απόφυγε and the four roles; with Shift, pads 1 to 5 rate the transition from the previous track and pad 6 adds the track to «Ενεργό set» (Active set).
+- **SAMPLE (SAMPLER), «Κατάσταση» (Status):** εγκεκριμένο, banger, απόφυγε and the four roles; with Shift, pads 1 to 5 rate the transition from the previous track and pad 6 adds the track to «Ενεργό set» (Active set: the set you opened last).
 - **FADER CUTS (BEAT JUMP), «Άλματα» (Jumps):** jumps of 4 to 32 bars back and forward without losing the beat; with Shift, a jump to the parts of the track (first bass, next break and others).
 
 On the DDJ-FLX4, with SHIFT the four buttons choose other pad modes (KEYBOARD, PAD FX2, BEAT LOOP, KEY SHIFT) that do nothing in CrateMind: press one of the four again without SHIFT. Its effects are run by BEAT FX: CH SELECT picks the deck, FX SELECT the effect, LEVEL/DEPTH the WET and ON/OFF turns it on and off.
@@ -119,7 +119,7 @@ On the DDJ-FLX4, with SHIFT the four buttons choose other pad modes (KEYBOARD, P
 
 ## 7. Recording
 
-1. Choose a format in Settings › «Ήχος» › «Εγγραφή» (Recording): WAV (24-bit, about 1 GB an hour), AAC 256 kbps or AAC 128 kbps.
+1. Choose a format in Settings › «Ήχος» › «Εγγραφή» (Recording): WAV (24-bit, about 1 GB an hour) or AAC 256 kbps (about 115 MB an hour, written straight as AAC).
 2. Press the record button in the top bar, to the right of the level meter. Whatever comes out of the master is recorded, effects and safety limiter included.
 3. To stop, press the square button and then «Σίγουρα;» (Sure?).
 4. The message at the end has «Εμφάνιση στον φάκελο».

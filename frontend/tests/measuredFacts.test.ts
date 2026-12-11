@@ -119,7 +119,7 @@ describe("mixReadiness", () => {
 
 describe("the texts", () => {
   test("ready, each missing line with its own hint, unknown, loading", () => {
-    expect(readinessLines({ state: "ready" })).toEqual([{ text: "Έτοιμο για mix", hint: MIX_READY_HINT, tone: "ok" }]);
+    expect(readinessLines({ state: "ready" })).toEqual([{ text: "Έτοιμο για mix", hint: MIX_READY_HINT, tone: "ok", good: true }]);
     expect(readinessLines({ state: "missing", gates: ["downbeat", "grid", "structure"] })).toEqual([
       { text: "Χρειάζεται downbeat", hint: BAR_LINE_GUESS_HINT, tone: "missing" },
       { text: "Αβέβαιο grid", hint: GATE_HINT.grid, tone: "missing" },
@@ -131,7 +131,7 @@ describe("the texts", () => {
     expect(readinessLines({ state: "loading" })).toBeNull();
     expect(new Set(Object.values(UNKNOWN_HINT)).size).toBe(3);
     // The only-new run fills a missing bar-line score (audio_analysis._unscored_grid): the hint names that run.
-    expect(UNKNOWN_HINT.unscored).toContain("«BPM + Key · μόνο νέα»");
+    expect(UNKNOWN_HINT.unscored).toContain("«Ανάλυση · μόνο νέα»");
     expect(UNKNOWN_HINT.unscored).not.toContain("Επανανάλυση");
   });
   test("the rows of «Στοιχεία κομματιού»: one per line, the label on the first", () => {

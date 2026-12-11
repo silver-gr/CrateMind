@@ -13,12 +13,14 @@ export async function duplicateSetById(id: number, title: string): Promise<DJSet
   return copy;
 }
 
-/** Deletes a set (after its confirmation): a running mix of it stops, it leaves the «Προσθήκη σε set» order and its
- *  «Ρολόι βραδιάς» plan is dropped. */
+/** Deletes a set (after its confirmation): a running mix of it stops, it leaves the «Προσθήκη σε set» order, its
+ *  «Ρολόι βραδιάς» plan is dropped and, when it was the active set, `setsLastId` is cleared. */
 export async function deleteSetAndCleanUp(id: number): Promise<void> {
   await api.deleteSet(id);
   if (getMixSession().setId === id) stopMixSession("set-deleted");
   forgetSetTarget(id);
   // Its «Ρολόι βραδιάς» plan goes with it: set ids are given out again, and a new set must not find an old plan.
   setPref("setClocks", withPlan(getPref("setClocks"), id, null));
+  // It is no longer the active set: a later set given the same id must not become active by it.
+  if (getPref("setsLastId") === id) setPref("setsLastId", null);
 }

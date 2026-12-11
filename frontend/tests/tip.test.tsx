@@ -29,7 +29,7 @@ test("the top bar's chips and icon buttons carry no native title, and its icons 
   const controls = read("components/layout/AppearanceControls.tsx");
   expect(controls).not.toMatch(/\btitle="/);
   expect(controls.match(/<Tip side="bottom"/g)).toHaveLength(2);
-  expect(controls).toMatch(/export const barIcon = "[^"]*motion-safe:active:scale-\[0\.94\][^"]*\[&_svg\]:size-4"/);
+  expect(controls).toMatch(/export const barIcon = "[^"]*motion-safe:active:scale-\[0\.94\][^"]*\[&_svg\]:size-\[18px\]"/);
   expect(read("components/RecordingControls.tsx")).not.toMatch(/\btitle=/);
   expect(read("components/RecordingControls.tsx").match(/<Tip side="bottom" text=\{label\}>/g)).toHaveLength(2);
   const bar = read("components/layout/TopBar.tsx");
@@ -47,8 +47,8 @@ test("a disabled button that explains why keeps its pointer events, so its title
 test("the Library's side-panel icon buttons and the set rows' grip and play use the app's tooltip", () => {
   for (const [file, texts] of [
     // The crate's trash button is a HoldButton, whose own bubble carries its hint (tests/holdSites.test.tsx).
-    ["components/library/LibraryCrates.tsx", ['"Επεξεργασία"', '"Ανάλυση BPM"']],
-    ["components/library/LibrarySets.tsx", ['"Άνοιγμα στο Χτίσιμο set"']],
+    ["components/library/LibraryCrates.tsx", ['"Επεξεργασία"', '"Ανάλυση"']],
+    ["components/library/ActiveSetPanel.tsx", ['"Άνοιγμα στο Χτίσιμο set"']],
     ["components/library/LibraryHistory.tsx", ['"Άνοιγμα της σελίδας «Ιστορικό»"']],
     ["components/library/LibraryArtists.tsx", ['"Άνοιγμα της σελίδας «Καλλιτέχνες»"']],
     ["components/SetTimeline.tsx", ['"Σύρε για αλλαγή θέσης ή χρησιμοποίησε τα βέλη"', '"Ακρόαση"']],

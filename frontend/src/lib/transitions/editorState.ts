@@ -16,7 +16,8 @@ export type EditorAction =
   | { type: "load"; row: SetTransition }
   /** «Επαναφορά σε Αυτόματο»: the server's Auto row after the delete; anchors are re-resolved. */
   | { type: "reset"; row: SetTransition }
-  | { type: "saved"; row: SetTransition }
+  /** The server's row after a save; `sent` is what was posted, so an edit made while the save was on its way stays. */
+  | { type: "saved"; row: SetTransition; sent: TransitionParams }
   | { type: "preset"; preset: Preset }
   /** A curve or loop change from the parameter rows; the preset follows (`presetFor`). */
   | { type: "params"; patch: Partial<TransitionParams> }
@@ -58,8 +59,11 @@ const leaveAuto = (s: EditorState, next: TransitionParams): TransitionParams =>
 export function editorReducer(s: EditorState, a: EditorAction): EditorState {
   switch (a.type) {
     case "load":
-    case "saved":
       return initEditor(a.row);
+    case "saved": {
+      const next = initEditor(a.row);
+      return same(s.draft, a.sent) ? next : { ...next, draft: s.draft };
+    }
     case "reset":
       return initEditor({ ...a.row, out_anchor_s: null, in_anchor_s: null });
     case "preset": {
@@ -101,8 +105,9 @@ export const savePayload = (s: EditorState): TransitionParams & { from_track_id:
 /** The row the preview plays: the unsaved draft for the same pair. */
 export const draftTransition = (s: EditorState): SetTransition => ({ ...s.row, ...paramsOf(s.draft) });
 
-/** Which Set Builder modal is open: the form dialog (new set, pair note) or the transition editor, never both. */
-export function setBuilderModal(dialog: { kind: "new" | "pair" | "transition" } | null): "form" | "transition" | null {
+/** Which Set Builder modal is open: the form dialog (a new set) or the transition editor, never both. A pair note has no
+ *  dialog: it is edited on the pair's row. */
+export function setBuilderModal(dialog: { kind: "new" | "transition" } | null): "form" | "transition" | null {
   if (!dialog) return null;
   return dialog.kind === "transition" ? "transition" : "form";
 }

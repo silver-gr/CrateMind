@@ -54,7 +54,7 @@ describe("a resize handle's press: a click folds the panel, a drag resizes it", 
   });
   test("every side panel's handle hides its own panel", () => {
     expect(read("../src/pages/SetBuilder.tsx")).toContain('onClick: () => setPref("setsAnalysisFolded", true),');
-    expect(read("../src/pages/SetBuilder.tsx")).toContain('onClick: () => setPref("setsCandidatesFolded", true),');
+    expect(read("../src/pages/SetBuilder.tsx")).not.toContain("setsCandidatesFolded");   // the candidates panel left on 2026-12-10
     expect(read("../src/pages/Library.tsx")).toContain('onClick: () => setPref("libraryInspectorHidden", true),');
     expect(read("../src/pages/TaggingQueue.tsx")).toContain('onClick: () => setPref("tagPanelHidden", true),');
     expect(read("../src/components/library/LibrarySidePanel.tsx")).toContain('onClick: () => setPref("libraryFacetPanel", { ...getPref("libraryFacetPanel"), open: false }),');
@@ -94,7 +94,7 @@ describe("Cmd+B shows and hides the nav bar", () => {
 
 describe("a page tells the top bar which side panels it has", () => {
   test("a claimed side shows its state, toggles through the page, and empties when the page leaves", () => {
-    expect(pagePanelsSnapshot()).toEqual({ left: null, right: null });
+    expect(pagePanelsSnapshot()).toEqual({ left: null, right: null, split: null });
     let shown = true;
     const release = claimPagePanel("left", () => { shown = !shown; reportPagePanel("left", { title: "Υποψήφια tracks", name: "υποψηφίων tracks", shown }); });
     reportPagePanel("left", { title: "Υποψήφια tracks", name: "υποψηφίων tracks", shown });
@@ -108,7 +108,7 @@ describe("a page tells the top bar which side panels it has", () => {
     reportPagePanel("left", { title: "Υποψήφια tracks", name: "υποψηφίων tracks", shown: false });
     expect(pagePanelsSnapshot()).toBe(before);
     release();
-    expect(pagePanelsSnapshot()).toEqual({ left: null, right: null });
+    expect(pagePanelsSnapshot()).toEqual({ left: null, right: null, split: null });
   });
   test("the next page's claim is not undone by the last page's release", () => {
     const releaseOld = claimPagePanel("right", () => {});
@@ -124,17 +124,14 @@ describe("a page tells the top bar which side panels it has", () => {
   test("each page's panels: the Library and Set Builder both sides, the tagging page its right panel, and no other page", () => {
     const sides = (path: string) => [...read(path).matchAll(/usePagePanel\("(left|right)"/g)].map(match => match[1]);
     expect(sides("../src/pages/Library.tsx")).toEqual(["left", "right"]);
-    expect(sides("../src/pages/SetBuilder.tsx")).toEqual(["left", "right"]);
+    expect(sides("../src/pages/SetBuilder.tsx")).toEqual(["right"]);   // its candidates panel left on 2026-12-10
     expect(sides("../src/pages/TaggingQueue.tsx")).toEqual(["right"]);
     for (const page of ["../src/pages/Dashboard.tsx", "../src/pages/Glossary.tsx", "../src/pages/Settings.tsx"]) expect(sides(page)).toEqual([]);
   });
   test("a hidden panel takes no room: no folded strip is left, and its content stays mounted", () => {
     const sets = read("../src/pages/SetBuilder.tsx");
     expect(sets).not.toContain("w-6 bg-cm-bg-2/40");
-    expect(sets).toContain('${candidatesFolded ? "hidden" : "flex"}');
     expect(sets).toContain('${analysisFolded ? "hidden" : "flex"}');
-    expect(sets).toContain("<PageLeftRail empty={candidatesFolded}>");
-    expect(sets).not.toContain("{!candidatesFolded && (");
     expect(sets).not.toContain("{!analysisFolded && (");
     expect(read("../src/pages/TaggingQueue.tsx")).toContain('${panelHidden ? "hidden" : "flex"}');
     expect(read("../src/pages/Library.tsx")).toContain(': "gap-0 border-t", inspectorHidden && "hidden")}');
@@ -153,17 +150,18 @@ describe("a page tells the top bar which side panels it has", () => {
     }
     // One button for the top bar and the rail: the app's tooltip, a 24 px target, the side's panel glyph or the panel's own.
     const button = read("../src/components/ui/PanelToggle.tsx");
-    expect(button).toMatch(/export const panelToggleButton = "flex size-6 shrink-0 /);
+    expect(button).toMatch(/export const panelToggleButton = "flex size-\[28px\] shrink-0 /);
     expect(button).toContain("const Icon = icon ?? (side === \"left\" ? PanelLeft : PanelRight);");
     expect(button).toContain("aria-label={title ?? label} aria-pressed={pressed}");
     // A shown panel's glyph is cyan on a cyan tint; a hidden one's is muted on no fill.
     expect(button).toContain('className={cn(panelToggleButton, pressed && "bg-cm-cyan/15 text-cm-cyan hover:bg-cm-cyan/25 hover:text-cm-cyan", className)}');
     expect(button).not.toContain("bg-cm-contrast/8 text-cm-text");
   });
-  test("a left panel wears its own glyph beside the sidebar's: the Library's open tab, Set Builder's library mark", () => {
+  test("a left panel wears its own glyph beside the sidebar's: the Library's open tab", () => {
     const library = read("../src/pages/Library.tsx");
-    expect(library).toContain("LIBRARY_PANEL_TAB_LABELS.find(item => item.value === facetPanel.tab)?.icon);");
-    expect(read("../src/pages/SetBuilder.tsx")).toContain("() => setCandidatesFolded(!candidatesFolded), LibraryIcon);");
+    expect(library).toContain("const openTab = LIBRARY_PANEL_TAB_LABELS.find(item => item.value === facetPanel.tab);");
+    expect(library).toContain('usePagePanel("left", "Φίλτρα, καλλιτέχνες και ιστορικό", openTab?.panelName ?? "φίλτρων", facetPanel.open,');
+    expect(library).toContain("    openTab?.icon);");
     expect(read("../src/components/layout/TopBar.tsx")).toContain("<PanelToggle side={side} icon={panel.icon} title={panel.title}");
     // The store republishes when only the glyph changes (a tab change in the Library's left panel).
     expect(read("../src/lib/pagePanels.ts")).toContain("now.shown === panel.shown && now.icon === panel.icon)");
@@ -196,3 +194,29 @@ describe("the right panel's shortcut", () => {
   });
 });
 
+
+describe("the split's shortcut and button («Ενεργό set δίπλα στα Αρχεία»)", () => {
+  const slash = (over: Partial<{ key: string; code: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; repeat: boolean }>) =>
+    ({ key: "\\", code: "Backslash", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, repeat: false, ...over });
+  test("Cmd+\\ on a Mac, Ctrl+\\ elsewhere, on the backslash key, once per press", async () => {
+    const { isSplitShortcut, splitShortcutText } = await import("../src/lib/pagePanels");
+    expect(isSplitShortcut(slash({ metaKey: true }), true)).toBe(true);
+    expect(isSplitShortcut(slash({ ctrlKey: true }), false)).toBe(true);
+    expect(isSplitShortcut({ key: "\\", metaKey: true, ctrlKey: false, altKey: false, shiftKey: false }, true)).toBe(true);
+    expect(isSplitShortcut(slash({ ctrlKey: true }), true)).toBe(false);
+    expect(isSplitShortcut(slash({ metaKey: true }), false)).toBe(false);
+    expect(isSplitShortcut(slash({ metaKey: true, shiftKey: true }), true)).toBe(false);
+    expect(isSplitShortcut(slash({ metaKey: true, altKey: true }), true)).toBe(false);
+    expect(isSplitShortcut(slash({ metaKey: true, repeat: true }), true)).toBe(false);
+    expect(isSplitShortcut(slash({ metaKey: true, key: ".", code: "Period" }), true)).toBe(false);
+    expect(splitShortcutText(true)).toBe("⌘\\");
+    expect(splitShortcutText(false)).toBe("Ctrl+\\");
+  });
+  test("the top bar handles it only on a page that registered the split, never behind a dialog; the sheet lists it", () => {
+    const bar = read("../src/components/layout/TopBar.tsx");
+    expect(bar).toContain("if (event.defaultPrevented || !isSplitShortcut(event, mac) || hasOpenSurface() || visualsOpen() || !pagePanelsSnapshot().split) return;");
+    expect(bar).toMatch(/event\.preventDefault\(\);\s*togglePagePanel\("split"\);/);
+    expect(read("../../native/src-tauri/src/lib.rs")).not.toMatch(/CmdOrCtrl\+\\\\/);
+    expect(read("../src/components/ShortcutsDialog.tsx")).toContain('<KeyboardHint keys={["⌘", "\\\\"]} label="Αρχεία: ενεργό set δίπλα στον πίνακα" />');
+  });
+});

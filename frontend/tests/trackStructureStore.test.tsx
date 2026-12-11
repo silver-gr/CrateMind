@@ -1,9 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { renderToString } from "react-dom/server";
 import { api } from "../src/lib/api";
-import { clearStructureCache, peekTrackStructure, requestStructureSummaries, useStructureSummaries, useTrackStructure, useTrackStructureState } from "../src/lib/trackStructureStore";
-import { StructureStrip } from "../src/components/StructureStrip";
-import { TooltipProvider } from "../src/components/ui/tooltip";
+import { clearStructureCache, keptStructure, peekTrackStructure, requestStructureSummaries, useDeckStructure, useStructureSummary, useTrackStructure, useTrackStructureState } from "../src/lib/trackStructureStore";
 import type { StructureSection, StructureSummary, TrackStructure } from "../src/lib/trackStructure";
 
 const sections: StructureSection[] = [{ start_s: 0.2, beats: 128, bass: false, level: 0.3 }, { start_s: 51.4, beats: 256, bass: true, level: 1 }];
@@ -11,9 +9,13 @@ const original = api.getTrackStructures;
 const settle = () => new Promise(resolve => setTimeout(resolve, 120));
 afterEach(() => { api.getTrackStructures = original; clearStructureCache(); });
 
+// One row's entry, as the Library's «Κυματομορφή» cell reads it (effects do not run under renderToString, so nothing is asked).
+function Row({ id }: { id: number }) {
+  const summary = useStructureSummary(id);
+  return <i>{summary === undefined ? "?" : summary ? "yes" : "none"}</i>;
+}
 function Probe({ ids }: { ids: number[] }) {
-  const map = useStructureSummaries(ids, false);
-  return <span>{ids.map(id => (map.has(id) ? (map.get(id) ? "yes" : "none") : "?")).join(",")}</span>;
+  return <span>{ids.map(id => <Row key={id} id={id} />)}</span>;
 }
 
 describe("structure summaries for the rows on screen", () => {
@@ -24,7 +26,7 @@ describe("structure summaries for the rows on screen", () => {
     requestStructureSummaries([2, 3]);
     await settle();
     expect(calls).toEqual([[1, 2, 3]]);
-    expect(renderToString(<Probe ids={[1, 2, 4]} />)).toContain("yes,none,?");     // 2 has no structure; 4 was never asked
+    expect(renderToString(<Probe ids={[1, 2, 4]} />)).toContain("<i>yes</i><i>none</i><i>?</i>");     // 2 has no structure; 4 was never asked
     requestStructureSummaries([1, 2, 3]);
     await settle();
     expect(calls.length).toBe(1);
@@ -86,11 +88,44 @@ describe("a full structure outside React", () => {
   });
 });
 
-describe("the structure strip of a list row", () => {
-  test("one block per part, tall where the bass plays, and the summary as its label", () => {
-    const html = renderToString(<TooltipProvider><StructureStrip sections={sections} duration={160} /></TooltipProvider>);
-    expect(html).toContain('aria-label="Δομή: Εισαγωγή 32 bars · πρώτο μπάσο 0:51 · 0 breaks"');
-    expect(html.match(/h-\[3px\]/g)?.length).toBe(1);
-    expect(html.match(/h-full bg-cm-text\/40/g)?.length).toBe(1);
+describe("the decks' structure keeps the last one while an analysis's new answer is on its way", () => {
+  const full: TrackStructure = { track_id: 5, version: 1, quality: 0.9, sections, anchors: [51.4], phrases: [51.4] };
+  const other: TrackStructure = { ...full, quality: 0.5 };
+  test("keptStructure: the same id keeps its value while the new one is undefined; a new defined value (null too) replaces it; another id never shows it", () => {
+    let step = keptStructure(null, 5, undefined);
+    expect(step.value).toBeUndefined();
+    step = keptStructure(step.kept, 5, full);
+    expect(step.value).toBe(full);
+    step = keptStructure(step.kept, 5, undefined);       // the store asks again after an analysis
+    expect(step.value).toBe(full);
+    step = keptStructure(step.kept, 5, other);
+    expect(step.value).toBe(other);
+    step = keptStructure(step.kept, 5, null);            // a defined "none" replaces it
+    expect(step.value).toBeNull();
+    step = keptStructure(step.kept, 5, undefined);
+    expect(step.value).toBeNull();
+    step = keptStructure(keptStructure(null, 5, full).kept, 6, undefined);
+    expect(step.value).toBeUndefined();
+    expect(step.kept).toBeNull();
+    expect(keptStructure(keptStructure(null, 5, full).kept, null, null)).toEqual({ kept: null, value: null });
+  });
+  test("useDeckStructure renders the store's value as useTrackStructureState does", async () => {
+    const originalOne = api.getTrackStructure;
+    api.getTrackStructure = async id => { if (id !== 5) throw new Error("404"); return full; };
+    function Both({ id }: { id: number | null }) {
+      const a = useTrackStructureState(id), b = useDeckStructure(id);
+      const show = (v: TrackStructure | null | undefined) => (v === undefined ? "loading" : v ? "yes" : "none");
+      return <span>{`${show(a)}|${show(b)}`}</span>;
+    }
+    try {
+      expect(renderToString(<Both id={5} />)).toContain("loading|loading");
+      expect(renderToString(<Both id={null} />)).toContain("none|none");
+      peekTrackStructure(5); peekTrackStructure(6);
+      await settle();
+      expect(renderToString(<Both id={5} />)).toContain("yes|yes");
+      expect(renderToString(<Both id={6} />)).toContain("none|none");
+    } finally {
+      api.getTrackStructure = originalOne;
+    }
   });
 });

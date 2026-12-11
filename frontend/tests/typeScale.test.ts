@@ -41,7 +41,7 @@ test("text-legend stays on instrument legends", () => {
   expect(hits.sort()).toEqual([
     "components/CuePads.tsx", "components/DeckDock.tsx", "components/DeckFacts.tsx", "components/DeckRatingStrip.tsx",
     "components/DeckScrollWaveform.tsx", "components/FxRackPicker.tsx", "components/MasterMeter.tsx", "components/MiniPlayer.tsx", "components/OverviewHover.tsx",
-    "components/PlayerCues.tsx", "components/transitions/TransitionEditorDialog.tsx", "components/ui/Gauge.tsx", "pages/EnergyMaps.tsx",
+    "components/PhraseBlockRow.tsx", "components/PlayerCues.tsx", "components/transitions/TransitionEditorDialog.tsx", "components/ui/Gauge.tsx", "pages/EnergyMaps.tsx",
   ]);
 });
 

@@ -99,7 +99,7 @@ describe("the words", () => {
     // What the words say, in the code: every export the pages ask for replaces its file, and a recording's file is
     // only ever opened as a new one. A change to either side must change the words.
     for (const page of ["frontend/src/pages/Settings.tsx", "frontend/src/pages/SetBuilder.tsx",
-      "frontend/src/pages/Dashboard.tsx", "frontend/src/components/library/LibrarySets.tsx",
+      "frontend/src/pages/Dashboard.tsx", "frontend/src/components/library/ActiveSetPanel.tsx",
       "frontend/src/lib/rekordboxExport.ts"]) {
       expect(read(page)).toContain("overwrite: true");
     }

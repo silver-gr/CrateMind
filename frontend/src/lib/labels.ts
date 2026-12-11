@@ -137,7 +137,7 @@ const JOB_KIND_LABELS: Record<string, string> = {
   names: "Καθαρισμός ονομάτων",
   fingerprint: "Fingerprint",
   duplicate_scan: "Διπλότυπα",
-  analyze: "Ανάλυση BPM + key",
+  analyze: "Ανάλυση",
   artist_enrich: "Εμπλουτισμός καλλιτεχνών",
   djay_import: "Import beatgrid djay",
 };
@@ -428,7 +428,10 @@ export function translateJobMessage(message: string): string {
   const fingerprints = /, fingerprints (\d+)$/i.exec(message);
   if (fingerprints) return `${translateJobMessage(message.slice(0, fingerprints.index))}, Fingerprints: ${fingerprints[1]}`;
   const phaseFailures = /, phase failures (\d+)$/i.exec(message);
-  if (phaseFailures) return `${translateJobMessage(message.slice(0, phaseFailures.index))}, Αποτυχίες σε beatgrid/key/LUFS/ποιότητα/ήχο: ${phaseFailures[1]}`;
+  if (phaseFailures) return `${translateJobMessage(message.slice(0, phaseFailures.index))}, Αποτυχίες σε beatgrid/key/LUFS/ποιότητα/ήχο/κυματομορφή: ${phaseFailures[1]}`;
+  // The list-waveform phase (services/waveform_strip.py) is the last one: ", waveforms N" after ", families N".
+  const waveforms = /, waveforms (\d+)$/i.exec(message);
+  if (waveforms) return `${translateJobMessage(message.slice(0, waveforms.index))}, Κυματομορφές λίστας: ${waveforms[1]}`;
   // A run that grouped the sound vectors into families («Οικογένειες ήχου») adds ", families N" after ", sounds N".
   const families = /, families (\d+)$/i.exec(message);
   if (families) return `${translateJobMessage(message.slice(0, families.index))}, Οικογένειες ήχου: ${families[1]}`;
@@ -452,7 +455,7 @@ export function translateJobMessage(message: string): string {
     .replace(/, merged moved (\d+)/i, ", Συγχωνεύτηκαν μετακινημένα: $1")
     .replace(/, analyzed (\d+), analysis failed (\d+)/i, ", Αναλύθηκαν: $1, Αποτυχίες ανάλυσης: $2")
     .replace(/new-track analysis failed/i, "η ανάλυση νέων κομματιών απέτυχε")
-    .replace(/^analyzing (\d+) new tracks$/i, "Ανάλυση BPM και key για $1 νέα tracks")
+    .replace(/^analyzing (\d+) new tracks$/i, "Ανάλυση $1 νέων tracks")
     .replace(/^fingerprinting (\d+) new tracks$/i, "Fingerprints για $1 νέα tracks")
     .replace(/^analyzed (\d+), failed (\d+), essentia (\d+), validation failed (\d+)$/i, "Αναλύθηκαν: $1, Απέτυχαν: $2, Essentia: $3, Αποτυχίες validation: $4")
     .replace(/^fingerprinted (\d+)$/i, "Δημιουργήθηκαν fingerprints για $1 κομμάτια")

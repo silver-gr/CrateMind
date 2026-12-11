@@ -211,6 +211,8 @@ class RecommendQuery(BaseModel):
     profile: Literal["dj", "therapy"] = "dj"
     # Set Builder's «Ενέργεια» direction; "free" («Ελεύθερα») scores exactly as a request without it.
     energy_direction: Literal["free", "hold", "up", "down"] = "free"
+    # Left out with their open duplicate copies; only the set-less route (POST /api/recommend) reads it.
+    exclude_ids: list[int] = Field(default_factory=list, max_length=2000)
 
 
 class SavedSearchCreate(BaseModel):
@@ -276,6 +278,7 @@ class AnalyzeRequest(BaseModel):
     track_ids: Optional[list[int]] = None
     query: Optional[str] = None
     dry_run: bool = False
+    on_load: bool = False  # «Ανάλυση στη φόρτωση»: one track a deck holds, analysed only for what it lacks
 
     @property
     def scoped(self) -> bool:
@@ -287,6 +290,8 @@ class AnalyzeRequest(BaseModel):
             raise ValueError("Δώσε είτε κομμάτια είτε αναζήτηση.")
         if self.dry_run and not self.scoped:
             raise ValueError("Ο έλεγχος χωρίς εκκίνηση χρειάζεται κομμάτια ή αναζήτηση.")
+        if self.on_load and (self.track_ids is None or len(self.track_ids) != 1 or self.dry_run):
+            raise ValueError("Η ανάλυση στη φόρτωση θέλει ακριβώς ένα κομμάτι.")
         return self
 
 

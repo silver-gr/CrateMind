@@ -1,0 +1,34 @@
+# Builds projectM (the MilkDrop engine of «Οπτικά») to WebAssembly. It publishes nothing: the artifact is checked by hand
+# and committed. Source, licences and recipe: frontend/projectm-source/.
+name: projectM WebAssembly
+on:
+  workflow_dispatch:
+  push:
+    branches: [projectm-wasm]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Build
+        run: frontend/projectm-source/build.sh
+      - name: Check the module and its exports
+        run: |
+          node -e '
+            const module = new WebAssembly.Module(require("fs").readFileSync("frontend/projectm-source/dist/projectm.wasm"));
+            const glue = require("fs").readFileSync("frontend/projectm-source/dist/projectm.js", "utf8");
+            const names = ["malloc","free","pm_init","pm_texture","pm_load","pm_pcm","pm_render","pm_fps","pm_resize","pm_error","pm_destroy"];
+            const missing = names.filter(name => !glue.includes(`Module["_${name}"]`));
+            if (missing.length) { console.error("missing exports:", missing); process.exit(1); }
+            console.log("wasm compiles;", WebAssembly.Module.exports(module).length, "exports");
+          '
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: projectm-wasm
+          path: frontend/projectm-source/dist/
+          if-no-files-found: error

@@ -1,5 +1,6 @@
 import { ChevronDown, RotateCcw } from "../../lib/icons";
-import { LIBRARY_COLUMNS, columnLabel } from "../../lib/tablePreferences";
+import { LIBRARY_COLUMNS, columnLabel, type ColumnSet } from "../../lib/tablePreferences";
+import { SPLIT_COLUMNS_NOTE } from "../../lib/librarySplit";
 import { tablePreferenceStore, useTablePreferences } from "../../lib/useTablePreferences";
 import { cn } from "../../lib/cn";
 import { usePref } from "../../lib/prefs";
@@ -11,8 +12,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
  * arrow that opens the column list. The table places the pair and shows it while the caption row is hovered, one of the two has
  * the focus or the list is open. They replaced the «Στήλες» and «Επαναφορά μεγεθών» buttons of the old «Εργαλεία συλλογής» section.
  */
-export function ColumnsButton({ className }: { className?: string }) {
-  const preferences = useTablePreferences();
+export function ColumnsButton({ className, set = "main" }: { className?: string; set?: ColumnSet }) {
+  const preferences = useTablePreferences(set);
   const [hasSoundCloud] = usePref("hasSoundCloud");
   return (
     <div data-columns-button data-head-tool className={cn("flex items-center gap-0.5 rounded-md", className)}>
@@ -29,12 +30,13 @@ export function ColumnsButton({ className }: { className?: string }) {
         </PopoverTrigger>
         <PopoverContent align="end" className="w-64 p-3" aria-label="Εμφάνιση στηλών συλλογής">
           <p className="mb-2 text-sm font-medium">Στήλες συλλογής</p>
+          {set === "split" && <p className="-mt-1 mb-2 text-2xs text-cm-muted">{SPLIT_COLUMNS_NOTE}</p>}
           <div className="max-h-[min(60vh,26rem)] overflow-y-auto">
             {LIBRARY_COLUMNS.filter(column => columnOffered(column.id, hasSoundCloud)).map(column => (
               <label key={column.id} className="flex cursor-pointer items-center gap-2 rounded px-1 py-1.5 text-xs hover:bg-cm-line/5 dark:hover:bg-white/5">
                 <input type="checkbox" className="size-3.5 accent-cm-cyan" checked={preferences.visibility[column.id]}
                   disabled={column.id === "track"}
-                  onChange={event => tablePreferenceStore.setVisible(column.id, event.target.checked)} />
+                  onChange={event => tablePreferenceStore.setVisible(column.id, event.target.checked, set)} />
                 {columnLabel(column)}
               </label>
             ))}

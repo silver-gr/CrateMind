@@ -7,8 +7,8 @@ const transportModule = await import("../src/lib/mix/deckTransport");
 const { toast } = await import("sonner");
 const { deckInput } = await import("../src/lib/audio/masterBus");
 const { engage, getFxRack, paddle, release, resetFxRack, selectPreset, setAmount, setBeats, setPhraseRelease, setSlider } = await import("../src/lib/fxRack");
-const { resetPrefs } = await import("../src/lib/prefs");
-const { setDeckKeylock, setDeckKeyShift } = await import("../src/lib/mixer");
+const { resetPrefs, setPref } = await import("../src/lib/prefs");
+const { resetMixer, setDeckFilter, setDeckKeylock, setDeckKeyShift } = await import("../src/lib/mixer");
 const { FX_RACK_NODE_OPTIONS, FX_RACK_PROCESSOR } = await import("../src/lib/fxRack/types");
 import type { Anchor, EngineLoop } from "../src/lib/audio/stretchDeck";
 import type { BeatGrid } from "../src/lib/beatGrid";
@@ -89,6 +89,7 @@ async function setup(name: string) {
 const originalWorkletNode = globalThis.AudioWorkletNode;
 let stop: (() => void) | null = null;
 beforeEach(() => {
+  resetMixer();
   resetPrefs();
   resetFxRack();
   racks = [];
@@ -104,6 +105,8 @@ beforeEach(() => {
 afterEach(() => {
   stop?.();
   stop = null;
+  resetMixer();
+  resetPrefs();
   spies.splice(0).forEach(spy => spy.mockRestore());
   jest.useRealTimers();
   setDeckKeylock("A", false);
@@ -608,5 +611,254 @@ describe("leaving and failing", () => {
     a.emit({ t: "fault" });
     expect(getFxRack().decks.A.on).toBe(false);
     expect(errors).toEqual(["Ένα εφέ σταμάτησε από σφάλμα ήχου."]);
+  });
+});
+
+describe("filter FX", () => {
+  /** Deck A's rack node, its filter-FX node and its insert, once deck A is bound. */
+  const parts = () => ({
+    a: racks[0], ff: () => racks[2], insert: binds[0][1] as { input: FakeNode; output: FakeNode },
+  });
+  const ffAmount = () => racks[2].parameters.get("amount")!.value;
+
+  test("off: with the default choice nothing is built and the rack node is wired and fed as before", async () => {
+    transports.A = transport(new FakeEngine());
+    const { host } = await started("ff-off");
+    const { a, insert } = parts();
+    setDeckFilter("A", 0.5);
+    host.pollFxRack();
+    host.pollFxRack();
+    host.pollFxRack();
+    expect(racks).toHaveLength(2);
+    expect(a.connections).toEqual([insert.output]);
+    expect(a.sent.map(m => m.t)).toEqual(["preset", "clock", "track"]);
+    expect(a.parameters.get("amount")!.value).toBe(0.7);
+  });
+
+  test("built at the first bound poll, spliced between the rack node and the insert's output", async () => {
+    setPref("filterFxA", "echo");
+    transports.A = transport(new FakeEngine());
+    const { ctx } = await started("ff-built");
+    const { a, ff, insert } = parts();
+    expect(racks).toHaveLength(3);
+    expect([racks[2].name, racks[2].options]).toEqual([FX_RACK_PROCESSOR, FX_RACK_NODE_OPTIONS]);
+    expect(a.connections).toEqual([ff()]);
+    expect(ff().connections).toEqual([insert.output]);
+    expect(insert.input.connections).toEqual([a]);
+    expect(insert.output.connections).toEqual([deckInput(ctx as unknown as BaseAudioContext, "A")]);
+    expect(ff().sent).toEqual([a.last("clock"), a.last("track"), { t: "preset", id: "echo", beats: 3 }]);
+    expect(ff().of("engage")).toHaveLength(0);
+    expect(ffAmount()).toBe(0);
+    expect(a.sent.map(m => m.t)).toEqual(["preset", "clock", "track"]);
+    expect(racks[1].connections).toHaveLength(1);
+  });
+
+  test("never built before the unit is bound", async () => {
+    setPref("filterFxB", "reverb");
+    setPref("filterFxA", "echo");
+    transports.A = transport(null, { trackId: null });
+    const { host } = await started("ff-unbound");
+    setDeckFilter("B", 0.5);
+    host.pollFxRack();
+    host.pollFxRack();
+    expect(racks).toHaveLength(2);
+    transports.A = transport(new FakeEngine());
+    host.pollFxRack();
+    expect(racks).toHaveLength(3);
+    expect(racks[2].sent.slice(0, 2).map(m => m.t)).toEqual(["clock", "track"]);
+  });
+
+  test("start order: clock, track, preset, then engage; the rack node gets what it always got", async () => {
+    setPref("filterFxA", "echo");
+    setDeckFilter("A", 0.5);
+    transports.A = transport(new FakeEngine());
+    await started("ff-order");
+    const { a, ff } = parts();
+    expect(ff().sent.map(m => m.t)).toEqual(["clock", "track", "preset", "engage"]);
+    expect(a.sent.map(m => m.t)).toEqual(["preset", "clock", "track"]);
+  });
+
+  test("engages with the knob, follows its amount, releases in the dead zone and keeps the last amount", async () => {
+    setPref("filterFxA", "echo");
+    transports.A = transport(new FakeEngine());
+    await started("ff-engage");
+    const { ff } = parts();
+    setDeckFilter("A", 0.515);
+    expect(ffAmount()).toBeCloseTo(0.35, 9);
+    expect(ff().sent.at(-1)).toEqual({ t: "engage", lag: 0.03 });
+    setDeckFilter("A", -1);
+    expect(ffAmount()).toBe(0.7);
+    expect(ff().of("engage")).toHaveLength(1);
+    setDeckFilter("A", 0);
+    expect(ff().sent.at(-1)).toEqual({ t: "release", atBeat: null });
+    expect(ffAmount()).toBe(0.7);
+    const n = ff().sent.length;
+    setDeckFilter("A", 0.02);
+    expect(ff().sent).toHaveLength(n);
+    setDeckFilter("A", 0.2);
+    expect(ff().of("engage")).toHaveLength(2);
+  });
+
+  test("engages only on a track with a BPM", async () => {
+    setPref("filterFxA", "echo");
+    transports.A = transport(new FakeEngine(), { bpm: null, grid: null });
+    const { host } = await started("ff-bpm");
+    setDeckFilter("A", 0.5);
+    host.pollFxRack();
+    expect(racks).toHaveLength(3);
+    expect(racks[2].of("engage")).toHaveLength(0);
+    transports.A = { ...transports.A!, bpm: 145, grid: straight };
+    host.pollFxRack();
+    expect(racks[2].of("engage")).toHaveLength(1);
+    transports.A = { ...transports.A!, bpm: null, grid: null };
+    host.pollFxRack();
+    expect(racks[2].sent.at(-1)).toEqual({ t: "release", atBeat: null });
+  });
+
+  test("a choice change switches the preset live; «none» releases and keeps the node", async () => {
+    setPref("filterFxA", "echo");
+    transports.A = transport(new FakeEngine());
+    const { host } = await started("ff-choice");
+    const { a, ff } = parts();
+    setDeckFilter("A", 0.5);
+    const engages = ff().of("engage").length, releases = ff().of("release").length;
+    setPref("filterFxA", "reverb");
+    host.pollFxRack();
+    expect(ff().last("preset")).toEqual({ t: "preset", id: "reverb", beats: 1 });
+    expect(ff().of("engage")).toHaveLength(engages);
+    expect(ff().of("release")).toHaveLength(releases);
+    setPref("filterFxA", "none");
+    host.pollFxRack();
+    expect(ff().sent.at(-1)).toEqual({ t: "release", atBeat: null });
+    expect(racks).toHaveLength(3);
+    expect(a.connections).toEqual([ff()]);
+    const n = ff().sent.length;
+    setDeckFilter("A", 0.9);
+    setDeckFilter("A", -0.4);
+    host.pollFxRack();
+    expect(ff().sent).toHaveLength(n);
+  });
+
+  test("the length is the deck's own BEATS choice for that effect", async () => {
+    setPref("filterFxA", "echo");
+    transports.A = transport(new FakeEngine());
+    const { host } = await started("ff-beats");
+    const { ff } = parts();
+    selectPreset("A", "echo");
+    setBeats("A", 2);
+    host.pollFxRack();
+    expect(ff().last("preset")).toEqual({ t: "preset", id: "echo", beats: 2 });
+    const presets = ff().of("preset").length;
+    selectPreset("A", "lowpass");
+    host.pollFxRack();
+    expect(ff().of("preset")).toHaveLength(presets);
+  });
+
+  test("mirrors every clock and track, and the rack node receives exactly what it received without it", async () => {
+    const run = async (choice: "none" | "echo") => {
+      setPref("filterFxA", choice);
+      const engine = new FakeEngine();
+      transports.A = transport(engine);
+      const { host } = await started(`ff-mirror-${choice}`);
+      setDeckFilter("A", 0.5);
+      engine.anchor = { input: 60, output: 2.4, rate: 1, active: true };
+      engine.dispatchEvent(new Event("seeking"));
+      host.pollFxRack();
+      setDeckKeylock("A", true);
+      host.pollFxRack();
+      return { a: racks[0], ff: racks[2] };
+    };
+    const plain = await run("none");
+    expect(racks).toHaveLength(2);
+    stop?.();
+    stop = null;
+    spies.splice(0).forEach(spy => spy.mockRestore());
+    racks = [];
+    binds = [];
+    resetMixer();
+    resetPrefs();
+    resetFxRack();
+    const echo = await run("echo");
+    expect(echo.a.sent).toEqual(plain.a.sent);
+    expect(echo.ff.last("clock")).toEqual(echo.a.last("clock"));
+    expect(echo.ff.last("track")).toEqual(echo.a.last("track"));
+    expect(echo.ff.of("clock").length).toBe(echo.a.of("clock").length);
+  });
+
+  test("leaving two-deck mode releases it and stops listening to the mixer; coming back engages it again", async () => {
+    setPref("filterFxA", "echo");
+    transports.A = transport(new FakeEngine());
+    const { host } = await started("ff-stop");
+    const { ff } = parts();
+    setDeckFilter("A", 0.5);
+    expect(ff().sent.at(-1)).toMatchObject({ t: "engage" });
+    host.stopFxRack();
+    stop = null;
+    expect(ff().sent.at(-1)).toEqual({ t: "release", atBeat: null });
+    const n = ff().sent.length;
+    setDeckFilter("A", 0.9);
+    expect(ff().sent).toHaveLength(n);
+    await host.startFxRack();
+    stop = host.stopFxRack;
+    expect(ff().sent.at(-1)).toMatchObject({ t: "engage" });
+    expect(racks).toHaveLength(3);
+  });
+
+  test("its state never reaches the store; a fault blocks it until the knob is back in the dead zone", async () => {
+    setPref("filterFxA", "echo");
+    transports.A = transport(new FakeEngine());
+    await started("ff-fault");
+    const { a, ff } = parts();
+    setDeckFilter("A", 0.5);
+    ff().emit({ t: "state", engaged: true, tail: true });
+    expect(getFxRack().decks.A).toMatchObject({ on: false, tail: false });
+    ff().emit({ t: "fault" });
+    expect(errors).toEqual(["Ένα εφέ σταμάτησε από σφάλμα ήχου."]);
+    expect(a.of("release")).toHaveLength(0);
+    const engages = ff().of("engage").length;
+    setDeckFilter("A", 0.6);
+    expect(ff().of("engage")).toHaveLength(engages);
+    setDeckFilter("A", 0);
+    setDeckFilter("A", 0.6);
+    expect(ff().of("engage")).toHaveLength(engages + 1);
+  });
+
+  test("a processor error splices it out for the session", async () => {
+    setPref("filterFxA", "echo");
+    transports.A = transport(new FakeEngine());
+    const { host } = await started("ff-crash");
+    const { a, ff, insert } = parts();
+    setDeckFilter("A", 0.5);
+    ff().onprocessorerror?.();
+    expect(a.connections).toEqual([insert.output]);
+    expect(racks[2].connections).toEqual([]);
+    expect(errors).toEqual(["Ένα εφέ σταμάτησε από σφάλμα ήχου."]);
+    expect(getFxRack().available).toBe(true);
+    racks[2].onprocessorerror?.();
+    expect(a.connections).toEqual([insert.output]);
+    expect(errors).toHaveLength(1);
+    const n = racks[2].sent.length;
+    host.pollFxRack();
+    setDeckFilter("A", 0.9);
+    setDeckFilter("A", 0);
+    setDeckFilter("A", 0.3);
+    host.pollFxRack();
+    expect(racks).toHaveLength(3);
+    expect(racks[2].sent).toHaveLength(n);
+  });
+
+  test("a processor error of the deck's rack node releases it, and the mixer no longer reaches it", async () => {
+    setPref("filterFxA", "echo");
+    transports.A = transport(new FakeEngine());
+    await started("ff-rack-crash");
+    const { ff } = parts();
+    setDeckFilter("A", 0.5);
+    racks[0].onprocessorerror?.();
+    expect(ff().sent.at(-1)).toEqual({ t: "release", atBeat: null });
+    const n = ff().sent.length;
+    setDeckFilter("A", 0.9);
+    setDeckFilter("A", 0);
+    setDeckFilter("A", 0.4);
+    expect(ff().sent).toHaveLength(n);
   });
 });

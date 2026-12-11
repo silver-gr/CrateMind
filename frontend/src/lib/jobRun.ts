@@ -5,10 +5,11 @@ import { api } from "./api";
 import { wasStopped } from "./analysisRun";
 import { followAnalysisJob } from "./bpmUpdates";
 import { pollJob } from "./jobPolling";
-import { TASK_RESULT_TOAST, jobKindLabel, translateJobError, translateJobMessage } from "./labels";
+import { TASK_RESULT_TOAST, errorStatus, jobKindLabel, translateJobError, translateJobMessage } from "./labels";
 import { getPref } from "./prefs";
 import { activeRootRanges, activeTempoRange } from "./tempoRanges";
 import type { Job } from "./types";
+import type { StartResult } from "./analyzeOnLoad";
 
 // ── The running scan or analysis, as the top bar's poll last saw it ────────────────────────────────────────────
 // One reader of /scan/status feeds it (the top bar, every few seconds while the window shows); the Library's scan
@@ -89,8 +90,13 @@ export function timeLeftText(seconds: number | null): string | null {
 /** Settings shows the same result when it is open; one toast id per job keeps it to one toast. */
 export const jobToastId = (jobId: number) => `job-${jobId}`;
 
+/** Jobs that end without a toast: the analyses a deck load started (analyzeLoadedTrack). */
+const quietJobs = new Set<number>();
+export const isQuietJob = (jobId: number) => quietJobs.has(jobId);
+
 /** The end of a job as its toast: the error in Greek, «Διακόπηκε…» as a note, else the translated message. */
 export function announceJobEnd(job: Pick<Job, "id" | "kind" | "status" | "message" | "error">): void {
+  if (quietJobs.has(job.id)) return;  // «Ανάλυση στη φόρτωση» ends without a toast, from Settings too
   const options = { ...TASK_RESULT_TOAST, id: jobToastId(job.id) };
   if (job.status === "error") toast.error(translateJobError(job.error, `${jobKindLabel(job.kind)}: Απέτυχε`), options);
   else {
@@ -126,16 +132,32 @@ export const scanForNewMusic = () =>
   }),
     "Η σάρωση ξεκίνησε. Η πρόοδός της φαίνεται στην επάνω μπάρα.");
 
-/** «BPM + Key · μόνο νέα», as the button in Settings starts it. */
+/** «Ανάλυση · μόνο νέα», as the button in Settings starts it. */
 export const analyzeWaiting = () =>
   start(() => api.startAnalyze({ force: false, tempoRange: activeTempoRange(), rootRanges: activeRootRanges() }),
     "Η ανάλυση ξεκίνησε. Η πρόοδός της φαίνεται στην επάνω μπάρα.");
+
+/** «Ανάλυση στη φόρτωση»: start the analysis of one loaded track and follow it quietly: the top bar's chip and
+ * ANALYSIS_FINISHED at its end, no toast at its start or its end. Never throws. */
+export async function analyzeLoadedTrack(trackId: number): Promise<StartResult> {
+  try {
+    const job = await api.startAnalyze({ trackIds: [trackId], onLoad: true, tempoRange: activeTempoRange(), rootRanges: activeRootRanges() });
+    quietJobs.add(job.id);
+    followAnalysisJob(job, api.scanStatus);
+    setRunningJob(job);
+    window.dispatchEvent(new Event(JOB_STARTED));
+    return "started";
+  } catch (error) {
+    if ((error as { code?: unknown } | null)?.code === "already_analyzed") return "settled";
+    return errorStatus(error) === 409 ? "busy" : "failed";
+  }
+}
 
 // ── The Library's line about tracks that wait for an analysis ─────────────────────────────────────────────────
 
 export type AnalysisPending = { new: number; outdated: number };
 
-/** One calm sentence for the tracks «BPM + Key · μόνο νέα» would take; null when none waits. */
+/** One calm sentence for the tracks «Ανάλυση · μόνο νέα» would take; null when none waits. */
 export function waitingText({ new: fresh, outdated }: AnalysisPending): string | null {
   const count = (n: number) => n.toLocaleString("el-GR");
   const news = fresh === 1 ? "1 νέο κομμάτι" : `${count(fresh)} νέα κομμάτια`;

@@ -157,16 +157,31 @@ describe("raw log", () => {
   });
 
   test("shows no internal key for any message the controller can send", () => {
-    const s = createMidiState();
-    for (let status = 0x80; status <= 0xbf; status++) {
-      for (let d1 = 0; d1 < 0x48; d1++) {
-        for (const d2 of [0, 1, 0x40, 0x7f]) {
-          const out = decodeMidi([status, d1, d2], s, { tagRoute: false, now: 0 });
-          const what = describeMidiOutputs(out, isUnhandled(out));
-          expect(what).not.toMatch(/undefined|[a-z]+-[a-z]+|\b(toggle|seek|cue-release|volume|crossfader|cueGain|cueMix|paddle|amount|beats|keylock)\b/);
+    for (const ctx of [{ tagRoute: false, now: 0 }, { tagRoute: false, now: 0, preTrigger: true, shiftPadQueue: true }]) {
+      const s = createMidiState();
+      for (let status = 0x80; status <= 0xbf; status++) {
+        for (let d1 = 0; d1 < 0x48; d1++) {
+          for (const d2 of [0, 1, 0x40, 0x7f]) {
+            const out = decodeMidi([status, d1, d2], s, ctx);
+            const what = describeMidiOutputs(out, isUnhandled(out));
+            expect(what).not.toMatch(/undefined|[a-z]+-[a-z]+|\b(toggle|seek|cue-release|volume|crossfader|cueGain|cueMix|paddle|amount|beats|keylock|pretrigger|pad)\b/);
+          }
         }
       }
     }
+  });
+
+  test("Shift + Sync, Shift + Play, Shift + cue pad and Shift + AUTO LOOP in Greek", () => {
+    const line = (msg: [number, number, number], ctx = { tagRoute: false, now: 0 }) => {
+      const out = decodeMidi(msg, createMidiState(), ctx);
+      return describeMidiOutputs(out, isUnhandled(out), msg);
+    };
+    const both = { tagRoute: false, now: 0, preTrigger: true, shiftPadQueue: true };
+    expect(line([0x90, 0x03, 0x7f])).toBe("Deck A · Sync φράσης");
+    expect(line([0x90, 0x04, 0x7f], { tagRoute: false, now: 0, preTrigger: true } as never)).toBe("Deck A · Play/Pause στο τέλος του μέρους");
+    expect(line([0x90, 0x04, 0x7f])).toBe("χωρίς αντιστοίχιση");
+    expect(line([0x94, 0x1e, 0x7f], both)).toBe("Deck A · Shift + Pad 3: άλμα στο τέλος του μέρους");
+    expect(line([0x94, 0x41, 0x7f])).toBe("Deck A · Loop μέρους");
   });
 
   test("a turn of one knob is one row; notes, and another control in between, start new rows", () => {

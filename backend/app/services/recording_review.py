@@ -14,8 +14,8 @@ to the outgoing track's end): each track's own level (the median while it plays 
 window; a jump between the two tracks or a dip inside the window of 3 LU or more is flagged with its time (a dip
 across a pause between two plays only when no silence was found there: a pause is a play that dropped under -40 dB,
 not always a silence). Where the recording started is read from a start file beside it when one exists
-(`<stem>.json` with `started_at`), else from the file: a WAV's last write less its length, a converted AAC file's
-creation (the conversion starts the moment REC stops) less its length, each only when it lands inside the minute the
+(`<stem>.json` with `started_at`), else from the file: a WAV's last write less its length, an AAC file converted at
+the stop before live AAC by its creation less its length, each only when it lands inside the minute the
 name carries; else that minute itself, and the report says the times are approximate.
 
 One measurement runs at a time, in a thread of its own, at a lower priority, with progress and a stop, and waits
@@ -68,7 +68,7 @@ NOT_FOUND = "Δεν βρέθηκε το αρχείο της εγγραφής."
 NO_FFMPEG = "Δεν βρέθηκε το ffmpeg· η αναφορά δεν γίνεται."
 BUSY = "Αναλύεται ήδη μια εγγραφή· περίμενε να τελειώσει ή σταμάτησέ την."
 RECORDING_NOW = "Η εγγραφή συνεχίζεται ακόμα· η αναφορά γίνεται όταν σταματήσει."
-CONVERTING = "Η εγγραφή μετατρέπεται σε AAC· δοκίμασε ξανά σε λίγο."
+FINISHING = "Μια εγγραφή κλείνει ακόμα· δοκίμασε ξανά σε λίγα δευτερόλεπτα."
 FAILED = "Η ανάλυση της εγγραφής απέτυχε· το αρχείο δεν διαβάστηκε ολόκληρο."
 NOT_MEASURED = "Η εγγραφή δεν έχει αναλυθεί ακόμα."
 
@@ -136,7 +136,8 @@ def recording_start(path: Path, seconds: float | None) -> tuple[datetime | None,
     if seconds is not None:
         try:
             info = path.stat()
-            # A WAV is last written at its stop; an AAC file is made by the conversion that starts at the stop.
+            # A WAV is last written at its stop; an AAC file without a start file was converted at the stop (before
+            # live AAC). A live AAC file always has its start file.
             moment = info.st_mtime if path.suffix == ".wav" else getattr(info, "st_birthtime", None)
             guess = datetime.fromtimestamp(moment, UTC) - timedelta(seconds=seconds) if moment else None
         except (OSError, OverflowError, ValueError):
@@ -545,14 +546,19 @@ def list_recordings(folder: Path, ffprobe: str | None) -> list[dict]:
         names = [entry.name for entry in folder.iterdir() if RECORDING_NAME.fullmatch(entry.name)]
     except OSError:
         return []
+    from . import recorder
+
+    live = recorder.live_path()  # the file being written now has no report yet
     out = []
     for name in sorted(names, reverse=True):
         path = folder / name
         try:
             if path.is_symlink() or not path.is_file():
                 continue
+            if live is not None and live.name == name and live.parent.resolve() == folder.resolve():
+                continue
             if path.suffix == ".wav" and path.with_suffix(".m4a").exists():
-                continue  # a conversion under way
+                continue  # files from before live AAC: a conversion's WAV
             measured = kept(path)  # its length is on record: no probe of an AAC file on every visit
             seconds = measured["seconds"] if measured else recording_seconds(path, ffprobe)
             started, known = recording_start(path, seconds)
@@ -632,11 +638,11 @@ def start(folder: Path, name: str, ffmpeg: str | None, ffprobe: str | None) -> d
     path = recording_file(folder, name)
     if not ffmpeg:
         raise RecordingError(409, NO_FFMPEG)
-    with recorder._lock:
-        if recorder._session is not None and recorder._session.path.resolve() == path.resolve():
-            raise RecordingError(409, RECORDING_NOW)
-    if path.suffix == ".wav" and (path.with_suffix(".m4a").exists() or recorder.converting()):
-        raise RecordingError(409, CONVERTING)
+    live = recorder.live_path()
+    if live is not None and live.resolve() == path.resolve():
+        raise RecordingError(409, RECORDING_NOW)
+    if recorder.finishing() or (path.suffix == ".wav" and path.with_suffix(".m4a").exists()):
+        raise RecordingError(409, FINISHING)
     with _lock:
         if _job is not None and _job.state == "running":
             raise RecordingError(409, BUSY)

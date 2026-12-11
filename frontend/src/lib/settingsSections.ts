@@ -27,12 +27,12 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   {
     id: "appearance",
     label: "Εμφάνιση",
-    keywords: "θέμα νυχτερινό κενό ηλιακό φως night solar φόντο πυκνότητα μειωμένη κίνηση σύμπτυξη πλαϊνής μπάρας κυματομορφή κυματομορφές μεταφοράς χρώματα συχνότητες θέση decks eq",
+    keywords: "θέμα νυχτερινό κενό ηλιακό φως night solar φόντο πυκνότητα μειωμένη κίνηση σύμπτυξη πλαϊνής μπάρας κυματομορφή κυματομορφές μεταφοράς χρώματα συχνότητες θέση decks eq μέρη του track μέρη κομματιού στήλες αρχείων πίνακας ζώνες μπάρα αριθμός ενέργεια σκοτεινότητα μελωδία φράσεις φράση γραμμή φράσεων επισήμανση μερών αρίθμηση bars ανά φράση συνεχής μέρη του track milkdrop projectm presets οπτικά χρόνος ανά preset ρυθμός καρέ fps ανάλυση αγαπημένα",
   },
   {
     id: "decks",
     label: "Decks",
-    keywords: "σημείο εκκίνησης αρχή αρχείου πρώτο cue πρώτο beat φόρτωση μηδενισμός eq filter φίλτρο fx στη φόρτωση mixer crossfader καμπύλη ομαλό απότομο ανενεργό εύρος pitch fader tempo αυτόματη αναπαραγωγή επιλογής προτεινόμενα cues δομή pads γρήγορη βαθμολογία ενέργεια σκοτεινότητα προτάσεις επόμενου track επόμενο controller midi jog nudge bend κουμπιά fx εφέ hpf lpf flanger echo reverb phaser επαναφορά μηνύματα χωρίς αντιστοίχιση καταγραφή όλων των μηνυμάτων παύσεις και εκκινήσεις των decks βοηθός σημείου μίξης σημείο μίξης ξεκίνα drop cue για drop flx4 ddj pioneer beat fx",
+    keywords: "σημείο εκκίνησης αρχή αρχείου πρώτο cue πρώτο beat φόρτωση μηδενισμός eq filter φίλτρο fx στη φόρτωση ανάλυση mixer crossfader καμπύλη ομαλό απότομο ανενεργό εύρος pitch fader tempo αυτόματη αναπαραγωγή επιλογής προτεινόμενα cues δομή pads γρήγορη βαθμολογία ενέργεια σκοτεινότητα προτάσεις επόμενου track επόμενο controller midi jog nudge bend κουμπιά fx εφέ hpf lpf flanger echo reverb phaser επαναφορά μηνύματα χωρίς αντιστοίχιση καταγραφή όλων των μηνυμάτων παύσεις και εκκινήσεις των decks βοηθός σημείου μίξης σημείο μίξης ξεκίνα drop cue για drop ενέργειες στο τέλος του μέρους άλμα παύση ξεκίνα μαζί shift cue pad συντομεύσεις μετρητής φράσεων sync φράσης φράση loop μέρους σημεία που προτείνονται cue πριν το drop pad 7 ένδειξη μέρους θέση στη φράση τι προτείνουν τα pads μέρη του track σημεία μίξης flx4 ddj pioneer beat fx",
   },
   {
     id: "audio",
@@ -57,7 +57,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   {
     id: "system",
     label: "Σύστημα",
-    keywords: "backup αντίγραφο αντίγραφα ασφαλείας κρατιούνται επαναφορά επαναφέρω ημέρες μέρες χώρος json εξαγωγή metadata μεταφορά άλλη συσκευή ανταλλαγή διαδρομές output φάκελος εξαγωγών εγγραφών αλλαγή φακέλου κατάσταση υγεία βάση δεδομένων τελευταία εργασία ffprobe fpcalc σχετικά έκδοση άδεια συντελεστές πρώτα βήματα οδηγός βοήθεια λεξικό όρων αρχείο καταγραφής logs now playing stream streaming obs τίτλος track που παίζει σφάλμα αναφορά προβλήματος εργαλεία δοκιμών developer προγραμματιστή ακουστικά έξοδος mixtrack διαγνωστικό",
+    keywords: "backup αντίγραφο αντίγραφα ασφαλείας κρατιούνται επαναφορά επαναφέρω ημέρες μέρες χώρος json εξαγωγή metadata μεταφορά άλλη συσκευή ανταλλαγή διαδρομές output φάκελος εξαγωγών εγγραφών αλλαγή φακέλου κατάσταση υγεία βάση δεδομένων τελευταία εργασία ffprobe fpcalc σχετικά έκδοση άδεια συντελεστές πρώτα βήματα οδηγός βοήθεια λεξικό όρων αρχείο καταγραφής logs now playing stream streaming obs τίτλος track που παίζει σφάλμα αναφορά προβλήματος εργαλεία δοκιμών developer προγραμματιστή ακουστικά έξοδος mixtrack διαγνωστικό osc udp θύρα οπτικά φωτισμός resolume touchdesigner τι νέο συμβουλές ξενάγηση",
   },
 ];
 
@@ -74,6 +74,7 @@ export interface SettingsAnchor {
 
 export const SETTINGS_ANCHORS: readonly SettingsAnchor[] = [
   { id: "waveforms", section: "appearance", label: "Κυματομορφές" },
+  { id: "milkdrop", section: "appearance", label: "MilkDrop" },
   { id: "controller", section: "decks", label: "Controller" },
   { id: "playback", section: "audio", label: "Ένταση ακρόασης" },
   { id: "recording", section: "audio", label: "Εγγραφή" },
@@ -91,7 +92,12 @@ export const SETTINGS_ANCHORS: readonly SettingsAnchor[] = [
   { id: "status", section: "system", label: "Κατάσταση" },
   { id: "updates", section: "system", label: "Ενημερώσεις" },
   { id: "now-playing", section: "system", label: "Now playing για streams" },
+  { id: "osc-out", section: "system", label: "Έξοδος OSC" },
   { id: "test-tools", section: "system", label: "Εργαλεία δοκιμών" },
+  { id: "deck-cues", section: "decks", label: "Cues και βαθμολογία" },
+  { id: "deck-mixer", section: "decks", label: "Mixer" },
+  { id: "deck-play", section: "decks", label: "Αναπαραγωγή" },
+  { id: "bpm-key", section: "analysis", label: "BPM & Key" },
 ];
 
 /** The DOM id of a group, for links and scrolling. */
@@ -126,10 +132,13 @@ function hasEvery(text: string, terms: string[]): boolean {
 export function matchSettingsSections<T extends SettingsSection>(sections: readonly T[], query: string): T[] {
   const terms = words(query);
   if (terms.length === 0) return [...sections];
-  return sections.filter(section => {
+  const hits = sections.filter(section => {
     const groups = SETTINGS_ANCHORS.filter(anchor => anchor.section === section.id).map(anchor => anchor.label).join(" ");
     return hasEvery(`${section.label} ${groups} ${section.keywords}`, terms);
   });
+  // A section the query names comes first: «ανάλυση» opens «Ανάλυση», not a section that only holds such a setting.
+  const named = hits.filter(section => hasEvery(section.label, terms));
+  return [...named, ...hits.filter(section => !named.includes(section))];
 }
 
 /** The group of `section` whose heading holds every word of the query, for search to scroll to; null when none does. */

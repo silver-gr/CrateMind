@@ -5,7 +5,7 @@ import { CONTROL_COPY } from "../../lib/transitions/copy";
 import { sourceToAudio, windowAudioS, type LaneSpec } from "../../lib/transitions/dualWaveform";
 import { TrackWaveform } from "../ui/TrackWaveform";
 
-interface Span { left: number; width: number }
+export interface Span { left: number; width: number }
 export interface OverviewLayout { t0: number; t1: number; out: Span; in: Span }
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
@@ -31,6 +31,30 @@ export function overviewViewport(l: OverviewLayout, view: { centerAudioS: number
 
 export const clampViewCenter = (l: OverviewLayout, centerAudioS: number) => clamp(centerAudioS, l.t0, l.t1);
 
+const barAudioOf = (out: LaneSpec) => barSeconds(out.grid, out.anchorS) / (out.rate > 0 ? out.rate : 1);
+
+/** Where the view rectangle (`vp`, kept inside the strip) and the transition window's band (`win`) stand, as fractions. */
+export function overviewSpans(out: LaneSpec, inn: LaneSpec, win: { outStartS: number; bars: number }, view: { centerAudioS: number; bars: number }): { vp: Span; win: Span } {
+  const layout = overviewLayout(out, inn);
+  const span = Math.max(1e-6, layout.t1 - layout.t0);
+  const vp = overviewViewport(layout, view, barAudioOf(out));
+  const winStart = sourceToAudio(out, win.outStartS);
+  return {
+    vp: { left: clamp(vp.left, 0, 1 - vp.width), width: vp.width },
+    win: { left: (winStart - layout.t0) / span, width: windowAudioS(out.grid, win.outStartS, win.bars, out.rate) / span },
+  };
+}
+
+/** The share of the overview's width each track's tag may take, at its end of the strip. */
+export const TAG_SHARE = 0.3;
+
+/** Which tag lies over the view rectangle or the window band (it is then drawn faint, so what it covers shows). */
+export function overviewTagDims(out: LaneSpec, inn: LaneSpec, win: { outStartS: number; bars: number }, view: { centerAudioS: number; bars: number }): { out: boolean; in: boolean } {
+  const s = overviewSpans(out, inn, win, view);
+  const hits = (lo: number, hi: number) => [s.vp, s.win].some(x => x.left < hi && x.left + x.width > lo);
+  return { out: hits(0, TAG_SHARE), in: hits(1 - TAG_SHARE, 1) };
+}
+
 const pct = (f: number) => `${(f * 100).toFixed(3)}%`;
 const mmss = (s: number) => `${s < 0 ? "−" : ""}${Math.floor(Math.abs(s) / 60)}:${String(Math.floor(Math.abs(s) % 60)).padStart(2, "0")}`;
 
@@ -49,11 +73,9 @@ export function TransitionOverview({ out, in: inn, window: win, view, onViewChan
 }) {
   const layout = overviewLayout(out, inn);
   const span = Math.max(1e-6, layout.t1 - layout.t0);
-  const barAudioS = barSeconds(out.grid, out.anchorS) / (out.rate > 0 ? out.rate : 1);
-  const vp = overviewViewport(layout, view, barAudioS);
-  const vpLeft = clamp(vp.left, 0, 1 - vp.width);
-  const winStart = sourceToAudio(out, win.outStartS);
-  const winSpan = { left: (winStart - layout.t0) / span, width: windowAudioS(out.grid, win.outStartS, win.bars, out.rate) / span };
+  const barAudioS = barAudioOf(out);
+  const { vp, win: winSpan } = overviewSpans(out, inn, win, view);
+  const vpLeft = vp.left;
   const drag = useRef<{ id: number; x: number; center: number } | null>(null);
 
   const setCenter = (c: number) => { const next = clampViewCenter(layout, c); if (Math.abs(next - view.centerAudioS) > 1e-9) onViewChange(next); };

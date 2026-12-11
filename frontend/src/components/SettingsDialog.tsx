@@ -119,6 +119,8 @@ export default function SettingsDialog() {
               // A toast over the window (a scan's or a backup's result) is closed or acted on, never a click outside.
               const at = event.target;
               if (at instanceof Element && at.closest("[data-sonner-toaster]")) event.preventDefault();
+              // So is the walk's bubble of «Τι νέο στην 1.0» (components/TourCoach.tsx), docked over the window.
+              if (at instanceof Element && at.closest("[data-tour-bubble]")) event.preventDefault();
             }}
             onEscapeKeyDown={event => {
               // Escape in a search that holds text clears it (Settings' own handler) and keeps the window open.

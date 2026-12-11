@@ -79,10 +79,10 @@ All of this step by step, together with the controller, recording and backups: [
 ## What it does, in brief
 
 - **Collection:** reads MP3, FLAC, WAV, AIFF, M4A, OGG and Opus (an AIFF without a title or artist in its ID3 tags gives its own NAME and AUTH fields). Search with filters (`energy:7+ bpm:140-150 status:approved`, the full syntax in [`docs/SEARCH_SYNTAX.md`](docs/SEARCH_SYNTAX.md)), ready filters, crates, duplicates, play history.
-- **Analysis:** its own BPM, key, beatgrid and structure (where the bass comes in and where it stops, phrase lines every 8 bars), and loudness (LUFS). Everything happens on your computer. The BPM range the analysis looks in is changed in Settings › «Ανάλυση» (Analysis) › «Εύρος BPM ανάλυσης» (Analysis BPM range), and separately for each folder in Settings › «Συλλογή» (Collection) › «Συνδεδεμένοι φάκελοι» (Connected folders). Tracks already analysed keep their BPM; to measure them again with another range, right-click tracks or a crate › «Ανάλυση BPM…» (BPM analysis…).
+- **Analysis:** its own BPM, key, beatgrid and structure (where the bass comes in and where it stops, phrase lines every 8 bars), and loudness (LUFS). Everything happens on your computer. The BPM range the analysis looks in is changed in Settings › «Ανάλυση» (Analysis) › «Εύρος BPM ανάλυσης» (Analysis BPM range), and separately for each folder in Settings › «Συλλογή» (Collection) › «Συνδεδεμένοι φάκελοι» (Connected folders). Tracks already analysed keep their BPM; to measure them again with another range, right-click tracks or a crate › «Ανάλυση» (BPM analysis…).
 - **Rating:** status, role in the set, energy, darkness, melody, sub-genre, voice, notes. With the mouse, with the keyboard in «Χαρακτηρισμός tracks» (Track tagging), or with the controller's pads.
 - **Sets:** suggestions for the next track or for a bridge track between two, with their reasons (it is not “AI”: it is a transparent score from tempo, key, genre and your own notes). Energy curves, warnings, transitions you listen to and adjust, and playback of the whole set as one mix.
-- **Two decks and a mixer:** EQ, filter, Sync, key lock, loops, hot cues, quantize, 66 effects, waveforms with beatgrid, Auto Gain, a safety limiter and a Maximizer on the master, and recording of the master to WAV or AAC.
+- **Two decks and a mixer:** EQ, filter, Sync, key lock, loops, hot cues, quantize, 68 effects, waveforms with beatgrid, Auto Gain, a safety limiter and a Maximizer on the master, and recording of the master to WAV or AAC.
 
 The full list, with the names of the buttons and settings: [`docs/FEATURES.en.md`](docs/FEATURES.en.md). The app's terms in plain Greek: «Λεξικό όρων» (Glossary), inside the app (⌘K or Ctrl+K, and type «λεξικό» (glossary)).
 
@@ -125,7 +125,7 @@ The full list, with the names of the buttons and settings: [`docs/FEATURES.en.md
 - The app is in Greek only, and a few words stay in English (BPM, beatgrid, tag, export).
 - There is no version for Linux or for Intel Macs.
 - The Mac app's self-update has not yet been tried end to end on a real Mac; the update archive is checked in every CI build. On Windows, the update states in the top bar and «Εγκατάσταση τώρα» (Install now) were tried on a real computer with a test update from a local folder (install and reopen); the question when a deck holds a track and the refusal while «REC» records have not been tried there yet.
-- Recording does not start with less than 2 GB free in the export folder, and stops by itself when the disk is almost full or at a WAV's 4 GB limit (about 4 hours); the file is kept up to that point. Make a short test recording before a real set.
+- Recording does not start with less than 2 GB free in the export folder, and stops by itself only when the disk is almost full; the file is kept up to that point. A WAV goes on without a gap in a new file about every 4 hours; AAC has no such limit. Make a short test recording before a real set.
 - On the two decks, a track over about 18 minutes (400 MiB of audio) plays in the simple player, without pitch, key lock, loop and Sync; there, on an audio output with a different sample rate from the file's, short gaps in the sound were measured (a few milliseconds).
 
 Detailed limits per feature: [`docs/FEATURES.en.md#limitations`](docs/FEATURES.en.md#limitations).

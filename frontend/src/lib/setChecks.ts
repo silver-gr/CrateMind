@@ -1,4 +1,5 @@
-// The Greek of the set analysis's risk list and transition warnings (GET /sets/{id}/analysis). Pure.
+// The Greek of the set analysis's risk list and transition warnings (GET /sets/{id}/analysis). Pure. The risk list
+// stands in «Στατιστικά set», the warnings on the timeline's pair rows and in «Προετοιμασία gig…».
 import type { SetAnalysis } from "./types";
 
 export type RiskyTrack = SetAnalysis["risky_tracks"][number];
@@ -29,7 +30,6 @@ export function placeOf(positions: readonly number[], position: number): number 
 }
 
 export type RiskLine = { position: number; place: number; label: string; reason: RiskyTrack["reason"]; text: string };
-export type WarningLine = { position: number; from: number; to: number; text: string };
 
 /** The risk list's rows, in set order; a row with an unknown reason or outside the loaded rows is left out. */
 export function riskLines(analysis: Pick<SetAnalysis, "risky_tracks">, positions: readonly number[]): RiskLine[] {
@@ -39,10 +39,37 @@ export function riskLines(analysis: Pick<SetAnalysis, "risky_tracks">, positions
   });
 }
 
-/** The warnings' rows; a click goes to the incoming track (`position`). */
+export type WarningLine = { position: number; from: number; to: number; text: string };
+
+/** The warnings' rows (the gig checklist lists them); a click goes to the incoming track (`position`). */
 export function warningLines(analysis: Pick<SetAnalysis, "transition_warnings">, positions: readonly number[]): WarningLine[] {
   return (analysis.transition_warnings ?? []).flatMap(warning => {
     const [from, to, text] = [placeOf(positions, warning.from_position), placeOf(positions, warning.to_position), warningText(warning)];
     return from == null || to == null || text == null ? [] : [{ position: warning.to_position, from, to, text }];
   });
+}
+
+/**
+ * The warning kinds a pair row shows as a chip of their own. A BPM jump is already the row's ± BPM pill (amber over
+ * 8 BPM, the jump's own threshold), so it gets none.
+ */
+export const PAIR_CHIP_TONE: Record<string, "amber" | "rose"> = { same_artist: "amber", two_vocals: "amber", noted_clash: "rose" };
+
+export type PairWarning = { kind: string; text: string; tone: "amber" | "rose" };
+
+/**
+ * The warnings each pair row shows, keyed `${fromTrackId}-${toTrackId}`. `rows` are the rows the analysis was read
+ * with: its positions name them, and the track ids keep each chip on its pair while the order changes before the next
+ * analysis. An unknown kind, a BPM jump or a pair outside the rows is left out.
+ */
+export function pairWarnings(analysis: Pick<SetAnalysis, "transition_warnings"> | null, rows: readonly { position: number; track: { id: number } }[]): Record<string, PairWarning[]> {
+  const byPosition = new Map(rows.map(row => [row.position, row.track.id]));
+  const out: Record<string, PairWarning[]> = {};
+  for (const warning of analysis?.transition_warnings ?? []) {
+    const [from, to, text, tone] = [byPosition.get(warning.from_position), byPosition.get(warning.to_position), warningText(warning), PAIR_CHIP_TONE[warning.kind]];
+    if (from == null || to == null || text == null || !tone) continue;
+    const key = `${from}-${to}`;
+    out[key] = [...(out[key] ?? []), { kind: warning.kind, text, tone }];
+  }
+  return out;
 }

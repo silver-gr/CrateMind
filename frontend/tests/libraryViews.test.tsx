@@ -147,7 +147,7 @@ test("the Library hosts the views: params kept, the table kept mounted and inert
   expect(library).toContain('<div data-library-views className="flex shrink-0 items-center px-3 py-1.5">');
   expect(library).toContain('onChange={showView} className="max-w-full flex-wrap gap-y-0.5" />');
   // The table stays mounted while a view shows: invisible, inert, out of the flow.
-  expect(library).toContain('<div className={cn("min-h-0 min-w-0 flex-1", inView && "invisible absolute inset-0")} inert={inView} aria-hidden={inView || undefined} data-library-table {...browse.bind}>');
+  expect(library).toContain('<div className={cn("min-h-0 min-w-0 flex-1", inView && "invisible absolute inset-0", splitShown && !inView && BROWSE_FOCUS_CLASS)} inert={inView} aria-hidden={inView || undefined} data-library-table {...browse.bind}>');
   expect(library).not.toMatch(/\{!inView && \(?\s*<div[^>]*data-library-table/);
   expect(library).toContain("<LibraryViewBody view={libView} query={appliedQuery} rows={sorted} rowsLoading={loading} onQuery={queryFromView} onOpenTrack={selectFromUser} />");
   // The bulk bar never shows over a view, and nothing clears the selection for it; J/K and their hint belong to the table.

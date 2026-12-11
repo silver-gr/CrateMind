@@ -35,17 +35,20 @@ describe("set menu", () => {
     return { exportAs: rec("export"), exportRekordbox: rec("rekordbox"), duplicate: rec("duplicate"), rename: rec("rename"), remove: rec("remove"), ...over };
   }
 
-  test("Library: open, active set, then export, rename, copy and delete", () => {
+  test("Library: open, «παιγμένο», gig and quick prep, then export, rename, copy and delete; no «Ενεργό set» entry", () => {
     const calls: Calls = [];
     const rec = recorder(calls);
-    const entries = setMenuEntries(actions({ open: rec("open"), active: { checked: true, toggle: rec("active") } }, calls));
-    expect(labels(entries)).toEqual(["Άνοιγμα στο Χτίσιμο set", "Ενεργό set", "—", "Εξαγωγή", "Μετονομασία…", "Δημιουργία αντιγράφου", "—", "Διαγραφή set…"]);
-    expect(find(entries, "Ενεργό set")).toMatchObject({ type: "check", checked: true });
+    const entries = setMenuEntries(actions({
+      open: rec("open"), markPlayed: { disabled: false, run: rec("played") }, gigPrep: { disabled: false, run: rec("gig") }, prep: rec("prep"),
+    }, calls));
+    expect(labels(entries)).toEqual(["Άνοιγμα στο Χτίσιμο set", "Σήμανση set ως παιγμένο", "Προετοιμασία gig…", "Γρήγορη προετοιμασία…", "—",
+      "Εξαγωγή", "Μετονομασία…", "Δημιουργία αντιγράφου", "—", "Διαγραφή set…"]);
+    expect(labels(entries)).not.toContain("Ενεργό set");
     expect(find(entries, "Διαγραφή set…")).toMatchObject({ danger: true });
-    select(find(entries, "Ενεργό set"));
+    select(find(entries, "Άνοιγμα στο Χτίσιμο set"));
     select(find(entries, "Μετονομασία…"));
     select(find(entries, "Διαγραφή set…"));
-    expect(calls.map(c => c.name)).toEqual(["active", "rename", "remove"]);
+    expect(calls.map(c => c.name)).toEqual(["open", "rename", "remove"]);
   });
 
   test("Set Builder: the mix and «παιγμένο» come first; the export list names the JSON backup", () => {
@@ -85,7 +88,7 @@ describe("crate menu", () => {
 
   test("the Crates tab shows every item; delete is last and rose", () => {
     expect(labels(crateMenuEntries(crate(), ctx()))).toEqual([
-      "Άνοιγμα", "Καρφίτσωμα", "Κύριο crate", "—", "Επεξεργασία…", "Ανάλυση BPM…", "—", "Διαγραφή crate…",
+      "Άνοιγμα", "Καρφίτσωμα", "Κύριο crate", "—", "Επεξεργασία…", "Ανάλυση", "—", "Διαγραφή crate…",
     ]);
     expect(find(crateMenuEntries(crate(), ctx()), "Διαγραφή crate…")).toMatchObject({ danger: true });
   });
@@ -107,14 +110,19 @@ describe("crate menu", () => {
 describe("transition menu", () => {
   function ctx(over: Partial<TransitionMenuContext> = {}, calls: Calls = []): TransitionMenuContext {
     const rec = recorder(calls);
-    return { hasTransition: true, mixable: true, hasNote: false, preview: rec("preview"), edit: rec("edit"), bridge: rec("bridge"), note: rec("note"), ...over };
+    return { hasTransition: true, mixable: true, hasNote: false, preview: rec("preview"), edit: rec("edit"), bridge: rec("bridge"), note: rec("note"), clearNote: rec("clearNote"), ...over };
   }
 
-  test("preview and edit, then bridge and note", () => {
+  test("preview and edit, then bridge and note; the note opens no dialog, and one with text can be cleared", () => {
     expect(labels(transitionMenuEntries(ctx()))).toEqual([
-      "Προεπισκόπηση μετάβασης", "Επεξεργασία μετάβασης…", "—", "Βρες track-γέφυρα", "Σημείωση μετάβασης…",
+      "Προεπισκόπηση μετάβασης", "Επεξεργασία μετάβασης…", "—", "Βρες track-γέφυρα", "Σημείωση μετάβασης",
     ]);
-    expect(labels(transitionMenuEntries(ctx({ hasNote: true })))[4]).toBe("Επεξεργασία σημείωσης…");
+    const calls: Calls = [];
+    const withNote = transitionMenuEntries(ctx({ hasNote: true }, calls));
+    expect(labels(withNote).slice(3)).toEqual(["Βρες track-γέφυρα", "Σημείωση μετάβασης", "Διαγραφή σημείωσης"]);
+    select(find(withNote, "Σημείωση μετάβασης"));
+    select(find(withNote, "Διαγραφή σημείωσης"));
+    expect(calls.map(call => call.name)).toEqual(["note", "clearNote"]);
   });
 
   test("an unmixable pair disables the preview with the pill's reason; no transition yet disables both", () => {
@@ -208,10 +216,10 @@ describe("column header menu", () => {
     ]);
   });
 
-  test("«Track» cannot be hidden; a `sort:` token hides the sort; «Δομή» has no sort", () => {
+  test("«Track» cannot be hidden; a `sort:` token hides the sort; «Κυματομορφή» has no sort", () => {
     expect(labels(columnMenuEntries("track", ctx()))).not.toContain("Απόκρυψη στήλης");
     expect(labels(columnMenuEntries("bpm", ctx({ setSort: undefined })))).not.toContain("Ταξινόμηση");
-    expect(labels(columnMenuEntries("structure", ctx()))).not.toContain("Ταξινόμηση");
+    expect(labels(columnMenuEntries("wave", ctx()))).not.toContain("Ταξινόμηση");
     const columns = sub(columnMenuEntries("bpm", ctx()), "Στήλες");
     expect(columns).toHaveLength(LIBRARY_COLUMNS.length);
     expect(disabled(columns[0])).toBe(true);
@@ -258,9 +266,22 @@ describe("eitherMenu", () => {
 
 test("«Άνοιγμα στο Χτίσιμο set» is one phrase everywhere, with no quotes inside it", () => {
   const quoted = "Άνοιγμα στο " + "«Χτίσιμο set»";
-  for (const file of ["components/library/LibrarySets.tsx", "lib/menus/setMenu.ts", "pages/Dashboard.tsx", "lib/usePlayHistoryList.ts"]) {
+  for (const file of ["components/library/ActiveSetPanel.tsx", "lib/menus/setMenu.ts", "pages/Dashboard.tsx", "lib/usePlayHistoryList.ts"]) {
     const source = readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
     expect(source).toContain("Άνοιγμα στο Χτίσιμο set");
     expect(source).not.toContain(quoted);
   }
+});
+
+test("the transition menu leaves «Βρες track-γέφυρα» out without a bridge, and a set row's menu has no library removal", async () => {
+  const { transitionMenuEntries } = await import("../src/lib/menus/transitionMenu");
+  const noop = () => {};
+  const base = { hasTransition: true, mixable: true, hasNote: true, preview: noop, edit: noop, note: noop, clearNote: noop };
+  const labels = (entries: { type: string; label?: string }[]) => entries.map(entry => entry.type === "item" ? entry.label : entry.type);
+  const withBridge = labels(transitionMenuEntries({ ...base, bridge: noop }) as never);
+  const without = labels(transitionMenuEntries(base) as never);
+  expect(withBridge).toContain("Βρες track-γέφυρα");
+  expect(without).toEqual(withBridge.filter(label => label !== "Βρες track-γέφυρα"));
+  const menu = readFileSync(new URL("../src/lib/menus/useTrackMenu.tsx", import.meta.url), "utf8");
+  expect(menu).toContain("remove: inOwnSet ? undefined : o.remove,");
 });

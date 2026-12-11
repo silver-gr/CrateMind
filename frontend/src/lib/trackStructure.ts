@@ -20,7 +20,7 @@ export const STRUCTURE_SURE = 0.8;
 
 export type SectionKind = "intro" | "buildup" | "main" | "break" | "outro";
 export const SECTION_LABELS: Record<SectionKind, string> = { intro: "Εισαγωγή", buildup: "Build-up", main: "Κύριο μέρος", break: "Break", outro: "Κλείσιμο" };
-/** The main part a build-up leads into. */
+/** A main part the bass returns in: after a build-up or a break (the first main, after the intro, is not one). */
 export const DROP_LABEL = "Drop";
 
 /**
@@ -33,10 +33,10 @@ export function sectionKinds(sections: readonly StructureSection[]): SectionKind
   return sections.map((s, i) => s.kind === "buildup" ? "buildup" : s.bass ? "main" : i < first || first < 0 ? "intro" : i > last ? "outro" : "break");
 }
 
-/** Each section's name: `labels` by kind, and «Drop» for the main part right after a build-up. */
+/** Each section's name: `labels` by kind, and «Drop» for a main part right after a build-up or a break (every return of the bass). */
 export function sectionNames(sections: readonly StructureSection[], labels: Record<SectionKind, string> = SECTION_LABELS): string[] {
   const kinds = sectionKinds(sections);
-  return kinds.map((kind, i) => (kind === "main" && kinds[i - 1] === "buildup" ? DROP_LABEL : labels[kind]));
+  return kinds.map((kind, i) => (kind === "main" && (kinds[i - 1] === "buildup" || kinds[i - 1] === "break") ? DROP_LABEL : labels[kind]));
 }
 
 /** Beats as bars: «32 bars», or one decimal when it is not a whole number of bars. */
@@ -81,7 +81,7 @@ export function mixPoints(sections: StructureSection[]): MixPoint[] {
     if (kinds[i] === "main") points.push(i === first
       ? { time_s: s.start_s, label: "Πρώτο μπάσο", kind: "first-bass", detail: i === 0 ? "από την αρχή"
         : kinds[i - 1] === "buildup" ? `drop μετά από ${formatBars(sections[i - 1].beats)} build-up` : `μετά από ${formatBars(sections[i - 1].beats)} εισαγωγής` }
-      : { time_s: s.start_s, label: kinds[i - 1] === "buildup" ? DROP_LABEL : "Επιστροφή μπάσου", kind: "return", detail: `παίζει ${length}` });
+      : { time_s: s.start_s, label: DROP_LABEL, kind: "return", detail: `παίζει ${length}` });
     else if (kinds[i] === "buildup") points.push({ time_s: s.start_s, label: "Build-up", kind: "build-up", detail: `κρατάει ${length} ως το drop` });
     else if (kinds[i] === "break") points.push({ time_s: s.start_s, label: "Break", kind: "break", detail: `κρατάει ${length}` });
     else if (kinds[i] === "outro" && i > 0) points.push({ time_s: s.start_s, label: "Τέλος μπάσου", kind: "last-out", detail: `κλείσιμο ${length}` });
@@ -133,7 +133,7 @@ export function sectionMarks(sections: StructureSection[]): SectionMark[] {
  * A cue the structure suggests for a pad (`slot` is 0-based). `source_s` is the section start it stands for (the
  * point itself for «Πριν το drop», which no section starts at); `beat_s` is the beat length there.
  */
-export type CueSuggestion = { slot: number; label: string; time_s: number; source_s: number; beat_s: number };
+export type CueSuggestion = { slot: number; label: string; time_s: number; source_s: number; beat_s: number; kind?: SectionKind };
 
 const LONG_BREAK_BEATS = 32; // a break here is 8 bars or more: shorter gaps (old rows keep 2-bar pauses as sections) neither count nor block
 const LEAD_IN_BEATS = 32;
@@ -142,17 +142,32 @@ const MOST_BREAKS = 3;
 const PRE_DROP_BARS = 8;
 const BEAT_EPS = 1e-6;
 
+export type CuePointId = "first-bass" | "break" | "pre-drop" | "last-bass";   // must equal Prefs["cuePointsOff"][number]
+/** In pad order: CUE_POINT_IDS[slot - 4]. */
+export const CUE_POINT_IDS: readonly CuePointId[] = ["first-bass", "break", "pre-drop", "last-bass"];
+/** The placement rules of the suggested cues: the points switched off, and how many bars before the drop pad 7 sits. */
+export type CueRules = { off: ReadonlySet<CuePointId>; preDropBars: 0 | 4 | 8 | 16 };
+/** The rules that give the suggestions from before the rules existed: all four points, pad 7 8 bars before the drop. */
+export const DEFAULT_CUE_RULES: CueRules = { off: new Set(), preDropBars: PRE_DROP_BARS };
+/** The rules from the two preferences («Cue πριν το drop», «Σημεία που προτείνονται»); anything unknown reads as the default. */
+export function cueRulesFrom(p: { cuePreDrop?: unknown; cuePointsOff?: unknown }): CueRules {
+  const preDropBars = p.cuePreDrop === "0" ? 0 : p.cuePreDrop === "4" ? 4 : p.cuePreDrop === "16" ? 16 : 8;
+  const listed: readonly unknown[] = Array.isArray(p.cuePointsOff) ? p.cuePointsOff : [];
+  return { off: new Set(CUE_POINT_IDS.filter(id => listed.includes(id))), preDropBars };
+}
+
 /**
  * The cues suggested for pads 5–8, each on the grid's nearest bar line: «Πρώτο μπάσο» (the first drop, not a build-up
- * before it), «Break» (start of the longest break), «Πριν το drop» (8 bars before the bass returns from it, at the
- * drop when a build-up follows the break) and «Τέλος μπάσου». Only a track of the common
+ * before it), «Break» (start of the longest break), «Πριν το drop» (N bars before the bass returns from it, N from
+ * `rules.preDropBars`, 8 by default; with 0 the pad sits where the bass returns, named «Drop») and «Τέλος μπάσου». `rules.off` drops points after every gate has run: a rule never
+ * makes a track pass or fail, and the slots never move (5 first bass, 6 break, 7 pre-drop, 8 last bass). Only a track of the common
  * structure gets any: a sure split, a lead-in of 8 bars or more, a first bass that comes in as a clean step in the
  * first half, a closing of 4 bars or more that starts in the second half, at most three breaks of 8 bars or more (the
  * bass returning from the longest as a clean step), and every point within a beat of a bar line of a real grid. A
- * track with no long break gets the first and the last only; a break of exactly 8 bars gets no «Πριν το drop» (it
- * would sit on «Break»).
+ * track with no long break gets the first and the last only; a break no longer than N bars gets no «Πριν το drop» (it
+ * would sit on or before «Break»). `DEFAULT_CUE_RULES` gives the suggestions from before the rules existed.
  */
-export function cueSuggestions(structure: Pick<TrackStructure, "quality" | "sections" | "anchors">, grid: BeatGrid | null, duration: number): CueSuggestion[] {
+export function cueSuggestions(structure: Pick<TrackStructure, "quality" | "sections" | "anchors">, grid: BeatGrid | null, duration: number, rules: CueRules = DEFAULT_CUE_RULES): CueSuggestion[] {
   const { sections, anchors } = structure;
   if (!grid || grid.estimated || structure.quality < STRUCTURE_SURE) return [];
   const kinds = sectionKinds(sections);
@@ -170,7 +185,9 @@ export function cueSuggestions(structure: Pick<TrackStructure, "quality" | "sect
   const breaks = sections.map((_, i) => i).filter(i => kinds[i] === "break" && sections[i].beats >= LONG_BREAK_BEATS);
   if (breaks.length > MOST_BREAKS) return [];
   const longest = breaks.reduce<number | null>((best, i) => (best == null || sections[i].beats > sections[best].beats ? i : best), null);
-  const returnS = longest == null ? null : sections[kinds.indexOf("main", longest)].start_s;
+  const returnIdx = longest == null ? -1 : kinds.indexOf("main", longest);
+  if (longest != null && returnIdx < 0) return [];   // a break with no main part after it
+  const returnS = returnIdx < 0 ? null : sections[returnIdx].start_s;
   if (returnS != null && !cleanStep(returnS)) return [];
 
   const sources = [firstS, lastS, ...(longest == null || returnS == null ? [] : [sections[longest].start_s, returnS])];
@@ -181,12 +198,18 @@ export function cueSuggestions(structure: Pick<TrackStructure, "quality" | "sect
   const out = [at(4, "Πρώτο μπάσο", bar(firstS), firstS)];
   if (longest != null && returnS != null) {
     const breakS = bar(sections[longest].start_s);
-    const preDropS = timeAfterBars(grid, bar(returnS), -PRE_DROP_BARS);
+    const n = rules.preDropBars;
     out.push(at(5, "Break", breakS, sections[longest].start_s));
-    if (preDropS > breakS + BEAT_EPS) out.push(at(6, "Πριν το drop", preDropS, preDropS));
+    if (n > 0) {
+      const preDropS = timeAfterBars(grid, bar(returnS), -n);
+      if (preDropS > breakS + BEAT_EPS) out.push(at(6, "Πριν το drop", preDropS, preDropS));
+    } else {
+      const dropS = bar(returnS);
+      if (dropS > breakS + BEAT_EPS) out.push(at(6, DROP_LABEL, dropS, returnS));
+    }
   }
   out.push(at(7, "Τέλος μπάσου", bar(lastS), lastS));
-  return out;
+  return out.filter(s => !rules.off.has(CUE_POINT_IDS[s.slot - 4]));
 }
 
 /**
@@ -207,10 +230,10 @@ export const suggestionTitle = (s: CueSuggestion) => `Πρόταση: ${s.label}
 
 export type PadMixPoint = Omit<MixPoint, "kind"> & { kind: MixPoint["kind"] | "pre-drop"; pad: number | null };
 /** The mix points with the pad number (1-based) each is suggested on, plus the suggested points that are not mix points, in time order. */
-export function padMixPoints(points: readonly MixPoint[], suggestions: readonly CueSuggestion[]): PadMixPoint[] {
+export function padMixPoints(points: readonly MixPoint[], suggestions: readonly CueSuggestion[], preDropBars: number = PRE_DROP_BARS): PadMixPoint[] {
   const rows: PadMixPoint[] = points.map(p => ({ ...p, pad: (suggestions.find(s => s.source_s === p.time_s)?.slot ?? -1) + 1 || null }));
   for (const s of suggestions) {
-    if (!points.some(p => p.time_s === s.source_s)) rows.push({ time_s: s.time_s, label: s.label, kind: "pre-drop", detail: `${PRE_DROP_BARS} bars πριν επιστρέψει το μπάσο`, pad: s.slot + 1 });
+    if (!points.some(p => p.time_s === s.source_s)) rows.push({ time_s: s.time_s, label: s.label, kind: "pre-drop", detail: `${preDropBars} bars πριν επιστρέψει το μπάσο`, pad: s.slot + 1 });
   }
   return rows.sort((a, b) => a.time_s - b.time_s);
 }

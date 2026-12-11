@@ -286,9 +286,13 @@ describe("next track from the set", () => {
   });
   test("the row names a track it would replace on the other deck", () => {
     const b2 = track("Cued", "Two");
-    const set = { id: 1, title: "Friday", from: "active" as const };
+    const set = { id: 1, title: "Friday" };
     const view = describeCommand({ kind: "next" }, world({ decks: { A: idle(a, { playing: true }), B: idle(b2) }, set }));
     expect(view.detail).toEndWith("αντί για «Cued»");
+  });
+  test("before the active set's title is read, the row names it «το ενεργό set»", () => {
+    const view = describeCommand({ kind: "next" }, world({ decks: { A: idle(a, { playing: true }), B: idle() }, set: { id: 1, title: null } }));
+    expect(view.detail).toContain("από το ενεργό set");
   });
   test("the row after the track, the first row, the end, a track not in the set", () => {
     expect(nextInSet([5, 6, 7], 6)).toBe(7);
@@ -350,7 +354,7 @@ describe("running: through the app's own paths, with the guards read again at th
 
   test("next: the row after the playing track, cued on the other deck", async () => {
     const { io, calls } = fakeIo([a, b, c]);
-    const set = { id: 4, title: "Friday", from: "active" as const };
+    const set = { id: 4, title: "Friday" };
     expect(await runNext(world({ decks: { A: idle(b, { playing: true }), B: idle() }, set }), io)).toBe(true);
     expect(calls[0]).toEqual(["load", "B", c.id]);
     const end = fakeIo([a, b, c]);
@@ -362,7 +366,7 @@ describe("running: through the app's own paths, with the guards read again at th
   });
 
   test("add to set: once, at the end", async () => {
-    const set = { id: 4, title: "Friday", from: "active" as const };
+    const set = { id: 4, title: "Friday" };
     const { io, calls } = fakeIo([a]);
     expect(await runAddToSet(b, world({ set }), io)).toBe(true);
     expect(calls[0]).toEqual(["add", 4, b.id]);
@@ -371,12 +375,13 @@ describe("running: through the app's own paths, with the guards read again at th
     expect(again.calls.map(call => call[0])).toEqual(["info"]);
     const noSet = fakeIo();
     expect(await runAddToSet(a, world(), noSet.io)).toBe(false);
-    // The set opened last in «Χτίσιμο set» is read by «επόμενο», never written by «Προσθήκη στο set».
-    const last = { id: 4, title: null, from: "last" as const };
-    expect(addSetReason(world({ set: last }))).toBe(REASONS.noSet);
-    const lastIo = fakeIo([a]);
-    expect(await runAddToSet(b, world({ set: last }), lastIo.io)).toBe(false);
-    expect(lastIo.calls.map(call => call[0])).toEqual(["info"]);
+    expect(addSetReason(world())).toBe(REASONS.noSet);
+    // The one active set is written to, also before the palette's read of the list names it.
+    const unnamed = { id: 4, title: null };
+    expect(addSetReason(world({ set: unnamed }))).toBeNull();
+    const unnamedIo = fakeIo([a]);
+    expect(await runAddToSet(b, world({ set: unnamed }), unnamedIo.io)).toBe(true);
+    expect(unnamedIo.calls[0]).toEqual(["add", 4, b.id]);
   });
 
   test("a rating the track already holds (same band) writes nothing, as its row said", async () => {

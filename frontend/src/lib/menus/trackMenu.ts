@@ -1,4 +1,4 @@
-import { Activity, CircleDot, ListCheck, Copy, Download, Disc3, DoubleTempo, FileAudio, Folder, FolderOpen, Gauge, HalfTempo, Layers, ListMusic, Music2, RotateCcw, Trash2, UserRound, Play, Plus, SlidersHorizontal, Workflow, X } from "../icons";
+import { Activity, CircleDot, ListCheck, Copy, Download, Disc3, DoubleTempo, FileAudio, Folder, FolderOpen, Gauge, HalfTempo, Layers, ListMusic, Music2, Repeat, RotateCcw, Trash2, UserRound, Play, Plus, SlidersHorizontal, Workflow, X } from "../icons";
 import { editorStatus, statusLabel, statusValues } from "../labels";
 import { REMOVE_ITEM } from "../libraryRemoval";
 import { REKORDBOX_ITEM } from "../rekordboxExport";
@@ -9,6 +9,7 @@ import type { LibraryProfile } from "../prefs";
 import { orderSetTargets } from "../setTargets";
 import { effectiveBpm } from "../tempo";
 import type { DJSet, Track } from "../types";
+import { bulkFieldEntries, type BulkField, type BulkPatch } from "../bulkFields";
 import { SEPARATOR, tidy, type MaybeEntry, type MenuEntry } from "./entries";
 
 /**
@@ -52,6 +53,10 @@ export interface TrackMenuContext {
   reveal?(track: Track): void;
   copy(text: string): void;
   bulkEdit?(): void;
+  /** The DJ profile's bulk fields (lib/bulkFields.ts): with `bulkSet`, «Μαζική επεξεργασία» is a submenu of them. */
+  bulkFields?: readonly BulkField[];
+  /** Writes one field's value on every track of the selection at once; `what` names it for the toast. */
+  bulkSet?(tracks: Track[], patch: BulkPatch, what: string): void;
   /** «Εξαγωγή για Rekordbox (XML)»: a selection's tracks as one playlist. */
   exportRekordbox?(tracks: Track[]): void;
   clearSelection?(): void;
@@ -59,6 +64,10 @@ export interface TrackMenuContext {
   remove?(tracks: Track[]): void;
   /** «Γρήγορη προετοιμασία…»: the selection, one track at a time (pages/Prep.tsx). */
   prep?(tracks: Track[]): void;
+  /** «Αυτόματη μίξη…»: the selection as a mix, with no set made. */
+  automix?(tracks: Track[]): void;
+  /** «Αυτόματη μίξη από εδώ…»: this track and the recommender's next ones as a mix (never in a deck menu). */
+  automixFrom?(track: Track): void;
 }
 
 export const MENU_REASONS = {
@@ -117,13 +126,13 @@ function setsEntry(tracks: Track[], ctx: TrackMenuContext): MenuEntry {
 export function trackMenuEntries(track: Track, ctx: TrackMenuContext, placeItems: MaybeEntry[] = []): MenuEntry[] {
   const missing = track.missing && MENU_REASONS.missing;
   const mix = ctx.mixRunning && MENU_REASONS.mix;
-  const { play, load, setStatus, bpm, analyze, flowFinder, openArtist, reveal, edit, remove } = ctx;
+  const { play, load, setStatus, bpm, analyze, flowFinder, automixFrom, openArtist, reveal, edit, remove } = ctx;
   const hasBpm = effectiveBpm(track) != null;
   const shown = editorStatus(track.personal_status, ctx.profile);
   const artist = track.artist?.trim() ?? "";
   const filename = track.absolute_path.split(/[\\/]/).pop() || track.file_name;
   return tidy([
-    play && { type: "item", icon: Play, label: "Ακρόαση", ...disabledBy(missing, mix), onSelect: () => play(track) },
+    play && { type: "item", icon: Play, label: "Αναπαραγωγή", ...disabledBy(missing, mix), onSelect: () => play(track) },
     ...(["A", "B"] as const).map((deck): MaybeEntry => load && {
       type: "item", icon: Disc3, label: `Φόρτωση στο Deck ${deck}`,
       ...disabledBy(missing, mix, ctx.deckPlaying[deck] && MENU_REASONS.playing),
@@ -156,9 +165,10 @@ export function trackMenuEntries(track: Track, ctx: TrackMenuContext, placeItems
         !!track.bpm_consensus_sources?.startsWith("manual:") && { type: "item", icon: RotateCcw, label: "Επαναφορά αυτόματου BPM", onSelect: () => bpm(track, "reset") },
       ]),
     },
-    analyze && { type: "item", icon: Activity, label: "Ανάλυση BPM…", onSelect: () => analyze([track]) },
+    analyze && { type: "item", icon: Activity, label: "Ανάλυση", onSelect: () => analyze([track]) },
     SEPARATOR,
     flowFinder && ctx.profile === "dj" && { type: "item", icon: Workflow, label: "Προτάσεις από εδώ", onSelect: () => flowFinder(track) },
+    automixFrom && { type: "item", icon: Repeat, label: "Αυτόματη μίξη από εδώ…", ...disabledBy(missing), onSelect: () => automixFrom(track) },
     openArtist && !(artist && ctx.artistFiltered?.(artist)) && {
       type: "item", icon: UserRound, label: "Tracks του καλλιτέχνη",
       ...disabledBy(!artist && MENU_REASONS.noArtist), onSelect: () => openArtist(artist),
@@ -179,9 +189,29 @@ export function trackMenuEntries(track: Track, ctx: TrackMenuContext, placeItems
   ]);
 }
 
+/**
+ * «Μαζική επεξεργασία»: in the DJ profile a submenu that sets one field on the whole selection at once (the owner,
+ * 2026-12-10), then «Περισσότερα στη μπάρα» for the bar's draft and its «Όλα τα αποτελέσματα»; elsewhere the one item
+ * that shows the bar, as before.
+ */
+function bulkEntry(tracks: Track[], ctx: TrackMenuContext): MaybeEntry {
+  const { bulkEdit, bulkSet, bulkFields } = ctx;
+  if (ctx.profile !== "dj" || !bulkSet || !bulkFields?.length) {
+    return bulkEdit && { type: "item", icon: Layers, label: "Μαζική επεξεργασία…", onSelect: bulkEdit };
+  }
+  return {
+    type: "sub", icon: Layers, label: "Μαζική επεξεργασία",
+    entries: tidy([
+      ...bulkFieldEntries(bulkFields, (field, option) => bulkSet(tracks, { [field.key]: option.value }, `${field.label}: ${option.label}`)),
+      SEPARATOR,
+      bulkEdit && { type: "item", icon: SlidersHorizontal, label: "Περισσότερα στη μπάρα", onSelect: bulkEdit },
+    ]),
+  };
+}
+
 /** Right-click on a checked row while two or more are checked: the menu acts on all of them, in table order. */
 export function selectionMenuEntries(tracks: Track[], ctx: TrackMenuContext): MenuEntry[] {
-  const { analyze, bpmMany, bulkEdit, clearSelection, exportRekordbox, prep, remove } = ctx;
+  const { analyze, automix, bpmMany, clearSelection, exportRekordbox, prep, remove } = ctx;
   const withBpm = tracks.some(track => effectiveBpm(track) != null);
   const byHand = tracks.some(track => !!track.bpm_consensus_sources?.startsWith("manual:"));
   return tidy([
@@ -189,7 +219,7 @@ export function selectionMenuEntries(tracks: Track[], ctx: TrackMenuContext): Me
     ownSetEntry(tracks, ctx),
     setsEntry(tracks, ctx),
     SEPARATOR,
-    bulkEdit && { type: "item", icon: Layers, label: "Μαζική επεξεργασία…", onSelect: bulkEdit },
+    bulkEntry(tracks, ctx),
     bpmMany && {
       type: "sub", icon: Gauge, label: "BPM",
       entries: tidy([
@@ -198,8 +228,9 @@ export function selectionMenuEntries(tracks: Track[], ctx: TrackMenuContext): Me
         byHand && { type: "item", icon: RotateCcw, label: "Επαναφορά αυτόματου BPM", onSelect: () => bpmMany(tracks, "reset") },
       ]),
     },
-    analyze && { type: "item", icon: Activity, label: "Ανάλυση BPM…", onSelect: () => analyze(tracks) },
+    analyze && { type: "item", icon: Activity, label: "Ανάλυση", onSelect: () => analyze(tracks) },
     prep && { type: "item", icon: ListCheck, label: "Γρήγορη προετοιμασία…", onSelect: () => prep(tracks) },
+    automix && { type: "item", icon: Play, label: "Αυτόματη μίξη…", onSelect: () => automix(tracks) },
     SEPARATOR,
     { type: "item", icon: Copy, label: "Αντιγραφή λίστας", onSelect: () => ctx.copy(tracks.map(trackLine).join("\n")) },
     exportRekordbox && { type: "item", icon: Download, label: REKORDBOX_ITEM, onSelect: () => exportRekordbox(tracks) },

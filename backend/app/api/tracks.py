@@ -271,9 +271,10 @@ def get_structures(ids: str = Query(max_length=4000), session: Session = Depends
 
 @router.get("/waveform-strips")
 def get_waveform_strips(ids: str = Query(max_length=4000), session: Session = Depends(get_session)):
-    """The list's mini waveforms («Κυματομορφή») of several tracks at once (`ids`: up to 300, comma-separated), made
-    from the stored detail waveforms only (services/waveform_strip.py): nothing is decoded. A known track without a
-    stored waveform answers null; an unknown id is left out."""
+    """The list's mini waveforms («Κυματομορφή») of several tracks at once (`ids`: up to 300, comma-separated), read
+    from each track's strip file, which the analysis makes, else from its stored detail waveform
+    (services/waveform_strip.py): the route decodes nothing. A known track with neither answers null; an unknown id is
+    left out."""
     from ..services import waveform_strip
 
     try:
@@ -469,6 +470,21 @@ def get_similar(track_id: int, limit: int = Query(12, ge=1, le=50), session: Ses
     overlay(items, session)
     return {"track_id": track_id, "measured": found is not None, "unmeasurable": unmeasurable,
             "missing": bool(seed.missing), "library_measured": 0 if space is None else len(space.ids), "items": items}
+
+
+@router.get("/{track_id}/similar-order")
+def get_similar_order(track_id: int, session: Session = Depends(get_session)):
+    """The Library's «Ταξινόμηση κατά ήχο»: every comparable present track id, nearest first. Read-only; the flags are /similar's."""
+    from ..services import sound_features, sound_similarity
+
+    seed = _cue_track(session, track_id)            # 404 for an unknown id
+    space = sound_similarity.space(session)
+    ids = sound_similarity.order(space, track_id)
+    unmeasurable = ids is None and session.exec(select(TrackSound.id).where(
+        TrackSound.track_id == track_id, TrackSound.method == sound_features.METHOD,
+        TrackSound.vector.is_(None))).first() is not None
+    return {"track_id": track_id, "measured": ids is not None, "unmeasurable": unmeasurable, "missing": bool(seed.missing),
+            "library_measured": 0 if space is None else len(space.ids), "ids": ids or []}
 
 
 @router.get("/{track_id}/rating-hints")

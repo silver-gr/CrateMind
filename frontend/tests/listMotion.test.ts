@@ -23,7 +23,7 @@ test("every animated list goes through useListMotion, which also rests under the
 });
 
 test("the lists where one action moves a row animate it; the virtualized table and the set timeline never do", () => {
-  for (const file of ["components/library/LibrarySets.tsx", "components/library/LibraryCrates.tsx", "pages/Dashboard.tsx", "pages/SetBuilder.tsx",
+  for (const file of ["components/library/LibraryCrates.tsx", "pages/Dashboard.tsx", "pages/SetBuilder.tsx",
     "pages/Duplicates.tsx", "pages/Names.tsx", "components/names/AnswersList.tsx", "components/ManageSetsDialog.tsx", "pages/PlayHistory.tsx"]) {
     expect(read(file)).toMatch(/= useListMotion<HTML\w+Element>\(\);/);
   }

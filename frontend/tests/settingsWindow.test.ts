@@ -175,7 +175,7 @@ describe("one window, mounted once", () => {
     const sidebar = read("../src/components/layout/Sidebar.tsx");
     // The nav bar's link: a plain click opens the window.
     expect(sidebar).not.toContain("openSettingsFromClick");
-    expect(read("../src/components/layout/NavBar.tsx")).toContain("onClick={event => openSettingsFromClick(event, item.to)}");
+    expect(read("../src/components/layout/NavBar.tsx")).toContain("onClick={event => { play(item.to); openSettingsFromClick(event, item.to); }}");
     // The palette asks the Settings window first; only another address navigates (a view's old one straight to the view
     // when the palette is opened from the Library, lib/libraryViews.ts viewFromLibraryHref).
     expect(read("../src/components/CommandPalette.tsx")).toContain("if (!openSettingsHref(to)) navigate(viewFromLibraryHref(to, here.pathname, here.search));");

@@ -86,7 +86,7 @@ changes that for the folder, on the artist pages only.
 Library's «LUFS» column): `lufs:-10--8` (a range, either order), `lufs:-8+`
 (−8 or louder), `lufs:-12-` (−12 or quieter), `lufs:-8` (the whole dB, −8.5
 to −7.5). Unmeasured tracks never match, and a negated filter (`-lufs:-8+`)
-keeps them. The analysis job («BPM + Key · μόνο νέα») measures every track not
+keeps them. The analysis job («Ανάλυση · μόνο νέα») measures every track not
 measured yet; Auto Gain measures a track on first play if the job has not. What Auto Gain, the limiter
 and the Maximizer each do to the sound, and when to use which: [LOUDNESS_GUIDE.md](LOUDNESS_GUIDE.md).
 
@@ -120,7 +120,7 @@ matches, and `-cutoff:17-` keeps it. The check only reads the file;
 replacing it is up to you.
 
 `family:` filters by «Οικογένειες ήχου», the families of tracks that sound alike (timbre, groove and tempo) that the
-analysis job («BPM + Key · μόνο νέα») groups the library into after it measures each track's sound. The view
+analysis job («Ανάλυση · μόνο νέα») groups the library into after it measures each track's sound. The view
 «Οικογένειες ήχου» in «Αρχεία» names each family and writes its number into the search when you open it:
 
 ```

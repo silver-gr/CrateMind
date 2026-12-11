@@ -7,6 +7,7 @@ import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../../components/ui/dialog";
 import { Input } from "../../components/ui/input";
 import { api } from "../api";
+import { openAutomix } from "../automix";
 import { useCapabilities } from "../capabilities";
 import { copyText } from "../clipboard";
 import { nativeAction } from "../desktopRuntime";
@@ -58,6 +59,9 @@ export interface TrackMenuOptions {
   /** Tracks whose profile or BPM analysis changed from the menu. */
   onChanged?(ids: number[]): void;
   bulkEdit?(): void;
+  /** The DJ profile's bulk fields and their writer: the selection menu's «Μαζική επεξεργασία» submenu. */
+  bulkFields?: TrackMenuContext["bulkFields"];
+  bulkSet?: TrackMenuContext["bulkSet"];
   clearSelection?(): void;
   /** «Αφαίρεση από τη συλλογή…» (lib/useLibraryRemoval.tsx); a place that does not pass it does not offer it. */
   remove?(tracks: Track[]): void;
@@ -173,20 +177,22 @@ export function useTrackMenu(options: TrackMenuOptions): {
         } : undefined,
         copy: text => void copyText(text),
         bulkEdit: o.bulkEdit,
+        bulkFields: o.bulkFields,
+        bulkSet: o.bulkSet,
         exportRekordbox: tracks => void exportForRekordbox({ track_ids: tracks.map(track => track.id) }),
         clearSelection: o.clearSelection,
-        remove: o.remove,
+        remove: inOwnSet ? undefined : o.remove,
         prep: o.prep,
       };
     };
     return {
       entries(subject): MenuEntry[] {
-        if (subject.kind === "selection") return selectionMenuEntries(subject.tracks, context());
+        if (subject.kind === "selection") return selectionMenuEntries(subject.tracks, { ...context(), automix: tracks => openAutomix({ kind: "tracks", tracks }) });
         if (subject.kind === "deck") return deckMenuEntries(subject.deck, subject.track, context(), subject.eject, subject.controls);
         const loaded = subject.kind === "ref" && lazy?.id === subject.id ? lazy : null;
         const track = subject.kind === "track" ? subject.track : loaded?.track;
         if (!track) return [{ type: "label", label: loaded?.failed ? "Δεν φορτώθηκε το κομμάτι" : "Φόρτωση…" }];
-        return trackMenuEntries(track, context(subject.kind === "track" && subject.inOwnSet), subject.placeItems);
+        return trackMenuEntries(track, { ...context(subject.kind === "track" && subject.inOwnSet), automixFrom: t => openAutomix({ kind: "from", track: t }) }, subject.placeItems);
       },
       onOpenChange(open, subject) {
         if (!open) return;

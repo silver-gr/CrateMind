@@ -1,4 +1,6 @@
 import { PlaybackOptions } from "../components/PlaybackOptions";
+import { ThemeSwitch } from "../components/ThemeSwitch";
+import { FONT_SIZE_LABEL, FONT_SIZE_OPTIONS, ROW_SIZE_LABEL, ROW_SIZE_OPTIONS, TABLE_SIZE_HELP, fontSizeOf, rowSizeOf } from "../lib/tableLook";
 import { PAD_MODE_HELP } from "../lib/bankPads";
 import { PAD_BANK_LABEL } from "../lib/padBank";
 import { padBankButtons, useControllerDevice } from "../lib/controllers";
@@ -6,7 +8,10 @@ import { controllerCardText, showsFxButtons } from "../lib/controllerUi";
 import { MasterHostSection } from "../components/MasterHostSection";
 import { TestToolsSettings } from "../components/TestToolsSettings";
 import { NowPlayingSettings } from "../components/NowPlayingSettings";
+import { OscOutSettings } from "../components/OscOutSettings";
 import BackgroundPicker from "../components/backgrounds/BackgroundPicker";
+import { FactsPartSetting, WaveformStructureSettings } from "../components/WaveformStructureSettings";
+import { MilkdropSettings } from "../components/MilkdropSettings";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { viewHref } from "../lib/libraryViews";
@@ -18,6 +23,7 @@ import { announceExport } from "../lib/exportDone";
 import { ExportFolderSettings } from "../components/ExportFolderSettings";
 import { APP_VERSION, openAbout } from "../lib/appInfo";
 import { openFirstSteps } from "../lib/firstSteps";
+import { HINTS_HELP, HINTS_LABEL, openWhatsNew, updateTourState, useTourState, WHATS_NEW_TITLE } from "../lib/tour";
 import { api } from "../lib/api";
 import type { Job } from "../lib/types";
 import { pollJob, type JobConnection } from "../lib/jobPolling";
@@ -45,6 +51,7 @@ import { VocabularySettings } from "../components/VocabularySettings";
 import { LlmSettings } from "../components/LlmSettings";
 import { NamesSettings } from "../components/NamesSettings";
 import { OldFieldConversions } from "../components/OldFieldConversions";
+import { CueRulesSettings } from "../components/CueRulesSettings";
 import { SettingsToolbar, type SectionMark } from "../components/settings/SettingsToolbar";
 import { ChoiceGroup, SettingRow, SettingsCard, SettingToggle } from "../components/settings/SettingRow";
 import { Button } from "@/components/ui/button";
@@ -59,9 +66,12 @@ import {
 } from "@/components/ui/select";
 import { RATING_HINTS_HELP } from "../lib/ratingHints";
 import { getPref, setPref, usePref } from "../lib/prefs";
+import { RECORDING_FORMAT_HELP, RECORDING_FORMAT_OPTIONS } from "../lib/recordingCore";
 import { setCrossfaderCurve, setStartPitchRange } from "../lib/mixer";
+import { FilterFxSettings } from "../components/FilterFxSettings";
 import { setPurePlay } from "../lib/audio/stretchDeck";
 import { PURE_PLAY_HELP, PURE_PLAY_LABEL, PURE_PLAY_LATER } from "../lib/purePlayText";
+import { PHRASE_METER_HELP, PHRASE_METER_LABEL } from "../lib/phraseMeter";
 import { preferenceStorage } from "../lib/preferenceStorage";
 import { followAnalysisJob } from "../lib/bpmUpdates";
 import {
@@ -83,8 +93,9 @@ import {
   type SettingsSectionId,
 } from "../lib/settingsSections";
 import { useSettingsTarget } from "../lib/settingsWindow";
-import { useTheme } from "../lib/theme";
+import { useThemeChoice } from "../lib/theme";
 import { clearRawMidi, clearUnhandledMidi, formatUnhandled, setRawMidiLog, useRawMidiLog, useUnhandledMidi } from "../lib/midiDiagnostics";
+import { SHIFT_SHORTCUT_HELP } from "../lib/midi";
 import { DECK_EVENTS_MAX, eventWallTime, useDeckEvents } from "../lib/deckEventLog";
 import { FxButtonRows } from "../components/FxButtonSettings";
 import {
@@ -135,14 +146,18 @@ export default function Settings() {
   const [reduceMotion, setReduceMotion] = usePref("reduceMotion");
   const [defaultQueue, setDefaultQueue] = usePref("defaultQueue");
   const [libraryProfile, setLibraryProfile] = usePref("libraryProfile");
+  const tour = useTourState();
   const [cueSuggestions, setCueSuggestions] = usePref("cueSuggestions");
   const [deckRating, setDeckRating] = usePref("deckRating");
   const [deckNextUp, setDeckNextUp] = usePref("deckNextUp");
   const [crossfaderCurve, setCrossfaderCurvePref] = usePref("crossfaderCurve");
   const [pitchRange, setPitchRange] = usePref("pitchRange");
   const [resetOnLoad, setResetOnLoad] = usePref("resetOnLoad");
+  const [analyzeOnLoad, setAnalyzeOnLoad] = usePref("analyzeOnLoad");
   const [purePlayPref, setPurePlayPref] = usePref("purePlay");
   const [mixPointHelper, setMixPointHelper] = usePref("mixPointHelper");
+  const [phraseMeter, setPhraseMeter] = usePref("phraseMeter");
+  const [preTrigger, setPreTrigger] = usePref("preTrigger");
   const [loadStartPoint, setLoadStartPoint] = usePref("loadStartPoint");
   const [keyFormat, setKeyFormat] = usePref("keyFormat");
   const [fileGenreChip, setFileGenreChip] = usePref("fileGenreChip");
@@ -154,6 +169,9 @@ export default function Settings() {
   const [deckViewPosition, setDeckViewPosition] = usePref("deckViewPosition");
   const [navBarPosition, setNavBarPosition] = usePref("navBarPosition");
   const [navBarAutoHide, setNavBarAutoHide] = usePref("navBarAutoHide");
+  const [tableRatings, setTableRatings] = usePref("tableRatings");
+  const [libraryFontSize, setLibraryFontSize] = usePref("libraryFontSize");
+  const [libraryRowSize, setLibraryRowSize] = usePref("libraryRowSize");
   const [djTempoRange, setDjTempoRange] = usePref("djTempoRange");
   const [tempoRangeByRoot, setTempoRangeByRoot] = usePref("tempoRangeByRoot");
   const therapy = libraryProfile === "therapy";
@@ -164,7 +182,7 @@ export default function Settings() {
     else delete next[root];
     setTempoRangeByRoot(next);
   }
-  const [theme, setTheme] = useTheme();
+  const [themeChoice, setThemeChoice] = useThemeChoice();
   const [backupKeep, setBackupKeep] = useState(() => {
     const stored = isDesktopRuntime() ? preferenceStorage.getItem(BACKUP_KEEP_KEY) : null;
     return stored && BACKUP_KEEP_DAYS.includes(stored) ? stored : "3";
@@ -482,12 +500,7 @@ export default function Settings() {
           <>
             <SettingsCard title="Θέμα">
               <SettingRow label="Θέμα εμφάνισης">
-                <ChoiceGroup
-                  ariaLabel="Θέμα εμφάνισης"
-                  value={theme}
-                  onChange={setTheme}
-                  options={[{ value: "dark", label: "Νυχτερινό Κενό" }, { value: "light", label: "Ηλιακό Φως" }]}
-                />
+                <ThemeSwitch value={themeChoice} onChange={setThemeChoice} />
               </SettingRow>
               <SettingRow label="Φόντο" help="Προσαρμόζεται στο θέμα της εφαρμογής. Η μειωμένη κίνηση κρατά το φόντο στατικό.">
                 <BackgroundPicker compact hideLabel />
@@ -518,8 +531,26 @@ export default function Settings() {
                 onCheckedChange={setNavBarAutoHide}
               />
             </SettingsCard>
+            <SettingsCard title="Πίνακας των Αρχείων">
+              <SettingRow label={FONT_SIZE_LABEL} help={TABLE_SIZE_HELP}>
+                <ChoiceGroup ariaLabel={FONT_SIZE_LABEL} value={fontSizeOf(libraryFontSize)} onChange={setLibraryFontSize} options={FONT_SIZE_OPTIONS} />
+              </SettingRow>
+              <SettingRow label={ROW_SIZE_LABEL} help="Στον πίνακα των Αρχείων. Τα ίδια υπάρχουν και στα εργαλεία της συλλογής, στο κουμπί με τα δύο «Τ».">
+                <ChoiceGroup ariaLabel={ROW_SIZE_LABEL} value={rowSizeOf(libraryRowSize)} onChange={setLibraryRowSize} options={ROW_SIZE_OPTIONS} />
+              </SettingRow>
+              {!therapy && (
+                <SettingRow label="Ενέργεια, σκοτεινότητα και μελωδία" help="Πώς τις δείχνει ο πίνακας των Αρχείων. «Ζώνες»: οι ζώνες φωτίζονται ως τη ζώνη του κομματιού, όπως στην αξιολόγηση. «Μπάρα και αριθμός»: μια μπάρα και η αποθηκευμένη τιμή, από 0 έως 10.">
+                  <ChoiceGroup
+                    ariaLabel="Ενέργεια, σκοτεινότητα και μελωδία"
+                    value={tableRatings === "bar" ? "bar" : "bands"}
+                    onChange={setTableRatings}
+                    options={[{ value: "bands", label: "Ζώνες" }, { value: "bar", label: "Μπάρα και αριθμός" }]}
+                  />
+                </SettingRow>
+              )}
+            </SettingsCard>
             <SettingsCard id={anchorDomId("waveforms")} title="Κυματομορφές" description="Πώς φαίνονται οι κυματομορφές στη μπάρα αναπαραγωγής και στα decks.">
-              <SettingRow label="Χρώματα κυματομορφής" help="Στα decks, στις μικρές κυματομορφές και στο παράθυρο μετάβασης. «CrateMind»: βιολετί τα μπάσα, πράσινα neon τα μεσαία, κυανά τα πρίμα. «djay»: κόκκινα τα μπάσα, πράσινα τα μεσαία, μπλε τα πρίμα.">
+              <SettingRow label="Χρώματα κυματομορφής" help="Στα decks, στις μικρές κυματομορφές και στο παράθυρο μετάβασης. «CrateMind»: βιολετί τα μπάσα, πράσινα neon τα μεσαία, κυανά τα πρίμα. «djay»: κόκκινα τα μπάσα, πράσινα τα μεσαία, μπλε τα πρίμα. Στη στήλη «Κυματομορφή» των Αρχείων, ένα κομμάτι με μετρημένη δομή δείχνει τα μέρη του στα δικά τους χρώματα.">
                 <ChoiceGroup
                   ariaLabel="Χρώματα κυματομορφής"
                   value={waveformPalette}
@@ -541,7 +572,9 @@ export default function Settings() {
                 checked={waveformFollowEq}
                 onCheckedChange={setWaveformFollowEq}
               />
+              <WaveformStructureSettings />
             </SettingsCard>
+            <MilkdropSettings />
           </>
         );
 
@@ -566,14 +599,21 @@ export default function Settings() {
                 checked={resetOnLoad}
                 onCheckedChange={setResetOnLoad}
               />
+              <SettingToggle
+                label="Ανάλυση στη φόρτωση"
+                help="Όταν φορτώνεις σε deck ένα κομμάτι που δεν έχει αναλυθεί ακόμη, το CrateMind το αναλύει αμέσως (BPM, key, beatgrid, δομή, ένταση), χωρίς να περιμένει να σταματήσουν τα decks. Αναλύει μόνο αυτό το κομμάτι, σε χαμηλή προτεραιότητα· η πρόοδος φαίνεται στην επάνω μπάρα και, μόλις τελειώσει, το deck δείχνει το beatgrid και τα μέρη του. Δεν ξεκινά όσο τρέχει σάρωση ή άλλη ανάλυση."
+                checked={analyzeOnLoad}
+                onCheckedChange={setAnalyzeOnLoad}
+              />
             </SettingsCard>
-            <SettingsCard title="Cues και βαθμολογία">
+            <SettingsCard id={anchorDomId("deck-cues")} title="Cues και βαθμολογία">
               <SettingToggle
                 label="Προτεινόμενα cues από τη δομή"
-                help="Σε κομμάτια με καθαρή δομή, τα άδεια pads 5–8 δείχνουν προτάσεις: Πρώτο μπάσο, Break, Πριν το drop, Τέλος μπάσου. Πάτημα: η αναπαραγωγή πηγαίνει εκεί· τίποτα δεν αποθηκεύεται μέχρι να πατήσεις «Κράτα ως cue» στις ρυθμίσεις του pad."
+                help="Σε κομμάτια με μετρημένη δομή, τα άδεια pads δείχνουν προτάσεις (δες «Τι προτείνουν τα pads»). Πάτημα: η αναπαραγωγή πηγαίνει εκεί· τίποτα δεν αποθηκεύεται μέχρι να πατήσεις «Κράτα ως cue» στις ρυθμίσεις του pad."
                 checked={cueSuggestions}
                 onCheckedChange={setCueSuggestions}
               />
+              <CueRulesSettings />
               <SettingToggle
                 label="Γρήγορη βαθμολογία στα decks"
                 help="Με δύο decks, κάτω από το FX κάθε deck: η κατάσταση και δύο μπάρες, «Ενέργεια» και «Σκοτεινότητα»· με ένα deck, οι δύο μπάρες κάτω από τον τίτλο. Ένα κλικ στη μπάρα γράφει την τιμή κάτω από τον δείκτη (1 αριστερά, 10 δεξιά)· το μήνυμα δείχνει την παλιά και τη νέα τιμή και έχει «Αναίρεση» για 6 δευτερόλεπτα."
@@ -587,7 +627,7 @@ export default function Settings() {
                 onCheckedChange={setDeckNextUp}
               />
             </SettingsCard>
-            <SettingsCard title="Mixer">
+            <SettingsCard id={anchorDomId("deck-mixer")} title="Mixer">
               <SettingRow
                 label="Crossfader"
                 help="Ομαλό: στη μέση ακούγονται και τα δύο decks ολόκληρα. Απότομο: κάθε deck φτάνει σε όλη του την ένταση μόλις ο crossfader φύγει λίγο από την άκρη του άλλου deck. Ανενεργό: ο crossfader δεν κόβει κανένα deck, ούτε από την οθόνη ούτε από τον controller· οι μεταβάσεις γίνονται με τα faders και το EQ. Οι αυτόματες μεταβάσεις δεν επηρεάζονται."
@@ -599,6 +639,7 @@ export default function Settings() {
                   options={[{ value: "smooth", label: "Ομαλό" }, { value: "cut", label: "Απότομο" }, { value: "off", label: "Ανενεργό" }]}
                 />
               </SettingRow>
+              <FilterFxSettings />
               <SettingRow
                 label="Εύρος pitch fader"
                 help="Το εύρος με το οποίο ξεκινά κάθε deck. Το κουμπί εύρους του controller το αλλάζει ανά deck όπως πριν."
@@ -616,8 +657,16 @@ export default function Settings() {
                 checked={mixPointHelper}
                 onCheckedChange={setMixPointHelper}
               />
+              <FactsPartSetting />
+              <SettingToggle label={PHRASE_METER_LABEL} help={PHRASE_METER_HELP} checked={phraseMeter} onCheckedChange={setPhraseMeter} />
+              <SettingToggle
+                label="Ενέργειες στο τέλος του μέρους"
+                help="Με δύο decks, σε deck που παίζει: Shift + κλικ σε σημάδι μέρους της μικρής κυματομορφής ή σε cue pad βάζει το άλμα σε αναμονή, και γίνεται μόλις τελειώσει το μέρος που παίζει, πάνω στο beat (ή στο τέλος του loop, αν παίζει loop). Το μενού του deck έχει «Στο τέλος του μέρους»: παύση, επόμενο drop, επόμενο break, πρώτο μπάσο, loop στο επόμενο μέρος. Χωράνε έως 4 ενέργειες στη σειρά και η παύση είναι πάντα η τελευταία. Το chip στη γραμμή κάτω από τις κυματομορφές δείχνει τι περιμένει· ένα κλικ πάνω του, ή δικό σου άλμα, play ή παύση στο deck, τα ακυρώνει. Σε deck σε παύση, ⌘ + κλικ (Ctrl + κλικ στα Windows) σε σημάδι μέρους το πάει εκεί και το ξεκινά μόνο του μαζί με το επόμενο μέρος του deck που παίζει· ο ήχος του μπαίνει όσο είναι ανοιχτό το fader του. Χρειάζεται beatgrid που εμπιστεύεται το Sync και μετρημένη δομή."
+                checked={preTrigger}
+                onCheckedChange={setPreTrigger}
+              />
             </SettingsCard>
-            <SettingsCard title="Αναπαραγωγή">
+            <SettingsCard id={anchorDomId("deck-play")} title="Αναπαραγωγή">
               <SettingToggle
                 label={PURE_PLAY_LABEL}
                 help={PURE_PLAY_HELP}
@@ -639,17 +688,12 @@ export default function Settings() {
               </div>
             </SettingsCard>
             <SettingsCard id={anchorDomId("recording")} title="Εγγραφή">
-              <SettingRow label="Μορφή εγγραφής set"
-                help="WAV: χωρίς απώλειες, ~17 MB/λεπτό. AAC: ~1,9 MB/λεπτό στα 256 kbps, ~1 MB/λεπτό στα 128 kbps. Η εγγραφή γράφεται πρώτα ως WAV και γίνεται AAC όταν σταματήσει· το WAV σβήνεται μόνο αν η μετατροπή πετύχει.">
+              <SettingRow label="Μορφή εγγραφής set" help={RECORDING_FORMAT_HELP}>
                 <ChoiceGroup
                   ariaLabel="Μορφή εγγραφής set"
                   value={recordingFormat}
                   onChange={setRecordingFormat}
-                  options={[
-                    { value: "wav", label: "WAV" },
-                    { value: "aac256", label: "AAC 256 kbps" },
-                    { value: "aac128", label: "AAC 128 kbps" },
-                  ]}
+                  options={RECORDING_FORMAT_OPTIONS}
                 />
               </SettingRow>
             </SettingsCard>
@@ -723,7 +767,7 @@ export default function Settings() {
               />
               <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 pt-2 pb-1.5">
                 <p className="flex items-center gap-1.5 text-xs text-cm-muted">
-                  <ShieldCheck aria-hidden className="h-3.5 w-3.5 shrink-0 text-cm-chartreuse" />
+                  <ShieldCheck aria-hidden className="size-5.25 shrink-0 text-cm-chartreuse" />
                   Τα αρχεία ήχου δεν τροποποιούνται.
                 </p>
                 <SpecularButton onClick={() => runScan()} disabled={busy || roots.length === 0} size="sm">
@@ -772,7 +816,7 @@ export default function Settings() {
         return (
           <>
             {capabilities.analysis && (
-              <SettingsCard title="BPM & Key" description="Τοπική ανάλυση tempo και τονικότητας. Κάθε ανάλυση φτιάχνει και το beatgrid του CrateMind.">
+              <SettingsCard id={anchorDomId("bpm-key")} title="BPM & Key" description="Τοπική ανάλυση tempo και τονικότητας. Κάθε ανάλυση φτιάχνει και το beatgrid του CrateMind.">
                 <SettingRow label="Εργαλεία" help="Εντοπίζονται αυτόματα. Η εφαρμογή για υπολογιστή τα έχει ενσωματωμένα.">
                   <SmartChip tone={hasFfmpeg ? "cyan" : "rose"} icon={hasFfmpeg ? CheckCircle2 : TriangleAlert}>
                     ffmpeg {hasFfmpeg ? "βρέθηκε" : "λείπει"}
@@ -788,7 +832,7 @@ export default function Settings() {
                 ) : (
                   <SettingRow
                     label="Εύρος BPM ανάλυσης"
-                    help="Ισχύει για νέες αναλύσεις. Για κομμάτια που έχουν ήδη αναλυθεί, χρησιμοποίησε «Ανάλυση BPM» σε επιλογή ή crate."
+                    help="Ισχύει για νέες αναλύσεις. Για κομμάτια που έχουν ήδη αναλυθεί, χρησιμοποίησε «Ανάλυση» σε επιλογή ή crate."
                   >
                     <Select value={isDjRangeKey(djTempoRange) ? djTempoRange : DEFAULT_DJ_RANGE} onValueChange={value => setDjTempoRange(value as DjRangeKey)}>
                       <SelectTrigger size="sm" className="w-[210px] max-w-full text-xs" aria-label="Εύρος BPM ανάλυσης">
@@ -808,7 +852,7 @@ export default function Settings() {
                 >
                   <SpecularButton onClick={() => runAnalyze(false)} disabled={busy || !hasFfmpeg} size="sm">
                     {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <AudioWaveform className="h-3.5 w-3.5" />}
-                    BPM + Key · μόνο νέα
+                    Ανάλυση · μόνο νέα
                   </SpecularButton>
                   <ReanalyzeButton disabled={busy || !hasFfmpeg} onConfirm={() => runAnalyze(true)} />
                 </SettingRow>
@@ -929,6 +973,7 @@ export default function Settings() {
               </SettingsCard>
             )}
             <NowPlayingSettings folder={outputDir} />
+            <OscOutSettings />
             <UpdateSettings />
             <SettingsCard title="Σχετικά">
               <SettingRow
@@ -940,6 +985,16 @@ export default function Settings() {
               <SettingRow label="Πρώτα βήματα" help="Ο οδηγός της εφαρμογής: από τον πρώτο φάκελο ως το πρώτο set, την εγγραφή και τα αντίγραφα ασφαλείας.">
                 <Button variant="outline" size="sm" onClick={openFirstSteps}>Άνοιγμα</Button>
               </SettingRow>
+              <SettingRow label={WHATS_NEW_TITLE} help="Τα νέα της έκδοσης σε βήματα, με «Δείξε μου» για το καθένα.">
+                <Button variant="outline" size="sm" onClick={openWhatsNew}>Άνοιγμα</Button>
+              </SettingRow>
+              <SettingToggle
+                label={HINTS_LABEL}
+                help={HINTS_HELP}
+                checked={tour?.hints ?? false}
+                onCheckedChange={next => updateTourState(s => ({ ...s, hints: next }))}
+                disabled={!tour}
+              />
               <SettingRow label="Λεξικό όρων" help="Οι όροι της εφαρμογής με απλά λόγια: dB, LUFS, limiter, EQ, Sync, Camelot και άλλοι.">
                 <Button asChild variant="outline" size="sm"><Link to="/glossary">Άνοιγμα</Link></Button>
               </SettingRow>
@@ -1027,6 +1082,8 @@ function ControllerSettings() {
   const device = useControllerDevice();
   const card = controllerCardText(device);
   const buttons = padBankButtons(device);
+  const [preTrigger] = usePref("preTrigger");
+  const [shiftPad, setShiftPad] = usePref("preTriggerShiftPad");
   return (
     <SettingsCard
       id={anchorDomId("controller")}
@@ -1055,6 +1112,28 @@ function ControllerSettings() {
             {card.help.map(line => <li key={line}>{line}</li>)}
           </ul>
         </div>
+      )}
+      <SettingToggle
+        label="Shift + cue pad: άλμα στο τέλος του μέρους"
+        help="Στην ομάδα Cue του controller, Shift + pad βάζει το άλμα στο cue του pad σε αναμονή για το τέλος του μέρους, αντί να σβήνει το cue. Όσο είναι ανοιχτό, το cue σβήνεται από το μενού του pad στην οθόνη («Διαγραφή cue…»). Θέλει ανοιχτό το «Ενέργειες στο τέλος του μέρους» (Decks › Mixer)."
+        checked={shiftPad}
+        onCheckedChange={setShiftPad}
+        disabled={!preTrigger}
+      />
+      {/* Mixxx's map of the Mixtrack; the DDJ-FLX4's Shift presses are in its own help above. */}
+      {showsFxButtons(true, device) && (
+      <div className="px-4 pt-1.5">
+        <p data-setting-row className="text-ui text-cm-text">Συντομεύσεις με Shift</p>
+        <ul aria-label="Συντομεύσεις του controller με Shift" className="mt-1 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
+          {SHIFT_SHORTCUT_HELP.map(row => (
+            <li key={row.keys} className="contents">
+              <span className="font-mono text-cm-faint">{row.keys}</span>
+              <span className="text-cm-muted">{row.text}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-1 text-xs text-cm-faint">Τα Shift + Sync, Shift + Play και Shift + AUTO LOOP ακολουθούν τον χάρτη του Mixxx και δεν έχουν επιβεβαιωθεί στη συσκευή· αν ένα δεν κάνει τίποτα, δες τα «Μηνύματα χωρίς αντιστοίχιση».</p>
+      </div>
       )}
       <div className="px-4 pt-1.5">
         <details className="group/pads min-w-0">

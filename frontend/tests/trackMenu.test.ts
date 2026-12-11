@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { MenuEntry } from "../src/lib/menus/entries";
 import { MENU_REASONS, selectionMenuEntries, trackLine, trackMenuEntries, type TrackMenuContext } from "../src/lib/menus/trackMenu";
 import { STATUS_LOOK } from "../src/lib/roleLook";
+import { djBulkFields } from "../src/lib/bulkFields";
 import { STATUS_VALUES, type DJSet, type Track } from "../src/lib/types";
 
 const track = (over: Partial<Track> = {}): Track => ({
@@ -42,9 +43,9 @@ const state = (entry: MenuEntry) => ({ disabled: "disabled" in entry ? !!entry.d
 describe("track menu", () => {
   test("every item in the stable order, grouped by separators", () => {
     expect(labels(trackMenuEntries(track(), context()))).toEqual([
-      "Ακρόαση", "Φόρτωση στο Deck A", "Φόρτωση στο Deck B",
+      "Αναπαραγωγή", "Φόρτωση στο Deck A", "Φόρτωση στο Deck B",
       "—", "Προσθήκη στο «Open»", "Προσθήκη σε set",
-      "—", "Επεξεργασία προφίλ", "Κατάσταση", "BPM", "Ανάλυση BPM…",
+      "—", "Επεξεργασία προφίλ", "Κατάσταση", "BPM", "Ανάλυση",
       "—", "Προτάσεις από εδώ", "Tracks του καλλιτέχνη", "Εμφάνιση στον φάκελο", "Αντιγραφή",
     ]);
   });
@@ -59,7 +60,7 @@ describe("track menu", () => {
 
   test("a missing file disables play, deck loads and the folder; other items stay", () => {
     const entries = trackMenuEntries(track({ missing: true }), context());
-    for (const label of ["Ακρόαση", "Φόρτωση στο Deck A", "Φόρτωση στο Deck B", "Εμφάνιση στον φάκελο"]) {
+    for (const label of ["Αναπαραγωγή", "Φόρτωση στο Deck A", "Φόρτωση στο Deck B", "Εμφάνιση στον φάκελο"]) {
       expect([label, state(find(entries, label))]).toEqual([label, { disabled: true, reason: MENU_REASONS.missing }]);
     }
     expect(state(find(entries, "Αντιγραφή")).disabled).toBe(false);
@@ -69,9 +70,9 @@ describe("track menu", () => {
     const playing = trackMenuEntries(track(), context({ deckPlaying: { A: true, B: false } }));
     expect(state(find(playing, "Φόρτωση στο Deck A"))).toEqual({ disabled: true, reason: "παίζει" });
     expect(state(find(playing, "Φόρτωση στο Deck B")).disabled).toBe(false);
-    expect(state(find(playing, "Ακρόαση")).disabled).toBe(false);
+    expect(state(find(playing, "Αναπαραγωγή")).disabled).toBe(false);
     const mix = trackMenuEntries(track(), context({ mixRunning: true, deckPlaying: { A: true, B: true } }));
-    for (const label of ["Ακρόαση", "Φόρτωση στο Deck A", "Φόρτωση στο Deck B"]) {
+    for (const label of ["Αναπαραγωγή", "Φόρτωση στο Deck A", "Φόρτωση στο Deck B"]) {
       expect([label, state(find(mix, label))]).toEqual([label, { disabled: true, reason: MENU_REASONS.mix }]);
     }
   });
@@ -222,7 +223,7 @@ describe("selection menu", () => {
   test("the count, then the set, bulk, copy and clear groups", () => {
     expect(labels(selectionMenuEntries(tracks, context()))).toEqual([
       "2 επιλεγμένα κομμάτια", "Προσθήκη στο «Open»", "Προσθήκη σε set",
-      "—", "Μαζική επεξεργασία…", "Ανάλυση BPM…",
+      "—", "Μαζική επεξεργασία…", "Ανάλυση",
       "—", "Αντιγραφή λίστας",
       "—", "Καθαρισμός επιλογής",
     ]);
@@ -233,7 +234,7 @@ describe("selection menu", () => {
     const entries = selectionMenuEntries(tracks, context({}, calls));
     select(find(entries, "Προσθήκη στο «Open»"));
     select(find(sub(entries, "Προσθήκη σε set").entries, "Newest"));
-    select(find(entries, "Ανάλυση BPM…"));
+    select(find(entries, "Ανάλυση"));
     select(find(entries, "Αντιγραφή λίστας"));
     expect(calls).toEqual([
       { name: "addToOwnSet", args: [tracks] },
@@ -245,7 +246,7 @@ describe("selection menu", () => {
 
   test("without analysis or a bulk editor those items are hidden, and no active set disables the own-set item", () => {
     const entries = selectionMenuEntries(tracks, context({ analyze: undefined, bulkEdit: undefined, ownSetTitle: null }));
-    expect(labels(entries)).not.toContain("Ανάλυση BPM…");
+    expect(labels(entries)).not.toContain("Ανάλυση");
     expect(labels(entries)).not.toContain("Μαζική επεξεργασία…");
     expect(state(find(entries, "Προσθήκη στο ενεργό set"))).toEqual({ disabled: true, reason: MENU_REASONS.noActiveSet });
   });
@@ -253,5 +254,37 @@ describe("selection menu", () => {
   test("the count is formatted in Greek", () => {
     const many = Array.from({ length: 1234 }, (_, i) => track({ id: i + 1 }));
     expect(labels(selectionMenuEntries(many, context()))[0]).toBe("1.234 επιλεγμένα κομμάτια");
+  });
+});
+
+describe("selection menu: «Μαζική επεξεργασία» in the DJ profile", () => {
+  const tracks = [track({ id: 1 }), track({ id: 2 })];
+  const fields = djBulkFields(["goa", "psytrance"]);
+
+  test("a submenu (no «…») of the fields, then «Περισσότερα στη μπάρα»; each value is written at once on the whole selection", () => {
+    const calls: Calls = [];
+    const entries = selectionMenuEntries(tracks, context({ bulkFields: fields, bulkSet: (...args: unknown[]) => { calls.push({ name: "bulkSet", args }); } }, calls));
+    expect(labels(entries)).toContain("Μαζική επεξεργασία");
+    expect(labels(entries)).not.toContain("Μαζική επεξεργασία…");
+    const bulk = sub(entries, "Μαζική επεξεργασία");
+    expect(labels(bulk.entries)).toEqual([
+      "Κατάσταση", "Υποείδος", "Ρόλος στο set", "Ενέργεια", "Σκοτεινότητα", "Μελωδία", "Φωνή", "Ρίσκο για το floor", "—", "Περισσότερα στη μπάρα",
+    ]);
+    select(find(sub(bulk.entries, "Κατάσταση").entries, "Banger"));
+    select(find(sub(bulk.entries, "Ενέργεια").entries, "Ώθηση"));
+    select(find(sub(bulk.entries, "Ρόλος στο set").entries, "Γέφυρα"));
+    select(find(bulk.entries, "Περισσότερα στη μπάρα"));
+    expect(calls).toEqual([
+      { name: "bulkSet", args: [tracks, { personal_status: "weapon" }, "Κατάσταση: Banger"] },
+      { name: "bulkSet", args: [tracks, { energy: 8 }, "Ενέργεια: Ώθηση"] },
+      { name: "bulkSet", args: [tracks, { set_role: "bridge" }, "Ρόλος στο set: Γέφυρα"] },
+      { name: "bulkEdit", args: [] },
+    ]);
+  });
+
+  test("therapy, or a place with no writer, keeps the one item that shows the bar", () => {
+    const set = (...args: unknown[]) => void args;
+    expect(labels(selectionMenuEntries(tracks, context({ profile: "therapy", bulkFields: fields, bulkSet: set })))).toContain("Μαζική επεξεργασία…");
+    expect(labels(selectionMenuEntries(tracks, context()))).toContain("Μαζική επεξεργασία…");
   });
 });

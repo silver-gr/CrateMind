@@ -74,6 +74,7 @@ const CREDITS: CreditGroup[] = [
       { role: "Κίνηση", names: "Motion" },
       { role: "WebGL για το φόντο aurora", names: "OGL" },
       { role: "Εικονίδια", names: "Lucide" },
+      { role: "Κίνηση των εικονιδίων πλοήγησης", names: "AnimateIcons" },
       { role: "Λίστες με χιλιάδες γραμμές", names: "TanStack Virtual" },
       { role: "Γραμματοσειρές", names: "IBM Plex Sans · Literata · JetBrains Mono · Geist" },
     ],
@@ -82,6 +83,11 @@ const CREDITS: CreditGroup[] = [
     heading: "Φόντα και εφέ",
     rows: [{ role: "Κινούμενα φόντα, Metallic Paint, Shiny Text", names: "React Bits" }],
     note: "Με την άδεια του δημιουργού τους.",
+  },
+  {
+    heading: "Οπτικά",
+    rows: [{ role: "Η σκηνή MilkDrop", names: "projectM" }],
+    note: "Το CrateMind δεν φέρνει presets μαζί του. Τα presets του MilkDrop είναι έργα των δημιουργών τους, που τα υπογράφουν στο όνομα του κάθε preset.",
   },
   {
     heading: "Controller",

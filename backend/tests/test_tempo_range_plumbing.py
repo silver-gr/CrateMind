@@ -310,7 +310,7 @@ def test_plan_file_removed_when_start_fails(client, ffmpeg, monkeypatch):
     monkeypatch.setattr(worker, "start_analyze", refuse)
     response = client.post("/api/scan/analyze", json={"track_ids": ids})
     assert response.status_code == 409
-    assert response.json()["detail"] == "Μια ανάλυση BPM/key εκτελείται ήδη."
+    assert response.json()["detail"] == "Μια ανάλυση εκτελείται ήδη."
     response = client.post("/api/scan/analyze", json={"tempo_range": "mixed"})  # unscoped too
     assert response.status_code == 409
 

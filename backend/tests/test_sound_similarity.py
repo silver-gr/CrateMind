@@ -175,6 +175,72 @@ def test_similar_route(client):
     assert client.get(f"/api/tracks/{ids['seed']}/similar?limit=0").status_code == 422
 
 
+def test_order_keeps_every_copy_in_the_drawers_order(db):
+    ids = _library(db, [("seed", 1.0, 0.3), ("twin", 1.01, 0.3), ("close", 1.1, 0.5), ("far", -2.0, 2.0),
+                        ("gone", 1.0, 0.3), ("copy", 1.0, 0.31), ("nogroove", 1.02, None)],
+                   gone={"missing": True})
+    stale = Track(absolute_path="/x/stale.mp3", file_name="stale.mp3")
+    db.add(stale)
+    db.commit()
+    db.add(TrackSound(track_id=stale.id, method="sound-v0", vector=_vec(1.0, 0.3)))  # older method: never read
+    db.commit()
+    # Without duplicate groups the order starts exactly as the drawer's list.
+    for k in (1, 3, 5):
+        assert ss.order(ss.space(db), ids["seed"])[:k] == [n["track_id"] for n in ss.neighbours(db, ids["seed"], limit=k)]
+    group = DuplicateGroup(reason="test", status="open")
+    db.add(group)
+    db.commit()
+    db.add(DuplicateGroupTrack(group_id=group.id, track_id=ids["twin"], role="master"))
+    db.add(DuplicateGroupTrack(group_id=group.id, track_id=ids["copy"], role="duplicate"))
+    db.commit()
+    order = ss.order(ss.space(db), ids["seed"])
+    assert ids["seed"] not in order and ids["gone"] not in order and stale.id not in order
+    assert ids["twin"] in order and ids["copy"] in order                   # a sort needs every row
+    assert sorted(order) == sorted(ids[n] for n in ("twin", "close", "far", "copy", "nogroove"))
+    assert order[-1] == ids["far"]
+    plain = Track(absolute_path="/x/plain.mp3", file_name="plain.mp3")
+    db.add(plain)
+    db.commit()
+    assert ss.order(ss.space(db), plain.id) is None
+    assert ss.order(None, 1) is None
+
+
+def test_similar_order_route(client):
+    from sqlmodel import func, select
+
+    from app.db import get_engine
+    from app.models import AuditLog
+
+    with Session(get_engine(), expire_on_commit=False) as session:
+        ids = _library(session, [("seed", 1.0, 0.3), ("twin", 1.01, 0.3), ("far", -2.0, 2.0)])
+        plain = Track(absolute_path="/x/plain.mp3", file_name="plain.mp3")
+        session.add(plain)
+        session.commit()
+
+    def counts():
+        with Session(get_engine()) as session:
+            return [session.exec(select(func.count()).select_from(m)).one() for m in (Track, TrackSound, AuditLog)]
+
+    before = counts()
+    body = client.get(f"/api/tracks/{ids['seed']}/similar-order").json()
+    assert body == {"track_id": ids["seed"], "measured": True, "unmeasurable": False, "missing": False,
+                    "library_measured": 3, "ids": [ids["twin"], ids["far"]]}
+    assert client.get(f"/api/tracks/{plain.id}/similar-order").json() == {
+        "track_id": plain.id, "measured": False, "unmeasurable": False, "missing": False, "library_measured": 3,
+        "ids": []}
+    assert client.get("/api/tracks/999999/similar-order").status_code == 404
+    assert counts() == before                               # read-only
+    with Session(get_engine()) as session:                  # measured, nothing to measure
+        session.add(TrackSound(track_id=plain.id, method=sf.METHOD, vector=None))
+        session.commit()
+    assert client.get(f"/api/tracks/{plain.id}/similar-order").json()["unmeasurable"] is True
+    with Session(get_engine()) as session:                  # a missing seed is never compared
+        session.get(Track, ids["seed"]).missing = True
+        session.commit()
+    gone = client.get(f"/api/tracks/{ids['seed']}/similar-order").json()
+    assert gone["measured"] is False and gone["missing"] is True and gone["ids"] == []
+
+
 @pytest.fixture
 def measured(monkeypatch):
     calls = []
@@ -470,6 +536,7 @@ with TestClient(app) as client:
             session.commit()
             ids.append(track.id)
     assert client.get(f"/api/tracks/{{ids[0]}}/similar").json()["items"], "no neighbours"
+    assert client.get(f"/api/tracks/{{ids[0]}}/similar-order").json()["ids"], "no order"
     bridge = client.post("/api/recommend", json={{"after_track_id": ids[0], "before_track_id": ids[1], "need_bridge": True}})
     assert bridge.status_code == 200, bridge.text
     assert client.get(f"/api/tracks/{{ids[0]}}/rating-hints").status_code == 200

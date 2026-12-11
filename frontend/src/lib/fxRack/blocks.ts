@@ -1210,14 +1210,15 @@ function blep(t: number, dt: number): number {
 }
 
 /** Generator sources. */
-export const GEN_KINDS = { noise: 0, tones: 1, clap: 2, snare: 3 } as const;
+export const GEN_KINDS = { noise: 0, tones: 1, clap: 2, snare: 3, shepard: 4 } as const;
 /** Hit patterns. */
 export const HIT_KINDS = { "2&4": 0, every: 1, off: 2 } as const;
 
 /**
- * N: noise, two alternating PolyBLEP tones through a band-pass, a clap (bursts + tail through a band-pass) or a snare
- * (a falling sine body + band-passed noise). Hit sources trigger on the hit pattern from B. The voice applies the level,
- * the fader and the envelope; `follow` and `rms` scale by the input here.
+ * N: noise, two alternating PolyBLEP tones through a band-pass, a clap (bursts + tail through a band-pass), a snare
+ * (a falling sine body + band-passed noise) or a Shepard tone (octave partials under a bell, gliding up for ever). Hit
+ * sources trigger on the hit pattern from B. The voice applies the level, the fader and the envelope; `follow` and
+ * `rms` scale by the input here.
  */
 export class Generator {
   kind = 0;
@@ -1237,6 +1238,9 @@ export class Generator {
   dropMs = 30;
   bodyDecayMs = 80;
   noiseDecayMs = 150;
+  /** Shepard: partial count (2..12) and beats per octave. */
+  partials = 8;
+  cycleBeats = 8;
   /** Input following: 0 none, 1 envelope (attack/release ms), 2 RMS. */
   follow = 0;
   attackMs = 1;
@@ -1258,6 +1262,8 @@ export class Generator {
   private nextHit = Number.NaN;
   private envF = 0;
   private ms = 0;
+  private shPos = 0;
+  private readonly shPh = new Float64Array(12);
 
   constructor(sampleRate: number) {
     this.fs = sampleRate;
@@ -1274,6 +1280,8 @@ export class Generator {
     this.t = 1e9;
     this.nextHit = Number.NaN;
     this.envF = this.ms = 0;
+    this.shPos = 0;
+    this.shPh.fill(0);
     this.tone.reset();
     for (const f of this.filters) f.reset();
     this.gate.reset();
@@ -1320,6 +1328,34 @@ export class Generator {
         outL[i] = this.nL.next();
         outR[i] = this.nR.next();
       }
+    } else if (kind === 4) {
+      // Shepard: `partials` sines an octave apart under a raised-cosine bell over k + p (silent at both ends), all
+      // gliding up one octave per `cycleBeats`. When p reaches 1 every partial hands its phase to the next one up and a
+      // silent one enters at the bottom, so the wrap has no step. Without a tempo the chord stands still.
+      const count = clamp(Math.round(this.partials), 2, 12), ph = this.shPh, w = TAU / count, norm = 2 / count;
+      const dp = bpf > 0 ? bpf / Math.max(0.25, this.cycleBeats) : 0, up = 2 ** dp;
+      let p = this.shPos, inc0 = (this.f1 / fs) * 2 ** p;
+      for (let i = 0; i < n; i++) {
+        let v = 0, inc = inc0;
+        for (let k = 0; k < count; k++) {
+          let x = ph[k] + inc;
+          if (x >= 1) x -= Math.floor(x);
+          ph[k] = x;
+          // A partial fades out between 0.40 and 0.45 of the sample rate and is silent above: no aliasing, no step.
+          if (inc < 0.45) v += (inc > 0.4 ? (0.45 - inc) * 20 : 1) * (0.5 - 0.5 * Math.cos(w * (k + p))) * Math.sin(TAU * x);
+          inc *= 2;
+        }
+        outL[i] = outR[i] = v * norm;
+        p += dp;
+        inc0 *= up;
+        if (p >= 1) {
+          p -= 1;
+          inc0 *= 0.5;
+          for (let k = count - 1; k > 0; k--) ph[k] = ph[k - 1];
+          ph[0] = 0;
+        }
+      }
+      this.shPos = p;
     } else {
       const gap = Math.max(1, (this.gapMs * fs) / 1000), last = (this.bursts - 1) * gap;
       const tauB = 0.002 * fs, tauTail = (this.tailMs * fs) / 5000, end = kind === 2 ? last + 6 * tauTail : (this.noiseDecayMs * fs) / 125;

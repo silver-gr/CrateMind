@@ -30,12 +30,12 @@ function Field({ label, family, value, options, disabled, onValue }: {
   const id = useId();
   const current = options.find(o => o.value === value)?.label ?? "";
   return (
-    <div className="flex min-w-0 flex-col gap-1.5">
-      <label htmlFor={id} className="flex items-center gap-1.5 text-2xs font-medium text-cm-muted">
+    <div className="flex min-w-0 items-center gap-2">
+      <label htmlFor={id} className="flex w-16 shrink-0 items-center gap-1.5 text-2xs font-medium text-cm-muted">
         <span aria-hidden="true" className={cn("h-3 w-[3px] rounded-full", family)}></span>{label}
       </label>
       <Select value={value} onValueChange={onValue} disabled={disabled}>
-        <SelectTrigger id={id} size="sm" className="w-full min-w-0">
+        <SelectTrigger id={id} size="sm" className="min-w-0 flex-1 text-xs">
           <SelectValue>{current}</SelectValue>
         </SelectTrigger>
         <SelectContent>
@@ -46,11 +46,11 @@ function Field({ label, family, value, options, disabled, onValue }: {
   );
 }
 
-/** Volume / EQ / filter curve and loop selects. Emits patches only; the editor decides when that makes the preset «Προσαρμογή». */
+/** Volume / EQ / filter curve and loop selects, one per row with the label at its left. Emits patches only; the editor decides when that makes the preset «Προσαρμογή». */
 export function TransitionParams({ value, onChange }: { value: Params; onChange(patch: Partial<Params>): void }) {
   const cut = value.preset === "none";
   return (
-    <div className="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2">
+    <div className="flex flex-col gap-1.5">
       {PARAM_FIELDS.map(f => (
         <Field key={f.key} label={f.label} family={f.family} value={value[f.key]} options={f.options} disabled={cut}
           onValue={v => onChange({ [f.key]: v } as Partial<Params>)} />

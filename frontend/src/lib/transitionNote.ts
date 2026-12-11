@@ -74,3 +74,23 @@ export function newestPairNotes(notes: readonly PairNote[]): Record<string, Pair
   }
   return map;
 }
+
+/** What leaving the pair row's note field does: nothing (cancelled, or the text did not change) or a save of the text. */
+export type NoteEdit = { save: false } | { save: true; notes: string | null };
+
+/**
+ * Escape cancels; Enter or a blur saves the trimmed text, and an emptied field saves null, which clears the note's
+ * text. An unchanged text saves nothing.
+ */
+export function noteEdit(stored: string | null | undefined, draft: string, cancelled: boolean): NoteEdit {
+  if (cancelled) return { save: false };
+  const notes = draft.trim() || null;
+  return notes === ((stored ?? "").trim() || null) ? { save: false } : { save: true, notes };
+}
+
+/**
+ * The body that saves a pair's note text alone. POST /pair-notes updates only the fields it is sent, so the note's
+ * rating and type stay as they are (backend/tests/test_v1_1.py pins it for a text-only write and for a clear).
+ */
+export const noteBody = (fromTrackId: number, toTrackId: number, notes: string | null) =>
+  ({ from_track_id: fromTrackId, to_track_id: toTrackId, notes });

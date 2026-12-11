@@ -88,6 +88,7 @@ const DECK_CMD_LABEL: Record<DeckCommand["cmd"], string> = {
   toggle: "Play/Pause", seek: "Jog", pad: "Pad", "pad-delete": "Διαγραφή pad", cue: "Cue", "cue-release": "Cue (άφημα)",
   sync: "Sync", range: "Εύρος pitch", tag: "Pad βαθμολόγησης", status: "Pad κατάστασης", note: "Σημείωση μετάβασης",
   "loop-toggle": "Loop", "loop-half": "Loop ½", "loop-double": "Loop ×2", "loop-in": "Loop in", "loop-out": "Loop out",
+  "loop-section": "Loop μέρους",
 };
 type MixerControl = Extract<MidiOutput, { kind: "mixer" }>["control"];
 const MIXER_LABEL: Record<MixerControl, string> = {
@@ -107,6 +108,8 @@ export function describeMidiOutput(o: MidiOutput, dec?: ControllerDecoder): stri
     case "pair": return `Deck ${o.deck} · Βαθμολογία μετάβασης ${o.rating}/5`;
     case "set-add": return `Deck ${o.deck} · Προσθήκη στο ενεργό set`;
     case "jump": return `Deck ${o.deck} · ${o.shifted ? "Shift + " : ""}Pad άλματος ${o.pad + 1}`;
+    case "phrase-sync": return `Deck ${o.deck} · Sync φράσης`;
+    case "pretrigger": return o.action === "toggle" ? `Deck ${o.deck} · Play/Pause στο τέλος του μέρους` : `Deck ${o.deck} · Shift + Pad ${o.pad + 1}: άλμα στο τέλος του μέρους`;
     case "deck": {
       // A rating pad's value is its pad, 0..7, plus 8 for the Shift layer; a status pad's is its pad.
       const pad = o.cmd === "pad" || o.cmd === "pad-delete" || o.cmd === "status" ? ` ${o.value + 1}`

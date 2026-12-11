@@ -5,6 +5,9 @@ import { MAX_TEMPO_DEVIATION, STRETCH_WARN } from "../src/lib/transitions/planne
 import { NEXT_PART_SOON_BARS } from "../src/lib/deckFacts";
 import { PEAK_HOLD_MS } from "../src/lib/masterMeter";
 import { KEY_SHIFT_MAX, shiftCamelot, shiftedCode } from "../src/lib/keyShift";
+import { PHRASE_FALLBACK_BARS } from "../src/lib/phraseSync";
+import { BLOCK_BARS } from "../src/lib/phraseBlocks";
+import { QUEUE_MAX } from "../src/lib/preTrigger";
 import { readFileSync } from "node:fs";
 import { NAME_STATUSES, NAME_STATUS_COUNT_LABEL, NAMES_TOKENS, UNKNOWN_ARTIST } from "../src/lib/namesLabels";
 import { SETTINGS_ANCHORS, SETTINGS_SECTIONS } from "../src/lib/settingsSections";
@@ -150,7 +153,7 @@ describe("glossary", () => {
 
   test("the requested terms are all there", () => {
     for (const id of ["db", "peak", "clipping", "headroom", "lufs", "gain-trim", "auto-gain", "limiter", "safety-limiter", "maximizer",
-      "eq", "filter", "crossfader", "bpm", "beatgrid", "phrase", "key", "sync", "quantize", "loop", "hot-cue", "stretch", "key-shift", "echo-out", "fingerprint"]) {
+      "eq", "filter", "crossfader", "bpm", "beatgrid", "phrase", "key", "sync", "quantize", "loop", "hot-cue", "stretch", "key-shift", "phrase-sync", "section-end", "echo-out", "fingerprint"]) {
       expect(byId(id)).toBeDefined();
     }
   });
@@ -158,10 +161,10 @@ describe("glossary", () => {
   test("numbers match the code", async () => {
     expect(text("gain-trim")).toContain(`-${trimDb(1)} έως +${trimDb(1)} dB`);
     expect(text("eq")).toContain(`${eqDb(-1)} έως +${eqDb(1)} dB`);
-    expect(text("eq")).toContain(`${Math.round((1 + LOW_KILL_START) * 100)} %`);
+    expect(text("eq")).toContain(`${Math.round((1 + LOW_KILL_START) * 100)}%`);
     expect(text("sync")).toContain(PITCH_RANGES.map(r => r * 100).join(" → "));
-    expect(text("stretch")).toContain(`${STRETCH_WARN * 100} %`);
-    expect(text("stretch")).toContain(`${MAX_TEMPO_DEVIATION * 100} %`);
+    expect(text("stretch")).toContain(`${STRETCH_WARN * 100}%`);
+    expect(text("stretch")).toContain(`${MAX_TEMPO_DEVIATION * 100}%`);
     // Auto Gain (services/playback_loudness.py) and the limiters' ceiling (lib/audio/peak-limiter-core.js), read from the source.
     const loudness = await Bun.file(`${import.meta.dir}/../../backend/app/services/playback_loudness.py`).text();
     const target = /^TARGET_LUFS = (-?\d+)$/m.exec(loudness)![1];
@@ -176,6 +179,9 @@ describe("glossary", () => {
     // The meter's peak hold (lib/masterMeter.ts) and the facts row's amber count (lib/deckFacts.ts).
     expect(text("peak")).toContain(`${PEAK_HOLD_MS / 1000} δευτερόλεπτο`);
     expect(text("phrase")).toContain(`Από τα ${NEXT_PART_SOON_BARS} bars και κάτω`);
+    // The phrase blocks (lib/phraseBlocks.ts): their usual length.
+    expect(BLOCK_BARS).toBe(16);
+    expect(text("phrase")).toContain(`συνήθως των ${BLOCK_BARS} bars`);
     // The file-quality check (services/audio_quality.py), read from the source.
     const quality = await Bun.file(`${import.meta.dir}/../../backend/app/services/audio_quality.py`).text();
     const walls = Object.fromEntries([...(/^ENCODER_WALLS = \{([^}]*)\}/m.exec(quality)![1]).matchAll(/(\d+): (\d+)_(\d+)/g)]
@@ -193,6 +199,10 @@ describe("glossary", () => {
     expect((shiftCamelot({ n: 1, side: "A" }, 1).n - 1)).toBe(7);
     expect(text("key-shift")).toContain("επτά θέσεις στον τροχό Camelot");
     expect(text("key-shift")).toContain(`το 5A με +1 γίνεται ${shiftedCode("5A", 1)}`);
+    // «Sync φράσης» (lib/phraseSync.ts): the phrase length without a sure structure; «Ενέργειες στο τέλος του μέρους»
+    // (lib/preTrigger.ts): how many actions a deck's queue holds.
+    expect(text("phrase-sync")).toContain(`φράσεις των ${PHRASE_FALLBACK_BARS} bars`);
+    expect(text("section-end")).toContain(`έως ${QUEUE_MAX} ενέργειες`);
   });
 
   test("«εκτός master» names the way out the REC refusal gives", () => {

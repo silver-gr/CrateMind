@@ -1,6 +1,6 @@
 // The status bank's Shift layer (Shift + SAMPLE pads): pads 1-5 rate the transition into the deck's track from the track
-// played before it, pad 6 adds the deck's track to the Library's «Ενεργό set». Existing routes only.
-import { getActiveSet, type ActiveSet } from "./activeSet";
+// played before it, pad 6 adds the deck's track to the active set (the set open last in «Χτίσιμο set»). Existing routes only.
+import { readActiveSet, type ActiveSet } from "./activeSet";
 import { api } from "./api";
 import { deckTransportOf } from "./mix/deckTransport";
 import { playEndMs, playStartMs } from "./playHistory";
@@ -29,7 +29,7 @@ export type SetPadIo = {
   trackId: (deck: DeckId) => number | null;
   plays: () => Promise<PlayHistoryEntry[]>;
   createPairNote: (body: { from_track_id: number; to_track_id: number; rating: number }) => Promise<unknown>;
-  activeSet: () => ActiveSet | null;
+  activeSet: () => ActiveSet | null | Promise<ActiveSet | null>;
   setTrackIds: (setId: number) => Promise<number[]>;
   addSetTrack: (setId: number, trackId: number) => Promise<unknown>;
   now: () => number;
@@ -42,7 +42,7 @@ const liveIo: SetPadIo = {
   trackId: deck => deckTransportOf(deck)?.trackId ?? null,
   plays: async () => (await api.historyList()).plays,
   createPairNote: body => api.createPairNote(body),
-  activeSet: getActiveSet,
+  activeSet: readActiveSet,
   setTrackIds: async setId => (await api.getSet(setId)).tracks.map(row => row.track.id),
   addSetTrack: (setId, trackId) => api.addSetTrack(setId, trackId),
   now: () => Date.now(),
@@ -74,9 +74,9 @@ export async function ratePreviousTransition(deck: DeckId, rating: number, io: S
 export async function addDeckTrackToActiveSet(deck: DeckId, io: SetPadIo = liveIo): Promise<boolean> {
   const trackId = io.trackId(deck);
   if (trackId === null) { io.toast.info(`Προσθήκη στο set: το Deck ${deck} δεν έχει κομμάτι.`); return false; }
-  const set = io.activeSet();
-  if (!set) { io.toast.info("Προσθήκη στο set: διάλεξε πρώτα «Ενεργό set» στα Αρχεία. Δεν γράφτηκε τίποτα."); return false; }
   try {
+    const set = await io.activeSet();
+    if (!set) { io.toast.info("Προσθήκη στο set: δεν υπάρχει set. Φτιάξε ένα με «Νέο set» στα Αρχεία. Δεν γράφτηκε τίποτα."); return false; }
     if ((await io.setTrackIds(set.id)).includes(trackId)) { io.toast.info(`Το κομμάτι του Deck ${deck} υπάρχει ήδη στο «${set.title}». Δεν προστέθηκε ξανά.`); return false; }
     await io.addSetTrack(set.id, trackId);
     io.toast.success(`Το κομμάτι του Deck ${deck} προστέθηκε στο τέλος του «${set.title}»`);

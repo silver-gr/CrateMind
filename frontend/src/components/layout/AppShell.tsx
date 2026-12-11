@@ -14,6 +14,8 @@ import AboutDialog from "../AboutDialog";
 import FirstStepsDialog from "../FirstStepsDialog";
 import SetVideoDialog from "../SetVideoDialog";
 import VisualsMode from "../visuals/VisualsMode";
+import WhatsNewDialog from "../WhatsNewDialog";
+import TourCoach from "../TourCoach";
 import SettingsDialog from "../SettingsDialog";
 import InstallPrompt from "../InstallPrompt";
 import Sidebar from "./Sidebar";
@@ -43,7 +45,9 @@ import { useMasterHostWatcher } from "../../lib/masterHost";
 import { useFxRack } from "../../lib/useFxRack";
 import { usePlayHistory } from "../../lib/usePlayHistory";
 import { useNowPlaying } from "../../lib/useNowPlaying";
+import { useOscOut } from "../../lib/useOscOut";
 import { useDeckRescue } from "../../lib/useDeckRescue";
+import { useAnalyzeOnLoad } from "../../lib/useAnalyzeOnLoad";
 import { PageMark } from "./PageMark";
 import { useAnyWindowOpen } from "../../lib/openWindows";
 import { useSeeThroughChrome, watchDockCorners } from "../../lib/seeThrough";
@@ -65,7 +69,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
   useFxRack(twoDeck);
   usePlayHistory();
   useNowPlaying();
+  useOscOut();
   useDeckRescue();
+  useAnalyzeOnLoad();
   useSeeThroughChrome();
   useRestoreOutcome();
   // The library opened without today's launch backup (backend db.py LaunchBackupFailed): say why, until closed.
@@ -169,8 +175,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
   // right edge (and clear of the nav bar while it is pinned at the bottom), else 16 px off the window's bottom, at the
   // foot of the right panel's column. A toast is as wide as its text there too (the owner, later that day: capped to
   // the column, the recording's toast broke into five lines), so a long one lies over deck B's outer end while it
-  // shows. While the Settings window or the command palette is open the dock is dimmed behind it, so toasts stand in
-  // the window's own corner.
+  // shows. While any reported app window is open (lib/openWindows.ts: Settings, the command palette, the transition
+  // editor, …) the dock is dimmed behind it, so toasts stand in the window's own corner.
   const windowOpen = useAnyWindowOpen();
   const toastBottom = rightDown || windowOpen ? 16 : totalHeight + 16 + nav.lift;
   const toastRight = windowOpen ? 16 : 16 + nav.right;
@@ -218,6 +224,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
         <FirstStepsDialog />
         <SetVideoDialog />
         <VisualsMode />
+        <WhatsNewDialog />
+        <TourCoach />
         {/* Not keyed by profile: the profile switch lives inside it. */}
         <SettingsDialog />
         <InstallPrompt />

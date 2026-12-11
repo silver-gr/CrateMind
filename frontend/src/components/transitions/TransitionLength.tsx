@@ -1,13 +1,20 @@
 import { useId, type ReactNode } from "react";
 import { cn } from "../../lib/cn";
-import { ChevronLeft, ChevronRight } from "../../lib/icons";
-import { CONTROL_COPY, MIX_COPY, type StretchChip } from "../../lib/transitions/copy";
-import { barsLabel } from "../../lib/transitions/dualWaveform";
+import { ChevronLeft, ChevronRight, ZoomIn, ZoomOut, ZoomReset } from "../../lib/icons";
+import { sliderToZoom, zoomText, zoomToSlider } from "../../lib/deckScroll";
+import { CONTROL_COPY, EDITOR_COPY, MIX_COPY, type StretchChip } from "../../lib/transitions/copy";
+import { barsLabel, VIEW_MAX_BARS, VIEW_MIN_BARS, zoomStep } from "../../lib/transitions/dualWaveform";
 import { BARS_MAX, BARS_MIN } from "../../lib/transitions/types";
 import { Button } from "../ui/button";
 import { SmartChip } from "../ui/SmartChip";
 import { ScrubField, parseDecimal } from "../ui/ScrubField";
+import { Slider } from "../ui/slider";
 import { Switch } from "../ui/switch";
+import { Tip } from "../ui/tooltip";
+
+// The transition stage's controls: drawn over the lanes («Παράθυρο», «Είσοδος», the zoom) and in the strip under them
+// (the warnings and «Διάρκεια»), plus «Ταίριασμα tempo» in the editor's left column. Every drag on the waveform has a
+// single-pointer alternative here (WCAG 2.5.7): ±1 bar reaches every length 1..32, the nudges move by a bar or a beat.
 
 type Dir = 1 | -1;
 type Unit = "bar" | "beat";
@@ -35,77 +42,119 @@ export const BARS_FIELD = {
 
 /** The incoming deck's playback rate as Greek percent text: 0.9524 → «95,2 %». */
 export const formatRate = (rate: number | null) =>
-  rate == null || !Number.isFinite(rate) ? "—" : `${(rate * 100).toFixed(1).replace(".", ",")} %`;
+  rate == null || !Number.isFinite(rate) ? "—" : `${(rate * 100).toFixed(1).replace(".", ",")} %`;
 
 const press = "active:scale-[0.97] motion-reduce:active:scale-100";
+/** A small cluster drawn over the lanes: the app's glass on the stage's dark screen. */
+const CLUSTER = "flex items-center gap-0.5 rounded-lg bg-cm-bg/80 p-0.5 shadow-sm ring-1 ring-cm-border backdrop-blur-sm";
+const LEGEND = "px-1 text-2xs font-medium text-cm-muted";
 
 function Nudge({ label, onClick, disabled, children }: { label: string; onClick(): void; disabled?: boolean; children: ReactNode }) {
   return (
-    <Button type="button" variant="outline" size="sm" aria-label={label} title={label} disabled={disabled} onClick={onClick}
-      className={cn("h-8 min-w-0 flex-1 gap-0.5 px-2 font-mono text-2xs tabular-nums", press)}>
+    <Button type="button" variant="outline" size="xs" aria-label={label} title={label} disabled={disabled} onClick={onClick}
+      className={cn("gap-0.5 px-1.5 font-mono text-2xs tabular-nums", press)}>
       {children}
     </Button>
   );
 }
 
-const Section = ({ label, children }: { label: string; children: ReactNode }) => (
-  <div className="flex flex-col gap-1.5">
-    <span className="text-2xs font-medium text-cm-muted">{label}</span>
-    <div className="flex items-center gap-1.5">{children}</div>
-  </div>
-);
+const left = <ChevronLeft aria-hidden="true" className="size-3" />;
+const right = <ChevronRight aria-hidden="true" className="size-3" />;
 
-/**
- * Window length, window and incoming-offset nudges, tempo match. Every drag on the waveform has a single-pointer
- * alternative here (WCAG 2.5.7): ±1 bar reaches every length 1..32, the nudges move by a bar or a beat. The length
- * itself is a field to drag or type in (it replaced the 1/2/4/8/16/32 list on 2026-11-30); it shows a stored length
- * as it is.
- */
-export function TransitionLength({ bars, onBars, onNudgeWindow, onNudgeIn, tempoMatch, onTempoMatch, rateText, stretch, flags }: {
-  bars: number;
-  onBars(bars: number): void;
-  onNudgeWindow(dir: Dir, unit: Unit): void;
-  onNudgeIn(dir: Dir, unit: Unit): void;
-  tempoMatch: boolean;
-  onTempoMatch(on: boolean): void;
-  rateText: string;
-  /** The stretch warning for this pair, shown beside the rate. */
-  stretch?: StretchChip | null;
-  /** The checker's chips for this window («Δύο μπάσα μαζί», …), in a row below. */
-  flags?: StretchChip[];
-}) {
-  const switchId = useId();
-  const left = <ChevronLeft aria-hidden="true" className="size-3" />;
-  const right = <ChevronRight aria-hidden="true" className="size-3" />;
+/** «Διάρκεια»: −1 bar, the length field (drag or type), +1 bar. It shows a stored length as it is. */
+export function DurationPicker({ bars, onBars }: { bars: number; onBars(bars: number): void }) {
   return (
-    <div className="flex flex-col gap-2.5">
-      <Section label={CONTROL_COPY.length}>
-        <Nudge label={CONTROL_COPY.barsLess} disabled={bars <= BARS_MIN} onClick={() => onBars(Math.max(BARS_MIN, bars - 1))}>−1 bar</Nudge>
-        <ScrubField {...BARS_FIELD} value={bars} onChange={onBars} aria-label={CONTROL_COPY.bars}
-          suffix={bars === 1 ? "bar" : "bars"} className="w-auto min-w-0 flex-[1.4] text-xs" />
-        <Nudge label={CONTROL_COPY.barsMore} disabled={bars >= BARS_MAX} onClick={() => onBars(Math.min(BARS_MAX, bars + 1))}>+1 bar</Nudge>
-      </Section>
-      <Section label={CONTROL_COPY.window}>
-        <Nudge label={CONTROL_COPY.windowBarBack} onClick={() => onNudgeWindow(-1, "bar")}>{left}bar</Nudge>
-        <Nudge label={CONTROL_COPY.windowBeatBack} onClick={() => onNudgeWindow(-1, "beat")}>{left}beat</Nudge>
-        <Nudge label={CONTROL_COPY.windowBeatFwd} onClick={() => onNudgeWindow(1, "beat")}>beat{right}</Nudge>
-        <Nudge label={CONTROL_COPY.windowBarFwd} onClick={() => onNudgeWindow(1, "bar")}>bar{right}</Nudge>
-      </Section>
-      <Section label={CONTROL_COPY.incoming}>
-        <Nudge label={CONTROL_COPY.inBeatBack} onClick={() => onNudgeIn(-1, "beat")}>{left}beat</Nudge>
-        <Nudge label={CONTROL_COPY.inBeatFwd} onClick={() => onNudgeIn(1, "beat")}>beat{right}</Nudge>
-      </Section>
-      <div className="flex items-center gap-2 pt-0.5">
-        <Switch id={switchId} checked={tempoMatch} onCheckedChange={onTempoMatch} />
-        <label htmlFor={switchId} className="cursor-pointer text-xs font-medium text-cm-text">{MIX_COPY.tempoMatch}</label>
-        {stretch && <SmartChip tone={stretch.tone} title={stretch.title} className="ml-auto px-2 py-0.5">{stretch.label}</SmartChip>}
-        <span title={CONTROL_COPY.rate} className={cn(!stretch && "ml-auto", "font-mono text-xs tabular-nums", tempoMatch ? "text-cm-cyan" : "text-cm-faint")}>{rateText}</span>
-      </div>
-      {!!flags?.length && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          {flags.map(f => <SmartChip key={f.label} tone={f.tone} title={f.title} className="px-2 py-0.5">{f.label}</SmartChip>)}
-        </div>
-      )}
+    <div role="group" aria-label={CONTROL_COPY.length} className="flex items-center gap-1">
+      <span aria-hidden="true" className={cn(LEGEND, "@max-[720px]/stage:hidden")}>{CONTROL_COPY.length}</span>
+      <Nudge label={CONTROL_COPY.barsLess} disabled={bars <= BARS_MIN} onClick={() => onBars(Math.max(BARS_MIN, bars - 1))}>−1 bar</Nudge>
+      <ScrubField {...BARS_FIELD} value={bars} onChange={onBars} aria-label={CONTROL_COPY.bars}
+        suffix={bars === 1 ? "bar" : "bars"} size="xs" className="w-20" />
+      <Nudge label={CONTROL_COPY.barsMore} disabled={bars >= BARS_MAX} onClick={() => onBars(Math.min(BARS_MAX, bars + 1))}>+1 bar</Nudge>
+    </div>
+  );
+}
+
+/** «Παράθυρο»: the window a bar or a beat back or forward. */
+export function WindowNudges({ onNudge }: { onNudge(dir: Dir, unit: Unit): void }) {
+  return (
+    <div role="group" aria-label={CONTROL_COPY.window} className={CLUSTER}>
+      <span aria-hidden="true" className={cn(LEGEND, "@max-[560px]/stage:hidden")}>{CONTROL_COPY.window}</span>
+      <Nudge label={CONTROL_COPY.windowBarBack} onClick={() => onNudge(-1, "bar")}>{left}bar</Nudge>
+      <Nudge label={CONTROL_COPY.windowBeatBack} onClick={() => onNudge(-1, "beat")}>{left}beat</Nudge>
+      <Nudge label={CONTROL_COPY.windowBeatFwd} onClick={() => onNudge(1, "beat")}>beat{right}</Nudge>
+      <Nudge label={CONTROL_COPY.windowBarFwd} onClick={() => onNudge(1, "bar")}>bar{right}</Nudge>
+    </div>
+  );
+}
+
+/** «Είσοδος»: the incoming track a beat earlier or later under the window. */
+export function EntryNudges({ onNudge }: { onNudge(dir: Dir): void }) {
+  return (
+    <div role="group" aria-label={CONTROL_COPY.incoming} className={CLUSTER}>
+      <span aria-hidden="true" className={cn(LEGEND, "@max-[560px]/stage:hidden")}>{CONTROL_COPY.incoming}</span>
+      <Nudge label={CONTROL_COPY.inBeatBack} onClick={() => onNudge(-1)}>{left}beat</Nudge>
+      <Nudge label={CONTROL_COPY.inBeatFwd} onClick={() => onNudge(1)}>beat{right}</Nudge>
+    </div>
+  );
+}
+
+/** «Ταίριασμα tempo» and the incoming deck's rate (cyan while on). */
+export function TempoMatch({ on, onChange, rateText, disabled }: { on: boolean; onChange(on: boolean): void; rateText: string; disabled?: boolean }) {
+  const switchId = useId();
+  return (
+    <div className={cn("flex min-h-5 items-center gap-2", disabled && "opacity-50")}>
+      <Switch id={switchId} checked={on} onCheckedChange={onChange} disabled={disabled} />
+      <label htmlFor={switchId} className={cn("text-xs font-medium text-cm-text", !disabled && "cursor-pointer")}>{MIX_COPY.tempoMatch}</label>
+      <Tip text={CONTROL_COPY.rate}>
+        <span className={cn("ml-auto font-mono text-xs tabular-nums", on ? "text-cm-cyan" : "text-cm-faint")}>{rateText}</span>
+      </Tip>
+    </div>
+  );
+}
+
+/** The pair's warnings in the strip's start: «Χωρίς μίξη», the stretch chip, the checker's flags. One line: a chip that
+ *  does not fit is cut, the strip never grows. */
+export function TransitionWarnings({ unmixable, stretch, flags }: { unmixable?: boolean; stretch?: StretchChip | null; flags?: StretchChip[] }) {
+  const chips: StretchChip[] = [
+    ...(unmixable ? [{ tone: "rose" as const, label: EDITOR_COPY.unmixableChip, title: EDITOR_COPY.unmixable }] : []),
+    ...(stretch ? [stretch] : []),
+    ...(flags ?? []),
+  ];
+  return (
+    <>
+      {chips.map(c => (
+        <SmartChip key={c.label} tone={c.tone} title={c.title} className="min-w-0 shrink px-2 py-0.5">
+          <span className="truncate">{c.label}</span>
+        </SmartChip>
+      ))}
+    </>
+  );
+}
+
+/** The view's zoom: out, the decks' log slider (32 → 2 bars, right is closer), in, and back to the opening view. */
+export function ZoomControls({ bars, onZoom, onReset, canReset }: { bars: number; onZoom(bars: number): void; onReset(): void; canReset: boolean }) {
+  return (
+    <div role="group" aria-label={CONTROL_COPY.zoom} className={CLUSTER}>
+      <Tip text={`${CONTROL_COPY.zoomOut} · ${CONTROL_COPY.zoomWheel}`}>
+        <Button type="button" size="icon-xs" variant="ghost" aria-label={CONTROL_COPY.zoomOut} disabled={bars >= VIEW_MAX_BARS}
+          onClick={() => onZoom(zoomStep(bars, 1))} className={press}>
+          <ZoomOut aria-hidden="true" />
+        </Button>
+      </Tip>
+      <Slider min={0} max={1} step={0.005} value={[zoomToSlider(bars)]} onValueChange={([s]) => onZoom(sliderToZoom(s))}
+        aria-label={CONTROL_COPY.zoom} aria-valuetext={zoomText(bars)} className="mx-1 w-24 @max-[640px]/stage:hidden" />
+      <Tip text={`${CONTROL_COPY.zoomIn} · ${CONTROL_COPY.zoomWheel}`}>
+        <Button type="button" size="icon-xs" variant="ghost" aria-label={CONTROL_COPY.zoomIn} disabled={bars <= VIEW_MIN_BARS}
+          onClick={() => onZoom(zoomStep(bars, -1))} className={press}>
+          <ZoomIn aria-hidden="true" />
+        </Button>
+      </Tip>
+      <Tip text={CONTROL_COPY.zoomReset}>
+        <Button type="button" size="icon-xs" variant="ghost" aria-label={CONTROL_COPY.zoomReset} disabled={!canReset}
+          onClick={onReset} className={press}>
+          <ZoomReset aria-hidden="true" />
+        </Button>
+      </Tip>
     </div>
   );
 }

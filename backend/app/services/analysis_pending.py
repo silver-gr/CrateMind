@@ -1,4 +1,4 @@
-"""How many tracks wait for work that «BPM + Key · μόνο νέα» would do: one cheap count for the Library's line.
+"""How many tracks wait for work that «Ανάλυση · μόνο νέα» would do: one cheap count for the Library's line.
 
 It reads the catalog only (no file, no DSP import: the API process never loads librosa), and it is a floor,
 not the run's exact selection: it leaves out what only the run can find by reading files or structures

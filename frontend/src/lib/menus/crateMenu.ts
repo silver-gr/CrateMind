@@ -1,4 +1,4 @@
-import { Activity, Download, Pin, Search, Trash2, Wrench } from "../icons";
+import { Activity, Download, Pin, Play, Search, Trash2, Wrench } from "../icons";
 import { REKORDBOX_ITEM } from "../rekordboxExport";
 import type { SavedSearch } from "../types";
 import { SEPARATOR, tidy, type MenuEntry } from "./entries";
@@ -13,19 +13,22 @@ export interface CrateMenuContext {
   analyze?(crate: SavedSearch): void;
   /** «Εξαγωγή για Rekordbox (XML)»: the crate's tracks as one playlist. */
   exportRekordbox?(crate: SavedSearch): void;
+  /** «Αυτόματη μίξη…»: the crate's tracks as a mix, with no set made. */
+  automix?(crate: SavedSearch): void;
   /** A menu entry cannot be held: the callers hand over to the card's held trash button (`focusCrateDelete`). */
   remove(crate: SavedSearch): void;
 }
 
 export function crateMenuEntries(crate: SavedSearch, ctx: CrateMenuContext): MenuEntry[] {
-  const { edit, analyze, exportRekordbox } = ctx;
+  const { edit, analyze, automix, exportRekordbox } = ctx;
   return tidy([
     { type: "item", icon: Search, label: "Άνοιγμα", onSelect: () => ctx.open(crate) },
+    automix && { type: "item", icon: Play, label: "Αυτόματη μίξη…", onSelect: () => automix(crate) },
     { type: "item", icon: Pin, label: crate.pinned ? "Ξεκαρφίτσωμα" : "Καρφίτσωμα", onSelect: () => ctx.pin(crate) },
     { type: "check", label: "Κύριο crate", checked: ctx.mainCrateId === crate.id, onSelect: () => ctx.toggleMain(crate) },
     SEPARATOR,
     edit && { type: "item", icon: Wrench, label: "Επεξεργασία…", onSelect: () => edit(crate) },
-    analyze && { type: "item", icon: Activity, label: "Ανάλυση BPM…", onSelect: () => analyze(crate) },
+    analyze && { type: "item", icon: Activity, label: "Ανάλυση", onSelect: () => analyze(crate) },
     exportRekordbox && { type: "item", icon: Download, label: REKORDBOX_ITEM, onSelect: () => exportRekordbox(crate) },
     SEPARATOR,
     { type: "item", icon: Trash2, label: "Διαγραφή crate…", danger: true, onSelect: () => ctx.remove(crate) },

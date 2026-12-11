@@ -164,7 +164,7 @@ const noop = () => {};
 describe("rendering", () => {
   test("the timeline shows each row's time and the set's end against the slot", () => {
     const html = renderToString(<SetTimeline rows={rows} pairNotes={{}} onReorder={noop} onMove={noop} onRemove={noop}
-      onPlay={noop} onBridge={noop} onAddPairNote={noop}
+      onPlay={noop} onBridge={noop}
       clockPlan={{ setId: 1, start: "23:40", end: "00:20", overlap: 0 }}
       clockDrift={{ position: 1, drift: { seconds: 125, text: "πίσω 2:05", tone: "behind" } }} />);
     expect(html.match(/data-set-column="clock"/g)).toHaveLength(3);
@@ -178,7 +178,7 @@ describe("rendering", () => {
 
   test("without a plan the timeline is as before", () => {
     const html = renderToString(<SetTimeline rows={rows} pairNotes={{}} onReorder={noop} onMove={noop} onRemove={noop}
-      onPlay={noop} onBridge={noop} onAddPairNote={noop} />);
+      onPlay={noop} onBridge={noop} />);
     expect(html).not.toContain("data-set-column=\"clock\"");
     expect(html).not.toContain("data-set-clock-end");
     expect(html).not.toContain("data-set-drift");

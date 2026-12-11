@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { MIX_MESSAGES, getMixSession, stopMixSession, dispatchMix, subscribeMix } from "../src/lib/mix/mixSession";
 import {
-  SECOND_PRESS_MS, afterSetMutation, createSecondPress, setMixState, shouldRequireSecondPress, startSetMix, startTransitionPreview,
+  SECOND_PRESS_MS, afterSetMutation, createSecondPress, setMixState, shouldRequireSecondPress, startListMix, startSetMix, startTransitionPreview,
 } from "../src/lib/mix/mixStart";
 import type { DeckId, DeckSlots } from "../src/lib/player";
 import { PRESETS } from "../src/lib/transitions/presets";
@@ -169,9 +169,11 @@ describe("afterSetMutation (Review Focus 3 at the Set Builder boundary)", () => 
 
 describe("Set Builder wiring", () => {
   const src = readFileSync(new URL("../src/pages/SetBuilder.tsx", import.meta.url), "utf8");
-  const body = (name: string) => {
-    const start = src.indexOf(`async function ${name}(`);
-    return src.slice(start, src.indexOf("\n  }\n", start));
+  // The open set's state and edits live in a hook shared with the Library's set column; `add` stays in the page.
+  const hook = readFileSync(new URL("../src/lib/useSetEditor.ts", import.meta.url), "utf8");
+  const body = (name: string, from = name === "add" ? src : hook) => {
+    const start = from.indexOf(`async function ${name}(`);
+    return from.slice(start, from.indexOf("\n  }\n", start));
   };
 
   test("reorder and removal notify the mix only after the API call succeeded; the failure branch reports ok: false", () => {
@@ -191,18 +193,19 @@ describe("Set Builder wiring", () => {
   test("a committed add and a saved or reset transition also reach a running mix of the set", () => {
     const add = body("add");
     expect(add.indexOf("afterSetMutation({ ok: true")).toBeGreaterThan(add.indexOf("addToSet("));
-    const reload = src.slice(src.indexOf('window.addEventListener("cratemind:set-transition"') - 600, src.indexOf('window.addEventListener("cratemind:set-transition"'));
+    const reload = hook.slice(hook.indexOf('window.addEventListener("cratemind:set-transition"') - 600, hook.indexOf('window.addEventListener("cratemind:set-transition"'));
     expect(reload).toContain("afterSetMutation({ ok: true");
   });
 
   test("a failed transitions fetch never empties the running mix's transitions", () => {
-    expect(src).toContain("api.getSetTransitions(id).catch(() => null)");
+    expect(hook).toContain("api.getSetTransitions(id).catch(() => null)");
+    expect(hook).not.toContain("api.getSetTransitions(id).catch(() => [])");
     expect(src).not.toContain("api.getSetTransitions(id).catch(() => [])");
   });
 
   test("the pill's ▶ asks for a second press while a set mix runs", () => {
-    const start = src.indexOf("function previewTransition(");
-    expect(src.slice(start, src.indexOf("\n  }\n", start))).toContain("shouldRequireSecondPress(slots, deckIsPlaying, setTrackIds, getMixSession())");
+    const start = hook.indexOf("function previewTransition(");
+    expect(hook.slice(start, hook.indexOf("\n  }\n", start))).toContain("shouldRequireSecondPress(slots, deckIsPlaying, setTrackIds, getMixSession())");
   });
 
   test("the set header starts the mix from the gesture and offers a stop while it runs", () => {
@@ -219,5 +222,37 @@ describe("Set Builder wiring", () => {
     expect(src.slice(panel)).not.toContain("{mixButton}");
     // «Σήμανση set ως παιγμένο» lives only in the set's menus now (the owner's choice of 2026-11-29).
     expect(src).not.toContain("Σήμανση set ως παιγμένο");
+  });
+});
+
+describe("startListMix («Αυτόματη μίξη»)", () => {
+  const loads = () => {
+    const calls: string[] = [];
+    const load = (deck: DeckId, t: Track, opts?: { play?: boolean; placed?: string }) => { calls.push(`${deck}:${t.id}:${opts?.play}:${opts?.placed}`); return true; };
+    return { calls, load };
+  };
+
+  test("loads B then A as a set mix loads them and starts a list session with no set", () => {
+    const { calls, load } = loads();
+    expect(startListMix({ load, mixer }, { title: "Επιλογή · 3 κομμάτια", tracks: [track(1), track(2), track(3)], transitions: [row], plain: false })).toBe(true);
+    expect(calls).toEqual(["B:2:false:deck", "A:1:true:deck"]);
+    const s = getMixSession();
+    expect(s).toMatchObject({ mode: "set", setId: null, setTitle: "Επιλογή · 3 κομμάτια", plain: false, status: "loading" });
+    expect(s.queue[0].transition).toEqual(row);
+  });
+
+  test("plain: true leaves every queue transition null though transitions were passed", () => {
+    const { load } = loads();
+    expect(startListMix({ load, mixer }, { title: "x", tracks: [track(1), track(2), track(3)], transitions: [row], plain: true })).toBe(true);
+    const s = getMixSession();
+    expect(s.plain).toBe(true);
+    expect(s.queue.every(q => q.transition === null)).toBe(true);
+  });
+
+  test("one track: false, nothing loaded, nothing started", () => {
+    const { calls, load } = loads();
+    expect(startListMix({ load, mixer }, { title: "x", tracks: [track(1)], transitions: [], plain: false })).toBe(false);
+    expect(calls).toEqual([]);
+    expect(getMixSession().status).toBe("idle");
   });
 });

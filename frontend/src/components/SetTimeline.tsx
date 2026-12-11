@@ -6,8 +6,8 @@ import { axisLabel } from "../lib/labels";
 import { ratingAction } from "../lib/fastRating";
 import { usePref, type LibraryProfile } from "../lib/prefs";
 import { bandAction, type TagKeyAction } from "../lib/tagKeys";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Reorder, useDragControls, useReducedMotion, type DragControls } from "motion/react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Reorder, useDragControls, useReducedMotionConfig, type DragControls, type Transition } from "motion/react";
 import { ChevronDown, ChevronUp, Clock, Link2, ListMusic, Moon, Music2, Play, Split, X, Zap } from "../lib/icons";
 import type { SetClockPlan } from "../lib/prefs";
 import { setClock, type Drift } from "../lib/setClock";
@@ -16,6 +16,10 @@ import { ROLE_LABEL, ROLE_MEANING, ROLE_VALUES, roleParts, type RoleValue } from
 import type { ChipTone } from "../lib/queryChips";
 import type { PairNote, SetTrackRow, Track } from "../lib/types";
 import { pairKey, type SetTransition } from "../lib/transitions/types";
+import type { PairWarning } from "../lib/setChecks";
+import type { NoteEdit } from "../lib/transitionNote";
+import { carryRowKeys } from "../lib/setTimelineKeys";
+import PairNoteField, { ON_ROW_HOVER } from "./PairNoteField";
 import { flagChips, stretchChip } from "../lib/transitions/copy";
 import { keyClashBars } from "../lib/transitions/flags";
 import { tempoDeviation } from "../lib/transitions/planner";
@@ -41,8 +45,18 @@ interface Props {
   onMove: (from: number, to: number) => void;
   onRemove: (id: number, position: number) => void;
   onPlay: (track: Track) => void;
-  onBridge: (i: number) => void;
-  onAddPairNote: (i: number) => void;
+  /** «γέφυρα» on a pair row; left out, the chip is not drawn (the Library's set column has no suggestions). */
+  onBridge?: (i: number) => void;
+  /** Saves a pair's note text (null clears it); its rating and type stay. Absent: the note shows, read only. */
+  onSaveNote?: (fromTrackId: number, toTrackId: number, notes: string | null) => void;
+  /**
+   * The pair whose note field is open, by its outgoing row's `position` (the pair menu opens it). Left out, the
+   * timeline keeps it itself.
+   */
+  editingNote?: number | null;
+  onEditingNote?: (position: number | null) => void;
+  /** The analysis's warnings per pair (`pairWarnings`), each a chip on its pair row; the DJ profile passes them. */
+  warnings?: Record<string, PairWarning[]>;
   disabled?: boolean;
   /** Audible track identity; a paused selection should not keep the playing treatment. */
   playingTrackId?: number | null;
@@ -71,9 +85,26 @@ interface Props {
   clockPlan?: SetClockPlan | null;
   /** The row (by its `position`) a deck plays now, and how far it is from the plan. */
   clockDrift?: { position: number; drift: Drift } | null;
+  /**
+   * What the row's fixed columns follow: the window's width («Χτίσιμο set», the default) or the width of the nearest
+   * `@container/set-rows` (the Library's set column).
+   */
+  fit?: "viewport" | "container";
+  /** The empty set's text; today's by default. */
+  emptyHint?: ReactNode;
 }
 
+/** The breakpoints at which a row's fixed columns show, per `fit`. The viewport strings are the page's own, unchanged. */
+const SHOW = {
+  viewport: { energy: "md:flex", rating: "lg:flex", therapyEnergy: "md:block", tempo: "sm:flex", key: "sm:flex" },
+  container: {
+    energy: "@min-[48rem]/set-rows:flex", rating: "@min-[60rem]/set-rows:flex", therapyEnergy: "@min-[48rem]/set-rows:block",
+    tempo: "@min-[40rem]/set-rows:flex", key: "@min-[40rem]/set-rows:flex",
+  },
+} as const;
+
 const DRIFT_TONE = { on: "chartreuse", ahead: "cyan", behind: "amber" } as const;
+const MARK_TITLE = "Ο βαθμός και ο τύπος της σημείωσης μετάβασης: ο βαθμός αλλάζει από τα pads μετάβασης του controller";
 export const DRIFT_TITLE = "Πόσο μπροστά ή πίσω από το πλάνο του «Ρολόι βραδιάς» παίζει αυτό το κομμάτι τώρα";
 
 /**
@@ -84,9 +115,24 @@ export function blocksTrackDrag(target: { closest(selector: string): unknown } |
   return !!target?.closest("[data-reorder-grip], [data-no-track-drag]");
 }
 
-function TimelineItem({ row, reduce, disabled, onDragStart, onDragEnd, children }: {
+/** A chevron move: both rows slide to their new places on the app's ease-out (`--ease-out`), in 200 ms. */
+const CHEVRON_MOVE: Transition = { layout: { duration: 0.2, ease: [0.23, 1, 0.32, 1] } };
+/** How long a chevron press keeps CHEVRON_MOVE on the rows: past the optimistic move's render, before any drag. */
+const CHEVRON_MOVE_MS = 400;
+
+/**
+ * A pair row's contents, keyed by its pair: a pair that changed after the list was first drawn mounts again and fades
+ * in while the rows move (`cm-pair-in`, which reduced motion turns off). Chosen once, at mount, so a later render never
+ * starts the animation on a pair that stayed.
+ */
+function PairIn({ animate, className, children }: { animate: boolean; className: string; children: ReactNode }) {
+  const [play] = useState(animate);
+  return <div className={cn(className, play && "cm-pair-in")} data-pair-in={play || undefined}>{children}</div>;
+}
+
+function TimelineItem({ row, transition, disabled, onDragStart, onDragEnd, children }: {
   row: SetTrackRow;
-  reduce: boolean | null;
+  transition: Transition | undefined;
   disabled: boolean;
   onDragStart: () => void;
   onDragEnd: () => void;
@@ -101,7 +147,7 @@ function TimelineItem({ row, reduce, disabled, onDragStart, onDragEnd, children 
       dragListener={false}
       dragControls={controls}
       drag={disabled ? false : "y"}
-      transition={reduce ? { duration: 0 } : undefined}
+      transition={transition}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
       className="relative select-none"
@@ -131,7 +177,10 @@ export default function SetTimeline({
   onRemove,
   onPlay,
   onBridge,
-  onAddPairNote,
+  onSaveNote,
+  editingNote,
+  onEditingNote,
+  warnings,
   disabled = false,
   playingTrackId = null,
   selectedTrackId = null,
@@ -147,10 +196,14 @@ export default function SetTimeline({
   profile,
   clockPlan = null,
   clockDrift = null,
+  fit = "viewport",
+  emptyHint,
 }: Props) {
+  const show = SHOW[fit];
   const [storedProfile] = usePref("libraryProfile");
   const libraryProfile = profile ?? storedProfile;
-  const reduce = useReducedMotion();
+  // The OS's reduced motion and the in-app «Μειωμένη κίνηση» (AppShell's MotionConfig).
+  const reduce = useReducedMotionConfig();
   const offers = carryOffers(transitions ?? {}, elsewhere ?? []);
   const [localOrder, setLocalOrder] = useState<SetTrackRow[]>(rows);
   const orderRef = useRef(rows);
@@ -158,6 +211,32 @@ export default function SetTimeline({
   const dragStartOrder = useRef<number[] | null>(null);
   // A press on the reorder grip belongs to the reorder drag, never to a drag onto a deck; nor does one on the energy meter.
   const gripPressed = useRef(false);
+  const [ownEditing, setOwnEditing] = useState<number | null>(null);
+  const editingAt = editingNote !== undefined ? editingNote : ownEditing;
+  const setEditingAt = (position: number | null) => { setOwnEditing(position); onEditingNote?.(position); };
+  // Keys that survive the server's renumbering, so a chevron move animates once (lib/setTimelineKeys.ts).
+  const keyed = useRef<{ row: SetTrackRow; key: string }[]>([]);
+  const keyCount = useRef(0);
+  const rowKeys = useMemo(() => {
+    const keys = carryRowKeys(keyed.current, localOrder, () => `row-${++keyCount.current}`);
+    keyed.current = localOrder.map((row, i) => ({ row, key: keys[i] }));
+    return keys;
+  }, [localOrder]);
+  // A chevron press: the rows slide with CHEVRON_MOVE, and the pairs that change fade in with them. A drag and the
+  // first drawing of a set animate no pair.
+  const [chevronMove, setChevronMove] = useState(false);
+  const chevronTimer = useRef<number | null>(null);
+  useEffect(() => () => { if (chevronTimer.current !== null) window.clearTimeout(chevronTimer.current); }, []);
+  const moveByChevron = (from: number, to: number) => {
+    setChevronMove(true);
+    if (chevronTimer.current !== null) window.clearTimeout(chevronTimer.current);
+    chevronTimer.current = window.setTimeout(() => { chevronTimer.current = null; setChevronMove(false); }, CHEVRON_MOVE_MS);
+    onMove(from, to);
+  };
+  const drawn = useRef(false);
+  useLayoutEffect(() => { if (localOrder.length) drawn.current = true; });
+  const pairMotion = drawn.current && dragStartOrder.current === null && !reduce;
+  const itemTransition: Transition | undefined = reduce ? { duration: 0 } : chevronMove ? CHEVRON_MOVE : undefined;
 
   // Keep the local ordered copy synced with the committed server order.
   useEffect(() => {
@@ -175,7 +254,7 @@ export default function SetTimeline({
     return (
       <div className="flex h-full min-h-[18rem] items-center justify-center p-6">
         <EmptyState icon={ListMusic} title="Άδειο set" className="w-full max-w-md">
-          Πρόσθεσε υποψήφια κομμάτια από αριστερά.
+          {emptyHint ?? "Πρόσθεσε κομμάτια από τα «Αρχεία» (δεξί κλικ › «Προσθήκη σε set») ή από τις προτάσεις."}
         </EmptyState>
       </div>
     );
@@ -225,15 +304,20 @@ export default function SetTimeline({
         // The list has no grids or structures, so only the key check (it needs the keys and the saved curves) shows here.
         // The melody goes in only in the DJ profile: two «υφή» neighbours get no key flag there.
         const dj = libraryProfile === "dj";
+        const pairWarns = next && dj ? warnings?.[`${row.track.id}-${next.track.id}`] ?? [] : [];
+        // The note's rating and type, read only (the controller's transition pads rate it). A noted clash already names
+        // its rating in its warning chip.
+        const clashShown = pairWarns.some(w => w.kind === "noted_clash");
+        const markText = note ? [note.transition_type, note.rating && !clashShown ? `${note.rating}/5` : null].filter(Boolean).join(" · ") : "";
         const flags = transition && next ? flagChips({ keyBars: keyClashBars(
           dj ? { ...row.track, melody: row.profile?.melody } : row.track,
           dj ? { ...next.track, melody: next.profile?.melody } : next.track, transition) }) : [];
 
         return (
           <TimelineItem
-            key={row.position}
+            key={rowKeys[i]}
             row={row}
-            reduce={reduce}
+            transition={itemTransition}
             disabled={disabled}
             onDragStart={() => { dragStartOrder.current = orderRef.current.map((r) => r.position); }}
             onDragEnd={commit}
@@ -242,7 +326,7 @@ export default function SetTimeline({
             {/* track card */}
             <div draggable={!disabled}
               onPointerDownCapture={(event) => { gripPressed.current = blocksTrackDrag(event.target as HTMLElement); }}
-              onDragStart={(event) => { if (gripPressed.current) event.preventDefault(); else startTrackDrag(event, row.track); }}
+              onDragStart={(event) => { if (gripPressed.current) event.preventDefault(); else startTrackDrag(event, row.track, "set"); }}
               onDragEnd={endTrackDrag}
               data-set-position={row.position} data-playing={playing || undefined} data-selected={selected || undefined} className={cn("group/row glass focus-within:ring-1 focus-within:ring-cm-cyan/50 flex items-center gap-2.5 rounded-xl border px-2.5 py-2 transition-colors hover:border-cm-cyan/25 hover:bg-black/[0.02] dark:hover:bg-white/[0.03] data-[playing=true]:border-cm-cyan/25 data-[playing=true]:bg-black/[0.02] dark:data-[playing=true]:bg-white/[0.03] data-[selected=true]:border-cm-cyan/50", selected ? "border-cm-cyan/50 bg-cm-cyan/12 shadow-[inset_2px_0_0_var(--color-cm-cyan)]" : !playing && "border-black/10 dark:border-white/5")}>
               {/* drag handle + position */}
@@ -260,7 +344,7 @@ export default function SetTimeline({
                   onKeyDown={(event) => {
                     if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
                     event.preventDefault();
-                    onMove(i, i + (event.key === "ArrowUp" ? -1 : 1));
+                    moveByChevron(i, i + (event.key === "ArrowUp" ? -1 : 1));
                   }}
                   className="grid h-8 w-6 cursor-grab content-center justify-center grid-cols-[repeat(2,3px)] gap-[2px] rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan active:cursor-grabbing disabled:cursor-wait disabled:opacity-40"
                 >
@@ -330,36 +414,36 @@ export default function SetTimeline({
               {/* The DJ profile's three ratings, each in its own column behind its icon: all three can be rated here when the page
                   passes `onRateEnergy` (its name is older than the other two); darkness and melody drop out first in a narrow row. Therapy keeps its one ten-step meter. */}
               {libraryProfile === "dj" ? (<>
-                <div className="hidden w-24 shrink-0 items-center gap-1.5 md:flex" data-set-column="energy" data-no-track-drag={onRateEnergy ? "" : undefined}>
+                <div className={cn("hidden w-24 shrink-0 items-center gap-1.5", show.energy)} data-set-column="energy" data-no-track-drag={onRateEnergy ? "" : undefined}>
                   <Zap aria-hidden="true" className="size-3.5 shrink-0 text-cm-chartreuse" />
                   <BandMeter scale="energy" layout="meter" nativeTitle value={row.profile?.energy} label={axisLabel("energy", "dj")}
                     className={cn("min-w-0 flex-1", onRateEnergy && "h-3")}
                     onChange={onRateEnergy ? (band) => onRateEnergy(row, bandAction("energy", band, "dj")) : undefined} />
                 </div>
-                <div className="hidden w-24 shrink-0 items-center gap-1.5 lg:flex" data-set-column="darkness" data-no-track-drag={onRateEnergy ? "" : undefined}>
+                <div className={cn("hidden w-24 shrink-0 items-center gap-1.5", show.rating)} data-set-column="darkness" data-no-track-drag={onRateEnergy ? "" : undefined}>
                   <Moon aria-hidden="true" className="size-3.5 shrink-0 text-cm-violet" />
                   <BandMeter scale="darkness" layout="meter" nativeTitle value={row.profile?.darkness} label={axisLabel("darkness", "dj")}
                     className={cn("min-w-0 flex-1", onRateEnergy && "h-3")}
                     onChange={onRateEnergy ? (band) => onRateEnergy(row, bandAction("darkness", band, "dj")) : undefined} />
                 </div>
-                <div className="hidden w-20 shrink-0 items-center gap-1.5 lg:flex" data-set-column="melody" data-no-track-drag={onRateEnergy ? "" : undefined}>
+                <div className={cn("hidden w-20 shrink-0 items-center gap-1.5", show.rating)} data-set-column="melody" data-no-track-drag={onRateEnergy ? "" : undefined}>
                   <Music2 aria-hidden="true" className="size-3.5 shrink-0 text-cm-cyan" />
                   <BandMeter scale="melody" layout="meter" nativeTitle value={row.profile?.melody} label="Μελωδία"
                     className={cn("min-w-0 flex-1", onRateEnergy && "h-3")}
                     onChange={onRateEnergy ? (band) => onRateEnergy(row, bandAction("melody", band, "dj")) : undefined} />
                 </div>
               </>) : (
-                <div className="hidden w-20 shrink-0 text-center md:block" data-set-column="energy" data-no-track-drag={onRateEnergy ? "" : undefined}>
+                <div className={cn("hidden w-20 shrink-0 text-center", show.therapyEnergy)} data-set-column="energy" data-no-track-drag={onRateEnergy ? "" : undefined}>
                   <Segmented value={row.profile?.energy} max={10} ramp="energy" className={cn("w-full", onRateEnergy && "h-3")} ariaLabel={axisLabel("energy", libraryProfile)}
                       title={onRateEnergy ? `${axisLabel("energy", libraryProfile)} ${row.profile?.energy ?? "—"} · κλικ για βαθμολογία` : undefined}
                       onChange={onRateEnergy ? (value) => onRateEnergy(row, ratingAction("energy", value, libraryProfile)) : undefined} />
                 </div>
               )}
-              <div className="hidden w-[68px] shrink-0 flex-col items-start font-mono text-2xs leading-tight text-cm-muted sm:flex" data-set-column="tempo-duration">
+              <div className={cn("hidden w-[68px] shrink-0 flex-col items-start font-mono text-2xs leading-tight text-cm-muted", show.tempo)} data-set-column="tempo-duration">
                 <span className="whitespace-nowrap"><span style={{color: bpmColor(curBpm)}} className="text-ui font-semibold leading-tight tabular-nums">{curBpm?.toFixed(0) ?? "—"}</span>{curBpm != null && <span className="ml-[3px] text-2xs text-cm-text">BPM</span>}</span>
                 <span className="text-xs text-cm-text tabular-nums">{fmtDur(row.track.duration)}</span>
               </div>
-              <div className="hidden w-12 shrink-0 justify-start sm:flex" data-set-column="key">
+              <div className={cn("hidden w-12 shrink-0 justify-start", show.key)} data-set-column="key">
                 {keyColor(formatKey(shownKey(row.track)))
                   ? <KeyPill track={row.track} className="text-ui leading-5" />
                   : <KeyBadge keyText={shownKey(row.track)} uncertain={uncertainKey(row.track)} className="max-w-full" />}
@@ -367,7 +451,7 @@ export default function SetTimeline({
 
               <div className="flex w-4 shrink-0 flex-col">
                 <button
-                  onClick={() => onMove(i, i - 1)}
+                  onClick={() => moveByChevron(i, i - 1)}
                   disabled={disabled || i === 0}
                   aria-label="Μετακίνηση πάνω"
                   className="cursor-pointer text-cm-faint transition hover:text-cm-text disabled:cursor-default disabled:opacity-30"
@@ -375,7 +459,7 @@ export default function SetTimeline({
                   <ChevronUp className="h-3.5 w-3.5" />
                 </button>
                 <button
-                  onClick={() => onMove(i, i + 1)}
+                  onClick={() => moveByChevron(i, i + 1)}
                   disabled={disabled || i === localOrder.length - 1}
                   aria-label="Μετακίνηση κάτω"
                   className="cursor-pointer text-cm-faint transition hover:text-cm-text disabled:cursor-default disabled:opacity-30"
@@ -396,10 +480,12 @@ export default function SetTimeline({
               </button>
             </div>
 
-            {/* transition connector to the next track */}
+            {/* The pair row between this track and the next: the pills, always shown; the note, edited in place;
+                «σημείωση» (without a note) and «γέφυρα» at the right end, shown with the row's hover or focus. */}
             {next && (
-              <div data-set-connector onPointerDown={e => e.stopPropagation()} className="group/connector flex flex-wrap items-center gap-1.5 py-1 pl-7">
-                <span className="h-5 w-px shrink-0 bg-gradient-to-b from-cm-violet/50 via-cm-cyan/30 to-transparent" />
+              <div data-set-connector onPointerDown={e => e.stopPropagation()} className="group/connector flex items-start gap-1.5 py-1 pl-7">
+                <span aria-hidden="true" className="h-6 w-px shrink-0 bg-gradient-to-b from-cm-violet/50 via-cm-cyan/30 to-transparent" />
+                <PairIn key={`${row.track.id}-${next.track.id}`} animate={pairMotion} className="flex min-w-0 flex-1 flex-wrap items-start gap-1.5">
                 {transition && (
                   <TransitionPill
                     transition={transition}
@@ -429,26 +515,29 @@ export default function SetTimeline({
                     {writtenKey(row.track)} → {writtenKey(next.track)}
                   </SmartChip>
                 )}
-                <SmartChip tone="muted" icon={Split} onClick={() => onBridge(i)} title="Βρες track-γέφυρα" className="px-2 py-0.5">
-                  γέφυρα
-                </SmartChip>
-                {note ? (
-                  <SmartChip
-                    tone="magenta"
-                    icon={Link2}
-                    onClick={() => onAddPairNote(i)}
-                    title="Επεξεργασία σημείωσης μετάβασης"
-                    className="max-w-full whitespace-normal break-words text-left px-2 py-0.5"
-                  >
-                    {note.transition_type || "σημείωση"}
-                    {note.rating ? ` · ${note.rating}/5` : ""}
-                    {note.notes ? ` · ${note.notes}` : ""}
-                  </SmartChip>
-                ) : (
-                  <SmartChip tone="muted" icon={Link2} onClick={() => onAddPairNote(i)} title="Προσθήκη σημείωσης μετάβασης" className="px-2 py-0.5">
-                    σημείωση
-                  </SmartChip>
+                {pairWarns.map(w => (
+                  <span key={w.kind} data-pair-warning={w.kind} className="contents">
+                    <SmartChip tone={w.tone} className="px-2 py-0.5">{w.text}</SmartChip>
+                  </span>
+                ))}
+                {markText && (
+                  <SmartChip tone="magenta" icon={Link2} title={MARK_TITLE} className="px-2 py-0.5">{markText}</SmartChip>
                 )}
+                <PairNoteField text={note?.notes} editing={editingAt === row.position}
+                  pairName={`${i + 1} → ${i + 2}`}
+                  onEdit={() => { if (onSaveNote) setEditingAt(row.position); }}
+                  onDone={(edit: NoteEdit) => {
+                    setEditingAt(null);
+                    if (edit.save) onSaveNote?.(row.track.id, next.track.id, edit.notes);
+                  }} />
+                {onBridge && (
+                <span data-pair-bridge className={cn("flex", ON_ROW_HOVER)}>
+                  <SmartChip tone="muted" icon={Split} onClick={() => onBridge(i)} title="Βρες track-γέφυρα" className="px-2 py-0.5">
+                    γέφυρα
+                  </SmartChip>
+                </span>
+                )}
+                </PairIn>
               </div>
             )}
             </>}

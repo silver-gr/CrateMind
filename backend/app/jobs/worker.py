@@ -272,17 +272,20 @@ def _fingerprint_note(result: dict) -> str:
 
 def _grid_note(result: dict) -> str:
     """Job-message suffix for the beat grids, track structures, re-analysed keys, loudness, file-quality
-    measurements, sound vectors and sound families («Οικογένειες ήχου», their number when the run grouped them) a
-    run made, then the files those phases could not read (nothing for a zero)."""
+    measurements, sound vectors, sound families («Οικογένειες ήχου», their number when the run grouped them) and list
+    waveforms («Κυματομορφές λίστας», the strip files the last phase made) a run made, then the files those phases
+    could not read (nothing for a zero)."""
     grids, structures, keys = result.get("grids", 0), result.get("structures", 0), result.get("keys", 0)
     loudness, quality, sounds = result.get("loudness", 0), result.get("quality", 0), result.get("sounds", 0)
     families = result.get("families", 0)
+    strips = result.get("strips", 0)
     failed = sum(result.get(k, 0) for k in ("grids_failed", "structures_failed", "keys_failed", "loudness_failed",
-                                            "quality_failed", "sounds_failed", "families_failed"))
+                                            "quality_failed", "sounds_failed", "families_failed", "strips_failed"))
     return ((f", beatgrids {grids}" if grids else "") + (f", structures {structures}" if structures else "")
             + (f", keys {keys}" if keys else "") + (f", loudness {loudness}" if loudness else "")
             + (f", quality {quality}" if quality else "") + (f", sounds {sounds}" if sounds else "")
             + (f", families {families}" if families else "")
+            + (f", waveforms {strips}" if strips else "")
             + (f", phase failures {failed}" if failed else ""))
 
 
@@ -442,7 +445,7 @@ def _analyze_scan_additions(job_id: int, track_ids: list[int], tempo_range: str 
 SCAN_STOPPED = "Διακόπηκε η σάρωση"  # the frontend reads a message that starts with «Διακόπηκε» as a stopped job
 
 
-_RESUME = "Ό,τι έμεινε από την ανάλυση το συμπληρώνει το «BPM + Key · μόνο νέα»"
+_RESUME = "Ό,τι έμεινε από την ανάλυση το συμπληρώνει η «Ανάλυση · μόνο νέα»"
 
 
 def _stopped_in_analysis(job: Job) -> str:
@@ -470,7 +473,7 @@ def _away_note(result: dict) -> str:
     away = sorted((result.get("unreachable") or {}).items(), key=lambda item: -item[1])
     parts = [f"; {folder}: ο φάκελος δεν είναι διαθέσιμος και "
              + ("1 κομμάτι έμεινε" if count == 1 else f"{count} κομμάτια έμειναν")
-             + " χωρίς ανάλυση (σύνδεσε τον δίσκο και τρέξε «BPM + Key · μόνο νέα»)" for folder, count in away[:3]]
+             + " χωρίς ανάλυση (σύνδεσε τον δίσκο και τρέξε «Ανάλυση · μόνο νέα»)" for folder, count in away[:3]]
     if len(away) > 3:
         left = sum(count for _folder, count in away[3:])
         parts.append(f"; άλλοι {len(away) - 3} φάκελοι δεν είναι διαθέσιμοι ({left} κομμάτια χωρίς ανάλυση)")
@@ -604,8 +607,12 @@ def _run_analyze(job_id: int, force: bool, limit: Optional[int], plan_path: Opti
     audio_analysis.stop_on_file(stop_file(plan_path) if plan_path else None)
     # A scoped job re-analyses exactly its tracks, primary-only.
     scoped = bool(plan.get("scoped"))
+    on_load = bool(plan.get("on_load"))
     if scoped:
-        force, limit = True, None
+        # «Ανάλυση στη φόρτωση» fills in only what its one track lacks, as a scan does for its new tracks.
+        force, limit = not on_load, None
+    if on_load:
+        audio_analysis.ignore_decks()
     # Desktop never contacts providers; its environment disables them too.
     local_only = scoped or get_runtime_profile() is RuntimeProfile.DESKTOP_CORE
     with Session(get_engine()) as session:
@@ -792,8 +799,8 @@ def _monitor_analyze_process(process: mp.Process, job_id: int, engine: Engine, r
                 if job is not None and job.status in {"pending", "running"}:
                     _finish(session, job, "done", stopped_message(job))
         # «Μόνο νέα» skips tracks analysed before, so a scoped job resumes only by re-running it.
-        resume = "ξανάτρεξε «Ανάλυση BPM» στην ίδια επιλογή ή crate" if scoped else "συνέχισε με «BPM + Key · Μόνο νέα»"
-        _worker_failed(job_id, f"Η ανάλυση BPM/key σταμάτησε πριν ολοκληρωθεί (κωδικός {exit_code}). Όσα αποθηκεύτηκαν διατηρούνται· {resume}.", engine=engine)
+        resume = "ξανάτρεξε «Ανάλυση» στην ίδια επιλογή ή crate" if scoped else "συνέχισε με «Ανάλυση · μόνο νέα»"
+        _worker_failed(job_id, f"Η ανάλυση σταμάτησε πριν ολοκληρωθεί (κωδικός {exit_code}). Όσα αποθηκεύτηκαν διατηρούνται· {resume}.", engine=engine)
     finally:
         with _ANALYSIS_LOCK:  # released only now, so orphan recovery never overwrites the final state
             if _analysis_process is process:

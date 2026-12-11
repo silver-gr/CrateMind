@@ -34,7 +34,7 @@ function asTrack(row: ReplaceRow) {
 function VerdictChip({ row }: { row: ReplaceRow }) {
   if (row.state === "pending") {
     return (
-      <SmartChip tone="muted" icon={Hourglass} title="Το αρχείο άλλαξε από την τελευταία μέτρηση: η επόμενη ανάλυση «BPM + Key · μόνο νέα» το μετρά ξανά.">
+      <SmartChip tone="muted" icon={Hourglass} title="Το αρχείο άλλαξε από την τελευταία μέτρηση: η επόμενη ανάλυση «Ανάλυση · μόνο νέα» το μετρά ξανά.">
         {verdictText(row)}
       </SmartChip>
     );
@@ -224,7 +224,7 @@ export default function ReplaceList({ onOpenTrack }: Partial<Pick<LibraryViewPro
               {data.rows.length === 0 && data.measured === 0 && data.unmeasured > 0 ? (
                 <EmptyLibraryGate>
                   <EmptyState icon={Replace} title="Ο έλεγχος ποιότητας δεν έχει τρέξει ακόμη">
-                    Τρέξε «BPM + Key · μόνο νέα» από τις Ρυθμίσεις › «Ανάλυση»: μετρά κάθε αρχείο μία φορά και η λίστα γεμίζει.
+                    Τρέξε «Ανάλυση · μόνο νέα» από τις Ρυθμίσεις › «Ανάλυση»: μετρά κάθε αρχείο μία φορά και η λίστα γεμίζει.
                   </EmptyState>
                 </EmptyLibraryGate>
               ) : rows.length === 0 ? (

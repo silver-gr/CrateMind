@@ -5,7 +5,7 @@ video is a NEW file beside the recording (`<recording>-youtube.mp4`, then `-2`, 
 `.part.mp4` first and linked into its name only once it checks out. The recording itself is only read. Nothing is
 uploaded anywhere: the MP4 stays in the export folder for the user to upload himself.
 
-When a recording started is kept in a small JSON file beside it (`<stem>.json`, written by `recorder.start`); a
+When a recording started is kept in a small JSON file beside each of its files (`<stem>.json`, written by `recorder`); a
 recording made before that file existed falls back to its name's minute (and, for a WAV, its last write less its
 length), and the tracklist says the times are approximate.
 
@@ -49,7 +49,7 @@ BAD_NAME = "Μη έγκυρο όνομα εγγραφής."
 NO_FFMPEG = "Δεν βρέθηκε το ffmpeg· το βίντεο δεν φτιάχνεται χωρίς αυτό."
 NO_H264 = "Το ffmpeg αυτής της εγκατάστασης δεν έχει κωδικοποιητή H.264· το βίντεο δεν φτιάχνεται."
 RECORDING = "Γίνεται εγγραφή. Το βίντεο φτιάχνεται όταν τελειώσει."
-CONVERTING = "Μια εγγραφή μετατρέπεται ακόμα σε AAC. Δοκίμασε ξανά σε λίγο."
+FINISHING = "Μια εγγραφή κλείνει ακόμα. Δοκίμασε ξανά σε λίγα δευτερόλεπτα."
 BUSY = "Φτιάχνεται ήδη ένα βίντεο. Περίμενε να τελειώσει ή σταμάτησέ το."
 BAD_IMAGE = "Η εικόνα πρέπει να είναι PNG ή JPEG, έως 25 MB."
 FAILED = "Το βίντεο δεν φτιάχτηκε· η εγγραφή έμεινε όπως ήταν."
@@ -69,14 +69,22 @@ _STALE_PART = re.compile(
 
 
 def sidecar_path(recording: Path) -> Path:
-    """`CrateMind-recording-….json` beside the recording: one per recording, kept when the WAV becomes AAC (same stem)."""
+    """`CrateMind-recording-….json` beside the recording: one per file of a recording (a later part of the same
+    recording adds `follows` and `overlap_s`)."""
     return recording.with_name(recording.stem + ".json")
 
 
-def write_sidecar(recording: Path, started_at: datetime, sample_rate: int) -> None:
-    """A new file (exclusive create) beside a recording that has just started; a failure only costs exact chapter times."""
+def write_sidecar(recording: Path, started_at: datetime, sample_rate: int, follows: str | None = None,
+                  overlap_s: float | None = None) -> None:
+    """A new file (exclusive create) beside a recording's file that has just started; a failure only costs exact
+    chapter times. A later part names the file it `follows` and the seconds it repeats from it (`overlap_s`, after an
+    encoder that stopped); readers read `started_at` only."""
     data = {"version": SIDECAR_VERSION, "started_at": started_at.astimezone(UTC).isoformat(timespec="milliseconds"),
             "sample_rate": sample_rate}
+    if follows is not None:
+        data["follows"] = follows
+    if overlap_s is not None:
+        data["overlap_s"] = overlap_s
     try:
         with open(sidecar_path(recording), "x", encoding="utf-8") as handle:
             json.dump(data, handle)
@@ -168,14 +176,19 @@ def list_recordings(folder: Path, ffprobe: str | None) -> list[dict]:
         names = [entry.name for entry in folder.iterdir() if RECORDING_NAME.fullmatch(entry.name)]
     except OSError:
         return []
+    from . import recorder
+
+    live = recorder.live_path()  # the file being written now cannot be rendered yet
     out = []
     for name in sorted(names, key=_name_order, reverse=True):
         path = folder / name
-        try:  # a file that goes meanwhile (a WAV that became AAC) is left out, never a failed list
+        try:  # a file that goes meanwhile is left out, never a failed list
             if path.is_symlink() or not path.is_file():
                 continue
+            if live is not None and live.name == name and live.parent.resolve() == folder.resolve():
+                continue
             if path.suffix == ".wav" and path.with_suffix(".m4a").exists():
-                continue  # a conversion under way: the AAC file is the recording once it checks out
+                continue  # files from before live AAC: a conversion's WAV, the AAC file is the recording
             seconds = recording_seconds(path, ffprobe)
             started, approximate = recording_start(path, seconds)
             out.append({"file": name, "seconds": seconds, "started_at": started.isoformat() if started else None,
@@ -412,12 +425,6 @@ def rendering() -> bool:
     return job is not None and job.state == "running"
 
 
-def rendering_source() -> str | None:
-    """The recording a video is being made from now (its file name), else None: its AAC conversion waits."""
-    job = _job
-    return job.source if job is not None and job.state == "running" else None
-
-
 def _status(job: _Job | None) -> dict:
     if job is None:
         return {"state": "idle"}
@@ -484,7 +491,7 @@ def _free_name(folder: Path, recording: Path) -> str:
 
 def start(folder: Path, name: str, image: bytes | None, ffmpeg: str | None, ffprobe: str | None) -> dict:
     """Starts the render in a thread of its own; the answer is the job's status. Refused while a recording runs or
-    converts, while another video is made, and without ffmpeg or an H.264 encoder."""
+    is being closed, while another video is made, and without ffmpeg or an H.264 encoder."""
     from . import recorder
 
     global _job
@@ -498,8 +505,8 @@ def start(folder: Path, name: str, image: bytes | None, ffmpeg: str | None, ffpr
         raise RecordingError(409, NO_H264)
     if recorder.active():
         raise RecordingError(409, RECORDING)
-    if recorder.converting():
-        raise RecordingError(409, CONVERTING)
+    if recorder.finishing():
+        raise RecordingError(409, FINISHING)
     with _lock:
         if rendering():
             raise RecordingError(409, BUSY)

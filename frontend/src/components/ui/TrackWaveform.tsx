@@ -3,7 +3,7 @@ import { api } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { type WaveformProps } from "./Waveform";
 import { AudioWaveform, type AudioEnvelope } from "./AudioWaveform";
-import { SpectralOverview } from "./SpectralOverview";
+import { SpectralOverview, type OverviewPart } from "./SpectralOverview";
 import { acquireDetailWaveform, type DetailWaveform } from "../../lib/detailWaveform";
 import type { MutableRefObject } from "react";
 
@@ -35,6 +35,10 @@ type TrackWaveformProps = Omit<WaveformProps, "seed" | "peaks"> & {
   sourceRevision?: number | null;
   drawRef?: MutableRefObject<((progress: number) => void) | null>;
   spectral?: boolean;
+  /** Spectral only: each part in its colour (shares of the width); none keeps the frequency colours. */
+  parts?: readonly OverviewPart[];
+  /** Spectral only: the structure is not sure, so the parts are tinted faintly. */
+  unsure?: boolean;
 };
 
 function WaveformStatus({ loading, className }: { loading: boolean; className?: string }) {
@@ -46,7 +50,7 @@ function WaveformStatus({ loading, className }: { loading: boolean; className?: 
 }
 
 /** Mounted only for spectral callers; joins the deck detail request with one held reference. */
-function SpectralTrackWaveform({ trackId, sourceRevision, className, progress, drawRef }: TrackWaveformProps) {
+function SpectralTrackWaveform({ trackId, sourceRevision, className, progress, drawRef, parts, unsure }: TrackWaveformProps) {
   const key = waveformKey(trackId, sourceRevision);
   const [result, setResult] = useState<{ key: string; data: DetailWaveform | null } | null>(null);
   const current = result?.key === key ? result : null;
@@ -57,12 +61,12 @@ function SpectralTrackWaveform({ trackId, sourceRevision, className, progress, d
       .catch(() => { if (active) setResult({ key, data: null }); });
     return () => { active = false; held.release(); };
   }, [trackId, sourceRevision, key]);
-  if (current?.data) return <SpectralOverview data={current.data} progress={progress} drawRef={drawRef} className={className} />;
+  if (current?.data) return <SpectralOverview data={current.data} progress={progress} drawRef={drawRef} parts={parts} unsure={unsure} className={className} />;
   return <WaveformStatus loading={current === null} className={className} />;
 }
 
 /** Track audio only: never substitute generated bars for unloaded audio. */
-export function TrackWaveform({ trackId, sourceRevision, className, spectral = false, ...props }: TrackWaveformProps) {
+export function TrackWaveform({ trackId, sourceRevision, className, spectral = false, parts, unsure, ...props }: TrackWaveformProps) {
   const cacheKey = waveformKey(trackId, sourceRevision);
   const [result, setResult] = useState<{ id: string; peaks: AudioEnvelope } | null>(null);
   const peaks = cache.get(cacheKey) ?? (result?.id === cacheKey ? result.peaks : undefined);
@@ -75,7 +79,7 @@ export function TrackWaveform({ trackId, sourceRevision, className, spectral = f
   }, [trackId, cacheKey]);
 
   // Retain the lightweight envelope load/cache above for controller telemetry in both modes.
-  if (spectral) return <SpectralTrackWaveform trackId={trackId} sourceRevision={sourceRevision} className={className} {...props} />;
+  if (spectral) return <SpectralTrackWaveform trackId={trackId} sourceRevision={sourceRevision} className={className} parts={parts} unsure={unsure} {...props} />;
   if (peaks?.peaks.length) return <AudioWaveform {...props} data={peaks} className={className} />;
   return <WaveformStatus loading={peaks === undefined} className={className} />;
 }

@@ -1,8 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 import { barLabelEvery, barLabelVisible, clampZoom, createVisualShift, displayPosition, isOnBeat, lanePress, LANE_DRAG_PX, isPhraseBar, isPhraseDownbeat, drawScale, evictLru, sampleBands, tileBytes, timeColumn, tileDensity, tileDest, tileSeconds, tilesNeeded, viewPxPerSec, zoomByWheel, TILE_WIDTH_PX } from '../src/lib/deckScroll';
-import { combinedPlayerHeight, deckViewHeight, deckViewMode, getDeckSlots, setDeckView, DECK_BAR_COMPACT_HEIGHT, DECK_BAR_HEIGHT, TOP_BAR_HEIGHT, WAVE_DEFAULT_HEIGHT, WAVE_MAX_HEIGHT, WAVE_MIN_HEIGHT, fittedWaveHeight } from '../src/lib/deckView';
+import { combinedPlayerHeight, deckViewHeight, deckViewMode, getDeckSlots, setDeckView, DECK_BAR_COMPACT_HEIGHT, DECK_BAR_HEIGHT, PHRASE_BLOCKS_HEIGHT, TOP_BAR_HEIGHT, WAVE_DEFAULT_HEIGHT, WAVE_MAX_HEIGHT, WAVE_MIN_HEIGHT, fittedWaveHeight } from '../src/lib/deckView';
 import { DECK_DEFAULT_HEIGHT, DECK_MAX_HEIGHT, deckDockHeight } from '../src/lib/playerLayout';
 import type { BeatGrid } from '../src/lib/beatGrid';
+import { nextUpFits } from '../src/lib/nextUp';
+import { phraseMeterFits } from '../src/lib/phraseMeter';
 import type { DetailWaveform } from '../src/lib/detailWaveform';
 import { readFileSync } from 'node:fs';
 
@@ -281,6 +283,37 @@ describe('panel height', () => {
     expect(deckViewMode(900, rated + 28, 117)).toBe('full');
     // The tallest dock the handle allows, with the rating row, in an 800 px window: the lanes fold and the facts row stays.
     expect(deckViewMode(800, deckDockHeight(DECK_MAX_HEIGHT, true), fittedWaveHeight(800, deckDockHeight(DECK_MAX_HEIGHT, true), WAVE_DEFAULT_HEIGHT))).toBe('headers');
+  });
+});
+
+describe('panel height with the phrase block row («Γραμμή φράσεων»)', () => {
+  test('16 px more in full and headers, never in compact or hidden', () => {
+    expect(PHRASE_BLOCKS_HEIGHT).toBe(16);
+    expect(deckViewHeight('full', WAVE_DEFAULT_HEIGHT, true)).toBe(336);
+    expect(deckViewHeight('headers', 72, true)).toBe(DECK_BAR_HEIGHT + 16);
+    expect(deckViewHeight('compact', 72, true)).toBe(DECK_BAR_COMPACT_HEIGHT);
+    expect(deckViewHeight('hidden', 72, true)).toBe(0);
+    expect(deckViewHeight('full', 72, false)).toBe(deckViewHeight('full', 72));
+  });
+  test('the full panel needs an 878 px window at the default dock (862 without the row); a shorter one gets lower lanes first', () => {
+    expect(fittedWaveHeight(878, 262, 130, TOP_BAR_HEIGHT, true)).toBe(130);
+    expect(fittedWaveHeight(877, 262, 130, TOP_BAR_HEIGHT, true)).toBe(129);
+    expect(deckViewMode(878, 262, 130, TOP_BAR_HEIGHT, true)).toBe('full');
+    expect(deckViewMode(877, 262, 130, TOP_BAR_HEIGHT, true)).toBe('headers');
+    expect(deckViewMode(877, 262, fittedWaveHeight(877, 262, 130, TOP_BAR_HEIGHT, true), TOP_BAR_HEIGHT, true)).toBe('full');
+    // The smallest lanes fit from 714 px with the row (698 without it); under that the panel folds as before.
+    expect(fittedWaveHeight(714, 262, 130, TOP_BAR_HEIGHT, true)).toBe(48);
+    expect(fittedWaveHeight(713, 262, 130, TOP_BAR_HEIGHT, true)).toBe(130);
+    expect(deckViewMode(618, 262, 72, TOP_BAR_HEIGHT, true)).toBe('headers');
+    expect(deckViewMode(617, 262, 72, TOP_BAR_HEIGHT, true)).toBe('compact');
+  });
+  test('the next-up strip and the phrase meter count the row too', () => {
+    expect(nextUpFits(924, 262, 'full', 130, TOP_BAR_HEIGHT, true)).toBe(true);
+    expect(nextUpFits(923, 262, 'full', 130, TOP_BAR_HEIGHT, true)).toBe(false);
+    expect(nextUpFits(908, 262, 'full', 130)).toBe(true);
+    expect(phraseMeterFits(930, 262, 'full', 130, true)).toBe(true);
+    expect(phraseMeterFits(929, 262, 'full', 130, true)).toBe(false);
+    expect(phraseMeterFits(914, 262, 'full', 130)).toBe(true);
   });
 });
 

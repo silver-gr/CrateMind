@@ -37,7 +37,7 @@ test("backend error details become Greek, with a status fallback for unknown Eng
   expect(translateApiError(422, "out_anchor_s exceeds track duration")).toBe("Το σημείο εξόδου είναι μετά το τέλος του κομματιού");
   expect(translateApiError(415, "unsupported audio format for in-browser audition: .wma")).toBe("Το format .wma δεν παίζει μέσα στην εφαρμογή");
   expect(translateApiError(400, "essentia BPM is unavailable")).toBe("Δεν υπάρχει BPM από την πηγή essentia");
-  expect(translateApiError(409, "Μια ανάλυση BPM/key εκτελείται ήδη.")).toBe("Μια ανάλυση BPM/key εκτελείται ήδη.");
+  expect(translateApiError(409, "Μια ανάλυση εκτελείται ήδη.")).toBe("Μια ανάλυση εκτελείται ήδη.");
   expect(translateApiError(422, "Field required · Input should be greater than 0")).toBe("Τα στοιχεία δεν είναι έγκυρα");
   expect(translateApiError(500, "Internal Server Error")).toBe("Σφάλμα της υπηρεσίας");
 });

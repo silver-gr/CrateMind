@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
-import SimilarSoundPanel from "../src/components/SimilarSoundPanel";
+import SimilarSoundPanel, { SimilarSortButton } from "../src/components/SimilarSoundPanel";
 import {
   ALIKE_PERCENTILE, closenessText, emptySimilarText, similarReasons, type SimilarSoundResult,
 } from "../src/lib/similarSound";
@@ -30,7 +30,7 @@ test("an empty answer says why, in Greek", () => {
   expect(emptySimilarText({ ...base, measured: true, library_measured: 40, items: [{
     track_id: 2, similarity: 0.9, percentile: 99, timbre: 99, groove: 80 }] })).toBeNull();
   for (const text of [emptySimilarText(base), emptySimilarText({ ...base, library_measured: 40 })]) {
-    expect(text?.body).toContain("«BPM + Key · μόνο νέα»");
+    expect(text?.body).toContain("«Ανάλυση · μόνο νέα»");
   }
   // Measured with nothing to measure: no run changes it, so it never sends the DJ to run the analysis again.
   const silent = emptySimilarText({ ...base, unmeasurable: true, library_measured: 40 });
@@ -49,7 +49,7 @@ test("the job end names the sounds the analysis measured, from the worker's own 
   expect(worker).toContain('(f", sounds {sounds}" if sounds else "")');
   const text = translateJobMessage("analyzed 3, failed 0, loudness 2, sounds 12, phase failures 1");
   expect(text).toContain("Ανάλυση ήχου: 12");
-  expect(text).toContain("Αποτυχίες σε beatgrid/key/LUFS/ποιότητα/ήχο: 1");
+  expect(text).toContain("Αποτυχίες σε beatgrid/key/LUFS/ποιότητα/ήχο/κυματομορφή: 1");
   expect(text).not.toMatch(/sounds|phase failures/);
 });
 
@@ -92,4 +92,13 @@ test("the recommender's sound reasons read in Greek", async () => {
   const reasons = [...python.matchAll(/reasons\.append\("([+-] (?:similar|different) sound)"\)/g)].map(m => m[1]);
   expect(reasons).toEqual(["+ similar sound", "- different sound"]);
   expect(reasons.map(translateRecommendationReason)).toEqual(["+ παρόμοιος ήχος", "- διαφορετικός ήχος"]);
+});
+
+test("«Ταξινόμηση της λίστας» says whether the list is ordered by this track, and orders by the shown track", () => {
+  const on = renderToStaticMarkup(<SimilarSortButton pressed onClick={() => {}} />);
+  expect(on).toContain("Ταξινόμηση της λίστας");
+  expect(on).toContain('aria-pressed="true"');
+  expect(renderToStaticMarkup(<SimilarSortButton pressed={false} onClick={() => {}} />)).toContain('aria-pressed="false"');
+  const panel = read("../src/components/SimilarSoundPanel.tsx");
+  expect(panel).toContain("{onSortList && current?.measured && <SimilarSortButton pressed={sortedBy === seedId} onClick={() => onSortList(shown)} />}");
 });

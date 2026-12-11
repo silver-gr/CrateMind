@@ -51,10 +51,9 @@ describe("a page's left panel as the main sidebar", () => {
     expect(rail).toMatch(/if \(!occupy \|\| !occupied\) return;\s+occupy\(true\);\s+return \(\) => occupy\(false\);/);
   });
 
-  test("only the Library and Set Builder have a left panel; other pages show no left column in the floating state", () => {
+  test("only the Library has a left panel; other pages show no left column in the floating state", () => {
     expect(library.match(/<PageLeftRail\b/g)).toHaveLength(1);
-    expect(setBuilder.match(/<PageLeftRail\b/g)).toHaveLength(1);
-    for (const page of ["../src/pages/TaggingQueue.tsx", "../src/pages/Glossary.tsx", "../src/pages/Dashboard.tsx", "../src/pages/Settings.tsx"]) {
+    for (const page of ["../src/pages/SetBuilder.tsx", "../src/pages/TaggingQueue.tsx", "../src/pages/Glossary.tsx", "../src/pages/Dashboard.tsx", "../src/pages/Settings.tsx"]) {
       expect(read(page)).not.toContain("PageLeftRail");
     }
   });

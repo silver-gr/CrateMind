@@ -147,7 +147,7 @@ export function decodeFlx4([rawStatus, d1, rawD2]: [number, number, number], sta
     }
     // The SHIFT pad modes would alias a rekordbox loop or key press onto a CrateMind bank: dark.
     if (d1 >> 4 >= 4) return FLX4_DARK_PAD;
-    return padBankOutputs(deck, pad, shifted, state.bank[deck], state.shiftDeck[deck]);
+    return padBankOutputs(deck, pad, shifted, state.bank[deck], state.shiftDeck[deck], !!(ctx.preTrigger && ctx.shiftPadQueue));
   }
   // Jog: B0/B1 22, 23 (platter top), 21 (side ring), 29 (platter top with SHIFT); 0x40 is standstill.
   if ((status === 0xb0 || status === 0xb1) && (d1 === 0x21 || d1 === 0x22 || d1 === 0x23 || d1 === 0x29)) {

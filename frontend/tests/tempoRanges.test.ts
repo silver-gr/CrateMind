@@ -90,6 +90,8 @@ describe("analysis request bodies", () => {
     expect(analyzeRequestBody({ tempoRange: "psy", query: "artist:Zed", dryRun: true })).toEqual({
       tempo_range: "psy", query: "artist:Zed", dry_run: true,
     });
+    expect(analyzeRequestBody({ tempoRange: "slow", trackIds: [3], onLoad: true, rootRanges: { "/m": "slow", "/x": "fast" as DjRangeKey } }))
+      .toEqual({ tempo_range: "slow", track_ids: [3], on_load: true, root_ranges: { "/m": "slow" } });
   });
 
   test("a stale window outside the registry is sent as psy, and stale folder windows are dropped", () => {

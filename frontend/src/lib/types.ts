@@ -675,20 +675,19 @@ export interface PlayHistoryEntry extends PlayRecord {
 }
 
 /** A recording converted to AAC (.m4a); the WAV it came from is gone. */
-export interface RecordingConverted {
-  file: string;
-  path: string;
-  seconds: number;
-  bytes: number;
-}
-
-/** A set recording's file in the export folder; `seconds` counts the audio written so far. */
+/** A set recording in the export folder; `seconds` counts the audio written so far. `file`/`path` are the recording's
+ *  first file; `files` every file it has written (a WAV continues in a new file every ~4 hours, a stopped AAC encoder
+ *  in a new file at once), `current` the one being written; `notes` one Greek line per such change. */
 export interface RecordingStatus {
   id: string;
   file: string;
   path: string;
+  files: string[];
+  current: string;
+  format: "wav" | "aac";
   seconds: number;
   clipped: number;
+  notes: { text: string; level: "info" | "warning" }[];
 }
 
 /** A finished set recording in the export folder (`approximate`: its start time was not kept, an older recording). */

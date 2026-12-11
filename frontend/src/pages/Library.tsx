@@ -1,14 +1,14 @@
 import { preferenceStorage } from "../lib/preferenceStorage";
-import { setActiveSet } from "../lib/activeSet";
+import { resolveActiveSet } from "../lib/activeSet";
 import { setOpenTrack } from "../lib/openTrack";
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import TrackTable, { STALE_DIM, STALE_FADE, type TrackTableHandle } from "../components/TrackTable";
-import ProfileEditor from "../components/ProfileEditor";
+import ProfileEditor, { SUBSTYLES } from "../components/ProfileEditor";
 import SoundCloudReviewDrawer from "../components/SoundCloudReviewDrawer";
-import { LibraryTools } from "../components/LibraryTools";
+import { LibraryTools, type SetsState } from "../components/LibraryTools";
 import { BulkTagBar } from "../components/BulkTagBar";
 import { SmartChip } from "../components/ui/SmartChip";
 import { EmptyState } from "../components/ui/EmptyState";
@@ -24,7 +24,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import LibraryCrates from "../components/library/LibraryCrates";
-import LibrarySets from "../components/library/LibrarySets";
+import ActiveSetPanel from "../components/library/ActiveSetPanel";
 import { LibraryDrawer } from "../components/library/LibraryDrawer";
 import { LIBRARY_PANEL_STATIC_QUERY, LIBRARY_PANEL_TAB_LABELS, LibrarySidePanel } from "../components/library/LibrarySidePanel";
 import { PanelTabs } from "../components/library/PanelTabs";
@@ -33,6 +33,7 @@ import { LibraryViewBody } from "../components/library/LibraryViewBody";
 import { libraryView, libraryViews, type LibraryViewId } from "../lib/libraryViews";
 import { DeckMatchFabs, FAB, FAB_PLAIN } from "../components/library/DeckMatchFabs";
 import { NamesQuickFilters } from "../components/NamesQuickFilters";
+import { PinnedCrateChips } from "../components/library/PinnedCrateChips";
 import { TagCloudBody, useTagList } from "../components/TagCloudBody";
 import FlowFinderPanel from "../components/FlowFinderPanel";
 import SimilarSoundPanel from "../components/SimilarSoundPanel";
@@ -42,10 +43,11 @@ import { api } from "../lib/api";
 import { useSetTrackAddition } from "../lib/useSetTrackAddition";
 import { hasProviderWorkflows, useCapabilities } from "../lib/capabilities";
 import { isTypingTarget } from "../lib/keyboardGuard";
-import { useBrowseList } from "../lib/browseTarget";
-import { Archive, BarChart3, Calendar, CircleDot, Ear, Flame, Folder, Gauge, Hash, KeyRound, Layers, List, ListFilter, ListMusic, Music2, Search, Tags, Waypoints, Workflow, Wrench, X } from "../lib/icons";
+import { BROWSE_FOCUS_CLASS, focusBrowseList, useBrowseList } from "../lib/browseTarget";
+import { Archive, BarChart3, Calendar, CircleDot, Ear, Flame, Folder, Gauge, Hash, KeyRound, Layers, List, ListFilter, ListMusic, Music2, Search, SplitView, Tags, Waypoints, Workflow, Wrench, X } from "../lib/icons";
 import { FADE_IN } from "../lib/fadeIn";
 import { Tip } from "../components/ui/tooltip";
+import { useActiveDeckKey } from "../lib/activeDeckKey";
 import { usePlayer, type DeckId } from "../lib/player";
 import { chipParts, parseQueryChips } from "../lib/queryChips";
 import { notifyFacetsChanged, useFacets } from "../lib/facets";
@@ -70,7 +72,12 @@ import { sortTracks, type SortKey } from "../lib/trackSort";
 import { hasSortToken, librarySideBySide, totalDurationLabel } from "../lib/libraryExtras";
 import { INSPECTOR_WIDTH, PageLeftRail, PageRail, PageRailContext, useLeftRailShown } from "../lib/pageRail";
 import { RIGHT_PANEL_KEY, usePagePanel } from "../lib/pagePanels";
+import SetSplitColumn from "../components/library/SetSplitColumn";
+import { SPLIT_NAME, SPLIT_NO_ROOM, SPLIT_TITLE, splitRoom } from "../lib/librarySplit";
 import { useSessionPlays } from "../lib/useSessionPlays";
+import { useAuditionAt } from "../lib/auditionAt";
+import { useSoundSort } from "../lib/useSoundSort";
+import { sortBySound, soundOrderNote } from "../lib/soundSort";
 import { beginBlankFetch, blankList, rememberBlankScroll, storeBlankList } from "../lib/libraryListCache";
 import { countLabel, cutNotice, isCut, loadCapped } from "../lib/libraryLimit";
 import { TRACKS_REMOVED, type TracksRemovedDetail } from "../lib/libraryRemoval";
@@ -82,6 +89,8 @@ import { axisLabel } from "../lib/labels";
 import { announceProfile } from "../lib/profileUpdates";
 import { queueRowFields } from "../lib/queuePaging";
 import { stillShown } from "../lib/selection";
+import { djBulkFields } from "../lib/bulkFields";
+import { applyBulkProfile } from "../lib/bulkUndo";
 import { LIBRARY_COLUMNS, columnLabel, type LibraryColumnId } from "../lib/tablePreferences";
 import type { DJSet, SearchMembership, SoundCloudSummary, SoundCloudTrackDetail, Track } from "../lib/types";
 
@@ -120,6 +129,12 @@ const GROUP_ICON: Record<GroupKey, typeof List> = {
   genre: Music2, year: Calendar, folder: Folder, crates: Archive,
 };
 
+/**
+ * The tools bar in a narrow Library part (the active set beside it): its controls wrap, and the open bar takes the
+ * room the row leaves, on two lines if it must. Closed it keeps `h-10` and `max-w-0`, so the row keeps its height.
+ */
+const TOOLS_BAR_SPLIT = "[&>div]:flex-wrap [&>div]:justify-end [&>div]:whitespace-normal group-hover/tools:h-auto group-hover/tools:py-1.5 group-has-[[aria-expanded=true]]/tools:h-auto group-has-[[aria-expanded=true]]/tools:py-1.5";
+
 export default function Library() {
   const { addToSet, addManyToSet, duplicateDialog } = useSetTrackAddition();
   const capabilities = useCapabilities();
@@ -144,6 +159,7 @@ export default function Library() {
   });
   const [drawer, setDrawer] = useState<"tags" | "flow" | "sound" | null>(null);
   const [crateRevision, setCrateRevision] = useState(0);
+  const [pinRevision, setPinRevision] = useState(0);
   // «Ομαδοποίηση»: the persisted choice; a failed first crate fetch falls back to «Καμία» here only.
   const [storedGroupBy, setStoredGroupBy] = usePref("libraryGroupBy");
   const [keyFormat] = usePref("keyFormat");
@@ -173,6 +189,8 @@ export default function Library() {
   selectedIdRef.current = selected?.track.id ?? null;
   const [selectionLoading, setSelectionLoading] = useState(false);
   const [profileFooter, setProfileFooter] = useState<HTMLDivElement | null>(null);
+  // The «Sets» tab's head (the set switcher) stands here, above the scrolling cards, as Set Builder's set picker does.
+  const [setsHead, setSetsHead] = useState<HTMLDivElement | null>(null);
   const selectionRequest = useRef(0);
   const [loading, setLoading] = useState(() => blankList(appliedQuery) === null);
   const [error, setError] = useState<string | null>(null);
@@ -186,13 +204,23 @@ export default function Library() {
   });
 
   const [sets, setSets] = useState<DJSet[]>([]);
-  const [activeSetId, setActiveSetId] = useState<number | null>(null);
+  // Until the list is read `sets` is empty, which must not read as «no sets»; a failed refresh of a shown list keeps it.
+  const [setsState, setSetsState] = useState<SetsState>("loading");
+  // The one active set: the set open last in «Χτίσιμο set» (`Prefs.setsLastId`), else the newest; picking one here
+  // writes the same preference, so Set Builder opens it next.
+  const [lastSetId] = usePref("setsLastId");
+  const activeSet = resolveActiveSet(sets, lastSetId);
+  const activeSetId = activeSet?.id ?? null;
+  const activeSetTitle = activeSet?.title ?? null;
+  const chooseActiveSet = useCallback((id: number) => setPref("setsLastId", id), []);
   const [nameDialog, setNameDialog] = useState<{ kind: "set" } | { kind: "crate"; query: string } | null>(null);
   const [nameInput, setNameInput] = useState("");
   const [savingName, setSavingName] = useState(false);
   const [soundCloudSummary, setSoundCloudSummary] = useState<SoundCloudSummary | null>(null);
   const [soundCloudReviewOpen, setSoundCloudReviewOpen] = useState(false);
   const { play, load: loadDeck } = usePlayer();
+  const { key: deckKey } = useActiveDeckKey();
+  const auditionAt = useAuditionAt();
   const sessionPlays = useSessionPlays();
   const tableRef = useRef<TrackTableHandle>(null);
   const tableBox = useRef<HTMLDivElement>(null);
@@ -235,11 +263,16 @@ export default function Library() {
   });
   // The top bar's buttons show and hide the two panels; the inspector's state is a preference like the side panel's.
   const [inspectorHidden, setInspectorHidden] = usePref("libraryInspectorHidden");
-  // The left panel's top-bar button wears the open tab's glyph (filters, artists or history), so it follows the tab.
-  usePagePanel("left", "Φίλτρα, καλλιτέχνες και ιστορικό", "φίλτρων", facetPanel.open,
+  // The left panel's top-bar button wears the open tab's glyph (filters, artists or history) and names it in its
+  // tooltip («Απόκρυψη ιστορικού»), so both follow the tab.
+  const openTab = LIBRARY_PANEL_TAB_LABELS.find(item => item.value === facetPanel.tab);
+  usePagePanel("left", "Φίλτρα, καλλιτέχνες και ιστορικό", openTab?.panelName ?? "φίλτρων", facetPanel.open,
     () => { const now = getPref("libraryFacetPanel"); setPref("libraryFacetPanel", { ...now, open: !now.open }); },
-    LIBRARY_PANEL_TAB_LABELS.find(item => item.value === facetPanel.tab)?.icon);
+    openTab?.icon);
   usePagePanel("right", "Track, crates και sets", "στοιχείων track", !inspectorHidden, () => setInspectorHidden(!inspectorHidden));
+  // «Ενεργό set δίπλα στα Αρχεία»: the active set beside the table, in the page column (components/library/SetSplitColumn.tsx).
+  const [splitPref] = usePref("librarySplit");
+  usePagePanel("split", SPLIT_TITLE, SPLIT_NAME, splitPref, () => setPref("librarySplit", !getPref("librarySplit")), SplitView);
 
   // Wide enough, the inspector sits beside the table in the shell's right rail (so beside a dock in the page column it runs to
   // the window's bottom, as in Set Builder); narrower, it stacks under the table in the page. The page's own width leaves out a
@@ -251,6 +284,9 @@ export default function Library() {
   const panelStatic = useMediaQuery(LIBRARY_PANEL_STATIC_QUERY);
   const pageRef = useRef<HTMLDivElement>(null);
   const [wide, setWide] = useState(true);
+  // The page column's width while the split is on (0 = not measured yet, and always 0 with the split off, so the page
+  // renders no more often than before).
+  const [pageWidth, setPageWidth] = useState(0);
   const leftRailed = leftRailShown && wide && panelStatic;
   useLayoutEffect(() => {
     const el = pageRef.current;
@@ -261,13 +297,16 @@ export default function Library() {
       const leftOut = left?.closest("[data-page-left-rail]") ? left.getBoundingClientRect().width : 0;
       const width = el.getBoundingClientRect().width + leftOut;
       setWide(railed => librarySideBySide(width, rightPanelWidth, railAvailable && railed));
+      setPageWidth(splitPref ? Math.round(el.getBoundingClientRect().width) : 0);
     };
     update(); // before the first paint, so the inspector never starts in the wrong place
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(update);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [rightPanelWidth, railAvailable, leftRailShown]);
+  }, [rightPanelWidth, railAvailable, leftRailShown, splitPref]);
+  const room = splitRoom(pageWidth);
+  const splitShown = splitPref && wide && room !== null;
 
   const listRequest = useRef(0);
   const load = useCallback(async (q: string, background = false) => {
@@ -339,9 +378,24 @@ export default function Library() {
     }, { replace: true });
   }, [panelParam, setParams]);
 
-  const refreshSets = useCallback(() => {
-    api.listSets().then(rows => setSets(rows)).catch(() => toast.error("Αποτυχία φόρτωσης sets"));
+  // The one place a stored id whose set is gone is healed: only with a list that was read.
+  const applySets = useCallback((rows: DJSet[]) => {
+    setSets(rows);
+    setSetsState("ready");
+    const next = resolveActiveSet(rows, getPref("setsLastId"))?.id ?? null;
+    if (next !== getPref("setsLastId")) setPref("setsLastId", next);
   }, []);
+  const refreshSets = useCallback(() => {
+    api.listSets().then(applySets).catch(() => {
+      setSetsState(state => (state === "ready" ? state : "failed"));
+      toast.error("Αποτυχία φόρτωσης sets");
+    });
+  }, [applySets]);
+  // Deleted sets leave the list at once (no preference is written for them), then the list is read again.
+  const onSetsChanged = useCallback((deleted?: number[]) => {
+    if (deleted?.length) setSets(current => current.filter(set => !deleted.includes(set.id)));
+    refreshSets();
+  }, [refreshSets]);
   useEffect(() => {
     if (tab === "sets") refreshSets();
   }, [tab, refreshSets]);
@@ -583,8 +637,11 @@ export default function Library() {
 
   // Sorted (and, when grouped, flattened visible) view feeds BOTH the table and J/K math, so scrollToIndex stays aligned.
   // A `sort:` token orders the rows on the server; the column headers then step aside.
+  // «Ταξινόμηση κατά ήχο» outranks a `sort:` token and a column sort; the stored column sort is kept for «Κανονική σειρά».
+  const soundSort = useSoundSort();
+  const soundOrder = soundSort.order;
   const serverSorted = hasSortToken(appliedQuery);
-  const sorted = useMemo(() => (serverSorted ? tracks : sortTracks(tracks, sort)), [tracks, sort, serverSorted]);
+  const sorted = useMemo(() => (soundOrder ? sortBySound(tracks, soundOrder.seedId, soundOrder.ids) : serverSorted ? tracks : sortTracks(tracks, sort)), [tracks, sort, serverSorted, soundOrder]);
   // The rows stop at the list cap while the library (or the search) holds more: the count line and a note say so.
   const cut = tracks.length > 0 && isCut(tracks.length, total);
   const totalSeconds = useMemo(() => tracks.reduce((sum, t) => sum + (t.duration ?? 0), 0), [tracks]);
@@ -641,9 +698,11 @@ export default function Library() {
     return profile === "dj" ? options : options.filter(option => !DJ_ONLY_GROUPS.has(option.value));
   }, [profile]);
 
-  // Header click: asc → desc → cleared (back to server order).
+  // Header click: asc → desc → cleared (back to server order). From a sound sort a header click always gives ascending.
   function toggleSort(key: SortKey) {
-    applySort(!sort || sort.key !== key
+    const fromSound = soundOrder !== null;
+    soundSort.clear();
+    applySort(fromSound || !sort || sort.key !== key
       ? { key, dir: "asc" }
       : sort.dir === "asc" ? { key, dir: "desc" } : null);
   }
@@ -674,10 +733,22 @@ export default function Library() {
     else if (added === 0) toast(`Όλα υπάρχουν ήδη στο «${title}»`);
   }
 
-  function newSetForCrate() {
+  // Stable, as every prop the set column takes (it is memo'd; the page renders on every keystroke in the search).
+  const newSetForCrate = useCallback(() => {
     setNameInput("");
     setNameDialog({ kind: "set" });
-  }
+  }, []);
+  const addToSetRef = useRef(addToSet);
+  addToSetRef.current = addToSet;
+  const stableAddToSet = useCallback((setId: number, trackId: number) => addToSetRef.current(setId, trackId), []);
+  // A track dropped on the set column is appended to the active set, with the same question for a repeat as «+».
+  const dropOnSet = useCallback(async (track: Track) => {
+    if (activeSetId === null) {
+      toast(setsState === "ready" ? "Δεν υπάρχει set. Φτιάξε ένα με «Νέο set»." : "Τα sets δεν έχουν φορτωθεί ακόμη.");
+      return;
+    }
+    if (await stableAddToSet(activeSetId, track.id)) toast.success(`Προστέθηκε «${track.title || track.file_name}» στο set`);
+  }, [activeSetId, setsState, stableAddToSet]);
 
   function saveCrate() {
     setNameInput(query.slice(0, 40));
@@ -693,10 +764,10 @@ export default function Library() {
       if (nameDialog.kind === "set") {
         const created = await api.createSet(name);
         setSets(current => [created, ...current]);
-        setActiveSetId(created.id);
+        setPref("setsLastId", created.id);
         // Creation already succeeded; a failed refresh must not offer a duplicate retry.
         const refreshed = await api.listSets().catch(() => null);
-        if (refreshed) setSets(refreshed);
+        if (refreshed) applySets(refreshed);
       } else {
         await api.createSearch(name, nameDialog.query);
         setCrateRevision(r => r + 1);
@@ -751,14 +822,34 @@ export default function Library() {
       grouped ? stepVisible(grouped.order, new Set(view.map(t => t.id)), trackId, delta) : null,
     onCursor: (track, index) => { selectFromUser(track.id); tableRef.current?.scrollToIndex(index); },
     addToSet: track => {
-      if (activeSetId === null) toast("Διάλεξε πρώτα ενεργό set");
+      if (activeSetId === null) toast(setsState === "ready" ? "Δεν υπάρχει set. Φτιάξε ένα με «Νέο set»." : "Τα sets δεν έχουν φορτωθεί ακόμη.");
       else void addToActiveSet(track.id);
     },
   }, selected?.track.id);
+  // The split: the controller's knob takes the set's list while a view hides the table, and the table's otherwise
+  // (also when the set column is hidden for want of room). With the split off nothing changes.
+  useEffect(() => { if (splitPref) focusBrowseList(splitShown && inView ? "library-set" : "library"); }, [splitPref, splitShown, inView]);
+  useEffect(() => { if (splitShown) refreshSets(); }, [splitShown, refreshSets]);
+  // The Library part's place on screen while split: the bulk bar centres on it, the «Ετικέτες» drawer opens at its edge.
+  const partRef = useRef<HTMLDivElement>(null);
+  const [partBox, setPartBox] = useState<{ left: number; width: number } | null>(null);
+  useLayoutEffect(() => {
+    const part = partRef.current, page = pageRef.current;
+    if (!splitShown || !part || !page) { setPartBox(null); return; }
+    const note = () => {
+      const box = part.getBoundingClientRect();
+      const left = Math.round(box.left), width = Math.round(box.width);
+      setPartBox(now => (now && now.left === left && now.width === width ? now : { left, width }));
+    };
+    note();
+    window.addEventListener("resize", note);
+    // The page too: a left panel or the nav bar shown or hidden moves the part without resizing it.
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(note);
+    observer?.observe(part);
+    observer?.observe(pageRef.current!);
+    return () => { window.removeEventListener("resize", note); observer?.disconnect(); };
+  }, [splitShown]);
 
-  const activeSetTitle = sets.find(set => set.id === activeSetId)?.title ?? null;
-  // The controller's set pad (Shift + SAMPLE pad 6) adds to this set from any page.
-  useEffect(() => { setActiveSet(activeSetId !== null && activeSetTitle !== null ? { id: activeSetId, title: activeSetTitle } : null); }, [activeSetId, activeSetTitle]);
   const [bulkRequest, setBulkRequest] = useState(0);
   // The bulk bar shows while rows are selected; a new selection always starts on «Επιλεγμένα», never on «Όλα».
   // Never in a view: the selection is kept for the return to the table, its bar is not shown over another screen.
@@ -802,7 +893,19 @@ export default function Library() {
     const buttons = new MutationObserver(() => { for (const box of row.children) sizes.observe(box); note(); });
     buttons.observe(row, { childList: true });
     return () => { sizes.disconnect(); buttons.disconnect(); };
-  }, [bulkShown]);
+  }, [bulkShown, partBox]);
+  // The DJ profile's bulk fields: the selection menu's «Μαζική επεξεργασία» submenu and the bulk bar's «Τιμή» menu.
+  const bulkFields = useMemo(() => (isDj ? djBulkFields(SUBSTYLES) : undefined), [isDj]);
+  /* After a value set from the selection menu, and after its «Αναίρεση»: the list again, the same rows still selected
+     (unlike the bar's edit, which clears the selection), so another field can be set at once. Read through a ref, so an
+     «Αναίρεση» pressed seconds later reloads with the page as it is then. */
+  const reloadKeeping = useRef<(ids: readonly number[]) => Promise<void>>(async () => {});
+  reloadKeeping.current = async ids => {
+    bumpMembership();
+    const rows = await load(params.get("q") ?? "", true);
+    if (rows) setSelectedIds(stillShown(ids, rows));
+    if (selected) await select(selected.track.id);
+  };
   // «Αφαίρεση από τη συλλογή…» for the menu's track or the checked selection; the page follows TRACKS_REMOVED.
   const removal = useLibraryRemoval();
   const { menu: trackMenu, dialogs: trackMenuDialogs } = useTrackMenu({
@@ -824,6 +927,11 @@ export default function Library() {
       // The menu named the selected tracks, whose bar is already showing: it must not stay on «Όλα».
       setBulkRequest(n => n + 1);
     },
+    bulkFields,
+    bulkSet: isDj ? (list, patch, what) => {
+      const ids = list.map(track => track.id);
+      void applyBulkProfile(ids, patch, what, () => reloadKeeping.current(ids));
+    } : undefined,
     clearSelection: () => setSelectedIds(new Set()),
     prep: isDj ? list => { handOffTracks(list); navigate(prepHref({ kind: "tracks", ids: list.map(track => track.id) })); } : undefined,
     remove: list => void removal.request({
@@ -833,15 +941,39 @@ export default function Library() {
   // A checked row while two or more are checked acts on the whole selection, in table order; any other row on itself.
   const tableOrder = grouped ? grouped.order : sorted;
   // A column header: its sort (unless a `sort:` token rules), the «Στήλες» choices and the width resets.
-  const tablePreferences = useTablePreferences();
+  const columnSet = splitShown ? "split" : "main";
+  const tablePreferences = useTablePreferences(columnSet);
   const headerMenu = {
     entries: (id: LibraryColumnId) => columnMenuEntries(id, {
-      sort,
-      setSort: serverSorted ? undefined : applySort,
+      sort: soundOrder ? null : sort,
+      setSort: serverSorted ? undefined : next => { soundSort.clear(); applySort(next); },
       visibility: tablePreferences.visibility,
-      setVisible: (column, visible) => tablePreferenceStore.setVisible(column, visible),
+      setVisible: (column, visible) => tablePreferenceStore.setVisible(column, visible, columnSet),
       resetWidth: column => tablePreferenceStore.resetWidths(column),
       resetWidths: () => tablePreferenceStore.resetWidths(),
+      sound: {
+        playing: (() => {
+          const checked = soundSort.seed?.kind === "playing";
+          const { deck, track } = soundSort.playing;
+          return {
+            checked,
+            disabled: !checked && !track,
+            reason: !deck ? "κανένα deck δεν έχει παίξει ακόμη" : !track ? `το Deck ${deck} είναι άδειο` : undefined,
+            onSelect: checked ? soundSort.clear : () => soundSort.sortBy({ kind: "playing" }),
+          };
+        })(),
+        selected: (() => {
+          const sel = selected?.track;
+          const checked = soundSort.seed?.kind === "track" && soundSort.seed.id === sel?.id;
+          return {
+            checked,
+            disabled: !checked && !sel,
+            reason: !sel ? "διάλεξε πρώτα ένα track" : undefined,
+            onSelect: checked || !sel ? soundSort.clear : () => soundSort.sortBy({ kind: "track", id: sel.id, label: sel.title || sel.file_name }),
+          };
+        })(),
+        clear: soundSort.seed ? soundSort.clear : undefined,
+      },
     }),
   };
   const rowMenu = useMemo(() => mapMenu(trackMenu, (track: Track): TrackMenuSubject =>
@@ -890,16 +1022,22 @@ export default function Library() {
      the dock) as they otherwise stand over the dock: 12 and 5 px (the owner, 2026-12-05: at the lists' full clearance,
      72 px, the row hung 29 px over the bar). */
   const NAV_RISE = "max(0px, calc(var(--cm-dock-clearance, 0px) - 17px))";
+  const MIXER_ZONE = { width: "calc((var(--cm-mixer-left, var(--cm-solid-left, 0px)) + var(--cm-mixer-w, var(--cm-solid-width, 100vw)) / 2) * 2)", bottom: `calc(var(--cm-player-height, 64px) + 5px + ${NAV_RISE})` };
+  // While split the bar centres on the Library part and stays inside it (`--cm-bulk-max`), clear of the set.
+  const bulkZone: CSSProperties = splitShown && partBox
+    ? { width: `${(partBox.left + partBox.width / 2) * 2}px`, bottom: MIXER_ZONE.bottom, "--cm-bulk-max": `${partBox.width - 24}px` } as CSSProperties
+    : MIXER_ZONE;
   const bulkBar = typeof document === "undefined" ? null : createPortal(
     <div data-bulk-zone className="pointer-events-none fixed left-0 z-40 flex justify-center"
-      style={{ width: "calc((var(--cm-mixer-left, var(--cm-solid-left, 0px)) + var(--cm-mixer-w, var(--cm-solid-width, 100vw)) / 2) * 2)", bottom: `calc(var(--cm-player-height, 64px) + 5px + ${NAV_RISE})` }}>
+      style={bulkZone}>
       <section ref={bulkBox} id="library-bulk-bar" aria-label="Μαζική επεξεργασία" hidden={!bulkShown} data-bulk-bar
         // A right margin of twice the shift moves the centred bar left by the shift.
         style={bulkShift ? { marginRight: bulkShift * 2 } : undefined}
-        className={cn("cm-nav-panel pointer-events-auto flex motion-safe:transition-[margin] motion-safe:duration-150 w-max max-w-[min(calc(100vw-2rem),64rem)] items-center gap-2 rounded-2xl border border-cm-contrast/10 bg-cm-bg-2/90 py-2 pr-2 pl-3 shadow-cm-3 backdrop-blur-xl [&>*:first-child]:min-w-0 [&>*:first-child]:flex-1", FADE_IN)}>
+        className={cn("cm-nav-panel pointer-events-auto flex motion-safe:transition-[margin] motion-safe:duration-150 w-max max-w-[min(calc(100vw-2rem),var(--cm-bulk-max,64rem))] items-center gap-2 rounded-2xl border border-cm-contrast/10 bg-cm-bg-2/90 py-2 pr-2 pl-3 shadow-cm-3 backdrop-blur-xl [&>*:first-child]:min-w-0 [&>*:first-child]:flex-1", FADE_IN)}>
         <BulkTagBar
                 canAnalyze={capabilities.analysis}
                 scopeSelectedRequest={bulkRequest}
+                fields={bulkFields}
                 selectedIds={selectedIds}
                 query={appliedQuery}
                 onApplied={async reselect => {
@@ -949,6 +1087,7 @@ export default function Library() {
                   </SmartChip>
                 ))}
                 <NamesQuickFilters query={query} onApply={runQuery} />
+                <PinnedCrateChips query={query} onApply={runQuery} revision={pinRevision} />
         </section>
       )}
       <div ref={fabsRow} data-library-fabs className="relative flex w-full items-center justify-end gap-2">
@@ -1028,11 +1167,12 @@ export default function Library() {
         {/* The tools: their bar opens in the row, to the button's left, while the pointer is on either, while one of its
             lists is open, or after a press on the button (which also closes it). Closed, its controls are out of reach. */}
         <div data-library-tools className="group/tools pointer-events-auto flex items-center">
-          <div data-tools-bar className="invisible flex h-10 max-w-0 items-center gap-2 overflow-hidden rounded-2xl border border-transparent opacity-0 transition-opacity duration-150 group-hover/tools:visible group-hover/tools:mr-2 group-hover/tools:max-w-none group-hover/tools:border-cm-border-hi group-hover/tools:bg-cm-bg-2/90 group-hover/tools:px-2 group-hover/tools:opacity-100 group-hover/tools:shadow-cm-3 group-hover/tools:backdrop-blur-md group-has-[[aria-expanded=true]]/tools:visible group-has-[[aria-expanded=true]]/tools:mr-2 group-has-[[aria-expanded=true]]/tools:max-w-none group-has-[[aria-expanded=true]]/tools:border-cm-border-hi group-has-[[aria-expanded=true]]/tools:bg-cm-bg-2/90 group-has-[[aria-expanded=true]]/tools:px-2 group-has-[[aria-expanded=true]]/tools:opacity-100 group-has-[[aria-expanded=true]]/tools:shadow-cm-3 group-has-[[aria-expanded=true]]/tools:backdrop-blur-md [&>div]:flex-nowrap [&>div]:whitespace-nowrap">
+          <div data-tools-bar className={cn("invisible flex h-10 max-w-0 items-center gap-2 overflow-hidden rounded-2xl border border-transparent opacity-0 transition-opacity duration-150 group-hover/tools:visible group-hover/tools:mr-2 group-hover/tools:max-w-none group-hover/tools:border-cm-border-hi group-hover/tools:bg-cm-bg-2/90 group-hover/tools:px-2 group-hover/tools:opacity-100 group-hover/tools:shadow-cm-3 group-hover/tools:backdrop-blur-md group-has-[[aria-expanded=true]]/tools:visible group-has-[[aria-expanded=true]]/tools:mr-2 group-has-[[aria-expanded=true]]/tools:max-w-none group-has-[[aria-expanded=true]]/tools:border-cm-border-hi group-has-[[aria-expanded=true]]/tools:bg-cm-bg-2/90 group-has-[[aria-expanded=true]]/tools:px-2 group-has-[[aria-expanded=true]]/tools:opacity-100 group-has-[[aria-expanded=true]]/tools:shadow-cm-3 group-has-[[aria-expanded=true]]/tools:backdrop-blur-md [&>div]:flex-nowrap [&>div]:whitespace-nowrap", splitShown && TOOLS_BAR_SPLIT)}>
             <LibraryTools
               sets={sets}
+              setsState={setsState}
               activeSetId={activeSetId}
-              onActiveSetChange={setActiveSetId}
+              onActiveSetChange={chooseActiveSet}
               onCreateSet={newSetForCrate}
               canSaveCrate={Boolean(query.trim())}
               onSaveCrate={saveCrate}
@@ -1069,9 +1209,22 @@ export default function Library() {
           ? <span className="tabular-nums text-cm-amber">{countLabel(tracks.length, total)}</span>
           : <><NumberCount value={tracks.length} /> κομμάτια · {totalDurationLabel(totalSeconds)}</>}</>}
       </span>
-      {serverSorted && <span className="shrink-0 whitespace-nowrap text-2xs text-cm-muted" title="Η σειρά ορίζεται από το sort: στην αναζήτηση">· σειρά από sort:</span>}
+      {soundOrder ? (
+        <span data-sound-sort className="flex min-w-0 items-center gap-1 text-2xs text-cm-muted">
+          <span className="truncate" title={soundOrderNote(soundOrder)}>· {soundOrderNote(soundOrder)}</span>
+          <Tip text="Κανονική σειρά">
+            <button type="button" aria-label="Κανονική σειρά" onClick={soundSort.clear}
+              className="inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded hover:bg-cm-contrast/10 hover:text-cm-text">
+              <X className="size-3" />
+            </button>
+          </Tip>
+        </span>
+      ) : serverSorted && <span className="shrink-0 whitespace-nowrap text-2xs text-cm-muted" title="Η σειρά ορίζεται από το sort: στην αναζήτηση">· σειρά από sort:</span>}
     </span>
   );
+
+  // While split, the «Ετικέτες» drawer opens at the Library part's right edge (the part starts at the page's left).
+  const tagsRight = splitShown && partBox ? pageWidth - partBox.width : undefined;
 
   return (
     <>
@@ -1080,7 +1233,7 @@ export default function Library() {
       {removal.dialog}
       <div ref={pageRef} className="@container relative h-full min-w-0 overflow-hidden">
       <div className={cn("flex h-full", wide ? "flex-row overflow-hidden" : "flex-col overflow-y-auto")}>
-      <div className={cn("flex min-w-0 shrink-0 flex-col", wide && "min-h-0 flex-1")}>
+      <div ref={partRef} data-library-part className={cn("flex min-w-0 shrink-0 flex-col", wide && "min-h-0 flex-1", splitShown && "@container/library")}>
         {/* Nothing stands over the table any more (the owner, 2026-12-04) but a notice that has something to say: the
             search, the filters, the tools and the bulk editor float over the table (`floatLayer`, `bulkBar`), the count
             is in the table's first column head, «Ομαδοποίηση» at the head row's end. */}
@@ -1088,6 +1241,7 @@ export default function Library() {
           {error && <div className="mt-2 text-xs text-cm-rose">{error}</div>}
           {cut && <p role="note" data-list-cut className="mt-2 text-xs leading-5 text-cm-muted">{cutNotice(tracks.length, total, appliedQuery)}</p>}
           {capabilities.analysis && <AnalysisWaitingLine />}
+          {splitPref && !splitShown && pageWidth > 0 && <p role="note" data-split-no-room className="mt-2 text-xs leading-5 text-cm-muted">{SPLIT_NO_ROOM}</p>}
         </div>
         <div className={cn("relative flex", wide ? "min-h-0 flex-1" : "h-[min(55dvh,28rem)] min-h-48")}>
         {/* Without a sidebar column and side by side: in the shell's left column, from under the top bar down. */}
@@ -1117,17 +1271,18 @@ export default function Library() {
         <div ref={tableBox} className="relative flex min-h-0 min-w-0 flex-1">
         {/* While a view shows, the table stays mounted (its scroll place and selection survive) but is out of sight,
             out of reach and out of the flow; the view is drawn in its place. */}
-        <div className={cn("min-h-0 min-w-0 flex-1", inView && "invisible absolute inset-0")} inert={inView} aria-hidden={inView || undefined} data-library-table {...browse.bind}>
+        <div className={cn("min-h-0 min-w-0 flex-1", inView && "invisible absolute inset-0", splitShown && !inView && BROWSE_FOCUS_CLASS)} inert={inView} aria-hidden={inView || undefined} data-library-table {...browse.bind}>
           <TrackTable
             ref={tableRef}
+            matchKey={deckKey}
             tracks={view}
             loading={loading}
             selectedId={selected?.track.id}
             onSelect={selectFromUser}
             onPlay={playFromTable}
-            onAdd={activeSetId !== null ? addToActiveSet : undefined}
-            sortKey={serverSorted ? undefined : sort?.key}
-            sortDir={serverSorted ? undefined : sort?.dir}
+            onPlayAt={(track, seconds) => { void select(track.id); auditionAt(track, seconds); }}
+            sortKey={serverSorted || soundOrder ? undefined : sort?.key}
+            sortDir={serverSorted || soundOrder ? undefined : sort?.dir}
             onSort={serverSorted ? undefined : toggleSort}
             playedIds={sessionPlays}
             selectedIds={selectedIds}
@@ -1138,6 +1293,7 @@ export default function Library() {
             headerMenu={headerMenu}
             headTools={groupingTool}
             trackHeadNote={countNote}
+            columnSet={columnSet}
             // Room for everything that floats over the table's bottom: the layer, 12 px each side, and the search a row
             // higher while the bulk bar shows.
             endRoom={24 + Math.max(40, floatHeight) + (bulkShown ? 40 + searchLift : 0)}
@@ -1159,6 +1315,12 @@ export default function Library() {
         </div>
 
       </div>
+
+      {/* The active set, mounted while the split is on, hidden (not unmounted) while the page has no room for it. */}
+      {splitPref && <SetSplitColumn room={splitShown ? room : null} sets={sets} setsState={setsState} activeSetId={activeSetId}
+        onActiveSetChange={chooseActiveSet} onCreateSet={newSetForCrate} onRetrySets={refreshSets} onSetsChanged={onSetsChanged}
+        trackMenu={trackMenu} selectedTrackId={selected?.track.id} onOpenTrack={selectFromUser}
+        addToSet={stableAddToSet} onDropTrack={dropOnSet} />}
 
       {/* side by side: in the shell's right rail, so beside a dock in the page column it runs to the window's bottom */}
       <PageRail inline={!wide}>
@@ -1184,6 +1346,7 @@ export default function Library() {
         <div data-rail-head className={cn("shrink-0 px-4 py-2.5", wide ? "glass-strong rounded-2xl" : "panel-head-edge")}>
           <PanelTabs compact tabs={SIDEBAR_TABS} value={tab} ariaLabel="Καρτέλες εργαλείων" />
         </div>
+        <div ref={setSetsHead} data-sets-head hidden={tab !== "sets"} className={cn("shrink-0", !wide && "px-4 pt-4")} />
         <aside
           ref={inspectorRef}
           id="library-inspector"
@@ -1238,20 +1401,29 @@ export default function Library() {
               onOpen={runQuery}
               canSave={Boolean(query.trim())}
               onSave={saveCrate}
-              onChanged={bumpMembership}
+              onChanged={() => { bumpMembership(); setPinRevision(r => r + 1); }}
             />
             </GlassPanel>
           </TabsContent>
           <TabsContent value="sets" forceMount className="data-[state=inactive]:hidden">
-            <GlassPanel className="p-3">
-            <LibrarySets
+            {/* The active set's panel is its own cards, as Set Builder's right panel. */}
+            <ActiveSetPanel
+              headTarget={setsHead}
+              shown={tab === "sets" && !inspectorHidden}
               sets={sets}
+              setsState={setsState}
+              onRetrySets={refreshSets}
               activeSetId={activeSetId}
-              onActiveSetChange={setActiveSetId}
+              onActiveSetChange={chooseActiveSet}
               onCreateSet={newSetForCrate}
-              onSetsChanged={refreshSets}
+              onSetsChanged={onSetsChanged}
+              selectedTrack={selected?.track ?? null}
+              onOpenTrack={id => {
+                void select(id);
+                const i = view.findIndex(t => t.id === id);
+                if (i >= 0 && !inView) tableRef.current?.scrollToIndex(i);
+              }}
             />
-            </GlassPanel>
           </TabsContent>
         </aside>
         {/* Outside the scroll mask: reserves space instead of covering editor fields. */}
@@ -1267,7 +1439,8 @@ export default function Library() {
             id="library-tags-drawer"
             title="Ετικέτες"
             icon={Hash}
-            width={`min(${rightPanelWidth}px, calc(100% - 48px))`}
+            right={tagsRight}
+            width={tagsRight === undefined ? `min(${rightPanelWidth}px, calc(100% - 48px))` : `min(${rightPanelWidth}px, calc(100% - ${tagsRight + 48}px))`}
             onClose={() => setDrawer(null)}
             returnFocus={() => tagsButtonRef.current}
             fallbackFocus={() => inspectorRef.current}
@@ -1299,6 +1472,8 @@ export default function Library() {
         fallbackFocus={() => inspectorRef.current}
       >
         <SimilarSoundPanel seed={selected?.track ?? null} onOpen={selectFromUser}
+          sortedBy={soundSort.seed?.kind === "track" ? soundSort.seed.id : null}
+          onSortList={track => soundSort.seed?.kind === "track" && soundSort.seed.id === track.id ? soundSort.clear() : soundSort.sortBy({ kind: "track", id: track.id, label: track.title || track.file_name })}
           onDeck={(deck, id) => { api.getTrack(id).then(d => loadOnDeck(deck, d.track)).catch(() => toast.error("Το κομμάτι δεν φορτώθηκε")); }}
           onPlay={id => { api.getTrack(id).then(d => play(d.track)).catch(() => toast.error("Αδυναμία αναπαραγωγής")); }} />
       </LibraryDrawer>

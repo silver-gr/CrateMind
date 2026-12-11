@@ -142,3 +142,16 @@ export function removedTitle(n: number): string {
 export function backupLine(path: string): string {
   return `Αντίγραφο ασφαλείας πριν από την αφαίρεση: ${path}`;
 }
+
+/** The toast's line before the backup's short path (the path itself never breaks: see useLibraryRemoval). */
+export const BACKUP_LEAD = "Αντίγραφο ασφαλείας:";
+
+/** The backup's place cut to its last two parts, so the toast's line fits on one row (the owner, 2026-12-10):
+ *  «…/backups/cratemind-20261210T011551392415Z». The full path is the folder «Εμφάνιση στον φάκελο» opens. */
+export function shortBackupPath(path: string): string {
+  const parts = path.split(/[\\/]/).filter(Boolean);
+  return parts.length > 2 ? `…/${parts.slice(-2).join("/")}` : path;
+}
+
+/** The bundle's directory name, which `reveal_path {backup}` takes (never a path from the page). */
+export const backupBundleName = (path: string): string => path.split(/[\\/]/).filter(Boolean).pop() ?? "";

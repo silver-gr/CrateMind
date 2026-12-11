@@ -1,13 +1,15 @@
-"""Set recording: a 24-bit WAV written only into the export folder, valid after every chunk."""
+"""Set recording: a 24-bit WAV written only into the export folder, valid after every chunk, continued in a next
+file instead of stopping at 4 GB."""
 from __future__ import annotations
 
+import json
 import os
-import shutil
 import struct
 import subprocess
 import sys
 import wave
 from collections import namedtuple
+from datetime import datetime
 from pathlib import Path
 
 import numpy as np
@@ -20,9 +22,7 @@ from app.services import recorder
 @pytest.fixture(autouse=True)
 def _no_open_session():
     yield
-    if recorder._session is not None:
-        recorder._finish(recorder._session)
-        recorder._session = None
+    recorder.shutdown()
 
 
 def _f32(values) -> bytes:
@@ -65,6 +65,8 @@ def test_round_trip_writes_a_valid_wav_in_the_export_folder(client, tmp_path):
     assert done.json()["seconds"] == pytest.approx(4 / 48000, abs=1e-3) and done.json()["clipped"] == 2
     assert np.allclose(_read(str(path)), first + [1.0, -1.0, 0.0, 1.0], atol=1e-6)
     assert client.post(f"/api/recordings/{started['id']}/stop").status_code == 404
+    assert (done.json()["files"], done.json()["format"], done.json()["notes"]) == ([path.name], "wav", [])
+    assert (started["files"], started["current"], started["format"]) == ([path.name], path.name, "wav")
 
 
 def test_retry_is_idempotent_and_a_gap_or_bad_length_is_refused(client):
@@ -100,13 +102,35 @@ def test_low_disk_refuses_to_start_and_stops_a_running_recording(client, monkeyp
     assert os.path.exists(started["path"]) and recorder._session is None
 
 
-def test_size_limit_stops_and_keeps_the_file(client, monkeypatch):
-    monkeypatch.setattr(recorder, "MAX_DATA_BYTES", 6)
+def _side(path: Path) -> dict:
+    return json.loads(path.with_suffix(".json").read_text())
+
+
+def test_wav_continues_into_a_next_file_without_a_gap(client, monkeypatch):
+    monkeypatch.setattr(recorder, "MAX_DATA_BYTES", 12)
     started = _start(client)
-    assert _chunk(client, started["id"], 0, [0.1, 0.1]).status_code == 200
-    r = _chunk(client, started["id"], 1, [0.1, 0.1])
-    assert r.status_code == 409 and "4 GB" in r.json()["detail"]
-    assert len(_read(started["path"])) == 2
+    rid = started["id"]
+    chunks = [[0.1, -0.1, 0.2, -0.2], [0.3, -0.3, 0.4, -0.4], [0.5, -0.5]]
+    answers = [_chunk(client, rid, seq, values) for seq, values in enumerate(chunks)]
+    assert all(answer.status_code == 200 for answer in answers), [a.text for a in answers]
+    done = client.post(f"/api/recordings/{rid}/stop").json()
+    folder = Path(started["path"]).parent
+    files = [folder / name for name in done["files"]]
+    assert len(files) == 3 and files[0].name == started["file"]
+    assert all(recorder.RECORDING_NAME.fullmatch(f.name) for f in files)
+    samples = np.concatenate([_read(str(f)) for f in files])
+    assert np.allclose(samples, sum(chunks, []), atol=1e-6)
+    first = datetime.fromisoformat(_side(files[0])["started_at"])
+    for frames_before, previous, later in ((2, files[0], files[1]), (4, files[1], files[2])):
+        side = _side(later)
+        offset = datetime.fromisoformat(side["started_at"]) - first
+        assert abs(offset.total_seconds() - frames_before / 48000) < 0.001
+        assert side["follows"] == previous.name and "overlap_s" not in side
+    assert "follows" not in _side(files[0])
+    assert [(n["text"], n["level"]) for n in done["notes"]] == [
+        (recorder.NOTE_WAV_NEXT.format(name=files[1].name), "info"),
+        (recorder.NOTE_WAV_NEXT.format(name=files[2].name), "info")]
+    assert done["seconds"] == pytest.approx(5 / 48000, abs=1e-9)
 
 
 def test_disk_write_error_stops_cleanly_and_keeps_the_good_part(client):
@@ -126,7 +150,7 @@ def test_disk_write_error_stops_cleanly_and_keeps_the_good_part(client):
         def __getattr__(self, name):
             return getattr(self.real, name)
 
-    recorder._session.file = Failing(recorder._session.file)
+    recorder._session.part.file = Failing(recorder._session.part.file)
     r = _chunk(client, started["id"], 1, [0.5] * 4)
     assert r.status_code == 409 and "δίσκο" in r.json()["detail"]
     assert recorder._session is None
@@ -185,56 +209,44 @@ with TestClient(app) as client:
     assert list((tmp_path / "out").glob("CrateMind-recording-*.wav"))
 
 
-def _finished_wav(client, seconds=2.0):
-    started = _start(client)
-    t = np.arange(int(48000 * seconds)) / 48000
-    tone = 0.3 * np.sin(2 * np.pi * 440 * t)
-    assert _chunk(client, started["id"], 0, np.repeat(tone, 2)).status_code == 200
-    assert client.post(f"/api/recordings/{started['id']}/stop").status_code == 200
-    return Path(started["path"])
+def _minute(monkeypatch, text="2026-12-10_04-00"):
+    monkeypatch.setattr(recorder, "_now", lambda: datetime.strptime(text, "%Y-%m-%d_%H-%M"))
+    return "CrateMind-recording-" + text
 
 
-@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg")
-@pytest.mark.parametrize("bitrate", [128, 256])
-def test_convert_to_aac_replaces_the_wav_only_after_a_checked_file(client, bitrate):
-    wav = _finished_wav(client)
-    r = client.post("/api/recordings/convert", json={"file": wav.name, "bitrate": bitrate})
-    assert r.status_code == 200, r.text
-    m4a = Path(r.json()["path"])
-    assert m4a == wav.with_suffix(".m4a") and m4a.is_file() and not wav.exists()
-    assert r.json()["seconds"] == pytest.approx(2.0, abs=0.01)
-    assert not list(wav.parent.glob("*.part.m4a"))
-    # Converting again finds no WAV; an existing AAC is never overwritten.
-    assert client.post("/api/recordings/convert", json={"file": wav.name, "bitrate": bitrate}).status_code == 404
+def test_a_name_whose_other_files_exist_is_never_given(tmp_path, monkeypatch):
+    stem = _minute(monkeypatch)
+    for taken in (".m4a", ".json"):
+        folder = tmp_path / taken.strip(".")
+        folder.mkdir()
+        (folder / (stem + taken)).write_bytes(b"x")
+        status = recorder.start(folder, 48000)
+        assert status["file"] == stem + "-2.wav"
+        recorder.shutdown()
+    folder = tmp_path / "aac"
+    folder.mkdir()
+    (folder / (stem + ".wav")).write_bytes(b"x")
+    copy = [sys.executable, "-c", "import shutil, sys; shutil.copyfileobj(sys.stdin.buffer, open(sys.argv[1], 'wb'))"]
+    monkeypatch.setattr(recorder, "_encoder_command", lambda ffmpeg, path, rate, encoder, hybrid: [*copy, str(path)])
+    status = recorder.start(folder, 48000, "aac", str(tmp_path / "no-ffmpeg"))
+    assert status["file"] == stem + "-2.m4a" and status["format"] == "aac"
 
 
-def test_convert_failure_keeps_the_wav(client, monkeypatch):
-    import app.config as cfg
-
-    wav = _finished_wav(client, seconds=0.5)
-    monkeypatch.setenv("CRATEMIND_FFMPEG_PATH", shutil.which("false") or "/usr/bin/false")
-    cfg.get_settings.cache_clear()
-    r = client.post("/api/recordings/convert", json={"file": wav.name, "bitrate": 256})
-    assert r.status_code == 409 and "WAV" in r.json()["detail"]
-    assert wav.is_file() and not list(wav.parent.glob("*.m4a"))
+def test_aac_without_ffmpeg_records_wav_and_says_so(tmp_path):
+    status = recorder.start(tmp_path, 48000, "aac", None)
+    assert status["format"] == "wav" and status["file"].endswith(".wav")
+    assert [(n["text"], n["level"]) for n in status["notes"]] == [(recorder.NOTE_NO_ENCODER, "warning")]
 
 
-def test_convert_refuses_bad_names_bitrates_and_the_running_recording(client):
-    for body in ({"file": "other.wav", "bitrate": 256}, {"file": "../CrateMind-recording-2026-11-17_23-40.wav", "bitrate": 256},
-                 {"file": "CrateMind-recording-2026-11-17_23-40.m4a", "bitrate": 256},
-                 {"file": "CrateMind-recording-2026-11-17_23-40.wav", "bitrate": 192}):
-        assert client.post("/api/recordings/convert", json=body).status_code == 422, body
-    running = _start(client)
-    r = client.post("/api/recordings/convert", json={"file": running["file"], "bitrate": 256})
-    assert r.status_code in (409, 404) and Path(running["path"]).is_file()
-
-
-def test_convert_without_ffmpeg_keeps_the_wav(tmp_path):
-    wav = tmp_path / "CrateMind-recording-2026-11-18_10-00.wav"
-    wav.write_bytes(recorder.wav_header(48000, 0))
-    with pytest.raises(recorder.RecordingError) as error:
-        recorder.convert_to_aac(tmp_path, wav.name, 256, None, None)
-    assert error.value.status == 409 and wav.is_file()
+def test_an_encoder_that_will_not_spawn_records_wav(tmp_path, monkeypatch):
+    monkeypatch.setattr(recorder, "_encoder_command",
+                        lambda ffmpeg, path, rate, encoder, hybrid: [str(tmp_path / "missing-ffmpeg"), str(path)])
+    status = recorder.start(tmp_path, 48000, "aac", str(tmp_path / "missing-ffmpeg"))
+    assert status["format"] == "wav"
+    assert [(n["text"], n["level"]) for n in status["notes"]] == [(recorder.NOTE_NO_ENCODER, "warning")]
+    assert not list(tmp_path.glob("*.m4a"))
+    assert recorder.append(status["id"], 0, _f32([0.25, -0.25]))["seconds"] == pytest.approx(1 / 48000)
+    assert np.allclose(_read(str(tmp_path / status["file"])), [0.25, -0.25], atol=1e-6)
 
 
 def test_stop_prints_the_page_deck_log_once_and_one_line_each(client, capsys):

@@ -140,6 +140,14 @@ FOLLOWUP_ROUTES = [{
     "verification_owner": "sound_similarity",
     "oracle": "backend/tests/test_sound_similarity.py::test_similar_route",
 }, {
+    # Read-only: the Library's «Ταξινόμηση κατά ήχο», every comparable track id nearest first from the stored vectors.
+    "method": "GET",
+    "path": "/api/tracks/{track_id}/similar-order",
+    "profiles": ["web", "desktop-core"],
+    "desktop_guard": "read_source_cache_only",
+    "verification_owner": "sound_similarity",
+    "oracle": "backend/tests/test_sound_similarity.py::test_similar_order_route",
+}, {
     # Read-only: «Προτάσεις από τον ήχο», a suggested band from the stored sound vectors and ratings; writes nothing.
     "method": "GET",
     "path": "/api/tracks/{track_id}/rating-hints",
@@ -272,6 +280,7 @@ FOLLOWUP_ROUTES = [{
      "backend/tests/test_set_transitions.py::test_delete_resets_to_auto"),
     ("GET", "/api/sets/{set_id}/transitions/elsewhere",
      "backend/tests/test_set_transitions_carry.py::test_newest_wins_and_the_same_set_is_excluded"),
+    ("POST", "/api/transitions/auto", "backend/tests/test_automix.py::test_plan_resolves_auto_for_each_neighbour_pair_and_writes_nothing"),
 )] + [{
     # Set deletion: removes only CrateMind's own sets, set_tracks and
     # set_transitions rows, unlinks play_events and adds an audit row; tracks,
@@ -325,7 +334,7 @@ FOLLOWUP_ROUTES = [{
     ("POST", "/api/history/delete", "backend/tests/test_play_history.py::test_delete_recomputes_stats_and_audits"),
     ("POST", "/api/history/save-set", "backend/tests/test_play_history.py::test_save_set_orders_and_dedupes"),
 )] + [{
-    # Set recording: creates new WAV files only in the guarded export folder;
+    # Set recording: creates new WAV or AAC files only in the guarded export folder;
     # never audio sources, tags, the catalog or djay files.
     "method": "POST",
     "path": path,
@@ -338,7 +347,6 @@ FOLLOWUP_ROUTES = [{
     ("/api/recordings/{rid}/chunk",
      "backend/tests/test_recordings.py::test_retry_is_idempotent_and_a_gap_or_bad_length_is_refused"),
     ("/api/recordings/{rid}/stop", "backend/tests/test_recordings.py::test_round_trip_writes_a_valid_wav_in_the_export_folder"),
-    ("/api/recordings/convert", "backend/tests/test_recordings.py::test_convert_failure_keeps_the_wav"),
 )] + [{
     # «Πακέτο για YouTube» (services/set_video.py): lists the recordings of the export folder, reads their chapters
     # from play_events and their waveform, and makes an MP4 of one as a NEW file beside it (never an overwrite; the
@@ -636,6 +644,16 @@ FOLLOWUP_ROUTES = [{
     ("GET", "backend/tests/test_now_playing.py::test_get_names_the_two_files_without_creating_anything"),
     ("POST", "backend/tests/test_now_playing.py::test_route_writes_both_files_into_the_export_folder"),
 )] + [{
+    # «Έξοδος OSC» (api/osc_out.py, services/osc_out.py): the page, only while its switch is on, posts both decks'
+    # state once a second; the backend sends it as OSC over UDP to 127.0.0.1 and to no other address. No catalog
+    # read or write, no file, no audio, tag or djay file (exempt from RuntimeBoundary's dataset operations).
+    "method": "POST",
+    "path": "/api/osc-out",
+    "profiles": ["web", "desktop-core"],
+    "desktop_guard": "allow_shared",
+    "verification_owner": "osc_out",
+    "oracle": "backend/tests/test_osc_out.py::test_route_sends_one_bundle_per_deck_to_loopback",
+}] + [{
     # Settings › «Συλλογή» › «Αντίγραφο μουσικής» (api/music_mirror.py). The desktop app only: the web runner
     # registers the four routes and answers 501 on each. POST /destination asks the shell for its folder dialog and
     # writes one key of desktop-config.json; /run copies the music folders' audio files into that folder (opened
@@ -652,6 +670,37 @@ FOLLOWUP_ROUTES = [{
     ("POST", "/api/music-mirror/destination"),
     ("POST", "/api/music-mirror/run"),
     ("POST", "/api/music-mirror/stop"),
+)] + [{
+    # «Οπτικά» › MilkDrop and Settings › «MilkDrop» (api/milkdrop.py, services/milkdrop_presets.py). Reads and writes
+    # only CrateMind's own presets folder (`milkdrop/` in its data folder) and `milkdrop-favourites.json` beside it.
+    # /download fetches a preset pack's GitHub archive at a pinned commit (no redirects), checks it against a pinned
+    # manifest digest and publishes its `.milk` files (the texture pack: its images, under `textures/`) into that folder without ever replacing a file; /job follows
+    # or stops it. No catalog row, audio file, tag or djay file.
+    "method": method,
+    "path": path,
+    "profiles": ["web", "desktop-core"],
+    "desktop_guard": "read_source_cache_only" if method == "GET" else "allow_shared",
+    "verification_owner": "milkdrop",
+    "oracle": oracle,
+} for method, path, oracle in (
+    ("GET", "/api/milkdrop",
+     "backend/tests/test_milkdrop_presets.py::test_routes_describe_list_read_and_favourite"),
+    ("GET", "/api/milkdrop/presets",
+     "backend/tests/test_milkdrop_presets.py::test_routes_describe_list_read_and_favourite"),
+    ("GET", "/api/milkdrop/presets/{name}",
+     "backend/tests/test_milkdrop_presets.py::test_a_name_with_url_characters_survives_the_round_trip"),
+    ("GET", "/api/milkdrop/textures",
+     "backend/tests/test_milkdrop_presets.py::test_texture_routes_list_and_read"),
+    ("GET", "/api/milkdrop/textures/{name}",
+     "backend/tests/test_milkdrop_presets.py::test_texture_routes_list_and_read"),
+    ("POST", "/api/milkdrop/favourites",
+     "backend/tests/test_milkdrop_presets.py::test_routes_describe_list_read_and_favourite"),
+    ("POST", "/api/milkdrop/download",
+     "backend/tests/test_milkdrop_presets.py::test_download_routes_start_follow_and_stop"),
+    ("GET", "/api/milkdrop/job",
+     "backend/tests/test_milkdrop_presets.py::test_download_routes_start_follow_and_stop"),
+    ("DELETE", "/api/milkdrop/job",
+     "backend/tests/test_milkdrop_presets.py::test_download_routes_start_follow_and_stop"),
 )] + [{
     # «Αναίρεση» of one bulk edit (services/bulk_edit.undo_batch): restores the before values the batch's
     # audit rows recorded, only where a track still holds what the batch wrote. Catalog rows only

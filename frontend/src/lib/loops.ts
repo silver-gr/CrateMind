@@ -16,6 +16,8 @@ export const LOOP_DEFAULT_BEATS = 4;
 /** Half / double steps cover 1/8 to 32 beats. */
 export const LOOP_MIN_BEATS = 1 / 8;
 export const LOOP_MAX_BEATS = 32;
+/** How near, as a share, an active loop's span must be to the stored length to count as that loop. */
+const SAME_LENGTH = 0.05;
 
 export const beatSeconds = (bpm: number | null | undefined) => (bpm != null && Number.isFinite(bpm) && bpm > 0 ? 60 / bpm : null);
 const stepBeats = (beats: number, factor: 0.5 | 2) => Math.min(LOOP_MAX_BEATS, Math.max(LOOP_MIN_BEATS, beats * factor));
@@ -45,6 +47,14 @@ export function planLoop(op: LoopOp, s: { position: number; duration: number; bp
   }
   if (op === "half" || op === "double") {
     const factor = op === "half" ? 0.5 : 2;
+    // An active loop that is not the stored length long (a section loop, one set with loop in / out, a rescued one) is
+    // resized from its own span, and the next loop's length stays as it was.
+    const span = !s.loop ? null : s.grid ? beatPosition(s.grid, s.loop.end) - beatPosition(s.grid, s.loop.start) : beat === null ? null : (s.loop.end - s.loop.start) / beat;
+    if (s.loop && span !== null && Math.abs(span / s.beats - 1) > SAME_LENGTH) {
+      if (span * factor < LOOP_MIN_BEATS * (1 - SAME_LENGTH)) return { ok: false, reason: "limit" };
+      const length = s.grid ? shiftByBeats(s.grid, s.loop.start, span * factor) : (s.loop.end - s.loop.start) * factor;
+      return fits({ start: s.loop.start, end: s.loop.start + length }, s.beats);
+    }
     const beats = stepBeats(s.beats, factor);
     if (beats === s.beats) return { ok: false, reason: "limit" };
     if (!s.loop) return { ok: true, kind: "beats", beats }; // only the next loop's length changes

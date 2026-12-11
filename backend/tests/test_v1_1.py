@@ -163,9 +163,15 @@ def test_pair_note_post_updates_newest_and_keeps_text_and_type(db):
     again = create_pair_note(PairNoteCreate.model_validate({"from_track_id": a.id, "to_track_id": b.id, "rating": 1}), db)
     assert again["id"] == new["id"] == old.id  # one canonical record, updated in place
     assert (again["rating"], again["notes"], again["transition_type"]) == (1, "keep me", "blend")
-    # An explicit null still clears a field (the Set Builder dialog sends every field).
+    # An explicit null still clears a field.
     cleared = create_pair_note(PairNoteCreate(from_track_id=a.id, to_track_id=b.id, rating=3, notes=None, transition_type=None), db)
     assert (cleared["rating"], cleared["notes"], cleared["transition_type"]) == (3, None, None)
+    # Set Builder's inline note sends the text alone: a write and a clear keep the rating and the type.
+    create_pair_note(PairNoteCreate(from_track_id=a.id, to_track_id=b.id, rating=2, transition_type="cut"), db)
+    text = create_pair_note(PairNoteCreate.model_validate({"from_track_id": a.id, "to_track_id": b.id, "notes": "new text"}), db)
+    assert (text["id"], text["rating"], text["notes"], text["transition_type"]) == (old.id, 2, "new text", "cut")
+    gone = create_pair_note(PairNoteCreate.model_validate({"from_track_id": a.id, "to_track_id": b.id, "notes": None}), db)
+    assert (gone["rating"], gone["notes"], gone["transition_type"]) == (2, None, "cut")
     # The reverse direction is its own pair; first call inserts.
     rev = create_pair_note(PairNoteCreate.model_validate({"from_track_id": b.id, "to_track_id": a.id, "rating": 5}), db)
     assert rev["id"] != old.id and len(list_pair_notes(None, db)) == 2

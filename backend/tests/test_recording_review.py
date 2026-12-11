@@ -371,7 +371,7 @@ def test_routes_refuse_a_bad_name_a_missing_file_and_a_second_job(client, tmp_pa
         "state": "running", "file": "other.wav", "progress": 0.0, "error": None}
 
 
-def test_a_recording_being_written_or_converted_is_refused(client, tmp_path, monkeypatch):
+def test_a_recording_being_written_or_closed_is_refused(client, tmp_path, monkeypatch):
     from app.services import recorder
 
     folder = tmp_path / "out"
@@ -380,17 +380,16 @@ def test_a_recording_being_written_or_converted_is_refused(client, tmp_path, mon
     _write_wav(folder / name, np.zeros((RATE, 2)))
     (folder / name).with_suffix(".m4a").write_bytes(b"")
     answer = client.post(f"/api/recordings/reviews/{name}")
-    assert answer.status_code == 409 and answer.json()["detail"] == rr.CONVERTING
+    assert answer.status_code == 409 and answer.json()["detail"] == rr.FINISHING  # a WAV from before live AAC
     (folder / name).with_suffix(".m4a").unlink()
-    handle = open(folder / name, "rb")
-    monkeypatch.setattr(recorder, "_session", recorder._Session(id="x", path=(folder / name).resolve(), file=handle,
-                                                                 sample_rate=RATE))
-    try:
-        answer = client.post(f"/api/recordings/reviews/{name}")
-        assert answer.status_code == 409 and answer.json()["detail"] == rr.RECORDING_NOW
-    finally:
-        monkeypatch.setattr(recorder, "_session", None)
-        handle.close()
+    monkeypatch.setattr(recorder, "live_path", lambda: (folder / name).resolve())
+    answer = client.post(f"/api/recordings/reviews/{name}")
+    assert answer.status_code == 409 and answer.json()["detail"] == rr.RECORDING_NOW
+    assert name not in [row["file"] for row in client.get("/api/recordings/reviews").json()["recordings"]]
+    monkeypatch.setattr(recorder, "live_path", lambda: None)
+    monkeypatch.setattr(recorder, "_finishing", 1)
+    answer = client.post(f"/api/recordings/reviews/{name}")
+    assert answer.status_code == 409 and answer.json()["detail"] == rr.FINISHING
 
 
 def test_without_ffmpeg_nothing_starts(client, tmp_path, monkeypatch):

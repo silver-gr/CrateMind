@@ -2,12 +2,15 @@ import type { BackendCapabilities } from "./capabilities";
 import type { DesktopConfig, LibraryRoot } from "./desktopRuntime";
 import type { ExchangePreview, ExchangeExport } from "./libraryExchange";
 import type { SetStoryReading } from "./setStory";
+import { announceSetChanged } from "./setChanges";
+import type { AutomixPlan } from "./automix";
 import { reorderQuery, type OrderProposal, type ReorderOptions } from "./setReorder";
 import type { DjStats } from "./djStats";
 import type { LlmSettingsView, LlmTestResult } from "./llmSettings";
 import type { BackupsOverview, RestoreRequested } from "./backups";
 import type { ExportFolder, ExportFolderChoice } from "./exportFolder";
 import type { SimilarSoundResult } from "./similarSound";
+import type { SimilarOrder } from "./soundSort";
 import type { ReplaceList } from "./replaceList";
 import type { SoundFamiliesResult } from "./soundFamilies";
 import type { EnergyDirection } from "./energyDirection";
@@ -15,6 +18,9 @@ import type { RecordingReview, RecordingReviewFile, RecordingReviewJob } from ".
 import type { CopyDestination, CopyJob, CopyPlan, GigCheck } from "./gigPrep";
 import type { RekordboxExportBody, RekordboxExported } from "./rekordboxExport";
 import type { MusicMirror, MusicMirrorChoice } from "./musicMirror";
+import { favouritesFrom, presetAnswer, type MilkdropJob, type MilkdropOverview, type MilkdropPack, type MilkdropTexture } from "./projectm";
+import type { PresetFetch } from "./projectmController";
+import type { OscBody } from "./oscOut";
 import type {
   NameAnswer,
   NameAnswerInput,
@@ -65,7 +71,6 @@ import type {
   PlayHistoryEntry,
   PlayRecord,
   Profile,
-  RecordingConverted,
   RecordingFile,
   RecordingTracklist,
   RecordingVideoStatus,
@@ -109,13 +114,19 @@ export type AnalyzeOptions = {
   trackIds?: number[];
   query?: string;
   dryRun?: boolean;
+  /** «Ανάλυση στη φόρτωση»: with one track id; the job analyses only what the track lacks, in its folder's window. */
+  onLoad?: boolean;
 };
 
 /** Request body for POST /scan/analyze. Stale stored window keys are sent as the default, never as a 422. */
 export function analyzeRequestBody(opts: AnalyzeOptions = {}): Record<string, unknown> {
   const tempo_range = isTempoRangeKey(opts.tempoRange) ? opts.tempoRange : DEFAULT_DJ_RANGE;
   const scope = opts.trackIds ? { track_ids: opts.trackIds } : opts.query !== undefined ? { query: opts.query } : null;
-  if (scope) return { tempo_range, ...scope, ...(opts.dryRun ? { dry_run: true } : {}) };
+  if (scope) return {
+    tempo_range, ...scope,
+    ...(opts.onLoad ? { on_load: true, root_ranges: validRootRanges(opts.rootRanges) } : {}),
+    ...(opts.dryRun ? { dry_run: true } : {}),
+  };
   return { force: opts.force ?? false, limit: opts.limit ?? null, tempo_range, root_ranges: validRootRanges(opts.rootRanges) };
 }
 
@@ -209,6 +220,7 @@ export const api = {
   getTrackStructure: (id: number) => req<TrackStructure>(`/tracks/${id}/structure`),
   /** «Παρόμοιος ήχος»: the tracks whose sound is nearest to this one's, nearest first (read-only). */
   getSimilarSound: (id: number, limit = 12) => req<SimilarSoundResult>(`/tracks/${id}/similar?limit=${limit}`),
+  getSimilarOrder: (id: number) => req<SimilarOrder>(`/tracks/${id}/similar-order`),
   getRatingHints: (id: number) => req<unknown>(`/tracks/${id}/rating-hints`),
   /** «Οικογένειες ήχου»: the families the analysis grouped the library into, with the facts that name them (read-only). */
   getSoundFamilies: () => req<SoundFamiliesResult>("/sound-families"),
@@ -401,7 +413,7 @@ export const api = {
     req<Job>("/scan/analyze", { method: "POST", body: JSON.stringify(analyzeRequestBody(opts)) }),
   stopAnalyze: (jobId: number) => req<Job>(`/scan/analyze/${jobId}/stop`, { method: "POST", body: "{}" }),
   stopScan: (jobId: number) => req<Job>(`/scan/${jobId}/stop`, { method: "POST", body: "{}" }),
-  /** Tracks that wait for work «BPM + Key · μόνο νέα» would do: a count, read once per Library visit. */
+  /** Tracks that wait for work «Ανάλυση · μόνο νέα» would do: a count, read once per Library visit. */
   analysisPending: () => req<{ new: number; outdated: number }>("/scan/analysis-pending"),
   analyzeDryRun: (opts: { tempoRange: TempoRangeKey; trackIds?: number[]; query?: string }) =>
     req<{ matched: number }>("/scan/analyze", {
@@ -488,18 +500,20 @@ export const api = {
   setSummaries: () => req<SetSummary[]>("/sets/summary"),
   renameSet: (id: number, title: string) =>
     req<DJSet>(`/sets/${id}`, { method: "POST", body: JSON.stringify({ title }) }),
+  // The three row writes announce SET_CHANGED once they went through (the Library's active set panel reloads).
   addSetTrack: (setId: number, trackId: number) =>
     req<unknown>(`/sets/${setId}/tracks`, {
       method: "POST",
       body: JSON.stringify({ track_id: trackId }),
-    }),
+    }).then(result => { announceSetChanged(setId); return result; }),
   reorderSet: (setId: number, ordered_track_ids: number[], ordered_positions?: number[]) =>
     req<unknown>(`/sets/${setId}/tracks/reorder`, {
       method: "PATCH",
       body: JSON.stringify({ ordered_track_ids, ordered_positions }),
-    }),
+    }).then(result => { announceSetChanged(setId); return result; }),
   removeSetTrack: (setId: number, trackId: number, position: number) =>
-    req<unknown>(`/sets/${setId}/tracks/${trackId}?position=${position}`, { method: "DELETE" }),
+    req<unknown>(`/sets/${setId}/tracks/${trackId}?position=${position}`, { method: "DELETE" })
+      .then(result => { announceSetChanged(setId); return result; }),
   setAnalysis: (setId: number) => req<SetAnalysis>(`/sets/${setId}/analysis`),
   /** «Βελτίωση σειράς»: a better order for the set (read-only; the set is not changed). */
   orderProposal: (setId: number, options: ReorderOptions, signal?: AbortSignal) =>
@@ -536,9 +550,12 @@ export const api = {
   /** Saves an accepted plan as a NEW set, in its order. */
   createSetFromPlan: (body: { title: string; track_ids: number[]; target_duration?: number; arc?: SetPlanArc }) =>
     req<DJSet>("/set-plan/create", { method: "POST", body: JSON.stringify(body) }),
+  /** «Αυτόματη μίξη»: the «Αυτόματο» transition of each neighbouring pair of a track list, optionally re-ordered for flow (read-only). */
+  automixPlan: (body: { track_ids: number[]; sort?: boolean }, signal?: AbortSignal) =>
+    req<AutomixPlan>("/transitions/auto", { method: "POST", body: JSON.stringify({ ...body, ...profileField() }), signal }),
 
   /** Set-less next-track / bridge suggestions (Flow Finder; the decks' next-up strip also sends a direction off «Ελεύθερα»). */
-  recommend: (body: { after_track_id: number; before_track_id?: number; limit?: number; energy_direction?: Exclude<EnergyDirection, "free"> }) =>
+  recommend: (body: { after_track_id: number; before_track_id?: number; limit?: number; energy_direction?: Exclude<EnergyDirection, "free">; exclude_ids?: number[] }) =>
     req<Recommendation[]>("/recommend", { method: "POST", body: JSON.stringify({ ...body, ...profileField() }) }),
 
   // play history
@@ -563,8 +580,8 @@ export const api = {
   deckRescueClear: () => req<void>("/deck-rescue", { method: "DELETE" }),
 
   // set recording
-  recordingStart: (sampleRate: number, signal?: AbortSignal) =>
-    req<RecordingStatus>("/recordings/start", { method: "POST", body: JSON.stringify({ sample_rate: sampleRate }), signal }),
+  recordingStart: (sampleRate: number, format: "wav" | "aac", signal?: AbortSignal) =>
+    req<RecordingStatus>("/recordings/start", { method: "POST", body: JSON.stringify({ sample_rate: sampleRate, format }), signal }),
   /** `samples`: interleaved stereo float32; `seq` numbers the chunks so a retry is never written twice. */
   recordingChunk: (id: string, seq: number, samples: Float32Array<ArrayBuffer>, signal?: AbortSignal) =>
     req<RecordingStatus>(`/recordings/${encodeURIComponent(id)}/chunk?seq=${seq}`,
@@ -574,8 +591,6 @@ export const api = {
     req<RecordingStatus>(`/recordings/${encodeURIComponent(id)}/stop`,
       { method: "POST", signal, ...(events?.length ? { body: JSON.stringify({ events }) } : {}) }),
   /** No timeout: a 90-minute set takes about a minute. */
-  recordingConvert: (file: string, bitrate: 128 | 256) =>
-    req<RecordingConverted>("/recordings/convert", { method: "POST", body: JSON.stringify({ file, bitrate }) }),
   // «Πακέτο για YouTube» (lib/setVideo.ts): a finished recording, by its file name in the export folder
   recordingFiles: () => req<RecordingFile[]>("/recordings/files"),
   recordingTracklist: (file: string) => req<RecordingTracklist>(`/recordings/files/${encodeURIComponent(file)}/tracklist`),
@@ -644,6 +659,46 @@ export const api = {
     req<MusicMirror>("/music-mirror/run", { method: "POST", body: JSON.stringify({ kind }) }),
   stopMusicMirror: () => req<MusicMirror>("/music-mirror/stop", { method: "POST" }),
 
+  // «Οπτικά» › MilkDrop (backend api/milkdrop.py): CrateMind's own presets folder in its app data, the starred presets,
+  // and one download job at a time. A preset is served as its raw bytes (projectM reads them itself).
+  milkdrop: () => req<MilkdropOverview>("/milkdrop"),
+  milkdropPresets: () => req<{ names: string[] }>("/milkdrop/presets"),
+  /** One preset's bytes; a 404/410 is a file that went, anything else (or no answer) the host's trouble. */
+  milkdropPreset: async (name: string): Promise<PresetFetch> => {
+    let res: Response;
+    try {
+      res = await fetch(`${BASE}/milkdrop/presets/${encodeURIComponent(name)}`);
+    } catch {
+      return { kind: "host" };
+    }
+    const kind = presetAnswer(res.status);
+    if (kind !== "ok") return { kind };
+    try {
+      return { kind: "ok", bytes: await res.arrayBuffer() };
+    } catch {
+      return { kind: "host" };
+    }
+  },
+  /** Every image of the folder's `textures/`, bytes included; one that went meanwhile is left out. */
+  milkdropTextures: async (): Promise<MilkdropTexture[]> => {
+    const { names } = await req<{ names: string[] }>("/milkdrop/textures");
+    const read = await Promise.all(names.map(async name => {
+      const res = await fetch(`${BASE}/milkdrop/textures/${encodeURIComponent(name)}`);
+      return res.ok ? { name, bytes: await res.arrayBuffer() } : null;
+    }));
+    return read.filter(item => item !== null);
+  },
+  setMilkdropFavourite: async (name: string, favourite: boolean): Promise<string[]> => {
+    const answer = await req<unknown>("/milkdrop/favourites", { method: "POST", body: JSON.stringify({ name, favourite }) });
+    const list = favouritesFrom(answer);
+    if (!list) throw new Error("Δεν αποθηκεύτηκε το αγαπημένο.");
+    return list;
+  },
+  downloadMilkdrop: (pack: MilkdropPack) =>
+    req<MilkdropJob>("/milkdrop/download", { method: "POST", body: JSON.stringify({ pack }) }),
+  milkdropJob: () => req<MilkdropJob | null>("/milkdrop/job"),
+  stopMilkdropJob: () => req<MilkdropJob | null>("/milkdrop/job", { method: "DELETE" }),
+
   // Set Builder › «Προετοιμασία gig…» (backend api/gig_prep.py): the checklist reads; the copy only creates files in a
   // new folder. The backend opens the folder dialog itself and keeps the folder, so the page never names a path.
   gigCheck: (setId: number) => req<GigCheck>(`/sets/${setId}/gig-check`),
@@ -660,6 +715,9 @@ export const api = {
   nowPlayingFiles: () => req<{ folder: string; txt: string; json: string }>("/now-playing"),
   writeNowPlaying: (body: { track_id: number; deck: "A" | "B"; started_at: string }) =>
     req<{ written: boolean; txt: string; json: string; line: string }>("/now-playing", { method: "POST", body: JSON.stringify(body) }),
+  // «Έξοδος OSC» (backend api/osc_out.py): both decks' state, sent by lib/useOscOut.ts only while its switch is on; the
+  // backend sends it as OSC over UDP to 127.0.0.1 only.
+  sendOsc: (body: OscBody) => req<{ sent: number }>("/osc-out", { method: "POST", body: JSON.stringify(body) }),
 
   // Optional conversions from old profile fields (backend api/taste_conversions.py). A real call needs the count
   // the DJ confirmed (`expected`); the caller announces what was written (lib/tasteConversions.ts).

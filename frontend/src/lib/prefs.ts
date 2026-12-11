@@ -10,6 +10,8 @@ import type { VisualsScene } from "./visuals";
 import type { GroupKey } from "./libraryGrouping";
 import { normalizeToolbarTab, type LibraryToolbarTab } from "./libraryToolbar";
 import type { DjRangeKey } from "./tempoRanges";
+import type { TableFontSize, TableRowSize } from "./tableLook";
+import { normalizeRecordingFormat, type RecordingFormatPref } from "./recordingCore";
 
 export type LibraryProfile = "dj" | "therapy";
 /** One deck's saved effect: preset id, amount 0..1, and BEATS indexes by preset id (non-default entries only). */
@@ -28,6 +30,8 @@ export type CrossfaderCurve = "smooth" | "cut" | "off";
 export type StartPitchRange = "8" | "16" | "50";
 /** «Σημείο εκκίνησης στη φόρτωση» in Settings › Decks: the file's start (today), the earliest saved cue, or the first beat (lib/loadSettings.ts). */
 export type LoadStartPoint = "file" | "cue" | "beat";
+/** «Τι νέο»: which tour this install has been offered, the ambient switch, the entry card, the tips seen (lib/tour.ts sanitises it). */
+export type WhatsNewPrefs = { tour: string; hints: boolean; card: "pending" | "done"; seen: string[] };
 export const LIBRARY_PANEL_TABS: readonly LibraryPanelTab[] = ["filters", "artists", "history"];
 export function isLibraryPanelTab(value: unknown): value is LibraryPanelTab {
   return LIBRARY_PANEL_TABS.includes(value as LibraryPanelTab);
@@ -43,7 +47,7 @@ export interface Prefs {
   maximizer: boolean; // built-in Maximizer on the master bus (master_me)
   maximizerTargetDb: number; // its loudness target, LUFS, -18..-6
   maximizerCeilingDb: number; // its sample-peak ceiling, dB, -3..0
-  recordingFormat: "wav" | "aac256" | "aac128"; // set recordings: kept as WAV, or converted to AAC at stop
+  recordingFormat: RecordingFormatPref; // set recordings: WAV, or AAC written live
   background: BackgroundId;
   waveformZoomBars: number; // deck scroll-waveform zoom, 2..32 bars
   waveformPalette: "theme" | "frequency"; // "theme" = «CrateMind» (lib/wavePalette.ts), "frequency" = «djay»; lanes, overviews, transition editor
@@ -55,9 +59,9 @@ export interface Prefs {
   navBarAutoHide: boolean; // that bar hides by itself and comes when the pointer rests at its edge
   dockCollapsed: boolean; // bottom deck dock folded to a thin strip (decks stay mounted and keep playing)
   deckViewCollapsed: boolean; // two-deck waveform panel folded to a thin strip (waveforms unmount; playback unaffected)
-  setsCandidatesFolded: boolean; // Set Builder: the candidates panel hidden (it takes no room; the top bar's button shows it)
   setsAnalysisFolded: boolean; // Set Builder: the «Επιλεγμένο set» panel hidden, likewise
   libraryInspectorHidden: boolean; // Library: the inspector («Κομμάτι / Crates / Sets») hidden
+  librarySplit: boolean; // Library: the active set beside the table («Ενεργό set δίπλα στα Αρχεία», ⌘\; components/library/SetSplitColumn.tsx)
   tagPanelHidden: boolean; // «Χαρακτηρισμός tracks»: the right panel (keys and track facts) hidden
   setsLastId: number | null; // Set Builder: the set that was open last; a visit without ?id= opens it again
   // «Χαρακτηρισμός tracks»: the queue, folder and order chosen last, for the profile they were chosen in (null: never chosen)
@@ -98,7 +102,35 @@ export interface Prefs {
   setClocks: SetClockPlan[]; // Set Builder «Ρολόι βραδιάς»: per set, its start time, slot end and mix overlap, newest first (lib/setClock.ts sanitises it)
   visualsScene: VisualsScene; // «Οπτικά»: the scene the full-window visuals show (lib/visuals.ts)
   visualsTrackNames: boolean; // «Οπτικά»: a new track's name shows for a few seconds over the visuals
+  visualsMilkdropAuto: boolean; // «Οπτικά»: the MilkDrop scene changes preset by itself every `visualsMilkdropSeconds` («Αυτόματη αλλαγή»)
+  visualsMilkdropPreset: string; // «Οπτικά»: the MilkDrop preset (a file name in the presets folder) last picked by hand, shown first next time ("" none)
+  visualsMilkdropSeconds: number; // «Χρόνος ανά preset»: drawn seconds between two automatic changes, 10–300 (lib/projectm.ts secondsOf)
+  visualsMilkdropFps: 30 | 60; // «Ρυθμός καρέ»: the MilkDrop scene's frame rate (lib/projectm.ts fpsOf; 60 by default)
+  visualsMilkdropResolution: "quarter" | "half" | "full"; // «Ανάλυση»: each side of the capped full size, quartered or halved (lib/projectm.ts renderSize)
+  visualsMilkdropFavouritesOnly: boolean; // «Μόνο αγαπημένα»: the MilkDrop scene plays only the presets starred in its panel
   purePlay: boolean; // «Καθαρή αναπαραγωγή στο 0%»: at rate exactly 1 the two-deck engine plays the decoded samples, not the stretcher (lib/audio/purePlay.ts)
+  waveformSections: boolean; // «Επισήμανση μερών»: on the deck lanes a tint, an outer-edge line and a tag («1 Drop») per measured part; on the seek overviews a thin strip while their colour is «Συχνότητες» and «Γραμμή φράσεων» is off (lib/sectionSpans.ts)
+  waveformPlayhead: "center" | "third" | "quarter"; // «Θέση playhead»: where the playhead stands on the deck lanes (lib/deckScroll.ts playheadShare)
+  overviewColor: "frequency" | "sections"; // «Χρώμα στις μικρές κυματομορφές»: the decks' seek overviews in the waveform palette or each part in its colour (lib/phraseBlocks.ts partSpans; anything else stored reads as "sections")
+  overviewBlocks: boolean; // «Γραμμή φράσεων»: a row of phrase blocks under each deck's seek overview, 16 px (lib/phraseBlocks.ts)
+  laneColor: "frequency" | "sections"; // «Χρώμα στις μεγάλες κυματομορφές»: the deck lanes in the waveform palette or each part in its flat colour (anything else stored reads as "frequency")
+  laneBarNumbers: "phrase" | "continuous"; // «Αρίθμηση bars»: the deck lanes number bars from 1 in each phrase block, or from the track's start (anything else stored reads as "phrase")
+  tableRatings: "bands" | "bar"; // Settings › «Εμφάνιση» › «Πίνακας των Αρχείων»: energy, darkness and melody in the Library table as their bands or as the 1-10 bar (DJ profile; anything else stored reads as bands)
+  libraryFontSize: TableFontSize; // Settings › «Εμφάνιση» › «Πίνακας των Αρχείων» and the size button of the Library tools: the table's text size (lib/tableLook.ts; anything unknown reads as "normal")
+  libraryRowSize: TableRowSize; // the same places: the table's row height, raised where larger text needs it (lib/tableLook.ts tableRowHeight)
+  factsPartView: "phrase" | "countdown"; // «Ένδειξη μέρους»: each deck's facts row shows «14/16 · Drop» (the bar in the phrase block and the part) or «16 bars → Break» (anything else stored reads as "phrase")
+  phraseMeter: boolean; // «Μετρητής φράσεων»: a strip under the decks' facts row with each deck's part, its bar in it, and «Sync φράσης» (components/PhraseMeterStrip.tsx)
+  preTrigger: boolean; // «Ενέργειες στο τέλος του μέρους»: a jump, a pause, a section loop or a start can be queued for the end of the playing part (lib/preTriggerStore.ts)
+  preTriggerShiftPad: boolean; // «Shift + cue pad: άλμα στο τέλος του μέρους»: on the controller, Shift + a cue pad queues the jump instead of deleting the cue (lib/midi.ts)
+  cuePreDrop: "0" | "4" | "8" | "16"; // «Cue πριν το drop»: bars before the bass returns for the suggested cue of pad 7 (lib/trackStructure.ts cueRulesFrom)
+  cuePointsOff: ("first-bass" | "break" | "pre-drop" | "last-bass")[]; // «Σημεία που προτείνονται»: the suggested cue points switched off; empty = all four
+  cueSuggestMode: "mix" | "parts"; // «Τι προτείνουν τα pads»: the empty pads suggest the mix points of pads 5–8, or each part's start on every empty pad (anything else stored reads as "mix")
+  filterFxA: "none" | "echo" | "reverb"; // «FILTER με εφέ», Deck A: the FILTER knob also brings in this effect (lib/filterFx.ts)
+  filterFxB: "none" | "echo" | "reverb"; // the same for Deck B
+  oscOut: boolean; // Settings › «Σύστημα» › «Έξοδος OSC»: the decks' state goes out as OSC over UDP to this computer only (lib/useOscOut.ts)
+  oscPort: number; // its UDP port, 1024..65535
+  analyzeOnLoad: boolean; // «Ανάλυση στη φόρτωση»: a track never analysed is analysed when it is loaded on a deck (lib/useAnalyzeOnLoad.ts)
+  whatsNew: WhatsNewPrefs | null; // «Τι νέο στην 1.0»: the tour's state; null = never initialised (read it through lib/tour.ts readTourState)
 }
 
 /** One set's «Ρολόι βραδιάς» plan: "HH:MM" start, optional "HH:MM" slot end, the overlap of each mix in seconds. */
@@ -122,13 +154,13 @@ export const DEFAULT_PREFS: Prefs = {
   waveformFollowEq: true,
   waveformTranslucent: false,
   deckViewPosition: "top",
-  navBarPosition: "right",
+  navBarPosition: "left",
   navBarAutoHide: false,
   dockCollapsed: false,
   deckViewCollapsed: false,
-  setsCandidatesFolded: false,
   setsAnalysisFolded: false,
   libraryInspectorHidden: false,
+  librarySplit: false,
   tagPanelHidden: false,
   setsLastId: null,
   tagQueue: null,
@@ -167,8 +199,36 @@ export const DEFAULT_PREFS: Prefs = {
   setClocks: [],
   visualsScene: "line-spiral",
   visualsTrackNames: true,
+  visualsMilkdropAuto: true,
+  visualsMilkdropPreset: "",
+  visualsMilkdropSeconds: 30,
+  visualsMilkdropFps: 60,
+  visualsMilkdropResolution: "full",
+  visualsMilkdropFavouritesOnly: false,
   purePlay: false,
   mixPointHelper: false,
+  waveformSections: true,
+  waveformPlayhead: "center",
+  overviewColor: "sections",
+  overviewBlocks: true,
+  laneColor: "frequency",
+  laneBarNumbers: "phrase",
+  tableRatings: "bands",
+  libraryFontSize: "normal",
+  libraryRowSize: "normal",
+  factsPartView: "phrase",
+  phraseMeter: false,
+  preTrigger: false,
+  preTriggerShiftPad: false,
+  cuePreDrop: "8",
+  cuePointsOff: [],
+  cueSuggestMode: "mix",
+  filterFxA: "none",
+  filterFxB: "none",
+  oscOut: false,
+  oscPort: 9000,
+  analyzeOnLoad: false,
+  whatsNew: null,
 };
 
 /**
@@ -222,6 +282,9 @@ function read(): Prefs {
       ...DEFAULT_PREFS, ...stored, ...resolveProfilePrefs(stored, olderInstall),
       libraryFacetPanel: normalizeFacetPanel(stored?.libraryFacetPanel),
       libraryToolbarTab: normalizeToolbarTab(stored?.libraryToolbarTab),
+      // «AAC 128 kbps» is gone (2026-12-10): a stored 128 kbps choice reads as «AAC 256 kbps»; the next save writes it.
+      recordingFormat: normalizeRecordingFormat(stored?.recordingFormat ?? DEFAULT_PREFS.recordingFormat),
+      librarySplit: stored?.librarySplit === true,
     };
   } catch {
     cache = { ...DEFAULT_PREFS };

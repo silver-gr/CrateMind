@@ -98,3 +98,12 @@ test("desktop bootstrap installs no PWA event or service-worker listeners", () =
   `], { cwd: import.meta.dir + "/.." });
   expect(result.exitCode).toBe(0);
 });
+
+test("the decks stop only after the backend took a folder change or an import: it refuses both while a set records", async () => {
+  for (const [file, request] of [["DesktopLibrarySettings", "await api.patchDesktopConfig("], ["LibraryExchangeSettings", "await api.commitExchange("]]) {
+    const source = await Bun.file(`${import.meta.dir}/../src/components/${file}.tsx`).text();
+    expect(source.split("stopMediaPlayback();")).toHaveLength(2);
+    expect(source.indexOf(request)).toBeGreaterThan(0);
+    expect(source.indexOf("stopMediaPlayback();")).toBeGreaterThan(source.indexOf(request));
+  }
+});

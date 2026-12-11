@@ -68,7 +68,7 @@ test("the track card's buttons stand in one block with the sub-genre: two column
   expect(order.every(at => at >= 0)).toBe(true);
   expect([...order].sort((x, y) => x - y)).toEqual(order);
   // Play is an icon with its name in a tooltip; the deck loads are «→ A» and «→ B» with their full names as tooltips.
-  expect(editor).toContain('aria-label="Ακρόαση"');
+  expect(editor).toContain('aria-label="Αναπαραγωγή"');
   expect(editor).toContain("aria-label={`Φόρτωση στο Deck ${deck}`}>→ {deck}</Button>");
   expect(editor).not.toContain("→ Deck A");
   // Flow Finder is lit by aria-expanded while its drawer is open, and no longer stands beside the title.

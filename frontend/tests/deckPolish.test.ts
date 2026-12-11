@@ -76,7 +76,7 @@ describe("deck hardware look", () => {
     expect(mixer).not.toContain('text-cm-deck-b">B<');
     // Top to bottom: TRIM, HIGH, MID, LOW, FILTER.
     const column = dock.slice(dock.indexOf("function KnobColumn"), dock.indexOf("function Channel"));
-    const knobs = ['label="TRIM"', 'label="HIGH"', 'label="MID"', 'label="LOW"', 'label="FILTER"'].map(part => column.indexOf(part));
+    const knobs = ['label="TRIM"', 'label="HIGH"', 'label="MID"', 'label="LOW"', 'label={FILTER_FX_KNOB[filterFx]}'].map(part => column.indexOf(part));
     expect(knobs.every((at, i) => at > -1 && (i === 0 || at > knobs[i - 1]))).toBe(true);
     // Outer edge to centre: the VU, its free 16 px, the fader. Room only: no button is drawn before the headphone output exists.
     const channel = dock.slice(dock.indexOf("function Channel"), dock.indexOf("function QuantizeChip"));

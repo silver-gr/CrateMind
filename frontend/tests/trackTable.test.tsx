@@ -4,7 +4,6 @@ import * as virtual from "@tanstack/react-virtual";
 import { readFileSync } from "node:fs";
 import TrackTable from "../src/components/TrackTable";
 import { preferenceStorage } from "../src/lib/preferenceStorage";
-import { formatKey, keyColor } from "../src/lib/camelot";
 import { forgetLibraryState, refreshLibraryState } from "../src/lib/libraryState";
 import type { Track } from "../src/lib/types";
 
@@ -22,7 +21,7 @@ afterEach(() => {
 let virtualizerSpy: ReturnType<typeof spyOn> | undefined;
 let storageSpy: ReturnType<typeof spyOn> | undefined;
 
-function render({ compact = true, play = true, add = true, addDisabled = false, tracks = [fixture], visibility = null as Record<string, boolean> | null,
+function render({ compact = true, play = true, tracks = [fixture], visibility = null as Record<string, boolean> | null,
   selectedId = undefined as number | undefined, selectedIds = undefined as Set<number> | undefined, loading = false } = {}) {
   // SSR does not measure a viewport; provide visible rows without changing the
   // table's sizing/column implementation or touching a real browser or library.
@@ -38,7 +37,7 @@ function render({ compact = true, play = true, add = true, addDisabled = false, 
     : key === "cratemind:table:full:v2" && visibility
       ? JSON.stringify({ version: 2, widths: { bpm: 88 }, visibility }) : null);
   return renderToString(<TrackTable tracks={tracks} variant={compact ? "compact" : "full"}
-    addDisabled={addDisabled} onSelect={() => {}} onPlay={play ? () => {} : undefined} onAdd={add ? () => {} : undefined}
+    onSelect={() => {}} onPlay={play ? () => {} : undefined}
     sortKey="key" sortDir="asc" onSort={() => {}} selectedId={selectedId} loading={loading}
     {...(selectedIds ? { selectedIds, onSelectionChange: () => {} } : {})} />);
 }
@@ -70,17 +69,26 @@ describe("TrackTable candidate panel layout", () => {
     expect(html).toContain("height:40px");
   });
 
-  test.each([[false, false], [true, false], [false, true], [true, true]])(
-    "play and add take no column: three headers, and one overlay cell over BPM and Key when either exists: play=%s add=%s",
-    (play, add) => {
-      const html = render({ play, add });
+  test.each([false, true])(
+    "play takes no column: three headers, and one overlay cell over BPM and Key when it exists: play=%s",
+    play => {
+      const html = render({ play });
       expect(html.match(/role="columnheader"/g)).toHaveLength(3);
-      expect(html.match(/role="cell"/g)).toHaveLength(play || add ? 4 : 3);
-      expect(html.includes("data-row-actions")).toBe(play || add);
+      expect(html.match(/role="cell"/g)).toHaveLength(play ? 4 : 3);
+      expect(html.includes("data-row-actions")).toBe(play);
       expect(html.includes('aria-label="Ακρόαση track"')).toBe(play);
-      expect(html.includes('aria-label="Προσθήκη στο set"')).toBe(add);
     },
   );
+
+  test.each([true, false])("no row carries an add button, and play has no tooltip but the pointer hand: compact=%s", compact => {
+    // The owner, 2026-12-10: the rows' + button is gone (the row menu and a drag add to the set), and the cover's play
+    // button shows no «Ακρόαση» tooltip at all, only the hand.
+    const html = render({ compact });
+    expect(html).not.toContain("Προσθήκη στο set");
+    const play = html.match(/<button[^>]*aria-label="Ακρόαση track"[^>]*>/)?.[0] ?? "";
+    expect(play).not.toContain("title=");
+    expect(play).toContain("cursor-pointer");
+  });
 
   test("the overlay shows on hover, selection or keyboard focus, and BPM and Key fade out under it", () => {
     const idle = render();
@@ -89,7 +97,7 @@ describe("TrackTable candidate panel layout", () => {
     expect(idle.match(/group-hover\/row:opacity-0/g)).toHaveLength(2); // the BPM and the Key cell
   });
 
-  test("preserves full table resizing/scrolling while locking its Add column at 36px", () => {
+  test("preserves full table resizing and scrolling", () => {
     const html = render({ compact: false });
     expect(html).toContain("overflow-x-auto");
     expect(html).toContain('role="separator"');
@@ -97,7 +105,6 @@ describe("TrackTable candidate panel layout", () => {
     expect(grids).toHaveLength(2);
     for (const grid of grids) {
       expect(grid).toContain("88px");
-      expect(grid.endsWith("36px")).toBe(true);
       expect(grid).not.toContain("640px");
     }
     expect(html).toContain("height:52px");
@@ -124,31 +131,6 @@ describe("TrackTable candidate panel layout", () => {
     expect(html).not.toContain("Ρόλος");
     expect([...html.matchAll(/grid-template-columns:([^";]+)/g)].map(match => match[1])[0])
       .toBe([...html.matchAll(/grid-template-columns:([^";]+)/g)].map(match => match[1])[1]);
-  });
-
-  test.each([true, false])("colors the circular Add button from its canonical key: compact=%s", compact => {
-    const html = render({ compact });
-    const button = html.match(/<button[^>]*aria-label="Προσθήκη στο set"[^>]*>.*?<\/button>/)?.[0] ?? "";
-    expect(button).toContain(`--k:${keyColor(formatKey(fixture.key_text, fixture.key_analyzed))}`);
-    expect(button).toContain("border-current/25");
-    expect(button).toContain("bg-current/8");
-    expect(button).toContain("hover:border-current/60");
-    expect(button).toContain("rounded-full");
-    expect(button).toContain('title="Προσθήκη στο set"');
-    expect(button).not.toContain("προσθ.");
-  });
-
-  test("uses a cyan Add-button fallback when the key cannot be recognized", () => {
-    const html = render({ tracks: [{ ...fixture, key_text: "unknown", key_analyzed: null }] });
-    const button = html.match(/<button[^>]*aria-label="Προσθήκη στο set"[^>]*>/)?.[0] ?? "";
-    expect(button).toContain("--k:var(--color-cm-cyan)");
-  });
-
-  test("pending additions keep the add button in place and disable it", () => {
-    const html = render({ addDisabled: true });
-    expect(html.match(/grid-template-columns:minmax\(0,1fr\) 48px 52px/g)).toHaveLength(2);
-    const button = html.match(/<button[^>]*aria-label="Προσθήκη στο set"[^>]*>/)?.[0] ?? "";
-    expect(button).toContain('disabled=""');
   });
 
   test("retains the key-group divider independently of narrow columns", () => {
@@ -210,19 +192,16 @@ describe("TrackTable while a search runs", () => {
     forgetLibraryState();
   });
 
-  test("the Library's count line keeps the last count, and Set Builder lets only the latest answer land", () => {
+  test("the Library's count line keeps the last count", () => {
     const library = readFileSync(new URL("../src/pages/Library.tsx", import.meta.url), "utf8");
     expect(library).toContain('{loading && tracks.length === 0 ? "Φόρτωση…" : <>');
     expect(library).toContain('className={cn("truncate whitespace-nowrap text-2xs text-cm-muted", STALE_FADE, loading && STALE_DIM)}');
-    const sets = readFileSync(new URL("../src/pages/SetBuilder.tsx", import.meta.url), "utf8");
-    expect(sets).toContain(".then(found => { if (request === candidatesRequest.current) setCandidates(found); })");
-    expect(sets).toContain(".finally(() => { if (request === candidatesRequest.current) setCandidatesLoading(false); })");
   });
 });
 
-test("column heads: an icon before the name for the ratings and the structure, the icon alone for duration and plays, the name alone elsewhere", async () => {
+test("column heads: an icon before the name for the ratings and the waveform, the icon alone for duration and plays, the name alone elsewhere", async () => {
   const table = await import("../src/components/TrackTable");
-  expect(Object.keys(table.HEAD_ICON_NAMED).sort()).toEqual(["darkness", "energy", "melody", "structure"]);
+  expect(Object.keys(table.HEAD_ICON_NAMED).sort()).toEqual(["darkness", "energy", "melody", "wave"]);
   // The only icon-only heads (the owner, 2026-12-04: "only exceptions").
   expect(Object.keys(table.HEAD_ICON_ALONE).sort()).toEqual(["duration", "plays"]);
   // No icon for the key, the dates, LUFS, BPM, the role or the status.
@@ -248,7 +227,7 @@ test("the filled status pill: a capital first letter, BANGER in capitals, 13 px 
 test("the status column shows a filled pill with the status's icon, and rows are 52 px", () => {
   const source = readFileSync(new URL("../src/components/TrackTable.tsx", import.meta.url), "utf8");
   expect(source).toContain("<StatusBadge status={t.personal_status} solid />");
-  expect(source).toContain("const rowHeight = compact ? 40 : 52;");
+  expect(source).toContain("const rowHeight = compact ? 40 : tableRowHeight(rowSizeOf(rowPref), fontSize);");   // 52 px at the normal sizes (tests/tableSize.test.tsx)
   const badge = readFileSync(new URL("../src/components/ui/StatusBadge.tsx", import.meta.url), "utf8");
   expect(badge).toContain('const SOLID: Partial<Record<ChipTone, string>> = { cyan: "bg-cm-cyan", blue: "bg-cm-blue", chartreuse: "bg-cm-chartreuse", rose: "bg-cm-rose", muted: "bg-cm-muted" };');
   expect(badge).toContain("const Icon = STATUS_LOOK[status as keyof typeof STATUS_LOOK]?.icon;");
@@ -281,23 +260,34 @@ test("the role cell is Set Builder's outlined chip with its icon, right after th
   expect(sets).toContain("<StatusBadge status={row.profile?.personal_status} solid />");
 });
 
-test("«Κυματομορφή»: a row with a stored strip draws it in its own cell, only while the column is shown", async () => {
+test("«Κυματομορφή»: a row with a stored strip draws it in its own cell, shown by default and gone when hidden", async () => {
   const { api } = await import("../src/lib/api");
   const { clearWaveStrips, requestWaveStrips } = await import("../src/lib/waveStripStore");
+  const { clearStructureCache, requestStructureSummaries } = await import("../src/lib/trackStructureStore");
   const strips = spyOn(api, "getWaveformStrips").mockImplementation(async (ids: number[]) =>
     Object.fromEntries(ids.map(id => [String(id), { duration: 90, strip: btoa(String.fromCharCode(200, 7, 100, 95)) }])));
+  // The cell draws once both the strip and the structure are known (here: the track has none).
+  const structures = spyOn(api, "getTrackStructures").mockImplementation(async () => ({}));
   try {
     requestWaveStrips([fixture.id]);
+    requestStructureSummaries([fixture.id]);
     await new Promise(resolve => setTimeout(resolve, 120));
-    const hidden = render({ compact: false, play: false, add: false });
+    const hidden = render({ compact: false, play: false, add: false, visibility: { wave: false } });
     expect(hidden).not.toContain("data-wave-cell");
     virtualizerSpy?.mockRestore(); storageSpy?.mockRestore();
-    const shown = render({ compact: false, play: false, add: false, visibility: { wave: true } });
+    const shown = render({ compact: false, play: false, add: false });
     expect(shown).toContain("data-wave-cell");
     expect(shown).toContain('aria-label="Κυματομορφή, 1:30"');
     expect(shown).toContain("Κυματομορφή");   // the head
+    // The hairline after «Track» stands on the track's own head and cell; the status no longer carries one.
+    expect(shown).toContain('class="px-3 micro-caption text-cm-faint relative h-full min-w-0 flex items-center justify-start text-left border-r border-cm-contrast/8"');
+    expect(shown).toContain('class="flex min-w-0 items-center gap-2.5 px-3 border-r border-cm-contrast/8"');
+    expect(shown).toContain('<div role="cell" class="flex h-full min-w-0 items-center justify-center px-1.5"><');
+    expect(shown).not.toContain('items-center justify-center px-1.5 border-l');
   } finally {
     strips.mockRestore();
+    structures.mockRestore();
     clearWaveStrips();
+    clearStructureCache();
   }
 });

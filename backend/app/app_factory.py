@@ -104,7 +104,23 @@ async def lifespan(app: FastAPI):
             recover_orphan_jobs(session)
         from .services import names_store
         names_store.request_run("launch")  # «Καθαρά ονόματα»: only while its switch is on; near free when nothing changed
+        # Registered last, so it runs first on exit (LIFO): an open set recording's file is finished before the
+        # runtime profile ends and before either lease is released. Within ~2.5 s (bootstrap gives the shutdown 6 s).
+        stack.callback(_close_recording)
         yield
+
+
+def _close_recording() -> None:
+    try:
+        from .services import recorder
+        recorder.shutdown()
+    except Exception as error:  # never stop the rest of the shutdown
+        print(f"CrateMind: the open recording was not closed cleanly: {error!r}", file=sys.stderr, flush=True)
+
+
+# POST routes that touch neither the catalog nor any file: not dataset operations, so they never hold maintenance
+# back and are never answered dataset_busy. «Έξοδος OSC» posts once a second (api/osc_out.py).
+NO_DATASET_WRITES = frozenset({"/api/osc-out"})
 
 
 class RuntimeBoundary:
@@ -120,7 +136,7 @@ class RuntimeBoundary:
 
         path = scope.get("path", "")
         exchange = path.startswith(("/api/exchange/", "/api/desktop/"))
-        mutation = scope.get("method") not in {"GET", "HEAD", "OPTIONS"}
+        mutation = scope.get("method") not in {"GET", "HEAD", "OPTIONS"} and path not in NO_DATASET_WRITES
         mutation |= path == "/api/scan/status" or path.startswith("/api/identity/")
         with runtime_profile(self.profile), ExitStack() as stack:
             try:
@@ -177,12 +193,12 @@ def _build_app(profile: RuntimeProfile) -> FastAPI:
     with runtime_profile(profile):
         from .config import get_settings
         from .api import (artists, backups, deck_rescue, djay, duplicates, export, export_folder, facets, gig_prep, history,
-                          identity, library_removal, music_mirror, now_playing,
+                          identity, library_removal, milkdrop, music_mirror, now_playing, osc_out,
                           llm_settings, names_decisions, names_status, recordings, replace_list, scan, searches,
                           set_plan, set_reorder, set_transitions, sets, sound_families, tags, taste_conversions,
                           tracks, traktor)
 
-        app = FastAPI(title="CrateMind", version="1.0.0-rc.3", lifespan=lifespan)
+        app = FastAPI(title="CrateMind", version="1.0.0-rc.4", lifespan=lifespan)
         app.state.runtime_profile = profile
         from .runtime_errors import WebWorkflowRequired
 
@@ -207,7 +223,7 @@ def _build_app(profile: RuntimeProfile) -> FastAPI:
                        export, artists,
                        identity, djay, history, recordings, deck_rescue, llm_settings, names_status, names_decisions,
                        taste_conversions, library_removal, backups, traktor, export_folder, replace_list,
-                       sound_families, gig_prep, now_playing, music_mirror):
+                       sound_families, gig_prep, now_playing, music_mirror, osc_out, milkdrop):
             if profile is RuntimeProfile.DESKTOP_CORE:
                 from fastapi import APIRouter
                 router = APIRouter()

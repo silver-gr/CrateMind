@@ -1,12 +1,14 @@
 // What follows a removal from the library outside the pages (they follow TRACKS_REMOVED themselves): the per-track
 // stores forget the removed ids, and a running set mix is told about the rows its set lost.
 import { forgetArtwork } from "../components/ui/Artwork";
+import { forgetAnalyzeOnLoad } from "./analyzeOnLoad";
 import { api } from "./api";
 import { forgetBeatGrids } from "./beatGrid";
-import { afterSetMutation } from "./mix/mixStart";
+import { afterSetMutation, dropFromListMix } from "./mix/mixStart";
 import { getMixSession } from "./mix/mixSession";
 import { forgetNextUp } from "./nextUp";
 import { forgetPrepTracks } from "./prepQueue";
+import { forgetCueBatchTracks } from "./cueBatch";
 import { forgetTrackCues } from "./trackCues";
 import { forgetDownbeats } from "./trackDownbeat";
 import { forgetStructures } from "./trackStructureStore";
@@ -22,9 +24,12 @@ export function forgetRemovedTracks(trackIds: readonly number[]): void {
   forgetStructures(trackIds);
   forgetWaveStrips(trackIds);
   forgetGridMeasured(trackIds);
+  forgetAnalyzeOnLoad(trackIds);
   forgetArtwork(trackIds);
   forgetNextUp(trackIds);
+  dropFromListMix(trackIds);
   forgetPrepTracks(trackIds);
+  forgetCueBatchTracks(trackIds);
 }
 
 /** A set mix runs from its own queue, whatever page is open: when its set lost rows, the set is read again and the mix

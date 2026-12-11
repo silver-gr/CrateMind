@@ -19,9 +19,10 @@
   --about-floor: 13rem;
   position: fixed;
   z-index: 50;
-  left: 50%;
-  top: calc(50% + var(--cm-titlebar-height) / 2);
-  translate: -50% -50%;
+  /* Whole pixels, as ui/dialog.tsx: a half one draws the text soft in WebKit. */
+  left: round(50%, 1px);
+  top: round(50% + var(--cm-titlebar-height) / 2, 1px);
+  translate: round(-50%, 1px) round(-50%, 1px);
   display: flex;
   flex-direction: column;
   width: min(46rem, calc(100vw - 2rem));

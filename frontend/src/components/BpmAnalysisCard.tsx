@@ -206,7 +206,7 @@ export function BpmAnalysisCard({ job, busy, canAnalyze, onRunAnalyze }: Props) 
               ) : (
                 <AudioWaveform className="h-3.5 w-3.5" />
               )}
-              {running ? `${progress}%` : "Ανάλυση BPM + Key"}
+              {running ? `${progress}%` : "Ανάλυση"}
             </Button>
           </div>
         </div>

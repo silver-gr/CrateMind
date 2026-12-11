@@ -104,6 +104,7 @@ export function SettingToggle({
   disabled,
   ariaLabel,
   className,
+  centered = false,
 }: {
   label: ReactNode;
   help?: ReactNode;
@@ -112,15 +113,17 @@ export function SettingToggle({
   disabled?: boolean;
   ariaLabel?: string;
   className?: string;
+  /** The switch centred on the label and help together, not on the label's line (a row standing alone, as a window's foot). */
+  centered?: boolean;
 }) {
   const id = useId();
   const padding = useRowPadding();
   return (
-    <div data-setting-row className={cn("flex min-w-0 items-start gap-2.5 px-4", padding, className)}>
+    <div data-setting-row className={cn("flex min-w-0 gap-2.5 px-4", centered ? "items-center" : "items-start", padding, className)}>
       <Switch
         id={id}
         size="sm"
-        className="mt-[3px]"
+        className={centered ? undefined : "mt-[3px]"}
         checked={checked}
         disabled={disabled}
         onCheckedChange={onCheckedChange}

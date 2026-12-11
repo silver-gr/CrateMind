@@ -20,22 +20,36 @@ import { SmartChip } from "./ui/SmartChip";
 import { StatusBadge } from "./ui/StatusBadge";
 import { SubstylePill } from "./ui/SubstylePill";
 import { Tip } from "./ui/tooltip";
+import { Button } from "@/components/ui/button";
 
 const DECK_BUTTON: Record<DeckId, string> = {
   A: "bg-cm-deck-a/12 text-cm-deck-a hover:bg-cm-deck-a/25",
   B: "bg-cm-deck-b/12 text-cm-deck-b hover:bg-cm-deck-b/25",
 };
 
+/** «Ταξινόμηση της λίστας»: the drawer's button that orders the Library by the shown track's sound. */
+export function SimilarSortButton({ pressed, onClick }: { pressed: boolean; onClick: () => void }) {
+  return (
+    <Button type="button" size="xs" variant={pressed ? "soft" : "outline"} aria-pressed={pressed} onClick={onClick} className="mt-2">
+      Ταξινόμηση της λίστας
+    </Button>
+  );
+}
+
 /**
  * «Παρόμοιος ήχος» (the Library drawer): the tracks whose sound (timbre and groove) is nearest to the selected
  * track's, from `GET /tracks/{id}/similar`. A row's title opens that track in the Library (and so the list follows
  * it); «A» / «B» load it paused on a deck and play auditions it, as the track card's buttons do.
  */
-export default function SimilarSoundPanel({ seed, onOpen, onDeck, onPlay }: {
+export default function SimilarSoundPanel({ seed, onOpen, onDeck, onPlay, onSortList, sortedBy }: {
   seed: Track | null;
   onOpen: (trackId: number) => void;
   onDeck: (deck: DeckId, trackId: number) => void;
   onPlay: (trackId: number) => void;
+  /** «Ταξινόμηση της λίστας»: order the Library by this track's sound (a second press clears; the Library's handler). */
+  onSortList?: (track: Track) => void;
+  /** The track the Library's list is ordered by, when it is ordered by a track's sound. */
+  sortedBy?: number | null;
 }) {
   const [result, setResult] = useState<SimilarSoundResult | null>(null);
   const [failed, setFailed] = useState(false);
@@ -91,6 +105,7 @@ export default function SimilarSoundPanel({ seed, onOpen, onDeck, onPlay }: {
           {seedTitle}
         </p>
         <p className="truncate text-xs text-cm-muted">{shown.artist || "—"}</p>
+        {onSortList && current?.measured && <SimilarSortButton pressed={sortedBy === seedId} onClick={() => onSortList(shown)} />}
       </div>
       {failed ? (
         <EmptyState icon={Ear} title="Δεν ήταν δυνατή η σύγκριση">Δοκίμασε ξανά σε λίγο.</EmptyState>

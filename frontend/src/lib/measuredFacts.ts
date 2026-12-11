@@ -87,8 +87,8 @@ export const GATE_HINT: Record<MixGate, string> = {
   structure: "Δεν υπάρχει σίγουρη δομή: το μπάσο δεν ξεχωρίζει καθαρά σε μέρη, ή δεν υπάρχει grid του CrateMind με σιγουριά για να μετρηθεί.",
 };
 export const UNKNOWN_HINT: Record<UnknownReason, string> = {
-  unmeasured: "Το κομμάτι δεν έχει αναλυθεί ακόμα. Τρέξε «BPM + Key · μόνο νέα» στις Ρυθμίσεις.",
-  unscored: "Το grid μετρήθηκε πριν το CrateMind αρχίσει να ελέγχει ποιο beat είναι το 1 του bar. Όρισε το downbeat, ή τρέξε «BPM + Key · μόνο νέα» στις Ρυθμίσεις.",
+  unmeasured: "Το κομμάτι δεν έχει αναλυθεί ακόμα. Τρέξε «Ανάλυση · μόνο νέα» στις Ρυθμίσεις.",
+  unscored: "Το grid μετρήθηκε πριν το CrateMind αρχίσει να ελέγχει ποιο beat είναι το 1 του bar. Όρισε το downbeat, ή τρέξε «Ανάλυση · μόνο νέα» στις Ρυθμίσεις.",
   failed: "Τα μετρημένα στοιχεία του κομματιού δεν διαβάστηκαν.",
 };
 export const BREAK_UNSURE_HINT = "Χωρίς σίγουρη δομή το CrateMind δεν ξέρει τα breaks.";
@@ -97,12 +97,13 @@ export const BREAK_NONE_HINT = "Η μετρημένη δομή δεν δείχν
 export const BREAK_HINT = "Μετρημένο από το μπάσο, γι' αυτό «≈»: ένα break που κρατά το μπάσο δεν φαίνεται, και η μέθοδος δεν έχει μετρημένη ακρίβεια.";
 
 /** One shown line of a fact: ready, something missing, or unknown. `mono`: a number. */
-export type FactLine = { text: string; hint: string; tone: "ok" | "missing" | "unknown"; mono?: boolean };
+/** `good` marks the one line that says all is well («Έτοιμο για mix»): the track card draws it green with a check. */
+export type FactLine = { text: string; hint: string; tone: "ok" | "missing" | "unknown"; mono?: boolean; good?: true };
 
 /** The «Mix» row's lines; null while loading (the cell stays empty). */
 export function readinessLines(readiness: MixReadiness): FactLine[] | null {
   if (readiness.state === "loading") return null;
-  if (readiness.state === "ready") return [{ text: MIX_READY_TEXT, hint: MIX_READY_HINT, tone: "ok" }];
+  if (readiness.state === "ready") return [{ text: MIX_READY_TEXT, hint: MIX_READY_HINT, tone: "ok", good: true }];
   if (readiness.state === "unknown") return [{ text: UNKNOWN_TEXT, hint: UNKNOWN_HINT[readiness.reason], tone: "unknown" }];
   return readiness.gates.map(gate => ({ text: GATE_TEXT[gate], hint: GATE_HINT[gate], tone: "missing" as const }));
 }

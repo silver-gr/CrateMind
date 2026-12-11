@@ -47,8 +47,8 @@ export function LibraryExchangeSettings({ desktop }: { desktop: boolean }) {
     setBusy(true); setError("");
     try {
       await preferenceStorage.flush();
+      await api.commitExchange(preview, preview.conflict ? "replace" : "import"); // refused while a set records: the decks must then play on
       stopMediaPlayback(); clear();
-      await api.commitExchange(preview, preview.conflict ? "replace" : "import");
       setApplying(true);
     } catch (reason) {
       setError((reason as Error).message);

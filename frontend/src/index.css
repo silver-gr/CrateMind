@@ -212,8 +212,11 @@
      on 2026-12-01, the dark set's lit bands stood out less than an empty band on a light panel (1.2 to 2.5 to 1). */
   --cm-meter-ramp1: 0.85 0.17;
   --cm-meter-ramp2: 0.70 0.19;
-  /* A sub-genre glyph's lightness and chroma (lib/substyleIcons.tsx gives each sub-genre its hue). */
+  /* A sub-genre glyph's lightness and chroma (lib/substyleIcons.tsx gives each sub-genre its hue); the transition
+     editor's preset chips take it too (PRESET_HUE in components/transitions/TransitionPresets.tsx). */
   --cm-substyle-ink: 0.80 0.15;
+  /* Every other preset hue (by hue order) 0.06 darker, so neighbouring hues 18° apart still read apart. */
+  --cm-preset-ink-alt: 0.74 0.15;
   --cm-heat-l0: 0.34;
   --cm-heat-l1: 0.22;
   --cm-heat-a0: 0.18;
@@ -337,6 +340,7 @@
   --cm-meter-ramp1: 0.60 0.15;
   --cm-meter-ramp2: 0.50 0.19;
   --cm-substyle-ink: 0.52 0.16;
+  --cm-preset-ink-alt: 0.58 0.16;
   --cm-heat-l0: 0.95;
   --cm-heat-l1: -0.25;
   --cm-heat-a0: 1;
@@ -961,6 +965,14 @@ body {
   from { opacity: 0; }
 }
 .cm-rail-in { animation: cm-rail-in var(--cm-dur-fast) var(--ease-out) both; }
+/* Set Builder (SetTimeline.tsx): a pair row whose two tracks changed after a chevron move fades and slides in while the
+   rows move (the move is 200 ms on the same curve). Off under reduced motion, OS or in-app. */
+@keyframes cm-pair-in {
+  from { opacity: 0; transform: translateY(-4px); }
+}
+.cm-pair-in { animation: cm-pair-in 200ms var(--ease-out) both; }
+@media (prefers-reduced-motion: reduce) { .cm-pair-in { animation: none; } }
+:root[data-reduce-motion] .cm-pair-in { animation: none; }
 /* «Οπτικά» (components/visuals/VisualsMode.tsx): a new track's name rises in, stays, and fades over the last 18% of its
    5 s (TRACK_NAME_MS); under reduced motion it simply shows and goes. While the mode is open, nothing of the app shows over
    it: the toasts wait hidden (they are the app's, not the screen's). */
@@ -976,6 +988,23 @@ body {
 :root[data-visuals] [data-sonner-toaster] { display: none !important; }
 /* Windows' own caption buttons stand over everything (WindowControls.tsx) and cannot be pressed under the mode. */
 :root[data-visuals] [data-window-controls] { display: none !important; }
+
+/* «Τι νέο στην 1.0» (components/TourBubble.tsx): the message, and the ring round the control it points at, which lies over
+   the page so that nothing clips it. Both pulse three times when they appear, then rest. */
+.cm-tour-ring { border-radius: 10px; box-shadow: 0 0 0 2px var(--cm-cyan), 0 0 22px 3px oklch(from var(--cm-cyan) l c h / 0.45); }
+.cm-tour-pop { border-color: oklch(from var(--cm-cyan) l c h / 0.65); }
+.cm-tour-ring::after, .cm-tour-pop::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  outline: 2px solid var(--cm-cyan); opacity: 0; animation: cm-tour-pulse 1100ms var(--ease-out) 180ms 3;
+}
+@keyframes cm-tour-pulse { from { opacity: 0.9; outline-offset: 0; } to { opacity: 0; outline-offset: 16px; } }
+@keyframes cm-tour-pop { from { scale: 0.94; } }
+.cm-tour-pop { animation: cm-tour-pop 260ms var(--ease-out); }
+@media (prefers-reduced-motion: reduce) { .cm-tour-pop, .cm-tour-pop::after, .cm-tour-ring::after { animation: none; } }
+:root[data-reduce-motion] .cm-tour-pop, :root[data-reduce-motion] .cm-tour-pop::after, :root[data-reduce-motion] .cm-tour-ring::after { animation: none; }
+/* The table's head tools show only while the header row is hovered: lit, they show. */
+[data-head-tools][data-tour-on] [data-head-tool] { opacity: 1; }
+:root[data-visuals] :is([data-tour-bubble], [data-tour-spotlight]) { display: none !important; }
 
 /* ── Reduced motion: kill all the pure-CSS motion + shadcn/Radix overlay anims ── */
 @media (prefers-reduced-motion: reduce) {

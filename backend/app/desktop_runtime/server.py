@@ -12,6 +12,11 @@ from .config import patch_config, read_config, restart_needed, view
 from .preferences import read_preferences, patch_preferences
 
 
+# Served by type, never by the system's guess: Windows' registry can map `.js` to text/plain, and the projectM
+# engine needs `application/wasm` for `instantiateStreaming` and a JavaScript type for its worker.
+ASSET_MEDIA_TYPES = {".wasm": "application/wasm", ".js": "text/javascript", ".mjs": "text/javascript"}
+
+
 def create_desktop_app(init: dict, paths, protocol, lease, port: int):
     from ..app_factory import create_app
     from ..runtime_profile import RuntimeProfile
@@ -44,6 +49,9 @@ def create_desktop_app(init: dict, paths, protocol, lease, port: int):
 
     @app.patch("/api/desktop/config")
     def update_config(tasks: BackgroundTasks, patch: dict = Body(...)):
+        from ..api.backups import work_a_restart_cuts  # never before create_app: it opens the database module
+        if restart_needed(patch) and (reason := work_a_restart_cuts()):
+            raise HTTPException(409, reason)
         try:
             value = patch_config(paths.app_data, patch)
         except (ValueError, OSError, RuntimeError) as exc:
@@ -65,7 +73,7 @@ def create_desktop_app(init: dict, paths, protocol, lease, port: int):
         if not candidate.is_relative_to(root):
             raise HTTPException(404, "Δεν βρέθηκε")
         if candidate.is_file() and candidate.name != "index.html":
-            return FileResponse(candidate)
+            return FileResponse(candidate, media_type=ASSET_MEDIA_TYPES.get(candidate.suffix.lower()))
         if "." in asset_path.rsplit("/", 1)[-1] and not asset_path.endswith("index.html"):
             raise HTTPException(404, "Δεν βρέθηκε")
         index = root / "index.html"

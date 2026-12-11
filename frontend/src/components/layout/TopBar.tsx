@@ -23,7 +23,7 @@ import { BackgroundSettingsButton, LoudnessBarButton, barIcon } from "./Appearan
 import { isMacPlatform, openSettings } from "../../lib/settingsWindow";
 import { hasOpenSurface } from "../../lib/keyboardGuard";
 import { visualsOpen } from "../../lib/visuals";
-import { RIGHT_PANEL_KEY, isRightPanelShortcut, pagePanelsSnapshot, panelToggleLabel, togglePagePanel, usePagePanels, type PanelSide } from "../../lib/pagePanels";
+import { RIGHT_PANEL_KEY, SPLIT_KEY, isRightPanelShortcut, isSplitShortcut, pagePanelsSnapshot, panelToggleLabel, togglePagePanel, usePagePanels, type PanelSide } from "../../lib/pagePanels";
 import { navBarShortcutText, navBarToggleLabel, toggleNavBar, useNavBarHidden } from "../../lib/navBarState";
 import EchoText from "../ui/EchoText";
 import { PanelToggle } from "../ui/PanelToggle";
@@ -60,8 +60,8 @@ export function analysisState(job: Pick<Job, "kind" | "status" | "processed" | "
 /** The chip's visible text after «Ανάλυση», and its tooltip. */
 export function analysisChipText({ percent, waiting, left }: AnalysisState): { value: string; label: string } {
   return waiting
-    ? { value: `${percent}% · παύση`, label: `Η ανάλυση BPM και key περιμένει όσο παίζουν τα decks (${percent}%). Συνεχίζει μόλις σταματήσουν. Άνοιγμα της ανάλυσης στις Ρυθμίσεις` }
-    : { value: `${percent}%`, label: `Ανάλυση BPM και key σε εξέλιξη: ${percent}%${left ? `, ${left}` : ""}. Άνοιγμα της ανάλυσης στις Ρυθμίσεις` };
+    ? { value: `${percent}% · παύση`, label: `Η ανάλυση περιμένει όσο παίζουν τα decks (${percent}%). Συνεχίζει μόλις σταματήσουν. Άνοιγμα της ανάλυσης στις Ρυθμίσεις` }
+    : { value: `${percent}%`, label: `Ανάλυση σε εξέλιξη: ${percent}%${left ? `, ${left}` : ""}. Άνοιγμα της ανάλυσης στις Ρυθμίσεις` };
 }
 
 /**
@@ -204,16 +204,17 @@ export const UPDATE_CHIP_GONE = "@max-[745px]/topbar:hidden";
  * while a set records) and the bar's right end, never by fixed widths. They give way in this order: the clock (information,
  * not a control), then «Επιλογή φόντου», then the theme. The nav bar's button never goes, and neither does the page's right
  * panel button; on Windows that one moves to the left buttons when even it would reach REC (a press there would arm REC's
- * stop), and stays on the right while it fits. The widths are the bar's own: 30 px icon buttons, 7.5 px gaps, the clock's
+ * stop), and stays on the right while it fits. The widths are the bar's own: 28 px icon buttons (30 until 2026-12-10), 7.5 px gaps, the clock's
  * text and its 5 px margin. `room` is the right end less REC's right edge and the 12 px the bar keeps between groups.
  */
-export const RIGHT_GROUP = { icon: 30, gap: 7.5, clockMargin: 5, clearance: 12 } as const;
-export type RightGroupInput = { room: number; panel: boolean; nav: boolean; clock: number; windows: boolean };
+export const RIGHT_GROUP = { icon: 28, gap: 7.5, clockMargin: 5, clearance: 12 } as const;
+/** `split`: the Library's «Ενεργό set δίπλα στα Αρχεία» button, which stands right before the right panel's and moves with it. */
+export type RightGroupInput = { room: number; panel: boolean; nav: boolean; clock: number; windows: boolean; split?: boolean };
 export type RightGroup = { panelRight: boolean; background: boolean; theme: boolean; clock: boolean };
 export const RIGHT_GROUP_ALL: RightGroup = { panelRight: true, background: true, theme: true, clock: true };
 
-export function rightGroupWidth(group: RightGroup, { panel, nav, clock }: Omit<RightGroupInput, "room" | "windows">): number {
-  const widths = [panel && group.panelRight && RIGHT_GROUP.icon, group.background && RIGHT_GROUP.icon, group.theme && RIGHT_GROUP.icon,
+export function rightGroupWidth(group: RightGroup, { panel, nav, clock, split }: Omit<RightGroupInput, "room" | "windows">): number {
+  const widths = [split && group.panelRight && RIGHT_GROUP.icon, panel && group.panelRight && RIGHT_GROUP.icon, group.background && RIGHT_GROUP.icon, group.theme && RIGHT_GROUP.icon,
     group.clock && clock + RIGHT_GROUP.clockMargin, nav && RIGHT_GROUP.icon].filter((w): w is number => typeof w === "number");
   return widths.reduce((sum, w) => sum + w, 0) + Math.max(0, widths.length - 1) * RIGHT_GROUP.gap;
 }
@@ -225,7 +226,7 @@ export function rightGroup(input: RightGroupInput): RightGroup {
     { ...RIGHT_GROUP_ALL, clock: false, background: false },
     { panelRight: true, clock: false, background: false, theme: false },
   ];
-  if (input.windows && input.panel) steps.push({ panelRight: false, clock: false, background: false, theme: false });
+  if (input.windows && (input.panel || input.split)) steps.push({ panelRight: false, clock: false, background: false, theme: false });
   return steps.find(step => rightGroupWidth(step, input) <= input.room) ?? steps[steps.length - 1];
 }
 
@@ -240,7 +241,7 @@ export function rightGroup(input: RightGroupInput): RightGroup {
  */
 function useRightGroup(content: RefObject<HTMLDivElement | null>, centre: RefObject<HTMLDivElement | null>,
   rec: RefObject<HTMLDivElement | null>, clockEl: RefObject<HTMLSpanElement | null>,
-  { panel, nav, windows }: { panel: boolean; nav: boolean; windows: boolean }): RightGroup {
+  { panel, nav, windows, split }: { panel: boolean; nav: boolean; windows: boolean; split: boolean }): RightGroup {
   const [group, setGroup] = useState<RightGroup>(RIGHT_GROUP_ALL);
   const clockWidth = useRef(0);
   const measure = useRef(() => {});
@@ -252,7 +253,8 @@ function useRightGroup(content: RefObject<HTMLDivElement | null>, centre: RefObj
     let room = end - recBox.getBoundingClientRect().right - RIGHT_GROUP.clearance;
     const inRow = centre.current?.parentElement && getComputedStyle(centre.current.parentElement).position === "static";
     if (inRow && windows && panel && !group.panelRight) room += RIGHT_GROUP.icon + RIGHT_GROUP.gap;
-    const next = rightGroup({ room, clock: clockWidth.current, panel, nav, windows });
+    if (inRow && windows && split && !group.panelRight) room += RIGHT_GROUP.icon + RIGHT_GROUP.gap;
+    const next = rightGroup({ room, clock: clockWidth.current, panel, nav, windows, split });
     setGroup(now => (now.panelRight === next.panelRight && now.background === next.background && now.theme === next.theme && now.clock === next.clock ? now : next));
   };
   useLayoutEffect(() => { measure.current(); });
@@ -372,7 +374,7 @@ function PagePanelBarToggle({ side, className }: { side: PanelSide; className?: 
   const panel = usePagePanels()[side];
   if (!panel) return null;
   return <PanelToggle side={side} icon={panel.icon} title={panel.title} label={panelToggleLabel(panel.name, panel.shown)} pressed={panel.shown}
-    shortcut={side === "right" ? RIGHT_PANEL_KEY : undefined}
+    shortcut={side === "right" ? RIGHT_PANEL_KEY : side === "split" ? SPLIT_KEY : undefined}
     onToggle={() => togglePagePanel(side)} className={cn("pointer-events-auto", className)} />;
 }
 
@@ -395,6 +397,23 @@ function useRightPanelShortcut() {
 }
 
 /**
+ * Cmd+\ (Mac) / Ctrl+\ shows and hides the active set beside the Library's table, in text fields too: only on a page that
+ * registered the split (the Library), never while a dialog or menu is open, as Cmd+. is.
+ */
+function useSplitShortcut() {
+  useEffect(() => {
+    const mac = isMacPlatform();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || !isSplitShortcut(event, mac) || hasOpenSurface() || visualsOpen() || !pagePanelsSnapshot().split) return;
+      event.preventDefault();
+      togglePagePanel("split");
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
+}
+
+/**
  * The top bar, in every host: a layer drawn over the 40 px title strip, which stays bare, drag-only and hidden from assistive
  * tech. The layer ignores the pointer except on its buttons, so every empty stretch still drags the window and a double-click
  * still zooms it. Left: the nav bar's show/hide button and, on a page with a left panel, that panel's; then the wordmark (or
@@ -408,6 +427,7 @@ function useRightPanelShortcut() {
  */
 export default function TopBar() {
   useRightPanelShortcut();
+  useSplitShortcut();
   const host = useMarker();
   // WebKit keeps a size container's queries as they were when only the container's own padding changes, until the
   // window is resized (measured in a bare WKWebView on 2026-12-07). The corner padding changes alone when the Mac app
@@ -439,8 +459,10 @@ export default function TopBar() {
   const centre = useRef<HTMLDivElement>(null);
   const rec = useRef<HTMLDivElement>(null);
   const clockEl = useRef<HTMLSpanElement>(null);
-  const rightPanel = Boolean(usePagePanels().right);
-  const right = useRightGroup(content, centre, rec, clockEl, { panel: rightPanel, nav: navRight, windows });
+  const pagePanels = usePagePanels();
+  const rightPanel = Boolean(pagePanels.right);
+  const splitPanel = Boolean(pagePanels.split);
+  const right = useRightGroup(content, centre, rec, clockEl, { panel: rightPanel, nav: navRight, windows, split: splitPanel });
   return (
     <div data-top-bar className="pointer-events-none fixed inset-x-0 top-0 z-50 h-[var(--cm-titlebar-height)] select-none">
       {/* The bar's content is laid out at its real size: 1.25 times the old 32 px strip's, through Tailwind's spacing unit
@@ -453,6 +475,7 @@ export default function TopBar() {
         <PagePanelBarToggle side="left" />
         {/* Windows, when the right panel's button would reach REC on the right (between the 150 px caption corner and the
             centre; a press there would arm REC's stop): it stands here instead (`rightGroup`). */}
+        {windows && !right.panelRight && <PagePanelBarToggle side="split" />}
         {windows && !right.panelRight && <PagePanelBarToggle side="right" />}
         {/* The wordmark, after the panel buttons, which stand beside the Mac's traffic lights (the owner, 2026-12-04: the
             wordmark first, between the lights and the buttons, "does not look good"): the app's name in Geist on the brand's cyan-to-violet, with a glint that crosses it
@@ -515,6 +538,7 @@ export default function TopBar() {
             `useRightGroup`; when they do not, the clock goes first, then the background, then the theme. Settings and the
             palette keep the background and the theme. */}
         <div className="ml-auto flex items-center gap-1.5">
+          {right.panelRight && <PagePanelBarToggle side="split" />}
           {right.panelRight && <PagePanelBarToggle side="right" />}
           <BackgroundSettingsButton className={right.background ? undefined : "hidden"} />
           <ThemeToggle tooltipSide="bottom" className={cn(barIcon, !right.theme && "hidden")} />

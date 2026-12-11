@@ -109,7 +109,7 @@ test("a tile shows the name, counts, traits, the mix and the tracks nearest its 
 
 test("the view says why there are no families, and the chip shows only a track's own", () => {
   const base: SoundFamiliesResult = { method: "families-v1", measured: 0, assigned: 0, min_tracks: 50, families: [] };
-  expect(familiesNotice(base)!.body).toContain("«BPM + Key · μόνο νέα»");
+  expect(familiesNotice(base)!.body).toContain("«Ανάλυση · μόνο νέα»");
   expect(familiesNotice({ ...base, measured: 20 })!.body).toContain("τουλάχιστον 50");
   expect(familiesNotice({ ...base, measured: 400 })!.title).toBe("Οι οικογένειες δεν έχουν φτιαχτεί ακόμη");
   const data = { ...base, measured: 60, assigned: 60, families: [family()] };

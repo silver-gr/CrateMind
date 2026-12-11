@@ -23,6 +23,7 @@ export {
   IconArchive as Archive,
   IconSettings as SettingsIcon,
   IconSearch as Search,
+  IconTextSize as TextSize,
   IconMessageQuestion as MessageQuestion,
   IconPlayerPlay as Play,
   IconPlayerPause as Pause,
@@ -149,11 +150,15 @@ export {
   IconSelector as ChevronsUpDown,
   IconAppWindow as AppWindow,
   IconSpiral as Spiral,
+  IconBulb as Lightbulb,
+  IconZoomIn as ZoomIn,
+  IconZoomOut as ZoomOut,
+  IconZoomReset as ZoomReset,
 } from "@tabler/icons-react";
 /** The type of an icon component from this module (and of our own in lib/panelIcons.tsx). */
 export type AppIcon = typeof import("@tabler/icons-react").IconX;
 export type { IconProps as AppIconProps } from "@tabler/icons-react";
 // Our own two (lib/panelIcons.tsx), under the names the pack used.
-export { DjController, PanelLeft, PanelRight } from "./panelIcons";
+export { DjController, PanelLeft, PanelRight, PsySun, SplitView, SystemTheme } from "./panelIcons";
 // One glyph per sub-genre (lib/substyleIcons.tsx).
 export { SUBSTYLE_HUE, SUBSTYLE_ICON, substyleColor } from "./substyleIcons";

@@ -34,9 +34,7 @@ def _no_job_left():
     yield
     set_video.stop()
     set_video._job = None
-    if recorder._session is not None:
-        recorder._finish(recorder._session)
-        recorder._session = None
+    recorder.shutdown()
 
 
 # --- chapters (pure) -------------------------------------------------------------------------------------------------
@@ -251,15 +249,21 @@ def test_the_read_routes_never_make_the_folder(client, tmp_path):
     assert not (tmp_path / "out").exists()
 
 
-def test_a_take_never_reuses_a_name_an_earlier_take_of_the_minute_had(tmp_path):
-    """Take 1 became AAC (its WAV is gone, its .m4a and start file stay): take 2 gets the next name, never take 1's."""
+def _at_minute(monkeypatch, text: str) -> None:
+    """The recorder names its files by the local minute `text` ("2026-12-04_21-00")."""
+    monkeypatch.setattr(recorder, "_now", lambda: datetime.strptime(text, "%Y-%m-%d_%H-%M"))
+
+
+def test_a_take_never_reuses_a_name_an_earlier_take_of_the_minute_had(tmp_path, monkeypatch):
+    """Take 1 was AAC (its .m4a and start file stay): take 2 gets the next name, never take 1's."""
     folder = tmp_path / "out"
     folder.mkdir()
     first = folder / "CrateMind-recording-2026-12-04_21-00.wav"
     (folder / "CrateMind-recording-2026-12-04_21-00.m4a").write_bytes(b"aac")
     (folder / "CrateMind-recording-2026-12-04_21-00.json").write_text("{}")
     second = folder / "CrateMind-recording-2026-12-04_21-00-2.wav"
-    status = recorder.start(iter([first, second]), 48000)
+    _at_minute(monkeypatch, "2026-12-04_21-00")
+    status = recorder.start(folder, 48000)
     assert status["file"] == second.name and not first.exists()
     assert json.loads(second.with_suffix(".json").read_text())["sample_rate"] == 48000
 
@@ -504,20 +508,20 @@ def test_refused_while_recording_while_busy_and_with_a_bad_image(tmp_path, monke
     with pytest.raises(recorder.RecordingError) as error:
         set_video.start(folder, source.name, b"GIF89a....", "/bin/true", None)
     assert error.value.status == 422
-    recorder.start(iter([folder / "CrateMind-recording-2026-12-03_00-00.wav"]), 48000)
+    _at_minute(monkeypatch, "2026-12-03_00-00")
+    recorder.start(folder, 48000)
     with pytest.raises(recorder.RecordingError) as error:
         set_video.start(folder, source.name, None, "/bin/true", None)
     assert error.value.status == 409 and error.value.detail == set_video.RECORDING
     with pytest.raises(recorder.RecordingError) as error:
         set_video.start(folder, source.name, None, None, None)
     assert error.value.detail == set_video.NO_FFMPEG
-    recorder._finish(recorder._session)
-    recorder._session = None
-    monkeypatch.setattr(recorder, "_converting", 1)
+    recorder.shutdown()
+    monkeypatch.setattr(recorder, "_finishing", 1)
     with pytest.raises(recorder.RecordingError) as error:
         set_video.start(folder, source.name, None, "/bin/true", None)
-    assert error.value.status == 409 and error.value.detail == set_video.CONVERTING
-    monkeypatch.setattr(recorder, "_converting", 0)
+    assert error.value.status == 409 and error.value.detail == set_video.FINISHING
+    monkeypatch.setattr(recorder, "_finishing", 0)
     monkeypatch.setattr(set_video, "_still", lambda job, workdir, path, image, ffmpeg: workdir / "still.png")
     monkeypatch.setattr(set_video, "video_command",
                         lambda ffmpeg, still, src, target, codec, seconds=None: ["/bin/sh", "-c", "exec sleep 30"])
@@ -525,11 +529,7 @@ def test_refused_while_recording_while_busy_and_with_a_bad_image(tmp_path, monke
     with pytest.raises(recorder.RecordingError) as error:
         set_video.start(folder, source.name, None, "/bin/true", None)
     assert error.value.status == 409 and error.value.detail == set_video.BUSY
-    # While its video is made, the recording's WAV is not converted (the conversion would delete it under ffmpeg),
-    # and «Εγκατάσταση τώρα» counts it as work.
-    with pytest.raises(recorder.RecordingError) as error:
-        recorder.convert_to_aac(folder, source.name, 256, "/bin/true", None)
-    assert error.value.status == 409 and source.is_file()
+    # While its video is made, «Εγκατάσταση τώρα» counts it as work.
     from app.desktop_runtime import native_actions
 
     assert native_actions._work_running() is True
@@ -616,7 +616,8 @@ def test_the_waveform_is_not_drawn_while_a_set_records(client, tmp_path, monkeyp
     def no_ffmpeg(*args, **kwargs):
         raise AssertionError("ffmpeg must not run while a set records")
 
-    recorder.start(iter([folder / "CrateMind-recording-2026-12-04_00-00.wav"]), 48000)
+    _at_minute(monkeypatch, "2026-12-04_00-00")
+    recorder.start(folder, 48000)
     monkeypatch.setattr(set_video.subprocess, "Popen", no_ffmpeg)
     response = client.get(f"/api/recordings/files/{source.name}/waveform")
     assert response.status_code == 409 and response.json()["detail"] == set_video.RECORDING

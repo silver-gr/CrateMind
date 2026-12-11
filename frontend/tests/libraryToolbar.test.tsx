@@ -39,7 +39,8 @@ test("the Library's floating row and the bulk bar that follows the selection", (
   expect(library).toContain("useEffect(() => { if (bulkShown) setBulkRequest(n => n + 1); }, [bulkShown]);");
   // Where the nav bar stands at the bottom: 5 px over the dock, centred on the mixer (the page column without one) by a
   // flex zone, never a transform; in the page's root.
-  expect(library).toContain('style={{ width: "calc((var(--cm-mixer-left, var(--cm-solid-left, 0px)) + var(--cm-mixer-w, var(--cm-solid-width, 100vw)) / 2) * 2)", bottom: `calc(var(--cm-player-height, 64px) + 5px + ${NAV_RISE})` }}');
+  // The zone's style (the mixer's centre) is `MIXER_ZONE`; while the active set stands beside the table it centres on the part.
+  expect(library).toContain('const MIXER_ZONE = { width: "calc((var(--cm-mixer-left, var(--cm-solid-left, 0px)) + var(--cm-mixer-w, var(--cm-solid-width, 100vw)) / 2) * 2)", bottom: `calc(var(--cm-player-height, 64px) + 5px + ${NAV_RISE})` };');
   // Over a nav bar pinned at the bottom both stand over the bar's top (55 px over the dock) as they stand over the dock.
   expect(library).toContain('const NAV_RISE = "max(0px, calc(var(--cm-dock-clearance, 0px) - 17px))";');
   expect(library).toContain("style={{ bottom: `calc(12px + ${NAV_RISE})` }}>");
@@ -70,7 +71,7 @@ test("the Library's floating row and the bulk bar that follows the selection", (
   expect(library).toContain("style={bulkShift ? { marginRight: bulkShift * 2 } : undefined}");
   // The filters bar keeps its chips against the right edge, over the buttons; the tools bar has the bars' corner.
   expect(library).toContain("pointer-events-auto flex max-w-full flex-wrap items-center justify-end gap-1.5 rounded-2xl");
-  expect(library).toContain('<div data-tools-bar className="invisible flex h-10 max-w-0 items-center gap-2 overflow-hidden rounded-2xl border');
+  expect(library).toContain('<div data-tools-bar className={cn("invisible flex h-10 max-w-0 items-center gap-2 overflow-hidden rounded-2xl border');
   expect(library).toContain("endRoom={24 + Math.max(40, floatHeight) + (bulkShown ? 40 + searchLift : 0)}");
   // The tools: four controls in a bar that opens beside its button under the pointer, while one of its lists is open,
   // or after a press; closed, they are out of reach.

@@ -1,9 +1,11 @@
-import { ArrowUpDown, Columns3, RotateCcw, X } from "../icons";
+import { ArrowUpDown, Columns3, Ear, RotateCcw, X } from "../icons";
 import { LIBRARY_COLUMNS, columnLabel, type LibraryColumnId } from "../tablePreferences";
 import type { SortKey } from "../trackSort";
 import { SEPARATOR, tidy, type MenuEntry } from "./entries";
 
 type Sort = { key: SortKey; dir: "asc" | "desc" } | null;
+/** One choice of «Ταξινόμηση κατά ήχο». */
+type SoundEntry = { checked: boolean; disabled: boolean; reason?: string; onSelect(): void };
 
 /** A Library column header: the header click's sort, the «Στήλες» choices and the width resets, in one place. */
 export interface ColumnMenuContext {
@@ -14,6 +16,8 @@ export interface ColumnMenuContext {
   setVisible(id: LibraryColumnId, visible: boolean): void;
   resetWidth(id: LibraryColumnId): void;
   resetWidths(): void;
+  /** «Ταξινόμηση κατά ήχο» on the «Track» column's menu; absent, every menu is as without it. */
+  sound?: { playing: SoundEntry; selected: SoundEntry; clear?: () => void };
 }
 
 export function columnMenuEntries(id: LibraryColumnId, ctx: ColumnMenuContext): MenuEntry[] {
@@ -31,6 +35,15 @@ export function columnMenuEntries(id: LibraryColumnId, ctx: ColumnMenuContext): 
         // «Χωρίς ταξινόμηση» is shown for every column but this one's sort; choosing it then leaves another column's sort alone.
         { type: "radio", label: "Χωρίς ταξινόμηση", checked: dir === null, onSelect: () => { if (dir !== null) setSort(null); } },
       ],
+    },
+    id === "track" && ctx.sound && {
+      type: "sub", icon: Ear, label: "Ταξινόμηση κατά ήχο",
+      entries: tidy([
+        { type: "check", label: "Παρόμοιος ήχος με το deck που παίζει", ...ctx.sound.playing },
+        { type: "check", label: "Παρόμοιος ήχος με το επιλεγμένο track", ...ctx.sound.selected },
+        ctx.sound.clear && SEPARATOR,
+        ctx.sound.clear && { type: "item", label: "Κανονική σειρά", onSelect: ctx.sound.clear },
+      ]),
     },
     id !== "track" && { type: "item", icon: X, label: "Απόκρυψη στήλης", onSelect: () => ctx.setVisible(id, false) },
     {
