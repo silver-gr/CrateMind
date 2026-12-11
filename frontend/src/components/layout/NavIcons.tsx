@@ -11,12 +11,13 @@ import { LazyMotion, domMin, m, useAnimationControls, useReducedMotionConfig, ty
  */
 
 type Origin = readonly [box: "fill-box" | "view-box", x: string, y: string];
-type Part = { d: string; v?: Variants; custom?: number; o?: Origin; dash?: number };
+/** `fill`: a filled shape with no stroke (the panel glyphs' bar). */
+type Part = { d: string; v?: Variants; custom?: number; o?: Origin; dash?: number; fill?: boolean };
 type Group = { parts: Shape; v: Variants; o?: Origin };
 export type Shape = ReadonlyArray<Part | Group>;
 
-const at = (x: number, y: number): Origin => ["view-box", `${x}px`, `${y}px`];
-const CENTRE: Origin = ["fill-box", "50%", "50%"];
+export const at = (x: number, y: number): Origin => ["view-box", `${x}px`, `${y}px`];
+export const CENTRE: Origin = ["fill-box", "50%", "50%"];
 
 // Each part's keyframes (AnimateIcons' timings).
 const tile: Variants = {
@@ -184,8 +185,9 @@ const style = (o?: Origin): MotionStyle | undefined => (o ? { transformBox: o[0]
 function draw(shape: Shape): ReactNode[] {
   return shape.map((part, i) => {
     if ("parts" in part) return <m.g key={i} variants={part.v} style={style(part.o)}>{draw(part.parts)}</m.g>;
-    if (!part.v) return <path key={i} d={part.d} />;
-    return <m.path key={i} d={part.d} variants={part.v} custom={part.custom} strokeDasharray={part.dash} style={style(part.o)} />;
+    const paint = part.fill ? { fill: "currentColor", stroke: "none" } : undefined;
+    if (!part.v) return <path key={i} d={part.d} {...paint} />;
+    return <m.path key={i} d={part.d} {...paint} variants={part.v} custom={part.custom} strokeDasharray={part.dash} style={style(part.o)} />;
   });
 }
 

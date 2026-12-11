@@ -1,10 +1,13 @@
 import { useRef, useState } from "react";
-import { AppWindow, ChevronDown, ImageIcon, Spiral, Volume2 } from "../../lib/icons";
+import { AppWindow, ChevronDown, Palette, Search, SettingsIcon, Spiral, Volume2 } from "../../lib/icons";
 import { openVisuals, VISUALS_WINDOW_LABEL, visualsShortcutText } from "../../lib/visuals";
 import { openVisualsWindowOrNotify } from "../../lib/visualsWindow";
-import { isMacPlatform } from "../../lib/settingsWindow";
+import { isMacPlatform, openSettings } from "../../lib/settingsWindow";
+import { useWindowOpen } from "../../lib/openWindows";
 import { Button } from "../ui/button";
 import { Keys } from "../ui/KeyboardHint";
+import { TipWithKey } from "../ui/PanelToggle";
+import { BarIcon, useIconPlay } from "./BarIcons";
 import { usePlayer } from "../../lib/player";
 import { usePref } from "../../lib/prefs";
 import { MAXIMIZER_BUILT } from "../../lib/audio/maximizer";
@@ -82,15 +85,16 @@ export const MAX_LAMP = `${LAMP} w-[70px] gap-[5px] bg-cm-cyan`;
 export function LoudnessBarButton({ outside }: { outside: boolean }) {
   const { any, maximizer, label, tip } = useProcessing();
   const [open, setOpen] = useState(false);
+  const glyph = useIconPlay();
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <Tip side="bottom" text={tip} off={open}>
       <PopoverTrigger asChild>
-        <button type="button" aria-label={`Ένταση ακρόασης · ${label}`} data-loudness-button
+        <button type="button" aria-label={`Ένταση ακρόασης · ${label}`} data-loudness-button onClick={glyph.play} {...glyph.hover}
           className={cn(barChip, "group/vol cursor-pointer gap-[10px] bg-cm-contrast/5 px-[7px] hover:border-cm-cyan/50 hover:bg-cm-contrast/10 dark:hover:border-cm-cyan/50 aria-expanded:border-cm-cyan/60 aria-expanded:bg-cm-cyan/10 dark:aria-expanded:border-cm-cyan/60")}>
           <span className="flex shrink-0 items-center gap-[2px] text-cm-text transition-colors group-hover/vol:text-cm-cyan group-aria-expanded/vol:text-cm-cyan">
             <span className="relative flex size-4 items-center justify-center">
-              <Volume2 aria-hidden className="size-4" />
+              <BarIcon ref={glyph.icon} icon={Volume2} className="size-4" />
               {any && <span aria-hidden className={cn(activeDot, "-right-0.5 -top-0.5 size-1.5")} />}
             </span>
             <ChevronDown aria-hidden className="size-[10px] transition-transform duration-200 group-aria-expanded/vol:rotate-180 motion-reduce:transition-none" />
@@ -115,7 +119,7 @@ export function LoudnessBarButton({ outside }: { outside: boolean }) {
 }
 
 /**
- * The top bar's icon buttons (theme, background): as tall as its chips, a lit square while their popover is open. The open
+ * The top bar's icon buttons (search, theme, background, settings): as tall as its chips, a lit square while their popover is open. The open
  * look reads `aria-expanded`: inside `Tip` the tooltip's `data-state` replaces the popover's on the button.
  */
 export const barIcon = "pointer-events-auto flex size-[28px] shrink-0 items-center justify-center rounded-md text-cm-muted transition hover:bg-cm-contrast/10 hover:text-cm-text motion-safe:active:scale-[0.94] focus-visible:outline-2 focus-visible:outline-cm-cyan aria-expanded:bg-cm-cyan/12 aria-expanded:text-cm-cyan [&_svg]:size-[18px]";
@@ -124,12 +128,14 @@ export const barIcon = "pointer-events-auto flex size-[28px] shrink-0 items-cent
 export function BackgroundSettingsButton({ className }: { className?: string }) {
   // Controlled, so «Οπτικά» can close it: an open popover is an open surface, which would hold back the mode's Escape.
   const [open, setOpen] = useState(false);
+  const glyph = useIconPlay();
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <Tip side="bottom" text="Επιλογή φόντου" off={open}>
         <PopoverTrigger asChild>
-          <button type="button" aria-label="Επιλογή φόντου" className={cn(barIcon, className)}>
-            <ImageIcon aria-hidden />
+          {/* A palette (the owner, 2026-12-11: "a different icon for the background change button"; a photo before). */}
+          <button type="button" aria-label="Επιλογή φόντου" onClick={glyph.play} {...glyph.hover} className={cn(barIcon, className)}>
+            <BarIcon ref={glyph.icon} icon={Palette} />
           </button>
         </PopoverTrigger>
       </Tip>
@@ -150,5 +156,33 @@ export function BackgroundSettingsButton({ className }: { className?: string }) 
         <p className="mt-1.5 text-2xs text-cm-muted">Μία εικόνα σε όλο το παράθυρο που ακολουθεί τη μουσική, για προβολέα ή stream.</p>
       </PopoverContent>
     </Popover>
+  );
+}
+
+/** «Αναζήτηση» in the top bar: the command palette (the nav bar's «Αναζήτηση», ⌘K), lit while it is open. */
+export function SearchBarButton({ className }: { className?: string }) {
+  const open = useWindowOpen("palette");
+  const glyph = useIconPlay();
+  return (
+    <Tip side="bottom" text={<TipWithKey shortcut={isMacPlatform() ? "⌘K" : "Ctrl+K"}>Αναζήτηση</TipWithKey>} off={open}>
+      <button type="button" aria-label="Αναζήτηση" aria-haspopup="dialog" aria-expanded={open} data-top-bar-search {...glyph.hover}
+        onClick={() => { glyph.play(); window.dispatchEvent(new Event("cm:palette")); }} className={cn(barIcon, className)}>
+        <BarIcon ref={glyph.icon} icon={Search} />
+      </button>
+    </Tip>
+  );
+}
+
+/** «Ρυθμίσεις» in the top bar: opens the Settings window on the section it showed last, lit while it is open. */
+export function SettingsBarButton({ className }: { className?: string }) {
+  const open = useWindowOpen("settings");
+  const glyph = useIconPlay();
+  return (
+    <Tip side="bottom" text={<TipWithKey shortcut={isMacPlatform() ? "⌘," : "Ctrl+,"}>Ρυθμίσεις</TipWithKey>} off={open}>
+      <button type="button" aria-label="Ρυθμίσεις" aria-haspopup="dialog" aria-expanded={open} data-top-bar-settings {...glyph.hover}
+        onClick={() => { glyph.play(); openSettings(); }} className={cn(barIcon, className)}>
+        <BarIcon ref={glyph.icon} icon={SettingsIcon} />
+      </button>
+    </Tip>
   );
 }

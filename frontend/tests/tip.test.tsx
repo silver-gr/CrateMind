@@ -28,7 +28,8 @@ test("a titled chip explains itself through the app's tooltip, as a button and a
 test("the top bar's chips and icon buttons carry no native title, and its icons are the panel buttons' size", () => {
   const controls = read("components/layout/AppearanceControls.tsx");
   expect(controls).not.toMatch(/\btitle="/);
-  expect(controls.match(/<Tip side="bottom"/g)).toHaveLength(2);
+  // The meter, the background, and since 2026-12-11 the search and the settings.
+  expect(controls.match(/<Tip side="bottom"/g)).toHaveLength(4);
   expect(controls).toMatch(/export const barIcon = "[^"]*motion-safe:active:scale-\[0\.94\][^"]*\[&_svg\]:size-\[18px\]"/);
   expect(read("components/RecordingControls.tsx")).not.toMatch(/\btitle=/);
   expect(read("components/RecordingControls.tsx").match(/<Tip side="bottom" text=\{label\}>/g)).toHaveLength(2);

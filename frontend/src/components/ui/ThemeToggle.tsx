@@ -4,6 +4,7 @@ import { setThemeAnimated, useTheme } from "../../lib/theme";
 import { Sun, Moon } from "../../lib/icons";
 import { cn } from "../../lib/cn";
 import { footerIconButtonClass } from "../../lib/footerControlStyles";
+import { BarIcon, useIconPlay } from "../layout/BarIcons";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
 
 interface ThemeToggleProps {
@@ -26,6 +27,8 @@ export function ThemeToggle({ className, tooltipSide = "top" }: ThemeToggleProps
     setThemeAnimated(isDark ? "light" : "dark", r.left + r.width / 2, r.top + r.height / 2, flushSync);
   };
 
+  const glyph = useIconPlay();
+
   const label = isDark ? "Ηλιακό Φως (Solar Void)" : "Νυχτερινό Κενό (Night Void)";
 
   return (
@@ -34,17 +37,14 @@ export function ThemeToggle({ className, tooltipSide = "top" }: ThemeToggleProps
         <button
           type="button"
           onClick={toggle}
+          {...glyph.hover}
           aria-label={`Εναλλαγή σε ${label}`}
           className={cn(
             footerIconButtonClass,
             className,
           )}
         >
-          {isDark ? (
-            <Sun className="h-4 w-4" />
-          ) : (
-            <Moon className="h-4 w-4" />
-          )}
+          <BarIcon ref={glyph.icon} icon={isDark ? Sun : Moon} className="h-4 w-4" />
         </button>
       </TooltipTrigger>
       <TooltipContent side={tooltipSide}>

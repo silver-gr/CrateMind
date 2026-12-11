@@ -3,6 +3,7 @@ import type { AppIcon as LucideIcon } from "../../lib/icons";
 import type { PanelSide } from "../../lib/pagePanels";
 import { cn } from "../../lib/cn";
 import { PanelLeft, PanelRight } from "../../lib/icons";
+import { BarIcon, useIconPlay } from "../layout/BarIcons";
 import { Keys } from "./KeyboardHint";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
 
@@ -33,14 +34,16 @@ export function PanelToggle({ side, icon, label, title, pressed, shortcut, onTog
   className?: string;
 }) {
   const Icon = icon ?? (side === "left" ? PanelLeft : PanelRight);
+  // The glyph moves under the pointer and on a press (components/layout/BarIcons.tsx).
+  const glyph = useIconPlay();
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <button type="button" onClick={onToggle} aria-label={title ?? label} aria-pressed={pressed}
+        <button type="button" onClick={() => { glyph.play(); onToggle(); }} {...glyph.hover} aria-label={title ?? label} aria-pressed={pressed}
           aria-keyshortcuts={shortcut ? (shortcut.startsWith("⌘") ? `Meta+${shortcut.slice(1)}` : shortcut.replace("Ctrl", "Control")) : undefined}
           data-panel-toggle={side}
           className={cn(panelToggleButton, pressed && "bg-cm-cyan/15 text-cm-cyan hover:bg-cm-cyan/25 hover:text-cm-cyan", className)}>
-          <Icon aria-hidden />
+          <BarIcon ref={glyph.icon} icon={Icon} nudge={side === "left" ? -1 : 1} />
         </button>
       </TooltipTrigger>
       <TooltipContent side={tooltipSide}><TipWithKey shortcut={shortcut}>{label}</TipWithKey></TooltipContent>

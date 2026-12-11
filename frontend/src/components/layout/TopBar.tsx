@@ -20,7 +20,8 @@ import { barChip, TopBarRecord } from "../RecordingControls";
 import DecryptedText from "../ui/DecryptedText";
 import { StatusMark } from "../ui/StatusMark";
 import { ThemeToggle } from "../ui/ThemeToggle";
-import { BackgroundSettingsButton, LoudnessBarButton, barIcon } from "./AppearanceControls";
+import { BackgroundSettingsButton, LoudnessBarButton, SearchBarButton, SettingsBarButton, barIcon } from "./AppearanceControls";
+import { BarIcon, useIconPlay } from "./BarIcons";
 import { isMacPlatform, openSettings } from "../../lib/settingsWindow";
 import { hasOpenSurface } from "../../lib/keyboardGuard";
 import { visualsOpen } from "../../lib/visuals";
@@ -238,32 +239,33 @@ export const AUTOMIX_WORD = "@max-[1250px]/topbar:hidden";
 /**
  * The right group's items (the owner, 2026-12-08: "have them always show, unless they go over vols/rec"): what shows is
  * decided by the room really left between the centre cluster (the meter's button, «LIM» / «MAX», and REC, whose box grows
- * while a set records) and the bar's right end, never by fixed widths. They give way in this order: the clock (information,
- * not a control), then «Επιλογή φόντου», then the theme. The nav bar's button never goes, and neither does the page's right
- * panel button; on Windows that one moves to the left buttons when even it would reach REC (a press there would arm REC's
- * stop), and stays on the right while it fits. The widths are the bar's own: 28 px icon buttons (30 until 2026-12-10), 7.5 px gaps, the clock's
- * text and its 5 px margin. `room` is the right end less REC's right edge and the 12 px the bar keeps between groups.
+ * while a set records) and the bar's right end, never by fixed widths. Left to right since 2026-12-11 (the owner's):
+ * «Αναζήτηση», the theme, «Επιλογή φόντου», «Ρυθμίσεις», the clock (only while the window fills the screen), then every
+ * panel button, at the window's edge: the split's, the right panel's, the nav bar's. They give way in this order: the
+ * clock (information, not a control), «Αναζήτηση» and «Ρυθμίσεις» (the nav bar and ⌘K / ⌘, hold both), «Επιλογή φόντου»,
+ * then the theme. The panel buttons never go; on Windows the page's two move to the left buttons when even they would
+ * reach REC (a press there would arm REC's stop), and stay on the right while they fit. The widths are the bar's own:
+ * 28 px icon buttons (30 until 2026-12-10), 7.5 px gaps, the clock's text and its 5 px margin on each side. `room` is
+ * the right end less REC's right edge and the 12 px the bar keeps between groups. `clock` 0: no clock is shown.
  */
 export const RIGHT_GROUP = { icon: 28, gap: 7.5, clockMargin: 5, clearance: 12 } as const;
 /** `split`: the Library's «Ενεργό set δίπλα στα Αρχεία» button, which stands right before the right panel's and moves with it. */
 export type RightGroupInput = { room: number; panel: boolean; nav: boolean; clock: number; windows: boolean; split?: boolean };
-export type RightGroup = { panelRight: boolean; background: boolean; theme: boolean; clock: boolean };
-export const RIGHT_GROUP_ALL: RightGroup = { panelRight: true, background: true, theme: true, clock: true };
+export type RightGroup = { panelRight: boolean; search: boolean; settings: boolean; background: boolean; theme: boolean; clock: boolean };
+export const RIGHT_GROUP_ALL: RightGroup = { panelRight: true, search: true, settings: true, background: true, theme: true, clock: true };
+const RIGHT_GROUP_KEYS = ["panelRight", "search", "settings", "background", "theme", "clock"] as const;
 
 export function rightGroupWidth(group: RightGroup, { panel, nav, clock, split }: Omit<RightGroupInput, "room" | "windows">): number {
-  const widths = [split && group.panelRight && RIGHT_GROUP.icon, panel && group.panelRight && RIGHT_GROUP.icon, group.background && RIGHT_GROUP.icon, group.theme && RIGHT_GROUP.icon,
-    group.clock && clock + RIGHT_GROUP.clockMargin, nav && RIGHT_GROUP.icon].filter((w): w is number => typeof w === "number");
+  const widths = [group.search && RIGHT_GROUP.icon, group.theme && RIGHT_GROUP.icon, group.background && RIGHT_GROUP.icon, group.settings && RIGHT_GROUP.icon,
+    group.clock && clock > 0 && clock + 2 * RIGHT_GROUP.clockMargin, split && group.panelRight && RIGHT_GROUP.icon, panel && group.panelRight && RIGHT_GROUP.icon,
+    nav && RIGHT_GROUP.icon].filter((w): w is number => typeof w === "number");
   return widths.reduce((sum, w) => sum + w, 0) + Math.max(0, widths.length - 1) * RIGHT_GROUP.gap;
 }
 
 export function rightGroup(input: RightGroupInput): RightGroup {
-  const steps: RightGroup[] = [
-    RIGHT_GROUP_ALL,
-    { ...RIGHT_GROUP_ALL, clock: false },
-    { ...RIGHT_GROUP_ALL, clock: false, background: false },
-    { panelRight: true, clock: false, background: false, theme: false },
-  ];
-  if (input.windows && (input.panel || input.split)) steps.push({ panelRight: false, clock: false, background: false, theme: false });
+  const steps: RightGroup[] = [RIGHT_GROUP_ALL];
+  for (const key of ["clock", "search", "settings", "background", "theme"] as const) steps.push({ ...steps[steps.length - 1], [key]: false });
+  if (input.windows && (input.panel || input.split)) steps.push({ ...steps[steps.length - 1], panelRight: false });
   return steps.find(step => rightGroupWidth(step, input) <= input.room) ?? steps[steps.length - 1];
 }
 
@@ -271,14 +273,15 @@ export function rightGroup(input: RightGroupInput): RightGroup {
  * Measures the room for `rightGroup`: after every render (a job chip or a left panel button moves the centre cluster
  * while it stands in the row, under the static points) and whenever the content box, the meter's box or REC's box changes
  * size (a resize, «MAX», a recording's REC, «Σίγουρα;»); never per frame. The inputs do not depend on the answer: REC's
- * edge is measured, the right group's widths are computed, the clock's text width is kept from when it last showed. The
+ * edge is measured, the right group's widths are computed, the clock's text width is kept from when it last showed (and
+ * counts only while the window fills the screen, the one time the clock is drawn). The
  * one exception is a Windows right panel button standing on the left while the centre stands in the row (under the static
  * points): it pushes REC right by its own width and gap, so the room is counted as if it stood on the right, and the
  * answer does not hang on which way the window was resized. Before the first measurement everything shows.
  */
 function useRightGroup(content: RefObject<HTMLDivElement | null>, centre: RefObject<HTMLDivElement | null>,
   rec: RefObject<HTMLDivElement | null>, clockEl: RefObject<HTMLSpanElement | null>,
-  { panel, nav, windows, split }: { panel: boolean; nav: boolean; windows: boolean; split: boolean }): RightGroup {
+  { panel, nav, windows, split, clock }: { panel: boolean; nav: boolean; windows: boolean; split: boolean; clock: boolean }): RightGroup {
   const [group, setGroup] = useState<RightGroup>(RIGHT_GROUP_ALL);
   const clockWidth = useRef(0);
   const measure = useRef(() => {});
@@ -291,8 +294,8 @@ function useRightGroup(content: RefObject<HTMLDivElement | null>, centre: RefObj
     const inRow = centre.current?.parentElement && getComputedStyle(centre.current.parentElement).position === "static";
     if (inRow && windows && panel && !group.panelRight) room += RIGHT_GROUP.icon + RIGHT_GROUP.gap;
     if (inRow && windows && split && !group.panelRight) room += RIGHT_GROUP.icon + RIGHT_GROUP.gap;
-    const next = rightGroup({ room, clock: clockWidth.current, panel, nav, windows, split });
-    setGroup(now => (now.panelRight === next.panelRight && now.background === next.background && now.theme === next.theme && now.clock === next.clock ? now : next));
+    const next = rightGroup({ room, clock: clock ? clockWidth.current : 0, panel, nav, windows, split });
+    setGroup(now => (RIGHT_GROUP_KEYS.every(key => now[key] === next[key]) ? now : next));
   };
   useLayoutEffect(() => { measure.current(); });
   useLayoutEffect(() => {
@@ -348,12 +351,13 @@ export const ANALYZE_NEW = "Ανάλυση · μόνο νέα";
  */
 export function AnalysisWaitingChip({ text }: { text: string }) {
   const [starting, setStarting] = useState(false);
+  const glyph = useIconPlay();
   return (
     <Tip side="bottom" text={text}>
-      <button type="button" data-tour="analysis-waiting" aria-label={`${ANALYZE_NEW}. ${text}`} disabled={starting}
-        onClick={() => { setStarting(true); void analyzeWaiting().finally(() => setStarting(false)); }}
+      <button type="button" data-tour="analysis-waiting" aria-label={`${ANALYZE_NEW}. ${text}`} disabled={starting} {...glyph.hover}
+        onClick={() => { glyph.play(); setStarting(true); void analyzeWaiting().finally(() => setStarting(false)); }}
         className={cn(barChip, "cursor-pointer text-cm-text hover:border-cm-cyan/50 hover:bg-cm-contrast/10 dark:hover:border-cm-cyan/50 disabled:cursor-default disabled:opacity-60")}>
-        <AudioWaveform aria-hidden className="size-4 shrink-0 text-cm-cyan" />
+        <BarIcon ref={glyph.icon} icon={AudioWaveform} className="size-4 shrink-0 text-cm-cyan" />
         <span className={cn("whitespace-nowrap", WAITING_TIERS.word)}>Ανάλυση<span className={WAITING_TIERS.more}> · μόνο νέα</span></span>
       </button>
     </Tip>
@@ -475,8 +479,8 @@ function useSplitShortcut() {
  * tech. The layer ignores the pointer except on its buttons, so every empty stretch still drags the window and a double-click
  * still zooms it. Left: the nav bar's show/hide button and, on a page with a left panel, that panel's; then the wordmark (or
  * the update chip) and a running analysis or scan, or «Ανάλυση · μόνο νέα» while tracks wait for one. Centre, on the window's centre line: «Ένταση ακρόασης» with the master
- * meter, the controller status to its left, and REC to its right. Right: the page's right panel button (on a page with one; on Windows it
- * stands after the left buttons when it would reach REC, `rightGroup`), the background and theme buttons, then the clock. The
+ * meter, the controller status to its left, and REC to its right. Right: «Αναζήτηση», the theme, «Επιλογή φόντου», «Ρυθμίσεις», the clock
+ * in full screen, then the page's panel buttons (on Windows they stand after the left buttons when they would reach REC, `rightGroup`). The
  * three panel buttons never drop out as the window narrows: a hidden panel takes no room, so they are how it comes back. The corners stay clear for the macOS traffic lights (windowed) and
  * the Windows caption buttons; macOS full screen and the web runner have neither, so the bar starts 15 px in. Every item is
  * centred in the 40 px strip (20 px down); on windowed macOS the shell moves the traffic lights down to that line too
@@ -525,7 +529,10 @@ export default function TopBar() {
   const pagePanels = usePagePanels();
   const rightPanel = Boolean(pagePanels.right);
   const splitPanel = Boolean(pagePanels.split);
-  const right = useRightGroup(content, centre, rec, clockEl, { panel: rightPanel, nav: navRight, windows, split: splitPanel });
+  // The clock only while the window fills the screen (the owner, 2026-12-11: "only show it when window is full-screened"),
+  // where the system's own clock is out of sight. The Mac shell marks that; Windows and the web runner have no mark.
+  const fullscreen = host === "fullscreen";
+  const right = useRightGroup(content, centre, rec, clockEl, { panel: rightPanel, nav: navRight, windows, split: splitPanel, clock: fullscreen });
   return (
     <div data-top-bar className="pointer-events-none fixed inset-x-0 top-0 z-50 h-[var(--cm-titlebar-height)] select-none">
       {/* The bar's content is laid out at its real size: 1.25 times the old 32 px strip's, through Tailwind's spacing unit
@@ -598,17 +605,20 @@ export default function TopBar() {
             </div>
           </div>
         </div>
-        {/* Right: the page's right panel button (never dropped; on Windows it moves to the left buttons when it would reach
-            REC), then the background, the theme and the clock. Since 2026-12-08 (the owner) they show whenever they fit
-            beside what the centre really holds (the meter, «MAX», REC idle or recording, «Σίγουρα;»), measured by
-            `useRightGroup`; when they do not, the clock goes first, then the background, then the theme. Settings and the
-            palette keep the background and the theme. */}
+        {/* Right (the owner's order, 2026-12-11), ending at the window's edge: «Αναζήτηση», the theme, «Επιλογή φόντου»,
+            «Ρυθμίσεις», the clock in full screen, then the panel buttons (the split's, the right panel's, the nav bar's;
+            never dropped; on Windows the page's two move to the left buttons when they would reach REC). They show
+            whenever they fit beside what the centre really holds (the meter, «MAX», REC idle or recording, «Σίγουρα;»),
+            measured by `useRightGroup`; when they do not, the clock goes first, then the search, the settings, the
+            background and the theme. The nav bar, the palette and Settings keep all four. */}
         <div className="ml-auto flex items-center gap-1.5">
+          <SearchBarButton className={right.search ? undefined : "hidden"} />
+          <ThemeToggle tooltipSide="bottom" className={cn(barIcon, !right.theme && "hidden")} />
+          <BackgroundSettingsButton className={right.background ? undefined : "hidden"} />
+          <SettingsBarButton className={right.settings ? undefined : "hidden"} />
+          {fullscreen && <span ref={clockEl} data-top-bar-clock className={cn("mx-1 whitespace-nowrap font-mono text-xs font-medium tabular-nums text-cm-muted", !right.clock && "hidden")}>{clock}</span>}
           {right.panelRight && <PagePanelBarToggle side="split" />}
           {right.panelRight && <PagePanelBarToggle side="right" />}
-          <BackgroundSettingsButton className={right.background ? undefined : "hidden"} />
-          <ThemeToggle tooltipSide="bottom" className={cn(barIcon, !right.theme && "hidden")} />
-          <span ref={clockEl} data-top-bar-clock className={cn("ml-1 whitespace-nowrap font-mono text-xs font-medium tabular-nums text-cm-muted", !right.clock && "hidden")}>{clock}</span>
           {navRight && <NavBarToggle side="right" />}
         </div>
       </div>

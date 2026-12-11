@@ -10,6 +10,9 @@ mock.module("../src/lib/audio/masterTap.worker.ts?worker&url", () => ({ default:
 (globalThis as { __MAXIMIZER__?: boolean }).__MAXIMIZER__ = true;
 mock.module("virtual:maximizer-engine", () => ({ loadMaximizer: async () => new ArrayBuffer(8), createMaximizer: () => { throw new Error("not stubbed"); } }));
 const { ANALYSIS_DECK_PAUSE, ANALYZE_NEW, AnalysisChip, AnalysisWaitingChip, WAITING_TIERS, WORDMARK_TIERS, analysisChipText, analysisPercent, analysisState, clockText, RIGHT_GROUP, RIGHT_GROUP_ALL, rightGroup, rightGroupWidth, UpdateChip, UPDATE_CHIP_GONE, UPDATE_STATIC, UPDATE_TIERS } = await import("../src/components/layout/TopBar");
+/** A right group with only the named items showing. */
+const only = (...on: Array<keyof typeof RIGHT_GROUP_ALL>) =>
+  ({ panelRight: false, search: false, settings: false, background: false, theme: false, clock: false, ...Object.fromEntries(on.map(key => [key, true])) }) as typeof RIGHT_GROUP_ALL;
 
 const { updateAnnouncement } = await import("../src/lib/appUpdate");
 const { loudnessTip } = await import("../src/components/layout/AppearanceControls");
@@ -110,8 +113,10 @@ describe("top bar readouts", () => {
     // Midnight and noon are 12, never 0.
     expect(clockText(new Date(2026, 10, 27, 0, 5))).toBe("12:05 ΠΜ");
     expect(clockText(new Date(2026, 10, 27, 12, 0))).toBe("12:00 ΜΜ");
-    // Small: 12 px, on one line.
-    expect(read("../src/components/layout/TopBar.tsx")).toContain('<span ref={clockEl} data-top-bar-clock className={cn("ml-1 whitespace-nowrap font-mono text-xs font-medium tabular-nums text-cm-muted",');
+    // Small: 12 px, on one line; drawn only while the window fills the screen (the owner, 2026-12-11), which the Mac shell marks.
+    const source = read("../src/components/layout/TopBar.tsx");
+    expect(source).toContain('{fullscreen && <span ref={clockEl} data-top-bar-clock className={cn("mx-1 whitespace-nowrap font-mono text-xs font-medium tabular-nums text-cm-muted",');
+    expect(source).toContain('const fullscreen = host === "fullscreen";');
   });
 });
 
@@ -153,57 +158,76 @@ describe("the bar over the title strip", () => {
     expect(pwa).toMatch(/\[data-top-bar\] \{\s*top: calc\(env\(titlebar-area-y, 0px\) \+ env\(titlebar-area-height, 0px\)\);/);
     expect(bar).toContain("data-top-bar");
   });
-  test("right of the centre: the background and theme buttons, then the clock, in that order", () => {
+  test("right of the centre: search, theme, background, settings, the clock, then every panel button at the edge", () => {
     const right = bar.slice(bar.indexOf('<div className="ml-auto flex items-center gap-1.5">'));
     expect(right.length).toBeLessThan(bar.length);
-    const bg = right.indexOf('<BackgroundSettingsButton className={right.background ? undefined : "hidden"} />');
-    const theme = right.indexOf('<ThemeToggle tooltipSide="bottom" className={cn(barIcon, !right.theme && "hidden")} />');
-    const clock = right.indexOf('!right.clock && "hidden")}>{clock}</span>');
-    // The bar's button is the group's last item, at the window's edge over the strip.
-    expect(right.indexOf('{navRight && <NavBarToggle side="right" />}')).toBeGreaterThan(clock);
-    expect(bg).toBeGreaterThan(-1);
-    expect(theme).toBeGreaterThan(bg);
-    expect(clock).toBeGreaterThan(theme);
+    // The owner's order of 2026-12-11, read from the window's edge inwards: the panel buttons, the clock, settings,
+    // the background, the theme, the search.
+    const order = [
+      '<SearchBarButton className={right.search ? undefined : "hidden"} />',
+      '<ThemeToggle tooltipSide="bottom" className={cn(barIcon, !right.theme && "hidden")} />',
+      '<BackgroundSettingsButton className={right.background ? undefined : "hidden"} />',
+      '<SettingsBarButton className={right.settings ? undefined : "hidden"} />',
+      '!right.clock && "hidden")}>{clock}</span>',
+      '{right.panelRight && <PagePanelBarToggle side="split" />}',
+      '{right.panelRight && <PagePanelBarToggle side="right" />}',
+      '{navRight && <NavBarToggle side="right" />}',
+    ].map(mark => right.indexOf(mark));
+    expect(order.every(index => index > -1)).toBe(true);
+    expect([...order].sort((x, y) => x - y)).toEqual(order);
     // No fixed drop point is left in the group (the owner, 2026-12-08: they show whenever they fit).
     expect(right.slice(0, right.indexOf("</div>"))).not.toContain("topbar:hidden");
     // Short icon buttons that take the pointer back; the background's popover hangs under the bar from the button's right edge.
     const controls = read("../src/components/layout/AppearanceControls.tsx");
     expect(controls).toMatch(/export const barIcon = "pointer-events-auto flex size-\[28px\] /);
     expect(controls).toContain('<PopoverContent side="bottom" align="end" sideOffset={2} collisionPadding={8} className="w-72');
+    // The background button wears a palette (a photo until 2026-12-11); search opens the palette, settings the window.
+    expect(controls).toContain("<BarIcon ref={glyph.icon} icon={Palette} />");
+    expect(controls).not.toContain("ImageIcon");
+    expect(controls).toContain('onClick={() => { glyph.play(); window.dispatchEvent(new Event("cm:palette")); }}');
+    expect(controls).toContain("onClick={() => { glyph.play(); openSettings(); }}");
   });
-  test("the right group shows what fits beside the centre, and gives way clock, background, theme", () => {
-    // The bar's own sizes: 28 px icon buttons, 7.5 px gaps (gap-1.5), the clock's 5 px margin.
+  test("the right group shows what fits beside the centre, and gives way clock, search, settings, background, theme", () => {
+    // The bar's own sizes: 28 px icon buttons, 7.5 px gaps (gap-1.5), the clock's 5 px margin on each side.
     expect(RIGHT_GROUP).toEqual({ icon: 28, gap: 7.5, clockMargin: 5, clearance: 12 });
     const base = { panel: true, nav: false, clock: 60, windows: false };
     const full = rightGroupWidth(RIGHT_GROUP_ALL, base);
-    expect(full).toBe(28 * 3 + 65 + 3 * 7.5);
+    // Search, theme, background, settings and the panel button; the clock with its two margins.
+    expect(full).toBe(28 * 5 + 70 + 5 * 7.5);
     expect(rightGroup({ ...base, room: full })).toEqual(RIGHT_GROUP_ALL);
-    expect(rightGroup({ ...base, room: full - 1 })).toEqual({ panelRight: true, background: true, theme: true, clock: false });
-    expect(rightGroup({ ...base, room: 28 * 3 + 15 })).toEqual({ panelRight: true, background: true, theme: true, clock: false });
-    expect(rightGroup({ ...base, room: 28 * 3 + 14 })).toEqual({ panelRight: true, background: false, theme: true, clock: false });
-    expect(rightGroup({ ...base, room: 63.5 })).toEqual({ panelRight: true, background: false, theme: true, clock: false });
-    expect(rightGroup({ ...base, room: 63 })).toEqual({ panelRight: true, background: false, theme: false, clock: false });
+    expect(rightGroup({ ...base, room: full - 1 })).toEqual(only("panelRight", "search", "settings", "background", "theme"));
+    expect(rightGroup({ ...base, room: 170 })).toEqual(only("panelRight", "search", "settings", "background", "theme"));
+    expect(rightGroup({ ...base, room: 169 })).toEqual(only("panelRight", "settings", "background", "theme"));
+    expect(rightGroup({ ...base, room: 134.5 })).toEqual(only("panelRight", "settings", "background", "theme"));
+    expect(rightGroup({ ...base, room: 134 })).toEqual(only("panelRight", "background", "theme"));
+    expect(rightGroup({ ...base, room: 99 })).toEqual(only("panelRight", "background", "theme"));
+    expect(rightGroup({ ...base, room: 98 })).toEqual(only("panelRight", "theme"));
+    expect(rightGroup({ ...base, room: 63.5 })).toEqual(only("panelRight", "theme"));
+    expect(rightGroup({ ...base, room: 63 })).toEqual(only("panelRight"));
+    // Outside full screen no clock is drawn, so it takes no room.
+    expect(rightGroupWidth(RIGHT_GROUP_ALL, { ...base, clock: 0 })).toBe(170);
+    expect(rightGroup({ ...base, clock: 0, room: 170 })).toEqual(RIGHT_GROUP_ALL);
     // The panel button never goes, off Windows, even with no room at all.
-    expect(rightGroup({ ...base, room: -200 })).toEqual({ panelRight: true, background: false, theme: false, clock: false });
+    expect(rightGroup({ ...base, room: -200 })).toEqual(only("panelRight"));
     // On Windows it moves to the left buttons only when even it would reach REC.
-    expect(rightGroup({ ...base, windows: true, room: 28 })).toEqual({ panelRight: true, background: false, theme: false, clock: false });
-    expect(rightGroup({ ...base, windows: true, room: 27 })).toEqual({ panelRight: false, background: false, theme: false, clock: false });
+    expect(rightGroup({ ...base, windows: true, room: 28 })).toEqual(only("panelRight"));
+    expect(rightGroup({ ...base, windows: true, room: 27 })).toEqual(only());
     // The nav bar's button on the right is one more item that never goes.
     const nav = { ...base, nav: true };
     expect(rightGroupWidth(RIGHT_GROUP_ALL, nav)).toBe(full + 35.5);
-    expect(rightGroup({ ...nav, room: full })).toEqual({ panelRight: true, background: true, theme: true, clock: false });
-    expect(rightGroup({ ...nav, windows: true, room: 63 })).toEqual({ panelRight: false, background: false, theme: false, clock: false });
-    // No right panel on the page: nothing to move, and the three others still give way in order.
-    expect(rightGroup({ ...base, panel: false, windows: true, room: 0 })).toEqual({ panelRight: true, background: false, theme: false, clock: false });
-    expect(rightGroupWidth({ panelRight: true, background: false, theme: false, clock: false }, { panel: false, nav: false, clock: 60 })).toBe(0);
+    expect(rightGroup({ ...nav, room: full })).toEqual(only("panelRight", "search", "settings", "background", "theme"));
+    expect(rightGroup({ ...nav, windows: true, room: 63 })).toEqual(only());
+    // No right panel on the page: nothing to move, and the others still give way in order.
+    expect(rightGroup({ ...base, panel: false, windows: true, room: 0 })).toEqual(only("panelRight"));
+    expect(rightGroupWidth(only("panelRight"), { panel: false, nav: false, clock: 60 })).toBe(0);
   });
   test("the split's button counts in the right group before the right panel's, and moves with it on Windows", () => {
     const base = { panel: true, nav: false, clock: 60, windows: false };
     expect(rightGroupWidth(RIGHT_GROUP_ALL, { ...base, split: true })).toBe(rightGroupWidth(RIGHT_GROUP_ALL, base) + 28 + 7.5);
     expect(rightGroupWidth(RIGHT_GROUP_ALL, { ...base, split: false })).toBe(rightGroupWidth(RIGHT_GROUP_ALL, base));
     // A page with the split and no right panel can still move it to the left on Windows.
-    expect(rightGroup({ ...base, panel: false, split: true, windows: true, room: 27 })).toEqual({ panelRight: false, background: false, theme: false, clock: false });
-    expect(rightGroup({ ...base, panel: false, split: true, windows: false, room: -200 })).toEqual({ panelRight: true, background: false, theme: false, clock: false });
+    expect(rightGroup({ ...base, panel: false, split: true, windows: true, room: 27 })).toEqual(only());
+    expect(rightGroup({ ...base, panel: false, split: true, windows: false, room: -200 })).toEqual(only("panelRight"));
     const bar = read("../src/components/layout/TopBar.tsx");
     expect(bar).toContain('{right.panelRight && <PagePanelBarToggle side="split" />}\n          {right.panelRight && <PagePanelBarToggle side="right" />}');
     expect(bar).toContain('{windows && !right.panelRight && <PagePanelBarToggle side="split" />}\n        {windows && !right.panelRight && <PagePanelBarToggle side="right" />}');
@@ -256,7 +280,7 @@ describe("the bar over the title strip", () => {
     expect(bar).toContain('const CONTROLLER_TIERS = { chip: "@max-[900px]/topbar:hidden", name: "@max-[1765px]/topbar:sr-only", full: "@max-[1805px]/topbar:sr-only" } as const;');
     const right = row.slice(row.indexOf('<div className="ml-auto flex items-center gap-1.5">'));
     expect(right.indexOf('{right.panelRight && <PagePanelBarToggle side="right" />}')).toBeGreaterThan(-1);
-    expect(right.indexOf('{right.panelRight && <PagePanelBarToggle side="right" />}')).toBeLessThan(right.indexOf("<BackgroundSettingsButton"));
+    expect(right.indexOf('{right.panelRight && <PagePanelBarToggle side="right" />}')).toBeGreaterThan(right.indexOf("<SettingsBarButton"));
     // A page without a panel shows no button for it; the nav bar's is always there, on one side or the other.
     expect(bar).toContain('const navRight = navPosition === "right";');
     expect(bar).toContain("if (!panel) return null;");
