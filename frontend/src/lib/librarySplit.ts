@@ -1,5 +1,7 @@
-// «Αρχεία» with the active set beside them (pages/Library.tsx, components/library/SetSplitColumn.tsx): the widths, the
+// The Library split (pages/Library.tsx, components/library/LibrarySplitColumn.tsx): the widths, the
 // room rule and labels. Pure.
+
+export type LibrarySplitPart = "set" | "tag";
 
 /** The Library part keeps at least this much of the page column. */
 export const LIBRARY_SPLIT_MIN = 560;
@@ -23,8 +25,21 @@ export function splitWidth(stored: number, room: number): number {
   return Math.max(SET_SPLIT_MIN, Math.min(stored, room));
 }
 
-export const SPLIT_TITLE = "Ενεργό set δίπλα στα Αρχεία";
-export const SPLIT_NAME = "του ενεργού set";
-export const SPLIT_NO_ROOM = "Το ενεργό set δεν χωράει δίπλα στον πίνακα σε αυτό το πλάτος. Κρύψε ένα panel ή μεγάλωσε το παράθυρο.";
 export const SPLIT_EMPTY_HINT = "Σύρε εδώ κομμάτια από τον πίνακα, ή πάτα το + στη γραμμή τους.";
-export const SPLIT_COLUMNS_NOTE = "Αυτές οι στήλες ισχύουν όσο το set στέκεται δίπλα στον πίνακα.";
+
+export const SPLIT_PARTS = {
+  set: {
+    title: "Ενεργό set δίπλα στα Αρχεία",
+    label: "Ενεργό set",
+    name: "του ενεργού set",
+    noRoom: "Το ενεργό set δεν χωράει δίπλα στον πίνακα σε αυτό το πλάτος. Κρύψε ένα panel ή μεγάλωσε το παράθυρο.",
+    columnsNote: "Αυτές οι στήλες ισχύουν όσο το ενεργό set είναι ανοιχτό δίπλα στον πίνακα.",
+  },
+  tag: {
+    title: "Χαρακτηρισμός tracks δίπλα στα Αρχεία",
+    label: "Αξιολόγηση",
+    name: "της Αξιολόγησης",
+    noRoom: "Η Αξιολόγηση δεν χωράει δίπλα στον πίνακα σε αυτό το πλάτος. Κρύψε ένα panel ή μεγάλωσε το παράθυρο.",
+    columnsNote: "Αυτές οι στήλες ισχύουν όσο η Αξιολόγηση είναι ανοιχτή δίπλα στον πίνακα.",
+  },
+} as const;

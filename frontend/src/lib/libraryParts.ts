@@ -1,16 +1,16 @@
 import { Activity, HistoryIcon, SplitView, StarHalf } from "./icons";
-import { SPLIT_TITLE } from "./librarySplit";
+import { SPLIT_PARTS } from "./librarySplit";
 
 export const LIBRARY_PARTS = [
   { id: "status", word: "Κατάσταση", name: "Κατάσταση συλλογής", icon: Activity, kind: "drawer" },
   { id: "continue", word: "Συνέχεια", name: "Συνέχεια: πρόσφατα φορτωμένα και παιγμένα", icon: HistoryIcon, kind: "drawer" },
-  { id: "tag", word: "Αξιολόγηση", name: "Χαρακτηρισμός tracks δίπλα στα Αρχεία", icon: StarHalf, kind: "split" },
-  { id: "set", word: "Sets", name: SPLIT_TITLE, icon: SplitView, kind: "split" },
+  { id: "tag", word: SPLIT_PARTS.tag.label, name: SPLIT_PARTS.tag.title, icon: StarHalf, kind: "split" },
+  { id: "set", word: "Sets", name: SPLIT_PARTS.set.title, icon: SplitView, kind: "split" },
 ] as const;
 
 type LibraryPart = (typeof LIBRARY_PARTS)[number];
 export type LibraryDrawerPart = Extract<LibraryPart, { kind: "drawer" }>["id"];
-export type LibraryPartToggle = Exclude<LibraryPart["id"], "tag">;
+export type LibraryPartToggle = LibraryPart["id"];
 
 export function isLibraryDrawerPart(value: string | null): value is LibraryDrawerPart {
   return LIBRARY_PARTS.some(part => part.id === value && part.kind === "drawer");

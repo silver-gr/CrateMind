@@ -53,12 +53,14 @@ describe("the Library's wiring", () => {
   const library = read("../src/pages/Library.tsx");
   test("the toggle, the measured page width and the column's place", () => {
     expect(library).toContain('const toggleSplit = useCallback(() => setPref("librarySplit", !getPref("librarySplit")), []);');
-    expect(library).toContain('usePagePanel("split", SPLIT_TITLE, SPLIT_NAME, splitPref, toggleSplit, SplitView);');
-    expect(library).toContain('if (part === "set") toggleSplit();');
+    expect(library).toContain('const splitLabels = SPLIT_PARTS[splitPart];');
+    expect(library).toContain('usePagePanel("split", splitLabels.title, splitLabels.name, splitPref, toggleSplit, SplitView);');
+    expect(library).toContain('else if (getPref("librarySplit") && part === getPref("librarySplitPart")) toggleSplit();');
+    expect(library).toMatch(/if \(part !== getPref\("librarySplitPart"\)\) setPref\("librarySplitPart", part\);\s*if \(!getPref\("librarySplit"\)\) toggleSplit\(\);/);
     expect(library).toContain("const [pageWidth, setPageWidth] = useState(0);");
     expect(library).toContain("setPageWidth(splitPref ? Math.round(el.getBoundingClientRect().width) : 0);");
     expect(library).toContain("}, [rightPanelWidth, railAvailable, leftRailShown, splitPref]);");
-    const part = library.indexOf("data-library-part"), column = library.indexOf("{splitPref && <SetSplitColumn room={splitShown ? room : null}");
+    const part = library.indexOf("data-library-part"), column = library.indexOf("{splitPref && <LibrarySplitColumn room={splitShown ? room : null} part={splitPart}>");
     const rail = library.indexOf("<PageRail inline={!wide}>");
     expect(part).toBeGreaterThan(0);
     expect(column).toBeGreaterThan(part);
@@ -70,6 +72,8 @@ describe("the Library's wiring", () => {
     }
     expect(library).toContain('splitShown && "@container/library")}');
     expect(library).toContain('{splitPref && !splitShown && pageWidth > 0 && <p role="note" data-split-no-room');
+    expect(library).toContain("{splitLabels.noRoom}</p>");
+    expect(library).toMatch(/\{splitPart === "tag" \? <TaggingQueue embedded shown=\{tagShown\} \/> : \(\s*<SetSplitColumn room=\{splitShown \? room : null\}/);
     expect(library).toContain('columnSet={columnSet}');
     expect(library).toContain('const columnSet = splitShown ? "split" : "main";');
   });
@@ -86,7 +90,7 @@ describe("the Library's wiring", () => {
     expect(library).toContain("observer?.observe(pageRef.current!);");
     expect(library).toContain("}, [bulkShown, partBox]);");
     expect(library).toContain("splitShown && TOOLS_BAR_SPLIT)}");
-    expect(library).toContain('useEffect(() => { if (splitPref) focusBrowseList(splitShown && inView ? "library-set" : "library"); }, [splitPref, splitShown, inView]);');
+    expect(library).toMatch(/useEffect\(\(\) => \{\s*if \(splitPref && !tagShown\) focusBrowseList\(splitShown && inView \? "library-set" : "library"\);\s*\}, \[splitPref, splitShown, inView, tagShown\]\);/);
   });
   test("only the «Ετικέτες» drawer moves to the part's edge", () => {
     expect(library).toContain("right={tagsRight}");
@@ -103,18 +107,28 @@ describe("the set column", () => {
     expect(column).toContain('fit="container"');
     expect(column).not.toContain("onBridge");
   });
-  test("its own browse list without a Load hold, a drop that ignores its own rows, a clickable handle", () => {
+  test("its own browse list without a Load hold, and a drop that ignores its own rows", () => {
     const browse = column.slice(column.indexOf('useBrowseList("library-set"'), column.indexOf("}, selectedTrackId);"));
     expect(browse).toContain("room !== null && loaded");
     expect(browse).not.toContain("addToSet");
     expect(column).toContain('useTrackDrop(track => void onDropTrack(track), { ignoreSource: "set" })');
-    expect(column).toContain("isDragging={isDragging}");
-    expect(column).toContain('onClick: () => setPref("librarySplit", false)');
-    expect(column).toContain('collapse={{ side: "left", shortcut: SPLIT_KEY }}');
-    expect(column).toContain("hidden={room === null}");
     expect(column).toContain("data-[size=default]:h-8");
     expect(column).not.toContain("border-l");
+    expect(column).not.toContain("<ResizeHandle");
     expect(column).toMatch(/\{room !== null && \(\s*<ActionContextMenu[^\n]+\n\s*<div data-split-head/);
     expect(column).not.toContain("Άνοιγμα στο Χτίσιμο set");
   });
+});
+
+test("the shared host sizes and hides the column, keeps its child mounted, and has the clickable handle", () => {
+  const host = read("../src/components/library/LibrarySplitColumn.tsx");
+  expect(host).toContain("isDragging={isDragging}");
+  expect(host).toContain('onClick: () => setPref("librarySplit", false)');
+  expect(host).toContain('collapse={{ side: "left", shortcut: SPLIT_KEY }}');
+  expect(host).toContain("hidden={room === null} inert={room === null}");
+  expect(host).toContain("width: room === null ? undefined : splitWidth(size, room)");
+  expect(host).toMatch(/<ResizeHandle[\s\S]*?\/>\s*\{children\}\s*<\/section>/);
+  for (const piece of ["useSetEditor", "useBrowseList", "useTrackDrop", "data-split-head", "SetActions", "useSetMixButton"]) {
+    expect(host).not.toContain(piece);
+  }
 });

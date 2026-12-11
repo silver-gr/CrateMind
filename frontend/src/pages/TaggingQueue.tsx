@@ -9,8 +9,8 @@ import { numFields } from "../lib/profileFields";
 import { apiMessage, notifyFacetsChanged, tagDisplayName, useFacets } from "../lib/facets";
 import { toast } from "sonner";
 import { Input } from "../components/ui/input";
-import type { ComponentType } from "react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import type { ComponentType, ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { cn } from "../lib/cn";
 import { formatKey, keyColor, type KeyFormat, shownKey } from "../lib/camelot";
@@ -18,7 +18,9 @@ import { getPref, setPref, usePref } from "../lib/prefs";
 import { isTypingTarget } from "../lib/keyboardGuard";
 import { axisLabel, editorStatus, errorStatus, fieldLabel, statusLabel, statusValues, valueLabel, writesOnlyShownStatus } from "../lib/labels";
 import { hasPlaybackKeyOwner, usePlayer, useTwoDeck, type DeckId } from "../lib/player";
-import { useBrowseList } from "../lib/browseTarget";
+import { holdBrowseFocus, useBrowseList } from "../lib/browseTarget";
+import { setTaggingShown, taggingShown } from "../lib/taggingMode";
+import { isTaggingScreen } from "../lib/playHistory";
 import { bandAction, digitFromEvent, isCueJumpKey, optionDigitAction, queueShortcuts, roleAction, tagKeyAction } from "../lib/tagKeys";
 import { GROUP_LABEL, OLD_ROLE_MEANING, ROLE_LABEL, ROLE_MEANING, oldRoleText, roleParts, type BandScale, type RoleValue } from "../lib/tasteProfile";
 import type { ChipTone } from "../lib/queryChips";
@@ -216,7 +218,9 @@ function trackFacts(t: Track, p: Profile | null, keyFormat: KeyFormat, therapy =
   return rows;
 }
 
-export default function TaggingQueue() {
+type TaggingQueueProps = { embedded?: false; shown?: never } | { embedded: true; shown: boolean };
+
+export default function TaggingQueue({ embedded = false, shown: splitVisible }: TaggingQueueProps = {}) {
   const [keyFormat] = usePref("keyFormat");
   // The queue the page opens on is Settings › «Προεπιλεγμένη ουρά» («Χωρίς χαρακτηρισμό» unless changed).
   // The page opens as it was left (the owner, 2026-12-05): the queue, the folder and the order are a preference, kept
@@ -257,23 +261,6 @@ export default function TaggingQueue() {
   const therapy = getPref("libraryProfile") === "therapy";
   const { play, load: loadDeck } = usePlayer();
   const twoDeck = useTwoDeck();
-
-  const {
-    size: rightPanelWidth,
-    isDragging: isRightDragging,
-    handleProps: rightHandleProps,
-  } = useResizable({
-    direction: "horizontal",
-    initial: SIDE_PANEL_WIDTH,
-    min: 260,
-    max: 560,
-    storageKey: "cm:tagging-sidebar-width",
-    reverse: true,
-    onClick: () => setPref("tagPanelHidden", true),
-  });
-  // The right panel hides from its own button and its handle, and shows again from the top bar.
-  const [panelHidden, setPanelHidden] = usePref("tagPanelHidden");
-  usePagePanel("right", "Πληκτρολόγιο και στοιχεία track", "πλαϊνού panel", !panelHidden, () => setPanelHidden(!panelHidden));
 
   // Pages of QUEUE_PAGE by keyset (after = last loaded id), so tagging that shrinks
   // the queue never skips a track. Shuffle loads every page first, then shuffles once.
@@ -352,7 +339,21 @@ export default function TaggingQueue() {
   const currentIdRef = useRef(currentId);
   currentIdRef.current = currentId;
   // Controller browse: the cursor is the queue position (move = previous / next).
-  const browse = useBrowseList("tagging-queue", { rows: () => tracks, onCursor: (_track, index) => setIdx(index) }, currentId);
+  const browse = useBrowseList("tagging-queue", {
+    rows: () => !embedded || splitVisible ? tracks : [],
+    onCursor: (_track, index) => setIdx(index),
+  }, currentId, !embedded || splitVisible);
+  useLayoutEffect(() => {
+    if (!splitVisible) return;
+    setTaggingShown(true);
+    const releaseFocus = holdBrowseFocus("tagging-queue");
+    return () => {
+      setTaggingShown(false);
+      releaseFocus();
+    };
+  }, [splitVisible]);
+  // Read at dispatch time so a key or a portalled control cannot rate during a hide or close.
+  const canRate = useCallback(() => !embedded || taggingShown(), [embedded]);
   const listen = (deck: DeckId) => {
     if (current && !loadDeck(deck, current, { play: true, ifIdle: true })) toast(`Το Deck ${deck} παίζει — δεν φορτώθηκε`);
   };
@@ -423,36 +424,37 @@ export default function TaggingQueue() {
 
   const apply = useCallback(
     async (patch: Partial<Profile>, label: string) => {
-      if (!current) return;
+      if (!current || !canRate()) return;
       await api.updateProfile(current.id, patch);
       setTracks(rows => patchQueueRow(rows, current.id, patch));
       setFlash(`${current.title || current.file_name}: ${label}`);
       // A deck holding this track (its fast rating, the single deck's badge) shows the write too.
       announceProfile(current.id, patch);
     },
-    [current],
+    [current, canRate],
   );
 
   // Same write as the keyboard (apply → api.updateProfile + flash), plus an
   // optimistic local-profile merge so the on-screen meters/insight update live.
   const rate = useCallback(
     (patch: Partial<Profile>, label: string) => {
+      if (!canRate()) return;
       void apply(patch, label).catch(e => toast.error((e as Error).message));
       setProfile((p) => ({ ...(p ?? { track_id: currentId ?? 0 }), ...patch }) as Profile);
     },
-    [apply, currentId],
+    [apply, currentId, canRate],
   );
 
   const saveNotes = useCallback(() => {
-    if (!current) return;
+    if (!current || !canRate()) return;
     if ((profile?.notes ?? "") === notes) return;
     api.updateProfile(current.id, { notes });
     setProfile((p) => (p ? { ...p, notes } : p));
     setFlash(`${current.title || current.file_name}: σημειώσεις`);
-  }, [current, profile, notes]);
+  }, [current, profile, notes, canRate]);
 
   async function toggleFacet(_facet: Facet, value: FacetValue, next: boolean) {
-    if (!current) return;
+    if (!current || !canRate()) return;
     const trackId = current.id;
     setFacetBusy(true);
     try {
@@ -479,7 +481,7 @@ export default function TaggingQueue() {
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.defaultPrevented || e.isComposing || isTypingTarget(e.target)) return;
+      if (!isTaggingScreen(window.location.pathname) || e.defaultPrevented || e.isComposing || isTypingTarget(e.target)) return;
       // Option + digit (Alt on Windows) writes energy (the band 1–5; a DJ's 6–8 the melody band; therapy 1–10) even while the plain digits jump to a loaded deck's cues.
       if (e.altKey) {
         const energy = optionDigitAction(e);
@@ -620,33 +622,111 @@ export default function TaggingQueue() {
     </EmptyState>
   );
 
+  const queuePosition = (
+    <div className="min-w-36">
+      <div className="flex items-baseline justify-end gap-2">
+        <span className="micro-label text-cm-faint">Απομένουν</span>
+        <span className="font-mono text-xl font-semibold tabular-nums text-cm-cyan [text-shadow:0_0_14px_oklch(from_var(--cm-cyan)_l_c_h/0.45)]">{counts.remaining}</span>
+      </div>
+      {progress && (
+        <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-cm-track" aria-hidden="true">
+          <div
+            className="h-full origin-left rounded-full bg-cm-cyan transition-transform duration-300 ease-out motion-reduce:transition-none"
+            style={{ transform: `scaleX(${progress.done / Math.max(1, progress.total)})` }}
+          />
+        </div>
+      )}
+      <div className="mt-1 text-right font-mono text-2xs tabular-nums text-cm-faint">
+        {current ? `Track ${counts.position}` : "—"}
+        {progress ? ` · ${progressLine(progress.done, progress.total)}` : ""}
+      </div>
+    </div>
+  );
+  const queueControls = (
+    <div className="flex flex-wrap items-center gap-2">
+      {filters.map((f) => (
+        <SmartChip
+          key={f.q}
+          tone="muted"
+          icon={FILTER_ICONS[f.q] ?? Tags}
+          active={queue === f.q}
+          onClick={() => setQueue(f.q)}
+        >
+          {f.label}
+        </SmartChip>
+      ))}
+      <span className="mx-1 h-4 w-px bg-cm-contrast/10" />
+      <SmartChip
+        tone="muted"
+        icon={Shuffle}
+        active={shuffle}
+        onClick={() => setShuffle((s) => !s)}
+      >
+        Τυχαία σειρά
+      </SmartChip>
+      <Select value={folder || ALL_FOLDERS} onValueChange={v => setFolder(v === ALL_FOLDERS ? "" : v)}>
+        <SelectTrigger size="sm" className={cn("h-7 max-w-[320px] text-xs", embedded && "min-w-0 max-w-full")} aria-label="Από φάκελο">
+          <SelectValue placeholder="Από φάκελο…" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={ALL_FOLDERS}>Όλοι οι φάκελοι</SelectItem>
+          {folders.map(f => (
+            <SelectItem key={f.path} value={f.path}>{f.path} ({f.count.toLocaleString("el-GR")})</SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+  const railCards = (
+    <div className="flex shrink-0 flex-col gap-3">
+    <GlassPanel className="p-4">
+      <div className="mb-3 micro-label text-cm-faint">Πληκτρολόγιο</div>
+      <div className="flex flex-col gap-3">
+        {queueShortcuts().map((group) => (
+          <div key={group.section}>
+            <div className="mb-1 micro-label text-cm-faint">{group.section}</div>
+            <div className="divide-y divide-cm-contrast/6">
+              {group.rows.map((row) => (
+                <KeyboardHint key={row.label} keys={row.keys} label={row.label} />
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </GlassPanel>
+
+    {current && (
+      <GlassPanel className="p-4">
+        <div className="mb-2 flex items-center gap-2 micro-label text-cm-faint">
+          <Activity className="h-3.5 w-3.5" />
+          Στοιχεία track
+        </div>
+        <div className="divide-y divide-cm-contrast/6">
+          {trackFacts(current, profile, keyFormat, therapy, measuredRows).map((f) => (
+            <Tip key={f.key ?? f.label} text={f.hint} side="left">
+              <div aria-busy={f.busy || undefined}><IntelRow label={f.label} value={f.value} tone={f.tone} valueColor={f.color} /></div>
+            </Tip>
+          ))}
+        </div>
+      </GlassPanel>
+    )}
+
+
+    </div>
+  );
+
+  const QueueScroller = embedded ? "div" : "main";
   return (
-    <div className="flex h-full flex-col" {...browse.bind}>
-      {trackMenuDialogs}
-      <PageHeader
+    <div data-tagging-embedded={embedded || undefined}
+      className={embedded ? "@container/tagging flex h-full min-h-0 min-w-0 flex-col" : "flex h-full flex-col"} {...browse.bind}>
+      {(!embedded || splitVisible) && trackMenuDialogs}
+      {!embedded && <PageHeader
         icon={StarHalf}
         title="Χαρακτηρισμός tracks"
         subtitle="Δώσε σε κάθε κομμάτι τις τιμές του, γρήγορα και με το πληκτρολόγιο."
         actions={
         <div className="flex flex-wrap items-center gap-4">
-          <div className="min-w-36">
-            <div className="flex items-baseline justify-end gap-2">
-              <span className="micro-label text-cm-faint">Απομένουν</span>
-              <span className="font-mono text-xl font-semibold tabular-nums text-cm-cyan [text-shadow:0_0_14px_oklch(from_var(--cm-cyan)_l_c_h/0.45)]">{counts.remaining}</span>
-            </div>
-            {progress && (
-              <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-cm-track" aria-hidden="true">
-                <div
-                  className="h-full origin-left rounded-full bg-cm-cyan transition-transform duration-300 ease-out motion-reduce:transition-none"
-                  style={{ transform: `scaleX(${progress.done / Math.max(1, progress.total)})` }}
-                />
-              </div>
-            )}
-            <div className="mt-1 text-right font-mono text-2xs tabular-nums text-cm-faint">
-              {current ? `Track ${counts.position}` : "—"}
-              {progress ? ` · ${progressLine(progress.done, progress.total)}` : ""}
-            </div>
-          </div>
+          {queuePosition}
 
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => move(-1)} disabled={!current || idx === 0}>
@@ -712,45 +792,28 @@ export default function TaggingQueue() {
           </Popover>
         </div>
         }
-      />
+      />}
 
       <div className="flex min-h-0 flex-1">
-        <main className="scroll-fade-y min-w-0 flex-1 overflow-y-auto p-6">
+        <QueueScroller data-tagging-scroll={embedded || undefined}
+          className={cn("scroll-fade-y min-w-0 flex-1 overflow-y-auto", embedded ? "p-4 wrap-anywhere" : "p-6")}>
           {/* At most 1,200 px wide and centred: on a wide screen the card and the grids stretched too far. */}
           <div className="mx-auto flex min-h-full w-full max-w-[1200px] flex-col gap-5">
-          <div className="flex flex-wrap items-center gap-2">
-            {filters.map((f) => (
-              <SmartChip
-                key={f.q}
-                tone="muted"
-                icon={FILTER_ICONS[f.q] ?? Tags}
-                active={queue === f.q}
-                onClick={() => setQueue(f.q)}
-              >
-                {f.label}
-              </SmartChip>
-            ))}
-            <span className="mx-1 h-4 w-px bg-cm-contrast/10" />
-            <SmartChip
-              tone="muted"
-              icon={Shuffle}
-              active={shuffle}
-              onClick={() => setShuffle((s) => !s)}
-            >
-              Τυχαία σειρά
-            </SmartChip>
-            <Select value={folder || ALL_FOLDERS} onValueChange={v => setFolder(v === ALL_FOLDERS ? "" : v)}>
-              <SelectTrigger size="sm" className="h-7 max-w-[320px] text-xs" aria-label="Από φάκελο">
-                <SelectValue placeholder="Από φάκελο…" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL_FOLDERS}>Όλοι οι φάκελοι</SelectItem>
-                {folders.map(f => (
-                  <SelectItem key={f.path} value={f.path}>{f.path} ({f.count.toLocaleString("el-GR")})</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          {embedded ? (
+            <header data-tagging-split-head className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <h2 className="flex items-center gap-2 text-base font-semibold">
+                  <StarHalf aria-hidden="true" className="size-5 text-cm-cyan" />
+                  Αξιολόγηση
+                </h2>
+                {queuePosition}
+              </div>
+              {queueControls}
+              <p className="text-xs leading-relaxed text-cm-muted">
+                Όσο είναι ανοιχτή η Αξιολόγηση, τα plays δεν καταγράφονται στο «Ιστορικό».
+              </p>
+            </header>
+          ) : queueControls}
 
           {therapy && facetsLoaded && facets.length === 0 && (
             <EmptyState icon={Tags} title="Δεν υπάρχει λεξιλόγιο ακόμη" className="w-full">
@@ -790,7 +853,7 @@ export default function TaggingQueue() {
                     </div>
                   </div>
 
-                  <div className="ml-auto flex shrink-0 items-center gap-2">
+                  <div className={cn("ml-auto flex items-center gap-2", embedded ? "min-w-0 flex-wrap" : "shrink-0")}>
                     <button
                       onClick={() => move(-1)}
                       title="Προηγούμενο (K)"
@@ -850,7 +913,8 @@ export default function TaggingQueue() {
                 </div>
               )}
 
-              <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
+              <div className={cn("grid grid-cols-1 items-start gap-4",
+                embedded ? "@min-[60rem]/tagging:grid-cols-2" : "xl:grid-cols-2")}>
                 <div className="@container min-w-0 space-y-4">
               {therapy ? <>
               <div className="grid grid-cols-2 gap-2.5 @[22rem]:grid-cols-3">
@@ -1005,65 +1069,53 @@ export default function TaggingQueue() {
             // A queue confirmed empty: in an empty library it says how to add music, never «all done».
             <EmptyLibraryGate className="w-full">{emptyQueue}</EmptyLibraryGate>
           ) : emptyQueue}
+          {embedded && <aside data-tagging-inline-cards>{railCards}</aside>}
           </div>
-        </main>
+        </QueueScroller>
 
-        {/* in the shell's right rail, so beside a dock in the page column it runs to the window's bottom */}
-        <PageRail>
-        <div
-          style={{ width: `${rightPanelWidth}px` }}
-          className={`relative shrink-0 flex-col min-h-0 ${panelHidden ? "hidden" : "flex"}`}
-        >
-          <ResizeHandle
-            orientation="vertical"
-            isDragging={isRightDragging}
-            ariaLabel="Αλλαγή πλάτους δεξιού panel"
-            className="absolute -left-1.5 inset-y-0 z-30"
-            collapse={{ side: "left", shortcut: RIGHT_PANEL_KEY }}
-            {...rightHandleProps}
-          />
-          {/* The cards are the panel (the owner, 2026-12-02): no frame, fill or padding around them, from the top,
-              with the app's background under the last one. */}
-          <aside data-rail-cards className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-            <div className="flex shrink-0 flex-col gap-3">
-            <GlassPanel className="p-4">
-              <div className="mb-3 micro-label text-cm-faint">Πληκτρολόγιο</div>
-              <div className="flex flex-col gap-3">
-                {queueShortcuts().map((group) => (
-                  <div key={group.section}>
-                    <div className="mb-1 micro-label text-cm-faint">{group.section}</div>
-                    <div className="divide-y divide-cm-contrast/6">
-                      {group.rows.map((row) => (
-                        <KeyboardHint key={row.label} keys={row.keys} label={row.label} />
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </GlassPanel>
-
-            {current && (
-              <GlassPanel className="p-4">
-                <div className="mb-2 flex items-center gap-2 micro-label text-cm-faint">
-                  <Activity className="h-3.5 w-3.5" />
-                  Στοιχεία track
-                </div>
-                <div className="divide-y divide-cm-contrast/6">
-                  {trackFacts(current, profile, keyFormat, therapy, measuredRows).map((f) => (
-                    <Tip key={f.key ?? f.label} text={f.hint} side="left">
-                      <div aria-busy={f.busy || undefined}><IntelRow label={f.label} value={f.value} tone={f.tone} valueColor={f.color} /></div>
-                    </Tip>
-                  ))}
-                </div>
-              </GlassPanel>
-            )}
-
-
-            </div>
-          </aside>
-        </div>
-        </PageRail>
+        {!embedded && <TaggingQueueRail>{railCards}</TaggingQueueRail>}
       </div>
     </div>
+  );
+}
+
+/** Only the standalone page claims the shell's right panel. */
+function TaggingQueueRail({ children }: { children: ReactNode }) {
+  const {
+    size: rightPanelWidth,
+    isDragging: isRightDragging,
+    handleProps: rightHandleProps,
+  } = useResizable({
+    direction: "horizontal",
+    initial: SIDE_PANEL_WIDTH,
+    min: 260,
+    max: 560,
+    storageKey: "cm:tagging-sidebar-width",
+    reverse: true,
+    onClick: () => setPref("tagPanelHidden", true),
+  });
+  // The right panel hides from its own button and its handle, and shows again from the top bar.
+  const [panelHidden, setPanelHidden] = usePref("tagPanelHidden");
+  usePagePanel("right", "Πληκτρολόγιο και στοιχεία track", "πλαϊνού panel", !panelHidden, () => setPanelHidden(!panelHidden));
+  return (
+    <PageRail>
+      <div
+        style={{ width: `${rightPanelWidth}px` }}
+        className={`relative shrink-0 flex-col min-h-0 ${panelHidden ? "hidden" : "flex"}`}
+      >
+        <ResizeHandle
+          orientation="vertical"
+          isDragging={isRightDragging}
+          ariaLabel="Αλλαγή πλάτους δεξιού panel"
+          className="absolute -left-1.5 inset-y-0 z-30"
+          collapse={{ side: "left", shortcut: RIGHT_PANEL_KEY }}
+          {...rightHandleProps}
+        />
+        {/* The cards span the rail from the top, with the app background under the last one. */}
+        <aside data-rail-cards className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+          {children}
+        </aside>
+      </div>
+    </PageRail>
   );
 }

@@ -1,5 +1,5 @@
 // «Ενεργό set δίπλα στα Αρχεία»: the active set beside the Library's table (pages/Library.tsx), as «Χτίσιμο set» draws
-// its rows (components/SetColumn.tsx, lib/useSetEditor.ts), about 980 px wide and resizable. A track dropped on it from
+// its rows (components/SetColumn.tsx, lib/useSetEditor.ts), inside LibrarySplitColumn. A track dropped on it from
 // the table or «Ιστορικό» is appended. Plan: .omc/plans/2026-12-10-library-set-split.md §2.8.
 import { memo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
@@ -10,7 +10,6 @@ import { setsPlaceholder, type SetsState } from "../LibraryTools";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "../ui/EmptyState";
 import { LoadingLine } from "../ui/LoadingLine";
-import { ResizeHandle } from "../ui/ResizeHandle";
 import { toast } from "sonner";
 import { api } from "../../lib/api";
 import { announceExport } from "../../lib/exportDone";
@@ -31,17 +30,15 @@ import { useSetMixButton } from "../../lib/mix/useSetMixButton";
 import { useSetEditor } from "../../lib/useSetEditor";
 import { useBrowseList } from "../../lib/browseTarget";
 import { useTrackDrop } from "../../lib/trackDrag";
-import { useResizable } from "../../lib/useResizable";
 import { usePlayer } from "../../lib/player";
-import { setPref, usePref } from "../../lib/prefs";
+import { usePref } from "../../lib/prefs";
 import { planFor } from "../../lib/setClock";
 import { useSetClockDrift } from "../../lib/useSetClockDrift";
-import { SPLIT_KEY } from "../../lib/pagePanels";
 import { cn } from "../../lib/cn";
 import { ListMusic } from "../../lib/icons";
 import type { MenuSource } from "../../lib/menus/entries";
 import type { TrackMenuSubject } from "../../lib/menus/useTrackMenu";
-import { SET_SPLIT_DEFAULT, SET_SPLIT_MAX, SET_SPLIT_MIN, SPLIT_EMPTY_HINT, SPLIT_WIDTH_KEY, splitWidth } from "../../lib/librarySplit";
+import { SPLIT_EMPTY_HINT } from "../../lib/librarySplit";
 import type { DJSet, SetTrackRow, Track } from "../../lib/types";
 
 const NO_ROWS: SetTrackRow[] = [];
@@ -86,17 +83,6 @@ function SetSplitColumn({
     rows: () => (room !== null && loaded ? editor.rows.map(r => r.track) : []),
     onCursor: t => onOpenTrack(t.id),
   }, selectedTrackId);
-  const { size, isDragging, handleProps } = useResizable({
-    direction: "horizontal",
-    initial: SET_SPLIT_DEFAULT,
-    min: SET_SPLIT_MIN,
-    max: SET_SPLIT_MAX,
-    limit: room ?? undefined,
-    storageKey: SPLIT_WIDTH_KEY,
-    reverse: true,
-    onClick: () => setPref("librarySplit", false),
-  });
-  const width = room === null ? undefined : splitWidth(size, room);
   // A set row dragged within the column is no drop here (it would add itself again); a deck still takes it.
   const { over, handlers } = useTrackDrop(track => void onDropTrack(track), { ignoreSource: "set" });
 
@@ -210,11 +196,9 @@ function SetSplitColumn({
   }
 
   return (
-    <section data-library-split aria-label="Ενεργό set" hidden={room === null} style={{ width }} {...handlers}
-      className={cn("@container/set-rows relative flex h-full min-h-0 shrink-0 flex-col shadow-[inset_1px_0_0_var(--cm-border)]",
+    <div {...handlers}
+      className={cn("@container/set-rows relative flex min-h-0 flex-1 flex-col",
         over && "bg-cm-cyan/5 ring-2 ring-inset ring-cm-cyan/50")}>
-      <ResizeHandle orientation="vertical" isDragging={isDragging} ariaLabel="Αλλαγή πλάτους του set"
-        collapse={{ side: "left", shortcut: SPLIT_KEY }} className="absolute inset-y-0 -left-1.5 z-30" {...handleProps} />
       {room !== null && (
         <ActionContextMenu menu={{ entries: () => entries }} pick={() => (loaded ? activeSetId : null)}>
           <div data-split-head className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 px-3 py-1.5 @min-[30rem]/set-rows:grid-cols-[minmax(8rem,1fr)_minmax(0,auto)_auto]">
@@ -243,7 +227,7 @@ function SetSplitColumn({
       <GigPrepDialog setId={activeSetId} open={gigPrep} onOpenChange={setGigPrep} />
       {/* The active set is the one open last in «Χτίσιμο set», so its «ανοιχτό» mark stays true here. */}
       <ManageSetsDialog open={managing} onOpenChange={setManaging} openSetId={activeSetId} onChanged={onSetsChanged} />
-    </section>
+    </div>
   );
 }
 

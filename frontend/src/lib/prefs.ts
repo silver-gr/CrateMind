@@ -13,6 +13,7 @@ import { normalizeToolbarTab, type LibraryToolbarTab } from "./libraryToolbar";
 import type { DjRangeKey } from "./tempoRanges";
 import type { TableFontSize, TableRowSize } from "./tableLook";
 import { normalizeRecordingFormat, type RecordingFormatPref } from "./recordingCore";
+import type { LibrarySplitPart } from "./librarySplit";
 
 export type LibraryProfile = "dj" | "therapy";
 /** One deck's saved effect: preset id, amount 0..1, and BEATS indexes by preset id (non-default entries only). */
@@ -63,7 +64,8 @@ export interface Prefs {
   deckViewCollapsed: boolean; // two-deck waveform panel folded to a thin strip (waveforms unmount; playback unaffected)
   setsAnalysisFolded: boolean; // Set Builder: the «Επιλεγμένο set» panel hidden, likewise
   libraryInspectorHidden: boolean; // Library: the inspector («Κομμάτι / Crates / Sets») hidden
-  librarySplit: boolean; // Library: the active set beside the table («Ενεργό set δίπλα στα Αρχεία», ⌘\; components/library/SetSplitColumn.tsx)
+  librarySplit: boolean;
+  librarySplitPart: LibrarySplitPart; // The part last opened beside the Library's table.
   tagPanelHidden: boolean; // «Χαρακτηρισμός tracks»: the right panel (keys and track facts) hidden
   setsLastId: number | null; // Set Builder: the set that was open last; a visit without ?id= opens it again
   // «Χαρακτηρισμός tracks»: the queue, folder and order chosen last, for the profile they were chosen in (null: never chosen)
@@ -167,6 +169,7 @@ export const DEFAULT_PREFS: Prefs = {
   setsAnalysisFolded: false,
   libraryInspectorHidden: false,
   librarySplit: false,
+  librarySplitPart: "set",
   tagPanelHidden: false,
   setsLastId: null,
   tagQueue: null,
@@ -294,6 +297,7 @@ export function subscribePrefs(fn: (prefs: Prefs) => void): () => void {
 /** Apply main's snapshot without writing it back. */
 export function applyRemotePrefs(values: Partial<Prefs>): void {
   const current = read();
+  if ("librarySplitPart" in values && values.librarySplitPart !== "tag") values = { ...values, librarySplitPart: "set" };
   if (Object.entries(values).every(([key, value]) => Object.is(current[key as keyof Prefs], value))) return;
   const next = { ...current, ...values };
   cache = next;
@@ -316,6 +320,7 @@ function read(): Prefs {
       visualsMilkdropOrder: stored?.visualsMilkdropOrder === "folder" ? "folder" : "random",
       visualsMilkdropName: stored?.visualsMilkdropName === true,
       librarySplit: stored?.librarySplit === true,
+      librarySplitPart: stored?.librarySplitPart === "tag" ? "tag" : "set",
     };
   } catch {
     cache = { ...DEFAULT_PREFS };

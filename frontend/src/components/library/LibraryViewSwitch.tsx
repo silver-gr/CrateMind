@@ -5,6 +5,7 @@ import { Tip } from "../ui/tooltip";
 import { List, type AppIcon } from "../../lib/icons";
 import { TABLE_VIEW_LABEL, libraryViews, type LibraryViewId } from "../../lib/libraryViews";
 import { LIBRARY_PARTS, libraryPartDrawerId, type LibraryDrawerPart, type LibraryPartToggle } from "../../lib/libraryParts";
+import type { LibrarySplitPart } from "../../lib/librarySplit";
 import type { LibraryProfile } from "../../lib/prefs";
 
 type Choice = LibraryViewId | "table";
@@ -33,7 +34,7 @@ export function LibraryViewSwitch({ value, profile, onChange, drawer, split, onP
   profile: LibraryProfile;
   onChange: (value: Choice) => void;
   drawer: LibraryDrawerPart | null;
-  split: boolean;
+  split: LibrarySplitPart | null;
   onPartToggle: (part: LibraryPartToggle) => void;
 }) {
   const options = useMemo(() => [
@@ -47,14 +48,14 @@ export function LibraryViewSwitch({ value, profile, onChange, drawer, split, onP
         <ChoiceSwitch value={value} options={options} onChange={onChange} ariaLabel="Προβολή συλλογής" size="icon" />
       </div>
       <div role="group" aria-label="Πάνελ συλλογής" data-library-parts className="flex shrink-0 items-center gap-0.5 border-l border-cm-border pl-2">
-        {LIBRARY_PARTS.filter(part => part.id !== "tag").map(({ id, name, icon, kind }) => (
+        {LIBRARY_PARTS.map(({ id, name, icon, kind }) => (
           <LibraryGlyphButton
             key={id}
             type="button"
             label={name}
             icon={icon}
             data-library-part-toggle={id}
-            aria-pressed={kind === "drawer" ? drawer === id : split}
+            aria-pressed={kind === "drawer" ? drawer === id : split === id}
             aria-controls={kind === "drawer" ? libraryPartDrawerId(id) : undefined}
             onClick={() => onPartToggle(id)}
             className="size-10 shrink-0 cursor-pointer rounded-md text-cm-muted transition-[background-color,color,box-shadow] duration-(--cm-dur-fast) hover:text-cm-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan/60 aria-pressed:bg-cm-cyan/14 aria-pressed:text-cm-cyan aria-pressed:shadow-[inset_0_0_0_1px_oklch(from_var(--cm-cyan)_l_c_h/0.3)]"

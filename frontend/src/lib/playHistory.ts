@@ -1,4 +1,5 @@
 import { applyBpmFields, type BpmUpdatedDetail } from "./bpmUpdates";
+import { taggingShown } from "./taggingMode";
 import type { DeckId } from "./player";
 import type { PlayHistoryEntry } from "./types";
 
@@ -119,7 +120,7 @@ export function retryPlayCreate(open: OpenPlays, key: string): OpenPlays {
 }
 
 /** The tagging screen (`/tag`, `/tag/…`; not `/tag-cloud`), where nothing counts. */
-export const isTaggingScreen = (pathname: string) => pathname === "/tag" || pathname.startsWith("/tag/");
+export const isTaggingScreen = (pathname: string) => pathname === "/tag" || pathname.startsWith("/tag/") || taggingShown();
 
 export const playStartMs = (play: PlayHistoryEntry) => Date.parse(play.played_at);
 export function playEndMs(play: PlayHistoryEntry): number {

@@ -1,6 +1,7 @@
 import { getMixer } from "./mixer";
 import { jumpPadLights } from "./jumpPadActions";
 import { PAD_BANK_CODE, getPadBank, getPadShift } from "./padBank";
+import { taggingShown } from "./taggingMode";
 
 // Page snapshot polled by the desktop host (~20 Hz) to drive controller feedback.
 // Keys are a contract with native/src-tauri: emit exactly these, numbers only.
@@ -56,7 +57,7 @@ export const deckLevelNow = (deck: DeckKey): number => read(deck)?.level ?? 0;
 export function snapshot(): DeckTelemetrySnapshot {
   let tagRoute = false;
   try { tagRoute = globalThis.location?.pathname === "/tag"; } catch { /* no location */ }
-  return { tagRoute, A: read("A"), B: read("B") };
+  return { tagRoute: tagRoute || taggingShown(), A: read("A"), B: read("B") };
 }
 
 /** Pad i is lit when a cue with the id assigned to slot i exists. */

@@ -75,7 +75,9 @@ import { hasSortToken, librarySideBySide, totalDurationLabel } from "../lib/libr
 import { INSPECTOR_WIDTH, PageLeftRail, PageRail, PageRailContext, useLeftRailShown } from "../lib/pageRail";
 import { RIGHT_PANEL_KEY, usePagePanel } from "../lib/pagePanels";
 import SetSplitColumn from "../components/library/SetSplitColumn";
-import { SPLIT_NAME, SPLIT_NO_ROOM, SPLIT_TITLE, splitRoom } from "../lib/librarySplit";
+import LibrarySplitColumn from "../components/library/LibrarySplitColumn";
+import TaggingQueue from "./TaggingQueue";
+import { SPLIT_PARTS, splitRoom } from "../lib/librarySplit";
 import { useSessionPlays } from "../lib/useSessionPlays";
 import { useAuditionAt } from "../lib/auditionAt";
 import { useSoundSort } from "../lib/useSoundSort";
@@ -275,10 +277,11 @@ export default function Library() {
     () => { const now = getPref("libraryFacetPanel"); setPref("libraryFacetPanel", { ...now, open: !now.open }); },
     openTab?.icon);
   usePagePanel("right", "Track και Set", "στοιχείων track", !inspectorHidden, () => setInspectorHidden(!inspectorHidden));
-  // «Ενεργό set δίπλα στα Αρχεία»: the active set beside the table, in the page column (components/library/SetSplitColumn.tsx).
   const [splitPref] = usePref("librarySplit");
+  const [splitPart] = usePref("librarySplitPart");
+  const splitLabels = SPLIT_PARTS[splitPart];
   const toggleSplit = useCallback(() => setPref("librarySplit", !getPref("librarySplit")), []);
-  usePagePanel("split", SPLIT_TITLE, SPLIT_NAME, splitPref, toggleSplit, SplitView);
+  usePagePanel("split", splitLabels.title, splitLabels.name, splitPref, toggleSplit, SplitView);
 
   // Wide enough, the inspector sits beside the table in the shell's right rail (so beside a dock in the page column it runs to
   // the window's bottom, as in Set Builder); narrower, it stacks under the table in the page. The page's own width leaves out a
@@ -313,6 +316,7 @@ export default function Library() {
   }, [rightPanelWidth, railAvailable, leftRailShown, splitPref]);
   const room = splitRoom(pageWidth);
   const splitShown = splitPref && wide && room !== null;
+  const tagShown = splitShown && splitPart === "tag";
 
   const listRequest = useRef(0);
   const load = useCallback(async (q: string, background = false) => {
@@ -792,11 +796,11 @@ export default function Library() {
   }
 
   // J/K navigation
-  useEffect(() => {
+  useLayoutEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (isTypingTarget(e.target)) return;
       if (e.key !== "j" && e.key !== "k") return;
-      if (inView) return; // the list is not on show
+      if (inView || tagShown) return;
       const selectedId = selected?.track.id;
       const idx = view.findIndex((t) => t.id === selectedId);
       // The selected track sits in a collapsed group: step to the next/previous visible one.
@@ -819,7 +823,7 @@ export default function Library() {
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [view, grouped, selected, select, inView]);
+  }, [view, grouped, selected, select, inView, tagShown]);
 
   // Controller browse (lib/browseTarget.ts): the cursor selects + scrolls; Load hold adds to the active set.
   // In a view the table is hidden, so the list offers no rows: the knob and a Load hold do nothing there.
@@ -835,8 +839,10 @@ export default function Library() {
   }, selected?.track.id);
   // The split: the controller's knob takes the set's list while a view hides the table, and the table's otherwise
   // (also when the set column is hidden for want of room). With the split off nothing changes.
-  useEffect(() => { if (splitPref) focusBrowseList(splitShown && inView ? "library-set" : "library"); }, [splitPref, splitShown, inView]);
-  useEffect(() => { if (splitShown) refreshSets(); }, [splitShown, refreshSets]);
+  useEffect(() => {
+    if (splitPref && !tagShown) focusBrowseList(splitShown && inView ? "library-set" : "library");
+  }, [splitPref, splitShown, inView, tagShown]);
+  useEffect(() => { if (splitShown && splitPart === "set") refreshSets(); }, [splitShown, splitPart, refreshSets]);
   // The Library part's place on screen while split: the bulk bar centres on it, the «Ετικέτες» drawer opens at its edge.
   const partRef = useRef<HTMLDivElement>(null);
   const [partBox, setPartBox] = useState<{ left: number; width: number } | null>(null);
@@ -993,8 +999,12 @@ export default function Library() {
   const chips = query.trim() ? parseQueryChips(query, facets) : [];
   const toggleDrawer = (next: NonNullable<typeof drawer>) => setDrawer(current => (current === next ? null : next));
   function togglePart(part: LibraryPartToggle) {
-    if (part === "set") toggleSplit();
-    else toggleDrawer(part);
+    if (part === "status" || part === "continue") toggleDrawer(part);
+    else if (getPref("librarySplit") && part === getPref("librarySplitPart")) toggleSplit();
+    else {
+      if (part !== getPref("librarySplitPart")) setPref("librarySplitPart", part);
+      if (!getPref("librarySplit")) toggleSplit();
+    }
   }
   const partButton = (part: LibraryDrawerPart) =>
     pageRef.current?.querySelector<HTMLButtonElement>(`[data-library-part-toggle="${part}"]`) ?? null;
@@ -1273,7 +1283,7 @@ export default function Library() {
         <div data-library-notices className="bg-cm-bg-2/40 px-3 py-2 empty:hidden [&>*:first-child]:mt-0">
           {error && <div className="mt-2 text-xs text-cm-rose">{error}</div>}
           {cut && <p role="note" data-list-cut className="mt-2 text-xs leading-5 text-cm-muted">{cutNotice(tracks.length, total, appliedQuery)}</p>}
-          {splitPref && !splitShown && pageWidth > 0 && <p role="note" data-split-no-room className="mt-2 text-xs leading-5 text-cm-muted">{SPLIT_NO_ROOM}</p>}
+          {splitPref && !splitShown && pageWidth > 0 && <p role="note" data-split-no-room className="mt-2 text-xs leading-5 text-cm-muted">{splitLabels.noRoom}</p>}
         </div>
         <div className={cn("relative flex", wide ? "min-h-0 flex-1" : "h-[min(55dvh,28rem)] min-h-48")}>
         {/* Without a sidebar column and side by side: in the shell's left column, from under the top bar down. */}
@@ -1310,7 +1320,7 @@ export default function Library() {
         <div data-library-column className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div data-library-views className="flex min-w-0 shrink-0 items-center px-3 py-1.5">
           <LibraryViewSwitch value={libView} profile={profile} onChange={showView}
-            drawer={isLibraryDrawerPart(drawer) ? drawer : null} split={splitPref} onPartToggle={togglePart} />
+            drawer={isLibraryDrawerPart(drawer) ? drawer : null} split={splitPref ? splitPart : null} onPartToggle={togglePart} />
         </div>
         <div ref={tableBox} className="relative flex min-h-0 min-w-0 flex-1">
         {/* While a view shows, the table stays mounted (its scroll place and selection survive) but is out of sight,
@@ -1349,7 +1359,7 @@ export default function Library() {
           </div>
         )}
         {/* The list's keys, at the table's top right under its head row (the owner, 2026-12-04; on the toolbar before). */}
-        {!inView && <span aria-hidden data-list-keys className="pointer-events-none absolute top-11 right-5 z-20 hidden items-center gap-1 whitespace-nowrap rounded-md bg-cm-bg-2/70 px-1.5 py-1 text-2xs text-cm-muted backdrop-blur-sm @min-[48rem]:inline-flex">
+        {!inView && !tagShown && <span aria-hidden data-list-keys className="pointer-events-none absolute top-11 right-5 z-20 hidden items-center gap-1 whitespace-nowrap rounded-md bg-cm-bg-2/70 px-1.5 py-1 text-2xs text-cm-muted backdrop-blur-sm @min-[48rem]:inline-flex">
           <Kbd>J ↓</Kbd><Kbd>K ↑</Kbd> πλοήγηση
         </span>}
         {floatLayer}
@@ -1360,11 +1370,14 @@ export default function Library() {
 
       </div>
 
-      {/* The active set, mounted while the split is on, hidden (not unmounted) while the page has no room for it. */}
-      {splitPref && <SetSplitColumn room={splitShown ? room : null} sets={sets} setsState={setsState} activeSetId={activeSetId}
-        onActiveSetChange={chooseActiveSet} onCreateSet={newSetForCrate} onRetrySets={refreshSets} onSetsChanged={onSetsChanged}
-        trackMenu={trackMenu} selectedTrackId={selected?.track.id} onOpenTrack={selectFromUser}
-        addToSet={stableAddToSet} onDropTrack={dropOnSet} />}
+      {splitPref && <LibrarySplitColumn room={splitShown ? room : null} part={splitPart}>
+        {splitPart === "tag" ? <TaggingQueue embedded shown={tagShown} /> : (
+          <SetSplitColumn room={splitShown ? room : null} sets={sets} setsState={setsState} activeSetId={activeSetId}
+            onActiveSetChange={chooseActiveSet} onCreateSet={newSetForCrate} onRetrySets={refreshSets} onSetsChanged={onSetsChanged}
+            trackMenu={trackMenu} selectedTrackId={selected?.track.id} onOpenTrack={selectFromUser}
+            addToSet={stableAddToSet} onDropTrack={dropOnSet} />
+        )}
+      </LibrarySplitColumn>}
 
       {/* side by side: in the shell's right rail, so beside a dock in the page column it runs to the window's bottom */}
       <PageRail inline={!wide}>

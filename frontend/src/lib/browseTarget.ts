@@ -24,6 +24,7 @@ export const BROWSE_FOCUS_CLASS =
 
 const lists = new Map<string, Entry>();
 let focusedId: string | null = null;
+let heldId: string | null = null;
 let version = 0;
 const listeners = new Set<() => void>();
 const bump = () => { version++; listeners.forEach(l => l()); };
@@ -51,7 +52,7 @@ function setCursor(entry: Entry, index: number) {
 export function registerBrowseList(id: string, getSpec: () => BrowseListSpec): () => void {
   const entry: Entry = { getSpec, cursor: -1, key: null };
   lists.set(id, entry);
-  if (focusedId === null) focusedId = id;
+  if (focusedId === null && id !== heldId) focusedId = id;
   bump();
   return () => {
     if (lists.get(id) !== entry) return;
@@ -62,13 +63,24 @@ export function registerBrowseList(id: string, getSpec: () => BrowseListSpec): (
 }
 
 export function focusBrowseList(id: string) {
-  if (!lists.has(id) || focusedId === id) return;
+  if (heldId !== null || !lists.has(id) || focusedId === id) return;
   focusedId = id;
   bump();
 }
 
+/** Give one list temporary ownership without losing the underlying focus. */
+export function holdBrowseFocus(id: string): () => void {
+  heldId = id;
+  bump();
+  return () => {
+    heldId = null;
+    bump();
+  };
+}
+
 /** Next registered list gets focus; a list with no cursor yet starts on its first row. */
 export function cycleFocus() {
+  if (heldId !== null) return;
   const ids = [...lists.keys()];
   if (ids.length < 2) return;
   const next = ids[(Math.max(ids.indexOf(focusedId ?? ""), 0) + 1) % ids.length];
@@ -78,8 +90,8 @@ export function cycleFocus() {
   bump();
 }
 
-export const getFocusedBrowseId = () => focusedId;
-const focused = () => (focusedId ? lists.get(focusedId) ?? null : null);
+export const getFocusedBrowseId = () => heldId ?? focusedId;
+const focused = () => lists.get(getFocusedBrowseId() ?? "") ?? null;
 
 /** Move the focused list's cursor by `delta` rows (clamped; from "no cursor" the first move lands on row 0). */
 export function moveBrowse(delta: number) {
@@ -130,20 +142,23 @@ export function syncBrowseCursor(id: string, trackId: number) {
 export function resetBrowseForTests() {
   lists.clear();
   focusedId = null;
+  heldId = null;
   bump();
 }
 
 /** Register a list for the lifetime of the component. `selectedId` keeps the cursor in step with page-driven selection. */
-export function useBrowseList(id: string, spec: BrowseListSpec, selectedId?: number | null) {
+export function useBrowseList(id: string, spec: BrowseListSpec, selectedId?: number | null, enabled = true) {
   const specRef = useRef(spec);
   specRef.current = spec;
-  useEffect(() => registerBrowseList(id, () => specRef.current), [id]);
+  useEffect(() => {
+    if (enabled) return registerBrowseList(id, () => specRef.current);
+  }, [enabled, id]);
   useEffect(() => {
     if (selectedId != null) syncBrowseCursor(id, selectedId);
-  }, [id, selectedId]);
+  }, [enabled, id, selectedId]);
   useSyncExternalStore(subscribe, () => version, () => version);
   const connected = useMidiConnected();
-  const hasFocus = focusedId === id;
+  const hasFocus = getFocusedBrowseId() === id;
   return {
     focused: connected && hasFocus,
     /** Spread on the list's container element: focus follows pointerdown/wheel, never scroll. */

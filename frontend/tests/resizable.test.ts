@@ -22,7 +22,7 @@ test("useResizable's `limit` acts only through `cap`, and keeps today's behaviou
   expect(src).toContain("parsed >= min && parsed <= max");
 });
 
-test("only the Library's set column passes `limit`", () => {
+test("only the Library's split host passes `limit`", () => {
   const files: string[] = [];
   const walk = (dir: string) => {
     for (const name of readdirSync(dir)) {
@@ -35,5 +35,5 @@ test("only the Library's set column passes `limit`", () => {
   const callers = files.filter(file => readFileSync(file, "utf8").includes("useResizable({"));
   expect(callers.length).toBeGreaterThan(5);
   const limited = callers.filter(file => /useResizable\(\{[^}]*\blimit:/.test(readFileSync(file, "utf8")));
-  expect(limited.map(file => file.split("/src/")[1])).toEqual(["components/library/SetSplitColumn.tsx"]);
+  expect(limited.map(file => file.split("/src/")[1])).toEqual(["components/library/LibrarySplitColumn.tsx"]);
 });

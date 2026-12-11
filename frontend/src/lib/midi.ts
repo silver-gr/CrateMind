@@ -21,6 +21,7 @@ import type { DeckId } from "./player";
 import { getPref } from "./prefs";
 import { addDeckTrackToActiveSet, ratePreviousTransition } from "./setPads";
 import { STATUS_PAD_KEYS, statusPadKeys, tagRoutePadKey } from "./tagKeys";
+import { taggingShown } from "./taggingMode";
 import { toast } from "sonner";
 
 export type MidiAction =
@@ -478,7 +479,7 @@ export function installMidiBridge(): () => void {
     if (!Array.isArray(detail)) return;
     heard = true;
     const ctx: MidiContext = {
-      tagRoute: window.location.pathname === "/tag", now: performance.now(), nudge: canNudge, playing: isPlaying, fxPick: getPref("fxButtonsPickEffect"),
+      tagRoute: window.location.pathname === "/tag" || taggingShown(), now: performance.now(), nudge: canNudge, playing: isPlaying, fxPick: getPref("fxButtonsPickEffect"),
       preTrigger: getPref("preTrigger"), shiftPadQueue: getPref("preTriggerShiftPad"),
     };
     for (const m of detail) {
