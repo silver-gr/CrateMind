@@ -19,9 +19,12 @@ export interface MilkDropSceneProps {
   wave: () => WaveFrame;
   /** The panel's switches, read live. */
   options: () => { auto: boolean; favouritesOnly: boolean; seconds: number };
+  /** Behind the app (backgrounds/ProjectM.tsx): the other moving backgrounds' budget, 30 frames a second at one drawn
+   *  pixel per CSS pixel, since it runs for as long as the app is open. */
+  background?: boolean;
 }
 
-export default function MilkDropScene({ paused, wave, options }: MilkDropSceneProps) {
+export default function MilkDropScene({ paused, wave, options, background = false }: MilkDropSceneProps) {
   const box = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
   const waveRef = useRef(wave);
@@ -54,7 +57,7 @@ export default function MilkDropScene({ paused, wave, options }: MilkDropScenePr
         const id = requestAnimationFrame(callback);
         return () => cancelAnimationFrame(id);
       },
-      size: () => renderSize(el.clientWidth, el.clientHeight, window.devicePixelRatio || 1, resolution),
+      size: () => renderSize(el.clientWidth, el.clientHeight, background ? 1 : window.devicePixelRatio || 1, resolution),
       publish: publishMilkdropView,
       remember: name => setPref("visualsMilkdropPreset", name),
       favourites: milkdropFavourites,
@@ -62,7 +65,7 @@ export default function MilkDropScene({ paused, wave, options }: MilkDropScenePr
       failed: () => setFailed(true),
       listed: setMilkdropListed,
       settings: {
-        fps: fpsOf(getPref("visualsMilkdropFps")),
+        fps: background ? 30 : fpsOf(getPref("visualsMilkdropFps")),
         reduce: paused,
         remembered: getPref("visualsMilkdropPreset"),
         seed: Date.now() >>> 0,
@@ -86,7 +89,7 @@ export default function MilkDropScene({ paused, wave, options }: MilkDropScenePr
       controller.dispose();
       setMilkdropListed(null);
     };
-  }, [paused]);
+  }, [paused, background]);
 
   if (failed) throw new Error("MilkDrop failed");
   return <div ref={box} className="absolute inset-0 bg-black" />;

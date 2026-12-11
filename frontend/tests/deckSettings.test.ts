@@ -226,6 +226,14 @@ describe("«Μηδενισμός EQ, FILTER και FX στη φόρτωση»", 
     expect(read("../src/lib/mix/mixSession.ts")).toContain('{ play: false, placed: "deck" }');
     expect(read("../src/pages/PhraseFinder.tsx")).toContain('placed: seconds != null ? "seek" : undefined');
   });
+
+  // The module does not load under bun (it imports the stretch worklet): the rule was driven in Chromium on 2026-12-11.
+  test("Deck B's first track moves a paused Deck A to the engine, and nothing that places the decks itself does", () => {
+    const player = read("../src/lib/player.tsx");
+    expect(player).toContain('if (deck === "B" && !wasTwoDeck && opts.placed !== "deck") moveDeckAToEngine();');
+    expect(player).toContain('if (!track || deckIsPlaying("A") || deck?.onEngine || transportOwnerOf("A")) return;');
+    expect(player.indexOf("const wasTwoDeck")).toBeLessThan(player.indexOf("const next = loadIntoSlots(slotsRef.current, deck, track, opts"));
+  });
 });
 
 describe("«Σημείο εκκίνησης στη φόρτωση»", () => {

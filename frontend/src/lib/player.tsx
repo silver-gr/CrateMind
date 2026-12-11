@@ -10,7 +10,8 @@ import { toast } from "sonner";
 import type { MediaLike } from "./media";
 import { getMixer, isTwoDeck, setDeckKeyShift, useMidiConnected } from "./mixer";
 import { noteDeckPlaying } from "./lastPlayingDeck";
-import { afterLoad } from "./loadSettings";
+import { afterLoad, seekWhenLoaded } from "./loadSettings";
+import { deckTransportOf, transportOwnerOf } from "./mix/deckTransport";
 
 export type DeckId = "A" | "B";
 export type DeckSlot = { track: Track | null; token: number; autoPlay: boolean };
@@ -152,7 +153,22 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const slotsRef = useRef(slots);
   const commit = (next: DeckSlots) => { slotsRef.current = next; setSlots(next); };
 
+  // Deck B's first track turns the single deck into two. Deck A was loaded on the plain <audio> element, which has no Sync,
+  // loop, key lock or pitch: paused, it loads again on the engine and goes back to where it stood. A playing one is left
+  // alone (the swap would be heard); its Sync button says to load the track again.
+  const moveDeckAToEngine = () => {
+    const { track } = slotsRef.current.A;
+    const deck = deckTransportOf("A");
+    if (!track || deckIsPlaying("A") || deck?.onEngine || transportOwnerOf("A")) return;
+    const at = deck?.trackId === track.id ? deck.position() : 0;
+    const next = loadIntoSlots(slotsRef.current, "A", track, { play: false }, false);
+    if (!next) return;
+    commit(next);
+    afterLoad("A", track, "deck");
+    if (at > 0) seekWhenLoaded("A", track.id, Promise.resolve(at));
+  };
   const load = (deck: DeckId, track: Track, opts: LoadOptions = {}): boolean => {
+    const wasTwoDeck = isTwoDeck(getMixer().midiConnected, slotsRef.current.B.track);
     const next = loadIntoSlots(slotsRef.current, deck, track, opts, deckIsPlaying(deck));
     if (!next) return false;
     if (opts.play ?? true) {
@@ -163,6 +179,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     commit(next);
     rememberDeckLoad(track.id, deck);
     afterLoad(deck, track, opts.placed);
+    if (deck === "B" && !wasTwoDeck && opts.placed !== "deck") moveDeckAToEngine(); // deck rescue and a mix place both decks themselves
     return true;
   };
   const playRouted = (track: Track) => {

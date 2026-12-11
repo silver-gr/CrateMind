@@ -6,7 +6,7 @@ export const QUIET_BACKGROUNDS = ["quiet", "quiet-drift"] as const;
  *  2026-12-03). Every other background, the two Quiet Voids included, is balanced. A first split by eye: move one
  *  between the groups when it reads wrong. */
 export const VIVID_BACKGROUNDS = [
-  "heatwave", "grainient", "grainient-aurora", "grainient-neon", "iridescence", "iridescence-violet", "balatro", "aurora", "prism",
+  "heatwave", "grainient", "grainient-aurora", "grainient-neon", "iridescence", "iridescence-violet", "balatro", "aurora", "prism", "projectm",
 ] as const;
 
 /** The backgrounds whose layer already lets the desktop through (thin lines on a see-through ground): the see-through
@@ -34,6 +34,7 @@ export const BACKGROUND_OPTIONS = [
   { value: "waves", label: "Waves" },
   { value: "heatwave", label: "Heatwave" },
   { value: "line-spiral", label: "Line Spiral" },
+  { value: "projectm", label: "ProjectM" },
 ] as const;
 
 export type BackgroundId = (typeof BACKGROUND_OPTIONS)[number]["value"];

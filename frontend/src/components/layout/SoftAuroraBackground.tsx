@@ -2,6 +2,7 @@ import { Component, Suspense, lazy, useEffect, useRef, useState, type ReactNode 
 import { DEFAULT_PREFS, usePref } from "../../lib/prefs";
 import { useTheme } from "../../lib/theme";
 import { useVisualsOpen } from "../../lib/visuals";
+import { useMusicStage } from "../../lib/backgroundMusic";
 import { AIRY_BACKGROUNDS, QUIET_BACKGROUNDS, VIVID_BACKGROUNDS, isBackgroundId, type BackgroundId } from "../backgrounds/backgrounds";
 import grainUrl from "../backgrounds/grain.png";
 import { playingBeat } from "../backgrounds/beatPulses";
@@ -22,6 +23,7 @@ const Prism = lazy(() => import("../backgrounds/Prism"));
 const Waves = lazy(() => import("../backgrounds/Waves"));
 const Heatwave = lazy(() => import("../backgrounds/Heatwave"));
 const LineSpiral = lazy(() => import("../backgrounds/LineSpiral"));
+const ProjectM = lazy(() => import("../backgrounds/ProjectM"));
 
 const isQuiet = (background: BackgroundId) => (QUIET_BACKGROUNDS as readonly string[]).includes(background);
 
@@ -74,6 +76,8 @@ function SelectedRenderer({ background, light }: { background: BackgroundId; lig
     case "heatwave": return <Heatwave colors={["#7b15d4", "#b37bff", "#00e0f5", "#0057dc"]} source="bottom" spacing={0.6} spread={1} heat={1} speed={0.5} mouseInteraction clickWave stretch={1.4} sharpness={1.6} shimmer={1} dpr={1} />;
     // Line Spiral: the upstream «aurora» preset; each beat of the playing deck bursts as a click does, from a wandering point.
     case "line-spiral": return <LineSpiral colors={["#eafff7", "#4ff0c0", "#2f7bff"]} colorSpread={1.6} lines={6} streaks={0.8} lightMode={light} dpr={1} beat={playingBeat} />;
+    // ProjectM: «Οπτικά»'s MilkDrop scene, its engine in two workers; light mode turns its black ground over (Backgrounds.css).
+    case "projectm": return <ProjectM />;
     case "soft-aurora": return <SoftAurora color1="#06b6d4" color2="#b9e54c" speed={0.35} scale={1.5} brightness={0.8} noiseFrequency={4.5} noiseAmplitude={3.5} bandHeight={0.45} bandSpread={0.6} octaveDecay={0.36} layerOffset={0.75} colorSpeed={1} enableMouseInteraction={false} mouseInfluence={0.1} lightMode={light} />;
     case "balatro": return <Balatro pixelSize={0} crt={1} color1="#6366f1" color2="#0098ff" clickSwirl={false} mouseInteraction={false} contrast={5} speed={1.2} swirl={0.19} scale={0.95} lighting={0.6} rotationSpeed={-0.3} lightMode={light} maxDevicePixelRatio={1} />;
     // Neon Aurora: the Aurora profile in the app's own colours (night, violet, cyan, pale chartreuse), shown fuller than
@@ -82,7 +86,7 @@ function SelectedRenderer({ background, light }: { background: BackgroundId; lig
   }
 }
 
-function GuardedRenderer({ background, light }: { background: BackgroundId; light: boolean }) {
+function GuardedRenderer({ background, light, leaving = false }: { background: BackgroundId; light: boolean; leaving?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const [lost, setLost] = useState(false);
   useEffect(() => {
@@ -93,7 +97,7 @@ function GuardedRenderer({ background, light }: { background: BackgroundId; ligh
     return () => container?.removeEventListener("webglcontextlost", onLost, true);
   }, []);
   return (
-    <div ref={ref} className="cm-background-renderer">
+    <div ref={ref} className="cm-background-renderer" data-leaving={leaving ? "" : undefined}>
       {lost ? <StaticBackground reason="context-lost" /> : (
         <RendererBoundary>
           <Suspense fallback={<StaticBackground reason="loading" />}>
@@ -128,13 +132,20 @@ export default function SoftAuroraBackground() {
   const covered = useVisualsOpen();
   const background = isBackgroundId(selected) ? selected : DEFAULT_PREFS.background;
   const reduce = Boolean(osReduce || prefReduce);
+  // ProjectM's «Μόνο όταν παίζει μουσική»: with no deck playing it fades out to the Quiet Void under it and its workers go.
+  const [onlyPlaying] = usePref("backgroundOnlyPlaying");
+  const onlyWithMusic = background === "projectm" && onlyPlaying;
+  const music = useMusicStage(onlyWithMusic);
   const still = reduce ? "reduced-motion" : !visible ? "page-hidden" : covered ? "visuals" : null;
   return (
     <div aria-hidden className="cm-background" data-background={background}
       data-vivid={(VIVID_BACKGROUNDS as readonly string[]).includes(background) ? "" : undefined}
       data-airy={(AIRY_BACKGROUNDS as readonly string[]).includes(background) ? "" : undefined}>
       {isQuiet(background) ? <QuietBackground drift={background === "quiet-drift" && !reduce} paused={!visible || covered} />
-        : still ? <StaticBackground reason={still} /> : <GuardedRenderer key={background} background={background} light={theme === "light"} />}
+        : still ? <StaticBackground reason={still} /> : <>
+          {background === "projectm" && <QuietBackground drift={false} paused />}
+          {music !== "off" && <GuardedRenderer key={background} background={background} light={theme === "light"} leaving={music === "leaving"} />}
+        </>}
     </div>
   );
 }
