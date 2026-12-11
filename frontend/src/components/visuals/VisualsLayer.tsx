@@ -6,9 +6,9 @@ import { ChoiceSwitch } from "../ui/ChoiceSwitch";
 import { Kbd, Keys } from "../ui/KeyboardHint";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { cn } from "../../lib/cn";
-import { AppWindow, Heart, HeartFilled, ListNumbers, Maximize2, Minimize2, Repeat, SettingsIcon, Shuffle, SkipBack, SkipForward, Star, X } from "../../lib/icons";
+import { AppWindow, Heart, HeartFilled, ListNumbers, Repeat, SettingsIcon, Shuffle, SkipBack, SkipForward, Star, X } from "../../lib/icons";
 import { MILKDROP_NOTE_TEXT, secondsChoices, secondsLabel, type MilkdropOrder, type MilkdropStep, type MilkdropView } from "../../lib/projectm";
-import { MILKDROP_ORDER_LABEL, TRACK_NAME_MODES, VISUALS_SCENES, VISUALS_WINDOW_LABEL, type VisualsScene, type VisualsTrackName, type VisualsTrackNameMode } from "../../lib/visuals";
+import { MILKDROP_ORDER_LABEL, VISUALS_SCENES, VISUALS_WINDOW_LABEL, type VisualsScene, type VisualsTrackName, type VisualsTrackNameMode } from "../../lib/visuals";
 import { VisualsShortcuts, VISUALS_CAP, type VisualsShortcutsProps } from "./VisualsShortcuts";
 
 export type VisualsFlash = { text: string; icon?: "star" | "star-filled"; id: number };
@@ -20,8 +20,8 @@ export interface VisualsLayerProps {
   awake: boolean;
   reduce: boolean;
   name: VisualsTrackName | null;
-  trackNameMode: VisualsTrackNameMode;
-  /** Whether the layer fills the screen; null where the host has no full screen for an element. */
+  /** Whether the layer fills the screen; null where the host has no full screen for an element. No button: ⌥↩ and a
+   *  double-click on the picture. */
   fullscreen: boolean | null;
   onWake?: () => void;
   onScene: (scene: VisualsScene) => void;
@@ -71,7 +71,7 @@ const NAME_SHADOW = "[text-shadow:0_2px_18px_rgb(0_0_0/0.7)]";
 const presetLabel = (name: string) => name.replace(/\.milk$/i, "");
 
 /** What the mode draws, with no state of its own (render-tested). */
-export function VisualsLayer({ rootRef, scene, awake, reduce, name, trackNameMode, fullscreen, onWake, onScene, onTrackNameMode, onFullscreen, onExit,
+export function VisualsLayer({ rootRef, scene, awake, reduce, name, fullscreen, onWake, onScene, onTrackNameMode, onFullscreen, onExit,
   host = "layer", onMoveOut, controlNotice, status,
   milkdrop = null, onMilkdropStep, onMilkdropAuto, onMilkdropSeconds, onMilkdropFavourite, onMilkdropFavouritesOnly, onMilkdropSettings,
   onMilkdropOrder, onMilkdropName, onShortcuts, shortcuts, flash, children }: VisualsLayerProps) {
@@ -130,21 +130,18 @@ export function VisualsLayer({ rootRef, scene, awake, reduce, name, trackNameMod
       <div data-visuals-controls
         className={cn("absolute inset-x-6 bottom-4 flex flex-col items-center gap-2 transition-opacity duration-(--cm-dur-fast)",
           awake ? "opacity-100" : "pointer-events-none opacity-0")}>
-        {/* The first box and, beside it, the key hints, centred on its height (the owner, 2026-12-11). */}
-        <div className="flex flex-wrap items-center justify-center gap-3">
-        <div className="flex flex-wrap items-center justify-center gap-2 rounded-xl border border-cm-border surface-menu p-2 text-cm-text">
+        {/* One bar (the owner, 2026-12-11): the scene first, then the MilkDrop preset and its actions, then the layer's own
+            two buttons. «Όνομα track» and «Πλήρης οθόνη» have no control here any more: S and the name's X, ⌥↩ and a
+            double-click. */}
+        <div data-visuals-bar className="flex max-w-full flex-wrap items-center justify-center gap-2 rounded-xl border border-cm-border surface-menu p-2 text-cm-text">
           <ChoiceSwitch<VisualsScene> value={scene} ariaLabel="Σκηνή" size="xs"
             options={VISUALS_SCENES.map(option => ({ value: option.value, label: option.label }))}
             onChange={onScene} />
-          <div className="flex items-center gap-2 px-1 text-xs text-cm-muted">
-            Όνομα track
-            <ChoiceSwitch value={trackNameMode} onChange={onTrackNameMode} ariaLabel="Όνομα track" size="xs" options={TRACK_NAME_MODES} />
-          </div>
-          {fullscreen !== null && (
-            <Button type="button" variant="ghost" size="xs" onClick={onFullscreen} data-visuals-fullscreen>
-              {fullscreen ? <Minimize2 aria-hidden /> : <Maximize2 aria-hidden />}
-              {fullscreen ? "Έξοδος από πλήρη οθόνη" : "Πλήρης οθόνη"}
-            </Button>
+          {milkdrop && milkdrop.state !== "failed" && (
+            <MilkdropControls view={milkdrop} reduce={reduce} onStep={onMilkdropStep} onAuto={onMilkdropAuto}
+              onSeconds={onMilkdropSeconds} layer={rootRef}
+              onFavourite={onMilkdropFavourite} onFavouritesOnly={onMilkdropFavouritesOnly} onSettings={onMilkdropSettings}
+              onOrder={onMilkdropOrder} />
           )}
           {onMoveOut && <Button type="button" variant="outline" size="xs" onClick={onMoveOut}>
             <AppWindow aria-hidden />
@@ -160,7 +157,9 @@ export function VisualsLayer({ rootRef, scene, awake, reduce, name, trackNameMod
             </Button>
           )}
         </div>
-        <div data-visuals-notes className={cn(CORNER, "flex flex-wrap items-center gap-2")}>
+        {controlNotice && <p role="status" className="rounded-lg surface-menu px-2 py-1 text-xs text-cm-muted">{controlNotice}</p>}
+        {/* The key hints, under the bar. */}
+        <div data-visuals-notes className={cn(CORNER, "flex max-w-full flex-wrap items-center justify-center gap-2")}>
           {scene === "milkdrop" && (
             <>
               <span className="inline-flex items-center gap-1.5"><Kbd className={CORNER_CAP}>←</Kbd><Kbd className={CORNER_CAP}>→</Kbd> άλλο preset</span>
@@ -177,28 +176,20 @@ export function VisualsLayer({ rootRef, scene, awake, reduce, name, trackNameMod
             <Kbd className={CORNER_CAP}>?</Kbd> Συντομεύσεις
           </button>
         </div>
-        </div>
-        {controlNotice && <p role="status" className="rounded-lg surface-menu px-2 py-1 text-xs text-cm-muted">{controlNotice}</p>}
-        {milkdrop && milkdrop.state !== "failed" && (
-          <MilkdropControls view={milkdrop} reduce={reduce} onStep={onMilkdropStep} onAuto={onMilkdropAuto}
-            onSeconds={onMilkdropSeconds} layer={rootRef}
-            onFavourite={onMilkdropFavourite} onFavouritesOnly={onMilkdropFavouritesOnly} onSettings={onMilkdropSettings}
-            onOrder={onMilkdropOrder} />
-        )}
-        {/* A box of its own under the two (the owner, 2026-12-11), with the panel's one-line messages before the warning:
-            the panel above never changes height under the pointer. */}
-        {milkdrop && milkdrop.state !== "failed" && milkdrop.state !== "empty" && (
-          <p data-milkdrop-warning className="max-w-full truncate rounded-lg border border-cm-border surface-menu px-2.5 py-1 text-2xs text-cm-muted">
-            {milkdrop.favouriteFailed ? <span data-milkdrop-favourite-failed>Δεν αποθηκεύτηκε το αγαπημένο. </span>
-              : milkdrop.note ? <span data-milkdrop-note>{MILKDROP_NOTE_TEXT[milkdrop.note]} </span>
-                : !milkdrop.favouritesOnly && milkdrop.eligibleFavourites === 0 ? <span>Δεν υπάρχουν αγαπημένα presets ακόμη. </span> : null}
-            Τα presets δεν έχουν ελεγχθεί για αναλαμπές.
-          </p>
-        )}
         {reduce && <p className="rounded-lg surface-menu px-2 py-1 text-2xs text-cm-muted">Μειωμένη κίνηση: η εικόνα μένει ακίνητη.</p>}
-        {milkdrop?.available && milkdrop.state !== "failed" ? (
-          <div className="flex w-full"><span data-visuals-count className={CORNER}>{presetsAvailable(milkdrop.available)}</span></div>
-        ) : null}
+        {/* The bottom left corner: the presets' count and, beside it, the flash warning in a box of its own, with the bar's
+            one-line messages before it, so the bar never changes height under the pointer. */}
+        {milkdrop && milkdrop.state !== "failed" && milkdrop.state !== "empty" && (
+          <div data-visuals-corner className="flex w-full flex-wrap items-center gap-2">
+            {milkdrop.available ? <span data-visuals-count className={CORNER}>{presetsAvailable(milkdrop.available)}</span> : null}
+            <p data-milkdrop-warning className="max-w-full truncate rounded-lg border border-cm-border surface-menu px-3 py-1.5 text-ui text-cm-muted">
+              {milkdrop.favouriteFailed ? <span data-milkdrop-favourite-failed>Δεν αποθηκεύτηκε το αγαπημένο. </span>
+                : milkdrop.note ? <span data-milkdrop-note>{MILKDROP_NOTE_TEXT[milkdrop.note]} </span>
+                  : !milkdrop.favouritesOnly && milkdrop.eligibleFavourites === 0 ? <span>Δεν υπάρχουν αγαπημένα presets ακόμη. </span> : null}
+              Τα presets δεν έχουν ελεγχθεί για αναλαμπές.
+            </p>
+          </div>
+        )}
       </div>
       {status && <p role="status" className={cn("pointer-events-none absolute inset-x-6 text-center text-xs text-white/80", awake ? "top-6" : "bottom-4")}>
         <span className="rounded-md bg-black/70 px-2 py-1">{status}</span>
@@ -237,9 +228,10 @@ const TONE = {
 const presetsAvailable = (count: number) =>
   count === 1 ? "1 διαθέσιμο preset MilkDrop" : `${count.toLocaleString("el-GR")} διαθέσιμα presets MilkDrop`;
 
-const PANEL = "flex flex-col items-center gap-1.5 rounded-xl border border-cm-border surface-menu p-2 text-cm-text";
+/** The MilkDrop part of the bar: no box of its own. */
+const GROUP = "flex flex-wrap items-center justify-center gap-2";
 
-/** The MilkDrop panel. Inline lines only: a tooltip would portal under the layer, and toasts are hidden under the mode. */
+/** The MilkDrop preset and its actions. Inline lines only: a tooltip would portal under the layer, and toasts are hidden under the mode. */
 function MilkdropControls({ view, reduce, layer, onStep, onAuto, onSeconds, onFavourite, onFavouritesOnly, onSettings, onOrder }: {
   view: MilkdropPanel; reduce: boolean; layer?: RefObject<HTMLDivElement | null>;
   onStep?: (dir: 1 | -1) => void; onAuto?: (on: boolean) => void; onSeconds?: (seconds: number) => void; onFavourite?: (on: boolean) => void;
@@ -247,63 +239,59 @@ function MilkdropControls({ view, reduce, layer, onStep, onAuto, onSeconds, onFa
 }) {
   if (view.state === "empty") {
     return (
-      <div data-visuals-milkdrop data-milkdrop-empty className={PANEL}>
-        <div className="flex flex-wrap items-center justify-center gap-2">
-          <span className="px-1 text-xs text-cm-muted">Δεν υπάρχουν presets ακόμη.</span>
-          <Button type="button" variant="outline" size="xs" onClick={onSettings} data-milkdrop-settings>
-            <SettingsIcon aria-hidden />
-            Ρυθμίσεις MilkDrop
-          </Button>
-        </div>
+      <div data-visuals-milkdrop data-milkdrop-empty className={GROUP}>
+        <span className="px-1 text-xs text-cm-muted">Δεν υπάρχουν presets ακόμη.</span>
+        <Button type="button" variant="outline" size="xs" onClick={onSettings} data-milkdrop-settings>
+          <SettingsIcon aria-hidden />
+          Ρυθμίσεις MilkDrop
+        </Button>
       </div>
     );
   }
   // The switch can always be turned off; on only with a favourite in the folder.
   const onlyLocked = !view.favouritesOnly && view.eligibleFavourites === 0;
   return (
-    <div data-visuals-milkdrop className={PANEL}>
-      <div className="flex flex-wrap items-center justify-center gap-2">
-        {/* One width for every name: the panel is centred, and the buttons must not move under the pointer at each preset. */}
-        <div className="flex w-72 min-w-0 flex-col px-1">
-          <span className="micro-caption text-cm-faint">Preset</span>
-          {view.preset
-            ? <span className="truncate text-xs" title={view.preset}>{presetLabel(view.preset)}</span>
-            : <span className="text-xs text-cm-muted">{view.state === "loading" ? "Φόρτωση…" : "—"}</span>}
-        </div>
-        {/* Icons only, each with its name as a native title (a tooltip would open under the layer). A toggle that is on
-            takes its tone; the order is always one of two, each in its own colour. */}
-        {view.preset && (
-          <button type="button" aria-label="Αγαπημένο" aria-pressed={view.favourite} data-milkdrop-favourite
-            title={view.favourite ? "Αφαίρεση από τα αγαπημένα (F)" : "Προσθήκη στα αγαπημένα (F)"}
-            onClick={() => onFavourite?.(!view.favourite)} className={cn(ICON_BUTTON, view.favourite && TONE.amber)}>
-            <Star aria-hidden className={view.favourite ? "fill-current" : undefined} />
-          </button>
-        )}
-        {/* Always enabled: a press during a load waits for it (disabling would drop the focus out of the layer). */}
-        <button type="button" onClick={() => onStep?.(-1)} aria-label="Προηγούμενο preset" title="Προηγούμενο preset (←)" className={ICON_BUTTON}>
-          <SkipBack aria-hidden />
-        </button>
-        <button type="button" onClick={() => onStep?.(1)} aria-label="Επόμενο preset" title="Επόμενο preset (→)" className={ICON_BUTTON}>
-          <SkipForward aria-hidden />
-        </button>
-        <button type="button" aria-label="Αυτόματη αλλαγή" aria-pressed={view.auto} disabled={reduce} data-milkdrop-auto
-          title={view.auto ? "Αυτόματη αλλαγή: ενεργή (L)" : "Αυτόματη αλλαγή: το preset κρατιέται (L)"}
-          onClick={() => onAuto?.(!view.auto)} className={cn(ICON_BUTTON, view.auto && TONE.cyan)}>
-          <Repeat aria-hidden />
-        </button>
-        {/* The time between changes only while they happen. */}
-        {view.auto && !reduce && <SecondsSelect seconds={view.seconds} disabled={false} layer={layer} onSeconds={onSeconds} />}
-        <button type="button" aria-label="Μόνο αγαπημένα" aria-pressed={view.favouritesOnly} disabled={onlyLocked} data-milkdrop-favourites-only
-          title={view.favouritesOnly ? "Μόνο αγαπημένα: ενεργό" : "Μόνο αγαπημένα"}
-          onClick={() => onFavouritesOnly?.(!view.favouritesOnly)} className={cn(ICON_BUTTON, view.favouritesOnly && TONE.rose)}>
-          {view.favouritesOnly ? <HeartFilled aria-hidden /> : <Heart aria-hidden />}
-        </button>
-        <button type="button" aria-label={`Σειρά presets: ${MILKDROP_ORDER_LABEL[view.order]}`} data-milkdrop-order={view.order}
-          title={`${MILKDROP_ORDER_LABEL[view.order]} · πάτα για ${view.order === "random" ? MILKDROP_ORDER_LABEL.folder.toLowerCase() : MILKDROP_ORDER_LABEL.random.toLowerCase()} (R)`}
-          onClick={onOrder} className={cn(ICON_BUTTON, view.order === "random" ? TONE.violet : TONE.chartreuse)}>
-          {view.order === "random" ? <Shuffle aria-hidden /> : <ListNumbers aria-hidden />}
-        </button>
+    <div data-visuals-milkdrop className={GROUP}>
+      {/* One width for every name: the panel is centred, and the buttons must not move under the pointer at each preset. */}
+      <div className="flex w-72 min-w-0 flex-col px-1">
+        <span className="micro-caption text-cm-faint">Preset</span>
+        {view.preset
+          ? <span className="truncate text-xs" title={view.preset}>{presetLabel(view.preset)}</span>
+          : <span className="text-xs text-cm-muted">{view.state === "loading" ? "Φόρτωση…" : "—"}</span>}
       </div>
+      {/* Icons only, each with its name as a native title (a tooltip would open under the layer). A toggle that is on
+          takes its tone; the order is always one of two, each in its own colour. */}
+      {view.preset && (
+        <button type="button" aria-label="Αγαπημένο" aria-pressed={view.favourite} data-milkdrop-favourite
+          title={view.favourite ? "Αφαίρεση από τα αγαπημένα (F)" : "Προσθήκη στα αγαπημένα (F)"}
+          onClick={() => onFavourite?.(!view.favourite)} className={cn(ICON_BUTTON, view.favourite && TONE.amber)}>
+          <Star aria-hidden className={view.favourite ? "fill-current" : undefined} />
+        </button>
+      )}
+      {/* Always enabled: a press during a load waits for it (disabling would drop the focus out of the layer). */}
+      <button type="button" onClick={() => onStep?.(-1)} aria-label="Προηγούμενο preset" title="Προηγούμενο preset (←)" className={ICON_BUTTON}>
+        <SkipBack aria-hidden />
+      </button>
+      <button type="button" onClick={() => onStep?.(1)} aria-label="Επόμενο preset" title="Επόμενο preset (→)" className={ICON_BUTTON}>
+        <SkipForward aria-hidden />
+      </button>
+      <button type="button" aria-label="Αυτόματη αλλαγή" aria-pressed={view.auto} disabled={reduce} data-milkdrop-auto
+        title={view.auto ? "Αυτόματη αλλαγή: ενεργή (L)" : "Αυτόματη αλλαγή: το preset κρατιέται (L)"}
+        onClick={() => onAuto?.(!view.auto)} className={cn(ICON_BUTTON, view.auto && TONE.cyan)}>
+        <Repeat aria-hidden />
+      </button>
+      {/* The time between changes only while they happen. */}
+      {view.auto && !reduce && <SecondsSelect seconds={view.seconds} disabled={false} layer={layer} onSeconds={onSeconds} />}
+      <button type="button" aria-label="Μόνο αγαπημένα" aria-pressed={view.favouritesOnly} disabled={onlyLocked} data-milkdrop-favourites-only
+        title={view.favouritesOnly ? "Μόνο αγαπημένα: ενεργό" : "Μόνο αγαπημένα"}
+        onClick={() => onFavouritesOnly?.(!view.favouritesOnly)} className={cn(ICON_BUTTON, view.favouritesOnly && TONE.rose)}>
+        {view.favouritesOnly ? <HeartFilled aria-hidden /> : <Heart aria-hidden />}
+      </button>
+      <button type="button" aria-label={`Σειρά presets: ${MILKDROP_ORDER_LABEL[view.order]}`} data-milkdrop-order={view.order}
+        title={`${MILKDROP_ORDER_LABEL[view.order]} · πάτα για ${view.order === "random" ? MILKDROP_ORDER_LABEL.folder.toLowerCase() : MILKDROP_ORDER_LABEL.random.toLowerCase()} (R)`}
+        onClick={onOrder} className={cn(ICON_BUTTON, view.order === "random" ? TONE.violet : TONE.chartreuse)}>
+        {view.order === "random" ? <Shuffle aria-hidden /> : <ListNumbers aria-hidden />}
+      </button>
     </div>
   );
 }

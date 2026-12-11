@@ -17,24 +17,23 @@ const css = src("index.css");
 
 const noop = () => {};
 const props = (over: Partial<VisualsLayerProps> = {}): VisualsLayerProps => ({
-  scene: "line-spiral", awake: true, reduce: false, name: null, trackNameMode: "change", fullscreen: null,
+  scene: "line-spiral", awake: true, reduce: false, name: null, fullscreen: null,
   onScene: noop, onTrackNameMode: noop, onFullscreen: noop, onExit: noop, onShortcuts: noop, ...over,
 });
 const render = (over: Partial<VisualsLayerProps> = {}) => renderToString(<VisualsLayer {...props(over)} />);
 
 describe("the layer", () => {
-  test("covers the window, names itself, and offers the scenes, the name switch and the exit, in Greek", () => {
+  test("covers the window, names itself, and offers the scenes and the exit, in Greek", () => {
     const html = render();
     expect(html).toContain('role="region"');
     expect(html).toContain('tabindex="-1"');
     expect(html).toContain('aria-label="Οπτικά"');
     expect(html).toContain("fixed inset-0 z-[60]");
     for (const scene of VISUALS_SCENES) expect(html).toContain(scene.label);
-    expect(html).toContain('role="group" aria-label="Όνομα track"');
-    for (const choice of ["Νέο", "Πάντα", "Όχι"]) expect(html).toContain(choice);
+    // «Όνομα track» has no switch in the controls (the owner, 2026-12-11): S and the name's X set it.
+    expect(html).not.toContain('aria-label="Όνομα track"');
     expect(html).toContain('aria-label="Έξοδος από τα Οπτικά"');
     expect(html).toContain("Esc");
-    expect(html).not.toContain("Πλήρης οθόνη"); // no element full screen in this host
     expect(html).not.toContain("Μειωμένη κίνηση");
   });
 
@@ -47,9 +46,12 @@ describe("the layer", () => {
     expect(asleep).toContain("cursor-none");
   });
 
-  test("full screen is offered where the host has it, and says which way it goes", () => {
-    expect(render({ fullscreen: false })).toContain("Πλήρης οθόνη");
-    expect(render({ fullscreen: true })).toContain("Έξοδος από πλήρη οθόνη");
+  test("full screen has no button: the key and the double-click are its ways", () => {
+    for (const fullscreen of [null, false, true]) {
+      const html = render({ fullscreen });
+      expect(html).not.toContain("data-visuals-fullscreen");
+      expect(html).not.toContain("Πλήρης οθόνη");
+    }
   });
 
   test("a new track's line shows over the picture, with one live region that stays", () => {
@@ -325,6 +327,23 @@ describe("the MilkDrop scene", () => {
     expect(heart(turnedOn)).toContain("border-cm-rose/50");
     expect(turnedOn).toContain("Κανένα αγαπημένο preset δεν είναι διαθέσιμο.");
     expect(render({ scene: "milkdrop", milkdrop: md({ note: "host" }) })).toContain("Δεν ήταν δυνατή η φόρτωση των presets.");
+  });
+
+  test("one bar starts with the scene; the hints follow it, and the warning stands beside the count in the corner", () => {
+    const html = render({ scene: "milkdrop", milkdrop: md({ available: 10183 }) });
+    const at = (mark: string) => html.indexOf(mark);
+    const bar = at("data-visuals-bar");
+    expect(bar).toBeGreaterThan(-1);
+    expect(html.match(/surface-menu p-2/g)).toHaveLength(1); // one box, not two
+    const order = [bar, at('aria-label="Σκηνή"'), at("data-visuals-milkdrop="), at("data-visuals-exit"), at("data-visuals-notes"),
+      at("data-visuals-corner"), at("data-visuals-count"), at("data-milkdrop-warning")];
+    expect(order.every(index => index > -1)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(html).toMatch(/<p data-milkdrop-warning="true" class="[^"]*px-3 py-1\.5 text-ui /);
+    // The other scenes keep the same bar, without the MilkDrop part or the corner.
+    const plain = render();
+    expect(plain).toContain("data-visuals-bar");
+    expect(plain).not.toContain("data-visuals-corner");
   });
 
   test("the panel is icons: previous, next, the automatic change, the order in two colours; the warning has a box of its own", () => {

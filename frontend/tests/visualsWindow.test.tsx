@@ -357,7 +357,7 @@ test("moving waits for hello, and blocked, refused, canceled and silent opens fa
 
 test("window copy and shortcut groups render without in-window controls", () => {
   const html = renderToString(<VisualsLayer host="window" fullscreen={false} scene="line-spiral" awake reduce={false}
-    name={null} trackNameMode="change" status="Δεν φτάνει ήχος από το κύριο παράθυρο."
+    name={null} status="Δεν φτάνει ήχος από το κύριο παράθυρο."
     shortcuts={{ mac: false, closing: false, onClose() {} }}
     onShortcuts={() => {}} onScene={() => {}} onTrackNameMode={() => {}} onExit={() => {}} onFullscreen={() => {}} />);
   // No close button in the separate window (the owner, 2026-12-11): its title bar closes it, and the hints name Esc.

@@ -528,7 +528,7 @@ export function VisualsScreen({ host, root, controlNotice, status }: {
   }, [host.kind, root]);
 
   return (
-    <VisualsLayer rootRef={root} scene={scene} awake={awake} reduce={reduce} name={name} trackNameMode={trackNameMode}
+    <VisualsLayer rootRef={root} scene={scene} awake={awake} reduce={reduce} name={name}
       host={host.kind} fullscreen={host.fullscreen.state} onWake={wake} onScene={setScene} onTrackNameMode={setTrackNameMode}
       onFullscreen={host.fullscreen.toggle} onExit={host.exit} onMoveOut={host.moveOut}
       controlNotice={controlNotice} status={status}
