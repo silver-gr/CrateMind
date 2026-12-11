@@ -452,10 +452,13 @@ def test_the_work_check_and_the_tests_teardown_see_the_download(data, monkeypatc
     assert [p for p in (data / "milkdrop").iterdir()] == []
 
 
-def test_a_backup_restore_is_refused_while_a_pack_downloads():
+def test_nothing_restarts_the_service_while_a_pack_downloads(monkeypatch):
+    """A restore, a music-folder change and a library import all ask this one function
+    (test_backup_restore.py, test_desktop_bootstrap.py)."""
     from app.api import backups
-    source = Path(backups.__file__).read_text(encoding="utf-8")
-    assert "if milkdrop_presets.running():" in source and "raise HTTPException(409, BUSY_MILKDROP)" in source
+    assert backups.work_a_restart_cuts() is None
+    monkeypatch.setattr(mp, "running", lambda: True)
+    assert backups.work_a_restart_cuts() == backups.BUSY_MILKDROP
 
 
 # ---- textures -----------------------------------------------------------------------------------------------------
