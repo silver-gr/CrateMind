@@ -9,6 +9,7 @@ import { SettingsRoute } from "../components/SettingsDialog";
 import { useFirstRunOpen } from "../lib/firstRun";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { usePref } from "../lib/prefs";
+import { CHANGELOG_PATH } from "../lib/appInfo";
 import type { LibraryViewId } from "../lib/libraryViews";
 
 const CollectionProvenance = lazy(() => import("../pages/CollectionProvenance"));
@@ -22,6 +23,7 @@ const TaggingQueue = lazy(() => import("../pages/TaggingQueue"));
 const Artists = lazy(() => import("../pages/Artists"));
 const PlayHistory = lazy(() => import("../pages/PlayHistory"));
 const Glossary = lazy(() => import("../pages/Glossary"));
+const Changelog = lazy(() => import("../pages/Changelog"));
 const Prep = lazy(() => import("../pages/Prep"));
 
 /**
@@ -75,6 +77,7 @@ function AppContent() {
             <Route path="/dj-stats" element={<ViewAlias id="stats" />} />
             <Route path="/settings" element={<SettingsRoute />} />
             <Route path="/glossary" element={<Glossary />} />
+            <Route path={CHANGELOG_PATH} element={<Changelog />} />
             <Route path="/prep" element={<Prep />} />
             <Route path="/names" element={<ViewAlias id="names" />} />
           </Routes> : (
