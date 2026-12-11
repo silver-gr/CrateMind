@@ -13,7 +13,7 @@ import { holeRound, TourBubble, TourCard, TourSpotlight } from "./TourBubble";
 import { isDesktopRuntime } from "../lib/desktopRuntime";
 import { firstRunOpen } from "../lib/firstRun";
 import { hasOpenSurface } from "../lib/keyboardGuard";
-import { getDeckPlayState, subscribeDeckPlayState } from "../lib/lastPlayingDeck";
+import { getDeckPlayState } from "../lib/lastPlayingDeck";
 import { libraryView } from "../lib/libraryViews";
 import { getMixSession } from "../lib/mix/mixSession";
 import { anyWindowOpen, isWindowOpen, useAnyWindowOpen, type AppWindow } from "../lib/openWindows";
@@ -471,33 +471,16 @@ export default function TourCoach() {
     else if (!live.current.walk && !live.current.ambient) setAnnounce("");
   }, [cardShown]);
 
-  // The dark layer lifts for the message on show as soon as the user goes on working: a press or a key outside the message,
-  // or a deck that starts or stops (the controller). The ring and the message stay; the next message dims again.
+  // The dark layer stays for as long as a message shows (the owner, 2026-12-11: it lifted at any press or key, "closes
+  // very easily"): only closing the message, or finishing the guide, takes it away. It still takes no pointer.
   const messageKey = bubble ? (walk ? `walk-${walk.ids[walk.index]}` : ambient ? `tip-${ambient.id}` : "card") : null;
-  const [lifted, setLifted] = useState<string | null>(null);
-  useEffect(() => {
-    setLifted(null);
-    if (!messageKey) return;
-    const lift = () => setLifted(messageKey);
-    const outside = (event: Event) => {
-      if (!(event.target instanceof Element && event.target.closest("[data-tour-bubble]"))) lift();
-    };
-    window.addEventListener("pointerdown", outside, true);
-    window.addEventListener("keydown", outside, true);
-    const off = subscribeDeckPlayState(lift);
-    return () => {
-      window.removeEventListener("pointerdown", outside, true);
-      window.removeEventListener("keydown", outside, true);
-      off();
-    };
-  }, [messageKey]);
   const hole = !cardShown && spot.at !== "wait" ? spot.hole ?? null : null;
 
   return (
     <>
       <span role="status" className="sr-only">{announce}</span>
       {bubble && typeof document !== "undefined"
-        ? createPortal(<TourSpotlight step={messageKey} hole={hole} dim={lifted !== messageKey} />, document.body) : null}
+        ? createPortal(<TourSpotlight step={messageKey} hole={hole} />, document.body) : null}
       {bubble && typeof document !== "undefined" ? createPortal(bubble, document.body) : null}
     </>
   );

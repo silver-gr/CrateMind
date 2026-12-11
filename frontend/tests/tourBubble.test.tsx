@@ -96,13 +96,12 @@ describe("the coach's wiring (source)", () => {
     expect(css).toContain(":root[data-visuals] :is([data-tour-bubble], [data-tour-spotlight]) { display: none !important; }");
   });
 
-  test("the dark layer takes no pointer, stands under the message, and lifts when the user goes on working", () => {
+  test("the dark layer takes no pointer, stands under the message, and stays until the message is closed", () => {
     expect(bubble).toContain('data-tour-spotlight aria-hidden className="pointer-events-none fixed inset-0 z-[54]"');
     expect(bubble).toContain("fixed z-[55]");
-    expect(coach).toContain('window.addEventListener("pointerdown", outside, true);');
-    expect(coach).toContain('window.addEventListener("keydown", outside, true);');
-    expect(coach).toContain("subscribeDeckPlayState(lift)");
-    expect(coach).toContain('event.target.closest("[data-tour-bubble]")');
+    // No press, key or deck start lifts it any more (the owner, 2026-12-11): it goes with the message.
+    expect(coach).toContain("<TourSpotlight step={messageKey} hole={hole} />");
+    expect(coach).not.toMatch(/setLifted|subscribeDeckPlayState|addEventListener\("pointerdown", outside/);
   });
 });
 
@@ -114,19 +113,13 @@ describe("the spotlight", () => {
   });
 
   test("with a control the layer has a hole and a ring; without one it covers the whole window", () => {
-    const lit = renderToStaticMarkup(<TourSpotlight hole={hole} dim />);
+    const lit = renderToStaticMarkup(<TourSpotlight hole={hole} />);
     expect(lit).toContain("data-tour-ring");
     expect(lit).toContain('fill-rule="evenodd"');
     expect(dimPath(hole).match(/M/g)).toHaveLength(2);
-    const card = renderToStaticMarkup(<TourSpotlight hole={null} dim />);
+    const card = renderToStaticMarkup(<TourSpotlight hole={null} />);
     expect(card).toContain("data-tour-dim");
     expect(card).not.toContain("data-tour-ring");
     expect(dimPath(null).match(/M/g)).toHaveLength(1);
-  });
-
-  test("lifted, the ring stays and the dark layer goes", () => {
-    const html = renderToStaticMarkup(<TourSpotlight hole={hole} dim={false} />);
-    expect(html).toContain("data-tour-ring");
-    expect(html).not.toContain("data-tour-dim");
   });
 });

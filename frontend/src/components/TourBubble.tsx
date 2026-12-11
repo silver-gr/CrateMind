@@ -49,16 +49,15 @@ export const holeRound = (part: Box): Box => {
 
 /**
  * What draws the eye to a message (the owner, 2026-12-10): the rest of the app under a dark layer, and a ring that pulses
- * three times round the control it points at. It takes no pointer, so the decks and every control work through it.
+ * three times round the control it points at. It takes no pointer, so the decks and every control work through it, and
+ * it stays for as long as its message shows.
  */
-export function TourSpotlight({ hole, dim, step }: { hole: Box | null; dim: boolean; step?: string | null }) {
+export function TourSpotlight({ hole, step }: { hole: Box | null; step?: string | null }) {
   return (
     <div data-tour-spotlight aria-hidden className="pointer-events-none fixed inset-0 z-[54]">
-      {dim && (
-        <svg data-tour-dim className={cn("absolute inset-0 size-full", FADE_IN)}>
-          <path d={dimPath(hole)} fillRule="evenodd" className="fill-black/50 light:fill-black/35" />
-        </svg>
-      )}
+      <svg data-tour-dim className={cn("absolute inset-0 size-full", FADE_IN)}>
+        <path d={dimPath(hole)} fillRule="evenodd" className="fill-black/50 light:fill-black/35" />
+      </svg>
       {/* Keyed by the message: the next one pulses again, while the layer itself stays and never blinks between steps. */}
       {hole && <span key={step ?? "ring"} data-tour-ring className="cm-tour-ring absolute" style={{ ...hole }} />}
     </div>
