@@ -89,7 +89,11 @@ describe("deck history source contracts", () => {
 
   test("PlayerProvider's load records every committed deck load", () => {
     const load = player.slice(player.indexOf("const load = ("), player.indexOf("const playRouted"));
-    expect(load).toMatch(/commit\(next\);\s*rememberDeckLoad\(track\.id, deck\);\s*afterLoad\(deck, track, opts\.placed\);\s*return true;/);
+    expect(load).toMatch(/commit\(next\);\s*rememberDeckLoad\(track\.id, deck\);\s*afterLoad\(deck, track, opts\.placed\);\s*if \(deck === "B"[^\n]*moveDeckAToEngine\(\);[^\n]*\s*return true;/);
+    // Moving a paused Deck A to the engine is not a new load: nothing is recorded for it.
+    const move = player.slice(player.indexOf("const moveDeckAToEngine"), player.indexOf("const load = ("));
+    expect(move).toContain("commit(next);");
+    expect(move).not.toContain("rememberDeckLoad");
   });
 
   test("MiniPlayer does not record loads itself", () => {

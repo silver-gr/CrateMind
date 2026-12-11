@@ -14,6 +14,7 @@ CrateMind was at 0.x while the desktop app was a preview; from 1.0 on, `docs/COM
 
 ### Fixed
 
+- **The first deck keeps its Sync without a controller** — a track loaded while one deck was open had no Sync, loop, key lock or pitch once the second deck opened, until it was loaded again. A paused Deck A now moves to the full engine by itself, at the place where it stood. One that is playing is left alone: load it again when it stops.
 - **A music-folder change no longer ends a recording** — adding, mapping or switching a music folder in Settings › «Συλλογή» restarts CrateMind's service, and it did so in the middle of a set recording: the file was closed there and the decks stopped. It is now refused with the reason while a set records, a YouTube video is made, a set or your music is being copied, or MilkDrop presets download, and the decks play on. The same goes for applying a library from another device («Μεταφορά πλήρους συλλογής»).
 
 ---
