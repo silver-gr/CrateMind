@@ -7,6 +7,7 @@ const url = (path: string) => () => ({ default: path });
 mock.module("../src/lib/audio/peak-limiter.worklet.js?worker&url", url("/test/peak-limiter.worklet.js"));
 mock.module("../src/lib/audio/master-tap.worklet.js?worker&url", url("/test/master-tap.worklet.js"));
 mock.module("../src/lib/audio/masterTap.worker.ts?worker&url", url("/test/masterTap.worker.js"));
+mock.module("../src/lib/visualsTick.worker.ts?worker&url", url("/test/visualsTick.worker.js"));
 mock.module("../src/lib/fxRack/fx-rack.worklet.js?worker&url", url("/test/fx-rack.worklet.js"));
 // Read once, when lib/audio/maximizer.ts first loads: it must be set before any file imports it.
 (globalThis as { __MAXIMIZER__?: boolean }).__MAXIMIZER__ = true;

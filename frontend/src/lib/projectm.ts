@@ -23,6 +23,8 @@ export const PREWARM_S = 6;
  *  own running average, jumps 5–10× on the first frames of sound after silence (step 0 of the plan: frame 1 read bass 7.4–10
  *  against a steady median of 0.9–1.0 in both engines; after 1 s of warm-up it stayed under 3.3). */
 export const SPARE_WARM_S = 1;
+/** A hand cut waits at most this many visible ms for the next whole beat after warming. */
+export const CUT_BEAT_WAIT_MS = 1000;
 /** The fade of an automatic change and of one by hand, in seconds. */
 export const MILKDROP_BLEND_AUTO_S = 2.7;
 export const MILKDROP_BLEND_HAND_S = 0.8;
@@ -140,6 +142,9 @@ export function pcmMessages(samples: Float32Array, recipients: number): { messag
 
 // ---- Order ----------------------------------------------------------------------------------------------------------
 
+export type MilkdropOrder = "random" | "folder";
+export type MilkdropStep = "fade" | "cut";
+
 /** mulberry32: a small seeded generator, so one seed always gives one order. */
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -178,6 +183,14 @@ export function playlist(names: readonly string[], remembered: string, seed: num
     order.unshift(remembered);
   }
   return { order, at: -1 };
+}
+
+/** Folder order keeps every preset in place; the first forward step starts on the remembered one. */
+export function playlistOf(names: readonly string[], remembered: string, seed: number, order: MilkdropOrder = "random"): Playlist {
+  if (order === "random") return playlist(names, remembered, seed);
+  const sorted = [...names].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }));
+  const index = sorted.indexOf(remembered);
+  return { order: sorted, at: index < 0 ? -1 : index - 1 };
 }
 
 /** The position one step forward or back (wrapping) from `p.at`, past every name `ok` refuses; null when none is left.
@@ -244,11 +257,11 @@ export const milkdropView = viewSnapshot;
 export const onMilkdropView = subscribeView;
 
 /** A hand step («Επόμενο» / «Προηγούμενο») for the scene; dropped when no scene listens. */
-const stepListeners = new Set<(dir: 1 | -1) => void>();
-export function stepMilkdrop(dir: 1 | -1): void {
-  for (const listener of stepListeners) listener(dir);
+const stepListeners = new Set<(dir: 1 | -1, how?: MilkdropStep) => void>();
+export function stepMilkdrop(dir: 1 | -1, how?: MilkdropStep): void {
+  for (const listener of stepListeners) listener(dir, how);
 }
-export function onMilkdropStep(fn: (dir: 1 | -1) => void): () => void {
+export function onMilkdropStep(fn: (dir: 1 | -1, how?: MilkdropStep) => void): () => void {
   stepListeners.add(fn);
   return () => { stepListeners.delete(fn); };
 }
@@ -257,9 +270,26 @@ export function onMilkdropStep(fn: (dir: 1 | -1) => void): () => void {
 
 let favourites: ReadonlySet<string> = new Set();
 const favouriteListeners = new Set<() => void>();
-export function setMilkdropFavourites(names: readonly string[]): void {
+let confirmedFavourites: readonly string[] | null = null;
+const confirmedListeners = new Set<(written: boolean) => void>();
+export function setMilkdropFavourites(names: readonly string[], source: "read" | "write" | "remote" | "optimistic" = "read"): void {
+  if (source !== "optimistic") {
+    const changed = !confirmedFavourites || confirmedFavourites.length !== names.length ||
+      names.some((name, index) => confirmedFavourites?.[index] !== name);
+    if (!changed && source === "remote") return;
+    if (changed) confirmedFavourites = names;
+    if (changed || source === "write") {
+      for (const listener of confirmedListeners) listener(source === "write");
+    }
+  }
+  if (names.length === favourites.size && names.every(name => favourites.has(name))) return;
   favourites = new Set(names);
   for (const listener of favouriteListeners) listener();
+}
+export const confirmedMilkdropFavourites = () => confirmedFavourites;
+export function subscribeConfirmedFavourites(listener: (written: boolean) => void): () => void {
+  confirmedListeners.add(listener);
+  return () => { confirmedListeners.delete(listener); };
 }
 export const milkdropFavourites = (): ReadonlySet<string> => favourites;
 const subscribeFavourites = (listener: () => void) => { favouriteListeners.add(listener); return () => { favouriteListeners.delete(listener); }; };

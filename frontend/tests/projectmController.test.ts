@@ -1,8 +1,8 @@
 // The MilkDrop controller against fake workers, fake canvases, a fake network and a manual page clock.
 import { describe, expect, test } from "bun:test";
 import {
-  CONTEXT_LOSS_MAX, HOST_FAILURES_MAX, INIT_DEADLINE_MS, LOAD_DEADLINE_MS, MILKDROP_BLEND_AUTO_S, MILKDROP_BLEND_HAND_S,
-  MILKDROP_MAX_FAILURES, PROBE_FRAMES, SPARE_WARM_S, STILL_FRAMES, type FromWorker, type MilkdropTexture, type MilkdropView, type ToWorker,
+  CONTEXT_LOSS_MAX, CUT_BEAT_WAIT_MS, HOST_FAILURES_MAX, INIT_DEADLINE_MS, LOAD_DEADLINE_MS, MILKDROP_BLEND_AUTO_S, MILKDROP_BLEND_HAND_S,
+  MILKDROP_MAX_FAILURES, PROBE_FRAMES, SPARE_WARM_S, STILL_FRAMES, playlistOf, stepIndex, type FromWorker, type MilkdropOrder, type MilkdropTexture, type MilkdropView, type ToWorker,
 } from "../src/lib/projectm";
 import { createProjectmController, type CanvasLike, type PresetFetch, type WorkerLike } from "../src/lib/projectmController";
 
@@ -40,6 +40,7 @@ type Policy = "ok" | "abort" | "hang";
 
 function harness(opts: {
   names?: string[]; reduce?: boolean; seconds?: number; auto?: boolean; favouritesOnly?: boolean; favourites?: string[];
+  order?: MilkdropOrder; remembered?: string; beat?: () => number | null;
   textures?: () => Promise<MilkdropTexture[]>; fetch?: (name: string) => PresetFetch | "reject"; policy?: (name: string) => Policy; autoReady?: boolean; listFails?: boolean;
 } = {}) {
   const canvases: FakeCanvas[] = [];
@@ -51,7 +52,7 @@ function harness(opts: {
   let t = 0;
   const pcm = new Float32Array(1024).fill(0.5);
   let wave: Float32Array | null = pcm;
-  const options = { auto: opts.auto ?? true, favouritesOnly: opts.favouritesOnly ?? false, seconds: opts.seconds ?? 30 };
+  const options = { auto: opts.auto ?? true, favouritesOnly: opts.favouritesOnly ?? false, seconds: opts.seconds ?? 30, order: opts.order };
   const favourites = new Set(opts.favourites ?? []);
   const controller = createProjectmController({
     makeCanvas: () => { const c = new FakeCanvas(); canvases.push(c); return c; },
@@ -65,6 +66,7 @@ function harness(opts: {
       return answer;
     },
     wave: () => wave,
+    beat: opts.beat,
     frame: callback => { frames.push(callback); return () => { frames = frames.filter(f => f !== callback); }; },
     size: () => ({ width: 640, height: 360 }),
     publish: view => views.push(view),
@@ -72,7 +74,7 @@ function harness(opts: {
     favourites: () => favourites,
     options: () => options,
     failed: () => { failed++; },
-    settings: { fps: 60, reduce: opts.reduce ?? false, remembered: "", seed: 1, hidden: false },
+    settings: { fps: 60, reduce: opts.reduce ?? false, remembered: opts.remembered ?? "", seed: 1, hidden: false },
   });
   const flush = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
   /** Answers what the fake workers were sent, as the policy says. */
@@ -293,6 +295,273 @@ describe("changes", () => {
     await h.advance(SPARE_WARM_S * 1000 + MILKDROP_BLEND_HAND_S * 1000 + 300);
     expect(h.last()?.preset).toBe(spareName);
     expect(front.terminated).toBe(true); // replaced once it became the spare
+  });
+});
+
+describe("hand cuts", () => {
+  const cutHarness = (beat?: () => number | null) => harness({ auto: false, order: "folder", names: ["a", "b", "c", "d"], beat });
+  const incoming = (h: ReturnType<typeof harness>) => h.live().find(w => h.layerOf(w).style.zIndex === "2")!;
+
+  test("without a beat a cut warms, publishes and remembers as a hand step, then settles with no fade", async () => {
+    const h = cutHarness();
+    await h.advance(3000);
+    const old = shown(h)[0];
+    h.controller.step(1, "cut");
+    await h.advance(100);
+    const canvas = h.layerOf(incoming(h));
+    expect(h.last()?.preset).toBe("b");
+    expect(h.remembered).toEqual(["b"]);
+    expect(canvas.style.opacity).toBe("0");
+    expect(old.style.opacity).toBe("1");
+    await h.advance(SPARE_WARM_S * 1000);
+    expect(shown(h)).toEqual([canvas]);
+    expect(canvas.style.zIndex).toBe("1");
+    expect(canvas.style.transition).toBe("");
+  });
+
+  test("a cut waits for the next whole beat; losing the beat settles immediately", async () => {
+    let beat: number | null = 7.25;
+    const h = cutHarness(() => beat);
+    await h.advance(3000);
+    const old = shown(h)[0];
+    h.controller.step(1, "cut");
+    await h.advance(1200);
+    const canvas = h.layerOf(incoming(h));
+    expect(canvas.style.opacity).toBe("0");
+    expect(old.style.opacity).toBe("1");
+    beat = 7.99;
+    await h.advance(32);
+    expect(canvas.style.opacity).toBe("0");
+    beat = 8;
+    await h.advance(16);
+    expect(shown(h)).toEqual([canvas]);
+    await h.advance(400);
+    h.controller.step(1, "cut");
+    await h.advance(1200);
+    const next = h.layerOf(incoming(h));
+    beat = null;
+    await h.advance(16);
+    expect(shown(h)).toEqual([next]);
+  });
+
+  test("a beat jumping backwards at a cue or loop settles a waiting cut", async () => {
+    let beat = 42.8;
+    const h = cutHarness(() => beat);
+    await h.advance(3000);
+    h.controller.step(1, "cut");
+    await h.advance(1200);
+    const canvas = h.layerOf(incoming(h));
+    beat = 42.2; // even within the same whole beat
+    await h.advance(16);
+    expect(shown(h)).toEqual([canvas]);
+  });
+
+  test("a frozen beat waits at most one second after warm-up", async () => {
+    const h = cutHarness(() => 4.5);
+    await h.advance(3000);
+    h.controller.step(1, "cut");
+    await h.advance(SPARE_WARM_S * 1000 + CUT_BEAT_WAIT_MS - 100);
+    const canvas = h.layerOf(incoming(h));
+    expect(canvas.style.opacity).toBe("0");
+    await h.advance(200);
+    expect(shown(h)).toEqual([canvas]);
+  });
+
+  test("hiding while waiting for a beat settles immediately and leaves no running frame clock", async () => {
+    const h = cutHarness(() => 4.5);
+    await h.advance(3000);
+    h.controller.step(1, "cut");
+    await h.advance(1200);
+    const canvas = h.layerOf(incoming(h));
+    h.controller.setVisible(false);
+    expect(shown(h)).toEqual([canvas]);
+    expect(h.frameCount()).toBe(0);
+    expect(canvas.style.transition).toBe("");
+    await h.advance(3000);
+    expect(shown(h)).toEqual([canvas]);
+    h.controller.setVisible(true);
+    await h.advance(32);
+    expect(shown(h)).toEqual([canvas]);
+  });
+
+  test("reduced motion treats a cut as an ordinary still step without reading the beat", async () => {
+    let reads = 0;
+    const h = harness({ auto: false, reduce: true, order: "folder", beat: () => { reads++; return 4.5; } });
+    await h.advance(500);
+    const old = shown(h)[0];
+    h.controller.step(1, "cut");
+    await h.advance(100);
+    expect(h.last()?.preset).toBe("b");
+    expect(h.remembered).toEqual(["b"]);
+    expect(old.style.opacity).toBe("0");
+    expect(shown(h)).toHaveLength(1);
+    expect(reads).toBe(0);
+    expect(h.workers.flatMap(w => w.types()).some(type => type === "run" || type === "pcm")).toBe(false);
+  });
+
+  test("a queued cut survives a running fade, its landing gap, and an eligibility re-plan", async () => {
+    let beat = 4.5;
+    const h = harness({ auto: false, order: "folder", names: ["a", "b", "c", "d"], favouritesOnly: true,
+      favourites: ["a", "b", "c", "d"], beat: () => beat, policy: name => name === "c" ? "hang" : "ok" });
+    await h.advance(3000);
+    h.controller.step(1);
+    await h.advance(100);
+    h.controller.step(1, "cut");
+    await h.advance(2300);
+    const worker = h.live().find(w => w.loads().at(-1)?.name === "c")!;
+    const load = worker.loads().at(-1)!;
+    expect(h.last()?.preset).toBe("b");
+    h.favourites.delete("c");
+    worker.reply({ type: "loaded", id: load.id });
+    await h.advance(1200);
+    expect(h.last()?.preset).toBe("d");
+    const canvas = h.layerOf(incoming(h));
+    expect(canvas.style.opacity).toBe("0");
+    expect(h.remembered).toEqual(["b", "d"]);
+    beat = 5;
+    await h.advance(16);
+    expect(shown(h)).toEqual([canvas]);
+  });
+
+  for (const failure of ["missing", "abort", "timeout"] as const) {
+    test(`a cut keeps its style while retrying a ${failure} preset`, async () => {
+      let beat = 4.5;
+      const h = harness({ auto: false, order: "folder", beat: () => beat,
+        fetch: name => name === "b" && failure === "missing" ? { kind: "missing" } : { kind: "ok", bytes: new ArrayBuffer(1) },
+        policy: name => name === "b" ? failure === "abort" ? "abort" : failure === "timeout" ? "hang" : "ok" : "ok" });
+      await h.advance(3000);
+      h.controller.step(1, "cut");
+      await h.advance(failure === "timeout" ? LOAD_DEADLINE_MS + 1200 : 1200);
+      expect(h.last()?.preset).toBe("c");
+      const canvas = h.layerOf(incoming(h));
+      expect(canvas.style.opacity).toBe("0");
+      beat = 5;
+      await h.advance(16);
+      expect(shown(h)).toEqual([canvas]);
+      expect(h.remembered).toEqual(["c"]);
+    });
+  }
+
+  test("an incoming abort during the beat wait restores the shown preset and its playlist position", async () => {
+    const h = harness({ auto: false, order: "folder", names: ["a", "b", "c", "d"], beat: () => 4.5,
+      policy: name => name === "c" ? "hang" : "ok" });
+    await h.advance(3000);
+    const old = shown(h)[0];
+    h.controller.step(1, "cut");
+    await h.advance(1200);
+    const dead = incoming(h);
+    dead.reply({ type: "aborted", during: "render" });
+    expect(h.last()?.preset).toBe("a");
+    expect(shown(h)).toEqual([old]);
+    await h.advance(100);
+    expect(dead.terminated).toBe(true);
+    const retry = h.live().find(w => w.loads().at(-1)?.name === "c")!;
+    h.controller.step(-1, "cut"); // queued behind recovery
+    retry.reply({ type: "loaded", id: retry.loads().at(-1)!.id });
+    await h.advance(4300);
+    // A rollback left the original position at a: recovery skips b, and back from c reaches a again.
+    expect(h.last()?.preset).toBe("a");
+    expect(h.remembered).toEqual(["b", "a"]);
+  });
+
+  test("disposing during the beat wait cancels the transition and drops both layers", async () => {
+    const h = cutHarness(() => 4.5);
+    await h.advance(3000);
+    h.controller.step(1, "cut");
+    await h.advance(1200);
+    const count = h.views.length;
+    h.controller.dispose();
+    await h.advance(3000);
+    expect(h.frameCount()).toBe(0);
+    expect(h.workers.every(w => w.terminated)).toBe(true);
+    expect(h.canvases.every(c => c.dropped)).toBe(true);
+    expect(h.views).toHaveLength(count);
+  });
+
+  test("a context lost during the cut restores the old index before retrying the same unblamed preset", async () => {
+    let holdRetry = false;
+    const h = harness({ auto: false, order: "folder", names: ["a", "b", "c"], beat: () => 4.5,
+      policy: name => holdRetry && name === "b" ? "hang" : "ok" });
+    await h.advance(3000);
+    h.controller.step(1, "cut");
+    await h.advance(1200);
+    const dead = incoming(h);
+    holdRetry = true;
+    h.options.order = "random";
+    dead.reply({ type: "contextlost" });
+    expect(h.last()?.preset).toBe("a");
+    await h.advance(100);
+    const retry = h.live().find(w => w.loads().at(-1)?.name === "b" && w !== dead);
+    expect(retry).toBeDefined(); // index was restored to a; neither c nor a newly shuffled order won the rollback
+    expect(h.last()?.preset).toBe("a");
+  });
+});
+
+describe("live playlist order", () => {
+  const names = ["a", "b", "c", "d", "e", "f", "g"];
+  const nextRandom = (showing: string) => {
+    const list = playlistOf(names, "", 1, "random");
+    list.at = list.order.indexOf(showing);
+    return list.order[stepIndex(list, 1, () => true)!];
+  };
+
+  test("folder order starts on the remembered preset in its natural position", async () => {
+    const h = harness({ auto: false, order: "folder", remembered: "p2", names: ["p10", "p2", "p1"] });
+    await h.advance(3000);
+    expect(h.last()?.preset).toBe("p2");
+    h.controller.step(1);
+    await h.advance(100);
+    expect(h.last()?.preset).toBe("p10");
+  });
+
+  test("an order change during prewarm waits for the load, then keeps the shown preset and replans the spare", async () => {
+    const h = harness({ auto: false, order: "folder", seconds: 10, names, policy: name => name === "b" ? "hang" : "ok" });
+    await h.advance(6000);
+    const back = h.live().find(w => w.loads().at(-1)?.name === "b")!;
+    h.options.order = "random";
+    await h.advance(100);
+    expect(back.loads().at(-1)?.name).toBe("b");
+    expect(h.last()?.preset).toBe("a");
+    back.reply({ type: "loaded", id: back.loads().at(-1)!.id });
+    await h.advance(100);
+    expect(h.last()?.preset).toBe("a");
+    expect(back.loads().at(-1)?.name).toBe(nextRandom("a"));
+    h.controller.step(1);
+    await h.advance(100);
+    expect(h.last()?.preset).toBe(nextRandom("a"));
+  });
+
+  test("an order change during a failed hand load waits through retry and fade before rebuilding", async () => {
+    const h = harness({ auto: false, order: "folder", names, policy: name => name === "b" ? "hang" : "ok" });
+    await h.advance(3000);
+    h.controller.step(1);
+    await h.advance(100);
+    const back = h.live().find(w => w.loads().at(-1)?.name === "b")!;
+    h.options.order = "random";
+    back.reply({ type: "aborted", during: "load", id: back.loads().at(-1)!.id });
+    await h.advance(100);
+    expect(h.last()?.preset).toBe("c"); // retry uses the folder order it started with
+    await h.advance(2100);
+    h.controller.step(1);
+    await h.advance(100);
+    expect(h.last()?.preset).toBe(nextRandom("c"));
+  });
+
+  test("absent order produces exactly the same loads, views and remembered picks as random", async () => {
+    const run = async (order?: MilkdropOrder) => {
+      const h = harness({ auto: false, names, order });
+      await h.advance(3000);
+      h.controller.step(1);
+      await h.advance(2500);
+      h.controller.step(-1);
+      await h.advance(2500);
+      return h;
+    };
+    const absent = await run();
+    const random = await run("random");
+    expect(JSON.stringify(absent.views)).toBe(JSON.stringify(random.views));
+    expect(absent.workers.map(w => w.loads().map(load => load.name))).toEqual(random.workers.map(w => w.loads().map(load => load.name)));
+    expect(absent.remembered).toEqual(random.remembered);
   });
 });
 

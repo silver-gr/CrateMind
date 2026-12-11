@@ -6,7 +6,8 @@ import { preferenceStorage } from "./preferenceStorage";
  */
 import { useEffect, useState } from "react";
 import type { BackgroundId } from "../components/backgrounds/backgrounds";
-import type { VisualsScene } from "./visuals";
+import { normalizeTrackNameMode, type VisualsScene, type VisualsTrackNameMode } from "./visuals";
+import type { MilkdropOrder } from "./projectm";
 import type { GroupKey } from "./libraryGrouping";
 import { normalizeToolbarTab, type LibraryToolbarTab } from "./libraryToolbar";
 import type { DjRangeKey } from "./tempoRanges";
@@ -102,13 +103,16 @@ export interface Prefs {
   nowPlaying: boolean; // Settings › «Σύστημα» › «Now playing για streams»: the heard track goes to now-playing.txt/.json in the export folder (lib/useNowPlaying.ts)
   setClocks: SetClockPlan[]; // Set Builder «Ρολόι βραδιάς»: per set, its start time, slot end and mix overlap, newest first (lib/setClock.ts sanitises it)
   visualsScene: VisualsScene; // «Οπτικά»: the scene the full-window visuals show (lib/visuals.ts)
-  visualsTrackNames: boolean; // «Οπτικά»: a new track's name shows for a few seconds over the visuals
+  visualsTrackNames: boolean; // Legacy «Οπτικά» switch; read only to migrate the track name mode.
+  visualsTrackNameMode: VisualsTrackNameMode; // «Όνομα track»: on change, always while playing, or off
   visualsMilkdropAuto: boolean; // «Οπτικά»: the MilkDrop scene changes preset by itself every `visualsMilkdropSeconds` («Αυτόματη αλλαγή»)
   visualsMilkdropPreset: string; // «Οπτικά»: the MilkDrop preset (a file name in the presets folder) last picked by hand, shown first next time ("" none)
   visualsMilkdropSeconds: number; // «Χρόνος ανά preset»: drawn seconds between two automatic changes, 10–300 (lib/projectm.ts secondsOf)
   visualsMilkdropFps: 30 | 60; // «Ρυθμός καρέ»: the MilkDrop scene's frame rate (lib/projectm.ts fpsOf; 60 by default)
   visualsMilkdropResolution: "quarter" | "half" | "full"; // «Ανάλυση»: each side of the capped full size, quartered or halved (lib/projectm.ts renderSize)
   visualsMilkdropFavouritesOnly: boolean; // «Μόνο αγαπημένα»: the MilkDrop scene plays only the presets starred in its panel
+  visualsMilkdropOrder: MilkdropOrder; // «Τυχαία σειρά» or «Σειρά φακέλου» in the visuals layer
+  visualsMilkdropName: boolean; // Show the preset's name on the picture while the controls are hidden.
   purePlay: boolean; // «Καθαρή αναπαραγωγή στο 0%»: at rate exactly 1 the two-deck engine plays the decoded samples, not the stretcher (lib/audio/purePlay.ts)
   waveformSections: boolean; // «Επισήμανση μερών»: on the deck lanes a tint, an outer-edge line and a tag («1 Drop») per measured part; on the seek overviews a thin strip while their colour is «Συχνότητες» and «Γραμμή φράσεων» is off (lib/sectionSpans.ts)
   waveformPlayhead: "center" | "third" | "quarter"; // «Θέση playhead»: where the playhead stands on the deck lanes (lib/deckScroll.ts playheadShare)
@@ -201,12 +205,15 @@ export const DEFAULT_PREFS: Prefs = {
   setClocks: [],
   visualsScene: "line-spiral",
   visualsTrackNames: true,
+  visualsTrackNameMode: "change",
   visualsMilkdropAuto: true,
   visualsMilkdropPreset: "",
   visualsMilkdropSeconds: 30,
   visualsMilkdropFps: 60,
   visualsMilkdropResolution: "full",
   visualsMilkdropFavouritesOnly: false,
+  visualsMilkdropOrder: "random",
+  visualsMilkdropName: false,
   purePlay: false,
   mixPointHelper: false,
   waveformSections: true,
@@ -273,6 +280,25 @@ export function normalizeFacetPanel(stored: Partial<Prefs["libraryFacetPanel"]> 
 const KEY = "cratemind:prefs:v1";
 const listeners = new Set<(p: Prefs) => void>();
 let cache: Prefs | null = null;
+type PrefWriter = <K extends keyof Prefs>(key: K, value: Prefs[K]) => void;
+let writer: PrefWriter | null = null;
+
+export function setPrefWriter(next: PrefWriter | null): void { writer = next; }
+export function hasPrefWriter(): boolean { return writer !== null; }
+
+export function subscribePrefs(fn: (prefs: Prefs) => void): () => void {
+  listeners.add(fn);
+  return () => { listeners.delete(fn); };
+}
+
+/** Apply main's snapshot without writing it back. */
+export function applyRemotePrefs(values: Partial<Prefs>): void {
+  const current = read();
+  if (Object.entries(values).every(([key, value]) => Object.is(current[key as keyof Prefs], value))) return;
+  const next = { ...current, ...values };
+  cache = next;
+  listeners.forEach(fn => fn(next));
+}
 
 function read(): Prefs {
   if (cache) return cache;
@@ -286,6 +312,9 @@ function read(): Prefs {
       libraryToolbarTab: normalizeToolbarTab(stored?.libraryToolbarTab),
       // «AAC 128 kbps» is gone (2026-12-10): a stored 128 kbps choice reads as «AAC 256 kbps»; the next save writes it.
       recordingFormat: normalizeRecordingFormat(stored?.recordingFormat ?? DEFAULT_PREFS.recordingFormat),
+      visualsTrackNameMode: normalizeTrackNameMode(stored?.visualsTrackNameMode, stored?.visualsTrackNames),
+      visualsMilkdropOrder: stored?.visualsMilkdropOrder === "folder" ? "folder" : "random",
+      visualsMilkdropName: stored?.visualsMilkdropName === true,
       librarySplit: stored?.librarySplit === true,
     };
   } catch {
@@ -325,7 +354,7 @@ export function moveOldDefaultBackground(storage: { getItem(key: string): string
 // Another web tab wrote the blob: drop this tab's cache so its next setPref merges onto the fresh copy.
 if (typeof window !== "undefined") {
   window.addEventListener("storage", (event) => {
-    if (event.key !== null && event.key !== KEY) return;
+    if (writer || (event.key !== null && event.key !== KEY)) return;
     cache = null;
     const next = read();
     listeners.forEach((fn) => fn(next));
@@ -343,7 +372,8 @@ export function getPref<K extends keyof Prefs>(key: K): Prefs[K] {
 export function setPref<K extends keyof Prefs>(key: K, value: Prefs[K]): void {
   const next = { ...read(), [key]: value };
   cache = next;
-  try {
+  if (writer) writer(key, value);
+  else try {
     preferenceStorage.setItem(KEY, JSON.stringify(next));
   } catch {
     /* ignore quota / private-mode */
@@ -352,6 +382,7 @@ export function setPref<K extends keyof Prefs>(key: K, value: Prefs[K]): void {
 }
 
 export function resetPrefs(): void {
+  if (writer) return;
   cache = { ...DEFAULT_PREFS };
   try {
     preferenceStorage.removeItem(KEY);
@@ -366,10 +397,9 @@ export function usePref<K extends keyof Prefs>(key: K): [Prefs[K], (v: Prefs[K])
   const [value, setValue] = useState<Prefs[K]>(() => read()[key]);
   useEffect(() => {
     const fn = (p: Prefs) => setValue(p[key]);
-    listeners.add(fn);
-    return () => {
-      listeners.delete(fn);
-    };
+    const off = subscribePrefs(fn);
+    fn(read());
+    return off;
   }, [key]);
   return [value, (v: Prefs[K]) => setPref(key, v)];
 }

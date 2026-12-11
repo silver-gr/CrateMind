@@ -57,8 +57,10 @@ import { viewFromLibraryHref } from "../lib/libraryViews";
 import { noteWindowOpen } from "../lib/openWindows";
 import { scanForNewMusic } from "../lib/jobRun";
 import { openVisuals } from "../lib/visuals";
+import { openVisualsWindowOrNotify } from "../lib/visualsWindow";
 import {
   Archive,
+  AppWindow,
   AudioWaveform,
   UserRound,
   BarChart3,
@@ -222,7 +224,7 @@ const commandIcon = (command: PaletteCommand) =>
   command.kind === "rate" ? (command.scale === "darkness" ? Moon : command.scale === "melody" ? Music2 : Gauge) : COMMAND_ICON[command.kind];
 
 /** The names of the palette's rows that are pages but not in NAV (see `namesAPage`). */
-const EXTRA_PAGE_NAMES = [["Σχετικά με το CrateMind"], ["Πρώτα βήματα", "βοήθεια", "οδηγός"], [WHATS_NEW_TITLE, "νέα", "ξενάγηση"], ["Λεξικό όρων"], ["Σάρωση για νέα μουσική", "scan"], ["Επιλογή φόντου", "φόντο"], ["Οπτικά σε όλο το παράθυρο", "οπτικά", "visuals"], ["Ρυθμίσεις", "settings"]];
+const EXTRA_PAGE_NAMES = [["Σχετικά με το CrateMind"], ["Πρώτα βήματα", "βοήθεια", "οδηγός"], [WHATS_NEW_TITLE, "νέα", "ξενάγηση"], ["Λεξικό όρων"], ["Σάρωση για νέα μουσική", "scan"], ["Επιλογή φόντου", "φόντο"], ["Οπτικά σε όλο το παράθυρο", "οπτικά", "visuals"], ["Οπτικά σε ξεχωριστό παράθυρο", "προβολέας", "projector"], ["Ρυθμίσεις", "settings"]];
 
 /** A command row's value in the list: `cmd:` and its key, so the palette's filter can tell it from a page row. */
 const COMMAND_VALUE = "cmd:";
@@ -628,6 +630,11 @@ export default function CommandPalette() {
                 onSelect={() => { setOpen(false); openVisuals(); }}>
                 <Spiral className="h-4 w-4" />
                 <span>Οπτικά σε όλο το παράθυρο</span>
+              </CommandItem>
+              <CommandItem value="Οπτικά σε ξεχωριστό παράθυρο" keywords={["οπτικά", "visuals", "VJ", "προβολέας", "projector", "stream"]}
+                onSelect={() => { setOpen(false); openVisualsWindowOrNotify(); }}>
+                <AppWindow className="h-4 w-4" />
+                <span>Οπτικά σε ξεχωριστό παράθυρο</span>
               </CommandItem>
             </CommandGroup>
             <CommandSeparator />

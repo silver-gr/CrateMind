@@ -4,7 +4,7 @@ import { join } from "node:path";
 import {
   FPS_DEFAULT, MILKDROP_MAX_AREA, PCM_SAMPLES, PROBE_FRAMES, RESOLUTIONS, SECONDS_DEFAULT, SPARE_WARM_S, bytesToPcm,
   eligibleFavourites, favouritesFrom, fpsOf, pcmMessages, playlist, presetAnswer, renderSize, resolutionOf, secondsOf,
-  shuffle, stepIndex,
+  onMilkdropStep, playlistOf, shuffle, stepIndex, stepMilkdrop,
 } from "../src/lib/projectm";
 import { WAVE_FRAMES } from "../src/lib/audio/masterBus";
 
@@ -25,6 +25,26 @@ describe("the order", () => {
     expect(playlist(names, "p17.milk", 3).order[0]).toBe("p17.milk");
     expect(playlist(names, "gone.milk", 3).order).toEqual(shuffle(names, 3));
     expect(playlist(names, "", 3).at).toBe(-1);
+  });
+
+  test("folder order sorts naturally without moving the remembered preset, and starts on it", () => {
+    const names = ["Preset 10.milk", "preset 2.milk", "alpha.milk", "Preset 1.milk"];
+    const p = playlistOf(names, "preset 2.milk", 3, "folder");
+    expect(p.order).toEqual(["alpha.milk", "Preset 1.milk", "preset 2.milk", "Preset 10.milk"]);
+    expect(p.at).toBe(1);
+    expect(p.order[stepIndex(p, 1, () => true)!]).toBe("preset 2.milk");
+    expect(playlistOf(names, "gone", 3, "folder").at).toBe(-1);
+    expect(names[0]).toBe("Preset 10.milk");
+  });
+
+  test("absent order and explicit random are byte-for-byte today's playlist, for every remembered position", () => {
+    for (const remembered of ["", "gone", ...names]) {
+      for (const seed of [0, 1, 7, 42]) {
+        const old = JSON.stringify(playlist(names, remembered, seed));
+        expect(JSON.stringify(playlistOf(names, remembered, seed))).toBe(old);
+        expect(JSON.stringify(playlistOf(names, remembered, seed, "random"))).toBe(old);
+      }
+    }
   });
 
   test("a step skips refused names, wraps, and never returns the current one", () => {
@@ -76,6 +96,15 @@ describe("the drawing buffer", () => {
 });
 
 describe("answers and sound", () => {
+  test("the hand-step bridge carries a cut and retains omitted fade behavior", () => {
+    const calls: unknown[] = [];
+    const off = onMilkdropStep((dir, how) => calls.push([dir, how]));
+    stepMilkdrop(1, "cut");
+    stepMilkdrop(-1);
+    off();
+    stepMilkdrop(1, "fade");
+    expect(calls).toEqual([[1, "cut"], [-1, undefined]]);
+  });
   test("a preset fetch: 2xx bytes, 404/410 a file that went, anything else the host's trouble", () => {
     expect(presetAnswer(200)).toBe("ok");
     expect(presetAnswer(404)).toBe("missing");

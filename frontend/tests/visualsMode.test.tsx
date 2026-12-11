@@ -1,6 +1,7 @@
 import { suppressPlaybackShortcut } from "../src/lib/keyboardGuard";
 import { secondsChoices, secondsLabel } from "../src/lib/projectm";
-import { CONTROLS_IDLE_MS, isFavouriteKey, presetArrow, takeVisualsArrows } from "../src/lib/visuals";
+import { CONTROLS_IDLE_MS, SHORTCUTS_FADE_MS, SHORTCUTS_SHOW_MS, normalizeTrackNameMode, takeVisualsArrows } from "../src/lib/visuals";
+import { visualsKeyAction } from "../src/lib/visualsKeys";
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
@@ -16,8 +17,8 @@ const css = src("index.css");
 
 const noop = () => {};
 const props = (over: Partial<VisualsLayerProps> = {}): VisualsLayerProps => ({
-  scene: "line-spiral", awake: true, reduce: false, name: null, trackNames: true, fullscreen: null,
-  onScene: noop, onTrackNames: noop, onFullscreen: noop, onExit: noop, ...over,
+  scene: "line-spiral", awake: true, reduce: false, name: null, trackNameMode: "change", fullscreen: null,
+  onScene: noop, onTrackNameMode: noop, onFullscreen: noop, onExit: noop, onShortcuts: noop, ...over,
 });
 const render = (over: Partial<VisualsLayerProps> = {}) => renderToString(<VisualsLayer {...props(over)} />);
 
@@ -29,7 +30,8 @@ describe("the layer", () => {
     expect(html).toContain('aria-label="Οπτικά"');
     expect(html).toContain("fixed inset-0 z-[60]");
     for (const scene of VISUALS_SCENES) expect(html).toContain(scene.label);
-    expect(html).toContain("Όνομα νέου track");
+    expect(html).toContain('role="group" aria-label="Όνομα track"');
+    for (const choice of ["Νέο", "Πάντα", "Όχι"]) expect(html).toContain(choice);
     expect(html).toContain('aria-label="Έξοδος από τα Οπτικά"');
     expect(html).toContain("Esc");
     expect(html).not.toContain("Πλήρης οθόνη"); // no element full screen in this host
@@ -51,13 +53,16 @@ describe("the layer", () => {
   });
 
   test("a new track's line shows over the picture, with one live region that stays", () => {
-    const html = render({ name: { text: "Artist – Title", id: 3 } });
+    const html = render({ name: { text: "Artist – Title", id: 3, fades: true } });
     expect(html).toContain("data-visuals-track");
     expect(html).toContain("cm-visuals-name");
     expect(html.match(/role="status"/g)?.length).toBe(1);
     expect(html.split("Artist – Title").length - 1).toBe(2); // the live region and the line
     expect(render()).toContain('role="status"');
     expect(render()).not.toContain("data-visuals-track");
+    const always = render({ trackNameMode: "always", name: { text: "Artist – Title", id: 3, fades: false } });
+    expect(always).toContain("data-visuals-track");
+    expect(always).not.toContain("cm-visuals-name");
   });
 
   test("reduced motion says the picture stays still", () => {
@@ -67,6 +72,39 @@ describe("the layer", () => {
   test("the scene is the child it is given, under the controls", () => {
     const html = render({ children: <canvas data-test-scene /> });
     expect(html.indexOf("data-test-scene")).toBeLessThan(html.indexOf("data-visuals-controls"));
+  });
+
+  test("the shortcuts overlay stays visible independently of the controls", () => {
+    const html = render({ awake: false, fullscreen: false, shortcuts: { mac: true, closing: false, onClose: noop } });
+    expect(html).toContain('role="note"');
+    expect(html).toContain("Κλείσιμο συντομεύσεων");
+    expect(html).toContain("Decks");
+    expect(html).toContain("⌥");
+    expect(html).toContain("↩");
+    expect(html.indexOf('role="note"')).toBeGreaterThan(html.indexOf("data-visuals-controls"));
+    expect(html).not.toContain('role="dialog"');
+    expect(html).not.toContain('data-state="open"');
+  });
+
+  test("only the picture takes right-click and double-click", () => {
+    const steps: number[] = [];
+    let prevented = 0;
+    let fullscreen = 0;
+    const picture = (over: Partial<VisualsLayerProps>) => VisualsLayer(props({
+      onMilkdropStep: dir => steps.push(dir), onFullscreen: () => { fullscreen++; }, ...over,
+    })).props.children[0].props;
+    const context = { preventDefault: () => { prevented++; } };
+    const plain = picture({ fullscreen: null });
+    plain.onContextMenu(context);
+    expect(prevented).toBe(1);
+    expect(steps).toEqual([]);
+    expect(plain.onDoubleClick).toBeUndefined();
+    const milkdrop = picture({ scene: "milkdrop", fullscreen: false });
+    milkdrop.onContextMenu(context);
+    expect(prevented).toBe(2);
+    expect(steps).toEqual([1]);
+    milkdrop.onDoubleClick();
+    expect(fullscreen).toBe(1);
   });
 });
 
@@ -145,9 +183,18 @@ describe("the store and its rules", () => {
   test("the preferences: Line Spiral and the names on by default; a stored unknown scene reads as the default", () => {
     expect(DEFAULT_PREFS.visualsScene).toBe(DEFAULT_VISUALS_SCENE);
     expect(DEFAULT_VISUALS_SCENE).toBe("line-spiral");
-    expect(DEFAULT_PREFS.visualsTrackNames).toBe(true);
+    expect(DEFAULT_PREFS.visualsTrackNameMode).toBe("change");
     expect(isVisualsScene("prismatic-burst")).toBe(true);
     expect(isVisualsScene("heatwave")).toBe(false);
+  });
+
+  test("the legacy off switch migrates only where the new mode is absent", () => {
+    expect(normalizeTrackNameMode(undefined, false)).toBe("off");
+    expect(normalizeTrackNameMode(undefined, true)).toBe("change");
+    expect(normalizeTrackNameMode(undefined, undefined)).toBe("change");
+    for (const mode of ["change", "always", "off"]) expect(normalizeTrackNameMode(mode, false)).toBe(mode);
+    expect(normalizeTrackNameMode("unknown", false)).toBe("change");
+    expect(src("lib/prefs.ts")).toContain("visualsTrackNameMode: normalizeTrackNameMode(stored?.visualsTrackNameMode, stored?.visualsTrackNames)");
   });
 });
 
@@ -158,13 +205,15 @@ describe("the wiring (read from source)", () => {
     expect(mode).toContain("if (!open || typeof document === \"undefined\") return null;");
     expect(mode).toContain("useDrive(visible && !reduce)");
     expect(mode).toContain("made.close();");
-    expect(mode).toContain("existingPlaybackContext()"); // never builds a context
+    const taps = src("lib/visualsAudio.ts");
+    expect(taps).toContain("existingPlaybackContext()"); // never builds a context
     expect(mode).not.toContain("playbackContext()\n");
-    expect(mode).not.toMatch(/\bplaybackContext\(/);
+    expect(taps).not.toMatch(/\bplaybackContext\(/);
   });
 
   test("Escape leaves unless a dialog or menu is open over it, and the shortcut never fires under one", () => {
-    expect(mode).toContain('event.key !== "Escape" || event.defaultPrevented || hasOpenSurface()');
+    expect(mode).toContain("!event.isTrusted || event.defaultPrevented || hasOpenSurface()");
+    expect(mode.indexOf("listenForVisualsKeys(window")).toBeLessThan(mode.indexOf('window.addEventListener("keydown", hold, true)'));
     expect(mode).toContain("!isVisualsShortcut(event, mac) || hasOpenSurface()");
   });
 
@@ -208,6 +257,18 @@ describe("the wiring (read from source)", () => {
     expect(css).toContain(":root[data-reduce-motion] .cm-visuals-name { animation: none; }");
   });
 
+  test("the overlay holds the idle timer, returns focus from its X, and closes with a reduced-motion-aware fade", () => {
+    expect(SHORTCUTS_SHOW_MS).toBe(10_000);
+    expect(SHORTCUTS_FADE_MS).toBe(400);
+    expect(mode).toContain('const held = shortcutsRef.current === "open"');
+    expect(mode).toContain('querySelector("[data-visuals-shortcuts]")?.contains(document.activeElement)');
+    expect(mode).toContain("setTimeout(closeShortcuts, SHORTCUTS_SHOW_MS)");
+    expect(mode).toContain('changeShortcuts(reduceRef.current ? null : "closing")');
+    expect(css).toContain(`.cm-visuals-keys { transition: opacity ${SHORTCUTS_FADE_MS}ms`);
+    expect(css).toContain("@media (prefers-reduced-motion: reduce) { .cm-visuals-keys { transition: none; } }");
+    expect(css).toContain(":root[data-reduce-motion] .cm-visuals-keys { transition: none; }");
+  });
+
   test("the ways in: the command palette, the background popover in the top bar, and the shortcuts sheet", () => {
     expect(src("components/CommandPalette.tsx")).toContain("openVisuals()");
     expect(src("components/layout/AppearanceControls.tsx")).toContain("openVisuals()");
@@ -219,7 +280,8 @@ describe("the wiring (read from source)", () => {
 describe("the MilkDrop scene", () => {
   const mode = src("components/visuals/VisualsMode.tsx");
   const md = (part: Partial<MilkdropPanel>): MilkdropPanel => ({
-    preset: "x", state: "ready", note: null, auto: true, seconds: 30, favouritesOnly: false, favourite: false, eligibleFavourites: 1, favouriteFailed: false, available: 42, ...part,
+    preset: "x", state: "ready", note: null, auto: true, seconds: 30, favouritesOnly: false, favourite: false, order: "random", showName: false,
+    eligibleFavourites: 1, favouriteFailed: false, available: 42, ...part,
   });
 
   test("its panel shows only on that scene: the preset, «Φόρτωση…» while it loads, the buttons always enabled", () => {
@@ -304,27 +366,38 @@ describe("the MilkDrop scene", () => {
     expect(DEFAULT_PREFS.visualsMilkdropFps).toBe(60);
     expect(DEFAULT_PREFS.visualsMilkdropResolution).toBe("full");
     expect(DEFAULT_PREFS.visualsMilkdropFavouritesOnly).toBe(false);
+    expect(DEFAULT_PREFS.visualsMilkdropOrder).toBe("random");
+    expect(DEFAULT_PREFS.visualsMilkdropName).toBe(false);
     expect(mode).toContain('lazy(() => import("./MilkDropScene"))');
     expect(mode).toContain('useWave(visible && !reduce && scene === "milkdrop" && milkdropView.state !== "failed")');
     expect(mode).toContain("componentDidCatch");
     expect(mode).toContain('data-visuals-fallback="renderer-error"');
     expect(mode).toContain("setWave:");
-    expect(mode).toContain("openMasterWave(ctx)");
+    expect(src("lib/visualsAudio.ts")).toContain("openMasterWave(ctx)");
   });
 });
 
 describe("MilkDrop's notes and arrow keys", () => {
   const panel: MilkdropPanel = {
-    preset: "x", state: "ready", note: null, auto: true, seconds: 30, favouritesOnly: false, favourite: false, eligibleFavourites: 0, favouriteFailed: false, available: 10184,
+    preset: "x", state: "ready", note: null, auto: true, seconds: 30, favouritesOnly: false, favourite: false, order: "random", showName: false,
+    eligibleFavourites: 0, favouriteFailed: false, available: 10184,
   };
 
-  test("the count of presets and the arrows' note stand under the controls, on MilkDrop only", () => {
+  test("dark caps and the shortcuts button are on every scene, with extra keys and the count on MilkDrop", () => {
     const html = render({ scene: "milkdrop", milkdrop: panel });
     expect(html).toContain("10.184 διαθέσιμα presets MilkDrop");
-    expect(html).toContain("Βελάκια: άλλο preset · F: αγαπημένο · Esc: κλείσιμο");
+    const note = (markup: string) => markup.slice(markup.indexOf("data-visuals-notes"));
+    expect(note(html)).toContain("border-white/25");
+    for (const cap of ["←", "→", "F", "Esc", "?"]) expect(note(html)).toContain(`>${cap}</kbd>`);
     expect(render({ scene: "milkdrop", milkdrop: { ...panel, available: 1 } })).toContain("1 διαθέσιμο preset MilkDrop");
     expect(render({ scene: "milkdrop", milkdrop: { ...panel, available: null } })).not.toContain("διαθέσιμα");
-    expect(render()).not.toContain("data-visuals-notes");
+    const plain = note(render());
+    expect(plain).toContain("data-visuals-shortcuts-trigger");
+    expect(plain).toContain("Συντομεύσεις");
+    expect(plain).toContain(">Esc</kbd>");
+    expect(plain).toContain(">?</kbd>");
+    expect(plain).not.toContain(">←</kbd>");
+    expect(plain).not.toContain(">F</kbd>");
   });
 
   test("the picture keeps its own stacking, so no canvas covers the controls", () => {
@@ -337,19 +410,31 @@ describe("MilkDrop's notes and arrow keys", () => {
 
   test("an arrow steps the presets; with a modifier, or any other key, nothing", () => {
     const key = (name: string, over = {}) => ({ key: name, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...over });
-    expect(["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp", "a"].map(name => presetArrow(key(name)))).toEqual([1, 1, -1, -1, null]);
-    expect(presetArrow(key("ArrowRight", { metaKey: true }))).toBeNull();
+    const match = (event: ReturnType<typeof key>) => visualsKeyAction(event, { scene: "milkdrop", fullscreenKnown: false });
+    expect(["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp", "a"].map(name => match(key(name)))).toEqual(["next", "next", "previous", "previous", null]);
+    expect(match(key("ArrowRight", { metaKey: true }))).toBeNull();
   });
 
   test("F stars the preset, on a Greek layout too; with a modifier nothing; with the controls hidden a line says what it did", () => {
     const key = (over = {}) => ({ key: "φ", code: "KeyF", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...over });
-    expect(isFavouriteKey(key())).toBe(true);
-    expect(isFavouriteKey(key({ code: "KeyG" }))).toBe(false);
-    for (const modifier of ["metaKey", "ctrlKey", "altKey", "shiftKey"]) expect(isFavouriteKey(key({ [modifier]: true }))).toBe(false);
-    const flash = { on: true, id: 1 };
-    expect(render({ scene: "milkdrop", milkdrop: panel, awake: false, favouriteFlash: flash })).toContain("Στα αγαπημένα");
-    expect(render({ scene: "milkdrop", milkdrop: panel, awake: false, favouriteFlash: { on: false, id: 2 } })).toContain("Εκτός αγαπημένων");
-    expect(render({ scene: "milkdrop", milkdrop: panel, awake: true, favouriteFlash: flash })).not.toContain("data-visuals-favourite-flash");
+    const match = (event: ReturnType<typeof key>) => visualsKeyAction(event, { scene: "milkdrop", fullscreenKnown: false });
+    expect(match(key())).toBe("favourite");
+    expect(match(key({ code: "KeyG" }))).toBeNull();
+    for (const modifier of ["metaKey", "ctrlKey", "altKey", "shiftKey"]) expect(match(key({ [modifier]: true }))).toBeNull();
+    const flash = { text: "Στα αγαπημένα", icon: "star-filled", id: 1 } as const;
+    expect(render({ scene: "milkdrop", milkdrop: panel, awake: false, flash })).toContain("Στα αγαπημένα");
+    expect(render({ scene: "milkdrop", milkdrop: panel, awake: false, flash: { text: "Εκτός αγαπημένων", icon: "star", id: 2 } })).toContain("Εκτός αγαπημένων");
+    expect(render({ scene: "milkdrop", milkdrop: panel, awake: true, flash })).not.toContain("data-visuals-flash");
+    expect(render({ awake: false, flash: { text: "Όνομα track: πάντα", id: 3 } })).toContain("Όνομα track: πάντα");
+  });
+
+  test("the preset's name is on the picture only when enabled and the controls are hidden", () => {
+    const milkdrop = { ...panel, preset: "Demo.milk", showName: true, order: "folder" as const };
+    const awake = render({ scene: "milkdrop", milkdrop });
+    expect(awake).not.toContain("data-visuals-preset-name");
+    expect(awake).toContain("Σειρά φακέλου");
+    expect(render({ scene: "milkdrop", milkdrop, awake: false })).toMatch(/data-visuals-preset-name[^>]*>Demo<\/p>/);
+    expect(render({ scene: "milkdrop", milkdrop: { ...milkdrop, showName: false }, awake: false })).not.toContain("data-visuals-preset-name");
   });
 
   test("the time per preset is a list in the panel, off without the automatic change; a time from Settings joins it", () => {

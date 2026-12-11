@@ -3,7 +3,18 @@
 // opens it on its first read and closes it with the mode; it never builds a bus or an AudioContext, so a single deck that
 // plays natively stays off the bus (and the visuals then follow only the deck's beat).
 import type { AudioDrive } from "../components/backgrounds/audioDrive";
-import { SPECTRUM_FFT, WAVE_FRAMES, type MasterSpectrum, type MasterWave } from "./audio/masterBus";
+import { SPECTRUM_FFT, WAVE_FRAMES, openMasterSpectrum, openMasterWave, type MasterSpectrum, type MasterWave } from "./audio/masterBus";
+import { existingPlaybackContext } from "./playbackAudio";
+
+export const createMasterDrive = () => createBusListener(() => {
+  const ctx = existingPlaybackContext();
+  return ctx ? openMasterSpectrum(ctx) : null;
+});
+
+export const createMasterWave = () => createWaveListener(() => {
+  const ctx = existingPlaybackContext();
+  return ctx ? openMasterWave(ctx) : null;
+});
 
 /** The three bands in Hz: the kick and the bass line, the body (leads, pads, the snare), and the hats and air. */
 export const BANDS = { bass: [30, 140], mid: [140, 2500], high: [2500, 14000] } as const;

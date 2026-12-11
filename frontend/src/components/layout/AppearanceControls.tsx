@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
-import { ChevronDown, ImageIcon, Spiral, Volume2 } from "../../lib/icons";
-import { openVisuals, visualsShortcutText } from "../../lib/visuals";
+import { AppWindow, ChevronDown, ImageIcon, Spiral, Volume2 } from "../../lib/icons";
+import { openVisuals, VISUALS_WINDOW_LABEL, visualsShortcutText } from "../../lib/visuals";
+import { openVisualsWindowOrNotify } from "../../lib/visualsWindow";
 import { isMacPlatform } from "../../lib/settingsWindow";
 import { Button } from "../ui/button";
 import { Keys } from "../ui/KeyboardHint";
@@ -140,6 +141,11 @@ export function BackgroundSettingsButton({ className }: { className?: string }) 
           <Spiral aria-hidden />
           Οπτικά
           <Keys combo={visualsShortcutText(isMacPlatform())} className="ml-auto" />
+        </Button>
+        <Button type="button" variant="outline" size="sm" className="mt-1.5 w-full justify-start"
+          onClick={() => { setOpen(false); openVisualsWindowOrNotify(); }}>
+          <AppWindow aria-hidden />
+          {VISUALS_WINDOW_LABEL}
         </Button>
         <p className="mt-1.5 text-2xs text-cm-muted">Μία εικόνα σε όλο το παράθυρο που ακολουθεί τη μουσική, για προβολέα ή stream.</p>
       </PopoverContent>

@@ -34,14 +34,24 @@ function PreferenceWriteNotice() {
   </div> : null;
 }
 
+const visualsWindow = new URLSearchParams(location.search).has("visuals-window");
+if (!visualsWindow) {
 installMidiBridge();
 installDeckEventLog();
 installScrollFades();
 installScrollGlow();
+}
 
 async function bootstrap() {
   try {
     await loadPreferences();
+    if (visualsWindow) {
+      applyTheme(getTheme());
+      followSystemTheme();
+      markVisualsWindowMotion();
+      (await import("./visualsWindow/boot")).mount(document.getElementById("root")!);
+      return;
+    }
     moveOldDefaultBackground(preferenceStorage); // before the preferences are first read
     initTour(); // «Τι νέο στην 1.0»: an updated install is offered the tour; a fresh one stores nothing before the profile question
     applyTheme(getTheme());
@@ -78,6 +88,10 @@ async function bootstrap() {
     retry.onclick = () => { root.replaceChildren(); void bootstrap(); };
     root.replaceChildren(message, retry);
   }
+}
+
+function markVisualsWindowMotion() {
+  document.documentElement.toggleAttribute("data-reduce-motion", getPref("reduceMotion"));
 }
 
 void bootstrap();

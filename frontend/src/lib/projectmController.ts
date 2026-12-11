@@ -9,10 +9,10 @@
 // full opacity under it. The old layer is then paused, cleared to 0 and sent under: it is the next spare. Every timer
 // counts visible time only (the page clock stops while the page is hidden).
 import {
-  CONTEXT_LOSS_MAX, CONTEXT_LOSS_WINDOW_MS, HOST_FAILURES_MAX, INIT_DEADLINE_MS, LIST_POLL_MS, LOAD_DEADLINE_MS,
+  CONTEXT_LOSS_MAX, CONTEXT_LOSS_WINDOW_MS, CUT_BEAT_WAIT_MS, HOST_FAILURES_MAX, INIT_DEADLINE_MS, LIST_POLL_MS, LOAD_DEADLINE_MS,
   MILKDROP_BLEND_AUTO_S, MILKDROP_BLEND_HAND_S, MILKDROP_MAX_FAILURES, MILKDROP_STEP_GAP_MS, PCM_SAMPLES, PREWARM_S,
-  PROBE_FRAMES, SPARE_WARM_S, STILL_FPS, STILL_FRAMES, eligibleFavourites, pcmMessages, playlist, stepIndex,
-  type FromWorker, type MilkdropNote, type MilkdropTexture, type MilkdropView, type Playlist, type PresetFailure, type ToWorker,
+  PROBE_FRAMES, SPARE_WARM_S, STILL_FPS, STILL_FRAMES, eligibleFavourites, pcmMessages, playlistOf, stepIndex,
+  type FromWorker, type MilkdropNote, type MilkdropOrder, type MilkdropStep, type MilkdropTexture, type MilkdropView, type Playlist, type PresetFailure, type ToWorker,
 } from "./projectm";
 
 export interface WorkerLike {
@@ -45,6 +45,8 @@ export interface ControllerDeps {
   fetchPreset(name: string): Promise<PresetFetch>;
   /** The master's newest samples as floats (−1..1), or null for silence. */
   wave(): Float32Array | null;
+  /** The playing transport's beat, or null when no beat is known. */
+  beat?(): number | null;
   /** One page frame (requestAnimationFrame); returns its cancel. */
   frame(callback: (t: number) => void): () => void;
   /** The drawing buffer's size now. */
@@ -54,7 +56,7 @@ export interface ControllerDeps {
   remember(name: string): void;
   favourites(): ReadonlySet<string>;
   /** The panel's switches, read live. */
-  options(): { auto: boolean; favouritesOnly: boolean; seconds: number };
+  options(): { auto: boolean; favouritesOnly: boolean; seconds: number; order?: MilkdropOrder };
   /** The scene gave up: the shell throws to its error boundary. */
   failed(): void;
   /** The names the folder holds, for the panel; null while unknown. */
@@ -63,7 +65,7 @@ export interface ControllerDeps {
 }
 
 export interface Controller {
-  step(dir: 1 | -1): void;
+  step(dir: 1 | -1, how?: MilkdropStep): void;
   resize(): void;
   setVisible(visible: boolean): void;
   dispose(): void;
@@ -86,7 +88,7 @@ interface Layer {
   size: { width: number; height: number };
   initTimer: number;
 }
-interface Want { index: number; dir: 1 | -1; hand: boolean; skip: Set<string>; /** The shown picture froze: the short fade. */ quick?: boolean }
+interface Want { index: number; dir: 1 | -1; hand: boolean; how: MilkdropStep; skip: Set<string>; /** The shown picture froze: the short fade. */ quick?: boolean }
 
 export function createProjectmController(deps: ControllerDeps): Controller {
   const { fps, reduce } = deps.settings;
@@ -114,6 +116,7 @@ export function createProjectmController(deps: ControllerDeps): Controller {
   let textures: MilkdropTexture[] = [];
   const texturesRead = deps.textures().then(found => { textures = found; }, () => { /* the presets play without them */ });
   let list: Playlist = { order: [], at: -1 };
+  let order = deps.options().order ?? "random";
   const broken = new Set<string>();
   let failures = 0;
   let hostStreak = 0;
@@ -121,10 +124,12 @@ export function createProjectmController(deps: ControllerDeps): Controller {
   const losses: number[] = [];
 
   let want: Want | null = null;
-  let queued: 1 | -1 | null = null;
+  let queued: { dir: 1 | -1; how: MilkdropStep } | null = null;
   let gapTimer = 0;
   let lastLanding = -Infinity;
-  let phase: "idle" | "warming" | "fading" = "idle";
+  let phase: "idle" | "warming" | "fading" | "cutting" = "idle";
+  let cutBeat: number | null = null;
+  let cutStarted = 0;
   let incoming: Layer | null = null;
   let incomingName: string | null = null;
   /** What showed before the change under way, put back when the incoming layer fails. */
@@ -296,7 +301,7 @@ export function createProjectmController(deps: ControllerDeps): Controller {
         const back = spare();
         const ready = back.ready && !back.dead && !back.pending && back.preset !== null && eligible(back.preset);
         const index = ready ? list.order.indexOf(back.preset as string) : -1;
-        want = index >= 0 ? { index, dir: 1, hand: false, skip: new Set(), quick: true } : null;
+        want = index >= 0 ? { index, dir: 1, hand: false, how: "fade", skip: new Set(), quick: true } : null;
         if (!want) wantNext(1, false);
         if (want) want.quick = true;
       }
@@ -344,10 +349,21 @@ export function createProjectmController(deps: ControllerDeps): Controller {
   }
 
   // ---- what happens next ----
-  function wantNext(dir: 1 | -1, hand: boolean) {
+  /** A load or rollback owns indices in the current order until its change has finished. */
+  function refreshOrder() {
+    if (!names || phase !== "idle" || want || queued || layers.some(layer => !layer.ready || layer.dead || layer.pending)) return;
+    const next = deps.options().order ?? "random";
+    if (next === order) return;
+    order = next;
+    list = playlistOf(names, deps.settings.remembered, deps.settings.seed, order);
+    if (showing) list.at = list.order.indexOf(showing);
+  }
+
+  function wantNext(dir: 1 | -1, hand: boolean, how: MilkdropStep = "fade") {
     if (!names || names.length === 0) return;
+    refreshOrder();
     const index = stepIndex(list, dir, eligible);
-    want = index === null ? null : { index, dir, hand, skip: new Set() };
+    want = index === null ? null : { index, dir, hand, how, skip: new Set() };
   }
 
   function load(layer: Layer, name: string, probe: boolean) {
@@ -404,6 +420,7 @@ export function createProjectmController(deps: ControllerDeps): Controller {
     if (!alive || sceneFailed || names === null) return;
     publish();
     if (phase !== "idle") return;
+    refreshOrder();
     if (!want && !hostStop && !showing && names.length > 0) wantNext(1, false);
     const back = spare();
     if (back.dead) { replace(back); return; }
@@ -416,9 +433,10 @@ export function createProjectmController(deps: ControllerDeps): Controller {
     if (!eligible(name)) {
       const dir = want.dir;
       const hand = want.hand;
+      const how = want.how;
       want = null;
       const index = stepIndex(list, dir, eligible);
-      if (index !== null) want = { index, dir, hand, skip: new Set() };
+      if (index !== null) want = { index, dir, hand, how, skip: new Set() };
       if (want) drive();
       else publish();
       return;
@@ -465,6 +483,7 @@ export function createProjectmController(deps: ControllerDeps): Controller {
   }
 
   function promote(back: Layer, name: string) {
+    const cut = want?.hand && want.how === "cut";
     const blend = want?.hand || want?.quick || !showing ? MILKDROP_BLEND_HAND_S : MILKDROP_BLEND_AUTO_S;
     before = { at: list.at, showing };
     land(name);
@@ -475,7 +494,24 @@ export function createProjectmController(deps: ControllerDeps): Controller {
     back.canvas.style.zIndex = "2";
     back.running = true;
     post(back, { type: "run", fps });
-    changeTimer = after(SPARE_WARM_S * 1000, () => fade(back, blend));
+    changeTimer = after(SPARE_WARM_S * 1000, () => {
+      if (cut) {
+        phase = "cutting";
+        cutBeat = null;
+        cutStarted = visibleMs;
+      } else fade(back, blend);
+    });
+  }
+
+  function cutFrame() {
+    if (phase !== "cutting" || !incoming) return;
+    const beat = deps.beat?.() ?? null;
+    const crossed = beat !== null && cutBeat !== null && (beat < cutBeat || Math.floor(beat) > Math.floor(cutBeat));
+    if (beat === null || crossed || visibleMs - cutStarted >= CUT_BEAT_WAIT_MS) {
+      const layer = incoming;
+      fade(layer, 0);
+      settle(layer);
+    } else cutBeat = beat;
   }
 
   function fade(layer: Layer, blend: number) {
@@ -515,32 +551,32 @@ export function createProjectmController(deps: ControllerDeps): Controller {
     lastLanding = visibleMs;
     drawn = 0;
     if (queued !== null) {
-      const dir = queued;
+      const held = queued;
       queued = null;
-      step(dir);
+      step(held.dir, held.how);
     }
     drive();
   }
 
   // ---- steps ----
-  function step(dir: 1 | -1) {
+  function step(dir: 1 | -1, how: MilkdropStep = "fade") {
     if (!alive || sceneFailed || !names || names.length === 0) return;
     if (hostStop) { hostStop = false; hostStreak = 0; publish(); }
-    if (want || phase !== "idle") { queued = dir; return; }
+    if (want || phase !== "idle") { queued = { dir, how }; return; }
     const wait = lastLanding + MILKDROP_STEP_GAP_MS - visibleMs;
     if (wait > 0) {
-      queued = dir;
+      queued = { dir, how };
       if (!gapTimer) {
         gapTimer = after(wait, () => {
           gapTimer = 0;
           const held = queued;
           queued = null;
-          if (held !== null) step(held);
+          if (held !== null) step(held.dir, held.how);
         });
       }
       return;
     }
-    wantNext(dir, true);
+    wantNext(dir, true, how);
     drive();
   }
 
@@ -561,6 +597,7 @@ export function createProjectmController(deps: ControllerDeps): Controller {
       due.fn();
     }
     if (!alive || sceneFailed) return;
+    cutFrame();
     if (!reduce) {
       const running = layers.filter(layer => layer.running && layer.ready && !layer.dead);
       if (running.length) {
@@ -601,7 +638,8 @@ export function createProjectmController(deps: ControllerDeps): Controller {
         return;
       }
       names = found;
-      list = playlist(found, deps.settings.remembered, deps.settings.seed);
+      order = deps.options().order ?? "random";
+      list = playlistOf(found, deps.settings.remembered, deps.settings.seed, order);
       drive();
     }, () => {
       if (!alive || sceneFailed) return;
@@ -630,7 +668,7 @@ export function createProjectmController(deps: ControllerDeps): Controller {
         if (back.ready && !back.dead) { back.size = size; back.preset = null; post(back, { type: "size", ...size }); }
         if (showing && !want) {
           const index = list.order.indexOf(showing);
-          if (index >= 0) want = { index, dir: 1, hand: false, skip: new Set() };
+          if (index >= 0) want = { index, dir: 1, hand: false, how: "fade", skip: new Set() };
         }
         drive();
         return;
@@ -665,6 +703,11 @@ export function createProjectmController(deps: ControllerDeps): Controller {
       if (!alive) return;
       alive = false;
       stopAll();
+      incoming = null;
+      incomingName = null;
+      want = null;
+      queued = null;
+      phase = "idle";
       cancel(pollTimer);
       for (const layer of layers) destroy(layer);
       layers.length = 0;

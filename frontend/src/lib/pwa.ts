@@ -20,7 +20,7 @@ let installed =
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((fn) => fn());
 
-if (typeof window !== "undefined" && !isDesktopRuntime()) {
+if (typeof window !== "undefined" && !isDesktopRuntime() && !new URLSearchParams(window.location.search).has("visuals-window")) {
   window.addEventListener("beforeinstallprompt", (e) => {
     e.preventDefault(); // suppress the browser's own infobar; we render ours
     deferred = e as BeforeInstallPromptEvent;

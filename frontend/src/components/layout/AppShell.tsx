@@ -14,6 +14,7 @@ import AboutDialog from "../AboutDialog";
 import FirstStepsDialog from "../FirstStepsDialog";
 import SetVideoDialog from "../SetVideoDialog";
 import VisualsMode from "../visuals/VisualsMode";
+import { useVisualsFeed } from "../../lib/visualsFeed";
 import WhatsNewDialog from "../WhatsNewDialog";
 import TourCoach from "../TourCoach";
 import SettingsDialog from "../SettingsDialog";
@@ -69,6 +70,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   useFxRack(twoDeck);
   usePlayHistory();
   useNowPlaying();
+  useVisualsFeed();
   useOscOut();
   useDeckRescue();
   useAnalyzeOnLoad();

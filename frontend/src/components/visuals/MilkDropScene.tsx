@@ -9,7 +9,7 @@ import { api } from "../../lib/api";
 import { getPref, setPref } from "../../lib/prefs";
 import {
   MILKDROP_RESIZE_SETTLE_MS, PCM_SAMPLES, PROJECTM_WORKER_URL, bytesToPcm, fpsOf, milkdropFavourites, onMilkdropStep,
-  publishMilkdropView, renderSize, resolutionOf, setMilkdropListed,
+  publishMilkdropView, renderSize, resolutionOf, setMilkdropListed, type MilkdropOrder,
 } from "../../lib/projectm";
 import { createProjectmController, type CanvasLike, type WorkerLike } from "../../lib/projectmController";
 import type { WaveFrame } from "../../lib/visualsAudio";
@@ -18,19 +18,22 @@ export interface MilkDropSceneProps {
   paused: boolean;
   wave: () => WaveFrame;
   /** The panel's switches, read live. */
-  options: () => { auto: boolean; favouritesOnly: boolean; seconds: number };
+  options: () => { auto: boolean; favouritesOnly: boolean; seconds: number; order?: MilkdropOrder };
+  beat?: () => number | null;
   /** Behind the app (backgrounds/ProjectM.tsx): the other moving backgrounds' budget, 30 frames a second at one drawn
    *  pixel per CSS pixel, since it runs for as long as the app is open. */
   background?: boolean;
 }
 
-export default function MilkDropScene({ paused, wave, options, background = false }: MilkDropSceneProps) {
+export default function MilkDropScene({ paused, wave, options, beat, background = false }: MilkDropSceneProps) {
   const box = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
   const waveRef = useRef(wave);
   waveRef.current = wave;
   const optionsRef = useRef(options);
   optionsRef.current = options;
+  const beatRef = useRef(beat);
+  beatRef.current = beat;
 
   // A remount never paints the last session's name or failed state.
   useLayoutEffect(() => { publishMilkdropView({ preset: null, state: "loading", note: null }); }, []);
@@ -62,6 +65,7 @@ export default function MilkDropScene({ paused, wave, options, background = fals
       remember: name => setPref("visualsMilkdropPreset", name),
       favourites: milkdropFavourites,
       options: () => optionsRef.current(),
+      ...(background ? {} : { beat: () => beatRef.current?.() ?? null }),
       failed: () => setFailed(true),
       listed: setMilkdropListed,
       settings: {
@@ -72,7 +76,9 @@ export default function MilkDropScene({ paused, wave, options, background = fals
         hidden: document.hidden,
       },
     });
-    const offStep = onMilkdropStep(controller.step);
+    const offStep = onMilkdropStep((dir, how) => {
+      if (!background || how !== "cut") controller.step(dir, how);
+    });
     const onVisibility = () => controller.setVisible(!document.hidden);
     document.addEventListener("visibilitychange", onVisibility);
     let resizeTimer = 0;
