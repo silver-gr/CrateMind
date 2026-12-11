@@ -82,7 +82,7 @@ interface Props {
   /** Right-click menu for a Library column header (full variant). */
   headerMenu?: MenuSource<LibraryColumnId>;
   /** Controls for the end of the full table's header row, before the column controls (the Library's «Ομαδοποίηση»);
-   *  one that carries `data-head-tool` shows with them while the header row is hovered. */
+   *  one that carries `data-head-tool` shows with them while the header row is hovered. They stand after the column controls. */
   headTools?: ReactNode;
   /** Empty room after the last row, in px, so it can scroll clear of what floats over the table's bottom (the Library's
    *  floating row and bulk bar). */
@@ -435,8 +435,10 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
     <div role="table" aria-rowcount={rowCount} className={cn("flex h-full min-w-0 flex-col overflow-hidden", compact ? "w-full max-w-full" : "relative rounded-t-2xl [&:has([data-table-head]:hover)_[data-head-tool]]:opacity-100")}>
       {!compact && (
         <div data-head-tools className="absolute right-3.5 top-1.5 z-30 flex items-center gap-2">
-          {headTools}
+          {/* The column controls first, the page's tools at the row's end (since 2026-12-11): the grouping's «all open / all
+              folded» buttons stand against the table's edge, in the room the hidden column controls left empty at rest. */}
           <ColumnsButton set={columnSet} className="bg-cm-bg-2/80 opacity-0 backdrop-blur-sm transition-opacity hover:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100" />
+          {headTools}
         </div>
       )}
       {!compact && <span aria-hidden data-table-top className="pointer-events-none absolute inset-x-0 top-0 z-30 h-4 rounded-t-2xl border-x border-t border-cm-border" />}

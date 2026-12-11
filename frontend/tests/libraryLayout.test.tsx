@@ -86,6 +86,15 @@ test("the side panel keeps its three tabs mounted; the toolbar has no toggle for
   // «Ομαδοποίηση» stands in the table's header row, beside the column controls and apart from them.
   expect(library).toContain("headTools={groupingTool}");
   expect(library).toContain('<SelectTrigger data-head-tool data-grouping={groupValue === "none" ? undefined : ""} aria-label="Ομαδοποίηση"');
+  // While a grouping is on, «all open» and «all folded» stand after it, against the table's edge (the owner, 2026-12-11):
+  // the column controls come first in the row, the page's tools last.
+  expect(library).toContain("{groups && groups.length > 0 && (");
+  expect(library).toContain('["expand", "Ανάπτυξη όλων των ομάδων", ChevronsDown, expandAllGroups, foldedCount === 0]');
+  expect(library).toContain('["collapse", "Σύμπτυξη όλων των ομάδων", ChevronsUp, collapseAllGroups, foldedCount === groups.length]');
+  expect(library).toContain("const expandAllGroups = () => setCollapsedGroups({ key: groupBy, ids: NO_COLLAPSED });");
+  expect(library).toContain("setCollapsedGroups({ key: groupBy, ids: new Set(groups.map(group => group.id)) })");
+  const table = readFileSync(new URL("../src/components/TrackTable.tsx", import.meta.url), "utf8");
+  expect(table.indexOf("{headTools}")).toBeGreaterThan(table.indexOf("<ColumnsButton set={columnSet}"));
   expect(library).toContain('next.delete("panel");');
   expect(library).toContain("toggleFieldValue(appliedQuery, \"artist\", name)");
 });

@@ -44,7 +44,7 @@ import { useSetTrackAddition } from "../lib/useSetTrackAddition";
 import { hasProviderWorkflows, useCapabilities } from "../lib/capabilities";
 import { isTypingTarget } from "../lib/keyboardGuard";
 import { BROWSE_FOCUS_CLASS, focusBrowseList, useBrowseList } from "../lib/browseTarget";
-import { Archive, BarChart3, Calendar, CircleDot, Ear, Flame, Folder, Gauge, Hash, KeyRound, Layers, List, ListFilter, ListMusic, Music2, Search, SplitView, Tags, Waypoints, Workflow, Wrench, X } from "../lib/icons";
+import { Archive, BarChart3, Calendar, ChevronsDown, ChevronsUp, CircleDot, Ear, Flame, Folder, Gauge, Hash, KeyRound, Layers, List, ListFilter, ListMusic, Music2, Search, SplitView, Tags, Waypoints, Workflow, Wrench, X } from "../lib/icons";
 import { FADE_IN } from "../lib/fadeIn";
 import { Tip } from "../components/ui/tooltip";
 import { useActiveDeckKey } from "../lib/activeDeckKey";
@@ -667,6 +667,11 @@ export default function Library() {
     });
   }, [groupBy]);
 
+  // «Ανάπτυξη όλων» / «Σύμπτυξη όλων» beside the grouping's choice: every group of the list on show, open or folded.
+  const foldedCount = groups ? groups.reduce((n, group) => n + (collapsed.has(group.id) ? 1 : 0), 0) : 0;
+  const expandAllGroups = () => setCollapsedGroups({ key: groupBy, ids: NO_COLLAPSED });
+  const collapseAllGroups = () => { if (groups) setCollapsedGroups({ key: groupBy, ids: new Set(groups.map(group => group.id)) }); };
+
   function changeGroupBy(value: string) {
     const next = GROUP_KEYS.find(key => key === value);
     if (!next) return;
@@ -990,6 +995,7 @@ export default function Library() {
      cyan with its choice named, while a grouping is on. */
   const groupValue = crateFallback && storedGroupBy === "crates" ? "crates" : groupBy;
   const groupingTool = (
+    <>
     <Select value={groupValue} onValueChange={changeGroupBy}>
       <SelectTrigger data-head-tool data-grouping={groupValue === "none" ? undefined : ""} aria-label="Ομαδοποίηση" title="Ομαδοποίηση"
         className="h-6 w-auto min-w-0 cursor-pointer gap-1 rounded-md border-0 bg-cm-bg-2/80 px-1.5 py-0 text-xs text-cm-muted opacity-0 shadow-none backdrop-blur-sm transition-opacity hover:text-cm-text hover:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 data-[grouping]:text-cm-cyan data-[grouping]:opacity-100 data-[size=default]:h-6">
@@ -1007,6 +1013,20 @@ export default function Library() {
         })}
       </SelectContent>
     </Select>
+    {/* While a grouping is on and the list has groups: open or fold them all at once (the owner, 2026-12-11), against the
+        table's edge. Always shown, as the grouping's own choice is; a button with nothing to do is dimmed. */}
+    {groups && groups.length > 0 && (
+      <div data-group-fold className="flex items-center gap-0.5 rounded-md bg-cm-bg-2/80 backdrop-blur-sm">
+        {([["expand", "Ανάπτυξη όλων των ομάδων", ChevronsDown, expandAllGroups, foldedCount === 0],
+          ["collapse", "Σύμπτυξη όλων των ομάδων", ChevronsUp, collapseAllGroups, foldedCount === groups.length]] as const).map(([id, label, Icon, act, idle]) => (
+          <button key={id} type="button" data-group-fold-action={id} aria-label={label} title={label} disabled={idle} onClick={act}
+            className="flex size-6 cursor-pointer items-center justify-center rounded-md text-cm-muted transition hover:bg-cm-contrast/10 hover:text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-cm-muted">
+            <Icon aria-hidden="true" className="size-4" />
+          </button>
+        ))}
+      </div>
+    )}
+    </>
   );
 
 

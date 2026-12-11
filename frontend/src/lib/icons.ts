@@ -148,6 +148,8 @@ export {
   IconDeviceUsb as Usb,
   IconListCheck as ListCheck,
   IconSelector as ChevronsUpDown,
+  IconChevronsDown as ChevronsDown,
+  IconChevronsUp as ChevronsUp,
   IconAppWindow as AppWindow,
   IconSpiral as Spiral,
   IconBulb as Lightbulb,
