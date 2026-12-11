@@ -360,7 +360,9 @@ test("window copy and shortcut groups render without in-window controls", () => 
     name={null} trackNameMode="change" status="Δεν φτάνει ήχος από το κύριο παράθυρο."
     shortcuts={{ mac: false, closing: false, onClose() {} }}
     onShortcuts={() => {}} onScene={() => {}} onTrackNameMode={() => {}} onExit={() => {}} onFullscreen={() => {}} />);
-  expect(html).toContain("Κλείσιμο παραθύρου");
+  // No close button in the separate window (the owner, 2026-12-11): its title bar closes it, and the hints name Esc.
+  expect(html).not.toContain("data-visuals-exit");
+  expect(html).toMatch(/Esc<\/kbd> κλείσιμο/);
   expect(html).toContain("Δεν φτάνει ήχος από το κύριο παράθυρο.");
   expect(html).not.toContain("Ξεχωριστό παράθυρο");
   expect(html).not.toContain("Decks");

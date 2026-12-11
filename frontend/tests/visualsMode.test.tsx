@@ -303,22 +303,46 @@ describe("the MilkDrop scene", () => {
 
   test("the star: one constant name, pressed for a favourite, its title says what a press does; a failed write says so", () => {
     const off = render({ scene: "milkdrop", milkdrop: md({ favourite: false }) });
-    expect(off).toMatch(/aria-label="Αγαπημένο" aria-pressed="false" title="Προσθήκη στα αγαπημένα \(F\)"/);
+    expect(off).toMatch(/aria-label="Αγαπημένο" aria-pressed="false" data-milkdrop-favourite="true" title="Προσθήκη στα αγαπημένα \(F\)"/);
     const on = render({ scene: "milkdrop", milkdrop: md({ favourite: true }) });
-    expect(on).toMatch(/aria-label="Αγαπημένο" aria-pressed="true" title="Αφαίρεση από τα αγαπημένα \(F\)"/);
+    expect(on).toMatch(/aria-label="Αγαπημένο" aria-pressed="true" data-milkdrop-favourite="true" title="Αφαίρεση από τα αγαπημένα \(F\)"/);
+    // A toggle that is on takes its tone (the owner, 2026-12-11): the star in amber, filled.
+    expect(on).toMatch(/data-milkdrop-favourite="true"[^>]*class="[^"]*border-cm-amber\/50[^"]*text-cm-amber/);
+    expect(off).not.toMatch(/data-milkdrop-favourite="true"[^>]*class="[^"]*border-cm-amber/);
     expect(render({ scene: "milkdrop", milkdrop: md({ preset: null, state: "loading" }) })).not.toContain('aria-label="Αγαπημένο"');
     expect(render({ scene: "milkdrop", milkdrop: md({ favouriteFailed: true }) })).toContain("Δεν αποθηκεύτηκε το αγαπημένο.");
   });
 
-  test("«Μόνο αγαπημένα» beside «Αυτόματη αλλαγή»: on only with a favourite in the folder, always able to turn off", () => {
+  test("«Μόνο αγαπημένα» is a heart: on only with a favourite in the folder, always able to turn off, filled and toned while on", () => {
+    const heart = (html: string) => html.match(/<button[^>]*aria-label="Μόνο αγαπημένα"[^>]*>/)![0];
     const none = render({ scene: "milkdrop", milkdrop: md({ eligibleFavourites: 0 }) });
-    const label = none.slice(none.indexOf("Αυτόματη αλλαγή"), none.indexOf("Μόνο αγαπημένα"));
-    expect(label).toMatch(/role="switch"[^>]*disabled=""/);
+    expect(heart(none)).toContain('disabled=""');
+    expect(heart(none)).toContain('aria-pressed="false"');
     expect(none).toContain("Δεν υπάρχουν αγαπημένα presets ακόμη.");
     const turnedOn = render({ scene: "milkdrop", milkdrop: md({ eligibleFavourites: 0, favouritesOnly: true, note: "noFavourites" }) });
-    expect(turnedOn.slice(turnedOn.indexOf("Αυτόματη αλλαγή"), turnedOn.indexOf("Μόνο αγαπημένα"))).not.toContain('disabled=""');
+    expect(heart(turnedOn)).not.toContain('disabled=""');
+    expect(heart(turnedOn)).toContain('aria-pressed="true"');
+    expect(heart(turnedOn)).toContain("border-cm-rose/50");
     expect(turnedOn).toContain("Κανένα αγαπημένο preset δεν είναι διαθέσιμο.");
     expect(render({ scene: "milkdrop", milkdrop: md({ note: "host" }) })).toContain("Δεν ήταν δυνατή η φόρτωση των presets.");
+  });
+
+  test("the panel is icons: previous, next, the automatic change, the order in two colours; the warning has a box of its own", () => {
+    const html = render({ scene: "milkdrop", milkdrop: md({}) });
+    const panelHtml = html.slice(html.indexOf("data-visuals-milkdrop="), html.indexOf("data-milkdrop-warning"));
+    for (const name of ["Προηγούμενο preset", "Επόμενο preset", "Αυτόματη αλλαγή", "Μόνο αγαπημένα"]) expect(panelHtml).toContain(`aria-label="${name}"`);
+    expect(panelHtml).not.toContain(">Προηγούμενο<");
+    expect(panelHtml).not.toContain('role="switch"');
+    expect(panelHtml).not.toContain("Όνομα preset");
+    expect(panelHtml).not.toContain("αναλαμπές");
+    expect(html).toMatch(/<p data-milkdrop-warning="true"[^>]*>[^<]*(<span[^>]*>[^<]*<\/span>)?[^<]*Τα presets δεν έχουν ελεγχθεί για αναλαμπές\.<\/p>/);
+    const order = (value: "random" | "folder") => render({ scene: "milkdrop", milkdrop: md({ order: value }) }).match(/<button[^>]*data-milkdrop-order="[a-z]+"[^>]*>/)![0];
+    expect(order("random")).toContain('aria-label="Σειρά presets: Τυχαία σειρά"');
+    expect(order("random")).toContain("border-cm-violet/50");
+    expect(order("folder")).toContain('aria-label="Σειρά presets: Σειρά φακέλου"');
+    expect(order("folder")).toContain("border-cm-chartreuse/50");
+    // No tooltip component inside the mode: native titles only.
+    expect(src("components/visuals/VisualsLayer.tsx")).not.toContain("<Tip");
   });
 
   test("an empty folder: a line and «Ρυθμίσεις MilkDrop», no player buttons", () => {
@@ -347,13 +371,19 @@ describe("the MilkDrop scene", () => {
     expect(render()).not.toContain("data-visuals-milkdrop-failed");
   });
 
-  test("«Αυτόματη αλλαγή» is disabled under reduced motion", () => {
+  test("«Αυτόματη αλλαγή» is an icon toggle, disabled under reduced motion, and the time shows only while it is on", () => {
+    const auto = (html: string) => html.match(/<button[^>]*aria-label="Αυτόματη αλλαγή"[^>]*>/)![0];
     const still = render({ scene: "milkdrop", reduce: true, milkdrop: md({}) });
-    const label = still.slice(still.indexOf("data-visuals-milkdrop="), still.indexOf("Αυτόματη αλλαγή"));
-    expect(label).toMatch(/role="switch"[^>]*disabled=""/);
+    expect(auto(still)).toContain('disabled=""');
+    expect(still).not.toContain("data-milkdrop-seconds");
     const moving = render({ scene: "milkdrop", milkdrop: md({}) });
-    const movingLabel = moving.slice(moving.indexOf("data-visuals-milkdrop="), moving.indexOf("Αυτόματη αλλαγή"));
-    expect(movingLabel).not.toContain('disabled=""');
+    expect(auto(moving)).not.toContain('disabled=""');
+    expect(auto(moving)).toContain('aria-pressed="true"');
+    expect(auto(moving)).toContain("border-cm-cyan/50");
+    expect(moving).toContain("data-milkdrop-seconds");
+    const kept = render({ scene: "milkdrop", milkdrop: md({ auto: false }) });
+    expect(auto(kept)).toContain('aria-pressed="false"');
+    expect(kept).not.toContain("data-milkdrop-seconds");
   });
 
   test("the scene, its preferences and its wiring", () => {
@@ -428,22 +458,27 @@ describe("MilkDrop's notes and arrow keys", () => {
     expect(render({ awake: false, flash: { text: "Όνομα track: πάντα", id: 3 } })).toContain("Όνομα track: πάντα");
   });
 
-  test("the preset's name is on the picture only when enabled and the controls are hidden", () => {
+  test("the preset's name stands on the picture while enabled, on the corner notes' pill, with an X while the controls show", () => {
     const milkdrop = { ...panel, preset: "Demo.milk", showName: true, order: "folder" as const };
     const awake = render({ scene: "milkdrop", milkdrop });
-    expect(awake).not.toContain("data-visuals-preset-name");
-    expect(awake).toContain("Σειρά φακέλου");
-    expect(render({ scene: "milkdrop", milkdrop, awake: false })).toMatch(/data-visuals-preset-name[^>]*>Demo<\/p>/);
+    expect(awake).toMatch(/data-visuals-preset-name="true" class="[^"]*bg-black\/45[^"]*text-base[^"]*"><span[^>]*>Demo<\/span><button[^>]*aria-label="Απόκρυψη ονόματος preset"/);
+    const resting = render({ scene: "milkdrop", milkdrop, awake: false });
+    expect(resting).toMatch(/data-visuals-preset-name="true"[^>]*><span[^>]*>Demo<\/span><\/div>/);
     expect(render({ scene: "milkdrop", milkdrop: { ...milkdrop, showName: false }, awake: false })).not.toContain("data-visuals-preset-name");
+    // The track's name has the same X, which turns the name off.
+    const named = render({ name: { text: "A – B", id: 1, fades: false } });
+    expect(named).toContain('aria-label="Απόκρυψη ονόματος track"');
+    expect(render({ name: { text: "A – B", id: 1, fades: false }, awake: false })).not.toContain("Απόκρυψη ονόματος track");
+    expect(src("components/visuals/VisualsLayer.tsx")).toContain(`onClick={() => onTrackNameMode("off")}`);
   });
 
-  test("the time per preset is a list in the panel, off without the automatic change; a time from Settings joins it", () => {
-    const button = (html: string) => html.slice(html.indexOf("<button", html.indexOf("Αυτόματη αλλαγή"))).split("</button>")[0];
+  test("the time per preset is a list in the panel, gone without the automatic change; a time from Settings joins it", () => {
+    const button = (html: string) => { const at = html.indexOf("data-milkdrop-seconds"); return at < 0 ? "" : html.slice(html.lastIndexOf("<button", at)).split("</button>")[0]; };
     const on = button(render({ scene: "milkdrop", milkdrop: panel }));
     expect(on).toContain("data-milkdrop-seconds");
     expect(on).toContain("30 δευτ.");
     expect(on).not.toContain('disabled=""');
-    expect(button(render({ scene: "milkdrop", milkdrop: { ...panel, auto: false } }))).toContain('disabled=""');
+    expect(button(render({ scene: "milkdrop", milkdrop: { ...panel, auto: false } }))).toBe("");
     expect(secondsChoices(30)).toEqual([10, 15, 20, 30, 45, 60, 120, 300]);
     expect(secondsChoices(95)).toEqual([10, 15, 20, 30, 45, 60, 95, 120, 300]);
     expect([45, 60, 95, 120].map(secondsLabel)).toEqual(["45 δευτ.", "1 λεπτό", "95 δευτ.", "2 λεπτά"]);
