@@ -1150,7 +1150,7 @@ export default function Library() {
               style={bulkShown ? { marginBottom: searchLift } : undefined}
             >
               <SuggestionsAnchor suggest={suggest} label="Προτάσεις αναζήτησης" grouped above={tableBox.current?.getBoundingClientRect().top ?? 0}>
-              <div title={searchOpen ? undefined : "Αναζήτηση στη συλλογή"} {...searchGlyph.hover}
+              <div {...searchGlyph.hover}
                 onClick={() => { searchGlyph.play(); suggest.inputRef.current?.focus(); }}
                 className={cn("flex h-10 items-center rounded-full border border-cm-border-hi bg-cm-bg-2/85 px-3 shadow-cm-3 backdrop-blur-md transition-[border-color,box-shadow] duration-150 focus-within:border-cm-cyan/50 focus-within:ring-[3px] focus-within:ring-cm-cyan/15",
                   searchOpen ? "gap-2" : "cursor-pointer hover:border-cm-cyan/40")}>
@@ -1188,6 +1188,17 @@ export default function Library() {
                       );
                     })}
                   </div>
+                )}
+                {/* Closed with a value: an X clears the search where it stands, without opening the field (the owner,
+                    2026-12-11). It never takes the focus (a focus inside the form opens the search); open, the field has
+                    its own X. */}
+                {!searchOpen && query.trim() !== "" && (
+                  <button type="button" tabIndex={-1} data-search-clear aria-label="Καθαρισμός αναζήτησης"
+                    onMouseDown={event => event.preventDefault()}
+                    onClick={event => { event.stopPropagation(); runQuery(""); }}
+                    className="-mr-1.5 ml-1.5 flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-cm-faint transition-colors hover:bg-cm-contrast/10 hover:text-cm-text">
+                    <X aria-hidden="true" className="size-3.5" />
+                  </button>
                 )}
               </div>
               </SuggestionsAnchor>

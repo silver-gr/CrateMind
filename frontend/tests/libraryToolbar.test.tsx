@@ -58,6 +58,11 @@ test("the Library's floating row and the bulk bar that follows the selection", (
   expect(library).toContain("onFocus={() => setSearchOpen(true)}");
   expect(library).toContain("onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setSearchOpen(false); }}");
   expect(library).toContain('wrapperClassName={searchOpen ? "min-w-0 flex-1" : "w-0 flex-none overflow-hidden opacity-0"}');
+  // The closed button has no native tooltip, and with a value an X that clears the search in place: it never takes
+  // the focus (which would open the field) and its click does not reach the button's own (the owner, 2026-12-11).
+  expect(library).not.toContain('title={searchOpen ? undefined');
+  expect(library).toContain('{!searchOpen && query.trim() !== "" && (');
+  expect(library).toMatch(/data-search-clear aria-label="Καθαρισμός αναζήτησης"\s+onMouseDown=\{event => event\.preventDefault\(\)\}\s+onClick=\{event => \{ event\.stopPropagation\(\); runQuery\(""\); \}\}/);
   // What the query filters by shows on the closed button too.
   expect(library).toContain('searchOpen ? "hidden max-w-[45%] @min-[28rem]/search:flex" : "ml-2 flex min-w-0"');
   // The layer stands outside the list's J/K area and takes no pointer itself.
