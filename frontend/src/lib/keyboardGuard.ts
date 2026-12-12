@@ -77,6 +77,8 @@ export function suppressPlaybackShortcut(target: EventTarget | null, code: strin
   if (code === "Space" && typeof el?.closest === "function" && el.closest('[role="radiogroup"] [role="radio"]')) return true;
   // Space on a checkbox (facet value) toggles it, as on any ARIA checkbox.
   if (code === "Space" && typeof el?.closest === "function" && el.closest('[role="checkbox"]')) return true;
+  // Step through measured parts or load the chosen one without starting or seeking the playing deck.
+  if ((code === "Space" || code.startsWith("Arrow")) && el?.closest?.("[data-part-navigator]")) return true;
   // The set action buttons activate with Space just as the menu items did.
   if (code === "Space" && typeof el?.closest === "function" && el.closest("[data-set-split-actions] button")) return true;
   // Press-and-hold controls (pitch bend) own Space and Enter: holding must never toggle the transport.

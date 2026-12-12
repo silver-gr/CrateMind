@@ -35,7 +35,7 @@ function blockTexts(pb: PhraseBlocks, b: PhraseBlock) {
   const time = clock(b.start_s);
   return {
     title: [b.name, ...(b.detail && b.detail !== b.name ? [b.detail] : []), barsText(b.bars), time, ...(pb.unsure ? [UNSURE] : []), "κλικ: πήγαινε εκεί"].join(" · "),
-    label: `${b.name}, φράση ${at} από ${own.length}, ${barsText(b.bars)}, ${time}`,
+    label: `${b.name}${b.detail && b.detail !== b.name ? `, ${b.detail}` : ""}, φράση ${at} από ${own.length}, ${barsText(b.bars)}, ${time}`,
   };
 }
 
@@ -62,11 +62,11 @@ export function PhraseBlockRowView({ deck, pb, duration, active, loading, missin
           return (
             <button key={b.index} type="button" tabIndex={-1} data-phrase-block={b.kind} data-active={on ? "" : undefined} aria-current={on ? "true" : undefined}
               title={texts.title} aria-label={texts.label} onClick={e => click(e, b)}
-              style={{ "--part": SECTION_COLOR[b.kind], left: `${share(b.start_s)}%`, width: `calc(${share(b.end_s) - share(b.start_s)}% - 1px)` } as CSSProperties}
-              className={cn("absolute inset-y-0 flex cursor-pointer items-center justify-center overflow-hidden whitespace-nowrap rounded-[4px] text-2xs font-semibold leading-none tabular-nums transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cm-text",
-                on ? "bg-[color-mix(in_srgb,var(--part)_35%,transparent)] text-cm-text shadow-[inset_2px_0_var(--part)]"
+              style={{ "--part": SECTION_COLOR[b.kind], left: `${share(b.start_s)}%`, width: `${share(b.end_s) - share(b.start_s)}%` } as CSSProperties}
+              className={cn("absolute inset-y-0 flex cursor-pointer items-center justify-center overflow-hidden whitespace-nowrap rounded-[4px] border-r border-transparent bg-clip-padding text-2xs font-semibold leading-none tabular-nums focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cm-text",
+                on ? "bg-[color-mix(in_srgb,var(--part)_35%,transparent)] text-cm-text shadow-[inset_2px_0_var(--part),inset_0_0_0_1px_var(--part)]"
                   : cn(b.first ? "bg-[color-mix(in_srgb,var(--part)_18%,transparent)]" : "bg-[color-mix(in_srgb,var(--part)_11%,transparent)]",
-                    "text-[var(--part)] hover:bg-[color-mix(in_srgb,var(--part)_25%,transparent)] hover:text-cm-text"))}>
+                    "text-[color-mix(in_srgb,var(--part)_84%,var(--color-cm-text))] hover:bg-[color-mix(in_srgb,var(--part)_25%,transparent)] hover:text-cm-text"))}>
               {label.span === 1 ? label.text : ""}
             </button>
           );
@@ -81,7 +81,7 @@ export function PhraseBlockRowView({ deck, pb, duration, active, loading, missin
             <span key={`label-${b.index}`} aria-hidden data-phrase-label
               style={{ "--part": SECTION_COLOR[b.kind], left: `${share(b.start_s)}%`, width: `calc(${share(last.end_s) - share(b.start_s)}% - 1px)` } as CSSProperties}
               className={cn("pointer-events-none absolute inset-y-0 flex items-center justify-center overflow-hidden whitespace-nowrap text-2xs font-semibold leading-none",
-                lit ? "text-cm-text" : "text-[var(--part)]")}>
+                lit ? "text-cm-text" : "text-[color-mix(in_srgb,var(--part)_84%,var(--color-cm-text))]")}>
               {label.text}
             </span>
           );

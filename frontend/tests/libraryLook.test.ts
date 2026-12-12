@@ -27,8 +27,8 @@ test("Phrase Finder's detail and /history's sessions are full-height panels with
   expect(phrase).not.toMatch(/min-h-0 flex-1 [^"]*overflow-y-auto/);
   expect(phrase).not.toMatch(/\b(sm|md|lg|xl):/);
   // The detail's one large map names its parts in the app's tooltip; the list's small maps keep the native title.
-  expect(phrase).toMatch(/anchors=\{shown\.structure\.anchors\} tips className="h-24"/);
-  expect(phrase).toContain('<StructureMap sections={summary.sections} duration={durationOf(track, summary)} className="h-6" />');
+  expect(phrase).toMatch(/anchors=\{structure\.anchors\}\s+levels=\{strip\?\.level\} selection=\{\{ index, onSelect: select \}\} tips className="h-24 rounded-none border-0"/);
+  expect(phrase).toContain('<StructureMap sections={summary.sections} duration={durationOf(track, summary)} className="h-4 rounded-[3px] border-0" />');
   expect(phrase).toContain('<div className="panel-head-edge flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">');
   // Its end clears the Library's floating buttons.
   expect(phrase).toContain('<div className="scroll-fade-y absolute inset-0 space-y-5 overflow-y-auto p-4 pb-24">');

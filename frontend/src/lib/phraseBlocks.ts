@@ -22,7 +22,7 @@ export type PhraseBlock = { index: number; part: number; kind: SectionKind; name
 export type PhraseBlocks = { grid: BeatGrid; parts: PhrasePart[]; blocks: PhraseBlock[]; unsure: boolean };
 
 /** A part's short name, for a narrow block. */
-export const PART_SHORT: Record<SectionKind, string> = { intro: "Εισ.", buildup: "Build", main: "Κύριο", break: "Break", outro: "Κλείσ.", drop: "Drop", groove: "Groove", breakdown: "Breakdn" };
+export const PART_SHORT: Record<SectionKind, string> = { intro: "Εισ.", buildup: "Build", main: "Κύριο", break: "Break", outro: "Κλείσ.", drop: "Drop", groove: "Groove", breakdown: "Down" };
 const shortOf = (kind: SectionKind, name: string) => (name === DROP_LABEL ? DROP_LABEL : PART_SHORT[kind]);
 
 const EPS = 1e-6;                     // in bars: a time on a bar line (up to float error) counts as on it
@@ -165,7 +165,7 @@ export function partSpans(pb: PhraseBlocks, duration: number): SectionSpan[] {
   });
 }
 
-/** A 10 px label's average character, and its box's padding (px). */
+/** An 11 px label's average character, and its box's padding (px). */
 export const BLOCK_CHAR_PX = 6, BLOCK_PAD_PX = 6;
 const fits = (text: string, px: number) => text.length * BLOCK_CHAR_PX + BLOCK_PAD_PX <= px;
 
@@ -184,12 +184,16 @@ export function blockLabels(pb: PhraseBlocks, width: number, duration: number): 
     if (own.length === 0) continue;
     const first = own[0];
     const bars = String(first.bars);
-    const alone = [`${part.name} ${bars}`, part.name, `${part.short} ${bars}`, part.short].find(t => fits(t, px(first)));
+    // Two adjacent Grooves need a way to tell them apart. Only the printed caption changes.
+    const change = part.name === pb.parts[part.index - 1]?.name ? part.change : undefined;
+    const name = change ? part.detail ?? part.name : part.name;
+    const short = change ? CHANGE_SHORT[change] : part.short;
+    const alone = [`${name} ${bars}`, name, `${short} ${bars}`, short].find(t => fits(t, px(first)));
     let covered = 1;
     if (alone != null) out[first.index] = { text: alone, span: 1 };
     else {
       const whole = own.reduce((sum, b) => sum + px(b), 0);
-      const wide = [part.name, part.short].find(t => fits(t, whole));
+      const wide = [name, short].find(t => fits(t, whole));
       if (wide != null) {
         const need = wide.length * BLOCK_CHAR_PX + BLOCK_PAD_PX;
         let sum = 0;

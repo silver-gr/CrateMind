@@ -55,7 +55,7 @@ function tiles(pb: PhraseBlocks) {
 describe("the constants", () => {
   test("16-bar blocks, 2-bar pieces at least, main pieces cut past 32 bars", () => {
     expect([BLOCK_BARS, MIN_BLOCK_BARS, MAX_MAIN_PIECE, BLOCK_CHAR_PX, BLOCK_PAD_PX]).toEqual([16, 2, 32, 6, 6]);
-    expect(PART_SHORT).toEqual({ intro: "Εισ.", buildup: "Build", main: "Κύριο", break: "Break", outro: "Κλείσ.", drop: "Drop", groove: "Groove", breakdown: "Breakdn" });
+    expect(PART_SHORT).toEqual({ intro: "Εισ.", buildup: "Build", main: "Κύριο", break: "Break", outro: "Κλείσ.", drop: "Drop", groove: "Groove", breakdown: "Down" });
   });
 });
 

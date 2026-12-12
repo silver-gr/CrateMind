@@ -90,7 +90,7 @@ describe("the phrase block row", () => {
     expect(all.filter(b => b.includes("data-active"))).toHaveLength(1);
     expect(all[3]).toContain('aria-current="true"');
     expect(all[3]).toContain("var(--part)_35%");
-    expect(all[3]).toContain("shadow-[inset_2px_0_var(--part)]");
+    expect(all[3]).toContain("shadow-[inset_2px_0_var(--part),inset_0_0_0_1px_var(--part)]");
     expect(all[3]).toContain("text-cm-text");
     expect(buttons(row({ active: pb.blocks.length })).some(b => b.includes("data-active"))).toBe(false);
   });
@@ -201,4 +201,18 @@ describe("a click on a block", () => {
     expect(source).toContain("if (e.ctrlKey) return;");
     expect(source).toContain("if (e.detail > 0) e.currentTarget.blur();");
   });
+});
+
+test("a sustained change between Grooves is visible without renaming the part or moving its seek target", () => {
+  const changed = phraseBlocks({ ...structure, sections: [
+    sec(0, 16, false),
+    { ...sec(16, 32, true), role: "groove", changes: [{ start_s: 32 * BAR, offset_beats: 64, role: "groove", kind: "high_down" }] },
+    ...sections.slice(2),
+  ] }, grid, DURATION)!;
+  const all = buttons(row({ pb: changed }));
+  expect(textOf(all[1])).toBe("Groove 16");
+  expect(textOf(all[2])).toBe("Πρίμα ↓ 16");
+  expect(all[2]).toContain('aria-label="Groove, Πρίμα ↓, φράση 1 από 1, 16 bars, 0:51"');
+  expect(changed.blocks[2].name).toBe("Groove");
+  expect(changed.blocks[2].start_s).toBe(pb.blocks[2].start_s);
 });
