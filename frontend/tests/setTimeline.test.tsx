@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
 import SetTimeline from "../src/components/SetTimeline";
 import type { SetTrackRow } from "../src/lib/types";
@@ -282,4 +283,13 @@ test("an unsaved pair that another set has tuned shows «Ρυθμισμένη σ
   expect(unsaved).toMatch(/<button[^>]*>Χρήση<\/button>/);
   expect(html(transition({ persisted: true, id: 3, preset: "fade" }))).not.toContain("data-carry-offer");
   expect(html(transition(), [])).not.toContain("data-carry-offer");
+});
+
+test("the row's end controls show only under the pointer or the focus, over the key and BPM columns (2026-12-12)", () => {
+  const source = readFileSync(new URL("../src/components/SetTimeline.tsx", import.meta.url), "utf8");
+  expect(source).toContain('className={cn("group/row glass relative ');
+  const actions = source.slice(source.indexOf("data-set-row-actions"), source.indexOf('aria-label="Αφαίρεση από set"'));
+  for (const part of ["absolute inset-y-px right-px", "opacity-0", "group-hover/row:opacity-100", "focus-within:opacity-100", "[@media(hover:none)]:opacity-100", "moveByChevron(i, i - 1)", "rowAction?.(row.track)"]) {
+    expect(actions).toContain(part);
+  }
 });

@@ -330,7 +330,7 @@ export default function SetTimeline({
               onPointerDownCapture={(event) => { gripPressed.current = blocksTrackDrag(event.target as HTMLElement); }}
               onDragStart={(event) => { if (gripPressed.current) event.preventDefault(); else startTrackDrag(event, row.track, "set"); }}
               onDragEnd={endTrackDrag}
-              data-set-position={row.position} data-playing={playing || undefined} data-selected={selected || undefined} className={cn("group/row glass focus-within:ring-1 focus-within:ring-cm-cyan/50 flex items-center gap-2.5 rounded-xl border px-2.5 py-2 transition-colors hover:border-cm-cyan/25 hover:bg-black/[0.02] dark:hover:bg-white/[0.03] data-[playing=true]:border-cm-cyan/25 data-[playing=true]:bg-black/[0.02] dark:data-[playing=true]:bg-white/[0.03] data-[selected=true]:border-cm-cyan/50", selected ? "border-cm-cyan/50 bg-cm-cyan/12 shadow-[inset_2px_0_0_var(--color-cm-cyan)]" : !playing && "border-black/10 dark:border-white/5")}>
+              data-set-position={row.position} data-playing={playing || undefined} data-selected={selected || undefined} className={cn("group/row glass relative focus-within:ring-1 focus-within:ring-cm-cyan/50 flex items-center gap-2.5 rounded-xl border px-2.5 py-2 transition-colors hover:border-cm-cyan/25 hover:bg-black/[0.02] dark:hover:bg-white/[0.03] data-[playing=true]:border-cm-cyan/25 data-[playing=true]:bg-black/[0.02] dark:data-[playing=true]:bg-white/[0.03] data-[selected=true]:border-cm-cyan/50", selected ? "border-cm-cyan/50 bg-cm-cyan/12 shadow-[inset_2px_0_0_var(--color-cm-cyan)]" : !playing && "border-black/10 dark:border-white/5")}>
               {/* drag handle + position */}
               <div className="flex shrink-0 items-center gap-1.5">
                 <Tip text={<TipWithKey shortcut="↑ / ↓">{REORDER_TIP}</TipWithKey>}>
@@ -452,6 +452,9 @@ export default function SetTimeline({
                   : <KeyBadge keyText={shownKey(row.track)} uncertain={uncertainKey(row.track)} className="max-w-full" />}
               </div>
 
+              {/* The row's controls show only under the pointer or with the focus inside the row, drawn over the key and
+                  BPM columns at the row's end (the owner, 2026-12-12: "to save space"); always where nothing can hover. */}
+              <div data-set-row-actions className="pointer-events-none absolute inset-y-px right-px flex items-center gap-2.5 rounded-r-[11px] bg-linear-to-r from-transparent via-cm-bg-2/95 via-35% to-cm-bg-2 pr-2.5 pl-8 opacity-0 transition-opacity duration-150 group-hover/row:pointer-events-auto group-hover/row:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100">
               <div className="flex w-4 shrink-0 flex-col">
                 <button
                   onClick={() => moveByChevron(i, i - 1)}
@@ -481,6 +484,7 @@ export default function SetTimeline({
               >
                 <X className="h-3.5 w-3.5" />
               </button>
+              </div>
             </div>
 
             {/* The pair row between this track and the next: the pills, always shown; the note, edited in place;
