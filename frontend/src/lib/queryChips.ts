@@ -190,6 +190,7 @@ function fieldChip(field: string, value: string, profile: LibraryProfile): Query
   if (f === "break") return { label: `${valueLabel(value)} break`, tone: "cyan", value: valueLabel(value) };
   if (f === "tolerance") return { label: `ανοχή ${valueLabel(value)}`, tone: "amber", value: valueLabel(value) };
   // The path is shown as typed: valueLabel would turn "_" into spaces.
+  if (f === "playlist") return { label: `Εισαγωγή λίστας #${value}`, tone: "blue", value };
   if (f === "folder") return { label: `φάκελος ${value}`, tone: "muted", value };
   if (f === "artist_review") return { label: `${fieldLabel(f)} ${valueLabel(value)}`, tone: "amber", value: valueLabel(value) };
   // «Οικογένειες ήχου» (lib/soundFamilies.ts): the family's number, as the view writes it.

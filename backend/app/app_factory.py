@@ -194,7 +194,7 @@ def _build_app(profile: RuntimeProfile) -> FastAPI:
         from .config import get_settings
         from .api import (artists, backups, deck_rescue, djay, duplicates, export, export_folder, facets, gig_prep, history,
                           identity, library_removal, milkdrop, music_mirror, now_playing, osc_out,
-                          llm_settings, names_decisions, names_status, recordings, replace_list, scan, searches,
+                          llm_settings, names_decisions, names_status, playlist_import, recordings, replace_list, scan, searches,
                           set_plan, set_reorder, set_transitions, sets, sound_families, tags, taste_conversions,
                           tracks, traktor)
 
@@ -220,7 +220,7 @@ def _build_app(profile: RuntimeProfile) -> FastAPI:
             for method, path in DEFERRED_ROUTES:
                 app.add_api_route(path, unavailable, methods=[method])
         for module in (scan, tracks, tags, facets, duplicates, sets, set_plan, set_transitions, set_reorder, searches,
-                       export, artists,
+                       export, artists, playlist_import,
                        identity, djay, history, recordings, deck_rescue, llm_settings, names_status, names_decisions,
                        taste_conversions, library_removal, backups, traktor, export_folder, replace_list,
                        sound_families, gig_prep, now_playing, music_mirror, osc_out, milkdrop):

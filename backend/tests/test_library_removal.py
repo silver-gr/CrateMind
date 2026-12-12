@@ -21,6 +21,8 @@ from app.models import (
     Job,
     NameDecision,
     PlayEvent,
+    PlaylistTrack,
+    SavedSearch,
     SetTrack,
     SetTransition,
     SoundCloudMatchCandidate,
@@ -70,13 +72,15 @@ def _everything(session: Session, track_id: int, other_id: int) -> dict:
     dj_set = DJSet(title="Set")
     tag = Tag(name=f"tag-{track_id}")
     group = DuplicateGroup(reason="same title")
+    crate = SavedSearch(name="Imported", query="playlist:1")
     sc = SoundCloudTrack(soundcloud_track_id=900 + track_id, title="sc", raw_json="{}", fetched_at="2026-01-01")
-    session.add_all([dj_set, tag, group, sc])
+    session.add_all([dj_set, tag, group, sc, crate])
     session.flush()
     now = datetime(2026, 11, 1, tzinfo=UTC)
     session.add_all([
         TrackDJProfile(track_id=track_id, energy=8, personal_status="weapon", notes="keep me"),
         TrackTag(track_id=track_id, tag_id=tag.id),
+        PlaylistTrack(search_id=crate.id, track_id=track_id),
         TrackCue(track_id=track_id, position_ms=1000, kind="cue"),
         TrackDownbeat(track_id=track_id, downbeat_s=0.5),
         TrackBeatgrid(track_id=track_id, source="cratemind", bpm=140.0, straight=True, anchor_s=0.1),

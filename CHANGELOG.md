@@ -10,6 +10,8 @@ CrateMind was at 0.x while the desktop app was a preview; from 1.0 on, `docs/COM
 
 ### Added
 
+- **Import an M3U8 or UTF-8 M3U playlist** from «Crates & sets» or «Χτίσιμο set». Review unmatched entries, keep order and repeats in a new set or create a fixed crate of unique tracks. «Ανάλυση μετά την εισαγωγή» lets you analyse just those tracks.
+
 - **More detail inside a groove** — «Ανάλυση · μόνο νέα» now marks sustained changes in the highs, mids and rhythm, even when the kick keeps playing. Review «Αλλαγές στον ήχο» on either deck. The waveforms, phrase blocks and suggested pads share section colours. «Μέρη του track» previews 2, 4 or 8 suggestions while protecting saved cues.
 
 - **Release history inside CrateMind** — open «Ιστορικό εκδόσεων» from About, Settings or the command palette to read Greek highlights for each version, offline.

@@ -12,6 +12,11 @@ substyle:hitech risky vocal:vocal
 mandragora status:approved -retired
 ```
 
+`playlist:12` selects the fixed track membership of imported crate 12 (its saved-search id).
+Combine it with filters such as `playlist:12 energy:7+`; `-playlist:12` excludes its members.
+An empty or deleted crate matches no tracks. The id must be a positive integer; a malformed id
+matches no tracks, even when negated. This reads stored membership and never re-runs another query.
+
 A negated filter keeps the tracks that have no value for it: `-retired`,
 `-energy:9` and `-role:peak` include tracks with no taste values yet and tracks whose field is
 empty, as `-bpm:` and `-key:` do.

@@ -79,6 +79,7 @@ All of this step by step, together with the controller, recording and backups: [
 ## What it does, in brief
 
 - **Collection:** reads MP3, FLAC, WAV, AIFF, M4A, OGG and Opus (an AIFF without a title or artist in its ID3 tags gives its own NAME and AUTH fields). Search with filters (`energy:7+ bpm:140-150 status:approved`, the full syntax in [`docs/SEARCH_SYNTAX.md`](docs/SEARCH_SYNTAX.md)), ready filters, crates, duplicates, play history.
+- **Playlist import** — in «Αρχεία» (Files) › «Crates & sets», choose «Εισαγωγή M3U8» (Import M3U8). A set keeps the order and repeats. A crate lists each matched track once.
 - **Analysis:** its own BPM, key, beatgrid and structure (bass entrances and stops, changes in sound and phrase lines every 8 bars), and loudness (LUFS). Everything happens on your computer. The BPM range the analysis looks in is changed in Settings › «Ανάλυση» (Analysis) › «Εύρος BPM ανάλυσης» (Analysis BPM range), and separately for each folder in Settings › «Συλλογή» (Collection) › «Συνδεδεμένοι φάκελοι» (Connected folders). Tracks already analysed keep their BPM; to measure them again with another range, right-click tracks or a crate › «Ανάλυση» (BPM analysis…).
 - **Rating:** status, role in the set, energy, darkness, melody, sub-genre, voice, notes. With the mouse, with the keyboard in «Χαρακτηρισμός tracks» (Track tagging), or with the controller's pads.
 - **Sets:** suggestions for the next track or for a bridge track between two, with their reasons (it is not “AI”: it is a transparent score from tempo, key, genre and your own notes). Energy curves, warnings, transitions you listen to and adjust, and playback of the whole set as one mix.
@@ -119,7 +120,7 @@ The full list, with the names of the buttons and settings: [`docs/FEATURES.en.md
 ## Limits
 
 - There is no headphone output (cueing) yet.
-- Lists from other programs (M3U, Traktor, rekordbox) cannot be imported yet.
+- To bring in playlists from Traktor or rekordbox, export them as M3U8 or UTF-8 M3U first. CrateMind matches only tracks already in your collection.
 - The beatgrid can be corrected only as to the first beat of the bar (the DOWNBEAT tool): there is no fine shift or correction of its tempo.
 - One controller: the Numark Mixtrack Platinum FX, and only in the desktop app. The «Άλματα» (Jumps) pad mode (FADER CUTS), Shift on the «Κατάσταση» (Status) pads (SAMPLE), the layout of «Βαθμολόγηση» (Rating) (AUTO LOOP), jog nudge and the effects' sliders from the BEATS knob have not been tried on the controller itself yet.
 - The app is in Greek only, and a few words stay in English (BPM, beatgrid, tag, export).

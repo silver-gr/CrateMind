@@ -12,6 +12,7 @@ import { toggleMainCrate } from "../../lib/mainCrate";
 import { crateDeleteLabel, crateMenuEntries, focusCrateDelete } from "../../lib/menus/crateMenu";
 import { openAutomix } from "../../lib/automix";
 import { exportForRekordbox } from "../../lib/rekordboxExport";
+import { PlaylistImportDialog } from "../PlaylistImportDialog";
 import { AnalyzeBpmDialog } from "../AnalyzeBpmDialog";
 import { ActionContextMenu } from "../ui/context-menu";
 import { GlassCard } from "../ui/GlassCard";
@@ -27,7 +28,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { Archive, AudioWaveform, Boxes, Pin, Star, Trash2, Save, Loader2, Wrench } from "../../lib/icons";
+import { Archive, AudioWaveform, Boxes, Pin, Star, Trash2, Save, Loader2, Upload, Wrench } from "../../lib/icons";
 import { Tip } from "../ui/tooltip";
 import { HoldButton } from "../ui/HoldButton";
 import { FAB, FAB_PLAIN, FAB_SMALL } from "./LibraryActionFabs";
@@ -53,6 +54,7 @@ export default function LibraryCrates({
   canSave,
   onSave,
   onChanged,
+  onImportedSet,
 }: {
   active: boolean;
   revision: number;
@@ -60,12 +62,14 @@ export default function LibraryCrates({
   canSave: boolean;
   onSave: () => void;
   onChanged?: () => void;
+  onImportedSet: (id: number) => void;
 }) {
   const canAnalyze = useCapabilities().analysis;
   const [searches, setSearches] = useState<SavedSearch[]>([]);
   const [mainCrateId, setMainCrateId] = usePref("mainCrateId");
   const { facets } = useFacets();
   const [loading, setLoading] = useState(true);
+  const [importing, setImporting] = useState(false);
 
   // Edit dialog
   const [editTarget, setEditTarget] = useState<SavedSearch | null>(null);
@@ -173,6 +177,10 @@ export default function LibraryCrates({
           <Boxes aria-hidden="true" className="size-4 shrink-0 text-cm-muted" />
           Crates
         </h2>
+        <Button type="button" size="xs" variant="ghost" className="text-cm-muted hover:text-cm-text"
+          aria-label="Εισαγωγή M3U8 ή M3U ως set ή crate" onClick={() => setImporting(true)}>
+          <Upload aria-hidden /> Εισαγωγή M3U8
+        </Button>
       </div>
       <div className="scroll-fade-y min-h-0 flex-1 cm-no-scrollbar overflow-y-auto overscroll-contain px-3 pt-2">
         {loading ? (
@@ -181,7 +189,7 @@ export default function LibraryCrates({
           </div>
         ) : searches.length === 0 ? (
           <EmptyState icon={Archive} title="Δεν υπάρχουν crates">
-            Αποθήκευσε αναζητήσεις ως ζωντανά crates που ενημερώνονται αυτόματα.
+            Αποθήκευσε μια αναζήτηση ή εισήγαγε μια λίστα M3U8 ή M3U.
           </EmptyState>
         ) : (
           <ActionContextMenu menu={crateMenu} rowSelector="[data-crate-id]" pick={row => searches.find(s => s.id === Number(row.dataset.crateId))}>
@@ -256,6 +264,18 @@ export default function LibraryCrates({
           </button>
         </Tip>
       )}
+
+      {importing && <PlaylistImportDialog defaultTarget="crate" onClose={() => setImporting(false)}
+        onImported={result => {
+          setImporting(false);
+          if (result.target === "set") {
+            onImportedSet(result.id);
+          } else {
+            void load();
+            onChanged?.();
+            if (result.query) onOpen(result.query);
+          }
+        }} />}
 
       {analyzeTarget && (
         <AnalyzeBpmDialog

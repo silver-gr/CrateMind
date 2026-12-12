@@ -1,5 +1,5 @@
 {
-  "fingerprint": "12cd998a19f7de43285b4b917f48f274ef9915124bc1b7a847000e1096093eaa",
+  "fingerprint": "4c0fb42fa570a6ef1e43466bc7cc465565823583254a2feef4db4046bfd1e494",
   "initialization_sql": {
     "catalog": [
       "CREATE TABLE artist_profiles (\n\tid INTEGER NOT NULL, \n\tnormalized_name VARCHAR NOT NULL, \n\tcanonical_name VARCHAR NOT NULL, \n\taliases_json VARCHAR, \n\ttrack_count INTEGER NOT NULL, \n\tscene_cluster VARCHAR, \n\tprimary_subgenre VARCHAR, \n\tsecondary_subgenres_json VARCHAR, \n\ttypical_bpm_min FLOAT, \n\ttypical_bpm_max FLOAT, \n\tenergy_min FLOAT, \n\tenergy_max FLOAT, \n\tset_role_hints_json VARCHAR, \n\tconfidence_label VARCHAR, \n\tneeds_review BOOLEAN NOT NULL, \n\tnotes VARCHAR, \n\traw_llm_json VARCHAR, \n\tlast_enriched_at DATETIME, \n\tcreated_at DATETIME NOT NULL, \n\tupdated_at DATETIME NOT NULL, \n\tPRIMARY KEY (id)\n)",
@@ -12,6 +12,7 @@
       "CREATE TABLE jobs (\n\tid INTEGER NOT NULL, \n\tkind VARCHAR NOT NULL, \n\tstatus VARCHAR NOT NULL, \n\ttotal INTEGER NOT NULL, \n\tprocessed INTEGER NOT NULL, \n\tmessage VARCHAR, \n\terror VARCHAR, \n\tcreated_at DATETIME NOT NULL, \n\tupdated_at DATETIME NOT NULL, \n\tPRIMARY KEY (id)\n)",
       "CREATE TABLE name_decisions (\n\tid INTEGER NOT NULL, \n\tkind VARCHAR NOT NULL, \n\tscope VARCHAR NOT NULL, \n\ttrack_id INTEGER, \n\tvalue VARCHAR NOT NULL, \n\tsource VARCHAR NOT NULL, \n\tprovisional BOOLEAN NOT NULL, \n\tkey_version INTEGER, \n\tcanonical_event_id INTEGER, \n\tcreated_at DATETIME NOT NULL, \n\trevoked_at DATETIME, \n\tPRIMARY KEY (id), \n\tFOREIGN KEY(track_id) REFERENCES tracks (id) ON DELETE CASCADE\n)",
       "CREATE TABLE play_events (\n\tid INTEGER NOT NULL, \n\ttrack_id INTEGER NOT NULL, \n\tset_id INTEGER, \n\tplayed_at DATETIME, \n\tcontext VARCHAR, \n\tcrowd_reaction INTEGER, \n\tnotes VARCHAR, \n\tdeck VARCHAR, \n\tended_at DATETIME, \n\tplayed_seconds FLOAT, \n\tPRIMARY KEY (id), \n\tFOREIGN KEY(track_id) REFERENCES tracks (id), \n\tFOREIGN KEY(set_id) REFERENCES sets (id)\n)",
+      "CREATE TABLE playlist_tracks (\n\tsearch_id INTEGER NOT NULL, \n\ttrack_id INTEGER NOT NULL, \n\tPRIMARY KEY (search_id, track_id), \n\tFOREIGN KEY(search_id) REFERENCES saved_searches (id) ON DELETE CASCADE, \n\tFOREIGN KEY(track_id) REFERENCES tracks (id) ON DELETE CASCADE\n)",
       "CREATE TABLE saved_searches (\n\tid INTEGER NOT NULL, \n\tname VARCHAR NOT NULL, \n\t\"query\" VARCHAR NOT NULL, \n\tdescription VARCHAR, \n\tpinned BOOLEAN NOT NULL, \n\tsort_order INTEGER NOT NULL, \n\tcreated_at DATETIME NOT NULL, \n\tupdated_at DATETIME NOT NULL, \n\tPRIMARY KEY (id)\n)",
       "CREATE TABLE set_tracks (\n\tset_id INTEGER NOT NULL, \n\tposition INTEGER NOT NULL, \n\ttrack_id INTEGER NOT NULL, \n\tnote VARCHAR, \n\tPRIMARY KEY (set_id, position), \n\tFOREIGN KEY(set_id) REFERENCES sets (id), \n\tFOREIGN KEY(track_id) REFERENCES tracks (id)\n)",
       "CREATE TABLE set_transitions (\n\tid INTEGER NOT NULL, \n\tset_id INTEGER NOT NULL, \n\tfrom_track_id INTEGER NOT NULL, \n\tto_track_id INTEGER NOT NULL, \n\tpreset VARCHAR NOT NULL, \n\tbars INTEGER NOT NULL, \n\tvolume_curve VARCHAR NOT NULL, \n\teq_curve VARCHAR NOT NULL, \n\tfilter_curve VARCHAR NOT NULL, \n\tloop_beats INTEGER, \n\tout_anchor_s FLOAT, \n\tin_anchor_s FLOAT, \n\ttempo_match BOOLEAN NOT NULL, \n\tupdated_at DATETIME NOT NULL, \n\tPRIMARY KEY (id), \n\tCONSTRAINT uq_set_transitions_pair UNIQUE (set_id, from_track_id, to_track_id), \n\tFOREIGN KEY(set_id) REFERENCES sets (id), \n\tFOREIGN KEY(from_track_id) REFERENCES tracks (id) ON DELETE CASCADE, \n\tFOREIGN KEY(to_track_id) REFERENCES tracks (id) ON DELETE CASCADE\n)",
@@ -40,6 +41,7 @@
       "CREATE INDEX ix_jobs_status ON jobs (status)",
       "CREATE INDEX ix_name_decisions_track_id ON name_decisions (track_id)",
       "CREATE INDEX ix_play_events_track_id ON play_events (track_id)",
+      "CREATE INDEX ix_playlist_tracks_track_id ON playlist_tracks (track_id)",
       "CREATE INDEX ix_saved_searches_name ON saved_searches (name)",
       "CREATE INDEX ix_set_transitions_set_id ON set_transitions (set_id)",
       "CREATE INDEX ix_soundcloud_match_candidates_status ON soundcloud_match_candidates (status)",
@@ -1406,6 +1408,104 @@
             ],
             "sql": "create index ix_play_events_track_id on play_events ( track_id )",
             "unique": false
+          }
+        ],
+        "strict": false,
+        "virtual": null,
+        "without_rowid": false
+      },
+      "playlist_tracks": {
+        "checks": [],
+        "columns": {
+          "search_id": {
+            "affinity": "INTEGER",
+            "autoincrement": false,
+            "collation": "binary",
+            "conflict": [],
+            "default": null,
+            "generated": null,
+            "hidden": 0,
+            "not_null": true,
+            "primary_key": 1
+          },
+          "track_id": {
+            "affinity": "INTEGER",
+            "autoincrement": false,
+            "collation": "binary",
+            "conflict": [],
+            "default": null,
+            "generated": null,
+            "hidden": 0,
+            "not_null": true,
+            "primary_key": 2
+          }
+        },
+        "foreign_keys": [
+          [
+            0,
+            "saved_searches",
+            "search_id",
+            "id",
+            "NO ACTION",
+            "CASCADE",
+            "NONE"
+          ],
+          [
+            0,
+            "tracks",
+            "track_id",
+            "id",
+            "NO ACTION",
+            "CASCADE",
+            "NONE"
+          ]
+        ],
+        "indices": [
+          {
+            "origin": "c",
+            "partial": false,
+            "parts": [
+              [
+                "track_id",
+                0,
+                "BINARY",
+                1
+              ],
+              [
+                null,
+                0,
+                "BINARY",
+                0
+              ]
+            ],
+            "sql": "create index ix_playlist_tracks_track_id on playlist_tracks ( track_id )",
+            "unique": false
+          },
+          {
+            "origin": "pk",
+            "partial": false,
+            "parts": [
+              [
+                "search_id",
+                0,
+                "BINARY",
+                1
+              ],
+              [
+                "track_id",
+                0,
+                "BINARY",
+                1
+              ],
+              [
+                null,
+                0,
+                "BINARY",
+                0
+              ]
+            ],
+            "sql": null,
+            "unique": true
           }
         ],
         "strict": false,

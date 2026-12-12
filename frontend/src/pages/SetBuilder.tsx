@@ -20,6 +20,7 @@ import SetColumn from "../components/SetColumn";
 import { useSetEditor } from "../lib/useSetEditor";
 import { planFor } from "../lib/setClock";
 import { useSetClockDrift } from "../lib/useSetClockDrift";
+import { PlaylistImportDialog } from "../components/PlaylistImportDialog";
 import SetActions from "../components/SetActions";
 import { openPrep } from "../lib/prepWindow";
 import { SET_EXPORTS, setMenuEntries, type SetExportFormat } from "../lib/menus/setMenu";
@@ -95,6 +96,7 @@ export default function SetBuilder() {
   // «Βελτίωση σειράς…»: the open set's proposal (DJ profile).
   const [reordering, setReordering] = useState<{ id: number; title: string } | null>(null);
   const [managing, setManaging] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [autoSet, setAutoSet] = useState(false);
   const [gigPrep, setGigPrep] = useState(false);
   // The page's one selection: a row of the open set (the candidates panel left on 2026-12-10, the owner's: tracks come
@@ -566,6 +568,7 @@ export default function SetBuilder() {
                 </SelectContent>
               </Select>
               <SetActions onNew={newSet} onAutoSet={libraryProfile === "dj" ? () => setAutoSet(true) : undefined}
+                onImport={() => { editor.closeEditor(); setImporting(true); }}
                 onManage={() => setManaging(true)} entries={setEntries} />
             </div>
             {savingOrder && <p role="status" className="mt-1.5 text-2xs text-cm-faint">Αποθήκευση αλλαγών…</p>}
@@ -648,6 +651,15 @@ export default function SetBuilder() {
       <AutoSetDialog open={autoSet} onOpenChange={setAutoSet} starts={autoSetStarts()}
         onCreated={created => { void loadSets().then(() => selectSet(created.id)); }} />
     )}
+    {importing && <PlaylistImportDialog defaultTarget="set" onClose={() => setImporting(false)}
+      onImported={result => {
+        setImporting(false);
+        if (result.target === "set") {
+          void loadSets().then(() => selectSet(result.id)).catch(() => toast.error("Δεν φορτώθηκε η λίστα των sets."));
+        } else if (result.query) {
+          navigate(`/library?tab=crates&q=${encodeURIComponent(result.query)}`);
+        }
+      }} />}
     <GigPrepDialog setId={setId} open={gigPrep} onOpenChange={setGigPrep} />
     <ManageSetsDialog open={managing} onOpenChange={setManaging} openSetId={setId} onChanged={deleted => { void afterManageSets(deleted); }} />
     <Dialog open={setBuilderModal(dialog) === "form"} onOpenChange={open => { if (!open && !savingDialog) setDialog(null); }}>

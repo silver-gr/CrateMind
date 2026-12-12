@@ -464,6 +464,7 @@ def _change_summary(local_backup: Path | None, incoming_backup: Path) -> tuple[d
               "set_transitions": "Μεταβάσεις set",
               "play_events": "Ιστορικό αναπαραγωγής", "artist_profiles": "Προφίλ καλλιτεχνών",
               "artist_reviews": "Αποφάσεις για καλλιτέχνες", "saved_searches": "Αποθηκευμένες αναζητήσεις",
+              "playlist_tracks": "Κομμάτια εισαγμένων crates",
               "entities": "Παρατηρήσεις πηγών", "recordings": "Ηχογραφήσεις",
               "identity_acceptances": "Επιβεβαιωμένες ταυτότητες", "identity_rejections": "Απορριφθείσες ταυτότητες",
               "collections": "Λίστες", "memberships": "Περιεχόμενα λιστών",

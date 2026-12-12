@@ -1356,6 +1356,7 @@ export default function Library() {
               canSave: Boolean(query.trim()),
               onSave: saveCrate,
               onChanged: () => { bumpMembership(); setPinRevision(r => r + 1); },
+              onImportedSet: id => { chooseActiveSet(id); refreshSets(); },
             },
             activeSetId,
             onSelectSet: chooseActiveSet,

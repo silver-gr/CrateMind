@@ -1,3 +1,4 @@
+import type { PlaylistCreated, PlaylistPreview } from "./playlistImport";
 import type { BackendCapabilities } from "./capabilities";
 import type { DesktopConfig, LibraryRoot } from "./desktopRuntime";
 import type { ExchangePreview, ExchangeExport } from "./libraryExchange";
@@ -489,6 +490,12 @@ export const api = {
     groupId: number,
     body: { status: string; master_track_id?: number; roles?: Record<number, string> },
   ) => req<unknown>(`/duplicates/${groupId}/resolve`, { method: "POST", body: JSON.stringify(body) }),
+
+  previewPlaylist: (text: string) =>
+    req<PlaylistPreview>("/playlist-import/preview", { method: "POST", body: JSON.stringify({ text }) }),
+  createPlaylist: (body: { text: string; target: "set" | "crate"; name: string; token: string }) =>
+    req<PlaylistCreated>("/playlist-import/create", { method: "POST", body: JSON.stringify(body) })
+      .then(result => result.target === "set" ? announceSetCatalogChanged(result) : result),
 
   // sets
   listSets: () => req<DJSet[]>("/sets"),

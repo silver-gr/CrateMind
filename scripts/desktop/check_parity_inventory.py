@@ -305,6 +305,7 @@ FOLLOWUP_ROUTES = [{
      "backend/tests/test_set_manage.py::test_summary_lists_every_set_with_track_count_and_length"),
     ("POST", "/api/sets/{set_id}", "backend/tests/test_set_manage.py::test_rename_changes_only_the_title_and_audits"),
 )] + [{
+    # Playlist import also supports saved searches with fixed membership.
     # «Αυτόματο set»: the plan only reads the catalog (the recommender's scoring); the create makes a NEW set
     # with its set_tracks and an audit row, never touching an existing set, tracks or audio files.
     "method": "POST",
@@ -314,6 +315,8 @@ FOLLOWUP_ROUTES = [{
     "verification_owner": "sets",
     "oracle": oracle,
 } for path, oracle in (
+    ("/api/playlist-import/preview", "backend/tests/test_playlist_import.py::test_preview_only_reads_and_explains"),
+    ("/api/playlist-import/create", "backend/tests/test_playlist_import.py::test_create_set_and_crate_from_one_playlist"),
     ("/api/set-plan", "backend/tests/test_set_planner.py::test_route_plans_and_refuses_therapy_and_bad_input"),
     ("/api/set-plan/create", "backend/tests/test_set_planner.py::test_create_saves_a_new_set_in_order_and_audits"),
 )] + [{

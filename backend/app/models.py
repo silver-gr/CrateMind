@@ -608,6 +608,18 @@ class SavedSearch(SQLModel, table=True):
     updated_at: datetime = Field(default_factory=_now)
 
 
+class PlaylistTrack(SQLModel, table=True):
+    """Fixed imported-crate membership, selected by its saved search's playlist:id query."""
+    __tablename__ = "playlist_tracks"
+
+    search_id: int = Field(
+        sa_column=Column(Integer, ForeignKey("saved_searches.id", ondelete="CASCADE"), primary_key=True)
+    )
+    track_id: int = Field(
+        sa_column=Column(Integer, ForeignKey("tracks.id", ondelete="CASCADE"), primary_key=True, index=True)
+    )
+
+
 class SoundCloudTrack(SQLModel, table=True):
     __tablename__ = "soundcloud_tracks"
 

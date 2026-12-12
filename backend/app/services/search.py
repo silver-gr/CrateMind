@@ -30,7 +30,7 @@ from sqlalchemy import (
 )
 from sqlmodel import Session, select
 
-from ..models import ArtistProfile, Tag, Track, TrackBeatgrid, TrackDJProfile, TrackDownbeat, TrackTag
+from ..models import ArtistProfile, PlaylistTrack, Tag, Track, TrackBeatgrid, TrackDJProfile, TrackDownbeat, TrackTag
 from . import beatgrid_detect, facets, names_show, taste_profile
 from .artist_intelligence import confirmed_substyles
 from .canonical_library import search_ids
@@ -396,6 +396,21 @@ def _compile_folder(session: Session, field: str, val: str):
     return func.instr(path, fold_text(val.replace("\\", "/"))) > 0
 
 
+def _playlist_id(val: str) -> int | None:
+    # SQLite ids are signed 64-bit integers. Bound before converting untrusted query text.
+    if not val.isascii() or not val.isdigit() or len(val) > 19:
+        return None
+    value = int(val)
+    return value if 0 < value <= 2**63 - 1 else None
+
+
+def _compile_playlist(session: Session, field: str, val: str):
+    search_id = _playlist_id(val)
+    if search_id is None:
+        return false()
+    return Track.id.in_(select(PlaylistTrack.track_id).where(PlaylistTrack.search_id == search_id))
+
+
 def _compile_facet(session: Session, facet, val: str):
     """`key:*` = has any value of the vocabulary; `key:value` = folded value match."""
     if val == "*":
@@ -415,6 +430,7 @@ def _field_compilers() -> dict[str, Any]:
     table.update(dict.fromkeys(_STR_FIELDS, _compile_str))
     table["key"] = _compile_key
     table["folder"] = _compile_folder
+    table["playlist"] = _compile_playlist
     table["names"] = _compile_names
     table["quality"] = _compile_quality
     table["cutoff"] = _compile_cutoff
@@ -515,6 +531,8 @@ def _token_criterion(session: Session, tok: Token, free_terms: list[str], exclud
     or was added to `free_terms` / `exclude_terms` instead."""
     neg = tok.neg
     body = f"{tok.field}:{tok.value}" if tok.field else tok.value
+    if tok.field is None and not tok.quoted and tok.value.lower() == "playlist:":
+        return false()  # The grammar represents a missing, unquoted value as a bare token.
 
     # A quoted word is always text: `"unknown"` (a track pick's title, «Ρώτα τη συλλογή»'s leftover word) is no status.
     if (body in _LOCAL_TOKENS and not tok.quoted) or body.startswith("collections:"):
@@ -523,6 +541,8 @@ def _token_criterion(session: Session, tok: Token, free_terms: list[str], exclud
 
     if tok.field:
         field, val = tok.field.lower(), tok.value
+        if field == "playlist" and _playlist_id(val) is None:
+            return false()  # A malformed id must never turn a crate into a whole-library selection.
         compile_field = _FIELD_COMPILERS.get(field)
         if compile_field is None:
             facet = facets.get_by_key(session, field)

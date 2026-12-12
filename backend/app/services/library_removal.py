@@ -60,6 +60,7 @@ RULES: dict[tuple[str, str], str] = {
     ("track_cues", "track_id"): "archive",
     ("track_downbeats", "track_id"): "archive",
     ("set_tracks", "track_id"): "archive",
+    ("playlist_tracks", "track_id"): "archive",
     ("set_transitions", "from_track_id"): "archive",
     ("set_transitions", "to_track_id"): "archive",
     ("track_pair_notes", "from_track_id"): "archive",
