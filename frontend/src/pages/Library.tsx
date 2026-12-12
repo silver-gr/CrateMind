@@ -31,7 +31,7 @@ import { LIBRARY_PANEL_STATIC_QUERY, LIBRARY_PANEL_TAB_LABELS, LIBRARY_SIDE_PANE
 import { PanelTabs } from "../components/library/PanelTabs";
 import { LibraryViewSwitch } from "../components/library/LibraryViewSwitch";
 import { BarIcon, useIconPlay } from "../components/layout/BarIcons";
-import { LibraryViewBody } from "../components/library/LibraryViewBody";
+import { LibraryViewHost } from "../components/library/LibraryViewHost";
 import { libraryView, libraryViews, type LibraryViewId } from "../lib/libraryViews";
 import { LIBRARY_PARTS, isLibraryDrawerPart, libraryPartDrawerId, type LibraryDrawerPart, type LibraryPartToggle } from "../lib/libraryParts";
 import { DeckMatchFabs } from "../components/library/DeckMatchFabs";
@@ -1381,12 +1381,8 @@ export default function Library() {
             endRoom={24 + Math.max(40, floatHeight) + fabLift + (bulkShown ? 40 + searchLift : 0)}
           />
         </div>
-        {inView && (
-          <div data-library-view={libView} className="@container/view relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-t-2xl">
-            <span aria-hidden data-library-view-frame className="pointer-events-none absolute inset-0 z-30 rounded-t-2xl border border-cm-border" />
-            <LibraryViewBody view={libView} query={appliedQuery} rows={sorted} rowsLoading={loading} onQuery={queryFromView} onOpenTrack={selectFromUser} />
-          </div>
-        )}
+        {/* Each view that was shown stays mounted out of sight, so a return shows it at once (LibraryViewHost). */}
+        <LibraryViewHost view={libView === "table" ? null : libView} query={appliedQuery} rows={sorted} rowsLoading={loading} onQuery={queryFromView} onOpenTrack={selectFromUser} />
         {/* The list's keys, at the table's top right under its head row (the owner, 2026-12-04; on the toolbar before). */}
         {!inView && !tagShown && <span aria-hidden data-list-keys className="pointer-events-none absolute top-11 right-5 z-20 hidden items-center gap-1 whitespace-nowrap rounded-md bg-cm-bg-2/70 px-1.5 py-1 text-2xs text-cm-muted backdrop-blur-sm @min-[48rem]:inline-flex">
           <Kbd>J ↓</Kbd><Kbd>K ↑</Kbd> πλοήγηση

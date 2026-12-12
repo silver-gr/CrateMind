@@ -1,43 +1,41 @@
 import { cn } from "../lib/cn";
-import { Moon, PsySun, SystemTheme } from "../lib/icons";
+import { Monitor, Moon, Sun, type AppIcon } from "../lib/icons";
 import type { ThemeChoice } from "../lib/theme";
+import { Tip } from "./ui/tooltip";
 
-/** The three choices, in the order the switch shows them. */
-export const THEME_CHOICES: { value: ThemeChoice; label: string }[] = [
-  { value: "system", label: "Σύστημα" },
-  { value: "dark", label: "Νυχτερινό Κενό" },
-  { value: "light", label: "Ηλιακό Φως" },
+/** The three choices, in the order the switch shows them: the system's, light, dark. */
+export const THEME_CHOICES: { value: ThemeChoice; label: string; icon: AppIcon }[] = [
+  { value: "system", label: "Σύστημα", icon: Monitor },
+  { value: "light", label: "Ηλιακό Φως", icon: Sun },
+  { value: "dark", label: "Νυχτερινό Κενό", icon: Moon },
 ];
 
-/** Each tile's own look, whatever the app's theme: the dark one is dark, the light one light, «Σύστημα» in the app's own colours. */
-const TILE: Record<ThemeChoice, string> = {
-  system: "border-cm-border bg-cm-bg-2 text-cm-text",
-  dark: "border-white/10 bg-[#121319] text-white/90",
-  light: "border-black/10 bg-[#f4f5f8] text-[#15161b]",
-};
-
 /**
- * Settings › «Εμφάνιση» › «Θέμα εμφάνισης» (the owner's ask of 2026-12-10): three tiles in the manner of a system's
- * light/dark picker, «Σύστημα» with a half-dark half-light circle, «Νυχτερινό Κενό» a moon on dark, «Ηλιακό Φως» a
- * psychedelic sun on light. Toggle buttons in a named group, as the app's other choices.
+ * «Θέμα εμφάνισης» (the owner's reference of 2026-12-12, which replaced the three named tiles of 2026-12-10): three
+ * icon buttons, a monitor for «Σύστημα», a sun and a moon, the chosen one on a soft square. In Settings they stand in
+ * a small track; `bare` (the «Επιλογή φόντου» popup's last row) has no track. Each name is the button's accessible
+ * name and its tooltip. Toggle buttons in a named group, as the app's other choices.
  */
-export function ThemeSwitch({ value, onChange }: { value: ThemeChoice; onChange: (choice: ThemeChoice) => void }) {
+export function ThemeSwitch({ value, onChange, bare = false }: {
+  value: ThemeChoice;
+  onChange: (choice: ThemeChoice) => void;
+  bare?: boolean;
+}) {
   return (
-    <div role="group" aria-label="Θέμα εμφάνισης" data-theme-switch className="flex flex-wrap gap-2">
-      {THEME_CHOICES.map(({ value: choice, label }) => {
+    <div role="group" aria-label="Θέμα εμφάνισης" data-theme-switch={bare ? "bare" : "track"}
+      className={cn("inline-flex items-center gap-0.5", !bare && "rounded-lg bg-cm-contrast/5 p-0.5")}>
+      {THEME_CHOICES.map(({ value: choice, label, icon: Icon }) => {
         const on = choice === value;
         return (
-          <button key={choice} type="button" aria-pressed={on} data-theme-choice={choice} onClick={() => onChange(choice)}
-            className={cn(
-              "flex h-10 cursor-pointer items-center gap-2 rounded-xl border px-3 text-ui font-medium transition-[box-shadow,transform] duration-(--cm-dur-fast) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cm-cyan motion-safe:active:scale-[0.97]",
-              TILE[choice],
-              on ? "ring-2 ring-cm-cyan ring-offset-2 ring-offset-cm-bg" : "opacity-80 hover:opacity-100",
-            )}>
-            {choice === "system" && <><SystemTheme aria-hidden="true" className="size-5" />{label}</>}
-            {choice === "dark" && <><Moon aria-hidden="true" className="size-5 text-[#b9a8ff]" />{label}</>}
-            {/* A thin shadow lets the sun's white outlines read on the light tile. */}
-            {choice === "light" && <><PsySun aria-hidden="true" className="size-7 drop-shadow-[0_0_1px_rgba(0,0,0,0.55)]" />{label}</>}
-          </button>
+          <Tip key={choice} text={label}>
+            <button type="button" aria-label={label} aria-pressed={on} data-theme-choice={choice} onClick={() => onChange(choice)}
+              className={cn(
+                "grid size-8 cursor-pointer place-items-center rounded-md transition-colors duration-(--cm-dur-fast) focus-visible:outline-2 focus-visible:outline-cm-cyan",
+                on ? "bg-cm-contrast/10 text-cm-text" : "text-cm-muted hover:text-cm-text",
+              )}>
+              <Icon aria-hidden="true" className="size-4" />
+            </button>
+          </Tip>
         );
       })}
     </div>

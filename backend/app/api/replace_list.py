@@ -3,9 +3,12 @@ and the list's export into the export folder. No audio file is opened, moved or 
 machine (the stores' search addresses are only handed to the page, which opens one on the owner's click)."""
 from __future__ import annotations
 
+import threading
+from datetime import UTC, datetime
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlmodel import Session
 
@@ -16,9 +19,33 @@ from .export import _dest
 router = APIRouter(prefix="/quality", tags=["quality"])
 
 
+# The list as rendered bytes, with what it was built under. The view asks for it on every visit and a build costs
+# seconds on a few thousand suspect files (2.2 to 4.4 s on a copy of the owner's library, 2026-12-12: every row's
+# shown name), during which every other request crawls. The answer is a function of the two database files, the
+# profile and the clock (the priority counts days since the last play), so it is kept while the library stamp holds,
+# per profile, for the clock's hour.
+_LIST_LOCK = threading.Lock()
+_list_body: tuple[tuple, bytes] | None = None
+
+
 @router.get("/replace-list")
 def get_replace_list(profile: Literal["dj", "therapy"] = "dj", session: Session = Depends(get_session)):
-    return replace_list.build(session, profile)
+    global _list_body
+    from ..services.canonical_library import catalog_session_matches
+    from ..services.library_stamp import library_stamp
+
+    # A session on another database (a test's own engine) is not what the stamp watches.
+    stamp = library_stamp() if catalog_session_matches(session) else None
+    if stamp is None:
+        return replace_list.build(session, profile)
+    key = (stamp, profile, datetime.now(UTC).strftime("%Y%m%d%H"))
+    # One build at a time; the stamp is read before the build, so a write that lands during it files the bytes under
+    # the older stamp and the next call builds again (as the blank track list, api/tracks.py).
+    with _LIST_LOCK:
+        if _list_body is None or _list_body[0] != key:
+            _list_body = (key, JSONResponse(replace_list.build(session, profile)).body)
+        body = _list_body[1]
+    return Response(content=body, media_type="application/json")
 
 
 class IgnoreRequest(BaseModel):

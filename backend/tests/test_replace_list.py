@@ -329,3 +329,38 @@ def test_route_lists_ignores_and_exports(client, tmp_path):
                        json={"format": "csv", "track_ids": [3], "overwrite": True}).status_code == 400
     assert client.post("/api/quality/replace-list/export",
                        json={"format": "pdf", "track_ids": [1]}).status_code == 422
+
+
+def test_the_list_is_built_once_while_nothing_is_written(client, monkeypatch):
+    """The view asks on every visit; the same bytes answer until a write, another profile or the next hour."""
+    from app.api import replace_list as api
+    from app.services import library_stamp
+
+    api._list_body = None
+    try:
+        with Session(dbmod.get_engine()) as s:
+            _track(s, 1, "transcode", status="weapon")
+            _track(s, 2, "clipped")
+        calls = []
+        real = rl.build
+        monkeypatch.setattr(rl, "build", lambda session, profile="dj", now=None: calls.append(profile) or real(session, profile, now))
+        first = client.get("/api/quality/replace-list")
+        second = client.get("/api/quality/replace-list")
+        assert first.status_code == second.status_code == 200
+        assert first.headers["content-type"] == second.headers["content-type"] == "application/json"
+        assert first.content == second.content and [row["id"] for row in first.json()["rows"]] == [1, 2]
+        assert calls == ["dj"]
+        client.get("/api/quality/replace-list?profile=therapy")
+        assert calls == ["dj", "therapy"]
+        # «Αγνόησε» writes, so the next read is built again and shows it.
+        client.post("/api/quality/ignore", json={"track_ids": [2], "ignored": True})
+        assert client.get("/api/quality/replace-list?profile=therapy").json()["counts"]["ignored"] == 1
+        assert calls == ["dj", "therapy", "therapy"]
+        # Without a stamp nothing is kept.
+        monkeypatch.setattr(library_stamp, "library_stamp", lambda: None)
+        client.get("/api/quality/replace-list?profile=therapy")
+        client.get("/api/quality/replace-list?profile=therapy")
+        assert calls[3:] == ["therapy", "therapy"]
+    finally:
+        api._list_body = None
+        library_stamp.close_watchers()

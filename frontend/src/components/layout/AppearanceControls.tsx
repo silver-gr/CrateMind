@@ -4,6 +4,8 @@ import { openVisuals, VISUALS_WINDOW_LABEL, visualsShortcutText } from "../../li
 import { openVisualsWindowOrNotify } from "../../lib/visualsWindow";
 import { isMacPlatform, openSettings } from "../../lib/settingsWindow";
 import { useWindowOpen } from "../../lib/openWindows";
+import { useThemeChoice } from "../../lib/theme";
+import { ThemeSwitch } from "../ThemeSwitch";
 import { Button } from "../ui/button";
 import { Keys } from "../ui/KeyboardHint";
 import { TipWithKey } from "../ui/PanelToggle";
@@ -129,6 +131,7 @@ export function BackgroundSettingsButton({ className }: { className?: string }) 
   // Controlled, so «Οπτικά» can close it: an open popover is an open surface, which would hold back the mode's Escape.
   const [open, setOpen] = useState(false);
   const glyph = useIconPlay();
+  const [themeChoice, setThemeChoice] = useThemeChoice();
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <Tip side="bottom" text="Επιλογή φόντου" off={open}>
@@ -154,6 +157,11 @@ export function BackgroundSettingsButton({ className }: { className?: string }) 
           {VISUALS_WINDOW_LABEL}
         </Button>
         <p className="mt-1.5 text-2xs text-cm-muted">Μία εικόνα σε όλο το παράθυρο που ακολουθεί τη μουσική, για προβολέα ή stream.</p>
+        {/* The theme, as the popup's last row under a hairline that keeps the popup's own margins (the owner, 2026-12-12). */}
+        <div data-popup-theme className="mt-3 flex items-center justify-between border-t border-cm-border pt-2 pl-1">
+          <span className="text-ui text-cm-muted">Θέμα</span>
+          <ThemeSwitch bare value={themeChoice} onChange={setThemeChoice} />
+        </div>
       </PopoverContent>
     </Popover>
   );

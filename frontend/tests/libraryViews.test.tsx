@@ -220,10 +220,17 @@ test("the Library hosts the views: params kept, the table kept mounted and inert
   expect(library).not.toMatch(/\{!inView && \(?\s*<div[^>]*data-library-table/);
   const frame = 'className="pointer-events-none absolute inset-0 z-30 rounded-t-2xl border border-cm-border"';
   expect(read("../src/components/TrackTable.tsx")).toContain(`data-table-frame ${frame}`);
-  expect(library).toContain('data-library-view={libView} className="@container/view relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-t-2xl"');
-  expect(library).toContain(`<span aria-hidden data-library-view-frame ${frame} />`);
-  expect(library).toContain("<LibraryViewBody view={libView} query={appliedQuery} rows={sorted} rowsLoading={loading} onQuery={queryFromView} onOpenTrack={selectFromUser} />");
-  expect(library).toMatch(/<LibraryViewBody [^>]+\/>\s*<\/div>\s*\)\}[\s\S]*?\{floatLayer\}/);
+  // The views stand in the table's frame, each kept mounted out of sight once shown (LibraryViewHost).
+  const host = read("../src/components/library/LibraryViewHost.tsx");
+  expect(library).toContain('<LibraryViewHost view={libView === "table" ? null : libView} query={appliedQuery} rows={sorted} rowsLoading={loading} onQuery={queryFromView} onOpenTrack={selectFromUser} />');
+  expect(library).toMatch(/<LibraryViewHost [^>]+\/>[\s\S]*?\{floatLayer\}/);
+  expect(library).not.toContain("LibraryViewBody");
+  expect(host).toContain('className={cn("@container/view relative min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-t-2xl", shown ? "flex" : "hidden")}');
+  expect(host).toContain(`<span aria-hidden data-library-view-frame ${frame} />`);
+  // Only the view on screen answers to `data-library-view`; a kept one is named apart and never re-renders.
+  expect(host).toContain('{...(shown ? { "data-library-view": kept.id } : { "data-library-view-kept": kept.id })}');
+  expect(host).toContain("}, (_previous, next) => !next.shown);");
+  expect(host).toContain("key={`${kept.id}:${kept.key}`}");
   // The bulk bar never shows over a view, and nothing clears the selection for it; J/K and their hint belong to the table.
   expect(library).toContain("const bulkShown = selectedIds.size > 0 && !inView;");
   expect(library).toContain("{!inView && !tagShown && <span aria-hidden data-list-keys");
