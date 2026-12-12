@@ -226,7 +226,9 @@ describe("Set Builder wiring", () => {
     expect(toggle.indexOf("startSetMix(")).toBeGreaterThan(toggle.indexOf("mixPress.current.reset()"));
     // The split's play/stop stands at the bottom of SplitMixControls' button column (2026-12-12).
     expect(column).toContain("onActiveSetChange={onActiveSetChange} mixButton={mixButton} />");
-    expect(readFileSync(new URL("../src/components/library/SplitMixControls.tsx", import.meta.url), "utf8")).toMatch(/<div className="pointer-events-none absolute right-4 bottom-3 z-30 flex flex-col items-center gap-2">[\s\S]*\{mixButton\}\s*<\/div>/);
+    const split = readFileSync(new URL("../src/components/library/SplitMixControls.tsx", import.meta.url), "utf8");
+    expect(split).toContain('const MIX_COLUMN = "pointer-events-none absolute right-4 bottom-3 z-30 flex flex-col items-center gap-2";');
+    expect(split).toMatch(/<div className=\{MIX_COLUMN\}>\s*\{buttons\}\s*\{mixButton\}\s*<\/div>/);
     expect(column).not.toContain("Εστίαση στο set");
   });
 
