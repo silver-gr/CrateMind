@@ -141,6 +141,7 @@ export {
   IconArrowsMaximize as Maximize2,
   IconArrowsMinimize as Minimize2,
   IconBlendMode as Blend,
+  IconRuler2 as Ruler,
   IconArrowsUpDown as ArrowUpDown,
   IconScan as Scan,
   IconArrowsShuffle as Shuffle,

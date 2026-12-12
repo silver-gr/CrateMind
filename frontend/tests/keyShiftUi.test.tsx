@@ -10,7 +10,7 @@ mock.module("../src/lib/audio/masterTap.worker.ts?worker&url", () => ({ default:
 mock.module("virtual:maximizer-engine", () => ({ loadMaximizer: async () => new ArrayBuffer(8), createMaximizer: () => { throw new Error("not stubbed"); } }));
 const { DeckFacts, FactsCentre, suggestionText } = await import("../src/components/DeckFacts");
 import { buildBeatGrid } from "../src/lib/beatGrid";
-import { publishDeckKey } from "../src/lib/deckFacts";
+import { publishDeckKey, publishDeckTempo } from "../src/lib/deckFacts";
 import type { MenuEntry } from "../src/lib/menus/entries";
 import { DECK_REASONS, deckMenuEntries, keyShiftEntry, type DeckControls, type KeyShiftControls } from "../src/lib/menus/deckMenu";
 import type { TrackMenuContext } from "../src/lib/menus/trackMenu";
@@ -179,7 +179,12 @@ describe("the published key survives a remount in one commit", () => {
 });
 
 describe("the centre cell compares the keys as they sound", () => {
-  afterEach(() => { publishDeckKey("A", null); publishDeckKey("B", null); });
+  afterEach(() => {
+    for (const deck of ["A", "B"] as const) {
+      publishDeckKey(deck, null);
+      publishDeckTempo(deck, null);
+    }
+  });
   const centre = () => renderToString(<FactsCentre />).replace(/<!-- -->/g, "");
 
   test("each deck's published key moved by its own shift", () => {
@@ -193,5 +198,17 @@ describe("the centre cell compares the keys as they sound", () => {
   test("nothing to compare while a deck has published no key", () => {
     publishDeckKey("A", { key: "8A", shift: 1 });
     expect(centre()).not.toContain("KEY");
+  });
+
+  test("the tempo stays on the second line when the key is missing, and the key stays on the first without a tempo", () => {
+    publishDeckTempo("A", 125);
+    publishDeckTempo("B", 237.5);
+    expect(centre()).toMatch(/<span class="row-start-2 [^"]*">Δ 112\.5 BPM<\/span>/);
+    publishDeckTempo("B", null);
+    publishDeckKey("A", { key: "12A", shift: 0 });
+    publishDeckKey("B", { key: "10B", shift: 0 });
+    const html = centre();
+    expect(html).toMatch(/class="row-start-1 [^"]*"[^>]*>KEY <span[^>]*>✕<\/span> 12A · 10B/);
+    expect(html).not.toContain("BPM");
   });
 });

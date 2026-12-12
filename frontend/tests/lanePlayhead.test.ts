@@ -81,14 +81,15 @@ describe('the wiring', () => {
     expect(src.split('playhead: playheadPref').length - 1).toBe(2);
   });
 
-  test('the caps follow the playhead and the popover stands after the grid toggle', () => {
+  test('the caps follow the playhead and the waveform menu stands in the top-right corner in full mode', () => {
     const src = read('../src/components/DeckViewSlot.tsx');
     expect(src).not.toContain('left-1/2');
     expect(src).toContain('playheadShare(');
     expect(src.split('<WaveViewMenu').length - 1).toBe(1);
     const at = src.indexOf('<WaveViewMenu');
-    expect(at).toBeGreaterThan(src.indexOf('aria-label="Έντονο beatgrid"'));
-    expect(at).toBeLessThan(src.indexOf('data-quantize'));
+    expect(src).toContain('{mode === "full" && <WaveViewMenu tipSide={tipSide} buttonClass={spineBtn} />}');
+    expect(at).toBeGreaterThan(src.indexOf('<FactsCentre />'));
+    expect(at).toBeLessThan(src.indexOf('data-waveform-view-toggles'));
   });
 
   test('MiniPlayer knows nothing of the view options', () => {

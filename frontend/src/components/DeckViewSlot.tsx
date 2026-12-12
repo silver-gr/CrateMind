@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { ResizeHandle } from "./ui/ResizeHandle";
-import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
+import { Tip } from "./ui/tooltip";
 import { FactsCentre, FactsLetter } from "./DeckFacts";
 import NextUpStrip from "./NextUpStrip";
 import PhraseMeterStrip from "./PhraseMeterStrip";
-import { PHRASE_METER_HEIGHT, phraseMeterFits } from "../lib/phraseMeter";
+import { PHRASE_METER_HEIGHT, PHRASE_METER_LABEL, phraseMeterFits } from "../lib/phraseMeter";
 import { useResizable } from "../lib/useResizable";
 import { TOP_BAR_HEIGHT, WAVE_DEFAULT_HEIGHT, WAVE_MAX_HEIGHT, WAVE_MIN_HEIGHT, deckViewHeight, deckViewMode, fittedWaveHeight, setDeckView } from "../lib/deckView";
 import { usePref } from "../lib/prefs";
 import { quantizeLabel } from "../lib/quantize";
 import { NEXT_UP_HEIGHT, nextUpFits } from "../lib/nextUp";
 import { watchDeckPanelShape } from "../lib/seeThrough";
-import { Blend, ChevronDown, ChevronUp, Columns3 } from "../lib/icons";
+import { Blend, ChevronDown, ChevronUp, Columns3, Ruler, SkipForward } from "../lib/icons";
 import { playheadShare } from "../lib/deckScroll";
 import { WaveViewMenu } from "./WaveViewMenu";
 import { cn } from "../lib/cn";
@@ -25,7 +25,25 @@ const factsVar = (d: "A" | "B") => ({ "--deck": d === "A" ? "var(--cm-deck-a)" :
  *  inside another element's backdrop filter would only see that element, not the page behind it. */
 const factsGlass = "bg-cm-bg-2/35 backdrop-blur-xl dark:bg-cm-bg-2/50";
 
-const spineBtn = "flex size-5 items-center justify-center rounded-[5px] transition-colors duration-150 hover:bg-cm-cyan/10 hover:text-cm-cyan focus-visible:outline-2 focus-visible:outline-cm-cyan motion-safe:active:scale-95";
+const spineBtn = "flex size-[18px] items-center justify-center rounded-[5px] transition-colors duration-150 hover:bg-cm-cyan/10 hover:text-cm-cyan focus-visible:outline-2 focus-visible:outline-cm-cyan motion-safe:active:scale-95";
+const spineToggle = cn(spineBtn, "text-cm-muted aria-pressed:bg-cm-cyan/18 aria-pressed:text-cm-cyan");
+
+function SpineToggle({ label, pressed, fits = true, onClick, icon: Icon, tipSide }: {
+  label: string;
+  pressed: boolean;
+  fits?: boolean;
+  onClick: () => void;
+  icon: typeof Blend;
+  tipSide: "top" | "bottom";
+}) {
+  return (
+    <Tip side={tipSide} text={pressed && !fits ? `${label} · δεν χωράει σε αυτό το ύψος παραθύρου` : label}>
+      <button type="button" className={spineToggle} aria-label={label} aria-pressed={pressed} onClick={onClick}>
+        <Icon className="size-3.5" aria-hidden="true" />
+      </button>
+    </Tip>
+  );
+}
 
 /**
  * Two-deck panel under the top bar, right of the sidebar (`top`), or between the page and the dock (`bottom`), laid out like djay: both scrolling lanes stacked edge
@@ -62,9 +80,9 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
   const fit = deckViewMode(windowHeight, dockHeight, laneHeight, TOP_BAR_HEIGHT, blocks);
   const mode = collapsed && fit === "full" ? "headers" : fit;
   // «Προτάσεις επόμενου track στα decks»: a row under the facts row, only where the page keeps its height with it (never from the lanes).
-  const [nextUpOn] = usePref("deckNextUp");
+  const [nextUpOn, setNextUp] = usePref("deckNextUp");
   // «Μετρητής φράσεων»: its row stands first under the facts row; next-up then needs room for both.
-  const [meterOn] = usePref("phraseMeter");
+  const [meterOn, setMeter] = usePref("phraseMeter");
   const meter = meterOn && phraseMeterFits(windowHeight, dockHeight, mode, laneHeight, blocks);
   const nextUp = nextUpOn && nextUpFits(windowHeight, dockHeight, mode, laneHeight, TOP_BAR_HEIGHT + (meter ? PHRASE_METER_HEIGHT : 0), blocks);
   const height = deckViewHeight(mode, laneHeight, blocks) + (nextUp ? NEXT_UP_HEIGHT : 0) + (meter ? PHRASE_METER_HEIGHT : 0);
@@ -123,51 +141,41 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
   // Between the two decks' inner rails it is a cell of its own: the same glass with the backdrop's colours pushed up.
   // Its buttons' tooltips open away from the lanes: under the row when the screen is on top, over it when at the bottom.
   const tipSide = position === "top" ? "bottom" : "top";
+  const foldLabel = collapsed ? "Εμφάνιση κυματομορφών" : "Απόκρυψη κυματομορφών";
   const centre = (
     <div data-deck-spine onPointerDown={e => e.stopPropagation()} className={cn("relative flex w-[132px] shrink-0 flex-col items-center py-[2px]", factsGlass, "backdrop-saturate-200")}>
       {/* The row's bottom line runs on under the centre, from deck A's colour to deck B's. */}
       <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-linear-to-r from-[var(--cm-deck-a)] to-[var(--cm-deck-b)] opacity-45" />
       <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-[var(--cm-deck-a)] to-[var(--cm-deck-b)] opacity-50" />
-      <FactsCentre />
+      <div className="grid w-full grid-cols-[18px_minmax(0,1fr)_18px] items-start px-0.5">
+        {/* «Q», Quantize for both decks: in the mixer only while this row has no buttons. */}
+        {mode !== "compact" && (
+          <Tip side={tipSide} text={quantizeLabel(quantize)}>
+            <button type="button" data-quantize className={cn(spineToggle, "font-mono text-2xs font-bold leading-none")} aria-pressed={quantize}
+              aria-label={quantizeLabel(quantize)} onClick={() => setQuantize(!quantize)}>Q</button>
+          </Tip>
+        )}
+        <div className="col-start-2 row-start-1"><FactsCentre /></div>
+        {mode === "full" && <WaveViewMenu tipSide={tipSide} buttonClass={spineBtn} />}
+      </div>
       {mode !== "compact" && (
-        <div className="flex h-[26px] shrink-0 items-center gap-1">
-          {/* The app's tooltip on these three, away from the lanes (never a native title). */}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button type="button" onClick={() => setCollapsed(!collapsed)} aria-expanded={!collapsed} className={cn(spineBtn, "text-cm-muted")}
-                aria-label={collapsed ? "Εμφάνιση κυματομορφών" : "Απόκρυψη κυματομορφών"}>
-                {(position === "top") !== collapsed ? <ChevronUp className="size-3.5" aria-hidden="true" /> : <ChevronDown className="size-3.5" aria-hidden="true" />}
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side={tipSide}>{collapsed ? "Εμφάνιση κυματομορφών" : "Απόκρυψη κυματομορφών"}</TooltipContent>
-          </Tooltip>
+        <div className="grid h-[26px] w-full shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-x-1">
           {mode === "full" && (
-            <div data-waveform-view-toggles className="flex items-center gap-1">
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button type="button" className={cn(spineBtn, translucent ? "bg-cm-cyan/18 text-cm-cyan" : "text-cm-muted")} aria-pressed={translucent}
-                    aria-label="Διαφανές πάνελ κυματομορφών" onClick={() => setTranslucent(!translucent)}><Blend className="size-3" aria-hidden="true" /></button>
-                </TooltipTrigger>
-                <TooltipContent side={tipSide}>Διαφανές πάνελ κυματομορφών</TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button type="button" className={cn(spineBtn, strongGrid ? "bg-cm-cyan/18 text-cm-cyan" : "text-cm-muted")} aria-pressed={strongGrid}
-                    aria-label="Έντονο beatgrid" onClick={() => setStrongGrid(!strongGrid)}><Columns3 className="size-3" aria-hidden="true" /></button>
-                </TooltipTrigger>
-                <TooltipContent side={tipSide}>Έντονο beatgrid</TooltipContent>
-              </Tooltip>
-              <WaveViewMenu tipSide={tipSide} buttonClass={spineBtn} />
+            <div data-waveform-view-toggles className="col-start-1 row-start-1 flex justify-end gap-1">
+              <SpineToggle label="Διαφανές πάνελ κυματομορφών" pressed={translucent} onClick={() => setTranslucent(!translucent)} icon={Blend} tipSide={tipSide} />
+              <SpineToggle label="Έντονο beatgrid" pressed={strongGrid} onClick={() => setStrongGrid(!strongGrid)} icon={Columns3} tipSide={tipSide} />
             </div>
           )}
-          {/* «Q», Quantize for both decks: here since 2026-12-03 (the owner's choice), in the mixer only while this row has no buttons. */}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button type="button" data-quantize className={cn(spineBtn, "font-mono text-2xs font-bold leading-none", quantize ? "bg-cm-cyan/18 text-cm-cyan" : "text-cm-muted")} aria-pressed={quantize}
-                aria-label={quantizeLabel(quantize)} onClick={() => setQuantize(!quantize)}>Q</button>
-            </TooltipTrigger>
-            <TooltipContent side={tipSide}>{quantizeLabel(quantize)}</TooltipContent>
-          </Tooltip>
+          <Tip side={tipSide} text={foldLabel}>
+            <button type="button" onClick={() => setCollapsed(!collapsed)} aria-expanded={!collapsed} aria-label={foldLabel}
+              className={cn(spineBtn, "col-start-2 row-start-1 text-cm-muted")}>
+              {(position === "top") !== collapsed ? <ChevronUp className="size-3.5" aria-hidden="true" /> : <ChevronDown className="size-3.5" aria-hidden="true" />}
+            </button>
+          </Tip>
+          <div className="col-start-3 row-start-1 flex justify-start gap-1">
+            <SpineToggle label={PHRASE_METER_LABEL} pressed={meterOn} fits={meter} onClick={() => setMeter(!meterOn)} icon={Ruler} tipSide={tipSide} />
+            <SpineToggle label="Προτάσεις επόμενου track στα decks" pressed={nextUpOn} fits={nextUp} onClick={() => setNextUp(!nextUpOn)} icon={SkipForward} tipSide={tipSide} />
+          </div>
         </div>
       )}
     </div>

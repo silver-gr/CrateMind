@@ -26,11 +26,10 @@ describe("deck hardware look", () => {
     expect(dock).not.toMatch(/cm-mixer-enter[^"]*border-x/);
   });
 
-  test("«Q» stands with the lanes' small buttons in the facts row's centre cell, and in the mixer only while that row has none", () => {
+  test("«Q» stands at the top left of the facts centre cell, and in the mixer only while that cell has no buttons", () => {
     const slot = read("../src/components/DeckViewSlot.tsx");
     const centre = slot.slice(slot.indexOf("const centre = ("), slot.indexOf("{centre}"));
-    // After the fold and view toggles, in the row that every mode but compact shows.
-    const order = ['mode !== "compact"', 'aria-label="Έντονο beatgrid"', "data-quantize", 'aria-pressed={quantize}', "onClick={() => setQuantize(!quantize)}>Q</button>", "<TooltipContent side={tipSide}>{quantizeLabel(quantize)}</TooltipContent>"].map(part => centre.indexOf(part));
+    const order = ['mode !== "compact"', "<Tip side={tipSide} text={quantizeLabel(quantize)}>", "data-quantize", 'aria-pressed={quantize}', "onClick={() => setQuantize(!quantize)}>Q</button>", "<FactsCentre />", "<WaveViewMenu", "grid-cols-[1fr_auto_1fr]"].map(part => centre.indexOf(part));
     expect(order.every((at, i) => at > -1 && (i === 0 || at > order[i - 1]))).toBe(true);
     expect(slot).toContain('const [quantize, setQuantize] = usePref("quantize");');
     // The mixer's chip reads the facts row's mode and draws nothing while the row holds the button.
