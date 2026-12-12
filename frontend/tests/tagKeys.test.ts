@@ -359,6 +359,7 @@ describe("source contracts", () => {
   });
 
   test("the shortcuts dialog builds its tagging rows from queueShortcuts", () => {
-    expect(source("components/ShortcutsDialog.tsx")).toContain("queueShortcuts(");
+    expect(source("lib/shortcuts.ts")).toContain("queueShortcuts(profile, option)");
+    expect(source("components/ShortcutsDialog.tsx")).toContain("sections={shortcutSections({");
   });
 });

@@ -1,7 +1,27 @@
 // The Library split (pages/Library.tsx, components/library/LibrarySplitColumn.tsx): the widths, the
-// room rule and labels. Pure.
+// room rule and labels, and the part that currently has room to show.
+
+import { useSyncExternalStore } from "react";
 
 export type LibrarySplitPart = "set" | "tag";
+
+let shownPart: LibrarySplitPart | null = null;
+const listeners = new Set<() => void>();
+
+export function reportShownSplitPart(part: LibrarySplitPart | null): void {
+  if (part === shownPart) return;
+  shownPart = part;
+  listeners.forEach(listener => listener());
+}
+
+function subscribeToShownPart(listener: () => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+
+export function useShownSplitPart(): LibrarySplitPart | null {
+  return useSyncExternalStore(subscribeToShownPart, () => shownPart, () => null);
+}
 
 /** The Library part keeps at least this much of the page column. */
 export const LIBRARY_SPLIT_MIN = 560;

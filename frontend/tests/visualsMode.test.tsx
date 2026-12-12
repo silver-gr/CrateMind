@@ -274,7 +274,8 @@ describe("the wiring (read from source)", () => {
   test("the ways in: the command palette, the background popover in the top bar, and the shortcuts sheet", () => {
     expect(src("components/CommandPalette.tsx")).toContain("openVisuals()");
     expect(src("components/layout/AppearanceControls.tsx")).toContain("openVisuals()");
-    expect(src("components/ShortcutsDialog.tsx")).toContain("Οπτικά σε όλο το παράθυρο");
+    expect(src("lib/shortcuts.ts")).toContain('combo(visualsShortcutText(mac), "Οπτικά σε όλο το παράθυρο")');
+    expect(src("components/ShortcutsDialog.tsx")).toContain("sections={shortcutSections({");
     expect(src("components/layout/AppShell.tsx")).toContain("<VisualsMode />");
   });
 });
