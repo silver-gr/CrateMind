@@ -418,4 +418,17 @@ export function filterGlossary(terms: readonly GlossaryTerm[], query: string): G
 }
 
 /** The link to a term's entry, for other pages. */
-export const glossaryHref = (id: string) => `/glossary#${id}`;
+const GLOSSARY_PATH = "/glossary";
+export const glossaryHref = (id?: string) => id ? `${GLOSSARY_PATH}#${id}` : GLOSSARY_PATH;
+
+const GLOSSARY_EVENT = "cm:glossary";
+
+export function openGlossary(termId?: string): void {
+  window.dispatchEvent(new CustomEvent(GLOSSARY_EVENT, { detail: termId }));
+}
+
+export function onGlossaryRequest(listener: (termId?: string) => void): () => void {
+  const receive = (event: Event) => listener((event as CustomEvent<string | null>).detail ?? undefined);
+  window.addEventListener(GLOSSARY_EVENT, receive);
+  return () => window.removeEventListener(GLOSSARY_EVENT, receive);
+}

@@ -12,6 +12,8 @@ import CommandPalette from "../CommandPalette";
 import ShortcutsDialog from "../ShortcutsDialog";
 import AboutDialog from "../AboutDialog";
 import FirstStepsDialog from "../FirstStepsDialog";
+import GlossaryDialog from "../GlossaryDialog";
+import ReleaseHistoryDialog from "../ReleaseHistoryDialog";
 import SetVideoDialog from "../SetVideoDialog";
 import VisualsMode from "../visuals/VisualsMode";
 import { useVisualsFeed } from "../../lib/visualsFeed";
@@ -224,6 +226,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
         <ShortcutsDialog />
         <AboutDialog />
         <FirstStepsDialog />
+        <GlossaryDialog />
+        <ReleaseHistoryDialog />
         <SetVideoDialog />
         <VisualsMode />
         <WhatsNewDialog />

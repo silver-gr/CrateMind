@@ -1,47 +1,54 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { filterGlossary, GLOSSARY_ALL as GLOSSARY } from "../src/lib/glossary";
-import { GLOSSARY_RAIL_MIN_TOTAL, GLOSSARY_RAIL_WIDTH, glossaryRailed, termInView } from "../src/lib/glossaryContents";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { Dialog } from "radix-ui";
+import { MAXIMIZER_BUILT } from "../src/lib/audio/maximizer";
+import { filterGlossary, glossaryFor } from "../src/lib/glossary";
+import { getPref } from "../src/lib/prefs";
+import { GlossaryBody, glossaryTermFromHash } from "../src/pages/Glossary";
 
-const cards = [{ id: "db", top: -400 }, { id: "peak", top: -20 }, { id: "clipping", top: 90 }, { id: "headroom", top: 600 }];
+const render = (query = "") => renderToStaticMarkup(createElement(Dialog.Root, { open: true },
+  createElement(GlossaryBody, { query, request: {}, onQuery: () => {}, onHiddenTerm: () => {} }),
+));
+const ids = (html: string) => [...html.matchAll(/data-reading-section="([^"]+)"/g)].map(match => match[1]);
 
-describe("the glossary's contents", () => {
-  test("the term in view is the last card that reached the line under the header", () => {
-    expect(termInView(cards, 100, false)).toBe("clipping");
-    expect(termInView(cards, 80, false)).toBe("peak");
-    expect(termInView(cards.map(c => ({ ...c, top: c.top + 1000 })), 100, false)).toBe("db");
-    expect(termInView([], 100, false)).toBeNull();
+describe("the glossary window's contents", () => {
+  test("every eligible card is rendered in a named region with a matching contents button", () => {
+    const html = render();
+    const glossary = glossaryFor(MAXIMIZER_BUILT, getPref("libraryProfile"));
+    expect(ids(html)).toEqual(glossary.map(term => term.id));
+    const nav = html.match(/<nav\b[^>]*aria-label="Περιεχόμενα λεξικού"[\s\S]*?<\/nav>/)![0];
+    expect(nav.match(/<button\b/g)).toHaveLength(glossary.length);
+    expect(nav.match(/aria-current="location"/g)).toHaveLength(1);
+    expect(nav).toContain("row-current");
+    expect(nav).toContain("max-sm:overflow-x-auto");
+    expect(html).toContain('role="region" aria-label="Όροι"');
   });
 
-  test("at the page's end: the term just opened while its card shows, else the last card", () => {
-    expect(termInView(cards, 100, true)).toBe("headroom");
-    expect(termInView(cards, 100, true, "clipping")).toBe("clipping");
-    expect(termInView(cards, 100, true, "db")).toBe("headroom"); // scrolled away above
-    expect(termInView(cards, 100, true, "missing")).toBe("headroom");
+  test("one search field filters contents and cards without accents or case", () => {
+    const glossary = glossaryFor(MAXIMIZER_BUILT, getPref("libraryProfile"));
+    const html = render("ΜΠΑΣΑ");
+    const matches = filterGlossary(glossary, "μπάσα").map(term => term.id);
+    expect(matches.length).toBeGreaterThan(0);
+    expect(ids(html)).toEqual(matches);
+    expect(html.match(/<nav\b[\s\S]*?<\/nav>/)![0].match(/<button\b/g)).toHaveLength(matches.length);
+    expect(html.match(/<input\b/g)).toHaveLength(1);
+    expect(html).toContain('aria-label="Αναζήτηση όρου"');
+    expect(render("Clipping")).toContain('data-reading-section="clipping"');
   });
 
-  test("the panel goes to the rail when page and panel fit together, with the same switch point both ways", () => {
-    // The panel is inside the page, so the page's own width decides it.
-    expect(glossaryRailed(GLOSSARY_RAIL_MIN_TOTAL)).toBe(true);
-    expect(glossaryRailed(GLOSSARY_RAIL_MIN_TOTAL - 1)).toBe(false);
-    expect(GLOSSARY_RAIL_WIDTH).toBe(248);
+  test("an empty filter result removes the index and keeps the search available", () => {
+    const html = render("xyz-find-no-term");
+    expect(ids(html)).toEqual([]);
+    expect(html).not.toContain("<nav");
+    expect(html).toContain('aria-label="Αναζήτηση όρου"');
+    expect(html).toContain("Κανένας όρος δεν ταιριάζει");
   });
 
-  test("the filter narrows contents and cards alike, without accents or case", () => {
-    expect(filterGlossary(GLOSSARY, "ΜΠΑΣΑ").length).toBeGreaterThan(0);
-    expect(filterGlossary(GLOSSARY, "μπάσα").map(t => t.id)).toEqual(filterGlossary(GLOSSARY, "ΜΠΑΣΑ").map(t => t.id));
-    expect(filterGlossary(GLOSSARY, "Clipping").map(t => t.id)).toContain("clipping");
-  });
-
-  test("the page: one filter state for panel and cards, a named nav of links, the panel a left column inside the page", () => {
-    const page = readFileSync(new URL("../src/pages/Glossary.tsx", import.meta.url), "utf8");
-    // Never in the shell's rails (the owner: the list is too short for a top-to-bottom panel): pinned under the page header.
-    expect(page).not.toContain("PageRail");
-    expect(page).toContain('className="sticky flex min-h-0 shrink-0 flex-col border-r border-cm-contrast/10 bg-cm-bg-2/40"');
-    expect(page).toContain('aria-label="Περιεχόμενα λεξικού"');
-    expect(page).toContain('aria-current={t.id === active ? "location" : undefined}');
-    expect(page.match(/const terms = filterGlossary\(GLOSSARY, query\)/g)).toHaveLength(1);
-    // A card opened from a link lands under the sticky header, measured, not a fixed scroll margin.
-    expect(page).toContain("- headerBottom() - LANDING_GAP");
+  test("a glossary bookmark can name a term with an encoded hash", () => {
+    expect(glossaryTermFromHash("#lufs")).toBe("lufs");
+    expect(glossaryTermFromHash("#clean%2Dnames")).toBe("clean-names");
+    expect(glossaryTermFromHash("")).toBeUndefined();
+    expect(glossaryTermFromHash("#%")).toBeUndefined();
   });
 });

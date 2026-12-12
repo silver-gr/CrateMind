@@ -33,7 +33,7 @@ describe("WhatsNewBody", () => {
   });
 
   test("groups in order, an empty group left out, in the nav and in the list", () => {
-    const heads = [...html.matchAll(/data-tour-group="([^"]+)"/g)].map(m => m[1]);
+    const heads = [...html.matchAll(/data-reading-section="([^"]+)"/g)].map(m => m[1]);
     expect(heads).toEqual(["start", "library", "decks"]);
     const nav = html.slice(html.indexOf('aria-label="Ενότητες"'), html.indexOf("data-whats-new-body"));
     for (const label of ["Μετά την ενημέρωση", "Αρχεία", "Decks"]) expect(nav).toContain(`>${label}<`);
@@ -58,6 +58,7 @@ describe("WhatsNewBody", () => {
 
   test("the switch is in the foot and follows `hints`", () => {
     const foot = html.slice(html.indexOf("<footer"));
+    expect(HINTS_LABEL).toBe("Διαδραστικός οδηγός νέων χαρακτηριστικών");
     expect(foot).toContain(HINTS_LABEL);
     expect(foot).toMatch(/role="switch"[^>]*aria-checked="true"/);
     expect(render({ hints: false })).toMatch(/role="switch"[^>]*aria-checked="false"/);
@@ -75,6 +76,12 @@ describe("WhatsNewBody", () => {
 });
 
 describe("the window and its openers", () => {
+  test("jumping to a group cannot scroll the dialog frame", () => {
+    const dialog = src("components/WhatsNewDialog.tsx");
+    expect(dialog).not.toContain("scrollIntoView");
+    expect(dialog).toContain("overflow-clip");
+  });
+
   test("the window reports itself and writes only through updateTourState", () => {
     const dialog = src("components/WhatsNewDialog.tsx");
     expect(dialog).toContain('noteWindowOpen("whatsnew", open)');

@@ -11,7 +11,7 @@ import type { LibraryViewId } from "./libraryViews";
 
 export const TOUR_ID = "1.0";
 export const WHATS_NEW_TITLE = `Τι νέο στην ${TOUR_ID}`;
-export const HINTS_LABEL = "Συμβουλές για τα νέα";
+export const HINTS_LABEL = "Διαδραστικός οδηγός νέων χαρακτηριστικών";
 export const HINTS_HELP = "Μικρές συμβουλές για τα νέα της 1.0, μία κάθε φορά, εκεί που σε αφορούν. Καθεμία εμφανίζεται μία μόνο φορά.";
 
 export type TourGroupId = "start" | "library" | "sets" | "gig" | "decks" | "after";

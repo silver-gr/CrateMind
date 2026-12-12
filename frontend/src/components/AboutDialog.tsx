@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
-import { Link, useLocation, useNavigationType } from "react-router-dom";
+import { useLocation, useNavigationType } from "react-router-dom";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { useReducedMotionConfig } from "motion/react";
 import { Dialog, DialogOverlay, DialogPortal, DIALOG_CLOSE_CLASS } from "./ui/dialog";
 import { AnimatedNumber } from "./ui/AnimatedNumber";
 import { BrandMark } from "./layout/Sidebar";
 import { api } from "../lib/api";
-import { APP_COMMIT, APP_VERSION, CHANGELOG_PATH, CHANGELOG_TITLE, onAboutRequest, REPOSITORY, runtimeLabel } from "../lib/appInfo";
+import { APP_COMMIT, APP_VERSION, CHANGELOG_TITLE, onAboutRequest, openReleaseHistory, REPOSITORY, runtimeLabel } from "../lib/appInfo";
 import { MAXIMIZER_BUILT } from "../lib/audio/maximizer";
 import { isDesktopRuntime, LOGS_HELP, openLogsFolder } from "../lib/desktopRuntime";
 import { toast } from "sonner";
@@ -323,7 +323,7 @@ function AboutBody() {
 
       <footer className="cm-about-rise shrink-0 space-y-2 border-t border-cm-border bg-cm-bg/25 px-(--about-pad) pb-3.5 pt-3" style={rise(4)}>
         <nav aria-label="Σύνδεσμοι" className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
-          <Link to={CHANGELOG_PATH} replace={false} className={FOOTER_LINK_CLASS}>{CHANGELOG_TITLE}</Link>
+          <button type="button" onClick={() => openReleaseHistory()} className={FOOTER_LINK_CLASS}>{CHANGELOG_TITLE}</button>
           {LINKS.map(link => <ExternalLink key={link.href} href={link.href}>{link.label}</ExternalLink>)}
           {isDesktopRuntime() && (
             <Tip text={LOGS_HELP}>
@@ -352,7 +352,7 @@ export default function AboutDialog() {
   const contentRef = useRef<HTMLDivElement>(null);
   useEffect(() => onAboutRequest(() => setOpen(true)), []);
 
-  // Follow the same navigation as Settings, so both windows close when About opens a page over Settings.
+  // Follow the same navigation as Settings.
   const { key } = useLocation();
   const navigationType = useNavigationType();
   const seenKey = useRef(key);
