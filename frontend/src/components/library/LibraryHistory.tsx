@@ -144,7 +144,7 @@ function LibraryHistory({ active, selectedId, onSelect, onSetSaved, trackMenu }:
         </div>
       )}
       <ActionContextMenu menu={menu} rowSelector="[data-play-id],[data-session-key]" pick={pick}>
-      <div ref={scrollerRef} onScroll={updatePinned} className={cn("scroll-fade-y min-h-0 flex-1 overflow-y-auto overscroll-contain pt-1 pr-2 pl-3 pb-[calc(0.75rem+var(--cm-dock-clearance,0px))]", pinned && "[--fade-t-offset:32px]")}>
+      <div ref={scrollerRef} onScroll={updatePinned} className={cn("scroll-fade-y min-h-0 flex-1 cm-no-scrollbar overflow-y-auto overscroll-contain pt-1 pr-2 pl-3 pb-[calc(0.75rem+var(--cm-dock-clearance,0px))]", pinned && "[--fade-t-offset:32px]")}>
         {plays === null && !failed ? (
           <div role="status" className="space-y-1 pt-2">
             <span className="sr-only">Φόρτωση ιστορικού…</span>

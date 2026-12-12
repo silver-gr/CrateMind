@@ -50,7 +50,7 @@ test("the dialog places the same sort switch first inside the scrolling list", (
   expect(panes).toContain('<section aria-label="Sets"');
   expect(panes).toContain("<ManageSetsList active={active} openSetId={activeSetId} onSelectSet={onSelectSet} onCreateSet={onCreateSet}");
   expect(panes).not.toMatch(/panelHeadingAction|ManageSetsDialog|παράθυρο/);
-  expect(panes).toContain('className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain"');
+  expect(panes).toContain('className="min-h-0 flex-1 cm-no-scrollbar overflow-y-auto overscroll-y-contain"');
 });
 
 const row = (sortKey?: "date" | "duration", data = set) => renderToStaticMarkup(

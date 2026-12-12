@@ -2,6 +2,7 @@ import { effectiveBpm, bpmDescription } from "../lib/tempo";
 import { splitRemix } from "../lib/remixTitle";
 import { bpmColor } from "../lib/bpmColor";
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { OverlayScrollbar } from "./ui/OverlayScrollbar";
 import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { WaveStripCell } from "./WaveStripCell";
@@ -437,7 +438,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
   );
 
   return (
-    <div role="table" aria-rowcount={rowCount} className={cn("flex h-full min-w-0 flex-col overflow-hidden", compact ? "w-full max-w-full" : "relative rounded-t-2xl [&:has([data-table-head]:hover)_[data-head-tool]]:opacity-100")}>
+    <div role="table" aria-rowcount={rowCount} className={cn("relative flex h-full min-w-0 flex-col overflow-hidden", compact ? "w-full max-w-full" : "rounded-t-2xl [&:has([data-table-head]:hover)_[data-head-tool]]:opacity-100")}>
       {!compact && (
         <div data-head-tools className="absolute right-3.5 top-1.5 z-30 flex items-center gap-2">
           {/* The column controls first, the page's tools at the row's end (since 2026-12-11): the grouping's «all open / all
@@ -447,12 +448,12 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
         </div>
       )}
       {!compact && <span aria-hidden data-table-frame className="pointer-events-none absolute inset-0 z-30 rounded-t-2xl border border-b-0 border-cm-border" />}
-      {/* The header keeps clear of the rows' scrollbar by its known width (10 px, index.css ::-webkit-scrollbar): the app's
-          WebKit reserved a wider gutter for `scrollbar-gutter: stable` here, which put the captions 5 px left of their columns. */}
+      {/* The rows' vertical scrollbar takes no width since 2026-12-12 (an overlay, OverlayScrollbar), so the header needs no
+          gutter of its own. */}
       {/* The wrapper paints the caption row's glass, edge and shadow over the panel's full width and is round at the top,
           with a hairline cap that follows the corners. */}
       {compact && (
-        <div data-compact-head className="panel-head-edge shrink-0 rounded-t-2xl bg-cm-glass-strong pr-[10px]">
+        <div data-compact-head className="panel-head-edge shrink-0 rounded-t-2xl bg-cm-glass-strong">
           <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-4 rounded-t-2xl border-x border-t border-cm-border" />
           {header}
         </div>
@@ -469,7 +470,8 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
         ref={parentRef}
         className={cn(
           // Full: no scroll-fade mask, as a masked ancestor stops the sticky header's backdrop blur (rows would show through its glass).
-          "min-h-0 min-w-0 flex-1 overflow-y-scroll [scrollbar-gutter:stable]",
+          // The vertical bar is the overlay below (the horizontal one stays): no width taken, shown while in use.
+          "min-h-0 min-w-0 flex-1 overflow-y-auto [&::-webkit-scrollbar]:w-0",
           compact ? "scroll-fade-y overflow-x-hidden" : "overflow-x-auto",
           // An empty result stands in the middle of the table's height.
           !loading && rowCount === 0 && "flex flex-col",
@@ -751,6 +753,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
         )}
       </div>
       </ActionContextMenu>
+      <OverlayScrollbar target={parentRef} />
     </div>
   );
 });

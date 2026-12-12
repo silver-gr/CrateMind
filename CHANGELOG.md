@@ -18,6 +18,7 @@ CrateMind was at 0.x while the desktop app was a preview; from 1.0 on, `docs/COM
 - **A friendlier Mac installer window** — the DMG opens on a window with the CrateMind wordmark, «Σύρε το CrateMind στον φάκελο Applications» and an arrow from the app to the Applications folder, and the disk carries the app's icon.
 - **The quit question shows CrateMind's icon** — on the Mac, «Ένα deck παίζει. Κλείσιμο του CrateMind;» (and the question before «Εγκατάσταση τώρα») shows the app's icon in place of the yellow warning sign.
 - **Automix uses the set split's mix bar** — while the active set stands beside «Αρχεία», Automix and every «Αυτόματη μίξη» show their line (what plays, what comes next, the countdown and the transition) on the split's floating bar, with «Συνέχεια με προτάσεις», «Παράλειψη» and «Διακοπή» as round buttons, as a set mix does; the strip above the decks stays for the other pages.
+- **Scrollbars that take no room** — the Library's side lists show no scrollbar, and the track tables show a thin one only while you scroll or point at their right edge.
 - **A clearer shortcuts window** — «Συντομεύσεις πληκτρολογίου» (?) groups each screen's keys in boxes of three columns, names the screen you are on, sets «Παντού» and «Decks» side by side, shows the keys larger and puts each key's details in a lighter line.
 
 ### Fixed

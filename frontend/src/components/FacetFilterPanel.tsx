@@ -315,7 +315,7 @@ export function FacetFilterView({ facets, counts, draft, profile, collapsed, onT
           Καθαρισμός φίλτρων
         </button>
       </div>
-      <div className="scroll-fade-y min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain px-3 pt-1 pb-[calc(0.75rem+var(--cm-dock-clearance,0px))]">
+      <div className="scroll-fade-y min-h-0 flex-1 space-y-2 cm-no-scrollbar overflow-y-auto overscroll-contain px-3 pt-1 pb-[calc(0.75rem+var(--cm-dock-clearance,0px))]">
         {specs.map(spec => (
           <Section key={spec.field} id={spec.field} title={spec.label}
             open={!collapsed.includes(spec.field)} onToggle={() => onToggleSection(spec.field)}>

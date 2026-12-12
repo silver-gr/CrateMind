@@ -404,7 +404,7 @@ export function ManageSetsList({ active = true, dialog, openSetId, onSelectSet, 
       )}
       {/* Below the list's minimum, the outer rail scrolls so the FABs stay clear of the head and status bar. */}
       <div className={cn("relative flex flex-1 flex-col", dialog ? "min-h-0" : "min-h-30")}>
-        <div ref={listScroll} className={cn("scroll-fade-y min-h-0 flex-1 overflow-y-auto px-1.5 pt-2", dialog && "overscroll-contain")}>
+        <div ref={listScroll} className={cn("scroll-fade-y min-h-0 flex-1 cm-no-scrollbar overflow-y-auto px-1.5 pt-2", dialog && "overscroll-contain")}>
           {dialog && <div className="mb-2 ml-1.5">{sortSwitch}</div>}
           {failed && (
             <Button type="button" size="xs" variant="outline" className="m-2" onClick={() => reload.current?.()}>Επανάληψη φόρτωσης</Button>

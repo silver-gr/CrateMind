@@ -60,7 +60,7 @@ export function LibraryCratesSets({ active, crates, activeSetId, onSelectSet, on
   const cratesHeight = Math.max(min, Math.min(max, size));
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
+    <div className="min-h-0 flex-1 cm-no-scrollbar overflow-y-auto overscroll-y-contain">
       <div ref={box} data-crates-sets className="grid h-full min-w-0"
         style={{ minHeight: MIN_CRATES_SETS_HEIGHT, gridTemplateRows: `${cratesHeight}px auto minmax(0, 1fr)` }}>
         <LibraryCrates active={active} {...crates} />

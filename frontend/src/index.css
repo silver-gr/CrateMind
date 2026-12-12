@@ -1164,6 +1164,24 @@ body {
   [data-scrolling] { scrollbar-color: var(--cm-cyan) transparent; }
 }
 
+/* A list with no scrollbar at all (the owner, 2026-12-12: the set split's hidden bar, for the Library's side lists too). */
+.cm-no-scrollbar { scrollbar-width: none; }
+.cm-no-scrollbar::-webkit-scrollbar { display: none; }
+/* The track table's overlay scrollbar (components/ui/OverlayScrollbar.tsx; the owner, 2026-12-12: "shows when active,
+   but does not take up space"): a 12 px strip over the scroller's right edge, clear at rest, whose thumb shows while the
+   list scrolls, while the pointer is on the strip and while it is dragged. It lights in cyan while the list moves, as
+   the native bars do (`data-scrolling`). */
+.cm-overlay-scroll { position: absolute; right: 0; z-index: 25; width: 12px; opacity: 0; touch-action: none; transition: opacity 200ms var(--ease-out); }
+.cm-overlay-scroll[data-empty] { display: none; }
+.cm-overlay-scroll:is([data-shown], [data-dragging], :hover) { opacity: 1; }
+.cm-overlay-scroll > span {
+  position: absolute; top: 0; right: 3px; width: 6px; border-radius: 999px; background-color: var(--cm-scroll-thumb-hi);
+  transition: width 120ms var(--ease-out), right 120ms var(--ease-out), background-color 120ms var(--ease-out);
+}
+.cm-overlay-scroll:is(:hover, [data-dragging]) > span { width: 8px; right: 2px; }
+.cm-overlay-scroll:is([data-shown], [data-dragging]) > span { background-color: var(--cm-cyan); box-shadow: 0 0 6px oklch(from var(--cm-cyan) l c h / 0.5); }
+:root[data-reduce-motion] :is(.cm-overlay-scroll, .cm-overlay-scroll > span) { transition: none; }
+
 :root { --cm-key-lightness: 0.76; }
 :root[data-theme="light"], .light { --cm-key-lightness: 0.48; }
 

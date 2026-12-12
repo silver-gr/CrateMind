@@ -233,7 +233,7 @@ function LibraryArtists({
       {/* The list's top edge is a cap that is round at both ends, in place of the head's straight hairline. */}
       <div className="relative flex min-h-0 flex-1 flex-col">
       <span aria-hidden data-list-top className="pointer-events-none absolute inset-x-0 top-0 z-10 h-4 rounded-t-2xl border-x border-t border-cm-border" />
-      <div className="scroll-fade-y min-h-0 flex-1 overflow-y-auto overscroll-contain pt-1.5 pr-2 pl-3 pb-[calc(0.75rem+var(--cm-dock-clearance,0px))]">
+      <div className="scroll-fade-y min-h-0 flex-1 cm-no-scrollbar overflow-y-auto overscroll-contain pt-1.5 pr-2 pl-3 pb-[calc(0.75rem+var(--cm-dock-clearance,0px))]">
         {(!list.loaded || (list.loading && list.rows.length === 0)) && !list.error ? (
           <div role="status" className="space-y-1 px-1 pt-1">
             <span className="sr-only">Φόρτωση καλλιτεχνών…</span>

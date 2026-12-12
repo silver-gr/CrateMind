@@ -174,7 +174,7 @@ export default function LibraryCrates({
           Crates
         </h2>
       </div>
-      <div className="scroll-fade-y min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-2">
+      <div className="scroll-fade-y min-h-0 flex-1 cm-no-scrollbar overflow-y-auto overscroll-contain px-3 pt-2">
         {loading ? (
           <div className="flex items-center justify-center py-6">
             <Loader2 className="h-6 w-6 animate-spin text-cm-faint" />
