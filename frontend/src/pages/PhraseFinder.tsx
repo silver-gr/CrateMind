@@ -7,6 +7,7 @@ import { EmptyState } from "../components/ui/EmptyState";
 import { EmptyLibraryGate } from "../components/EmptyLibrary";
 import { Button } from "../components/ui/button";
 import { StructureMap } from "../components/StructureMap";
+import { SECTION_COLOR } from "../lib/sectionSpans";
 import { ActionContextMenu } from "../components/ui/context-menu";
 import { api } from "../lib/api";
 import { buildBeatGrid, useBeatGridDto } from "../lib/beatGrid";
@@ -20,7 +21,7 @@ import { useCueRules } from "../lib/padGhosts";
 import { usePref } from "../lib/prefs";
 import { effectiveBpm } from "../lib/tempo";
 import { useDownbeat } from "../lib/trackDownbeat";
-import { cueSuggestions, formatClock, mixPoints, padMixPoints, STRUCTURE_SURE, structureDuration, structureSummary, type StructureSummary, type TrackStructure } from "../lib/trackStructure";
+import { cueSuggestions, formatBars, formatClock, mixPoints, padMixPoints, STRUCTURE_SURE, structureDuration, structureSummary, sectionParts, SECTION_LABELS, ROLE_LABELS, type StructureSummary, type TrackStructure } from "../lib/trackStructure";
 import type { LibraryViewProps } from "../lib/libraryViews";
 import type { Track, TrackCue } from "../lib/types";
 import { LoadingLine } from "../components/ui/LoadingLine";
@@ -88,6 +89,9 @@ export default function PhraseFinder({ rows, rowsLoading, onQuery, onOpenTrack }
   const mapsCurrent = maps?.key === idsKey;
   const selected = useMemo(() => rows.find(t => t.id === selectedId) ?? null, [rows, selectedId]);
   const shown = detail && detail.id === selectedId ? detail : null;
+  const parts = useMemo(() => selected && shown?.structure
+    ? sectionParts(shown.structure.sections, durationOf(selected, shown.structure)) : [], [selected, shown]);
+  const changes = parts.filter(p => p.change);
   const measured = tracks.filter(t => summaries[t.id]).length;
   const note = rows.length > LIST_SIZE ? firstRowsNote(tracks.length, LIST_SIZE) : null;
   // The track menu on the list; a status or BPM changed from it reads the structures again.
@@ -223,15 +227,36 @@ export default function PhraseFinder({ rows, rowsLoading, onQuery, onOpenTrack }
                       <div className="mt-1 flex justify-between font-mono text-2xs text-cm-faint tabular-nums">
                         <span>0:00</span><span>{formatClock(durationOf(selected, shown.structure))}</span>
                       </div>
-                      <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-cm-muted">
-                        <span className="inline-flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-[3px] bg-cm-cyan/65" />με μπάσο</span>
-                        {shown.structure.sections.some(s => s.kind === "buildup") && (
-                          <span className="inline-flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-[3px] border border-dashed border-cm-cyan/70 bg-cm-cyan/25" />build-up</span>
-                        )}
-                        <span className="inline-flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-[3px] border border-cm-contrast/25 bg-cm-contrast/8" />χωρίς μπάσο</span>
-                        <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-3 w-px bg-cm-text/75" />μπαίνει το μπάσο</span>
-                        <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-3 w-px bg-cm-text/25" />φράση (8 bars)</span>
-                      </p>
+                      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-2xs text-cm-muted">
+                        {[...new Set(parts.map(p => p.kind))].map(kind => (
+                          <span key={kind} className="inline-flex items-center gap-1.5">
+                            <span aria-hidden className="h-1 w-3 rounded-sm" style={{ backgroundColor: SECTION_COLOR[kind] }} />
+                            {{ ...SECTION_LABELS, ...ROLE_LABELS }[kind]}
+                          </span>
+                        ))}
+                        <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-3 w-px bg-cm-text/65" />μπαίνει το μπάσο</span>
+                        <span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-2 w-px bg-cm-text/20" />φράση (8 bars)</span>
+                      </div>
+                      {changes.length > 0 && (
+                        <details key={selected.id} className="mt-3 border-y border-cm-border">
+                          <summary className="cursor-pointer py-2 text-xs font-semibold text-cm-text">Αλλαγές στον ήχο ({changes.length})</summary>
+                          <ul className="divide-y divide-cm-border">
+                            {changes.map(p => (
+                              <li key={p.start_s} className="flex flex-wrap items-center gap-2 py-1.5 text-xs">
+                                <span className="w-12 font-mono tabular-nums">{formatClock(p.start_s)}</span>
+                                <span className="font-semibold" style={{ color: SECTION_COLOR[p.kind] }}>{p.name}</span>
+                                {p.detail !== p.name && <span className="text-cm-muted">{p.detail}</span>}
+                                <span className="ml-auto text-2xs tabular-nums text-cm-muted">{formatBars(p.beats)}</span>
+                                {(["A", "B"] as const).map(deck => (
+                                  <Button key={deck} type="button" size="xs" variant="outline"
+                                    aria-label={`${p.detail} · ${formatClock(p.start_s)} · φόρτωση στο Deck ${deck}`}
+                                    onClick={() => loadOnDeck(deck, selected, p.start_s)}>→ {deck}</Button>
+                                ))}
+                              </li>
+                            ))}
+                          </ul>
+                        </details>
+                      )}
                       {shown.structure.quality < STRUCTURE_SURE && (
                         <p className="mt-2 text-xs text-cm-amber">Αβέβαιη δομή: το μπάσο αυτού του κομματιού δεν ξεχωρίζει καθαρά σε «παίζει» και «δεν παίζει».</p>
                       )}

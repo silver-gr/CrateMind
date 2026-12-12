@@ -471,7 +471,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
         className={cn(
           // Full: no scroll-fade mask, as a masked ancestor stops the sticky header's backdrop blur (rows would show through its glass).
           // The vertical bar is the overlay below (the horizontal one stays): no width taken, shown while in use.
-          "min-h-0 min-w-0 flex-1 overflow-y-auto [&::-webkit-scrollbar]:w-0",
+          "cm-overlay-scroller min-h-0 min-w-0 flex-1 overflow-y-auto",
           compact ? "scroll-fade-y overflow-x-hidden" : "overflow-x-auto",
           // An empty result stands in the middle of the table's height.
           !loading && rowCount === 0 && "flex flex-col",

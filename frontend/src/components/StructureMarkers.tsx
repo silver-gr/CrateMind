@@ -8,7 +8,7 @@ import { preAlign, queueJump, usePreTrigger } from "../lib/preTriggerStore";
 import { isMacPlatform } from "../lib/settingsWindow";
 import { formatClock, mixPoints, STRUCTURE_SURE } from "../lib/trackStructure";
 import { useTrackStructure } from "../lib/trackStructureStore";
-import { MIX_POINT_SECTION, SECTION_COLOR, sectionSpans, type SectionSpan } from "../lib/sectionSpans";
+import { mixPointSection, SECTION_COLOR, sectionSpans, type SectionSpan } from "../lib/sectionSpans";
 
 /**
  * The track's parts as a 4 px strip along the bottom of a deck's mini waveform, each in its colour («Επισήμανση μερών», drawn
@@ -82,7 +82,7 @@ export function StructureMarkers({ deck, trackId, duration, canSeek, onSeek, col
                 onKeyUp={event => event.stopPropagation()}>
                 <span aria-hidden className={cn("h-[5px] w-[6px] transition-colors duration-150 [clip-path:polygon(50%_0,100%_100%,0_100%)] group-hover/mark:bg-cm-text group-focus-visible/mark:bg-cm-text",
                   pending ? "bg-cm-cyan motion-safe:animate-pulse" : coloured ? "bg-[var(--tick)]" : bassIn ? "bg-cm-text/80" : "bg-cm-text/35")}
-                  style={coloured ? { "--tick": SECTION_COLOR[MIX_POINT_SECTION[point.kind]] } as CSSProperties : undefined} />
+                  style={coloured ? { "--tick": SECTION_COLOR[mixPointSection(point, structure.sections)] } as CSSProperties : undefined} />
               </button>
             </TooltipTrigger>
             <TooltipContent side="top" className="text-left">

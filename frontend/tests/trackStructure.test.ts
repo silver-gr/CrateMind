@@ -40,7 +40,7 @@ describe("track structure helpers", () => {
     const blocks = mapBlocks(track, 310);
     expect(blocks[0].left).toBe(0);
     expect(blocks.reduce((sum, b) => sum + b.width, 0)).toBeCloseTo(1, 6);
-    expect(blocks.map(b => b.kind)).toEqual(["intro", "main", "break", "main", "outro"]);
+    expect(blocks.map(b => b.kind)).toEqual(["intro", "main", "break", "drop", "outro"]);
     expect(blocks[1].left).toBeCloseTo(51.4 / 310, 6);
     expect(mapBlocks(track, 0)).toEqual([]);
     expect(mapBlocks(track, 200).every(b => b.left >= 0 && b.left + b.width <= 1 + 1e-9)).toBe(true);   // a duration shorter than the last section
@@ -63,7 +63,7 @@ describe("build-ups and drops (method version 4)", () => {
     expect(sectionNames(built)).toEqual(["Εισαγωγή", "Build-up", "Drop", "Break", "Build-up", "Drop", "Κλείσιμο"]);
     expect(sectionNames(track)).toEqual(["Εισαγωγή", "Κύριο μέρος", "Break", "Drop", "Κλείσιμο"]);       // a row without kinds: the bass returning after a break is a «Drop» too
     expect(sectionMarks(built).map(m => m.text)).toEqual(["Εισαγωγή · 16 bars", "Build-up · 16 bars", "Drop · 64 bars", "Break · 16 bars", "Build-up · 8 bars", "Drop · 56 bars", "Κλείσιμο · 16 bars"]);
-    expect(mapBlocks(built, 310).map(b => [b.kind, b.bass])).toEqual([["intro", false], ["buildup", true], ["main", true], ["break", false], ["buildup", true], ["main", true], ["outro", false]]);
+    expect(mapBlocks(built, 310).map(b => [b.kind, b.bass])).toEqual([["intro", false], ["buildup", true], ["drop", true], ["break", false], ["buildup", true], ["drop", true], ["outro", false]]);
   });
   test("the first bass is the first drop, not the build-up before it", () => {
     expect(structureSummary(built)).toBe("Εισαγωγή 16 bars · πρώτο μπάσο 0:51 · 1 break · 2 build-ups · κλείσιμο 16 bars");

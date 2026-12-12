@@ -57,7 +57,7 @@ describe("TrackTable candidate panel layout", () => {
     // Since 2026-12-12 the rows' vertical bar takes no width (an overlay, OverlayScrollbar), so neither the scroller nor
     // the header reserves a gutter and their columns line up.
     expect(html).not.toContain("[scrollbar-gutter:stable]");
-    expect(html).toContain("overflow-y-auto [&amp;::-webkit-scrollbar]:w-0");
+    expect(html).toContain("cm-overlay-scroller min-h-0 min-w-0 flex-1 overflow-y-auto");
     expect(html).toContain('data-overlay-scrollbar="true"');
     // Since 2026-12-01 the wrapper also paints the caption row's glass and edge, round at the top.
     expect(html).toContain('data-compact-head="true" class="panel-head-edge shrink-0 rounded-t-2xl bg-cm-glass-strong"');

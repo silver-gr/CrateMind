@@ -236,9 +236,9 @@ describe("the place in the phrase («14/16 · Drop»)", () => {
     await seed();
     const html = place(at(20.5 * bar));
     expect(html).toContain("data-facts-next-part");
-    expect(html.replace(/<[^>]+>/g, "")).toBe("5/16· Κύριο μέρος");
+    expect(html.replace(/<[^>]+>/g, "")).toBe("5/16Κύριο μέρος");
     expect(html).toContain('data-tip="Bar 5 από 16 της φράσης · Κύριο μέρος · 28 bars ως το Break"');
-    expect(html).toMatch(/data-facts-part-name="true" class="[^"]*@max-\[470px\]\/facts:hidden[^"]*" style="color:var\(--cm-magenta\)"/);
+    expect(html).toMatch(/data-facts-part-name="true" class="[^"]*@max-\[470px\]\/facts:hidden[^"]*" style="color:var\(--cm-part-groove\)"/);
     expect(html).not.toContain("text-cm-amber");
     // The countdown's text is not shown beside it.
     expect(at(20.5 * bar)).not.toContain("bars<span");
@@ -248,7 +248,7 @@ describe("the place in the phrase («14/16 · Drop»)", () => {
     await seed();
     expect(place(at(39.5 * bar))).not.toContain("text-cm-amber");
     const soon = place(at(40.5 * bar));
-    expect(soon.replace(/<[^>]+>/g, "")).toBe("9/16· Κύριο μέρος");
+    expect(soon.replace(/<[^>]+>/g, "")).toBe("9/16Κύριο μέρος");
     expect(soon).toMatch(/text-cm-amber[^>]*>9</);
     expect(soon).toContain("8 bars ως το Break");
     expect(place(at(100.5 * bar))).toContain("ως το τέλος");
@@ -257,9 +257,9 @@ describe("the place in the phrase («14/16 · Drop»)", () => {
   test("before the first block: «−3 · Εισαγωγή», muted, and «Εισαγωγή σε 3 bars»", async () => {
     await seed();
     const html = place(at(0.5 * bar));
-    expect(html.replace(/<[^>]+>/g, "")).toBe("−3· Εισαγωγή");
+    expect(html.replace(/<[^>]+>/g, "")).toBe("−3Εισαγωγή");
     expect(html).toContain('data-tip="Εισαγωγή σε 3 bars"');
-    expect(html).not.toContain("var(--cm-chartreuse)");
+    expect(html).not.toContain("var(--cm-part-edge)");
     expect(html).toMatch(/text-cm-muted[^>]*>−3</);
   });
 

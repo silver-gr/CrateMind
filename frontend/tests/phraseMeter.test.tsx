@@ -43,11 +43,11 @@ describe("where the row stands", () => {
     expect(phraseMeterFits(2000, 262, "hidden", WAVE_DEFAULT_HEIGHT)).toBe(false);
   });
 
-  test("from a 914 px window with the default dock (930 with the phrase blocks); next-up beside it from 960 px", () => {
+  test("from a 914 px window with the default dock (936 with the phrase blocks); next-up beside it from 960 px", () => {
     expect(phraseMeterFits(914, 262, "full", WAVE_DEFAULT_HEIGHT)).toBe(true);
     expect(phraseMeterFits(913, 262, "full", WAVE_DEFAULT_HEIGHT)).toBe(false);
-    expect(phraseMeterFits(930, 262, "full", WAVE_DEFAULT_HEIGHT, true)).toBe(true);
-    expect(phraseMeterFits(929, 262, "full", WAVE_DEFAULT_HEIGHT, true)).toBe(false);
+    expect(phraseMeterFits(936, 262, "full", WAVE_DEFAULT_HEIGHT, true)).toBe(true);
+    expect(phraseMeterFits(935, 262, "full", WAVE_DEFAULT_HEIGHT, true)).toBe(false);
     expect(nextUpFits(959, 262, "full", WAVE_DEFAULT_HEIGHT, TOP_BAR_HEIGHT + PHRASE_METER_HEIGHT)).toBe(false);
     expect(nextUpFits(960, 262, "full", WAVE_DEFAULT_HEIGHT, TOP_BAR_HEIGHT + PHRASE_METER_HEIGHT)).toBe(true);
   });

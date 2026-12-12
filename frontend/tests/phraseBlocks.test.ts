@@ -55,7 +55,7 @@ function tiles(pb: PhraseBlocks) {
 describe("the constants", () => {
   test("16-bar blocks, 2-bar pieces at least, main pieces cut past 32 bars", () => {
     expect([BLOCK_BARS, MIN_BLOCK_BARS, MAX_MAIN_PIECE, BLOCK_CHAR_PX, BLOCK_PAD_PX]).toEqual([16, 2, 32, 6, 6]);
-    expect(PART_SHORT).toEqual({ intro: "Εισ.", buildup: "Build", main: "Κύριο", break: "Break", outro: "Κλείσ." });
+    expect(PART_SHORT).toEqual({ intro: "Εισ.", buildup: "Build", main: "Κύριο", break: "Break", outro: "Κλείσ.", drop: "Drop", groove: "Groove", breakdown: "Breakdn" });
   });
 });
 
@@ -133,7 +133,7 @@ describe("cutting the parts", () => {
   test("bars of all blocks add up to the bar lines between the first and the last; parts carry their kind, bass and times", () => {
     const pb = pbOf(track([[20, false], [36, true], [12, false], [52, true], [20, false]], [20, 68]));
     tiles(pb);
-    expect(pb.parts.map(p => [p.kind, p.bass])).toEqual([["intro", false], ["main", true], ["break", false], ["main", true], ["outro", false]]);
+    expect(pb.parts.map(p => [p.kind, p.bass])).toEqual([["intro", false], ["main", true], ["break", false], ["drop", true], ["outro", false]]);
     expect(pb.parts.map(p => p.name)).toEqual(["Εισαγωγή", "Κύριο μέρος", "Break", "Drop", "Κλείσιμο"]);
     expect(pb.parts[1].start_s).toBeCloseTo(20 * BAR, 9);
   });

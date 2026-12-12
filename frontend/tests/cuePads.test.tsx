@@ -309,3 +309,28 @@ describe("a cue's name on its pad", () => {
     expect(render([named(5, 1000, null)], true)).toContain("Pad 1: Cue 0:01.000");
   });
 });
+
+describe("suggested section pad faces", () => {
+  test("both sizes use a readable section label and outlined transport strip while keeping the saved cue face", () => {
+    const state: CueState = { cues: [{ ...cue(1, 1000), label: "Mon cue" }], loading: false, loaded: true, error: null, pendingKinds: new Set(), pendingCueIds: new Set(),
+      createCue: async () => cue(3), updateCue: async () => cue(3), deleteCue: async () => {}, refresh: async () => {} };
+    const ghosts = [null, { slot: 1, label: "Breakdown", kind: "breakdown" as const, time_s: 96, source_s: 96, beat_s: 0.5 }, null, null, null, null, null, null];
+    for (const compact of [false, true]) {
+      const html = renderToString(<CuePads compact={compact} trackId={42} state={state} slots={[1, null, null, null, null, null, null, null]} ghosts={ghosts} canCapture canSeek onCapture={() => {}} onSeek={() => {}} onAssign={() => {}} onCreate={async () => {}} />);
+      const start = html.indexOf('data-cue-number="2"');
+      const suggested = html.slice(start, html.indexOf('data-cue-number="3"'));
+      expect(suggested).toContain(`--pad-color:${SECTION_COLOR.breakdown}`);
+      expect(suggested).toContain("data-cue-section-label");
+      expect(suggested).toContain(">Breakdown</span>");
+      expect(suggested).toContain("data-cue-preview-transport");
+      expect(suggested).toContain('fill="none"');
+      expect(suggested).toContain(">1:36</span>");
+      expect(suggested).toContain("text-cm-text");
+      expect(suggested).toContain("focus-visible:ring-2");
+      expect(suggested).not.toContain("shadow-[0_");
+      expect(suggested).not.toContain("opacity-65");
+      expect(html).toContain('aria-label="Pad 1: Cue 0:01.000 · Mon cue"');
+      expect(html).toContain('grid-cols-4 grid-rows-2');
+    }
+  });
+});

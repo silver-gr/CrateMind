@@ -64,7 +64,7 @@ describe("the facts centre controls", () => {
       setPref("overviewBlocks", blocks);
       setPref("phraseMeter", true);
       setPref("deckNextUp", true);
-      const base = blocks ? 878 : 862;
+      const base = blocks ? 884 : 862;
       const neither = renderPanel(base + 45);
       const meterOnly = renderPanel(base + 52);
 

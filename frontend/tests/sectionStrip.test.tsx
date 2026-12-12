@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { sectionBands, timeColumn } from '../src/lib/deckScroll';
 import { MIX_POINT_SECTION, SECTION_COLOR, SECTION_COLOURS_HELP, SECTION_COLOURS_LABEL, SECTION_COLOURS_SHORT, sectionSpans } from '../src/lib/sectionSpans';
-import { sectionKinds, sectionMarks, sectionNames, structureDuration, type StructureSection } from '../src/lib/trackStructure';
+import { sectionMarks, sectionNames, structureDuration, type StructureSection } from '../src/lib/trackStructure';
 import { SectionStripView } from '../src/components/StructureMarkers';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -27,7 +27,7 @@ describe('the parts as spans', () => {
     expect(spans[0].start_s).toBe(0);
     for (let i = 1; i < spans.length; i++) expect(spans[i].start_s).toBe(spans[i - 1].end_s);
     expect(spans[spans.length - 1].end_s).toBe(DURATION);
-    expect(spans.map(s => s.kind)).toEqual(sectionKinds(sections));
+    expect(spans.map(s => s.kind)).toEqual(["intro", "buildup", "drop", "break", "drop", "outro"]);
     expect(spans.map(s => s.name)).toEqual(sectionNames(sections));
     expect(spans.map(s => s.bass)).toEqual(sections.map(s => s.bass));
   });
@@ -58,14 +58,17 @@ describe('the spans on a lane', () => {
 });
 
 describe('the colours', () => {
-  test('five distinct theme tokens, never cyan or rose, each defined in both themes', () => {
+  test('six role colours, with shared neutral edges and groove, each defined in both themes', () => {
     const values = Object.values(SECTION_COLOR);
-    expect(new Set(values).size).toBe(5);
+    expect(new Set(values).size).toBe(6);
+    expect(SECTION_COLOR.intro).toBe(SECTION_COLOR.outro);
+    expect(SECTION_COLOR.main).toBe(SECTION_COLOR.groove);
+    expect(SECTION_COLOR.drop).not.toBe(SECTION_COLOR.groove);
     const css = read('../src/index.css');
     for (const v of values) {
       const name = /^var\((--cm-[\w-]+)\)$/.exec(v)?.[1];
       expect(name).toBeDefined();
-      expect(name).not.toMatch(/cyan|rose/);
+      expect(name).toMatch(/^--cm-part-/);
       expect(css.split(`${name}:`).length - 1).toBeGreaterThanOrEqual(2);
     }
     expect(Object.keys(MIX_POINT_SECTION).sort()).toEqual(['break', 'build-up', 'first-bass', 'last-out', 'return']);

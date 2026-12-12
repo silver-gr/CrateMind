@@ -57,6 +57,25 @@ describe("a full structure outside React", () => {
   const originalOne = api.getTrackStructure;
   afterEach(() => { api.getTrackStructure = originalOne; });
   function One({ id }: { id: number }) { return <span>{useTrackStructure(id) ? "yes" : "none"}</span>; }
+  test("analysis replaces pending reads, and late pre-analysis results cannot replace version 5", async () => {
+    const fresh: TrackStructure = { track_id: 84, version: 5, quality: 0.9, sections, anchors: [], phrases: [] };
+    let resolveFull!: (s: TrackStructure) => void;
+    let resolveBatch!: (s: Record<string, StructureSummary>) => void;
+    api.getTrackStructure = () => new Promise(resolve => { resolveFull = resolve; });
+    api.getTrackStructures = () => new Promise(resolve => { resolveBatch = resolve; });
+    peekTrackStructure(84);
+    requestStructureSummaries([84]);
+    await settle();
+    api.getTrackStructure = async () => fresh;
+    api.getTrackStructures = async () => ({ "84": fresh });
+    clearStructureCache();
+    await settle();
+    resolveFull({ ...fresh, version: 4 });
+    resolveBatch({});
+    await settle();
+    expect(peekTrackStructure(84)).toBe(fresh);
+    expect(renderToString(<Row id={84} />)).toContain("yes");
+  });
   test("peek answers undefined while loading, then the value, on the request the hook shares", async () => {
     const full: TrackStructure = { track_id: 5, version: 1, quality: 0.9, sections, anchors: [51.4], phrases: [51.4] };
     const calls: number[] = [];

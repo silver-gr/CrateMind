@@ -34,7 +34,7 @@ function blockTexts(pb: PhraseBlocks, b: PhraseBlock) {
   const at = own.indexOf(b) + 1;
   const time = clock(b.start_s);
   return {
-    title: [b.name, barsText(b.bars), time, ...(pb.unsure ? [UNSURE] : []), "κλικ: πήγαινε εκεί"].join(" · "),
+    title: [b.name, ...(b.detail && b.detail !== b.name ? [b.detail] : []), barsText(b.bars), time, ...(pb.unsure ? [UNSURE] : []), "κλικ: πήγαινε εκεί"].join(" · "),
     label: `${b.name}, φράση ${at} από ${own.length}, ${barsText(b.bars)}, ${time}`,
   };
 }
@@ -63,11 +63,10 @@ export function PhraseBlockRowView({ deck, pb, duration, active, loading, missin
             <button key={b.index} type="button" tabIndex={-1} data-phrase-block={b.kind} data-active={on ? "" : undefined} aria-current={on ? "true" : undefined}
               title={texts.title} aria-label={texts.label} onClick={e => click(e, b)}
               style={{ "--part": SECTION_COLOR[b.kind], left: `${share(b.start_s)}%`, width: `calc(${share(b.end_s) - share(b.start_s)}% - 1px)` } as CSSProperties}
-              className={cn("absolute inset-y-0 flex cursor-pointer items-center overflow-hidden whitespace-nowrap rounded-[3px] px-[3px] text-legend font-semibold leading-none transition-colors",
-                b.first && "border-l-2 border-[var(--part)]",
-                on ? "bg-[color-mix(in_oklch,var(--part)_70%,transparent)] text-[var(--cm-bg)]"
-                  : cn(b.first ? "bg-[color-mix(in_oklch,var(--part)_32%,transparent)]" : "bg-[color-mix(in_oklch,var(--part)_22%,transparent)]",
-                    "text-[var(--part)] hover:bg-[color-mix(in_oklch,var(--part)_45%,transparent)]"))}>
+              className={cn("absolute inset-y-0 flex cursor-pointer items-center justify-center overflow-hidden whitespace-nowrap rounded-[4px] text-2xs font-semibold leading-none tabular-nums transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cm-text",
+                on ? "bg-[color-mix(in_srgb,var(--part)_35%,transparent)] text-cm-text shadow-[inset_2px_0_var(--part)]"
+                  : cn(b.first ? "bg-[color-mix(in_srgb,var(--part)_18%,transparent)]" : "bg-[color-mix(in_srgb,var(--part)_11%,transparent)]",
+                    "text-[var(--part)] hover:bg-[color-mix(in_srgb,var(--part)_25%,transparent)] hover:text-cm-text"))}>
               {label.span === 1 ? label.text : ""}
             </button>
           );
@@ -81,7 +80,7 @@ export function PhraseBlockRowView({ deck, pb, duration, active, loading, missin
           return (
             <span key={`label-${b.index}`} aria-hidden data-phrase-label
               style={{ "--part": SECTION_COLOR[b.kind], left: `${share(b.start_s)}%`, width: `calc(${share(last.end_s) - share(b.start_s)}% - 1px)` } as CSSProperties}
-              className={cn("pointer-events-none absolute inset-y-0 flex items-center overflow-hidden whitespace-nowrap pl-[5px] pr-[3px] text-legend font-semibold leading-none",
+              className={cn("pointer-events-none absolute inset-y-0 flex items-center justify-center overflow-hidden whitespace-nowrap text-2xs font-semibold leading-none",
                 lit ? "text-cm-text" : "text-[var(--part)]")}>
               {label.text}
             </span>
@@ -97,7 +96,7 @@ export function PhraseBlockRowView({ deck, pb, duration, active, loading, missin
 
 /**
  * «Γραμμή φράσεων»: under a deck's seek overview, one box per phrase block (mostly 16 bars), in its part's colour; a part's
- * first box is stronger, with a line in the colour on its left, and carries the part's name where it fits (shortened, or run
+ * first box is stronger and carries the part's name where it fits (shortened, or run
  * over the part's next boxes); the box the playhead is in is lit. A click moves the deck to the block's start
  * (`seekToBlock`). It re-renders only when its active block, blocks or width change: never per frame, and it is given no
  * time. Before the first block the row's start is empty; a track without blocks says why, faintly.

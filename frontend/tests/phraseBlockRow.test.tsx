@@ -40,17 +40,15 @@ describe("the phrase block row", () => {
     expect(all[1]).toContain(`left:${(16 / 104) * 100}%`);
     expect(all.every(b => b.includes('tabindex="-1"') && b.includes('type="button"'))).toBe(true);
     expect(html).toContain('role="group" aria-label="Φράσεις, Deck A"');
-    // A part's first block is stronger, with a line in its colour; the others are softer.
-    expect(all[1]).toContain("border-l-2");
-    expect(all[1]).toContain("var(--part)_32%");
-    expect(all[2]).not.toContain("border-l-2");
-    expect(all[2]).toContain("var(--part)_22%");
-    expect(all[1]).toMatch(/--part:var\(--cm-magenta\)/);
-    expect(all[3]).toMatch(/--part:var\(--cm-blue\)/);
+    // A part's first block is stronger, with the following blocks softer.
+    expect(all[1]).toContain("var(--part)_18%");
+    expect(all[2]).toContain("var(--part)_11%");
+    expect(all[1]).toMatch(/--part:var\(--cm-part-groove\)/);
+    expect(all[3]).toMatch(/--part:var\(--cm-part-break\)/);
   });
 
-  test("its height is PHRASE_BLOCKS_HEIGHT, the 16 px the panel keeps for it", () => {
-    expect(PHRASE_BLOCKS_HEIGHT).toBe(16);
+  test("its height is PHRASE_BLOCKS_HEIGHT, the 22 px the panel keeps for it", () => {
+    expect(PHRASE_BLOCKS_HEIGHT).toBe(22);
     expect(row()).toContain(`height:${PHRASE_BLOCKS_HEIGHT}px`);
     expect(read("../src/components/PhraseBlockRow.tsx")).toContain("style={{ height: PHRASE_BLOCKS_HEIGHT }}");
   });
@@ -91,8 +89,9 @@ describe("the phrase block row", () => {
     const all = buttons(row({ active: 3 }));
     expect(all.filter(b => b.includes("data-active"))).toHaveLength(1);
     expect(all[3]).toContain('aria-current="true"');
-    expect(all[3]).toContain("var(--part)_70%");
-    expect(all[3]).toContain("text-[var(--cm-bg)]");
+    expect(all[3]).toContain("var(--part)_35%");
+    expect(all[3]).toContain("shadow-[inset_2px_0_var(--part)]");
+    expect(all[3]).toContain("text-cm-text");
     expect(buttons(row({ active: pb.blocks.length })).some(b => b.includes("data-active"))).toBe(false);
   });
 

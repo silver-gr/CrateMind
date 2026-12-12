@@ -53,7 +53,7 @@ describe("«Ανά φράση»", () => {
     expect(label(32)).toEqual({ text: "1", tag: null });
     expect(label(47)).toEqual({ text: "16", tag: null });
     expect(label(48)).toEqual({ text: "1", tag: { text: "Break", kind: "break" } });
-    expect(label(64)).toEqual({ text: "1", tag: { text: "Drop", kind: "main" } });
+    expect(label(64)).toEqual({ text: "1", tag: { text: "Drop", kind: "drop" } });
     expect(label(80)).toEqual({ text: "1", tag: { text: "Κλείσιμο", kind: "outro" } });
   });
   test("negative before the first block (U+2212), nothing left of 0:00", () => {

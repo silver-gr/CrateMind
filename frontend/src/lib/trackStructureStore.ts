@@ -9,7 +9,7 @@ const BATCH = 300;
 const summaries = new Map<number, StructureSummary | null>();   // null: asked, the track has none
 const structures = new Map<number, TrackStructure | null>();
 const queued = new Set<number>();
-const inFlight = new Set<number>();
+const inFlight = new Map<number, symbol>();
 const listeners = new Set<() => void>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 
@@ -18,11 +18,16 @@ function notify() { listeners.forEach(listener => listener()); }
 
 async function flush() {
   const ids = [...queued].slice(0, BATCH);
-  ids.forEach(id => { queued.delete(id); inFlight.add(id); });
+  const request = Symbol();
+  ids.forEach(id => { queued.delete(id); inFlight.set(id, request); });
   timer = queued.size ? setTimeout(flush, 0) : null;
   // A failed request counts as "none" until the next analysis or reload, so a broken route is not asked on every scroll.
   const found = await api.getTrackStructures(ids).catch((): Record<string, StructureSummary> => ({}));
-  ids.forEach(id => { inFlight.delete(id); summaries.set(id, found[id] ?? null); });
+  ids.forEach(id => {
+    if (inFlight.get(id) !== request) return;
+    inFlight.delete(id);
+    summaries.set(id, found[id] ?? null);
+  });
   notify();
 }
 
@@ -47,8 +52,10 @@ export function useStructureSummary(trackId: number): StructureSummary | null | 
 /** Ask for a track's full structure, unless it is known or on its way. */
 function fetchStructure(trackId: number): void {
   if (structures.has(trackId) || inFlight.has(-trackId)) return;
-  inFlight.add(-trackId);                                   // negative ids: the full structure, apart from the summaries
+  const request = Symbol();
+  inFlight.set(-trackId, request);                                   // negative ids: the full structure, apart from the summaries
   void api.getTrackStructure(trackId).catch(() => null).then(structure => {
+    if (inFlight.get(-trackId) !== request) return;
     inFlight.delete(-trackId); structures.set(trackId, structure); notify();
   });
 }
@@ -94,10 +101,20 @@ export function peekTrackStructure(trackId: number): TrackStructure | null | und
 }
 
 /** An analysis measures structures: forget what is cached, so rows and decks on screen ask again. */
-export function clearStructureCache(): void { summaries.clear(); structures.clear(); queued.clear(); notify(); }
+export function clearStructureCache(): void {
+  // A read started before analysis completed may still return the old version. Replace such
+  // requests explicitly: a subscriber already waiting on undefined sees no snapshot change.
+  const pending = [...inFlight.keys()];
+  inFlight.clear();
+  summaries.clear();
+  structures.clear();
+  requestStructureSummaries(pending.filter(id => id > 0));
+  for (const id of pending) if (id < 0) fetchStructure(-id);
+  notify();
+}
 if (typeof window !== "undefined") window.addEventListener(ANALYSIS_FINISHED, clearStructureCache);
 /** Tracks left the library: their ids can be given to other files, so what is known under them goes. */
 export function forgetStructures(trackIds: readonly number[]): void {
-  for (const id of trackIds) { summaries.delete(id); structures.delete(id); queued.delete(id); }
+  for (const id of trackIds) { summaries.delete(id); structures.delete(id); queued.delete(id); inFlight.delete(id); inFlight.delete(-id); }
   notify();
 }

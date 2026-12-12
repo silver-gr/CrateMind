@@ -287,32 +287,32 @@ describe('panel height', () => {
 });
 
 describe('panel height with the phrase block row («Γραμμή φράσεων»)', () => {
-  test('16 px more in full and headers, never in compact or hidden', () => {
-    expect(PHRASE_BLOCKS_HEIGHT).toBe(16);
-    expect(deckViewHeight('full', WAVE_DEFAULT_HEIGHT, true)).toBe(336);
-    expect(deckViewHeight('headers', 72, true)).toBe(DECK_BAR_HEIGHT + 16);
+  test('22 px more in full and headers, never in compact or hidden', () => {
+    expect(PHRASE_BLOCKS_HEIGHT).toBe(22);
+    expect(deckViewHeight('full', WAVE_DEFAULT_HEIGHT, true)).toBe(342);
+    expect(deckViewHeight('headers', 72, true)).toBe(DECK_BAR_HEIGHT + 22);
     expect(deckViewHeight('compact', 72, true)).toBe(DECK_BAR_COMPACT_HEIGHT);
     expect(deckViewHeight('hidden', 72, true)).toBe(0);
     expect(deckViewHeight('full', 72, false)).toBe(deckViewHeight('full', 72));
   });
-  test('the full panel needs an 878 px window at the default dock (862 without the row); a shorter one gets lower lanes first', () => {
-    expect(fittedWaveHeight(878, 262, 130, TOP_BAR_HEIGHT, true)).toBe(130);
-    expect(fittedWaveHeight(877, 262, 130, TOP_BAR_HEIGHT, true)).toBe(129);
-    expect(deckViewMode(878, 262, 130, TOP_BAR_HEIGHT, true)).toBe('full');
-    expect(deckViewMode(877, 262, 130, TOP_BAR_HEIGHT, true)).toBe('headers');
-    expect(deckViewMode(877, 262, fittedWaveHeight(877, 262, 130, TOP_BAR_HEIGHT, true), TOP_BAR_HEIGHT, true)).toBe('full');
-    // The smallest lanes fit from 714 px with the row (698 without it); under that the panel folds as before.
-    expect(fittedWaveHeight(714, 262, 130, TOP_BAR_HEIGHT, true)).toBe(48);
-    expect(fittedWaveHeight(713, 262, 130, TOP_BAR_HEIGHT, true)).toBe(130);
-    expect(deckViewMode(618, 262, 72, TOP_BAR_HEIGHT, true)).toBe('headers');
-    expect(deckViewMode(617, 262, 72, TOP_BAR_HEIGHT, true)).toBe('compact');
+  test('the full panel needs an 884 px window at the default dock (862 without the row); a shorter one gets lower lanes first', () => {
+    expect(fittedWaveHeight(884, 262, 130, TOP_BAR_HEIGHT, true)).toBe(130);
+    expect(fittedWaveHeight(883, 262, 130, TOP_BAR_HEIGHT, true)).toBe(129);
+    expect(deckViewMode(884, 262, 130, TOP_BAR_HEIGHT, true)).toBe('full');
+    expect(deckViewMode(883, 262, 130, TOP_BAR_HEIGHT, true)).toBe('headers');
+    expect(deckViewMode(883, 262, fittedWaveHeight(883, 262, 130, TOP_BAR_HEIGHT, true), TOP_BAR_HEIGHT, true)).toBe('full');
+    // The smallest lanes fit from 720 px with the row (698 without it); under that the panel folds as before.
+    expect(fittedWaveHeight(720, 262, 130, TOP_BAR_HEIGHT, true)).toBe(48);
+    expect(fittedWaveHeight(719, 262, 130, TOP_BAR_HEIGHT, true)).toBe(130);
+    expect(deckViewMode(624, 262, 72, TOP_BAR_HEIGHT, true)).toBe('headers');
+    expect(deckViewMode(623, 262, 72, TOP_BAR_HEIGHT, true)).toBe('compact');
   });
   test('the next-up strip and the phrase meter count the row too', () => {
-    expect(nextUpFits(924, 262, 'full', 130, TOP_BAR_HEIGHT, true)).toBe(true);
-    expect(nextUpFits(923, 262, 'full', 130, TOP_BAR_HEIGHT, true)).toBe(false);
+    expect(nextUpFits(930, 262, 'full', 130, TOP_BAR_HEIGHT, true)).toBe(true);
+    expect(nextUpFits(929, 262, 'full', 130, TOP_BAR_HEIGHT, true)).toBe(false);
     expect(nextUpFits(908, 262, 'full', 130)).toBe(true);
-    expect(phraseMeterFits(930, 262, 'full', 130, true)).toBe(true);
-    expect(phraseMeterFits(929, 262, 'full', 130, true)).toBe(false);
+    expect(phraseMeterFits(936, 262, 'full', 130, true)).toBe(true);
+    expect(phraseMeterFits(935, 262, 'full', 130, true)).toBe(false);
     expect(phraseMeterFits(914, 262, 'full', 130)).toBe(true);
   });
 });

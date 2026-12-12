@@ -121,7 +121,7 @@ export interface Prefs {
   waveformSections: boolean; // «Επισήμανση μερών»: on the deck lanes a tint, an outer-edge line and a tag («1 Drop») per measured part; on the seek overviews a thin strip while their colour is «Συχνότητες» and «Γραμμή φράσεων» is off (lib/sectionSpans.ts)
   waveformPlayhead: "center" | "third" | "quarter"; // «Θέση playhead»: where the playhead stands on the deck lanes (lib/deckScroll.ts playheadShare)
   overviewColor: "frequency" | "sections"; // «Χρώμα στις μικρές κυματομορφές»: the decks' seek overviews in the waveform palette or each part in its colour (lib/phraseBlocks.ts partSpans; anything else stored reads as "sections")
-  overviewBlocks: boolean; // «Γραμμή φράσεων»: a row of phrase blocks under each deck's seek overview, 16 px (lib/phraseBlocks.ts)
+  overviewBlocks: boolean; // «Γραμμή φράσεων»: a row of phrase blocks under each deck's seek overview, 22 px (lib/phraseBlocks.ts)
   laneColor: "frequency" | "sections"; // «Χρώμα στις μεγάλες κυματομορφές»: the deck lanes in the waveform palette or each part in its flat colour (anything else stored reads as "frequency")
   laneBarNumbers: "phrase" | "continuous"; // «Αρίθμηση bars»: the deck lanes number bars from 1 in each phrase block, or from the track's start (anything else stored reads as "phrase")
   libraryTagPick: "add" | "only"; // Library «Φίλτρα» › «Ετικέτες»: a tag is added to the search ("add") or becomes the whole search ("only", the old «Ετικέτες» drawer's way; the owner, 2026-12-12); anything else stored reads as "add"
@@ -134,6 +134,7 @@ export interface Prefs {
   preTriggerShiftPad: boolean; // «Shift + cue pad: άλμα στο τέλος του μέρους»: on the controller, Shift + a cue pad queues the jump instead of deleting the cue (lib/midi.ts)
   cuePreDrop: "0" | "4" | "8" | "16"; // «Cue πριν το drop»: bars before the bass returns for the suggested cue of pad 7 (lib/trackStructure.ts cueRulesFrom)
   cuePointsOff: ("first-bass" | "break" | "pre-drop" | "last-bass")[]; // «Σημεία που προτείνονται»: the suggested cue points switched off; empty = all four
+  cuePartCount: "2" | "4" | "8"; // Maximum structure suggestions on empty pads; saved cues always keep their slots.
   cueSuggestMode: "mix" | "parts"; // «Τι προτείνουν τα pads»: the empty pads suggest the mix points of pads 5–8, or each part's start on every empty pad (anything else stored reads as "mix")
   filterFxA: "none" | "echo" | "reverb"; // «FILTER με εφέ», Deck A: the FILTER knob also brings in this effect (lib/filterFx.ts)
   filterFxB: "none" | "echo" | "reverb"; // the same for Deck B
@@ -239,6 +240,7 @@ export const DEFAULT_PREFS: Prefs = {
   preTriggerShiftPad: false,
   cuePreDrop: "8",
   cuePointsOff: [],
+  cuePartCount: "8",
   cueSuggestMode: "mix",
   filterFxA: "none",
   filterFxB: "none",

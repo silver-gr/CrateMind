@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import type { BeatGrid } from "../src/lib/beatGrid";
 import { saveCuePadSlots } from "../src/lib/cuePads";
 import { registerDeckTransport } from "../src/lib/mix/deckTransport";
-import { cueSuggestModeOf, ghostsFor, partCueSuggestions } from "../src/lib/partCues";
+import { cuePartCountOf, cueSuggestModeOf, ghostsFor, partCueSuggestions } from "../src/lib/partCues";
 import { phraseBlocks } from "../src/lib/phraseBlocks";
 import { resetPrefs, setPref } from "../src/lib/prefs";
 import { createPreTriggerStore } from "../src/lib/preTriggerStore";
@@ -33,7 +33,7 @@ describe("the 193 BPM track", () => {
       expect(g?.source_s).toBe(g!.time_s);
       expect(g?.beat_s).toBeCloseTo(60 / 193, 9);
     });
-    expect(ghosts.map(g => g?.kind)).toEqual(["intro", "main", "main", "break", "main", "main", "main", "outro"]);
+    expect(ghosts.map(g => g?.kind)).toEqual(["intro", "main", "drop", "break", "drop", "drop", "drop", "outro"]);
   });
 });
 
@@ -53,6 +53,13 @@ const indexes = (ghosts: ReturnType<typeof partCueSuggestions>) => ghosts.filter
 describe("tiers", () => {
   test("the track has twelve parts, four of them «Drop»", () => {
     expect(pb12.parts.map(p => p.name)).toEqual(["Εισαγωγή", "Κύριο μέρος", "Break", "Drop", "Break", "Build-up", "Drop", "Break", "Drop", "Break", "Drop", "Κλείσιμο"]);
+  });
+  test("part counts select the edges, then first bass and longest break, respecting saved cues", () => {
+    expect(indexes(partCueSuggestions(pb12, EMPTY, [], 2))).toEqual([0, 11]);
+    expect(indexes(partCueSuggestions(pb12, EMPTY, [], 4))).toEqual([0, 1, 7, 11]);
+    expect(indexes(partCueSuggestions(pb12, [1, ...EMPTY.slice(1)], [cue(1, 0)], 2))).toEqual([11]);
+    expect(indexes(ghostsFor("parts", STRUCTURE12, grid150, DUR12, DEFAULT_CUE_RULES, EMPTY, [], 4))).toEqual([0, 1, 7, 11]);
+    expect(["2", "4", "8", "1", null, undefined].map(cuePartCountOf)).toEqual([2, 4, 8, 8, 8, 8]);
   });
   test("eight pads: the start, the first bass, the closing, every drop, then the longest break", () => {
     expect(indexes(partCueSuggestions(pb12, EMPTY, []))).toEqual([0, 1, 3, 6, 7, 8, 10, 11]);
@@ -122,7 +129,7 @@ describe("the two modes", () => {
   });
   test("the pads and a queued pad press read the mode through ghostsFor", () => {
     const src = (p: string) => readFileSync(new URL(`../src/${p}`, import.meta.url), "utf8");
-    expect(src("lib/padGhosts.ts")).toContain("ghostsFor(mode, structure, grid, duration, rules, slots, cues)");
+    expect(src("lib/padGhosts.ts")).toContain("ghostsFor(mode, structure, grid, duration, rules, slots, cues, cuePartCountOf(count))");
     expect(src("lib/padGhosts.ts")).toContain('usePref("cueSuggestMode")');
     expect(src("lib/preTriggerStore.ts")).toContain('ghostsFor(cueSuggestModeOf(getPref("cueSuggestMode"))');
     expect(src("pages/Prep.tsx")).not.toContain("ghostsFor");
@@ -163,6 +170,11 @@ describe("a queued pad press (Shift + pad) in each mode", () => {
       expect(store.queuePad("A", 2)).toBe(true);
       expect(store.getPreTrigger("A").items[0]).toMatchObject({ kind: "jump", pad: 2, label: "Break 1:17" });
       expect(store.getPreTrigger("A").items[0].target).toBeCloseTo(48 * BAR, 9);
+      store.cancelAll("A");
+      setPref("cuePartCount", "2");
+      expect(store.queuePad("A", 2)).toBe(false);
+      expect(store.queuePad("A", 1)).toBe(true);
+      expect(store.getPreTrigger("A").items[0].target).toBeCloseTo(96 * BAR, 9);
       store.cancelAll("A");
       setPref("cueSuggestMode", "mix");
       expect(store.queuePad("A", 2)).toBe(false);

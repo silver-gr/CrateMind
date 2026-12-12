@@ -32,7 +32,7 @@ export function WaveformStructureSettings() {
       <SettingToggle label={SECTION_COLOURS_LABEL} help={SECTION_COLOURS_HELP} checked={sections} onCheckedChange={setSections} />
       <SettingToggle
         label="Γραμμή φράσεων"
-        help="Κάτω από τη μικρή κυματομορφή κάθε deck, ένα κουτί για κάθε φράση (συνήθως 16 bars), στο χρώμα του μέρους της· κάθε μέρος γράφει το όνομά του στην αρχή του, όπου χωράει, και η φράση που παίζει φωτίζεται. Κλικ σε κουτί: το deck πηγαίνει στην αρχή της φράσης· σε deck που παίζει, με το «Q» ανοιχτό κρατά τη φάση του beat. Χρειάζεται μετρημένη δομή και beatgrid. Παίρνει 16 px ύψος."
+        help="Κάτω από τη μικρή κυματομορφή κάθε deck, ένα κουτί για κάθε φράση (συνήθως 16 bars), στο χρώμα του μέρους της· κάθε μέρος γράφει το όνομά του στην αρχή του, όπου χωράει, και η φράση που παίζει φωτίζεται. Κλικ σε κουτί: το deck πηγαίνει στην αρχή της φράσης· σε deck που παίζει, με το «Q» ανοιχτό κρατά τη φάση του beat. Χρειάζεται μετρημένη δομή και beatgrid. Παίρνει 22 px ύψος."
         checked={overviewBlocks === true}
         onCheckedChange={setOverviewBlocks}
       />

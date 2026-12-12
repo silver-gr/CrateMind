@@ -7,7 +7,7 @@ import { setPadBank, usePadBank } from "../lib/padBank";
 import type { DeckId } from "../lib/player";
 import { getPref } from "../lib/prefs";
 import { queuePad, usePreTrigger } from "../lib/preTriggerStore";
-import { LayoutGrid, Plus, SettingsIcon } from "../lib/icons";
+import { LayoutGrid, Play, Plus, SettingsIcon } from "../lib/icons";
 import type { CuePadSlots } from "../lib/cuePads";
 import { SECTION_COLOR } from "../lib/sectionSpans";
 import { formatClock, suggestionTitle, type CueSuggestion } from "../lib/trackStructure";
@@ -95,8 +95,8 @@ export function CuePads({ deck, trackId, state, slots, canCapture, canSeek, onCa
           const waiting = queued.items.some(i => i.pad === index);
           return (
             <div key={index} data-cue-id={cue?.id} data-cue-number={index + 1} data-pending={waiting ? "" : undefined} style={{ "--pad-color": ghost?.kind ? SECTION_COLOR[ghost.kind] : cueColor(index + 1).colorValue } as React.CSSProperties}
-              className={cn("group/pad relative isolate rounded-lg", compact && "@container/pad",
-                " border border-[var(--pad-color)]/40 bg-cm-panel-2 shadow-[0_3px_0_color-mix(in_srgb,var(--pad-color)_25%,var(--color-cm-panel)),0_5px_9px_#0002] transition-[opacity,box-shadow]", ghost ? "border-dashed opacity-65 hover:opacity-90" : !cue && "opacity-45 hover:opacity-80",
+              className={cn("group/pad relative isolate min-w-0", ghost ? "rounded-md" : "rounded-lg shadow-[0_3px_0_color-mix(in_srgb,var(--pad-color)_25%,var(--color-cm-panel)),0_5px_9px_#0002]", compact && "@container/pad",
+                "border border-[var(--pad-color)]/40 bg-cm-panel-2 transition-[opacity,border-color]", ghost ? "border-dashed hover:border-[var(--pad-color)]/80" : !cue && "opacity-45 hover:opacity-80",
                 waiting && "motion-safe:animate-pulse")}>
               <button data-cue-pad type="button" data-cue-ghost={ghost ? "" : undefined} disabled={pending || (cue || ghost ? !canSeek : !canCapture || !state.loaded)}
                 aria-label={cue ? `Pad ${index + 1}: ${CUE_KIND_LABELS[cue.kind]} ${formatCueTime(cue.position_ms)}${name ? ` · ${name}` : ""}` : ghost ? `Pad ${index + 1}: ${suggestionTitle(ghost)}` : `Ανάθεση pad ${index + 1} στο τρέχον σημείο`}
@@ -109,11 +109,21 @@ export function CuePads({ deck, trackId, state, slots, canCapture, canSeek, onCa
                   else if (ghost) onSeek(Math.round(ghost.time_s * 1000));
                   else create(index);
                 }}
-                // A set pad is lit (tinted, with a top highlight); an empty one stays dark until hovered.
+                // Saved cues stay solid and lit; suggestions use a quieter face with a section-coloured transport strip.
                 className={cn("flex h-full min-h-0 w-full flex-col items-start justify-between rounded-lg p-2 text-[var(--pad-color)] outline-none transition-transform duration-100 ease-out active:duration-0 active:translate-y-0.5 focus-visible:ring-2 focus-visible:ring-cm-cyan disabled:cursor-default @max-4xl/player:p-1.5",
                   cue && "bg-[linear-gradient(150deg,color-mix(in_srgb,var(--pad-color)_26%,transparent),color-mix(in_srgb,var(--pad-color)_7%,transparent))] shadow-[inset_0_1px_0_color-mix(in_srgb,var(--pad-color)_30%,transparent)]",
-                  compact && "p-1 @max-4xl/player:p-1")}>
-                {compact ? <>
+                  compact && "p-1 @max-4xl/player:p-1",
+                  ghost && "overflow-hidden rounded-md bg-[color-mix(in_srgb,var(--pad-color)_8%,transparent)] p-0 @max-4xl/player:p-0")}>
+                {ghost ? <>
+                  <span className="flex min-h-0 w-full flex-1 flex-col items-start justify-center gap-1 px-2 py-1 text-left @max-4xl/player:px-1.5">
+                    <span className="text-[9px] font-medium leading-none text-cm-muted">{index + 1}</span>
+                    <span data-cue-section-label className={cn("w-full truncate font-semibold leading-tight text-cm-text", compact ? "text-[clamp(10px,16cqw,13px)]" : "text-xs")}>{ghost.label}</span>
+                  </span>
+                  <span data-cue-preview-transport className="flex h-5 w-full shrink-0 items-center gap-1.5 border-t border-[var(--pad-color)]/25 bg-[color-mix(in_srgb,var(--pad-color)_20%,#12161c)] px-2 text-white/90 @max-4xl/player:px-1.5">
+                    <Play aria-hidden className="size-3 shrink-0 text-[color-mix(in_srgb,var(--pad-color)_35%,white)]" />
+                    <span className="font-mono text-[10px] leading-none tabular-nums">{formatClock(ghost.time_s)}</span>
+                  </span>
+                </> : compact ? <>
                   <span className="text-[clamp(11px,26cqw,19px)] font-bold leading-none">{index + 1}</span>
                   {cue && name ? (
                     <span className="cm-pad-ink flex max-w-full flex-col items-start gap-px leading-none">
@@ -125,17 +135,11 @@ export function CuePads({ deck, trackId, state, slots, canCapture, canSeek, onCa
                       <span className="text-[clamp(10px,31cqw,23px)] tracking-tighter">{formatCueTime(cue.position_ms).split(".")[0]}</span>
                       <span className="text-[clamp(8px,22cqw,15px)] tracking-tight opacity-60">.{formatCueTime(cue.position_ms).split(".")[1]}</span>
                     </span>
-                  ) : ghost ? (
-                    <span className="flex max-w-full flex-col items-start gap-px leading-none text-cm-muted">
-                      <span className="max-w-full truncate text-[clamp(7px,17cqw,10px)]">{ghost.label}</span>
-                      <span className="font-mono text-[clamp(9px,26cqw,17px)] tracking-tighter tabular-nums">{formatClock(ghost.time_s)}</span>
-                    </span>
                   ) : (
                     <Plus aria-hidden className="size-[clamp(12px,28cqw,22px)] opacity-0 transition-opacity duration-150 group-hover/pad:opacity-100 group-focus-within/pad:opacity-100" />
                   )}
                 </> : <>
-                <span className="max-w-full truncate pr-4 text-2xs font-bold leading-none">{index + 1}<span className="ml-1 text-[8px] font-medium">{cue ? (cue.kind !== "cue" ? CUE_KIND_LABELS[cue.kind] : name ?? "") : ghost ? ghost.label : "+"}</span></span>
-                {ghost && <span className="font-mono text-legend leading-none text-cm-muted tabular-nums @max-4xl/player:text-[8px]">{formatClock(ghost.time_s)}</span>}
+                <span className="max-w-full truncate pr-4 text-2xs font-bold leading-none">{index + 1}<span className="ml-1 text-[8px] font-medium">{cue ? (cue.kind !== "cue" ? CUE_KIND_LABELS[cue.kind] : name ?? "") : "+"}</span></span>
                 {cue && <span className="cm-pad-ink font-mono text-legend leading-none tabular-nums @max-4xl/player:text-[8px]">{formatCueTime(cue.position_ms)}</span>}
                 </>}
               </button>

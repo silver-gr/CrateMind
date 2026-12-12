@@ -2,7 +2,7 @@
 import { useMemo } from "react";
 import type { BeatGrid } from "./beatGrid";
 import type { CuePadSlots } from "./cuePads";
-import { cueSuggestModeOf, ghostsFor } from "./partCues";
+import { cuePartCountOf, cueSuggestModeOf, ghostsFor } from "./partCues";
 import { usePref } from "./prefs";
 import { cueRulesFrom, type CueRules, type CueSuggestion } from "./trackStructure";
 import { useTrackStructure } from "./trackStructureStore";
@@ -25,8 +25,9 @@ export function usePadGhosts(trackId: number | null, grid: BeatGrid | null, dura
   const [on] = usePref("cueSuggestions");
   const [modePref] = usePref("cueSuggestMode");
   const mode = cueSuggestModeOf(modePref);
+  const [count] = usePref("cuePartCount");
   const rules = useCueRules();
   const structure = useTrackStructure(on ? trackId : null);
-  return useMemo(() => (on && ready && structure ? ghostsFor(mode, structure, grid, duration, rules, slots, cues) : NONE),
-    [on, ready, structure, grid, duration, slots, cues, rules, mode]);
+  return useMemo(() => (on && ready && structure ? ghostsFor(mode, structure, grid, duration, rules, slots, cues, cuePartCountOf(count)) : NONE),
+    [on, ready, structure, grid, duration, slots, cues, rules, mode, count]);
 }

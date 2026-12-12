@@ -12,7 +12,7 @@ export const DECK_BAR_COMPACT_HEIGHT = 34;
 /** The top bar over the window's first 40 px, in every host. */
 export const TOP_BAR_HEIGHT = 40;
 /** «Γραμμή φράσεων»: the row of phrase blocks under each deck's seek overview (lib/phraseBlocks.ts), in modes full and headers. */
-export const PHRASE_BLOCKS_HEIGHT = 16;
+export const PHRASE_BLOCKS_HEIGHT = 22;
 /** The routed page always keeps at least this much height. */
 export const MAIN_MIN_HEIGHT = 240;
 

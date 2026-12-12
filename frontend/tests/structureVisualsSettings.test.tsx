@@ -43,7 +43,7 @@ describe("the Settings rows", () => {
     for (const option of ["Συχνότητες", "Μέρη", "Ανά φράση", "Συνεχής"]) expect(t).toContain(option);
     const order = ["Χρώμα στις μικρές κυματομορφές", "Χρώμα στις μεγάλες κυματομορφές", "Επισήμανση μερών", "Γραμμή φράσεων", "Η κυματομορφή ακολουθεί το EQ", "Αρίθμηση bars"].map(label => t.indexOf(label));
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    expect(t).toContain("Παίρνει 16 px ύψος.");
+    expect(t).toContain("Παίρνει 22 px ύψος.");
     expect(pressed(html, "Ανά φράση")).toBe("true");
     expect(pressed(html, "Συνεχής")).toBe("false");
     expect(html.match(/role="switch"[^>]*aria-checked="true"/g)?.length).toBe(3);

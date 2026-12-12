@@ -1,9 +1,13 @@
-// A track's sections (bass on / off) and phrase lines, as the backend measures them (services/track_structure.py).
+// A track's measured bass sections, internal sound changes and phrase lines (services/track_structure.py).
 // Pure helpers for the Phrase Finder page and the deck's phrase lines.
 import { beatPosition, shiftByBeats, snapToBar, timeAfterBars, type BeatGrid } from "./beatGrid";
 
-/** `kind` "buildup" (since method version 4): bass that leads into the drop, the section after it. Older rows have no kind. */
-export type StructureSection = { start_s: number; beats: number; bass: boolean; level: number; kind?: string };
+/** Version 5 internal changes describe a section's sound. A role names it on the decks and maps. */
+export type StructureChangeKind = "high_up" | "high_down" | "mid_up" | "mid_down" | "pattern";
+export type StructureRole = "drop" | "groove" | "breakdown" | "buildup";
+export type StructureChange = { start_s: number; offset_beats: number; kind: StructureChangeKind; role?: StructureRole };
+/** A measured bass build-up has kind "buildup" since version 4. Only this kind affects mix timing. */
+export type StructureSection = { start_s: number; beats: number; bass: boolean; level: number; kind?: string; changes?: StructureChange[]; role?: StructureRole };
 export type TrackStructure = {
   track_id: number; version: number; quality: number;
   sections: StructureSection[];
@@ -18,8 +22,11 @@ export type StructureSummary = Pick<TrackStructure, "quality" | "sections">;
 /** Below this the bass on/off split is weak: the lines are shown, marked as uncertain. */
 export const STRUCTURE_SURE = 0.8;
 
-export type SectionKind = "intro" | "buildup" | "main" | "break" | "outro";
-export const SECTION_LABELS: Record<SectionKind, string> = { intro: "Εισαγωγή", buildup: "Build-up", main: "Κύριο μέρος", break: "Break", outro: "Κλείσιμο" };
+export type BaseSectionKind = "intro" | "buildup" | "main" | "break" | "outro";
+/** Visual roles enrich the measured bass structure; automation keeps using BaseSectionKind. */
+export type SectionKind = BaseSectionKind | "drop" | "groove" | "breakdown";
+export const ROLE_LABELS: Record<StructureRole, string> = { drop: "Drop", groove: "Groove", breakdown: "Breakdown", buildup: "Build-up" };
+export const SECTION_LABELS: Record<BaseSectionKind, string> = { intro: "Εισαγωγή", buildup: "Build-up", main: "Κύριο μέρος", break: "Break", outro: "Κλείσιμο" };
 /** A main part the bass returns in: after a build-up or a break (the first main, after the intro, is not one). */
 export const DROP_LABEL = "Drop";
 
@@ -27,16 +34,42 @@ export const DROP_LABEL = "Drop";
  * What each section is: a build-up as the backend marked it, any other bass the main part, and the rest from where it
  * sits (no bass before the first bass is the intro, after the last the outro). So the first "main" is the first drop.
  */
-export function sectionKinds(sections: readonly StructureSection[]): SectionKind[] {
+export function sectionKinds(sections: readonly StructureSection[]): BaseSectionKind[] {
   const first = sections.findIndex(s => s.bass);
   const last = sections.reduce((at, s, i) => (s.bass ? i : at), -1);
   return sections.map((s, i) => s.kind === "buildup" ? "buildup" : s.bass ? "main" : i < first || first < 0 ? "intro" : i > last ? "outro" : "break");
 }
 
 /** Each section's name: `labels` by kind, and «Drop» for a main part right after a build-up or a break (every return of the bass). */
-export function sectionNames(sections: readonly StructureSection[], labels: Record<SectionKind, string> = SECTION_LABELS): string[] {
+export function sectionNames(sections: readonly StructureSection[], labels: Record<BaseSectionKind, string> = SECTION_LABELS): string[] {
   const kinds = sectionKinds(sections);
   return kinds.map((kind, i) => (kind === "main" && (kinds[i - 1] === "buildup" || kinds[i - 1] === "break") ? DROP_LABEL : labels[kind]));
+}
+
+export const CHANGE_LABELS: Record<StructureChangeKind, string> = {
+  high_up: "Πρίμα ↑", high_down: "Πρίμα ↓", mid_up: "Μεσαία ↑", mid_down: "Μεσαία ↓", pattern: "Αλλαγή μοτίβου",
+};
+export const CHANGE_SHORT: Record<StructureChangeKind, string> = { ...CHANGE_LABELS, pattern: "Μοτίβο" };
+
+/** A display subpart, retaining its measured parent and its colour unless it carries a display role. Playback helpers keep reading the original sections. */
+export type SectionPart = { section: number; start_s: number; beats: number; offset_beats: number; bass: boolean; level: number; kind: SectionKind; name: string; baseKind: BaseSectionKind; baseName: string; change?: StructureChangeKind; detail?: string };
+export function sectionParts(sections: StructureSection[], duration = structureDuration(sections), labels = SECTION_LABELS): SectionPart[] {
+  const kinds = sectionKinds(sections), names = sectionNames(sections, labels);
+  const roleOf = (role?: StructureRole) => role && Object.prototype.hasOwnProperty.call(ROLE_LABELS, role) ? role : undefined;
+  return sections.flatMap((s, section) => {
+    const end = sections[section + 1]?.start_s ?? duration;
+    const changes = (Array.isArray(s.changes) ? s.changes : []).filter(c => c && Number.isInteger(c.offset_beats) && c.offset_beats > 0 && c.offset_beats < s.beats
+      && Number.isFinite(c.start_s) && c.start_s > s.start_s && c.start_s < end && Object.prototype.hasOwnProperty.call(CHANGE_LABELS, c.kind))
+      .sort((a, b) => a.start_s - b.start_s)
+      .filter((c, i, all) => i === 0 || (c.start_s > all[i - 1].start_s && c.offset_beats > all[i - 1].offset_beats));
+    const starts: { start_s: number; offset_beats: number; kind?: StructureChangeKind; role?: StructureRole }[] = [{ start_s: s.start_s, offset_beats: 0, role: s.role }, ...changes];
+    const parentKind: SectionKind = roleOf(s.role) ?? (names[section] === DROP_LABEL ? "drop" : kinds[section]);
+    return starts.map((c, i) => ({ section, start_s: c.start_s, offset_beats: c.offset_beats,
+      beats: (starts[i + 1]?.offset_beats ?? s.beats) - c.offset_beats, bass: s.bass, level: s.level, kind: roleOf(c.role) ?? parentKind,
+      name: c.role && roleOf(c.role) ? ROLE_LABELS[c.role] : c.kind ? CHANGE_LABELS[c.kind] : names[section],
+      baseKind: kinds[section], baseName: names[section], ...(c.kind ? { change: c.kind, detail: CHANGE_LABELS[c.kind] } : {}),
+    }));
+  });
 }
 
 /** Beats as bars: «32 bars», or one decimal when it is not a whole number of bars. */
@@ -52,7 +85,7 @@ export function formatClock(seconds: number): string {
 /** One line for a list row: «Εισαγωγή 32 bars · πρώτο μπάσο 0:52 · 2 breaks · κλείσιμο 48 bars». */
 export function structureSummary(sections: StructureSection[]): string {
   const kinds = sectionKinds(sections);
-  const sum = (kind: SectionKind) => sections.reduce((n, s, i) => n + (kinds[i] === kind ? s.beats : 0), 0);
+  const sum = (kind: BaseSectionKind) => sections.reduce((n, s, i) => n + (kinds[i] === kind ? s.beats : 0), 0);
   const firstBass = sections[kinds.indexOf("main")];
   const breaks = kinds.filter(k => k === "break").length;
   const buildUps = kinds.filter(k => k === "buildup").length;
@@ -98,15 +131,16 @@ export function structureDuration(sections: StructureSection[]): number {
   return last.start_s + last.beats * beat;
 }
 
-export type MapBlock = { left: number; width: number; bass: boolean; level: number; kind: SectionKind };
+export type MapBlock = { left: number; width: number; bass: boolean; level: number; kind: SectionKind; section: number; start_s: number; beats: number; name: string; detail?: string };
 /** The sections as blocks along the track: `left` and `width` in 0..1 of `duration`. */
 export function mapBlocks(sections: StructureSection[], duration: number): MapBlock[] {
   if (!(duration > 0)) return [];
-  const kinds = sectionKinds(sections);
-  return sections.map((s, i) => {
-    const start = Math.max(0, Math.min(duration, i === 0 ? 0 : s.start_s));
-    const end = Math.max(start, Math.min(duration, i + 1 < sections.length ? sections[i + 1].start_s : duration));
-    return { left: start / duration, width: (end - start) / duration, bass: s.bass, level: s.level, kind: kinds[i] };
+  const parts = sectionParts(sections, duration);
+  return parts.map((p, i) => {
+    const start = Math.max(0, Math.min(duration, i === 0 ? 0 : p.start_s));
+    const end = Math.max(start, Math.min(duration, parts[i + 1]?.start_s ?? duration));
+    return { left: start / duration, width: (end - start) / duration, bass: p.bass, level: p.level, kind: p.kind,
+      section: p.section, start_s: p.start_s, beats: p.beats, name: p.name, ...(p.detail ? { detail: p.detail } : {}) };
   });
 }
 
@@ -123,10 +157,10 @@ export function isPhraseTime(phrases: readonly number[], time: number, tolerance
 
 /** A section start as the scrolling deck waveform prints it: «Break · 16 bars». */
 export type SectionMark = { time_s: number; text: string; bass: boolean };
-const MARK_LABELS: Record<SectionKind, string> = { intro: "Εισαγωγή", buildup: "Build-up", main: "Μπάσο", break: "Break", outro: "Κλείσιμο" };
+const MARK_LABELS: Record<BaseSectionKind, string> = { intro: "Εισαγωγή", buildup: "Build-up", main: "Μπάσο", break: "Break", outro: "Κλείσιμο" };
 export function sectionMarks(sections: StructureSection[]): SectionMark[] {
-  const names = sectionNames(sections, MARK_LABELS);
-  return sections.map((s, i) => ({ time_s: s.start_s, text: `${names[i]} · ${formatBars(s.beats)}`, bass: s.bass }));
+  return sectionParts(sections, structureDuration(sections), MARK_LABELS)
+    .map(p => ({ time_s: p.start_s, text: `${p.name} · ${formatBars(p.beats)}`, bass: p.bass }));
 }
 
 /**

@@ -99,11 +99,11 @@ function PhrasePlace({ spot, place }: { spot: BlockSpot; place: NonNullable<Retu
   const before = spot.at === "before";
   return (
     <Tip side="bottom" text={placeTip(spot)}>
-      <span data-facts-next-part data-facts-place className="flex shrink-0 items-baseline tabular-nums">
-        <span className={cn("font-mono text-2xl font-bold leading-none tracking-[-0.02em]", before ? "text-cm-muted" : place.soon ? "text-cm-amber" : deckInk)}>{place.num}</span>
-        {place.den && <span className="font-mono text-xs font-medium text-cm-muted">{place.den}</span>}
-        <span data-facts-part-name className={cn("ml-1.5 text-xs font-semibold @max-[470px]/facts:hidden", before && "text-cm-muted")}
-          style={before || !place.kind ? undefined : { color: SECTION_COLOR[place.kind] }}>· {place.name}</span>
+      <span data-facts-next-part data-facts-place className="grid h-[30px] min-w-[54px] shrink-0 grid-cols-[auto_auto] content-center justify-center tabular-nums">
+        <span className={cn("text-right font-mono text-base font-bold leading-[16px] tracking-tight", before ? "text-cm-muted" : place.soon ? "text-cm-amber" : "text-cm-text", !place.den && "col-span-2 text-center")}>{place.num}</span>
+        {place.den && <span className="self-end font-mono text-xs font-medium leading-[14px] text-cm-muted">{place.den}</span>}
+        <span data-facts-part-name className={cn("col-span-2 max-w-[96px] truncate text-center text-2xs font-semibold leading-[13px] @max-[470px]/facts:hidden", before && "text-cm-muted")}
+          style={before || !place.kind ? undefined : { color: SECTION_COLOR[place.kind] }}>{place.name}</span>
       </span>
     </Tip>
   );

@@ -170,6 +170,14 @@
   --cm-amber: oklch(0.83 0.13 78);
   --cm-rose: oklch(0.72 0.16 18);
 
+  /* Song structure, shared by canvas waveforms, phrase blocks, maps and cue pads. */
+  --cm-part-edge: #60b6ff;
+  --cm-part-groove: #37d4c6;
+  --cm-part-drop: #a596ff;
+  --cm-part-break: #a6b1bf;
+  --cm-part-down: #e2c47d;
+  --cm-part-build: #ffa24f;
+
   /* materials — panels are opaque (6% of the background shows through, no blur); only floating layers blur */
   --cm-glass: oklch(0.245 0.008 274 / 0.94);
   --cm-glass-strong: oklch(0.275 0.009 274 / 0.96);
@@ -306,6 +314,14 @@
   --cm-chartreuse: oklch(0.48 0.14 135);
   --cm-amber: oklch(0.50 0.115 62);
   --cm-rose: oklch(0.50 0.18 18);
+
+  /* Song structure, shared by canvas waveforms, phrase blocks, maps and cue pads. */
+  --cm-part-edge: #005ba4;
+  --cm-part-groove: #006860;
+  --cm-part-drop: #5539bc;
+  --cm-part-break: #455366;
+  --cm-part-down: #755417;
+  --cm-part-build: #9d4300;
 
   /* materials — opaque paper panels, as in Night Void */
   --cm-glass: oklch(0.992 0.002 274 / 0.94);
@@ -1171,6 +1187,10 @@ body {
    but does not take up space"): a 12 px strip over the scroller's right edge, clear at rest, whose thumb shows while the
    list scrolls, while the pointer is on the strip and while it is dragged. It lights in cyan while the list moves, as
    the native bars do (`data-scrolling`). */
+/* The scroller under an overlay scrollbar hides its own vertical bar (the horizontal one keeps the global 10 px). Plain
+   CSS on purpose: the global `::-webkit-scrollbar` rule above is outside Tailwind's layers, so a utility class loses to it
+   whatever its specificity (a `[&::-webkit-scrollbar]:w-0` left the native bar beside the overlay, 2026-12-12). */
+.cm-overlay-scroller::-webkit-scrollbar { width: 0; }
 .cm-overlay-scroll { position: absolute; right: 0; z-index: 25; width: 12px; opacity: 0; touch-action: none; transition: opacity 200ms var(--ease-out); }
 .cm-overlay-scroll[data-empty] { display: none; }
 .cm-overlay-scroll:is([data-shown], [data-dragging], :hover) { opacity: 1; }

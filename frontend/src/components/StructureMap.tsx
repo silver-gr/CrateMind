@@ -1,13 +1,10 @@
 import { cn } from "../lib/cn";
+import { SECTION_COLOR } from "../lib/sectionSpans";
 import { Tip } from "./ui/tooltip";
-import { formatBars, formatClock, mapBlocks, sectionNames, type StructureSection } from "../lib/trackStructure";
+import { formatBars, formatClock, mapBlocks, type StructureSection } from "../lib/trackStructure";
 
-/**
- * A track's sections along its length: a filled block where the bass plays, a dimmer one with a dashed edge for a
- * build-up, a hollow one where the bass does not play, each as tall as that part is loud. With `phrases`, a hairline at every phrase line and a stronger one where the bass comes in.
- * Each part names itself («Break · 5:36 · 8 bars»): in the app's tooltip with `tips` (the one large map of the detail panel),
- * else in a native `title` (the list's hundred small maps sit in rows a sweeping pointer crosses).
- */
+/** Measured, proportionally sized parts: a slim colour flag, the section's level below, and phrase/bass lines.
+ * The detail map (`tips`) also prints names; narrow list maps keep their labels in a native title. */
 export function StructureMap({ sections, duration, phrases, anchors, tips = false, className }: {
   sections: StructureSection[];
   duration: number;
@@ -18,22 +15,30 @@ export function StructureMap({ sections, duration, phrases, anchors, tips = fals
 }) {
   const blocks = mapBlocks(sections, duration);
   const strong = new Set(anchors);
-  const names = sectionNames(sections);
   return (
-    <div role="img" aria-label="Δομή track: μέρη με και χωρίς μπάσο, και build-ups" className={cn("relative w-full overflow-hidden rounded-md border border-cm-border bg-cm-contrast/5", className)}>
+    <div role="img" aria-label="Δομή track: μέρη, αλλαγές ήχου και γραμμές φράσεων" className={cn("relative w-full overflow-hidden rounded-md border border-cm-border bg-cm-bg-2", className)}>
       {blocks.map((b, i) => {
-        const label = `${names[i]} · ${formatClock(sections[i].start_s)} · ${formatBars(sections[i].beats)}`;
+        const label = `${b.name}${b.detail && b.detail !== b.name ? ` · ${b.detail}` : ""} · ${formatClock(b.start_s)} · ${formatBars(b.beats)}`;
         const block = (
-          <div key={i} title={tips ? undefined : label}
-            className="absolute bottom-0 px-px" style={{ left: `${b.left * 100}%`, width: `${b.width * 100}%`, height: `${Math.round((0.3 + 0.7 * b.level) * 100)}%` }}>
-            <div className={cn("size-full rounded-[3px]", b.kind === "buildup" ? "border border-dashed border-cm-cyan/70 bg-cm-cyan/25"
-              : b.bass ? "bg-cm-cyan/65" : "border border-cm-contrast/25 bg-cm-contrast/8")} />
+          <div key={i} title={tips ? undefined : label} data-section-kind={b.kind}
+            className="@container/part absolute inset-y-0 overflow-hidden border-r border-cm-bg/70 last:border-r-0"
+            style={{ left: `${b.left * 100}%`, width: `${b.width * 100}%`, color: SECTION_COLOR[b.kind] }}>
+            <span aria-hidden className="absolute inset-x-0 top-0 h-[3px] bg-current" />
+            <span aria-hidden className={cn("absolute inset-x-0 bottom-0 border-t border-current bg-current", b.kind === "buildup" && "border-dashed")}
+              style={{ height: `${Math.round((0.2 + 0.6 * Math.max(0, Math.min(1, b.level))) * 100)}%`, opacity: b.bass ? 0.22 : 0.1 }} />
+            {tips && (
+              <span aria-hidden className="absolute inset-x-0 top-2 px-1">
+                <span className="hidden truncate text-2xs font-semibold leading-4 @[3.75rem]/part:block">{b.name}</span>
+                <span className="hidden whitespace-nowrap font-mono text-2xs leading-4 text-cm-muted tabular-nums @[3.75rem]/part:block">{formatBars(b.beats)}</span>
+                <span className="hidden text-center font-mono text-2xs tabular-nums @[1.75rem]/part:block @[3.75rem]/part:hidden">{formatBars(b.beats).split(" ")[0]}</span>
+              </span>
+            )}
           </div>
         );
         return tips ? <Tip key={i} text={label}>{block}</Tip> : block;
       })}
       {duration > 0 && phrases?.map(t => (
-        <span key={t} aria-hidden className={cn("pointer-events-none absolute inset-y-0 w-px", strong.has(t) ? "bg-cm-text/75" : "bg-cm-text/25")}
+        <span key={t} aria-hidden className={cn("pointer-events-none absolute bottom-0 w-px", strong.has(t) ? "h-3/5 bg-cm-text/65" : "h-1/4 bg-cm-text/20")}
           style={{ left: `${Math.min(100, (t / duration) * 100)}%` }} />
       ))}
     </div>

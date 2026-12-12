@@ -5,7 +5,7 @@
 import { beatPosition, timeAtBeat, type BeatGrid } from "./beatGrid";
 import { NEXT_PART_SOON_BARS } from "./deckFacts";
 import type { SectionSpan } from "./sectionSpans";
-import { DROP_LABEL, STRUCTURE_SURE, sectionKinds, sectionNames, structureDuration, type SectionKind, type TrackStructure } from "./trackStructure";
+import { CHANGE_SHORT, DROP_LABEL, STRUCTURE_SURE, sectionParts, structureDuration, type StructureChangeKind, type BaseSectionKind, type SectionPart, type SectionKind, type TrackStructure } from "./trackStructure";
 
 /** A block is two of the backend's 8-bar phrases (djay shows mostly 16). */
 export const BLOCK_BARS = 16;
@@ -14,15 +14,15 @@ export const MIN_BLOCK_BARS = 2;
 /** A main piece with no phrase line longer than this is cut every BLOCK_BARS from its start. */
 export const MAX_MAIN_PIECE = 32;
 
-/** One measured part, on bar lines: bars are 0-based grid bar indexes (bar k is beat 4k; the lanes print k + 1). */
-export type PhrasePart = { index: number; kind: SectionKind; name: string; short: string; startBar: number; endBar: number; start_s: number; end_s: number; bass: boolean };
+/** One displayed part or subdivision, on bar lines: bars are 0-based grid bar indexes (bar k is beat 4k; the lanes print k + 1). */
+export type PhrasePart = { index: number; kind: SectionKind; name: string; short: string; startBar: number; endBar: number; start_s: number; end_s: number; bass: boolean; baseKind?: BaseSectionKind; baseName?: string; detail?: string; change?: StructureChangeKind };
 /** One block of a part; `first` marks the part's first block. */
-export type PhraseBlock = { index: number; part: number; kind: SectionKind; name: string; short: string; first: boolean; startBar: number; bars: number; start_s: number; end_s: number; bass: boolean };
+export type PhraseBlock = { index: number; part: number; kind: SectionKind; name: string; short: string; first: boolean; detail?: string; startBar: number; bars: number; start_s: number; end_s: number; bass: boolean };
 /** `unsure`: the bass on/off split is weak (quality under STRUCTURE_SURE); the blocks are made and drawn faint. */
 export type PhraseBlocks = { grid: BeatGrid; parts: PhrasePart[]; blocks: PhraseBlock[]; unsure: boolean };
 
 /** A part's short name, for a narrow block. */
-export const PART_SHORT: Record<SectionKind, string> = { intro: "Εισ.", buildup: "Build", main: "Κύριο", break: "Break", outro: "Κλείσ." };
+export const PART_SHORT: Record<SectionKind, string> = { intro: "Εισ.", buildup: "Build", main: "Κύριο", break: "Break", outro: "Κλείσ.", drop: "Drop", groove: "Groove", breakdown: "Breakdn" };
 const shortOf = (kind: SectionKind, name: string) => (name === DROP_LABEL ? DROP_LABEL : PART_SHORT[kind]);
 
 const EPS = 1e-6;                     // in bars: a time on a bar line (up to float error) counts as on it
@@ -86,8 +86,6 @@ export function phraseBlocks(structure: Structure | null | undefined, grid: Beat
   const kEnd = Math.min(Math.floor(pos(dur) / 4 + EPS), list ? Math.floor(pos(lastBeat) / 4 + EPS) : Infinity) + 0;
   if (!Number.isFinite(k0) || !Number.isFinite(kEnd) || kEnd - k0 < 1) return null;
 
-  const kinds = sectionKinds(sections);
-  const names = sectionNames(sections);
   // Parts: one per section, on its bar line, or on a phrase line under 4 beats away (the nearest).
   const kept: { section: number; startBar: number }[] = [];
   sections.forEach((s, i) => {
@@ -105,10 +103,25 @@ export function phraseBlocks(structure: Structure | null | undefined, grid: Beat
     kept.push({ section: i, startBar });
   });
   const time = (bar: number) => timeAtBeat(grid, 4 * bar);
-  const parts: PhrasePart[] = kept.map(({ section, startBar }, index) => {
-    const endBar = index + 1 < kept.length ? kept[index + 1].startBar : kEnd;
-    const kind = kinds[section], name = names[section];
-    return { index, kind, name, short: shortOf(kind, name), startBar, endBar, start_s: time(startBar), end_s: time(endBar), bass: sections[section].bass };
+  // The measured sections keep their snapped starts. A sound change inside one takes its
+  // own nearest bar, using its measured time even on a variable-tempo grid.
+  const bySection = sections.map((): SectionPart[] => []);
+  for (const part of sectionParts(sections, dur)) bySection[part.section].push(part);
+  const parts: PhrasePart[] = [];
+  kept.forEach(({ section, startBar }, i) => {
+    const endBar = kept[i + 1]?.startBar ?? kEnd;
+    for (const p of bySection[section]) {
+      const bar = p.change ? barOf(p.start_s) : startBar;
+      if (p.change) {
+        const previous = parts[parts.length - 1];
+        if (bar <= previous.startBar || bar >= endBar) continue;
+        previous.endBar = bar;
+        previous.end_s = time(bar);
+      }
+      const short = p.change && p.name === p.detail ? CHANGE_SHORT[p.change] : shortOf(p.kind, p.name);
+      parts.push({ index: parts.length, kind: p.kind, name: p.name, short, bass: p.bass, baseKind: p.baseKind,
+        baseName: p.baseName, startBar: bar, endBar, start_s: time(bar), end_s: time(endBar), change: p.change, detail: p.detail });
+    }
   });
 
   // The anchor a phrase line counts from: the last at or before it, else the first.
@@ -117,7 +130,7 @@ export function phraseBlocks(structure: Structure | null | undefined, grid: Beat
   for (const part of parts) {
     const { startBar, endBar } = part;
     let cuts: number[];
-    if (part.kind === "main") {
+    if ((part.baseKind ?? part.kind) === "main") {
       if (anchors.length === 0) cuts = every(startBar, endBar, BLOCK_BARS, false);
       else cuts = phrases.filter(t => {
         const k = barOf(t);
@@ -133,7 +146,7 @@ export function phraseBlocks(structure: Structure | null | undefined, grid: Beat
       cuts = inside(every(startBar, endBar, BLOCK_BARS, next != null && next.bass), startBar, endBar);
     }
     pieces(startBar, endBar, cuts).forEach(([a, b], i) => blocks.push({
-      index: blocks.length, part: part.index, kind: part.kind, name: part.name, short: part.short, first: i === 0,
+      index: blocks.length, part: part.index, kind: part.kind, name: part.name, short: part.short, first: i === 0, ...(part.detail ? { detail: part.detail } : {}),
       startBar: a, bars: b - a, start_s: time(a), end_s: time(b), bass: part.bass,
     }));
   }
