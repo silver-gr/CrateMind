@@ -19,7 +19,7 @@ import type { RecordingReview, RecordingReviewFile, RecordingReviewJob } from ".
 import type { CopyDestination, CopyJob, CopyPlan, GigCheck } from "./gigPrep";
 import type { RekordboxExportBody, RekordboxExported } from "./rekordboxExport";
 import type { MusicMirror, MusicMirrorChoice } from "./musicMirror";
-import { favouritesFrom, presetAnswer, type MilkdropJob, type MilkdropOverview, type MilkdropPack, type MilkdropTexture } from "./projectm";
+import { catalogFrom, favouritesFrom, presetAnswer, type MilkdropCatalog, type MilkdropJob, type MilkdropOverview, type MilkdropPack, type MilkdropTexture } from "./projectm";
 import type { PresetFetch } from "./projectmController";
 import type { OscBody } from "./oscOut";
 import type {
@@ -669,7 +669,12 @@ export const api = {
   // «Οπτικά» › MilkDrop (backend api/milkdrop.py): CrateMind's own presets folder in its app data, the starred presets,
   // and one download job at a time. A preset is served as its raw bytes (projectM reads them itself).
   milkdrop: () => req<MilkdropOverview>("/milkdrop"),
-  milkdropPresets: () => req<{ names: string[] }>("/milkdrop/presets"),
+  /** The folder's names and recorded categories (`catalogFrom` checks the answer; a malformed one rejects). */
+  milkdropPresets: async (): Promise<MilkdropCatalog> => {
+    const catalog = catalogFrom(await req<unknown>("/milkdrop/presets"));
+    if (!catalog) throw new Error("Δεν ήταν δυνατή η φόρτωση των presets.");
+    return catalog;
+  },
   /** One preset's bytes; a 404/410 is a file that went, anything else (or no answer) the host's trouble. */
   milkdropPreset: async (name: string): Promise<PresetFetch> => {
     let res: Response;

@@ -185,12 +185,62 @@ export function playlist(names: readonly string[], remembered: string, seed: num
   return { order, at: -1 };
 }
 
-/** Folder order keeps every preset in place; the first forward step starts on the remembered one. */
+/** Folder order keeps the presets in the order they are given (the scene passes `folderOrder`'s, the list's tree);
+ *  the first forward step starts on the remembered one. */
 export function playlistOf(names: readonly string[], remembered: string, seed: number, order: MilkdropOrder = "random"): Playlist {
   if (order === "random") return playlist(names, remembered, seed);
-  const sorted = [...names].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }));
-  const index = sorted.indexOf(remembered);
-  return { order: sorted, at: index < 0 ? -1 : index - 1 };
+  const kept = [...names];
+  const index = kept.indexOf(remembered);
+  return { order: kept, at: index < 0 ? -1 : index - 1 };
+}
+
+// ---- The folder's catalog: names and the category each download recorded (backend milkdrop-categories.json) ----------
+
+/** The presets folder as GET /api/milkdrop/presets answers it: every name, and the category ("Dancer/Aurora") of those a
+ *  download recorded one for. A preset dropped in by hand has none. */
+export interface MilkdropCatalog { names: string[]; categories: Map<string, string> }
+
+/** The list's group for presets without a category; last in the folder order. */
+export const UNCATEGORIZED = "Χωρίς κατηγορία";
+
+/** The route's answer, checked: `names` strings, `categories` (optional) a map of listed names to strings; anything
+ *  else is null. A category for a name not listed is dropped. */
+export function catalogFrom(answer: unknown): MilkdropCatalog | null {
+  if (answer === null || typeof answer !== "object") return null;
+  const { names, categories } = answer as { names?: unknown; categories?: unknown };
+  if (!Array.isArray(names) || !names.every(name => typeof name === "string")) return null;
+  const map = new Map<string, string>();
+  if (categories !== undefined && categories !== null) {
+    if (typeof categories !== "object" || Array.isArray(categories)) return null;
+    const listed = new Set(names);
+    for (const [name, category] of Object.entries(categories as Record<string, unknown>)) {
+      if (typeof category === "string" && category && listed.has(name)) map.set(name, category);
+    }
+  }
+  return { names: [...names], categories: map };
+}
+
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+
+/** The folder order: by category path, part by part (numeric, without regard to case or accents), presets with a
+ *  category before those without, then by name with the same rule (exact spelling breaks a tie, so the order is total).
+ *  The list's tree and «Σειρά φακέλου» playback both read it. */
+export function folderOrder(names: readonly string[], categories: ReadonlyMap<string, string>): string[] {
+  const keyed = names.map(name => ({ name, parts: categories.get(name)?.split("/") ?? null }));
+  keyed.sort((a, b) => {
+    if (a.parts && !b.parts) return -1;
+    if (!a.parts && b.parts) return 1;
+    if (a.parts && b.parts) {
+      const n = Math.min(a.parts.length, b.parts.length);
+      for (let i = 0; i < n; i++) {
+        const c = collator.compare(a.parts[i], b.parts[i]) || (a.parts[i] < b.parts[i] ? -1 : a.parts[i] > b.parts[i] ? 1 : 0);
+        if (c) return c;
+      }
+      if (a.parts.length !== b.parts.length) return a.parts.length - b.parts.length;
+    }
+    return collator.compare(a.name, b.name) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+  });
+  return keyed.map(item => item.name);
 }
 
 /** The position one step forward or back (wrapping) from `p.at`, past every name `ok` refuses; null when none is left.
@@ -249,6 +299,7 @@ export function publishMilkdropView(next: MilkdropView): void {
   if (view.preset === next.preset && view.state === next.state && view.note === next.note) return;
   view = next;
   for (const listener of viewListeners) listener();
+  refreshTarget();
 }
 const subscribeView = (listener: () => void) => { viewListeners.add(listener); return () => { viewListeners.delete(listener); }; };
 const viewSnapshot = () => view;
@@ -265,6 +316,84 @@ export function onMilkdropStep(fn: (dir: 1 | -1, how?: MilkdropStep) => void): (
   stepListeners.add(fn);
   return () => { stepListeners.delete(fn); };
 }
+
+// ---- Who plays MilkDrop, for the preset list ----------------------------------------------------------------------
+
+/** The separate window, as main's feed (lib/visualsFeed.ts) reports it while that window shows MilkDrop: its shown
+ *  preset (from its hello), and the two messages that reach its scene. */
+export interface MilkdropRemote { preset: string | null; pick(name: string): void; step(dir: 1 | -1): void }
+/** Where a pick in a list lands: the separate window, a scene in this document (the ProjectM background, «Οπτικά»), or
+ *  none; `preset` is the one it shows (the window's when both run), null while unknown. */
+export type MilkdropTarget = { kind: "window" | "here" | "none"; preset: string | null };
+
+const pickListeners = new Set<(name: string) => void>();
+let remote: MilkdropRemote | null = null;
+const NO_TARGET: MilkdropTarget = { kind: "none", preset: null };
+let target: MilkdropTarget = NO_TARGET;
+const targetListeners = new Set<() => void>();
+
+function refreshTarget(): void {
+  const next: MilkdropTarget = remote ? { kind: "window", preset: remote.preset }
+    : pickListeners.size > 0 ? { kind: "here", preset: view.preset }
+      : NO_TARGET;
+  if (next.kind === target.kind && next.preset === target.preset) return;
+  target = next;
+  for (const listener of targetListeners) listener();
+}
+
+/** A scene in this document takes the list's picks while it runs (MilkDropScene, «Οπτικά» and the background alike). */
+export function onMilkdropPick(fn: (name: string) => void): () => void {
+  pickListeners.add(fn);
+  refreshTarget();
+  return () => {
+    pickListeners.delete(fn);
+    refreshTarget();
+  };
+}
+
+/** Main's feed: the linked window while it shows MilkDrop, else null. */
+export function setMilkdropRemote(next: MilkdropRemote | null): void {
+  remote = next;
+  refreshTarget();
+}
+
+/** A preset picked in a list goes to ONE place, so two playlists never race (and never both write the remembered
+ *  preset): the separate window while it shows MilkDrop, else the scene of this document. The answer says where it was
+ *  sent ("none": nothing plays MilkDrop, so the caller may store it as the preset MilkDrop starts on); it cannot say
+ *  whether the scene played it (a pick the scene refuses, under «Μόνο αγαπημένα» for one, does nothing). */
+export function pickMilkdrop(name: string): MilkdropTarget["kind"] {
+  if (remote) { remote.pick(name); return "window"; }
+  if (pickListeners.size === 0) return "none";
+  for (const listener of pickListeners) listener(name);
+  return "here";
+}
+
+/** «Οπτικά»'s own list (the in-app layer, the separate window): always the picture beside it, never the other window,
+ *  even while the separate window is linked (the bar's ◀ ▶ are local too). */
+export function pickMilkdropHere(name: string): void {
+  for (const listener of pickListeners) listener(name);
+}
+
+/** The popup list's ◀ ▶: a hand step on the same one place. */
+export function stepMilkdropTarget(dir: 1 | -1): void {
+  if (remote) remote.step(dir);
+  else stepMilkdrop(dir);
+}
+
+/** The folder may have changed (the list read it again, a download ended): a scene of this document reads its list
+ *  again and applies it once no change is under way (MilkDropScene → `Controller.reread`). */
+const folderListeners = new Set<() => void>();
+export function announceMilkdropFolder(): void {
+  for (const listener of folderListeners) listener();
+}
+export function onMilkdropFolder(fn: () => void): () => void {
+  folderListeners.add(fn);
+  return () => { folderListeners.delete(fn); };
+}
+
+export const milkdropTarget = (): MilkdropTarget => target;
+const subscribeTarget = (listener: () => void) => { targetListeners.add(listener); return () => { targetListeners.delete(listener); }; };
+export const useMilkdropTarget = (): MilkdropTarget => useSyncExternalStore(subscribeTarget, milkdropTarget, () => NO_TARGET);
 
 // ---- Favourites (the backend keeps them: milkdrop-favourites.json, never the preference blob) -------------------------
 
@@ -294,6 +423,37 @@ export function subscribeConfirmedFavourites(listener: (written: boolean) => voi
 export const milkdropFavourites = (): ReadonlySet<string> => favourites;
 const subscribeFavourites = (listener: () => void) => { favouriteListeners.add(listener); return () => { favouriteListeners.delete(listener); }; };
 export const useMilkdropFavourites = (): ReadonlySet<string> => useSyncExternalStore(subscribeFavourites, milkdropFavourites, milkdropFavourites);
+
+/** A star press for any preset (the panel's star, F, a row of the list): the store changes at once, the write follows,
+ *  and a refused write puts the store back (when nothing changed it meanwhile) and resolves false. `save` is the API
+ *  call (this module must not import lib/api.ts, which imports it); `onSaved` hands the saved list on (the separate
+ *  window tells main). */
+export async function writeMilkdropFavourite(name: string, favourite: boolean,
+  save: (name: string, favourite: boolean) => Promise<string[]>, onSaved?: (names: string[]) => void): Promise<boolean> {
+  const before = [...favourites];
+  setMilkdropFavourites(favourite ? [...before.filter(item => item !== name), name] : before.filter(item => item !== name), "optimistic");
+  const optimistic = favourites;
+  try {
+    const names = await save(name, favourite);
+    setMilkdropFavourites(names, "write");
+    onSaved?.(names);
+    return true;
+  } catch {
+    if (favourites === optimistic) setMilkdropFavourites(before, "optimistic");
+    return false;
+  }
+}
+
+/** The saved favourites, read when a view needs them (a list opening with nothing playing, a scene starting): applied only
+ *  when no star press or remote list changed the store meanwhile, so a late read never undoes a newer write. A failed
+ *  read keeps the store. */
+export async function readMilkdropFavourites(read: () => Promise<string[]>): Promise<void> {
+  const before = favourites;
+  try {
+    const names = await read();
+    if (favourites === before) setMilkdropFavourites(names);
+  } catch { /* the store stays */ }
+}
 
 /** The answer of POST /api/milkdrop/favourites: the new list, bare or as `{favourites}`. */
 export function favouritesFrom(answer: unknown): string[] | null {

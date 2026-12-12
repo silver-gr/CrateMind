@@ -8,7 +8,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api } from "../../lib/api";
 import { getPref, setPref } from "../../lib/prefs";
 import {
-  MILKDROP_RESIZE_SETTLE_MS, PCM_SAMPLES, PROJECTM_WORKER_URL, bytesToPcm, fpsOf, milkdropFavourites, onMilkdropStep,
+  MILKDROP_RESIZE_SETTLE_MS, PCM_SAMPLES, PROJECTM_WORKER_URL, bytesToPcm, folderOrder, fpsOf, milkdropFavourites, onMilkdropStep,
   publishMilkdropView, renderSize, resolutionOf, setMilkdropListed, type MilkdropOrder,
 } from "../../lib/projectm";
 import { createProjectmController, type CanvasLike, type WorkerLike } from "../../lib/projectmController";
@@ -52,7 +52,8 @@ export default function MilkDropScene({ paused, wave, options, beat, background 
       },
       dropCanvas: canvas => { (canvas as unknown as HTMLCanvasElement).remove(); },
       makeWorker: () => new Worker(PROJECTM_WORKER_URL) as unknown as WorkerLike,
-      list: () => api.milkdropPresets().then(answer => answer.names),
+      // The folder order (categories, then names) is the list's tree and «Σειρά φακέλου» playback.
+      list: () => api.milkdropPresets().then(catalog => folderOrder(catalog.names, catalog.categories)),
       textures: () => api.milkdropTextures(),
       fetchPreset: name => api.milkdropPreset(name),
       wave: () => bytesToPcm(waveRef.current().timeByteArray, floats),

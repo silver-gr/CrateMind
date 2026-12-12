@@ -505,8 +505,8 @@ describe("live playlist order", () => {
     return list.order[stepIndex(list, 1, () => true)!];
   };
 
-  test("folder order starts on the remembered preset in its natural position", async () => {
-    const h = harness({ auto: false, order: "folder", remembered: "p2", names: ["p10", "p2", "p1"] });
+  test("folder order keeps the list's order (the scene passes folderOrder's) and starts on the remembered preset", async () => {
+    const h = harness({ auto: false, order: "folder", remembered: "p2", names: ["p1", "p2", "p10"] });
     await h.advance(3000);
     expect(h.last()?.preset).toBe("p2");
     h.controller.step(1);

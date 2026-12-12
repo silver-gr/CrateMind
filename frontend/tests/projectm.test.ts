@@ -5,6 +5,10 @@ import {
   FPS_DEFAULT, MILKDROP_MAX_AREA, PCM_SAMPLES, PROBE_FRAMES, RESOLUTIONS, SECONDS_DEFAULT, SPARE_WARM_S, bytesToPcm,
   eligibleFavourites, favouritesFrom, fpsOf, pcmMessages, playlist, presetAnswer, renderSize, resolutionOf, secondsOf,
   onMilkdropStep, playlistOf, shuffle, stepIndex, stepMilkdrop,
+  UNCATEGORIZED, catalogFrom, folderOrder, milkdropFavourites, milkdropTarget, onMilkdropPick, pickMilkdrop,
+  publishMilkdropView, setMilkdropFavourites, setMilkdropRemote, stepMilkdropTarget, writeMilkdropFavourite,
+  announceMilkdropFolder, onMilkdropFolder, pickMilkdropHere, readMilkdropFavourites,
+  type MilkdropRemote,
 } from "../src/lib/projectm";
 import { WAVE_FRAMES } from "../src/lib/audio/masterBus";
 
@@ -27,14 +31,14 @@ describe("the order", () => {
     expect(playlist(names, "", 3).at).toBe(-1);
   });
 
-  test("folder order sorts naturally without moving the remembered preset, and starts on it", () => {
-    const names = ["Preset 10.milk", "preset 2.milk", "alpha.milk", "Preset 1.milk"];
+  test("folder order keeps the order it is given (the scene's folderOrder) and starts on the remembered preset", () => {
+    const names = ["alpha.milk", "Preset 1.milk", "preset 2.milk", "Preset 10.milk"];
     const p = playlistOf(names, "preset 2.milk", 3, "folder");
-    expect(p.order).toEqual(["alpha.milk", "Preset 1.milk", "preset 2.milk", "Preset 10.milk"]);
+    expect(p.order).toEqual(names);
+    expect(p.order).not.toBe(names);
     expect(p.at).toBe(1);
     expect(p.order[stepIndex(p, 1, () => true)!]).toBe("preset 2.milk");
     expect(playlistOf(names, "gone", 3, "folder").at).toBe(-1);
-    expect(names[0]).toBe("Preset 10.milk");
   });
 
   test("absent order and explicit random are byte-for-byte today's playlist, for every remembered position", () => {
@@ -167,5 +171,144 @@ describe("Butterchurn is gone", () => {
     for (const file of files) expect(readFileSync(file, "utf8")).not.toMatch(/from ["']butterchurn|import\(["']butterchurn/);
     const pkg = JSON.parse(read("package.json")) as { dependencies?: Record<string, string> };
     expect(Object.keys(pkg.dependencies ?? {}).some(name => name.startsWith("butterchurn"))).toBe(false);
+  });
+});
+
+describe("the catalog and the folder order", () => {
+  test("the route's answer is checked; a category for a name not listed is dropped", () => {
+    const catalog = catalogFrom({ names: ["a.milk", "b.milk"], categories: { "a.milk": "Dancer/Aurora", "gone.milk": "X", "b.milk": 3 } });
+    expect(catalog?.names).toEqual(["a.milk", "b.milk"]);
+    expect([...catalog!.categories]).toEqual([["a.milk", "Dancer/Aurora"]]);
+    expect(catalogFrom({ names: ["a.milk"] })?.categories.size).toBe(0);
+    for (const bad of [null, [], { names: "a" }, { names: [1] }, { names: [], categories: [] }, { names: [], categories: "x" }]) {
+      expect(catalogFrom(bad)).toBeNull();
+    }
+  });
+
+  test("by category part by part (numeric, no case), categorised first, then by name; a total order", () => {
+    const categories = new Map([
+      ["z.milk", "Dancer/Aurora"], ["a.milk", "Dancer/Aurora"], ["top.milk", "Dancer"], ["m.milk", "Fractal/Loops 10"],
+      ["n.milk", "Fractal/Loops 2"], ["x.milk", "! Transition"], ["k.milk", "dancer/blobby"],
+    ]);
+    const names = ["own 10.milk", "own 2.milk", "z.milk", "m.milk", "a.milk", "n.milk", "top.milk", "x.milk", "k.milk", "Own 2.milk"];
+    expect(folderOrder(names, categories)).toEqual([
+      "x.milk", "top.milk", "a.milk", "z.milk", "k.milk", "n.milk", "m.milk", "Own 2.milk", "own 2.milk", "own 10.milk",
+    ]);
+    expect(folderOrder([...names].reverse(), categories)).toEqual(folderOrder(names, categories));
+    expect(UNCATEGORIZED).toBe("Χωρίς κατηγορία");
+  });
+
+  test("with no categories it is today's natural sort", () => {
+    const names = ["Preset 10.milk", "preset 2.milk", "alpha.milk", "Preset 1.milk"];
+    expect(folderOrder(names, new Map())).toEqual(["alpha.milk", "Preset 1.milk", "preset 2.milk", "Preset 10.milk"]);
+  });
+
+  test("10,184 names, most with a category, keep every name (the time is measured in QA, not here)", () => {
+    const names = Array.from({ length: 10_184 }, (_, i) => `preset ${(i * 7919) % 10_184}.milk`);
+    const categories = new Map(names.slice(0, 9_795).map((name, i) => [name, `Group ${i % 17}/Sub ${i % 5}`]));
+    expect(new Set(folderOrder(names, categories)).size).toBe(10_184);
+  });
+});
+
+describe("the list's target", () => {
+  test("a pick and a step go to one place: the window while it shows MilkDrop, else the scene here", () => {
+    publishMilkdropView({ preset: null, state: "loading", note: null });
+    expect(milkdropTarget()).toEqual({ kind: "none", preset: null });
+    expect(pickMilkdrop("a.milk")).toBe("none");
+    const here: string[] = [];
+    const steps: unknown[] = [];
+    const off = onMilkdropPick(name => here.push(name));
+    const offStep = onMilkdropStep(dir => steps.push(dir));
+    publishMilkdropView({ preset: "b.milk", state: "ready", note: null });
+    expect(milkdropTarget()).toEqual({ kind: "here", preset: "b.milk" });
+    expect(pickMilkdrop("a.milk")).toBe("here");
+    stepMilkdropTarget(1);
+    const sent: unknown[] = [];
+    const window: MilkdropRemote = { preset: "w.milk", pick: name => sent.push(["pick", name]), step: dir => sent.push(["step", dir]) };
+    setMilkdropRemote(window);
+    expect(milkdropTarget()).toEqual({ kind: "window", preset: "w.milk" });
+    expect(pickMilkdrop("c.milk")).toBe("window");
+    stepMilkdropTarget(-1);
+    expect(here).toEqual(["a.milk"]);
+    expect(steps).toEqual([1]);
+    expect(sent).toEqual([["pick", "c.milk"], ["step", -1]]);
+    setMilkdropRemote(null);
+    off();
+    offStep();
+    expect(milkdropTarget()).toEqual({ kind: "none", preset: null });
+  });
+
+  test("«Οπτικά»'s own list picks the picture beside it, never the linked window", () => {
+    const here: string[] = [];
+    const sent: string[] = [];
+    const off = onMilkdropPick(name => here.push(name));
+    setMilkdropRemote({ preset: "w.milk", pick: name => sent.push(name), step: () => {} });
+    pickMilkdropHere("a.milk");
+    expect(here).toEqual(["a.milk"]);
+    expect(sent).toEqual([]);
+    setMilkdropRemote(null);
+    off();
+    pickMilkdropHere("b.milk");
+    expect(here).toEqual(["a.milk"]);
+  });
+
+  test("a folder announcement reaches every listener until it unsubscribes", () => {
+    let heard = 0;
+    const off = onMilkdropFolder(() => heard++);
+    announceMilkdropFolder();
+    off();
+    announceMilkdropFolder();
+    expect(heard).toBe(1);
+  });
+
+  test("the snapshot is one object until something it shows changes", () => {
+    const off = onMilkdropPick(() => {});
+    publishMilkdropView({ preset: "b.milk", state: "ready", note: null });
+    const first = milkdropTarget();
+    publishMilkdropView({ preset: "b.milk", state: "ready", note: "host" });
+    expect(milkdropTarget()).toBe(first);
+    publishMilkdropView({ preset: "c.milk", state: "ready", note: null });
+    expect(milkdropTarget()).not.toBe(first);
+    off();
+  });
+});
+
+describe("a star for any preset", () => {
+  test("the store changes at once and keeps the saved list", async () => {
+    setMilkdropFavourites(["a.milk"]);
+    let saved: string[] | null = null;
+    const done = writeMilkdropFavourite("b.milk", true, async () => ["a.milk", "b.milk", "c.milk"], names => { saved = names; });
+    expect([...milkdropFavourites()]).toEqual(["a.milk", "b.milk"]);
+    expect(await done).toBe(true);
+    expect([...milkdropFavourites()]).toEqual(["a.milk", "b.milk", "c.milk"]);
+    expect(saved).toEqual(["a.milk", "b.milk", "c.milk"]);
+  });
+
+  test("a refused write puts the store back, unless it changed meanwhile", async () => {
+    setMilkdropFavourites(["a.milk"]);
+    expect(await writeMilkdropFavourite("a.milk", false, async () => { throw new Error("no"); })).toBe(false);
+    expect([...milkdropFavourites()]).toEqual(["a.milk"]);
+    let fail!: () => void;
+    const pending = writeMilkdropFavourite("b.milk", true, () => new Promise((_, reject) => { fail = () => reject(new Error("no")); }));
+    setMilkdropFavourites(["z.milk"], "remote");
+    fail();
+    expect(await pending).toBe(false);
+    expect([...milkdropFavourites()]).toEqual(["z.milk"]);
+  });
+});
+
+describe("reading the saved favourites", () => {
+  test("a read lands unless the store changed meanwhile; a failed read keeps it", async () => {
+    setMilkdropFavourites([]);
+    await readMilkdropFavourites(async () => ["a.milk"]);
+    expect([...milkdropFavourites()]).toEqual(["a.milk"]);
+    let answer!: (names: string[]) => void;
+    const late = readMilkdropFavourites(() => new Promise(resolve => { answer = resolve; }));
+    setMilkdropFavourites(["b.milk"], "write");
+    answer(["old.milk"]);
+    await late;
+    expect([...milkdropFavourites()]).toEqual(["b.milk"]);
+    await readMilkdropFavourites(async () => { throw new Error("down"); });
+    expect([...milkdropFavourites()]).toEqual(["b.milk"]);
   });
 });
