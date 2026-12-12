@@ -1,6 +1,7 @@
 // The open set's rows as «Χτίσιμο set» draws them, shared by that page and the Library's set column
 // (components/library/SetSplitColumn.tsx): the timeline, its row and pair menus, and the transition editor. The state
 // and the edits are `useSetEditor`'s; the page passes its own track menu, browse list and selection.
+import { cn } from "../lib/cn";
 import type { ReactNode, RefObject } from "react";
 import { motion } from "motion/react";
 import { toast } from "sonner";
@@ -97,7 +98,7 @@ export default function SetColumn({
         return card === row ? { first: rows[i].position } : i + 1 < rows.length ? { second: i } : null;
       }}>
     <div className={`flex min-h-0 flex-1 flex-col ${BROWSE_FOCUS_CLASS}`} {...browseBind}>
-    <motion.div ref={scrollRef} layoutScroll className="scroll-fade-y min-h-0 flex-1 overflow-auto pb-14" aria-busy={editor.savingOrder}>
+    <motion.div ref={scrollRef} layoutScroll className={cn("scroll-fade-y min-h-0 flex-1 overflow-auto", fit === "container" ? "pb-1" : "pb-14")} aria-busy={editor.savingOrder}>
       <SetTimeline
         key={editor.setId}
         rows={editor.loadedSetId === editor.setId ? editor.rows : []}
