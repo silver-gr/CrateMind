@@ -192,7 +192,7 @@ export const TOUR_TIPS: readonly TourTip[] = [
   {
     id: "mix-helpers", group: "decks",
     title: "Δύο βοηθοί μίξης",
-    body: "Κλειστοί στις Ρυθμίσεις › Decks › «Mixer»: ο «Μετρητής φράσεων» δείχνει το μέρος και το bar κάθε deck και αν αλλάζουν μέρος μαζί. Ο «Βοηθός σημείου μίξης» μετρά αντίστροφα για το πάτημα που ρίχνει το drop σου πάνω σε αλλαγή μέρους του deck που παίζει.",
+    body: "Κλειστοί στις Ρυθμίσεις › Decks › «Mixer»: ο «Μετρητής φράσεων» δείχνει το μέρος και το bar κάθε deck και αν αλλάζουν μέρος μαζί. Ο «Βοηθός σημείου μίξης» μετρά αντίστροφα για να πέσει το επόμενο drop στον στόχο του deck που παίζει, και με ένα κλικ στον στόχο περνάς στην επόμενη έξοδο.",
     ambient: true, area: "decks",
     anchor: FACTS_ROW,
     when: f => f.loaded.A && f.loaded.B && (!f.prefs.phraseMeter || !f.prefs.mixPointHelper),

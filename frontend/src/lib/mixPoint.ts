@@ -1,18 +1,13 @@
 // «Βοηθός σημείου μίξης» (Settings › Decks, off by default): while one deck plays and the other holds a paused track, when to
-// press play on the paused deck so that its first drop lands on a phrase line of the playing one. Pure: the facts row reads
-// the decks and calls these (components/MixPointChip.tsx).
-//
-// The playing deck's line («στόχος»): the start of its closing part (the first section after its last bass: «Κλείσιμο» in
-// `sectionKinds`, where its bass ends), else the next of its measured phrase lines whose press is still ahead («Cue για
-// drop» takes only lines at least MIN_AHEAD_BARS bars ahead).
-// The incoming deck's point: the first «Drop» / «Πρώτο μπάσο» (the first main section of its structure), else where its
-// bass first comes in (the first anchor), else its first phrase line. Bars on the playing deck are counted on its own grid;
+// press play on the paused deck so that its next bass entry lands on a mix exit or phrase line of the playing deck.
+// Pure: the facts row reads the decks and calls these (components/MixPointChip.tsx).
+// Bars on the playing deck are counted on its own grid;
 // the lead-in from the incoming deck's cue to its drop on the incoming deck's grid, then turned into the playing deck's
 // beats with Sync's octave fold (refBeats = ownBeats × fold, lib/deckSync.ts), so it holds at the tempo Sync gives it.
 import { beatPosition, snapToBar, timeAtBeat, type BeatGrid } from "./beatGrid";
 import type { SyncFold } from "./deckSync";
 import { quantizeGrid } from "./quantize";
-import { DROP_LABEL, SECTION_LABELS, STRUCTURE_SURE, sectionKinds, type TrackStructure } from "./trackStructure";
+import { DEFAULT_CUE_RULES, DROP_LABEL, SECTION_LABELS, STRUCTURE_SURE, realDrops, sectionKinds, type TrackStructure } from "./trackStructure";
 
 /** What the helper needs from one deck. `position`: the playhead (the paused deck's: where it would start). */
 export type MixDeck = {
@@ -40,19 +35,19 @@ export function mixPointWhyText(why: MixPointWhy, out: string, inc: string): str
     case "loop": return `Το Deck ${out} παίζει loop: η μέτρηση δεν φτάνει ποτέ στη γραμμή-στόχο.`;
     case "transition": return "Τρέχει αυτόματη μετάβαση: ο βοηθός περιμένει να τελειώσει.";
     case "no-drop": return `Το track στο Deck ${inc} δεν έχει σημείο όπου μπαίνει το μπάσο.`;
-    case "past-drop": return `Το Deck ${inc} στέκεται μετά το drop του. Το «Cue για drop» το πάει σε σημείο πριν από αυτό.`;
-    case "no-target": return `Το drop του Deck ${inc} δεν προλαβαίνει γραμμή φράσης πριν τελειώσει το Deck ${out}.`;
+    case "past-drop": return `Δεν υπάρχει επόμενο σημείο εισόδου για το Deck ${inc}.`;
+    case "no-target": return `Το Deck ${inc} δεν προλαβαίνει τον στόχο μίξης στο Deck ${out}.`;
   }
 }
 
-/** «Cue για drop» does not place for a phrase line of the playing deck closer than this (the closing part it always tries).
+/** «Cue για drop» does not place for a fallback phrase line of the playing deck closer than this.
  * The countdown has no such limit: a limit measured from the playhead would drop a target it is counting down to. */
 export const MIN_AHEAD_BARS = 16;
 /** The press moment counts as on time up to this many beats after it («Ξεκίνα τώρα»); later, the next target is taken. */
 export const LATE_BEATS = 1;
 /** «Cue για drop» leaves at least this many beats before the press, so there is time to reach the button. */
 export const PREP_BEATS = 4;
-/** The lead-ins «Cue για drop» tries, longest first, in bars of the playing deck: whole phrases, so the press falls on a phrase
+/** The opening lead-ins «Cue για drop» tries, longest first, in bars of the playing deck: whole phrases, so the press falls on a phrase
  * line when the target is one. 0 starts the track on its drop, pressed on the target line itself. */
 export const LEAD_BARS = [32, 16, 8, 0] as const;
 /** A target must lie this far (seconds) before the playing track's end. */
@@ -77,47 +72,88 @@ export function onGrid(grid: BeatGrid, t: number): number {
   return timeAtBeat(grid, Math.round(beatPosition(grid, t)));
 }
 
-/** The incoming track's point, on its grid (`onGrid`); null when its structure gives none. */
-export function incomingDrop(structure: NonNullable<MixDeck["structure"]>, grid: BeatGrid): DropPoint | null {
-  const kinds = sectionKinds(structure.sections);
-  const main = kinds.indexOf("main");
-  const point: DropPoint | null = main >= 0 ? { time: structure.sections[main].start_s, kind: kinds[main - 1] === "buildup" ? "drop" : "bass" }
-    : structure.anchors.length ? { time: structure.anchors[0], kind: "bass" }
-    : structure.phrases.length ? { time: structure.phrases[0], kind: "phrase" } : null;
-  if (!point || !Number.isFinite(point.time)) return null;
+type Structure = NonNullable<MixDeck["structure"]>;
+
+function entryTime(grid: BeatGrid, start: number): number {
+  if (!Number.isFinite(start)) return NaN;
   // A drop just after 0:00 could snap before it, where no cue can stand: take the beat at or after it.
-  const time = onGrid(grid, point.time);
-  return { ...point, time: time < 0 ? timeAtBeat(grid, Math.ceil(beatPosition(grid, point.time) - EPS)) : time };
+  const time = onGrid(grid, start);
+  return time < 0 ? timeAtBeat(grid, Math.ceil(beatPosition(grid, start) - EPS)) : time;
 }
 
-export type TargetKind = "outro" | "phrase";
+function bassEntries(structure: Structure, grid: BeatGrid): DropPoint[] {
+  const { sections } = structure;
+  const first = sectionKinds(sections).indexOf("main");
+  const drops = realDrops(sections);
+  return sections.flatMap((section, i) => {
+    if (i !== first && !drops[i]) return [];
+    const time = entryTime(grid, section.start_s);
+    return Number.isFinite(time) ? [{ time, kind: drops[i] ? "drop" : "bass" }] : [];
+  });
+}
+
+function entryAhead(structure: Structure, grid: BeatGrid, position: number, entries = bassEntries(structure, grid)): DropPoint | null {
+  const from = beatPosition(grid, position) - EPS;
+  const entry = entries.find(point => beatPosition(grid, point.time) >= from - LATE_BEATS);
+  if (entry) return entry;
+  const anchor = structure.anchors.map(t => entryTime(grid, t)).find(t => beatPosition(grid, t) >= from);
+  if (anchor !== undefined) return { time: anchor, kind: "bass" };
+  const phrase = structure.phrases.map(t => entryTime(grid, t)).find(t => beatPosition(grid, t) >= from);
+  return phrase === undefined ? null : { time: phrase, kind: "phrase" };
+}
+
+/** The first bass or real drop ahead of the paused deck, with anchors and phrase lines as fallbacks. */
+export function incomingDrop(structure: Structure, grid: BeatGrid, position = 0): DropPoint | null {
+  return entryAhead(structure, grid, position);
+}
+
+export type MixExit = "break" | "drop16" | "drop32" | "outro";
+/** «Έξοδος του deck που παίζει»: a stored exit, else "break" (the default). */
+export const mixExitOf = (value: unknown): MixExit => (value === "drop16" || value === "drop32" || value === "outro" ? value : "break");
+export type TargetKind = MixExit | "phrase";
 export type MixTarget = { time: number; kind: TargetKind };
-export const TARGET_TEXT: Record<TargetKind, string> = { outro: SECTION_LABELS.outro, phrase: "γραμμή φράσης" };
+export const TARGET_TEXT: Record<TargetKind, string> = {
+  break: SECTION_LABELS.break, drop16: "16 bars μέσα στο Drop", drop32: "32 bars μέσα στο Drop",
+  outro: SECTION_LABELS.outro, phrase: "γραμμή φράσης",
+};
+const DROP_EXITS = [[64, "drop16"], [128, "drop32"]] as const;
+const sameTarget = (a: MixTarget, b: MixTarget) => a.kind === b.kind && Math.abs(a.time - b.time) <= EPS;
 
 /**
- * The playing track's lines, in the order they are tried: its closing part first, then its phrase lines. A line up to
+ * The playing track's lines: the preferred exits first, then other exits by time, then phrase lines. A line up to
  * LATE_BEATS behind the playhead is kept, so a drop cued on itself (no lead-in) still reads «τώρα» on its line;
  * whether a press can still reach a line is mixPlan's and cueForDrop's to say.
  */
-export function outgoingTargets(structure: NonNullable<MixDeck["structure"]>, grid: BeatGrid, position: number, duration: number): MixTarget[] {
+export function outgoingTargets(structure: Structure, grid: BeatGrid, position: number, duration: number, first: MixExit = "outro"): MixTarget[] {
   const from = beatPosition(grid, position) - LATE_BEATS - EPS;
   const inside = (t: number) => Number.isFinite(t) && beatPosition(grid, t) >= from && (!(duration > 0) || t < duration - END_MARGIN_S);
-  const out: MixTarget[] = [];
-  const outro = sectionKinds(structure.sections).indexOf("outro");
-  if (outro >= 0) {
-    const t = onGrid(grid, structure.sections[outro].start_s);
-    if (inside(t)) out.push({ time: t, kind: "outro" });
-  }
-  for (const p of structure.phrases) {
-    const t = onGrid(grid, p);
-    if (inside(t)) out.push({ time: t, kind: "phrase" });
-  }
-  return out;
+  const { sections } = structure;
+  const kinds = sectionKinds(sections), drops = realDrops(sections);
+  const outro = kinds.indexOf("outro");
+  const exits: MixTarget[] = [];
+  const add = (kind: TargetKind, time: number) => {
+    const snapped = onGrid(grid, time);
+    if (inside(snapped)) exits.push({ kind, time: snapped });
+  };
+  sections.forEach((section, i) => {
+    if (i === outro) add("outro", section.start_s);
+    if (kinds[i] === "break" && section.beats >= 32) add("break", section.start_s);
+    if (!drops[i]) return;
+    const start = beatPosition(grid, onGrid(grid, section.start_s));
+    const end = sections[i + 1]?.start_s ?? Infinity;
+    for (const [offset, kind] of DROP_EXITS) {
+      const time = timeAtBeat(grid, start + offset);
+      if (offset < section.beats && time < end - EPS) add(kind, time);
+    }
+  });
+  exits.sort((a, b) => Number(b.kind === first) - Number(a.kind === first) || a.time - b.time);
+  for (const phrase of structure.phrases) add("phrase", phrase);
+  return exits;
 }
 
 /** What the helper works with once both decks are usable. */
-type Ready = { og: BeatGrid; ig: BeatGrid; drop: DropPoint; targets: MixTarget[]; now: number };
-function prepare(out: MixDeck, inc: MixDeck): Ready | MixPointWhy {
+type Ready = { og: BeatGrid; ig: BeatGrid; incoming: Structure; targets: MixTarget[]; now: number };
+function prepare(out: MixDeck, inc: MixDeck, first: MixExit): Ready | MixPointWhy {
   const og = quantizeGrid(out.grid, out.bpm);
   if (!og) return "grid-out";
   const ig = quantizeGrid(inc.grid, inc.bpm);
@@ -126,9 +162,11 @@ function prepare(out: MixDeck, inc: MixDeck): Ready | MixPointWhy {
   if (!sure(out.structure)) return "structure-out";
   if (!sure(inc.structure)) return "structure-in";
   if (!Number.isFinite(out.position) || !Number.isFinite(inc.position)) return "loading";
-  const drop = incomingDrop(inc.structure!, ig);
-  if (!drop) return "no-drop";
-  return { og, ig, drop, targets: outgoingTargets(out.structure!, og, out.position, out.duration), now: beatPosition(og, out.position) };
+  return { og, ig, incoming: inc.structure!, targets: outgoingTargets(out.structure!, og, out.position, out.duration, first), now: beatPosition(og, out.position) };
+}
+
+function missingEntry(structure: Structure, grid: BeatGrid): MixPointWhy {
+  return incomingDrop(structure, grid) ? "past-drop" : "no-drop";
 }
 
 export type MixPlan = {
@@ -142,27 +180,34 @@ export type MixPlan = {
   leadBeats: number;
 };
 
-/** What «Cue για drop» placed the paused deck for: while the deck still stands on `cue`, the countdown keeps to `target`. */
-export type MixAim = { cue: number; target: number };
+/** Entry and exit selected for the paused position, either by cue placement or by stepping the target. */
+export type MixAim = { cue: number; drop: DropPoint; target: MixTarget; placed?: true };
 /** The paused deck counts as still on its cue within this (seconds). */
 const AIM_HOLD_S = 0.01;
+export const heldMixAim = (aim: MixAim | null | undefined, position: number): MixAim | null =>
+  aim && Math.abs(position - aim.cue) <= AIM_HOLD_S ? aim : null;
 
 /**
- * When to press play on the paused deck, from where it stands now; a reason when that cannot be said. With `aim` (the deck
- * still on the cue «Cue για drop» placed), the target it was placed for while its press can still be made, since an earlier
- * line can otherwise come first and ask for a press there is no time for.
+ * When to press play on the paused deck. A held aim keeps both points. When stepping, try later exits in time order,
+ * with phrase lines last, so the preference cannot send a manual step back to an earlier target.
  */
-export function mixPlan(out: MixDeck, inc: MixDeck, fold: SyncFold, aim?: MixAim | null): MixPlan | MixPointWhy {
-  const ready = prepare(out, inc);
+export function mixPlan(out: MixDeck, inc: MixDeck, fold: SyncFold, aim?: MixAim | null, first: MixExit = "outro", stepFrom?: MixTarget): MixPlan | MixPointWhy {
+  const ready = prepare(out, inc, first);
   if (typeof ready === "string") return ready;
-  const { og, ig, drop, now } = ready;
+  const { og, ig, incoming, now } = ready;
+  const held = heldMixAim(aim, inc.position);
+  const drop = held?.drop ?? incomingDrop(incoming, ig, inc.position);
+  if (!drop) return missingEntry(incoming, ig);
   let { targets } = ready;
   const lead = beatPosition(ig, drop.time) - beatPosition(ig, inc.position);
-  if (lead < -0.01) return "past-drop";
   const leadBeats = Math.max(0, lead) * fold;
-  if (aim && Math.abs(inc.position - aim.cue) <= AIM_HOLD_S) {
-    const aimed = targets.filter(t => Math.abs(t.time - aim.target) < 1e-3);
-    if (aimed.length) targets = [...aimed, ...targets.filter(t => !aimed.includes(t))];
+  if (stepFrom) {
+    targets = targets.filter(t => t.time > stepFrom.time + EPS)
+      .sort((a, b) => Number(a.kind === "phrase") - Number(b.kind === "phrase") || a.time - b.time);
+  } else if (held) {
+    // The aimed exit first while its press can still be made; then the others, as without an aim.
+    const aimed = targets.filter(t => sameTarget(t, held.target));
+    targets = [...aimed, ...targets.filter(t => !aimed.includes(t))];
   }
   for (const target of targets) {
     const press = beatPosition(og, target.time) - leadBeats;
@@ -171,25 +216,34 @@ export function mixPlan(out: MixDeck, inc: MixDeck, fold: SyncFold, aim?: MixAim
   return "no-target";
 }
 
-export type CuePlacement = { cue: number; target: MixTarget; leadBars: number; pressAt: number };
+export type CuePlacement = MixAim & { placed: true; leadBars: number; pressAt: number };
 /**
- * «Cue για drop»: where to put the paused deck so that play pressed exactly on a line of the playing deck (LEAD_BARS before
- * the target, so a phrase line when the target is one) lands its drop on the target. The first target that takes a lead-in,
- * the longest lead-in that keeps the cue at or after 0:00 and the press at least PREP_BEATS ahead.
+ * «Cue για drop»: the first target that leaves time to press play from the cue. The opening placement tries whole phrases;
+ * later drops use the chosen lead-in measured on the incoming grid. Pressing again from a placed cue advances the entry.
  */
-export function cueForDrop(out: MixDeck, inc: MixDeck, fold: SyncFold): CuePlacement | MixPointWhy {
-  const ready = prepare(out, inc);
+export function cueForDrop(out: MixDeck, inc: MixDeck, fold: SyncFold, aim?: MixAim | null, first: MixExit = "outro", preDropBars = DEFAULT_CUE_RULES.preDropBars): CuePlacement | MixPointWhy {
+  const ready = prepare(out, inc, first);
   if (typeof ready === "string") return ready;
-  const { og, ig, drop, targets, now } = ready;
+  const { og, ig, incoming, targets, now } = ready;
+  const entries = bassEntries(incoming, ig);
+  const held = heldMixAim(aim, inc.position);
+  const drop = held?.placed ? entries.find(point => point.time > held.drop.time + EPS)
+    : held?.drop ?? entryAhead(incoming, ig, inc.position, entries);
+  if (!drop) return held?.placed ? "past-drop" : missingEntry(incoming, ig);
   const dropBeat = beatPosition(ig, drop.time);
-  for (const target of targets) {
+  const midDrop = drop.kind === "drop" && entries[0] !== undefined && drop.time > entries[0].time + EPS;
+  const leads = midDrop ? [preDropBars] : LEAD_BARS;
+  const chosen = held && targets.find(target => sameTarget(target, held.target));
+  const ordered = chosen ? [chosen, ...targets.filter(target => target !== chosen)] : targets;
+  for (const target of ordered) {
     if (target.kind === "phrase" && beatPosition(og, target.time) - now < 4 * MIN_AHEAD_BARS - EPS) continue;
-    for (const bars of LEAD_BARS) {
-      const press = beatPosition(og, target.time) - 4 * bars;
+    for (const bars of leads) {
+      const ownBars = midDrop ? bars : bars / fold;
+      const press = beatPosition(og, target.time) - 4 * ownBars * fold;
       if (press - now < PREP_BEATS - EPS) continue;
-      const cue = timeAtBeat(ig, dropBeat - (4 * bars) / fold);
+      const cue = timeAtBeat(ig, dropBeat - 4 * ownBars);
       if (!(cue >= -EPS)) continue;
-      return { cue: Math.max(0, cue), target, leadBars: bars, pressAt: timeAtBeat(og, press) };
+      return { cue: Math.max(0, cue), drop, target, placed: true, leadBars: ownBars * fold, pressAt: timeAtBeat(og, press) };
     }
   }
   return "no-target";
@@ -217,6 +271,9 @@ export function countdown(beatsToPress: number): Countdown {
 
 /** The chip's tooltip: «Πάτα play στο Deck B στη γραμμή που δείχνει η μέτρηση: το Drop του πέφτει στο Κλείσιμο του Deck A (με Sync).» */
 export function planTitle(plan: MixPlan, out: string, inc: string): string {
-  const where = plan.target.kind === "outro" ? `στο ${TARGET_TEXT.outro} του Deck ${out}` : `σε γραμμή φράσης του Deck ${out}`;
-  return `Πάτα play στο Deck ${inc} μόλις η μέτρηση γράψει «τώρα» (βγαίνει ένα beat νωρίτερα, για τον χρόνο του χεριού· το Sync το φέρνει στο beat): ${DROP_ARTICLE[plan.drop.kind]} ${DROP_TEXT[plan.drop.kind]} του πέφτει ${where}. Με Sync στο Deck ${inc}.`;
+  const { kind } = plan.target;
+  const where = kind === "break" ? `στην αρχή του ${TARGET_TEXT.break}`
+    : kind === "outro" ? `στο ${TARGET_TEXT.outro}`
+    : kind === "phrase" ? `σε ${TARGET_TEXT.phrase}` : `${TARGET_TEXT[kind]}`;
+  return `Πάτα play στο Deck ${inc} μόλις η μέτρηση γράψει «τώρα» (βγαίνει ένα beat νωρίτερα, για τον χρόνο του χεριού· το Sync το φέρνει στο beat): ${DROP_ARTICLE[plan.drop.kind]} ${DROP_TEXT[plan.drop.kind]} του πέφτει ${where} του Deck ${out}. Με Sync στο Deck ${inc}.`;
 }

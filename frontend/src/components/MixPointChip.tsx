@@ -1,14 +1,13 @@
-// «Βοηθός σημείου μίξης» on the facts row: the paused deck's half counts down to the moment to press play so that its drop
-// lands on a phrase line of the playing deck (lib/mixPoint.ts), and «Cue για drop» puts the paused deck where a press on a
-// phrase line does that. Reads both decks through their transports, as the jump pads do; MiniPlayer has no code for it.
-import type { MouseEvent } from "react";
+// «Βοηθός σημείου μίξης» on the facts row: count down to the press that lands the incoming entry on the playing deck's exit.
+import { useReducer, type MouseEvent } from "react";
 import type { BeatGrid } from "../lib/beatGrid";
 import { cn } from "../lib/cn";
 import { useDeckClock } from "../lib/deckFacts";
 import { planSync, syncSourceOf } from "../lib/deckSync";
 import { deckTransportOf, transportOwnerOf } from "../lib/mix/deckTransport";
-import { countdown, cueForDrop, mixPlan, mixPointWhyText, planTitle, type Countdown, type MixAim, type MixDeck } from "../lib/mixPoint";
-import type { TrackStructure } from "../lib/trackStructure";
+import { countdown, cueForDrop, heldMixAim, mixExitOf, mixPlan, mixPointWhyText, planTitle, TARGET_TEXT, type Countdown, type MixAim, type MixDeck, type MixTarget } from "../lib/mixPoint";
+import { getPref, usePref } from "../lib/prefs";
+import { cueRulesFrom, type TrackStructure } from "../lib/trackStructure";
 import type { DeckId } from "../lib/player";
 import { useTrackStructureState } from "../lib/trackStructureStore";
 import { Tip } from "./ui/tooltip";
@@ -19,9 +18,10 @@ const TONE: Record<Countdown["tone"], string> = { plain: "text-cm-text", soon: "
 export type MixPointState = { count: Countdown; title: string } | { why: string };
 /** «Cue για drop»: the seek it makes, or why it cannot. */
 export type CueState = { title: string; onCue: (() => void) | null };
+type TargetState = { label: string; onStep: (() => void) | null };
 
 /** The chip itself, from what the data side worked out (rendered by tests as it is). */
-export function MixPointView({ deck, state, cue }: { deck: DeckId; state: MixPointState; cue: CueState }) {
+export function MixPointView({ deck, state, cue, target }: { deck: DeckId; state: MixPointState; cue: CueState; target?: TargetState }) {
   const press = (e: MouseEvent) => { if (!e.ctrlKey) cue.onCue?.(); };
   return (
     <span data-mix-point role="group" aria-label={`Σημείο μίξης, Deck ${deck}`} className="flex shrink-0 items-center gap-2">
@@ -38,6 +38,15 @@ export function MixPointView({ deck, state, cue }: { deck: DeckId; state: MixPoi
           <span data-mix-point-why tabIndex={0} className="shrink-0 text-xs font-medium text-cm-faint focus-visible:outline-2 focus-visible:outline-cm-cyan">
             <span className="@max-[570px]/facts:hidden">Ξεκίνα σε </span>—
           </span>
+        </Tip>
+      )}
+      {target && (
+        <Tip side="bottom" text={`${target.label} · ${target.onStep ? "Επόμενη έξοδος" : "Δεν υπάρχει επόμενη έξοδος"}`}>
+          <button type="button" data-mix-point-target aria-disabled={!target.onStep}
+            onClick={e => { if (!e.ctrlKey) target.onStep?.(); }}
+            className="max-w-[7rem] truncate text-2xs font-medium text-cm-muted hover:text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan aria-disabled:cursor-default aria-disabled:hover:text-cm-muted @max-[570px]/facts:max-w-[4rem]">
+            {target.label}
+          </button>
         </Tip>
       )}
       {cue.onCue ? (
@@ -59,8 +68,7 @@ export function MixPointView({ deck, state, cue }: { deck: DeckId; state: MixPoi
 
 const other = (deck: DeckId): DeckId => (deck === "A" ? "B" : "A");
 
-/** What the last «Cue για drop» on each deck placed it for, with the two tracks it was for: the countdown keeps to that target
- * while the deck stands on the cue (`mixPlan`'s `aim`). */
+/** Each deck's chosen entry and exit, scoped to the two tracks. */
 const aims: Partial<Record<DeckId, MixAim & { trackId: number; outTrackId: number }>> = {};
 function aimOf(deck: DeckId, trackId: number, outTrackId: number): MixAim | null {
   const aim = aims[deck];
@@ -75,28 +83,45 @@ function playingWhy(t: { onEngine: boolean; engine: { loop: unknown } | null }):
 
 type Structure = TrackStructure | null | undefined;
 
-/**
- * «Cue για drop» at the click: both decks are read again, and nothing moves unless the other deck still plays the track the
- * chip was drawn for, ready and with no transition on either deck, and this one still holds `trackId`, paused, ready and on
- * the engine. The playing deck's grid, tempo and length and the Sync fold are read afresh too. True when it seeked.
- */
-export function pressCue(deck: DeckId, trackId: number, outTrackId: number, grid: BeatGrid | null, duration: number, inStructure: Structure, outStructure: Structure): boolean {
+/** Recheck the two tracks, transports and Sync fold when either control is pressed. */
+function readMixDecks(deck: DeckId, trackId: number, outTrackId: number, grid: BeatGrid | null, duration: number, inStructure: Structure, outStructure: Structure) {
   const outId = other(deck);
   const now = deckTransportOf(deck), playing = deckTransportOf(outId);
-  if (!now || now.playing || !now.ready || !now.onEngine || now.trackId !== trackId) return false;
-  if (!playing || !playing.playing || !playing.ready || playing.trackId !== outTrackId) return false;
-  if (transportOwnerOf(deck) !== null || transportOwnerOf(outId) !== null || playingWhy(playing)) return false;
+  if (!now || now.playing || !now.ready || !now.onEngine || now.trackId !== trackId) return null;
+  if (!playing || !playing.playing || !playing.ready || playing.trackId !== outTrackId) return null;
+  if (transportOwnerOf(deck) !== null || transportOwnerOf(outId) !== null || playingWhy(playing)) return null;
   const own = syncSourceOf(deck), ref = syncSourceOf(outId);
   const sync = own && ref ? planSync(own, ref) : null;
-  if (!sync?.ok) return false;
-  const fresh = cueForDrop(
-    { grid: playing.grid, bpm: playing.bpm, position: playing.position(), duration: playing.duration, structure: outStructure },
-    { grid, bpm: now.bpm, position: now.position(), duration, structure: inStructure },
-    sync.fold,
-  );
-  if (typeof fresh === "string") return false;
-  now.seekTo(fresh.cue);
-  aims[deck] = { cue: fresh.cue, target: fresh.target.time, trackId, outTrackId };
+  if (!sync?.ok) return null;
+  const outDeck: MixDeck = { grid: playing.grid, bpm: playing.bpm, position: playing.position(), duration: playing.duration, structure: outStructure };
+  const inDeck: MixDeck = { grid, bpm: now.bpm, position: now.position(), duration, structure: inStructure };
+  return { now, outDeck, inDeck, fold: sync.fold };
+}
+
+export function pressCue(...args: Parameters<typeof readMixDecks>): boolean {
+  const [deck, trackId, outTrackId] = args;
+  const live = readMixDecks(...args);
+  if (!live) return false;
+  const { now, outDeck, inDeck, fold } = live;
+  const aim = aimOf(deck, trackId, outTrackId);
+  const bars = cueRulesFrom({ cuePreDrop: getPref("cuePreDrop") }).preDropBars;
+  const placement = cueForDrop(outDeck, inDeck, fold, aim, mixExitOf(getPref("mixExits")), bars);
+  if (typeof placement === "string") return false;
+  const { cue, drop, target, placed } = placement;
+  aims[deck] = { cue, drop, target, placed, trackId, outTrackId };
+  now.seekTo(cue);
+  return true;
+}
+
+export function pressMixTarget(from: MixTarget, ...args: Parameters<typeof readMixDecks>): boolean {
+  const [deck, trackId, outTrackId] = args;
+  const live = readMixDecks(...args);
+  if (!live) return false;
+  const { outDeck, inDeck, fold } = live;
+  const aim = heldMixAim(aimOf(deck, trackId, outTrackId), inDeck.position);
+  const next = mixPlan(outDeck, inDeck, fold, aim, mixExitOf(getPref("mixExits")), from);
+  if (typeof next === "string") return false;
+  aims[deck] = { cue: aim?.cue ?? inDeck.position, target: next.target, drop: next.drop, placed: aim?.placed, trackId, outTrackId };
   return true;
 }
 
@@ -107,6 +132,9 @@ export function pressCue(deck: DeckId, trackId: number, outTrackId: number, grid
 export function MixPointChip({ deck, trackId, time, duration, grid }: { deck: DeckId; trackId: number; time: number; duration: number; grid: BeatGrid | null }) {
   const outId = other(deck);
   useDeckClock(outId);
+  const first = mixExitOf(usePref("mixExits")[0]);
+  const [cuePreDrop] = usePref("cuePreDrop");
+  const [, redraw] = useReducer((version: number) => version + 1, 0);
   const outT = deckTransportOf(outId), inT = deckTransportOf(deck);
   const outStructure = useTrackStructureState(outT?.trackId ?? null);
   const inStructure = useTrackStructureState(trackId);
@@ -126,17 +154,25 @@ export function MixPointChip({ deck, trackId, time, duration, grid }: { deck: De
   const sync = own && ref && inT.onEngine ? planSync(own, ref) : null;
   if (!sync?.ok) return <MixPointView deck={deck} state={{ why: why("sync") }} cue={{ title: why("sync"), onCue: null }} />;
 
-  const plan = mixPlan(outDeck, inDeck, sync.fold, aimOf(deck, trackId, outTrackId));
+  const aim = heldMixAim(aimOf(deck, trackId, outTrackId), time);
+  const plan = mixPlan(outDeck, inDeck, sync.fold, aim, first);
   if (plan === "loading") return null;
   const state: MixPointState = typeof plan === "string" ? { why: why(plan) } : { count: countdown(plan.beatsToPress), title: planTitle(plan, outId, deck) };
-  const placement = cueForDrop(outDeck, inDeck, sync.fold);
+  const args = [deck, trackId, outTrackId, grid, duration, inStructure, outStructure] as const;
+  const target = typeof plan !== "string" ? plan.target : plan === "no-target" ? aim?.target : undefined;
+  const next = target && mixPlan(outDeck, inDeck, sync.fold, aim, first, target);
+  const targetState = target && {
+    label: TARGET_TEXT[target.kind],
+    onStep: typeof next === "object" ? () => { if (pressMixTarget(target, ...args)) redraw(); } : null,
+  };
+  const placement = cueForDrop(outDeck, inDeck, sync.fold, aim, first, cueRulesFrom({ cuePreDrop }).preDropBars);
   const cue: CueState = typeof placement === "string"
     ? { title: why(placement), onCue: null }
     : {
       title: placement.leadBars > 0
-        ? `Cue για drop: ${placement.leadBars} bars πριν το drop, ώστε το play σε γραμμή φράσης να το φέρει στη θέση του`
-        : "Cue για drop: πάνω στο drop, για play ακριβώς στη γραμμή-στόχο",
-      onCue: () => { pressCue(deck, trackId, outTrackId, grid, duration, inStructure, outStructure); },
+        ? `Cue για drop · ${placement.leadBars / sync.fold} bars πριν από το σημείο εισόδου`
+        : "Cue για drop · πάνω στο σημείο εισόδου",
+      onCue: () => { if (pressCue(...args)) redraw(); },
     };
-  return <MixPointView deck={deck} state={state} cue={cue} />;
+  return <MixPointView deck={deck} state={state} cue={cue} target={targetState} />;
 }

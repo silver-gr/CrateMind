@@ -15,6 +15,7 @@ import type { TableFontSize, TableRowSize } from "./tableLook";
 import { normalizeRecordingFormat, type RecordingFormatPref } from "./recordingCore";
 import type { LibrarySplitPart } from "./librarySplit";
 import type { IntroLeadEntry } from "./transitions/introLead";
+import type { MixExit } from "./mixPoint";
 
 export type LibraryProfile = "dj" | "therapy";
 /** One deck's saved effect: preset id, amount 0..1, and BEATS indexes by preset id (non-default entries only). */
@@ -103,6 +104,7 @@ export interface Prefs {
   pitchRange: StartPitchRange; // «Εύρος pitch fader»: the span of a deck nobody has touched since the start (lib/mixer.ts setStartPitchRange)
   loadStartPoint: LoadStartPoint; // «Σημείο εκκίνησης στη φόρτωση»: where a loaded track starts (lib/loadSettings.ts loadStartSeconds)
   mixPointHelper: boolean; // «Βοηθός σημείου μίξης»: the paused deck's half of the facts row counts down to the press that lands its drop on a phrase line of the playing deck (lib/mixPoint.ts)
+  mixExits: MixExit; // «Έξοδος του deck που παίζει»: the exit «Βοηθός σημείου μίξης» tries first (lib/mixPoint.ts mixExitOf; anything else stored reads as "break")
   resetOnLoad: boolean; // «Μηδενισμός EQ, FILTER και FX στη φόρτωση»: a load sets the deck's HIGH, MID, LOW and FILTER to neutral and its FX off (lib/loadSettings.ts)
   nowPlaying: boolean; // Settings › «Σύστημα» › «Now playing για streams»: the heard track goes to now-playing.txt/.json in the export folder (lib/useNowPlaying.ts)
   setClocks: SetClockPlan[]; // Set Builder «Ρολόι βραδιάς»: per set, its start time, slot end and mix overlap, newest first (lib/setClock.ts sanitises it)
@@ -226,6 +228,7 @@ export const DEFAULT_PREFS: Prefs = {
   visualsMilkdropName: false,
   purePlay: false,
   mixPointHelper: false,
+  mixExits: "break",
   waveformSections: true,
   waveformPlayhead: "center",
   overviewColor: "sections",

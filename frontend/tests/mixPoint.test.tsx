@@ -8,13 +8,14 @@ mock.module("../src/lib/audio/masterTap.worker.ts?worker&url", () => ({ default:
 (globalThis as { __MAXIMIZER__?: boolean }).__MAXIMIZER__ = true;
 mock.module("virtual:maximizer-engine", () => ({ loadMaximizer: async () => new ArrayBuffer(8), createMaximizer: () => { throw new Error("not stubbed"); } }));
 const { DeckFacts } = await import("../src/components/DeckFacts");
-const { MixPointView, pressCue } = await import("../src/components/MixPointChip");
+const { MixPointView, pressCue, pressMixTarget } = await import("../src/components/MixPointChip");
+const { MixExitsSetting } = await import("../src/components/MixExitsSetting");
 import { api } from "../src/lib/api";
 import { buildBeatGrid, beatPosition, type BeatGrid } from "../src/lib/beatGrid";
 import { planSync, registerSyncSource } from "../src/lib/deckSync";
 import { NEUTRAL_FX } from "../src/lib/mixer";
 import { registerDeckTransport, setTransportOwner, type DeckTransport } from "../src/lib/mix/deckTransport";
-import { countdown, cueForDrop, incomingDrop, mixPlan, mixPointWhyText, outgoingTargets, planTitle, type MixDeck, type MixPlan } from "../src/lib/mixPoint";
+import { countdown, cueForDrop, incomingDrop, mixExitOf, mixPlan, mixPointWhyText, outgoingTargets, planTitle, type MixDeck, type MixPlan } from "../src/lib/mixPoint";
 import { DEFAULT_PREFS, setPref } from "../src/lib/prefs";
 import { forgetStructures, peekTrackStructure } from "../src/lib/trackStructureStore";
 import { getDeckClocks, publishDeckClock } from "../src/lib/deckFacts";
@@ -28,12 +29,12 @@ const section = (bar: number, startBar: number, bars: number, bass: boolean, kin
   ({ start_s: startBar * bar, beats: bars * 4, bass, level: bass ? 0.8 : 0.3, ...(kind ? { kind } : {}) });
 const phrases = (bar: number, from: number, to: number) => Array.from({ length: Math.floor((to - from) / 8) + 1 }, (_, i) => (from + 8 * i) * bar);
 
-// The playing track: 150 BPM (a bar is 1.6 s) from 0:00. Intro 16 bars, main 32, break 16, main 32, closing 16: ends at bar 112.
+// The playing track: 150 BPM (a bar is 1.6 s). Only a short pause in the bass, so its lone structural exit is the closing part.
 const OUT_BAR = 1.6;
 const outGrid = steady(150);
 const outStructure: TrackStructure = {
   track_id: 1, version: 4, quality: 0.9,
-  sections: [section(OUT_BAR, 0, 16, false), section(OUT_BAR, 16, 32, true), section(OUT_BAR, 48, 16, false), section(OUT_BAR, 64, 32, true), section(OUT_BAR, 96, 16, false)],
+  sections: [section(OUT_BAR, 0, 16, false), section(OUT_BAR, 16, 46, true), section(OUT_BAR, 62, 2, false), section(OUT_BAR, 64, 32, true), section(OUT_BAR, 96, 16, false)],
   anchors: [16 * OUT_BAR, 64 * OUT_BAR], phrases: phrases(OUT_BAR, 0, 104),
 };
 const out = (bar: number, over: Partial<MixDeck> = {}): MixDeck => ({ grid: outGrid, bpm: 150, position: bar * OUT_BAR, duration: 112 * OUT_BAR, structure: outStructure, ...over });
@@ -52,6 +53,28 @@ const inc = (position = IN_ANCHOR, over: Partial<MixDeck> = {}): MixDeck => ({ g
 // The same playing track with no closing part: its last main section runs to the end.
 const noOutro: TrackStructure = { ...outStructure, sections: [...outStructure.sections.slice(0, 3), section(OUT_BAR, 64, 48, true)] };
 
+const midStructure: TrackStructure = {
+  ...outStructure,
+  sections: [
+    section(OUT_BAR, 0, 16, false), section(OUT_BAR, 16, 24, true), section(OUT_BAR, 40, 8, false),
+    section(OUT_BAR, 48, 40, true), section(OUT_BAR, 88, 2, false), section(OUT_BAR, 90, 14, true),
+    section(OUT_BAR, 104, 8, false), section(OUT_BAR, 112, 32, true), section(OUT_BAR, 144, 16, false),
+  ],
+  anchors: [16, 48, 90, 112].map(bar => bar * OUT_BAR),
+  phrases: [48, 72, 96, 120, 136, 152].map(bar => bar * OUT_BAR),
+};
+const midOut = (bar: number) => out(bar, { structure: midStructure, duration: 160 * OUT_BAR });
+const closeEntries = {
+  ...inStructure,
+  sections: [
+    { ...section(IN_BAR, 0, 8, false), start_s: at(0) },
+    { ...section(IN_BAR, 8, 4, true), start_s: at(8) },
+    { ...section(IN_BAR, 12, 4, true, "buildup"), start_s: at(12) },
+    { ...section(IN_BAR, 16, 64, true), start_s: at(16) },
+  ],
+  anchors: [at(8), at(16)], phrases: [],
+};
+
 const plan = (p: ReturnType<typeof mixPlan>): MixPlan => { if (typeof p === "string") throw new Error(`no plan: ${p}`); return p; };
 
 describe("the incoming deck's drop and the playing deck's lines", () => {
@@ -68,11 +91,47 @@ describe("the incoming deck's drop and the playing deck's lines", () => {
   });
   test("the closing part comes first, then the phrase lines from a beat behind the playhead, all before the end", () => {
     const targets = outgoingTargets(outStructure, outGrid, 50 * OUT_BAR, 112 * OUT_BAR);
+    expect(targets).toEqual(outgoingTargets(outStructure, outGrid, 50 * OUT_BAR, 112 * OUT_BAR, "outro"));
     expect(targets[0]).toEqual({ time: 96 * OUT_BAR, kind: "outro" });
     expect(targets.slice(1).map(t => Math.round(t.time / OUT_BAR))).toEqual([56, 64, 72, 80, 88, 96, 104]);
     // A line a quarter bar behind is kept (its «τώρα» beat), one a bar and a half behind is not.
     expect(outgoingTargets(outStructure, outGrid, 56.25 * OUT_BAR, 112 * OUT_BAR).map(t => Math.round(t.time / OUT_BAR))).toContain(56);
     expect(outgoingTargets(outStructure, outGrid, 57.5 * OUT_BAR, 112 * OUT_BAR).map(t => Math.round(t.time / OUT_BAR))).not.toContain(56);
+  });
+  test("the first bass and real drops are entries from the current position, including inside the lead-in", () => {
+    const entry = (bar: number) => incomingDrop(midStructure, outGrid, bar * OUT_BAR);
+    expect(entry(0)).toEqual({ time: 16 * OUT_BAR, kind: "bass" });
+    expect(entry(25)).toEqual({ time: 48 * OUT_BAR, kind: "drop" });
+    expect(entry(44)).toEqual({ time: 48 * OUT_BAR, kind: "drop" });
+    expect(entry(48.25)).toEqual({ time: 48 * OUT_BAR, kind: "drop" });
+    expect(entry(48.5)).toEqual({ time: 112 * OUT_BAR, kind: "drop" });
+    // The short-stop return at bar 90 is passed over even though it has an anchor.
+    expect(entry(89)).toEqual({ time: 112 * OUT_BAR, kind: "drop" });
+    expect(entry(113)).toEqual({ time: 120 * OUT_BAR, kind: "phrase" });
+    expect(entry(153)).toBeNull();
+  });
+  test("falling back takes the first anchor ahead before looking at phrase lines", () => {
+    const fallbacks = { ...midStructure, anchors: [...midStructure.anchors, 136 * OUT_BAR] };
+    expect(incomingDrop(fallbacks, outGrid, 113 * OUT_BAR)).toEqual({ time: 136 * OUT_BAR, kind: "bass" });
+    expect(incomingDrop(fallbacks, outGrid, 137 * OUT_BAR)).toEqual({ time: 152 * OUT_BAR, kind: "phrase" });
+    const empty = { ...inStructure, sections: [], anchors: [], phrases: [] };
+    expect(mixPlan(out(50), inc(at(3), { structure: empty }), 1)).toBe("no-drop");
+  });
+  test("each preferred exit comes first, then other exits in order and the phrase fallback", () => {
+    const exits = [[40, "break"], [64, "drop16"], [80, "drop32"], [104, "break"], [128, "drop16"], [144, "outro"]] as const;
+    for (const first of ["break", "drop16", "drop32", "outro"] as const) {
+      const { position, duration } = midOut(36);
+      const targets = outgoingTargets(midStructure, outGrid, position, duration, first);
+      expect(targets.map(t => [Math.round(t.time / OUT_BAR), t.kind])).toEqual([
+        ...exits.filter(([, kind]) => kind === first), ...exits.filter(([, kind]) => kind !== first),
+        ...[48, 72, 96, 120, 136, 152].map(bar => [bar, "phrase"]),
+      ]);
+      expect(plan(mixPlan(midOut(36), inc(at(40)), 1, null, first)).target.kind).toBe(first);
+    }
+    expect(plan(mixPlan(midOut(81), inc(at(40)), 1, null, "drop32")).target).toEqual({ time: 104 * OUT_BAR, kind: "break" });
+    expect(plan(mixPlan(midOut(146), inc(at(40)), 1, null, "drop32")).target).toEqual({ time: 152 * OUT_BAR, kind: "phrase" });
+    expect(outgoingTargets(midStructure, outGrid, 40.25 * OUT_BAR, 64 * OUT_BAR, "drop16")
+      .map(t => t.kind)).toEqual(["break", "phrase"]);
   });
   test("a drop with a pickup before bar 1 keeps its own beat, and never snaps before 0:00", () => {
     const pickup = steady(150, 1.4);   // a beat is 0.4 s, bar 1 at 1.4 s; the bass comes in at 0.2 s, three beats before it
@@ -200,8 +259,9 @@ describe("nothing to count, and why", () => {
     expect(mixPlan(out(50, { structure: undefined }), inc(), 1)).toBe("loading");
   });
   test("a paused deck already past its drop", () => {
-    expect(mixPlan(out(50), inc(at(44)), 1)).toBe("past-drop");
-    expect(mixPointWhyText("past-drop", "A", "B")).toContain("Cue για drop");
+    expect(plan(mixPlan(out(50), inc(at(44)), 1)).drop).toEqual({ time: at(48), kind: "phrase" });
+    expect(mixPlan(out(50), inc(at(49)), 1)).toBe("past-drop");
+    expect(mixPointWhyText("past-drop", "A", "B")).toContain("Δεν υπάρχει επόμενο σημείο εισόδου");
   });
   test("every reason has Greek words naming the decks", () => {
     for (const why of ["grid-out", "grid-in", "structure-out", "structure-in", "loading", "sync", "out-fallback", "loop", "transition", "no-drop", "past-drop", "no-target"] as const) {
@@ -225,10 +285,10 @@ describe("«Cue για drop»", () => {
     expect(p.pressAt).toBeCloseTo(64 * OUT_BAR);
     expect(outStructure.phrases.some(line => Math.abs(line - p.pressAt) < 1e-6)).toBe(true);
   });
-  test("a short intro takes a shorter lead-in, a deck past its drop goes back before it", () => {
+  test("a short intro takes a shorter lead-in, and a deck after its last point has no placement", () => {
     const short = { ...inStructure, sections: [{ ...section(IN_BAR, 0, 20, false), start_s: IN_ANCHOR }, { ...section(IN_BAR, 20, 64, true), start_s: at(20) }] };
     expect(cueForDrop(out(50), inc(IN_ANCHOR, { structure: short }), 1)).toMatchObject({ leadBars: 16 });
-    expect(cueForDrop(out(50), inc(at(44)), 1)).toMatchObject({ leadBars: 32 });
+    expect(cueForDrop(out(50), inc(at(49)), 1)).toBe("past-drop");
   });
   test("near the closing part it leaves at least a bar before the press, then shortens the lead-in", () => {
     // At bar 63 the press for 32 bars (bar 64) is a bar away: kept. At bar 63.5 it is not; 16 bars (press at 80) is.
@@ -247,13 +307,50 @@ describe("«Cue για drop»", () => {
     if (typeof cue === "string") throw new Error(cue);
     const free = plan(mixPlan(out(72, { structure: noOutro }), inc(cue.cue), 1));
     expect(countdown(free.beatsToPress).count).toBe("τώρα");
-    const aim = { cue: cue.cue, target: cue.target.time };
+    const aim = cue;
     const kept = plan(mixPlan(out(72, { structure: noOutro }), inc(cue.cue), 1, aim));
     expect(kept.target.time).toBeCloseTo(88 * OUT_BAR);
     expect(kept.pressAt).toBeCloseTo(cue.pressAt);
     expect(countdown(kept.beatsToPress)).toMatchObject({ count: "8", unit: "bars" });
     // Moved off the cue, the aim no longer holds.
     expect(plan(mixPlan(out(72, { structure: noOutro }), inc(cue.cue + 0.4), 1, aim)).target.time).toBeCloseTo(80 * OUT_BAR);
+    // Once its press has passed, the aimed line gives way to the next one that can still be reached, as before an aim.
+    expect(plan(mixPlan(out(81, { structure: noOutro }), inc(cue.cue), 1, aim)).target.time).toBeCloseTo(96 * OUT_BAR);
+  });
+  test("the aim keeps the chosen drop even if an earlier bass entry lies between the cue and that drop", () => {
+    const incoming = inc(IN_ANCHOR, { structure: closeEntries });
+    const first = cueForDrop(out(50), incoming, 1);
+    if (typeof first === "string") throw new Error(first);
+    expect(first.drop).toEqual({ time: at(8), kind: "bass" });
+    const second = cueForDrop(out(50), { ...incoming, position: first.cue }, 1, first, "outro", 16);
+    if (typeof second === "string") throw new Error(second);
+    expect(second.drop).toEqual({ time: at(16), kind: "drop" });
+    expect(second.cue).toBeCloseTo(IN_ANCHOR);
+    expect(second.pressAt).toBeCloseTo(80 * OUT_BAR);
+    expect(plan(mixPlan(out(50), incoming, 1, second)).drop).toEqual(second.drop);
+    expect(plan(mixPlan(out(50), incoming, 1)).drop).toEqual(first.drop);
+    expect(cueForDrop(out(50), incoming, 1, second)).toBe("past-drop");
+  });
+  test("a later drop uses the selected number of bars on its own grid across a Sync fold", () => {
+    const incoming = inc(at(12), { structure: closeEntries });
+    const cue = cueForDrop(out(50), incoming, 2);
+    if (typeof cue === "string") throw new Error(cue);
+    expect(cue.drop.time).toBeCloseTo(at(16));
+    expect(cue.cue).toBeCloseTo(at(8));
+    expect(cue.pressAt).toBeCloseTo(80 * OUT_BAR);
+    const shorter = cueForDrop(out(50), incoming, 2, null, "outro", 4);
+    if (typeof shorter === "string") throw new Error(shorter);
+    expect(shorter.cue).toBeCloseTo(at(12));
+    expect(shorter.pressAt).toBeCloseTo(88 * OUT_BAR);
+  });
+  test("placing the cue after a target step keeps the selected exit when the press still fits", () => {
+    const paused = inc(at(40));
+    const playing = midOut(36);
+    const original = plan(mixPlan(playing, paused, 1, null, "break"));
+    const stepped = plan(mixPlan(playing, paused, 1, null, "break", original.target));
+    const aim = { cue: paused.position, drop: stepped.drop, target: stepped.target };
+    expect(stepped.target.kind).toBe("drop16");
+    expect(cueForDrop(playing, paused, 1, aim, "break")).toMatchObject({ drop: stepped.drop, target: stepped.target });
   });
 });
 
@@ -277,6 +374,9 @@ describe("the countdown's words", () => {
     const base = plan(mixPlan(out(50), inc(), 1));
     expect(planTitle({ ...base, drop: { ...base.drop, kind: "phrase" } }, "A", "B")).toContain("η Πρώτη φράση του πέφτει");
     expect(planTitle({ ...base, drop: { ...base.drop, kind: "bass" } }, "A", "B")).toContain("το Πρώτο μπάσο του πέφτει");
+    for (const [kind, where] of [["break", "στην αρχή του Break"], ["drop16", "16 bars μέσα στο Drop"], ["drop32", "32 bars μέσα στο Drop"], ["phrase", "σε γραμμή φράσης"]] as const) {
+      expect(planTitle({ ...base, target: { ...base.target, kind } }, "A", "B")).toContain(`πέφτει ${where} του Deck A`);
+    }
   });
   test("a Control-click on «Cue για drop» never seeks (it is the deck menu's)", () => {
     let pressed = 0;
@@ -314,20 +414,29 @@ const transport = (id: number, grid: BeatGrid, position: number, playing: boolea
   play: () => {}, pause: () => {}, seekTo: () => {}, ...over,
 });
 const undo: (() => void)[] = [];
-afterEach(() => { undo.splice(0).forEach(fn => fn()); forgetStructures([901, 902]); publishDeckClock("A", null); publishDeckClock("B", null); setPref("mixPointHelper", DEFAULT_PREFS.mixPointHelper); setTransportOwner("A", null); setTransportOwner("B", null); });
+afterEach(() => {
+  undo.splice(0).forEach(fn => fn());
+  forgetStructures([901, 902, 903, 904, 905, 906]);
+  publishDeckClock("A", null); publishDeckClock("B", null);
+  setPref("mixPointHelper", DEFAULT_PREFS.mixPointHelper);
+  setPref("mixExits", DEFAULT_PREFS.mixExits);
+  setPref("cuePreDrop", DEFAULT_PREFS.cuePreDrop);
+  setTransportOwner("A", null); setTransportOwner("B", null);
+});
 const facts = (deck: "A" | "B", t: Track, time: number, grid: BeatGrid, duration: number) => renderToString(
   <DeckFacts deck={deck} track={t} time={time} duration={duration} tempo={150} pitch="0.0%" grid={grid} loop={{ beats: 4, on: false }} keyFormat="camelot" />,
 );
 
-async function liveDecks(a: Partial<DeckTransport> = {}, b: Partial<DeckTransport> = {}, playingStructure: TrackStructure = outStructure) {
+async function liveDecks(a: Partial<DeckTransport> = {}, b: Partial<DeckTransport> = {}, playingStructure: TrackStructure = outStructure, pausedStructure: TrackStructure = inStructure) {
   undo.push(registerDeckTransport("A", () => transport(901, outGrid, 50 * OUT_BAR, true, 112 * OUT_BAR, a)));
   undo.push(registerDeckTransport("B", () => transport(902, inGrid, IN_ANCHOR, false, at(120), b)));
   undo.push(registerSyncSource("A", () => ({ bpm: 150, engine: true, fx: NEUTRAL_FX })));
   undo.push(registerSyncSource("B", () => ({ bpm: 150, engine: true, fx: NEUTRAL_FX })));
   const original = api.getTrackStructure;
-  (api as { getTrackStructure: typeof api.getTrackStructure }).getTrackStructure = async (id: number) => ({ ...(id === 901 ? playingStructure : inStructure), track_id: id });
+  const outId = a.trackId ?? 901;
+  (api as { getTrackStructure: typeof api.getTrackStructure }).getTrackStructure = async (id: number) => ({ ...(id === outId ? playingStructure : pausedStructure), track_id: id });
   undo.push(() => { (api as { getTrackStructure: typeof api.getTrackStructure }).getTrackStructure = original; });
-  peekTrackStructure(901); peekTrackStructure(902);
+  peekTrackStructure(outId); peekTrackStructure(b.trackId ?? 902);
   await new Promise(resolve => setTimeout(resolve, 0));
 }
 
@@ -417,11 +526,78 @@ describe("the facts row", () => {
     expect(after).toMatch(/>8<\/span>/);
     expect(after).not.toMatch(/>τώρα<\/span>/);
   });
+  test("a second «Cue για drop» advances the entry and the chip explains when no further entry exists", async () => {
+    let position = IN_ANCHOR;
+    const seeks: number[] = [];
+    await liveDecks({ trackId: 903 }, {
+      trackId: 904, position: () => position, seekTo: time => { position = time; seeks.push(time); },
+    }, outStructure, closeEntries);
+    setPref("mixPointHelper", true);
+    setPref("cuePreDrop", "16");
+    const press = () => pressCue("B", 904, 903, inGrid, at(120), closeEntries, outStructure);
+    expect(press()).toBe(true);
+    expect(facts("B", track(904), position, inGrid, at(120))).toMatch(/>38<\/span>/);
+    expect(press()).toBe(true);
+    expect(seeks).toEqual([IN_ANCHOR, IN_ANCHOR]);
+    const after = facts("B", track(904), position, inGrid, at(120));
+    expect(after).toMatch(/>30<\/span>/);
+    expect(after).toContain("Δεν υπάρχει επόμενο σημείο εισόδου για το Deck B");
+    expect(press()).toBe(false);
+    expect(seeks).toHaveLength(2);
+  });
+  test("target steps count to later exits before phrases, keep the choice and never seek", async () => {
+    let playingBar = 36;
+    const seeks: number[] = [];
+    await liveDecks({ trackId: 905, position: () => playingBar * OUT_BAR, duration: 160 * OUT_BAR }, {
+      trackId: 906, position: () => at(40), seekTo: time => seeks.push(time),
+    }, midStructure);
+    setPref("mixPointHelper", true);
+    const show = () => facts("B", track(906), at(40), inGrid, at(120));
+    const click = (bar: number, kind: Parameters<typeof pressMixTarget>[0]["kind"]) =>
+      pressMixTarget({ time: bar * OUT_BAR, kind }, "B", 906, 905, inGrid, at(120), inStructure, midStructure);
+    expect(show()).toMatch(/>Break<\/button>/);
+    setPref("mixExits", "drop16");
+    expect(show()).toMatch(/>16 bars μέσα στο Drop<\/button>/);
+    setPref("mixExits", "break");
+    expect(click(40, "break")).toBe(true);
+    expect(show()).toMatch(/>16 bars μέσα στο Drop<\/button>/);
+    playingBar = 37;
+    expect(show()).toMatch(/>27<\/span>/);
+    for (const [bar, kind, label] of [
+      [64, "drop16", "32 bars μέσα στο Drop"], [80, "drop32", "Break"],
+      [104, "break", "16 bars μέσα στο Drop"], [128, "drop16", "Κλείσιμο"], [144, "outro", "γραμμή φράσης"],
+    ] as const) {
+      expect(click(bar, kind)).toBe(true);
+      expect(show()).toContain(`>${label}</button>`);
+    }
+    expect(show()).toContain("Δεν υπάρχει επόμενη έξοδος");
+    expect(click(152, "phrase")).toBe(false);
+    expect(seeks).toEqual([]);
+  });
   test("on, with no deck playing: nothing", () => {
     setPref("mixPointHelper", true);
     undo.push(registerDeckTransport("A", () => transport(901, outGrid, 50 * OUT_BAR, false, 112 * OUT_BAR)));
     undo.push(registerDeckTransport("B", () => transport(902, inGrid, IN_ANCHOR, false, at(120))));
     expect(facts("B", track(902), IN_ANCHOR, inGrid, at(120))).not.toContain('data-mix-point="');
+  });
+});
+
+describe("the preferred exit setting", () => {
+  test("Break is selected by default and the choices follow the helper switch", () => {
+    expect(DEFAULT_PREFS.mixExits).toBe("break");
+    const off = renderToString(<MixExitsSetting />);
+    expect(off).toContain('aria-label="Έξοδος του deck που παίζει"');
+    expect(off).toContain("Ένα κλικ στον στόχο του chip περνά στην επόμενη έξοδο.");
+    expect(off.match(/ disabled=""/g)).toHaveLength(4);
+    expect(off).toMatch(/aria-pressed="true"[^>]*>Break<\/button>/);
+    setPref("mixPointHelper", true);
+    setPref("mixExits", "drop32");
+    const on = renderToString(<MixExitsSetting />);
+    expect(on).not.toContain(' disabled=""');
+    expect(on).toMatch(/aria-pressed="true"[^>]*>32 bars στο Drop<\/button>/);
+    expect(on).toContain("16 bars στο Drop");
+    expect(on).toContain("Κλείσιμο");
+    expect(["break", "drop16", "drop32", "outro", "unknown", null].map(mixExitOf)).toEqual(["break", "drop16", "drop32", "outro", "break", "break"]);
   });
 });
 

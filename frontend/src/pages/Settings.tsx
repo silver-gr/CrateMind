@@ -69,6 +69,7 @@ import { getPref, setPref, usePref } from "../lib/prefs";
 import { RECORDING_FORMAT_HELP, RECORDING_FORMAT_OPTIONS } from "../lib/recordingCore";
 import { setCrossfaderCurve, setStartPitchRange } from "../lib/mixer";
 import { FilterFxSettings } from "../components/FilterFxSettings";
+import { MixExitsSetting } from "../components/MixExitsSetting";
 import { setPurePlay } from "../lib/audio/stretchDeck";
 import { PURE_PLAY_HELP, PURE_PLAY_LABEL, PURE_PLAY_LATER } from "../lib/purePlayText";
 import { PHRASE_METER_HELP, PHRASE_METER_LABEL } from "../lib/phraseMeter";
@@ -652,10 +653,11 @@ export default function Settings() {
               </SettingRow>
               <SettingToggle
                 label="Βοηθός σημείου μίξης"
-                help="Με δύο decks, όσο το ένα παίζει και το άλλο έχει φορτωμένο track σε παύση: στη γραμμή κάτω από τις κυματομορφές, το deck σε παύση μετρά «Ξεκίνα σε 16 bars» μέχρι τη στιγμή που πρέπει να πατήσεις play, ώστε το πρώτο του drop να πέσει στο κλείσιμο του άλλου track ή στην επόμενη γραμμή φράσης του που προλαβαίνει. Πορτοκαλί στα τελευταία 4 bars, κυανό στο bar του play· το «Ξεκίνα τώρα» βγαίνει ένα beat νωρίτερα, οπότε πάτα play μόλις το δεις. Το «Cue για drop» βάζει το deck σε σημείο όπου ένα play πάνω σε γραμμή φράσης φέρνει το drop στη θέση του. Μετρά με το Sync: πάτα Sync στο deck που μπαίνει. Χρειάζεται beatgrid που εμπιστεύεται το Sync και σίγουρη δομή και στα δύο tracks."
+                help="Με δύο decks, όσο το ένα παίζει και το άλλο έχει φορτωμένο track σε παύση: στη γραμμή κάτω από τις κυματομορφές, το deck σε παύση μετρά «Ξεκίνα σε 16 bars» μέχρι τη στιγμή που πρέπει να πατήσεις play, ώστε το επόμενο drop του (ή το πρώτο του μπάσο) να πέσει στην έξοδο του άλλου track που διαλέγεις παρακάτω, ή στην επόμενη γραμμή φράσης του που προλαβαίνει. Δουλεύει και στη μέση του track: από εκεί που στέκεται το deck σε παύση, μετρά για το επόμενο drop. Πορτοκαλί στα τελευταία 4 bars, κυανό στο bar του play· το «Ξεκίνα τώρα» βγαίνει ένα beat νωρίτερα, οπότε πάτα play μόλις το δεις. Το «Cue για drop» βάζει το deck σε σημείο όπου ένα play πάνω σε γραμμή φράσης φέρνει το drop στη θέση του (στη μέση του track, όσα bars πριν το drop λέει το «Cue πριν το drop»)· πατημένο ξανά, περνά στο επόμενο drop. Μετρά με το Sync: πάτα Sync στο deck που μπαίνει. Χρειάζεται beatgrid που εμπιστεύεται το Sync και σίγουρη δομή και στα δύο tracks."
                 checked={mixPointHelper}
                 onCheckedChange={setMixPointHelper}
               />
+              <MixExitsSetting />
               <FactsPartSetting />
               <SettingToggle label={PHRASE_METER_LABEL} help={PHRASE_METER_HELP} checked={phraseMeter} onCheckedChange={setPhraseMeter} />
               <SettingToggle
