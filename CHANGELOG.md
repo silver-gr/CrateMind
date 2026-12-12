@@ -19,6 +19,8 @@ CrateMind was at 0.x while the desktop app was a preview; from 1.0 on, `docs/COM
 
 ### Changed
 
+- **Pads 6 and 7 follow the deck** — with «Σημεία μίξης», pad 6 now shows the next break ahead of where the deck stands or plays, and pad 7 the point before the next drop, so mid-track mixing has its cues too. If either pad already holds a cue, the moving point shows on the first free pad from 1 to 4. Settings › Decks › «Προτάσεις στα pads 6-7» › «Το μεγαλύτερο break» keeps the pads as they were.
+- **«Βοηθός σημείου μίξης» in the middle of a track** — it counts down for the next drop ahead of the paused deck, not only its first, and aims it at the playing track's next break, 16 or 32 bars into its drop, or its closing part (Settings › Decks › «Mixer» › «Έξοδος του deck που παίζει»; «Break» by default). Click the target's name to step to the next exit; press «Cue για drop» again for the next drop.
 - **«Drop» only where the music drops** — the bass coming back is named «Drop» only after a build-up or after 8 bars or more without bass; after a shorter pause it reads «Groove». The deck menu's «Στο τέλος του μέρους» › «Επόμενο drop» aims at the next real drop. Settings › Decks › «Cues και βαθμολογία» › «Drop μετά από παύση μπάσου» lowers the pause to 4 bars. Checked against djay Pro 6's sections on 57 tracks: 65% of the drops CrateMind names are drops there too, up from 53%.
 - **A friendlier Mac installer window** — the DMG opens on a window with the CrateMind wordmark, «Σύρε το CrateMind στον φάκελο Applications» and an arrow from the app to the Applications folder, and the disk carries the app's icon.
 - **The quit question shows CrateMind's icon** — on the Mac, «Ένα deck παίζει. Κλείσιμο του CrateMind;» (and the question before «Εγκατάσταση τώρα») shows the app's icon in place of the yellow warning sign.
@@ -28,6 +30,7 @@ CrateMind was at 0.x while the desktop app was a preview; from 1.0 on, `docs/COM
 
 ### Fixed
 
+- **«Αναπαραγωγή ως μίξη» is back beside «Αρχεία»** — the set split's round play button had disappeared whenever no mix was running.
 - **The first deck keeps its Sync without a controller** — a track loaded while one deck was open had no Sync, loop, key lock or pitch once the second deck opened, until it was loaded again. A paused Deck A now moves to the full engine by itself, at the place where it stood. One that is playing is left alone: load it again when it stops.
 - **A music-folder change no longer ends a recording** — adding, mapping or switching a music folder in Settings › «Συλλογή» restarts CrateMind's service, and it did so in the middle of a set recording: the file was closed there and the decks stopped. It is now refused with the reason while a set records, a YouTube video is made, a set or your music is being copied, or MilkDrop presets download, and the decks play on. The same goes for applying a library from another device («Μεταφορά πλήρους συλλογής»).
 
