@@ -92,9 +92,15 @@ describe("the Library's wiring", () => {
     expect(library).toContain('<div ref={actionBox} className="flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2">');
     expect(library).toMatch(/useEffect\(\(\) => \{\s*if \(splitPref && !tagShown\) focusBrowseList\(splitShown && inView \? "library-set" : "library"\);\s*\}, \[splitPref, splitShown, inView, tagShown\]\);/);
   });
-  test("only the «Ετικέτες» drawer moves to the part's edge", () => {
-    expect(library).toContain("right={tagsRight}");
-    expect(library.match(/right=\{/g)?.length).toBe(1);
+  test("every drawer opens at the part's edge, as «Ετικέτες» does (the owner, 2026-12-12)", () => {
+    // Tags, «Προτάσεις», «Παρόμοιος ήχος» and the two part drawers (one mapped element).
+    expect(library.match(/right=\{drawerRight\}/g)?.length).toBe(4);
+    expect(library.match(/right=\{/g)?.length).toBe(4);
+    expect(library).toContain("const drawerWidth = (px: number, room = 48) => `min(${px}px, calc(100% - ${(drawerRight ?? 0) + room}px))`;");
+    expect(library).toContain('width={drawerWidth(id === "continue" ? CONTINUE_DRAWER_WIDTH : 420, 24)}');
+    expect(library).toContain("const FLOW_DRAWER_WIDTH = 950;");
+    expect(library).toContain("width={drawerWidth(FLOW_DRAWER_WIDTH)}");
+    expect(read("../src/components/FlowFinderPanel.tsx").match(/@min-\[54rem\]:grid-cols-3/g)?.length).toBe(2);
     expect(read("../src/components/library/LibraryDrawer.tsx")).toContain("style={right === undefined ? { width } : { width, right }}");
   });
 });

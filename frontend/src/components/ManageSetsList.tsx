@@ -14,7 +14,7 @@ import { Pencil, Plus, Search, X } from "../lib/icons";
 import { isMacPlatform } from "../lib/settingsWindow";
 import type { SetSummary } from "../lib/types";
 import RenameSetDialog from "./RenameSetDialog";
-import { FAB, FAB_PLAIN } from "./library/DeckMatchFabs";
+import { FAB, FAB_PLAIN } from "./library/LibraryActionFabs";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog";
 import { Button } from "./ui/button";
 import { ChoiceSwitch } from "./ui/ChoiceSwitch";

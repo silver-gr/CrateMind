@@ -246,7 +246,7 @@ export default function FlowFinderPanel({ seed }: { seed: Track | null }) {
               Ψάξε και επίλεξε από πού ξεκινάς. Πρόσθεσε προαιρετικά Στόχο B για γέφυρα (πρόταση που οδηγεί A → B).
             </EmptyState>
           ) : loading ? (
-            <div className="grid gap-3 @min-[34rem]:grid-cols-2 @min-[64rem]:grid-cols-3">
+            <div className="grid gap-3 @min-[34rem]:grid-cols-2 @min-[54rem]:grid-cols-3">
               {Array.from({ length: 6 }, (_, i) => (
                 <div key={i} className="h-32 animate-pulse rounded-2xl bg-cm-contrast/[0.03]" />
               ))}
@@ -259,7 +259,7 @@ export default function FlowFinderPanel({ seed }: { seed: Track | null }) {
             <div>
               <ActionContextMenu menu={trackMenu} rowSelector="[data-track-id]"
                 pick={(row): TrackMenuSubject => ({ kind: "ref", id: Number(row.dataset.trackId) })}>
-              <div className="grid gap-3 @min-[34rem]:grid-cols-2 @min-[64rem]:grid-cols-3">
+              <div className="grid gap-3 @min-[34rem]:grid-cols-2 @min-[54rem]:grid-cols-3">
                 {pageSlice(recs, shownPage).map((rec) => (
                   <RecommendationCard key={rec.track_id} rec={rec} onAdd={handleAdd} onPlay={handlePlay} />
                 ))}

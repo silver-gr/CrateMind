@@ -26,7 +26,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import ActiveSetPanel from "../components/library/ActiveSetPanel";
 import { LibraryDrawer } from "../components/library/LibraryDrawer";
 import { StatusPanel } from "../components/library/StatusPanel";
-import { ContinuePanel } from "../components/library/ContinuePanel";
+import { CONTINUE_DRAWER_WIDTH, ContinuePanel } from "../components/library/ContinuePanel";
 import { LIBRARY_PANEL_STATIC_QUERY, LIBRARY_PANEL_TAB_LABELS, LIBRARY_SIDE_PANEL_TITLE, LibrarySidePanel } from "../components/library/LibrarySidePanel";
 import { PanelTabs } from "../components/library/PanelTabs";
 import { LibraryViewSwitch } from "../components/library/LibraryViewSwitch";
@@ -108,6 +108,8 @@ const SIDEBAR_TABS: { value: SidebarTab; label: string; icon: typeof Search }[] 
 ];
 
 const NO_COLLAPSED: ReadonlySet<string> = new Set();
+/** The «Προτάσεις» drawer: wide enough for three suggestion cards in a row (its panel's third column starts at 54rem). */
+const FLOW_DRAWER_WIDTH = 950;
 const DJ_ONLY_GROUPS: ReadonlySet<GroupKey> = new Set(["role", "substyle"]);
 
 /** Scroll-edge markers for the aside's `scroll-fade-y` mask. */
@@ -1230,8 +1232,10 @@ export default function Library() {
     </span>
   );
 
-  // While split, the «Ετικέτες» drawer opens at the Library part's right edge (the part starts at the page's left).
-  const tagsRight = splitShown && partBox ? pageWidth - partBox.width : undefined;
+  // While split, every drawer opens at the Library part's right edge, never over the part beside it (the part starts
+  // at the page's left); `drawerWidth` keeps a drawer inside the Library part.
+  const drawerRight = splitShown && partBox ? pageWidth - partBox.width : undefined;
+  const drawerWidth = (px: number, room = 48) => `min(${px}px, calc(100% - ${(drawerRight ?? 0) + room}px))`;
 
   return (
     <>
@@ -1443,8 +1447,8 @@ export default function Library() {
             id="library-tags-drawer"
             title="Ετικέτες"
             icon={Hash}
-            right={tagsRight}
-            width={tagsRight === undefined ? `min(${rightPanelWidth}px, calc(100% - 48px))` : `min(${rightPanelWidth}px, calc(100% - ${tagsRight + 48}px))`}
+            right={drawerRight}
+            width={drawerWidth(rightPanelWidth)}
             onClose={() => setDrawer(null)}
             returnFocus={() => tagsButtonRef.current}
             fallbackFocus={() => inspectorRef.current}
@@ -1456,7 +1460,9 @@ export default function Library() {
             id="library-flow-drawer"
             title="Προτάσεις"
             icon={Workflow}
-            width={`min(${rightPanelWidth * 2}px, calc(100% - 48px))`}
+            right={drawerRight}
+            // Three suggestion cards per row (the owner's measure, 2026-12-12).
+            width={drawerWidth(FLOW_DRAWER_WIDTH)}
             onClose={() => setDrawer(null)}
             returnFocus={() => flowButtonRef.current}
             fallbackFocus={() => inspectorRef.current}
@@ -1470,7 +1476,8 @@ export default function Library() {
         id="library-sound-drawer"
         title={SIMILAR_TITLE}
         icon={Ear}
-        width={`min(${rightPanelWidth}px, calc(100% - 48px))`}
+        right={drawerRight}
+        width={drawerWidth(rightPanelWidth)}
         onClose={() => setDrawer(null)}
         returnFocus={() => soundButtonRef.current}
         fallbackFocus={() => inspectorRef.current}
@@ -1488,7 +1495,9 @@ export default function Library() {
           id={libraryPartDrawerId(id)}
           title={word}
           icon={icon}
-          width="min(420px, calc(100% - 24px))"
+          right={drawerRight}
+          // «Συνέχεια» holds its two lists side by side, each wide enough for a row's «πριν …» to stand whole.
+          width={drawerWidth(id === "continue" ? CONTINUE_DRAWER_WIDTH : 420, 24)}
           onClose={() => setDrawer(null)}
           returnFocus={() => partButton(id)}
           fallbackFocus={() => inspectorRef.current}

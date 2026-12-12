@@ -138,10 +138,14 @@ describe("deck history source contracts", () => {
     expect(panel.match(/<ContinueRow\b/g)?.length).toBe(2);
   });
 
-  test("the deck/time meta truncates instead of hiding the artist or spilling into BPM", () => {
+  test("the deck/time meta stands whole and the artist truncates, never spilling into BPM (the owner, 2026-12-12)", () => {
     const row = panel.slice(panel.indexOf("function ContinueRow"));
     expect(row).toContain('"min-w-0 flex-1 overflow-hidden"');
-    expect(row).toContain('"max-w-[60%] shrink-0 truncate text-cm-faint"');
+    expect(row).toContain('"min-w-0 truncate"');
+    expect(row).toContain('"shrink-0 whitespace-nowrap text-cm-faint"');
+    // The two lists stand side by side once the drawer is wide enough.
+    expect(panel).toContain('"grid min-w-0 items-start gap-3 @min-[720px]/continue:grid-cols-2"');
+    expect(panel).toContain("export const CONTINUE_DRAWER_WIDTH = 960;");
   });
 
   test("«Συνέχεια» patches BPM fixes, refetches after analysis and shows a load error", () => {

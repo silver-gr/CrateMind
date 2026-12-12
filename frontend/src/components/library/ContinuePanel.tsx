@@ -13,6 +13,9 @@ import { usePref } from "../../lib/prefs";
 import { effectiveBpm } from "../../lib/tempo";
 import type { Track } from "../../lib/types";
 
+/** The «Συνέχεια» drawer's width: its two lists side by side (from 720 px of panel), each row's deck and «πριν …» whole. */
+export const CONTINUE_DRAWER_WIDTH = 960;
+
 export function ContinuePanel() {
   const { load: loadDeck } = usePlayer();
   const [keyFormat] = usePref("keyFormat");
@@ -69,7 +72,8 @@ export function ContinuePanel() {
   }
 
   return (
-    <div className="min-w-0 space-y-3 p-3">
+    <div className="@container/continue min-w-0 p-3">
+    <div className="grid min-w-0 items-start gap-3 @min-[720px]/continue:grid-cols-2">
       <GlassCard className="min-w-0 py-3">
         <h3 className="mb-1 px-4 text-ui font-semibold text-cm-text">Φορτώθηκαν πρόσφατα</h3>
         {deckTracksError ? (
@@ -109,6 +113,7 @@ export function ContinuePanel() {
         )}
       </GlassCard>
     </div>
+    </div>
   );
 }
 
@@ -126,7 +131,7 @@ function ContinueRow({ track: t, keyFormat, meta, onDeck }: {
         <div className="truncate text-sm text-cm-text">{t.title || t.file_name}</div>
         <div className="flex min-w-0 gap-1 text-xs text-cm-muted">
           <span className="min-w-0 truncate">{t.artist || "—"}</span>
-          {meta && <span className="max-w-[60%] shrink-0 truncate text-cm-faint">· {meta}</span>}
+          {meta && <span className="shrink-0 whitespace-nowrap text-cm-faint">· {meta}</span>}
         </div>
       </div>
       <span className="w-14 shrink-0 text-right font-mono text-xs tabular-nums text-cm-muted" style={{ color: bpmColor(bpm) }}>

@@ -30,7 +30,7 @@ import {
 import { Archive, AudioWaveform, Pin, Star, Trash2, Save, Loader2, Wrench } from "../../lib/icons";
 import { Tip } from "../ui/tooltip";
 import { HoldButton } from "../ui/HoldButton";
-import { FAB, FAB_PLAIN } from "./DeckMatchFabs";
+import { FAB, FAB_PLAIN } from "./LibraryActionFabs";
 
 function sortSearches(list: SavedSearch[]): SavedSearch[] {
   return [...list].sort((a, b) => {
