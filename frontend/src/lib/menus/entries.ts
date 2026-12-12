@@ -5,7 +5,8 @@ export type MenuEntry =
   | { type: "item"; label: string; onSelect(): void; icon?: LucideIcon; reason?: string; shortcut?: string; disabled?: boolean; danger?: boolean }
   | { type: "check"; label: string; checked: boolean; onSelect(): void; icon?: LucideIcon; disabled?: boolean; reason?: string }
   | { type: "radio"; label: string; checked: boolean; onSelect(): void; icon?: LucideIcon; shortcut?: string; disabled?: boolean }
-  | { type: "sub"; label: string; icon?: LucideIcon; reason?: string; disabled?: boolean; entries: MenuEntry[] }
+  /** `fit`: a long list (the table's columns) shown whole, in compact rows, as tall as the window allows; other subs stop at 288 px. */
+  | { type: "sub"; label: string; icon?: LucideIcon; reason?: string; disabled?: boolean; fit?: boolean; entries: MenuEntry[] }
   | { type: "label"; label: string }
   | { type: "separator" };
 

@@ -15,7 +15,8 @@ function LibraryGlyphButton({ icon, label, onClick, ...props }: ComponentProps<"
   return (
     <Tip text={label} side="right">
       <button {...props} aria-label={label} {...glyph.hover} onClick={event => { glyph.play(); onClick?.(event); }}>
-        <BarIcon ref={glyph.icon} icon={icon} className="relative mx-auto size-4" />
+        {/* 18 px, the title bar's icon size (the owner, 2026-12-12). */}
+        <BarIcon ref={glyph.icon} icon={icon} className="relative mx-auto size-[18px]" />
       </button>
     </Tip>
   );
@@ -42,7 +43,7 @@ export function LibraryViewSwitch({ value, profile, onChange, drawer, split, onP
     ...libraryViews(profile).map(({ id, label, icon }) => viewOption(id, label, icon, id)),
   ], [profile]);
   return (
-    <div className="flex h-full min-h-0 w-10 shrink-0 flex-col justify-end">
+    <div className="flex h-full min-h-0 w-10 shrink-0 flex-col justify-end pb-2">
       {/* Only the views scroll when the column is short: the panel toggles always stay in sight. */}
       <div data-library-view-scroll className="flex min-h-0 shrink flex-col overflow-x-hidden overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <ChoiceSwitch value={value} options={options} onChange={onChange} ariaLabel="Προβολή συλλογής" size="icon" orientation="vertical" bare className="gap-[5px]" />

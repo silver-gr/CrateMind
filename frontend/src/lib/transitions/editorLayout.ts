@@ -10,8 +10,9 @@ export const BODY_PAD_Y = 12;
 export const OVERVIEW_HEIGHT = 48;
 /** The round preview button. */
 export const PLAY_SIZE = 36;
-/** Space between the overview and stage, kept when the preview button moved beside the switches. */
-export const OVERVIEW_GAP = 36;
+/** Space between the overview and the stage. The preview button's old 36 px row went to the lanes (the owner,
+ *  2026-12-12: "Lanes grow"), less this gap. */
+export const OVERVIEW_GAP = 8;
 /** The left column: presets, the four selects, «Ταίριασμα tempo» and «Χρονισμός από τη δομή». */
 export const LEFT_COLUMN_WIDTH = 304;
 /** The dialog's 1 px border, top and bottom, inside its height. */

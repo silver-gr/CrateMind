@@ -29,12 +29,14 @@ export function ColumnsButton({ className, set = "main" }: { className?: string;
             <ChevronDown aria-hidden="true" className="size-4" />
           </button>
         </PopoverTrigger>
-        <PopoverContent align="end" className="w-64 p-3" aria-label="Εμφάνιση στηλών συλλογής">
-          <p className="mb-2 text-sm font-medium">Στήλες συλλογής</p>
-          {set === "split" && <p className="-mt-1 mb-2 text-2xs text-cm-muted">{SPLIT_PARTS[splitPart].columnsNote}</p>}
-          <div className="max-h-[min(60vh,26rem)] overflow-y-auto">
+        {/* Every column at once, in compact rows, as tall as the window allows (the owner, 2026-12-12: the list scrolled);
+            it scrolls only in a window too short for it, and lies over the decks like every popover. */}
+        <PopoverContent align="end" collisionPadding={8} className="flex max-h-(--radix-popover-content-available-height) w-64 flex-col p-3" aria-label="Εμφάνιση στηλών συλλογής">
+          <p className="mb-2 shrink-0 text-sm font-medium">Στήλες συλλογής</p>
+          {set === "split" && <p className="-mt-1 mb-2 shrink-0 text-2xs text-cm-muted">{SPLIT_PARTS[splitPart].columnsNote}</p>}
+          <div className="min-h-0 overflow-y-auto">
             {LIBRARY_COLUMNS.filter(column => columnOffered(column.id, hasSoundCloud)).map(column => (
-              <label key={column.id} className="flex cursor-pointer items-center gap-2 rounded px-1 py-1.5 text-xs hover:bg-cm-line/5 dark:hover:bg-white/5">
+              <label key={column.id} className="flex cursor-pointer items-center gap-2 rounded px-1 py-1 text-xs hover:bg-cm-line/5 dark:hover:bg-white/5">
                 <input type="checkbox" className="size-3.5 accent-cm-cyan" checked={preferences.visibility[column.id]}
                   disabled={column.id === "track"}
                   onChange={event => tablePreferenceStore.setVisible(column.id, event.target.checked, set)} />

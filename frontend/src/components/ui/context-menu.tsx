@@ -241,7 +241,7 @@ function renderEntries(entries: MenuEntry[], P: MenuParts): React.ReactNode[] {
               <Label text={entry.label} />
               {entry.disabled && entry.reason && <ContextMenuReason className="pl-2">{entry.reason}</ContextMenuReason>}
             </P.SubTrigger>
-            <P.SubContent className="max-h-72">
+            <P.SubContent className={entry.fit ? "[&>[role=menuitemcheckbox]]:py-1" : "max-h-72"}>
               {renderEntries(entry.entries, P)}
             </P.SubContent>
           </P.Sub>,

@@ -28,7 +28,8 @@ describe("heights: one fixed number each", () => {
     expect(EDITOR_HEIGHT).toBe(552);
     expect(EDITOR_HEIGHT).toBe(HEADER_HEIGHT + 2 * BODY_PAD_Y + OVERVIEW_HEIGHT + OVERVIEW_GAP + STAGE_HEIGHT + DIALOG_BORDER);
     expect(EDITOR_HEIGHT).toBeLessThanOrEqual(560);
-    expect(OVERVIEW_GAP).toBe(36);
+    expect(OVERVIEW_GAP).toBe(8);
+    expect(LANE_HEIGHT).toBe(190);
     expect(PLAY_SIZE).toBe(36);
     expect(EDITOR_HEIGHT_CSS).toBe("min(552px, calc(100dvh - var(--cm-titlebar-height) - 2rem))");
     expect(EDITOR_TOP).toBe("max(calc(var(--cm-titlebar-height) + 1rem), min(calc((100dvh + var(--cm-titlebar-height) - 552px) / 2), calc(100dvh - 656px)))");
@@ -66,9 +67,9 @@ describe("the stage", () => {
       slots={{ outCorner: <i data-slot="out" />, inStart: <i data-slot="in-start" />, inCorner: <i data-slot="in" />, stripStart, stripCenter: <i data-slot="center" />, stripEnd: <i data-slot="end" /> }} />,
   );
 
-  test("a dark screen of 394 px; every control is a sibling of the lanes, never inside them", () => {
+  test("a dark screen of 422 px; every control is a sibling of the lanes, never inside them", () => {
     const html = render();
-    expect(html).toMatch(/^<div data-theme="dark" data-transition-stage="true"[^>]*style="height:394px"/);
+    expect(html).toMatch(/^<div data-theme="dark" data-transition-stage="true"[^>]*style="height:422px"/);
     const wrapAt = html.indexOf("data-transition-waveform");
     const wrapEnd = html.indexOf("</div>", html.indexOf("</canvas>", wrapAt));
     for (const marker of ['data-lane-corner="out"', 'data-lane-corner="in-start"', 'data-lane-corner="in"', "data-stage-strip"]) {

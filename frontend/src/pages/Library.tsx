@@ -1149,10 +1149,13 @@ export default function Library() {
   const floatLayer = (
     <div ref={floatBox} data-library-float className="pointer-events-none absolute inset-x-3 z-30 flex flex-col items-end gap-2"
       style={{ bottom: `calc(${12 + fabLift}px + ${NAV_RISE})` }}>
+      {/* «Έτοιμα φίλτρα» rest on the search row beside the deck matches and the scan (the owner, 2026-12-12: they stood high
+          above the buttons). */}
+      <div data-library-float-upper className="flex w-full items-end justify-end gap-2" style={{ marginBottom: bulkShown ? searchLift + 40 : 0 }}>
       {presetsOpen && viewUsesQuery && (
         <section id="library-presets-bar" aria-label="Έτοιμα φίλτρα" data-presets-bar
           onMouseDown={searchOpen ? event => event.preventDefault() : undefined}
-          className={cn("cm-nav-panel pointer-events-auto grid w-full max-w-4xl grid-flow-row-dense grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-1.5 rounded-2xl border border-cm-contrast/10 bg-cm-bg-2/90 p-2.5 shadow-cm-3 backdrop-blur-xl [&>*]:col-span-2 [&>*]:w-full [&>*]:justify-center", FADE_IN)}>
+          className={cn("cm-nav-panel pointer-events-auto grid min-w-0 flex-1 max-w-4xl grid-flow-row-dense grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-1.5 rounded-2xl border border-cm-contrast/10 bg-cm-bg-2/90 p-2.5 shadow-cm-3 backdrop-blur-xl [&>*]:col-span-2 [&>*]:w-full [&>*]:justify-center", FADE_IN)}>
           {/* A brick grid (the owner, 2026-12-12: "a masonry grid thingie"): each chip spans one, two or three columns by
               the length of its name and fills them, rows close up densely, and the bar's edges are even on both sides. */}
           {libraryPresets().map((preset) => (
@@ -1172,9 +1175,10 @@ export default function Library() {
         </section>
       )}
       {/* The deck matches and the scan stand each on a line of their own above the row (the owner, 2026-12-12). */}
-      <div data-library-fab-lines className="flex flex-col items-end gap-2" style={{ marginBottom: bulkShown ? searchLift + 40 : 0 }}>
+      <div data-library-fab-lines className="flex shrink-0 flex-col items-end gap-2">
         {viewUsesQuery && <DeckMatchFabs query={appliedQuery} onApply={runQuery} />}
         <ScanMusicFab />
+      </div>
       </div>
       <div data-library-fabs className="relative flex w-full flex-wrap items-center justify-end gap-2">
             {/* Search controls stay over the table and over views that read the search. */}

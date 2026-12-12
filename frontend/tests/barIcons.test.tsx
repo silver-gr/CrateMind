@@ -84,7 +84,7 @@ describe("the top bar and Library's animated glyphs", () => {
   test("the Library plays the switcher and floating glyphs without changing their click targets", () => {
     const switcher = read("../src/components/library/LibraryViewSwitch.tsx");
     expect(switcher).toContain('{...glyph.hover} onClick={event => { glyph.play(); onClick?.(event); }}');
-    expect(switcher).toContain('<BarIcon ref={glyph.icon} icon={icon} className="relative mx-auto size-4" />');
+    expect(switcher).toContain('<BarIcon ref={glyph.icon} icon={icon} className="relative mx-auto size-[18px]" />');
     const library = read("../src/pages/Library.tsx");
     for (const [glyph, icon, action] of [
       ["searchGlyph", "Search", "suggest.inputRef.current?.focus();"],

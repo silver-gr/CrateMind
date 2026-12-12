@@ -20,7 +20,7 @@ function expectBarButtonLook(button: string) {
     expect(classes.split(" ")).toContain(style);
   }
   expect(classes).not.toMatch(/border|shadow|ring-/);
-  expect(button).toMatch(/><svg [^>]+class="relative mx-auto size-4"[^>]*>.*<\/svg><\/button>$/);
+  expect(button).toMatch(/><svg [^>]+class="relative mx-auto size-\[18px\]"[^>]*>.*<\/svg><\/button>$/);
 }
 
 test("each profile has its own views, in the switcher's order", () => {
@@ -120,7 +120,7 @@ test("the switcher is one bare vertical ChoiceSwitch: «Tracks», then the profi
   }
   expect(views).not.toContain("flex-wrap");
   // Only the views scroll in a short column. The panel toggles stay under the scroller.
-  expect(views).toContain('<div class="flex h-full min-h-0 w-10 shrink-0 flex-col justify-end">');
+  expect(views).toContain('<div class="flex h-full min-h-0 w-10 shrink-0 flex-col justify-end pb-2">');
   expect(views).toContain('<div data-library-view-scroll="true" class="flex min-h-0 shrink flex-col overflow-x-hidden overflow-y-auto [scrollbar-width:none] [&amp;::-webkit-scrollbar]:hidden">');
   const therapy = renderToStaticMarkup(<LibraryViewSwitch value="table" profile="therapy" onChange={() => {}} {...noPartsOpen} />);
   const therapyButtons = [...therapy.split('<div role="group" aria-label="Πάνελ συλλογής"')[0].matchAll(/<button[^>]*>.*?<\/button>/g)];

@@ -47,7 +47,8 @@ export function columnMenuEntries(id: LibraryColumnId, ctx: ColumnMenuContext): 
     },
     id !== "track" && { type: "item", icon: X, label: "Απόκρυψη στήλης", onSelect: () => ctx.setVisible(id, false) },
     {
-      type: "sub", icon: Columns3, label: "Στήλες",
+      // Every column at once, in compact rows (the owner, 2026-12-12: the list scrolled).
+      type: "sub", icon: Columns3, label: "Στήλες", fit: true,
       entries: LIBRARY_COLUMNS.map((c): MenuEntry => ({
         type: "check", label: columnLabel(c), checked: ctx.visibility[c.id], disabled: c.id === "track",
         onSelect: () => ctx.setVisible(c.id, !ctx.visibility[c.id]),

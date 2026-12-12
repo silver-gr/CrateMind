@@ -27,7 +27,7 @@ export const BAR_STEPS = [1, 2, 4, 8, 16, 32] as const;
 
 /** The editor's stage (the two lanes and the strip under them): fixed heights, never the window's, so no control on
  *  or under the lanes moves while the window, a flag chip or a hint changes. */
-export const LANE_HEIGHT = 176;
+export const LANE_HEIGHT = 190;
 /** CSS px between the outgoing (top) and incoming (bottom) lanes; the window's grips sit in it. */
 export const LANE_GAP = 6;
 export const LANES_HEIGHT = 2 * LANE_HEIGHT + LANE_GAP;
