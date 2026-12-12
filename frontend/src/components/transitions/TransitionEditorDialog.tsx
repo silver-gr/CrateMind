@@ -19,10 +19,11 @@ import { useDownbeat } from "../../lib/trackDownbeat";
 import { useTrackStructure } from "../../lib/trackStructureStore";
 import { CONTROL_COPY, EDITOR_COPY, MIX_COPY, STRUCTURE_COPY, flagChips, stretchChip, structureHint } from "../../lib/transitions/copy";
 import { sampleCurves } from "../../lib/transitions/curves";
-import { LANES_HEIGHT, nudgeInLane, snapWindow, STAGE_HEIGHT, stepBeat, windowAudioS, VIEW_MAX_BARS, type LaneSpec, type WindowState } from "../../lib/transitions/dualWaveform";
-import { EDITOR_HEIGHT_CSS, EDITOR_TOP, OVERVIEW_HEIGHT, PLAY_ROW_HEIGHT } from "../../lib/transitions/editorLayout";
+import { LANES_HEIGHT, nudgeInLane, nudgeInLaneBar, snapWindow, STAGE_HEIGHT, stepBeat, windowAudioS, VIEW_MAX_BARS, type LaneSpec, type WindowState } from "../../lib/transitions/dualWaveform";
+import { EDITOR_HEIGHT_CSS, EDITOR_TOP, OVERVIEW_GAP, OVERVIEW_HEIGHT } from "../../lib/transitions/editorLayout";
 import { draftTransition, editorReducer, initEditor, isDirty, savePayload } from "../../lib/transitions/editorState";
 import { transitionFlags } from "../../lib/transitions/flags";
+import { introFor, withIntro } from "../../lib/transitions/introLead";
 import { isMixable } from "../../lib/transitions/mixable";
 import { resolveAnchors, tempoDeviation, tempoMatchRate, type LaneInput } from "../../lib/transitions/planner";
 import { bassEntryS, bassStopS } from "../../lib/transitions/structurePlacement";
@@ -34,7 +35,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dia
 import { KeyBadge } from "../ui/KeyBadge";
 import { Kbd, TipWithKey } from "../ui/KeyboardHint";
 import { Tip } from "../ui/tooltip";
-import { DurationPicker, EntryNudges, TempoMatch, TransitionWarnings, WindowNudges, ZoomControls, formatRate } from "./TransitionLength";
+import { DurationPicker, EntryNudges, IntroLead, TempoMatch, TransitionWarnings, WindowNudges, ZoomControls, formatRate } from "./TransitionLength";
 import { TAG_SHARE, TransitionOverview, overviewTagDims } from "./TransitionOverview";
 import { TransitionParams } from "./TransitionParams";
 import { TransitionPresets } from "./TransitionPresets";
@@ -100,20 +101,20 @@ function OverviewTag({ side, dim, children }: { side: "out" | "in"; dim: boolean
 
 /** The stage while it has no lanes (loading, no beatgrid, «Χωρίς μετάβαση»): the same dark screen at the same height,
  *  the reason in the lanes' place and «Διάρκεια» in the strip, so nothing in the editor moves when the lanes arrive. */
-function StagePlaceholder({ text, center }: { text: string; center: ReactNode }) {
+function StagePlaceholder({ text, center, end }: { text: string; center: ReactNode; end: ReactNode }) {
   return (
     <div data-theme="dark" data-transition-stage className="@container/stage relative shrink-0 select-none overflow-hidden rounded-lg bg-black/80 text-cm-text ring-1 ring-white/10 dark:bg-black/40"
       style={{ height: STAGE_HEIGHT }}>
       <div className="absolute inset-x-0 top-0 grid place-items-center px-6 text-center text-sm text-cm-muted" style={{ height: LANES_HEIGHT }}>{text}</div>
-      <StageStrip center={center} />
+      <StageStrip center={center} end={end} />
     </div>
   );
 }
 
 /**
  * «Επεξεργασία μετάβασης»: one pair's transition, edited in a window of a fixed height (`EDITOR_HEIGHT`, 552 px; the
- * owner, 2026-12-10): the presets, selects and switches in a left column, the overview, the preview button and the
- * stage (two lanes of a fixed height with their controls drawn over them) on the right. The draft lives in
+ * owner, 2026-12-10): the presets, selects, switches and preview button in a left column, the overview and stage
+ * (two lanes of a fixed height with their controls drawn over them) on the right. The draft lives in
  * `editorReducer`; the window is the saved anchors or, until the user moves it, the planner's own choice. Preview plays
  * the unsaved draft on the decks through a preview mix session.
  */
@@ -142,6 +143,8 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
   const grids = out.grid && inn.grid ? { out: out.grid, in: inn.grid } : null;
   // «Χρονισμός από τη δομή»: one preference for every transition, not part of this draft.
   const [timing, setTiming] = usePref("transitionStructureTiming");
+  const [introLeads, setIntroLeads] = usePref("transitionIntroLeads");
+  const introBars = timing ? introFor(introLeads, to.track.id) : null;
   // Two «υφή» tracks get no key-change flag, in the DJ profile only.
   const dj = usePref("libraryProfile")[0] === "dj";
 
@@ -149,18 +152,20 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
     if (!grids) return null;
     const lane = (d: typeof out, grid: BeatGrid, id: number): LaneInput =>
       ({ trackId: id, grid, duration: d.duration, cues: d.cues, rate: 1, onEngine: true, structure: timing ? d.structure : null });
-    return resolveAnchors(lane(out, grids.out, from.track.id), lane(inn, grids.in, to.track.id), p);
-  }, [grids?.out, grids?.in, out.duration, inn.duration, out.cues, inn.cues, p, from.track.id, to.track.id, timing, out.structure, inn.structure]); // eslint-disable-line react-hooks/exhaustive-deps
+    return resolveAnchors(lane(out, grids.out, from.track.id), { ...lane(inn, grids.in, to.track.id), introBars: introBars ?? undefined }, p);
+  }, [grids?.out, grids?.in, out.duration, inn.duration, out.cues, inn.cues, p, from.track.id, to.track.id, timing, introBars, out.structure, inn.structure]); // eslint-disable-line react-hooks/exhaustive-deps
+  const introWindow = p.in_anchor_s == null && resolved?.reasons.includes("structure_intro") ? resolved : undefined;
   const outStartS = p.out_anchor_s ?? resolved?.outStartS ?? 0;
   const inStartS = p.in_anchor_s ?? resolved?.inStartS ?? 0;
-  const bars = Math.max(1, p.bars);
+  const bars = introWindow?.bars ?? Math.max(1, p.bars);
   const rateIn = grids && p.tempo_match ? tempoMatchRate(60 / beatOf(grids.out, outStartS), 1, 60 / beatOf(grids.in, inStartS)) : null;
+  const firstBass = useMemo(() => inn.grid && inn.structure ? bassEntryS(inn.structure, inn.grid, inn.duration) : null,
+    [inn.grid, inn.structure, inn.duration]);
 
   const lanes = useMemo((): { out: LaneSpec; in: LaneSpec } | null => {
     if (!grids) return null;
     // The two points the structure placement works from, on the bars the planner reads them at.
     const bassEnd = out.structure && bassStopS(out.structure);
-    const firstBass = inn.structure && bassEntryS(inn.structure, grids.in, inn.duration);
     return {
       out: {
         trackId: from.track.id, revision: from.track.modified_time, grid: grids.out, duration: out.duration, rate: 1, anchorS: outStartS,
@@ -171,7 +176,7 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
         marks: firstBass != null ? [{ timeS: firstBass, label: STRUCTURE_COPY.firstBass }] : undefined,
       },
     };
-  }, [grids?.out, grids?.in, from.track, to.track, out.duration, inn.duration, outStartS, inStartS, rateIn, out.structure, inn.structure]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [grids?.out, grids?.in, from.track, to.track, out.duration, inn.duration, outStartS, inStartS, rateIn, out.structure, firstBass]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const curves = useMemo(() => {
     if (!grids || cut) return null;
@@ -188,10 +193,10 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
   const setCenter = useCallback((centerAudioS: number) => setViewState(v => ({ bars: v?.bars ?? view.bars, centerAudioS })), [view.bars]);
   const setZoom = useCallback((zoomBars: number) => setViewState(v => ({ centerAudioS: v?.centerAudioS ?? view.centerAudioS, bars: zoomBars })), [view.centerAudioS]);
 
-  /** Freeze the planner's anchors into the draft before the first window edit (a baseline, not an edit). */
+  /** Freeze the planner's window into the draft before the first window edit, as part of the baseline. */
   const ensureAnchors = () => {
     if ((p.out_anchor_s == null || p.in_anchor_s == null) && resolved) {
-      dispatch({ type: "setAnchors", outStartS: resolved.outStartS, inStartS: resolved.inStartS });
+      dispatch({ type: "setAnchors", outStartS: resolved.outStartS, inStartS: resolved.inStartS, bars: introWindow?.bars });
     }
   };
   /** A window edit from the length controls: snapped onto both grids and kept inside both tracks. */
@@ -217,9 +222,9 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
     if (saving || !dirty) return !dirty;
     setSaving(true);
     try {
-      const body = savePayload(state);
+      const body = savePayload(state, introWindow);
       const row = await api.saveSetTransition(setId, body);
-      dispatch({ type: "saved", row, sent: body });
+      dispatch({ type: "saved", row, sent: p });
       toast.success(MIX_COPY.saved);
       announceSaved(row);
       return true;
@@ -288,7 +293,7 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
     }
     gate.current.reset();
     // The preview plays exactly the window on screen: the unsaved draft with its anchors filled in.
-    const row = grids ? { ...draftTransition(state), out_anchor_s: outStartS, in_anchor_s: inStartS } : draftTransition(state);
+    const row = grids ? { ...draftTransition(state), out_anchor_s: outStartS, in_anchor_s: inStartS, bars: cut ? 0 : bars } : draftTransition(state);
     startTransitionPreview({ load: player.load, unlock: () => { void unlockPlaybackAudio(); }, mixer: getMixer }, { from: from.track, to: to.track, transition: row });
   };
 
@@ -333,6 +338,12 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
   const notice = !mixable ? EDITOR_COPY.unmixable : cut ? EDITOR_COPY.cutNotice : !grids ? EDITOR_COPY.noGrid : null;
 
   const duration = <DurationPicker bars={liveBars ?? bars} onBars={setBars} />;
+  const intro = timing && !cut && firstBass != null ? (
+    <IntroLead bars={introBars} ownWindow={p.in_anchor_s != null} onChange={n => {
+      setIntroLeads(withIntro(introLeads, to.track.id, n));
+      setViewState(null);
+    }} />
+  ) : null;
   const dims = lanes ? overviewTagDims(lanes.out, lanes.in, { outStartS, bars }, view) : { out: false, in: false };
 
   return (
@@ -388,14 +399,29 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
                 }}
               />
               <TransitionParams value={p} onChange={patch => dispatch({ type: "params", patch })} />
-              <div className="mt-auto flex flex-col gap-2">
-                <TempoMatch on={p.tempo_match} disabled={cut} onChange={on => dispatch({ type: "tempoMatch", on })} rateText={formatRate(p.tempo_match ? rateIn : 1)} />
-                {/* A global switch: it stays usable on a «Χωρίς μετάβαση» pair. */}
-                <TransitionStructureTiming
-                  on={timing}
-                  onChange={on => { setTiming(on); setViewState(null); }}
-                  hint={timing && !cut && resolved ? structureHint(resolved.reasons, p.out_anchor_s != null && p.in_anchor_s != null) : null}
-                />
+              <div className="mt-auto flex items-center gap-3">
+                <div className="flex min-w-0 flex-1 flex-col gap-2">
+                  <TempoMatch on={p.tempo_match} disabled={cut} onChange={on => dispatch({ type: "tempoMatch", on })} rateText={formatRate(p.tempo_match ? rateIn : 1)} />
+                  {/* A global switch: it stays usable on a «Χωρίς μετάβαση» pair. */}
+                  <TransitionStructureTiming
+                    on={timing}
+                    onChange={on => { setTiming(on); setViewState(null); }}
+                    hint={timing && !cut && resolved ? structureHint(resolved.reasons, p.out_anchor_s != null && p.in_anchor_s != null, resolved.intro) : null}
+                  />
+                </div>
+                <Tip text={<TipWithKey shortcut={EDITOR_COPY.previewHint}>{previewing ? EDITOR_COPY.stopPreview : MIX_COPY.preview}</TipWithKey>}>
+                  <Button
+                    data-play-button
+                    size="icon"
+                    className="shrink-0 rounded-full active:scale-[0.96] motion-reduce:active:scale-100"
+                    aria-label={previewing ? EDITOR_COPY.stopPreview : MIX_COPY.preview}
+                    aria-keyshortcuts="Space"
+                    disabled={!mixable && !previewing}
+                    onClick={togglePreview}
+                  >
+                    {previewing ? <Pause aria-hidden="true" className="size-4" /> : <Play aria-hidden="true" className="ml-0.5 size-4" />}
+                  </Button>
+                </Tip>
               </div>
             </div>
 
@@ -407,20 +433,7 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
                 <OverviewTag side="out" dim={dims.out}><LaneTag label={EDITOR_COPY.outgoing} track={from.track} bpm={out.bpm} tone="out" /></OverviewTag>
                 <OverviewTag side="in" dim={dims.in}><LaneTag label={EDITOR_COPY.incoming} track={to.track} bpm={inn.bpm} tone="in" /></OverviewTag>
               </div>
-              <div data-play-row className="flex shrink-0 items-center justify-center" style={{ height: PLAY_ROW_HEIGHT }}>
-                <Tip text={<TipWithKey shortcut={EDITOR_COPY.previewHint}>{previewing ? EDITOR_COPY.stopPreview : MIX_COPY.preview}</TipWithKey>}>
-                <Button
-                  size="icon"
-                  className="rounded-full active:scale-[0.96] motion-reduce:active:scale-100"
-                  aria-label={previewing ? EDITOR_COPY.stopPreview : MIX_COPY.preview}
-                  aria-keyshortcuts="Space"
-                  disabled={!mixable && !previewing}
-                  onClick={togglePreview}
-                >
-                  {previewing ? <Pause aria-hidden="true" className="size-4" /> : <Play aria-hidden="true" className="ml-0.5 size-4" />}
-                </Button>
-                </Tip>
-              </div>
+              <div data-overview-gap aria-hidden="true" className="shrink-0" style={{ height: OVERVIEW_GAP }} />
               {lanes && !cut ? (
                 <TransitionWaveform
                   out={lanes.out}
@@ -441,8 +454,10 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
                       const t = unit === "bar" ? timeAfterBars(grids.out, outStartS, dir) : stepBeat(grids.out, outStartS, dir);
                       commitWindow({ outStartS: t, bars, inStartS }, unit);
                     }} />,
-                    inCorner: <EntryNudges onNudge={dir => {
-                      if (grids) commitWindow({ outStartS, bars, inStartS: nudgeInLane(grids.in, inStartS, dir) }, "beat");
+                    inCorner: <EntryNudges onNudge={(dir, unit) => {
+                      if (!grids) return;
+                      const nudge = unit === "bar" ? nudgeInLaneBar : nudgeInLane;
+                      commitWindow({ outStartS, bars, inStartS: nudge(grids.in, inStartS, dir) }, "beat");
                     }} />,
                     stripStart: <TransitionWarnings
                       unmixable={!mixable}
@@ -453,10 +468,11 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
                     />,
                     inStart: <ZoomControls bars={view.bars} onZoom={setZoom} onReset={() => setViewState(null)} canReset={viewState !== null} />,
                     stripCenter: duration,
+                    stripEnd: intro,
                   }}
                 />
               ) : (
-                <StagePlaceholder text={notice ?? EDITOR_COPY.loading} center={cut ? null : duration} />
+                <StagePlaceholder text={notice ?? EDITOR_COPY.loading} center={cut ? null : duration} end={intro} />
               )}
             </div>
           </div>

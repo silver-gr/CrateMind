@@ -3,8 +3,8 @@ import { describe, expect, test } from 'bun:test';
 import { buildBeatGrid, timeAfterBars, type BeatGrid } from '../src/lib/beatGrid';
 import type { DetailWaveform } from '../src/lib/detailWaveform';
 import {
-  audioToSource, audioToX, curveLevel, curvePolyline, hitTestWindow, laneBeats, laneColumns, nudgeInLane, playheadXs, rubberband,
-  snapToBeat, snapWindow, sourceToAudio, stepBars, viewGeometry, windowAudioS, windowDescription, xToAudio,
+  audioToSource, audioToX, curveLevel, curvePolyline, hitTestWindow, laneBeats, laneColumns, nudgeInLane, nudgeInLaneBar, playheadXs, rubberband,
+  snapToBeat, snapWindow, sourceToAudio, stepBars, stepBeat, viewGeometry, windowAudioS, windowDescription, xToAudio, type WindowState,
 } from '../src/lib/transitions/dualWaveform';
 
 const straight = (bpm: number, anchor = 0): BeatGrid => buildBeatGrid({ bpm, straight: true, anchor_s: anchor, first_downbeat_index: 0, beats: null }, null, null)!;
@@ -124,7 +124,58 @@ describe('snapping the window', () => {
     expect(x(nudgeInLane(inGrid, 10.25, 1))).toBeGreaterThan(x(10.25));
     const src = (f: string) => readFileSync(new URL(`../src/components/transitions/${f}`, import.meta.url), 'utf8');
     expect(src('TransitionWaveform.tsx')).toContain('nudgeInLane(P.in.grid, ws.inStartS, dir)');
-    expect(src('TransitionEditorDialog.tsx')).toContain('nudgeInLane(grids.in, inStartS, dir)');
+    expect(src('TransitionEditorDialog.tsx')).toContain('const nudge = unit === "bar" ? nudgeInLaneBar : nudgeInLane');
+    expect(src('TransitionEditorDialog.tsx')).toContain('inStartS: nudge(grids.in, inStartS, dir)');
+  });
+
+  test('incoming bar nudges keep the beat within the bar in both directions', () => {
+    expect(nudgeInLaneBar(inGrid, 10.75, 1)).toBeCloseTo(8.75, 9);
+    expect(nudgeInLaneBar(inGrid, 10.75, -1)).toBeCloseTo(12.75, 9);
+  });
+
+  test('incoming bar nudges follow a beat list through its tempo change', () => {
+    const changing: BeatGrid = {
+      kind: 'list', downIndex: 0, estimated: false, overridden: false,
+      times: [0.25, 0.75, 1.25, 1.75, 2.25, 2.5, 2.75, 3, 3.25, 3.5, 3.75, 4],
+    };
+    expect(nudgeInLaneBar(changing, 1.25, -1)).toBeCloseTo(2.75, 9);
+    expect(nudgeInLaneBar(changing, 2.75, 1)).toBeCloseTo(1.25, 9);
+  });
+
+  test('an entry bar nudge near the start clamps to the first incoming beat', () => {
+    const ws = { outStartS: 100.5, bars: 8, inStartS: 0.75 };
+    const next = snapWindow({ ...ws, inStartS: nudgeInLaneBar(inGrid, ws.inStartS, 1) }, out, inn, 'beat');
+    expect(next).toEqual({ ...ws, inStartS: 0.25 });
+    expect(snapWindow({ ...next, inStartS: nudgeInLaneBar(inGrid, next.inStartS, 1) }, out, inn, 'beat')).toEqual(next);
+  });
+
+  test('the stage handles Alt+Shift+arrows as the entry bar buttons and Alt+arrows as beats', () => {
+    // Execute the component's real handler, with its closure supplied; no DOM renderer is installed in this suite.
+    const source = readFileSync(new URL('../src/components/transitions/TransitionWaveform.tsx', import.meta.url), 'utf8');
+    const at = source.indexOf('  function onKeyDown(');
+    const end = source.indexOf('\n  // Over the whole stage', at);
+    expect(at).toBeGreaterThan(0);
+    expect(end).toBeGreaterThan(at);
+    const code = new Bun.Transpiler({ loader: 'tsx' }).transformSync(source.slice(at, end));
+    const ws = { outStartS: 100.5, bars: 8, inStartS: 10.75 };
+    for (const shiftKey of [true, false]) for (const [key, dir] of [['ArrowLeft', -1], ['ArrowRight', 1]] as const) {
+      const committed: WindowState[] = [];
+      let prevented = false, stopped = false;
+      const scope = {
+        drag: { current: null }, anim: { current: null },
+        live: { current: { props: { out, in: { ...inn, anchorS: ws.inStartS }, window: ws } } },
+        shown: () => ws, commit: (next: WindowState) => committed.push(next),
+        nudgeInLane, nudgeInLaneBar, timeAfterBars, stepBeat, stepBars, snapWindow,
+      };
+      const handler = new Function('scope', `const { ${Object.keys(scope).join(', ')} } = scope;\n${code}\nreturn onKeyDown;`)(scope);
+      handler({ key, altKey: true, shiftKey, preventDefault: () => { prevented = true; }, stopPropagation: () => { stopped = true; } });
+      const nudge = shiftKey ? nudgeInLaneBar : nudgeInLane;
+      const buttonResult = snapWindow({ ...ws, inStartS: nudge(inGrid, ws.inStartS, dir) }, out, inn, 'beat');
+      expect(committed).toEqual([buttonResult]);
+      expect(committed[0].inStartS).toBeCloseTo(ws.inStartS - dir * (shiftKey ? 2 : 0.5), 9);
+      expect(prevented && stopped).toBe(true);
+    }
+    expect(source).toContain('Alt+Shift+ArrowLeft Alt+Shift+ArrowRight');
   });
 
   test('snapToBeat goes down, nearest and up on the grid', () => {

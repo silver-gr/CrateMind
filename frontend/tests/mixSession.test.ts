@@ -937,6 +937,21 @@ describe("conductor: timed from the structure", () => {
     c.dispose();
   });
 
+  test("the incoming track's intro choice reaches the plan and the runner starts its longer window", () => {
+    withGrids(100);
+    const asked: number[] = [];
+    const c = conduct({ ...makeDeps(), structure: () => ({ ...sections, quality: 0.9 }), intro: id => { asked.push(id); return 16; } });
+    startSet();
+    at(10);
+    expect(getMixSession().transitionAt).toBe(38); // 32 bars at 128, bass swap at 160
+    expect(asked.length).toBeGreaterThan(0);
+    expect(new Set(asked)).toEqual(new Set([2]));
+    at(34);
+    expect(getMixSession().status).toBe("armed");
+    expect(writes("B", "playAt")).toEqual([["B", "playAt", 38, 0, 1]]);
+    c.dispose();
+  });
+
   test("an incoming deck that gets ready after the structure window passed still mixes at today's window", () => {
     withGrids(100);
     decks.B.ready = false;
@@ -959,7 +974,8 @@ describe("conductor: timed from the structure", () => {
   test("a forced cut is today's cut", () => {
     withGrids(170);
     decks.B.ready = false;
-    const c = conduct({ ...makeDeps(), structure: () => sections });
+    const introAsked: number[] = [];
+    const c = conduct({ ...makeDeps(), structure: () => sections, intro: id => { introAsked.push(id); return 32; } });
     startSet();
     at(10);
     at(18);
@@ -969,6 +985,7 @@ describe("conductor: timed from the structure", () => {
     expect(getMixSession().transitionAt).toBe(38); // the cut point, outEnd 198
     at(30);
     expect(writes("B", "playAt")).toEqual([["B", "playAt", 38, 0, 1]]);
+    expect(introAsked).toEqual([]);
     c.dispose();
   });
 
@@ -1123,20 +1140,22 @@ describe("plain play", () => {
     startMixSession({ mode: "set", setId: null, setTitle: "x", tracks: T, transitions: TR, startIndex: 0, restore, plain: true });
   }
 
-  test("conductor: cues, structure and tempo are ignored; the incoming pitch goes to 0; a 4-bar fade from 0:00", () => {
+  test("conductor: cues, structure, intro and tempo are ignored; the incoming pitch goes to 0; a 4-bar fade from 0:00", () => {
     decks.A.cues = [cue(1, "exit", 180)];
     decks.B.cues = [cue(2, "entry", 30)];
     decks.B.grid = { ...grid120, period: 60 / 126 };
     mixer.fx.B.pitch = 0.5;
     const asked: number[] = [];
+    const introAsked: number[] = [];
     const sections = { sections: [{ start_s: 0, beats: 64, bass: false, level: 1 }, { start_s: 32, beats: 64, bass: true, level: 1 }] };
-    const c = conduct({ ...makeDeps(), structure: id => { asked.push(id); return sections; } });
+    const c = conduct({ ...makeDeps(), structure: id => { asked.push(id); return sections; }, intro: id => { introAsked.push(id); return 32; } });
     startPlain();
     at(10);
     expect(getMixSession().plain).toBe(true);
     expect(getMixSession().transitionAt).toBe(30); // outStartS 190 (200 − 4 bars − 1) from 170 at ctx 10
     expect(log).toContainEqual(["mixer", "rangePitch", "B", 0.16, 0]);
     expect(asked).toEqual([]);
+    expect(introAsked).toEqual([]);
     at(26);
     expect(getMixSession().status).toBe("armed");
     expect(writes("B", "playAt")).toEqual([["B", "playAt", 30, 0, 1]]);

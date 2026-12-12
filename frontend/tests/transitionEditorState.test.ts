@@ -199,6 +199,70 @@ describe("save payload and preview row", () => {
   });
 });
 
+describe("editorReducer: intro windows", () => {
+  const grid = { kind: "straight" as const, anchor: 0, period: 0.5, estimated: false, overridden: false, phrases: [0, 48, 96] };
+  const out: LaneInput = { trackId: 11, grid, duration: 300, cues: [], rate: 1, onEngine: true };
+  const inn: LaneInput = {
+    ...out, trackId: 12, introBars: 16,
+    structure: { quality: 1, sections: [
+      { start_s: 0, beats: 96, bass: false, level: 0.3 },
+      { start_s: 48, beats: 96, bass: true, level: 1 },
+    ] },
+  };
+  const opened = initEditor(autoRow({ out_anchor_s: 212 }));
+  const freezeIntro = (s: EditorState) => run(s, { type: "setAnchors", ...resolveAnchors(out, inn, s.draft) });
+
+  test("setAnchors freezes the resolved length and fills the missing anchor as a clean baseline", () => {
+    const frozen = freezeIntro(opened);
+    expect(frozen.draft).toMatchObject({ preset: "auto", bars: 32, out_anchor_s: 212, in_anchor_s: 16 });
+    expect(frozen.clean).toEqual(frozen.draft);
+    expect(isDirty(frozen)).toBe(false);
+  });
+
+  test("an entry nudge saves an Auto draft as its matched preset with the full window", () => {
+    const moved = run(freezeIntro(opened), { type: "window", outStartS: 212, inStartS: 14, bars: 32 });
+    expect(moved.draft.preset).toBe("auto");
+    const body = savePayload(moved);
+    expect(body).toMatchObject({ preset: "blend", bars: 32, out_anchor_s: 212, in_anchor_s: 14 });
+    const reloaded = run(moved, { type: "saved", row: savedRow(body), sent: moved.draft });
+    expect(isDirty(reloaded)).toBe(false);
+    expect(resolveAnchors(out, inn, reloaded.draft)).toMatchObject({ outStartS: 212, inStartS: 14, bars: 32, reasons: [] });
+  });
+
+  test("a curve-only change saves the visible intro without requiring a window edit", () => {
+    const changed = run(opened, { type: "params", patch: { volume_curve: "linear" } });
+    expect(changed.draft).toMatchObject({ bars: 8, in_anchor_s: null });
+    const visible = resolveAnchors(out, inn, changed.draft);
+    expect(visible.intro).toBe(16);
+    const body = savePayload(changed, visible);
+    expect(body).toMatchObject({ preset: "custom", bars: 32, out_anchor_s: 212, in_anchor_s: 16, volume_curve: "linear" });
+    const reloaded = run(changed, { type: "saved", row: savedRow(body), sent: changed.draft });
+    expect(isDirty(reloaded)).toBe(false);
+    expect(resolveAnchors(out, inn, reloaded.draft)).toMatchObject({ outStartS: 212, inStartS: 16, bars: 32, reasons: [] });
+  });
+
+  test("a tempo-only change also saves the displayed intro window", () => {
+    const changed = run(opened, { type: "tempoMatch", on: false });
+    const visible = resolveAnchors(out, inn, changed.draft);
+    expect(visible.intro).toBe(16);
+    expect(savePayload(changed, visible)).toMatchObject({ preset: "blend", bars: 32, out_anchor_s: 212, in_anchor_s: 16, tempo_match: false });
+  });
+
+  test("a duration change keeps the intro's anchors even at the original Auto length", () => {
+    const shortened = run(freezeIntro(opened), { type: "window", outStartS: 212, inStartS: 16, bars: 8 });
+    expect(shortened.draft).toMatchObject({ preset: "blend", bars: 8, out_anchor_s: 212, in_anchor_s: 16 });
+    expect(resolveAnchors(out, inn, shortened.draft)).toMatchObject({ outStartS: 212, inStartS: 16, bars: 8, reasons: [] });
+    expect(run(shortened, { type: "preset", preset: "auto" }).draft)
+      .toMatchObject({ preset: "auto", bars: 8, out_anchor_s: null, in_anchor_s: null });
+  });
+
+  test("returning to Auto after moving an intro and changing a curve drops both anchors", () => {
+    const s = run(freezeIntro(opened), { type: "window", outStartS: 212, inStartS: 14, bars: 32 },
+      { type: "params", patch: { volume_curve: "linear" } }, { type: "preset", preset: "auto" });
+    expect(savePayload(s)).toMatchObject({ preset: "auto", bars: 8, out_anchor_s: null, in_anchor_s: null });
+  });
+});
+
 describe("Set Builder modal", () => {
   test("exactly one modal: the form dialog for a new set, the editor for a transition", () => {
     expect(setBuilderModal(null)).toBe(null);

@@ -310,6 +310,8 @@ export interface ConductorDeps extends RunnerDeps {
   wallNow?(): number;
   /** A track's structure for «Χρονισμός από τη δομή»: null when the switch is off or it has none, undefined while loading. */
   structure?(trackId: number): LaneStructure | null | undefined;
+  /** Per-device intro before the incoming bass, read only alongside structure timing on a ready mixing lane. */
+  intro?(trackId: number): 16 | 32 | null;
 }
 export interface Conductor { step(): void; dispose(): void }
 
@@ -497,6 +499,7 @@ export function runConductor(deps: ConductorDeps): Conductor {
     if (deps.structure && inReady && !s.forceCut && !s.plain) {
       outLane.structure = deps.structure(entry.trackId) ?? null;
       inLane.structure = deps.structure(s.queue[s.index + 1].trackId) ?? null;
+      inLane.introBars = deps.intro?.(s.queue[s.index + 1].trackId) ?? undefined;
       if (s.mode === "set") outLane.notBeforeS = out.position() + out.rate;   // 1 s ahead of the playhead
     }
     let plan = planTransition(outLane, inLane, params);

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { timeAfterBars, type BeatGrid } from "../src/lib/beatGrid";
+import { barSeconds, beatPosition, timeAfterBars, type BeatGrid } from "../src/lib/beatGrid";
 import { planTransition, resolveAnchors, tempoMatchRate, type LaneInput } from "../src/lib/transitions/planner";
+import { bassEntryS, swapBar } from "../src/lib/transitions/structurePlacement";
 import type { TransitionParams } from "../src/lib/transitions/types";
 import type { TrackCue } from "../src/lib/types";
 
@@ -173,7 +174,7 @@ describe("planTransition: mix details", () => {
 
 describe("planTransition: timed from the structure", () => {
   /** Sections from [start_s, bass] pairs. */
-  const sections = (...parts: [number, boolean][]) => ({ sections: parts.map(([start_s, bass]) => ({ start_s, beats: 64, bass, level: bass ? 1 : 0 })) });
+  const sections = (...parts: [number, boolean][]) => ({ quality: 1, sections: parts.map(([start_s, bass]) => ({ start_s, beats: 64, bass, level: bass ? 1 : 0 })) });
   /** A straight grid with a phrase line every 8 bars from its anchor up to `to`. */
   const phrased = (bpm = 120, to = 200): BeatGrid => ({ ...straight(bpm), phrases: Array.from({ length: Math.floor(to / (1920 / bpm)) + 1 }, (_, i) => i * (1920 / bpm)) });
   /** Outgoing: bass stops at 160 s of 200. Incoming: 16 bars of intro, first bass at 32 s. */
@@ -312,6 +313,127 @@ describe("planTransition: timed from the structure", () => {
       const again = planTransition(out, inn, { ...p, out_anchor_s: plan.outStartS, in_anchor_s: plan.inStartS });
       expect({ ...again, reasons: plan.reasons }).toEqual(plan);
       expect(resolveAnchors(out, inn, p)).toEqual({ outStartS: plan.outStartS, inStartS: plan.inStartS, bars: 8, reasons: plan.reasons });
+    }
+  });
+
+  /** An intro is counted on the incoming grid, while the swap's elapsed audio follows the outgoing grid. */
+  const expectIntro = (out: LaneInput, inn: LaneInput, p: TransitionParams, intro: number) => {
+    const plan = planTransition(out, inn, p);
+    const bass = bassEntryS(inn.structure!, inn.grid!, inn.duration)!;
+    const k = swapBar(p.eq_curve, p.filter_curve, plan.bars);
+    expect(plan.kind).toBe("mix");
+    expect(plan.reasons).toContain("structure_intro");
+    expect(plan.reasons).toContain("structure_in");
+    expect(plan.reasons).not.toContain("intro_skipped");
+    expect((beatPosition(inn.grid!, bass) - beatPosition(inn.grid!, plan.inStartS)) / 4).toBeCloseTo(intro, 9);
+    expect(plan.inStartS).toBeGreaterThanOrEqual(0);
+    const swapAudio = (timeAfterBars(out.grid!, plan.outStartS, k) - plan.outStartS) / out.rate;
+    expect(Math.abs(bassAt(plan, bass) - swapAudio)).toBeLessThanOrEqual(barSeconds(inn.grid!, bass) / (2 * (plan.rateIn ?? 1)) + 1e-9);
+    expect(Math.abs(bassAt(plan, bass) - (k / plan.bars) * plan.windowAudioS)).toBeLessThanOrEqual(barSeconds(inn.grid!, bass) / (2 * (plan.rateIn ?? 1)) + 1e-9);
+    expect(resolveAnchors(out, inn, p)).toEqual({ outStartS: plan.outStartS, inStartS: plan.inStartS, bars: plan.bars, reasons: plan.reasons, intro });
+    return plan;
+  };
+  const expectSkipped = (out: LaneInput, inn: LaneInput, p = params()) => {
+    const plan = planTransition(out, inn, p);
+    const today = planTransition(out, { ...inn, introBars: undefined }, p);
+    expect(plan.reasons).toContain("intro_skipped");
+    expect({ ...plan, reasons: plan.reasons.filter(r => r !== "intro_skipped") }).toEqual(today);
+    expect(resolveAnchors(out, inn, p).intro).toBeUndefined();
+  };
+
+  test("a marked incoming track plays its 16-bar intro at the matched tempo, including an octave pair", () => {
+    for (const outBpm of [120, 75]) {
+      const inBpm = outBpm === 75 ? 150 : 126;
+      const bass = 32 * 240 / inBpm;
+      const out = outS({ grid: phrased(outBpm, 400), duration: 400, structure: sections([0, false], [32, true], [320, false]) });
+      const inn = inS({ grid: phrased(inBpm), structure: sections([0, false], [bass, true]), introBars: 16 });
+      const p = curves("bass_swap_end");
+      const plan = expectIntro(out, inn, p, 16);
+      expect(bassAt(plan, bass)).toBeCloseTo(plan.windowAudioS, 9);
+      expect(plan.bars).toBe(outBpm === 75 ? 8 : 16);
+    }
+  });
+  test("a short intro plays whole, and a centre swap asked for 32 incoming bars plays 16", () => {
+    const short = inS({ introBars: 16, structure: sections([0, false], [20, true]) });
+    expect(expectIntro(outS(), short, params(), 10).bars).toBe(20);
+    const long = inS({ introBars: 32, structure: sections([0, false], [64, true]) });
+    expect(expectIntro(outS(), long, params(), 16).bars).toBe(32);
+  });
+  test("a saved outgoing anchor still allows an incoming intro", () => {
+    const plan = expectIntro(outS(), inS({ introBars: 16 }), params({ out_anchor_s: 130 }), 16);
+    expect(plan.outStartS).toBe(130);
+  });
+  test("tempo match off with tempos five percent apart still places the intro", () => {
+    const bass = 16 * 240 / 126;
+    const plan = expectIntro(outS(), inS({ grid: phrased(126), structure: sections([0, false], [bass, true]), introBars: 16 }), params({ tempo_match: false }), 16);
+    expect(plan.rateIn).toBeNull();
+  });
+  test("a list-grid tempo change at the chosen outgoing start uses the final rate and real swap time", () => {
+    const times = Array.from({ length: 801 }, (_, i) => i <= 600 ? i * 0.5 : 300 + (i - 600) * 0.49);
+    const grid: BeatGrid = { kind: "list", times, downIndex: 0, estimated: false, overridden: false,
+      phrases: Array.from({ length: 25 }, (_, i) => times[i * 32]) };
+    const out = outS({ grid, duration: 398, structure: sections([0, false], [32, true], [times[640], false]) });
+    const plan = expectIntro(out, inS({ introBars: 16 }), curves("bass_swap_end"), 16);
+    expect(plan.outStartS).toBe(288);
+    // Today's eight-bar anchor is after the change; the chosen intro starts before it, where the match rate is 1.
+    expect(plan.rateIn).toBe(1);
+  });
+  test("a larger tempo change that moves the real swap beyond half an incoming bar skips the intro", () => {
+    const times = Array.from({ length: 801 }, (_, i) => i <= 600 ? i * 0.5 : 300 + (i - 600) * 0.4);
+    const grid: BeatGrid = { kind: "list", times, downIndex: 0, estimated: false, overridden: false,
+      phrases: Array.from({ length: 25 }, (_, i) => times[i * 32]) };
+    const out = outS({ grid, duration: 380, structure: sections([0, false], [32, true], [times[640], false]) });
+    expectSkipped(out, inS({ introBars: 16 }), curves("bass_swap_end"));
+  });
+  test("a matching bar-line swap still skips when a later tempo change moves the audible centre swap", () => {
+    const times = Array.from({ length: 801 }, (_, i) => i <= 640 ? i * 0.5 : 320 + (i - 640) * 0.25);
+    const grid: BeatGrid = { kind: "list", times, downIndex: 0, estimated: false, overridden: false,
+      phrases: Array.from({ length: 25 }, (_, i) => times[i * 32]) };
+    const out = outS({ grid, duration: 360, structure: sections([0, false], [32, true], [320, false]) });
+    // The prospective 32-bar window is 288–336 s: bass and bar 16 at +32 s, but its curves swap at +24 s.
+    expect(timeAfterBars(grid, 288, 16) - 288).toBe(32);
+    expect((timeAfterBars(grid, 288, 32) - 288) / 2).toBe(24);
+    expectSkipped(out, inS({ introBars: 16 }));
+  });
+  test("unsure or missing quality, no bass, too little intro and start swaps keep today's placement", () => {
+    for (const structure of [
+      { ...sections([0, false], [32, true]), quality: 0.79 },
+      { sections: sections([0, false], [32, true]).sections },
+      sections([0, true]), sections([0, false], [6, true]),
+    ]) expectSkipped(outS(), inS({ introBars: 16, structure }));
+    expectSkipped(outS(), inS({ introBars: 16 }), curves("bass_swap_start"));
+  });
+  test("silent incoming curves skip, including the cut boundary at an end swap", () => {
+    for (const volume_curve of ["lull_drop", "center_cut", "echo_out"] as const) for (const eq_curve of ["three_band", "bass_swap_end"] as const) {
+      expectSkipped(outS(), inS({ introBars: 16 }), params({ volume_curve, eq_curve }));
+    }
+  });
+  test("no room for the whole intro, or a start behind the set playhead, falls back without shortening it", () => {
+    expectSkipped(outS({ cues: [cue("exit", 190)] }), inS({ introBars: 16 }));
+    // At 126 → 120 without matching, the rounded centre-swap window consumes 49.52 s of a 48 s track.
+    expectSkipped(outS({ grid: phrased(126) }), inS({ duration: 48, structure: sections([0, false], [24, true]), introBars: 16 }), params({ tempo_match: false }));
+    // Both the structure placement and the last-bar fallback for 32 bars start behind this playhead.
+    expectSkipped(outS({ notBeforeS: 150 }), inS({ introBars: 16 }));
+  });
+  test("an entry cue or incoming saved anchor ignores the intro choice without a skip reason", () => {
+    for (const [inn, p] of [
+      [inS({ introBars: 16, cues: [cue("entry", 8)] }), params()],
+      [inS({ introBars: 16 }), params({ in_anchor_s: 10 })],
+    ] as [LaneInput, TransitionParams][]) {
+      expect(planTransition(outS(), inn, p)).toEqual(planTransition(outS(), { ...inn, introBars: undefined }, p));
+      expect(resolveAnchors(outS(), inn, p).intro).toBeUndefined();
+    }
+    // The preference belongs only to the incoming lane.
+    expect(planTransition(outS({ introBars: 16 }), inS(), params())).toEqual(planTransition(outS(), inS(), params()));
+  });
+  test("cut and unavailable-engine windows ignore the intro even through resolveAnchors", () => {
+    for (const [out, inn, p] of [
+      [outS(), inS({ introBars: 16 }), params({ preset: "none", bars: 0 })],
+      [outS({ onEngine: false }), inS({ introBars: 16 }), params()],
+      [outS(), inS({ introBars: 16, onEngine: false }), params()],
+    ] as [LaneInput, LaneInput, TransitionParams][]) {
+      expect(resolveAnchors(out, inn, p)).toEqual(resolveAnchors(out, { ...inn, introBars: undefined }, p));
+      expect(planTransition(out, inn, p)).toEqual(planTransition(out, { ...inn, introBars: undefined }, p));
     }
   });
 });

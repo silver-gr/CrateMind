@@ -2,10 +2,10 @@
 // bass lands on the bass swap, and the swap sits on the outgoing phrase line where its bass stops. Times are source seconds.
 import { snapToBar, timeAfterBars, type BeatGrid } from "../beatGrid";
 import { sectionKinds, type TrackStructure } from "../trackStructure";
-import type { EqCurve, FilterCurve } from "./types";
+import { BARS_MAX, type EqCurve, type FilterCurve } from "./types";
 
 /** What the planner reads of a structure; the phrase lines come from the lane's own grid (`grid.phrases`). */
-export type LaneStructure = Pick<TrackStructure, "sections">;
+export type LaneStructure = Pick<TrackStructure, "sections"> & { quality?: number };
 
 const EPS = 1e-6;
 const bar = (grid: BeatGrid, t: number) => snapToBar(grid, t, "nearest");
@@ -19,6 +19,13 @@ export function swapBar(eq: EqCurve, filter: FilterCurve, bars: number): number 
   if (eq === "bass_swap_start" || eq === "fade_out_start") return 0;
   if (eq === "bass_swap_center" || eq === "bass_swap_staged" || eq === "three_band") return Math.floor(bars / 2);
   return bars;
+}
+
+/** Smallest supported window with `k` bars before its swap; a swap at the start cannot hold an intro. */
+export function barsForIntro(k: number, eq: EqCurve, filter: FilterCurve): number | null {
+  if (!Number.isInteger(k) || k < 1) return null;
+  for (let bars = 1; bars <= BARS_MAX; bars++) if (swapBar(eq, filter, bars) === k) return bars;
+  return null;
 }
 
 /**

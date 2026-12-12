@@ -31,7 +31,12 @@ describe("the transition editor's length", () => {
     expect(input(html)).toContain('value="5"');
     expect(html).toContain(">bars</span>");
     expect(html).not.toContain('role="combobox"');
-    expect(read("components/transitions/TransitionLength.tsx")).not.toContain("<Select");
+    const controls = read("components/transitions/TransitionLength.tsx");
+    const introStart = controls.indexOf("export function IntroLead(");
+    const introEnd = controls.indexOf("\n}\n", introStart);
+    expect(introStart).toBeGreaterThan(0);
+    expect(introEnd).toBeGreaterThan(introStart);
+    expect(controls.slice(0, introStart) + controls.slice(introEnd)).not.toContain("<Select");
     expect(input(render(1))).toContain('aria-valuetext="1 bar"');
     expect(render(1)).toContain(">bar</span>");
   });

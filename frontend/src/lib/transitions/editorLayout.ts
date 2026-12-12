@@ -10,13 +10,13 @@ export const BODY_PAD_Y = 12;
 export const OVERVIEW_HEIGHT = 48;
 /** The round preview button. */
 export const PLAY_SIZE = 36;
-/** The preview button's own row between the overview and the stage (the only gap in the right column). */
-export const PLAY_ROW_HEIGHT = PLAY_SIZE;
+/** Space between the overview and stage, kept when the preview button moved beside the switches. */
+export const OVERVIEW_GAP = 36;
 /** The left column: presets, the four selects, «Ταίριασμα tempo» and «Χρονισμός από τη δομή». */
 export const LEFT_COLUMN_WIDTH = 304;
 /** The dialog's 1 px border, top and bottom, inside its height. */
 export const DIALOG_BORDER = 2;
-export const EDITOR_HEIGHT = HEADER_HEIGHT + 2 * BODY_PAD_Y + OVERVIEW_HEIGHT + PLAY_ROW_HEIGHT + STAGE_HEIGHT + DIALOG_BORDER;
+export const EDITOR_HEIGHT = HEADER_HEIGHT + 2 * BODY_PAD_Y + OVERVIEW_HEIGHT + OVERVIEW_GAP + STAGE_HEIGHT + DIALOG_BORDER;
 /** Room kept free under the editor for the toasts in the window's corner: a two-line toast (about 80 px) and its 16 px offset. */
 export const TOAST_BAND = 104;
 

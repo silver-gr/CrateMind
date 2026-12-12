@@ -14,10 +14,15 @@ import { forgetDownbeats } from "./trackDownbeat";
 import { forgetStructures } from "./trackStructureStore";
 import { forgetWaveStrips } from "./waveStripStore";
 import { forgetGridMeasured } from "./useMeasuredFacts";
+import { getPref, setPref } from "./prefs";
+import { withoutTracks } from "./transitions/introLead";
 
 /** `tracks.id` is given out again (no AUTOINCREMENT): the next scanned file can take a removed track's id, so nothing
  * the app keeps per track id for its lifetime may outlive the track. A new per-id store must join here. */
 export function forgetRemovedTracks(trackIds: readonly number[]): void {
+  const intros = getPref("transitionIntroLeads");
+  const keptIntros = withoutTracks(intros, trackIds);
+  if (keptIntros !== intros) setPref("transitionIntroLeads", keptIntros);
   forgetTrackCues(trackIds);
   forgetDownbeats(trackIds);
   forgetBeatGrids(trackIds);

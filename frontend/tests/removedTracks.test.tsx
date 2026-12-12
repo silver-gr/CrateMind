@@ -5,6 +5,7 @@ import { api } from "../src/lib/api";
 import { MIX_MESSAGES, dispatchMix, getMixSession, startMixSession, stopMixSession } from "../src/lib/mix/mixSession";
 import { dropFromListMix } from "../src/lib/mix/mixStart";
 import { followRemovalInMix, forgetRemovedTracks } from "../src/lib/removedTracks";
+import { getPref, resetPrefs, setPref, setPrefWriter } from "../src/lib/prefs";
 import { clearStructureCache, peekTrackStructure } from "../src/lib/trackStructureStore";
 import type { TrackStructure } from "../src/lib/trackStructure";
 import type { SetTransition } from "../src/lib/transitions/types";
@@ -98,6 +99,24 @@ describe("a removed track's id can be given to another file", () => {
     expect(source("lib/trackDownbeat.ts")).toContain("for (const id of trackIds) stores.delete(id);");
     expect(source("lib/beatGrid.ts")).toContain("for (const id of trackIds) dtoCache.delete(id);");
     expect(source("lib/useMeasuredFacts.ts")).toContain("for (const id of trackIds) measuredCache.delete(id);");
+  });
+
+  test("a removed id loses its intro choice; unrelated removals write no preference", () => {
+    resetPrefs();
+    setPref("transitionIntroLeads", [[5, 16], [6, 32]]);
+    const writes: unknown[] = [];
+    setPrefWriter((key, value) => { if (key === "transitionIntroLeads") writes.push(value); });
+    try {
+      const before = getPref("transitionIntroLeads");
+      forgetRemovedTracks([7]);
+      expect(getPref("transitionIntroLeads")).toBe(before);
+      expect(writes).toEqual([]);
+      forgetRemovedTracks([5]);
+      expect(getPref("transitionIntroLeads")).toEqual([[6, 32]]);
+      expect(writes).toEqual([[[6, 32]]]);
+      forgetRemovedTracks([5]);
+      expect(writes).toHaveLength(1);
+    } finally { setPrefWriter(null); resetPrefs(); }
   });
 
   test("the cover's address names the file, so a week-long immutable cache never shows another file's cover", () => {
