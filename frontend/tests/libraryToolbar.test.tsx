@@ -39,6 +39,7 @@ test("the Library's floating row and the bulk bar that follows the selection", (
   expect(library).toMatch(/data-presets-bar\s+onMouseDown=\{searchOpen \? event => event\.preventDefault\(\) : undefined\}/);
   // The bar is a brick grid: each chip spans 1-3 columns by its name, rows close up, both edges even (the owner, 2026-12-12).
   expect(library).toContain("grid w-full max-w-4xl grid-flow-row-dense grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))]");
+  expect(library).toContain("[&>*]:col-span-2 [&>*]:w-full [&>*]:justify-center");
   expect(library).toContain("className={PRESET_SPAN[presetSpan(preset.label, preset.flagship)]}");
   // While the bulk bar shows, the lines over the row (deck matches, scan) lift with the search.
   expect(library).toContain('<div data-library-fab-lines className="flex flex-col items-end gap-2" style={{ marginBottom: bulkShown ? searchLift + 40 : 0 }}>');

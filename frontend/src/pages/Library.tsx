@@ -132,7 +132,8 @@ function markScrollEdges(el: HTMLElement) {
 export function presetSpan(label: string, icon = false): 1 | 2 | 3 {
   return Math.min(3, Math.max(1, Math.ceil((label.length * 6.6 + (icon ? 50 : 34)) / 94))) as 1 | 2 | 3;
 }
-const PRESET_SPAN = { 1: "col-span-1", 2: "col-span-2", 3: "col-span-3" } as const;
+// Important, so they win over the grid's own default (two columns) for the chips of other components.
+const PRESET_SPAN = { 1: "col-span-1!", 2: "col-span-2!", 3: "col-span-3!" } as const;
 
 /** «Ομαδοποίηση»'s choices each carry the glyph the app uses for that field elsewhere (the track menu's «Κατάσταση» and
  *  «BPM», the nav bar's «Energy» and «Key», the crate card's box); only in the list, the field keeps its own. */
@@ -1147,7 +1148,7 @@ export default function Library() {
       {presetsOpen && viewUsesQuery && (
         <section id="library-presets-bar" aria-label="Έτοιμα φίλτρα" data-presets-bar
           onMouseDown={searchOpen ? event => event.preventDefault() : undefined}
-          className={cn("cm-nav-panel pointer-events-auto grid w-full max-w-4xl grid-flow-row-dense grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-1.5 rounded-2xl border border-cm-contrast/10 bg-cm-bg-2/90 p-2.5 shadow-cm-3 backdrop-blur-xl [&>*]:justify-center", FADE_IN)}>
+          className={cn("cm-nav-panel pointer-events-auto grid w-full max-w-4xl grid-flow-row-dense grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-1.5 rounded-2xl border border-cm-contrast/10 bg-cm-bg-2/90 p-2.5 shadow-cm-3 backdrop-blur-xl [&>*]:col-span-2 [&>*]:w-full [&>*]:justify-center", FADE_IN)}>
           {/* A brick grid (the owner, 2026-12-12: "a masonry grid thingie"): each chip spans one, two or three columns by
               the length of its name and fills them, rows close up densely, and the bar's edges are even on both sides. */}
           {libraryPresets().map((preset) => (
