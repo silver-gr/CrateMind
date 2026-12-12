@@ -38,7 +38,8 @@ export default function ReleaseHistoryDialog() {
         onInteractOutside={event => {
           if (event.target instanceof Element && event.target.closest("[data-sonner-toaster]")) event.preventDefault();
         }}
-        className="flex h-[min(85dvh,820px)] flex-col gap-0 overflow-clip p-0 sm:max-w-4xl">
+        overlayClassName="cm-about-backdrop"
+        className="cm-release-history flex flex-col gap-0 overflow-clip rounded-3xl p-0 sm:max-w-[min(60rem,calc(100%-2rem))]">
         <ReleaseHistoryBody version={version} />
       </DialogContent>
     </Dialog>

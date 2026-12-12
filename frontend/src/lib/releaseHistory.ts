@@ -1,9 +1,21 @@
+import {
+  Activity, AudioWaveform, BarChart3, Blend, ClipboardCheck, Clusters, Crosshair, DoubleTempo, Download, Gauge,
+  Heart, HistoryIcon, KeyRound, Layers, LayoutGrid, Link2, ListMusic, Monitor, Palette, RefreshCw, Restore,
+  ShieldCheck, SkipForward, SlidersHorizontal, Spiral, SplitView, Star, Sun, Tags, TextSpellcheck, Upload,
+  type AppIcon,
+} from "./icons";
+
 export interface ReleaseHistoryEntry {
   readonly version: string;
   readonly date: string;
   readonly title: string;
   readonly summary: string;
-  readonly changes: readonly { readonly title: string; readonly body: string }[];
+  readonly changes: readonly {
+    readonly icon: AppIcon;
+    readonly tone: string;
+    readonly title: string;
+    readonly body: string;
+  }[];
 }
 
 /** Greek highlights for the dated versions in CHANGELOG.md, newest first. */
@@ -15,26 +27,38 @@ export const RELEASE_HISTORY: readonly ReleaseHistoryEntry[] = [
     summary: "Το CrateMind ανοίγει στα «Αρχεία». Μπορείς να βαθμολογείς κομμάτια ή να χτίζεις το set σου δίπλα στη λίστα και να προβάλλεις τα «Οπτικά» σε δεύτερη οθόνη.",
     changes: [
       {
+        icon: SplitView,
+        tone: "text-cm-blue",
         title: "Η συλλογή και το set δίπλα δίπλα",
         body: "Στην κάθετη μπάρα δίπλα στη λίστα διάλεξε «Αξιολόγηση» ή «Sets». Στην «Κατάσταση» θα βρεις όσα θέλουν προσοχή και στη «Συνέχεια» τα κομμάτια που φόρτωσες ή έπαιξες πρόσφατα.",
       },
       {
+        icon: Upload,
+        tone: "text-cm-chartreuse",
         title: "Εισαγωγή λίστας M3U8 ή M3U",
         body: "Στο «Crates & sets» πάτησε «Εισαγωγή M3U8» και έλεγξε ποια κομμάτια βρέθηκαν στη συλλογή. Ένα set κρατά τη σειρά και τις επαναλήψεις. Ένα crate κρατά κάθε κομμάτι μία φορά. Μπορείς να αναλύσεις μόνο τα κομμάτια της λίστας.",
       },
       {
+        icon: AudioWaveform,
+        tone: "text-cm-cyan",
         title: "Αλλαγές στον ήχο",
         body: "Τρέξε μία φορά «Ανάλυση · μόνο νέα» και άνοιξε «Δομή και φράσεις». Διάλεξε ένα μέρος στον χάρτη για να δεις τι αλλάζει στα πρίμα, στα μεσαία ή στον ρυθμό, χωρίς να μετακινήσεις το deck.",
       },
       {
+        icon: Crosshair,
+        tone: "text-cm-amber",
         title: "Το επόμενο break και το επόμενο drop",
         body: "Με τα «Σημεία μίξης», οι προτάσεις στα pads 6 και 7 ακολουθούν το deck. Στον «Βοηθό σημείου μίξης» πάτησε το όνομα του στόχου για να αλλάξεις σημείο εξόδου ή ξανά «Cue για drop» για το επόμενο drop.",
       },
       {
+        icon: Blend,
+        tone: "text-cm-magenta",
         title: "Automix από το κομμάτι που παίζει",
         body: "Πάτησε «Automix» δίπλα στο REC. Το CrateMind φορτώνει την επόμενη πρόταση στο άλλο deck και κάνει τη μετάβαση. Πάτησέ το ξανά για να αναλάβεις τη μίξη ενώ η μουσική συνεχίζει.",
       },
       {
+        icon: Monitor,
+        tone: "text-cm-violet",
         title: "Τα Οπτικά σε δεύτερη οθόνη",
         body: "Στα «Οπτικά» πάτησε W για ξεχωριστό παράθυρο. Στο MilkDrop πάτησε B για να βρεις ένα preset και να το βάλεις στα αγαπημένα. Για να δεις τις κατηγορίες παλιότερων πακέτων, κατέβασέ τα ξανά από τις ρυθμίσεις του MilkDrop.",
       },
@@ -47,22 +71,32 @@ export const RELEASE_HISTORY: readonly ReleaseHistoryEntry[] = [
     summary: "Η ανάλυση βρίσκει κομμάτια με παρόμοιο ήχο και εντοπίζει αρχεία ύποπτης ποιότητας. Το ενεργό set μπορεί να μείνει δίπλα στα Αρχεία, ενώ τα decks δείχνουν τα μέρη και τις φράσεις του κομματιού.",
     changes: [
       {
+        icon: Clusters,
+        tone: "text-cm-chartreuse",
         title: "Παρόμοιος ήχος και ποιότητα αρχείων",
         body: "Τρέξε μία φορά «Ανάλυση · μόνο νέα» για να εμφανιστούν οι προτάσεις παρόμοιου ήχου, οι οικογένειες ήχου, οι ενδείξεις ποιότητας και οι κυματομορφές της λίστας.",
       },
       {
+        icon: ClipboardCheck,
+        tone: "text-cm-amber",
         title: "Σχεδιασμός και προετοιμασία set",
         body: "Δοκίμασε τη σειρά ή τη μίξη ενός set πριν το αποθηκεύσεις. Η «Προετοιμασία gig» δείχνει τι λείπει ανά κομμάτι και αντιγράφει τα αρχεία του set σε φάκελο ή USB.",
       },
       {
+        icon: SplitView,
+        tone: "text-cm-blue",
         title: "Το ενεργό set δίπλα στα Αρχεία",
         body: "Άνοιξε τα Αρχεία και το ενεργό set στην ίδια οθόνη. Σύρε κομμάτια στο set και άλλαξε τη σειρά τους δίπλα στη συλλογή.",
       },
       {
+        icon: Layers,
+        tone: "text-cm-blue",
         title: "Μέρη και φράσεις στα decks",
         body: "Τα decks δείχνουν τα μέρη με χρώμα και μετρούν τα bars ανά φράση. Από το μενού του deck μπορείς να βάλεις loop στο μέρος που παίζει ή να συγχρονίσεις την επόμενη αλλαγή μέρους με το άλλο deck.",
       },
       {
+        icon: Spiral,
+        tone: "text-cm-violet",
         title: "MilkDrop στα Οπτικά",
         body: "Στα «Οπτικά» μπορείς να παίξεις presets MilkDrop που αντιδρούν στη μουσική των decks.",
       },
@@ -82,10 +116,14 @@ export const RELEASE_HISTORY: readonly ReleaseHistoryEntry[] = [
     summary: "Το CrateMind εγκαθιστά αυτόματα σταθερές εκδόσεις και στο Mac. Η πάνω μπάρα δείχνει την πρόοδο της ενημέρωσης και στις δύο πλατφόρμες.",
     changes: [
       {
+        icon: Download,
+        tone: "text-cm-cyan",
         title: "Πρόοδος στην πάνω μπάρα",
         body: "Βλέπεις πότε βρέθηκε μια ενημέρωση, πόσο έχει κατέβει και πότε είναι έτοιμη για εγκατάσταση.",
       },
       {
+        icon: RefreshCw,
+        tone: "text-cm-blue",
         title: "Εγκατάσταση όταν κλείνεις την εφαρμογή",
         body: "Μια έτοιμη ενημέρωση εγκαθίσταται στο κλείσιμο. Με το «Εγκατάσταση τώρα», το CrateMind κλείνει, ενημερώνεται και ανοίγει ξανά.",
       },
@@ -98,10 +136,14 @@ export const RELEASE_HISTORY: readonly ReleaseHistoryEntry[] = [
     summary: "Ο Maximizer μπήκε σε κάθε desktop έκδοση. Οι κάρτες προτάσεων δείχνουν BPM, κλειδί και υποείδος όπως στα Αρχεία.",
     changes: [
       {
+        icon: Gauge,
+        tone: "text-cm-magenta",
         title: "Maximizer στην κύρια έξοδο",
         body: "Ενεργοποιείται από την «Ένταση ακρόασης» ή τις ρυθμίσεις ήχου. Ρυθμίζεις στόχο έντασης και όριο κορυφής, με ένδειξη της μείωσης στάθμης.",
       },
       {
+        icon: BarChart3,
+        tone: "text-cm-cyan",
         title: "Σύνοψη σάρωσης και ανάλυσης",
         body: "Οι μετρήσεις στο μήνυμα ολοκλήρωσης ξεχωρίζουν με χρώμα.",
       },
@@ -114,14 +156,20 @@ export const RELEASE_HISTORY: readonly ReleaseHistoryEntry[] = [
     summary: "Η πρώτη δοκιμαστική έκδοση της σειράς 1.0 έφερε οδηγό πρώτης εκκίνησης, μπάρα πλοήγησης και έξι προβολές μέσα στα «Αρχεία».",
     changes: [
       {
+        icon: Restore,
+        tone: "text-cm-amber",
         title: "Επαναφορά αντιγράφων ασφαλείας",
         body: "Μπορείς να επαναφέρεις τη συλλογή από τις Ρυθμίσεις και να αφαιρείς ξεχωριστές εγγραφές από τη συλλογή διατηρώντας τα αρχεία ήχου.",
       },
       {
+        icon: KeyRound,
+        tone: "text-cm-violet",
         title: "BPM, κλειδί και AIFF",
         body: "Ορίζεις BPM και κλειδί με το χέρι. Το CrateMind εισάγει κλειδιά από το Traktor μόνο για ανάγνωση και παίζει αρχεία AIFF στα decks.",
       },
       {
+        icon: LayoutGrid,
+        tone: "text-cm-blue",
         title: "Νέα πλοήγηση",
         body: "Η μπάρα πλοήγησης αντικατέστησε την πλαϊνή στήλη. Προβολές όπως «Αρμονία», «Δομή και φράσεις» και «Διπλότυπα» ανοίγουν μέσα από τα «Αρχεία».",
       },
@@ -134,10 +182,14 @@ export const RELEASE_HISTORY: readonly ReleaseHistoryEntry[] = [
     summary: "Η ενέργεια, η σκοτεινότητα και η μελωδία βαθμολογούνται σε ονομασμένες ζώνες. Στο προφίλ DJ, οι βαθμολογίες συνυπολογίζονται στις προτάσεις για το set.",
     changes: [
       {
+        icon: Star,
+        tone: "text-cm-amber",
         title: "Προφίλ κομματιού",
         body: "Η βαθμολογία αποθηκεύεται με ένα πάτημα και το προφίλ αποκτά τα προαιρετικά πεδία «Φωνή» και «Ρίσκο για το floor».",
       },
       {
+        icon: SlidersHorizontal,
+        tone: "text-cm-magenta",
         title: "Εφέ, loops και αναζήτηση",
         body: "Δεκαεπτά εφέ απέκτησαν slider, τα loops φαίνονται πάνω στις μεγάλες κυματομορφές και η αναζήτηση προτείνει καλλιτέχνες και κομμάτια όσο πληκτρολογείς.",
       },
@@ -150,10 +202,14 @@ export const RELEASE_HISTORY: readonly ReleaseHistoryEntry[] = [
     summary: "Οι Ρυθμίσεις ανοίγουν πάνω από τη σελίδα που χρησιμοποιείς. Η πάνω μπάρα εμφανίζει ή κρύβει τα πλαϊνά πάνελ και η οθόνη ακολουθεί τη λειτουργία των pads.",
     changes: [
       {
+        icon: SlidersHorizontal,
+        tone: "text-cm-magenta",
         title: "Ρυθμίσεις φόρτωσης και μίξης",
         body: "Ρυθμίζεις την καμπύλη του crossfader, το εύρος του pitch fader, το σημείο εκκίνησης και τον μηδενισμό EQ, FILTER και FX στη φόρτωση.",
       },
       {
+        icon: SkipForward,
+        tone: "text-cm-amber",
         title: "Jump pads και συνεργασίες",
         body: "Τα jump pads κάνουν άλματα κατά bars ή μέρη του κομματιού. Με «Καθαρά ονόματα», ένα EP συνεργασίας μετρά στη συλλογή κάθε καλλιτέχνη που συμμετέχει.",
       },
@@ -166,10 +222,14 @@ export const RELEASE_HISTORY: readonly ReleaseHistoryEntry[] = [
     summary: "Τα «Καθαρά ονόματα» βρίσκουν μία γραφή για καλλιτέχνες και τίτλους με βάση τα tags και τις επιλογές σου. Οι αυτόματες μεταβάσεις μπορούν να χρονομετρηθούν από τη δομή των κομματιών.",
     changes: [
       {
+        icon: TextSpellcheck,
+        tone: "text-cm-cyan",
         title: "Έλεγχος ονομάτων",
         body: "Ο «Καθαρισμός ονομάτων» συγκεντρώνει τις αμφίβολες περιπτώσεις και εξηγεί από πού προκύπτει κάθε όνομα. Οι επιλογές αποθηκεύονται στο CrateMind.",
       },
       {
+        icon: ShieldCheck,
+        tone: "text-cm-amber",
         title: "Διάταξη μίξης και προστασία εξόδου",
         body: "Η πάνω μπάρα δείχνει τη στάθμη, την εγγραφή και την ανάλυση. Η κύρια έξοδος αποκτά limiter ασφαλείας και οι κυματομορφές δείχνουν πόσα bars μένουν μέχρι το επόμενο μέρος.",
       },
@@ -182,10 +242,14 @@ export const RELEASE_HISTORY: readonly ReleaseHistoryEntry[] = [
     summary: "Το CrateMind διατίθεται ως ελεύθερο λογισμικό με άδεια GPL-3.0. Ο μίκτης γράφει το set σε WAV ή AAC και κάθε deck αποκτά δική του σειρά εφέ.",
     changes: [
       {
+        icon: HistoryIcon,
+        tone: "text-cm-blue",
         title: "Ιστορικό και επαναφορά των decks",
         body: "Το ιστορικό κρατά τι έπαιξες. Μετά από απρόσμενο κλείσιμο, η εφαρμογή προτείνει επαναφορά των decks.",
       },
       {
+        icon: KeyRound,
+        tone: "text-cm-violet",
         title: "Κλειδί και ένταση κομματιού",
         body: "Το κλειδί μετριέται από ολόκληρο το κομμάτι και δείχνει «?» όταν υπάρχει αβεβαιότητα. Η συλλογή αποκτά στήλη και φίλτρο LUFS.",
       },
@@ -198,10 +262,14 @@ export const RELEASE_HISTORY: readonly ReleaseHistoryEntry[] = [
     summary: "Το CrateMind υπολογίζει δικό του beatgrid από τον ήχο και το προτιμά όταν η μέτρηση είναι αξιόπιστη. Το Sync κλειδώνει tempo και beats στο άλλο deck.",
     changes: [
       {
+        icon: Layers,
+        tone: "text-cm-blue",
         title: "Δομή και φράσεις",
         body: "Η ανάλυση εντοπίζει πού μπαίνει και πού κόβεται το μπάσο. Τα decks σχεδιάζουν τις γραμμές φράσης στις κυματομορφές.",
       },
       {
+        icon: ListMusic,
+        tone: "text-cm-chartreuse",
         title: "Crates και sets μαζί με τη συλλογή",
         body: "Τα crates, τα sets, οι ετικέτες και οι προτάσεις βρίσκονται στον ίδιο χώρο με τον πίνακα κομματιών.",
       },
@@ -214,6 +282,8 @@ export const RELEASE_HISTORY: readonly ReleaseHistoryEntry[] = [
     summary: "Διατίθεται υπογεγραμμένο DMG για Mac με Apple Silicon. Οι εγκαταστάσεις Windows της 0.5.0 παίρνουν την πρώτη αυτόματη ενημέρωσή τους.",
     changes: [
       {
+        icon: Sun,
+        tone: "text-cm-amber",
         title: "Φωτεινό θέμα",
         body: "Τα περιγράμματα διακρίνονται καλύτερα και τα αναπτυσσόμενα μενού ανοίγουν κάτω από το πεδίο τους.",
       },
@@ -226,10 +296,14 @@ export const RELEASE_HISTORY: readonly ReleaseHistoryEntry[] = [
     summary: "Στο «Χτίσιμο set» μπορείς να ακούς και να επεξεργάζεσαι κάθε μετάβαση. Η «Αναπαραγωγή ως μίξη» παίζει ολόκληρο το set στα δύο decks.",
     changes: [
       {
+        icon: RefreshCw,
+        tone: "text-cm-blue",
         title: "Εγκατάσταση και ενημερώσεις Windows",
         body: "Ο νέος εγκαταστάτης λειτουργεί με ένα κλικ και υποστηρίζει αυτόματες ενημερώσεις.",
       },
       {
+        icon: Link2,
+        tone: "text-cm-cyan",
         title: "Ιστορικό μετά από μετακίνηση αρχείου",
         body: "Η σάρωση ξανασυνδέει ένα αρχείο που μετακινήθηκε ή μετονομάστηκε με την αρχική του εγγραφή, ώστε να κρατήσει το ιστορικό του.",
       },
@@ -242,10 +316,14 @@ export const RELEASE_HISTORY: readonly ReleaseHistoryEntry[] = [
     summary: "Η ανάλυση δέχεται διαφορετικό εύρος BPM ανά φάκελο, crate ή επιλογή. Η αρχική οθόνη αποκτά πίνακα και η συλλογή πλαϊνά φίλτρα.",
     changes: [
       {
+        icon: DoubleTempo,
+        tone: "text-cm-cyan",
         title: "Διόρθωση tempo με ένα κλικ",
         body: "Μπορείς να υποδιπλασιάσεις ή να διπλασιάσεις το BPM ενός κομματιού με τα κουμπιά ×½ και ×2.",
       },
       {
+        icon: Heart,
+        tone: "text-cm-magenta",
         title: "Πίνακας μουσικοθεραπείας",
         body: "Το προφίλ «Μουσικοθεραπεία» αποκτά δικό του πίνακα, «Χάρτη συναισθήματος» και εκτίμηση tempo για πιο αργή μουσική.",
       },
@@ -258,6 +336,8 @@ export const RELEASE_HISTORY: readonly ReleaseHistoryEntry[] = [
     summary: "Το προφίλ «Μουσικοθεραπεία» προσαρμόζει τις κλίμακες και υποστηρίζει δικά σου λεξιλόγια. Η desktop εφαρμογή αναλύει BPM και κλειδί τοπικά.",
     changes: [
       {
+        icon: Tags,
+        tone: "text-cm-chartreuse",
         title: "Μαζική επεξεργασία και αναζήτηση",
         body: "Μπορείς να βάλεις ετικέτες σε πολλά κομμάτια μαζί και να ψάχνεις με ή χωρίς τόνους, ακόμη και με μέρος μιας λέξης.",
       },
@@ -270,6 +350,8 @@ export const RELEASE_HISTORY: readonly ReleaseHistoryEntry[] = [
     summary: "Διορθώθηκε η εκκίνηση στα Windows και οι κάρτες των Χαρτών ενέργειας εμφανίζονται μετά τη φόρτωση.",
     changes: [
       {
+        icon: Palette,
+        tone: "text-cm-violet",
         title: "Εμφάνιση στην έκδοση web",
         body: "Τα γυάλινα κουμπιά και το μεταλλικό λογότυπο εμφανίζονται ξανά κανονικά.",
       },
@@ -282,10 +364,14 @@ export const RELEASE_HISTORY: readonly ReleaseHistoryEntry[] = [
     summary: "Οι κυματομορφές των decks απέκτησαν υφή και χρώμα ανά ζώνη συχνοτήτων. Το CrateMind αποκτά αριθμό έκδοσης και ιστορικό αλλαγών.",
     changes: [
       {
+        icon: AudioWaveform,
+        tone: "text-cm-cyan",
         title: "Αναδίπλωση κυματομορφών",
         body: "Μπορείς να συμπτύξεις το πάνελ των κυματομορφών όσο συνεχίζεται η αναπαραγωγή.",
       },
       {
+        icon: Palette,
+        tone: "text-cm-violet",
         title: "Ανανεωμένη εμφάνιση",
         body: "Η πλαϊνή μπάρα αποκτά μεταλλικό λογότυπο και οι Ρυθμίσεις τέσσερα νέα φόντα για φωτεινό και σκοτεινό θέμα.",
       },
@@ -298,6 +384,8 @@ export const RELEASE_HISTORY: readonly ReleaseHistoryEntry[] = [
     summary: "Η πρώτη εγκαταστάσιμη desktop έκδοση έφερε δύο decks, μίκτη, υποστήριξη του Numark Mixtrack Platinum FX και εγκαταστάτη Windows.",
     changes: [
       {
+        icon: Activity,
+        tone: "text-cm-cyan",
         title: "Beatgrid από djay",
         body: "Μπορείς να εισαγάγεις beatgrids από το djay Pro με πρόσβαση μόνο για ανάγνωση και να ορίσεις την αρχή του πρώτου bar στο CrateMind.",
       },

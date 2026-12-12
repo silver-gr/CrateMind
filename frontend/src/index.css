@@ -7,6 +7,7 @@
 @import "./styles/tagging.css";
 @import "./styles/pages.css";
 @import "./styles/about.css";
+@import "./styles/releaseHistory.css";
 @source not "../design-lab";
 
 @custom-variant dark (&:is(.dark *, [data-theme="dark"] *));

@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { cn } from "../lib/cn";
 
-export function ReadingContents({ label, items, current, onSelect, compactOnMobile = false }: {
+export function ReadingContents({ label, items, current, onSelect, compactOnMobile = false, className }: {
+  className?: string;
   label: string;
   items: readonly { id: string; label: ReactNode }[];
   current: string | null;
@@ -28,6 +29,7 @@ export function ReadingContents({ label, items, current, onSelect, compactOnMobi
     <nav ref={nav} aria-label={label} className={cn(
       "relative shrink-0 overscroll-contain sm:w-52 sm:overflow-x-hidden sm:overflow-y-auto sm:border-r sm:border-cm-border sm:px-3 sm:py-4",
       compactOnMobile ? "max-sm:overflow-x-auto max-sm:border-b max-sm:border-cm-border max-sm:p-2" : "hidden sm:block",
+      className,
     )}>
       <ol className={cn("sm:space-y-0.5", compactOnMobile && "max-sm:flex max-sm:w-max max-sm:gap-1")}>
         {items.map(item => (

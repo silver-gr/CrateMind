@@ -53,16 +53,18 @@ export const DIALOG_CLOSE_CLASS =
 
 function DialogContent({
   className,
+  overlayClassName,
   children,
   showCloseButton = true,
   onEscapeKeyDown,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
+  overlayClassName?: string
   showCloseButton?: boolean
 }) {
   return (
     <DialogPortal data-slot="dialog-portal">
-      <DialogOverlay />
+      <DialogOverlay className={overlayClassName} />
       {/* Rounded to whole pixels: the blur makes the window a layer of its own, and WebKit draws a layer shifted by half a
           pixel with soft text. */}
       <DialogPrimitive.Content
