@@ -6,10 +6,11 @@ import { CommandRow } from "../src/components/PaletteRow";
 import {
   PALETTE_COMMANDS, RECENT_MAX, REASONS, commandFromKey, commandKey, deckReason, describeCommand, loadReason,
   matchTracks, needsServerSearch, nextInSet, nextPlan, parseCommands, parseRecent, pushRecent, ratingTarget, shownValues,
-  commandAction, namesAPage, completeCommand, paletteEntries, alreadyHolds, addSetReason, type PaletteCommand, type PaletteDeck, type PaletteWorld,
+  commandAction, namesAPage, completeCommand, paletteEntries, alreadyHolds, addSetReason, artistLibraryHref, matchArtists,
+  paletteResultOrder, type PaletteCommand, type PaletteDeck, type PaletteWorld,
 } from "../src/lib/paletteCommands";
 import { runAddToSet, runCommand, runLoad, runNext, type PaletteIo } from "../src/lib/paletteRun";
-import { MIN_NEEDLE, trackEntries } from "../src/lib/searchSuggest";
+import { MIN_NEEDLE, artistEntries, trackEntries } from "../src/lib/searchSuggest";
 import { DECK_REASONS, deckControlReasons } from "../src/lib/menus/deckMenu";
 import type { Profile, Track } from "../src/lib/types";
 
@@ -186,7 +187,41 @@ describe("commands: typed in Greek or English, partial words expand", () => {
   });
 });
 
-describe("pages or tracks first", () => {
+describe("artists: catalog matches and Library links", () => {
+  const entries = artistEntries([
+    { name: "Team Gotalien", track_count: 70 },
+    { name: "Gotalien", track_count: 58 },
+    { name: "Gotalien F", track_count: 6 },
+    { name: "Gotalien C", track_count: 9 },
+    { name: "Gotalien E", track_count: 7 },
+    { name: "Gotalien D", track_count: 8 },
+    { name: 'Mr "Black"', track_count: 1 },
+    { name: 'Gotalien "!!!!!!!!!!!!!!!!"', track_count: 100 },
+  ]);
+  test("takes up to five ranked name matches with their profile counts", () => {
+    const matches = matchArtists("GÓTAL", entries);
+    expect(matches.map(({ name, count }) => [name, count])).toEqual([
+      ["Gotalien", 58], ["Gotalien C", 9], ["Gotalien D", 8], ["Gotalien E", 7], ["Gotalien F", 6],
+    ]);
+    expect(matches[0].needle).toBe("gotal");
+  });
+  test("one letter and search syntax offer no artists", () => {
+    for (const text of ["g", "artist:gotalien", '"gotalien"', "-gotalien"]) {
+      expect(matchArtists(text, entries)).toEqual([]);
+    }
+  });
+  test("a quoted name uses its longest quotable part and opens the Library table", () => {
+    const [match] = matchArtists("mr", entries);
+    expect(match.name).toBe('Mr "Black"');
+    const href = artistLibraryHref(match.query, "/library", "?q=old&view=names&section=review&track=12&panel=history");
+    const url = new URL(href, "http://localhost");
+    expect(url.pathname).toBe("/library");
+    expect([...url.searchParams]).toEqual([["q", 'artist:"Black"'], ["panel", "history"]]);
+    expect(artistLibraryHref(match.query, "/sets", "?q=old&panel=history")).toBe('/library?q=artist%3A%22Black%22');
+  });
+});
+
+describe("palette group order and artist highlight", () => {
   const pages = [["Sets", "playlists"], ["Αρχεία", "library"], ["Καθαρισμός ονομάτων", "names"], ["Ρυθμίσεις · Ήχος"]];
   test("a typed page name keeps the pages first (no track called «Sunsets» takes Enter from «sets»)", () => {
     expect(namesAPage("sets", pages)).toBe(true);
@@ -197,6 +232,22 @@ describe("pages or tracks first", () => {
   test("a loose letter match is not a page name, so the tracks come first", () => {
     expect(namesAPage("αστρα", pages)).toBe(false); // «Καθαρισμός ονομάτων» holds α, σ, τ, ρ, α in order
     expect(namesAPage("storm", pages)).toBe(false);
+  });
+  test("names arriving after typing take the first highlight from the tracks", () => {
+    const text = "gotalien";
+    const names = artistEntries([{ name: "Gotalien", track_count: 58 }]);
+    const order = (entries: typeof names | null) => paletteResultOrder({
+      hasTracks: true, hasArtists: matchArtists(text, entries).length > 0, namesPage: namesAPage(text, pages), complete: false,
+    });
+    expect(order(null)).toEqual({ pagesFirst: false, commandsFirst: false, firstArtist: null });
+    expect(order(names)).toEqual({ pagesFirst: false, commandsFirst: false, firstArtist: "artist-0" });
+  });
+  test("an artist alone precedes partial commands, while a named page or a complete command keeps precedence", () => {
+    const artistOnly = { hasTracks: false, hasArtists: true, namesPage: false, complete: false };
+    expect(paletteResultOrder(artistOnly)).toEqual({ pagesFirst: false, commandsFirst: false, firstArtist: "artist-0" });
+    expect(paletteResultOrder({ ...artistOnly, namesPage: true })).toEqual({ pagesFirst: true, commandsFirst: false, firstArtist: null });
+    expect(paletteResultOrder({ ...artistOnly, complete: true })).toEqual({ pagesFirst: false, commandsFirst: true, firstArtist: null });
+    expect(paletteResultOrder({ ...artistOnly, hasArtists: false })).toEqual({ pagesFirst: true, commandsFirst: true, firstArtist: null });
   });
 });
 
@@ -446,12 +497,15 @@ describe("rows and wiring", () => {
     expect(palette).not.toContain("beginBlankFetch");
   });
 
-  test("each opening starts on cmdk's first row; matched rows keep the palette's order", () => {
+  test("each opening clears the highlight and loads names; late artists respect manual selection", () => {
     const palette = read("../src/components/CommandPalette.tsx");
     // A highlight left from the last opening would match no row, and Enter would do nothing.
     expect(palette).toContain('setHighlighted(""); }');
     expect(palette).toContain("filter: paletteFilter");
-    expect(palette).not.toContain("useEffect(() => { if (firstRow)");
+    expect(palette).toMatch(/if \(open\) \{\s*setRecent\(readRecent\(\)\);\s*requestArtistNames\(\);/);
+    expect(palette.match(/requestArtistNames\(\)/g)).toHaveLength(1);
+    expect(palette).toContain("open && !page ? matchArtists(searchText, artistNames)");
+    expect(palette).toContain("if (firstArtist && !moved.current) setHighlighted(firstArtist)");
     // Back from a track's actions gives the typed text back.
     expect(palette).toContain("setSearch(before)");
   });
@@ -461,5 +515,15 @@ describe("rows and wiring", () => {
     expect(library).toContain('const trackParam = params.get("track");');
     expect(library).toContain('next.delete("track");');
     expect(library).toContain("setOpenTrack(");
+  });
+
+  test("artist selection opens the Library, which updates the list on a new q", () => {
+    const palette = read("../src/components/CommandPalette.tsx");
+    const library = read("../src/pages/Library.tsx");
+    expect(palette).toContain("forceMount onSelect={() => openArtist(query)}");
+    expect(palette).toContain("navigate(artistLibraryHref(query, here.pathname, here.search))");
+    expect(library).toContain('const appliedQuery = params.get("q") ?? "";');
+    expect(library).toContain("setQuery(appliedQuery)");
+    expect(library).toContain("load(appliedQuery, cached !== null)");
   });
 });
