@@ -15,11 +15,12 @@ describe('the wiring', () => {
       at('ctx.globalCompositeOperation = "source-atop";'),
       at('ctx.globalCompositeOperation = "destination-over";'),
       at('ctx.globalAlpha = LOOP_BAND_FILL;'),
-      at('L.edge === "top" ? 0 : el.height - lh'),
+      at('ctx.fillRect(b.x, line.top, b.w, line.height)'),
       at('if (L.grid) drawBeats('),
     ];
     expect(order).toEqual([...order].sort((a, b) => a - b));
-    for (const text of ['source-atop', 'destination-over', 'LANE_TINT_ALPHA', 'LANE_LINE_PX', 'sectionBands(']) expect(draw).toContain(text);
+    for (const text of ['source-atop', 'destination-over', 'LANE_TINT_ALPHA', 'geometry.bassLine', 'geometry.softLine', 'sectionBands(']) expect(draw).toContain(text);
+    expect(draw).toContain('ctx.fillRect(b.x, geometry.tintTop, b.w, geometry.tintHeight)');
     // Each composite operation is put back to the default right after its fills.
     expect(draw.split('ctx.globalCompositeOperation = "source-over";').length - 1).toBe(2);
   });
@@ -56,7 +57,7 @@ describe('the wiring', () => {
   });
 
   test('the marks («Break · 16 bars») only while the parts are not tagged; their colour bars only with «Επισήμανση μερών» on', () => {
-    expect(src).toContain('if (L.marks.length && !L.tags) {');
+    expect(src).toContain('if (L.marks.length && !L.tags && y != null) {');
     expect(src).toContain('const barW = L.sectionsOn && L.spans.length === L.marks.length ? Math.round(3 * dpr) : 0;');
     expect(src).toContain('barW + ctx.measureText(mark.text).width + 2 * pad');
   });
@@ -65,6 +66,7 @@ describe('the wiring', () => {
     const beats = src.slice(src.indexOf('function drawBeats('), src.indexOf('  useEffect(() => {\n    const el = wrap.current;\n    const c = canvas.current;'));
     expect(beats).toContain('laneBarLabel(b, { grid: g, pb: L.pb, mode: L.barMode, every, trusted, guess, tags: L.tags })');
     expect(beats.split('barLabelVisible(').length - 1).toBe(1);
-    expect(beats).toContain('ctx.fillStyle = coloured ? (L.light ? "#ffffff" : "#000000") : ink.bar;');
+    expect(beats).toContain('barLabelVisible(span.left / dpr, (span.right - span.left) / dpr');
+    expect(beats).toContain('ctx.fillStyle = ink.halo;\n      ctx.fill();\n      if (!partFill(ctx, label.tag.kind, L.theme))');
   });
 });

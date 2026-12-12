@@ -177,14 +177,83 @@ export function sectionBands(spans: readonly { start_s: number; end_s: number }[
 /**
  * «Επισήμανση μερών» on the lanes, drawn per frame (never in a tile): a soft tint of each part's colour behind the waveform
  * (sure, unsure structure), a line on the outer edge (LANE_LINE_PX CSS px where the bass plays, 1 where not) and a tag
- * («1 Drop») after the bar number where a part starts (its box's strength, its padding in CSS px).
+ * («1 Drop») after the bar number where a part starts.
  */
 export const LANE_TINT_ALPHA = 0.16;
 export const LANE_TINT_UNSURE_ALPHA = 0.08;
 export const LANE_LINE_PX = 2;
-export const LANE_TAG_ALPHA = 0.9;
-export const LANE_TAG_UNSURE_ALPHA = 0.45;
-export const LANE_TAG_PAD_PX = 2;
+export const LANE_LABEL_ROW_PX = 19;
+export const LANE_TAG_ALPHA = 0.25;
+export const LANE_TAG_UNSURE_ALPHA = 0.12;
+export const LANE_TAG_PAD_PX = 4;
+const LANE_LABEL_GAP_PX = 4;
+const LANE_LABEL_HALO_PX = 1;
+const LANE_TAG_BORDER_PX = 1;
+
+/** Device pixels from the lane's outer edge. The row stays put when the tint or grid style changes. */
+export function laneLabelGeometry(edge: "top" | "bottom", height: number, dpr: number) {
+  const fromOuter = (inset: number, boxHeight: number) => edge === "top" ? inset : height - inset - boxHeight;
+  const rowInset = (LANE_LINE_PX + LANE_LABEL_GAP_PX) * dpr;
+  const rowHeight = LANE_LABEL_ROW_PX * dpr;
+  const rowEnd = rowInset + rowHeight;
+  const tintInset = Math.min(height, rowEnd + LANE_LABEL_GAP_PX * dpr);
+  const tintHeight = height - tintInset;
+  const line = (cssHeight: number) => {
+    const lineHeight = Math.max(1, Math.round(cssHeight * dpr));
+    return { top: fromOuter(0, lineHeight), height: lineHeight };
+  };
+  // The old standalone part mark sits 15 px in from the inner edge. Skip it when it would enter the label row.
+  const fallbackHeight = Math.round(12 * dpr);
+  const fallbackInset = height - Math.round(15 * dpr) - fallbackHeight;
+  return {
+    bassLine: line(LANE_LINE_PX),
+    softLine: line(1),
+    labelCenter: fromOuter(rowInset, rowHeight) + rowHeight / 2,
+    tintTop: fromOuter(tintInset, tintHeight),
+    tintHeight,
+    fallbackTop: fallbackInset >= rowEnd ? fromOuter(fallbackInset, fallbackHeight) : null,
+    fallbackHeight,
+  };
+}
+
+/** Type and box metrics for the deck lanes. Dimensions are in device pixels. */
+export function laneLabelStyle(strong: boolean, light: boolean, dpr: number) {
+  const size = strong ? 13 : 12;
+  return {
+    font: `600 ${size * dpr}px "JetBrains Mono Variable", ui-monospace, monospace`,
+    ink: light ? "#202127" : "#f5f5f5",
+    haloWidth: LANE_LABEL_HALO_PX * dpr,
+    haloAlpha: 0.6,
+    tagBorder: LANE_TAG_BORDER_PX * dpr,
+    tagRadius: 3 * dpr,
+    tagHeight: (size + 2 * (2 + LANE_TAG_BORDER_PX)) * dpr,
+    tagTextInset: (LANE_TAG_PAD_PX + LANE_TAG_BORDER_PX) * dpr,
+  };
+}
+
+/** The painted span of a number, a tag or both, including the number's halo and the tag's border. */
+export function laneLabelSpan(lineX: number, numberWidth: number, tagWidth: number | null, dpr: number) {
+  const numberX = lineX + 3 * dpr;
+  const haloSide = numberWidth ? LANE_LABEL_HALO_PX * dpr / 2 : 0;
+  const tag = tagWidth == null ? null : {
+    x: numberX + (numberWidth ? numberWidth + LANE_LABEL_GAP_PX * dpr : 0),
+    width: tagWidth + 2 * (LANE_TAG_PAD_PX + LANE_TAG_BORDER_PX) * dpr,
+  };
+  return { numberX, tag, left: numberX - haloSide, right: tag ? tag.x + tag.width : numberX + numberWidth + haloSide };
+}
+
+/** Keep part starts first, then numbers from left to right. The status text occupies the row to its measured right edge. */
+export function selectLaneLabels<T extends { left: number; right: number; part: boolean }>(labels: readonly T[], dpr: number, statusRight: number | null): T[] {
+  const gap = LANE_LABEL_GAP_PX * dpr;
+  const kept: T[] = [];
+  const ordered = [...labels].sort((a, b) => Number(b.part) - Number(a.part) || a.left - b.left);
+  for (const label of ordered) {
+    if (statusRight != null && label.left < statusRight + gap) continue;
+    if (kept.some(other => label.left < other.right + gap && label.right + gap > other.left)) continue;
+    kept.push(label);
+  }
+  return kept;
+}
 
 /** A lane's label at one downbeat: the bar number (`text`, empty for a tag alone) and the part it starts, if tagged. */
 export type LaneBarLabel = { text: string; tag: { text: string; kind: SectionKind } | null };
