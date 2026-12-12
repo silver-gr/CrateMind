@@ -33,6 +33,7 @@ function view(props: Partial<PrepTrackViewProps> & { cues?: TrackCue[]; slots?: 
     <TooltipProvider>
       <PrepTrackView track={track} position="3 / 40" needs={needs} grid={g} structure={structure} duration={duration} bpm={150}
         cues={cues} cueError={null} downbeatValue={null} bassTarget={null} bassBeat={1} refS={at(64)} keeping={false}
+        deckPlaying={{ A: null, B: null }} onToggleDeck={() => {}}
         run={() => {}} onNext={() => {}} onSkip={() => {}} {...props} />
     </TooltipProvider>,
   );
@@ -65,6 +66,17 @@ describe("one track of the walk", () => {
     expect(out).toMatch(/<button[^>]*disabled=""[^>]*>Κράτα τα cues/);
     expect(out).toContain("Επαναφορά στο grid");
     expect(out).not.toMatch(/\d\?</);
+  });
+  test("audition controls name the loaded deck and reflect play or pause", () => {
+    const empty = view();
+    expect(empty).not.toContain('aria-label="Αναπαραγωγή στο Deck');
+    expect(empty).toContain("πάτα «Αναπαραγωγή» δίπλα του");
+    const deckB = view({ deckPlaying: { A: null, B: false } });
+    expect(deckB).toContain('aria-label="Αναπαραγωγή στο Deck B"');
+    expect(deckB).not.toContain('aria-label="Αναπαραγωγή στο Deck A"');
+    const both = view({ deckPlaying: { A: false, B: true } });
+    expect(both).toContain('aria-label="Αναπαραγωγή στο Deck A"');
+    expect(both).toContain('aria-label="Παύση στο Deck B"');
   });
   test("«Το 1 στο μπάσο» only when the bass falls elsewhere, with the beat named", () => {
     expect(view()).not.toContain("Το 1 στο μπάσο");

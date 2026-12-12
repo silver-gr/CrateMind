@@ -1,11 +1,12 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { hasOpenSurface } from "../lib/keyboardGuard";
+import { hasOpenSurface, isTypingTarget, prepShortcutSurface } from "../lib/keyboardGuard";
 import { useShownSplitPart } from "../lib/librarySplit";
-import { anyWindowOpen, noteWindowOpen } from "../lib/openWindows";
+import { anyWindowOpen, noteWindowOpen, useWindowOpen } from "../lib/openWindows";
 import { usePagePanels } from "../lib/pagePanels";
 import { usePlayer, useTwoDeck } from "../lib/player";
 import { usePref } from "../lib/prefs";
+import { PREP_PATH } from "../lib/prepQueue";
 import { isMacPlatform } from "../lib/settingsWindow";
 import { shortcutSections, type ShortcutsSection } from "../lib/shortcuts";
 import { onShortcutsRequest } from "../lib/shortcutsWindow";
@@ -75,6 +76,7 @@ export default function ShortcutsDialog() {
   const [open, setOpen] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
   const { pathname, search } = useLocation();
+  const prepOpen = useWindowOpen("prep");
   const [profile] = usePref("libraryProfile");
   const [facetPanel] = usePref("libraryFacetPanel");
   const panels = usePagePanels();
@@ -87,8 +89,8 @@ export default function ShortcutsDialog() {
 
   useEffect(() => {
     let frame = 0;
-    function show() {
-      if (open || anotherSurfaceIsOpen()) return false;
+    function show(fromPrep = false) {
+      if (open || (!fromPrep && anotherSurfaceIsOpen())) return false;
       const active = document.activeElement;
       opener.current = active instanceof HTMLElement ? active : null;
       setOpen(true);
@@ -100,12 +102,15 @@ export default function ShortcutsDialog() {
       if (open) {
         event.preventDefault();
         setOpen(false);
-      } else if (show()) event.preventDefault();
+      } else {
+        const prep = prepShortcutSurface(event.target);
+        if (show(prep !== null && !isTypingTarget(event.target, prep))) event.preventDefault();
+      }
     }
     const unsubscribe = onShortcutsRequest(() => {
       // A command palette selection can hand off to this dialog after its own close has reached the DOM.
       window.cancelAnimationFrame(frame);
-      frame = window.requestAnimationFrame(show);
+      frame = window.requestAnimationFrame(() => show());
     });
     window.addEventListener("keydown", onKey);
     return () => {
@@ -129,7 +134,8 @@ export default function ShortcutsDialog() {
             if (event.target instanceof Element && event.target.closest("[data-sonner-toaster]")) event.preventDefault();
           }}>
           <ShortcutsDialogContent sections={shortcutSections({
-            pathname, search, profile, panels, shownSplit, hasDeckTrack,
+            pathname: prepOpen ? PREP_PATH : pathname, search, profile, shownSplit, hasDeckTrack,
+            panels: prepOpen ? { left: null, right: null, split: null } : panels,
             cratesShown: facetPanel.open && facetPanel.tab === "crates",
             mac: isMacPlatform(), option: optionKeyName(),
           })} />

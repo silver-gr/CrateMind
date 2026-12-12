@@ -143,7 +143,7 @@ export const TOUR_TIPS: readonly TourTip[] = [
     ambient: true, where: { path: "/sets" },
     anchor: SET_MENU,
     show: { kind: "go", path: "/sets" },
-    action: { label: "Άνοιξέ τη", target: { kind: "go", path: "/prep" } },
+    action: { label: "Άνοιξέ τη", target: { kind: "prep" } },
   },
   {
     id: "gig-prep", group: "gig",

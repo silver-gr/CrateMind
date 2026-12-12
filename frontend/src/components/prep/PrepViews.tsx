@@ -11,21 +11,20 @@ import { StatusMark } from "../ui/StatusMark";
 import { barIndexAt, beatPosition, timeAtBeat, type BeatGrid } from "../../lib/beatGrid";
 import { cn } from "../../lib/cn";
 import { batchProgressText, cuesInTracks } from "../../lib/cueBatch";
-import { Check, CircleDashed, SkipForward } from "../../lib/icons";
+import { Check, CircleDashed, Pause, Play, SkipForward } from "../../lib/icons";
 import { trackLine } from "../../lib/menus/trackMenu";
+import type { DeckId } from "../../lib/player";
 import { firstBassTime, PREP_KEYS, PREP_MAX, type BarState, type PrepAction, type PrepNeeds, type PrepSession } from "../../lib/prepQueue";
 import { formatClock, type CueSuggestion, type TrackStructure } from "../../lib/trackStructure";
 import type { Track, TrackCue } from "../../lib/types";
 
 /**
- * A click never leaves the page's focus on a button: Chromium and WebView2 focus a clicked button, and Enter, the key for
- * «Επόμενο», would then press that button again (a second «−1 beat»). The press also lets go of an earlier focus, so
- * Enter moves on; a button reached with Tab still takes Enter as its own.
+ * Return mouse focus to the dialog so Enter moves on instead of activating the clicked button again.
+ * A button reached with Tab still takes Enter as its own.
  */
 export function keepFocus(e: MouseEvent) {
   e.preventDefault();
-  const active = document.activeElement;
-  if (active instanceof HTMLElement && active !== document.body) active.blur();
+  e.currentTarget.closest<HTMLElement>("[data-prep-dialog]")?.focus({ preventScroll: true });
 }
 
 export function PrepList({ tracks, session, cut, onPick }: { tracks: Track[]; session: PrepSession; cut: boolean; onPick(index: number): void }) {
@@ -34,7 +33,7 @@ export function PrepList({ tracks, session, cut, onPick }: { tracks: Track[]; se
   useEffect(() => { currentRef.current?.scrollIntoView({ block: "nearest" }); }, [session.at]);
   return (
     <nav aria-label="Λίστα προετοιμασίας" className="relative min-h-[30%] shrink-0 @3xl/prep:w-[clamp(260px,32%,420px)] @3xl/prep:min-h-0">
-      <div className="scroll-fade-y absolute inset-0 overflow-y-auto px-3 py-3 pb-24">
+      <div className="scroll-fade-y absolute inset-0 overflow-y-auto overscroll-contain px-3 py-3 pb-24">
         {cut && <p role="note" className="px-2 pb-2 text-2xs leading-4 text-cm-muted">{`Μόνο τα πρώτα ${PREP_MAX.toLocaleString("el-GR")} κομμάτια.`}</p>}
         <ol className="space-y-0.5">
           {session.ids.map((id, i) => {
@@ -93,13 +92,16 @@ export interface PrepTrackViewProps {
   bassBeat: number | null;
   refS: number | null;
   keeping: boolean;
+  /** null when the displayed track is absent from the deck. */
+  deckPlaying: Readonly<Record<DeckId, boolean | null>>;
+  onToggleDeck(deck: DeckId): void;
   run(action: PrepAction | "reset"): void;
   onNext(): void;
   onSkip(): void;
 }
 
 /** One track of the walk: what it needs, its structure with the cues, the bar line and the cues of pads 5–8. */
-export function PrepTrackView({ track, position, needs, grid, structure, duration, bpm, cues, cueError, downbeatValue, bassTarget, bassBeat, refS, keeping, run, onNext, onSkip }: PrepTrackViewProps) {
+export function PrepTrackView({ track, position, needs, grid, structure, duration, bpm, cues, cueError, downbeatValue, bassTarget, bassBeat, refS, keeping, deckPlaying, onToggleDeck, run, onNext, onSkip }: PrepTrackViewProps) {
   const canMoveBar = !!grid && needs.bar !== "none" && needs.bar !== "loading";
   return (
     <article aria-label={trackLine(track)} className="mx-auto max-w-3xl space-y-6">
@@ -109,11 +111,27 @@ export function PrepTrackView({ track, position, needs, grid, structure, duratio
           <h2 className="truncate text-lg font-semibold text-cm-text" title={track.title || track.file_name}>{track.title || track.file_name}</h2>
           <p className="truncate text-sm text-cm-muted">{[track.artist, bpm != null ? `${bpm.toFixed(bpm % 1 ? 1 : 0)} BPM` : null, duration > 0 ? formatClock(duration) : null].filter(Boolean).join(" · ")}</p>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <Button type="button" onMouseDown={keepFocus} size="sm" variant="outline" onClick={() => run("deckA")} aria-label="Φόρτωση στο Deck A, σε παύση">→ Deck A <Keys combo={PREP_KEYS.deckA} /></Button>
-          <Button type="button" onMouseDown={keepFocus} size="sm" variant="outline" onClick={() => run("deckB")} aria-label="Φόρτωση στο Deck B, σε παύση">→ Deck B <Keys combo={PREP_KEYS.deckB} /></Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {(["A", "B"] as const).map(deck => {
+            const load = deck === "A" ? "deckA" : "deckB";
+            const playing = deckPlaying[deck];
+            const action = playing ? "Παύση" : "Αναπαραγωγή";
+            return (
+              <div key={deck} className="flex items-center gap-1">
+                <Button type="button" onMouseDown={keepFocus} size="sm" variant="outline" onClick={() => run(load)}
+                  aria-label={`Φόρτωση στο Deck ${deck}, σε παύση`}>→ Deck {deck} <Keys combo={PREP_KEYS[load]} /></Button>
+                {playing !== null && (
+                  <Button type="button" onMouseDown={keepFocus} size="sm" variant="soft" onClick={() => onToggleDeck(deck)}
+                    aria-label={`${action} στο Deck ${deck}`}>
+                    {playing ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}{action}
+                  </Button>
+                )}
+              </div>
+            );
+          })}
         </div>
       </header>
+      <p className="text-xs text-cm-muted">Φόρτωσε το κομμάτι σε ένα deck και πάτα «Αναπαραγωγή» δίπλα του.</p>
 
       <div data-prep-todo className="flex flex-wrap items-center gap-2" aria-live="polite">
         {needs.loading ? <span className="text-xs text-cm-muted">Διαβάζονται τα στοιχεία του κομματιού…</span>
@@ -202,7 +220,6 @@ export function PrepTrackView({ track, position, needs, grid, structure, duratio
         <Button type="button" onMouseDown={keepFocus} size="sm" variant="ghost" onClick={onSkip}>Παράλειψη <Keys combo={PREP_KEYS.skip} /></Button>
         <Button type="button" onMouseDown={keepFocus} size="sm" variant="soft" onClick={onNext}>Επόμενο <Keys combo={PREP_KEYS.next} /></Button>
       </footer>
-      <p className="text-xs text-cm-faint">Για να το ακούσεις, πάτα play στο deck όπου το φόρτωσες: φορτώνεται σε παύση.</p>
     </article>
   );
 }

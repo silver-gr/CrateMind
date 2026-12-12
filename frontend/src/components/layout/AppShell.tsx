@@ -14,6 +14,7 @@ import AboutDialog from "../AboutDialog";
 import FirstStepsDialog from "../FirstStepsDialog";
 import GlossaryDialog from "../GlossaryDialog";
 import ReleaseHistoryDialog from "../ReleaseHistoryDialog";
+import PrepDialog from "../PrepDialog";
 import SetVideoDialog from "../SetVideoDialog";
 import VisualsMode from "../visuals/VisualsMode";
 import { useVisualsFeed } from "../../lib/visualsFeed";
@@ -231,6 +232,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
         <FirstStepsDialog />
         <GlossaryDialog />
         <ReleaseHistoryDialog />
+        <PrepDialog />
         <SetVideoDialog />
         <VisualsMode />
         <WhatsNewDialog />
@@ -255,7 +257,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           {twoDeck && deckViewPosition === "top" && <div className={cn("min-w-0 [grid-row:1]", railTop ? "[grid-column:2]" : "[grid-column:2/4]")}><DeckViewSlot dockHeight={stackHeight} onHeight={IGNORE_PANEL_HEIGHT} position="top" /></div>}
           {/* ground over the aurora so page text stays legible */}
           <PageMark />
-          <main ref={mainRef} className="min-h-0 min-w-0 overflow-hidden bg-cm-bg/30 [grid-area:2/2] light:bg-transparent">
+          <main ref={mainRef} tabIndex={-1} className="min-h-0 min-w-0 overflow-hidden bg-cm-bg/30 [grid-area:2/2] light:bg-transparent">
             <PageRailContext.Provider value={rail}><PageLeftRailContext.Provider value={leftRail}>{children}</PageLeftRailContext.Provider></PageRailContext.Provider>
           </main>
           <div ref={railHost} data-page-rail className={cn("flex min-h-0 [grid-column:3] [&>*>*]:rounded-t-2xl", railRows)} />

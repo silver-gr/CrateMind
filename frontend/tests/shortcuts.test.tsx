@@ -135,7 +135,9 @@ test("the shell keeps one instant dialog and the shortcuts window participates i
   expect(dialog).toContain('noteWindowOpen("shortcuts", open)');
   expect(dialog).toContain('noteWindowOpen("shortcuts", false)');
   expect(dialog).toContain("anyWindowOpen() || hasOpenSurface() || visualsOpen()");
-  expect(dialog).toContain("if (open || anotherSurfaceIsOpen()) return false;");
+  expect(dialog).toContain("if (open || (!fromPrep && anotherSurfaceIsOpen())) return false;");
+  expect(dialog).toContain("show(prep !== null && !isTypingTarget(event.target, prep))");
+  expect(dialog).toContain("pathname: prepOpen ? PREP_PATH : pathname");
   expect(dialog).toContain("typingInField(event.target)");
   expect(dialog).toContain("onShortcutsRequest(() =>");
   expect(source("lib/shortcutsWindow.ts")).toContain("window.dispatchEvent(new Event(SHORTCUTS_EVENT));");

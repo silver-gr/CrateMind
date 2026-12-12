@@ -1,9 +1,9 @@
-// «Γρήγορη προετοιμασία» (/prep, DJ profile): walks a list of tracks one at a time and makes each gig-ready with one key
+// «Γρήγορη προετοιμασία» (DJ profile): walks a list of tracks one at a time and makes each gig-ready with one key
 // per fix. The bar line and the suggested cues of pads 5–8 are written only through the decks' own stores (the user's
 // downbeat, the track's cues and pad layout), so a deck holding the track, the measured facts and the lists follow.
 // Logic in lib/prepQueue.ts; nothing plays by itself (a deck is loaded paused, on request).
-import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type MutableRefObject, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { BulkConfirmDialog } from "../components/names/BulkConfirmDialog";
 import { keepFocus, PrepBatchBar, PrepList, PrepTrackView } from "../components/prep/PrepViews";
@@ -11,7 +11,7 @@ import { Button } from "../components/ui/button";
 import { CountText } from "../components/ui/CountText";
 import { EmptyState } from "../components/ui/EmptyState";
 import { LoadingLine } from "../components/ui/LoadingLine";
-import { PageHeader } from "../components/ui/PageHeader";
+import { DialogDescription, DialogHeader, DialogTitle } from "../components/ui/dialog";
 import { api } from "../lib/api";
 import { buildBeatGrid, snapToBar, timeAfterBars, useBeatGridDtoState, type BeatGrid } from "../lib/beatGrid";
 import {
@@ -20,18 +20,21 @@ import {
 } from "../lib/cueBatch";
 import { loadCuePadSlots, useCuePadLayout } from "../lib/cuePads";
 import { Check, ListCheck } from "../lib/icons";
-import { isTypingTarget } from "../lib/keyboardGuard";
+import { isTypingTarget, prepShortcutSurface } from "../lib/keyboardGuard";
 import { errorStatus } from "../lib/labels";
+import { getDeckPlayState, subscribeDeckPlayState } from "../lib/lastPlayingDeck";
 import { TRACKS_REMOVED } from "../lib/libraryRemoval";
 import { seekWhenLoaded } from "../lib/loadSettings";
+import { trackLine } from "../lib/menus/trackMenu";
+import type { DeckCommand } from "../lib/midi";
 import { deckTransportOf } from "../lib/mix/deckTransport";
 import { detailTrack } from "../lib/menus/useTrackMenu";
-import { usePlayer, type DeckId } from "../lib/player";
+import { audioUrl, usePlayer, type DeckId } from "../lib/player";
 import { useCueRules } from "../lib/padGhosts";
 import { preferenceStorage } from "../lib/preferenceStorage";
 import {
   acceptedDownbeat, advance, bassBeatInBar, bassDownbeat, dropHandedTracks, followList, goTo, handedTracks, keepSuggested,
-  parsePrepSource, prepKeyAction, prepNeeds, prepSessions as sessions, PREP_DEFAULT_QUERY, PREP_MAX, progress, referenceTime,
+  prepKeyAction, prepNeeds, prepSessions as sessions, PREP_DEFAULT_QUERY, PREP_MAX, progress, referenceTime,
   prepEndCounts, reopenSkipped, shiftedDownbeat, sourceKey, storeKeepIo, undoKeep, type PrepAction, type PrepSession, type PrepSource,
 } from "../lib/prepQueue";
 import { effectiveBpm } from "../lib/tempo";
@@ -48,7 +51,13 @@ type BatchState =
   | { phase: "count" | "write" | "undo"; done: number; total: number }
   | { phase: "confirm"; plan: BatchPlan; title: string; cut: boolean; rules: CueRules };
 
-const UNDO_MS = 8000;
+type OfferUndo = (id: string, message: string, description: string, undo: () => void) => void;
+
+function sourceTitle(source: PrepSource): string {
+  if (source.kind === "set") return `Set #${source.setId}`;
+  if (source.kind === "tracks") return "Επιλογή από τα Αρχεία";
+  return source.q === PREP_DEFAULT_QUERY ? "Χρειάζονται downbeat" : `Αναζήτηση: ${source.q}`;
+}
 
 async function readList(source: PrepSource, signal: AbortSignal): Promise<{ title: string; tracks: Track[]; cut: boolean }> {
   if (source.kind === "set") {
@@ -60,10 +69,10 @@ async function readList(source: PrepSource, signal: AbortSignal): Promise<{ titl
   if (source.kind === "tracks") {
     const cut = !!source.cut;
     const handed = handedTracks<Track>(source.ids);
-    if (handed) return { title: "Επιλογή από τα Αρχεία", tracks: handed, cut };
+    if (handed) return { title: sourceTitle(source), tracks: handed, cut };
     const tracks: Track[] = [];
     for (let i = 0; i < source.ids.length; i += 8) {
-      if (signal.aborted) throw new Error("aborted");   // the page left or the list changed: no more requests
+      if (signal.aborted) throw new Error("aborted");   // the window closed or the list changed: no more requests
       // A track that left the library (404) is dropped; any other failure fails the list rather than shrinking it.
       const part = await Promise.all(source.ids.slice(i, i + 8).map(id => api.getTrack(id).then(detailTrack, (error: unknown) => {
         if (errorStatus(error) === 404) return null;
@@ -71,18 +80,15 @@ async function readList(source: PrepSource, signal: AbortSignal): Promise<{ titl
       })));
       tracks.push(...part.filter((t): t is Track => t != null));
     }
-    return { title: "Επιλογή από τα Αρχεία", tracks, cut };
+    return { title: sourceTitle(source), tracks, cut };
   }
   const tracks = await api.listTracks(source.q, PREP_MAX);
-  return {
-    title: source.q === PREP_DEFAULT_QUERY ? "Χρειάζονται downbeat" : `Αναζήτηση: ${source.q}`,
-    tracks, cut: tracks.length >= PREP_MAX,
-  };
+  return { title: sourceTitle(source), tracks, cut: tracks.length >= PREP_MAX };
 }
 
-export default function Prep() {
-  const location = useLocation();
-  const source = useMemo(() => parsePrepSource(location.search), [location.search]);
+export default function Prep({ source, focusDialog, onClose, offerUndo, undoNotice }: {
+  source: PrepSource; focusDialog(): void; onClose(): void; offerUndo: OfferUndo; undoNotice: ReactNode;
+}) {
   const key = sourceKey(source);
   const [list, setList] = useState<ListState | null>(null);
   const [session, setSessionState] = useState<PrepSession | null>(null);
@@ -102,7 +108,7 @@ export default function Prep() {
     mounted.current = true;
     return () => { mounted.current = false; };
   }, []);
-  // Leaving the page or another list stops a batch; a confirmation of the old list closes.
+  // Closing the window or choosing another list stops a batch and closes its confirmation.
   useEffect(() => () => {
     abortRef.current?.abort();
     setBatch(b => (b?.phase === "confirm" ? null : b));
@@ -156,7 +162,8 @@ export default function Prep() {
       if (e.defaultPrevented || e.isComposing) return;
       if (busyRef.current) return;
       const action = prepKeyAction({ code: e.code, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey, repeat: e.repeat, targetTag: (e.target as HTMLElement | null)?.tagName });
-      if (!action || isTypingTarget(e.target)) return;
+      const surface = prepShortcutSurface(e.target);
+      if (!action || !surface || isTypingTarget(e.target, surface)) return;
       const run = actions.current.page[action] ?? actions.current.track[action];
       if (!run) return;
       e.preventDefault();
@@ -230,21 +237,37 @@ export default function Prep() {
     }
   }
 
-  const subtitle = "Ένα κομμάτι τη φορά: έλεγξε την αρχή του bar και κράτα τα προτεινόμενα cues, με ένα πλήκτρο το καθένα. Φόρτωσε το κομμάτι σε ένα deck για να το ακούσεις.";
+  const title = loaded?.title ?? sourceTitle(source);
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col @container/prep">
-      <PageHeader icon={ListCheck} title="Γρήγορη προετοιμασία"
-        count={counts ? `${counts.total - counts.left} από ${counts.total}` : null}
-        subtitle={loaded ? <><span className="text-cm-text">{loaded.title}</span> · {subtitle}</> : subtitle}
-        actions={loaded && loaded.tracks.length > 0 ? (
-          <Button type="button" onMouseDown={keepFocus} size="sm" variant="outline" disabled={batch !== null || trackKeeping} onClick={() => void startBatch()}>Κράτα τα cues όλης της λίστας…</Button>
-        ) : undefined} />
+      <header className="shrink-0 space-y-2 border-b border-cm-border px-4 py-4 sm:px-6">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:pr-9">
+          <DialogHeader className="min-w-0 flex-1 basis-64 flex-row items-start gap-3 pr-9 text-left sm:pr-0">
+            <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-lg bg-cm-contrast/6 text-cm-muted ring-1 ring-cm-contrast/10 ring-inset">
+              <ListCheck className="size-4" />
+            </span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-x-2.5">
+                <DialogTitle className="title-display text-xl leading-7 text-cm-text">Γρήγορη προετοιμασία</DialogTitle>
+                {counts && <span className="shrink-0 rounded-full border border-cm-contrast/10 bg-cm-contrast/5 px-2 py-0.5 font-mono text-xs text-cm-muted tabular-nums">{counts.total - counts.left} από {counts.total}</span>}
+              </div>
+              <DialogDescription title={title} className="truncate text-xs leading-5 text-cm-muted">{title}</DialogDescription>
+            </div>
+          </DialogHeader>
+          {loaded && loaded.tracks.length > 0 && (
+            <Button type="button" onMouseDown={keepFocus} size="sm" variant="outline" disabled={batch !== null || trackKeeping} onClick={() => void startBatch()}>Κράτα τα cues όλης της λίστας…</Button>
+          )}
+        </div>
+        <p className="max-w-3xl text-xs leading-5 text-pretty text-cm-muted">Ένα κομμάτι τη φορά. Έλεγξε την αρχή του bar και κράτα τα προτεινόμενα cues, με ένα πλήκτρο το καθένα.</p>
+      </header>
+      {undoNotice}
       <PrepBatchBar
         progress={batch && batch.phase !== "confirm" ? batch : null}
         last={lastBatch && { title: lastBatch.title, cues: lastBatch.kept.length, tracks: new Set(lastBatch.kept.map(k => k.trackId)).size }}
         onStop={() => abortRef.current?.abort()} onUndo={() => void undoLast()} />
       <BulkConfirmDialog confirm={batch?.phase === "confirm" ? batchConfirm(batch.plan, batch.cut, lastBatch != null) : null} busy={false}
-        onCancel={() => setBatch(b => (b?.phase === "confirm" ? null : b))} onConfirm={() => void writeBatch()} />
+        onCancel={() => setBatch(b => (b?.phase === "confirm" ? null : b))} onConfirm={() => void writeBatch()}
+        onCloseAutoFocus={event => { event.preventDefault(); focusDialog(); }} />
       {!list || list.key !== key ? <LoadingLine label="Φόρτωση λίστας…" />
         : "error" in list ? <p role="alert" className="px-6 py-5 text-sm text-cm-rose">{list.error ? `Η λίστα δεν φορτώθηκε: ${list.error}` : "Η λίστα δεν φορτώθηκε."}</p>
         : list.tracks.length === 0 ? (
@@ -258,17 +281,17 @@ export default function Prep() {
         ) : session && (
           <div className="flex min-h-0 flex-1 flex-col @3xl/prep:flex-row">
             <PrepList tracks={list.tracks} session={session} cut={list.cut} onPick={i => setSession(goTo(session, i))} />
-            <section aria-label="Track" className="relative min-h-0 min-w-0 flex-1 border-t border-cm-border @3xl/prep:border-t-0 @3xl/prep:border-l">
-              <div className="scroll-fade-y absolute inset-0 overflow-y-auto px-6 py-5 pb-24">
+            <section aria-label="Κομμάτι" className="relative min-h-0 min-w-0 flex-1 border-t border-cm-border @3xl/prep:border-t-0 @3xl/prep:border-l">
+              <div className="scroll-fade-y absolute inset-0 overflow-y-auto overscroll-contain px-4 py-5 pb-24 sm:px-6">
                 {current ? (
-                  <PrepTrack key={current.id} track={current} actions={actions} busy={batch !== null} onKeeping={setTrackKeeping}
+                  <PrepTrack key={current.id} track={current} actions={actions} busy={batch !== null} onKeeping={setTrackKeeping} offerUndo={offerUndo}
                     position={`${session.at + 1} / ${session.ids.length}`}
                     onNext={ready => setSession(advance(session, ready ? "done" : "checked"))} onSkip={() => setSession(advance(session, "skipped"))} />
                 ) : (
                   <EmptyState icon={Check} title="Τέλος της λίστας"
                     action={notReady > 0 ? <Button type="button" size="sm" variant="outline" onClick={() => setSession(reopenSkipped(session))}>Ξανά όσα δεν είναι έτοιμα</Button> : undefined}>
                     {counts ? `${prepEndCounts(counts)} ` : null}Ό,τι άλλαξες είναι ήδη αποθηκευμένο.{" "}
-                    <Link to="/sets" className="text-cm-cyan underline-offset-4 hover:underline">Στο Χτίσιμο set</Link>
+                    <Link to="/sets" onClick={onClose} className="text-cm-cyan underline-offset-4 hover:underline">Στο Χτίσιμο set</Link>
                   </EmptyState>
                 )}
               </div>
@@ -279,14 +302,16 @@ export default function Prep() {
   );
 }
 
-function PrepTrack({ track, actions, position, onNext, onSkip, busy, onKeeping }: {
+function PrepTrack({ track, actions, position, onNext, onSkip, busy, onKeeping, offerUndo }: {
   track: Track; actions: MutableRefObject<{ page: Actions; track: Actions }>; position: string; onNext(ready: boolean): void; onSkip(): void;
   /** A batch of the whole list is in any phase: this track's write actions do nothing. */
   busy: boolean;
   onKeeping(keeping: boolean): void;
+  offerUndo: OfferUndo;
 }) {
   const id = track.id;
-  const { load } = usePlayer();
+  const { load, slots } = usePlayer();
+  const { playing } = useSyncExternalStore(subscribeDeckPlayState, getDeckPlayState, getDeckPlayState);
   const dto = useBeatGridDtoState(id);
   const downbeat = useDownbeat(id);
   const structure = useTrackStructureState(id);
@@ -311,10 +336,8 @@ function PrepTrack({ track, actions, position, onNext, onSkip, busy, onKeeping }
     const before = downbeat.value;
     void (next == null ? downbeat.reset() : downbeat.set(next)).then(ok => {
       if (!ok) return;   // the store rolled back and said why
-      toast.success(message, {
-        id: `prep-downbeat-${id}`, duration: UNDO_MS,
-        action: { label: "Αναίρεση", onClick: () => void (before == null ? downbeat.reset() : downbeat.set(before)) },
-      });
+      offerUndo(`prep-downbeat-${id}`, message, trackLine(track),
+        () => void (before == null ? downbeat.reset() : downbeat.set(before)));
     });
   }
 
@@ -336,17 +359,12 @@ function PrepTrack({ track, actions, position, onNext, onSkip, busy, onKeeping }
       if (failed) toast.error(failed === 1 ? "Ένα cue δεν αποθηκεύτηκε." : `${failed} cues δεν αποθηκεύτηκαν.`);
       if (!kept.length) return;
       const pads = kept.map(k => k.slot + 1).join(", ");
-      toast.success(kept.length === 1 ? `Κρατήθηκε 1 cue (pad ${pads})` : `Κρατήθηκαν ${kept.length} cues (pads ${pads})`, {
-        id: `prep-cues-${id}`, duration: UNDO_MS,
-        action: {
-          label: "Αναίρεση",
-          onClick: () => void undoKeep(cueIo(), kept).then(({ removed, failed: lost }) => {
-            if (lost) toast.error("Κάποια cues δεν αφαιρέθηκαν.");
-            else if (!removed) toast("Τα cues είχαν ήδη αφαιρεθεί.", { id: `prep-cues-${id}` });
-            else toast(removed === 1 ? "Αφαιρέθηκε 1 cue" : `Αφαιρέθηκαν ${removed} cues`, { id: `prep-cues-${id}` });
-          }),
-        },
-      });
+      const message = kept.length === 1 ? `Κρατήθηκε 1 cue (pad ${pads})` : `Κρατήθηκαν ${kept.length} cues (pads ${pads})`;
+      offerUndo(`prep-cues-${id}`, message, trackLine(track), () => void undoKeep(cueIo(), kept).then(({ removed, failed: lost }) => {
+        if (lost) toast.error("Κάποια cues δεν αφαιρέθηκαν.");
+        else if (!removed) toast("Τα cues είχαν ήδη αφαιρεθεί.");
+        else toast(removed === 1 ? "Αφαιρέθηκε 1 cue" : `Αφαιρέθηκαν ${removed} cues`);
+      }));
     } finally { setKeeping(false); onKeeping(false); }
   }
 
@@ -357,6 +375,13 @@ function PrepTrack({ track, actions, position, onNext, onSkip, busy, onKeeping }
     if (!load(deck, track, { play: false, ifIdle: true, placed: at != null ? "seek" : undefined })) { toast(`Το Deck ${deck} παίζει — δεν φορτώθηκε`); return; }
     // The decks' own start-point wait: a newer load, a transition owner, a media error or a deck moved meanwhile ends it.
     if (at != null) seekWhenLoaded(deck, id, Promise.resolve(at));
+  }
+
+  function toggleDeck(deck: DeckId) {
+    const transport = deckTransportOf(deck);
+    // The slot changes before the source. Never toggle the audio left by an earlier load.
+    if (transport?.trackId !== id || transport.media?.src !== new URL(audioUrl(id), window.location.href).href || transport.media.error) return;
+    window.dispatchEvent(new CustomEvent<DeckCommand>("cratemind:deck", { detail: { deck, cmd: "toggle", value: 0 } }));
   }
 
   const bassTarget = grid && structure && bassBeat != null && bassBeat !== 1 ? bassDownbeat(grid, structure) : null;
@@ -383,6 +408,8 @@ function PrepTrack({ track, actions, position, onNext, onSkip, busy, onKeeping }
   return (
     <PrepTrackView track={track} position={position} needs={needs} grid={grid} structure={structure} duration={duration} bpm={bpm}
       cues={cueState.cues} cueError={cueState.error && !cueState.loaded ? cueState.error : null} downbeatValue={downbeat.value}
-      bassTarget={bassTarget} bassBeat={bassBeat} refS={refS} keeping={keeping || busy} run={run} onNext={() => onNext(needs.ready)} onSkip={onSkip} />
+      bassTarget={bassTarget} bassBeat={bassBeat} refS={refS} keeping={keeping || busy} run={run}
+      deckPlaying={{ A: slots.A.track?.id === id ? playing.A : null, B: slots.B.track?.id === id ? playing.B : null }}
+      onToggleDeck={toggleDeck} onNext={() => onNext(needs.ready)} onSkip={onSkip} />
   );
 }

@@ -39,15 +39,27 @@ export function hasOpenSurface(): boolean {
   return typeof document !== "undefined" && !!document.querySelector(OPEN_SURFACE_SELECTOR);
 }
 
-export function isTypingTarget(target: EventTarget | null): boolean {
+/** Radix appends dialog, menu and listbox portals in stacking order. */
+export function topOpenSurface(): HTMLElement | null {
+  if (typeof document === "undefined") return null;
+  const surfaces = document.querySelectorAll<HTMLElement>(OPEN_SURFACE_SELECTOR);
+  return surfaces[surfaces.length - 1] ?? null;
+}
+
+export function prepShortcutSurface(target: EventTarget | null): HTMLElement | null {
+  const el = target as HTMLElement | null;
+  return el?.closest?.<HTMLElement>('[data-prep-dialog][data-state="open"]') ?? null;
+}
+
+export function isTypingTarget(target: EventTarget | null, ownSurface?: HTMLElement): boolean {
   const el = target as HTMLElement | null;
   if (el && el.tagName) {
     const tag = el.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el.isContentEditable) return true;
-    if (typeof el.closest === "function" && el.closest(INTERACTIVE_SELECTOR)) return true;
+    const control = el.closest?.(INTERACTIVE_SELECTOR);
+    if (control && control !== ownSurface) return true;
   }
-  if (hasOpenSurface()) return true;
-  return false;
+  return ownSurface ? topOpenSurface() !== ownSurface : hasOpenSurface();
 }
 
 /** Space and pad digits remain available after seeking, changing volume, or
@@ -67,6 +79,11 @@ export function suppressPlaybackShortcut(target: EventTarget | null, code: strin
   if (code === "Space" && typeof el?.closest === "function" && el.closest('[role="checkbox"]')) return true;
   // Press-and-hold controls (pitch bend) own Space and Enter: holding must never toggle the transport.
   if ((code === "Space" || code === "Enter") && typeof el?.closest === "function" && el.closest("[data-hold-key]")) return true;
+  // The prep window allows deck Space on its background while it is the top surface.
+  if (code === "Space") {
+    const prep = prepShortcutSurface(target);
+    if (prep) return isTypingTarget(target, prep) || !!el?.closest('button, a[href], [role="button"], [role="slider"]');
+  }
   if ((code === "Space" || cuePadIndex(code) !== null) && el?.tagName && typeof el.closest === "function") {
     if (hasOpenSurface()) return true;
     const tag = el.tagName;
