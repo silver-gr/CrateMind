@@ -13,6 +13,13 @@ CrateMind was at 0.x while the desktop app was a preview; from 1.0 on, `docs/COM
 - **Release history inside CrateMind** — open «Ιστορικό εκδόσεων» from About, Settings or the command palette to read Greek highlights for each version, offline.
 - **«ProjectM» as a background** — the MilkDrop presets of «Οπτικά», faint behind the whole app and moved by the music. Pick it under «Επιλογή φόντου» in the title bar or in Settings › «Εμφάνιση». The popup's switch «Μόνο όταν παίζει μουσική» (off by default) shows it only while a deck plays; a few seconds after the last track it fades to Quiet Void.
 
+### Changed
+
+- **A friendlier Mac installer window** — the DMG opens on a window with the CrateMind wordmark, «Σύρε το CrateMind στον φάκελο Applications» and an arrow from the app to the Applications folder, and the disk carries the app's icon.
+- **The quit question shows CrateMind's icon** — on the Mac, «Ένα deck παίζει. Κλείσιμο του CrateMind;» (and the question before «Εγκατάσταση τώρα») shows the app's icon in place of the yellow warning sign.
+- **Automix uses the set split's mix bar** — while the active set stands beside «Αρχεία», Automix and every «Αυτόματη μίξη» show their line (what plays, what comes next, the countdown and the transition) on the split's floating bar, with «Συνέχεια με προτάσεις», «Παράλειψη» and «Διακοπή» as round buttons, as a set mix does; the strip above the decks stays for the other pages.
+- **A clearer shortcuts window** — «Συντομεύσεις πληκτρολογίου» (?) groups each screen's keys in boxes of three columns, names the screen you are on, sets «Παντού» and «Decks» side by side, shows the keys larger and puts each key's details in a lighter line.
+
 ### Fixed
 
 - **The first deck keeps its Sync without a controller** — a track loaded while one deck was open had no Sync, loop, key lock or pitch once the second deck opened, until it was loaded again. A paused Deck A now moves to the full engine by itself, at the place where it stood. One that is playing is left alone: load it again when it stops.
