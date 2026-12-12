@@ -268,11 +268,11 @@ export default function PhraseFinder({ rows, rowsLoading, onQuery, onOpenTrack }
                   </EmptyState>
                 ) : (
                   <>
-                    <div>
-                      <PartNavigator key={selected.id} structure={shown.structure} parts={parts} duration={durationOf(selected, shown.structure)}
+                    <div key={selected.id}>
+                      <PartNavigator structure={shown.structure} parts={parts} duration={durationOf(selected, shown.structure)}
                         onLoad={(deck, seconds) => loadOnDeck(deck, selected, seconds)} />
                       {changes.length > 0 && (
-                        <details key={selected.id} className="mt-3 border-y border-cm-border">
+                        <details className="mt-3 border-y border-cm-border">
                           <summary className="cursor-pointer py-2 text-xs font-semibold text-cm-text">Αλλαγές στον ήχο ({changes.length})</summary>
                           <ul className="divide-y divide-cm-border">
                             {changes.map(p => (
