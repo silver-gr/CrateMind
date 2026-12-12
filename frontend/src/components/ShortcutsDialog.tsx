@@ -1,73 +1,140 @@
-import { useEffect, useState } from "react";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { KeyboardHint } from "./ui/KeyboardHint";
-import { cuePadKeysEnabled, queueShortcuts } from "../lib/tagKeys";
-
-/** The rating, status and role sections of the /tag key table (listening and navigation are shown above). */
-const TAGGING_SECTIONS = new Set(["Βαθμολογία", "Κατάσταση", "Ρόλος"]);
+import { Fragment, useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
+import { hasOpenSurface } from "../lib/keyboardGuard";
+import { useShownSplitPart } from "../lib/librarySplit";
+import { anyWindowOpen, noteWindowOpen } from "../lib/openWindows";
+import { usePagePanels } from "../lib/pagePanels";
+import { usePlayer, useTwoDeck } from "../lib/player";
+import { usePref } from "../lib/prefs";
+import { isMacPlatform } from "../lib/settingsWindow";
+import { shortcutSections, type ShortcutsSection } from "../lib/shortcuts";
+import { onShortcutsRequest } from "../lib/shortcutsWindow";
+import { optionKeyName } from "../lib/tagKeys";
+import { visualsOpen } from "../lib/visuals";
+import { Button } from "./ui/button";
+import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from "./ui/dialog";
+import { Kbd } from "./ui/KeyboardHint";
 
 function typingInField(target: EventTarget | null): boolean {
-  const el = target as HTMLElement | null;
-  if (!el?.tagName) return false;
-  return el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable;
+  return target instanceof HTMLElement && (
+    target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable
+  );
 }
 
-/** App-wide keyboard shortcuts sheet, toggled with ? (Shift + /) anywhere outside a text field. */
+function anotherSurfaceIsOpen(): boolean {
+  return anyWindowOpen() || hasOpenSurface() || visualsOpen()
+    || document.querySelector('[role="dialog"]:not([data-state], [inert])') !== null;
+}
+
+export function ShortcutsDialogContent({ sections }: { sections: ShortcutsSection[] }) {
+  return (
+    <>
+      <DialogHeader className="shrink-0 px-5 pt-5 pb-3 text-left sm:px-7">
+        <DialogTitle>Συντομεύσεις πληκτρολογίου</DialogTitle>
+      </DialogHeader>
+      <div className="min-h-0 overflow-y-auto overscroll-contain px-5 sm:px-7">
+        {sections.map(({ title, groups }) => (
+          <section key={title} aria-label={title} className="py-3">
+            <h2 className="mb-1.5 text-sm font-semibold text-cm-text">{title}</h2>
+            {groups.length > 0 && (
+              <div className="gap-x-8 md:columns-2">
+                {groups.map(({ section, rows }) => (
+                  <div key={section} className="break-inside-avoid pt-2 pb-3 last:pb-0">
+                    <h3 className="mb-1 text-xs font-medium text-cm-muted">{section}</h3>
+                    <dl>
+                      {rows.map(({ label, keys, alternatives }) => (
+                        <div key={label} className="flex min-h-9 items-center justify-between gap-3 py-1 text-ui">
+                          <dt className="text-pretty text-cm-text">{label[0].toUpperCase() + label.slice(1)}</dt>
+                          <dd className="flex shrink-0 items-center gap-1">
+                            {keys.map((key, index) => (
+                              <Fragment key={key}>
+                                {alternatives && index > 0 && <span className="text-2xs text-cm-muted">/</span>}
+                                <Kbd className="dark:bg-black/25">{key}</Kbd>
+                              </Fragment>
+                            ))}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        ))}
+      </div>
+      <div className="flex shrink-0 justify-end px-5 pt-2 pb-4 sm:px-7">
+        <DialogClose asChild><Button variant="ghost" size="sm">Κλείσιμο</Button></DialogClose>
+      </div>
+    </>
+  );
+}
+
+/** App-wide keyboard reference, toggled with ? outside text fields. */
 export default function ShortcutsDialog() {
   const [open, setOpen] = useState(false);
+  const opener = useRef<HTMLElement | null>(null);
+  const { pathname, search } = useLocation();
+  const [profile] = usePref("libraryProfile");
+  const [facetPanel] = usePref("libraryFacetPanel");
+  const panels = usePagePanels();
+  const shownSplit = useShownSplitPart();
+  const { slots } = usePlayer();
+  const twoDeck = useTwoDeck();
+  const hasDeckTrack = !!(slots.A.track || (twoDeck && slots.B.track));
+
+  useEffect(() => { noteWindowOpen("shortcuts", open); return () => noteWindowOpen("shortcuts", false); }, [open]);
 
   useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key !== "?" || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || typingInField(e.target)) return;
-      e.preventDefault();
-      setOpen((o) => !o);
+    let frame = 0;
+    function show() {
+      if (open || anotherSurfaceIsOpen()) return false;
+      const active = document.activeElement;
+      opener.current = active instanceof HTMLElement ? active : null;
+      setOpen(true);
+      return true;
     }
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== "?" || event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey
+        || event.isComposing || event.keyCode === 229 || typingInField(event.target)) return;
+      if (open) {
+        event.preventDefault();
+        setOpen(false);
+      } else if (show()) event.preventDefault();
+    }
+    const unsubscribe = onShortcutsRequest(() => {
+      // A command palette selection can hand off to this dialog after its own close has reached the DOM.
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(show);
+    });
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+    return () => {
+      unsubscribe();
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent data-instant className="sm:max-w-3xl">
-        <DialogHeader>
-          <DialogTitle>Συντομεύσεις πληκτρολογίου</DialogTitle>
-          <DialogDescription>Άνοιγμα και κλείσιμο με ? (Shift + /).</DialogDescription>
-        </DialogHeader>
-        <div className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-3">
-          <div>
-            <p className="mb-2 micro-label text-cm-faint">Αναζήτηση & πλοήγηση</p>
-            <KeyboardHint keys={["⌘", "K"]} label="Παλέτα εντολών" />
-            <KeyboardHint keys={["⌘", ","]} label="Ρυθμίσεις" />
-            <KeyboardHint keys={["⌘", "B"]} label="Μπάρα πλοήγησης: εμφάνιση / απόκρυψη" />
-            <KeyboardHint keys={["⌘", "."]} label="Δεξί panel: απόκρυψη / εμφάνιση" />
-            <KeyboardHint keys={["⌘", "\\"]} label="Αρχεία: ενεργό set δίπλα στον πίνακα" />
-            <KeyboardHint keys={["⌘", "⇧", "O"]} label="Οπτικά σε όλο το παράθυρο" />
-            <KeyboardHint keys={["←", "→"]} label="Οπτικά, MilkDrop: προηγούμενο / επόμενο preset" />
-            <KeyboardHint keys={["F"]} label="Οπτικά, MilkDrop: το preset στα αγαπημένα ή εκτός" />
-            <KeyboardHint keys={["J"]} label="Επόμενο track" />
-            <KeyboardHint keys={["K"]} label="Προηγούμενο track" />
-            <KeyboardHint keys={["Esc"]} label="Κλείσιμο διαλόγου" />
-            <KeyboardHint keys={["?"]} label="Συντομεύσεις" />
-          </div>
-          <div>
-            <p className="mb-2 micro-label text-cm-faint">Αναπαραγωγή</p>
-            <KeyboardHint keys={["Space"]} label="Αναπαραγωγή / Παύση" />
-            <KeyboardHint keys={["←", "→"]} label="Seek ∓5 δευτ." />
-            <KeyboardHint keys={["Shift", "←/→"]} label="Seek ∓30 δευτ." />
-            {/* The player's own cue keys (MiniPlayer's key handler); the digits jump to cues only in the DJ profile. */}
-            {cuePadKeysEnabled() && <KeyboardHint keys={["1–8"]} label="Μετάβαση στο cue του pad" />}
-            <KeyboardHint keys={["I"]} label="Νέο Entry στη θέση αναπαραγωγής" />
-            <KeyboardHint keys={["O"]} label="Νέο Exit στη θέση αναπαραγωγής" />
-            <KeyboardHint keys={["C"]} label="Νέο Cue στη θέση αναπαραγωγής" />
-          </div>
-          <div>
-            <p className="mb-2 micro-label text-cm-faint">Χαρακτηρισμός tracks</p>
-            {queueShortcuts().filter(group => TAGGING_SECTIONS.has(group.section)).flatMap(group => group.rows).map(row => (
-              <KeyboardHint key={row.label} keys={row.keys} label={row.label} />
-            ))}
-          </div>
-        </div>
-      </DialogContent>
+      {open && (
+        <DialogContent data-instant aria-describedby={undefined} showCloseButton={false}
+          className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl lg:max-w-4xl"
+          onCloseAutoFocus={event => {
+            event.preventDefault();
+            opener.current?.focus({ preventScroll: true });
+            opener.current = null;
+          }}
+          onInteractOutside={event => {
+            if (event.target instanceof Element && event.target.closest("[data-sonner-toaster]")) event.preventDefault();
+          }}>
+          <ShortcutsDialogContent sections={shortcutSections({
+            pathname, search, profile, panels, shownSplit, hasDeckTrack,
+            cratesShown: facetPanel.open && facetPanel.tab === "crates",
+            mac: isMacPlatform(), option: optionKeyName(),
+          })} />
+        </DialogContent>
+      )}
     </Dialog>
   );
 }

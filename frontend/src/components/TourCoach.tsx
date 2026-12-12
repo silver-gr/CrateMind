@@ -38,7 +38,7 @@ const DRAWER = "[role=dialog][aria-modal=false]";
 /** Passes of the 500 ms re-measure a walk step waits for its control after a navigation before it docks. */
 const WAIT_PASSES = 3;
 /** The windows that hide a Settings step of the walk: every app window but Settings («whatsnew» is lane B's name). */
-const OTHER_WINDOWS: readonly AppWindow[] = ["palette", "guide", "video", "whatsnew", "transition", "glossary", "release-history"];
+const OTHER_WINDOWS: readonly AppWindow[] = ["palette", "guide", "video", "whatsnew", "transition", "glossary", "release-history", "shortcuts"];
 
 /** `hole`: what the message points at, left clear of the dark layer (a docked message can point too). */
 type Spot = { at: "dock"; hole?: Box } | { at: "anchor"; left: number; top: number; hole: Box } | { at: "wait"; passes: number; navigated: boolean };

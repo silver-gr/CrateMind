@@ -5,10 +5,19 @@ import { claimPagePanel, pagePanelsSnapshot, panelToggleLabel, reportPagePanel, 
 import { isNavBarShortcut, navBarShortcutText, navBarToggleLabel } from "../src/lib/navBarState";
 import { HANDLE_CLICK_TIP, HANDLE_DRAG_TIP, HANDLE_RESET_TIP } from "../src/components/ui/ResizeHandle";
 import { isRightPanelShortcut, rightPanelShortcutText } from "../src/lib/pagePanels";
+import { shortcutSections } from "../src/lib/shortcuts";
 
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
 const key = (over: Partial<Parameters<typeof isNavBarShortcut>[0]>) =>
   ({ key: "b", code: "KeyB", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, repeat: false, ...over });
+const shortcutRows = (mac: boolean) => shortcutSections({
+  pathname: "/library", search: "", profile: "dj", mac, option: mac ? "Option" : "Alt",
+  hasDeckTrack: false, shownSplit: null, cratesShown: false,
+  panels: {
+    right: { title: "Track και Set", name: "στοιχείων track", shown: true },
+    split: { title: "Ενεργό set δίπλα στα Αρχεία", name: "του ενεργού set", shown: false },
+  },
+}).flatMap(section => section.groups.flatMap(group => group.rows));
 
 describe("a resize handle's press: a click folds the panel, a drag resizes it", () => {
   test("a press that travels at most 4 px is a click; farther, either way, it is a drag", () => {
@@ -88,7 +97,9 @@ describe("Cmd+B shows and hides the nav bar", () => {
     expect(navBarShortcutText(false)).toBe("Ctrl+B");
     expect(navBarToggleLabel(false)).toBe("Απόκρυψη μπάρας πλοήγησης");
     expect(navBarToggleLabel(true)).toBe("Εμφάνιση μπάρας πλοήγησης");
-    expect(read("../src/components/ShortcutsDialog.tsx")).toContain('<KeyboardHint keys={["⌘", "B"]} label="Μπάρα πλοήγησης: εμφάνιση / απόκρυψη" />');
+    for (const mac of [true, false]) expect(shortcutRows(mac)).toContainEqual({
+      keys: [mac ? "⌘" : "Ctrl", "B"], label: "Εμφάνιση / απόκρυψη μπάρας πλοήγησης",
+    });
   });
 });
 
@@ -192,7 +203,9 @@ describe("the right panel's shortcut", () => {
     expect(bar).toMatch(/export default function TopBar\(\) \{\s*useRightPanelShortcut\(\);/);
     // No native menu item owns the key, so the page sees it in every host.
     expect(read("../../native/src-tauri/src/lib.rs")).not.toMatch(/CmdOrCtrl\+\./);
-    expect(read("../src/components/ShortcutsDialog.tsx")).toContain('<KeyboardHint keys={["⌘", "."]} label="Δεξί panel: απόκρυψη / εμφάνιση" />');
+    for (const mac of [true, false]) expect(shortcutRows(mac)).toContainEqual({
+      keys: [mac ? "⌘" : "Ctrl", "."], label: "Εμφάνιση / απόκρυψη στοιχείων track",
+    });
   });
 });
 
@@ -219,6 +232,8 @@ describe("the split's shortcut and button («Ενεργό set δίπλα στα 
     expect(bar).toContain("if (event.defaultPrevented || !isSplitShortcut(event, mac) || hasOpenSurface() || visualsOpen() || !pagePanelsSnapshot().split) return;");
     expect(bar).toMatch(/event\.preventDefault\(\);\s*togglePagePanel\("split"\);/);
     expect(read("../../native/src-tauri/src/lib.rs")).not.toMatch(/CmdOrCtrl\+\\\\/);
-    expect(read("../src/components/ShortcutsDialog.tsx")).toContain('<KeyboardHint keys={["⌘", "\\\\"]} label="Αρχεία: ενεργό set δίπλα στον πίνακα" />');
+    for (const mac of [true, false]) expect(shortcutRows(mac)).toContainEqual({
+      keys: [mac ? "⌘" : "Ctrl", "\\"], label: "Ενεργό set δίπλα στα Αρχεία",
+    });
   });
 });

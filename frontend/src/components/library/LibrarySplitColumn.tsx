@@ -1,6 +1,6 @@
-import type { ReactNode } from "react";
+import { useLayoutEffect, type ReactNode } from "react";
 import { setPref } from "../../lib/prefs";
-import { SET_SPLIT_DEFAULT, SET_SPLIT_MAX, SET_SPLIT_MIN, SPLIT_PARTS, SPLIT_WIDTH_KEY, splitWidth, type LibrarySplitPart } from "../../lib/librarySplit";
+import { SET_SPLIT_DEFAULT, SET_SPLIT_MAX, SET_SPLIT_MIN, SPLIT_PARTS, SPLIT_WIDTH_KEY, reportShownSplitPart, splitWidth, type LibrarySplitPart } from "../../lib/librarySplit";
 import { SPLIT_KEY } from "../../lib/pagePanels";
 import { useResizable } from "../../lib/useResizable";
 import { ResizeHandle } from "../ui/ResizeHandle";
@@ -11,6 +11,11 @@ export default function LibrarySplitColumn({ room, part, children }: {
   part: LibrarySplitPart;
   children: ReactNode;
 }) {
+  const shownPart = room === null ? null : part;
+  useLayoutEffect(() => {
+    reportShownSplitPart(shownPart);
+    return () => reportShownSplitPart(null);
+  }, [shownPart]);
   const { size, isDragging, handleProps } = useResizable({
     direction: "horizontal",
     initial: SET_SPLIT_DEFAULT,
