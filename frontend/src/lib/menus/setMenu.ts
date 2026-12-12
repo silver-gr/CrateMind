@@ -1,4 +1,4 @@
-import { ArrowUpDown, CheckCircle2, Checklist, Copy, Download, ListCheck, Pencil, Play, Trash2, X } from "../icons";
+import { ArrowUpDown, CheckCircle2, Checklist, Copy, Download, ListCheck, ListPlus, Pencil, Play, Trash2, X, type AppIcon } from "../icons";
 import { GIG_MENU } from "../gigPrep";
 import { MIX_COPY } from "../transitions/copy";
 import { REKORDBOX_ALL_SETS, REKORDBOX_LABEL } from "../rekordboxExport";
@@ -67,4 +67,23 @@ export function setMenuEntries(a: SetMenuActions): MenuEntry[] {
     SEPARATOR,
     { type: "item", icon: Trash2, label: "Διαγραφή set…", danger: true, disabled: busy, onSelect: a.remove },
   ]);
+}
+
+/** The split header puts the set's name actions first and its readings between the first two dividers. */
+export function splitSetMenuEntries(a: SetMenuActions & { create(): void }): MenuEntry[] {
+  const entries = setMenuEntries(a);
+  const action = (icon: AppIcon) => entries.find(entry => "icon" in entry && entry.icon === icon);
+  const ordered: (MenuEntry | undefined)[] = [
+    { type: "item", icon: ListPlus, label: "Νέο set", onSelect: a.create },
+    action(Pencil),
+    action(Copy),
+    SEPARATOR,
+    SEPARATOR,
+    action(Checklist),
+    action(ListCheck),
+    action(Download),
+    SEPARATOR,
+    action(Trash2),
+  ];
+  return ordered.filter(entry => entry !== undefined);
 }

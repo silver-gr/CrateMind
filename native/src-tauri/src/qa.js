@@ -192,20 +192,16 @@
         return {visible_artist_ids:[71002,71003],legacy_hidden:true,single_genres:true,sources_collapsed:true,comparison_hidden:true,confirmed:sealed.review.state,confirmation_clicked:clicked,numeric_profile_preserved:true};
       }finally{await navigate('/library')}
     });
-    // The Library's split head keeps «Νέο set» in its «…» menu. It opens on a press.
-    const pressOpen=node=>node.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true,pointerType:'mouse',button:0}));
+    // The Library's split head opens the naming dialog from its «Νέο set» button.
     const openLibraryNewSet=async()=>{
       // Fresh fixtures start with the split off. Close the side panels to leave room for both columns.
       const split=()=>document.querySelector('button[data-library-part-toggle="set"]');
       try{await wait(()=>split(),5000)}catch{throw Error('Library split toggle did not render')}
       for(const side of ['left','right'])document.querySelector('button[data-panel-toggle="'+side+'"][aria-pressed="true"]')?.click();
       if(split().getAttribute('aria-pressed')!=='true')split().click();
-      const trigger=()=>document.querySelector('[data-split-head] button[aria-label="Ενέργειες set"]');
-      const item=()=>Array.from(document.querySelectorAll('[role="menuitem"]')).find(node=>node.textContent.trim()==='Νέο set');
-      try{await wait(()=>trigger(),5000)}catch{throw Error('Library split set actions button did not render')}
-      pressOpen(trigger());
-      try{await wait(()=>item(),2000)}catch{throw Error('Library New set entry did not appear')}
-      item().click();
+      const trigger=()=>document.querySelector('[data-split-head] button[aria-label="Νέο set"]');
+      try{await wait(()=>trigger(),5000)}catch{throw Error('Library New set button did not render')}
+      trigger().click();
     };
     await probe('library_new_set_dialog',async()=>{
       await navigate('/library');

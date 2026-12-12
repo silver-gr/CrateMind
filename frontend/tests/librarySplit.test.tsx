@@ -30,17 +30,19 @@ describe("«Ενεργό set δίπλα στα Αρχεία»: widths and room",
     expect(splitWidth(400, 900)).toBe(480);
   });
 
-  test("the head caps the selector at 215 px and moves the stats below the selector and actions on a narrow split", () => {
+  test("the head fills available selector width and moves readings and prep below the name actions on a narrow split", () => {
     const column = read("../src/components/library/SetSplitColumn.tsx");
+    const actions = read("../src/components/library/SetSplitActions.tsx");
     const head = column.slice(column.indexOf("data-split-head"), column.indexOf("</ActionContextMenu>"));
-    expect(head).toContain("grid-cols-[minmax(0,215px)_auto]");
-    expect(head).toContain("@min-[45rem]/set-rows:grid-cols-[minmax(0,215px)_minmax(0,1fr)_auto]");
-    expect(head).toContain("w-[215px] min-w-0 max-w-full");
+    expect(column).toContain("@container/set-rows");
+    expect(actions).toContain("flex flex-col gap-y-1 @min-[44rem]/set-rows:flex-row");
+    expect(actions).toContain("min-w-40 flex-1");
+    expect(actions).toMatch(/\{selector\}[\s\S]*?entries\.slice\(0, beforeStats\)[\s\S]*?\{stats\}[\s\S]*?entries\.slice\(afterStats \+ 1\)/);
+    expect(head).toContain("border-b border-cm-border");
     expect(head).toContain("w-full min-w-0");
     expect(head).toContain("[&>span]:truncate");
-    expect(head).toMatch(/<SetSelect[\s\S]*\{loaded && editor\.analysis && \(\s*<SetStatsLine analysis=\{editor\.analysis\} rows=\{editor\.rows\}[\s\S]*<SetSplitActions/);
-    expect(head).toContain('className="col-span-full @min-[45rem]/set-rows:col-span-1');
-    expect(head).toContain('className="col-start-2 row-start-1 @min-[45rem]/set-rows:col-start-3');
+    expect(head).toMatch(/<SetSelect[\s\S]*?stats=\{loaded && editor\.analysis && <SetStatsLine analysis=\{editor\.analysis\} rows=\{editor\.rows\}/);
+    expect(head).toContain('{editor.savingOrder && <span role="status" className="text-2xs text-cm-faint">Αποθήκευση…</span>}');
     expect(head).not.toContain("splitSummary");
   });
 
@@ -83,6 +85,7 @@ describe("the Library's wiring", () => {
     expect(library).toContain("addToSet={stableAddToSet}");
     expect(library).toContain("const stableAddToSet = useCallback(");
     expect(library).toContain("const newSetForCrate = useCallback(");
+    expect(library).toContain("onCreateSet={newSetForCrate}");
     expect(library).toContain("const dropOnSet = useCallback(");
     expect(library).toContain("}, [activeSetId, setsState, stableAddToSet]);");
   });
@@ -130,19 +133,22 @@ describe("the set column", () => {
   test("the pencil swaps in the inline field, Escape returns focus to the pencil, and a save refreshes sets", () => {
     const buttons = read("../src/components/library/SetSplitActions.tsx");
     const field = read("../src/components/ManageSetsList.tsx").split("export function ManageSetRow")[0];
-    expect(buttons).toContain("[Pencil, renameButton]");
-    expect(buttons).toMatch(/ref=\{buttonRefs.get\(Icon\)\}[\s\S]*?onClick=\{entry\.onSelect\}/);
+    expect(column).toContain("Μετονομασία: renameButton");
+    expect(buttons).toMatch(/ref=\{buttonRefs\?\.\[label\]\}[\s\S]*?onClick=\{entry\.onSelect\}/);
     expect(column).toContain("rename: () => { if (activeSet) setRenaming(current => current ?? activeSet); }");
-    expect(column).toMatch(/\{renaming && renaming\.id === activeSetId \? \(\s*<SetRenameField ref=\{renameField\} set=\{renaming\}[\s\S]*?\) : \(\s*<SetSelect/);
+    expect(column).toMatch(/selector=\{renaming && renaming\.id === activeSetId \? \(\s*<SetRenameField ref=\{renameField\} set=\{renaming\}[\s\S]*?\) : \(\s*<SetSelect/);
     expect(field).toMatch(/event.key === "Escape"[^\n]*\n\s*event.preventDefault\(\);\s*void finish\(null, true\)/);
     expect(column).toMatch(/onClose=\{restoreFocus => \{\s*if \(restoreFocus\) renameButton.current\?\.focus\(\{ preventScroll: true \}\);\s*setRenaming\(current => current === renaming \? null : current\);/);
     expect(column).toMatch(/onRenamed=\{set => \{\s*const listed = currentListedSet.current;\s*if \(listed\?\.id === set.id\) setRenameOverride\(\{ set, previousTitle: listed.title \}\);\s*onSetsChanged\(\);/);
     expect(column).not.toContain("RenameSetDialog");
   });
   test("the context menu uses the buttons' actions and releases focus before opening inline rename", () => {
-    expect(column).toMatch(/<ActionContextMenu menu=\{\{ entries: id => id === activeSetId \? setMenuEntries\(\{\s*\.\.\.actions, rename: \(\) => \{ renameAfterMenu\.current = activeSet \?\? null; \}/);
+    expect(column).toContain('const headTarget = loaded ? activeSetId : "empty";');
+    expect(column).toMatch(/<ActionContextMenu menu=\{\{ entries: target => target === headTarget \? tidy\(splitSetMenuEntries\(\{\s*\.\.\.actions, rename: \(\) => \{ renameAfterMenu\.current = activeSet \?\? null; \},\s*\}\)\) : \[\] \}\} pick=\{\(\) => headTarget\}/);
     expect(column).toMatch(/onCloseAutoFocus=\{event => \{[\s\S]*?event\.preventDefault\(\);\s*setRenaming\(current => current \?\? target\);/);
-    expect(column).toMatch(/<SetSplitActions entries=\{setMenuEntries\(actions\)\} renameButton=\{renameButton\}\s*gigPrepButton=\{gigPrepButton\} deleteButton=\{deleteButton\} \/>/);
+    expect(column).toContain("<SetSplitActions entries={splitSetMenuEntries(actions)} buttonRefs={{");
+    expect(column).toContain("[GIG_MENU]: gigPrepButton");
+    expect(column).toContain('"Διαγραφή set…": deleteButton');
   });
   test("copy and delete wait for the same inline rename and use its saved title", () => {
     expect(column).toMatch(/const savedTitle = renameField.current \? await renameField.current.save\(\) : title;\s*if \(savedTitle !== null [^\n]+ await action\(activeSetId, savedTitle\);/);

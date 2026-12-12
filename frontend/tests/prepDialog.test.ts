@@ -33,7 +33,9 @@ test("the window has a 1,100 px cap, 32 px clearance and an accessible source de
 
 test("the set, split, selection, palette and tour open prep without a route change", () => {
   expect(source("pages/SetBuilder.tsx")).toMatch(/prep: .*openPrep\(\{ kind: "set", setId \},\s*document\.querySelector<HTMLButtonElement>\('\[data-rail-head\] \[data-tour="set-menu"\]'\)\)/);
-  expect(source("components/library/SetSplitColumn.tsx")).toMatch(/prep: .*openPrep\(\{ kind: "set", setId: activeSetId \}, document\.querySelector<HTMLButtonElement>\('\[data-split-head\] \[data-tour="set-menu"\]'\)\)/);
+  const split = source("components/library/SetSplitColumn.tsx");
+  expect(split).toMatch(/prep: libraryProfile === "dj" && activeSetId !== null .*openPrep\(\{ kind: "set", setId: activeSetId \}, quickPrepButton\.current\)/);
+  expect(split).toContain('"Γρήγορη προετοιμασία…": quickPrepButton');
   expect(source("pages/Library.tsx")).toMatch(/prep: isDj \? list => \{\s+handOffTracks\(list\);\s+const ids = list\.slice\(0, PREP_MAX\).+\n\s+openPrep\(\{ kind: "tracks", ids, cut: list.length > PREP_MAX \? true : undefined \},\s*tableBox\.current\?\.querySelector<HTMLButtonElement>\("\[data-track-index\]\[data-menu-target\] \[data-playback-toggle\]"\)\)/);
   const palette = source("components/CommandPalette.tsx");
   expect(palette).toContain('{ to: PREP_PATH, label: "Γρήγορη προετοιμασία"');

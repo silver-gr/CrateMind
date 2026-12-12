@@ -27,7 +27,9 @@ test("the tab starts with cards, while the split owns the select, stats, action 
     expect(panel).not.toContain(part);
     expect(column).toContain(part);
   }
-  expect(column).not.toMatch(/<SetActions|ManageSetsDialog|RenameSetDialog|Νέο set|markPlayed|Διαχείριση sets/);
+  expect(column).not.toMatch(/<SetActions|ManageSetsDialog|RenameSetDialog|markPlayed|Διαχείριση sets/);
+  expect(column).toContain("create: onCreateSet");
+  expect(column).toMatch(/<SetSelect[^>]*onNew=\{onCreateSet\}/);
   for (const part of ["<SetActions onNew={newSet}", "<ManageSetsDialog", "<RenameSetDialog"]) expect(builder).toContain(part);
   expect(column).toContain("const loaded = activeSetId !== null && editor.loadedSetId === activeSetId;");
   expect(column).toMatch(/async function withSavedTitle[^\n]*\n\s*if \(activeSetId === null \|\| !loaded\) return;/);
